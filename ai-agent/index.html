@@ -4611,7 +4611,11 @@ async function gSpeak(text){
       /* The bridge owns this finish: speakInternal's utterance listener posts __onSpeakDone when the
          phone voice is done (MainActivity speakDone), so declaring it here would end the turn under
          the tail and let the mic reopen over it. */
-      if(restText){try{if(window.Android&&Android.speak){Android.speak(restText);handed=true;}}catch(e5){}}
+      /* The phone voice speaks the tail outside this layer's clock, so the utterance has to stay
+         open for it, exactly like every other engine path (engHold before Android.speak). Without
+         the hold isSpeaking() answers false while the tail is still being spoken, the mic layer
+         opens the mic over it, and the last words get cut. */
+      if(restText){try{if(window.Android&&Android.speak){engHold();try{Android.speak(restText);handed=true;}catch(e6){try{if(window.Voice&&Voice.release){Voice.release('engine-failed');}}catch(e7){}}}}catch(e5){}}
       if(!handed&&window.__onSpeakDone){window.__onSpeakDone();}}});
     return;
   }
