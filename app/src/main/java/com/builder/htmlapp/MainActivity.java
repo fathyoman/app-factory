@@ -22,6 +22,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private WebView w;
     private static WebView sWebView;
+    private com.builder.htmlapp.theme.NovaThemeBridge themeBridge;
     private ValueCallback<Uri[]> fileCallback;
     private android.view.View lockOverlay;
     private android.view.View splashView;
@@ -129,6 +130,11 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
+        try {
+            com.builder.htmlapp.theme.NovaTheme t0 = com.builder.htmlapp.theme.NovaThemeStore.theme(this);
+            getWindow().setStatusBarColor(t0.statusBar);
+            getWindow().setNavigationBarColor(t0.navBar);
+        } catch (Exception ignored) {}
         w = new WebView(this);
         sWebView = w;
         w.getSettings().setJavaScriptEnabled(true);
@@ -356,6 +362,9 @@ public class MainActivity extends Activity {
         };
         w.addJavascriptInterface(novaAvatar, "NovaAvatar");
         w.addJavascriptInterface(tg, "NovaTg");
+        // Theme layer. The page paints; this remembers the choice and owns the system bars.
+        themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this);
+        w.addJavascriptInterface(themeBridge, "NovaTheme");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {
@@ -1177,12 +1186,12 @@ public class MainActivity extends Activity {
         try { getAssets().open("www/splash.html").close(); hasSplash = true; } catch (Exception ignored) {}
         if (hasSplash) {
             WebView sw = new WebView(this);
-            sw.setBackgroundColor(0xFF0F172A);
+            sw.setBackgroundColor(com.builder.htmlapp.theme.NovaThemeStore.theme(MainActivity.this).splash);
             sw.loadUrl("file:///android_asset/www/splash.html");
             splashView = sw;
         } else {
             android.widget.FrameLayout fl = new android.widget.FrameLayout(this);
-            fl.setBackgroundColor(0xFF0F172A);
+            fl.setBackgroundColor(com.builder.htmlapp.theme.NovaThemeStore.theme(MainActivity.this).splash);
             splashView = fl;
         }
         w.loadUrl("file:///android_asset/www/index.html");
