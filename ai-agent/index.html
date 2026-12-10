@@ -629,9 +629,9 @@ var dbgBrain='',dbgFacts='';
 function brainB(){try{return window.NovaBrain||null}catch(e){return null}}
 function brainTierRow(t,sel){
   var on=t.tier===sel;
-  var chip=t.ramFits?'<span class="bdg ok">ينفع</span>':'<span class="bdg wr">محتاج '+t.ramLabel+' رام</span>';
-  var disk=t.diskFits?'':'<span class="bdg wr">محتاج '+t.diskLabel+' فاضية</span>';
-  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة للتنزيل '+chip+disk+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
+  var chip=t.ramFits?'<span class="bdg ok">ينفع</span>':'<span class="bdg wr">رام مش كفاية</span>';
+  var disk=t.diskFits?'<span class="bdg ok">مساحة كفاية</span>':'<span class="bdg wr">مساحة مش كفاية</span>';
+  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 function brainPick(t){localStorage.setItem('aiBrainTier',t);var b=brainB();if(b&&b.setTier){try{b.setTier(t);}catch(e){}}setTimeout(brainRefresh,250);}
 function brainRefresh(){
