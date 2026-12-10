@@ -1,8 +1,13 @@
 package com.builder.htmlapp.engine
 
 /**
- * Text front end for `/memory`: list, add, delete, clear. The owner sees and controls everything.
- * Secrets and money text are refused by PersonalMemory itself. Clearing needs the word "yes".
+ * Text front end for `/memory`: list, add, task, confirm, delete, clear.
+ * The owner sees and controls everything. Secrets and money text are refused by PersonalMemory itself.
+ * Clearing needs the word "yes".
+ *
+ * Anything the owner types here is his own statement, so it is stored confirmed. An entry the agent
+ * saved on its own shows «مش متأكد» in the list and becomes confirmed with `/memory confirm <id>`
+ * (or by saying the same thing again).
  */
 object MemoryCommand {
     fun handle(arg: String, mem: PersonalMemory): String {
@@ -12,6 +17,11 @@ object MemoryCommand {
             a.isEmpty() || lower == "list" -> mem.viewText()
             lower.startsWith("add ") -> add(mem, PersonalMemory.Kind.PREFERENCE, a.substring(4))
             lower.startsWith("task ") -> add(mem, PersonalMemory.Kind.TASK, a.substring(5))
+            lower.startsWith("confirm ") -> {
+                val id = a.substring(8).trim().removePrefix("#").toIntOrNull()
+                if (id == null) "اكتب رقم الإدخال: /memory confirm 3"
+                else if (mem.confirm(id)) "اتأكد #$id" else "مفيش إدخال بالرقم ده"
+            }
             lower.startsWith("delete ") -> {
                 val id = a.substring(7).trim().removePrefix("#").toIntOrNull()
                 if (id == null) "اكتب رقم الإدخال: /memory delete 3"
@@ -19,7 +29,7 @@ object MemoryCommand {
             }
             lower == "clear yes" -> { mem.clear(); "الذاكرة اتمسحت كلها." }
             lower == "clear" -> "ده بيمسح كل الذاكرة. اكتب: /memory clear yes"
-            else -> "/memory [list] | add نص | task نص | delete رقم | clear yes"
+            else -> "/memory [list] | add نص | task نص | confirm رقم | delete رقم | clear yes"
         }
     }
 

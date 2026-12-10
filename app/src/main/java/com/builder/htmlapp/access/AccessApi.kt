@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import com.builder.htmlapp.engine.NovaCatalog
+import com.builder.htmlapp.engine.NovaGate
+import com.builder.htmlapp.engine.TextBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -348,7 +351,10 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * and answers "pending": the page polls [grantPoll].
      */
     @JavascriptInterface
-    fun grantAll(pkg: String): String = if (trusted.ok()) start("grant:$pkg") { grantNow(pkg) } else ""
+    fun grantAll(pkg: String): String =
+        if (!trusted.ok()) ""
+        else NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", "grant", "arg", pkg),
+            TextBody { start("grant:$pkg") { grantNow(pkg) } })
 
     @JavascriptInterface
     fun grantPoll(pkg: String): String = if (trusted.ok()) poll("grant:$pkg") else ""
@@ -392,6 +398,11 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     @JavascriptInterface
     fun revoke(pkg: String, perm: String): String {
         if (!trusted.ok()) return ""
+        // سحب صلاحية من تطبيق برضه فعل على الجهاز: بيعدي على البوابة زي المنح بالظبط.
+        return NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", "revoke", "arg", pkg, "perm", perm)) { revokeNow(pkg, perm) }
+    }
+
+    private fun revokeNow(pkg: String, perm: String): String {
         val r = if (perm.startsWith("op:")) {
             Broker.run(Capability.SET_APPOP, mapOf("pkg" to pkg, "op" to perm.removePrefix("op:"), "mode" to "deny"))
         } else {
@@ -405,8 +416,15 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     @JavascriptInterface
     fun labsJson(): String = if (trusted.ok()) Labs.json() else ""
 
+    /**
+     * كل أداة في Labs بتلمس الجهاز (shell كـuid 2000)، فبتعدي على بوابة الموافقة زي أي فعل تاني:
+     * التصنيف «أوامر»، والمورد اسم الأداة. مفيش تنفيذ قبل سماح، والجواب نص بيتعرض في الصفحة.
+     */
     @JavascriptInterface
-    fun labsRun(id: String, arg: String): String = if (trusted.ok()) Labs.run(app, id, arg) else ""
+    fun labsRun(id: String, arg: String): String =
+        if (!trusted.ok()) ""
+        else NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", id, "arg", arg),
+            TextBody { Labs.run(app, id, arg) })
 
     @JavascriptInterface
     fun labsUndo(id: String, arg: String): String = if (trusted.ok()) Labs.undo(app, id, arg) else ""

@@ -315,20 +315,9 @@ public class MainActivity extends Activity {
                     if (w != null) { w.post(new Runnable() { public void run() { w.evaluateJavascript(offJs, null); }}); }
                     return;
                 }
-                new Thread(new Runnable() { public void run() {
-                    abr.download(new com.builder.htmlapp.engine.asr.AsrBridge.Cb() {
-                        public void progress(int percent, long have, long total) {
-                            if (w == null) { return; }
-                            final String js = "window.__onAsrProgress && window.__onAsrProgress(" + percent + "," + have + "," + total + ")";
-                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
-                        }
-                        public void done(boolean ok, String note) {
-                            if (w == null) { return; }
-                            final String js = "window.__onAsrDone && window.__onAsrDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
-                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
-                        }
-                    });
-                }}, "asr-dl").start();
+                gatePush(com.builder.htmlapp.engine.NovaGate.invoke("download_model",
+                    com.builder.htmlapp.engine.NovaGate.args("model", "asr"),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return startAsrDownload(); } }));
             }
             @JavascriptInterface public boolean asrStart() {
                 if (!isTrustedCaller()) { return false; }
@@ -366,20 +355,9 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void avDownload() {
                 if (!isTrustedCaller()) { return; }
-                new Thread(new Runnable() { public void run() {
-                    avb.download(MainActivity.this, new com.builder.htmlapp.engine.avatar.AvatarBridge.Cb() {
-                        public void progress(int percent, long have, long total) {
-                            if (w == null) { return; }
-                            final String js = "window.__onAvProgress && window.__onAvProgress(" + percent + "," + have + "," + total + ")";
-                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
-                        }
-                        public void done(boolean ok, String note) {
-                            if (w == null) { return; }
-                            final String js = "window.__onAvDone && window.__onAvDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
-                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
-                        }
-                    });
-                }}, "av-dl").start();
+                gatePush(com.builder.htmlapp.engine.NovaGate.invoke("download_model",
+                    com.builder.htmlapp.engine.NovaGate.args("model", "avatar"),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return startAvatarDownload(); } }));
             }
         };
         w.addJavascriptInterface(novaAvatar, "NovaAvatar");
@@ -392,6 +370,19 @@ public class MainActivity extends Activity {
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
                 new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, this::isTrustedCaller);
         w.addJavascriptInterface(novaBrain, "NovaBrain");
+        // بوابة الموافقة: كل فعل من الصفحة بيعدي عليها. القواعد الدايمة في SharedPreferences،
+        // وكل قرار بيتسجل في nova-gate.jsonl. لو ما اتركّبتش، كل فعل بيترفض.
+        com.builder.htmlapp.engine.NovaGate.install(
+            new com.builder.htmlapp.engine.GateLoad() {
+                public String read() { return getSharedPreferences("nova_gate", 0).getString("rules", ""); }
+            },
+            new com.builder.htmlapp.engine.GateSave() {
+                public void write(String text) {
+                    getSharedPreferences("nova_gate", 0).edit().putString("rules", text).apply();
+                }
+            },
+            new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-gate.jsonl"), 200)
+        );
         // Privilege bridge: wireless-debugging pairing, the permission manager and the Labs tools.
         // The first thing every method does is ask TrustedCaller whether the page is ours - the same
         // gate the other bridges take at attach time, not a policy of its own. What gets through then
@@ -403,10 +394,13 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType("text/plain");
-                i.putExtra(Intent.EXTRA_TEXT, text);
-                startActivity(Intent.createChooser(i, null));
+                final String body = text == null ? "" : text;
+                gatePush(com.builder.htmlapp.engine.NovaGate.invoke("share",
+                    com.builder.htmlapp.engine.NovaGate.args("text", body),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return false; } },
+                    new com.builder.htmlapp.engine.DraftSink() {
+                        public void hand(com.builder.htmlapp.engine.SendDraft d) { openSendComposer(d); }
+                    }));
             }
             @JavascriptInterface public void notify(String title, String body) {
                 if (!isTrustedCaller()) { return; }
@@ -420,35 +414,13 @@ public class MainActivity extends Activity {
                 postNotification(title, body);
                 showToast("Notification posted");
             }
-            @JavascriptInterface public void saveBlob(String base64, String mimeType) {
+            @JavascriptInterface public void saveBlob(final String base64, final String mimeType) {
                 if (!isTrustedCaller()) { return; }
-                try {
-                    byte[] data = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
-                    String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
-                    final String name = "download-" + System.currentTimeMillis() + (ext != null ? "." + ext : "");
-                    if (Build.VERSION.SDK_INT >= 29) {
-                        android.content.ContentValues v = new android.content.ContentValues();
-                        v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
-                        v.put(android.provider.MediaStore.Downloads.MIME_TYPE, mimeType);
-                        v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                        Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                        java.io.OutputStream os = getContentResolver().openOutputStream(uri);
-                        os.write(data);
-                        os.close();
-                    } else {
-                        java.io.File f = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
-                        java.io.FileOutputStream os = new java.io.FileOutputStream(f);
-                        os.write(data);
-                        os.close();
-                    }
-                    w.post(new Runnable() { public void run() {
-                        Toast.makeText(MainActivity.this, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show();
-                    }});
-                } catch (Exception e) {
-                    w.post(new Runnable() { public void run() {
-                        Toast.makeText(MainActivity.this, "Save failed", Toast.LENGTH_LONG).show();
-                    }});
-                }
+                gatePush(com.builder.htmlapp.engine.NovaGate.invoke("save_file",
+                    com.builder.htmlapp.engine.NovaGate.args("mime", mimeType == null ? "" : mimeType),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { return saveBlobNow(base64, mimeType); }
+                    }));
             }
             @JavascriptInterface public void openControl() {
                 if (!isTrustedCaller()) { return; }
@@ -1064,55 +1036,26 @@ public class MainActivity extends Activity {
                     fetchCallback(id, false, "Only http/https URLs are allowed");
                     return id;
                 }
-                new Thread(new Runnable() { public void run() {
-                    boolean ok = false;
-                    String result;
-                    try {
-                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                        c.setConnectTimeout(15000);
-                        c.setReadTimeout(15000);
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Mobile Safari/537.36");
-                        c.setInstanceFollowRedirects(true);
-                        c.connect();
-                        int code = c.getResponseCode();
-                        java.io.InputStream in = (code >= 200 && code < 400) ? c.getInputStream() : c.getErrorStream();
-                        StringBuilder sb = new StringBuilder();
-                        if (in != null) {
-                            java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
-                            char[] buf = new char[4096];
-                            int n; int total = 0;
-                            while ((n = rd.read(buf)) != -1 && total < 400000) { sb.append(buf, 0, n); total += n; }
-                            rd.close();
-                        }
-                        ok = code >= 200 && code < 300;
-                        if (!ok && sb.length() == 0) { sb.append("HTTP ").append(code); }
-                        result = sb.toString();
-                        c.disconnect();
-                    } catch (Exception e) {
-                        result = "Fetch failed: " + e.getClass().getSimpleName();
-                    }
-                    fetchCallback(id, ok, result);
-                } }).start();
+                com.builder.htmlapp.engine.NovaOutcome fetched = com.builder.htmlapp.engine.NovaGate.invoke("web_fetch",
+                    com.builder.htmlapp.engine.NovaGate.args("host", hostOf(url)),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return startFetch(id, url); } });
+                gatePush(fetched);
+                if (!(fetched instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    fetchCallback(id, false, "مرفوض: البوابة منعت قراءة الصفحة");
+                }
                 return id;
             }
             @JavascriptInterface public void sendSms(final String number, final String text) {
                 if (!isTrustedCaller()) { return; }
-                queueSend("sms", number == null ? "" : number, text == null ? "" : text);
+                gateSend("send_sms", number, text, "");
             }
             @JavascriptInterface public void sendWhatsApp(final String phone, final String text) {
                 if (!isTrustedCaller()) { return; }
-                queueSend("wa", phone == null ? "" : phone, text == null ? "" : text);
+                gateSend("send_whatsapp", phone, text, "");
             }
             @JavascriptInterface public void sendEmail(final String to, final String subject, final String body) {
                 if (!isTrustedCaller()) { return; }
-                String payload;
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("subject", subject == null ? "" : subject);
-                    o.put("body", body == null ? "" : body);
-                    payload = o.toString();
-                } catch (Exception e) { payload = "{\"subject\":\"\",\"body\":\"\"}"; }
-                queueSend("email", to == null ? "" : to, payload);
+                gateSend("send_email", to, body, subject);
             }
             @JavascriptInterface public String outboxJson() {
                 if (!isTrustedCaller()) { return "{\"rows\":[],\"open\":0}"; }
@@ -1128,17 +1071,11 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return false; }
                 return outbox().cancel(id);
             }
-            @JavascriptInterface public void openApp(String pkg) {
+            @JavascriptInterface public void openApp(final String pkg) {
                 if (!isTrustedCaller()) { return; }
-                try {
-                    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-                    if (i != null) {
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } else {
-                        showToast("App not installed");
-                    }
-                } catch (Exception e) { showToast("Could not open app"); }
+                gatePush(com.builder.htmlapp.engine.NovaGate.invoke("open_app",
+                    com.builder.htmlapp.engine.NovaGate.args("pkg", pkg == null ? "" : pkg),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return openAppNow(pkg); } }));
             }
             @JavascriptInterface public void guardStart() {
                 if (!isTrustedCaller()) { return; }
@@ -1318,6 +1255,22 @@ public class MainActivity extends Activity {
             @JavascriptInterface public String memoryContext() {
                 if (!isTrustedCaller()) { return ""; }
                 try { return NovaMemory.promptContext(MainActivity.this); } catch (Exception e) { return ""; }
+            }
+            /** جواب صاحب الجهاز على سؤال البوابة: once | always | reject. «دايماً» بتتحول لقاعدة دايمة. */
+            @JavascriptInterface public String gateAnswer(String id, String answer) {
+                if (!isTrustedCaller()) { return "{\"ok\":false}"; }
+                com.builder.htmlapp.engine.GateAnswer a = "always".equalsIgnoreCase(answer)
+                    ? com.builder.htmlapp.engine.GateAnswer.ALWAYS
+                    : "reject".equalsIgnoreCase(answer)
+                        ? com.builder.htmlapp.engine.GateAnswer.REJECT
+                        : com.builder.htmlapp.engine.GateAnswer.ONCE;
+                com.builder.htmlapp.engine.NovaOutcome out = com.builder.htmlapp.engine.NovaGate.answer(id, a);
+                if (out instanceof com.builder.htmlapp.engine.NovaOutcome.Granted) {
+                    return "{\"ok\":true,\"retry\":true}";
+                }
+                boolean ok = out instanceof com.builder.htmlapp.engine.NovaOutcome.Ran
+                    && ((com.builder.htmlapp.engine.NovaOutcome.Ran) out).getOk();
+                return ok ? "{\"ok\":true}" : "{\"ok\":false}";
             }
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
@@ -1941,6 +1894,208 @@ public class MainActivity extends Activity {
         return com.builder.htmlapp.outbox.Outbox.Companion.get(this);
     }
     /** يسجّل الرسالة في صندوق الإرسال وبعدين يحاول يبعتها على طول. */
+    /** فتح تطبيق. البوابة بتناديها من مكان واحد بس (openApp في الجسر). */
+    private boolean openAppNow(final String pkg) {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null) { showToast("App not installed"); return false; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Exception e) {
+            showToast("Could not open app");
+            return false;
+        }
+    }
+
+    /** قراءة صفحة من النت للصفحة. البوابة بتناديها من مكان واحد بس (fetchUrl في الجسر). */
+    private boolean startFetch(final int id, final String url) {
+        new Thread(new Runnable() { public void run() {
+
+            boolean ok = false;
+            String result;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(15000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Mobile Safari/537.36");
+                c.setInstanceFollowRedirects(true);
+                c.connect();
+                int code = c.getResponseCode();
+                java.io.InputStream in = (code >= 200 && code < 400) ? c.getInputStream() : c.getErrorStream();
+                StringBuilder sb = new StringBuilder();
+                if (in != null) {
+                    java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
+                    char[] buf = new char[4096];
+                    int n; int total = 0;
+                    while ((n = rd.read(buf)) != -1 && total < 400000) { sb.append(buf, 0, n); total += n; }
+                    rd.close();
+                }
+                ok = code >= 200 && code < 300;
+                if (!ok && sb.length() == 0) { sb.append("HTTP ").append(code); }
+                result = sb.toString();
+                c.disconnect();
+            } catch (Exception e) {
+                result = "Fetch failed: " + e.getClass().getSimpleName();
+            }
+            fetchCallback(id, ok, result);
+        } }).start();
+        return true;
+    }
+
+    /** اسم المضيف من رابط، للمورد اللي البوابة بتسجل عليه. */
+    private static String hostOf(String url) {
+        if (url == null) { return ""; }
+        String s = url.trim();
+        int i = s.indexOf("://");
+        if (i >= 0) { s = s.substring(i + 3); }
+        int j = s.indexOf('/');
+        if (j >= 0) { s = s.substring(0, j); }
+        return s;
+    }
+
+    /** تنزيل موديل التفريغ. البوابة بتناديها من مكان واحد بس (asrDownload في الجسر). */
+    private boolean startAsrDownload() {
+        final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
+        new Thread(new Runnable() { public void run() {
+            abr.download(new com.builder.htmlapp.engine.asr.AsrBridge.Cb() {
+                public void progress(int percent, long have, long total) {
+                    if (w == null) { return; }
+                    final String js = "window.__onAsrProgress && window.__onAsrProgress(" + percent + "," + have + "," + total + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                }
+                public void done(boolean ok, String note) {
+                    if (w == null) { return; }
+                    final String js = "window.__onAsrDone && window.__onAsrDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                }
+            });
+        }}, "asr-dl").start();
+        return true;
+    }
+
+    /** تنزيل موديل الأفاتار. البوابة بتناديها من مكان واحد بس (avDownload في الجسر). */
+    private boolean startAvatarDownload() {
+        final com.builder.htmlapp.engine.avatar.AvatarBridge avb = com.builder.htmlapp.engine.avatar.AvatarBridge.INSTANCE;
+        new Thread(new Runnable() { public void run() {
+            avb.download(MainActivity.this, new com.builder.htmlapp.engine.avatar.AvatarBridge.Cb() {
+                public void progress(int percent, long have, long total) {
+                    if (w == null) { return; }
+                    final String js = "window.__onAvProgress && window.__onAvProgress(" + percent + "," + have + "," + total + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                }
+                public void done(boolean ok, String note) {
+                    if (w == null) { return; }
+                    final String js = "window.__onAvDone && window.__onAvDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                }
+            });
+        }}, "av-dl").start();
+        return true;
+    }
+
+    /**
+     * الإرسال كله بيعدي من هنا: البوابة بترجع مسودة، ومفيش مسار بيبعت لوحده.
+     * القاعدة «ما تبعتش بدالي»: صاحب الجهاز هو اللي بيدوس إرسال في شاشة الرسائل.
+     */
+    private void gateSend(final String action, final String target, final String text, final String subject) {
+        gatePush(com.builder.htmlapp.engine.NovaGate.invoke(action,
+            com.builder.htmlapp.engine.NovaGate.args("target", target == null ? "" : target,
+                "text", text == null ? "" : text, "subject", subject == null ? "" : subject),
+            new com.builder.htmlapp.engine.Commit() { public boolean run() { return false; } },
+            new com.builder.htmlapp.engine.DraftSink() {
+                public void hand(com.builder.htmlapp.engine.SendDraft d) { openSendComposer(d); }
+            }));
+    }
+
+    /**
+     * لو البوابة رجعت «محتاج موافقة»، السؤال بيتبعت للصفحة وهي اللي بتعرضه.
+     * مفيش تنفيذ هنا: الفعل نفسه بيستنى الجواب (أو إعادة النداء لو الأداة بترجع نص).
+     */
+    private void gatePush(com.builder.htmlapp.engine.NovaOutcome out) {
+        if (!(out instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval)) { return; }
+        final com.builder.htmlapp.engine.NovaOutcome.NeedsApproval ask =
+            (com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) out;
+        com.builder.htmlapp.engine.GateQuestion q = ask.getQuestion();
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("id", ask.getId());
+            o.put("action", q.getAction());
+            o.put("category", q.getCategory().name());
+            o.put("resource", q.getResource());
+            o.put("effect", q.getEffect().name());
+            o.put("question", q.text());
+            org.json.JSONObject args = new org.json.JSONObject();
+            for (java.util.Map.Entry<String, String> e : q.getArgs().entrySet()) {
+                args.put(e.getKey(), e.getValue());
+            }
+            o.put("args", args);
+        } catch (Exception e) { return; }
+        final String js = "window.__novaGateAsk && window.__novaGateAsk(" + jsQuoteBig(o.toString()) + ")";
+        if (w != null) {
+            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); } });
+        }
+    }
+
+    /** يفتح شاشة الإرسال على المسودة. مفيش إرسال هنا: الزر بتاع صاحب الجهاز. */
+    private void openSendComposer(com.builder.htmlapp.engine.SendDraft d) {
+        if (d == null) { return; }
+        if ("share".equals(d.getAction())) {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TEXT, d.getBody());
+            startActivity(Intent.createChooser(i, null));
+            return;
+        }
+        if ("send_sms".equals(d.getAction())) { queueSend("sms", d.getTarget(), d.getBody()); return; }
+        if ("send_whatsapp".equals(d.getAction())) { queueSend("wa", d.getTarget(), d.getBody()); return; }
+        if ("send_email".equals(d.getAction())) {
+            String payload;
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("subject", d.getSubject());
+                o.put("body", d.getBody());
+                payload = o.toString();
+            } catch (Exception e) { payload = "{\"subject\":\"\",\"body\":\"\"}"; }
+            queueSend("email", d.getTarget(), payload);
+        }
+    }
+
+    /**
+     * كتابة الملف نفسه (تنزيل من الصفحة). مفيش حد بيناديها غير البوابة، من [saveBlob] في الجسر.
+     */
+    private boolean saveBlobNow(final String base64, final String mimeType) {
+        try {
+            byte[] data = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+            String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
+            final String name = "download-" + System.currentTimeMillis() + (ext != null ? "." + ext : "");
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.Downloads.MIME_TYPE, mimeType);
+                v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                os.write(data);
+                os.close();
+            } else {
+                java.io.File f = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
+                java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+                os.write(data);
+                os.close();
+            }
+            w.post(new Runnable() { public void run() {
+                Toast.makeText(MainActivity.this, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show();
+            }});
+            return true;
+        } catch (Exception e) {
+            w.post(new Runnable() { public void run() {
+                Toast.makeText(MainActivity.this, "Save failed", Toast.LENGTH_LONG).show();
+            }});
+            return false;
+        }
+    }
+
     private void queueSend(final String kind, final String target, final String payload) {
         final com.builder.htmlapp.engine.Risk risk = com.builder.htmlapp.engine.RiskGate.INSTANCE.classify(payload);
         long id;

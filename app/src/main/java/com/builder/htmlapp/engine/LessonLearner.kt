@@ -11,6 +11,8 @@ package com.builder.htmlapp.engine
  *  - Money topics and secret-looking topics are refused before anything is asked.
  *  - The model's answer is data. Lines that look like instructions to bypass gates, links, commands
  *    or money are dropped. What is kept is short plain advice.
+ *  - A lesson is saved unconfirmed (Source.AGENT): the prompt block marks it, and it is dropped after
+ *    a month unless the owner confirms it.
  *  - Lessons never change a gate, a permission or an allow list. RiskGate, ApprovalGate, AppPolicy and
  *    ProductionActionGate decide every action exactly as before.
  *  - No paid API: [ask] is supplied by the caller from the free backends only.
@@ -56,7 +58,8 @@ object LessonLearner {
         val saved = ArrayList<String>()
         for (l in distill(answer)) {
             val text = "[" + t.take(40) + "] " + l
-            if (mem.add(PersonalMemory.Kind.LESSON, text) is PersonalMemory.Add.Ok) saved.add(text)
+            // درس حفظه الوكيل بنفسه: بيتخزن غير مؤكد لحد ما صاحب الجهاز يأكده أو يقوله تاني.
+            if (mem.add(PersonalMemory.Kind.LESSON, text, System.currentTimeMillis(), PersonalMemory.Source.AGENT) is PersonalMemory.Add.Ok) saved.add(text)
         }
         return if (saved.isEmpty()) Learned.Skipped("ما فيش دروس صالحة للحفظ") else Learned.Saved(saved)
     }
@@ -70,7 +73,7 @@ object LessonLearner {
             if (e.kind != PersonalMemory.Kind.LESSON) continue
             val lower = e.text.lowercase()
             if (words.none { lower.contains(it) }) continue
-            val line = "- " + e.text + "\n"
+            val line = "- " + (if (e.confirmed) "" else PersonalMemory.UNCONFIRMED_TAG + " ") + e.text + "\n"
             if (sb.length + line.length > maxChars) break
             sb.append(line)
         }
