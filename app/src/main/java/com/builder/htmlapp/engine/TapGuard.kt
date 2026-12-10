@@ -70,6 +70,19 @@ object TapGuard {
     const val HIDDEN = "hidden"
     const val OBSTRUCTED = "obstructed"
 
+    /** The press was aimed at a read of the screen that is no longer the current one. */
+    const val VERSION_MISMATCH = "version_mismatch"
+
+    /**
+     * A press is aimed at one read of the screen, and the numbers in that read only mean what they
+     * meant there. If the screen has been read again since, the same number can be a different
+     * control, so the press is refused by name instead of being re-aimed at whatever took its place.
+     */
+    fun refuseStale(aimedAt: Long, current: Long): TapChoice.Refused? =
+        if (aimedAt == current) null
+        else TapChoice.Refused(VERSION_MISMATCH,
+            "the press was aimed at screen " + aimedAt + ", the screen is at " + current)
+
     /**
      * Finds the one node the press may go to, or refuses. Never picks "the nearest one": a press on
      * the wrong control is worse than a refused press, because a refusal can be reported.
