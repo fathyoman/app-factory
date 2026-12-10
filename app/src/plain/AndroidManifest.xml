@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manifest for a plain app built from app-content by .github/workflows/build.yml.
+  The build copies this file over app/src/main/AndroidManifest.xml, so an app Fa builds for
+  someone else declares only what such an app uses: internet, notifications, vibration, sound and
+  camera. Nova's own components stay out of it: the accessibility service, the share service and
+  its setup screens, the guard service, the local brain screen, the sufi index screen, the control
+  screen, the widget, the battery receiver and the biometric lock, along with their permissions
+  (accessibility, contacts, calendar, media, all-packages, external storage management, system
+  alert window, exact alarms, install packages).
+  The Nova build keeps app/src/main/AndroidManifest.xml untouched.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <application android:label="__APP_NAME__" android:icon="@drawable/app_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="true">
+        <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".NotificationReceiver" android:exported="false"/>
+    </application>
+</manifest>

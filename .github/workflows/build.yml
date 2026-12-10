@@ -40,6 +40,7 @@ jobs:
           rm -rf app/src/main/assets/www
           mkdir -p app/src/main/assets/www
           cp -r "$CONTENT_DIR/." app/src/main/assets/www/
+          cp app/src/plain/AndroidManifest.xml app/src/main/AndroidManifest.xml
           sed -i "s/__APP_NAME__/$APP_NAME/" app/src/main/AndroidManifest.xml
           sed -i "s/__PACKAGE_NAME__/$PACKAGE_NAME/" app/build.gradle
           sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" app/build.gradle
