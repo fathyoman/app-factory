@@ -55,6 +55,10 @@ public class MicQuiet {
         h.post(new Runnable() { public void run() {
             try {
                 if (Build.VERSION.SDK_INT < 23 || am == null) { return; }
+                // Never silence a stream that is already playing. The mic reopens right after a reply
+                // (and every cycle in wake mode), and a mute landing while Nova is still speaking
+                // cuts the tail of the answer. Nothing playing: quiet the streams as before.
+                try { if (am.isMusicActive()) { return; } } catch (Exception ignored) {}
                 doRestore();
                 int mask = 0;
                 for (int i = 0; i < STREAMS.length; i++) {
