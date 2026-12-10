@@ -120,4 +120,31 @@ class BrainStatsTest {
         assertEquals(0.0, BrainStatsFields.of(mt)["tokensPerSec"] as Double, 0.0)
         assertTrue(m.log.all().none { it.contains("context trimmed") })
     }
+
+    @Test
+    fun a_failed_generation_says_which_manager_answered_and_how_long_the_prompt_was() {
+        /* The phone showed "llama generation failed" with no length and no budget, so a refused
+           prompt and a broken engine looked the same. The message must carry both numbers. */
+        val e = FakeEngine(failGenerate = IllegalStateException("llama generation failed"))
+        val m = LocalBrainManager(
+            engineFactory = { e },
+            modelFile = { TestModel.valid(tmp.root) },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { 5_000_000_000L }
+        )
+        val prompt = "س".repeat(4321)
+        val r = m.generate(null, prompt)
+        assertTrue(r is GenResult.Failed)
+        val msg = (r as GenResult.Failed).reason
+        assertTrue("the message must name the manager: " + msg, msg.contains("manager#" + m.id))
+        assertTrue("the message must carry the prompt length: " + msg, msg.contains("promptChars=4321"))
+        assertTrue("the message must carry the budget: " + msg, msg.contains("maxTokens="))
+        assertTrue("the message must carry the state: " + msg, msg.contains("state="))
+        assertTrue("two managers must not share an id", m.id != LocalBrainManager(
+            engineFactory = { FakeEngine() },
+            modelFile = { TestModel.valid(tmp.root, "second.litertlm") },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { 5_000_000_000L }
+        ).id)
+    }
 }

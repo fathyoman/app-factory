@@ -315,7 +315,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val pin = GgufBrain.chosen(app)
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
-        "dev=${Build.MODEL} ram=${totalGb}G free=${AndroidProbes.availRamBytes(app) / (1024 * 1024)}M tier=${pin.tier} brain=${mgr.state.name}" +
+        "dev=${Build.MODEL} ram=${totalGb}G free=${AndroidProbes.availRamBytes(app) / (1024 * 1024)}M tier=${pin.tier} brain=${mgr.state.name}#${mgr.id}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"

@@ -37,10 +37,19 @@ class LocalBrainManager(
     private val check: (File) -> ModelFileCheck.Result = { ModelFileCheck.check(it) }
 ) {
     companion object {
+        private val ids = java.util.concurrent.atomic.AtomicInteger(0)
+        private fun nextId(): Int = ids.incrementAndGet()
+
         /** Room for the engine's cache files on top of the model itself. */
         const val DEFAULT_MIN_FREE_BYTES = 300L * 1024 * 1024
         const val DEFAULT_MAX_TOKENS = 1280
     }
+
+    /**
+     * Which manager this is. Two managers can exist in one session (a tier change builds a new one),
+     * and a failure logged without this number could not be tied to the engine that produced it.
+     */
+    val id: Int = nextId()
 
     private val lock = Any()
     @Volatile private var engine: LlmEngine? = null
@@ -82,7 +91,7 @@ class LocalBrainManager(
                 val m = LoadMetrics(ms, before, safeMemory())
                 lastLoadMetrics = m
                 state = BrainState.READY
-                log.add("load ok in $ms ms; pss=${m.after?.pssKb}kB heap=${m.after?.javaHeapUsedKb}kB")
+                log.add("manager#$id load ok in $ms ms; pss=${m.after?.pssKb}kB heap=${m.after?.javaHeapUsedKb}kB")
                 return LoadResult.Ok(m)
             } catch (t: OutOfMemoryError) {
                 closeQuietly(e)
@@ -133,7 +142,11 @@ class LocalBrainManager(
             synchronized(lock) { closeQuietly(engine); engine = null; fail("out of memory while generating", FailureKind.OUT_OF_MEMORY) }
             return GenResult.Failed("out of memory while generating", FailureKind.OUT_OF_MEMORY)
         } catch (t: Throwable) {
-            val msg = "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}"
+            /* The numbers a failure has to carry: how long the prompt was, the budget the engine
+               was given, and which manager and state answered. Without them the only record of a
+               refused prompt was the exception's name. */
+            val msg = "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
+                " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
             synchronized(lock) { failureCount++; lastError = msg; log.add(msg) }
             return GenResult.Failed(msg, FailureKind.ENGINE)
         } finally {
