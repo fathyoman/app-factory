@@ -124,9 +124,15 @@ def any_query(terms):
 
 
 def df(c, term):
-    """How many passages match one term. 0.03 ms per term; no extra index needed."""
+    """How many passages match one term, exactly as BrainWalk.df asks it (BrainWalk.kt:154).
+
+    This used to go through term_expr(term, False), which also matches the *stem* of the word
+    against stem_norm and heading_norm. That makes the harness think a word the books never use is
+    known: "بياكلوا" reads 18 here and 0 on the phone, so the harness kept words the phone drops and
+    refused questions the phone answers. The phone matches the raw token, so this does too.
+    """
     try:
-        return c.q("select count(*) from passages_fts where passages_fts match ?", (term_expr(term, False),))[0][0]
+        return c.q("select count(*) from passages_fts where passages_fts match ?", (term,))[0][0]
     except sqlite3.Error:
         return 0
 
@@ -399,6 +405,12 @@ def recall(c, query, limit=4, variant=()):
 
 # --------------------------------------------------------------- BrainWalk (port)
 ARABIC = re.compile('[\u0621-\u064A]+')
+# The phone's own filter, copied verbatim from BrainWalk.kt (STOP at :31, QWORDS at :44).
+# The old jsq flag used the page's lists plus suffix stripping, which drops words the phone keeps
+# ("عند", "قال"), so it scored a term list the phone never builds. kstop is the exact port.
+BW_STOP_KT = set("""من في على الى إلى عن مع هذا هذه ذلك التي الذي ان أن كان كانت ما لا هو هي ثم قد كل بعض غير بين كيف ماذا هل لماذا اين أين متى""".split())
+BW_QWORDS_KT = set("""ايه اية ايش وش ليه ليش ازاي مين منين احنا انا قول قولي قوللي ليا احكي احكيلي حكايه اشرح اشرحلي عايز عاوز اعرف ممكن سمحت يا طيب خلاص كمان تاني كده كدا يعني برضو برضه دايما اللي ده دا دي حاجه شي شيء حدثني كلمني عرفني اعملي اعمل اعمللي لخص لخصلي ملخص تلخيص اكتب اكتبلي وريني قارن قابل حكايات قصه قصص اخبار قاله قالت بيقول بتقول يقول تحكي حكيلنا فرق معني تعريف حكم شروط شرط كلام اقوال اسباب انواع كتاب باب فصل صفحه مؤلف صاحب ديوان جزء اذكر اذكرلي ترجمه خبر كام فين امتي""".split())
+
 BW_STOP = set("""من في على الى إلى عن مع هذا هذه ذلك التي الذي ان أن كان كانت ما لا هو هي ثم قد كل بعض غير بين كيف ماذا هل لماذا اين أين متى""".split())
 MIN_COVERAGE = 0.5
 SEEDS = 8
@@ -429,13 +441,16 @@ def bw_norm(s):
     return ''.join(out)
 
 
-def bw_terms(q, jsq=False):
+def bw_terms(q, jsq=False, kstop=False):
     n = bw_norm(q)
     out = []
     for m in ARABIC.findall(n):
         if len(m) <= 2 or m in BW_STOP or m in out:
             continue
-        if jsq:
+        if kstop:
+            if m in BW_STOP_KT or m in BW_QWORDS_KT:
+                continue
+        elif jsq:
             # the page's own content-word filter, which the brain path never got
             if m in NV_SQ or m in NV_SF:
                 continue
@@ -471,8 +486,15 @@ def brainwalk(c, g, question, min_cov=MIN_COVERAGE, hops=HOPS, seeds=SEEDS, per_
     """BrainWalk.walk, including its per-node graph queries and per-edge corpus lookups."""
     t = {}
     st = time.perf_counter()
-    terms = bw_terms(question, jsq=('jsq' in variant))
+    terms = bw_terms(question, jsq=('jsq' in variant), kstop=('nojsq' not in variant and 'jsq' not in variant))
     t['terms'] = (time.perf_counter() - st) * 1000
+    if 'unseensplit' in variant and terms:
+        # mirror of BrainWalk.walk: a word the books never use is the subject or filler, not a
+        # scoring penalty. Refuse when it is half the question or more; otherwise drop it.
+        unknown = [x for x in terms if df(c, x) == 0]
+        if len(unknown) * 2 >= len(terms):
+            return {'hits': [], 'notInBooks': True, 'reason': 'not-in-books', 'terms': terms, 'stage': t}
+        terms = [x for x in terms if x not in unknown]
     if not terms:
         return {'hits': [], 'notInBooks': True, 'reason': 'no-terms', 'terms': terms, 'stage': t}
     if 'need2' in variant:
@@ -612,7 +634,8 @@ def run(questions, db, graph, path, variant=None, repeat=1, warm=True):
     out = []
     for q in questions:
         rec = {'id': q['id'], 'q': q['q'], 'kind': q.get('kind', 'in'),
-               'gold': q.get('gold', []), 'runs': []}
+               'gold': q.get('gold', []), 'tier': q.get('tier', ''), 'src': q.get('src', ''),
+               'runs': []}
         for _ in range(repeat):
             c.stats = {'sql': 0, 'rows': 0}
             t0 = time.perf_counter()
@@ -727,11 +750,28 @@ def main():
     ap.add_argument('--json', default='')
     ap.add_argument('--verbose', action='store_true')
     a = ap.parse_args()
+    # jsq is not a variant any more: it is the phone's own term filter, so it is always on.
+    # --variant nojsq turns it off only to reproduce an old, wrong measurement.
+    _v = [x for x in (a.variant or '').split(',') if x and x not in ('jsq', 'kstop')]
+    if 'nojsq' not in _v and 'jsq' not in _v:
+        _v.append('kstop')
+    a.variant = ','.join(_v)
+    print('# path=%s variant=%s' % (a.path, a.variant))
     qs = json.load(open(a.questions))
     recs = run(qs, a.db, a.graph, a.path, a.variant, a.repeat)
     m = metrics(recs)
     m['path'] = a.path
     m['variant'] = a.variant
+    tiers = {}
+    for tier in ('eg', 'orig'):
+        sub = [r for r in recs if r.get('tier') == tier]
+        if sub:
+            tiers[tier] = metrics(sub)
+    if tiers:
+        m['tiers'] = tiers
+        head = tiers.get('eg') or next(iter(tiers.values()))
+        print('# headline tier=%s hit@1=%s hit@4=%s n=%s' % (
+            'eg' if 'eg' in tiers else next(iter(tiers)), head['hit@1'], head['hit@4'], head['positives']))
     print(json.dumps(m, ensure_ascii=False))
     if a.verbose:
         for r in recs:
