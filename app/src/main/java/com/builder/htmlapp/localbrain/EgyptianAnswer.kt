@@ -42,6 +42,15 @@ object EgyptianAnswer {
         "llama_jni.c; early stop on the finished الإجابة: line needs the stop inside the decode loop, " +
         "so the 400 cap stands and extraction happens after the fact"
 
+    /**
+     * الجملة اللي مينفعش حد يقراها غلط: الباس الأول هو هو اللي الموبايل بيعمله النهاردة (greedy)،
+     * والباس التاني مش موجود على الموبايل أصلًا. فأي رقم فيه إجابة من الباس التاني هو رقم عن حاجة
+     * تانية مش عن التطبيق ده.
+     */
+    const val PASS2_DOES_NOT_EXIST_ON_DEVICE =
+        "pass 1 is greedy and reproducible on the device; pass 2 needs a sampler chain that does not " +
+            "exist yet, so any figure that includes a pass-2 answer describes something other than this app"
+
     /** آخر تطابق لسطر «الإجابة: …»، مش الأول: الموديل ممكن يكتبها في التفكير كمان. */
     private val ANSWER_LINE = Regex("الإجابة\\s*:\\s*([^\\n]+)")
 
