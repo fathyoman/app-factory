@@ -21,6 +21,12 @@ object EgyptianAnswer {
     const val PASS2_SYSTEM = "انت مساعد مصري بترد بالمصري، وبترد على قد السؤال من غير رغي."
     const val PASS2_SUFFIX = " /no_think"
 
+    /**
+     * هل الباس التاني متاح على الجهاز؟ لأ: حلقة التوليد greedy، والباس التاني محتاج sampler chain
+     * الإنجن مش عنده. السلم بيتقرا والحلقة دي مقفولة.
+     */
+    const val PASS2_AVAILABLE = false
+
     const val PASS1_MAX_TOKENS = 400
     const val PASS2_MAX_TOKENS = 80
     const val SEED = 42
@@ -78,6 +84,7 @@ object EgyptianAnswer {
     fun answer(
         question: String,
         enabled: Boolean = ENABLED,
+        pass2Available: Boolean = PASS2_AVAILABLE,
         pass1: (system: String, user: String) -> String?,
         pass2: (system: String, user: String) -> String?,
         excerpt: () -> String?
@@ -86,6 +93,12 @@ object EgyptianAnswer {
         if (!enabled) return null
         val raw1 = try { pass1(PASS1_SYSTEM, question) } catch (t: Throwable) { null }
         val a1 = extractAnswer(raw1)
+        if (!pass2Available) {
+            /* السلم المنشور بيقول "ارميه وجرب الباس التاني"، والباس التاني مش موجود على الجهاز:
+               الحلقة greedy ومحتاجة sampler chain مش موجود. فالخطوة الغير متاحة بتتقفل، والرد
+               بيروح للمقطع على طول. ده مش سهو، ده السلوك اللي الجهاز يقدر ينفذه. */
+            return if (a1 != null && !EchoGuard.isEcho(question, a1)) a1 else excerpt()
+        }
         val second: () -> String? = {
             try { firstLine(pass2(PASS2_SYSTEM, question + PASS2_SUFFIX)) } catch (t: Throwable) { null }
         }
