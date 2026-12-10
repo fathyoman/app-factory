@@ -62,7 +62,9 @@ class GateQuestion(
     val resource: String,
     val effect: GateEffect,
     /** وسايط الفعل زي ما جت، عشان الصفحة تعيد نفس النداء بعد الموافقة. */
-    val args: Map<String, String> = emptyMap()
+    val args: Map<String, String> = emptyMap(),
+    /** ليه بيتسأل، لو السبب مش التصنيف: وسيط مش من كلام صاحب الجهاز مثلًا. */
+    val note: String = ""
 ) {
     /** نص السؤال. بيعرض الوسايط اللي المستخدم بيوافق عليها، مش اسم الأداة بس. */
     fun text(): String {
@@ -72,14 +74,15 @@ class GateQuestion(
             GateEffect.EXECUTE -> "ينفّذ على"
         }
         val head = "نوفا عايزة $what «$resource» (${category.ar})."
-        if (args.isEmpty()) return "$head أوافق؟"
+        val tail = if (note.isBlank()) "" else "\n" + note
+        if (args.isEmpty()) return "$head$tail أوافق؟"
         val detail = args.entries
             .sortedBy { it.key }
             .joinToString("، ") { (k, v) ->
                 val t = if (v.length > 120) v.take(120) + "…" else v
                 "$k = $t"
             }
-        return "$head\nالتفاصيل: $detail\nأوافق؟"
+        return "$head$tail\nالتفاصيل: $detail\nأوافق؟"
     }
 }
 
