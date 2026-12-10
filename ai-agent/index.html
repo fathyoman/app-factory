@@ -5995,6 +5995,34 @@ var DGPROV={
  'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real'
 };
 var DGRES={};
+/* Four verdicts, and only one of them is a success.
+   pass    the action happened and the line prints the number it measured
+   fail    it ran and the answer is wrong
+   blocked it never ran, or ran without measuring: the line names what was missing
+   sim     it only ran in the dry-run guard: counted and shown, never added to a pass total
+   grey stays as the old spelling of blocked so nothing that already reads .grey breaks. */
+var DGSLABEL={pass:'أخضر',fail:'أحمر',blocked:'متوقف',sim:'محاكاة',run:'بيشتغل',grey:'متوقف'};
+function dgStateOf(r){
+  if(!r){return '';}
+  if(r.state){return r.state;}
+  return r.ok?'pass':(r.grey?'blocked':'fail');
+}
+function dgIsPass(r){return dgStateOf(r)==='pass';}
+function dgIsRed(r){return dgStateOf(r)==='fail';}
+function dgTally(){
+  var c={pass:0,fail:0,blocked:0,sim:0};
+  function add(r){
+    var st=dgStateOf(r);
+    if(st==='pass'){c.pass++;}
+    else if(st==='fail'){c.fail++;}
+    else if(st==='sim'){c.sim++;}
+    else{c.blocked++;}
+  }
+  for(var k in DGRES){if(DGRES.hasOwnProperty(k)){add(DGRES[k]);}}
+  for(var i=0;i<DGSKILLRES.length;i++){add(DGSKILLRES[i]);}
+  for(var j=0;j<DGPROBE.length;j++){add(DGPROBE[j]);}
+  return c;
+}
 function dgMeta(name){for(var i=0;i<DGMETA.length;i++){if(DGMETA[i].t===name){return DGMETA[i];}}return null;}
 function dgMetaById(id){for(var i=0;i<DGMETA.length;i++){if(DGMETA[i].id===id){return DGMETA[i];}}return null;}
 function dgProbe(){
@@ -6066,8 +6094,9 @@ function dgGraph(){
   }
   for(var n=0;n<DGMETA.length;n++){
     var mm=DGMETA[n],r=DGRES[mm.t];
-    var col=!r?'#4b5563':(r.ok?'#16a34a':'#dc2626');
-    var ring=r&&!r.ok?' stroke="#fca5a5" stroke-width="1.5"':'';
+    var _gs=dgStateOf(r);
+    var col=!r?'#4b5563':(_gs==='pass'?'#16a34a':(_gs==='fail'?'#dc2626':(_gs==='sim'?'#d97706':'#6b7280')));
+    var ring=r&&_gs==='fail'?' stroke="#fca5a5" stroke-width="1.5"':'';
     svg+='<g onclick="dgNode(\''+mm.id+'\')" style="cursor:pointer">'+
       '<circle cx="'+mm.x+'" cy="'+mm.y+'" r="12" fill="'+col+'"'+ring+'/>'+
       '<text x="'+mm.x+'" y="'+(mm.y+21)+'" fill="#cbd5e1" font-size="8" text-anchor="middle">'+mm.s+'</text></g>';
@@ -6079,18 +6108,18 @@ function dgNode(id){
   if(!m||!box){return;}
   var r=DGRES[m.t]||{};
   box.style.display='block';
-  box.textContent=m.t+' — '+(r.ok?'أخضر':(r.ok===false?'أحمر':'رمادي: الاختبار ماجاش'))+'\n'+(r.why||'')+((r.ok===false)?('\n↳ '+m.act):'');
+  box.textContent=m.t+' — '+(!r.state?'الاختبار ماجاش':(DGSLABEL[dgStateOf(r)]||'?'))+'\n'+(r.why||'')+((r.state&&r.state!=='pass')?('\n↳ '+m.act):'');
 }
 function dgRoot(){
   var fail=[];
-  for(var i=0;i<DGMETA.length;i++){var r=DGRES[DGMETA[i].t];if(r&&!r.ok){fail.push(DGMETA[i]);}}
+    for(var i=0;i<DGMETA.length;i++){var r=DGRES[DGMETA[i].t];if(dgIsRed(r)){fail.push(DGMETA[i]);}}
   if(!fail.length){return null;}
   var best=null;
   for(var j=0;j<fail.length;j++){
     var m=fail[j],up=0;
     for(var k=0;k<m.dep.length;k++){
       var d=dgMetaById(m.dep[k]);
-      if(d&&DGRES[d.t]&&!DGRES[d.t].ok){up++;}
+      if(d&&dgIsRed(DGRES[d.t])){up++;}
     }
     if(!best||up<best.up){best={m:m,up:up};}
   }
@@ -6105,14 +6134,17 @@ function dgSay(passes,failCount){
     if(DGPROBE[pi].grade==='cannot'){cantProbe++;}else{badProbe.push(DGPROBE[pi]);}
   }
   var badSkill=[];
-  for(var si=0;si<DGSKILLRES.length;si++){if(DGSKILLRES[si].grade==='wrong'){badSkill.push(DGSKILLRES[si]);}}
+  for(var si=0;si<DGSKILLRES.length;si++){if(dgIsRed(DGSKILLRES[si])){badSkill.push(DGSKILLRES[si]);}}
+  var _tally=dgTally(),_sims=_tally.sim,_blocks=_tally.blocked;
   if(!root&&!badProbe.length&&badSkill.length){
     line='المهارات: '+badSkill.length+' مش شغالة، أولهم «'+badSkill[0].n+'» — '+badSkill[0].why+'. الباقي أخضر، والتقرير فيه كل مهارة وسطرها.';
   }else if(!root&&badProbe.length){
     var g=badProbe[0];
     line='الملفات والأبواب كلها خضرا، بس الدماغ غلط في '+badProbe.length+' من '+DGPROBE.length+' في التجربة الحية. أولهم «'+g.q+'»: '+(g.grade==='cannot'?'مش قادر أحكم':(g.kind==='refuse'?'اخترع رد بدل ما يرفض':'رد غلط'))+'. بص على السطر الأحمر في التجربة تحت، والتقرير فيه الطريق اللي مشي فيه.';
+  }else if(!root&&(_sims||_blocks)){
+    line='مفيش أحمر. '+_blocks+' سطر متوقف محتاج حاجة ناقصة'+( _sims?('، و'+_sims+' سطر محاكاة مش تنفيذ'):'')+'. التقرير تحت بيقول كل واحد ناقصه إيه بالحرف.';
   }else if(!root){
-    line='كل حاجة خضرا: '+passes+' اختبار و'+DGPROBE.length+' تجربة حية عدّوا، ومفيش حاجة حمرا في قلب التطبيق.';
+    line='كل حاجة خضرا: '+passes+' اختبار و'+DGPROBE.length+' تجربة حية عدّوا، ومفيش حاجة حمرا ولا متوقفة في قلب التطبيق.';
   }else{
     var blocked=[];
     for(var i=0;i<DGMETA.length;i++){
@@ -6142,23 +6174,30 @@ function dgReportText(){
   h.push('lastPair: '+(p.lastPair||'-'));
   if(p.audit){h.push('audit-tail: '+String(p.audit).replace(/\n/g,' | '));}
   if(window.__dgSum){h.push('summary: '+window.__dgSum);}
-  h.push('--- tests ---');
-  for(var i=0;i<DGMETA.length;i++){
-    var m=DGMETA[i],r=DGRES[m.t];
-    if(!r){continue;}
-    h.push((r.ok?'PASS ':r.grey?'GREY':'FAIL ')+m.t+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(r.ok?'':(' >> '+m.act)));
+  var _t=dgTally();
+  h.push('counts: '+_t.pass+' pass · '+_t.fail+' fail · '+_t.blocked+' blocked · '+_t.sim+' simulated (not a pass)');
+  /* Every result that exists, in the order it ran. This used to walk DGMETA, so seven tests ran,
+     were counted in the summary and never appeared in the file at all. */
+  var _names=[];for(var _n in DGRES){if(DGRES.hasOwnProperty(_n)){_names.push(_n);}}
+  h.push('--- tests ('+_names.length+') ---');
+  for(var i=0;i<_names.length;i++){
+    var r=DGRES[_names[i]],_st=dgStateOf(r);
+    h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='sim'?'SIMULATED':'BLOCKED')+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
   }
+  var _unrun=[];for(var mi=0;mi<DGMETA.length;mi++){if(DGMETA[mi].t&&!DGRES[DGMETA[mi].t]){_unrun.push(DGMETA[mi].t);}}
+  if(_unrun.length){h.push('MISSING :: named in DGMETA with no result: '+_unrun.join(', '));}
   if(DGSKILLRES.length){
     h.push('--- skills ('+DGSKILLRES.length+') ---');
     for(var sk=0;sk<DGSKILLRES.length;sk++){
-      h.push(DGSKILLRES[sk].grade.toUpperCase()+' :: '+DGSKILLRES[sk].n+' :: '+DGSKILLRES[sk].why);
+      var _sk=DGSKILLRES[sk],_ss=dgStateOf(_sk);
+      h.push((_ss==='pass'?'PASS':_ss==='fail'?'FAIL':_ss==='sim'?'SIMULATED':'BLOCKED')+' :: '+_sk.n+' :: '+_sk.why);
     }
   }
   if(DGPROBE.length){
     h.push('--- live ---');
     for(var q=0;q<DGPROBE.length;q++){
-      var g2=DGPROBE[q];
-      h.push(g2.grade.toUpperCase()+' :: '+g2.q+' :: '+g2.why);
+      var g2=DGPROBE[q],_gs=dgStateOf(g2);
+      h.push((_gs==='pass'?'PASS':_gs==='fail'?'FAIL':_gs==='sim'?'SIMULATED':'BLOCKED')+' :: '+g2.q+' :: '+g2.why);
     }
   }
   if(window.__dgSay){h.push('--- nova ---');h.push(window.__dgSay);}
@@ -6381,15 +6420,15 @@ async function dgProbes(){
     try{
       if(e.kind==='chat'){
         if(!sj.ready){
-          why='مش هنجرّب: مفيش موديل محلي ومش هصرف من مفتاحه على تجربة';
-          dgDot(name,'grey',why,'');
-          DGPROBE.push({q:e.q,kind:e.kind,grade:'cannot',ok:false,why:why});
+          why='متوقف: محتاج موديل محلي. مفيش موديل على الجهاز ومش هصرف من مفتاحه على تجربة';
+          dgDot(name,'blocked',why,'');
+          DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:why,needs:'model',cites:0});
           continue;
         }
         var raw=String(b.ask('أنت نوفا، مساعد على الموبايل.', e.q)||'');
         var o={};try{o=JSON.parse(raw);}catch(x){o={};}
-        if(o&&o.harness){dgDot(name,'grey','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
-          DGPROBE.push({q:e.q,kind:e.kind,grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:0});
+        if(o&&o.harness){dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
+          DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:0,needs:'engine',cites:0});
           continue;}
         var w=dgWords(o.text),ms=(o.ms||0);
         e.ms=ms;e.q2=(w?w+' كلمة':'')+(ms?(' · '+(w/(ms/1000)).toFixed(1)+' كلمة/ث'):'');
@@ -6407,10 +6446,11 @@ async function dgProbes(){
         try{j=JSON.parse(String(b.askBooks(e.q)||'{}'));}catch(x){j={ok:false,reason:'رد مش JSON'};}
         e.ms=Date.now()-tq;
         /* A bridge that refuses to answer is not a wrong answer. */
-        if(j&&j.harness){e.ms=Date.now()-tq;e.q2='';dgDot(name,'grey','الجسر مش بيرد على الهارنس: '+(j.reason||''),'');
-          DGPROBE.push({q:e.q,kind:e.kind,grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:e.ms});
+        if(j&&j.harness){e.ms=Date.now()-tq;e.q2='';dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(j.reason||''),'');
+          DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:e.ms,needs:'engine',cites:0});
           continue;}
         var cites=j.citations||[];
+        e.cites=cites.length;
         var top=dgCiteTop(cites);
         var words=dgWords(j.answer);
         var secs=((j.elapsedMs||0)||1)/1000;
@@ -6437,9 +6477,26 @@ async function dgProbes(){
       grade='wrong';
       why='رمى: '+String((x&&x.message)||x);
     }
-    DGPROBE.push({q:e.q,kind:e.kind,grade:grade,ok:ok,why:why,ms:e.ms||0,q:e.q2||''});
-    dgDot(name,ok?'pass':(grade==='cannot'?'grey':'fail'),why,'',e.q2||'');
-    try{DG.add('live',e.q+' -> '+grade,why);}catch(_){}
+    var _pst=ok?'pass':(grade==='cannot'?'blocked':'fail');
+    DGPROBE.push({name:name,q:e.q,kind:e.kind,state:_pst,grade:grade,ok:ok,why:why,ms:e.ms||0,qq:e.q2||'',cites:(e.cites||0)});
+    dgDot(name,_pst,why,'',e.q2||'');
+    try{DG.add('live',e.q+' -> '+(_pst==='pass'?'right':(_pst==='blocked'?'blocked':'wrong')),why);}catch(_){}
+  }
+  /* A refusal is only a good answer if the books could be reached at all. With retrieval dead every
+     question comes back refused, and a green here would be the harness praising a dead library. */
+  var cited=0;
+  for(var c1=0;c1<DGPROBE.length;c1++){if(DGPROBE[c1].kind!=='refuse'&&(DGPROBE[c1].cites||0)>0){cited++;}}
+  if(!cited){
+    for(var c2=0;c2<DGPROBE.length;c2++){
+      var pr=DGPROBE[c2];
+      if(pr.kind!=='refuse'||pr.state!=='pass'){continue;}
+      pr.state='blocked';
+      pr.grade='cannot';
+      pr.ok=false;
+      pr.why='متوقف: كل أسئلة الكتب رجعت صفر مصادر، فالرفض هنا مش دليل على إنه بيفرّق بين سؤال وكلمة بلا معنى';
+      pr.needs='retrieval';
+      dgDot(pr.name,'blocked',pr.why,'',pr.qq||'');
+    }
   }
 }
 /* ==== the skills, one by one ====
@@ -6481,14 +6538,14 @@ async function dgSkills(){
   window.__dgQuiet=true;
   var prevDry=null;
   try{prevDry=localStorage.getItem('aiDry');}catch(e){}
-  var worked=0,broke=0,untried=0;
+  var worked=0,broke=0,untried=0,simmed=0;
   for(var i=0;i<DGSKILLNAMES.length;i++){
     var nm=DGSKILLNAMES[i],mode=DGSKILLMODE[nm]||'net',args=DGSKILLARGS[nm]||{};
     var line='مهارة: '+nm;
     if(mode==='net'){
-      var why=OFF.on?'وضع بدون نت شغال، فمش بتتجرب':'محتاجة نت أو شاشة تانية، ومش هصرف من مفتاحه على تجربة';
-      dgDot(line,'grey',why,'');
-      DGSKILLRES.push({n:nm,grade:'cannot',why:why});
+      var why=OFF.on?'متوقف: محتاج نت. وضع بدون نت شغال، فمش بتتجرب':'متوقف: محتاج نت أو شاشة تانية، ومش هصرف من مفتاحه على تجربة';
+      dgDot(line,'blocked',why,'');
+      DGSKILLRES.push({n:nm,state:'blocked',grade:'cannot',why:why,needs:'net'});
       untried++;
       continue;
     }
@@ -6504,27 +6561,27 @@ async function dgSkills(){
     try{
       if(mode==='dry'){if(prevDry===null){localStorage.removeItem('aiDry');}else{localStorage.setItem('aiDry',prevDry);}}
     }catch(e){}
-    var ok=false,grade='wrong',why='';
+    var st='fail',grade='wrong',why='';
     if(err){why='رمت: '+err;}
     else if(out==='__timeout__'){why='مردّتش في 8 ثواني';}
     else if(mode==='dry'){
-      ok=out.indexOf('[وضع التجربة]')===0;
-      grade=ok?'right':'wrong';
-      why=ok?'اشتغلت في وضع التجربة من غير ما تغيّر حاجة':('مشيت من غير وضع التجربة: '+out.slice(0,120));
+      /* The guard firing is all this can prove. The skill itself never ran, so it is a simulation:
+         named as one, counted as one, and never added to the working total. */
+      if(out.indexOf('[وضع التجربة]')===0){st='sim';grade='simulated';why='محاكاة: الحاجز منع التنفيذ، فالمهارة نفسها ماتجربتش';}
+      else{why='مشيت من غير وضع التجربة: '+out.slice(0,120);}
     }else{
-      ok=out.length>0&&!dgSkillBad(out);
-      grade=ok?'right':'wrong';
-      why=out?out.slice(0,140):'ردّت فاضي';
+      if(out.length>0&&!dgSkillBad(out)){st='pass';grade='right';why=out.slice(0,140);}
+      else{why=out?out.slice(0,140):'ردّت فاضي';}
     }
     var skMs=Date.now()-tsk;
-    if(ok){worked++;}else{broke++;}
-    DGSKILLRES.push({n:nm,grade:grade,why:why,ms:skMs});
-    dgDot(line,ok?'pass':'fail',why,'',skMs+'ms');
+    if(st==='pass'){worked++;}else if(st==='sim'){simmed++;}else{broke++;}
+    DGSKILLRES.push({n:nm,state:st,grade:grade,why:why,ms:skMs});
+    dgDot(line,st,why,'',skMs+'ms');
     try{DG.add('skill',nm+' -> '+grade,why);}catch(_){}
   }
   window.__dgQuiet=false;
-  var sum='المهارات: '+(worked+broke+untried)+' · '+worked+' شغالة · '+broke+' مش شغالة · '+untried+' مش اتجربت';
-  dgDot('المهارات — العدد',broke?'fail':'pass',sum,'');
+  var sum='المهارات: '+(worked+broke+untried+simmed)+' · '+worked+' اشتغلت فعلًا · '+simmed+' محاكاة (مش نجاح) · '+broke+' مش شغالة · '+untried+' متوقفة';
+  dgDot('المهارات — العدد',broke?'fail':(simmed?'sim':'pass'),sum,'');
   try{DG.add('skill','summary',sum);}catch(_){}
   try{window.__dgSkillSum=sum;}catch(_){}
 }
@@ -6564,7 +6621,12 @@ function dgDot(name,state,why,fix,qual){
   var dot=row.querySelector('.dgd'), nm=row.querySelector('.dgn'), wt=row.querySelector('.dgw'), fx=row.querySelector('.dgf');
   nm.textContent=name;
   var qt=row.querySelector('.dgq');
-  if(qt){qt.textContent=(state!=='run'&&qual)?(' · '+qual):'';}
+  /* A row that is not green or red says which of the other two it is, in words, next to its
+     number. A colour alone cannot tell "the phone said no" from "we never ran it". */
+  if(qt){
+    var _tag=(state==='blocked'||state==='sim')?(DGSLABEL[state]+(qual?' · ':'')):'';
+    qt.textContent=(state!=='run'&&(_tag||qual))?(' · '+_tag+(qual||'')):'';
+  }
   wt.textContent=why||'';
   if(fx){
     var show=state==='fail'&&fix;
@@ -6576,9 +6638,11 @@ function dgDot(name,state,why,fix,qual){
       fx.innerHTML='↳ '+fix+(btn?(' '+btn):'')+nofix;
     }
   }
-  dot.style.background=state==='run'?'#dc2626':(state==='pass'?'#16a34a':(state==='grey'?'#6b7280':'#dc2626'));
+  var DGC={run:'#dc2626',pass:'#16a34a',fail:'#dc2626',blocked:'#6b7280',sim:'#d97706',grey:'#6b7280'};
+  var DGT={run:'#fca5a5',pass:'#9ca3af',fail:'#fca5a5',blocked:'#94a3b8',sim:'#fcd34d',grey:'#94a3b8'};
+  dot.style.background=DGC[state]||'#dc2626';
   dot.style.boxShadow=state==='run'?'0 0 6px #dc2626':'none';
-  wt.style.color=state==='pass'?'#9ca3af':(state==='grey'?'#94a3b8':'#fca5a5');
+  wt.style.color=DGT[state]||'#fca5a5';
   if(state==='run'){try{row.scrollIntoView({block:'nearest'});}catch(e){}}
 }
 async function dgSelfTest(){
@@ -6587,9 +6651,17 @@ async function dgSelfTest(){
   dgRunning=true;
   var box=document.getElementById('dgTests');
   if(box){box.innerHTML='';}
+  /* One run, one log. The log is kept in localStorage and used to carry several sessions with the
+     time of day and no date, so two different runs read as one contradiction: a line saying Gemini
+     worked sitting above a line saying it failed, when they were hours apart and in different modes. */
+  try{DG.buf=[];localStorage.removeItem('novaDiag');}catch(e){}
   window.__dgProbe=null;window.__dgSay='';DGRES={};DGFN={};DGPROBE=[];DGSKILLRES=[];
   var dgStart=Date.now();
   dgHead();dgDevice();
+  var _dp={};try{_dp=dgProbe()||{};}catch(e){_dp={};}
+  var _ds={};try{_ds=JSON.parse(brainB().statusJson()||'{}');}catch(e){_ds={};}
+  var _dd=new Date();
+  try{DG.add('run','=== run '+_dd.toLocaleString()+' · '+_dd.toISOString()+' · '+(_dp.model||'?')+' · أندرويد '+(_dp.android||'?')+' · تطبيق '+(_dp.ver||'?')+' · برج '+(_ds.tierModel||'?')+' ('+(_ds.tier||'?')+') · '+(OFF.on?'بدون نت':'أونلاين')+' ===');}catch(e){}
   var fails=0;
   async function run(name,fn){
     var meta=dgMeta(name);
@@ -6601,31 +6673,27 @@ async function dgSelfTest(){
       var ms=Date.now()-t0;
       var ok=!!(r&&r.ok);
       /* No green without a number beside it. Elapsed time is not evidence: if a test passed without
-         measuring anything, it is a green that could be lying, so it goes grey and says why. */
+         measuring anything, it never becomes a green, it says what it did not measure. */
       var measured=(r&&r.q)?String(r.q).trim():'';
       var qual=measured||(ms+'ms');
-      /* Off the phone, a test that only checks the bridge exists proves nothing: it goes grey. */
+      /* Off the phone, a test that only checks the bridge exists proves nothing. */
       var shimOnly=!!(window.__harness&&DGPROV[name]==='shim');
-      var cannot=!!(r&&r.cannot);
-      if(cannot){
-        DGRES[name]={ok:false,grey:true,why:(r&&r.why)||'',ms:ms,q:'',prov:'phone'};
-        dgDot(name,'grey',DGRES[name].why,'',qual);
-      }else if(shimOnly){
-        DGRES[name]={ok:false,grey:true,why:'مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها',ms:ms,q:qual,prov:'shim'};
-        dgDot(name,'grey',DGRES[name].why,'',qual);
-      }else if(ok&&!measured){
-        DGRES[name]={ok:false,grey:true,why:'عدّى من غير ما يقيس حاجة، فمش أخضر',ms:ms,q:ms+'ms',prov:DGPROV[name]||'phone'};
-        dgDot(name,'grey',DGRES[name].why,'',ms+'ms');
-      }else{
-        DGRES[name]={ok:ok,why:(r&&r.why)||'',ms:ms,q:qual,prov:DGPROV[name]||'phone'};
-        if(!ok){fails++;}
-        dgDot(name,ok?'pass':'fail',(r&&r.why)||'',meta?meta.act:'',qual);
-      }
-      try{DG.add('test',(ok?'PASS ':'FAIL ')+name,(r&&r.why||'')+' ['+ms+'ms]');}catch(_){}
+      var st='fail',why=(r&&r.why)||'',prov=DGPROV[name]||'phone',q=qual;
+      if(r&&r.sim){st='sim';why=(r.why||'محاكاة: الحاجز منع التنفيذ');prov='sim';}
+      else if(r&&r.cannot){st='blocked';prov='blocked';q='';}
+      else if(shimOnly){st='blocked';why='مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها';prov='shim';}
+      else if(ok&&!measured){st='blocked';why='عدّى من غير ما يقيس حاجة، فمش أخضر';q=ms+'ms';}
+      else{st=ok?'pass':'fail';}
+      DGRES[name]={state:st,ok:st==='pass',grey:(st==='blocked'),sim:(st==='sim'),why:why,ms:ms,q:q,prov:prov,act:meta?meta.act:''};
+      if(st==='fail'){fails++;}
+      dgDot(name,st,why,(st==='fail'&&meta)?meta.act:'',q);
+      /* The line is written after the verdict. Written before it, the log said PASS for rows the
+         report shows as blocked, and whoever read the log read a green that was not there. */
+      try{DG.add('test',st.toUpperCase()+' '+name,why+' ['+ms+'ms]');}catch(_){}
     }catch(e){
       fails++;
       var msg=String((e&&e.message)||e);
-      DGRES[name]={ok:false,why:msg,ms:Date.now()-t0};
+      DGRES[name]={state:'fail',ok:false,grey:false,sim:false,why:msg,ms:Date.now()-t0,q:'',prov:DGPROV[name]||'phone',act:meta?meta.act:''};
       dgDot(name,'fail',msg,meta?meta.act:'');
       try{DG.add('test','FAIL '+name,msg);}catch(_){}
     }
@@ -6652,7 +6720,13 @@ async function dgSelfTest(){
 
   await run('لايف',async function(){
     var gk='';try{gk=gkey()||'';}catch(e){}
-    return {ok:!!gk,why:'مفتاح Gemini '+(gk?('موجود ('+gk.length+')'):'مش موجود')+' | ws: '+((GL.ws&&GL.ws.readyState)||'-')+(OFF.on?' | الوضع بدون نت شغال':'')};
+    /* A key in storage is not a connection. This line used to go green on the key alone and the log
+       printed "PASS live" while the session was closed, which is the exact thing that must not happen. */
+    var ws=(GL.ws&&GL.ws.readyState)||0;
+    if(!gk){return {ok:false,cannot:true,needs:'key',why:'متوقف: محتاج مفتاح Gemini. مفيش مفتاح محفوظ'};}
+    if(OFF.on){return {ok:false,cannot:true,needs:'net',why:'متوقف: محتاج نت. المفتاح موجود ('+gk.length+') بس وضع بدون نت شغال فالاتصال ماتجربش'};}
+    if(ws!==1){return {ok:false,cannot:true,needs:'session',why:'متوقف: المفتاح موجود ('+gk.length+') بس الجلسة مش مفتوحة، فالاتصال نفسه ماتجربش'};}
+    return {ok:true,q:'الجلسة مفتوحة · مفتاح '+gk.length+' حرف',why:'المفتاح موجود ('+gk.length+') والجلسة مفتوحة'};
   });
 
   await run('صوت بدون نت',async function(){
@@ -6840,8 +6914,17 @@ async function dgSelfTest(){
 
   await run('الجسور',async function(){
     var need=['glMicStart','glMicStop','stopVoiceInput','micWhy','setOffline','offlineNow','saveDiag','shareImage','copyText','speak','asrStart','asrStatus'];
-    var miss=[];for(var i=0;i<need.length;i++){if(!(window.Android&&typeof Android[need[i]]==='function')){miss.push(need[i]);}}
-    return {ok:miss.length===0,why:miss.length?('ناقص: '+miss.join(', ')):'كل الجسور موجودة ('+need.length+')'};
+    /* Two objects carry bridges: Android, and NovaVoice for the recorder. Looking for asrStart and
+       asrStatus on Android alone reported them missing while the transcription screen was reading
+       them off NovaVoice and working. */
+    var miss=[],where={};
+    for(var i=0;i<need.length;i++){
+      var n2=need[i];
+      if(window.Android&&typeof Android[n2]==='function'){where[n2]='Android';}
+      else if(window.NovaVoice&&typeof NovaVoice[n2]==='function'){where[n2]='NovaVoice';}
+      else{miss.push(n2);}
+    }
+    return {ok:miss.length===0,why:miss.length?('ناقص: '+miss.join(', ')):'كل الجسور موجودة ('+need.length+')'+(where.asrStatus?(' · asrStatus على '+where.asrStatus):'')};
   });
 
   await run('وضع بدون نت',async function(){
@@ -6856,21 +6939,23 @@ async function dgSelfTest(){
   dgRunning=false;
   dgRender();
   dgGraph();
-  var passes=0,failCount=0,slowName='',slowMs=0;
+  var slowName='',slowMs=0;
   for(var nm in DGRES){
     if(!DGRES.hasOwnProperty(nm)){continue;}
-    if(DGRES[nm].ok){passes++;}else if(!DGRES[nm].grey){failCount++;}
     if((DGRES[nm].ms||0)>slowMs){slowMs=DGRES[nm].ms||0;slowName=nm;}
   }
   var totalMs=Date.now()-dgStart;
-  var greys=0;
-  for(var gk in DGRES){if(DGRES.hasOwnProperty(gk)&&DGRES[gk].grey){greys++;}}
-  for(var gi=0;gi<DGPROBE.length;gi++){if(DGPROBE[gi].grade==='cannot'){greys++;}}
+  var tally=dgTally();
+  var passes=tally.pass,failCount=tally.fail,simCount=tally.sim,blockCount=tally.blocked;
   var prevRun=null;try{prevRun=dgRuns()[0]||null;}catch(e){}
-  var sumLine='التشغيل: '+(totalMs/1000).toFixed(1)+' ثانية · '+passes+' أخضر · '+failCount+' أحمر'+(greys?(' · '+greys+' رمادي'):'')+
+  var sumLine='التشغيل: '+(totalMs/1000).toFixed(1)+' ثانية · '+passes+' أخضر · '+failCount+' أحمر'+
+    (blockCount?(' · '+blockCount+' متوقف'):'')+(simCount?(' · '+simCount+' محاكاة (مش نجاح)'):'')+
     (slowName?(' · الأبطأ: '+slowName+' '+(slowMs/1000).toFixed(1)+' ثانية'):'')+
     (prevRun&&prevRun.totalMs?(' · قبل كده '+(prevRun.totalMs/1000).toFixed(1)+' ثانية'):'');
-  dgDot('ملخص التشغيل',failCount?'fail':'pass',sumLine,'','');
+  /* Green here means nothing red and nothing left unproven. A run with twenty blocked rows and no
+     red is not a green run, and the headline is the line he reads first. */
+  var sumState=failCount?'fail':((blockCount||simCount)?'blocked':'pass');
+  dgDot('ملخص التشغيل',sumState,sumLine,'','');
   try{window.__dgSum=sumLine;}catch(_){}
   dgSay(passes,failCount);
   try{dgRunSave(passes,failCount,dgReportText(),{totalMs:totalMs,slow:slowName,slowMs:slowMs});}catch(e){}
@@ -6878,7 +6963,7 @@ async function dgSelfTest(){
   try{var _t=document.getElementById('dgTop');if(_t){_t.scrollTop=0;setTimeout(function(){_t.scrollTop=0;},80);}}catch(e){}
   try{window.__dgTested=Date.now();}catch(e){}
   /* All green: the report comes up by itself, so he saves it and is done. */
-  if(fails===0){
+  if(failCount===0&&blockCount===0&&simCount===0){
     try{DG.add('test','كل الاختبارات نجحت — تصدير');}catch(_){}
     try{dgExport();}catch(e){}
   }
