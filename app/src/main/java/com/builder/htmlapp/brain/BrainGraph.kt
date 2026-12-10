@@ -20,6 +20,14 @@ object BrainGraph {
     private var open: SQLiteDatabase? = null
     private var openPath: String? = null
 
+    /**
+     * آخر سبب فشل، بالنص. قبل كده الاستثناء كان متمسوك وبيرجع null، فالتطبيق بيكمل كأن الجراف
+     * موجود ومحدش يعرف إنه عمره ما اتفتح. الفشل بقى مرئي في التشخيص بدل ما يكون صامت.
+     */
+    @JvmField
+    var lastError: String? = null
+        private set
+
     fun file(ctx: Context): File = File(ctx.filesDir, NAME)
 
     /** True when the graph is on disk and non-empty. */
@@ -41,8 +49,23 @@ object BrainGraph {
             if (out.length() > 0) out else null
         } catch (t: Throwable) {
             try { tmp.delete() } catch (_: Throwable) {}
+            lastError = describe(ctx, t)
             null
         }
+    }
+
+    /** ما الذي فشل بالضبط، وبنص واضح: الأسم المطلوب، واللي موجود فعلاً في الأصول. */
+    private fun describe(ctx: Context, t: Throwable): String {
+        val have = try { ctx.assets.list("brain")?.joinToString(",") ?: "" } catch (_: Throwable) { "" }
+        return "asset " + ASSET + " -> " + (t.message ?: t.javaClass.simpleName) +
+            " | assets/brain: " + if (have.isEmpty()) "(none)" else have
+    }
+
+    /** حالة الجراف في سطر واحد للتشخيص: open أو السبب. */
+    fun status(ctx: Context): String {
+        if (open?.isOpen == true) return "open"
+        val f = ensure(ctx) ?: return "absent: " + (lastError ?: "no file")
+        return if (f.length() > 0) "on disk " + f.length() + " bytes" else "absent: empty file"
     }
 
     /** Open read-only, reusing the handle while the file has not changed. */

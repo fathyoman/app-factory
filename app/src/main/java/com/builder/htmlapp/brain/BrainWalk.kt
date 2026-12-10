@@ -55,6 +55,13 @@ object BrainWalk {
     )
 
     const val MIN_COVERAGE = 0.5
+
+    /**
+     * الجراف مقفول عن مسار الإجابة. القياس على 48 سؤال: الجراف بيدّي نفس الاسترجاع بالحرف
+     * (hit@1 وhit@4 وhit@ALL متطابقة) وبيكلّف برومبت أطول ووقت أطول. فالسعر من غير مقابل،
+     * والكود باقي ورا الفلاج ده لحد ما الوصلات تتبني من جديد.
+     */
+    const val GRAPH_HOPS = false
     private const val SEEDS = 8
     private const val HOPS = 2
     private const val PER_NODE = 3
@@ -296,14 +303,15 @@ object BrainWalk {
         if (seeded.isEmpty()) return Walk(question, t, emptyList(), true, "not-in-books")
 
         val all = LinkedHashMap(seeded)
-        if (graph != null) {
+        val g = if (GRAPH_HOPS) graph else null
+        if (g != null) {
             var frontier = seeded.keys.toList()
             var hop = 1
             while (hop <= HOPS && frontier.isNotEmpty()) {
                 val next = ArrayList<Long>()
                 for (pid in frontier) {
                     val edges = try {
-                        graph.query(
+                        g.query(
                             "select dst, via from edge where src = ? and kind = 'bridge' " +
                                 "order by weight desc limit $PER_NODE",
                             arrayOf(pid.toString())

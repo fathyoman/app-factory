@@ -51,7 +51,7 @@ object BrainAnswer {
                 question
             )
             out.put("ok", true)
-            out.put("graph", if (graph == null) "none" else "open")
+            out.put("graph", BrainGraph.status(ctx))
             out.put("inBooks", !w.notInBooks)
             out.put("terms", JSONArray(w.terms))
             out.put("hits", w.hits.size)
@@ -128,7 +128,7 @@ object BrainAnswer {
             out.put("terms", JSONArray(w.terms))
             try {
                 out.put("diag", diag(ctx).put("terms", w.terms.size).put("hits", w.hits.size)
-                    .put("graph", if (graph == null) "none" else "open")
+                    .put("graph", BrainGraph.status(ctx))
                     .put("reason", w.reason))
             } catch (_: Throwable) {}
             val cites = JSONArray()
