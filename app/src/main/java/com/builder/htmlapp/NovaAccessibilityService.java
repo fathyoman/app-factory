@@ -11,10 +11,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.builder.htmlapp.engine.AppPolicy;
+import com.builder.htmlapp.engine.TapCand;
+import com.builder.htmlapp.engine.TapChoice;
+import com.builder.htmlapp.engine.TapGuard;
+import com.builder.htmlapp.engine.TapIdentity;
 import com.builder.htmlapp.engine.DslNode;
 import com.builder.htmlapp.engine.ScreenDsl;
 
@@ -27,7 +32,11 @@ import java.util.List;
  */
 public class NovaAccessibilityService extends AccessibilityService {
     public static volatile NovaAccessibilityService instance;
+    private static final String TAG = "NOVA_A11Y";
     private final List<AccessibilityNodeInfo> indexed = new ArrayList<AccessibilityNodeInfo>();
+    /* What each indexed node was, recorded with the same screen read, so a press can look the thing
+       up again instead of trusting a node that may be stale by then. */
+    private final List<TapIdentity> indexedIds = new ArrayList<TapIdentity>();
 
     @Override
     protected void onServiceConnected() {
@@ -126,32 +135,88 @@ public class NovaAccessibilityService extends AccessibilityService {
                 new A11yDslNode(root), dm.widthPixels, dm.heightPixels,
                 ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT);
         indexed.clear();
+        indexedIds.clear();
         for (DslNode d : r.getNodes()) {
-            indexed.add(((A11yDslNode) d).node());
+            AccessibilityNodeInfo n = ((A11yDslNode) d).node();
+            indexed.add(n);
+            indexedIds.add(identityOf(n, dm.widthPixels, dm.heightPixels));
         }
         return r;
     }
 
-    /** Waits until the rendered screen stops changing or the timeout passes. True when it settled. */
+    /**
+     * Waits until the screen stops changing. Returns as soon as two reads in a row match, so a screen
+     * that is already still costs one interval; [timeoutMs] is the ceiling for one that never settles.
+     */
     public boolean awaitSettle(long timeoutMs) {
-        long deadline = android.os.SystemClock.uptimeMillis() + timeoutMs;
-        String last = null;
-        while (android.os.SystemClock.uptimeMillis() < deadline) {
-            String now = screenText();
-            if (now.equals(last)) return true;
-            last = now;
-            android.os.SystemClock.sleep(150);
-        }
-        return false;
+        return com.builder.htmlapp.engine.Settle.await(
+                this::screenText,
+                android.os.SystemClock::uptimeMillis,
+                android.os.SystemClock::sleep,
+                timeoutMs,
+                com.builder.htmlapp.engine.Settle.INTERVAL_MS);
     }
 
     public synchronized boolean tap(int index) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !allowedNow(root)) return false;
-        if (index < 0 || index >= indexed.size()) return false;
-        AccessibilityNodeInfo n = indexed.get(index);
+        if (index < 0 || index >= indexedIds.size()) return false;
+        TapIdentity want = indexedIds.get(index);
+        /* The screen may have moved since it was read. Wait for it to stop, read it again, and look
+           the control up by what it is and where it sits - not by the position it had in a list that
+           described a screen that is no longer there. */
+        awaitSettle(700);
+        root = getRootInActiveWindow();
+        if (root == null) { Log.i(TAG, "tap refused: " + TapGuard.DISAPPEARED + " (no screen)"); return false; }
+        if (!allowedNow(root)) return false;
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        renderLocked(root);
+        List<TapCand> screen = new ArrayList<TapCand>();
+        for (int i = 0; i < indexed.size(); i++) {
+            screen.add(candOf(indexed.get(i), dm.widthPixels, dm.heightPixels));
+        }
+        TapChoice choice = TapGuard.INSTANCE.choose(want, screen);
+        if (choice instanceof TapChoice.Refused) {
+            TapChoice.Refused no = (TapChoice.Refused) choice;
+            Log.i(TAG, "tap refused: " + no.getReason() + " - " + no.getDetail());
+            return false;
+        }
+        int at = ((TapChoice.Hit) choice).getIndex();
+        AccessibilityNodeInfo n = indexed.get(at);
         while (n != null && !n.isClickable()) n = n.getParent();
         return n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    /** What a node is, in the terms a later press can look it up by. Percentages of the screen. */
+    private static TapIdentity identityOf(AccessibilityNodeInfo n, int w, int h) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        return new TapIdentity(
+                n.getPackageName() == null ? "" : n.getPackageName().toString(),
+                n.getViewIdResourceName(),
+                n.getText() == null ? "" : n.getText().toString(),
+                n.getClassName() == null ? "" : n.getClassName().toString(),
+                pct(b.left, w), pct(b.top, h), pct(b.right, w), pct(b.bottom, h));
+    }
+
+    /** The same node as a candidate the guard can weigh without touching Android. */
+    private static TapCand candOf(AccessibilityNodeInfo n, int w, int h) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        return new TapCand(
+                n.getPackageName() == null ? "" : n.getPackageName().toString(),
+                n.getViewIdResourceName(),
+                n.getText() == null ? "" : n.getText().toString(),
+                n.getClassName() == null ? "" : n.getClassName().toString(),
+                pct(b.left, w), pct(b.top, h), pct(b.right, w), pct(b.bottom, h),
+                n.isVisibleToUser(),
+                n.isClickable());
+    }
+
+    private static int pct(int v, int whole) {
+        if (whole <= 0) return 0;
+        int p = (int) Math.round(v * 100.0 / whole);
+        return p < 0 ? 0 : (p > 100 ? 100 : p);
     }
 
     public boolean type(String text) {
