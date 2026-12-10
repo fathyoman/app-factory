@@ -1925,7 +1925,119 @@ var DRYSIDE={cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_
 /* A report is not a side effect: self_check stays real even in dry mode. */
 var DRYREAD={self_check:1};
 function dryOn(){return localStorage.getItem('aiDry')==='1';}
+/* ============================================================================
+   قاعدة الالتزام (commit gate).
+   مفيش تغيير بيتم قبل ما يتأكد، وكل تغيير له طريق رجوع. أربع مراحل لكل أداة بتغيّر حاجة:
+   فحص قبل التنفيذ (يقدر يرفض قبل ما يتكتب أي حاجة)، حالة مرحلية (لقطة من اللي هيتغيّر)،
+   نقطة التزام واحدة (بعد ما النتيجة تتأكد)، وطريق رجوع (يرجّع اللي كان بالظبط).
+   التصنيف هنا بالتاكسونومي بتاع القاعدة، مش بالاسم: read / reversible / compensatable / irreversible.
+   ============================================================================ */
+var GATEKINDS={read:0,reversible:1,compensatable:2,irreversible:3};
+var GATEKIND={
+  /* ما بيغيّرش حاجة */
+  self_check:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
+  whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
+  kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
+  secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
+  /* بيتغيّر محليًا، ولقطته بترجّعه بالظبط */
+  save_skill:'reversible',save_note:'reversible',add_task:'reversible',complete_task:'reversible',
+  cancel_reminder:'reversible',add_routine:'reversible',remove_routine:'reversible',schedule_reminder:'reversible',
+  card_add:'reversible',card_next:'reversible',tasbeeh:'reversible',wird_log:'reversible',hifz_log:'reversible',
+  muhasaba:'reversible',project_new:'reversible',project_task:'reversible',project_log:'reversible',
+  time_log:'reversible',kb_add:'reversible',decision_add:'reversible',health_log:'reversible',
+  asset_add:'reversible',lab_log:'reversible',study_doc:'reversible',
+  /* خرج من الموبايل أو من إيده: مش بنلغيه، بس بنسجّله ونقول له */
+  open_link:'compensatable',open_url:'compensatable',open_app:'compensatable',share_text:'compensatable',
+  copy_text:'compensatable',notify:'compensatable',speak:'compensatable',toast:'compensatable',
+  set_volume:'compensatable',flashlight:'compensatable',play_music:'compensatable',stop_music:'compensatable',
+  add_place_alert:'compensatable',project_status:'read',time_report:'read',weekly_report:'read',decision_matrix:'read',
+  /* مفيش رجوع عنها: لازم تتسجّل، والرسالة بتتعامل كإنها خرجت */
+  send_whatsapp:'irreversible',send_sms:'irreversible',send_email:'irreversible',
+  build_app:'irreversible',create_file:'irreversible'
+};
+/* فحص قبل التنفيذ. بيرجع {ok:false,why} فيرفض قبل ما أي حاجة تتكتب. */
+var GATECHECK={
+  add_task:function(a){return (String(a.title||'').trim()?'':'لازم عنوان للمهمة');},
+  add_routine:function(a){return (/^\d{1,2}:\d{2}$/.test(String(a.time||''))?'':'الوقت لازم HH:MM');},
+  save_skill:function(a){return (String(a.name||'').trim()&&String(a.instructions||'').trim()?'':'لازم اسم وتعليمات');},
+  save_note:function(a){return (String(a.text||a.body||a.content||'').trim()?'':'مفيش نص أحفظه');},
+  create_file:function(a){return (String(a.content||'').length?'':'مفيش محتوى للملف');},
+  send_sms:function(a){return (String(a.to||'').trim()&&String(a.body||a.text||'').trim()?'':'لازم رقم ونص');},
+  send_whatsapp:function(a){return (String(a.to||'').trim()&&String(a.body||a.text||'').trim()?'':'لازم رقم ونص');},
+  send_email:function(a){return (String(a.to||'').trim()&&String(a.subject||a.body||'').trim()?'':'لازم مستلم وموضوع');},
+  set_volume:function(a){var v=Number(a.level!==undefined?a.level:a.value);return (isFinite(v)&&v>=0&&v<=100?'':(String(a.direction||'')?'':'الصوت لازم من 0 لـ 100'));}
+};
+var GATELOG=[];
+function gateKind(n){return GATEKIND[n]||'compensatable';}
+function gateSnap(){
+  var o={};
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}}catch(e){}
+  return o;
+}
+function gateRestore(snap){
+  try{
+    var now={};
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);now[k]=localStorage.getItem(k);}
+    for(var a in snap){if(now[a]!==snap[a]){localStorage.setItem(a,snap[a]);}}
+    for(var b in now){if(!(b in snap)){localStorage.removeItem(b);}}
+    return true;
+  }catch(e){return false;}
+}
+/* نقطة الالتزام: بعد التنفيذ بنتأكد إن اللي كان JSON سليم فضل سليم. لو اتكسر، بنرجّع. */
+function gateBroken(snap){
+  try{
+    for(var k in snap){
+      var was=snap[k],is=localStorage.getItem(k);
+      if(was===is||is===null){continue;}
+      var wasJson=true;try{JSON.parse(was);}catch(e){wasJson=false;}
+      if(wasJson){try{JSON.parse(is);}catch(e){return k;}}
+    }
+  }catch(e){}
+  return '';
+}
+function gateNote(name,kind,ok,why,ms){
+  var row={t:Date.now(),name:name,kind:kind,ok:!!ok,why:why||'',ms:ms||0};
+  GATELOG.push(row);
+  if(GATELOG.length>200){GATELOG.shift();}
+  try{localStorage.setItem('novaGateLog',JSON.stringify(GATELOG.slice(-60)));}catch(e){}
+  try{window.__gateLog=GATELOG;}catch(e){}
+  return row;
+}
 async function runTool(name,args){
+  var kind=gateKind(name),t0=Date.now(),snap=null;
+  /* وضع التجربة مش التزام: مفيش كتابة، فمفيش لقطة ولا رجوع. بنسجّله على إنه تجربة. */
+  var dry=false;
+  try{dry=!!(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]);}catch(e){dry=false;}
+  if(dry){
+    var o0=await runToolInner(name,args);
+    gateNote(name,kind,true,'وضع التجربة: مفيش كتابة',Date.now()-t0);
+    return o0;
+  }
+  if(kind!=='read'){
+    var chk=GATECHECK[name];
+    if(chk){var bad='';try{bad=chk(args||{})||'';}catch(e){bad='الفحص رمى: '+((e&&e.message)||e);}
+      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);return bad;}}
+    snap=gateSnap();
+  }
+  var out;
+  try{out=await runToolInner(name,args);}
+  catch(e){
+    var back=snap?gateRestore(snap):false;
+    gateNote(name,kind,false,'رمى: '+((e&&e.message)||e)+(back?' · اترجّع':' · مفيش رجوع'),Date.now()-t0);
+    throw e;
+  }
+  if(kind!=='read'){
+    var broke=snap?gateBroken(snap):'';
+    if(broke){
+      var rb=gateRestore(snap);
+      gateNote(name,kind,false,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),Date.now()-t0);
+      return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
+    }
+    gateNote(name,kind,true,'',Date.now()-t0);
+  }
+  return out;
+}
+async function runToolInner(name,args){
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
   if(name==='self_check'){return nvReport();}
   if(name==='save_skill'){var sn=String(args.name||'').trim().slice(0,40),st=String(args.instructions||'').trim().slice(0,1500);if(!sn||!st){return 'لازم اسم وتعليمات';}CSK.push({id:'c_'+Date.now(),name:sn,text:st});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();return 'اتحفظت مهارة "'+sn+'" وهي شغالة من دلوقتي (تتمسح من الإعدادات).';}
