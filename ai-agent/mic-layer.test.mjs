@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process';
+// The layer is imported by a path built from this file's own location, so the
+// test runs wherever the repo is checked out.
+const MIC_LAYER = new URL('./mic-layer.js', import.meta.url).href;
 const tests = {
   t1_one_transcript: `
     const got=[]; M.on('transcript',r=>got.push(r));
@@ -62,7 +65,7 @@ let bad=0;
 for (const [name, body] of Object.entries(tests)) {
   const src = `
 globalThis.window=globalThis;
-await import('/tmp/fin/ai-agent/mic-layer.js');
+await import('${MIC_LAYER}');
 const M=globalThis.Mic;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const pass=m=>{console.log('PASS ${name}: '+m);process.exit(0);};
