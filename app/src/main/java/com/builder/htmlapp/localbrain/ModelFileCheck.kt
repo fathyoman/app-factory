@@ -2,6 +2,7 @@ package com.builder.htmlapp.localbrain
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 
 /**
  * Checks a LiteRT-LM model file before the engine is asked to open it.
@@ -10,8 +11,8 @@ import java.io.RandomAccessFile
  * Pure java.io, no Android APIs.
  */
 object ModelFileCheck {
-    /** Size of gemma3-1b-it-int4.litertlm on Hugging Face, for display only. */
-    const val KNOWN_GEMMA3_1B_INT4_BYTES = 584_417_280L
+    /** Size of the pinned model on Hugging Face (BrainModelPin.BYTES), for display only. */
+    const val KNOWN_MODEL_BYTES = 977_184_032L
     const val MIN_BYTES = 50L * 1024 * 1024
     const val MAX_BYTES = 4L * 1024 * 1024 * 1024
     private val MAGIC = "LITERTLM".toByteArray(Charsets.US_ASCII)
@@ -43,5 +44,21 @@ object ModelFileCheck {
         } catch (e: Exception) {
             Result(false, "could not read model header: ${e.javaClass.simpleName}", size)
         }
+    }
+
+    /** Streaming sha256 of a file, lowercase hex. Used to check the pinned model after it is copied in. */
+    fun sha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 20)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        val out = StringBuilder(64)
+        for (byte in md.digest()) out.append("%02x".format(byte))
+        return out.toString()
     }
 }

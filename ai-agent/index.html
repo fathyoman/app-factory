@@ -789,6 +789,13 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
  localStorage.setItem('aiChangeReq',txt);document.getElementById('nvRep').textContent=txt;
  try{if(window.Android&&Android.copyText){Android.copyText(txt);if(Android.toast){Android.toast('اتنسخ طلب التعديل. ابعته في الشات اللي بتبني منه.');}}else if(navigator.clipboard){navigator.clipboard.writeText(txt);}}catch(e){}}
 /* ===== self update (token stays in app) ===== */
+/*
+ * قبل أي تغيير هنا: ممنوع نسختين بنفس الـ versionCode.
+ * الاختيار بين الملفات بيتم بأعلى رقم run (rj.id) مش بأعلى versionCode، وبعد كده
+ * ApkUpdateService بيرفض أي نسخة مش أحدث بشكل صارم من اللي متثبتة. يعني لو نسختين
+ * بنفس الرقم: الموبايل ممكن يعرض الأحدث ويرفضها، ويفضل واقف على الأقدم ومش قادر
+ * ياخد الإصلاح. أي نسخة توصل main لازم يكون رقمها ما اتستخدمش قبل كده.
+ */
 function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
 async function nvUpFind(H){

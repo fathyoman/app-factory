@@ -37,21 +37,26 @@ object ModelDownloader {
         sha256: String = LlamaModel.SHA256,
         onProgress: (Long) -> Unit = {},
         cancelled: () -> Boolean = { false },
+        /** Bytes already in the .part file to keep: the opener must honour it (Range request). */
+        resumeFrom: Long = 0L,
+        /** Override the pin check, e.g. a git sha1 for small non-LFS files. */
+        verify: (File) -> Boolean = { LlamaModel.verify(it, size, sha256) },
     ): Result {
         if (!confirmed) return Result.Refused("محتاج موافقتك بالضغط على تنزيل")
         if (!url.startsWith("https://" + LlamaSource.HOST + "/")) return Result.Refused("المصدر مش مسموح")
         try {
             if (freeBytes() < size + size / 5) return Result.Refused("مساحة التخزين مش كفاية")
-            if (LlamaModel.verify(dest, size, sha256)) return Result.Done
+            if (verify(dest)) return Result.Done
         } catch (e: Exception) {
             return Result.Failed("فشل فحص الجهاز قبل التنزيل")
         }
         val part = File(dest.absolutePath + ".part")
+        val keep = if (resumeFrom > 0L && part.isFile && part.length() == resumeFrom) resumeFrom else 0L
         try {
             dest.absoluteFile.parentFile?.mkdirs()
-            var total = 0L
+            var total = keep
             open(url).use { input ->
-                part.outputStream().use { out ->
+                java.io.FileOutputStream(part, keep > 0L).use { out ->
                     val buf = ByteArray(1 shl 16)
                     while (true) {
                         if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
@@ -64,7 +69,7 @@ object ModelDownloader {
                     }
                 }
             }
-            if (!LlamaModel.verify(part, size, sha256)) { part.delete(); return Result.Failed("التحقق فشل (حجم أو sha256). مش هحمّله.") }
+            if (!verify(part)) { part.delete(); return Result.Failed("التحقق فشل (حجم أو sha256). مش هحمّله.") }
             if (dest.exists()) dest.delete()
             return if (part.renameTo(dest)) Result.Done else { part.delete(); Result.Failed("مقدرتش أحفظ الملف") }
         } catch (e: Exception) {

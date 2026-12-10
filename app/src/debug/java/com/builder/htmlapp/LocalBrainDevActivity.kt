@@ -54,7 +54,7 @@ class LocalBrainDevActivity : Activity() {
         root.addView(tv("Nova local brain (developer test, debug build only)").apply { textSize = 16f })
         status = tv(); root.addView(status)
         root.addView(tv("Model file: ${LocalBrain.modelFile(this)}"))
-        root.addView(tv("Expected size about ${ModelFileCheck.KNOWN_GEMMA3_1B_INT4_BYTES / 1_000_000} MB. Nothing is downloaded by the app."))
+        root.addView(tv("Expected size about ${ModelFileCheck.KNOWN_MODEL_BYTES / 1_000_000} MB. Nothing is downloaded by the app."))
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(btn("Load") { runBg { doLoad() } })

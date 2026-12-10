@@ -1,0 +1,275 @@
+package com.builder.htmlapp.share
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import com.builder.htmlapp.engine.asr.AsrChunker
+import com.builder.htmlapp.engine.asr.AsrFeatures
+import com.builder.htmlapp.engine.asr.AsrFiles
+import com.builder.htmlapp.engine.asr.AsrRecognizer
+import com.builder.htmlapp.engine.asr.Transcript
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import kotlin.math.exp
+import kotlin.math.ln
+
+/**
+ * The on-device recogniser: Nawah-ASR-60M int8, a parakeet TDT transducer run on ONNX Runtime.
+ *
+ * Shapes, taken from the graphs themselves:
+ *   encoder  features [1,128,frames]      -> encoded [1,frames/8,384]
+ *   decoder  token [1,1], h/c [2,1,320]   -> pred [1,384], h/c out
+ *   joiner   enc [1,384], pred [1,384]    -> logits [1,1029] (1024 tokens + 5 durations)
+ *
+ * Long audio is cut into 15 s windows by AsrChunker before it reaches the encoder, because
+ * the encoder's memory grows about 14 MB per second of audio.
+ */
+class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer {
+
+    companion object {
+        const val MODEL_ID = "nawah-asr-60m-int8"
+        const val ENCODER = "encoder.int8.onnx"
+        const val DECODER = "decoder.onnx"
+        const val JOINER = "joiner.onnx"
+        const val TOKENIZER = "tokenizer_bpe1024.json"
+        const val VOCAB = 1024
+        const val PRED_DIM = 384
+        const val PRED_HIDDEN = 320
+        const val PRED_LAYERS = 2
+        const val MAX_SYMBOLS = 10
+
+        /**
+         * Diagnostics only: what the last transcribe() produced. Written once after the decode
+         * loop, read by the diagnostics screen. It cannot change the decode path.
+         */
+        @Volatile var lastTokenCount: Int = 0
+        @Volatile var lastRawText: String = ""
+        val DURATIONS = intArrayOf(0, 1, 2, 3, 4)
+
+        /**
+         * Where the installer drops the five pinned files. This has to be AsrModelInstall's own
+         * directory, not a subdirectory of it: if the two disagree the downloader fills one
+         * folder and the recogniser looks in another, and the phone silently reports "not
+         * installed" forever while the model sits on disk.
+         */
+        fun defaultDir(ctx: Context): File = AsrModelInstall.dir(ctx)
+    }
+
+    private val features = AsrFeatures()
+    private var env: OrtEnvironment? = null
+    private var encoder: OrtSession? = null
+    private var decoder: OrtSession? = null
+    private var joiner: OrtSession? = null
+    private var vocab: Array<String> = emptyArray()
+
+    override fun modelId(): String = MODEL_ID
+
+    override fun isReady(): Boolean {
+        val d = dir ?: return false
+        return listOf(ENCODER, DECODER, JOINER, TOKENIZER).all { File(d, it).isFile }
+    }
+
+    override fun transcribe(samples: ShortArray, sampleRate: Int): Transcript? {
+        if (!isReady() || samples.isEmpty()) return null
+        val started = System.currentTimeMillis()
+        val pcm = if (sampleRate != AsrFiles.MODEL_SAMPLE_RATE) {
+            AsrChunker.resample(samples, sampleRate, AsrFiles.MODEL_SAMPLE_RATE)
+        } else {
+            samples
+        }
+        val parts = ArrayList<String>()
+        var probSum = 0.0
+        var probCount = 0
+        for (w in AsrChunker.windows(pcm.size, AsrFiles.MODEL_SAMPLE_RATE)) {
+            val seg = pcm.copyOfRange(w.startSample, w.endSample)
+            val r = decode(seg) ?: continue
+            if (r.text.isNotBlank()) parts.add(r.text)
+            probSum += r.confidence * r.tokens
+            probCount += r.tokens
+        }
+        val text = AsrChunker.stitch(parts).trim()
+        lastTokenCount = probCount
+        lastRawText = parts.joinToString(" ")
+        if (text.isBlank() || probCount == 0) return null
+        return Transcript(
+            text = text,
+            confidence = probSum / probCount,
+            modelId = MODEL_ID,
+            tookMs = System.currentTimeMillis() - started,
+            parts = parts
+        )
+    }
+
+    private class Piece(val text: String, val confidence: Double, val tokens: Int)
+
+    @Synchronized
+    private fun sessions(): Boolean {
+        if (encoder != null && decoder != null && joiner != null) return true
+        val d = dir ?: return false
+        return try {
+            val e = OrtEnvironment.getEnvironment()
+            val opts = OrtSession.SessionOptions().apply {
+                setIntraOpNumThreads(2)
+                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            }
+            env = e
+            encoder = e.createSession(File(d, ENCODER).absolutePath, opts)
+            decoder = e.createSession(File(d, DECODER).absolutePath, opts)
+            joiner = e.createSession(File(d, JOINER).absolutePath, opts)
+            vocab = readVocab(File(d, TOKENIZER))
+            true
+        } catch (t: Throwable) {
+            encoder = null; decoder = null; joiner = null
+            false
+        }
+    }
+
+    private fun decode(seg: ShortArray): Piece? {
+        if (!sessions()) return null
+        val e = env ?: return null
+        val enc = encoder ?: return null
+        val dec = decoder ?: return null
+        val joi = joiner ?: return null
+
+        val flat = features.flatMelFirst(seg)
+        val frames = flat.size / AsrFeatures.MEL_BINS
+        if (frames <= 0) return null
+
+        val encoded: Array<FloatArray>
+        OnnxTensor.createTensor(e, FloatBuffer.wrap(flat), longArrayOf(1, AsrFeatures.MEL_BINS.toLong(), frames.toLong())).use { t ->
+            enc.run(mapOf("features" to t)).use { r ->
+                @Suppress("UNCHECKED_CAST")
+                val v = (r.get(0) as OnnxTensor).value as Array<Array<FloatArray>>
+                encoded = Array(v[0].size) { i -> v[0][i].copyOf() }
+            }
+        }
+        if (encoded.isEmpty()) return null
+
+        var h = FloatArray(PRED_LAYERS * PRED_HIDDEN)
+        var c = FloatArray(PRED_LAYERS * PRED_HIDDEN)
+        val first = decoderStep(e, dec, 0L, h, c) ?: return null
+        var pred = first.pred
+        h = first.h
+        c = first.c
+
+        val sb = StringBuilder()
+        var probSum = 0.0
+        var emitted = 0
+        var t = 0
+        // The joiner returns 1024 token logits followed by 5 duration logits, and decoding takes
+        // both argmaxes: on blank advance by max(duration, 1), on a token emit it, step the
+        // predictor and advance by the duration. One argmax over all 1029 was the bug that made
+        // every frame look like a duration.
+        while (t < encoded.size) {
+            val logits = join(e, joi, encoded[t], pred) ?: return null
+            val tok = argmax(logits, 0, VOCAB)
+            val dur = DURATIONS[argmax(logits, VOCAB, logits.size)]
+            if (tok == 0) {
+                t += maxOf(dur, 1); emitted = 0; continue
+            }
+            sb.append(vocab.getOrElse(tok) { "" })
+            probSum += ln(softmax(logits, tok))
+            emitted++
+            val next = decoderStep(e, dec, tok.toLong(), h, c) ?: return null
+            pred = next.pred; h = next.h; c = next.c
+            t += dur
+            if (emitted >= MAX_SYMBOLS) emitted = 0
+        }
+        if (emitted == 0) return Piece("", 0.0, 0)
+        return Piece(clean(sb.toString()), exp(probSum / emitted), emitted)
+    }
+
+    private class Step(val pred: FloatArray, val h: FloatArray, val c: FloatArray)
+
+    private fun decoderStep(e: OrtEnvironment, dec: OrtSession, token: Long, h: FloatArray, c: FloatArray): Step? = try {
+        OnnxTensor.createTensor(e, LongBuffer.wrap(longArrayOf(token)), longArrayOf(1, 1)).use { tok ->
+            OnnxTensor.createTensor(e, FloatBuffer.wrap(h), longArrayOf(PRED_LAYERS.toLong(), 1, PRED_HIDDEN.toLong())).use { ht ->
+                OnnxTensor.createTensor(e, FloatBuffer.wrap(c), longArrayOf(PRED_LAYERS.toLong(), 1, PRED_HIDDEN.toLong())).use { ct ->
+                    dec.run(mapOf("token" to tok, "h" to ht, "c" to ct)).use { r ->
+                        @Suppress("UNCHECKED_CAST")
+                        val pred = ((r.get(0) as OnnxTensor).value as Array<FloatArray>)[0].copyOf()
+                        @Suppress("UNCHECKED_CAST")
+                        val hOut = (r.get(1) as OnnxTensor).value as Array<Array<FloatArray>>
+                        @Suppress("UNCHECKED_CAST")
+                        val cOut = (r.get(2) as OnnxTensor).value as Array<Array<FloatArray>>
+                        Step(pred, flatten(hOut), flatten(cOut))
+                    }
+                }
+            }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun join(e: OrtEnvironment, joi: OrtSession, enc: FloatArray, pred: FloatArray): FloatArray? = try {
+        OnnxTensor.createTensor(e, FloatBuffer.wrap(enc), longArrayOf(1, PRED_DIM.toLong())).use { et ->
+            OnnxTensor.createTensor(e, FloatBuffer.wrap(pred), longArrayOf(1, PRED_DIM.toLong())).use { pt ->
+                joi.run(mapOf("enc" to et, "pred" to pt)).use { r ->
+                    @Suppress("UNCHECKED_CAST")
+                    ((r.get(0) as OnnxTensor).value as Array<FloatArray>)[0].copyOf()
+                }
+            }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun flatten(a: Array<Array<FloatArray>>): FloatArray {
+        val out = FloatArray(a.size * a[0].size * a[0][0].size)
+        var i = 0
+        for (layer in a) for (row in layer) for (v in row) out[i++] = v
+        return out
+    }
+
+    private fun argmax(a: FloatArray, from: Int, to: Int): Int {
+        var best = from
+        for (i in from + 1 until to) if (a[i] > a[best]) best = i
+        return best
+    }
+
+    private fun softmax(a: FloatArray, at: Int): Double {
+        var max = a[0]
+        for (v in a) if (v > max) max = v
+        var sum = 0.0
+        for (v in a) sum += exp((v - max).toDouble())
+        return exp((a[at] - max).toDouble()) / sum
+    }
+
+    /** SentencePiece marks a space with U+2581; GPT-2 style vocabularies use U+0120. */
+    private fun clean(s: String): String = s.replace('\u2581', ' ').replace('\u0120', ' ')
+        .replace(Regex(" +"), " ").trim()
+
+    private fun readVocab(f: File): Array<String> {
+        val out = Array(VOCAB) { "" }
+        val root = JSONObject(f.readText())
+        val model = root.optJSONObject("model")
+        val vocabObj = model?.optJSONObject("vocab") ?: root.optJSONObject("vocab")
+        if (vocabObj != null) {
+            for (key in vocabObj.keys()) {
+                val id = vocabObj.optInt(key, -1)
+                if (id in 0 until VOCAB) out[id] = key
+            }
+            return out
+        }
+        val arr: JSONArray? = root.optJSONArray("vocab") ?: root.optJSONArray("id_to_token")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val item = arr.opt(i)
+                when (item) {
+                    is JSONArray -> {
+                        val tok = item.optString(0)
+                        val id = item.optInt(1, i)
+                        if (id in 0 until VOCAB) out[id] = tok
+                    }
+                    is String -> if (i < VOCAB) out[i] = item
+                    else -> {}
+                }
+            }
+        }
+        return out
+    }
+}
