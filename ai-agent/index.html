@@ -6226,6 +6226,7 @@ function dgReportText(){
   try{var _nb=brainB();if(_nb&&_nb.statusJson){var _bj=JSON.parse(_nb.statusJson()||'{}');
     if(_bj.tokensEvaluated){h.push('brain: '+_bj.tokensPerSec+' tok/s · evaluated '+_bj.tokensEvaluated+' · kept '+_bj.tokensKept+' · in ctx '+_bj.tokensInContext+'/'+_bj.nCtxReal+' · '+_bj.genMs+'ms');}
     if(_bj.trimmed){h.push('brain: السياق اتقصّ '+_bj.tokensTrimmed+' توكن، والباقي '+_bj.tokensInContext+' من '+_bj.nCtxReal);}
+    if(_bj.appProcesses){h.push('app processes: '+_bj.appProcesses+(_bj.appProcesses>1?' (أكتر من نسخة شغالة)':''));}
   }}catch(e){}
   if(window.__dgSay){h.push('--- nova ---');h.push(window.__dgSay);}
   h.push('--- log ---');

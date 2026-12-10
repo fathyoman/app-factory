@@ -99,6 +99,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 out.put("firstMs", eng.firstChunkMs)
             }
             out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            /* How many processes of this app are running. A second copy holding the microphone is
+               invisible from the page, so the report states the number instead of guessing. */
+            try {
+                val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val names = am?.runningAppProcesses?.map { it.processName } ?: emptyList()
+                out.put("appProcesses", InstanceCount.of(names, app.packageName))
+            } catch (_: Throwable) { out.put("appProcesses", 0) }
             /* What the last reply cost, straight from the engine's own counters: the rate is
                evaluated tokens over the generation clock, and a trim shows up here as a number. */
             for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)

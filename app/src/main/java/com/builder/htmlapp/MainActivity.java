@@ -1025,7 +1025,10 @@ public class MainActivity extends Activity {
                        device took it" while our own recorder holds it sent this the wrong way once. */
                     return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0627\u0633\u0643\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0646\u0641\u0633\u0647: " + held;
                 }
-                return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u0645\u064a\u0643 \u0645\u0634\u0641\u062a\u0648\u062d\u060c \u064a\u0628\u0642\u0649 \u062c\u0647\u0627\u0632 \u062a\u0627\u0646\u064a \u0648\u0627\u062e\u062f\u0647";
+                /* What is known, and nothing else: the permission is granted and this app holds no
+                   recorder. Who else has the input cannot be seen from inside this app, so the message
+                   does not name a suspect. */
+                return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0634 \u0645\u0627\u0633\u0643 \u0627\u0644\u0645\u0627\u064a\u0643\u061b \u0645\u064a\u0646 \u0645\u0627\u0633\u0643\u0647 \u0645\u0634 \u0645\u0639\u0631\u0648\u0641 \u0645\u0646 \u062c\u0648\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642";
             }
             @JavascriptInterface public void stopVoiceInput() {
                 if (!isTrustedCaller()) { return; }
