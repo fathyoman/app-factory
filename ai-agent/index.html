@@ -4845,7 +4845,7 @@ function brLabs(){
   if(!brTools){try{brTools=JSON.parse(brB().labsJson());}catch(e){brTools=[];}}
   var h='<div class="brgrid">';
   brTools.forEach(function(t){
-    h+='<button class="brtile" onclick="brLab(\''+brEsc(t.id)+'\')"><b>'+brEsc(t.title)+'</b><i>'+brEsc(t.en)+'</i><span>'+brEsc(t.desc)+'</span></button>';
+    h+='<button class="brtile" onclick="brLab(\''+brEsc(t.id)+'\')"><b>'+brEsc(t.title)+'</b><span>'+brEsc(t.desc)+'</span></button>';
   });
   h+='</div>';
   pane.innerHTML=h;
@@ -4854,7 +4854,7 @@ function brLab(id){
   var t=(brTools||[]).filter(function(x){return x.id===id;})[0]; if(!t) return;
   var pane=document.getElementById('brPane');
   var h='<div style="padding:8px 12px"><button class="brbtn grey" onclick="brLabs()">رجوع للأدوات</button></div>';
-  h+='<div class="brline"><b>'+brEsc(t.title)+'</b> <span style="color:#64748b;font-size:11px;direction:ltr">'+brEsc(t.en)+'</span><div style="margin-top:6px">'+brEsc(t.desc)+'</div><div style="margin-top:6px;color:#94a3b8;font-size:12px">الرجوع: '+brEsc(t.undo)+'</div></div>';
+  h+='<div class="brline"><b>'+brEsc(t.title)+'</b><div style="margin-top:6px">'+brEsc(t.desc)+'</div><div style="margin-top:6px;color:#94a3b8;font-size:12px">الرجوع: '+brEsc(t.undo)+'</div></div>';
   if(t.argRequired||t.argHint) h+='<div style="padding:0 12px 8px"><input class="brin" id="brArg" placeholder="'+brEsc(t.argHint)+'" style="width:100%"></div>';
   h+='<div style="padding:0 12px 8px;display:flex;gap:8px"><button class="brbtn" onclick="brRun(\''+brEsc(t.id)+'\')">نفّذ</button><button class="brbtn grey" onclick="brUndo(\''+brEsc(t.id)+'\')">رجّع</button></div>';
   h+='<div class="brout" id="brLabOut" style="display:none"></div>';
