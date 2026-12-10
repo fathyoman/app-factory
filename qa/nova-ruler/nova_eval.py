@@ -481,6 +481,35 @@ def b_accept(text, terms, mode, ctx):
     return (len(got) >= nmin and cv >= (0.75 if ctx['unseen'] else 0.5)), cv
 
 
+def eg_forms(c, terms):
+    """Mirror of BrainWalk.egyptianForms: an Egyptian present-tense بـ form the books never use is
+    asked again without the prefix before it is called unknown. The corpus is not touched."""
+    out = []
+    for w in terms:
+        if df(c, w) > 0:
+            out.append(w)
+            continue
+        stem = None
+        if len(w) > 4 and (w.startswith('بت') or w.startswith('بي')):
+            stem = w[2:]
+        elif len(w) > 3 and w.startswith('ب'):
+            stem = w[1:]
+        out.append(stem if stem and df(c, stem) > 0 else w)
+    return list(dict.fromkeys(out))
+
+
+def title_query(c, question, known):
+    """Mirror of BrainWalk.titleQuery: a book title or a fragment of one is never refused."""
+    if not known:
+        return False
+    q = bw_norm(question)
+    titles = [bw_norm(r[0]) for r in c.q("select title from books", ())]
+    titles = [t for t in titles if len(t) >= 3]
+    if any(t in q for t in titles):
+        return True
+    return any(all(term in t.split(' ') or term in t for term in known) for t in titles)
+
+
 def brainwalk(c, g, question, min_cov=MIN_COVERAGE, hops=HOPS, seeds=SEEDS, per_node=PER_NODE,
               variant=()):
     """BrainWalk.walk, including its per-node graph queries and per-edge corpus lookups."""
@@ -488,13 +517,18 @@ def brainwalk(c, g, question, min_cov=MIN_COVERAGE, hops=HOPS, seeds=SEEDS, per_
     st = time.perf_counter()
     terms = bw_terms(question, jsq=('jsq' in variant), kstop=('nojsq' not in variant and 'jsq' not in variant))
     t['terms'] = (time.perf_counter() - st) * 1000
-    if 'unseensplit' in variant and terms:
+    if 'noegprefix' not in variant and terms:
+        terms = eg_forms(c, terms)
+    if 'nosplit' not in variant and terms:
         # mirror of BrainWalk.walk: a word the books never use is the subject or filler, not a
-        # scoring penalty. Refuse when it is half the question or more; otherwise drop it.
+        # scoring penalty. Refuse when it is half the question or more; otherwise drop it. A book
+        # title or title fragment is never refused, because that is how a book gets found.
         unknown = [x for x in terms if df(c, x) == 0]
+        known = [x for x in terms if x not in unknown]
         if len(unknown) * 2 >= len(terms):
-            return {'hits': [], 'notInBooks': True, 'reason': 'not-in-books', 'terms': terms, 'stage': t}
-        terms = [x for x in terms if x not in unknown]
+            if 'notitleguard' in variant or not title_query(c, question, known):
+                return {'hits': [], 'notInBooks': True, 'reason': 'not-in-books', 'terms': terms, 'stage': t}
+        terms = known
     if not terms:
         return {'hits': [], 'notInBooks': True, 'reason': 'no-terms', 'terms': terms, 'stage': t}
     if 'need2' in variant:
@@ -752,9 +786,13 @@ def main():
     a = ap.parse_args()
     # jsq is not a variant any more: it is the phone's own term filter, so it is always on.
     # --variant nojsq turns it off only to reproduce an old, wrong measurement.
-    _v = [x for x in (a.variant or '').split(',') if x and x not in ('jsq', 'kstop')]
+    _v = [x for x in (a.variant or '').split(',')
+          if x and x not in ('jsq', 'kstop', 'split', 'egprefix', 'titleguard', 'unseensplit')]
     if 'nojsq' not in _v and 'jsq' not in _v:
         _v.append('kstop')
+    for on, off in (('split', 'nosplit'), ('egprefix', 'noegprefix'), ('titleguard', 'notitleguard')):
+        if off not in _v:
+            _v.append(on)
     a.variant = ','.join(_v)
     print('# path=%s variant=%s' % (a.path, a.variant))
     qs = json.load(open(a.questions))
