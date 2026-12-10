@@ -63,6 +63,9 @@ object BrainGraph {
 
     /** حالة الجراف في سطر واحد للتشخيص: open أو السبب. */
     fun status(ctx: Context): String {
+        /* الفلاج مقفول = الملف مش بيتلمس، والحالة لازم تقول كده. "absent" هنا كدبة في الاتجاه
+           التاني: تخلّي حد يدوّر على أصل موجود وتمام. */
+        if (!BrainWalk.GRAPH_HOPS) return "off: disabled by flag"
         if (open?.isOpen == true) return "open"
         val f = ensure(ctx) ?: return "absent: " + (lastError ?: "no file")
         return if (f.length() > 0) "on disk " + f.length() + " bytes" else "absent: empty file"

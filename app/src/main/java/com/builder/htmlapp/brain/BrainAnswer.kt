@@ -44,7 +44,7 @@ object BrainAnswer {
                 out.put("reason", "corpus-not-installed")
                 return out.toString()
             }
-            val graph = BrainGraph.open(ctx)
+            val graph = if (BrainWalk.GRAPH_HOPS) BrainGraph.open(ctx) else null
             val w = BrainWalk.walk(
                 BrainWalk.SqliteRows(corpus),
                 graph?.let { BrainWalk.SqliteRows(it) },
@@ -119,7 +119,7 @@ object BrainAnswer {
                 out.put("answer", "الكتب مش منزّلة على الموبايل. نزّلها الأول من إعدادات الكتب.")
                 return out.toString()
             }
-            val graph = BrainGraph.open(ctx)
+            val graph = if (BrainWalk.GRAPH_HOPS) BrainGraph.open(ctx) else null
             val w = BrainWalk.walk(
                 BrainWalk.SqliteRows(corpus),
                 graph?.let { BrainWalk.SqliteRows(it) },
