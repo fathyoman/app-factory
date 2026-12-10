@@ -52,8 +52,27 @@ data class GgufPin(
     fun shortHash(): String = sha256.take(8)
 }
 
+/**
+ * The tier that was picked, why, and what the phone would have picked if every tier were installed.
+ *
+ * [wanted] is set only when it differs from [pin]: that is the sentence the screen needs, "it wanted
+ * the strong tier and its file is not here, so it is running the light one".
+ */
+data class TierChoice(
+    val pin: GgufPin,
+    val reason: String,
+    val wanted: GgufPin?,
+    val installed: Boolean
+)
+
 object BrainPins {
     const val HOST = "huggingface.co"
+
+    const val REASON_PINNED = "pinned"
+    const val REASON_INSTALLED = "installed"
+    const val REASON_INSTALLED_FALLBACK = "installed-fallback"
+    const val REASON_INSTALLED_SLOW = "installed-slow"
+    const val REASON_NOTHING_INSTALLED = "nothing-installed"
     const val TIER_SMALL = "0.6b"
     const val TIER_MEDIUM = "1.7b"
     const val TIER_POWER = "4b"
@@ -138,10 +157,44 @@ object BrainPins {
      * strongest tier that fits both, then the strongest that fits storage alone, and the screen says
      * which of the two it is.
      */
-    fun chooseForDevice(override: String?, freeRamBytes: Long, freeDiskBytes: Long): GgufPin {
-        byTier(override)?.let { return it }
-        ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }?.let { return it }
-        return ALL.firstOrNull { diskFits(it, freeDiskBytes) } ?: SMALL
+    fun chooseForDevice(override: String?, freeRamBytes: Long, freeDiskBytes: Long): GgufPin =
+        pick(override, freeRamBytes, freeDiskBytes).pin
+
+    /**
+     * The tier to run, and why.
+     *
+     * What went wrong without this: the pick was made from a free-RAM reading and nothing else, so the
+     * same phone chose the light tier in the morning and the strong one in the evening, and with the
+     * strong tier's file not on disk the brain went ABSENT with 0 bytes and nothing fell back. The
+     * file has to exist before a tier can be picked on auto.
+     *
+     * [isInstalled] is the cheap on-disk check (exists, pinned size, GGUF header), not the sha256: it
+     * runs on every status read. When nothing is installed the wanted tier is still offered, because
+     * that is the download screen's job, not a running brain.
+     */
+    fun pick(
+        override: String?,
+        freeRamBytes: Long,
+        freeDiskBytes: Long,
+        isInstalled: (GgufPin) -> Boolean = { true }
+    ): TierChoice {
+        /* The owner's own choice is his, and a RAM snapshot does not get to overrule it. The screen
+           says whether that tier's file is on disk instead of quietly running a different model. */
+        byTier(override)?.let { return TierChoice(it, REASON_PINNED, null, isInstalled(it)) }
+        val wanted = ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+            ?: ALL.firstOrNull { diskFits(it, freeDiskBytes) }
+            ?: SMALL
+        val here = ALL.filter(isInstalled)
+        if (here.isEmpty()) return TierChoice(wanted, REASON_NOTHING_INSTALLED, null, false)
+        val runnable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+            ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
+            ?: here.first()
+        val reason = when {
+            !ramFits(runnable, freeRamBytes) -> REASON_INSTALLED_SLOW
+            runnable.tier != wanted.tier -> REASON_INSTALLED_FALLBACK
+            else -> REASON_INSTALLED
+        }
+        return TierChoice(runnable, reason, if (runnable.tier == wanted.tier) null else wanted, true)
     }
 
     /** Fits on storage but not in free RAM: it will run, paging from the file, and it will be slow. */

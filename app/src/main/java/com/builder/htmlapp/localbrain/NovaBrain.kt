@@ -32,6 +32,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val out = JSONObject()
         try {
             val pin = GgufBrain.chosen(app)
+            /* The live pick, recomputed rather than read from the held job pin, so the line explains
+               a tier that changed under the owner instead of hiding it. */
+            val choice = GgufBrain.pick(app)
             val install = GgufBrainInstall(app, pin).state()
             val mgr = GgufBrain.manager(app)
             val file = GgufBrain.modelFile(app, pin)
@@ -43,6 +46,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("tier", pin.tier)
             out.put("tierLabel", pin.label)
             out.put("tierModel", pin.model)
+            out.put("tierReason", choice.reason)
+            out.put("tierInstalled", choice.installed)
+            choice.wanted?.let {
+                out.put("tierWanted", it.tier)
+                out.put("tierWantedModel", it.model)
+            }
             out.put("availRamMb", freeRam / (1024 * 1024))
             out.put("freeDiskMb", freeDisk / (1024 * 1024))
             out.put("needDiskMb", pin.needDiskBytes() / (1024 * 1024))
@@ -65,6 +74,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         .put("ramFits", BrainPins.ramFits(t, freeRam))
                         .put("diskFits", BrainPins.diskFits(t, freeDisk))
                         .put("slow", BrainPins.slowOnThisPhone(t, freeRam, freeDisk))
+                        .put("installed", GgufBrain.isInstalled(app, t))
                 )
             }
             out.put("tiers", tiers)

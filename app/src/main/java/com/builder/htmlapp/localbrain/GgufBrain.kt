@@ -31,11 +31,22 @@ object GgufBrain {
         jobPin = null
     }
 
-    fun pin(ctx: Context): GgufPin = BrainPins.chooseForDevice(
-        tierOverride(ctx),
-        AndroidProbes.availRamBytes(ctx),
-        AndroidProbes.freeBytes(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"))
-    )
+    /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
+    fun isInstalled(ctx: Context, pin: GgufPin): Boolean =
+        GgufCheck.check(modelFile(ctx, pin), pin).ok
+
+    /** The live pick, with the reason, for the status line. */
+    fun pick(ctx: Context): TierChoice {
+        val app = ctx.applicationContext
+        val dir = File(app.getExternalFilesDir(null) ?: app.filesDir, "models")
+        return BrainPins.pick(
+            tierOverride(app),
+            AndroidProbes.availRamBytes(app),
+            AndroidProbes.freeBytes(dir)
+        ) { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok }
+    }
+
+    fun pin(ctx: Context): GgufPin = pick(ctx).pin
 
     /**
      * The pin for the job in hand, chosen once and then held.
