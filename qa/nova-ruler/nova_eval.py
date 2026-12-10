@@ -795,6 +795,13 @@ def main():
             _v.append(on)
     a.variant = ','.join(_v)
     print('# path=%s variant=%s' % (a.path, a.variant))
+    if 'nosplit' in _v:
+        # Known hole, measured: with the split rule off this port does not match the phone.
+        # Padded 48 in-questions: harness 37.5/62.5 against the Kotlin driver's 20.8/22.9, because
+        # b_accept here is not a line-for-line port of BrainWalk.accept. A row that looks
+        # trustworthy and is not is worse than an obviously approximate one, so it says so.
+        print('# WARNING: nosplit is NOT faithful to the phone (padded: harness 37.5/62.5, phone 20.8/22.9).'
+              ' Rows from it are not quotable; use the Kotlin driver for anything describing the old walk.')
     qs = json.load(open(a.questions))
     recs = run(qs, a.db, a.graph, a.path, a.variant, a.repeat)
     m = metrics(recs)
