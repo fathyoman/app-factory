@@ -18,7 +18,13 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     // Ship the local brain's x86_64 lib out of the APK: Fa's phone is arm64; x86_64 devices keep everything else.
-    packagingOptions { jniLibs.excludes += ['lib/x86_64/liblitertlm_jni.so'] }
+    packagingOptions {
+        jniLibs.excludes += ['lib/x86_64/liblitertlm_jni.so']
+        // bcpkix, bcutil and bcprov 1.78.1 each carry a multi-release OSGI manifest at this exact path, and
+        // the Java-resource merge refuses three files at one path. It is a manifest for OSGi tooling, it is
+        // not read on Android, and dropping it changes nothing the app uses.
+        resources.excludes += 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
+    }
 }
 
 dependencies {
