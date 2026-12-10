@@ -337,6 +337,7 @@ public class NativeTts {
     private void doSpeak(String text, float speed, boolean quiet) {
         speaking = true;
         AudioTrack at = null;
+        int written = 0;
         try {
             List<String> parts = split(text);
             for (int i = 0; i < parts.size() && !stopFlag; i++) {
@@ -388,17 +389,18 @@ public class NativeTts {
                     if (w <= 0) { err = "speak: AudioTrack.write returned " + w; break; }
                     off += w;
                     played += w;
+                    written += w;
                 }
             }
             if (at != null && !stopFlag) {
-                // wait for playback to drain
+                // wait for playback to drain: the head must pass everything we wrote.
+                // The old loop broke as soon as two samples 400 ms apart were equal,
+                // which on a 10 second stream buffer can happen while seconds of audio
+                // are still queued, and the release() below then threw the tail away.
                 long end = System.currentTimeMillis() + 60000;
-                int last = -1;
                 while (!stopFlag && System.currentTimeMillis() < end) {
-                    int pos = at.getPlaybackHeadPosition();
-                    if (pos == last) { break; }
-                    last = pos;
-                    Thread.sleep(400);
+                    if (at.getPlaybackHeadPosition() >= written) { break; }
+                    Thread.sleep(50);
                 }
             }
         } catch (Throwable t) {
