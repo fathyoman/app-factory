@@ -50,7 +50,7 @@ class AiSettings(private val prefs: SharedPreferences) {
 
 /** One shared manager per process, created lazily. Creating it does not load the model. */
 object LocalBrain {
-    const val MODEL_NAME = "gemma3-1b-it-int4.litertlm"
+    const val MODEL_NAME = BrainModelPin.FILE
     @Volatile private var mgr: LocalBrainManager? = null
 
     fun modelFile(ctx: Context): java.io.File =
