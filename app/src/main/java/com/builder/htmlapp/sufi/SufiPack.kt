@@ -242,7 +242,9 @@ class SufiPackInstaller(private val ctx: Context) {
         fun tmpIn(root: File): File = File(root, SufiPack.FILE + ".tmp")
 
         /** مكان الفهرس اللي البحث بيقراه: الجاهز لو موجود، وإلا أول مكان محتمل. */
-        fun target(ctx: Context): File = readyFile(ctx, false) ?: dbIn(roots(ctx).first())
+        /* الفهرس الجاهز، وإلا المكان اللي المثبّت بيكتب فيه. النسخة اللي جوّه الـAPK بتتفك في
+           الذاكرة الداخلية، فالسقوط على المكان الخارجي كان بيدوّر في مكان فاضي. */
+        fun target(ctx: Context): File = readyFile(ctx, false) ?: dbIn(internalRoot(ctx))
 
         /**
          * الفهرس الجاهز، أو null.
@@ -497,6 +499,10 @@ class SufiPackInstaller(private val ctx: Context) {
             val root = internalRoot(ctx).apply { mkdirs() }
             val tmp = tmpIn(root)
             if (tmp.exists()) tmp.delete()
+            /* فك الضغط بيكتب ١٢١ ميجا في ذاكرة التطبيق. لو المساحة مش كفاية بنقولها قبل ما نبدأ،
+               بدل ما النسخ يقف في النص والاستثناء يتوه. */
+            val free = freeBytes(root)
+            if (!spaceOk(free, needBytes(m))) return fail(ctx, spaceMessage(needBytes(m), free))
             publish(m, "unpack", 0L, m.bytes)
             val raw = try {
                 openPackAsset(ctx)

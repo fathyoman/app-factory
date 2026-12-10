@@ -27,6 +27,69 @@ object BrainAnswer {
         fun run(system: String, user: String): String
     }
 
+    /**
+     * Retrieval only, no model call: the same walk the answer uses, reported in numbers.
+     *
+     * The self-test needs to know whether the corpus opened, what the question turned into, and how
+     * many passages came back, without waiting on a model or spending a generation.
+     */
+    fun probe(ctx: Context, question: String): String {
+        val out = JSONObject()
+        try {
+            out.put("question", question)
+            out.put("diag", diag(ctx))
+            val corpus = SufiStore.open(ctx)
+            if (corpus == null) {
+                out.put("ok", false)
+                out.put("reason", "corpus-not-installed")
+                return out.toString()
+            }
+            val graph = BrainGraph.open(ctx)
+            val w = BrainWalk.walk(
+                BrainWalk.SqliteRows(corpus),
+                graph?.let { BrainWalk.SqliteRows(it) },
+                question
+            )
+            out.put("ok", true)
+            out.put("graph", if (graph == null) "none" else "open")
+            out.put("inBooks", !w.notInBooks)
+            out.put("terms", JSONArray(w.terms))
+            out.put("hits", w.hits.size)
+            out.put("topBook", w.hits.firstOrNull()?.book ?: "")
+            out.put("topHeading", w.hits.firstOrNull()?.heading ?: "")
+            out.put("topHow", w.hits.firstOrNull()?.how ?: "")
+            out.put("coverage", w.hits.firstOrNull()?.coverage ?: 0.0)
+            out.put("reason", w.reason)
+        } catch (t: Throwable) {
+            try {
+                out.put("ok", false)
+                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    /** The book pack as the runtime sees it: manifest, file, size, readiness. Never throws. */
+    private fun diag(ctx: Context): JSONObject {
+        val d = JSONObject()
+        try {
+            val m = com.builder.htmlapp.sufi.SufiPack.manifest(ctx)
+            d.put("manifest", if (m == null) "bad: " + com.builder.htmlapp.sufi.SufiPack.manifestProblem(ctx) else "ok")
+            d.put("wantBytes", m?.bytes ?: 0L)
+            d.put("wantBooks", m?.books ?: 0)
+            val f = SufiStore.dbFile(ctx)
+            d.put("path", f.absolutePath)
+            d.put("exists", f.isFile)
+            d.put("haveBytes", if (f.isFile) f.length() else 0L)
+            d.put("ready", com.builder.htmlapp.sufi.SufiPackInstaller.isReady(ctx))
+            d.put("lastError", com.builder.htmlapp.sufi.SufiPackInstaller.lastError(ctx))
+            d.put("opens", SufiStore.openCount())
+        } catch (t: Throwable) {
+            try { d.put("diagError", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+        }
+        return d
+    }
+
     fun userPrompt(w: BrainWalk.Walk): String {
         val sb = StringBuilder()
         sb.append("السؤال: ").append(w.question).append("\n\n")
@@ -50,6 +113,9 @@ object BrainAnswer {
                 out.put("ok", false)
                 out.put("inBooks", false)
                 out.put("reason", "corpus-not-installed")
+                /* Which link of the chain broke, in numbers: a shipped pack that never opened looks
+                   exactly like a missing one from the outside. */
+                out.put("diag", diag(ctx))
                 out.put("answer", "الكتب مش منزّلة على الموبايل. نزّلها الأول من إعدادات الكتب.")
                 return out.toString()
             }
@@ -60,6 +126,11 @@ object BrainAnswer {
                 question
             )
             out.put("terms", JSONArray(w.terms))
+            try {
+                out.put("diag", diag(ctx).put("terms", w.terms.size).put("hits", w.hits.size)
+                    .put("graph", if (graph == null) "none" else "open")
+                    .put("reason", w.reason))
+            } catch (_: Throwable) {}
             val cites = JSONArray()
             for (h in w.hits.take(6)) {
                 cites.put(JSONObject().put("book", h.book).put("heading", h.heading)

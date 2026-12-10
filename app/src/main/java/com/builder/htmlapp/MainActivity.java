@@ -565,6 +565,29 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 } catch (Exception e) { showToast("Could not open settings"); }
             }
+            /** The diagnostics log as one plain text file, written where the diag provider can share it. */
+            @JavascriptInterface public String saveDiag(String text) {
+                if (!isTrustedCaller()) { return "ERR:not trusted"; }
+                try {
+                    java.io.File dir = new java.io.File(getExternalFilesDir(null), "diag");
+                    if (!dir.isDirectory() && !dir.mkdirs()) { return "ERR:no dir"; }
+                    String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date());
+                    java.io.File f = new java.io.File(dir, "nova-diag-" + stamp + ".txt");
+                    java.io.OutputStream os = new java.io.FileOutputStream(f);
+                    try { os.write(text.getBytes("UTF-8")); } finally { try { os.close(); } catch (Exception ignored) {} }
+                    Uri uri = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".diag", f);
+                    final Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, "Nova diag " + stamp);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    final Intent chooser = Intent.createChooser(send, "ابعت السجل");
+                    runOnUiThread(new Runnable() { public void run() { try { startActivity(chooser); } catch (Exception e) { showToast("Share failed"); } }});
+                    return f.getAbsolutePath();
+                } catch (Exception e) {
+                    return "ERR:" + e.getClass().getSimpleName() + ":" + (e.getMessage() == null ? "" : e.getMessage());
+                }
+            }
             @JavascriptInterface public void shareImage(String b64, String name) {
                 if (!isTrustedCaller()) { return; }
                 try {
@@ -930,6 +953,15 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void glMicStop() {
                 if (!isTrustedCaller()) { return; }
                 glRun = false;
+            }
+            /** Why the app's own recorder could not open, in words the panel can show. */
+            @JavascriptInterface public String micWhy() {
+                if (!isTrustedCaller()) { return ""; }
+                boolean perm = Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                if (!perm) { return "\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u064a\u0643 \u0645\u0634 \u0645\u0645\u0646\u0648\u062d\u0629"; }
+                if (glRun) { return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0641\u062a\u0648\u062d \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642"; }
+                return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u0645\u064a\u0643 \u0645\u0634\u0641\u062a\u0648\u062d\u060c \u064a\u0628\u0642\u0649 \u062c\u0647\u0627\u0632 \u062a\u0627\u0646\u064a \u0648\u0627\u062e\u062f\u0647";
             }
             @JavascriptInterface public void stopVoiceInput() {
                 if (!isTrustedCaller()) { return; }

@@ -131,6 +131,52 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
         }.start()
     }
 
+    /** Retrieval only: does the question reach the corpus, and how many passages come back. */
+    @JavascriptInterface
+    fun booksProbe(question: String): String = try {
+        com.builder.htmlapp.brain.BrainAnswer.probe(app, question)
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + "\"}"
+    }
+
+    /**
+     * The downloader without the download: one range request to the pinned URL, so the report carries
+     * the HTTP status and the host the CDN sent us to. Nothing is written to disk.
+     */
+    @JavascriptInterface
+    fun downloadProbe(): String {
+        return try {
+            val pin = GgufBrain.chosen(app)
+            val url = pin.url()
+            val started = System.currentTimeMillis()
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.instanceFollowRedirects = true
+            c.connectTimeout = 15000
+            c.readTimeout = 15000
+            c.setRequestProperty("Range", "bytes=0-0")
+            val code = c.responseCode
+            val host = c.url.host ?: ""
+            val len = c.contentLengthLong
+            try { c.disconnect() } catch (_: Throwable) {}
+            val out = JSONObject()
+            out.put("ok", true)
+            out.put("status", code)
+            out.put("host", host)
+            out.put("bytes", len)
+            out.put("ms", System.currentTimeMillis() - started)
+            out.put("file", pin.file)
+            out.put("expected", pin.bytes)
+            out.toString()
+        } catch (t: Throwable) {
+            val out = JSONObject()
+            try {
+                out.put("ok", false)
+                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            } catch (_: Throwable) {}
+            out.toString()
+        }
+    }
+
     @JavascriptInterface
     fun deleteModel() {
         Thread {
