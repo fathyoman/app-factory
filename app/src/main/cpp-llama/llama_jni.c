@@ -29,8 +29,10 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     // Weights stay file-backed and evictable: the 1.1 GB model must never become a heap copy.
     // mmap is llama.cpp's default; it is set here explicitly so the build cannot drift to a load
     // that copies the tensors into anonymous memory on a phone that cannot spare it.
-    mp.use_mmap = true;
-    mp.use_mlock = false;
+    /* At the pinned llama.cpp (616c931e) the two booleans are gone: loading is an enum, and mlock
+       is a capability query. MMAP keeps exactly what the comment above asks for - file-backed,
+       evictable, never copied into anonymous memory - and never asks for mlock. */
+    mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     struct llama_model *model = llama_model_load_from_file(path, mp);
     (*env)->ReleaseStringUTFChars(env, model_path, path);
     if (model == NULL) { LOGI("model load failed"); return 0; }

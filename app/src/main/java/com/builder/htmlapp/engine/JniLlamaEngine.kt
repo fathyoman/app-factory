@@ -6,6 +6,8 @@ import java.io.File
 /** CPU-only llama.cpp (MIT) adapter. Verify model bytes before creating a native engine. */
 /** Why the native library refused to load, in the linker's own words. Empty when it loaded. */
 object NativeLoad {
+    /* @JvmField so Java can read it as NativeLoad.lastError. A plain Kotlin object property is only
+       reachable from Java as NativeLoad.INSTANCE.getLastError(), and MainActivity reads the field. */
     @JvmField @Volatile var lastError: String = ""
 }
 

@@ -390,7 +390,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
+<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
@@ -436,6 +436,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="mute"></button><button class="rb2 endd" id="dockEnd" aria-label="end"></button></div>
 <button id="modeChip" onclick="cycleMode()"></button>
 <div id="inputRow">
+<button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت">بدون نت</button>
 <input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send()">
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
@@ -502,12 +503,16 @@ function offSet(on,silent){
   try{DG.add('offline',OFF.on?'ON':'OFF');}catch(e){}
   try{if(OFF.on&&GL.on){glClose();endLiveUI();}}catch(e){}
   try{offRender();}catch(e){}
-  if(!silent){try{addMsg('bot',OFF.on?'الوضع بدون نت شغال. مش هحاول أوصل بأي حاجة برة الموبايل: الكتب والموديل اللي على الموبايل بس.':'النت رجع. أقدر أسأل بره الكتب تاني.');}catch(e){}}
   return OFF.on;
 }
 function offRender(){
   var c=document.getElementById('offChip');
   if(c){c.style.display=OFF.on?'inline-flex':'none';}
+  var cb=document.getElementById('offChatBtn');
+  if(cb){cb.textContent=OFF.on?'بدون نت: شغال':'بدون نت';cb.style.background=OFF.on?'#7f1d1d':'#334155';cb.style.color='#fff';}
+  /* The same switch, rendered twice: one state, two places. The big one is what his thumb uses. */
+  var sb=document.getElementById('offSetBtn');
+  if(sb){sb.textContent=OFF.on?'الوضع بدون نت: شغال':'الوضع بدون نت: مقفول';sb.style.background=OFF.on?'#7f1d1d':'#334155';}
   var b=document.getElementById('offBtn');
   if(b){b.textContent=OFF.on?'الوضع بدون نت: شغال':'الوضع بدون نت: مقفول';b.style.background=OFF.on?'#7f1d1d':'#334155';}
 }
@@ -3186,7 +3191,12 @@ async function send(){
   }catch(e){}
   if(busy||!ready){return;}
   var order=buildOrder();
-  if(!order.length){openSettings();addMsg('bot','الصق مفتاح أي مزود من ⚙️ واضغط حفظ، أو اختار Pollinations (بدون مفتاح).');return;}
+  if(!order.length){
+    /* Offline on means there is no provider to reach, and that is not a reason to throw him into
+       settings in the middle of a conversation. Say it in the chat and stay where he is. */
+    if(OFF.on){addMsg('bot','الوضع بدون نت شغال: مش هبعت لمزود برة. اقفل الزرار من جنب الكتابة لو عايز تسأل أونلاين، أو اسألني عن الكتب.');return;}
+    openSettings();addMsg('bot','الصق مفتاح أي مزود من ⚙️ واضغط حفظ، أو اختار Pollinations (بدون مفتاح).');return;
+  }
   var selProv=localStorage.getItem('aiProvider')||'gemini';
   if(!usable(selProv)){addStep('ℹ️ المزود المختار مفيهوش مفتاح، هستخدم '+provCfg(order[0]).name);}
   var inp=document.getElementById('input');
@@ -6445,7 +6455,10 @@ async function dgSelfTest(){
       var r=await fn();
       var ms=Date.now()-t0;
       var ok=!!(r&&r.ok);
-      var qual=(r&&r.q)?r.q:(ms+'ms');
+      /* No green without a number beside it. Elapsed time is not evidence: if a test passed without
+         measuring anything, it is a green that could be lying, so it goes grey and says why. */
+      var measured=(r&&r.q)?String(r.q).trim():'';
+      var qual=measured||(ms+'ms');
       /* Off the phone, a test that only checks the bridge exists proves nothing: it goes grey. */
       var shimOnly=!!(window.__harness&&DGPROV[name]==='shim');
       var cannot=!!(r&&r.cannot);
@@ -6455,6 +6468,9 @@ async function dgSelfTest(){
       }else if(shimOnly){
         DGRES[name]={ok:false,grey:true,why:'مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها',ms:ms,q:qual,prov:'shim'};
         dgDot(name,'grey',DGRES[name].why,'',qual);
+      }else if(ok&&!measured){
+        DGRES[name]={ok:false,grey:true,why:'عدّى من غير ما يقيس حاجة، فمش أخضر',ms:ms,q:ms+'ms',prov:DGPROV[name]||'phone'};
+        dgDot(name,'grey',DGRES[name].why,'',ms+'ms');
       }else{
         DGRES[name]={ok:ok,why:(r&&r.why)||'',ms:ms,q:qual,prov:DGPROV[name]||'phone'};
         if(!ok){fails++;}
@@ -6519,7 +6535,7 @@ async function dgSelfTest(){
     if(!b||!b.booksProbe){return {ok:false,why:'مفيش جسر الكتب'};}
     var rj=JSON.parse(b.booksProbe('التوبة'));
     var ok=!!(rj&&rj.ok&&rj.hits>0&&rj.inBooks);
-    return {ok:ok,q:(rj&&rj.hits?rj.hits+' مصادر':''),why:JSON.stringify({inBooks:rj.inBooks,hits:rj.hits,terms:rj.terms,top:rj.topBook,reason:rj.reason,engine:(rj.diag||{}).engine,ms:(rj.diag||{}).ms})};
+    return {ok:ok,q:(rj&&rj.hits?rj.hits+' مصادر · '+(((rj.diag||{}).ms)||0)+'ms':''),why:JSON.stringify({inBooks:rj.inBooks,hits:rj.hits,terms:rj.terms,top:rj.topBook,reason:rj.reason,engine:(rj.diag||{}).engine,ms:(rj.diag||{}).ms})};
   });
 
   /* Generation on its own: the prose. Without a model on the box this is honestly grey, never green. */
@@ -6559,7 +6575,7 @@ async function dgSelfTest(){
     var rj={};try{rj=JSON.parse(b.booksProbe('التوبة'));}catch(e){return {ok:false,why:'الرد مش JSON'};}
     var d=rj.diag||{};
     var ok=!!(d.ready&&d.exists&&d.haveBytes&&d.haveBytes===d.wantBytes);
-    return {ok:ok,why:JSON.stringify({ready:d.ready,exists:d.exists,have:d.haveBytes,want:d.wantBytes,manifest:d.manifest,opens:d.opens})};
+    return {ok:ok,q:((d.haveBytes||0)+' من '+(d.wantBytes||0)+' بايت'+(d.manifest?' · manifest':'')),why:JSON.stringify({ready:d.ready,exists:d.exists,have:d.haveBytes,want:d.wantBytes,manifest:d.manifest,opens:d.opens})};
   });
 
   await run('الصلاحيات',async function(){
@@ -6574,7 +6590,7 @@ async function dgSelfTest(){
     var txt='';try{var el=document.getElementById('skills');txt=el?String(el.value||''):'';}catch(e){}
     var packs=0;try{packs=document.querySelectorAll('#packs .row').length;}catch(e){}
     var canOpen=typeof window.openSkills==='function';
-    return {ok:canOpen,why:'مهاراتك: '+(txt?txt.length+' حرف':'فاضية')+' | باكات: '+packs+' | المكتبة: '+(canOpen?'بتفتح':'ناقصة')};
+    return {ok:canOpen,q:(txt?txt.length:0)+' حرف · '+packs+' باك · '+(canOpen?'المكتبة بتفتح':'المكتبة ناقصة'),why:'مهاراتك: '+(txt?txt.length+' حرف':'فاضية')+' | باكات: '+packs+' | المكتبة: '+(canOpen?'بتفتح':'ناقصة')};
   });
 
   /* Every control on screen: its handler must exist, and every switch must point at a real button. */
@@ -6648,12 +6664,14 @@ async function dgSelfTest(){
 
   await run('الذاكرة',async function(){
     var n=await DB.count();
-    return {ok:typeof n==='number',why:'رسائل محفوظة: '+n};
+    return {ok:typeof n==='number',q:n+' رسالة محفوظة',why:'رسائل محفوظة: '+n};
   });
 
   await run('الإعدادات',async function(){
-    try{saveSettingsUI();}catch(e){return {ok:false,why:String((e&&e.message)||e)};}
-    return {ok:true,why:'الحفظ اتنفّذ من غير خطأ'};
+    var before=0,after=0;try{before=Object.keys(localStorage).length;}catch(e){}
+     try{saveSettingsUI();}catch(e){return {ok:false,why:String((e&&e.message)||e)};}
+     try{after=Object.keys(localStorage).length;}catch(e){}
+    return {ok:after>0,q:after+' مفتاح محفوظ ('+(after-before)+')',why:'الحفظ اتنفّذ من غير خطأ'};
   });
 
   await run('التفريغ',async function(){
@@ -6671,7 +6689,8 @@ async function dgSelfTest(){
   await run('التخزين',async function(){
     if(!(navigator.storage&&navigator.storage.estimate)){return {ok:false,why:'المتصفح مش بيقول'};}
     var es=await navigator.storage.estimate();
-    return {ok:true,why:'مستخدم '+Math.round((es.usage||0)/1048576)+' ميجا من '+Math.round((es.quota||0)/1048576)};
+    var used=Math.round((es.usage||0)/1048576),quota=Math.round((es.quota||0)/1048576);
+     return {ok:true,q:used+' ميجا من '+quota,why:'مستخدم '+used+' ميجا من '+quota};
   });
 
   await run('الجسور',async function(){
@@ -6684,7 +6703,7 @@ async function dgSelfTest(){
     var before=OFF.on;offSet(before,true);
     var chip=document.getElementById('offChip');
     var ok=!!(window.Android&&Android.setOffline)&&!!chip;
-    return {ok:ok,why:'الزرار '+(chip?'موجود':'ناقص')+' | الحالة: '+(OFF.on?'شغال':'مقفول')};
+    return {ok:ok,q:(chip?'زرار موجود':'زرار ناقص')+' · الحالة '+(OFF.on?'شغال':'مقفول')+' · الجسر '+((window.Android&&Android.setOffline)?'موجود':'ناقص'),why:'الزرار '+(chip?'موجود':'ناقص')+' | الحالة: '+(OFF.on?'شغال':'مقفول')};
   });
 
   await dgSkills();

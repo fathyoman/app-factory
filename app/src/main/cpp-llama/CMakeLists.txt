@@ -35,3 +35,5 @@ target_include_directories(nova_llama PRIVATE
     ${LLAMA_DIR}/ggml/include)
 # Hide ggml/llama symbols so this library can never clash with the ggml copy inside libnova_whisper.so.
 target_link_libraries(nova_llama llama log android -Wl,--exclude-libs,ALL)
+# Android 15 devices with 16 KB pages refuse a .so whose LOAD segments are 4 KB aligned.
+target_link_options(nova_llama PRIVATE "-Wl,-z,max-page-size=16384")
