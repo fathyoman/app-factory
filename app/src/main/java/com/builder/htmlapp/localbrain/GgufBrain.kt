@@ -29,7 +29,11 @@ object GgufBrain {
         e.apply()
     }
 
-    fun pin(ctx: Context): GgufPin = BrainPins.choose(tierOverride(ctx), AndroidProbes.totalRamBytes(ctx))
+    fun pin(ctx: Context): GgufPin = BrainPins.chooseForDevice(
+        tierOverride(ctx),
+        AndroidProbes.availRamBytes(ctx),
+        AndroidProbes.freeBytes(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"))
+    )
 
     fun modelFile(ctx: Context, pin: GgufPin): File =
         File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)

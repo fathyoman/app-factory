@@ -28,6 +28,16 @@ dependencies {
     // On-device speech recognition: ONNX Runtime. Apache-2.0. The model itself is downloaded
     // on first use, never shipped in the APK.
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+    // ADB privilege bridge (wireless-debugging pairing, then shell-uid commands).
+    // libadb-android 3.1.1 and spake2-android 2.2.1 are vendored as plain jars in app/libs, not pulled
+    // from JitPack: their AAR manifests carry a `package` attribute that AGP 8 refuses to merge. A jar has
+    // no manifest, so the merge stays clean, and the build is reproducible without JitPack at build time.
+    // Licence: the projects are dual licensed GPL-3.0-or-later OR Apache-2.0, and Nova takes the
+    // Apache-2.0 arm only. See docs/nova-bridge.md.
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation 'org.conscrypt:conscrypt-android:2.5.3'
+    // Self-signed certificate for the ADB key pair. Bouncy Castle licence (MIT-style).
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
     // FileProvider for the diagnostics report file.
     implementation 'androidx.core:core:1.12.0'
     testImplementation 'junit:junit:4.13.2'

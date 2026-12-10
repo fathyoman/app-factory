@@ -26,6 +26,13 @@ object AndroidProbes {
         StatFs(dir.absolutePath).availableBytes
     } catch (e: Throwable) { -1L }
 
+    /** RAM the phone can hand to a new process right now. This is what picks the model tier. */
+    fun availRamBytes(ctx: Context): Long = try {
+        val mi = ActivityManager.MemoryInfo()
+        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
+        mi.availMem
+    } catch (e: Throwable) { -1L }
+
     /** Total device RAM in bytes, for the developer screen. */
     fun totalRamBytes(ctx: Context): Long = try {
         val mi = ActivityManager.MemoryInfo()

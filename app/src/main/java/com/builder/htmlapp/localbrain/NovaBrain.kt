@@ -36,8 +36,34 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             out.put("model", Build.MODEL ?: "")
             out.put("sdk", Build.VERSION.SDK_INT)
             out.put("totalMemMb", AndroidProbes.totalRamBytes(app) / (1024 * 1024))
+            val freeRam = AndroidProbes.availRamBytes(app)
+            val freeDisk = AndroidProbes.freeBytes(GgufBrain.modelFile(app, pin).parentFile ?: app.filesDir)
             out.put("tier", pin.tier)
+            out.put("tierLabel", pin.label)
             out.put("tierModel", pin.model)
+            out.put("availRamMb", freeRam / (1024 * 1024))
+            out.put("freeDiskMb", freeDisk / (1024 * 1024))
+            out.put("needDiskMb", pin.needDiskBytes() / (1024 * 1024))
+            out.put("needDiskLabel", pin.diskLabel())
+            out.put("needRamLabel", pin.ramLabel())
+            out.put("ramFits", BrainPins.ramFits(pin, freeRam))
+            out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
+            val tiers = org.json.JSONArray()
+            for (t in BrainPins.ALL) {
+                tiers.put(
+                    JSONObject()
+                        .put("tier", t.tier)
+                        .put("label", t.label)
+                        .put("model", t.model)
+                        .put("sizeLabel", t.sizeLabel())
+                        .put("ramLabel", t.ramLabel())
+                        .put("diskLabel", t.diskLabel())
+                        .put("bytes", t.bytes)
+                        .put("ramFits", BrainPins.ramFits(t, freeRam))
+                        .put("diskFits", BrainPins.diskFits(t, freeDisk))
+                )
+            }
+            out.put("tiers", tiers)
             out.put("tierAuto", GgufBrain.tierOverride(app) == null)
             out.put("fileName", pin.file)
             out.put("expectedBytes", pin.bytes)
@@ -155,7 +181,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
         val pin = GgufBrain.chosen(app)
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
-        "dev=${Build.MODEL} ram=${totalGb}G tier=${pin.tier} brain=${mgr.state.name}" +
+        "dev=${Build.MODEL} ram=${totalGb}G free=${AndroidProbes.availRamBytes(app) / (1024 * 1024)}M tier=${pin.tier} brain=${mgr.state.name}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"

@@ -11,38 +11,77 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class BrainPinsTest {
+    private val gib = 1024L * 1024L * 1024L
+
     @Test fun pinsCarryTheBytesHuggingFaceReports() {
-        assertEquals(1_107_409_472L, BrainPins.LARGE.bytes)
-        assertEquals("b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", BrainPins.LARGE.sha256)
         assertEquals(396_705_472L, BrainPins.SMALL.bytes)
         assertEquals("ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", BrainPins.SMALL.sha256)
-        assertNotEquals(BrainPins.LARGE.file, BrainPins.SMALL.file)
+        assertEquals(1_107_409_472L, BrainPins.MEDIUM.bytes)
+        assertEquals("b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", BrainPins.MEDIUM.sha256)
+        assertEquals(2_497_281_120L, BrainPins.POWER.bytes)
+        assertEquals("3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597", BrainPins.POWER.sha256)
     }
 
-    @Test fun theButtonShowsTheRealSize() {
-        assertEquals("1.11 جيجا", BrainPins.LARGE.sizeLabel())
+    @Test fun threeTiersStrongestFirst() {
+        assertEquals(listOf("4b", "1.7b", "0.6b"), BrainPins.ALL.map { it.tier })
+        assertEquals(listOf("قوي", "متوسط", "خفيف"), BrainPins.ALL.map { it.label })
+    }
+
+    @Test fun theScreenCanShowWhatEachTierTakes() {
         assertEquals("397 ميجا", BrainPins.SMALL.sizeLabel())
+        assertEquals("1.11 جيجا", BrainPins.MEDIUM.sizeLabel())
+        assertEquals("2.50 جيجا", BrainPins.POWER.sizeLabel())
+        assertEquals("900 ميجا", BrainPins.SMALL.ramLabel())
+        assertEquals("2.20 جيجا", BrainPins.MEDIUM.ramLabel())
+        assertEquals("6.00 جيجا", BrainPins.POWER.ramLabel())
+        assertEquals("700 ميجا", BrainPins.SMALL.diskLabel())
+        assertEquals("1.80 جيجا", BrainPins.MEDIUM.diskLabel())
+        assertEquals("5.00 جيجا", BrainPins.POWER.diskLabel())
+        assertTrue(BrainPins.MEDIUM.diskLabel() != BrainPins.MEDIUM.sizeLabel())
+    }
+
+    @Test fun theDiskDemandIsStatedBeforeTheDownload() {
+        assertEquals(700_000_000L, BrainPins.SMALL.needDiskBytes())
+        assertEquals(1_800_000_000L, BrainPins.MEDIUM.needDiskBytes())
+        assertEquals(5_000_000_000L, BrainPins.POWER.needDiskBytes())
+        assertTrue(BrainPins.diskFits(BrainPins.SMALL, 700_000_000L))
+        assertFalse(BrainPins.diskFits(BrainPins.SMALL, 690_000_000L))
+        assertTrue(BrainPins.MEDIUM.needDiskBytes() > BrainPins.MEDIUM.bytes)
+    }
+
+    @Test fun aFullPhoneGetsTheTierThatFitsBothNumbers() {
+        // The Reno 8 case: 8 GB of RAM but the storage full.
+        assertEquals("1.7b", BrainPins.chooseForDevice(null, 3_000_000_000L, 50_000_000_000L).tier)
+        assertEquals("0.6b", BrainPins.chooseForDevice(null, 3_000_000_000L, 800_000_000L).tier)
+        assertEquals("0.6b", BrainPins.chooseForDevice(null, 900_000_000L, 50_000_000_000L).tier)
+        assertEquals("4b", BrainPins.chooseForDevice(null, 7_000_000_000L, 50_000_000_000L).tier)
     }
 
     @Test fun urlIsPinnedToACommitAndNeverToMain() {
-        val u = BrainPins.LARGE.url()
-        assertTrue(u.startsWith("https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544ee"))
+        val u = BrainPins.POWER.url()
+        assertTrue(u.startsWith("https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946b"))
         assertFalse(u.contains("/main/"))
-        assertTrue(u.endsWith("Qwen3-1.7B-Q4_K_M.gguf"))
+        assertTrue(u.endsWith("Qwen3-4B-Instruct-2507-Q4_K_M.gguf"))
         assertEquals("huggingface.co", java.net.URL(u).host)
     }
 
-    @Test fun enoughRamGetsTheBigTierAndEverythingElseGetsTheSmallOne() {
-        assertEquals(BrainPins.TIER_LARGE, BrainPins.choose(null, 6_000_000_000L).tier)
-        assertEquals(BrainPins.TIER_SMALL, BrainPins.choose(null, 4_000_000_000L).tier)
-        assertEquals(BrainPins.TIER_SMALL, BrainPins.choose(null, 0L).tier)
-        assertEquals(BrainPins.TIER_SMALL, BrainPins.choose(null, -1L).tier)
+    @Test fun autoPicksTheStrongestTierThatFitsTheFreeRam() {
+        assertEquals("4b", BrainPins.choose(null, 6_000_000_000L).tier)
+        assertEquals("1.7b", BrainPins.choose(null, 2_200_000_000L).tier)
+        assertEquals("0.6b", BrainPins.choose(null, 900_000_000L).tier)
+        assertEquals("0.6b", BrainPins.choose(null, 0L).tier)
+        assertEquals("0.6b", BrainPins.choose(null, -1L).tier)
     }
 
     @Test fun anExplicitChoiceWinsAndAnUnknownOneFallsBackToTheDevice() {
-        assertEquals(BrainPins.TIER_LARGE, BrainPins.choose("1.7b", 3_000_000_000L).tier)
-        assertEquals(BrainPins.TIER_SMALL, BrainPins.choose(" 0.6B ", 8_000_000_000L).tier)
-        assertEquals(BrainPins.TIER_LARGE, BrainPins.choose("9b", 8_000_000_000L).tier)
+        assertEquals("4b", BrainPins.choose("4b", 2_000_000_000L).tier)
+        assertEquals("0.6b", BrainPins.choose(" 0.6B ", 8_000_000_000L).tier)
+        assertEquals("4b", BrainPins.choose("9b", 8_000_000_000L).tier)
+    }
+
+    @Test fun ramFitIsAboutTheNeedNotTheFileSize() {
+        assertFalse(BrainPins.ramFits(BrainPins.POWER, 5_000_000_000L))
+        assertTrue(BrainPins.ramFits(BrainPins.POWER, 6_000_000_000L))
     }
 }
 
