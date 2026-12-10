@@ -18,6 +18,13 @@ interface LlmEngine {
     /** Blocking. Calls [onChunk] for each streamed piece. Returns the full reply. */
     fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String
     fun close()
+
+    /**
+     * What the last reply cost: five ints as nativeStats returns them, or null when this engine does
+     * not count. The default is null so an engine that cannot measure says so instead of inventing a
+     * number the screen would then show as if it were real.
+     */
+    fun lastStats(): IntArray? = null
 }
 
 /**

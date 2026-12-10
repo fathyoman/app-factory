@@ -844,7 +844,7 @@ function brainRefresh(){
     note.textContent=nt;
   }
   if(sum){sum.textContent=(j.tierModel||'')+' · '+(j.sizeLabel||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
   if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
   if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
   if(del){del.style.display=ready?'inline-block':'none';}
@@ -6221,6 +6221,12 @@ function dgReportText(){
       h.push((_gs==='pass'?'PASS':_gs==='fail'?'FAIL':_gs==='sim'?'SIMULATED':'BLOCKED')+' :: '+g2.q+' :: '+g2.why);
     }
   }
+  /* What the last on-device reply cost, from the engine's own counters. Zero means the engine
+     reported nothing, and a rate is only printed when tokens were actually evaluated. */
+  try{var _nb=brainB();if(_nb&&_nb.statusJson){var _bj=JSON.parse(_nb.statusJson()||'{}');
+    if(_bj.tokensEvaluated){h.push('brain: '+_bj.tokensPerSec+' tok/s · evaluated '+_bj.tokensEvaluated+' · kept '+_bj.tokensKept+' · in ctx '+_bj.tokensInContext+'/'+_bj.nCtxReal+' · '+_bj.genMs+'ms');}
+    if(_bj.trimmed){h.push('brain: السياق اتقصّ '+_bj.tokensTrimmed+' توكن، والباقي '+_bj.tokensInContext+' من '+_bj.nCtxReal);}
+  }}catch(e){}
   if(window.__dgSay){h.push('--- nova ---');h.push(window.__dgSay);}
   h.push('--- log ---');
   try{h.push(DG.text());}catch(e){}

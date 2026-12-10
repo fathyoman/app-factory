@@ -108,15 +108,26 @@ class LocalBrainManager(
             val t0 = clock()
             var first = -1L
             var chunks = 0
+            /* A clock around the generation call itself: the token rate is what the model did, not
+               what loading or the memory probe did. */
+            val g0 = clock()
             val text = e.generate(system, prompt, generateTimeoutMs) { piece ->
                 if (first < 0) first = clock() - t0
                 chunks++
                 onChunk(piece)
             }
+            val genMs = clock() - g0
             val total = clock() - t0
-            val m = ReplyMetrics(if (first < 0) total else first, total, chunks, text.length, safeMemory())
+            val m = ReplyMetrics(if (first < 0) total else first, total, chunks, text.length, safeMemory(),
+                genMs, TokenCounts.of(e.lastStats()))
             lastReplyMetrics = m
-            log.add("reply ok: first=${m.firstChunkMs}ms total=${m.totalMs}ms chars=${m.chars} chunks=${m.chunks} pss=${m.memory?.pssKb}kB")
+            val rate = m.tokensPerSec?.let { Math.round(it * 10.0) / 10.0 } ?: -1.0
+            log.add("reply ok: first=${m.firstChunkMs}ms total=${m.totalMs}ms gen=${genMs}ms chars=${m.chars} chunks=${m.chunks}" +
+                " tok=${m.tokens?.evaluated ?: -1} tokPerSec=$rate kept=${m.tokens?.kept ?: -1} trimmed=${m.tokens?.trimmed ?: -1}" +
+                " inCtx=${m.tokens?.inContext ?: -1}/${m.tokens?.nCtx ?: -1} pss=${m.memory?.pssKb}kB")
+            if ((m.tokens?.trimmed ?: 0) > 0) {
+                log.add("context trimmed: ${m.tokens?.trimmed} tokens dropped, ${m.tokens?.inContext} of ${m.tokens?.nCtx} in use")
+            }
             return GenResult.Ok(text, m)
         } catch (t: OutOfMemoryError) {
             synchronized(lock) { closeQuietly(engine); engine = null; fail("out of memory while generating", FailureKind.OUT_OF_MEMORY) }

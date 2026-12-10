@@ -45,7 +45,7 @@ class GgufEngine(
      * Null when the engine in use is not the llama.cpp one. This is the token counter the screen
      * divides by the measured time, so the rate it shows is tokens per second, not characters.
      */
-    fun lastStats(): IntArray? = (engine as? JniLlamaEngine)?.lastStats()
+    override fun lastStats(): IntArray? = (engine as? JniLlamaEngine)?.lastStats()
 
     @Volatile var lastGenerateMs: Long = 0L
         private set

@@ -7,7 +7,9 @@ import java.nio.ByteOrder
 class FakeEngine(
     private val failLoad: Throwable? = null,
     private val reply: String = "hello from fake gemma",
-    private val failGenerate: Throwable? = null
+    private val failGenerate: Throwable? = null,
+    /** What lastStats reports: evaluated, kept, trimmed, inContext, nCtx. Null means "no counters". */
+    private val stats: IntArray? = null
 ) : LlmEngine {
     var loads = 0
     var closes = 0
@@ -20,6 +22,7 @@ class FakeEngine(
         return reply
     }
     override fun close() { closes++ }
+    override fun lastStats(): IntArray? = stats
 }
 
 object TestModel {

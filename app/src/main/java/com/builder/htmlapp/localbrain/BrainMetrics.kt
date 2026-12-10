@@ -8,17 +8,62 @@ fun interface MemoryProbe { fun snapshot(): MemorySnapshot }
 data class LoadMetrics(val loadMs: Long, val before: MemorySnapshot?, val after: MemorySnapshot?)
 
 /**
- * Timings of one reply. Token counts are not exposed by the runtime API, so only
- * characters are counted. [charsPerSec] is a measured character rate, not tokens/sec.
+ * What the engine measured for one reply, in the order nativeStats returns it: [evaluated] tokens it
+ * had to evaluate this call, [kept] tokens it reused from the previous call's context, [trimmed]
+ * tokens it had to drop to fit, [inContext] tokens now in the context, [nCtx] the context size the
+ * engine is really running with (not the one that was asked for).
+ */
+data class TokenCounts(
+    val evaluated: Int,
+    val kept: Int,
+    val trimmed: Int,
+    val inContext: Int,
+    val nCtx: Int
+) {
+    companion object {
+        /** Exactly five ints, or it is not a reading: a short array would become a made-up number. */
+        fun of(raw: IntArray?): TokenCounts? =
+            if (raw != null && raw.size == 5) TokenCounts(raw[0], raw[1], raw[2], raw[3], raw[4]) else null
+    }
+}
+
+/**
+ * Timings of one reply. [charsPerSec] is a character rate. [genMs] is the wall clock around the
+ * generation call itself, and [tokensPerSec] divides the tokens the engine says it evaluated by that
+ * time. Both are null when there is nothing measured behind them, never a guess.
  */
 data class ReplyMetrics(
     val firstChunkMs: Long,
     val totalMs: Long,
     val chunks: Int,
     val chars: Int,
-    val memory: MemorySnapshot?
+    val memory: MemorySnapshot?,
+    val genMs: Long = -1L,
+    val tokens: TokenCounts? = null
 ) {
     val charsPerSec: Double? get() = if (totalMs > 0) chars * 1000.0 / totalMs else null
+    val tokensPerSec: Double? get() = if (tokens != null && genMs > 0) tokens.evaluated * 1000.0 / genMs else null
+}
+
+/**
+ * The fields the page reads about the cost of the last reply, in one place so a test can hold them:
+ * what goes into statusJson is exactly what the engine reported.
+ */
+object BrainStatsFields {
+    fun of(m: ReplyMetrics?): Map<String, Any> {
+        val t = m?.tokens
+        val rate = m?.tokensPerSec
+        val out = LinkedHashMap<String, Any>()
+        out["tokensPerSec"] = if (rate != null) Math.round(rate * 10.0) / 10.0 else 0.0
+        out["tokensEvaluated"] = t?.evaluated ?: 0
+        out["tokensKept"] = t?.kept ?: 0
+        out["tokensTrimmed"] = t?.trimmed ?: 0
+        out["tokensInContext"] = t?.inContext ?: 0
+        out["nCtxReal"] = t?.nCtx ?: 0
+        out["genMs"] = if (m != null && m.genMs > 0) m.genMs else 0L
+        out["trimmed"] = (t?.trimmed ?: 0) > 0
+        return out
+    }
 }
 
 /** Bounded in-memory log of what happened, for the developer screen and tests. */

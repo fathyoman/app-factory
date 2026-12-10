@@ -99,6 +99,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 out.put("firstMs", eng.firstChunkMs)
             }
             out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            /* What the last reply cost, straight from the engine's own counters: the rate is
+               evaluated tokens over the generation clock, and a trim shows up here as a number. */
+            for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)
             out.put("nCtx", GgufEngine.N_CTX)
             out.put("threads", GgufEngine.defaultThreads())
             out.put("mmap", true)
