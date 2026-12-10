@@ -5492,7 +5492,9 @@ function tick(){raf=requestAnimationFrame(tick);if(!on||!vrm||!rd||document.hidd
  var ex=vrm.expressionManager;tB-=dt;if(tB<0){blink=1;tB=2+Math.random()*3.5;}if(blink>0){blink=Math.max(0,blink-dt*7);}
  ex.setValue('blink',blink>0?Math.sin(Math.PI*(1-blink)):0);ex.setValue('aa',mouth);ex.setValue('happy',mode==='speak'?0.35:mode==='listen'?0.2:0);
  if(light){vrm.expressionManager.update();vrm.humanoid.update&&vrm.humanoid.update();}else{vrm.update(dt);}box.style.boxShadow='inset 0 0 40px 4px '+glow;rd.render(scene,cam);}
-window.__nvAv={setOn:setOn};window.nvLightTog=function(){light=!light;localStorage.setItem('nvAvLight',light?'1':'0');document.getElementById('nvLight').textContent='وضع خفيف: '+(light?'شغال':'مقفول');};document.getElementById('nvLight').textContent='وضع خفيف: '+(light?'شغال':'مقفول');
+/* The download button in the markup calls avDownload() from an inline handler, and inline
+   handlers resolve against window; this name lives inside the avatar closure. */
+window.avDownload=avDownload;window.__nvAv={setOn:setOn};window.nvLightTog=function(){light=!light;localStorage.setItem('nvAvLight',light?'1':'0');document.getElementById('nvLight').textContent='وضع خفيف: '+(light?'شغال':'مقفول');};document.getElementById('nvLight').textContent='وضع خفيف: '+(light?'شغال':'مقفول');
 sw.className='sw'+(on?' on':'');if(on){box.className='on';setTimeout(function(){(window.requestIdleCallback||function(f){setTimeout(f,300);})(boot);},5000);}
 })();
 
