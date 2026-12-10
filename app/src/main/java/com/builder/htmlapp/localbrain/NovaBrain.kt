@@ -143,7 +143,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return
         Thread {
             try {
-                val pin = GgufBrain.chosen(app)
+                /* The download is the job: it fetches the tier the job was planned with, whose file
+                   is by definition not on disk yet, so this path keeps the job pin. */
+                val pin = GgufBrain.pinForJob(app)
                 val installer = GgufBrainInstall(app, pin)
                 try {
                     installer.download(
@@ -188,7 +190,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             return "{\"ok\":false,\"reason\":\"" + com.builder.htmlapp.net.NovaNet.refuse("فحص التنزيل") + "\"}"
         }
         return try {
-            val pin = GgufBrain.chosen(app)
+            val pin = GgufBrain.pinForJob(app)
             val url = pin.url()
             val started = System.currentTimeMillis()
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
@@ -223,7 +225,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun deleteModel() {
         if (!trusted.ok()) return
         Thread {
-            val pin = GgufBrain.chosen(app)
+            val pin = GgufBrain.pinForJob(app)
             GgufBrain.unload()
             val state = try {
                 GgufBrainInstall(app, pin).delete()

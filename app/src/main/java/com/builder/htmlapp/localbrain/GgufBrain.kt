@@ -16,6 +16,9 @@ import java.net.URL
 object GgufBrain {
     const val PREFS = "nova_gguf_brain"
 
+    /** Where the tier's three answers say what they did. */
+    const val TAG_TIER = "NOVA_TIER"
+
     @Volatile private var manager: LocalBrainManager? = null
     @Volatile private var managerTier: String = ""
 
@@ -70,12 +73,32 @@ object GgufBrain {
     fun modelFile(ctx: Context, pin: GgufPin): File =
         File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)
 
-    /** The tier really chosen for this phone, as it will be shown on screen. */
-    fun chosen(ctx: Context): GgufPin = pinForJob(ctx)
+    /**
+     * The tier that will actually run, and the one the screen must name.
+     *
+     * It is read from the file on disk, not from the number the job holds: a held pin whose file is
+     * not there used to be reported as the tier while another one was what the phone could load.
+     * [TierFallback] holds the three answers and their order; the pin comes back unchanged when
+     * nothing is on disk, so a caller always has something to work with.
+     */
+    fun chosen(ctx: Context): GgufPin {
+        val app = ctx.applicationContext
+        val held = pinForJob(app)
+        val r = TierFallback.resolve(
+            held,
+            exists = { File(modelFile(app, it).path).isFile },
+            certain = { isInstalled(app, it) }
+        )
+        if (r.step != TierFallback.Step.END_JOB) {
+            android.util.Log.i(TAG_TIER, "tier held=" + held.tier + " running=" + r.pin.tier + " step=" + r.step.label + " | " + r.log.joinToString("; "))
+        }
+        return r.pin
+    }
 
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
-        val pin = pinForJob(app)
+        /* The same tier the screen names, so the report and the running model cannot disagree. */
+        val pin = chosen(app)
         val existing = manager
         if (existing != null && managerTier == pin.tier) return existing
         synchronized(this) {
