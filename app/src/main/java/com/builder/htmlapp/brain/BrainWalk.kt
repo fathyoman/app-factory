@@ -197,7 +197,20 @@ object BrainWalk {
         val r = corpus.query("select count(*) from passages_fts where passages_fts match ?", arrayOf(w))
         r.firstOrNull()?.get(0)?.toIntOrNull() ?: 0
     } catch (e: Exception) {
-        0
+        /* No FTS5 in this SQLite build ("no such module: fts5"). Returning 0 here made every word
+           look unknown, and the unknown-word rule below then refused a one-word question before the
+           scan could answer it: a phone with the corpus and no FTS5 answered "not-in-books" to
+           التوبة, a word its own corpus holds in 253 passages. Count the same spellings the scan
+           will look for instead. */
+        try {
+            val g = com.builder.htmlapp.sufi.SufiScan.groups(listOf(w))
+            corpus.query(
+                "select count(*) from passages p where " + com.builder.htmlapp.sufi.SufiScan.clause(g),
+                com.builder.htmlapp.sufi.SufiScan.clauseArgs(g)
+            ).firstOrNull()?.get(0)?.toIntOrNull() ?: 0
+        } catch (e2: Exception) {
+            0
+        }
     }
 
     /**
