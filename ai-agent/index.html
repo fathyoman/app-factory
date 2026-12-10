@@ -4572,7 +4572,7 @@ async function gSpeak(text){
   if(window.Voice){Voice.begin('gemini');}
   var parts=gtChunks(text);if(!parts.length){throw new Error('empty');}
   var voice=localStorage.getItem('aiGeminiVoice')||'Achernar';
-  var started=false,lastEnd=0,pend=gtFetch(parts[0],voice);pend.catch(function(){});
+  var started=false,lastEnd=0,restText='',pend=gtFetch(parts[0],voice);pend.catch(function(){});
   try{await nbReady();}catch(e){}
   for(var i=0;i<parts.length;i++){
     var a;
@@ -4582,7 +4582,14 @@ async function gSpeak(text){
       try{a=await gtFetch(parts[i],voice);GT.err='';}
       catch(e2){
         GT.err=e2&&e2.message||String(e2);
-        if(started){try{addStep('الصوت اتقطع في النص بعد محاولتين: '+gtFriendly(GT.err)+'. جرب تاني.');}catch(e3){}break;}
+        if(started){
+          /* The rest of the reply is still the answer. A chunk that cannot be fetched must not
+             take the tail with it: keep what is left and speak it with the voice on the phone
+             once the audio already queued has drained. */
+          restText=parts.slice(i).join(' ');
+          try{addStep('صوت Gemini وقف في النص ('+gtFriendly(GT.err)+'). بكمّل باقي الرد بصوت الموبايل.');}catch(e3){}
+          break;
+        }
         throw e2;
       }
     }
@@ -4595,7 +4602,7 @@ async function gSpeak(text){
   function rep(){if(reported){return;}reported=true;var played=Math.max(0,Math.min(total,((NB.ctx.currentTime||0)-t0)));try{if(window.speakReport){window.speakReport(played,total);}}catch(e){}}
   if(window.Voice){
     /* One finish, from the audio clock. The text stream has no say in it. */
-    Voice.end().then(function(r){if(my===NB.gen){rep();if(window.__onSpeakDone){window.__onSpeakDone();}}});
+    Voice.end().then(function(r){if(my===NB.gen){rep();if(restText){try{if(window.Android&&Android.speak){Android.speak(restText);}}catch(e5){}}if(window.__onSpeakDone){window.__onSpeakDone();}}});
     return;
   }
   var ol=(NB.ctx.baseLatency||0)+(NB.ctx.outputLatency||0);
