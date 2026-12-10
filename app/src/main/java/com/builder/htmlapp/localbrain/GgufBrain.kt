@@ -22,6 +22,17 @@ object GgufBrain {
     @Volatile private var manager: LocalBrainManager? = null
     @Volatile private var managerTier: String = ""
 
+    /**
+     * Counts the moments the owner's wish changed: a tier picked, a job ended, the brain unloaded.
+     * A generation that started before one of those stops instead of opening the model again.
+     */
+    @Volatile private var epoch: Int = 0
+
+    fun epoch(): Int = epoch
+
+    /** Called when the owner cancels or changes something the running model was planned around. */
+    fun cancelGeneration() { synchronized(this) { epoch++ } }
+
     fun prefs(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun tierOverride(ctx: Context): String? = prefs(ctx).getString("tier", null)?.takeIf { it.isNotBlank() }
@@ -30,8 +41,10 @@ object GgufBrain {
         val e = prefs(ctx).edit()
         if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
         e.apply()
-        /* The owner's own choice replaces whatever job pin was held. */
+        /* The owner's own choice replaces whatever job pin was held, and stops a chain that is
+           running on the old one. */
         jobPin.clear()
+        cancelGeneration()
     }
 
     /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
@@ -65,7 +78,11 @@ object GgufBrain {
     fun pinForJob(ctx: Context): GgufPin = jobPin.get { pin(ctx) }
 
     /** Called when the install finishes, when it is abandoned or fails, and when the owner picks. */
-    fun endJob() { jobPin.clear() }
+    fun endJob() {
+        /* Ending a job is not cancelling one: this fires after a download finishes, and stopping a
+           chain here would cancel a generation the owner never touched. */
+        jobPin.clear()
+    }
 
     /** Whether a job pin is being held right now. */
     fun jobHeld(): Boolean = jobPin.isHeld()
@@ -105,8 +122,11 @@ object GgufBrain {
             val again = manager
             if (again != null && managerTier == pin.tier) return again
             again?.unload()
+            /* The epoch this manager belongs to: a tier change or an unload moves it, and the engine
+               then refuses to open the model again for a wish the owner has already withdrawn. */
+            val at = epoch
             val fresh = LocalBrainManager(
-                engineFactory = { GgufEngine(pin) },
+                engineFactory = { GgufEngine(pin, stillWanted = { epoch == at }) },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
                 freeSpaceBytes = { AndroidProbes.freeBytes(File(app.filesDir, "models")) },
@@ -121,6 +141,7 @@ object GgufBrain {
     }
 
     fun unload() {
+        cancelGeneration()
         synchronized(this) {
             manager?.unload()
             manager = null
