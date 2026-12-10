@@ -14,6 +14,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -60,6 +61,33 @@ public class NovaControlActivity extends Activity {
         root.addView(settingsButton("الوصول للإشعارات", "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", null));
         root.addView(settingsButton("الوصول لكل الملفات", Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:" + getPackageName()));
         root.addView(settingsButton("تجاهل توفير البطارية", Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null));
+
+        // ---- floating share button (share module) ----
+        root.addView(title("زرار المشاركة العائم"));
+        root.addView(note("زرار بيظهر فوق التطبيقات. دوسة واحدة تاخد لينك البوست أو صورة الشاشة وتبعتها على تليجرام، ودوسة مزدوجة تبدأ جلسة شاشة وصوت. الأبلكيشنز اللي فيها فلوس أو باسورد مش بتتصور خالص."));
+        root.addView(button("إعداد البوت (توكن وشات آي دي)", new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(NovaControlActivity.this, com.builder.htmlapp.share.ShareSetupActivity.class));
+            }
+        }));
+        root.addView(button("شغّل زرار المشاركة", new View.OnClickListener() {
+            public void onClick(View v) {
+                if (!com.builder.htmlapp.share.ShareLaunch.INSTANCE.canDrawOverlays(NovaControlActivity.this)) {
+                    Toast.makeText(NovaControlActivity.this, "لازم صلاحية الظهور فوق التطبيقات الأول", Toast.LENGTH_LONG).show();
+                    startActivity(com.builder.htmlapp.share.ShareLaunch.INSTANCE.overlaySettings(NovaControlActivity.this));
+                    return;
+                }
+                com.builder.htmlapp.share.ShareLaunch.INSTANCE.requestMic(NovaControlActivity.this, 41);
+                com.builder.htmlapp.share.ShareLaunch.INSTANCE.start(NovaControlActivity.this);
+                Toast.makeText(NovaControlActivity.this, "الزرار شغال ✓", Toast.LENGTH_SHORT).show();
+            }
+        }));
+        root.addView(button("اقفل زرار المشاركة", new View.OnClickListener() {
+            public void onClick(View v) {
+                com.builder.htmlapp.share.ShareLaunch.INSTANCE.stop(NovaControlActivity.this);
+                Toast.makeText(NovaControlActivity.this, "الزرار اتقفل", Toast.LENGTH_SHORT).show();
+            }
+        }));
 
         addModelAndProfiles(root);
         root.addView(title("التطبيقات اللي نوفا يتحكم فيها"));
