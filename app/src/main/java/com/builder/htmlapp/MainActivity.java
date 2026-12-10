@@ -1019,6 +1019,17 @@ public class MainActivity extends Activity {
                 boolean perm = Build.VERSION.SDK_INT < 23
                     || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
                 if (!perm) { return "\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u064a\u0643 \u0645\u0634 \u0645\u0645\u0646\u0648\u062d\u0629"; }
+                /* The page asks for the reason after every failed open, and asks twice per open, so
+                   this is where the next answer in the chain starts. */
+                com.builder.htmlapp.engine.asr.MicFallback.Result r =
+                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.afterFailure(System.currentTimeMillis());
+                if (r.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.CLOSE_AND_RETRY) {
+                    if (r.getAdvanced()) { releaseMicForWebView(); }
+                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(r.getStep());
+                }
+                if (r.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.ASK_TO_CLOSE_OTHERS) {
+                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(r.getStep());
+                }
                 String held = micHolders();
                 if (!held.isEmpty()) {
                     /* Named, not guessed: the app can hold the microphone itself, and saying "another
