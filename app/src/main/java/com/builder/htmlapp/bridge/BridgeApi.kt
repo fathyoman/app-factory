@@ -55,6 +55,43 @@ class BridgeApi(private val activity: Activity) {
     @JavascriptInterface
     fun pairWith(code: String, port: Int): String = AdbBridge.pair(app, port, code)
 
+    /**
+     * إقران بضغطة واحدة: بورت من mDNS، وكود من شاشة الإقران نفسها. مفيش كتابة ولا حقل بورت.
+     */
+    @JavascriptInterface
+    fun pairOneTap(): String {
+        return try {
+            openDevSettings()
+            PairingAssistant.start(app) { }
+        } catch (t: Throwable) {
+            "مش قادر أبدأ: " + t.javaClass.simpleName
+        }
+    }
+
+    /** اللي بيحصل دلوقتي في الإقران، عشان الصفحة تعرضه من غير ما تسأل تاني. */
+    @JavascriptInterface
+    fun pairStatusJson(): String {
+        val out = JSONObject()
+        try {
+            out.put("stage", PairingAssistant.stage)
+            out.put("running", PairingAssistant.running)
+            out.put("port", PairingPortDiscovery.port)
+            out.put("paired", AdbBridge.isPaired(app))
+            out.put("connected", AdbBridge.isConnected(app))
+            out.put("a11y", com.builder.htmlapp.NovaAccessibilityService.instance != null)
+        } catch (_: Throwable) {}
+        return out.toString()
+    }
+
+    /** شاشة صلاحية الوصول، لو كانت مقفولة. */
+    @JavascriptInterface
+    fun openAccessibilitySettings() {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {}
+    }
+
     /** Uses the code the watcher read from the notification, so nothing is typed. */
     @JavascriptInterface
     fun pairAuto(): String {

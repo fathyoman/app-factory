@@ -4864,10 +4864,15 @@ function brRender(){
   if(st.uid) h+='<div style="margin-top:6px;font-size:11.5px;color:#64748b;direction:ltr;text-align:left">'+brEsc(st.uid)+'</div>';
   if(st.error) h+='<div style="margin-top:6px;color:#fca5a5;font-size:12px">'+brEsc(st.error)+'</div>';
   h+='</div>';
-  h+='<div class="brline"><b>الإقران</b><div style="color:#94a3b8;font-size:12px;margin:4px 0 8px">شغّل تصحيح لاسلكي، وبعدها Nova بيقرا الكود من الإشعار لوحده. لو مقراش، اكتب الكود والبورت اللي على الشاشة.</div>';
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="brbtn" onclick="brPairAuto()">إقران تلقائي</button><button class="brbtn grey" onclick="brDev()">شاشة المطورين</button><button class="brbtn grey" onclick="brNotif()">إذن قراءة الإشعارات</button>'+(st.paired?'<button class="brbtn grey" onclick="brForget()">إلغاء الربط</button>':'')+'</div>';
-  h+='<div style="display:flex;gap:8px;margin-top:8px"><input class="brin" id="brPort" placeholder="البورت 3xxxx" inputmode="numeric"><input class="brin" id="brCode" placeholder="الكود 6 أرقام" inputmode="numeric"><button class="brbtn" onclick="brPairManual()">إقران</button></div>';
-  if(st.codeReady) h+='<div style="margin-top:6px;font-size:12px;color:#a7f3d0">فيه كود متقرا من الإشعار: '+brEsc(st.code)+' على بورت '+brEsc(st.pairPort)+'</div>';
+  h+='<div class="brline"><b>الإقران</b><div style="color:#94a3b8;font-size:12px;margin:4px 0 8px">دوس إقران. Nova بيفتح تصحيح لاسلكي، بيدوس على «إقران جهاز باستخدام رمز الإقران»، بيقرا الكود والبورت من الشاشة، وبيقرن. مش هتكتب حاجة.</div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="brbtn" onclick="brPairOneTap()">إقران</button><button class="brbtn grey" onclick="brDev()">شاشة المطورين</button>'+(st.paired?'<button class="brbtn grey" onclick="brForget()">إلغاء الربط</button>':'')+'</div>';
+  h+='<div id="brPairLine" style="margin-top:8px;font-size:12.5px;color:#94a3b8;line-height:1.6"></div>';
+  h+='<div id="brA11yLine" style="margin-top:4px;font-size:12.5px;color:#fca5a5;line-height:1.6;display:none">محتاج تشغّل صلاحية الوصول بتاعة Nova مرة واحدة، عشان هي اللي بتقرا الكود من شاشة الإقران. <a href="#" onclick="brA11yOpen();return false;" style="color:#7dd3fc">افتح الإعدادات</a></div>';
+  h+='<div style="margin-top:10px"><a href="#" onclick="brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران اليدوي (لو التلقائي فشل)</a>';
+  h+='<div id="brAdvBox" style="display:none;margin-top:8px">';
+  h+='<label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">البورت اللي على شاشة الإقران</label><input class="brin" id="brPort" type="tel" inputmode="numeric" autocomplete="off" style="width:100%;margin-bottom:8px">';
+  h+='<label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">الكود السداسي</label><input class="brin" id="brCode" type="tel" inputmode="numeric" autocomplete="off" style="width:100%">';
+  h+='<div style="margin-top:8px"><button class="brbtn" onclick="brPairManual()">إقران يدوي</button></div></div></div>';
   h+='<div class="brout" id="brPairOut" style="display:none"></div></div>';
   h+='<div class="brtabs"><button class="'+(brTab==='perms'?'on':'')+'" onclick="brGo(\'perms\')">الصلاحيات</button><button class="'+(brTab==='labs'?'on':'')+'" onclick="brGo(\'labs\')">الأدوات</button></div>';
   h+='<div id="brPane"></div>';
@@ -4876,6 +4881,28 @@ function brRender(){
 }
 function brGo(t){brTab=t;brRender();}
 function brPairAuto(){var b=brB();if(!b)return;brOut('brPairOut','بيقرن…');setTimeout(function(){var r='';try{r=b.pairAuto();}catch(e){r=String(e);}brOut('brPairOut',r);brRender();},60);}
+/* إقران بضغطة واحدة: بورت من mDNS، كود من شاشة الإقران، ومفيش كتابة. */
+var brPairT=0;
+function brLine(txt,col){var e=document.getElementById('brPairLine');if(e){e.textContent=txt||'';if(col){e.style.color=col;}}}
+function brPairOneTap(){
+  var b=brB();if(!b||!b.pairOneTap){brLine('الجسر مش متاح في النسخة دي.','#fca5a5');return;}
+  var first='';try{first=b.pairOneTap();}catch(e){first=String(e);}
+  brLine(first||'بيقرن…');
+  var a=document.getElementById('brA11yLine');if(a){a.style.display=(first&&first.indexOf('صلاحية الوصول')>=0)?'block':'none';}
+  brPairPoll(Date.now()+60000);
+}
+function brPairPoll(deadline){
+  if(brPairT){clearTimeout(brPairT);brPairT=0;}
+  var b=brB();if(!b||!b.pairStatusJson){return;}
+  var st={};try{st=JSON.parse(b.pairStatusJson());}catch(e){st={};}
+  if(st.stage){brLine(st.stage, st.paired?'#a7f3d0':'');}
+  var a=document.getElementById('brA11yLine');if(a&&st.a11y===false){a.style.display='block';}
+  if(st.paired&&st.connected){brLine('اتقرن واتوصل. تمام.','#a7f3d0');return;}
+  if(st.running&&Date.now()<deadline){brPairT=setTimeout(function(){brPairPoll(deadline);},800);return;}
+  if(Date.now()<deadline&&!st.running){brPairT=setTimeout(function(){brPairPoll(deadline);},800);}
+}
+function brA11yOpen(){try{brB().openAccessibilitySettings();}catch(e){}}
+function brAdv(){var e=document.getElementById('brAdvBox');if(e){e.style.display=(e.style.display==='none'?'block':'none');}}
 function brPairManual(){var b=brB();if(!b)return;var p=parseInt((document.getElementById('brPort')||{}).value||'0',10);var c=((document.getElementById('brCode')||{}).value||'').trim();if(!p||c.length<6){brOut('brPairOut','اكتب البورت والكود كاملين');return;}brOut('brPairOut','بيقرن…');setTimeout(function(){var r='';try{r=b.pairWith(c,p);}catch(e){r=String(e);}brOut('brPairOut',r);brRender();},60);}
 function brDev(){try{brB().openDevSettings();}catch(e){}}
 function brNotif(){try{brB().openNotifAccess();}catch(e){}}
