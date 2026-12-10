@@ -3499,10 +3499,9 @@ async function prepare(text        , opts                 = {})                 
   return chunks;
 }
 var NB={ready:false,busy:false,sess:null,voice:null,ctx:null,gen:0,srcs:[],endT:0};
+var NB_RUNTIME='ort/ort.wasm.min.js';
+var NB_RUNTIME_WASM='ort/ort-wasm-simd.wasm';
 var NB_FILES=[
- ['ortjs','https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js','مشغّل النموذج'],
- ['ortmjs','https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.mjs','مشغّل النموذج 2'],
- ['ortwasm','https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.wasm','محرك التشغيل (11 ميجا)'],
  ['esp','https://cdn.jsdelivr.net/gh/Oddadmix/nabra-tts@main/src/vendor/espeak-ng-ar.mjs','نطق الحروف (2 ميجا)'],
  ['voice','https://huggingface.co/oddadmix/Nabra-7M-Distill-ONNX/resolve/main/voices/af_msa.bin','نبرة الصوت'],
  ['model','https://huggingface.co/oddadmix/Nabra-7M-Distill-ONNX/resolve/main/onnx/model_fp16.onnx','نموذج الصوت (16 ميجا)']
@@ -3535,12 +3534,16 @@ async function nbDownload(){
   NB.busy=false;nbRender();
 }
 function nbUrl(buf,type){return URL.createObjectURL(new Blob([buf],{type:type}));}
+function nbBytes(url){return new Promise(function(res,rej){try{var x=new XMLHttpRequest();x.open('GET',url,true);x.responseType='arraybuffer';x.onload=function(){if(x.status===200||x.status===0){res(new Uint8Array(x.response));}else{rej(new Error(url+' '+x.status));}};x.onerror=function(){rej(new Error('مش لاقي '+url));};x.send();}catch(e){rej(e);}});}
 async function nbSetup0(){
   if(NB.ready){return;}
   NB.stage='قراءة الملفات';var g={};for(var i=0;i<NB_FILES.length;i++){g[NB_FILES[i][0]]=await nbGet(NB_FILES[i][0]);if(!g[NB_FILES[i][0]]){throw new Error('ناقص '+NB_FILES[i][0]);}}
-  NB.stage='تحميل المشغّل';if(!window.ort){await new Promise(function(res,rej){var s=document.createElement('script');s.src=nbUrl(g.ortjs,'text/javascript');s.onload=res;s.onerror=function(){rej(new Error('ort'));};document.head.appendChild(s);});}
-  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=(localStorage.getItem('aiOrtProxy')!=='0');
-  ort.env.wasm.wasmPaths={mjs:nbUrl(g.ortmjs,'text/javascript'),wasm:nbUrl(g.ortwasm,'application/wasm')};
+  NB.stage='تحميل المشغّل';if(!window.ort){await new Promise(function(res,rej){var s=document.createElement('script');s.src=NB_RUNTIME;s.onload=res;s.onerror=function(){rej(new Error('ort من الموبايل'));};document.head.appendChild(s);});}
+  // مفيش import ولا worker: مشغّل 1.18 القديم بيقرا الـwasm كملف عادي، ومابنستخدمش SharedArrayBuffer.
+  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.simd=true;
+  var wasmBytes=await nbBytes(NB_RUNTIME_WASM);
+  var wasmUrl=nbUrl(wasmBytes,'application/wasm');
+  ort.env.wasm.wasmPaths={'ort-wasm-simd.wasm':wasmUrl,'ort-wasm-simd-threaded.wasm':wasmUrl};
   var espUrl=nbUrl(g.esp,'text/javascript');
   window.__espeakImport=function(){return import(espUrl);};
   NB.stage='محرك النطق';await initEspeak();
@@ -3689,6 +3692,9 @@ function nbRender(){
   var b=document.getElementById('nbBtn');if(!b){return;}
   var on=localStorage.getItem('aiNabra')==='1';
   b.textContent=NB.busy?'بنزّل...':(NB.ready?(on?'الصوت بدون إنترنت شغال (دوس لإيقافه)':'الصوت بدون إنترنت مقفول (دوس لتشغيله)'):(NB.have?'جهّز الصوت بدون إنترنت (اتنزّل قبل كده)':'تنزيل الصوت (حوالي 30 ميجا)'));
+  // لو التجهيز فشل على الموبايل ده، بنقولها بصراحة ونوجّه للأصوات اللي بتشتغل، بدل ما نسيبها «اتنزّل» وتموت.
+  var w0=document.getElementById('nbStat');
+  if(w0&&NB.failed&&!NB.ready){w0.textContent='الصوت بدون إنترنت مش شغال على الموبايل ده ('+(NB.err||'المشغّل مش بيبدأ')+'). الأصوات اللي شغالة عندك: صوت Gemini لو المفتاح موجود، وصوت الموبايل.';}
   b.style.background=NB.ready?(on?'#059669':'#334155'):'#7c3aed';
   var d=document.getElementById('nbDel');if(d){d.style.display=(NB.ready||NB.have)?'inline-block':'none';}
 }

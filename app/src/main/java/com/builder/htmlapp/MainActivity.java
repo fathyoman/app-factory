@@ -145,6 +145,8 @@ public class MainActivity extends Activity {
         w.getSettings().setDomStorageEnabled(true);
         w.getSettings().setDatabaseEnabled(true);
         w.getSettings().setAllowFileAccess(true);
+        // الصفحة المحلية بتقرا ملفاتها هي بس (الـwasm بتاع الصوت)، ومش بتوصل لحاجة بره الحزمة.
+        w.getSettings().setAllowFileAccessFromFileURLs(true);
         w.getSettings().setUseWideViewPort(true);
         w.getSettings().setLoadWithOverviewMode(true);
         w.getSettings().setSupportZoom(true);
