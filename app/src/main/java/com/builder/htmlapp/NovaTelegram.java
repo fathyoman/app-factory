@@ -234,6 +234,74 @@ public class NovaTelegram implements Runnable {
         }
     }
 
+    /** True when a token and a chat id are saved: the outbox can try to send. */
+    public boolean hasChat() {
+        return !token().isEmpty() && !chatId().isEmpty();
+    }
+
+    /** Send a picture (a screenshot or a live frame) to the owner's chat. */
+    public String sendPhoto(java.io.File file, String caption) {
+        return upload("sendPhoto", "photo", file, caption, "image/jpeg");
+    }
+
+    /** Send a voice note: Ogg/Opus, so Telegram shows a play button instead of a file. */
+    public String sendVoice(java.io.File file, String caption) {
+        return upload("sendVoice", "voice", file, caption, "audio/ogg");
+    }
+
+    private String upload(String method, String field, java.io.File file, String caption, String mime) {
+        if (!hasChat()) return "{\"ok\":false,\"error\":\"no chat id\"}";
+        if (file == null || !file.isFile()) return "{\"ok\":false,\"error\":\"missing file\"}";
+        String boundary = "----nova" + System.currentTimeMillis();
+        HttpURLConnection c = null;
+        java.io.FileInputStream in = null;
+        try {
+            URL u = new URL(API + token() + "/" + method);
+            c = (HttpURLConnection) u.openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(90000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            OutputStream os = c.getOutputStream();
+            writeField(os, boundary, "chat_id", chatId());
+            if (caption != null && !caption.isEmpty()) writeField(os, boundary, "caption", caption);
+            os.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+            os.write(("Content-Disposition: form-data; name=\"" + field + "\"; filename=\"" + file.getName() + "\"\r\n").getBytes(StandardCharsets.UTF_8));
+            os.write(("Content-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            in = new java.io.FileInputStream(file);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            os.write("\r\n".getBytes(StandardCharsets.UTF_8));
+            os.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            os.flush();
+            os.close();
+            InputStream stream = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (stream == null) return "{\"ok\":false,\"error\":\"no response\"}";
+            BufferedReader br = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            lastError = method + ": " + e.getMessage();
+            return "{\"ok\":false,\"error\":\"" + e.getClass().getSimpleName() + "\"}";
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) { }
+            }
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static void writeField(OutputStream os, String boundary, String name, String value) throws java.io.IOException {
+        os.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+        os.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        os.write((value + "\r\n").getBytes(StandardCharsets.UTF_8));
+    }
+
     private static String enc(String s) {
         try {
             return URLEncoder.encode(s, "UTF-8");

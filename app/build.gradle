@@ -4,7 +4,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId "__PACKAGE_NAME__"
-        minSdk 23
+        minSdk 24
         targetSdk 34
         versionCode 1
         versionName "1.0"
@@ -12,7 +12,7 @@ android {
     kotlinOptions {
         jvmTarget = '1.8'
         // STAGE 1 ONLY, kept in its own commit so it can be reverted alone.
-        // litertlm-android 0.8.0 is compiled with Kotlin metadata 2.2.x; this project uses Kotlin 1.9.22,
+        // litertlm-android 0.18.1 is compiled with a newer Kotlin metadata than this project reads; this project uses Kotlin 1.9.22,
         // which reads up to 2.0.0. The flag lets 1.9.22 read that library metadata. Remove when Kotlin is upgraded.
         freeCompilerArgs += ['-Xskip-metadata-version-check']
     }
@@ -23,8 +23,13 @@ android {
 
 dependencies {
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'  // Apache-2.0, offline OCR
-    // Local brain (stage 1): on-device Gemma via LiteRT-LM. Apache-2.0. Pulls gson 2.13.2 and kotlinx-coroutines-android 1.9.0.
-    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.8.0'
+    // Local brain: on-device Qwen3-1.7B via LiteRT-LM 0.18.1 (the Qwen3 litertlm file needs >= 0.18.0). Apache-2.0. Pulls gson 2.13.2 and kotlinx-coroutines-android 1.9.0.
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.1'
+    // On-device speech recognition: ONNX Runtime. Apache-2.0. The model itself is downloaded
+    // on first use, never shipped in the APK.
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+    // FileProvider for the diagnostics report file.
+    implementation 'androidx.core:core:1.12.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
 }

@@ -1,0 +1,193 @@
+package com.builder.htmlapp.localbrain
+
+import android.content.Context
+import android.net.Uri
+import com.builder.htmlapp.engine.HttpModelOpener
+import com.builder.htmlapp.engine.ModelDownloader
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Gets the pinned Qwen3-1.7B litertlm file onto the phone, into the exact path AndroidProbes loads from.
+ *
+ * Two ways in, in this order of usefulness:
+ *  - import: the user picks the file from anywhere on the phone (storage access framework) and it is
+ *    copied in, resumable, verified before it is allowed to become the model. No token, no network.
+ *  - token: if the user pastes a Hugging Face token, the same file is fetched with Range resume.
+ *    The pinned repo is not gated, so the token is not needed; the path stays for private mirrors.
+ *
+ * Verification is size, the pinned sha256, and ModelFileCheck (LITERTLM magic, version header,
+ * header offset). The sha256 comes from the public LFS metadata of the ungated repo.
+ */
+class BrainModelInstall(private val ctx: Context) {
+
+    companion object {
+        private const val PREFS = "nova_brain_model"
+        private const val KEY_ERROR = "error"
+        private const val KEY_DOWNLOADING = "downloading"
+
+        /** Exactly the file AndroidProbes loads, so the two can never drift. */
+        fun target(ctx: Context): File = LocalBrain.modelFile(ctx)
+
+        fun part(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.FILE + ".part")
+
+        fun dir(ctx: Context): File = target(ctx).parentFile.apply { mkdirs() }
+    }
+
+    private fun prefs() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The pinned sha256, when the pin carries one. Empty pin means size and header only. */
+    private fun hashOk(f: File): Boolean =
+        BrainModelPin.SHA256.isEmpty() || ModelFileCheck.sha256(f).equals(BrainModelPin.SHA256, ignoreCase = true)
+
+    fun state(): BrainInstall {
+        val final = target(ctx)
+        val part = part(ctx)
+        val check = if (final.isFile) ModelFileCheck.check(final) else null
+        return BrainInstaller.inspect(
+            configured = true,
+            finalBytes = if (final.isFile) final.length() else 0L,
+            partialBytes = if (part.isFile) part.length() else 0L,
+            check = check,
+            downloading = prefs().getBoolean(KEY_DOWNLOADING, false),
+            lastError = prefs().getString(KEY_ERROR, "") ?: ""
+        )
+    }
+
+    fun clearError() = prefs().edit().remove(KEY_ERROR).apply()
+
+    /** Copy a file the user picked. Never reports ready until the copied bytes verify. */
+    fun importFrom(uri: Uri, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        clearError()
+        val part = part(ctx)
+        try {
+            val total = BrainModelPin.BYTES
+            ctx.contentResolver.openInputStream(uri)?.use { input ->
+                part.parentFile?.mkdirs()
+                part.outputStream().use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (total > 0) onProgress(((done * 100) / total).toInt().coerceIn(0, 100))
+                    }
+                }
+            } ?: throw java.io.IOException("مش قادر أقرا الملف المختار")
+            finishPart(onDone)
+        } catch (t: Throwable) {
+            prefs().edit().putString(KEY_ERROR, t.message ?: t.javaClass.simpleName).apply()
+            onDone(state())
+        }
+    }
+
+    /** Move the verified part into place, or leave it as a part with the reason. */
+    private fun finishPart(onDone: (BrainInstall) -> Unit) {
+        val part = part(ctx)
+        val final = target(ctx)
+        if (!part.isFile) {
+            prefs().edit().putString(KEY_ERROR, "مفيش ملف جزء أنزله").apply()
+            onDone(state()); return
+        }
+        val size = part.length()
+        if (!BrainModelPin.sizeMatches(size)) {
+            prefs().edit().putString(KEY_ERROR, "الحجم غلط: $size بدل ${BrainModelPin.BYTES}").apply()
+            onDone(state()); return
+        }
+        if (final.exists()) final.delete()
+        if (!part.renameTo(final)) {
+            prefs().edit().putString(KEY_ERROR, "مش قادر أنقل الملف لمكانه").apply()
+            onDone(state()); return
+        }
+        val check = ModelFileCheck.check(final)
+        if (!check.ok) {
+            prefs().edit().putString(KEY_ERROR, check.reason).apply()
+            if (final.exists()) final.delete()
+            onDone(state()); return
+        }
+        if (!hashOk(final)) {
+            prefs().edit().putString(KEY_ERROR, "بصمة الملف مش متطابقة").apply()
+            if (final.exists()) final.delete()
+            onDone(state()); return
+        }
+        prefs().edit().remove(KEY_ERROR).apply()
+        onDone(state())
+    }
+
+    /** Optional: fetch from the gated repo with the user's own token. 401 without one, by design. */
+    fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        val t = token.trim()
+        if (t.isEmpty()) {
+            prefs().edit().putString(KEY_ERROR, "الموديل ده محمي على Hugging Face: محتاج توكن أو تستورد الملف").apply()
+            onDone(state()); return
+        }
+        clearError()
+        prefs().edit().putBoolean(KEY_DOWNLOADING, true).apply()
+        try {
+            val part = part(ctx)
+            val resumeFrom = if (part.isFile) part.length() else 0L
+            val result = ModelDownloader.download(
+                confirmed = true,
+                dest = target(ctx), // the downloader writes target + ".part" itself
+                open = { url -> openAuth(url, resumeFrom, t) },
+                freeBytes = { dir(ctx).usableSpace },
+                url = BrainModelPin.url(),
+                size = BrainModelPin.BYTES,
+                sha256 = "",
+                onProgress = { written -> onProgress(((written * 100) / BrainModelPin.BYTES).toInt().coerceIn(0, 100)) },
+                resumeFrom = resumeFrom,
+                verify = { candidate -> BrainModelPin.sizeMatches(candidate.length()) && ModelFileCheck.check(candidate).ok && hashOk(candidate) }
+            )
+            prefs().edit().putBoolean(KEY_DOWNLOADING, false).apply()
+            when (result) {
+                // On Done the file is already at the target path and already verified.
+                ModelDownloader.Result.Done -> { clearError(); onDone(state()) }
+                is ModelDownloader.Result.Refused -> {
+                    prefs().edit().putString(KEY_ERROR, result.reason).apply(); onDone(state())
+                }
+                is ModelDownloader.Result.Failed -> {
+                    prefs().edit().putString(KEY_ERROR, result.reason).apply(); onDone(state())
+                }
+            }
+        } catch (t2: Throwable) {
+            prefs().edit().putBoolean(KEY_DOWNLOADING, false).putString(KEY_ERROR, t2.message ?: "فشل التنزيل").apply()
+            onDone(state())
+        }
+    }
+
+    private fun openAuth(url: String, from: Long, token: String): InputStream {
+        var current = url
+        for (hop in 0..5) {
+            val u = URL(current)
+            if (u.protocol != "https" || !HttpModelOpener.hostAllowed(u.host)) throw java.io.IOException("host not allowed")
+            val c = u.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 20_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", "Nova")
+            c.setRequestProperty("Authorization", "Bearer " + token)
+            if (from > 0L) c.setRequestProperty("Range", "bytes=" + from + "-")
+            val code = c.responseCode
+            if (code == 401 || code == 403) {
+                c.disconnect()
+                throw java.io.IOException("التوكن مرفوض أو الترخيص مش متقبل ($code)")
+            }
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                current = URL(URL(current), loc).toString()
+                c.disconnect()
+                continue
+            }
+            if (code != 200 && code != 206) {
+                c.disconnect()
+                throw java.io.IOException("HTTP $code")
+            }
+            return c.inputStream
+        }
+        throw java.io.IOException("too many redirects")
+    }
+}
