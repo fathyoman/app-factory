@@ -370,6 +370,9 @@ public class MainActivity extends Activity {
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
                 new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w);
         w.addJavascriptInterface(novaBrain, "NovaBrain");
+        // Privilege bridge: wireless-debugging pairing, the permission manager and the Labs tools.
+        // Every call is vetted by BridgePolicy before it reaches the shell, and audited.
+        w.addJavascriptInterface(new com.builder.htmlapp.bridge.BridgeApi(MainActivity.this), "NovaBridge");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {

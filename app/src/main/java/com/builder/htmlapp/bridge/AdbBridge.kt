@@ -147,6 +147,7 @@ object BridgePolicy {
         Regex("^pm grant [A-Za-z0-9_.]+ android\\.permission\\.[A-Z_0-9]+$"),
         Regex("^pm revoke [A-Za-z0-9_.]+ android\\.permission\\.[A-Z_0-9]+$"),
         Regex("^pm clear [A-Za-z0-9_.]+$"),
+        Regex("^pm (disable-user|enable|uninstall|install-existing) [A-Za-z0-9_.]+$"),
         Regex("^appops get [A-Za-z0-9_.]+( [A-Z_0-9]+)?$"),
         Regex("^appops set [A-Za-z0-9_.]+ [A-Z_0-9]+ (allow|deny|ignore|default)$"),
         Regex("^appops reset [A-Za-z0-9_.]+( [A-Z_0-9]+)?$"),
@@ -161,6 +162,7 @@ object BridgePolicy {
         Regex("^input (tap|swipe|keyevent|text) [A-Za-z0-9 _.\\-]{1,80}$"),
         Regex("^svc (power|data|wifi) [a-z]+$"),
         Regex("^wm (size|density)( [0-9x]+)?$"),
+        Regex("^ls -l /sdcard/Android/data$"),
         Regex("^id$"),
         Regex("^getprop [A-Za-z0-9_.\\[\\]-]{1,60}$")
     )
