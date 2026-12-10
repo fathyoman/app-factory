@@ -6,7 +6,7 @@ import java.io.File
 /** CPU-only llama.cpp (MIT) adapter. Verify model bytes before creating a native engine. */
 /** Why the native library refused to load, in the linker's own words. Empty when it loaded. */
 object NativeLoad {
-    @Volatile var lastError: String = ""
+    @JvmField @Volatile var lastError: String = ""
 }
 
 class JniLlamaEngine internal constructor(
