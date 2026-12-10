@@ -70,7 +70,7 @@ class NovaAsrTest {
         assertTrue("one pass over 60 s: " + rec.sizes, rec.sizes.size > 1)
         val max = AsrChunker.maxSamples(16_000)
         for (size in rec.sizes) assertTrue("pass of " + size + " samples", size <= max)
-        assertEquals(5, rec.sizes.size)
+        assertEquals(4, rec.sizes.size)
     }
 
     @Test fun fortyEightKhzAudioReachesTheModelAsSixteenKhz() {
@@ -80,12 +80,12 @@ class NovaAsrTest {
         assertTrue(rec.rates.all { it == AsrFiles.MODEL_SAMPLE_RATE })
         val max = AsrChunker.maxSamples(AsrFiles.MODEL_SAMPLE_RATE)
         for (size in rec.sizes) assertTrue("pass of " + size + " samples", size <= max)
-        assertEquals(5, rec.sizes.size)
+        assertEquals(4, rec.sizes.size)
     }
 
     @Test fun passesForCountsAMinuteOfMicAudioTheSameAsAMinuteOfModelAudio() {
-        assertEquals(5, NovaAsr.passesFor(60 * 48_000, 48_000))
-        assertEquals(5, NovaAsr.passesFor(60 * 16_000, 16_000))
+        assertEquals(4, NovaAsr.passesFor(60 * 48_000, 48_000))
+        assertEquals(4, NovaAsr.passesFor(60 * 16_000, 16_000))
     }
 
     @Test fun aShortRecordingIsStillOnePass() {
@@ -108,7 +108,8 @@ class NovaAsrTest {
             confidences = listOf(0.9, 0.9, 0.9)
         )
         NovaAsr.init(FakeInstaller(readyInstall()), rec)
-        val t = NovaAsr.transcribe(ShortArray(60 * 16_000))
+        // 96 s is five passes of 20 s, so every fixture text has to appear once.
+        val t = NovaAsr.transcribe(ShortArray(96 * 16_000))
         assertEquals("رحت السوق امبارح وجبت خضار كتير ورجعت البيت بدري", t?.text)
         assertEquals(5, t?.parts?.size)
     }
@@ -136,7 +137,7 @@ class NovaAsrTest {
 
     @Test fun passesForCountsWhatTheCallerWillCost() {
         assertEquals(1, NovaAsr.passesFor(5 * 16_000))
-        assertEquals(5, NovaAsr.passesFor(60 * 16_000))
+        assertEquals(4, NovaAsr.passesFor(60 * 16_000))
         assertEquals(0, NovaAsr.passesFor(0))
     }
 

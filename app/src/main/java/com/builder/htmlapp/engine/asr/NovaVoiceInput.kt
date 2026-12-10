@@ -8,6 +8,12 @@ object NovaVoiceInput {
 
     data class Result(val text: String, val keepAudio: Boolean, val note: String)
 
+    /**
+     * Joins the texts of one recording's segments into one utterance, in the order they were
+     * spoken. The segments overlap, so the words the overlap repeated are dropped once.
+     */
+    fun stitch(parts: List<String>): String = AsrChunker.stitch(parts)
+
     fun dictate(samples: ShortArray, sampleRate: Int = 16_000): Result {
         if (!NovaAsr.ready()) {
             val state = NovaAsr.state()

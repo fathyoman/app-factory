@@ -18,7 +18,42 @@ class AsrChunkerTest {
         val w = AsrChunker.windows(total, rate)
         assertTrue("expected several passes, got " + w.size, w.size > 1)
         for (win in w) assertTrue("window of " + win.count + " samples", win.count <= AsrChunker.maxSamples(rate))
-        assertEquals(5, w.size)
+        assertEquals(4, w.size)
+    }
+
+    @Test fun onePassIsTwentySecondsBecauseThatIsWhatFits() {
+        // Measured on Nawah-1.1 int8 over a 128 s Egyptian recording: 10 s chunks give 36.7
+        // percent word error, 15 s 35.7, 20 s 33.1, 30 s 31.2, and the whole file 31.2 but at
+        // 1043 MB of working memory. 20 s is the one that fits a 2 GB phone (464 MB).
+        assertEquals(20, AsrFiles.MAX_WINDOW_SECONDS)
+        assertEquals(20 * rate, AsrChunker.maxSamples(rate))
+    }
+
+    @Test fun theLiveCutsCoverASixtySecondRecordingInFourSegments() {
+        // The rule AsrBridge's capture thread runs while recording: fill a pass, hand it over,
+        // keep the overlap, never hold more than one pass of samples.
+        val total = 60 * rate
+        val pass = AsrChunker.maxSamples(rate)
+        val carry = AsrChunker.overlapSamples(rate)
+        val cuts = ArrayList<Pair<Int, Int>>()
+        var segStart = 0
+        var pos = 0
+        while (pos < total) {
+            pos = minOf(pos + 100, total)
+            if (pos - segStart >= pass) {
+                cuts.add(segStart to segStart + pass)
+                segStart = pos - carry
+            }
+        }
+        if (pos - segStart >= rate / 2) cuts.add(segStart to pos)
+        assertEquals(4, cuts.size)
+        assertEquals(0, cuts.first().first)
+        assertEquals(total, cuts.last().second)
+        for (c in cuts) assertTrue("segment of " + (c.second - c.first) + " samples", c.second - c.first in 1..pass)
+        for (i in 1 until cuts.size) {
+            val shared = cuts[i - 1].second - cuts[i].first
+            assertTrue("segments " + (i - 1) + " and " + i + " share " + shared, shared >= carry)
+        }
     }
 
     @Test fun noRecordingLengthEverProducesAnOversizedWindow() {

@@ -239,7 +239,7 @@ html,body,button,input,select,textarea{font-family:'Tajawal',system-ui,-apple-sy
 <a href="#" onclick="backupChat();return false">نسخة احتياطية من الذاكرة</a>
 <a href="#" onclick="document.getElementById('importFile').click();return false">استرجاع نسخة</a>
 <a href="#" onclick="clearChat();return false">مسح الذاكرة كلها</a>
-</div><div class="note" id="memStats"></div><input type="file" id="importFile" accept=".json" style="display:none"></div></div><div class="sech"><span class="tile t4"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span>التنبيهات والأتمتة</div><div class="card"><div class="row" onclick="rowTap('guardBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><div class="rt"><div class="t">الحارس</div><div class="s">فحص كل نص ساعة للتطبيقات الجديدة والصلاحيات الخطيرة</div></div><span class="sw" data-for="guardBtn"></span></div><div style="display:none"><button id="guardBtn" onclick="toggleGuard()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل الحارس</button></div><div class="row" onclick="rowTap('adhkarBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><div class="rt"><div class="t">الأذكار في وقتها</div><div class="s">أذكار الصباح والمساء بمنبهات النظام</div></div><span class="sw" data-for="adhkarBtn"></span></div><div style="display:none"><button id="adhkarBtn" onclick="toggleAdhkar()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل الأذكار</button></div><div class="trow"><input id="adhkarM" type="time" value="06:00" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"><input id="adhkarE" type="time" value="17:00" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"></div><div class="row" onclick="rowTap('morningBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span><div class="rt"><div class="t">ملخص الصبح</div><div class="s">طقس وملاحظاتك وتاريخ اليوم كإشعار يومي</div></div><span class="sw" data-for="morningBtn"></span></div><div style="display:none"><button id="morningBtn" onclick="toggleMorning()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل ملخص الصبح</button></div><div class="trow"><input id="morningT" type="time" value="07:30" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"></div><div class="row" onclick="rowTap('qtBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt"><div class="t">زرار التكلم السريع</div><div class="s">إشعار ثابت تضغط عليه فيفتح ويسمعك</div></div><span class="sw" data-for="qtBtn"></span></div><div style="display:none"><button id="qtBtn" onclick="toggleQT()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل زرار التكلم السريع</button></div><div class="row" onclick="rowTap('prayBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 5 7 11 7 11s7-6 7-11c0-4-3-7-7-7z"/><circle cx="12" cy="10" r="2"/></svg></span><div class="rt"><div class="t">تنبيه الصلاة بالصوت</div><div class="s">قبل الأذان بـ 10 دقايق</div></div><span class="sw" data-for="prayBtn"></span></div><div style="display:none"><button id="prayBtn" onclick="togglePray()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل تنبيه الصلاة</button></div><div class="row" onclick="rowTap('batBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M6 10v4"/></svg></span><div class="rt"><div class="t">تنبيه البطارية الضعيفة</div><div class="s">بالصوت لما البطارية تقل</div></div><span class="sw" data-for="batBtn"></span></div><div style="display:none"><button id="batBtn" onclick="toggleBat()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل تنبيه البطارية</button></div></div><div class="sech"><span class="tile t5"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span>متقدم</div><div class="card"><div class="row" onclick="rowTap('dbgBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l1-3m7 3l-1-3M5 12H2m20 0h-3M6 18l-3 2m15-2l3 2"/><rect x="7" y="6" width="10" height="14" rx="5"/></svg></span><div class="rt"><div class="t">سطر التشخيص</div><div class="s">أزمنة الرد والصوت للمطورين</div></div><span class="sw" data-for="dbgBtn"></span></div><div style="display:none"><button id="dbgBtn" onclick="toggleDbg()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">إظهار سطر التشخيص</button></div></div><div class="sech">مهارات بكتابتك (زي SKILL.md)</div><div class="card"><div id="cskList"></div><div class="fld"><label>اكتب مهارة (اسم ووصف وتعليمات) أو افتح ملف .md</label><textarea id="cskText" rows="6" placeholder="---&#10;name: ...&#10;description: ...&#10;---&#10;التعليمات"></textarea><div class="btns"><button onclick="cskAdd()">حفظ المهارة</button><button onclick="cskTemplate()">نموذج</button><button onclick="cskPick()">فتح ملف</button></div><input type="file" id="cskFile" accept=".md,.txt,text/*"><div class="s">المهارة بتتحفظ على موبايلك بس، وبتتضاف لتعليمات Nova لما تكون شغالة.</div></div></div><div class="sech">رسائل Nova التلقائية</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">Nova يبعتلك تذكير بمهامك المفتوحة كل فترة، بس لما التطبيق يكون مفتوح (الأندرويد بيوقف الصفحة لما تقفل التطبيق). مفيش رسائل في ساعات الهدوء.</div><div class="btns"><button id="proBtn" onclick="proTog()">...</button><button onclick="proPause()">وقف مؤقت ساعة / كمل</button><button onclick="proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';})">جرّب دلوقتي</button></div><label>كل قد إيه</label><select id="proEvery" onchange="proSet()"></select><label>ساعات الهدوء من</label><select id="proQs" onchange="proSet()"></select><label>لحد</label><select id="proQe" onchange="proSet()"></select><div class="s" id="proNote"></div></div></div><div class="sech">افحص نفسك</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">Nova يراجع أخطاءه الأخيرة وبطء الردود وطلباتك اللي معرفش ينفذها، ويطلع تقرير. التقرير بيتبني من سجل على موبايلك بس. Nova مش بيعدل نفسه: لو وافقت بيجهزلك طلب تعديل تبعته لمين بيبني النسخة.</div><div class="btns"><button onclick="nvCheckUI()">افحص نفسك</button><button onclick="nvPlanUI()">اقترح إصلاحات</button><button onclick="nvSendReq()">جهز طلب التعديل</button><button onclick="localStorage.removeItem('aiNvLog');nvCheckUI()">امسح السجل</button></div><div class="s" id="nvRep" style="white-space:pre-wrap"></div></div></div><div class="sech">وضع التجربة</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">في وضع التجربة Nova بيقولك هيعمل إيه (رسالة، واتساب، تذكير، فتح تطبيق...) من غير ما ينفذ فعلا.</div><div class="btns"><button id="dryBtn" onclick="dryTog()">وضع التجربة: ...</button></div></div></div><div class="sech">تحديث Nova</div><div class="card"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="s" id="otaNote"></div></div></div><div class="sech">الأفاتار (بنت بتتحرك)</div><div class="card"><div class="row" id="nvSw0"><div class="rt"><div class="t">إظهار الأفاتار فوق الشات</div><div class="s">موديل 3D مجاني (CC0). بيرمش وبيحرك بقه وهو بيتكلم، وبيتحرك مختلف وهو بيسمعك أو بيفكر. أول مرة محتاج نت وتنزيل حوالي 15 ميجا.</div></div><div class="sw" id="nvSw" data-for="nvav"></div></div><div class="fld"><label>الشخصية</label><select id="nvSel"></select><div class="s" id="nvNote"></div><button id="nvRetry" style="display:none">إعادة المحاولة</button><button id="nvLight" onclick="nvLightTog()">وضع خفيف: ...</button></div></div><div style="height:90px"></div></div><div class="sfoot"><button class="savebtn" onclick="saveSettingsUI()">حفظ</button></div><div id="toast"></div></div>
+</div><div class="note" id="memStats"></div><input type="file" id="importFile" accept=".json" style="display:none"></div></div><div class="sech"><span class="tile t4"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span>التنبيهات والأتمتة</div><div class="card"><div class="row" onclick="rowTap('guardBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><div class="rt"><div class="t">الحارس</div><div class="s">فحص كل نص ساعة للتطبيقات الجديدة والصلاحيات الخطيرة</div></div><span class="sw" data-for="guardBtn"></span></div><div style="display:none"><button id="guardBtn" onclick="toggleGuard()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل الحارس</button></div><div class="row" onclick="rowTap('adhkarBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><div class="rt"><div class="t">الأذكار في وقتها</div><div class="s">أذكار الصباح والمساء بمنبهات النظام</div></div><span class="sw" data-for="adhkarBtn"></span></div><div style="display:none"><button id="adhkarBtn" onclick="toggleAdhkar()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل الأذكار</button></div><div class="trow"><input id="adhkarM" type="time" value="06:00" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"><input id="adhkarE" type="time" value="17:00" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"></div><div class="row" onclick="rowTap('morningBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span><div class="rt"><div class="t">ملخص الصبح</div><div class="s">طقس وملاحظاتك وتاريخ اليوم كإشعار يومي</div></div><span class="sw" data-for="morningBtn"></span></div><div style="display:none"><button id="morningBtn" onclick="toggleMorning()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل ملخص الصبح</button></div><div class="trow"><input id="morningT" type="time" value="07:30" style="flex:1;padding:8px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0"></div><div class="row" onclick="rowTap('qtBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt"><div class="t">زرار التكلم السريع</div><div class="s">إشعار ثابت تضغط عليه فيفتح ويسمعك</div></div><span class="sw" data-for="qtBtn"></span></div><div style="display:none"><button id="qtBtn" onclick="toggleQT()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل زرار التكلم السريع</button></div><div class="row" onclick="rowTap('prayBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 5 7 11 7 11s7-6 7-11c0-4-3-7-7-7z"/><circle cx="12" cy="10" r="2"/></svg></span><div class="rt"><div class="t">تنبيه الصلاة بالصوت</div><div class="s">قبل الأذان بـ 10 دقايق</div></div><span class="sw" data-for="prayBtn"></span></div><div style="display:none"><button id="prayBtn" onclick="togglePray()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل تنبيه الصلاة</button></div><div class="row" onclick="rowTap('batBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M6 10v4"/></svg></span><div class="rt"><div class="t">تنبيه البطارية الضعيفة</div><div class="s">بالصوت لما البطارية تقل</div></div><span class="sw" data-for="batBtn"></span></div><div style="display:none"><button id="batBtn" onclick="toggleBat()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تشغيل تنبيه البطارية</button></div></div><div class="sech"><span class="tile t5"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span>متقدم</div><div class="card"><div class="row" onclick="rowTap('dbgBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l1-3m7 3l-1-3M5 12H2m20 0h-3M6 18l-3 2m15-2l3 2"/><rect x="7" y="6" width="10" height="14" rx="5"/></svg></span><div class="rt"><div class="t">سطر التشخيص</div><div class="s">أزمنة الرد والصوت للمطورين</div></div><span class="sw" data-for="dbgBtn"></span></div><div style="display:none"><button id="dbgBtn" onclick="toggleDbg()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">إظهار سطر التشخيص</button></div></div><div class="sech">مهارات بكتابتك (زي SKILL.md)</div><div class="card"><div id="cskList"></div><div class="fld"><label>اكتب مهارة (اسم ووصف وتعليمات) أو افتح ملف .md</label><textarea id="cskText" rows="6" placeholder="---&#10;name: ...&#10;description: ...&#10;---&#10;التعليمات"></textarea><div class="btns"><button onclick="cskAdd()">حفظ المهارة</button><button onclick="cskTemplate()">نموذج</button><button onclick="cskPick()">فتح ملف</button></div><input type="file" id="cskFile" accept=".md,.txt,text/*"><div class="s">المهارة بتتحفظ على موبايلك بس، وبتتضاف لتعليمات Nova لما تكون شغالة.</div></div></div><div class="sech">رسائل Nova التلقائية</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">Nova يبعتلك تذكير بمهامك المفتوحة كل فترة، بس لما التطبيق يكون مفتوح (الأندرويد بيوقف الصفحة لما تقفل التطبيق). مفيش رسائل في ساعات الهدوء.</div><div class="btns"><button id="proBtn" onclick="proTog()">...</button><button onclick="proPause()">وقف مؤقت ساعة / كمل</button><button onclick="proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';})">جرّب دلوقتي</button></div><label>كل قد إيه</label><select id="proEvery" onchange="proSet()"></select><label>ساعات الهدوء من</label><select id="proQs" onchange="proSet()"></select><label>لحد</label><select id="proQe" onchange="proSet()"></select><div class="s" id="proNote"></div></div></div><div class="sech">افحص نفسك</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">Nova يراجع أخطاءه الأخيرة وبطء الردود وطلباتك اللي معرفش ينفذها، ويطلع تقرير. التقرير بيتبني من سجل على موبايلك بس. Nova مش بيعدل نفسه: لو وافقت بيجهزلك طلب تعديل تبعته لمين بيبني النسخة.</div><div class="btns"><button onclick="nvCheckUI()">افحص نفسك</button><button onclick="nvPlanUI()">اقترح إصلاحات</button><button onclick="nvSendReq()">جهز طلب التعديل</button><button onclick="localStorage.removeItem('aiNvLog');nvCheckUI()">امسح السجل</button></div><div class="s" id="nvRep" style="white-space:pre-wrap"></div></div></div><div class="sech">وضع التجربة</div><div class="card"><div class="fld"><div class="s" style="margin:0 0 6px">في وضع التجربة Nova بيقولك هيعمل إيه (رسالة، واتساب، تذكير، فتح تطبيق...) من غير ما ينفذ فعلا.</div><div class="btns"><button id="dryBtn" onclick="dryTog()">وضع التجربة: ...</button></div></div></div><div class="sech">تحديث Nova</div><div class="card"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="s" id="otaNote"></div></div></div><div class="sech">التفريغ على الموبايل</div><div class="card"><div class="fld"><div class="s" id="asrNote">بنتشك على الموديل…</div><div class="btns"><button id="asrBtn" style="display:none" onclick="nvAsrDownload()">نزّل موديل التفريغ</button></div><div class="s">الميك بيفهم عربي على الموبايل نفسه، من غير نت ومن غير إرسال صوتك لأي حد. التنزيل مرة واحدة، ولو اتقطع بيكمل من نفس المكان.</div></div></div><div class="sech">الأفاتار (بنت بتتحرك)</div><div class="card"><div class="row" id="nvSw0"><div class="rt"><div class="t">إظهار الأفاتار فوق الشات</div><div class="s">موديل 3D مجاني (CC0). بيرمش وبيحرك بقه وهو بيتكلم، وبيتحرك مختلف وهو بيسمعك أو بيفكر. أول مرة محتاج نت وتنزيل حوالي 15 ميجا.</div></div><div class="sw" id="nvSw" data-for="nvav"></div></div><div class="fld"><label>الشخصية</label><select id="nvSel"></select><div class="s" id="nvNote"></div><button id="nvRetry" style="display:none">إعادة المحاولة</button><button id="nvLight" onclick="nvLightTog()">وضع خفيف: ...</button></div></div><div style="height:90px"></div></div><div class="sfoot"><button class="savebtn" onclick="saveSettingsUI()">حفظ</button></div><div id="toast"></div></div>
 <div id="drawerBg" onclick="closeDrawer()"></div>
 <div id="drawer">
 <div style="padding:14px 16px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center"><b>المحادثات</b><a href="#" onclick="closeDrawer();return false" style="color:#94a3b8;text-decoration:none">✕</a></div>
@@ -1830,7 +1830,144 @@ function renderWake(){
   b.style.background=wakeOn?'#dc2626':'#334155';
 }
 var ttsOn=false,ttsT=null;
-function mqStart(){try{if(window.MicQuiet&&localStorage.getItem('aiMicQuiet')!=='0'){MicQuiet.mute();}}catch(e){}try{Android.startVoiceInput();}catch(e){}}
+function mqStart(){try{if(window.MicQuiet&&localStorage.getItem('aiMicQuiet')!=='0'){MicQuiet.mute();}}catch(e){}
+  if(window.NovaVoice&&!wakeOn){
+    try{
+      var _s=nvAsrSt();
+      if(_s&&_s.ready){nvMicStart();return;}
+      if(_s&&_s.state==='DOWNLOADING'){nvMicStart();return;}
+      nvDictationCard('',false);return;
+    }catch(e){}
+  }
+  try{Android.startVoiceInput();}catch(e){}}
+/* ===== on-device Arabic dictation (NovaVoice bridge, NawahAsr) ===== */
+window.__nvRec=false;
+function nvAsrSt(){try{return JSON.parse(NovaVoice.asrStatus());}catch(e){return {state:'ERROR',percent:0,total:0,ready:false,reason:''};}}
+function nvMb(b){return Math.round((b||0)/1048576);}
+function nvAsrDownload(){
+  try{if(window.NovaVoice&&NovaVoice.asrMetered&&NovaVoice.asrMetered()){
+    addStep('\u0627\u0646\u062a \u0639\u0644\u0649 \u0646\u062a \u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u062a\u0646\u0632\u064a\u0644 '+nvMb(71830395)+' \u0645\u064a\u062c\u0627. \u0648\u0635\u0651\u0644 \u0648\u0627\u064a \u0641\u0627\u064a \u0648\u0627\u0636\u063a\u0637 \u062a\u0627\u0646\u064a.');return;}}catch(e){}
+  addStep('\u0628\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a\u2026');
+  try{NovaVoice.asrDownload();}catch(e){addStep('\u0627\u0644\u062a\u0646\u0632\u064a\u0644 \u0645\u0634\u062a\u063a\u0644\u0634: '+(e&&e.message||e));}
+}
+window.__onAsrProgress=function(p,have,total){
+  try{if(window.__nvAsrLast===p||p%10!==0){return;}window.__nvAsrLast=p;
+    addStep('\u0646\u0632\u0651\u0644 '+p+'\u066a \u0645\u0646 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+nvMb(have)+' \u0645\u0646 '+nvMb(total)+' \u0645\u064a\u062c\u0627)');
+    try{nvAsrRow();}catch(e){}}catch(e){}
+};
+window.__onAsrDone=function(ok,note){
+  window.__nvAsrLast=-1;
+  if(ok){addStep('\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u062c\u0627\u0647\u0632. \u062f\u0648\u0633 \u0627\u0644\u0645\u064a\u0643 \u0648\u0627\u062a\u0643\u0644\u0645.');
+    try{localStorage.setItem('aiAsrOffer','0');var cd=document.getElementById('asrCard');if(cd&&cd.parentNode){cd.parentNode.removeChild(cd);}}catch(e){}}
+  else{addStep('\u0627\u0644\u062a\u0646\u0632\u064a\u0644 \u0645\u062e\u0644\u0635\u0634: '+(note||'\u062d\u0627\u0648\u0644 \u062a\u0627\u0646\u064a'));}
+  try{nvAsrRow();}catch(e){}
+};
+// The dictation model has a row in settings: its size on the button's face, and the same button
+// from the mic. A fresh install reaches the download from either place.
+function nvAsrRow(){
+  var n=document.getElementById('asrNote'),b=document.getElementById('asrBtn');
+  if(!n||!b){return;}
+  var st=nvAsrSt();
+  if(st.ready){n.textContent='\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u062c\u0627\u0647\u0632 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u0645\u064a\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a.';b.style.display='none';return;}
+  if(st.state==='DOWNLOADING'){n.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a \u0645\u0646 '+nvMb(st.total||71830395)+' \u0645\u064a\u062c\u0627\u2026';b.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a';b.style.display='inline-block';b.disabled=true;return;}
+  var mb=nvMb(st.total||71830395);
+  n.textContent='\u0645\u062d\u062a\u0627\u062c \u062a\u0646\u0632\u064a\u0644 '+mb+' \u0645\u064a\u062c\u0627 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0639\u0634\u0627\u0646 \u0627\u0644\u0645\u064a\u0643 \u064a\u0641\u0647\u0645 \u0639\u0631\u0628\u064a \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a. \u0628\u064a\u0646\u0632\u0644 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0648\u0628\u064a\u0643\u0645\u0644 \u0644\u0648 \u0627\u062a\u0642\u0637\u0639.';
+  b.textContent='\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+mb+' \u0645\u064a\u062c\u0627)';
+  b.style.display='inline-block';b.disabled=false;
+}
+// One card, three ways in: on opening the app with no model, on a mic tap with no model,
+// and when the on-device path fails. Google's recogniser is offered as a button and never taken
+// on its own: the model exists so that his voice does not leave the phone, and that is his call.
+function nvDictationCard(note,sticky){
+  try{
+    if(!window.NovaVoice){addStep(note||'\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0645\u0634 \u0645\u062a\u0627\u062d \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');return;}
+    if(document.getElementById('asrCard')){return;}
+    var st=nvAsrSt(),ready=!!(st&&st.ready),mb=nvMb((st&&st.total)||71830395);
+    var head=note?note+' ':'';
+    var line=ready
+      ? head+'\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u0645\u0634 \u0634\u063a\u0627\u0644 \u062f\u0644\u0648\u0642\u062a\u064a. \u062a\u062d\u0628 \u0623\u0641\u0631\u0651\u063a \u0628\u0635\u0648\u062a \u062c\u0648\u062c\u0644 \u0628\u062f\u0627\u0644\u0647\u0627\u061f'
+      : head+'\u0645\u0634 \u0639\u0646\u062f\u064a \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644. \u0646\u0632\u0651\u0644\u0647 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 ('+mb+' \u0645\u064a\u062c\u0627) \u0648\u0627\u0644\u0645\u064a\u0643 \u0647\u064a\u0641\u0647\u0645\u0643 \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a\u060c \u0648\u0635\u0648\u062a\u0643 \u0645\u0634 \u0628\u064a\u062a\u0628\u0639\u062a \u0644\u0623\u064a \u062d\u062f.';
+    var d=document.createElement('div');d.className='msg bot';d.id='asrCard';
+    d.appendChild(document.createTextNode(line));
+    if(!ready){
+      var b=document.createElement('button');
+      b.textContent='\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+mb+' \u0645\u064a\u062c\u0627)';
+      b.style.cssText='margin-top:10px;padding:10px 16px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:14px;font-weight:600';
+      b.onclick=function(){nvAsrDownload();};
+      d.appendChild(b);
+    }
+    var g=document.createElement('button');
+    g.textContent='\u0641\u0631\u0651\u063a \u0628\u0635\u0648\u062a \u062c\u0648\u062c\u0644';
+    g.style.cssText='margin-top:10px;margin-left:8px;padding:10px 16px;border:1px solid #334155;border-radius:12px;background:transparent;color:#94a3b8;font-size:14px';
+    g.onclick=function(){
+      try{d.parentNode.removeChild(d);}catch(e){}
+      try{Android.startVoiceInput();}catch(e){addStep('\u062c\u0648\u062c\u0644 \u0645\u0634 \u0645\u062a\u0627\u062d \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');}
+    };
+    d.appendChild(g);
+    var gn=document.createElement('div');
+    gn.style.cssText='margin-top:6px;color:#94a3b8;font-size:12px';
+    gn.textContent='\u0644\u0648 \u062f\u0648\u0633\u062a \u00ab\u0641\u0631\u0651\u063a \u0628\u0635\u0648\u062a \u062c\u0648\u062c\u0644\u00bb\u060c \u0627\u0644\u0635\u0648\u062a \u0647\u064a\u062a\u0628\u0639\u062a \u0644\u062c\u0648\u062c\u0644.';
+    d.appendChild(gn);
+    if(sticky){
+      var x=document.createElement('button');
+      x.textContent='\u0645\u0634 \u062f\u0644\u0648\u0642\u062a\u064a';
+      x.style.cssText='margin-top:10px;margin-left:8px;padding:10px 16px;border:1px solid #334155;border-radius:12px;background:transparent;color:#94a3b8;font-size:14px';
+      x.onclick=function(){try{localStorage.setItem('aiAsrOffer','0');}catch(e){}try{d.parentNode.removeChild(d);}catch(e){}};
+      d.appendChild(x);
+    }
+    chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
+  }catch(e){}
+}
+// Once on opening the app when the model is not there yet. "Not now" sticks.
+function nvAsrCardOnce(){
+  try{
+    if(!window.NovaVoice){return;}
+    if(localStorage.getItem('aiAsrOffer')==='0'){return;}
+    var st=nvAsrSt();
+    if(st&&st.ready){localStorage.setItem('aiAsrOffer','0');return;}
+    if(st&&st.state==='DOWNLOADING'){return;}
+    nvDictationCard('',true);
+  }catch(e){}
+}
+setTimeout(nvAsrCardOnce,2500);
+function nvMicStart(){
+  var st=nvAsrSt();
+  if(st.ready){
+    try{if(NovaVoice.asrStart()){window.__nvRec=true;setLiveState('listening');setCaption('\u0628\u062a\u0643\u0644\u0645\u2026 \u062f\u0648\u0633 \u0644\u0645\u0627 \u062a\u062e\u0644\u0635');return;}}catch(e){}
+    nvDictationCard('\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u064a\u0643\u0631\u0648\u0641\u0648\u0646 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644.',false);return;
+  }
+  if(st.state==='DOWNLOADING'){addStep('\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0628\u064a\u0646\u0632\u0644 '+st.percent+'\u066a\u2026 \u0647\u0633\u062a\u0646\u0649 \u0644\u0645\u0627 \u064a\u062e\u0644\u0635.');return;}
+  if(st.state==='ABSENT'||st.state==='PARTIAL'||st.state==='FAILED'){nvDictationCard('',false);return;}
+  addStep(st.reason||'\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0627\u0644\u0635\u0648\u062a\u064a \u0645\u0634 \u0645\u062a\u0638\u0628\u0637 \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');
+}
+function nvMicStop(){
+  if(!window.__nvRec||window.__nvAsrBusy){return;}
+  window.__nvRec=false;window.__nvAsrBusy=true;
+  try{setLiveState('thinking');}catch(e){}
+  try{setCaption('\u0628\u0641\u0643\u0631\u2026');}catch(e){}
+  // The transcribe happens off the bridge thread now: the page keeps drawing while it works.
+  try{NovaVoice.asrStop();}
+  catch(e){
+    addStep('\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0641\u0634\u0644: '+(e&&e.message||e));
+    setTimeout(function(){try{liveListen();}catch(e){}},400);
+  }
+}
+window.__onAsrText=function(r){
+  window.__nvAsrBusy=false;
+  if(typeof r==='string'){try{r=JSON.parse(r);}catch(e){r=null;}}
+  try{
+    if(r&&r.ok&&r.text){
+      if(r.note){addStep(r.note);}
+      var i=document.getElementById('input');if(i){i.value=r.text;}
+      try{send();}catch(e){addStep('\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0628\u0639\u062a: '+(e&&e.message||e));}
+    }else if(r&&r.offer==='google'){
+      nvDictationCard(r.note||'',false);
+    }else{
+      addStep((r&&r.note)||'\u0645\u0633\u0645\u0639\u062a\u0634 \u0643\u0644\u0627\u0645 \u0648\u0627\u0636\u062d. \u062c\u0631\u0628 \u062a\u0627\u0646\u064a.');
+      setTimeout(function(){try{liveListen();}catch(e){}},400);
+    }
+  }catch(e){}
+};
 setTimeout(function(){try{if(window.MicQuiet){MicQuiet.restore();}}catch(e){}},1500);
 function mqRestore(){try{if(window.MicQuiet){MicQuiet.restore();}}catch(e){}}
 window.mqStart=mqStart;window.mqRestore=mqRestore;
@@ -2478,6 +2615,7 @@ function liveMute(){
 }
 function liveOrbTap(){
   if(!liveOn){return;}
+  if(window.__nvRec){nvMicStop();return;}
   if(liveState==='speaking'){
     clearTimeout(speakWatch);
     if(window.Android&&Android.stopSpeaking){stopSpeech();}
@@ -2486,6 +2624,7 @@ function liveOrbTap(){
 }
 function endLive(){
   if(!liveOn){return;}
+  if(window.__nvRec){window.__nvRec=false;try{NovaVoice.asrStop();}catch(e){}}
   liveOn=false;clearTimeout(livePT);dbg();
   clearTimeout(speakWatch);
   if(window.Android){if(Android.stopVoiceInput){Android.stopVoiceInput();}if(Android.stopSpeaking){stopSpeech();}}
@@ -3823,6 +3962,34 @@ async function vvTest(){
   render();
 }
 window.vvTest=vvTest;
+})();
+</script>
+<script>
+/* ===== dictation lifecycle: the recording never outlives the call ===== */
+(function(){
+  function cancel(){
+    try{
+      if(window.__nvRec){window.__nvRec=false;}
+      window.__nvAsrBusy=false;
+      if(window.NovaVoice&&NovaVoice.asrCancel){NovaVoice.asrCancel();}
+    }catch(e){}
+  }
+  window.nvAsrCancel=cancel;
+  ['endLive','livePause','glClose','stopListening'].forEach(function(n){
+    var f=window[n];
+    if(typeof f==='function'&&!f.__nvAsrCancel){
+      window[n]=function(){cancel();return f.apply(this,arguments);};
+      window[n].__nvAsrCancel=1;
+    }
+  });
+  window.addEventListener('pagehide',cancel);
+  document.addEventListener('visibilitychange',function(){if(document.hidden){cancel();}});
+  // the settings row reads the install state every time settings opens
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvAsr){
+    var oo=window.openSettings;
+    window.openSettings=function(){var r=oo.apply(this,arguments);try{nvAsrRow();}catch(e){}return r;};
+    window.openSettings.__nvAsr=1;
+  }
 })();
 </script>
 </body>

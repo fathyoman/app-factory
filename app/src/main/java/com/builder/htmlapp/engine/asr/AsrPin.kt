@@ -36,12 +36,15 @@ object AsrFiles {
     /**
      * Longest stretch of audio handed to the model in one pass.
      *
-     * Measured on the int8 encoder, one thread: peak RAM climbs about 14 MB per second of
-     * audio (3 s -> 214 MB, 10 s -> 287 MB, 28 s -> 560 MB), so a full minute is around a
-     * gigabyte and dies on a 2 GB phone. 15 s keeps it near 300 MB. Decode cost is not the
-     * problem (28 s decodes in 0.46 s); memory is. Enforced inside NovaAsr.transcribe.
+     * Measured on Nawah-1.1 int8 over a 128 s Egyptian recording: 10 s chunks gave 36.7 percent
+     * word error, 15 s 35.7, 20 s 33.1, 30 s 31.2, and the whole file 31.2 but with 1043 MB of
+     * working memory. 20 s costs 1.9 points against the whole file and needs 464 MB, which is
+     * what fits on a 2 GB phone next to the app and the OS. Peak RAM climbs about 14 MB per
+     * second of audio (3 s -> 214 MB, 10 s -> 287 MB, 28 s -> 560 MB), so a full minute is
+     * around a gigabyte and dies there. Decode cost is not the problem (28 s decodes in 0.46 s);
+     * memory is. Enforced inside NovaAsr.transcribe and by AsrBridge's live cuts.
      */
-    const val MAX_WINDOW_SECONDS = 15
+    const val MAX_WINDOW_SECONDS = 20
 
     /**
      * What the model expects. The mic records at 48 kHz, so NovaAsr.transcribe converts; a

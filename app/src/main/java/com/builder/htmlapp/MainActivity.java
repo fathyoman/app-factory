@@ -269,6 +269,62 @@ public class MainActivity extends Activity {
         // Nova Telegram bridge: text in, text out. Commands reach the web layer only.
         NovaTelegram tg = NovaTelegram.get(MainActivity.this);
         tg.attach(w);
+        final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
+        // The bridge owns the engine and brings it up on first use; here it only gets the app context.
+        try { abr.attach(MainActivity.this); } catch (Throwable ignored) {}
+        abr.setSink(new com.builder.htmlapp.engine.asr.AsrBridge.Sink() {
+            public void post(final String json) {
+                if (w == null) { return; }
+                final String js = "window.__onAsrText && window.__onAsrText(" + jsQuoteBig(json == null ? "" : json) + ")";
+                w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+            }
+        });
+        // Named local on purpose: the native-TTS inject step asserts exactly one
+        // "w.addJavascriptInterface(new Object() {" in this file, so every new bridge goes through a name.
+        final Object novaVoice = new Object() {
+            @JavascriptInterface public String asrStatus() {
+                if (!isTrustedCaller()) { return "{}"; }
+                return abr.statusJson();
+            }
+            @JavascriptInterface public boolean asrMetered() {
+                if (!isTrustedCaller()) { return false; }
+                return abr.metered(MainActivity.this);
+            }
+            @JavascriptInterface public void asrDownload() {
+                if (!isTrustedCaller()) { return; }
+                new Thread(new Runnable() { public void run() {
+                    abr.download(new com.builder.htmlapp.engine.asr.AsrBridge.Cb() {
+                        public void progress(int percent, long have, long total) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAsrProgress && window.__onAsrProgress(" + percent + "," + have + "," + total + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                        public void done(boolean ok, String note) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAsrDone && window.__onAsrDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                    });
+                }}, "asr-dl").start();
+            }
+            @JavascriptInterface public boolean asrStart() {
+                if (!isTrustedCaller()) { return false; }
+                try { return abr.startRecord(); } catch (Throwable e) { return false; }
+            }
+            @JavascriptInterface public void asrStop() {
+                if (!isTrustedCaller()) { return; }
+                try { abr.stopAsync(); } catch (Throwable e) {
+                    if (w == null) { return; }
+                    final String js = "window.__onAsrText && window.__onAsrText(" + jsQuoteBig("{\"ok\":false,\"note\":\"التفريغ فشل.\"}") + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                }
+            }
+            @JavascriptInterface public void asrCancel() {
+                if (!isTrustedCaller()) { return; }
+                try { abr.cancel(); } catch (Throwable e) { }
+            }
+        };
+        w.addJavascriptInterface(novaVoice, "NovaVoice");
         w.addJavascriptInterface(tg, "NovaTg");
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
