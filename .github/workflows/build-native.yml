@@ -136,7 +136,9 @@ jobs:
       - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/keystore.jks"
       - name: Build APK and AAB
-        run: gradle --no-daemon assembleRelease bundleRelease
+        run: |
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          gradle --no-daemon -Dnova.currentVersionCode=$((GITHUB_RUN_NUMBER + OFF)) assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
       - name: Sign and verify APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
