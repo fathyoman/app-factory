@@ -164,6 +164,86 @@ public class NovaAccessibilityService extends AccessibilityService {
         return f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
     }
 
+    /** Package of the app in front, for the share guard. */
+    public String captureForegroundPackage() {
+        return foregroundPackage();
+    }
+
+    /**
+     * Text of the visible screen for the floating share button, flattened to plain values.
+     * Not gated by the nova_policy allowlist: the user tapped the button himself, so this is one
+     * deliberate read. The privacy guard still refuses banking and password apps, and password
+     * fields are never read.
+     */
+    public java.util.List<com.builder.htmlapp.engine.CapturedNode> readCaptureNodes() {
+        java.util.ArrayList<com.builder.htmlapp.engine.CapturedNode> out =
+                new java.util.ArrayList<com.builder.htmlapp.engine.CapturedNode>();
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return out;
+        CharSequence p = root.getPackageName();
+        String pkg = p == null ? "" : p.toString();
+        if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
+            return out;
+        }
+        collectCapture(root, out, 0);
+        return out;
+    }
+
+    private void collectCapture(AccessibilityNodeInfo node,
+                                java.util.List<com.builder.htmlapp.engine.CapturedNode> out,
+                                int depth) {
+        if (node == null || depth > 40 || out.size() >= 400) return;
+        if (!node.isPassword()) {
+            String text = "";
+            CharSequence t = node.getText();
+            if (t != null) text = t.toString();
+            if (text.trim().isEmpty()) {
+                CharSequence d = node.getContentDescription();
+                if (d != null) text = d.toString();
+            }
+            if (!text.trim().isEmpty()) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                node.getBoundsInScreen(r);
+                CharSequence cls = node.getClassName();
+                String id = node.getViewIdResourceName();
+                out.add(new com.builder.htmlapp.engine.CapturedNode(
+                        text,
+                        cls == null ? "" : cls.toString(),
+                        id == null ? "" : id,
+                        node.isClickable(),
+                        r.top));
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectCapture(node.getChild(i), out, depth + 1);
+        }
+    }
+
+    /** One frame of the screen as a bitmap, or null. Used when the tree exposes no link. */
+    public Bitmap captureScreenshotBitmap() {
+        if (Build.VERSION.SDK_INT < 30) return null;
+        final Bitmap[] shot = new Bitmap[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, new AccessibilityService.TakeScreenshotCallback() {
+            @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
+                try {
+                    Bitmap hw = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                    if (hw != null) shot[0] = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    r.getHardwareBuffer().close();
+                } catch (Throwable ignored) {
+                }
+                latch.countDown();
+            }
+            @Override public void onFailure(int errorCode) { latch.countDown(); }
+        });
+        try {
+            if (!latch.await(8, TimeUnit.SECONDS)) return null;
+        } catch (InterruptedException e) {
+            return null;
+        }
+        return shot[0];
+    }
+
     public boolean back() { return performGlobalAction(GLOBAL_ACTION_BACK); }
 
     public boolean home() { return performGlobalAction(GLOBAL_ACTION_HOME); }

@@ -25,6 +25,11 @@ dependencies {
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'  // Apache-2.0, offline OCR
     // Local brain (stage 1): on-device Gemma via LiteRT-LM. Apache-2.0. Pulls gson 2.13.2 and kotlinx-coroutines-android 1.9.0.
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.8.0'
+    // On-device speech recognition: ONNX Runtime. Apache-2.0. The model itself is downloaded
+    // on first use, never shipped in the APK.
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+    // FileProvider for the diagnostics report file.
+    implementation 'androidx.core:core:1.12.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
 }

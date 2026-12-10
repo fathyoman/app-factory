@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
@@ -46,6 +48,13 @@
             </intent-filter>
         </receiver>
         <service android:name=".GuardService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".share.FloatingShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <activity android:name=".share.ShareConsentActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:name=".share.ShareSetupActivity" android:exported="false"/>
+        <activity android:name=".share.DiagActivity" android:exported="false" android:label="تشخيص الصوت"/>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.diag" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/nova_diag_paths"/>
+        </provider>
         <service android:name=".ApkUpdateService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
