@@ -41,8 +41,19 @@ enum class GateState(val ar: String) {
 /** نوع الفعل على المورد: قراءة، كتابة، تنفيذ. */
 enum class GateEffect { READ, WRITE, EXECUTE }
 
-/** قاعدة واحدة. آخر قاعدة مطابقة في القايمة هي اللي تحكم. */
-data class GateRule(val category: GateCategory, val resource: String, val state: GateState)
+/**
+ * قاعدة واحدة. آخر قاعدة مطابقة في القايمة هي اللي تحكم.
+ *
+ * [args] بيخلي القاعدة ضيقة زي موافقة «مرة واحدة» بالظبط: قاعدة بوسايط معناها إنها تحكم على فعل
+ * بنفس الوسايط دي بس، وأي تغيير في أي وسيط بيرجّع السؤال. قاعدة من غير وسايط هي قاعدة على
+ * التصنيف/المورد كله (زي اللي بتتكتب من شاشة الإعدادات).
+ */
+data class GateRule(
+    val category: GateCategory,
+    val resource: String,
+    val state: GateState,
+    val args: Map<String, String> = emptyMap()
+)
 
 /** السؤال اللي بيتعرض على صاحب الجهاز. */
 class GateQuestion(
@@ -53,13 +64,22 @@ class GateQuestion(
     /** وسايط الفعل زي ما جت، عشان الصفحة تعيد نفس النداء بعد الموافقة. */
     val args: Map<String, String> = emptyMap()
 ) {
+    /** نص السؤال. بيعرض الوسايط اللي المستخدم بيوافق عليها، مش اسم الأداة بس. */
     fun text(): String {
         val what = when (effect) {
             GateEffect.READ -> "يقرا"
             GateEffect.WRITE -> "يكتب في"
             GateEffect.EXECUTE -> "ينفّذ على"
         }
-        return "نوفا عايزة $what «$resource» (${category.ar}). أوافق؟"
+        val head = "نوفا عايزة $what «$resource» (${category.ar})."
+        if (args.isEmpty()) return "$head أوافق؟"
+        val detail = args.entries
+            .sortedBy { it.key }
+            .joinToString("، ") { (k, v) ->
+                val t = if (v.length > 120) v.take(120) + "…" else v
+                "$k = $t"
+            }
+        return "$head\nالتفاصيل: $detail\nأوافق؟"
     }
 }
 
@@ -113,6 +133,18 @@ class PermissionGate(
          * الملفات والويب والتطبيقات والإرسال شغالين زي ما هم (الإرسال نفسه بيتحول لمسودة،
          * والمستخدم بيدوس إرسال)، الحذف والكمبيوترات بيسألوا، والفلوس ممنوعة.
          */
+        /**
+         * بصمة الوسايط: مفاتيح وقيم، مرتبة، وبأطوال صريحة عشان ما يحصلش لبس بين ("a","bc")
+         * و("ab","c")، ولا بين وسيط فيه & ووسيطين.
+         */
+        fun fingerprint(args: Map<String, String>): String {
+            val sb = StringBuilder()
+            for ((k, v) in args.toSortedMap()) {
+                sb.append(k.length).append(':').append(k).append(v.length).append(':').append(v)
+            }
+            return sb.toString()
+        }
+
         fun defaultState(category: GateCategory): GateState = when (category) {
             GateCategory.MONEY -> GateState.BLOCKED
             GateCategory.DELETE -> GateState.ASK
@@ -143,8 +175,14 @@ class PermissionGate(
      * آخر قاعدة مطابقة تحكم؛ لو مفيش قاعدة، حالة التصنيف.
      */
     @Synchronized
-    fun decide(category: GateCategory, resource: String, effect: GateEffect): GateDecision {
+    fun decide(
+        category: GateCategory,
+        resource: String,
+        effect: GateEffect,
+        args: Map<String, String> = emptyMap()
+    ): GateDecision {
         val r = resource.trim().ifEmpty { "*" }
+        val fp = fingerprint(args)
         if (category == GateCategory.MONEY) {
             return GateDecision(GateState.BLOCKED, -1, "الفلوس خط أحمر: مفيش قاعدة بتسمح بيها")
         }
@@ -154,6 +192,8 @@ class PermissionGate(
             val rule = rules[i]
             if (rule.category != category) continue
             if (!matches(rule.resource, r)) continue
+            /* قاعدة مربوطة بوسايط بتحكم على نفس الوسايط بس. */
+            if (rule.args.isNotEmpty() && fingerprint(rule.args) != fp) continue
             base = GateDecision(rule.state, i, "قاعدة #${i + 1}: ${rule.category.ar} ${rule.resource} ${rule.state.ar}")
             break
         }
@@ -171,10 +211,16 @@ class PermissionGate(
      * بيرجع false لو التصنيف فلوس أو لو التخزين فشل.
      */
     @Synchronized
-    fun remember(category: GateCategory, resource: String, state: GateState): Boolean {
+    fun remember(
+        category: GateCategory,
+        resource: String,
+        state: GateState,
+        args: Map<String, String> = emptyMap()
+    ): Boolean {
         if (category == GateCategory.MONEY) return false
         val r = resource.trim().ifEmpty { "*" }
-        rules.add(GateRule(category, r, state))
+        val scoped = if (args.isEmpty()) emptyMap() else args.toSortedMap().toMap()
+        rules.add(GateRule(category, r, state, scoped))
         while (rules.size > MAX_RULES) rules.removeAt(0)
         to.write(serialize())
         return true
@@ -198,7 +244,11 @@ class PermissionGate(
     @Synchronized
     fun serialize(): String {
         val sb = StringBuilder(HEADER).append('\n')
-        for (r in rules) sb.append(r.category.name).append('\t').append(r.state.name).append('\t').append(r.resource).append('\n')
+        for (r in rules) {
+            sb.append(r.category.name).append('\t').append(r.state.name).append('\t').append(r.resource)
+            if (r.args.isNotEmpty()) sb.append('\t').append(encodeArgs(r.args))
+            sb.append('\n')
+        }
         return sb.toString().trimEnd('\n')
     }
 
@@ -216,9 +266,25 @@ class PermissionGate(
             val state = GateState.values().firstOrNull { it.name == f[1] } ?: continue
             val resource = f[2].trim()
             if (resource.isEmpty()) continue
-            rules.add(GateRule(category, resource, state))
+            val args = if (f.size >= 4) decodeArgs(f[3]) else emptyMap()
+            rules.add(GateRule(category, resource, state, args))
         }
         while (rules.size > MAX_RULES) rules.removeAt(0)
+    }
+
+    /** وسايط القاعدة في التخزين: (مفتاح، قيمة) بفواصل مش ممكن تظهر في الوسايط نفسها. */
+    private fun encodeArgs(args: Map<String, String>): String =
+        args.toSortedMap().entries.joinToString("\u0001") { it.key + "\u0002" + it.value }
+
+    private fun decodeArgs(text: String): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (pair in text.split('\u0001')) {
+            if (pair.isEmpty()) continue
+            val cut = pair.indexOf('\u0002')
+            if (cut <= 0) continue
+            out[pair.substring(0, cut)] = pair.substring(cut + 1)
+        }
+        return out
     }
 
     private fun matches(pattern: String, resource: String): Boolean {

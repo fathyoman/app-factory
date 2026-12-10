@@ -429,6 +429,37 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     @JavascriptInterface
     fun labsUndo(id: String, arg: String): String = if (trusted.ok()) Labs.undo(app, id, arg) else ""
 
+    /**
+     * قواعد البوابة الدايمة، للعرض والإلغاء من شاشة الصلاحيات. القراءة والإلغاء مش أفعال على
+     * الجهاز، فمش بيعدّوا على البوابة: القاعدة بتحكم على الأفعال، مش على شاشة قواعدها.
+     */
+    @JavascriptInterface
+    fun gateRules(): String {
+        if (!trusted.ok()) return "[]"
+        val g = NovaGate.gate() ?: return "[]"
+        val arr = JSONArray()
+        g.rules().forEachIndexed { i, r ->
+            val o = JSONObject()
+            o.put("i", i)
+            o.put("cat", r.category.ar)
+            o.put("res", r.resource)
+            o.put("state", r.state.ar)
+            o.put("args", r.args.entries.sortedBy { it.key }.joinToString("، ") { e ->
+                val v = if (e.value.length > 60) e.value.take(60) + "…" else e.value
+                e.key + " = " + v
+            })
+            arr.put(o)
+        }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun gateRevoke(i: Int): String {
+        if (!trusted.ok()) return ""
+        val g = NovaGate.gate() ?: return "البوابة مش متركّبة"
+        return if (g.revoke(i)) "اتشالت. المرة الجاية هتسأل تاني." else "مفيش قاعدة بالرقم ده"
+    }
+
     companion object {
         /** The special permissions shell can switch, with the Arabic the screen shows. */
         val OPS = listOf(

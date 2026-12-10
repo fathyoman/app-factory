@@ -129,9 +129,115 @@ class NovaActionsTest {
         assertTrue(again is NovaOutcome.Ran)
         assertEquals(1, second.runs)
 
-        // القاعدة عاشت بعد إعادة التحميل.
+        // القاعدة عاشت بعد إعادة التحميل، ومربوطة بنفس الوسايط.
         val reloaded = PermissionGate(store, store)
-        assertEquals(GateState.ALLOWED, reloaded.decide(GateCategory.DELETE, "/sdcard/x", GateEffect.WRITE).state)
+        assertEquals(GateState.ALLOWED, reloaded.decide(GateCategory.DELETE, "/sdcard/x", GateEffect.WRITE, mapOf("path" to "/sdcard/x")).state)
+    }
+
+
+    /**
+     * الحالة السلبية اللي المراجعة طلبتها: موافقة «مرة واحدة» على أمر بمعاملات (أ) ما تفتحش الباب
+     * لأمر تاني بنفس الأداة بمعاملات (ب). قبل الإصلاح كان السماح مربوط باسم الأداة بس.
+     */
+    @Test
+    fun oneShotApprovalIsBoundToTheExactArguments() {
+        var runs = 0
+        val a = actions(PermissionGate())
+        val first = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { runs++; true }, DraftSink { }, permitOnly = true
+        )
+        assertTrue(first is NovaOutcome.NeedsApproval)
+        assertTrue(a.answer((first as NovaOutcome.NeedsApproval).id, GateAnswer.ONCE) is NovaOutcome.Granted)
+        assertEquals(0, runs)
+
+        val other = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "pm"),
+            Commit { runs++; true }, DraftSink { }, permitOnly = true
+        )
+        assertTrue(other is NovaOutcome.NeedsApproval)
+        assertEquals(0, runs)
+
+        val same = a.invoke(NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"), Commit { runs++; true })
+        assertTrue(same is NovaOutcome.Ran)
+        assertEquals(1, runs)
+    }
+
+    @Test
+    fun oneShotApprovalIsNotFooledByArgumentOrder() {
+        var runs = 0
+        val a = actions(PermissionGate())
+        val first = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, linkedMapOf("tool" to "revoke", "arg" to "com.x", "perm" to "op:CAMERA"),
+            Commit { runs++; true }, DraftSink { }, permitOnly = true
+        ) as NovaOutcome.NeedsApproval
+        a.answer(first.id, GateAnswer.ONCE)
+        val same = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, linkedMapOf("perm" to "op:CAMERA", "arg" to "com.x", "tool" to "revoke"),
+            Commit { runs++; true }
+        )
+        assertTrue(same is NovaOutcome.Ran)
+        assertEquals(1, runs)
+    }
+
+    @Test
+    fun alwaysForOneCommandDoesNotCoverDifferentArguments() {
+        val store = Store()
+        val gate = PermissionGate(store, store)
+        val a = actions(gate)
+        val asked = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { true }, DraftSink { }, permitOnly = true
+        ) as NovaOutcome.NeedsApproval
+        assertTrue(a.answer(asked.id, GateAnswer.ALWAYS) is NovaOutcome.Granted)
+        assertEquals(1, gate.rules().size)
+        assertEquals(GateState.ALLOWED, gate.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "appops")).state)
+        assertEquals(GateState.ASK, gate.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "pm")).state)
+        val reloaded = PermissionGate(store, store)
+        assertEquals(GateState.ALLOWED, reloaded.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "appops")).state)
+        assertEquals(GateState.ASK, reloaded.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "pm")).state)
+    }
+
+    @Test
+    fun theQuestionShowsTheArgumentsBeingApproved() {
+        val a = actions(PermissionGate())
+        val asked = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { true }, DraftSink { }, permitOnly = true
+        ) as NovaOutcome.NeedsApproval
+        val text = asked.question.text()
+        assertTrue(text, text.contains("arg = appops"))
+        assertTrue(text, text.contains("tool = labs"))
+    }
+
+    @Test
+    fun rulesCanBeListedAndRevoked() {
+        val store = Store()
+        val gate = PermissionGate(store, store)
+        val a = actions(gate)
+        val asked = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { true }, DraftSink { }, permitOnly = true
+        ) as NovaOutcome.NeedsApproval
+        a.answer(asked.id, GateAnswer.ALWAYS)
+        assertEquals(1, gate.rules().size)
+        assertEquals("labs", gate.rules()[0].resource)
+        assertEquals(mapOf("arg" to "appops", "tool" to "labs"), gate.rules()[0].args)
+
+        assertTrue(gate.revoke(0))
+        assertTrue(gate.rules().isEmpty())
+        /* الموافقة نفسها سابت سماح مرة واحدة لسه معلّق، وبيمشي مرة واحدة زي أي «مرة واحدة»،
+           وبعد كده السؤال بيرجع لأن القاعدة اتشالت. */
+        val pendingOnce = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { true }
+        )
+        assertTrue(pendingOnce is NovaOutcome.Ran)
+        val again = a.invoke(
+            NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
+            Commit { true }, DraftSink { }, permitOnly = true
+        )
+        assertTrue(again is NovaOutcome.NeedsApproval)
     }
 
     @Test

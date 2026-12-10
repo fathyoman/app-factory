@@ -5700,7 +5700,7 @@ function brRevoke(perm){var pkg=brCur;var r='';try{r=brB().revoke(pkg,perm);}cat
 function brLabs(){
   var pane=document.getElementById('brPane'); if(!pane) return;
   if(!brTools){try{brTools=JSON.parse(brB().labsJson());}catch(e){brTools=[];}}
-  var h='<div class="brgrid">';
+  var h='<div style="padding:8px 12px"><button class="brbtn grey" onclick="brGateRules()">قواعد البوابة</button></div><div class="brgrid">';
   brTools.forEach(function(t){
     h+='<button class="brtile" onclick="brLab(\''+brEsc(t.id)+'\')"><b>'+brEsc(t.title)+'</b><span>'+brEsc(t.desc)+'</span></button>';
   });
@@ -5718,6 +5718,20 @@ function brLab(id){
   pane.innerHTML=h;
 }
 function brArgVal(){var e=document.getElementById('brArg');return e?e.value:'';}
+/* قواعد البوابة الدايمة: اللي اتقال عليه «دايماً»، والوسايط اللي القاعدة مربوطة بيها، وزرار يمسحها. */
+function brGateRules(){
+  var pane=document.getElementById('brPane'); if(!pane) return;
+  var list=[]; try{list=JSON.parse(brB().gateRules()||'[]');}catch(e){list=[];}
+  var h='<div style="padding:8px 12px"><button class="brbtn grey" onclick="brLabs()">رجوع للأدوات</button></div>';
+  if(!list.length){h+='<div class="brline">مفيش قواعد دايمة. كل فعل بيسأل زي الأول.</div>';}
+  list.forEach(function(r){
+    var line=r.cat+' · '+r.res+(r.args?(' · '+r.args):'');
+    h+='<div class="brrow"><span class="g">'+brEsc(line)+'</span><span class="brpill on">'+brEsc(r.state)+'</span><button class="brbtn grey" onclick="brGateRevoke('+r.i+')">امسح</button></div>';
+  });
+  h+='<div class="brout" id="brGateOut" style="display:none"></div>';
+  pane.innerHTML=h;
+}
+function brGateRevoke(i){var r='';try{r=brB().gateRevoke(i);}catch(e){r=String(e);}brGateRules();setTimeout(function(){brOut('brGateOut',r);},30);}
 function brRun(id){var arg=brArgVal();brOut('brLabOut','بينفّذ…');setTimeout(function(){var r='';try{r=brB().labsRun(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم');},60);}
 function brUndo(id){var arg=brArgVal();brOut('brLabOut','بيرجّع…');setTimeout(function(){var r='';try{r=brB().labsUndo(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم الرجوع');},60);}
 </script>

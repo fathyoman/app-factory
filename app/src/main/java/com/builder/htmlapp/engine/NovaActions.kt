@@ -94,12 +94,17 @@ class NovaActions(
         val action: NovaAction,
         val resource: String,
         /** null: أداة بترجع نص — مفيش تنفيذ مؤجل، الصفحة هي اللي بتعيد النداء بعد الموافقة. */
-        val commit: Commit?
+        val commit: Commit?,
+        /** الوسايط اللي المستخدم شافها ووافق عليها بالظبط. */
+        val args: Map<String, String> = emptyMap()
     )
 
     private val byId: Map<String, NovaAction> = actions.associateBy { it.id }
     private val pending = ConcurrentHashMap<String, Pending>()
-    /** سماح مرة واحدة لكل (فعل، مورد)، بيتاكل أول ما الفعل يتنفذ. */
+    /**
+     * سماح مرة واحدة لكل (فعل، وسايط بالظبط)، بيتاكل أول ما الفعل يتنفذ.
+     * المفتاح فيه بصمة الوسايط، فموافقة على أمر جهاز واحد ما بتفتحش الباب لأمر تاني بنفس الأداة.
+     */
     private val permits = ConcurrentHashMap<String, Int>()
     private val seq = AtomicLong(0)
 
@@ -130,7 +135,7 @@ class NovaActions(
 
         // قاعدة «ما تبعتش بدالي»: مفيش تنفيذ لإرسال، مهما كانت البوابة مسموحة.
         if (action.category == GateCategory.SEND) {
-            val d = gate.decide(action.category, resource, action.effect)
+            val d = gate.decide(action.category, resource, action.effect, args)
             if (d.state == GateState.BLOCKED) {
                 log?.record(id, resource, ActionLog.Outcome.REFUSED, d.why)
                 return NovaOutcome.Blocked(d.why)
@@ -147,12 +152,12 @@ class NovaActions(
         }
 
         // سماح اتمنح قبل كده لنفس الفعل ونفس المورد: بيمشي مرة واحدة من غير سؤال تاني.
-        if (consumePermit(id, resource)) {
+        if (consumePermit(id, args)) {
             log?.record(id, resource, ActionLog.Outcome.OK, "سماح مرة واحدة")
             return run(action, resource, commit, "سماح مرة واحدة")
         }
 
-        val decision = gate.decide(action.category, resource, action.effect)
+        val decision = gate.decide(action.category, resource, action.effect, args)
         if (decision.state == GateState.BLOCKED) {
             log?.record(id, resource, ActionLog.Outcome.REFUSED, decision.why)
             return NovaOutcome.Blocked(decision.why)
@@ -163,7 +168,7 @@ class NovaActions(
                 return NovaOutcome.Denied("فيه أسئلة كتير مستنية موافقة. خلّصها الأول.")
             }
             val qid = "gate-" + seq.incrementAndGet()
-            pending[qid] = Pending(action, resource, if (permitOnly) null else commit)
+            pending[qid] = Pending(action, resource, if (permitOnly) null else commit, args.toMap())
             log?.record(id, resource, ActionLog.Outcome.DENIED, "مستني موافقة")
             return NovaOutcome.NeedsApproval(qid, GateQuestion(id, action.category, resource, action.effect, args))
         }
@@ -181,22 +186,24 @@ class NovaActions(
             log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "المستخدم رفض")
             return NovaOutcome.Denied("مرفوض")
         }
-        if (answer == GateAnswer.ALWAYS) gate.remember(p.action.category, p.resource, GateState.ALLOWED)
+        /* «دايماً» بنفس ضيق «مرة واحدة»: قاعدة على نفس الوسايط بالظبط، مش على الأداة كلها. */
+        if (answer == GateAnswer.ALWAYS) gate.remember(p.action.category, p.resource, GateState.ALLOWED, p.args)
         val commit = p.commit
         if (commit == null) {
             // أداة بترجع نص: بنمنح سماح مرة واحدة، والصفحة بتعيد النداء فتتنفذ وترجع نصها.
-            permits[permitKey(p.action.id, p.resource)] = 1
+            permits[permitKey(p.action.id, p.args)] = 1
             log?.record(p.action.id, p.resource, ActionLog.Outcome.OK, "سماح، والصفحة هتعيد النداء")
             return NovaOutcome.Granted
         }
         return run(p.action, p.resource, commit, if (answer == GateAnswer.ALWAYS) "مسموح دايماً" else "مسموح مرة واحدة")
     }
 
-    private fun permitKey(id: String, resource: String): String = id + "|" + resource
+    private fun permitKey(id: String, args: Map<String, String>): String =
+        id + "|" + PermissionGate.fingerprint(args)
 
     /** بياخد السماح لو موجود. مرة واحدة بس، ومحدش يقدر يستخدمه مرتين. */
-    private fun consumePermit(id: String, resource: String): Boolean {
-        val key = permitKey(id, resource)
+    private fun consumePermit(id: String, args: Map<String, String>): Boolean {
+        val key = permitKey(id, args)
         while (true) {
             val n = permits[key] ?: return false
             if (n <= 1) {
