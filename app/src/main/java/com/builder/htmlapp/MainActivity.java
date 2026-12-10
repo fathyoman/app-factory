@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        try { com.builder.htmlapp.engine.asr.NovaAsr.INSTANCE.init(new com.builder.htmlapp.share.AsrModelInstall(this), new com.builder.htmlapp.share.NawahAsr(this, com.builder.htmlapp.share.NawahAsr.Companion.defaultDir(this))); } catch (Throwable t) { }
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         w = new WebView(this);
         sWebView = w;
@@ -269,6 +270,49 @@ public class MainActivity extends Activity {
         // Nova Telegram bridge: text in, text out. Commands reach the web layer only.
         NovaTelegram tg = NovaTelegram.get(MainActivity.this);
         tg.attach(w);
+        final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
+        w.addJavascriptInterface(new Object() {
+            @JavascriptInterface public String asrStatus() {
+                if (!isTrustedCaller()) { return "{}"; }
+                return abr.statusJson();
+            }
+            @JavascriptInterface public boolean asrMetered() {
+                if (!isTrustedCaller()) { return false; }
+                return abr.metered(MainActivity.this);
+            }
+            @JavascriptInterface public void asrDownload() {
+                if (!isTrustedCaller()) { return; }
+                new Thread(new Runnable() { public void run() {
+                    abr.download(new com.builder.htmlapp.engine.asr.AsrBridge.Cb() {
+                        public void progress(int percent, long have, long total) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAsrProgress && window.__onAsrProgress(" + percent + "," + have + "," + total + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                        public void done(boolean ok, String note) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAsrDone && window.__onAsrDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                    });
+                }}, "asr-dl").start();
+            }
+            @JavascriptInterface public boolean asrStart() {
+                if (!isTrustedCaller()) { return false; }
+                try { return abr.startRecord(); } catch (Throwable e) { return false; }
+            }
+            @JavascriptInterface public void asrStop() {
+                if (!isTrustedCaller()) { return; }
+                new Thread(new Runnable() { public void run() {
+                    String out;
+                    try { out = abr.stopAndTranscribe(); }
+                    catch (Throwable e) { out = "{\"ok\":false,\"note\":\"\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0641\u0634\u0644\"}"; }
+                    if (w == null) { return; }
+                    final String payload = "window.__onAsrStop && window.__onAsrStop(" + jsQuoteBig(out) + ")";
+                    w.post(new Runnable() { public void run() { w.evaluateJavascript(payload, null); }});
+                }}, "asr-stop").start();
+            }
+        }, "NovaVoice");
         w.addJavascriptInterface(tg, "NovaTg");
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
