@@ -42,4 +42,8 @@ dependencies {
     implementation 'androidx.core:core:1.12.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
+    // JVM tests read the real books pack (assets/sufi/sufi_corpus.db.gz) with a plain SQLite engine,
+    // so the reader's SQL is proven against the same index the phone ships. Test-only: nothing of this
+    // reaches the APK.
+    testImplementation 'org.xerial:sqlite-jdbc:3.45.1.0'
 }

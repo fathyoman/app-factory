@@ -441,6 +441,18 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{\"ready\":false,\"kind\":\"none\",\"hits\":[]}"; }
                 return com.builder.htmlapp.sufi.SufiStore.recallJson(MainActivity.this, query, limit);
             }
+            @JavascriptInterface public String sufiBooks() {
+                if (!isTrustedCaller()) { return "{\"ready\":false,\"books\":[]}"; }
+                return com.builder.htmlapp.sufi.SufiReader.INSTANCE.booksJson(MainActivity.this);
+            }
+            @JavascriptInterface public String sufiBook(int id, int fromOrd, int limit) {
+                if (!isTrustedCaller()) { return "{\"ready\":false}"; }
+                return com.builder.htmlapp.sufi.SufiReader.INSTANCE.bookJson(MainActivity.this, (long) id, fromOrd, limit);
+            }
+            @JavascriptInterface public String sufiFind(int id, String query, int limit) {
+                if (!isTrustedCaller()) { return "{\"ready\":false,\"hits\":[]}"; }
+                return com.builder.htmlapp.sufi.SufiReader.INSTANCE.findJson(MainActivity.this, (long) id, query, limit);
+            }
             @JavascriptInterface public boolean sufiReady() {
                 if (!isTrustedCaller()) { return false; }
                 return com.builder.htmlapp.sufi.SufiStore.ready(MainActivity.this);

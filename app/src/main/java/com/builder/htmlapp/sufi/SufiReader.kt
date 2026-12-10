@@ -1,0 +1,160 @@
+package com.builder.htmlapp.sufi
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+
+/**
+ * قارئ كتب التصوف: قايمة الكتب، وصفحة واحدة من الكتاب، وبحث جوه كتاب واحد.
+ *
+ * ده قارئ فوق نفس الفهرس اللي البحث بيقرا منه، مش فهرس تاني: نفس القاعدة، ونفس تعبير MATCH
+ * بالظبط ([NawahSufiIndex.matchQuery])، فالمقطع اللي بيتلاقى في الرد هو نفسه اللي بيتلاقى في
+ * القارئ. البيان والحزمة زي ما هما، مفيش أي تغيير في شكل الحزمة.
+ *
+ * قاعدة الأداء: صفحة واحدة بتتقرا من القاعدة في كل مرة (LIMIT)، ومفيش تحميل كتاب كامل في الذاكرة،
+ * ومفيش حاجة بتتبني وقت الفتح — الفهرس والـFTS جاهزين من وقت بناء الحزمة.
+ */
+object SufiReader {
+
+    /** عدد المقاطع في الصفحة الواحدة. المقطع عادة بضعة أسطر، ف١٢ صفحة تقريبًا شاشة ونص. */
+    const val PAGE = 12
+
+    /** أقصى عدد نتايج في بحث جوه الكتاب. */
+    const val FIND_LIMIT = 40
+
+    /** أعمدة قايمة الكتب: العنوان والمؤلف وسنة الوفاة وعدد المقاطع. */
+    fun booksSql(): String =
+        "SELECT id, short_title, title, author, author_death_hijri, author_note, passages, chars_clean " +
+            "FROM books ORDER BY short_title"
+
+    /** صفحة من كتاب: من مقطع معيّن وبعده، بترتيب الأصل. مفيش OFFSET عشان القفز يبقى بمعرّف المقطع. */
+    fun bookSql(): String =
+        "SELECT ord, heading, text FROM passages WHERE book_id = ? AND ord >= ? ORDER BY ord LIMIT ?"
+
+    /**
+     * بحث جوه كتاب واحد: نفس تعبير MATCH بتاع البحث، مقصور على book_id.
+     * الترتيب بـrank بتاع FTS5، والنتايج بتيجي بالنص الأصلي عشان القارئ يعرضه زي ما هو.
+     */
+    fun findSql(): String =
+        "SELECT p.ord, p.heading, p.text FROM passages_fts f JOIN passages p ON p.id = f.rowid " +
+            "WHERE passages_fts MATCH ? AND p.book_id = ? ORDER BY rank LIMIT ?"
+
+    /** تعبير البحث الوحيد المستخدم في الاتنين — ده اللي بيضمن إن نفس المقطع بيتلاقى في القارئ والرد. */
+    fun matchExpr(query: String): String? = NawahSufiIndex.matchQuery(query)
+
+    // ---------------------------------------------------------------- JSON
+
+    fun booksJson(ctx: Context): String {
+        if (!SufiStore.ready(ctx)) return "{\"ready\":false,\"books\":[]}"
+        val db = SufiStore.open(ctx) ?: return "{\"ready\":false,\"books\":[]}"
+        val sb = StringBuilder("{\"ready\":true,\"books\":[")
+        var n = 0
+        try {
+            db.rawQuery(booksSql(), null).use { c ->
+                while (c.moveToNext()) {
+                    if (n > 0) sb.append(',')
+                    n++
+                    sb.append('{')
+                    sb.append("\"id\":").append(c.getLong(0)).append(',')
+                    sb.append("\"title\":").append(SufiStore.jsonString(text(c, 1))).append(',')
+                    sb.append("\"full\":").append(SufiStore.jsonString(text(c, 2))).append(',')
+                    sb.append("\"author\":").append(c.getString(3)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+                    sb.append("\"death\":").append(if (c.isNull(4)) "null" else c.getInt(4).toString()).append(',')
+                    sb.append("\"note\":").append(c.getString(5)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+                    sb.append("\"passages\":").append(c.getLong(6)).append(',')
+                    sb.append("\"chars\":").append(c.getLong(7))
+                    sb.append('}')
+                }
+            }
+        } catch (_: Throwable) {
+            return "{\"ready\":false,\"books\":[]}"
+        }
+        sb.append("]}")
+        return sb.toString()
+    }
+
+    /** بيانات الكتاب لوحده (لعنوان الشاشة) — استعلام واحد على جدول books بس. */
+    private fun bookMeta(db: SQLiteDatabase, id: Long): String? {
+        db.rawQuery(
+            "SELECT id, short_title, title, author, author_death_hijri, passages FROM books WHERE id = ?",
+            arrayOf(id.toString())
+        ).use { c ->
+            if (!c.moveToNext()) return null
+            return StringBuilder().apply {
+                append('{')
+                append("\"id\":").append(c.getLong(0)).append(',')
+                append("\"title\":").append(SufiStore.jsonString(text(c, 1))).append(',')
+                append("\"full\":").append(SufiStore.jsonString(text(c, 2))).append(',')
+                append("\"author\":").append(c.getString(3)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+                append("\"death\":").append(if (c.isNull(4)) "null" else c.getInt(4).toString()).append(',')
+                append("\"passages\":").append(c.getLong(5))
+                append('}')
+            }.toString()
+        }
+    }
+
+    /**
+     * صفحة من الكتاب. [fromOrd] هو المقطع اللي تبدأ منه (صفر = أول الكتاب، أو مقطع من نتيجة بحث).
+     * الرد فيه [nextOrd] لو فيه كمان، وnull لو خلص الكتاب.
+     */
+    fun bookJson(ctx: Context, id: Long, fromOrd: Int, limit: Int): String {
+        if (!SufiStore.ready(ctx)) return "{\"ready\":false}"
+        val db = SufiStore.open(ctx) ?: return "{\"ready\":false}"
+        val take = limit.coerceIn(1, 40)
+        val meta = bookMeta(db, id) ?: return "{\"ready\":false}"
+        val sb = StringBuilder("{\"ready\":true,\"book\":").append(meta)
+        sb.append(",\"fromOrd\":").append(fromOrd).append(",\"items\":[")
+        var n = 0
+        var last = -1
+        try {
+            db.rawQuery(bookSql(), arrayOf(id.toString(), fromOrd.toString(), (take + 1).toString())).use { c ->
+                while (c.moveToNext()) {
+                    if (n >= take) break
+                    if (n > 0) sb.append(',')
+                    n++
+                    last = c.getInt(0)
+                    sb.append('{')
+                    sb.append("\"ord\":").append(last).append(',')
+                    sb.append("\"heading\":").append(c.getString(1)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+                    sb.append("\"text\":").append(SufiStore.jsonString(text(c, 2)))
+                    sb.append('}')
+                }
+            }
+        } catch (_: Throwable) {
+            return "{\"ready\":false}"
+        }
+        sb.append(']')
+        sb.append(",\"nextOrd\":").append(if (n >= take) (last + 1).toString() else "null")
+        sb.append('}')
+        return sb.toString()
+    }
+
+    /** بحث جوه كتاب. نفس تعبير البحث، ومحدود بالكتاب. */
+    fun findJson(ctx: Context, id: Long, query: String, limit: Int): String {
+        val expr = matchExpr(query) ?: return "{\"ready\":true,\"hits\":[]}"
+        if (!SufiStore.ready(ctx)) return "{\"ready\":false,\"hits\":[]}"
+        val db = SufiStore.open(ctx) ?: return "{\"ready\":false,\"hits\":[]}"
+        val take = limit.coerceIn(1, FIND_LIMIT)
+        val sb = StringBuilder("{\"ready\":true,\"hits\":[")
+        var n = 0
+        try {
+            db.rawQuery(findSql(), arrayOf(expr, id.toString(), take.toString())).use { c ->
+                while (c.moveToNext()) {
+                    if (n > 0) sb.append(',')
+                    n++
+                    sb.append('{')
+                    sb.append("\"ord\":").append(c.getInt(0)).append(',')
+                    sb.append("\"heading\":").append(c.getString(1)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+                    sb.append("\"text\":").append(SufiStore.jsonString(text(c, 2)))
+                    sb.append('}')
+                }
+            }
+        } catch (_: Throwable) {
+            return "{\"ready\":true,\"hits\":[]}"
+        }
+        sb.append("]}")
+        return sb.toString()
+    }
+
+    private fun text(c: android.database.Cursor, i: Int): String =
+        if (c.isNull(i)) "" else c.getString(i) ?: ""
+}

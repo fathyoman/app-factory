@@ -391,7 +391,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
 <option value="pollinations">Pollinations (بدون أي مفتاح، رد كل ~45 ثانية)</option>
 <option value="custom">سيرفر خاص / Ollama</option>
-</select></div><div class="s pad">مفاتيحك بتتخزن على موبايلك بس ومتتبعتش لأي حد غير المزود نفسه. لو مزود خلص حده، Nova بيجرّب اللي بعده تلقائيا.</div><div class="fld"><label>مفتاح Gemini</label><input type="password" id="key" placeholder="AIza..."></div><div class="fld"><label>مفتاح Groq</label><input type="password" id="groqKey" placeholder="gsk_..."></div><div class="fld"><label>مفتاح OpenRouter</label><input type="password" id="orKey" placeholder="sk-or-..."></div><div class="fld"><label>موديل Groq</label><input id="groqModel" placeholder="openai/gpt-oss-120b"></div><div class="fld"><label>موديل OpenRouter</label><input id="orModel" placeholder="google/gemma-4-31b-it:free"></div><div class="fld"><label>سيرفر خاص (Ollama)</label><input id="customUrl" placeholder="http://192.168.1.5:11434/v1"></div><div class="fld"><label>موديل السيرفر الخاص ومفتاحه</label><input id="customModel" placeholder="qwen3:8b"><input type="password" id="customKey" placeholder="مفتاح اختياري"></div><div class="fld"><label>مفتاح GitHub (لبناء التطبيقات من الشات)</label><input type="password" id="ghPat" placeholder="github_pat_..."></div><div class="pad"><button onclick="testKey()" style="background:#3b5bdb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">اختبار المفتاح</button><div class="note" id="keyTestOut"></div></div></div><div class="sech"><span class="tile t2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v3"/></svg></span>الصوت</div><div class="card"><div class="row" onclick="rowTap('naturalBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v3"/></svg></span><div class="rt"><div class="t">الصوت الناعم</div><div class="s">صوت Gemini الطبيعي، وبيرجع لصوت الموبايل لو الحصة خلصت</div></div><span class="sw" data-for="naturalBtn"></span></div><div style="display:none"><button id="naturalBtn" onclick="toggleNatural()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">الصوت الناعم شغال</button></div><div class="row" onclick="rowTap('glBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4"/></svg></span><div class="rt"><div class="t">مكالمة صوتية مباشرة (تجريبي)</div><div class="s">محادثة صوتية مباشرة. بتبعت صوتك لجوجل، والنسخة المجانية ممكن تستخدم الكلام لتحسين منتجاتها. لو فشلت بيرجع للوضع العادي.</div></div><span class="sw" data-for="glBtn"></span></div><div style="display:none"><button id="glBtn" onclick="toggleGL()">المكالمة المباشرة مقفولة</button></div><div class="fld"><label>صوت Gemini</label><select id="geminiVoice" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px"></select></div><div class="fld"><label>حالة الأصوات</label><div id="vsPanel" style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:4px 12px;margin:6px 0"></div><div class="btns"><button onclick="voiceCheck()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">فحص الأصوات</button><button onclick="vsCopy()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">انسخ التقرير</button></div><pre id="vsRep" style="display:none;white-space:pre-wrap;word-break:break-word;background:#020617;border:1px solid #334155;border-radius:10px;padding:10px;font-size:12px;color:#cbd5e1;margin:8px 0;user-select:text;direction:rtl;text-align:right"></pre><label style="margin-top:12px;display:block">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم)</label><div id="vlMsg" class="note" style="display:none"></div><div id="vlPanel"></div></div><div class="fld"><label>الصوت الاحتياطي</label><div class="s">لو صوت Gemini خلص حده أو فشل، Nova بيتكلم بصوت الجهاز (فصحى، من غير نت) لو جاهز.</div><div class="btns"><button id="natFbBtn" onclick="natFbTog()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">الصوت الاحتياطي</button></div></div><div class="fld"><label>الصوت القديم بدون إنترنت (تجريبي، مش بيشتغل على أجهزة كتير)</label><div class="s">صوت عربي فصحى بيشتغل على الموبايل من غير نت بعد التنزيل. بينزل مرة واحدة حوالي 30 ميجا لما تدوس الزرار بس. لو فشل </div><div class="btns"><button id="nbBtn" onclick="nbClick()" style="background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تنزيل الصوت (حوالي 30 ميجا)</button><button id="nbDel" onclick="nbDelete()" style="display:none;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">مسح الصوت</button></div><div id="nbStat" class="note"></div></div><div class="fld"><label>صوت الموبايل</label><select id="deviceVoice" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px"><option value="">الافتراضي</option></select></div><div class="pad"><button onclick="testVoice()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">اختبار الصوت</button><div id="vsTest" class="note" style="display:none;white-space:pre-wrap"></div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v3M15 3v3M7 6h10a3 3 0 013 3v7a3 3 0 01-3 3H7a3 3 0 01-3-3V9a3 3 0 013-3z"/><path d="M9 12h.01M15 12h.01M9 16h6"/></svg></span>دماغ نوفا</div><div class="card"><div class="fld"><label>موديل على الموبايل</label><div class="s" id="brainSum">بيفحص الموبايل…</div><div class="btns"><button id="brainDlBtn" onclick="brainDl()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تنزيل الموديل</button><button id="brainDelBtn" onclick="brainDel()" style="display:none;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">مسح الموديل</button></div><div class="s">بيشتغل من غير نت خالص. أول رد بعد التنزيل أبطأ لأنه بيفتح الملف، وبعدها بيقعد في الذاكرة.</div></div><div class="fld"><label>حجم الموديل</label><div id="brainTiers"></div><div class="s" id="brainTierNote"></div></div><div class="note" id="brainStat" style="white-space:pre-wrap"></div></div><div class="sech"><span class="tile t2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6a3 3 0 003 3h0a3 3 0 013 3v6"/><circle cx="9" cy="3" r="1.5"/><circle cx="15" cy="21" r="1.5"/><path d="M4 12h4M16 12h4"/></svg></span>الجسر والصلاحيات</div><div class="card"><div class="row" onclick="brOpen()"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><div class="rt"><div class="t">جسر الصلاحيات</div><div class="s">إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد، وأدوات المختبر</div></div><span class="chev">›</span></div></div><div class="sech"><span class="tile t3"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>الذاكرة والمهارات</div><div class="card"><div class="row" onclick="closeSettings();setTimeout(openMemory,380)"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span><div class="rt"><div class="t">مواضيع الذاكرة</div><div class="s">شوف وعدّل وامسح اللي Nova فاكره عنك</div></div></div><div class="row" onclick="try{Android.openControl()}catch(e){}"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><div class="rt"><div class="t">تحكم نوفا</div><div class="s">الصلاحيات وبيئات العمل وموديل Ollama</div></div></div><div class="row" onclick="closeSettings();setTimeout(openSkills,380)"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><div class="rt"><div class="t">مكتبة المهارات</div><div class="s" id="skSum"></div></div></div><div id="packs" style="display:none"></div><div class="fld"><label>مهاراتك الخاصة</label><textarea id="skills" rows="4" placeholder="مثال: رد عليا بالمصري. فكرني بالأوراد الصبح."></textarea></div><div class="fld"><label>نسخة احتياطية للبيانات</label><div style="display:flex;gap:8px;margin:6px 0"><button onclick="backupData()" style="flex:1;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px">حفظ نسخة</button><button onclick="document.getElementById('restoreFile').click()" style="flex:1;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px">استرجاع نسخة</button></div><input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></div><div class="fld"><label>التذكيرات الجاية</label><div class="s">اكتب التذكير وبعد كام دقيقة، أو قول لـNova "فكرني بعد ساعة". تقدر تلغي أي تذكير من هنا.</div><div class="btns"><input id="rmTxt" placeholder="فكرني بـ..." style="flex:2;min-width:120px"><input id="rmMin" type="number" min="1" placeholder="بعد كام دقيقة" style="flex:1;min-width:90px"><button onclick="rmAdd()" style="background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">إضافة</button></div><div id="rmList"></div></div><div class="fld"><div class="linkrow">
+</select></div><div class="s pad">مفاتيحك بتتخزن على موبايلك بس ومتتبعتش لأي حد غير المزود نفسه. لو مزود خلص حده، Nova بيجرّب اللي بعده تلقائيا.</div><div class="fld"><label>مفتاح Gemini</label><input type="password" id="key" placeholder="AIza..."></div><div class="fld"><label>مفتاح Groq</label><input type="password" id="groqKey" placeholder="gsk_..."></div><div class="fld"><label>مفتاح OpenRouter</label><input type="password" id="orKey" placeholder="sk-or-..."></div><div class="fld"><label>موديل Groq</label><input id="groqModel" placeholder="openai/gpt-oss-120b"></div><div class="fld"><label>موديل OpenRouter</label><input id="orModel" placeholder="google/gemma-4-31b-it:free"></div><div class="fld"><label>سيرفر خاص (Ollama)</label><input id="customUrl" placeholder="http://192.168.1.5:11434/v1"></div><div class="fld"><label>موديل السيرفر الخاص ومفتاحه</label><input id="customModel" placeholder="qwen3:8b"><input type="password" id="customKey" placeholder="مفتاح اختياري"></div><div class="fld"><label>مفتاح GitHub (لبناء التطبيقات من الشات)</label><input type="password" id="ghPat" placeholder="github_pat_..."></div><div class="pad"><button onclick="testKey()" style="background:#3b5bdb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">اختبار المفتاح</button><div class="note" id="keyTestOut"></div></div></div><div class="sech"><span class="tile t2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v3"/></svg></span>الصوت</div><div class="card"><div class="row" onclick="rowTap('naturalBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v3"/></svg></span><div class="rt"><div class="t">الصوت الناعم</div><div class="s">صوت Gemini الطبيعي، وبيرجع لصوت الموبايل لو الحصة خلصت</div></div><span class="sw" data-for="naturalBtn"></span></div><div style="display:none"><button id="naturalBtn" onclick="toggleNatural()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">الصوت الناعم شغال</button></div><div class="row" onclick="rowTap('glBtn')"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4"/></svg></span><div class="rt"><div class="t">مكالمة صوتية مباشرة (تجريبي)</div><div class="s">محادثة صوتية مباشرة. بتبعت صوتك لجوجل، والنسخة المجانية ممكن تستخدم الكلام لتحسين منتجاتها. لو فشلت بيرجع للوضع العادي.</div></div><span class="sw" data-for="glBtn"></span></div><div style="display:none"><button id="glBtn" onclick="toggleGL()">المكالمة المباشرة مقفولة</button></div><div class="fld"><label>صوت Gemini</label><select id="geminiVoice" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px"></select></div><div class="fld"><label>حالة الأصوات</label><div id="vsPanel" style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:4px 12px;margin:6px 0"></div><div class="btns"><button onclick="voiceCheck()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">فحص الأصوات</button><button onclick="vsCopy()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">انسخ التقرير</button></div><pre id="vsRep" style="display:none;white-space:pre-wrap;word-break:break-word;background:#020617;border:1px solid #334155;border-radius:10px;padding:10px;font-size:12px;color:#cbd5e1;margin:8px 0;user-select:text;direction:rtl;text-align:right"></pre><label style="margin-top:12px;display:block">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم)</label><div id="vlMsg" class="note" style="display:none"></div><div id="vlPanel"></div></div><div class="fld"><label>الصوت الاحتياطي</label><div class="s">لو صوت Gemini خلص حده أو فشل، Nova بيتكلم بصوت الجهاز (فصحى، من غير نت) لو جاهز.</div><div class="btns"><button id="natFbBtn" onclick="natFbTog()" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">الصوت الاحتياطي</button></div></div><div class="fld"><label>الصوت القديم بدون إنترنت (تجريبي، مش بيشتغل على أجهزة كتير)</label><div class="s">صوت عربي فصحى بيشتغل على الموبايل من غير نت بعد التنزيل. بينزل مرة واحدة حوالي 30 ميجا لما تدوس الزرار بس. لو فشل </div><div class="btns"><button id="nbBtn" onclick="nbClick()" style="background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تنزيل الصوت (حوالي 30 ميجا)</button><button id="nbDel" onclick="nbDelete()" style="display:none;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">مسح الصوت</button></div><div id="nbStat" class="note"></div></div><div class="fld"><label>صوت الموبايل</label><select id="deviceVoice" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px"><option value="">الافتراضي</option></select></div><div class="pad"><button onclick="testVoice()" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin:6px 0">اختبار الصوت</button><div id="vsTest" class="note" style="display:none;white-space:pre-wrap"></div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v3M15 3v3M7 6h10a3 3 0 013 3v7a3 3 0 01-3 3H7a3 3 0 01-3-3V9a3 3 0 013-3z"/><path d="M9 12h.01M15 12h.01M9 16h6"/></svg></span>دماغ نوفا</div><div class="card"><div class="fld"><label>موديل على الموبايل</label><div class="s" id="brainSum">بيفحص الموبايل…</div><div class="btns"><button id="brainDlBtn" onclick="brainDl()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">تنزيل الموديل</button><button id="brainDelBtn" onclick="brainDel()" style="display:none;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;margin-right:6px">مسح الموديل</button></div><div class="s">بيشتغل من غير نت خالص. أول رد بعد التنزيل أبطأ لأنه بيفتح الملف، وبعدها بيقعد في الذاكرة.</div></div><div class="fld"><label>حجم الموديل</label><div id="brainTiers"></div><div class="s" id="brainTierNote"></div></div><div class="note" id="brainStat" style="white-space:pre-wrap"></div></div><div class="sech"><span class="tile t2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6a3 3 0 003 3h0a3 3 0 013 3v6"/><circle cx="9" cy="3" r="1.5"/><circle cx="15" cy="21" r="1.5"/><path d="M4 12h4M16 12h4"/></svg></span>الجسر والصلاحيات</div><div class="card"><div class="row" onclick="brOpen()"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><div class="rt"><div class="t">جسر الصلاحيات</div><div class="s">إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد، وأدوات المختبر</div></div><span class="chev">›</span></div></div><div class="sech"><span class="tile t3"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>الذاكرة والمهارات</div><div class="card"><div class="row" onclick="closeSettings();setTimeout(function(){openBooks();},380)"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h12v18H6a2 2 0 01-2-2z"/><path d="M8 3v18"/></svg></span><div class="rt"><div class="t">مكتبة الكتب</div><div class="s">اقرا كتب التصوف، ودوّر جوه الكتاب كلمة كلمة</div></div></div><div class="row" onclick="closeSettings();setTimeout(openMemory,380)"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span><div class="rt"><div class="t">مواضيع الذاكرة</div><div class="s">شوف وعدّل وامسح اللي Nova فاكره عنك</div></div></div><div class="row" onclick="try{Android.openControl()}catch(e){}"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><div class="rt"><div class="t">تحكم نوفا</div><div class="s">الصلاحيات وبيئات العمل وموديل Ollama</div></div></div><div class="row" onclick="closeSettings();setTimeout(openSkills,380)"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><div class="rt"><div class="t">مكتبة المهارات</div><div class="s" id="skSum"></div></div></div><div id="packs" style="display:none"></div><div class="fld"><label>مهاراتك الخاصة</label><textarea id="skills" rows="4" placeholder="مثال: رد عليا بالمصري. فكرني بالأوراد الصبح."></textarea></div><div class="fld"><label>نسخة احتياطية للبيانات</label><div style="display:flex;gap:8px;margin:6px 0"><button onclick="backupData()" style="flex:1;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px">حفظ نسخة</button><button onclick="document.getElementById('restoreFile').click()" style="flex:1;background:#334155;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px">استرجاع نسخة</button></div><input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></div><div class="fld"><label>التذكيرات الجاية</label><div class="s">اكتب التذكير وبعد كام دقيقة، أو قول لـNova "فكرني بعد ساعة". تقدر تلغي أي تذكير من هنا.</div><div class="btns"><input id="rmTxt" placeholder="فكرني بـ..." style="flex:2;min-width:120px"><input id="rmMin" type="number" min="1" placeholder="بعد كام دقيقة" style="flex:1;min-width:90px"><button onclick="rmAdd()" style="background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">إضافة</button></div><div id="rmList"></div></div><div class="fld"><div class="linkrow">
 <a href="#" onclick="backupChat();return false">نسخة احتياطية من الذاكرة</a>
 <a href="#" onclick="document.getElementById('importFile').click();return false">استرجاع نسخة</a>
 <a href="#" onclick="clearChat();return false">مسح الذاكرة كلها</a>
@@ -401,6 +401,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div style="padding:14px 16px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center"><b>المحادثات</b><a href="#" onclick="closeDrawer();return false" style="color:#94a3b8;text-decoration:none">✕</a></div>
 <div id="chatList" style="max-height:45%;overflow-y:auto;border-bottom:1px solid #334155"></div>
 <div style="padding:12px 16px;border-bottom:1px solid #334155"><a href="#" onclick="openMemory();return false" style="color:#38bdf8;text-decoration:none">ملف الذاكرة (معلومات عنك)</a></div>
+<div style="padding:12px 16px;border-bottom:1px solid #334155"><a href="#" onclick="closeDrawer();setTimeout(function(){openBooks();},120);return false" style="color:#38bdf8;text-decoration:none">كتب التصوف (مكتبتك)</a></div>
 <div id="dayList" style="overflow-y:auto;flex:1"></div>
 <div class="setrow" onclick="closeDrawer();setTimeout(openSettings,60)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>الإعدادات</span></div>
 </div>
@@ -4863,6 +4864,218 @@ function brLab(id){
 function brArgVal(){var e=document.getElementById('brArg');return e?e.value:'';}
 function brRun(id){var arg=brArgVal();brOut('brLabOut','بينفّذ…');setTimeout(function(){var r='';try{r=brB().labsRun(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم');},60);}
 function brUndo(id){var arg=brArgVal();brOut('brLabOut','بيرجّع…');setTimeout(function(){var r='';try{r=brB().labsUndo(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم الرجوع');},60);}
+</script>
+
+<style>
+#bkPage{position:fixed;inset:0;background:#131314;z-index:43;padding-top:env(safe-area-inset-top);transform:translateX(100%);visibility:hidden;display:flex!important;flex-direction:column;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s linear .3s}
+#bkPage.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s}
+#bkPage .sbar{display:flex;align-items:center;gap:8px;padding:10px 12px}
+#bkPage .sbar b{font-size:16px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bkHead{padding:0 12px 8px}
+#bkBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 60px}
+.bkin{width:100%;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;color:#e2e8f0;font-size:14px;font-family:inherit}
+.bkrow{display:flex;flex-direction:column;gap:2px;padding:11px 14px;border-bottom:1px solid #1e293b}
+.bkrow .t{font-size:15px;color:#e2e8f0}
+.bkrow .s{font-size:12px;color:#94a3b8}
+.bkrow .n{font-size:11px;color:#64748b}
+.bkhead{font-size:15px;color:#7dd3fc;margin:16px 0 6px;font-weight:600;line-height:1.6}
+.bkpass{font-size:15.5px;line-height:1.95;color:#e2e8f0;margin:0 0 14px;text-align:justify}
+.bkwrap{padding:0 14px}
+.bkmark{background:#1d4ed8;color:#fff;border-radius:3px;padding:0 1px}
+.bkhit{padding:10px 14px;border-bottom:1px solid #1e293b}
+.bkhit .h{font-size:12px;color:#7dd3fc;margin-bottom:3px}
+.bkhit .c{font-size:14px;line-height:1.8;color:#cbd5e1}
+.bkmore{display:block;width:calc(100% - 28px);margin:6px 14px 20px;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:10px;padding:11px;font-size:14px;font-family:inherit}
+.bknote{padding:10px 14px;font-size:13px;color:#94a3b8;line-height:1.7}
+</style>
+<div id="bkPage"><div class="sbar"><button class="back" aria-label="back" onclick="bkBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="bkTitle">المكتبة</b></div><div id="bkHead"></div><div id="bkBody"></div></div>
+<script>
+/* ===== قارئ كتب التصوف: قايمة، صفحة من كتاب، وبحث جوه الكتاب ===== */
+var bkAll=null, bkCur=null, bkNext=null, bkBusy=false, bkQ='', bkHitOrd=null;
+function bkApi(){return (window.Android&&typeof Android.sufiBooks==='function')?Android:null;}
+var BK_MARKS=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/;
+function bkNormCh(c){
+  if(BK_MARKS.test(c)){return '';}
+  if(c==='\u0623'||c==='\u0625'||c==='\u0622'||c==='\u0671'){return '\u0627';}
+  if(c==='\u0649'){return '\u064A';}
+  if(c==='\u0629'){return '\u0647';}
+  if(c==='\u0624'){return '\u0648';}
+  if(c==='\u0626'){return '\u064A';}
+  if(c==='\u0660'){return '0';}if(c==='\u0661'){return '1';}if(c==='\u0662'){return '2';}
+  if(c==='\u0663'){return '3';}if(c==='\u0664'){return '4';}if(c==='\u0665'){return '5';}
+  if(c==='\u0666'){return '6';}if(c==='\u0667'){return '7';}if(c==='\u0668'){return '8';}
+  if(c==='\u0669'){return '9';}
+  return c;
+}
+function bkNorm(s){var o='',i,c;for(i=0;i<s.length;i++){c=bkNormCh(s[i]);if(c){o+=c;}}return o.toLowerCase();}
+function bkMap(s){var n='',idx=[],i,c;for(i=0;i<s.length;i++){c=bkNormCh(s[i]);if(c){n+=c;idx.push(i);}}return {n:n,idx:idx};}
+function bkEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+/* مواضع الكلمة (أو الكلمات) في النص، بأرقام حروف النص الأصلي */
+function bkRanges(text,query){
+  var q=bkNorm(query||'');if(!q){return [];}
+  var m=bkMap(text),terms=q.split(/\s+/).filter(Boolean),out=[],i,t,p,from;
+  for(i=0;i<terms.length;i++){
+    t=terms[i];from=0;
+    while(t.length&&(p=m.n.indexOf(t,from))>=0){
+      out.push([m.idx[p],m.idx[p+t.length-1]+1]);
+      from=p+t.length;
+      if(out.length>80){break;}
+    }
+  }
+  out.sort(function(a,b){return a[0]-b[0];});
+  var merged=[];
+  for(i=0;i<out.length;i++){
+    if(merged.length&&out[i][0]<=merged[merged.length-1][1]){merged[merged.length-1][1]=Math.max(merged[merged.length-1][1],out[i][1]);}
+    else{merged.push([out[i][0],out[i][1]]);}
+  }
+  return merged;
+}
+/* نص فيه تظليل لكلمات البحث */
+function bkPaint(text,query){
+  var r=bkRanges(text,query),out='',at=0,i;
+  if(!r.length){return bkEsc(text);}
+  for(i=0;i<r.length;i++){
+    out+=bkEsc(text.slice(at,r[i][0]))+'<span class="bkmark">'+bkEsc(text.slice(r[i][0],r[i][1]))+'</span>';
+    at=r[i][1];
+  }
+  return out+bkEsc(text.slice(at));
+}
+/* سطر سياق حوالين أول نتيجة */
+function bkCtx(text,query){
+  var r=bkRanges(text,query);
+  if(!r.length){return bkEsc(String(text||'').slice(0,160));}
+  var a=Math.max(0,r[0][0]-110),b=Math.min(text.length,r[r.length-1][1]+150);
+  var head=(a>0?'… ':'')+bkPaint(text.slice(a,b),query)+(b<text.length?' …':'');
+  return head;
+}
+function openBooks(){
+  try{closeDrawer();}catch(e){}
+  document.getElementById('bkPage').classList.add('open');
+  bkAll=null;bkCur=null;bkNext=null;bkQ='';
+  bkList();
+}
+function bkClose(){document.getElementById('bkPage').classList.remove('open');}
+function bkBack(){if(bkCur){bkCur=null;bkQ='';bkList();}else{bkClose();}}
+function bkApiOk(){
+  var a=bkApi();
+  if(!a){document.getElementById('bkBody').innerHTML='<div class="bknote">القارئ مش متاح في النسخة دي من التطبيق.</div>';return null;}
+  return a;
+}
+function bkPackNote(){
+  try{
+    var s=JSON.parse(Android.sufiPackStatus()||'{}');
+    if(s&&s.state&&s.state!=='ready'){
+      var pct=(s.pct||0);
+      return '<div class="bknote">الكتب لسه بتتجهز على الموبايل'+(pct?(' — '+pct+'%'):'')+'. أول مرة بتنزل مرة واحدة وبعدها بتفضل.</div>';
+    }
+  }catch(e){}
+  return '';
+}
+function bkList(){
+  var a=bkApiOk();if(!a){return;}
+  document.getElementById('bkTitle').textContent='المكتبة';
+  document.getElementById('bkHead').innerHTML='<input class="bkin" id="bkQ" placeholder="دوّر باسم الكتاب أو المؤلف" oninput="bkQ=this.value;bkPaintList()">';
+  if(!bkAll){
+    try{bkAll=JSON.parse(a.sufiBooks()||'{}');}catch(e){bkAll={ready:false,books:[]};}
+  }
+  if(!bkAll||!bkAll.ready){
+    document.getElementById('bkBody').innerHTML=bkPackNote()||'<div class="bknote">مكتبة الكتب مش جاهزة على الموبايل لسه.</div>';
+    return;
+  }
+  if(!bkAll.books.length){document.getElementById('bkBody').innerHTML='<div class="bknote">مفيش كتب في المكتبة.</div>';return;}
+  bkPaintList();
+}
+function bkPaintList(){
+  if(!bkAll||!bkAll.books){return;}
+  var q=bkNorm((bkQ||'').trim()),out='',i,b,n=0;
+  for(i=0;i<bkAll.books.length;i++){
+    b=bkAll.books[i];
+    if(q){
+      var hay=bkNorm((b.title||'')+' '+(b.full||'')+' '+(b.author||''));
+      if(hay.indexOf(q)<0){continue;}
+    }
+    n++;
+    out+='<div class="bkrow" onclick="bkOpen('+b.id+',0,\'\')">'
+      +'<div class="t">'+bkEsc(b.title)+'</div>'
+      +'<div class="s">'+bkEsc(b.author||'')+(b.death?(' — ت '+b.death+'هـ'):'')+'</div>'
+      +'<div class="n">'+b.passages+' مقطع</div></div>';
+  }
+  out+='<div class="bknote">'+n+' كتاب'+(q?'':' في مكتبتك')+'. دوس على أي كتاب تقراه، وفيه بحث جوه الكتاب نفسه.</div>';
+  document.getElementById('bkBody').innerHTML=out;
+  document.getElementById('bkBody').scrollTop=0;
+}
+function bkOpen(id,fromOrd,query){
+  var a=bkApiOk();if(!a){return;}
+  bkHitOrd=(fromOrd>0?fromOrd:null);
+  bkQ=query||'';
+  bkBusy=true;
+  var r={};
+  try{r=JSON.parse(a.sufiBook(id,fromOrd||0,12)||'{}');}catch(e){r={};}
+  bkBusy=false;
+  if(!r||!r.ready){document.getElementById('bkBody').innerHTML=bkPackNote()||'<div class="bknote">مش قادر أفتح الكتاب ده.</div>';return;}
+  bkCur=r.book;bkNext=r.nextOrd;
+  document.getElementById('bkTitle').textContent=r.book.title||'كتاب';
+  document.getElementById('bkHead').innerHTML='<input class="bkin" id="bkQ" placeholder="دوّر جوه الكتاب" oninput="bkQ=this.value" onkeydown="if(event.key===\'Enter\'){bkFind();}"><div class="bknote" id="bkResNote"></div>';
+  var body=document.getElementById('bkBody');
+  body.innerHTML='<div class="bkwrap" id="bkWrap">'+bkPassHtml(r.items||[])+'</div>'+(bkNext?'<button class="bkmore" onclick="bkMore()">كمّل القراءة</button>':'<div class="bknote">آخر الكتاب.</div>');
+  if(bkQ){bkFind();}
+  body.scrollTop=0;
+  if(bkHitOrd){setTimeout(function(){bkScrollTo(bkHitOrd);},60);}
+}
+function bkPassHtml(items){
+  var out='',i,p,lastHead=null;
+  for(i=0;i<items.length;i++){
+    p=items[i];
+    if(p.heading&&p.heading!==lastHead){out+='<div class="bkhead">'+bkEsc(p.heading)+'</div>';lastHead=p.heading;}
+    out+='<p class="bkpass" id="bkp'+p.ord+'">'+bkPaint(p.text||'',bkQ)+'</p>';
+  }
+  return out;
+}
+function bkMore(){
+  if(bkBusy||!bkCur||bkNext===null){return;}
+  var a=bkApi();if(!a){return;}
+  bkBusy=true;
+  var r={};
+  try{r=JSON.parse(a.sufiBook(bkCur.id,bkNext,12)||'{}');}catch(e){r={};}
+  bkBusy=false;
+  if(!r||!r.ready){return;}
+  bkNext=r.nextOrd;
+  var wrap=document.getElementById('bkWrap');
+  if(wrap){wrap.insertAdjacentHTML('beforeend',bkPassHtml(r.items||[]));}
+  var btn=document.querySelector('#bkBody .bkmore');
+  if(bkNext){if(btn){btn.textContent='كمّل القراءة';}}
+  else{if(btn){btn.outerHTML='<div class="bknote">آخر الكتاب.</div>';}}
+}
+function bkFind(){
+  if(!bkCur){return;}
+  var a=bkApi();if(!a){return;}
+  var q=(bkQ||'').trim();
+  var note=document.getElementById('bkResNote');
+  if(!q){if(note){note.textContent='';}bkOpen(bkCur.id,0,'');return;}
+  var r={};
+  try{r=JSON.parse(a.sufiFind(bkCur.id,q,40)||'{}');}catch(e){r={};}
+  var hits=(r&&r.hits)||[];
+  if(!hits.length){if(note){note.innerHTML='مفيش نتيجة لـ«'+bkEsc(q)+'» جوه الكتاب ده.';}return;}
+  if(note){note.innerHTML=hits.length+' نتيجة جوه الكتاب — دوس على أي واحدة تروح لمكانها.';}
+  var out='<div class="bkwrap">',i;
+  for(i=0;i<hits.length;i++){
+    out+='<div class="bkhit" onclick="bkJump('+hits[i].ord+')">'
+      +(hits[i].heading?('<div class="h">'+bkEsc(hits[i].heading)+'</div>'):'')
+      +'<div class="c">'+bkCtx(hits[i].text||'',q)+'</div></div>';
+  }
+  out+='</div>';
+  var body=document.getElementById('bkBody');
+  body.insertAdjacentHTML('afterbegin',out);
+  body.scrollTop=0;
+}
+function bkJump(ord){
+  var q=bkQ;
+  bkOpen(bkCur.id,Math.max(0,ord-1),q);
+}
+function bkScrollTo(ord){
+  var el=document.getElementById('bkp'+ord);
+  if(el){el.scrollIntoView({block:'center'});el.style.transition='background .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent';},1200);}
+}
 </script>
 
 </body>
