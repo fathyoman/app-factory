@@ -51,8 +51,17 @@ object MicFallback {
     }
 
     /**
-     * An open really failed: the page got no stream, or this app's own recorder could not start.
-     * That is the only thing that moves the chain on.
+     * One attempt failed, and this is its record. An attempt that fails in more than one place — the
+     * page's stream first, then the app's own recorder inside the same call — is still one attempt,
+     * so this writes the reason down without moving the chain on.
+     */
+    fun noteFailedSameAttempt(reason: String) {
+        note(step.label + " attempt failed: " + reason)
+    }
+
+    /**
+     * An attempt really failed: the page got no stream, or this app's own recorder could not start.
+     * One call per attempt, and it is the only thing that moves the chain on.
      */
     fun onFailedOpen(): Result {
         note(step.label + " failed")
@@ -69,9 +78,12 @@ object MicFallback {
 
     private fun note(line: String) { synchronized(lines) { lines.add(line) } }
 
-    /** What the panel shows at the step that is running. Known facts only. */
+    /**
+     * What the panel shows at the step that is running. Known facts only, and empty at the first step:
+     * once a capture works again the chain is back at the start, and there is nothing left to say.
+     */
     fun message(step: Step): String = when (step) {
-        Step.RELEASE_BEFORE_GRANT -> "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0634 \u0645\u0627\u0633\u0643 \u0627\u0644\u0645\u0627\u064a\u0643"
+        Step.RELEASE_BEFORE_GRANT -> ""
         Step.CLOSE_AND_RETRY -> "\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u0642\u0641\u0648\u0644 \u062c\u0648\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642\u060c \u0628\u0646\u062c\u0631\u0628 \u062a\u0627\u0646\u064a"
         Step.ASK_TO_CLOSE_OTHERS -> "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0642\u0627\u0641\u0644 \u0627\u0644\u0645\u0627\u064a\u0643\u061b \u0627\u0642\u0641\u0644 \u0623\u064a \u062a\u0637\u0628\u064a\u0642 \u062a\u0627\u0646\u064a \u0628\u064a\u0633\u062a\u062e\u062f\u0645\u0647 \u0648\u062c\u0631\u0628 \u062a\u0627\u0646\u064a"
     }

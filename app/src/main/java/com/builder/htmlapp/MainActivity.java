@@ -992,12 +992,12 @@ public class MainActivity extends Activity {
                 try {
                     final int rate = 16000;
                     int min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-                    if (min <= 0) { com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
+                    if (min <= 0) { com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("no buffer size"); return false; }
                     final int bs = Math.max(min, 8192);
                     final android.media.AudioRecord rec = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, bs);
-                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
+                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("recorder did not initialise"); return false; }
                     rec.startRecording();
-                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
+                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("recorder did not start"); return false; }
                     glRec = rec;
                     glRun = true;
                     com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
@@ -1016,7 +1016,7 @@ public class MainActivity extends Activity {
                         try { rec.release(); } catch (Exception ignored) {}
                     }}).start();
                     return true;
-                } catch (Exception e) { glRun = false; com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
+                } catch (Exception e) { glRun = false; com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt(e.getClass().getSimpleName()); return false; }
             }
             @JavascriptInterface public void glMicStop() {
                 if (!isTrustedCaller()) { return; }

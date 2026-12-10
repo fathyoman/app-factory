@@ -64,6 +64,26 @@ class MicFallbackTest {
     }
 
     @Test
+    fun one_attempt_that_fails_twice_in_the_same_call_moves_the_chain_once() {
+        /* The page's stream fails, then the app's own recorder fails inside the same attempt: that is
+           one failed attempt, so it must not skip a step. */
+        assertEquals(MicFallback.Step.CLOSE_AND_RETRY, MicFallback.onFailedOpen().step)
+        MicFallback.noteFailedSameAttempt("recorder did not start")
+        assertEquals("one attempt, one step", MicFallback.Step.CLOSE_AND_RETRY, MicFallback.current())
+        assertTrue("and the second reason is on the record", MicFallback.log().any { it.contains("close-and-retry attempt failed: recorder did not start") })
+        assertEquals("the next attempt is what moves it on", MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.onFailedOpen().step)
+    }
+
+    @Test
+    fun the_message_is_empty_again_after_a_capture_works() {
+        MicFallback.onFailedOpen()
+        MicFallback.onFailedOpen()
+        assertTrue("a message while it is failing", MicFallback.message(MicFallback.current()).isNotEmpty())
+        MicFallback.openedOk()
+        assertEquals("nothing left to say once the microphone works", "", MicFallback.message(MicFallback.current()))
+    }
+
+    @Test
     fun an_open_that_worked_puts_the_chain_back_to_the_first_answer() {
         MicFallback.onFailedOpen()
         MicFallback.onFailedOpen()
