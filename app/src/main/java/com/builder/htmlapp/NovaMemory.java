@@ -49,6 +49,23 @@ public final class NovaMemory {
         return out;
     }
 
+    /**
+     * The bounded prompt block for this phone's memory, or "" when memory is unavailable.
+     * Reads the same encrypted file every time, so a delete or a clear takes effect on the very
+     * next prompt: nothing is cached past the store's own in-memory copy, which those two mutate.
+     */
+    public static synchronized String promptContext(Context ctx) {
+        byte[] key = key(ctx);
+        if (key == null) return "";
+        File f = new File(ctx.getFilesDir(), "nova-memory.enc");
+        if (!loaded) {
+            if (!PersonalMemoryStore.INSTANCE.load(MEM, f, key)) return "";
+            loaded = true;
+        }
+        // 600 chars: the default in PersonalMemory.promptContext, spelled out because Java sees no default.
+        return MEM.promptContext(600);
+    }
+
     private static byte[] key(Context ctx) {
         try {
             KeyStore ks = KeyStore.getInstance("AndroidKeyStore");

@@ -14,6 +14,9 @@ public class BootReceiver extends BroadcastReceiver {
             if (p.getBoolean("morning", false)) {
                 MainActivity.scheduleMorningAlarm(c, p.getInt("morning_min", 450));
             }
-        } catch (Exception ignored) {}
+            // Reminders the page scheduled: the page is not running after a reboot, so the native
+            // side has to put them back from the copy scheduleReminder saved.
+            MainActivity.restoreReminders(c);
+        } catch (Exception e) { android.util.Log.w("Nova", "BootReceiver restore failed: " + e); }
     }
 }

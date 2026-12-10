@@ -326,6 +326,8 @@ public class MainActivity extends Activity {
         };
         w.addJavascriptInterface(novaVoice, "NovaVoice");
         w.addJavascriptInterface(tg, "NovaTg");
+        // Resume the bot after a restart. startPolling() does nothing when no token is saved.
+        tg.startPolling();
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
@@ -958,51 +960,33 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void scheduleNotification(int id, String title, String body, long delayMs) {
                 if (!isTrustedCaller()) { return; }
                 ensureNotificationPermission();
-                try {
-                    Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
-                    i.putExtra("id", id);
-                    i.putExtra("title", title);
-                    i.putExtra("body", body);
-                    android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, id, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
-                    try {
-                        am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pi);
-                    } catch (Exception e) {
-                        am.set(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pi);
-                    }
-                } catch (Exception ignored) {}
+                if (!armReminder(MainActivity.this, id, title, body, false, System.currentTimeMillis() + delayMs)) {
+                    android.util.Log.w("Nova", "scheduleNotification " + id + " could not arm an alarm");
+                }
             }
             @JavascriptInterface public void scheduleReminder(int id, String title, String body, long delayMs, boolean speak) {
                 if (!isTrustedCaller()) { return; }
                 ensureNotificationPermission();
-                try {
-                    Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
-                    i.putExtra("id", id);
-                    i.putExtra("title", title);
-                    i.putExtra("body", body);
-                    i.putExtra("speak", speak);
-                    android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, id, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
-                    try {
-                        am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pi);
-                    } catch (Exception e) {
-                        am.set(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pi);
-                    }
-                } catch (Exception ignored) {}
+                long at = System.currentTimeMillis() + delayMs;
+                if (armReminder(MainActivity.this, id, title, body, speak, at)) {
+                    rememberReminder(MainActivity.this, id, title, body, speak, at);
+                } else {
+                    android.util.Log.w("Nova", "scheduleReminder " + id + " could not arm an alarm");
+                }
             }
             @JavascriptInterface public void scheduleAdhkar(int morningMin, int eveningMin) {
                 if (!isTrustedCaller()) { return; }
                 try {
                     getSharedPreferences("nova", 0).edit().putBoolean("adhkar", true).putInt("adhkar_m", morningMin).putInt("adhkar_e", eveningMin).apply();
                     scheduleAdhkarAlarms(MainActivity.this, morningMin, eveningMin);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { android.util.Log.w("Nova", "scheduleAdhkar failed: " + e); }
             }
             @JavascriptInterface public void scheduleMorning(int minutes) {
                 if (!isTrustedCaller()) { return; }
                 try {
                     getSharedPreferences("nova", 0).edit().putBoolean("morning", true).putInt("morning_min", minutes).apply();
                     scheduleMorningAlarm(MainActivity.this, minutes);
-                } catch (Exception ignored) {}
+                } catch (Exception e) { android.util.Log.w("Nova", "scheduleMorning failed: " + e); }
             }
             @JavascriptInterface public void cancelMorning() {
                 if (!isTrustedCaller()) { return; }
@@ -1011,7 +995,7 @@ public class MainActivity extends Activity {
                     android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
                     Intent mi = new Intent(MainActivity.this, NotificationReceiver.class);
                     am.cancel(android.app.PendingIntent.getBroadcast(MainActivity.this, 7003, mi, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE));
-                } catch (Exception ignored) {}
+                } catch (Exception e) { android.util.Log.w("Nova", "cancelMorning failed: " + e); }
             }
             @JavascriptInterface public String waAccessState() {
                 if (!isTrustedCaller()) { return "no"; }
@@ -1072,14 +1056,16 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void cancelNotification(int id) {
                 if (!isTrustedCaller()) { return; }
-                try {
-                    Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
-                    android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, id, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
-                    am.cancel(pi);
-                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                    nm.cancel(id);
-                } catch (Exception ignored) {}
+                cancelAlarm(id);
+            }
+            @JavascriptInterface public void cancelReminder(int id) {
+                if (!isTrustedCaller()) { return; }
+                cancelAlarm(id);
+            }
+            /** The page's own /memory, as a short prompt block. Empty when memory is unavailable. */
+            @JavascriptInterface public String memoryContext() {
+                if (!isTrustedCaller()) { return ""; }
+                try { return NovaMemory.promptContext(MainActivity.this); } catch (Exception e) { return ""; }
             }
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
@@ -1525,6 +1511,72 @@ public class MainActivity extends Activity {
         }
         if (!done[0] || failed[0]) { throw new Exception("playback"); }
     }
+    /* ===== reminders the page scheduled, kept so a reboot does not lose them ===== */
+    private static final String REM_PREFS = "nova_reminders";
+
+    private static String remKey(int id) { return "r_" + id; }
+
+    static void rememberReminder(android.content.Context c, int id, String title, String body, boolean speak, long at) {
+        try {
+            c.getSharedPreferences(REM_PREFS, 0).edit()
+                .putString(remKey(id), at + "|" + (speak ? 1 : 0) + "|" + (title == null ? "" : title) + "|" + (body == null ? "" : body))
+                .apply();
+        } catch (Exception e) { android.util.Log.w("Nova", "rememberReminder: " + e); }
+    }
+
+    static void forgetReminder(android.content.Context c, int id) {
+        try { c.getSharedPreferences(REM_PREFS, 0).edit().remove(remKey(id)).apply(); }
+        catch (Exception e) { android.util.Log.w("Nova", "forgetReminder: " + e); }
+    }
+
+    /** Arms one reminder. Falls back to an inexact alarm and says so in the log. */
+    static boolean armReminder(android.content.Context c, int id, String title, String body, boolean speak, long atMs) {
+        try {
+            Intent i = new Intent(c, NotificationReceiver.class);
+            i.putExtra("id", id);
+            i.putExtra("title", title);
+            i.putExtra("body", body);
+            i.putExtra("speak", speak);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, i,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            if (am == null) { return false; }
+            try {
+                am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pi);
+            } catch (Exception e) {
+                android.util.Log.w("Nova", "exact alarm refused for " + id + ", falling back to an inexact alarm: " + e);
+                am.set(android.app.AlarmManager.RTC_WAKEUP, atMs, pi);
+            }
+            return true;
+        } catch (Exception e) {
+            android.util.Log.w("Nova", "armReminder " + id + " failed: " + e);
+            return false;
+        }
+    }
+
+    /** Called from BootReceiver: re-arms every reminder still in the future, drops the ones that passed. */
+    public static void restoreReminders(android.content.Context c) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences(REM_PREFS, 0);
+            long now = System.currentTimeMillis();
+            int restored = 0;
+            for (java.util.Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+                String v = String.valueOf(e.getValue());
+                String[] f = v.split("\\|", 4);
+                if (f.length < 4 || !e.getKey().startsWith("r_")) { sp.edit().remove(e.getKey()).apply(); continue; }
+                long at;
+                try { at = Long.parseLong(f[0]); } catch (Exception bad) { sp.edit().remove(e.getKey()).apply(); continue; }
+                if (at <= now) { sp.edit().remove(e.getKey()).apply(); continue; }
+                int id;
+                try { id = Integer.parseInt(e.getKey().substring(2)); } catch (Exception bad) { continue; }
+                if (armReminder(c, id, f[2], f[3], "1".equals(f[1]), at)) { restored++; }
+            }
+            android.util.Log.i("Nova", "reminders restored after boot: " + restored);
+        } catch (Exception e) {
+            android.util.Log.w("Nova", "restoreReminders failed: " + e);
+        }
+    }
+
     public static void scheduleAdhkarAlarms(android.content.Context c, int morningMin, int eveningMin) {
         scheduleAdhkarOne(c, 7001, morningMin, "adhkar_m", "\u0623\u0630\u0643\u0627\u0631 \u0627\u0644\u0635\u0628\u0627\u062d");
         scheduleAdhkarOne(c, 7002, eveningMin, "adhkar_e", "\u0623\u0630\u0643\u0627\u0631 \u0627\u0644\u0645\u0633\u0627\u0621");
@@ -1586,6 +1638,19 @@ public class MainActivity extends Activity {
             }});
         }
     }
+    /** Cancels one alarm, its notification, and any saved reminder behind it. */
+    private void cancelAlarm(int id) {
+        try {
+            Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, id, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+            if (am != null) { am.cancel(pi); }
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) { nm.cancel(id); }
+            forgetReminder(MainActivity.this, id);
+        } catch (Exception e) { android.util.Log.w("Nova", "cancelAlarm " + id + " failed: " + e); }
+    }
+
     private boolean isLocalPage() {
         String u = currentUrl;
         return u != null && u.startsWith("file:///android_asset/");
