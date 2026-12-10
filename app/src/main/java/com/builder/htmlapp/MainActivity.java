@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
         NovaTelegram tg = NovaTelegram.get(MainActivity.this);
         tg.attach(w);
         final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
-        w.addJavascriptInterface(new Object() {
+        final Object novaVoice = new Object() {
             @JavascriptInterface public String asrStatus() {
                 if (!isTrustedCaller()) { return "{}"; }
                 return abr.statusJson();
@@ -312,7 +312,8 @@ public class MainActivity extends Activity {
                     w.post(new Runnable() { public void run() { w.evaluateJavascript(payload, null); }});
                 }}, "asr-stop").start();
             }
-        }, "NovaVoice");
+        };
+        w.addJavascriptInterface(novaVoice, "NovaVoice");
         w.addJavascriptInterface(tg, "NovaTg");
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
