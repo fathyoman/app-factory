@@ -73,6 +73,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             out.put("percent", install.percent)
             out.put("haveBytes", install.haveBytes)
             out.put("reason", install.reason)
+            out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
             out.put("lastError", mgr.lastError ?: "")
@@ -99,19 +100,34 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
         false
     }
 
-    /** The one tap. Downloads the pinned file, resuming a part file when there is one. */
+    /**
+     * The one tap. Downloads the pinned file, resuming a part file when there is one.
+     *
+     * The thread body is guarded: anything thrown before the installer starts used to kill the thread
+     * silently, which looked on the phone like a button that does nothing. Now the reason is stored
+     * where the state line reads it and the page is told, so a failure always has words.
+     */
     @JavascriptInterface
     fun download() {
         Thread {
-            val pin = GgufBrain.chosen(app)
-            val installer = GgufBrainInstall(app, pin)
-            installer.download(
-                onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
-                onDone = { state ->
-                    val ok = state.ready
-                    post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
-                }
-            )
+            try {
+                val pin = GgufBrain.chosen(app)
+                val installer = GgufBrainInstall(app, pin)
+                installer.download(
+                    onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
+                    onDone = { state ->
+                        val ok = state.ready
+                        post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
+                    }
+                )
+                return@Thread
+            } catch (t: Throwable) {
+                val why = "فشل قبل التنزيل: " + t.javaClass.simpleName + (t.message?.let { ": " + it } ?: "")
+                try {
+                    GgufBrain.prefs(app).edit().putBoolean("downloading", false).putString("error", why).apply()
+                } catch (_: Throwable) {}
+                post("window.__onBrainDone&&window.__onBrainDone(false,${jsQuote(why)})")
+            }
         }.start()
     }
 

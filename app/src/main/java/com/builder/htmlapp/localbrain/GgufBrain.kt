@@ -80,6 +80,19 @@ object GgufBrain {
  */
 class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
 
+    companion object {
+        /**
+         * Which hosts a redirect may land on. The download starts on the pinned host, but Hugging Face
+         * answers /resolve/ with a 302 to its own CDN (us.aws.cdn.hf.co), so a single-host check kills
+         * the download on the first hop with nothing written. This is the rule the older model path
+         * already used ([com.builder.htmlapp.engine.HttpModelOpener.hostAllowed]): https, and only
+         * Hugging Face's own domains. The starting URL is still pinned, and the bytes are still
+         * verified against the pinned size and sha256 before they become the model.
+         */
+        fun hostAllowedForRedirect(host: String?): Boolean =
+            com.builder.htmlapp.engine.HttpModelOpener.hostAllowed(host ?: "")
+    }
+
     fun target(): File = GgufBrain.modelFile(ctx, pin)
 
     fun part(): File = File(target().parentFile, pin.file + ".part")
@@ -181,12 +194,20 @@ class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
         p.edit().remove("error").apply()
     }
 
+    /**
+     * The download starts on the pinned host, but Hugging Face answers with a 302 to its own CDN
+     * (us.aws.cdn.hf.co), so the redirect target has to be allowed or the download dies on the first
+     * hop with nothing written. This is the same rule the older model path already used
+     * ([com.builder.htmlapp.engine.HttpModelOpener.hostAllowed]): https, and only Hugging Face's own
+     * domains. The starting URL is still pinned by [ModelDownloader] and the bytes are still verified
+     * against the pinned size and sha256 before they become the model.
+     */
     /** HTTPS only, pinned host only, Range honoured so a dropped download resumes instead of restarting. */
     private fun openRange(url: String, from: Long): InputStream {
         var current = url
         for (hop in 0..5) {
             val u = URL(current)
-            if (u.protocol != "https" || u.host != BrainPins.HOST) throw java.io.IOException("host not allowed")
+            if (u.protocol != "https" || !hostAllowedForRedirect(u.host)) throw java.io.IOException("host not allowed")
             val c = u.openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.connectTimeout = 20_000

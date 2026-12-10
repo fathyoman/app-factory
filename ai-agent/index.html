@@ -266,6 +266,8 @@ html[data-nv-theme] #drawer div[style*="border-bottom"]{border-bottom-color:var(
 html[data-nv-theme] .dayItem{color:var(--nv-text);border-radius:var(--nv-radius-sm)}
 html[data-nv-theme] #memPage{background:var(--nv-bg)}
 html[data-nv-theme] #settings{background:var(--nv-bg)!important}
+/* The save bar is pinned over the bottom of the scroll area; keep content clear of it. */
+#settings .sbody{padding-bottom:104px!important}
 html[data-nv-theme] #settings .sbar{background:var(--nv-bg)}
 html[data-nv-theme] #settings .sbar b{color:var(--nv-text);font-family:var(--nv-title)}
 html[data-nv-theme] #settings .back{color:var(--nv-bar-text)!important;background:none!important}
@@ -626,13 +628,20 @@ function saveSettings(){
 }
 localStorage.getItem('aiBrainTier');
 /* ===== دماغ نوفا: الموديل اللي على الموبايل نفسه ===== */
-var dbgBrain='',dbgFacts='';
+var dbgBrain='',dbgFacts='',brainLast=null;
+function brainFitNow(){var j=brainLast;if(!j||!j.tiers){return null;}for(var i=0;i<j.tiers.length;i++){if(j.tiers[i].ramFits&&j.tiers[i].diskFits){return j.tiers[i];}}return null;}
 function brainB(){try{return window.NovaBrain||null}catch(e){return null}}
 function brainTierRow(t,sel){
   var on=t.tier===sel;
   var chip=t.ramFits?'<span class="bdg ok">ينفع</span>':'<span class="bdg wr">رام مش كفاية</span>';
   var disk=t.diskFits?'<span class="bdg ok">مساحة كفاية</span>':'<span class="bdg wr">مساحة مش كفاية</span>';
-  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
+  var fit='';
+  if(!t.ramFits){
+    fit=' · الرام الفاضية دلوقتي مش كفاية للحجم ده';
+    var alt=brainFitNow();
+    if(alt&&alt.tier!==t.tier){fit+=' · اللي ينفع دلوقتي: '+alt.label;}
+  }
+  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 function brainPick(t){localStorage.setItem('aiBrainTier',t);var b=brainB();if(b&&b.setTier){try{b.setTier(t);}catch(e){}}setTimeout(brainRefresh,250);}
 function brainRefresh(){
@@ -641,10 +650,20 @@ function brainRefresh(){
   var sum=document.getElementById('brainSum'),st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn'),del=document.getElementById('brainDelBtn'),sel=document.getElementById('brainTier');
   var ready=!!j.ready;
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
+  brainLast=j;
   if(box&&j.tiers){box.innerHTML=j.tiers.map(function(t){return brainTierRow(t,j.tier);}).join('');}
-  if(note){note.textContent='فاضل عندك دلوقتي '+(j.availRamMb||0)+' ميجا رام و'+(j.freeDiskMb||0)+' ميجا مساحة. التلقائي بياخد أقوى حجم ينفع على الموبايل دلوقتي.';}
+  if(note){
+    var nt='فاضل عندك دلوقتي '+(j.availRamMb||0)+' ميجا رام و'+(j.freeDiskMb||0)+' ميجا مساحة. التلقائي بياخد أقوى حجم ينفع على الموبايل دلوقتي.';
+    if(!j.ramFits){
+      var fitNow=brainFitNow();
+      nt+='\nالحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية ومش كفاية دلوقتي. ';
+      nt+=fitNow?('اللي ينفع دلوقتي: «'+fitNow.label+'» — محتاج '+fitNow.ramLabel+' رام فاضية. دوس عليه فوق.'):'مفيش حجم ينفع بالرام الفاضية دلوقتي. اقفل شوية تطبيقات وجرّب تاني.';
+    }
+    note.style.whiteSpace='pre-line';
+    note.textContent=nt;
+  }
   if(sum){sum.textContent=(j.tierModel||'')+' · '+(j.sizeLabel||'')+(ready?' · جاهز على الموبايل':' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}st.textContent=L.join('\n');}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
   if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
   if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
   if(del){del.style.display=ready?'inline-block':'none';}
