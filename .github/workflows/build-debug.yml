@@ -49,6 +49,15 @@ jobs:
           rc=$?
           echo "llama build exit $rc" >> "$GITHUB_STEP_SUMMARY"
           ls -l app/src/main/jniLibs/*/libnova_llama.so >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          # The APK must not ship without the on-device model library. This used to fail soft,
+          # and every build since then had a model that could never load.
+          if [ "$rc" -ne 0 ]; then echo "::error::llama native build failed (exit $rc)"; exit "$rc"; fi
+          for abi in arm64-v8a x86_64; do
+            if [ ! -f "app/src/main/jniLibs/$abi/libnova_llama.so" ]; then
+              echo "::error::missing app/src/main/jniLibs/$abi/libnova_llama.so - refusing to build an APK with no model engine"
+              exit 1
+            fi
+          done
       - name: Build debug APK (no signing secrets needed)
         id: build
         run: |
@@ -63,6 +72,27 @@ jobs:
           grep -E "tests? (completed|failed)|BUILD (SUCCESSFUL|FAILED)" /tmp/build.log | tail -5 >> "$GITHUB_STEP_SUMMARY" || true
           grep -E " FAILED$|AssertionError|AssertionFailedError" /tmp/build.log | head -20 >> "$GITHUB_STEP_SUMMARY" || true
           exit $code
+      - name: Check the APK really carries the model engine
+        run: |
+          set -e
+          apk=$(ls -1 app/build/outputs/apk/debug/*.apk | head -1)
+          echo "apk: $apk" >> "$GITHUB_STEP_SUMMARY"
+          unzip -l "$apk" | grep -E "lib/.*/libnova_llama\.so" | tee -a "$GITHUB_STEP_SUMMARY"
+          for abi in arm64-v8a x86_64; do
+            unzip -l "$apk" | grep -q "lib/$abi/libnova_llama.so" || { echo "::error::$apk has no lib/$abi/libnova_llama.so"; exit 1; }
+          done
+          # The pairing library is reached reflectively, so assert the class descriptors themselves,
+          # not a substring that a string constant could satisfy.
+          for cls in "Lio/github/muntashirakon/crypto/spake2/Spake2Context;" "Lio/github/muntashirakon/crypto/spake2/Spake2Role;"; do
+            n=$(unzip -p "$apk" 'classes*.dex' | strings | grep -c -- "$cls" || true)
+            echo "$cls in dex: $n" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$n" -eq 0 ]; then echo "::error::$apk has no $cls in its dex"; exit 1; fi
+          done
+          # Android 15 devices with 16 KB pages refuse a .so whose LOAD segments are not 16 KB aligned.
+          tmp=$(mktemp -d); unzip -o -q "$apk" "lib/arm64-v8a/libnova_llama.so" -d "$tmp"
+          align=$(llvm-readelf -l "$tmp/lib/arm64-v8a/libnova_llama.so" | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')
+          echo "LOAD align: $align" >> "$GITHUB_STEP_SUMMARY"
+          echo "$align" | grep -q "0x4000" || { echo "::error::libnova_llama.so is not 16 KB aligned (LOAD align: $align)"; exit 1; }
       # Storage: artifacts only on manual runs, 1 day retention.
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'

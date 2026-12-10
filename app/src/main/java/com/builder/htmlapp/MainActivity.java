@@ -1215,6 +1215,37 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "no"; }
                 return WaListener.connected() ? "on" : "off";
             }
+            /* Which native libraries actually shipped in this APK, and what the linker said if one refused.
+               "not in the APK" and "in the APK but refused" must never read the same in the panel. */
+            @JavascriptInterface public String nativeLibInfo() {
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    org.json.JSONArray abis = new org.json.JSONArray();
+                    String[] sa = android.os.Build.SUPPORTED_ABIS;
+                    if (sa != null) { for (int i = 0; i < sa.length; i++) { abis.put(sa[i]); } }
+                    o.put("abis", abis);
+                    String dir = null;
+                    try { dir = getApplicationInfo().nativeLibraryDir; } catch (Throwable t) { dir = null; }
+                    o.put("dir", dir == null ? "" : dir);
+                    org.json.JSONArray libs = new org.json.JSONArray();
+                    boolean hasLlama = false;
+                    java.io.File d = dir == null ? null : new java.io.File(dir);
+                    if (d != null && d.isDirectory()) {
+                        String[] names = d.list();
+                        if (names != null) {
+                            for (int i = 0; i < names.length; i++) {
+                                libs.put(names[i]);
+                                if ("libnova_llama.so".equals(names[i])) { hasLlama = true; }
+                            }
+                        }
+                    }
+                    o.put("libs", libs);
+                    o.put("hasLlama", hasLlama);
+                    o.put("loadError", com.builder.htmlapp.engine.NativeLoad.lastError);
+                    return o.toString();
+                } catch (Throwable t) { return "{\"error\":\"" + t + "\"}"; }
+            }
+
             @JavascriptInterface public void openNotificationAccess() {
                 if (!isTrustedCaller()) { return; }
                 runOnUiThread(new Runnable() { public void run() {

@@ -153,6 +153,18 @@ jobs:
             echo "FATAL: built APK package is $ACTUAL, expected com.fathyoman.aiagent (set allow_other_package=true for one-off builds)"
             exit 1
           fi
+      - name: Check the APK carries the Spake2 pairing classes
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/signed.apk"
+          CTX=$(unzip -p "$APK" 'classes*.dex' | strings | grep -c -F 'Lio/github/muntashirakon/crypto/spake2/Spake2Context;' || true)
+          ROLE=$(unzip -p "$APK" 'classes*.dex' | strings | grep -c -F 'Lio/github/muntashirakon/crypto/spake2/Spake2Role;' || true)
+          echo "Spake2Context descriptor count: $CTX" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Spake2Role descriptor count: $ROLE" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$CTX" -eq 0 ] || [ "$ROLE" -eq 0 ]; then
+            echo "FATAL: the Spake2 pairing classes are missing from the APK dex (Spake2Context=$CTX, Spake2Role=$ROLE); libadb reaches them reflectively, so wireless pairing would throw NoClassDefFoundError on the phone"
+            exit 1
+          fi
       - name: Sign and verify AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

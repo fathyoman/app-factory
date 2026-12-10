@@ -4,6 +4,11 @@ import android.util.Log
 import java.io.File
 
 /** CPU-only llama.cpp (MIT) adapter. Verify model bytes before creating a native engine. */
+/** Why the native library refused to load, in the linker's own words. Empty when it loaded. */
+object NativeLoad {
+    @Volatile var lastError: String = ""
+}
+
 class JniLlamaEngine internal constructor(
     private val modelFile: File,
     private val nCtx: Int,
@@ -55,11 +60,11 @@ class JniLlamaEngine internal constructor(
             loaded = try {
                 System.loadLibrary("nova_llama")
                 true
-            } catch (_: UnsatisfiedLinkError) {
-                Log.i("NOVA_LLAMA", "native lib not loaded")
-                false
-            } catch (_: SecurityException) {
-                Log.i("NOVA_LLAMA", "native lib unavailable")
+            } catch (t: Throwable) {
+                /* Keep what the linker actually said. Swallowing it made a missing library and a
+                   refused one look identical, and cost us days of guessing. */
+                NativeLoad.lastError = t.toString()
+                Log.i("NOVA_LLAMA", "native lib not loaded: " + NativeLoad.lastError)
                 false
             }
             return loaded

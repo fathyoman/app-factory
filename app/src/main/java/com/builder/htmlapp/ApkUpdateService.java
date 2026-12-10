@@ -183,7 +183,8 @@ public class ApkUpdateService extends Service {
             PackageInfo me = pm.getPackageInfo(getPackageName(), 0);
             myVc = Build.VERSION.SDK_INT >= 28 ? (int) me.getLongVersionCode() : me.versionCode;
         } catch (Throwable t) { myVc = 0; }
-        if (newVc <= myVc) { fail("النسخة دي (" + newVc + ") مش أحدث من اللي عندك (" + myVc + ")"); return; }
+        if (newVc < myVc) { fail("النسخة اللي نزّلتها أقدم من اللي عندك (" + newVc + " أصغر من " + myVc + ")، فمش هينفع تركّبها فوقها"); return; }
+        if (newVc == myVc) { fail("إنت على أحدث نسخة (" + myVc + "). مفيش بيلد أحدث على main دلوقتي."); return; }
 
         progress(100, "بفتح شاشة التثبيت");
         String safe = (name == null || name.length() == 0) ? "app.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");

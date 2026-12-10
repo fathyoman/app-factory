@@ -42,14 +42,17 @@ class SufiRecallTest {
     }
 
     /**
-     * النجمة لازم تكون برة علامة التنصيص: "صبر"* بتبحث بالسابقة، أما "صبر*" فبتتقرأ كلمة واحدة
-     * فيها نجمة فما بتلاقي حاجة. ده كان في الكود قبل كده وبيسقّط نص النتايج من غير ما يبان.
+     * مفيش نجمة خالص، ومفيش صورة مكسورة زي "صبر*". النجمة كانت بتوسّع كل جذر لمدى كلمات في
+     * FTS5، ولما اتشالت على ٥٤ سؤال من كتب فتحي الاستعلام بقى أسرع (الوسيط ٢.١←١.١ مللي،
+     * وأطول سؤال ٥٧←١٧ مللي) والدقة زي ما هي. القياس في docs/MEASURED-DATA-PATH.md.
      */
-    @Test fun stemPrefixIsARealPrefixQuery() {
+    @Test fun stemIsAskedWithoutAWildcard() {
         val q = NawahSufiIndex.termExpr("الصبر")
-        assertTrue(q, q.contains("\"صبر\"*"))
-        assertFalse(q, q.contains("\"صبر*\""))
+        assertFalse(q, q.contains("*"))
+        assertTrue(q, q.contains("stem_norm : \"صبر\""))
+        assertTrue(q, q.contains("body_norm : \"الصبر\""))
     }
+
 
     @Test fun shortAndStopWordsAreAskedInBodyAndHeadingOnly() {
         val q = NawahSufiIndex.termExpr("في")

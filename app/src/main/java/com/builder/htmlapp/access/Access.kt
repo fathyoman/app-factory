@@ -82,8 +82,11 @@ internal object Access {
                 "اتربط"
             } else "الربط فشل. اتأكد إن الكود لسه ظاهر على الشاشة."
         } catch (t: Throwable) {
+            /* The whole chain, not just the top class. A NoClassDefFoundError while the class is in the
+               dex is usually a static initializer that threw first, and the Caused by names what is
+               really missing. */
             lastPairWhy = "port " + port + " · " + t.javaClass.simpleName + ": " + (t.message ?: "")
-            Audit.log(ctx, "pair-failed", lastPairWhy)
+            Audit.log(ctx, "pair-failed", lastPairWhy + "\n" + android.util.Log.getStackTraceString(t))
             "الربط فشل: " + (t.message ?: t.javaClass.simpleName)
         }
     }

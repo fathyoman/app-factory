@@ -2,7 +2,7 @@
 #!/usr/bin/env bash
 # Nova emulator smoke test (v6): install, launch, then actually use the app and screenshot each step.
 mkdir -p shots
-PKG=com.fathyoman.appfactory
+PKG=com.fathyoman.aiagent   # build-debug.yml installs this package, not the factory one
 ACT="$PKG/com.builder.htmlapp.MainActivity"
 APK=app/build/outputs/apk/debug/app-debug.apk
 shot() {
@@ -129,4 +129,21 @@ adb shell dumpsys activity top > shots/activity-top.txt 2>&1 || true
 adb logcat -d > shots/logcat.txt 2>&1 || true
 echo "stage=done" >> shots/run-info.txt
 ls -l shots > shots/listing.txt 2>&1
+
+# A run that found a red test is not a pass. Every artifact is checked for an explicit failure
+# marker, and the script exits non-zero so the workflow and the reader both see it.
+RED=0
+for f in shots/*.txt; do
+  [ -f "$f" ] || continue
+  if grep -qE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f"; then
+    echo "RED in $f:"
+    grep -nE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f" | head -5
+    RED=1
+  fi
+done
+if [ "$RED" -ne 0 ]; then
+  echo "stage=red" >> shots/run-info.txt
+  exit 1
+fi
+echo "stage=green" >> shots/run-info.txt
 exit 0

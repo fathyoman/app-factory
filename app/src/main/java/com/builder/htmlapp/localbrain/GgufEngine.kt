@@ -48,7 +48,8 @@ class GgufEngine(
         val e = create(file, nCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
         if (!e.isAvailable()) {
             backendInUse = "none"
-            throw IllegalStateException("llama native lib not loaded (libnova_llama.so)")
+            val why = com.builder.htmlapp.engine.NativeLoad.lastError
+            throw IllegalStateException("llama native lib not loaded (libnova_llama.so)" + (if (why.isNotEmpty()) ": " + why else " (the library is not in the APK)"))
         }
         engine = e
         backendInUse = "cpu/llama.cpp"

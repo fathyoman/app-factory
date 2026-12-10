@@ -1214,10 +1214,39 @@ async function nvUpFind(H){
   /* رقم النسخة اللي بيتعرض = نفس الـ versionCode المخبوز جوه الـ APK (run_number + NV_VC_OFFSET، والأصل في gradle.properties) */
   return {art:best.art,runId:String(best.rid),num:best.num,vc:(best.num||0)+NV_VC_OFFSET,url:best.url};
 }
-async function nvUpCheck0(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}nvUpMsg('بشيك على آخر نسخة Nova...');
- try{var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};var f=await nvUpFind(H);var seen=localStorage.getItem('aiBuildSeen')||'';var d=new Date(f.art.created_at).toLocaleString('ar-EG');window.__upUrl=f.url;window.__upId=f.runId;
-  nvUpMsg((f.runId===seen?'دي نفس آخر نسخة نزّلتها. ':'في نسخة جديدة. ')+'آخر نسخة Nova: نسخة '+f.vc+' (بيلد '+f.num+'، '+d+'). اضغط "حمّل وثبّت مباشرة".');
- }catch(e){nvUpMsg('فشل التشيك: '+((e&&e.message)||e));}}
+/* حالة التحديث دايمًا بجملة واحدة صادقة: إنت على الأحدث / فيه أحدث / بننزّل. مفيش كلام يقرا كأنه فشل وهو مش فشل. */
+async function nvUpCheck0(){
+ var t=localStorage.getItem('aiGhTok');
+ if(!t){nvUpMsg('محتاج توكن GitHub بصلاحية Actions read عشان أشوف آخر بيلد. الصقه فوق واضغط حفظ.');return;}
+ nvUpMsg('بشيك على آخر نسخة Nova...');
+ try{
+  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
+  var f=await nvUpFind(H);
+  window.__upUrl=f.url;
+  var my=VC||0, d=new Date(f.art.created_at).toLocaleString('ar-EG');
+  if(my&&f.vc>my){nvUpMsg('فيه نسخة أحدث ('+f.vc+') على main، وإنت على '+my+'. اضغط "حمّل وثبّت مباشرة".');}
+  else if(my&&f.vc===my){nvUpMsg('إنت على أحدث نسخة ('+my+'). مفيش بيلد أحدث على main دلوقتي.');}
+  else{nvUpMsg('آخر بيلد على main نسخته '+f.vc+' (بيلد '+f.num+'، '+d+')'+(my?' وإنت على '+my:'')+'. اضغط "حمّل وثبّت مباشرة".');}
+ }catch(e){nvUpMsg('مش قادر أشوف آخر نسخة: '+((e&&e.message)||e));}
+}
+/* فحص صامت عند الفتح. لو على main فيه بيلد أحدث من اللي راكبه، ينبّهه مرة واحدة لكل نسخة، من غير ما يفتح الإعدادات. */
+var nvUpQuietBusy=false;
+async function nvUpQuiet(){
+ if(nvUpQuietBusy){return;}
+ var t=localStorage.getItem('aiGhTok'); if(!t){return;}
+ nvUpQuietBusy=true;
+ try{
+  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
+  var f=await nvUpFind(H);
+  var my=VC||0;
+  if(!(my&&f.vc>my)){return;}
+  if(localStorage.getItem('nvNotifiedVc')===String(f.vc)){return;}
+  localStorage.setItem('nvNotifiedVc',String(f.vc));
+  var body='فيه بيلد أحدث ('+f.vc+') على main، وإنت على '+my+'. افتح الإعدادات ← التحديث.';
+  if(window.Android&&typeof Android.notify==='function'){Android.notify('نسخة جديدة من Nova',body);}
+ }catch(e){}finally{nvUpQuietBusy=false;}
+}
+setTimeout(function(){try{nvUpQuiet();}catch(e){}},8000);
 async function nvUnzipFirst(ab){var dv=new DataView(ab),u8=new Uint8Array(ab),e=-1;for(var i=ab.byteLength-22;i>=Math.max(0,ab.byteLength-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}if(e<0){throw new Error('الملف مش zip');}
  var cd=dv.getUint32(e+16,true);if(dv.getUint32(cd,true)!==0x02014b50){throw new Error('zip تالف');}
  var method=dv.getUint16(cd+10,true),csize=dv.getUint32(cd+20,true),usize=dv.getUint32(cd+24,true),nl=dv.getUint16(cd+28,true),loff=dv.getUint32(cd+42,true);var name=new TextDecoder().decode(u8.subarray(cd+46,cd+46+nl));
@@ -1232,7 +1261,12 @@ async function nvUpInstall(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMs
   if(Android.updateApkNative){
    window.__upProgress=function(p,st){nvUpMsg(st+' ('+p+'%)');};
    window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.runId);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
-   window.__upError=function(m){nvUpMsg('وقف التنزيل: '+m);};
+   window.__upError=function(m){
+     m=String(m==null?'':m);
+     /* Not a failure: the APK on main is the same version already installed. */
+     if(m.indexOf('إنت على أحدث نسخة')===0||m.indexOf('على أحدث نسخة')>=0){nvUpMsg(m);return;}
+     nvUpMsg('وقف التنزيل: '+m);
+   };
    stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا) في الخلفية...');
    if(Android.updateApkNative('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',t,'Nova-'+f.vc+'.apk')){return;}
   }
@@ -1265,7 +1299,7 @@ async function nvOtaShow(){
  var VC=window.__nvVC||0;
  if(String(info.id)===localStorage.getItem('nvOtaArt')){nvOtaMsg(nvOtaInfo()+'التحديث الصغير ده متنزّل عندك بالفعل.');btn('طبّق دلوقتي',nvOtaApply);return;}
  if(VC&&info.min>VC){nvOtaMsg('التحديث الصغير مش مناسب: فيه تغييرات في الجزء الأصلي من التطبيق (محتاج بيلد '+info.min+' وإنت على '+VC+'). لازم تنزّل النسخة بالكاملة.');return;}
- if(VC&&info.base<VC){nvOtaMsg('التحديث الصغير أقدم من النسخة المثبّتة عندك ومش هينفع. نزّل النسخة بالكاملة لو عايز آخر حاجة.');return;}
+ if(VC&&info.base<VC){nvOtaMsg('التحديث الصغير ده اتبنى على نسخة أقدم من اللي عندك ('+info.base+' < '+VC+')، فمش هينفع. اللي عندك أحدث منه أصلاً.');return;}
  btn('تنزيل التحديث فقط',function(){nvOtaDownload(info);});
  nvOtaMsg(nvOtaInfo()+'في تحديث صغير للواجهة رقم '+info.ver+' (حوالي '+Math.max(1,Math.round(info.size/1024))+' كيلو) بدل النسخة الكاملة.');}
 async function nvOtaDownload(info){
@@ -5791,9 +5825,20 @@ var DGMETA=[
  {id:'modelFile',t:'الموديل',          x:240, y:154, s:'ملف الموديل',dep:['downloader'],                meaning:'ملف الموديل مش موجود أو ناقص.',                                  act:'دوس تنزيل الموديل واستنى لحد ما يخلص.'},
  {id:'booksPack',t:'باك الكتب',        x:340, y:154, s:'باك الكتب',dep:['storage'],                     meaning:'باك الكتب مش سليم، فمفيش كتب تتقرا.',                            act:'امسح بيانات التطبيق ونزّل الباك تاني.'},
  {id:'modelEngine',t:'تحميل الموديل',  x:140, y:218, s:'المحرك',   dep:['modelFile'],                   meaning:'الملف نازل كامل بس المحرك مش بيشتغل.',                           act:'اقفل التطبيق وافتحه، ولو لسه: نزّل الموديل تاني.'},
- {id:'bookIndex',t:'الكتب',            x:240, y:218, s:'الكتب',    dep:['booksPack','modelEngine'],     meaning:'البحث في الكتب مش بيرجع حاجة.',                                  act:'دوس على مكتبة الكتب ودوّر كلمة، ولو لسه فاضي ابعت التقرير.'},
+ {id:'bookIndex',t:'الكتب — الاسترجاع',x:240, y:218, s:'الكتب',   dep:['booksPack'],     meaning:'البحث في الكتب مش بيرجع حاجة.',                                  act:'دوس على مكتبة الكتب ودوّر كلمة، ولو لسه فاضي ابعت التقرير.'},
  {id:'tts',      t:'صوت بدون نت',      x:340, y:218, s:'صوت',      dep:['modelFile'],                   meaning:'الصوت بيطلع ساكت.',                                              act:'دوس تنزيل الصوت تاني، وابعت العينة الصامتة مع التقرير.'}
 ];
+/* What each test can prove, so a harness run can never dress a shim as a pass:
+   real  - the code path runs off the phone and the result means the same thing there
+   phone - only the phone can answer it; off the phone it is honestly refused
+   shim  - it only checks that a bridge exists, which the harness itself provides: meaningless there */
+var DGPROV={
+ 'الميك':'phone','لايف':'phone','صوت بدون نت':'phone','الكتب — الاسترجاع':'real','الكتب — الإجابة':'phone','باك الكتب':'phone',
+ 'الموديل':'phone','تحميل الموديل':'phone','التنزيل':'phone','الصلاحيات':'phone','الإقران':'phone',
+ 'الصلاحيات العالية':'phone','التفريغ':'phone','صوت نيتف':'phone',
+ 'الذاكرة':'real','التخزين':'real','الإعدادات':'real','المهارات':'real','وضع بدون نت':'real',
+ 'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real'
+};
 var DGRES={};
 function dgMeta(name){for(var i=0;i<DGMETA.length;i++){if(DGMETA[i].t===name){return DGMETA[i];}}return null;}
 function dgMetaById(id){for(var i=0;i<DGMETA.length;i++){if(DGMETA[i].id===id){return DGMETA[i];}}return null;}
@@ -5899,8 +5944,11 @@ function dgRoot(){
 /* Nova says it, in one sentence a person can act on, instead of a list of names. */
 function dgSay(passes,failCount){
   var root=dgRoot(),line;
-  var badProbe=[];
-  for(var pi=0;pi<DGPROBE.length;pi++){if(!DGPROBE[pi].ok){badProbe.push(DGPROBE[pi]);}}
+  var badProbe=[],cantProbe=0;
+  for(var pi=0;pi<DGPROBE.length;pi++){
+    if(DGPROBE[pi].ok){continue;}
+    if(DGPROBE[pi].grade==='cannot'){cantProbe++;}else{badProbe.push(DGPROBE[pi]);}
+  }
   var badSkill=[];
   for(var si=0;si<DGSKILLRES.length;si++){if(DGSKILLRES[si].grade==='wrong'){badSkill.push(DGSKILLRES[si]);}}
   if(!root&&!badProbe.length&&badSkill.length){
@@ -5923,6 +5971,7 @@ function dgSay(passes,failCount){
     line='المشكلة في '+root.t+'. '+root.meaning+' '+root.act+(blocked.length?(' وده اللي مانع '+blocked.join(' و')+'.'):'');
     if(failCount>1&&!blocked.length){line+=' وفي '+failCount+' اختبار واقفين، والتقرير تحت بيقول كل واحد فيهم.';}
     if(badProbe.length){line+=' والتجربة الحية كمان غلطت في '+badProbe.length+' سؤال.';}
+    if(cantProbe){line+=' و'+cantProbe+' سؤال من التجربة ماتقدرش تحكم عليه.';}
     if(badSkill.length){line+=' وكمان '+badSkill.length+' مهارة مش شغالة.';}
   }
   try{addMsg('bot',line);}catch(e){}
@@ -5942,7 +5991,7 @@ function dgReportText(){
   for(var i=0;i<DGMETA.length;i++){
     var m=DGMETA[i],r=DGRES[m.t];
     if(!r){continue;}
-    h.push((r.ok?'PASS ':'FAIL ')+m.t+' :: '+(r.ms||0)+'ms :: '+r.why+(r.ok?'':(' >> '+m.act)));
+    h.push((r.ok?'PASS ':r.grey?'GREY':'FAIL ')+m.t+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(r.ok?'':(' >> '+m.act)));
   }
   if(DGSKILLRES.length){
     h.push('--- skills ('+DGSKILLRES.length+') ---');
@@ -6100,9 +6149,18 @@ function dgFixFor(name){
   }
   return {label:label,run:f.run};
 }
+var DGREPAIRED={};
 async function dgRepair(name){
   var f=dgFixFor(name),meta=dgMeta(name);
   if(!f){return;}
+  /* One attempt per test per run. It used to retry in a loop and wrote a failure line each time,
+     which turned one fault into a wall of noise. */
+  if(DGREPAIRED[name]){
+    try{dgDot(name,'fail','محاولة الإصلاح اتعملت مرة واحدة في التشغيل ده. مش هعيدها لوحدي.','');}catch(_){}
+    try{DG.add('test','repair '+name+' اتخطّى: محاولة واحدة بس');}catch(_){}
+    return;
+  }
+  DGREPAIRED[name]=1;
   try{DG.add('test','repair '+name,f.label);}catch(_){}
   try{addMsg('bot','بجرّب أصلح '+name+'…');}catch(e){}
   try{await f.run();}catch(e){try{DG.add('err','repair '+name+' '+((e&&e.message)||e));}catch(_){}}
@@ -6175,6 +6233,9 @@ async function dgProbes(){
         }
         var raw=String(b.ask('أنت نوفا، مساعد على الموبايل.', e.q)||'');
         var o={};try{o=JSON.parse(raw);}catch(x){o={};}
+        if(o&&o.harness){dgDot(name,'grey','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
+          DGPROBE.push({q:e.q,kind:e.kind,grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:0});
+          continue;}
         var w=dgWords(o.text),ms=(o.ms||0);
         e.ms=ms;e.q2=(w?w+' كلمة':'')+(ms?(' · '+(w/(ms/1000)).toFixed(1)+' كلمة/ث'):'');
         if(o.ok&&w>0){
@@ -6190,6 +6251,10 @@ async function dgProbes(){
         var j={},tq=Date.now();
         try{j=JSON.parse(String(b.askBooks(e.q)||'{}'));}catch(x){j={ok:false,reason:'رد مش JSON'};}
         e.ms=Date.now()-tq;
+        /* A bridge that refuses to answer is not a wrong answer. */
+        if(j&&j.harness){e.ms=Date.now()-tq;e.q2='';dgDot(name,'grey','الجسر مش بيرد على الهارنس: '+(j.reason||''),'');
+          DGPROBE.push({q:e.q,kind:e.kind,grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:e.ms});
+          continue;}
         var cites=j.citations||[];
         var top=dgCiteTop(cites);
         var words=dgWords(j.answer);
@@ -6362,6 +6427,7 @@ function dgDot(name,state,why,fix,qual){
   if(state==='run'){try{row.scrollIntoView({block:'nearest'});}catch(e){}}
 }
 async function dgSelfTest(){
+  DGREPAIRED={};
   if(dgRunning){return;}
   dgRunning=true;
   var box=document.getElementById('dgTests');
@@ -6380,9 +6446,20 @@ async function dgSelfTest(){
       var ms=Date.now()-t0;
       var ok=!!(r&&r.ok);
       var qual=(r&&r.q)?r.q:(ms+'ms');
-      DGRES[name]={ok:ok,why:(r&&r.why)||'',ms:ms,q:qual};
-      if(!ok){fails++;}
-      dgDot(name,ok?'pass':'fail',(r&&r.why)||'',meta?meta.act:'',qual);
+      /* Off the phone, a test that only checks the bridge exists proves nothing: it goes grey. */
+      var shimOnly=!!(window.__harness&&DGPROV[name]==='shim');
+      var cannot=!!(r&&r.cannot);
+      if(cannot){
+        DGRES[name]={ok:false,grey:true,why:(r&&r.why)||'',ms:ms,q:'',prov:'phone'};
+        dgDot(name,'grey',DGRES[name].why,'',qual);
+      }else if(shimOnly){
+        DGRES[name]={ok:false,grey:true,why:'مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها',ms:ms,q:qual,prov:'shim'};
+        dgDot(name,'grey',DGRES[name].why,'',qual);
+      }else{
+        DGRES[name]={ok:ok,why:(r&&r.why)||'',ms:ms,q:qual,prov:DGPROV[name]||'phone'};
+        if(!ok){fails++;}
+        dgDot(name,ok?'pass':'fail',(r&&r.why)||'',meta?meta.act:'',qual);
+      }
       try{DG.add('test',(ok?'PASS ':'FAIL ')+name,(r&&r.why||'')+' ['+ms+'ms]');}catch(_){}
     }catch(e){
       fails++;
@@ -6427,22 +6504,40 @@ async function dgSelfTest(){
     if(!_done){return {ok:false,why:'الفحص لسه شغال بعد 45 ثانية'};}
     var peak=(txt.match(/أعلى مستوى\s*([\d.]+)/)||[])[1];
     var bad=txt.indexOf('فشل')>=0;
-    var okTts=!bad&&(!peak||parseFloat(peak)>0.001);
-    var why=(peak?('أعلى مستوى '+peak):'مفيش قراءة')+(bad?' | فيه سطر فشل':'');
+    /* Reading nothing is not the same as reading silence. If the check produced no level at all
+       we do not know, so the line goes grey with the reason instead of green. */
+    if(!peak){return {ok:false,cannot:true,why:'مفيش قراءة من فحص الصوت، فمش بنحكم'+(bad?' | فيه سطر فشل':'')};}
+    var okTts=!bad&&parseFloat(peak)>0.001;
+    var why='أعلى مستوى '+peak+(bad?' | فيه سطر فشل':'');
     /* Silence he can hear: the buffer that produced it goes out with the report as a wav. */
     if(!okTts){var sp=dgSaveSample();why+=sp?(' | العينة محفوظة: '+sp):' | مفيش عينة نحفظها';}
     return {ok:okTts,why:why};
   });
 
-  await run('الكتب',async function(){
+  /* Retrieval on its own: does the walk find the passages. Graded on the passages, not on prose. */
+  await run('الكتب — الاسترجاع',async function(){
     if(!b||!b.booksProbe){return {ok:false,why:'مفيش جسر الكتب'};}
     var rj=JSON.parse(b.booksProbe('التوبة'));
-    return {ok:!!(rj&&rj.ok&&rj.hits>0),why:JSON.stringify({inBooks:rj.inBooks,hits:rj.hits,terms:rj.terms,top:rj.topBook,reason:rj.reason,diag:rj.diag})};
+    var ok=!!(rj&&rj.ok&&rj.hits>0&&rj.inBooks);
+    return {ok:ok,q:(rj&&rj.hits?rj.hits+' مصادر':''),why:JSON.stringify({inBooks:rj.inBooks,hits:rj.hits,terms:rj.terms,top:rj.topBook,reason:rj.reason,engine:(rj.diag||{}).engine,ms:(rj.diag||{}).ms})};
+  });
+
+  /* Generation on its own: the prose. Without a model on the box this is honestly grey, never green. */
+  await run('الكتب — الإجابة',async function(){
+    if(!b||!b.askBooks){return {ok:false,why:'مفيش جسر الإجابة'};}
+    var j={};try{j=JSON.parse(String(b.askBooks('ما هو التصوف')||'{}'));}catch(e){return {ok:false,why:'الرد مش JSON'};}
+    if(j.harness||j.engine==='none'){return {ok:false,cannot:true,why:'الإجابة محتاجة موديل، ومفيش موديل على الجهاز ده — الاسترجاع اتجرّب لوحده فوق'};}
+    var ans=String(j.answer||'');
+    return {ok:!!(j.ok&&ans&&j.answeredFromBooks!==false),q:(ans?ans.split(/\s+/).length+' كلمة':''),why:'الطريق: '+(j.inBooks?'الكتب':'رفض')+' · '+(j.reason||'')};
   });
 
   await run('الموديل',async function(){
     var sj={};try{sj=JSON.parse(b.statusJson());}catch(e){}
-    return {ok:!!sj.ready,why:JSON.stringify({state:sj.state,ready:sj.ready,engine:sj.engine,engineReady:sj.engineReady,fileBytes:sj.fileBytes,expectedBytes:sj.expectedBytes,err:sj.storedError||'',tier:sj.tierModel,freeDiskMb:sj.freeDiskMb,slow:sj.slow})};
+    /* The file being ready is not the engine being loaded. A green here while the engine is not
+       loaded is the worst kind of green: it hid a build with no model library for days. */
+    var _ok=!!(sj.ready&&sj.engineReady);
+    var _why=(sj.engineReady?'المحرك محمّل':'المحرك مش محمّل')+(sj.err?(' | '+(sj.err)):'')+' | '+JSON.stringify({state:sj.state,ready:sj.ready,engine:sj.engine,engineReady:sj.engineReady,fileBytes:sj.fileBytes,expectedBytes:sj.expectedBytes,err:sj.storedError||'',tier:sj.tierModel,freeDiskMb:sj.freeDiskMb,slow:sj.slow});
+    return {ok:_ok,why:_why};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */
@@ -6521,6 +6616,9 @@ async function dgSelfTest(){
     var p=dgProbe();
     if(!p||p.err){return {ok:false,why:'الجسر مش بيرد: '+((p&&p.err)||'مفيش رد')};}
     if(!p.wd){return {ok:false,why:'التصحيح اللاسلكي مقفول، فمفيش خدمة إقران أصلاً. المرحلة: قبل الاتصال'};}
+    /* The port being found and the pairing then failing is a different fault from not finding the port.
+       Saying 'mDNS found nothing' here sent him to check his own setup for a build problem. */
+    if(p.port>0&&p.lastPair){return {ok:false,why:'البورت اتلقى ('+p.port+') والربط فشل بعده — '+p.lastPair};}
     if(!(p.port>0)){return {ok:false,why:'المرحلة: البحث عن البورت — '+(p.reachErr||'mDNS ما لقاش خدمة الإقران')};}
     var reach=p.reach?('البورت '+p.port+' واصل على 127.0.0.1 في '+(p.reachMs||0)+'ms'):('المرحلة: الاتصال — 127.0.0.1:'+p.port+' مش واصل: '+(p.reachErr||''));
     if(p.host){reach+=(p.reachHost?(' | وعنوان الواي فاي '+p.host+' واصل في '+(p.reachHostMs||0)+'ms'):(' | عنوان الواي فاي '+p.host+' مش واصل: '+(p.reachHostErr||'')));}
@@ -6597,11 +6695,12 @@ async function dgSelfTest(){
   var passes=0,failCount=0,slowName='',slowMs=0;
   for(var nm in DGRES){
     if(!DGRES.hasOwnProperty(nm)){continue;}
-    if(DGRES[nm].ok){passes++;}else{failCount++;}
+    if(DGRES[nm].ok){passes++;}else if(!DGRES[nm].grey){failCount++;}
     if((DGRES[nm].ms||0)>slowMs){slowMs=DGRES[nm].ms||0;slowName=nm;}
   }
   var totalMs=Date.now()-dgStart;
   var greys=0;
+  for(var gk in DGRES){if(DGRES.hasOwnProperty(gk)&&DGRES[gk].grey){greys++;}}
   for(var gi=0;gi<DGPROBE.length;gi++){if(DGPROBE[gi].grade==='cannot'){greys++;}}
   var prevRun=null;try{prevRun=dgRuns()[0]||null;}catch(e){}
   var sumLine='التشغيل: '+(totalMs/1000).toFixed(1)+' ثانية · '+passes+' أخضر · '+failCount+' أحمر'+(greys?(' · '+greys+' رمادي'):'')+

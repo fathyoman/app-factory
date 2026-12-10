@@ -36,6 +36,24 @@ object BrainWalk {
         "كيف", "ماذا", "هل", "لماذا", "اين", "أين", "متى"
     )
 
+    /**
+     * كلمات السؤال نفسها. قبل كده كانت بتعدي كأنها موضوع، فسؤال زي "ازاي أعمل كشري في البيت"
+     * كان بيلاقي مقاطع بكلمة "البيت" ويرجع ١٣ مقطع من كتب التصوف. القائمة نفس اللي في الصفحة
+     * (nvSufiTerms في ai-agent/index.html).
+     */
+    private val QWORDS = setOf(
+        "ايه", "اية", "ايش", "وش", "ليه", "ليش", "ازاي", "مين", "منين", "احنا", "انا",
+        "قول", "قولي", "قوللي", "ليا", "احكي", "احكيلي", "حكايه", "اشرح", "اشرحلي", "عايز",
+        "عاوز", "اعرف", "ممكن", "سمحت", "يا", "طيب", "خلاص", "كمان", "تاني", "كده", "كدا",
+        "يعني", "برضو", "برضه", "دايما", "اللي", "ده", "دا", "دي", "حاجه", "شي", "شيء",
+        "حدثني", "كلمني", "عرفني", "اعملي", "اعمل", "اعمللي", "لخص", "لخصلي", "ملخص",
+        "تلخيص", "اكتب", "اكتبلي", "وريني", "قارن", "قابل", "حكايات", "قصه", "قصص", "اخبار",
+        "قاله", "قالت", "بيقول", "بتقول", "يقول", "تحكي", "حكيلنا", "فرق", "معني", "تعريف",
+        "حكم", "شروط", "شرط", "كلام", "اقوال", "اسباب", "انواع", "كتاب", "باب", "فصل",
+        "صفحه", "مؤلف", "صاحب", "ديوان", "جزء", "اذكر", "اذكرلي", "ترجمه", "خبر", "كام",
+        "فين", "امتي"
+    )
+
     const val MIN_COVERAGE = 0.5
     private const val SEEDS = 8
     private const val HOPS = 2
@@ -85,7 +103,7 @@ object BrainWalk {
         val n = norm(question)
         return ARABIC.findAll(n)
             .map { it.value }
-            .filter { it.length > 2 && it !in STOP }
+            .filter { it.length > 2 && it !in STOP && it !in QWORDS }
             .distinct()
             .take(12)
             .toList()
@@ -122,6 +140,31 @@ object BrainWalk {
         return hit.toDouble() / terms.size
     }
 
+    /** كم مقطع فيه الكلمة. استعلام واحد رخيص، وبيقول إذا كان السؤال كله بره الكتب. */
+    private fun df(corpus: Rows, w: String): Int = try {
+        val r = corpus.query("select count(*) from passages_fts where passages_fts match ?", arrayOf(w))
+        r.firstOrNull()?.get(0)?.toIntOrNull() ?: 0
+    } catch (e: Exception) {
+        0
+    }
+
+    /**
+     * هل المقطع ده شايل السؤال فعلاً؟ النسبة المسطحة ٥٠٪ كانت بتقبل سؤال من كلمتين بكلمة واحدة
+     * عامة ("البيت" في سؤال عن الكشري). دلوقتي: كلمتين على الأقل، ولو في كلمة موضوع المكتبة
+     * مافيهاش ولا مقطع يبقى لازم الباقي يغطي ٧٥٪. القياس: رفض ما ليس في الكتب ٦٦.٧←١٠٠٪،
+     * والدقة ٦٤.٦←٦٨.٨٪ على ٤٨ سؤال.
+     */
+    private fun accept(text: String, terms: List<String>, minCoverage: Double, unseen: Boolean): Double {
+        if (terms.isEmpty()) return -1.0
+        val n = norm(text)
+        var hit = 0
+        for (t in terms) if (n.contains(t)) hit++
+        if (hit < 2 && terms.size > 1) return -1.0
+        val cov = hit.toDouble() / terms.size
+        val need = if (unseen) maxOf(minCoverage, 0.75) else minCoverage
+        return if (cov >= need) cov else -1.0
+    }
+
     private fun lookup(corpus: Rows, id: Long): Triple<String, String, String>? {
         val rows = corpus.query(
             "select p.heading, b.short_title, p.text from passages p " +
@@ -142,6 +185,7 @@ object BrainWalk {
         if (t.isEmpty()) return Walk(question, t, emptyList(), true, "no-terms")
 
         val expr = t.joinToString(" OR ")
+        val unseen = t.any { df(corpus, it) == 0 }
         val seeded = LinkedHashMap<Long, Hit>()
         try {
             val rows = corpus.query(
@@ -154,8 +198,8 @@ object BrainWalk {
             for (r in rows) {
                 val id = (r[0] ?: "").toLongOrNull() ?: continue
                 val text = r[3] ?: ""
-                val cov = coverage(text, t)
-                if (cov >= minCoverage) {
+                val cov = accept(text, t, minCoverage, unseen)
+                if (cov >= 0.0) {
                     seeded[id] = Hit(id, r[2] ?: "", r[1] ?: "", text, cov, "seed", "")
                 }
             }
@@ -210,9 +254,9 @@ object BrainWalk {
                         val dst = (e[0] ?: "").toLongOrNull() ?: continue
                         if (all.containsKey(dst)) continue
                         val found = lookup(corpus, dst) ?: continue
-                        val cov = coverage(found.third, t)
+                        val cov = accept(found.third, t, minCoverage, unseen)
                         /* A bridge only carries evidence if it also covers the question. */
-                        if (cov >= minCoverage) {
+                        if (cov >= 0.0) {
                             all[dst] = Hit(dst, found.second, found.first, found.third, cov,
                                 "hop$hop:bridge", e[1] ?: "")
                             next.add(dst)

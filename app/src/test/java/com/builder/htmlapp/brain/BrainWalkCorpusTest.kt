@@ -110,6 +110,14 @@ class BrainWalkCorpusTest {
     }
 
     @Test
+    fun refusesACookingQuestionThatSharesAGenericWord() {
+        // "البيت" موجود في الكتب، و"كشري" لأ. قبل تصفية كلمات السؤال كان ده بيرجع ١٣ مقطع.
+        val w = walk("ازاي أعمل كشري في البيت")
+        assertTrue("the books do not contain recipes", w.notInBooks)
+        assertTrue(w.hits.isEmpty())
+    }
+
+    @Test
     fun refusesASoftwareQuestionToo() {
         val w = walk("كيف أبرمج تطبيق أندرويد")
         assertTrue(w.notInBooks)

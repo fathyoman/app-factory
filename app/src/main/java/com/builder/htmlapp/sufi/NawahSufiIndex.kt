@@ -83,14 +83,36 @@ object NawahSufiIndex {
         return allQuery(norm.split(" ").filter { it.isNotEmpty() })
     }
 
-    /** تعبير كلمة واحدة في MATCH: الجذر في النص المجذَّع والعنوان، والكلمة نفسها في النص. */
+    /**
+     * تعبير كلمة واحدة في MATCH: الجذر في النص المجذَّع والعنوان، والكلمة نفسها في النص.
+     *
+     * النجمة اتشالت (١١ ديسمبر ٢٠٢٦) بعد قياس على ٥٤ سؤال من كتب فتحي: بحث السابقة في FTS5
+     * بيفتح مدى كلمات لكل جذر، والاستعلام بقى أسرع (الوسيط ٢.١←١.١ مللي، وأطول سؤال ٥٧←١٧ مللي)
+     * والدقة زي ما هي (سؤالين اتلقطوا، واحد ضاع، الصافي +١ من ٤٨). القياس في
+     * docs/MEASURED-DATA-PATH.md وأداة القياس في qa/nova-ruler/.
+     */
     fun termExpr(w: String): String =
         if (w in STOPWORDS || w.length <= 2) {
             "(body_norm : \"$w\" OR heading_norm : \"$w\")"
         } else {
             val st = stem(w)
-            "(stem_norm : (\"$st\" OR \"$st\"*) OR heading_norm : (\"$st\" OR \"$st\"*) OR body_norm : \"$w\")"
+            "(stem_norm : \"$st\" OR heading_norm : \"$st\" OR body_norm : \"$w\")"
         }
+
+    /** كم مقطع فيه الكلمة، من الفهرس نفسه. بيحدد مين أندر كلمة في السؤال. */
+    fun df(db: SQLiteDatabase, w: String): Int {
+        db.rawQuery(
+            "SELECT count(*) FROM passages_fts WHERE passages_fts MATCH ?",
+            arrayOf(termExpr(w))
+        ).use { c -> return if (c.moveToNext()) c.getInt(0) else 0 }
+    }
+
+    /**
+     * أندر كلمات السؤال. التوسيع بـ"أي كلمة" على كل الكلمات كان بيجيب كل حاجة في المكتبة
+     * (٣٦ مللي في سؤال من ٧ كلمات)، وعلى ٣ كلمات نادرة بقى ٣-٩ مللي بنفس النتيجة.
+     */
+    fun rarest(db: SQLiteDatabase, terms: List<String>, k: Int = 3): List<String> =
+        if (terms.size <= k) terms else terms.sortedBy { df(db, it) }.take(k)
 
     /** كل كلمات السؤال مع بعض: أعلى دقة، وأول حاجة بتتجرّب. */
     fun allQuery(terms: List<String>): String? =
@@ -175,6 +197,7 @@ object NawahSufiIndex {
     }
 
     data class Hit(
+        val passageId: Long,
         val book: String,
         val author: String?,
         val heading: String?,
@@ -190,7 +213,7 @@ object NawahSufiIndex {
     data class SearchResult(val kind: String, val hits: List<Hit>)
 
     private const val COLUMNS =
-        "SELECT b.short_title, b.author, p.heading, p.ord, p.heading_ord, " +
+        "SELECT p.id, b.short_title, b.author, p.heading, p.ord, p.heading_ord, " +
             "p.chunk_start, p.chunk_end, p.text "
 
     private fun queryRows(db: SQLiteDatabase, sql: String, args: Array<String>): List<Hit> {
@@ -199,15 +222,16 @@ object NawahSufiIndex {
             while (c.moveToNext()) {
                 out.add(
                     Hit(
-                        book = c.getString(0),
-                        author = if (c.isNull(1)) null else c.getString(1),
-                        heading = if (c.isNull(2)) null else c.getString(2),
-                        passageOrd = c.getInt(3),
-                        headingOrd = if (c.isNull(4)) null else c.getInt(4),
-                        chunkStart = c.getInt(5),
-                        chunkEnd = c.getInt(6),
-                        text = c.getString(7),
-                        score = if (c.columnCount > 8) c.getDouble(8) else 0.0
+                        passageId = c.getLong(0),
+                        book = c.getString(1),
+                        author = if (c.isNull(2)) null else c.getString(2),
+                        heading = if (c.isNull(3)) null else c.getString(3),
+                        passageOrd = c.getInt(4),
+                        headingOrd = if (c.isNull(5)) null else c.getInt(5),
+                        chunkStart = c.getInt(6),
+                        chunkEnd = c.getInt(7),
+                        text = c.getString(8),
+                        score = if (c.columnCount > 9) c.getDouble(9) else 0.0
                     )
                 )
             }
@@ -287,7 +311,7 @@ object NawahSufiIndex {
             if (rows.isNotEmpty()) return SearchResult("books", rows)
         }
         if (target.size < 2) return SearchResult("none", emptyList())
-        val any = anyQuery(target) ?: return SearchResult("none", emptyList())
+        val any = anyQuery(rarest(db, target)) ?: return SearchResult("none", emptyList())
         val need = needFor(target.size)
         val wide = (limit * 5).coerceAtMost(60)
         val cand = try {

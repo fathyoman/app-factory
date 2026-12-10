@@ -3,7 +3,7 @@
 # storage, then time load + generation through the debug-only LlamaInferTestReceiver.
 set -u
 mkdir -p shots
-PKG=com.fathyoman.appfactory
+PKG=com.fathyoman.aiagent   # build-debug.yml installs this package, not the factory one
 APK=app/build/outputs/apk/debug/app-debug.apk
 MODEL=model/test-model.gguf
 adb start-server || true
