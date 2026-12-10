@@ -28,7 +28,7 @@ object GgufBrain {
         if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
         e.apply()
         /* The owner's own choice replaces whatever job pin was held. */
-        jobPin = null
+        jobPin.clear()
     }
 
     /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
@@ -57,14 +57,15 @@ object GgufBrain {
      * and the check would look for another. Chosen once, held until the job ends, and cleared when
      * the owner changes the tier himself.
      */
-    @Volatile private var jobPin: GgufPin? = null
+    private val jobPin = JobPin()
 
-    fun pinForJob(ctx: Context): GgufPin = jobPin ?: synchronized(this) {
-        jobPin ?: pin(ctx).also { jobPin = it }
-    }
+    fun pinForJob(ctx: Context): GgufPin = jobPin.get { pin(ctx) }
 
-    /** Called when the install finishes or the job is abandoned. */
-    fun endJob() { jobPin = null }
+    /** Called when the install finishes, when it is abandoned or fails, and when the owner picks. */
+    fun endJob() { jobPin.clear() }
+
+    /** Whether a job pin is being held right now. */
+    fun jobHeld(): Boolean = jobPin.isHeld()
 
     fun modelFile(ctx: Context, pin: GgufPin): File =
         File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)

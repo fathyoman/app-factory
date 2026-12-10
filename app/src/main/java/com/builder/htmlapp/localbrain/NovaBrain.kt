@@ -138,13 +138,19 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             try {
                 val pin = GgufBrain.chosen(app)
                 val installer = GgufBrainInstall(app, pin)
-                installer.download(
-                    onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
-                    onDone = { state ->
-                        val ok = state.ready
-                        post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
-                    }
-                )
+                try {
+                    installer.download(
+                        onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
+                        onDone = { state ->
+                            val ok = state.ready
+                            post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
+                        }
+                    )
+                } finally {
+                    /* The job is over either way, so the next question is planned from the numbers of
+                       that moment and not from the ones this download started with. */
+                    GgufBrain.endJob()
+                }
                 return@Thread
             } catch (t: Throwable) {
                 val why = "فشل قبل التنزيل: " + t.javaClass.simpleName + (t.message?.let { ": " + it } ?: "")
@@ -212,7 +218,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         Thread {
             val pin = GgufBrain.chosen(app)
             GgufBrain.unload()
-            val state = GgufBrainInstall(app, pin).delete()
+            val state = try {
+                GgufBrainInstall(app, pin).delete()
+            } finally {
+                GgufBrain.endJob()
+            }
             post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
         }.start()
     }
