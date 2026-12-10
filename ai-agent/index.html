@@ -2622,14 +2622,18 @@ function toggleNatural(){
 }
 var speakWatch=null,nbSkip=false;
 window.stopSpeech=function(){sqReset();if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}};
+/* The phone's own voice reports completion through the app's speakDone(), which calls
+   __onSpeakDone(). Until that arrives the voice layer must still say "speaking", or the end of the
+   text stream is mistaken for the end of the sound and the last sentence is cut. */
+function engHold(){try{if(window.Voice&&Voice.hold){Voice.hold('engine');}}catch(e){}}
 function speakReply(text){
   try{if(vpk().indexOf('gm:')===0&&window.nbReady){nbReady();}}catch(e){}
   ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},90000);
   if(!window.Android){return;}
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
-  speakWatch=setTimeout(function(){addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
-  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
+  speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
+  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
   if(!nbSkip&&window.nbEnabled&&nbEnabled()){nbSpeak(text).catch(function(e){addStep('الصوت بدون إنترنت وقف ('+(e&&e.message||e)+')، بحوّل لصوت Gemini');nbSkip=true;try{speakReply(text);}finally{nbSkip=false;}});return;}
   var gk=gkey();
   try{window.vsNotice&&vsNotice();}catch(e){}
@@ -2637,9 +2641,9 @@ function speakReply(text){
   if(gtOff&&vpk().indexOf('gm:')===0){if(!GT.noted){GT.noted=true;addStep('صوت Gemini خلص حده المجاني النهارده، هستخدم الصوت الاحتياطي لحد ما يرجع.');}try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}}
   /* Offline there is no Gemini voice to reach: the call would be refused on every spoken reply and
      logged as such. Speak with the voice that is on the phone instead. */
-  if(!gtOff&&!OFF.on&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(localStorage.getItem('aiGeminiVoice')||'Achernar')+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';Android.speak(text);}});return;}
-  if(naturalOn&&Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';Android.speakNatural(text);return;}
-  if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';Android.speak(text);}
+  if(!gtOff&&!OFF.on&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(localStorage.getItem('aiGeminiVoice')||'Achernar')+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';engHold();Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}});return;}
+  if(naturalOn&&Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';engHold();Android.speakNatural(text);return;}
+  if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}
 }
 renderNatural();
 var GVOICES=[['Achernar','ناعمة - بنت'],['Sulafat','دافية - بنت'],['Vindemiatrix','لطيفة - بنت'],['Aoede','منعشة - بنت'],['Leda','شابة - بنت'],['Despina','سلسة - بنت'],['Kore','ثابتة - بنت'],['Puck','مرحة - ولد'],['Charon','هادي ومعلوماتي - ولد'],['Achird','ودود - ولد'],['Orus','حازم - ولد'],['Iapetus','واضح - ولد'],['Algieba','ناعم - ولد']];
@@ -2941,7 +2945,7 @@ window.__onVoiceError=function(code){mqRestore();
   }
   else{setMic(false);addMsg('bot','مسمعتش كويس، حاول تاني.');}
 };
-window.__onSpeakDone=function(){ttsOn=false;clearTimeout(speakWatch);if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+window.__onSpeakDone=function(){ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 
@@ -4102,7 +4106,7 @@ async function nbSpeak(text){
       if(my!==NB.gen){return;}
       var a=await nbSynth(chunks[c],speed);
       if(my!==NB.gen){return;}
-      lastEnd=nbPlay(a);
+      lastEnd=nbPlay(a,(i===sents.length-1)&&(c===chunks.length-1));
       if(!started){started=true;clearTimeout(speakWatch);if(window.__onSpeakStart){window.__onSpeakStart();}}
       await new Promise(function(r){setTimeout(r,0);});
     }

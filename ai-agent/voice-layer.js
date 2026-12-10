@@ -188,6 +188,27 @@
     return s.waiter;
   }
 
+  /* A platform engine (the phone's own voice) speaks outside this layer's clock, so the layer has
+   * to hold the utterance open while it does. Without a hold, isSpeaking() answers false while the
+   * phone is still talking, and every caller that asks "are we still speaking?" decides the reply
+   * is over and cuts the last sentence: sqFinish() returns the mic, and the mic opening stops the
+   * engine. The engine reports its own completion, and release() reports that as the finish.
+   */
+  function hold(why) {
+    var s = begin(why || 'engine');
+    s.parts = 1;              // an engine utterance is one part: it must not settle as 'no-audio'
+    return s;
+  }
+
+  /* The engine said it finished: close the held utterance and report the finish exactly once. */
+  function release(reason) {
+    var s = S;
+    if (!s || s.settled) { return false; }
+    close(s);
+    if (typeof s.settleFn === 'function') { s.settleFn(reason || 'engine'); }
+    return true;
+  }
+
   /* Speak a whole text in one call: chunk, synthesize, finish once. */
   function say(opts) {
     opts = opts || {};
@@ -274,6 +295,8 @@
     begin: begin,
     push: push,
     end: end,
+    hold: hold,
+    release: release,
     say: say,
     speakEngine: speakEngine,
     schedule: function (pcm, sr, isLast) { return schedule(pcm, sr, isLast, S); },
