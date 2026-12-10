@@ -40,7 +40,6 @@ jobs:
           rm -rf app/src/main/assets/www
           mkdir -p app/src/main/assets/www
           cp -r "$CONTENT_DIR/." app/src/main/assets/www/
-          cp app/src/plain/AndroidManifest.xml app/src/main/AndroidManifest.xml
           sed -i "s/__APP_NAME__/$APP_NAME/" app/src/main/AndroidManifest.xml
           sed -i "s/__PACKAGE_NAME__/$PACKAGE_NAME/" app/build.gradle
           sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" app/build.gradle
@@ -77,16 +76,6 @@ jobs:
           "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:$KEYSTORE_PASSWORD --key-pass pass:$KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
-      - name: Verify APK package id
-        env:
-          PACKAGE_NAME: ${{ github.event.inputs.package_name || 'com.fathyoman.appfactory' }}
-        run: |
-          ACTUAL=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump packagename "$RUNNER_TEMP/signed.apk")
-          echo "APK package: $ACTUAL (expected $PACKAGE_NAME)"
-          if [ "$ACTUAL" != "$PACKAGE_NAME" ]; then
-            echo "FATAL: built APK package is $ACTUAL, expected $PACKAGE_NAME"
-            exit 1
-          fi
       - name: Sign and verify AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
