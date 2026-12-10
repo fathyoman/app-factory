@@ -9,7 +9,8 @@ import org.json.JSONObject
  * to 200 chars so the log cannot grow or hold a whole page of text. Stored in the app's private dir.
  */
 class ActionLog(private val file: File?, private val maxKept: Int = 200) {
-    enum class Outcome { OK, FAILED, DENIED, REFUSED, UNKNOWN_TOOL }
+    /** [INCONCLUSIVE]: الفعل اتنفذ بس النتيجة مش متحقق منها (شوف [TaskCheck]). */
+    enum class Outcome { OK, FAILED, DENIED, REFUSED, UNKNOWN_TOOL, INCONCLUSIVE }
 
     data class Entry(val ts: Long, val tool: String, val args: String, val outcome: Outcome, val detail: String)
 
