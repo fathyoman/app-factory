@@ -253,6 +253,9 @@ object AsrBridge {
     }
 
     /** Stops the recording and transcribes it on a worker; the answer arrives through the sink. */
+    /** Whether the recogniser is holding the microphone right now. */
+    fun isRecording(): Boolean = recording
+
     fun stopAsync() {
         Thread({ deliver(finishBody(false)) }, "asr-stop").start()
     }

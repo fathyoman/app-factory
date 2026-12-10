@@ -229,6 +229,10 @@ public class MainActivity extends Activity {
                     requestPermissions(needed.toArray(new String[0]), WEB_PERMISSION_REQUEST);
                     return;
                 }
+                /* The page is about to open the microphone. Anything this app still holds is let go
+                   first: two recorders on one input is what NotReadableError means, and the page has
+                   no way to free ours. */
+                if (wantMic) { releaseMicForWebView(); }
                 request.grant(request.getResources());
             }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
@@ -1015,7 +1019,12 @@ public class MainActivity extends Activity {
                 boolean perm = Build.VERSION.SDK_INT < 23
                     || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
                 if (!perm) { return "\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u064a\u0643 \u0645\u0634 \u0645\u0645\u0646\u0648\u062d\u0629"; }
-                if (glRun) { return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0641\u062a\u0648\u062d \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642"; }
+                String held = micHolders();
+                if (!held.isEmpty()) {
+                    /* Named, not guessed: the app can hold the microphone itself, and saying "another
+                       device took it" while our own recorder holds it sent this the wrong way once. */
+                    return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0627\u0633\u0643\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0646\u0641\u0633\u0647: " + held;
+                }
                 return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u0645\u064a\u0643 \u0645\u0634\u0641\u062a\u0648\u062d\u060c \u064a\u0628\u0642\u0649 \u062c\u0647\u0627\u0632 \u062a\u0627\u0646\u064a \u0648\u0627\u062e\u062f\u0647";
             }
             @JavascriptInterface public void stopVoiceInput() {
@@ -1352,6 +1361,33 @@ public class MainActivity extends Activity {
         com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
         addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
+    /** Which of this app's own recorders hold the microphone, by name. */
+    private String micHolders() {
+        StringBuilder b = new StringBuilder();
+        if (glRun || glRec != null) { b.append("app-recorder "); }
+        try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { b.append("recogniser "); } } catch (Throwable ignored) {}
+        return b.toString().trim();
+    }
+
+    /**
+     * Lets go of the microphone so the page can open it. Stops and releases the app's own recorder on
+     * the calling thread rather than waiting for the capture thread to notice, and says what it
+     * released, so a failure afterwards has a cause in the log instead of a guess.
+     */
+    private void releaseMicForWebView() {
+        String held = micHolders();
+        if (held.isEmpty()) { return; }
+        glRun = false;
+        android.media.AudioRecord r = glRec;
+        glRec = null;
+        if (r != null) {
+            try { r.stop(); } catch (Throwable ignored) {}
+            try { r.release(); } catch (Throwable ignored) {}
+        }
+        try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.cancel(); } } catch (Throwable ignored) {}
+        android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held);
+    }
+
     private void postNotification(String title, String body) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
