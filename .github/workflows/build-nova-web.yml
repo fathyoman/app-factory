@@ -7,25 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Derive the base versionCode from the newest native build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          test -n "$OFF" || { echo "FATAL: nova.versionCodeOffset missing in gradle.properties"; exit 1; }
-          RUN=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-native.yml/runs?branch=main&status=success&per_page=1" \
-            | python3 -c 'import json,sys; r=json.load(sys.stdin)["workflow_runs"]; print(r[0]["run_number"] if r else "")')
-          test -n "$RUN" || { echo "FATAL: no successful native build on main, so the bundle base is unknown. Refusing to publish one that would refuse itself."; exit 1; }
-          python3 - "$((RUN + OFF))" <<'PY'
-          import json, sys
-          p = 'ota/ota.json'
-          o = json.load(open(p))
-          o['base'] = int(sys.argv[1])
-          json.dump(o, open(p, 'w'))
-          print('ota base ->', o['base'], 'minNative', o['minNative'])
-          PY
       - name: Make bundle
         run: |
           set -e
