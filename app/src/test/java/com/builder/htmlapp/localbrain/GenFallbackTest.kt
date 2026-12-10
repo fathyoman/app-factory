@@ -50,7 +50,10 @@ class GenFallbackTest {
      * Each engine this rig opens comes from [factories], in order; the last one repeats. That is how a
      * reopen that fails and the retry at the old context are told apart.
      */
-    private fun rig(vararg factories: () -> Fake, wanted: () -> Boolean = { true }): Rig {
+    /* A phone with room unless the test says otherwise: the default has to allow the growth these
+       tests are about, and the unreadable reading is exercised where it is the subject. */
+    private fun rig(vararg factories: () -> Fake, wanted: () -> Boolean = { true },
+                    freeRam: Long = 4L * 1024 * 1024 * 1024): Rig {
         val opened = ArrayList<Int>()
         val fakes = ArrayList<Fake>()
         val e = GgufEngine(
@@ -62,7 +65,8 @@ class GenFallbackTest {
                 f
             },
             log = { },
-            stillWanted = wanted
+            stillWanted = wanted,
+            freeRamBytes = { freeRam }
         )
         return Rig(e, opened, fakes)
     }
@@ -155,7 +159,28 @@ class GenFallbackTest {
         var thrown: Throwable? = null
         try { all.engine.generate(null, longQuestion(), 1000) {} } catch (t: Throwable) { thrown = t }
         assertTrue("three empty replies are three failures: " + thrown, thrown is IllegalStateException)
-        assertTrue(thrown!!.message!!.contains("empty reply"))
+        assertTrue("and the failure says every attempt came back empty: " + thrown!!.message,
+            thrown.message!!.contains("no answer on any of three attempts"))
+    }
+
+    @Test
+    fun a_reply_that_is_only_thinking_is_not_an_answer() {
+        /* A thinking model that wrote only its thinking and stopped: the text is there, the answer is not. */
+        val thinkingOnly = " thinking\nlet me think about this\n</think>"
+        assertEquals("nothing is left once the thinking is removed", "", Qwen3Prompt.clean(thinkingOnly))
+        val r = rig({ Fake(reply = thinkingOnly) }, { Fake() })
+        load(r)
+        assertEquals("جواب", r.engine.generate(null, longQuestion(), 1000) {})
+        assertEquals("thinking alone is not an answer", GgufEngine.GenStep.BIGGER_CONTEXT, r.engine.lastStep)
+
+        val all = rig({ Fake(reply = thinkingOnly) }, { Fake(reply = thinkingOnly) }, { Fake(reply = thinkingOnly) })
+        load(all)
+        var thrown: Throwable? = null
+        try { all.engine.generate(null, longQuestion(), 1000) {} } catch (t: Throwable) { thrown = t }
+        assertTrue("three thinking-only replies fail visibly: " + thrown, thrown is IllegalStateException)
+        assertTrue("and the failure says that is what happened: " + thrown!!.message,
+            thrown.message!!.contains("every reply was empty after its thinking was removed"))
+        assertEquals("all three attempts were made", 3, all.fakes.sumOf { it.prompts.size })
     }
 
     @Test
@@ -196,6 +221,81 @@ class GenFallbackTest {
         var after: Throwable? = null
         try { r.engine.generate(null, longQuestion(), 1000) {} } catch (t: Throwable) { after = t }
         assertTrue("nothing is left loaded: " + after, after is IllegalStateException && after.message == "engine not loaded")
+    }
+
+    @Test
+    fun the_context_ceiling_comes_from_the_memory_the_phone_reports() {
+        /* Nothing here is a constant: the same engine, two different phones. */
+        val tight = rig({ Fake(failures = 1) }, { Fake() }, freeRam = 400L * 1024 * 1024)
+        load(tight)
+        assertEquals("a phone with 400 MB available allows 2048 and no more", 2048, tight.engine.ceiling())
+
+        val roomy = rig({ Fake(failures = 1) }, { Fake() }, freeRam = 4L * 1024 * 1024 * 1024)
+        load(roomy)
+        assertTrue("a phone with 4 GB available allows more than the minimum: " + roomy.engine.ceiling(), roomy.engine.ceiling() > 2048)
+        assertEquals("and never more than the hard limit", GgufEngine.MAX_CTX, roomy.engine.ceiling())
+    }
+
+    @Test
+    fun when_the_memory_does_not_allow_the_growth_it_fails_fast_instead_of_opening() {
+        /* 300 MB available cannot hold a bigger context, so the second answer must not open an engine:
+           on a phone that is how the process gets killed. */
+        val r = rig(
+            { Fake(failures = 1) }, { Fake() },
+            freeRam = 300L * 1024 * 1024
+        )
+        load(r)
+        assertEquals("the ceiling is the minimum context", 2048, r.engine.ceiling())
+        assertEquals("جواب", r.engine.generate(null, longQuestion(), 1000) {})
+        assertEquals("the answer that ran is the last one", GgufEngine.GenStep.TRIMMED_PROMPT, r.engine.lastStep)
+        assertEquals("no engine was opened for a context the phone cannot hold", 1, r.opened.size)
+        val reason = r.engine.lastAttemptLog.first { it.contains("bigger-context") }
+        assertTrue("and it says what the phone has: " + reason, reason.contains("this phone allows 2048"))
+        assertTrue("with the available memory in words: " + reason, reason.contains("MB available to the app"))
+    }
+
+    @Test
+    fun a_phone_that_already_holds_the_model_can_still_grow_the_context() {
+        /* The reading is the system's available memory, which already counts the loaded model as used.
+           Charging the model's bytes a second time held the ceiling at 2048 on a phone with room, and
+           the longer prompt then failed on the very growth this was meant to allow. */
+        val available = 1_500L * 1024 * 1024
+        /* Taking the 1.1 GB model off these 1.5 GB again would leave 400 MB, and 400 MB is 2048: the
+           old arithmetic answered the minimum on a phone that had room. */
+        assertTrue("1.5 GB available allows more than the minimum: " + ContextBudget.ceiling(available),
+            ContextBudget.ceiling(available) > 2048)
+        val r = rig({ Fake(failures = 1) }, { Fake() }, freeRam = available)
+        load(r)
+        assertEquals("the engine uses the same ceiling", ContextBudget.ceiling(available), r.engine.ceiling())
+        assertEquals("جواب", r.engine.generate(null, longQuestion(), 1000) {})
+        assertEquals("the longer question grew the context instead of failing", GgufEngine.GenStep.BIGGER_CONTEXT, r.engine.lastStep)
+        assertEquals("one load, one reopen at the bigger context", 2, r.opened.size)
+        assertTrue("and the reopen is bigger than the load", r.opened[1] > r.opened[0])
+    }
+
+    @Test
+    fun when_the_memory_cannot_be_read_the_ceiling_is_the_smallest_one() {
+        /* An unmeasured ceiling is not a licence to open the biggest one. */
+        assertEquals("the smallest context", ContextBudget.MIN_CTX, ContextBudget.ceiling(-1L))
+        assertEquals("and never the hard limit", ContextBudget.MIN_CTX, ContextBudget.ceiling(0L))
+        assertTrue("a working reading is not labelled", ContextBudget.diagNote(1_500L * 1024 * 1024).isEmpty())
+        assertTrue("a failed reading says so: " + ContextBudget.diagNote(-1L), ContextBudget.diagNote(-1L).contains("unread"))
+        assertTrue("and the failure line says it too: " + ContextBudget.label(-1L), ContextBudget.label(-1L).contains("could not be read"))
+
+        val r = rig({ Fake(failures = 1) }, { Fake() }, freeRam = -1L)
+        load(r)
+        assertEquals("the engine uses the conservative ceiling", ContextBudget.MIN_CTX, r.engine.ceiling())
+    }
+
+    @Test
+    fun the_diagnostic_line_carries_the_computed_ceiling() {
+        val src = File(System.getProperty("user.dir")).walk().firstOrNull { it.name == "NovaBrain.kt" && it.path.contains("localbrain") }
+        assertTrue("NovaBrain.kt not found", src != null)
+        val text = src!!.readText()
+        val facts = text.substringAfter("fun facts()").substringBefore("private fun isUnsure")
+        assertTrue("the diagnostic line must show the ceiling: " + facts.take(200), facts.contains("ctxCeil="))
+        assertTrue("and it must be the computed one", facts.contains("ContextBudget.ceiling("))
+        assertTrue("and it must say when the memory could not be read", facts.contains("ContextBudget.diagNote("))
     }
 
     @Test

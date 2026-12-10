@@ -29,15 +29,28 @@ class GgufEngine(
      * change, a cancelled job or an unload means the chain stops instead of opening a model he no
      * longer wants.
      */
-    private val stillWanted: () -> Boolean = { true }
+    private val stillWanted: () -> Boolean = { true },
+    /**
+     * Memory this phone can actually give right now, in bytes, or a negative number when it cannot be
+     * read. The context ceiling is computed from it: growing the context on a phone eats the same RAM
+     * the model already sits in, and an over-grown context does not just run slower, it can have the
+     * process killed.
+     */
+    private val freeRamBytes: () -> Long = { -1L }
 ) : LlmEngine {
 
     companion object {
         const val N_CTX = 2048
         const val DEFAULT_MAX_TOKENS = 512
 
-        /** How far a step raises the context in one go, and where it stops. */
+        /** How far a step raises the context in one go. */
         const val CTX_STEP = 1024
+
+        /**
+         * The most context this engine will ever open, whatever the phone looks like. The real limit
+         * is [ContextBudget.ceiling], which is computed from the memory the phone has right now; this
+         * is only the number it can never pass.
+         */
         const val MAX_CTX = 6144
 
         /** The reply budget of the last attempt, which is the one that has to fit in what is left. */
@@ -115,12 +128,22 @@ class GgufEngine(
     @Volatile var lastTrimmedChars: Int = 0
         private set
 
-    /** What a prompt needs in context: its own tokens, the reply budget, and a margin for the template. */
-    fun needCtxFor(prompt: String, budget: Int): Int {
+    /** The largest context this phone can hold right now, from the memory it reports. */
+    fun ceiling(): Int = ContextBudget.ceiling(freeRamBytes())
+
+    /**
+     * The context this question would need if memory were free: its own tokens, the reply budget and a
+     * margin for the template, rounded up to a step. Capped only by the engine's own hard limit, so the
+     * memory check can compare it with what the phone allows and say which one is short.
+     */
+    fun wantedCtxFor(prompt: String, budget: Int): Int {
         val need = PromptTrim.estimateTokens(prompt.length) + budget + PromptTrim.CONTEXT_MARGIN
         val stepped = ((need + CTX_STEP - 1) / CTX_STEP) * CTX_STEP
         return stepped.coerceIn(N_CTX, MAX_CTX)
     }
+
+    /** The same, held inside what this phone can actually give right now. */
+    fun needCtxFor(prompt: String, budget: Int): Int = wantedCtxFor(prompt, budget).coerceIn(N_CTX, ceiling())
 
     override fun load(modelPath: String, cacheDir: String?, maxTokens: Int?) {
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, 1024)
@@ -152,6 +175,9 @@ class GgufEngine(
         val built = Qwen3Prompt.build(system, prompt)
         val want = params.maxTokensOr(maxTokens)
         val failures = ArrayList<String>()
+        /* Counted as they happen: the last attempt also writes the trim line, so the list alone cannot
+           say whether every attempt came back empty. */
+        var emptyReplies = 0
         lastTrimmedChars = 0
 
         /* Attempt 1: the whole question, as it is. Nothing is cut here. */
@@ -161,12 +187,22 @@ class GgufEngine(
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
             return text
-        } catch (t: Throwable) { failures.add(note(GenStep.AS_IS, t)) }
+        } catch (c: Cancelled) { throw c } catch (t: Throwable) { if (t is EmptyReply) emptyReplies++; failures.add(note(GenStep.AS_IS, t)) }
 
         /* Attempt 2: the context grows until the whole question fits, so nothing is lost. */
         checkWanted()
         try {
-            val need = needCtxFor(built, want)
+            val wanted = wantedCtxFor(built, want)
+            val ceil = ceiling()
+            val need = minOf(wanted, ceil)
+            if (wanted > ceil) {
+                /* Written down, not attempted: opening a context this phone cannot hold is how the
+                   process gets killed instead of answering slowly. */
+                throw IllegalStateException(
+                    "this question needs " + wanted + " of context and this phone allows " + ceil +
+                        " (" + ContextBudget.label(freeRamBytes()) + "), so the context was not raised"
+                )
+            }
             if (need <= nCtxNow) {
                 throw IllegalStateException(
                     "this question needs " + need + " of context and the engine is already at " + nCtxNow +
@@ -180,7 +216,7 @@ class GgufEngine(
             log("attempt 2 (bigger context " + nCtxNow + ") answered")
             if (text.isNotEmpty()) onChunk(text)
             return text
-        } catch (c: Cancelled) { throw c } catch (t: Throwable) { failures.add(note(GenStep.BIGGER_CONTEXT, t)) }
+        } catch (c: Cancelled) { throw c } catch (t: Throwable) { if (t is EmptyReply) emptyReplies++; failures.add(note(GenStep.BIGGER_CONTEXT, t)) }
 
         /* Attempt 3: the only attempt that loses anything, and it says exactly what it lost. */
         checkWanted()
@@ -195,10 +231,16 @@ class GgufEngine(
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
             return text
-        } catch (c: Cancelled) { throw c } catch (t: Throwable) { failures.add(note(GenStep.TRIMMED_PROMPT, t)) }
+        } catch (c: Cancelled) { throw c } catch (t: Throwable) { if (t is EmptyReply) emptyReplies++; failures.add(note(GenStep.TRIMMED_PROMPT, t)) }
 
         lastAttemptLog = failures
-        throw IllegalStateException("generation failed after three attempts: " + failures.joinToString("; "))
+        /* Three empty replies is its own outcome and says so: a model that only wrote thinking has
+           produced no answer, and the caller must not show that as an empty message with no reason. */
+        val onlyEmpty = emptyReplies == 3
+        throw IllegalStateException(
+            if (onlyEmpty) "the model produced no answer on any of three attempts: every reply was empty after its thinking was removed"
+            else "generation failed after three attempts: " + failures.joinToString("; ")
+        )
     }
 
     /**
@@ -215,6 +257,10 @@ class GgufEngine(
         val t0 = System.currentTimeMillis()
         val raw = e.generate(prompt, tokens)
         lastGenerateMs = System.currentTimeMillis() - t0
+        /* The model opens on this call, not when the engine object was built. The owner is asked
+           again now that it has opened, so a tier change during the load cannot come back as a reply
+           from the tier he left. */
+        if (!stillWanted()) throw Cancelled("generation stopped: the tier changed while the model was loading")
         val dropped = (e as? com.builder.htmlapp.engine.TrimReporting)?.lastTrimmedTokens() ?: 0
         if (dropped > 0) {
             if (!tolerateTrim) throw Trimmed(dropped)
@@ -249,7 +295,7 @@ class GgufEngine(
         checkWanted()
         val path = modelPathRef.get()
         if (path.isEmpty()) throw IllegalStateException("no model path to reopen")
-        val next = target.coerceAtMost(MAX_CTX)
+        val next = target.coerceAtMost(minOf(ceiling(), MAX_CTX))
         if (next <= nCtxNow) throw IllegalStateException("the context is already " + nCtxNow + ", it cannot grow to " + next)
         val wasOpen = nCtxNow
         /* The old model is freed before the new one is opened: two models on a phone is not an option,
@@ -264,9 +310,9 @@ class GgufEngine(
             }
             throw IllegalStateException("reopen with context " + next + " failed and the engine at " + wasOpen + " could not be opened again")
         }
-        /* The load has happened by now, so the owner is asked once more after it: if he changed his
-           mind during the load, the new model is freed and the old one is NOT put back, because
-           putting it back would keep a model he has already rejected. */
+        /* The engine object is built here; the model itself opens on the first call. The owner is
+           asked again after the build and again after that call (in runOnce), because a tier change
+           between the two must not leave a model he has already rejected. */
         if (!stillWanted()) {
             close()
             throw Cancelled("generation stopped while the model was being loaded; nothing was kept")
@@ -367,4 +413,53 @@ object PromptTrim {
             keptChars = keptBody.length
         )
     }
+}
+
+/**
+ * How much context this phone can hold, computed from the memory it has at that moment.
+ *
+ * On a phone there is no separate video memory: the model, its context and everything else come out of
+ * one RAM budget. Raising the context therefore does not just cost speed, it can cost the process. The
+ * ceiling is the memory available right now, divided by what one context token costs, rounded down to a
+ * step and never above the engine's own hard limit.
+ *
+ * The number passed in is the system's own "available memory" (ActivityManager.MemoryInfo.availMem, via
+ * AndroidProbes.availRamBytes). That figure is what the system can still hand out, so the model already
+ * loaded is counted as used and its bytes are NOT subtracted again here: doing that would charge the
+ * model twice and hold the ceiling at the minimum on a phone that has room.
+ *
+ * A memory reading that failed (zero or negative) does not fall back to the engine's hard limit: it
+ * falls back to the smallest context, and the diagnostics say the reading failed and the ceiling is
+ * conservative. An unmeasured ceiling is not a licence to open the biggest one.
+ *
+ * The per-token cost is a conservative figure for the tiers this app ships: the KV cache of the 4B tier
+ * is about 147 KiB per token, and this is set above it, so the estimate errs towards a smaller context.
+ */
+object ContextBudget {
+    /** Bytes of KV cache one context token costs, above the largest tier this app ships. */
+    const val BYTES_PER_TOKEN = 160L * 1024L
+
+    const val MIN_CTX = 2048
+    const val STEP = 1024
+
+    /**
+     * [availableBytes] is the system's available memory, which already leaves out what this app holds.
+     * A reading of zero or less means the phone could not be read: the smallest context is used.
+     */
+    fun ceiling(availableBytes: Long): Int {
+        if (availableBytes <= 0L) return MIN_CTX
+        val tokens = availableBytes / BYTES_PER_TOKEN
+        val stepped = (tokens / STEP * STEP).toInt()
+        return stepped.coerceIn(MIN_CTX, GgufEngine.MAX_CTX)
+    }
+
+    /** The same number in words, for a failure line that has to say what the phone has. */
+    fun label(availableBytes: Long): String {
+        if (availableBytes <= 0L) return "the phone's memory could not be read, so the smallest context was used"
+        return (availableBytes / (1024L * 1024L)).toString() + " MB available to the app"
+    }
+
+    /** Empty when the reading worked; otherwise the diagnostics line says the ceiling is a guess. */
+    fun diagNote(availableBytes: Long): String =
+        if (availableBytes <= 0L) "(ram unread: conservative)" else ""
 }

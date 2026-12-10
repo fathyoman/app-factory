@@ -118,6 +118,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                evaluated tokens over the generation clock, and a trim shows up here as a number. */
             for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)
             out.put("nCtx", GgufEngine.N_CTX)
+            /* The context ceiling this phone allows right now, from its own available memory. When that
+               reading fails the ceiling is the smallest one and the report says so, instead of showing
+               a number nothing measured. */
+            val availRam = AndroidProbes.availRamBytes(app)
+            out.put("ctxCeil", ContextBudget.ceiling(availRam))
+            if (availRam <= 0L) out.put("ctxCeilNote", "memory could not be read: the smallest context is used")
             out.put("threads", GgufEngine.defaultThreads())
             out.put("mmap", true)
         } catch (t: Throwable) {
@@ -342,7 +348,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val pin = GgufBrain.chosen(app)
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
-        "dev=${Build.MODEL} ram=${totalGb}G free=${AndroidProbes.availRamBytes(app) / (1024 * 1024)}M tier=${pin.tier} brain=${mgr.state.name}#${mgr.id}" +
+        val availRam = AndroidProbes.availRamBytes(app)
+        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M tier=${pin.tier} ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)} brain=${mgr.state.name}#${mgr.id}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"

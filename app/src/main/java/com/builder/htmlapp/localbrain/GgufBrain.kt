@@ -144,7 +144,12 @@ object GgufBrain {
                then refuses to open the model again for a wish the owner has already withdrawn. */
             val at = epoch
             val fresh = LocalBrainManager(
-                engineFactory = { GgufEngine(pin, stillWanted = { epoch == at }) },
+                engineFactory = {
+                    /* The phone's memory is read at the moment the engine is used, not once at start:
+                       the context ceiling is computed from it, because growing the context on a phone
+                       eats the same RAM the model sits in. */
+                    GgufEngine(pin, stillWanted = { epoch == at }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
+                },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
                 freeSpaceBytes = { AndroidProbes.freeBytes(File(app.filesDir, "models")) },
