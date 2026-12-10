@@ -17,23 +17,47 @@ object SufiStore {
     @JvmStatic
     fun ready(ctx: Context): Boolean = SufiPackInstaller.isReady(ctx)
 
-    fun open(ctx: Context): SQLiteDatabase? =
-        try {
-            SQLiteDatabase.openDatabase(dbFile(ctx).absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+    /**
+     * الاتصال الوحيد بقاعدة الكتب. بيفضل مفتوح طول عمر العملية: فتح الفهرس كان رخيص على ١٢١ ميجا،
+     * وعلى ١ جيجا بقى أغلى من البحث نفسه، فمفيش فتح ولا قفل في كل نداء.
+     */
+    private val link = SingleConnection<SQLiteDatabase> { path ->
+        SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY)
+    }
+
+    /** الاتصال الحالي، وبيفتح واحد لو مفيش. */
+    fun open(ctx: Context): SQLiteDatabase? = link.get(dbFile(ctx).absolutePath)
+
+    /** الذاكرة قلت: بنقفل الاتصال، والبحث الجاي بيفتح واحد جديد. */
+    @JvmStatic
+    fun closeIdle() = link.close()
+
+    /** عدد مرات فتح القاعدة فعليًا من أول ما التطبيق قام. */
+    @JvmStatic
+    fun openCount(): Int = link.opens
+
+    /** يشيل اتصال بايظ عشان النداء الجاي يفتح واحد جديد. */
+    fun dropConnection() = link.drop()
+
+    /**
+     * بيعمل الاستعلام على الاتصال المشترك، ولو الاتصال طلع بايظ بيقفله ويجرب مرة واحدة كمان.
+     * رجوع null معناه إن القاعدة نفسها مش متاحة.
+     */
+    private inline fun <T> withDb(ctx: Context, block: (SQLiteDatabase) -> T): T? {
+        val first = open(ctx) ?: return null
+        return try {
+            block(first)
         } catch (t: Throwable) {
-            null
+            dropConnection()
+            val second = open(ctx) ?: return null
+            try { block(second) } catch (t2: Throwable) { null }
         }
+    }
 
     fun search(ctx: Context, query: String, limit: Int = 5, phrase: Boolean = false): NawahSufiIndex.SearchResult {
         if (query.isBlank()) return NawahSufiIndex.SearchResult("search", emptyList())
-        val db = open(ctx) ?: return NawahSufiIndex.SearchResult("search", emptyList())
-        return try {
-            NawahSufiIndex.search(db, query, limit.coerceIn(1, 20), phrase)
-        } catch (t: Throwable) {
-            NawahSufiIndex.SearchResult("search", emptyList())
-        } finally {
-            try { db.close() } catch (_: Throwable) {}
-        }
+        return withDb(ctx) { db -> NawahSufiIndex.search(db, query, limit.coerceIn(1, 20), phrase) }
+            ?: NawahSufiIndex.SearchResult("search", emptyList())
     }
 
     /** Escapes one JSON string value. Hand-rolled so the same code is unit tested on the JVM. */
@@ -82,6 +106,19 @@ object SufiStore {
      * kind "browse" means the question named a book and nothing else was left, so the passages come
      * in book order rather than by rank. The web layer must say so instead of calling it a search.
      */
+    /**
+     * نفس شكل searchJson بالظبط، بس بنداء واحد وفتح واحد للقاعدة، وبمسار recall() اللي بيوسّع
+     * السؤال لما كل كلماته مع بعض ما تلاقيش حاجة. الواجهة بتستدعيها لو موجودة، وبترجع لـsearchJson
+     * لو النسخة المثبتة عند فتحي أقدم من كده.
+     */
+    @JvmStatic
+    fun recallJson(ctx: Context, query: String, limit: Int): String {
+        if (!ready(ctx)) return "{\"ready\":false,\"kind\":\"none\",\"hits\":[]}"
+        val result = withDb(ctx) { db -> NawahSufiIndex.recall(db, query, limit.coerceIn(1, 10)) }
+            ?: NawahSufiIndex.SearchResult("none", emptyList())
+        return "{\"ready\":true,\"kind\":" + jsonString(result.kind) + ",\"hits\":" + toJson(result.hits) + "}"
+    }
+
     @JvmStatic
     fun searchJson(ctx: Context, query: String, limit: Int, phrase: Boolean): String {
         if (!ready(ctx)) return "{\"ready\":false,\"kind\":\"none\",\"hits\":[]}"

@@ -390,6 +390,10 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{\"ready\":false,\"hits\":[]}"; }
                 return com.builder.htmlapp.sufi.SufiStore.searchJson(MainActivity.this, query, limit, phrase);
             }
+            @JavascriptInterface public String sufiRecall(String query, int limit) {
+                if (!isTrustedCaller()) { return "{\"ready\":false,\"kind\":\"none\",\"hits\":[]}"; }
+                return com.builder.htmlapp.sufi.SufiStore.recallJson(MainActivity.this, query, limit);
+            }
             @JavascriptInterface public boolean sufiReady() {
                 if (!isTrustedCaller()) { return false; }
                 return com.builder.htmlapp.sufi.SufiStore.ready(MainActivity.this);
@@ -1760,6 +1764,13 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if (w != null && w.canGoBack()) { w.goBack(); } else { super.onBackPressed(); }
+    }
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // الذاكرة قلت: نسيب اتصال فهرس الكتب، والبحث الجاي بيفتحه تاني لوحده.
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            try { com.builder.htmlapp.sufi.SufiStore.closeIdle(); } catch (Throwable ignored) {}
+        }
     }
     @Override protected void onDestroy() {
         glRun = false;

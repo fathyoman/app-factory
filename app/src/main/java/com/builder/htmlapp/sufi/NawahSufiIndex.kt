@@ -76,17 +76,43 @@ object NawahSufiIndex {
         if (phrase) {
             return "(body_norm : \"$norm\" OR heading_norm : \"$norm\" OR book_norm : \"$norm\")"
         }
-        val terms = norm.split(" ").filter { it.isNotEmpty() }.map { w ->
-            if (w in STOPWORDS || w.length <= 2) {
-                "(body_norm : \"$w\" OR heading_norm : \"$w\")"
-            } else {
-                val st = stem(w)
-                "(stem_norm : (\"$st\" OR \"$st\"*) OR heading_norm : (\"$st\" OR \"$st*\") OR body_norm : \"$w\")"
-            }
-        }
-        if (terms.isEmpty()) return null
-        return terms.joinToString(" AND ")
+        return allQuery(norm.split(" ").filter { it.isNotEmpty() })
     }
+
+    /** تعبير كلمة واحدة في MATCH: الجذر في النص المجذَّع والعنوان، والكلمة نفسها في النص. */
+    fun termExpr(w: String): String =
+        if (w in STOPWORDS || w.length <= 2) {
+            "(body_norm : \"$w\" OR heading_norm : \"$w\")"
+        } else {
+            val st = stem(w)
+            "(stem_norm : (\"$st\" OR \"$st\"*) OR heading_norm : (\"$st\" OR \"$st\"*) OR body_norm : \"$w\")"
+        }
+
+    /** كل كلمات السؤال مع بعض: أعلى دقة، وأول حاجة بتتجرّب. */
+    fun allQuery(terms: List<String>): String? =
+        if (terms.isEmpty()) null else terms.joinToString(" AND ") { termExpr(it) }
+
+    /** أي كلمة من السؤال: أوسع، وما ينفعش تترجع نتيجتها من غير فلتر التغطية. */
+    fun anyQuery(terms: List<String>): String? =
+        if (terms.isEmpty()) null else terms.joinToString(" OR ") { termExpr(it) }
+
+    /**
+     * عدد كلمات السؤال اللي موجودة فعلاً في المقطع (نصه أو عنوانه). المقارنة على الجذور في
+     * الاتجاهين، لأن النص في القاعدة مشكول ومطبَّع والكلمة في السؤال غالباً بشكل تاني (الصبر/صبر).
+     */
+    fun coverage(terms: List<String>, text: String?, heading: String?): Int {
+        val stems = HashSet<String>()
+        for (t in (normalize(text ?: "") + " " + normalize(heading ?: "")).split(" ")) {
+            if (t.isNotEmpty()) stems.add(stem(t))
+        }
+        if (stems.isEmpty()) return 0
+        var n = 0
+        for (w in terms) if (stems.contains(stem(w))) n++
+        return n
+    }
+
+    /** ٢ من ٢، ٢ من ٣، ٣ من ٤، ٣ من ٥، ٤ من ٦ — يعني ٦٠٪ بحد أدنى كلمتين. */
+    fun needFor(terms: Int): Int = if (terms <= 1) 1 else maxOf(2, (6 * terms + 9) / 10)
 
     private data class BookKey(
         val id: Long,
@@ -217,6 +243,57 @@ object NawahSufiIndex {
         }
         sql += " ORDER BY score LIMIT ?"
         return SearchResult("search", queryRows(db, sql, arrayOf(match, limit.toString())))
+    }
+
+    /**
+     * الاستدعاء بسؤال واحد من الواجهة: استعلام أو استعلامين على الأكثر، والقاعدة مفتوحة مرة واحدة
+     * من الخارج (SufiStore.recallJson). قبل كده كانت الواجهة بتنادي searchJson لحد تماني مرات، وكل
+     * نداء بيفتح الـ121 ميجا ويقفلها.
+     *
+     * ١) السؤال سمّى كتاباً ومفيش كلمة موضوع باقية → مقاطع الكتاب نفسه (browse).
+     * ٢) كل الكلمات مع بعض → لو رجعت حاجة، هي دي.
+     * ٣) أي كلمة، وبعدين بنرفض أي مقطع ما فيهوش ٦٠٪ من كلمات السؤال (needFor/coverage).
+     *
+     * ما بترجعش "أقرب حاجة" لما مفيش: السؤال اللي الكتب مش واخداه لازم يرجع فاضي، عشان الرد يقول
+     * لفتحي إن الإجابة مش من الكتب بدل ما يقرا مقطع مالوش علاقة.
+     */
+    fun recall(db: SQLiteDatabase, query: String, limit: Int = 4): SearchResult {
+        val terms = normalize(query).split(" ").filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return SearchResult("none", emptyList())
+        val (ids, remaining) = resolveBooks(db, query)
+        val target = if (ids.isNotEmpty()) remaining else terms
+        if (ids.isNotEmpty() && remaining.isEmpty()) {
+            val sql = COLUMNS + ", 0.0 AS score " +
+                "FROM passages p JOIN books b ON b.id = p.book_id " +
+                "WHERE p.book_id IN (" + ids.joinToString(",") + ") ORDER BY p.id LIMIT ?"
+            return SearchResult("browse", queryRows(db, sql, arrayOf(limit.toString())))
+        }
+        if (target.isEmpty()) return SearchResult("none", emptyList())
+        val all = allQuery(target)
+        if (all != null) {
+            val rows = queryRows(db, rowsSql(ids), arrayOf(all, limit.toString()))
+            if (rows.isNotEmpty()) return SearchResult("books", rows)
+        }
+        if (target.size < 2) return SearchResult("none", emptyList())
+        val any = anyQuery(target) ?: return SearchResult("none", emptyList())
+        val need = needFor(target.size)
+        val wide = (limit * 5).coerceAtMost(60)
+        val cand = queryRows(db, rowsSql(ids), arrayOf(any, wide.toString()))
+        val kept = cand.map { it to coverage(target, it.text, it.heading) }
+            .filter { it.second >= need }
+            .sortedWith(compareByDescending<Pair<Hit, Int>> { it.second }.thenBy { it.first.score })
+            .map { it.first }
+            .take(limit)
+        return if (kept.isEmpty()) SearchResult("none", emptyList()) else SearchResult("books", kept)
+    }
+
+    /** نفس استعلام search() بالظبط من غير فلتر اسم الكتاب، مستخدم في recall(). */
+    private fun rowsSql(ids: List<Long>): String {
+        var sql = COLUMNS + ", bm25(passages_fts, 1.0, 1.5, 2.0, 0.4) AS score " +
+            "FROM passages_fts f JOIN passages p ON p.id = f.rowid " +
+            "JOIN books b ON b.id = p.book_id WHERE passages_fts MATCH ?"
+        if (ids.isNotEmpty()) sql += " AND p.book_id IN (" + ids.joinToString(",") + ")"
+        return sql + " ORDER BY score LIMIT ?"
     }
 
     /** سطر الاقتباس كما يُعرض للقارئ: بلا رقم صفحة، فالملفات لا تحمله. */
