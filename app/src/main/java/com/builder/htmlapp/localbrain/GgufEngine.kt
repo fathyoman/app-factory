@@ -21,12 +21,20 @@ class GgufEngine(
     private val threads: Int = defaultThreads(),
     private val create: (File, Int, Int, (File) -> Boolean) -> LlamaEngine = { file, ctx, th, verify ->
         JniLlamaEngine(file, ctx, th, verify)
-    }
+    },
+    /** Where the attempt log goes. Injected so a unit test can read it without Android's log. */
+    private val log: (String) -> Unit = { android.util.Log.i(TAG, it) }
 ) : LlmEngine {
 
     companion object {
         const val N_CTX = 2048
         const val DEFAULT_MAX_TOKENS = 512
+
+        /** How far attempt 3 raises the context in one go, and where it stops. */
+        const val CTX_STEP = 1024
+        const val MAX_CTX = 6144
+
+        const val TAG = "NOVA_GEN"
 
         /** Half the cores, never more than four: llama.cpp slows down past that on a phone. */
         fun defaultThreads(): Int {
@@ -50,8 +58,35 @@ class GgufEngine(
     @Volatile var lastGenerateMs: Long = 0L
         private set
 
+    /** The context size the engine is actually open with, which attempt 3 may have raised. */
+    @Volatile var nCtxNow: Int = nCtx
+        private set
+
+    private val modelPathRef = java.util.concurrent.atomic.AtomicReference<String>("")
+
+    /**
+     * A failed generation has three attempts, in this order and never at the same time: the plain
+     * call (the native side trims the oldest prompt tokens), then the same prompt with fewer tokens
+     * to generate, then a bigger context. Each attempt hands off to the next only when the engine
+     * says it failed, and each says so in the log, so the one that answered is visible.
+     */
+    enum class GenStep(val label: String) {
+        TRIMMED_PROMPT("trimmed-prompt"),
+        FEWER_TOKENS("fewer-tokens"),
+        BIGGER_CONTEXT("bigger-context")
+    }
+
+    /** Which attempt answered the last reply. Null until a reply succeeds. */
+    @Volatile var lastStep: GenStep? = null
+        private set
+
+    /** One line per attempt that failed, in the order they were tried. */
+    @Volatile var lastAttemptLog: List<String> = emptyList()
+        private set
+
     override fun load(modelPath: String, cacheDir: String?, maxTokens: Int?) {
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, 1024)
+        modelPathRef.set(modelPath)
         val file = File(modelPath)
         val e = create(file, nCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
         if (!e.isAvailable()) {
@@ -75,13 +110,77 @@ class GgufEngine(
         val bad = params.unsupported()
         if (bad.isNotEmpty())
             throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
+        if (engine == null) throw IllegalStateException("engine not loaded")
+        val built = Qwen3Prompt.build(system, prompt)
+        val want = params.maxTokensOr(maxTokens)
+        val failures = ArrayList<String>()
+
+        /* Attempt 1: the plain call. The native side trims the oldest prompt tokens rather than
+           refusing, and reports how many it dropped. */
+        try {
+            val text = runOnce(built, want)
+            lastStep = GenStep.TRIMMED_PROMPT
+            lastAttemptLog = failures
+            if (text.isNotEmpty()) onChunk(text)
+            return text
+        } catch (t: Throwable) { failures.add(note(GenStep.TRIMMED_PROMPT, t)) }
+
+        /* Attempt 2: same prompt, fewer tokens to generate. It only runs because attempt 1 failed. */
+        try {
+            val text = runOnce(built, maxOf(128, want / 2))
+            lastStep = GenStep.FEWER_TOKENS
+            lastAttemptLog = failures
+            log("attempt 2 (fewer tokens) answered")
+            if (text.isNotEmpty()) onChunk(text)
+            return text
+        } catch (t: Throwable) { failures.add(note(GenStep.FEWER_TOKENS, t)) }
+
+        /* Attempt 3: one step up in context size, then the plain call again. */
+        try {
+            reopenWithBiggerContext()
+            val text = runOnce(built, want)
+            lastStep = GenStep.BIGGER_CONTEXT
+            lastAttemptLog = failures
+            log("attempt 3 (bigger context, " + nCtxNow + ") answered")
+            if (text.isNotEmpty()) onChunk(text)
+            return text
+        } catch (t: Throwable) { failures.add(note(GenStep.BIGGER_CONTEXT, t)) }
+
+        lastAttemptLog = failures
+        throw IllegalStateException("generation failed after three attempts: " + failures.joinToString("; "))
+    }
+
+    /** One call to the engine, timed. Throws what the engine throws: the caller decides what next. */
+    private fun runOnce(prompt: String, tokens: Int): String {
         val e = engine ?: throw IllegalStateException("engine not loaded")
         val t0 = System.currentTimeMillis()
-        val raw = e.generate(Qwen3Prompt.build(system, prompt), params.maxTokensOr(maxTokens))
+        val raw = e.generate(prompt, tokens)
         lastGenerateMs = System.currentTimeMillis() - t0
-        val text = Qwen3Prompt.clean(raw)
-        if (text.isNotEmpty()) onChunk(text)
-        return text
+        return Qwen3Prompt.clean(raw)
+    }
+
+    private fun note(step: GenStep, t: Throwable): String {
+        val line = "attempt " + (step.ordinal + 1) + " (" + step.label + ") failed: " +
+            t.javaClass.simpleName + ": " + t.message.orEmpty().take(120)
+        log(line)
+        return line
+    }
+
+    /**
+     * Attempt 3's move: close the engine and open it again with one step more context. The step is
+     * fixed so the growth is bounded, and it is reported in [nCtxNow] and in the status line.
+     */
+    private fun reopenWithBiggerContext() {
+        val path = modelPathRef.get()
+        if (path.isEmpty()) throw IllegalStateException("no model path to reopen")
+        val next = (nCtxNow + CTX_STEP).coerceAtMost(MAX_CTX)
+        if (next == nCtxNow) throw IllegalStateException("context is already at its ceiling " + MAX_CTX)
+        close()
+        val e = create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        if (!e.isAvailable()) throw IllegalStateException("reopen with context " + next + " failed")
+        engine = e
+        nCtxNow = next
+        log("reopened with context " + next)
     }
 
     override fun close() {
