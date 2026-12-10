@@ -55,10 +55,21 @@ class GgufEngine(
         backendInUse = "cpu/llama.cpp"
     }
 
-    override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String {
+    override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String =
+        generate(system, prompt, timeoutMs, GenParams.DEFAULT, onChunk)
+
+    /**
+     * نفس [generate] بمعاملات. أي معامل الحلقة الحالية ما تقدرش تحترمه بيرمي استثناء باسمه، مش
+     * بيتبلع: قياس على معامل متجاهَل هو قياس كداب.
+     */
+    fun generate(system: String?, prompt: String, timeoutMs: Long, params: GenParams,
+                 onChunk: (String) -> Unit): String {
+        val bad = params.unsupported()
+        if (bad.isNotEmpty())
+            throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
         val e = engine ?: throw IllegalStateException("engine not loaded")
         val t0 = System.currentTimeMillis()
-        val raw = e.generate(Qwen3Prompt.build(system, prompt), maxTokens)
+        val raw = e.generate(Qwen3Prompt.build(system, prompt), params.maxTokensOr(maxTokens))
         lastGenerateMs = System.currentTimeMillis() - t0
         val text = Qwen3Prompt.clean(raw)
         if (text.isNotEmpty()) onChunk(text)

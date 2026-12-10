@@ -31,9 +31,16 @@ object EgyptianAnswer {
      * وn_predict 400 مش ممكنين من غير توسيع واجهة الإنجن. ده الجزء اللي محتاج تليفون/إنجن عشان
      * يتأكد، ومش بيتدّعي هنا.
      */
-    const val NOT_WIRED = "sampling params (temp 0, top_k 1, seed 42, n_predict 400/80) need an engine " +
-        "surface that does not exist yet; early stop on the finished الإجابة: line is not wired either, " +
-        "so the 400 cap stays and extraction happens after the fact"
+    /**
+     * اللي لسه مش متوصل، بعد ما اتقرأ الكود الأصلي: حلقة التوليد في llama_jni.c:100-101 مبنية على
+     * greedy بس. فالباس الأول (temp 0، top_k 1، seed 42) هو هو greedy ويتكرر زي ما اتقاس. الباس
+     * التاني (temp 0.7، top_p 0.9، top_k 20) مش ممكن من غير sampler chain في C. والوقف على سطر
+     * «الإجابة:» مش ممكن جوه الحلقة، فالسقف 400 بيفضل والاستخراج بعد ما ترجع. GenParams بيرفض
+     * أي معامل مش مدعوم بدل ما يقبله ويتجاهله.
+     */
+    const val NOT_WIRED = "pass 2 sampling (temp 0.7, top_p 0.9, top_k 20) needs a sampler chain in " +
+        "llama_jni.c; early stop on the finished الإجابة: line needs the stop inside the decode loop, " +
+        "so the 400 cap stands and extraction happens after the fact"
 
     /** آخر تطابق لسطر «الإجابة: …»، مش الأول: الموديل ممكن يكتبها في التفكير كمان. */
     private val ANSWER_LINE = Regex("الإجابة\\s*:\\s*([^\\n]+)")
