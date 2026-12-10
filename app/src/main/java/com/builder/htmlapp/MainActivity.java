@@ -196,6 +196,7 @@ public class MainActivity extends Activity {
                     new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView view, String url) {
+                recoverOutboxOnce();
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
                 view.evaluateJavascript(META_JS, null);
@@ -968,38 +969,36 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void sendSms(final String number, final String text) {
                 if (!isTrustedCaller()) { return; }
-                runOnUiThread(new Runnable() { public void run() {
-                    try {
-                        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + (number == null ? "" : number)));
-                        i.putExtra("sms_body", text == null ? "" : text);
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { showToast("No SMS app found"); }
-                }});
+                queueSend("sms", number == null ? "" : number, text == null ? "" : text);
             }
             @JavascriptInterface public void sendWhatsApp(final String phone, final String text) {
                 if (!isTrustedCaller()) { return; }
-                runOnUiThread(new Runnable() { public void run() {
-                    try {
-                        String digits = phone == null ? "" : phone.replaceAll("[^0-9]", "");
-                        String u = "https://wa.me/" + digits + "?text=" + java.net.URLEncoder.encode(text == null ? "" : text, "UTF-8");
-                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { showToast("WhatsApp is not installed"); }
-                }});
+                queueSend("wa", phone == null ? "" : phone, text == null ? "" : text);
             }
             @JavascriptInterface public void sendEmail(final String to, final String subject, final String body) {
                 if (!isTrustedCaller()) { return; }
-                runOnUiThread(new Runnable() { public void run() {
-                    try {
-                        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + (to == null ? "" : to)));
-                        i.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "" : subject);
-                        i.putExtra(Intent.EXTRA_TEXT, body == null ? "" : body);
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { showToast("No email app found"); }
-                }});
+                String payload;
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("subject", subject == null ? "" : subject);
+                    o.put("body", body == null ? "" : body);
+                    payload = o.toString();
+                } catch (Exception e) { payload = "{\"subject\":\"\",\"body\":\"\"}"; }
+                queueSend("email", to == null ? "" : to, payload);
+            }
+            @JavascriptInterface public String outboxJson() {
+                if (!isLocalPage()) { return "{\"rows\":[],\"open\":0}"; }
+                try { return outbox().json(); } catch (Throwable t) { return "{\"rows\":[],\"open\":0}"; }
+            }
+            @JavascriptInterface public boolean outboxRetry(long id) {
+                if (!isLocalPage()) { return false; }
+                boolean ok = outbox().retryNow(id);
+                if (ok) { flushOutbox(); }
+                return ok;
+            }
+            @JavascriptInterface public boolean outboxCancel(long id) {
+                if (!isLocalPage()) { return false; }
+                return outbox().cancel(id);
             }
             @JavascriptInterface public void openApp(String pkg) {
                 if (!isTrustedCaller()) { return; }
@@ -1747,7 +1746,7 @@ public class MainActivity extends Activity {
         return u != null && u.startsWith("file:///android_asset/");
     }
     private boolean isTrustedCaller() {
-        // الصفحة المحلية بس. أي محتوى جاي من النت مابيوصلش للجسر، حتى لو المستخدم سمح بتنزيله.
+        // الصفحة المحلية بس. أي محتوى جاي من النت مابيوصّلش للجسر، حتى لو المستخدم سمح بتنزيله.
         return isLocalPage();
     }
     /** يسجّل الطلب الممنوع من غير ما يكبّر الذاكرة: عدد + آخر 20 نطاق بس. */
@@ -1757,6 +1756,110 @@ public class MainActivity extends Activity {
         synchronized (blockedHosts) {
             if (blockedHosts.size() >= BLOCKED_HOSTS_MAX) { return; }
             blockedHosts.add(host);
+        }
+    }
+    // ===== صندوق الإرسال: الرسالة تتسجل قبل ما تتفتح، فلو التطبيق اتقفل في النص مفيش رسالة تضيع =====
+    private boolean outboxRecovered;
+    private void recoverOutboxOnce() {
+        if (outboxRecovered) { return; }
+        outboxRecovered = true;
+        try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
+        flushOutbox();
+        // صف فضل "بيتبعت" من عملية ماتت قبل أقل من دقيقة: بنستنى الدقيقة تخلص قبل ما نقول مش عارفين.
+        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
+            try {
+                if (outbox().recover() > 0) { flushOutbox(); }
+            } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
+        }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+    }
+    private com.builder.htmlapp.outbox.Outbox outbox() {
+        return com.builder.htmlapp.outbox.Outbox.Companion.get(this);
+    }
+    /** يسجّل الرسالة في صندوق الإرسال وبعدين يحاول يبعتها على طول. */
+    private void queueSend(final String kind, final String target, final String payload) {
+        final com.builder.htmlapp.engine.Risk risk = com.builder.htmlapp.engine.RiskGate.INSTANCE.classify(payload);
+        long id;
+        try {
+            id = outbox().enqueue(kind, target, payload, risk);
+        } catch (Throwable t) {
+            id = -1L;
+        }
+        if (id < 0) {
+            showToast("مش قادر أسجّل الرسالة في قائمة الإرسال");
+            return;
+        }
+        flushOutbox();
+    }
+    /** يحاول يبعت كل اللي مستحق، واحد ورا التاني، في نفس ترتيب ما اتكتب. */
+    private void flushOutbox() {
+        runOnUiThread(new Runnable() { public void run() {
+            try {
+                com.builder.htmlapp.outbox.Outbox ob = outbox();
+                for (int n = 0; n < 5; n++) {
+                    com.builder.htmlapp.outbox.Outbox.Row row = ob.claimNext();
+                    if (row == null) { break; }
+                    dispatchPending(row);
+                }
+            } catch (Throwable t) {
+                android.util.Log.w("Nova", "outbox flush failed: " + t);
+            }
+        }});
+    }
+    /**
+     * ينفّذ صف واحد. الخطر بيتقاس تاني هنا، مش وقت ما اتكتب: لو بقى أعلى من اللي المستخدم وافق عليه،
+     * الصف بيتلغى وبيتقاله، ومش بيتبعت سراً.
+     */
+    private void dispatchPending(final com.builder.htmlapp.outbox.Outbox.Row row) {
+        com.builder.htmlapp.outbox.Outbox ob = outbox();
+        String text = row.getPayload();
+        String subject = "";
+        if (row.getKind().equals("email")) {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(row.getPayload());
+                subject = o.optString("subject", "");
+                text = o.optString("body", "");
+            } catch (Exception ignored) {}
+        }
+        com.builder.htmlapp.engine.Risk replay = com.builder.htmlapp.engine.RiskGate.INSTANCE.classify(text);
+        com.builder.htmlapp.outbox.OutboxPolicy.Replay verdict =
+            com.builder.htmlapp.outbox.OutboxPolicy.INSTANCE.replay(
+                com.builder.htmlapp.outbox.OutboxPolicy.INSTANCE.parse(row.getRisk()), replay);
+        if (verdict == com.builder.htmlapp.outbox.OutboxPolicy.Replay.CANCEL) {
+            ob.markCanceled(row.getId(), "مرفوض: الخطر اتغيّر لـ" + replay.name());
+            showToast("الرسالة اتلغت: الخطر اتغيّر");
+            return;
+        }
+        if (verdict == com.builder.htmlapp.outbox.OutboxPolicy.Replay.ASK_AGAIN) {
+            ob.markCanceled(row.getId(), "محتاج موافقة تانية قبل الإرسال");
+            showToast("الرسالة مستنية موافقة تانية");
+            return;
+        }
+        try {
+            Intent i;
+            if (row.getKind().equals("sms")) {
+                i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + row.getTarget()));
+                i.putExtra("sms_body", text);
+            } else if (row.getKind().equals("wa")) {
+                String digits = row.getTarget().replaceAll("[^0-9]", "");
+                i = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://wa.me/" + digits + "?text=" + java.net.URLEncoder.encode(text, "UTF-8")));
+            } else if (row.getKind().equals("email")) {
+                i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + row.getTarget()));
+                i.putExtra(Intent.EXTRA_SUBJECT, subject);
+                i.putExtra(Intent.EXTRA_TEXT, text);
+            } else {
+                ob.markCanceled(row.getId(), "نوع إرسال مش معروف: " + row.getKind());
+                return;
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            // اتسلّمت للتطبيق اللي هيرسلها. الإرسال نفسه مش في إيدينا، والصف بيقول كده.
+            ob.markDone(row.getId());
+        } catch (Exception e) {
+            String msg = row.getKind().equals("wa") ? "واتساب مش متثبت" :
+                (row.getKind().equals("email") ? "مفيش تطبيق إيميل" : "مفيش تطبيق رسايل");
+            ob.markRetry(row.getId(), msg + ": " + e.getClass().getSimpleName());
+            showToast(msg);
         }
     }
     private void hideSplash() {
