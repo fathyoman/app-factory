@@ -22,7 +22,7 @@ class GgufStructureTest {
     private fun u64(v: Long) = ByteArray(8) { i -> ((v shr (8 * i)) and 0xff).toByte() }
     private fun str(s: String) = u64(s.toByteArray().size.toLong()) + s.toByteArray()
 
-    private fun header(tensorsDeclared: Long, tensorOffsets: List<Long>): ByteArray {
+    private fun header(tensorsDeclared: Long, tensorOffsets: List<Long>, type: Long = 0L): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         out.write("GGUF".toByteArray())
         out.write(u32(3))
@@ -35,7 +35,7 @@ class GgufStructureTest {
             out.write(str("tensor.$i"))
             out.write(u32(1))
             out.write(u64(16))
-            out.write(u32(0))
+            out.write(u32(type))
             out.write(u64(tensorOffsets[i]))
         }
         return out.toByteArray()
@@ -76,7 +76,30 @@ class GgufStructureTest {
         val f = file("past.gguf", header(tensorsDeclared = 1, tensorOffsets = listOf(999_999L)), 4096)
         val s = GgufCheck.structure(f)
         assertFalse("the file cannot be as long as the header claims: " + s.reason, s.complete)
-        assertTrue("and it says why: " + s.reason, s.reason.contains("last tensor"))
+        assertTrue("and it says why: " + s.reason, s.reason.contains("a tensor ends at"))
+    }
+
+    @Test
+    fun a_file_that_stops_in_the_middle_of_a_tensor_is_not_complete() {
+        /* One F32 tensor of 16 values is 64 bytes. A file carrying the header and only half of those
+           bytes is long enough to pass a "the last tensor starts inside the file" check, and it is
+           still not a model. */
+        val h = header(tensorsDeclared = 1, tensorOffsets = listOf(0L))
+        val dataStart = ((h.size + 31) / 32) * 32
+        val whole = file("whole-tensor.gguf", h, dataStart + 64L)
+        assertTrue("all 64 bytes present: " + GgufCheck.structure(whole).reason, GgufCheck.structure(whole).complete)
+        val cut = file("cut-tensor.gguf", h, dataStart + 32L)
+        val s = GgufCheck.structure(cut)
+        assertFalse("half a tensor is not a tensor: " + s.reason, s.complete)
+        assertTrue("and it names where the data ends: " + s.reason, s.reason.contains("a tensor ends at"))
+    }
+
+    @Test
+    fun a_tensor_type_this_build_cannot_size_is_not_called_complete() {
+        val h = header(tensorsDeclared = 1, tensorOffsets = listOf(0L), type = 999L)
+        val s = GgufCheck.structure(file("unknown-type.gguf", h, 4096))
+        assertFalse("a size that cannot be computed is not a check", s.complete)
+        assertTrue("and it says which type: " + s.reason, s.reason.contains("cannot size (999)"))
     }
 
     @Test

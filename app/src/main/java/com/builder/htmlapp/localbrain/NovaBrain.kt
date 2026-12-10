@@ -53,6 +53,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("runTier", running.tier)
             out.put("runTierLabel", running.label)
             out.put("runTierModel", running.model)
+            out.put("runSizeLabel", running.sizeLabel())
             out.put("tierReason", choice.reason)
             out.put("tierInstalled", choice.installed)
             choice.wanted?.let {

@@ -3,6 +3,7 @@ package com.builder.htmlapp.localbrain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.io.File
 import org.junit.Test
 
 /**
@@ -68,11 +69,32 @@ class TierFallbackTest {
     }
 
     @Test
+    fun the_screen_shows_the_tier_that_is_running_not_the_one_being_downloaded() {
+        /* The button downloads the job pin and the engine runs the tier read from disk; when those
+           differ, the status line has to name the running one. */
+        val src = source("ai-agent/index.html")
+        assertTrue("ai-agent/index.html was not found", src != null)
+        val line = src!!.substringAfter("function brainRefresh").substringBefore("\n}\n")
+        assertTrue("the status line must read runTierModel: " + line.take(200), line.contains("runTierModel"))
+        assertTrue("and its own size, so the two numbers belong to the same tier", line.contains("runSizeLabel"))
+    }
+
+    @Test
     fun with_nothing_on_disk_it_keeps_the_held_pin_and_says_so_instead_of_looping() {
         val r = resolve(held = BrainPins.MEDIUM)
         assertEquals(BrainPins.TIER_MEDIUM, r.pin.tier)
         assertEquals(TierFallback.Step.SMALLEST_PRESENT, r.step)
         assertEquals(3, r.log.size)
         assertEquals("smallest-present failed: no model file on disk", r.log.last())
+    }
+
+    private fun source(rel: String): String? {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            val f = File(dir, rel)
+            if (f.isFile) return f.readText()
+            dir = dir.parentFile
+        }
+        return null
     }
 }

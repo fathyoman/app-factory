@@ -843,7 +843,7 @@ function brainRefresh(){
     note.style.whiteSpace='pre-line';
     note.textContent=nt;
   }
-  if(sum){sum.textContent=(j.tierModel||'')+' · '+(j.sizeLabel||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
+  if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
   if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
   if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
   if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}

@@ -109,7 +109,7 @@ object GgufCheck {
                 if (key == "general.alignment" && type == 4L) alignment = r.u32() else r.skipValue(type)
                 k++
             }
-            var lastEnd = 0L
+            val ends = ArrayList<Long>()
             while (walked < tensors) {
                 /* A tensor always has a name. Reading past the end of the metadata lands in padding or
                    data, and a zero-length name there is how a truncated header shows itself. */
@@ -119,17 +119,23 @@ object GgufCheck {
                 }
                 val dims = r.u32()
                 if (dims < 0L || dims > 8L) return Structure(false, "tensor $walked declares $dims dimensions", tensors, walked, 0, 0)
+                val shape = LongArray(dims.toInt())
                 var i = 0L
-                while (i < dims) { r.u64(); i++ }
-                r.u32()
+                while (i < dims) { shape[i.toInt()] = r.u64(); i++ }
+                val type = r.u32().toInt()
                 val offset = r.u64()
-                if (offset > lastEnd) lastEnd = offset
+                /* Every tensor's own bytes, not just where it starts: a file that ends in the middle of
+                   a tensor is not a file the engine can load, however long it is. */
+                val size = tensorBytes(type, shape)
+                    ?: return Structure(false, "tensor $walked has a ggml type this build cannot size ($type)", tensors, walked, 0, 0)
+                ends.add(offset + size)
                 walked++
             }
             dataStart = ((r.pos + alignment - 1) / alignment) * alignment
-            val end = dataStart + lastEnd
+            val worst = ends.maxOrNull() ?: 0L
+            val end = dataStart + worst
             if (end > total) {
-                return Structure(false, "the header's last tensor starts at " + end + " but the file is " + total + " bytes", tensors, walked, dataStart, end)
+                return Structure(false, "a tensor ends at " + end + " but the file is " + total + " bytes", tensors, walked, dataStart, end)
             }
         } finally {
             try { bytes.close() } catch (_: Throwable) {}
@@ -144,6 +150,33 @@ object GgufCheck {
             return Structure(false, "the end of the file could not be read", tensors, walked, dataStart, total)
         }
         return Structure(true, "ok", tensors, walked, dataStart, total)
+    }
+
+    /**
+     * Blocks per element group and bytes per block for the ggml types a phone model uses. A type that
+     * is not here is not guessed at: the file is reported as not complete, because a size this build
+     * cannot compute is not a check.
+     */
+    private val BLOCK = mapOf(
+        0 to (1 to 4), 1 to (1 to 2), 2 to (32 to 18), 3 to (32 to 20), 6 to (32 to 22), 7 to (32 to 24),
+        8 to (32 to 34), 9 to (32 to 40), 10 to (256 to 84), 11 to (256 to 110), 12 to (256 to 144),
+        13 to (256 to 176), 14 to (256 to 210), 15 to (256 to 292), 16 to (256 to 66), 17 to (256 to 74),
+        18 to (256 to 98), 19 to (256 to 50), 20 to (32 to 18), 21 to (256 to 110), 22 to (256 to 82),
+        23 to (256 to 136), 24 to (1 to 1), 25 to (1 to 2), 26 to (1 to 4), 27 to (1 to 8), 28 to (1 to 8),
+        29 to (256 to 56), 30 to (1 to 2), 34 to (256 to 54), 35 to (256 to 66), 39 to (32 to 17)
+    )
+
+    /** The bytes one tensor of [type] and [shape] takes. Null when this build cannot size the type. */
+    fun tensorBytes(type: Int, shape: LongArray): Long? {
+        val spec = BLOCK[type] ?: return null
+        var elements = 1L
+        for (d in shape) {
+            if (d <= 0L) return 0L
+            if (elements > Long.MAX_VALUE / d) return null
+            elements *= d
+        }
+        val blocks = (elements + spec.first - 1) / spec.first
+        return blocks * spec.second
     }
 
     /** Reads the header field by field and keeps the byte position, which the data section depends on. */
