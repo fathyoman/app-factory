@@ -1,0 +1,189 @@
+package com.builder.htmlapp.localbrain
+
+import android.app.Activity
+import android.os.Build
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import java.io.File
+import org.json.JSONObject
+
+/**
+ * The page's door to the on-device brain.
+ *
+ * Everything here is local: the model file, the engine, the numbers. Nothing in this class opens a
+ * socket except the one download the owner taps, which goes to the pinned Hugging Face URL only.
+ *
+ * The page asks a question and gets either an answer with its timing, or a plain reason it could not
+ * answer, so the router can decide to go to the cloud instead of pretending a small model knows.
+ */
+class NovaBrain(private val activity: Activity, private val web: WebView) {
+
+    private val app get() = activity.applicationContext
+
+    private fun post(js: String) {
+        try { web.post { web.evaluateJavascript(js, null) } } catch (_: Throwable) {}
+    }
+
+    /** Which model this phone gets, what it costs to download, and how far along it is. */
+    @JavascriptInterface
+    fun statusJson(): String {
+        val out = JSONObject()
+        try {
+            val pin = GgufBrain.chosen(app)
+            val install = GgufBrainInstall(app, pin).state()
+            val mgr = GgufBrain.manager(app)
+            val file = GgufBrain.modelFile(app, pin)
+            out.put("model", Build.MODEL ?: "")
+            out.put("sdk", Build.VERSION.SDK_INT)
+            out.put("totalMemMb", AndroidProbes.totalRamBytes(app) / (1024 * 1024))
+            out.put("tier", pin.tier)
+            out.put("tierModel", pin.model)
+            out.put("tierAuto", GgufBrain.tierOverride(app) == null)
+            out.put("fileName", pin.file)
+            out.put("expectedBytes", pin.bytes)
+            out.put("sizeLabel", pin.sizeLabel())
+            out.put("sha8", pin.shortHash())
+            out.put("state", install.state.name)
+            out.put("percent", install.percent)
+            out.put("haveBytes", install.haveBytes)
+            out.put("reason", install.reason)
+            out.put("fileBytes", if (file.isFile) file.length() else 0L)
+            out.put("engine", mgr.state.name)
+            out.put("lastError", mgr.lastError ?: "")
+            out.put("ready", mgr.isReady && install.ready)
+            val eng = mgr.lastReplyMetrics
+            if (eng != null) {
+                out.put("lastMs", eng.totalMs)
+                out.put("firstMs", eng.firstChunkMs)
+            }
+            out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            out.put("nCtx", GgufEngine.N_CTX)
+            out.put("threads", GgufEngine.defaultThreads())
+            out.put("mmap", true)
+        } catch (t: Throwable) {
+            try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    @JavascriptInterface
+    fun ready(): Boolean = try {
+        GgufBrain.manager(app).isReady && GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
+    } catch (t: Throwable) {
+        false
+    }
+
+    /** The one tap. Downloads the pinned file, resuming a part file when there is one. */
+    @JavascriptInterface
+    fun download() {
+        Thread {
+            val pin = GgufBrain.chosen(app)
+            val installer = GgufBrainInstall(app, pin)
+            installer.download(
+                onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
+                onDone = { state ->
+                    val ok = state.ready
+                    post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
+                }
+            )
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun deleteModel() {
+        Thread {
+            val pin = GgufBrain.chosen(app)
+            GgufBrain.unload()
+            val state = GgufBrainInstall(app, pin).delete()
+            post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
+        }.start()
+    }
+
+    /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
+    @JavascriptInterface
+    fun setTier(tier: String) {
+        GgufBrain.unload()
+        GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
+    }
+
+    @JavascriptInterface
+    fun unload() {
+        GgufBrain.unload()
+    }
+
+    /**
+     * Answers from the phone. Blocking on purpose: the page is waiting for this reply and the caller
+     * already shows "بيفكر". A failure comes back as {ok:false, reason} and never as an empty answer.
+     */
+    @JavascriptInterface
+    fun ask(system: String, user: String): String {
+        val out = JSONObject()
+        val started = System.currentTimeMillis()
+        try {
+            val pin = GgufBrain.chosen(app)
+            val mgr = GgufBrain.manager(app)
+            when (val r = mgr.generate(system.ifBlank { null }, user)) {
+                is GenResult.Ok -> {
+                    val text = r.text.trim()
+                    out.put("ok", text.isNotEmpty())
+                    out.put("text", text)
+                    out.put("ms", r.metrics.totalMs)
+                    out.put("tier", pin.tier)
+                    out.put("unknown", text.isEmpty() || isUnsure(text))
+                    if (text.isEmpty()) out.put("reason", "reply was empty")
+                }
+                is GenResult.Failed -> {
+                    out.put("ok", false)
+                    out.put("reason", r.reason)
+                    out.put("kind", r.kind.name)
+                    out.put("tier", pin.tier)
+                }
+            }
+        } catch (t: Throwable) {
+            try {
+                out.put("ok", false)
+                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            } catch (_: Throwable) {}
+        }
+        try { out.put("elapsedMs", System.currentTimeMillis() - started) } catch (_: Throwable) {}
+        return out.toString()
+    }
+
+    /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
+    @JavascriptInterface
+    fun facts(): String = try {
+        val pin = GgufBrain.chosen(app)
+        val mgr = GgufBrain.manager(app)
+        val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
+        "dev=${Build.MODEL} ram=${totalGb}G tier=${pin.tier} brain=${mgr.state.name}" +
+            (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
+    } catch (t: Throwable) {
+        "dev=? brain=?"
+    }
+
+    private fun isUnsure(text: String): Boolean {
+        val t = text.trim()
+        if (t.length < 3) return true
+        return UNSURE.any { t.startsWith(it) }
+    }
+
+    companion object {
+        /** The exact phrases the prompt asks for when the phone's model does not know. */
+        val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")
+
+        private fun jsQuote(s: String): String {
+            val b = StringBuilder("\"")
+            for (c in s) {
+                when (c) {
+                    '"' -> b.append("\\\"")
+                    '\\' -> b.append("\\\\")
+                    '\n' -> b.append("\\n")
+                    '\r' -> b.append("\\r")
+                    '\t' -> b.append("\\t")
+                    else -> if (c < ' ') b.append("\\u%04x".format(c.code)) else b.append(c)
+                }
+            }
+            return b.append("\"").toString()
+        }
+    }
+}

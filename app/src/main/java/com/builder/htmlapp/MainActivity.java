@@ -365,6 +365,11 @@ public class MainActivity extends Activity {
         // Theme layer. The page paints; this remembers the choice and owns the system bars.
         themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this);
         w.addJavascriptInterface(themeBridge, "NovaTheme");
+        // On-device brain. Everything behind this name is local: the pinned GGUF file, its download,
+        // and the answers that never leave the phone.
+        final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
+                new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w);
+        w.addJavascriptInterface(novaBrain, "NovaBrain");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {
