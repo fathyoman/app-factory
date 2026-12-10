@@ -45,7 +45,13 @@ object ScreenDsl {
         val text: String,
         val nodes: List<DslNode>,
         val foregroundPackage: String,
-        val truncated: Boolean
+        val truncated: Boolean,
+        /**
+         * Which read of the screen this is. The numbers in [text] only mean anything against the read
+         * they came from, so a press carries this back and is refused if the screen has been read
+         * again since. Zero means the caller did not number its reads.
+         */
+        val version: Long = 0L
     )
 
     fun render(
@@ -53,9 +59,10 @@ object ScreenDsl {
         screenW: Int,
         screenH: Int,
         maxLines: Int = MAX_LINES,
-        maxText: Int = MAX_TEXT
+        maxText: Int = MAX_TEXT,
+        version: Long = 0L
     ): Rendered {
-        if (root == null) return Rendered("(no active window)", emptyList(), "", false)
+        if (root == null) return Rendered("(no active window)", emptyList(), "", false, version)
         val pkg = root.packageName ?: "?"
         val nodes = ArrayList<DslNode>(64)
         val sb = StringBuilder()
@@ -106,7 +113,7 @@ object ScreenDsl {
         }
         emit(root, 0)
         if (truncated) sb.append("(… tree truncated at ").append(nodes.size).append(" nodes)\n")
-        return Rendered(sb.toString().trimEnd(), nodes, pkg, truncated)
+        return Rendered(sb.toString().trimEnd(), nodes, pkg, truncated, version)
     }
 
     // Accessibility trees can change between counting and reading children.
