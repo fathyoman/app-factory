@@ -23,4 +23,4 @@ aapt2 dump packagename signed.apk        # must print com.fathyoman.aiagent
 apksigner verify --print-certs signed.apk  # SHA-256 must equal the fingerprint above
 ```
 
-versionCode policy: workflow run_number + 1000, always increasing. Never ship a versionCode lower than what is already installed.
+versionCode policy: GITHUB_RUN_NUMBER + nova.versionCodeOffset (gradle.properties, currently 1100), always increasing. Never ship a versionCode lower than what is already installed.
