@@ -28,6 +28,9 @@ object GgufBrain {
      */
     @Volatile private var epoch: Int = 0
 
+    /** The last tier line that was logged, so the same line is not written on every read. */
+    @Volatile private var lastTierLine: String = ""
+
     fun epoch(): Int = epoch
 
     /** Called when the owner cancels or changes something the running model was planned around. */
@@ -50,6 +53,14 @@ object GgufBrain {
     /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
     fun isInstalled(ctx: Context, pin: GgufPin): Boolean =
         GgufCheck.check(modelFile(ctx, pin), pin).ok
+
+    /**
+     * Whether a tier's file is certainly complete: the pinned size, the magic, and a walked header
+     * whose tensors and byte count account for the file. This is what the tier decision is allowed to
+     * treat as proof, because a size alone is not.
+     */
+    fun isComplete(ctx: Context, pin: GgufPin): Boolean =
+        GgufCheck.complete(modelFile(ctx, pin), pin)
 
     /** The live pick, with the reason, for the status line. */
     fun pick(ctx: Context): TierChoice {
@@ -104,10 +115,17 @@ object GgufBrain {
         val r = TierFallback.resolve(
             held,
             exists = { File(modelFile(app, it).path).isFile },
-            certain = { isInstalled(app, it) }
+            certain = { isComplete(app, it) }
         )
+        /* Once per change, not once per read: the status line asks for this several times a second. */
         if (r.step != TierFallback.Step.END_JOB) {
-            android.util.Log.i(TAG_TIER, "tier held=" + held.tier + " running=" + r.pin.tier + " step=" + r.step.label + " | " + r.log.joinToString("; "))
+            val line = "tier held=" + held.tier + " running=" + r.pin.tier + " step=" + r.step.label + " | " + r.log.joinToString("; ")
+            if (line != lastTierLine) {
+                lastTierLine = line
+                android.util.Log.i(TAG_TIER, line)
+            }
+        } else if (lastTierLine.isNotEmpty()) {
+            lastTierLine = ""
         }
         return r.pin
     }

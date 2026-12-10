@@ -31,7 +31,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return ""
         val out = JSONObject()
         try {
-            val pin = GgufBrain.chosen(app)
+            /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
+               reported beside it, so the screen and the button can never disagree. */
+            val pin = GgufBrain.pinForJob(app)
+            val running = GgufBrain.chosen(app)
             /* The live pick, recomputed rather than read from the held job pin, so the line explains
                a tier that changed under the owner instead of hiding it. */
             val choice = GgufBrain.pick(app)
@@ -46,6 +49,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("tier", pin.tier)
             out.put("tierLabel", pin.label)
             out.put("tierModel", pin.model)
+            /* What is running right now, which is the tier whose file is on disk. */
+            out.put("runTier", running.tier)
+            out.put("runTierLabel", running.label)
+            out.put("runTierModel", running.model)
             out.put("tierReason", choice.reason)
             out.put("tierInstalled", choice.installed)
             choice.wanted?.let {
