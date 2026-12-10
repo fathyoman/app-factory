@@ -45,13 +45,17 @@ object ModelDownloader {
         maxRetries: Int = 6,
         backoffMs: (Int) -> Long = { attempt -> (400L * attempt).coerceAtMost(3_000L) },
         verify: (File) -> Boolean = { LlamaModel.verify(it, size, sha256) },
+        /* Free space demanded before the first byte. The caller owns this because it owns the file:
+           the downloader writes one .part, verifies it, then renames, so the peak is one copy plus a
+           margin - not the old size + 20 percent. */
+        needDiskBytes: Long = size + size / 5,
     ): Result {
         /* One writer per target, or none. A second tap is told so instead of fighting the first. */
         val held = DownloadLock.acquire(dest)
             ?: return Result.Refused("فيه تنزيل شغال بالفعل. استنى لما يخلص.")
         return try {
             downloadLocked(confirmed, dest, open, freeBytes, url, size, sha256, onProgress,
-                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify)
+                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify, needDiskBytes)
         } finally {
             held.close()
         }
@@ -72,11 +76,12 @@ object ModelDownloader {
         maxRetries: Int,
         backoffMs: (Int) -> Long,
         verify: (File) -> Boolean,
+        needDiskBytes: Long,
     ): Result {
         if (!confirmed) return Result.Refused("محتاج موافقتك بالضغط على تنزيل")
         if (!url.startsWith("https://" + LlamaSource.HOST + "/")) return Result.Refused("المصدر مش مسموح")
         try {
-            if (freeBytes() < size + size / 5) return Result.Refused("مساحة التخزين مش كفاية")
+            if (freeBytes() < needDiskBytes) return Result.Refused("مساحة التخزين مش كفاية")
             if (verify(dest)) return Result.Done
         } catch (e: Exception) {
             return Result.Failed("فشل فحص الجهاز قبل التنزيل")

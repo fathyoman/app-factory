@@ -70,7 +70,7 @@ object BrainPins {
         bytes = 396_705_472L,
         sha256 = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
         needFreeRamBytes = 900_000_000L,
-        needFreeDiskBytes = 700_000_000L
+        needFreeDiskBytes = 650_000_000L
     )
 
     /** متوسط: the model the build already carried. */
@@ -84,7 +84,7 @@ object BrainPins {
         bytes = 1_107_409_472L,
         sha256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
         needFreeRamBytes = 2_200_000_000L,
-        needFreeDiskBytes = 1_800_000_000L
+        needFreeDiskBytes = 1_360_000_000L
     )
 
     /**
@@ -108,7 +108,7 @@ object BrainPins {
         bytes = 2_497_281_120L,
         sha256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
         needFreeRamBytes = 6_000_000_000L,
-        needFreeDiskBytes = 5_000_000_000L
+        needFreeDiskBytes = 2_750_000_000L
     )
 
     /** Strongest first, so the first fit is the best the phone can carry. */
@@ -130,11 +130,23 @@ object BrainPins {
         return ALL.firstOrNull { freeRamBytes >= it.needFreeRamBytes } ?: SMALL
     }
 
-    /** Strongest tier that fits both the free RAM and the free storage right now. */
+    /**
+     * Strongest tier this phone can hold.
+     *
+     * Storage is the hard gate: the weights are mmapped from the file, so a model larger than free
+     * RAM still runs - it pages in from storage and answers slower. So the picker prefers the
+     * strongest tier that fits both, then the strongest that fits storage alone, and the screen says
+     * which of the two it is.
+     */
     fun chooseForDevice(override: String?, freeRamBytes: Long, freeDiskBytes: Long): GgufPin {
         byTier(override)?.let { return it }
-        return ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) } ?: SMALL
+        ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }?.let { return it }
+        return ALL.firstOrNull { diskFits(it, freeDiskBytes) } ?: SMALL
     }
+
+    /** Fits on storage but not in free RAM: it will run, paging from the file, and it will be slow. */
+    fun slowOnThisPhone(pin: GgufPin, freeRamBytes: Long, freeDiskBytes: Long): Boolean =
+        diskFits(pin, freeDiskBytes) && !ramFits(pin, freeRamBytes)
 
     fun ramFits(pin: GgufPin, freeRamBytes: Long): Boolean = freeRamBytes >= pin.needFreeRamBytes
 

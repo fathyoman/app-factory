@@ -66,6 +66,9 @@ internal object Access {
      * Pairs with the port the phone opened for pairing and the six digits it is showing.
      * The code is not stored: it is used once and forgotten.
      */
+    /** The exact throwable from the last pairing attempt, for the diagnostics panel. */
+    @Volatile var lastPairWhy: String = ""
+
     fun pair(ctx: Context, port: Int, code: String): String {
         if (port <= 0) return "مفيش بورت للربط. شغّل التصحيح اللاسلكي وجرب تاني."
         if (!Regex("^\\d{6}$").matches(code.trim())) return "الكود لازم ٦ أرقام"
@@ -73,12 +76,14 @@ internal object Access {
             val m = manager(ctx)
             val ok = m.pair("127.0.0.1", port, code.trim())
             if (ok) {
+                lastPairWhy = ""
                 prefs(ctx).edit().putBoolean(KEY_PAIRED, true).apply()
                 Audit.log(ctx, "pair", "paired on port $port")
                 "اتربط"
             } else "الربط فشل. اتأكد إن الكود لسه ظاهر على الشاشة."
         } catch (t: Throwable) {
-            Audit.log(ctx, "pair-failed", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            lastPairWhy = "port " + port + " · " + t.javaClass.simpleName + ": " + (t.message ?: "")
+            Audit.log(ctx, "pair-failed", lastPairWhy)
             "الربط فشل: " + (t.message ?: t.javaClass.simpleName)
         }
     }

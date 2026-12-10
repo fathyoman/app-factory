@@ -160,7 +160,32 @@ object BrainWalk {
                 }
             }
         } catch (e: Exception) {
-            return Walk(question, t, emptyList(), true, "search-failed: " + (e.message ?: ""))
+            /* No FTS5 in this build ("no such module: fts5") is not a missing book: scan instead. */
+            val scanTerms = com.builder.htmlapp.sufi.SufiScan.termsOf(question)
+            if (scanTerms.isEmpty()) {
+                return Walk(question, t, emptyList(), true, "search-failed: " + (e.message ?: ""))
+            }
+            try {
+                val gs = com.builder.htmlapp.sufi.SufiScan.groups(scanTerms)
+                val sql = "select p.id, p.heading, b.short_title, p.text from passages p " +
+                    "join books b on b.id = p.book_id where " +
+                    com.builder.htmlapp.sufi.SufiScan.clause(gs) +
+                    " order by " + com.builder.htmlapp.sufi.SufiScan.rank(gs) + " desc, p.id limit " +
+                    com.builder.htmlapp.sufi.SufiScan.wide(SEEDS)
+                val rows = corpus.query(sql,
+                    com.builder.htmlapp.sufi.SufiScan.rankArgs(gs) + com.builder.htmlapp.sufi.SufiScan.clauseArgs(gs))
+                for (r in rows) {
+                    val id = (r[0] ?: "").toLongOrNull() ?: continue
+                    val text = r[3] ?: ""
+                    val cov = coverage(text, t)
+                    if (cov >= minCoverage) {
+                        seeded[id] = Hit(id, r[2] ?: "", r[1] ?: "", text, cov, "seed", "")
+                    }
+                }
+            } catch (e2: Exception) {
+                return Walk(question, t, emptyList(), true,
+                    "search-failed: " + (e.message ?: "") + " | scan: " + (e2.message ?: ""))
+            }
         }
 
         if (seeded.isEmpty()) return Walk(question, t, emptyList(), true, "not-in-books")

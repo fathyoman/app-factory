@@ -48,6 +48,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             out.put("needRamLabel", pin.ramLabel())
             out.put("ramFits", BrainPins.ramFits(pin, freeRam))
             out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
+            out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
             val tiers = org.json.JSONArray()
             for (t in BrainPins.ALL) {
                 tiers.put(
@@ -61,6 +62,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
                         .put("bytes", t.bytes)
                         .put("ramFits", BrainPins.ramFits(t, freeRam))
                         .put("diskFits", BrainPins.diskFits(t, freeDisk))
+                        .put("slow", BrainPins.slowOnThisPhone(t, freeRam, freeDisk))
                 )
             }
             out.put("tiers", tiers)
@@ -77,7 +79,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
             out.put("lastError", mgr.lastError ?: "")
-            out.put("ready", mgr.isReady && install.ready)
+            out.put("ready", install.ready)
+            out.put("engineReady", mgr.isReady)
             val eng = mgr.lastReplyMetrics
             if (eng != null) {
                 out.put("lastMs", eng.totalMs)
@@ -94,8 +97,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
     }
 
     @JavascriptInterface
+    /**
+     * Whether the model can answer. The file being complete and verified is the answer to that: the
+     * engine loads on the first question (LocalBrainManager.generate calls load()), so requiring a
+     * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
+     * showed state READY, ready false, a perfect file and an empty error - that deadlock.
+     */
     fun ready(): Boolean = try {
-        GgufBrain.manager(app).isReady && GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
+        GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
     } catch (t: Throwable) {
         false
     }
@@ -145,6 +154,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      */
     @JavascriptInterface
     fun downloadProbe(): String {
+        if (com.builder.htmlapp.net.NovaNet.isOffline(app)) {
+            return "{\"ok\":false,\"reason\":\"" + com.builder.htmlapp.net.NovaNet.refuse("فحص التنزيل") + "\"}"
+        }
         return try {
             val pin = GgufBrain.chosen(app)
             val url = pin.url()
@@ -199,6 +211,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
         GgufBrain.unload()
     }
 
+    /** The timings of the last generation, so the panel can report first-token time and rate. */
+    @Volatile private var lastGen: com.builder.htmlapp.localbrain.ReplyMetrics? = null
+
     /**
      * Answers from the phone. Blocking on purpose: the page is waiting for this reply and the caller
      * already shows "بيفكر". A failure comes back as {ok:false, reason} and never as an empty answer.
@@ -212,6 +227,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             val mgr = GgufBrain.manager(app)
             when (val r = mgr.generate(system.ifBlank { null }, user)) {
                 is GenResult.Ok -> {
+                    lastGen = r.metrics
                     val text = r.text.trim()
                     out.put("ok", text.isNotEmpty())
                     out.put("text", text)
@@ -243,16 +259,34 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      */
     @JavascriptInterface
     fun askBooks(question: String): String = try {
-        com.builder.htmlapp.brain.BrainAnswer.answer(app, question) { system, user ->
+        lastGen = null
+        val s = com.builder.htmlapp.brain.BrainAnswer.answer(app, question) { system, user ->
             when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
-                is GenResult.Ok -> r.text
+                is GenResult.Ok -> { lastGen = r.metrics; r.text }
                 is GenResult.Failed -> throw IllegalStateException(r.reason)
             }
         }
+        mergeGen(s)
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
             (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
     }
+
+    /**
+     * The walk's own JSON, plus the timings of the generation behind it. Token counts are not exposed
+     * by the runtime, so the rate is characters per second - a measured number, not a guess.
+     */
+    private fun mergeGen(s: String): String = try {
+        val o = JSONObject(s)
+        lastGen?.let { m ->
+            o.put("firstMs", m.firstChunkMs)
+            o.put("totalMs", m.totalMs)
+            o.put("chunks", m.chunks)
+            o.put("chars", m.chars)
+            o.put("charsPerSec", m.charsPerSec ?: 0.0)
+        }
+        o.toString()
+    } catch (_: Throwable) { s }
 
     /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
     @JavascriptInterface

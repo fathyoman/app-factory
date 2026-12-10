@@ -309,6 +309,12 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void asrDownload() {
                 if (!isTrustedCaller()) { return; }
+                if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
+                    final String offJs = "window.__onAsrDone && window.__onAsrDone(false," +
+                        jsQuote(com.builder.htmlapp.net.NovaNet.refuse("تنزيل التفريغ")) + ")";
+                    if (w != null) { w.post(new Runnable() { public void run() { w.evaluateJavascript(offJs, null); }}); }
+                    return;
+                }
                 new Thread(new Runnable() { public void run() {
                     abr.download(new com.builder.htmlapp.engine.asr.AsrBridge.Cb() {
                         public void progress(int percent, long have, long total) {
@@ -565,7 +571,76 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 } catch (Exception e) { showToast("Could not open settings"); }
             }
+            /** The offline switch. Mirrored to prefs for the native paths, and enforced by the WebView itself. */
+            @JavascriptInterface public void setOffline(final boolean on) {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.net.NovaNet.setOffline(MainActivity.this, on);
+                runOnUiThread(new Runnable() { public void run() {
+                    try { if (w != null) { w.getSettings().setBlockNetworkLoads(on); } } catch (Exception ignored) {}
+                }});
+            }
+            @JavascriptInterface public boolean offlineNow() {
+                if (!isTrustedCaller()) { return false; }
+                return com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this);
+            }
             /** The diagnostics log as one plain text file, written where the diag provider can share it. */
+            @JavascriptInterface public String bridgeProbe() {
+                if (!isTrustedCaller()) { return "{\"err\":\"not trusted\"}"; }
+                try { return com.builder.htmlapp.access.BridgeProbe.INSTANCE.json(MainActivity.this); }
+                catch (Throwable t) { return "{\"err\":\"" + t.getClass().getSimpleName() + "\"}"; }
+            }
+
+            /** A file the panel produced (a silent speech sample) next to the report, so it can ride along. */
+            @JavascriptInterface public String saveDiagFile(String name, String base64) {
+                if (!isTrustedCaller()) { return "ERR:not trusted"; }
+                try {
+                    java.io.File dir = new java.io.File(getExternalFilesDir(null), "diag");
+                    if (!dir.isDirectory() && !dir.mkdirs()) { return "ERR:no dir"; }
+                    String safe = name == null ? "file" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+                    java.io.File f = new java.io.File(dir, safe);
+                    byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                    java.io.OutputStream os = new java.io.FileOutputStream(f);
+                    try { os.write(bytes); } finally { try { os.close(); } catch (Exception ignored) {} }
+                    return f.getAbsolutePath();
+                } catch (Exception e) {
+                    return "ERR:" + e.getClass().getSimpleName() + ":" + (e.getMessage() == null ? "" : e.getMessage());
+                }
+            }
+
+            /** One tap: the report, plus any sample the run saved, straight into the share sheet. */
+            @JavascriptInterface public String shareDiag(String text) {
+                if (!isTrustedCaller()) { return "ERR:not trusted"; }
+                try {
+                    java.io.File dir = new java.io.File(getExternalFilesDir(null), "diag");
+                    if (!dir.isDirectory() && !dir.mkdirs()) { return "ERR:no dir"; }
+                    String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date());
+                    java.io.File rep = new java.io.File(dir, "nova-diag-" + stamp + ".txt");
+                    java.io.OutputStream os = new java.io.FileOutputStream(rep);
+                    try { os.write(text.getBytes("UTF-8")); } finally { try { os.close(); } catch (Exception ignored) {} }
+                    java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
+                    uris.add(androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".diag", rep));
+                    java.io.File[] extra = dir.listFiles();
+                    if (extra != null) {
+                        for (java.io.File f : extra) {
+                            if (f.getName().startsWith("nova-tts-sample") && f.isFile()) {
+                                try { uris.add(androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".diag", f)); } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    final Intent send = new Intent(uris.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
+                    send.setType(uris.size() > 1 ? "*/*" : "text/plain");
+                    if (uris.size() > 1) { send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris); }
+                    else { send.putExtra(Intent.EXTRA_STREAM, uris.get(0)); }
+                    send.putExtra(Intent.EXTRA_SUBJECT, "Nova diag " + stamp);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    final Intent chooser = Intent.createChooser(send, "ابعت التقرير");
+                    runOnUiThread(new Runnable() { public void run() { try { startActivity(chooser); } catch (Exception e) { showToast("Share failed"); } }});
+                    return rep.getAbsolutePath();
+                } catch (Exception e) {
+                    return "ERR:" + e.getClass().getSimpleName() + ":" + (e.getMessage() == null ? "" : e.getMessage());
+                }
+            }
+
             @JavascriptInterface public String saveDiag(String text) {
                 if (!isTrustedCaller()) { return "ERR:not trusted"; }
                 try {
@@ -624,6 +699,10 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void speakEleven(final String text, final String key, final String voice) {
                 if (!isTrustedCaller()) { return; }
+                if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
+                    showToast(com.builder.htmlapp.net.NovaNet.refuse("صوت ElevenLabs"));
+                    return;
+                }
                 final int myGen = takeSpeaker();
                 final String vid = (voice != null && voice.matches("[A-Za-z0-9]{10,40}")) ? voice : "21m00Tcm4TlvDq8ikWAM";
                 final long t0 = System.currentTimeMillis();
@@ -969,6 +1048,12 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public int fetchUrl(final String url) {
                 if (!isTrustedCaller()) { return -1; }
+                if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
+                    final int offId;
+                    synchronized (this) { offId = ++fetchSeq; }
+                    fetchCallback(offId, false, com.builder.htmlapp.net.NovaNet.refuse("النت"));
+                    return offId;
+                }
                 final int id;
                 synchronized (this) { id = ++fetchSeq; }
                 if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
@@ -1268,6 +1353,7 @@ public class MainActivity extends Activity {
             fl.setBackgroundColor(com.builder.htmlapp.theme.NovaThemeStore.theme(MainActivity.this).splash);
             splashView = fl;
         }
+        try { w.getSettings().setBlockNetworkLoads(com.builder.htmlapp.net.NovaNet.isOffline(this)); } catch (Exception ignored) {}
         w.loadUrl("file:///android_asset/www/index.html");
         setContentView(w);
         // The Sufi corpus ships inside the APK as a gzip; unpack and verify it off the main thread so
@@ -1381,6 +1467,7 @@ public class MainActivity extends Activity {
         if (!cancelled()) { speakDone(); }
     }
     private byte[] httpPostJson(String urlStr, String json, String key) throws Exception {
+        if (com.builder.htmlapp.net.NovaNet.isOffline(this)) { throw new Exception(com.builder.htmlapp.net.NovaNet.refuse("الصوت من جوجل")); }
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
@@ -1587,6 +1674,7 @@ public class MainActivity extends Activity {
         return out;
     }
     private void speakChunkOnline(String ch) throws Exception {
+        if (com.builder.htmlapp.net.NovaNet.isOffline(this)) { throw new Exception(com.builder.htmlapp.net.NovaNet.refuse("صوت جوجل")); }
         String url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=" + java.net.URLEncoder.encode(ch, "UTF-8");
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");

@@ -532,6 +532,9 @@ class SufiPackInstaller(private val ctx: Context) {
          * الجزء النازل بيفضل مكانه لو أي خطوة وقفت.
          */
         private fun installDownloaded(ctx: Context, m: SufiManifest): SufiPackInstall {
+            if (com.builder.htmlapp.net.NovaNet.isOffline(ctx)) {
+                return fail(ctx, com.builder.htmlapp.net.NovaNet.refuse("تنزيل الكتب"))
+            }
             val root = (externalRoot(ctx) ?: internalRoot(ctx)).apply { mkdirs() }
             val url = m.url ?: return fail(ctx, "البيان مفيهوش عنوان تنزيل")
             val part = partIn(root)

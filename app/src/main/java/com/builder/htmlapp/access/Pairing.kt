@@ -195,11 +195,15 @@ internal object PairingPortDiscovery {
     private const val TYPE = "_adb-tls-pairing._tcp"
 
     @Volatile var port: Int = 0
+
+    /** The address mDNS advertised. Pairing against loopback is not the same service as pairing here. */
+    @Volatile var host: String = ""
     private var listener: NsdManager.DiscoveryListener? = null
 
     fun start(ctx: Context) {
         if (listener != null) return
         port = 0
+        host = ""
         val nsd = ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {}
@@ -213,7 +217,11 @@ internal object PairingPortDiscovery {
                         override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                             if (serviceInfo.port > 0) {
                                 port = serviceInfo.port
-                                Audit.log(ctx, "pair-port", "mDNS pairing port $port")
+                                try {
+                                    val h = serviceInfo.host
+                                    if (h != null) host = h.hostAddress ?: ""
+                                } catch (_: Throwable) {}
+                                Audit.log(ctx, "pair-port", "mDNS pairing port $port host $host")
                             }
                         }
                     })

@@ -15,6 +15,10 @@ object NawahSufiIndex {
     private val NOT_INDEXED = Regex("[^\\u0621-\\u064A0-9a-zA-Z]+")
     private val SPACES = Regex("\\s+")
 
+    /** The words that carry no question on their own; the scan needs them gone before it ranks. */
+    @JvmStatic
+    fun isStop(t: String): Boolean = t in STOPWORDS
+
     private val STOPWORDS = setOf(
         "من", "في", "علي", "الي", "عن", "ان", "انه", "انها", "ما", "لا", "هو", "هي",
         "هم", "كان", "كانت", "قال", "قالت", "قد", "ثم", "او", "ام", "بل", "هذا",
@@ -242,7 +246,11 @@ object NawahSufiIndex {
             sql += " AND b.short_title LIKE '%" + bookFilter.replace("'", "''") + "%'"
         }
         sql += " ORDER BY score LIMIT ?"
-        return SearchResult("search", queryRows(db, sql, arrayOf(match, limit.toString())))
+        return try {
+            SearchResult("search", queryRows(db, sql, arrayOf(match, limit.toString())))
+        } catch (t: Throwable) {
+            SearchResult("search", scanRows(db, SufiScan.termsOf(effective), ids, limit, bookFilter))
+        }
     }
 
     /**
@@ -271,20 +279,54 @@ object NawahSufiIndex {
         if (target.isEmpty()) return SearchResult("none", emptyList())
         val all = allQuery(target)
         if (all != null) {
-            val rows = queryRows(db, rowsSql(ids), arrayOf(all, limit.toString()))
+            val rows = try {
+                queryRows(db, rowsSql(ids), arrayOf(all, limit.toString()))
+            } catch (t: Throwable) {
+                scanRows(db, target, ids, limit, null)
+            }
             if (rows.isNotEmpty()) return SearchResult("books", rows)
         }
         if (target.size < 2) return SearchResult("none", emptyList())
         val any = anyQuery(target) ?: return SearchResult("none", emptyList())
         val need = needFor(target.size)
         val wide = (limit * 5).coerceAtMost(60)
-        val cand = queryRows(db, rowsSql(ids), arrayOf(any, wide.toString()))
+        val cand = try {
+            queryRows(db, rowsSql(ids), arrayOf(any, wide.toString()))
+        } catch (t: Throwable) {
+            scanRows(db, target, ids, wide, null)
+        }
         val kept = cand.map { it to coverage(target, it.text, it.heading) }
             .filter { it.second >= need }
             .sortedWith(compareByDescending<Pair<Hit, Int>> { it.second }.thenBy { it.first.score })
             .map { it.first }
             .take(limit)
         return if (kept.isEmpty()) SearchResult("none", emptyList()) else SearchResult("books", kept)
+    }
+
+    /**
+     * The same passages, found by scanning, for SQLite builds without FTS5.
+     *
+     * Unranked on purpose: coverage decides order, and [SufiScan.wide] asks for more rows than a
+     * match would so the filter has something to choose from.
+     */
+    private fun scanRows(
+        db: SQLiteDatabase,
+        terms: List<String>,
+        ids: List<Long>,
+        limit: Int,
+        bookFilter: String?
+    ): List<Hit> {
+        if (terms.isEmpty()) return emptyList()
+        val gs = SufiScan.groups(terms)
+        var sql = COLUMNS + ", " + SufiScan.rank(gs) + " AS score " +
+            "FROM passages p JOIN books b ON b.id = p.book_id WHERE " + SufiScan.clause(gs)
+        if (ids.isNotEmpty()) sql += " AND p.book_id IN (" + ids.joinToString(",") + ")"
+        if (bookFilter != null && bookFilter.isNotEmpty()) {
+            sql += " AND b.short_title LIKE '%" + bookFilter.replace("'", "''") + "%'"
+        }
+        sql += " ORDER BY score DESC, p.id LIMIT ?"
+        val args = SufiScan.rankArgs(gs) + SufiScan.clauseArgs(gs) + SufiScan.wide(limit).toString()
+        return queryRows(db, sql, args)
     }
 
     /** نفس استعلام search() بالظبط من غير فلتر اسم الكتاب، مستخدم في recall(). */

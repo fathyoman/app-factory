@@ -152,6 +152,13 @@ class GgufBrainInstall(
 
     fun download(onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
         val p = GgufBrain.prefs(ctx)
+        /* Offline is a refusal with a sentence, not a download that hangs on a dead socket. */
+        if (com.builder.htmlapp.net.NovaNet.isOffline(ctx)) {
+            p.edit().putBoolean("downloading", false)
+                .putString("error", com.builder.htmlapp.net.NovaNet.refuse("تنزيل الموديل")).apply()
+            onDone(state())
+            return
+        }
         p.edit().putBoolean("downloading", true).remove("error").apply()
         try {
             val part = part()
@@ -167,7 +174,8 @@ class GgufBrainInstall(
                 sha256 = pin.sha256,
                 onProgress = { written -> onProgress(((written * 100) / pin.bytes).toInt().coerceIn(0, 100)) },
                 resumeFrom = resumeFrom,
-                verify = { candidate -> GgufCheck.verify(candidate, pin) }
+                verify = { candidate -> GgufCheck.verify(candidate, pin) },
+                needDiskBytes = pin.needFreeDiskBytes
             )
             p.edit().putBoolean("downloading", false).apply()
             when (result) {
