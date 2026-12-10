@@ -1,4 +1,4 @@
-package com.builder.htmlapp.bridge
+package com.builder.htmlapp.access
 
 import android.content.Context
 import org.json.JSONArray
@@ -8,11 +8,17 @@ import org.json.JSONObject
  * The Labs grid. One tile per tool, every tile says in one Arabic line what it does and what it
  * changes, and every tool that can leave the phone in a bad state has an undo on the same screen.
  *
- * All of it runs as the shell user through [AdbBridge], so [BridgePolicy] still vets each command and
+ * All of it runs as the shell user through [Access], so [AccessPolicy] still vets each command and
  * the audit log still records it. Where a tool cannot work without root, it says so instead of failing
  * silently: Wi-Fi passwords are root-only on every Android that still has the file.
  */
-object LabsTools {
+internal object Labs {
+    /** The one capability the tools grid is allowed: a fixed, allowlisted command. */
+    private fun shellOut(ctx: android.content.Context, cmd: String): String {
+        val r = Broker.run(Capability.SHELL, mapOf("cmd" to cmd))
+        return if (r.ok) r.out else r.why
+    }
+
 
     data class Tool(
         val id: String,
@@ -65,34 +71,34 @@ object LabsTools {
     fun run(ctx: Context, id: String, arg: String): String {
         val a = arg.trim()
         return when (id) {
-            "appops" -> need(a) { AdbBridge.shell(ctx, "appops get $a") }
-            "installer" -> need(a) { AdbBridge.shell(ctx, "pm install-existing $a") }
+            "appops" -> need(a) { shellOut(ctx, "appops get $a") }
+            "installer" -> need(a) { shellOut(ctx, "pm install-existing $a") }
             "activities" -> need(a) {
                 val target = if (a.contains("/")) a else a + "/.MainActivity"
-                AdbBridge.shell(ctx, "am start -n $target")
+                shellOut(ctx, "am start -n $target")
             }
-            "files" -> AdbBridge.shell(ctx, "ls -l /sdcard/Android/data")
+            "files" -> shellOut(ctx, "ls -l /sdcard/Android/data")
             "device" -> listOf(
-                AdbBridge.shell(ctx, "getprop ro.product.model"),
-                AdbBridge.shell(ctx, "getprop ro.build.version.release"),
-                AdbBridge.shell(ctx, "getprop ro.hardware"),
-                AdbBridge.shell(ctx, "getprop dalvik.vm.heapgrowthlimit"),
-                AdbBridge.shell(ctx, "wm size")
+                shellOut(ctx, "getprop ro.product.model"),
+                shellOut(ctx, "getprop ro.build.version.release"),
+                shellOut(ctx, "getprop ro.hardware"),
+                shellOut(ctx, "getprop dalvik.vm.heapgrowthlimit"),
+                shellOut(ctx, "wm size")
             ).joinToString("\n").trim()
-            "autostart" -> AdbBridge.shell(ctx, "dumpsys package")
+            "autostart" -> shellOut(ctx, "dumpsys package")
                 .lineSequence().filter { it.contains("BOOT_COMPLETED") }.take(40).joinToString("\n").ifBlank { "مفيش نتايج" }
-            "hidea11y" -> AdbBridge.shell(ctx, "settings put secure accessibility_enabled 0")
-            "darkmode" -> AdbBridge.shell(ctx, "settings put secure ui_night_mode 2")
-            "firewall" -> AdbBridge.shell(ctx, "svc data disable") + AdbBridge.shell(ctx, "svc wifi disable")
-            "hideusb" -> AdbBridge.shell(ctx, "settings put global adb_enabled 0")
-            "hidedns" -> AdbBridge.shell(ctx, "settings put global private_dns_mode off")
-            "hidedev" -> AdbBridge.shell(ctx, "settings put global development_settings_enabled 0")
-            "log" -> AdbBridge.shell(ctx, "dumpsys deviceidle")
-            "hidewifi" -> AdbBridge.shell(ctx, "settings put global adb_wifi_enabled 0")
-            "hidevpn" -> AdbBridge.shell(ctx, "settings put global vpn_enabled 0")
+            "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 0")
+            "darkmode" -> shellOut(ctx, "settings put secure ui_night_mode 2")
+            "firewall" -> shellOut(ctx, "svc data disable") + shellOut(ctx, "svc wifi disable")
+            "hideusb" -> shellOut(ctx, "settings put global adb_enabled 0")
+            "hidedns" -> shellOut(ctx, "settings put global private_dns_mode off")
+            "hidedev" -> shellOut(ctx, "settings put global development_settings_enabled 0")
+            "log" -> shellOut(ctx, "dumpsys deviceidle")
+            "hidewifi" -> shellOut(ctx, "settings put global adb_wifi_enabled 0")
+            "hidevpn" -> shellOut(ctx, "settings put global vpn_enabled 0")
             "wifi" -> "باسوردات الواي فاي متخزنة في ملف محمي بالروت على أندرويد 10 وطالع. الجسر بيشتغل بصلاحية شل، فمش هيقدر يقراها، ومش هقولك غير كده."
-            "terminal" -> AdbBridge.shell(ctx, a)
-            "freeze" -> need(a) { AdbBridge.shell(ctx, "pm disable-user $a") }
+            "terminal" -> shellOut(ctx, a)
+            "freeze" -> need(a) { shellOut(ctx, "pm disable-user $a") }
             else -> "أداة مش معروفة"
         }.ifBlank { "تم" }
     }
@@ -100,16 +106,16 @@ object LabsTools {
     fun undo(ctx: Context, id: String, arg: String): String {
         val a = arg.trim()
         return when (id) {
-            "installer" -> need(a) { AdbBridge.shell(ctx, "pm uninstall $a") }
-            "hidea11y" -> AdbBridge.shell(ctx, "settings put secure accessibility_enabled 1")
-            "darkmode" -> AdbBridge.shell(ctx, "settings put secure ui_night_mode 1")
-            "firewall" -> AdbBridge.shell(ctx, "svc data enable") + AdbBridge.shell(ctx, "svc wifi enable")
-            "hideusb" -> AdbBridge.shell(ctx, "settings put global adb_enabled 1")
-            "hidedns" -> AdbBridge.shell(ctx, "settings put global private_dns_mode opportunistic")
-            "hidedev" -> AdbBridge.shell(ctx, "settings put global development_settings_enabled 1")
-            "hidewifi" -> AdbBridge.shell(ctx, "settings put global adb_wifi_enabled 1")
-            "hidevpn" -> AdbBridge.shell(ctx, "settings put global vpn_enabled 1")
-            "freeze" -> need(a) { AdbBridge.shell(ctx, "pm enable $a") }
+            "installer" -> need(a) { shellOut(ctx, "pm uninstall $a") }
+            "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 1")
+            "darkmode" -> shellOut(ctx, "settings put secure ui_night_mode 1")
+            "firewall" -> shellOut(ctx, "svc data enable") + shellOut(ctx, "svc wifi enable")
+            "hideusb" -> shellOut(ctx, "settings put global adb_enabled 1")
+            "hidedns" -> shellOut(ctx, "settings put global private_dns_mode opportunistic")
+            "hidedev" -> shellOut(ctx, "settings put global development_settings_enabled 1")
+            "hidewifi" -> shellOut(ctx, "settings put global adb_wifi_enabled 1")
+            "hidevpn" -> shellOut(ctx, "settings put global vpn_enabled 1")
+            "freeze" -> need(a) { shellOut(ctx, "pm enable $a") }
             else -> "الأداة دي مش بتغيّر حاجة، فمفيش حاجة تترجع"
         }.ifBlank { "تم الرجوع" }
     }

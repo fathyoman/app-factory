@@ -191,6 +191,23 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
         return out.toString()
     }
 
+    /**
+     * Answer strictly out of the books. The walk decides whether the books cover the question; if
+     * they do not, the model is never called and the app says so plainly.
+     */
+    @JavascriptInterface
+    fun askBooks(question: String): String = try {
+        com.builder.htmlapp.brain.BrainAnswer.answer(app, question) { system, user ->
+            when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
+                is GenResult.Ok -> r.text
+                is GenResult.Failed -> throw IllegalStateException(r.reason)
+            }
+        }
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
+            (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
+    }
+
     /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
     @JavascriptInterface
     fun facts(): String = try {

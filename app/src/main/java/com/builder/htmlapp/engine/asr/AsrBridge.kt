@@ -56,6 +56,10 @@ object AsrBridge {
 
     fun setSink(s: Sink?) { sink = s }
 
+    /** Why the last recording refused to start, in Arabic, so the page never shows a silent nothing. */
+    @Volatile var lastError: String = ""
+        private set
+
     @Volatile private var appCtx: Context? = null
 
     /** Remembers the app context only. No engine work here: the engine comes up on first use. */
@@ -157,6 +161,17 @@ object AsrBridge {
     }
 
     fun startRecord(): Boolean {
+        lastError = ""
+        val ctx = appCtx
+        if (ctx == null) {
+            lastError = "مش قادر أفتح المايك: الصفحة لسه ما اتربطتش بالتطبيق."
+            return false
+        }
+        if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            lastError = "المايك مش مسموح. ادّي Nova إذن الميكروفون من إعدادات الموبايل، وبعدها دوس تاني."
+            return false
+        }
         initOnce()
         // One owner: a new recording closes the old one instead of leaving it holding the mic.
         if (recording) cancel()
@@ -227,6 +242,10 @@ object AsrBridge {
             watchdog()
             true
         } catch (t: Throwable) {
+            lastError = when (t) {
+                is SecurityException -> "الموبايل رفض فتح المايك: " + (t.message ?: "من غير سبب")
+                else -> "مش قادر أفتح المايك: " + (t.message ?: t.javaClass.simpleName)
+            }
             recording = false
             stopWorker()
             false

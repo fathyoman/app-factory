@@ -1,4 +1,4 @@
-package com.builder.htmlapp.bridge
+package com.builder.htmlapp.access
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +75,7 @@ class BridgeTest {
         "dumpsys activity"
     )
 
-    /** The exact strings LabsTools builds, so a tool can never be shipped ahead of its allowlist entry. */
+    /** The exact strings Labs builds, so a tool can never be shipped ahead of its allowlist entry. */
     @Test
     fun everyCommandTheLabsToolsIssueIsAllowed() {
         val issued = listOf(
@@ -103,12 +103,12 @@ class BridgeTest {
             "pm enable com.whatsapp",
             "pm uninstall com.whatsapp"
         )
-        for (c in issued) assertTrue("Labs issues this, so the policy must allow it: $c", BridgePolicy.allowed(c))
+        for (c in issued) assertTrue("Labs issues this, so the policy must allow it: $c", AccessPolicy.allowed(c))
     }
 
     @Test
     fun everyCommandTheScreensNeedIsAllowed() {
-        for (c in needed) assertTrue("should allow: $c", BridgePolicy.allowed(c))
+        for (c in needed) assertTrue("should allow: $c", AccessPolicy.allowed(c))
     }
 
     @Test
@@ -129,13 +129,13 @@ class BridgeTest {
             "settings put global adb_enabled \$(id)",
             "pm grant " + "a".repeat(400) + " android.permission.CAMERA"
         )
-        for (c in bad) assertFalse("should refuse: ${c.take(60)}", BridgePolicy.allowed(c))
+        for (c in bad) assertFalse("should refuse: ${c.take(60)}", AccessPolicy.allowed(c))
     }
 
     @Test
     fun shellMetacharactersNeverPass() {
         for (c in listOf("id;", "id&&id", "id||id", "id|id", "id`id`", "id\$(id)", "id\nid")) {
-            assertFalse("should refuse: $c", BridgePolicy.allowed(c))
+            assertFalse("should refuse: $c", AccessPolicy.allowed(c))
         }
     }
 
@@ -143,7 +143,7 @@ class BridgeTest {
 
     @Test
     fun everyTileExplainsItselfAndHowToUndoIt() {
-        val tiles = LabsTools.ALL
+        val tiles = Labs.ALL
         assertTrue("the grid should carry the tiles from the reference screen", tiles.size >= 17)
         assertEquals("ids must be unique", tiles.size, tiles.map { it.id }.toSet().size)
         for (t in tiles) {
@@ -159,7 +159,7 @@ class BridgeTest {
     fun everyTileThatChangesThePhoneHasAnUndoThatChangesItBack() {
         // Read-only tiles are the only ones allowed to say there is nothing to undo.
         val readOnly = setOf("appops", "activities", "files", "device", "autostart", "log", "wifi", "terminal")
-        for (t in LabsTools.ALL) {
+        for (t in Labs.ALL) {
             if (t.id in readOnly) {
                 assertTrue("${t.id} is read-only", t.undo.contains("مفيش") || t.undo.contains("مفيش تغيير"))
             } else {
@@ -170,10 +170,102 @@ class BridgeTest {
 
     @Test
     fun tilesThatNeedAPackageSaySo() {
-        val withArg = LabsTools.ALL.filter { it.argRequired }.map { it.id }.toSet()
+        val withArg = Labs.ALL.filter { it.argRequired }.map { it.id }.toSet()
         assertEquals(setOf("appops", "installer", "activities", "freeze"), withArg)
-        for (t in LabsTools.ALL.filter { it.argRequired }) {
+        for (t in Labs.ALL.filter { it.argRequired }) {
             assertTrue("${t.id} needs a hint for what to type", t.argHint.isNotBlank())
         }
+    }
+}
+
+/**
+ * What the permission screen reports back.
+ *
+ * The screen used to count a refused command as a granted one, because a refusal and a dropped
+ * connection both came back as ordinary text. These pin the classification and the sentence, which is
+ * the part that can be proven without a phone: whether a real `pm grant` on a real device succeeds is
+ * the phone's answer, not this machine's.
+ */
+class AccessOutcomeTest {
+
+    @Test
+    fun aRefusalIsNotData() {
+        assertTrue(Access.looksLikeError("Exception occurred while executing 'grant':"))
+        assertTrue(Access.looksLikeError("java.lang.SecurityException: Permission denial: writing to settings"))
+        assertTrue(Access.looksLikeError("Error: unknown package: com.nope"))
+        assertTrue(Access.looksLikeError("Failure [com.nope]"))
+        assertTrue(Access.looksLikeError("unknown package: com.nope"))
+        assertTrue(Access.looksLikeError("Operation not allowed: java.lang.SecurityException"))
+        assertTrue(Access.looksLikeError("Permission denied"))
+    }
+
+    @Test
+    fun normalAnswersAreNotMistakenForErrors() {
+        assertFalse(Access.looksLikeError(""))
+        assertFalse(Access.looksLikeError("Success"))
+        assertFalse(Access.looksLikeError("Starting: Intent { cmp=com.whatsapp/.MainActivity }"))
+        assertFalse(Access.looksLikeError("package:com.error.printer"))
+        assertFalse(Access.looksLikeError("Package [com.whatsapp] (1a2b3c):\n  userId=10123"))
+        assertFalse(Access.looksLikeError("uid=2000(shell) gid=2000(shell) groups=2000(shell)"))
+        assertFalse(Access.looksLikeError("SYSTEM_ALERT_WINDOW: allow"))
+    }
+
+    @Test
+    fun aRefusedGrantNeverReadsAsGranted() {
+        val line = GrantReport.line(
+            emptyList(),
+            listOf("الميكروفون" to "الجسر مش متوصل. اربط الأول من شاشة الصلاحيات.")
+        )
+        assertTrue("must say nothing was granted: $line", line.contains("مفيش حاجة اتمنحت"))
+        assertFalse("must not claim a grant: $line", line.contains("اتمنح "))
+        assertTrue("must carry the reason: $line", line.contains("الجسر مش متوصل"))
+    }
+
+    @Test
+    fun aPolicyRefusalNeverReadsAsGranted() {
+        val why = "الأمر ده مش مسموح في الجسر: appops set com.a FOO allow"
+        val line = GrantReport.line(emptyList(), listOf("الظهور فوق التطبيقات" to why))
+        assertFalse("must not claim a grant: $line", line.contains("اتمنح "))
+        assertTrue(line.contains("الظهور فوق التطبيقات"))
+    }
+
+    @Test
+    fun theLineCountsWhatActuallyWorked() {
+        val ok = GrantReport.line(listOf("الكاميرا", "الميكروفون"), emptyList())
+        assertTrue(ok.contains("اتمنح 2"))
+        assertFalse(ok.contains("وفشل"))
+        val mixed = GrantReport.line(listOf("الكاميرا"), listOf("الميكروفون" to "الموبايل رفض"))
+        assertTrue(mixed.contains("اتمنح 1"))
+        assertTrue(mixed.contains("وفشل الميكروفون"))
+        assertTrue(mixed.contains("الموبايل رفض"))
+    }
+
+    @Test
+    fun nothingToGrantIsSaidPlainly() {
+        assertTrue(GrantReport.line(emptyList(), emptyList()).contains("مفيش صلاحية"))
+    }
+
+    @Test
+    fun theRefusalSentenceIsArabicAndKeepsThePhonesReason() {
+        val s = Access.explain("java.lang.SecurityException: Permission denial: writing to settings")
+        assertTrue(s.any { it in '\u0600'..'\u06FF' })
+        assertTrue("keeps the phone's own line: $s", s.contains("SecurityException"))
+        val p = Access.explain("Error: unknown package: com.nope")
+        assertTrue(p.contains("مش متثبت"))
+    }
+
+    @Test
+    fun theNotConnectedLineSaysWhatToDo() {
+        assertTrue(Access.NOT_CONNECTED.contains("مش متوصل"))
+        assertTrue(Access.NOT_CONNECTED.contains("اربط"))
+    }
+
+    @Test
+    fun aPortMustBeThereBeforeConnecting() {
+        // The guard runs before anything touches the phone, so it can be proven here.
+        assertNotNull(Access.portProblem(0))
+        assertNotNull(Access.portProblem(-1))
+        assertTrue(Access.portProblem(0)!!.contains("بورت"))
+        assertNull(Access.portProblem(37001))
     }
 }

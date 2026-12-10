@@ -328,6 +328,11 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return false; }
                 try { return abr.startRecord(); } catch (Throwable e) { return false; }
             }
+            /** Why the last asrStart() refused, so the page says it instead of a generic line. */
+            @JavascriptInterface public String asrWhy() {
+                if (!isTrustedCaller()) { return ""; }
+                return abr.getLastError();
+            }
             @JavascriptInterface public void asrStop() {
                 if (!isTrustedCaller()) { return; }
                 try { abr.stopAsync(); } catch (Throwable e) {
@@ -383,7 +388,7 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(novaBrain, "NovaBrain");
         // Privilege bridge: wireless-debugging pairing, the permission manager and the Labs tools.
         // Every call is vetted by BridgePolicy before it reaches the shell, and audited.
-        w.addJavascriptInterface(new com.builder.htmlapp.bridge.BridgeApi(MainActivity.this), "NovaBridge");
+        w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this), "NovaBridge");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {

@@ -1,4 +1,4 @@
-package com.builder.htmlapp.bridge
+package com.builder.htmlapp.access
 
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -15,19 +15,44 @@ import android.view.accessibility.AccessibilityNodeInfo
  * read off the screen, which is why this leans on the accessibility service that is already switched on
  * for Nova's tap-and-read features.
  */
-object PairingAssistant {
+internal object Pairing {
 
     @Volatile var stage: String = ""
     @Volatile var running: Boolean = false
 
+    /** The reason the last run did not finish, in Arabic, for the screen to show. */
+    @Volatile var why: String = ""
+
     private var worker: Thread? = null
+
+    /**
+     * Opens the pairing dialog for the owner and stops there. The code goes in through the
+     * notification, so this never pairs on its own and never races the send mark.
+     */
+    fun clickPairRowOnly(ctx: Context): String {
+        val svc = com.builder.htmlapp.NovaAccessibilityService.instance
+            ?: return "صلاحية الوصول مقفولة، فمش هقدر أفتح شاشة الكود لوحدي. دوس على «إقران جهاز باستخدام رمز الإقران» بإيدك."
+        PairingPortDiscovery.start(ctx.applicationContext)
+        val t = Thread({
+            sleep(1400)
+            clickPairRow(svc)
+        }, "nova-pair-click")
+        t.isDaemon = true
+        t.start()
+        return "بندور على زر «إقران جهاز باستخدام رمز الإقران»…"
+    }
 
     /** Starts the one-tap run. Returns the first line to show, in Arabic. */
     fun start(ctx: Context, onResult: (String) -> Unit): String {
         val svc = com.builder.htmlapp.NovaAccessibilityService.instance
-            ?: return "محتاج تشغّل صلاحية الوصول بتاعة Nova الأول، لأنها اللي بتقرا الكود من شاشة الإقران."
+        if (svc == null) {
+            why = "صلاحية الوصول مقفولة، وهي اللي بتقرا الكود من شاشة الإقران. شغّلها وارجع دوس إقران."
+            stage = "محتاج تشغّل صلاحية الوصول بتاعة Nova الأول، لأنها اللي بتقرا الكود من شاشة الإقران."
+            return stage
+        }
         if (running) return stage.ifBlank { "بيقرن…" }
         running = true
+        why = ""
         stage = "بندوّر على بورت الإقران…"
         PairingPortDiscovery.start(ctx.applicationContext)
         val t = Thread {
@@ -51,33 +76,54 @@ object PairingAssistant {
         // الشاشة اللي فيها زر الإقران. بندوس عليه لو لقيناه، لو مش موجود بنسيب المستخدم يدوس بنفسه.
         sleep(1400)
         val clicked = clickPairRow(svc)
-        stage = if (clicked) "دوسنا على إقران جهاز باستخدام رمز الإقران، بنقرا الكود…"
-                else "افتح «إقران جهاز باستخدام رمز الإقران» من الشاشة اللي قدامك، وبنقرا الكود…"
+        if (clicked) {
+            stage = "دوسنا على إقران جهاز باستخدام رمز الإقران، بنقرا الكود…"
+        } else {
+            stage = "افتح «إقران جهاز باستخدام رمز الإقران» من الشاشة اللي قدامك، وبنقرا الكود…"
+            why = "مش لاقي زر «إقران جهاز باستخدام رمز الإقران» على الشاشة. افتحه بإيدك وسيبه مفتوح."
+        }
         onResult(stage)
 
         val deadline = System.currentTimeMillis() + 45_000
         var paired = ""
+        var sawCode = false
+        var sawPort = false
+        var sawScreen = false
         while (System.currentTimeMillis() < deadline) {
-            val found = readCode(svc)
+            val text = readAllText(svc)
+            if (text.isNotBlank()) sawScreen = true
+            val found = PairingCodeWatcher.parse(text)
             val port = if (found != null && found.second > 0) found.second else PairingPortDiscovery.port
+            if (found != null) sawCode = true
+            if (port > 0) sawPort = true
             if (found != null && port > 0) {
                 stage = "لقينا الكود، بنقرن على بورت $port…"
+                why = ""
                 onResult(stage)
-                paired = AdbBridge.pair(ctx, port, found.first)
+                paired = Access.pair(ctx, port, found.first)
+                if (paired != "اتربط") why = paired
                 break
             }
-            if (found != null) { stage = "لقينا الكود بس البورت لسه…" }
+            if (found != null) {
+                stage = "لقينا الكود بس البورت لسه…"
+                why = "الكود اتقرا، بس مفيش بورت. البورت اللي تحت «IP address & Port» اكتبه في الإقران اليدوي."
+            }
             sleep(600)
         }
         stage = when {
+            paired == "اتربط" -> "اتربط. لسه بنوصل…"
             paired.isNotBlank() -> paired
-            else -> "مش لقينا الكود. لو الشاشة مفتوحة والكود ظاهر، اضغط إقران تاني."
+            !sawScreen -> "صلاحية الوصول شغالة بس مش بتقرا الشاشة. اقفلها وشغّلها تاني من إعدادات الوصول."
+            sawCode && !sawPort -> "الكود اتقرا، والبورت مش ظاهر. اكتبه من الشاشة تحت في الإقران اليدوي."
+            !sawCode -> "مش لاقي الكود. سيب شاشة الإقران مفتوحة والكود ظاهر، واضغط إقران تاني."
+            else -> "وقفنا من غير سبب واضح. جرّب الإقران اليدوي تحت."
         }
+        if (why.isBlank()) why = stage
         onResult(stage)
     }
 
-    /** Reads every visible window and returns the pairing code and port if the dialog is on screen. */
-    fun readCode(svc: com.builder.htmlapp.NovaAccessibilityService): Pair<String, Int>? {
+    /** Every visible word on the screen right now. */
+    fun readAllText(svc: com.builder.htmlapp.NovaAccessibilityService): String {
         val text = StringBuilder()
         try {
             for (w in svc.windows) {
@@ -88,8 +134,12 @@ object PairingAssistant {
         if (text.isEmpty()) {
             try { svc.rootInActiveWindow?.let { collect(it, text) } } catch (_: Throwable) {}
         }
-        return PairingCodeWatcher.parse(text.toString())
+        return text.toString()
     }
+
+    /** Reads every visible window and returns the pairing code and port if the dialog is on screen. */
+    fun readCode(svc: com.builder.htmlapp.NovaAccessibilityService): Pair<String, Int>? =
+        PairingCodeWatcher.parse(readAllText(svc))
 
     /** Presses the row that opens the pairing dialog, if it is on screen. */
     fun clickPairRow(svc: com.builder.htmlapp.NovaAccessibilityService): Boolean {
@@ -140,7 +190,7 @@ object PairingAssistant {
  * The port the phone opened for pairing. It is advertised over mDNS while the pairing dialog is open,
  * and Android's NSD API reads it with no permission at all.
  */
-object PairingPortDiscovery {
+internal object PairingPortDiscovery {
 
     private const val TYPE = "_adb-tls-pairing._tcp"
 

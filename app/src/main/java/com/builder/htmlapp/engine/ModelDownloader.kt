@@ -40,19 +40,38 @@ object ModelDownloader {
         sha256: String = LlamaModel.SHA256,
         onProgress: (Long) -> Unit = {},
         cancelled: () -> Boolean = { false },
-        /** Bytes already in the .part file to keep: the opener must honour it (Range request). */
         resumeFrom: Long = 0L,
-        /**
-         * The opener again, but asking for a byte offset. Given, a dropped connection, a stalled read or
-         * a server that closes early is a retry that continues from what is already on disk, not a
-         * failure the owner has to tap through. Absent, the download is one attempt as before, because
-         * retrying from zero would only repeat the same failure.
-         */
         openAt: ((String, Long) -> InputStream)? = null,
         maxRetries: Int = 6,
         backoffMs: (Int) -> Long = { attempt -> (400L * attempt).coerceAtMost(3_000L) },
-        /** Override the pin check, e.g. a git sha1 for small non-LFS files. */
         verify: (File) -> Boolean = { LlamaModel.verify(it, size, sha256) },
+    ): Result {
+        /* One writer per target, or none. A second tap is told so instead of fighting the first. */
+        val held = DownloadLock.acquire(dest)
+            ?: return Result.Refused("فيه تنزيل شغال بالفعل. استنى لما يخلص.")
+        return try {
+            downloadLocked(confirmed, dest, open, freeBytes, url, size, sha256, onProgress,
+                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify)
+        } finally {
+            held.close()
+        }
+    }
+
+    private fun downloadLocked(
+        confirmed: Boolean,
+        dest: File,
+        open: (String) -> InputStream,
+        freeBytes: () -> Long,
+        url: String,
+        size: Long,
+        sha256: String,
+        onProgress: (Long) -> Unit,
+        cancelled: () -> Boolean,
+        resumeFrom: Long,
+        openAt: ((String, Long) -> InputStream)?,
+        maxRetries: Int,
+        backoffMs: (Int) -> Long,
+        verify: (File) -> Boolean,
     ): Result {
         if (!confirmed) return Result.Refused("محتاج موافقتك بالضغط على تنزيل")
         if (!url.startsWith("https://" + LlamaSource.HOST + "/")) return Result.Refused("المصدر مش مسموح")
@@ -115,9 +134,26 @@ object ModelDownloader {
             }
             // Checked while it is still the part file, so a file that fails never replaces the good one
             // that is already installed. The checkers look at the bytes and the pin, never the name.
-            if (!verify(part)) { part.delete(); return Result.Failed("التحقق فشل (حجم أو sha256). مش هحمّله.") }
-            if (dest.exists()) dest.delete()
-            return if (part.renameTo(dest)) Result.Done else { part.delete(); Result.Failed("مقدرتش أحفظ الملف") }
+            /* A failed check must not throw the bytes away: they are the expensive part, and the next
+               tap resumes from them instead of spending his data again. */
+            if (!verify(part)) {
+                return Result.Failed("التحقق فشل (حجم أو sha256). الملف اتحفظ زي ما هو، فمش هينزل تاني من الأول.")
+            }
+            /* The working model is only replaced once the new file is actually in place. */
+            val old = File(dest.absolutePath + ".old")
+            val hadOld = dest.isFile
+            if (hadOld) {
+                old.delete()
+                if (!dest.renameTo(old)) {
+                    return Result.Failed("مقدرتش أزح الملف القديم، والملف الجديد محفوظ زي ما هو.")
+                }
+            }
+            if (!part.renameTo(dest)) {
+                if (hadOld) old.renameTo(dest)
+                return Result.Failed("مقدرتش أحط الملف الجديد مكانه. القديم رجع زي ما كان، والجديد محفوظ زي ما هو.")
+            }
+            if (hadOld) old.delete()
+            return Result.Done
         } catch (e: Exception) {
             part.delete()
             return Result.Failed(describe(e))

@@ -27,6 +27,8 @@ object GgufBrain {
         val e = prefs(ctx).edit()
         if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
         e.apply()
+        /* The owner's own choice replaces whatever job pin was held. */
+        jobPin = null
     }
 
     fun pin(ctx: Context): GgufPin = BrainPins.chooseForDevice(
@@ -35,15 +37,33 @@ object GgufBrain {
         AndroidProbes.freeBytes(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"))
     )
 
+    /**
+     * The pin for the job in hand, chosen once and then held.
+     *
+     * The tier is chosen from live RAM and free space, and a download changes free space as it runs.
+     * Recomputing per call meant the file that was downloaded, the file that was verified and the
+     * file that was loaded could be three different files: the download would finish into one name
+     * and the check would look for another. Chosen once, held until the job ends, and cleared when
+     * the owner changes the tier himself.
+     */
+    @Volatile private var jobPin: GgufPin? = null
+
+    fun pinForJob(ctx: Context): GgufPin = jobPin ?: synchronized(this) {
+        jobPin ?: pin(ctx).also { jobPin = it }
+    }
+
+    /** Called when the install finishes or the job is abandoned. */
+    fun endJob() { jobPin = null }
+
     fun modelFile(ctx: Context, pin: GgufPin): File =
         File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)
 
     /** The tier really chosen for this phone, as it will be shown on screen. */
-    fun chosen(ctx: Context): GgufPin = pin(ctx)
+    fun chosen(ctx: Context): GgufPin = pinForJob(ctx)
 
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
-        val pin = pin(app)
+        val pin = pinForJob(app)
         val existing = manager
         if (existing != null && managerTier == pin.tier) return existing
         synchronized(this) {

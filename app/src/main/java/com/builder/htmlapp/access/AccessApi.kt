@@ -1,0 +1,456 @@
+package com.builder.htmlapp.access
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * ============================ the access layer ============================
+ *
+ * One module, one job: get Nova a shell on its own phone, and answer honestly about what happened.
+ * It owns the pairing, the connection, the permission screen's data, the command allowlist and the
+ * audit log, and nothing above it needs to know how any of that works. The page talks to one object,
+ * registered as `NovaBridge`, and gets answers, not guesses.
+ *
+ * The only unrooted door on Android 11+ is the adb daemon the owner already has: pair once over
+ * wireless debugging, after which the daemon trusts Nova's key and every later connection is silent.
+ * Commands then run as the shell user (uid 2000), which is what `pm grant`, `appops set`, `am start`
+ * and `settings put` need. No root, no device-owner provisioning step.
+ *
+ * The shape the owner asked for, and the shape this must keep:
+ *   open the screen -> the wireless-debugging page opens and the code notification is already in the
+ *   top bar -> type the six digits there -> tap send -> connected. One page, no hunting, no waiting.
+ *
+ * Rules this module keeps, because breaking one of them is what made the old layer untrustworthy:
+ *   - a result is reported from what the command actually did; a refusal and an unreachable bridge
+ *     are failures, never grants;
+ *   - nothing that talks to the phone runs on the page thread (start a job, poll for the answer);
+ *   - every failure says what went wrong, in Arabic, on the screen: there is no log to read;
+ *   - the connection never depends on mDNS alone: the port the owner types reaches connect as well
+ *     as pair.
+ * =========================================================================
+ *
+ * What the page can ask the bridge to do. Every call lands on [Access], which refuses anything
+ * outside [AccessPolicy] before it reaches the shell, and writes what it did to the audit log.
+ *
+ * Anything that talks to the phone runs on a worker: the page's call into Java blocks the page, so a
+ * connect that waits twenty seconds there is a frozen screen. Those calls start a job and the page
+ * polls for the answer.
+ */
+class AccessApi(private val activity: Activity) {
+
+    private val app get() = activity.applicationContext
+
+    init {
+        // The broker is the only door above the transport; it is told which app it works for once.
+        Broker.attach(activity.applicationContext)
+    }
+
+    private class Job {
+        @Volatile var done = false
+        @Volatile var text = ""
+    }
+
+    private val jobs = ConcurrentHashMap<String, Job>()
+
+    /** Starts slow work off the page thread and answers "pending" so the page keeps drawing. */
+    private fun start(key: String, work: () -> String): String {
+        val running = jobs[key]
+        if (running != null && !running.done) return JSONObject().put("pending", true).toString()
+        val job = Job()
+        jobs[key] = job
+        val t = Thread({
+            job.text = try {
+                work()
+            } catch (x: Throwable) {
+                "فشل: " + (x.message ?: x.javaClass.simpleName)
+            }
+            job.done = true
+        }, "nova-bridge")
+        t.isDaemon = true
+        t.start()
+        return JSONObject().put("pending", true).toString()
+    }
+
+    /** The answer to a started job, or pending while it is still running. */
+    private fun poll(key: String): String {
+        val job = jobs[key]
+        val out = JSONObject()
+        if (job == null || !job.done) return out.put("pending", true).toString()
+        out.put("pending", false)
+        out.put("done", true)
+        out.put("text", job.text)
+        return out.toString()
+    }
+
+    @JavascriptInterface
+    fun statusJson(): String {
+        val out = JSONObject()
+        try {
+            val connected = Access.isConnected(app)
+            out.put("paired", Access.isPaired(app))
+            out.put("connected", connected)
+            out.put("codeReady", PairingCodeWatcher.code.isNotBlank())
+            out.put("code", PairingCodeWatcher.code)
+            out.put("pairPort", PairingCodeWatcher.port)
+            out.put("uid", if (connected) Access.shell(app, "id").trim() else "")
+            out.put("caps", JSONArray(AccessPolicy.CAPABILITIES))
+            out.put("limits", JSONArray(AccessPolicy.LIMITS))
+            out.put("why", Access.lastWhy)
+            out.put("notif", PairingCodeWatcher.isEnabled(app))
+            out.put("notifAllowed", PairingNotify.allowed(app))
+        } catch (t: Throwable) {
+            try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    /** Opens the wireless-debugging screen, which is where the pairing code appears. */
+    @JavascriptInterface
+    fun openDevSettings() {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {}
+    }
+
+    /** Asks for notification access, which is how the pairing code is read without typing. */
+    @JavascriptInterface
+    fun openNotifAccess() {
+        try {
+            // The listener switches itself off once it has been used, so it is switched back on
+            // before the screen opens; otherwise the notification arrives with nobody reading it.
+            PairingCodeWatcher.enable(app)
+            activity.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {}
+    }
+
+    /** Connects on the port the wireless-debugging screen prints, for when discovery finds nothing. */
+    @JavascriptInterface
+    fun connectPort(port: Int): String = Access.connectPort(app, port)
+
+    /** Starts a connect on the worker so the page never waits on it. */
+    @JavascriptInterface
+    fun connectStart(): String = start("connect") {
+        if (Access.connect(app, 12_000L)) "اتوصل" else Access.lastWhy.ifBlank { Access.NOT_CONNECTED }
+    }
+
+    @JavascriptInterface
+    fun connectPoll(): String = poll("connect")
+
+    @JavascriptInterface
+    fun pairWith(code: String, port: Int): String {
+        val out = Access.pair(app, port, code)
+        if (out == "اتربط") PairingCodeWatcher.disable(app)
+        return out
+    }
+
+    /** Opens the wireless-debugging page itself, and falls back to the developer options. */
+    @JavascriptInterface
+    fun openWirelessDebugging() {
+        for (cls in listOf(
+            "com.android.settings.Settings\$WirelessDebuggingActivity",
+            "com.android.settings.development.WirelessDebuggingActivity",
+            "com.android.settings.Settings\$DevelopmentSettingsDashboardActivity"
+        )) {
+            try {
+                activity.startActivity(
+                    Intent().setClassName("com.android.settings", cls)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        openDevSettings()
+    }
+
+    /**
+     * Posts the notification with the code field, which is the one step the owner asked to have on the
+     * screen he lands on. Android 13 needs the notification grant for it to be visible at all.
+     */
+    @JavascriptInterface
+    fun postPairNotification(): String {
+        if (Build.VERSION.SDK_INT >= 33 && !PairingNotify.allowed(app)) {
+            try {
+                activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4201)
+            } catch (_: Throwable) {
+            }
+            return "سماح الإشعارات مطلوب عشان خانة الكود تظهر في الشريط فوق. وافق، وبعدها دوس إقران تاني."
+        }
+        PairingPortDiscovery.start(app)
+        PairingCodeWatcher.enable(app)
+        PairingNotify.post(app)
+        return "الإشعار في الشريط فوق. افتحه، اكتب الكود السداسي، ودوس إرسال."
+    }
+
+    /**
+     * The whole pairing step in one tap, in the shape the owner asked for: the wireless-debugging page
+     * opens, the code notification is already in the top bar, and the send mark on it pairs.
+     */
+    @JavascriptInterface
+    fun pairOneTap(): String {
+        return try {
+            val note = postPairNotification()
+            Pairing.clickPairRowOnly(app)
+            openWirelessDebugging()
+            note
+        } catch (t: Throwable) {
+            "مش قادر أبدأ: " + t.javaClass.simpleName
+        }
+    }
+
+    /** اللي بيحصل دلوقتي في الإقران، عشان الصفحة تعرضه من غير ما تسأل تاني. */
+    @JavascriptInterface
+    fun pairStatusJson(): String {
+        val out = JSONObject()
+        try {
+            out.put("stage", Pairing.stage)
+            out.put("running", Pairing.running)
+            out.put("port", PairingPortDiscovery.port)
+            out.put("paired", Access.isPaired(app))
+            out.put("connected", Access.isConnected(app))
+            out.put("a11y", com.builder.htmlapp.NovaAccessibilityService.instance != null)
+            out.put("why", Pairing.why)
+            out.put("notif", PairingCodeWatcher.isEnabled(app))
+        } catch (_: Throwable) {}
+        return out.toString()
+    }
+
+    /** شاشة صلاحية الوصول، لو كانت مقفولة. */
+    @JavascriptInterface
+    fun openAccessibilitySettings() {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {}
+    }
+
+    /** Uses the code the watcher read from the notification, so nothing is typed. */
+    @JavascriptInterface
+    fun pairAuto(): String {
+        val code = PairingCodeWatcher.code
+        val port = PairingCodeWatcher.port
+        if (code.isBlank() || port <= 0) {
+            return if (!PairingCodeWatcher.isEnabled(app))
+                "قراية الكود من الإشعار مقفولة. دوس «سماح بالإشعارات» الأول، أو اكتب الكود تحت."
+            else
+                "مفيش كود اتقرا لسه. سيب شاشة الإقران مفتوحة والكود ظاهر، أو اكتبه تحت."
+        }
+        val out = Access.pair(app, port, code)
+        if (out == "اتربط") PairingCodeWatcher.disable(app)
+        return out
+    }
+
+    @JavascriptInterface
+    fun connectNow(): Boolean = Access.connect(app)
+
+    @JavascriptInterface
+    fun forget(): String {
+        Access.forget(app)
+        return "اتلغى الربط"
+    }
+
+    /** Every app on the phone, so the permission screen can list them. */
+    @JavascriptInterface
+    fun appsJson(): String {
+        val arr = JSONArray()
+        try {
+            val pm = app.packageManager
+            val self = app.packageName
+            for (info in pm.getInstalledApplications(0)) {
+                if (info.packageName == self) continue
+                arr.put(
+                    JSONObject()
+                        .put("pkg", info.packageName)
+                        .put("label", pm.getApplicationLabel(info).toString())
+                        .put("system", (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
+                )
+            }
+        } catch (_: Throwable) {}
+        return arr.toString()
+    }
+
+    /**
+     * One app's permissions. Starts the read on a worker and answers "pending": the page polls
+     * [permsPoll]. Reading the special ops means one shell round trip each, and waiting for eight of
+     * them on the page's own thread is what made this screen look dead.
+     */
+    @JavascriptInterface
+    fun permsJson(pkg: String): String = start("perms:$pkg") { permsNow(pkg) }
+
+    @JavascriptInterface
+    fun permsPoll(pkg: String): String = poll("perms:$pkg")
+
+    private fun permsNow(pkg: String): String {
+        val out = JSONObject()
+        val runtime = JSONArray()
+        val ops = JSONArray()
+        try {
+            val pm = app.packageManager
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+            val requested = info.requestedPermissions ?: emptyArray()
+            for (p in requested) {
+                val granted = pm.checkPermission(p, pkg) == PackageManager.PERMISSION_GRANTED
+                val danger = try {
+                    (pm.getPermissionInfo(p, 0).protectionLevel and 0xf) ==
+                        android.content.pm.PermissionInfo.PROTECTION_DANGEROUS
+                } catch (_: Throwable) { false }
+                if (!danger && !granted) continue
+                runtime.put(JSONObject().put("perm", p).put("label", arabicPerm(p)).put("granted", granted).put("danger", danger))
+            }
+            val connected = Access.isConnected(app) || Access.connect(app, 8_000L)
+            for (op in OPS) {
+                if (!connected) {
+                    // Nothing is known about the op, and saying "not granted" would be a guess.
+                    ops.put(JSONObject().put("op", op.first).put("label", op.second).put("granted", false).put("known", false))
+                    continue
+                }
+                val r = Broker.run(Capability.GET_APPOP, mapOf("pkg" to pkg, "op" to op.first))
+                val state = if (r.ok) r.out else ""
+                val granted = state.contains("allow", ignoreCase = true) && !state.contains("deny", ignoreCase = true)
+                ops.put(
+                    JSONObject().put("op", op.first).put("label", op.second)
+                        .put("granted", granted).put("known", r.ok)
+                )
+            }
+            out.put("bridge", if (connected) "connected" else "down")
+            if (!connected) out.put("error", Access.lastWhy.ifBlank { Access.NOT_CONNECTED })
+        } catch (t: Throwable) {
+            out.put("error", "مقدرتش أقرا صلاحيات التطبيق: " + (t.message ?: t.javaClass.simpleName))
+        }
+        out.put("runtime", runtime)
+        out.put("ops", ops)
+        return out.toString()
+    }
+
+    /**
+     * Grants every dangerous permission the app declares, then the special ops. Starts on a worker
+     * and answers "pending": the page polls [grantPoll].
+     */
+    @JavascriptInterface
+    fun grantAll(pkg: String): String = start("grant:$pkg") { grantNow(pkg) }
+
+    @JavascriptInterface
+    fun grantPoll(pkg: String): String = poll("grant:$pkg")
+
+    /**
+     * The report comes from what each command actually did. A refused command and a bridge that is
+     * not connected are failures here, not grants: this screen used to count both as success.
+     */
+    private fun grantNow(pkg: String): String {
+        val done = ArrayList<String>()
+        val failed = ArrayList<Pair<String, String>>()
+        try {
+            val pm = app.packageManager
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+            for (p in info.requestedPermissions ?: emptyArray()) {
+                val danger = try {
+                    (pm.getPermissionInfo(p, 0).protectionLevel and 0xf) ==
+                        android.content.pm.PermissionInfo.PROTECTION_DANGEROUS
+                } catch (_: Throwable) { false }
+                if (!danger) continue
+                if (pm.checkPermission(p, pkg) == PackageManager.PERMISSION_GRANTED) continue
+                val r = Broker.run(Capability.GRANT_PERMISSION, mapOf("pkg" to pkg, "perm" to p))
+                if (r.ok) done.add(arabicPerm(p)) else failed.add(arabicPerm(p) to r.why)
+                // One refusal from a bridge that is not there is the answer for all of them.
+                if (!r.ok && !Access.isConnected(app)) break
+            }
+            if (failed.isEmpty() || Access.isConnected(app)) {
+                for (op in OPS) {
+                    val r = Broker.run(Capability.SET_APPOP, mapOf("pkg" to pkg, "op" to op.first, "mode" to "allow"))
+                    if (r.ok) done.add(op.second) else failed.add(op.second to r.why)
+                    if (!r.ok && !Access.isConnected(app)) break
+                }
+            }
+        } catch (t: Throwable) {
+            return "فشل: " + (t.message ?: t.javaClass.simpleName)
+        }
+        jobs.remove("perms:$pkg")
+        return GrantReport.line(done, failed)
+    }
+
+    @JavascriptInterface
+    fun revoke(pkg: String, perm: String): String {
+        val r = if (perm.startsWith("op:")) {
+            Broker.run(Capability.SET_APPOP, mapOf("pkg" to pkg, "op" to perm.removePrefix("op:"), "mode" to "deny"))
+        } else {
+            Broker.run(Capability.REVOKE_PERMISSION, mapOf("pkg" to pkg, "perm" to perm))
+        }
+        jobs.remove("perms:$pkg")
+        return if (r.ok) "اتشالت" else "مقدرتش أشيلها: " + (r.why.ifBlank { r.out }).take(160)
+    }
+
+    /** The Labs grid: every tool, what it does in one Arabic line, and how it is undone. */
+    @JavascriptInterface
+    fun labsJson(): String = Labs.json()
+
+    @JavascriptInterface
+    fun labsRun(id: String, arg: String): String = Labs.run(app, id, arg)
+
+    @JavascriptInterface
+    fun labsUndo(id: String, arg: String): String = Labs.undo(app, id, arg)
+
+    companion object {
+        /** The special permissions shell can switch, with the Arabic the screen shows. */
+        val OPS = listOf(
+            "SYSTEM_ALERT_WINDOW" to "الظهور فوق التطبيقات",
+            "MANAGE_EXTERNAL_STORAGE" to "الوصول لكل الملفات",
+            "WRITE_SETTINGS" to "تغيير إعدادات النظام",
+            "REQUEST_INSTALL_PACKAGES" to "تثبيت تطبيقات",
+            "GET_USAGE_STATS" to "معرفة التطبيقات المستخدمة",
+            "READ_NOTIFICATION" to "قراءة الإشعارات",
+            "PROJECT_MEDIA" to "تسجيل الشاشة",
+            "FINE_LOCATION" to "الموقع الدقيق"
+        )
+
+        /** Plain Arabic for the runtime permissions people actually meet. */
+        fun arabicPerm(p: String): String = when {
+            p.endsWith("CAMERA") -> "الكاميرا"
+            p.endsWith("RECORD_AUDIO") -> "الميكروفون"
+            p.endsWith("READ_CONTACTS") -> "قراءة جهات الاتصال"
+            p.endsWith("WRITE_CONTACTS") -> "تعديل جهات الاتصال"
+            p.endsWith("READ_CALENDAR") -> "قراءة التقويم"
+            p.endsWith("WRITE_CALENDAR") -> "تعديل التقويم"
+            p.endsWith("ACCESS_FINE_LOCATION") -> "الموقع الدقيق"
+            p.endsWith("ACCESS_COARSE_LOCATION") -> "الموقع التقريبي"
+            p.endsWith("ACCESS_BACKGROUND_LOCATION") -> "الموقع في الخلفية"
+            p.endsWith("READ_SMS") -> "قراءة الرسائل"
+            p.endsWith("SEND_SMS") -> "إرسال رسائل"
+            p.endsWith("READ_CALL_LOG") -> "قراءة سجل المكالمات"
+            p.endsWith("CALL_PHONE") -> "إجراء مكالمات"
+            p.endsWith("READ_MEDIA_IMAGES") || p.endsWith("READ_EXTERNAL_STORAGE") -> "قراءة الصور والملفات"
+            p.endsWith("READ_MEDIA_VIDEO") -> "قراءة الفيديو"
+            p.endsWith("READ_MEDIA_AUDIO") -> "قراءة الصوتيات"
+            p.endsWith("WRITE_EXTERNAL_STORAGE") -> "الكتابة على التخزين"
+            p.endsWith("POST_NOTIFICATIONS") -> "إرسال إشعارات"
+            p.endsWith("BODY_SENSORS") -> "حساسات الجسم"
+            p.endsWith("ACTIVITY_RECOGNITION") -> "تتبع النشاط"
+            p.endsWith("BLUETOOTH_CONNECT") -> "الاتصال بالبلوتوث"
+            else -> p.substringAfterLast('.')
+        }
+    }
+}
+
+/**
+ * The one line the permission screen shows after a grant run. It never says "done" for something the
+ * phone refused, and it names the first refusal with the phone's own reason.
+ */
+object GrantReport {
+    fun line(done: List<String>, failed: List<Pair<String, String>>): String {
+        if (done.isEmpty() && failed.isEmpty()) return "مفيش صلاحية محتاجة منح للتطبيق ده."
+        if (failed.isEmpty()) return "اتمنح " + done.size + " صلاحية: " + done.take(4).joinToString("، ")
+        val first = failed.first()
+        val why = first.second.ifBlank { "من غير سبب من الموبايل" }
+        val head = if (done.isEmpty()) "مفيش حاجة اتمنحت." else "اتمنح " + done.size + ": " + done.take(3).joinToString("، ") + "."
+        val more = if (failed.size > 1) " (وفشل " + failed.size + " كمان)" else ""
+        return head + " وفشل " + first.first + ": " + why + more
+    }
+}

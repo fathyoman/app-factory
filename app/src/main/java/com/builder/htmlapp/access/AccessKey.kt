@@ -1,4 +1,4 @@
-package com.builder.htmlapp.bridge
+package com.builder.htmlapp.access
 
 import android.content.Context
 import java.io.File
@@ -22,7 +22,7 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
  * The daemon remembers this key after the first pairing, which is what makes every later connection
  * automatic. Deleting the two files is the same as revoking the bridge from the phone's side.
  */
-object BridgeKey {
+internal object AccessKey {
     private const val DIR = "adb"
     private const val KEY = "nova_adb_key.der"
     private const val CERT = "nova_adb_cert.der"

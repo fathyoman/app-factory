@@ -317,6 +317,8 @@ class FloatingShareService : Service() {
             toast(ShareStrings.SESSION_NO_CONSENT)
             return
         }
+        // Say it before the session starts, so a missing microphone is a sentence and not a crash.
+        if (!ShareLaunch.hasMic(this)) toast(ShareStrings.MIC_NEEDED)
         ensureForeground(true)
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val proj = try {
@@ -548,17 +550,34 @@ class FloatingShareService : Service() {
 
     private fun ensureForeground(live: Boolean) {
         val notification = buildNotification(live)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            var type = 0
-            if (live) {
-                type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                }
-            }
-            startForeground(NOTIF_ID, notification, type)
-        } else {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notification)
+            return
+        }
+        var type = 0
+        if (live) {
+            type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            // Android 14 refuses a microphone foreground service without RECORD_AUDIO and takes the
+            // service down with it, so the type is only claimed when the permission is really there.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && ShareLaunch.hasMic(this)) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+        }
+        if (type == 0) {
+            startForeground(NOTIF_ID, notification)
+            return
+        }
+        try {
+            startForeground(NOTIF_ID, notification, type)
+        } catch (t: Throwable) {
+            // The session still runs without sound; the owner gets a line instead of a dead bubble.
+            log("foreground type " + type + " refused: " + t.javaClass.simpleName + " " + (t.message ?: ""))
+            try {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } catch (t2: Throwable) {
+                startForeground(NOTIF_ID, notification)
+            }
+            toast(ShareStrings.MIC_NEEDED)
         }
     }
 
