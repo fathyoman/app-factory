@@ -16,6 +16,15 @@ typedef struct {
     const struct llama_vocab *vocab;
     int n_ctx;
     int n_batch;
+    /* The tokens this context has already evaluated. Kept so the next call can hold on to the part
+       of the prompt that did not change instead of paying for it again. Owned here. */
+    llama_token *kv;
+    int n_past;
+    int kv_cap;
+    /* What the last call actually did, so the counter on the screen reports measured numbers. */
+    int last_eval;
+    int last_keep;
+    int last_trim;
 } NovaLlama;
 
 JNIEXPORT jlong JNICALL
@@ -58,6 +67,7 @@ JNIEXPORT void JNICALL
 Java_com_builder_htmlapp_engine_LlamaNative_nativeFree(JNIEnv *env, jclass clazz, jlong ptr) {
     NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
     if (h == NULL) return;
+    free(h->kv);
     llama_free(h->ctx);
     llama_model_free(h->model);
     free(h);
@@ -72,8 +82,6 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     if (text == NULL) return NULL;
     int text_len = (int) strlen(text);
 
-    llama_memory_clear(llama_get_memory(h->ctx), true);
-
     int n = -llama_tokenize(h->vocab, text, text_len, NULL, 0, true, true);
     if (n <= 0 || n + max_tokens >= h->n_ctx) {
         LOGI("prompt too long or empty: tokens=%d ctx=%d", n, h->n_ctx);
@@ -87,13 +95,44 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     }
     (*env)->ReleaseStringUTFChars(env, prompt, text);
 
-    for (int i = 0; i < n; i += h->n_batch) {
+    /* How much of the prompt is already in the context. A prefix shorter than a few tokens is not
+       worth a partial clear, so it starts from nothing. */
+    int keep = 0;
+    if (h->kv != NULL && h->n_past > 0) {
+        int lim = h->n_past < n ? h->n_past : n;
+        while (keep < lim && h->kv[keep] == toks[keep]) keep++;
+        if (keep < 8) keep = 0;
+    }
+    if (keep > 0) {
+        llama_memory_seq_rm(llama_get_memory(h->ctx), 0, keep, -1);
+    } else {
+        llama_memory_clear(llama_get_memory(h->ctx), true);
+    }
+
+    for (int i = keep; i < n; i += h->n_batch) {
         int cnt = n - i < h->n_batch ? n - i : h->n_batch;
         if (llama_decode(h->ctx, llama_batch_get_one(toks + i, cnt)) != 0) {
             LOGI("prompt decode failed");
             free(toks);
             return NULL;
         }
+    }
+    h->last_eval = n - keep;
+    h->last_keep = keep;
+    h->last_trim = 0;
+
+    /* Remember what the context now holds. If the buffer cannot grow, nothing is remembered and the
+       next call starts from a clean context rather than from a wrong prefix. */
+    int need = n + max_tokens;
+    if (h->kv_cap < need) {
+        llama_token *grown = (llama_token *) realloc(h->kv, sizeof(llama_token) * (size_t) need);
+        if (grown != NULL) { h->kv = grown; h->kv_cap = need; }
+    }
+    if (h->kv != NULL && h->kv_cap >= n) {
+        memcpy(h->kv, toks, sizeof(llama_token) * (size_t) n);
+        h->n_past = n;
+    } else {
+        h->n_past = 0;
     }
     free(toks);
 
@@ -113,6 +152,9 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         memcpy(out + len, piece, (size_t) pl);
         len += (size_t) pl;
         if (llama_decode(h->ctx, llama_batch_get_one(&tok, 1)) != 0) break;
+        /* A generated token is in the context too, so it is remembered with the prompt: the next
+           call's shared prefix has to describe everything the context holds. */
+        if (h->kv != NULL && h->n_past < h->kv_cap) h->kv[h->n_past++] = tok;
     }
     llama_sampler_free(smpl);
 
@@ -120,4 +162,22 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     if (arr != NULL && len > 0) (*env)->SetByteArrayRegion(env, arr, 0, (jsize) len, (const jbyte *) out);
     free(out);
     return arr;
+}
+
+/* What the last generate cost: evaluated tokens, kept from the previous turn, trimmed, and the size
+   of the context now. The screen divides the evaluated count by the measured time; nothing is
+   estimated here. */
+JNIEXPORT jintArray JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeStats(JNIEnv *env, jclass clazz, jlong ptr) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    if (h == NULL) return NULL;
+    jint v[5];
+    v[0] = h->last_eval;
+    v[1] = h->last_keep;
+    v[2] = h->last_trim;
+    v[3] = h->n_past;
+    v[4] = h->n_ctx;
+    jintArray a = (*env)->NewIntArray(env, 5);
+    if (a != NULL) (*env)->SetIntArrayRegion(env, a, 0, 5, v);
+    return a;
 }

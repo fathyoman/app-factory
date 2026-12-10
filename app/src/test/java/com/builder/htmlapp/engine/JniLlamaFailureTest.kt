@@ -15,6 +15,9 @@ class JniLlamaFailureTest {
         override fun available() = available
         override fun init(path: String, nCtx: Int, threads: Int): Long { inits++; return handle }
         override fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray? { generates++; return reply }
+        /** What nativeStats would answer. Null means the fake has no counters, like a failed call. */
+        var stats: IntArray? = null
+        override fun stats(handle: Long) = stats
         override fun free(handle: Long) { frees++ }
     }
     private fun file() = File.createTempFile("nova-fixture", ".gguf").apply { writeText("hello") }

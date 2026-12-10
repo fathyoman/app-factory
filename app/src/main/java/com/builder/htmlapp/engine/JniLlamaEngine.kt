@@ -31,6 +31,7 @@ class JniLlamaEngine internal constructor(
         fun available(): Boolean
         fun init(path: String, nCtx: Int, threads: Int): Long
         fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray?
+        fun stats(handle: Long): IntArray?
         fun free(handle: Long)
     }
 
@@ -49,6 +50,13 @@ class JniLlamaEngine internal constructor(
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
     }
+
+    /**
+     * What the last reply cost: [evaluated, keptFromTheLastTurn, trimmed, inContext, nCtx].
+     * Null when nothing has been generated yet. Measured in the native call, not estimated.
+     */
+    @Synchronized
+    fun lastStats(): IntArray? = if (handle != 0L) native.stats(handle) else null
 
     @Synchronized
     fun close() {
@@ -73,6 +81,7 @@ class JniLlamaEngine internal constructor(
         }
         override fun init(path: String, nCtx: Int, threads: Int) = LlamaNative.nativeInit(path, nCtx, threads)
         override fun generate(handle: Long, prompt: String, maxTokens: Int) = LlamaNative.nativeGenerate(handle, prompt, maxTokens)
+        override fun stats(handle: Long) = LlamaNative.nativeStats(handle)
         override fun free(handle: Long) = LlamaNative.nativeFree(handle)
     }
 }
@@ -82,4 +91,5 @@ internal object LlamaNative {
     external fun nativeInit(modelPath: String, nCtx: Int, threads: Int): Long
     external fun nativeFree(ptr: Long)
     external fun nativeGenerate(ptr: Long, prompt: String, maxTokens: Int): ByteArray?
+    external fun nativeStats(ptr: Long): IntArray?
 }
