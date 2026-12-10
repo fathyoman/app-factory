@@ -193,6 +193,20 @@ object BrainWalk {
         }
     } catch (e: Exception) { false }
 
+    /* Why the index could not be read, or null when it can. A refusal that stays silent about this
+       reads as "the books do not have it", when what actually happened is that nothing could look. */
+    private fun indexError(corpus: Rows): String? = try {
+        corpus.query("select count(*) from passages_fts", emptyArray())
+        null
+    } catch (e: Exception) {
+        e.message ?: e.javaClass.simpleName
+    }
+
+    private fun indexNote(corpus: Rows): String {
+        val err = indexError(corpus) ?: return ""
+        return " (index unavailable: " + err + ", searched by scan)"
+    }
+
     private fun df(corpus: Rows, w: String): Int = try {
         val r = corpus.query("select count(*) from passages_fts where passages_fts match ?", arrayOf(w))
         r.firstOrNull()?.get(0)?.toIntOrNull() ?: 0
@@ -209,7 +223,10 @@ object BrainWalk {
                 com.builder.htmlapp.sufi.SufiScan.clauseArgs(g)
             ).firstOrNull()?.get(0)?.toIntOrNull() ?: 0
         } catch (e2: Exception) {
-            0
+            /* Neither the index nor the scan could count this word. That is not the same as the word
+               being absent, so it is reported as -1 and the refusal below treats it as unknown-but-
+               not-missing instead of claiming the books do not have it. */
+            -1
         }
     }
 
@@ -255,19 +272,26 @@ object BrainWalk {
            للسؤال كله لـ0.75 وتقعد في المقام، فسؤال عادي عن الآخرة يترفض عشان حرف واحد.
            التصحيح هنا: نسأل الكتب عن الجذع قبل ما نحكم إن الكلمة غريبة. القاعدة نفسها ميتلمسش. */
         val t0 = egyptianForms(corpus, asked)
-        val unknown = t0.filter { df(corpus, it) == 0 }
+        val counts = t0.associateWith { df(corpus, it) }
+        val unknown = t0.filter { counts[it] == 0 }
+        val uncounted = counts.values.count { it < 0 }
         val known = t0.filter { it !in unknown }
         /* عنوان كتاب مش سؤال. البحث باسم الكتاب أسرع طريق لفا يوصله، فقاعدة الكلمات الغريبة
            مينفعش ترفضه: "كتاب الروح" معاها كلمة غريبة واحدة من كلمتين وكانت هتترفض، والكتاب
            نفسه موجود. الفحص بيشتغل بس وقت الرفض، فالسؤال العادي مش بيدفع تمنه. */
-        if (unknown.size * 2 >= t0.size && !titleQuery(corpus, question, known))
-            return Walk(question, asked, emptyList(), true, "not-in-books")
+        /* A word that could not be counted at all is not a word we know is missing. Refusing here
+           would say "not in the books" about a word the books hold, which is the exact sentence the
+           phone produced for التوبة while holding it in 253 passages. */
+        if (uncounted == 0 && unknown.size * 2 >= t0.size && !titleQuery(corpus, question, known))
+            return Walk(question, asked, emptyList(), true, "not-in-books" + indexNote(corpus))
         if (known.isEmpty()) return Walk(question, asked, emptyList(), true, "no-terms")
         val t = known
 
         val expr = t.joinToString(" OR ")
         val unseen = false
         val seeded = LinkedHashMap<Long, Hit>()
+        /* Kept so the refusal can name the real cause instead of collapsing it to not-in-books. */
+        var ftsError: String? = null
         try {
             val rows = corpus.query(
                 "select p.id, p.heading, b.short_title, p.text from passages_fts " +
@@ -286,6 +310,7 @@ object BrainWalk {
             }
         } catch (e: Exception) {
             /* No FTS5 in this build ("no such module: fts5") is not a missing book: scan instead. */
+            ftsError = e.message ?: e.javaClass.simpleName
             val scanTerms = com.builder.htmlapp.sufi.SufiScan.termsOf(question)
             if (scanTerms.isEmpty()) {
                 return Walk(question, t, emptyList(), true, "search-failed: " + (e.message ?: ""))
@@ -313,7 +338,11 @@ object BrainWalk {
             }
         }
 
-        if (seeded.isEmpty()) return Walk(question, t, emptyList(), true, "not-in-books")
+        /* Two different refusals, two different sentences: the books do not have it, or the index
+           could not be read and the scan found nothing either. Only the first one is about the books. */
+        if (seeded.isEmpty()) return Walk(question, t, emptyList(), true,
+            if (ftsError == null) "not-in-books"
+            else "not-in-books (index unavailable: " + ftsError + ", scan 0)")
 
         val all = LinkedHashMap(seeded)
         val g = if (GRAPH_HOPS) graph else null

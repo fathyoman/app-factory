@@ -128,28 +128,56 @@ object SufiReader {
         return sb.toString()
     }
 
-    /** بحث جوه كتاب. نفس تعبير البحث، ومحدود بالكتاب. */
+    /**
+     * بحث جوه كتاب. نفس تعبير البحث، ومحدود بالكتاب، وبمسح لما FTS5 يغيب.
+     *
+     * Before this, a build without FTS5 answered every in-book search with an empty list and no
+     * reason at all, which reads exactly like "the word is not in this book" on a book that holds it.
+     * The reply now carries the mode it used and, when the index was unusable, the index's own words.
+     */
     fun findJson(ctx: Context, id: Long, query: String, limit: Int): String {
-        val expr = matchExpr(query) ?: return "{\"ready\":true,\"hits\":[]}"
         if (!SufiStore.ready(ctx)) return "{\"ready\":false,\"hits\":[]}"
         val db = SufiStore.open(ctx) ?: return "{\"ready\":false,\"hits\":[]}"
         val take = limit.coerceIn(1, FIND_LIMIT)
-        val sb = StringBuilder("{\"ready\":true,\"hits\":[")
-        var n = 0
+        val expr = matchExpr(query) ?: return "{\"ready\":true,\"mode\":\"none\",\"hits\":[]}"
+        var rows = ArrayList<Triple<Int, String?, String>>()
+        var mode = "fts"
+        var reason = ""
         try {
             db.rawQuery(findSql(), arrayOf(expr, id.toString(), take.toString())).use { c ->
-                while (c.moveToNext()) {
-                    if (n > 0) sb.append(',')
-                    n++
-                    sb.append('{')
-                    sb.append("\"ord\":").append(c.getInt(0)).append(',')
-                    sb.append("\"heading\":").append(c.getString(1)?.let { SufiStore.jsonString(it) } ?: "null").append(',')
-                    sb.append("\"text\":").append(SufiStore.jsonString(text(c, 2)))
-                    sb.append('}')
-                }
+                while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getString(1), text(c, 2)))
             }
-        } catch (_: Throwable) {
-            return "{\"ready\":true,\"hits\":[]}"
+        } catch (t: Throwable) {
+            mode = "scan"
+            reason = t.message ?: t.javaClass.simpleName
+            rows = ArrayList()
+            val terms = SufiScan.termsOf(query)
+            try {
+                if (terms.isNotEmpty()) {
+                    val g = SufiScan.groups(terms)
+                    val sql = "SELECT p.ord, p.heading, p.text FROM passages p WHERE p.book_id = ? AND (" +
+                        SufiScan.clause(g) + ") ORDER BY " + SufiScan.rank(g) + " DESC, p.ord LIMIT ?"
+                    val args = arrayOf(id.toString()) + SufiScan.clauseArgs(g) + arrayOf(take.toString())
+                    db.rawQuery(sql, args).use { c ->
+                        while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getString(1), text(c, 2)))
+                    }
+                }
+            } catch (t2: Throwable) {
+                reason = reason + " | scan: " + (t2.message ?: t2.javaClass.simpleName)
+            }
+        }
+        val sb = StringBuilder("{\"ready\":true,\"mode\":\"" + mode + "\"")
+        if (reason.isNotEmpty()) sb.append(",\"reason\":").append(SufiStore.jsonString(reason))
+        sb.append(",\"hits\":[")
+        var n = 0
+        for (r in rows) {
+            if (n > 0) sb.append(',')
+            n++
+            sb.append('{')
+            sb.append("\"ord\":").append(r.first).append(',')
+            sb.append("\"heading\":").append(r.second?.let { SufiStore.jsonString(it) } ?: "null").append(',')
+            sb.append("\"text\":").append(SufiStore.jsonString(r.third))
+            sb.append('}')
         }
         sb.append("]}")
         return sb.toString()

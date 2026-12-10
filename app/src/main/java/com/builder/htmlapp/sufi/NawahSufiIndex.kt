@@ -101,10 +101,25 @@ object NawahSufiIndex {
 
     /** كم مقطع فيه الكلمة، من الفهرس نفسه. بيحدد مين أندر كلمة في السؤال. */
     fun df(db: SQLiteDatabase, w: String): Int {
-        db.rawQuery(
-            "SELECT count(*) FROM passages_fts WHERE passages_fts MATCH ?",
-            arrayOf(termExpr(w))
-        ).use { c -> return if (c.moveToNext()) c.getInt(0) else 0 }
+        try {
+            db.rawQuery(
+                "SELECT count(*) FROM passages_fts WHERE passages_fts MATCH ?",
+                arrayOf(termExpr(w))
+            ).use { c -> return if (c.moveToNext()) c.getInt(0) else 0 }
+        } catch (t: Throwable) {
+            /* No FTS5 in this SQLite build. Returning 0 here made every word look equally rare, so
+               "the rarest word in the question" was whatever came first. Count the same spellings the
+               scan looks for instead, so the ranking means what it says. */
+            return try {
+                val g = SufiScan.groups(listOf(normalize(w)))
+                db.rawQuery(
+                    "SELECT count(*) FROM passages p WHERE " + SufiScan.clause(g),
+                    SufiScan.clauseArgs(g)
+                ).use { c -> if (c.moveToNext()) c.getInt(0) else 0 }
+            } catch (t2: Throwable) {
+                0
+            }
+        }
     }
 
     /**
@@ -311,7 +326,10 @@ object NawahSufiIndex {
             if (rows.isNotEmpty()) return SearchResult("books", rows)
         }
         if (target.size < 2) return SearchResult("none", emptyList())
-        val any = anyQuery(rarest(db, target)) ?: return SearchResult("none", emptyList())
+        /* The ranking reads the index to find the rarest word. When the index cannot be read at all,
+           rank by the question as written instead of letting the whole recall throw. */
+        val ranked = try { rarest(db, target) } catch (t: Throwable) { target }
+        val any = anyQuery(ranked) ?: return SearchResult("none", emptyList())
         val need = needFor(target.size)
         val wide = (limit * 5).coerceAtMost(60)
         val cand = try {
