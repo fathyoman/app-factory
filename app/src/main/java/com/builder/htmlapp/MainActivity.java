@@ -38,6 +38,10 @@ public class MainActivity extends Activity {
     private String pendingGeoOrigin;
     private volatile boolean remoteContentSeen;
     private volatile boolean allowRemote;
+    /** عدد الطلبات اللي اتمنعت، وآخر النطاقات اللي حاولت، عشان الصفحة تقول للمستخدم بدل ما تسكت. */
+    private final java.util.concurrent.atomic.AtomicInteger blockedRemoteCount = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.LinkedHashSet<String> blockedHosts = new java.util.LinkedHashSet<String>();
+    private static final int BLOCKED_HOSTS_MAX = 20;
     private String[] pendingNotification;
     private volatile String currentUrl;
     private volatile String failedUrl;
@@ -184,8 +188,12 @@ public class MainActivity extends Activity {
             }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String rs = request.getUrl().getScheme() == null ? "" : request.getUrl().getScheme();
-                if (rs.equals("http") || rs.equals("https")) { remoteContentSeen = true; }
-                return null;
+                if (!rs.equals("http") && !rs.equals("https")) { return null; }
+                remoteContentSeen = true;
+                if (allowRemote) { return null; }
+                noteBlockedRemote(request.getUrl().getHost());
+                return new android.webkit.WebResourceResponse("text/plain", "utf-8",
+                    new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
@@ -1027,6 +1035,14 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void allowRemoteContent() {
                 if (!isLocalPage()) { return; }
                 allowRemote = true;
+                clearBlockedRemote();
+            }
+            @JavascriptInterface public int blockedRemoteCount() {
+                return blockedRemoteCount.get();
+            }
+            @JavascriptInterface public void clearBlockedRemote() {
+                blockedRemoteCount.set(0);
+                synchronized (blockedHosts) { blockedHosts.clear(); }
             }
             @JavascriptInterface public void unlockApp() {
                 if (!isTrustedCaller()) { return; }
@@ -1731,7 +1747,17 @@ public class MainActivity extends Activity {
         return u != null && u.startsWith("file:///android_asset/");
     }
     private boolean isTrustedCaller() {
-        return isLocalPage() && (allowRemote || !remoteContentSeen);
+        // الصفحة المحلية بس. أي محتوى جاي من النت مابيوصلش للجسر، حتى لو المستخدم سمح بتنزيله.
+        return isLocalPage();
+    }
+    /** يسجّل الطلب الممنوع من غير ما يكبّر الذاكرة: عدد + آخر 20 نطاق بس. */
+    private void noteBlockedRemote(String host) {
+        blockedRemoteCount.incrementAndGet();
+        if (host == null || host.length() == 0) { return; }
+        synchronized (blockedHosts) {
+            if (blockedHosts.size() >= BLOCKED_HOSTS_MAX) { return; }
+            blockedHosts.add(host);
+        }
     }
     private void hideSplash() {
         if (splashView != null && splashView.getParent() != null) {
