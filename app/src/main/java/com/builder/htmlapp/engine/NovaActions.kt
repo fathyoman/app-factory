@@ -96,7 +96,12 @@ class NovaActions(
         /** null: أداة بترجع نص — مفيش تنفيذ مؤجل، الصفحة هي اللي بتعيد النداء بعد الموافقة. */
         val commit: Commit?,
         /** الوسايط اللي المستخدم شافها ووافق عليها بالظبط. */
-        val args: Map<String, String> = emptyMap()
+        val args: Map<String, String> = emptyMap(),
+        /**
+         * اللي بيحصل بعد الموافقة لما اللي اتسأل عنه مش الـcommit: مسودة إرسال مثلًا، اللي لازم
+         * تتقدم للصفحة مش تتنفذ.
+         */
+        val approve: (() -> NovaOutcome)? = null
     )
 
     private val byId: Map<String, NovaAction> = actions.associateBy { it.id }
@@ -124,7 +129,12 @@ class NovaActions(
         args: Map<String, String>,
         commit: Commit,
         onDraft: DraftSink = DraftSink { },
-        permitOnly: Boolean = false
+        permitOnly: Boolean = false,
+        /**
+         * طلب صاحب الجهاز بكلامه، لو الطبقة اللي فوق عندها. لو موجود، أي وسيط بيقول الفعل رايح فين
+         * ولازم يكون اتقال فيه، وإلا بيتسأل. فاضي = مفيش مقارنة (نداء من مكان مش معاه الطلب).
+         */
+        request: String = ""
     ): NovaOutcome {
         val action = byId[id] ?: return NovaOutcome.Unknown(id)
         val resource = try {
@@ -140,15 +150,14 @@ class NovaActions(
                 log?.record(id, resource, ActionLog.Outcome.REFUSED, d.why)
                 return NovaOutcome.Blocked(d.why)
             }
-            val draft = SendDraft(
-                action = id,
-                target = resource,
-                body = args["text"] ?: args["body"] ?: "",
-                subject = args["subject"] ?: ""
-            )
-            log?.record(id, resource, ActionLog.Outcome.OK, "مسودة بس، مفيش إرسال")
-            onDraft.hand(draft)
-            return NovaOutcome.Drafted(draft)
+            /* الوجهة لازم تكون من كلامه: مسودة لمستلم جاي من الشاشة مش حاجة هو طلبها. */
+            val untraced = untracedFor(request, args)
+            if (untraced.isNotEmpty()) {
+                return ask(action, resource, commit, permitOnly, args, untraced) {
+                    handDraft(id, resource, args, onDraft)
+                }
+            }
+            return handDraft(id, resource, args, onDraft)
         }
 
         // سماح اتمنح قبل كده لنفس الفعل ونفس المورد: بيمشي مرة واحدة من غير سؤال تاني.
@@ -157,20 +166,16 @@ class NovaActions(
             return run(action, resource, commit, "سماح مرة واحدة")
         }
 
+        val untraced = untracedFor(request, args)
+        if (untraced.isNotEmpty()) return ask(action, resource, commit, permitOnly, args, untraced)
+
         val decision = gate.decide(action.category, resource, action.effect, args)
         if (decision.state == GateState.BLOCKED) {
             log?.record(id, resource, ActionLog.Outcome.REFUSED, decision.why)
             return NovaOutcome.Blocked(decision.why)
         }
         if (decision.state == GateState.ASK) {
-            if (pending.size >= MAX_PENDING) {
-                log?.record(id, resource, ActionLog.Outcome.DENIED, "أسئلة كتير معلّقة")
-                return NovaOutcome.Denied("فيه أسئلة كتير مستنية موافقة. خلّصها الأول.")
-            }
-            val qid = "gate-" + seq.incrementAndGet()
-            pending[qid] = Pending(action, resource, if (permitOnly) null else commit, args.toMap())
-            log?.record(id, resource, ActionLog.Outcome.DENIED, "مستني موافقة")
-            return NovaOutcome.NeedsApproval(qid, GateQuestion(id, action.category, resource, action.effect, args))
+            return ask(action, resource, commit, permitOnly, args, emptyList())
         }
 
         return run(action, resource, commit, "مسموح")
@@ -186,6 +191,9 @@ class NovaActions(
             log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "المستخدم رفض")
             return NovaOutcome.Denied("مرفوض")
         }
+        /* سؤال عن قيمة مش من كلامه مش سؤال عن تصنيف: الموافقة عليه بتغطي الفعل ده بس، ومفيش
+           قاعدة دايمة بتتكتب منه، لأن القيمة اللي جاية من الشاشة مش قاعدة. */
+        p.approve?.let { it() }?.let { return it }
         /* «دايماً» بنفس ضيق «مرة واحدة»: قاعدة على نفس الوسايط بالظبط، مش على الأداة كلها. */
         if (answer == GateAnswer.ALWAYS) gate.remember(p.action.category, p.resource, GateState.ALLOWED, p.args)
         val commit = p.commit
@@ -196,6 +204,46 @@ class NovaActions(
             return NovaOutcome.Granted
         }
         return run(p.action, p.resource, commit, if (answer == GateAnswer.ALWAYS) "مسموح دايماً" else "مسموح مرة واحدة")
+    }
+
+    /** مسودة الإرسال: بتتقدم للصفحة، والفعل نفسه ما بيتنفذش من هنا أبداً. */
+    private fun handDraft(id: String, resource: String, args: Map<String, String>, onDraft: DraftSink): NovaOutcome {
+        val draft = SendDraft(
+            action = id,
+            target = resource,
+            body = args["text"] ?: args["body"] ?: "",
+            subject = args["subject"] ?: ""
+        )
+        log?.record(id, resource, ActionLog.Outcome.OK, "مسودة بس، مفيش إرسال")
+        onDraft.hand(draft)
+        return NovaOutcome.Drafted(draft)
+    }
+
+    /** الوسايط اللي بتقول الفعل رايح فين ومش من كلام صاحب الجهاز. */
+    private fun untracedFor(request: String, args: Map<String, String>): List<Pair<String, String>> =
+        if (request.isBlank()) emptyList() else Provenance.untraced(request, args)
+
+    /** سؤال واحد، بالسبب اللي خلّاه يتسأل: وسيط مش من كلامه، أو تصنيف البوابة بيسأل. */
+    private fun ask(
+        action: NovaAction,
+        resource: String,
+        commit: Commit,
+        permitOnly: Boolean,
+        args: Map<String, String>,
+        untraced: List<Pair<String, String>>,
+        onApprove: (() -> NovaOutcome)? = null
+    ): NovaOutcome {
+        if (pending.size >= MAX_PENDING) {
+            log?.record(action.id, resource, ActionLog.Outcome.DENIED, "أسئلة كتير معلّقة")
+            return NovaOutcome.Denied("فيه أسئلة كتير مستنية موافقة. خلّصها الأول.")
+        }
+        val qid = "gate-" + seq.incrementAndGet()
+        pending[qid] = Pending(action, resource, if (permitOnly) null else commit, args.toMap(), onApprove)
+        log?.record(action.id, resource, ActionLog.Outcome.DENIED,
+            if (untraced.isEmpty()) "مستني موافقة" else "مستني موافقة: مش من كلام المستخدم")
+        val note = if (untraced.isEmpty()) "" else Provenance.why(untraced)
+        return NovaOutcome.NeedsApproval(
+            qid, GateQuestion(action.id, action.category, resource, action.effect, args, note))
     }
 
     private fun permitKey(id: String, args: Map<String, String>): String =
