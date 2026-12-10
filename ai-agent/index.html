@@ -578,7 +578,12 @@ function openSettings(){
   if(setOpen||Date.now()<setLock){return;}
   setOpen=true;setLock=Date.now()+380;navOpen('s');
   var s=document.getElementById('settings');s.classList.add('open');
-  try{updateStats();renderGuard();loadDeviceVoices();keyBadges();natFbShow();rmRender();stripSetEmoji();brainRefresh();obRender();rgRender();}catch(e){}
+  try{renderGuard();keyBadges();natFbShow();stripSetEmoji();obRender();rgRender();}catch(e){}
+  // الأصوات بتتبني من الحالة المحفوظة قبل ما الشاشة تظهر، فبتكون بحجمها النهائي أول ما يشوفها.
+  try{vsUpdate();vlRender(true);}catch(e){}
+  // اللي بيقرا من الجهاز أو من الجسر بيتحسب بعد ما الشاشة تثبت (320 مللي زحلقة)،
+  // عشان مايحصلش نص بيوصل والصفحة لسه بتتحرك تحت صبعه.
+  setTimeout(function(){try{updateStats();loadDeviceVoices();rmRender();brainRefresh();}catch(e){}},380);
   syncSw();var b=s.querySelector('.sbody');if(b){b.scrollTop=0;}
   if(window.__swT){clearInterval(window.__swT);}window.__swT=setInterval(syncSw,600);
 }
@@ -3760,7 +3765,12 @@ function vsRow(p,name,chip,kind,det){
   var h=vsEl('div',null,'display:flex;justify-content:space-between;align-items:center;gap:8px');
   h.appendChild(vsEl('b',name,'font-size:14px'));
   h.appendChild(vsEl('span',chip,'font-size:12px;padding:3px 10px;border-radius:99px;background:'+VS_CH[kind][0]+';color:'+VS_CH[kind][1]));
-  r.appendChild(h);if(det){r.appendChild(vsEl('div',det,'font-size:12px;color:#94a3b8;margin-top:4px;word-break:break-word'));}
+  r.appendChild(h);
+  var d=vsEl('div',det||'','font-size:12px;color:#94a3b8;margin-top:4px;word-break:break-word');
+  d.className='vsdet';
+  d.title=det||'';
+  d.onclick=function(){d.classList.toggle('open');};
+  r.appendChild(d);
   p.appendChild(r);
 }
 var VS={sig:''};
@@ -4829,7 +4839,15 @@ sw.className='sw'+(on?' on':'');if(on){box.className='on';setTimeout(function(){
 #brPage.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s}
 #brPage .sbar{display:flex;align-items:center;gap:8px;padding:10px 12px}
 #brPage .sbar b{font-size:16px}
-#vsPanel{min-height:176px}
+#vsPanel{min-height:312px}
+/* كل صف في حالة الأصوات له مكان سبب بارتفاع ثابت (سطرين). النص بيتملاه، والارتفاع مايتغيّرش،
+   فاللي تحته ماينزلش. الضغط على السطر بيفتح النص كامل. */
+#vsPanel .vsdet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:34px;cursor:pointer}
+#vsPanel .vsdet.open{display:block;height:auto;-webkit-line-clamp:unset}
+/* أسطر محجوزة قبل ما النص يوصل: المكان بيقعد ثابت والكلام بيملاه بعدين. */
+#brainSum,#brainStat,#memStats,#skSum,#asrNote,#nvNote,#proNote,#upNote,#otaNote{min-height:38px}
+/* بلوك الحزم مكانه محجوز من الأول، فمش بينزل جوه الصفحة لما يظهر. */
+#packs{min-height:72px}
 #vlPanel{min-height:132px}
 #brBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:40px}
 .brtabs{display:flex;gap:8px;padding:0 12px 8px}

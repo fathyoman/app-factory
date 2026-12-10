@@ -19,7 +19,8 @@ object GgufCheck {
         if (!file.exists()) return ModelFileCheck.Result(false, "model file not found")
         if (!file.isFile) return ModelFileCheck.Result(false, "model path is not a file")
         if (!file.canRead()) return ModelFileCheck.Result(false, "model file is not readable")
-        if (!file.name.lowercase().endsWith(".gguf")) return ModelFileCheck.Result(false, "model file must end with .gguf")
+        // Identity comes from the pin and the bytes, never from the file's name: a download is checked
+        // while it is still called .part, and a name rule here rejected every correct download.
         val size = file.length()
         if (size < MIN_BYTES) return ModelFileCheck.Result(false, "model file too small ($size bytes), probably a partial copy", size)
         if (size != pin.bytes) return ModelFileCheck.Result(false, "size is $size, the pin says ${pin.bytes}", size)

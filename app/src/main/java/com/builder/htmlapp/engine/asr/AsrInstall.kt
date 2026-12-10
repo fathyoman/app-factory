@@ -82,6 +82,7 @@ object AsrInstaller {
         AsrState.ABSENT -> "موديل التفريغ بينزل أول مرة؛ لحد ما يخلص الصوت بيتبعت زي ما هو."
         AsrState.PARTIAL -> "نزّل " + install.percent + "٪ من الموديل، وبيكمّل؛ الصوت بيتبعت زي ما هو."
         AsrState.DOWNLOADING -> "موديل التفريغ بينزل " + install.percent + "٪؛ الصوت بيتبعت زي ما هو."
-        AsrState.FAILED -> "تنزيل موديل التفريغ فشل؛ الصوت بيتبعت زي ما هو."
+        AsrState.FAILED -> "تنزيل موديل التفريغ فشل" +
+            (if (install.reason.isBlank()) "" else " (" + install.reason + ")") + "؛ الصوت بيتبعت زي ما هو."
     }
 }

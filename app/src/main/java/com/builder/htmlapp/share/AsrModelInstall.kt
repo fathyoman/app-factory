@@ -25,6 +25,20 @@ class AsrModelInstall(private val ctx: Context) : AsrModelInstaller {
         private const val PREFS = "nova_share"
         private const val KEY_ERROR = "asr_error"
 
+        /**
+         * One download at a time, for the whole process.
+         *
+         * Two callers exist (the share button and Nova's own voice input) and each one used to start its
+         * own thread: three quick taps ran three loops over the same .part files, truncating and appending
+         * over each other, so all three failed and the biggest file was left damaged. A second caller now
+         * waits for the running one and then reports whatever it produced, which is READY when it worked.
+         */
+        private val gate = Object()
+        @Volatile private var running: Thread? = null
+
+        /** True while a download is in progress, for a caller that only wants to say so. */
+        fun busy(): Boolean = running != null
+
         fun dir(ctx: Context): File = File(ctx.filesDir, "asr").apply { mkdirs() }
 
         fun fileFor(ctx: Context, pin: AsrFile): File = File(dir(ctx), pin.name)
@@ -49,6 +63,26 @@ class AsrModelInstall(private val ctx: Context) : AsrModelInstaller {
     }
 
     override fun install(onProgress: (Int) -> Unit, onDone: (AsrInstall) -> Unit) {
+        val me = Thread.currentThread()
+        synchronized(gate) {
+            while (running != null && running !== me) {
+                try { gate.wait(2_000L) } catch (_: InterruptedException) { break }
+            }
+            running = me
+        }
+        try {
+            installOnce(onProgress, onDone)
+        } finally {
+            synchronized(gate) {
+                if (running === me) {
+                    running = null
+                    gate.notifyAll()
+                }
+            }
+        }
+    }
+
+    private fun installOnce(onProgress: (Int) -> Unit, onDone: (AsrInstall) -> Unit) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val start = state()
         if (start.ready) {

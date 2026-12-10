@@ -78,7 +78,16 @@ object GgufBrain {
  * Gets the pinned GGUF onto the phone: download with Range resume, or import a file the owner picked.
  * Nothing is called ready until the size, the GGUF header and the pinned sha256 all match.
  */
-class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
+class GgufBrainInstall(
+    private val ctx: Context,
+    val pin: GgufPin,
+    /**
+     * Free space on the model's own directory. Android answers this through StatFs, which a JVM test
+     * cannot call, so it is a parameter: the harness runs this whole class off the phone with the
+     * real downloader, the real opener and the real check, and only the disk probe differs.
+     */
+    private val freeBytesProbe: (File) -> Long = { AndroidProbes.freeBytes(it) }
+) {
 
     companion object {
         /**
@@ -132,7 +141,7 @@ class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
                 dest = target(),
                 open = { url -> openRange(url, 0L) },
                 openAt = { url, from -> openRange(url, from) },
-                freeBytes = { AndroidProbes.freeBytes(target().parentFile ?: ctx.filesDir) },
+                freeBytes = { freeBytesProbe(target().parentFile ?: ctx.filesDir) },
                 url = pin.url(),
                 size = pin.bytes,
                 sha256 = pin.sha256,

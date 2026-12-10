@@ -64,10 +64,19 @@ object ModelDownloader {
         }
         val part = File(dest.absolutePath + ".part")
         var total = if (resumeFrom > 0L && part.isFile && part.length() == resumeFrom) resumeFrom else 0L
+        // A part past the pinned size is not a resume point, it is garbage: truncate it and start over
+        // instead of asking the server for bytes that are not there.
+        if (total > size) {
+            part.delete()
+            total = 0L
+        }
         var attempt = 0
         try {
             dest.absoluteFile.parentFile?.mkdirs()
             while (true) {
+                // Already whole on disk: nothing left to ask for. Asking for a range that starts at the
+                // end of the file is answered 416, and the old code did that seven times per tap.
+                if (total >= size) break
                 try {
                     val stream = if (total > 0L && openAt != null) openAt.invoke(url, total) else open(url)
                     stream.use { input ->
@@ -93,22 +102,50 @@ object ModelDownloader {
                     if (openAt == null || attempt > maxRetries) return Result.Failed("السيرفر مش بيدعم استكمال التنزيل")
                 } catch (e: Exception) {
                     if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
-                    if (openAt == null) { part.delete(); return Result.Failed(e.javaClass.simpleName) }
+                    if (openAt == null) { part.delete(); return Result.Failed(describe(e)) }
                     attempt++
                     if (attempt > maxRetries) {
                         // الجزء اللي نزل بيتساب على الديسك، فأول ما يدوس تاني بيكمّل منه.
-                        return Result.Failed("التنزيل وقف بعد " + attempt + " محاولات (" + e.javaClass.simpleName + ")")
+                        return Result.Failed(
+                            "التنزيل وقف عند " + total + " بايت بعد " + attempt + " محاولات: " + describe(e)
+                        )
                     }
                     try { Thread.sleep(backoffMs(attempt)) } catch (_: InterruptedException) {}
                 }
             }
+            // Checked while it is still the part file, so a file that fails never replaces the good one
+            // that is already installed. The checkers look at the bytes and the pin, never the name.
             if (!verify(part)) { part.delete(); return Result.Failed("التحقق فشل (حجم أو sha256). مش هحمّله.") }
             if (dest.exists()) dest.delete()
             return if (part.renameTo(dest)) Result.Done else { part.delete(); Result.Failed("مقدرتش أحفظ الملف") }
         } catch (e: Exception) {
             part.delete()
-            return Result.Failed(e.javaClass.simpleName)
+            return Result.Failed(describe(e))
         }
+    }
+
+    /**
+     * The failure as the screen will show it. "IOException" alone names nothing, which is exactly how a
+     * download can die six times without anyone learning why.
+     */
+    fun describe(e: Throwable): String {
+        val msg = e.message?.trim().orEmpty()
+        // An HTTP status is the one thing the server actually told us, so it is said in plain Arabic
+        // with the code kept beside it. Everything else keeps its class and message.
+        val http = Regex("HTTP (\\d{3})").find(msg)
+        if (http != null) {
+            val code = http.groupValues[1].toInt()
+            val why = when (code) {
+                401, 403 -> "السيرفر رفض الصلاحية"
+                404 -> "الملف مش موجود على السيرفر"
+                416 -> "السيرفر رفض استكمال التنزيل"
+                in 400..499 -> "السيرفر رفض الطلب"
+                in 500..599 -> "السيرفر وقع"
+                else -> "رد السيرفر"
+            }
+            return why + " (HTTP " + code + ")"
+        }
+        return if (msg.isEmpty()) e.javaClass.simpleName else e.javaClass.simpleName + ": " + msg
     }
 
     /** True only when the model file passes the pinned size and hash. Use before loading. */

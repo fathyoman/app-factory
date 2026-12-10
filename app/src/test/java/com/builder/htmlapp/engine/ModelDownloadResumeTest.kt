@@ -108,3 +108,48 @@ class ModelDownloadResumeTest {
         } finally { dir.deleteRecursively() }
     }
 }
+
+/** The screen must name the failure, not just its class: "IOException" alone tells nobody anything. */
+class ModelDownloadDescribeTest {
+    @org.junit.Test fun describeCarriesTheExceptionMessage() {
+        val msg = ModelDownloader.describe(java.io.IOException("unexpected end of stream"))
+        org.junit.Assert.assertEquals("IOException: unexpected end of stream", msg)
+    }
+
+    @org.junit.Test fun describeFallsBackToTheClassName() {
+        org.junit.Assert.assertEquals("IOException", ModelDownloader.describe(java.io.IOException()))
+    }
+
+    @org.junit.Test fun exhaustedRetriesNameTheByteCountAndTheReason() {
+        val dir = java.nio.file.Files.createTempDirectory("nova-describe").toFile()
+        try {
+            val dest = java.io.File(dir, "model.bin")
+            val r = ModelDownloader.download(
+                confirmed = true,
+                dest = dest,
+                open = { _ ->
+                    var calls = 0
+                    object : java.io.InputStream() {
+                        override fun read(): Int = throw UnsupportedOperationException()
+                        override fun read(b: ByteArray, off: Int, len: Int): Int {
+                            if (calls++ > 0) throw java.io.IOException("connection reset")
+                            b[off] = 1; b[off + 1] = 2; b[off + 2] = 3; b[off + 3] = 4
+                            return 4
+                        }
+                    }
+                },
+                openAt = { _, _ -> throw java.io.IOException("connection reset") },
+                freeBytes = { 1L shl 30 },
+                size = 100L,
+                sha256 = "00",
+                verify = { false },
+                maxRetries = 1,
+                backoffMs = { 0L }
+            )
+            org.junit.Assert.assertTrue(r is ModelDownloader.Result.Failed)
+            val reason = (r as ModelDownloader.Result.Failed).reason
+            org.junit.Assert.assertTrue(reason, reason.contains("connection reset"))
+            org.junit.Assert.assertTrue(reason, reason.contains("4 بايت"))
+        } finally { dir.deleteRecursively() }
+    }
+}

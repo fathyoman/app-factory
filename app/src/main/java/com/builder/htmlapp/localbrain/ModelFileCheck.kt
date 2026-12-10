@@ -23,7 +23,8 @@ object ModelFileCheck {
         if (!file.exists()) return Result(false, "model file not found")
         if (!file.isFile) return Result(false, "model path is not a file")
         if (!file.canRead()) return Result(false, "model file is not readable")
-        if (!file.name.endsWith(".litertlm")) return Result(false, "model file must end with .litertlm")
+        // The LITERTLM header below identifies the format from the content. A name rule on top of it
+        // rejected a correct file that was still called .part while it was being verified.
         val size = file.length()
         if (size < MIN_BYTES) return Result(false, "model file too small ($size bytes), probably a partial copy", size)
         if (size > MAX_BYTES) return Result(false, "model file too large ($size bytes)", size)

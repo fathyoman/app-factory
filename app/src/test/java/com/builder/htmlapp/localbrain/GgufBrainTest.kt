@@ -129,9 +129,20 @@ class GgufCheckTest {
         assertFalse(GgufCheck.check(f, pinFor(f)).ok)
     }
 
-    @Test fun rejectsAFileWithTheWrongExtension() {
-        val f = gguf(name = "brain.bin")
-        assertFalse(GgufCheck.check(f, pinFor(f)).ok)
+    /**
+     * The downloader checks a file while it is still called .part, so the name must not decide this.
+     * This used to be a name rule, and it rejected every correct download.
+     */
+    @Test fun theSameBytesPassWhateverTheFileIsCalled() {
+        val f = gguf(name = "brain.gguf.part")
+        val pin = pinFor(f)
+        assertTrue(GgufCheck.check(f, pin).ok)
+        assertTrue(GgufCheck.verify(f, pin))
+    }
+
+    @Test fun aPartNameDoesNotRescueTheWrongBytes() {
+        val f = gguf(name = "brain.gguf.part")
+        assertFalse(GgufCheck.verify(f, pinFor(f).copy(sha256 = "0".repeat(64))))
     }
 
     @Test fun verifyRejectsTheRightSizeWithTheWrongBytes() {
