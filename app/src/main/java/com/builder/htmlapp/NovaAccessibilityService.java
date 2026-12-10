@@ -129,11 +129,16 @@ public class NovaAccessibilityService extends AccessibilityService {
         return renderLocked(root);
     }
 
+    /** Which read of the screen this is; bumped by every render. */
+    private long renderVersion = 0;
+
     private ScreenDsl.Rendered renderLocked(AccessibilityNodeInfo root) {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        /* Every read gets its own number, so a press can say which read it was aimed at. */
+        renderVersion++;
         ScreenDsl.Rendered r = ScreenDsl.INSTANCE.render(
                 new A11yDslNode(root), dm.widthPixels, dm.heightPixels,
-                ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT);
+                ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
         indexed.clear();
         indexedIds.clear();
         for (DslNode d : r.getNodes()) {
@@ -157,7 +162,26 @@ public class NovaAccessibilityService extends AccessibilityService {
                 com.builder.htmlapp.engine.Settle.INTERVAL_MS);
     }
 
-    public synchronized boolean tap(int index) {
+    /** The number of the last screen read. A press carries it back, see [tap(int, long)]. */
+    public long screenVersion() { return renderVersion; }
+
+    /** Presses against whatever the screen is now. Kept for callers that do not number their reads. */
+    public synchronized boolean tap(int index) { return tap(index, renderVersion); }
+
+    /**
+     * Presses the control the number referred to in the read it came from.
+     *
+     * The numbers only mean something against the read they were taken from: if the screen has been
+     * read again since, the same number can be a different control, so a press from an older read is
+     * refused by name instead of being aimed at whatever now sits in that place.
+     */
+    public synchronized boolean tap(int index, long version) {
+        TapChoice stale = TapGuard.INSTANCE.refuseStale(version, renderVersion);
+        if (stale instanceof TapChoice.Refused) {
+            Log.i(TAG, "tap refused: " + ((TapChoice.Refused) stale).getReason() + " - " +
+                    ((TapChoice.Refused) stale).getDetail());
+            return false;
+        }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !allowedNow(root)) return false;
         if (index < 0 || index >= indexedIds.size()) return false;

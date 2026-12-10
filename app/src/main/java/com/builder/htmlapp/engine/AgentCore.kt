@@ -234,6 +234,19 @@ class AgentLoop @JvmOverloads constructor(
 
     @Volatile private var cancelled = false
 
+    /** آخر شاشة اتقرأت، عشان التحقق من الإنجاز بعد ما الحلقة تخلص. */
+    @Volatile private var lastScreen: String = ""
+
+    /** وقوف عند نقطة تفتيش: الشاشة بتطلب حاجة من صاحب التلفون نفسه. */
+    private fun checkpointStop(screen: String, log: (String) -> Unit): String? {
+        val hit = CheckpointGuard.check(screen) ?: return null
+        log("نقطة تفتيش (${hit.kind}): وقفت قبل ما أكمل.")
+        return "وقفت: الشاشة فيها ${hit.why}. محتاج تدخل منك."
+    }
+
+    /** سجل الأفعال اللي بيتكتب فيه حكم التحقق من الإنجاز. null = مفيش تسجيل. */
+    @Volatile var audit: ActionLog? = null
+
     /** بيوقف الحلقة قبل الخطوة الجاية (بيتنادى من برّه لما الوقت يخلص). */
     fun cancel() { cancelled = true }
 
@@ -242,6 +255,10 @@ class AgentLoop @JvmOverloads constructor(
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
         fun screenshotBase64(): String? = null
         fun tap(index: Int): Boolean
+        /** Which read of the screen the last [screenText] came from; a press carries it back. */
+        fun screenVersion(): Long = 0L
+        /** A press that says which read it was aimed at. Falls back to the unversioned one. */
+        fun tap(index: Int, version: Long): Boolean = tap(index)
         fun type(text: String): Boolean
         fun scroll(): Boolean
         fun back(): Boolean
@@ -251,7 +268,7 @@ class AgentLoop @JvmOverloads constructor(
 
     /** أي خطأ من النموذج أو الشاشة بيرجّع رسالة واضحة بدل ما الخيط يموت ساكت. */
     fun run(task: String, log: (String) -> Unit): String = try {
-        runLoop(task, log)
+        verify(task, runLoop(task, log), log)
     } catch (e: InterruptedException) {
         CANCELLED
     } catch (e: Exception) {
@@ -259,15 +276,42 @@ class AgentLoop @JvmOverloads constructor(
         "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
     }
 
+    /**
+     * «خلصت» كلام الموديل عن نفسه، فالنتيجة بتتحقق قبل ما تتقال: لو الطلب سمّى حاجة وهي مش موجودة،
+     * أو الملخص فاضي، أو الحلقة وقفت — الكلام بيتقال زي ما هو، والحكم بيتكتب في السجل وبيوصل للمستخدم.
+     */
+    private fun verify(task: String, out: String, log: (String) -> Unit): String {
+        val v = TaskCheck.judge(task, out, lastScreen)
+        audit?.record("task_check", task, when (v.outcome) {
+            TaskCheck.Outcome.PASS -> ActionLog.Outcome.OK
+            TaskCheck.Outcome.FAIL -> ActionLog.Outcome.FAILED
+            TaskCheck.Outcome.INCONCLUSIVE -> ActionLog.Outcome.INCONCLUSIVE
+        }, v.outcome.name + ": " + v.why)
+        if (!out.startsWith("خلصت")) return out
+        return when (v.outcome) {
+            TaskCheck.Outcome.PASS -> out
+            TaskCheck.Outcome.FAIL -> "مش متحقق: " + v.why + ". " + out
+            TaskCheck.Outcome.INCONCLUSIVE -> out + "\n(التحقق البرمجي: " + v.why + ")"
+        }
+    }
+
     private fun runLoop(task: String, log: (String) -> Unit): String {
         if (RiskGate.classify(task) == Risk.MONEY) return RiskGate.MONEY_REFUSAL
         val history = StringBuilder()
         val reflection = ReflectionStep()
+        val stagnation = Stagnation()
         var failStreak = 0
         val typedGate = TypedTextGate()
         for (step in 1..maxSteps) {
             if (cancelled) return CANCELLED
             val screen = ui.screenText().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
+            lastScreen = screen
+            /* A screen waiting for the person is not the loop's to press through, whatever the
+               model decides next. */
+            checkpointStop(screen, log)?.let { return it }
+            /* The numbers in the screen text belong to this read. The press says so, so a screen that
+               was read again in between cannot turn the same number into a different control. */
+            val screenVer = ui.screenVersion()
             val prompt = buildString {
                 appendLine("المهمة: $task")
                 appendLine()
@@ -313,15 +357,45 @@ class AgentLoop @JvmOverloads constructor(
                     if (RiskGate.needsConfirmation(risk)) {
                         return "وقفت قبل فعل خطر ($risk): ${action.type} ${action.text.orEmpty()} — وافق أو غيّر الطلب."
                     }
-                    val ok = execute(action)
+                    /* The label under the finger decides, not the model's own words: a press on a
+                       control that commits something is the one thing the loop must not do on its own. */
+                    val label = if (action.type == "tap") action.index?.let { ScreenLabels.labelOf(screen, it) } else null
+                    val commit = label?.let { CommitmentGate.commitmentIn(it) }
+                    if (commit != null) {
+                        if (commit.risk == Risk.MONEY) return RiskGate.MONEY_REFUSAL
+                        /* The number the person said and the number on the screen have to agree before
+                           anything commits: the amount comes off the screen, and nobody compared them. */
+                        val conflict = Disagreement.conflict(task, screen)
+                        if (conflict != null) {
+                            log("البوابة: «$label» زر التزام، والأرقام مش متطابقة.")
+                            return Disagreement.say(conflict)
+                        }
+                        log("البوابة: «$label» زر التزام («${commit.word}») — وقفت قبل اللمس.")
+                        return "وقفت قبل ضغط «$label»: ده زر التزام («${commit.word}»)" +
+                            (commit.risk?.let { " — $it" } ?: "") + ". وافق أو غيّر الطلب."
+                    }
+                    val ok = execute(action, screenVer)
                     history.append("- ${action.type} ← ${if (ok) "تم" else "فشل"}\n")
                     if (ok) {
                         if (settleMs > 0) Thread.sleep(settleMs)
-                        when (reflection.judge(screen, ui.screenText())) {
+                        val after = ui.screenText()
+                        lastScreen = after
+                        checkpointStop(after, log)?.let { return it }
+                        when (reflection.judge(screen, after)) {
                             ReflectionStep.Verdict.RETRY -> history.append("  (الشاشة ما اتغيرتش بعد الفعل ده، جرّب طريقة تانية)\n")
                             ReflectionStep.Verdict.GIVE_UP -> return "وقفت: الشاشة ما اتغيرتش بعد محاولتين."
                             ReflectionStep.Verdict.PROGRESS -> {}
                         }
+                        /* The same action meeting the same screen twice is a warning, three times is
+                           where the loop stops: pressing again is not a plan. */
+                        val key = action.type + (action.index?.let { "[" + it + "]" } ?: "") +
+                            (action.text?.let { " «" + it + "»" } ?: "")
+                        val verdict = stagnation.step(key, ScreenSignature.ofText(after))
+                        if (verdict == Stagnation.Verdict.STOP) {
+                            log(stagnation.note(verdict, key))
+                            return "وقفت: نفس الفعل على نفس الشاشة " + Stagnation.REPEAT_STOP + " مرات."
+                        }
+                        if (verdict != Stagnation.Verdict.PROGRESS) history.append("  " + stagnation.note(verdict, key) + "\n")
                     }
                     if (ok) failStreak = 0 else failStreak++
                     if (failStreak >= MAX_FAILED_IN_ROW) return "وقفت: $MAX_FAILED_IN_ROW أفعال فشلت ورا بعض. مش هكمل أحاول."
@@ -346,8 +420,8 @@ class AgentLoop @JvmOverloads constructor(
         }
     }
 
-    private fun execute(action: Action): Boolean = when (action.type) {
-        "tap" -> action.index?.let { ui.tap(it) } ?: false
+    private fun execute(action: Action, screenVer: Long): Boolean = when (action.type) {
+        "tap" -> action.index?.let { ui.tap(it, screenVer) } ?: false
         "type" -> action.text?.let { ui.type(it) } ?: false
         "scroll" -> ui.scroll()
         "back" -> ui.back()

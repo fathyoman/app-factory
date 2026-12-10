@@ -1,5 +1,6 @@
 package com.builder.htmlapp.engine
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +38,8 @@ class ToolLoopTranscriptTest {
 
     @Test
     fun the_newest_output_is_shown_up_to_the_turn_cap_and_no_further() {
-        val long = blob(3000)
+        /* Longer than [ToolLoop.Transcript.TURN_CAP], so the cap is what the assertion meets. */
+        val long = blob(t.TURN_CAP + 2000)
         val text = t.render("دوّر", listOf(turn("screen", long)))
         assertTrue("the newest output must be there up to the cap",
             text.endsWith(long.take(t.TURN_CAP) + "\n>>>\n"))
@@ -77,6 +79,35 @@ class ToolLoopTranscriptTest {
      * caps alone leave it under that: 71 one-line turns at ~135 characters, 8 turns at the earlier cap
      * and the newest at the turn cap come to roughly 13,000, so the oldest turns must actually go.
      */
+    /**
+     * The newest result is the one the next decision is made on, so a result of the size a tool
+     * actually returns arrives whole. 4000 is what [WebFetchTool] hands back.
+     */
+    @Test
+    fun the_newest_result_of_four_thousand_characters_arrives_whole() {
+        val full = blob(4000)
+        val text = t.render("اقرا الصفحة", listOf(turn("web_fetch", full)))
+        assertTrue("the newest result must arrive whole, the transcript was " + text.length + " chars",
+            text.contains(full))
+        assertEquals("the whole result is there exactly once", 1,
+            Regex(Regex.escape(full)).findAll(text).count())
+    }
+
+    /**
+     * Raising the newest result to 4000 must not raise the ceiling: with many turns the oldest ones
+     * go first, and the whole thing still fits [ToolLoop.Transcript.CAP] = 12,000 characters.
+     */
+    @Test
+    fun a_full_newest_result_still_leaves_the_whole_transcript_under_the_ceiling() {
+        val turns = ArrayList<ToolLoop.Transcript.Turn>()
+        for (i in 0 until 60) turns.add(turn("tool" + i, blob(3000)))
+        turns.add(turn("web_fetch", blob(4000)))
+        val text = t.render("مهمة طويلة", turns)
+        assertTrue("transcript was " + text.length + " chars, over " + t.CAP, text.length <= t.CAP)
+        assertTrue("the newest result is still whole inside the ceiling", text.contains(blob(4000)))
+        assertTrue("and it says how many turns went to make room", text.contains("اتقصّت"))
+    }
+
     @Test
     fun the_whole_transcript_stays_under_the_ceiling_and_says_what_it_dropped() {
         val turns = ArrayList<ToolLoop.Transcript.Turn>()

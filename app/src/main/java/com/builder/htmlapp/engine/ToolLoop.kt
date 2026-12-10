@@ -53,9 +53,15 @@ class ToolLoop(
                 log.record(tool, shown, ActionLog.Outcome.REFUSED, "money")
                 return RiskGate.MONEY_REFUSAL
             }
-            if (RiskGate.needsConfirmation(risk) && !approve("$tool $shown")) {
-                log.record(tool, shown, ActionLog.Outcome.DENIED, risk.name)
-                turns.add(Transcript.Turn(tool, "المستخدم رفض التنفيذ"))
+            /* A destination the person never named came from a screen, a tool result or the model.
+               The action does not go there on its own: the person is asked first. */
+            val untraced = Provenance.untraced(task, args)
+            val ask = RiskGate.needsConfirmation(risk) || untraced.isNotEmpty()
+            if (ask && !approve(if (untraced.isEmpty()) "$tool $shown" else "$tool $shown\n" + Provenance.why(untraced))) {
+                val why = if (untraced.isEmpty()) risk.name else "untraced:" + untraced.joinToString(",") { it.first }
+                log.record(tool, shown, ActionLog.Outcome.DENIED, why)
+                turns.add(Transcript.Turn(tool,
+                    if (untraced.isEmpty()) "المستخدم رفض التنفيذ" else "الهدف مش من كلام المستخدم، واترفض"))
                 return@repeat
             }
             val (ok, out) = try { skill.execute(args) } catch (e: Exception) { false to e.javaClass.simpleName }
@@ -89,8 +95,13 @@ class ToolLoop(
         /** Older turns become one line: the action, then this many characters of what came back. */
         const val CLIP = 110
 
-        /** A single turn never carries more than this, so one screen cannot fill the prompt. */
-        const val TURN_CAP = 2000
+        /**
+         * A single turn never carries more than this. The newest result is the one the decision is
+         * made on, so it gets the room a tool's own output takes (web_fetch returns 4000 characters):
+         * cutting it in the middle breaks the step it was read for. The whole transcript is still held
+         * under [CAP] below, and the oldest turns go first to make room.
+         */
+        const val TURN_CAP = 4000
 
         /** Earlier turns keep this much, so the reasoning has the gist without the whole screen. */
         const val EARLIER_CAP = 400

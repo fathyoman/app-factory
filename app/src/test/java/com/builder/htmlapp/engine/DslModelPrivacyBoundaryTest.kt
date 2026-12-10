@@ -41,7 +41,7 @@ class DslModelPrivacyBoundaryTest {
         override fun openApp(name: String) = false
     }
 
-    @Test fun renderedPasswordFieldsAreMaskedBeforeModelClientReceivesPrompt() {
+    @Test fun renderedPasswordFieldsAreMaskedAndNeverReachTheModelAtAll() {
         var captured = ""
         val client = object : ModelClient {
             override fun decide(system: String, user: String): String {
@@ -50,12 +50,17 @@ class DslModelPrivacyBoundaryTest {
             }
         }
         val ui = Ui()
-        AgentLoop(client, ui, 1, 0L).run("open notes") { }
+        val result = AgentLoop(client, ui, 1, 0L).run("open notes") { }
+        /* The renderer still masks everything secret-looking, which is what this test has always
+           protected, and the loop now stops on the field before any of it is sent anywhere. */
+        val rendered = ScreenDsl.render(PasswordNode(), 1080, 1920).text
+        assertTrue(rendered.contains(ScreenDsl.MASK))
+        assertFalse(rendered.contains("fixture-body-value"))
+        assertFalse(rendered.contains("fixture-description-value"))
+        assertFalse(rendered.contains("fixture-hint-value"))
+        assertEquals("the model is not asked anything about a screen with a secret field", "", captured)
+        assertTrue("the loop stops and says why: " + result, result.startsWith("وقفت"))
         assertEquals(1, ui.screenReads)
-        assertTrue(captured.contains(ScreenDsl.MASK))
-        assertFalse(captured.contains("fixture-body-value"))
-        assertFalse(captured.contains("fixture-description-value"))
-        assertFalse(captured.contains("fixture-hint-value"))
     }
 
     @Test fun moneyTaskRefusesBeforeAnyScreenReadOrModelCall() {

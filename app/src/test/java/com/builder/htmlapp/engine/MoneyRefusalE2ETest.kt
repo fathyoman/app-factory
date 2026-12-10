@@ -120,7 +120,9 @@ class MoneyRefusalE2ETest {
             val m = ScriptedModel("{\"action\":\"done\",\"why\":\"تم\"}")
             val ui = RecordingUi()
             val r = AgentLoop(m, ui).run(t) { }
-            assertEquals("task: $t", "خلصت: تم", r)
+            /* «تم» لوحدها مش دليل إن الحاجة اتعملت، فالتحقق البرمجي بيلزق سطره؛ المهم إن المهمة
+               العادية مش بترفض، وده اللي التست بيحميه. */
+            assertTrue("task: $t -> $r", r.startsWith("خلصت: تم"))
             assertEquals(1, m.calls)
         }
     }

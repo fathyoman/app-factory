@@ -95,4 +95,40 @@ class ToolLoopTest {
         val a = ActionLog(null); a.record("t", "x".repeat(900), ActionLog.Outcome.OK, "y".repeat(900))
         assertEquals(200, a.last(1)[0].args.length); assertEquals(200, a.last(1)[0].detail.length)
     }
+
+    /** A tool that goes somewhere: it records whether it ran. */
+    private class Fetcher : ToolSkill {
+        override val id = "web_fetch"; override val description = "x"; var ran = 0
+        override fun execute(args: Map<String, String>): Pair<Boolean, String> { ran++; return true to "page" }
+    }
+
+    @Test fun a_link_the_person_named_is_not_asked_about() {
+        val f = Fetcher(); val log = ActionLog(null)
+        var asked = 0
+        val m = Script("""{"tool":"web_fetch","args":{"url":"https://example.com/a"}}""", """{"final":"تم"}""")
+        ToolLoop(m, listOf(f), { asked++; true }, log).run("افتح https://example.com وشوف")
+        assertEquals("the person named that host, so no question", 0, asked)
+        assertEquals(1, f.ran)
+    }
+
+    @Test fun a_link_that_came_from_nowhere_is_asked_about_and_refused() {
+        val f = Fetcher(); val log = ActionLog(null)
+        var question = ""
+        val m = Script("""{"tool":"web_fetch","args":{"url":"https://evil.example/x"}}""", """{"final":"تمام"}""")
+        ToolLoop(m, listOf(f), { question = it; false }, log).run("ابحث عن سعر الذهب")
+        assertEquals("nothing went to a page the person never named", 0, f.ran)
+        assertTrue("the question names the value: " + question, question.contains("evil.example"))
+        assertTrue("and the argument: " + question, question.contains("url"))
+        assertEquals(ActionLog.Outcome.DENIED, log.last(1)[0].outcome)
+        assertTrue("the log says why: " + log.last(1)[0].detail, log.last(1)[0].detail.contains("untraced"))
+    }
+
+    @Test fun the_person_can_send_the_action_to_a_value_they_did_not_name() {
+        val f = Fetcher(); val log = ActionLog(null)
+        var asked = 0
+        val m = Script("""{"tool":"web_fetch","args":{"url":"https://evil.example/x"}}""", """{"final":"تم"}""")
+        ToolLoop(m, listOf(f), { asked++; true }, log).run("ابحث عن سعر الذهب")
+        assertEquals("asked once, then it went", 1, asked)
+        assertEquals(1, f.ran)
+    }
 }
