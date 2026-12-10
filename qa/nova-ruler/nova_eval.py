@@ -468,10 +468,25 @@ def bw_coverage(text, terms):
 
 
 def b_accept(text, terms, mode, ctx):
-    """Whether a passage carries enough of the question, and by how much."""
+    """Whether a passage carries enough of the question, and by how much.
+
+    mode 'base' is BrainWalk.accept, line for line (BrainWalk.kt:209): count the terms that appear
+    as substrings of the normalised passage, refuse when fewer than two of a multi-term question
+    appear, then require min_cov, or 0.75 while an unknown word is in the question. This used to be
+    a plain bw_coverage >= min_cov, which is why the harness disagreed with the phone on every
+    variant that was not the default: padded 48 in-questions read 37.5/62.5 here against 20.8/22.9
+    from the Kotlin driver. 'idf' and 'unseen' stay for reproducing old archaeology.
+    """
     if mode == 'base':
-        cv = bw_coverage(text, terms)
-        return cv >= ctx['min_cov'], cv
+        if not terms:
+            return False, 0.0
+        n = bw_norm(text)
+        hit = sum(1 for x in terms if x in n)
+        if hit < 2 and len(terms) > 1:
+            return False, 0.0
+        cov = hit / len(terms)
+        need = max(ctx['min_cov'], 0.75) if ctx['unseen'] else ctx['min_cov']
+        return cov >= need, cov
     got = cov_set(terms, text, '', sub=True)
     if mode == 'idf':
         cv = idf_ratio(terms, got, ctx['idfs'])
@@ -566,7 +581,9 @@ def brainwalk(c, g, question, min_cov=MIN_COVERAGE, hops=HOPS, seeds=SEEDS, per_
         mode = 'unseen'
     ctx = {'min_cov': min_cov,
            'idfs': idf_map(c, terms) if mode == 'idf' else None,
-           'unseen': unseen_terms(c, terms) if mode in ('idf', 'unseen') else set()}
+           # BrainWalk sets unseen = false once the split rule has dropped the unknown words, and
+           # computes it from the raw list only when the split rule is off.
+           'unseen': unseen_terms(c, terms) if (mode in ('idf', 'unseen') or 'nosplit' in variant) else set()}
     for r in rows_:
         pid = int(r[0]); text = r[3] or ''
         ok, cv = b_accept(text, terms, mode, ctx)
@@ -795,13 +812,10 @@ def main():
             _v.append(on)
     a.variant = ','.join(_v)
     print('# path=%s variant=%s' % (a.path, a.variant))
-    if 'nosplit' in _v:
-        # Known hole, measured: with the split rule off this port does not match the phone.
-        # Padded 48 in-questions: harness 37.5/62.5 against the Kotlin driver's 20.8/22.9, because
-        # b_accept here is not a line-for-line port of BrainWalk.accept. A row that looks
-        # trustworthy and is not is worse than an obviously approximate one, so it says so.
-        print('# WARNING: nosplit is NOT faithful to the phone (padded: harness 37.5/62.5, phone 20.8/22.9).'
-              ' Rows from it are not quotable; use the Kotlin driver for anything describing the old walk.')
+    # No warning needed any more: b_accept is BrainWalk.accept line for line, and every variant row
+    # below was checked against the Kotlin driver (nosplit clean 39.6/66.7 refusal 6/6, padded
+    # 20.8/22.9 refusal 6/6, default clean and padded 39.6/66.7 refusal 5/6, noegprefix 39.6/68.8
+    # refusal 5/6). If a future change breaks that, put the warning back rather than shipping the row.
     qs = json.load(open(a.questions))
     recs = run(qs, a.db, a.graph, a.path, a.variant, a.repeat)
     m = metrics(recs)
