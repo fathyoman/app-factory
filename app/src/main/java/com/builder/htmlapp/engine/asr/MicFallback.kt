@@ -4,29 +4,31 @@ package com.builder.htmlapp.engine.asr
  * The microphone has three answers, and they run in a fixed order, one at a time.
  *
  * 1. release-before-grant: let go of everything this app holds before the page is allowed to open the
- *    input (done at the permission request, not here).
- * 2. close-and-retry: the page reported a failure, so close the recogniser again and let the page's
- *    own retry, which waits a second, be the retry.
- * 3. ask-to-close-others: say what is known and ask the owner to close anything else using the mic.
+ *    input. This runs at the page's permission request and is the normal case.
+ * 2. close-and-retry: the page's own open actually failed, so close the recogniser again, let go of
+ *    the recorder, and let the page retry.
+ * 3. ask-to-close-others: an open failed again, so say what is known and ask the owner to close
+ *    anything else using the microphone.
  *
- * A step moves on only after the step before it failed, and a failure is counted once: the page asks
- * for the reason twice per failed open, so two questions within [SAME_FAILURE_MS] belong to one
- * failure. Nothing here ever runs two steps at the same time, and the chain never goes back.
+ * The chain moves on a failed open and on nothing else. Asking why the microphone is shut ([message])
+ * is a read: it never moves the chain and never touches a recording, because the panel asks for that
+ * line while a recording may be running. A step moves only after the step before it failed, and the
+ * chain never goes back.
  */
 object MicFallback {
 
-    enum class Step(val label: String) { RELEASE_BEFORE_GRANT("release-before-grant"), CLOSE_AND_RETRY("close-and-retry"), ASK_TO_CLOSE_OTHERS("ask-to-close-others") }
-
-    /** Two asks for the reason closer together than this are the same failure, not a new one. */
-    const val SAME_FAILURE_MS = 400L
+    enum class Step(val label: String) {
+        RELEASE_BEFORE_GRANT("release-before-grant"),
+        CLOSE_AND_RETRY("close-and-retry"),
+        ASK_TO_CLOSE_OTHERS("ask-to-close-others")
+    }
 
     data class Result(val step: Step, val advanced: Boolean)
 
     @Volatile private var step: Step = Step.RELEASE_BEFORE_GRANT
-    @Volatile private var lastFailureMs: Long = Long.MIN_VALUE
     private val lines = ArrayList<String>()
 
-    /** The step running right now. */
+    /** The step running right now. Reading it changes nothing. */
     fun current(): Step = step
 
     /** Every step that ran and every step that failed, oldest first. */
@@ -36,26 +38,33 @@ object MicFallback {
     fun reset() {
         synchronized(lines) { lines.clear() }
         step = Step.RELEASE_BEFORE_GRANT
-        lastFailureMs = Long.MIN_VALUE
+    }
+
+    /** The microphone opened: the chain starts over, because the next failure is a new one. */
+    fun openedOk(): Result {
+        val was = step
+        synchronized(lines) {
+            if (was != Step.RELEASE_BEFORE_GRANT) lines.add("opened: back to " + Step.RELEASE_BEFORE_GRANT.label)
+        }
+        step = Step.RELEASE_BEFORE_GRANT
+        return Result(step, was != Step.RELEASE_BEFORE_GRANT)
     }
 
     /**
-     * The page could not open the microphone and is asking why. [nowMs] is the caller's clock, so the
-     * de-duplication can be tested without waiting.
+     * An open really failed: the page got no stream, or this app's own recorder could not start.
+     * That is the only thing that moves the chain on.
      */
-    fun afterFailure(nowMs: Long): Result {
-        val sameFailure = lastFailureMs != Long.MIN_VALUE && nowMs - lastFailureMs in 0 until SAME_FAILURE_MS
-        if (sameFailure) { return Result(step, false) }
+    fun onFailedOpen(): Result {
         note(step.label + " failed")
-        lastFailureMs = nowMs
         val next = when (step) {
             Step.RELEASE_BEFORE_GRANT -> Step.CLOSE_AND_RETRY
             Step.CLOSE_AND_RETRY -> Step.ASK_TO_CLOSE_OTHERS
             Step.ASK_TO_CLOSE_OTHERS -> Step.ASK_TO_CLOSE_OTHERS
         }
+        val advanced = next != step
         step = next
-        note(next.label + " running")
-        return Result(next, true)
+        if (advanced) note(next.label + " running")
+        return Result(next, advanced)
     }
 
     private fun note(line: String) { synchronized(lines) { lines.add(line) } }

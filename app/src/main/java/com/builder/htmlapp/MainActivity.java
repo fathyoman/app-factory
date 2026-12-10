@@ -981,17 +981,26 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return false; }
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) { return false; }
                 if (glRun) { return true; }
+                /* The page only calls this after its own getUserMedia failed, so this is a real failed
+                   open: that is what moves the chain, not a status read. */
+                com.builder.htmlapp.engine.asr.MicFallback.Result step =
+                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen();
+                if (step.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.CLOSE_AND_RETRY) {
+                    /* Answer 2: close the recogniser and let go, then let the retry be this open. */
+                    releaseMicForWebView();
+                }
                 try {
                     final int rate = 16000;
                     int min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-                    if (min <= 0) { return false; }
+                    if (min <= 0) { com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
                     final int bs = Math.max(min, 8192);
                     final android.media.AudioRecord rec = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, bs);
-                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); return false; }
+                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
                     rec.startRecording();
-                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} return false; }
+                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
                     glRec = rec;
                     glRun = true;
+                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
                     new Thread(new Runnable() { public void run() {
                         byte[] buf = new byte[3200];
                         while (glRun) {
@@ -1007,7 +1016,7 @@ public class MainActivity extends Activity {
                         try { rec.release(); } catch (Exception ignored) {}
                     }}).start();
                     return true;
-                } catch (Exception e) { glRun = false; return false; }
+                } catch (Exception e) { glRun = false; com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(); return false; }
             }
             @JavascriptInterface public void glMicStop() {
                 if (!isTrustedCaller()) { return; }
@@ -1019,16 +1028,13 @@ public class MainActivity extends Activity {
                 boolean perm = Build.VERSION.SDK_INT < 23
                     || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
                 if (!perm) { return "\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u064a\u0643 \u0645\u0634 \u0645\u0645\u0646\u0648\u062d\u0629"; }
-                /* The page asks for the reason after every failed open, and asks twice per open, so
-                   this is where the next answer in the chain starts. */
-                com.builder.htmlapp.engine.asr.MicFallback.Result r =
-                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.afterFailure(System.currentTimeMillis());
-                if (r.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.CLOSE_AND_RETRY) {
-                    if (r.getAdvanced()) { releaseMicForWebView(); }
-                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(r.getStep());
-                }
-                if (r.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.ASK_TO_CLOSE_OTHERS) {
-                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(r.getStep());
+                /* A read, and only a read: the panel asks this while a recording may be running, so
+                   it must not move the chain or touch the microphone. The chain moves on a failed
+                   open, in glMicStart. */
+                com.builder.htmlapp.engine.asr.MicFallback.Step step =
+                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.current();
+                if (step != com.builder.htmlapp.engine.asr.MicFallback.Step.RELEASE_BEFORE_GRANT) {
+                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(step);
                 }
                 String held = micHolders();
                 if (!held.isEmpty()) {
@@ -1378,7 +1384,9 @@ public class MainActivity extends Activity {
     /** Which of this app's own recorders hold the microphone, by name. */
     private String micHolders() {
         StringBuilder b = new StringBuilder();
-        if (glRun || glRec != null) { b.append("app-recorder "); }
+        /* Only a recorder that is actually capturing counts: a non-null recorder that never started
+           is not holding the input, and saying it does would be a claim without evidence. */
+        if (glRun) { b.append("app-recorder "); }
         try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { b.append("recogniser "); } } catch (Throwable ignored) {}
         return b.toString().trim();
     }

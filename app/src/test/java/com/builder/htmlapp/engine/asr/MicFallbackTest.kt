@@ -1,5 +1,6 @@
 package com.builder.htmlapp.engine.asr
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,64 +8,91 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The microphone's three answers must run in order, one at a time, and each must know it failed
- * before the next one starts. The page asks for the reason twice per failed open, so the chain is
- * counted once per failure rather than once per question.
+ * The microphone's three answers must run in order, one at a time, and only a real failed open moves
+ * the chain on. Asking why the microphone is shut is a read: it happens while a recording may be
+ * running, so it must not move anything.
  */
 class MicFallbackTest {
 
     @Before fun fresh() { MicFallback.reset() }
 
     @Test
-    fun the_first_failure_starts_the_second_answer_and_says_the_first_one_failed() {
+    fun the_first_failed_open_starts_the_second_answer_and_records_the_first_as_failed() {
         assertEquals(MicFallback.Step.RELEASE_BEFORE_GRANT, MicFallback.current())
-        val r = MicFallback.afterFailure(1_000)
+        val r = MicFallback.onFailedOpen()
         assertEquals(MicFallback.Step.CLOSE_AND_RETRY, r.step)
-        assertTrue("the first failure must move the chain on", r.advanced)
+        assertTrue(r.advanced)
         assertEquals(
-            "each step is logged as the one running and the one that failed",
             listOf("release-before-grant failed", "close-and-retry running"),
             MicFallback.log()
         )
     }
 
     @Test
-    fun the_two_questions_about_one_failure_move_the_chain_once() {
-        MicFallback.afterFailure(1_000)
-        val again = MicFallback.afterFailure(1_000 + MicFallback.SAME_FAILURE_MS - 1)
-        assertFalse("the same failure asked twice is not a second failure", again.advanced)
-        assertEquals(MicFallback.Step.CLOSE_AND_RETRY, again.step)
-        assertEquals("one failure, one pair of log lines", 2, MicFallback.log().size)
-    }
-
-    @Test
-    fun the_second_failure_asks_the_owner_to_close_other_apps() {
-        MicFallback.afterFailure(1_000)
-        val r = MicFallback.afterFailure(1_000 + MicFallback.SAME_FAILURE_MS + 600)
+    fun the_second_failed_open_asks_the_owner_to_close_other_apps() {
+        MicFallback.onFailedOpen()
+        val r = MicFallback.onFailedOpen()
         assertEquals(MicFallback.Step.ASK_TO_CLOSE_OTHERS, r.step)
         assertEquals(
-            listOf("release-before-grant failed", "close-and-retry running", "close-and-retry failed", "ask-to-close-others running"),
+            listOf(
+                "release-before-grant failed", "close-and-retry running",
+                "close-and-retry failed", "ask-to-close-others running"
+            ),
             MicFallback.log()
         )
         val msg = MicFallback.message(r.step)
-        assertTrue("the last answer asks the owner to close other apps", msg.contains("اقفل"))
+        assertTrue("the last answer asks the owner to close other apps: " + msg, msg.contains("اقفل"))
         assertFalse("and does not name a cause it cannot see", msg.contains("جهاز تاني"))
     }
 
     @Test
-    fun the_chain_never_goes_back_or_runs_two_steps_at_once() {
-        var t = 1_000L
-        val seen = ArrayList<MicFallback.Step>()
-        repeat(6) { seen.add(MicFallback.afterFailure(t).step); t += 1_000 }
-        assertEquals(
-            "it moves forward once per failure and stops at the last answer instead of looping",
-            listOf(
-                MicFallback.Step.CLOSE_AND_RETRY, MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.Step.ASK_TO_CLOSE_OTHERS,
-                MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.Step.ASK_TO_CLOSE_OTHERS
-            ),
-            seen
-        )
-        assertTrue("every step that ran is in the log", MicFallback.log().contains("ask-to-close-others running"))
-        assertEquals("a step is only ever started once", 1, MicFallback.log().count { it == "close-and-retry running" })
+    fun the_chain_stops_at_the_last_answer_instead_of_looping() {
+        repeat(6) { MicFallback.onFailedOpen() }
+        assertEquals(MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.current())
+        assertEquals("each answer is started once", 1, MicFallback.log().count { it == "close-and-retry running" })
+        assertEquals(1, MicFallback.log().count { it == "ask-to-close-others running" })
+    }
+
+    @Test
+    fun reading_the_reason_never_moves_the_chain() {
+        MicFallback.onFailedOpen()
+        val before = MicFallback.log()
+        val step = MicFallback.current()
+        repeat(20) { MicFallback.message(MicFallback.current()) }
+        assertEquals("a read changes nothing", step, MicFallback.current())
+        assertEquals("and writes nothing", before, MicFallback.log())
+    }
+
+    @Test
+    fun an_open_that_worked_puts_the_chain_back_to_the_first_answer() {
+        MicFallback.onFailedOpen()
+        MicFallback.onFailedOpen()
+        assertEquals(MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.current())
+        val r = MicFallback.openedOk()
+        assertTrue("the reset is on the record", r.advanced)
+        assertEquals(MicFallback.Step.RELEASE_BEFORE_GRANT, MicFallback.current())
+        assertEquals("a new failure starts from the first answer again", MicFallback.Step.CLOSE_AND_RETRY, MicFallback.onFailedOpen().step)
+    }
+
+    @Test
+    fun the_panel_reason_is_a_read_in_the_app_too() {
+        val src = source("app/src/main/java/com/builder/htmlapp/MainActivity.java")
+        assertTrue("MainActivity.java not found", src != null)
+        val why = src!!.substringAfter("public String micWhy()").substringBefore("public void stopVoiceInput()")
+        assertFalse("micWhy must not move the chain: " + why.take(200), why.contains("onFailedOpen"))
+        assertFalse("and must not touch the microphone", why.contains("releaseMicForWebView"))
+        val start = src.substringAfter("public boolean glMicStart()").substringBefore("public void glMicStop()")
+        assertTrue("the chain moves on a real failed open", start.contains("onFailedOpen()"))
+        assertTrue("and resets when the microphone did open", start.contains("openedOk()"))
+    }
+
+    private fun source(rel: String): String? {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            val f = File(dir, rel)
+            if (f.isFile) return f.readText()
+            dir = dir.parentFile
+        }
+        return null
     }
 }
