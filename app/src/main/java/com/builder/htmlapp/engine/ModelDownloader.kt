@@ -21,6 +21,9 @@ object LlamaSource {
  *  - [open] and [freeBytes] are injected, so tests need no network.
  */
 object ModelDownloader {
+    /** The server answered 200 for a range request: it is sending the whole file, so start over. */
+    class RangeIgnored : java.io.IOException("range ignored")
+
     sealed class Result {
         object Done : Result()
         data class Refused(val reason: String) : Result()
@@ -39,6 +42,15 @@ object ModelDownloader {
         cancelled: () -> Boolean = { false },
         /** Bytes already in the .part file to keep: the opener must honour it (Range request). */
         resumeFrom: Long = 0L,
+        /**
+         * The opener again, but asking for a byte offset. Given, a dropped connection, a stalled read or
+         * a server that closes early is a retry that continues from what is already on disk, not a
+         * failure the owner has to tap through. Absent, the download is one attempt as before, because
+         * retrying from zero would only repeat the same failure.
+         */
+        openAt: ((String, Long) -> InputStream)? = null,
+        maxRetries: Int = 6,
+        backoffMs: (Int) -> Long = { attempt -> (400L * attempt).coerceAtMost(3_000L) },
         /** Override the pin check, e.g. a git sha1 for small non-LFS files. */
         verify: (File) -> Boolean = { LlamaModel.verify(it, size, sha256) },
     ): Result {
@@ -51,22 +63,43 @@ object ModelDownloader {
             return Result.Failed("فشل فحص الجهاز قبل التنزيل")
         }
         val part = File(dest.absolutePath + ".part")
-        val keep = if (resumeFrom > 0L && part.isFile && part.length() == resumeFrom) resumeFrom else 0L
+        var total = if (resumeFrom > 0L && part.isFile && part.length() == resumeFrom) resumeFrom else 0L
+        var attempt = 0
         try {
             dest.absoluteFile.parentFile?.mkdirs()
-            var total = keep
-            open(url).use { input ->
-                java.io.FileOutputStream(part, keep > 0L).use { out ->
-                    val buf = ByteArray(1 shl 16)
-                    while (true) {
-                        if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        total += n
-                        if (total > size) { part.delete(); return Result.Failed("الملف أكبر من المتوقع") }
-                        out.write(buf, 0, n)
-                        onProgress(total)
+            while (true) {
+                try {
+                    val stream = if (total > 0L && openAt != null) openAt.invoke(url, total) else open(url)
+                    stream.use { input ->
+                        java.io.FileOutputStream(part, total > 0L).use { out ->
+                            val buf = ByteArray(1 shl 16)
+                            while (true) {
+                                if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                total += n
+                                if (total > size) { part.delete(); return Result.Failed("الملف أكبر من المتوقع") }
+                                out.write(buf, 0, n)
+                                onProgress(total)
+                            }
+                        }
                     }
+                    break
+                } catch (e: RangeIgnored) {
+                    // السيرفر رجّع الملف كله من الأول بدل الجزء: بنمسح الجزء ونبدأ نضيف من الصفر.
+                    part.delete()
+                    total = 0L
+                    attempt++
+                    if (openAt == null || attempt > maxRetries) return Result.Failed("السيرفر مش بيدعم استكمال التنزيل")
+                } catch (e: Exception) {
+                    if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
+                    if (openAt == null) { part.delete(); return Result.Failed(e.javaClass.simpleName) }
+                    attempt++
+                    if (attempt > maxRetries) {
+                        // الجزء اللي نزل بيتساب على الديسك، فأول ما يدوس تاني بيكمّل منه.
+                        return Result.Failed("التنزيل وقف بعد " + attempt + " محاولات (" + e.javaClass.simpleName + ")")
+                    }
+                    try { Thread.sleep(backoffMs(attempt)) } catch (_: InterruptedException) {}
                 }
             }
             if (!verify(part)) { part.delete(); return Result.Failed("التحقق فشل (حجم أو sha256). مش هحمّله.") }

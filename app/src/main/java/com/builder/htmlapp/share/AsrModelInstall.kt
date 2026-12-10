@@ -67,7 +67,8 @@ class AsrModelInstall(private val ctx: Context) : AsrModelInstaller {
             val result = ModelDownloader.download(
                 confirmed = true, // the session tap is the confirmation
                 dest = dest,
-                open = { url -> openRange(url, resumeFrom) },
+                open = { url -> openRange(url, 0L) },
+                openAt = { url, from -> openRange(url, from) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = AsrFiles.url(pin),
                 size = pin.bytes,
@@ -123,6 +124,11 @@ class AsrModelInstall(private val ctx: Context) : AsrModelInstaller {
             if (code != 200 && code != 206) {
                 c.disconnect()
                 throw java.io.IOException("HTTP " + code)
+            }
+            // طلبنا جزء من الملف والسيرفر رجّع الملف كله: لو ضفنا عليه هيبقى ملف بايظ، فبنقول للنازل يبدأ من الأول.
+            if (from > 0L && code == 200) {
+                c.disconnect()
+                throw ModelDownloader.RangeIgnored()
             }
             return c.inputStream
         }

@@ -130,7 +130,8 @@ class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
             val result = ModelDownloader.download(
                 confirmed = true,
                 dest = target(),
-                open = { url -> openRange(url, resumeFrom) },
+                open = { url -> openRange(url, 0L) },
+                openAt = { url, from -> openRange(url, from) },
                 freeBytes = { AndroidProbes.freeBytes(target().parentFile ?: ctx.filesDir) },
                 url = pin.url(),
                 size = pin.bytes,
@@ -222,6 +223,8 @@ class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
                 continue
             }
             if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
+            // طلبنا جزء والسيرفر رجّع الملف كله: الضم على الجزء القديم بيعمل ملف بايظ، فنبدأ من الأول.
+            if (from > 0L && code == 200) { c.disconnect(); throw ModelDownloader.RangeIgnored() }
             return c.inputStream
         }
         throw java.io.IOException("too many redirects")
