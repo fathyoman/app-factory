@@ -36,6 +36,7 @@ class SufiPackTest {
 
     @Test fun citationNamesBookAuthorAndPositionAndNoPage() {
         val hit = NawahSufiIndex.Hit(
+            passageId = 2595L,
             book = "مدارج السالكين",
             author = "ابن قيم الجوزية",
             heading = "غيرة المريد",
@@ -104,7 +105,18 @@ class SufiPackTest {
     }
 
     @Test fun jsonCarriesTheCitationBesideTheText() {
-        val hit = NawahSufiIndex.Hit("كتاب", null, null, 3, null, 10, 12, "نص المقطع", -1.5)
+        val hit = NawahSufiIndex.Hit(
+            passageId = 3L,
+            book = "كتاب",
+            author = null,
+            heading = null,
+            passageOrd = 3,
+            headingOrd = null,
+            chunkStart = 10,
+            chunkEnd = 12,
+            text = "نص المقطع",
+            score = -1.5
+        )
         val json = SufiStore.toJson(listOf(hit))
         assertTrue(json.startsWith("["))
         assertTrue(json.contains("\"book\":\"كتاب\""))
