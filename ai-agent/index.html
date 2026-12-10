@@ -1242,7 +1242,7 @@ async function nvUpCheck0(){
   var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
   var f=await nvUpFind(H);
   window.__upUrl=f.url;
-  var my=VC||0, d=new Date(f.art.created_at).toLocaleString('ar-EG');
+  var my=(window.__nvVC||0), d=new Date(f.art.created_at).toLocaleString('ar-EG');
   if(my&&f.vc>my){nvUpMsg('فيه نسخة أحدث ('+f.vc+') على main، وإنت على '+my+'. اضغط "حمّل وثبّت مباشرة".');}
   else if(my&&f.vc===my){nvUpMsg('إنت على أحدث نسخة ('+my+'). مفيش بيلد أحدث على main دلوقتي.');}
   else{nvUpMsg('آخر بيلد على main نسخته '+f.vc+' (بيلد '+f.num+'، '+d+')'+(my?' وإنت على '+my:'')+'. اضغط "حمّل وثبّت مباشرة".');}
@@ -1257,7 +1257,7 @@ async function nvUpQuiet(){
  try{
   var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
   var f=await nvUpFind(H);
-  var my=VC||0;
+  var my=(window.__nvVC||0);
   if(!(my&&f.vc>my)){return;}
   if(localStorage.getItem('nvNotifiedVc')===String(f.vc)){return;}
   localStorage.setItem('nvNotifiedVc',String(f.vc));
