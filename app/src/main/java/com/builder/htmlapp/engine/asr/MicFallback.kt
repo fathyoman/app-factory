@@ -51,20 +51,12 @@ object MicFallback {
     }
 
     /**
-     * One attempt failed, and this is its record. An attempt that fails in more than one place — the
-     * page's stream first, then the app's own recorder inside the same call — is still one attempt,
-     * so this writes the reason down without moving the chain on.
+     * The one record of an attempt, written after it has actually failed and never before it starts:
+     * recording first could cut a dictation that was running even when the new open then worked. One
+     * call per failed attempt is what moves the chain on.
      */
-    fun noteFailedSameAttempt(reason: String) {
-        note(step.label + " attempt failed: " + reason)
-    }
-
-    /**
-     * An attempt really failed: the page got no stream, or this app's own recorder could not start.
-     * One call per attempt, and it is the only thing that moves the chain on.
-     */
-    fun onFailedOpen(): Result {
-        note(step.label + " failed")
+    fun onFailedOpen(reason: String = ""): Result {
+        note(step.label + " failed" + (if (reason.isEmpty()) "" else ": " + reason))
         val next = when (step) {
             Step.RELEASE_BEFORE_GRANT -> Step.CLOSE_AND_RETRY
             Step.CLOSE_AND_RETRY -> Step.ASK_TO_CLOSE_OTHERS

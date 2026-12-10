@@ -64,14 +64,37 @@ class MicFallbackTest {
     }
 
     @Test
-    fun one_attempt_that_fails_twice_in_the_same_call_moves_the_chain_once() {
-        /* The page's stream fails, then the app's own recorder fails inside the same attempt: that is
-           one failed attempt, so it must not skip a step. */
-        assertEquals(MicFallback.Step.CLOSE_AND_RETRY, MicFallback.onFailedOpen().step)
-        MicFallback.noteFailedSameAttempt("recorder did not start")
-        assertEquals("one attempt, one step", MicFallback.Step.CLOSE_AND_RETRY, MicFallback.current())
-        assertTrue("and the second reason is on the record", MicFallback.log().any { it.contains("close-and-retry attempt failed: recorder did not start") })
-        assertEquals("the next attempt is what moves it on", MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.onFailedOpen().step)
+    fun an_attempt_is_recorded_once_after_it_fails_with_its_reason() {
+        val r = MicFallback.onFailedOpen("recorder did not start")
+        assertEquals("one attempt, one step", MicFallback.Step.CLOSE_AND_RETRY, r.step)
+        assertEquals(
+            listOf("release-before-grant failed: recorder did not start", "close-and-retry running"),
+            MicFallback.log()
+        )
+        assertEquals("the next attempt is what moves it on", MicFallback.Step.ASK_TO_CLOSE_OTHERS, MicFallback.onFailedOpen("stream refused").step)
+    }
+
+    @Test
+    fun nothing_is_recorded_before_the_attempt_is_made() {
+        val src = source("app/src/main/java/com/builder/htmlapp/MainActivity.java")!!
+        val start = src.substringAfter("public boolean glMicStart()").substringBefore("public void micOpened()")
+        val beforeTheTry = start.substringBefore("AudioRecord.getMinBufferSize")
+        assertFalse("no chain call before the attempt: " + beforeTheTry.take(200), beforeTheTry.contains("onFailedOpen"))
+        assertTrue("the failure is recorded through the one helper", start.contains("micAttemptFailed("))
+        val helper = src.substringAfter("private void micAttemptFailed(").substringBefore("private String micHolders()")
+        assertTrue("and the helper is where the chain moves", helper.contains("onFailedOpen(reason)"))
+    }
+
+    @Test
+    fun the_page_resets_the_chain_when_its_own_capture_works() {
+        val page = source("ai-agent/index.html")
+        assertTrue("ai-agent/index.html was not found", page != null)
+        val mic = page!!.substringAfter("async function glGetMic()").substringBefore("window.__glPcm")
+        val ok = mic.substringAfter("GL.stream=await navigator.mediaDevices.getUserMedia").substringBefore("return;")
+        assertTrue("a successful page capture must tell the app: " + ok.take(200), ok.contains("Android.micOpened"))
+        val app = source("app/src/main/java/com/builder/htmlapp/MainActivity.java")!!
+        val bridge = app.substringAfter("public void micOpened()").substringBefore("public void glMicStop()")
+        assertTrue("and the app must reset on it", bridge.contains("openedOk()"))
     }
 
     @Test
@@ -101,8 +124,8 @@ class MicFallbackTest {
         val why = src!!.substringAfter("public String micWhy()").substringBefore("public void stopVoiceInput()")
         assertFalse("micWhy must not move the chain: " + why.take(200), why.contains("onFailedOpen"))
         assertFalse("and must not touch the microphone", why.contains("releaseMicForWebView"))
-        val start = src.substringAfter("public boolean glMicStart()").substringBefore("public void glMicStop()")
-        assertTrue("the chain moves on a real failed open", start.contains("onFailedOpen()"))
+        val start = src.substringAfter("public boolean glMicStart()").substringBefore("public void micOpened()")
+        assertTrue("the chain moves on a real failed open, through the one helper", start.contains("micAttemptFailed("))
         assertTrue("and resets when the microphone did open", start.contains("openedOk()"))
     }
 

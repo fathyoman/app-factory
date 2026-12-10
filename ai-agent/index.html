@@ -4682,7 +4682,7 @@ async function glGetMic(){
     await glSleep(k?1000:250);
     try{
       GL.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-      try{DG.add('mic','getUserMedia ok try'+(k+1));}catch(_){}
+      try{DG.add('mic','getUserMedia ok try'+(k+1));}catch(_){}try{if(window.Android&&Android.micOpened){Android.micOpened();}}catch(_){}
       return;
     }catch(e){last=e;GLS.err='mic try'+(k+1)+': '+((e&&e.name)||e)+(micWhy()?(' ('+micWhy()+')'):'');try{DG.add('mic','getUserMedia fail try'+(k+1)+' '+((e&&e.name)||e),micWhy());}catch(_){}glBadge('c','Gemini Live \u2022 \u0627\u0644\u0645\u064a\u0643 \u0645\u0634\u063a\u0648\u0644\u060c \u0628\u062d\u0627\u0648\u0644...');}
   }

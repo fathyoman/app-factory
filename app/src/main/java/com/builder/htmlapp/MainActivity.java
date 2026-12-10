@@ -981,23 +981,18 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return false; }
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) { return false; }
                 if (glRun) { return true; }
-                /* The page only calls this after its own getUserMedia failed, so this is a real failed
-                   open: that is what moves the chain, not a status read. */
-                com.builder.htmlapp.engine.asr.MicFallback.Result step =
-                    com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen();
-                if (step.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.CLOSE_AND_RETRY) {
-                    /* Answer 2: close the recogniser and let go, then let the retry be this open. */
-                    releaseMicForWebView();
-                }
+                /* Nothing is recorded before the attempt: the chain is moved by its result, once, after
+                   it is known. Recording first could cut a dictation that was running and then have the
+                   open succeed anyway. */
                 try {
                     final int rate = 16000;
                     int min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-                    if (min <= 0) { com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("no buffer size"); return false; }
+                    if (min <= 0) { micAttemptFailed("no buffer size"); return false; }
                     final int bs = Math.max(min, 8192);
                     final android.media.AudioRecord rec = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, bs);
-                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("recorder did not initialise"); return false; }
+                    if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); micAttemptFailed("recorder did not initialise"); return false; }
                     rec.startRecording();
-                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt("recorder did not start"); return false; }
+                    if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) { try { rec.release(); } catch (Exception ignored) {} micAttemptFailed("recorder did not start"); return false; }
                     glRec = rec;
                     glRun = true;
                     com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
@@ -1016,7 +1011,16 @@ public class MainActivity extends Activity {
                         try { rec.release(); } catch (Exception ignored) {}
                     }}).start();
                     return true;
-                } catch (Exception e) { glRun = false; com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.noteFailedSameAttempt(e.getClass().getSimpleName()); return false; }
+                } catch (Exception e) { glRun = false; micAttemptFailed(e.getClass().getSimpleName()); return false; }
+            }
+            /**
+             * The page's own capture opened. That is a success too, so the chain goes back to its first
+             * answer and no failure line stays on screen; before this only the app's own recorder could
+             * reset it.
+             */
+            @JavascriptInterface public void micOpened() {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
             }
             @JavascriptInterface public void glMicStop() {
                 if (!isTrustedCaller()) { return; }
@@ -1381,6 +1385,19 @@ public class MainActivity extends Activity {
         com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
         addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
+    /**
+     * The one record of a failed microphone attempt, written after it failed. The answer for the step
+     * that is now running is carried out here: the second answer lets go of what the app holds so the
+     * next attempt starts clean.
+     */
+    private void micAttemptFailed(String reason) {
+        com.builder.htmlapp.engine.asr.MicFallback.Result r =
+            com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.onFailedOpen(reason);
+        if (r.getStep() == com.builder.htmlapp.engine.asr.MicFallback.Step.CLOSE_AND_RETRY) {
+            releaseMicForWebView();
+        }
+    }
+
     /** Which of this app's own recorders hold the microphone, by name. */
     private String micHolders() {
         StringBuilder b = new StringBuilder();
