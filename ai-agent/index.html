@@ -4602,7 +4602,12 @@ async function gSpeak(text){
   function rep(){if(reported){return;}reported=true;var played=Math.max(0,Math.min(total,((NB.ctx.currentTime||0)-t0)));try{if(window.speakReport){window.speakReport(played,total);}}catch(e){}}
   if(window.Voice){
     /* One finish, from the audio clock. The text stream has no say in it. */
-    Voice.end().then(function(r){if(my===NB.gen){rep();if(restText){try{if(window.Android&&Android.speak){Android.speak(restText);}}catch(e5){}}if(window.__onSpeakDone){window.__onSpeakDone();}}});
+    Voice.end().then(function(r){if(my===NB.gen){rep();var handed=false;
+      /* The bridge owns this finish: speakInternal's utterance listener posts __onSpeakDone when the
+         phone voice is done (MainActivity speakDone), so declaring it here would end the turn under
+         the tail and let the mic reopen over it. */
+      if(restText){try{if(window.Android&&Android.speak){Android.speak(restText);handed=true;}}catch(e5){}}
+      if(!handed&&window.__onSpeakDone){window.__onSpeakDone();}}});
     return;
   }
   var ol=(NB.ctx.baseLatency||0)+(NB.ctx.outputLatency||0);
