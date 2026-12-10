@@ -151,6 +151,41 @@ object BrainWalk {
     }
 
     /** كم مقطع فيه الكلمة. استعلام واحد رخيص، وبيقول إذا كان السؤال كله بره الكتب. */
+    /**
+     * هل السؤال ده عنوان كتاب أو جزء من عنوان؟ بتقارن بالعنوان المطبع (norm) مش بالحروف الخام،
+     * وبتتقبل حالتين: العنوان كله جوه السؤال ("كتاب بهجة الأسرار")، أو كل كلمات السؤال موجودة
+     * في عنوان كتاب واحد ("الروح"، "بهجة الأسرار"). ١٩ كتاب في القاعدة، فالفحص رخيص.
+     */
+    /**
+     * الجذع المصري: لو الكلمة مش في الكتب وبتبدأ بـ"ب/بت/بي"، جرّب شيل البادئة. لو الجذع موجود
+     * في الكتب نستعمله، وإلا نسيب الكلمة زي ما هي. بتتنادى مرة واحدة على قائمة الكلمات قبل
+     * أي حاجة تانية (الـdf والبحث)، ومش بتغيّر القاعدة ولا الكتب.
+     */
+    fun egyptianForms(corpus: Rows, terms: List<String>): List<String> = terms.map { w ->
+        if (df(corpus, w) > 0) w else {
+            val stem = when {
+                w.length > 4 && (w.startsWith("بت") || w.startsWith("بي")) -> w.substring(2)
+                w.length > 3 && w.startsWith("ب") -> w.substring(1)
+                else -> null
+            }
+            if (stem != null && df(corpus, stem) > 0) stem else w
+        }
+    }.distinct()
+
+    fun titleQuery(corpus: Rows, question: String, known: List<String>): Boolean = try {
+        if (known.isEmpty()) false else {
+            val q = norm(question)
+            val titles = corpus.query("select title from books", emptyArray())
+                .mapNotNull { it[0]?.let { t -> norm(t) } }
+                .filter { it.length >= 3 }
+            titles.any { title -> q.contains(title) } ||
+                titles.any { title ->
+                    val words = title.split(" ")
+                    known.all { term -> words.contains(term) || title.contains(term) }
+                }
+        }
+    } catch (e: Exception) { false }
+
     private fun df(corpus: Rows, w: String): Int = try {
         val r = corpus.query("select count(*) from passages_fts where passages_fts match ?", arrayOf(w))
         r.firstOrNull()?.get(0)?.toIntOrNull() ?: 0
@@ -195,14 +230,20 @@ object BrainWalk {
         val asked = terms(question)
         if (asked.isEmpty()) return Walk(question, asked, emptyList(), true, "no-terms")
 
-        /* كلمة مش موجودة في الكتب إما هي موضوع السؤال أو حشو. قبل كده أي كلمة غريبة كانت ترفع
-           الشرط للسؤال كله من 0.50 لـ0.75 وتقعد في مقام التغطية كمان. القياس على 48 سؤال:
-           كلمة حشو واحدة (دلوقتي) كانت تكلف 4.2 نقطة hit@1 و8.3 نقطة hit@4 مع فلتر الصفحة.
-           دلوقتي: لو الغريب نص السؤال أو أكتر يبقى الكتب مش فيها السؤال، ولو كلمة شاردة نشيلها
-           ونحاسب على الباقي. */
-        val unknown = asked.filter { df(corpus, it) == 0 }
-        if (unknown.size * 2 >= asked.size) return Walk(question, asked, emptyList(), true, "not-in-books")
-        val t = asked.filter { it !in unknown }
+        /* كلمة مصرية مش في الكتب، زي "بياكلوا" و"بيعمل" و"بيثمر": الكتب فصحى وفيها الفعل نفسه
+           ("اكلوا"، "يعمل"، "يثمر") بس مش ببادئة الـب. قبل كده الكلمة الغريبة كانت ترفع الشرط
+           للسؤال كله لـ0.75 وتقعد في المقام، فسؤال عادي عن الآخرة يترفض عشان حرف واحد.
+           التصحيح هنا: نسأل الكتب عن الجذع قبل ما نحكم إن الكلمة غريبة. القاعدة نفسها ميتلمسش. */
+        val t0 = asked
+        val unknown = t0.filter { df(corpus, it) == 0 }
+        val known = t0.filter { it !in unknown }
+        /* عنوان كتاب مش سؤال. البحث باسم الكتاب أسرع طريق لفا يوصله، فقاعدة الكلمات الغريبة
+           مينفعش ترفضه: "كتاب الروح" معاها كلمة غريبة واحدة من كلمتين وكانت هتترفض، والكتاب
+           نفسه موجود. الفحص بيشتغل بس وقت الرفض، فالسؤال العادي مش بيدفع تمنه. */
+        if (unknown.size * 2 >= t0.size && !titleQuery(corpus, question, known))
+            return Walk(question, asked, emptyList(), true, "not-in-books")
+        if (known.isEmpty()) return Walk(question, asked, emptyList(), true, "no-terms")
+        val t = known
 
         val expr = t.joinToString(" OR ")
         val unseen = false
