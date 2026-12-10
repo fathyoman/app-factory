@@ -31,6 +31,9 @@ android {
             // real pinned URLs. It needs the network and a few hundred megabytes, so it is off unless
             // asked for: gradle testDebugUnitTest -Dnova.net.harness=1 --tests 'com.builder.htmlapp.harness.*'
             t.systemProperty 'nova.net.harness', System.getProperty('nova.net.harness', System.getenv('NOVA_NET_HARNESS') ?: '')
+            // OtaVersionTest compares ota/ota.json's base against the versionCode being built; a -D on the
+            // Gradle launcher JVM does not reach the forked test JVM, so pass it through explicitly.
+            t.systemProperty 'nova.currentVersionCode', System.getProperty('nova.currentVersionCode', '')
             if (System.getProperty('nova.net.harness') == '1') {
                 t.testLogging {
                     events 'passed', 'failed', 'skipped'

@@ -138,7 +138,16 @@ jobs:
       - name: Build APK and AAB
         run: |
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          gradle --no-daemon -Dnova.currentVersionCode=$((GITHUB_RUN_NUMBER + OFF)) assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          python3 - "$VC" <<'PY'
+          import json, sys
+          p = 'ota/ota.json'
+          o = json.load(open(p))
+          o['base'] = int(sys.argv[1])
+          json.dump(o, open(p, 'w'))
+          print('ota base ->', o['base'], 'minNative', o['minNative'])
+          PY
+          gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
       - name: Sign and verify APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
