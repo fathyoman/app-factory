@@ -328,6 +328,14 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 runOnUiThread(new Runnable() { public void run() { showLock(); }});
             }
+            @JavascriptInterface public String sufiSearch(String query, int limit, boolean phrase) {
+                if (!isTrustedCaller()) { return "{\"ready\":false,\"hits\":[]}"; }
+                return com.builder.htmlapp.sufi.SufiStore.searchJson(MainActivity.this, query, limit, phrase);
+            }
+            @JavascriptInterface public boolean sufiReady() {
+                if (!isTrustedCaller()) { return false; }
+                return com.builder.htmlapp.sufi.SufiStore.ready(MainActivity.this);
+            }
             @JavascriptInterface public int appVersion() {
                 if (!isTrustedCaller()) { return 0; }
                 try {
