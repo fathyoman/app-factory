@@ -17,7 +17,7 @@ class JniLlamaEngine internal constructor(
     private val threads: Int,
     private val native: NativeBridge,
     private val verifyModel: (File) -> Boolean
-) : LlamaEngine {
+) : LlamaEngine, TrimReporting {
     @JvmOverloads
     constructor(
         modelFile: File,
@@ -58,10 +58,14 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     fun lastStats(): IntArray? = if (handle != 0L) native.stats(handle) else null
 
+    /** Frees the native model and context. Without this, a reopen left the old model in memory. */
     @Synchronized
-    fun close() {
+    override fun close() {
         if (handle != 0L) { native.free(handle); handle = 0L }
     }
+
+    /** How many prompt tokens the native side dropped on the last call. Zero when it kept them all. */
+    override fun lastTrimmedTokens(): Int = lastStats()?.getOrNull(2) ?: 0
 
     private object RealNativeBridge : NativeBridge {
         @Volatile private var loaded = false

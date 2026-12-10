@@ -8,6 +8,22 @@ interface LlamaEngine {
     fun isAvailable(): Boolean
     /** Runs the model on the phone. No network. Returns the generated text. */
     fun generate(prompt: String, maxTokens: Int): String
+
+    /**
+     * Frees what the engine holds. Called when the owner of the engine is done with it, so a model
+     * that is no longer wanted does not stay in memory after its reference is dropped. Engines with
+     * nothing to free keep this as it is.
+     */
+    fun close() {}
+}
+
+/**
+ * An engine whose native side can say how much of the prompt it dropped to make room. A reply that
+ * came back after the prompt was trimmed is not the answer to the question that was asked, so the
+ * caller has to be able to tell it apart from a normal one.
+ */
+interface TrimReporting {
+    fun lastTrimmedTokens(): Int
 }
 
 /** Default local model: Qwen2.5-1.5B-Instruct Q4_K_M (Apache-2.0), pinned by size and sha256. Downloaded in the app, never in git. */

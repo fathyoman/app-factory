@@ -97,6 +97,12 @@ class GgufEngine(
     /** The chain stopped because the owner cancelled, changed the tier, or the job ended. */
     class Cancelled(message: String) : IllegalStateException(message)
 
+    /** The native side dropped part of the question, so this reply is not an answer to it. */
+    class Trimmed(val tokens: Int) : IllegalStateException("the native side dropped " + tokens + " prompt tokens to make room")
+
+    /** The model produced nothing. An empty reply is not an answer. */
+    class EmptyReply : IllegalStateException("the model returned an empty reply")
+
     /** Which attempt answered the last reply. Null until a reply succeeds. */
     @Volatile var lastStep: GenStep? = null
         private set
@@ -184,7 +190,7 @@ class GgufEngine(
             lastTrimmedChars = fit.droppedChars
             failures.add(fit.line())
             log(fit.line())
-            val text = runOnce(fit.prompt, budget)
+            val text = runOnce(fit.prompt, budget, tolerateTrim = true)
             lastStep = GenStep.TRIMMED_PROMPT
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
@@ -195,13 +201,29 @@ class GgufEngine(
         throw IllegalStateException("generation failed after three attempts: " + failures.joinToString("; "))
     }
 
-    /** One call to the engine, timed. Throws what the engine throws: the caller decides what next. */
-    private fun runOnce(prompt: String, tokens: Int): String {
+    /**
+     * One call to the engine, timed. Throws what the engine throws, and throws on its own for the two
+     * answers that are not answers:
+     *
+     * - the native side dropped part of the question to make room, so this is a reply to a shorter
+     *   question. That is a failure the chain can act on, not a success, except on the last attempt
+     *   where the question was already trimmed on purpose and [tolerateTrim] records it instead.
+     * - the reply is empty.
+     */
+    private fun runOnce(prompt: String, tokens: Int, tolerateTrim: Boolean = false): String {
         val e = engine ?: throw IllegalStateException("engine not loaded")
         val t0 = System.currentTimeMillis()
         val raw = e.generate(prompt, tokens)
         lastGenerateMs = System.currentTimeMillis() - t0
-        return Qwen3Prompt.clean(raw)
+        val dropped = (e as? com.builder.htmlapp.engine.TrimReporting)?.lastTrimmedTokens() ?: 0
+        if (dropped > 0) {
+            if (!tolerateTrim) throw Trimmed(dropped)
+            lastTrimmedChars += dropped * PromptTrim.CHARS_PER_TOKEN
+            log("the native side dropped " + dropped + " more prompt tokens on the last attempt")
+        }
+        val text = Qwen3Prompt.clean(raw)
+        if (text.isEmpty()) throw EmptyReply()
+        return text
     }
 
     private fun note(step: GenStep, t: Throwable): String {
@@ -229,19 +251,25 @@ class GgufEngine(
         if (path.isEmpty()) throw IllegalStateException("no model path to reopen")
         val next = target.coerceAtMost(MAX_CTX)
         if (next <= nCtxNow) throw IllegalStateException("the context is already " + nCtxNow + ", it cannot grow to " + next)
-        /* The engine that is already open is kept until the new one is known to work: a reopen that
-           fails must not leave the next attempt with nothing to call. */
-        val previous = engine
+        val wasOpen = nCtxNow
+        /* The old model is freed before the new one is opened: two models on a phone is not an option,
+           and a freed engine is never put back. */
         close()
         val e = create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
         if (!e.isAvailable()) {
-            engine = previous
-            throw IllegalStateException("reopen with context " + next + " failed, the engine at " + nCtxNow + " is still open")
+            val back = try { create(File(path), wasOpen, threads) { candidate -> GgufCheck.check(candidate, pin).ok } } catch (_: Throwable) { null }
+            if (back != null && back.isAvailable()) {
+                engine = back
+                throw IllegalStateException("reopen with context " + next + " failed; the engine is open again at " + wasOpen)
+            }
+            throw IllegalStateException("reopen with context " + next + " failed and the engine at " + wasOpen + " could not be opened again")
         }
+        /* The load has happened by now, so the owner is asked once more after it: if he changed his
+           mind during the load, the new model is freed and the old one is NOT put back, because
+           putting it back would keep a model he has already rejected. */
         if (!stillWanted()) {
             close()
-            engine = previous
-            throw Cancelled("generation stopped while the model was being opened again; nothing was kept")
+            throw Cancelled("generation stopped while the model was being loaded; nothing was kept")
         }
         engine = e
         nCtxNow = next
@@ -249,6 +277,9 @@ class GgufEngine(
     }
 
     override fun close() {
+        /* Free what the engine holds before dropping it: a reopen used to leave the old model in
+           memory, because nothing told the native side to let go of it. */
+        try { engine?.close() } catch (_: Throwable) {}
         engine = null
         backendInUse = "none"
     }
