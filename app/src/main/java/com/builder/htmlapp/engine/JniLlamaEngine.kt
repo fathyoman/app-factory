@@ -11,8 +11,14 @@ class JniLlamaEngine internal constructor(
     private val native: NativeBridge,
     private val verifyModel: (File) -> Boolean
 ) : LlamaEngine {
-    constructor(modelFile: File, nCtx: Int = 2048, threads: Int = 4) :
-        this(modelFile, nCtx, threads, RealNativeBridge, { LlamaModel.verify(it) })
+    @JvmOverloads
+    constructor(
+        modelFile: File,
+        nCtx: Int = 2048,
+        threads: Int = 4,
+        /** Which file this engine will accept. Default is the old pinned Qwen2.5; the GGUF brain passes [GgufCheck]. */
+        verifyModel: (File) -> Boolean = { LlamaModel.verify(it) }
+    ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel)
 
     internal interface NativeBridge {
         fun available(): Boolean

@@ -8,7 +8,9 @@ data class BrainInstall(
     val expectedBytes: Long = BrainModelPin.BYTES,
     val finalBytes: Long = 0L,
     val partialBytes: Long = 0L,
-    val reason: String = ""
+    val reason: String = "",
+    /** The file name this state is about, so one screen can speak for more than one model. */
+    val fileName: String = BrainModelPin.FILE
 ) {
     val haveBytes: Long get() = maxOf(finalBytes, partialBytes)
 
@@ -24,7 +26,7 @@ data class BrainInstall(
     val label: String
         get() = when (state) {
             BrainModelState.NOT_CONFIGURED -> "مش متظبط: مفيش ملف موديل ولا مسار"
-            BrainModelState.ABSENT -> "الملف مش موجود: محتاج تستورد ${BrainModelPin.FILE}"
+            BrainModelState.ABSENT -> "الملف مش موجود: محتاج تستورد $fileName"
             BrainModelState.DOWNLOADING -> "بينزل… $percent٪"
             BrainModelState.PARTIAL -> "نازل جزء ($percent٪) وينفع نكمل"
             BrainModelState.READY -> "جاهز"
@@ -46,9 +48,11 @@ object BrainInstaller {
         partialBytes: Long,
         check: ModelFileCheck.Result?,
         downloading: Boolean,
-        lastError: String = ""
+        lastError: String = "",
+        expectedBytes: Long = BrainModelPin.BYTES,
+        fileName: String = BrainModelPin.FILE
     ): BrainInstall {
-        val sizeOk = BrainModelPin.sizeMatches(finalBytes)
+        val sizeOk = finalBytes == expectedBytes
         val state = when {
             !configured -> BrainModelState.NOT_CONFIGURED
             check?.ok == true && sizeOk -> BrainModelState.READY
@@ -61,9 +65,9 @@ object BrainInstaller {
         val reason = when {
             state == BrainModelState.FAILED && lastError.isNotBlank() -> lastError
             state == BrainModelState.FAILED && check?.ok != true -> check?.reason ?: "الملف مش سليم"
-            state == BrainModelState.FAILED -> "حجم الملف مش زي المتوقع ($finalBytes بدل ${BrainModelPin.BYTES})"
+            state == BrainModelState.FAILED -> "حجم الملف مش زي المتوقع ($finalBytes بدل $expectedBytes)"
             else -> ""
         }
-        return BrainInstall(state, BrainModelPin.BYTES, finalBytes, partialBytes, reason)
+        return BrainInstall(state, expectedBytes, finalBytes, partialBytes, reason, fileName)
     }
 }

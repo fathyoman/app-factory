@@ -32,7 +32,9 @@ class LocalBrainManager(
     val log: BrainLog = BrainLog(),
     private val minFreeBytes: Long = DEFAULT_MIN_FREE_BYTES,
     private val maxTokens: Int? = DEFAULT_MAX_TOKENS,
-    private val generateTimeoutMs: Long = 120_000L
+    private val generateTimeoutMs: Long = 120_000L,
+    /** Which file format this manager accepts. Default is the LiteRT-LM header; the GGUF brain passes [GgufCheck]. */
+    private val check: (File) -> ModelFileCheck.Result = { ModelFileCheck.check(it) }
 ) {
     companion object {
         /** Room for the engine's cache files on top of the model itself. */
@@ -63,8 +65,8 @@ class LocalBrainManager(
             state = BrainState.LOADING
             lastError = null
             val file = modelFile()
-            val check = ModelFileCheck.check(file)
-            if (!check.ok) return fail("model file: ${check.reason}", FailureKind.MODEL_FILE)
+            val verdict = check(file)
+            if (!verdict.ok) return fail("model file: ${verdict.reason}", FailureKind.MODEL_FILE)
             val free = try { freeSpaceBytes() } catch (e: Throwable) { -1L }
             if (free in 0 until minFreeBytes) {
                 return fail("not enough free storage: $free bytes free, $minFreeBytes needed", FailureKind.STORAGE)

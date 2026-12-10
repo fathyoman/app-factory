@@ -1,0 +1,204 @@
+package com.builder.htmlapp.localbrain
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import com.builder.htmlapp.engine.ModelDownloader
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Which tier this phone runs, and the one manager that owns it. Nothing loads at construction: the
+ * model is opened on the first question, on a background thread, and stays open afterwards.
+ */
+object GgufBrain {
+    const val PREFS = "nova_gguf_brain"
+
+    @Volatile private var manager: LocalBrainManager? = null
+    @Volatile private var managerTier: String = ""
+
+    fun prefs(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun tierOverride(ctx: Context): String? = prefs(ctx).getString("tier", null)?.takeIf { it.isNotBlank() }
+
+    fun setTierOverride(ctx: Context, tier: String?) {
+        val e = prefs(ctx).edit()
+        if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
+        e.apply()
+    }
+
+    fun pin(ctx: Context): GgufPin = BrainPins.choose(tierOverride(ctx), AndroidProbes.totalRamBytes(ctx))
+
+    fun modelFile(ctx: Context, pin: GgufPin): File =
+        File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)
+
+    /** The tier really chosen for this phone, as it will be shown on screen. */
+    fun chosen(ctx: Context): GgufPin = pin(ctx)
+
+    fun manager(ctx: Context): LocalBrainManager {
+        val app = ctx.applicationContext
+        val pin = pin(app)
+        val existing = manager
+        if (existing != null && managerTier == pin.tier) return existing
+        synchronized(this) {
+            val again = manager
+            if (again != null && managerTier == pin.tier) return again
+            again?.unload()
+            val fresh = LocalBrainManager(
+                engineFactory = { GgufEngine(pin) },
+                modelFile = { modelFile(app, pin) },
+                cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
+                freeSpaceBytes = { AndroidProbes.freeBytes(File(app.filesDir, "models")) },
+                memoryProbe = AndroidMemoryProbe(),
+                check = { f -> GgufCheck.check(f, pin) },
+                log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) }
+            )
+            manager = fresh
+            managerTier = pin.tier
+            return fresh
+        }
+    }
+
+    fun unload() {
+        synchronized(this) {
+            manager?.unload()
+            manager = null
+            managerTier = ""
+        }
+    }
+}
+
+/**
+ * Gets the pinned GGUF onto the phone: download with Range resume, or import a file the owner picked.
+ * Nothing is called ready until the size, the GGUF header and the pinned sha256 all match.
+ */
+class GgufBrainInstall(private val ctx: Context, val pin: GgufPin) {
+
+    fun target(): File = GgufBrain.modelFile(ctx, pin)
+
+    fun part(): File = File(target().parentFile, pin.file + ".part")
+
+    fun state(): BrainInstall {
+        val final = target()
+        val part = part()
+        val check = if (final.isFile) GgufCheck.check(final, pin) else null
+        val p = GgufBrain.prefs(ctx)
+        return BrainInstaller.inspect(
+            configured = true,
+            finalBytes = if (final.isFile) final.length() else 0L,
+            partialBytes = if (part.isFile) part.length() else 0L,
+            check = check,
+            downloading = p.getBoolean("downloading", false),
+            lastError = p.getString("error", "") ?: "",
+            expectedBytes = pin.bytes,
+            fileName = pin.file
+        )
+    }
+
+    fun delete(): BrainInstall {
+        try { target().delete() } catch (_: Throwable) {}
+        try { part().delete() } catch (_: Throwable) {}
+        GgufBrain.prefs(ctx).edit().remove("error").apply()
+        return state()
+    }
+
+    fun download(onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        val p = GgufBrain.prefs(ctx)
+        p.edit().putBoolean("downloading", true).remove("error").apply()
+        try {
+            val part = part()
+            val resumeFrom = if (part.isFile) part.length() else 0L
+            val result = ModelDownloader.download(
+                confirmed = true,
+                dest = target(),
+                open = { url -> openRange(url, resumeFrom) },
+                freeBytes = { AndroidProbes.freeBytes(target().parentFile ?: ctx.filesDir) },
+                url = pin.url(),
+                size = pin.bytes,
+                sha256 = pin.sha256,
+                onProgress = { written -> onProgress(((written * 100) / pin.bytes).toInt().coerceIn(0, 100)) },
+                resumeFrom = resumeFrom,
+                verify = { candidate -> GgufCheck.verify(candidate, pin) }
+            )
+            p.edit().putBoolean("downloading", false).apply()
+            when (result) {
+                ModelDownloader.Result.Done -> p.edit().remove("error").apply()
+                is ModelDownloader.Result.Refused -> p.edit().putString("error", result.reason).apply()
+                is ModelDownloader.Result.Failed -> p.edit().putString("error", result.reason).apply()
+            }
+        } catch (t: Throwable) {
+            p.edit().putBoolean("downloading", false).putString("error", t.message ?: "فشل التنزيل").apply()
+        }
+        onDone(state())
+    }
+
+    fun importFrom(uri: Uri, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        val p = GgufBrain.prefs(ctx)
+        p.edit().remove("error").apply()
+        val part = part()
+        try {
+            ctx.contentResolver.openInputStream(uri)?.use { input ->
+                part.parentFile?.mkdirs()
+                part.outputStream().use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(((done * 100) / pin.bytes).toInt().coerceIn(0, 100))
+                        if (done > pin.bytes) throw java.io.IOException("الملف أكبر من المتوقع")
+                    }
+                }
+            } ?: throw java.io.IOException("مش قادر أقرا الملف المختار")
+            finish()
+        } catch (t: Throwable) {
+            p.edit().putString("error", t.message ?: t.javaClass.simpleName).apply()
+        }
+        onDone(state())
+    }
+
+    private fun finish() {
+        val p = GgufBrain.prefs(ctx)
+        val part = part()
+        val final = target()
+        if (!part.isFile) { p.edit().putString("error", "مفيش ملف نازل").apply(); return }
+        if (!GgufCheck.verify(part, pin)) {
+            val why = GgufCheck.check(part, pin).reason
+            part.delete()
+            p.edit().putString("error", if (why == "ok") "بصمة الملف مش متطابقة" else why).apply()
+            return
+        }
+        if (final.exists()) final.delete()
+        if (!part.renameTo(final)) { p.edit().putString("error", "مش قادر أنقل الملف لمكانه").apply(); return }
+        p.edit().remove("error").apply()
+    }
+
+    /** HTTPS only, pinned host only, Range honoured so a dropped download resumes instead of restarting. */
+    private fun openRange(url: String, from: Long): InputStream {
+        var current = url
+        for (hop in 0..5) {
+            val u = URL(current)
+            if (u.protocol != "https" || u.host != BrainPins.HOST) throw java.io.IOException("host not allowed")
+            val c = u.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 20_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", "Nova")
+            if (from > 0L) c.setRequestProperty("Range", "bytes=$from-")
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                current = URL(u, loc).toString()
+                c.disconnect()
+                continue
+            }
+            if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
+            return c.inputStream
+        }
+        throw java.io.IOException("too many redirects")
+    }
+}

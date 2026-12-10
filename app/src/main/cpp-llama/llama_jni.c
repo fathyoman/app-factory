@@ -26,6 +26,11 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     llama_backend_init();
     struct llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
+    // Weights stay file-backed and evictable: the 1.1 GB model must never become a heap copy.
+    // mmap is llama.cpp's default; it is set here explicitly so the build cannot drift to a load
+    // that copies the tensors into anonymous memory on a phone that cannot spare it.
+    mp.use_mmap = true;
+    mp.use_mlock = false;
     struct llama_model *model = llama_model_load_from_file(path, mp);
     (*env)->ReleaseStringUTFChars(env, model_path, path);
     if (model == NULL) { LOGI("model load failed"); return 0; }
