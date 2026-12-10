@@ -191,11 +191,21 @@ object BrainWalk {
      */
     fun walk(corpus: Rows, graph: Rows?, question: String,
              minCoverage: Double = MIN_COVERAGE): Walk {
-        val t = terms(question)
-        if (t.isEmpty()) return Walk(question, t, emptyList(), true, "no-terms")
+        /* asked, not all: walk() already has a val all (the merged hit map) further down. */
+        val asked = terms(question)
+        if (asked.isEmpty()) return Walk(question, asked, emptyList(), true, "no-terms")
+
+        /* كلمة مش موجودة في الكتب إما هي موضوع السؤال أو حشو. قبل كده أي كلمة غريبة كانت ترفع
+           الشرط للسؤال كله من 0.50 لـ0.75 وتقعد في مقام التغطية كمان. القياس على 48 سؤال:
+           كلمة حشو واحدة (دلوقتي) كانت تكلف 4.2 نقطة hit@1 و8.3 نقطة hit@4 مع فلتر الصفحة.
+           دلوقتي: لو الغريب نص السؤال أو أكتر يبقى الكتب مش فيها السؤال، ولو كلمة شاردة نشيلها
+           ونحاسب على الباقي. */
+        val unknown = asked.filter { df(corpus, it) == 0 }
+        if (unknown.size * 2 >= asked.size) return Walk(question, asked, emptyList(), true, "not-in-books")
+        val t = asked.filter { it !in unknown }
 
         val expr = t.joinToString(" OR ")
-        val unseen = t.any { df(corpus, it) == 0 }
+        val unseen = false
         val seeded = LinkedHashMap<Long, Hit>()
         try {
             val rows = corpus.query(
