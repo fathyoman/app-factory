@@ -2,6 +2,7 @@ package com.builder.htmlapp.theme;
 
 import android.content.Context;
 import android.webkit.JavascriptInterface;
+import com.builder.htmlapp.access.TrustedCaller;
 
 /**
  * The only door between the page and the registry. The page owns the painting; this owns the
@@ -10,19 +11,23 @@ import android.webkit.JavascriptInterface;
  * Exposed to the web layer as "NovaTheme".
  */
 public final class NovaThemeBridge {
+    private final TrustedCaller trusted;
     private final Context ctx;
 
-    public NovaThemeBridge(Context ctx) {
+    public NovaThemeBridge(Context ctx, TrustedCaller trusted) {
+        this.trusted = trusted;
         this.ctx = ctx.getApplicationContext();
     }
 
     @JavascriptInterface
     public String current() {
+        if (!trusted.ok()) return "";
         return NovaThemeStore.id(ctx);
     }
 
     @JavascriptInterface
     public String ids() {
+        if (!trusted.ok()) return "";
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
         for (NovaTheme t : NovaThemes.all()) {
@@ -36,6 +41,7 @@ public final class NovaThemeBridge {
     /** Names and bar colours for the picker, so the page does not keep a second copy of the list. */
     @JavascriptInterface
     public String list() {
+        if (!trusted.ok()) return "";
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
         for (NovaTheme t : NovaThemes.all()) {
@@ -55,6 +61,7 @@ public final class NovaThemeBridge {
     /** The token map for one skin, as {"bg":"#04060e", ...}. Empty object for an unknown id. */
     @JavascriptInterface
     public String tokens(String id) {
+        if (!trusted.ok()) return "";
         if (!NovaThemes.has(id)) return "{}";
         NovaTheme t = NovaThemes.get(id);
         StringBuilder sb = new StringBuilder("{");
@@ -70,6 +77,7 @@ public final class NovaThemeBridge {
     /** Persists a skin. Returns the id that is now in force. */
     @JavascriptInterface
     public String set(String id) {
+        if (!trusted.ok()) return "";
         NovaThemeStore.set(ctx, id);
         return NovaThemeStore.id(ctx);
     }

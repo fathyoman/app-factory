@@ -285,7 +285,7 @@ public class MainActivity extends Activity {
         });
         // Nova Telegram bridge: text in, text out. Commands reach the web layer only.
         NovaTelegram tg = NovaTelegram.get(MainActivity.this);
-        tg.attach(w);
+        tg.attach(w, this::isTrustedCaller);
         final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
         // The bridge owns the engine and brings it up on first use; here it only gets the app context.
         try { abr.attach(MainActivity.this); } catch (Throwable ignored) {}
@@ -385,16 +385,19 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(novaAvatar, "NovaAvatar");
         w.addJavascriptInterface(tg, "NovaTg");
         // Theme layer. The page paints; this remembers the choice and owns the system bars.
-        themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this);
+        themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this, this::isTrustedCaller);
         w.addJavascriptInterface(themeBridge, "NovaTheme");
         // On-device brain. Everything behind this name is local: the pinned GGUF file, its download,
         // and the answers that never leave the phone.
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
-                new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w);
+                new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, this::isTrustedCaller);
         w.addJavascriptInterface(novaBrain, "NovaBrain");
         // Privilege bridge: wireless-debugging pairing, the permission manager and the Labs tools.
-        // Every call is vetted by BridgePolicy before it reaches the shell, and audited.
-        w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this), "NovaBridge");
+        // The first thing every method does is ask TrustedCaller whether the page is ours - the same
+        // gate the other bridges take at attach time, not a policy of its own. What gets through then
+        // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
+        // and writes what it did to the audit log.
+        w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {
@@ -555,13 +558,13 @@ public class MainActivity extends Activity {
                 }});
             }
             @JavascriptInterface public void retryLoad() {
-                if (!isLocalPage()) { return; }
+                if (!isTrustedCaller()) { return; }
                 final String u = failedUrl != null ? failedUrl : "file:///android_asset/www/index.html";
                 failedUrl = null;
                 runOnUiThread(new Runnable() { public void run() { if (w != null) { w.loadUrl(u); } }});
             }
             @JavascriptInterface public void goHome() {
-                if (!isLocalPage()) { return; }
+                if (!isTrustedCaller()) { return; }
                 failedUrl = null;
                 runOnUiThread(new Runnable() { public void run() { if (w != null) { w.loadUrl("file:///android_asset/www/index.html"); } }});
             }
@@ -691,6 +694,7 @@ public class MainActivity extends Activity {
                 speakInternal(text);
             }
             @JavascriptInterface public String ttsInfo() {
+                if (!isTrustedCaller()) { return "{}"; }
                 String eng = "";
                 int n = -1;
                 try { if (tts != null && sysTtsReady) { eng = String.valueOf(tts.getDefaultEngine()); n = tts.getEngines().size(); } } catch (Throwable e) {}
@@ -1111,17 +1115,17 @@ public class MainActivity extends Activity {
                 queueSend("email", to == null ? "" : to, payload);
             }
             @JavascriptInterface public String outboxJson() {
-                if (!isLocalPage()) { return "{\"rows\":[],\"open\":0}"; }
+                if (!isTrustedCaller()) { return "{\"rows\":[],\"open\":0}"; }
                 try { return outbox().json(); } catch (Throwable t) { return "{\"rows\":[],\"open\":0}"; }
             }
             @JavascriptInterface public boolean outboxRetry(long id) {
-                if (!isLocalPage()) { return false; }
+                if (!isTrustedCaller()) { return false; }
                 boolean ok = outbox().retryNow(id);
                 if (ok) { flushOutbox(); }
                 return ok;
             }
             @JavascriptInterface public boolean outboxCancel(long id) {
-                if (!isLocalPage()) { return false; }
+                if (!isTrustedCaller()) { return false; }
                 return outbox().cancel(id);
             }
             @JavascriptInterface public void openApp(String pkg) {
@@ -1156,14 +1160,16 @@ public class MainActivity extends Activity {
                 return getSharedPreferences("guard", 0).getBoolean("on", false) ? "on" : "off";
             }
             @JavascriptInterface public void allowRemoteContent() {
-                if (!isLocalPage()) { return; }
+                if (!isTrustedCaller()) { return; }
                 allowRemote = true;
                 clearBlockedRemote();
             }
             @JavascriptInterface public int blockedRemoteCount() {
+                if (!isTrustedCaller()) { return 0; }
                 return blockedRemoteCount.get();
             }
             @JavascriptInterface public void clearBlockedRemote() {
+                if (!isTrustedCaller()) { return; }
                 blockedRemoteCount.set(0);
                 synchronized (blockedHosts) { blockedHosts.clear(); }
             }
@@ -1218,6 +1224,7 @@ public class MainActivity extends Activity {
             /* Which native libraries actually shipped in this APK, and what the linker said if one refused.
                "not in the APK" and "in the APK but refused" must never read the same in the panel. */
             @JavascriptInterface public String nativeLibInfo() {
+                if (!isTrustedCaller()) { return "{}"; }
                 try {
                     org.json.JSONObject o = new org.json.JSONObject();
                     org.json.JSONArray abis = new org.json.JSONArray();

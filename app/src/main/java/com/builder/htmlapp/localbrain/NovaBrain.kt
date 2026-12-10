@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.builder.htmlapp.access.TrustedCaller
 import java.io.File
 import org.json.JSONObject
 
@@ -16,7 +17,7 @@ import org.json.JSONObject
  * The page asks a question and gets either an answer with its timing, or a plain reason it could not
  * answer, so the router can decide to go to the cloud instead of pretending a small model knows.
  */
-class NovaBrain(private val activity: Activity, private val web: WebView) {
+class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: TrustedCaller) {
 
     private val app get() = activity.applicationContext
 
@@ -27,6 +28,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
     /** Which model this phone gets, what it costs to download, and how far along it is. */
     @JavascriptInterface
     fun statusJson(): String {
+        if (!trusted.ok()) return ""
         val out = JSONObject()
         try {
             val pin = GgufBrain.chosen(app)
@@ -103,11 +105,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
      * showed state READY, ready false, a perfect file and an empty error - that deadlock.
      */
-    fun ready(): Boolean = try {
+    fun ready(): Boolean = if (trusted.ok()) try {
         GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
     } catch (t: Throwable) {
         false
-    }
+    } else false
 
     /**
      * The one tap. Downloads the pinned file, resuming a part file when there is one.
@@ -118,6 +120,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      */
     @JavascriptInterface
     fun download() {
+        if (!trusted.ok()) return
         Thread {
             try {
                 val pin = GgufBrain.chosen(app)
@@ -142,11 +145,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
     @JavascriptInterface
-    fun booksProbe(question: String): String = try {
+    fun booksProbe(question: String): String = if (trusted.ok()) try {
         com.builder.htmlapp.brain.BrainAnswer.probe(app, question)
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + "\"}"
-    }
+    } else ""
 
     /**
      * The downloader without the download: one range request to the pinned URL, so the report carries
@@ -154,6 +157,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      */
     @JavascriptInterface
     fun downloadProbe(): String {
+        if (!trusted.ok()) return ""
         if (com.builder.htmlapp.net.NovaNet.isOffline(app)) {
             return "{\"ok\":false,\"reason\":\"" + com.builder.htmlapp.net.NovaNet.refuse("فحص التنزيل") + "\"}"
         }
@@ -191,6 +195,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
 
     @JavascriptInterface
     fun deleteModel() {
+        if (!trusted.ok()) return
         Thread {
             val pin = GgufBrain.chosen(app)
             GgufBrain.unload()
@@ -202,12 +207,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
     /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
     @JavascriptInterface
     fun setTier(tier: String) {
+        if (!trusted.ok()) return
         GgufBrain.unload()
         GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
     }
 
     @JavascriptInterface
     fun unload() {
+        if (!trusted.ok()) return
         GgufBrain.unload()
     }
 
@@ -220,6 +227,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      */
     @JavascriptInterface
     fun ask(system: String, user: String): String {
+        if (!trusted.ok()) return ""
         val out = JSONObject()
         val started = System.currentTimeMillis()
         try {
@@ -258,7 +266,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
      * they do not, the model is never called and the app says so plainly.
      */
     @JavascriptInterface
-    fun askBooks(question: String): String = try {
+    fun askBooks(question: String): String = if (trusted.ok()) try {
         lastGen = null
         val s = com.builder.htmlapp.brain.BrainAnswer.answer(app, question) { system, user ->
             when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
@@ -270,7 +278,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
             (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
-    }
+    } else ""
 
     /**
      * The walk's own JSON, plus the timings of the generation behind it. Token counts are not exposed
@@ -290,7 +298,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
 
     /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
     @JavascriptInterface
-    fun facts(): String = try {
+    fun facts(): String = if (trusted.ok()) try {
         val pin = GgufBrain.chosen(app)
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
@@ -298,7 +306,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView) {
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"
-    }
+    } else ""
 
     private fun isUnsure(text: String): Boolean {
         val t = text.trim()

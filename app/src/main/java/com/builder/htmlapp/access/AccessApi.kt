@@ -43,7 +43,7 @@ import java.util.concurrent.ConcurrentHashMap
  * connect that waits twenty seconds there is a frozen screen. Those calls start a job and the page
  * polls for the answer.
  */
-class AccessApi(private val activity: Activity) {
+class AccessApi(private val activity: Activity, private val trusted: TrustedCaller) {
 
     private val app get() = activity.applicationContext
 
@@ -91,6 +91,7 @@ class AccessApi(private val activity: Activity) {
 
     @JavascriptInterface
     fun statusJson(): String {
+        if (!trusted.ok()) return ""
         val out = JSONObject()
         try {
             val connected = Access.isConnected(app)
@@ -114,6 +115,7 @@ class AccessApi(private val activity: Activity) {
     /** Opens the wireless-debugging screen, which is where the pairing code appears. */
     @JavascriptInterface
     fun openDevSettings() {
+        if (!trusted.ok()) return
         try {
             activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -123,6 +125,7 @@ class AccessApi(private val activity: Activity) {
     /** Asks for notification access, which is how the pairing code is read without typing. */
     @JavascriptInterface
     fun openNotifAccess() {
+        if (!trusted.ok()) return
         try {
             // The listener switches itself off once it has been used, so it is switched back on
             // before the screen opens; otherwise the notification arrives with nobody reading it.
@@ -134,19 +137,20 @@ class AccessApi(private val activity: Activity) {
 
     /** Connects on the port the wireless-debugging screen prints, for when discovery finds nothing. */
     @JavascriptInterface
-    fun connectPort(port: Int): String = Access.connectPort(app, port)
+    fun connectPort(port: Int): String = if (trusted.ok()) Access.connectPort(app, port) else ""
 
     /** Starts a connect on the worker so the page never waits on it. */
     @JavascriptInterface
-    fun connectStart(): String = start("connect") {
+    fun connectStart(): String = if (!trusted.ok()) "" else start("connect") {
         if (Access.connect(app, 12_000L)) "اتوصل" else Access.lastWhy.ifBlank { Access.NOT_CONNECTED }
     }
 
     @JavascriptInterface
-    fun connectPoll(): String = poll("connect")
+    fun connectPoll(): String = if (trusted.ok()) poll("connect") else ""
 
     @JavascriptInterface
     fun pairWith(code: String, port: Int): String {
+        if (!trusted.ok()) return ""
         val out = Access.pair(app, port, code)
         if (out == "اتربط") PairingCodeWatcher.disable(app)
         return out
@@ -155,6 +159,7 @@ class AccessApi(private val activity: Activity) {
     /** Opens the wireless-debugging page itself, and falls back to the developer options. */
     @JavascriptInterface
     fun openWirelessDebugging() {
+        if (!trusted.ok()) return
         for (cls in listOf(
             "com.android.settings.Settings\$WirelessDebuggingActivity",
             "com.android.settings.development.WirelessDebuggingActivity",
@@ -178,6 +183,7 @@ class AccessApi(private val activity: Activity) {
      */
     @JavascriptInterface
     fun postPairNotification(): String {
+        if (!trusted.ok()) return ""
         if (Build.VERSION.SDK_INT >= 33 && !PairingNotify.allowed(app)) {
             try {
                 activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4201)
@@ -197,6 +203,7 @@ class AccessApi(private val activity: Activity) {
      */
     @JavascriptInterface
     fun pairOneTap(): String {
+        if (!trusted.ok()) return ""
         return try {
             val note = postPairNotification()
             Pairing.clickPairRowOnly(app)
@@ -210,6 +217,7 @@ class AccessApi(private val activity: Activity) {
     /** اللي بيحصل دلوقتي في الإقران، عشان الصفحة تعرضه من غير ما تسأل تاني. */
     @JavascriptInterface
     fun pairStatusJson(): String {
+        if (!trusted.ok()) return ""
         val out = JSONObject()
         try {
             out.put("stage", Pairing.stage)
@@ -227,6 +235,7 @@ class AccessApi(private val activity: Activity) {
     /** شاشة صلاحية الوصول، لو كانت مقفولة. */
     @JavascriptInterface
     fun openAccessibilitySettings() {
+        if (!trusted.ok()) return
         try {
             activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -236,6 +245,7 @@ class AccessApi(private val activity: Activity) {
     /** Uses the code the watcher read from the notification, so nothing is typed. */
     @JavascriptInterface
     fun pairAuto(): String {
+        if (!trusted.ok()) return ""
         val code = PairingCodeWatcher.code
         val port = PairingCodeWatcher.port
         if (code.isBlank() || port <= 0) {
@@ -250,10 +260,11 @@ class AccessApi(private val activity: Activity) {
     }
 
     @JavascriptInterface
-    fun connectNow(): Boolean = Access.connect(app)
+    fun connectNow(): Boolean = if (trusted.ok()) Access.connect(app) else false
 
     @JavascriptInterface
     fun forget(): String {
+        if (!trusted.ok()) return ""
         Access.forget(app)
         return "اتلغى الربط"
     }
@@ -261,6 +272,7 @@ class AccessApi(private val activity: Activity) {
     /** Every app on the phone, so the permission screen can list them. */
     @JavascriptInterface
     fun appsJson(): String {
+        if (!trusted.ok()) return ""
         val arr = JSONArray()
         try {
             val pm = app.packageManager
@@ -284,10 +296,10 @@ class AccessApi(private val activity: Activity) {
      * them on the page's own thread is what made this screen look dead.
      */
     @JavascriptInterface
-    fun permsJson(pkg: String): String = start("perms:$pkg") { permsNow(pkg) }
+    fun permsJson(pkg: String): String = if (trusted.ok()) start("perms:$pkg") { permsNow(pkg) } else ""
 
     @JavascriptInterface
-    fun permsPoll(pkg: String): String = poll("perms:$pkg")
+    fun permsPoll(pkg: String): String = if (trusted.ok()) poll("perms:$pkg") else ""
 
     private fun permsNow(pkg: String): String {
         val out = JSONObject()
@@ -336,10 +348,10 @@ class AccessApi(private val activity: Activity) {
      * and answers "pending": the page polls [grantPoll].
      */
     @JavascriptInterface
-    fun grantAll(pkg: String): String = start("grant:$pkg") { grantNow(pkg) }
+    fun grantAll(pkg: String): String = if (trusted.ok()) start("grant:$pkg") { grantNow(pkg) } else ""
 
     @JavascriptInterface
-    fun grantPoll(pkg: String): String = poll("grant:$pkg")
+    fun grantPoll(pkg: String): String = if (trusted.ok()) poll("grant:$pkg") else ""
 
     /**
      * The report comes from what each command actually did. A refused command and a bridge that is
@@ -379,6 +391,7 @@ class AccessApi(private val activity: Activity) {
 
     @JavascriptInterface
     fun revoke(pkg: String, perm: String): String {
+        if (!trusted.ok()) return ""
         val r = if (perm.startsWith("op:")) {
             Broker.run(Capability.SET_APPOP, mapOf("pkg" to pkg, "op" to perm.removePrefix("op:"), "mode" to "deny"))
         } else {
@@ -390,13 +403,13 @@ class AccessApi(private val activity: Activity) {
 
     /** The Labs grid: every tool, what it does in one Arabic line, and how it is undone. */
     @JavascriptInterface
-    fun labsJson(): String = Labs.json()
+    fun labsJson(): String = if (trusted.ok()) Labs.json() else ""
 
     @JavascriptInterface
-    fun labsRun(id: String, arg: String): String = Labs.run(app, id, arg)
+    fun labsRun(id: String, arg: String): String = if (trusted.ok()) Labs.run(app, id, arg) else ""
 
     @JavascriptInterface
-    fun labsUndo(id: String, arg: String): String = Labs.undo(app, id, arg)
+    fun labsUndo(id: String, arg: String): String = if (trusted.ok()) Labs.undo(app, id, arg) else ""
 
     companion object {
         /** The special permissions shell can switch, with the Arabic the screen shows. */
