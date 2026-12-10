@@ -3763,6 +3763,7 @@ function vsRow(p,name,chip,kind,det){
   r.appendChild(h);if(det){r.appendChild(vsEl('div',det,'font-size:12px;color:#94a3b8;margin-top:4px;word-break:break-word'));}
   p.appendChild(r);
 }
+var VS={sig:''};
 async function vsUpdate(){
   var p=document.getElementById('vsPanel');if(!p){return;}
   await nbScan();
@@ -3782,11 +3783,18 @@ async function vsUpdate(){
   else if(KT.have){b=['a','اتنزّل بس مش جاهز',KT.err?('السبب: '+KT.err):(ktOn()?'بيجهّز...':'مقفول')];}
   else if((KT.nch||0)>0){b=['a','تنزيل ناقص ('+KT.nch+' من 20)','دوس الزرار يكمّل من نفس المكان'];}
   var gk=gkey();
+  // بنجهّز الصفوف الأول وبعدين نقارن. نفس الحالة معناها إننا مانلمسش الشاشة خالص:
+  // البناء من الأول كل 1.5 ثانية هو اللي كان بيخلّي القسم يرقص تحت صباعه.
+  var rows=[];
+  rows.push(['الصوت بدون إنترنت (30 ميجا)',a[1],a[0],a[2]]);
+  if(window.NativeTts){var nns=nnSt();rows.push(['صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);}
+  rows.push(['Gemini العصبي',gk?'المفتاح موجود':'مفيش مفتاح',gk?'o':'g',gk?((GT.err?('آخر خطأ: '+GT.err):('الصوت: '+(localStorage.getItem('aiGeminiVoice')||'Achernar')))+(GT.ok?(' | اشتغل '+GT.ok+' مرة'):'')):'حط المفتاح من الإعدادات']);
+  rows.push(['اللي هيتكلم دلوقتي',vsEngine(),'g','']);
+  var sig=rows.map(function(r){return r.join('\u0001');}).join('\u0002');
+  if(sig===VS.sig){return;}
+  VS.sig=sig;
   while(p.firstChild){p.removeChild(p.firstChild);}
-  vsRow(p,'الصوت بدون إنترنت (30 ميجا)',a[1],a[0],a[2]);
-  if(window.NativeTts){var nns=nnSt();vsRow(p,'صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'');}
-  vsRow(p,'Gemini العصبي',gk?'المفتاح موجود':'مفيش مفتاح',gk?'o':'g',gk?((GT.err?('آخر خطأ: '+GT.err):('الصوت: '+(localStorage.getItem('aiGeminiVoice')||'Achernar')))+(GT.ok?(' | اشتغل '+GT.ok+' مرة'):'')):'حط المفتاح من الإعدادات');
-  vsRow(p,'اللي هيتكلم دلوقتي',vsEngine(),'g','');
+  rows.forEach(function(r){vsRow(p,r[0],r[1],r[2],r[3]);});
 }
 function vsRep(){return document.getElementById('vsRep');}
 async function voiceCheck(){
@@ -4821,6 +4829,8 @@ sw.className='sw'+(on?' on':'');if(on){box.className='on';setTimeout(function(){
 #brPage.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s}
 #brPage .sbar{display:flex;align-items:center;gap:8px;padding:10px 12px}
 #brPage .sbar b{font-size:16px}
+#vsPanel{min-height:176px}
+#vlPanel{min-height:132px}
 #brBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:40px}
 .brtabs{display:flex;gap:8px;padding:0 12px 8px}
 .brtabs button{flex:1;background:#1e293b;color:#cbd5e1;border:0;border-radius:10px;padding:9px;font-size:14px;font-family:inherit}
