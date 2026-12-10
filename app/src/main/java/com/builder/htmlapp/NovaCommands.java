@@ -173,6 +173,8 @@ public class NovaCommands {
                             }
                         }, llamaClient),
                 new NovaUiController(ctx), 12);
+        // The verification of "done" is written to the same action log the tools write to.
+        loop.setAudit(actionLog(ctx));
         final String[] out = new String[]{"لسه شغال"};
         Thread t = new Thread(new Runnable() {
             public void run() {
@@ -219,6 +221,7 @@ public class NovaCommands {
                             }
                         }),
                 new NovaUiController(ctx), 12);
+        loop.setAudit(actionLog(ctx));
         return loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
             public kotlin.Unit invoke(String s) { return kotlin.Unit.INSTANCE; }
         });
@@ -446,4 +449,3 @@ public class NovaCommands {
         }
     }
 }
-
