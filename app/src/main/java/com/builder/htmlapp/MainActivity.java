@@ -325,6 +325,36 @@ public class MainActivity extends Activity {
             }
         };
         w.addJavascriptInterface(novaVoice, "NovaVoice");
+        // Avatar model: the pinned VRM on disk, handed to the page in chunks. No CDN at render time.
+        final com.builder.htmlapp.engine.avatar.AvatarBridge avb = com.builder.htmlapp.engine.avatar.AvatarBridge.INSTANCE;
+        final Object novaAvatar = new Object() {
+            @JavascriptInterface public String avStatus() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try { return avb.statusJson(MainActivity.this); } catch (Throwable e) { return "{}"; }
+            }
+            @JavascriptInterface public String avChunk(long off, int len) {
+                if (!isTrustedCaller()) { return ""; }
+                try { return avb.chunkB64(MainActivity.this, off, len); } catch (Throwable e) { return ""; }
+            }
+            @JavascriptInterface public void avDownload() {
+                if (!isTrustedCaller()) { return; }
+                new Thread(new Runnable() { public void run() {
+                    avb.download(MainActivity.this, new com.builder.htmlapp.engine.avatar.AvatarBridge.Cb() {
+                        public void progress(int percent, long have, long total) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAvProgress && window.__onAvProgress(" + percent + "," + have + "," + total + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                        public void done(boolean ok, String note) {
+                            if (w == null) { return; }
+                            final String js = "window.__onAvDone && window.__onAvDone(" + ok + "," + jsQuote(note == null ? "" : note) + ")";
+                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        }
+                    });
+                }}, "av-dl").start();
+            }
+        };
+        w.addJavascriptInterface(novaAvatar, "NovaAvatar");
         w.addJavascriptInterface(tg, "NovaTg");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();

@@ -1,0 +1,10 @@
+avatar3d.js is a single offline bundle of these MIT-licensed libraries, built with esbuild:
+
+  three.js r170                     MIT   https://github.com/mrdoob/three.js
+  three.js GLTFLoader (r170)        MIT   (same repository, examples/jsm/loaders/GLTFLoader.js)
+  three.js BufferGeometryUtils      MIT   (same repository, examples/jsm/utils/BufferGeometryUtils.js)
+  @pixiv/three-vrm 3.4.0            MIT   https://github.com/pixiv/three-vrm
+
+Bundled so the avatar renders with no network, no CDN and no import map.
+The avatar model itself (Vivi.vrm) is CC0 from https://github.com/madjin/vrm-samples and is
+downloaded once by the app with a pinned size and sha256 (see AvatarPin.kt); it is not in this file.
