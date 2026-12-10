@@ -11,12 +11,6 @@ import org.junit.Test
 /** The pack's pin, the gzip path in, and the words a citation is allowed to say. */
 class SufiPackTest {
 
-    @Test fun pinCarriesTheVerifiedHash() {
-        assertEquals(121_659_392L, SufiPack.BYTES)
-        assertEquals(64, SufiPack.SHA256.length)
-        assertEquals("587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9", SufiPack.SHA256)
-    }
-
     @Test fun gzipMagicIsRecognised() {
         assertTrue(SufiPackInstaller.isGzip(0x1f, 0x8b))
         assertFalse(SufiPackInstaller.isGzip(0x53, 0x51))
@@ -59,11 +53,37 @@ class SufiPackTest {
         assertFalse(line, line.contains("page"))
     }
 
-    @Test fun bundledGzipPinIsRecorded() {
-        assertEquals(29_748_574L, SufiPack.GZ_BYTES)
-        assertEquals("53ac4f88698226019be76dab538d81dc384a32f47c26373a5108ac7b63e3dc34", SufiPack.GZ_SHA256)
+    @Test fun theTimeLeftIsNotGuessedBeforeThereIsAMeasurement() {
+        assertEquals(-1L, SufiPackInstaller.etaSeconds(1000L, 500_000L, 500_000L, 2_000_000L))
+        assertEquals(-1L, SufiPackInstaller.etaSeconds(5000L, 0L, 0L, 2_000_000L))
+        assertEquals(-1L, SufiPackInstaller.etaSeconds(5000L, 10L, 2_000_000L, 2_000_000L))
+    }
+
+    @Test fun theTimeLeftFollowsTheSpeedSoFar() {
+        // 500 KB in 10 s and 1.5 MB to go is 30 s more.
+        assertEquals(30L, SufiPackInstaller.etaSeconds(10_000L, 500_000L, 500_000L, 2_000_000L))
+        // 1 MB in 4 s and 1 MB to go is 4 s more.
+        assertEquals(4L, SufiPackInstaller.etaSeconds(4_000L, 1_000_000L, 1_000_000L, 2_000_000L))
+    }
+
+    @Test fun aBigCorpusAsksForRoomForBothCopies() {
+        val big = SufiManifest(
+            1, 2, SufiManifest.DB_NAME, 1_061_154_816L, "a".repeat(64), 250, 184_771, 2,
+            SufiManifest.NORMALIZER, SufiManifest.STEMMER, SufiManifest.TOKENIZER, 1155, "",
+            SufiManifest.URL_PREFIX + "v250/sufi_corpus.db.gz", 244_962_641L, "b".repeat(64)
+        )
+        // gz + database + margin, which is the peak while both files exist.
+        assertEquals(1_061_154_816L + 244_962_641L + SufiPack.SPACE_MARGIN, SufiPackInstaller.needBytes(big))
+        assertTrue(SufiPackInstaller.needBytes(big) < 1_500_000_000L)
+        assertEquals(1374L, SufiPackInstaller.megabytes(SufiPackInstaller.needBytes(big)))
+    }
+
+    @Test fun theInstallerKnowsWhereTheBundledFilesLive() {
+        assertEquals("sufi/manifest.txt", SufiPack.MANIFEST_ASSET)
         assertEquals("sufi/sufi_corpus.db.gz", SufiPack.GZ_ASSET)
         assertEquals("sufi/sufi_corpus.db", SufiPack.DB_ASSET)
+        assertEquals(64, SufiPack.MANIFEST_SHA256.length)
+        assertEquals("sufi_corpus.db", SufiPack.FILE)
     }
 
     @Test fun autoUnpackOnlyStartsWhenNotReadyAndNothingRunning() {

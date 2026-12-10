@@ -158,6 +158,7 @@ header button.on::after{content:'';position:absolute;top:6px;right:6px;width:8px
 .acts button{background:none;border:0;color:#9aa0a6;padding:6px;border-radius:12px;display:flex;align-items:center;gap:4px;font-size:12px}
 .acts button:active{background:#2a2b2d}
 .nvroute{max-width:85%;font-size:12px;color:#8b93a1;padding:2px 6px;margin:-4px 0 10px;line-height:1.5}
+.packline{font-size:12px;color:#c7cdd6;background:#1e293b;border-radius:10px;padding:6px 10px;margin:0 auto 10px;line-height:1.5;text-align:center;max-width:85%}
 #modeChip{display:inline-flex;align-items:center;gap:6px;margin:0 14px 2px;padding:5px 12px;border-radius:14px;background:#1e1f20;color:#a8c7fa;font-size:12.5px;border:0;align-self:flex-start}
 #cfm{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:flex-end;justify-content:center}
 #cfm .box{background:#1e1f20;border-radius:26px 26px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:560px;color:#e3e3e3}
@@ -1120,6 +1121,62 @@ function nvSufiBadge(el,rec){
     if(el.parentNode){el.parentNode.insertBefore(d,el.nextSibling);}
   }catch(e){}
 }
+
+// سطر واحد بيقول إن الكتب لسه بتوصل، وبيختفي أول ما تبقى جاهزة. مش بيتحفظ ومش بيتقرا بصوت.
+function nvPackLine(){
+  var box=null,timer=null,last='',lastNote='',holdUntil=0;
+  function el(){
+    if(box&&box.parentNode){return box;}
+    box=document.createElement('div');box.id='packline';box.className='packline';
+    box.onclick=function(){try{Android.sufiPackRetry();}catch(e){}};
+    chat.insertBefore(box,chat.firstChild);
+    return box;
+  }
+  function hide(){if(box&&box.parentNode){box.parentNode.removeChild(box);}box=null;}
+  // الوقت الباقي بالكلام العادي. مابيظهرش غير لما يكون معانا قياس كفاية.
+  function nvEta(sec){
+    var v=Number(sec);
+    if(!(v>0)){return '';}
+    if(v<50){var q=Math.max(5,Math.round(v/5)*5);return ' · باقي حوالي '+q+' ثانية';}
+    var m=Math.round(v/60);
+    if(m<=1){return ' · باقي حوالي دقيقة';}
+    return ' · باقي حوالي '+m+' دقايق';
+  }
+  function tick(){
+    var st=null;
+    try{st=JSON.parse(Android.sufiPackStatus());}catch(e){st=null;}
+    if(!st){return;}
+    var s=String(st.state||'');
+    var note=String(st.note||'');
+    if(note&&note!==lastNote){
+      lastNote=note;el().textContent=note;
+      try{Android.sufiPackNoteSeen();}catch(e){}
+      holdUntil=Date.now()+7000;
+      if(s==='ready'){last='ready';}
+      return;
+    }
+    if(Date.now()<holdUntil){return;}
+    if(s==='ready'){
+      if(last&&last!=='ready'){var d=el();d.textContent='الكتب جاهزة ✅';setTimeout(hide,4000);}
+      else{hide();}
+      if(timer){clearInterval(timer);timer=null;}
+      last='ready';return;
+    }
+    if(s==='downloading'){
+      var p=Number(st.pct)||0;
+      el().textContent=(st.phase==='verify'?'بتأكد من الكتب… ':(st.phase==='unpack'?'بنجهّز كتبك… ':'بنزّل كتبك… '))+p+'٪'+nvEta(st.eta);
+    }else if(s==='partial'||s==='failed'){
+      if(s==='partial'&&!st.msg){el().textContent='بنزّل كتبك… '+(Number(st.pct)||0)+'٪';}
+      else{el().textContent=(st.msg?String(st.msg)+' ':'')+'دوس هنا للمحاولة تاني.';}
+    }else if(s==='absent'){
+      el().textContent='بنفتح كتبك…';
+    }
+    last=s;
+  }
+  tick();
+  timer=setInterval(tick,1500);
+}
+nvPackLine();
 
 function addMsg(cls,text){
   var w0=document.getElementById('welcome');if(w0){w0.remove();}

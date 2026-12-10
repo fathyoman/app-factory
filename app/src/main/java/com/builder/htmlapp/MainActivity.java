@@ -398,6 +398,18 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return false; }
                 return com.builder.htmlapp.sufi.SufiStore.ready(MainActivity.this);
             }
+            @JavascriptInterface public String sufiPackStatus() {
+                if (!isTrustedCaller()) { return "{\"state\":\"absent\",\"pct\":0,\"msg\":\"\"}"; }
+                return com.builder.htmlapp.sufi.SufiPackInstaller.statusJson(MainActivity.this);
+            }
+            @JavascriptInterface public void sufiPackRetry() {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.sufi.SufiPackInstaller.retryNow(MainActivity.this);
+            }
+            @JavascriptInterface public void sufiPackNoteSeen() {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.sufi.SufiPackInstaller.clearNote(MainActivity.this);
+            }
             @JavascriptInterface public int appVersion() {
                 if (!isTrustedCaller()) { return 0; }
                 try {

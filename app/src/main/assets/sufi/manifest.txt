@@ -1,0 +1,21 @@
+# nova-sufi-manifest 1
+# بيان حزمة كتب نوفا. سطر لكل مفتاح: "key value"، وأول مسافة هي الفاصل.
+# التطبيق مثبّت في الكود بصمة هذا الملف نفسه (SufiPack.MANIFEST_SHA256)، فكل رقم هنا موثوق
+# بمجرد إن البصمة تطابقت. أي تعديل في الملف لازم يتصحبه تحديث البصمة في نفس البناء.
+#
+# الحقول الإلزامية: format seq db bytes sha256 books passages schema normalizer stemmer tokenizer min_native built
+# حقول التنزيل (اختيارية كلها مع بعض): url gz_bytes gz_sha256
+# من غير حقول التنزيل، معناها إن الفهرس جوّه الـAPK وبيتفك أول مرة.
+format 1
+seq 20261210030247
+db sufi_corpus.db
+bytes 121659392
+sha256 587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9
+books 19
+passages 20568
+schema 2
+normalizer ar-norm-1
+stemmer light10-simplified
+tokenizer unicode61 remove_diacritics 2
+min_native 1
+built 2026-12-10T03:02:47+0200

@@ -31,9 +31,13 @@ class SufiSetupActivity : Activity() {
         }
         root.addView(TextView(this).apply { text = "فهرس كتب التصوف"; textSize = 22f })
         root.addView(TextView(this).apply {
-            text = "${SufiPack.BOOKS} كتاب، ${SufiPack.PASSAGES} مقطع. الفهرس جاي مع التطبيق نفسه " +
-                "وبيتفك ويتأكد لوحده أول مرة، ومش محتاج تنزيل ولا توكن. لو حصلت مشكلة تقدر تختار " +
-                "${SufiPack.FILE} أو النسخة المضغوطة .gz من هنا."
+            val m = SufiPack.manifest(this@SufiSetupActivity)
+            val books = m?.books ?: 0
+            val passages = m?.passages ?: 0
+            val mb = if (m != null) SufiPackInstaller.megabytes(m.bytes) else 0L
+            text = "$books كتاب، $passages مقطع. الفهرس بينزل مرة واحدة أول تشغيل (حوالي $mb ميجا) " +
+                "وبيكمّل لو التنزيل وقف، وبيتأكد لوحده بعد كده. لو حصلت مشكلة تقدر تختار ملف الفهرس " +
+                "بنفسك من هنا."
             setPadding(0, pad / 2, 0, pad / 2)
         })
         status = TextView(this).apply {
@@ -46,7 +50,14 @@ class SufiSetupActivity : Activity() {
             setOnClickListener { pick() }
         })
         root.addView(Button(this).apply {
-            text = "اتأكد تاني"
+            text = "نزّل أو كمّل الكتب"
+            setOnClickListener {
+                SufiPackInstaller.ensureInBackground(this@SufiSetupActivity)
+                render()
+            }
+        })
+        root.addView(Button(this).apply {
+            text = "حدّث الحالة"
             setOnClickListener { render() }
         })
         root.addView(TextView(this).apply {
@@ -91,9 +102,10 @@ class SufiSetupActivity : Activity() {
     }
 
     private fun describe(i: SufiPackInstall): String = buildString {
+        val m = SufiPack.manifest(this@SufiSetupActivity)
         appendLine("الحالة: ${i.state}")
         appendLine("المسار: ${SufiPackInstaller.target(this@SufiSetupActivity).absolutePath}")
-        appendLine("المتوقع: ${SufiPack.BYTES} بايت")
+        if (m != null) appendLine("المتوقع: ${m.bytes} بايت (${m.books} كتاب، ${m.passages} مقطع)")
         appendLine("الموجود: ${i.finalBytes} بايت")
         if (i.partialBytes > 0) appendLine("نازل جزء: ${i.partialBytes} بايت (${i.percent}٪)")
         if (i.reason.isNotBlank()) appendLine("السبب: ${i.reason}")
