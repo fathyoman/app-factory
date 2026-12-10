@@ -2635,7 +2635,9 @@ function speakReply(text){
   try{window.vsNotice&&vsNotice();}catch(e){}
   var gtOff=(window.GT&&GT.until&&Date.now()<GT.until);
   if(gtOff&&vpk().indexOf('gm:')===0){if(!GT.noted){GT.noted=true;addStep('صوت Gemini خلص حده المجاني النهارده، هستخدم الصوت الاحتياطي لحد ما يرجع.');}try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}}
-  if(!gtOff&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(localStorage.getItem('aiGeminiVoice')||'Achernar')+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';Android.speak(text);}});return;}
+  /* Offline there is no Gemini voice to reach: the call would be refused on every spoken reply and
+     logged as such. Speak with the voice that is on the phone instead. */
+  if(!gtOff&&!OFF.on&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(localStorage.getItem('aiGeminiVoice')||'Achernar')+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';Android.speak(text);}});return;}
   if(naturalOn&&Android.speakNatural){window.__eng='الصوت الناعم (جوجل على الموبايل)';Android.speakNatural(text);return;}
   if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';Android.speak(text);}
 }
