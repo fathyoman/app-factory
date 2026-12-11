@@ -1,5 +1,6 @@
 package com.builder.htmlapp.access
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -130,5 +131,49 @@ class BridgeGuardTest {
             "NovaTelegram's default gate is not DENY",
             Regex("TrustedCaller\\s+trusted\\s*=\\s*TrustedCaller\\.DENY").containsMatchIn(tg)
         )
+    }
+
+    /**
+     * The gate must ask one question: is this our own page?
+     *
+     * The 10 December shape was `isLocalPage() && (allowRemote || !remoteContentSeen)`. One image from
+     * the internet set remoteContentSeen, every bridge went dark with it, and nothing on the screen
+     * said why: the assistant was closed by a picture. 8d7b327 blocked remote content instead and made
+     * the gate ask about the page alone. This test is what stops the old condition from being written
+     * back, and it keeps the flag itself from returning.
+     */
+    @Test
+    fun theGateAsksAboutThePageAndNothingElse() {
+        val text = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/MainActivity.java").readText()
+        val at = text.indexOf("private boolean isTrustedCaller()")
+        assertTrue("isTrustedCaller is gone - update this test with it", at >= 0)
+        val body = blockFrom(text, at)
+        assertFalse(
+            "isTrustedCaller must not read allowRemote: a page allowed to load remote content is still not trusted",
+            body.contains("allowRemote")
+        )
+        assertFalse(
+            "isTrustedCaller must not read remoteContentSeen: one remote request must never close the bridges",
+            body.contains("remoteContentSeen")
+        )
+        assertFalse(
+            "remoteContentSeen must not exist at all: a flag nobody reads is how the old condition comes back",
+            text.contains("remoteContentSeen")
+        )
+    }
+
+    /** The method that starts at [from]: from its opening brace to the brace that closes it. */
+    private fun blockFrom(text: String, from: Int): String {
+        val open = text.indexOf('{', from)
+        if (open < 0) return ""
+        var depth = 0
+        for (i in open until text.length) {
+            if (text[i] == '{') depth++
+            if (text[i] == '}') {
+                depth--
+                if (depth == 0) return text.substring(open, i + 1)
+            }
+        }
+        return text.substring(open)
     }
 }
