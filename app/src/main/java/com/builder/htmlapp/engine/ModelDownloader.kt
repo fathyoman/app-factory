@@ -45,6 +45,9 @@ object ModelDownloader {
         maxRetries: Int = 6,
         backoffMs: (Int) -> Long = { attempt -> (400L * attempt).coerceAtMost(3_000L) },
         verify: (File) -> Boolean = { LlamaModel.verify(it, size, sha256) },
+        /* The write itself, injected for the same reason as the opener: a write that dies halfway
+           (no space left) has to be producible in a test without filling a disk. */
+        out: (File, Boolean) -> java.io.OutputStream = { f, append -> java.io.FileOutputStream(f, append) },
         /* Free space demanded before the first byte. The caller owns this because it owns the file:
            the downloader writes one .part, verifies it, then renames, so the peak is one copy plus a
            margin - not the old size + 20 percent. */
@@ -55,7 +58,7 @@ object ModelDownloader {
             ?: return Result.Refused("فيه تنزيل شغال بالفعل. استنى لما يخلص.")
         return try {
             downloadLocked(confirmed, dest, open, freeBytes, url, size, sha256, onProgress,
-                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify, needDiskBytes)
+                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify, out, needDiskBytes)
         } finally {
             held.close()
         }
@@ -76,21 +79,39 @@ object ModelDownloader {
         maxRetries: Int,
         backoffMs: (Int) -> Long,
         verify: (File) -> Boolean,
+        out: (File, Boolean) -> java.io.OutputStream,
         needDiskBytes: Long,
     ): Result {
         if (!confirmed) return Result.Refused("محتاج موافقتك بالضغط على تنزيل")
         if (!url.startsWith("https://" + LlamaSource.HOST + "/")) return Result.Refused("المصدر مش مسموح")
         try {
-            if (freeBytes() < needDiskBytes) return Result.Refused("مساحة التخزين مش كفاية")
             if (verify(dest)) return Result.Done
         } catch (e: Exception) {
             return Result.Failed("فشل فحص الجهاز قبل التنزيل")
         }
         val part = File(dest.absolutePath + ".part")
+        /* A part that is already the pinned size is not a resume point: it is either the answer or
+           garbage. Resuming at its end asked the server for bytes that are not there, the check then
+           failed, the part stayed, and every later tap repeated the same failure for ever. Decided
+           here, before the free-space probe: promoting it needs no space and no network. */
+        if (part.isFile && part.length() == size) {
+            val whole = try { verify(part) } catch (e: Exception) { false }
+            if (whole) return install(part, dest)
+            part.delete()
+            return Result.Failed(
+                "الملف اللي نزل قبل كده طلعت بصمته غلط، فاتمسح. محتاج يبدأ من الأول، فدوس تنزيل تاني. " +
+                    "الموديل الشغال زي ما هو، ومفيش حاجة اتنزّلت تاني من غير ما تدوس."
+            )
+        }
+        try {
+            if (freeBytes() < needDiskBytes) return Result.Refused("مساحة التخزين مش كفاية")
+        } catch (e: Exception) {
+            return Result.Failed("فشل فحص الجهاز قبل التنزيل")
+        }
         var total = if (resumeFrom > 0L && part.isFile && part.length() == resumeFrom) resumeFrom else 0L
         // A part past the pinned size is not a resume point, it is garbage: truncate it and start over
         // instead of asking the server for bytes that are not there.
-        if (total > size) {
+        if (total >= size) {
             part.delete()
             total = 0L
         }
@@ -109,15 +130,19 @@ object ModelDownloader {
                     val stream = if (total > 0L && openAt != null) openAt.invoke(url, total) else open(url)
                     stream.use { input ->
                         phase = PHASE_READ
-                        java.io.FileOutputStream(part, total > 0L).use { out ->
+                        out.invoke(part, total > 0L).use { sink ->
                             val buf = ByteArray(1 shl 16)
                             while (true) {
                                 if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
                                 val n = input.read(buf)
                                 if (n < 0) break
+                                /* Written first, counted after: a write that dies halfway used to leave
+                                   the counter ahead of the file, and the retry then appended at the end
+                                   of a shorter file, asking the server for a later offset. The bytes in
+                                   the middle were lost and every later tap resumed from a hole. */
+                                sink.write(buf, 0, n)
                                 total += n
                                 if (total > size) { part.delete(); return Result.Failed("الملف أكبر من المتوقع") }
-                                out.write(buf, 0, n)
                                 onProgress(total)
                             }
                         }
@@ -131,6 +156,10 @@ object ModelDownloader {
                     if (openAt == null || attempt > maxRetries) return Result.Failed("السيرفر مش بيدعم استكمال التنزيل")
                 } catch (e: Exception) {
                     if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
+                    /* The bytes on the disk are the only resume point. A write that died halfway
+                       leaves fewer bytes than the counter counted, and asking the server for a later
+                       offset would append past the gap and lose the middle of the file. */
+                    total = if (part.isFile) part.length() else 0L
                     if (openAt == null) {
                         part.delete()
                         return Result.Failed(
@@ -150,30 +179,49 @@ object ModelDownloader {
             }
             // Checked while it is still the part file, so a file that fails never replaces the good one
             // that is already installed. The checkers look at the bytes and the pin, never the name.
-            /* A failed check must not throw the bytes away: they are the expensive part, and the next
-               tap resumes from them instead of spending his data again. */
             if (!verify(part)) {
-                return Result.Failed("التحقق فشل (حجم أو sha256). الملف اتحفظ زي ما هو، فمش هينزل تاني من الأول.")
-            }
-            /* The working model is only replaced once the new file is actually in place. */
-            val old = File(dest.absolutePath + ".old")
-            val hadOld = dest.isFile
-            if (hadOld) {
-                old.delete()
-                if (!dest.renameTo(old)) {
-                    return Result.Failed("مقدرتش أزح الملف القديم، والملف الجديد محفوظ زي ما هو.")
+                /* Two different failures, two different answers. A file that reached the pinned size
+                   and still fails the check is garbage: keeping it is what made every later tap fail
+                   the same way. A short file is a dropped connection, and its bytes are the expensive
+                   part, so it stays and the next tap resumes from it. */
+                val got = part.length()
+                if (got >= size) {
+                    part.delete()
+                    return Result.Failed(
+                        "التحقق فشل (حجم أو sha256). الملف اتمسح، ومحتاج يبدأ من الأول. الموديل الشغال زي ما هو."
+                    )
                 }
+                return Result.Failed(
+                    "التنزيل وقف عند " + got + " من " + size + " بايت. الجزء اللي نزل اتحفظ، ودوس تاني يكمّل."
+                )
             }
-            if (!part.renameTo(dest)) {
-                if (hadOld) old.renameTo(dest)
-                return Result.Failed("مقدرتش أحط الملف الجديد مكانه. القديم رجع زي ما كان، والجديد محفوظ زي ما هو.")
-            }
-            if (hadOld) old.delete()
-            return Result.Done
+            return install(part, dest)
         } catch (e: Exception) {
             part.delete()
             return Result.Failed(describe(e))
         }
+    }
+
+    /**
+     * Puts a verified part in place. The working model is only replaced once the new file is actually
+     * there, and a move that cannot land leaves both the old model and the new bytes where they were,
+     * so the next tap can try the move again without spending a byte of network.
+     */
+    private fun install(part: File, dest: File): Result {
+        val old = File(dest.absolutePath + ".old")
+        val hadOld = dest.isFile
+        if (hadOld) {
+            old.delete()
+            if (!dest.renameTo(old)) {
+                return Result.Failed("مقدرتش أزح الملف القديم، والملف الجديد محفوظ زي ما هو.")
+            }
+        }
+        if (!part.renameTo(dest)) {
+            if (hadOld) old.renameTo(dest)
+            return Result.Failed("مقدرتش أحط الملف الجديد مكانه. القديم رجع زي ما كان، والجديد محفوظ زي ما هو.")
+        }
+        if (hadOld) old.delete()
+        return Result.Done
     }
 
     /**
