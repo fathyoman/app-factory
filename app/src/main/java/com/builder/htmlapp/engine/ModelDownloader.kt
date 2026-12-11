@@ -95,6 +95,9 @@ object ModelDownloader {
             total = 0L
         }
         var attempt = 0
+        /* Where the last attempt died. "The download stopped" is not actionable; "it died reading the
+           body" and "it died opening the connection" are two different problems. */
+        var phase = PHASE_OPEN
         try {
             dest.absoluteFile.parentFile?.mkdirs()
             while (true) {
@@ -102,8 +105,10 @@ object ModelDownloader {
                 // end of the file is answered 416, and the old code did that seven times per tap.
                 if (total >= size) break
                 try {
+                    phase = PHASE_OPEN
                     val stream = if (total > 0L && openAt != null) openAt.invoke(url, total) else open(url)
                     stream.use { input ->
+                        phase = PHASE_READ
                         java.io.FileOutputStream(part, total > 0L).use { out ->
                             val buf = ByteArray(1 shl 16)
                             while (true) {
@@ -126,12 +131,18 @@ object ModelDownloader {
                     if (openAt == null || attempt > maxRetries) return Result.Failed("السيرفر مش بيدعم استكمال التنزيل")
                 } catch (e: Exception) {
                     if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
-                    if (openAt == null) { part.delete(); return Result.Failed(describe(e)) }
+                    if (openAt == null) {
+                        part.delete()
+                        return Result.Failed(
+                            "التنزيل وقف عند " + total + " بايت، وآخر محاولة وقعت في " + phase + ": " + describe(e)
+                        )
+                    }
                     attempt++
                     if (attempt > maxRetries) {
                         // الجزء اللي نزل بيتساب على الديسك، فأول ما يدوس تاني بيكمّل منه.
                         return Result.Failed(
-                            "التنزيل وقف عند " + total + " بايت بعد " + attempt + " محاولات: " + describe(e)
+                            "التنزيل وقف عند " + total + " بايت بعد " + attempt + " محاولات، " +
+                                "وآخر محاولة وقعت في " + phase + ": " + describe(e)
                         )
                     }
                     try { Thread.sleep(backoffMs(attempt)) } catch (_: InterruptedException) {}
@@ -168,8 +179,19 @@ object ModelDownloader {
     /**
      * The failure as the screen will show it. "IOException" alone names nothing, which is exactly how a
      * download can die six times without anyone learning why.
+     *
+     * The class name is the full one, because the platform's socket layer throws several different
+     * IOExceptions and only the package says which. When the exception arrived with no message at all,
+     * the line says so instead of leaving a bare class name; the first cause, when there is one, is
+     * carried too, because the wrapping exception is often the least informative half.
      */
     fun describe(e: Throwable): String {
+        val head = one(e)
+        val cause = e.cause
+        return if (cause == null || cause === e) head else head + " (السبب: " + one(cause) + ")"
+    }
+
+    private fun one(e: Throwable): String {
         val msg = e.message?.trim().orEmpty()
         // An HTTP status is the one thing the server actually told us, so it is said in plain Arabic
         // with the code kept beside it. Everything else keeps its class and message.
@@ -186,8 +208,13 @@ object ModelDownloader {
             }
             return why + " (HTTP " + code + ")"
         }
-        return if (msg.isEmpty()) e.javaClass.simpleName else e.javaClass.simpleName + ": " + msg
+        val cls = e.javaClass.name
+        return if (msg.isEmpty()) cls + " " + NO_MESSAGE else cls + ": " + msg
     }
+
+    private const val PHASE_OPEN = "الفتح"
+    private const val PHASE_READ = "القراءة"
+    private const val NO_MESSAGE = "من غير رسالة"
 
     /** True only when the model file passes the pinned size and hash. Use before loading. */
     fun readyToLoad(dest: File): Boolean = LlamaModel.verify(dest)
