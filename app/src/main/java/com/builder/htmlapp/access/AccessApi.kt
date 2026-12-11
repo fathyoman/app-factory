@@ -53,6 +53,10 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     init {
         // The broker is the only door above the transport; it is told which app it works for once.
         Broker.attach(activity.applicationContext)
+        // Shizuku first, the wireless-debugging bridge underneath it. The router picks per call, so a
+        // phone without Shizuku (or without the grant) keeps working on the bridge with no wait and no
+        // command left undone.
+        Broker.use(Doors)
     }
 
     private class Job {
@@ -109,11 +113,25 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
             out.put("why", Access.lastWhy)
             out.put("notif", PairingCodeWatcher.isEnabled(app))
             out.put("notifAllowed", PairingNotify.allowed(app))
+            // Which door runs the commands right now, why, and what to do about it when it is the bridge.
+            try { out.put("door", Doors.status()) } catch (_: Throwable) {}
         } catch (t: Throwable) {
             try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
         }
         return out.toString()
     }
+
+    /**
+     * Asks for the Shizuku grant. Nova has no Shizuku provider, so the in-app request usually cannot
+     * be made; the answer is then the sentence that tells the owner to open the Shizuku app and grant
+     * Nova there, instead of a request that quietly does nothing.
+     */
+    @JavascriptInterface
+    fun shizukuPermission(): String = if (trusted.ok()) Doors.requestPermission() else ""
+
+    /** The door line on its own, for a screen that only wants that. */
+    @JavascriptInterface
+    fun doorJson(): String = if (trusted.ok()) Doors.status().toString() else ""
 
     /** Opens the wireless-debugging screen, which is where the pairing code appears. */
     @JavascriptInterface
