@@ -15,6 +15,19 @@ interface LlamaEngine {
      * nothing to free keep this as it is.
      */
     fun close() {}
+
+    /**
+     * Whether this engine runs a real sampling chain. The JNI engine does; an engine without a
+     * sampler says so instead of accepting parameters it cannot honour.
+     */
+    fun honoursSampling(): Boolean = false
+
+    /**
+     * Generates with a sampling chain. Only call it when [honoursSampling] is true; an engine that
+     * cannot honour the parameters throws instead of quietly returning a greedy reply.
+     */
+    fun generate(prompt: String, maxTokens: Int, sampling: SamplingParams): String =
+        throw UnsupportedOperationException("this engine has no sampling chain")
 }
 
 /**
