@@ -35,7 +35,7 @@ class LlamaInferTestReceiver : BroadcastReceiver() {
                 var out: String? = null
                 for (i in 1..2) {
                     val t1 = SystemClock.elapsedRealtime()
-                    val bytes = LlamaNative.nativeGenerate(handle, prompt, 32)
+                    val bytes = LlamaNative.generate(handle, prompt, 32, com.builder.htmlapp.engine.SamplingParams.GREEDY)
                     val genMs = SystemClock.elapsedRealtime() - t1
                     out = if (bytes == null) null else String(bytes, Charsets.UTF_8)
                     Log.i(TAG, "LLAMA_TEST_GEN${i}_MS=$genMs max_tokens=32 out_bytes=" + (bytes?.size ?: -1))
