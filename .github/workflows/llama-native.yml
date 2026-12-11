@@ -39,7 +39,8 @@ jobs:
           sha256sum "$SO" | tee -a "$GITHUB_STEP_SUMMARY"
           git config user.name "nova-agent"
           git config user.email "nova-agent@local"
-          git add "$SO"
+          # jniLibs is gitignored; the shipped library is force-added, as it was originally.
+          git add -f "$SO"
           if git diff --cached --quiet; then echo "library unchanged, nothing to commit"; exit 0; fi
           git commit -m "Update libnova_llama.so from llama.cpp 616c931e"
           git push origin HEAD:main
