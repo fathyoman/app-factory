@@ -10,7 +10,7 @@ on:
       - '.github/workflows/llama-native.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -26,3 +26,20 @@ jobs:
           { echo "### llama native build"; echo '```'; tail -40 build.log; echo '```'; echo "exit $rc"; } >> "$GITHUB_STEP_SUMMARY"
           ls -l app/src/main/jniLibs/*/libnova_llama.so >> "$GITHUB_STEP_SUMMARY" 2>&1
           exit $rc
+      # The release workflow (build-native.yml) ships the prebuilt library from
+      # app/src/main/jniLibs, so a rebuild that is not committed changes nothing in the APK.
+      # This step puts the freshly built arm64 library on main. Only on a main run: a push to
+      # integrator/llama must never write that branch's tree onto main.
+      - name: Commit the rebuilt arm64 library to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -e
+          SO=app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+          test -f "$SO"
+          sha256sum "$SO" | tee -a "$GITHUB_STEP_SUMMARY"
+          git config user.name "nova-agent"
+          git config user.email "nova-agent@local"
+          git add "$SO"
+          if git diff --cached --quiet; then echo "library unchanged, nothing to commit"; exit 0; fi
+          git commit -m "Update libnova_llama.so from llama.cpp 616c931e"
+          git push origin HEAD:main
