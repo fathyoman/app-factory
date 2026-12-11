@@ -4,8 +4,8 @@ Committed binary, because the release workflow (`build-native.yml`) does not bui
 and the workflow scope is not ours to change. The APK picks it up from this folder with no CI step.
 
 - file: `arm64-v8a/libnova_llama.so`
-- bytes: 5,082,024 (stripped with `llvm-strip --strip-unneeded`)
-- sha256: `7be909ea444d6e26222cfb89e0fd385c378ed7361883c6c9f111a941b1a0fc35`
+- bytes: 5,084,648 (stripped with `llvm-strip --strip-unneeded`)
+- sha256: `b1c1bf8e312641e1e83f766f2036d1d69adad9ebdb1a71d4ba34701cd95035a5`
 - llama.cpp pin: `616c931e4b6ea7dc8d3f59e2e056d056ffcbd8af`
 - NDK: r27c (`android-ndk-r27c`), toolchain `build/cmake/android.toolchain.cmake`
 - ABI: arm64-v8a only, `ANDROID_PLATFORM=android-24`, `CMAKE_BUILD_TYPE=Release`
