@@ -33,7 +33,14 @@ data class GgufPin(
     val sha256: String,
     /** Free RAM this tier needs at inference, as decided for the phone class it targets. */
     val needFreeRamBytes: Long,
-    /** Free storage demanded before the download starts, stated on the button before it begins. */
+    /**
+     * Free storage demanded before the download starts, stated on the button before it begins.
+     *
+     * Never below the file plus 20 percent, which is the margin ModelDownloader states for its own
+     * default: the download writes one .part, verifies it and renames it, and a re-download over a bad
+     * copy holds the .part and the old file at once. A number under that margin makes the button say
+     * there is room when the write will run out of it.
+     */
     val needFreeDiskBytes: Long
 ) {
     fun url(): String = "https://${BrainPins.HOST}/$repo/resolve/$revision/$file"
@@ -89,7 +96,7 @@ object BrainPins {
         bytes = 396_705_472L,
         sha256 = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
         needFreeRamBytes = 900_000_000L,
-        needFreeDiskBytes = 650_000_000L
+        needFreeDiskBytes = 700_000_000L
     )
 
     /** متوسط: the model the build already carried. */
@@ -103,7 +110,7 @@ object BrainPins {
         bytes = 1_107_409_472L,
         sha256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
         needFreeRamBytes = 2_200_000_000L,
-        needFreeDiskBytes = 1_360_000_000L
+        needFreeDiskBytes = 1_800_000_000L
     )
 
     /**
@@ -127,7 +134,7 @@ object BrainPins {
         bytes = 2_497_281_120L,
         sha256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
         needFreeRamBytes = 6_000_000_000L,
-        needFreeDiskBytes = 2_750_000_000L
+        needFreeDiskBytes = 5_000_000_000L
     )
 
     /** Strongest first, so the first fit is the best the phone can carry. */
