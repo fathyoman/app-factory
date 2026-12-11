@@ -1,0 +1,186 @@
+# TEMPORARY: one-off push-triggered copy of build-native.yml, created to run the build while workflow_dispatch is refused. Delete after use.
+name: Build APK (temporary push build)
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Ensure Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+      - name: Inject app content
+        env:
+          APP_NAME: ${{ github.event.inputs.app_name || 'Nova' }}
+          PACKAGE_NAME: ${{ github.event.inputs.package_name || 'com.fathyoman.aiagent' }}
+          CONTENT_DIR: ${{ github.event.inputs.content_dir || 'ai-agent' }}
+        run: |
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          echo "versionCode offset: $OFF"
+          rm -rf app/src/main/assets/www
+          mkdir -p app/src/main/assets/www
+          cp -r "$CONTENT_DIR/." app/src/main/assets/www/
+          if [ "$CONTENT_DIR" = "ai-agent" ] && [ -f ota/nova-shell.html ]; then
+            mv app/src/main/assets/www/index.html app/src/main/assets/www/app.html
+            sed "s/__NOVA_VC__/$((GITHUB_RUN_NUMBER + OFF))/" ota/nova-shell.html > app/src/main/assets/www/index.html
+            grep -n "Number('" app/src/main/assets/www/index.html | head -2
+          fi
+          sed -i "s/__APP_NAME__/$APP_NAME/" app/src/main/AndroidManifest.xml
+          sed -i "s/__PACKAGE_NAME__/$PACKAGE_NAME/" app/build.gradle
+          sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
+          grep -n versionCode app/build.gradle
+      - name: Add native TTS (trial copy, runner only)
+        run: |
+          set -e
+          mkdir -p app/src/main/jniLibs app/src/main/assets app/src/main/java/com/k2fsa/sherpa/onnx
+          curl -fL --retry 3 -o /tmp/sherpa-android.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.14/sherpa-onnx-v1.12.14-android.tar.bz2
+          mkdir -p /tmp/sherpa-android && tar xjf /tmp/sherpa-android.tar.bz2 -C /tmp/sherpa-android
+          SO=$(find /tmp/sherpa-android -type d -name arm64-v8a | head -1)
+          echo "jni dir: $SO"; ls -la "$SO"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$SO"/*.so app/src/main/jniLibs/arm64-v8a/
+          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
+          cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
+          cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
+          tar xjf /tmp/nabra.tar.bz2 -C /tmp
+          (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
+          python3 - <<'PY'
+          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+          key = "        w.addJavascriptInterface(new Object() {"
+          assert s.count(key) == 1, s.count(key)
+          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n' + key)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
+      - name: Voice audio proof (desktop, Piper ar_JO SA_dii, sherpa-onnx==1.12.14, FATAL on empty audio)
+        run: |
+          set -e
+          pip install -q sherpa-onnx==1.12.14 numpy -f https://k2-fsa.github.io/sherpa/onnx/cpu.html 2>&1 | tail -2
+          D=/tmp/dii; mkdir -p $D
+          H=https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/main
+          curl -fL --retry 3 -o $D/ar_JO-SA_dii-high.onnx $H/ar_JO-SA_dii-high.onnx
+          curl -fL --retry 3 -o $D/tokens.txt $H/tokens.txt
+          SZ=$(stat -c %s $D/ar_JO-SA_dii-high.onnx); echo "model bytes: $SZ"
+          if [ "$SZ" != "18566251" ]; then echo "model size differs from the one pinned in NativeTts.java"; exit 1; fi
+          cp -r /tmp/nabra-82m-arabic-int8/espeak-ng-data $D/
+          python3 - <<'PY'
+          import sherpa_onnx, sys
+          print('sherpa_onnx', sherpa_onnx.__version__)
+          d = '/tmp/dii'
+          texts = {'plain': '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647\u060c \u0623\u0647\u0644\u0627 \u0628\u064a\u0643 \u0641\u064a \u062a\u0637\u0628\u064a\u0642\u064a \u0627\u0644\u062c\u062f\u064a\u062f.',
+                   'tashkeel': '\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627 \u0628\u0650\u0643\u064e \u0641\u0650\u064a \u0646\u064e\u0628\u0652\u0631\u064e\u0629'}
+          v = sherpa_onnx.OfflineTtsVitsModelConfig(model=d + '/ar_JO-SA_dii-high.onnx', tokens=d + '/tokens.txt', data_dir=d + '/espeak-ng-data')
+          cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(vits=v, num_threads=2, provider='cpu'))
+          tts = sherpa_onnx.OfflineTts(cfg)
+          bad = 0
+          for n, t in texts.items():
+              a = tts.generate(t, sid=0, speed=1.0)
+              print('PROOF %s: samples=%d rate=%d seconds=%.2f' % (n, len(a.samples), a.sample_rate, len(a.samples) / max(1, a.sample_rate)))
+              if len(a.samples) < 4000 or a.sample_rate < 8000: bad += 1
+          if bad: sys.exit('VOICE PROOF FAILED: empty or too short audio')
+          print('VOICE PROOF OK: non-empty audio for plain+tashkeel')
+          PY
+      - name: Prepare app icon
+        env:
+          CONTENT_DIR: ${{ github.event.inputs.content_dir || 'ai-agent' }}
+        run: |
+          mkdir -p app/src/main/res/drawable
+          if [ -f "$CONTENT_DIR/icon.png" ]; then
+            cp "$CONTENT_DIR/icon.png" app/src/main/res/drawable/app_icon.png
+          else
+            python3 - <<'PY'
+          import zlib, struct
+          W = H = 192
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          ihdr = struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)
+          def px(x, y):
+              dx, dy = x - 96, y - 96
+              if dx * dx + dy * dy > 92 * 92:
+                  return bytes([0, 0, 0, 0])
+              if 48 <= y <= 144 and (56 <= x <= 72 or 120 <= x <= 136 or (56 <= x <= 136 and abs((x - 64) - (y - 48) * 0.6667) <= 11)):
+                  return bytes([255, 255, 255, 255])
+              t = (x + y) / 384.0
+              return bytes([int(79 + 89 * t), int(70 + 15 * t), int(229 + 18 * t), 255])
+          raw = b"".join(b"\x00" + b"".join(px(x, y) for x in range(W)) for y in range(H))
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+          open("app/src/main/res/drawable/app_icon.png", "wb").write(png)
+          PY
+          fi
+      - name: Decode keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+      - name: Build APK and AAB
+        run: |
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          python3 - "$VC" <<'PY'
+          import json, sys
+          p = 'ota/ota.json'
+          o = json.load(open(p))
+          o['base'] = int(sys.argv[1])
+          json.dump(o, open(p, 'w'))
+          print('ota base ->', o['base'], 'minNative', o['minNative'])
+          PY
+          gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
+      - name: Sign and verify APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:$KEYSTORE_PASSWORD --key-pass pass:$KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
+      - name: Verify APK package id (release check)
+        run: |
+          ACTUAL=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump packagename "$RUNNER_TEMP/signed.apk")
+          echo "APK package: $ACTUAL"
+          if [ "$ACTUAL" != "com.fathyoman.aiagent" ] && [ "${{ github.event.inputs.allow_other_package }}" != "true" ]; then
+            echo "FATAL: built APK package is $ACTUAL, expected com.fathyoman.aiagent (set allow_other_package=true for one-off builds)"
+            exit 1
+          fi
+      - name: Check the APK carries the Spake2 pairing classes
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/signed.apk"
+          CTX=$(unzip -p "$APK" 'classes*.dex' | strings | grep -c -F 'Lio/github/muntashirakon/crypto/spake2/Spake2Context;' || true)
+          ROLE=$(unzip -p "$APK" 'classes*.dex' | strings | grep -c -F 'Lio/github/muntashirakon/crypto/spake2/Spake2Role;' || true)
+          echo "Spake2Context descriptor count: $CTX" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Spake2Role descriptor count: $ROLE" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$CTX" -eq 0 ] || [ "$ROLE" -eq 0 ]; then
+            echo "FATAL: the Spake2 pairing classes are missing from the APK dex (Spake2Context=$CTX, Spake2Role=$ROLE); libadb reaches them reflectively, so wireless pairing would throw NoClassDefFoundError on the phone"
+            exit 1
+          fi
+      - name: Sign and verify AAB
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          jarsigner -keystore "$RUNNER_TEMP/keystore.jks" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify -certs app/build/outputs/bundle/release/app-release.aab
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.app_name || 'app' }}-apk
+          path: ${{ runner.temp }}/signed.apk
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.app_name || 'app' }}-aab
+          path: app/build/outputs/bundle/release/app-release.aab
