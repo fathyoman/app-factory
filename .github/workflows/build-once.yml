@@ -33,12 +33,12 @@ jobs:
           cp -r "$CONTENT_DIR/." app/src/main/assets/www/
           if [ "$CONTENT_DIR" = "ai-agent" ] && [ -f ota/nova-shell.html ]; then
             mv app/src/main/assets/www/index.html app/src/main/assets/www/app.html
-            sed "s/__NOVA_VC__/$((GITHUB_RUN_NUMBER + OFF))/" ota/nova-shell.html > app/src/main/assets/www/index.html
+            sed "s/__NOVA_VC__/$((1185))/" ota/nova-shell.html > app/src/main/assets/www/index.html
             grep -n "Number('" app/src/main/assets/www/index.html | head -2
           fi
           sed -i "s/__APP_NAME__/$APP_NAME/" app/src/main/AndroidManifest.xml
           sed -i "s/__PACKAGE_NAME__/$PACKAGE_NAME/" app/build.gradle
-          sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
+          sed -i "s/versionCode 1/versionCode $((1185))/" app/build.gradle
           grep -n versionCode app/build.gradle
       - name: Add native TTS (trial copy, runner only)
         run: |
@@ -126,7 +126,7 @@ jobs:
       - name: Build APK and AAB
         run: |
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          VC=$((GITHUB_RUN_NUMBER + OFF))
+          VC=$((1185))
           python3 - "$VC" <<'PY'
           import json, sys
           p = 'ota/ota.json'
