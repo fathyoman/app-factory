@@ -1286,6 +1286,41 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return ""; }
                 try { return NovaMemory.promptContext(MainActivity.this); } catch (Exception e) { return ""; }
             }
+            /** الفهرس المضغوط للمهارات (معرّف، اسم، «امتى»، تصنيف، قديمة؟) — نص المهارة مش هنا. */
+            @JavascriptInterface public String skillIndex() {
+                if (!isTrustedCaller()) { return "{\"count\":0,\"rows\":[]}"; }
+                try { return skills().indexJson(); } catch (Throwable t) { return "{\"count\":0,\"rows\":[]}"; }
+            }
+            /**
+             * مهارة واحدة للطلب ده، أو لا حاجة. الموديل مابيشوفش الفهرس أبداً: الترشيح بيحصل هنا
+             * على الجهاز، واللي بيرجع للصفحة إما بلوك مهارة واحدة (≤1200 حرف) أو {"none":true}.
+             * [allowed] معرّفات المهارات اللي فتحي سايبها شغالة، مفصولة بفاصلة؛ فاضي = كلهم مسموحين.
+             */
+            @JavascriptInterface public String skillPick(String text, String allowed) {
+                if (!isTrustedCaller()) { return "{\"none\":true}"; }
+                try {
+                    java.util.Set<String> ok = null;
+                    if (allowed != null && allowed.trim().length() > 0) {
+                        ok = new java.util.HashSet<String>();
+                        for (String s : allowed.split(",")) { if (s.trim().length() > 0) { ok.add(s.trim()); } }
+                    }
+                    com.builder.htmlapp.engine.skills.SkillCatalog.Pick p = skills().pick(text == null ? "" : text, ok);
+                    if (p instanceof com.builder.htmlapp.engine.skills.SkillCatalog.Pick.One) {
+                        com.builder.htmlapp.engine.skills.SkillCatalog.Pick.One one =
+                            (com.builder.htmlapp.engine.skills.SkillCatalog.Pick.One) p;
+                        return "{\"id\":" + jsQuote(one.getId()) + ",\"block\":" + jsQuote(one.getBlock()) + "}";
+                    }
+                    if (p instanceof com.builder.htmlapp.engine.skills.SkillCatalog.Pick.Shortlist) {
+                        StringBuilder b = new StringBuilder();
+                        for (String id : ((com.builder.htmlapp.engine.skills.SkillCatalog.Pick.Shortlist) p).getIds()) {
+                            if (b.length() > 0) { b.append(','); }
+                            b.append(jsQuote(id));
+                        }
+                        return "{\"shortlist\":[" + b + "]}";
+                    }
+                    return "{\"none\":true}";
+                } catch (Throwable t) { return "{\"none\":true}"; }
+            }
             /** جواب صاحب الجهاز على سؤال البوابة: once | always | reject. «دايماً» بتتحول لقاعدة دايمة. */
             @JavascriptInterface public String gateAnswer(String id, String answer) {
                 if (!isTrustedCaller()) { return "{\"ok\":false}"; }
@@ -1938,6 +1973,18 @@ public class MainActivity extends Activity {
     private boolean isTrustedCaller() {
         // الصفحة المحلية بس. أي محتوى جاي من النت مابيوصّلش للجسر، حتى لو المستخدم سمح بتنزيله.
         return isLocalPage();
+    }
+    /** فهرس المهارات: قارئ واحد للعملية، بيتقرا أول مرة بس (فهرس + نصوص ≤16 كيلوبايت). */
+    private volatile com.builder.htmlapp.engine.skills.SkillCatalog skillCatalog;
+    private com.builder.htmlapp.engine.skills.SkillCatalog skills() {
+        com.builder.htmlapp.engine.skills.SkillCatalog c = skillCatalog;
+        if (c != null) { return c; }
+        synchronized (this) {
+            if (skillCatalog == null) {
+                skillCatalog = com.builder.htmlapp.engine.skills.SkillCatalog.Companion.forContext(MainActivity.this);
+            }
+            return skillCatalog;
+        }
     }
     /** يسجّل الطلب الممنوع من غير ما يكبّر الذاكرة: عدد + آخر 20 نطاق بس. */
     private void noteBlockedRemote(String host) {
