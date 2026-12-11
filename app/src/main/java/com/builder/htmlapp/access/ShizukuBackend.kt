@@ -30,23 +30,37 @@ internal object ShizukuBackend : Backend {
         return if (ShizukuExec.canRun()) Capability.values().toSet() else emptySet()
     }
 
-    override fun run(capability: Capability, args: Map<String, String>): CapResult {
-        val ctx = Broker.context() ?: return CapResult(false, "", "الجسر لسه ما اتربطش بالتطبيق.")
+    override fun run(capability: Capability, args: Map<String, String>): CapResult =
+        attempt(capability, args).result
+
+    /**
+     * The same call, plus the one fact a router needs: whether the command provably never ran, so the
+     * other door may run it. A refused command, a missing argument and a real non-zero exit all say
+     * "do not retry"; only a transport that never submitted the command says "retry".
+     */
+    fun attempt(capability: Capability, args: Map<String, String>): DoorAttempt {
+        val ctx = Broker.context()
+            ?: return DoorAttempt(CapResult(false, "", "الجسر لسه ما اتربطش بالتطبيق."), false)
         ShizukuExec.attach(ctx)
         val cmd = capabilityCommand(capability, args)
-        if (cmd.isBlank()) return CapResult(false, "", "الأمر ناقص بيانات، فمش هنفّذه.")
+        if (cmd.isBlank()) return DoorAttempt(CapResult(false, "", "الأمر ناقص بيانات، فمش هنفّذه."), false)
         if (!AccessPolicy.allowed(cmd)) {
             Audit.log(ctx, "refused", cmd.take(160))
-            return CapResult(false, "", "الأمر ده مش مسموح في الجسر: " + cmd.take(80))
+            return DoorAttempt(CapResult(false, "", "الأمر ده مش مسموح في الجسر: " + cmd.take(80)), false)
         }
         Audit.log(ctx, "shizuku", cmd.take(200))
         val outcome = ShizukuExec.exec(arrayOf("/system/bin/sh", "-c", cmd))
         val output = outcome.output
         if (outcome.ok) {
-            if (Access.looksLikeError(output)) return CapResult(false, output, Access.explain(output))
-            return CapResult(true, output, "")
+            if (Access.looksLikeError(output)) return DoorAttempt(CapResult(false, output, Access.explain(output)), false)
+            return DoorAttempt(CapResult(true, output, ""), false)
         }
-        return CapResult(false, output, why(outcome.failure, output))
+        val failure = outcome.failure
+        return DoorAttempt(
+            CapResult(false, output, why(failure, output)),
+            outcome.safeToRetry,
+            failure?.code?.code.orEmpty(),
+        )
     }
 
     /** The owner's sentence for a failure: the phone's own refusal when there is one, else the code. */
