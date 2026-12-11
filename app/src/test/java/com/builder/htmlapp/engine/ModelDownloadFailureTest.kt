@@ -26,9 +26,13 @@ class ModelDownloadFailureTest {
             assertTrue(run(dest, input) is ModelDownloader.Result.Failed)
             assertTrue(closed)
             assertEquals("old", dest.readText())
-            // The bytes stay in the .part on purpose: the next tap resumes from them instead of spending
-            // his data again. ModelDownloaderTest.aFailedCheckKeepsTheBytesAndTheWorkingModel pins it.
-            assertTrue(File(dir, "model.part").isFile)
+            // This used to assert that the bytes stay in the .part, so the next tap would resume from
+            // them. That is exactly the closed loop: a .part at the pinned size with the wrong hash is
+            // not a resume point, it fails the check on every later tap and nothing ever changes. It is
+            // dropped now, and ModelDownloaderTest.aCompletePartWithTheWrongHashIsDroppedAndFetchesNothing
+            // pins that - including that dropping it costs no network. A SHORT part is still kept for the
+            // resume, which is what this test's neighbour interruptionAfterBytesWritten... covers.
+            assertFalse("a complete part with the wrong hash must be dropped", File(dir, "model.part").exists())
         } finally { dir.deleteRecursively() }
     }
 
