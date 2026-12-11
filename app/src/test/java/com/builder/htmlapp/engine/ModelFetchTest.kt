@@ -40,12 +40,13 @@ class ModelFetchTest {
         val msg = ModelDownloadController.start(dest, open = { ByteArrayInputStream(data) }, freeBytes = { 1L shl 30 },
             size = data.size.toLong(), sha256 = "0".repeat(64), sync = true)
         assertTrue(msg, msg.startsWith("فشل"))
-        // A file that fails the hash never lands under the model's name. The .part is the resume point
-        // the downloader keeps on a failed check, so it is expected here and cleaned up by the test.
+        // A file that fails the hash never lands under the model's name. This used to expect the .part to
+        // survive as a resume point - that was the closed loop: a complete part with the wrong hash made
+        // every later tap fail the same check for ever. A complete part is dropped now, and only a SHORT
+        // one is kept to resume from (ModelDownloaderTest pins both halves).
         assertFalse(dest.exists())
-        val part = File(dest.absolutePath + ".part")
-        assertTrue(part.isFile)
-        part.delete()
+        assertFalse("a complete part with the wrong hash must be dropped",
+            File(dest.absolutePath + ".part").exists())
     }
 
     @Test fun lowSpaceRefusedAndNotRunning() {
