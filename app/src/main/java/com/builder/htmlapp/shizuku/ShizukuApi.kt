@@ -35,6 +35,13 @@ internal interface ShizukuApi {
 
     fun unbindUserService(remove: Boolean)
 
+    /**
+     * Asks Shizuku to show its permission dialog for this app. That only works when the app declares
+     * the Shizuku provider; without it the call throws and this answers false, which is why the
+     * caller has a sentence to show instead of a silent failure.
+     */
+    fun requestPermission(code: Int): Boolean
+
     /** Shizuku.newProcess: a Process running as the server uid, used by the app_process fallback. */
     fun newProcess(argv: Array<String>): Any?
 
@@ -117,6 +124,16 @@ internal class ReflectShizukuApi(private val context: Context) : ShizukuApi {
                         .invoke(null, arguments, callback)
                 }
             }
+        }
+    }
+
+    override fun requestPermission(code: Int): Boolean {
+        val api = found ?: return false
+        return try {
+            api.cls.getMethod("requestPermission", INT).invoke(null, code)
+            true
+        } catch (t: Throwable) {
+            false
         }
     }
 
