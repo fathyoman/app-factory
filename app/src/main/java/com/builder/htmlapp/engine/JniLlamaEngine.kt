@@ -31,6 +31,12 @@ class JniLlamaEngine internal constructor(
         fun available(): Boolean
         fun init(path: String, nCtx: Int, threads: Int): Long
         fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray?
+        /**
+         * The same call with the sampling chain. A bridge that cannot pass it (a test fake) keeps the
+         * greedy one, and the engine only takes this path when it said it honours sampling.
+         */
+        fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams): ByteArray? =
+            generate(handle, prompt, maxTokens)
         fun stats(handle: Long): IntArray?
         fun free(handle: Long)
     }
@@ -47,6 +53,27 @@ class JniLlamaEngine internal constructor(
             check(handle != 0L) { "llama model load failed" }
         }
         val bytes = native.generate(handle, prompt, maxTokens)
+        check(bytes != null) { "llama generation failed" }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** True: this engine runs the native sampling chain. */
+    override fun honoursSampling(): Boolean = true
+
+    /**
+     * Generates with the sampling chain the native loop builds: penalties, then top_k, then top_p,
+     * then the temperature, then the draw. The stop sequences go with it, so the loop ends on the
+     * turn's own end token instead of running on into a turn nobody asked for.
+     */
+    @Synchronized
+    override fun generate(prompt: String, maxTokens: Int, sampling: SamplingParams): String {
+        check(isAvailable()) { "llama not available" }
+        if (handle == 0L) {
+            check(verifyModel(modelFile)) { "llama model verification failed" }
+            handle = native.init(modelFile.absolutePath, nCtx, threads)
+            check(handle != 0L) { "llama model load failed" }
+        }
+        val bytes = native.generate(handle, prompt, maxTokens, sampling)
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
     }
@@ -84,7 +111,10 @@ class JniLlamaEngine internal constructor(
             return loaded
         }
         override fun init(path: String, nCtx: Int, threads: Int) = LlamaNative.nativeInit(path, nCtx, threads)
-        override fun generate(handle: Long, prompt: String, maxTokens: Int) = LlamaNative.nativeGenerate(handle, prompt, maxTokens)
+        override fun generate(handle: Long, prompt: String, maxTokens: Int) =
+            LlamaNative.generate(handle, prompt, maxTokens, SamplingParams.GREEDY)
+        override fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams) =
+            LlamaNative.generate(handle, prompt, maxTokens, sampling)
         override fun stats(handle: Long) = LlamaNative.nativeStats(handle)
         override fun free(handle: Long) = LlamaNative.nativeFree(handle)
     }
@@ -94,6 +124,18 @@ class JniLlamaEngine internal constructor(
 internal object LlamaNative {
     external fun nativeInit(modelPath: String, nCtx: Int, threads: Int): Long
     external fun nativeFree(ptr: Long)
-    external fun nativeGenerate(ptr: Long, prompt: String, maxTokens: Int): ByteArray?
+    external fun nativeGenerate(
+        ptr: Long, prompt: String, maxTokens: Int,
+        temperature: Float, topP: Float, topK: Int,
+        repeatPenalty: Float, repeatLastN: Int, seed: Int, stop: Array<String>
+    ): ByteArray?
     external fun nativeStats(ptr: Long): IntArray?
+
+    /**
+     * The one place the native argument order lives, so the callers cannot drift from the C shim.
+     * The debug harness calls this too.
+     */
+    fun generate(handle: Long, prompt: String, maxTokens: Int, s: SamplingParams): ByteArray? =
+        nativeGenerate(handle, prompt, maxTokens, s.temperature, s.topP, s.topK,
+            s.repeatPenalty, s.repeatLastN, s.seed, s.stop.toTypedArray())
 }
