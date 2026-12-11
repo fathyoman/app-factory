@@ -45,6 +45,22 @@ internal object ShizukuExec {
     /** True when Shizuku is present, running, granted and new enough. Does not bind. */
     fun canRun(): Boolean = engine?.canRun() ?: false
 
+    /** The first thing that would stop a call right now, or null when nothing would. Never binds. */
+    fun probe(): ExecFailure = engine?.probe() ?: ExecFailure(FailureCode.NOT_ATTACHED)
+
+    /**
+     * Tries the in-app permission request. Nova has no Shizuku provider in its manifest, so this
+     * normally answers false; the caller shows [permissionHint] instead of failing silently.
+     */
+    fun requestPermission(): Boolean = engine?.requestPermission() ?: false
+
+    /** What the owner has to do when the grant is missing, in his own words. */
+    fun permissionHint(): String = PERMISSION_HINT
+
+    const val PERMISSION_HINT: String =
+        "نوفا محتاجة إذن الشيزوكو. افتح تطبيق الشيزوكو، دوس على نوفا، ووافق على الصلاحية. " +
+            "لحد ما تعمل كده كل الأوامر بتتنفذ من جسر التصحيح اللاسلكي." 
+
     fun exec(
         argv: Array<String>,
         env: Array<String>? = null,
