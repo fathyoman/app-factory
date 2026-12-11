@@ -156,7 +156,9 @@ object AsrBridge {
                 }
             )
         } catch (t: Throwable) {
-            cb.done(false, "التنزيل وقف: " + (t.message ?: t.toString()))
+            // The same naming the downloader uses, so a failure that escapes the download loop still
+            // says what it was instead of one bare class name.
+            cb.done(false, "التنزيل وقف: " + com.builder.htmlapp.engine.ModelDownloader.describe(t))
         }
     }
 
