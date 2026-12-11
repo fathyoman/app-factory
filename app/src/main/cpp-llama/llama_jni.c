@@ -10,6 +10,11 @@
 #define TAG "NOVA_LLAMA"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 
+/* How many stop sequences one call may carry. The Qwen3 template needs three. */
+#define NOVA_MAX_STOP 8
+/* Longest stop sequence kept for text matching, in bytes. */
+#define NOVA_MAX_STOP_LEN 64
+
 typedef struct {
     struct llama_model *model;
     struct llama_context *ctx;
@@ -26,6 +31,34 @@ typedef struct {
     int last_keep;
     int last_trim;
 } NovaLlama;
+
+/* Where the loop has to stop, resolved once per call from the strings the chat template names.
+   A stop the tokenizer turns into a single token is enforced on the token id, which ends the turn
+   before the marker is ever written. Anything longer is matched on the text as it arrives, because
+   the loop can only see one token at a time. */
+typedef struct {
+    llama_token ids[NOVA_MAX_STOP];
+    int n_ids;
+    char text[NOVA_MAX_STOP][NOVA_MAX_STOP_LEN];
+    int text_len[NOVA_MAX_STOP];
+    int n_text;
+} NovaStopSet;
+
+static void nova_stop_add(NovaStopSet *set, const struct llama_vocab *vocab, const char *s) {
+    if (set == NULL || s == NULL || s[0] == '\0') return;
+    int len = (int) strlen(s);
+    llama_token tok = 0;
+    int n = llama_tokenize(vocab, s, len, &tok, 1, false, true);
+    if (n == 1 && tok >= 0) {
+        if (set->n_ids < NOVA_MAX_STOP) set->ids[set->n_ids++] = tok;
+        return;
+    }
+    if (set->n_text < NOVA_MAX_STOP && len < NOVA_MAX_STOP_LEN) {
+        memcpy(set->text[set->n_text], s, (size_t) len + 1);
+        set->text_len[set->n_text] = len;
+        set->n_text++;
+    }
+}
 
 JNIEXPORT jlong JNICALL
 Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz, jstring model_path, jint n_ctx, jint threads) {
@@ -73,9 +106,33 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeFree(JNIEnv *env, jclass clazz
     free(h);
 }
 
-// Greedy decoding. Returns UTF-8 bytes (decoded safely on the Kotlin side), or NULL on failure.
+/* The sampler chain, in the order llama.cpp applies it: penalties, then the truncations, then the
+   temperature, then the draw. temperature 0 (or top_k 1 with no nucleus cut) keeps the greedy
+   sampler, which is exactly the loop this shim ran before the chain existed. */
+static struct llama_sampler * nova_sampler(float temperature, float top_p, int top_k, float repeat_penalty,
+                                           int repeat_last_n, int seed, int n_vocab) {
+    struct llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    if (smpl == NULL) return NULL;
+    if (repeat_penalty > 1.0f && repeat_last_n > 0) {
+        llama_sampler_chain_add(smpl, llama_sampler_init_penalties(n_vocab, repeat_last_n, repeat_penalty, 0.0f, 0.0f));
+    }
+    int greedy = (temperature <= 0.0f) || (top_k == 1 && top_p >= 1.0f);
+    if (greedy) {
+        llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+        return smpl;
+    }
+    if (top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(top_k));
+    if (top_p < 1.0f) llama_sampler_chain_add(smpl, llama_sampler_init_top_p(top_p, 1));
+    if (temperature != 1.0f) llama_sampler_chain_add(smpl, llama_sampler_init_temp(temperature));
+    llama_sampler_chain_add(smpl, llama_sampler_init_dist((uint32_t) seed));
+    return smpl;
+}
+
+// Returns UTF-8 bytes (decoded safely on the Kotlin side), or NULL on failure.
 JNIEXPORT jbyteArray JNICALL
-Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass clazz, jlong ptr, jstring prompt, jint max_tokens) {
+Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass clazz, jlong ptr, jstring prompt,
+        jint max_tokens, jfloat temperature, jfloat top_p, jint top_k, jfloat repeat_penalty,
+        jint repeat_last_n, jint seed, jobjectArray stop) {
     NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
     if (h == NULL || prompt == NULL) return NULL;
     const char *text = (*env)->GetStringUTFChars(env, prompt, NULL);
@@ -134,10 +191,32 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     } else {
         h->n_past = 0;
     }
-    free(toks);
 
-    struct llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+    /* The stop sequences come from the chat template, so the turn ends on the template's own end
+       token and not on a word someone guessed. */
+    NovaStopSet stops;
+    memset(&stops, 0, sizeof(stops));
+    if (stop != NULL) {
+        jsize count = (*env)->GetArrayLength(env, stop);
+        for (jsize i = 0; i < count && i < NOVA_MAX_STOP; i++) {
+            jstring item = (jstring) (*env)->GetObjectArrayElement(env, stop, i);
+            if (item == NULL) continue;
+            const char *s = (*env)->GetStringUTFChars(env, item, NULL);
+            if (s != NULL) { nova_stop_add(&stops, h->vocab, s); (*env)->ReleaseStringUTFChars(env, item, s); }
+            (*env)->DeleteLocalRef(env, item);
+        }
+    }
+
+    struct llama_sampler *smpl = nova_sampler(temperature, top_p, top_k, repeat_penalty, repeat_last_n,
+                                              seed, llama_vocab_n_tokens(h->vocab));
+    if (smpl == NULL) { free(toks); return NULL; }
+    /* The tail of the prompt is part of what the model has just said, so the repetition penalty has
+       to see it. Accepted here, before the first draw, exactly once. */
+    if (repeat_penalty > 1.0f && repeat_last_n > 0) {
+        int from = n > repeat_last_n ? n - repeat_last_n : 0;
+        for (int i = from; i < n; i++) llama_sampler_accept(smpl, toks[i]);
+    }
+    free(toks);
 
     size_t cap = (size_t) max_tokens * 16 + 64;
     char *out = (char *) malloc(cap);
@@ -145,7 +224,11 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     size_t len = 0;
     for (int i = 0; i < max_tokens; i++) {
         llama_token tok = llama_sampler_sample(smpl, h->ctx, -1);
+        /* End of generation: the vocabulary's own end tokens, then the template's stop tokens. */
         if (llama_vocab_is_eog(h->vocab, tok)) break;
+        int stopped = 0;
+        for (int s = 0; s < stops.n_ids; s++) if (tok == stops.ids[s]) { stopped = 1; break; }
+        if (stopped) break;
         char piece[256];
         int pl = llama_token_to_piece(h->vocab, tok, piece, (int) sizeof(piece), 0, false);
         if (pl < 0 || len + (size_t) pl >= cap) break;
@@ -155,6 +238,17 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         /* A generated token is in the context too, so it is remembered with the prompt: the next
            call's shared prefix has to describe everything the context holds. */
         if (h->kv != NULL && h->n_past < h->kv_cap) h->kv[h->n_past++] = tok;
+        /* A stop sequence longer than one token can only be seen on the text. It is cut out of the
+           reply as well as stopped, so the marker is never part of what the user reads. */
+        for (int s = 0; s < stops.n_text; s++) {
+            int sl = stops.text_len[s];
+            if (sl > 0 && len >= (size_t) sl && memcmp(out + len - (size_t) sl, stops.text[s], (size_t) sl) == 0) {
+                len -= (size_t) sl;
+                stopped = 1;
+                break;
+            }
+        }
+        if (stopped) break;
     }
     llama_sampler_free(smpl);
 
