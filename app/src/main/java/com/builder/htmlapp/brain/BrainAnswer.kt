@@ -90,6 +90,56 @@ object BrainAnswer {
         return d
     }
 
+    /** How many passages the owner sees when the books answer. */
+    const val SHOWN_PASSAGES = 3
+
+    /** How much of one passage is quoted. Long enough for a full thought, short enough to read. */
+    const val QUOTE_CHARS = 700
+
+    /**
+     * The answer is the passage itself.
+     *
+     * The walk already found the words that answer the question, so those words are what the owner
+     * reads: no model writes over them, and nothing here can invent a sentence that is not in the
+     * book. Two or three passages, in the order the walk ranked them, each with the book it came
+     * from and its heading.
+     */
+    fun passageAnswer(
+        w: BrainWalk.Walk,
+        max: Int = SHOWN_PASSAGES,
+        quoteChars: Int = QUOTE_CHARS
+    ): String {
+        val shown = w.hits.take(if (max > 0) max else w.hits.size)
+        if (shown.isEmpty()) return BrainWalk.NOT_IN_BOOKS_AR
+        val sb = StringBuilder()
+        for (h in shown) {
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            sb.append("«").append(h.book).append("»")
+            if (h.heading.isNotBlank()) sb.append(" — ").append(h.heading)
+            sb.append("\n").append(quote(h.text, quoteChars))
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Cuts on a sentence end, never inside a word: a quote that stops mid-word reads as a mistake
+     * and makes the owner doubt the whole passage. When no sentence ends early enough, the cut
+     * falls back to the last space and says so with an ellipsis.
+     */
+    fun quote(text: String, maxChars: Int): String {
+        val t = text.trim()
+        if (maxChars <= 0 || t.length <= maxChars) return t
+        val window = t.substring(0, maxChars)
+        val enders = charArrayOf('.', '!', '?', '\u061F', '\u06D4', ':', '\n')
+        var cut = -1
+        for (i in window.indices.reversed()) {
+            if (window[i] in enders) { cut = i; break }
+        }
+        if (cut >= maxChars / 3) return window.substring(0, cut + 1).trim()
+        val space = window.lastIndexOf(' ')
+        return if (space > maxChars / 3) window.substring(0, space).trim() + " …" else window.trim() + " …"
+    }
+
     fun userPrompt(w: BrainWalk.Walk): String {
         val sb = StringBuilder()
         sb.append("السؤال: ").append(w.question).append("\n\n")
@@ -103,7 +153,12 @@ object BrainAnswer {
      * Walk, then answer. [generate] is only called when the walk found evidence.
      * Returns a JSON object the page can render as is.
      */
-    fun answer(ctx: Context, question: String, generate: Generate): String {
+    fun answer(
+        ctx: Context,
+        question: String,
+        generate: Generate? = null,
+        useModel: Boolean = false
+    ): String {
         val out = JSONObject()
         val started = System.currentTimeMillis()
         try {
@@ -135,7 +190,7 @@ object BrainAnswer {
             for (h in w.hits.take(6)) {
                 cites.put(JSONObject().put("book", h.book).put("heading", h.heading)
                     .put("how", h.how).put("via", h.via).put("coverage", h.coverage)
-                    .put("text", h.text.take(400)))
+                    .put("text", quote(h.text, 400)))
             }
             out.put("citations", cites)
             out.put("inBooks", !w.notInBooks)
@@ -146,6 +201,17 @@ object BrainAnswer {
                 out.put("answer", BrainWalk.NOT_IN_BOOKS_AR)
                 out.put("answeredFromBooks", false)
                 out.put("reason", w.reason)
+                return out.toString()
+            }
+
+            /* The books answer with the passage itself. The model is a separate mode that the
+               caller has to ask for by name, so the main path cannot fail on a generation. */
+            if (!useModel || generate == null) {
+                out.put("ok", true)
+                out.put("answer", passageAnswer(w))
+                out.put("answeredFromBooks", true)
+                out.put("reason", "passages")
+                out.put("passages", minOf(w.hits.size, SHOWN_PASSAGES))
                 return out.toString()
             }
 
