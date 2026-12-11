@@ -26,7 +26,9 @@ class ModelDownloadFailureTest {
             assertTrue(run(dest, input) is ModelDownloader.Result.Failed)
             assertTrue(closed)
             assertEquals("old", dest.readText())
-            assertFalse(File(dir, "model.part").exists())
+            // The bytes stay in the .part on purpose: the next tap resumes from them instead of spending
+            // his data again. ModelDownloaderTest.aFailedCheckKeepsTheBytesAndTheWorkingModel pins it.
+            assertTrue(File(dir, "model.part").isFile)
         } finally { dir.deleteRecursively() }
     }
 
@@ -74,8 +76,11 @@ class ModelDownloadFailureTest {
         try {
             val dest = File(dir, "model")
             assertTrue(run(dest, ByteArrayInputStream(bytes.copyOf(2))) is ModelDownloader.Result.Failed)
+            // What must never happen is a short file landing under the model's name. The two bytes that
+            // did arrive stay in the .part as the resume point, so it is checked for, not against.
             assertFalse(dest.exists())
-            assertFalse(File(dir, "model.part").exists())
+            assertTrue(File(dir, "model.part").isFile)
+            assertEquals(2L, File(dir, "model.part").length())
         } finally { dir.deleteRecursively() }
     }
 }
