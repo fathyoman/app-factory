@@ -111,13 +111,74 @@ class ModelDownloadResumeTest {
 
 /** The screen must name the failure, not just its class: "IOException" alone tells nobody anything. */
 class ModelDownloadDescribeTest {
+    /* The full class name, not the simple one: the platform's socket layer throws more than one kind of
+       IOException, and the package is the only part that says which. */
     @org.junit.Test fun describeCarriesTheExceptionMessage() {
         val msg = ModelDownloader.describe(java.io.IOException("unexpected end of stream"))
-        org.junit.Assert.assertEquals("IOException: unexpected end of stream", msg)
+        org.junit.Assert.assertEquals("java.io.IOException: unexpected end of stream", msg)
     }
 
-    @org.junit.Test fun describeFallsBackToTheClassName() {
-        org.junit.Assert.assertEquals("IOException", ModelDownloader.describe(java.io.IOException()))
+    /* This is the line the phone showed: an IOException the platform threw with no message at all. The old
+       describe() answered "IOException" and stopped there, so six attempts taught nobody anything. */
+    @org.junit.Test fun describeSaysWhenTheExceptionHadNoMessage() {
+        val msg = ModelDownloader.describe(java.io.IOException())
+        org.junit.Assert.assertTrue(msg, msg.contains("java.io.IOException"))
+        org.junit.Assert.assertTrue(msg, msg.contains("من غير رسالة"))
+        org.junit.Assert.assertNotEquals("a bare class name is the bug itself", "java.io.IOException", msg)
+    }
+
+    @org.junit.Test fun describeFollowsOneCause() {
+        val msg = ModelDownloader.describe(
+            java.io.IOException("wrapper", java.net.SocketTimeoutException("read timed out"))
+        )
+        org.junit.Assert.assertTrue(msg, msg.contains("java.io.IOException: wrapper"))
+        org.junit.Assert.assertTrue(msg, msg.contains("java.net.SocketTimeoutException: read timed out"))
+    }
+
+    /* "It stopped" is not a diagnosis: dying while opening the connection and dying while reading the body
+       point at different things, so the line says which. */
+    @org.junit.Test fun theFailureSaysWhetherItWasOpeningOrReading() {
+        val opening = reasonOf(open = { throw java.io.IOException() }, openAt = null)
+        org.junit.Assert.assertTrue(opening, opening.contains("في الفتح"))
+        org.junit.Assert.assertTrue(opening, opening.contains("java.io.IOException"))
+        val reading = reasonOf(open = { throwingStream() }, openAt = { _, _ -> throwingStream() })
+        org.junit.Assert.assertTrue(reading, reading.contains("في القراءة"))
+    }
+
+    /** Four bytes, then a message-less IOException, like the drop the platform reports on its own. */
+    private fun throwingStream(): InputStream = object : InputStream() {
+        private var served = 0
+        override fun read(): Int = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (served >= 4) throw java.io.IOException()
+            b[off] = 1; b[off + 1] = 2; b[off + 2] = 3; b[off + 3] = 4
+            served += 4
+            return 4
+        }
+    }
+
+    private fun reasonOf(
+        open: (String) -> InputStream,
+        openAt: ((String, Long) -> InputStream)?,
+        maxRetries: Int = 0
+    ): String {
+        val dir = java.nio.file.Files.createTempDirectory("nova-phase").toFile()
+        try {
+            val r = ModelDownloader.download(
+                confirmed = true,
+                dest = File(dir, "model.bin"),
+                open = open,
+                openAt = openAt,
+                freeBytes = { 1L shl 30 },
+                size = 100L,
+                sha256 = "00",
+                verify = { false },
+                maxRetries = maxRetries,
+                backoffMs = { 0L }
+            )
+            org.junit.Assert.assertTrue("expected a failure, got $r", r is ModelDownloader.Result.Failed)
+            return (r as ModelDownloader.Result.Failed).reason
+        } finally { dir.deleteRecursively() }
     }
 
     @org.junit.Test fun exhaustedRetriesNameTheByteCountAndTheReason() {
