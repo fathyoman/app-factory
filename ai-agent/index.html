@@ -1212,7 +1212,7 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
  */
 function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
-var NV_VC_OFFSET=1100; /* must match nova.versionCodeOffset in gradle.properties */
+var NV_VC_OFFSET=1101; /* must match nova.versionCodeOffset in gradle.properties */
 async function nvUpFind(H){
   var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?name=Nova-apk&per_page=15',{headers:H});
   if(!r.ok){throw new Error('GitHub رد '+r.status+(r.status===401||r.status===404?' (التوكن غلط أو من غير صلاحية Actions read)':''));}
