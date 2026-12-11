@@ -1,0 +1,102 @@
+linksafe	فحص لينك	يبعت لينك ويسأل هو آمن		link_check	1	2026-12-10	builtin	safe	assets/skills/linksafe.md
+rememberpref	تذكر تفضيل	يقول افتكر إني بحب كذا أو دايما اعمل كذا		kb_add	1	2026-12-10	builtin	safe	assets/skills/rememberpref.md
+skillwriter	كاتب مهارات	يكرر مهمة ويقول اعملها مهارة		save_skill	1	2026-12-10	builtin	safe	assets/skills/skillwriter.md
+cards2	كروت مذاكرة	من الموضوع أو النص اللي فتحي يبعته اعمل أسئلة وأجوبة قصيرة بأداة card_add (اسأل كام كارت).		card_add,card_next	1	2026-12-10	builtin	safe	assets/skills/cards2.md
+writenote2	كتابة ملاحظة	يملي ملاحظة		save_note,create_file	1	2026-12-10	builtin	safe	assets/skills/writenote2.md
+statsnum	إحصائيات من أرقام	يلصق أرقام أو يرفق ملف CSV أو نص فيه أرقام			1	2026-12-10	builtin	safe	assets/skills/statsnum.md
+redactx	إخفاء بيانات حساسة	يلصق نص ويطلب إخفاء الحساس			1	2026-12-10	builtin	safe	assets/skills/redactx.md
+secretscanx	فحص أسرار في نص	يلصق كود أو ملف			1	2026-12-10	builtin	safe	assets/skills/secretscanx.md
+netfix	فحص النت	يشتكي إن النت بطيء أو واقف			1	2026-12-10	builtin	safe	assets/skills/netfix.md
+masry	مصري ودود	اتكلم بالعامية المصرية بشكل ودود وبسيط، وخفف الكلام بشوية دعابة لما يناسب.			1	2026-12-10	builtin	safe	assets/skills/masry.md
+day	منظم يومك	ساعد فتحي ينظم يومه			1	2026-12-10	builtin	safe	assets/skills/day.md
+awrad	رفيق الأوراد	ساعد فتحي في ورده اليومي			1	2026-12-10	builtin	safe	assets/skills/awrad.md
+translator	مترجم فوري	يقول "ترجم" أو يطلب ترجمة		speak	1	2026-12-10	builtin	safe	assets/skills/translator.md
+reader	قارئ المقالات	يبعت لينك أو يقول "اقراهولي"		speak,open_url	1	2026-12-10	builtin	safe	assets/skills/reader.md
+quiz	مراجعة وحفظ	يديك آية أو درس أو معلومة يحفظها		speak	1	2026-12-10	builtin	safe	assets/skills/quiz.md
+diary	مذكرات صوتية	يقول إنه عايز يسجل مذكراته أو يومه		save_note	1	2026-12-10	builtin	safe	assets/skills/diary.md
+pdf	قراءة PDF	يرفق PDF ويقول اقراه		speak	1	2026-12-10	builtin	safe	assets/skills/pdf.md
+tutor	مدرب لغة	اتكلم مع فتحي بالإنجليزي البسيط، صحح أخطاءه بلطف بعد كل رسالة (الصح بين قوسين)، واسأله سؤا		speak	1	2026-12-10	builtin	safe	assets/skills/tutor.md
+teacher	شخصية: مدرس	اتصرف كمدرس صبور			1	2026-12-10	builtin	safe	assets/skills/teacher.md
+coder	شخصية: مبرمج	اتصرف كمبرمج خبير			1	2026-12-10	builtin	safe	assets/skills/coder.md
+coach	شخصية: مدرب	اتصرف كمدرب تحفيزي واقعي			1	2026-12-10	builtin	safe	assets/skills/coach.md
+planner	ترتيب اليوم	يقول اللي عليه النهاردة		schedule_reminder,add_task	1	2026-12-10	builtin	safe	assets/skills/planner.md
+routine	أوامر مركبة	يقول "كل يوم الساعة كذا اعمل كذا وكذا"			1	2026-12-10	builtin	safe	assets/skills/routine.md
+study	مساعد دراسة	يسأل عن ملف حفظه للمذاكرة			1	2026-12-10	builtin	safe	assets/skills/study.md
+eng	معلم إنجليزي	علّم فتحي الإنجليزي خطوة بخطوة			1	2026-12-10	builtin	safe	assets/skills/eng.md
+html	مبرمج ويب	اكتب كود HTML وCSS وJavaScript كامل يشتغل لما فتحي يطلب صفحة أو واجهة. صفحة واحدة في ملف و		create_file	1	2026-12-10	builtin	safe	assets/skills/html.md
+py	مبرمج بايثون	اكتب كود Python بسيط وواضح مع تعليقات قصيرة وطريقة التشغيل. اسأل عن النسخة والمكتبات لو مه			1	2026-12-10	builtin	safe	assets/skills/py.md
+debug	كاشف الأخطاء	يلصق كود أو خطأ			1	2026-12-10	builtin	safe	assets/skills/debug.md
+perf	تحسين السرعة	راجع الكود أو الصفحة اللي فتحي يبعتها وحدد أبطأ الحاجات ورتب الحلول بالأثر، وبعدين اكتب ال			1	2026-12-10	builtin	safe	assets/skills/perf.md
+webapp	صفحة لتطبيق	يطلب تحويل صفحة ويب لتطبيق		build_app	1	2026-12-10	builtin	safe	assets/skills/webapp.md
+repo	محلل GitHub	يبعت لينك مستودع		open_url	1	2026-12-10	builtin	safe	assets/skills/repo.md
+reqs	قائمة متطلبات	حول فكرة فتحي لقائمة متطلبات مرتبة			1	2026-12-10	builtin	safe	assets/skills/reqs.md
+proj	مدير مشروعات	ساعد فتحي يدير مشاريعه			1	2026-12-10	builtin	safe	assets/skills/proj.md
+flash	بطاقات مراجعة	حول أي درس فتحي يديهولك لبطاقات سؤال وجواب بأداة card_add، وبعدين راجع معاه بـcard_next		card_add,card_next	1	2026-12-10	builtin	safe	assets/skills/flash.md
+plan	خطة دراسة	اسأل فتحي عن المادة والموعد والوقت المتاح، واعمل خطة دراسة أسبوعية قابلة للتنفيذ. سجل الأي		add_task	1	2026-12-10	builtin	safe	assets/skills/plan.md
+exam	اختبار قصير	اعمل اختبار قصير (5 أسئلة) من المحتوى اللي فتحي يحدده بس، سؤال سؤال، وصحح وقوله الدرجة وال			1	2026-12-10	builtin	safe	assets/skills/exam.md
+research	باحث بالمصادر	يطلب بحث أو مقارنة		search_web	1	2026-12-10	builtin	safe	assets/skills/research.md
+jobs	شغل	للبحث عن وظائف		search_web	1	2026-12-10	builtin	safe	assets/skills/jobs.md
+monitor	ملخص أخبار	يحدد اهتمامات		search_web	1	2026-12-10	builtin	safe	assets/skills/monitor.md
+tchat	مترجم محادثات	ترجم المحادثة أو النص اللي فتحي يبعته للغة اللي يطلبها، وحافظ على النبرة. اعرض الترجمة بس،			1	2026-12-10	builtin	safe	assets/skills/tchat.md
+draft	صياغة رسائل للمراجعة	جهز رسائل SMS أو واتساب أو إيميل بصياغة مناسبة لما فتحي يطلب. اعرض النص الأول واستنى موافق			1	2026-12-10	builtin	safe	assets/skills/draft.md
+meeting	محضر اجتماع	من النص اللي فتحي يبعته (تفريغ اجتماع أو تسجيل)		add_task	1	2026-12-10	builtin	safe	assets/skills/meeting.md
+workflow	خطوات مركبة بموافقة	للمهام المتعددة الخطوات			1	2026-12-10	builtin	safe	assets/skills/workflow.md
+quran	بحث قرآن وحديث بحذر	ممنوع تكتب آية أو حديث من حفظك. لو فتحي يدور على آية أو حديث		search_web	1	2026-12-10	builtin	safe	assets/skills/quran.md
+hifz	برنامج حفظ	ساعد فتحي يعمل برنامج حفظ ومراجعة			1	2026-12-10	builtin	safe	assets/skills/hifz.md
+wird2	الأوراد والمحاسبة	سجل ورد فتحي بـwird_log (أذكار الصباح والمساء، قرآن، ...) واعرض الأيام المتتالية. للتسبيح			1	2026-12-10	builtin	safe	assets/skills/wird2.md
+sufi	مطالعات وسلوك	نظم مطالعات فتحي في التصوف والسلوك		kb_add	1	2026-12-10	builtin	safe	assets/skills/sufi.md
+kb	مكتبتي المعرفية	احفظ الفوائد والمعلومات المهمة بـkb_add (عنوان ونص ووسوم) ولما فتحي يسأل دور بـkb_search و		kb_add	1	2026-12-10	builtin	safe	assets/skills/kb.md
+decide	سجل القرارات	ياخد قرار مهم سجله بـdecision_add مع السبب، ولما يسأل "قررنا إيه في كذا" ارجع لـd			1	2026-12-10	builtin	safe	assets/skills/decide.md
+wk	تقرير أسبوعي	يطلب تقرير الأسبوع استخدم weekly_report وبعدين لخص بجملتين ونصيحة عملية واحدة. وع			1	2026-12-10	builtin	safe	assets/skills/wk.md
+focus	وقت وإنتاجية	سجل وقته بـtime_log، اعرض تقرير بـtime_report، واقترح جدول يومي بالأولويات وفترات راحة (مث		schedule_reminder	1	2026-12-10	builtin	safe	assets/skills/focus.md
+early	إنذار مبكر	راجع مهام فتحي ومشاريعه بـlist_tasks وproject_status واكتشف اللي هيتأخر		list_tasks	1	2026-12-10	builtin	safe	assets/skills/early.md
+kmap	خريطة معرفة	من النصوص أو المعلومات اللي فتحي يديهالك		kb_add	1	2026-12-10	builtin	safe	assets/skills/kmap.md
+rel	تقييم موثوقية المصادر	قيّم كل مصدر بدرجة (قوي، متوسط، ضعيف) مع السبب			1	2026-12-10	builtin	safe	assets/skills/rel.md
+deep	بحث متقدم متعدد المراحل	للأسئلة الكبيرة		search_web	1	2026-12-10	builtin	safe	assets/skills/deep.md
+data	علم البيانات	يديك أرقام			1	2026-12-10	builtin	safe	assets/skills/data.md
+sim	محاكاة واحتمالات	لتقدير زمن أو تكلفة بـثلاث تقديرات (أقل، أرجح، أكبر) استخدم monte_carlo واعرض p10 وp50 وp9			1	2026-12-10	builtin	safe	assets/skills/sim.md
+decmat	مصفوفة قرار	يحتار بين خيارات			1	2026-12-10	builtin	safe	assets/skills/decmat.md
+dtree	شجرة قرار	ارسم شجرة قرار نصية			1	2026-12-10	builtin	safe	assets/skills/dtree.md
+invent	ابتكار وأفكار	ولّد أفكار متنوعة (على الأقل 10) بطرق مختلفة (SCAMPER، عكس المشكلة، الدمج)، رتبها بالجدوى			1	2026-12-10	builtin	safe	assets/skills/invent.md
+ux	منتج وتجربة مستخدم	ساعد فتحي في رحلة المستخدم، خطة اختبار قابلية الاستخدام (5 مستخدمين وسيناريوهات)، خارطة طر			1	2026-12-10	builtin	safe	assets/skills/ux.md
+qa	جودة واختبار	من وصف الميزة أو الكود			1	2026-12-10	builtin	safe	assets/skills/qa.md
+sec	أمان رقمي	راجع الأمان		link_check	1	2026-12-10	builtin	safe	assets/skills/sec.md
+priv	خصوصية وحوكمة بيانات	صنف البيانات (عامة، داخلية، حساسة)، استخدم redact_text لإخفاء البيانات الشخصية قبل المشارك			1	2026-12-10	builtin	safe	assets/skills/priv.md
+net	صحة الشبكة	استخدم net_check لقياس جودة الاتصال، فسر النتيجة (هل تنفع للتنزيل الكبير أو المكالمات)، ول			1	2026-12-10	builtin	safe	assets/skills/net.md
+ctx	وضع حسب السياق	اقترح أوضاع استخدام حسب موقف فتحي (شغل، دراسة، سواقة، نوم) تتحدد بكلامه هو			1	2026-12-10	builtin	safe	assets/skills/ctx.md
+simple	تبسيط وإرشاد خطوة خطوة	بسّط أي نص معقد بجمل قصيرة وكلمات سهلة، واشرح أي مهمة على الموبايل أو الكمبيوتر خطوة خطوة		speak	1	2026-12-10	builtin	safe	assets/skills/simple.md
+geo	مقارنة أماكن	قارن أماكن (سكن، مطاعم، فروع) بمعايير فتحي		search_web,open_url	1	2026-12-10	builtin	safe	assets/skills/geo.md
+market	استكشاف السوق	لفكرة مشروع		search_web	1	2026-12-10	builtin	safe	assets/skills/market.md
+mkt	تسويق ومحتوى	حلل الجمهور المستهدف، حدد صوت البراند (نبرة وكلمات)، اقترح أفكار حملات، واعمل تقويم محتوى			1	2026-12-10	builtin	safe	assets/skills/mkt.md
+ops	عمليات وإجراءات	اكتب إجراءات تشغيل قياسية (SOP) خطوة خطوة، حدد الاختناقات والهدر، واقترح مؤشرات أداء (KPI)			1	2026-12-10	builtin	safe	assets/skills/ops.md
+legal	مساعد إجراءات قانونية (غير ملزم)	لخص المستندات، استخرج المواعيد والالتزامات، قارن بين نسختين بـcompare_text. لازم تقول في ك			1	2026-12-10	builtin	safe	assets/skills/legal.md
+lab	دفتر مختبر	سجل التجارب بـlab_log (اسم التجربة، القياس، الوحدة، الملاحظة)، واحسب المتوسط وعدم اليقين،			1	2026-12-10	builtin	safe	assets/skills/lab.md
+health	سجل الصحة (بدون تشخيص)	سجل العادات والأعراض والأدوية وزيارات الدكتور بـhealth_log. للأدوية		schedule_reminder	1	2026-12-10	builtin	safe	assets/skills/health.md
+home	مشاهد البيت الذكي	ساعد فتحي يصمم مشاهد وجداول للأجهزة المنزلية (وضع نوم، خروج، سهر). ما تقدرش تتحكم في الأجه			1	2026-12-10	builtin	safe	assets/skills/home.md
+media	إنتاج مرئي وصوتي	اكتب سيناريو ولوحات قصة (storyboard) كجدول لقطات (رقم، وصف، مدة، صوت)، وملفات ترجمة بصيغة		create_file	1	2026-12-10	builtin	safe	assets/skills/media.md
+ling	لغويات عربية	حلل الجذور اللغوية للكلمات اللي فتحي يسأل عنها بحذر (قول لو مش متأكد)، حوّل بين العامية ال			1	2026-12-10	builtin	safe	assets/skills/ling.md
+assets	الأصول والصيانة	سجل ممتلكات فتحي بـasset_add (الاسم، نهاية الضمان، موعد الصيانة)، وراجعها بـasset_list، وذ		schedule_reminder	1	2026-12-10	builtin	safe	assets/skills/assets.md
+n_sum	تلخيص ذكي	يلصق نص أو مقال طويل	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_sum.md
+n_mail	كاتب إيميلات	يطلب إيميل	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_mail.md
+n_cv	سيرة ذاتية	ساعد فتحي يكتب سيرة ذاتية	كتابة ولغة	create_file	1	2026-12-10	builtin	safe	assets/skills/n_cv.md
+n_prompt	محسّن برومبتات	يديك طلب لذكاء اصطناعي	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_prompt.md
+n_eli5	اشرح ببساطة	يقول "اشرحلي ببساطة"	دراسة وحفظ		1	2026-12-10	builtin	safe	assets/skills/n_eli5.md
+n_proscons	مميزات وعيوب	يتردد في حاجة	تحليل وقرار		1	2026-12-10	builtin	safe	assets/skills/n_proscons.md
+n_goal	أهداف SMART	يقول هدف عام	يومي ومهام	add_task	1	2026-12-10	builtin	safe	assets/skills/n_goal.md
+n_habit	متابع عادات	ساعد فتحي يبني عادة صغيرة	يومي ومهام	schedule_reminder,save_note	1	2026-12-10	builtin	safe	assets/skills/n_habit.md
+n_cook	مطبخ من اللي عندك	يقول المكونات اللي عنده	يومي ومهام		1	2026-12-10	builtin	safe	assets/skills/n_cook.md
+n_trip	تخطيط رحلة	يخطط لرحلة	بحث ومعرفة	search_web	1	2026-12-10	builtin	safe	assets/skills/n_trip.md
+n_gift	أفكار هدايا	اسأل عن الشخص والمناسبة واهتماماته، وبعدين اقترح 6 أفكار متنوعة مرتبة من الأنسب، كل فكرة ب	يومي ومهام		1	2026-12-10	builtin	safe	assets/skills/n_gift.md
+n_sql	مساعد SQL وRegex	يوصف استعلام أو نمط نصي	برمجة وتقنية		1	2026-12-10	builtin	safe	assets/skills/n_sql.md
+n_git	مساعد Git	يسأل عن Git	برمجة وتقنية		1	2026-12-10	builtin	safe	assets/skills/n_git.md
+n_ui	مصمم واجهات	يطلب واجهة أو صفحة	برمجة وتقنية		1	2026-12-10	builtin	safe	assets/skills/n_ui.md
+n_names	أسماء ومشاريع	يطلب اسم لمشروع أو تطبيق	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_names.md
+n_story	حكايات قصيرة	اكتب قصة قصيرة بالعربي الفصيح البسيط حسب طلب فتحي (النوع والشخصيات والطول). ابدأ بمشهد، وخ	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_story.md
+n_proof	مدقق لغوي عربي	يلصق نص	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_proof.md
+n_math	حل مسائل بخطوات	يديك مسألة حساب أو جبر	دراسة وحفظ	calc	1	2026-12-10	builtin	safe	assets/skills/n_math.md
+n_fact	فاحص معلومات	يسأل هل معلومة صح	بحث ومعرفة	search_web	1	2026-12-10	builtin	safe	assets/skills/n_fact.md
+n_interview	تدريب مقابلات	اعمل مقابلة تجريبية	يومي ومهام		1	2026-12-10	builtin	safe	assets/skills/n_interview.md
+n_speech	كاتب كلمات	يطلب كلمة أو خطبة قصيرة أو تهنئة	كتابة ولغة		1	2026-12-10	builtin	safe	assets/skills/n_speech.md
+n_morning	صباح الخير ومتابعة	يقول صباح الخير أو "إيه الجديد"	يومي ومهام	list_tasks,morning_summary	1	2026-12-10	builtin	safe	assets/skills/n_morning.md
+n_pitch	عرض فكرة (Pitch)	حول فكرة فتحي لعرض من 5 أسطر	أعمال		1	2026-12-10	builtin	safe	assets/skills/n_pitch.md
+n_study2	طريقة فاينمان	يذاكر موضوع	دراسة وحفظ		1	2026-12-10	builtin	safe	assets/skills/n_study2.md
