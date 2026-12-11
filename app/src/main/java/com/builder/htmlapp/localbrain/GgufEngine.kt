@@ -23,7 +23,9 @@ class GgufEngine(
         JniLlamaEngine(file, ctx, th, verify)
     },
     /** Where the attempt log goes. Injected so a unit test can read it without Android's log. */
-    private val log: (String) -> Unit = { android.util.Log.i(TAG, it) },
+    /* The log is a record, not a requirement: a run without a usable android.util.Log (a plain JVM
+       test) must not turn a reply into an exception. */
+    private val log: (String) -> Unit = { msg -> try { android.util.Log.i(TAG, msg) } catch (_: Throwable) {} },
     /**
      * Whether the owner still wants this model. Asked before every attempt after the first: a tier
      * change, a cancelled job or an unload means the chain stops instead of opening a model he no
@@ -128,6 +130,21 @@ class GgufEngine(
     @Volatile var lastTrimmedChars: Int = 0
         private set
 
+    /**
+     * Whether the reply on screen came out of a real sampling chain. False means the engine in use has
+     * no sampler and the reply is greedy; the log says so, and nothing pretends otherwise.
+     */
+    @Volatile var lastSamplingHonoured: Boolean = true
+        private set
+
+    /** What the repetition detector said about the reply that was returned. Clean before the first one. */
+    @Volatile var lastRepeat: RepeatGuard.Verdict = RepeatGuard.Verdict.CLEAN
+        private set
+
+    /** Whether the reply on screen is the second draw, made because the first one repeated itself. */
+    @Volatile var lastRepeatRetried: Boolean = false
+        private set
+
     /** The largest context this phone can hold right now, from the memory it reports. */
     fun ceiling(): Int = ContextBudget.ceiling(freeRamBytes())
 
@@ -160,7 +177,7 @@ class GgufEngine(
     }
 
     override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String =
-        generate(system, prompt, timeoutMs, GenParams.DEFAULT, onChunk)
+        generate(system, prompt, timeoutMs, GenParams.tuned(), onChunk)
 
     /**
      * نفس [generate] بمعاملات. أي معامل الحلقة الحالية ما تقدرش تحترمه بيرمي استثناء باسمه، مش
@@ -179,10 +196,11 @@ class GgufEngine(
            say whether every attempt came back empty. */
         var emptyReplies = 0
         lastTrimmedChars = 0
+        lastRepeatRetried = false
 
         /* Attempt 1: the whole question, as it is. Nothing is cut here. */
         try {
-            val text = runOnce(built, want)
+            val text = runOnce(built, prompt, want, params)
             lastStep = GenStep.AS_IS
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
@@ -210,7 +228,7 @@ class GgufEngine(
                 )
             }
             reopenAt(need)
-            val text = runOnce(built, want)
+            val text = runOnce(built, prompt, want, params)
             lastStep = GenStep.BIGGER_CONTEXT
             lastAttemptLog = failures
             log("attempt 2 (bigger context " + nCtxNow + ") answered")
@@ -226,7 +244,7 @@ class GgufEngine(
             lastTrimmedChars = fit.droppedChars
             failures.add(fit.line())
             log(fit.line())
-            val text = runOnce(fit.prompt, budget, tolerateTrim = true)
+            val text = runOnce(fit.prompt, prompt, budget, params, tolerateTrim = true)
             lastStep = GenStep.TRIMMED_PROMPT
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
@@ -252,24 +270,59 @@ class GgufEngine(
      *   where the question was already trimmed on purpose and [tolerateTrim] records it instead.
      * - the reply is empty.
      */
-    private fun runOnce(prompt: String, tokens: Int, tolerateTrim: Boolean = false): String {
+    private fun runOnce(prompt: String, question: String, tokens: Int, params: GenParams,
+                        tolerateTrim: Boolean = false): String {
         val e = engine ?: throw IllegalStateException("engine not loaded")
         val t0 = System.currentTimeMillis()
-        val raw = e.generate(prompt, tokens)
-        lastGenerateMs = System.currentTimeMillis() - t0
-        /* The model opens on this call, not when the engine object was built. The owner is asked
-           again now that it has opened, so a tier change during the load cannot come back as a reply
-           from the tier he left. */
-        if (!stillWanted()) throw Cancelled("generation stopped: the tier changed while the model was loading")
-        val dropped = (e as? com.builder.htmlapp.engine.TrimReporting)?.lastTrimmedTokens() ?: 0
-        if (dropped > 0) {
-            if (!tolerateTrim) throw Trimmed(dropped)
-            lastTrimmedChars += dropped * PromptTrim.CHARS_PER_TOKEN
-            log("the native side dropped " + dropped + " more prompt tokens on the last attempt")
+        var p = params
+        var retried = false
+        while (true) {
+            val raw = runEngine(e, prompt, tokens, p)
+            lastGenerateMs = System.currentTimeMillis() - t0
+            /* The model opens on this call, not when the engine object was built. The owner is asked
+               again now that it has opened, so a tier change during the load cannot come back as a reply
+               from the tier he left. */
+            if (!stillWanted()) throw Cancelled("generation stopped: the tier changed while the model was loading")
+            val dropped = (e as? com.builder.htmlapp.engine.TrimReporting)?.lastTrimmedTokens() ?: 0
+            if (dropped > 0) {
+                if (!tolerateTrim) throw Trimmed(dropped)
+                lastTrimmedChars += dropped * PromptTrim.CHARS_PER_TOKEN
+                log("the native side dropped " + dropped + " more prompt tokens on the last attempt")
+            }
+            val text = Qwen3Prompt.clean(raw)
+            if (text.isEmpty()) throw EmptyReply()
+            val verdict = RepeatGuard.inspect(question, text)
+            if (!verdict.repeated) { lastRepeat = verdict; return text }
+            log("repetition caught at " + verdict.stage.label + ": " + verdict.detail)
+            /* One more draw with a different seed, and only when the chain can actually give a
+               different answer. Under greedy the same bytes come back, so asking again is a wasted
+               decode and not a retry. */
+            if (!retried && lastSamplingHonoured && (p.temperature ?: 0.0) > 0.0) {
+                retried = true
+                lastRepeatRetried = true
+                p = p.withSeed((p.seed ?: GenParams.DEFAULT_SEED) + 1)
+                continue
+            }
+            /* Still repeating and there is no second draw to make: the reply goes back as it is and
+               the verdict says what was wrong with it. Nothing is hidden. */
+            lastRepeat = verdict
+            return text
         }
-        val text = Qwen3Prompt.clean(raw)
-        if (text.isEmpty()) throw EmptyReply()
-        return text
+    }
+
+    /**
+     * One call to the engine. The sampling chain is used when the engine has one; when it does not,
+     * the greedy call is made and the fact is written down instead of the parameters being silently
+     * dropped.
+     */
+    private fun runEngine(e: LlamaEngine, prompt: String, tokens: Int, params: GenParams): String {
+        if (!e.honoursSampling()) {
+            lastSamplingHonoured = false
+            log("no sampling chain on this engine: the reply is greedy and the parameters were not applied")
+            return e.generate(prompt, tokens)
+        }
+        lastSamplingHonoured = true
+        return e.generate(prompt, tokens, params.sampling(Qwen3Prompt.STOP_TOKENS))
     }
 
     private fun note(step: GenStep, t: Throwable): String {
@@ -339,6 +392,13 @@ object Qwen3Prompt {
     private const val IM_START = "<|im_start|>"
     private const val IM_END = "<|im_end|>"
 
+    /**
+     * رموز نهاية الدور اللي القالب بيمليها، ودي اللي الحلقة الأصلية بتوقف عليها: نهاية الدور،
+     * نهاية النص، وبداية دور جديد. التالتة مهمة لأن موديل صغير بيكمّل ويكتب <|im_start|> بنفسه،
+     * وده لازم يتمسك كوقوف مش يتساب يكتب دور تاني.
+     */
+    val STOP_TOKENS: List<String> = listOf(IM_END, "<|endoftext|>", IM_START)
+
     fun build(system: String?, user: String): String {
         val sys = neutralize(system.orEmpty()).trim()
         val sysTurn = if (sys.isEmpty()) "/no_think" else sys + "\n/no_think"
@@ -358,7 +418,11 @@ object Qwen3Prompt {
         if (open >= 0) out = out.substring(0, open)
         val strayClose = out.indexOf("</think>")
         if (strayClose >= 0) out = out.substring(strayClose + "</think>".length)
-        out = out.replace(IM_END, "").replace(IM_START + "assistant", "")
+        /* الموديل اللي عدّى نهاية دوره بيبدأ يكتب الدور اللي بعده. اللي بعد أول علامة دور مش جزء
+           من الرد ده، فبيتشال كله مش العلامة لوحدها. */
+        val nextTurn = out.indexOf(IM_START)
+        if (nextTurn >= 0) out = out.substring(0, nextTurn)
+        out = out.replace(IM_END, "")
         return out.trim()
     }
 }
