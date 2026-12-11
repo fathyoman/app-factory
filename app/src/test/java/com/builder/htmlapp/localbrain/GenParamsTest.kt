@@ -34,18 +34,21 @@ class GenParamsTest {
         assertTrue(p.inert()[0].contains("seed=42"))
     }
 
-    @Test fun pass2_is_rejected_and_names_each_parameter() {
-        val bad = GenParams.pass2().unsupported()
-        assertEquals(3, bad.size)
-        assertTrue(bad.any { it.startsWith("temperature=0.7") })
-        assertTrue(bad.any { it.startsWith("top_k=20") })
-        assertTrue(bad.any { it.startsWith("top_p=0.9") })
+    /* الحلقة الأصلية بقت بتبني sampler chain، فpass2 بقى محترم. التست القديم كان بيثبت العيب. */
+    @Test fun pass2_is_now_honoured_by_the_chain() {
+        val p = GenParams.pass2()
+        assertEquals(0, p.unsupported().size)
+        val s = p.sampling()
+        assertEquals(0.7f, s.temperature, 0.0001f)
+        assertEquals(20, s.topK)
+        assertEquals(0.9f, s.topP, 0.0001f)
+        assertFalse(s.greedy)
     }
 
-    @Test fun an_explicit_stop_is_rejected_because_it_cannot_stop_the_loop() {
-        val bad = GenParams(stop = "<|im_end|>").unsupported()
-        assertEquals(1, bad.size)
-        assertTrue(bad[0].contains("not a stop"))
+    @Test fun an_explicit_stop_reaches_the_loop_with_the_template_stops() {
+        val p = GenParams(stop = "<|im_end|>")
+        assertEquals(0, p.unsupported().size)
+        assertEquals(listOf("<|im_end|>", "<|endoftext|>"), p.sampling(listOf("<|endoftext|>")).stop)
     }
 
     @Test fun a_lower_max_tokens_is_honoured_not_rejected() {
