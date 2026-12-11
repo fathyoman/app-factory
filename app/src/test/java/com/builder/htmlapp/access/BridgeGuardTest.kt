@@ -24,21 +24,21 @@ import java.io.File
  */
 class BridgeGuardTest {
 
+    /**
+     * The repo root, not the module. Gradle runs a unit test with its working directory at the module
+     * (app/), and the module carries its own src/main/java, so "a src/main/java lives here" proves
+     * nothing: the old rule answered app/ and every scan then opened app/app/src/main/java and failed
+     * with FileNotFoundException. The root is the directory that holds the module and the Gradle
+     * settings file.
+     */
     private fun repoRoot(): File {
-        val candidates = mutableListOf<File>()
-        val start = File(System.getProperty("nova.root") ?: System.getProperty("user.dir"))
-        var d: File? = start.absoluteFile
+        val start = File(System.getProperty("nova.root") ?: System.getProperty("user.dir")).absoluteFile
+        var d: File? = start
         while (d != null) {
-            candidates.add(d)
+            if (File(d, "app/src/main/java").isDirectory && File(d, "settings.gradle").isFile) return d
             d = d.parentFile
         }
-        for (c in candidates) {
-            for (sub in listOf("app/src/main/java", "src/main/java")) {
-                val f = File(c, sub)
-                if (f.isDirectory) return c
-            }
-        }
-        fail("no app/src/main/java above " + start.absolutePath)
+        fail("no repo root (a directory holding app/src/main/java and settings.gradle) above " + start.absolutePath)
         throw IllegalStateException()
     }
 
