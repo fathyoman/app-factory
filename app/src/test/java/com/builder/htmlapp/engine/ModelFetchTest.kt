@@ -40,8 +40,12 @@ class ModelFetchTest {
         val msg = ModelDownloadController.start(dest, open = { ByteArrayInputStream(data) }, freeBytes = { 1L shl 30 },
             size = data.size.toLong(), sha256 = "0".repeat(64), sync = true)
         assertTrue(msg, msg.startsWith("فشل"))
+        // A file that fails the hash never lands under the model's name. The .part is the resume point
+        // the downloader keeps on a failed check, so it is expected here and cleaned up by the test.
         assertFalse(dest.exists())
-        assertFalse(File(dest.absolutePath + ".part").exists())
+        val part = File(dest.absolutePath + ".part")
+        assertTrue(part.isFile)
+        part.delete()
     }
 
     @Test fun lowSpaceRefusedAndNotRunning() {
