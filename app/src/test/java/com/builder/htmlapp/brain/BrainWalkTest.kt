@@ -30,7 +30,10 @@ class BrainWalkTest {
     @Test
     fun keepsTheContentWordsOfAQuestion() {
         val t = BrainWalk.terms("ما معنى الفناء في التصوف")
-        assertEquals(listOf("معني", "الفناء", "التصوف"), t)
+        // "معني" is how the question is asked, not what it is about: it sits in BrainWalk.QWORDS and in
+        // the page's own NV_SF list, so it is not a content term. The books have to answer for the two
+        // words that remain, and coverage is measured on those two.
+        assertEquals(listOf("الفناء", "التصوف"), t)
     }
 
     @Test
