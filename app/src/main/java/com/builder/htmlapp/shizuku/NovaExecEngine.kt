@@ -10,7 +10,13 @@ internal enum class ExecPath { NONE, USER_SERVICE, BOOTSTRAP }
 /** Where the layer stands right now. */
 internal enum class ExecState { IDLE, BINDING, READY, FAILED }
 
-/** One finished call, whether it ran, and what stopped it when it did not. */
+/**
+ * One finished call, whether it ran, and what stopped it when it did not.
+ *
+ * [safeToRetry] is the one field a fallback may act on: true only when the command provably never
+ * started anywhere, so another door can run it without repeating a real action. A deadline, a
+ * non-zero exit or a binder that died mid-call all leave it false.
+ */
 internal class ExecOutcome(
     val ok: Boolean,
     val exit: Int,
@@ -19,6 +25,7 @@ internal class ExecOutcome(
     val failure: ExecFailure?,
     val path: ExecPath,
     val ms: Long,
+    val safeToRetry: Boolean = false,
 )
 
 /** The answer to spawnDetached: a pid when it started, a code when it did not. */
@@ -97,12 +104,30 @@ internal class NovaExecEngine(
     private val cancelCount = AtomicInteger()
 
     /** Cheap enough to ask on every call: no bind, no service, just Shizuku answering about itself. */
-    fun canRun(): Boolean {
-        if (api.apiPackage == null) return false
-        if (!api.pingBinder()) return false
-        if (!api.hasPermission()) return false
+    fun canRun(): Boolean = probe() == null
+
+    /**
+     * The pre-flight the router asks before it picks a door: the first thing that would stop a call,
+     * or null when nothing would. It never binds, so asking costs a couple of binder round trips and
+     * not fifteen seconds.
+     */
+    fun probe(): ExecFailure? {
+        if (api.apiPackage == null) {
+            return ExecFailure(FailureCode.SHIZUKU_MISSING, "neither rikka.shizuku nor moe.shizuku.api is on the classpath")
+        }
+        if (!api.pingBinder()) return ExecFailure(FailureCode.SHIZUKU_NOT_RUNNING)
+        if (!api.hasPermission()) return ExecFailure(FailureCode.PERMISSION_DENIED)
         val version = api.version()
-        return version < 0 || version >= MIN_API_VERSION
+        if (version < 0) return ExecFailure(FailureCode.VERSION_CHECK_FAILED, "getVersion() did not answer")
+        if (version < MIN_API_VERSION) return ExecFailure(FailureCode.VERSION_UNSUPPORTED, "server API " + version)
+        return null
+    }
+
+    /** The in-app permission request, for the builds that route it through a Shizuku provider. */
+    fun requestPermission(): Boolean = try {
+        api.requestPermission(PERMISSION_REQUEST_CODE)
+    } catch (t: Throwable) {
+        false
     }
 
     fun status(): Status {
@@ -170,14 +195,17 @@ internal class NovaExecEngine(
         val started = System.currentTimeMillis()
         val runner = ready()
         if (runner == null) {
-            return ExecOutcome(false, ExecOutput.LAUNCH_FAILED, false, "", lastFailure ?: ExecFailure(FailureCode.NO_TRANSPORT), path, 0L)
+            // Nothing was sent anywhere, so another door may still run it.
+            return ExecOutcome(false, ExecOutput.LAUNCH_FAILED, false, "", lastFailure ?: ExecFailure(FailureCode.NO_TRANSPORT), path, 0L, true)
         }
         val raw = try {
             runner.exec(argv, env, dir, maxBytes, timeoutMs)
         } catch (t: Throwable) {
             lastExecMs = System.currentTimeMillis() - started
             drop(runner, ExecFailure.fromThrowable(FailureCode.DEAD_BINDER, t))
-            return ExecOutcome(false, ExecOutput.LAUNCH_FAILED, false, "", lastFailure, path, lastExecMs)
+            // The binder died while the call was in flight: the command may have started, so it must
+            // never be re-sent through another door.
+            return ExecOutcome(false, ExecOutput.LAUNCH_FAILED, false, "", lastFailure, path, lastExecMs, false)
         }
         val parsed = ExecOutput.parse(raw)
         execCount.incrementAndGet()
@@ -188,7 +216,9 @@ internal class NovaExecEngine(
             else -> null
         }
         record("exec", parsed.ok, lastExecMs, "exit=" + parsed.exit + (if (parsed.timedOut) " timeout" else ""))
-        return ExecOutcome(parsed.ok, parsed.exit, parsed.timedOut, parsed.text, failure, path, lastExecMs)
+        // "launch failed" is the service saying ProcessBuilder threw: no process, nothing ran.
+        val neverStarted = parsed.launchFailed && parsed.text.startsWith(LAUNCH_FAILED_PREFIX)
+        return ExecOutcome(parsed.ok, parsed.exit, parsed.timedOut, parsed.text, failure, path, lastExecMs, neverStarted)
     }
 
     fun spawnDetached(argv: Array<String>, env: Array<String>?, dir: String?, logPath: String): SpawnOutcome {
@@ -401,5 +431,11 @@ internal class NovaExecEngine(
         const val MIN_API_VERSION = 11
 
         private const val MAX_STEPS = 24
+
+        /** What the service prints when ProcessBuilder threw before starting anything. */
+        const val LAUNCH_FAILED_PREFIX = "launch failed"
+
+        /** The request code for the in-app permission dialog; any value works, Shizuku echoes it back. */
+        const val PERMISSION_REQUEST_CODE = 7101
     }
 }
