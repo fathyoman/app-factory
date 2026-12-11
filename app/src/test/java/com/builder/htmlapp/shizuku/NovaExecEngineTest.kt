@@ -100,6 +100,14 @@ class NovaExecEngineTest {
             unbindCalls++
         }
 
+        var permissionAsked = 0
+        var permissionAnswer = true
+
+        override fun requestPermission(code: Int): Boolean {
+            permissionAsked++
+            return permissionAnswer
+        }
+
         override fun newProcess(argv: Array<String>): Any? = null
         override fun asServiceHandle(binder: Any?): NovaServiceHandle? = if (binder == null) null else handle
 
@@ -314,6 +322,25 @@ class NovaExecEngineTest {
         assertTrue(names.contains("exec"))
         assertTrue(engine.status().steps.all { it.ms >= 0 })
         assertTrue(engine.status().bindMs >= 0)
+    }
+
+    @Test
+    fun probeNamesTheCauseAndNeverBinds() {
+        assertEquals(FailureCode.SHIZUKU_MISSING, engine(FakeApi(apiPackage = null)).probe()?.code)
+        assertEquals(FailureCode.SHIZUKU_NOT_RUNNING, engine(FakeApi(ping = false)).probe()?.code)
+        assertEquals(FailureCode.PERMISSION_DENIED, engine(FakeApi(permitted = false)).probe()?.code)
+        assertEquals(FailureCode.VERSION_UNSUPPORTED, engine(FakeApi(versionAnswer = 10)).probe()?.code)
+        val api = FakeApi()
+        assertNull(engine(api).probe())
+        assertEquals("a pre-flight must not bind", 0, api.bindCalls)
+    }
+
+    @Test
+    fun thePermissionRequestIsAnsweredByTheApi() {
+        val api = FakeApi().apply { permissionAnswer = false }
+        val engine = engine(api)
+        assertFalse(engine.requestPermission())
+        assertEquals(1, api.permissionAsked)
     }
 
     @Test
