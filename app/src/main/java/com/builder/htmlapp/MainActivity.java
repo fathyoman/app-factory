@@ -36,7 +36,6 @@ public class MainActivity extends Activity {
     private android.webkit.PermissionRequest pendingPermissionRequest;
     private android.webkit.GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
-    private volatile boolean remoteContentSeen;
     private volatile boolean allowRemote;
     /** عدد الطلبات اللي اتمنعت، وآخر النطاقات اللي حاولت، عشان الصفحة تقول للمستخدم بدل ما تسكت. */
     private final java.util.concurrent.atomic.AtomicInteger blockedRemoteCount = new java.util.concurrent.atomic.AtomicInteger();
@@ -183,7 +182,6 @@ public class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
                 if (url != null && url.startsWith("file:///android_asset/")) {
-                    remoteContentSeen = false;
                     allowRemote = false;
                 }
                 super.onPageStarted(view, url, favicon);
@@ -191,7 +189,6 @@ public class MainActivity extends Activity {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String rs = request.getUrl().getScheme() == null ? "" : request.getUrl().getScheme();
                 if (!rs.equals("http") && !rs.equals("https")) { return null; }
-                remoteContentSeen = true;
                 if (allowRemote) { return null; }
                 noteBlockedRemote(request.getUrl().getHost());
                 return new android.webkit.WebResourceResponse("text/plain", "utf-8",
