@@ -17,6 +17,10 @@ android {
         freeCompilerArgs += ['-Xskip-metadata-version-check']
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    // Shizuku loads the user service (app/src/main/aidl/.../INovaUserService.aidl) by name in the
+    // process it forks for the app, so the interface has to be generated and shipped. AGP 8 leaves
+    // AIDL off by default; this is the one switch that turns it on for that file.
+    buildFeatures { aidl true }
     // Ship the local brain's x86_64 lib out of the APK: Fa's phone is arm64; x86_64 devices keep everything else.
     packagingOptions {
         jniLibs.excludes += ['lib/x86_64/liblitertlm_jni.so']
