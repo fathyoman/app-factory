@@ -110,32 +110,44 @@ internal object AdbShellBackend : Backend {
 
     override fun run(capability: Capability, args: Map<String, String>): CapResult {
         val ctx = Broker.context() ?: return CapResult(false, "", "الجسر لسه ما اتربطش بالتطبيق.")
-        val pkg = args["pkg"].orEmpty()
-        val perm = args["perm"].orEmpty()
-        val op = args["op"].orEmpty()
-        val cmd = when (capability) {
-            Capability.GRANT_PERMISSION -> "pm grant $pkg $perm"
-            Capability.REVOKE_PERMISSION -> "pm revoke $pkg $perm"
-            Capability.GET_APPOP -> if (op.isBlank()) "appops get $pkg" else "appops get $pkg $op"
-            Capability.SET_APPOP -> "appops set $pkg $op " + (args["mode"] ?: "allow")
-            Capability.RESET_APPOP -> if (op.isBlank()) "appops reset $pkg" else "appops reset $pkg $op"
-            Capability.FREEZE_APP -> "pm disable-user $pkg"
-            Capability.UNFREEZE_APP -> "pm enable $pkg"
-            Capability.UNINSTALL_APP -> "pm uninstall $pkg"
-            Capability.INSTALL_EXISTING -> "pm install-existing $pkg"
-            Capability.CLEAR_DATA -> "pm clear $pkg"
-            Capability.FORCE_STOP -> "am force-stop $pkg"
-            Capability.START_ACTIVITY -> "am start -n $pkg"
-            Capability.DUMP_PACKAGE -> if (pkg.isBlank()) "dumpsys package" else "dumpsys package $pkg"
-            Capability.LIST_PACKAGES -> "pm list packages -3"
-            Capability.READ_SETTING -> "settings get ${args["ns"].orEmpty()} ${args["key"].orEmpty()}"
-            Capability.WRITE_SETTING -> "settings put ${args["ns"].orEmpty()} ${args["key"].orEmpty()} ${args["value"].orEmpty()}"
-            Capability.READ_PROP -> "getprop ${args["key"].orEmpty()}"
-            Capability.NETWORK_TOGGLE -> "svc ${args["what"].orEmpty()} ${args["state"].orEmpty()}"
-            Capability.SHELL -> args["cmd"].orEmpty()
-        }
+        val cmd = capabilityCommand(capability, args)
         if (cmd.isBlank()) return CapResult(false, "", "الأمر ناقص بيانات، فمش هنفّذه.")
         val r = Access.exec(ctx, cmd)
         return CapResult(r.ok, r.out, r.why)
+    }
+}
+
+/**
+ * The command a capability means, in one place.
+ *
+ * It used to live inside [AdbShellBackend], which was fine while there was one transport. There are
+ * two now (adb shell and Shizuku), and two copies of this mapping would drift into two different
+ * meanings for the same capability. Every transport builds its command here, and every transport
+ * still passes the result through [AccessPolicy] before running it.
+ */
+internal fun capabilityCommand(capability: Capability, args: Map<String, String>): String {
+    val pkg = args["pkg"].orEmpty()
+    val perm = args["perm"].orEmpty()
+    val op = args["op"].orEmpty()
+    return when (capability) {
+        Capability.GRANT_PERMISSION -> "pm grant $pkg $perm"
+        Capability.REVOKE_PERMISSION -> "pm revoke $pkg $perm"
+        Capability.GET_APPOP -> if (op.isBlank()) "appops get $pkg" else "appops get $pkg $op"
+        Capability.SET_APPOP -> "appops set $pkg $op " + (args["mode"] ?: "allow")
+        Capability.RESET_APPOP -> if (op.isBlank()) "appops reset $pkg" else "appops reset $pkg $op"
+        Capability.FREEZE_APP -> "pm disable-user $pkg"
+        Capability.UNFREEZE_APP -> "pm enable $pkg"
+        Capability.UNINSTALL_APP -> "pm uninstall $pkg"
+        Capability.INSTALL_EXISTING -> "pm install-existing $pkg"
+        Capability.CLEAR_DATA -> "pm clear $pkg"
+        Capability.FORCE_STOP -> "am force-stop $pkg"
+        Capability.START_ACTIVITY -> "am start -n $pkg"
+        Capability.DUMP_PACKAGE -> if (pkg.isBlank()) "dumpsys package" else "dumpsys package $pkg"
+        Capability.LIST_PACKAGES -> "pm list packages -3"
+        Capability.READ_SETTING -> "settings get ${args["ns"].orEmpty()} ${args["key"].orEmpty()}"
+        Capability.WRITE_SETTING -> "settings put ${args["ns"].orEmpty()} ${args["key"].orEmpty()} ${args["value"].orEmpty()}"
+        Capability.READ_PROP -> "getprop ${args["key"].orEmpty()}"
+        Capability.NETWORK_TOGGLE -> "svc ${args["what"].orEmpty()} ${args["state"].orEmpty()}"
+        Capability.SHELL -> args["cmd"].orEmpty()
     }
 }
