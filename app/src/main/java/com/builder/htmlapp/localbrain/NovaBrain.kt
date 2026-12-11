@@ -314,12 +314,35 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun askBooks(question: String): String = if (trusted.ok()) try {
         lastGen = null
-        val s = com.builder.htmlapp.brain.BrainAnswer.answer(app, question) { system, user ->
-            when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
-                is GenResult.Ok -> { lastGen = r.metrics; r.text }
-                is GenResult.Failed -> throw IllegalStateException(r.reason)
-            }
-        }
+        /* The passages are the answer: the walk found the words, so the owner reads them. No model
+           runs on this path, so a generation cannot fail here and the books cannot come back empty. */
+        com.builder.htmlapp.brain.BrainAnswer.answer(app, question)
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
+            (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
+    } else ""
+
+    /**
+     * The same question, answered by the on-device model instead of the passage text.
+     *
+     * This is the optional mode, called by name from the page: the books path never depends on a
+     * generation, so a model that is slow, out of context or not installed cannot make the main
+     * answer fail.
+     */
+    @JavascriptInterface
+    fun askBooksModel(question: String): String = if (trusted.ok()) try {
+        lastGen = null
+        val s = com.builder.htmlapp.brain.BrainAnswer.answer(
+            ctx = app,
+            question = question,
+            generate = { system, user ->
+                when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
+                    is GenResult.Ok -> { lastGen = r.metrics; r.text }
+                    is GenResult.Failed -> throw IllegalStateException(r.reason)
+                }
+            },
+            useModel = true
+        )
         mergeGen(s)
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
