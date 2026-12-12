@@ -1009,7 +1009,9 @@ public class MainActivity extends Activity {
                                     }
                                 }, llamaClient),
                         new NovaUiController(MainActivity.this), 12);
-                loop.setAudit(new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-actions.jsonl"), 200));
+                /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
+                   بيلغوا قص بعض. */
+                loop.setAudit(NovaCommands.actionLog(this));
                 agentRunning = loop;
                 new Thread(new Runnable() { public void run() {
                     String out;
@@ -1036,9 +1038,11 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 try {
                     android.content.SharedPreferences.Editor ed = getSharedPreferences("nova_model", 0).edit();
-                    if (baseUrl != null) { ed.putString("baseUrl", baseUrl.trim()); }
-                    if (model != null) { ed.putString("model", model.trim()); }
-                    if (apiKey != null) { ed.putString("apiKey", apiKey.trim()); }
+                    /* فاضي مش معناه «امسح»: الصفحة بتبعت فاضي لما تختار مزود تاني، ومسح عنوان
+                       سيرفر كان فتحي ظبطه في «تحكم نوفا» بيضيّع إعداده. الفاضي بيتساب زي ما هو. */
+                    if (baseUrl != null && baseUrl.trim().length() > 0) { ed.putString("baseUrl", baseUrl.trim()); }
+                    if (model != null && model.trim().length() > 0) { ed.putString("model", model.trim()); }
+                    if (apiKey != null && apiKey.trim().length() > 0) { ed.putString("apiKey", apiKey.trim()); }
                     if (geminiKey != null && geminiKey.trim().length() > 0) { ed.putString("geminiKey", geminiKey.trim()); }
                     if (geminiModel != null && geminiModel.trim().length() > 0) { ed.putString("geminiModel", geminiModel.trim()); }
                     ed.apply();

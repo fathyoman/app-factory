@@ -52,6 +52,9 @@ public class NovaAliveService extends Service {
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", true).apply();
         try { startForeground(NOTIF_ID, notif()); } catch (Throwable ignored) {}
         refreshSchedules();
+        /* بوت تليجرام كان بيقوم مع فتح الصفحة بس، فالخدمة كانت بتحافظ على العملية وهو ميت جواها.
+           startPolling بيرجع فورًا لو مفيش توكن محفوظ. */
+        try { NovaTelegram.get(this).startPolling(); } catch (Throwable ignored) {}
         return START_STICKY;
     }
 
@@ -91,7 +94,7 @@ public class NovaAliveService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setContentTitle("نوفا شغالة في الخلفية")
-                .setContentText("المنبهات والأذان وبوت تليجرام شغالين. تقدر تقفلها من الإعدادات.")
+                .setContentText("المنبهات والأذان والورد بيتجدولوا لوحدهم. بوت تليجرام كمان لو التوكن محفوظ. تقفلها من الإعدادات.")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(pi)
                 .setOngoing(true);
