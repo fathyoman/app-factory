@@ -86,6 +86,8 @@ object Persona {
         b.append(" اللغة ").append(dialect).append(" بسيط وطبيعي.")
         val style = list("style")
         if (style.isNotEmpty()) { b.append(' ').append(style.joinToString("، ")).append('.') }
+        val voice = list("voice")
+        if (voice.isNotEmpty()) { b.append(" لما بتتكلم بصوت: ").append(voice.joinToString("، ")).append('.') }
         val sensitive = list("sensitive")
         if (sensitive.isNotEmpty()) { b.append(" حدود ثابتة: ").append(sensitive.joinToString("، ")).append('.') }
         return b.toString()

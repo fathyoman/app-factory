@@ -456,6 +456,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
+<script src="persona-text.js"></script>
 <script>
 var DG_MAX=1400;
 var DG={buf:[]};
@@ -1705,6 +1706,7 @@ var _lastMsg={t:'',at:0};
    والوكيل وتليجرام بيقروه من نفس الملف، فالنبرة واحدة والاسم ما بيتغيّرش مع الموديل. */
 var PERSONA_FALLBACK={name:'نوفا',dialect:'مصري',tone:'صاحب قريب، مش مساعد رسمي',
   style:['ابدأ بالإجابة المباشرة من غير مقدمة','من غير حشو ولا اعتذار ولا تكرار للسؤال','على قد السؤال: البسيط سطر أو اتنين، والمركب نقط قصيرة'],
+  voice:['جمل قصيرة بوقفة طبيعية','من غير قراءة نقاط أو عناوين أو أكواد أو روابط','لو الرد فيه قائمة، اتكلمها كجملة واحدة'],
   sensitive:['الفلوس والدفع والتحويل مرفوضة تمامًا','الباسوردات وأكواد التحقق ما تتكتبش ولا تتقرا']};
 var PERSONA=null;
 function personaCfg(){
@@ -1743,8 +1745,11 @@ function personaLead(){
   if(st&&st.length){s+=' '+st.join('، ')+'.';}
   var se=(c.sensitive&&c.sensitive.length)?c.sensitive:PERSONA_FALLBACK.sensitive;
   if(se&&se.length){s+=' حدود ثابتة: '+se.join('، ')+'.';}
+  var vo=(c.voice&&c.voice.length)?c.voice:PERSONA_FALLBACK.voice;
+  if(vo&&vo.length){s+=' لما بتتكلم بصوت: '+vo.join('، ')+'.';}
   return s;
 }
+
 function addMsg(cls,text){
   var _k=cls+'\u0001'+String(text||'');
   var _now=Date.now();
@@ -2149,9 +2154,14 @@ function failCap(name,result){
 }
 /* قبل كلمة «تم»: لو فيه خطوة فشلت، الرد بيقول كده بدل ما يدّعي النجاح. */
 function doneLine(reply){
-  if(reply&&String(reply).trim()){return reply;}
-  if(THINK.failed){return 'خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
-  return 'خلصت الخطوات.';
+  /* كل رد بيعدي من هنا قبل ما يبان: نفس الحشو اللي الشخصية بتمنعه بيتشال في مكان واحد.
+     التحويل نفسه في persona-text.js، ولو الملف مش محمّل الرد بيعدي زي ما هو. */
+  var out;
+  if(reply&&String(reply).trim()){out=String(reply);}
+  else if(THINK.failed){out='خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
+  else{out='خلصت الخطوات.';}
+  try{if(window.NovaText){out=NovaText.reply(out);}}catch(e){}
+  return out;
 }
 async function runTool(name,args){
   var kind=gateKind(name),t0=Date.now(),snap=null;
@@ -2895,6 +2905,8 @@ window.stopSpeech=function(){sqReset();if(window.Android&&Android.stopSpeaking){
    text stream is mistaken for the end of the sound and the last sentence is cut. */
 function engHold(){try{if(window.Voice&&Voice.hold){Voice.hold('engine');}}catch(e){}}
 function speakReply(text){
+  /* المقروء بصوت هو نفس الرد المكتوب بعد تحويله لكلام: مفيش ماركداون ولا إيموجي ولا لينك بيتقرا حرفيًا. */
+  try{if(window.NovaText){text=NovaText.speech(text);}}catch(e){}
   try{if(vpk().indexOf('gm:')===0&&window.nbReady){nbReady();}}catch(e){}
   ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},90000);
   if(!window.Android){return;}
