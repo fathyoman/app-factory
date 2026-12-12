@@ -5257,8 +5257,8 @@ window.__novaTg = {
     } catch (e) {}
   },
   status: function () { try { return JSON.parse(NovaTg.status()); } catch (e) { return {}; } },
-  start: function (token, chat) { try { return JSON.parse(NovaTg.start(token, chat)); } catch (e) { return {}; } },
-  stop: function () { try { return JSON.parse(NovaTg.stop()); } catch (e) { return {}; } },
+  start: function (token, chat) { try { var r = JSON.parse(NovaTg.start(token, chat)); if (r && r.ok !== false && r.running !== false) { try { if (window.Android && Android.aliveTgSet) { Android.aliveTgSet(true); } } catch (e) {} } return r; } catch (e) { return {}; } },
+  stop: function () { try { var r = JSON.parse(NovaTg.stop()); try { if (window.Android && Android.aliveTgSet) { Android.aliveTgSet(false); } } catch (e) {} return r; } catch (e) { return {}; } },
   send: function (t) { try { return JSON.parse(NovaTg.send(t)); } catch (e) { return {}; } }
 };
 /* ===== v69 voice: low latency, no overlap, visible status, Piper off by default ===== */

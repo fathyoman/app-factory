@@ -394,8 +394,8 @@ public class MainActivity extends Activity {
         // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
         // and writes what it did to the audit log.
         w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
-        // Resume the bot after a restart. startPolling() does nothing when no token is saved.
-        tg.startPolling();
+        // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
+        if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
@@ -1011,7 +1011,7 @@ public class MainActivity extends Activity {
                         new NovaUiController(MainActivity.this), 12);
                 /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
                    بيلغوا قص بعض. */
-                loop.setAudit(NovaCommands.actionLog(this));
+                loop.setAudit(NovaCommands.actionLog(MainActivity.this));
                 agentRunning = loop;
                 new Thread(new Runnable() { public void run() {
                     String out;

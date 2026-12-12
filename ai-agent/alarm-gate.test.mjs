@@ -92,6 +92,18 @@ const run = (state, tgOn, docEl) => new Function('calls', 'said', 'docEl', `
   if (!/public void stopPolling\(\)/.test(tg)) { bad('NovaTelegram مافيهاش وقف من الطبقة الأصلية'); } else { ok('فيه وقف من الطبقة الأصلية مش محتاج بوابة الصفحة'); }
 }
 
+/* 3ب) مصدر واحد للحقيقة: فتح التطبيق والخدمة بيسألوا نفس الاختيار، والتوكن لوحده مش إذن */
+{
+  if (!/if \(NovaAliveService\.tgWanted\(MainActivity\.this\)\) \{ tg\.startPolling\(\); \}/.test(main)) {
+    bad('فتح التطبيق لسه بيقوم البوت من غير الاختيار');
+  } else { ok('فتح التطبيق بيسأل نفس الاختيار'); }
+  if (!/tg_set/.test(service)) { bad('مفيش ترقية مرة واحدة لحالة توكن موجود'); }
+  else { ok('الترقية مرة واحدة: توكن متظبط من قبل مايقفش بوت شغال'); }
+  if (!/Android\.aliveTgSet\(true\)/.test(page) || !/Android\.aliveTgSet\(false\)/.test(page)) {
+    bad('بدء/وقف البوت من إعداداته مش مسجلين كاختيار');
+  } else { ok('بدء/وقف البوت من إعداداته بيسجلوا الاختيار'); }
+}
+
 /* 4) الجسر: الحالتين معروضين للصفحة */
 {
   const need = ['aliveTgGet', 'aliveTgSet', 'exactAlarmState', 'exactAlarmAsk'];
