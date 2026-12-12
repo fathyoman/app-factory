@@ -30,23 +30,15 @@ public class NovaAliveService extends Service {
 
     /**
      * تليجرام مع «نوفا حية»: اختيار منفصل وواضح في الإعدادات، ومصدر واحد للحقيقة.
-     * أول مرة بعد التحديث: لو فيه توكن متظبط من قبل، الاختيار بيبدأ مفتوح عشان بوت شغال ما يقفش
-     * من غير ما فتحي يشوف السبب، والصف في الإعدادات بيبقى ظاهر ومقفول بكيفه. توكن جديد لوحده
-     * بعد كده مش بيفتح حاجة.
+     * مقفول افتراضيًا حتى لو فيه توكن محفوظ: التوكن بيفضل محفوظ ومش بيتمسح، بس مش إذن بالتشغيل.
      */
     public static boolean tgWanted(Context c) {
-        try {
-            android.content.SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-            if (p.getBoolean("tg_set", false)) { return p.getBoolean("tg", false); }
-            boolean had = c.getSharedPreferences("nova_tg", 0).getString("token", "").trim().length() > 0;
-            p.edit().putBoolean("tg", had).putBoolean("tg_set", true).apply();
-            return had;
-        } catch (Throwable t) { return false; }
+        try { return c.getSharedPreferences(PREFS, 0).getBoolean("tg", false); } catch (Throwable t) { return false; }
     }
 
     public static void setTgWanted(Context c, boolean on) {
         try {
-            c.getSharedPreferences(PREFS, 0).edit().putBoolean("tg", on).putBoolean("tg_set", true).apply();
+            c.getSharedPreferences(PREFS, 0).edit().putBoolean("tg", on).apply();
             if (on) {
                 /* الخدمة لو شغالة بتستقبل الأمر من جديد فتقوم البوت؛ لو مقفولة، الاختيار محفوظ وبيلزم
                    أول ما تتفتح. */

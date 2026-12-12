@@ -3404,6 +3404,19 @@ async function togglePray(){
 }
 renderPray();
 setTimeout(function(){if(prayOn){schedulePrayer();}},6000);
+/* تليجرام بقى اختيار صريح: لو فيه توكن محفوظ والاختيار مقفول، بنقولها مرة واحدة بدل ما البوت يسكت
+   من غير سبب. مفيش تشغيل تلقائي هنا، بس كلام. */
+setTimeout(function(){
+  try{
+    if(aliveTgOn()){return;}
+    var hasTok=false;
+    try{hasTok=!!(window.NovaTg&&NovaTg.status&&JSON.parse(NovaTg.status()||'{}').hasToken);}catch(e){}
+    if(!hasTok){return;}
+    if(localStorage.getItem('nvTgHint')==='1'){return;}
+    localStorage.setItem('nvTgHint','1');
+    addMsg('bot','بوت تليجرام عندك متظبط، بس شغله مع «نوفا حية» بقى اختيار صريح ومقفول. لو عايزه يرد والتطبيق مقفول، افتح الإعدادات وفعّل «تليجرام مع نوفا الحية». من غير ما تفتحه، نوفا شغالة محلي والتوكن محفوظ زي ما هو.');
+  }catch(e){}
+},7000);
 function loadScript(u){return new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=res;s.onerror=function(){rej(new Error('offline'));};document.head.appendChild(s);});}
 async function pdfText(file){
   if(!window.pdfjsLib){await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');}

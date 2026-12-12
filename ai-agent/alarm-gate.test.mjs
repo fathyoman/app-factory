@@ -97,8 +97,12 @@ const run = (state, tgOn, docEl) => new Function('calls', 'said', 'docEl', `
   if (!/if \(NovaAliveService\.tgWanted\(MainActivity\.this\)\) \{ tg\.startPolling\(\); \}/.test(main)) {
     bad('فتح التطبيق لسه بيقوم البوت من غير الاختيار');
   } else { ok('فتح التطبيق بيسأل نفس الاختيار'); }
-  if (!/tg_set/.test(service)) { bad('مفيش ترقية مرة واحدة لحالة توكن موجود'); }
-  else { ok('الترقية مرة واحدة: توكن متظبط من قبل مايقفش بوت شغال'); }
+  if (/tg_set/.test(service)) { bad('لسه فيه ترقية بتفتح الاختيار من التوكن'); }
+  else { ok('مفيش ترقية: الاختيار مقفول افتراضيًا حتى مع توكن محفوظ'); }
+  if (/getString\("token"[^)]*\)\.trim\(\)\.length\(\)\s*>\s*0/.test(service)) { bad('التوكن لسه بيفتح الاختيار'); }
+  else { ok('التوكن مش بيفتح الاختيار'); }
+  if (!/putString\("token"/.test(tg) || /remove\("token"\)/.test(service + tg)) { bad('التوكن بيتشال أو مش محفوظ'); }
+  else { ok('التوكن بيفضل محفوظ ومش بيتمسح'); }
   if (!/Android\.aliveTgSet\(true\)/.test(page) || !/Android\.aliveTgSet\(false\)/.test(page)) {
     bad('بدء/وقف البوت من إعداداته مش مسجلين كاختيار');
   } else { ok('بدء/وقف البوت من إعداداته بيسجلوا الاختيار'); }
