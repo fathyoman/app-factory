@@ -4,7 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import com.builder.htmlapp.access.TrustedCaller
+import com.builder.htmlapp.access.BridgeSession
 import java.io.File
 import org.json.JSONObject
 
@@ -17,7 +17,7 @@ import org.json.JSONObject
  * The page asks a question and gets either an answer with its timing, or a plain reason it could not
  * answer, so the router can decide to go to the cloud instead of pretending a small model knows.
  */
-class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: TrustedCaller) {
+class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: BridgeSession) {
 
     private val app get() = activity.applicationContext
 
@@ -27,8 +27,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** Which model this phone gets, what it costs to download, and how far along it is. */
     @JavascriptInterface
-    fun statusJson(): String {
-        if (!trusted.ok()) return ""
+    fun statusJson(session: String?): String {
+        if (!trusted.isTrustedOrigin(session)) return ""
         val out = JSONObject()
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
@@ -139,7 +139,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
      * showed state READY, ready false, a perfect file and an empty error - that deadlock.
      */
-    fun ready(): Boolean = if (trusted.ok()) try {
+    fun ready(session: String?): Boolean = if (trusted.isTrustedOrigin(session)) try {
         GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
     } catch (t: Throwable) {
         false
@@ -153,8 +153,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * where the state line reads it and the page is told, so a failure always has words.
      */
     @JavascriptInterface
-    fun download() {
-        if (!trusted.ok()) return
+    fun download(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         Thread {
             try {
                 /* The download is the job: it fetches the tier the job was planned with, whose file
@@ -187,7 +187,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
     @JavascriptInterface
-    fun booksProbe(question: String): String = if (trusted.ok()) try {
+    fun booksProbe(session: String?, question: String): String = if (trusted.isTrustedOrigin(session)) try {
         com.builder.htmlapp.brain.BrainAnswer.probe(app, question)
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + "\"}"
@@ -198,8 +198,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * the HTTP status and the host the CDN sent us to. Nothing is written to disk.
      */
     @JavascriptInterface
-    fun downloadProbe(): String {
-        if (!trusted.ok()) return ""
+    fun downloadProbe(session: String?): String {
+        if (!trusted.isTrustedOrigin(session)) return ""
         if (com.builder.htmlapp.net.NovaNet.isOffline(app)) {
             return "{\"ok\":false,\"reason\":\"" + com.builder.htmlapp.net.NovaNet.refuse("فحص التنزيل") + "\"}"
         }
@@ -236,8 +236,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     @JavascriptInterface
-    fun deleteModel() {
-        if (!trusted.ok()) return
+    fun deleteModel(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         Thread {
             val pin = GgufBrain.pinForJob(app)
             GgufBrain.unload()
@@ -252,15 +252,15 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
     @JavascriptInterface
-    fun setTier(tier: String) {
-        if (!trusted.ok()) return
+    fun setTier(session: String?, tier: String) {
+        if (!trusted.isTrustedSession(session)) return
         GgufBrain.unload()
         GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
     }
 
     @JavascriptInterface
-    fun unload() {
-        if (!trusted.ok()) return
+    fun unload(session: String?) {
+        if (!trusted.isTrustedOrigin(session)) return
         GgufBrain.unload()
     }
 
@@ -272,8 +272,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * already shows "بيفكر". A failure comes back as {ok:false, reason} and never as an empty answer.
      */
     @JavascriptInterface
-    fun ask(system: String, user: String): String {
-        if (!trusted.ok()) return ""
+    fun ask(session: String?, system: String, user: String): String {
+        if (!trusted.isTrustedSession(session)) return ""
         val out = JSONObject()
         val started = System.currentTimeMillis()
         try {
@@ -312,7 +312,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * they do not, the model is never called and the app says so plainly.
      */
     @JavascriptInterface
-    fun askBooks(question: String): String = if (trusted.ok()) try {
+    fun askBooks(session: String?, question: String): String = if (trusted.isTrustedSession(session)) try {
         lastGen = null
         /* The passages are the answer: the walk found the words, so the owner reads them. No model
            runs on this path, so a generation cannot fail here and the books cannot come back empty. */
@@ -330,7 +330,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * answer fail.
      */
     @JavascriptInterface
-    fun askBooksModel(question: String): String = if (trusted.ok()) try {
+    fun askBooksModel(session: String?, question: String): String = if (trusted.isTrustedSession(session)) try {
         lastGen = null
         val s = com.builder.htmlapp.brain.BrainAnswer.answer(
             ctx = app,
@@ -367,7 +367,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
     @JavascriptInterface
-    fun facts(): String = if (trusted.ok()) try {
+    fun facts(session: String?): String = if (trusted.isTrustedOrigin(session)) try {
         val pin = GgufBrain.chosen(app)
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
