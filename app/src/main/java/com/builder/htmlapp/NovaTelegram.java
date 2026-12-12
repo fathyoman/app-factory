@@ -5,9 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import com.builder.htmlapp.access.TrustedCaller;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -46,8 +44,6 @@ public class NovaTelegram implements Runnable {
 
     private final Context ctx;
     private WebView web;
-    /** البوابة. مقفولة لحد ما حد يركّبها، لأن جسر من غير بوابة لازم يفضل مقفول. */
-    private volatile TrustedCaller trusted = TrustedCaller.DENY;
     private Thread thread;
     private volatile boolean running;
     private volatile String lastError = "";
@@ -68,15 +64,7 @@ public class NovaTelegram implements Runnable {
         this.web = w;
     }
 
-    /** نفس attach مع البوابة اللي كل نداء من الصفحة بيعدي عليها. */
-    public void attach(WebView w, TrustedCaller trusted) {
-        this.web = w;
-        if (trusted != null) this.trusted = trusted;
-    }
-
-    @JavascriptInterface
     public String status() {
-        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
         try {
             JSONObject o = new JSONObject();
             o.put("running", running);
@@ -91,9 +79,7 @@ public class NovaTelegram implements Runnable {
     }
 
     /** Save the token + the one chat allowed to command Nova, then start polling. */
-    @JavascriptInterface
     public String start(String token, String allowedChatId) {
-        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         p.edit().putString("token", token == null ? "" : token.trim())
                 .putString("chat", allowedChatId == null ? "" : allowedChatId.trim()).apply();
@@ -101,9 +87,7 @@ public class NovaTelegram implements Runnable {
         return status();
     }
 
-    @JavascriptInterface
     public String stop() {
-        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
         running = false;
         if (thread != null) thread.interrupt();
         thread = null;
@@ -111,18 +95,14 @@ public class NovaTelegram implements Runnable {
     }
 
     /** Push a line back to Fa's chat (e.g. the result of a task). */
-    @JavascriptInterface
     public String send(String text) {
-        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
         String chat = chatId();
         if (chat.isEmpty()) return "{\"ok\":false,\"error\":\"no chat id\"}";
         return call("sendMessage", "chat_id=" + enc(chat) + "&text=" + enc(text == null ? "" : text));
     }
 
     /** Answer a specific message (keeps the thread tidy). */
-    @JavascriptInterface
     public String reply(String messageId, String text) {
-        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
         String chat = chatId();
         if (chat.isEmpty()) return "{\"ok\":false,\"error\":\"no chat id\"}";
         return call("sendMessage", "chat_id=" + enc(chat) + "&text=" + enc(text == null ? "" : text)
