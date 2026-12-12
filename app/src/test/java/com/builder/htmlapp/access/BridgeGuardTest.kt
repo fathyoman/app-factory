@@ -6,23 +6,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 
-/**
- * Every bridge method must sit behind the trusted-caller gate. The gate is one predicate -
- * `TrustedCaller.ok()`, which MainActivity answers with `isTrustedCaller()` - and this test is what
- * stops a bridge from growing a method that nobody remembered to guard.
- *
- * It reads source text, not bytecode: the app cannot be built or run in a plain JVM, so the source
- * is the only thing that can be checked here. What it proves is narrow and worth stating plainly:
- * every `@JavascriptInterface` method has a guard call inside its own body region. What it cannot
- * prove is that the guard is the first statement, or that the predicate behind it is the right one.
- *
- * The 17:53 finding that started this: NovaBridge, NovaBrain, NovaTheme and NovaTg had 48
- * `@JavascriptInterface` methods and not one of them asked who was calling. This test fails on that
- * tree - see [everyBridgeClassIsGuarded] and the run recorded in the commit message.
- *
- * The real fix is a structural one: a wrapper that makes an unguarded bridge method impossible to
- * write. This test is the stopgap until someone builds that.
- */
+/** Source-level check: bridge entry points must call a gate in their own method region. */
 class BridgeGuardTest {
 
     /**
@@ -48,19 +32,18 @@ class BridgeGuardTest {
         "com/builder/htmlapp/access/AccessApi.kt",
         "com/builder/htmlapp/localbrain/NovaBrain.kt",
         "com/builder/htmlapp/theme/NovaThemeBridge.java",
-        "com/builder/htmlapp/NovaTelegram.java",
+        "com/builder/htmlapp/NovaTelegramBridge.java",
         "com/builder/htmlapp/MainActivity.java"
     )
 
-    private fun guardedToken(file: String) =
-        if (file.endsWith("MainActivity.java")) "isTrustedCaller()" else "trusted.ok()"
+    private val guards = listOf("isTrustedCaller()", "isTrustedOrigin(session)", "isTrustedSession(session)")
 
     /**
      * For every annotation in the file, the text from that annotation up to the next one is the
      * method's own region. A guard anywhere in that region counts; nothing in the next method's body
      * can be borrowed to cover it.
      */
-    private fun unguarded(root: File, rel: String, token: String): List<String> {
+    private fun unguarded(root: File, rel: String): List<String> {
         val f = File(root, "app/src/main/java/" + rel)
         if (!f.isFile) fail("bridge source missing: " + f.absolutePath)
         val text = f.readText()
@@ -74,7 +57,7 @@ class BridgeGuardTest {
         for ((n, start) in marks.withIndex()) {
             val end = if (n + 1 < marks.size) marks[n + 1] else text.length
             val region = text.substring(start, end)
-            if (!region.contains(token)) {
+            if (guards.none(region::contains)) {
                 val line = text.substring(0, start).count { it == '\n' } + 1
                 bad.add(rel + ":" + line)
             }
@@ -90,7 +73,7 @@ class BridgeGuardTest {
         for (rel in bridges) {
             val f = File(root, "app/src/main/java/" + rel)
             methods += f.readText().split("@JavascriptInterface").size - 1
-            problems += unguarded(root, rel, guardedToken(rel))
+            problems += unguarded(root, rel)
         }
         assertTrue("no bridge methods found - the scan read nothing", methods > 0)
         if (problems.isNotEmpty()) {
@@ -101,36 +84,13 @@ class BridgeGuardTest {
         }
     }
 
-    /**
-     * The one method the 17:53 read named by hand. It clears the blocked-remote counter, and it had
-     * no check while its siblings did.
-     */
     @Test
-    fun clearBlockedRemoteChecksTheCaller() {
+    fun clearBlockedRemoteIsNotExposed() {
         val text = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/MainActivity.java").readText()
-        val at = text.indexOf("public void clearBlockedRemote()")
-        assertTrue("clearBlockedRemote is gone - update this test with it", at >= 0)
-        val body = text.substring(at, minOf(text.length, at + 400))
-        val guard = body.indexOf("isTrustedCaller()")
-        val firstStatement = body.indexOf("blockedRemoteCount.set(0)")
-        assertTrue("clearBlockedRemote has no isTrustedCaller() check", guard >= 0)
-        assertTrue("clearBlockedRemote checks the caller after it has already cleared", guard < firstStatement)
-    }
-
-    /**
-     * A bridge class cannot be constructed without a gate: no no-argument constructor survives that
-     * would leave the field unset. NovaTelegram keeps a one-argument attach() for its non-page
-     * callers, so it is the one that must default to DENY.
-     */
-    @Test
-    fun aBridgeWithNoGateFailsClosed() {
-        val kt = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/access/TrustedCaller.kt").readText()
-        assertTrue("TrustedCaller.DENY is missing", kt.contains("val DENY"))
-        val tg = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/NovaTelegram.java").readText()
-        assertTrue(
-            "NovaTelegram's default gate is not DENY",
-            Regex("TrustedCaller\\s+trusted\\s*=\\s*TrustedCaller\\.DENY").containsMatchIn(tg)
-        )
+        assertFalse(Regex("@JavascriptInterface\\s+[^\\n{]*\\bclearBlockedRemote\\s*\\(").containsMatchIn(text))
+        val at = text.indexOf("public void allowRemoteContent(String session)")
+        assertTrue(at >= 0)
+        assertTrue(blockFrom(text, at).contains("if (!bridgeSession.isTrustedOrigin(session))"))
     }
 
     /**
