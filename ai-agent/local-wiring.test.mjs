@@ -62,6 +62,7 @@ function block(startMarker) {
   else if (run.indexOf('cpSave({name:name,kind:kind,ok:false})') < 0) no('runTool does not record a failed step');
   else if (page.indexOf("function taskReset(){TASKLEDGER={};try{localStorage.removeItem('aiTaskCp')") < 0) no('a new task does not clear the old checkpoint');
   else if (page.indexOf("setTimeout(function(){try{resumeOffer();}catch(e){}},3500);") < 0) no('the resume offer never runs after boot');
+  else if (page.indexOf("/* المهمة خلصت في الشات، فمفيش حاجة نكملها في الفتحة الجاية. */") < 0) no('a finished turn leaves its checkpoint behind');
   else ok('الخطوات بتتسجل، والمهمة الجديدة بتمسح اللي قبلها، والاستكمال بيشتغل بعد الفتح');
 }
 
@@ -72,6 +73,7 @@ function block(startMarker) {
   else if (res.indexOf('p.safe') < 0) no('resumeOffer does not limit itself to the safe steps');
   else if (res.indexOf('send(') >= 0) no('resumeOffer can reach the model');
   else if (res.indexOf('runTool(p.safe[i]') < 0) no('resumeOffer does not re-read the safe steps');
+  else if ((res.match(/removeItem\('aiTaskCp'\)/g) || []).length < 2) no('resumeOffer leaves the checkpoint behind after replaying it');
   else ok('الاستكمال بيعيد قراءة الخطوات المحلية الآمنة بس');
 }
 

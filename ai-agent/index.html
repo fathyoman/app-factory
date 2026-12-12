@@ -3538,6 +3538,9 @@ async function resumeOffer(){
   if(!p.safe.length){return;}
   var seen=[];
   for(var i=0;i<p.safe.length;i++){try{await runTool(p.safe[i],{});seen.push(p.safe[i]);}catch(e){}}
+  /* القراءة نفسها بتتسجل من جديد جوّه runTool، فبنمسح نقطة الحفظ تاني بعدها
+     عشان ما تتفتحش تاني في كل مرة. */
+  try{localStorage.removeItem('aiTaskCp');}catch(e){}
   if(seen.length){addStep('راجعت الحاجات المحلية اللي كانت مفتوحة قبل ما التطبيق يتقفل، من غير أي فعل برّه الموبايل.');}
 }
 /* places */
@@ -3837,6 +3840,8 @@ async function send(){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+e.message;
   }
   clearInterval(tint);thinking.classList.remove('think');
+  /* المهمة خلصت في الشات، فمفيش حاجة نكملها في الفتحة الجاية. */
+  try{localStorage.removeItem('aiTaskCp');}catch(e){}
   busy=false;
 }
 
