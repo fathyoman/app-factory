@@ -2154,14 +2154,9 @@ function failCap(name,result){
 }
 /* قبل كلمة «تم»: لو فيه خطوة فشلت، الرد بيقول كده بدل ما يدّعي النجاح. */
 function doneLine(reply){
-  /* كل رد بيعدي من هنا قبل ما يبان: نفس الحشو اللي الشخصية بتمنعه بيتشال في مكان واحد.
-     التحويل نفسه في persona-text.js، ولو الملف مش محمّل الرد بيعدي زي ما هو. */
-  var out;
-  if(reply&&String(reply).trim()){out=String(reply);}
-  else if(THINK.failed){out='خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
-  else{out='خلصت الخطوات.';}
-  try{if(window.NovaText){out=NovaText.reply(out);}}catch(e){}
-  return out;
+  if(reply&&String(reply).trim()){return reply;}
+  if(THINK.failed){return 'خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
+  return 'خلصت الخطوات.';
 }
 async function runTool(name,args){
   var kind=gateKind(name),t0=Date.now(),snap=null;
@@ -2905,8 +2900,9 @@ window.stopSpeech=function(){sqReset();if(window.Android&&Android.stopSpeaking){
    text stream is mistaken for the end of the sound and the last sentence is cut. */
 function engHold(){try{if(window.Voice&&Voice.hold){Voice.hold('engine');}}catch(e){}}
 function speakReply(text){
-  /* المقروء بصوت هو نفس الرد المكتوب بعد تحويله لكلام: مفيش ماركداون ولا إيموجي ولا لينك بيتقرا حرفيًا. */
-  try{if(window.NovaText){text=NovaText.speech(text);}}catch(e){}
+  /* نفس الرد المكتوب، بعد تحويل الماركداون لوقفات. الرد المكتوب نفسه ما بيتغيرش: الكود واللينك
+     والتحذير بيفضلوا زي ما هما في الشات، والصوت بيقول مكانهم بدل ما يقراهم حرفيًا. */
+  try{if(window.NovaText){text=NovaText.speech(text,{shown:true});}}catch(e){}
   try{if(vpk().indexOf('gm:')===0&&window.nbReady){nbReady();}}catch(e){}
   ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},90000);
   if(!window.Android){return;}
