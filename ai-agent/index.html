@@ -2050,8 +2050,26 @@ function gateNote(name,kind,ok,why,ms){
   try{window.__gateLog=GATELOG;}catch(e){}
   return row;
 }
+/* قرار واحد لكل مهمة: نفس الفعل بنفس المعاملات ما يتكررش في نفس المهمة، وما بيتسألش عنه تاني.
+   أي فعل جديد أو معاملات اتغيرت بشكل مؤثر بياخد تأكيده لوحده. اللوحة بتتصفّر مع كل رسالة جديدة
+   من فتحي، والسجل بيحتفظ بملخص القرار والنتيجة بس — مش تفكير داخلي ولا بيانات حساسة. */
+var TASKLEDGER={};
+function taskReset(){TASKLEDGER={};}
+function ledgerKey(name,args){
+  try{
+    var o=args||{},ks=Object.keys(o).sort(),n={};
+    for(var i=0;i<ks.length;i++){n[ks[i]]=o[ks[i]];}
+    return String(name)+'|'+JSON.stringify(n);
+  }catch(e){return String(name)+'|?';}
+}
 async function runTool(name,args){
   var kind=gateKind(name),t0=Date.now(),snap=null;
+  var _lk=ledgerKey(name,args);
+  if(kind!=='read'&&TASKLEDGER[_lk]){
+    gateNote(name,kind,true,'اتعمل خلاص في المهمة دي — مش هتكرر ومش هسأل تاني',Date.now()-t0);
+    try{nvLog('decide','repeat-skipped '+name);}catch(e){}
+    return 'الفعل ده اتعمل خلاص في المهمة دي بنفس المعاملات، ومش هينفذ تاني ولا هسأل عنه تاني. لو عايزه يتنفذ من جديد، قوللي.';
+  }
   /* وضع التجربة مش التزام: مفيش كتابة، فمفيش لقطة ولا رجوع. بنسجّله على إنه تجربة. */
   var dry=false;
   try{dry=!!(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]);}catch(e){dry=false;}
@@ -2081,6 +2099,7 @@ async function runTool(name,args){
       return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
     }
     gateNote(name,kind,true,'',Date.now()-t0);
+    TASKLEDGER[_lk]=true;
   }
   return out;
 }
@@ -3416,6 +3435,7 @@ function humanErr(s){
 }
 async function send(){
   try{
+    taskReset();
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;
