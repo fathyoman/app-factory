@@ -134,6 +134,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
+        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         try {
             com.builder.htmlapp.theme.NovaTheme t0 = com.builder.htmlapp.theme.NovaThemeStore.theme(this);
@@ -1041,6 +1043,11 @@ public class MainActivity extends Activity {
                     if (geminiModel != null && geminiModel.trim().length() > 0) { ed.putString("geminiModel", geminiModel.trim()); }
                     ed.apply();
                 } catch (Throwable ignored) {}
+            }
+            /** شخصية نوفا كما هي في assets/persona.json: الصفحة بتبني منها نفس سطر المحرك. */
+            @JavascriptInterface public String persona() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try { return com.builder.htmlapp.engine.Persona.INSTANCE.json(MainActivity.this); } catch (Throwable t) { return "{}"; }
             }
             @JavascriptInterface public void startVoiceInput() {
                 if (!isTrustedCaller()) { return; }
