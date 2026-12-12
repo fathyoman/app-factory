@@ -22,6 +22,8 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private WebView w;
     private static WebView sWebView;
+    /** المهمة اللي بتشتغل على الشاشة دلوقتي. واحدة بس في المرة، زي /agent في تليجرام. */
+    private static volatile com.builder.htmlapp.engine.AgentLoop agentRunning;
     private com.builder.htmlapp.theme.NovaThemeBridge themeBridge;
     private ValueCallback<Uri[]> fileCallback;
     private android.view.View lockOverlay;
@@ -963,6 +965,82 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void nova2Warm() {
                 if (!isTrustedCaller()) { return; }
                 ArabicRouter.INSTANCE.warm(MainActivity.this);
+            }
+            /* ===== مهمة على الموبايل من الشات =====
+               نفس الحلقة اللي /agent في تليجرام بيستخدمها: بتقرا الشاشة، الموديل يختار فعل واحد،
+               وبوابة المخاطر بترفض الفلوس والتطبيقات الحساسة قبل التنفيذ. الجديد إن الصفحة بقت
+               تقدر تبدأها، والخطوات بترجع لها سطر سطر وهي شغالة. */
+            @JavascriptInterface public void agentRun(String goal) {
+                if (!isTrustedCaller()) { return; }
+                final String task = goal == null ? "" : goal.trim();
+                if (task.length() == 0) {
+                    agentDone("", false, "اكتب المهمة الأول.", false);
+                    return;
+                }
+                if (com.builder.htmlapp.NovaAccessibilityService.instance == null) {
+                    agentDone(task, false, "خدمة إمكانية الوصول مقفولة، فمش قادر أقرا الشاشة أو أدوس. فعّلها من «تحكم نوفا» وبعدين جرّب تاني.", true);
+                    return;
+                }
+                if (agentRunning != null) {
+                    agentDone(task, false, "فيه مهمة شغالة دلوقتي. استنى تخلص، أو أوقفها الأول.", false);
+                    return;
+                }
+                final android.content.SharedPreferences mp = getSharedPreferences("nova_model", 0);
+                final com.builder.htmlapp.engine.ModelSettings ms = com.builder.htmlapp.engine.ModelSettings.fromValues(
+                        mp.getString("provider", null), mp.getString("baseUrl", null),
+                        mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
+                        mp.getString("apiKey", null));
+                final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(getFilesDir());
+                final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
+                        new com.builder.htmlapp.engine.GuardedLlamaEngine(
+                                new com.builder.htmlapp.engine.JniLlamaEngine(llamaFile, 2048, 4),
+                                llamaFile, com.builder.htmlapp.engine.LlamaModel.SIZE_BYTES, com.builder.htmlapp.engine.LlamaModel.SHA256),
+                        256);
+                final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
+                        com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms,
+                                mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null,
+                                mp.getString("geminiModel", null),
+                                new kotlin.jvm.functions.Function0<String>() {
+                                    public String invoke() {
+                                        com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                                        return svc == null ? null : svc.foregroundPackage();
+                                    }
+                                }, llamaClient),
+                        new NovaUiController(MainActivity.this), 12);
+                loop.setAudit(new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-actions.jsonl"), 200));
+                agentRunning = loop;
+                new Thread(new Runnable() { public void run() {
+                    String out;
+                    try {
+                        out = loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
+                            public kotlin.Unit invoke(String line) { agentStep(line); return kotlin.Unit.INSTANCE; }
+                        });
+                    } catch (Throwable t) {
+                        out = "وقفت: " + t.getClass().getSimpleName()
+                                + (t.getMessage() == null ? "" : (": " + t.getMessage()));
+                    }
+                    agentRunning = null;
+                    agentDone(task, true, out, false);
+                }}, "nova-agent").start();
+            }
+            @JavascriptInterface public void agentStop() {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.engine.AgentLoop l = agentRunning;
+                if (l != null) { try { l.cancel(); } catch (Throwable ignored) {} }
+            }
+            /* إعدادات النموذج اللي فتحي كتبها في صفحة نوفا بقت توصل للطبقة الأصلية، عشان /agent
+               في تليجرام و«مهمة على الموبايل» يستخدموا نفس السيرفر اللي هو ظبطه، بدل ما يكتبه مرتين. */
+            @JavascriptInterface public void agentConfig(String baseUrl, String model, String apiKey, String geminiKey, String geminiModel) {
+                if (!isTrustedCaller()) { return; }
+                try {
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("nova_model", 0).edit();
+                    if (baseUrl != null) { ed.putString("baseUrl", baseUrl.trim()); }
+                    if (model != null) { ed.putString("model", model.trim()); }
+                    if (apiKey != null) { ed.putString("apiKey", apiKey.trim()); }
+                    if (geminiKey != null && geminiKey.trim().length() > 0) { ed.putString("geminiKey", geminiKey.trim()); }
+                    if (geminiModel != null && geminiModel.trim().length() > 0) { ed.putString("geminiModel", geminiModel.trim()); }
+                    ed.apply();
+                } catch (Throwable ignored) {}
             }
             @JavascriptInterface public void startVoiceInput() {
                 if (!isTrustedCaller()) { return; }
@@ -1944,6 +2022,30 @@ public class MainActivity extends Activity {
     }
     private String jsQuote(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ") + "\"";
+    }
+    /** خطوة من مهمة الموبايل، بتروح للصفحة سطر سطر وهي شغالة. */
+    private void agentStep(String line) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("step", line == null ? "" : line);
+            agentJs("window.__onAgentStep&&window.__onAgentStep(" + jsQuote(o.toString()) + ")");
+        } catch (Throwable ignored) {}
+    }
+    /** نهاية المهمة: النتيجة، أو سبب إنها ما بدأتش. */
+    private void agentDone(String task, boolean ran, String text, boolean setup) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", ran);
+            o.put("text", text == null ? "" : text);
+            o.put("setup", setup);
+            o.put("task", task == null ? "" : task);
+            agentJs("window.__onAgentDone&&window.__onAgentDone(" + jsQuote(o.toString()) + ")");
+        } catch (Throwable ignored) {}
+    }
+    private void agentJs(final String code) {
+        runOnUiThread(new Runnable() { public void run() {
+            try { if (w != null) { w.evaluateJavascript(code, null); } } catch (Throwable ignored) {}
+        }});
     }
     private void ensureNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33
