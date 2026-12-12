@@ -2062,6 +2062,47 @@ function ledgerKey(name,args){
     return String(name)+'|'+JSON.stringify(n);
   }catch(e){return String(name)+'|?';}
 }
+/* ===== التفكير: خطة قبل التنفيذ، سبب في سطر، سقف للبدائل، وتحقق قبل «تم» =====
+   القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
+   واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
+var THINK={fail:0,plan:'',failed:''};
+function thinkReset(){THINK.fail=0;THINK.plan='';THINK.failed='';}
+function planFor(calls){
+  try{
+    if(!calls||calls.length<2){return '';}
+    var parts=[];
+    for(var i=0;i<calls.length;i++){
+      var c=calls[i]||{},fc=c.functionCall||null,fn=c.function||null;
+      var nm=(fc&&fc.name)||(fn&&fn.name)||'';
+      var ar=(fc&&fc.args)||{};
+      var lbl=(STEP_LABELS[nm]||function(){return nm;})(ar);
+      parts.push((i+1)+') '+String(lbl).replace(/[^\u0600-\u06FF\w :.\-]/g,'').trim().slice(0,40));
+    }
+    THINK.plan=parts.join(' · ');
+    addStep('الخطة: '+THINK.plan);
+    return THINK.plan;
+  }catch(e){return '';}
+}
+/* بيرجع نص وقوف لو الخطوة فشلت مرتين ورا بعض، وإلا null. */
+function failCap(name,result){
+  var t=typeof result==='string'?result:'';
+  var bad=/^(خطأ|مش متاح|فشل)|^مش قادر|^معرفتش|^ERR/.test(t);
+  if(!bad){THINK.fail=0;return null;}
+  THINK.fail++;
+  THINK.failed=(THINK.failed?THINK.failed+'، ':'')+String(name);
+  if(THINK.fail>=2){
+    addStep('«'+String(name)+'» فشلت مرتين، بوقف وبقول الحقيقة بدل ما ألف في حلقة.');
+    return 'وقفت: «'+String(name)+'» فشلت مرتين ورا بعض. '+t.slice(0,160);
+  }
+  addStep('«'+String(name)+'» فشلت، بجرّب طريقة تانية.');
+  return null;
+}
+/* قبل كلمة «تم»: لو فيه خطوة فشلت، الرد بيقول كده بدل ما يدّعي النجاح. */
+function doneLine(reply){
+  if(reply&&String(reply).trim()){return reply;}
+  if(THINK.failed){return 'خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
+  return 'خلصت الخطوات.';
+}
 async function runTool(name,args){
   var kind=gateKind(name),t0=Date.now(),snap=null;
   var _lk=ledgerKey(name,args);
@@ -2675,10 +2716,18 @@ async function chatGeminiInner(sys,msgs,key){
       var dt=Date.now()-t1;if(dt>4000){nvLog('slow',fc.name+' '+dt+'ms');}
       st.textContent+=' \u2713';return {functionResponse:{name:fc.name,response:{result:typeof result==='string'?result:JSON.stringify(result)}}};}
     var allRO=calls.every(function(c){return NV_RO[c.functionCall.name];});
-    if(allRO&&calls.length>1){resps=await Promise.all(calls.map(runOne));}else{for(var ci=0;ci<calls.length;ci++){resps.push(await runOne(calls[ci]));}}
+    planFor(calls);
+    if(allRO&&calls.length>1){resps=await Promise.all(calls.map(runOne));}else{
+      var _stopG=null;
+      for(var ci=0;ci<calls.length;ci++){
+        resps.push(await runOne(calls[ci]));
+        _stopG=failCap(calls[ci].functionCall.name,resps[resps.length-1].functionResponse.response.result);
+        if(_stopG){resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});break;}
+      }
+    }
     conv.push({role:'user',parts:resps});
   }
-  return {ok:true,reply:reply||'(تم)'};
+  return {ok:true,reply:doneLine(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
 async function chatOAI(p,sys,msgs,key){
@@ -2706,6 +2755,7 @@ async function chatOAI(p,sys,msgs,key){
     convo.push(am);
     var calls=msg.tool_calls||[];
     if(!calls.length){return {ok:true,reply:reply};}
+    planFor(calls);
     for(var ci=0;ci<calls.length;ci++){
       var tc=calls[ci];
       var args={};try{args=JSON.parse(tc.function.arguments||'{}');}catch(pe){}
@@ -2715,9 +2765,11 @@ async function chatOAI(p,sys,msgs,key){
       try{result=await runTool(tc.function.name,args);}catch(te){result='خطأ في الأداة: '+te.message;}
       st.textContent+=' ✓';
       convo.push({role:'tool',tool_call_id:tc.id,content:typeof result==='string'?result:JSON.stringify(result)});
+      var _stopO=failCap(tc.function.name,typeof result==='string'?result:JSON.stringify(result));
+      if(_stopO){convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});break;}
     }
   }
-  return {ok:true,reply:reply||'(تم)'};
+  return {ok:true,reply:doneLine(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
 
@@ -3436,6 +3488,7 @@ function humanErr(s){
 async function send(){
   try{
     taskReset();
+    thinkReset();
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;
@@ -3616,7 +3669,7 @@ async function send(){
       if(!bookRefused&&reply&&String(reply).indexOf(NIB)>=0){reply=NIB;bookRefused=true;srcTag='مش في الكتب';}
     }catch(e){}
     try{var _lt={first:tmChunk?tmChunk-tmSend:null,total:Date.now()-tmSend,model:GMODELS[gmIdx]};nvLog('lat',JSON.stringify(_lt));if(/\u0645\u0642\u062f\u0631\u0634|\u0645\u0634 \u0642\u0627\u062f\u0631|\u0645\u0639\u0646\u062f\u064a\u0634 \u0623\u062f\u0627\u0629|\u0645\u0634 \u0628\u062f\u0639\u0645|\u0645\u0634 \u0645\u062a\u0627\u062d/.test(reply||'')){var _u=HIST.filter(function(m){return m.role==='user';}).slice(-1)[0];nvLog('gap',(_u&&_u.text||'').slice(0,120));}}catch(e){}
-    clearInterval(tint);thinking.classList.remove('think');thinking.textContent=reply||'(تم)';
+    clearInterval(tint);thinking.classList.remove('think');thinking.textContent=reply||doneLine('');
     if(!liveOn&&reply){try{var _tg=document.createElement('div');_tg.className='srctag';_tg.textContent=srcTag+(OFF.on?' • بدون نت':'');thinking.appendChild(_tg);}catch(e){}}
     if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);
