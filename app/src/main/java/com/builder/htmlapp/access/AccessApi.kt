@@ -46,18 +46,16 @@ import java.util.concurrent.ConcurrentHashMap
  * connect that waits twenty seconds there is a frozen screen. Those calls start a job and the page
  * polls for the answer.
  */
-class AccessApi(private val activity: Activity, private val trusted: TrustedCaller) {
+class AccessApi private constructor(private val trusted: BridgeSession, private val host: Activity?) {
 
-    private val app get() = activity.applicationContext
-
-    init {
-        // The broker is the only door above the transport; it is told which app it works for once.
+    constructor(activity: Activity, trusted: BridgeSession) : this(trusted, activity) {
+        // Shizuku first, wireless-debugging underneath. Only a real host configures the router.
         Broker.attach(activity.applicationContext)
-        // Shizuku first, the wireless-debugging bridge underneath it. The router picks per call, so a
-        // phone without Shizuku (or without the grant) keeps working on the bridge with no wait and no
-        // command left undone.
         Broker.use(Doors)
     }
+
+    private val activity get() = checkNotNull(host)
+    private val app get() = activity.applicationContext
 
     private class Job {
         @Volatile var done = false
@@ -97,8 +95,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     }
 
     @JavascriptInterface
-    fun statusJson(): String {
-        if (!trusted.ok()) return ""
+    fun statusJson(session: String?): String {
+        if (!trusted.isTrustedOrigin(session)) return ""
         val out = JSONObject()
         try {
             val connected = Access.isConnected(app)
@@ -127,16 +125,16 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * Nova there, instead of a request that quietly does nothing.
      */
     @JavascriptInterface
-    fun shizukuPermission(): String = if (trusted.ok()) Doors.requestPermission() else ""
+    fun shizukuPermission(session: String?): String = if (trusted.isTrustedSession(session)) Doors.requestPermission() else ""
 
     /** The door line on its own, for a screen that only wants that. */
     @JavascriptInterface
-    fun doorJson(): String = if (trusted.ok()) Doors.status().toString() else ""
+    fun doorJson(session: String?): String = if (trusted.isTrustedOrigin(session)) Doors.status().toString() else ""
 
     /** Opens the wireless-debugging screen, which is where the pairing code appears. */
     @JavascriptInterface
-    fun openDevSettings() {
-        if (!trusted.ok()) return
+    fun openDevSettings(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         try {
             activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -145,8 +143,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** Asks for notification access, which is how the pairing code is read without typing. */
     @JavascriptInterface
-    fun openNotifAccess() {
-        if (!trusted.ok()) return
+    fun openNotifAccess(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         try {
             // The listener switches itself off once it has been used, so it is switched back on
             // before the screen opens; otherwise the notification arrives with nobody reading it.
@@ -158,20 +156,20 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** Connects on the port the wireless-debugging screen prints, for when discovery finds nothing. */
     @JavascriptInterface
-    fun connectPort(port: Int): String = if (trusted.ok()) Access.connectPort(app, port) else ""
+    fun connectPort(session: String?, port: Int): String = if (trusted.isTrustedSession(session)) Access.connectPort(app, port) else ""
 
     /** Starts a connect on the worker so the page never waits on it. */
     @JavascriptInterface
-    fun connectStart(): String = if (!trusted.ok()) "" else start("connect") {
+    fun connectStart(session: String?): String = if (!trusted.isTrustedSession(session)) "" else start("connect") {
         if (Access.connect(app, 12_000L)) "اتوصل" else Access.lastWhy.ifBlank { Access.NOT_CONNECTED }
     }
 
     @JavascriptInterface
-    fun connectPoll(): String = if (trusted.ok()) poll("connect") else ""
+    fun connectPoll(session: String?): String = if (trusted.isTrustedOrigin(session)) poll("connect") else ""
 
     @JavascriptInterface
-    fun pairWith(code: String, port: Int): String {
-        if (!trusted.ok()) return ""
+    fun pairWith(session: String?, code: String, port: Int): String {
+        if (!trusted.isTrustedSession(session)) return ""
         val out = Access.pair(app, port, code)
         if (out == "اتربط") PairingCodeWatcher.disable(app)
         return out
@@ -179,8 +177,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** Opens the wireless-debugging page itself, and falls back to the developer options. */
     @JavascriptInterface
-    fun openWirelessDebugging() {
-        if (!trusted.ok()) return
+    fun openWirelessDebugging(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         for (cls in listOf(
             "com.android.settings.Settings\$WirelessDebuggingActivity",
             "com.android.settings.development.WirelessDebuggingActivity",
@@ -195,7 +193,7 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
             } catch (_: Throwable) {
             }
         }
-        openDevSettings()
+        openDevSettings(session)
     }
 
     /**
@@ -203,8 +201,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * screen he lands on. Android 13 needs the notification grant for it to be visible at all.
      */
     @JavascriptInterface
-    fun postPairNotification(): String {
-        if (!trusted.ok()) return ""
+    fun postPairNotification(session: String?): String {
+        if (!trusted.isTrustedSession(session)) return ""
         if (Build.VERSION.SDK_INT >= 33 && !PairingNotify.allowed(app)) {
             try {
                 activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4201)
@@ -223,12 +221,12 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * opens, the code notification is already in the top bar, and the send mark on it pairs.
      */
     @JavascriptInterface
-    fun pairOneTap(): String {
-        if (!trusted.ok()) return ""
+    fun pairOneTap(session: String?): String {
+        if (!trusted.isTrustedSession(session)) return ""
         return try {
-            val note = postPairNotification()
+            val note = postPairNotification(session)
             Pairing.clickPairRowOnly(app)
-            openWirelessDebugging()
+            openWirelessDebugging(session)
             note
         } catch (t: Throwable) {
             "مش قادر أبدأ: " + t.javaClass.simpleName
@@ -237,8 +235,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** اللي بيحصل دلوقتي في الإقران، عشان الصفحة تعرضه من غير ما تسأل تاني. */
     @JavascriptInterface
-    fun pairStatusJson(): String {
-        if (!trusted.ok()) return ""
+    fun pairStatusJson(session: String?): String {
+        if (!trusted.isTrustedOrigin(session)) return ""
         val out = JSONObject()
         try {
             out.put("stage", Pairing.stage)
@@ -255,8 +253,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** شاشة صلاحية الوصول، لو كانت مقفولة. */
     @JavascriptInterface
-    fun openAccessibilitySettings() {
-        if (!trusted.ok()) return
+    fun openAccessibilitySettings(session: String?) {
+        if (!trusted.isTrustedSession(session)) return
         try {
             activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -265,8 +263,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** Uses the code the watcher read from the notification, so nothing is typed. */
     @JavascriptInterface
-    fun pairAuto(): String {
-        if (!trusted.ok()) return ""
+    fun pairAuto(session: String?): String {
+        if (!trusted.isTrustedSession(session)) return ""
         val code = PairingCodeWatcher.code
         val port = PairingCodeWatcher.port
         if (code.isBlank() || port <= 0) {
@@ -281,19 +279,19 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     }
 
     @JavascriptInterface
-    fun connectNow(): Boolean = if (trusted.ok()) Access.connect(app) else false
+    fun connectNow(session: String?): Boolean = if (trusted.isTrustedSession(session)) Access.connect(app) else false
 
     @JavascriptInterface
-    fun forget(): String {
-        if (!trusted.ok()) return ""
+    fun forget(session: String?): String {
+        if (!trusted.isTrustedSession(session)) return ""
         Access.forget(app)
         return "اتلغى الربط"
     }
 
     /** Every app on the phone, so the permission screen can list them. */
     @JavascriptInterface
-    fun appsJson(): String {
-        if (!trusted.ok()) return ""
+    fun appsJson(session: String?): String {
+        if (!trusted.isTrustedSession(session)) return ""
         val arr = JSONArray()
         try {
             val pm = app.packageManager
@@ -317,10 +315,10 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * them on the page's own thread is what made this screen look dead.
      */
     @JavascriptInterface
-    fun permsJson(pkg: String): String = if (trusted.ok()) start("perms:$pkg") { permsNow(pkg) } else ""
+    fun permsJson(session: String?, pkg: String): String = if (trusted.isTrustedSession(session)) start("perms:$pkg") { permsNow(pkg) } else ""
 
     @JavascriptInterface
-    fun permsPoll(pkg: String): String = if (trusted.ok()) poll("perms:$pkg") else ""
+    fun permsPoll(session: String?, pkg: String): String = if (trusted.isTrustedOrigin(session)) poll("perms:$pkg") else ""
 
     private fun permsNow(pkg: String): String {
         val out = JSONObject()
@@ -369,13 +367,13 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
      * and answers "pending": the page polls [grantPoll].
      */
     @JavascriptInterface
-    fun grantAll(pkg: String): String =
-        if (!trusted.ok()) ""
+    fun grantAll(session: String?, pkg: String): String =
+        if (!trusted.isTrustedSession(session)) ""
         else NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", "grant", "arg", pkg),
             TextBody { start("grant:$pkg") { grantNow(pkg) } })
 
     @JavascriptInterface
-    fun grantPoll(pkg: String): String = if (trusted.ok()) poll("grant:$pkg") else ""
+    fun grantPoll(session: String?, pkg: String): String = if (trusted.isTrustedOrigin(session)) poll("grant:$pkg") else ""
 
     /**
      * The report comes from what each command actually did. A refused command and a bridge that is
@@ -414,8 +412,8 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     }
 
     @JavascriptInterface
-    fun revoke(pkg: String, perm: String): String {
-        if (!trusted.ok()) return ""
+    fun revoke(session: String?, pkg: String, perm: String): String {
+        if (!trusted.isTrustedSession(session)) return ""
         // سحب صلاحية من تطبيق برضه فعل على الجهاز: بيعدي على البوابة زي المنح بالظبط.
         return NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", "revoke", "arg", pkg, "perm", perm)) { revokeNow(pkg, perm) }
     }
@@ -432,28 +430,28 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
 
     /** The Labs grid: every tool, what it does in one Arabic line, and how it is undone. */
     @JavascriptInterface
-    fun labsJson(): String = if (trusted.ok()) Labs.json() else ""
+    fun labsJson(session: String?): String = if (trusted.isTrustedOrigin(session)) Labs.json() else ""
 
     /**
      * كل أداة في Labs بتلمس الجهاز (shell كـuid 2000)، فبتعدي على بوابة الموافقة زي أي فعل تاني:
      * التصنيف «أوامر»، والمورد اسم الأداة. مفيش تنفيذ قبل سماح، والجواب نص بيتعرض في الصفحة.
      */
     @JavascriptInterface
-    fun labsRun(id: String, arg: String): String =
-        if (!trusted.ok()) ""
+    fun labsRun(session: String?, id: String, arg: String): String =
+        if (!trusted.isTrustedSession(session)) ""
         else NovaGate.gatedText(NovaCatalog.DEVICE_COMMAND, NovaGate.args("tool", id, "arg", arg),
             TextBody { Labs.run(app, id, arg) })
 
     @JavascriptInterface
-    fun labsUndo(id: String, arg: String): String = if (trusted.ok()) Labs.undo(app, id, arg) else ""
+    fun labsUndo(session: String?, id: String, arg: String): String = if (trusted.isTrustedSession(session)) Labs.undo(app, id, arg) else ""
 
     /**
      * قواعد البوابة الدايمة، للعرض والإلغاء من شاشة الصلاحيات. القراءة والإلغاء مش أفعال على
      * الجهاز، فمش بيعدّوا على البوابة: القاعدة بتحكم على الأفعال، مش على شاشة قواعدها.
      */
     @JavascriptInterface
-    fun gateRules(): String {
-        if (!trusted.ok()) return "[]"
+    fun gateRules(session: String?): String {
+        if (!trusted.isTrustedOrigin(session)) return "[]"
         val g = NovaGate.gate() ?: return "[]"
         val arr = JSONArray()
         g.rules().forEachIndexed { i, r ->
@@ -472,13 +470,16 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     }
 
     @JavascriptInterface
-    fun gateRevoke(i: Int): String {
-        if (!trusted.ok()) return ""
+    fun gateRevoke(session: String?, i: Int): String {
+        if (!trusted.isTrustedSession(session)) return ""
         val g = NovaGate.gate() ?: return "البوابة مش متركّبة"
         return if (g.revoke(i)) "اتشالت. المرة الجاية هتسأل تاني." else "مفيش قاعدة بالرقم ده"
     }
 
     companion object {
+        /** No host or backend: suitable only for checking rejection before a side effect. */
+        internal fun denialTestBridge(trusted: BridgeSession) = AccessApi(trusted, null)
+
         /** The special permissions shell can switch, with the Arabic the screen shows. */
         val OPS = listOf(
             "SYSTEM_ALERT_WINDOW" to "الظهور فوق التطبيقات",
