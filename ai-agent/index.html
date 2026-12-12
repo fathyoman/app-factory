@@ -3276,8 +3276,14 @@ var prayOn=localStorage.getItem('aiPray')==='1';
 var PNAMES=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
 function renderPray(){var b=document.getElementById('prayBtn');b.textContent=prayOn?'إيقاف تنبيه الصلاة (شغال)':'تشغيل تنبيه الصلاة';b.style.background=prayOn?'#dc2626':'#334155';}
 async function schedulePrayer(){
-  if(!prayOn||!window.Android||!Android.scheduleReminder){return 'no';}
+  if(!prayOn||!window.Android){return 'no';}
   var pos=await getPos();if(!pos){pos={lat:30.79,lon:31.0};}
+  /* الطبقة الأصلية بقت هي اللي تضرب الأذان: بتجيب المواقيت بنفسها وتعيد ضربها كل يوم وبعد
+     إعادة التشغيل، فالأذان بيفضل شغال والتطبيق مقفول. الصفحة بتدي الإحداثيات بس. */
+  if(Android.schedulePrayer){
+    try{Android.schedulePrayer(String(pos.lat),String(pos.lon));return 'native';}catch(e){}
+  }
+  if(!Android.scheduleReminder){return 'no';}
   var count=0;
   for(var d=0;d<3;d++){
     var dt=new Date(Date.now()+d*86400000);
@@ -3299,8 +3305,14 @@ async function schedulePrayer(){
 async function togglePray(){
   if(!window.Android||!Android.scheduleReminder){addMsg('bot','محتاج تحديث التطبيق.');return;}
   prayOn=!prayOn;localStorage.setItem('aiPray',prayOn?'1':'0');renderPray();
-  if(prayOn){var n=await schedulePrayer();addMsg('bot',(n&&n!=='no')?('اتجدولت '+n+' تنبيه صلاة (3 أيام قدام) بالصوت، مواقيت الهيئة المصرية حسب موقعك أو طنطا. افتح التطبيق كل يومين تلات عشان تتجدد.'):'معرفتش أجيب المواقيت (محتاج نت). جرب تاني.');}
-  else{addMsg('bot','تنبيه الصلاة اتقفل. التنبيهات المجدولة قبل كده ممكن تيجي لحد ما تخلص (3 أيام بالكتير).');}
+  if(prayOn){
+    var n=await schedulePrayer(),_pm='';
+    if(n==='native'){_pm='تنبيه الصلاة شغال في الخلفية: نوفا بتجيب المواقيت بنفسها وتضرب المنبه كل يوم وتعيد ضربها بعد إعادة التشغيل، فمش محتاج تفتح التطبيق. مواقيت الهيئة المصرية حسب موقعك أو طنطا.';}
+    else if(n&&n!=='no'){_pm='اتجدولت '+n+' تنبيه صلاة (3 أيام قدام) بالصوت، مواقيت الهيئة المصرية حسب موقعك أو طنطا. افتح التطبيق كل يومين تلات عشان تتجدد.';}
+    else{_pm='معرفتش أجيب المواقيت (محتاج نت). جرب تاني.';}
+    addMsg('bot',_pm);
+  }
+  else{try{if(Android.cancelPrayer){Android.cancelPrayer();}}catch(e){}addMsg('bot','تنبيه الصلاة اتقفل، والمنبهات اللي كانت متجدولة اتلغت.');}
 }
 renderPray();
 setTimeout(function(){if(prayOn){schedulePrayer();}},6000);

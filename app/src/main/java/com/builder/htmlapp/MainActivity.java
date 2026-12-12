@@ -1253,6 +1253,18 @@ public class MainActivity extends Activity {
                     scheduleAdhkarAlarms(MainActivity.this, morningMin, eveningMin);
                 } catch (Exception e) { android.util.Log.w("Nova", "scheduleAdhkar failed: " + e); }
             }
+            /** مواقيت الصلاة في الخلفية: الإحداثيات من الصفحة، والباقي أصلي عشان تعيش والتطبيق مقفول. */
+            @JavascriptInterface public void schedulePrayer(String lat, String lon) {
+                if (!isTrustedCaller()) { return; }
+                double la = 30.79, lo = 31.0;
+                try { la = Double.parseDouble(lat); } catch (Throwable ignored) {}
+                try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {}
+                try { schedulePrayerAlarms(MainActivity.this, la, lo); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public void cancelPrayer() {
+                if (!isTrustedCaller()) { return; }
+                try { cancelPrayerAlarms(MainActivity.this); } catch (Throwable ignored) {}
+            }
             @JavascriptInterface public void scheduleMorning(int minutes) {
                 if (!isTrustedCaller()) { return; }
                 try {
@@ -2005,6 +2017,112 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
     }
+    /* ===== أذان الصلاة في الخلفية =====
+       الصفحة بتدي الإحداثيات مرة واحدة، والطبقة الأصلية بقت هي اللي بتجيب المواقيت وتضرب المنبهات
+       وتعيد ضربها كل يوم. قبل كده الصفحة كانت بتضرب ٣ أيام قدام بس، فلما التطبيق يقفل تلات أيام
+       الأذان كان بيقف من غير ما حد يعرف. */
+    public static void schedulePrayerAlarms(final android.content.Context c, final double lat, final double lon) {
+        final android.content.Context app = c.getApplicationContext();
+        app.getSharedPreferences("nova", 0).edit().putBoolean("pray", true)
+                .putString("pray_lat", String.valueOf(lat)).putString("pray_lon", String.valueOf(lon)).apply();
+        new Thread(new Runnable() { public void run() {
+            try {
+                String[] en = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                String[] ar = {"\u0627\u0644\u0641\u062c\u0631", "\u0627\u0644\u0638\u0647\u0631", "\u0627\u0644\u0639\u0635\u0631", "\u0627\u0644\u0645\u063a\u0631\u0628", "\u0627\u0644\u0639\u0634\u0627\u0621"};
+                java.util.Calendar day = java.util.Calendar.getInstance();
+                for (int d = 0; d < 2; d++) {
+                    String ds = String.format(java.util.Locale.US, "%02d-%02d-%04d",
+                            day.get(java.util.Calendar.DAY_OF_MONTH), day.get(java.util.Calendar.MONTH) + 1,
+                            day.get(java.util.Calendar.YEAR));
+                    org.json.JSONObject t = timingsFor(ds, lat, lon);
+                    if (t != null) {
+                        for (int i = 0; i < en.length; i++) {
+                            String hm = t.optString(en[i], "");
+                            int sp = hm.indexOf(':');
+                            if (sp <= 0) { continue; }
+                            int hh, mm;
+                            try {
+                                hh = Integer.parseInt(hm.substring(0, sp).trim());
+                                mm = Integer.parseInt(hm.substring(sp + 1, sp + 3).trim());
+                            } catch (Throwable bad) { continue; }
+                            java.util.Calendar w = (java.util.Calendar) day.clone();
+                            w.set(java.util.Calendar.HOUR_OF_DAY, hh);
+                            w.set(java.util.Calendar.MINUTE, mm);
+                            w.set(java.util.Calendar.SECOND, 0);
+                            long delay = w.getTimeInMillis() - 10L * 60L * 1000L - System.currentTimeMillis();
+                            if (delay < 5000) { continue; }
+                            armPrayer(app, 9100 + d * 10 + i,
+                                    "\u0628\u0627\u0642\u064a 10 \u062f\u0642\u0627\u064a\u0642 \u0639\u0644\u0649 \u0623\u0630\u0627\u0646 " + ar[i],
+                                    "\u0628\u0627\u0642\u064a \u0639\u0634\u0631 \u062f\u0642\u0627\u064a\u0642 \u0639\u0644\u0649 \u0623\u0630\u0627\u0646 " + ar[i], delay);
+                        }
+                    }
+                    day.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                }
+            } catch (Throwable ignored) {}
+        }}, "nova-prayer").start();
+    }
+
+    private static org.json.JSONObject timingsFor(String date, double lat, double lon) {
+        java.net.HttpURLConnection cn = null;
+        try {
+            String url = "https://api.aladhan.com/v1/timings/" + date
+                    + "?latitude=" + String.format(java.util.Locale.US, "%.3f", lat)
+                    + "&longitude=" + String.format(java.util.Locale.US, "%.3f", lon) + "&method=5";
+            cn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            cn.setConnectTimeout(15000);
+            cn.setReadTimeout(15000);
+            if (cn.getResponseCode() != 200) { return null; }
+            java.io.InputStream in = cn.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); }
+            in.close();
+            org.json.JSONObject o = new org.json.JSONObject(bo.toString("UTF-8"));
+            org.json.JSONObject data = o.optJSONObject("data");
+            return data == null ? null : data.optJSONObject("timings");
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (cn != null) { try { cn.disconnect(); } catch (Throwable ignored) {} }
+        }
+    }
+
+    private static void armPrayer(android.content.Context c, int id, String title, String body, long delayMs) {
+        try {
+            android.content.Intent i = new android.content.Intent(c, NotificationReceiver.class);
+            i.putExtra("id", id);
+            i.putExtra("title", title);
+            i.putExtra("body", body);
+            i.putExtra("kind", "prayer");
+            i.putExtra("speak", true);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, i,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            long at = System.currentTimeMillis() + delayMs;
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            } else {
+                am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void cancelPrayerAlarms(android.content.Context c) {
+        try {
+            c.getSharedPreferences("nova", 0).edit().putBoolean("pray", false).apply();
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            for (int d = 0; d < 2; d++) {
+                for (int i = 0; i < 5; i++) {
+                    android.content.Intent in = new android.content.Intent(c, NotificationReceiver.class);
+                    android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, 9100 + d * 10 + i, in,
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                    am.cancel(pi);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static void cancelAdhkarAlarms(android.content.Context c) {
         try {
             android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
