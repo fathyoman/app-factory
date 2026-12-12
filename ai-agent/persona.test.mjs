@@ -35,6 +35,7 @@ globalThis.localStorage = {
 };
 (0, eval)(BLOCK);
 
+const fn = (a, b) => (0, eval)('(' + BLOCK.slice(BLOCK.indexOf(a), BLOCK.indexOf(b)).trim() + ')');
 const pass = m => { console.log('PASS: ' + m); process.exit(0); };
 const fail = m => { console.log('FAIL: ' + m); process.exit(1); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -94,6 +95,21 @@ const tests = {
     if (ag.indexOf('Persona.agentSystem()') < 0) return fail('Prompts.system does not delegate to Persona');
     if (ag.indexOf('أنت نوفا، وكيل') >= 0) return fail('the old agent persona text is still in AgentCore');
     pass('the engine has one persona source, not two');`,
+
+  t8_name_picker: `
+    const cfg = JSON.parse(readFileSync(${JSON.stringify(personaFile)}, 'utf8'));
+    globalThis.Android = { persona() { return JSON.stringify(cfg); }, setPersonaName(n) { globalThis.__picked = n; } };
+    const host = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); } };
+    globalThis.document = { getElementById: id => (id === 'pNameRow' ? host : null), createElement: () => ({ style: { cssText: '' }, onclick: null }) };
+    globalThis.addMsg = () => {};
+    const paint = fn('function personaPaint(){', 'function personaName(){');
+    paint();
+    if (host.children.length !== 1 + cfg.nameOptions.length) return fail('expected every option as a button, got ' + host.children.length);
+    const second = host.children[1];
+    second.onclick();
+    if (globalThis.__picked !== cfg.nameOptions[0]) return fail('picking did not reach the native side: ' + globalThis.__picked);
+    if (personaName() !== cfg.nameOptions[0]) return fail('the page kept the old name: ' + personaName());
+    pass('the three options plus the current name are buttons, and a pick reaches the phone');`,
 
   t7_the_page_prompts_use_it: `
     const src = readFileSync(${JSON.stringify(page)}, 'utf8');

@@ -1044,6 +1044,11 @@ public class MainActivity extends Activity {
                     ed.apply();
                 } catch (Throwable ignored) {}
             }
+            /** اختيار الاسم من الإعدادات. فاضي = يرجع للي في persona.json. */
+            @JavascriptInterface public void setPersonaName(String name) {
+                if (!isTrustedCaller()) { return; }
+                try { com.builder.htmlapp.engine.Persona.INSTANCE.setName(MainActivity.this, name == null ? "" : name); } catch (Throwable ignored) {}
+            }
             /** شخصية نوفا كما هي في assets/persona.json: الصفحة بتبني منها نفس سطر المحرك. */
             @JavascriptInterface public String persona() {
                 if (!isTrustedCaller()) { return "{}"; }

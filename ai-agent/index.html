@@ -393,7 +393,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
+<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
@@ -801,6 +801,7 @@ function rowTap(id){var b=document.getElementById(id);if(b){b.click();}setTimeou
 function saveSettingsUI(){saveSettings();var t=document.getElementById('toast');t.textContent='\u0627\u062a\u062d\u0641\u0638';t.classList.add('show');setTimeout(function(){t.classList.remove('show');},1400);}
 function guardOn(){return !!(window.Android&&Android.guardStatus&&Android.guardStatus()==='on');}
 function renderAlive(){try{alivePaint();}catch(e){}}
+function renderPersona(){try{personaPaint();}catch(e){}}
 function renderGuard(){
   var b=document.getElementById('guardBtn');if(!b){return;}
   var on=guardOn();
@@ -1711,6 +1712,25 @@ function personaCfg(){
   try{if(window.Android&&Android.persona){p=JSON.parse(Android.persona()||'null');}}catch(e){p=null;}
   PERSONA=(p&&p.name)?p:PERSONA_FALLBACK;
   return PERSONA;
+}
+function personaPaint(){
+  var host=document.getElementById('pNameRow');if(!host){return;}
+  var c=personaCfg(),cur=personaName();
+  var opts=[String(c.name||'نوفا')].concat((c.nameOptions||[])).filter(function(v,i,a){return v&&a.indexOf(v)===i;});
+  host.innerHTML='';
+  opts.forEach(function(nm){
+    var b=document.createElement('button');
+    b.textContent=nm;
+    b.style.cssText='padding:9px 16px;border-radius:999px;border:1px solid #334155;background:'+(nm===cur?'#0e7490':'#1e293b')+';color:#fff;font-size:14px';
+    b.onclick=function(){
+      try{if(window.Android&&Android.setPersonaName){Android.setPersonaName(nm);}}catch(e){}
+      PERSONA=null;
+      try{var c2=personaCfg();c2.name=nm;PERSONA=c2;}catch(e){}
+      personaPaint();
+      try{addMsg('bot','تمام، اسمي بقى '+nm+'.');}catch(e){}
+    };
+    host.appendChild(b);
+  });
 }
 function personaName(){try{return String(personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
 function personaLead(){

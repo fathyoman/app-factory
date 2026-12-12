@@ -48,8 +48,20 @@ object Persona {
 
     fun name(): String {
         load()
+        // الاسم اللي فتحي اختاره بيكسب على اللي في الملف. الملف فيه الاقتراحات بس.
+        try {
+            val chosen = app?.getSharedPreferences("nova_persona", 0)?.getString("name", "").orEmpty().trim()
+            if (chosen.isNotEmpty()) { return chosen }
+        } catch (t: Throwable) { }
         val n = cfg?.optString("name").orEmpty().trim()
         return n.ifEmpty { "نوفا" }
+    }
+
+    /** الاسم اللي فتحي اختاره. فاضي = يرجع للي في الملف. */
+    fun setName(c: Context, chosen: String) {
+        try {
+            c.getSharedPreferences("nova_persona", 0).edit().putString("name", chosen.trim()).apply()
+        } catch (t: Throwable) { }
     }
 
     private fun list(key: String): List<String> {
