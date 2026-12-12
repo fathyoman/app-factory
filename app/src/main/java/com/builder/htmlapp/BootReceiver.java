@@ -14,6 +14,9 @@ public class BootReceiver extends BroadcastReceiver {
             if (p.getBoolean("morning", false)) {
                 MainActivity.scheduleMorningAlarm(c, p.getInt("morning_min", 450));
             }
+            if (c.getSharedPreferences("nova_alive", 0).getBoolean("on", false)) {
+                NovaAliveService.start(c);
+            }
             // مواقيت الصلاة: بعد إعادة التشغيل، الطبقة الأصلية بتجيب اليوم وتضرب من جديد.
             if (p.getBoolean("pray", false)) {
                 double la = 30.79, lo = 31.0;

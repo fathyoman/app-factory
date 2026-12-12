@@ -1253,6 +1253,19 @@ public class MainActivity extends Activity {
                     scheduleAdhkarAlarms(MainActivity.this, morningMin, eveningMin);
                 } catch (Exception e) { android.util.Log.w("Nova", "scheduleAdhkar failed: " + e); }
             }
+            /** نوفا حية: خدمة أمامية بتخلي الجزء الأصلي شغال بين الفتحات. */
+            @JavascriptInterface public void aliveStart() {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.start(MainActivity.this); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public void aliveStop() {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.stop(MainActivity.this); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public String aliveStatus() {
+                if (!isTrustedCaller()) { return "off"; }
+                try { return NovaAliveService.isOn(MainActivity.this) ? "on" : "off"; } catch (Throwable t) { return "off"; }
+            }
             /** مواقيت الصلاة في الخلفية: الإحداثيات من الصفحة، والباقي أصلي عشان تعيش والتطبيق مقفول. */
             @JavascriptInterface public void schedulePrayer(String lat, String lon) {
                 if (!isTrustedCaller()) { return; }

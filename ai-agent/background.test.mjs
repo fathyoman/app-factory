@@ -73,6 +73,22 @@ const tests = {
     if (b.indexOf('schedulePrayerAlarms') < 0) return fail('the boot receiver does not restore prayer');
     pass('re-arms after every fire and after a reboot');`,
 
+  t6_alive_toggle_and_service: `
+    const src = readFileSync(${JSON.stringify(page)}, 'utf8');
+    if (src.indexOf('Android.aliveStart()') < 0 || src.indexOf('Android.aliveStop()') < 0) return fail('the settings toggle does not start/stop the service');
+    if (src.indexOf('data-for="aliveBtn"') < 0) return fail('no switch in the settings');
+    const svc = readFileSync(${JSON.stringify(join(repo, 'app/src/main/java/com/builder/htmlapp/NovaAliveService.java'))}, 'utf8');
+    if (svc.indexOf('START_STICKY') < 0) return fail('the service is not sticky');
+    if (svc.indexOf('startForeground') < 0) return fail('the service does not go foreground');
+    if (svc.indexOf('refreshSchedules') < 0) return fail('it does not re-arm the schedules when it starts');
+    if (svc.indexOf('schedulePrayerAlarms') < 0) return fail('it does not refresh the prayer alarms');
+    const man = readFileSync(${JSON.stringify(join(repo, 'app/src/main/AndroidManifest.xml'))}, 'utf8');
+    if (man.indexOf('NovaAliveService') < 0) return fail('the service is not in the manifest');
+    if (man.indexOf('FOREGROUND_SERVICE_SPECIAL_USE') < 0) return fail('the special-use permission is missing (Android 14 refuses the service without it)');
+    const boot2 = readFileSync(${JSON.stringify(boot)}, 'utf8');
+    if (boot2.indexOf('NovaAliveService.start') < 0) return fail('it does not come back after a reboot');
+    pass('toggle, sticky foreground service, schedule refresh, manifest, and boot restart are all wired');`,
+
   t5_off_switches_it_off: `
     const src = readFileSync(${JSON.stringify(page)}, 'utf8');
     if (src.indexOf('Android.cancelPrayer()') < 0) return fail('turning prayer off does not cancel the native alarms');
@@ -93,7 +109,7 @@ await sleep(4000); fail('timeout');`;
     bad++;
     const o = e.stdout?.toString() || '';
     process.stdout.write('[' + name + '] ' + o);
-    if (!o.length) console.log('FAIL ' + name + ': ' + e.message);
+    if (!o.length) console.log('FAIL ' + name + ': ' + e.message + '\n' + (e.stderr?.toString() || '').slice(0, 600));
   }
 }
 console.log(bad ? ('FAILURES: ' + bad) : 'ALL PASS');
