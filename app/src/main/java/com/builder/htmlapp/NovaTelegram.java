@@ -104,9 +104,7 @@ public class NovaTelegram implements Runnable {
     @JavascriptInterface
     public String stop() {
         if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
-        running = false;
-        if (thread != null) thread.interrupt();
-        thread = null;
+        stopPolling();
         return status();
     }
 
@@ -135,6 +133,13 @@ public class NovaTelegram implements Runnable {
 
     private String chatId() {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("chat", "");
+    }
+
+    /** وقف من الطبقة الأصلية (الخدمة)، من غير بوابة المتصل: البوابة للصفحة بس. */
+    public void stopPolling() {
+        running = false;
+        if (thread != null) { thread.interrupt(); }
+        thread = null;
     }
 
     public synchronized void startPolling() {

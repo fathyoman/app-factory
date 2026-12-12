@@ -1275,6 +1275,29 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "off"; }
                 try { return NovaAliveService.isOn(MainActivity.this) ? "on" : "off"; } catch (Throwable t) { return "off"; }
             }
+            /* تليجرام اختيار منفصل عن «نوفا حية»: مقفول افتراضيًا، ونوفا شغالة محلي من غيره. */
+            @JavascriptInterface public String aliveTgGet() {
+                if (!isTrustedCaller()) { return "off"; }
+                try { return NovaAliveService.tgWanted(MainActivity.this) ? "on" : "off"; } catch (Throwable t) { return "off"; }
+            }
+            @JavascriptInterface public void aliveTgSet(boolean on) {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.setTgWanted(MainActivity.this, on); } catch (Throwable ignored) {}
+            }
+            /** إذن المنبه الدقيق: granted / denied / na. الحالة بتتقال في الإعدادات بدل وعد مش مضمون. */
+            @JavascriptInterface public String exactAlarmState() {
+                if (!isTrustedCaller()) { return "na"; }
+                return exactAlarmStateFor(MainActivity.this);
+            }
+            @JavascriptInterface public void exactAlarmAsk() {
+                if (!isTrustedCaller()) { return; }
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    }
+                } catch (Throwable ignored) {}
+            }
             /** مواقيت الصلاة في الخلفية: الإحداثيات من الصفحة، والباقي أصلي عشان تعيش والتطبيق مقفول. */
             @JavascriptInterface public void schedulePrayer(String lat, String lon) {
                 if (!isTrustedCaller()) { return; }
@@ -2043,6 +2066,16 @@ public class MainActivity extends Activity {
        الصفحة بتدي الإحداثيات مرة واحدة، والطبقة الأصلية بقت هي اللي بتجيب المواقيت وتضرب المنبهات
        وتعيد ضربها كل يوم. قبل كده الصفحة كانت بتضرب ٣ أيام قدام بس، فلما التطبيق يقفل تلات أيام
        الأذان كان بيقف من غير ما حد يعرف. */
+    /** هل النظام سامح بالمنبه الدقيق؟ من غيره المنبهات بتتأخر، فالحالة بتتعرض للمستخدم. */
+    public static String exactAlarmStateFor(android.content.Context c) {
+        try {
+            if (Build.VERSION.SDK_INT < 31) { return "granted"; }
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            if (am == null) { return "na"; }
+            return am.canScheduleExactAlarms() ? "granted" : "denied";
+        } catch (Throwable t) { return "na"; }
+    }
+
     public static void schedulePrayerAlarms(final android.content.Context c, final double lat, final double lon) {
         final android.content.Context app = c.getApplicationContext();
         app.getSharedPreferences("nova", 0).edit().putBoolean("pray", true)

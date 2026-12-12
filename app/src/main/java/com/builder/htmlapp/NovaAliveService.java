@@ -28,6 +28,24 @@ public class NovaAliveService extends Service {
     private static final int NOTIF_ID = 1101;
     private static final String PREFS = "nova_alive";
 
+    /** تليجرام مع «نوفا حية»: اختيار منفصل، مقفول افتراضيًا. */
+    public static boolean tgWanted(Context c) {
+        try { return c.getSharedPreferences(PREFS, 0).getBoolean("tg", false); } catch (Throwable t) { return false; }
+    }
+
+    public static void setTgWanted(Context c, boolean on) {
+        try {
+            c.getSharedPreferences(PREFS, 0).edit().putBoolean("tg", on).apply();
+            if (on) {
+                /* الخدمة لو شغالة بتستقبل الأمر من جديد فتقوم البوت؛ لو مقفولة، الاختيار محفوظ وبيلزم
+                   أول ما تتفتح. */
+                if (isOn(c)) { start(c); }
+            } else {
+                NovaTelegram.get(c).stopPolling();
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static boolean isOn(Context c) {
         try { return c.getSharedPreferences(PREFS, 0).getBoolean("on", false); } catch (Throwable t) { return false; }
     }
@@ -52,15 +70,24 @@ public class NovaAliveService extends Service {
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", true).apply();
         try { startForeground(NOTIF_ID, notif()); } catch (Throwable ignored) {}
         refreshSchedules();
-        /* بوت تليجرام كان بيقوم مع فتح الصفحة بس، فالخدمة كانت بتحافظ على العملية وهو ميت جواها.
-           startPolling بيرجع فورًا لو مفيش توكن محفوظ. */
-        try { NovaTelegram.get(this).startPolling(); } catch (Throwable ignored) {}
+        applyTg();
         return START_STICKY;
     }
 
     @Override public void onDestroy() {
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", false).apply();
         super.onDestroy();
+    }
+
+    /**
+     * تليجرام مش جزء تلقائي من «نوفا حية»: توكن محفوظ لوحده مش إذن. الاختيار بيتفتح من الإعدادات
+     * (tgWanted)، ومن غيره نوفا شغالة محلي وبس.
+     */
+    private void applyTg() {
+        try {
+            if (tgWanted(this) && isOn(this)) { NovaTelegram.get(this).startPolling(); }
+            else { NovaTelegram.get(this).stopPolling(); }
+        } catch (Throwable ignored) {}
     }
 
     /** إعادة تجديل اللي بيعتمد على الوقت، من الإعدادات المحفوظة. */
@@ -94,7 +121,7 @@ public class NovaAliveService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setContentTitle("نوفا شغالة في الخلفية")
-                .setContentText("المنبهات والأذان والورد بيتجدولوا لوحدهم. بوت تليجرام كمان لو التوكن محفوظ. تقفلها من الإعدادات.")
+                .setContentText("المنبهات والأذان بيتجدولوا لوحدهم والتطبيق مقفول. تقفلها من الإعدادات.")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(pi)
                 .setOngoing(true);
