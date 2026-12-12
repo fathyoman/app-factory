@@ -19,6 +19,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import com.builder.htmlapp.access.BridgeSession;
 public class MainActivity extends Activity {
     private WebView w;
     private static WebView sWebView;
@@ -43,6 +46,11 @@ public class MainActivity extends Activity {
     private static final int BLOCKED_HOSTS_MAX = 20;
     private String[] pendingNotification;
     private volatile String currentUrl;
+    private static final long BRIDGE_CHECK_TIMEOUT_MS = 5000;
+    private int bridgeCheckGeneration;
+    private final android.os.Handler bridgeCheckHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean bridgeCheckAcknowledged;
+    private final BridgeSession bridgeSession = new BridgeSession(() -> BridgeSession.isAppPage(currentUrl));
     private volatile String failedUrl;
     private android.speech.tts.TextToSpeech tts;
     private android.media.MediaPlayer mp;
@@ -181,6 +189,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                scheduleBridgeStartupCheck(url);
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -195,6 +204,7 @@ public class MainActivity extends Activity {
                     new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView view, String url) {
+                checkBridgeStartup(view, url, bridgeCheckGeneration);
                 recoverOutboxOnce();
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
@@ -286,7 +296,7 @@ public class MainActivity extends Activity {
         });
         // Nova Telegram bridge: text in, text out. Commands reach the web layer only.
         NovaTelegram tg = NovaTelegram.get(MainActivity.this);
-        tg.attach(w, this::isTrustedCaller);
+        tg.attach(w);
         final com.builder.htmlapp.engine.asr.AsrBridge abr = com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE;
         // The bridge owns the engine and brings it up on first use; here it only gets the app context.
         try { abr.attach(MainActivity.this); } catch (Throwable ignored) {}
@@ -362,15 +372,15 @@ public class MainActivity extends Activity {
             }
         };
         w.addJavascriptInterface(novaAvatar, "NovaAvatar");
-        w.addJavascriptInterface(tg, "NovaTg");
+        w.addJavascriptInterface(new NovaTelegramBridge(tg, bridgeSession), "__NovaTgNative");
         // Theme layer. The page paints; this remembers the choice and owns the system bars.
-        themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this, this::isTrustedCaller);
-        w.addJavascriptInterface(themeBridge, "NovaTheme");
+        themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this, bridgeSession);
+        w.addJavascriptInterface(themeBridge, "__NovaThemeNative");
         // On-device brain. Everything behind this name is local: the pinned GGUF file, its download,
         // and the answers that never leave the phone.
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
-                new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, this::isTrustedCaller);
-        w.addJavascriptInterface(novaBrain, "NovaBrain");
+                new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, bridgeSession);
+        w.addJavascriptInterface(novaBrain, "__NovaBrainNative");
         // بوابة الموافقة: كل فعل من الصفحة بيعدي عليها. القواعد الدايمة في SharedPreferences،
         // وكل قرار بيتسجل في nova-gate.jsonl. لو ما اتركّبتش، كل فعل بيترفض.
         com.builder.htmlapp.engine.NovaGate.install(
@@ -385,11 +395,8 @@ public class MainActivity extends Activity {
             new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-gate.jsonl"), 200)
         );
         // Privilege bridge: wireless-debugging pairing, the permission manager and the Labs tools.
-        // The first thing every method does is ask TrustedCaller whether the page is ours - the same
-        // gate the other bridges take at attach time, not a policy of its own. What gets through then
-        // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
-        // and writes what it did to the audit log.
-        w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
+        // The session gate runs before the existing action approval and shell policy.
+        w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, bridgeSession), "__NovaBridgeNative");
         // Resume the bot after a restart. startPolling() does nothing when no token is saved.
         tg.startPolling();
         w.addJavascriptInterface(new Object() {
@@ -666,8 +673,8 @@ public class MainActivity extends Activity {
                 takeSpeaker();
                 speakInternal(text);
             }
-            @JavascriptInterface public String ttsInfo() {
-                if (!isTrustedCaller()) { return "{}"; }
+            @JavascriptInterface public String ttsInfo(String session) {
+                if (!bridgeSession.isTrustedOrigin(session)) { return "{}"; }
                 String eng = "";
                 int n = -1;
                 try { if (tts != null && sysTtsReady) { eng = String.valueOf(tts.getDefaultEngine()); n = tts.getEngines().size(); } } catch (Throwable e) {}
@@ -1126,17 +1133,16 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "off"; }
                 return getSharedPreferences("guard", 0).getBoolean("on", false) ? "on" : "off";
             }
-            @JavascriptInterface public void allowRemoteContent() {
-                if (!isTrustedCaller()) { return; }
+            @JavascriptInterface public void allowRemoteContent(String session) {
+                if (!bridgeSession.isTrustedOrigin(session)) { return; }
                 allowRemote = true;
                 clearBlockedRemote();
             }
-            @JavascriptInterface public int blockedRemoteCount() {
-                if (!isTrustedCaller()) { return 0; }
+            @JavascriptInterface public int blockedRemoteCount(String session) {
+                if (!bridgeSession.isTrustedOrigin(session)) { return 0; }
                 return blockedRemoteCount.get();
             }
-            @JavascriptInterface public void clearBlockedRemote() {
-                if (!isTrustedCaller()) { return; }
+            private void clearBlockedRemote() {
                 blockedRemoteCount.set(0);
                 synchronized (blockedHosts) { blockedHosts.clear(); }
             }
@@ -1190,8 +1196,8 @@ public class MainActivity extends Activity {
             }
             /* Which native libraries actually shipped in this APK, and what the linker said if one refused.
                "not in the APK" and "in the APK but refused" must never read the same in the panel. */
-            @JavascriptInterface public String nativeLibInfo() {
-                if (!isTrustedCaller()) { return "{}"; }
+            @JavascriptInterface public String nativeLibInfo(String session) {
+                if (!bridgeSession.isTrustedOrigin(session)) { return "{}"; }
                 try {
                     org.json.JSONObject o = new org.json.JSONObject();
                     org.json.JSONArray abis = new org.json.JSONArray();
@@ -1393,6 +1399,7 @@ public class MainActivity extends Activity {
                 }});
             }
         }, "Android");
+        installBridgeSession();
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28) {
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, PERMISSION_REQUEST);
         }
@@ -1966,9 +1973,47 @@ public class MainActivity extends Activity {
         } catch (Exception e) { android.util.Log.w("Nova", "cancelAlarm " + id + " failed: " + e); }
     }
 
+    private void scheduleBridgeStartupCheck(String url) {
+        final int generation = ++bridgeCheckGeneration;
+        bridgeCheckAcknowledged = false;
+        bridgeCheckHandler.removeCallbacksAndMessages(null);
+        if (!BridgeSession.isAppPage(url)) return;
+        bridgeCheckHandler.postDelayed(() -> {
+            if (generation == bridgeCheckGeneration && !bridgeCheckAcknowledged && !isFinishing() && !isDestroyed()) {
+                Toast.makeText(this, "الجسور المحمية مش جاهزة. الواجهة العادية تفضل شغالة. حدّث Android System WebView وجرب تاني.",
+                    Toast.LENGTH_LONG).show();
+            }
+        }, BRIDGE_CHECK_TIMEOUT_MS);
+    }
+
+    private void checkBridgeStartup(WebView view, String url, int generation) {
+        if (!BridgeSession.isAppPage(url) || !url.equals(currentUrl)) return;
+        view.evaluateJavascript("window.__novaProtectedBridgesReady === true", result -> {
+            if (generation == bridgeCheckGeneration && "true".equals(result)) {
+                bridgeCheckAcknowledged = true;
+                bridgeCheckHandler.removeCallbacksAndMessages(null);
+            }
+        });
+    }
+
+    private void installBridgeSession() {
+        // Missing document-start support must never fall back to an unguarded bridge.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        try (java.io.InputStream in = getAssets().open("nova-bridge-session.js");
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] chunk = new byte[4096];
+            int count;
+            while ((count = in.read(chunk)) != -1) out.write(chunk, 0, count);
+            WebViewCompat.addDocumentStartJavaScript(w, bridgeSession.withSecret(out.toString("UTF-8")),
+                java.util.Collections.singleton("file://"));
+        } catch (Exception e) {
+            bridgeSession.close();
+            android.util.Log.w("Nova", "Cannot install local bridge session", e);
+        }
+    }
+
     private boolean isLocalPage() {
-        String u = currentUrl;
-        return u != null && u.startsWith("file:///android_asset/");
+        return BridgeSession.isAppPage(currentUrl);
     }
     private boolean isTrustedCaller() {
         // الصفحة المحلية بس. أي محتوى جاي من النت مابيوصّلش للجسر، حتى لو المستخدم سمح بتنزيله.
@@ -2412,9 +2457,11 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        bridgeCheckHandler.removeCallbacksAndMessages(null);
+        bridgeSession.close();
         glRun = false;
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} tts = null; }
         if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
         super.onDestroy();
     }
-                }
+                    }
