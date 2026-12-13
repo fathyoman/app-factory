@@ -50,21 +50,15 @@ public class MainActivity extends Activity {
     private String[] pendingNotification;
     private volatile String currentUrl;
     private volatile String failedUrl;
-    private android.speech.tts.TextToSpeech tts;
+    private com.builder.htmlapp.speech.NovaSpeech speech;
     private android.media.MediaPlayer mp;
     private android.media.MediaPlayer sp;
     private volatile boolean spCancel;
     private volatile int spGen = 0;
     private final ThreadLocal<Integer> tlGen = new ThreadLocal<Integer>();
-    private volatile String sysTtsState = "none";
-    private volatile String sysTtsErr = "";
-    private volatile int sysTtsSpoken = 0;
     private volatile String elErr = "";
     private volatile long elMs = -1;
     private volatile int elOk = 0;
-    private boolean sysTtsReady = false;
-    private boolean sysTtsIniting = false;
-    private Runnable sysTtsPending = null;
     /* A newer speak call owns the speaker: the older chain sees a different generation and stops. */
     private boolean cancelled() {
         Integer g = tlGen.get();
@@ -73,11 +67,36 @@ public class MainActivity extends Activity {
     private int takeSpeaker() {
         final int g = ++spGen;
         spCancel = false;
+        try { speech().cancelAll(); } catch (Throwable e) {}
         runOnUiThread(new Runnable() { public void run() {
-            try { if (tts != null && sysTtsReady) { tts.stop(); } } catch (Throwable e) {}
             if (sp != null) { try { sp.stop(); } catch (Exception e) {} try { sp.release(); } catch (Exception e) {} sp = null; }
         }});
         return g;
+    }
+
+    /**
+     * One speech owner for the whole activity, made on first use. It keeps its own state on the UI
+     * thread, so it is safe to reach from the page bridge.
+     */
+    private synchronized com.builder.htmlapp.speech.NovaSpeech speech() {
+        if (speech == null) {
+            speech = new com.builder.htmlapp.speech.NovaSpeech(this, new com.builder.htmlapp.speech.NovaSpeech.Sink() {
+                public void postJs(final String js) {
+                    final android.webkit.WebView v = w;
+                    if (v == null) { return; }
+                    v.post(new Runnable() { public void run() {
+                        try { v.evaluateJavascript(js, null); } catch (Throwable ignored) {}
+                    }});
+                }
+                public void duckMusic(final boolean on) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        try { if (mp != null) { float vol = on ? 0.15f : 1f; mp.setVolume(vol, vol); } } catch (Throwable ignored) {}
+                    }});
+                }
+                public void toast(final String msg) { showToast(msg); }
+            });
+        }
+        return speech;
     }
     private volatile boolean ttsStyleOk = true;
     private android.speech.SpeechRecognizer sr;
@@ -862,15 +881,13 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void speak(final String text) {
                 if (!isTrustedCaller()) { return; }
                 takeSpeaker();
-                speakInternal(text);
+                speech().speakSystem(text);
             }
             @JavascriptInterface public String ttsInfo() {
                 if (!isTrustedCaller()) { return "{}"; }
-                String eng = "";
-                int n = -1;
-                try { if (tts != null && sysTtsReady) { eng = String.valueOf(tts.getDefaultEngine()); n = tts.getEngines().size(); } } catch (Throwable e) {}
-                return "{\"state\":\"" + sysTtsState + "\",\"err\":\"" + jsJson(sysTtsErr) + "\",\"spoken\":" + sysTtsSpoken
-                    + ",\"engine\":\"" + jsJson(eng == null ? "" : eng) + "\",\"engines\":" + n + ",\"elErr\":\"" + jsJson(elErr) + "\",\"elMs\":" + elMs + ",\"elOk\":" + elOk + "}";
+                com.builder.htmlapp.speech.NovaSpeech sp2 = speech();
+                return "{\"state\":\"" + sp2.state() + "\",\"err\":\"" + jsJson(sp2.error()) + "\",\"spoken\":" + sp2.spokenCount()
+                    + ",\"engine\":\"" + jsJson("") + "\",\"engines\":" + -1 + ",\"elErr\":\"" + jsJson(elErr) + "\",\"elMs\":" + elMs + ",\"elOk\":" + elOk + "}";
             }
             @JavascriptInterface public void speakEleven(final String text, final String key, final String voice) {
                 if (!isTrustedCaller()) { return; }
@@ -951,7 +968,7 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void ttsProbe() {
                 if (!isTrustedCaller()) { return; }
-                ensureSysTts(null);
+                speech().probe();
             }
             @JavascriptInterface public void ttsOpenSettings() {
                 if (!isTrustedCaller()) { return; }
@@ -967,8 +984,8 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void speakNatural(final String text) {
                 if (!isTrustedCaller()) { return; }
-                final int ng = takeSpeaker();
-                new Thread(new Runnable() { public void run() { tlGen.set(ng); speakNaturalChain(text); }}).start();
+                takeSpeaker();
+                speech().speakGoogle(text);
             }
             @JavascriptInterface public void speakGemini(final String text, final String key, final String voice) {
                 if (!isTrustedCaller()) { return; }
@@ -1007,7 +1024,7 @@ public class MainActivity extends Activity {
                         }
                         if (!(spCancel || myGen != spGen)) { speakDone(); }
                     } catch (Exception e) {
-                        if (!(spCancel || myGen != spGen)) { speakNaturalChain(text); }
+                        if (!(spCancel || myGen != spGen)) { speech().speakGoogle(text); }
                     }
                 }}).start();
             }
@@ -1018,42 +1035,18 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void setTtsVoice(final String name) {
                 if (!isTrustedCaller()) { return; }
                 try { getSharedPreferences("nova", 0).edit().putString("ttsVoice", name == null ? "" : name).apply(); } catch (Exception e) {}
-                runOnUiThread(new Runnable() { public void run() { applyTtsVoice(); }});
+                /* The voice is applied before every utterance by the speech owner, so nothing to do here. */
             }
             @JavascriptInterface public String listArabicVoices() {
                 if (!isTrustedCaller()) { return "[]"; }
-                final String[] out = new String[]{"[]"};
-                final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-                runOnUiThread(new Runnable() { public void run() {
-                    try {
-                        if (tts != null) {
-                            java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
-                            if (vs != null) {
-                                StringBuilder b = new StringBuilder("[");
-                                boolean first = true;
-                                for (android.speech.tts.Voice v : vs) {
-                                    if (v.getLocale() != null && v.getLocale().getLanguage() != null && v.getLocale().getLanguage().startsWith("ar") && !v.isNetworkConnectionRequired()) {
-                                        if (!first) { b.append(","); }
-                                        b.append("\"").append(v.getName().replace("\"", "")).append("\"");
-                                        first = false;
-                                    }
-                                }
-                                b.append("]");
-                                out[0] = b.toString();
-                            }
-                        }
-                    } catch (Exception e) {}
-                    latch.countDown();
-                }});
-                try { latch.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) {}
-                return out[0];
+                return speech().arabicVoicesJson();
             }
             @JavascriptInterface public void stopSpeaking() {
                 if (!isTrustedCaller()) { return; }
                 spCancel = true;
                 spGen++;
+                try { speech().cancelAll(); } catch (Throwable ignored) {}
                 runOnUiThread(new Runnable() { public void run() {
-                    if (tts != null) { tts.stop(); }
                     if (sp != null) { try { sp.stop(); } catch (Exception e) {} sp.release(); sp = null; }
                 }});
             }
@@ -1938,19 +1931,6 @@ public class MainActivity extends Activity {
             .replace("\u2028", " ").replace("\u2029", " ");
         return "\"" + r + "\"";
     }
-    private void speakNaturalChain(String text) {
-        java.util.List<String> chunks = chunkText(text, 180);
-        for (int ci = 0; ci < chunks.size(); ci++) {
-            if (cancelled()) { return; }
-            try {
-                speakChunkOnline(chunks.get(ci));
-            } catch (Exception e) {
-                if (!cancelled()) { speakInternal(text); }
-                return;
-            }
-        }
-        if (!cancelled()) { speakDone(); }
-    }
     private byte[] httpPostJson(String urlStr, String json, String key) throws Exception {
         if (com.builder.htmlapp.net.NovaNet.isOffline(this)) { throw new Exception(com.builder.htmlapp.net.NovaNet.refuse("الصوت من جوجل")); }
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
@@ -2062,67 +2042,12 @@ public class MainActivity extends Activity {
         fos.close();
         try { playFileSync(f); } finally { f.delete(); }
     }
-    private String prefTtsVoice() {
-        try { return getSharedPreferences("nova", 0).getString("ttsVoice", ""); } catch (Exception e) { return ""; }
-    }
-    private void applyTtsVoice() {
-        try {
-            String name = prefTtsVoice();
-            if (name.length() == 0 || tts == null) { return; }
-            java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
-            if (vs == null) { return; }
-            for (android.speech.tts.Voice v : vs) {
-                if (name.equals(v.getName())) { tts.setVoice(v); return; }
-            }
-        } catch (Exception e) {}
-    }
-    private void ensureSysTts(final Runnable after) {
-        runOnUiThread(new Runnable() { public void run() {
-            if (tts != null && sysTtsReady) { if (after != null) { after.run(); } return; }
-            sysTtsPending = after;
-            if (sysTtsIniting) { return; }
-            sysTtsIniting = true;
-            sysTtsState = "init";
-            try {
-                tts = new android.speech.tts.TextToSpeech(MainActivity.this, new android.speech.tts.TextToSpeech.OnInitListener() {
-                    public void onInit(int status) {
-                        sysTtsIniting = false;
-                        if (status == android.speech.tts.TextToSpeech.SUCCESS && tts != null) {
-                            int r = tts.setLanguage(new java.util.Locale("ar"));
-                            sysTtsState = (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) ? "ar-missing" : "ok";
-                            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
-                                public void onStart(String id) {}
-                                public void onDone(String id) { speakDone(); }
-                                public void onError(String id) { sysTtsErr = "engine error"; speakDone(); }
-                            });
-                            sysTtsReady = true;
-                            Runnable pend = sysTtsPending; sysTtsPending = null;
-                            if (pend != null) { pend.run(); }
-                        } else {
-                            sysTtsState = "no-engine";
-                            sysTtsErr = "init status " + status;
-                            sysTtsReady = false;
-                            try { if (tts != null) { tts.shutdown(); } } catch (Throwable e) {}
-                            tts = null;
-                            sysTtsPending = null;
-                            showToast("\u0645\u0641\u064a\u0634 \u0645\u062d\u0631\u0643 \u0646\u0637\u0642 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644");
-                            speakDone();
-                        }
-                    }
-                });
-            } catch (Throwable e) {
-                sysTtsIniting = false; sysTtsState = "no-engine"; sysTtsErr = String.valueOf(e); tts = null; sysTtsPending = null;
-                speakDone();
-            }
-        }});
-    }
+    /**
+     * The engines that still live here (Gemini and ElevenLabs) fall back to the phone's voice, and
+     * that voice now belongs to the one speech owner like everything else.
+     */
     private void speakInternal(final String text) {
-        ensureSysTts(new Runnable() { public void run() {
-            applyTtsVoice();
-            int rc = tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tts-1");
-            if (rc != android.speech.tts.TextToSpeech.SUCCESS) { sysTtsErr = "speak rc " + rc; speakDone(); }
-            else { sysTtsSpoken++; }
-        }});
+        speech().speakSystem(text);
     }
     private java.util.List<String> splitSentences(String text) {
         java.util.List<String> out = new java.util.ArrayList<String>();
@@ -2145,39 +2070,6 @@ public class MainActivity extends Activity {
             else { out.add(last); }
         }
         return out;
-    }
-    private java.util.List<String> chunkText(String text, int max) {
-        java.util.List<String> out = new java.util.ArrayList<String>();
-        String t = text == null ? "" : text.trim();
-        while (t.length() > max) {
-            int cut = t.lastIndexOf(' ', max);
-            if (cut < 40) { cut = max; }
-            out.add(t.substring(0, cut));
-            t = t.substring(cut).trim();
-        }
-        if (t.length() > 0) { out.add(t); }
-        return out;
-    }
-    private void speakChunkOnline(String ch) throws Exception {
-        if (com.builder.htmlapp.net.NovaNet.isOffline(this)) { throw new Exception(com.builder.htmlapp.net.NovaNet.refuse("صوت جوجل")); }
-        String url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=" + java.net.URLEncoder.encode(ch, "UTF-8");
-        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(8000);
-        if (conn.getResponseCode() != 200) { throw new Exception("http " + conn.getResponseCode()); }
-        java.io.InputStream in = conn.getInputStream();
-        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int r;
-        while ((r = in.read(buf)) != -1) { bos.write(buf, 0, r); }
-        in.close();
-        conn.disconnect();
-        if (bos.size() < 200) { throw new Exception("empty"); }
-        final java.io.File f = java.io.File.createTempFile("nova", ".mp3", getCacheDir());
-        java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
-        fos.write(bos.toByteArray());
-        fos.close();
-        try { playFileSync(f); } finally { f.delete(); }
     }
     private void playFileSync(final java.io.File f) throws Exception {
         final Object lock = new Object();
@@ -3166,7 +3058,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         glRun = false;
-        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} tts = null; }
+        try { if (speech != null) { speech.shutdown(); } } catch (Throwable ignored) {}
         if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
         super.onDestroy();
     }
