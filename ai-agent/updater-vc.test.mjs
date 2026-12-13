@@ -7,7 +7,8 @@
 // check catches and prints as "could not see the latest version", so the updater never worked.
 //
 // This test runs nvUpCheck0 in exactly that situation: no global VC anywhere, window.__nvVC set,
-// a GitHub that answers with one good Nova-apk artifact. It must report the version, not throw.
+// a GitHub that answers with two published releases, only one of them tagged as a Nova build. It must
+// report the newer one, ignore the release that is not marked as a Nova build, and not throw.
 //
 // Run: node ai-agent/updater-vc.test.mjs [path/to/index.html]
 import fs from 'node:fs';
@@ -37,13 +38,20 @@ const store = { aiGhTok: 'test-token' };
 const note = { textContent: '' };
 const seen = [];
 
-const ARTIFACTS = {
-  artifacts: [{
-    id: 16456275287, name: 'Nova-apk', expired: false, size_in_bytes: 109950482,
-    created_at: '2026-12-10T20:45:17Z', workflow_run: { id: 999 }
-  }]
-};
-const RUN = { id: 999, run_number: 82, head_branch: 'main', conclusion: 'success', html_url: 'https://example.invalid/run/999' };
+// The updater reads published releases now: the tag carries the versionCode (nova-<versionCode>),
+// and a release whose tag is not in that shape is not a Nova build and must be ignored.
+const RELEASES = [
+  {
+    tag_name: 'nova-test-1000', draft: false, html_url: 'https://example.invalid/r/old',
+    published_at: '2026-12-09T10:00:00Z',
+    assets: [{ name: 'signed.apk', size: 1, browser_download_url: 'https://example.invalid/dl/old.apk' }]
+  },
+  {
+    tag_name: 'nova-1182', name: 'Nova 1182', draft: false, html_url: 'https://example.invalid/release/nova-1182',
+    published_at: '2026-12-10T20:45:17Z',
+    assets: [{ name: 'signed.apk', size: 109950482, browser_download_url: 'https://example.invalid/dl/signed.apk' }]
+  }
+];
 
 const sandbox = {
   console, setTimeout, clearTimeout, Promise, JSON, Math, Date, String, Number, Object, Array, RegExp, Error,
@@ -51,8 +59,7 @@ const sandbox = {
   document: { getElementById: id => (id === 'upNote' ? note : null) },
   fetch: async (url) => {
     seen.push(String(url));
-    if (String(url).indexOf('/actions/artifacts?name=Nova-apk') >= 0) { return { ok: true, status: 200, json: async () => ARTIFACTS }; }
-    if (/\/actions\/runs\/\d+$/.test(String(url))) { return { ok: true, status: 200, json: async () => RUN }; }
+    if (String(url).indexOf('/releases?per_page=40') >= 0) { return { ok: true, status: 200, json: async () => RELEASES }; }
     throw new Error('unexpected url ' + url);
   }
 };
@@ -87,8 +94,8 @@ check('no ReferenceError about the installed version',
   text.indexOf('is not defined') < 0,
   'note = ' + JSON.stringify(text));
 
-check('it reaches GitHub for the artifact list',
-  seen.some(u => u.indexOf('/actions/artifacts?name=Nova-apk') >= 0),
+check('it reaches GitHub for the published release list',
+  seen.some(u => u.indexOf('/releases?per_page=40') >= 0),
   seen.length + ' request(s): ' + JSON.stringify(seen.slice(0, 2)));
 
 check('it reports the newer build instead of an error',

@@ -1306,57 +1306,54 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
 function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
 var NV_VC_OFFSET=1101; /* must match nova.versionCodeOffset in gradle.properties */
-async function nvUpFind(H){
-  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?name=Nova-apk&per_page=15',{headers:H});
-  if(!r.ok){throw new Error('GitHub رد '+r.status+(r.status===401||r.status===404?' (التوكن غلط أو من غير صلاحية Actions read)':''));}
-  var arts=((await r.json()).artifacts||[]).filter(function(a){return a.name==='Nova-apk'&&!a.expired;});
-  if(!arts.length){throw new Error('مفيش ملف Nova-apk صالح في GitHub');}
-  /* الاختيار برقم الـ run نفسه (بيزيد مع كل بيلد في الريبو) مش بأي رقم متكتب على الملف، وبشرط يكون بيلد ناجح على main */
-  var best=null;
-  for(var i=0;i<arts.length;i++){
-    var a=arts[i],runId=a.workflow_run&&a.workflow_run.id;
-    if(!runId){continue;}
-    try{
-      var rr=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/runs/'+runId,{headers:H});
-      if(!rr.ok){continue;}
-      var rj=await rr.json();
-      if(rj.head_branch!=='main'||rj.conclusion!=='success'){continue;}
-      if(!best||rj.id>best.rid){best={art:a,rid:rj.id,num:rj.run_number,url:rj.html_url||('https://github.com/fathyoman/app-factory/actions/runs/'+runId)};}
-    }catch(e){}
+async function nvUpFind(){
+  /* التحديث بيتقرا من الإصدارات المنشورة (releases) مش من ملفات Actions: الأصل المنشور بينزل
+     من غير توكن، أما ملف الـ artifact فيحتاج توكن بصلاحية Actions read، ولما التوكن يبقى غلط
+     أو من غير الصلاحية التنزيل مبيبدأش أصلاً. الوسم بيحمل رقم النسخة: nova-1203 */
+  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/releases?per_page=40',{headers:{'Accept':'application/vnd.github+json'}});
+  if(!r.ok){throw new Error('GitHub رد '+r.status);}
+  var rels=(await r.json())||[],best=null;
+  for(var i=0;i<rels.length;i++){
+    var rel=rels[i];
+    if(!rel||rel.draft||!rel.tag_name){continue;}
+    var m=/^nova-(\d+)$/.exec(rel.tag_name);
+    if(!m){continue;}
+    var vc=Number(m[1]),apk=null,as=rel.assets||[];
+    for(var j=0;j<as.length;j++){if(/\.apk$/i.test(as[j].name||'')){apk=as[j];break;}}
+    if(!apk){continue;}
+    if(!best||vc>best.vc){
+      best={vc:vc,tag:rel.tag_name,
+            url:rel.html_url||('https://github.com/fathyoman/app-factory/releases/tag/'+rel.tag_name),
+            apk:apk.browser_download_url||apk.url,size:apk.size||0,at:rel.published_at||rel.created_at||''};
+    }
   }
-  if(!best){throw new Error('مفيش بيلد ناجح على main باسم Nova-apk');}
-  /* رقم النسخة اللي بيتعرض = نفس الـ versionCode المخبوز جوه الـ APK (run_number + NV_VC_OFFSET، والأصل في gradle.properties) */
-  return {art:best.art,runId:String(best.rid),num:best.num,vc:(best.num||0)+NV_VC_OFFSET,url:best.url};
+  if(!best){throw new Error('مفيش نسخة Nova منشورة');}
+  return best;
 }
-/* حالة التحديث دايمًا بجملة واحدة صادقة: إنت على الأحدث / فيه أحدث / بننزّل. مفيش كلام يقرا كأنه فشل وهو مش فشل. */
+/* حالة التحديث دايمًا بجملة واحدة صادقة: إنت على الأحدث / فيه أحدث / بننزّل. */
 async function nvUpCheck0(){
- var t=localStorage.getItem('aiGhTok');
- if(!t){nvUpMsg('محتاج توكن GitHub بصلاحية Actions read عشان أشوف آخر بيلد. الصقه فوق واضغط حفظ.');return;}
  nvUpMsg('بشيك على آخر نسخة Nova...');
  try{
-  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
-  var f=await nvUpFind(H);
-  window.__upUrl=f.url;
-  var my=(window.__nvVC||0), d=new Date(f.art.created_at).toLocaleString('ar-EG');
-  if(my&&f.vc>my){nvUpMsg('فيه نسخة أحدث ('+f.vc+') على main، وإنت على '+my+'. اضغط "حمّل وثبّت مباشرة".');}
-  else if(my&&f.vc===my){nvUpMsg('إنت على أحدث نسخة ('+my+'). مفيش بيلد أحدث على main دلوقتي.');}
-  else{nvUpMsg('آخر بيلد على main نسخته '+f.vc+' (بيلد '+f.num+'، '+d+')'+(my?' وإنت على '+my:'')+'. اضغط "حمّل وثبّت مباشرة".');}
+  var f=await nvUpFind();
+  window.__upUrl=f.url;window.__upId=f.tag;
+  var my=(window.__nvVC||0), d=f.at?new Date(f.at).toLocaleString('ar-EG'):'';
+  if(my&&f.vc>my){nvUpMsg('فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. اضغط "حمّل وثبّت مباشرة".');}
+  else if(my&&f.vc===my){nvUpMsg('إنت على أحدث نسخة ('+my+').');}
+  else{nvUpMsg('آخر نسخة منشورة '+f.vc+(d?' ('+d+')':'')+(my?' وإنت على '+my:'')+'. اضغط "حمّل وثبّت مباشرة".');}
  }catch(e){nvUpMsg('مش قادر أشوف آخر نسخة: '+((e&&e.message)||e));}
 }
-/* فحص صامت عند الفتح. لو على main فيه بيلد أحدث من اللي راكبه، ينبّهه مرة واحدة لكل نسخة، من غير ما يفتح الإعدادات. */
+/* فحص صامت عند الفتح، ومن غير توكن كمان. لو فيه نسخة أحدث ينبّهه مرة واحدة لكل نسخة. */
 var nvUpQuietBusy=false;
 async function nvUpQuiet(){
  if(nvUpQuietBusy){return;}
- var t=localStorage.getItem('aiGhTok'); if(!t){return;}
  nvUpQuietBusy=true;
  try{
-  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
-  var f=await nvUpFind(H);
+  var f=await nvUpFind();
   var my=(window.__nvVC||0);
   if(!(my&&f.vc>my)){return;}
   if(localStorage.getItem('nvNotifiedVc')===String(f.vc)){return;}
   localStorage.setItem('nvNotifiedVc',String(f.vc));
-  var body='فيه بيلد أحدث ('+f.vc+') على main، وإنت على '+my+'. افتح الإعدادات ← التحديث.';
+  var body='فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. افتح الإعدادات ← التحديث.';
   if(window.Android&&typeof Android.notify==='function'){Android.notify('نسخة جديدة من Nova',body);}
  }catch(e){}finally{nvUpQuietBusy=false;}
 }
@@ -1369,25 +1366,35 @@ async function nvUnzipFirst(ab){var dv=new DataView(ab),u8=new Uint8Array(ab),e=
  if(method!==8||typeof DecompressionStream==='undefined'){throw new Error('الموبايل مش بيدعم فك الضغط');}
  var out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return {name:name,bytes:new Uint8Array(out)};}
 function nvB64(u8){var s='',ch=0x8000;for(var i=0;i<u8.length;i+=ch){s+=String.fromCharCode.apply(null,u8.subarray(i,i+ch));}return btoa(s);}
-async function nvUpInstall(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}if(!(window.Android&&(Android.installApk||Android.updateApkNative))){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم افتح التحميل.');return;}
- var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};var stage='بدور على آخر نسخة Nova';
- try{nvUpMsg(stage+'...');var f=await nvUpFind(H);var a=f.art;
+async function nvUpInstall(){
+ if(!(window.Android&&(Android.installApk||Android.updateApkNative))){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم "افتح التحميل".');return;}
+ var stage='بدور على آخر نسخة Nova';
+ try{
+  nvUpMsg(stage+'...');
+  var f=await nvUpFind();
+  var mb=Math.max(1,Math.round(f.size/1048576));
   if(Android.updateApkNative){
    window.__upProgress=function(p,st){nvUpMsg(st+' ('+p+'%)');};
-   window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.runId);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
+   window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.tag);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
    window.__upError=function(m){
      m=String(m==null?'':m);
-     /* Not a failure: the APK on main is the same version already installed. */
-     if(m.indexOf('إنت على أحدث نسخة')===0||m.indexOf('على أحدث نسخة')>=0){nvUpMsg(m);return;}
+     /* مش فشل: اللي عندك هو أحدث نسخة منشورة بالفعل. */
+     if(m.indexOf('أحدث نسخة')>=0){nvUpMsg(m);return;}
      nvUpMsg('وقف التنزيل: '+m);
    };
-   stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا) في الخلفية...');
-   if(Android.updateApkNative('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',t,'Nova-'+f.vc+'.apk')){return;}
+   stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+mb+' ميجا) في الخلفية...');
+   /* التوكن فاضي بقصد: الأصل المنشور مش محتاج تصريح، والخدمة بتبعت الهيدر بس لو التوكن مش فاضي. */
+   if(Android.updateApkNative(f.apk,'','Nova-'+f.vc+'.apk')){return;}
   }
-  stage='بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا)';nvUpMsg(stage+'...');var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',{headers:H});if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
-  var zab=await rz.arrayBuffer();stage='بفك الضغط';nvUpMsg(stage+'...');var fl=await nvUnzipFirst(zab);if(!/\.apk$/i.test(fl.name)){throw new Error('اللي جوه الملف مش APK: '+fl.name);}
-  stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');localStorage.setItem('aiBuildSeen',f.runId);Android.installApk(nvB64(fl.bytes),'Nova-update.apk');nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');
- }catch(e){var m=(e&&e.message)||String(e);if(e instanceof TypeError){m+=' (غالبا المتصفح منع التنزيل المباشر، استخدم "افتح التحميل")';}nvUpMsg('وقف عند "'+stage+'": '+m);}}
+  stage='بنزّل Nova نسخة '+f.vc;nvUpMsg(stage+' ('+mb+' ميجا)...');
+  var rz=await fetch(f.apk);if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
+  var ab=await rz.arrayBuffer();
+  stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');
+  localStorage.setItem('aiBuildSeen',f.tag);
+  Android.installApk(nvB64(new Uint8Array(ab)),'Nova-'+f.vc+'.apk');
+  nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء.');
+ }catch(e){var m=(e&&e.message)||String(e);if(e instanceof TypeError){m+=' (غالبا المتصفح منع التنزيل المباشر، استخدم "افتح التحميل")';}nvUpMsg('وقف عند "'+stage+'": '+m);}
+}
 function nvUpOpen(){if(!window.__upUrl){nvUpMsg('اضغط تشيك الأول.');return;}localStorage.setItem('aiBuildSeen',window.__upId||'');if(window.Android&&Android.openInBrowser){Android.openInBrowser(window.__upUrl);}else{window.open(window.__upUrl,'_blank');}}
 
 /* ===== OTA web bundle (small update, no APK) ===== */
