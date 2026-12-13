@@ -23,6 +23,11 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.io.FileInputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -53,7 +58,6 @@ public class NativeTts {
     private volatile boolean loading = false;
     private volatile boolean ready = false;
     private volatile boolean speaking = false;
-    private volatile boolean stopFlag = false;
     private volatile long initMs = -1;
     private volatile long lastSynthMs = -1;
     private volatile long lastAudioMs = -1;
@@ -65,18 +69,44 @@ public class NativeTts {
     private OfflineTts tts = null;
     private AudioTrack track = null;
     private final Object lock = new Object();
-    private Thread worker = null;
     /* One ticket per utterance. speak() used to call stop() first, which cut the reply that was
        still playing and threw its tail away; the ticket is how a queued utterance knows it is still
        wanted, and how stop() cancels everything at once. */
     private volatile int gen = 0;
+    /* Every utterance runs on this one thread, in order. A reply that arrives while another is playing
+       waits its turn; it can never reach the engine beside it. The old code joined the previous worker
+       for at most 60 s and then started anyway, which is how two replies ended up on one engine. */
+    private volatile ExecutorService synth = null;
+    /* The ticket of the utterance playing now, so stop() cancels exactly that one and not the next. */
+    private volatile AtomicBoolean current = null;
+    /* Moves on every release(). A load that was already running when the screen went away sees the
+       change and frees the engine it built instead of publishing it to an instance nobody owns. */
+    private volatile int epoch = 0;
 
     public NativeTts(Activity a, WebView w) {
         this.act = a;
         this.web = w;
         this.dir = new File(a.getFilesDir(), "dii18");
         if (!dir.exists()) { dir.mkdirs(); }
+        /* The engine is freed when this screen is destroyed. Without this the sherpa model, its threads
+           and the activity itself outlived every reopen, because nothing ever told them to let go. */
+        try { a.getApplication().registerActivityLifecycleCallbacks(lifecycle); } catch (Throwable ignored) { }
     }
+
+    private final android.app.Application.ActivityLifecycleCallbacks lifecycle =
+        new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityCreated(Activity a, android.os.Bundle b) { }
+            public void onActivityStarted(Activity a) { }
+            public void onActivityResumed(Activity a) { }
+            public void onActivityPaused(Activity a) { }
+            public void onActivityStopped(Activity a) { }
+            public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) { }
+            public void onActivityDestroyed(Activity a) {
+                if (a != act) { return; }
+                try { act.getApplication().unregisterActivityLifecycleCallbacks(this); } catch (Throwable ignored) { }
+                release();
+            }
+        };
 
     private static String esc(String s) {
         if (s == null) { return ""; }
@@ -308,6 +338,7 @@ public class NativeTts {
                bytes are checked here too: a file replaced after install must not reach the engine. */
             if (!matches(new File(dir, MODEL), MODEL_SIZE, MODEL_SHA256)) { throw new Exception("model sha256 mismatch"); }
             if (!matches(new File(dir, TOKENS), TOKENS_SIZE, TOKENS_SHA256)) { throw new Exception("tokens sha256 mismatch"); }
+            final int at = epoch;
             msg = "loading model";
             long t0 = System.currentTimeMillis();
             int n = Runtime.getRuntime().availableProcessors();
@@ -329,6 +360,12 @@ public class NativeTts {
                 tts = null;
                 throw new Exception("selftest: " + te.getMessage());
             }
+            if (at != epoch) {
+                /* Released while this load was running: do not publish it, free what it built. */
+                try { tts.release(); } catch (Throwable ignored) { }
+                tts = null;
+                throw new Exception("released while loading");
+            }
             initMs = System.currentTimeMillis() - t0;
             ready = true;
             msg = "ready";
@@ -347,18 +384,31 @@ public class NativeTts {
         final String t = text == null ? "" : text;
         final float sp = (speed < 0.5f || speed > 2.0f) ? 1.0f : speed;
         final int my = ++gen;
-        final Thread prev = worker;
-        worker = new Thread(new Runnable() { public void run() {
-            /* Queue behind whatever is playing instead of cutting it. Only stop() (the user, or a
-               newer utterance that superseded this one) cancels a reply mid-sentence. */
-            if (prev != null && prev != Thread.currentThread()) {
-                try { prev.join(60000); } catch (Throwable ignored) { }
-            }
+        /* Its own ticket: stop() cancels this utterance and leaves the next one alone. */
+        final AtomicBoolean stop = new AtomicBoolean(false);
+        current = stop;
+        executor().execute(new Runnable() { public void run() {
+            /* Runs only when the previous utterance has returned. A request that was superseded while
+               it waited leaves before it starts, so it cannot revive a reply the user cancelled. */
             if (my != gen) { return; }
-            stopFlag = false;
-            doSpeak(t, sp, false);
-        } }, "nabra-speak");
-        worker.start();
+            doSpeak(t, sp, stop);
+        } });
+    }
+
+    /* One thread for every utterance, created on demand and re-created after release(). */
+    private ExecutorService executor() {
+        synchronized (lock) {
+            if (synth == null || synth.isShutdown()) {
+                synth = Executors.newSingleThreadExecutor(new ThreadFactory() {
+                    public Thread newThread(Runnable r) {
+                        Thread t = new Thread(r, "nabra-synth");
+                        t.setDaemon(true);
+                        return t;
+                    }
+                });
+            }
+            return synth;
+        }
     }
 
     /* Measure real speed: synth one fixed sentence without playing it. */
@@ -413,13 +463,13 @@ public class NativeTts {
         web.post(new Runnable() { public void run() { web.evaluateJavascript("window." + name + " && window." + name + "()", null); }});
     }
 
-    private void doSpeak(String text, float speed, boolean quiet) {
+    private void doSpeak(String text, float speed, AtomicBoolean stop) {
         speaking = true;
         AudioTrack at = null;
         int written = 0;
         try {
             List<String> parts = split(text);
-            for (int i = 0; i < parts.size() && !stopFlag; i++) {
+            for (int i = 0; i < parts.size() && !stop.get(); i++) {
                 String p = parts.get(i);
                 if (p.replaceAll("[\\s\\p{Punct}]", "").length() == 0) { continue; }
                 lastChunk = "chunk " + (i + 1) + "/" + parts.size();
@@ -436,7 +486,7 @@ public class NativeTts {
                     break;
                 }
                 lastAudioMs = (long) (s.length * 1000.0 / rate0);
-                if (stopFlag) { break; }
+                if (stop.get()) { break; }
                 if (at == null) {
                     int rate = rate0;
                     if (rate < 4000 || rate > 48000) {
@@ -463,7 +513,7 @@ public class NativeTts {
                     pcm[k] = (short) (v * 32767);
                 }
                 int off = 0;
-                while (off < pcm.length && !stopFlag) {
+                while (off < pcm.length && !stop.get()) {
                     int w = at.write(pcm, off, pcm.length - off, AudioTrack.WRITE_BLOCKING);
                     if (w <= 0) { err = "speak: AudioTrack.write returned " + w; break; }
                     off += w;
@@ -471,20 +521,20 @@ public class NativeTts {
                     written += w;
                 }
             }
-            if (at != null && !stopFlag) {
+            if (at != null && !stop.get()) {
                 // wait for playback to drain: the head must pass everything we wrote.
                 // The old loop broke as soon as two samples 400 ms apart were equal,
                 // which on a 10 second stream buffer can happen while seconds of audio
                 // are still queued, and the release() below then threw the tail away.
                 long end = System.currentTimeMillis() + 60000;
-                while (!stopFlag && System.currentTimeMillis() < end) {
+                while (!stop.get() && System.currentTimeMillis() < end) {
                     if (at.getPlaybackHeadPosition() >= written) { break; }
                     Thread.sleep(50);
                 }
                 /* The head reaching the last written sample is not the same as the last sample
                    being heard: the mixer still holds a few frames, and stop()/release() right here
                    is what made the final syllable disappear. Give the tail its time. */
-                if (!stopFlag) { try { Thread.sleep(180); } catch (InterruptedException ignored) { } }
+                if (!stop.get()) { try { Thread.sleep(180); } catch (InterruptedException ignored) { } }
             }
         } catch (Throwable t) {
             err = "speak: " + t;
@@ -497,22 +547,45 @@ public class NativeTts {
     }
 
     @JavascriptInterface public void stop() {
+        /* Cancels the utterance that is playing, through its own ticket. Nothing waits on a thread and
+           no timeout is used as proof that a worker died: the cancelled job sees its flag and returns. */
         gen++;
-        stopFlag = true;
+        AtomicBoolean c = current;
+        if (c != null) { c.set(true); }
         synchronized (lock) {
             try { if (track != null) { track.pause(); track.flush(); } } catch (Throwable t) { }
         }
-        Thread w = worker;
-        if (w != null && w != Thread.currentThread()) {
-            try { w.join(1500); } catch (Throwable t) { }
+    }
+
+    /**
+     * Frees the sherpa engine, the audio track and the synthesis thread. Safe to call twice, and
+     * init()/ensure() can load again afterwards: a released instance is not a dead one.
+     */
+    public void release() {
+        stop();
+        epoch++;
+        ExecutorService e;
+        synchronized (lock) { e = synth; synth = null; }
+        if (e != null) {
+            e.shutdownNow();
+            try { e.awaitTermination(2, TimeUnit.SECONDS); } catch (Throwable ignored) { }
+        }
+        synchronized (lock) {
+            try { if (track != null) { track.pause(); track.flush(); track.release(); } } catch (Throwable t) { }
+            track = null;
+            try { if (tts != null) { tts.release(); } } catch (Throwable t) { }
+            tts = null;
+            ready = false;
+            loading = false;
+            ensuring = false;
+            speaking = false;
+            current = null;
+            msg = "released";
         }
     }
 
     @JavascriptInterface public void deleteFiles() {
-        stop();
-        ready = false;
-        try { if (tts != null) { tts.release(); } } catch (Throwable t) { }
-        tts = null;
+        release();
         delTree(dir);
         dir.mkdirs();
         msg = "deleted";

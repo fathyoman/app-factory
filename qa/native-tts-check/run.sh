@@ -10,7 +10,7 @@ JAVA=${JAVA:-java}
 OUT=$(mktemp -d) || exit 2
 trap 'rm -rf "$OUT"' EXIT
 
-$JAVAC -nowarn -d "$OUT" $(find "$ROOT/qa/native-tts-check/stub" -name '*.java') \
+$JAVAC -nowarn -encoding UTF-8 -d "$OUT" $(find "$ROOT/qa/native-tts-check/stub" -name '*.java') \
     "$ROOT/native-tts/NativeTts.java" \
     $(find "$ROOT/qa/native-tts-check/src" -name '*.java') || {
   echo "FAIL: the tree did not compile against the stubs"; exit 1; }

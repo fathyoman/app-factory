@@ -40,6 +40,10 @@ public class NativeTtsCheck {
         promoteOnlyVerified();
         streamThatDiesLeavesNothing();
         filesOkNeedsPinnedTokens();
+        synthesisNeverOverlaps();
+        releaseFreesAndAllowsReload();
+        stopCancelsInFlight();
+        activityDestroyReleases();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -260,7 +264,72 @@ public class NativeTtsCheck {
         return false;
     }
 
+    // ---------- Task 2: serialized synthesis and release ----------
 
 
 
+    static void synthesisNeverOverlaps() throws Exception {
+        /* Two requests, the second made while the first is already inside the engine. Both must play,
+           one after the other, and the engine must never see them together. */
+        File d = tempDir("serial");
+        NativeTts n = tts(d);
+        arm(n, 250);
+        OfflineTts.calls.set(0);
+        OfflineTts.maxInside.set(0);
+        AudioTrack.maxLive.set(0);
+        n.speak("أهلا بيك.", 1.0f);
+        waitFor(() -> OfflineTts.calls.get() >= 1, 5000);
+        n.speak("إزيك يا فتحي.", 1.0f);
+        boolean done = waitFor(() -> OfflineTts.calls.get() >= 2 && OfflineTts.inside.get() == 0, 15000);
+        ok("serial: a second request made during playback plays after it", done, "calls=" + OfflineTts.calls.get());
+        ok("serial: the engine never saw two calls at once", OfflineTts.maxInside.get() == 1, "maxInside=" + OfflineTts.maxInside.get());
+        ok("serial: never two audio tracks at once", AudioTrack.maxLive.get() <= 1, "maxLive=" + AudioTrack.maxLive.get());
+    }
+
+
+
+    static void releaseFreesAndAllowsReload() throws Exception {
+        File d = tempDir("release");
+        NativeTts n = tts(d);
+        arm(n, 0);
+        int before = OfflineTts.releases.get();
+        n.speak("جملة.", 1.0f);
+        waitFor(() -> OfflineTts.inside.get() == 0, 5000);
+        n.release();
+        ok("release: the sherpa engine is freed", OfflineTts.releases.get() == before + 1, "releases=" + OfflineTts.releases.get());
+        ok("release: the app no longer claims to be ready", !Boolean.TRUE.equals(get(n, "ready")), "ready");
+        n.speak("بعد الإغلاق.", 1.0f);
+        ok("release: speaking after release says it is not ready", String.valueOf(get(n, "err")).contains("not ready"), String.valueOf(get(n, "err")));
+        arm(n, 0);
+        int calls = OfflineTts.calls.get();
+        n.speak("تاني.", 1.0f);
+        ok("release: a reload speaks again", waitFor(() -> OfflineTts.calls.get() > calls, 5000), "calls=" + OfflineTts.calls.get());
+    }
+
+    static void stopCancelsInFlight() throws Exception {
+        File d = tempDir("stop");
+        NativeTts n = tts(d);
+        arm(n, 120);
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 12; i++) { longText.append("جملة رقم ").append(i).append(". "); }
+        OfflineTts.calls.set(0);
+        n.speak(longText.toString(), 1.0f);
+        waitFor(() -> OfflineTts.calls.get() >= 2, 5000);
+        n.stop();
+        int atStop = OfflineTts.calls.get();
+        Thread.sleep(900);
+        int after = OfflineTts.calls.get();
+        ok("stop: no new chunk is synthesized after stop", after <= atStop + 1, "atStop=" + atStop + " after=" + after);
+        ok("stop: the app reports that it stopped speaking", !Boolean.TRUE.equals(get(n, "speaking")), "speaking");
+    }
+
+    static void activityDestroyReleases() throws Exception {
+        File d = tempDir("destroy");
+        Activity a = activity(d);
+        NativeTts n = new NativeTts(a, new WebView());
+        arm(n, 0);
+        int before = OfflineTts.releases.get();
+        a.application.destroy(a);
+        ok("lifecycle: destroying the screen frees the engine", OfflineTts.releases.get() == before + 1, "releases=" + OfflineTts.releases.get());
+    }
 }
