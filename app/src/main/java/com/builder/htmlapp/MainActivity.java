@@ -1467,6 +1467,52 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 try { cancelPrayerAlarms(MainActivity.this); } catch (Throwable ignored) {}
             }
+            /**
+             * Today's timings from the same source the alarms are armed from (aladhan, method 5 —
+             * the Egyptian General Authority), so a question and an alarm can never disagree.
+             * Coordinates come from the page when it has them, otherwise from the saved ones.
+             */
+            @JavascriptInterface public String prayerTimes(final String lat, final String lon) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    android.content.SharedPreferences p = getSharedPreferences("nova", 0);
+                    double la = 30.79, lo = 31.0;
+                    try { la = Double.parseDouble(lat); } catch (Throwable ignored) {
+                        try { la = Double.parseDouble(p.getString("pray_lat", "30.79")); } catch (Throwable ignored2) { }
+                    }
+                    try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {
+                        try { lo = Double.parseDouble(p.getString("pray_lon", "31.0")); } catch (Throwable ignored2) { }
+                    }
+                    java.util.Calendar day = java.util.Calendar.getInstance();
+                    String ds = String.format(java.util.Locale.US, "%02d-%02d-%04d",
+                            day.get(java.util.Calendar.DAY_OF_MONTH), day.get(java.util.Calendar.MONTH) + 1,
+                            day.get(java.util.Calendar.YEAR));
+                    org.json.JSONObject t = timingsFor(ds, la, lo);
+                    if (t == null) {
+                        return "{\"ok\":false,\"why\":\"مقدرتش أجيب مواقيت اليوم (محتاج نت)\"}";
+                    }
+                    String[] en = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                    String[] ar = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+                    org.json.JSONObject times = new org.json.JSONObject();
+                    for (int i = 0; i < en.length; i++) {
+                        String hm = t.optString(en[i], "");
+                        int sp = hm.indexOf(' ');
+                        if (sp > 0) { hm = hm.substring(0, sp); }
+                        if (!hm.isEmpty()) { times.put(ar[i], hm); }
+                    }
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", true);
+                    o.put("date", ds);
+                    o.put("on", p.getBoolean("pray", false));
+                    o.put("lat", la);
+                    o.put("lon", lo);
+                    o.put("method", 5);
+                    o.put("times", times);
+                    return o.toString();
+                } catch (Throwable e) {
+                    return "{\"ok\":false,\"why\":\"قراءة المواقيت فشلت: " + e.getClass().getSimpleName() + "\"}";
+                }
+            }
             @JavascriptInterface public void scheduleMorning(int minutes) {
                 if (!isTrustedCaller()) { return; }
                 try {
