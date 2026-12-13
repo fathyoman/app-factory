@@ -20,6 +20,9 @@ test('offline mode may use the on-device memory without cloud consent', () => {
 
 test('the chat uses the consent policy and exposes a revocation control', () => {
   assert.ok(page.includes('NovaMemoryConsent.allowsPromptMemory(OFF.on,localStorage.getItem(\'novaCloudMemoryConsent\')===\'1\')'));
+  assert.ok(page.includes('var mems=(memIsPaused()||!_nvShareSavedMemory)?[]:await findMemories(text)'));
+  assert.ok(page.includes("var profile=(memIsPaused()||!_nvShareSavedMemory)?'':await DB.getMeta('profile')"));
+  assert.ok(page.includes('if(summary&&!memIsPaused()&&_nvShareSavedMemory)'));
   assert.ok(page.includes('localStorage.removeItem(key)'));
   assert.ok(page.includes('nvCloudMemoryButton'));
 });
