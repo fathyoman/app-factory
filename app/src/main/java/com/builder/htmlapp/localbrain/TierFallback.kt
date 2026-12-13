@@ -23,24 +23,34 @@ object TierFallback {
         fun changed(held: GgufPin): Boolean = pin.tier != held.tier
     }
 
-    fun resolve(held: GgufPin, exists: (GgufPin) -> Boolean, certain: (GgufPin) -> Boolean): Result {
-        /* The held tier wins only when its file is complete, not merely present. A partial or stale
-           download that kept the final file name used to win here, the engine then refused it at the
-           first question, and nothing fell back to the complete file on disk because the number in the
-           job pin kept winning. */
-        if (exists(held) && certain(held)) { return Result(held, Step.END_JOB, emptyList()) }
+    fun resolve(
+        held: GgufPin,
+        exists: (GgufPin) -> Boolean,
+        certain: (GgufPin) -> Boolean,
+        /** Whether this phone can hold the tier in memory right now. */
+        fits: (GgufPin) -> Boolean = { true }
+    ): Result {
+        /* The held tier wins only when its file is complete, not merely present, and only when this
+           phone can hold it. A partial download that kept the final file name used to win here, and so
+           did a complete file too big for the phone; either way the engine refused it at the first
+           question and nothing fell back, because the number in the job pin kept winning. */
+        if (exists(held) && certain(held) && fits(held)) { return Result(held, Step.END_JOB, emptyList()) }
         val lines = ArrayList<String>()
         lines.add(
             if (exists(held)) Step.END_JOB.label + " failed: " + held.tier + " file is there but not complete"
             else Step.END_JOB.label + " failed: no file for " + held.tier
         )
-        val strongestCertain = BrainPins.ALL.firstOrNull { certain(it) }
+        /* A complete file this phone cannot hold is not a candidate: taking it is how a 1.7b came to
+           run on a phone with 2.1 GB free. Only when nothing complete fits does the smaller rule win. */
+        val strongestCertain = BrainPins.ALL.firstOrNull { certain(it) && fits(it) }
+            ?: BrainPins.ALL.firstOrNull { certain(it) }
         if (strongestCertain != null) {
             lines.add(Step.READ_FROM_DISK.label + " running")
             return Result(strongestCertain, Step.READ_FROM_DISK, lines)
         }
         lines.add(Step.READ_FROM_DISK.label + " failed: no tier has a complete file")
-        val smallestPresent = BrainPins.ALL.lastOrNull { exists(it) }
+        val smallestPresent = BrainPins.ALL.lastOrNull { exists(it) && fits(it) }
+            ?: BrainPins.ALL.lastOrNull { exists(it) }
         if (smallestPresent != null) {
             lines.add(Step.SMALLEST_PRESENT.label + " running")
             return Result(smallestPresent, Step.SMALLEST_PRESENT, lines)
