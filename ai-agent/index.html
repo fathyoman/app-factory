@@ -3863,7 +3863,12 @@ async function send(source){
         try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
         busy=false;return;
       }
-      if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';}
+      if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){
+        reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';
+        /* When the phone answered from a different model than the one he picked, the reply says so
+           in words instead of leaving it to a log. */
+        if(_tj.tierNote){reply+='\n\n('+_tj.tierNote+')';}
+      }
       else if(_tj&&_tj.kind==='BUSY'){reply='الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';srcTag='بدون نت';}
       else if(_tj&&_tj.kind==='TIMEOUT'){reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.';srcTag='بدون نت';}
       else{
