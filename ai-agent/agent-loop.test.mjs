@@ -193,5 +193,15 @@ console.log('     خمس أدوات = ' + Nv.approxTokens(text) + ' توكن ت�
   ok('call_tool with no name is empty', r4.name === '');
 }
 
+
+/* ===== ١١) الأسماء المخترعة: محاولة واحدة وبعدها مفيش أدوات ===== */
+{
+  const t = Nv.newTurn();
+  ok('an unknown tool is recognised', Nv.isUnknownTool('أداة غير معروفة: calculate. الأسماء المتاحة: calc, now'));
+  ok('a plain failure is not an unknown name', Nv.isUnknownTool('خطأ: الشبكة وقعت') === false);
+  ok('first invented name allows one retry', t.noteUnknown() === true && t.canCall());
+  ok('second invented name closes the tools', t.noteUnknown() === false && t.noTools === true);
+}
+
 console.log(bad ? ('FAILURES: ' + bad) : ('ALL PASS (' + pass + ')'));
 process.exit(bad ? 1 : 0);

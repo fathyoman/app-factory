@@ -41,6 +41,10 @@
 
   /* هل نتيجة الأداة دي فشل؟ نفس الكلمات اللي runToolInner بيرجّعها. */
   var FAIL_RE = /^(خطأ|أداة غير معروفة|مش قادر|مقدرتش|فشل|مش متاح|مفيش )/;
+  var UNKNOWN_RE = /^أداة غير معروفة/;
+
+  /* اسم أداة مش موجود في الكتالوج. عمره ما بيتنفذ: محاولة تصحيح واحدة وبعدها كلام. */
+  function isUnknownTool(result) { return UNKNOWN_RE.test(String(result == null ? '' : result).trim()); }
   function isFailure(result) {
     if (result === false) return true;
     if (result == null) return true;
@@ -58,7 +62,15 @@
     this.noTools = false;   // الجيل الجاي من غير أدوات (بعد نداءين فاشلين)
     this.capStop = false;   // الدور وقف على سقف التوكن
     this.cut = '';          // سبب الوقف لو حصل
+    this.unknown = 0;       // أسماء أدوات مخترعة في الدور
   }
+
+  /* بترجع true لو دي أول مرة (نسمح بمحاولة تصحيح واحدة)، وfalse لو تاني مرة (نقفل الأدوات). */
+  Turn.prototype.noteUnknown = function () {
+    this.unknown++;
+    if (this.unknown >= 2) { this.noTools = true; return false; }
+    return true;
+  };
 
   Turn.prototype.canCall = function () {
     return !this.noTools && !this.capStop && this.calls < LIMITS.toolCallsPerTurn;
@@ -324,6 +336,7 @@
     approxTokens: approxTokens,
     clip: clip,
     isFailure: isFailure,
+    isUnknownTool: isUnknownTool,
     Turn: Turn,
     newTurn: function () { return new Turn(); },
     withTimeout: withTimeout,
