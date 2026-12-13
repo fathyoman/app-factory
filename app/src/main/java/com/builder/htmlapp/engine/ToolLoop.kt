@@ -102,7 +102,7 @@ object ToolFinder {
  * (see [ToolFinder]). `call_tool` is unwrapped to the real tool id *before* the gate, so a wrapped
  * call cannot slip past the approval of the tool it names.
  */
-class ToolLoop(
+class ToolLoop @JvmOverloads constructor(
     private val model: ModelClient,
     skills: List<ToolSkill>,
     private val approve: (String) -> Boolean,
