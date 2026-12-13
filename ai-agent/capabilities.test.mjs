@@ -96,6 +96,33 @@ const rules = globalThis.capRules();
   if (rules.indexOf(s) < 0) { bad('the rules are missing: ' + s); } else { ok('rule present: ' + s); }
 });
 
+/* ---------- 4b) his own profile: verbatim, separate, and never above the honesty rule ---------- */
+const pA = '/* ===== ملف فتحي =====', pB = '/* ===== نهاية ملف فتحي ===== */';
+const pi = PAGE.indexOf(pA), pj = PAGE.indexOf(pB);
+if (pi < 0 || pj < 0) { bad('the profile block is not in the page'); }
+else {
+  (0, eval)(PAGE.slice(pi, pj));
+  const approved = [
+    'فتحي محمد، مصري من طنطا.',
+    'بيشتغل على أكتر من تطبيق في نفس الوقت: نوفا، والأوراد، وحاجات تانية.',
+    'بيكره الكلام الكتير — الإجابة في سطرين. ولو قال إن حاجة مش موجودة وهي موجودة، الصح يقول له إنها موجودة ومقفولة وازاي تتفتح.',
+    'بيفضّل حاجة شغالة على شرح جميل. لو فيه اختيار بين كلام وتنفيذ، ينفّذ.',
+    'يتكلم مصري، ويرد عليه مصري.',
+    'لو فيه تحديث، مرة واحدة وكل حاجة مع بعض.',
+    'لما يطلب حاجة، يعملها الأول وبعدين يقول عمل إيه.',
+    'مش بيحب الكلام الحلو الفاضي.',
+  ];
+  const missingLines = approved.filter(l => String(globalThis.PROFILE_FATHY || '').indexOf(l) < 0);
+  if (missingLines.length) { bad('his approved words were edited: ' + missingLines.length + ' line(s) changed'); }
+  else { ok('his profile is his own words, all 8 lines verbatim'); }
+  const pb = globalThis.profileBlock();
+  if (pb.indexOf('ما يسمحش') < 0 || pb.indexOf('ما تقولش إنك عملتها') < 0) { bad('the profile does not carry the honesty guard'); }
+  else { ok('the profile carries the honesty guard'); }
+  if (PAGE.indexOf("'+profileBlock()+'") < 0) { bad('the prompt does not compose the profile'); } else { ok('the prompt composes the profile'); }
+  if (pj < PAGE.indexOf('/* ===== العامل اللي بيجيب المعلومة')) { ok('the profile block sits on its own, outside the capability map'); }
+  else { bad('the profile block is not separate from the map'); }
+}
+
 /* ---------- 5) the status block reports switches, never key material ---------- */
 const st = globalThis.capStatus();
 if (/AIzaLEAKCANARY|ghp_LEAKCANARY/.test(st)) { bad('capStatus() printed a key value'); } else { ok('capStatus() reports presence, not key values'); }
