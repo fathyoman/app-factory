@@ -6500,6 +6500,7 @@ var DGMETA=[
  {id:'bridge',   t:'الإقران',          x:140, y:90,  s:'جسر',      dep:['perms'],                       meaning:'الإقران بالتصحيح اللاسلكي مش بيكمل، فإدارة الصلاحيات واقفة.',    act:'شغّل التصحيح اللاسلكي، ودوس إقران بكود جديد.'},
  {id:'downloader',t:'التنزيل',         x:240, y:90,  s:'تنزيل',    dep:['storage','netmode'],           meaning:'التنزيل مش واصل، فالموديلات مش بتنزل.',                          act:'جرّب شبكة تانية، أو اقفل وضع بدون نت.'},
  {id:'memory',   t:'الذاكرة',          x:340, y:90,  s:'ذاكرة',    dep:['storage'],                     meaning:'الذاكرة مش بتقرا، فمش فاكر حاجة عنك.',                          act:'ابعت التقرير.'},
+ {id:'claim',    t:'الادعاء',          x:40,  y:154, s:'ادعاء',    dep:['memory'],                      meaning:'التطبيق قال إنه عمل حاجة، والدليل مش موجود.',                    act:'ابعت التقرير: ده ادعاء من غير أثر.'},
  {id:'live',     t:'لايف',             x:40,  y:154, s:'لايف',     dep:['mic','netmode'],               meaning:'المكالمة المباشرة مش هتشتغل من غير مفتاح وميك.',                 act:'حط مفتاح Gemini.'},
  {id:'elev',     t:'الصلاحيات العالية',x:140, y:154, s:'عالية',    dep:['bridge'],                      meaning:'الطريق للصلاحيات العالية واقف في مرحلة معينة.',                  act:'بص على السطر جنب الاختبار: بيقول واقف فين بالظبط.'},
  {id:'modelFile',t:'الموديل',          x:240, y:154, s:'ملف الموديل',dep:['downloader'],                meaning:'ملف الموديل مش موجود أو ناقص.',                                  act:'دوس تنزيل الموديل واستنى لحد ما يخلص.'},
@@ -6517,7 +6518,7 @@ var DGPROV={
  'الموديل':'phone','تحميل الموديل':'phone','التنزيل':'phone','الصلاحيات':'phone','الإقران':'phone',
  'الصلاحيات العالية':'phone','التفريغ':'phone','صوت نيتف':'phone',
  'الذاكرة':'real','التخزين':'real','الإعدادات':'real','المهارات':'real','وضع بدون نت':'real',
- 'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real'
+ 'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real','الادعاء':'real'
 };
 var DGRES={};
 /* Four verdicts, and only one of them is a success.
@@ -6898,9 +6899,13 @@ async function dgRunOne(name){
   if(!fn){return;}
   dgDot(name,'run','بنجرّب تاني…');
   try{
+    var t0=Date.now();
     var r=await fn();
-    DGRES[name]={ok:!!(r&&r.ok),why:(r&&r.why)||''};
-    dgDot(name,(r&&r.ok)?'pass':'fail',(r&&r.why)||'',meta?meta.act:'');
+    /* A repair is graded by the same rule as the run: it is only "fixed" if the test now
+       measures something. Re-running a test that still measures nothing is not a fix. */
+    var res=dgGrade(name,r,Date.now()-t0);
+    DGRES[name]=res;
+    dgDot(name,res.state,res.why,(res.state==='fail'&&meta)?meta.act:'',res.q);
   }catch(e){
     DGRES[name]={ok:false,why:String((e&&e.message)||e)};
     dgDot(name,'fail',DGRES[name].why,meta?meta.act:'');
@@ -7178,6 +7183,28 @@ function dgDot(name,state,why,fix,qual){
   wt.style.color=DGT[state]||'#fca5a5';
   if(state==='run'){try{row.scrollIntoView({block:'nearest'});}catch(e){}}
 }
+/* One verdict, one place. The run and a repair re-run both grade here, so a repair can never
+   turn a row green that the run would have called blocked, and a test that measured nothing is
+   reported with what it actually returned instead of a fixed sentence that hides its own JSON. */
+function dgGrade(name,r,ms){
+  var meta=dgMeta(name);
+  var ok=!!(r&&r.ok);
+  var measured=(r&&r.q)?String(r.q).trim():'';
+  var qual=measured||(ms+'ms');
+  /* Off the phone, a test that only checks the bridge exists proves nothing. */
+  var shimOnly=!!(window.__harness&&DGPROV[name]==='shim');
+  var st='fail',why=(r&&r.why)||'',prov=DGPROV[name]||'phone',q=qual;
+  if(r&&r.sim){st='sim';why=(r.why||'محاكاة: الحاجز منع التنفيذ');prov='sim';}
+  else if(r&&r.cannot){st='blocked';prov='blocked';q='';}
+  else if(shimOnly){st='blocked';why='مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها';prov='shim';}
+  else if(ok&&!measured){
+    /* No green without a number, and no silence either: the line keeps what the test returned. */
+    st='blocked';q='';
+    why='عدّى من غير ما قاس حاجة، فمش أخضر · اللي رجع من الاختبار: '+((r&&r.why)||'(مفيش حاجة رجعت)');
+  }
+  else{st=ok?'pass':'fail';}
+  return {state:st,ok:st==='pass',grey:(st==='blocked'),sim:(st==='sim'),why:why,ms:ms,q:q,prov:prov,act:meta?meta.act:''};
+}
 async function dgSelfTest(){
   DGREPAIRED={};
   if(dgRunning){return;}
@@ -7204,20 +7231,10 @@ async function dgSelfTest(){
     try{
       var r=await fn();
       var ms=Date.now()-t0;
-      var ok=!!(r&&r.ok);
-      /* No green without a number beside it. Elapsed time is not evidence: if a test passed without
-         measuring anything, it never becomes a green, it says what it did not measure. */
-      var measured=(r&&r.q)?String(r.q).trim():'';
-      var qual=measured||(ms+'ms');
-      /* Off the phone, a test that only checks the bridge exists proves nothing. */
-      var shimOnly=!!(window.__harness&&DGPROV[name]==='shim');
-      var st='fail',why=(r&&r.why)||'',prov=DGPROV[name]||'phone',q=qual;
-      if(r&&r.sim){st='sim';why=(r.why||'محاكاة: الحاجز منع التنفيذ');prov='sim';}
-      else if(r&&r.cannot){st='blocked';prov='blocked';q='';}
-      else if(shimOnly){st='blocked';why='مش معنى على الهارنس: بيختبر وجود الجسور اللي الهارنس نفسه بيوفّرها';prov='shim';}
-      else if(ok&&!measured){st='blocked';why='عدّى من غير ما يقيس حاجة، فمش أخضر';q=ms+'ms';}
-      else{st=ok?'pass':'fail';}
-      DGRES[name]={state:st,ok:st==='pass',grey:(st==='blocked'),sim:(st==='sim'),why:why,ms:ms,q:q,prov:prov,act:meta?meta.act:''};
+      /* No green without a number beside it, and a blocked row keeps its own JSON. */
+      var res=dgGrade(name,r,ms);
+      DGRES[name]=res;
+      var st=res.state,why=res.why,q=res.q;
       if(st==='fail'){fails++;}
       dgDot(name,st,why,(st==='fail'&&meta)?meta.act:'',q);
       /* The line is written after the verdict. Written before it, the log said PASS for rows the
@@ -7243,7 +7260,7 @@ async function dgSelfTest(){
     await new Promise(function(r){setTimeout(r,700);});
     if(wasOpen){try{DG.add('mic','self-test released an open capture first');}catch(_){}}
     var out={ok:false,why:''};
-    try{await glGetMic();out.ok=true;out.why='فتح من باب التطبيق: '+(GL.native?'مسجل التطبيق':'getUserMedia');}
+    try{await glGetMic();out.ok=true;out.q=(GL.native?'مسجل التطبيق':'getUserMedia')+' اتفتح';out.why='فتح من باب التطبيق: '+(GL.native?'مسجل التطبيق':'getUserMedia');}
     catch(e){out.why=((e&&e.message)||e)+' | '+micWhy()+' | '+(wasOpen?'كان فيه التقاط مفتوح قبل الاختبار':'مفيش التقاط من التطبيق');}
     try{if(GL.stream){GL.stream.getTracks().forEach(function(t){t.stop();});}}catch(e){}
     try{if(GL.native&&window.Android&&Android.glMicStop){Android.glMicStop();}}catch(e){}
@@ -7304,7 +7321,13 @@ async function dgSelfTest(){
     /* The file being ready is not the engine being loaded. A green here while the engine is not
        loaded is the worst kind of green: it hid a build with no model library for days. */
     var _ok=!!(sj.ready&&sj.engineReady);
-    var _why=(sj.engineReady?'المحرك محمّل':'المحرك مش محمّل')+(sj.err?(' | '+(sj.err)):'')+' | '+JSON.stringify({state:sj.state,ready:sj.ready,engine:sj.engine,engineReady:sj.engineReady,fileBytes:sj.fileBytes,expectedBytes:sj.expectedBytes,err:sj.storedError||'',tier:sj.tierModel,freeDiskMb:sj.freeDiskMb,slow:sj.slow});
+    /* sj.err does not exist in the bridge. The engine's own reason is sj.lastError, and the field
+       printed here used to be sj.storedError, which is the DOWNLOAD error: an empty string on a
+       phone whose engine had a reason to give. Both are printed now, each named. */
+    var _engErr=String(sj.lastError||'');
+    var _why=(sj.engineReady?'المحرك محمّل':'المحرك مش محمّل')+
+      ' | خطأ المحرك: '+(_engErr?_engErr:'(فاضي — المحرك ما سجّلش سبب)')+
+      ' | '+JSON.stringify({state:sj.state,ready:sj.ready,engine:sj.engine,engineReady:sj.engineReady,fileBytes:sj.fileBytes,expectedBytes:sj.expectedBytes,engineError:_engErr,downloadError:sj.storedError||'',installReason:sj.reason||'',tier:sj.tierModel,freeDiskMb:sj.freeDiskMb,slow:sj.slow});
     return {ok:_ok,why:_why};
   });
 
@@ -7335,7 +7358,8 @@ async function dgSelfTest(){
     try{if(navigator.permissions&&navigator.permissions.query){var pq=await navigator.permissions.query({name:'microphone'});perm=pq.state;}}catch(e){}
     var why='';try{why=String((window.Android&&Android.micWhy)?Android.micWhy():(typeof micWhy==='function'?micWhy():''));}catch(e){}
     var ok=(perm==='granted')||/موجودة|granted/i.test(why);
-    return {ok:ok,why:'الميك: '+perm+' | '+why.slice(0,150)};
+    if(perm==='مش مقروءة'&&!why){return {ok:false,cannot:true,why:'مفيش قراءة لحالة الصلاحية من المتصفح ولا من الجسر'};}
+    return {ok:ok,q:'الميك: '+perm,why:'الميك: '+perm+' | '+why.slice(0,150)};
   });
 
   await run('المهارات',async function(){
@@ -7362,7 +7386,7 @@ async function dgSelfTest(){
       var t=sw[j].getAttribute('data-for');
       if(t!=='nvav'&&!document.getElementById(t)){bad.push('مفتاح بلا زرار: '+t);}
     }
-    return {ok:bad.length===0,why:'اتفحص '+n+' زرار ومفتاح'+(bad.length?(' | مشاكل: '+bad.slice(0,8).join(', ')):' | كله بيشاور على دالة موجودة')};
+    return {ok:bad.length===0,q:n+' زرار ومفتاح اتفحصوا',why:'اتفحص '+n+' زرار ومفتاح'+(bad.length?(' | مشاكل: '+bad.slice(0,8).join(', ')):' | كله بيشاور على دالة موجودة')};
   });
 
   /* Every bridge the page calls, not a sample of twelve. */
@@ -7377,7 +7401,7 @@ async function dgSelfTest(){
       'ttsOpenSettings ttsProbe updateApkNative').split(' ');
     var miss=[];
     for(var i=0;i<names.length;i++){if(!(window.Android&&typeof Android[names[i]]==='function')){miss.push(names[i]);}}
-    return {ok:miss.length===0,why:miss.length?('ناقص '+miss.length+' من '+names.length+': '+miss.slice(0,10).join(', ')):('كل '+names.length+' جسر موجود')};
+    return {ok:miss.length===0,q:(names.length-miss.length)+' من '+names.length+' جسر',why:miss.length?('ناقص '+miss.length+' من '+names.length+': '+miss.slice(0,10).join(', ')):('كل '+names.length+' جسر موجود')};
   });
 
   await run('الإقران',async function(){
@@ -7386,6 +7410,12 @@ async function dgSelfTest(){
     if(!p.wd){return {ok:false,why:'التصحيح اللاسلكي مقفول، فمفيش خدمة إقران أصلاً. المرحلة: قبل الاتصال'};}
     /* The port being found and the pairing then failing is a different fault from not finding the port.
        Saying 'mDNS found nothing' here sent him to check his own setup for a build problem. */
+    if(p.port>0&&p.lastPair&&/libspake2/.test(p.lastPair)){
+      /* The APK carries lib/arm64-v8a/libspake2.so (checked in the release), so "not found" at
+         runtime means the running process cannot see the app's native libraries at all, or the
+         installed APK is older than the web bundle on top of it. Say that instead of the stage. */
+      return {ok:false,why:'البورت اتلقى ('+p.port+') والربط فشل لأن مكتبة الإقران مش متاحة للعملية: '+p.lastPair+' · لو الملف في النسخة يبقى اللي شغال مش هو النسخة المثبتة'};
+    }
     if(p.port>0&&p.lastPair){return {ok:false,why:'البورت اتلقى ('+p.port+') والربط فشل بعده — '+p.lastPair};}
     if(!(p.port>0)){return {ok:false,why:'المرحلة: البحث عن البورت — '+(p.reachErr||'mDNS ما لقاش خدمة الإقران')};}
     var reach=p.reach?('البورت '+p.port+' واصل على 127.0.0.1 في '+(p.reachMs||0)+'ms'):('المرحلة: الاتصال — 127.0.0.1:'+p.port+' مش واصل: '+(p.reachErr||''));
@@ -7411,7 +7441,10 @@ async function dgSelfTest(){
   await run('التنزيل',async function(){
     if(!b||!b.downloadProbe){return {ok:false,why:'مفيش جسر التنزيل'};}
     var dj=JSON.parse(b.downloadProbe());
-    return {ok:!!(dj&&dj.ok&&(dj.status===200||dj.status===206)),why:JSON.stringify(dj)};
+    /* Offline mode refusing a network probe is the mode working, not the downloader failing.
+       It used to be red, and a red that means "I did not try" teaches him to ignore red. */
+    if(OFF.on&&!(dj&&dj.ok)){return {ok:false,cannot:true,needs:'net',why:'متوقف: محتاج نت. وضع بدون نت شغال، فالتنزيل ماتجربش'+(dj&&dj.reason?(' · '+dj.reason):'')};}
+    return {ok:!!(dj&&dj.ok&&(dj.status===200||dj.status===206)),q:(dj&&dj.status?('HTTP '+dj.status):''),why:JSON.stringify(dj)};
   });
 
   await run('الذاكرة',async function(){
@@ -7429,13 +7462,37 @@ async function dgSelfTest(){
   await run('التفريغ',async function(){
     if(!window.NovaVoice||!NovaVoice.asrStatus){return {ok:false,why:'مفيش جسر التفريغ'};}
     var st=JSON.parse(NovaVoice.asrStatus());
-    return {ok:!!(st&&st.state),why:JSON.stringify(st).slice(0,220)};
+    if(!st||!st.state){return {ok:false,cannot:true,why:'الجسر رد من غير حالة: '+JSON.stringify(st).slice(0,160)};}
+    return {ok:!!st.state,q:'الحالة: '+st.state,why:JSON.stringify(st).slice(0,220)};
   });
 
   await run('صوت نيتف',async function(){
-    if(!window.NativeTts||!NativeTts.status){return {ok:false,why:'مفيش جسر الصوت الاحتياطي'};}
+    if(!window.NativeTts||!NativeTts.status){
+      /* Two different faults, and the old line called both "مفيش جسر الصوت الاحتياطي": a build
+         that never registered the bridge, and a build that did not ship its class. The bridge can
+         answer the second one, so ask it before blaming the APK. */
+      var cls='';
+      try{if(window.Android&&Android.hasClass){cls=String(Android.hasClass('com.builder.htmlapp.NativeTts')||'');}}catch(e){}
+      if(cls==='1'){return {ok:false,why:'الكلاس موجود في النسخة بس الجسر مش متسجل على الصفحة — ده عيب في تسجيل الجسر، مش ملف ناقص'};}
+      if(cls==='0'){return {ok:false,why:'الكلاس مش في النسخة المثبتة أصلًا: النسخة دي اتبنت من غير الجسر'};}
+      return {ok:false,cannot:true,why:'مفيش جسر الصوت الاحتياطي، ومفيش جسر يقرا الكلاس عشان نقول السبب'};
+    }
     var ns=JSON.parse(NativeTts.status());
-    return {ok:!!(ns&&ns.have),why:JSON.stringify(ns).slice(0,200)};
+    return {ok:!!(ns&&ns.have),q:'الملف: '+(ns&&ns.have?'موجود':'ناقص'),why:JSON.stringify(ns).slice(0,200)};
+  });
+
+  /* The app's own claims, checked against state instead of its return value. Three outcomes:
+     it did it and here is the proof, it claimed it and the proof is missing, it could not tell. */
+  await run('الادعاء',async function(){
+    if(typeof runTool!=='function'){return {ok:false,cannot:true,why:'مفيش مشغّل أدوات في الصفحة، فمفيش ادعاء يتفحص'};}
+    var tok='nova-proof-'+Date.now();
+    var saved={};try{saved=await runTool('save_note',{text:tok})||{};}catch(e){saved={ok:false,why:String((e&&e.message)||e)};}
+    var claimed=!!(saved&&saved.ok!==false&&!saved.error);
+    var read={};try{read=await runTool('list_notes',{})||{};}catch(e){read={};}
+    var seen=JSON.stringify(read||{}).indexOf(tok)>=0;
+    if(seen){return {ok:true,q:'الملاحظة اتقرأت بعد الحفظ',why:'ادعى الحفظ، والقراءة لقيت الملاحظة: '+tok};}
+    if(!claimed){return {ok:false,cannot:true,why:'الحفظ نفسه مرفوض من الحاجز، فمفيش ادعاء يتفحص: '+(saved.why||saved.reason||'')};}
+    return {ok:false,why:'ادعى إنه حفظ الملاحظة، ومفيش أثر ليها في القراءة — ادعاء من غير دليل ('+tok+')'};
   });
 
   await run('التخزين',async function(){
@@ -7457,7 +7514,7 @@ async function dgSelfTest(){
       else if(window.NovaVoice&&typeof NovaVoice[n2]==='function'){where[n2]='NovaVoice';}
       else{miss.push(n2);}
     }
-    return {ok:miss.length===0,why:miss.length?('ناقص: '+miss.join(', ')):'كل الجسور موجودة ('+need.length+')'+(where.asrStatus?(' · asrStatus على '+where.asrStatus):'')};
+    return {ok:miss.length===0,q:(need.length-miss.length)+' من '+need.length,why:miss.length?('ناقص: '+miss.join(', ')):'كل الجسور موجودة ('+need.length+')'+(where.asrStatus?(' · asrStatus على '+where.asrStatus):'')};
   });
 
   await run('وضع بدون نت',async function(){
