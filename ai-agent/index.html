@@ -1419,7 +1419,7 @@ function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.g
 async function nvOtaFind(H){
  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?per_page=40',{headers:H});
  if(!r.ok){throw new Error('GitHub رد '+r.status);}
- var best=null;((await r.json()).artifacts||[]).forEach(function(a){var m=!a.expired&&/^Nova-web-v(\d+)-b(\d+)-m(\d+)$/.exec(a.name||'');if(m){var o={id:a.id,size:a.size_in_bytes,ver:+m[1],base:+m[2],min:+m[3]};if(!best||o.ver>best.ver){best=o;}}});
+ var best=null;((await r.json()).artifacts||[]).forEach(function(a){var run=a.workflow_run||{};if(run.head_branch!=='main'||run.conclusion!=='success'){return;}var m=!a.expired&&/^Nova-web-v(\d+)-b(\d+)-m(\d+)$/.exec(a.name||'');if(m){var o={id:a.id,size:a.size_in_bytes,ver:+m[1],base:+m[2],min:+m[3],run:run.id};if(!best||o.ver>best.ver){best=o;}}});
  return best;}
 async function nvOtaShow(){
  var box=document.getElementById('otaBtns');if(!box){return;}box.textContent='';
@@ -1431,8 +1431,8 @@ async function nvOtaShow(){
  if(!info){nvOtaMsg(nvOtaInfo()+'مفيش تحديث صغير متاح دلوقتي، المتاح النسخة الكاملة.');return;}
  var VC=window.__nvVC||0;
  if(String(info.id)===localStorage.getItem('nvOtaArt')){nvOtaMsg(nvOtaInfo()+'التحديث الصغير ده متنزّل عندك بالفعل.');btn('طبّق دلوقتي',nvOtaApply);return;}
- if(VC&&info.min>VC){nvOtaMsg('التحديث الصغير مش مناسب: فيه تغييرات في الجزء الأصلي من التطبيق (محتاج بيلد '+info.min+' وإنت على '+VC+'). لازم تنزّل النسخة بالكاملة.');return;}
- if(VC&&info.base<VC){nvOtaMsg('التحديث الصغير ده اتبنى على نسخة أقدم من اللي عندك ('+info.base+' < '+VC+')، فمش هينفع. اللي عندك أحدث منه أصلاً.');return;}
+ if(VC&&info.min>VC){nvOtaMsg('مفيش تحديث صغير مناسب دلوقتي: الواجهة المتاحة محتاجة نسخة أحدث من التطبيق نفسه، فمش هتشتغل على اللي عندك. نزّل النسخة الكاملة.');return;}
+ if(VC&&info.base<VC){nvOtaMsg('مفيش تحديث صغير مناسب لنسختك دلوقتي: آخر واجهة متاحة اتبنت على نسخة أقدم من التطبيق اللي عندك، فمش هتنفع تركّبها. الرقم اللي بيقارنه هنا هو نسخة التطبيق اللي الواجهة اتبنت عليها، مش رقم إصدار. نزّل النسخة الكاملة.');return;}
  btn('تنزيل التحديث فقط',function(){nvOtaDownload(info);});
  nvOtaMsg(nvOtaInfo()+'في تحديث صغير للواجهة رقم '+info.ver+' (حوالي '+Math.max(1,Math.round(info.size/1024))+' كيلو) بدل النسخة الكاملة.');}
 async function nvOtaDownload(info){

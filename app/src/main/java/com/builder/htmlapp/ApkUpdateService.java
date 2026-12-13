@@ -101,11 +101,17 @@ public class ApkUpdateService extends Service {
         } catch (Throwable ignored) {}
     }
 
-    private HttpURLConnection open(String url, String token, boolean withAuth) throws Exception {
+    /** A mobile link stalls; one stall must not throw away a 110 MB download. */
+    private static final int CONNECT_TIMEOUT_MS = 45000;
+    private static final int READ_TIMEOUT_MS = 180000;
+    private static final int MAX_ATTEMPTS = 3;
+
+    private HttpURLConnection open(String url, String token, boolean withAuth, long fromByte) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(false);
-        c.setConnectTimeout(30000);
-        c.setReadTimeout(60000);
+        c.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        c.setReadTimeout(READ_TIMEOUT_MS);
+        if (fromByte > 0) { c.setRequestProperty("Range", "bytes=" + fromByte + "-"); }
         if (withAuth && token != null && token.length() > 0) {
             c.setRequestProperty("Authorization", "Bearer " + token);
             c.setRequestProperty("Accept", "application/vnd.github+json");
@@ -116,43 +122,101 @@ public class ApkUpdateService extends Service {
     private void work(String url, String token, String name) throws Throwable {
         if (url == null || token == null) { fail("بيانات ناقصة"); return; }
         progress(0, "بنزّل");
-        // Follow redirects manually so the token never leaves github.com/api.github.com.
-        String cur = url;
-        HttpURLConnection c = null;
-        for (int hops = 0; hops < 5; hops++) {
-            c = open(cur, token, hops == 0);
-            int code = c.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (loc == null) { fail("تحويل غلط"); return; }
-                cur = loc;
-                continue;
-            }
-            if (code != 200) { fail("GitHub رد " + code); c.disconnect(); return; }
-            break;
-        }
-        if (c == null) { fail("تحويل غلط"); return; }
-
         File zip = new File(getCacheDir(), "nova-update.zip");
         File apk = new File(getCacheDir(), "nova-update.apk");
-        long total = c.getContentLength();
-        InputStream in = c.getInputStream();
-        OutputStream out = new FileOutputStream(zip);
-        byte[] buf = new byte[65536];
+        if (zip.exists()) { try { zip.delete(); } catch (Throwable ignored) {} }
+
+        long total = -1;
         long got = 0;
-        int lastPct = -1;
+        String lastWhy = "";
+        boolean done = false;
+        byte[] buf = new byte[65536];
         int n;
-        while ((n = in.read(buf)) >= 0) {
-            out.write(buf, 0, n);
-            got += n;
-            if (total > 0) {
-                int pct = (int) (got * 100 / total);
-                if (pct != lastPct && pct % 5 == 0) { lastPct = pct; progress(pct, "بنزّل"); }
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS && !done; attempt++) {
+            if (attempt > 1) {
+                progress(total > 0 ? (int) (got * 100 / total) : 0,
+                         "بعيد المحاولة " + attempt + " من " + MAX_ATTEMPTS);
+                try { Thread.sleep(attempt == 2 ? 2000L : 5000L); } catch (Throwable ignored) {}
+            }
+            HttpURLConnection c = null;
+            try {
+                // Follow redirects by hand so the token never leaves github.com/api.github.com.
+                String cur = url;
+                int code = 0;
+                for (int hops = 0; hops < 5; hops++) {
+                    c = open(cur, token, hops == 0, got);
+                    code = c.getResponseCode();
+                    if (code >= 300 && code < 400) {
+                        String loc = c.getHeaderField("Location");
+                        c.disconnect();
+                        c = null;
+                        if (loc == null) { fail("تحويل غلط"); return; }
+                        cur = loc;
+                        continue;
+                    }
+                    break;
+                }
+                if (c == null) { fail("تحويل غلط"); return; }
+                if (code == 416) {
+                    // The server says that range is already satisfied: nothing left to fetch.
+                    if (total > 0 && got >= total) { done = true; break; }
+                    try { zip.delete(); } catch (Throwable ignored) {}
+                    got = 0; total = -1;
+                    lastWhy = "الرابط رفض استكمال التحميل، فبدأت من الأول";
+                    continue;
+                }
+                if (code != 200 && code != 206) { fail("GitHub رد " + code); c.disconnect(); return; }
+                if (code == 200 && got > 0) {
+                    // The range was ignored, so the body starts at byte zero again: restart the file.
+                    try { zip.delete(); } catch (Throwable ignored) {}
+                    got = 0; total = -1;
+                }
+                if (total <= 0) {
+                    long cl = c.getContentLength();
+                    if (code == 206) {
+                        String cr = c.getHeaderField("Content-Range");
+                        if (cr != null && cr.indexOf('/') > 0) {
+                            try { total = Long.parseLong(cr.substring(cr.indexOf('/') + 1).trim()); } catch (Throwable ignored) {}
+                        }
+                        if (total <= 0 && cl > 0) { total = got + cl; }
+                    } else if (cl > 0) {
+                        total = cl;
+                    }
+                }
+                InputStream in = c.getInputStream();
+                OutputStream out = new FileOutputStream(zip, got > 0);
+                int lastPct = -1;
+                try {
+                    while ((n = in.read(buf)) >= 0) {
+                        out.write(buf, 0, n);
+                        got += n;
+                        if (total > 0) {
+                            int pct = (int) (got * 100 / total);
+                            if (pct != lastPct && pct % 5 == 0) { lastPct = pct; progress(pct, "بنزّل"); }
+                        }
+                    }
+                } finally {
+                    try { out.close(); } catch (Throwable ignored) {}
+                    try { in.close(); } catch (Throwable ignored) {}
+                    c.disconnect();
+                }
+                if (total > 0 && got < total) { lastWhy = "التحميل وقف قبل الآخر"; continue; }
+                done = true;
+            } catch (java.net.SocketTimeoutException st) {
+                lastWhy = got > 0
+                    ? "التنزيل وقف " + (READ_TIMEOUT_MS / 1000) + " ثانية من غير أي بيانات (read timeout)"
+                    : "الاتصال بـ GitHub عدّى وقته " + (CONNECT_TIMEOUT_MS / 1000) + " ثانية (connect timeout)";
+                if (c != null) { try { c.disconnect(); } catch (Throwable ignored) {} }
+            } catch (java.io.IOException io) {
+                lastWhy = "شبكة: " + (io.getMessage() == null ? io.getClass().getSimpleName() : io.getMessage());
+                if (c != null) { try { c.disconnect(); } catch (Throwable ignored) {} }
             }
         }
-        out.close(); in.close(); c.disconnect();
-        if (total > 0 && got != total) { fail("التحميل وقف في النص"); return; }
+        if (!done) {
+            fail("التحميل فشل بعد " + MAX_ATTEMPTS + " محاولات. آخر سبب: " + lastWhy
+                + (got > 0 ? " (نزّل " + got + " بايت من " + (total > 0 ? String.valueOf(total) : "غير معروف") + ")" : ""));
+            return;
+        }
 
         progress(100, "بجهز التثبيت");
         boolean found = false;
