@@ -340,6 +340,7 @@ html[data-nv-theme="6-precision"] #settings .card{border-radius:0}
 #nvThemeCard .tick{font-size:13px;color:var(--nv-accent,#4f8cff);opacity:0}
 #nvThemeCard .nvrow.on .tick{opacity:1}
 </style>
+<script src="tool-result.js"></script>
 <script id="nvThemeJs">
 /* ===== Nova theme layer: choice, persistence, picker ===== */
 (function(){
@@ -2702,8 +2703,14 @@ async function runTool(name,args){
     gateNote(name,kind,true,'',Date.now()-t0);
     TASKLEDGER[_lk]=true;
   }
+  /* عقد نتيجة الأداة (المرحلة أ). مقفول افتراضيا: لو NVContract مش موجود أو الفلاج مقفول،
+     السلوك زي ما هو بالحرف. لما يشتغل: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق بيقول يعني إيه. */
+  if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
   return out;
 }
+/* عقد نتيجة الأداة: كل دقيقة بنسأل المتحقّق عن الليدات اللي لسه مفتوحة (بعتناها؟ اتنفذت؟).
+   من غير النداء ده الليد بيفضل مفتوح للأبد. مقفول بنفس الفلاج، ومش بيشتغل والتطبيق في الخلفية. */
+if(typeof document!=='undefined'&&typeof setInterval==='function'){setInterval(function(){try{if(document.hidden){return;}if(window.NovaContract&&NVContract.enabled()&&NovaContract.evaluate){NovaContract.evaluate();}}catch(e){}},60000);}
 async function runToolInner(name,args){
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
   if(name==='capabilities'){return capText()+'\n\nالحالة دلوقتي:\n'+capStatus();}

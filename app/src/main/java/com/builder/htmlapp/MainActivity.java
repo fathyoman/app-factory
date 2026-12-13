@@ -379,6 +379,9 @@ public class MainActivity extends Activity {
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
                 new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, this::isTrustedCaller);
         w.addJavascriptInterface(novaBrain, "NovaBrain");
+        // عقد نتيجة الأداة: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق هو اللي يقول يعني إيه.
+        w.addJavascriptInterface(new com.builder.htmlapp.engine.contract.NovaContractBridge(
+                MainActivity.this, this::isTrustedCaller), "NovaContract");
         // بوابة الموافقة: كل فعل من الصفحة بيعدي عليها. القواعد الدايمة في SharedPreferences،
         // وكل قرار بيتسجل في nova-gate.jsonl. لو ما اتركّبتش، كل فعل بيترفض.
         com.builder.htmlapp.engine.NovaGate.install(

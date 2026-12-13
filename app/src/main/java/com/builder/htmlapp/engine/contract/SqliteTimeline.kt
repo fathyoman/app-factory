@@ -1,0 +1,112 @@
+package com.builder.htmlapp.engine.contract
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * The timeline on disk: every result, every transition, and the handles still open.
+ *
+ * Its own database file. No existing database, table or column is touched, and nothing is migrated:
+ * a missing file is created empty, and losing it costs history, never behaviour.
+ *
+ * Writes of results go through one background thread so a chat turn never waits on SQLite. Opening
+ * and closing a handle is synchronous and small, because the verifier reads it immediately after.
+ */
+class SqliteTimeline(ctx: Context) : Timeline {
+
+    private val helper = object : SQLiteOpenHelper(ctx.applicationContext, DB_NAME, null, DB_VERSION) {
+        override fun onCreate(db: SQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS events (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, call_id TEXT NOT NULL, tool TEXT NOT NULL, " +
+                    "state TEXT NOT NULL, at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS handles (" +
+                    "handle TEXT PRIMARY KEY, call_id TEXT NOT NULL, kind TEXT NOT NULL, " +
+                    "deadline_at INTEGER NOT NULL, state TEXT NOT NULL, opened_at INTEGER NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_events_call ON events(call_id)")
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            /* Nothing to migrate yet. A future version adds tables here; it never drops an old one. */
+        }
+    }
+
+    private val writer: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-timeline").apply { isDaemon = true }
+    }
+
+    override fun append(event: TimelineEvent) {
+        writer.execute {
+            try {
+                val v = ContentValues()
+                v.put("call_id", event.callId)
+                v.put("tool", event.tool)
+                v.put("state", event.state.name.lowercase())
+                v.put("at", event.at)
+                v.put("note", event.note.take(300))
+                helper.writableDatabase.insert("events", null, v)
+                /* Bounded, oldest first, the same discipline as ActionLog's 200. */
+                helper.writableDatabase.execSQL(
+                    "DELETE FROM events WHERE id <= (SELECT MAX(id) - $MAX_EVENTS FROM events)"
+                )
+            } catch (t: Throwable) {
+                /* A timeline write must never break the turn that produced it. */
+            }
+        }
+    }
+
+    override fun open(): List<OpenHandle> {
+        val out = ArrayList<OpenHandle>()
+        try {
+            val c = helper.readableDatabase.rawQuery(
+                "SELECT call_id, handle, kind, deadline_at, state FROM handles", null
+            )
+            try {
+                while (c.moveToNext()) {
+                    val callId = c.getString(0) ?: continue
+                    val handle = c.getString(1) ?: continue
+                    val kind = enumOrNull<HandleKind>(c.getString(2)) ?: continue
+                    val state = enumOrNull<ToolState>(c.getString(4)) ?: continue
+                    out.add(OpenHandle(callId, handle, kind, c.getLong(3), state))
+                }
+            } finally { c.close() }
+        } catch (t: Throwable) { }
+        return out
+    }
+
+    override fun openHandle(h: OpenHandle) {
+        try {
+            val v = ContentValues()
+            v.put("handle", h.handle)
+            v.put("call_id", h.callId)
+            v.put("kind", h.kind.name.lowercase())
+            v.put("deadline_at", h.deadlineAt)
+            v.put("state", h.state.name.lowercase())
+            v.put("opened_at", System.currentTimeMillis())
+            helper.writableDatabase.insertWithOnConflict("handles", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        } catch (t: Throwable) { }
+    }
+
+    override fun close(handle: String, state: ToolState, at: Long, evidenceRef: String) {
+        try {
+            helper.writableDatabase.delete("handles", "handle = ?", arrayOf(handle))
+        } catch (t: Throwable) { }
+    }
+
+    /** A row written by an older build must not crash the read: an unknown name is skipped. */
+    private inline fun <reified T : Enum<T>> enumOrNull(s: String?): T? =
+        try { if (s == null) null else enumValueOf<T>(s.uppercase()) } catch (t: Throwable) { null }
+
+    companion object {
+        const val DB_NAME = "nova-timeline.db"
+        const val DB_VERSION = 1
+        const val MAX_EVENTS = 2000
+    }
+}

@@ -43,8 +43,17 @@ public class NovaAccessibilityService extends AccessibilityService {
         instance = this;
     }
 
+    /** آخر باكدج ظهر على الشاشة. بيتقرا من المتحقّق عشان يعرف التطبيق اتفتح فعلا ولا لأ. */
+    public static volatile String lastPackage = "";
+
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) { }
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            if (event != null && event.getPackageName() != null) {
+                lastPackage = event.getPackageName().toString();
+            }
+        } catch (Throwable ignored) { }
+    }
 
     @Override
     public void onInterrupt() { }
