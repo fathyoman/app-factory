@@ -1874,6 +1874,9 @@ var TOOLS=[{function_declarations:[
  {name:'now',description:'Get the current date, weekday and time in Cairo',parameters:{type:'OBJECT',properties:{}}},
  {name:'device_info',description:'Get phone model and Android version',parameters:{type:'OBJECT',properties:{}}},
  {name:'search_web',description:'Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, recent or real-world information, or when a multi-step task needs sources.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query, in the language most likely to have good results'}},required:['query']}},
+ {name:'backup_data',description:'Save a backup of all chats and memory to a file in Downloads, named nova-backup-<date>.json, and say the name and how many messages it holds. Use it when he asks for a backup.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'restore_data',description:'Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then replaces the chats; if he says no, nothing changes. Use it only when he asks to restore.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'adhan',description:'Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in the app, not a choice). action: "times" for today and the next prayer, "on" or "off" to switch the alarm, "status" to see it. Give city to use another place (مثل «أسوان»); without it the phone location or the saved coordinates are used. Never guess a prayer time: if the result starts with «مفيش مواقيت» say you could not get it.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'times, on, off or status'},city:{type:'STRING',description:'City name, optional'}}}},
  {name:'read_file',description:'Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path it reads that path directly, which only works when the app has All-files access (the result says so when it does not). Returns up to 12000 characters and says when it cut. Only text files: a binary file is refused by name.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'Full path like /storage/emulated/0/Download/notes.txt, or leave it out to let him pick'}}}},
  {name:'voice_note',description:'Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio message he can tap. Use it when he asks for a voice note or a voice message. The text is capped at about 600 characters or 60 seconds, and longer text is cut. It does not speak aloud, so do not also call speak for the same words. If the result starts with «مفيش فويس نوت» then tell him it could not be made, with the reason it gives.',parameters:{type:'OBJECT',properties:{text:{type:'STRING',description:'What the note should say, in his language'}},required:['text']}},
  {name:'research',description:'Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best pages, and returns the question, the top snippets and the page text as one result. Use it when the user asks for a fact you do not have (news, prices, schedules, people, releases, anything current) instead of answering from memory. If the result starts with «مفيش نتيجة» then say plainly that you could not fetch it, and do not answer from memory.',parameters:{type:'OBJECT',properties:{question:{type:'STRING',description:'The question, in the language most likely to have good results'}},required:['question']}},
@@ -1952,8 +1955,9 @@ var CAP_GROUPS=[
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراءة صفحة، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت'},
  {t:'الشغل والتنظيم',tools:['project_new','project_task','project_status','project_log','time_log','time_report','weekly_report'],u:'مشاريع ومهامها وسجلها، وتسجيل وقت وتقرير أسبوعي'},
  {t:'المراجعة والحفظ',tools:['card_add','card_next'],u:'بطاقات مراجعة بسؤال وجواب وجدولة تكرار'},
- {t:'الورد والروحانيات',tools:['tasbeeh','wird_log','hifz_log','muhasaba'],u:'عداد تسبيح، تسجيل ورد وحفظ قرآن ومحاسبة يوم'},
- {t:'الصحة والأصول والمختبر',tools:['health_log','asset_add','asset_list','lab_log'],u:'سجل صحي من غير تشخيص، أصول وضمانات وصيانة، دفتر مختبر'},
+ {t:'الورد والروحانيات',tools:['tasbeeh','wird_log','hifz_log','muhasaba','adhan'],u:'عداد تسبيح، تسجيل ورد وحفظ قرآن ومحاسبة يوم، ومواقيت الصلاة وتشغيل الأذان',n:'المواقيت من الهيئة المصرية (method 5) وبتاخد نت؛ والطريقة نفسها ثابتة في التطبيق مش اختيار'},
+ {t:'النسخ الاحتياطي',tools:['backup_data','restore_data'],u:'تعمل نسخة احتياطية لكل المحادثات في التنزيلات، وترجّع نسخة بيسأل قبلها ويحفظ نسخة أمان',n:'الاسترجاع بيمسح اللي موجود، فبيسأل الأول وبعدين بينفّذ'} ,
+{t:'الصحة والأصول والمختبر',tools:['health_log','asset_add','asset_list','lab_log'],u:'سجل صحي من غير تشخيص، أصول وضمانات وصيانة، دفتر مختبر'},
  {t:'الحساب والتفكير',tools:['calc','stats_summary','monte_carlo','decision_matrix','compare_text'],u:'حساب دقيق، إحصاء، تقدير احتمالات، مصفوفة قرار، مقارنة نصين'},
  {t:'الأمان',tools:['redact_text','secret_scan','link_check'],u:'تمويه بيانات حساسة، فحص أسرار مسربة، فحص لينك مشبوه'},
  {t:'بناء تطبيقات',tools:['build_app'],u:'يبني تطبيق أندرويد جديد من صفحة HTML واحدة',n:'محتاج مفتاح GitHub محفوظ في الإعدادات'},
@@ -1965,9 +1969,7 @@ var CAP_GROUPS=[
    في AudioSession.encodeOpus، ورفع فويس نوت في NovaTelegram.sendVoice) بس مفيش جسر
    بيوصلهم بالصفحة ولا أداة. ده محتاج باتش لوحده، فمكانه هنا لحد ما يتعمل. */
 var CAP_MISSING=[
- {t:'قايمة التطبيقات المتسطبة على الموبايل',say:'اسأله اسم التطبيق، أو استخدم phone_task'},
- {t:'مواعيد الصلاة والأذان',say:'موجودة في التطبيق من الإعدادات، مش أداة في الشات'},
- {t:'النسخ الاحتياطي والاسترجاع',say:'من الإعدادات، مش من الشات'}
+ {t:'قايمة التطبيقات المتسطبة على الموبايل',say:'اسأله اسم التطبيق، أو استخدم phone_task'}
 ];
 function capGroupLine(g){return '• '+g.t+' ('+g.tools.join(', ')+')'+(g.n?(' — '+g.n):'');}
 /* اللي بيتحط في البرومبت: سطر لكل مجموعة، قصير، وبيتحسب من الجدول فوق. */
@@ -2011,6 +2013,135 @@ function capRules(){
    +'ولو مش متأكد من قدراتك، نادي أداة capabilities الأول قبل ما ترد.';
 }
 /* ===== نهاية خريطة القدرات ===== */
+/* ===== الصلاة والأذان =====
+   المواقيت من نفس المصدر اللي المنبهات بتتضرب منه (aladhan، طريقة الهيئة المصرية method 5)،
+   عشان السؤال والمنبه ما يختلفوش أبدا. الطريقة مش اختيار في التطبيق، فالأداة ما بتدّعيش إنها بتغيّره:
+   بتقول إنها ثابتة. المدينة بتتحول إحداثيات، والمنبهات ما بتتلمسش لو التنبيه مقفول. */
+var NV_PRAY=[['الفجر','Fajr'],['الظهر','Dhuhr'],['العصر','Asr'],['المغرب','Maghrib'],['العشاء','Isha']];
+function nvPrayNext(times,now){
+  var t=now||new Date(),best=null;
+  for(var i=0;i<NV_PRAY.length;i++){
+    var m=String((times||{})[NV_PRAY[i][0]]||'').match(/(\d{1,2}):(\d{2})/);
+    if(!m){continue;}
+    var at=new Date(t.getFullYear(),t.getMonth(),t.getDate(),Number(m[1]),Number(m[2]),0);
+    if(at.getTime()>t.getTime()&&(!best||at.getTime()<best.at.getTime())){best={name:NV_PRAY[i][0],at:at};}
+  }
+  return best;
+}
+function nvPrayFmt(times){
+  var out=[];
+  for(var i=0;i<NV_PRAY.length;i++){var v=String((times||{})[NV_PRAY[i][0]]||'');if(v){out.push(NV_PRAY[i][0]+' '+v);}}
+  return out.join(' · ');
+}
+async function nvAdhanTimes(pos){
+  var la=pos?pos.lat:null,lo=pos?pos.lon:null;
+  if(window.Android&&Android.prayerTimes){
+    var r={};try{r=JSON.parse(String(Android.prayerTimes(la!=null?String(la):'',lo!=null?String(lo):'')||''));}catch(e){}
+    if(r&&r.ok){return r;}
+  }
+  try{
+    var d=new Date(),ds=('0'+d.getDate()).slice(-2)+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+d.getFullYear();
+    var lat=la!=null?la:30.79,lon=lo!=null?lo:31.0;
+    var f=await nativeFetch('https://api.aladhan.com/v1/timings/'+ds+'?latitude='+Number(lat).toFixed(3)+'&longitude='+Number(lon).toFixed(3)+'&method=5');
+    if(!f.ok){return {ok:false,why:'مقدرتش أجيب مواقيت اليوم (محتاج نت)'};}
+    var tj=JSON.parse(f.body).data.timings,tm={};
+    for(var i=0;i<NV_PRAY.length;i++){tm[NV_PRAY[i][0]]=String(tj[NV_PRAY[i][1]]||'').split(' ')[0];}
+    return {ok:true,times:tm,lat:lat,lon:lon,method:5};
+  }catch(e){return {ok:false,why:'قراءة المواقيت فشلت ('+String((e&&e.message)||e).slice(0,60)+')'};}
+}
+async function nvAdhan(action,city){
+  if(!window.Android||!Android.schedulePrayer){return 'مفيش مواقيت: الجسر مش موجود في النسخة دي من التطبيق.';}
+  var a=String(action||'times').toLowerCase();
+  var pos=null,place='';
+  if(city){
+    try{
+      var g=await nativeFetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(city));
+      var gj=JSON.parse(g.body);
+      if(!gj||!gj.length){return 'مفيش مواقيت: معرفتش ألاقي «'+city+'» على الخريطة. جرّب اسم أوضح.';}
+      pos={lat:parseFloat(gj[0].lat),lon:parseFloat(gj[0].lon)};
+      place=String(gj[0].display_name||city).slice(0,50);
+    }catch(e){return 'مفيش مواقيت: البحث عن المدينة فشل ('+String((e&&e.message)||e).slice(0,50)+').';}
+  }else{
+    try{pos=await getPos();}catch(e){pos=null;}
+  }
+  if(a==='on'||a==='off'||a==='toggle'){
+    var want=(a==='toggle')?!prayOn:(a==='on');
+    if(want){
+      try{Android.schedulePrayer(pos?String(pos.lat):'',pos?String(pos.lon):'');}
+      catch(e){return 'مفيش مواقيت: تشغيل تنبيه الصلاة فشل ('+String((e&&e.message)||e).slice(0,50)+').';}
+    }else{
+      try{Android.cancelPrayer();}catch(e){}
+    }
+    prayOn=want;
+    try{localStorage.setItem('aiPray',want?'1':'0');renderPray();}catch(e){}
+    var t0=await nvAdhanTimes(pos);
+    if(!t0.ok){return (want?'تنبيه الصلاة اتشغل، ':'تنبيه الصلاة اتقفل. ')+'بس '+t0.why;}
+    return (want?'تنبيه الصلاة شغال. ':'تنبيه الصلاة اتقفل. ')+'مواقيت النهارده'+(place?(' لـ '+place):'')+': '+nvPrayFmt(t0.times)+' — الطريقة: الهيئة المصرية (method 5)';
+  }
+  /* مدينة جديدة والتنبيه شغال: بنعيد ضرب المنبهات على الإحداثيات الجديدة. لو التنبيه مقفول ما
+     بنلمسش المنبهات، عشان ما نشغّلش حاجة من غير ما يطلبها. */
+  if(pos&&city&&prayOn){
+    try{Android.schedulePrayer(String(pos.lat),String(pos.lon));}catch(e){}
+  }
+  var tt=await nvAdhanTimes(pos);
+  if(!tt.ok){return 'مفيش مواقيت: '+tt.why;}
+  var nx=nvPrayNext(tt.times);
+  var on=(tt.on!==undefined)?!!tt.on:!!prayOn;
+  var line='مواقيت النهارده'+(place?(' لـ '+place):'')+': '+nvPrayFmt(tt.times);
+  if(nx){line+='\nالجاية: '+nx.name+' الساعة '+('0'+nx.at.getHours()).slice(-2)+':'+('0'+nx.at.getMinutes()).slice(-2);}
+  line+='\nتنبيه الصلاة '+(on?'شغال':'مقفول')+(on?'':' — لو عايزه شغال قول وأنا أشغله')+' — الطريقة ثابتة: الهيئة المصرية العامة للمساحة (method 5)';
+  return line;
+}
+/* ===== نهاية الصلاة والأذان ===== */
+/* ===== النسخ الاحتياطي والاسترجاع =====
+   النسخة الاحتياطية كانت في الإعدادات بس. دلوقتي ليها أداتين في الشات، والاسترجاع بيسأل الأول
+   ويحفظ نسخة أمان من اللي موجود قبل ما يمسح أي حاجة — لأن استرجاع بيمسح من غير سؤال أسوأ من
+   مفيش استرجاع. لو نسخة الأمان فشلت، بنرفض نكمل. */
+async function nvBackupData(){
+  if(!window.Android||!Android.saveBackup){return 'مفيش نسخة احتياطية: الجسر مش موجود في النسخة دي من التطبيق.';}
+  var all=[];
+  try{all=await DB.all();}catch(e){return 'مفيش نسخة احتياطية: قراءة المحادثات فشلت ('+String((e&&e.message)||e).slice(0,50)+').';}
+  var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
+  var r={};
+  try{r=JSON.parse(String(Android.saveBackup(btoa(unescape(encodeURIComponent(data))))||''));}catch(e){}
+  if(!r||!r.ok){return 'مفيش نسخة احتياطية: '+((r&&r.why)||'الحفظ فشل من غير سبب واضح')+'.';}
+  return 'اتعملت نسخة احتياطية فيها '+all.length+' رسالة، اسمها '+String(r.name||'')+' في التنزيلات.';
+}
+async function nvRestoreData(){
+  if(!window.Android||!Android.restoreFile){return 'مفيش استرجاع: جسر الاسترجاع مش موجود في النسخة دي من التطبيق.';}
+  var go=false;
+  try{go=await confirmCard('استرجاع نسخة احتياطية','هيتمسح كل المحادثات اللي على التطبيق دلوقتي وتتحل محلها اللي في الملف. هحفظ نسخة من اللي موجود الأول، بس الرجوع مش تلقائي.','استرجع');}catch(e){go=false;}
+  if(!go){return 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';}
+  /* نسخة أمان الأول: لو فشلت، مفيش استرجاع. */
+  var pre=await nvBackupData();
+  if(pre.indexOf('مفيش نسخة احتياطية')===0){
+    return 'مفيش استرجاع: '+pre.replace('مفيش نسخة احتياطية: ','')+' فمش هلمس المحادثات من غير نسخة أمان.';
+  }
+  var st={};
+  try{st=JSON.parse(String(Android.restoreFile()||''));}catch(e){}
+  if(!st||!st.ok){return 'مفيش استرجاع: '+((st&&st.why)||'مقدرتش أفتح منتقي الملفات')+'.';}
+  var picked=await nvPickedFile(300000);
+  if(!picked||!picked.ok){return 'مفيش استرجاع: '+((picked&&picked.why)||'مفيش ملف اتختار')+'.';}
+  var j=null;
+  try{j=JSON.parse(String(picked.text||''));}catch(e){return 'مفيش استرجاع: الملف اللي اتختار مش JSON صالح.';}
+  if(!j||!j.messages||!Array.isArray(j.messages)){return 'مفيش استرجاع: الملف ده مش نسخة نوفا (مفيش رسايل جواه).';}
+  try{
+    CHATGEN++;
+    await DB.clearAll();
+    for(var i=0;i<j.messages.length;i++){
+      var m=j.messages[i];
+      await DB.tx('messages','readwrite',function(s){s.add({role:m.role,text:m.text,ts:m.ts||Date.now(),cid:m.cid});});
+    }
+    summary=j.summary||'';sumCount=j.sumCount||0;
+    await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);
+    if(j.chats&&j.chats.length){CHATS=j.chats;CUR=CHATS[CHATS.length-1].id;await chatsSave();await DB.setMeta('curChat',CUR);}
+    await loadRecent();
+  }catch(e){
+    return 'مفيش استرجاع: الفشل حصل في نص الاسترجاع ('+String((e&&e.message)||e).slice(0,60)+') — ونسخة الأمان اللي اتعملت قبلها محفوظة في التنزيلات.';
+  }
+  return 'اترجعت '+j.messages.length+' رسالة من «'+String(picked.name||'ملف')+'»، ونسخة اللي كان موجود محفوظة في التنزيلات.';
+}
+/* ===== نهاية النسخ الاحتياطي ===== */
 /* ===== ملف فتحي =====
    النص ده فتحي كتبه ووافق عليه بنفسه (17:40). مكانه لوحده، بعيد عن خريطة القدرات، عشان يتعدل
    بعدين من غير ما حد يلمس حاجة تانية. ده شخصية وأسلوب، مش قدرات.
@@ -2423,7 +2554,7 @@ var GATEKIND={
   time_log:'reversible',kb_add:'reversible',decision_add:'reversible',health_log:'reversible',
   asset_add:'reversible',lab_log:'reversible',study_doc:'reversible',
   /* خرج من الموبايل أو من إيده: مش بنلغيه، بس بنسجّله ونقول له */
-  open_link:'compensatable',open_url:'compensatable',voice_note:'compensatable',open_app:'compensatable',share_text:'compensatable',
+  open_link:'compensatable',open_url:'compensatable',voice_note:'compensatable',adhan:'reversible',backup_data:'compensatable',restore_data:'irreversible',open_app:'compensatable',share_text:'compensatable',
   copy_text:'compensatable',notify:'compensatable',speak:'compensatable',toast:'compensatable',
   set_volume:'compensatable',flashlight:'compensatable',play_music:'compensatable',stop_music:'compensatable',
   add_place_alert:'compensatable',project_status:'read',time_report:'read',weekly_report:'read',decision_matrix:'read',
@@ -2579,6 +2710,9 @@ async function runToolInner(name,args){
   if(name==='research'){return await nvResearch(args.question||args.q||'');}
   if(name==='voice_note'){return await nvVoiceNote(args.text||'');}
   if(name==='read_file'){return await nvReadFile(args.path||args.file||'');}
+  if(name==='adhan'){return await nvAdhan(args.action||'times',args.city||'');}
+  if(name==='backup_data'){return await nvBackupData();}
+  if(name==='restore_data'){return await nvRestoreData();}
   if(name==='self_check'){return nvReport();}
   if(name==='phone_task'){return await runPhoneTask(args||{});}
   if(name==='save_skill'){var sn=String(args.name||'').trim().slice(0,40),st=String(args.instructions||'').trim().slice(0,1500);if(!sn||!st){return 'لازم اسم وتعليمات';}CSK.push({id:'c_'+Date.now(),name:sn,text:st});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();return 'اتحفظت مهارة "'+sn+'" وهي شغالة من دلوقتي (تتمسح من الإعدادات).';}
@@ -2846,6 +2980,9 @@ var STEP_LABELS={
  research:function(a){return '\u{1F310} بيجيب: '+String((a&&a.question)||'').slice(0,40);},
  voice_note:function(a){return '\u{1F399}\uFE0F بيسجل فويس نوت: '+String((a&&a.text)||'').slice(0,30);},
  read_file:function(a){return '\u{1F4C4} بيقرا ملف: '+String((a&&a.path)||'من منتقي الملفات').slice(0,40);},
+ adhan:function(a){return '\u{1F54C} مواقيت الصلاة: '+String((a&&a.action)||'times');},
+ backup_data:function(){return '\u{1F4BE} بيعمل نسخة احتياطية';},
+ restore_data:function(){return '\u267B\uFE0F بيرجّع نسخة احتياطية';},
   search_web:function(a){return '🔎 بيدور في الإنترنت عن: '+(a.query||'');},
   open_url:function(a){try{return '🌐 بيفتح: '+new URL(a.url||'').hostname;}catch(e){return '🌐 بيفتح صفحة';}},
   notify:function(){return '🔔 بيبعت إشعار';},
@@ -5482,13 +5619,21 @@ setInterval(function(){var p=document.getElementById('vsPanel');if(p&&setOpen){v
 /* ===== Gemini Live (experimental, opt-in) ===== */
 var GL={on:false,ws:null,stream:null,ctx:null,proc:null,src:null,muted:false,t0:0,srcs:[],playAt:0,inT:'',outT:'',gotAudio:false,ready:false,model:'',fellBack:false};
 var GLS={st:'',txt:'',err:'-'};
-var GL_TN=' عندك أدوات على موبايل فتحي: play_music لتشغيل أغنية من الموبايل، stop_music لإيقافها، open_app لفتح تطبيق، search_web للبحث. لما يطلب حاجة منهم استخدم الأداة فورا، ومتقولش إنك مش قادر قبل ما تجرب، وبعد ما الأداة ترجع قول النتيجة الحقيقية زي ما هي. ';
-var GL_TOOLNAMES=['play_music','stop_music','open_app','search_web'];
+var GL_TN=' عندك أدوات على موبايل فتحي: play_music و stop_music للموسيقى، open_app لفتح تطبيق بالاسم، search_web للبحث، adhan لمواقيت الصلاة والأذان، now للوقت، calc للحساب، save_note و list_notes للملاحظات، add_task و list_tasks و complete_task للمهام، schedule_reminder و list_reminders و cancel_reminder للتذكيرات، notify و flashlight و set_volume للموبايل، kb_search للمكتبة، morning_summary لملخص الصبح، net_check و device_info للجهاز. لو الأداة اللي محتاجها مش في المكالمة، قول لفتحي يطلبها في الشات بدل ما تقول إنها مش موجودة. لما يطلب حاجة منهم استخدم الأداة فورا، ومتقولش إنك مش قادر قبل ما تجرب، وبعد ما الأداة ترجع قول النتيجة الحقيقية زي ما هي. ';
+/* الأدوات في المكالمة الصوتية: القايمة دي كانت أربعة وخلاص، مش لأن المسار الصوتي بيمنع —
+   الإرسال بياخد functionDeclarations وبيرجع toolResponse زي الشات بالظبط. اللي بيمنع فعلا نوعين:
+   (١) اللي بياخد وقت طويل (research، phone_task، build_app) لأن المكالمة بتستنى؛
+   (٢) اللي بيطلّع صوت أو بيفتح شاشة (speak، voice_note، read_file بمنتقي، الرسايل) لأن ده بيتخانق
+   مع صوت المكالمة أو بيقاطعها. الباقي اتضاف. */
+var GL_TOOLNAMES=['play_music','stop_music','open_app','search_web',
+ 'now','calc','net_check','device_info','list_notes','save_note','list_tasks','add_task','complete_task',
+ 'list_reminders','schedule_reminder','cancel_reminder','notify','flashlight','set_volume','kb_search',
+ 'adhan','morning_summary'];
 function glDecls(){var out=[];try{TOOLS[0].function_declarations.forEach(function(d){if(GL_TOOLNAMES.indexOf(d.name)<0){return;}var c={name:d.name,description:d.description};if(d.parameters&&d.parameters.properties&&Object.keys(d.parameters.properties).length){c.parameters=d.parameters;}out.push(c);});}catch(e){}return out;}
 async function glTool(calls){
   var rs=[];
   for(var i=0;i<calls.length;i++){var c=calls[i],o='';
-    try{if(GL_TOOLNAMES.indexOf(c.name)<0){o='الأداة دي مش متاحة في المحادثة الصوتية';}else{try{addStep('\u2699 '+c.name);}catch(e){}o=await runTool(c.name,c.args||{});}}catch(e){o='فشلت الأداة: '+((e&&e.message)||e);}
+    try{if(GL_TOOLNAMES.indexOf(c.name)<0){o='الأداة دي مش متاحة في المحادثة الصوتية (بتاخد وقت أو بتفتح شاشة أو بتطلّع صوت) — قول لفتحي يطلبها في الشات، ومتقولش إنها مش موجودة';}else{try{addStep('\u2699 '+c.name);}catch(e){}o=await runTool(c.name,c.args||{});}}catch(e){o='فشلت الأداة: '+((e&&e.message)||e);}
     rs.push({id:c.id,name:c.name,response:{output:(typeof o==='string'?o:JSON.stringify(o)).slice(0,1500)}});}
   try{if(GL.ws&&GL.ws.readyState===1){GL.ws.send(JSON.stringify({toolResponse:{functionResponses:rs}}));}}catch(e){}
 }
@@ -7462,13 +7607,13 @@ async function dgProbes(){
    Every skill the app carries gets its own line. Read-only ones run for real; ones that would change
    his data run through the app's own dry-run guard, which is a real code path and touches nothing;
    ones that need the network or another screen say so instead of counting as a failure. */
-var DGSKILLNAMES=['capabilities','research','voice_note','read_file','self_check','save_skill','notify','speak','toast','schedule_reminder','open_link','share_text',
+var DGSKILLNAMES=['capabilities','research','voice_note','read_file','adhan','backup_data','restore_data','self_check','save_skill','notify','speak','toast','schedule_reminder','open_link','share_text',
  'copy_text','calc','now','device_info','search_web','open_url','create_file','send_whatsapp','send_sms','send_email',
  'open_app','save_note','list_notes','play_music','stop_music','morning_summary','whatsapp_summary','flashlight',
  'set_volume','add_task','list_tasks','complete_task','list_reminders','cancel_reminder','add_routine','list_routines',
  'remove_routine','add_place_alert','study_doc','build_app','card_add'];
 var DGSKILLARGS={
- capabilities:{},research:{question:'سعر الدولار النهارده'},voice_note:{text:'تجربة صوت'},read_file:{},calc:{expression:'2+2'}, now:{}, device_info:{}, list_tasks:{}, list_notes:{}, list_reminders:{}, list_routines:{},
+ capabilities:{},research:{question:'سعر الدولار النهارده'},voice_note:{text:'تجربة صوت'},read_file:{},adhan:{action:'times'},backup_data:{},restore_data:{},calc:{expression:'2+2'}, now:{}, device_info:{}, list_tasks:{}, list_notes:{}, list_reminders:{}, list_routines:{},
  stop_music:{}, save_note:{text:'تجربة'}, add_task:{title:'تجربة'}, complete_task:{index:1},
  add_routine:{time:'07:00',text:'تجربة'}, remove_routine:{index:1}, schedule_reminder:{text:'تجربة',minutes:5},
  cancel_reminder:{id:1}, add_place_alert:{place:'الجيزة',message:'تجربة'}, save_skill:{name:'تجربة',instructions:'تجربة'},
@@ -7481,7 +7626,7 @@ var DGSKILLARGS={
 /* real: safe to run as is. dry: goes through the app's dry-run guard. net: needs the network or a
    second screen, so it is reported, not run. */
 var DGSKILLMODE={
- capabilities:'real',research:'net',voice_note:'net',read_file:'net',calc:'real', now:'real', device_info:'real', list_tasks:'real', list_notes:'real', list_reminders:'real',
+ capabilities:'real',research:'net',voice_note:'net',read_file:'net',adhan:'net',backup_data:'net',restore_data:'net',calc:'real', now:'real', device_info:'real', list_tasks:'real', list_notes:'real', list_reminders:'real',
  list_routines:'real', stop_music:'real',
  save_note:'dry', add_task:'dry', complete_task:'dry', add_routine:'dry', remove_routine:'dry',
  schedule_reminder:'dry', cancel_reminder:'dry', add_place_alert:'dry', save_skill:'dry', create_file:'dry',

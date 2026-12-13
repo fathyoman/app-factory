@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private static final int GEO_PERMISSION_REQUEST = 1004;
     private static final int VOICE_PERMISSION_REQUEST = 1005;
     private static final int READ_FILE_REQUEST = 1006;
+    private static final int RESTORE_FILE_REQUEST = 1007;
     /** How much of a file the chat tool may hand to the model: enough for a document, not a book. */
     private static final int READ_FILE_CHARS = 12000;
     private android.webkit.PermissionRequest pendingPermissionRequest;
@@ -466,6 +467,25 @@ public class MainActivity extends Activity {
                         public boolean run() { return saveBlobNow(base64, mimeType); }
                     }));
             }
+            /**
+             * A backup of everything the chat holds, written to Downloads with a dated name and the
+             * name returned, so the tool can tell him what it made instead of guessing. Writing is a
+             * save_file in the catalog, so it passes the same gate as any other write.
+             */
+            @JavascriptInterface public String saveBackup(final String b64) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String[] out = new String[] { "" };
+                com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("save_file",
+                    com.builder.htmlapp.engine.NovaGate.args("mime", "application/json"),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { out[0] = writeBackup(b64); return true; }
+                    });
+                if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    return "{\"ok\":false,\"why\":\"البوابة منعت حفظ النسخة\"}";
+                }
+                return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من الحفظ\"}" : out[0];
+            }
+
             /** Can this app read a path directly, or does it need the picker? Answered, not guessed. */
             @JavascriptInterface public String filesAccess() {
                 if (!isTrustedCaller()) { return "{\"can\":false,\"why\":\"المتصل مش موثوق\"}"; }
@@ -494,6 +514,25 @@ public class MainActivity extends Activity {
                     return "{\"ok\":false,\"why\":\"البوابة منعت قراءة الملف\"}";
                 }
                 return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من القراءة\"}" : out[0];
+            }
+
+            /**
+             * Open the picker for a backup file. Same picker, same callback, but the read keeps the
+             * whole file instead of the 12k preview read_file uses, because a backup of a few
+             * thousand messages does not fit in a preview and a half-read backup is not a backup.
+             */
+            @JavascriptInterface public String restoreFile() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, RESTORE_FILE_REQUEST);
+                    return "{\"ok\":true}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"مقدرتش أفتح منتقي الملفات: " + t.getClass().getSimpleName() + "\"}";
+                }
             }
 
             /** Open the system file picker; the answer arrives at window.__onPickedFile. */
@@ -1466,6 +1505,52 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void cancelPrayer() {
                 if (!isTrustedCaller()) { return; }
                 try { cancelPrayerAlarms(MainActivity.this); } catch (Throwable ignored) {}
+            }
+            /**
+             * Today's timings from the same source the alarms are armed from (aladhan, method 5 —
+             * the Egyptian General Authority), so a question and an alarm can never disagree.
+             * Coordinates come from the page when it has them, otherwise from the saved ones.
+             */
+            @JavascriptInterface public String prayerTimes(final String lat, final String lon) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    android.content.SharedPreferences p = getSharedPreferences("nova", 0);
+                    double la = 30.79, lo = 31.0;
+                    try { la = Double.parseDouble(lat); } catch (Throwable ignored) {
+                        try { la = Double.parseDouble(p.getString("pray_lat", "30.79")); } catch (Throwable ignored2) { }
+                    }
+                    try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {
+                        try { lo = Double.parseDouble(p.getString("pray_lon", "31.0")); } catch (Throwable ignored2) { }
+                    }
+                    java.util.Calendar day = java.util.Calendar.getInstance();
+                    String ds = String.format(java.util.Locale.US, "%02d-%02d-%04d",
+                            day.get(java.util.Calendar.DAY_OF_MONTH), day.get(java.util.Calendar.MONTH) + 1,
+                            day.get(java.util.Calendar.YEAR));
+                    org.json.JSONObject t = timingsFor(ds, la, lo);
+                    if (t == null) {
+                        return "{\"ok\":false,\"why\":\"مقدرتش أجيب مواقيت اليوم (محتاج نت)\"}";
+                    }
+                    String[] en = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                    String[] ar = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+                    org.json.JSONObject times = new org.json.JSONObject();
+                    for (int i = 0; i < en.length; i++) {
+                        String hm = t.optString(en[i], "");
+                        int sp = hm.indexOf(' ');
+                        if (sp > 0) { hm = hm.substring(0, sp); }
+                        if (!hm.isEmpty()) { times.put(ar[i], hm); }
+                    }
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", true);
+                    o.put("date", ds);
+                    o.put("on", p.getBoolean("pray", false));
+                    o.put("lat", la);
+                    o.put("lon", lo);
+                    o.put("method", 5);
+                    o.put("times", times);
+                    return o.toString();
+                } catch (Throwable e) {
+                    return "{\"ok\":false,\"why\":\"قراءة المواقيت فشلت: " + e.getClass().getSimpleName() + "\"}";
+                }
             }
             @JavascriptInterface public void scheduleMorning(int minutes) {
                 if (!isTrustedCaller()) { return; }
@@ -2622,6 +2707,41 @@ public class MainActivity extends Activity {
     /**
      * كتابة الملف نفسه (تنزيل من الصفحة). مفيش حد بيناديها غير البوابة، من [saveBlob] في الجسر.
      */
+    /** Writes the backup into Downloads and answers with its name. Every failure names itself. */
+    private String writeBackup(final String b64) {
+        try {
+            if (b64 == null || b64.isEmpty()) { return "{\"ok\":false,\"why\":\"مفيش بيانات جاية من الصفحة\"}"; }
+            byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US);
+            String name = "nova-backup-" + f.format(new java.util.Date()) + ".json";
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json");
+                v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) { return "{\"ok\":false,\"why\":\"مقدرتش أفتح مكان الحفظ في التنزيلات\"}"; }
+                java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                if (os == null) { return "{\"ok\":false,\"why\":\"مقدرتش أكتب الملف\"}"; }
+                os.write(data);
+                os.close();
+            } else {
+                java.io.File f2 = new java.io.File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
+                java.io.FileOutputStream os = new java.io.FileOutputStream(f2);
+                os.write(data);
+                os.close();
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("name", name);
+            o.put("bytes", data.length);
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"why\":\"الحفظ فشل: " + t.getClass().getSimpleName() + "\"}";
+        }
+    }
+
     /** True when this app may read a path outside its own storage on its own. */
     private boolean canReadAllFiles() {
         try { return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager(); }
@@ -2664,6 +2784,47 @@ public class MainActivity extends Activity {
             o.put("name", name != null && !name.isEmpty() ? name : (path != null && !path.isEmpty() ? new java.io.File(path).getName() : "ملف"));
             o.put("chars", text.length());
             o.put("cut", cut);
+            o.put("text", text);
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"why\":\"القراءة فشلت: " + t.getClass().getSimpleName() + "\"}";
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * Read a whole backup file, up to 8 MB, with no character cut. The preview reader stops at
+     * 12k chars, which would hand the page half a JSON document; a truncated restore has to fail
+     * loudly instead of restoring half of anything.
+     */
+    private String readRestoreNow(final Uri uri, final String name) {
+        java.io.InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) { return "{\"ok\":false,\"why\":\"مقدرتش أفتح الملف\"}"; }
+            byte[] buf = new byte[65536];
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            int n, total = 0, capBytes = 8000000;
+            boolean cut = false;
+            while ((n = in.read(buf)) > 0) {
+                if (total + n > capBytes) { cut = true; break; }
+                bos.write(buf, 0, n);
+                total += n;
+            }
+            if (cut) {
+                return "{\"ok\":false,\"why\":\"الملف أكبر من 8 ميجا، ومش هسترجع نص نسخة\"}";
+            }
+            byte[] data = bos.toByteArray();
+            for (int i = 0; i < Math.min(data.length, 4096); i++) {
+                if (data[i] == 0) { return "{\"ok\":false,\"why\":\"الملف ده مش نص (فيه بيانات ثنائية)\"}"; }
+            }
+            String text = new String(data, "UTF-8");
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("name", name != null && !name.isEmpty() ? name : "backup.json");
+            o.put("chars", text.length());
+            o.put("cut", false);
             o.put("text", text);
             return o.toString();
         } catch (Throwable t) {
@@ -2943,6 +3104,27 @@ public class MainActivity extends Activity {
                 }
                 fileCallback.onReceiveValue(results);
                 fileCallback = null;
+            }
+        } else if (requestCode == RESTORE_FILE_REQUEST) {
+            final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            final String payload;
+            if (uri == null) {
+                payload = "{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}";
+            } else {
+                String nm = null;
+                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
+                payload = readRestoreNow(uri, nm);
+            }
+            final WebView wv = w;
+            if (wv != null) {
+                wv.post(new Runnable() {
+                    public void run() {
+                        try {
+                            wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
+                                + org.json.JSONObject.quote(payload) + ")", null);
+                        } catch (Throwable ignored) { }
+                    }
+                });
             }
         } else if (requestCode == READ_FILE_REQUEST) {
             final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
