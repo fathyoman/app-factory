@@ -121,6 +121,9 @@ class ToolLoop @JvmOverloads constructor(
         var calls = 0
         var fails = 0
         var toolsOff = false
+        /* اسم أداة مش موجود: محاولة تصحيح واحدة بالليستة، وبعدها مفيش تنفيذ. */
+        var nameRetried = false
+        var shownNames: List<String> = emptyList()
         repeat(maxSteps) {
             val raw = try {
                 model.decide(systemPrompt(toolsOff), Transcript.render(task, turns))
@@ -146,6 +149,7 @@ class ToolLoop @JvmOverloads constructor(
             if (discovery && tool == "find_tools") {
                 val q = args["query"] ?: ""
                 val hits = ToolFinder.rank(catalog, q)
+                if (hits.isNotEmpty()) shownNames = hits.map { it.id }
                 val body = if (hits.isEmpty()) "مفيش أداة قريبة من: $q"
                 else "أقرب أدوات (بحد أقصى ${ToolFinder.MAX}):\n" + ToolFinder.describe(hits)
                 log.record("find_tools", q, ActionLog.Outcome.OK, "${hits.size}")
@@ -162,11 +166,17 @@ class ToolLoop @JvmOverloads constructor(
 
             val skill = skillMap[tool]
             if (skill == null) {
+                /* الموديل بيخترع أسماء (calculate, weld_log...). الاسم المخترع عمره ما بيتنفذ:
+                   محاولة واحدة بالليستة الصح، وبعدها الدور بيقف ويطلب كلام. */
                 log.record(tool, shown, ActionLog.Outcome.UNKNOWN_TOOL, "")
-                turns.add(Transcript.Turn(tool, "أداة مش موجودة"))
-                fails++
-                if (fails >= 2) toolsOff = true
-                return@repeat
+                val valid = if (discovery && shownNames.isNotEmpty()) shownNames else catalog.map { it.id }
+                if (!nameRetried) {
+                    nameRetried = true
+                    turns.add(Transcript.Turn(tool,
+                        "الأداة \"$tool\" مش موجودة. اختار من دول بالاسم بالظبط: " + valid.joinToString(", ")))
+                    return@repeat
+                }
+                return "مش هنفذ أداة مش موجودة (\"$tool\"). المتاح: " + valid.joinToString(", ")
             }
             /* الأدوات مقفولة بعد فشلين: مش بننفذ، بنسيب الموديل يرد بالكلام. */
             if (toolsOff) {
