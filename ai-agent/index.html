@@ -5564,13 +5564,20 @@ setInterval(function(){var p=document.getElementById('vsPanel');if(p&&setOpen){v
 /* ===== Gemini Live (experimental, opt-in) ===== */
 var GL={on:false,ws:null,stream:null,ctx:null,proc:null,src:null,muted:false,t0:0,srcs:[],playAt:0,inT:'',outT:'',gotAudio:false,ready:false,model:'',fellBack:false};
 var GLS={st:'',txt:'',err:'-'};
-var GL_TN=' عندك أدوات على موبايل فتحي: play_music لتشغيل أغنية من الموبايل، stop_music لإيقافها، open_app لفتح تطبيق، search_web للبحث. لما يطلب حاجة منهم استخدم الأداة فورا، ومتقولش إنك مش قادر قبل ما تجرب، وبعد ما الأداة ترجع قول النتيجة الحقيقية زي ما هي. ';
-var GL_TOOLNAMES=['play_music','stop_music','open_app','search_web'];
+var GL_TN=' عندك أدوات على موبايل فتحي: play_music و stop_music للموسيقى، open_app لفتح تطبيق بالاسم، search_web للبحث، adhan لمواقيت الصلاة والأذان، now للوقت، calc للحساب، save_note و list_notes للملاحظات، add_task و list_tasks و complete_task للمهام، schedule_reminder و list_reminders و cancel_reminder للتذكيرات، notify و flashlight و set_volume للموبايل، kb_search للمكتبة، morning_summary لملخص الصبح، net_check و device_info للجهاز. لو الأداة اللي محتاجها مش في المكالمة، قول لفتحي يطلبها في الشات بدل ما تقول إنها مش موجودة. لما يطلب حاجة منهم استخدم الأداة فورا، ومتقولش إنك مش قادر قبل ما تجرب، وبعد ما الأداة ترجع قول النتيجة الحقيقية زي ما هي. ';
+/* اللي المكالمة تقدر تشغله فعلًا: أي أداة بترد في ثانية وما بتطلبش شاشة ولا بتطلّع صوت.
+   القايمة كانت أربعة وخلاص، والباقي موجود في الجدول تحت — فكان النداء بيترفض والرد يقول
+   «مش متاحة» وهو موجود. اللي بره القايمة فعلًا: الأدوات الطويلة (بحث، مكالمة، بناء تطبيق)
+   واللي بتفتح شاشة (اختيار ملف) واللي بتطلّع صوت (كلام، فويس نوت) — دي مش مناسبة في مكالمة. */
+var GL_TOOLNAMES=['play_music','stop_music','open_app','search_web',
+ 'now','calc','net_check','device_info','list_notes','save_note','list_tasks','add_task','complete_task',
+ 'list_reminders','schedule_reminder','cancel_reminder','notify','flashlight','set_volume','kb_search',
+ 'adhan','morning_summary'];
 function glDecls(){var out=[];try{TOOLS[0].function_declarations.forEach(function(d){if(GL_TOOLNAMES.indexOf(d.name)<0){return;}var c={name:d.name,description:d.description};if(d.parameters&&d.parameters.properties&&Object.keys(d.parameters.properties).length){c.parameters=d.parameters;}out.push(c);});}catch(e){}return out;}
 async function glTool(calls){
   var rs=[];
   for(var i=0;i<calls.length;i++){var c=calls[i],o='';
-    try{if(GL_TOOLNAMES.indexOf(c.name)<0){o='الأداة دي مش متاحة في المحادثة الصوتية';}else{try{addStep('\u2699 '+c.name);}catch(e){}o=await runTool(c.name,c.args||{});}}catch(e){o='فشلت الأداة: '+((e&&e.message)||e);}
+    try{if(GL_TOOLNAMES.indexOf(c.name)<0){o='الأداة دي مش متاحة في المحادثة الصوتية (بتاخد وقت أو بتفتح شاشة أو بتطلّع صوت) — قول لفتحي يطلبها في الشات، ومتقولش إنها مش موجودة';}else{try{addStep('\u2699 '+c.name);}catch(e){}o=await runTool(c.name,c.args||{});}}catch(e){o='فشلت الأداة: '+((e&&e.message)||e);}
     rs.push({id:c.id,name:c.name,response:{output:(typeof o==='string'?o:JSON.stringify(o)).slice(0,1500)}});}
   try{if(GL.ws&&GL.ws.readyState===1){GL.ws.send(JSON.stringify({toolResponse:{functionResponses:rs}}));}}catch(e){}
 }
