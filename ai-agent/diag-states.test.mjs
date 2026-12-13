@@ -52,6 +52,8 @@ const PROBE = `(async () => {
   out.logSkills = (DG.buf || []).filter(l => l.k === 'skill').map(l => l.m);
   out.logRun = (DG.buf || []).filter(l => l.k === 'run').map(l => l.m);
   out.skillRows = DGSKILLRES.map(r => [r.n, r.state, r.grade]);
+  out.units = DGUNITS.map(u => [u.name, dgUnitState(u).state, u.tests.slice()]);
+  out.repairs = (DGREPLOG || []).map(r => [r.name, r.outcome]);
   return out;
 })()`;
 
@@ -158,6 +160,21 @@ check(/counts: /.test(text) && /simulated \(not a pass\)/.test(text), 'the repor
 check(/=== run /.test(text), 'the report starts with a dated run header');
 check(rows.every((r) => r[1] !== undefined), 'every row has a state, not a bare boolean');
 check(!/^(PASS|FAIL) (لايف)/.test(text) || !/^لايف/m.test(text), 'the Gemini line is never a plain pass on a key alone');
+
+// The five units, and the rule that a unit is only green when every row it owns measured something.
+const units = measured.units || [];
+check(units.length === 5, 'the report carries five units (' + units.length + ')');
+let unitBad = 0;
+for (const [name, state, tests] of units) {
+  const owned = tests.map((t) => rows.find((r) => r[0] === t)).filter(Boolean);
+  const anyFail = owned.some((r) => r[1] === 'fail');
+  const allPass = owned.length === tests.length && owned.every((r) => r[1] === 'pass');
+  const want = anyFail ? 'fail' : (allPass ? 'pass' : 'blocked');
+  if (state !== want) { unitBad++; console.log('  unit ' + name + ' says ' + state + ', rows say ' + want); }
+}
+check(unitBad === 0, 'no unit is greener than the rows it owns');
+check(/--- units \(5\) ---/.test(text), 'the saved report lists the units');
+check(/^verdict: /m.test(text), 'the saved report ends with one overall verdict');
 
 const live = rows.find((r) => r[0] === 'لايف');
 check(!!live && live[1] === 'blocked', 'لايف is BLOCKED without a live session (' + JSON.stringify(live) + ')');

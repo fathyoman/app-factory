@@ -6522,6 +6522,34 @@ var DGPROV={
  'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real','الادعاء':'real','النسخة المثبتة':'phone'
 };
 var DGRES={};
+/* Five units, each owning its rows, its repairs and its evidence. Plain routines, no model: a 0.6B
+   on the phone cannot decide what to repair, and five of them would be slower than the whole run.
+   The unit is where the verdict lives; the report prints one verdict for the run at the end. */
+var DGUNITS=[
+ {id:'net',   name:'الشبكة والاتصال', tests:['التنزيل','وضع بدون نت','لايف']},
+ {id:'model', name:'الموديل والذاكرة', tests:['الموديل','تحميل الموديل','الذاكرة','التخزين']},
+ {id:'perm',  name:'الصلاحيات والنظام', tests:['الصلاحيات','الميك','الصلاحيات العالية','الإقران']},
+ {id:'books', name:'الكتب والصوت',     tests:['باك الكتب','الكتب — الاسترجاع','الكتب — الإجابة','صوت بدون نت','صوت نيتف','التفريغ']},
+ {id:'wires', name:'الجسور والنسخة',   tests:['الجسور','جسور كاملة','أزرار الواجهة','النسخة المثبتة','الادعاء','الإعدادات','المهارات']}
+];
+function dgUnitOf(name){
+  for(var i=0;i<DGUNITS.length;i++){if(DGUNITS[i].tests.indexOf(name)>=0){return DGUNITS[i];}}
+  return null;
+}
+/* A unit's verdict: red if any row is red, "still open" if any row never ran, green only when every
+   row it owns measured something. A unit with nothing measured is not green. */
+function dgUnitState(u){
+  var pass=0,fail=0,blocked=0,sim=0,unrun=0;
+  for(var i=0;i<u.tests.length;i++){
+    var r=DGRES[u.tests[i]];
+    if(!r){unrun++;continue;}
+    var st=dgStateOf(r);
+    if(st==='pass'){pass++;}else if(st==='fail'){fail++;}else if(st==='sim'){sim++;}else{blocked++;}
+  }
+  var state=fail?'fail':((blocked||sim||unrun)?'blocked':'pass');
+  return {state:state,pass:pass,fail:fail,blocked:blocked+unrun,sim:sim,total:u.tests.length};
+}
+var DGREPLOG=[];
 /* Four verdicts, and only one of them is a success.
    pass    the action happened and the line prints the number it measured
    fail    it ran and the answer is wrong
@@ -6714,6 +6742,21 @@ function dgReportText(){
   }
   var _unrun=[];for(var mi=0;mi<DGMETA.length;mi++){if(DGMETA[mi].t&&!DGRES[DGMETA[mi].t]){_unrun.push(DGMETA[mi].t);}}
   if(_unrun.length){h.push('MISSING :: named in DGMETA with no result: '+_unrun.join(', '));}
+  if(DGREPLOG.length){
+    h.push('--- repairs ('+DGREPLOG.length+') ---');
+    for(var rp=0;rp<DGREPLOG.length;rp++){
+      var R=DGREPLOG[rp];
+      h.push((R.outcome==='fixed'?'FIXED':R.outcome==='unknown'?'COULD-NOT-TELL':'STILL-BROKEN')+' :: '+R.name+' :: '+R.label+' :: '+R.line);
+    }
+  }
+  h.push('--- units ('+DGUNITS.length+') ---');
+  var _overall='pass';
+  for(var un=0;un<DGUNITS.length;un++){
+    var U=DGUNITS[un],us=dgUnitState(U);
+    if(us.state==='fail'){_overall='fail';}else if(us.state!=='pass'&&_overall!=='fail'){_overall='blocked';}
+    h.push((us.state==='pass'?'PASS':us.state==='fail'?'FAIL':'OPEN')+' :: '+U.name+' :: '+us.pass+' أخضر · '+us.fail+' أحمر · '+us.blocked+' لسه ما اتقاسش من '+us.total);
+  }
+  h.push('verdict: '+(_overall==='pass'?'الوحدة كلها خضرا':_overall==='fail'?'فيه أحمر: شوف الوحدة اللي فيه':'مفيش أحمر، بس فيه حاجات لسه ما اتقاسش'));
   if(DGSKILLRES.length){
     h.push('--- skills ('+DGSKILLRES.length+') ---');
     for(var sk=0;sk<DGSKILLRES.length;sk++){
@@ -6857,6 +6900,25 @@ var DGFIX={
  }},
  'الإقران':{label:'جرّب الإقران تاني', run:async function(){
     try{if(typeof brOpen==='function'){brOpen();}}catch(e){}
+ }},
+ /* Acting repairs. Each one changes app state and nothing else: reversible, visible in the log, and
+    the row it belongs to is re-measured afterwards by the same grading rule. */
+ 'الكتب — الاسترجاع':{label:'اقفل اتصال الكتب وافتحه من جديد', run:async function(){
+    /* The stale handle is the fault the export showed: closing it makes the next query open a fresh
+       one instead of reusing a dead object. */
+    try{if(window.Android&&Android.sufiReopen){Android.sufiReopen();}}catch(e){}
+    await new Promise(function(r){setTimeout(r,600);});
+ }},
+ 'صوت نيتف':{label:'جهّز الصوت الاحتياطي ونزّل اللي ناقص', run:async function(){
+    try{
+      if(!window.NativeTts){return;}
+      var ns=JSON.parse(NativeTts.status());
+      if(!ns.have){NativeTts.download();await new Promise(function(r){setTimeout(r,4000);});}
+      if(!ns.ready){NativeTts.init();await new Promise(function(r){setTimeout(r,4000);});}
+    }catch(e){}
+ }},
+ 'الادعاء':{label:'جرّب الحفظ تاني واقرا بعينك', run:async function(){
+    await new Promise(function(r){setTimeout(r,300);});
  }}
 };
 /* The ones with no safe repair say why instead of showing a button. */
@@ -6865,7 +6927,10 @@ var DGNOfix={
  'الصلاحيات العالية':'مفيش إصلاح من جوه التطبيق: التصحيح اللاسلكي بيتشغّل من إعدادات الموبايل بإيدك.',
  'المهارات':'مفيش إصلاح: مكتبة المهارات ملف في الصفحة، ولو مش بتفتح يبقى فيه خطأ في التقرير.',
  'لايف':'مفيش إصلاح تلقائي: المفتاح بيتحط بإيدك.',
- 'وضع بدون نت':'مفيش إصلاح تلقائي: المفتاح بإيدك، وجرّب تقفله وتفتحه.'
+ 'وضع بدون نت':'مفيش إصلاح تلقائي: المفتاح بإيدك، وجرّب تقفله وتفتحه.',
+ 'النسخة المثبتة':'مفيش إصلاح من هنا: النسخة المثبتة بتتغيّر بتنزيل نسخة جديدة من جوه التطبيق.',
+ 'الجسور':'مفيش إصلاح في التشغيل: جسر ناقص معناه البناء ناقص، وده بيتصلح بنسخة جديدة.',
+ 'جسور كاملة':'مفيش إصلاح في التشغيل: جسر ناقص معناه البناء ناقص، وده بيتصلح بنسخة جديدة.'
 };
 function dgFixFor(name){
   var f=DGFIX[name];
@@ -6890,10 +6955,22 @@ async function dgRepair(name){
     return;
   }
   DGREPAIRED[name]=1;
+  var before=dgStateOf(DGRES[name]);
   try{DG.add('test','repair '+name,f.label);}catch(_){}
   try{addMsg('bot','بجرّب أصلح '+name+'…');}catch(e){}
   try{await f.run();}catch(e){try{DG.add('err','repair '+name+' '+((e&&e.message)||e));}catch(_){}}
   await dgRunOne(name);
+  /* The repair is graded by the state it read back, never by the fact that it ran. Three outcomes:
+     fixed and here is the measurement, still not fixed, or it could not tell because the row is
+     still measuring nothing. */
+  var after=dgStateOf(DGRES[name]);
+  var row=DGRES[name]||{};
+  var outcome=(after==='pass')?'fixed':((after==='blocked')?'unknown':'failed');
+  var line=(outcome==='fixed'?'اتصلح — الاختبار بقى أخضر بعد الإصلاح: '+(row.q||'')+' · '+(row.why||'')
+    :(outcome==='unknown'?'مش قادر أقول — الاختبار لسه بيقيس صفر: '+(row.why||'')
+    :'لسه مش متصلح: '+(row.why||'')));
+  DGREPLOG.push({name:name,label:f.label,before:before,after:after,outcome:outcome,line:line});
+  try{DG.add('test','repair result '+name,line);}catch(_){}
 }
 async function dgRunOne(name){
   var fn=DGFN[name],meta=dgMeta(name);

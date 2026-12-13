@@ -503,6 +503,17 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 com.builder.htmlapp.sufi.SufiPackInstaller.retryNow(MainActivity.this);
             }
+            /**
+             * Closes the shared books connection so the next query opens a fresh one.
+             *
+             * The one repair the self-test can make for the books: a handle that was closed under a
+             * query used to be handed out again for the rest of the session. Nothing is deleted and
+             * nothing is rewritten; the next search reopens the same read-only file.
+             */
+            @JavascriptInterface public void sufiReopen() {
+                if (!isTrustedCaller()) { return; }
+                try { com.builder.htmlapp.sufi.SufiStore.INSTANCE.dropConnection(); } catch (Throwable ignored) {}
+            }
             @JavascriptInterface public void sufiPackNoteSeen() {
                 if (!isTrustedCaller()) { return; }
                 com.builder.htmlapp.sufi.SufiPackInstaller.clearNote(MainActivity.this);
