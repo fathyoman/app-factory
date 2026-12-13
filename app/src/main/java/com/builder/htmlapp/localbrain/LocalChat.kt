@@ -20,6 +20,9 @@ class LocalChat(
     private val convId: String,
     private val system: String = DEFAULT_SYSTEM,
     private val tools: List<ToolSkill> = emptyList(),
+    /* الكشف شغال افتراضي في الدماغ المحلي: ١٠/٢٠ مقابل ٥/٢٠ للكتالوج الكامل، وأسرع ٧×.
+       الشات (Gemini) لسه مقفول لحد ما يتقاس. */
+    private val discovery: Boolean = true,
     private val approve: (String) -> Boolean = { false },
     private val log: ActionLog = ActionLog(null)
 ) {
@@ -50,7 +53,7 @@ class LocalChat(
         val client = BrainClient(onChunk)
         val text = ToolLoop(
             client, tools, approve, log,
-            maxSteps = 4, discovery = true
+            maxSteps = 4, discovery = discovery
         ).run(prompt)
         val g = lastGen
         return when (g) {
