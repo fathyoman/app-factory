@@ -147,7 +147,8 @@ class PersonalMemory {
                 else -> "${ageMs / (24L * 60L * 60L * 1000L)} days ago"
             }
             val source = if (e.confirmed) "owner-confirmed" else "agent suggestion, unconfirmed"
-            val line = "- [source: $source; saved: $age] " + e.text + "\n"
+            val marker = if (e.confirmed) "" else "$UNCONFIRMED_TAG "
+            val line = "- $marker[source: $source; saved: $age] " + e.text + "\n"
             if (sb.length + line.length > maxChars) break
             sb.append(line)
         }
