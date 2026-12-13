@@ -24,9 +24,16 @@ object TierFallback {
     }
 
     fun resolve(held: GgufPin, exists: (GgufPin) -> Boolean, certain: (GgufPin) -> Boolean): Result {
-        if (exists(held)) { return Result(held, Step.END_JOB, emptyList()) }
+        /* The held tier wins only when its file is complete, not merely present. A partial or stale
+           download that kept the final file name used to win here, the engine then refused it at the
+           first question, and nothing fell back to the complete file on disk because the number in the
+           job pin kept winning. */
+        if (exists(held) && certain(held)) { return Result(held, Step.END_JOB, emptyList()) }
         val lines = ArrayList<String>()
-        lines.add(Step.END_JOB.label + " failed: no file for " + held.tier)
+        lines.add(
+            if (exists(held)) Step.END_JOB.label + " failed: " + held.tier + " file is there but not complete"
+            else Step.END_JOB.label + " failed: no file for " + held.tier
+        )
         val strongestCertain = BrainPins.ALL.firstOrNull { certain(it) }
         if (strongestCertain != null) {
             lines.add(Step.READ_FROM_DISK.label + " running")
