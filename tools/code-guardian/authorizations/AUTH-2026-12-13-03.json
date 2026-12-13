@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2026-12-13-03",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "c33a28b5f88ccd519ccb7f09ad31792c547fc1488a170076a9807afcea550897"
+  },
+  "reason": "Adds one read-only, trusted-caller-gated bridge method that returns the local identity profile; no Gemini transport, routing or navigation change.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-13T07:45:00+02:00",
+  "expires_at": "2027-01-12T07:45:00+02:00",
+  "guard": false
+}

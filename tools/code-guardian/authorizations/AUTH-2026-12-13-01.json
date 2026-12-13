@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2026-12-13-01",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "7e0adc53ba7732bc4ed492320c28e94b7d7747f9f47d4952c722e410ba05eaae"
+  },
+  "reason": "Typed-chat clarification adapter only: returns null unless the turn is typed, voice replies off, Live off and no attachment, so every other path stays as shipped.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-13T07:45:00+02:00",
+  "expires_at": "2027-01-12T07:45:00+02:00",
+  "guard": false
+}
