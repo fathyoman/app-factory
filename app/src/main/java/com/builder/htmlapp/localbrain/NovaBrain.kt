@@ -43,9 +43,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private var jobKind = ""
     private var jobDone = true
     private var jobResult: String? = null
+    private var jobStartedAt = 0L
+    /** Moves when a job is retired, so its late result can never be read as the next answer. */
+    private var jobGen = 0
 
-    /** What the page is waiting on, if anything: for the diagnostic line and for the busy answer. */
-    private fun running(): String = synchronized(jobLock) { if (jobDone) "" else jobKind }
+    /**
+     * What the page is waiting on, if anything: for the diagnostic line and for the busy answer. The
+     * age is part of it, because "busy" for four minutes is a different fact from "busy" for two
+     * seconds, and the log is the only place that difference is visible.
+     */
+    private fun running(): String = synchronized(jobLock) {
+        if (jobDone) "" else jobKind + "@" + ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s"
+    }
 
     /**
      * Starts one job and returns at once: {"id":N,"kind":"..."} or {"busy":true,"kind":"..."}.
@@ -58,13 +67,29 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return ""
         val k = kind.trim()
         val id: Int
+        val gen: Int
         synchronized(jobLock) {
-            if (!jobDone) return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+            if (!jobDone) {
+                /* A job that has outlived its deadline is retired rather than waited on. Without this,
+                   one wedged native call answered every later question with "busy" for the life of the
+                   process, and the tier change queued behind it never ran either: that is the state a
+                   phone was found in. The retired job keeps its own result, and its late answer is
+                   dropped by the generation check below instead of being read by the next question. */
+                if (System.currentTimeMillis() - jobStartedAt <= JOB_STALE_MS) {
+                    return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+                }
+                jobGen++
+                jobDone = true
+                jobResult = "{\"ok\":false,\"kind\":\"TIMEOUT\",\"reason\":" +
+                    JSONObject.quote("the previous answer never finished") + "}"
+            }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
             jobDone = false
+            jobStartedAt = System.currentTimeMillis()
             jobResult = null
+            gen = jobGen
         }
         bridge.execute {
             val out = try {
@@ -76,9 +101,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (t: Throwable) {
                 "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
             }
-            /* A result is kept only for the job that is still the current one, so a late answer can
-               never be read by a later question. */
-            synchronized(jobLock) { if (jobId == id) { jobResult = out; jobDone = true } }
+            /* A result is kept only for the job that is still the current one and has not been
+               retired, so a late answer can never be read by a later question. */
+            synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
         }
         return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
     }
@@ -515,6 +540,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          */
         const val WALK_DEADLINE_MS = 8_000L
         const val GEN_DEADLINE_MS = 75_000L
+
+        /**
+         * How long a job may hold the one slot before the next question retires it. Above the answer
+         * deadline the page uses, so a slow answer that is still wanted is not thrown away, and far
+         * below the minutes a wedged engine can sit there.
+         */
+        const val JOB_STALE_MS = 120_000L
 
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")
