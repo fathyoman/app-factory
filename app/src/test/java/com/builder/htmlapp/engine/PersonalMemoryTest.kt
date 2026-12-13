@@ -45,6 +45,16 @@ class PersonalMemoryTest {
         assertEquals("", PersonalMemory().promptContext())
     }
 
+    @Test fun promptContextLabelsSourceAndAgeWithoutCallingOldNotesCurrentFacts() {
+        val m = PersonalMemory()
+        m.add(Kind.PREFERENCE, "قهوة سادة", 1_000L, PersonalMemory.Source.USER)
+        m.add(Kind.TASK, "يحب المشي", 1_000L, PersonalMemory.Source.AGENT)
+        val c = m.promptContext(600, 3_601_000L)
+        assertTrue(c.contains("source: owner-confirmed; saved: 1 hours ago"))
+        assertTrue(c.contains("source: agent suggestion, unconfirmed; saved: 1 hours ago"))
+        assertTrue(c.contains("not proof of current facts"))
+    }
+
     @Test fun serializeLoadRoundTripRevalidates() {
         val m = PersonalMemory(); m.add(Kind.PREFERENCE, "قهوة سادة", 5L)
         val data = m.serialize() + "\n9\tTASK\t7\tmy password is x\n"
@@ -62,3 +72,4 @@ class PersonalMemoryTest {
         assertNull(MemoryCrypto.decrypt(k, t))
     }
 }
+
