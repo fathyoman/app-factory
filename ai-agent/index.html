@@ -2422,7 +2422,8 @@ function toggleAliveTg(){
 function exactState(){try{return (window.Android&&Android.exactAlarmState)?String(Android.exactAlarmState()):'na';}catch(e){return 'na';}}
 function exactAsk(){
   var st=exactState();
-  if(st!=='denied'){addMsg('bot',st==='granted'?'إذن المنبه الدقيق مسموح، فالمنبهات بتضرب في ميعادها.':'الجهاز ده مش محتاج إذن منبه دقيق.');return;}
+  if(st==='granted'){return;}
+  if(st!=='denied'){addMsg('bot','الجهاز ده مش محتاج إذن منبه دقيق.');return;}
   try{if(window.Android&&Android.exactAlarmAsk){Android.exactAlarmAsk();}}catch(e){}
   addMsg('bot','من شاشة «المنبهات والتذكيرات» اللي هتفتح، اختار نوفا واسمح. من غير الإذن ده المنبهات بتتأخر دقايق، وأنا مش هوعدك بميعاد مضمون.');
   setTimeout(exactPaint,1500);
@@ -2430,9 +2431,9 @@ function exactAsk(){
 function exactPaint(){
   var n=document.getElementById('exactNote');if(!n){return;}
   var st=exactState();
-  if(st==='granted'){n.textContent='مسموح: المنبهات بتضرب في ميعادها.';n.style.color='#86efac';}
-  else if(st==='denied'){n.textContent='مقفول: المنبهات والأذان ممكن تتأخر دقايق. دوس هنا واسمح من إعدادات النظام.';n.style.color='#fca5a5';}
-  else{n.textContent='الجهاز ده مش محتاج إذن منبه دقيق.';n.style.color='#94a3b8';}
+  if(st==='granted'){n.textContent='';n.style.display='none';return;}
+  if(st==='denied'){n.style.display='';n.textContent='مقفول: المنبهات والأذان ممكن تتأخر دقايق. دوس هنا واسمح من إعدادات النظام.';n.style.color='#fca5a5';}
+  else{n.style.display='';n.textContent='الجهاز ده مش محتاج إذن منبه دقيق.';n.style.color='#94a3b8';}
 }
 /* إعدادات النموذج اللي هو كتبها في صفحة نوفا بتوصل للطبقة الأصلية، عشان /agent في تليجرام
    و«مهمة على الموبايل» يستخدموا نفس السيرفر بدل ما يكتبه مرتين. */
