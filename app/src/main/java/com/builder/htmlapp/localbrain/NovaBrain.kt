@@ -586,7 +586,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          * deadline the page uses, so a slow answer that is still wanted is not thrown away, and far
          * below the minutes a wedged engine can sit there.
          */
-        const val JOB_STALE_MS = 120_000L
+        const val JOB_STALE_MS = 95_000L
 
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")

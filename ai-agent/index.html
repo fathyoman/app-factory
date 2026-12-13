@@ -914,7 +914,7 @@ try{offLoad();if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);
 function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&b&&b.setTier){try{b.setTier(t);}catch(e){}}brainRefresh();}
 /* How long the page waits for the phone before it stops waiting. Nothing is cancelled: the job keeps
    running there, and the next message is told the phone is busy. */
-var TEXTGEN_MS=60000,BRAIN_WALK_MS=8000;
+var TEXTGEN_MS=90000,BRAIN_WALK_MS=8000;
 /* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
    once, the page polls, and a job that never finishes stops being waited on instead of freezing the
    page. The answer comes back as data and is never parsed for a tool call. */
