@@ -35,13 +35,9 @@ object NovaContractGlue {
             outbox = OutboxProbe { id ->
                 try { com.builder.htmlapp.outbox.Outbox.get(app).get(id)?.state } catch (t: Throwable) { null }
             },
-            foreground = ForegroundProbe {
-                try {
-                    val pkg = com.builder.htmlapp.NovaAccessibilityService.lastPackage
-                    val at = com.builder.htmlapp.NovaAccessibilityService.lastPackageAt
-                    if (pkg.isNullOrEmpty() || at <= 0L) null else Foreground(pkg, at)
-                } catch (t: Throwable) { null }
-            },
+            /* The ring the service keeps: what came to the front, and when. The checker looks for
+               an entry, not a snapshot, so an app that was already in front cannot pass. */
+            foreground = ForegroundProbe { try { ForegroundLog.recent() } catch (t: Throwable) { emptyList() } },
             version = VersionProbe { versionCode(app) }
         )
         val tl = SqliteTimeline(app)

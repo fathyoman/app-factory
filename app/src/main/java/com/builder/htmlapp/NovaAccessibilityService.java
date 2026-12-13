@@ -41,19 +41,24 @@ public class NovaAccessibilityService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         instance = this;
+        /* A baseline, so the first change after this has something to be a change from. */
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && root.getPackageName() != null) {
+                com.builder.htmlapp.engine.contract.ForegroundLog.INSTANCE.record(
+                        root.getPackageName().toString(), System.currentTimeMillis());
+            }
+        } catch (Throwable ignored) { }
     }
 
-    /** آخر باكدج ظهر على الشاشة، وإمتى شفناه. الوقت جزء من الدليل: باكدج كان قدام قبل النداء
-     *  ما يثبتش إن النداء هو اللي فتحه. */
-    public static volatile String lastPackage = "";
-    public static volatile long lastPackageAt = 0L;
-
+    /* آخر باكدجات ظهرت على الشاشة، وإمتى. الباكدج اللي كان قدام قبل النداء ما يثبتش إن النداء
+       هو اللي فتحه، فالمتحقّق بيدوّر على «دخول» مش على «حالة». السجل في ForegroundLog. */
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
             if (event != null && event.getPackageName() != null) {
-                lastPackage = event.getPackageName().toString();
-                lastPackageAt = System.currentTimeMillis();
+                com.builder.htmlapp.engine.contract.ForegroundLog.INSTANCE.record(
+                        event.getPackageName().toString(), System.currentTimeMillis());
             }
         } catch (Throwable ignored) { }
     }

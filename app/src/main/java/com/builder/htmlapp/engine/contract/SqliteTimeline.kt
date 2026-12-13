@@ -56,10 +56,9 @@ class SqliteTimeline(ctx: Context) : Timeline {
                 v.put("at", event.at)
                 v.put("note", event.note.take(300))
                 helper.writableDatabase.insert("events", null, v)
-                /* Bounded, oldest first, the same discipline as ActionLog's 200. */
-                helper.writableDatabase.execSQL(
-                    "DELETE FROM events WHERE id <= (SELECT MAX(id) - $MAX_EVENTS FROM events)"
-                )
+                /* No row cap here. Only outcomes, promises and transitions reach this table (a read
+                   that answered itself never does), so its growth follows what the user asked for,
+                   not how much the app read. A cap here would quietly drop the record that matters. */
             } catch (t: Throwable) {
                 /* A timeline write must never break the turn that produced it. */
             }
@@ -112,6 +111,5 @@ class SqliteTimeline(ctx: Context) : Timeline {
     companion object {
         const val DB_NAME = "nova-timeline.db"
         const val DB_VERSION = 2
-        const val MAX_EVENTS = 2000
     }
 }

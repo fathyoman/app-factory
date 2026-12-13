@@ -19,7 +19,7 @@ data class Foreground(val pkg: String, val at: Long)
 fun interface OutboxProbe { fun rowState(id: Long): String? }        // pending | inflight | done | failed | unknown | null
 fun interface FileProbe { fun exists(path: String): Boolean }
 fun interface AlarmProbe { fun state(id: Int): String? }             // armed | fired | null
-fun interface ForegroundProbe { fun current(): Foreground? }
+fun interface ForegroundProbe { fun recent(): List<Foreground> }
 fun interface VersionProbe { fun versionCode(): Long }
 fun interface BuildProbe { fun status(runId: String): String? }      // success | failure | running | null
 fun interface JobProbe { fun state(jobId: String): String? }         // ok | failed | pending | null
@@ -62,15 +62,17 @@ class Checkers(
         }
         HandleKind.PACKAGE -> CheckerFn { h ->
             val want = restOf(h)
-            val seen = foreground?.current()
+            val ring = foreground?.recent() ?: emptyList()
             when {
-                seen == null -> Check.Unavailable("no foreground reading: the accessibility service is not connected")
+                ring.isEmpty() -> Check.Unavailable("no foreground reading: the accessibility service is not connected")
                 want.isEmpty() -> Check.Unavailable("the handle does not name a package")
-                /* Seen after this call started, and it is the app we asked for. A package that was
-                   already in front before the call started cannot prove this call opened it. */
-                seen.pkg == want && seen.at >= h.openedAt -> Check.Evidence("pkg:" + seen.pkg + "@" + seen.at)
-                seen.pkg == want -> Check.None
-                else -> Check.None
+                else -> {
+                    /* It has to be an entry, not a reading: the package coming to the front after
+                       this call started, from something else. A package that was already there, or
+                       the same package again, proves nothing about who opened it. */
+                    val entry = ForegroundLog.entryInto(ring, want, h.openedAt)
+                    if (entry != null) Check.Evidence("pkg:" + want + "@" + entry.at) else Check.None
+                }
             }
         }
         HandleKind.INSTALLER -> CheckerFn { h ->

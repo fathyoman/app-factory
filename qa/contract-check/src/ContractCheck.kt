@@ -185,7 +185,7 @@ fun main() {
     val ck = Checkers(
         outbox = OutboxProbe { id -> if (id == 1L) "done" else if (id == 2L) "failed" else if (id == 3L) "unknown" else null },
         alarm = AlarmProbe { id -> if (id == 5) "fired" else if (id == 6) "armed" else null },
-        foreground = ForegroundProbe { Foreground("com.whatsapp", 5_000L) },
+        foreground = ForegroundProbe { listOf(Foreground("com.builder.htmlapp", 1_000L), Foreground("com.whatsapp", 5_000L)) },
         version = VersionProbe { 1209L },
         job = JobProbe { id -> if (id == "9") "ok" else "pending" },
         agent = AgentProbe { id -> if (id == "4") "inconclusive" else null },
@@ -205,14 +205,40 @@ fun main() {
     ok("checker: an armed reminder is not yet evidence", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:6")) is Check.None)
     ok("checker: a missing alarm is unavailable", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:77")) is Check.Unavailable)
     val seenAfter = ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp", openedAt = 4_000L))
-    ok("checker: the package being foreground is evidence", seenAfter is Check.Evidence)
+    ok("checker: an entry into the package after the call is evidence", seenAfter is Check.Evidence)
     ok("checker: the foreground evidence carries the package and the time",
         seenAfter is Check.Evidence && seenAfter.ref == "pkg:com.whatsapp@5000",
         (seenAfter as? Check.Evidence)?.ref ?: "")
-    ok("checker: the same reading before the call started is not evidence",
+    ok("checker: the same entry before the call started is not evidence",
         ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp", openedAt = 6_000L)) is Check.None)
     ok("checker: another package is not evidence",
         ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.other")) is Check.None)
+
+    /* The entry rule on its own, without a checker around it. */
+    val ring = listOf(Foreground("com.builder.htmlapp", 1_000L), Foreground("com.whatsapp", 5_000L))
+    ok("entry: a change into the package after the call is an entry",
+        ForegroundLog.entryInto(ring, "com.whatsapp", 4_000L)?.at == 5_000L)
+    ok("entry: the same package twice is not an entry",
+        ForegroundLog.entryInto(listOf(Foreground("com.whatsapp", 1_000L), Foreground("com.whatsapp", 5_000L)),
+            "com.whatsapp", 4_000L) == null)
+    ok("entry: a package already in front before the call is not an entry",
+        ForegroundLog.entryInto(ring, "com.whatsapp", 6_000L) == null)
+    ok("entry: an empty ring proves nothing", ForegroundLog.entryInto(emptyList(), "com.whatsapp", 0L) == null)
+    ok("entry: the newest run of the package is the one that counts",
+        ForegroundLog.entryInto(listOf(Foreground("com.whatsapp", 100L), Foreground("com.builder.htmlapp", 200L),
+            Foreground("com.whatsapp", 300L)), "com.whatsapp", 250L)?.at == 300L)
+
+    ForegroundLog.clear()
+    ForegroundLog.record("com.a", 10L)
+    ForegroundLog.record("com.a", 20L)
+    ok("log: repeats of the package in front do not add entries", ForegroundLog.recent().size == 1,
+        ForegroundLog.recent().toString())
+    ok("log: the entry keeps the time it first came to the front", ForegroundLog.recent()[0].at == 10L)
+    for (i in 1..12) ForegroundLog.record("com.p" + i, 100L + i)
+    ok("log: the ring keeps the newest and drops the oldest", ForegroundLog.recent().size == 8,
+        ForegroundLog.recent().size.toString())
+    ok("log: the newest reading is last", ForegroundLog.recent().last().pkg == "com.p12")
+    ForegroundLog.clear()
     ok("checker: a bumped versionCode is evidence",
         ck.forKind(HandleKind.INSTALLER)!!.check(oh("installer:new")) is Check.None) // equal version is not a bump
     ok("checker: an old versionCode is not evidence",
@@ -224,7 +250,7 @@ fun main() {
         ck.forKind(HandleKind.SCREEN)!!.check(oh("screen:1")) is Check.Unavailable)
 
     val noForeground = Checkers()
-    ok("checker: no foreground reading at all is unavailable",
+    ok("checker: no foreground probe at all is unavailable",
         noForeground.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp")) is Check.Unavailable)
 
     // ---- the joint v1 core ----

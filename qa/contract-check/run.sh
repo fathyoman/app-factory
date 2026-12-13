@@ -18,6 +18,7 @@ $KOTLINC -nowarn -jvm-target 1.8 -d "$OUT" \
   "$ROOT/app/src/main/java/com/builder/htmlapp/engine/contract/Timeline.kt" \
   "$ROOT/app/src/main/java/com/builder/htmlapp/engine/contract/ResultVerifier.kt" \
   "$ROOT/app/src/main/java/com/builder/htmlapp/engine/contract/Checkers.kt" \
+  "$ROOT/app/src/main/java/com/builder/htmlapp/engine/contract/ForegroundLog.kt" \
   "$ROOT/qa/contract-check/src/ContractCheck.kt" || { echo "FAIL: kotlinc rejected the tree"; exit 1; }
 
 $JAVA -cp "$OUT:${KOTLIN_RUNTIME:-}" ContractCheckKt
