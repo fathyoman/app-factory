@@ -17,7 +17,8 @@ import java.io.File
  */
 class GgufEngine(
     private val pin: GgufPin,
-    private val nCtx: Int = N_CTX,
+    /** 0 means "decide from the tier and the memory this phone has"; a positive value is honoured. */
+    private val nCtx: Int = 0,
     private val threads: Int = defaultThreads(),
     private val create: (File, Int, Int, (File) -> Boolean) -> LlamaEngine = { file, ctx, th, verify ->
         JniLlamaEngine(file, ctx, th, verify)
@@ -58,7 +59,23 @@ class GgufEngine(
         /** The reply budget of the last attempt, which is the one that has to fit in what is left. */
         const val TRIM_BUDGET = 256
 
+        /** The smallest reply budget worth asking for when a prompt does not fit. */
+        const val MIN_BUDGET = 64
+
+        /** Room kept free in the context for the template and the reply's own markers. */
+        const val BUDGET_MARGIN = 128
+
         const val TAG = "NOVA_GEN"
+
+        /**
+         * The context to open with. The light tier gets everything this phone allows, because its
+         * weights are small and the context is what decides whether an ordinary question fits next to
+         * its reply budget; the bigger tiers start small and grow only when a question needs it.
+         */
+        fun initialCtxFor(pin: GgufPin, ceiling: Int): Int {
+            val want = if (pin.tier == BrainPins.TIER_SMALL) MAX_CTX else N_CTX
+            return want.coerceIn(N_CTX, maxOf(N_CTX, ceiling))
+        }
 
         /**
          * How many cores the model gets: two fewer than the phone has, never more than six.
@@ -77,6 +94,12 @@ class GgufEngine(
 
     @Volatile private var engine: LlamaEngine? = null
     @Volatile private var maxTokens: Int = DEFAULT_MAX_TOKENS
+    /**
+     * The reply budget that last fitted this context. The first question may have to climb down from
+     * the configured budget; every question after it starts where the last one succeeded, instead of
+     * paying for the same discovery again.
+     */
+    @Volatile private var acceptedBudget: Int = 0
     @Volatile var backendInUse: String = "none"
         private set
 
@@ -91,7 +114,7 @@ class GgufEngine(
         private set
 
     /** The context size the engine is actually open with, which attempt 3 may have raised. */
-    @Volatile var nCtxNow: Int = nCtx
+    @Volatile var nCtxNow: Int = if (nCtx > 0) nCtx else N_CTX
         private set
 
     private val modelPathRef = java.util.concurrent.atomic.AtomicReference<String>("")
@@ -153,6 +176,21 @@ class GgufEngine(
     @Volatile var lastRepeatRetried: Boolean = false
         private set
 
+    /**
+     * The reply budget that fits beside this prompt in the context that is open right now.
+     *
+     * The shim refuses the whole call when the prompt plus the reply budget does not fit the context,
+     * and it refuses before a single token is decoded, so asking for a fixed 1280 next to a books
+     * prompt was never going to work. This is the number that does: what is left of the context after
+     * the prompt, with a margin, and never more than was asked for. The estimate counts two characters
+     * per token, which over-counts Arabic, so the clamp errs towards a smaller reply instead of a
+     * refused call.
+     */
+    fun budgetFor(promptText: String, want: Int): Int {
+        val room = nCtxNow - PromptTrim.estimateTokens(promptText.length) - BUDGET_MARGIN
+        return minOf(want, room).coerceAtLeast(MIN_BUDGET)
+    }
+
     /** The largest context this phone can hold right now, from the memory it reports. */
     fun ceiling(): Int = ContextBudget.ceiling(freeRamBytes())
 
@@ -174,7 +212,10 @@ class GgufEngine(
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, 1024)
         modelPathRef.set(modelPath)
         val file = File(modelPath)
-        val e = create(file, nCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        val startCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
+        nCtxNow = startCtx
+        log("opening with context " + startCtx + " (ceiling " + ceiling() + ", tier " + pin.tier + ")")
+        val e = create(file, startCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
         if (!e.isAvailable()) {
             backendInUse = "none"
             val why = com.builder.htmlapp.engine.NativeLoad.lastError
@@ -198,7 +239,8 @@ class GgufEngine(
             throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
         if (engine == null) throw IllegalStateException("engine not loaded")
         val built = Qwen3Prompt.build(system, prompt)
-        val want = params.maxTokensOr(maxTokens)
+        val configured = params.maxTokensOr(maxTokens)
+        val want = if (acceptedBudget in 1 until configured) acceptedBudget else configured
         val failures = ArrayList<String>()
         /* Counted as they happen: the last attempt also writes the trim line, so the list alone cannot
            say whether every attempt came back empty. */
@@ -208,7 +250,7 @@ class GgufEngine(
 
         /* Attempt 1: the whole question, as it is. Nothing is cut here. */
         try {
-            val text = runOnce(built, prompt, want, params)
+            val text = runOnce(built, prompt, budgetFor(built, want), params)
             lastStep = GenStep.AS_IS
             lastAttemptLog = failures
             if (text.isNotEmpty()) onChunk(text)
@@ -218,25 +260,19 @@ class GgufEngine(
         /* Attempt 2: the context grows until the whole question fits, so nothing is lost. */
         checkWanted()
         try {
-            val wanted = wantedCtxFor(built, want)
-            val ceil = ceiling()
-            val need = minOf(wanted, ceil)
-            if (wanted > ceil) {
-                /* Written down, not attempted: opening a context this phone cannot hold is how the
-                   process gets killed instead of answering slowly. */
+            /* The estimate of how much context a question needs was wrong often enough to be worth
+               dropping as a gate: the native refusal is the fact, and the answer to it is the largest
+               context this phone allows. Reopening at the same size, which the estimate could cause,
+               bought nothing. */
+            val ceil = minOf(ceiling(), MAX_CTX)
+            if (nCtxNow >= ceil) {
                 throw IllegalStateException(
-                    "this question needs " + wanted + " of context and this phone allows " + ceil +
-                        " (" + ContextBudget.label(freeRamBytes()) + "), so the context was not raised"
+                    "the context is already at the largest this phone allows (" + nCtxNow +
+                        ", " + ContextBudget.label(freeRamBytes()) + "), so a bigger one cannot help"
                 )
             }
-            if (need <= nCtxNow) {
-                throw IllegalStateException(
-                    "this question needs " + need + " of context and the engine is already at " + nCtxNow +
-                        ", so a bigger context cannot help it"
-                )
-            }
-            reopenAt(need)
-            val text = runOnce(built, prompt, want, params)
+            reopenAt(ceil)
+            val text = runOnce(built, prompt, budgetFor(built, want), params)
             lastStep = GenStep.BIGGER_CONTEXT
             lastAttemptLog = failures
             log("attempt 2 (bigger context " + nCtxNow + ") answered")
@@ -247,7 +283,7 @@ class GgufEngine(
         /* Attempt 3: the only attempt that loses anything, and it says exactly what it lost. */
         checkWanted()
         try {
-            val budget = minOf(want, TRIM_BUDGET)
+            val budget = minOf(budgetFor(built, want), TRIM_BUDGET)
             val fit = PromptTrim.fit(built, nCtxNow, budget)
             lastTrimmedChars = fit.droppedChars
             failures.add(fit.line())
@@ -299,6 +335,7 @@ class GgufEngine(
             }
             val text = Qwen3Prompt.clean(raw)
             if (text.isEmpty()) throw EmptyReply()
+            acceptedBudget = tokens
             val verdict = RepeatGuard.inspect(question, text)
             if (!verdict.repeated) { lastRepeat = verdict; return text }
             log("repetition caught at " + verdict.stage.label + ": " + verdict.detail)
@@ -441,8 +478,15 @@ object Qwen3Prompt {
  * time, and the count of what went is returned so the log and the screen can state it.
  */
 object PromptTrim {
-    /** Three characters per token, the ratio the rest of the app measures with. */
-    const val CHARS_PER_TOKEN = 3
+    /**
+     * Two characters per token: the ratio used to decide how much of a question fits.
+     *
+     * The rest of the app measures with three, which is right for English and wrong for Arabic, where
+     * a letter with its marks costs more tokens. Guessing low keeps a question that is too long for
+     * the context from being trimmed to a size that is still too long, which is exactly how three
+     * attempts used to fail one after another.
+     */
+    const val CHARS_PER_TOKEN = 2
 
     /** Room kept free in the context for the template and the reply's own markers. */
     const val CONTEXT_MARGIN = 128
