@@ -46,7 +46,7 @@ const tests = {
     const src = PAGE;
     if (src.indexOf('if(kind!==\\'read\\'&&TASKLEDGER[_lk])') < 0) return fail('runTool does not check the ledger before running');
     if (src.indexOf('TASKLEDGER[_lk]=true;') < 0) return fail('runTool does not record the action after it runs');
-    if (!/async function send\\(\\)\\{\\s*\\n\\s*try\\{\\s*\\n\\s*taskReset\\(\\);/.test(src)) return fail('send() does not reset the ledger');
+    if (!/async function send\\((?:source)?\\)\\{\\s*\\n\\s*try\\{\\s*\\n\\s*taskReset\\(\\);/.test(src)) return fail('send() does not reset the ledger');
     pass('the ledger is checked before a write, set after it, and reset per message');`,
 };
 

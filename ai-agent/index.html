@@ -440,13 +440,13 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <button id="modeChip" onclick="cycleMode()"></button>
 <div id="inputRow">
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
-<input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send()">
+<input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send('typed')">
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
 <button id="camBtn" onclick="openCamera()" aria-label="camBtn"></button>
 <button id="studyBtn" onclick="toggleStudy()" aria-label="studyBtn"></button>
 <button id="micBtn" onclick="toggleMic()" aria-label="micBtn"></button>
-<button id="sendBtn" onclick="send()">&#10148;</button>
+<button id="sendBtn" onclick="send('typed')">&#10148;</button>
 </div>
 <div id="live">
 <div class="top"><button class="rb" id="liveSet" aria-label="settings"></button><button class="rb" id="liveTr" aria-label="chat"></button></div>
@@ -456,6 +456,10 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
+<script src="nova-core/log.js"></script>
+<script src="nova-core/intent-engine.js"></script>
+<script src="nova-core/context-engine.js"></script>
+<script src="nova-core/core.js"></script>
 <script>
 var DG_MAX=1400;
 var DG={buf:[]};
@@ -675,6 +679,7 @@ async function chatNew(){
 }
 async function chatSwitch(id){
   if(busy){return;}
+  nvCoreCtx=null;
   CUR=id;await DB.setMeta('curChat',id);
   closeDrawer();await loadRecent();chat.scrollTop=chat.scrollHeight;
 }
@@ -916,7 +921,7 @@ async function updateStats(){
 }
 async function clearChat(){
   await DB.clearAll();await DB.setMeta('summary','');await DB.setMeta('sumCount',0);
-  HIST=[];summary='';sumCount=0;chat.innerHTML='';
+  HIST=[];summary='';sumCount=0;chat.innerHTML='';nvCoreCtx=null;
   addMsg('bot','الذاكرة اتمسحت كلها. ابدأ من جديد.');
 }
 async function backupChat(){
@@ -3598,7 +3603,22 @@ function humanErr(s){
   if(/failed to fetch|network|offline|انتهت/i.test(s)){return 'مفيش اتصال بالنت دلوقتي. تأكد من الإنترنت وجرب تاني.';}
   var cm=s.match(/\b([45]\d\d)\b/);return 'حصلت مشكلة في الرد'+(cm?' (كود '+cm[1]+')':'')+'. '+(cm&&/^(404|503|500)$/.test(cm[1])?'موديل Gemini مش متاح دلوقتي، جربت البدائل وكلها مشغولة. ':'')+'جرب تاني بعد شوية، أو غيّر المزود من ⚙️.';
 }
-async function send(){
+var nvCoreCtx=null;
+/* Typed-only preflight. When the request is missing a parameter, or two routes fit equally well,
+   ask one question before anything runs. It plans and asks only: no tool dispatch, no model call,
+   no permission decision. A complete request returns null and falls through to the unchanged path. */
+function corePreflight(source,voiceReplies,live,text,hasAttach){
+  if(source!=='typed'||voiceReplies||live||hasAttach||!text){return null;}
+  if(!window.NovaCore||!window.NovaContext){return null;}
+  try{
+    if(!nvCoreCtx){nvCoreCtx=NovaContext.create();}
+    var r=NovaCore.planTurn({text:text,profile:null,context:nvCoreCtx});
+    if(!r||r.ok!==true||r.decision!=='clarify'){return null;}
+    if(!/^(?:missing_|invalid_time$|duplicate_value$|ambiguous_intent$)/.test(String(r.reason||''))){return null;}
+    return r.question?r:null;
+  }catch(e){return null;}
+}
+async function send(source){
   try{
     taskReset();
     thinkReset();
@@ -3618,6 +3638,15 @@ async function send(){
     }
   }catch(e){}
   if(busy||!ready){return;}
+  var _pt=source==='typed'?String(_t||''):'';
+  var _pre=corePreflight(source,voiceOn,liveOn,_pt,!!pendingAttach);
+  if(_pre){
+    var _pin=document.getElementById('input');if(_pin){_pin.value='';}
+    addMsg('me',_pt);
+    addMsg('bot',_pre.question);
+    try{await DB.add('user',_pt);HIST.push({role:'user',text:_pt,ts:Date.now()});await DB.add('model',_pre.question);HIST.push({role:'model',text:_pre.question,ts:Date.now()});}catch(e){}
+    return;
+  }
   var order=buildOrder();
   if(!order.length){
     /* No provider usable. Online, that sends him to settings. Offline it is the normal case. */
