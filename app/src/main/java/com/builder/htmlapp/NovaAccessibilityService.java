@@ -43,14 +43,17 @@ public class NovaAccessibilityService extends AccessibilityService {
         instance = this;
     }
 
-    /** آخر باكدج ظهر على الشاشة. بيتقرا من المتحقّق عشان يعرف التطبيق اتفتح فعلا ولا لأ. */
+    /** آخر باكدج ظهر على الشاشة، وإمتى شفناه. الوقت جزء من الدليل: باكدج كان قدام قبل النداء
+     *  ما يثبتش إن النداء هو اللي فتحه. */
     public static volatile String lastPackage = "";
+    public static volatile long lastPackageAt = 0L;
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
             if (event != null && event.getPackageName() != null) {
                 lastPackage = event.getPackageName().toString();
+                lastPackageAt = System.currentTimeMillis();
             }
         } catch (Throwable ignored) { }
     }

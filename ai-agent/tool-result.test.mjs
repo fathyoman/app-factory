@@ -192,3 +192,32 @@ test('with the flag off the page records nothing', () => {
   globalThis.localStorage = { getItem: (k) => (k === 'aiContract' ? '1' : null), setItem: () => {} };
   assert.ok(NV.result('open_app', {}, 'اتفتح'));
 });
+
+/* The joint v1 core. The other side will read these six fields and nothing else, so the page has to
+ * carry them on every result, and the version has to be the agreed one. */
+test('v1: a dispatched open_app carries the six agreed fields', () => {
+  const r = NV.result('open_app', { package_name: 'com.whatsapp' }, 'اتفتح واتساب (com.whatsapp)');
+  assert.equal(r.v, 4);
+  assert.ok(r.call_id && r.tool === 'open_app');
+  assert.equal(r.state, 'dispatched');
+  assert.equal(typeof r.effect.summary, 'string');
+  assert.equal(r.verification.verdict, 'unverifiable');
+  assert.equal(r.verification.checked_by, 'bridge');
+  assert.equal(r.pending.handle, 'pkg:com.whatsapp', 'the promise names the app it asked for');
+  assert.equal(r.evidence.ref, 'pkg:com.whatsapp', 'the handoff evidence names it too');
+  assert.equal(r.pending.deadline_owner, 'verifier', 'the deadline belongs to the verifier');
+});
+
+test('v1: an open_app with no readable package is unknown, not dispatched', () => {
+  const r = NV.result('open_app', {}, 'اتفتح التطبيق');
+  assert.equal(r.state, 'unknown');
+  assert.equal(r.pending, null);
+});
+
+test('v1: every state the page can emit is one of the eleven names', () => {
+  const known = ['succeeded', 'dispatched', 'drafted', 'unknown', 'failed', 'refused',
+    'needs_permission', 'needs_confirmation', 'timeout', 'cancelled', 'unavailable'];
+  for (const name of Object.values(NV.STATE)) assert.ok(known.includes(name), name);
+  const core = ['succeeded', 'dispatched', 'drafted', 'unknown', 'failed', 'refused', 'needs_confirmation'];
+  for (const name of core) assert.ok(Object.values(NV.STATE).includes(name), 'page can say ' + name);
+});

@@ -18,7 +18,7 @@
 (function () {
   'use strict';
 
-  var V = 3;
+  var V = 4;
 
   /* state letters: S succeeded, D dispatched, R drafted, F failed, P needs_permission,
      C needs_confirmation, X refused, U unavailable, T timeout, K cancelled, N unknown */
