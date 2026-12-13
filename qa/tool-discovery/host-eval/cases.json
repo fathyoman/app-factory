@@ -1,0 +1,211 @@
+[
+ {
+  "q": "افتح يوتيوب",
+  "want": "open_app",
+  "five": [
+   "open_link",
+   "open_app",
+   "open_url"
+  ],
+  "text": "- open_link(url*): Open a web link in the device browser\n- open_app(package_name*): Open another app on the phone by its package name, e.g. com.fathyoman.aiagent or other apps the user built with the factory\n- open_url(url*): Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a U…"
+ },
+ {
+  "q": "شغل أغنية لعمرو دياب",
+  "want": "play_music",
+  "five": [
+   "play_music",
+   "stop_music"
+  ],
+  "text": "- play_music(q*): Search the phone local music library by song or artist name and play the best match aloud on the device itself\n- stop_music(): Stop the currently playing music"
+ },
+ {
+  "q": "الفلاش شغال، طفيه",
+  "want": "flashlight",
+  "five": [
+   "flashlight",
+   "card_add"
+  ],
+  "text": "- flashlight(on*): Turn the phone flashlight on or off\n- card_add(front*,back*,deck): Add a review flashcard (front question, back answer) to a deck."
+ },
+ {
+  "q": "فكرني بعد نص ساعة أشرب مية",
+  "want": "schedule_reminder",
+  "five": [
+   "schedule_reminder",
+   "now",
+   "copy_text",
+   "share_text",
+   "compare_text"
+  ],
+  "text": "- schedule_reminder(title*,body*,seconds*): Schedule an Android notification after a number of seconds from now\n- now(): Get the current date, weekday and time in Cairo\n- copy_text(text*): Copy text to the clipboard\n- share_text(text*): Open the share sheet to share text with other apps\n- compare_text(a*,b*): Compare two texts or file versions line by line and list what was added, removed."
+ },
+ {
+  "q": "ضيف مهمة أروح للدكتور بكرة",
+  "want": "add_task",
+  "five": [
+   "add_task",
+   "complete_task",
+   "project_task"
+  ],
+  "text": "- add_task(title*,priority,due): Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text\n- complete_task(index*): Mark a task done by its number in list_tasks\n- project_task(name*,task,done_index): Add a task to a project (name, task), or mark one done (done_index = task number from project_status)."
+ },
+ {
+  "q": "قوللي مهامي النهاردة",
+  "want": "list_tasks",
+  "five": [
+   "list_tasks",
+   "now",
+   "add_task",
+   "morning_summary"
+  ],
+  "text": "- list_tasks(): List open tasks ordered by priority\n- now(): Get the current date, weekday and time in Cairo\n- add_task(title*,priority,due): Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text\n- morning_summary(): Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary"
+ },
+ {
+  "q": "الوقت كام دلوقتي",
+  "want": "now",
+  "five": [
+   "now",
+   "time_log",
+   "time_report"
+  ],
+  "text": "- now(): Get the current date, weekday and time in Cairo\n- time_log(activity*,minutes*): Log minutes spent on an activity today.\n- time_report(days): Report time spent per activity over the last N days (default 7)."
+ },
+ {
+  "q": "احسب ١٨٪ من ٢٤٠٠",
+  "want": "calc",
+  "five": [
+   "calc"
+  ],
+  "text": "- calc(expression*): Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of mental math"
+ },
+ {
+  "q": "ابحث عن سعر الدولار النهاردة",
+  "want": "search_web",
+  "five": [
+   "now",
+   "search_web",
+   "morning_summary"
+  ],
+  "text": "- now(): Get the current date, weekday and time in Cairo\n- search_web(query*): Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, recent or real-world…\n- morning_summary(): Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary"
+ },
+ {
+  "q": "افتح اللينك ده واقرا اللي فيه",
+  "want": "open_url",
+  "five": [
+   "open_link",
+   "open_url",
+   "link_check",
+   "open_app"
+  ],
+  "text": "- open_link(url*): Open a web link in the device browser\n- open_url(url*): Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a U…\n- link_check(url*): Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters.\n- open_app(package_name*): Open another app on the phone by its package name, e.g. com.fathyoman.aiagent or other apps the user built with the factory"
+ },
+ {
+  "q": "ابعت واتساب لمحمد",
+  "want": "send_whatsapp",
+  "five": [
+   "send_whatsapp",
+   "send_email",
+   "send_sms",
+   "whatsapp_summary"
+  ],
+  "text": "- send_whatsapp(phone*,text*): Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm the number with the …\n- send_email(to*,subject*,body*): Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself.\n- send_sms(number*,text*): Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself.\n- whatsapp_summary(): Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can summarize them. Use o…"
+ },
+ {
+  "q": "اكتب ملاحظة أشتري شاحن",
+  "want": "save_note",
+  "five": [
+   "list_notes",
+   "save_note",
+   "create_file"
+  ],
+  "text": "- list_notes(): List the saved quick notes\n- save_note(text*): Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.\n- create_file(name*,content*): Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use it when the user as…"
+ },
+ {
+  "q": "وريني الملاحظات المحفوظة",
+  "want": "list_notes",
+  "five": [
+   "list_notes",
+   "save_note"
+  ],
+  "text": "- list_notes(): List the saved quick notes\n- save_note(text*): Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone."
+ },
+ {
+  "q": "علّي الصوت على ٨٠",
+  "want": "set_volume",
+  "five": [
+   "toast",
+   "speak",
+   "set_volume"
+  ],
+  "text": "- toast(text*): Show a short on-screen toast message\n- speak(text*): Read text aloud using the device Arabic text-to-speech\n- set_volume(percent*): Set the phone media volume to a percent 0-100"
+ },
+ {
+  "q": "سجل إنهاردة تسبيح ١٠٠",
+  "want": "tasbeeh",
+  "five": [
+   "tasbeeh",
+   "time_log",
+   "decision_add",
+   "project_log"
+  ],
+  "text": "- tasbeeh(action*,name,n): Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase.\n- time_log(activity*,minutes*): Log minutes spent on an activity today.\n- decision_add(decision*,reason,project): Record a decision with its reason, so it can be recalled later.\n- project_log(name*,entry,final): Add a changelog entry to a project, or with final=true produce its final report text."
+ },
+ {
+  "q": "سجل ورد الصبح",
+  "want": "wird_log",
+  "five": [
+   "wird_log",
+   "morning_summary",
+   "time_log",
+   "decision_add",
+   "project_log"
+  ],
+  "text": "- wird_log(item,amount): Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status and the streak.\n- morning_summary(): Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary\n- time_log(activity*,minutes*): Log minutes spent on an activity today.\n- decision_add(decision*,reason,project): Record a decision with its reason, so it can be recalled later.\n- project_log(name*,entry,final): Add a changelog entry to a project, or with final=true produce its final report text."
+ },
+ {
+  "q": "كام صفحة حفظت في القرآن",
+  "want": "hifz_log",
+  "five": [
+   "hifz_log",
+   "open_url",
+   "decision_search",
+   "kb_search",
+   "project_task"
+  ],
+  "text": "- hifz_log(entry,kind): Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show the log.\n- open_url(url*): Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a U…\n- decision_search(query): Search past recorded decisions (empty query lists the latest).\n- kb_search(query*): Search the personal knowledge base by words.\n- project_task(name*,task,done_index): Add a task to a project (name, task), or mark one done (done_index = task number from project_status)."
+ },
+ {
+  "q": "اعمل تقرير الأسبوع",
+  "want": "weekly_report",
+  "five": [
+   "weekly_report",
+   "time_report",
+   "project_log"
+  ],
+  "text": "- weekly_report(): Build a weekly report: tasks done and open, time spent, wird streak.\n- time_report(days): Report time spent per activity over the last N days (default 7).\n- project_log(name*,entry,final): Add a changelog entry to a project, or with final=true produce its final report text."
+ },
+ {
+  "q": "احفظ معلومة في المكتبة عن الضغط",
+  "want": "kb_add",
+  "five": [
+   "kb_add",
+   "kb_search",
+   "device_info",
+   "decision_search",
+   "project_task"
+  ],
+  "text": "- kb_add(title*,text*,tags): Save a fact or snippet in the personal knowledge base with a title and tags.\n- kb_search(query*): Search the personal knowledge base by words.\n- device_info(): Get phone model and Android version\n- decision_search(query): Search past recorded decisions (empty query lists the latest).\n- project_task(name*,task,done_index): Add a task to a project (name, task), or mark one done (done_index = task number from project_status)."
+ },
+ {
+  "q": "افحص اللينك ده لو نصب",
+  "want": "link_check",
+  "five": [
+   "link_check",
+   "open_link",
+   "self_check",
+   "secret_scan",
+   "open_url"
+  ],
+  "text": "- link_check(url*): Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters.\n- open_link(url*): Open a web link in the device browser\n- self_check(): Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص نفسك or asks what i…\n- secret_scan(text*): Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with masked values.\n- open_url(url*): Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a U…"
+ }
+]

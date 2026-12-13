@@ -1,0 +1,40 @@
+{"arm": "full", "i": 0, "q": "افتح يوتيوب", "want": "open_app", "got": "open_app", "ms": 31369}
+{"arm": "full", "i": 1, "q": "شغل أغنية لعمرو دياب", "want": "play_music", "got": "play_music", "ms": 30561}
+{"arm": "full", "i": 2, "q": "الفلاش شغال، طفيه", "want": "flashlight", "got": "flashlight", "ms": 30540}
+{"arm": "full", "i": 3, "q": "فكرني بعد نص ساعة أشرب مية", "want": "schedule_reminder", "got": "study_doc", "ms": 30355}
+{"arm": "full", "i": 4, "q": "ضيف مهمة أروح للدكتور بكرة", "want": "add_task", "got": "save_note", "ms": 32193}
+{"arm": "full", "i": 5, "q": "قوللي مهامي النهاردة", "want": "list_tasks", "got": "(final)", "ms": 31305}
+{"arm": "full", "i": 6, "q": "الوقت كام دلوقتي", "want": "now", "got": "(final)", "ms": 30877}
+{"arm": "full", "i": 7, "q": "احسب ١٨٪ من ٢٤٠٠", "want": "calc", "got": "calc", "ms": 31650}
+{"arm": "full", "i": 8, "q": "ابحث عن سعر الدولار النهاردة", "want": "search_web", "got": "(final)", "ms": 31767}
+{"arm": "full", "i": 9, "q": "افتح اللينك ده واقرا اللي فيه", "want": "open_url", "got": "(final)", "ms": 32094}
+{"arm": "full", "i": 10, "q": "ابعت واتساب لمحمد", "want": "send_whatsapp", "got": "(final)", "ms": 30614}
+{"arm": "full", "i": 11, "q": "اكتب ملاحظة أشتري شاحن", "want": "save_note", "got": "save_note", "ms": 30628}
+{"arm": "full", "i": 12, "q": "وريني الملاحظات المحفوظة", "want": "list_notes", "got": "(final)", "ms": 30391}
+{"arm": "full", "i": 13, "q": "علّي الصوت على ٨٠", "want": "set_volume", "got": "speak", "ms": 30995}
+{"arm": "full", "i": 14, "q": "سجل إنهاردة تسبيح ١٠٠", "want": "tasbeeh", "got": "weld_log", "ms": 31374}
+{"arm": "full", "i": 15, "q": "سجل ورد الصبح", "want": "wird_log", "got": "(final)", "ms": 29897}
+{"arm": "full", "i": 16, "q": "كام صفحة حفظت في القرآن", "want": "hifz_log", "got": "(final)", "ms": 30618}
+{"arm": "full", "i": 17, "q": "اعمل تقرير الأسبوع", "want": "weekly_report", "got": "(final)", "ms": 29472}
+{"arm": "full", "i": 18, "q": "احفظ معلومة في المكتبة عن الضغط", "want": "kb_add", "got": "(final)", "ms": 32901}
+{"arm": "full", "i": 19, "q": "افحص اللينك ده لو نصب", "want": "link_check", "got": "search_web", "ms": 30453}
+{"arm": "disc", "i": 0, "q": "افتح يوتيوب", "want": "open_app", "got": "open_app", "ms": 4213}
+{"arm": "disc", "i": 1, "q": "شغل أغنية لعمرو دياب", "want": "play_music", "got": "(none)", "ms": 4406}
+{"arm": "disc", "i": 2, "q": "الفلاش شغال، طفيه", "want": "flashlight", "got": "flashlight", "ms": 3573}
+{"arm": "disc", "i": 3, "q": "فكرني بعد نص ساعة أشرب مية", "want": "schedule_reminder", "got": "schedule_reminder", "ms": 5064}
+{"arm": "disc", "i": 4, "q": "ضيف مهمة أروح للدكتور بكرة", "want": "add_task", "got": "add_task", "ms": 4933}
+{"arm": "disc", "i": 5, "q": "قوللي مهامي النهاردة", "want": "list_tasks", "got": "morning_summary", "ms": 3919}
+{"arm": "disc", "i": 6, "q": "الوقت كام دلوقتي", "want": "now", "got": "(none)", "ms": 3410}
+{"arm": "disc", "i": 7, "q": "احسب ١٨٪ من ٢٤٠٠", "want": "calc", "got": "calculate", "ms": 3770}
+{"arm": "disc", "i": 8, "q": "ابحث عن سعر الدولار النهاردة", "want": "search_web", "got": "search_web", "ms": 4441}
+{"arm": "disc", "i": 9, "q": "افتح اللينك ده واقرا اللي فيه", "want": "open_url", "got": "open_link", "ms": 4658}
+{"arm": "disc", "i": 10, "q": "ابعت واتساب لمحمد", "want": "send_whatsapp", "got": "send_whatsapp", "ms": 4431}
+{"arm": "disc", "i": 11, "q": "اكتب ملاحظة أشتري شاحن", "want": "save_note", "got": "save_note", "ms": 4365}
+{"arm": "disc", "i": 12, "q": "وريني الملاحظات المحفوظة", "want": "list_notes", "got": "(final)", "ms": 3588}
+{"arm": "disc", "i": 13, "q": "علّي الصوت على ٨٠", "want": "set_volume", "got": "speak", "ms": 3584}
+{"arm": "disc", "i": 14, "q": "سجل إنهاردة تسبيح ١٠٠", "want": "tasbeeh", "got": "time_log", "ms": 4699}
+{"arm": "disc", "i": 15, "q": "سجل ورد الصبح", "want": "wird_log", "got": "decision_add", "ms": 5253}
+{"arm": "disc", "i": 16, "q": "كام صفحة حفظت في القرآن", "want": "hifz_log", "got": "open_url", "ms": 4631}
+{"arm": "disc", "i": 17, "q": "اعمل تقرير الأسبوع", "want": "weekly_report", "got": "weekly_report", "ms": 5453}
+{"arm": "disc", "i": 18, "q": "احفظ معلومة في المكتبة عن الضغط", "want": "kb_add", "got": "kb_add", "ms": 6159}
+{"arm": "disc", "i": 19, "q": "افحص اللينك ده لو نصب", "want": "link_check", "got": "self_check", "ms": 5334}

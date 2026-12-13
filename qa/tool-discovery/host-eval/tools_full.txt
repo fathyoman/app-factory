@@ -1,0 +1,67 @@
+- self_check(): Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص نفسك or asks what is broken or missing in Nova.
+- save_skill(name,instructions): Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a skill, or after a successful multi-step task if the user agrees. instructions = short Arabic steps.
+- notify(title,body): Show an Android notification to the user right now
+- speak(text): Read text aloud using the device Arabic text-to-speech
+- toast(text): Show a short on-screen toast message
+- schedule_reminder(title,body,seconds): Schedule an Android notification after a number of seconds from now
+- open_link(url): Open a web link in the device browser
+- share_text(text): Open the share sheet to share text with other apps
+- copy_text(text): Copy text to the clipboard
+- calc(expression): Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of mental math
+- now(): Get the current date, weekday and time in Cairo
+- device_info(): Get phone model and Android version
+- search_web(query): Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, recent or real-world information, or when a multi-step task needs sources.
+- open_url(url): Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a URL.
+- create_file(name,content): Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use it when the user asks to write or save a document, list, note, table or code.
+- send_whatsapp(phone,text): Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm the number with the user first if it is not known.
+- send_sms(number,text): Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself.
+- send_email(to,subject,body): Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself.
+- open_app(package_name): Open another app on the phone by its package name, e.g. com.fathyoman.aiagent or other apps the user built with the factory
+- save_note(text): Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.
+- list_notes(): List the saved quick notes
+- play_music(q): Search the phone local music library by song or artist name and play the best match aloud on the device itself
+- stop_music(): Stop the currently playing music
+- morning_summary(): Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary
+- whatsapp_summary(): Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can summarize them. Use only when the user asks about his WhatsApp messages. This feature is currently disabled in the app (it returns a message saying so).
+- flashlight(on): Turn the phone flashlight on or off
+- set_volume(percent): Set the phone media volume to a percent 0-100
+- add_task(title,priority,due): Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text
+- list_tasks(): List open tasks ordered by priority
+- complete_task(index): Mark a task done by its number in list_tasks
+- list_reminders(): List upcoming reminders the user scheduled
+- cancel_reminder(id): Cancel an upcoming reminder by its number from list_reminders (id)
+- add_routine(time,prompt): Create a daily routine: every day at HH:MM (24h) Nova runs the given instruction (e.g. morning summary then read tasks). The routine runs when the app is opened after that time, and a notification fires at the time.
+- list_routines(): List the daily routines
+- remove_routine(index): Remove a daily routine by its number in list_routines
+- add_place_alert(place,message): Alert the user by voice when he arrives near a named place (works only while Nova is open on screen). Provide the place name and the message to say.
+- study_doc(name): Read a saved study document by name; with no name, list the saved documents. Use it to answer questions about files the user saved for study.
+- build_app(name,slug,html): Build a brand-new Android app from a complete single-file HTML page and package it as an APK via the app factory (takes about 1-2 minutes). Only use when the user asks to create a new app. The html argument must be the COMPLETE app code (DOCTYPE to /html), nice dark RTL Arabic design. Needs a GitHub PAT saved in settings.
+- card_add(front,back,deck): Add a review flashcard (front question, back answer) to a deck.
+- card_next(deck,prev_id,grade): Get the next flashcard that is due for review. Pass the grade (0 forgot, 1 hard, 2 good, 3 easy) for the previous card id to schedule it.
+- tasbeeh(action,name,n): Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase.
+- wird_log(item,amount): Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status and the streak.
+- hifz_log(entry,kind): Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show the log.
+- muhasaba(score,good,improve): Daily self-accounting log: score 1-10, what went well, what to improve. With no score, show the last 7 days summary.
+- project_new(name,goal): Create a project with a name and optional goal.
+- project_task(name,task,done_index): Add a task to a project (name, task), or mark one done (done_index = task number from project_status).
+- project_status(name): Show a project progress percent, open tasks and recent log. With no name list all projects.
+- project_log(name,entry,final): Add a changelog entry to a project, or with final=true produce its final report text.
+- time_log(activity,minutes): Log minutes spent on an activity today.
+- time_report(days): Report time spent per activity over the last N days (default 7).
+- compare_text(a,b): Compare two texts or file versions line by line and list what was added, removed.
+- kb_add(title,text,tags): Save a fact or snippet in the personal knowledge base with a title and tags.
+- kb_search(query): Search the personal knowledge base by words.
+- decision_add(decision,reason,project): Record a decision with its reason, so it can be recalled later.
+- decision_search(query): Search past recorded decisions (empty query lists the latest).
+- weekly_report(): Build a weekly report: tasks done and open, time spent, wird streak.
+- decision_matrix(options,criteria,scores): Weighted decision matrix. options: comma separated names. criteria: "name:weight" pairs comma separated. scores: JSON object {option:{criterion:score 0-10}}. Returns ranked totals.
+- stats_summary(numbers): Statistics for a list of numbers (comma or space separated): mean, median, std dev, min, max, outliers, and linear trend slope in order.
+- monte_carlo(min,likely,max,runs): Monte Carlo estimate from a three-point estimate (min, likely, max). Returns p10, p50, p90 and mean after many runs.
+- redact_text(text): Mask emails, phone numbers, card numbers, ID numbers, IBANs and key-like secrets in a text before sharing it.
+- secret_scan(text): Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with masked values.
+- link_check(url): Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters.
+- health_log(kind,entry): Log a personal health entry: kind is habit, symptom, medicine or visit. Never diagnose. With no entry, show the last entries (optional kind).
+- asset_add(name,warranty_end,maintenance,note): Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes.
+- asset_list(): List assets and flag expired or soon-expiring warranties and due maintenance.
+- lab_log(experiment,note,value,unit): Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries and basic uncertainty.
+- net_check(): Check the current network quality: connection type, estimated speed, and measured latency.
