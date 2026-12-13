@@ -637,7 +637,10 @@ public final class NovaSpeech implements SpeechChain.Host {
         String t = text == null ? "" : text.replace("*", "").replace("#", "").replace("`", "").trim();
         while (t.length() > max) {
             int cut = t.lastIndexOf(' ', max);
-            if (cut < 40) { cut = max; }
+            /* A boundary that exists always wins over a hard cut: cutting mid-word makes the engine
+               pronounce a fragment. The hard cut is only for the case with no boundary in the window,
+               and the floor only stops a boundary that would emit a single character. */
+            if (cut < 2) { cut = max; }
             String head = t.substring(0, cut).trim();
             if (head.length() > 0) { out.add(head); }
             t = t.substring(cut).trim();
