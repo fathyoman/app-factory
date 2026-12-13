@@ -32,23 +32,43 @@ interface Timeline {
     fun append(event: TimelineEvent)
     fun open(): List<OpenHandle>
     fun openHandle(h: OpenHandle)
-    fun close(handle: String, state: ToolState, at: Long, evidenceRef: String)
+    fun close(callId: String, handle: String, state: ToolState, at: Long, evidenceRef: String)
+
+    /**
+     * The reason the last write failed, and only that write: taking it clears it, so a failure can
+     * never be reported against a later write that worked.
+     */
+    fun takeWriteError(): String?
 }
 
 class InMemoryTimeline : Timeline {
     private val events = ArrayList<TimelineEvent>()
+    /* Keyed by call and handle together: two calls for the same package are two promises. */
     private val handles = LinkedHashMap<String, OpenHandle>()
     val closed: MutableList<Pair<String, ToolState>> = ArrayList()
+
+    private fun key(callId: String, handle: String) = callId + "\u0000" + handle
 
     override fun append(event: TimelineEvent) { events.add(event) }
 
     override fun open(): List<OpenHandle> = ArrayList(handles.values)
 
-    override fun close(handle: String, state: ToolState, at: Long, evidenceRef: String) {
-        if (handles.remove(handle) != null) closed.add(handle to state)
+    override fun close(callId: String, handle: String, state: ToolState, at: Long, evidenceRef: String) {
+        if (handles.remove(key(callId, handle)) != null) closed.add(handle to state)
     }
 
-    override fun openHandle(h: OpenHandle) { handles[h.handle] = h }
+    override fun openHandle(h: OpenHandle) { handles[key(h.callId, h.handle)] = h }
+
+    /** For tests: pretend the last write failed. */
+    fun failNextWrite(why: String) { writeError = why }
+
+    private var writeError: String? = null
+
+    override fun takeWriteError(): String? {
+        val e = writeError
+        writeError = null
+        return e
+    }
 
     fun events(): List<TimelineEvent> = ArrayList(events)
     fun eventCount(): Int = events.size

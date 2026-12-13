@@ -396,7 +396,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
+<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
@@ -790,6 +790,10 @@ function closeSettings(){
   if(window.__swT){clearInterval(window.__swT);window.__swT=0;}
 }
 function toggleSettings(){if(setOpen){closeSettings();}else{openSettings();}}
+/* عقد نتيجة الأدوات: الفلاج الحقيقي في التطبيق مش في الصفحة. الصفحة بتقفل بس، والتطبيق بيفتح. */
+function ctrPaint(){var b=document.getElementById('ctrBtn');if(!b)return;var on=false;try{on=!!(window.NovaContract&&NovaContract.enabled&&NovaContract.enabled());}catch(e){on=false;}b.textContent='عقد نتيجة الأدوات: '+(on?'شغال':'مقفول');b.style.background=on?'#166534':'#334155';}
+function ctrExport(){try{if(!window.NovaContract||!NovaContract.export){addMsg('bot','التصدير متاح من التطبيق بس.');return;}var s=NovaContract.export()||'';if(!s||s.length<3){addMsg('bot','مفيش سجل أصدّره.');return;}if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(s))),'application/json');addMsg('bot','اتحفظ تصدير سجل الأدوات في التنزيلات ('+Math.round(s.length/1024)+' كيلوبايت).');}else{addMsg('bot','مقدرتش أحفظ الملف على الجهاز ده.');}}catch(e){addMsg('bot','التصدير فشل: '+((e&&e.message)||e));}}
+function ctrToggle(){try{if(!window.NovaContract||!NovaContract.setEnabled){addMsg('bot','العقد بيتظبط من التطبيق بس، والنسخة دي مش شايفاه.');return;}var wasOn=!!NovaContract.enabled();if(NovaContract.setEnabled(!wasOn)){try{localStorage.removeItem('aiContract');}catch(e){}ctrPaint();addMsg('bot',(wasOn?'قفلت':'شغّلت')+' عقد نتيجة الأدوات. كل أداة بتسجّل نتيجتها، والمتحقّق هو اللي يقول يعني إيه.');}}catch(e){addMsg('bot','مقدرتش أغيّر الإعداد: '+((e&&e.message)||e));}}
 function swOn(id){
   try{
     if(id==='naturalBtn'){return !!naturalOn;}
@@ -2664,12 +2668,23 @@ function doneLine(reply){
   if(THINK.failed){return 'خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
   return 'خلصت الخطوات.';
 }
+/* كل مسار بيخرج من runToolCore بيسجّل: الاستثناء، الرفض، التجربة، التكرار، والرجوع الفاشل.
+   من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
+function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
 async function runTool(name,args){
+  try{return await runToolCore(name,args);}
+  catch(e){
+    if(!e||!e.__nvRecorded){nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e)});}
+    throw e;
+  }
+}
+async function runToolCore(name,args){
   var kind=gateKind(name),t0=Date.now(),snap=null;
   var _lk=ledgerKey(name,args);
   if(kind!=='read'&&TASKLEDGER[_lk]){
     gateNote(name,kind,true,'اتعمل خلاص في المهمة دي — مش هتكرر ومش هسأل تاني',Date.now()-t0);
     try{nvLog('decide','repeat-skipped '+name);}catch(e){}
+    nvRecord(name,args,'اتعمل خلاص في المهمة دي — مش اتنفذ تاني',{skipped:true,startedAt:t0,reason:'already ran in this task'});
     return 'الفعل ده اتعمل خلاص في المهمة دي بنفس المعاملات، ومش هينفذ تاني ولا هسأل عنه تاني. لو عايزه يتنفذ من جديد، قوللي.';
   }
   /* وضع التجربة مش التزام: مفيش كتابة، فمفيش لقطة ولا رجوع. بنسجّله على إنه تجربة. */
@@ -2678,12 +2693,13 @@ async function runTool(name,args){
   if(dry){
     var o0=await runToolInner(name,args);
     gateNote(name,kind,true,'وضع التجربة: مفيش كتابة',Date.now()-t0);
+    nvRecord(name,args,o0,{state:'dry',startedAt:t0});
     return o0;
   }
   if(kind!=='read'){
     var chk=GATECHECK[name];
     if(chk){var bad='';try{bad=chk(args||{})||'';}catch(e){bad='الفحص رمى: '+((e&&e.message)||e);}
-      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);return bad;}}
+      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});return bad;}}
     snap=gateSnap();
   }
   var out;
@@ -2691,6 +2707,8 @@ async function runTool(name,args){
   catch(e){
     var back=snap?gateRestore(snap):false;
     gateNote(name,kind,false,'رمى: '+((e&&e.message)||e)+(back?' · اترجّع':' · مفيش رجوع'),Date.now()-t0);
+    nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e),startedAt:t0});
+    try{e.__nvRecorded=true;}catch(_){}
     throw e;
   }
   if(kind!=='read'){
@@ -2698,6 +2716,7 @@ async function runTool(name,args){
     if(broke){
       var rb=gateRestore(snap);
       gateNote(name,kind,false,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),Date.now()-t0);
+      nvRecord(name,args,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),{threw:true,error:'broken state: '+broke+(rb?' (rolled back)':' (rollback failed)'),startedAt:t0});
       return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
     }
     gateNote(name,kind,true,'',Date.now()-t0);
@@ -2705,7 +2724,7 @@ async function runTool(name,args){
   }
   /* عقد نتيجة الأداة (المرحلة أ). مقفول افتراضيا: لو NVContract مش موجود أو الفلاج مقفول،
      السلوك زي ما هو بالحرف. لما يشتغل: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق بيقول يعني إيه. */
-  if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
+  if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0,kind:kind});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
   return out;
 }
 /* عقد نتيجة الأداة: كل دقيقة بنسأل المتحقّق عن الليدات اللي لسه مفتوحة (بعتناها؟ اتنفذت؟).
@@ -2755,7 +2774,8 @@ async function runToolInner(name,args){
     if(name==='schedule_reminder'){
       var rid=rmSchedule(args.title,args.body,args.seconds||60);
       if(rid){return 'اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid;}
-      return 'التذكيرات محتاجة تحديث التطبيق';
+      /* فشل حقيقي مش نص: التطبيق رفض يظبط المنبه، أو النسخة دي مفيهاش تذكيرات. */
+      return {ok:false,code:'alarm_not_armed',why:'مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب تاني أو راجع إذن الإشعارات.'};
     }
     if(name==='open_link'&&Android.openInBrowser){Android.openInBrowser(args.url||'');return 'اتفتح';}
     if(name==='share_text'&&Android.share){Android.share(args.text||'');return 'تم';}
@@ -3994,7 +4014,10 @@ function rmNewId(){var rs=lsGet('aiReminders'),id;do{id=100000+Math.floor(Math.r
 function rmSchedule(title,body,seconds){
   if(!window.Android||!(Android.scheduleReminder||Android.scheduleNotification)){return 0;}
   var ms=Math.max(5000,Math.round((Number(seconds)||60)*1000)),id=rmNewId();
-  if(Android.scheduleReminder){Android.scheduleReminder(id,title||'تذكير',body||'',ms,true);}else{Android.scheduleNotification(id,title||'تذكير',body||'',ms);}
+  if(Android.scheduleReminder){
+    /* لو المنبه ما اتظبطش، مفيش تذكير ومفيش وعد: بنرجع 0 من غير ما نسجّل حاجة. */
+    if(Android.scheduleReminder(id,title||'تذكير',body||'',ms,true)===false){return 0;}
+  }else{Android.scheduleNotification(id,title||'تذكير',body||'',ms);}
   var rs=lsGet('aiReminders').filter(function(r){return r.at>Date.now()-3600000;});
   rs.push({id:id,title:title||'تذكير',body:body||'',at:Date.now()+ms});lsSet('aiReminders',rs);
   try{rmRender();}catch(e){}

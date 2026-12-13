@@ -48,10 +48,18 @@ class ResultVerifier(
      */
     fun accept(result: ToolResult): ToolResult {
         val now = clock()
-        val kept = if (result.isValid()) result else ToolResult.unknown(
+        var kept = if (result.isValid()) result else ToolResult.unknown(
             result.callId, result.capabilityId, result.tool, now,
             "result rejected by the contract: missing or contradictory fields for state " + result.state.name.lowercase()
         )
+        /* The limit is checked before anything is written. A request refused admission must leave no
+           admission row behind: the record and the answer have to agree. */
+        if (kept.state == ToolState.DISPATCHED && timeline.open().size >= TimelineRetention.MAX_OPEN_PROMISES) {
+            kept = ToolResult.unknown(
+                kept.callId, kept.capabilityId, kept.tool, now,
+                "too many open promises (" + TimelineRetention.MAX_OPEN_PROMISES + "), so this one was not opened"
+            )
+        }
         /* A read that verified itself is not an outcome: it is the answer to a question that has
            already been answered. Everything else is recorded, because something can depend on it. */
         if (worthRecording(kept)) {
@@ -120,7 +128,7 @@ class ResultVerifier(
                 is Check.Unavailable -> "probe unavailable: " + check.why
                 is Check.None -> if (h.note.isNotEmpty()) h.note else "no evidence by the deadline"
             }
-            timeline.close(h.handle, to, now, ref)
+            timeline.close(h.callId, h.handle, to, now, ref)
             timeline.append(TimelineEvent(h.callId, h.handle, to, now, ref))
             out.add(Transition(h.callId, h.handle, h.state, to, now, ref))
         }

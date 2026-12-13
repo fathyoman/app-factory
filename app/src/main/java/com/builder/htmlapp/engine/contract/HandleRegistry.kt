@@ -29,8 +29,11 @@ object HandleRegistry {
     val all: List<HandleSpec> = listOf(
         /* A send row reaching "done" means handed to the messaging app, never delivered. */
         HandleSpec(HandleKind.OUTBOX, "outbox", Checker.ROW_STATE, 0L, ToolState.DRAFTED),
-        /* The tool passes the fire time as its wish; this is the ceiling. */
-        HandleSpec(HandleKind.REMINDER, "reminder", Checker.ALARM_FIRED, 7 * 24 * 60 * MIN, ToolState.SUCCEEDED),
+        /* A scheduled reminder is a success when it is registered, not when it rings: the promise
+           the tool made is "this will ring", and the registration is what we can check. Android has
+           no query for an armed alarm, so the evidence is our own record of arming it. Firing is a
+           separate fact at a separate moment, and it is recorded as its own event. */
+        HandleSpec(HandleKind.REMINDER, "reminder", Checker.ALARM_ARMED, 10 * SEC, ToolState.SUCCEEDED),
         HandleSpec(HandleKind.PACKAGE, "pkg", Checker.FOREGROUND, 3 * SEC, ToolState.SUCCEEDED),
         HandleSpec(HandleKind.INSTALLER, "installer", Checker.VERSION_CODE, 10 * MIN, ToolState.SUCCEEDED),
         HandleSpec(HandleKind.RUN, "run", Checker.BUILD_STATUS, 60 * MIN, ToolState.SUCCEEDED),

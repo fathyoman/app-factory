@@ -54,10 +54,12 @@ class Checkers(
         }
         HandleKind.REMINDER -> CheckerFn { h ->
             when (alarm?.state(idOf(h).toIntOrNull() ?: -1)?.lowercase()) {
+                /* Registered is what the tool promised, so either fact proves it. The ref keeps the
+                   two apart: "armed" is scheduled and waiting, "fired" already rang. */
+                "armed" -> Check.Evidence("alarm:" + idOf(h) + ":armed")
                 "fired" -> Check.Evidence("alarm:" + idOf(h) + ":fired")
-                "armed" -> Check.None          // armed is not fired: the promise is still open
-                null -> Check.Unavailable("no alarm " + idOf(h) + " to read")
-                else -> Check.Contradiction("the reminder is no longer armed")
+                null -> Check.Unavailable("no reminder " + idOf(h) + " on this device")
+                else -> Check.Contradiction("the reminder is no longer registered")
             }
         }
         HandleKind.PACKAGE -> CheckerFn { h ->

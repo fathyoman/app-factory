@@ -27,7 +27,14 @@ enum class ToolState {
     NEEDS_CONFIRMATION,
     TIMEOUT,
     CANCELLED,
-    UNAVAILABLE;
+    UNAVAILABLE,
+    /**
+     * Never attempted. A repeat inside the same task, or a call the guard stopped before it started.
+     * Not a failure (nothing was tried) and not an outcome (nothing happened). Kept apart from
+     * CANCELLED on purpose: cancelled means something was going to happen and was stopped, and a
+     * reader who has to know which of the two a record means has lost the contract.
+     */
+    SKIPPED;
 
     val terminal: Boolean get() = this != DISPATCHED
 }
@@ -122,6 +129,8 @@ data class ToolResult(
         if (state == ToolState.FAILED && error == null) return false
         // A policy refusal is terminal: retrying it is exactly what must never happen automatically.
         if (state == ToolState.REFUSED && error?.retryable == true) return false
+        // Nothing was attempted, so there is nothing to retry automatically either.
+        if (state == ToolState.SKIPPED && error?.retryable == true) return false
         // Nothing was attempted, so nothing may look checked.
         if (state == ToolState.NEEDS_CONFIRMATION &&
             (verification.verdict != Verdict.UNVERIFIABLE || verification.checkedBy != CheckedBy.NONE)) return false

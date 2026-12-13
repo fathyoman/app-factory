@@ -66,6 +66,10 @@ fun main() {
     ok("registry: a tool wish can shorten the deadline", HandleRegistry.deadlineFor("pkg:com.x", 1_000L) == 1_000L)
     ok("registry: a tool wish cannot extend the deadline",
         HandleRegistry.deadlineFor("pkg:com.x", 7L * 24 * 60 * 60 * 1000) == 3_000L)
+    ok("registry: a reminder is checked for registration, not for ringing",
+        HandleRegistry.specFor("reminder:5")?.checker == Ck.ALARM_ARMED &&
+            HandleRegistry.deadlineFor("reminder:5", null) == 10_000L,
+        HandleRegistry.specFor("reminder:5")?.checker?.name ?: "null")
     ok("registry: outbox has no deadline", HandleRegistry.deadlineFor("outbox:7", 60_000L) == 0L)
     ok("registry: an undeclared handle has no deadline", HandleRegistry.deadlineFor("nope:1", 10L) == -1L)
     ok("registry: ten handle kinds are declared", HandleRegistry.all.size == 10, HandleRegistry.all.size.toString())
@@ -145,6 +149,19 @@ fun main() {
     ok("evaluate: no evidence by the deadline is UNKNOWN, not FAILED",
         t2.size == 1 && t2[0].to == ToolState.UNKNOWN, t2.toString())
 
+    /* Two calls for the same app are two promises: neither may replace the other. */
+    now = 150_000L
+    val tlTwo = InMemoryTimeline()
+    val two = ResultVerifier(tlTwo, { CheckerFn { Check.None } }, { now })
+    two.accept(result(ToolState.DISPATCHED, callId = "first", handle = "pkg:com.whatsapp",
+        deadlineAt = now + 3_000L, evidence = Evidence("dispatch", "pkg:com.whatsapp"), startedAt = now))
+    two.accept(result(ToolState.DISPATCHED, callId = "second", handle = "pkg:com.whatsapp",
+        deadlineAt = now + 3_000L, evidence = Evidence("dispatch", "pkg:com.whatsapp"), startedAt = now))
+    ok("uniqueness: two calls for the same app are both open", tlTwo.open().size == 2, tlTwo.open().size.toString())
+    ok("uniqueness: each promise carries its own call",
+        tlTwo.open().map { it.callId }.sorted() == listOf("first", "second"),
+        tlTwo.open().joinToString { it.callId })
+
     now = 200_000L
     val tl3 = InMemoryTimeline()
     val outbox = ResultVerifier(tl3, { CheckerFn { Check.Evidence("outbox:7:done") } }, { now })
@@ -201,9 +218,15 @@ fun main() {
         ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:3")) is Check.Unavailable)
     ok("checker: a missing outbox row is unavailable, not a failure",
         ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:99")) is Check.Unavailable)
-    ok("checker: a fired reminder is evidence", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:5")) is Check.Evidence)
-    ok("checker: an armed reminder is not yet evidence", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:6")) is Check.None)
-    ok("checker: a missing alarm is unavailable", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:77")) is Check.Unavailable)
+    val fired = ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:5"))
+    ok("checker: a fired reminder proves it was registered", fired is Check.Evidence)
+    ok("checker: the fired evidence says it rang", fired is Check.Evidence && fired.ref == "alarm:5:fired",
+        (fired as? Check.Evidence)?.ref ?: "")
+    val armed = ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:6"))
+    ok("checker: an armed reminder is a success at scheduling time", armed is Check.Evidence)
+    ok("checker: the armed evidence says it is waiting, not that it rang",
+        armed is Check.Evidence && armed.ref == "alarm:6:armed", (armed as? Check.Evidence)?.ref ?: "")
+    ok("checker: a missing reminder is unavailable", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:77")) is Check.Unavailable)
     val seenAfter = ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp", openedAt = 4_000L))
     ok("checker: an entry into the package after the call is evidence", seenAfter is Check.Evidence)
     ok("checker: the foreground evidence carries the package and the time",
@@ -253,9 +276,123 @@ fun main() {
     ok("checker: no foreground probe at all is unavailable",
         noForeground.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp")) is Check.Unavailable)
 
+    // ---- the pump: one schedule, real cancellation ----
+    val regs = ArrayList<Pair<Runnable, Long>>()
+    var cancels = 0
+    var passes = 0
+    val pump = NovaPump(250L, { r, ms -> regs.add(r to ms); NovaPump.Handle { cancels++ } }, { passes++ })
+    pump.start()
+    pump.start()
+    ok("pump: a second start does not add a second schedule", regs.size == 1, regs.size.toString())
+    ok("pump: it reports itself running", pump.running())
+    ok("pump: the interval it asked for is the one it got", regs[0].second == 250L, regs[0].second.toString())
+    regs[0].first.run()
+    regs[0].first.run()
+    ok("pump: one pass per tick, not two", passes == 2, passes.toString())
+    pump.stop()
+    ok("pump: stop cancels the schedule, it does not just set a flag", cancels == 1 && !pump.running(),
+        "cancels=" + cancels + " running=" + pump.running())
+    pump.start()
+    ok("pump: a restart schedules exactly one more", regs.size == 2 && pump.running(), regs.size.toString())
+    regs[1].first.run()
+    ok("pump: after a restart it is still one pass per tick", passes == 3, passes.toString())
+    pump.stop()
+    ok("pump: a second stop does not cancel twice", cancels == 2 && !pump.running(), cancels.toString())
+
+    // ---- the pump stops when the flag goes off, and writes nothing ----
+    val writes = ArrayList<String>()
+    var flagOn = true
+    var cancels2 = 0
+    val regs2 = ArrayList<Runnable>()
+    val gated = NovaPump(250L, { r, _ -> regs2.add(r); NovaPump.Handle { cancels2++ } },
+        { writes.add("pass") }, { flagOn })
+    gated.start()
+    regs2[0].run()
+    ok("gate: while the flag is on, a tick writes", writes.size == 1, writes.size.toString())
+    flagOn = false
+    regs2[0].run()
+    ok("gate: after the flag goes off a tick writes nothing", writes.size == 1, writes.size.toString())
+    ok("gate: and the pump stops itself", !gated.running() && cancels2 == 1,
+        "running=" + gated.running() + " cancels=" + cancels2)
+    regs2[0].run()
+    ok("gate: no pass even if a cancelled timer fires late", writes.size == 1, writes.size.toString())
+
+    // ---- the hard limit on open promises ----
+    now = 500_000L
+    val tlFull = InMemoryTimeline()
+    val full = ResultVerifier(tlFull, { CheckerFn { Check.None } }, { now })
+    for (i in 0 until TimelineRetention.MAX_OPEN_PROMISES) {
+        full.accept(result(ToolState.DISPATCHED, callId = "open" + i, handle = "pkg:com.x" + i,
+            deadlineAt = now + 3_000L, evidence = Evidence("dispatch", "pkg"), startedAt = now))
+    }
+    ok("ceiling: the store accepts promises up to the hard limit",
+        tlFull.open().size == TimelineRetention.MAX_OPEN_PROMISES, tlFull.open().size.toString())
+    val refusedOpen = full.accept(result(ToolState.DISPATCHED, callId = "one-too-many", handle = "pkg:com.over",
+        deadlineAt = now + 3_000L, evidence = Evidence("dispatch", "pkg"), startedAt = now))
+    ok("ceiling: past the limit the result says so instead of opening a row",
+        refusedOpen.state == ToolState.UNKNOWN && refusedOpen.summary.contains("too many open promises"),
+        refusedOpen.state.name + " / " + refusedOpen.summary)
+    ok("ceiling: and no extra row was opened", tlFull.open().size == TimelineRetention.MAX_OPEN_PROMISES,
+        tlFull.open().size.toString())
+    /* The record and the answer must agree: no admission row, and if anything is recorded for the
+       call it is the same refusal the caller was told about. */
+    ok("ceiling: the refused request leaves no admission row",
+        tlFull.events().none { it.callId == "one-too-many" && it.state == ToolState.DISPATCHED },
+        tlFull.events().filter { it.callId == "one-too-many" }.joinToString { it.state.name })
+    ok("ceiling: what is recorded for it says unknown, same as the answer",
+        tlFull.events().filter { it.callId == "one-too-many" }.all { it.state == ToolState.UNKNOWN })
+
+    /* A storage failure belongs to the write that failed, and to no later one. */
+    val tlErr = InMemoryTimeline()
+    tlErr.failNextWrite("disk full")
+    ok("storage: the failure is reported once", tlErr.takeWriteError() == "disk full")
+    ok("storage: and it is gone for the next write", tlErr.takeWriteError() == null)
+
+    // ---- retention policy ----
+    val day = TimelineRetention.DAY_MS
+    val t0 = 1_000L * day
+    ok("retention: the cutoff is the window before now", TimelineRetention.cutoff(t0, 30) == t0 - 30 * day)
+    ok("retention: an open promise's record is never summarised",
+        !TimelineRetention.isSummarisable(t0 - 90 * day, "c-open", setOf("c-open"), t0))
+    ok("retention: an old record with no open promise is summarised",
+        TimelineRetention.isSummarisable(t0 - 90 * day, "c-old", setOf("c-open"), t0))
+    ok("retention: a recent record is kept", !TimelineRetention.isSummarisable(t0 - day, "c-new", emptySet(), t0))
+    ok("retention: a summary is bucketed by day", TimelineRetention.dayOf(t0 + 5_000L) == t0)
+    ok("retention: an old call keeps its index row inside the year",
+        TimelineRetention.keepsCallIndex(t0 - 90 * day, "c-old", emptySet(), t0))
+    ok("retention: past the year a call is only counted",
+        !TimelineRetention.keepsCallIndex(t0 - 400 * day, "c-old", emptySet(), t0))
+    ok("retention: an open promise keeps its index row however old",
+        TimelineRetention.keepsCallIndex(t0 - 400 * day, "c-open", setOf("c-open"), t0))
+    ok("retention: the index horizon is a year", TimelineRetention.callCutoff(t0, 365) == t0 - 365 * day)
+    /* Two facts in the same millisecond: the later write wins, not the timestamp. */
+    ok("retention: a tie in the timestamp resolves to the later write",
+        TimelineRetention.latestState(listOf(
+            TimelineRetention.Fact(t0, 1L, "dispatched"),
+            TimelineRetention.Fact(t0, 2L, "succeeded")
+        )) == "succeeded")
+    ok("retention: the tie is decided by order, not by the state's name",
+        TimelineRetention.latestState(listOf(
+            TimelineRetention.Fact(t0, 7L, "succeeded"),
+            TimelineRetention.Fact(t0, 8L, "failed")
+        )) == "failed")
+    ok("retention: the export says what it cannot answer",
+        TimelineRetention.horizonNote().contains("cannot be looked up"))
+    ok("retention: the export states the size ceiling",
+        TimelineRetention.horizonNote().contains(TimelineRetention.MAX_RAW_EVENTS.toString()) &&
+            TimelineRetention.horizonNote().contains(TimelineRetention.MAX_CALL_ROWS.toString()))
+    ok("retention: and the hard limit on open promises",
+        TimelineRetention.horizonNote().contains(TimelineRetention.MAX_OPEN_PROMISES.toString()))
+    ok("retention: the note says a row is only dropped once it is summarised",
+        TimelineRetention.horizonNote().contains("only dropped once it has been summarised"))
+
     // ---- the joint v1 core ----
     ok("v1 core: seven states are the agreed subset", ToolResult.CORE_STATES.size == 7, ToolResult.CORE_STATES.size.toString())
-    ok("v1 core: the enum still knows the other four", ToolState.values().size == 11, ToolState.values().size.toString())
+    ok("v1 core: the enum still knows the rest", ToolState.values().size == 12, ToolState.values().size.toString())
+    ok("states: a skip needs no error and is not an outcome",
+        result(ToolState.SKIPPED).isValid() && ToolState.SKIPPED.terminal)
+    ok("states: a skip may not be retryable",
+        !result(ToolState.SKIPPED, error = ToolError("repeat_skipped", "already ran", true)).isValid())
     val coreOk = ToolState.values().all { st ->
         val r = when (st) {
             ToolState.SUCCEEDED -> result(st, evidence = ev)

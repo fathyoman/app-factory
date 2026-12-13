@@ -5,7 +5,8 @@ import android.webkit.JavascriptInterface
 import com.builder.htmlapp.access.TrustedCaller
 
 /**
- * The page's door to the contract. Four calls, nothing else:
+ * The page's door to the contract. Every call returns "" when the contract is off or the caller is
+ * not our page: one shape for "nothing", so a caller has one thing to check.
  *   enabled()  is the contract on for this build
  *   accept(j)  record what a tool returned, and let the verifier say what it means
  *   evaluate() run one verification pass over the open handles
@@ -28,4 +29,12 @@ class NovaContractBridge(private val ctx: Context, private val trusted: TrustedC
 
     @JavascriptInterface
     fun pending(): String = if (!trusted.ok()) "" else NovaContractGlue.pending(ctx)
+
+    /** The record, as a document a person can keep. */
+    @JavascriptInterface
+    fun export(): String = if (!trusted.ok()) "" else NovaContractGlue.export(ctx)
+
+    /** The settings row writes the one flag. Nothing else turns the contract on. */
+    @JavascriptInterface
+    fun setEnabled(on: Boolean): Boolean = trusted.ok() && NovaContractGlue.setEnabled(ctx, on)
 }
