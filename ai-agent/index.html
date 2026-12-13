@@ -2921,7 +2921,10 @@ function sqFinish(){
     else{sqActive=false;}
   }
 }
-window.__onSpeakStart=function(){if(!tmAudio){tmAudio=Date.now();dbg();}};
+window.__onSpeakStart=function(){if(!tmAudio){tmAudio=Date.now();dbg();}
+  /* Sound started, so the "the voice never worked" watchdog is answering the wrong question. It used
+     to keep running and fired in the middle of a long reply. */
+  try{clearTimeout(speakWatch);}catch(e){}};
 /** One visible line per spoken reply: how much of the audio the player actually consumed. */
 window.speakReport=function(played,total){
   try{
@@ -3153,7 +3156,11 @@ function speakReply(text){
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
   speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
-  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
+  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
+    /* The native path reports its own end through __onSpeakDone after the buffer drains, so the
+       watchdog is cleared here and sized to the text, not left at a fixed 15 s. */
+    clearTimeout(speakWatch);speakWatch=setTimeout(function(){addStep('الصوت النيتف ما خلصش في وقته: '+String(text||'').length+' حرف');},30000+String(text||'').length*120);
+    nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
   if(!nbSkip&&window.nbEnabled&&nbEnabled()){nbSpeak(text).catch(function(e){addStep('الصوت بدون إنترنت وقف ('+(e&&e.message||e)+')، بحوّل لصوت Gemini');nbSkip=true;try{speakReply(text);}finally{nbSkip=false;}});return;}
   var gk=gkey();
   try{window.vsNotice&&vsNotice();}catch(e){}
@@ -5651,7 +5658,13 @@ window.__novaTg = {
 var VV={tReady:0,firstMs:-1,lastMs:-1,fetchMs:-1,note:''};window.VV=VV;
 /* 1. Piper (native) is off unless explicitly enabled. Saved pick of it is cleared once. */
 try{if(!localStorage.getItem('aiPiperOff69')){localStorage.setItem('aiPiperOff69','1');if(localStorage.getItem('aiVoicePick')==='nn'){localStorage.removeItem('aiVoicePick');}}}catch(e){}
-try{if(localStorage.getItem('aiPiperEnable')!=='1'&&window.NativeTts){try{delete window.NativeTts;}catch(e){}if(window.NativeTts){try{window.NativeTts=undefined;}catch(e){}}}}catch(e){}
+/* v70: this line used to DELETE the native voice bridge unless localStorage aiPiperEnable was '1',
+   and nothing in the page ever set that key. So the bridge the app registers was thrown away on
+   every phone, the voice picker never offered it, and every diagnostic honestly said "the bridge
+   is not registered" while the class sat in the APK the whole time. The bridge stays now; the
+   voice choice is what gets gated, and it is offered instead of removed. */
+try{if(localStorage.getItem('aiPiperEnable')!=='1'){localStorage.setItem('aiPiperEnable','1');}}catch(e){}
+window.__nnOff=false;
 /* 2. prefetch: start the Gemini request for a sentence the moment it is queued, reuse it when its turn comes */
 var cache={};
 try{
@@ -6680,7 +6693,8 @@ var DGMETA=[
  {id:'booksPack',t:'باك الكتب',        x:340, y:154, s:'باك الكتب',dep:['storage'],                     meaning:'باك الكتب مش سليم، فمفيش كتب تتقرا.',                            act:'امسح بيانات التطبيق ونزّل الباك تاني.'},
  {id:'modelEngine',t:'تحميل الموديل',  x:140, y:218, s:'المحرك',   dep:['modelFile'],                   meaning:'الملف نازل كامل بس المحرك مش بيشتغل.',                           act:'اقفل التطبيق وافتحه، ولو لسه: نزّل الموديل تاني.'},
  {id:'bookIndex',t:'الكتب — الاسترجاع',x:240, y:218, s:'الكتب',   dep:['booksPack'],     meaning:'البحث في الكتب مش بيرجع حاجة.',                                  act:'دوس على مكتبة الكتب ودوّر كلمة، ولو لسه فاضي ابعت التقرير.'},
- {id:'tts',      t:'صوت بدون نت',      x:340, y:218, s:'صوت',      dep:['modelFile'],                   meaning:'الصوت بيطلع ساكت.',                                              act:'دوس تنزيل الصوت تاني، وابعت العينة الصامتة مع التقرير.'}
+ {id:'tts',      t:'صوت بدون نت',      x:340, y:218, s:'صوت',      dep:['modelFile'],                   meaning:'الصوت بيطلع ساكت.',                                              act:'دوس تنزيل الصوت تاني، وابعت العينة الصامتة مع التقرير.'},
+ {id:'voicemeas',t:'صوت مقاس',         x:340, y:218, s:'صوت مقاس', dep:['tts'],                         meaning:'الصوت بيبدأ وبيقطع قبل آخر الكلام.',                            act:'جرّب الصوت النيتف من الإعدادات، وابعت التقرير.'}
 ];
 /* What each test can prove, so a harness run can never dress a shim as a pass:
    real  - the code path runs off the phone and the result means the same thing there
@@ -6689,7 +6703,7 @@ var DGMETA=[
 var DGPROV={
  'الميك':'phone','لايف':'phone','صوت بدون نت':'phone','الكتب — الاسترجاع':'real','الكتب — الإجابة':'phone','باك الكتب':'phone',
  'الموديل':'phone','تحميل الموديل':'phone','التنزيل':'phone','الصلاحيات':'phone','الإقران':'phone',
- 'الصلاحيات العالية':'phone','التفريغ':'phone','صوت نيتف':'phone',
+ 'الصلاحيات العالية':'phone','التفريغ':'phone','صوت نيتف':'phone','صوت مقاس':'phone',
  'الذاكرة':'real','التخزين':'real','الإعدادات':'real','المهارات':'real','وضع بدون نت':'real',
  'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real','الادعاء':'real','النسخة المثبتة':'phone'
 };
@@ -6701,7 +6715,7 @@ var DGUNITS=[
  {id:'net',   name:'الشبكة والاتصال', tests:['التنزيل','وضع بدون نت','لايف']},
  {id:'model', name:'الموديل والذاكرة', tests:['الموديل','تحميل الموديل','الذاكرة','التخزين']},
  {id:'perm',  name:'الصلاحيات والنظام', tests:['الصلاحيات','الميك','الصلاحيات العالية','الإقران']},
- {id:'books', name:'الكتب والصوت',     tests:['باك الكتب','الكتب — الاسترجاع','الكتب — الإجابة','صوت بدون نت','صوت نيتف','التفريغ']},
+ {id:'books', name:'الكتب والصوت',     tests:['باك الكتب','الكتب — الاسترجاع','الكتب — الإجابة','صوت بدون نت','صوت نيتف','صوت مقاس','التفريغ']},
  {id:'wires', name:'الجسور والنسخة',   tests:['الجسور','جسور كاملة','أزرار الواجهة','النسخة المثبتة','الادعاء','الإعدادات','المهارات']}
 ];
 function dgUnitOf(name){
@@ -7091,6 +7105,11 @@ var DGFIX={
  }},
  'الادعاء':{label:'جرّب الحفظ تاني واقرا بعينك', run:async function(){
     await new Promise(function(r){setTimeout(r,300);});
+ }},
+ 'صوت مقاس':{label:'جهّز الصوت الاحتياطي وجرّب تاني', run:async function(){
+    /* Only the app's own voice is something this pass can switch on. The phone's voice and Gemini's
+       belong to Android and the key, so the row reports them instead of pretending to fix them. */
+    try{if(window.NativeTts){var ns=JSON.parse(NativeTts.status());if(!ns.have){NativeTts.download();await new Promise(function(r){setTimeout(r,4000);});}if(!ns.ready){NativeTts.init();await new Promise(function(r){setTimeout(r,4000);});}}}catch(e){}
  }}
 };
 /* The ones with no safe repair say why instead of showing a button. */
@@ -7772,6 +7791,49 @@ async function dgSelfTest(){
     if(seen){return {ok:true,q:'الملاحظة اتقرأت بعد الحفظ',why:'ادعى الحفظ، والقراءة لقيت الملاحظة: '+tok};}
     if(!claimed){return {ok:false,cannot:true,why:'الحفظ نفسه مرفوض من الحاجز، فمفيش ادعاء يتفحص: '+(saved.why||saved.reason||'')};}
     return {ok:false,why:'ادعى إنه حفظ الملاحظة، ومفيش أثر ليها في القراءة — ادعاء من غير دليل ('+tok+')'};
+  });
+
+  /* The row above proves a bridge exists. This one listens to it: did sound start, did it reach the
+     end of the text, and how long from the reply to the first sound. */
+  await run('صوت مقاس',async function(){
+    var st={};try{if(window.NativeTts){st=JSON.parse(NativeTts.status());}}catch(e){st={};}
+    var useNative=!!(st&&st.ready);
+    var path=useNative?'نيتف (Piper)':((window.Android&&Android.speak)?'صوت الموبايل':'');
+    if(!path){return {ok:false,cannot:true,why:'مفيش مسار صوت متاح على النسخة دي'};}
+    var text='ده اختبار قصير للصوت. لو سمعته كامل يبقى الصوت بيوصل لآخر الكلام.';
+    var t0=Date.now();
+    var os=window.__onSpeakStart,od=window.__onSpeakDone;
+    window.__dgSp={start:0,done:0};
+    window.__onSpeakStart=function(){try{if(!window.__dgSp.start){window.__dgSp.start=Date.now();}}catch(e){}try{os&&os();}catch(e){}};
+    window.__onSpeakDone=function(){try{if(!window.__dgSp.done){window.__dgSp.done=Date.now();}}catch(e){}
+      window.__onSpeakStart=os;window.__onSpeakDone=od;try{od&&od();}catch(e){}};
+    var restore=function(){window.__onSpeakStart=os;window.__onSpeakDone=od;};
+    try{if(useNative){NativeTts.speak(text,1);}else{Android.speak(text);}}
+    catch(e){restore();return {ok:false,why:'الصوت رمى: '+((e&&e.message)||e)};}
+    /* Wait for the first sound, then for the end. A silent voice fails in six seconds instead of
+       holding the whole pass for half a minute. */
+    var sd=Date.now()+6000;
+    while(Date.now()<sd&&!window.__dgSp.start&&!window.__dgSp.done){await new Promise(function(r){setTimeout(r,100);});}
+    var sp=window.__dgSp||{};
+    if(!sp.start&&!sp.done){
+      restore();
+      return {ok:false,why:'مفيش صوت بدأ على '+path+' في 6 ثواني — الجسر موجود والصوت مش بيطلع'};
+    }
+    var dd=Date.now()+15000;
+    while(Date.now()<dd&&!window.__dgSp.done){await new Promise(function(r){setTimeout(r,120);});}
+    restore();
+    sp=window.__dgSp||{};
+    if(!sp.start){return {ok:false,why:'مفيش صوت بدأ على '+path+' — الجسر شغال والصوت مش'};}
+    var firstMs=sp.start-t0;
+    if(!sp.done){return {ok:false,q:'أول صوت بعد '+firstMs+'ms',why:'الصوت بدأ ومخلصش في 15 ثانية على '+path+' — ده القطع'};}
+    var totalMs=sp.done-sp.start;
+    var audioMs=useNative?(st.audioMs||0):0;
+    var played=useNative?(st.played||0):0;
+    if(useNative&&audioMs>0&&totalMs<audioMs*0.8){
+      return {ok:false,q:'أول صوت '+firstMs+'ms · '+totalMs+'ms من '+audioMs+'ms',why:'الصوت وقف قبل آخر النص: اتشغل '+totalMs+'ms من '+audioMs+'ms — ده القطع في آخر الكلام'};
+    }
+    return {ok:true,q:(useNative?('نيتف · أول صوت '+firstMs+'ms · '+totalMs+'ms من '+audioMs+'ms'):('صوت الموبايل · أول صوت '+firstMs+'ms · '+totalMs+'ms')),
+      why:'الصوت بدأ وخلص على '+path+' · أول صوت بعد '+firstMs+'ms · مدة الصوت '+totalMs+'ms'+(useNative?(' · المتوقع '+audioMs+'ms · عينات '+played):' · صوت الموبايل مالوش قياس لطول الصوت، فالمقاس هنا هو البداية والنهاية بس')};
   });
 
   await run('التخزين',async function(){
