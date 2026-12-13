@@ -137,10 +137,23 @@ jobs:
       - name: Apply the Nova life settings row to the web bundle
         run: |
           set -euo pipefail
+          # ota/nova-shell.html replaces index.html, so the app page may be index.html or app.html.
+          # Patch whichever one actually carries the settings row, and fail if neither does.
+          TARGET=""
+          for f in app/src/main/assets/www/index.html app/src/main/assets/www/app.html; do
+            if [ -f "$f" ] && grep -q "guardBtn" "$f"; then TARGET="$f"; break; fi
+          done
+          if [ -z "$TARGET" ]; then
+            echo "::error::no web page carries the settings row - refusing to build"
+            ls -l app/src/main/assets/www/ | head -20
+            exit 1
+          fi
+          echo "patching $TARGET"
+          export TARGET
           # The heredoc keeps the YAML indentation, so strip exactly that before running it.
           cat > /tmp/patch_ai.py <<'PYEOF'
-          import sys
-          p = "app/src/main/assets/www/index.html"
+          import os, sys
+          p = os.environ["TARGET"]
           s = open(p, encoding="utf-8").read()
           changed = []
 
@@ -184,9 +197,9 @@ jobs:
                   s = s.replace(wl, "'deviceInfo fetchUrl flashlight glMicStart glMicStop guardStart guardStatus guardStop installApk lifeStart lifeStatus lifeStop listArabicVoices '", 1)
 
               open(p, "w", encoding="utf-8").write(s)
-              changed.append("index.html")
+              changed.append(p)
           else:
-              print("index.html already carries the row; left alone")
+              print(p + " already carries the row; left alone")
 
           print("patched:", changed or "nothing")
           PYEOF
