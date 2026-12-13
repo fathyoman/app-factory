@@ -65,12 +65,20 @@ class ToolLoopTest {
         assertEquals(0, m.i)
     }
 
-    @Test fun unknownToolAndStepLimit() {
+    @Test fun stepLimitStopsAValidToolLoop() {
+        val log = ActionLog(null)
+        val m = Script("""{"tool":"time","args":{}}""")
+        val r = ToolLoop(m, listOf(ClockTool { "12:00" }), { true }, log, 3).run("حاجة")
+        assertTrue(r.contains("3"))
+        assertEquals(3, log.size()); assertEquals(ActionLog.Outcome.OK, log.last(1)[0].outcome)
+    }
+
+    @Test fun unknownToolAloneIsNeverRun() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"nope","args":{}}""")
         val r = ToolLoop(m, emptyList(), { true }, log, 3).run("حاجة")
-        assertTrue(r.contains("3"))
-        assertEquals(3, log.size()); assertEquals(ActionLog.Outcome.UNKNOWN_TOOL, log.last(1)[0].outcome)
+        assertEquals(ActionLog.Outcome.UNKNOWN_TOOL, log.last(1)[0].outcome)
+        assertTrue(r.contains("مش هنفذ"))
     }
 
     @Test fun garbageModelReplyStops() {
@@ -185,6 +193,23 @@ class ToolLoopTest {
         assertEquals(ActionLog.Outcome.FAILED, log.last(1)[0].outcome)
         assertTrue("it says why: " + log.last(1)[0].detail, log.last(1)[0].detail.contains("اتأخرت"))
         assertTrue("it did not wait the whole 400ms: " + dt, dt < 380)
+    }
+
+    @Test fun anInventedNameGetsOneRetryWithTheRealList() {
+        val m = Script("""{"tool":"clock","args":{}}""", """{"tool":"time","args":{}}""", """{"final":"الساعة ١٢"}""")
+        val r = ToolLoop(m, listOf(ClockTool { "12:00" }), { true }, ActionLog(null)).run("الوقت كام")
+        assertEquals("الساعة ١٢", r)
+        assertTrue("the retry names the real tools: " + m.seen[1], m.seen[1].contains("مش موجودة") && m.seen[1].contains("time"))
+        assertTrue("the second attempt ran: " + m.seen[2], m.seen[2].contains("12:00"))
+    }
+
+    @Test fun aSecondInventedNameStopsWithoutRunningAnything() {
+        val log = ActionLog(null)
+        val m = Script("""{"tool":"calculate","args":{}}""", """{"tool":"weld_log","args":{}}""")
+        val r = ToolLoop(m, listOf(ClockTool { "12:00" }), { true }, log).run("احسب حاجة")
+        assertTrue("it says it will not run an invented name: " + r, r.contains("مش هنفذ"))
+        assertEquals(2, log.size())
+        assertEquals(ActionLog.Outcome.UNKNOWN_TOOL, log.last(1)[0].outcome)
     }
 
     /** A tool that goes somewhere: it records whether it ran. */
