@@ -446,6 +446,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (_: Throwable) {}
         }
         try { out.put("elapsedMs", System.currentTimeMillis() - started) } catch (_: Throwable) {}
+        /* Said in words when the answer comes from a different tier than the one he picked, because
+           that is the difference he would otherwise have to read a log to find. */
+        try {
+            val ran = GgufBrain.chosen(app).tier
+            val stored = GgufBrain.tierOverride(app)
+            if (stored != null && stored != ran) {
+                out.put(
+                    "tierNote",
+                    "شغلت الموديل " + ran + " مش " + stored + "، لأنه هو اللي موجود على الموبايل وبيقدر يشتغل في الرام الحالية."
+                )
+            }
+        } catch (_: Throwable) {}
         return out.toString()
     }
 
@@ -520,11 +532,36 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
         val availRam = AndroidProbes.availRamBytes(app)
-        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier} ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)} brain=${mgr.state.name}#${mgr.id}" +
+        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M" +
+            " ov=${GgufBrain.tierOverride(app) ?: "auto"} tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier}" +
+            " ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)}" +
+            " brain=${mgr.state.name}#${mgr.id} job=${running().ifEmpty { "-" }}" +
+            " tiers=${tierFacts()}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"
     } else ""
+
+    /**
+     * What is on disk for each tier, and whether it is certainly complete: the one line that tells a
+     * stale pin from a missing file from a file that is there but not whole. Bytes on disk first,
+     * then "+c" when the header walk accepted it, "-part" when the bytes are there but the file is not
+     * whole. A tier with nothing on disk reads 0.
+     */
+    private fun tierFacts(): String = try {
+        BrainPins.ALL.joinToString(",") { p ->
+            val f = GgufBrain.modelFile(app, p)
+            val have = if (f.isFile) f.length() else 0L
+            val mark = when {
+                have <= 0L -> ""
+                GgufCheck.complete(f, p) -> "+c"
+                else -> "-part"
+            }
+            p.tier + ":" + have + mark
+        }
+    } catch (t: Throwable) {
+        "?"
+    }
 
     private fun isUnsure(text: String): Boolean {
         val t = text.trim()
