@@ -7,14 +7,19 @@ package com.builder.htmlapp.engine.contract
  * delivery", "a fired alarm is the reminder, an armed one is not yet") are tested off the phone,
  * and the Android side only has to answer questions it can actually answer.
  *
- * A probe that cannot answer returns null, which becomes Check.None: the handle stays open and ends
- * as UNKNOWN at its deadline. That is deliberate. Guessing here would put the optimism back.
+ * Three answers, not two. A probe that answers "not yet" (None) keeps the promise open until its
+ * deadline. A probe that cannot answer at all (Unavailable) says so, and the reason is what the
+ * record shows at the deadline, so "we could not check" never reads like "we checked and it was not
+ * there". Guessing here would put the optimism back.
  */
+
+/** What the foreground probe saw, and when it saw it. The time is the evidence, not decoration. */
+data class Foreground(val pkg: String, val at: Long)
 
 fun interface OutboxProbe { fun rowState(id: Long): String? }        // pending | inflight | done | failed | unknown | null
 fun interface FileProbe { fun exists(path: String): Boolean }
 fun interface AlarmProbe { fun state(id: Int): String? }             // armed | fired | null
-fun interface ForegroundProbe { fun currentPackage(): String? }
+fun interface ForegroundProbe { fun recent(): List<Foreground> }
 fun interface VersionProbe { fun versionCode(): Long }
 fun interface BuildProbe { fun status(runId: String): String? }      // success | failure | running | null
 fun interface JobProbe { fun state(jobId: String): String? }         // ok | failed | pending | null
@@ -38,60 +43,84 @@ class Checkers(
             val id = idOf(h).toLongOrNull()
             when (if (id == null) null else outbox?.rowState(id)?.lowercase()) {
                 /* Handed to the messaging app. The verifier turns this into DRAFTED, never SUCCEEDED. */
-                "done" -> Check.Evidence
+                "done" -> Check.Evidence("outbox:" + idOf(h) + ":done")
                 "failed" -> Check.Contradiction("outbox row " + idOf(h) + " failed")
-                "unknown" -> Check.Contradiction("outbox row " + idOf(h) + " is unknown: it may or may not have left")
+                /* The row itself says it cannot tell whether the message left. That is not a failure
+                   and it is not a delivery: it stays unknown, and the record says why. */
+                "unknown" -> Check.Unavailable("outbox row " + idOf(h) + " is unknown: it may or may not have left")
+                null -> Check.Unavailable("no outbox row " + idOf(h) + " to read")
                 else -> Check.None
             }
         }
         HandleKind.REMINDER -> CheckerFn { h ->
             when (alarm?.state(idOf(h).toIntOrNull() ?: -1)?.lowercase()) {
-                "fired" -> Check.Evidence
+                "fired" -> Check.Evidence("alarm:" + idOf(h) + ":fired")
                 "armed" -> Check.None          // armed is not fired: the promise is still open
-                null -> Check.None
+                null -> Check.Unavailable("no alarm " + idOf(h) + " to read")
                 else -> Check.Contradiction("the reminder is no longer armed")
             }
         }
         HandleKind.PACKAGE -> CheckerFn { h ->
             val want = restOf(h)
-            val now = foreground?.currentPackage()
-            if (now != null && want.isNotEmpty() && now == want) Check.Evidence else Check.None
+            val ring = foreground?.recent() ?: emptyList()
+            when {
+                ring.isEmpty() -> Check.Unavailable("no foreground reading: the accessibility service is not connected")
+                want.isEmpty() -> Check.Unavailable("the handle does not name a package")
+                else -> {
+                    /* It has to be an entry, not a reading: the package coming to the front after
+                       this call started, from something else. A package that was already there, or
+                       the same package again, proves nothing about who opened it. */
+                    val entry = ForegroundLog.entryInto(ring, want, h.openedAt)
+                    if (entry != null) Check.Evidence("pkg:" + want + "@" + entry.at) else Check.None
+                }
+            }
         }
         HandleKind.INSTALLER -> CheckerFn { h ->
-            val was = versionAtDispatch(h)
+            val was = versionAtDispatch(h.handle)
             val now = version?.versionCode()
-            if (was == null || now == null) Check.None
-            else if (now > was) Check.Evidence else Check.None
+            when {
+                was == null -> Check.Unavailable("no versionCode was recorded at dispatch")
+                now == null -> Check.Unavailable("no versionCode to read now")
+                now > was -> Check.Evidence("version_code:" + now + ">" + was)
+                else -> Check.None
+            }
         }
         HandleKind.RUN -> CheckerFn { h ->
             when (build?.status(restOf(h))?.lowercase()) {
-                "success" -> Check.Evidence
+                "success" -> Check.Evidence("build:" + restOf(h) + ":success")
                 "failure" -> Check.Contradiction("the build failed")
+                null -> Check.Unavailable("no build run " + restOf(h) + " to read")
                 else -> Check.None
             }
         }
         HandleKind.JOB -> CheckerFn { h ->
             when (job?.state(restOf(h))?.lowercase()) {
-                "ok" -> Check.Evidence
+                "ok" -> Check.Evidence("job:" + restOf(h) + ":ok")
                 "failed" -> Check.Contradiction("the local job failed")
+                null -> Check.Unavailable("no local job " + restOf(h) + " to read")
                 else -> Check.None
             }
         }
         HandleKind.AGENT -> CheckerFn { h ->
             when (agent?.verdict(restOf(h))?.lowercase()) {
-                "pass" -> Check.Evidence
+                "pass" -> Check.Evidence("agent:" + restOf(h) + ":pass")
                 "fail" -> Check.Contradiction("the task check failed")
+                null -> Check.Unavailable("no task check " + restOf(h) + " to read")
                 /* "inconclusive" is not a pass: the handle keeps waiting and ends as UNKNOWN. */
                 else -> Check.None
             }
         }
-        /* Declared, not implemented yet: a screen read is not wired, and a file handle is used by
-           tools that already report their own file_stat. Both answer None rather than guess. */
-        HandleKind.SCREEN -> CheckerFn { Check.None }
-        HandleKind.NOTIFICATION, HandleKind.UI -> CheckerFn { Check.None }
+        /* Declared, not implemented yet. Nothing in the app can read a screen effect or the
+           notification shade, so these say so instead of pretending to have looked. */
+        HandleKind.SCREEN -> CheckerFn { Check.Unavailable("no screen probe is wired yet") }
+        HandleKind.NOTIFICATION -> CheckerFn { Check.Unavailable("nothing in the app can see the notification shade") }
+        HandleKind.UI -> CheckerFn { Check.Unavailable("nothing in the app can see the screen it drew on") }
     }
 
     companion object {
+        fun idOf(h: OpenHandle): String = idOf(h.handle)
+        fun restOf(h: OpenHandle): String = restOf(h.handle)
+
         fun idOf(handle: String): String {
             val i = handle.indexOf(':')
             return if (i < 0) "" else handle.substring(i + 1)

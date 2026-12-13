@@ -5,7 +5,7 @@ import com.builder.htmlapp.engine.contract.Checker as Ck
  * Off-device checks for the tool result contract and the verifier.
  *
  * Pure Kotlin, no Android: it compiles and runs on a desktop JVM. What it cannot prove is anything
- * that needs the phone (the real checkers, SQLite, the bridge). Those are marked unproven elsewhere.
+ * that needs the phone (the real probes, SQLite, the bridge). Those are marked unproven elsewhere.
  */
 private var passed = 0
 private var failed = 0
@@ -34,6 +34,11 @@ private fun result(
     pending = if (handle == null) null else Pending(handle, deadlineAt),
     verification = Verification(verdict, checker, "tool:test_tool", checkedBy),
     error = error
+)
+
+/** A handle as the verifier sees it, so a checker can be asked the same way the verifier asks. */
+private fun oh(handle: String, openedAt: Long = 0L) = OpenHandle(
+    "c-test", handle, HandleRegistry.specFor(handle)?.kind ?: HandleKind.UI, 0L, ToolState.DISPATCHED, openedAt
 )
 
 fun main() {
@@ -71,8 +76,8 @@ fun main() {
     val tl = InMemoryTimeline()
     val verifier = ResultVerifier(tl, { kind ->
         when (kind) {
-            HandleKind.OUTBOX -> CheckerFn { Check.Evidence }
-            HandleKind.PACKAGE -> CheckerFn { Check.Evidence }
+            HandleKind.OUTBOX -> CheckerFn { Check.Evidence("outbox:7:done") }
+            HandleKind.PACKAGE -> CheckerFn { Check.Evidence("pkg:com.x@20000") }
             else -> null
         }
     }, { now })
@@ -84,12 +89,28 @@ fun main() {
 
     now = 20_000L
     val accepted = verifier.accept(result(ToolState.DISPATCHED, callId = "c2", handle = "pkg:com.x",
-        deadlineAt = now + 600_000L, evidence = Evidence("foreground", "pkg")))
+        deadlineAt = now + 600_000L, evidence = Evidence("foreground", "pkg"), startedAt = 19_000L))
     ok("accept: the deadline is clamped to the registry ceiling",
         accepted.pending != null && accepted.pending!!.deadlineAt == now + 3_000L,
         accepted.pending?.deadlineAt?.toString() ?: "null")
     ok("accept: the handle is opened", tl.open().size == 1)
-    ok("accept: an event is recorded for every result", tl.eventCount() == 2, tl.eventCount().toString())
+    ok("accept: an outcome is recorded", tl.eventCount() == 2, tl.eventCount().toString())
+    ok("accept: the handle remembers when the call started",
+        tl.open()[0].openedAt == 19_000L, tl.open()[0].openedAt.toString())
+
+    /* Retention: the timeline keeps outcomes and promises, not every read that answered itself. */
+    val tlReads = InMemoryTimeline()
+    val reader = ResultVerifier(tlReads, { null }, { now })
+    reader.accept(result(ToolState.SUCCEEDED, callId = "r1", evidence = Evidence("read_back", "40"),
+        verdict = Verdict.SELF, checkedBy = CheckedBy.TOOL))
+    ok("retention: a self-verified read is not stored as an outcome", tlReads.eventCount() == 0,
+        tlReads.eventCount().toString())
+    reader.accept(result(ToolState.FAILED, callId = "r2", error = ToolError("no_target", "no app", false)))
+    ok("retention: a failure is stored", tlReads.eventCount() == 1, tlReads.eventCount().toString())
+    reader.accept(result(ToolState.SUCCEEDED, callId = "r3", evidence = Evidence("row_state", "outbox:9"),
+        verdict = Verdict.INDEPENDENT, checkedBy = CheckedBy.OUTBOX))
+    ok("retention: a result confirmed by something other than the tool is stored",
+        tlReads.eventCount() == 2, tlReads.eventCount().toString())
 
     /* A checker that can see nothing yet: the handle must stay open until the deadline. */
     now = 50_000L
@@ -100,12 +121,18 @@ fun main() {
     now = 51_000L
     ok("evaluate: nothing before the deadline", waiting.evaluate().isEmpty())
     now = 52_500L
+    val quietTransition = waiting.evaluate()
     ok("evaluate: the deadline turns a silent handle into UNKNOWN",
-        waiting.evaluate().let { it.size == 1 && it[0].to == ToolState.UNKNOWN })
+        quietTransition.size == 1 && quietTransition[0].to == ToolState.UNKNOWN)
+    ok("evaluate: a probe that answered no is recorded as no evidence",
+        quietTransition.size == 1 && quietTransition[0].evidenceRef == "no evidence by the deadline",
+        quietTransition.joinToString { it.evidenceRef })
 
     now = 25_000L
     val t1 = verifier.evaluate()
     ok("evaluate: evidence promotes the package handle", t1.size == 1 && t1[0].to == ToolState.SUCCEEDED, t1.toString())
+    ok("evaluate: the promoted record carries what was seen",
+        t1.size == 1 && t1[0].evidenceRef == "pkg:com.x@20000", t1.joinToString { it.evidenceRef })
     ok("evaluate: a second pass does nothing", verifier.evaluate().isEmpty())
 
     now = 100_000L
@@ -120,7 +147,7 @@ fun main() {
 
     now = 200_000L
     val tl3 = InMemoryTimeline()
-    val outbox = ResultVerifier(tl3, { CheckerFn { Check.Evidence } }, { now })
+    val outbox = ResultVerifier(tl3, { CheckerFn { Check.Evidence("outbox:7:done") } }, { now })
     outbox.accept(result(ToolState.DISPATCHED, callId = "c4", handle = "outbox:7", deadlineAt = 0L, evidence = ev))
     val t3 = outbox.evaluate()
     ok("evaluate: an outbox row promotes to DRAFTED, never SUCCEEDED",
@@ -133,40 +160,125 @@ fun main() {
     val t4 = contradicted.evaluate()
     ok("evaluate: a contradicted handle fails", t4.size == 1 && t4[0].to == ToolState.FAILED, t4.toString())
 
+    /* A probe that cannot answer: it must not promote, and the deadline must say why. */
+    now = 400_000L
+    val tl5 = InMemoryTimeline()
+    val blind = ResultVerifier(tl5, {
+        CheckerFn { Check.Unavailable("the accessibility service is off") }
+    }, { now })
+    blind.accept(result(ToolState.DISPATCHED, callId = "c6", handle = "pkg:com.z",
+        deadlineAt = now + 3_000L, evidence = Evidence("dispatch", "pkg:com.z"), startedAt = now))
+    now = 401_000L
+    ok("evaluate: an unavailable probe does not promote", blind.evaluate().isEmpty())
+    ok("evaluate: the reason is written on the open handle",
+        tl5.open().size == 1 && tl5.open()[0].note.startsWith("probe unavailable:"),
+        tl5.open().joinToString { it.note })
+    now = 404_000L
+    val t5 = blind.evaluate()
+    ok("evaluate: an unavailable probe ends UNKNOWN at the deadline",
+        t5.size == 1 && t5[0].to == ToolState.UNKNOWN, t5.toString())
+    ok("evaluate: the record says the probe could not answer, not that nothing was seen",
+        t5.size == 1 && t5[0].evidenceRef == "probe unavailable: the accessibility service is off",
+        t5.joinToString { it.evidenceRef })
+
     // ---- checkers ----
     val ck = Checkers(
-        outbox = OutboxProbe { id -> if (id == 1L) "done" else if (id == 2L) "failed" else null },
+        outbox = OutboxProbe { id -> if (id == 1L) "done" else if (id == 2L) "failed" else if (id == 3L) "unknown" else null },
         alarm = AlarmProbe { id -> if (id == 5) "fired" else if (id == 6) "armed" else null },
-        foreground = ForegroundProbe { "com.whatsapp" },
+        foreground = ForegroundProbe { listOf(Foreground("com.builder.htmlapp", 1_000L), Foreground("com.whatsapp", 5_000L)) },
         version = VersionProbe { 1209L },
         job = JobProbe { id -> if (id == "9") "ok" else "pending" },
         agent = AgentProbe { id -> if (id == "4") "inconclusive" else null },
         versionAtDispatch = { h -> if (h == "installer:new") 1209L else 1200L }
     )
-    ok("checker: a done outbox row is evidence of the handoff",
-        ck.forKind(HandleKind.OUTBOX)!!.check("outbox:1") is Check.Evidence)
-    ok("checker: a failed outbox row contradicts",
-        ck.forKind(HandleKind.OUTBOX)!!.check("outbox:2") is Check.Contradiction)
-    ok("checker: an unknown outbox row contradicts",
-        ck.forKind(HandleKind.OUTBOX)!!.check("outbox:3") is Check.None)
-    ok("checker: a fired reminder is evidence", ck.forKind(HandleKind.REMINDER)!!.check("reminder:5") is Check.Evidence)
-    ok("checker: an armed reminder is not yet evidence", ck.forKind(HandleKind.REMINDER)!!.check("reminder:6") is Check.None)
-    ok("checker: the package being foreground is evidence",
-        ck.forKind(HandleKind.PACKAGE)!!.check("pkg:com.whatsapp") is Check.Evidence)
+    val outboxDone = ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:1"))
+    ok("checker: a done outbox row is evidence of the handoff", outboxDone is Check.Evidence)
+    ok("checker: the outbox evidence says what it saw",
+        outboxDone is Check.Evidence && outboxDone.ref == "outbox:1:done",
+        (outboxDone as? Check.Evidence)?.ref ?: "")
+    ok("checker: a failed outbox row contradicts", ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:2")) is Check.Contradiction)
+    ok("checker: an unknown outbox row is unavailable, not a failure",
+        ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:3")) is Check.Unavailable)
+    ok("checker: a missing outbox row is unavailable, not a failure",
+        ck.forKind(HandleKind.OUTBOX)!!.check(oh("outbox:99")) is Check.Unavailable)
+    ok("checker: a fired reminder is evidence", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:5")) is Check.Evidence)
+    ok("checker: an armed reminder is not yet evidence", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:6")) is Check.None)
+    ok("checker: a missing alarm is unavailable", ck.forKind(HandleKind.REMINDER)!!.check(oh("reminder:77")) is Check.Unavailable)
+    val seenAfter = ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp", openedAt = 4_000L))
+    ok("checker: an entry into the package after the call is evidence", seenAfter is Check.Evidence)
+    ok("checker: the foreground evidence carries the package and the time",
+        seenAfter is Check.Evidence && seenAfter.ref == "pkg:com.whatsapp@5000",
+        (seenAfter as? Check.Evidence)?.ref ?: "")
+    ok("checker: the same entry before the call started is not evidence",
+        ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp", openedAt = 6_000L)) is Check.None)
     ok("checker: another package is not evidence",
-        ck.forKind(HandleKind.PACKAGE)!!.check("pkg:com.other") is Check.None)
+        ck.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.other")) is Check.None)
+
+    /* The entry rule on its own, without a checker around it. */
+    val ring = listOf(Foreground("com.builder.htmlapp", 1_000L), Foreground("com.whatsapp", 5_000L))
+    ok("entry: a change into the package after the call is an entry",
+        ForegroundLog.entryInto(ring, "com.whatsapp", 4_000L)?.at == 5_000L)
+    ok("entry: the same package twice is not an entry",
+        ForegroundLog.entryInto(listOf(Foreground("com.whatsapp", 1_000L), Foreground("com.whatsapp", 5_000L)),
+            "com.whatsapp", 4_000L) == null)
+    ok("entry: a package already in front before the call is not an entry",
+        ForegroundLog.entryInto(ring, "com.whatsapp", 6_000L) == null)
+    ok("entry: an empty ring proves nothing", ForegroundLog.entryInto(emptyList(), "com.whatsapp", 0L) == null)
+    ok("entry: the newest run of the package is the one that counts",
+        ForegroundLog.entryInto(listOf(Foreground("com.whatsapp", 100L), Foreground("com.builder.htmlapp", 200L),
+            Foreground("com.whatsapp", 300L)), "com.whatsapp", 250L)?.at == 300L)
+
+    ForegroundLog.clear()
+    ForegroundLog.record("com.a", 10L)
+    ForegroundLog.record("com.a", 20L)
+    ok("log: repeats of the package in front do not add entries", ForegroundLog.recent().size == 1,
+        ForegroundLog.recent().toString())
+    ok("log: the entry keeps the time it first came to the front", ForegroundLog.recent()[0].at == 10L)
+    for (i in 1..12) ForegroundLog.record("com.p" + i, 100L + i)
+    ok("log: the ring keeps the newest and drops the oldest", ForegroundLog.recent().size == 8,
+        ForegroundLog.recent().size.toString())
+    ok("log: the newest reading is last", ForegroundLog.recent().last().pkg == "com.p12")
+    ForegroundLog.clear()
     ok("checker: a bumped versionCode is evidence",
-        ck.forKind(HandleKind.INSTALLER)!!.check("installer:new") is Check.None) // equal version is not a bump
+        ck.forKind(HandleKind.INSTALLER)!!.check(oh("installer:new")) is Check.None) // equal version is not a bump
     ok("checker: an old versionCode is not evidence",
-        ck.forKind(HandleKind.INSTALLER)!!.check("installer:old") is Check.Evidence)
-    ok("checker: a finished job is evidence", ck.forKind(HandleKind.JOB)!!.check("job:9") is Check.Evidence)
+        ck.forKind(HandleKind.INSTALLER)!!.check(oh("installer:old")) is Check.Evidence)
+    ok("checker: a finished job is evidence", ck.forKind(HandleKind.JOB)!!.check(oh("job:9")) is Check.Evidence)
     ok("checker: an inconclusive task check is not a pass",
-        ck.forKind(HandleKind.AGENT)!!.check("agent:4") is Check.None)
-    ok("checker: a probe that cannot answer stays open", ck.forKind(HandleKind.SCREEN)!!.check("screen:1") is Check.None)
+        ck.forKind(HandleKind.AGENT)!!.check(oh("agent:4")) is Check.None)
+    ok("checker: a screen handle says it cannot be read",
+        ck.forKind(HandleKind.SCREEN)!!.check(oh("screen:1")) is Check.Unavailable)
+
+    val noForeground = Checkers()
+    ok("checker: no foreground probe at all is unavailable",
+        noForeground.forKind(HandleKind.PACKAGE)!!.check(oh("pkg:com.whatsapp")) is Check.Unavailable)
+
+    // ---- the joint v1 core ----
+    ok("v1 core: seven states are the agreed subset", ToolResult.CORE_STATES.size == 7, ToolResult.CORE_STATES.size.toString())
+    ok("v1 core: the enum still knows the other four", ToolState.values().size == 11, ToolState.values().size.toString())
+    val coreOk = ToolState.values().all { st ->
+        val r = when (st) {
+            ToolState.SUCCEEDED -> result(st, evidence = ev)
+            ToolState.DISPATCHED -> result(st, handle = "pkg:com.x", deadlineAt = 2_000L, evidence = Evidence("dispatch", "pkg:com.x"))
+            ToolState.FAILED -> result(st, error = ToolError("x", "y", false))
+            ToolState.REFUSED -> result(st, error = ToolError("blocked", "blocked", false))
+            else -> result(st)
+        }
+        val j = r.toJson()
+        ToolResult.CORE_FIELDS.all { f ->
+            when (f) {
+                "effect.summary" -> j.contains("\"summary\"")
+                "verification.verdict" -> j.contains("\"verdict\"")
+                "verification.checked_by" -> j.contains("\"checked_by\"")
+                else -> j.contains("\"" + f + "\":")
+            }
+        }
+    }
+    ok("v1 core: every state carries the six agreed fields", coreOk)
 
     val json = result(ToolState.SUCCEEDED, evidence = Evidence("file_stat", "/Download/a.txt"))
         .copy(summary = "q\"uote\nline").toJson()
-    ok("json: carries the version", json.contains("\"v\":3"))
+    ok("json: carries the version", json.contains("\"v\":4"), json.take(30))
     ok("json: carries the state in lower case", json.contains("\"state\":\"succeeded\""))
     ok("json: escapes quotes and newlines", json.contains("\\\"") && json.contains("\\n"))
     ok("json: carries the verifier identity", json.contains("\"verifier\":\"tool:test_tool\""))

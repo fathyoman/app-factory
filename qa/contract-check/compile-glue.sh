@@ -7,7 +7,7 @@ PATH="$JAVA_HOME/bin:/tmp/kc/kotlinc/bin:$PATH"
 SRC=app/src/main/java/com/builder/htmlapp/engine/contract
 OUT=$(mktemp -d)
 kotlinc -nowarn -d "$OUT" \
-  "$SRC/ToolResult.kt" "$SRC/Timeline.kt" "$SRC/HandleRegistry.kt" "$SRC/ResultVerifier.kt" "$SRC/Checkers.kt" \
+  "$SRC/ToolResult.kt" "$SRC/Timeline.kt" "$SRC/HandleRegistry.kt" "$SRC/ResultVerifier.kt" "$SRC/Checkers.kt" "$SRC/ForegroundLog.kt" \
   "$SRC/SqliteTimeline.kt" "$SRC/NovaContractGlue.kt" "$SRC/NovaContractBridge.kt" \
   $(find qa/contract-check/android-stub -name '*.kt') 2>&1 | sed 's/^/  /'
 echo "GLUE COMPILE OK"

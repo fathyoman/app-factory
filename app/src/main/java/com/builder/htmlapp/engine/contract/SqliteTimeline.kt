@@ -28,13 +28,17 @@ class SqliteTimeline(ctx: Context) : Timeline {
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS handles (" +
                     "handle TEXT PRIMARY KEY, call_id TEXT NOT NULL, kind TEXT NOT NULL, " +
-                    "deadline_at INTEGER NOT NULL, state TEXT NOT NULL, opened_at INTEGER NOT NULL)"
+                    "deadline_at INTEGER NOT NULL, state TEXT NOT NULL, opened_at INTEGER NOT NULL, " +
+                    "note TEXT NOT NULL DEFAULT '')"
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_events_call ON events(call_id)")
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            /* Nothing to migrate yet. A future version adds tables here; it never drops an old one. */
+            /* Additive only: an older file keeps its rows, it just gains the column. */
+            if (oldVersion < 2) {
+                try { db.execSQL("ALTER TABLE handles ADD COLUMN note TEXT NOT NULL DEFAULT ''") } catch (t: Throwable) { }
+            }
         }
     }
 
@@ -52,10 +56,9 @@ class SqliteTimeline(ctx: Context) : Timeline {
                 v.put("at", event.at)
                 v.put("note", event.note.take(300))
                 helper.writableDatabase.insert("events", null, v)
-                /* Bounded, oldest first, the same discipline as ActionLog's 200. */
-                helper.writableDatabase.execSQL(
-                    "DELETE FROM events WHERE id <= (SELECT MAX(id) - $MAX_EVENTS FROM events)"
-                )
+                /* No row cap here. Only outcomes, promises and transitions reach this table (a read
+                   that answered itself never does), so its growth follows what the user asked for,
+                   not how much the app read. A cap here would quietly drop the record that matters. */
             } catch (t: Throwable) {
                 /* A timeline write must never break the turn that produced it. */
             }
@@ -66,7 +69,7 @@ class SqliteTimeline(ctx: Context) : Timeline {
         val out = ArrayList<OpenHandle>()
         try {
             val c = helper.readableDatabase.rawQuery(
-                "SELECT call_id, handle, kind, deadline_at, state FROM handles", null
+                "SELECT call_id, handle, kind, deadline_at, state, opened_at, note FROM handles", null
             )
             try {
                 while (c.moveToNext()) {
@@ -74,7 +77,7 @@ class SqliteTimeline(ctx: Context) : Timeline {
                     val handle = c.getString(1) ?: continue
                     val kind = enumOrNull<HandleKind>(c.getString(2)) ?: continue
                     val state = enumOrNull<ToolState>(c.getString(4)) ?: continue
-                    out.add(OpenHandle(callId, handle, kind, c.getLong(3), state))
+                    out.add(OpenHandle(callId, handle, kind, c.getLong(3), state, c.getLong(5), c.getString(6) ?: ""))
                 }
             } finally { c.close() }
         } catch (t: Throwable) { }
@@ -89,7 +92,8 @@ class SqliteTimeline(ctx: Context) : Timeline {
             v.put("kind", h.kind.name.lowercase())
             v.put("deadline_at", h.deadlineAt)
             v.put("state", h.state.name.lowercase())
-            v.put("opened_at", System.currentTimeMillis())
+            v.put("opened_at", if (h.openedAt > 0L) h.openedAt else System.currentTimeMillis())
+            v.put("note", h.note.take(200))
             helper.writableDatabase.insertWithOnConflict("handles", null, v, SQLiteDatabase.CONFLICT_REPLACE)
         } catch (t: Throwable) { }
     }
@@ -106,7 +110,6 @@ class SqliteTimeline(ctx: Context) : Timeline {
 
     companion object {
         const val DB_NAME = "nova-timeline.db"
-        const val DB_VERSION = 1
-        const val MAX_EVENTS = 2000
+        const val DB_VERSION = 2
     }
 }

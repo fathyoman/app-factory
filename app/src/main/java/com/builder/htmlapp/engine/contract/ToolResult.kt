@@ -1,7 +1,8 @@
 package com.builder.htmlapp.engine.contract
 
 /**
- * The tool result contract, v3. See TOOL-RESULT-CONTRACT-v3.md.
+ * The tool result contract, v4: the joint v1 core plus optional fields. v1 is the part both sides
+ * agreed to rely on (CORE_FIELDS, CORE_STATES); everything else is ours and may be ignored.
  *
  * One shape for every tool, on both execution paths. Pure Kotlin, no Android imports, so the rules
  * below are compiled and tested off the phone.
@@ -76,7 +77,23 @@ data class ToolResult(
     val version: Int = VERSION
 ) {
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
+
+        /**
+         * The joint v1 core, in wire names: the fields every result carries and a consumer that
+         * knows only v1 may rely on. Everything outside this list is optional, and a consumer must
+         * ignore what it does not know. The rename and nesting map for the other side is in the
+         * contract document we share with them; this list is the code's copy of it.
+         */
+        val CORE_FIELDS: List<String> = listOf(
+            "call_id", "tool", "state", "effect.summary", "verification.verdict", "verification.checked_by"
+        )
+
+        /** The seven states v1 needs. The other four are in the enum and mean what they say. */
+        val CORE_STATES: List<ToolState> = listOf(
+            ToolState.SUCCEEDED, ToolState.DISPATCHED, ToolState.DRAFTED, ToolState.UNKNOWN,
+            ToolState.FAILED, ToolState.REFUSED, ToolState.NEEDS_CONFIRMATION
+        )
 
         /** A result nobody could classify. The honest answer, not a success. */
         fun unknown(callId: String, capabilityId: String, tool: String, at: Long, why: String): ToolResult =
