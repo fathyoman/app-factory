@@ -6501,6 +6501,7 @@ var DGMETA=[
  {id:'downloader',t:'التنزيل',         x:240, y:90,  s:'تنزيل',    dep:['storage','netmode'],           meaning:'التنزيل مش واصل، فالموديلات مش بتنزل.',                          act:'جرّب شبكة تانية، أو اقفل وضع بدون نت.'},
  {id:'memory',   t:'الذاكرة',          x:340, y:90,  s:'ذاكرة',    dep:['storage'],                     meaning:'الذاكرة مش بتقرا، فمش فاكر حاجة عنك.',                          act:'ابعت التقرير.'},
  {id:'claim',    t:'الادعاء',          x:40,  y:154, s:'ادعاء',    dep:['memory'],                      meaning:'التطبيق قال إنه عمل حاجة، والدليل مش موجود.',                    act:'ابعت التقرير: ده ادعاء من غير أثر.'},
+ {id:'build',    t:'النسخة المثبتة',   x:140, y:154, s:'النسخة',   dep:[],                              meaning:'اللي شغال على الموبايل مش هو النسخة اللي إحنا بنصلحها.',          act:'نزّل النسخة الجديدة من جوه التطبيق.'},
  {id:'live',     t:'لايف',             x:40,  y:154, s:'لايف',     dep:['mic','netmode'],               meaning:'المكالمة المباشرة مش هتشتغل من غير مفتاح وميك.',                 act:'حط مفتاح Gemini.'},
  {id:'elev',     t:'الصلاحيات العالية',x:140, y:154, s:'عالية',    dep:['bridge'],                      meaning:'الطريق للصلاحيات العالية واقف في مرحلة معينة.',                  act:'بص على السطر جنب الاختبار: بيقول واقف فين بالظبط.'},
  {id:'modelFile',t:'الموديل',          x:240, y:154, s:'ملف الموديل',dep:['downloader'],                meaning:'ملف الموديل مش موجود أو ناقص.',                                  act:'دوس تنزيل الموديل واستنى لحد ما يخلص.'},
@@ -6518,7 +6519,7 @@ var DGPROV={
  'الموديل':'phone','تحميل الموديل':'phone','التنزيل':'phone','الصلاحيات':'phone','الإقران':'phone',
  'الصلاحيات العالية':'phone','التفريغ':'phone','صوت نيتف':'phone',
  'الذاكرة':'real','التخزين':'real','الإعدادات':'real','المهارات':'real','وضع بدون نت':'real',
- 'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real','الادعاء':'real'
+ 'الجسور':'shim','جسور كاملة':'shim','أزرار الواجهة':'real','الادعاء':'real','النسخة المثبتة':'phone'
 };
 var DGRES={};
 /* Four verdicts, and only one of them is a success.
@@ -7134,6 +7135,9 @@ function dgHead(){
   html+='<span><b style="color:#94a3b8">رام فاضية:</b> '+(p.freeRamMb||'؟')+' من '+(p.totalRamMb||'؟')+' ميجا</span>';
   html+='<span><b style="color:#94a3b8">مساحة فاضية:</b> '+(p.freeDiskMb||'؟')+' ميجا</span>';
   html+='<span><b style="color:#94a3b8">بدون نت:</b> '+(OFF.on?'شغال':'مقفول')+'</span>';
+  /* The one tap that runs the two expensive rows. Without it the fast pass would be the only pass,
+     and the two rows that matter most would never be measured at all. */
+  html+='<span><button onclick="dgHeavy()" style="background:#7c3aed;color:#fff;border:0;border-radius:7px;padding:4px 10px;font-size:11px">'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'</button></span>';
   html+='</div>';
   host.innerHTML=html;
 }
@@ -7186,6 +7190,12 @@ function dgDot(name,state,why,fix,qual){
 /* One verdict, one place. The run and a repair re-run both grade here, so a repair can never
    turn a row green that the run would have called blocked, and a test that measured nothing is
    reported with what it actually returned instead of a fixed sentence that hides its own JSON. */
+/* The two rows that cost real time on his phone: loading the model (63 s cold) and the live
+   questions that wait on it. They are not skipped silently and not faked: they are marked as not
+   run, with the reason, until he asks for them. */
+var DGOPT={heavy:false};
+function dgHeavy(){DGOPT.heavy=true;try{dgSelfTest();}catch(e){}}
+window.dgHeavy=dgHeavy;
 function dgGrade(name,r,ms){
   var meta=dgMeta(name);
   var ok=!!(r&&r.ok);
@@ -7310,6 +7320,7 @@ async function dgSelfTest(){
   /* Generation on its own: the prose. Without a model on the box this is honestly grey, never green. */
   await run('الكتب — الإجابة',async function(){
     if(!b||!b.askBooks){return {ok:false,why:'مفيش جسر الإجابة'};}
+    if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: الإجابة بتوصل للموديل. دوس "جرّب الموديل" عشان تتقاس'};}
     var j={};try{j=JSON.parse(String(b.askBooks('ما هو التصوف')||'{}'));}catch(e){return {ok:false,why:'الرد مش JSON'};}
     if(j.harness||j.engine==='none'){return {ok:false,cannot:true,why:'الإجابة محتاجة موديل، ومفيش موديل على الجهاز ده — الاسترجاع اتجرّب لوحده فوق'};}
     var ans=String(j.answer||'');
@@ -7334,6 +7345,7 @@ async function dgSelfTest(){
   /* The engine, not just the file: this is the step that used to deadlock. */
   await run('تحميل الموديل',async function(){
     if(!b||!b.ask){return {ok:false,why:'مفيش جسر السؤال'};}
+    if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: تحميل الموديل بياخد 63 ثانية في أول رد. دوس "جرّب الموديل" عشان يتقاس'};}
     var cold=false;try{var s0=JSON.parse(b.statusJson());cold=!s0.engineReady;}catch(e){}
     var t0=Date.now();
     var raw='';
@@ -7410,6 +7422,13 @@ async function dgSelfTest(){
     if(!p.wd){return {ok:false,why:'التصحيح اللاسلكي مقفول، فمفيش خدمة إقران أصلاً. المرحلة: قبل الاتصال'};}
     /* The port being found and the pairing then failing is a different fault from not finding the port.
        Saying 'mDNS found nothing' here sent him to check his own setup for a build problem. */
+    var bi2={};try{if(window.Android&&Android.buildInfo){bi2=JSON.parse(String(Android.buildInfo()||'{}'));}}catch(e){bi2={};}
+    if(p.port>0&&p.lastPair&&/libspake2/.test(p.lastPair)&&bi2&&bi2.spake2===false){
+      return {ok:false,why:'البورت اتلقى ('+p.port+') ومكتبة الإقران مش في مجلد مكتبات النسخة المثبتة ('+bi2.versionCode+') — النسخة المثبتة مش هي اللي فيها الملف'};
+    }
+    if(p.port>0&&p.lastPair&&/libspake2/.test(p.lastPair)&&bi2&&bi2.spake2===true){
+      return {ok:false,why:'البورت اتلقى ('+p.port+') والملف موجود في مجلد مكتبات النسخة المثبتة ('+bi2.versionCode+') برضه — يعني العملية مش شايفة مكتباتها، وده مش ملف ناقص'};
+    }
     if(p.port>0&&p.lastPair&&/libspake2/.test(p.lastPair)){
       /* The APK carries lib/arm64-v8a/libspake2.so (checked in the release), so "not found" at
          runtime means the running process cannot see the app's native libraries at all, or the
@@ -7466,16 +7485,27 @@ async function dgSelfTest(){
     return {ok:!!st.state,q:'الحالة: '+st.state,why:JSON.stringify(st).slice(0,220)};
   });
 
+  /* What is installed, from the package manager. The page's own version is the web bundle, which an
+     OTA can carry ahead of the APK underneath it; this is the only line that tells them apart. */
+  await run('النسخة المثبتة',async function(){
+    if(!window.Android||!Android.buildInfo){return {ok:false,cannot:true,why:'مفيش جسر يقرا النسخة المثبتة في البناء ده'};}
+    var bi={};try{bi=JSON.parse(String(Android.buildInfo()||'{}'));}catch(e){return {ok:false,why:'الجسر رد مش JSON: '+((e&&e.message)||e)};}
+    if(!bi||bi.versionCode==null||bi.versionCode<0){return {ok:false,why:'مفيش قراءة لرقم النسخة المثبتة'};}
+    var web='';try{web=String(window.__novaVc||'');}catch(e){}
+    var mism=web&&String(bi.versionCode)!==web;
+    return {ok:true,q:'APK '+bi.versionCode+(web?(' · الصفحة '+web):''),why:'النسخة المثبتة: '+bi.versionCode+' ('+(bi.versionName||'')+') · مجلد المكتبات: '+(bi.nativeLibDir||'؟')+' · libspake2: '+(bi.spake2?'موجود':'ناقص')+' · libnova_llama: '+(bi.llama?'موجود':'ناقص')+' · كلاس الصوت النيتف: '+(bi.nativeTtsClass?'موجود':'ناقص')+(mism?(' · الصفحة بتقول '+web+' والنسخة المثبتة '+bi.versionCode+': الصفحة أحدث من الـAPK'):'')};
+  });
+
   await run('صوت نيتف',async function(){
     if(!window.NativeTts||!NativeTts.status){
       /* Two different faults, and the old line called both "مفيش جسر الصوت الاحتياطي": a build
          that never registered the bridge, and a build that did not ship its class. The bridge can
          answer the second one, so ask it before blaming the APK. */
-      var cls='';
-      try{if(window.Android&&Android.hasClass){cls=String(Android.hasClass('com.builder.htmlapp.NativeTts')||'');}}catch(e){}
-      if(cls==='1'){return {ok:false,why:'الكلاس موجود في النسخة بس الجسر مش متسجل على الصفحة — ده عيب في تسجيل الجسر، مش ملف ناقص'};}
-      if(cls==='0'){return {ok:false,why:'الكلاس مش في النسخة المثبتة أصلًا: النسخة دي اتبنت من غير الجسر'};}
-      return {ok:false,cannot:true,why:'مفيش جسر الصوت الاحتياطي، ومفيش جسر يقرا الكلاس عشان نقول السبب'};
+      var bi={};
+      try{if(window.Android&&Android.buildInfo){bi=JSON.parse(String(Android.buildInfo()||'{}'));}}catch(e){bi={};}
+      if(bi&&bi.nativeTtsClass===true){return {ok:false,why:'الكلاس موجود في النسخة المثبتة ('+bi.versionCode+') بس الجسر مش متسجل على الصفحة — عيب تسجيل، مش ملف ناقص'};}
+      if(bi&&bi.nativeTtsClass===false){return {ok:false,why:'الكلاس مش في النسخة المثبتة ('+bi.versionCode+'): النسخة دي اتبنت من غير جسر الصوت'};}
+      return {ok:false,cannot:true,why:'مفيش جسر الصوت الاحتياطي، ومفيش قراءة للنسخة المثبتة عشان نقول السبب'};
     }
     var ns=JSON.parse(NativeTts.status());
     return {ok:!!(ns&&ns.have),q:'الملف: '+(ns&&ns.have?'موجود':'ناقص'),why:JSON.stringify(ns).slice(0,200)};
@@ -7525,7 +7555,8 @@ async function dgSelfTest(){
   });
 
   await dgSkills();
-  await dgProbes();
+  if(DGOPT.heavy){await dgProbes();}
+  else{try{DG.add('test','live: اتخطّى — اختياري','الأسئلة الحية بتستنى الموديل، فبتتقاس لما تدوس "جرّب الموديل"');}catch(_){}}
   dgRunning=false;
   dgRender();
   dgGraph();
