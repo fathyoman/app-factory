@@ -30,6 +30,9 @@ android {
         resources.excludes += 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
     }
     testOptions {
+        // The engine logs through android.util.Log, which is a stub in JVM unit tests: without this
+        // every call throws "Method i in android.util.Log not mocked" instead of returning a default.
+        unitTests.returnDefaultValues = true
         unitTests.all { t ->
             // The network harness (com.builder.htmlapp.harness) runs the real install path against the
             // real pinned URLs. It needs the network and a few hundred megabytes, so it is off unless
