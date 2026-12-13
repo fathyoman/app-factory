@@ -1,0 +1,666 @@
+package com.builder.htmlapp.speech;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaDataSource;
+import android.media.MediaPlayer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.Log;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The one place the app speaks. The Google voice (translate_tts, chunked) plays through
+ * MediaPlayer, and the phone's own engine is the fallback.
+ *
+ * Every rule that matters is in {@link SpeechChain}: who owns the speaker, which chunk is next,
+ * and that a request ends exactly once. This class does the parts that need Android: downloading,
+ * one MediaPlayer per chunk with prepareAsync, and the audio focus a spoken reply needs.
+ *
+ * There are no temp files any more. The MP3 lives in memory and reaches MediaPlayer through a
+ * MediaDataSource, so there is nothing left behind on cancel, on error or on completion.
+ *
+ * Every log line goes through {@link #log} under the fixed tag NovaSpeech. The text being spoken is
+ * never logged, only its length.
+ */
+public final class NovaSpeech implements SpeechChain.Host {
+
+    public static final String TAG = "NovaSpeech";
+
+    /** How long one chunk may take from download start to playback end before the chain gives up. */
+    private static final int CHUNK_TIMEOUT_MS = 30000;
+    /** Chunk size that keeps translate_tts happy and a reply flowing. */
+    private static final int CHUNK_CHARS = 180;
+    private static final int MAX_CHUNK_BYTES = 4000000;
+
+    /** What the speech layer needs from the activity. */
+    public interface Sink {
+        /** Runs js on the page, on the UI thread. */
+        void postJs(String js);
+        /** Duck the app's own music player while a reply speaks. */
+        void duckMusic(boolean on);
+        void toast(String msg);
+    }
+
+    private final Context ctx;
+    private final Sink sink;
+    private final SpeechChain chain;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    /* ---- the player: one at a time, created and released on the UI thread only ---- */
+    private MediaPlayer player;
+    private int playerRequest = 0;
+    private int playerChunk = -1;
+    private long playerPreparedAt = 0;
+    private final IdentityHashMap<MediaPlayer, Boolean> released = new IdentityHashMap<MediaPlayer, Boolean>();
+    /** The player the watchdog was armed for, so a late fire can never hit a newer one. */
+    private MediaPlayer watchdogFor = null;
+    private final Runnable watchdog = new Runnable() {
+        public void run() {
+            final MediaPlayer armed = watchdogFor;
+            if (armed == null || armed != player) {
+                log("player_timeout_stale", playerRequest, playerChunk, "armed=" + (armed == null ? "none" : "other"));
+                return;
+            }
+            final int req = playerRequest;
+            final int idx = playerChunk;
+            log("player_timeout", req, idx, "ms=" + CHUNK_TIMEOUT_MS);
+            releasePlayer(armed, "timeout");
+            chain.chunkTimeout(req, idx);
+        }
+    };
+
+    /* ---- audio focus: only because the in-app music player really does play over a reply ---- */
+    private boolean focusHeld = false;
+    private Object focusRequest = null;
+
+    /* ---- the phone's own engine: the fallback, and the plain speak() path ---- */
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private boolean ttsIniting = false;
+    private final LinkedList<SysReq> ttsQueue = new LinkedList<SysReq>();
+    private volatile String ttsState = "none";
+    private volatile String ttsErr = "";
+    private volatile int ttsSpoken = 0;
+    private int sysRequest = 0;
+    private final java.util.HashSet<Integer> sysFinished = new java.util.HashSet<Integer>();
+
+    private static final class SysReq {
+        final int request;
+        final String text;
+        final boolean fallback;
+        SysReq(int request, String text, boolean fallback) {
+            this.request = request; this.text = text; this.fallback = fallback;
+        }
+    }
+
+    public NovaSpeech(Context ctx, Sink sink) {
+        this.ctx = ctx.getApplicationContext();
+        this.sink = sink;
+        this.chain = new SpeechChain(this);
+    }
+
+    /* ===================== the two public ways to speak ===================== */
+
+    /** The Google voice, chunked, with the phone's engine as the fallback. */
+    public void speakGoogle(String text) {
+        List<String> parts = chunkText(text, CHUNK_CHARS);
+        int id = chain.start(text, parts);
+        log("request_started", id, -1, "engine=google chunks=" + parts.size());
+    }
+
+    /** The phone's own engine, whole. */
+    public void speakSystem(final String text) {
+        chain.cancelAll();
+        ui.post(new Runnable() {
+            public void run() {
+                sysFinished.clear();
+                int id = ++sysRequest;
+                ttsQueue.add(new SysReq(id, text, false));
+                ensureTts();
+            }
+        });
+    }
+
+    public void cancelAll() {
+        chain.cancelAll();
+        ui.post(new Runnable() {
+            public void run() {
+                sysRequest++;
+                try { if (tts != null && ttsReady) { tts.stop(); } } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    public void shutdown() {
+        cancelAll();
+        ui.post(new Runnable() {
+            public void run() {
+                releasePlayer(player, "shutdown");
+                try { if (tts != null) { tts.shutdown(); } } catch (Throwable ignored) {}
+                tts = null;
+                ttsReady = false;
+                dropFocus("shutdown");
+            }
+        });
+        try { io.shutdownNow(); } catch (Throwable ignored) {}
+    }
+
+    public void probe() { ensureTts(); }
+
+    /** The Arabic voices this phone can actually speak offline, as a JSON array. */
+    public String arabicVoicesJson() {
+        final String[] out = new String[] { "[]" };
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        ui.post(new Runnable() {
+            public void run() {
+                try {
+                    ensureTts();
+                    if (tts != null) {
+                        java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
+                        if (vs != null) {
+                            StringBuilder b = new StringBuilder("[");
+                            boolean first = true;
+                            for (android.speech.tts.Voice v : vs) {
+                                if (v.getLocale() != null && v.getLocale().getLanguage() != null
+                                    && v.getLocale().getLanguage().startsWith("ar") && !v.isNetworkConnectionRequired()) {
+                                    if (!first) { b.append(","); }
+                                    b.append("\"").append(v.getName().replace("\"", "")).append("\"");
+                                    first = false;
+                                }
+                            }
+                            b.append("]");
+                            out[0] = b.toString();
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                latch.countDown();
+            }
+        });
+        try { latch.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
+        return out[0];
+    }
+
+    public String state() { return ttsState; }
+    public String error() { return ttsErr; }
+    public int spokenCount() { return ttsSpoken; }
+
+    /* ===================== SpeechChain.Host ===================== */
+
+    public void chainDownload(final int requestId, final int chunkIndex, final String text) {
+        io.execute(new Runnable() {
+            public void run() {
+                download(requestId, chunkIndex, text);
+            }
+        });
+    }
+
+    public void chainPlay(final int requestId, final int chunkIndex, final byte[] audio) {
+        ui.post(new Runnable() {
+            public void run() {
+                if (chain.isFinished(requestId)) { return; }
+                play(requestId, chunkIndex, audio);
+            }
+        });
+    }
+
+    public void chainStop(final int requestId) {
+        ui.post(new Runnable() {
+            public void run() {
+                log("request_cancelled", requestId, playerChunk, "state=stopping");
+                ui.removeCallbacks(watchdog);
+                watchdogFor = null;
+                /* Only the player this request owns. A newer request may already be playing. */
+                if (playerRequest == requestId) { releasePlayer(player, "stop"); }
+                try { if (tts != null && ttsReady) { tts.stop(); } } catch (Throwable ignored) {}
+                dropFocus("stop");
+            }
+        });
+    }
+
+    public void chainFallback(final int requestId, final int chunkIndex, final String text, final boolean remainder) {
+        log("fallback_started", requestId, chunkIndex, "remainder=" + remainder + " chars=" + text.length());
+        ui.post(new Runnable() {
+            public void run() {
+                releasePlayer(player, "fallback");
+                sysFinished.clear();
+                int sysId = ++sysRequest;
+                ttsQueue.add(new SysReq(sysId, text, true));
+                ensureTts();
+            }
+        });
+    }
+
+    public void chainFinished(final int requestId, boolean ok, final String why) {
+        ui.post(new Runnable() {
+            public void run() {
+                ui.removeCallbacks(watchdog);
+                watchdogFor = null;
+                if (playerRequest == requestId) { releasePlayer(player, "finished"); }
+                if (player == null) { released.clear(); }
+                dropFocus(ok ? "done" : "failed");
+                log("request_finished", requestId, -1, "ok=" + ok + " why=" + why);
+                sink.postJs("window.__onSpeakDone && window.__onSpeakDone()");
+            }
+        });
+    }
+
+    public void chainLog(String event, int requestId, int chunkIndex, String detail) {
+        log(event, requestId, chunkIndex, detail);
+    }
+
+    /* ===================== downloading ===================== */
+
+    private void download(int requestId, int chunkIndex, String text) {
+        if (chain.isFinished(requestId)) { return; }
+        long t0 = System.currentTimeMillis();
+        log("chunk_download_started", requestId, chunkIndex, "chars=" + text.length());
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        try {
+            if (com.builder.htmlapp.net.NovaNet.isOffline(ctx)) {
+                chain.chunkFailed(requestId, chunkIndex, "offline");
+                return;
+            }
+            String url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q="
+                + URLEncoder.encode(text, "UTF-8");
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                chain.chunkFailed(requestId, chunkIndex, "http " + code);
+                return;
+            }
+            in = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                if (chain.isFinished(requestId)) { return; }
+                bos.write(buf, 0, n);
+                if (bos.size() > MAX_CHUNK_BYTES) {
+                    chain.chunkFailed(requestId, chunkIndex, "too big");
+                    return;
+                }
+            }
+            byte[] audio = bos.toByteArray();
+            String why = notMp3Reason(audio);
+            if (why != null) {
+                chain.chunkFailed(requestId, chunkIndex, why);
+                return;
+            }
+            log("chunk_download_completed", requestId, chunkIndex,
+                "bytes=" + audio.length + " ms=" + (System.currentTimeMillis() - t0));
+            chain.chunkReady(requestId, chunkIndex, audio);
+        } catch (Throwable t) {
+            chain.chunkFailed(requestId, chunkIndex, "download " + t.getClass().getSimpleName());
+        } finally {
+            try { if (in != null) { in.close(); } } catch (Throwable ignored) {}
+            try { if (conn != null) { conn.disconnect(); } } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * An MP3 starts with an ID3 tag or a frame sync. Size alone proves nothing: a 200-byte HTML
+     * apology page has a 200 status too, and playing one is the error that used to cut a reply short.
+     */
+    private String notMp3Reason(byte[] b) {
+        if (b == null || b.length < 512) { return "not mp3: too small (" + (b == null ? 0 : b.length) + " bytes)"; }
+        boolean id3 = b.length > 3 && b[0] == 'I' && b[1] == 'D' && b[2] == '3';
+        boolean sync = (b[0] & 0xFF) == 0xFF && (b[1] & 0xE0) == 0xE0;
+        if (!id3 && !sync) { return "not mp3: no header (" + b.length + " bytes)"; }
+        return null;
+    }
+
+    /* ===================== playing ===================== */
+
+    private void play(final int requestId, final int chunkIndex, final byte[] audio) {
+        takeFocus(requestId);
+        releasePlayer(player, "before_new_chunk");
+        final MediaPlayer p = new MediaPlayer();
+        player = p;
+        playerRequest = requestId;
+        playerChunk = chunkIndex;
+        playerPreparedAt = 0;
+        log("player_created", requestId, chunkIndex, "bytes=" + audio.length + " state=idle");
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+            p.setAudioAttributes(attrs);
+            /* Listeners before preparation: a player that fails immediately must still be heard. */
+            p.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                public void onPrepared(MediaPlayer mp) {
+                    if (mp != player || chain.isFinished(requestId)) {
+                        log("player_released", requestId, chunkIndex, "reason=stale_prepared");
+                        releasePlayer(mp, "stale_prepared");
+                        return;
+                    }
+                    playerPreparedAt = System.currentTimeMillis();
+                    log("player_prepared", requestId, chunkIndex, "state=prepared");
+                    try {
+                        mp.start();
+                        log("player_started", requestId, chunkIndex, "state=started");
+                        ui.removeCallbacks(watchdog);
+                        watchdogFor = mp;
+                        ui.postDelayed(watchdog, CHUNK_TIMEOUT_MS);
+                        sink.postJs("window.__onSpeakStart && window.__onSpeakStart()");
+                    } catch (Throwable t) {
+                        log("player_error", requestId, chunkIndex, "start:" + t.getClass().getSimpleName());
+                        releasePlayer(mp, "start_failed");
+                        chain.chunkError(requestId, chunkIndex, "start failed");
+                    }
+                }
+            });
+            p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                public void onCompletion(MediaPlayer mp) {
+                    ui.removeCallbacks(watchdog);
+                    log("player_completed", requestId, chunkIndex,
+                        "ms=" + (playerPreparedAt == 0 ? -1 : System.currentTimeMillis() - playerPreparedAt));
+                    releasePlayer(mp, "completed");
+                    chain.chunkPlayed(requestId, chunkIndex);
+                }
+            });
+            p.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    ui.removeCallbacks(watchdog);
+                    log("player_error", requestId, chunkIndex, "what=" + what + " extra=" + extra);
+                    releasePlayer(mp, "error");
+                    chain.chunkError(requestId, chunkIndex, "what=" + what + " extra=" + extra);
+                    return true;
+                }
+            });
+            p.setOnInfoListener(new MediaPlayer.OnInfoListener() {
+                public boolean onInfo(MediaPlayer mp, int what, int extra) {
+                    log("player_info", requestId, chunkIndex, "what=" + what + " extra=" + extra);
+                    return false;
+                }
+            });
+            p.setDataSource(new BytesSource(audio));
+            p.prepareAsync();
+        } catch (Throwable t) {
+            log("player_error", requestId, chunkIndex, "setup:" + t.getClass().getSimpleName());
+            releasePlayer(p, "setup_failed");
+            chain.chunkError(requestId, chunkIndex, "setup " + t.getClass().getSimpleName());
+        }
+    }
+
+    /** In-memory MP3 for MediaPlayer, so nothing is written to disk and nothing has to be deleted. */
+    private static final class BytesSource extends MediaDataSource {
+        private final byte[] data;
+        BytesSource(byte[] data) { this.data = data; }
+        public int readAt(long position, byte[] buffer, int offset, int size) {
+            if (position >= data.length) { return -1; }
+            int n = (int) Math.min(size, data.length - position);
+            System.arraycopy(data, (int) position, buffer, offset, n);
+            return n;
+        }
+        public long getSize() { return data.length; }
+        public void close() { }
+    }
+
+    /**
+     * The one way a player goes away. Idempotent, and it only clears the active slot when the
+     * player being released is the one in it, so a late callback can never release a newer player.
+     */
+    private void releasePlayer(final MediaPlayer p, final String reason) {
+        if (p == null) { return; }
+        if (released.containsKey(p)) {
+            log("player_released", -1, -1, "reason=" + reason + " already=1");
+            return;
+        }
+        released.put(p, Boolean.TRUE);
+        final boolean wasActive = (p == player);
+        final int req = playerRequest;
+        final int idx = playerChunk;
+        try { p.setOnPreparedListener(null); } catch (Throwable ignored) {}
+        try { p.setOnCompletionListener(null); } catch (Throwable ignored) {}
+        try { p.setOnErrorListener(null); } catch (Throwable ignored) {}
+        try { p.setOnInfoListener(null); } catch (Throwable ignored) {}
+        try { if (p.isPlaying()) { p.stop(); } } catch (Throwable ignored) {}
+        try { p.reset(); } catch (Throwable ignored) {}
+        try { p.release(); } catch (Throwable ignored) {}
+        if (p == player) {
+            player = null;
+            playerRequest = 0;
+            playerChunk = -1;
+            playerPreparedAt = 0;
+            ui.removeCallbacks(watchdog);
+        }
+        log("player_released", req, idx, "reason=" + reason + " active=" + (wasActive ? 1 : 0));
+    }
+
+    /* ===================== audio focus ===================== */
+
+    private void takeFocus(int requestId) {
+        if (focusHeld) { return; }
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) { return; }
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.media.AudioFocusRequest r = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setWillPauseWhenDucked(false)
+                    .build();
+                focusRequest = r;
+                focusHeld = am.requestAudioFocus(r) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            } else {
+                focusHeld = am.requestAudioFocus(null, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            }
+        } catch (Throwable t) {
+            focusHeld = false;
+        }
+        sink.duckMusic(true);
+        log("focus_taken", requestId, -1, "granted=" + focusHeld);
+    }
+
+    private void dropFocus(String why) {
+        if (!focusHeld && focusRequest == null) { return; }
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= 26 && focusRequest instanceof android.media.AudioFocusRequest) {
+                    am.abandonAudioFocusRequest((android.media.AudioFocusRequest) focusRequest);
+                } else {
+                    am.abandonAudioFocus(null);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        focusRequest = null;
+        focusHeld = false;
+        sink.duckMusic(false);
+        log("focus_released", -1, -1, "why=" + why);
+    }
+
+    /* ===================== the phone's own engine ===================== */
+
+    private void ensureTts() {
+        ui.post(new Runnable() {
+            public void run() {
+                if (ttsReady && tts != null) { drainTtsQueue(); return; }
+                if (ttsIniting) { return; }
+                ttsIniting = true;
+                ttsState = "init";
+                log("tts_init_started", -1, -1, "state=init");
+                try {
+                    tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+                        public void onInit(int status) {
+                            ttsIniting = false;
+                            if (status == TextToSpeech.SUCCESS && tts != null) {
+                                int r = tts.setLanguage(new Locale("ar"));
+                                ttsState = (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
+                                    ? "ar-missing" : "ok";
+                                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                                    public void onStart(String id) { }
+                                    public void onDone(String id) { sysUtteranceDone(id, true, ""); }
+                                    public void onStop(String id, boolean interrupted) { sysUtteranceDone(id, false, "stopped"); }
+                                    public void onError(String id) { sysUtteranceDone(id, false, "engine error"); }
+                                });
+                                applyVoice();
+                                ttsReady = true;
+                                log("tts_init_done", -1, -1, "state=" + ttsState);
+                                drainTtsQueue();
+                            } else {
+                                ttsState = "no-engine";
+                                ttsErr = "init status " + status;
+                                ttsReady = false;
+                                try { if (tts != null) { tts.shutdown(); } } catch (Throwable ignored) {}
+                                tts = null;
+                                log("tts_init_done", -1, -1, "state=no-engine status=" + status);
+                                failTtsQueue("no engine");
+                            }
+                        }
+                    });
+                } catch (Throwable t) {
+                    ttsIniting = false;
+                    ttsState = "no-engine";
+                    ttsErr = String.valueOf(t);
+                    tts = null;
+                    failTtsQueue("no engine");
+                }
+            }
+        });
+    }
+
+    /**
+     * Every request that arrived while the engine was starting, in order. A single slot used to
+     * mean the second request silently replaced the first and neither finished.
+     */
+    private void drainTtsQueue() {
+        while (!ttsQueue.isEmpty()) {
+            SysReq r = ttsQueue.poll();
+            if (r.request != sysRequest) {
+                sysFinish(r.request, false, "replaced");
+                continue;
+            }
+            startUtterance(r);
+        }
+    }
+
+    private void failTtsQueue(String why) {
+        while (!ttsQueue.isEmpty()) {
+            SysReq r = ttsQueue.poll();
+            sysFinish(r.request, false, why);
+        }
+    }
+
+    private void startUtterance(SysReq r) {
+        if (tts == null || !ttsReady) { sysFinish(r.request, false, "no engine"); return; }
+        if (r.request != sysRequest) { sysFinish(r.request, false, "replaced"); return; }
+        applyVoice();
+        int rc = tts.speak(r.text, TextToSpeech.QUEUE_FLUSH, null, utteranceId(r.request));
+        log("tts_speak", r.request, -1, "rc=" + rc + " chars=" + r.text.length() + " fallback=" + r.fallback);
+        if (rc != TextToSpeech.SUCCESS) {
+            sysFinish(r.request, false, "speak rc " + rc);
+            return;
+        }
+        ttsSpoken++;
+    }
+
+    private static String utteranceId(int requestId) { return "nova-" + requestId; }
+
+    /** Only the request that owns the id may end on it, so a stale onDone cannot end a newer one. */
+    private void sysUtteranceDone(String id, boolean ok, String why) {
+        int requestId = parseUtterance(id);
+        if (requestId <= 0) { log("tts_stale", -1, -1, "id=" + id); return; }
+        if (requestId != sysRequest) { log("tts_stale", requestId, -1, "id=" + id + " active=" + sysRequest); return; }
+        if (!ok && why.length() > 0) { ttsErr = why; }
+        sysFinish(requestId, ok, why.length() == 0 ? "done" : why);
+    }
+
+    private static int parseUtterance(String id) {
+        if (id == null || !id.startsWith("nova-")) { return -1; }
+        try { return Integer.parseInt(id.substring(5)); } catch (Throwable t) { return -1; }
+    }
+
+    /** The fallback and the plain path both end here, exactly once per request. */
+    private void sysFinish(int requestId, boolean ok, String why) {
+        if (sysFinished.contains(requestId)) {
+            log("finish_ignored", requestId, -1, "tts");
+            return;
+        }
+        sysFinished.add(requestId);
+        log("request_finished", requestId, -1, "engine=system ok=" + ok + " why=" + why);
+        if (requestId != sysRequest) { return; }
+        boolean fromChain = chain.activeRequest() != 0 && !chain.isFinished(chain.activeRequest());
+        if (fromChain) {
+            if (ok) { chain.fallbackDone(chain.activeRequest()); }
+            else { chain.fallbackFailed(chain.activeRequest(), why); }
+        } else {
+            sink.postJs("window.__onSpeakDone && window.__onSpeakDone()");
+        }
+    }
+
+    private void applyVoice() {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences("nova", 0);
+            String name = p.getString("ttsVoice", "");
+            if (name == null || name.length() == 0 || tts == null) { return; }
+            java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
+            if (vs == null) { return; }
+            for (android.speech.tts.Voice v : vs) {
+                if (name.equals(v.getName())) { tts.setVoice(v); return; }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /* ===================== text to chunks ===================== */
+
+    static List<String> chunkText(String text, int max) {
+        List<String> out = new ArrayList<String>();
+        String t = text == null ? "" : text.replace("*", "").replace("#", "").replace("`", "").trim();
+        while (t.length() > max) {
+            int cut = t.lastIndexOf(' ', max);
+            /* A boundary that exists always wins over a hard cut: cutting mid-word makes the engine
+               pronounce a fragment. The hard cut is only for the case with no boundary in the window,
+               and the floor only stops a boundary that would emit a single character. */
+            if (cut < 2) { cut = max; }
+            String head = t.substring(0, cut).trim();
+            if (head.length() > 0) { out.add(head); }
+            t = t.substring(cut).trim();
+        }
+        if (t.length() > 0) { out.add(t); }
+        return out;
+    }
+
+    /* ===================== logging ===================== */
+
+    private void log(String event, int requestId, int chunkIndex, String detail) {
+        try {
+            Log.i(TAG, event + " requestId=" + requestId + " chunkIndex=" + chunkIndex
+                + " gen=" + chain.activeRequest() + " state=" + playerState() + " " + detail);
+        } catch (Throwable ignored) {}
+    }
+
+    private String playerState() {
+        MediaPlayer p = player;
+        if (p == null) { return "none"; }
+        try { return p.isPlaying() ? "playing" : "idle"; } catch (Throwable t) { return "unknown"; }
+    }
+}
