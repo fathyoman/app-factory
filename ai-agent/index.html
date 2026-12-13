@@ -456,6 +456,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
+<script src="agent-loop.js"></script>
 <script>
 var DG_MAX=1400;
 var DG={buf:[]};
@@ -2020,7 +2021,13 @@ function gateNote(name,kind,ok,why,ms){
   return row;
 }
 async function runTool(name,args){
+  var __r=nvResolve(name,args);name=__r.name;args=__r.args;
+  if(!name){return 'لازم اسم الأداة';}
   var kind=gateKind(name),t0=Date.now(),snap=null;
+  if(NVTAINT&&NVTAINT.mustAsk(name)){
+    var tOk=false;try{tOk=await nvTaintAsk(name);}catch(e){tOk=false;}
+    if(!tOk){gateNote(name,kind,false,'محتوى غير موثوق',Date.now()-t0);return 'مش هنفذ '+name+' قبل موافقتك: '+NVTAINT.why(name);}
+  }
   /* وضع التجربة مش التزام: مفيش كتابة، فمفيش لقطة ولا رجوع. بنسجّله على إنه تجربة. */
   var dry=false;
   try{dry=!!(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]);}catch(e){dry=false;}
@@ -2054,6 +2061,14 @@ async function runTool(name,args){
   return out;
 }
 async function runToolInner(name,args){
+  if(name==='find_tools'){
+    var fq=String((args||{}).query||'').trim();
+    var ix=nvToolIndex();
+    var names=ix?NvLoop.search(ix,fq,5):[];
+    if(!names.length){return 'مفيش أداة قريبة من: '+fq+'. جرب كلمات تانية أو رد من غير أدوات.';}
+    return 'أقرب أدوات لـ"'+fq+'" (٥ كحد أقصى). نادي واحدة بـ call_tool:\n'+NvLoop.describe(ix,names);
+  }
+  if(name==='call_tool'){return 'call_tool مش بيتنادى جوه نفسه. استخدم اسم أداة حقيقي.';}
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
   if(name==='self_check'){return nvReport();}
   if(name==='save_skill'){var sn=String(args.name||'').trim().slice(0,40),st=String(args.instructions||'').trim().slice(0,1500);if(!sn||!st){return 'لازم اسم وتعليمات';}CSK.push({id:'c_'+Date.now(),name:sn,text:st});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();return 'اتحفظت مهارة "'+sn+'" وهي شغالة من دلوقتي (تتمسح من الإعدادات).';}
@@ -2133,7 +2148,7 @@ function nativeFetch(url){
       var id=Android.fetchUrl(url);
       if(id<0){res({ok:false,body:'غير مسموح'});return;}
       fetchPend[id]=res;
-      setTimeout(function(){if(fetchPend[id]){delete fetchPend[id];res({ok:false,body:'انتهت مهلة الاتصال'});}},25000);
+      setTimeout(function(){if(fetchPend[id]){delete fetchPend[id];res({ok:false,body:'انتهت مهلة الاتصال'});}},30000);
     }else{
       fetch(url).then(function(r){return r.text().then(function(t){res({ok:r.ok,body:t});});}).catch(function(e){res({ok:false,body:''+e});});
     }
@@ -2188,6 +2203,8 @@ function addStep(text){
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
 }
 var STEP_LABELS={
+  find_tools:function(a){return '🔎 بيدور على أداة: '+(a.query||'');},
+  call_tool:function(a){return '⚙️ بينفذ: '+(a.tool||'');},
   search_web:function(a){return '🔎 بيدور في الإنترنت عن: '+(a.query||'');},
   open_url:function(a){try{return '🌐 بيفتح: '+new URL(a.url||'').hostname;}catch(e){return '🌐 بيفتح صفحة';}},
   notify:function(){return '🔔 بيبعت إشعار';},
@@ -2470,6 +2487,36 @@ async function readSSE(r){
 }
 
 var NV_RO={now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
+/* ===== طبقة الأدوات وحلقة الوكيل =====
+   find_tools + call_tool بدل ما الـ٦٧ أداة يتحمّلوا في كل نداء. المفتاح aiToolDiscovery:
+   '1' بيشغلها، وأي حاجة تانية بتسيب الكتالوج كامل زي الأول. الحراس (سقف النداءات،
+   قص النتيجة، المهل، سقف التوكن) شغالين في الحالتين. */
+var NV_FIND={name:'find_tools',description:'Search Nova tools by words and return the closest ones with their arguments. Call it first when you need a tool you were not given.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'What you want to do, in Arabic or English'}},required:['query']}};
+var NV_CALL={name:'call_tool',description:'Run one Nova tool by its exact name with its arguments as a JSON object. Use a name that find_tools returned.',parameters:{type:'OBJECT',properties:{tool:{type:'STRING'},args:{type:'STRING',description:'JSON object of the tool arguments, e.g. {"query":"..."}'}},required:['tool']}};
+function nvDiscoveryOn(){try{return localStorage.getItem('aiToolDiscovery')==='1';}catch(e){return false;}}
+var NV_TOOLIX=null;
+function nvToolIndex(){if(!NV_TOOLIX){try{NV_TOOLIX=NvLoop.index(TOOLS[0].function_declarations);}catch(e){NV_TOOLIX=null;}}return NV_TOOLIX;}
+function nvDecls(names){var all=TOOLS[0].function_declarations,m={};all.forEach(function(d){m[d.name]=d;});return (names||[]).map(function(n){return m[n];}).filter(Boolean);}
+/* أسماء الأدوات اللي بتتحط في النداء الجاي: null = من غير أدوات خالص. */
+function nvToolNames(turn){
+  if(turn&&!turn.canCall()){return null;}
+  if(!nvDiscoveryOn()){return TOOLS[0].function_declarations.map(function(d){return d.name;});}
+  return ['find_tools','call_tool'];
+}
+function nvGeminiTools(turn){var n=nvToolNames(turn);if(n===null){return undefined;}if(nvDiscoveryOn()){return [{function_declarations:[NV_FIND,NV_CALL]}];}return [{function_declarations:nvDecls(n)}];}
+function nvOaiTools(turn){var n=nvToolNames(turn);if(n===null){return null;}var list=nvDiscoveryOn()?[NV_FIND,NV_CALL]:nvDecls(n);return list.map(function(f){return {type:'function',function:{name:f.name,description:f.description,parameters:oaiSchema(f.parameters||{type:'object',properties:{}},false,true)}};});}
+/* call_tool بيتحل لاسم الأداة الحقيقي قبل أي بوابة، عشان حراسة الأداة الأصلية تفضل شغالة. */
+function nvResolve(name,args){
+  if(name!=='call_tool'){return {name:name,args:args||{}};}
+  var t=String((args||{}).tool||'').trim();
+  var a=(args||{}).args;
+  if(typeof a==='string'){try{a=JSON.parse(a||'{}');}catch(e){a=null;}}
+  if(!a||typeof a!=='object'){a={};}
+  return {name:t,args:a};
+}
+/* تلوّث الدور: أي قراية لمحتوى غير موثوق بتخلي الكتابة والفعل يسألوا الأول. */
+var NVTAINT=null;
+function nvTaintAsk(name){return confirmCard('محتاج موافقتك',NVTAINT.why(name),'موافق');}
 function nvGC(m){var g={maxOutputTokens:liveOn?400:(window.__nvQuick?700:2500)};if(!window.__noThink){if(/gemini-2\.5-flash/.test(m)){g.thinkingConfig={thinkingBudget:0};}else if(/gemini-3/.test(m)){g.thinkingConfig={thinkingLevel:window.__nvQuick?'minimal':'low'};}}return g;}
 function nvLog(type,msg){try{var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');a.push({t:Date.now(),k:type,m:typeof msg==='string'?msg.slice(0,200):msg});localStorage.setItem('aiNvLog',JSON.stringify(a.slice(-120)));}catch(e){}}
 async function readSSE2(r){
@@ -2488,7 +2535,7 @@ async function readSSE2(r){
 }
 async function chatGemini(sys,msgs,key){
   try{return await chatGeminiInner(sys,msgs,key);}
-  finally{sqFinish();}
+  finally{NVTAINT=null;sqFinish();}
 }
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
 function gbadMark(m){GBAD[m]=Date.now();try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}
@@ -2507,6 +2554,7 @@ async function chatGeminiInner(sys,msgs,key){
   (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<1800000;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='';
+  var turn=window.NvLoop?NvLoop.newTurn():null;NVTAINT=window.NvLoop?NvLoop.newTaint():null;
   try{
   for(var round=0;round<5;round++){
     var r=null,tx='',sres=null;var __t0=Date.now();
@@ -2515,7 +2563,7 @@ async function chatGeminiInner(sys,msgs,key){
       try{
         var ac9=new AbortController();window.__nvTmo=setTimeout(function(){ac9.abort();},liveOn?6000:Math.min((window.__nvQuick?4000:(mi<2?4500:9000)),Math.max(1500,8000-(Date.now()-__t0))));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-          body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:TOOLS),generationConfig:nvGC(GMODELS[gmIdx])})
+          body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:nvGeminiTools(turn)),generationConfig:nvGC(GMODELS[gmIdx])})
         ,signal:ac9.signal});
       }catch(fe){clearTimeout(window.__nvTmo);
         if(spokeThisReply){return {ok:true,reply:reply};}
@@ -2543,9 +2591,22 @@ async function chatGeminiInner(sys,msgs,key){
     if(txt){reply=txt;}
     conv.push({role:'model',parts:parts});
     if(!calls.length){return {ok:true,reply:reply};}
+    /* الدور اللي وقف على سقف التوكن ممنوع يشغّل أدواته، بس لازم يرد على كل نداء
+       عشان المحادثة تفضل سليمة عند الموديل. */
+    if(turn){turn.finish(window.__nvTrunc||'');window.__nvTrunc='';}
+    if(turn&&turn.capStop){
+      conv.push({role:'user',parts:calls.map(function(c){return {functionResponse:{name:c.functionCall.name,response:{result:'الدور ده وقف عند سقف التوكن، فمش هنفذ أدوات. اكتب الرد في رسالة جديدة.'}}};})});
+      return {ok:true,reply:reply||'الرد اتقطع عند سقف التوكن. قول "كمّل" وأنا أكمل.'};
+    }
+    if(turn&&(!turn.canCall()||calls.length>turn.left())){
+      conv.push({role:'user',parts:calls.map(function(c){return {functionResponse:{name:c.functionCall.name,response:{result:'وصلنا سقف ٥ نداءات أدوات في الدور الواحد. مفيش تنفيذ زيادة.'}}};})});
+      return {ok:true,reply:reply||'(تم)'};
+    }
+    if(turn){turn.spend(calls.length);}
     var resps=[];
     async function runOne(fc0){var fc=fc0.functionCall;var lbl=(STEP_LABELS[fc.name]||function(){return '\u2699\ufe0f '+fc.name;})(fc.args||{});var st=addStep(lbl);var result,t1=Date.now();
-      try{result=await runTool(fc.name,fc.args||{});}catch(te){result='\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0623\u062f\u0627\u0629: '+te.message;nvLog('tool',fc.name+': '+te.message);}
+      try{if(window.NvLoop){result=await NvLoop.withTimeout(runTool(fc.name,fc.args||{}),NvLoop.LIMITS.toolTimeoutMs,fc.name);}else{result=await runTool(fc.name,fc.args||{});}}catch(te){result=(te&&te.code==='timeout')?'الأداة اتأخرت عن ١٠ ثواني واتلغت. جرب تاني أو غير الطريقة.':'\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0623\u062f\u0627\u0629: '+te.message;nvLog('tool',fc.name+': '+te.message);}
+      if(window.NvLoop){result=NvLoop.clip(result);if(NVTAINT){NVTAINT.note(fc.name);}if(turn){turn.result(!NvLoop.isFailure(result));}}
       if(typeof result==='string'&&/^\u062e\u0637\u0623|\u0645\u0634 \u0645\u062a\u0627\u062d|\u0641\u0634\u0644/.test(result)){nvLog('tool',fc.name+': '+result.slice(0,80));}
       var dt=Date.now()-t1;if(dt>4000){nvLog('slow',fc.name+' '+dt+'ms');}
       st.textContent+=' \u2713';return {functionResponse:{name:fc.name,response:{result:typeof result==='string'?result:JSON.stringify(result)}}};}
@@ -2561,15 +2622,17 @@ async function chatOAI(p,sys,msgs,key){
   var convo=[{role:'system',content:sys}];
   msgs.forEach(function(m){convo.push({role:m.role==='model'?'assistant':'user',content:m.text});});
   var reply='';var noToolsNow=false;
+  var turn=window.NvLoop?NvLoop.newTurn():null;NVTAINT=window.NvLoop?NvLoop.newTaint():null;
   key=String(key||'').replace(/[^\x21-\x7e]/g,'');
   try{
   for(var round=0;round<6;round++){
     var body={model:P.model,messages:convo,max_tokens:P.maxOut};
-    if(!P.noTools&&!noToolsNow){body.tools=oaiTools(p==='groq'||p==='openrouter');body.tool_choice='auto';}
+    var oaiT=nvOaiTools(turn);
+    if(!P.noTools&&!noToolsNow&&oaiT){body.tools=oaiT;body.tool_choice='auto';}
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
     if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathyoman/app-factory';headers['X-Title']='Mosaadi';}
-    var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},20000);
+    var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},30000);
     if(!r.ok){var tx=await r.text();var why=oaiReason(tx);
       if(body.tools&&!noToolsNow&&/^(400|413|422|429)$/.test(String(r.status))){noToolsNow=true;addStep('\u26a0\ufe0f '+P.name+' '+r.status+': '+why+' | بجرب من غير أدوات');continue;}
       return {ok:false,err:P.name+' '+r.status+': '+why};}
@@ -2581,19 +2644,26 @@ async function chatOAI(p,sys,msgs,key){
     convo.push(am);
     var calls=msg.tool_calls||[];
     if(!calls.length){return {ok:true,reply:reply};}
+    if(turn&&(!turn.canCall()||calls.length>turn.left())){
+      for(var cz=0;cz<calls.length;cz++){convo.push({role:'tool',tool_call_id:calls[cz].id,content:'وصلنا سقف ٥ نداءات أدوات في الدور الواحد. مفيش تنفيذ زيادة.'});}
+      return {ok:true,reply:reply||'(تم)'};
+    }
+    if(turn){turn.spend(calls.length);}
     for(var ci=0;ci<calls.length;ci++){
       var tc=calls[ci];
       var args={};try{args=JSON.parse(tc.function.arguments||'{}');}catch(pe){}
       var lbl=(STEP_LABELS[tc.function.name]||function(){return '⚙️ '+tc.function.name;})(args);
       var st=addStep(lbl);
       var result;
-      try{result=await runTool(tc.function.name,args);}catch(te){result='خطأ في الأداة: '+te.message;}
+      try{if(window.NvLoop){result=await NvLoop.withTimeout(runTool(tc.function.name,args),NvLoop.LIMITS.toolTimeoutMs,tc.function.name);}else{result=await runTool(tc.function.name,args);}}catch(te){result=(te&&te.code==='timeout')?'الأداة اتأخرت عن ١٠ ثواني واتلغت. جرب تاني أو غير الطريقة.':'خطأ في الأداة: '+te.message;}
+      if(window.NvLoop){result=NvLoop.clip(result);if(NVTAINT){NVTAINT.note(tc.function.name);}if(turn){turn.result(!NvLoop.isFailure(result));}}
       st.textContent+=' ✓';
       convo.push({role:'tool',tool_call_id:tc.id,content:typeof result==='string'?result:JSON.stringify(result)});
     }
   }
   return {ok:true,reply:reply||'(تم)'};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
+  finally{NVTAINT=null;}
 }
 
 /* ===== voice ===== */
