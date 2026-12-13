@@ -21,9 +21,10 @@ object SufiStore {
      * الاتصال الوحيد بقاعدة الكتب. بيفضل مفتوح طول عمر العملية: فتح الفهرس كان رخيص على ١٢١ ميجا،
      * وعلى ١ جيجا بقى أغلى من البحث نفسه، فمفيش فتح ولا قفل في كل نداء.
      */
-    private val link = SingleConnection<SQLiteDatabase> { path ->
-        SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY)
-    }
+    private val link = SingleConnection<SQLiteDatabase>(
+        { db -> db.isOpen },
+        { path -> SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY) }
+    )
 
     /** الاتصال الحالي، وبيفتح واحد لو مفيش. */
     fun open(ctx: Context): SQLiteDatabase? = link.get(dbFile(ctx).absolutePath)

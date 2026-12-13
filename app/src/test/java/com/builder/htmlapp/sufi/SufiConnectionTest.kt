@@ -95,4 +95,35 @@ class SufiConnectionTest {
         assertNull(link.get("/books/sufi_corpus.db"))
         assertEquals(0, link.opens)
     }
+
+    /**
+     * The bug the phone reported: "attempt to re-open an already-closed object".
+     *
+     * A handle can be closed without going through drop() or close(): the pack is replaced under an
+     * open reader, or a query closes the database it read from. The cache used to keep handing that
+     * dead handle out for the rest of the session, so every search after it failed with the same
+     * sentence and only a restart helped. With an aliveness check the dead handle is replaced on the
+     * next call, and the count of real opens says so.
+     */
+    @Test fun aConnectionClosedBehindOurBackIsReplacedNotHandedOutAgain() {
+        val opener = Opener()
+        val link = SingleConnection<Conn>({ it -> !it.closed }, { path -> opener.open(path) })
+        val first = link.get("/books/sufi_corpus.db")
+        assertNotNull(first)
+        /* Something else closed the database the cache is holding. */
+        opener.all[0].close()
+        val second = link.get("/books/sufi_corpus.db")
+        assertNotNull(second)
+        assertFalse("a closed handle must never come back out of the cache", first === second)
+        assertEquals("the dead handle is replaced by exactly one fresh open", 2, opener.made)
+        assertFalse(opener.all[1].closed)
+    }
+
+    /** And while it is healthy, the aliveness check must not cost an extra open. */
+    @Test fun anAliveConnectionIsStillReusedWithoutReopening() {
+        val opener = Opener()
+        val link = SingleConnection<Conn>({ it -> !it.closed }, { path -> opener.open(path) })
+        repeat(30) { link.get("/books/sufi_corpus.db") }
+        assertEquals(1, opener.made)
+    }
 }
