@@ -1,0 +1,172 @@
+/* تستات «مهمة على الموبايل» والقفل، بنفس طريقة gate-dialog.test.mjs: كل تست في عملية node لوحده.
+ * التشغيل:  node ai-agent/phone-task.test.mjs
+ *
+ * اللي بيتست هنا هو الكود اللي في الصفحة نفسها: بيتقص من index.html بين علامتين، عشان التست
+ * يفضل على النسخة اللي بتتشحن مش على نسخة تانية.
+ */
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const target = join(here, 'index.html');
+
+const stub = `
+import { readFileSync } from 'node:fs';
+globalThis.window = globalThis;
+const PAGE = readFileSync(${JSON.stringify(target)}, 'utf8');
+const B = 'var STEP_LABELS={';
+const start = PAGE.indexOf('/* ===== مهمة على الموبايل من الشات =====');
+const end = PAGE.indexOf(B, start);
+if (start < 0 || end < 0) { console.log('FAIL: the phone-task block is not in the page'); process.exit(1); }
+const BLOCK = PAGE.slice(start, end);
+
+const store = new Map();
+globalThis.localStorage = {
+  getItem: k => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: k => store.delete(k),
+  key: i => Array.from(store.keys())[i] || null,
+  get length() { return store.size; },
+};
+globalThis.document = {
+  getElementById: () => null,
+  addEventListener: () => {},
+  hidden: false,
+};
+globalThis.location = { search: '' };
+const steps = [], msgs = [], dg = [], dbs = [];
+globalThis.addStep = t => steps.push(String(t));
+globalThis.addMsg = (c, t) => msgs.push([c, String(t)]);
+globalThis.DG = { add: (k, t) => dg.push([k, String(t)]) };
+globalThis.DB = { add: (k, t) => dbs.push([k, String(t)]) };
+globalThis.HIST = [];
+globalThis.confirmCard = async () => globalThis.__ok !== false;
+globalThis.syncSw = () => {};
+(0, eval)(BLOCK);   // indirect eval: the page's functions land on globalThis, like in the browser
+
+const pass = m => { console.log('PASS: ' + m); process.exit(0); };
+const fail = m => { console.log('FAIL: ' + m); process.exit(1); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+`;
+
+const tests = {
+  t1_no_goal_runs_nothing: `
+    const calls = [];
+    globalThis.Android = { agentRun(g) { calls.push(g); }, agentConfig() {} };
+    localStorage.setItem('aiProvider', 'groq');
+    const out = await runPhoneTask({});
+    if (calls.length) return fail('started a task with no goal: ' + JSON.stringify(calls));
+    if (!/اكتب المهمة/.test(out)) return fail('unexpected answer: ' + out);
+    pass('no goal -> nothing runs');`,
+
+  t2_without_bridge_says_so: `
+    globalThis.Android = {};
+    const out = await runPhoneTask({ goal: 'افتح يوتيوب' });
+    if (!/التطبيق بس/.test(out)) return fail('unexpected answer: ' + out);
+    if (AG.on) return fail('AG.on stayed true');
+    pass('no bridge -> the page says it is app-only');`,
+
+  t3_pushes_config_then_starts_once: `
+    const calls = [];
+    globalThis.Android = {
+      agentConfig(url, model, key, gem, gemModel) { calls.push(['cfg', url, model, key, gem]); },
+      agentRun(goal) { calls.push(['run', goal]); },
+    };
+    localStorage.setItem('aiProvider', 'groq');
+    localStorage.setItem('groqKey', 'gsk_x');
+    localStorage.setItem('geminiKey', 'AIza_y');
+    const out = await runPhoneTask({ goal: 'افتح انستجرام' });
+    if (calls.length !== 2) return fail('expected config then run, got ' + JSON.stringify(calls));
+    if (calls[0][0] !== 'cfg') return fail('config was not pushed first');
+    if (calls[0][1] !== 'https://api.groq.com/openai/v1') return fail('wrong base url: ' + calls[0][1]);
+    if (calls[0][3] !== 'gsk_x') return fail('wrong key: ' + calls[0][3]);
+    if (calls[0][4] !== 'AIza_y') return fail('gemini key not passed: ' + calls[0][4]);
+    if (calls[1][0] !== 'run' || calls[1][1] !== 'افتح انستجرام') return fail('wrong run call: ' + JSON.stringify(calls[1]));
+    if (!AG.on) return fail('AG.on not set');
+    if (!/بدأت/.test(out)) return fail('unexpected answer: ' + out);
+    const again = await runPhoneTask({ goal: 'حاجة تانية' });
+    if (calls.length !== 2) return fail('a second task started while one was running');
+    if (!/مهمة شغالة/.test(again)) return fail('busy answer missing: ' + again);
+    pass('config pushed, one run, second call refused while busy');`,
+
+  t4_done_lands_in_the_chat: `
+    globalThis.Android = { agentRun() {}, agentConfig() {} };
+    AG.on = true;
+    window.__onAgentDone(JSON.stringify({ ok: true, text: 'خلصت: فتحت يوتيوب', setup: false, task: 'x' }));
+    if (AG.on) return fail('AG.on not cleared');
+    if (!msgs.some(m => m[0] === 'bot' && m[1].indexOf('فتحت يوتيوب') >= 0)) return fail('no bot message: ' + JSON.stringify(msgs));
+    if (!dbs.some(d => d[0] === 'model')) return fail('the answer was not saved to memory');
+    msgs.length = 0;
+    AG.on = true;
+    window.__onAgentDone(JSON.stringify({ ok: false, text: 'مقفولة', setup: true }));
+    if (!msgs.some(m => /خدمة إمكانية الوصول/.test(m[1]))) return fail('no setup hint: ' + JSON.stringify(msgs));
+    pass('done posts the answer, saves it, and explains the setup when asked');`,
+
+  t5_steps_are_shown: `
+    window.__onAgentStep(JSON.stringify({ step: 'فتحت يوتيوب' }));
+    if (!steps.some(s => s.indexOf('فتحت يوتيوب') >= 0)) return fail('step not shown: ' + JSON.stringify(steps));
+    window.__onAgentStep('not json');
+    if (steps.length !== 1) return fail('bad payload produced a line');
+    pass('a step line is shown, junk is ignored');`,
+
+  t6_lock_toggles_and_calls_the_native_lock: `
+    let locked = 0;
+    globalThis.Android = { lockApp() { locked++; } };
+    if (lockOn()) return fail('lock on by default');
+    lockTog();
+    if (!lockOn()) return fail('toggle did not store the setting');
+    if (locked !== 1) return fail('lockApp not called on enable');
+    lockTog();
+    if (lockOn()) return fail('toggle did not clear the setting');
+    if (locked !== 1) return fail('lockApp called on disable');
+    pass('lock is opt-in, calls the native lock screen, and clears');`,
+
+  t8_refusal_runs_nothing: `
+    const calls = [];
+    globalThis.Android = { agentRun(g) { calls.push(g); }, agentConfig() { calls.push('cfg'); } };
+    globalThis.__ok = false;
+    const out = await runPhoneTask({ goal: 'امسح محادثة' });
+    if (calls.length) return fail('ran after a refusal: ' + JSON.stringify(calls));
+    if (!/اتلغت/.test(out)) return fail('unexpected answer: ' + out);
+    if (AG.on) return fail('AG.on stayed true after a refusal');
+    pass('a refused task starts nothing and frees the slot');`,
+
+  t7_version_falls_back_to_the_apk: `
+    let asked = 0;
+    globalThis.Android = { appVersion() { asked++; return 1189; } };
+    window.__nvVC = 0;
+    const L1 = 'if(!window.__nvVC){window.__nvVC=Number((location.search.match(/[?&]vc=(\\\\d+)/)||[])[1])||0;}';
+    const L2 = 'if(!window.__nvVC){try{if(window.Android&&Android.appVersion){window.__nvVC=Android.appVersion()||0;}}catch(e){}}';
+    const i1 = PAGE.indexOf(L1), i2 = PAGE.indexOf(L2);
+    if (i1 < 0 || i2 < 0) return fail('the version fallback is not in the page');
+    const SNIP = PAGE.slice(i1, i2 + L2.length);
+    (0, eval)(SNIP);
+    if (asked !== 1) return fail('appVersion not asked: ' + asked);
+    if (window.__nvVC !== 1189) return fail('version not taken from the APK: ' + window.__nvVC);
+    window.__nvVC = 0;
+    location.search = '?vc=1175';
+    (0, eval)(SNIP);
+    if (window.__nvVC !== 1175) return fail('the link version must win: ' + window.__nvVC);
+    pass('with no version in the link the APK answers; the link still wins');`,
+};
+
+let bad = 0;
+for (const [name, body] of Object.entries(tests)) {
+  const src = stub + `
+(async () => {
+${body}
+})();
+await sleep(4000); fail('timeout');`;
+  try {
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', src], { stdio: 'pipe', timeout: 15000 });
+    process.stdout.write('[' + name + '] ' + out.toString());
+  } catch (e) {
+    bad++;
+    const o = e.stdout?.toString() || '';
+    process.stdout.write('[' + name + '] ' + o);
+    if (!o.length) { console.log('FAIL ' + name + ': ' + e.message); }
+  }
+}
+console.log(bad ? ('FAILURES: ' + bad) : 'ALL PASS');
+process.exit(bad ? 1 : 0);

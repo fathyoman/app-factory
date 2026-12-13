@@ -6,6 +6,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.builder.htmlapp.access.TrustedCaller
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 
 /**
@@ -20,6 +22,112 @@ import org.json.JSONObject
 class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: TrustedCaller) {
 
     private val app get() = activity.applicationContext
+
+    /* On-device work runs here, never on the page's thread.
+     *
+     * A JavaScript bridge call does not return until this Java method does, so anything slow in here
+     * stops the page itself: its timers, its paint, and every message typed after it. So the page does
+     * not wait for the work at all. It starts a job and polls it; the bridge calls answer immediately.
+     *
+     * One job at a time, one thread: a second question asked while the first is still running is told
+     * the phone is busy rather than queued behind it or run beside it on the same model. Nothing is ever
+     * cancelled or retried here, because a native generation cannot be interrupted and a second attempt
+     * on a wedged engine would only wedge the next message too. A job that never finishes keeps the
+     * bridge busy, and every later message is answered at once with that fact instead of hanging. */
+    private val bridge = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-brain-bridge").apply { isDaemon = true }
+    }
+    private val jobIds = AtomicInteger(0)
+    private val jobLock = Any()
+    private var jobId = 0
+    private var jobKind = ""
+    private var jobDone = true
+    private var jobResult: String? = null
+
+    /** What the page is waiting on, if anything: for the diagnostic line and for the busy answer. */
+    private fun running(): String = synchronized(jobLock) { if (jobDone) "" else jobKind }
+
+    /**
+     * Starts one job and returns at once: {"id":N,"kind":"..."} or {"busy":true,"kind":"..."}.
+     *
+     * [kind] is "books" (the walk, no model), "booksModel" (walk plus generation) or anything else for
+     * a plain local reply. The page polls [jobPoll] with the id it was given.
+     */
+    @JavascriptInterface
+    fun jobStart(kind: String, system: String, user: String): String {
+        if (!trusted.ok()) return ""
+        val k = kind.trim()
+        val id: Int
+        synchronized(jobLock) {
+            if (!jobDone) return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+            id = jobIds.incrementAndGet()
+            jobId = id
+            jobKind = k
+            jobDone = false
+            jobResult = null
+        }
+        bridge.execute {
+            val out = try {
+                when (k) {
+                    "books" -> askBooksNow(user)
+                    "booksModel" -> askBooksModelNow(user)
+                    else -> askNow(system, user)
+                }
+            } catch (t: Throwable) {
+                "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
+            }
+            /* A result is kept only for the job that is still the current one, so a late answer can
+               never be read by a later question. */
+            synchronized(jobLock) { if (jobId == id) { jobResult = out; jobDone = true } }
+        }
+        return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
+    }
+
+    /**
+     * {"pending":true} while it runs, the job's own JSON once it is done, {"gone":true} for an id that is
+     * no longer current. Reading it again after it is done returns the same answer: polling twice cannot
+     * run anything twice.
+     */
+    @JavascriptInterface
+    fun jobPoll(id: Int): String {
+        if (!trusted.ok()) return ""
+        synchronized(jobLock) {
+            if (id != jobId) return "{\"gone\":true}"
+            if (!jobDone) return "{\"pending\":true}"
+            return jobResult ?: "{\"ok\":false,\"reason\":" + JSONObject.quote("no result") + "}"
+        }
+    }
+
+    /** Which job is running, for the page's diagnostic strip. Empty when nothing runs. */
+    @JavascriptInterface
+    fun jobBusy(): String = if (!trusted.ok()) "" else JSONObject.quote(running())
+
+    /**
+     * The old blocking shape, kept for a page that has not been updated yet: it starts the same job and
+     * waits for it here, but never longer than [deadlineMs]. A wedged job is not retried; it answers
+     * BUSY from then on until it finishes.
+     */
+    private fun awaitJob(kind: String, system: String, user: String, deadlineMs: Long): String {
+        val started = jobStart(kind, system, user)
+        val o = try { JSONObject(started) } catch (_: Throwable) { null }
+        if (o == null) return started
+        if (o.optBoolean("busy")) {
+            return "{\"ok\":false,\"kind\":\"BUSY\",\"stage\":" + JSONObject.quote(kind) +
+                ",\"reason\":" + JSONObject.quote("the phone is still working on the previous reply") + "}"
+        }
+        val id = o.optInt("id")
+        val until = System.currentTimeMillis() + deadlineMs
+        while (System.currentTimeMillis() < until) {
+            val p = jobPoll(id)
+            /* Read the flag, do not search the text: a reply is free to contain the word "pending",
+               and a string match would then hand back a half-finished answer. */
+            val pj = try { JSONObject(p) } catch (_: Throwable) { null }
+            if (pj == null) { if (p.isNotEmpty()) return p } else if (!pj.optBoolean("pending")) return p
+            try { Thread.sleep(50) } catch (_: InterruptedException) { break }
+        }
+        return "{\"ok\":false,\"kind\":\"TIMEOUT\",\"stage\":" + JSONObject.quote(kind) +
+            ",\"reason\":" + JSONObject.quote("the phone did not answer within " + (deadlineMs / 1000) + "s") + "}"
+    }
 
     private fun post(js: String) {
         try { web.post { web.evaluateJavascript(js, null) } } catch (_: Throwable) {}
@@ -254,14 +362,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun setTier(tier: String) {
         if (!trusted.ok()) return
-        GgufBrain.unload()
-        GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
+        /* Off the page thread: unloading waits for the engine lock, and a generation in flight holds it. */
+        bridge.execute {
+            GgufBrain.unload()
+            GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
+        }
     }
 
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
-        GgufBrain.unload()
+        bridge.execute { GgufBrain.unload() }
     }
 
     /** The timings of the last generation, so the panel can report first-token time and rate. */
@@ -272,8 +383,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * already shows "بيفكر". A failure comes back as {ok:false, reason} and never as an empty answer.
      */
     @JavascriptInterface
-    fun ask(system: String, user: String): String {
-        if (!trusted.ok()) return ""
+    fun ask(system: String, user: String): String =
+        if (!trusted.ok()) "" else awaitJob("ask", system, user, GEN_DEADLINE_MS)
+
+    /** The generation itself. Runs on the bridge thread, never on the page's thread. */
+    private fun askNow(system: String, user: String): String {
         val out = JSONObject()
         val started = System.currentTimeMillis()
         try {
@@ -312,7 +426,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * they do not, the model is never called and the app says so plainly.
      */
     @JavascriptInterface
-    fun askBooks(question: String): String = if (trusted.ok()) try {
+    fun askBooks(question: String): String =
+        if (!trusted.ok()) "" else awaitJob("books", "", question, WALK_DEADLINE_MS)
+
+    private fun askBooksNow(question: String): String = try {
         lastGen = null
         /* The passages are the answer: the walk found the words, so the owner reads them. No model
            runs on this path, so a generation cannot fail here and the books cannot come back empty. */
@@ -320,7 +437,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
             (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
-    } else ""
+    }
 
     /**
      * The same question, answered by the on-device model instead of the passage text.
@@ -330,7 +447,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * answer fail.
      */
     @JavascriptInterface
-    fun askBooksModel(question: String): String = if (trusted.ok()) try {
+    fun askBooksModel(question: String): String =
+        if (!trusted.ok()) "" else awaitJob("booksModel", "", question, GEN_DEADLINE_MS)
+
+    private fun askBooksModelNow(question: String): String = try {
         lastGen = null
         val s = com.builder.htmlapp.brain.BrainAnswer.answer(
             ctx = app,
@@ -347,7 +467,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     } catch (t: Throwable) {
         "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
             (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
-    } else ""
+    }
 
     /**
      * The walk's own JSON, plus the timings of the generation behind it. Token counts are not exposed
@@ -372,7 +492,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
         val availRam = AndroidProbes.availRamBytes(app)
-        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M tier=${pin.tier} ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)} brain=${mgr.state.name}#${mgr.id}" +
+        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier} ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)} brain=${mgr.state.name}#${mgr.id}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"
@@ -385,6 +505,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     companion object {
+        /**
+         * How long the old blocking shape may wait before it answers without the phone's brain.
+         *
+         * The walk is a local SQLite lookup: on the shipped corpus (20,568 passages) a full text scan
+         * takes about 100 ms on a desktop, so eight seconds is already a broken walk. A generation is
+         * real CPU work on a small phone, so it gets a minute and a quarter. Neither is a cancellation:
+         * the job keeps running, and the next question is told the phone is busy.
+         */
+        const val WALK_DEADLINE_MS = 8_000L
+        const val GEN_DEADLINE_MS = 75_000L
+
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")
 

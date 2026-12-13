@@ -44,6 +44,18 @@ public class NotificationReceiver extends BroadcastReceiver {
                 if (p2.getBoolean("morning", false)) { MainActivity.scheduleMorningAlarm(c, p2.getInt("morning_min", 450)); }
             } catch (Exception ignored) {}
         }
+        // الأذان: كل مرة بيضرب بيعيد ضرب اللي بعده (بكرة كمان)، فمش محتاج يفتح التطبيق.
+        if ("prayer".equals(kind)) {
+            try {
+                android.content.SharedPreferences p4 = c.getSharedPreferences("nova", 0);
+                if (p4.getBoolean("pray", false)) {
+                    double la = 30.79, lo = 31.0;
+                    try { la = Double.parseDouble(p4.getString("pray_lat", "30.79")); } catch (Throwable ignored) {}
+                    try { lo = Double.parseDouble(p4.getString("pray_lon", "31.0")); } catch (Throwable ignored) {}
+                    MainActivity.schedulePrayerAlarms(c, la, lo);
+                }
+            } catch (Throwable ignored) {}
+        }
         if (kind != null && kind.startsWith("adhkar")) {
             try {
                 android.content.SharedPreferences p = c.getSharedPreferences("nova", 0);

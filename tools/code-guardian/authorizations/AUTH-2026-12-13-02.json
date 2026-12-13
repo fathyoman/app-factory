@@ -1,0 +1,19 @@
+{
+  "id": "AUTH-2026-12-13-02",
+  "surfaces": [
+    "egyptian-voice"
+  ],
+  "files": [
+    "app/src/main/assets/persona.json",
+    "app/src/main/java/com/builder/htmlapp/engine/Persona.kt"
+  ],
+  "accept": {
+    "app/src/main/assets/persona.json": "bca84aad2d3dc46d4e986b1e349e3f03d8bd7474a1f8ca8d62416f0b17ad604b",
+    "app/src/main/java/com/builder/htmlapp/engine/Persona.kt": "d6f4a5eb6241f97cf7da9e1e7fb5746385a550b0c5905d22f4b3fa1b975726c2"
+  },
+  "reason": "Typed-chat identity profile: adds a versioned personality block and a separate local profile read; the legacy persona bridge and the voice paths are unchanged.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-13T07:45:00+02:00",
+  "expires_at": "2027-01-12T07:45:00+02:00",
+  "guard": false
+}

@@ -22,6 +22,8 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private WebView w;
     private static WebView sWebView;
+    /** المهمة اللي بتشتغل على الشاشة دلوقتي. واحدة بس في المرة، زي /agent في تليجرام. */
+    private static volatile com.builder.htmlapp.engine.AgentLoop agentRunning;
     private com.builder.htmlapp.theme.NovaThemeBridge themeBridge;
     private ValueCallback<Uri[]> fileCallback;
     private android.view.View lockOverlay;
@@ -132,6 +134,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
+        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         try {
             com.builder.htmlapp.theme.NovaTheme t0 = com.builder.htmlapp.theme.NovaThemeStore.theme(this);
@@ -390,8 +394,8 @@ public class MainActivity extends Activity {
         // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
         // and writes what it did to the audit log.
         w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
-        // Resume the bot after a restart. startPolling() does nothing when no token is saved.
-        tg.startPolling();
+        // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
+        if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
@@ -964,6 +968,101 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 ArabicRouter.INSTANCE.warm(MainActivity.this);
             }
+            /* ===== مهمة على الموبايل من الشات =====
+               نفس الحلقة اللي /agent في تليجرام بيستخدمها: بتقرا الشاشة، الموديل يختار فعل واحد،
+               وبوابة المخاطر بترفض الفلوس والتطبيقات الحساسة قبل التنفيذ. الجديد إن الصفحة بقت
+               تقدر تبدأها، والخطوات بترجع لها سطر سطر وهي شغالة. */
+            @JavascriptInterface public void agentRun(String goal) {
+                if (!isTrustedCaller()) { return; }
+                final String task = goal == null ? "" : goal.trim();
+                if (task.length() == 0) {
+                    agentDone("", false, "اكتب المهمة الأول.", false);
+                    return;
+                }
+                if (com.builder.htmlapp.NovaAccessibilityService.instance == null) {
+                    agentDone(task, false, "خدمة إمكانية الوصول مقفولة، فمش قادر أقرا الشاشة أو أدوس. فعّلها من «تحكم نوفا» وبعدين جرّب تاني.", true);
+                    return;
+                }
+                if (agentRunning != null) {
+                    agentDone(task, false, "فيه مهمة شغالة دلوقتي. استنى تخلص، أو أوقفها الأول.", false);
+                    return;
+                }
+                final android.content.SharedPreferences mp = getSharedPreferences("nova_model", 0);
+                final com.builder.htmlapp.engine.ModelSettings ms = com.builder.htmlapp.engine.ModelSettings.fromValues(
+                        mp.getString("provider", null), mp.getString("baseUrl", null),
+                        mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
+                        mp.getString("apiKey", null));
+                final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(getFilesDir());
+                final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
+                        new com.builder.htmlapp.engine.GuardedLlamaEngine(
+                                new com.builder.htmlapp.engine.JniLlamaEngine(llamaFile, 2048, 4),
+                                llamaFile, com.builder.htmlapp.engine.LlamaModel.SIZE_BYTES, com.builder.htmlapp.engine.LlamaModel.SHA256),
+                        256);
+                final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
+                        com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms,
+                                mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null,
+                                mp.getString("geminiModel", null),
+                                new kotlin.jvm.functions.Function0<String>() {
+                                    public String invoke() {
+                                        com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                                        return svc == null ? null : svc.foregroundPackage();
+                                    }
+                                }, llamaClient),
+                        new NovaUiController(MainActivity.this), 12);
+                /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
+                   بيلغوا قص بعض. */
+                loop.setAudit(NovaCommands.actionLog(MainActivity.this));
+                agentRunning = loop;
+                new Thread(new Runnable() { public void run() {
+                    String out;
+                    try {
+                        out = loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
+                            public kotlin.Unit invoke(String line) { agentStep(line); return kotlin.Unit.INSTANCE; }
+                        });
+                    } catch (Throwable t) {
+                        out = "وقفت: " + t.getClass().getSimpleName()
+                                + (t.getMessage() == null ? "" : (": " + t.getMessage()));
+                    }
+                    agentRunning = null;
+                    agentDone(task, true, out, false);
+                }}, "nova-agent").start();
+            }
+            @JavascriptInterface public void agentStop() {
+                if (!isTrustedCaller()) { return; }
+                com.builder.htmlapp.engine.AgentLoop l = agentRunning;
+                if (l != null) { try { l.cancel(); } catch (Throwable ignored) {} }
+            }
+            /* إعدادات النموذج اللي فتحي كتبها في صفحة نوفا بقت توصل للطبقة الأصلية، عشان /agent
+               في تليجرام و«مهمة على الموبايل» يستخدموا نفس السيرفر اللي هو ظبطه، بدل ما يكتبه مرتين. */
+            @JavascriptInterface public void agentConfig(String baseUrl, String model, String apiKey, String geminiKey, String geminiModel) {
+                if (!isTrustedCaller()) { return; }
+                try {
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("nova_model", 0).edit();
+                    /* فاضي مش معناه «امسح»: الصفحة بتبعت فاضي لما تختار مزود تاني، ومسح عنوان
+                       سيرفر كان فتحي ظبطه في «تحكم نوفا» بيضيّع إعداده. الفاضي بيتساب زي ما هو. */
+                    if (baseUrl != null && baseUrl.trim().length() > 0) { ed.putString("baseUrl", baseUrl.trim()); }
+                    if (model != null && model.trim().length() > 0) { ed.putString("model", model.trim()); }
+                    if (apiKey != null && apiKey.trim().length() > 0) { ed.putString("apiKey", apiKey.trim()); }
+                    if (geminiKey != null && geminiKey.trim().length() > 0) { ed.putString("geminiKey", geminiKey.trim()); }
+                    if (geminiModel != null && geminiModel.trim().length() > 0) { ed.putString("geminiModel", geminiModel.trim()); }
+                    ed.apply();
+                } catch (Throwable ignored) {}
+            }
+            /** اختيار الاسم من الإعدادات. فاضي = يرجع للي في persona.json. */
+            @JavascriptInterface public void setPersonaName(String name) {
+                if (!isTrustedCaller()) { return; }
+                try { com.builder.htmlapp.engine.Persona.INSTANCE.setName(MainActivity.this, name == null ? "" : name); } catch (Throwable ignored) {}
+            }
+            /** شخصية نوفا كما هي في assets/persona.json: الصفحة بتبني منها نفس سطر المحرك. */
+            @JavascriptInterface public String persona() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try { return com.builder.htmlapp.engine.Persona.INSTANCE.json(MainActivity.this); } catch (Throwable t) { return "{}"; }
+            }
+            /** Profile with the locally selected name for the text-only chat engine. */
+            @JavascriptInterface public String personalityProfile() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try { return com.builder.htmlapp.engine.Persona.INSTANCE.profileJson(MainActivity.this); } catch (Throwable t) { return "{}"; }
+            }
             @JavascriptInterface public void startVoiceInput() {
                 if (!isTrustedCaller()) { return; }
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -1167,6 +1266,54 @@ public class MainActivity extends Activity {
                     getSharedPreferences("nova", 0).edit().putBoolean("adhkar", true).putInt("adhkar_m", morningMin).putInt("adhkar_e", eveningMin).apply();
                     scheduleAdhkarAlarms(MainActivity.this, morningMin, eveningMin);
                 } catch (Exception e) { android.util.Log.w("Nova", "scheduleAdhkar failed: " + e); }
+            }
+            /** نوفا حية: خدمة أمامية بتخلي الجزء الأصلي شغال بين الفتحات. */
+            @JavascriptInterface public void aliveStart() {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.start(MainActivity.this); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public void aliveStop() {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.stop(MainActivity.this); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public String aliveStatus() {
+                if (!isTrustedCaller()) { return "off"; }
+                try { return NovaAliveService.isOn(MainActivity.this) ? "on" : "off"; } catch (Throwable t) { return "off"; }
+            }
+            /* تليجرام اختيار منفصل عن «نوفا حية»: مقفول افتراضيًا، ونوفا شغالة محلي من غيره. */
+            @JavascriptInterface public String aliveTgGet() {
+                if (!isTrustedCaller()) { return "off"; }
+                try { return NovaAliveService.tgWanted(MainActivity.this) ? "on" : "off"; } catch (Throwable t) { return "off"; }
+            }
+            @JavascriptInterface public void aliveTgSet(boolean on) {
+                if (!isTrustedCaller()) { return; }
+                try { NovaAliveService.setTgWanted(MainActivity.this, on); } catch (Throwable ignored) {}
+            }
+            /** إذن المنبه الدقيق: granted / denied / na. الحالة بتتقال في الإعدادات بدل وعد مش مضمون. */
+            @JavascriptInterface public String exactAlarmState() {
+                if (!isTrustedCaller()) { return "na"; }
+                return exactAlarmStateFor(MainActivity.this);
+            }
+            @JavascriptInterface public void exactAlarmAsk() {
+                if (!isTrustedCaller()) { return; }
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    }
+                } catch (Throwable ignored) {}
+            }
+            /** مواقيت الصلاة في الخلفية: الإحداثيات من الصفحة، والباقي أصلي عشان تعيش والتطبيق مقفول. */
+            @JavascriptInterface public void schedulePrayer(String lat, String lon) {
+                if (!isTrustedCaller()) { return; }
+                double la = 30.79, lo = 31.0;
+                try { la = Double.parseDouble(lat); } catch (Throwable ignored) {}
+                try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {}
+                try { schedulePrayerAlarms(MainActivity.this, la, lo); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface public void cancelPrayer() {
+                if (!isTrustedCaller()) { return; }
+                try { cancelPrayerAlarms(MainActivity.this); } catch (Throwable ignored) {}
             }
             @JavascriptInterface public void scheduleMorning(int minutes) {
                 if (!isTrustedCaller()) { return; }
@@ -1920,6 +2067,122 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
     }
+    /* ===== أذان الصلاة في الخلفية =====
+       الصفحة بتدي الإحداثيات مرة واحدة، والطبقة الأصلية بقت هي اللي بتجيب المواقيت وتضرب المنبهات
+       وتعيد ضربها كل يوم. قبل كده الصفحة كانت بتضرب ٣ أيام قدام بس، فلما التطبيق يقفل تلات أيام
+       الأذان كان بيقف من غير ما حد يعرف. */
+    /** هل النظام سامح بالمنبه الدقيق؟ من غيره المنبهات بتتأخر، فالحالة بتتعرض للمستخدم. */
+    public static String exactAlarmStateFor(android.content.Context c) {
+        try {
+            if (Build.VERSION.SDK_INT < 31) { return "granted"; }
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            if (am == null) { return "na"; }
+            return am.canScheduleExactAlarms() ? "granted" : "denied";
+        } catch (Throwable t) { return "na"; }
+    }
+
+    public static void schedulePrayerAlarms(final android.content.Context c, final double lat, final double lon) {
+        final android.content.Context app = c.getApplicationContext();
+        app.getSharedPreferences("nova", 0).edit().putBoolean("pray", true)
+                .putString("pray_lat", String.valueOf(lat)).putString("pray_lon", String.valueOf(lon)).apply();
+        new Thread(new Runnable() { public void run() {
+            try {
+                String[] en = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                String[] ar = {"\u0627\u0644\u0641\u062c\u0631", "\u0627\u0644\u0638\u0647\u0631", "\u0627\u0644\u0639\u0635\u0631", "\u0627\u0644\u0645\u063a\u0631\u0628", "\u0627\u0644\u0639\u0634\u0627\u0621"};
+                java.util.Calendar day = java.util.Calendar.getInstance();
+                for (int d = 0; d < 2; d++) {
+                    String ds = String.format(java.util.Locale.US, "%02d-%02d-%04d",
+                            day.get(java.util.Calendar.DAY_OF_MONTH), day.get(java.util.Calendar.MONTH) + 1,
+                            day.get(java.util.Calendar.YEAR));
+                    org.json.JSONObject t = timingsFor(ds, lat, lon);
+                    if (t != null) {
+                        for (int i = 0; i < en.length; i++) {
+                            String hm = t.optString(en[i], "");
+                            int sp = hm.indexOf(':');
+                            if (sp <= 0) { continue; }
+                            int hh, mm;
+                            try {
+                                hh = Integer.parseInt(hm.substring(0, sp).trim());
+                                mm = Integer.parseInt(hm.substring(sp + 1, sp + 3).trim());
+                            } catch (Throwable bad) { continue; }
+                            java.util.Calendar w = (java.util.Calendar) day.clone();
+                            w.set(java.util.Calendar.HOUR_OF_DAY, hh);
+                            w.set(java.util.Calendar.MINUTE, mm);
+                            w.set(java.util.Calendar.SECOND, 0);
+                            long delay = w.getTimeInMillis() - 10L * 60L * 1000L - System.currentTimeMillis();
+                            if (delay < 5000) { continue; }
+                            armPrayer(app, 9100 + d * 10 + i,
+                                    "\u0628\u0627\u0642\u064a 10 \u062f\u0642\u0627\u064a\u0642 \u0639\u0644\u0649 \u0623\u0630\u0627\u0646 " + ar[i],
+                                    "\u0628\u0627\u0642\u064a \u0639\u0634\u0631 \u062f\u0642\u0627\u064a\u0642 \u0639\u0644\u0649 \u0623\u0630\u0627\u0646 " + ar[i], delay);
+                        }
+                    }
+                    day.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                }
+            } catch (Throwable ignored) {}
+        }}, "nova-prayer").start();
+    }
+
+    private static org.json.JSONObject timingsFor(String date, double lat, double lon) {
+        java.net.HttpURLConnection cn = null;
+        try {
+            String url = "https://api.aladhan.com/v1/timings/" + date
+                    + "?latitude=" + String.format(java.util.Locale.US, "%.3f", lat)
+                    + "&longitude=" + String.format(java.util.Locale.US, "%.3f", lon) + "&method=5";
+            cn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            cn.setConnectTimeout(15000);
+            cn.setReadTimeout(15000);
+            if (cn.getResponseCode() != 200) { return null; }
+            java.io.InputStream in = cn.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); }
+            in.close();
+            org.json.JSONObject o = new org.json.JSONObject(bo.toString("UTF-8"));
+            org.json.JSONObject data = o.optJSONObject("data");
+            return data == null ? null : data.optJSONObject("timings");
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (cn != null) { try { cn.disconnect(); } catch (Throwable ignored) {} }
+        }
+    }
+
+    private static void armPrayer(android.content.Context c, int id, String title, String body, long delayMs) {
+        try {
+            android.content.Intent i = new android.content.Intent(c, NotificationReceiver.class);
+            i.putExtra("id", id);
+            i.putExtra("title", title);
+            i.putExtra("body", body);
+            i.putExtra("kind", "prayer");
+            i.putExtra("speak", true);
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, id, i,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            long at = System.currentTimeMillis() + delayMs;
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            } else {
+                am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void cancelPrayerAlarms(android.content.Context c) {
+        try {
+            c.getSharedPreferences("nova", 0).edit().putBoolean("pray", false).apply();
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            for (int d = 0; d < 2; d++) {
+                for (int i = 0; i < 5; i++) {
+                    android.content.Intent in = new android.content.Intent(c, NotificationReceiver.class);
+                    android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(c, 9100 + d * 10 + i, in,
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                    am.cancel(pi);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static void cancelAdhkarAlarms(android.content.Context c) {
         try {
             android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
@@ -1944,6 +2207,30 @@ public class MainActivity extends Activity {
     }
     private String jsQuote(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ") + "\"";
+    }
+    /** خطوة من مهمة الموبايل، بتروح للصفحة سطر سطر وهي شغالة. */
+    private void agentStep(String line) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("step", line == null ? "" : line);
+            agentJs("window.__onAgentStep&&window.__onAgentStep(" + jsQuote(o.toString()) + ")");
+        } catch (Throwable ignored) {}
+    }
+    /** نهاية المهمة: النتيجة، أو سبب إنها ما بدأتش. */
+    private void agentDone(String task, boolean ran, String text, boolean setup) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", ran);
+            o.put("text", text == null ? "" : text);
+            o.put("setup", setup);
+            o.put("task", task == null ? "" : task);
+            agentJs("window.__onAgentDone&&window.__onAgentDone(" + jsQuote(o.toString()) + ")");
+        } catch (Throwable ignored) {}
+    }
+    private void agentJs(final String code) {
+        runOnUiThread(new Runnable() { public void run() {
+            try { if (w != null) { w.evaluateJavascript(code, null); } } catch (Throwable ignored) {}
+        }});
     }
     private void ensureNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33

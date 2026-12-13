@@ -60,10 +60,18 @@ class GgufEngine(
 
         const val TAG = "NOVA_GEN"
 
-        /** Half the cores, never more than four: llama.cpp slows down past that on a phone. */
+        /**
+         * How many cores the model gets: two fewer than the phone has, never more than six.
+         *
+         * Two things set the ceiling. Decoding a small model on a phone is bound by memory bandwidth,
+         * not by arithmetic, so the curve flattens around four to six threads and the extra ones on a
+         * little core cost more than they return. And generation now runs while the page paints, so
+         * two cores stay with the UI: a fully saturated phone is what makes a waiting screen feel
+         * frozen. Eight cores give six, six give four, four give two.
+         */
         fun defaultThreads(): Int {
             val cores = try { Runtime.getRuntime().availableProcessors() } catch (e: Throwable) { 4 }
-            return (cores / 2).coerceIn(2, 4)
+            return (cores - 2).coerceIn(2, 6)
         }
     }
 

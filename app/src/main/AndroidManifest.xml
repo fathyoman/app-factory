@@ -21,6 +21,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
@@ -47,6 +48,9 @@
             </intent-filter>
         </receiver>
         <service android:name=".GuardService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".NovaAliveService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="personal assistant: keeps the owner's scheduled alerts and his own chat bridge alive between app launches"/>
+        </service>
         <service android:name=".share.FloatingShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
         <activity android:name=".share.ShareConsentActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".share.ShareSetupActivity" android:exported="false"/>

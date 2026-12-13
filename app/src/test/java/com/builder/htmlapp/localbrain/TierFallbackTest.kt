@@ -28,6 +28,21 @@ class TierFallbackTest {
     }
 
     @Test
+    fun a_held_file_that_is_there_but_not_complete_gives_way_to_a_complete_smaller_file() {
+        /* The phone in the field: a 1.7b file left behind by an interrupted download, and a complete
+           0.6b. The incomplete one must not win just because its name is the held number. */
+        val r = TierFallback.resolve(
+            BrainPins.MEDIUM,
+            exists = { it.tier in all },
+            certain = { it.tier == BrainPins.TIER_SMALL }
+        )
+        assertEquals(BrainPins.TIER_SMALL, r.pin.tier)
+        assertEquals(TierFallback.Step.READ_FROM_DISK, r.step)
+        assertTrue(r.log.first().contains("not complete"))
+        assertTrue(r.changed(BrainPins.MEDIUM))
+    }
+
+    @Test
     fun a_held_number_with_no_file_behind_it_gives_way_to_the_file_on_disk() {
         val r = resolve(held = BrainPins.MEDIUM, onDisk = setOf(BrainPins.TIER_SMALL))
         assertEquals(BrainPins.TIER_SMALL, r.pin.tier)

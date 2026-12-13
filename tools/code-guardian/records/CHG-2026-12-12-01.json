@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "CHG-2026-12-12-01",
+  "purpose": "إضافة حارس الكود وسجل الأسطح المحمية — المرحلة 1 من توجيه الموثوقية",
+  "reason": "توجيه فتحي 12/12/2026: بند 1 (حارس الكود)، بند 2 (الأجزاء المحمية)، بند 19 (الأولوية: المرحلة 1)",
+  "scope": "ملفات جديدة تحت tools/code-guardian فقط. مفيش أي تعديل على كود التطبيق أو workflows أو main أو OTA، ومفيش build أو dispatch.",
+  "files": [
+    "tools/code-guardian/guardian.mjs",
+    "tools/code-guardian/lib/guard.mjs",
+    "tools/code-guardian/surfaces.mjs",
+    "tools/code-guardian/registry.json",
+    "tools/code-guardian/seal.json",
+    "tools/code-guardian/guardian.test.mjs",
+    "tools/code-guardian/README.md"
+  ],
+  "dependencies": [
+    "node 18+، مكتبات ستاندرد بس (fs",
+    "crypto",
+    "path",
+    "child_process)، مفيش حزم خارجية"
+  ],
+  "risk": "LOW",
+  "verification": "node tools/code-guardian/guardian.test.mjs (24 تست) + guardian.mjs check = 0 + تطبيق الباتش على نسخة نضيفة من 79eeae9 وإعادة التست. اللي مش متحقق: مفيش ربط CI، مفيش جهاز، ومفيش تحليل دلالي للتكرار.",
+  "created_at": "2026-12-12T20:16:15.965Z"
+}
