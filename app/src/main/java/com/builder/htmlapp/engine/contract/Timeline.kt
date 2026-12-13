@@ -21,7 +21,11 @@ data class OpenHandle(
     val kind: HandleKind,
     /** Absolute epoch ms, or 0 for a handle with no deadline. */
     val deadlineAt: Long,
-    val state: ToolState
+    val state: ToolState,
+    /** When the handle was opened. Evidence older than this cannot belong to this call. */
+    val openedAt: Long = 0L,
+    /** Why the last probe could not answer, if it could not. Kept for the deadline record. */
+    val note: String = ""
 )
 
 interface Timeline {

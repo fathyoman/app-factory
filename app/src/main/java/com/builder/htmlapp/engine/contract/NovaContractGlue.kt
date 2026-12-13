@@ -36,7 +36,11 @@ object NovaContractGlue {
                 try { com.builder.htmlapp.outbox.Outbox.get(app).get(id)?.state } catch (t: Throwable) { null }
             },
             foreground = ForegroundProbe {
-                try { com.builder.htmlapp.NovaAccessibilityService.lastPackage } catch (t: Throwable) { null }
+                try {
+                    val pkg = com.builder.htmlapp.NovaAccessibilityService.lastPackage
+                    val at = com.builder.htmlapp.NovaAccessibilityService.lastPackageAt
+                    if (pkg.isNullOrEmpty() || at <= 0L) null else Foreground(pkg, at)
+                } catch (t: Throwable) { null }
             },
             version = VersionProbe { versionCode(app) }
         )
