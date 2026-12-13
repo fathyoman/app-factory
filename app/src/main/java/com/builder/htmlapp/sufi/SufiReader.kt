@@ -43,7 +43,23 @@ object SufiReader {
 
     // ---------------------------------------------------------------- JSON
 
-    fun booksJson(ctx: Context): String {
+    /**
+     * A handle can die under a query: the pack is replaced, memory pressure closes the shared
+     * connection, or another thread drops it while this one reads. That is not "the books are
+     * gone": the answer used to come back ready:false and the search used to answer with
+     * "attempt to re-open an already-closed object" for the rest of the session. One reopen and
+     * one retry is the whole repair, and it is done here for every reader path.
+     */
+    private inline fun retryOnce(body: () -> String): String {
+        val first = body()
+        if (first.indexOf("\"ready\":false") < 0) return first
+        SufiStore.dropConnection()
+        return body()
+    }
+
+    fun booksJson(ctx: Context): String = retryOnce { booksJsonOnce(ctx) }
+
+    private fun booksJsonOnce(ctx: Context): String {
         if (!SufiStore.ready(ctx)) return "{\"ready\":false,\"books\":[]}"
         val db = SufiStore.open(ctx) ?: return "{\"ready\":false,\"books\":[]}"
         val sb = StringBuilder("{\"ready\":true,\"books\":[")
@@ -96,7 +112,10 @@ object SufiReader {
      * صفحة من الكتاب. [fromOrd] هو المقطع اللي تبدأ منه (صفر = أول الكتاب، أو مقطع من نتيجة بحث).
      * الرد فيه [nextOrd] لو فيه كمان، وnull لو خلص الكتاب.
      */
-    fun bookJson(ctx: Context, id: Long, fromOrd: Int, limit: Int): String {
+    fun bookJson(ctx: Context, id: Long, fromOrd: Int, limit: Int): String =
+        retryOnce { bookJsonOnce(ctx, id, fromOrd, limit) }
+
+    private fun bookJsonOnce(ctx: Context, id: Long, fromOrd: Int, limit: Int): String {
         if (!SufiStore.ready(ctx)) return "{\"ready\":false}"
         val db = SufiStore.open(ctx) ?: return "{\"ready\":false}"
         val take = limit.coerceIn(1, 40)
@@ -135,7 +154,10 @@ object SufiReader {
      * reason at all, which reads exactly like "the word is not in this book" on a book that holds it.
      * The reply now carries the mode it used and, when the index was unusable, the index's own words.
      */
-    fun findJson(ctx: Context, id: Long, query: String, limit: Int): String {
+    fun findJson(ctx: Context, id: Long, query: String, limit: Int): String =
+        retryOnce { findJsonOnce(ctx, id, query, limit) }
+
+    private fun findJsonOnce(ctx: Context, id: Long, query: String, limit: Int): String {
         if (!SufiStore.ready(ctx)) return "{\"ready\":false,\"hits\":[]}"
         val db = SufiStore.open(ctx) ?: return "{\"ready\":false,\"hits\":[]}"
         val take = limit.coerceIn(1, FIND_LIMIT)
@@ -148,6 +170,12 @@ object SufiReader {
                 while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getString(1), text(c, 2)))
             }
         } catch (t: Throwable) {
+            /* A closed handle is not a missing FTS5: the same dead object cannot be scanned
+               either, and the old fallback reported "search-failed | scan: search-failed" as if
+               the index had refused the word. Drop it, take a fresh one, and only then fall back. */
+            val closed = t is IllegalStateException && (t.message ?: "").contains("already-closed")
+            val retry = if (closed) { SufiStore.dropConnection(); SufiStore.open(ctx) } else null
+            val use = retry ?: db
             mode = "scan"
             reason = t.message ?: t.javaClass.simpleName
             rows = ArrayList()
@@ -158,7 +186,7 @@ object SufiReader {
                     val sql = "SELECT p.ord, p.heading, p.text FROM passages p WHERE p.book_id = ? AND (" +
                         SufiScan.clause(g) + ") ORDER BY " + SufiScan.rank(g) + " DESC, p.ord LIMIT ?"
                     val args = arrayOf(id.toString()) + SufiScan.clauseArgs(g) + arrayOf(take.toString())
-                    db.rawQuery(sql, args).use { c ->
+                    use.rawQuery(sql, args).use { c ->
                         while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getString(1), text(c, 2)))
                     }
                 }

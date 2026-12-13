@@ -11,7 +11,17 @@ import java.io.Closeable
  *
  * [get] و[drop] و[close] متزامنين، فمفيش اتصال بيتقفل مرتين ولا بيتفتح مرتين في نفس اللحظة.
  */
-class SingleConnection<T : Closeable>(private val opener: (String) -> T?) {
+class SingleConnection<T : Closeable>(
+    /**
+     * هل الاتصال لسه صالح؟ اتصال اتقفل من بره (حد نادى close على قاعدة البيانات نفسها، أو
+     * الفهرس اتبدل) لازم مايتسلّمش تاني: قبل كده كان بيتسلّم لكل نداء للأبد، وكل بحث كان
+     * بيرجع "attempt to re-open an already-closed object" لحد ما التطبيق يتقفل.
+     *
+     * باراميتر أول عشان النداء القديم `SingleConnection { path -> ... }` يفضل زي ما هو.
+     */
+    private val alive: (T) -> Boolean = { true },
+    private val opener: (String) -> T?
+) {
 
     private var conn: T? = null
     private var path: String = ""
@@ -24,7 +34,11 @@ class SingleConnection<T : Closeable>(private val opener: (String) -> T?) {
     @Synchronized
     fun get(target: String): T? {
         val current = conn
-        if (current != null && path == target) return current
+        if (current != null && path == target) {
+            if (alive(current)) return current
+            /* اتصال ميت في الكاش: بنقفله وبنفتح واحد جديد بدل ما نسلّمه تاني. */
+            closeQuietly()
+        }
         closeQuietly()
         val fresh = try {
             opener(target)

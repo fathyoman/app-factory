@@ -397,6 +397,42 @@ public class MainActivity extends Activity {
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         w.addJavascriptInterface(new Object() {
+            /**
+             * What is actually installed, read from the package manager instead of from the page.
+             *
+             * The page's own version string is the WEB bundle's version, which an OTA can carry ahead
+             * of the APK underneath it. When a bridge or a native library looks missing on the phone,
+             * this is the line that says whether the running native code is the build being blamed:
+             * the installed versionCode, the real native library directory, whether the pairing
+             * library is a file in it, and whether the native voice class exists in this APK.
+             */
+            @JavascriptInterface public String buildInfo() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    try {
+                        android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                        o.put("versionCode", (Build.VERSION.SDK_INT >= 28) ? pi.getLongVersionCode() : (long) pi.versionCode);
+                        o.put("versionName", pi.versionName == null ? "" : pi.versionName);
+                    } catch (Throwable t) {
+                        o.put("versionCode", -1L);
+                    }
+                    try {
+                        String dir = getApplicationInfo().nativeLibraryDir;
+                        o.put("nativeLibDir", dir == null ? "" : dir);
+                        o.put("spake2", dir != null && new java.io.File(dir, "libspake2.so").isFile());
+                        o.put("llama", dir != null && new java.io.File(dir, "libnova_llama.so").isFile());
+                    } catch (Throwable t) {
+                        o.put("spake2", false);
+                    }
+                    boolean ttsClass = false;
+                    try { Class.forName("com.builder.htmlapp.NativeTts"); ttsClass = true; } catch (Throwable ignored) {}
+                    o.put("nativeTtsClass", ttsClass);
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{}";
+                }
+            }
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
                 final String body = text == null ? "" : text;
