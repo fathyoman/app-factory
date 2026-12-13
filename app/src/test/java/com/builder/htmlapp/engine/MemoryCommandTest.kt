@@ -18,6 +18,15 @@ class MemoryCommandTest {
         assertTrue(MemoryCommand.handle("delete abc", m).contains("رقم"))
     }
 
+    @Test fun deleteWithTextIsPinned() {
+        val m = PersonalMemory()
+        assertTrue(MemoryCommand.handle("add بحب الشاي", m).contains("#1"))
+        assertTrue(MemoryCommand.handle("delete 1 بحب القهوة", m).contains("مفيش"))
+        assertEquals(1, m.list().size)
+        assertTrue(MemoryCommand.handle("delete 1 بحب الشاي", m).contains("اتمسح"))
+        assertEquals(0, m.list().size)
+    }
+
     @Test fun secretsAndMoneyAreRefused() {
         val m = PersonalMemory()
         assertTrue(MemoryCommand.handle("add my password is hunter2", m).contains("مش هحفظ"))

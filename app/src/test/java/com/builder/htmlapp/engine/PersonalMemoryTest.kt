@@ -14,6 +14,16 @@ class PersonalMemoryTest {
         m.add(Kind.TASK, "نظمت ملاحظات"); m.clear(); assertTrue(m.viewText().contains("فاضية"))
     }
 
+    @Test fun deletePinnedOnlyOnSameText() {
+        val m = PersonalMemory()
+        val id = (m.add(Kind.PREFERENCE, "بحب القهوة السادة") as PersonalMemory.Add.Ok).id
+        assertFalse(m.deletePinned(id, "بحب القهوة باللبن"))
+        assertEquals(1, m.list().size)
+        assertTrue(m.deletePinned(id, "بحب القهوة السادة"))
+        assertEquals(0, m.list().size)
+        assertFalse(m.deletePinned(id, "بحب القهوة السادة"))
+    }
+
     @Test fun refusesSecrets() {
         val m = PersonalMemory()
         for (s in listOf("my password is abc", "card 4111 1111 1111 1111", "الرقم السري 1234", "api key sk-123", "otp 482913")) {
