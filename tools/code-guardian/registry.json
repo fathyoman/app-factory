@@ -1,0 +1,324 @@
+{
+  "schema": 1,
+  "guardian_version": "1.0.0",
+  "product_baseline": "79eeae9",
+  "generated_at": "2026-12-12T20:20:12.282Z",
+  "surfaces": [
+    {
+      "id": "voice-engine",
+      "title": "محرك الصوت الموجود",
+      "risk": "CRITICAL",
+      "why": "الصوت هو الطريقة الأساسية اللي فتحي بيستخدم بيها نوفا. أي تغيير هنا ممكن يسكّت التطبيق كله من غير أي رسالة خطأ.",
+      "symbols": [
+        "NativeTts",
+        "NawahAsr",
+        "AsrBridge"
+      ],
+      "patterns": [
+        "native-tts/NativeTts.java",
+        "native-tts/MicQuiet.java",
+        "app/src/main/jniLibs/**/*.so",
+        "ai-agent/voice-layer.js",
+        "ai-agent/mic-layer.js",
+        "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt",
+        "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
+        "app/src/main/java/com/builder/htmlapp/share/AsrModelInstall.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/**/*.kt",
+        "ai-agent/index.html"
+      ],
+      "files": [
+        "ai-agent/index.html",
+        "ai-agent/mic-layer.js",
+        "ai-agent/voice-layer.js",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrChunker.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrFeatures.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrInstall.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/AsrPin.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/MicFallback.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/NovaAsr.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/asr/NovaVoiceInput.kt",
+        "app/src/main/java/com/builder/htmlapp/share/AsrModelInstall.kt",
+        "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt",
+        "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
+        "app/src/main/jniLibs/arm64-v8a/libnova_llama.so",
+        "app/src/main/jniLibs/arm64-v8a/libspake2.so",
+        "app/src/main/jniLibs/armeabi-v7a/libspake2.so",
+        "app/src/main/jniLibs/x86/libspake2.so",
+        "app/src/main/jniLibs/x86_64/libspake2.so",
+        "native-tts/MicQuiet.java",
+        "native-tts/NativeTts.java"
+      ]
+    },
+    {
+      "id": "egyptian-voice",
+      "title": "الصوت المصري",
+      "risk": "CRITICAL",
+      "why": "المصري مش لغة واجهة، هو شخصية نوفا نفسها. تغيير فيهم بيغيّر شكل الرد المسموع من غير ما حد ياخد باله.",
+      "symbols": [
+        "EgyptianAnswer",
+        "ArabicRouter",
+        "Persona"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/localbrain/EgyptianAnswer.kt",
+        "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
+        "app/src/main/assets/skills/masry.md",
+        "app/src/main/assets/skills/n_speech.md",
+        "app/src/main/assets/persona.json",
+        "app/src/main/java/com/builder/htmlapp/engine/Persona.kt"
+      ],
+      "files": [
+        "app/src/main/assets/persona.json",
+        "app/src/main/assets/skills/masry.md",
+        "app/src/main/assets/skills/n_speech.md",
+        "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/Persona.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/EgyptianAnswer.kt"
+      ]
+    },
+    {
+      "id": "gemini",
+      "title": "تكامل Gemini الموجود",
+      "risk": "CRITICAL",
+      "why": "ده المسار الوحيد اللي فيه كلام الشاشة بيطلع من التليفون. تغيير في توجيه الموديل أو حماية الخصوصية ممكن يسرّب بيانات أو يودّي المهمة للمكان الغلط.",
+      "symbols": [
+        "ModelRouter",
+        "PrivacyGuard"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PrivacyGuard.kt",
+        "app/src/main/java/com/builder/htmlapp/net/NovaNet.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/AiRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+      ],
+      "files": [
+        "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+        "app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PrivacyGuard.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/AiRouter.kt",
+        "app/src/main/java/com/builder/htmlapp/net/NovaNet.kt"
+      ]
+    },
+    {
+      "id": "riskgate",
+      "title": "RiskGate وبوابات الموافقة",
+      "risk": "CRITICAL",
+      "why": "الفلوس بترفض هنا، والأمان بيسأل هنا. أي تخفيف صامت في البوابة معناها فعل مش مسموح بيعدّي.",
+      "symbols": [
+        "RiskGate",
+        "ApprovalGate",
+        "CommitmentGate"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/RiskMatcher.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/Safety.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/CommitmentGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ProductionActionGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/TypedTextGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/TapGuard.kt"
+      ],
+      "files": [
+        "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/CommitmentGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ProductionActionGate.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/RiskMatcher.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/Safety.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/TapGuard.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/TypedTextGate.kt"
+      ]
+    },
+    {
+      "id": "navigation",
+      "title": "تنقّل التطبيق الموجود",
+      "risk": "HIGH",
+      "why": "الشاشات الحالية وآلية الوصول بينها. تغيير هنا بيكسر وصول فتحي لحاجة شغالة، وده ما بيظهرش في تستات الوحدة.",
+      "symbols": [
+        "NovaUiController"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
+        "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
+        "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+        "app/src/main/java/com/builder/htmlapp/share/ShareLaunch.kt",
+        "app/src/main/java/com/builder/htmlapp/share/DiagActivity.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/BrainSetupActivity.kt",
+        "ai-agent/index.html"
+      ],
+      "files": [
+        "ai-agent/index.html",
+        "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+        "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
+        "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
+        "app/src/main/java/com/builder/htmlapp/localbrain/BrainSetupActivity.kt",
+        "app/src/main/java/com/builder/htmlapp/share/DiagActivity.kt",
+        "app/src/main/java/com/builder/htmlapp/share/ShareLaunch.kt"
+      ]
+    },
+    {
+      "id": "apk-updater",
+      "title": "محدّث الـ APK والبنية اللي بتنزّل الإصدارات",
+      "risk": "CRITICAL",
+      "why": "ده اللي بينزّل النسخة الجديدة على تليفون فتحي. تغيير غلط هنا معناه نسخة مكسورة بتوصل من غير رجوع.",
+      "symbols": [
+        "ApkUpdateService"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
+        "ota/**",
+        ".github/workflows/publish-release.yml",
+        ".github/workflows/build.yml",
+        ".github/workflows/update-install-test.yml"
+      ],
+      "files": [
+        ".github/workflows/build.yml",
+        ".github/workflows/publish-release.yml",
+        ".github/workflows/update-install-test.yml",
+        "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
+        "ota/nova-shell.html",
+        "ota/ota.json"
+      ]
+    },
+    {
+      "id": "auth-config",
+      "title": "المصادقة والإعدادات",
+      "risk": "CRITICAL",
+      "why": "المفاتيح والاقتران والإعدادات اللي بتحدد مين يقدر يتكلم مع نوفا وإيه المسموح.",
+      "symbols": [
+        "AccessKey",
+        "Pairing",
+        "TrustedCaller"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/access/AccessKey.kt",
+        "app/src/main/java/com/builder/htmlapp/access/Access.kt",
+        "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
+        "app/src/main/java/com/builder/htmlapp/access/Pairing.kt",
+        "app/src/main/java/com/builder/htmlapp/access/PairingCodeWatcher.kt",
+        "app/src/main/java/com/builder/htmlapp/access/TrustedCaller.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ModelSettings.kt",
+        "app/src/main/AndroidManifest.xml"
+      ],
+      "files": [
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/java/com/builder/htmlapp/access/Access.kt",
+        "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
+        "app/src/main/java/com/builder/htmlapp/access/AccessKey.kt",
+        "app/src/main/java/com/builder/htmlapp/access/Pairing.kt",
+        "app/src/main/java/com/builder/htmlapp/access/PairingCodeWatcher.kt",
+        "app/src/main/java/com/builder/htmlapp/access/TrustedCaller.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ModelSettings.kt"
+      ]
+    },
+    {
+      "id": "user-databases",
+      "title": "قواعد بيانات المستخدم",
+      "risk": "CRITICAL",
+      "why": "ذاكرة فتحي: مهامه وتذكيرات ملاحظاته وسجل الإرسال. تغيير في المخطط أو الحذف بيمسح حاجة مش بتتعوّض.",
+      "symbols": [
+        "NovaMemory",
+        "SqliteMemoryStore",
+        "OutboxStore"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/NovaMemory.java",
+        "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/LocalMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PersonalMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PersonalMemoryStore.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PerAppMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/outbox/Outbox.kt",
+        "app/src/main/java/com/builder/htmlapp/outbox/OutboxSql.kt",
+        "app/src/main/java/com/builder/htmlapp/share/OutboxStore.kt"
+      ],
+      "files": [
+        "app/src/main/java/com/builder/htmlapp/NovaMemory.java",
+        "app/src/main/java/com/builder/htmlapp/engine/PerAppMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PersonalMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/PersonalMemoryStore.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/LocalMemory.kt",
+        "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
+        "app/src/main/java/com/builder/htmlapp/outbox/Outbox.kt",
+        "app/src/main/java/com/builder/htmlapp/outbox/OutboxSql.kt",
+        "app/src/main/java/com/builder/htmlapp/share/OutboxStore.kt"
+      ]
+    },
+    {
+      "id": "android-tools",
+      "title": "أدوات أندرويد الشغالة",
+      "risk": "HIGH",
+      "why": "الأدوات اللي بتفتح تطبيقات وتضغط وتقرأ الشاشة. تغيير فيها بيمنع نوفا من إنها تعمل أي حاجة على التليفون.",
+      "symbols": [
+        "NovaActions",
+        "ToolLoop"
+      ],
+      "patterns": [
+        "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ActionParser.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/**/*.kt",
+        "app/src/main/java/com/builder/htmlapp/access/ShizukuBackend.kt",
+        "app/src/main/aidl/**/*.aidl"
+      ],
+      "files": [
+        "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
+        "app/src/main/java/com/builder/htmlapp/access/ShizukuBackend.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ActionParser.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt",
+        "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaCompatMain.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaCompatProtocol.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaCompatRunner.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaExecEngine.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaExecFailure.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaExecOutput.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaServiceHandle.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/NovaUserService.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/ShizukuApi.kt",
+        "app/src/main/java/com/builder/htmlapp/shizuku/ShizukuExec.kt"
+      ]
+    },
+    {
+      "id": "code-guardian",
+      "title": "الحارس نفسه",
+      "risk": "CRITICAL",
+      "why": "لو الحارس نفسه اتغيّر من غير مراجعة، كل الفحوصات التانية بتبقى كلام. أي تعديل هنا لازم يكون بإذن صريح من فتحي.",
+      "symbols": [],
+      "patterns": [
+        "tools/code-guardian/**/*.mjs"
+      ],
+      "files": [
+        "tools/code-guardian/guardian.mjs",
+        "tools/code-guardian/guardian.test.mjs",
+        "tools/code-guardian/lib/guard.mjs",
+        "tools/code-guardian/surfaces.mjs"
+      ]
+    }
+  ],
+  "hub_files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt"
+  ],
+  "hub_membership": {
+    "ai-agent/index.html": [
+      "voice-engine",
+      "navigation"
+    ],
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": [
+      "gemini",
+      "navigation"
+    ],
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt": [
+      "riskgate",
+      "android-tools"
+    ]
+  }
+}
