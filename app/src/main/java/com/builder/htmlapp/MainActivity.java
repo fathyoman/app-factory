@@ -1058,6 +1058,11 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{}"; }
                 try { return com.builder.htmlapp.engine.Persona.INSTANCE.json(MainActivity.this); } catch (Throwable t) { return "{}"; }
             }
+            /** Profile with the locally selected name for the text-only chat engine. */
+            @JavascriptInterface public String personalityProfile() {
+                if (!isTrustedCaller()) { return "{}"; }
+                try { return com.builder.htmlapp.engine.Persona.INSTANCE.profileJson(MainActivity.this); } catch (Throwable t) { return "{}"; }
+            }
             @JavascriptInterface public void startVoiceInput() {
                 if (!isTrustedCaller()) { return; }
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {

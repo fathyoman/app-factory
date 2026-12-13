@@ -100,7 +100,7 @@ const tests = {
     const cfg = JSON.parse(readFileSync(${JSON.stringify(personaFile)}, 'utf8'));
     globalThis.Android = { persona() { return JSON.stringify(cfg); }, setPersonaName(n) { globalThis.__picked = n; } };
     const host = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); } };
-    globalThis.document = { getElementById: id => (id === 'pNameRow' ? host : null), createElement: () => ({ style: { cssText: '' }, onclick: null }) };
+    globalThis.document = { getElementById: id => (id === 'pNameRow' ? host : null), createElement: () => ({ style: { cssText: '' }, setAttribute() {}, onclick: null }) };
     globalThis.addMsg = () => {};
     const paint = fn('function personaPaint(){', 'function personaName(){');
     paint();

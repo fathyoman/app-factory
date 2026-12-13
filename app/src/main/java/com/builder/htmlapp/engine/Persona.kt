@@ -30,12 +30,12 @@ object Persona {
         try {
             val text = c.assets.open("persona.json").bufferedReader().use { it.readText() }
             val parsed = JSONObject(text)
-            raw = text
             cfg = parsed
+            raw = text
         } catch (t: Throwable) {
             // ملف ناقص ما يوقفش التطبيق: نفس الحقول بالقيم الافتراضية اللي كانت في الكود.
-            raw = "{}"
             cfg = JSONObject()
+            raw = "{}"
         }
     }
 
@@ -44,6 +44,20 @@ object Persona {
         if (app == null) { attach(c) }
         load()
         return raw ?: "{}"
+    }
+
+    /** Structured text profile: keep the asset and the owner’s selection in separate local stores.
+     * Do not change the legacy persona() bridge, which the voice paths still use. */
+    fun profileJson(c: Context): String = textProfile(json(c), name())
+
+    internal fun textProfile(asset: String, chosen: String): String {
+        val profile = JSONObject(asset)
+        // Only supported picker choices enter the new text profile. Do not rewrite old preferences.
+        val defaultName = profile.optString("name", "نوفا")
+        val options = profile.optJSONArray("nameOptions")
+        val selected = if (chosen == defaultName || (options != null &&
+                (0 until options.length()).any { options.optString(it) == chosen })) chosen else defaultName
+        return profile.put("selectedName", selected).toString()
     }
 
     fun name(): String {
