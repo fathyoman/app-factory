@@ -4,11 +4,194 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+#include <dlfcn.h>
+#include <limits.h>
+#include <sys/stat.h>
 #include <android/log.h>
 #include "llama.h"
+#include "ggml-backend.h"
 
 #define TAG "NOVA_LLAMA"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+// Phones share one pool of RAM between CPU and GPU, so an offload copies the weights into GPU
+// buffers instead of mapping the file. A partial offload only adds copies, so it is all or
+// nothing: 99 means "every layer", llama.cpp clamps it to the block count of the model.
+#define NOVA_ALL_LAYERS 99
+// The copy is not the only cost: the KV cache, the compute buffers and the driver grow on top.
+// 1.25x the model file, the same headroom PrivateLM uses.
+#define NOVA_RAM_HEADROOM 1.25
+// Below this there is no room for GPU buffers plus a driver, whatever the model size.
+#define NOVA_MIN_FREE_MB 1024
+
+static int g_gpu_allowed = 1;
+static char g_lib_dir[PATH_MAX];
+static int g_cpu_loaded = 0;
+static int g_gpu_loaded = 0;
+
+/* ---------------- runtime backend loading (GGML_BACKEND_DL) ---------------- */
+
+// The app's native library dir, found from this library's own path: no Context has to be
+// handed in from Kotlin, and it works for any install location.
+static void resolve_lib_dir(void) {
+    if (g_lib_dir[0] != '\0') return;
+    Dl_info info;
+    if (dladdr((void *) &resolve_lib_dir, &info) != 0 && info.dli_fname != NULL) {
+        snprintf(g_lib_dir, sizeof(g_lib_dir), "%s", info.dli_fname);
+        char *slash = strrchr(g_lib_dir, '/');
+        if (slash != NULL) *slash = '\0';
+        else g_lib_dir[0] = '\0';
+    }
+}
+
+// ggml_backend_load() refuses a module whose ggml_backend_score() is 0, i.e. one this CPU
+// cannot run, so trying the variants best first stops at the fastest supported one.
+static int load_backend(const char *file) {
+    char path[PATH_MAX];
+    resolve_lib_dir();
+    if (g_lib_dir[0] != '\0') {
+        snprintf(path, sizeof(path), "%s/%s", g_lib_dir, file);
+        if (ggml_backend_load(path) != NULL) { LOGI("backend loaded: %s", path); return 1; }
+    }
+    if (ggml_backend_load(file) != NULL) { LOGI("backend loaded from the search path: %s", file); return 1; }
+    return 0;
+}
+
+// One CPU module per Arm generation is built; names come from ggml/src/CMakeLists.txt
+// (ggml_add_cpu_backend_variant(android_armv8.*)). A future llama.cpp that renames them is
+// caught by the check in scripts/build-llama-android.sh, not silently at runtime.
+static void ensure_cpu_backend(void) {
+    if (g_cpu_loaded) return;
+    static const char *const variants[] = {
+        "libggml-cpu-android_armv8.6_1.so",  // dotprod + fp16 + i8mm
+        "libggml-cpu-android_armv8.2_2.so",  // dotprod + fp16
+        "libggml-cpu-android_armv8.2_1.so",  // dotprod
+        "libggml-cpu-android_armv8.0_1.so",  // plain armv8
+    };
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); i++) {
+        if (load_backend(variants[i])) { g_cpu_loaded = 1; return; }
+    }
+    // Not a GGML_BACKEND_DL build (x86_64 emulator, or -DNOVA_VULKAN=OFF): the CPU backend is
+    // linked into libllama and registered already.
+    LOGI("no separate CPU module found; assuming a linked-in CPU backend");
+    g_cpu_loaded = 1;
+}
+
+static int ensure_gpu_backend(void) {
+    if (g_gpu_loaded) return 1;
+    if (!load_backend("libggml-vulkan.so")) {
+        LOGI("Vulkan backend module not available");
+        return 0;
+    }
+    if (ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU) == NULL) {
+        LOGI("Vulkan module loaded but reports no GPU device");
+        return 0;
+    }
+    g_gpu_loaded = 1;
+    return 1;
+}
+
+/* ---------------- device facts ---------------- */
+
+// MemAvailable is what the kernel thinks a new allocation can still get without pushing the
+// app out. /proc/meminfo reports kB.
+static long mem_available_mb(void) {
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (f == NULL) return -1;
+    char line[256];
+    long kb = -1;
+    while (fgets(line, sizeof(line), f) != NULL) {
+        if (strncmp(line, "MemAvailable:", 13) == 0) {
+            if (sscanf(line + 13, "%ld", &kb) != 1) kb = -1;
+            break;
+        }
+    }
+    fclose(f);
+    return kb < 0 ? -1 : kb / 1024;
+}
+
+static long file_mb(const char *path) {
+    if (path == NULL || path[0] == '\0') return 0;
+    struct stat st;
+    if (stat(path, &st) != 0) return -1;
+    return (long) ((st.st_size + (1024 * 1024) - 1) / (1024 * 1024));
+}
+
+// GPU drivers whose Vulkan path breaks llama.cpp: PowerVR/IMG, Mali Midgard (pre-2016) and
+// Adreno older than 640. The same list as PrivateLM's Kotlin gate. The name is only known
+// after the module is registered, so the cheaper SoC/API gate that keeps the riskiest phones
+// away from the driver lives on the Kotlin side (GpuGuard.kt).
+static int gpu_blocked(const char *name) {
+    char lower[128];
+    size_t i = 0;
+    for (; name[i] != '\0' && i < sizeof(lower) - 1; i++) {
+        lower[i] = (char) tolower((unsigned char) name[i]);
+    }
+    lower[i] = '\0';
+    if (strstr(lower, "powervr") != NULL || strstr(lower, "img ") != NULL) return 1;
+    if (strstr(lower, "mali-t") != NULL) return 1;
+    const char *adreno = strstr(lower, "adreno");
+    if (adreno != NULL) {
+        const char *p = adreno + 6;
+        while (*p != '\0' && (*p < '0' || *p > '9')) p++;
+        if (*p != '\0' && atoi(p) < 640) return 1;
+    }
+    return 0;
+}
+
+static void gpu_name(char *out, size_t n) {
+    out[0] = '\0';
+    ggml_backend_dev_t dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+    if (dev == NULL) return;
+    const char *desc = ggml_backend_dev_description(dev);
+    if (desc == NULL) desc = ggml_backend_dev_name(dev);
+    snprintf(out, n, "%s", desc != NULL ? desc : "unknown");
+}
+
+/* ---------------- the decision ---------------- */
+
+// Layers to put on the GPU for this device and this model: 0 (CPU only) or NOVA_ALL_LAYERS.
+// `extra_mb` is room for a vision projector when one is loaded next to the model (0 today).
+// `why` gets a one-line reason for the log, so a CPU run on a GPU phone is explainable.
+static int layers_for_device(const char *model_path, long extra_mb, char *why, size_t why_n) {
+    if (!g_gpu_allowed) {
+        snprintf(why, why_n, "cpu: gpu disabled by the app");
+        return 0;
+    }
+    if (!ensure_gpu_backend()) {
+        snprintf(why, why_n, "cpu: no Vulkan device");
+        return 0;
+    }
+    char name[128];
+    gpu_name(name, sizeof(name));
+    if (gpu_blocked(name)) {
+        snprintf(why, why_n, "cpu: blocked GPU driver (%s)", name);
+        return 0;
+    }
+    long model = file_mb(model_path);
+    if (model <= 0) {
+        snprintf(why, why_n, "cpu: model size unknown");
+        return 0;
+    }
+    long need = (long) (((double) (model + extra_mb)) * NOVA_RAM_HEADROOM);
+    long free_mb = mem_available_mb();
+    if (free_mb < 0) {
+        snprintf(why, why_n, "cpu: free RAM unknown");
+        return 0;
+    }
+    if (free_mb < NOVA_MIN_FREE_MB) {
+        snprintf(why, why_n, "cpu: only %ldMB free", free_mb);
+        return 0;
+    }
+    if (need > free_mb) {
+        snprintf(why, why_n, "cpu: needs ~%ldMB, %ldMB free", need, free_mb);
+        return 0;
+    }
+    snprintf(why, why_n, "gpu: %s, needs ~%ldMB, %ldMB free", name, need, free_mb);
+    return NOVA_ALL_LAYERS;
+}
+
 
 /* How many stop sequences one call may carry. The Qwen3 template needs three. */
 #define NOVA_MAX_STOP 8
@@ -21,6 +204,8 @@ typedef struct {
     const struct llama_vocab *vocab;
     int n_ctx;
     int n_batch;
+    /* Layers the loaded model actually runs on; 0 means the CPU. */
+    int n_gpu_layers;
     /* The tokens this context has already evaluated. Kept so the next call can hold on to the part
        of the prompt that did not change instead of paying for it again. Owned here. */
     llama_token *kv;
@@ -65,9 +250,17 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     if (model_path == NULL) return 0;
     const char *path = (*env)->GetStringUTFChars(env, model_path, NULL);
     if (path == NULL) return 0;
+    // A backend has to be registered before llama_backend_init(), otherwise it calls
+    // ggml_backend_load_all() and drags the Vulkan module in on phones that never asked for it.
+    ensure_cpu_backend();
     llama_backend_init();
+
+    char why[192];
+    int n_gpu_layers = layers_for_device(path, 0, why, sizeof(why));
+    LOGI("gpu plan: %s -> n_gpu_layers=%d", why, n_gpu_layers);
+
     struct llama_model_params mp = llama_model_default_params();
-    mp.n_gpu_layers = 0;
+    mp.n_gpu_layers = (int32_t) n_gpu_layers;
     // Weights stay file-backed and evictable: the 1.1 GB model must never become a heap copy.
     // mmap is llama.cpp's default; it is set here explicitly so the build cannot drift to a load
     // that copies the tensors into anonymous memory on a phone that cannot spare it.
@@ -76,6 +269,13 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
        evictable, never copied into anonymous memory - and never asks for mlock. */
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     struct llama_model *model = llama_model_load_from_file(path, mp);
+    if (model == NULL && n_gpu_layers > 0) {
+        // The driver accepted the device but not the buffers: keep the app usable on the CPU.
+        LOGI("GPU model load failed, retrying on the CPU");
+        mp.n_gpu_layers = 0;
+        model = llama_model_load_from_file(path, mp);
+        if (model != NULL) n_gpu_layers = 0;
+    }
     (*env)->ReleaseStringUTFChars(env, model_path, path);
     if (model == NULL) { LOGI("model load failed"); return 0; }
     struct llama_context_params cp = llama_context_default_params();
@@ -92,8 +292,39 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     h->vocab = llama_model_get_vocab(model);
     h->n_ctx = n_ctx;
     h->n_batch = 512;
-    LOGI("model loaded n_ctx=%d threads=%d", n_ctx, threads);
+    h->n_gpu_layers = n_gpu_layers;
+    LOGI("model loaded n_ctx=%d threads=%d gpu_layers=%d", n_ctx, threads, n_gpu_layers);
     return (jlong)(intptr_t) h;
+}
+
+// Called before nativeInit. false pins every load to the CPU: the app uses it after a GPU
+// reply never came back (GpuGuard.kt).
+JNIEXPORT void JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeSetGpuAllowed(JNIEnv *env, jclass clazz, jboolean allowed) {
+    g_gpu_allowed = allowed ? 1 : 0;
+}
+
+// Layers this handle actually runs on: 0 means the CPU, so the app knows whether a reply is
+// the first one on the GPU.
+JNIEXPORT jint JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeGpuLayers(JNIEnv *env, jclass clazz, jlong ptr) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    return h == NULL ? 0 : (jint) h->n_gpu_layers;
+}
+
+// One line for the log and the benchmark: what the device offered and what was chosen.
+JNIEXPORT jstring JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeDevicePlan(JNIEnv *env, jclass clazz, jstring model_path) {
+    if (model_path == NULL) return NULL;
+    const char *path = (*env)->GetStringUTFChars(env, model_path, NULL);
+    if (path == NULL) return NULL;
+    char why[192];
+    int layers = layers_for_device(path, 0, why, sizeof(why));
+    char out[320];
+    snprintf(out, sizeof(out), "%s | gpu_layers=%d | gpu_allowed=%d | model_mb=%ld | free_mb=%ld",
+             why, layers, g_gpu_allowed, file_mb(path), mem_available_mb());
+    (*env)->ReleaseStringUTFChars(env, model_path, path);
+    return (*env)->NewStringUTF(env, out);
 }
 
 JNIEXPORT void JNICALL
