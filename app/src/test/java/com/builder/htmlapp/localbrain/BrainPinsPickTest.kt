@@ -74,13 +74,37 @@ class BrainPinsPickTest {
     }
 
     /** A tier the owner pinned is not overruled by RAM, and the status says if its file is missing. */
+    /**
+     * The stored choice is honoured only while it can actually run. What was here before: a pinned
+     * tier whose file was not on disk was returned as the answer anyway, and the engine then failed at
+     * the first question with a model that was never there.
+     */
     @Test
-    fun a_pinned_tier_is_not_overridden_by_ram() {
+    fun a_pinned_tier_whose_file_is_not_here_runs_what_is_here_and_says_which_one_it_did_not_run() {
         val c = BrainPins.pick("1.7b", tightRam, plentyDisk, installed("0.6b"))
-        assertEquals("1.7b", c.pin.tier)
+        assertEquals("0.6b", c.pin.tier)
+        assertEquals(BrainPins.REASON_INSTALLED_FALLBACK, c.reason)
+        assertEquals("the tier it did not run is carried so the screen can name it", "1.7b", c.wanted?.tier)
+        assertTrue(c.installed)
+    }
+
+    /** The same rule for memory: a complete file this phone cannot hold is not a tier to pin. */
+    @Test
+    fun a_pinned_tier_that_is_here_but_does_not_fit_this_phone_runs_the_one_that_fits() {
+        val c = BrainPins.pick("1.7b", tightRam, plentyDisk, installed("1.7b", "0.6b"))
+        assertEquals("0.6b", c.pin.tier)
+        assertEquals(BrainPins.REASON_INSTALLED_SLOW, c.reason)
+        assertEquals("1.7b", c.wanted?.tier)
+    }
+
+    /** And when it is here and fits, the owner's choice is the answer and nothing else runs. */
+    @Test
+    fun a_pinned_tier_that_is_here_and_fits_is_the_answer() {
+        val c = BrainPins.pick("0.6b", tightRam, plentyDisk, installed("0.6b"))
+        assertEquals("0.6b", c.pin.tier)
         assertEquals(BrainPins.REASON_PINNED, c.reason)
-        assertFalse(c.installed)
         assertNull(c.wanted)
+        assertTrue(c.installed)
     }
 
     /** Nothing on disk at all: offer the tier that would run, so the download screen has a target. */
@@ -108,7 +132,9 @@ class BrainPinsPickTest {
         assertEquals("1.7b", BrainPins.chooseForDevice(null, 3_000_000_000L, plentyDisk).tier)
         assertEquals("0.6b", BrainPins.chooseForDevice(null, 3_000_000_000L, 800_000_000L).tier)
         assertEquals("0.6b", BrainPins.chooseForDevice(null, tightRam, plentyDisk).tier)
-        assertEquals("4b", BrainPins.chooseForDevice("4b", tightRam, plentyDisk).tier)
+        /* The stored choice cannot outrank the phone: a 4b that cannot fit 900 MB of free RAM is
+           not the tier this picker returns, whatever is stored. */
+        assertEquals("0.6b", BrainPins.chooseForDevice("4b", tightRam, plentyDisk).tier)
     }
 
     /** The pins themselves: the picker can only be as honest as the sizes it compares against. */

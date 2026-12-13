@@ -112,10 +112,12 @@ object GgufBrain {
     fun chosen(ctx: Context): GgufPin {
         val app = ctx.applicationContext
         val held = pinForJob(app)
+        val freeRam = AndroidProbes.availRamBytes(app)
         val r = TierFallback.resolve(
             held,
             exists = { File(modelFile(app, it).path).isFile },
-            certain = { isComplete(app, it) }
+            certain = { isComplete(app, it) },
+            fits = { BrainPins.ramFits(it, freeRam) }
         )
         /* Once per change, not once per read: the status line asks for this several times a second. */
         if (r.step != TierFallback.Step.END_JOB) {
