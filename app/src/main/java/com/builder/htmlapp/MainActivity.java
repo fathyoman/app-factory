@@ -35,6 +35,9 @@ public class MainActivity extends Activity {
     private static final int WEB_PERMISSION_REQUEST = 1003;
     private static final int GEO_PERMISSION_REQUEST = 1004;
     private static final int VOICE_PERMISSION_REQUEST = 1005;
+    private static final int READ_FILE_REQUEST = 1006;
+    /** How much of a file the chat tool may hand to the model: enough for a document, not a book. */
+    private static final int READ_FILE_CHARS = 12000;
     private android.webkit.PermissionRequest pendingPermissionRequest;
     private android.webkit.GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
@@ -463,6 +466,108 @@ public class MainActivity extends Activity {
                         public boolean run() { return saveBlobNow(base64, mimeType); }
                     }));
             }
+            /** Can this app read a path directly, or does it need the picker? Answered, not guessed. */
+            @JavascriptInterface public String filesAccess() {
+                if (!isTrustedCaller()) { return "{\"can\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                return "{\"can\":" + canReadAllFiles() + "}";
+            }
+
+            /**
+             * Read a text file the app can actually reach. A path only works with All-files access;
+             * without it the answer names the switch instead of pretending the file is unreadable.
+             */
+            @JavascriptInterface public String readFile(final String path) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String p = path == null ? "" : path.trim();
+                if (p.isEmpty()) { return "{\"ok\":false,\"why\":\"محتاج مسار الملف\"}"; }
+                if (!canReadAllFiles()) {
+                    return "{\"ok\":false,\"can\":false,\"why\":\"التطبيق مش عنده وصول لكل الملفات\","
+                        + "\"hint\":\"افتح إعدادات التطبيق > الصلاحيات > الملفات والوسائط واسمح «الوصول لكل الملفات»، أو نادِ read_file من غير مسار وأنا أفتح لك منتقي الملفات\"}";
+                }
+                final String[] out = new String[] { "" };
+                com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("read_file",
+                    com.builder.htmlapp.engine.NovaGate.args("path", p),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { out[0] = readFileNow(p, null, null); return true; }
+                    });
+                if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    return "{\"ok\":false,\"why\":\"البوابة منعت قراءة الملف\"}";
+                }
+                return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من القراءة\"}" : out[0];
+            }
+
+            /** Open the system file picker; the answer arrives at window.__onPickedFile. */
+            @JavascriptInterface public String pickFile() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, READ_FILE_REQUEST);
+                    return "{\"ok\":true}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"مقدرتش أفتح منتقي الملفات: " + t.getClass().getSimpleName() + "\"}";
+                }
+            }
+
+            /**
+             * Resolve an app the way a person says it: the label in Arabic or English, not the
+             * package. Uses the same matcher the Arabic command router already uses, and answers
+             * with the package when it is sure, or with the closest installed names when it is not.
+             */
+            @JavascriptInterface public String findApp(final String name) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String q = name == null ? "" : name.trim();
+                if (q.isEmpty()) { return "{\"ok\":false,\"why\":\"مفيش اسم أدوّر عليه\"}"; }
+                try {
+                    java.util.List<com.builder.htmlapp.engine.AppEntry> apps =
+                        com.builder.htmlapp.ArabicRouter.INSTANCE.appsFor(this);
+                    com.builder.htmlapp.engine.AppEntry best =
+                        com.builder.htmlapp.engine.ArabicParser.INSTANCE.matchApp(q, apps);
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    if (best != null) {
+                        o.put("ok", true);
+                        o.put("pkg", best.getPkg());
+                        o.put("label", best.getLabel());
+                        return o.toString();
+                    }
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (com.builder.htmlapp.engine.AppEntry a :
+                        com.builder.htmlapp.engine.ArabicParser.INSTANCE.appCandidates(q, apps, 5)) {
+                        arr.put(a.getLabel() + "|" + a.getPkg());
+                    }
+                    o.put("ok", false);
+                    o.put("why", "مفيش تطبيق متسطب اسمه قريب من «" + q + "»");
+                    o.put("suggestions", arr);
+                    o.put("installed", apps.size());
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"قراءة التطبيقات فشلت: " + t.getClass().getSimpleName() + "\"}";
+                }
+            }
+
+            /**
+             * A voice note: PCM 16-bit mono 48 kHz in, an Ogg/Opus file out, and the same bytes back
+             * so the page can drop a playable audio message into the chat. It touches neither the
+             * microphone nor the speaking path — this is Nova's own voice, synthesised by the page.
+             * Writing a file is a save_file in the catalog, so it passes the same gate as any other
+             * write, and every failure names itself instead of returning a note that does not exist.
+             */
+            @JavascriptInterface public String voiceNote(final String pcmB64, final int sampleRate, final int samples) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String[] out = new String[] { "" };
+                com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("save_file",
+                    com.builder.htmlapp.engine.NovaGate.args("mime", "audio/ogg"),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { out[0] = writeVoiceNote(pcmB64, sampleRate, samples); return true; }
+                    });
+                if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    return "{\"ok\":false,\"why\":\"البوابة منعت حفظ النوت\"}";
+                }
+                return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من الترميز\"}" : out[0];
+            }
+
             @JavascriptInterface public void openControl() {
                 if (!isTrustedCaller()) { return; }
                 MainActivity.this.runOnUiThread(new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, NovaControlActivity.class)); } });
@@ -2517,6 +2622,114 @@ public class MainActivity extends Activity {
     /**
      * كتابة الملف نفسه (تنزيل من الصفحة). مفيش حد بيناديها غير البوابة، من [saveBlob] في الجسر.
      */
+    /** True when this app may read a path outside its own storage on its own. */
+    private boolean canReadAllFiles() {
+        try { return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager(); }
+        catch (Throwable t) { return false; }
+    }
+
+    /** Reads text from a path or a picked URI. Binary is refused by name, and the cut is reported. */
+    private String readFileNow(final String path, final Uri uri, final String name) {
+        java.io.InputStream in = null;
+        try {
+            if (uri != null) {
+                in = getContentResolver().openInputStream(uri);
+            } else {
+                java.io.File f = new java.io.File(path);
+                if (!f.isFile()) { return "{\"ok\":false,\"why\":\"مفيش ملف على المسار ده\"}"; }
+                in = new java.io.FileInputStream(f);
+            }
+            if (in == null) { return "{\"ok\":false,\"why\":\"مقدرتش أفتح الملف\"}"; }
+            byte[] buf = new byte[65536];
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            int n, total = 0, capBytes = 400000;
+            boolean cut = false;
+            while ((n = in.read(buf)) > 0) {
+                if (total + n > capBytes) {
+                    bos.write(buf, 0, Math.max(0, capBytes - total));
+                    cut = true;
+                    break;
+                }
+                bos.write(buf, 0, n);
+                total += n;
+            }
+            byte[] data = bos.toByteArray();
+            for (int i = 0; i < Math.min(data.length, 4096); i++) {
+                if (data[i] == 0) { return "{\"ok\":false,\"why\":\"الملف ده مش نص (فيه بيانات ثنائية)\"}"; }
+            }
+            String text = new String(data, "UTF-8");
+            if (text.length() > READ_FILE_CHARS) { text = text.substring(0, READ_FILE_CHARS); cut = true; }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("name", name != null && !name.isEmpty() ? name : (path != null && !path.isEmpty() ? new java.io.File(path).getName() : "ملف"));
+            o.put("chars", text.length());
+            o.put("cut", cut);
+            o.put("text", text);
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"why\":\"القراءة فشلت: " + t.getClass().getSimpleName() + "\"}";
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** Encodes one note and keeps it. Returns JSON; a failure always says which step failed. */
+    private String writeVoiceNote(final String pcmB64, final int sampleRate, final int samples) {
+        java.io.File f = null;
+        try {
+            if (pcmB64 == null || pcmB64.isEmpty()) {
+                return "{\"ok\":false,\"why\":\"مفيش صوت جاي من الصفحة\"}";
+            }
+            if (sampleRate != com.builder.htmlapp.share.AudioSession.SAMPLE_RATE) {
+                return "{\"ok\":false,\"why\":\"معدل العينات لازم 48000، وصل " + sampleRate + "\"}";
+            }
+            byte[] raw = android.util.Base64.decode(pcmB64, android.util.Base64.DEFAULT);
+            if (raw.length < 4800) {
+                return "{\"ok\":false,\"why\":\"الصوت قصير أوي (" + (raw.length / 2) + " عينة)\"}";
+            }
+            short[] pcm = new short[raw.length / 2];
+            for (int i = 0; i < pcm.length; i++) {
+                pcm[i] = (short) ((raw[i * 2] & 0xFF) | (raw[i * 2 + 1] << 8));
+            }
+            if (samples > 0 && samples != pcm.length) {
+                return "{\"ok\":false,\"why\":\"عدد العينات مش متطابق: الصفحة قالت " + samples + " والبايتات فيها " + pcm.length + "\"}";
+            }
+            java.io.File dir = new java.io.File(getFilesDir(), "voice");
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                return "{\"ok\":false,\"why\":\"مقدرتش أعمل مجلد النوتات في التطبيق\"}";
+            }
+            f = new java.io.File(dir, "note-" + System.currentTimeMillis() + ".ogg");
+            long t0 = System.currentTimeMillis();
+            boolean ok = com.builder.htmlapp.share.AudioSession.Companion.encodePcmToOgg(pcm, f);
+            long ms = System.currentTimeMillis() - t0;
+            if (!ok || !f.isFile() || f.length() < 200) {
+                return "{\"ok\":false,\"why\":\"الترميز فشل — يمكن الجهاز ده مفيهوش مُرمِّز Opus\"}";
+            }
+            byte[] ogg = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            try {
+                int off = 0;
+                while (off < ogg.length) {
+                    int n = in.read(ogg, off, ogg.length - off);
+                    if (n <= 0) break;
+                    off += n;
+                }
+            } finally {
+                in.close();
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("path", f.getAbsolutePath());
+            o.put("bytes", f.length());
+            o.put("ms", ms);
+            o.put("dur", Math.round((pcm.length / (double) com.builder.htmlapp.share.AudioSession.SAMPLE_RATE) * 10.0) / 10.0);
+            o.put("b64", android.util.Base64.encodeToString(ogg, android.util.Base64.NO_WRAP));
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"why\":\"استثناء أثناء الترميز: " + t.getClass().getSimpleName() + "\"}";
+        }
+    }
+
     private boolean saveBlobNow(final String base64, final String mimeType) {
         try {
             byte[] data = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
@@ -2730,6 +2943,27 @@ public class MainActivity extends Activity {
                 }
                 fileCallback.onReceiveValue(results);
                 fileCallback = null;
+            }
+        } else if (requestCode == READ_FILE_REQUEST) {
+            final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            final String payload;
+            if (uri == null) {
+                payload = "{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}";
+            } else {
+                String nm = null;
+                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
+                payload = readFileNow("", uri, nm);
+            }
+            final WebView wv = w;
+            if (wv != null) {
+                wv.post(new Runnable() {
+                    public void run() {
+                        try {
+                            wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
+                                + org.json.JSONObject.quote(payload) + ")", null);
+                        } catch (Throwable ignored) { }
+                    }
+                });
             }
         } else {
             super.onActivityResult(requestCode, resultCode, data);

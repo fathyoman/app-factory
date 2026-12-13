@@ -1,0 +1,132 @@
+/* تست فتح تطبيق بالاسم وقراءة ملف من الموبايل.
+ * التشغيل:  node ai-agent/app-and-file.test.mjs
+ *
+ * اللي بيتأكد منه فعليًا: قرار الصفحة — بالاسم ولا بالباكدج، والفشل بيقول إيه، وإيه اللي بيوصل
+ * للموديل من قراءة الملف. وإن الأجزاء موصولة في الطبقة الأصلية (مطابق الأسماء، قائمة التطبيقات،
+ * الجسر، منتقي الملفات، فرع النتيجة).
+ * اللي مابيتأكدش منه: إن المطابقة بتختار التطبيق الصح على موبايل فتحي، وإن أندرويد هيدّي وصول
+ * لكل الملفات — دول محتاجين جهاز.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, '..');
+const PAGE = readFileSync(join(here, 'index.html'), 'utf8');
+const JAVA = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
+const CMDS = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt'), 'utf8');
+const ROUTER = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/ArabicRouter.kt'), 'utf8');
+
+let failed = 0;
+const ok = m => console.log('PASS: ' + m);
+const bad = m => { failed++; console.log('FAIL: ' + m); };
+
+/* ---------- open_app: the decision, lifted out of runToolInner as it is written ---------- */
+const oStart = PAGE.indexOf("if(name==='open_app'&&Android.openApp){");
+if (oStart < 0) { bad('the open_app branch is not in the page'); process.exit(1); }
+let depth = 0, oEnd = -1;
+for (let p = PAGE.indexOf('{', oStart); p < PAGE.length; p++) {
+  const c = PAGE[p];
+  if (c === '{') depth++;
+  else if (c === '}') { depth--; if (depth === 0) { oEnd = p + 1; break; } }
+}
+if (oEnd < 0) { bad('the open_app branch does not close'); process.exit(1); }
+const openCode = PAGE.slice(oStart, oEnd);
+const openWith = (Android, args) => new Function('name', 'args', 'Android', openCode + '\nreturn null;')('open_app', args, Android);
+
+{
+  let opened = null;
+  const out = openWith({ openApp: p => { opened = p; }, findApp: () => JSON.stringify({ ok: true, pkg: 'com.whatsapp', label: 'واتساب' }) }, { name: 'واتس' });
+  if (opened !== 'com.whatsapp') { bad('a resolved name did not open the package: ' + opened); }
+  else { ok('a name resolves and opens the right package'); }
+  if (out.indexOf('مفيش تطبيق') === 0) { bad('a successful resolve is reported as a failure'); } else { ok('a successful resolve is not a failure'); }
+  if (out.indexOf('مش تأكيد') < 0) { bad('the result claims the app opened'); } else { ok('the result does not claim the app opened'); }
+}
+{
+  let opened = null;
+  const out = openWith({ openApp: p => { opened = p; }, findApp: () => JSON.stringify({ ok: false, why: 'مفيش تطبيق متسطب اسمه قريب من «واتساب٢»', suggestions: ['واتساب|com.whatsapp', 'واتساب بزنس|com.whatsapp.w4b'] }) }, { name: 'واتساب٢' });
+  if (opened !== null) { bad('an unresolved name still opened something: ' + opened); }
+  else if (out.indexOf('مفيش تطبيق') !== 0) { bad('an unresolved name is not the fixed failure shape: ' + out); }
+  else if (out.indexOf('com.whatsapp') < 0) { bad('the closest names are not handed to the model'); }
+  else if (out.indexOf('ما تخترعش') < 0) { bad('the failure does not forbid inventing a package'); }
+  else { ok('an unresolved name returns the fixed shape with the closest installed names'); }
+}
+{
+  const out = openWith({ openApp: () => {} }, { name: 'واتس' });
+  if (out.indexOf('مفيش تطبيق') !== 0) { bad('an old build without findApp is not reported honestly: ' + out); } else { ok('an old build without findApp says so'); }
+}
+{
+  let opened = null;
+  const out = openWith({ openApp: p => { opened = p; }, findApp: () => '{"ok":false}' }, { package_name: 'com.google.android.youtube' });
+  if (opened !== 'com.google.android.youtube') { bad('an explicit package no longer opens'); } else { ok('an explicit package still opens without a lookup'); }
+}
+{
+  const out = openWith({ openApp: () => {} }, {});
+  if (out.indexOf('مفيش تطبيق') !== 0) { bad('an empty request is not refused: ' + out); } else { ok('an empty request is refused with the fixed shape'); }
+}
+
+/* ---------- read_file: the page half ---------- */
+const A = '/* ===== قراءة ملف من الموبايل =====';
+const B = '/* ===== نهاية قراءة الملف ===== */';
+const i = PAGE.indexOf(A), j = PAGE.indexOf(B);
+if (i < 0 || j < 0) { bad('the read_file block is not in the page'); process.exit(1); }
+globalThis.window = globalThis;
+(0, eval)(PAGE.slice(i, j));
+
+{
+  globalThis.Android = { pickFile: () => '{"ok":true}', readFile: () => '{"ok":true,"name":"notes.txt","chars":11,"text":"hello world"}' };
+  setTimeout(() => { if (globalThis.__onPickedFile) globalThis.__onPickedFile('{"ok":true,"name":"notes.txt","chars":11,"text":"hello world"}'); }, 5);
+  const out = await globalThis.nvReadFile('');
+  if (out.indexOf('notes.txt') < 0 || out.indexOf('hello world') < 0) { bad('a picked file does not reach the model: ' + out); } else { ok('a picked file is handed back with its name and text'); }
+}
+{
+  globalThis.NV_PICK_WAIT = 40;
+  globalThis.Android = { pickFile: () => '{"ok":true}', readFile: () => '{}' };
+  const out = await globalThis.nvReadFile('');
+  if (out.indexOf('مفيش قراءة ملف') !== 0) { bad('a cancelled picker is not the fixed shape: ' + out); }
+  else if (out.indexOf('محدش اختار') < 0) { bad('a cancelled picker does not say nobody picked: ' + out); }
+  else { ok('a cancelled picker is reported: ' + out.slice(0, 60)); }
+}
+{
+  globalThis.Android = { readFile: () => JSON.stringify({ ok: false, can: false, why: 'التطبيق مش عنده وصول لكل الملفات', hint: 'اسمح «الوصول لكل الملفات»' }) };
+  const out = await globalThis.nvReadFile('/storage/emulated/0/Download/x.txt');
+  if (out.indexOf('مفيش قراءة ملف') !== 0) { bad('a refused path is not the fixed shape: ' + out); }
+  else if (out.indexOf('الوصول لكل الملفات') < 0) { bad('the refusal does not name the switch to turn on'); }
+  else { ok('a refused path names the permission to grant'); }
+}
+{
+  globalThis.Android = { readFile: () => '{"ok":false,"why":"الملف ده مش نص (فيه بيانات ثنائية)"}' };
+  const out = await globalThis.nvReadFile('/storage/emulated/0/Download/a.pdf');
+  if (out.indexOf('مش نص') < 0) { bad('a binary refusal is not passed through: ' + out); } else { ok('a binary file is refused by name'); }
+}
+{
+  globalThis.Android = null;
+  const out = await globalThis.nvReadFile('x');
+  if (out.indexOf('مفيش قراءة ملف') !== 0) { bad('no bridge is not reported: ' + out); } else { ok('no bridge is reported'); }
+}
+
+/* ---------- the native half: reuse, wiring, and the honest switch ---------- */
+[['the app matcher is reused', JAVA, 'ArabicParser.INSTANCE.matchApp'],
+ ['the installed apps come from the router', JAVA, 'ArabicRouter.INSTANCE.appsFor'],
+ ['the candidate list exists', CMDS, 'fun appCandidates('],
+ ['the router exposes its app list', ROUTER, 'fun appsFor(ctx: Context)'],
+ ['the findApp bridge exists', JAVA, '@JavascriptInterface public String findApp('],
+ ['the readFile bridge exists', JAVA, '@JavascriptInterface public String readFile('],
+ ['the picker bridge exists', JAVA, '@JavascriptInterface public String pickFile('],
+ ['all-files access is checked, not assumed', JAVA, 'Environment.isExternalStorageManager()'],
+ ['the picker result comes back to the page', JAVA, 'window.__onPickedFile && window.__onPickedFile('],
+ ['the picker has its own request code', JAVA, 'private static final int READ_FILE_REQUEST'],
+ ['the read passes the gate', JAVA, 'NovaGate.invoke("read_file"'],
+ ['the file cap is 12000 characters', JAVA, 'READ_FILE_CHARS = 12000'],
+ ['read_file is declared to the model', PAGE, "{name:'read_file'"],
+ ['open_app asks for a name', PAGE, 'App name as he says it, Arabic or English'],
+].forEach(([what, src, needle]) => {
+  if (src.indexOf(needle) < 0) { bad('missing: ' + what); } else { ok(what); }
+});
+
+/* the honest one-liner the parent asked for: it is in the description, not only in the report */
+if (PAGE.indexOf('only works when the app has All-files access') < 0) { bad('the read_file description does not state the permission condition'); } else { ok('the read_file description states the permission condition'); }
+
+console.log(failed ? ('FAILURES: ' + failed) : 'ALL PASS');
+process.exit(failed ? 1 : 0);

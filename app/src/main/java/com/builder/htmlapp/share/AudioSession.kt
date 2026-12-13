@@ -29,6 +29,105 @@ class AudioSession(
         const val FRAME_SAMPLES = 4_800 // 100 ms
         const val CHUNK_FRAMES = 50     // 5 s
 
+        private class MuxState {
+            var track = -1
+            var started = false
+        }
+
+        /**
+         * PCM 16-bit mono at [SAMPLE_RATE] to Ogg/Opus: the same encoder the microphone path uses,
+         * callable without a microphone. The voice note bridge needs exactly this and nothing else
+         * from the session, so it lives on the companion instead of behind an instance.
+         */
+        fun encodePcmToOgg(pcm: ShortArray, out: File): Boolean {
+            val bytes = ByteArray(pcm.size * 2)
+            for (i in pcm.indices) {
+                val v = pcm[i].toInt()
+                bytes[i * 2] = (v and 0xFF).toByte()
+                bytes[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
+            }
+            var codec: MediaCodec? = null
+            var muxer: MediaMuxer? = null
+            return try {
+                val format = MediaFormat.createAudioFormat(
+                    MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, VoiceClip.CHANNELS
+                )
+                format.setInteger(MediaFormat.KEY_BIT_RATE, VoiceClip.BITRATE)
+                codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                codec.start()
+                muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+                val state = MuxState()
+                val frameBytes = 960 * 2 // 20 ms at 48 kHz mono
+                var offset = 0
+                while (offset < bytes.size) {
+                    val inIndex = codec.dequeueInputBuffer(10_000)
+                    if (inIndex >= 0) {
+                        val buffer = codec.getInputBuffer(inIndex)
+                        if (buffer != null) {
+                            buffer.clear()
+                            val n = minOf(frameBytes, bytes.size - offset)
+                            buffer.put(bytes, offset, n)
+                            codec.queueInputBuffer(inIndex, 0, n, offset / 2L * 1_000_000L / SAMPLE_RATE, 0)
+                            offset += n
+                        }
+                    }
+                    drain(codec, muxer, state, false)
+                }
+                val inIndex = codec.dequeueInputBuffer(10_000)
+                if (inIndex >= 0) {
+                    codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                }
+                var guard = 0
+                while (guard++ < 200 && !drain(codec, muxer, state, true)) {
+                    // keep draining until end of stream
+                }
+                state.started
+            } catch (e: Exception) {
+                false
+            } finally {
+                try {
+                    codec?.stop()
+                } catch (_: Exception) {
+                }
+                codec?.release()
+                try {
+                    muxer?.stop()
+                } catch (_: Exception) {
+                }
+                muxer?.release()
+            }
+        }
+
+        private fun drain(codec: MediaCodec, muxer: MediaMuxer, state: MuxState, eos: Boolean): Boolean {
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                val index = codec.dequeueOutputBuffer(info, 10_000)
+                when {
+                    index == MediaCodec.INFO_TRY_AGAIN_LATER -> return !eos
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        if (!state.started) {
+                            state.track = muxer.addTrack(codec.outputFormat)
+                            muxer.start()
+                            state.started = true
+                        }
+                    }
+                    index >= 0 -> {
+                        val buffer = codec.getOutputBuffer(index)
+                        if (buffer != null && info.size > 0 && state.started &&
+                            (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
+                        ) {
+                            buffer.position(info.offset)
+                            buffer.limit(info.offset + info.size)
+                            muxer.writeSampleData(state.track, buffer, info)
+                        }
+                        codec.releaseOutputBuffer(index, false)
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true
+                    }
+                }
+            }
+        }
+
         /** True when this phone has an Opus encoder at all; checked before a session starts. */
         fun opusAvailable(): Boolean = try {
             val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
@@ -125,7 +224,7 @@ class AudioSession(
                     if (hasSpeech && !muted && pcm.isNotEmpty()) {
                         val durationMs = pcm.size.toLong() * 1000L / SAMPLE_RATE
                         val file = File(outDir, VoiceClip.fileName(System.currentTimeMillis(), ++seq))
-                        if (encodeOpus(pcm, file)) onChunk(file, durationMs, pcm)
+                        if (encodePcmToOgg(pcm, file)) onChunk(file, durationMs, pcm)
                     }
                 }
             }
@@ -139,98 +238,4 @@ class AudioSession(
         }
     }
 
-    private class MuxState {
-        var track = -1
-        var started = false
-    }
-
-    /** PCM 16-bit mono 48 kHz to Ogg/Opus: what Telegram plays as a voice note. */
-    private fun encodeOpus(pcm: ShortArray, out: File): Boolean {
-        val bytes = ByteArray(pcm.size * 2)
-        for (i in pcm.indices) {
-            val v = pcm[i].toInt()
-            bytes[i * 2] = (v and 0xFF).toByte()
-            bytes[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
-        }
-        var codec: MediaCodec? = null
-        var muxer: MediaMuxer? = null
-        return try {
-            val format = MediaFormat.createAudioFormat(
-                MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, VoiceClip.CHANNELS
-            )
-            format.setInteger(MediaFormat.KEY_BIT_RATE, VoiceClip.BITRATE)
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            codec.start()
-            muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
-            val state = MuxState()
-            val frameBytes = 960 * 2 // 20 ms at 48 kHz mono
-            var offset = 0
-            while (offset < bytes.size) {
-                val inIndex = codec.dequeueInputBuffer(10_000)
-                if (inIndex >= 0) {
-                    val buffer = codec.getInputBuffer(inIndex)
-                    if (buffer != null) {
-                        buffer.clear()
-                        val n = minOf(frameBytes, bytes.size - offset)
-                        buffer.put(bytes, offset, n)
-                        codec.queueInputBuffer(inIndex, 0, n, offset / 2L * 1_000_000L / SAMPLE_RATE, 0)
-                        offset += n
-                    }
-                }
-                drain(codec, muxer, state, false)
-            }
-            val inIndex = codec.dequeueInputBuffer(10_000)
-            if (inIndex >= 0) {
-                codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            }
-            var guard = 0
-            while (guard++ < 200 && !drain(codec, muxer, state, true)) {
-                // keep draining until end of stream
-            }
-            state.started
-        } catch (e: Exception) {
-            false
-        } finally {
-            try {
-                codec?.stop()
-            } catch (_: Exception) {
-            }
-            codec?.release()
-            try {
-                muxer?.stop()
-            } catch (_: Exception) {
-            }
-            muxer?.release()
-        }
-    }
-
-    private fun drain(codec: MediaCodec, muxer: MediaMuxer, state: MuxState, eos: Boolean): Boolean {
-        val info = MediaCodec.BufferInfo()
-        while (true) {
-            val index = codec.dequeueOutputBuffer(info, 10_000)
-            when {
-                index == MediaCodec.INFO_TRY_AGAIN_LATER -> return !eos
-                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    if (!state.started) {
-                        state.track = muxer.addTrack(codec.outputFormat)
-                        muxer.start()
-                        state.started = true
-                    }
-                }
-                index >= 0 -> {
-                    val buffer = codec.getOutputBuffer(index)
-                    if (buffer != null && info.size > 0 && state.started &&
-                        (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
-                    ) {
-                        buffer.position(info.offset)
-                        buffer.limit(info.offset + info.size)
-                        muxer.writeSampleData(state.track, buffer, info)
-                    }
-                    codec.releaseOutputBuffer(index, false)
-                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true
-                }
-            }
-        }
-    }
 }

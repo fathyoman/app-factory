@@ -82,7 +82,8 @@ if (!Array.isArray(globalThis.CAP_MISSING) || !globalThis.CAP_MISSING.length) { 
 else if (globalThis.CAP_MISSING.some(g => !String(g.t || '').trim() || !String(g.say || '').trim())) { bad('a missing capability has no name or no alternative'); }
 else { ok(globalThis.CAP_MISSING.length + ' missing capabilities are stated with their real alternative'); }
 if (block.indexOf('مش موجود دلوقتي') < 0) { bad('capBlock() does not state what is missing'); } else { ok('capBlock() states what is missing'); }
-if (block.indexOf('رسالة صوتية') < 0) { bad('the voice note gap is not stated in the prompt'); } else { ok('the voice note gap is stated in the prompt'); }
+if (block.indexOf('فويس نوت') < 0) { bad('the voice note is not described in the prompt'); } else { ok('the voice note is described in the prompt as a real capability'); }
+if (block.indexOf('رسالة صوتية من كلامك') >= 0) { bad('the voice note is still listed as missing'); } else { ok('the voice note is no longer listed as missing'); }
 const gapNames = globalThis.CAP_MISSING.map(g => g.t).join(' ');
 const claimed = declared.filter(t => gapNames.indexOf(t) >= 0);
 if (claimed.length) { bad('a stated gap is named like a real tool: ' + claimed.join(', ')); } else { ok('no stated gap is named like a real tool'); }
