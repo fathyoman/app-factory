@@ -105,7 +105,8 @@ class GenFallbackTest {
         val full = r.first.prompts[0]
         val need = r.engine.needCtxFor(full, 512)
         assertTrue("the context must grow past 2048 for this question: " + need, need > 2048)
-        assertEquals("opened once to load, once at the size the question needs", listOf(2048, need), r.opened)
+        assertEquals("opened once to load at the light context, once at the ceiling the question needs",
+            listOf(GgufEngine.LIGHT_CTX, GgufEngine.MAX_CTX), r.opened)
         assertEquals("the whole question again, nothing dropped", full, r.fakes[1].prompts[0])
         assertEquals("nothing was cut", 0, r.engine.lastTrimmedChars)
         assertEquals("only the first attempt is on the record", 1, r.engine.lastAttemptLog.size)

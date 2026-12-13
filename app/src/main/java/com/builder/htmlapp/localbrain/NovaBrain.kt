@@ -43,9 +43,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private var jobKind = ""
     private var jobDone = true
     private var jobResult: String? = null
+    private var jobStartedAt = 0L
+    /** Moves when a job is retired, so its late result can never be read as the next answer. */
+    private var jobGen = 0
 
-    /** What the page is waiting on, if anything: for the diagnostic line and for the busy answer. */
-    private fun running(): String = synchronized(jobLock) { if (jobDone) "" else jobKind }
+    /**
+     * What the page is waiting on, if anything: for the diagnostic line and for the busy answer. The
+     * age is part of it, because "busy" for four minutes is a different fact from "busy" for two
+     * seconds, and the log is the only place that difference is visible.
+     */
+    private fun running(): String = synchronized(jobLock) {
+        if (jobDone) "" else jobKind + "@" + ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s"
+    }
 
     /**
      * Starts one job and returns at once: {"id":N,"kind":"..."} or {"busy":true,"kind":"..."}.
@@ -58,13 +67,29 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return ""
         val k = kind.trim()
         val id: Int
+        val gen: Int
         synchronized(jobLock) {
-            if (!jobDone) return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+            if (!jobDone) {
+                /* A job that has outlived its deadline is retired rather than waited on. Without this,
+                   one wedged native call answered every later question with "busy" for the life of the
+                   process, and the tier change queued behind it never ran either: that is the state a
+                   phone was found in. The retired job keeps its own result, and its late answer is
+                   dropped by the generation check below instead of being read by the next question. */
+                if (System.currentTimeMillis() - jobStartedAt <= JOB_STALE_MS) {
+                    return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+                }
+                jobGen++
+                jobDone = true
+                jobResult = "{\"ok\":false,\"kind\":\"TIMEOUT\",\"reason\":" +
+                    JSONObject.quote("the previous answer never finished") + "}"
+            }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
             jobDone = false
+            jobStartedAt = System.currentTimeMillis()
             jobResult = null
+            gen = jobGen
         }
         bridge.execute {
             val out = try {
@@ -76,9 +101,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (t: Throwable) {
                 "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
             }
-            /* A result is kept only for the job that is still the current one, so a late answer can
-               never be read by a later question. */
-            synchronized(jobLock) { if (jobId == id) { jobResult = out; jobDone = true } }
+            /* A result is kept only for the job that is still the current one and has not been
+               retired, so a late answer can never be read by a later question. */
+            synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
         }
         return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
     }
@@ -362,17 +387,20 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun setTier(tier: String) {
         if (!trusted.ok()) return
-        /* Off the page thread: unloading waits for the engine lock, and a generation in flight holds it. */
-        bridge.execute {
+        /* Its own thread, not the job queue: this is the one action that changes which model runs, and
+           it must not be able to wait behind a generation. It queued behind a stuck job once, and the
+           owner's choice then never reached the engine for the life of the process. */
+        Thread({
             GgufBrain.unload()
             GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
-        }
+        }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
-        bridge.execute { GgufBrain.unload() }
+        /* Same reason as setTier: a control action is not a job and never queues behind one. */
+        Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
     }
 
     /** The timings of the last generation, so the panel can report first-token time and rate. */
@@ -418,6 +446,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (_: Throwable) {}
         }
         try { out.put("elapsedMs", System.currentTimeMillis() - started) } catch (_: Throwable) {}
+        /* Said in words when the answer comes from a different tier than the one he picked, because
+           that is the difference he would otherwise have to read a log to find. */
+        try {
+            val ran = GgufBrain.chosen(app).tier
+            val stored = GgufBrain.tierOverride(app)
+            if (stored != null && stored != ran) {
+                out.put(
+                    "tierNote",
+                    "شغلت الموديل " + ran + " مش " + stored + "، لأنه هو اللي موجود على الموبايل وبيقدر يشتغل في الرام الحالية."
+                )
+            }
+        } catch (_: Throwable) {}
         return out.toString()
     }
 
@@ -492,11 +532,36 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val mgr = GgufBrain.manager(app)
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
         val availRam = AndroidProbes.availRamBytes(app)
-        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier} ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)} brain=${mgr.state.name}#${mgr.id}" +
+        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M" +
+            " ov=${GgufBrain.tierOverride(app) ?: "auto"} tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier}" +
+            " ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)}" +
+            " brain=${mgr.state.name}#${mgr.id} job=${running().ifEmpty { "-" }}" +
+            " tiers=${tierFacts()}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
         "dev=? brain=?"
     } else ""
+
+    /**
+     * What is on disk for each tier, and whether it is certainly complete: the one line that tells a
+     * stale pin from a missing file from a file that is there but not whole. Bytes on disk first,
+     * then "+c" when the header walk accepted it, "-part" when the bytes are there but the file is not
+     * whole. A tier with nothing on disk reads 0.
+     */
+    private fun tierFacts(): String = try {
+        BrainPins.ALL.joinToString(",") { p ->
+            val f = GgufBrain.modelFile(app, p)
+            val have = if (f.isFile) f.length() else 0L
+            val mark = when {
+                have <= 0L -> ""
+                GgufCheck.complete(f, p) -> "+c"
+                else -> "-part"
+            }
+            p.tier + ":" + have + mark
+        }
+    } catch (t: Throwable) {
+        "?"
+    }
 
     private fun isUnsure(text: String): Boolean {
         val t = text.trim()
@@ -515,6 +580,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          */
         const val WALK_DEADLINE_MS = 8_000L
         const val GEN_DEADLINE_MS = 75_000L
+
+        /**
+         * How long a job may hold the one slot before the next question retires it. Above the answer
+         * deadline the page uses, so a slow answer that is still wanted is not thrown away, and far
+         * below the minutes a wedged engine can sit there.
+         */
+        const val JOB_STALE_MS = 120_000L
 
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")

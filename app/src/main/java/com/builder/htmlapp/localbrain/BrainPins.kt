@@ -185,9 +185,29 @@ object BrainPins {
         freeDiskBytes: Long,
         isInstalled: (GgufPin) -> Boolean = { true }
     ): TierChoice {
-        /* The owner's own choice is his, and a RAM snapshot does not get to overrule it. The screen
-           says whether that tier's file is on disk instead of quietly running a different model. */
-        byTier(override)?.let { return TierChoice(it, REASON_PINNED, null, isInstalled(it)) }
+        /* The owner's own choice is his, but a choice cannot outrank the phone it runs on: a tier
+           whose file is not here, or one this phone cannot hold in memory, must not be pinned and then
+           fail at the first question. It runs the best tier that is here and fits, and the choice it
+           did not run is carried in [TierChoice.wanted] so the screen can say so in words. */
+        byTier(override)?.let { chosen ->
+            if (isInstalled(chosen) && ramFits(chosen, freeRamBytes)) {
+                return TierChoice(chosen, REASON_PINNED, null, true)
+            }
+            val here = ALL.filter(isInstalled)
+            val usable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+                ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
+                ?: here.firstOrNull()
+            if (usable != null) {
+                return TierChoice(
+                    usable,
+                    if (isInstalled(chosen)) REASON_INSTALLED_SLOW else REASON_INSTALLED_FALLBACK,
+                    chosen,
+                    true
+                )
+            }
+            /* Nothing installed at all: the wanted tier is offered, not pinned as if it were here. */
+            return TierChoice(chosen, REASON_NOTHING_INSTALLED, chosen, false)
+        }
         val wanted = ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
             ?: ALL.firstOrNull { diskFits(it, freeDiskBytes) }
             ?: SMALL
