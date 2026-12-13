@@ -56,6 +56,10 @@ public class NativeTts {
     private AudioTrack track = null;
     private final Object lock = new Object();
     private Thread worker = null;
+    /* One ticket per utterance. speak() used to call stop() first, which cut the reply that was
+       still playing and threw its tail away; the ticket is how a queued utterance knows it is still
+       wanted, and how stop() cancels everything at once. */
+    private volatile int gen = 0;
 
     public NativeTts(Activity a, WebView w) {
         this.act = a;
@@ -273,12 +277,21 @@ public class NativeTts {
 
     @JavascriptInterface public void speak(final String text, final float speed) {
         if (!ready || tts == null) { err = "speak: not ready"; return; }
-        stop();
-        stopFlag = false;
         err = "";
         final String t = text == null ? "" : text;
         final float sp = (speed < 0.5f || speed > 2.0f) ? 1.0f : speed;
-        worker = new Thread(new Runnable() { public void run() { doSpeak(t, sp, false); } }, "nabra-speak");
+        final int my = ++gen;
+        final Thread prev = worker;
+        worker = new Thread(new Runnable() { public void run() {
+            /* Queue behind whatever is playing instead of cutting it. Only stop() (the user, or a
+               newer utterance that superseded this one) cancels a reply mid-sentence. */
+            if (prev != null && prev != Thread.currentThread()) {
+                try { prev.join(60000); } catch (Throwable ignored) { }
+            }
+            if (my != gen) { return; }
+            stopFlag = false;
+            doSpeak(t, sp, false);
+        } }, "nabra-speak");
         worker.start();
     }
 
@@ -402,6 +415,10 @@ public class NativeTts {
                     if (at.getPlaybackHeadPosition() >= written) { break; }
                     Thread.sleep(50);
                 }
+                /* The head reaching the last written sample is not the same as the last sample
+                   being heard: the mixer still holds a few frames, and stop()/release() right here
+                   is what made the final syllable disappear. Give the tail its time. */
+                if (!stopFlag) { try { Thread.sleep(180); } catch (InterruptedException ignored) { } }
             }
         } catch (Throwable t) {
             err = "speak: " + t;
@@ -414,6 +431,7 @@ public class NativeTts {
     }
 
     @JavascriptInterface public void stop() {
+        gen++;
         stopFlag = true;
         synchronized (lock) {
             try { if (track != null) { track.pause(); track.flush(); } } catch (Throwable t) { }
