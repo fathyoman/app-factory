@@ -682,6 +682,7 @@ async function chatNew(){
 }
 async function chatSwitch(id){
   if(busy){return;}
+  CHATGEN++;
   nvCoreCtx=null;
   CUR=id;await DB.setMeta('curChat',id);
   closeDrawer();await loadRecent();chat.scrollTop=chat.scrollHeight;
@@ -911,6 +912,42 @@ window.__onBrainDone=function(ok,note){try{DG.add('dl','done ok='+ok+' '+note);}
 /* The page owns the switch; the app is told before anything else can call out. */
 try{offLoad();if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);}offRender();}catch(e){}
 function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&b&&b.setTier){try{b.setTier(t);}catch(e){}}brainRefresh();}
+/* How long the page waits for the phone before it stops waiting. Nothing is cancelled: the job keeps
+   running there, and the next message is told the phone is busy. */
+var TEXTGEN_MS=60000,BRAIN_WALK_MS=8000;
+/* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
+   once, the page polls, and a job that never finishes stops being waited on instead of freezing the
+   page. The answer comes back as data and is never parsed for a tool call. */
+function offlineJob(kind,system,user,ms){
+  var b=brainB();
+  if(!b||!b.jobStart||!b.jobPoll){return Promise.resolve({ok:false,kind:'NOJOB'});}
+  var st=null;
+  try{st=JSON.parse(b.jobStart(kind,system||'',user||''));}catch(e){return Promise.resolve({ok:false,kind:'BRIDGE'});}
+  if(!st){return Promise.resolve({ok:false,kind:'BRIDGE'});}
+  if(st.busy){return Promise.resolve({ok:false,kind:'BUSY'});}
+  var id=st.id,t0=Date.now();
+  return new Promise(function(res){
+    var iv=setInterval(function(){
+      var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
+      if(p&&p.pending){
+        if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);res({ok:false,kind:'TIMEOUT'});}
+        return;
+      }
+      clearInterval(iv);
+      res(p||{ok:false,kind:'BRIDGE'});
+    },250);
+  });
+}
+/* A bridge that can run a job, or none: there is no second way in, because the synchronous call
+   blocks the page and it can run a tool the model asked for. */
+function offlineTextReady(){
+  return !!(window.NovaBrain&&NovaBrain.jobStart&&NovaBrain.jobPoll);
+}
+/* The one predicate for the ordinary offline text route: offline, not Live, and a bridge with the job
+   API. Every guard that belongs to the new route uses it, so Live and online keep the shipped route. */
+function offlineTextTurn(){
+  return !!(OFF.on&&!liveOn);
+}
 async function localAnswer(lsys,text){
   var b=brainB();if(!b||!b.ask){return null;}
   var r=null;try{r=JSON.parse(b.ask(lsys,text));}catch(e){return null;}
@@ -923,6 +960,7 @@ async function updateStats(){
   try{var n=await DB.count();document.getElementById('memStats').textContent='الذاكرة: '+n+' رسالة محفوظة'+(sumCount?' (ملخص يغطي '+sumCount+')':'');}catch(e){}
 }
 async function clearChat(){
+  CHATGEN++;
   await DB.clearAll();await DB.setMeta('summary','');await DB.setMeta('sumCount',0);
   HIST=[];summary='';sumCount=0;chat.innerHTML='';nvCoreCtx=null;
   addMsg('bot','الذاكرة اتمسحت كلها. ابدأ من جديد.');
@@ -938,6 +976,7 @@ document.getElementById('importFile').addEventListener('change',async function(e
   try{
     var j=JSON.parse(await f.text());
     if(!j.messages||!Array.isArray(j.messages)){throw new Error('bad file');}
+    CHATGEN++;
     await DB.clearAll();
     for(var i=0;i<j.messages.length;i++){var m=j.messages[i];await DB.tx('messages','readwrite',function(s){s.add({role:m.role,text:m.text,ts:m.ts||Date.now(),cid:m.cid});});}
     summary=j.summary||'';sumCount=j.sumCount||0;
@@ -3604,6 +3643,9 @@ if(navigator.getBattery){navigator.getBattery().then(function(b){
 
 /* ===== chat ===== */
 var busy=false;
+/* Which chat a turn belongs to. Switch, new chat, clear and restore move it, so a turn still waiting
+   can tell its chat is gone and drop its answer instead of writing it there. */
+var CHATGEN=0;
 function humanErr(s){
   s=String(s||'');
   if(s.indexOf('جوجل زحمة')===0){return s;}
@@ -3635,6 +3677,7 @@ function typedPersonality(source, voiceReplies, live, text){
   try{return NovaPersonality.turn(readPersonalityProfile(),text);}catch(e){return null;}
 }
 async function send(source){
+  var turnGen=CHATGEN;
   try{
     taskReset();
     thinkReset();
@@ -3758,16 +3801,24 @@ async function send(source){
     var bookCites=null,bookRefused=false,bookNote='';
     /* The books first. If the walk finds nothing, the app says so and stops: no model text after a
        refusal, from any provider. That is the whole rule. */
-    if(!att&&window.NovaBrain&&NovaBrain.askBooks){
+    if(!att&&window.NovaBrain&&(NovaBrain.askBooks||NovaBrain.jobStart)){
       try{
-        var bj=NovaBrain.askBooks(text);
+        /* The walk runs as a job only for the ordinary offline text route. Live and online keep the
+           shipped synchronous call, unchanged. */
+        var bj=(offlineTextTurn()&&offlineTextReady())?await offlineJob('books','',text,BRAIN_WALK_MS):(NovaBrain.askBooks?NovaBrain.askBooks(text):null);
+        if(offlineTextTurn()&&offlineTextReady()&&turnGen!==CHATGEN){
+          try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
+          busy=false;return;
+        }
         if(typeof bj==='string'){bj=JSON.parse(bj);}
         try{DG.add('books','ask inBooks='+(bj&&bj.inBooks)+' ok='+(bj&&bj.ok)+' reason='+((bj&&bj.reason)||''),bj&&bj.diag);}catch(_){}
         if(bj){
           if(bj.inBooks===false){
             var _no=String(bj.answer||'السؤال ده مش موجود في الكتب اللي عندي. مش هخترع لك إجابة من دماغي.');
             bookRefused=true;
-            if(bj.reason==='corpus-not-installed'||!nvOutsideOn()){
+            /* Shipped rule everywhere, with one exception: the ordinary offline text route may go on to
+               the phone's own model, and only when the outside is open and the job API is there. */
+            if(bj.reason==='corpus-not-installed'||localStorage.getItem('aiOutside')==='0'||(!(offlineTextTurn()&&offlineTextReady())&&!nvOutsideOn())){
               /* Either the books are not here, or he switched the outside off: the refusal stands alone. */
               reply=_no;
               srcTag=(bj.reason==='corpus-not-installed')?'الكتب مش منزّلة':'مش في الكتب';
@@ -3792,7 +3843,35 @@ async function send(source){
       try{if(sufi&&sufi.block){sys=sys.split(sufi.block).join('');}}catch(e){}
       if(bookNote){sys+='\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.';}
     }
-    if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready){
+    /* Ordinary offline text, and nothing else. The prompt carries no tool catalog and no skills, only
+       the persona and the books-miss warning, so the model is never told a tool exists. */
+    var textOnly=false;
+    if(offlineTextTurn()&&!att&&reply===null){
+      textOnly=true;
+      if(!offlineTextReady()){
+        /* Ordinary offline on a build with no job API: the model is not asked and no tool can run.
+           The sentence is the shipped one, so no new wording is introduced. */
+        reply='الوضع بدون نت شغال، ومفيش حاجة على الموبايل تجاوب السؤال ده.';
+        srcTag='بدون نت';
+      }else{
+      var _lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')
+        +(bookNote?'\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.':'');
+      var _tj=null;
+      try{_tj=await offlineJob('ask',_lsys,text,TEXTGEN_MS);}catch(e){_tj=null;}
+      if(turnGen!==CHATGEN){
+        try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
+        busy=false;return;
+      }
+      if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';}
+      else if(_tj&&_tj.kind==='BUSY'){reply='الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';srcTag='بدون نت';}
+      else if(_tj&&_tj.kind==='TIMEOUT'){reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.';srcTag='بدون نت';}
+      else{reply='مش قادر أجيب إجابة من الموبايل دلوقتي.';srcTag='بدون نت';}
+      }
+      dbg();
+    }
+    /* The synchronous local answer is skipped only for the ordinary offline text route: it blocks the
+       page and it can run a tool the model asked for. Live and online keep it exactly as shipped. */
+    if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
       try{
         var _lr=null;
         if(NovaBrain.ready()){
@@ -3846,8 +3925,15 @@ async function send(source){
     if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);
     if(liveOn){setCaption(reply||'');}
-    if(reply&&!spokeThisReply&&(voiceOn||liveOn)&&window.Android){speakReply(reply);}
-    if(reply){await DB.add('model',reply);HIST.push({role:'model',text:reply,ts:Date.now()});if(!liveOn){addActs(thinking,reply,true);refreshActs();}}
+    if(reply&&!spokeThisReply&&!textOnly&&(voiceOn||liveOn)&&window.Android){speakReply(reply);}
+    if(reply){
+      await DB.add('model',reply);
+      /* The save is the last await of the turn: if the chat changed under it, the answer stays out of
+         the history and out of the screen rather than landing in a chat it does not belong to. */
+      if(turnGen!==CHATGEN){busy=false;return;}
+      HIST.push({role:'model',text:reply,ts:Date.now()});
+      if(!liveOn){addActs(thinking,reply,true);refreshActs();}
+    }
     maybeSummarize();
   }catch(e){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+e.message;
