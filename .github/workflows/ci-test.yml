@@ -4,6 +4,8 @@ name: CI unit tests
 # No push trigger, no signing secrets, no artifacts. Builds stay manual (docs/SHIPPING.md).
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,7 @@ jobs:
         with:
           node-version: '20'
       - name: Web logic and privacy tests
-        run: node --test ai-agent/nova-core.test.mjs ai-agent/persona.test.mjs ai-agent/privacy-location.test.mjs ai-agent/memory-consent.test.mjs ai-agent/grounding-engine.test.mjs
+        run: node --test ai-agent/nova-core.test.mjs ai-agent/persona.test.mjs ai-agent/privacy-location.test.mjs ai-agent/memory-consent.test.mjs ai-agent/grounding-engine.test.mjs ai-agent/nova-lifecycle.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

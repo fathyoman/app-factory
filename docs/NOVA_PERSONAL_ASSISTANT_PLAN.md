@@ -26,10 +26,10 @@ Every contextual fact should carry its source and capture time. Location, contac
 - Include source and age labels for saved memory in model context, and mark agent suggestions unconfirmed.
 - Run the new web privacy tests in pull request CI alongside the existing Android unit tests.
 
-### Stage 2 — Context and lifecycle
+### Stage 2 — Context and lifecycle (visible lifecycle implemented)
 
 - Define typed observations for local time, app state, battery/network, and optional location. Each observation should have source, `capturedAt`, age, precision, permission, and sharing policy.
-- Add a visible lifecycle state machine: present, ready, active, stopped. “Stopped” must stop sensors and background work the user has switched off; it must not imply the app is alive when Android has stopped it.
+- Implemented a provider-independent visible state machine: present, ready, active, stopped. It follows screen visibility and chat work, and reads background presence only from the existing user-controlled Android service setting. Each displayed state carries its source and update time. No sensors are started by this lifecycle. Android can still stop background processes; the interface does not claim otherwise.
 - Build a context summary from observations that are present and fresh. Omit unavailable, stale, or permission-denied values instead of guessing.
 - Keep geofences and periodic sensing off by default; make activation, duration, notification, and stop control explicit.
 

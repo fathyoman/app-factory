@@ -52,6 +52,7 @@ class PersonalMemoryTest {
         val c = m.promptContext(600, 3_601_000L)
         assertTrue(c.contains("source: owner-confirmed; saved: 1 hours ago"))
         assertTrue(c.contains("source: agent suggestion, unconfirmed; saved: 1 hours ago"))
+        assertTrue(c.contains("(مش متأكد) [source: agent suggestion, unconfirmed; saved: 1 hours ago] يحب المشي"))
         assertTrue(c.contains("not proof of current facts"))
     }
 

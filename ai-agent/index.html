@@ -465,6 +465,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-core/context-engine.js"></script>
 <script src="nova-core/memory-consent.js"></script>
 <script src="nova-core/grounding-engine.js"></script>
+<script src="nova-lifecycle.js"></script>
 <script src="nova-core/core.js"></script>
 <script>
 var DG_MAX=1400;
@@ -4172,6 +4173,11 @@ if(navigator.getBattery){navigator.getBattery().then(function(b){
 
 /* ===== chat ===== */
 var busy=false;
+var novaLifecycle=window.NovaLifecycle?NovaLifecycle.create({
+  backgroundPresence:function(){try{return !!(window.NovaLifecycleNative&&NovaLifecycleNative.novaAliveEnabled&&NovaLifecycleNative.novaAliveEnabled());}catch(e){return false;}},
+  onChange:function(s){var el=document.getElementById('nova-lifecycle-status');if(!el){return;}el.textContent=s.label;el.dataset.phase=s.phase;el.title=s.source+' · آخر تحديث '+new Date(s.updatedAt).toLocaleTimeString();}
+}):null;
+function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(busy);}}
 /* Which chat a turn belongs to. Switch, new chat, clear and restore move it, so a turn still waiting
    can tell its chat is gone and drop its answer instead of writing it there. */
 var CHATGEN=0;
@@ -4275,7 +4281,7 @@ async function send(source){
   addMsg('me',shown);
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');
   var tdots=0,t0=Date.now();var tint=setInterval(function(){tdots=(tdots+1)%4;thinking.textContent='بيفكر'+'.'.repeat(tdots)+(Date.now()-t0>8000?' ('+Math.round((Date.now()-t0)/1000)+' ث)':'');},500);
-  busy=true;
+  novaSetBusy(true);
   if(selfId){
     // The selected identity is a local setting. A simple question about it needs no model,
     // and does not change how the books gate handles content questions.
@@ -4284,13 +4290,13 @@ async function send(source){
       await DB.add('user',text);HIST.push({role:'user',text:text,ts:Date.now()});
       await DB.add('model',selfId);HIST.push({role:'model',text:selfId,ts:Date.now()});
       addActs(thinking,selfId,true);refreshActs();
-    }catch(e){}finally{busy=false;}
+    }catch(e){}finally{novaSetBusy(false);}
     return;
   }
   if(att){
     if(att.image){
       var dr=await describeImage(att.image,text);
-      if(!dr.ok){clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+dr.err;busy=false;return;}
+      if(!dr.ok){clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+dr.err;novaSetBusy(false);return;}
       text=text+'\n\n[وصف الصورة المرفقة "'+att.name+'" من Gemini: '+dr.text+']';
     }else{
       text=text+'\n\n[محتوى الملف المرفق "'+att.name+'"'+(att.cut?' (مقصوص)':'')+']:\n'+att.text;
@@ -4351,7 +4357,7 @@ async function send(source){
         var bj=(offlineTextTurn()&&offlineTextReady())?await offlineJob('books','',text,BRAIN_WALK_MS):(NovaBrain.askBooks?NovaBrain.askBooks(text):null);
         if(offlineTextTurn()&&offlineTextReady()&&turnGen!==CHATGEN){
           try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
-          busy=false;return;
+          novaSetBusy(false);return;
         }
         if(typeof bj==='string'){bj=JSON.parse(bj);}
         try{DG.add('books','ask inBooks='+(bj&&bj.inBooks)+' ok='+(bj&&bj.ok)+' reason='+((bj&&bj.reason)||''),bj&&bj.diag);}catch(_){}
@@ -4403,7 +4409,7 @@ async function send(source){
       try{_tj=await offlineJob('ask',_lsys,text,TEXTGEN_MS);}catch(e){_tj=null;}
       if(turnGen!==CHATGEN){
         try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
-        busy=false;return;
+        novaSetBusy(false);return;
       }
       if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){
         reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';
@@ -4493,7 +4499,7 @@ async function send(source){
       await DB.add('model',reply);
       /* The save is the last await of the turn: if the chat changed under it, the answer stays out of
          the history and out of the screen rather than landing in a chat it does not belong to. */
-      if(turnGen!==CHATGEN){busy=false;return;}
+      if(turnGen!==CHATGEN){novaSetBusy(false);return;}
       HIST.push({role:'model',text:reply,ts:Date.now()});
       if(!liveOn){addActs(thinking,reply,true);refreshActs();}
     }
@@ -4502,7 +4508,7 @@ async function send(source){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+e.message;
   }
   clearInterval(tint);thinking.classList.remove('think');
-  busy=false;
+  novaSetBusy(false);
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
@@ -4521,6 +4527,7 @@ async function send(source){
     }
     await loadRecent();
     ready=true;
+    if(novaLifecycle){novaLifecycle.ready();}
     if(!HIST.length){addMsg('bot','أهلا! أنا Nova. دلوقتي بفتكر كل كلمة بينا على موبايلك. من ⚙️ الصق مفتاح Gemini المجاني وابدأ كلمنا.');}
   }catch(e){
     addMsg('bot','في مشكلة في الذاكرة المحلية: '+e.message);

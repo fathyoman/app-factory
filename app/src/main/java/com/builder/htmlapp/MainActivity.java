@@ -420,6 +420,11 @@ public class MainActivity extends Activity {
         // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
         // and writes what it did to the audit log.
         w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
+        w.addJavascriptInterface(new Object() {
+            @JavascriptInterface public boolean novaAliveEnabled() {
+                return isTrustedCaller() && NovaAliveService.isOn(MainActivity.this);
+            }
+        }, "NovaLifecycleNative");
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         w.addJavascriptInterface(new Object() {
