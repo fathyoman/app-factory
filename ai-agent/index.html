@@ -3865,7 +3865,13 @@ async function send(source){
       if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';}
       else if(_tj&&_tj.kind==='BUSY'){reply='الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';srcTag='بدون نت';}
       else if(_tj&&_tj.kind==='TIMEOUT'){reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.';srcTag='بدون نت';}
-      else{reply='مش قادر أجيب إجابة من الموبايل دلوقتي.';srcTag='بدون نت';}
+      else{
+        /* Say what the phone said, briefly. A screenshot of this line is the whole diagnosis: the
+           reason comes from the bridge (engine, model file, or the linker's own words). */
+        var _why=String((_tj&&(_tj.reason||_tj.kind))||'').slice(0,140);
+        reply='مش قادر أجيب إجابة من الموبايل دلوقتي.'+(_why?' ('+_why+')':'');
+        srcTag='بدون نت';
+      }
       }
       dbg();
     }
