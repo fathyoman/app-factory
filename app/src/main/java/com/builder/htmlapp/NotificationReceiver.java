@@ -56,6 +56,14 @@ public class NotificationReceiver extends BroadcastReceiver {
                 }
             } catch (Throwable ignored) {}
         }
+        /* A plain reminder (no kind) ringing: record the second fact, and tell the contract. */
+        if (kind == null && i.hasExtra("id")) {
+            try {
+                long at = System.currentTimeMillis();
+                MainActivity.markReminderFired(c, id, at);
+                com.builder.htmlapp.engine.contract.NovaContractGlue.INSTANCE.noteReminderFired(c, id, at);
+            } catch (Throwable ignored) { }
+        }
         if (kind != null && kind.startsWith("adhkar")) {
             try {
                 android.content.SharedPreferences p = c.getSharedPreferences("nova", 0);

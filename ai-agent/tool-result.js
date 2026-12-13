@@ -24,7 +24,10 @@
      C needs_confirmation, X refused, U unavailable, T timeout, K cancelled, N unknown */
   var STATE = {
     S: 'succeeded', D: 'dispatched', R: 'drafted', F: 'failed', P: 'needs_permission',
-    C: 'needs_confirmation', X: 'refused', U: 'unavailable', T: 'timeout', K: 'cancelled', N: 'unknown'
+    C: 'needs_confirmation', X: 'refused', U: 'unavailable', T: 'timeout', K: 'cancelled', N: 'unknown',
+    /* Never attempted. A repeat in the same task, or a call the guard stopped before it started.
+       Not a failure, and not an outcome: nothing happened. */
+    Q: 'skipped'
   };
 
   /* Per tool: state, evidence checker, verdict, what checked it, handle prefix, capability.
@@ -122,7 +125,9 @@
     capabilities:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     self_check:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     morning_summary:   { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
-    build_app:         { s: 'D', h: 'run', ck: 'build_status', v: 'unverifiable', cb: 'bridge', cap: 'cap.build' }
+    /* No run id comes back from the tool, only a slug, and a slug is not something the build's own
+       status can be asked about. Until the answer carries a run id, this makes no promise. */
+    build_app:         { s: 'N', ck: 'none', v: 'unverifiable', cb: 'none', cap: 'cap.build' }
   };
 
   var handleExtract = {
@@ -136,13 +141,29 @@
       var m = /رقمه\s+(\d+)/.exec(String(raw || ''));
       return m ? m[1] : '';
     },
-    build_app: function (args) { return String((args && args.slug) || ''); },
     phone_task: function (args) { return String((args && (args.id || args.task_id)) || ''); }
   };
 
+  /* One source of truth: the app's own flag, asked through the bridge. The page can only switch the
+     contract off (a kill switch), never on. Off-device, with no bridge, the localStorage flag stands
+     in for the app's setting so the tests can run. */
   function enabled() {
-    try { return localStorage.getItem('aiContract') === '1'; } catch (e) { return false; }
+    try {
+      if (typeof window !== 'undefined' && window.NovaContract && typeof window.NovaContract.enabled === 'function') {
+        if (window.NovaContract.enabled() !== true) return false;
+        return localStorage.getItem('aiContract') !== '0';
+      }
+      return localStorage.getItem('aiContract') === '1';
+    } catch (e) { return false; }
   }
+
+  /* Tools that change something. A sentence from one of these is not evidence that it changed. */
+  var WRITES = {
+    save_note: 1, add_task: 1, complete_task: 1, add_routine: 1, remove_routine: 1,
+    cancel_reminder: 1, kb_add: 1, decision_add: 1, save_skill: 1, project_new: 1,
+    project_task: 1, project_log: 1, time_log: 1, restore_data: 1, build_app: 1,
+    create_file: 1, voice_note: 1, backup_data: 1, health_log: 1, asset_add: 1
+  };
 
   function classOf(name) {
     var c = C[name];
@@ -157,54 +178,137 @@
 
   function verifierFor(name, cls) { return cls.cb === 'tool' ? ('tool:' + name) : 'central-verifier'; }
 
+  /* What a tool answered, as text. An object used to become "[object Object]" the moment anything
+     asked it for a string, which then read as a successful answer from a success-classed tool. */
+  function textOf(o) {
+    if (o == null) return '';
+    if (typeof o !== 'object') return String(o);
+    var keys = ['summary', 'message', 'why', 'error', 'reason', 'text', 'detail'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (typeof v === 'string' && v.length) return v;
+    }
+    try { return JSON.stringify(o).slice(0, 400); } catch (e) { return ''; }
+  }
+
+  function isTypedRefusal(o) {
+    if (!o || typeof o !== 'object') return false;
+    var st = String(o.state || o.status || '').toLowerCase();
+    if (o.refused === true || st === 'refused') return true;
+    if (o.ok === false) return /refus|denied|blocked|forbidden|مرفوض|رفض|ممنوع/.test(textOf(o));
+    return false;
+  }
+
   function build(name, args, raw, ctx) {
     var cls = classOf(name);
+    var obj = (raw && typeof raw === 'object') ? raw : null;
+    var text = textOf(raw);
     var now = Date.now();
     var callId = (ctx && ctx.callId) || ('c-' + now + '-' + Math.floor(Math.random() * 1e6));
     var started = (ctx && ctx.startedAt) || now;
     var out = {
       v: V, call_id: callId, capability_id: cls.cap, tool: name,
       state: STATE[cls.s], started_at: started, ended_at: now,
-      effect: { summary: String(raw == null ? '' : raw).slice(0, 400), data: {} },
+      effect: { summary: String(text == null ? '' : text).slice(0, 400), data: {} },
       evidence: null, pending: null,
       verification: { verdict: cls.v, checker: cls.ck, verifier: verifierFor(name, cls), checked_by: cls.cb },
       error: null, gate: {}, side_effects: []
     };
 
+    /* A path that never reached the tool still produces a record: what happened to the call is a
+       fact, even when the fact is that nothing was attempted. */
+    if (ctx && ctx.state === 'skipped') {
+      out.state = STATE.Q;
+      out.effect.summary = String((ctx && ctx.reason) || text || 'not attempted').slice(0, 300);
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+    if (ctx && ctx.state === 'dry') {
+      out.state = STATE.R;
+      out.effect.summary = String(text || 'dry run: nothing was written').slice(0, 300);
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+    if (ctx && ctx.state === 'refused') {
+      out.state = STATE.X;
+      out.error = { code: String((ctx && ctx.code) || 'gate_refused'), message: text.slice(0, 200), retryable: false };
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+
     if (ctx && ctx.threw) {
       out.state = STATE.F;
-      out.error = { code: 'exception', message: String((ctx && ctx.error) || raw || '').slice(0, 200), retryable: false };
+      out.error = { code: 'exception', message: String((ctx && ctx.error) || text || '').slice(0, 200), retryable: false };
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+
+    /* A typed refusal: the tool answered an object that says it refused. This is the shape that used
+       to fall through to the success return, because the object became a string first. */
+    if (isTypedRefusal(obj)) {
+      out.state = STATE.X;
+      out.error = { code: String(obj.code || 'user_refused'), message: text.slice(0, 200), retryable: false };
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+
+    /* A typed failure: ok:false and not a refusal. */
+    if (obj && obj.ok === false) {
+      out.state = STATE.F;
+      out.error = { code: String(obj.code || 'failed'), message: text.slice(0, 200), retryable: obj.retryable === true };
+      out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+      return out;
+    }
+
+    /* The app's own refusal, in the tool's return text. A refusal must never fall through to a
+       success return just because the tool answered a sentence instead of throwing. */
+    if (/المستخدم رفض|رفضت|مرفوض|مش مسموح|غير مسموح|ممنوع تنفيذ/.test(text)) {
+      out.state = STATE.X;
+      out.error = { code: 'user_refused', message: text.slice(0, 200), retryable: false };
       out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
       return out;
     }
 
     /* A missing permission is a blocker, not an outcome. */
-    if (/NEED_PERMISSION|محتاج إذن/.test(String(raw || ''))) {
+    if (/NEED_PERMISSION|محتاج إذن/.test(text)) {
       out.state = STATE.P;
-      out.error = { code: 'permission_denied', message: String(raw || '').slice(0, 200), retryable: true };
+      out.error = { code: 'permission_denied', message: text.slice(0, 200), retryable: true };
       out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
       return out;
     }
 
     /* The bridge is missing: nothing was attempted. */
-    if (String(raw || '').indexOf('الجسر غير متاح') >= 0) {
+    if (text.indexOf('الجسر غير متاح') >= 0) {
       out.state = STATE.U;
-      out.error = { code: 'bridge_missing', message: String(raw || ''), retryable: false };
+      out.error = { code: 'bridge_missing', message: text, retryable: false };
       return out;
     }
 
     if (out.state === STATE.S) {
-      out.evidence = { kind: cls.ck === 'none' ? 'read_back' : cls.ck, ref: String(raw || '').slice(0, 120) };
+      /* A read verifies itself: the value it returned is the effect claimed. A write does not.
+         Without a probe behind the claim, the honest state is unknown, not success. */
+      /* A read verifies itself: the value it returned IS the effect claimed. A write never does,
+         whatever its own prose says about itself. The guard's own read/write classification decides;
+         when the caller passes none, a known write is refused anyway. */
+      var readish = (ctx && ctx.kind) ? (ctx.kind === 'read') : (cls.ck === 'read_back' && !WRITES[name]);
+      if (cls.cb === 'tool' && !readish) {
+        out.state = STATE.N;
+        out.effect.summary = text.slice(0, 260) +
+          ' (no probe can confirm this write, so it is not claimed as done)';
+        out.verification = { verdict: 'unverifiable', checker: 'none', verifier: 'central-verifier', checked_by: 'none' };
+        return out;
+      }
+      out.evidence = { kind: cls.ck === 'none' ? 'read_back' : cls.ck, ref: text.slice(0, 120) };
     }
 
     if (out.state === STATE.D) {
       var ref = '';
-      try { ref = handleExtract[name] ? handleExtract[name](args, raw) : ''; } catch (e) { ref = ''; }
+      try { ref = handleExtract[name] ? handleExtract[name](args, text) : ''; } catch (e) { ref = ''; }
       if (!ref) {
         /* No handle means no promise to check: the honest answer is UNKNOWN, not dispatched. */
         out.state = STATE.N;
-        out.effect.summary = String(raw || '').slice(0, 300) +
-          (String(raw || '').indexOf('مش تأكيد') >= 0 ? '' : ' (no handle returned, so nothing can check it)');
+        out.effect.summary = text.slice(0, 300) +
+          (text.indexOf('مش تأكيد') >= 0 ? '' : ' (no handle returned, so nothing can check it)');
         return out;
       }
       out.pending = { handle: cls.h + ':' + ref, deadline_at: 0, deadline_owner: 'verifier' };
@@ -226,6 +330,7 @@
     }
     if (o.state === 'failed' && !o.error) return { ok: false, why: 'failed without an error' };
     if (o.state === 'refused' && o.error && o.error.retryable) return { ok: false, why: 'refused may not be retryable' };
+    if (o.state === 'skipped' && o.error && o.error.retryable) return { ok: false, why: 'skipped may not be retryable' };
     if (o.state === 'needs_confirmation' &&
         (!o.verification || o.verification.verdict !== 'unverifiable' || o.verification.checked_by !== 'none')) {
       return { ok: false, why: 'needs_confirmation must be unverifiable/none' };
@@ -236,8 +341,9 @@
   function result(name, args, raw, ctx) {
     if (!enabled()) return null;
     ctx = ctx || {};
-    /* A repeat-skipped or dry-run call is not a result: the tool did not run. */
-    if (ctx.skipped) return null;
+    /* A repeat-skipped call is still a record: it says nothing was attempted, which is a different
+       fact from a failure and must not be confused with one. */
+    if (ctx.skipped) ctx = Object.assign({}, ctx, { state: 'skipped' });
     return build(name, args, raw, ctx);
   }
 

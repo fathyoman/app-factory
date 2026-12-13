@@ -1437,15 +1437,18 @@ public class MainActivity extends Activity {
                     android.util.Log.w("Nova", "scheduleNotification " + id + " could not arm an alarm");
                 }
             }
-            @JavascriptInterface public void scheduleReminder(int id, String title, String body, long delayMs, boolean speak) {
-                if (!isTrustedCaller()) { return; }
+            /* Returns whether the alarm was actually armed. A caller that gets false must not
+               pretend a reminder exists: a promise for something that never armed is a lie. */
+            @JavascriptInterface public boolean scheduleReminder(int id, String title, String body, long delayMs, boolean speak) {
+                if (!isTrustedCaller()) { return false; }
                 ensureNotificationPermission();
                 long at = System.currentTimeMillis() + delayMs;
                 if (armReminder(MainActivity.this, id, title, body, speak, at)) {
                     rememberReminder(MainActivity.this, id, title, body, speak, at);
-                } else {
-                    android.util.Log.w("Nova", "scheduleReminder " + id + " could not arm an alarm");
+                    return true;
                 }
+                android.util.Log.w("Nova", "scheduleReminder " + id + " could not arm an alarm");
+                return false;
             }
             @JavascriptInterface public void scheduleAdhkar(int morningMin, int eveningMin) {
                 if (!isTrustedCaller()) { return; }
@@ -2121,6 +2124,30 @@ public class MainActivity extends Activity {
     static void forgetReminder(android.content.Context c, int id) {
         try { c.getSharedPreferences(REM_PREFS, 0).edit().remove(remKey(id)).apply(); }
         catch (Exception e) { android.util.Log.w("Nova", "forgetReminder: " + e); }
+    }
+
+    /** What the app knows about one reminder, for the contract's verifier: armed, fired, or nothing.
+     *  Android has no query for an armed alarm, so this reads our own store of what we armed. */
+    public static String reminderState(android.content.Context c, int id) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences(REM_PREFS, 0);
+            String fired = sp.getString("f_" + id, "");
+            if (fired != null && fired.length() > 0) { return "fired"; }
+            String v = sp.getString(remKey(id), "");
+            if (v == null || v.length() == 0) { return null; }
+            String[] p = v.split("\\|", 4);
+            if (p.length < 4) { return null; }
+            long at = 0L;
+            try { at = Long.parseLong(p[3]); } catch (Exception ignored) { }
+            return at > System.currentTimeMillis() ? "armed" : null;
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Records that a reminder rang. The scheduling record stays what it was; this is a second fact. */
+    public static void markReminderFired(android.content.Context c, int id, long at) {
+        try {
+            c.getSharedPreferences(REM_PREFS, 0).edit().putString("f_" + id, String.valueOf(at)).apply();
+        } catch (Throwable ignored) { }
     }
 
     /** Arms one reminder. Falls back to an inexact alarm and says so in the log. */
