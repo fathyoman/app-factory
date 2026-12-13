@@ -387,17 +387,20 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun setTier(tier: String) {
         if (!trusted.ok()) return
-        /* Off the page thread: unloading waits for the engine lock, and a generation in flight holds it. */
-        bridge.execute {
+        /* Its own thread, not the job queue: this is the one action that changes which model runs, and
+           it must not be able to wait behind a generation. It queued behind a stuck job once, and the
+           owner's choice then never reached the engine for the life of the process. */
+        Thread({
             GgufBrain.unload()
             GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
-        }
+        }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
-        bridge.execute { GgufBrain.unload() }
+        /* Same reason as setTier: a control action is not a job and never queues behind one. */
+        Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
     }
 
     /** The timings of the last generation, so the panel can report first-token time and rate. */
