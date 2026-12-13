@@ -522,7 +522,7 @@ public class MainActivity extends Activity {
                 if (q.isEmpty()) { return "{\"ok\":false,\"why\":\"مفيش اسم أدوّر عليه\"}"; }
                 try {
                     java.util.List<com.builder.htmlapp.engine.AppEntry> apps =
-                        com.builder.htmlapp.ArabicRouter.INSTANCE.appsFor(this);
+                        com.builder.htmlapp.ArabicRouter.INSTANCE.appsFor(MainActivity.this);
                     com.builder.htmlapp.engine.AppEntry best =
                         com.builder.htmlapp.engine.ArabicParser.INSTANCE.matchApp(q, apps);
                     org.json.JSONObject o = new org.json.JSONObject();
