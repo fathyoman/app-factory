@@ -16,7 +16,8 @@ class JniLlamaEngine internal constructor(
     private val nCtx: Int,
     private val threads: Int,
     private val native: NativeBridge,
-    private val verifyModel: (File) -> Boolean
+    private val verifyModel: (File) -> Boolean,
+    private val guard: GpuGuard? = null
 ) : LlamaEngine, TrimReporting {
     @JvmOverloads
     constructor(
@@ -25,7 +26,7 @@ class JniLlamaEngine internal constructor(
         threads: Int = 4,
         /** Which file this engine will accept. Default is the old pinned Qwen2.5; the GGUF brain passes [GgufCheck]. */
         verifyModel: (File) -> Boolean = { LlamaModel.verify(it) }
-    ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel)
+    ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel, GpuGuard.forModel(modelFile))
 
     internal interface NativeBridge {
         fun available(): Boolean
@@ -39,20 +40,34 @@ class JniLlamaEngine internal constructor(
             generate(handle, prompt, maxTokens)
         fun stats(handle: Long): IntArray?
         fun free(handle: Long)
+        /** Told before every load; the native side decides the layer count from the device. */
+        fun setGpuAllowed(allowed: Boolean) {}
+        /** Layers the loaded model runs on. 0 means the CPU. */
+        fun gpuLayers(handle: Long): Int = 0
     }
 
     private var handle = 0L
-    override fun isAvailable(): Boolean = modelFile.isFile && native.available()
+    private var firstGpuReplyDone = false
+
+    /** Layers the loaded model runs on; 0 means the CPU. */
+    @Volatile
+    var gpuLayersUsed: Int = 0
+        private set
+
+    override fun isAvailable(): Boolean = try {
+        modelFile.isFile && native.available()
+    } catch (t: Throwable) {
+        /* A device that cannot load the library, or a driver that dies on it, is just a device
+           without a local model. Nothing above this may see an exception for that. */
+        NativeLoad.lastError = t.toString()
+        false
+    }
 
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int): String {
         check(isAvailable()) { "llama not available" }
-        if (handle == 0L) {
-            check(verifyModel(modelFile)) { "llama model verification failed" }
-            handle = native.init(modelFile.absolutePath, nCtx, threads)
-            check(handle != 0L) { "llama model load failed" }
-        }
-        val bytes = native.generate(handle, prompt, maxTokens)
+        ensureLoaded()
+        val bytes = bracketGpuReply { native.generate(handle, prompt, maxTokens) }
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
     }
@@ -68,14 +83,46 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int, sampling: SamplingParams): String {
         check(isAvailable()) { "llama not available" }
-        if (handle == 0L) {
-            check(verifyModel(modelFile)) { "llama model verification failed" }
-            handle = native.init(modelFile.absolutePath, nCtx, threads)
-            check(handle != 0L) { "llama model load failed" }
-        }
-        val bytes = native.generate(handle, prompt, maxTokens, sampling)
+        ensureLoaded()
+        val bytes = bracketGpuReply { native.generate(handle, prompt, maxTokens, sampling) }
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
+    }
+
+    /**
+     * Loads once. A previous run that died during a GPU reply leaves its flag behind, and finding
+     * it here pins this load to the CPU: that is the crash the flag exists for. The flag is then
+     * cleared so the next launch may try the GPU again.
+     */
+    private fun ensureLoaded() {
+        if (handle != 0L) return
+        check(verifyModel(modelFile)) { "llama model verification failed" }
+        val crashPending = guard?.pending() == true
+        if (crashPending) {
+            Log.i("NOVA_LLAMA", "previous run died during a GPU reply -> CPU for this load")
+            guard?.clear()
+        }
+        val gpuAllowed = (guard?.allowedOnThisDevice() ?: true) && !crashPending
+        native.setGpuAllowed(gpuAllowed)
+        handle = native.init(modelFile.absolutePath, nCtx, threads)
+        check(handle != 0L) { "llama model load failed" }
+        gpuLayersUsed = native.gpuLayers(handle)
+        Log.i("NOVA_LLAMA", "engine ready: gpu_layers=$gpuLayersUsed gpu_allowed=$gpuAllowed")
+    }
+
+    /**
+     * The first reply on the GPU is the one that can take the process down with it. The flag file
+     * says a reply is in flight, so the next load can tell a crash from a clean stop.
+     */
+    private inline fun <T> bracketGpuReply(reply: () -> T): T {
+        val bracket = gpuLayersUsed > 0 && !firstGpuReplyDone
+        if (bracket) guard?.mark()
+        val out = reply()
+        if (bracket) {
+            firstGpuReplyDone = true
+            guard?.clear()
+        }
+        return out
     }
 
     /**
@@ -89,6 +136,8 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     override fun close() {
         if (handle != 0L) { native.free(handle); handle = 0L }
+        gpuLayersUsed = 0
+        firstGpuReplyDone = false
     }
 
     /** How many prompt tokens the native side dropped on the last call. Zero when it kept them all. */
@@ -117,6 +166,8 @@ class JniLlamaEngine internal constructor(
             LlamaNative.generate(handle, prompt, maxTokens, sampling)
         override fun stats(handle: Long) = LlamaNative.nativeStats(handle)
         override fun free(handle: Long) = LlamaNative.nativeFree(handle)
+        override fun setGpuAllowed(allowed: Boolean) = LlamaNative.nativeSetGpuAllowed(allowed)
+        override fun gpuLayers(handle: Long) = LlamaNative.nativeGpuLayers(handle)
     }
 }
 
@@ -130,6 +181,8 @@ internal object LlamaNative {
         repeatPenalty: Float, repeatLastN: Int, seed: Int, stop: Array<String>
     ): ByteArray?
     external fun nativeStats(ptr: Long): IntArray?
+    external fun nativeSetGpuAllowed(allowed: Boolean)
+    external fun nativeGpuLayers(ptr: Long): Int
 
     /**
      * The one place the native argument order lives, so the callers cannot drift from the C shim.
