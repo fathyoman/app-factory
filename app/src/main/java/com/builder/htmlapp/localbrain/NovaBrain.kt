@@ -46,6 +46,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private var jobStartedAt = 0L
     /** Moves when a job is retired, so its late result can never be read as the next answer. */
     private var jobGen = 0
+    /**
+     * Set when the page stopped waiting for the current job.
+     *
+     * The work keeps running, because a native call cannot be interrupted, but it is no longer the
+     * answer somebody wants: the slot frees at once, its late result is dropped, and the next question
+     * is queued instead of being refused behind it.
+     */
+    private var jobAbandoned = false
+    /** How many jobs the page walked away from, and how many were superseded. Read by the report. */
+    private val abandonedJobs = AtomicInteger(0)
+    private val supersededJobs = AtomicInteger(0)
 
     /**
      * What the page is waiting on, if anything: for the diagnostic line and for the busy answer. The
@@ -53,7 +64,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * seconds, and the log is the only place that difference is visible.
      */
     private fun running(): String = synchronized(jobLock) {
-        if (jobDone) "" else jobKind + "@" + ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s"
+        if (jobDone) "" else jobKind + "@" + ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s" +
+            (if (jobAbandoned) "!abandoned" else "")
     }
 
     /**
@@ -75,17 +87,30 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                    process, and the tier change queued behind it never ran either: that is the state a
                    phone was found in. The retired job keeps its own result, and its late answer is
                    dropped by the generation check below instead of being read by the next question. */
-                if (System.currentTimeMillis() - jobStartedAt <= JOB_STALE_MS) {
-                    return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) + "}"
+                val age = System.currentTimeMillis() - jobStartedAt
+                /* A job the page abandoned is superseded at once: the page stopped waiting for it, so
+                   it must not refuse the next question for the rest of the watchdog window. A job that
+                   is merely old is retired by age, as before. */
+                if (!jobAbandoned && age <= JOB_STALE_MS) {
+                    /* Two different facts, so the page can say two different things: "wait a moment"
+                       while the answer may still arrive, "close and reopen" once the job has outlived
+                       every wait the page has. */
+                    return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) +
+                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) + "}"
                 }
                 jobGen++
                 jobDone = true
+                supersededJobs.incrementAndGet()
                 jobResult = "{\"ok\":false,\"kind\":\"TIMEOUT\",\"reason\":" +
-                    JSONObject.quote("the previous answer never finished") + "}"
+                    JSONObject.quote(
+                        if (jobAbandoned) "the page stopped waiting for the previous answer"
+                        else "the previous answer never finished"
+                    ) + "}"
             }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
+            jobAbandoned = false
             jobDone = false
             jobStartedAt = System.currentTimeMillis()
             jobResult = null
@@ -123,6 +148,36 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
     }
 
+    /**
+     * The page has stopped waiting for job [id]: it gave up at its own deadline, or the turn was
+     * replaced by a newer one. Returns {"abandoned":true} when this was the current job.
+     *
+     * Nothing is interrupted here. A native generation cannot be cancelled, so the work runs to its
+     * end on the bridge thread; what changes is that the app stops treating it as the answer somebody
+     * is waiting for. Without this, one page-side timeout refused every later question for the rest of
+     * the watchdog window, and the model was never even asked.
+     */
+    @JavascriptInterface
+    fun jobAbandon(id: Int): String =
+        if (!trusted.ok()) "" else "{\"abandoned\":" + abandonJob(id) + "}"
+
+    private fun abandonJob(id: Int): Boolean = synchronized(jobLock) {
+        when {
+            id != jobId || jobDone -> false
+            else -> {
+                jobAbandoned = true
+                abandonedJobs.incrementAndGet()
+                /* Same move as retiring a stale job: the bookkeeping frees the slot and the generation
+                   counter drops whatever this job produces later. */
+                jobGen++
+                jobDone = true
+                jobResult = "{\"ok\":false,\"kind\":\"ABANDONED\",\"reason\":" +
+                    JSONObject.quote("the page stopped waiting for this answer") + "}"
+                true
+            }
+        }
+    }
+
     /** Which job is running, for the page's diagnostic strip. Empty when nothing runs. */
     @JavascriptInterface
     fun jobBusy(): String = if (!trusted.ok()) "" else JSONObject.quote(running())
@@ -150,6 +205,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             if (pj == null) { if (p.isNotEmpty()) return p } else if (!pj.optBoolean("pending")) return p
             try { Thread.sleep(50) } catch (_: InterruptedException) { break }
         }
+        /* Giving up here is the same event as the page giving up: the job is abandoned, so it cannot
+           hold the slot against the next question. */
+        abandonJob(id)
         return "{\"ok\":false,\"kind\":\"TIMEOUT\",\"stage\":" + JSONObject.quote(kind) +
             ",\"reason\":" + JSONObject.quote("the phone did not answer within " + (deadlineMs / 1000) + "s") + "}"
     }
@@ -536,6 +594,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             " ov=${GgufBrain.tierOverride(app) ?: "auto"} tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier}" +
             " ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)}" +
             " brain=${mgr.state.name}#${mgr.id} job=${running().ifEmpty { "-" }}" +
+            " aband=${abandonedJobs.get()},superseded=${supersededJobs.get()}" +
             " tiers=${tierFacts()}" +
             (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
     } catch (t: Throwable) {
@@ -578,7 +637,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          * real CPU work on a small phone, so it gets a minute and a quarter. Neither is a cancellation:
          * the job keeps running, and the next question is told the phone is busy.
          */
-        const val WALK_DEADLINE_MS = 8_000L
+        /**
+         * How long the walk gets before the app itself gives up on it. A walk that has not answered
+         * in 25 s is not going to: it is retrieval over a local database, and the slow part of a
+         * books answer was never the walk. The page waits a little longer than this
+         * (BRAIN_WALK_MS, 30 s) so the app always answers first and the page never abandons a job
+         * the app still believes in.
+         */
+        const val WALK_DEADLINE_MS = 25_000L
         const val GEN_DEADLINE_MS = 75_000L
 
         /**
@@ -587,6 +653,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          * below the minutes a wedged engine can sit there.
          */
         const val JOB_STALE_MS = 95_000L
+
+        /**
+         * A job older than this has outlived every wait the page has, so a refusal to start the next
+         * one is no longer "wait a moment": the honest answer is that the app is stuck and needs to be
+         * closed and reopened.
+         */
+        const val WEDGE_MS = 90_000L
 
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")

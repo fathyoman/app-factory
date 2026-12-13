@@ -914,7 +914,10 @@ try{offLoad();if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);
 function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&b&&b.setTier){try{b.setTier(t);}catch(e){}}brainRefresh();}
 /* How long the page waits for the phone before it stops waiting. Nothing is cancelled: the job keeps
    running there, and the next message is told the phone is busy. */
-var TEXTGEN_MS=90000,BRAIN_WALK_MS=8000;
+/* The walk is retrieval, but on a cold database it is not instant: at 8 s the page gave up while the
+   job kept running, and every later question was refused behind it. The model is the slow part, not
+   the walk, so this is the one that has to cover a cold corpus. */
+var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;
 /* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
    once, the page polls, and a job that never finishes stops being waited on instead of freezing the
    page. The answer comes back as data and is never parsed for a tool call. */
@@ -924,19 +927,26 @@ function offlineJob(kind,system,user,ms){
   var st=null;
   try{st=JSON.parse(b.jobStart(kind,system||'',user||''));}catch(e){return Promise.resolve({ok:false,kind:'BRIDGE'});}
   if(!st){return Promise.resolve({ok:false,kind:'BRIDGE'});}
-  if(st.busy){return Promise.resolve({ok:false,kind:'BUSY'});}
+  /* The app says how long the running job has been going: a refusal from a job that has outlived
+     every wait this page has is a different fact from a job that just started. */
+  if(st.busy){return Promise.resolve({ok:false,kind:'BUSY',wedged:!!st.wedged,age:st.age||0});}
   var id=st.id,t0=Date.now();
   return new Promise(function(res){
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
-        if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);res({ok:false,kind:'TIMEOUT'});}
+        if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);abandonJob(id);res({ok:false,kind:'TIMEOUT'});}
         return;
       }
       clearInterval(iv);
       res(p||{ok:false,kind:'BRIDGE'});
     },250);
   });
+}
+/* The page has stopped waiting for this answer: tell the app, so the job stops counting as the one
+   somebody wants and the next question is queued instead of refused behind it. */
+function abandonJob(id){
+  try{var b=brainB();if(b&&b.jobAbandon){b.jobAbandon(id);}}catch(e){}
 }
 /* A bridge that can run a job, or none: there is no second way in, because the synchronous call
    blocks the page and it can run a tool the model asked for. */
@@ -3893,7 +3903,12 @@ async function send(source){
            in words instead of leaving it to a log. */
         if(_tj.tierNote){reply+='\n\n('+_tj.tierNote+')';}
       }
-      else if(_tj&&_tj.kind==='BUSY'){reply='الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';srcTag='بدون نت';}
+      else if(_tj&&_tj.kind==='BUSY'){
+        /* Two different facts, two different sentences. "Wait a moment" while the answer may still
+           come; "close and reopen" once the job has outlived every wait this page has. */
+        reply=_tj.wedged?'الموبايل واقف مش بيرد من الرد اللي قبله. اقفل التطبيق وافتحه تاني.':'الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';
+        srcTag='بدون نت';
+      }
       else if(_tj&&_tj.kind==='TIMEOUT'){reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.';srcTag='بدون نت';}
       else{
         /* Say what the phone said, briefly. A screenshot of this line is the whole diagnosis: the
