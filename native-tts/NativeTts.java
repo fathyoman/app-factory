@@ -46,6 +46,12 @@ public class NativeTts {
     private static final String TOKENS = "tokens.txt";
     private static final long TOKENS_SIZE = 970L;
     private static final String TOKENS_SHA256 = "40e77b7d2c9c95cab233b8645db58a29df3a091ffe485a658a02aab75ec04d5e";
+    /* What the engine actually reads out of espeak-ng-data. phontab on its own proves nothing: it is
+       written early in the archive, so a kill mid-extraction leaves it there with the rest missing. */
+    private static final String[] ESP_REQUIRED = {"ar_dict", "phondata", "phonindex", "phontab", "intonations"};
+    private static final String ESP_DIR = "espeak-ng-data";
+    private static final String ESP_STAGING = ".esp-staging";
+    private static final String ESP_MARKER = ".complete";
 
     private final Activity act;
     private final WebView web;
@@ -162,16 +168,30 @@ public class NativeTts {
         File t = new File(dir, TOKENS);
         return m.exists() && m.length() == MODEL_SIZE
             && t.isFile() && t.length() == TOKENS_SIZE
-            && new File(dir, "espeak-ng-data/phontab").exists();
+            && espOk();
+    }
+
+    /* The speech data is ready only when the completion marker is there AND every file the engine
+       needs is there and is not empty. Cheap enough for status(), which polls this several times a
+       second: five stats, no hashing. */
+    private boolean espOk() {
+        File d = new File(dir, ESP_DIR);
+        if (!new File(d, ESP_MARKER).isFile()) { return false; }
+        for (String k : ESP_REQUIRED) {
+            File f = new File(d, k);
+            if (!f.isFile() || f.length() <= 0) { return false; }
+        }
+        return true;
     }
 
     private String espInfo() {
-        String[] keys = {"ar_dict", "phondata", "phonindex", "phontab", "intonations"};
         StringBuilder b = new StringBuilder();
-        for (String k : keys) {
+        for (String k : ESP_REQUIRED) {
             if (b.length() > 0) { b.append(','); }
-            b.append(k).append(new File(dir, "espeak-ng-data/" + k).exists() ? ":y" : ":NO");
+            File f = new File(dir, ESP_DIR + "/" + k);
+            b.append(k).append(f.isFile() && f.length() > 0 ? ":y" : ":NO");
         }
+        b.append(",marker:").append(new File(dir, ESP_DIR + "/" + ESP_MARKER).isFile() ? "y" : "NO");
         return b.toString();
     }
 
@@ -269,25 +289,59 @@ public class NativeTts {
         }
     }
 
+    /**
+     * Unpacks the speech data into a staging directory, checks every file the engine needs, writes the
+     * completion marker last, and only then moves the tree into place. A kill at any point leaves either
+     * the previous tree or nothing, never a half tree that the app calls ready. A tree without the marker
+     * (an install from an older build, or a partial extraction) is rebuilt instead of trusted.
+     */
     private void unpackEspeak() throws Exception {
-        File marker = new File(dir, "espeak-ng-data/phontab");
-        if (marker.exists()) { return; }
-        InputStream in = act.getAssets().open("nabra-esp.zip");
-        ZipInputStream zin = new ZipInputStream(in);
-        ZipEntry e;
+        if (espOk()) { return; }
+        File staging = new File(dir, ESP_STAGING);
+        delTree(staging);
+        if (!staging.mkdirs()) { throw new Exception("could not create the staging directory"); }
         byte[] buf = new byte[65536];
-        String root = dir.getCanonicalPath() + File.separator;
-        while ((e = zin.getNextEntry()) != null) {
-            File f = new File(dir, e.getName());
-            if (!f.getCanonicalPath().startsWith(root)) { continue; }
-            if (e.isDirectory()) { f.mkdirs(); continue; }
-            f.getParentFile().mkdirs();
-            OutputStream o = new FileOutputStream(f);
-            int n;
-            while ((n = zin.read(buf)) > 0) { o.write(buf, 0, n); }
-            o.close();
+        String root = staging.getCanonicalPath() + File.separator;
+        InputStream in = act.getAssets().open("nabra-esp.zip");
+        try {
+            ZipInputStream zin = new ZipInputStream(in);
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                File f = new File(staging, e.getName());
+                /* Nothing may land outside the staging directory. */
+                if (!f.getCanonicalPath().startsWith(root)) { continue; }
+                if (e.isDirectory()) { f.mkdirs(); continue; }
+                f.getParentFile().mkdirs();
+                OutputStream o = new FileOutputStream(f);
+                try {
+                    int n;
+                    while ((n = zin.read(buf)) > 0) { o.write(buf, 0, n); }
+                } finally { o.close(); }
+            }
+            zin.close();
+        } finally {
+            try { in.close(); } catch (Throwable ignored) { }
         }
-        zin.close();
+        /* The archive may carry the espeak-ng-data directory, or its contents directly. */
+        File tree = new File(staging, ESP_DIR);
+        if (!tree.isDirectory()) { tree = staging; }
+        for (String k : ESP_REQUIRED) {
+            File f = new File(tree, k);
+            if (!f.isFile() || f.length() <= 0) {
+                delTree(staging);
+                throw new Exception("speech data incomplete: " + k + " is missing or empty");
+            }
+        }
+        File marker = new File(tree, ESP_MARKER);
+        OutputStream mo = new FileOutputStream(marker);
+        try { mo.write((REVISION + "\n").getBytes("UTF-8")); } finally { mo.close(); }
+        File live = new File(dir, ESP_DIR);
+        delTree(live);
+        if (!tree.renameTo(live)) {
+            delTree(staging);
+            throw new Exception("could not move the checked speech data into place");
+        }
+        delTree(staging);
     }
 
     private void fetch(String name, long expect, String sha) throws Exception {

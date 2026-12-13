@@ -44,6 +44,10 @@ public class NativeTtsCheck {
         releaseFreesAndAllowsReload();
         stopCancelsInFlight();
         activityDestroyReleases();
+        filesOkNeedsTheEspeakMarker();
+        unpackRefusesTruncatedZip();
+        unpackRepairsPhontabOnly();
+        unpackCleansStaleStaging();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -331,5 +335,69 @@ public class NativeTtsCheck {
         int before = OfflineTts.releases.get();
         a.application.destroy(a);
         ok("lifecycle: destroying the screen frees the engine", OfflineTts.releases.get() == before + 1, "releases=" + OfflineTts.releases.get());
+    }
+
+    // ---------- Task 3: speech data extraction ----------
+
+    static void filesOkNeedsTheEspeakMarker() throws Exception {
+        File d = tempDir("esp");
+        readyFixture(d);
+        NativeTts n = tts(d);
+        File marker = new File(base(d), "espeak-ng-data/.complete");
+        File saved = new File(base(d), "marker.saved");
+        marker.renameTo(saved);
+        ok("esp: a tree without the completion marker is not ready", !Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+        saved.renameTo(marker);
+
+        File ar = new File(base(d), "espeak-ng-data/ar_dict");
+        File arSaved = new File(base(d), "ar.saved");
+        ar.renameTo(arSaved);
+        ok("esp: a missing required file is not ready", !Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+        arSaved.renameTo(ar);
+
+        File zero = new File(base(d), "espeak-ng-data/intonations");
+        zero.delete();
+        write(zero, new byte[0]);
+        ok("esp: a zero-length required file is not ready", !Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+        write(zero, "data-intonations".getBytes("UTF-8"));
+        ok("esp: a complete tree is ready", Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+    }
+
+    static void unpackRefusesTruncatedZip() throws Exception {
+        File d = tempDir("trunc");
+        Activity a = activity(d);
+        a.assets.files.put("nabra-esp.zip", espeakZip(new String[]{"phontab", "phondata", "phonindex", "intonations"}));
+        NativeTts n = new NativeTts(a, new WebView());
+        boolean threw = false;
+        try { callPriv(n, "unpackEspeak"); } catch (Exception e) { threw = true; }
+        ok("extract: a zip missing ar_dict is refused", threw, "no exception");
+        ok("extract: no live tree is published", !new File(base(d), "espeak-ng-data").exists(), "live exists");
+        ok("extract: nothing is left behind", !new File(base(d), ".esp-staging").exists(), "staging exists");
+        ok("extract: the app does not claim the data is ready", !Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+    }
+
+    static void unpackRepairsPhontabOnly() throws Exception {
+        File d = tempDir("repair");
+        Activity a = activity(d);
+        base(d).mkdirs();
+        File esp = new File(base(d), "espeak-ng-data");
+        write(new File(esp, "phontab"), "half-extracted".getBytes("UTF-8"));
+        a.assets.files.put("nabra-esp.zip", espeakZip(ESP_FILES));
+        NativeTts n = new NativeTts(a, new WebView());
+        callPriv(n, "unpackEspeak");
+        ok("extract: a phontab-only directory is rebuilt", Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+        ok("extract: the completion marker is written", new File(base(d), "espeak-ng-data/.complete").isFile(), "marker");
+    }
+
+    static void unpackCleansStaleStaging() throws Exception {
+        File d = tempDir("stale");
+        Activity a = activity(d);
+        base(d).mkdirs();
+        write(new File(base(d), ".esp-staging/espeak-ng-data/phontab"), "junk".getBytes("UTF-8"));
+        a.assets.files.put("nabra-esp.zip", espeakZip(ESP_FILES));
+        NativeTts n = new NativeTts(a, new WebView());
+        callPriv(n, "unpackEspeak");
+        ok("extract: a stale staging directory is replaced", !new File(base(d), ".esp-staging").exists(), "staging exists");
+        ok("extract: the fresh tree is complete", Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
     }
 }
