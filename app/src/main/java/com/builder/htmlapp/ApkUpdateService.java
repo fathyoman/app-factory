@@ -154,20 +154,30 @@ public class ApkUpdateService extends Service {
         out.close(); in.close(); c.disconnect();
         if (total > 0 && got != total) { fail("التحميل وقف في النص"); return; }
 
-        progress(100, "بفك الضغط");
+        progress(100, "بجهز التثبيت");
         boolean found = false;
-        ZipInputStream zin = new ZipInputStream(new FileInputStream(zip));
-        ZipEntry e;
-        while ((e = zin.getNextEntry()) != null) {
-            if (e.getName() != null && e.getName().toLowerCase().endsWith(".apk")) {
-                OutputStream ao = new FileOutputStream(apk);
-                while ((n = zin.read(buf)) >= 0) { ao.write(buf, 0, n); }
-                ao.close();
-                found = true;
-                break;
-            }
+        /* A published release asset is the APK itself; an Actions artifact is a zip that holds it.
+           If what we downloaded is already this app's APK, use it as it is instead of looking for an
+           APK inside it, which is what made a release download fail with "no APK in the file". */
+        PackageInfo direct = getPackageManager().getPackageArchiveInfo(zip.getAbsolutePath(), 0);
+        if (direct != null && direct.packageName != null && direct.packageName.equals(getPackageName())) {
+            apk = zip;
+            found = true;
         }
-        zin.close();
+        if (!found) {
+            ZipInputStream zin = new ZipInputStream(new FileInputStream(zip));
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                if (e.getName() != null && e.getName().toLowerCase().endsWith(".apk")) {
+                    OutputStream ao = new FileOutputStream(apk);
+                    while ((n = zin.read(buf)) >= 0) { ao.write(buf, 0, n); }
+                    ao.close();
+                    found = true;
+                    break;
+                }
+            }
+            zin.close();
+        }
         if (!found) { fail("مفيش APK جوه الملف"); return; }
 
         // Refuse anything that is not an in-place update of this very app.
