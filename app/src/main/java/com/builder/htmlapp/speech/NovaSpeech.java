@@ -175,11 +175,11 @@ public final class NovaSpeech implements SpeechChain.Host {
                 try {
                     ensureTts();
                     if (tts != null) {
-                        java.util.Set<TextToSpeech.Voice> vs = tts.getVoices();
+                        java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
                         if (vs != null) {
                             StringBuilder b = new StringBuilder("[");
                             boolean first = true;
-                            for (TextToSpeech.Voice v : vs) {
+                            for (android.speech.tts.Voice v : vs) {
                                 if (v.getLocale() != null && v.getLocale().getLanguage() != null
                                     && v.getLocale().getLanguage().startsWith("ar") && !v.isNetworkConnectionRequired()) {
                                     if (!first) { b.append(","); }
@@ -622,9 +622,9 @@ public final class NovaSpeech implements SpeechChain.Host {
             SharedPreferences p = ctx.getSharedPreferences("nova", 0);
             String name = p.getString("ttsVoice", "");
             if (name == null || name.length() == 0 || tts == null) { return; }
-            java.util.Set<TextToSpeech.Voice> vs = tts.getVoices();
+            java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
             if (vs == null) { return; }
-            for (TextToSpeech.Voice v : vs) {
+            for (android.speech.tts.Voice v : vs) {
                 if (name.equals(v.getName())) { tts.setVoice(v); return; }
             }
         } catch (Throwable ignored) {}
