@@ -95,6 +95,18 @@ class PersonalMemory {
 
     @Synchronized fun delete(id: Int): Boolean = items.removeAll { it.id == id }
 
+    /**
+     * مسح مثبّت على النص: بيمسح بس لو الإدخال اللي بالرقم ده لسه بنفس النص اللي الطالب شافه.
+     * الرقم لوحده مش ضمان — لو الإدخال اتغيّر أو اتمسح ورقم تاني خد مكانه، النص مش هيطابق،
+     * ومفيش مسح. الوكيل بيمسح بالطريقة دي، وصاحب الجهاز يقدر يستخدمها من /memory.
+     */
+    @Synchronized
+    fun deletePinned(id: Int, expectedText: String): Boolean {
+        val e = items.firstOrNull { it.id == id } ?: return false
+        if (e.text.trim() != expectedText.trim()) return false
+        return items.removeAll { it.id == id }
+    }
+
     @Synchronized fun clear() { items.clear() }
 
     /** صاحب الجهاز أكّد إدخال بالنص الصريح. */
