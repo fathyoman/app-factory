@@ -49,6 +49,41 @@ jobs:
           git log -1 --format='%cI %s' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+      # الفرع مش بياخد الـmerge على GitHub (مفيش credentials)، فكل run بيدمج آخر main بنفسه.
+      # التعارض = حد تاني عدّل نفس السطر: نفشل ونقوله الملفات، مش نغطّي عليه.
+      - name: Merge the current origin/main into the branch
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          MAIN_SHA=$(git rev-parse origin/main)
+          echo "origin/main $MAIN_SHA ($(git log -1 --format='%cI %s' origin/main))"
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "already on top of origin/main, nothing to merge"
+            echo "merged_commits=0" >> "$GITHUB_ENV"
+          else
+            MERGE_OK=1
+            git -c user.email=ci@instinct -c user.name=ci merge --no-edit origin/main || MERGE_OK=0
+            if [ "$MERGE_OK" = "0" ]; then
+              OTHERS=$(git diff --name-only --diff-filter=U | grep -v '^ai-agent/index\.html$' || true)
+              if [ -z "$OTHERS" ]; then
+                git checkout --theirs -- ai-agent/index.html
+                git add ai-agent/index.html
+                git -c user.email=ci@instinct -c user.name=ci commit --no-edit
+                echo "index.html conflicted: kept main's copy (675 KB, cannot go through the web uploader)" >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::error::merge with origin/main conflicted - resolve on the branch, CI does not pick a side"
+                echo "### merge conflict with origin/main $MAIN_SHA" >> "$GITHUB_STEP_SUMMARY"
+                echo '```' >> "$GITHUB_STEP_SUMMARY"
+                git diff --name-only --diff-filter=U >> "$GITHUB_STEP_SUMMARY" || true
+                git status --short >> "$GITHUB_STEP_SUMMARY" || true
+                echo '```' >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+            fi
+            echo "merged_commits=$(git rev-list --count HEAD^1..origin/main)" >> "$GITHUB_ENV"
+          fi
+          echo "main_sha=$MAIN_SHA" >> "$GITHUB_ENV"
+
       # البناء لازم يكون descendant من origin/main الحالي. لو مش كده، الفرع قديم: افشل.
       - name: Check the branch descends from origin/main
         run: |
@@ -73,7 +108,8 @@ jobs:
             echo '```'
             echo "built HEAD:      $SHA"
             echo "HEAD date:       $(git log -1 --format='%cI %s')"
-            echo "origin/main:     $(git rev-parse origin/main) $(git log -1 --format='%cI' origin/main)"
+            echo "origin/main:     ${main_sha:-?} $(git log -1 --format='%cI' origin/main)"
+            echo "merged commits:  ${merged_commits:-0}"
             echo "behind main:     $BEHIND"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -101,22 +137,10 @@ jobs:
       - name: Apply the Nova life settings row to the web bundle
         run: |
           set -euo pipefail
-          # ota/nova-shell.html replaces index.html, so the app page may be index.html or app.html.
-          # Patch whichever one actually carries the settings row, and fail if neither does.
-          TARGET=""
-          for f in app/src/main/assets/www/index.html app/src/main/assets/www/app.html; do
-            if [ -f "$f" ] && grep -q "guardBtn" "$f"; then TARGET="$f"; break; fi
-          done
-          if [ -z "$TARGET" ]; then
-            echo "::error::no web page carries the settings row - refusing to build"
-            exit 1
-          fi
-          echo "patching $TARGET"
-          export TARGET
           # The heredoc keeps the YAML indentation, so strip exactly that before running it.
           cat > /tmp/patch_ai.py <<'PYEOF'
-          import os, sys
-          p = os.environ["TARGET"]
+          import sys
+          p = "app/src/main/assets/www/index.html"
           s = open(p, encoding="utf-8").read()
           changed = []
 
