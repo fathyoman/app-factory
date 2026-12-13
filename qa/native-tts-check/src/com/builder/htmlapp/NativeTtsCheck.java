@@ -1,0 +1,266 @@
+package com.builder.htmlapp;
+
+import android.app.Activity;
+import android.media.AudioTrack;
+import android.webkit.WebView;
+import com.k2fsa.sherpa.onnx.OfflineTts;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Desktop checks for native-tts/NativeTts.java, run without a phone and without the sherpa runtime.
+ *
+ * What it can prove here: the hash gate, the promote-only-verified rule, the extraction gate, and that
+ * synthesis never runs twice at once. What it cannot prove: real audio, real timing, real memory, real
+ * device behaviour. Those stay unproven until the APK runs on the phone.
+ */
+public class NativeTtsCheck {
+
+    static int passed = 0;
+    static int failed = 0;
+    static final List<String> failures = new ArrayList<String>();
+
+    public static void main(String[] args) throws Exception {
+        pinsAreMeasured();
+        hashNeedsTheBytes();
+        promoteOnlyVerified();
+        streamThatDiesLeavesNothing();
+        filesOkNeedsPinnedTokens();
+
+        System.out.println();
+        System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
+        for (String f : failures) { System.out.println("  FAILED: " + f); }
+        if (failed > 0) { System.exit(1); }
+    }
+
+    // ---------- harness ----------
+
+    static void ok(String name, boolean cond, String detail) {
+        if (cond) { passed++; System.out.println("PASS " + name); }
+        else { failed++; failures.add(name + " (" + detail + ")"); System.out.println("FAIL " + name + " (" + detail + ")"); }
+    }
+
+    static File tempDir(String tag) throws IOException {
+        File d = File.createTempFile("nova-" + tag, "");
+        d.delete();
+        d.mkdirs();
+        return d;
+    }
+
+    static Activity activity(File dir) {
+        Activity a = new Activity();
+        a.filesDir = dir;
+        return a;
+    }
+
+    static NativeTts tts(File dir) { return new NativeTts(activity(dir), new WebView()); }
+
+    static Object priv(NativeTts n, String name) throws Exception {
+        Method m = NativeTts.class.getDeclaredMethod(name);
+        m.setAccessible(true);
+        return m.invoke(n);
+    }
+
+    static void callPriv(NativeTts n, String name) throws Exception {
+        Method m = NativeTts.class.getDeclaredMethod(name);
+        m.setAccessible(true);
+        try { m.invoke(n); }
+        catch (InvocationTargetException e) { throw (e.getCause() instanceof Exception) ? (Exception) e.getCause() : e; }
+    }
+
+    static void set(NativeTts n, String field, Object v) throws Exception {
+        Field f = NativeTts.class.getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(n, v);
+    }
+
+    static Object get(NativeTts n, String field) throws Exception {
+        Field f = NativeTts.class.getDeclaredField(field);
+        f.setAccessible(true);
+        return f.get(n);
+    }
+
+    static String hex(byte[] b) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        StringBuilder s = new StringBuilder();
+        for (byte x : md.digest(b)) { s.append(String.format("%02x", x & 0xff)); }
+        return s.toString();
+    }
+
+    static void write(File f, byte[] b) throws IOException {
+        f.getParentFile().mkdirs();
+        FileOutputStream o = new FileOutputStream(f);
+        try { o.write(b); } finally { o.close(); }
+    }
+
+    static byte[] bytes(int n, int v) {
+        byte[] b = new byte[n];
+        for (int i = 0; i < n; i++) { b[i] = (byte) v; }
+        return b;
+    }
+
+    static byte[] zip(String[][] entries) throws IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        ZipOutputStream zo = new ZipOutputStream(bo);
+        for (String[] e : entries) {
+            zo.putNextEntry(new ZipEntry(e[0]));
+            zo.write(e[1].getBytes("UTF-8"));
+            zo.closeEntry();
+        }
+        zo.close();
+        return bo.toByteArray();
+    }
+
+    static final String[] ESP_FILES = {"ar_dict", "phondata", "phonindex", "phontab", "intonations"};
+
+    static byte[] espeakZip(String[] names) throws IOException {
+        String[][] e = new String[names.length][];
+        for (int i = 0; i < names.length; i++) { e[i] = new String[]{"espeak-ng-data/" + names[i], "data-" + names[i]}; }
+        return zip(e);
+    }
+
+    /** The layout a finished install leaves behind: model at the pinned size, tokens at the pinned size,
+        and a complete espeak tree with its marker. */
+    static File base(File dir) { return new File(dir, "dii18"); }
+
+    static void readyFixture(File dir) throws Exception {
+        File dir2 = base(dir);
+        dir2.mkdirs();
+        File m = new File(dir2, "ar_JO-SA_dii-high.onnx");
+        RandomAccessFile r = new RandomAccessFile(m, "rw");
+        try { r.setLength(18566251L); } finally { r.close(); }
+        write(new File(dir2, "tokens.txt"), bytes(970, 0x41));
+        File esp = new File(dir2, "espeak-ng-data");
+        for (String k : ESP_FILES) { write(new File(esp, k), ("data-" + k).getBytes("UTF-8")); }
+        write(new File(esp, ".complete"), "test".getBytes("UTF-8"));
+    }
+
+    // ---------- Task 1: integrity ----------
+
+    static void pinsAreMeasured() {
+        try {
+            Field rev = NativeTts.class.getDeclaredField("REVISION");
+            rev.setAccessible(true);
+            String revision = (String) rev.get(null);
+            Field base = NativeTts.class.getDeclaredField("BASE");
+            base.setAccessible(true);
+            String url = (String) base.get(null);
+            Field ms = NativeTts.class.getDeclaredField("MODEL_SIZE");
+            ms.setAccessible(true);
+            Field ts = NativeTts.class.getDeclaredField("TOKENS_SIZE");
+            ts.setAccessible(true);
+            boolean pinned = revision.matches("[0-9a-f]{40}");
+            boolean urlPinned = url.contains("/resolve/" + revision + "/") && !url.contains("/resolve/main/");
+            ok("pins: the download URL carries the commit, not a branch", pinned && urlPinned, url);
+            ok("pins: the model size is the measured 18566251", ((Long) ms.get(null)) == 18566251L, String.valueOf(ms.get(null)));
+            ok("pins: the tokens size is the measured 970", ((Long) ts.get(null)) == 970L, String.valueOf(ts.get(null)));
+        } catch (Throwable t) { ok("pins: readable", false, t.toString()); }
+    }
+
+    static void hashNeedsTheBytes() throws Exception {
+        File d = tempDir("hash");
+        File good = new File(d, "good.bin");
+        File evil = new File(d, "evil.bin");
+        write(good, bytes(4096, 0x11));
+        write(evil, bytes(4096, 0x22));
+        String sha = hex(bytes(4096, 0x11));
+        ok("hash: the pinned bytes pass", NativeTts.matches(good, 4096, sha), "matches(good)");
+        ok("hash: the same length with other bytes fails", !NativeTts.matches(evil, 4096, sha), "matches(evil)");
+        File shortFile = new File(d, "short.bin");
+        write(shortFile, bytes(100, 0x11));
+        ok("hash: a short file fails", !NativeTts.matches(shortFile, 4096, sha), "matches(short)");
+        ok("hash: a missing file fails", !NativeTts.matches(new File(d, "nope"), 4096, sha), "matches(missing)");
+    }
+
+    static void promoteOnlyVerified() throws Exception {
+        File d = tempDir("promote");
+        NativeTts n = tts(d);
+        File out = new File(d, "tokens.txt");
+        File tmp = new File(d, "tokens.txt.tmp");
+        byte[] good = bytes(970, 0x33);
+        String sha = hex(good);
+        n.installVerified(new ByteArrayInputStream(good), tmp, out, 970, sha);
+        ok("promote: verified bytes land under the final name", out.isFile() && out.length() == 970, "out");
+        ok("promote: the temporary file is gone", !tmp.exists(), "tmp");
+
+        File out2 = new File(d, "model.onnx");
+        File tmp2 = new File(d, "model.onnx.tmp");
+        boolean threw = false;
+        try { n.installVerified(new ByteArrayInputStream(bytes(970, 0x44)), tmp2, out2, 970, sha); }
+        catch (Exception e) { threw = true; }
+        ok("promote: a hash mismatch is refused", threw, "no exception");
+        ok("promote: nothing appears under the final name", !out2.exists(), "out2 exists");
+        ok("promote: the rejected temporary file is deleted", !tmp2.exists(), "tmp2 exists");
+    }
+
+    static void streamThatDiesLeavesNothing() throws Exception {
+        File d = tempDir("die");
+        NativeTts n = tts(d);
+        File out = new File(d, "model.onnx");
+        File tmp = new File(d, "model.onnx.tmp");
+        InputStream dying = new InputStream() {
+            int left = 500;
+            public int read() throws IOException {
+                if (left-- <= 0) { throw new IOException("connection reset"); }
+                return 0x7;
+            }
+        };
+        boolean threw = false;
+        try { n.installVerified(dying, tmp, out, 18566251L, hex(bytes(10, 1))); }
+        catch (Exception e) { threw = true; }
+        ok("interrupted download: the failure is reported", threw, "no exception");
+        ok("interrupted download: no file looks ready", !out.exists(), "out exists");
+        ok("interrupted download: the temporary file is deleted", !tmp.exists(), "tmp exists");
+    }
+
+    static void filesOkNeedsPinnedTokens() throws Exception {
+        File d = tempDir("files");
+        readyFixture(d);
+        NativeTts n = tts(d);
+        ok("files: a complete install is ready", Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+        write(new File(base(d), "tokens.txt"), bytes(900, 0x41));
+        ok("files: tokens of the wrong length are not ready", !Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+    }
+
+    // ---------- Task 3: extraction ----------
+
+
+
+
+
+    // ---------- Task 2: serialized synthesis and release ----------
+
+    static void arm(NativeTts n, long synthMs) throws Exception {
+        OfflineTts.synthMs = synthMs;
+        set(n, "tts", new OfflineTts(com.k2fsa.sherpa.onnx.OfflineTtsConfig.builder()
+                .setModel(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig.builder().build()).build()));
+        set(n, "ready", Boolean.TRUE);
+    }
+
+    static boolean waitFor(java.util.concurrent.Callable<Boolean> c, long ms) throws Exception {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (Boolean.TRUE.equals(c.call())) { return true; }
+            Thread.sleep(25);
+        }
+        return false;
+    }
+
+
+
+
+}

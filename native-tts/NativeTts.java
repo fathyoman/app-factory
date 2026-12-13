@@ -22,15 +22,25 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /* Native Nabra-82M TTS (sherpa-onnx, JNI). Runs on its own threads, never on the UI thread.
    JS bridge name: NativeTts. All methods return quickly. */
 public class NativeTts {
-    private static final String BASE = "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/main/";
+    /* Pinned to the commit, not to "main": a branch moves and the bytes behind it move with it. The
+       sizes and hashes below were read from the bytes that commit serves, so a corrupt or substituted
+       file cannot pass on length alone. */
+    private static final String REVISION = "434bb26dbc9e3d66b8cabaaa41bf82495545f2d4";
+    private static final String BASE = "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/" + REVISION + "/";
     private static final String MODEL = "ar_JO-SA_dii-high.onnx";
     private static final long MODEL_SIZE = 18566251L;
+    private static final String MODEL_SHA256 = "7a046bb15d26051d7001db4381e5092b94f15bba25f27ca9d17c1abde2fa11ca";
+    private static final String TOKENS = "tokens.txt";
+    private static final long TOKENS_SIZE = 970L;
+    private static final String TOKENS_SHA256 = "40e77b7d2c9c95cab233b8645db58a29df3a091ffe485a658a02aab75ec04d5e";
 
     private final Activity act;
     private final WebView web;
@@ -119,8 +129,9 @@ public class NativeTts {
 
     private boolean filesOk() {
         File m = new File(dir, MODEL);
+        File t = new File(dir, TOKENS);
         return m.exists() && m.length() == MODEL_SIZE
-            && new File(dir, "tokens.txt").exists()
+            && t.isFile() && t.length() == TOKENS_SIZE
             && new File(dir, "espeak-ng-data/phontab").exists();
     }
 
@@ -132,6 +143,56 @@ public class NativeTts {
             b.append(k).append(new File(dir, "espeak-ng-data/" + k).exists() ? ":y" : ":NO");
         }
         return b.toString();
+    }
+
+    /** Streaming sha256 of a file, lowercase hex. */
+    static String sha256(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        InputStream in = new FileInputStream(f);
+        try {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) { md.update(buf, 0, n); }
+        } finally { in.close(); }
+        StringBuilder b = new StringBuilder(64);
+        for (byte x : md.digest()) { b.append(String.format("%02x", x & 0xff)); }
+        return b.toString();
+    }
+
+    /** True only when the file is exactly the pinned length and the pinned bytes. */
+    static boolean matches(File f, long size, String sha) {
+        try {
+            return f.isFile() && f.length() == size && sha256(f).equalsIgnoreCase(sha);
+        } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Writes [in] to [tmp], then checks the length and the sha256 of what actually landed, and only
+     * then moves it onto [out]. On any failure the temporary file is deleted and [out] is left alone,
+     * so an interrupted or corrupted download can never leave a file that looks ready.
+     */
+    void installVerified(InputStream in, File tmp, File out, long expect, String sha) throws Exception {
+        try {
+            OutputStream o = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[65536];
+                int n;
+                long done = 0;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                    done += n;
+                    if (expect > 0) { dlDone = done; }
+                }
+                o.flush();
+            } finally { o.close(); }
+            if (tmp.length() != expect) { throw new Exception("size mismatch for " + out.getName() + ": " + tmp.length()); }
+            if (!sha256(tmp).equalsIgnoreCase(sha)) { throw new Exception("sha256 mismatch for " + out.getName()); }
+            if (out.exists() && !out.delete()) { throw new Exception("old file could not be replaced: " + out.getName()); }
+            if (!tmp.renameTo(out)) { throw new Exception("rename failed for " + out.getName()); }
+        } catch (Throwable t) {
+            tmp.delete();
+            throw (t instanceof Exception) ? (Exception) t : new Exception(t.toString());
+        }
     }
 
     @JavascriptInterface public String status() {
@@ -165,10 +226,10 @@ public class NativeTts {
         try {
             msg = "unpacking speech data";
             unpackEspeak();
-            fetch("tokens.txt", 0);
+            fetch(TOKENS, TOKENS_SIZE, TOKENS_SHA256);
             dlDone = 0;
             msg = "downloading model";
-            fetch(MODEL, MODEL_SIZE);
+            fetch(MODEL, MODEL_SIZE, MODEL_SHA256);
             msg = filesOk() ? "files ready" : "files incomplete";
         } catch (Throwable t) {
             err = "download: " + t;
@@ -199,34 +260,35 @@ public class NativeTts {
         zin.close();
     }
 
-    private void fetch(String name, long expect) throws Exception {
+    private void fetch(String name, long expect, String sha) throws Exception {
         File out = new File(dir, name);
-        if (out.exists() && (expect == 0 ? out.length() > 0 : out.length() == expect)) {
+        if (matches(out, expect, sha)) {
             if (expect > 0) { dlDone = expect; }
             return;
         }
-        File part = new File(dir, name + ".part");
+        /* A file of the wrong bytes is not a working model: it goes before the new one is asked for. */
+        if (out.exists() && !out.delete()) { throw new Exception("the old " + name + " could not be removed"); }
+        File tmp = new File(dir, name + ".tmp");
+        if (tmp.exists() && !tmp.delete()) { throw new Exception("a stale temporary file blocks " + name); }
         HttpURLConnection c = (HttpURLConnection) new URL(BASE + name).openConnection();
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
-        int code = c.getResponseCode();
-        if (code != 200) { throw new Exception("http " + code + " for " + name); }
-        InputStream in = c.getInputStream();
-        OutputStream o = new FileOutputStream(part);
-        byte[] buf = new byte[65536];
-        int n;
-        long done = 0;
-        while ((n = in.read(buf)) > 0) {
-            o.write(buf, 0, n);
-            done += n;
-            if (expect > 0) { dlDone = done; }
+        try {
+            int code = c.getResponseCode();
+            if (code != 200) { throw new Exception("http " + code + " for " + name); }
+            long announced = c.getContentLengthLong();
+            if (expect > 0 && announced > 0 && announced != expect) {
+                throw new Exception("the server announced " + announced + " bytes for " + name + ", expected " + expect);
+            }
+            InputStream in = c.getInputStream();
+            try {
+                installVerified(in, tmp, out, expect, sha);
+            } finally { in.close(); }
+        } finally {
+            try { c.disconnect(); } catch (Throwable ignored) { }
+            if (!out.isFile()) { tmp.delete(); }
         }
-        o.close();
-        in.close();
-        if (expect > 0 && part.length() != expect) { throw new Exception("size mismatch for " + name + ": " + part.length()); }
-        if (out.exists()) { out.delete(); }
-        if (!part.renameTo(out)) { throw new Exception("rename failed for " + name); }
     }
 
     /* Load the model in the background. Safe to call many times. */
@@ -242,6 +304,10 @@ public class NativeTts {
     private void doInit() {
         try {
             if (!filesOk()) { throw new Exception("model files missing"); }
+            /* Length is not identity. This is the last moment before the engine maps the file, so the
+               bytes are checked here too: a file replaced after install must not reach the engine. */
+            if (!matches(new File(dir, MODEL), MODEL_SIZE, MODEL_SHA256)) { throw new Exception("model sha256 mismatch"); }
+            if (!matches(new File(dir, TOKENS), TOKENS_SIZE, TOKENS_SHA256)) { throw new Exception("tokens sha256 mismatch"); }
             msg = "loading model";
             long t0 = System.currentTimeMillis();
             int n = Runtime.getRuntime().availableProcessors();
