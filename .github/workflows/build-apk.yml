@@ -123,7 +123,14 @@ jobs:
           cp -r ai-agent/. app/src/main/assets/www/
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           test -n "$OFF" || { echo "::error::nova.versionCodeOffset missing"; exit 1; }
+          # The published base in ota/ota.json is the versionCode the phone is already running.
+          # This workflow's run counter is its own, so run+offset can sit below it: an APK that
+          # cannot install over the app is not a build. Never go below base+1.
+          BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
           VC=$((GITHUB_RUN_NUMBER + OFF))
+          if [ "$VC" -le "$BASE" ]; then VC=$((BASE + 1)); fi
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          echo "ota base $BASE, versionCode $VC" >> "$GITHUB_STEP_SUMMARY"
           if [ -f ota/nova-shell.html ]; then
             mv app/src/main/assets/www/index.html app/src/main/assets/www/app.html
             sed "s/__NOVA_VC__/$VC/" ota/nova-shell.html > app/src/main/assets/www/index.html
@@ -214,8 +221,7 @@ jobs:
       - name: Build the release APK
         run: |
           set +e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          VC=$((GITHUB_RUN_NUMBER + OFF))
+          VC=${VC:?versionCode was not set by the inject step}
           python3 - "$VC" <<'PYEOF'
           import json, sys
           p = 'ota/ota.json'
