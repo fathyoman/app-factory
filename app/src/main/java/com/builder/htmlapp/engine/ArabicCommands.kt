@@ -204,6 +204,30 @@ object ArabicParser {
         return if (best != null && bestScore >= 0.74) best else null
     }
 
+    /**
+     * Up to [limit] installed apps whose label looks like [spoken], best first. The chat tool uses
+     * this when [matchApp] is not sure: it is better to hand him three real names than to open the
+     * wrong app or to claim nothing is installed.
+     */
+    fun appCandidates(spoken: String, apps: List<AppEntry>, limit: Int = 5): List<AppEntry> {
+        val q = n(spoken).removePrefix("ال").trim()
+        if (q.isEmpty()) return emptyList()
+        val scored = ArrayList<Pair<AppEntry, Double>>()
+        for (a in apps) {
+            val label = normCached(a.label).removePrefix("ال")
+            val sc = when {
+                label == q -> 1.0
+                label.startsWith(q) -> 0.9
+                q.length >= 3 && label.contains(q) -> 0.8
+                q.length >= 3 && a.pkg.lowercase().contains(q.replace(" ", "")) -> 0.7
+                else -> sim(q, label) * 0.9
+            }
+            if (sc >= 0.5) scored.add(a to sc)
+        }
+        scored.sortByDescending { it.second }
+        return scored.take(limit).map { it.first }
+    }
+
     // ---------- time helpers ----------
 
     private fun resolveHour(h: Int, period: String, nowH: Int, nowM: Int, m: Int): Int {

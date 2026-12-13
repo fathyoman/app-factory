@@ -54,6 +54,9 @@ object ArabicRouter {
         }, "nova-apps-warm").start()
     }
 
+    /** The launcher apps (label + package), for the chat tool that opens an app by its name. */
+    fun appsFor(ctx: Context): List<AppEntry> = appList(ctx)
+
     private fun appList(ctx: Context): List<AppEntry> {
         val now = System.currentTimeMillis()
         if (apps.isEmpty()) {
