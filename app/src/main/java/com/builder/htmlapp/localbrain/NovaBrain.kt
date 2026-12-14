@@ -38,6 +38,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
     private val jobIds = AtomicInteger(0)
+    /** A native inference cannot be interrupted; never queue another job behind a wedged call. */
+    private val nativeWorkSlot = LocalJobSlot()
     private val jobLock = Any()
     private var jobId = 0
     private var jobKind = ""
@@ -107,6 +109,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         else "the previous answer never finished"
                     ) + "}"
             }
+            if (!nativeWorkSlot.tryAcquire()) {
+                val age = (System.currentTimeMillis() - jobStartedAt).coerceAtLeast(0L)
+                return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
+                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
+                    ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
+            }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
@@ -116,19 +124,33 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             jobResult = null
             gen = jobGen
         }
-        bridge.execute {
-            val out = try {
-                when (k) {
-                    "books" -> askBooksNow(user)
-                    "booksModel" -> askBooksModelNow(user)
-                    else -> askNow(system, user)
+        try {
+            bridge.execute {
+                try {
+                    val out = try {
+                        when (k) {
+                            "books" -> askBooksNow(user)
+                            "booksModel" -> askBooksModelNow(user)
+                            else -> askNow(system, user)
+                        }
+                    } catch (t: Throwable) {
+                        "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
+                    }
+                    /* A result is kept only for the job that is still current and has not been retired. */
+                    synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
+                } finally {
+                    nativeWorkSlot.release()
                 }
-            } catch (t: Throwable) {
-                "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
             }
-            /* A result is kept only for the job that is still the current one and has not been
-               retired, so a late answer can never be read by a later question. */
-            synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
+        } catch (t: java.util.concurrent.RejectedExecutionException) {
+            nativeWorkSlot.release()
+            synchronized(jobLock) {
+                if (jobId == id && jobGen == gen) {
+                    jobResult = "{\"ok\":false,\"kind\":\"BUSY\",\"reason\":" +
+                        JSONObject.quote("local worker rejected the job") + "}"
+                    jobDone = true
+                }
+            }
         }
         return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
     }
