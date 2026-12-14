@@ -38,8 +38,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
     private val jobIds = AtomicInteger(0)
-    /** A native inference cannot be interrupted; never queue another job behind a wedged call. */
-    private val nativeWorkSlot = LocalJobSlot()
     private val jobLock = Any()
     private var jobId = 0
     private var jobKind = ""
@@ -65,10 +63,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * seconds, and the log is the only place that difference is visible.
      */
     private fun running(): String = synchronized(jobLock) {
-        if (jobDone && !nativeWorkSlot.isOccupied()) "" else jobKind + "@" +
+        if (jobDone && !processNativeWorkSlot.isOccupied()) "" else jobKind + "@" +
             ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s" +
             (if (jobAbandoned) "!abandoned" else "") +
-            (if (jobDone && nativeWorkSlot.isOccupied()) "!native-still-running" else "")
+            (if (jobDone && processNativeWorkSlot.isOccupied()) "!native-still-running" else "")
     }
 
     /**
@@ -110,7 +108,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         else "the previous answer never finished"
                     ) + "}"
             }
-            if (!nativeWorkSlot.tryAcquire()) {
+            if (!processNativeWorkSlot.tryAcquire()) {
                 val age = (System.currentTimeMillis() - jobStartedAt).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
                     ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
@@ -140,11 +138,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     /* A result is kept only for the job that is still current and has not been retired. */
                     synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
                 } finally {
-                    nativeWorkSlot.release()
+                    processNativeWorkSlot.release()
                 }
             }
         } catch (t: java.util.concurrent.RejectedExecutionException) {
-            nativeWorkSlot.release()
+            processNativeWorkSlot.release()
             synchronized(jobLock) {
                 if (jobId == id && jobGen == gen) {
                     jobResult = "{\"ok\":false,\"kind\":\"BUSY\",\"reason\":" +
@@ -652,6 +650,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     companion object {
+        /** Shared across activity recreation because LocalBrain's native engine is process-wide. */
+        private val processNativeWorkSlot = LocalJobSlot()
+
         /**
          * How long the old blocking shape may wait before it answers without the phone's brain.
          *
