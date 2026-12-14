@@ -468,6 +468,13 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-core/memory-consent.js"></script>
 <script src="nova-core/grounding-engine.js"></script>
 <script src="nova-lifecycle.js"></script>
+<script src="nova-state.js"></script>
+<script src="nova-self.js"></script>
+<script src="nova-quiet.js"></script>
+<script src="nova-goals.js"></script>
+<script src="nova-identity.js"></script>
+<script src="nova-wire.js"></script>
+<script src="nova-db.js"></script>
 <script src="nova-core/core.js"></script>
 <script>
 var DG_MAX=1400;
@@ -8569,6 +8576,75 @@ function nvRenderCloudMemoryConsent(){
   hero.insertAdjacentElement('afterend',card);
   nvRenderCloudMemoryConsent();
 })();
+</script>
+<script>
+/* ذات نوفا: سطر واحد جنب شريط الحالة. مش بيلغي nova-lifecycle.js ولا بيلمس حالته. */
+try{NovaWire.mount()}catch(e){}
+
+/* ===== مصدر الرسائل: مُعلن، مش صامت ===== */
+window.NOVA_MSG_SOURCE='indexeddb';
+function novaSourceBadge(){
+  try{
+    if(document.getElementById('nova-src')){return;}
+    var b=document.createElement('span');b.id='nova-src';b.setAttribute('role','status');
+    b.style.cssText='font-size:11px;color:#9aa0a6;padding:4px 8px;white-space:nowrap';
+    var a=document.getElementById('nova-lifecycle-status')||document.querySelector('header b');
+    if(a&&a.parentNode){a.parentNode.insertBefore(b,a.nextSibling);}else if(document.body){document.body.appendChild(b);}
+  }catch(e){}
+}
+function novaSaySource(s,why){
+  window.NOVA_MSG_SOURCE=s;novaSourceBadge();
+  var b=document.getElementById('nova-src');
+  if(b){b.textContent=(s==='nova.db'?'الرسائل من: nova.db':'الرسائل من: IndexedDB')+(why?' ('+why+')':'');}
+}
+/* بيحوّل القراءة للقاعدة بس لو فيها رسائل فعلًا؛ وإلا بيفضل على القديم ويقول ليه. */
+function novaSwitchSource(){
+  try{
+    if(!window.NovaDbClient||!NovaDbClient.available()){novaSaySource('indexeddb','مفيش جسر');return false;}
+    if(!NovaDbClient.shouldUseDb(NovaDbClient.count())){novaSaySource('indexeddb','القاعدة فاضية');return false;}
+    var convs=NovaDbClient.conversations(200);
+    if(!convs||!convs.length){novaSaySource('indexeddb','مفيش محادثات');return false;}
+    if(typeof CHATS!=='undefined'){
+      CHATS=convs.map(function(c){return {id:c.source||('c'+c.id),name:c.title||'محادثة',ts:c.updated_at||0};});
+      if(!CHATS.some(function(c){return c.id===CUR;})&&CHATS.length){CUR=CHATS[0].id;}
+    }
+    if(typeof DB!=='undefined'&&DB&&DB.cur&&!DB.__novaWrapped){
+      var orig=DB.cur.bind(DB);
+      DB.cur=function(){
+        try{
+          if(window.NOVA_MSG_SOURCE==='nova.db'&&window.NovaDbClient){
+            var rows=NovaDbClient.messagesFor(CUR,1000);
+            if(rows&&rows.length){
+              return Promise.resolve(rows.map(function(r){return {role:r.role,text:r.text,ts:r.ts,cid:CUR};}));
+            }
+          }
+        }catch(e){}
+        return orig();
+      };
+      DB.__novaWrapped=true;
+    }
+    novaSaySource('nova.db',convs.length+' محادثة');
+    if(typeof renderChatList==='function'){renderChatList();}
+    return true;
+  }catch(e){novaSaySource('indexeddb','خطأ');return false;}
+}
+
+/* ترحيل مرة واحدة من نسخة الصفحة، في الخلفية. مفيش حذف لأي حاجة قديمة. */
+setTimeout(function(){try{
+  if(!window.NovaDbClient||!window.DB){return;}
+  if(!NovaDbClient.available()){novaSaySource('indexeddb','مفيش جسر');return;}
+  DB.all().then(function(all){
+    var data={app:'mosaadi',version:4,
+      chats:(typeof CHATS!=='undefined'?CHATS:[]),
+      summary:(typeof summary!=='undefined'?summary:''),
+      sumCount:(typeof sumCount!=='undefined'?sumCount:0),
+      messages:all};
+    return NovaDbClient.importBackup(JSON.stringify(data));
+  }).then(function(r){
+    if(r&&(r.status==='done'||r.status==='already')){novaSwitchSource();}
+    else{novaSaySource('indexeddb',(r&&r.status)||'ترحيل معلّق');}
+  }).catch(function(){});
+}catch(e){}},2000);
 </script>
 </body>
 </html>

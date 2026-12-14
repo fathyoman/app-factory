@@ -393,6 +393,12 @@ public class MainActivity extends Activity {
         // Theme layer. The page paints; this remembers the choice and owns the system bars.
         themeBridge = new com.builder.htmlapp.theme.NovaThemeBridge(MainActivity.this, this::isTrustedCaller);
         w.addJavascriptInterface(themeBridge, "NovaTheme");
+        // ذات نوفا: قراءة/كتابة نص واحد صغير. القرار كله في ai-agent/nova-wire.js.
+        w.addJavascriptInterface(
+                new com.builder.htmlapp.engine.NovaSelfBridge(MainActivity.this, this::isTrustedCaller), "NovaSelf");
+        // قاعدة نوفا: محادثات ورسائل. الملف خاص بيها، والترحيل في الخلفية.
+        w.addJavascriptInterface(
+                new com.builder.htmlapp.db.NovaDbBridge(MainActivity.this, this::isTrustedCaller), "NovaDb");
         // On-device brain. Everything behind this name is local: the pinned GGUF file, its download,
         // and the answers that never leave the phone.
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
