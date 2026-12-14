@@ -1,0 +1,55 @@
+name: Publish nova-1218
+on:
+  push:
+    paths:
+      - .github/workflows/publish-nova-1218-v2.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifact over REST
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "repo=$REPO"
+          API="https://api.github.com/repos/$REPO"
+          curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/actions/runs/49316489876/artifacts" -o artifacts.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('artifacts.json'))
+          for a in d.get('artifacts', []):
+              print(a['name'], a['size_in_bytes'], a['expired'])
+          a = [x for x in d.get('artifacts', []) if x['name'] == 'Nova-apk']
+          assert a, 'Nova-apk artifact not found'
+          open('artifact_url.txt', 'w').write(a[0]['archive_download_url'])
+          PY
+          curl -fsSL -L -H "Authorization: Bearer $TOKEN" "$(cat artifact_url.txt)" -o artifact.zip
+          ls -l artifact.zip
+          mkdir -p dl
+          unzip -o -q artifact.zip -d dl
+          find dl -type f -ls
+      - name: Hash and publish release
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'no apk found'; exit 1; }
+          cp "$apk" Nova-1218.apk
+          sha256sum Nova-1218.apk | tee apk.sha256
+          if gh release view nova-1218 -R "$REPO" >/dev/null 2>&1; then
+            gh release upload nova-1218 Nova-1218.apk apk.sha256 -R "$REPO" --clobber
+          else
+            gh release create nova-1218 Nova-1218.apk apk.sha256 -R "$REPO" \
+              --title "Nova 1.0 (build 1218, run 117)" \
+              --notes "Signed release APK from build-native run 49316489876. Verify with the attached apk.sha256."
+          fi
+          gh release view nova-1218 -R "$REPO"
