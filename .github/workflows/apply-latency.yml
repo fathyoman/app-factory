@@ -1,0 +1,27 @@
+name: Apply nova latency patch
+on:
+  push:
+    paths:
+      - .github/workflows/apply-latency.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore main index.html, verify, apply, verify, push
+        run: |
+          set -e
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git checkout origin/main -- ai-agent/index.html
+          echo "633fa961f65fb173fef148c0cf3898e5b6fb1803f0cf60e7701dceee2a54ee91  ai-agent/index.html" | sha256sum -c -
+          git apply --check .github/patches/nova-latency.patch
+          git apply .github/patches/nova-latency.patch
+          echo "c3af706b83a2fc8e907f3bb56de5d41ab80fa9698117a60561da57b4ceb8f045  ai-agent/index.html" | sha256sum -c -
+          git add ai-agent/index.html
+          git commit -m "ai-agent/index.html: local prompt under 400 tokens, online prompt under 12k chars, job path everywhere"
+          git push
