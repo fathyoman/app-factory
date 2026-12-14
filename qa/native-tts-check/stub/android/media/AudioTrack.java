@@ -8,6 +8,9 @@ public class AudioTrack {
     public static final AtomicInteger live = new AtomicInteger(0);
     public static final AtomicInteger maxLive = new AtomicInteger(0);
     public static final AtomicInteger released = new AtomicInteger(0);
+    /** Frames the track had been given when release() ran: the harness reads this to prove the
+        player was let go only after its last sample, not before. */
+    public static final AtomicInteger headAtRelease = new AtomicInteger(-1);
     private long written = 0;
     private boolean isReleased = false;
     public AudioTrack(int stream, int rate, int ch, int enc, int size, int mode) {
@@ -20,5 +23,5 @@ public class AudioTrack {
     public void stop() { }
     public void pause() { }
     public void flush() { }
-    public void release() { if (!isReleased) { isReleased = true; live.decrementAndGet(); released.incrementAndGet(); } }
+    public void release() { if (!isReleased) { isReleased = true; headAtRelease.set((int) written); live.decrementAndGet(); released.incrementAndGet(); } }
 }

@@ -23,6 +23,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.io.FileInputStream;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -469,7 +470,7 @@ public class NativeTts {
     @JavascriptInterface public void runBench() {
         if (!ready || tts == null) { bench = "not ready"; return; }
         bench = "running";
-        new Thread(new Runnable() {
+        executor().execute(new Runnable() {
             public void run() {
                 try {
                     String s = "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647\u060c \u0623\u0647\u0644\u0627 \u0628\u064a\u0643 \u0641\u064a \u062a\u0637\u0628\u064a\u0642\u064a \u0627\u0644\u062c\u062f\u064a\u062f.";
@@ -485,7 +486,7 @@ public class NativeTts {
                     bench = r;
                 } catch (Throwable e) { bench = "bench failed: " + e; }
             }
-        }, "nabra-bench").start();
+        });
     }
 
     /* sherpa-onnx 1.12.x has the espeak front end, so plain text works. Diacritized text sounds better. */
@@ -517,30 +518,60 @@ public class NativeTts {
         web.post(new Runnable() { public void run() { web.evaluateJavascript("window." + name + " && window." + name + "()", null); }});
     }
 
-    private void doSpeak(String text, float speed, AtomicBoolean stop) {
+    /* One utterance: a producer synthesizes the next part while this thread plays the current one.
+       Before this, the engine ran to the end of the text before the first sample was written, so
+       every part after the first arrived as a silent gap, and the tail of the last part was cut by a
+       fixed 180 ms guess at how much the mixer still holds. */
+    private void doSpeak(final String text, final float speed, final AtomicBoolean stop) {
+        /* The track from the previous utterance is let go here, not at the end of that utterance:
+           releasing it the moment its last frame was written is what cut the tail, because the mixer
+           still held a few frames the phone had not played yet. Nothing can cut it now: the track
+           outlives the utterance and only the next one, stop() or release() frees it. */
+        synchronized (lock) {
+            if (track != null) { try { track.stop(); } catch (Throwable ignored) { } try { track.release(); } catch (Throwable ignored) { } track = null; }
+        }
         speaking = true;
         AudioTrack at = null;
         int written = 0;
+        final List<String> parts = split(text);
+        final ArrayBlockingQueue<Object[]> q = new ArrayBlockingQueue<Object[]>(2);
+        final Object[] endMark = new Object[] { Integer.valueOf(-1), null };
+        Thread producer = new Thread(new Runnable() { public void run() {
+            try {
+                for (int i = 0; i < parts.size() && !stop.get(); i++) {
+                    final String p = parts.get(i);
+                    if (p.replaceAll("[\\s\\p{Punct}]", "").length() == 0) { continue; }
+                    final long t0 = System.currentTimeMillis();
+                    GeneratedAudio a = gen(p, speed);
+                    lastSynthMs = System.currentTimeMillis() - t0;
+                    lastChunk = "chunk " + (i + 1) + "/" + parts.size();
+                    if (stop.get()) { break; }
+                    q.put(new Object[] { Integer.valueOf(i), a, p });
+                }
+            } catch (Throwable t) {
+                if (!stop.get()) { err = "speak synth: " + t; }
+            } finally {
+                try { q.put(endMark); } catch (Throwable ignored) { }
+            }
+        } }, "nabra-synth");
+        producer.setDaemon(true);
+        producer.start();
         try {
-            List<String> parts = split(text);
-            for (int i = 0; i < parts.size() && !stop.get(); i++) {
-                String p = parts.get(i);
-                if (p.replaceAll("[\\s\\p{Punct}]", "").length() == 0) { continue; }
-                lastChunk = "chunk " + (i + 1) + "/" + parts.size();
-                long t0 = System.currentTimeMillis();
-                GeneratedAudio a = gen(p, speed);
-                lastSynthMs = System.currentTimeMillis() - t0;
+            while (true) {
+                Object[] item;
+                try { item = q.take(); } catch (InterruptedException ie) { break; }
+                if (item == endMark || stop.get()) { break; }
+                GeneratedAudio a = (GeneratedAudio) item[1];
                 if (a == null) { lastChunk = lastChunk + " (no tokens, skipped)"; continue; }
                 float[] s = a.getSamples();
                 int rate0 = a.getSampleRate();
                 if (rate0 < 8000 || rate0 > 96000) { try { rate0 = tts.getSampleRate(); } catch (Throwable e0) { rate0 = 0; } }
                 if (rate0 < 8000 || rate0 > 96000) { rate0 = 22050; }
                 if (s == null || s.length == 0) {
-                    err = "speak: engine returned empty audio for: " + (p.length() > 40 ? p.substring(0, 40) : p);
+                    err = "speak: engine returned empty audio for: " + String.valueOf(item[2]);
                     break;
                 }
                 lastAudioMs = (long) (s.length * 1000.0 / rate0);
-                if (stop.get()) { break; }
                 if (at == null) {
                     int rate = rate0;
                     if (rate < 4000 || rate > 48000) {
@@ -575,28 +606,39 @@ public class NativeTts {
                     written += w;
                 }
             }
-            if (at != null && !stop.get()) {
-                // wait for playback to drain: the head must pass everything we wrote.
-                // The old loop broke as soon as two samples 400 ms apart were equal,
-                // which on a 10 second stream buffer can happen while seconds of audio
-                // are still queued, and the release() below then threw the tail away.
-                long end = System.currentTimeMillis() + 60000;
-                while (!stop.get() && System.currentTimeMillis() < end) {
-                    if (at.getPlaybackHeadPosition() >= written) { break; }
-                    Thread.sleep(50);
-                }
-                /* The head reaching the last written sample is not the same as the last sample
-                   being heard: the mixer still holds a few frames, and stop()/release() right here
-                   is what made the final syllable disappear. Give the tail its time. */
-                if (!stop.get()) { try { Thread.sleep(180); } catch (InterruptedException ignored) { } }
-            }
+            if (at != null && !stop.get()) { drain(at, written); }
         } catch (Throwable t) {
             err = "speak: " + t;
         } finally {
-            try { if (at != null) { at.stop(); at.release(); } } catch (Throwable t) { }
-            synchronized (lock) { if (track == at) { track = null; } }
+            q.clear();
+            if (at != null && (stop.get() || err.length() > 0)) {
+                try { at.stop(); } catch (Throwable ignored) { }
+                try { at.release(); } catch (Throwable ignored) { }
+                synchronized (lock) { if (track == at) { track = null; } }
+            }
             speaking = false;
             jsCb("__onSpeakDone");
+        }
+    }
+
+    /* The head reaching the last written sample is not the same as the last sample being heard: the
+       mixer still holds frames, and how many it holds is the phone's business, not ours. A fixed
+       180 ms cut the tail on devices whose output buffer is longer. This waits for the head to stop
+       moving after the last frame, so it waits exactly as long as this phone needs and no longer. */
+    private void drain(AudioTrack at, int written) throws InterruptedException {
+        long end = System.currentTimeMillis() + 60000;
+        int last = -1;
+        int stable = 0;
+        while (System.currentTimeMillis() < end) {
+            int head = at.getPlaybackHeadPosition();
+            if (head >= written && head == last) {
+                stable++;
+                if (stable >= 3) { return; }
+            } else {
+                stable = 0;
+            }
+            last = head;
+            Thread.sleep(60);
         }
     }
 

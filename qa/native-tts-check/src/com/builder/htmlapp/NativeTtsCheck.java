@@ -43,6 +43,7 @@ public class NativeTtsCheck {
         synthesisNeverOverlaps();
         releaseFreesAndAllowsReload();
         stopCancelsInFlight();
+        longTextPlaysEveryPartAndTheTail();
         activityDestroyReleases();
         filesOkNeedsTheEspeakMarker();
         unpackRefusesTruncatedZip();
@@ -325,6 +326,55 @@ public class NativeTtsCheck {
         int after = OfflineTts.calls.get();
         ok("stop: no new chunk is synthesized after stop", after <= atStop + 1, "atStop=" + atStop + " after=" + after);
         ok("stop: the app reports that it stopped speaking", !Boolean.TRUE.equals(get(n, "speaking")), "speaking");
+    }
+
+    static void longTextPlaysEveryPartAndTheTail() throws Exception {
+        /* A long reply is many parts. Two things have to hold: the first part is heard while the rest
+           is still being synthesized (no silent gap per part), and the track is released only after
+           its last sample played (no cut tail). Both are counted, not timed. */
+        File d = tempDir("longtail");
+        NativeTts n = tts(d);
+        arm(n, 0);
+        OfflineTts.synthMs = 120;
+        StringBuilder sb = new StringBuilder();
+        final int parts = 8;
+        for (int i = 0; i < parts; i++) { sb.append("جملة رقم ").append(i).append(". "); }
+        OfflineTts.calls.set(0);
+        OfflineTts.maxInside.set(0);
+        AudioTrack.maxLive.set(0);
+        AudioTrack.headAtRelease.set(-1);
+        final int liveBefore = AudioTrack.live.get();
+        n.speak(sb.toString(), 1.0f);
+        boolean pipelined = waitFor(() -> {
+            try { return ((Number) get(n, "played")).longValue() > 0 && OfflineTts.calls.get() < parts; }
+            catch (Exception e) { return false; }
+        }, 8000);
+        ok("long text: the first part plays before the last part is synthesized", pipelined,
+            "calls=" + OfflineTts.calls.get() + " played=" + get(n, "played"));
+        boolean done = waitFor(() -> {
+            try { return !Boolean.TRUE.equals(get(n, "speaking")) && OfflineTts.calls.get() >= parts; }
+            catch (Exception e) { return false; }
+        }, 30000);
+        ok("long text: the utterance returns after every part", done, "calls=" + OfflineTts.calls.get());
+        ok("long text: every part was synthesized", OfflineTts.calls.get() == parts, "calls=" + OfflineTts.calls.get());
+        ok("long text: the engine never saw two calls at once", OfflineTts.maxInside.get() == 1, "maxInside=" + OfflineTts.maxInside.get());
+        long played = ((Number) get(n, "played")).longValue();
+        ok("long text: every sample was written to the track", played == (long) parts * 22050, "played=" + played);
+        ok("long text: the status names the last part", String.valueOf(get(n, "lastChunk")).equals("chunk " + parts + "/" + parts),
+            String.valueOf(get(n, "lastChunk")));
+        ok("long text: nothing frees the track while the tail may still be playing",
+            AudioTrack.headAtRelease.get() == -1 && AudioTrack.live.get() == liveBefore + 1,
+            "headAtRelease=" + AudioTrack.headAtRelease.get() + " live=" + AudioTrack.live.get() + " before=" + liveBefore);
+        int calls0 = OfflineTts.calls.get();
+        n.speak("جملة أخيرة.", 1.0f);
+        final int calls1 = calls0;
+        waitFor(() -> { try { return !Boolean.TRUE.equals(get(n, "speaking")) && OfflineTts.calls.get() > calls1; }
+                        catch (Exception e) { return false; } }, 15000);
+        ok("long text: the finished track is released when the next utterance starts, after every sample played",
+            AudioTrack.headAtRelease.get() == (int) played,
+            "headAtRelease=" + AudioTrack.headAtRelease.get() + " played=" + played);
+
+        OfflineTts.synthMs = 0;
     }
 
     static void activityDestroyReleases() throws Exception {
