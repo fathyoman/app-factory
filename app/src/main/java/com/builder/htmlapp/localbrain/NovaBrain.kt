@@ -300,6 +300,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 )
             }
             out.put("tiers", tiers)
+            try { out.put("device", JSONObject(DeviceProbe.json(app, override = GgufBrain.tierOverride(app)))) } catch (_: Throwable) { out.put("device", JSONObject().put("unavailable", true)) }
             out.put("tierAuto", GgufBrain.tierOverride(app) == null)
             out.put("fileName", pin.file)
             out.put("expectedBytes", pin.bytes)
@@ -477,6 +478,20 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
+    /**
+     * Opens the model now, off the page's thread, so the first question does not pay for the load.
+     *
+     * Off by default: the page calls this only when the owner turned the setting on. It spends his
+     * memory for the whole session, which is his call to make, not a behaviour that turns itself on.
+     */
+    @JavascriptInterface
+    fun warm() {
+        if (!trusted.ok()) return
+        Thread({
+            try { GgufBrain.manager(app).load() } catch (_: Throwable) {}
+        }, "nova-brain-warm").apply { isDaemon = true }.start()
+    }
+
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
@@ -502,6 +517,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         try {
             val pin = GgufBrain.chosen(app)
             val mgr = GgufBrain.manager(app)
+            /* The plan's "closed" is the one line that has to be acted on and not only printed: the
+               system out of memory, or a phone at CRITICAL heat, gets a sentence instead of a model
+               that opens, overheats it further and gets killed halfway through a reply. */
+            val closed = try { DeviceProbe.planNow(app).closed } catch (_: Throwable) { false }
+            if (closed) {
+                out.put("ok", false)
+                out.put("reason", "الجهاز سخن أو الرام مشغولة دلوقتي، فمش هفتح الموديل. استنى دقيقة وجرب تاني.")
+                out.put("kind", "CLOSED")
+                out.put("tier", pin.tier)
+                out.put("elapsedMs", System.currentTimeMillis() - started)
+                return out.toString()
+            }
             when (val r = mgr.generate(system.ifBlank { null }, user)) {
                 is GenResult.Ok -> {
                     lastGen = r.metrics
