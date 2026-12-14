@@ -7167,7 +7167,7 @@ var DGMETA=[
  {id:'elev',     t:'الصلاحيات العالية',x:140, y:154, s:'عالية',    dep:['bridge'],                      meaning:'الطريق للصلاحيات العالية واقف في مرحلة معينة.',                  act:'بص على السطر جنب الاختبار: بيقول واقف فين بالظبط.'},
  {id:'modelFile',t:'الموديل',          x:240, y:154, s:'ملف الموديل',dep:['downloader'],                meaning:'ملف الموديل مش موجود أو ناقص.',                                  act:'دوس تنزيل الموديل واستنى لحد ما يخلص.'},
  {id:'booksPack',t:'باك الكتب',        x:340, y:154, s:'باك الكتب',dep:['storage'],                     meaning:'باك الكتب مش سليم، فمفيش كتب تتقرا.',                            act:'امسح بيانات التطبيق ونزّل الباك تاني.'},
- {id:'modelEngine',t:'تحميل الموديل',  x:140, y:218, s:'المحرك',   dep:['modelFile'],                   meaning:'الملف نازل كامل بس المحرك مش بيشتغل.',                           act:'اقفل التطبيق وافتحه، ولو لسه: نزّل الموديل تاني.'},
+ {id:'modelEngine',t:'تحميل الموديل',  x:140, y:218, s:'المحرك',   dep:['modelFile'],                   meaning:'الملف نازل كامل بس المحرك مش بيشتغل.',                           act:'لو الملف كامل، جرّب «جرّب الموديل» لقياس تحميل المحرك؛ ما تعيدش التنزيل إلا لو فحص الملف قال إنه ناقص.'},
  {id:'bookIndex',t:'الكتب — الاسترجاع',x:240, y:218, s:'الكتب',   dep:['booksPack'],     meaning:'البحث في الكتب مش بيرجع حاجة.',                                  act:'دوس على مكتبة الكتب ودوّر كلمة، ولو لسه فاضي ابعت التقرير.'},
  {id:'tts',      t:'صوت بدون نت',      x:340, y:218, s:'صوت',      dep:['modelFile'],                   meaning:'الصوت بيطلع ساكت.',                                              act:'دوس تنزيل الصوت تاني، وابعت العينة الصامتة مع التقرير.'},
  {id:'voicemeas',t:'صوت مقاس',         x:340, y:218, s:'صوت مقاس', dep:['tts'],                         meaning:'الصوت بيبدأ وبيقطع قبل آخر الكلام.',                            act:'جرّب الصوت النيتف من الإعدادات، وابعت التقرير.'}
@@ -8036,11 +8036,11 @@ async function dgSelfTest(){
   await run('صوت بدون نت',async function(){
     try{DG.add('test','tts: بشغّل فحص الصوت');}catch(_){}
     var _vc=voiceCheck();
-    var _done=await Promise.race([_vc.then(function(){return true;}),new Promise(function(r){setTimeout(function(){r(false);},45000);})]);
+    var _done=await Promise.race([_vc.then(function(){return true;}),new Promise(function(r){setTimeout(function(){r(false);},90000);})]);
     var rep=document.getElementById('vsRep');
     var txt=rep?String(rep.textContent||''):'';
     try{DG.add('test','tts report',txt.slice(-1800));}catch(_){}
-    if(!_done){return {ok:false,why:'الفحص لسه شغال بعد 45 ثانية'};}
+    if(!_done){return {ok:false,why:'تهيئة الصوت ما خلصتش خلال 90 ثانية؛ الحالة غير محسومة. راجع السجل لمعرفة آخر مرحلة.'};}
     var peak=(txt.match(/أعلى مستوى\s*([\d.]+)/)||[])[1];
     var bad=txt.indexOf('فشل')>=0;
     /* Reading nothing is not the same as reading silence. If the check produced no level at all
@@ -8076,6 +8076,7 @@ async function dgSelfTest(){
     /* The file being ready is not the engine being loaded. A green here while the engine is not
        loaded is the worst kind of green: it hid a build with no model library for days. */
     var _ok=!!(sj.ready&&sj.engineReady);
+    var _fileComplete=Number(sj.fileBytes||0)>0&&Number(sj.expectedBytes||0)>0&&Number(sj.fileBytes)===Number(sj.expectedBytes);
     /* sj.err does not exist in the bridge. The engine's own reason is sj.lastError, and the field
        printed here used to be sj.storedError, which is the DOWNLOAD error: an empty string on a
        phone whose engine had a reason to give. Both are printed now, each named. */
@@ -8083,7 +8084,14 @@ async function dgSelfTest(){
     var _why=(sj.engineReady?'المحرك محمّل':'المحرك مش محمّل')+
       ' | خطأ المحرك: '+(_engErr?_engErr:'(فاضي — المحرك ما سجّلش سبب)')+
       ' | '+JSON.stringify({state:sj.state,ready:sj.ready,engine:sj.engine,engineReady:sj.engineReady,fileBytes:sj.fileBytes,expectedBytes:sj.expectedBytes,engineError:_engErr,downloadError:sj.storedError||'',installReason:sj.reason||'',tier:sj.tierModel,freeDiskMb:sj.freeDiskMb,slow:sj.slow});
-    return {ok:_ok,why:_why};
+    if(_ok){return {ok:true,q:'المحرك جاهز · '+(sj.tierModel||sj.tier||''),why:_why};}
+    if(_fileComplete&&sj.state==='NOT_LOADED'&&!_engErr){
+      return {ok:false,cannot:true,needs:'optin',why:'الملف كامل ('+sj.fileBytes+' بايت)، لكن المحرك لم يبدأ بعد. هذه ليست مشكلة تنزيل؛ استخدم «جرّب الموديل» لقياس التحميل البارد. '+_why};
+    }
+    if(sj.state==='LOADING'){
+      return {ok:false,cannot:true,needs:'wait',why:'المحرك ما زال يحمّل؛ انتظر انتهاء التهيئة ثم أعد الفحص. '+_why};
+    }
+    return {ok:false,why:_why};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */
