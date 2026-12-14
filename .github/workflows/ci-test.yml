@@ -48,10 +48,11 @@ jobs:
         run: |
           set -e
           mkdir -p app/src/main/java/com/builder/htmlapp app/src/main/java/com/k2fsa/sherpa/onnx
-          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          git clone --depth 1 --branch v2.0.4 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          cp -r native-tts/third_party/java/. app/src/main/java/
           python3 - <<'PY'
           p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
           s = open(p, encoding="utf-8").read()
@@ -61,6 +62,8 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+      - name: Desktop checks for the native voice bridge
+        run: bash qa/native-tts-check/run.sh .
       - name: Verify APK packages the wireless-pairing native library
         run: |
           set -e

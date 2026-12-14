@@ -1,4 +1,3 @@
-
 package com.builder.htmlapp;
 
 import android.app.Activity;
@@ -15,8 +14,10 @@ import android.webkit.WebView;
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -35,10 +36,56 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 
-/* Native Nabra-82M TTS (sherpa-onnx, JNI). Runs on its own threads, never on the UI thread.
-   JS bridge name: NativeTts. All methods return quickly. */
+/* Native offline TTS (sherpa-onnx, JNI). Runs on its own threads, never on the UI thread.
+   JS bridge name: NativeTts. All methods return quickly.
+
+   Two engines share this class, one at a time:
+
+   - "st": Supertonic 3 int8, the default. Ten preset voices (F1-F5, M1-M5), 44.1 kHz, 31 languages
+     including Arabic. One 128.8 MB package, unpacked on first use.
+   - "piper": the older Piper ar_JO-SA_dii voice, 22.05 kHz, one speaker. It is kept because its code
+     and its download path are proven, but it is NOT offered: sherpa-onnx 2.0.x removed the espeak
+     front end that voice depends on, so it produces no audio on this engine. See
+     docs/native-voice.md. Do not re-offer it without a lexicon for that voice. */
 public class NativeTts {
+    /* ---------- engine choice ---------- */
+    static final String ENGINE_ST = "st";
+    static final String ENGINE_PIPER = "piper";
+    /* sid order inside voice.bin is the sorted order of the preset files: F1..F5 then M1..M5.
+       Upstream builds the file with sorted(glob("*.json")), and the measured pitch agrees:
+       sids 0-4 sit at 160-205 Hz, sids 5-9 at 86-126 Hz. */
+    static final String[] VOICE_NAMES = {"F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"};
+    static final int ST_VOICES = VOICE_NAMES.length;
+
+    /* ---------- Supertonic 3 int8 package ---------- */
+    /* Pinned by release asset name and by the sha256 of the bytes that asset serves, so a re-upload
+       under the same name cannot pass. The seven files inside are pinned too: the tarball hash is
+       checked before anything is unpacked, and every file is checked again as it lands. */
+    private static final String ST_PKG = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2";
+    private static final String ST_PKG_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/" + ST_PKG;
+    private static final long ST_PKG_SIZE = 128774318L;
+    private static final String ST_PKG_SHA256 = "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427";
+    private static final String ST_DIR = "st3";
+    private static final String ST_STAGING = ".st3-staging";
+    private static final String ST_MARKER = ".complete";
+    private static final String ST_FILES[] = {
+        "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
+        "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin"
+    };
+    private static final long ST_SIZES[] = { 3700147L, 36416150L, 78400833L, 25991073L, 8253L, 262144L, 517168L };
+    private static final String ST_SHA256[] = {
+        "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+        "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+        "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd",
+        "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152",
+        "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09",
+        "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30",
+        "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8"
+    };
+
+    /* ---------- Piper voice (kept, not offered) ---------- */
     /* Pinned to the commit, not to "main": a branch moves and the bytes behind it move with it. The
        sizes and hashes below were read from the bytes that commit serves, so a corrupt or substituted
        file cannot pass on length alone. */
@@ -60,9 +107,14 @@ public class NativeTts {
     private final Activity act;
     private final WebView web;
     private final File dir;
+    /* Which engine the user picked. Default is Supertonic; Piper stays reachable through the bridge
+       for anyone who sets it explicitly, and is not offered in the UI. */
+    private volatile String engine = ENGINE_ST;
+    /* Which of the ten Supertonic voices. Clamped to 0..9. */
+    private volatile int voice = 0;
     private volatile boolean downloading = false;
     private volatile long dlDone = 0;
-    private volatile long dlTotal = MODEL_SIZE;
+    private volatile long dlTotal = ST_PKG_SIZE;
     private volatile String msg = "";
     private volatile String err = "";
     private volatile boolean loading = false;
@@ -76,6 +128,10 @@ public class NativeTts {
     private volatile long played = 0;
     private volatile boolean ensuring = false;
     private volatile int threads = 4;
+    /* True once this process has hashed the whole Supertonic package. Hashing 141.9 MB on every init
+       would add a second or two to every screen open; the bytes are checked in full the first time and
+       the marker, the sizes and the package hash carry it from there. */
+    private volatile boolean pkgVerified = false;
     private OfflineTts tts = null;
     private AudioTrack track = null;
     private final Object lock = new Object();
@@ -96,6 +152,8 @@ public class NativeTts {
     public NativeTts(Activity a, WebView w) {
         this.act = a;
         this.web = w;
+        /* The directory name is historical (it was the Piper voice's), and it is kept: an install that
+           already downloaded the old voice keeps those bytes where they are instead of leaking them. */
         this.dir = new File(a.getFilesDir(), "dii18");
         if (!dir.exists()) { dir.mkdirs(); }
         /* The engine is freed when this screen is destroyed. Without this the sherpa model, its threads
@@ -187,15 +245,41 @@ public class NativeTts {
                     doInit();
                 }
             } finally { ensuring = false; }
-        } }, "nabra-ensure").start();
+        } }, "tts-ensure").start();
     }
 
-    private boolean filesOk() {
+    private boolean piper() { return ENGINE_PIPER.equals(engine); }
+
+    private boolean filesOk() { return piper() ? piperFilesOk() : stOk(); }
+
+    private boolean piperFilesOk() {
         File m = new File(dir, MODEL);
         File t = new File(dir, TOKENS);
         return m.exists() && m.length() == MODEL_SIZE
             && t.isFile() && t.length() == TOKENS_SIZE
             && espOk();
+    }
+
+    /* Every file the Supertonic engine opens, at the length the package pinned. The completion marker
+       is written last, so a half-unpacked tree is never called ready. */
+    private boolean stOk() {
+        if (!new File(dir, ST_DIR + "/" + ST_MARKER).isFile()) { return false; }
+        for (int i = 0; i < ST_FILES.length; i++) {
+            File f = new File(dir, ST_DIR + "/" + ST_FILES[i]);
+            if (!f.isFile() || f.length() != ST_SIZES[i]) { return false; }
+        }
+        return true;
+    }
+
+    private String stInfo() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ST_FILES.length; i++) {
+            if (b.length() > 0) { b.append(','); }
+            File f = new File(dir, ST_DIR + "/" + ST_FILES[i]);
+            b.append(ST_FILES[i]).append(f.isFile() && f.length() == ST_SIZES[i] ? ":y" : ":NO");
+        }
+        b.append(",marker:").append(new File(dir, ST_DIR + "/" + ST_MARKER).isFile() ? "y" : "NO");
+        return b.toString();
     }
 
     /* The speech data is ready only when the completion marker is there AND every file the engine
@@ -272,13 +356,24 @@ public class NativeTts {
         }
     }
 
+    private String voicesJson() {
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < VOICE_NAMES.length; i++) {
+            if (i > 0) { b.append(','); }
+            b.append("{\"sid\":").append(i).append(",\"name\":\"").append(VOICE_NAMES[i]).append("\"}");
+        }
+        return b.append(']').toString();
+    }
+
     @JavascriptInterface public String status() {
         String abi = "";
         try { abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : ""; } catch (Throwable t) { abi = ""; }
         com.builder.htmlapp.engine.DeviceCapabilityPlanner.Snapshot device = deviceSnapshot();
         long freeMb = -1;
         try { freeMb = new StatFs(dir.getAbsolutePath()).getAvailableBytes() / (1024 * 1024); } catch (Throwable ignored) { }
-        return "{\"native\":true,\"have\":" + filesOk()
+        return "{\"native\":true,\"engine\":\"" + esc(engine) + "\""
+            + ",\"voice\":" + voice + ",\"voices\":" + voicesJson()
+            + ",\"have\":" + filesOk()
             + ",\"downloading\":" + downloading
             + ",\"dlDone\":" + dlDone + ",\"dlTotal\":" + dlTotal
             + ",\"loading\":" + loading + ",\"ready\":" + ready
@@ -290,34 +385,283 @@ public class NativeTts {
             + ",\"abi\":\"" + esc(abi) + "\""
             + ",\"msg\":\"" + esc(msg) + "\",\"err\":\"" + esc(err) + "\""
             + ",\"esp\":\"" + esc(espInfo()) + "\""
+            + ",\"pkg\":\"" + esc(stInfo()) + "\""
             + ",\"played\":" + played + ",\"vol\":" + vol(false) + ",\"volMax\":" + vol(true)
             + ",\"chunk\":\"" + esc(lastChunk) + "\",\"bench\":\"" + esc(bench) + "\"}";
     }
 
-    /* Download the model files (about 84 MB) in the background. */
+    /* Choose the engine. Switching frees the engine built for the other model, so the two never hold
+       the device's memory at once. Unknown names fall back to Supertonic. */
+    @JavascriptInterface public void setEngine(String name) {
+        String next = ENGINE_PIPER.equalsIgnoreCase(name == null ? "" : name) ? ENGINE_PIPER : ENGINE_ST;
+        synchronized (lock) {
+            if (next.equals(engine)) { return; }
+            release();
+            engine = next;
+            dlDone = 0;
+            dlTotal = piper() ? MODEL_SIZE : ST_PKG_SIZE;
+            msg = "engine " + next;
+        }
+    }
+
+    /* Which of the ten Supertonic voices. Out-of-range values are clamped, never passed to the engine:
+       a sid the model does not have is a crash, not an error message. */
+    @JavascriptInterface public void setVoice(int sid) {
+        if (sid < 0) { sid = 0; }
+        if (sid > ST_VOICES - 1) { sid = ST_VOICES - 1; }
+        voice = sid;
+    }
+
+    /* Download the model files in the background. */
     @JavascriptInterface public void download() {
         synchronized (lock) {
             if (downloading) { return; }
             downloading = true;
         }
         err = "";
-        new Thread(new Runnable() { public void run() { doDownload(); } }, "nabra-dl").start();
+        new Thread(new Runnable() { public void run() { doDownload(); } }, "tts-dl").start();
     }
 
     private void doDownload() {
+        try {
+            if (piper()) { piperDownload(); } else { stDownload(); }
+        } catch (Throwable t) {
+            err = "download: " + t;
+            msg = "download failed";
+        } finally {
+            downloading = false;
+        }
+    }
+
+    /* Supertonic: one 128.8 MB tarball, unpacked into a staging tree, every file checked, then moved
+       into place. Peak disk is the tarball plus the tree (about 271 MB) until the tarball is deleted. */
+    private void stDownload() throws Exception {
+        if (stOk()) { return; }
+        long unpacked = 0;
+        for (long s : ST_SIZES) { unpacked += s; }
+        long freeBytes = new StatFs(dir.getAbsolutePath()).getAvailableBytes();
+        long required = ST_PKG_SIZE + unpacked + 48L * 1024L * 1024L;
+        if (freeBytes < required) {
+            throw new Exception("المساحة غير كافية: أحتاج نحو " + (required / (1024 * 1024)) + " ميجا فارغة قبل تنزيل الأصوات");
+        }
+        dlTotal = ST_PKG_SIZE;
+        File pkg = new File(dir, ST_PKG);
+        if (!matches(pkg, ST_PKG_SIZE, ST_PKG_SHA256)) {
+            dlDone = 0;
+            msg = "downloading voices";
+            fetchUrl(ST_PKG_URL, pkg, ST_PKG_SIZE, ST_PKG_SHA256);
+        }
+        dlDone = ST_PKG_SIZE;
+        msg = "unpacking voices";
+        unpackPackage(pkg);
+        pkgVerified = true;
+        if (stOk()) {
+            pkg.delete();
+            msg = "files ready";
+        } else {
+            msg = "files incomplete";
+        }
+    }
+
+    /**
+     * Unpacks the pinned package into a staging directory, checks every file against its length and
+     * its sha256, writes the completion marker last, and only then moves the tree into place. A kill
+     * at any point leaves either the previous tree or nothing, never a half tree the app calls ready.
+     */
+    void unpackPackage(File pkg) throws Exception {
+        File staging = new File(dir, ST_STAGING);
+        delTree(staging);
+        if (!staging.mkdirs()) { throw new Exception("could not create the staging directory"); }
+        InputStream raw = new BufferedInputStream(new FileInputStream(pkg), 1 << 16);
+        try {
+            BZip2CompressorInputStream bz = new BZip2CompressorInputStream(raw);
+            try { untar(bz, staging); } finally { bz.close(); }
+        } finally { raw.close(); }
+        /* The archive carries the model inside a directory of its own today
+           (sherpa-onnx-supertonic-3-tts-int8-2026-05-11/). The tree is the directory that holds every
+           pinned file: one layout is checked, not guessed, and an unrecognised one installs nothing. */
+        File tree = packageRoot(staging, ST_FILES);
+        if (tree == null) {
+            delTree(staging);
+            throw new Exception("package layout not recognised: no directory holds all seven files");
+        }
+        for (int i = 0; i < ST_FILES.length; i++) {
+            File f = new File(tree, ST_FILES[i]);
+            if (!f.isFile() || f.length() != ST_SIZES[i]) {
+                delTree(staging);
+                throw new Exception("package incomplete: " + ST_FILES[i] + " is missing or the wrong length");
+            }
+            if (!sha256(f).equalsIgnoreCase(ST_SHA256[i])) {
+                delTree(staging);
+                throw new Exception("package file does not match its pin: " + ST_FILES[i]);
+            }
+        }
+        File marker = new File(tree, ST_MARKER);
+        OutputStream mo = new FileOutputStream(marker);
+        try { mo.write((ST_PKG_SHA256 + "\n").getBytes("UTF-8")); } finally { mo.close(); }
+        File live = new File(dir, ST_DIR);
+        delTree(live);
+        if (!tree.renameTo(live)) {
+            delTree(staging);
+            throw new Exception("could not move the checked voice files into place");
+        }
+        delTree(staging);
+    }
+
+    /** The directory under [staging] that holds every one of [names], or null. */
+    static File packageRoot(File staging, String[] names) {
+        if (holds(staging, names)) { return staging; }
+        File[] kids = staging.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                if (k.isDirectory() && holds(k, names)) { return k; }
+            }
+        }
+        return null;
+    }
+
+    private static boolean holds(File dir, String[] names) {
+        for (String n : names) {
+            if (!new File(dir, n).isFile()) { return false; }
+        }
+        return true;
+    }
+
+    /**
+     * Minimal tar reader. The package is a plain ustar archive: 512-byte headers, an octal size, the
+     * name in the first 100 bytes. PAX and GNU long-name records are honoured because they cost a few
+     * lines and a differently built tarball must not silently land files under truncated names.
+     */
+    static void untar(InputStream in, File root) throws Exception {
+        String rootPath = root.getCanonicalPath() + File.separator;
+        byte[] h = new byte[512];
+        byte[] buf = new byte[1 << 16];
+        String longName = null;
+        String paxName = null;
+        while (true) {
+            if (!readFully(in, h)) { return; }
+            if (allZero(h)) { return; }
+            char type = (char) (h[156] & 0xff);
+            long size = tarNumber(h, 124, 12);
+            String name = longName != null ? longName : (paxName != null ? paxName : tarName(h));
+            longName = null;
+            paxName = null;
+            if (type == 'x' || type == 'g') {
+                byte[] rec = new byte[(int) size];
+                if (!readFully(in, rec)) { throw new Exception("truncated pax header"); }
+                skipPadding(in, size);
+                paxName = paxPath(new String(rec, "UTF-8"));
+                continue;
+            }
+            if (type == 'L') {
+                byte[] rec = new byte[(int) size];
+                if (!readFully(in, rec)) { throw new Exception("truncated long name"); }
+                skipPadding(in, size);
+                int end = 0;
+                while (end < rec.length && rec[end] != 0) { end++; }
+                longName = new String(rec, 0, end, "UTF-8");
+                continue;
+            }
+            if (type == '5') { skipPadding(in, size); continue; }
+            if (type != '0' && type != 0) { skipPadding(in, size); continue; }
+            if (name == null || name.length() == 0) { throw new Exception("tar entry with no name"); }
+            /* Nothing may land outside the staging directory. */
+            File f = new File(root, name);
+            if (!f.getCanonicalPath().startsWith(rootPath)) { skipPadding(in, size); continue; }
+            f.getParentFile().mkdirs();
+            OutputStream o = new FileOutputStream(f);
+            try {
+                long left = size;
+                while (left > 0) {
+                    int n = in.read(buf, 0, (int) Math.min((long) buf.length, left));
+                    if (n <= 0) { throw new Exception("truncated tar entry: " + name); }
+                    o.write(buf, 0, n);
+                    left -= n;
+                }
+            } finally { o.close(); }
+            skipPadding(in, size);
+        }
+    }
+
+    private static boolean readFully(InputStream in, byte[] b) throws Exception {
+        int off = 0;
+        while (off < b.length) {
+            int n = in.read(b, off, b.length - off);
+            if (n < 0) {
+                if (off == 0) { return false; }
+                throw new Exception("truncated archive");
+            }
+            off += n;
+        }
+        return true;
+    }
+
+    private static boolean allZero(byte[] b) {
+        for (byte x : b) { if (x != 0) { return false; } }
+        return true;
+    }
+
+    private static void skipPadding(InputStream in, long size) throws Exception {
+        long pad = (512 - (size % 512)) % 512;
+        byte[] skip = new byte[(int) pad];
+        if (pad > 0 && !readFully(in, skip)) { throw new Exception("truncated archive padding"); }
+    }
+
+    private static long tarNumber(byte[] h, int off, int len) throws Exception {
+        long v = 0;
+        int i = off, end = off + len;
+        while (i < end && (h[i] == ' ' || h[i] == 0)) { i++; }
+        for (; i < end; i++) {
+            int c = h[i] & 0xff;
+            if (c == 0 || c == ' ') { break; }
+            if (c < '0' || c > '7') { throw new Exception("bad tar number"); }
+            v = (v << 3) + (c - '0');
+        }
+        return v;
+    }
+
+    private static String tarName(byte[] h) throws Exception {
+        int end = 0;
+        while (end < 100 && h[end] != 0) { end++; }
+        String name = new String(h, 0, end, "UTF-8");
+        int pend = 345;
+        while (pend < 500 && h[pend] != 0) { pend++; }
+        if (pend > 345) { name = new String(h, 345, pend - 345, "UTF-8") + "/" + name; }
+        return name;
+    }
+
+    /* A pax record is "<length> <key>=<value>\n" repeated. Only the path matters here. */
+    private static String paxPath(String rec) {
+        int i = 0;
+        while (i < rec.length()) {
+            int sp = rec.indexOf(' ', i);
+            if (sp < 0) { return null; }
+            int len;
+            try { len = Integer.parseInt(rec.substring(i, sp)); } catch (Exception e) { return null; }
+            if (len <= 0 || i + len > rec.length()) { return null; }
+            String kv = rec.substring(sp + 1, i + len - 1);
+            int eq = kv.indexOf('=');
+            if (eq > 0 && "path".equals(kv.substring(0, eq))) { return kv.substring(eq + 1); }
+            i += len;
+        }
+        return null;
+    }
+
+    private void piperDownload() {
         try {
             long freeBytes = new StatFs(dir.getAbsolutePath()).getAvailableBytes();
             long requiredBytes = MODEL_SIZE + 48L * 1024L * 1024L;
             if (freeBytes < requiredBytes) {
                 throw new Exception("المساحة غير كافية: أحتاج نحو 69 ميجا فارغة قبل تنزيل الصوت");
             }
+            dlTotal = MODEL_SIZE;
             msg = "unpacking speech data";
             unpackEspeak();
             fetch(TOKENS, TOKENS_SIZE, TOKENS_SHA256);
             dlDone = 0;
             msg = "downloading model";
             fetch(MODEL, MODEL_SIZE, MODEL_SHA256);
-            msg = filesOk() ? "files ready" : "files incomplete";
+            msg = piperFilesOk() ? "files ready" : "files incomplete";
         } catch (Throwable t) {
             err = "download: " + t;
             msg = "download failed";
@@ -382,25 +726,28 @@ public class NativeTts {
     }
 
     private void fetch(String name, long expect, String sha) throws Exception {
-        File out = new File(dir, name);
+        fetchUrl(BASE + name, new File(dir, name), expect, sha);
+    }
+
+    private void fetchUrl(String url, File out, long expect, String sha) throws Exception {
         if (matches(out, expect, sha)) {
             if (expect > 0) { dlDone = expect; }
             return;
         }
         /* A file of the wrong bytes is not a working model: it goes before the new one is asked for. */
-        if (out.exists() && !out.delete()) { throw new Exception("the old " + name + " could not be removed"); }
-        File tmp = new File(dir, name + ".tmp");
-        if (tmp.exists() && !tmp.delete()) { throw new Exception("a stale temporary file blocks " + name); }
-        HttpURLConnection c = (HttpURLConnection) new URL(BASE + name).openConnection();
+        if (out.exists() && !out.delete()) { throw new Exception("the old " + out.getName() + " could not be removed"); }
+        File tmp = new File(out.getAbsolutePath() + ".tmp");
+        if (tmp.exists() && !tmp.delete()) { throw new Exception("a stale temporary file blocks " + out.getName()); }
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
         try {
             int code = c.getResponseCode();
-            if (code != 200) { throw new Exception("http " + code + " for " + name); }
+            if (code != 200) { throw new Exception("http " + code + " for " + out.getName()); }
             long announced = c.getContentLengthLong();
             if (expect > 0 && announced > 0 && announced != expect) {
-                throw new Exception("the server announced " + announced + " bytes for " + name + ", expected " + expect);
+                throw new Exception("the server announced " + announced + " bytes for " + out.getName() + ", expected " + expect);
             }
             InputStream in = c.getInputStream();
             try {
@@ -419,43 +766,32 @@ public class NativeTts {
             loading = true;
         }
         err = "";
-        new Thread(new Runnable() { public void run() { doInit(); } }, "nabra-init").start();
+        new Thread(new Runnable() { public void run() { doInit(); } }, "tts-init").start();
     }
 
     private void doInit() {
         try {
             if (!filesOk()) { throw new Exception("model files missing"); }
-            /* Length is not identity. This is the last moment before the engine maps the file, so the
-               bytes are checked here too: a file replaced after install must not reach the engine. */
-            if (!matches(new File(dir, MODEL), MODEL_SIZE, MODEL_SHA256)) { throw new Exception("model sha256 mismatch"); }
-            if (!matches(new File(dir, TOKENS), TOKENS_SIZE, TOKENS_SHA256)) { throw new Exception("tokens sha256 mismatch"); }
             final int at = epoch;
             msg = "loading model";
             long t0 = System.currentTimeMillis();
             threads = com.builder.htmlapp.engine.DeviceCapabilityPlanner.ttsThreads(deviceSnapshot());
-            OfflineTtsVitsModelConfig k = OfflineTtsVitsModelConfig.builder()
-                .setModel(new File(dir, MODEL).getAbsolutePath())
-                .setTokens(new File(dir, "tokens.txt").getAbsolutePath())
-                .setDataDir(new File(dir, "espeak-ng-data").getAbsolutePath())
-                .build();
-            OfflineTtsModelConfig m = OfflineTtsModelConfig.builder()
-                .setVits(k).setNumThreads(threads).setDebug(false).setProvider("cpu").build();
-            OfflineTtsConfig cfg = OfflineTtsConfig.builder().setModel(m).build();
-            tts = new OfflineTts(cfg);
+            OfflineTts built = piper() ? buildPiper() : buildSupertonic();
             try {
-                GeneratedAudio ga = gen("\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627", 1.0f);
-                if (ga == null || ga.getSamples() == null || ga.getSamples().length == 0) { throw new Exception("engine made no audio (front end missing)"); }
+                GeneratedAudio ga = gen(built, "\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627", 1.0f);
+                if (ga == null || ga.getSamples() == null || ga.getSamples().length == 0) {
+                    throw new Exception("engine made no audio (front end missing)");
+                }
             } catch (Throwable te) {
-                try { tts.release(); } catch (Throwable t2) { }
-                tts = null;
+                try { built.release(); } catch (Throwable t2) { }
                 throw new Exception("selftest: " + te.getMessage());
             }
             if (at != epoch) {
                 /* Released while this load was running: do not publish it, free what it built. */
-                try { tts.release(); } catch (Throwable ignored) { }
-                tts = null;
+                try { built.release(); } catch (Throwable ignored) { }
                 throw new Exception("released while loading");
             }
+            tts = built;
             initMs = System.currentTimeMillis() - t0;
             ready = true;
             msg = "ready";
@@ -466,6 +802,49 @@ public class NativeTts {
         } finally {
             loading = false;
         }
+    }
+
+    /* Supertonic: seven files, one of which carries all ten voices. The sid picks the voice, so
+       switching voices costs nothing and never reloads the model. */
+    private OfflineTts buildSupertonic() throws Exception {
+        /* Length is not identity. The first init in this process hashes the whole package; after that
+           the marker and the sizes carry it, so reopening the screen does not re-read 141.9 MB. */
+        if (!pkgVerified) {
+            for (int i = 0; i < ST_FILES.length; i++) {
+                if (!matches(new File(dir, ST_DIR + "/" + ST_FILES[i]), ST_SIZES[i], ST_SHA256[i])) {
+                    throw new Exception("voice file does not match its pin: " + ST_FILES[i]);
+                }
+            }
+            pkgVerified = true;
+        }
+        OfflineTtsSupertonicModelConfig s = OfflineTtsSupertonicModelConfig.builder()
+            .setDurationPredictor(new File(dir, ST_DIR + "/" + ST_FILES[0]).getAbsolutePath())
+            .setTextEncoder(new File(dir, ST_DIR + "/" + ST_FILES[1]).getAbsolutePath())
+            .setVectorEstimator(new File(dir, ST_DIR + "/" + ST_FILES[2]).getAbsolutePath())
+            .setVocoder(new File(dir, ST_DIR + "/" + ST_FILES[3]).getAbsolutePath())
+            .setTtsJson(new File(dir, ST_DIR + "/" + ST_FILES[4]).getAbsolutePath())
+            .setUnicodeIndexer(new File(dir, ST_DIR + "/" + ST_FILES[5]).getAbsolutePath())
+            .setVoiceStyle(new File(dir, ST_DIR + "/" + ST_FILES[6]).getAbsolutePath())
+            .build();
+        OfflineTtsModelConfig m = OfflineTtsModelConfig.builder()
+            .setSupertonic(s).setNumThreads(threads).setDebug(false).setProvider("cpu").build();
+        return new OfflineTts(OfflineTtsConfig.builder().setModel(m).build());
+    }
+
+    /* Piper: the legacy voice. It still builds and loads, but sherpa-onnx 2.0.x no longer has the
+       espeak front end that turns Arabic text into its phonemes, so the selftest below refuses it with
+       "engine made no audio". That is the honest outcome, and it is why the UI does not offer it. */
+    private OfflineTts buildPiper() throws Exception {
+        if (!matches(new File(dir, MODEL), MODEL_SIZE, MODEL_SHA256)) { throw new Exception("model sha256 mismatch"); }
+        if (!matches(new File(dir, TOKENS), TOKENS_SIZE, TOKENS_SHA256)) { throw new Exception("tokens sha256 mismatch"); }
+        OfflineTtsVitsModelConfig k = OfflineTtsVitsModelConfig.builder()
+            .setModel(new File(dir, MODEL).getAbsolutePath())
+            .setTokens(new File(dir, "tokens.txt").getAbsolutePath())
+            .setDataDir(new File(dir, "espeak-ng-data").getAbsolutePath())
+            .build();
+        OfflineTtsModelConfig m = OfflineTtsModelConfig.builder()
+            .setVits(k).setNumThreads(threads).setDebug(false).setProvider("cpu").build();
+        return new OfflineTts(OfflineTtsConfig.builder().setModel(m).build());
     }
 
     @JavascriptInterface public void speak(final String text, final float speed) {
@@ -491,7 +870,7 @@ public class NativeTts {
             if (synth == null || synth.isShutdown()) {
                 synth = Executors.newSingleThreadExecutor(new ThreadFactory() {
                     public Thread newThread(Runnable r) {
-                        Thread t = new Thread(r, "nabra-synth");
+                        Thread t = new Thread(r, "tts-synth");
                         t.setDaemon(true);
                         return t;
                     }
@@ -512,7 +891,7 @@ public class NativeTts {
                     String r = "";
                     for (int i = 0; i < 2; i++) {
                         long t0 = System.currentTimeMillis();
-                        GeneratedAudio a = gen(s, 1.0f);
+                        GeneratedAudio a = gen(tts, s, 1.0f);
                         if (a == null || a.getSamples().length == 0) { throw new Exception("no audio"); }
                         long ms = System.currentTimeMillis() - t0;
                         long au = (long) (a.getSamples().length * 1000.0 / a.getSampleRate());
@@ -524,9 +903,11 @@ public class NativeTts {
         });
     }
 
-    /* sherpa-onnx 1.12.x has the espeak front end, so plain text works. Diacritized text sounds better. */
-    private GeneratedAudio gen(String text, float speed) {
-        return tts.generate(text, 0, speed);
+    private GeneratedAudio gen(String text, float speed) { return gen(tts, text, speed); }
+
+    /* The voice is the sid: Supertonic carries all ten styles in voice.bin, so this never reloads. */
+    private GeneratedAudio gen(OfflineTts e, String text, float speed) {
+        return e.generate(text, voice, speed);
     }
 
     private List<String> split(String text) {
@@ -588,7 +969,7 @@ public class NativeTts {
             } finally {
                 try { q.put(endMark); } catch (Throwable ignored) { }
             }
-        } }, "nabra-synth");
+        } }, "tts-producer");
         producer.setDaemon(true);
         producer.start();
         try {
@@ -715,10 +1096,19 @@ public class NativeTts {
         }
     }
 
+    /* Deletes the files of the engine in use and leaves the other engine's files alone, so a user who
+       deletes the big package does not also lose a voice they kept. */
     @JavascriptInterface public void deleteFiles() {
         release();
-        delTree(dir);
-        dir.mkdirs();
+        if (piper()) {
+            delTree(new File(dir, ESP_DIR));
+            new File(dir, MODEL).delete();
+            new File(dir, TOKENS).delete();
+        } else {
+            delTree(new File(dir, ST_DIR));
+            new File(dir, ST_PKG).delete();
+            pkgVerified = false;
+        }
         msg = "deleted";
         dlDone = 0;
     }

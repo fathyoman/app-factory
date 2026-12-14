@@ -1,0 +1,19 @@
+The seven Java files under `java/` are vendored, unmodified, from Apache Commons Compress 1.14:
+
+  org/apache/commons/compress/compressors/bzip2/BZip2CompressorInputStream.java
+  org/apache/commons/compress/compressors/bzip2/BZip2Constants.java
+  org/apache/commons/compress/compressors/bzip2/CRC.java
+  org/apache/commons/compress/compressors/bzip2/Rand.java
+  org/apache/commons/compress/compressors/CompressorInputStream.java
+  org/apache/commons/compress/utils/BitInputStream.java
+  org/apache/commons/compress/utils/CloseShieldFilterInputStream.java
+
+Source: https://repo1.maven.org/maven2/org/apache/commons/commons-compress/1.14/commons-compress-1.14-sources.jar
+
+Why: the Supertonic voice package is served as a .tar.bz2 and Android has no bzip2. Vendoring the
+decompressor as source keeps the app free of a 1 MB jar for one class, and these classes use only
+java.io (plus java.nio.ByteOrder, which is old enough for minSdk 24). The tar reader itself is in
+`native-tts/NativeTts.java` and is ours.
+
+Apache Commons Compress is licensed under the Apache License, Version 2.0. Each file keeps its
+original licence header. See LICENSE in this directory.

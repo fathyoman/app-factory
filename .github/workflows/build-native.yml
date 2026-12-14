@@ -56,16 +56,17 @@ jobs:
         run: |
           set -e
           mkdir -p app/src/main/jniLibs app/src/main/assets app/src/main/java/com/k2fsa/sherpa/onnx
-          curl -fL --retry 3 -o /tmp/sherpa-android.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.14/sherpa-onnx-v1.12.14-android.tar.bz2
+          curl -fL --retry 3 -o /tmp/sherpa-android.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-android.tar.bz2
           mkdir -p /tmp/sherpa-android && tar xjf /tmp/sherpa-android.tar.bz2 -C /tmp/sherpa-android
           SO=$(find /tmp/sherpa-android -type d -name arm64-v8a | head -1)
           echo "jni dir: $SO"; ls -la "$SO"
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp "$SO"/*.so app/src/main/jniLibs/arm64-v8a/
-          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          git clone --depth 1 --branch v2.0.4 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          cp -r native-tts/third_party/java/. app/src/main/java/
           curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
           tar xjf /tmp/nabra.tar.bz2 -C /tmp
           (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
@@ -78,34 +79,62 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
-      - name: Voice audio proof (desktop, Piper ar_JO SA_dii, sherpa-onnx==1.12.14, FATAL on empty audio)
+      - name: Voice audio proof (desktop, Supertonic 3 int8, ten voices, FATAL on empty audio)
         run: |
           set -e
-          pip install -q sherpa-onnx==1.12.14 numpy -f https://k2-fsa.github.io/sherpa/onnx/cpu.html 2>&1 | tail -2
+          pip install -q sherpa-onnx==2.0.4 numpy -f https://k2-fsa.github.io/sherpa/onnx/cpu.html 2>&1 | tail -2
+          PKG=/tmp/supertonic-3.tar.bz2
+          curl -fL --retry 3 -o "$PKG" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          SHA=$(sha256sum "$PKG" | cut -d' ' -f1); SZ=$(stat -c %s "$PKG")
+          PIN_SHA=$(sed -n 's/.*ST_PKG_SHA256 = "\([0-9a-f]*\)".*/\1/p' native-tts/NativeTts.java)
+          PIN_SZ=$(sed -n 's/.*ST_PKG_SIZE = \([0-9]*\)L.*/\1/p' native-tts/NativeTts.java)
+          echo "package: $SZ bytes, sha256 $SHA (pinned: $PIN_SZ / $PIN_SHA)"
+          if [ "$SHA" != "$PIN_SHA" ] || [ "$SZ" != "$PIN_SZ" ]; then
+            echo "FATAL: the package no longer matches the pins in NativeTts.java"; exit 1
+          fi
+          tar xjf "$PKG" -C /tmp
           D=/tmp/dii; mkdir -p $D
-          H=https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/main
+          H=https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/434bb26dbc9e3d66b8cabaaa41bf82495545f2d4
           curl -fL --retry 3 -o $D/ar_JO-SA_dii-high.onnx $H/ar_JO-SA_dii-high.onnx
           curl -fL --retry 3 -o $D/tokens.txt $H/tokens.txt
-          SZ=$(stat -c %s $D/ar_JO-SA_dii-high.onnx); echo "model bytes: $SZ"
-          if [ "$SZ" != "18566251" ]; then echo "model size differs from the one pinned in NativeTts.java"; exit 1; fi
           cp -r /tmp/nabra-82m-arabic-int8/espeak-ng-data $D/
           python3 - <<'PY'
           import sherpa_onnx, sys
           print('sherpa_onnx', sherpa_onnx.__version__)
-          d = '/tmp/dii'
-          texts = {'plain': '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647\u060c \u0623\u0647\u0644\u0627 \u0628\u064a\u0643 \u0641\u064a \u062a\u0637\u0628\u064a\u0642\u064a \u0627\u0644\u062c\u062f\u064a\u062f.',
-                   'tashkeel': '\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627 \u0628\u0650\u0643\u064e \u0641\u0650\u064a \u0646\u064e\u0628\u0652\u0631\u064e\u0629'}
-          v = sherpa_onnx.OfflineTtsVitsModelConfig(model=d + '/ar_JO-SA_dii-high.onnx', tokens=d + '/tokens.txt', data_dir=d + '/espeak-ng-data')
-          cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(vits=v, num_threads=2, provider='cpu'))
+          d = '/tmp/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/'
+          cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+              supertonic=sherpa_onnx.OfflineTtsSupertonicModelConfig(
+                  duration_predictor=d + 'duration_predictor.int8.onnx',
+                  text_encoder=d + 'text_encoder.int8.onnx',
+                  vector_estimator=d + 'vector_estimator.int8.onnx',
+                  vocoder=d + 'vocoder.int8.onnx',
+                  tts_json=d + 'tts.json',
+                  unicode_indexer=d + 'unicode_indexer.bin',
+                  voice_style=d + 'voice.bin'),
+              num_threads=1, provider='cpu'))
           tts = sherpa_onnx.OfflineTts(cfg)
+          print('speakers=%d sample_rate=%d' % (tts.num_speakers, tts.sample_rate))
+          if tts.num_speakers != 10: sys.exit('FATAL: the model does not carry ten voices')
+          text = '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647\u060c \u0623\u0647\u0644\u0627 \u0628\u064a\u0643 \u0641\u064a \u062a\u0637\u0628\u064a\u0642\u064a \u0627\u0644\u062c\u062f\u064a\u062f.'
           bad = 0
-          for n, t in texts.items():
-              a = tts.generate(t, sid=0, speed=1.0)
-              print('PROOF %s: samples=%d rate=%d seconds=%.2f' % (n, len(a.samples), a.sample_rate, len(a.samples) / max(1, a.sample_rate)))
-              if len(a.samples) < 4000 or a.sample_rate < 8000: bad += 1
-          if bad: sys.exit('VOICE PROOF FAILED: empty or too short audio')
-          print('VOICE PROOF OK: non-empty audio for plain+tashkeel')
+          for sid in range(10):
+              a = tts.generate(text, sid=sid, speed=1.0)
+              print('VOICE sid %d: samples=%d rate=%d seconds=%.2f' % (sid, len(a.samples), a.sample_rate, len(a.samples) / max(1, a.sample_rate)))
+              if len(a.samples) < 8000 or a.sample_rate < 8000: bad += 1
+          if bad: sys.exit('VOICE PROOF FAILED: %d of the ten voices produced empty or too short audio' % bad)
+          print('VOICE PROOF OK: all ten voices produced audio')
+          # The old Piper voice stays in the tree and is not offered. This prints what this engine does
+          # with it, so the reason lives in every build log instead of in somebody's memory.
+          try:
+              v = sherpa_onnx.OfflineTtsVitsModelConfig(model='/tmp/dii/ar_JO-SA_dii-high.onnx', tokens='/tmp/dii/tokens.txt', data_dir='/tmp/dii/espeak-ng-data')
+              pcfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(vits=v, num_threads=1, provider='cpu'))
+              pa = sherpa_onnx.OfflineTts(pcfg).generate(text, sid=0, speed=1.0)
+              print('PIPER on this engine: samples=%d (expected 0: the espeak front end was removed in 2.0.0)' % len(pa.samples))
+          except Exception as e:
+              print('PIPER on this engine: refused with %s' % e)
           PY
+      - name: Voice package extraction proof (the bzip2 and tar reader the app ships)
+        run: bash qa/native-tts-check/run.sh . /tmp/supertonic-3.tar.bz2
       - name: Prepare app icon
         env:
           CONTENT_DIR: ${{ github.event.inputs.content_dir || 'ai-agent' }}

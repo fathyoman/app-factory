@@ -20,22 +20,33 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 
 /**
  * Desktop checks for native-tts/NativeTts.java, run without a phone and without the sherpa runtime.
  *
- * What it can prove here: the hash gate, the promote-only-verified rule, the extraction gate, and that
- * synthesis never runs twice at once. What it cannot prove: real audio, real timing, real memory, real
- * device behaviour. Those stay unproven until the APK runs on the phone.
+ * What it can prove here: the hash gate, the promote-only-verified rule, the extraction gate, the
+ * voice table, that the chosen voice reaches the engine, and that synthesis never runs twice at once.
+ * What it cannot prove: real audio, real timing, real memory, real device behaviour. Those stay
+ * unproven until the APK runs on the phone.
+ *
+ * A small .tar.bz2 fixture is passed as the first argument so the tar reader is exercised on bytes
+ * it did not produce: nested entries, a ustar prefix name, and an entry that tries to climb out of
+ * the staging directory.
  */
 public class NativeTtsCheck {
 
     static int passed = 0;
     static int failed = 0;
     static final List<String> failures = new ArrayList<String>();
+    static String tarFixture = null;
 
     public static void main(String[] args) throws Exception {
-        pinsAreMeasured();
+        if (args.length > 0) { tarFixture = args[0]; }
+
+        piperPinsAreMeasured();
+        supertonicPinsAreMeasured();
+        voiceTableIsTheTenPresets();
         hashNeedsTheBytes();
         promoteOnlyVerified();
         streamThatDiesLeavesNothing();
@@ -49,6 +60,12 @@ public class NativeTtsCheck {
         unpackRefusesTruncatedZip();
         unpackRepairsPhontabOnly();
         unpackCleansStaleStaging();
+        supertonicFilesNeedTheMarkerAndTheSizes();
+        voiceChoiceReachesTheEngine();
+        packageVerificationRefusesOtherBytes();
+        tarReaderLandsInsideTheStagingDirectory();
+        tarReaderHonoursTheUstarPrefix();
+        packageRootFindsTheDirectoryThatHoldsEveryFile();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -76,7 +93,15 @@ public class NativeTtsCheck {
         return a;
     }
 
+    /** The default engine, which is Supertonic. */
     static NativeTts tts(File dir) { return new NativeTts(activity(dir), new WebView()); }
+
+    /** The legacy Piper engine, reachable through the bridge but not offered in the UI. */
+    static NativeTts piper(File dir) {
+        NativeTts n = new NativeTts(activity(dir), new WebView());
+        n.setEngine(NativeTts.ENGINE_PIPER);
+        return n;
+    }
 
     static Object priv(NativeTts n, String name) throws Exception {
         Method m = NativeTts.class.getDeclaredMethod(name);
@@ -103,6 +128,16 @@ public class NativeTtsCheck {
         return f.get(n);
     }
 
+    static Object staticField(String name) throws Exception {
+        Field f = NativeTts.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(null);
+    }
+
+    static String[] stFiles() throws Exception { return (String[]) staticField("ST_FILES"); }
+    static long[] stSizes() throws Exception { return (long[]) staticField("ST_SIZES"); }
+    static String[] stShas() throws Exception { return (String[]) staticField("ST_SHA256"); }
+
     static String hex(byte[] b) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         StringBuilder s = new StringBuilder();
@@ -114,6 +149,12 @@ public class NativeTtsCheck {
         f.getParentFile().mkdirs();
         FileOutputStream o = new FileOutputStream(f);
         try { o.write(b); } finally { o.close(); }
+    }
+
+    static void sparse(File f, long len) throws IOException {
+        f.getParentFile().mkdirs();
+        RandomAccessFile r = new RandomAccessFile(f, "rw");
+        try { r.setLength(len); } finally { r.close(); }
     }
 
     static byte[] bytes(int n, int v) {
@@ -142,42 +183,89 @@ public class NativeTtsCheck {
         return zip(e);
     }
 
-    /** The layout a finished install leaves behind: model at the pinned size, tokens at the pinned size,
-        and a complete espeak tree with its marker. */
+    /** The layout a finished Piper install leaves behind. */
     static File base(File dir) { return new File(dir, "dii18"); }
 
-    static void readyFixture(File dir) throws Exception {
+    static void piperFixture(File dir) throws Exception {
         File dir2 = base(dir);
         dir2.mkdirs();
-        File m = new File(dir2, "ar_JO-SA_dii-high.onnx");
-        RandomAccessFile r = new RandomAccessFile(m, "rw");
-        try { r.setLength(18566251L); } finally { r.close(); }
+        sparse(new File(dir2, "ar_JO-SA_dii-high.onnx"), 18566251L);
         write(new File(dir2, "tokens.txt"), bytes(970, 0x41));
         File esp = new File(dir2, "espeak-ng-data");
         for (String k : ESP_FILES) { write(new File(esp, k), ("data-" + k).getBytes("UTF-8")); }
         write(new File(esp, ".complete"), "test".getBytes("UTF-8"));
     }
 
+    /** The layout a finished Supertonic install leaves behind: seven files at their pinned lengths
+        plus the completion marker. The bytes are not the real model, so the hash gate refuses them;
+        the length and marker gates are what these tests are about. */
+    static void stFixture(File dir) throws Exception {
+        File tree = new File(base(dir), "st3");
+        tree.mkdirs();
+        String[] names = stFiles();
+        long[] sizes = stSizes();
+        for (int i = 0; i < names.length; i++) { sparse(new File(tree, names[i]), sizes[i]); }
+        write(new File(tree, ".complete"), "pkg\n".getBytes("UTF-8"));
+    }
+
     // ---------- Task 1: integrity ----------
 
-    static void pinsAreMeasured() {
+    static void piperPinsAreMeasured() {
         try {
-            Field rev = NativeTts.class.getDeclaredField("REVISION");
-            rev.setAccessible(true);
-            String revision = (String) rev.get(null);
-            Field base = NativeTts.class.getDeclaredField("BASE");
-            base.setAccessible(true);
-            String url = (String) base.get(null);
-            Field ms = NativeTts.class.getDeclaredField("MODEL_SIZE");
-            ms.setAccessible(true);
-            Field ts = NativeTts.class.getDeclaredField("TOKENS_SIZE");
-            ts.setAccessible(true);
+            String revision = (String) staticField("REVISION");
+            String url = (String) staticField("BASE");
+            long modelSize = ((Long) staticField("MODEL_SIZE")).longValue();
+            long tokensSize = ((Long) staticField("TOKENS_SIZE")).longValue();
             boolean pinned = revision.matches("[0-9a-f]{40}");
             boolean urlPinned = url.contains("/resolve/" + revision + "/") && !url.contains("/resolve/main/");
-            ok("pins: the download URL carries the commit, not a branch", pinned && urlPinned, url);
-            ok("pins: the model size is the measured 18566251", ((Long) ms.get(null)) == 18566251L, String.valueOf(ms.get(null)));
-            ok("pins: the tokens size is the measured 970", ((Long) ts.get(null)) == 970L, String.valueOf(ts.get(null)));
-        } catch (Throwable t) { ok("pins: readable", false, t.toString()); }
+            ok("piper pins: the download URL carries the commit, not a branch", pinned && urlPinned, url);
+            ok("piper pins: the model size is the measured 18566251", modelSize == 18566251L, String.valueOf(modelSize));
+            ok("piper pins: the tokens size is the measured 970", tokensSize == 970L, String.valueOf(tokensSize));
+        } catch (Throwable t) { ok("piper pins: readable", false, t.toString()); }
+    }
+
+    static void supertonicPinsAreMeasured() {
+        try {
+            String name = (String) staticField("ST_PKG");
+            String url = (String) staticField("ST_PKG_URL");
+            long size = ((Long) staticField("ST_PKG_SIZE")).longValue();
+            String sha = (String) staticField("ST_PKG_SHA256");
+            String[] names = stFiles();
+            long[] sizes = stSizes();
+            String[] shas = stShas();
+            ok("supertonic pins: the package is the one measured here", "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2".equals(name), name);
+            ok("supertonic pins: the URL is the pinned release asset, not a branch", url.endsWith("/tts-models/" + name) && url.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/"), url);
+            ok("supertonic pins: the package size is the measured 128774318", size == 128774318L, String.valueOf(size));
+            ok("supertonic pins: the package hash is a full sha256", sha != null && sha.matches("[0-9a-f]{64}"), String.valueOf(sha));
+            ok("supertonic pins: seven files, each with a size and a hash",
+                names.length == 7 && sizes.length == 7 && shas.length == 7, names.length + "/" + sizes.length + "/" + shas.length);
+            long sum = 0;
+            boolean hashed = true;
+            for (int i = 0; i < names.length; i++) {
+                sum += sizes[i];
+                if (shas[i] == null || !shas[i].matches("[0-9a-f]{64}")) { hashed = false; }
+            }
+            ok("supertonic pins: every file hash is a full sha256", hashed, "a hash is short");
+            ok("supertonic pins: the unpacked tree is the measured 145295768 bytes", sum == 145295768L, String.valueOf(sum));
+        } catch (Throwable t) { ok("supertonic pins: readable", false, t.toString()); }
+    }
+
+    static void voiceTableIsTheTenPresets() {
+        try {
+            String[] names = NativeTts.VOICE_NAMES;
+            int n = NativeTts.ST_VOICES;
+            String[] want = {"F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"};
+            boolean same = names.length == want.length;
+            for (int i = 0; same && i < want.length; i++) { same = want[i].equals(names[i]); }
+            ok("voices: ten names, F1-F5 then M1-M5 in sid order", same, java.util.Arrays.toString(names));
+            ok("voices: the count matches the table", n == 10, String.valueOf(n));
+            NativeTts t = tts(tempDir("voices"));
+            String status = t.status();
+            ok("voices: status lists all ten with their sids",
+                status.contains("\"voices\":[{\"sid\":0,\"name\":\"F1\"}") && status.contains("{\"sid\":9,\"name\":\"M5\"}"), status);
+            ok("voices: a fresh instance starts on the first voice", status.contains("\"voice\":0"), status);
+            ok("voices: the default engine is Supertonic", status.contains("\"engine\":\"st\""), status);
+        } catch (Throwable t) { ok("voices: readable", false, t.toString()); }
     }
 
     static void hashNeedsTheBytes() throws Exception {
@@ -238,18 +326,14 @@ public class NativeTtsCheck {
 
     static void filesOkNeedsPinnedTokens() throws Exception {
         File d = tempDir("files");
-        readyFixture(d);
-        NativeTts n = tts(d);
-        ok("files: a complete install is ready", Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+        piperFixture(d);
+        NativeTts n = piper(d);
+        ok("files: a complete Piper install is ready", Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
         write(new File(base(d), "tokens.txt"), bytes(900, 0x41));
         ok("files: tokens of the wrong length are not ready", !Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
     }
 
     // ---------- Task 3: extraction ----------
-
-
-
-
 
     // ---------- Task 2: serialized synthesis and release ----------
 
@@ -269,10 +353,6 @@ public class NativeTtsCheck {
         return false;
     }
 
-    // ---------- Task 2: serialized synthesis and release ----------
-
-
-
     static void synthesisNeverOverlaps() throws Exception {
         /* Two requests, the second made while the first is already inside the engine. Both must play,
            one after the other, and the engine must never see them together. */
@@ -290,8 +370,6 @@ public class NativeTtsCheck {
         ok("serial: the engine never saw two calls at once", OfflineTts.maxInside.get() == 1, "maxInside=" + OfflineTts.maxInside.get());
         ok("serial: never two audio tracks at once", AudioTrack.maxLive.get() <= 1, "maxLive=" + AudioTrack.maxLive.get());
     }
-
-
 
     static void releaseFreesAndAllowsReload() throws Exception {
         File d = tempDir("release");
@@ -391,8 +469,8 @@ public class NativeTtsCheck {
 
     static void filesOkNeedsTheEspeakMarker() throws Exception {
         File d = tempDir("esp");
-        readyFixture(d);
-        NativeTts n = tts(d);
+        piperFixture(d);
+        NativeTts n = piper(d);
         File marker = new File(base(d), "espeak-ng-data/.complete");
         File saved = new File(base(d), "marker.saved");
         marker.renameTo(saved);
@@ -449,5 +527,108 @@ public class NativeTtsCheck {
         callPriv(n, "unpackEspeak");
         ok("extract: a stale staging directory is replaced", !new File(base(d), ".esp-staging").exists(), "staging exists");
         ok("extract: the fresh tree is complete", Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+    }
+
+    // ---------- Task 4: the Supertonic package ----------
+
+    static void supertonicFilesNeedTheMarkerAndTheSizes() throws Exception {
+        File d = tempDir("stfiles");
+        stFixture(d);
+        NativeTts n = tts(d);
+        ok("package: a complete Supertonic tree is ready", Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+        ok("package: the status names all seven files", String.valueOf(priv(n, "stInfo")).contains("voice.bin:y"),
+            String.valueOf(priv(n, "stInfo")));
+
+        File marker = new File(base(d), "st3/.complete");
+        File saved = new File(base(d), "marker.saved");
+        marker.renameTo(saved);
+        ok("package: a tree without the completion marker is not ready", !Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+        saved.renameTo(marker);
+
+        String[] names = stFiles();
+        File victim = new File(base(d), "st3/" + names[4]);
+        long good = victim.length();
+        sparse(victim, good - 1);
+        ok("package: a file of the wrong length is not ready", !Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+        sparse(victim, good);
+        ok("package: the repaired tree is ready again", Boolean.TRUE.equals(priv(n, "filesOk")), "filesOk");
+    }
+
+    static void voiceChoiceReachesTheEngine() throws Exception {
+        File d = tempDir("voicepick");
+        NativeTts n = tts(d);
+        arm(n, 0);
+        n.setVoice(99);
+        ok("voice: an out-of-range sid is clamped, not passed on", ((Number) get(n, "voice")).intValue() == 9, String.valueOf(get(n, "voice")));
+        int before = OfflineTts.calls.get();
+        n.speak("اختبار الصوت.", 1.0f);
+        ok("voice: the chosen sid reaches generate()",
+            waitFor(() -> OfflineTts.calls.get() > before && OfflineTts.lastSid == 9, 5000), "lastSid=" + OfflineTts.lastSid);
+        n.setVoice(-4);
+        ok("voice: a negative sid is clamped to the first voice", ((Number) get(n, "voice")).intValue() == 0, String.valueOf(get(n, "voice")));
+        int calls = OfflineTts.calls.get();
+        n.speak("صوت تاني.", 1.0f);
+        ok("voice: the new sid reaches the next utterance",
+            waitFor(() -> OfflineTts.calls.get() > calls && OfflineTts.lastSid == 0, 5000), "lastSid=" + OfflineTts.lastSid);
+    }
+
+    static void packageVerificationRefusesOtherBytes() throws Exception {
+        /* The fixture has the right lengths and the wrong bytes. The engine must refuse to load it,
+           which is the whole point of pinning seven hashes instead of trusting the tarball name. */
+        File d = tempDir("stverify");
+        stFixture(d);
+        NativeTts n = tts(d);
+        callPriv(n, "doInit");
+        String err = String.valueOf(get(n, "err"));
+        ok("package: bytes that do not match the pins are refused", err.contains("does not match its pin"), err);
+        ok("package: nothing is published as ready", !Boolean.TRUE.equals(get(n, "ready")), "ready");
+    }
+
+    static void tarReaderLandsInsideTheStagingDirectory() throws Exception {
+        if (tarFixture == null) { ok("tar: fixture supplied", false, "no fixture argument"); return; }
+        File out = tempDir("untar");
+        InputStream in = new BZip2CompressorInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(tarFixture)));
+        try { NativeTts.untar(in, out); } finally { in.close(); }
+        ok("tar: a normal entry lands with its bytes", new File(out, "pkg/hello.txt").isFile()
+            && new File(out, "pkg/hello.txt").length() == 6, "hello.txt");
+        ok("tar: an entry that climbs out of the staging directory is dropped",
+            !new File(out.getParentFile(), "escape.txt").exists() && !new File(out, "../escape.txt").exists(), "escaped");
+    }
+
+    static void tarReaderHonoursTheUstarPrefix() throws Exception {
+        if (tarFixture == null) { ok("tar: fixture supplied", false, "no fixture argument"); return; }
+        File out = tempDir("untar2");
+        InputStream in = new BZip2CompressorInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(tarFixture)));
+        try { NativeTts.untar(in, out); } finally { in.close(); }
+        File dir = new File(out, "pkg/" + repeat("x", 80));
+        File f = new File(dir, "deep.txt");
+        ok("tar: a name split across the ustar prefix field is reassembled", f.isFile() && f.length() == 7, f.getPath());
+    }
+
+
+    static void packageRootFindsTheDirectoryThatHoldsEveryFile() throws Exception {
+        /* The real package keeps the seven files inside sherpa-onnx-supertonic-3-tts-int8-<date>/, so the
+           installer has to find that directory rather than assume the files land at the top. */
+        File d = tempDir("pkgroot");
+        File tree = new File(d, "sherpa-onnx-supertonic-3-tts-int8-2026-05-11");
+        tree.mkdirs();
+        String[] names = stFiles();
+        long[] sizes = stSizes();
+        for (int i = 0; i < names.length; i++) { sparse(new File(tree, names[i]), sizes[i]); }
+        write(new File(d, "README.md"), "junk".getBytes("UTF-8"));
+        File found = NativeTts.packageRoot(d, names);
+        ok("package: the tree is the directory that holds all seven files",
+            found != null && found.getName().equals("sherpa-onnx-supertonic-3-tts-int8-2026-05-11"), String.valueOf(found));
+        File empty = tempDir("pkgroot2");
+        ok("package: a directory without the files resolves to nothing", NativeTts.packageRoot(empty, names) == null, "not null");
+        File flat = tempDir("pkgroot3");
+        for (int i = 0; i < names.length; i++) { sparse(new File(flat, names[i]), sizes[i]); }
+        ok("package: files at the top level are found too", flat.equals(NativeTts.packageRoot(flat, names)), "flat");
+    }
+
+    static String repeat(String s, int n) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) { b.append(s); }
+        return b.toString();
     }
 }

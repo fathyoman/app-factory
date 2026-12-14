@@ -4,7 +4,7 @@
 
 ## الوضع
 - المشروع تطبيق WebView: الذكاء في `ai-agent/index.html`، الغلاف Java في `app/src/main/java/com/builder/htmlapp/`، ومحرك Kotlin في `.../engine/` (حلقة الوكيل، بوابة المخاطر، الذاكرة، ToolLoop، ActionLog).
-- الصوت: Piper (sherpa-onnx) من `native-tts/`.
+- الصوت: Supertonic 3 (sherpa-onnx 2.0.4) من `native-tts/`، عشرة أصوات. صوت Piper القديم موجود في نفس الملف ومش معروض، والسبب في `docs/native-voice.md`.
 - `ota/` = شِل التحديث الذاتي. `aura-pc/` = أدوات Aura للكمبيوتر (مش جزء من تطبيق Nova).
 - مستودع `nova` المنفصل بقي مكتبة جانبية للأفكار فقط. الدمج في المحرك اتعمل.
 - البناء والشحن: `docs/SHIPPING.md`.

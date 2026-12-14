@@ -525,7 +525,7 @@ function offSet(on,silent){
     try{
       var _n2=(window.NativeTts?nnSt():null),_haveNb=(typeof NB!=='undefined'&&NB&&NB.have);
       if((!_n2||!_n2.ready)&&!_haveNb){
-        addMsg('bot','الوضع بدون نت شغال، بس مفيش صوت بيتكلم من غير شبكة على الموبايل ده. من الإعدادات > الصوت دوس «نزّل» جنب «فصحى سريعة (نيتف)» — ١٩ ميجا مرة واحدة وبعدها الكلام شغال والتطبيق مقفول عن النت.');
+        addMsg('bot','الوضع بدون نت شغال، بس مفيش صوت بيتكلم من غير شبكة على الموبايل ده. من الإعدادات > الصوت دوس «نزّل» جنب «Supertonic 3 (نيتف)» — ١٢٩ ميجا مرة واحدة وبعدها الكلام شغال والتطبيق مقفول عن النت.');
       }
     }catch(e){}
   }
@@ -3555,7 +3555,7 @@ function speakReply(text){
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
   speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
-  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
+  if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='Supertonic 3 (نيتف)';engHold();
     /* The native path reports its own end through __onSpeakDone after the buffer drains, so the
        watchdog is cleared here and sized to the text, not left at a fixed 15 s. */
     clearTimeout(speakWatch);speakWatch=setTimeout(function(){addStep('الصوت النيتف ما خلصش في وقته: '+String(text||'').length+' حرف');},30000+String(text||'').length*120);
@@ -5353,7 +5353,7 @@ window.ktDbg=function(){return 'nb='+(NB.ready?'ok':(NB.have?'files':'none'))+(N
 function vsEl(tag,txt,css){var e=document.createElement(tag);if(txt){e.textContent=txt;}if(css){e.style.cssText=css;}return e;}
 async function nbScan(){try{var db=await nbDb();var ks=await new Promise(function(res,rej){var q=db.transaction('f').objectStore('f').getAllKeys();q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};});try{db.close();}catch(e){}NB.keys=ks;NB.have=NB_FILES.every(function(f){return ks.indexOf(f[0])>=0;});}catch(e){NB.scanErr=String(e&&e.message||e);}}
 function vsEngine(){
-  if(vpk()==='nn'&&window.NativeTts){return 'نبرة نيتف (Piper Dii)';}
+  if(vpk()==='nn'&&window.NativeTts){var _ne=nnSt();return 'Supertonic 3 (نيتف'+(typeof _ne.voice==='number'?('، '+(['F1','F2','F3','F4','F5','M1','M2','M3','M4','M5'][_ne.voice]||'')):'')+')';}
   if(ktEnabled()){return 'كيمتون المصري';}
   if(nbEn()){return 'بدون إنترنت (فصحى)';}
   var gk=gkey();
@@ -5415,7 +5415,7 @@ async function vsUpdate(){
   // البناء من الأول كل 1.5 ثانية هو اللي كان بيخلّي القسم يرقص تحت صباعه.
   var rows=[];
   rows.push(['الصوت بدون إنترنت (30 ميجا)',a[1],a[0],a[2]]);
-  if(window.NativeTts){var nns=nnSt();rows.push(['صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);}
+  if(window.NativeTts){var nns=nnSt();rows.push(['صوت Supertonic 3 (١٠ أصوات، ١٢٩ ميجا)',(nns.ready?('جاهز، الصوت '+(['F1','F2','F3','F4','F5','M1','M2','M3','M4','M5'][nns.voice]||'')):(nns.downloading?('بيتنزّل '+Math.round((nns.dlDone||0)/1048576)+' من '+Math.round((nns.dlTotal||0)/1048576)+' ميجا'):(nns.have?'اتنزّل':'مش منزّل'))),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);}
   rows.push(['Gemini العصبي',gk?'المفتاح موجود':'مفيش مفتاح',gk?'o':'g',gk?((GT.err?('آخر خطأ: '+GT.err):('الصوت: '+(localStorage.getItem('aiGeminiVoice')||'Achernar')))+(GT.ok?(' | اشتغل '+GT.ok+' مرة'):'')):'حط المفتاح من الإعدادات']);
   rows.push(['اللي هيتكلم دلوقتي',vsEngine(),'g','']);
   var sig=rows.map(function(r){return r.join('\u0001');}).join('\u0002');
@@ -5451,7 +5451,7 @@ async function voiceCheck(){
   if(NB.lastMs){P('سرعة بدون إنترنت: '+NB.lastMs+' مللي لجملة '+(NB.lastDur||0).toFixed(1)+' ث');}
   if(window.NativeTts){try{
     var ns=JSON.parse(NativeTts.status());
-    P('الصوت الاحتياطي (Piper Dii): '+(ns.have?'الملفات موجودة':'مش منزّل')+' | جاهز: '+ns.ready+' | المعالج: '+ns.abi+' ('+ns.cores+' أنوية، '+ns.threads+' ثريد)');
+    P('صوت Supertonic 3: '+(ns.have?'الملفات موجودة':'مش منزّل')+' | جاهز: '+ns.ready+' | الصوت: '+(ns.voice)+' من '+(ns.voices?ns.voices.length:0)+' | المحرك: '+ns.engine+' | المعالج: '+ns.abi+' ('+ns.cores+' أنوية، '+ns.threads+' ثريد)');
     if(ns.have&&!ns.ready){P('بجهّز الصوت الاحتياطي (بحد أقصى 90 ثانية)...');NativeTts.init();var tn=Date.now();while(Date.now()-tn<90000){await nnSleep(700);ns=JSON.parse(NativeTts.status());if(!ns.loading){break;}}P(ns.ready?'تجهيز الصوت الاحتياطي: خلص في '+ns.initMs+' مللي':'تجهيز الصوت الاحتياطي فشل: '+(ns.err||ns.msg));}
     if(ns.ready){NativeTts.runBench();var tb=Date.now(),bs='';while(Date.now()-tb<90000){await nnSleep(900);bs=JSON.parse(NativeTts.status()).bench;if(bs&&bs!=='running'){break;}}P('سرعة الصوت الاحتياطي (حقيقية على موبايلك): '+bs);}
     ns=JSON.parse(NativeTts.status());if(ns.err){P('خطأ الصوت الاحتياطي: '+ns.err);}
@@ -5575,13 +5575,13 @@ window.vlCur=vlCur;window.VL=VL;window.vlRender=vlRender;window.vlPick=vlPick;wi
 function nnSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function nnSt(){try{if(window.NativeTts){return JSON.parse(NativeTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
 var __vlList0=vlList;
-vlList=function(){var L=__vlList0();if(window.NativeTts){L.unshift({id:'nn',name:'فصحى سريعة (نيتف)',desc:'يعمل بلا إنترنت بعد تنزيل اختياري (~19 ميجا). مجاني للاستخدام الشخصي غير التجاري؛ CC BY-NC-SA 4.0.'});}return L;};
+vlList=function(){var L=__vlList0();if(window.NativeTts){L.unshift({id:'nn',name:'Supertonic 3 (نيتف، ١٠ أصوات)',desc:'يعمل بلا إنترنت بعد تنزيل اختياري (~129 ميجا). عشرة أصوات F1-F5 وM1-M5 تختار منهم تحت. رخصة الموديل OpenRAIL-M.'});}return L;};
 var __vlState0=vlState;
 vlState=function(id){if(id==='nn'){var s=nnSt();if(s.downloading||s.loading){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState0(id);};
 var __vlPick0=vlPick;
 vlPick=async function(id){
   if(id!=='nn'){try{if(window.NativeTts){NativeTts.stop();}}catch(e){}return __vlPick0(id);}
-  vlMsg('');var s=nnSt();
+  vlMsg('');try{NativeTts.setEngine('st');}catch(e){}var s=nnSt();
   try{
     if(!s.have){
       NativeTts.download();var t0=Date.now();
@@ -5612,6 +5612,42 @@ window.vlPick=vlPick;window.vlPreview=vlPreview;
 var __ss58=window.stopSpeech;
 window.stopSpeech=function(){window.__nnTok=(window.__nnTok||0)+1;try{if(window.NativeTts){NativeTts.stop();}}catch(e){}return __ss58&&__ss58.apply(this,arguments);};
 window.nnDelete=function(){try{NativeTts.deleteFiles();if(vpk()==='nn'){localStorage.removeItem('aiVoicePick');}vlRender(true);vsUpdate();}catch(e){}};
+/* ===== the ten Supertonic voices, as a real choice inside the app ===== */
+var NN_NAMES=['F1','F2','F3','F4','F5','M1','M2','M3','M4','M5'];
+var NNV={sig:''};
+function nnVoiceName(i){return NN_NAMES[i]||'';}
+function nnPickVoice(i){
+  try{NativeTts.setVoice(i);}catch(e){}
+  try{localStorage.setItem('aiNnVoice',String(i));}catch(e){}
+  NNV.sig='';try{vlRender(true);vsUpdate();}catch(e){}
+  try{nnSpeak('أهلا يا فتحي، ده صوت '+nnVoiceName(i)+'. عاجباك؟');}catch(e){}
+}
+function nnVoiceBar(){
+  var p=document.getElementById('vlPanel');if(!p||!window.NativeTts){return;}
+  var s=nnSt();
+  var sig=(s.engine||'')+'|'+s.voice+'|'+(s.ready?'1':'0');
+  if(sig===NNV.sig&&document.getElementById('nnVoices')){return;}
+  NNV.sig=sig;
+  var old=document.getElementById('nnVoices');if(old&&old.parentNode){old.parentNode.removeChild(old);}
+  var box=vsEl('div',null,'margin:6px 0 2px;padding:8px;border-radius:10px;border:1px dashed #334155;background:#0b1220');
+  box.id='nnVoices';
+  box.appendChild(vsEl('div','أصوات Supertonic العشرة'+(s.ready?'':' (نزّل الصوت الأول)'),'font-size:12px;font-weight:600;color:#cbd5e1;margin-bottom:6px'));
+  var wrap=vsEl('div',null,'display:flex;flex-wrap:wrap;gap:6px');
+  NN_NAMES.forEach(function(nm,i){
+    var on=(s.voice===i);
+    var b=vsEl('button',nm,'background:'+(on?'#34d399':'#1e293b')+';color:'+(on?'#052e1c':'#e2e8f0')+';border:0;border-radius:8px!important;padding:6px 10px!important;font-size:12px!important;margin:0!important');
+    b.onclick=function(){nnPickVoice(i);};
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
+  box.appendChild(vsEl('div','F1–F5 أصوات ستات، M1–M5 رجالة. الاختيار بيتحفظ وبيتطبّق على الرد الجاي من غير ما الموديل يتحمل تاني.','font-size:11px;color:#94a3b8;margin-top:6px'));
+  p.appendChild(box);
+}
+var __vlRender1=vlRender;
+vlRender=function(force){__vlRender1(force);try{nnVoiceBar();}catch(e){}};
+window.vlRender=vlRender;
+/* the saved voice comes back on every open, before the first reply is spoken */
+try{var _sv=parseInt(localStorage.getItem('aiNnVoice')||'0',10);if(!isNaN(_sv)){NativeTts.setVoice(_sv);}}catch(e){}
 
 setInterval(function(){var p=document.getElementById('vlPanel');if(p&&setOpen){vlRender(false);}},2000);
 
