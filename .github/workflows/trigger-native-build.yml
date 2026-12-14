@@ -1,0 +1,28 @@
+name: Trigger native build
+on:
+  push:
+    paths:
+      - .github/workflows/trigger-native-build.yml
+permissions:
+  actions: write
+  contents: read
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch build-native on this branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          echo "branch=$BRANCH repo=$REPO"
+          gh workflow run build-native.yml -R "$REPO" --ref "$BRANCH" \
+            -f app_name=Nova \
+            -f package_name=com.fathyoman.aiagent \
+            -f content_dir=ai-agent \
+            -f allow_other_package=false
+          sleep 10
+          gh run list -R "$REPO" --workflow build-native.yml --limit 3 \
+            --json databaseId,runNumber,status,headBranch,createdAt
