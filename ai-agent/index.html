@@ -906,7 +906,12 @@ async function brainProve(){
   var t0=Date.now();
   addMsg('bot','بسألها سؤال على الموبايل من غير نت…');
   var r={};
-  try{r=JSON.parse(b.ask('أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.')||'{}');}
+  /* Same rule as everywhere else, written out here because this function is extracted and run on
+     its own in the offline test, where a shared helper would not exist. */
+  try{
+    var _canJob=(typeof offlineJob==='function')&&(typeof NovaBrain!=='undefined')&&NovaBrain&&NovaBrain.jobStart&&NovaBrain.jobPoll;
+    r=(_canJob?await offlineJob('ask','أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',TEXTGEN_MS):JSON.parse(b.ask('أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.')||'{}'))||{};
+  }
   catch(e){addMsg('bot','الاختبار فشل: '+((e&&e.message)||e));return;}
   var ms=Date.now()-t0;
   if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');addMsg('bot','دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300));}
@@ -992,12 +997,26 @@ function booksAsked(t){
   for(i=0;i<toks.length;i++){if(toks[i]&&BOOKS_WORD.test(toks[i])){return true;}}
   return false;
 }
+/* Every brain question goes through here. The job path is what keeps the page alive: the old
+   blocking bridge held the JS thread for the whole wait - 75 seconds on his phone - and the reply
+   itself needed minutes, so the page looked dead and the answer was thrown away. The blocking call
+   stays only as the fallback for an old shell that has no jobStart. */
+async function nvBrainAsk(lsys,text,ms){
+  var b=brainB();
+  if(b&&b.jobStart&&b.jobPoll&&typeof offlineJob==='function'){
+    try{return await offlineJob('ask',lsys,text,ms||TEXTGEN_MS);}catch(e){return {ok:false,reason:String((e&&e.message)||e)};}
+  }
+  if(!b||!b.ask){return {ok:false,reason:'no bridge'};}
+  try{return JSON.parse(b.ask(lsys,text)||'{}');}catch(e){return {ok:false,reason:String((e&&e.message)||e)};}
+}
 async function localAnswer(lsys,text){
   var b=brainB();if(!b||!b.ask){return null;}
-  var r=null;try{r=JSON.parse(b.ask(lsys,text));}catch(e){return null;}
+  /* The blocking bridge froze the page for the whole wait: 75 seconds on his phone, while the reply
+     itself needed minutes. The job path returns at once and is polled, like every other brain call. */
+  var r=null;try{r=await nvBrainAsk(lsys,text,TEXTGEN_MS);}catch(e){return null;}
   if(!(r&&r.ok&&!r.unknown)){return r;}
   var m=String(r.text||'').match(/\{[\s\S]*\}/);
-  if(m){try{var o=JSON.parse(m[0]);if(o&&o.tool&&typeof runTool==='function'){var res=await runTool(o.tool,o.args||{});var r2=JSON.parse(b.ask(lsys,text+'\n\nنتيجة الأداة: '+String(JSON.stringify(res)).slice(0,900)+'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.'));if(r2&&r2.ok&&!r2.unknown){return r2;}return r;}}catch(e){}}
+  if(m){try{var o=JSON.parse(m[0]);if(o&&o.tool&&typeof runTool==='function'){var res=await runTool(o.tool,o.args||{});var r2=await nvBrainAsk(lsys,text+'\n\nنتيجة الأداة: '+String(JSON.stringify(res)).slice(0,900)+'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.',TEXTGEN_MS);if(r2&&r2.ok&&!r2.unknown){return r2;}return r;}}catch(e){}}
   return r;
 }
 async function updateStats(){
@@ -3427,6 +3446,49 @@ async function chatGemini(sys,msgs,key){
 }
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
 function gbadMark(m){GBAD[m]=Date.now();try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}
+/* The free Gemini API refuses a request whose prompt is over 16,000 characters (about 4,000 tokens),
+   and it counts the system text, the messages AND the tool definitions. The tool list alone is 21,693
+   characters, so every request was refused, the chain walked every model, and the reply never came.
+   This fits a request to a budget before it is sent: the tools lose their descriptions first, then
+   their parameters, then their names, then the oldest turns go, and the system text is trimmed last. */
+var NV_API_BUDGET=11500;
+function nvApiSchema(o){
+  if(Array.isArray(o)){return o.map(nvApiSchema);}
+  if(o&&typeof o==='object'){var r={};for(var k in o){if(k==='description'){continue;}r[k]=nvApiSchema(o[k]);}return r;}
+  return o;
+}
+/* As many declarations as fit in [limit] characters, in the order they are declared, with the
+   parameter schema kept (a tool without its parameters cannot be called) and the description cut. */
+function nvApiToolsFit(limit){
+  var decls=(TOOLS[0]&&TOOLS[0].function_declarations)||[];
+  var out=[];
+  for(var i=0;i<decls.length;i++){
+    var cand=out.concat([{name:decls[i].name,description:String(decls[i].description||'').slice(0,40),parameters:nvApiSchema(decls[i].parameters||{})}]);
+    if(JSON.stringify([{function_declarations:cand}]).length>limit){break;}
+    out=cand;
+  }
+  return out.length?[{function_declarations:out}]:null;
+}
+function nvFitApi(sys,msgs){
+  var text=String(sys||''), out=msgs.slice();
+  var sum=function(list){var n=0;for(var i=0;i<list.length;i++){n+=String(list[i].text||'').length;}return n;};
+  var limits=[5000,3000,1800,0];
+  for(var li=0;li<limits.length;li++){
+    var tools=limits[li]>0?nvApiToolsFit(limits[li]):null;
+    var tsize=tools?JSON.stringify(tools).length:0;
+    while(out.length>1&&text.length+tsize+sum(out)>NV_API_BUDGET){out.shift();}
+    var total=text.length+tsize+sum(out);
+    if(total>NV_API_BUDGET&&text.length>900){
+      text=text.slice(0,Math.max(900,text.length-(total-NV_API_BUDGET)));
+      total=text.length+tsize+sum(out);
+    }
+    if(total<=NV_API_BUDGET){
+      var n=tools&&tools[0]?tools[0].function_declarations.length:0;
+      return {sys:text,msgs:out,tools:tools,level:li,toolsSent:n,chars:total};
+    }
+  }
+  return {sys:text.slice(0,NV_API_BUDGET),msgs:out.slice(-1),tools:null,level:9,toolsSent:0,chars:Math.min(NV_API_BUDGET,text.length)};
+}
 async function chatGeminiInner(sys,msgs,key){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
@@ -3442,6 +3504,10 @@ async function chatGeminiInner(sys,msgs,key){
     else if(liveOn||(window.__nvQuick&&getMode()==='auto')){var li=GMODELS.findIndex(function(n){return /lite/.test(n)&&!/latest/.test(n);});if(li>=0){gmIdx=li;}}})();
   (function(){var k=modeIdx();if(k>=0){gmIdx=k;}})();
   (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<1800000;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
+  /* Fitted to the provider's character budget before anything is sent. */
+  var _fit=nvFitApi(sys,msgs);
+  if(_fit.level>0||_fit.msgs.length<msgs.length){addStep('✂️ برومبت مختصر للمزود المجاني ('+_fit.chars+' حرف، '+_fit.toolsSent+' أداة)');}
+  sys=_fit.sys;msgs=_fit.msgs;
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='';
   try{
@@ -3460,7 +3526,7 @@ async function chatGeminiInner(sys,msgs,key){
       try{
         var ac9=new AbortController();window.__nvTmo=setTimeout(function(){ac9.abort();},liveOn?6000:Math.min((window.__nvQuick?4000:(mi<2?4500:9000)),Math.max(1500,8000-(Date.now()-__t0))));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-          body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:TOOLS),generationConfig:nvGC(GMODELS[gmIdx])})
+          body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:(_fit.tools||undefined)),generationConfig:nvGC(GMODELS[gmIdx])})
         ,signal:ac9.signal});
       }catch(fe){clearTimeout(window.__nvTmo);
         if(spokeThisReply){return {ok:true,reply:reply};}
@@ -4590,7 +4656,14 @@ async function send(source){
       try{
         var _lr=null;
         if(NovaBrain.ready()){
-          var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"schedule_reminder","args":{"text":"...","minutes":10}} من غير أي كلام تاني. الأدوات: schedule_reminder, save_note, list_notes, open_app, notify, speak. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
+          /* The local brain reads every character as prompt tokens, and on this phone a token costs
+             ~240ms: a 2,300-token prompt is nine minutes before the first word. So the local prompt is
+             built small on purpose - capped pieces, one short tool line, and a hard ceiling - while the
+             online path keeps the full prompt it always had. */
+          var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالمصري، قصير ومباشر، من غير مقدمات.')+(profile?'\nعنه:\n'+String(profile).slice(0,240):'')+((mems&&mems.length)?'\nمن كلام قديم:\n'+mems.join('\n').slice(0,160):'')+((sufi&&sufi.block)?'\n'+String(sufi.block).slice(0,100):'')+'\nلو محتاج تنفيذ رد بـ{"tool":"الاسم","args":{...}} بس.'+((skillBlock)?'\n'+String(skillBlock).slice(0,120):'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"schedule_reminder","args":{"text":"...","minutes":10}} من غير أي كلام تاني. الأدوات: schedule_reminder, save_note, list_notes, open_app, notify, speak. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
+          /* Hard ceiling: 760 characters is about 380 tokens of Arabic in this model's tokenizer,
+             which leaves the answer room to arrive inside a minute at 4.2 tok/s. */
+          if(lsys.length>760){lsys=lsys.slice(0,760);}
           _lr=await localAnswer(lsys,text);
         }
         if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}
@@ -7794,8 +7867,7 @@ async function dgProbes(){
           DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:why,needs:'model',cites:0});
           continue;
         }
-        var raw=String(b.ask('أنت '+personaName()+'، مساعد على الموبايل.', e.q)||'');
-        var o={};try{o=JSON.parse(raw);}catch(x){o={};}
+        var o={};try{o=await nvBrainAsk('أنت '+personaName()+'، مساعد على الموبايل.', e.q, TEXTGEN_MS)||{};}catch(x){o={};}
         if(o&&o.harness){dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
           DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:0,needs:'engine',cites:0});
           continue;}
@@ -8186,10 +8258,10 @@ async function dgSelfTest(){
     if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: تحميل الموديل بياخد 63 ثانية في أول رد. دوس "جرّب الموديل" عشان يتقاس'};}
     var cold=false;try{var s0=JSON.parse(b.statusJson());cold=!s0.engineReady;}catch(e){}
     var t0=Date.now();
-    var raw='';
-    try{raw=String(b.ask('أنت '+personaName()+'، مساعد على الموبايل. جاوب بأقل كلام.', 'اكتب كلمة: تمام')||'');}
+    var o={};
+    try{o=await nvBrainAsk('أنت '+personaName()+'، مساعد على الموبايل. جاوب بأقل كلام.', 'اكتب كلمة: تمام', TEXTGEN_MS)||{};}
     catch(e){return {ok:false,why:'التحميل رمى: '+((e&&e.message)||e)};}
-    var o={};try{o=JSON.parse(raw);}catch(e){o={ok:false,reason:'رد مش JSON: '+raw.slice(0,140)};}
+    if(!o||typeof o!=='object'){o={ok:false,reason:'رد مش JSON: '+String(o).slice(0,140)};}
     /* A cold engine is unloaded again so opening the panel twice does not eat his memory. */
     if(cold&&b.unload){try{b.unload();}catch(e){}}
     return {ok:!!(o.ok&&o.text),why:JSON.stringify({ok:o.ok,text:String(o.text||'').slice(0,70),ms:o.ms||(Date.now()-t0),tier:o.tier,reason:o.reason||'',cold:cold,unknown:o.unknown})};
