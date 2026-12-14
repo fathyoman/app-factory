@@ -1,6 +1,6 @@
 # Shipping Nova builds from main
 
-CI builds are manual-dispatch only (workflow_dispatch). Nothing builds on push. The one exception is `CI unit tests` (`ci-test.yml`), which runs JUnit tests only, on pull requests, with no secrets and no artifacts.
+APK and web bundle builds are manual-dispatch only (workflow_dispatch). `CI unit tests` (`ci-test.yml`) runs on main pushes and pull requests, with no secrets and no artifacts.
 
 ## Ship a build
 
@@ -20,7 +20,7 @@ CI builds are manual-dispatch only (workflow_dispatch). Nothing builds on push. 
 - No APKs, models, or screenshots in git. Binaries ship only as Actions artifacts.
 - sherpa-onnx stays pinned to v1.12.14 (the Piper voice uses its plain-text path). v2.x has no Arabic front end.
 - Keep `extractNativeLibs=true` in the manifest: at minSdk 23 the default flips to false and stores .so uncompressed (APK grows ~42MB to ~111MB).
-- Keep the litertlm x86_64 jni excluded in packagingOptions (40.5MB raw .so, unused).
+- Keep the litertlm x86_64 jni excluded in packagingOptions (40.5MB raw .so, unused).\n- Piper Arabic voice files are downloaded only after the user chooses the voice. Model license: CC BY-NC-SA 4.0 (personal/non-commercial use; redistribution must include the license).
 
 ## If the smoke gate fails
 

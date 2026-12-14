@@ -54,5 +54,13 @@ The review used public project descriptions as design references, not as code de
 - GPS permission dialogs and UI confirmations require device-level validation; CI cannot prove the Android system prompt or background behavior on every vendor build.
 - Context sources beyond the current clock, explicit tool results, and granted one-shot location are not yet assembled into one signed/typed context object.
 - Durable-memory opt-in at initial creation and a unified export/delete screen are follow-up work. Existing explicit `/memory` commands, encrypted storage, and clear/delete controls remain available.
+### Offline voice and device scaling
+
+- The Arabic Piper voice is optional and is downloaded only when selected in the voice settings. It runs locally through the pinned sherpa-onnx runtime; no speech text or audio is sent to a voice service on this path. Users can delete the model from the same voice controls.
+- The selected model is free for personal, non-commercial use under CC BY-NC-SA 4.0. It is not cleared for commercial use; the license and attribution must accompany redistribution.
+- TTS samples available RAM, CPU cores, low-RAM status, and Android thermal status when the user starts/loads the voice. It selects 1–4 CPU threads and backs off during memory or thermal pressure. No continuous sensor or thermal polling runs.
+- Screen-driving specialist agents remain serialized because they share one UI and accessibility target. Device upgrades can increase local TTS capacity, but do not safely enable concurrent screen control. Every specialist still inherits the same action gate and confirmation policy.
+- Phone adaptation is best effort: Android vendors expose different memory and thermal behavior, and a device-level voice playback check remains necessary.
+
 - The current plan is an experience roadmap, not a claim that Nova is conscious or continuously aware.
 

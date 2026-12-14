@@ -1,4 +1,4 @@
-name: Build APK (native TTS trial)
+name: Build APK (optional Arabic offline voice)
 on:
   workflow_dispatch:
     inputs:

@@ -5554,7 +5554,7 @@ window.vlCur=vlCur;window.VL=VL;window.vlRender=vlRender;window.vlPick=vlPick;wi
 function nnSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function nnSt(){try{if(window.NativeTts){return JSON.parse(NativeTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
 var __vlList0=vlList;
-vlList=function(){var L=__vlList0();if(window.NativeTts){L.unshift({id:'nn',name:'فصحى سريعة (نيتف)',desc:'Piper Dii على الموبايل نفسه، 19 ميجا، من غير نت'});}return L;};
+vlList=function(){var L=__vlList0();if(window.NativeTts){L.unshift({id:'nn',name:'فصحى سريعة (نيتف)',desc:'يعمل بلا إنترنت بعد تنزيل اختياري (~19 ميجا). مجاني للاستخدام الشخصي غير التجاري؛ CC BY-NC-SA 4.0.'});}return L;};
 var __vlState0=vlState;
 vlState=function(id){if(id==='nn'){var s=nnSt();if(s.downloading||s.loading){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState0(id);};
 var __vlPick0=vlPick;

@@ -7,6 +7,9 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.Build;
+import android.os.StatFs;
+import android.app.ActivityManager;
+import android.os.PowerManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
@@ -135,6 +138,29 @@ public class NativeTts {
         } catch (Throwable t) { return -1; }
     }
 
+
+    /** Sample device limits only when the user chooses this local voice or asks for status. */
+    private com.builder.htmlapp.engine.DeviceCapabilityPlanner.Snapshot deviceSnapshot() {
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        int availableMb = 0, totalMb = 0;
+        boolean lowRam = false;
+        try {
+            ActivityManager am = (ActivityManager) act.getSystemService(Context.ACTIVITY_SERVICE);
+            am.getMemoryInfo(mi);
+            availableMb = (int) (mi.availMem / (1024 * 1024));
+            totalMb = (int) (mi.totalMem / (1024 * 1024));
+            lowRam = am.isLowRamDevice();
+        } catch (Throwable ignored) { }
+        int thermal = 0;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                thermal = ((PowerManager) act.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus();
+            }
+        } catch (Throwable ignored) { }
+        return new com.builder.htmlapp.engine.DeviceCapabilityPlanner.Snapshot(
+            Runtime.getRuntime().availableProcessors(), availableMb, totalMb, thermal, lowRam);
+    }
+
     /* One call does everything: download what is missing (with retries), then load the model.
        Safe to call many times. The page polls status() to show progress. */
     @JavascriptInterface public void ensure() {
@@ -249,6 +275,9 @@ public class NativeTts {
     @JavascriptInterface public String status() {
         String abi = "";
         try { abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : ""; } catch (Throwable t) { abi = ""; }
+        com.builder.htmlapp.engine.DeviceCapabilityPlanner.Snapshot device = deviceSnapshot();
+        long freeMb = -1;
+        try { freeMb = new StatFs(dir.getAbsolutePath()).getAvailableBytes() / (1024 * 1024); } catch (Throwable ignored) { }
         return "{\"native\":true,\"have\":" + filesOk()
             + ",\"downloading\":" + downloading
             + ",\"dlDone\":" + dlDone + ",\"dlTotal\":" + dlTotal
@@ -256,6 +285,8 @@ public class NativeTts {
             + ",\"speaking\":" + speaking
             + ",\"initMs\":" + initMs + ",\"synthMs\":" + lastSynthMs + ",\"audioMs\":" + lastAudioMs
             + ",\"threads\":" + threads + ",\"cores\":" + Runtime.getRuntime().availableProcessors()
+            + ",\"freeRamMb\":" + device.getAvailableRamMb() + ",\"totalRamMb\":" + device.getTotalRamMb()
+            + ",\"freeDiskMb\":" + freeMb + ",\"tier\":\"" + com.builder.htmlapp.engine.DeviceCapabilityPlanner.tier(device).name() + "\""
             + ",\"abi\":\"" + esc(abi) + "\""
             + ",\"msg\":\"" + esc(msg) + "\",\"err\":\"" + esc(err) + "\""
             + ",\"esp\":\"" + esc(espInfo()) + "\""
@@ -275,6 +306,11 @@ public class NativeTts {
 
     private void doDownload() {
         try {
+            long freeBytes = new StatFs(dir.getAbsolutePath()).getAvailableBytes();
+            long requiredBytes = MODEL_SIZE + 48L * 1024L * 1024L;
+            if (freeBytes < requiredBytes) {
+                throw new Exception("المساحة غير كافية: أحتاج نحو 69 ميجا فارغة قبل تنزيل الصوت");
+            }
             msg = "unpacking speech data";
             unpackEspeak();
             fetch(TOKENS, TOKENS_SIZE, TOKENS_SHA256);
@@ -396,8 +432,7 @@ public class NativeTts {
             final int at = epoch;
             msg = "loading model";
             long t0 = System.currentTimeMillis();
-            int n = Runtime.getRuntime().availableProcessors();
-            threads = n >= 6 ? 4 : (n >= 3 ? 3 : 2);
+            threads = com.builder.htmlapp.engine.DeviceCapabilityPlanner.ttsThreads(deviceSnapshot());
             OfflineTtsVitsModelConfig k = OfflineTtsVitsModelConfig.builder()
                 .setModel(new File(dir, MODEL).getAbsolutePath())
                 .setTokens(new File(dir, "tokens.txt").getAbsolutePath())
