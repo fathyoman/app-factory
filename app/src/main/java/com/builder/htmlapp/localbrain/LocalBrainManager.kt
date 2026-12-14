@@ -67,6 +67,9 @@ class LocalBrainManager(
 
     val isReady: Boolean get() = state == BrainState.READY
 
+    /** True while a reply is being produced. Read by the memory-pressure path before it lets go. */
+    val busy: Boolean get() = generating
+
     fun load(): LoadResult {
         synchronized(lock) {
             if (state == BrainState.READY && engine != null) return LoadResult.AlreadyLoaded()
@@ -147,7 +150,18 @@ class LocalBrainManager(
                refused prompt was the exception's name. */
             val msg = "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
                 " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
-            synchronized(lock) { failureCount++; lastError = msg; log.add(msg) }
+            synchronized(lock) {
+                failureCount++; lastError = msg; log.add(msg)
+                /* A reopen that failed leaves the native model closed while this manager still holds
+                   the object. Reset it here, or every later reply fails on an engine with no model
+                   behind it and the only cure is closing the app. */
+                val e2 = engine
+                if (e2 is GgufEngine && !e2.isOpen) {
+                    closeQuietly(engine)
+                    engine = null
+                    state = BrainState.NOT_LOADED
+                }
+            }
             return GenResult.Failed(msg, FailureKind.ENGINE)
         } finally {
             generating = false
