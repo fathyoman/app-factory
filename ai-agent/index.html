@@ -5327,7 +5327,7 @@ window.nbSpeak=function(text){
 };
 window.nbEnabled=function(){return nbEn();};
 window.KT=KT;
-window.ktDbg=function(){return 'nb='+(NB.ready?'ok':(NB.have?'files':'none'))+(NB.err?' nberr='+NB.err.slice(0,50):'')+(NB.lastMs?' nbms='+NB.lastMs:'')+(NB.failed?' nbfail':'')+((window.GT&&GT.fmt)?' gt='+GT.fmt+(GT.mime?' '+GT.mime:''):'');};
+window.ktDbg=function(){return 'nb='+(NB.ready?'ok':(NB.have?'files':'none'))+(NB.err?' nberr='+NB.err.slice(0,50):'')+(NB.lastMs?' nbms='+NB.lastMs:'')+(NB.failed?' nbfail':'')+((window.GT&&GT.fmt)?' gt='+GT.fmt+(GT.mime?' '+GT.mime:''):'')+' gtRate='+(window.GT?(GT.sr||0):0)+' gtParts='+(window.GT?(GT.parts||0):0);};
 /* ===== v51 voice status + checks ===== */
 function vsEl(tag,txt,css){var e=document.createElement(tag);if(txt){e.textContent=txt;}if(css){e.style.cssText=css;}return e;}
 async function nbScan(){try{var db=await nbDb();var ks=await new Promise(function(res,rej){var q=db.transaction('f').objectStore('f').getAllKeys();q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};});try{db.close();}catch(e){}NB.keys=ks;NB.have=NB_FILES.every(function(f){return ks.indexOf(f[0])>=0;});}catch(e){NB.scanErr=String(e&&e.message||e);}}
@@ -5616,19 +5616,41 @@ function gtPcmOne(b64){
   f.hdr=off?44:0;
   return f;
 }
+/* One rate for the whole answer, and every part brought to it: Gemini returns the audio in
+   several parts and they do not all arrive at the same rate. Taking the first part's rate and
+   gluing the rest on unchanged played the later parts at the wrong speed - a part recorded at
+   24k inside a 48k answer ran twice as fast and ended on a clipped high note. */
+function gtResample(f,to){
+  var from=f.sr||to;
+  if(!from||from===to){return f;}
+  var n=Math.max(1,Math.round(f.length*to/from));
+  var out=new Float32Array(n);
+  for(var i=0;i<n;i++){
+    var x=i*from/to,i0=Math.floor(x),t=x-i0;
+    var a=f[i0]||0,b=(f[i0+1]!==undefined)?f[i0+1]:a;
+    out[i]=a+(b-a)*t;
+  }
+  out.sr=to;
+  return out;
+}
 function gtPcmAll(list){
-  var parts=0,sr=24000,chunks=[],total=0;
+  var parts=0,sr=0,chunks=[],total=0,rates=[];
   for(var i=0;i<(list||[]).length;i++){
     var f=gtPcmOne(list[i]);
     if(!f||!f.length){continue;}
-    if(!chunks.length){sr=f.sr||24000;}
+    var r=f.sr||24000;
+    rates.push(r);
+    if(!sr){sr=r;}
+    if(r!==sr){f=gtResample(f,sr);}
     chunks.push(f);total+=f.length;parts++;
   }
   if(!chunks.length){return null;}
   var g=new Float32Array(total),off=0;
   for(var j=0;j<chunks.length;j++){g.set(chunks[j],off);off+=chunks[j].length;}
   g.sr=sr;
-  GT.fmt='wav '+sr+'Hz '+(total/sr).toFixed(1)+'s parts='+parts;
+  GT.parts=parts;GT.sr=sr;
+  var uniq=[];for(var q=0;q<rates.length;q++){if(uniq.indexOf(rates[q])<0){uniq.push(rates[q]);}}
+  GT.fmt='wav '+sr+'Hz '+(total/sr).toFixed(1)+'s parts='+parts+(uniq.length>1?(' rates='+rates.join(',')):'');
   return g;
 }
 function gtPcm(b64){return gtPcmAll([b64]);}
