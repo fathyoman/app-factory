@@ -150,7 +150,15 @@ object GgufBrain {
                     /* The phone's memory is read at the moment the engine is used, not once at start:
                        the context ceiling is computed from it, because growing the context on a phone
                        eats the same RAM the model sits in. */
-                    GgufEngine(pin, stillWanted = { epoch == at }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
+                    /* The thread count comes from the plan, not from the core count alone: the plan
+                       is where heat, free RAM and the tier have already been weighed, so a hot phone
+                       opens the model with fewer threads instead of the same number it had cold. */
+                    val threads = try {
+                        DeviceProbe.planNow(app).threads
+                    } catch (_: Throwable) {
+                        GgufEngine.defaultThreads()
+                    }
+                    GgufEngine(pin, threads = threads, stillWanted = { epoch == at }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
                 },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
@@ -163,6 +171,16 @@ object GgufBrain {
             managerTier = pin.tier
             return fresh
         }
+    }
+
+    /**
+     * Lets go of the model when the phone is short of memory, and only when nothing is using it:
+     * closing an engine mid-decode is a crash, not a saving. The next question loads it again.
+     */
+    fun unloadIfIdle() {
+        val m = manager ?: return
+        if (m.busy) return
+        unload()
     }
 
     fun unload() {
