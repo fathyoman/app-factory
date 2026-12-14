@@ -3155,6 +3155,9 @@ public class MainActivity extends Activity {
         // الذاكرة قلت: نسيب اتصال فهرس الكتب، والبحث الجاي بيفتحه تاني لوحده.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             try { com.builder.htmlapp.sufi.SufiStore.closeIdle(); } catch (Throwable ignored) {}
+            /* The weights are file-backed, but the context is not: when the system says it is short of
+               memory, the engine is let go - never mid-reply - instead of waiting to be killed. */
+            try { com.builder.htmlapp.localbrain.GgufBrain.INSTANCE.unloadIfIdle(); } catch (Throwable ignored) {}
         }
     }
     @Override protected void onDestroy() {
@@ -3174,4 +3177,4 @@ public class MainActivity extends Activity {
             return isTrustedCaller() && NovaAliveService.isOn(MainActivity.this);
         }
     }
-}
+                                              }
