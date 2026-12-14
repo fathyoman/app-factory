@@ -420,11 +420,7 @@ public class MainActivity extends Activity {
         // lands on Access, which refuses anything outside AccessPolicy before it reaches the shell,
         // and writes what it did to the audit log.
         w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
-        w.addJavascriptInterface(new Object() {
-            @JavascriptInterface public boolean novaAliveEnabled() {
-                return isTrustedCaller() && NovaAliveService.isOn(MainActivity.this);
-            }
-        }, "NovaLifecycleNative");
+        w.addJavascriptInterface(new LifecycleBridge(), "NovaLifecycleNative");
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         w.addJavascriptInterface(new Object() {
@@ -1498,13 +1494,26 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
             }
-            /** مواقيت الصلاة في الخلفية: الإحداثيات من الصفحة، والباقي أصلي عشان تعيش والتطبيق مقفول. */
+            /** تشغيل الأذان على إحداثيات، من غير حفظها: الحفظ قرار لوحده (schedulePrayerAt). */
             @JavascriptInterface public void schedulePrayer(String lat, String lon) {
                 if (!isTrustedCaller()) { return; }
                 double la = 30.79, lo = 31.0;
                 try { la = Double.parseDouble(lat); } catch (Throwable ignored) {}
                 try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {}
-                try { schedulePrayerAlarms(MainActivity.this, la, lo); } catch (Throwable ignored) {}
+                try { armPrayer(MainActivity.this, la, lo, false); } catch (Throwable ignored) {}
+            }
+            /** نفس التشغيل، مع قرار صريح إن الموقع يتحفظ للأذان بغرضه المعلن. */
+            @JavascriptInterface public void schedulePrayerAt(String lat, String lon, boolean remember) {
+                if (!isTrustedCaller()) { return; }
+                double la = 30.79, lo = 31.0;
+                boolean have = true;
+                try { la = Double.parseDouble(lat); lo = Double.parseDouble(lon); } catch (Throwable ignored) { have = false; }
+                try { armPrayer(MainActivity.this, la, lo, remember && have); } catch (Throwable ignored) {}
+            }
+            /** إعادة تجديل من الحالة المحفوظة بموافقتها، من غير قراءة موقع جديدة. */
+            @JavascriptInterface public void rearmPrayer() {
+                if (!isTrustedCaller()) { return; }
+                try { rearmPrayerFromState(MainActivity.this); } catch (Throwable ignored) {}
             }
             @JavascriptInterface public void cancelPrayer() {
                 if (!isTrustedCaller()) { return; }
@@ -1513,18 +1522,26 @@ public class MainActivity extends Activity {
             /**
              * Today's timings from the same source the alarms are armed from (aladhan, method 5 —
              * the Egyptian General Authority), so a question and an alarm can never disagree.
-             * Coordinates come from the page when it has them, otherwise from the saved ones.
+             *
+             * Coordinates come from the page when it has them. Otherwise from the saved prayer
+             * location, and only when the owner separately agreed to keep one. Without that
+             * agreement there is no falling back to coordinates saved earlier: the declared default
+             * is used, and the answer says so instead of implying the phone's location.
              */
             @JavascriptInterface public String prayerTimes(final String lat, final String lon) {
                 if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
                 try {
                     android.content.SharedPreferences p = getSharedPreferences("nova", 0);
                     double la = 30.79, lo = 31.0;
-                    try { la = Double.parseDouble(lat); } catch (Throwable ignored) {
-                        try { la = Double.parseDouble(p.getString("pray_lat", "30.79")); } catch (Throwable ignored2) { }
-                    }
-                    try { lo = Double.parseDouble(lon); } catch (Throwable ignored) {
-                        try { lo = Double.parseDouble(p.getString("pray_lon", "31.0")); } catch (Throwable ignored2) { }
+                    String where = "default";
+                    boolean haveLa = false, haveLo = false;
+                    try { la = Double.parseDouble(lat); haveLa = true; } catch (Throwable ignored) { }
+                    try { lo = Double.parseDouble(lon); haveLo = true; } catch (Throwable ignored) { }
+                    if (haveLa && haveLo) {
+                        where = "page";
+                    } else {
+                        double[] saved = savedPrayerLocation(MainActivity.this);
+                        if (saved != null) { la = saved[0]; lo = saved[1]; where = "saved"; }
                     }
                     java.util.Calendar day = java.util.Calendar.getInstance();
                     String ds = String.format(java.util.Locale.US, "%02d-%02d-%04d",
@@ -1549,6 +1566,8 @@ public class MainActivity extends Activity {
                     o.put("on", p.getBoolean("pray", false));
                     o.put("lat", la);
                     o.put("lon", lo);
+                    o.put("location", where);
+                    o.put("saved", "saved".equals(where));
                     o.put("method", 5);
                     o.put("times", times);
                     return o.toString();
@@ -2245,10 +2264,60 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { return "na"; }
     }
 
+    /** التجديل القديم: بيشغّل الأذان من غير ما يحفظ موقع. الحفظ بقى قرار لوحده. */
     public static void schedulePrayerAlarms(final android.content.Context c, final double lat, final double lon) {
+        schedulePrayerAlarms(c, lat, lon, false);
+    }
+
+    /**
+     * الإحداثيات المحفوظة للأذان، أو null لو المستخدم ما وافقش على حفظها. كل قراءة لموقع محفوظ
+     * بتمر من هنا، عشان ما يبقاش فيه رجوع لإحداثيات قديمة من غير موافقة.
+     */
+    public static double[] savedPrayerLocation(android.content.Context c) {
+        try {
+            android.content.SharedPreferences p = c.getSharedPreferences("nova", 0);
+            if (!p.getBoolean("pray_loc_saved", false)) { return null; }
+            return new double[]{Double.parseDouble(p.getString("pray_lat", "30.79")),
+                    Double.parseDouble(p.getString("pray_lon", "31.0"))};
+        } catch (Throwable t) { return null; }
+    }
+
+    /** مسح الموقع المحفوظ للأذان: بيتنادى لما المستخدم يرفض الحفظ. */
+    public static void forgetPrayerLocation(android.content.Context c) {
+        try {
+            c.getSharedPreferences("nova", 0).edit().remove("pray_lat").remove("pray_lon")
+                    .putBoolean("pray_loc_saved", false).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    /** تشغيل الأذان: بيدّي الإحداثيات للمنبهات، وبيحفظها بس لما remember. */
+    public static void armPrayer(android.content.Context c, double lat, double lon, boolean remember) {
+        if (remember) {
+            schedulePrayerAlarms(c, lat, lon, true);
+        } else {
+            forgetPrayerLocation(c);
+            schedulePrayerAlarms(c, lat, lon, false);
+        }
+    }
+
+    /** إعادة تجديل بعد إعادة تشغيل أو بعد أذان ضرب: من الحالة المحفوظة بموافقتها. */
+    public static void rearmPrayerFromState(android.content.Context c) {
+        try {
+            if (!c.getSharedPreferences("nova", 0).getBoolean("pray", false)) { return; }
+        } catch (Throwable t) { return; }
+        double[] saved = savedPrayerLocation(c);
+        if (saved != null) { schedulePrayerAlarms(c, saved[0], saved[1], true); }
+        else { schedulePrayerAlarms(c, 30.79, 31.0, false); }
+    }
+
+    public static void schedulePrayerAlarms(final android.content.Context c, final double lat, final double lon, final boolean remember) {
         final android.content.Context app = c.getApplicationContext();
-        app.getSharedPreferences("nova", 0).edit().putBoolean("pray", true)
-                .putString("pray_lat", String.valueOf(lat)).putString("pray_lon", String.valueOf(lon)).apply();
+        android.content.SharedPreferences.Editor ed = app.getSharedPreferences("nova", 0).edit().putBoolean("pray", true);
+        if (remember) {
+            ed.putString("pray_lat", String.valueOf(lat)).putString("pray_lon", String.valueOf(lon))
+                    .putBoolean("pray_loc_saved", true);
+        }
+        ed.apply();
         new Thread(new Runnable() { public void run() {
             try {
                 String[] en = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
@@ -3094,4 +3163,15 @@ public class MainActivity extends Activity {
         if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
         super.onDestroy();
     }
-                }
+    /**
+     * جسر دورة الحياة: هل خدمة نوفا في الخلفية شغالة؟
+     *
+     * اسم مش كائن مجهول عن قصد: خطوة حقن الصوت الأصلي في build-native.yml بتشترط إن فيه كائن مجهول
+     * واحد بس في الملف ده (القاعدة في تعليق السطر 328)، ووجود كائن تاني كان بيفشّل بناء الـAPK.
+     */
+    private final class LifecycleBridge {
+        @JavascriptInterface public boolean novaAliveEnabled() {
+            return isTrustedCaller() && NovaAliveService.isOn(MainActivity.this);
+        }
+    }
+}

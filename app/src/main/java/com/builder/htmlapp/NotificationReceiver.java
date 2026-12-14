@@ -47,13 +47,7 @@ public class NotificationReceiver extends BroadcastReceiver {
         // الأذان: كل مرة بيضرب بيعيد ضرب اللي بعده (بكرة كمان)، فمش محتاج يفتح التطبيق.
         if ("prayer".equals(kind)) {
             try {
-                android.content.SharedPreferences p4 = c.getSharedPreferences("nova", 0);
-                if (p4.getBoolean("pray", false)) {
-                    double la = 30.79, lo = 31.0;
-                    try { la = Double.parseDouble(p4.getString("pray_lat", "30.79")); } catch (Throwable ignored) {}
-                    try { lo = Double.parseDouble(p4.getString("pray_lon", "31.0")); } catch (Throwable ignored) {}
-                    MainActivity.schedulePrayerAlarms(c, la, lo);
-                }
+                MainActivity.rearmPrayerFromState(c);
             } catch (Throwable ignored) {}
         }
         /* A plain reminder (no kind) ringing: record the second fact, and tell the contract. */

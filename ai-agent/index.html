@@ -2041,12 +2041,27 @@ function nvPrayFmt(times){
   for(var i=0;i<NV_PRAY.length;i++){var v=String((times||{})[NV_PRAY[i][0]]||'');if(v){out.push(NV_PRAY[i][0]+' '+v);}}
   return out.join(' · ');
 }
+/* موقع الأذان سؤال منفصل تمامًا عن سؤال الطقس: الطقس بياخد الموقع لحظيًا لكل طلب، والأذان
+   محتاج موقع محفوظ بغرضه المعلن عشان يضرب كل يوم والتطبيق مقفول. الموافقة على الحفظ هي اللي
+   بتخلي الموقع يفضل؛ الرفض معناه إن المنبهات بتمشي على الموقع الافتراضي المعلن (طنطا) والرد بيقول
+   كده، مش إننا نرجع لإحداثيات اتسجلت قبل كده. */
+async function nvPrayAskLocation(){
+  var keep=false;
+  try{keep=(typeof window.confirm==='function')&&window.confirm('أذان الصلاة محتاج موقع ثابت محفوظ على الموبايل عشان يضرب كل يوم وانت مش فاتح التطبيق. أحفظ موقعك الحالي للأذان بس؟ (الطقس بيسألك لوحده كل مرة)');}catch(e){keep=false;}
+  if(!keep){return null;}
+  try{return await getPos('AlAdhan','حساب مواقيت الصلاة');}catch(e){return null;}
+}
+async function nvAdhanNative(la,lo){
+  try{
+    if(!(window.Android&&Android.prayerTimes)){return null;}
+    var r=JSON.parse(String(Android.prayerTimes(la!=null?String(la):'',lo!=null?String(lo):'')||''));
+    return (r&&r.ok)?r:null;
+  }catch(e){return null;}
+}
 async function nvAdhanTimes(pos){
   var la=pos?pos.lat:null,lo=pos?pos.lon:null;
-  if(window.Android&&Android.prayerTimes){
-    var r={};try{r=JSON.parse(String(Android.prayerTimes(la!=null?String(la):'',lo!=null?String(lo):'')||''));}catch(e){}
-    if(r&&r.ok){return r;}
-  }
+  var r=await nvAdhanNative(la,lo);
+  if(r){return r;}
   try{
     var d=new Date(),ds=('0'+d.getDate()).slice(-2)+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+d.getFullYear();
     var lat=la!=null?la:30.79,lon=lo!=null?lo:31.0;
@@ -2054,13 +2069,13 @@ async function nvAdhanTimes(pos){
     if(!f.ok){return {ok:false,why:'مقدرتش أجيب مواقيت اليوم (محتاج نت)'};}
     var tj=JSON.parse(f.body).data.timings,tm={};
     for(var i=0;i<NV_PRAY.length;i++){tm[NV_PRAY[i][0]]=String(tj[NV_PRAY[i][1]]||'').split(' ')[0];}
-    return {ok:true,times:tm,lat:lat,lon:lon,method:5};
+    return {ok:true,times:tm,lat:lat,lon:lon,method:5,location:(pos?'page':'default'),saved:false};
   }catch(e){return {ok:false,why:'قراءة المواقيت فشلت ('+String((e&&e.message)||e).slice(0,60)+')'};}
 }
 async function nvAdhan(action,city){
   if(!window.Android||!Android.schedulePrayer){return 'مفيش مواقيت: الجسر مش موجود في النسخة دي من التطبيق.';}
   var a=String(action||'times').toLowerCase();
-  var pos=null,place='';
+  var pos=null,place='',savedTimes=null;
   if(city){
     try{
       var g=await nativeFetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(city));
@@ -2069,13 +2084,20 @@ async function nvAdhan(action,city){
       pos={lat:parseFloat(gj[0].lat),lon:parseFloat(gj[0].lon)};
       place=String(gj[0].display_name||city).slice(0,50);
     }catch(e){return 'مفيش مواقيت: البحث عن المدينة فشل ('+String((e&&e.message)||e).slice(0,50)+').';}
-  }else{
-    try{pos=await getPos('AlAdhan','حساب مواقيت الصلاة');}catch(e){pos=null;}
   }
   if(a==='on'||a==='off'||a==='toggle'){
     var want=(a==='toggle')?!prayOn:(a==='on');
+    var remembered=false;
+    if(want&&!city){
+      /* الحفظ سؤال لوحده، وبيتسأل مرة واحدة وقت التشغيل - مش أثر جانبي لطلب المواقيت. */
+      pos=await nvPrayAskLocation();
+      remembered=!!pos;
+    }
     if(want){
-      try{Android.schedulePrayer(pos?String(pos.lat):'',pos?String(pos.lon):'');}
+      try{
+        if(remembered&&Android.schedulePrayerAt){Android.schedulePrayerAt(String(pos.lat),String(pos.lon),true);}
+        else{Android.schedulePrayer(pos?String(pos.lat):'',pos?String(pos.lon):'');}
+      }
       catch(e){return 'مفيش مواقيت: تشغيل تنبيه الصلاة فشل ('+String((e&&e.message)||e).slice(0,50)+').';}
     }else{
       try{Android.cancelPrayer();}catch(e){}
@@ -2084,18 +2106,34 @@ async function nvAdhan(action,city){
     try{localStorage.setItem('aiPray',want?'1':'0');renderPray();}catch(e){}
     var t0=await nvAdhanTimes(pos);
     if(!t0.ok){return (want?'تنبيه الصلاة اتشغل، ':'تنبيه الصلاة اتقفل. ')+'بس '+t0.why;}
-    return (want?'تنبيه الصلاة شغال. ':'تنبيه الصلاة اتقفل. ')+'مواقيت النهارده'+(place?(' لـ '+place):'')+': '+nvPrayFmt(t0.times)+' — الطريقة: الهيئة المصرية (method 5)';
+    var where=want?(' — الموقع: '+((remembered||t0.saved)?'موقعك المحفوظ':'موقع افتراضي (طنطا)، مش موقع الهاتف')):'';
+    return (want?'تنبيه الصلاة شغال. ':'تنبيه الصلاة اتقفل. ')+'مواقيت النهارده'+(place?(' لـ '+place):'')+': '+nvPrayFmt(t0.times)+where+' — الطريقة: الهيئة المصرية (method 5)';
   }
-  /* مدينة جديدة والتنبيه شغال: بنعيد ضرب المنبهات على الإحداثيات الجديدة. لو التنبيه مقفول ما
-     بنلمسش المنبهات، عشان ما نشغّلش حاجة من غير ما يطلبها. */
+  if(!city){
+    /* الموقع المحفوظ للأذان بيتقرا بموافقته المنفصلة وبس، ومن غيره طلب لحظي زي الطقس. */
+    savedTimes=await nvAdhanNative(null,null);
+    if(savedTimes&&savedTimes.saved&&isFinite(Number(savedTimes.lat))&&isFinite(Number(savedTimes.lon))){
+      pos={lat:Number(savedTimes.lat),lon:Number(savedTimes.lon),saved:true};
+    }else{
+      savedTimes=null;
+      try{pos=await getPos('AlAdhan','حساب مواقيت الصلاة');}catch(e){pos=null;}
+    }
+  }
+  /* مدينة جديدة والتنبيه شغال: بنعيد ضرب المنبهات على إحداثيات المدينة اللي كتبها بنفسه، وبنحفظها
+     عشان تفضل بعد إعادة التشغيل. لو التنبيه مقفول ما بنلمسش المنبهات، عشان ما نشغّلش حاجة من غير
+     ما يطلبها. */
   if(pos&&city&&prayOn){
-    try{Android.schedulePrayer(String(pos.lat),String(pos.lon));}catch(e){}
+    try{
+      if(Android.schedulePrayerAt){Android.schedulePrayerAt(String(pos.lat),String(pos.lon),true);}
+      else{Android.schedulePrayer(String(pos.lat),String(pos.lon));}
+    }catch(e){}
   }
-  var tt=await nvAdhanTimes(pos);
+  var tt=(pos&&pos.saved&&savedTimes)?savedTimes:await nvAdhanTimes(pos);
   if(!tt.ok){return 'مفيش مواقيت: '+tt.why;}
   var nx=nvPrayNext(tt.times);
   var on=(tt.on!==undefined)?!!tt.on:!!prayOn;
   var line='مواقيت النهارده'+(place?(' لـ '+place):'')+': '+nvPrayFmt(tt.times);
+  line+='\nالموقع: '+((tt.saved||(pos&&pos.saved))?'موقعك المحفوظ للأذان':(pos?'موقع الهاتف دلوقتي (مرة واحدة)':'موقع افتراضي (طنطا)، مش موقع الهاتف'));
   if(nx){line+='\nالجاية: '+nx.name+' الساعة '+('0'+nx.at.getHours()).slice(-2)+':'+('0'+nx.at.getMinutes()).slice(-2);}
   line+='\nتنبيه الصلاة '+(on?'شغال':'مقفول')+(on?'':' — لو عايزه شغال قول وأنا أشغله')+' — الطريقة ثابتة: الهيئة المصرية العامة للمساحة (method 5)';
   return line;
@@ -3134,6 +3172,9 @@ async function maybeSummarize(){
   try{
     var total=await DB.count();
     if(total-sumCount<30){return;}
+    /* التلخيص محادثات قديمة، فما بيطلعش من غير نفس الموافقة. الفحص عند الإرسال مش عند التجميع:
+       من غير موافقة الملخص بيتأجل - sumCount ما بيتحركش والرسالة الجاية بتحاول تاني. */
+    if(!nvCloudSendAllowed(true)){return;}
     var all=await DB.all();
     var chunk=all.slice(sumCount,sumCount+30);
     var txt=chunk.map(function(m){return (m.role==='user'?'فتحي':'Nova')+': '+m.text;}).join('\n');
@@ -3300,6 +3341,20 @@ async function readSSE(r){
 var NV_RO={capabilities:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
 function nvGC(m){var g={maxOutputTokens:liveOn?400:(window.__nvQuick?700:2500)};if(!window.__noThink){if(/gemini-2\.5-flash/.test(m)){g.thinkingConfig={thinkingBudget:0};}else if(/gemini-3/.test(m)){g.thinkingConfig={thinkingLevel:window.__nvQuick?'minimal':'low'};}}return g;}
 function nvLog(type,msg){try{var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');a.push({t:Date.now(),k:type,m:typeof msg==='string'?msg.slice(0,200):msg});localStorage.setItem('aiNvLog',JSON.stringify(a.slice(-120)));}catch(e){}}
+/* بوابة واحدة، عند لحظة الإرسال. كل اللي التطبيق فاكره عنه - الملاحظات المحفوظة، والملف اللي
+   كتبه بنفسه، والملخص الجاري، ورسائل قديمة اتلقيت بالبحث - ما يوصلش لمزود غير بعد موافقة مشاركة
+   الذاكرة المنفصلة. الفحص هنا مش عند بناء البرومبت، عشان التلخيص الخلفي والمزودين الاحتياطيين
+   ما يبعتوش حاجة كان مسار الشات هيرفضها. */
+var nvSendCarriesMemory=false;
+function nvCloudSendAllowed(carriesMemory){
+  if(!carriesMemory){return true;}
+  try{
+    if(window.NovaMemoryConsent&&NovaMemoryConsent.allowsCloudSend){
+      return !!NovaMemoryConsent.allowsCloudSend(OFF.on,localStorage.getItem('novaCloudMemoryConsent')==='1',true);
+    }
+  }catch(e){}
+  return false;
+}
 async function readSSE2(r){
   var rd=r.body.getReader(),dec=new TextDecoder(),buf='',parts=[],got=false,fr='';
   try{for(;;){var x=await rd.read();if(x.done){break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
@@ -3321,6 +3376,8 @@ async function chatGemini(sys,msgs,key){
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
 function gbadMark(m){GBAD[m]=Date.now();try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}
 async function chatGeminiInner(sys,msgs,key){
+  /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
+  if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
   key=cleanKey(key);
   if(!modelsChecked){
     modelsChecked=true;
@@ -3393,6 +3450,8 @@ async function chatGeminiInner(sys,msgs,key){
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
 async function chatOAI(p,sys,msgs,key){
+  /* نفس البوابة على كل مزود احتياطي: الترتيب بيتغير، والفحص ما بيتغيرش. */
+  if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
   var P=provCfg(p);
   var convo=[{role:'system',content:sys}];
   msgs.forEach(function(m){convo.push({role:m.role==='model'?'assistant':'user',content:m.text});});
@@ -3946,11 +4005,16 @@ var PNAMES=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['
 function renderPray(){var b=document.getElementById('prayBtn');b.textContent=prayOn?'إيقاف تنبيه الصلاة (شغال)':'تشغيل تنبيه الصلاة';b.style.background=prayOn?'#dc2626':'#334155';}
 async function schedulePrayer(){
   if(!prayOn||!window.Android){return 'no';}
-  var pos=await getPos('AlAdhan','حساب مواقيت الصلاة');if(!pos){pos={lat:30.79,lon:31.0};}
+  var pos=await nvPrayAskLocation();
+  var la=pos?pos.lat:30.79,lo=pos?pos.lon:31.0;
   /* الطبقة الأصلية بقت هي اللي تضرب الأذان: بتجيب المواقيت بنفسها وتعيد ضربها كل يوم وبعد
-     إعادة التشغيل، فالأذان بيفضل شغال والتطبيق مقفول. الصفحة بتدي الإحداثيات بس. */
+     إعادة التشغيل، فالأذان بيفضل شغال والتطبيق مقفول. الصفحة بتدي الإحداثيات بس، وبتحفظها لو
+     اتوافق على الحفظ - الحفظ له جسر لوحده عشان ما يحصلش كأثر جانبي. */
+  if(pos&&Android.schedulePrayerAt){
+    try{Android.schedulePrayerAt(String(pos.lat),String(pos.lon),true);return 'native';}catch(e){}
+  }
   if(Android.schedulePrayer){
-    try{Android.schedulePrayer(String(pos.lat),String(pos.lon));return 'native';}catch(e){}
+    try{Android.schedulePrayer(pos?String(pos.lat):'',pos?String(pos.lon):'');return 'native';}catch(e){}
   }
   if(!Android.scheduleReminder){return 'no';}
   var count=0;
@@ -3958,7 +4022,7 @@ async function schedulePrayer(){
     var dt=new Date(Date.now()+d*86400000);
     var ds=('0'+dt.getDate()).slice(-2)+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+dt.getFullYear();
     try{
-      var r=await nativeFetch('https://api.aladhan.com/v1/timings/'+ds+'?latitude='+pos.lat.toFixed(3)+'&longitude='+pos.lon.toFixed(3)+'&method=5');
+      var r=await nativeFetch('https://api.aladhan.com/v1/timings/'+ds+'?latitude='+la.toFixed(3)+'&longitude='+lo.toFixed(3)+'&method=5');
       if(!r.ok){continue;}
       var t=JSON.parse(r.body).data.timings;
       for(var i=0;i<PNAMES.length;i++){
@@ -3984,7 +4048,10 @@ async function togglePray(){
   else{try{if(Android.cancelPrayer){Android.cancelPrayer();}}catch(e){}addMsg('bot','تنبيه الصلاة اتقفل، والمنبهات اللي كانت متجدولة اتلغت.');}
 }
 renderPray();
-setTimeout(function(){if(prayOn){schedulePrayer();}},6000);
+/* مفيش طلب موقع تلقائي عند فتح الصفحة. المنبهات الأصلية بتعيد ضرب نفسها لوحدها (كل أذان، وبعد
+   إعادة التشغيل)، فالتجديل عند الفتح من الحالة المحفوظة بموافقتها كفاية: من غير قراءة موقع جديدة
+   ومن غير أي إرسال. */
+setTimeout(function(){if(prayOn){try{if(window.Android&&Android.rearmPrayer){Android.rearmPrayer();}}catch(e){}}},6000);
 /* تليجرام بقى اختيار صريح: لو فيه توكن محفوظ والاختيار مقفول، بنقولها مرة واحدة بدل ما البوت يسكت
    من غير سبب. مفيش تشغيل تلقائي هنا، بس كلام. */
 setTimeout(function(){
@@ -4174,8 +4241,21 @@ if(navigator.getBattery){navigator.getBattery().then(function(b){
 /* ===== chat ===== */
 var busy=false;
 var novaLifecycle=window.NovaLifecycle?NovaLifecycle.create({
-  backgroundPresence:function(){try{return !!(window.NovaLifecycleNative&&NovaLifecycleNative.novaAliveEnabled&&NovaLifecycleNative.novaAliveEnabled());}catch(e){return false;}},
-  onChange:function(s){var el=document.getElementById('nova-lifecycle-status');if(!el){return;}el.textContent=s.label;el.dataset.phase=s.phase;el.title=s.source+' · آخر تحديث '+new Date(s.updatedAt).toLocaleTimeString();}
+  /* الحضور في الخلفية من الخدمة الحقيقية على الهاتف. لو الجسر مش موجود في النسخة دي، بنقول كده
+     بدل ما نفترض إنها مقفولة: «مش متاحة» و«مقفولة» حقيقتين مختلفتين. */
+  backgroundPresence:function(){
+    try{
+      if(!(window.NovaLifecycleNative&&NovaLifecycleNative.novaAliveEnabled)){return {on:false,known:false};}
+      return {on:!!NovaLifecycleNative.novaAliveEnabled(),known:true};
+    }catch(e){return {on:false,known:false};}
+  },
+  storage:{getItem:function(k){return localStorage.getItem(k);},setItem:function(k,v){localStorage.setItem(k,v);}},
+  onChange:function(s){
+    var el=document.getElementById('nova-lifecycle-status');if(!el){return;}
+    el.textContent=s.label;el.dataset.phase=s.phase;
+    el.title=s.source+' · آخر تحديث '+new Date(s.updatedAt).toLocaleTimeString()+(s.lastSeenAt?(' · قبل كده: '+s.lastLabel+' '+new Date(s.lastSeenAt).toLocaleTimeString()):'');
+    el.setAttribute('aria-label',s.label+' — '+s.source);
+  }
 }):null;
 function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(busy);}}
 /* Which chat a turn belongs to. Switch, new chat, clear and restore move it, so a turn still waiting
@@ -4317,6 +4397,7 @@ async function send(source){
       }
     }catch(e){skillBlock='';}
     var _nvShareSavedMemory=false;
+    nvSendCarriesMemory=false;
     try{_nvShareSavedMemory=!!(window.NovaMemoryConsent&&NovaMemoryConsent.allowsPromptMemory(OFF.on,localStorage.getItem('novaCloudMemoryConsent')==='1'));}catch(e){}
     var mems=(memIsPaused()||!_nvShareSavedMemory)?[]:await findMemories(text);
     /* No passages in the prompt for a message that did not ask for the books: he decided that the
@@ -4329,11 +4410,11 @@ async function send(source){
     try{if(window.NovaGrounding){var _nvNow=Date.now();var _nvClock=NovaGrounding.format(NovaGrounding.localClock(_nvNow),_nvNow);if(_nvClock){sys+='\n\n'+_nvClock;}}}catch(e){}
     /* Saved personal notes stay local by default. Cloud providers receive them only after a
        separate, revocable choice in Settings; Android's no-network mode may use them locally. */
-    try{if(!memIsPaused()&&_nvShareSavedMemory&&window.Android&&Android.memoryContext){var nvm=Android.memoryContext();if(nvm){sys+='\n\n'+nvm;}}}catch(e){}
+    try{if(!memIsPaused()&&_nvShareSavedMemory&&window.Android&&Android.memoryContext){var nvm=Android.memoryContext();if(nvm){sys+='\n\n'+nvm;nvSendCarriesMemory=true;}}}catch(e){}
     var profile=(memIsPaused()||!_nvShareSavedMemory)?'':await DB.getMeta('profile');
-    if(profile){sys+='\n\nمعلومات ثابتة عن فتحي (من ملف ذاكرته اللي كتبه بنفسه):\n'+profile;}
-    if(summary&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nملخص ذاكرتك الطويلة عن فتحي ومحادثاتكم: '+summary;}
-    if(mems.length&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nرسائل من محادثات قديمة ليها علاقة بسؤاله دلوقتي:\n'+mems.join('\n');}
+    if(profile){sys+='\n\nمعلومات ثابتة عن فتحي (من ملف ذاكرته اللي كتبه بنفسه):\n'+profile;nvSendCarriesMemory=true;}
+    if(summary&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nملخص ذاكرتك الطويلة عن فتحي ومحادثاتكم: '+summary;nvSendCarriesMemory=true;}
+    if(mems.length&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nرسائل من محادثات قديمة ليها علاقة بسؤاله دلوقتي:\n'+mems.join('\n');nvSendCarriesMemory=true;}
     sys+=' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.';
     /* المسار السريع (من غير أدوات، موديل أخف، مهلة 4 ثواني) كان بيتفعّل لأي رسالة 14 حرف أو أقل
        ومفيهاش كلمة من قايمة أفعال — يعني سؤال زي "سعر الدولار" كان بيتبعت والتools مقفولة، فيرد
@@ -4341,6 +4422,7 @@ async function send(source){
        وأي حاجة تانية — ولو 5 حروف — بتاخد المسار الكامل بأدواته وقواعده. */
     var NV_FILLER=/^(?:طيب|تمام|تمم|ماشي|ماشى|اوكي|أوكي|اوك|أوك|اوكيه|حاضر|خلاص|بس|معلش|هه+|لول|شكرا|شكرًا|تسلم|تسلملي|برافو|حلو|جميل|لا|لأ|ايوه|أيوه|ايوة|أيوة|ايه|إيه|اي|إي|اى|امم|اممم|اه|آه|صح|اكيد|أكيد|مفيش|صباح الخير|صباح الفل|تصبح علي خير|تصبح على خير|يلا|حبيبي|يا باشا|خلاص كده|كده تمام)[\s!.…،,؟?]*$/;
     window.__nvQuick=!att&&text.length<=14&&!window.__musicOn&&NV_FILLER.test(text);
+    if(window.__nvQuick&&!liveOn&&profile){nvSendCarriesMemory=true;}
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
@@ -4454,6 +4536,9 @@ async function send(source){
     }
     for(var pi=0;pi<order.length;pi++){
       if(reply!==null){break;}
+      /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
+         ترتيب البدائل. */
+      if(!nvCloudSendAllowed(nvSendCarriesMemory)){lastErr='__nvConsent';break;}
       var pv=order[pi];
       currentProv=pv;
       var P=provCfg(pv);
@@ -4472,6 +4557,10 @@ async function send(source){
       if(pi<order.length-1){addStep('🔁 '+String(res.err||P.name+' فشل').slice(0,190)+' | بجرب '+provCfg(order[pi+1]).name);}
     }
     window.__nvStream=null;
+    if(reply===null&&lastErr==='__nvConsent'){
+      reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
+      srcTag='الذاكرة مقفولة';
+    }
     if(reply===null){
       /* Offline, the honest line names the two things that could have answered and are not there. */
       if(OFF.on){

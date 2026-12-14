@@ -23,6 +23,9 @@ const i = PAGE.indexOf('async function schedulePrayer(){');
 const j = PAGE.indexOf('async function togglePray', i);
 if (i < 0 || j < 0) { console.log('FAIL: schedulePrayer not found'); process.exit(1); }
 const BLOCK = PAGE.slice(i, j);
+const PB = PAGE.slice(PAGE.indexOf('/* ===== الصلاة والأذان ====='), PAGE.indexOf('/* ===== نهاية الصلاة والأذان ===== */'));
+globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+globalThis.renderPray = () => {};
 const calls = [];
 globalThis.getPos = async () => ({ lat: 30.79, lon: 31.0 });
 globalThis.prayOn = false;
@@ -32,6 +35,7 @@ globalThis.Android = {
   schedulePrayer(lat, lon) { calls.push(['native', lat, lon]); },
   scheduleReminder() { calls.push(['legacy']); },
 };
+(0, eval)(PB);
 (0, eval)(BLOCK);
 const pass = m => { console.log('PASS: ' + m); process.exit(0); };
 const fail = m => { console.log('FAIL: ' + m); process.exit(1); };
@@ -44,8 +48,19 @@ const tests = {
     const out = await schedulePrayer();
     if (out !== 'native') return fail('did not use the native path: ' + out);
     if (calls.length !== 1 || calls[0][0] !== 'native') return fail('native was not called: ' + JSON.stringify(calls));
-    if (!calls[0][1] || !calls[0][2]) return fail('coordinates were not passed: ' + JSON.stringify(calls[0]));
-    pass('the page passes lat/lon and lets the native side own the alarms');`,
+    if (calls[0][1] !== '' || calls[0][2] !== '') return fail('a location was handed over without the save consent: ' + JSON.stringify(calls[0]));
+    pass('without a save consent the page hands no location, and the native side uses the declared default');`,
+
+  t1b_saving_the_location_is_a_separate_yes: `
+    globalThis.prayOn = true;
+    globalThis.confirm = () => true;
+    calls.length = 0;
+    globalThis.Android.schedulePrayerAt = (lat, lon, remember) => { calls.push(['saved', lat, lon, remember]); };
+    const out = await schedulePrayer();
+    if (out !== 'native') return fail('did not use the native path: ' + out);
+    if (calls.length !== 1 || calls[0][0] !== 'saved') return fail('the saving bridge was not used: ' + JSON.stringify(calls));
+    if (!calls[0][1] || !calls[0][2] || calls[0][3] !== true) return fail('the coordinates or the remember flag are wrong: ' + JSON.stringify(calls[0]));
+    pass('a yes to saving hands the coordinates over with remember=true');`,
 
   t2_old_apk_still_gets_the_legacy_path: `
     delete globalThis.Android.schedulePrayer;
@@ -68,10 +83,13 @@ const tests = {
   t4_survives_a_fire_and_a_reboot: `
     const n = readFileSync(${JSON.stringify(notif)}, 'utf8');
     if (n.indexOf('"prayer".equals(kind)') < 0) return fail('the notification receiver ignores prayer');
-    if (n.indexOf('schedulePrayerAlarms') < 0) return fail('it does not re-arm after firing');
+    if (n.indexOf('rearmPrayerFromState') < 0) return fail('it does not re-arm after firing');
     const b = readFileSync(${JSON.stringify(boot)}, 'utf8');
-    if (b.indexOf('schedulePrayerAlarms') < 0) return fail('the boot receiver does not restore prayer');
-    pass('re-arms after every fire and after a reboot');`,
+    if (b.indexOf('rearmPrayerFromState') < 0) return fail('the boot receiver does not restore prayer');
+    const m2 = readFileSync(${JSON.stringify(main)}, 'utf8');
+    if (m2.indexOf('public static void rearmPrayerFromState') < 0) return fail('no consented re-arm helper');
+    if (m2.indexOf('schedulePrayerAlarms(c, saved[0], saved[1], true)') < 0) return fail('the helper does not use the saved location through the consent gate');
+    pass('re-arms after every fire and after a reboot, through the consented helper');`,
 
   t6_alive_toggle_and_service: `
     const src = readFileSync(${JSON.stringify(page)}, 'utf8');
@@ -81,7 +99,7 @@ const tests = {
     if (svc.indexOf('START_STICKY') < 0) return fail('the service is not sticky');
     if (svc.indexOf('startForeground') < 0) return fail('the service does not go foreground');
     if (svc.indexOf('refreshSchedules') < 0) return fail('it does not re-arm the schedules when it starts');
-    if (svc.indexOf('schedulePrayerAlarms') < 0) return fail('it does not refresh the prayer alarms');
+    if (svc.indexOf('rearmPrayerFromState') < 0) return fail('it does not refresh the prayer alarms');
     const man = readFileSync(${JSON.stringify(join(repo, 'app/src/main/AndroidManifest.xml'))}, 'utf8');
     if (man.indexOf('NovaAliveService') < 0) return fail('the service is not in the manifest');
     if (man.indexOf('FOREGROUND_SERVICE_SPECIAL_USE') < 0) return fail('the special-use permission is missing (Android 14 refuses the service without it)');

@@ -97,12 +97,7 @@ public class NovaAliveService extends Service {
     private void refreshSchedules() {
         try {
             SharedPreferences p = getSharedPreferences("nova", 0);
-            if (p.getBoolean("pray", false)) {
-                double la = 30.79, lo = 31.0;
-                try { la = Double.parseDouble(p.getString("pray_lat", "30.79")); } catch (Throwable ignored) {}
-                try { lo = Double.parseDouble(p.getString("pray_lon", "31.0")); } catch (Throwable ignored) {}
-                MainActivity.schedulePrayerAlarms(this, la, lo);
-            }
+            MainActivity.rearmPrayerFromState(this);
             if (p.getBoolean("adhkar", false)) {
                 MainActivity.scheduleAdhkarAlarms(this, p.getInt("adhkar_m", 360), p.getInt("adhkar_e", 1020));
             }
