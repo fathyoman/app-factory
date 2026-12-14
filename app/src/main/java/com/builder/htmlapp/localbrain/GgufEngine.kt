@@ -243,6 +243,7 @@ class GgufEngine(
         if (bad.isNotEmpty())
             throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
         if (engine == null) throw IllegalStateException("engine not loaded")
+        reopenTried = false
         val built = Qwen3Prompt.build(system, prompt)
         val configured = params.maxTokensOr(maxTokens)
         val want = if (acceptedBudget in 1 until configured) acceptedBudget else configured
@@ -394,8 +395,16 @@ class GgufEngine(
      * closed and again before the new one is kept, so a tier change during the reopen neither keeps
      * the old model nor leaves a new one loaded on his time.
      */
+    /**
+     * Whether this reply already paid for a reopen. The attempts below the first one also call
+     * [reopenAt], so without this a single question could still reload the model two or three times.
+     */
+    private var reopenTried = false
+
     private fun reopenAt(target: Int) {
         checkWanted()
+        if (reopenTried) throw ReopenFailed("this reply already reopened the model once; not opening it again")
+        reopenTried = true
         val path = modelPathRef.get()
         if (path.isEmpty()) throw IllegalStateException("no model path to reopen")
         val next = target.coerceAtMost(minOf(ceiling(), MAX_CTX))
@@ -404,14 +413,22 @@ class GgufEngine(
         /* The old model is freed before the new one is opened: two models on a phone is not an option,
            and a freed engine is never put back. */
         close()
-        val e = create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        val e = try {
+            create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        } catch (t: Throwable) {
+            nCtxNow = wasOpen
+            throw ReopenFailed("reopen with context " + next + " failed: " + (t.message ?: t.javaClass.simpleName))
+        }
         if (!e.isAvailable()) {
-            val back = try { create(File(path), wasOpen, threads) { candidate -> GgufCheck.check(candidate, pin).ok } } catch (_: Throwable) { null }
-            if (back != null && back.isAvailable()) {
-                engine = back
-                throw IllegalStateException("reopen with context " + next + " failed; the engine is open again at " + wasOpen)
-            }
-            throw IllegalStateException("reopen with context " + next + " failed and the engine at " + wasOpen + " could not be opened again")
+            /* One attempt and no second open. The old code reloaded the model again at the previous
+               context, so a single question could pay three full loads of a 900 MB file on a phone
+               that was already short of memory - which reads as a frozen app, not as a slow one.
+               The context number goes back to what it was, and the manager is told the model is
+               closed so the next reply opens it once, normally. */
+            nCtxNow = wasOpen
+            throw ReopenFailed(
+                "reopen with context " + next + " failed; the model is closed and the next reply opens it again at " + wasOpen
+            )
         }
         /* The engine object is built here; the model itself opens on the first call. The owner is
            asked again after the build and again after that call (in runOnce), because a tier change
@@ -424,6 +441,9 @@ class GgufEngine(
         nCtxNow = next
         log("reopened with context " + next)
     }
+
+    /** True while the native model is open. A failed reopen leaves this false on purpose. */
+    val isOpen: Boolean get() = engine != null
 
     override fun close() {
         /* Free what the engine holds before dropping it: a reopen used to leave the old model in
@@ -584,3 +604,6 @@ object ContextBudget {
     fun diagNote(availableBytes: Long): String =
         if (availableBytes <= 0L) "(ram unread: conservative)" else ""
 }
+
+/** A reopen at a larger context failed. The model is closed; the caller reloads it once, normally. */
+class ReopenFailed(message: String) : IllegalStateException(message)
