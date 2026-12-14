@@ -1,0 +1,26 @@
+name: Publish nova-1218
+on:
+  push:
+    paths:
+      - .github/workflows/publish-nova-1218.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifact from run
+        run: |
+          gh run download 49316489876 -R "${{ github.repository }}" --name Nova-apk --dir dl
+          find dl -type f -exec ls -la {} \;
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Hash and publish release
+        run: |
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'no apk found'; exit 1; }
+          sha256sum "$apk" | tee apk.sha256
+          gh release create "nova-1218" "$apk" apk.sha256 -R "${{ github.repository }}" \
+            --title "Nova 1.0 (build 1218, run 117)" \
+            --notes "Signed release APK from build-native run 49316489876. Verify with the attached apk.sha256."
