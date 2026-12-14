@@ -63,10 +63,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * seconds, and the log is the only place that difference is visible.
      */
     private fun running(): String = synchronized(jobLock) {
-        if (jobDone && !processNativeWorkSlot.isOccupied()) "" else jobKind + "@" +
-            ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s" +
+        val active = processNativeWorkSlot.isOccupied()
+        if (jobDone && !active) "" else (jobKind.ifBlank { "local" }) + "@" +
+            ((System.currentTimeMillis() -
+                (if (jobDone && active) processNativeWorkSlot.startedAtMillis() else jobStartedAt)) / 1000L) + "s" +
             (if (jobAbandoned) "!abandoned" else "") +
-            (if (jobDone && processNativeWorkSlot.isOccupied()) "!native-still-running" else "")
+            (if (jobDone && active) "!native-still-running" else "")
     }
 
     /**
@@ -109,7 +111,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     ) + "}"
             }
             if (!processNativeWorkSlot.tryAcquire()) {
-                val age = (System.currentTimeMillis() - jobStartedAt).coerceAtLeast(0L)
+                val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
                     ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
                     ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
