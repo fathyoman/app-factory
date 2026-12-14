@@ -61,6 +61,24 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+      - name: Verify APK packages the wireless-pairing native library
+        run: |
+          set -e
+          gradle :app:assembleDebug --no-daemon --stacktrace
+          python3 - <<'PY'
+          import zipfile
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          required = [
+              "lib/arm64-v8a/libspake2.so",
+              "lib/x86_64/libspake2.so",
+          ]
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+          missing = [name for name in required if name not in names]
+          if missing:
+              raise SystemExit("APK is missing required pairing libraries: " + ", ".join(missing))
+          print("APK includes libspake2.so for arm64-v8a and x86_64")
+          PY
       - name: Test summary
         if: always()
         run: |
