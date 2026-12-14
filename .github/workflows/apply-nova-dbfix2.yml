@@ -1,0 +1,41 @@
+name: Fix nova db v2 and build
+on:
+  push:
+    paths:
+      - .github/workflows/apply-nova-dbfix2.yml
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reset db files to known base, apply fix, verify, push
+        run: |
+          set -e
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git checkout 8fe850e4 -- app/src/main/java/com/builder/htmlapp/db/NovaDb.kt
+          rm -f app/src/main/java/com/builder/htmlapp/db/NovaText.kt
+          git apply --check .github/patches/nova-db-fix2.patch
+          git apply .github/patches/nova-db-fix2.patch
+          echo "b5dbdb68fd8756e1033e8cb40a9b522e9b8f0f7ab9dc093c44a6cb8b0ff52b0f  app/src/main/java/com/builder/htmlapp/db/NovaDb.kt" | sha256sum -c -
+          echo "d4063b939b5f57da16e7f177ca378ba5df14d7fad65ba212694295a9a8fc7199  app/src/main/java/com/builder/htmlapp/db/NovaText.kt" | sha256sum -c -
+          git add -A
+          git commit -m "nova db: WAL via helper, busy_timeout pragma, locked retry, text helper split"
+          git push
+      - name: Trigger native build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          gh workflow run build-native.yml -R "$REPO" --ref "$BRANCH" \
+            -f app_name=Nova -f package_name=com.fathyoman.aiagent \
+            -f content_dir=ai-agent -f allow_other_package=false
+          sleep 10
+          gh run list -R "$REPO" --workflow build-native.yml --limit 3 --json databaseId,number,status,headBranch
