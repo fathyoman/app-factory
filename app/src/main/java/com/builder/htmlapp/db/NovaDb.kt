@@ -26,18 +26,41 @@ import java.util.concurrent.Executors
 class NovaDb(context: Context) {
 
     private val helper = object : SQLiteOpenHelper(context.applicationContext, NAME, null, VERSION) {
+        init {
+            /* الطريقة المدعومة لتفعيل WAL على المستوى الـhelper (API 16). النداء على
+               `db.enableWriteAheadLogging()` جوّه onConfigure مش مضمون على كل جهاز. */
+            try {
+                setWriteAheadLoggingEnabled(true)
+            } catch (t: Throwable) {
+            }
+        }
+
         override fun onConfigure(db: SQLiteDatabase) {
             db.setForeignKeyConstraintsEnabled(true)
-            /* WAL مش بينفع مع كل نظام ملفات، والفشل هنا مش سبب لتوقف التطبيق. */
+            /* محاولة تانية على مستوى الاتصال، لو الـhelper ما قدرش. مش سبب لتوقف التطبيق. */
             try {
                 db.enableWriteAheadLogging()
             } catch (t: Throwable) {
             }
-            db.busyTimeout = BUSY_TIMEOUT_MS
+            /* busy_timeout مفيش له setter في الـSDK العام (setBusyTimeout @hide)، فبنستخدم
+               الـPRAGMA المدعوم. لو فشل، مش هنوقف التطبيق: الـretry في الكاتب بيغطي. */
+            try {
+                db.execSQL("PRAGMA busy_timeout = $BUSY_TIMEOUT_MS")
+            } catch (t: Throwable) {
+            }
         }
 
         override fun onCreate(db: SQLiteDatabase) {
             for (sql in SCHEMA) db.execSQL(sql)
+        }
+
+        override fun onOpen(db: SQLiteDatabase) {
+            /* تاني مرة: بعض الأجهزة بتفتح القاعدة قبل onConfigure. نفس الـPRAGMA، وقيمته
+               بتتظبط على الاتصال الحالي. */
+            try {
+                db.execSQL("PRAGMA busy_timeout = $BUSY_TIMEOUT_MS")
+            } catch (t: Throwable) {
+            }
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -50,16 +73,44 @@ class NovaDb(context: Context) {
 
     fun db(): SQLiteDatabase = helper.writableDatabase
 
+    /**
+     * إعادة محاولة لما القاعدة تكون مقفولة. `SQLiteDatabaseLockedException` عامة ومتاحة،
+     * والانتظار تصاعدي بسيط (٢٥، ٥٠، ٧٥، ١٠٠ مللي) — أقصى تأخير إجمالي ٢٥٠ مللي.
+     */
+    private fun <T> retryOnLocked(attempts: Int = 4, block: () -> T): T {
+        var last: Throwable? = null
+        for (i in 0 until attempts) {
+            try {
+                return block()
+            } catch (t: Throwable) {
+                last = t
+                val msg = (t.message ?: "").lowercase()
+                val locked = t is android.database.sqlite.SQLiteDatabaseLockedException ||
+                    msg.contains("locked") || msg.contains("busy")
+                if (!locked) throw t
+                noteBusy(t)
+                try {
+                    Thread.sleep(25L * (i + 1))
+                } catch (ignored: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+        }
+        throw last ?: IllegalStateException("nova-db: write failed")
+    }
+
     /** كتابة في الخلفية. اللي بيستدعي ما بيستناش القرص. */
     fun write(block: (SQLiteDatabase) -> Unit) {
         writer.execute {
             try {
-                db().beginTransaction()
-                try {
-                    block(db())
-                    db().setTransactionSuccessful()
-                } finally {
-                    db().endTransaction()
+                retryOnLocked {
+                    db().beginTransaction()
+                    try {
+                        block(db())
+                        db().setTransactionSuccessful()
+                    } finally {
+                        db().endTransaction()
+                    }
                 }
             } catch (t: Throwable) {
                 noteBusy(t)
@@ -70,14 +121,16 @@ class NovaDb(context: Context) {
     /** كتابة متزامنة، للترحيل بس: لازم نعرف النتيجة قبل ما نعلن العدّ. */
     @Synchronized
     fun writeNow(block: (SQLiteDatabase) -> Boolean): Boolean = try {
-        val d = db()
-        d.beginTransaction()
-        try {
-            val ok = block(d)
-            d.setTransactionSuccessful()
-            ok
-        } finally {
-            d.endTransaction()
+        retryOnLocked {
+            val d = db()
+            d.beginTransaction()
+            try {
+                val ok = block(d)
+                d.setTransactionSuccessful()
+                ok
+            } finally {
+                d.endTransaction()
+            }
         }
     } catch (t: Throwable) {
         noteBusy(t)
@@ -190,26 +243,4 @@ class NovaDb(context: Context) {
         /** بصمة الرسالة في [NovaText] عشان تتختبر على الـJVM من غير أندرويد. */
         fun hash(convId: String, role: String, ts: Long, text: String): String = NovaText.hash(convId, role, ts, text)
     }
-}
-
-/**
- * تطبيع عربي واحد للتطبيق كله: التشكيل والتطويل يتشالوا، والهمزات والألف والياء والتاء
- * بيتوحدوا. نفس القاعدة اللي في `SufiScan` و`NovaGoals` — لو اتغيرت في مكان، تتغير هنا بس.
- */
-object NovaText {
-    /** بصمة الرسالة: نفس فكرة `hash` في SqliteMemoryStore. بيها الترحيل بيبقى idempotent. */
-    fun hash(convId: String, role: String, ts: Long, text: String): String {
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        md.update((convId + "|" + role + "|" + ts + "|" + text).toByteArray(Charsets.UTF_8))
-        return md.digest().joinToString("") { b -> Integer.toHexString((b.toInt() and 0xff) + 0x100).substring(1) }
-    }
-
-    fun norm(text: String): String = text
-        .replace(Regex("[\\u064B-\\u0652\\u0640]"), "")
-        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
-        .replace('ى', 'ي')
-        .replace('ة', 'ه')
-        .lowercase()
-        .replace(Regex("\\s+"), " ")
-        .trim()
 }
