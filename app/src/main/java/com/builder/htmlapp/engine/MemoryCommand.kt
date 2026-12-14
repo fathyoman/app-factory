@@ -1,7 +1,7 @@
 package com.builder.htmlapp.engine
 
 /**
- * Text front end for `/memory`: list, add, task, confirm, delete, clear.
+ * Text front end for `/memory`: list, add, task, lesson, confirm, delete, clear.
  * The owner sees and controls everything. Secrets and money text are refused by PersonalMemory itself.
  * Clearing needs the word "yes".
  *
@@ -17,6 +17,7 @@ object MemoryCommand {
             a.isEmpty() || lower == "list" -> mem.viewText()
             lower.startsWith("add ") -> add(mem, PersonalMemory.Kind.PREFERENCE, a.substring(4))
             lower.startsWith("task ") -> add(mem, PersonalMemory.Kind.TASK, a.substring(5))
+            lower.startsWith("lesson ") -> add(mem, PersonalMemory.Kind.LESSON, a.substring(7))
             lower.startsWith("confirm ") -> {
                 val id = a.substring(8).trim().removePrefix("#").toIntOrNull()
                 if (id == null) "اكتب رقم الإدخال: /memory confirm 3"
@@ -29,7 +30,7 @@ object MemoryCommand {
             }
             lower == "clear yes" -> { mem.clear(); "الذاكرة اتمسحت كلها." }
             lower == "clear" -> "ده بيمسح كل الذاكرة. اكتب: /memory clear yes"
-            else -> "/memory [list] | add نص | task نص | confirm رقم | delete رقم | clear yes"
+            else -> "/memory [list] | add تفضيل | task إنجاز | lesson درس اتعلمته | confirm رقم | delete رقم | clear yes"
         }
     }
 

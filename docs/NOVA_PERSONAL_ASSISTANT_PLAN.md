@@ -61,6 +61,9 @@ The review used public project descriptions as design references, not as code de
 - TTS samples available RAM, CPU cores, low-RAM status, and Android thermal status when the user starts/loads the voice. It selects 1–4 CPU threads and backs off during memory or thermal pressure. No continuous sensor or thermal polling runs.
 - Screen-driving specialist agents remain serialized because they share one UI and accessibility target. Device upgrades can increase local TTS capacity, but do not safely enable concurrent screen control. Every specialist still inherits the same action gate and confirmation policy.
 - Phone adaptation is best effort: Android vendors expose different memory and thermal behavior, and a device-level voice playback check remains necessary.
+- The owner can add an explicit `/memory lesson ...` entry for a confirmed, reusable lesson. AI-created skills show their full text in a confirmation sheet before they enter the enabled skill list; no new permission or action is granted by saving one.
+- Chat diagnostics record timing counts, not reply text: first model text, first visible text, first speech request, first audio, segment count, and the gap from visible text to sound. This separates model delay from voice-engine delay.
+- Online streamed replies begin voice output at a sentence boundary or a safe word boundary after about 96 characters. Other providers that return a complete response can only start speech after their full answer arrives.
 
 - The current plan is an experience roadmap, not a claim that Nova is conscious or continuously aware.
 

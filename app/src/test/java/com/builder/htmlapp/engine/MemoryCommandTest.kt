@@ -12,8 +12,10 @@ class MemoryCommandTest {
         assertTrue(MemoryCommand.handle("add بحب الردود القصيرة", m).contains("#1"))
         assertTrue(MemoryCommand.handle("list", m).contains("بحب الردود القصيرة"))
         assertTrue(MemoryCommand.handle("task رتبت الملفات", m).contains("#2"))
+        assertTrue(MemoryCommand.handle("lesson اسمح لنوفا تحفظ بعد موافقتي", m).contains("#3"))
+        assertTrue(MemoryCommand.handle("list", m).contains("اسمح لنوفا تحفظ بعد موافقتي"))
         assertTrue(MemoryCommand.handle("delete #1", m).contains("اتمسح"))
-        assertEquals(1, m.list().size)
+        assertEquals(2, m.list().size)
         assertTrue(MemoryCommand.handle("delete 99", m).contains("مفيش"))
         assertTrue(MemoryCommand.handle("delete abc", m).contains("رقم"))
     }

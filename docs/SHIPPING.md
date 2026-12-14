@@ -1,6 +1,6 @@
 # Shipping Nova builds from main
 
-APK and web bundle builds are manual-dispatch only (workflow_dispatch). `CI unit tests` (`ci-test.yml`) runs on main pushes and pull requests, with no secrets and no artifacts.
+APK and web bundle builds are manual-dispatch only (workflow_dispatch). `CI unit tests` (`ci-test.yml`) runs on main pushes and pull requests, with no signing secrets or release artifacts. It also compiles the optional Arabic voice bridge from the pinned upstream Java API.
 
 ## Ship a build
 

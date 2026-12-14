@@ -341,6 +341,8 @@ html[data-nv-theme="6-precision"] #settings .card{border-radius:0}
 #nvThemeCard .nvrow.on .tick{opacity:1}
 </style>
 <script src="tool-result.js"></script>
+<script src="speech-stream.js"></script>
+<script src="skill-consent.js"></script>
 <script id="nvThemeJs">
 /* ===== Nova theme layer: choice, persistence, picker ===== */
 (function(){
@@ -1289,22 +1291,29 @@ proOpts('proQs',0,23);proOpts('proQe',0,23);
 (function(){var s=document.getElementById('proEvery');[30,60,120,240].forEach(function(m){var o=document.createElement('option');o.value=String(m);o.textContent='كل '+(m<60?m+' دقيقة':m/60+' ساعة');s.appendChild(o);});})();
 proShow();
 /* ===== self check ===== */
-function nvReport(){var a=[];try{a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');}catch(e){}
+function nvReport(){
+ var a=[];try{a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');}catch(e){}
  if(!a.length){return 'السجل فاضي لسه، مفيش بيانات كفاية. استخدم Nova شوية وارجع افحص.';}
- var lat=[],first=[],cnt={err:0,tool:0,slow:0,warn:0,gap:0},errs={},gaps=[],tools={};
- a.forEach(function(x){if(x.k==='lat'){try{var j=JSON.parse(x.m);lat.push(j.total);if(j.first!=null){first.push(j.first);}}catch(e){}}else{cnt[x.k]=(cnt[x.k]||0)+1;var key=String(x.m).slice(0,70);if(x.k==='err'||x.k==='warn'){errs[key]=(errs[key]||0)+1;}if(x.k==='tool'){tools[key]=(tools[key]||0)+1;}if(x.k==='gap'&&gaps.indexOf(x.m)<0){gaps.push(x.m);}}});
- function med(v){if(!v.length){return null;}v=v.slice().sort(function(p,q){return p-q;});return v[Math.floor(v.length/2)];}
+ var lat=[],first=[],speech=[],cnt={err:0,tool:0,slow:0,warn:0,gap:0},errs={},gaps=[],tools={};
+ a.forEach(function(x){
+   if(x.k==='lat'){try{var j=JSON.parse(x.m);lat.push(j.total);if(j.first!=null){first.push(j.first);}}catch(e){}}
+   else if(x.k==='speech_timeline'){try{speech.push(JSON.parse(x.m));}catch(e){}}
+   else{cnt[x.k]=(cnt[x.k]||0)+1;var key=String(x.m).slice(0,70);if(x.k==='err'||x.k==='warn'){errs[key]=(errs[key]||0)+1;}if(x.k==='tool'){tools[key]=(tools[key]||0)+1;}if(x.k==='gap'&&gaps.indexOf(x.m)<0){gaps.push(x.m);}}
+ });
+ function med(v){if(!v.length){return null;}v=v.filter(function(n){return typeof n==='number'&&isFinite(n);}).sort(function(p,q){return p-q;});return v.length?v[Math.floor(v.length/2)]:null;}
  function sec(v){return v==null?'مفيش':(v/1000).toFixed(1)+' ث';}
  function top(o){return Object.keys(o).sort(function(p,q){return o[q]-o[p];}).slice(0,4).map(function(k){return '- '+k+' ('+o[k]+' مرة)';}).join('\n');}
  var r='تقرير الفحص (آخر '+a.length+' حدث):\n';
  r+='ردود: '+lat.length+'. أول نص بعد: '+sec(med(first))+' (وسيط). الرد الكامل: '+sec(med(lat))+' (وسيط)، الأبطأ '+sec(lat.length?Math.max.apply(null,lat):null)+'.\n';
+ if(speech.length){r+='الصوت: '+speech.length+' ردود مقاسة. أول صوت بعد ظهور النص: '+sec(med(speech.map(function(x){return x.visibleToAudioMs;})))+' (وسيط)، ومن طلب النطق لأول صوت: '+sec(med(speech.map(function(x){return x.speakToAudioMs;})))+'. متوسط المقاطع: '+(med(speech.map(function(x){return x.segments;}))||0)+'، ومتوسط الحروف: '+(med(speech.map(function(x){return x.chars;}))||0)+'.\n';}
  r+='أخطاء: '+(cnt.err||0)+'، تحذيرات تبديل موديل أو مهلة: '+(cnt.warn||0)+'، أدوات فشلت: '+(cnt.tool||0)+'، أدوات بطيئة: '+(cnt.slow||0)+'.\n';
  if(Object.keys(errs).length){r+='\nأكتر مشاكل اتكررت:\n'+top(errs)+'\n';}
  if(Object.keys(tools).length){r+='\nأدوات بتفشل:\n'+top(tools)+'\n';}
  if(gaps.length){r+='\nطلبات Nova قال إنه مش قادر عليها:\n'+gaps.slice(-5).map(function(g){return '- '+g;}).join('\n')+'\n';}
  if(med(lat)>8000){r+='\nملاحظة: الرد الكامل بطيء. جرّب الشبكة، أو وضع أسرع.\n';}
  if(!cnt.err&&!cnt.tool&&!gaps.length){r+='\nمفيش أخطاء ولا نواقص مسجلة. تمام لحد دلوقتي.';}
- return r;}
+ return r;
+}
 function nvCheckUI(){document.getElementById('nvRep').textContent=nvReport();}
 async function nvAsk(p){var key=gkey();if(!key){throw new Error('مفيش مفتاح Gemini');}var m=GMODELS[gmIdx]||GMODELS[0];var r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cleanKey(key)},body:JSON.stringify({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{maxOutputTokens:900}})},20000);var tx=await r.text();if(!r.ok){throw new Error(gerr(r.status,tx));}var j=JSON.parse(tx);return ((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(function(x){return x.text||'';}).join('');}
 async function nvPlanUI(){var el=document.getElementById('nvRep');var rep=nvReport();el.textContent=rep+'\n\nبحلل...';
@@ -2782,7 +2791,7 @@ async function runToolInner(name,args){
   if(name==='restore_data'){return await nvRestoreData();}
   if(name==='self_check'){return nvReport();}
   if(name==='phone_task'){return await runPhoneTask(args||{});}
-  if(name==='save_skill'){var sn=String(args.name||'').trim().slice(0,40),st=String(args.instructions||'').trim().slice(0,1500);if(!sn||!st){return 'لازم اسم وتعليمات';}CSK.push({id:'c_'+Date.now(),name:sn,text:st});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();return 'اتحفظت مهارة "'+sn+'" وهي شغالة من دلوقتي (تتمسح من الإعدادات).';}
+  if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
   var nvx=novaX(name,args);if(nvx!==undefined){return nvx;}
   var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
   if(name==='search_web'){return wrapExt(await searchWeb(args.query||''));}
@@ -3253,33 +3262,45 @@ function oaiTools(slim){
 }
 function oaiReason(tx){var m='';try{var j=JSON.parse(tx);m=(j.error&&(j.error.message||j.error.code))||j.message||'';}catch(e){}if(!m){m=String(tx||'');}return String(m).replace(/gsk_\w+/g,'gsk_...').replace(/sk-[\w-]{10,}/g,'sk-...').replace(/\s+/g,' ').slice(0,170);}
 var spokeThisReply=false;
-var sq=[],sqBuf='',sqActive=false,sqSpeaking=false,sqDone=false,sqStarted=false,tmSend=0,tmChunk=0,tmDisp=0,tmAudio=0;
+var sq=[],sqBuf='',sqActive=false,sqSpeaking=false,sqDone=false,sqStarted=false,tmSend=0,tmChunk=0,tmText=0,tmDisp=0,tmAudio=0,sqSegments=0,sqChars=0,sqTimingLogged=false;
 var dbgAnswered='',dbgHttp=0,dbgRot='';
 function sqReset(){sq=[];sqBuf='';sqActive=false;sqSpeaking=false;sqDone=false;sqStarted=false;}
 function sqBegin(){if(sqActive){return;}sq=[];sqBuf='';sqActive=true;sqSpeaking=false;sqDone=false;sqStarted=false;}
 function sqPump(){
   if(!sq.length){return;}
-  var t=sq.shift();sqSpeaking=true;
+  var t=sq.shift();sqSpeaking=true;sqSegments++;sqChars+=String(t||'').length;
   if(!sqStarted){sqStarted=true;spokeThisReply=true;tmDisp=Date.now();dbg();}
   speakReply(t);
 }
 function sqPush(s){sq.push(s);if(!sqSpeaking){sqPump();}}
 function sqFeed(txt){
-  sqBuf+=txt;
   var min=(sqStarted||sq.length)?14:8;
-  var re=/[.!?\u061F\u2026\n,\u060C]+(?=\s)/g,m,cut=-1;
-  while((m=re.exec(sqBuf))){var e=m.index+m[0].length;if(e>=min){cut=e;break;}}
-  if(cut>0){var s=sqBuf.slice(0,cut).trim();sqBuf=sqBuf.slice(cut);if(s){sqPush(s);sqFeed('');}}
+  var batch=window.NovaSpeechStream.push(sqBuf,txt,min,96);
+  sqBuf=batch.buffer;
+  batch.chunks.forEach(sqPush);
 }
 function sqFinish(){
   if(!sqActive){return;}
-  var rest=sqBuf.trim();sqBuf='';if(rest){sq.push(rest);}
+  var rest=window.NovaSpeechStream.flush(sqBuf);sqBuf='';if(rest){sq.push(rest);}
   sqDone=true;
   if(!sqSpeaking){
     if(sq.length){sqPump();}
     else if(sqStarted){sqActive=false;if(window.Voice&&Voice.isSpeaking()){return;}if(window.__onSpeakDone){window.__onSpeakDone();}}
     else{sqActive=false;}
   }
+}
+function sqLogTimeline(){
+  if(sqTimingLogged||!sqStarted){return;}
+  sqTimingLogged=true;
+  nvLog('speech_timeline',JSON.stringify({
+    firstTextMs:tmChunk&&tmSend?tmChunk-tmSend:null,
+    firstVisibleMs:tmText&&tmSend?tmText-tmSend:null,
+    firstSpeakMs:tmDisp&&tmSend?tmDisp-tmSend:null,
+    firstAudioMs:tmAudio&&tmSend?tmAudio-tmSend:null,
+    visibleToAudioMs:tmText&&tmAudio?tmAudio-tmText:null,
+    speakToAudioMs:tmDisp&&tmAudio?tmAudio-tmDisp:null,
+    segments:sqSegments,chars:sqChars
+  }));
 }
 window.__onSpeakStart=function(){if(!tmAudio){tmAudio=Date.now();dbg();}
   /* Sound started, so the "the voice never worked" watchdog is answering the wrong question. It used
@@ -3850,7 +3871,7 @@ window.__onVoiceError=function(code){mqRestore();
   }
   else{setMic(false);addMsg('bot','مسمعتش كويس، حاول تاني.');}
 };
-window.__onSpeakDone=function(){ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+window.__onSpeakDone=function(){ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 
@@ -4426,7 +4447,7 @@ async function send(source){
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
-    window.__nvStream=function(tx){if(!tx){return;}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();tmSend=Date.now();tmChunk=0;tmDisp=0;tmAudio=0;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
+    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
