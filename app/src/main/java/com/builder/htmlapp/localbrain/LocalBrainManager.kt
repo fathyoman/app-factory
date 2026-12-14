@@ -42,7 +42,12 @@ class LocalBrainManager(
 
         /** Room for the engine's cache files on top of the model itself. */
         const val DEFAULT_MIN_FREE_BYTES = 300L * 1024 * 1024
-        const val DEFAULT_MAX_TOKENS = 1280
+        /**
+         * The most the local brain may write in one reply. It was 1280, which on a phone that decodes
+         * at 4.2 tokens a second is five minutes of generation for an answer nobody waits for. 256 is
+         * about a minute, and a long answer is asked for in a second turn instead of stalling the first.
+         */
+        const val DEFAULT_MAX_TOKENS = 256
     }
 
     /**
