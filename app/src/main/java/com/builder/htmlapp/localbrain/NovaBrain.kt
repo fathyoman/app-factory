@@ -51,9 +51,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     /**
      * Set when the page stopped waiting for the current job.
      *
-     * The work keeps running, because a native call cannot be interrupted, but it is no longer the
-     * answer somebody wants: the slot frees at once, its late result is dropped, and the next question
-     * is queued instead of being refused behind it.
+     * Native work keeps running because it cannot be interrupted. Its late result is dropped, but the
+     * worker slot remains occupied until it returns so another model call is not queued behind it.
      */
     private var jobAbandoned = false
     /** How many jobs the page walked away from, and how many were superseded. Read by the report. */
