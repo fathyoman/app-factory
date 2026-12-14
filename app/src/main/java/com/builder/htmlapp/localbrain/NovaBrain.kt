@@ -65,8 +65,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * seconds, and the log is the only place that difference is visible.
      */
     private fun running(): String = synchronized(jobLock) {
-        if (jobDone) "" else jobKind + "@" + ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s" +
-            (if (jobAbandoned) "!abandoned" else "")
+        if (jobDone && !nativeWorkSlot.isOccupied()) "" else jobKind + "@" +
+            ((System.currentTimeMillis() - jobStartedAt) / 1000L) + "s" +
+            (if (jobAbandoned) "!abandoned" else "") +
+            (if (jobDone && nativeWorkSlot.isOccupied()) "!native-still-running" else "")
     }
 
     /**
