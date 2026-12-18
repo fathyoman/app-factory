@@ -3382,6 +3382,15 @@ window.speakReport=function(played,total){
     addStep(txt);
   }catch(e){}
 };
+/* هل الرد اللي وصل كامل؟ الستريم اللي بيقفل من غير finishReason معناه الاتصال اتقطع في النص،
+   والرد ناقص — مش ناجح. القرار هنا نقي عشان يتختبر. */
+function nvStreamState(fr,gotText){
+  var f=String(fr||'').toUpperCase();
+  if(!gotText){return {incomplete:true,reason:'empty'};}
+  if(!f){return {incomplete:true,reason:'no-finish'};}
+  if(f==='STOP'){return {incomplete:false,reason:''};}
+  return {incomplete:true,reason:f};
+}
 function nvTruncNote(fr){
   try{
     if(!fr||fr==='STOP'){return;}
@@ -3421,7 +3430,11 @@ async function readSSE(r){
   if(buf&&buf.trim().length){try{var ln1=buf.trim();buf='';if(ln1.indexOf('data:')===0){var js1=ln1.slice(5).trim();if(js1&&js1!=='[DONE]'){var ev1=JSON.parse(js1);var c1=ev1.candidates&&ev1.candidates[0];if(c1&&c1.finishReason){fr=c1.finishReason;}var ps1=(c1&&c1.content&&c1.content.parts)||[];for(var pi1=0;pi1<ps1.length;pi1++){var p1=ps1[pi1];if(p1.functionCall){got=true;parts.push(p1);}else if(p1.text){got=true;if(!tmChunk){tmChunk=Date.now();dbg();}var last1=parts[parts.length-1];if(last1&&last1.text!==undefined&&!last1.functionCall){last1.text+=p1.text;}else{parts.push({text:p1.text});}sqFeed(p1.text);}}}}}catch(e){}}
   if(!got){throw new Error('empty stream');}
   nvTruncNote(fr);
-  return {parts:parts};
+  var st=nvStreamState(fr,got);
+  if(st.incomplete&&st.reason==='no-finish'){
+    try{window.__nvTrunc='NO_FINISH';addStep('الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');}catch(e){}
+  }
+  return {parts:parts,incomplete:st.incomplete,reason:st.reason};
 }
 
 var NV_RO={capabilities:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
@@ -3453,7 +3466,11 @@ async function readSSE2(r){
   if(buf&&buf.trim().length){try{var ln2=buf.trim();buf='';if(ln2.indexOf('data:')===0){var js2=ln2.slice(5).trim();if(js2&&js2!=='[DONE]'){var ev2=JSON.parse(js2);var c2=ev2.candidates&&ev2.candidates[0];if(c2&&c2.finishReason){fr=c2.finishReason;}var ps2=(c2&&c2.content&&c2.content.parts)||[];for(var pi2=0;pi2<ps2.length;pi2++){var p2=ps2[pi2];if(p2.functionCall){got=true;parts.push(p2);}else if(p2.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last2=parts[parts.length-1];if(last2&&last2.text!==undefined&&!last2.functionCall){last2.text+=p2.text;}else{parts.push({text:p2.text});}if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}}catch(e){}}
   if(!got){throw new Error('empty stream');}
   nvTruncNote(fr);
-  return {parts:parts};
+  var st2=nvStreamState(fr,got);
+  if(st2.incomplete&&st2.reason==='no-finish'){
+    try{window.__nvTrunc='NO_FINISH';addStep('الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');}catch(e){}
+  }
+  return {parts:parts,incomplete:st2.incomplete,reason:st2.reason};
 }
 async function chatGemini(sys,msgs,key){
   try{return await chatGeminiInner(sys,msgs,key);}
