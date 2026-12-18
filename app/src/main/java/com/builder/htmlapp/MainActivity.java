@@ -224,14 +224,6 @@ public class MainActivity extends Activity {
                 }
                 super.onPageStarted(view, url, favicon);
             }
-            /* المضيفين المسموحين للصفحة: واجهات بيانات وموديلات. مش فيهم أي CDN بيسلّم كود. */
-            private boolean remoteAllowed(String h) {
-                if (h == null || h.isEmpty()) { return false; }
-                for (String ok : REMOTE_OK) {
-                    if (h.equals(ok) || h.endsWith("." + ok)) { return true; }
-                }
-                return false;
-            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String rs = request.getUrl().getScheme() == null ? "" : request.getUrl().getScheme();
                 if (!rs.equals("http") && !rs.equals("https")) { return null; }
@@ -1438,6 +1430,12 @@ public class MainActivity extends Activity {
                 synchronized (this) { id = ++fetchSeq; }
                 if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
                     fetchCallback(id, false, "Only http/https URLs are allowed");
+                    return id;
+                }
+                /* نفس قايمة الصفحة: الجسر ده كان بيفتح أي مضيف، فالواجهة تقدر تبعت بيانات لأي سيرفر. */
+                if (!remoteAllowed(hostOf(url))) {
+                    noteBlockedRemote(hostOf(url));
+                    fetchCallback(id, false, "مضيف ممنوع: " + hostOf(url));
                     return id;
                 }
                 com.builder.htmlapp.engine.NovaOutcome fetched = com.builder.htmlapp.engine.NovaGate.invoke("web_fetch",
@@ -2670,6 +2668,16 @@ public class MainActivity extends Activity {
     }
 
     /** اسم المضيف من رابط، للمورد اللي البوابة بتسجل عليه. */
+    /* المضيفين المسموحين للصفحة: واجهات بيانات وموديلات. مش فيهم أي CDN بيسلّم كود.
+       عضو في MainActivity نفسها لأن الـWebViewClient وجسر الجافاسكريبت الاتنين بيسألوا. */
+    private boolean remoteAllowed(String h) {
+        if (h == null || h.isEmpty()) { return false; }
+        for (String ok : REMOTE_OK) {
+            if (h.equals(ok) || h.endsWith("." + ok)) { return true; }
+        }
+        return false;
+    }
+
     private static String hostOf(String url) {
         if (url == null) { return ""; }
         String s = url.trim();

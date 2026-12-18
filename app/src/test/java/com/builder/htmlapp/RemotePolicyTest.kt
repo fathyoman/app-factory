@@ -62,6 +62,15 @@ class RemotePolicyTest {
     }
 
     @Test
+    fun theNativeFetchBridgeUsesTheSameList() {
+        val text = source()
+        val start = text.indexOf("public int fetchUrl(")
+        assertTrue("fetchUrl is missing", start > 0)
+        val region = text.substring(start, minOf(text.length, start + 1400))
+        assertTrue("fetchUrl can still reach any host", region.contains("remoteAllowed(hostOf(url))"))
+    }
+
+    @Test
     fun theInterceptorNoLongerTrustsAPageFlag() {
         val text = source()
         val start = text.indexOf("shouldInterceptRequest")
