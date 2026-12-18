@@ -1491,7 +1491,7 @@ function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.g
 async function nvOtaFind(H){
  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?per_page=40',{headers:H});
  if(!r.ok){throw new Error('GitHub رد '+r.status);}
- var best=null;((await r.json()).artifacts||[]).forEach(function(a){var run=a.workflow_run||{};if(run.head_branch!=='main'||run.conclusion!=='success'){return;}var m=!a.expired&&/^Nova-web-v(\d+)-b(\d+)-m(\d+)$/.exec(a.name||'');if(m){var o={id:a.id,size:a.size_in_bytes,ver:+m[1],base:+m[2],min:+m[3],run:run.id};if(!best||o.ver>best.ver){best=o;}}});
+ var best=null;((await r.json()).artifacts||[]).forEach(function(a){var run=a.workflow_run||{};if(run.head_branch!=='main'||run.conclusion!=='success'){return;}var m=!a.expired&&/^Nova-web-v(\d+)-b(\d+)-m(\d+)$/.exec(a.name||'');if(m){var o={id:a.id,size:a.size_in_bytes,ver:+m[1],base:+m[2],min:+m[3],run:run.id,sha:String(a.digest||'')};if(!best||o.ver>best.ver){best=o;}}});
  return best;}
 async function nvOtaShow(){
  var box=document.getElementById('otaBtns');if(!box){return;}box.textContent='';
@@ -1515,7 +1515,17 @@ async function nvOtaDownload(info){
   nvOtaMsg('بنزّل التحديث ('+Math.max(1,Math.round(info.size/1024))+' كيلو)...');
   var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+info.id+'/zip',{headers:H});
   if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
-  var fl=await nvUnzipFirst(await rz.arrayBuffer());
+  var zbuf=await rz.arrayBuffer();
+  /* الحزمة دي كود بيشتغل بكل جسور الموبايل، فلازم نتأكد إنها اللي اتبنت فعلًا قبل ما تتخزن أو
+     تتشغّل. GitHub بيقول بصمة كل artifact، ونفس الفحص اللي عملناه للـAPK بيتعمل هنا. */
+  if(!info.sha){nvOtaMsg('الحزمة دي مش منشور معاها بصمة، فمش هخزّنها. هفضل على النسخة اللي عندك.');return;}
+  var want=String(info.sha).replace(/^sha256:/i,'').toLowerCase();
+  var got=await nvShaHex(zbuf);
+  if(!nvShaMatch(want,got)){
+    nvOtaMsg('الحزمة اللي نزلت مش مطابقة للبصمة المنشورة (المتوقع '+want.slice(0,12)+'... واللي نزل '+String(got).slice(0,12)+'...). مش هخزّنها، وهتفضل على النسخة اللي عندك.');
+    return;
+  }
+  var fl=await nvUnzipFirst(zbuf);
   var html=new TextDecoder('utf-8').decode(fl.bytes);
   var m=html.match(/<!--NOVA-OTA (\{[^}]*\})-->\s*$/);
   if(!m||html.indexOf('</html>')<0||html.length<50000){throw new Error('ملف التحديث مش سليم');}

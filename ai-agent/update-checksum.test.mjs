@@ -65,3 +65,16 @@ test('a corrupted download does not match the published checksum', async () => {
   assert.ok(nvShaMatch(want, await nvShaHex(good)));
   assert.ok(!nvShaMatch(want, await nvShaHex(bad)), 'one changed byte must be refused');
 });
+
+test('the OTA artifact digest GitHub publishes is read the same way', () => {
+  const digest = 'sha256:21cc3e2318011c9b8246e5c6dbd07cbbde3cfaf9e349ebe3847516f5ddde58ea';
+  const want = nvShaParse(digest);
+  assert.equal(want, '21cc3e2318011c9b8246e5c6dbd07cbbde3cfaf9e349ebe3847516f5ddde58ea');
+  assert.ok(nvShaMatch(want, want.toUpperCase()), 'case must not matter');
+  assert.ok(!nvShaMatch(want, '21cc3e2318011c9b8246e5c6dbd07cbbde3cfaf9e349ebe3847516f5ddde58e0'), 'one different character must be refused');
+});
+
+test('a web bundle with no published digest is never stored', () => {
+  assert.equal(nvShaParse(''), '', 'an empty digest must not become a match');
+  assert.ok(!nvShaMatch('', ''), 'two missing digests are not a match');
+});
