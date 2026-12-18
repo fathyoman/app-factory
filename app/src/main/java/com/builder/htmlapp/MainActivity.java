@@ -135,8 +135,10 @@ public class MainActivity extends Activity {
     private static final String[] REMOTE_OK = new String[] {
         "generativelanguage.googleapis.com",
         "api.github.com",
-        "github.com", "objects.githubusercontent.com", "raw.githubusercontent.com",
-        "huggingface.co", "cdn-lfs.huggingface.co",
+        "github.com", "raw.githubusercontent.com",
+        /* التحميل الفعلي بيروح على مضيف تاني بعد 302: ملفات الإصدارات، وحزم الـartifact */
+        "release-assets.githubusercontent.com", "pipelines.actions.githubusercontent.com",
+        "huggingface.co", "us.aws.cdn.hf.co",
         "api.groq.com", "openrouter.ai", "text.pollinations.ai",
         "api.aladhan.com", "api.open-meteo.com", "nominatim.openstreetmap.org",
         "html.duckduckgo.com", "lite.duckduckgo.com",
@@ -239,8 +241,11 @@ public class MainActivity extends Activity {
                 String host = request.getUrl().getHost() == null ? "" : request.getUrl().getHost().toLowerCase(java.util.Locale.US);
                 if (remoteAllowed(host)) { return null; }
                 noteBlockedRemote(host);
-                return new android.webkit.WebResourceResponse("text/plain", "utf-8",
-                    new java.io.ByteArrayInputStream(new byte[0]));
+                /* 403 مش 200 فاضي: الـ200 الفاضي كان بيخلي كود التنزيل يقبل الفشل كإنه ملف وصل،
+                   فيطلع «الملف مش مطابق للبصمة» بدل «المضيف ممنوع». */
+                return new android.webkit.WebResourceResponse("text/plain", "utf-8", 403,
+                    "Forbidden", java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"),
+                    new java.io.ByteArrayInputStream("blocked host: ".getBytes()));
             }
             @Override public void onPageFinished(WebView view, String url) {
                 recoverOutboxOnce();

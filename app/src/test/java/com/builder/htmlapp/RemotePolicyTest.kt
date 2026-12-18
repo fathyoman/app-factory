@@ -37,6 +37,23 @@ class RemotePolicyTest {
     }
 
     @Test
+    fun theRedirectTargetsOfTheDownloadsAreAllowed() {
+        // a 302 lands somewhere else: the model download and the release/artifact downloads
+        val list = allowList()
+        assertTrue("model CDN is not allowed", list.contains("us.aws.cdn.hf.co"))
+        assertTrue("release asset host is not allowed", list.contains("release-assets.githubusercontent.com"))
+        assertTrue("artifact download host is not allowed", list.contains("pipelines.actions.githubusercontent.com"))
+    }
+
+    @Test
+    fun aBlockedHostIsAnsweredWith403() {
+        val text = source()
+        val start = text.indexOf("noteBlockedRemote(host)")
+        val region = text.substring(start, minOf(text.length, start + 500))
+        assertTrue("a blocked host still answers with an empty 200", region.contains("403"))
+    }
+
+    @Test
     fun noHostThatServesCodeIsAllowed() {
         val list = allowList()
         for (bad in listOf("jsdelivr", "esm.sh", "unpkg", "cdnjs", "skypack", "githubusercontent.com/madjin")) {
