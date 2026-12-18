@@ -77,9 +77,10 @@ object ArabicRouter {
     }
 
     /** Returns JSON: {matched, reply, parseMs, execMs, kind}. */
+    /* مفيش مسار من غير رقم: التأكيد لازم يحمل رقم السؤال اللي طلبه، وإلا ما ينفّذش حاجة. */
     fun handle(ctx: Context, text: String): String = handle(ctx, text, "")
 
-    /** confirmId is the id this ask returned; an empty one only answers the newest pending ask. */
+    /** confirmId is the id this ask returned. An empty one can never confirm a pending command. */
     fun handle(ctx: Context, text: String, confirmId: String): String {
         val j = JSONObject()
         try {
@@ -89,8 +90,8 @@ object ArabicRouter {
             if (pend != null) {
                 if (System.currentTimeMillis() - pendingAt > CONFIRM_MS) {
                     pending = null
-                } else if (confirmId.isNotEmpty() && confirmId != pendingId) {
-                    /* an answer to a different question is not a confirmation of this one */
+                } else if (confirmId.isEmpty() || confirmId != pendingId) {
+                    /* بلا رقم، أو برقم سؤال تاني: دي مش تأكيد للأمر ده. بنلغيه ومش بننفّذ. */
                     pending = null
                 } else if (ArabicParser.isYes(text)) {
                     pending = null

@@ -4436,15 +4436,17 @@ async function send(source){
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;
       try{
-        /* لو الراوتر سأل تأكيد، بنحفظ رقم السؤال ونبعته مع الرد عليه، عشان «اه» ما تنفعش لسؤال تاني. */
-        if(window.__nvConfirmId&&Android.nova2Confirm&&/^(اه|أه|ايه|ايوه|أيوه|لا|لأ|لاء)\s*$/.test(_t)){
-          _r=JSON.parse(Android.nova2Confirm(_t,window.__nvConfirmId));
+        /* فيه سؤال تأكيد مفتوح: كل رسالة بتروح للراوتر ومعاها رقم السؤال، مهما كانت صيغة الرد.
+           قبل كده كان الـid بيتبعت لسبع كلمات بس، والراوتر بيقبل خمسطاش — فأي «تمام» أو «ماشي»
+           كانت بتروح من غير الـid وتنفّذ الأمر. مفيش مسار تاني خلاص. */
+        if(window.__nvConfirmId){
+          if(Android.nova2Confirm){_r=JSON.parse(Android.nova2Confirm(_t,window.__nvConfirmId));}
+          else{_r={matched:false};}
           window.__nvConfirmId='';
         }else{
-          window.__nvConfirmId='';
           _r=JSON.parse(Android.nova2(_t));
-          if(_r&&_r.confirmId){window.__nvConfirmId=String(_r.confirmId);}
         }
+        if(_r&&_r.confirmId){window.__nvConfirmId=String(_r.confirmId);}
       }catch(e){_r=null;}
       if(_r&&_r.matched){
         var _ms=Math.round((performance.now()-_p0)*10)/10;
