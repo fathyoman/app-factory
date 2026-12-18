@@ -441,6 +441,15 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new LifecycleBridge(), "NovaLifecycleNative");
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
+        /* NativeTts is an optional build-time class: native-tts/ is copied into the tree by the
+           build, not committed. Registering it by name keeps this file compiling with or without
+           it, and stops the workflow from patching this source with a text replacement. */
+        try {
+            Class<?> nt = Class.forName("com.builder.htmlapp.NativeTts");
+            Object inst = nt.getConstructor(android.app.Activity.class, android.webkit.WebView.class)
+                            .newInstance(MainActivity.this, w);
+            w.addJavascriptInterface(inst, "NativeTts");
+        } catch (Throwable ignored) {}
         w.addJavascriptInterface(new Object() {
             /**
              * What is actually installed, read from the package manager instead of from the page.

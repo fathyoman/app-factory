@@ -52,14 +52,6 @@ jobs:
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
-          python3 - <<'PY'
-          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
-          s = open(p, encoding="utf-8").read()
-          key = "        w.addJavascriptInterface(new Object() {"
-          assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n' + key, 1)
-          open(p, "w", encoding="utf-8").write(s)
-          PY
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
       - name: Verify APK packages the wireless-pairing native library
         run: |
