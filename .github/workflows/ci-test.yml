@@ -1,7 +1,8 @@
 name: CI unit tests
 
 # Free check for pull requests (public repo). It runs the JUnit tests only.
-# No push trigger, no signing secrets, no artifacts. Builds stay manual (docs/SHIPPING.md).
+# Runs on push to main and by hand: no signing secrets, no artifacts. Releases stay manual
+# (docs/SHIPPING.md); this job only proves the tree compiles and the tests pass.
 on:
   pull_request:
   push:
@@ -31,8 +32,8 @@ jobs:
           gradle-version: '8.7'
       - name: Ensure Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Prepare the web assets the way the build does
         run: |
           set -e
@@ -48,7 +49,10 @@ jobs:
         run: |
           set -e
           mkdir -p app/src/main/java/com/builder/htmlapp app/src/main/java/com/k2fsa/sherpa/onnx
+          # Pinned by tag and checked: the clone is a build input like any other pinned download.
           git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          test "$(git -C /tmp/sherpa-src describe --tags --exact-match 2>/dev/null)" = "v1.12.14" || { echo "sherpa-onnx is not at v1.12.14"; exit 1; }
+          test -f /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/OfflineTts.java || { echo "sherpa-onnx java api missing"; exit 1; }
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
