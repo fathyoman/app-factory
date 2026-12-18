@@ -3502,7 +3502,7 @@ async function chatGeminiInner(sys,msgs,key){
           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:TOOLS),generationConfig:nvGC(GMODELS[gmIdx])})
         ,signal:ac9.signal});
       }catch(fe){clearTimeout(window.__nvTmo);
-        if(spokeThisReply){return {ok:true,reply:reply};}
+        if(spokeThisReply){return {ok:true,reply:reply,incomplete:true,failed:true,reason:'provider'};}
         dbgHttp=0;
         if(fe&&fe.name==='AbortError'&&mi<GMODELS.length-1){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();addStep(__old+' اتأخر، بجرب '+GMODELS[gmIdx]);continue;}
         return {ok:false,err:'network '+(fe&&fe.name==='AbortError'?'انتهت المهلة':fe.message)};
@@ -3515,7 +3515,7 @@ async function chatGeminiInner(sys,msgs,key){
         clearTimeout(window.__nvTmo);try{localStorage.setItem(liveOn?'aiGoodLive':'aiGoodChat',GMODELS[gmIdx]);localStorage.setItem((liveOn?'aiGoodLive':'aiGoodChat')+'Ts',String(Date.now()));}catch(e){}break;}
       tx=await r.text();
       if(r.status===400&&/thinking/i.test(tx)&&!window.__noThink){window.__noThink=true;nvLog('warn','thinking config rejected by '+GMODELS[gmIdx]);mi--;continue;}
-      if(spokeThisReply){return {ok:true,reply:reply};}
+      if(spokeThisReply){return {ok:true,reply:reply,incomplete:true,failed:true,reason:'provider'};}
       if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();if(mi<GMODELS.length-1){addStep(__old+' '+(r.status===503?'زحمة':(r.status===429?'وصل حده':'مش راضي يرد'))+'، بجرب '+GMODELS[gmIdx]);continue;}}
       break;
     }
