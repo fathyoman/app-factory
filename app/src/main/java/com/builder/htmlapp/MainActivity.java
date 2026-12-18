@@ -1207,6 +1207,12 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{\"matched\":false}"; }
                 return ArabicRouter.INSTANCE.handle(MainActivity.this, text == null ? "" : text);
             }
+            /* The confirmation the router is waiting for belongs to one ask. The page passes the id
+               it got back, so an "اه" meant for something else cannot send a message. */
+            @JavascriptInterface public String nova2Confirm(String text, String confirmId) {
+                if (!isTrustedCaller()) { return "{\"matched\":false}"; }
+                return ArabicRouter.INSTANCE.handle(MainActivity.this, text == null ? "" : text, confirmId == null ? "" : confirmId);
+            }
             @JavascriptInterface public void nova2Warm() {
                 if (!isTrustedCaller()) { return; }
                 ArabicRouter.INSTANCE.warm(MainActivity.this);

@@ -32,7 +32,11 @@ object ArabicRouter {
     @Volatile private var refreshing = false
     @Volatile private var pending: Parsed? = null
     @Volatile private var pendingAt: Long = 0L
-    private const val CONFIRM_MS = 30000L
+    /* A confirmation belongs to the request that produced it. A bare yes was accepted for any
+       pending command for half a minute, so an "اه" meant for something else could send a message. */
+    @Volatile private var pendingId: String = ""
+    private var idSeq: Long = 0L
+    private const val CONFIRM_MS = 10000L
     private const val APPS_TTL_MS = 5 * 60 * 1000L
 
     private fun loadApps(ctx: Context): List<AppEntry> {
@@ -73,7 +77,10 @@ object ArabicRouter {
     }
 
     /** Returns JSON: {matched, reply, parseMs, execMs, kind}. */
-    fun handle(ctx: Context, text: String): String {
+    fun handle(ctx: Context, text: String): String = handle(ctx, text, "")
+
+    /** confirmId is the id this ask returned; an empty one only answers the newest pending ask. */
+    fun handle(ctx: Context, text: String, confirmId: String): String {
         val j = JSONObject()
         try {
             val t0 = System.nanoTime()
@@ -81,6 +88,9 @@ object ArabicRouter {
             val pend = pending
             if (pend != null) {
                 if (System.currentTimeMillis() - pendingAt > CONFIRM_MS) {
+                    pending = null
+                } else if (confirmId.isNotEmpty() && confirmId != pendingId) {
+                    /* an answer to a different question is not a confirmation of this one */
                     pending = null
                 } else if (ArabicParser.isYes(text)) {
                     pending = null
@@ -102,7 +112,8 @@ object ArabicRouter {
             if (parsed.needsConfirm) {
                 pending = parsed
                 pendingAt = System.currentTimeMillis()
-                return done(j, true, parsed.ask + " (قول اه أو لا)", (t1 - t0) / 1e6, 0.0, "ask")
+                pendingId = "c" + (++idSeq)
+                return done(j, true, parsed.ask + " (قول اه أو لا)", (t1 - t0) / 1e6, 0.0, "ask").replaceFirst("}", ",\"confirmId\":\"" + pendingId + "\"}")
             }
             val reply = execute(ctx, parsed.cmd)
             return done(j, true, reply, (t1 - t0) / 1e6, (System.nanoTime() - t1) / 1e6, parsed.cmd.javaClass.simpleName)
