@@ -4686,7 +4686,9 @@ async function send(source){
       var res;
       if(pv==='gemini'){res=await chatGemini(sys,msgs,gkey());}
       else{res=await chatOAI(pv,sys,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
-      if(!res.ok&&spokeThisReply){res={ok:true,reply:''};}
+      /* الصوت بدأ قبل ما المزود يقع. ده مش نجاح: الرد فاضي والفشل حقيقي، فبنسجّله ونقول للمستخدم
+         إن الرد وقف — بدل ما نحوّله لنجاح ويطلع «خلصت الخطوات» على رد ما وصلش. */
+      if(!res.ok&&spokeThisReply){res={ok:true,reply:'',failed:true,reason:res.err||'provider'};window.__nvLastFailed=res.reason;}
       if(!res.ok&&/\s5\d\d/.test(res.err||'')){
         await new Promise(function(r){setTimeout(r,1200);});
         if(pv==='gemini'){res=await chatGemini(sys,msgs,gkey());}
@@ -4718,7 +4720,10 @@ async function send(source){
       if(!bookRefused&&reply&&String(reply).indexOf(NIB)>=0){reply=NIB;bookRefused=true;srcTag='مش في الكتب';}
     }catch(e){}
     try{var _lt={first:tmChunk?tmChunk-tmSend:null,total:Date.now()-tmSend,model:GMODELS[gmIdx]};nvLog('lat',JSON.stringify(_lt));if(/\u0645\u0642\u062f\u0631\u0634|\u0645\u0634 \u0642\u0627\u062f\u0631|\u0645\u0639\u0646\u062f\u064a\u0634 \u0623\u062f\u0627\u0629|\u0645\u0634 \u0628\u062f\u0639\u0645|\u0645\u0634 \u0645\u062a\u0627\u062d/.test(reply||'')){var _u=HIST.filter(function(m){return m.role==='user';}).slice(-1)[0];nvLog('gap',(_u&&_u.text||'').slice(0,120));}}catch(e){}
-    clearInterval(tint);thinking.classList.remove('think');thinking.textContent=reply||doneLine('');
+    clearInterval(tint);thinking.classList.remove('think');
+    /* الرد الفاضي بعد فشل مزوّد بيتقال صريح، مش بيتغطى بجملة «خلصت». */
+    if(!reply&&window.__nvLastFailed){try{addStep('الموديل ما رجّعش رد: '+String(window.__nvLastFailed).slice(0,180));}catch(e){}}
+    thinking.textContent=reply||doneLine('');
     if(!liveOn&&reply){try{var _tg=document.createElement('div');_tg.className='srctag';_tg.textContent=srcTag+(OFF.on?' • بدون نت':'');thinking.appendChild(_tg);}catch(e){}}
     if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);
