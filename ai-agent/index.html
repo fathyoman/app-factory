@@ -4178,8 +4178,8 @@ setTimeout(function(){
 },7000);
 function loadScript(u){return new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=res;s.onerror=function(){rej(new Error('offline'));};document.head.appendChild(s);});}
 async function pdfText(file){
-  if(!window.pdfjsLib){await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');}
-  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  if(!window.pdfjsLib){await loadScript('vendor/pdf.min.js');}
+  pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
   var buf=await file.arrayBuffer();
   var pdf=await pdfjsLib.getDocument({data:buf,disableWorker:true}).promise;
   var out='';
@@ -5227,7 +5227,7 @@ var NB={ready:false,busy:false,sess:null,voice:null,ctx:null,gen:0,srcs:[],endT:
 var NB_RUNTIME='ort/ort.wasm.min.js';
 var NB_RUNTIME_WASM='ort/ort-wasm-simd.wasm';
 var NB_FILES=[
- ['esp','https://cdn.jsdelivr.net/gh/Oddadmix/nabra-tts@main/src/vendor/espeak-ng-ar.mjs','نطق الحروف (2 ميجا)'],
+ ['esp','vendor/espeak-ng-ar.mjs','نطق الحروف (2 ميجا)'],
  ['voice','https://huggingface.co/oddadmix/Nabra-7M-Distill-ONNX/resolve/main/voices/af_msa.bin','نبرة الصوت'],
  /* The engine runs on wasm (no WebGPU in the WebView), and fp16 weights on wasm came back as zeros
     on his phone: 25800 samples, peak 0.000. The fp32 export is 14 MB bigger and actually sounds. */
