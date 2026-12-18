@@ -32,8 +32,17 @@ jobs:
           gradle-version: '8.7'
       - name: Ensure Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then
+            yes | "$SM" --licenses > /dev/null
+            "$SM" "platforms;android-34" "build-tools;34.0.0"
+          elif command -v sdkmanager > /dev/null 2>&1; then
+            yes | sdkmanager --licenses > /dev/null
+            sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          else
+            echo "sdkmanager is not on this image; the runner already carries android-34 and build-tools 34.0.0, so the build below is the check"
+          fi
       - name: Prepare the web assets the way the build does
         run: |
           set -e
