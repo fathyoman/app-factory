@@ -43,6 +43,7 @@ public class ApkUpdateService extends Service {
         final String url = intent == null ? null : intent.getStringExtra("url");
         final String token = intent == null ? null : intent.getStringExtra("token");
         final String name = intent == null ? "Nova-update.apk" : intent.getStringExtra("name");
+        final String sha = intent == null ? "" : intent.getStringExtra("sha256");
         try { goForeground(0, "Starting"); } catch (Throwable ignored) {}
         final PowerManager.WakeLock wl;
         PowerManager.WakeLock tmp = null;
@@ -54,7 +55,7 @@ public class ApkUpdateService extends Service {
         wl = tmp;
         new Thread(new Runnable() { public void run() {
             try {
-                work(url, token, name);
+                work(url, token, name, sha);
             } catch (Throwable t) {
                 fail("خطأ: " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
             } finally {
@@ -119,7 +120,22 @@ public class ApkUpdateService extends Service {
         return c;
     }
 
-    private void work(String url, String token, String name) throws Throwable {
+    /* SHA-256 of a file, lower-case hex. */
+    private static String sha256Of(java.io.File f) throws Throwable {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        java.io.FileInputStream fs = new java.io.FileInputStream(f);
+        try {
+            byte[] b = new byte[65536];
+            int n;
+            while ((n = fs.read(b)) > 0) { md.update(b, 0, n); }
+        } finally { try { fs.close(); } catch (Throwable ignored) {} }
+        byte[] d = md.digest();
+        StringBuilder sb = new StringBuilder();
+        for (byte x : d) { sb.append(String.format("%02x", x & 0xff)); }
+        return sb.toString();
+    }
+
+    private void work(String url, String token, String name, String sha) throws Throwable {
         if (url == null || token == null) { fail("بيانات ناقصة"); return; }
         progress(0, "بنزّل");
         File zip = new File(getCacheDir(), "nova-update.zip");
@@ -216,6 +232,21 @@ public class ApkUpdateService extends Service {
             fail("التحميل فشل بعد " + MAX_ATTEMPTS + " محاولات. آخر سبب: " + lastWhy
                 + (got > 0 ? " (نزّل " + got + " بايت من " + (total > 0 ? String.valueOf(total) : "غير معروف") + ")" : ""));
             return;
+        }
+
+        /* The file about to be installed must be the one that was published. A mobile link stalls
+           (see MAX_ATTEMPTS above), and a truncated 111 MB download would otherwise reach the
+           installer looking like a normal update. */
+        if (sha != null && sha.length() > 0) {
+            progress(100, "بتأكد من بصمة الملف");
+            String got;
+            try { got = sha256Of(zip); }
+            catch (Throwable t) { fail("مقدرتش أحسب بصمة الملف اللي نزل: " + t.getClass().getSimpleName()); return; }
+            if (!got.equalsIgnoreCase(sha.trim())) {
+                fail("الملف اللي نزل مش مطابق للنسخة المنشورة (المتوقع " + sha.trim().substring(0, Math.min(12, sha.trim().length()))
+                    + "... واللي نزل " + got.substring(0, Math.min(12, got.length())) + "...). مش هثبته، جرب تنزيل تاني.");
+                return;
+            }
         }
 
         progress(100, "بجهز التثبيت");

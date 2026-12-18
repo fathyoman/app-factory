@@ -1432,8 +1432,22 @@ async function nvUpInstall(){
      nvUpMsg('وقف التنزيل: '+m);
    };
    stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+mb+' ميجا) في الخلفية...');
-   /* التوكن فاضي بقصد: الأصل المنشور مش محتاج تصريح، والخدمة بتبعت الهيدر بس لو التوكن مش فاضي. */
-   if(Android.updateApkNative(f.apk,'','Nova-'+f.vc+'.apk')){return;}
+   /* التوكن فاضي بقصد: الأصل المنشور مش محتاج تصريح، والخدمة بتبعت الهيدر بس لو التوكن مش فاضي.
+      البصمة بتتبعت مع الطلب: الخدمة بتحسبها على الملف اللي نزل وترفض التثبيت لو مش مطابقة. */
+   var wantHex='';
+   if(f.sha){try{var rsh=await fetch(f.sha);if(rsh.ok){wantHex=nvShaParse(await rsh.text());}}catch(e){}}
+   if(!wantHex){
+     nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
+     return;
+   }
+   var sent=false;
+   try{sent=Android.updateApkNative(f.apk,'','Nova-'+f.vc+'.apk',wantHex);}
+   catch(e){
+     /* صفحة أحدث من الـAPK المثبّت: الجسر القديم ما بيعرفش البصمة، فما ننزّلش من غيرها. */
+     nvUpMsg('التطبيق المثبّت أقدم من الصفحة دي فمش بيعرف يتأكد من البصمة. نزّل النسخة الكاملة من "افتح التحميل".');
+     return;
+   }
+   if(sent){return;}
   }
   stage='بنزّل Nova نسخة '+f.vc;nvUpMsg(stage+' ('+mb+' ميجا)...');
   var rz=await fetch(f.apk);if(!rz.ok){throw new Error('GitHub رد '+rz.status);}

@@ -1131,7 +1131,9 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() { public void run() { try { startActivity(fi); } catch (Exception e) { showToast("Install failed"); } }});
                 } catch (Throwable e) { showToast("Install failed"); }
             }
-            @JavascriptInterface public boolean updateApkNative(String url, String token, String name) {
+            /* sha256 is the checksum published with the release. The service refuses a file that
+               does not match it, so a stalled or replaced download cannot reach the installer. */
+            @JavascriptInterface public boolean updateApkNative(String url, String token, String name, String sha256) {
                 if (!isTrustedCaller()) { return false; }
                 try {
                     if (Build.VERSION.SDK_INT < 29) { showToast("Install needs Android 10+"); return false; }
@@ -1144,9 +1146,15 @@ public class MainActivity extends Activity {
                     ui.putExtra("url", url);
                     ui.putExtra("token", token);
                     ui.putExtra("name", name);
+                    ui.putExtra("sha256", sha256 == null ? "" : sha256.trim());
                     if (Build.VERSION.SDK_INT >= 26) { startForegroundService(ui); } else { startService(ui); }
                     return true;
                 } catch (Throwable t) { showToast("Update start failed"); return false; }
+            }
+            /* An older page may still call the three-argument form; it downloads without a checksum
+               and the service says so instead of pretending it verified anything. */
+            @JavascriptInterface public boolean updateApkNative(String url, String token, String name) {
+                return updateApkNative(url, token, name, "");
             }
             @JavascriptInterface public String nova2(String text) {
                 if (!isTrustedCaller()) { return "{\"matched\":false}"; }
