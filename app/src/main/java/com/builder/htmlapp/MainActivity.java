@@ -1154,6 +1154,7 @@ public class MainActivity extends Activity {
             /* An older page may still call the three-argument form; it downloads without a checksum
                and the service says so instead of pretending it verified anything. */
             @JavascriptInterface public boolean updateApkNative(String url, String token, String name) {
+                if (!isTrustedCaller()) { return false; }
                 return updateApkNative(url, token, name, "");
             }
             @JavascriptInterface public String nova2(String text) {
