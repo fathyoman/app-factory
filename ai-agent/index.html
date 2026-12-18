@@ -1331,6 +1331,22 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
  * ياخد الإصلاح. أي نسخة توصل main لازم يكون رقمها ما اتستخدمش قبل كده.
  */
 function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
+/* بصمة الملف اللي نزل: الـAPK بيتثبت على الموبايل، فالتنزيل لازم يتأكد قبل التثبيت إن اللي
+   وصل هو اللي اتبنى فعلًا. الملف اللي بيتنشر جنبه (apk.sha256) هو المرجع. */
+function nvShaHex(ab){
+  if(!(window.crypto&&crypto.subtle&&crypto.subtle.digest)){return Promise.reject(new Error('الموبايل مش بيدعم حساب البصمة'));}
+  return crypto.subtle.digest('SHA-256',ab).then(function(d){
+    var u8=new Uint8Array(d),h='';
+    for(var i=0;i<u8.length;i++){h+=('0'+u8[i].toString(16)).slice(-2);}
+    return h;
+  });
+}
+/* أول ٦٤ حرف hex في الملف هو البصمة؛ الباقي (اسم الملف) مش مهم. */
+function nvShaParse(txt){
+  var m=/([0-9a-fA-F]{64})/.exec(String(txt||''));
+  return m?m[1].toLowerCase():'';
+}
+function nvShaMatch(a,b){return !!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
 var NV_VC_OFFSET=1101; /* must match nova.versionCodeOffset in gradle.properties */
 async function nvUpFind(){
@@ -1345,13 +1361,19 @@ async function nvUpFind(){
     if(!rel||rel.draft||!rel.tag_name){continue;}
     var m=/^nova-(\d+)$/.exec(rel.tag_name);
     if(!m){continue;}
-    var vc=Number(m[1]),apk=null,as=rel.assets||[];
-    for(var j=0;j<as.length;j++){if(/\.apk$/i.test(as[j].name||'')){apk=as[j];break;}}
+    var vc=Number(m[1]),apk=null,sha=null,as=rel.assets||[];
+    for(var j=0;j<as.length;j++){
+      if(!apk&&/\.apk$/i.test(as[j].name||'')){apk=as[j];}
+      /* الإصدار بينشر ملف checksum جنب الـAPK. من غيره التنزيل بيتثبت من غير ما حد يتأكد
+         إن اللي نزل هو اللي اتبني. */
+      if(!sha&&/^apk\.sha256$/i.test(as[j].name||'')){sha=as[j];}
+    }
     if(!apk){continue;}
     if(!best||vc>best.vc){
       best={vc:vc,tag:rel.tag_name,
             url:rel.html_url||('https://github.com/fathyoman/app-factory/releases/tag/'+rel.tag_name),
-            apk:apk.browser_download_url||apk.url,size:apk.size||0,at:rel.published_at||rel.created_at||''};
+            apk:apk.browser_download_url||apk.url,size:apk.size||0,at:rel.published_at||rel.created_at||'',
+            sha:sha?(sha.browser_download_url||sha.url):''};
     }
   }
   if(!best){throw new Error('مفيش نسخة Nova منشورة');}
@@ -1416,7 +1438,23 @@ async function nvUpInstall(){
   stage='بنزّل Nova نسخة '+f.vc;nvUpMsg(stage+' ('+mb+' ميجا)...');
   var rz=await fetch(f.apk);if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
   var ab=await rz.arrayBuffer();
-  stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');
+  stage='بتأكد إن الملف اللي نزل هو اللي اتبنى';
+  nvUpMsg(stage+'...');
+  if(f.sha){
+    var want='';
+    try{var rs=await fetch(f.sha);if(rs.ok){want=nvShaParse(await rs.text());}}catch(e){}
+    if(!want){throw new Error('مقدرتش أقرا بصمة النسخة المنشورة، مش هثبت ملف مش متأكد منه');}
+    var got=await nvShaHex(ab);
+    if(!nvShaMatch(want,got)){
+      nvUpMsg('الملف اللي نزل مش مطابق للنسخة المنشورة (المتوقع '+want.slice(0,12)+'... واللي نزل '+String(got).slice(0,12)+'...). مش هثبته. جرب تنزيل تاني.');
+      return;
+    }
+    nvUpMsg('الملف مطابق للنسخة المنشورة ('+got.slice(0,12)+'...)، بفتح شاشة التثبيت...');
+  }else{
+    nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
+    return;
+  }
+  stage='بفتح شاشة التثبيت';
   localStorage.setItem('aiBuildSeen',f.tag);
   Android.installApk(nvB64(new Uint8Array(ab)),'Nova-'+f.vc+'.apk');
   nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء.');
