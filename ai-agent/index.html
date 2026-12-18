@@ -5151,8 +5151,14 @@ async function nbSetup0(){
 }
 function nbSetup(){if(NB.ready){return Promise.resolve();}if(NB.sp){return NB.sp;}var t0=Date.now();NB.err='';NB.stage='';NB.sp=Promise.race([nbSetup0(),new Promise(function(_,rej){setTimeout(function(){rej(new Error('انتهت المهلة بعد 60 ثانية'));},60000);})]).then(function(){NB.err='';NB.failed=false;NB.setupMs=Date.now()-t0;NB.sp=null;},function(e){NB.err=(NB.stage||'?')+': '+(e&&e.message||e);NB.sp=null;throw e;});return NB.sp;}
 function nbClean(t){
+  /* A link is not read out loud, but a reply that is only a link used to be spoken as nothing at
+     all: the URL was stripped and the sentence after it started from a comma. Say that the link is
+     in the chat instead, so the ear never hears a gap where the answer was. */
+  var hadLink=/https?:\/\/\S+/.test(String(t||''));
   t=String(t||'').replace(/[*_#`~>|]/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu,' ').replace(/\u061F/g,'?').replace(/\u060C/g,',').replace(/\u061B/g,';');
-  return t.replace(/[ \t]+/g,' ').trim();
+  t=t.replace(/[ \t]+/g,' ').replace(/\s+([,.!?;:])/g,'$1').trim();
+  if(hadLink){t=t.replace(/[\s,;:.!?]+$/,'');t=(t?t+'. ':'')+'اللينك موجود في الشات.';}
+  return t.trim();
 }
 function nbSplit(t){
   var out=[],cur='';
@@ -5422,6 +5428,7 @@ async function vsUpdate(){
   if(window.NativeTts){var nns=nnSt();rows.push(['صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);}
   rows.push(['Gemini العصبي',gk?'المفتاح موجود':'مفيش مفتاح',gk?'o':'g',gk?((GT.err?('آخر خطأ: '+GT.err):('الصوت: '+(localStorage.getItem('aiGeminiVoice')||'Achernar')))+(GT.ok?(' | اشتغل '+GT.ok+' مرة'):'')):'حط المفتاح من الإعدادات']);
   rows.push(['اللي هيتكلم دلوقتي',vsEngine(),'g','']);
+  try{rows.push(tailRow());}catch(e){}
   var sig=rows.map(function(r){return r.join('\u0001');}).join('\u0002');
   if(sig===VS.sig){return;}
   VS.sig=sig;
@@ -5712,6 +5719,26 @@ async function gtFetch(text,voice){
   if(/http 429/.test(last)){var hm=last.match(/(\d+)\s*h/),hrs=hm?Math.min(8,Math.max(1,Number(hm[1]))):3;GT.until=Date.now()+hrs*3600000;GT.noted=false;throw new Error('صوت Gemini خلص حد الاستخدام المجاني النهارده ('+last.slice(0,80)+')');}
   throw new Error(last||'فشل غير معروف');
 }
+/* Did the last reply actually play to its end? The audio clock says how much of the scheduled
+   audio was reached when the layer reported the finish; the counter keeps the last one and how
+   many replies came up short, so the voice panel can show a fact instead of an impression. */
+var TAILR={n:0,cut:0,last:null};
+function tailNote(played,total){
+  played=Number(played)||0;total=Number(total)||0;
+  if(total<=0){return;}
+  var short=total-played>0.15;
+  TAILR.n++;if(short){TAILR.cut++;}
+  TAILR.last={played:played,total:total,short:short,at:Date.now()};
+  try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}
+}
+window.TAILR=TAILR;window.tailNote=tailNote;
+function tailRow(){
+  var l=TAILR.last;
+  if(!l){return ['آخر رد اتكلم','لسه مفيش رد اتكلم','g','اتكلم رد واحد وشوف الرقم هنا'];}
+  var p=l.played.toFixed(1),t=l.total.toFixed(1);
+  if(!l.short){return ['آخر رد اتكلم','كامل لآخره ('+p+' من '+t+' ثانية)',(TAILR.cut?'a':'o'),'الردود اللي اتقطعت: '+TAILR.cut+' من '+TAILR.n];}
+  return ['آخر رد اتكلم','اتقطع ('+p+' من '+t+' ثانية)','r','الردود اللي اتقطعت: '+TAILR.cut+' من '+TAILR.n];
+}
 function gtFriendly(m){
   m=String(m||'');
   if(/429|حد الاستخدام|Rate limit|quota/i.test(m)){return 'الحد المجاني بتاع الصوت خلص النهارده (بيرجع تاني بعد كام ساعة)';}
@@ -5759,7 +5786,7 @@ async function gSpeak(text){
     if(!started){started=true;clearTimeout(speakWatch);if(window.__onSpeakStart){window.__onSpeakStart();}}
   }
   var total=NB.total||0,t0=NB.t0||0,reported=false;
-  function rep(){if(reported){return;}reported=true;var played=Math.max(0,Math.min(total,((NB.ctx.currentTime||0)-t0)));try{if(window.speakReport){window.speakReport(played,total);}}catch(e){}}
+  function rep(){if(reported){return;}reported=true;var played=Math.max(0,Math.min(total,((NB.ctx.currentTime||0)-t0)));try{if(window.speakReport){window.speakReport(played,total);}}catch(e){}try{if(window.tailNote){window.tailNote(played,total);}}catch(e){}}
   if(window.Voice){
     /* One finish, from the audio clock. The text stream has no say in it. */
     Voice.end().then(function(r){if(my===NB.gen){rep();var handed=false;

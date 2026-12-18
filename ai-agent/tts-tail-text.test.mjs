@@ -49,9 +49,26 @@ for (const [name, text] of Object.entries(cases)) {
     const joined = norm(chunks.join(' '));
     const clean = norm(nbClean(text));
     if (name.startsWith('punctuation')) {
-      assert.equal(joined, norm(clean.replace(/\.$/, '')), 'a punctuation-only piece must not be spoken');
+      assert.ok(!chunks.some((c) => !/[\u0600-\u06FFA-Za-z0-9]/.test(c)),
+        'a punctuation-only piece must not be spoken: ' + JSON.stringify(chunks));
       return;
     }
     assert.equal(joined, clean, 'the spoken chunks must carry the whole cleaned reply');
   });
 }
+
+// A reply that carries a link must still be spoken: the URL is not read out, but the ear gets a
+// sentence instead of a gap, and a reply that is only a link no longer plays silence.
+test('a reply that is only a link is still spoken', () => {
+  const spoken = nbClean('https://drive.google.com/file/d/abc123/view');
+  assert.ok(spoken.length > 0, 'the link reply spoke nothing at all');
+  assert.ok(/الشات/.test(spoken), 'the listener is not told where the link is: ' + spoken);
+  assert.ok(!/https?:/.test(spoken), 'the URL itself must not be read out');
+});
+
+test('text next to a link keeps the text and gains the note once', () => {
+  const spoken = nbClean('الملف اترفع هنا: https://example.com/x.zip تمام');
+  assert.ok(/الملف اترفع هنا/.test(spoken), 'the words around the link were lost: ' + spoken);
+  assert.ok(/تمام/.test(spoken), 'the words after the link were lost: ' + spoken);
+  assert.equal((spoken.match(/اللينك موجود في الشات/g) || []).length, 1, 'the note appears once');
+});

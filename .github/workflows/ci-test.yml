@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '20'
       - name: Web logic and privacy tests
-        run: node --test ai-agent/nova-core.test.mjs ai-agent/persona.test.mjs ai-agent/privacy-location.test.mjs ai-agent/memory-consent.test.mjs ai-agent/grounding-engine.test.mjs ai-agent/nova-lifecycle.test.mjs ai-agent/speech-stream.test.mjs ai-agent/voice-layer.test.mjs ai-agent/tts-tail-text.test.mjs ai-agent/skill-consent.test.mjs ai-agent/cloud-send-gate.test.mjs ai-agent/prayer-location.test.mjs
+        run: node --test ai-agent/nova-core.test.mjs ai-agent/persona.test.mjs ai-agent/privacy-location.test.mjs ai-agent/memory-consent.test.mjs ai-agent/grounding-engine.test.mjs ai-agent/nova-lifecycle.test.mjs ai-agent/speech-stream.test.mjs ai-agent/voice-layer.test.mjs ai-agent/tts-tail-text.test.mjs ai-agent/voice-tail-counter.test.mjs ai-agent/skill-consent.test.mjs ai-agent/cloud-send-gate.test.mjs ai-agent/prayer-location.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
