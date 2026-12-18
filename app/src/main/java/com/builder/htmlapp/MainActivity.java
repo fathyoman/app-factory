@@ -129,10 +129,19 @@ public class MainActivity extends Activity {
         + "if(k&&k.content==='true')Android.keepScreenOn(true);"
         + "var l=document.querySelector('meta[name=app-lock]');"
         + "if(l&&l.content==='true')Android.lockApp();"
-        + "var r=document.querySelector('meta[name=app-allow-remote]');"
-        + "if(r&&r.content==='true')Android.allowRemoteContent();"
         + "var o=document.querySelector('meta[name=app-orientation]');"
         + "if(o)Android.setOrientation(o.content);})();";
+    /* كل واحد هنا إما واجهة (API) أو ملف بيانات/موديل. مفيش مكتبة ولا سكربت. */
+    private static final String[] REMOTE_OK = new String[] {
+        "generativelanguage.googleapis.com",
+        "api.github.com",
+        "github.com", "objects.githubusercontent.com", "raw.githubusercontent.com",
+        "huggingface.co", "cdn-lfs.huggingface.co",
+        "api.groq.com", "openrouter.ai", "text.pollinations.ai",
+        "api.aladhan.com", "api.open-meteo.com", "nominatim.openstreetmap.org",
+        "html.duckduckgo.com", "lite.duckduckgo.com",
+        "www.gstatic.com"
+    };
     private static boolean pendingTalk = false;
     @Override protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
@@ -213,11 +222,23 @@ public class MainActivity extends Activity {
                 }
                 super.onPageStarted(view, url, favicon);
             }
+            /* المضيفين المسموحين للصفحة: واجهات بيانات وموديلات. مش فيهم أي CDN بيسلّم كود. */
+            private boolean remoteAllowed(String h) {
+                if (h == null || h.isEmpty()) { return false; }
+                for (String ok : REMOTE_OK) {
+                    if (h.equals(ok) || h.endsWith("." + ok)) { return true; }
+                }
+                return false;
+            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String rs = request.getUrl().getScheme() == null ? "" : request.getUrl().getScheme();
                 if (!rs.equals("http") && !rs.equals("https")) { return null; }
-                if (allowRemote) { return null; }
-                noteBlockedRemote(request.getUrl().getHost());
+                /* الصفحة بتشتغل بكل جسور الموبايل، فمش كل مضيف يستاهل. القايمة دي بيانات وواجهات
+                   بس: أي مضيف بيوصل كود جافاسكريبت بيتنفذ في الصفحة ما يتسمحش — الكود ده لازم
+                   يبقى جوه الـAPK. أي حاجة بره القايمة بتترفض وتتسجل. */
+                String host = request.getUrl().getHost() == null ? "" : request.getUrl().getHost().toLowerCase(java.util.Locale.US);
+                if (remoteAllowed(host)) { return null; }
+                noteBlockedRemote(host);
                 return new android.webkit.WebResourceResponse("text/plain", "utf-8",
                     new java.io.ByteArrayInputStream(new byte[0]));
             }
