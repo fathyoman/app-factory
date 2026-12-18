@@ -5557,7 +5557,17 @@ async function vsUpdate(){
   // البناء من الأول كل 1.5 ثانية هو اللي كان بيخلّي القسم يرقص تحت صباعه.
   var rows=[];
   rows.push(['الصوت بدون إنترنت (30 ميجا)',a[1],a[0],a[2]]);
-  if(window.NativeTts){var nns=nnSt();rows.push(['صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);}
+  if(window.NativeTts){
+    var nns=nnSt();
+    /* صوت أندرويد العربي الأوفلاين اللي على الجهاز ببلاش ومش محتاج 19 ميجا تنزيل. لو موجود، بنقوله
+       ده الأول، والتنزيل بيبقى اختيار مش ضرورة. */
+    var devAr=0;try{devAr=(window.Android&&Android.listArabicVoices)?(JSON.parse(Android.listArabicVoices()||'[]')||[]).length:0;}catch(e){devAr=0;}
+    if(!nns.ready&&!nns.downloading&&devAr>0){
+      rows.push(['صوت أندرويد العربي على جهازك','موجود ('+devAr+' صوت) — مش محتاج تنزيل','o','اختره من «صوت الجهاز» فوق. تنزيل 19 ميجا اختياري لو عايز نبرة تانية.']);
+    }else{
+      rows.push(['صوت نيتف (Piper Dii، 19 ميجا)',nns.ready?'جاهز':(nns.downloading?'بيتنزّل':(nns.have?'اتنزّل':'مش منزّل')),nns.ready?'o':(nns.have||nns.downloading?'a':'g'),nns.err||'']);
+    }
+  }
   rows.push(['Gemini العصبي',gk?'المفتاح موجود':'مفيش مفتاح',gk?'o':'g',gk?((GT.err?('آخر خطأ: '+GT.err):('الصوت: '+(localStorage.getItem('aiGeminiVoice')||'Achernar')))+(GT.ok?(' | اشتغل '+GT.ok+' مرة'):'')):'حط المفتاح من الإعدادات']);
   rows.push(['اللي هيتكلم دلوقتي',vsEngine(),'g','']);
   try{rows.push(tailRow());}catch(e){}
