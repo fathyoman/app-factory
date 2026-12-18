@@ -459,6 +459,8 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div class="bot"><button class="endb" id="liveEnd" aria-label="end"></button><button class="rb" id="liveMute" aria-label="mute"></button><div id="livePill">اكتب رسالتك...</div></div>
 </div>
 <script src="voice-layer.js"></script>
+<script src="nova-trace.js"></script>
+<script src="nova-modes.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
 <script src="personality-engine.js"></script>
@@ -3601,6 +3603,14 @@ window.stopSpeech=function(){sqReset();if(window.Android&&Android.stopSpeaking){
    text stream is mistaken for the end of the sound and the last sentence is cut. */
 function engHold(){try{if(window.Voice&&Voice.hold){Voice.hold('engine');}}catch(e){}}
 function speakReply(text){
+  /* سجل واحد للطلب: من أول ما الكلام يتكلم لآخر حرف. من غير نص الرسالة ولا مفتاح. */
+  try{
+    if(window.NovaTrace){
+      if(window.__nvTraceCur){try{NovaTrace.end(window.__nvTraceCur,'superseded');}catch(e){}}
+      window.__nvTraceCur=NovaTrace.start('voice',{engine:vpk()});
+      NovaTrace.mark(window.__nvTraceCur,'speak-start',{chars:String(text||'').length});
+    }
+  }catch(e){}
   try{if(vpk().indexOf('gm:')===0&&window.nbReady){nbReady();}}catch(e){}
   ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},90000);
   if(!window.Android){return;}
@@ -5781,9 +5791,14 @@ function tailNote(played,total){
   var short=total-played>0.15;
   TAILR.n++;if(short){TAILR.cut++;}
   TAILR.last={played:played,total:total,short:short,at:Date.now()};
+  /* نفس الرقم بيدخل سجل الطلب، فالسطر الواحد يقول الموديل رد امتى والصوت خلص فين. */
+  try{if(window.NovaTrace&&window.__nvTraceCur){NovaTrace.tail(window.__nvTraceCur,played,total);NovaTrace.end(window.__nvTraceCur,short?'spoken-cut':'spoken');window.__nvTraceCur=null;}}catch(e){}
   try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}
 }
 window.TAILR=TAILR;window.tailNote=tailNote;
+window.nvTrace=function(n){try{return window.NovaTrace?NovaTrace.dump(n||5):'';}catch(e){return '';}};
+window.nvMode=function(){try{return localStorage.getItem('aiModelMode')||'auto';}catch(e){return 'auto';}};
+window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);return v;}catch(e){return 'auto';}};
 function tailRow(){
   var l=TAILR.last;
   if(!l){return ['آخر رد اتكلم','لسه مفيش رد اتكلم','g','اتكلم رد واحد وشوف الرقم هنا'];}
