@@ -239,12 +239,13 @@ public class ApkUpdateService extends Service {
            installer looking like a normal update. */
         if (sha != null && sha.length() > 0) {
             progress(100, "بتأكد من بصمة الملف");
-            String got;
-            try { got = sha256Of(zip); }
+            /* named gotSha: `got` in this method is the downloaded byte count */
+            String gotSha;
+            try { gotSha = sha256Of(zip); }
             catch (Throwable t) { fail("مقدرتش أحسب بصمة الملف اللي نزل: " + t.getClass().getSimpleName()); return; }
-            if (!got.equalsIgnoreCase(sha.trim())) {
+            if (!gotSha.equalsIgnoreCase(sha.trim())) {
                 fail("الملف اللي نزل مش مطابق للنسخة المنشورة (المتوقع " + sha.trim().substring(0, Math.min(12, sha.trim().length()))
-                    + "... واللي نزل " + got.substring(0, Math.min(12, got.length())) + "...). مش هثبته، جرب تنزيل تاني.");
+                    + "... واللي نزل " + gotSha.substring(0, Math.min(12, gotSha.length())) + "...). مش هثبته، جرب تنزيل تاني.");
                 return;
             }
         }
