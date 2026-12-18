@@ -51,6 +51,25 @@ const tests = {
     const a=V.release('engine'); const b=V.release('engine');
     if(a||b) return fail('release without a hold claimed to release something');
     pass('release with nothing held changes nothing');`,
+  t10_finish_waits_for_the_output_latency: `
+    lat=0.12;
+    V.begin('x'); V.schedule(pcm(1000),24000,true);
+    let r=null; V.end().then(x=>{r=x;});
+    now=1.09; await sleep(200);
+    if(r) return fail('finished at the scheduled end, before the device had played it');
+    now=1.25; await sleep(200);
+    if(!r) return fail('never finished after the output latency had passed');
+    if(r!=='clock') return fail('reason '+r);
+    pass('the finish waits for the output latency, so the last word is heard');`,
+  t11_a_momentary_suspension_is_not_the_end: `
+    lat=0;
+    V.begin('x'); V.schedule(pcm(3000),24000,true);
+    let r=null; V.end().then(x=>{r=x;});
+    now=0.5; state='suspended'; await sleep(300);
+    if(r) return fail('a suspended context was reported as the end of the utterance');
+    state='running'; now=3.2; await sleep(400);
+    if(!r||r!=='clock') return fail('did not finish after the context came back: '+(r||'none'));
+    pass('a momentary suspension is survived, not treated as the end');`,
   t9_last_part_carries_its_tail: `
     V.begin('x');
     V.schedule(pcm(500),24000,false);
@@ -65,9 +84,9 @@ const tests = {
 let bad=0;
 for (const [name, body] of Object.entries(tests)) {
   const src = `
-let now=0;
+let now=0, lat=0, state='running';
 globalThis.__bufs=[];
-class FakeCtx{constructor(){this.state='running';this.destination={};}get currentTime(){return now;}resume(){return Promise.resolve();}createGain(){return{gain:{value:1},connect(){},ctx:this};}createBuffer(c,l,sr){const d=new Float32Array(l);const b={duration:l/sr,getChannelData:()=>d};globalThis.__bufs.push(b);return b;}createBufferSource(){return{buffer:null,onended:null,connect(){},start(){},stop(){}};}}
+class FakeCtx{constructor(){this.destination={};}get state(){return state;}get outputLatency(){return lat;}get currentTime(){return now;}resume(){return Promise.resolve();}createGain(){return{gain:{value:1},connect(){},ctx:this};}createBuffer(c,l,sr){const d=new Float32Array(l);const b={duration:l/sr,getChannelData:()=>d};globalThis.__bufs.push(b);return b;}createBufferSource(){return{buffer:null,onended:null,connect(){},start(){},stop(){}};}}
 globalThis.window=globalThis; globalThis.AudioContext=FakeCtx;
 await import(${JSON.stringify(VOICE_LAYER)});
 const V=globalThis.Voice; const pcm=ms=>new Float32Array(Math.round(24000*ms/1000));

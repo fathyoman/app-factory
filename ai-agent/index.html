@@ -5159,7 +5159,11 @@ function nbSplit(t){
   t.split(/\n+/).forEach(function(line){
     line.split(/([.!?\u2026]+)/).forEach(function(p,i,a){
       cur+=p;
-      if(i%2===1||i===a.length-1){if(cur.trim().length>1){out.push(cur.trim());}cur='';}
+      /* Keep any piece that carries a letter or a digit, however short: a one-character last
+         line ("ب", "3") used to be dropped here, and the spoken reply then ended one word early
+         while the text on screen showed the whole answer. A piece of pure punctuation is still
+         skipped, because it says nothing. */
+      if(i%2===1||i===a.length-1){var _p=cur.trim();if(/[\u0600-\u06FFA-Za-z0-9]/.test(_p)){out.push(_p);}cur='';}
     });
   });
   var merged=[];out.forEach(function(s){if(merged.length&&merged[merged.length-1].length<18){merged[merged.length-1]+=' '+s;}else{merged.push(s);}});

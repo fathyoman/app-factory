@@ -32,6 +32,7 @@
   var POLL_MS = 50;
   var IDLE_END_MS = 450;   // no more pushes within this window => utterance ends
   var ENGINE_MIN_TRUE_MS = 2600;
+  var SUSPEND_GRACE_MS = 1500;   // a suspended context gets this long to come back before it ends the utterance
 
   var ctx = null, out = null;
   var gen = 0;
@@ -109,6 +110,17 @@
     };
   }
 
+  /* How long the device holds a scheduled buffer before it is heard. The audio clock says when a
+   * buffer was handed to the output, not when it reached the speaker, so a finish taken straight
+   * from currentTime lands early by exactly this much: the app then takes the mic back and stops
+   * playback, and the last 20-200ms of the reply (the tail of the last word) is never heard. */
+  function outputDelay() {
+    var d = 0;
+    try { d = Number(ctx.outputLatency) || 0; } catch (e) { d = 0; }
+    if (!d) { try { d = Number(ctx.baseLatency) || 0; } catch (e) { d = 0; } }
+    return d > 0 ? Math.min(d, 0.5) : 0;    // a bogus value must not hang the finish
+  }
+
   /* Resolve once the audio clock has passed the session's scheduled end. */
   function armWaiter(s) {
     if (s.waiter) { return; }
@@ -129,9 +141,19 @@
         if (s.gen !== gen) { settle('superseded'); return; }
         if (!s.closed) { poll = setTimeout(check, POLL_MS); return; }
         if (!ctx) { settle('no-ctx'); return; }
-        if (ctx.state !== 'running') { settle('suspended'); return; }
+        if (ctx.state !== 'running') {
+          /* A context that drops out for a moment (a focus change, the screen dimming) is not the
+             end of the utterance: try to resume and keep waiting. Only a context that stays down
+             for SUSPEND_GRACE_MS is treated as the end. */
+          if (!s.suspendedAt) { s.suspendedAt = Date.now(); }
+          try { ctx.resume().catch(function () {}); } catch (e) {}
+          if (Date.now() - s.suspendedAt > SUSPEND_GRACE_MS) { settle('suspended'); return; }
+          poll = setTimeout(check, POLL_MS);
+          return;
+        }
+        s.suspendedAt = 0;
         if (!s.parts) { settle('no-audio'); return; }
-        if (ctx.currentTime >= s.endT - 0.012) { settle('clock'); return; }
+        if (ctx.currentTime >= s.endT + outputDelay() - 0.012) { settle('clock'); return; }
         poll = setTimeout(check, POLL_MS);
       }
       s.settleFn = settle;
