@@ -461,6 +461,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
 <script src="nova-modes.js"></script>
+<script src="nova-quick.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
 <script src="personality-engine.js"></script>
@@ -4380,6 +4381,20 @@ async function send(source){
     taskReset();
     thinkReset();
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
+       الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
+    if(_t&&!pendingAttach&&window.NovaQuick){
+      var _q=null;
+      try{_q=NovaQuick.match(_t,Date.now(),-new Date().getTimezoneOffset());}catch(e){_q=null;}
+      if(_q){
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_q.answer);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_q.answer);HIST.push({role:'model',text:_q.answer,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
+        return;
+      }
+    }
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;
       try{_r=JSON.parse(Android.nova2(_t));}catch(e){_r=null;}
