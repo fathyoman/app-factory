@@ -4385,7 +4385,13 @@ async function send(source){
        الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
     if(_t&&!pendingAttach&&window.NovaQuick){
       var _q=null;
-      try{_q=NovaQuick.match(_t,Date.now(),-new Date().getTimezoneOffset());}catch(e){_q=null;}
+      try{
+        /* الحقائق من الموبايل: قراءة بس، ولو الجسر مش موجود الأمر بيروح للموديل بدل ما يخمّن. */
+        var _f=null;
+        try{if(Android.quickFacts){_f=JSON.parse(Android.quickFacts()||'{}');}}catch(e){_f=null;}
+        _q=NovaQuick.match(_t,Date.now(),-new Date().getTimezoneOffset(),_f);
+        if(!_q){var _a=NovaQuick.arith(_t);if(_a){_q={intent:'math',answer:String(Math.round(_a.value*1000)/1000)};}}
+      }catch(e){_q=null;}
       if(_q){
         _i.value='';
         addMsg('me',_t);

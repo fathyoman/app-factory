@@ -54,6 +54,51 @@
       answer: function (d) { return 'النهارده ' + DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + '.'; }
     },
     {
+      intent: 'battery',
+      re: /^(?:البطاريه|الشحن|نسبه البطاريه|البطاريه كام|الشحن كام|البطاريه فيها كام)(?: يا نوفا)?$/,
+      answer: function (d, f) {
+        if (!f || typeof f.battery !== 'number') { return null; }
+        return 'البطارية ' + Math.round(f.battery) + ' في المية' + (f.charging ? ' وبتتشحن.' : '.');
+      }
+    },
+    {
+      intent: 'network',
+      re: /^(?:النت|الشبكه|الواي فاي|الوايفاي|النت شغال)(?: كام| ايه| عندي| حالا)?(?: يا نوفا)?$/,
+      answer: function (d, f) {
+        if (!f || !f.network) { return null; }
+        var n = String(f.network);
+        if (n === 'wifi') { return 'متوصل على واي فاي' + (f.wifiName ? (' (' + f.wifiName + ')') : '') + '.'; }
+        if (n === 'mobile') { return 'متوصل على بيانات الموبايل.'; }
+        if (n === 'none') { return 'مفيش نت دلوقتي.'; }
+        return 'الشبكة: ' + n + '.';
+      }
+    },
+    {
+      intent: 'storage',
+      re: /^(?:المساحه|الذاكره|التخزين|فاضل مساحه|المساحه الفاضيه)(?: كام| ايه| فاضل منها كام)?(?: يا نوفا)?$/,
+      answer: function (d, f) {
+        if (!f || typeof f.freeGB !== 'number') { return null; }
+        return 'فاضل ' + f.freeGB.toFixed(1) + ' جيجا' + (typeof f.totalGB === 'number' ? (' من ' + f.totalGB.toFixed(1) + ' جيجا.') : '.');
+      }
+    },
+    {
+      intent: 'device',
+      re: /^(?:معلومات الجهاز|نوع الموبايل|الموبايل ايه|اصدار الاندرويد)(?: ايه| كام)?(?: يا نوفا)?$/,
+      answer: function (d, f) {
+        if (!f || !f.device) { return null; }
+        return 'الجهاز ' + f.device + '.';
+      }
+    },
+    {
+      intent: 'alarm',
+      re: /^(?:المنبه|المنبهات|عندي منبه|المنبهات المضبوطه|فيه منبه)(?: كام| ايه| مضبوط امتى)?(?: يا نوفا)?$/,
+      answer: function (d, f) {
+        if (!f) { return null; }
+        if (!f.alarm) { return 'مفيش منبه مضبوط.'; }
+        return 'المنبه الجاي ' + f.alarm + '.';
+      }
+    },
+    {
       intent: 'day',
       re: /^(?:النهارده|اليوم)(?: يوم| احنا في يوم| في يوم)(?: ايه| كام)?(?: يا نوفا)?$/,
       answer: function (d) { return 'النهارده ' + DAYS[d.getUTCDay()] + '.'; }
@@ -61,22 +106,50 @@
   ];
 
   /* Returns {intent, answer} or null. Never a guess: a near miss is not a command. */
-  function match(text, nowMs, offsetMin) {
+  function match(text, nowMs, offsetMin, facts) {
     var t = norm(text);
     if (!t) { return null; }
     for (var i = 0; i < PATTERNS.length; i++) {
       var p = PATTERNS[i];
       if (p.re.test(t) || (p.also && p.also.test(t))) {
         var d = localNow(nowMs, offsetMin);
-        return { intent: p.intent, answer: p.answer(d) };
+        var a = null;
+        try { a = p.answer(d, facts); } catch (e) { a = null; }
+        if (a) { return { intent: p.intent, answer: a }; }
       }
     }
+    return null;
+  }
+
+  function digits(s) {
+    return String(s || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); });
+  }
+
+  /* حسابات بسيطة: «كام ١٢ في ٧»، «١٢ زايد ٧»، «٢٠٪ من ٣٠٠». مفيش تنفيذ كود ولا eval. */
+  function arith(text) {
+    var t = digits(norm(text)).trim();
+    /* the percent sign is punctuation, so norm removes it: read the raw text for that one */
+    var raw = digits(String(text == null ? '' : text)).replace(/\s+/g, ' ').trim();
+    var m = raw.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:في الميه|بالميه|%)\s*من\s*(\d+(?:\.\d+)?)$/);
+    if (m) { return { intent: 'percent', value: (Number(m[1]) * Number(m[2])) / 100 }; }
+    m = t.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:في الميه|بالميه)\s*من\s*(\d+(?:\.\d+)?)$/);
+    if (m) { return { intent: 'percent', value: (Number(m[1]) * Number(m[2])) / 100 }; }
+    m = t.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:في|×)\s*(\d+(?:\.\d+)?)$/);
+    if (m) { return { intent: 'multiply', value: Number(m[1]) * Number(m[2]) }; }
+    m = t.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:زايد|\+)\s*(\d+(?:\.\d+)?)$/);
+    if (m) { return { intent: 'add', value: Number(m[1]) + Number(m[2]) }; }
+    m = t.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:ناقص|-)\s*(\d+(?:\.\d+)?)$/);
+    if (m) { return { intent: 'subtract', value: Number(m[1]) - Number(m[2]) }; }
+    /* norm folds ى to ي, so "على" arrives as "علي" */
+    m = t.match(/^(?:كام\s+)?(\d+(?:\.\d+)?)\s*(?:علي|على|÷)\s*(\d+(?:\.\d+)?)$/);
+    if (m && Number(m[2]) !== 0) { return { intent: 'divide', value: Number(m[1]) / Number(m[2]) }; }
     return null;
   }
 
   root.NovaQuick = {
     norm: norm,
     match: match,
+    arith: arith,
     intents: function () { return PATTERNS.map(function (p) { return p.intent; }); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -714,6 +714,52 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 runOnUiThread(new Runnable() { public void run() { finish(); }});
             }
+            /* الحقائق اللي الموبايل يعرفها بنفسه، لأسئلة زي البطارية والمساحة والمنبه. قراءة بس،
+               ومن غير أي صلاحية خطرة: البطارية من إشعار النظام، المساحة من StatFs على مجلد التطبيق،
+               الشبكة من ConnectivityManager، المنبه من AlarmManager. */
+            @JavascriptInterface public String quickFacts() {
+                if (!isTrustedCaller()) { return "{}"; }
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                    if (b != null) {
+                        int lvl = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                        int sc = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
+                        if (lvl >= 0 && sc > 0) { o.put("battery", Math.round(lvl * 100.0 / sc)); }
+                        int st = b.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                        o.put("charging", st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL);
+                    }
+                } catch (Throwable ignored) {}
+                try {
+                    java.io.File f = getFilesDir();
+                    long free = f.getFreeSpace(), total = f.getTotalSpace();
+                    o.put("freeGB", Math.round(free / 1073741824.0 * 10) / 10.0);
+                    o.put("totalGB", Math.round(total / 1073741824.0 * 10) / 10.0);
+                } catch (Throwable ignored) {}
+                try {
+                    android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                    android.net.NetworkInfo ni = cm == null ? null : cm.getActiveNetworkInfo();
+                    if (ni == null || !ni.isConnected()) { o.put("network", "none"); }
+                    else if (ni.getType() == android.net.ConnectivityManager.TYPE_WIFI) {
+                        o.put("network", "wifi");
+                        try {
+                            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                            String ssid = wm == null ? null : wm.getConnectionInfo().getSSID();
+                            if (ssid != null && !ssid.equals("0x") && ssid.indexOf("<unknown") < 0) { o.put("wifiName", ssid.replace("\"", "")); }
+                        } catch (Throwable ignored) {}
+                    } else { o.put("network", "mobile"); }
+                } catch (Throwable ignored) {}
+                try { o.put("device", Build.MODEL + " / Android " + Build.VERSION.RELEASE); } catch (Throwable ignored) {}
+                try {
+                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                    android.app.AlarmManager.AlarmClockInfo ac = am == null ? null : am.getNextAlarmClock();
+                    if (ac != null) {
+                        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US);
+                        o.put("alarm", fmt.format(new java.util.Date(ac.getTriggerTime())));
+                    } else { o.put("alarm", ""); }
+                } catch (Throwable ignored) {}
+                return o.toString();
+            }
             @JavascriptInterface public String deviceInfo() {
                 if (!isTrustedCaller()) { return ""; }
                 return Build.MODEL + " / Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")";

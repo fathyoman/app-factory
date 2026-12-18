@@ -58,5 +58,43 @@ test('spelling drift does not change the intent', () => {
 });
 
 test('no command carries a side effect', () => {
-  assert.deepEqual([...Q.intents()].sort(), ['date', 'day', 'time']);
+  assert.deepEqual([...Q.intents()].sort(), ['alarm', 'battery', 'date', 'day', 'device', 'network', 'storage', 'time']);
+});
+
+// --- read-only device facts and arithmetic ---
+const FACTS = { battery: 63.4, charging: false, network: 'wifi', wifiName: 'WE_5G', freeGB: 41.26, totalGB: 128, device: 'Pixel 8 / Android 15', alarm: '٧:٣٠ ص' };
+const saysWith = (s, f) => { const r = Q.match(s, NOW, CAIRO, f); return r ? r.intent : null; };
+
+test('the battery, the network, the storage and the device are answered from the phone', () => {
+  assert.equal(saysWith('البطارية كام', FACTS), 'battery');
+  assert.match(Q.match('البطارية كام', NOW, CAIRO, FACTS).answer, /63 في المية/);
+  assert.equal(saysWith('النت شغال', FACTS), 'network');
+  assert.match(Q.match('الواي فاي', NOW, CAIRO, FACTS).answer, /WE_5G/);
+  assert.equal(saysWith('المساحة', FACTS), 'storage');
+  assert.match(Q.match('المساحة', NOW, CAIRO, FACTS).answer, /41\.3 جيجا من 128/);
+  assert.equal(saysWith('نوع الموبايل', FACTS), 'device');
+  assert.equal(saysWith('المنبه', FACTS), 'alarm');
+  assert.match(Q.match('المنبه', NOW, CAIRO, { alarm: '' }).answer, /مفيش منبه/);
+});
+
+test('a device question with no data on the phone is not answered with a guess', () => {
+  assert.equal(saysWith('البطارية كام', {}), null);
+  assert.equal(saysWith('المساحة', {}), null);
+  assert.equal(saysWith('البطارية كام', null), null);
+});
+
+test('arithmetic works in Egyptian and in Arabic-Indic digits', () => {
+  assert.equal(Q.arith('كام 12 في 7').value, 84);
+  assert.equal(Q.arith('١٢ في ٧').value, 84);
+  assert.equal(Q.arith('12 زايد 7').value, 19);
+  assert.equal(Q.arith('12 ناقص 7').value, 5);
+  assert.equal(Q.arith('84 على 4').value, 21);
+  assert.equal(Q.arith('20% من 300').value, 60);
+  assert.equal(Q.arith('20 في الميه من 300').value, 60);
+});
+
+test('arithmetic refuses what it cannot do rather than guessing', () => {
+  assert.equal(Q.arith('5 على 0'), null, 'division by zero is not an answer');
+  assert.equal(Q.arith('الساعة كام'), null);
+  assert.equal(Q.arith('12 في 7 في 3'), null, 'three numbers is not one of the shapes');
 });
