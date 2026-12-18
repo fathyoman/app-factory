@@ -6250,22 +6250,6 @@ var rt=document.getElementById('nvRetry');if(rt){rt.onclick=function(){rt.style.
 function setOn(v){on=v;localStorage.setItem('nvAvOn',v?'1':'0');sw.className='sw'+(v?' on':'');box.className=v?'on':'';if(v){boot();}else{cancelAnimationFrame(raf);raf=0;}}
 sw.onclick=function(){setOn(!on);};
 sel.onchange=function(){cur=sel.value;localStorage.setItem('nvAvModel',cur);if(on){loadModel();}};
-async function libs(){if(T){return;}
- try{var cv=document.createElement('canvas');if(!(cv.getContext('webgl2')||cv.getContext('webgl'))){throw new Error('WebGL');}}catch(e){throw new Error('WebGL مش شغال على الموبايل ده');}
- say('جاري تحميل مكتبة العرض (مرة واحدة)...');var th,gl,vv;
- try{th=await import('https://esm.sh/three@0.170.0');gl=await import('https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js?deps=three@0.170.0');vv=await import('https://esm.sh/@pixiv/three-vrm@3.4.0?deps=three@0.170.0');}catch(e){throw new Error('تحميل المكتبة من esm.sh فشل ('+((e&&e.message)||e)+')');}
- T={th:th,GL:gl.GLTFLoader,V:vv};}
-async function bytes(name){var urls=['https://raw.githubusercontent.com/madjin/vrm-samples/master/vroid/beta/'+name+'.vrm','https://cdn.jsdelivr.net/gh/madjin/vrm-samples@master/vroid/beta/'+name+'.vrm'];var c=null;try{c=await caches.open('nova-vrm');var h=await c.match(urls[0]);if(h){return await h.arrayBuffer();}}catch(e){}
- var ab=null,errs=[];for(var i=0;i<urls.length&&!ab;i++){try{say('جاري تنزيل الموديل (حوالي 15 ميجا، مرة واحدة)'+(i?' من مصدر تاني':'')+'...');var r=await fetch(urls[i]);if(!r.ok){throw new Error('http '+r.status);}ab=await r.arrayBuffer();}catch(e){errs.push((e&&e.message)||String(e));ab=null;}}
- if(!ab){throw new Error('التنزيل فشل ('+errs.join(' / ')+')');}
- var d=await crypto.subtle.digest('SHA-256',ab);var hx=Array.prototype.map.call(new Uint8Array(d),function(x){return x.toString(16).padStart(2,'0');}).join('');if(hx!==SHA[name]){throw new Error('الملف اتنزل ناقص أو متغير (sha)');}
- try{if(c){await c.put(urls[0],new Response(ab.slice(0)));}}catch(e){}return ab;}
-async function boot(){try{await libs();if(!rd){var th=T.th;rd=new th.WebGLRenderer({alpha:true,antialias:true});rd.setPixelRatio(1);box.appendChild(rd.domElement);rd.domElement.style.cssText='width:100%;height:100%;display:block';scene=new th.Scene();cam=new th.PerspectiveCamera(20,1,0.1,20);scene.add(new th.AmbientLight(0xffffff,1.6));var dl=new th.DirectionalLight(0xffffff,1.6);dl.position.set(0.8,1.5,2);scene.add(dl);ck=new th.Clock();}
- await loadModel();if(!raf){tick();}}catch(e){fail(e);}}
-async function loadModel(){if(loading){return;}loading=true;try{var ab=await bytes(cur);var th=T.th;var ld=new T.GL();ld.register(function(p){return new T.V.VRMLoaderPlugin(p);});
- var g=await new Promise(function(ok,bad){ld.parse(ab,'',ok,bad);});if(vrm){scene.remove(vrm.scene);}vrm=g.userData.vrm;T.V.VRMUtils.rotateVRM0&&T.V.VRMUtils.rotateVRM0(vrm);scene.add(vrm.scene);
- var h=vrm.humanoid,la=h.getNormalizedBoneNode('leftUpperArm'),ra=h.getNormalizedBoneNode('rightUpperArm');if(la){la.rotation.z=1.3;}if(ra){ra.rotation.z=-1.3;}
- var hd=h.getNormalizedBoneNode('head'),hp=new th.Vector3();hd.getWorldPosition(hp);cam.position.set(0,hp.y-0.13,2.1);cam.lookAt(0,hp.y-0.18,0);for(var q=0;q<40;q++){vrm.update(0.03);}say('');}catch(e){fail(e);}loading=false;}
 function st(){if(typeof ttsOn!=='undefined'&&ttsOn){return['speak',0];}if(typeof liveOn!=='undefined'&&liveOn){var s=liveState;if(s==='listening'){return['listen',typeof orbLvl==='number'?orbLvl:0];}if(s==='thinking'){return['think',0];}if(s==='speaking'){return['speak',0];}}return['idle',0];}
 function rot(n,x,y,z){var b=vrm.humanoid.getNormalizedBoneNode(n);if(b){b.rotation.set(x,y,z);}}
 var lastR=0,slow=0,light=localStorage.getItem('nvAvLight')==='1',fcount=0;
