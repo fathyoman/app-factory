@@ -11,9 +11,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = '1.8'
-        /* Kotlin 2.0.21 reads litertlm-android 0.18.1's metadata as it is, so the skip flag that
-           hid the mismatch is gone. If a library needs it again, that is a decision to name, not a
-           default. */
+        // STAGE 1 ONLY, kept in its own commit so it can be reverted alone.
+        // litertlm-android 0.18.1 is compiled with a newer Kotlin metadata than this project reads; this project uses Kotlin 1.9.22,
+        // which reads up to 2.0.0. The flag lets 1.9.22 read that library metadata. Remove when Kotlin is upgraded.
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     // Shizuku loads the user service (app/src/main/aidl/.../INovaUserService.aidl) by name in the
