@@ -33,17 +33,17 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
-      - name: Prepare placeholders (same as the build workflows)
+      - name: Prepare the web assets the way the build does
         run: |
           set -e
-          mkdir -p app/src/main/assets/www
-          cp -r ai-agent/. app/src/main/assets/www/
-          sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
-          sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
-          mkdir -p app/src/main/res/drawable
-          if [ -f app-content/icon.png ]; then cp app-content/icon.png app/src/main/res/drawable/app_icon.png; fi
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))"
       - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set -e
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC
       - name: Compile optional Arabic offline voice wiring
         run: |
           set -e
