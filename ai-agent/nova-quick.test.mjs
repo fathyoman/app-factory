@@ -58,7 +58,7 @@ test('spelling drift does not change the intent', () => {
 });
 
 test('no command carries a side effect', () => {
-  assert.deepEqual([...Q.intents()].sort(), ['alarm', 'battery', 'date', 'day', 'device', 'network', 'storage', 'time']);
+  assert.deepEqual([...Q.intents()].sort(), ['alarm', 'battery', 'date', 'day', 'device', 'flashlight', 'network', 'storage', 'time', 'volume']);
 });
 
 // --- read-only device facts and arithmetic ---
@@ -83,18 +83,19 @@ test('a device question with no data on the phone is not answered with a guess',
   assert.equal(saysWith('البطارية كام', null), null);
 });
 
-test('arithmetic works in Egyptian and in Arabic-Indic digits', () => {
-  assert.equal(Q.arith('كام 12 في 7').value, 84);
-  assert.equal(Q.arith('١٢ في ٧').value, 84);
-  assert.equal(Q.arith('12 زايد 7').value, 19);
-  assert.equal(Q.arith('12 ناقص 7').value, 5);
-  assert.equal(Q.arith('84 على 4').value, 21);
-  assert.equal(Q.arith('20% من 300').value, 60);
-  assert.equal(Q.arith('20 في الميه من 300').value, 60);
+test('an action command is returned as an action, never executed by the matcher', () => {
+  const on = Q.match('الفلاش', NOW, CAIRO, {});
+  assert.equal(on.intent, 'flashlight');
+  assert.deepEqual(JSON.parse(JSON.stringify(on.action)), { name: 'flashlight', arg: 'on' });
+  const off = Q.match('طفي الفلاش', NOW, CAIRO, {});
+  assert.equal(off.action.arg, 'off');
+  const up = Q.match('علي الصوت', NOW, CAIRO, {});
+  assert.deepEqual(JSON.parse(JSON.stringify(up.action)), { name: 'volume', arg: 'up' });
+  const down = Q.match('وطي الصوت', NOW, CAIRO, {});
+  assert.equal(down.action.arg, 'down');
 });
 
-test('arithmetic refuses what it cannot do rather than guessing', () => {
-  assert.equal(Q.arith('5 على 0'), null, 'division by zero is not an answer');
-  assert.equal(Q.arith('الساعة كام'), null);
-  assert.equal(Q.arith('12 في 7 في 3'), null, 'three numbers is not one of the shapes');
+test('arithmetic is not a local command any more', () => {
+  assert.equal(Q.arith, undefined, 'Fathy asked Nova to stay away from calculations');
+  assert.equal(saysWith('كام 12 في 7', FACTS), null, 'a sum must go to the model, not be answered here');
 });
