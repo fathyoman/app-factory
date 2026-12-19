@@ -86,7 +86,10 @@ object GgufBrain {
      */
     private val jobPin = JobPin()
 
-    fun pinForJob(ctx: Context): GgufPin = jobPin.get { pin(ctx) }
+    fun pinForJob(ctx: Context): GgufPin = jobPin.get {
+        /* Download what the owner selected, not the smaller installed fallback that may answer meanwhile. */
+        BrainPins.downloadTarget(tierOverride(ctx), pin(ctx))
+    }
 
     /** Called when the install finishes, when it is abandoned or fails, and when the owner picks. */
     fun endJob() {
