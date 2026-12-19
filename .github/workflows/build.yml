@@ -12,6 +12,10 @@ on:
         description: Content folder to build
         default: app-content
   push:
+    # من غير السطر ده، push الـtags بيبني كمان: GitHub مابيطبقش path filter على الـtags،
+    # فكل tag إصدار كان بيحرق بناء APK كامل من app-content من غير أي داعي.
+    branches:
+      - main
     paths:
       - app-content/**
 
