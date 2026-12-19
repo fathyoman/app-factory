@@ -8,6 +8,8 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
+import com.builder.htmlapp.share.core.EndPointer
+import com.builder.htmlapp.share.core.UtteranceFlush
 import com.builder.htmlapp.share.core.VoiceActivity
 import com.builder.htmlapp.share.core.VoiceClip
 import java.io.File
@@ -28,6 +30,7 @@ class AudioSession(
         const val SAMPLE_RATE = 48_000
         const val FRAME_SAMPLES = 4_800 // 100 ms
         const val CHUNK_FRAMES = 50     // 5 s
+        const val FRAME_MS = 100L       // one frame of audio at SAMPLE_RATE
 
         private class MuxState {
             var track = -1
@@ -145,6 +148,8 @@ class AudioSession(
     }
 
     private val vad = VoiceActivity()
+    /* بيقول السؤال خلص إمتى، فالشورت بيتحوّل على طول بدل ما يستنى باقي الخمس ثواني. */
+    private val endPointer = EndPointer()
     private var thread: Thread? = null
     @Volatile private var running = false
     @Volatile private var muted = false
@@ -201,6 +206,22 @@ class AudioSession(
         val chunk = ShortArray(FRAME_SAMPLES * CHUNK_FRAMES)
         var filledInChunk = 0
         vad.startChunk()
+        endPointer.reset(android.os.SystemClock.uptimeMillis())
+
+        /** Sends whatever is held, when it is worth sending, and starts a fresh chunk. */
+        fun flush() {
+            val hasSpeech = vad.chunkHasSpeech()
+            val pcm = chunk.copyOf(filledInChunk)
+            filledInChunk = 0
+            vad.startChunk()
+            endPointer.reset(android.os.SystemClock.uptimeMillis())
+            if (hasSpeech && !muted && pcm.isNotEmpty()) {
+                val durationMs = pcm.size.toLong() * 1000L / SAMPLE_RATE
+                val file = File(outDir, VoiceClip.fileName(System.currentTimeMillis(), ++seq))
+                if (encodePcmToOgg(pcm, file)) onChunk(file, durationMs, pcm)
+            }
+        }
+
         try {
             while (running) {
                 var read = 0
@@ -210,23 +231,17 @@ class AudioSession(
                     read += n
                 }
                 if (read <= 0) continue
-                vad.onFrame(frame)
+                val report = vad.onFrame(frame)
                 if (!muted) {
                     val take = minOf(read, chunk.size - filledInChunk)
                     System.arraycopy(frame, 0, chunk, filledInChunk, take)
                     filledInChunk += take
+                    val decided = endPointer.onBlock(
+                        android.os.SystemClock.uptimeMillis(), report.rms, FRAME_MS)
+                    val heldMs = filledInChunk.toLong() * 1000L / SAMPLE_RATE
+                    if (UtteranceFlush.now(decided, heldMs, vad.chunkHasSpeech())) flush()
                 }
-                if (filledInChunk >= chunk.size) {
-                    val hasSpeech = vad.chunkHasSpeech()
-                    val pcm = chunk.copyOf(filledInChunk)
-                    filledInChunk = 0
-                    vad.startChunk()
-                    if (hasSpeech && !muted && pcm.isNotEmpty()) {
-                        val durationMs = pcm.size.toLong() * 1000L / SAMPLE_RATE
-                        val file = File(outDir, VoiceClip.fileName(System.currentTimeMillis(), ++seq))
-                        if (encodePcmToOgg(pcm, file)) onChunk(file, durationMs, pcm)
-                    }
-                }
+                if (filledInChunk >= chunk.size) flush()
             }
         } catch (_: Exception) {
         } finally {
