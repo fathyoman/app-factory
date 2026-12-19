@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-speakup.js"></script>
 <script src="nova-day.js"></script>
 <script src="nova-state.js"></script>
 <script src="nova-modes.js"></script>
@@ -1913,6 +1914,27 @@ function personaLead(){
 function nvDayList(){try{return JSON.parse(localStorage.getItem('nvDayEvents')||'[]');}catch(e){return [];}}
 function nvDayRemember(who,text){try{if(!window.NovaDay){return;}var l=NovaDay.remember(nvDayList(),{ts:Date.now(),who:who,text:text});localStorage.setItem('nvDayEvents',JSON.stringify(l));}catch(e){}}
 window.nvDayDigest=function(){try{return window.NovaDay?NovaDay.digest(nvDayList()):'';}catch(e){return '';}};
+/* يبدأ هو الكلام في وقت مفيد: تذكير قرّب أو فات، جملة واحدة، مرة واحدة، وفي ساعات معقولة. */
+function nvSpeakUpState(){try{return JSON.parse(localStorage.getItem('nvSpeakUp')||'{}');}catch(e){return {};}}
+function nvSpeakUpCandidates(){
+  var out=[];
+  try{(rmUpcoming()||[]).forEach(function(r){if(r&&r.at){out.push({id:'rm'+r.id,text:r.title||'تذكير',dueAt:Number(r.at)});}});}catch(e){}
+  return out;
+}
+window.nvSpeakUpTick=function(){
+  try{
+    if(!window.NovaSpeakUp){return null;}
+    var st=nvSpeakUpState();
+    var r=NovaSpeakUp.pick(nvSpeakUpCandidates(),st,Date.now());
+    if(!r){return null;}
+    localStorage.setItem('nvSpeakUp',JSON.stringify(NovaSpeakUp.mark(st,{id:r.id},Date.now())));
+    addMsg('bot',r.line);
+    try{if((voiceOn||liveOn)&&window.Android&&Android.speak){speakReply(r.line);}}catch(e){}
+    try{nvLog('speakup',r.why+' '+r.id);}catch(e){}
+    return r;
+  }catch(e){return null;}
+};
+setInterval(function(){try{if(!document.hidden){window.nvSpeakUpTick();}}catch(e){}},60000);
 function addMsg(cls,text){
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   var _k=cls+'\u0001'+String(text||'');
