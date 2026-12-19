@@ -59,3 +59,31 @@ test('the device report opens with the state sentence', () => {
   assert.ok(page.includes('window.nvStateFacts=function(){'), 'the facts collector is gone');
   assert.ok(page.includes('<script src="nova-state.js"></script>'), 'the module is not loaded by the page');
 });
+
+test('a tool whose need is missing says so instead of failing later', () => {
+  const offline = { providerName: 'Gemini', online: false, speaker: true, mic: true, localModel: true, memory: 1 };
+  const b = S.blocker('search_web', offline);
+  assert.ok(b.indexOf('مفيش نت') >= 0, 'the blocker does not name the missing network');
+  assert.equal(S.blocker('search_web', ALL), '', 'a working phone must not be blocked');
+});
+
+test('a tool that needs nothing is never blocked', () => {
+  const dead = { providerName: '', online: false, speaker: false, mic: false, localModel: false, memory: 0 };
+  assert.equal(S.blocker('list_notes', dead), '');
+  assert.equal(S.blocker('', dead), '');
+  assert.equal(S.blocker('nope', dead), '');
+});
+
+test('speaking without a speaker is blocked before the attempt', () => {
+  const mute = { providerName: 'Gemini', online: true, speaker: false, mic: true, localModel: true, memory: 1 };
+  assert.ok(S.blocker('speak', mute).indexOf('الصوت مش جاهز') >= 0);
+});
+
+test('the tool runner asks the blocker before it runs anything', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const i = page.indexOf('async function runTool(name,args){');
+  assert.ok(i > 0, 'runTool is gone');
+  const body = page.slice(i, i + 420);
+  assert.ok(body.includes('NovaState.blocker(name,nvStateFacts())'), 'runTool no longer asks what the tool needs');
+  assert.ok(body.indexOf('NovaState.blocker') < body.indexOf('runToolCore'), 'the blocker has to come before the work');
+});

@@ -46,5 +46,28 @@
     return describe(s).filter(function (l) { return !l.ok; }).map(function (l) { return l.key; });
   }
 
-  root.NovaState = { describe: describe, sentence: sentence, missing: missing };
+  /* What each tool needs before it can work at all. A tool whose need is missing says so instead of
+     running and failing, so the sentence comes before the attempt rather than after it. */
+  var NEEDS = {
+    speak: ['speaker'],
+    search_web: ['network'],
+    open_url: ['network'],
+    link_check: ['network'],
+    research: ['network'],
+    net_check: ['network'],
+    voice_note: ['network'],
+    start_voice: ['mic'],
+    brain_ask: ['local']
+  };
+
+  /* The sentence to say instead of running [tool], or '' when nothing it needs is missing. */
+  function blocker(tool, facts) {
+    var needs = NEEDS[String(tool || '')];
+    if (!needs || !needs.length) { return ''; }
+    var gone = describe(facts).filter(function (l) { return needs.indexOf(l.key) >= 0 && !l.ok; });
+    if (!gone.length) { return ''; }
+    return 'مش هينفع أعمل كده دلوقتي: ' + gone.map(function (l) { return l.text; }).join('، ') + '.';
+  }
+
+  root.NovaState = { describe: describe, sentence: sentence, missing: missing, blocker: blocker, needs: function () { return NEEDS; } };
 })(typeof window !== 'undefined' ? window : globalThis);

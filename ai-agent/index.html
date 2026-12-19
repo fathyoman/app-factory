@@ -2786,6 +2786,9 @@ function doneLine(reply){
    من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
 async function runTool(name,args){
+  /* الناقص بيتقال قبل المحاولة: أداة محتاجة نت أو سماعة أو ميك ومش موجودين بترجع الجملة الصادقة
+     بدل ما تتنفذ وتفشل. */
+  try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){var _nvB=NovaState.blocker(name,nvStateFacts());if(_nvB){return _nvB;}}}catch(e){}
   try{return await runToolCore(name,args);}
   catch(e){
     if(!e||!e.__nvRecorded){nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e)});}
