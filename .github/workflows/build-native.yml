@@ -78,7 +78,7 @@ jobs:
           s = open(p, encoding="utf-8").read()
           key = "        w.addJavascriptInterface(new Object() {"
           assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this), "NativeKemetone");\n' + key)
+          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this, w), "NativeKemetone");\n' + key)
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets

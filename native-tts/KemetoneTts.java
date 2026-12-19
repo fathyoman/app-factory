@@ -44,6 +44,7 @@ public class KemetoneTts {
     };
 
     private final Activity act;
+    private final android.webkit.WebView web;
     private final File dir;
     private final Object lock = new Object();
 
@@ -60,8 +61,9 @@ public class KemetoneTts {
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
 
-    public KemetoneTts(Activity act) {
+    public KemetoneTts(Activity act, android.webkit.WebView web) {
         this.act = act;
+        this.web = web;
         this.dir = new File(act.getFilesDir(), "tts/kemetone");
         for (KemetoneDownload.Item it : ITEMS) { total += it.size; }
     }
@@ -148,6 +150,10 @@ public class KemetoneTts {
                     err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                 } finally {
                     if (wl != null && wl.isHeld()) { wl.release(); }
+                    /* The page holds the "speaking" state open until this arrives, exactly like the
+                       phone-engine path: without it the state stays "speaking" and the mic windows
+                       keep reopening after the audio is over. */
+                    done();
                 }
             }
         }, "kemetone-speak").start();
@@ -164,6 +170,18 @@ public class KemetoneTts {
     /** True when the model is on disk and loaded; the page uses it to pick the voice. */
     @JavascriptInterface public boolean isReady() {
         return ready;
+    }
+
+    private void done() {
+        if (web == null) { return; }
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onKemetoneDone&&window.__onKemetoneDone()", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
     }
 
     private void play(float[] audio) throws Exception {
