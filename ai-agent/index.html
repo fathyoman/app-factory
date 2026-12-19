@@ -4115,9 +4115,33 @@ function nvServerTryReplyUI(){
   return nvServerTryReply(u,k,m).then(function(r){
     if(out){out.textContent=r.message;}
     try{DG.add('server','reply '+r.code+(r.status?(' '+r.status):''));}catch(e){}
+    nvSrvSave(r);
     return r;
   });
 }
+/* آخر نتيجة فحص بتتحفظ، عشان لما يفتح الإعدادات تاني يلاقي آخر حالة بدل ما يعيد الفحص. */
+function nvSrvSave(r){
+  try{localStorage.setItem('aiSrvLast',JSON.stringify({m:String((r&&r.message)||''),ok:!!(r&&r.ok),ts:Date.now()}));}catch(e){}
+}
+function nvSrvLastPaint(){
+  var out=document.getElementById('nvSrvOut');
+  if(!out||String(out.textContent||'').trim()){return;}
+  try{
+    var raw=localStorage.getItem('aiSrvLast');if(!raw){return;}
+    var o=JSON.parse(raw)||{};
+    if(!o.m){return;}
+    var mins=Math.max(0,Math.round((Date.now()-(Number(o.ts)||0))/60000));
+    var when=mins<1?'دلوقتي':(mins<60?('قبل '+mins+' دقيقة'):('قبل '+Math.round(mins/60)+' ساعة'));
+    out.textContent='آخر فحص ('+when+'): '+o.m;
+  }catch(e){}
+}
+(function(){
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvSrvLast){
+    var oo=window.openSettings;
+    window.openSettings=function(){var r=oo.apply(this,arguments);try{setTimeout(nvSrvLastPaint,300);}catch(e){}return r;};
+    window.openSettings.__nvSrvLast=1;
+  }
+})();
 /* الزرار: بيختبر، ولو نجح بيملا القايمة ويحفظ العنوان والمفتاح والموديل. */
 function nvServerTest(){
   var out=document.getElementById('nvSrvOut');
@@ -4132,6 +4156,7 @@ function nvServerTest(){
       out.textContent=r.message+extra;
     }
     try{DG.add('server','probe '+r.code+(r.status?(' '+r.status):'')+(r.ok?(' models='+r.models.length):''));}catch(e){}
+    nvSrvSave(r);
     if(r.ok){
       try{localStorage.setItem('customUrl',String(u||'').trim());if(k){localStorage.setItem('customKey',k);}}catch(e){}
       var dl=document.getElementById('customModelList');

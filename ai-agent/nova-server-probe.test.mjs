@@ -114,6 +114,11 @@ rr = await R('http://192.168.1.9:11434/v1', '', 'qwen3:8b', () => Promise.reject
 check(rr.code === 'url', 'http على الشبكة مرفوض زي بند أمان ٦');
 
 check(/onclick="nvServerTryReplyUI\(\)"/.test(page), 'زرار «جرّب رد» موجود');
+check(/localStorage\.setItem\('aiSrvLast'/.test(page), 'آخر نتيجة فحص بتتحفظ');
+check(/function nvSrvLastPaint\(/.test(page), 'وفيه دالة بترسمها لما الإعدادات تفتح');
+check(/nvSrvSave\(r\)/.test(fn(page, 'nvServerTest') || ''), 'الفحص بيحفظ نتيجته');
+check(/nvSrvSave\(r\)/.test(fn(page, 'nvServerTryReplyUI') || ''), 'وتجربة الرد كمان');
+check(/آخر فحص/.test(page), 'والنص بيقول «آخر فحص»');
 check(/جرّب رد/.test(page), 'ومكتوب عليه بالسوري');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
