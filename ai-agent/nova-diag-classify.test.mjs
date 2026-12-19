@@ -53,8 +53,10 @@ test('a pairing that actually failed is still red', () => {
 test('a microphone another app holds is named, not blamed on the code', () => {
   const b = runBody('الميك');
   assert.ok(b.includes('Android.micOwners'), 'a failed open does not ask who holds the microphone');
-  assert.ok(b.includes("out.cannot=true;out.needs='mic-busy'"), 'another app holding the mic would still be a red');
+  assert.ok(b.includes("if(!own&&o.active>0){out.cannot=true;out.needs='mic-busy'"), 'another app holding the mic would still be a red');
   const native = fs.readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/MainActivity.java', import.meta.url), 'utf8');
   assert.ok(native.includes('public String micOwners()'), 'the bridge has no micOwners');
   assert.ok(native.includes('getActiveRecordingConfigurations'), 'the holders are not read from the system');
+  assert.ok(native.includes('getClientAudioSource'), 'the capture source is not read');
+  assert.ok(!native.includes('getClientPackageName'), 'that call does not exist on the recording configuration');
 });

@@ -1445,32 +1445,50 @@ public class MainActivity extends Activity {
             }
             /**
              * Who holds the microphone right now, as far as the system will tell this app: our own
-             * recorders by name, and the packages the audio framework reports as capturing. A failed
-             * open can then name a holder instead of blaming the app for a microphone someone else has.
+             * recorders by name, and how many captures are running and from which audio source. The
+             * framework does not expose the holder's package name, but this is still enough to tell
+             * "the app itself" from "something else", which is the question a failed open has to answer.
              */
             @JavascriptInterface public String micOwners() {
                 if (!isTrustedCaller()) { return ""; }
-                StringBuilder cl = new StringBuilder();
+                StringBuilder src = new StringBuilder();
+                int active = 0;
                 String err = "";
                 try {
                     android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
                     if (am != null && Build.VERSION.SDK_INT >= 24) {
                         java.util.List<android.media.AudioRecordingConfiguration> list = am.getActiveRecordingConfigurations();
-                        boolean first = true;
                         if (list != null) {
+                            boolean first = true;
                             for (android.media.AudioRecordingConfiguration c : list) {
-                                String pkg;
-                                try { pkg = String.valueOf(c.getClientPackageName()); } catch (Throwable t) { pkg = "?"; }
-                                if (pkg == null) { pkg = "?"; }
-                                if (!first) { cl.append(','); }
+                                active++;
+                                String nm;
+                                try { nm = audioSourceName(c.getClientAudioSource()); } catch (Throwable t) { nm = "?"; }
+                                if (!first) { src.append(','); }
                                 first = false;
-                                cl.append('"').append(pkg.replace("\"", "")).append('"');
+                                src.append('"').append(nm.replace("\"", "")).append('"');
                             }
                         }
                     }
                 } catch (Throwable t) { err = t.getClass().getSimpleName(); }
-                return "{\"own\":\"" + micHolders() + "\",\"clients\":[" + cl + "],\"err\":\"" + err + "\"}";
+                return "{\"own\":\"" + micHolders() + "\",\"active\":" + active + ",\"sources\":[" + src + "],\"err\":\"" + err + "\"}";
             }
+
+            /** The audio-source constants, named, so a log line can be read without a lookup table. */
+            private String audioSourceName(int s) {
+                switch (s) {
+                    case 1: return "MIC";
+                    case 2: return "VOICE_UPLINK";
+                    case 3: return "VOICE_DOWNLINK";
+                    case 4: return "VOICE_CALL";
+                    case 5: return "CAMCORDER";
+                    case 6: return "VOICE_RECOGNITION";
+                    case 7: return "VOICE_COMMUNICATION";
+                    case 9: return "UNPROCESSED";
+                    default: return "src" + s;
+                }
+            }
+
             @JavascriptInterface public void stopVoiceInput() {
                 if (!isTrustedCaller()) { return; }
                 runOnUiThread(new Runnable() { public void run() { if (sr != null) { try { sr.cancel(); } catch (Exception ignored) {} } }});

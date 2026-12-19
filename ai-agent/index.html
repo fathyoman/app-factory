@@ -8944,9 +8944,11 @@ async function dgSelfTest(){
       var owners='';try{owners=(window.Android&&Android.micOwners)?String(Android.micOwners()||''):'';}catch(_){}
       try{
         var o=JSON.parse(owners||'{}');
-        var mine=(o.clients||[]).filter(function(p){return p&&p!=='com.fathyoman.aiagent';});
-        out.why+=' | ماسكي الميك: '+(o.own?('التطبيق نفسه ('+o.own+')'):'التطبيق مش ماسك')+(mine.length?(' · تطبيقات تانية: '+mine.join(', ')):'')+(o.err?(' · النظام رفض يقول: '+o.err):'');
-        if(mine.length){out.cannot=true;out.needs='mic-busy';out.why='الميك ماسكه تطبيقات تانية ('+mine.join(', ')+') — مش عطل في التطبيق. '+out.why;}
+        var own=String(o.own||'');
+        out.why+=' | ماسكي الميك: '+(own?('التطبيق نفسه ('+own+')'):'التطبيق مش ماسك')
+          +(o.active?(' · النظام شايف '+o.active+' التقاط شغال'+((o.sources&&o.sources.length)?(' ('+o.sources.join(', ')+')'):'')):' · النظام مش شايف أي التقاط')
+          +(o.err?(' · النظام رفض يقول: '+o.err):'');
+        if(!own&&o.active>0){out.cannot=true;out.needs='mic-busy';out.why='الميك ماسكه حاجة تانية: النظام شايف '+o.active+' التقاط شغال ومش التطبيق — مش عطل في التطبيق. '+out.why;}
       }catch(_){}
     }
     try{if(GL.stream){GL.stream.getTracks().forEach(function(t){t.stop();});}}catch(e){}
