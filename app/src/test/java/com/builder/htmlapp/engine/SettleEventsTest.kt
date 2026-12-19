@@ -12,8 +12,12 @@ import org.junit.Test
 class SettleEventsTest {
 
     /** A bench with a scripted event timeline: an event at each of [events] ms. */
-    private class Bench(private val events: List<Long>, private val screens: List<String>) {
-        var t = 0L
+    private class Bench(
+        private val events: List<Long>,
+        private val screens: List<String>,
+        startAt: Long = 0L
+    ) {
+        var t = startAt
         var reads = 0
         fun now(): Long = t
         fun sleep(ms: Long) { t += ms }
@@ -48,6 +52,14 @@ class SettleEventsTest {
         assertTrue(b.await())
         assertTrue("ended at ${b.t}ms, before the last event plus the quiet window", b.t >= 1_000L + Settle.QUIET_MS)
         assertTrue("ended at ${b.t}ms, far past the quiet window", b.t <= 1_000L + Settle.QUIET_MS + Settle.POLL_MS * 4)
+    }
+
+    @Test
+    fun a_screen_that_was_already_still_before_the_press_does_not_pay_the_first_window() {
+        // The last event was a second ago: the screen has had its time to start moving.
+        val b = Bench(events = listOf(0L), screens = listOf("A", "A"), startAt = 1_000L)
+        assertTrue(b.await())
+        assertTrue("waited ${b.t - 1_000L}ms on a screen that was already still", b.t - 1_000L < Settle.FIRST_MS)
     }
 
     @Test

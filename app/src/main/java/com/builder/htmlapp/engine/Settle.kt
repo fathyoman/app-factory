@@ -70,6 +70,10 @@ object Settle {
      * [lastEvent] is the clock reading of the last accessibility event (0 when there was none). The
      * wait ends when the screen has had [firstMs] to start moving, has then been quiet for [quietMs],
      * and two reads match. [timeoutMs] is the ceiling for a screen that never goes quiet.
+     *
+     * A screen whose last event is already older than [quietMs] when the wait starts is still: it has
+     * had its time to start moving, so the first matching pair ends the wait instead of every press
+     * paying the first window.
      */
     @JvmStatic
     @JvmOverloads
@@ -85,11 +89,12 @@ object Settle {
     ): Boolean {
         val start = now.asLong
         val deadline = start + timeoutMs
+        val alreadyStill = start - lastEvent.asLong >= quietMs
         var last: String? = null
         while (true) {
             val t = now.asLong
             val quiet = t - lastEvent.asLong
-            if (t - start >= firstMs && quiet >= quietMs) {
+            if ((alreadyStill || t - start >= firstMs) && quiet >= quietMs) {
                 val s = sample.get()
                 if (s == last) return true
                 last = s
