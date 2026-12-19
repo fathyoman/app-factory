@@ -12,8 +12,12 @@ package com.builder.htmlapp.engine
  */
 object CompoundCommand {
 
-    /** The conjunctions that join two commands, with the space that makes them a word of their own. */
-    private val JOINERS = listOf(" و ", " ثم ", " بعدين ", " وبعدين ", " and ", " then ")
+    /**
+     * The conjunctions that join two commands. The waw is written attached to the next word
+     * («يوتيوب والكاميرا»), so it is the space before it that marks the join; whether the split is
+     * real is decided by [parts], which asks the parser about every piece.
+     */
+    private val JOINERS = listOf(" ثم ", " بعدين ", " وبعدين ", " and ", " then ", " و")
 
     /**
      * The parts of [text] when it is a compound command, or a single part when it is not. [parses] is

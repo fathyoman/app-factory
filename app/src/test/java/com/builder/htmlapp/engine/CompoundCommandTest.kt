@@ -20,6 +20,10 @@ class CompoundCommandTest {
             listOf("افتح يوتيوب", "الكاميرا"),
             CompoundCommand.split("افتح يوتيوب والكاميرا")
         )
+        assertEquals(
+            listOf("افتح يوتيوب", "الكاميرا"),
+            CompoundCommand.parts("افتح يوتيوب والكاميرا", known("افتح يوتيوب", "الكاميرا"))
+        )
     }
 
     @Test
@@ -31,9 +35,12 @@ class CompoundCommandTest {
     }
 
     @Test
-    fun aWawInsideAWordIsNotAJoiner() {
-        // «واحد» و«واضح» مش حرف عطف.
-        assertEquals(listOf("افتح واحد واضح"), CompoundCommand.split("افتح واحد واضح"))
+    fun aWawInsideAWordDoesNotMakeACommand() {
+        // «واحد» مش حرف عطف: القطع بيحصل، لكن مادامش كل جزء أمر، الجملة بترجع زي ما هي.
+        assertEquals(
+            listOf("افتح واحد واضح"),
+            CompoundCommand.parts("افتح واحد واضح", known("افتح واحد واضح"))
+        )
     }
 
     @Test
