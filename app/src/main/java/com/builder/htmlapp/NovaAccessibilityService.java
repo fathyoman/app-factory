@@ -298,6 +298,10 @@ public class NovaAccessibilityService extends AccessibilityService {
     }
 
     public boolean type(String text) {
+        /* نفس انتظار الضغط: الكتابة في خانة على شاشة لسه بتتحمل بتروح في الهوا. */
+        if (!awaitSettle(Settle.MAX_WAIT_MS)) {
+            Log.i(TAG, "type: the screen did not go quiet, typing anyway");
+        }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !allowedNow(root)) return false;
         AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
