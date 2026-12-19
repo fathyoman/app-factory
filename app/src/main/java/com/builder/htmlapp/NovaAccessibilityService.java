@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.builder.htmlapp.engine.AppPolicy;
+import com.builder.htmlapp.engine.Settle;
 import com.builder.htmlapp.engine.TapCand;
 import com.builder.htmlapp.engine.TapChoice;
 import com.builder.htmlapp.engine.TapGuard;
@@ -55,6 +56,7 @@ public class NovaAccessibilityService extends AccessibilityService {
        هو اللي فتحه، فالمتحقّق بيدوّر على «دخول» مش على «حالة». السجل في ForegroundLog. */
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        lastEventMs = android.os.SystemClock.uptimeMillis();
         try {
             if (event != null && event.getPackageName() != null) {
                 com.builder.htmlapp.engine.contract.ForegroundLog.INSTANCE.record(
@@ -148,6 +150,8 @@ public class NovaAccessibilityService extends AccessibilityService {
 
     /** Which read of the screen this is; bumped by every render. */
     private long renderVersion = 0;
+    /* إمتى آخر حدث من النظام. الانتظار بيقيس عليه بدل ما يعيد قراءة الشجرة كل شوية. */
+    private volatile long lastEventMs = 0L;
 
     private ScreenDsl.Rendered renderLocked(AccessibilityNodeInfo root) {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -167,17 +171,21 @@ public class NovaAccessibilityService extends AccessibilityService {
     }
 
     /**
-     * Waits until the screen stops changing. Returns as soon as two reads in a row match, so a screen
-     * that is already still costs one interval; [timeoutMs] is the ceiling for one that never settles.
+     * Waits until the system says the screen stopped changing, and two reads in a row agree. A screen
+     * that is still costs the first window; a loading one costs the load. [timeoutMs] is the ceiling
+     * for a screen that never goes quiet.
      */
     public boolean awaitSettle(long timeoutMs) {
-        return com.builder.htmlapp.engine.Settle.await(
+        return Settle.awaitAfterEvents(
                 this::screenText,
                 android.os.SystemClock::uptimeMillis,
                 android.os.SystemClock::sleep,
-                timeoutMs,
-                com.builder.htmlapp.engine.Settle.INTERVAL_MS);
+                this::lastEventMs,
+                timeoutMs);
     }
+
+    /** When the system last said something changed on this screen. */
+    public long lastEventMs() { return lastEventMs; }
 
     /** The number of the last screen read. A press carries it back, see [tap(int, long)]. */
     public long screenVersion() { return renderVersion; }
@@ -206,7 +214,7 @@ public class NovaAccessibilityService extends AccessibilityService {
         /* The screen may have moved since it was read. Wait for it to stop, read it again, and look
            the control up by what it is and where it sits - not by the position it had in a list that
            described a screen that is no longer there. */
-        awaitSettle(700);
+        awaitSettle(Settle.MAX_WAIT_MS);
         root = getRootInActiveWindow();
         if (root == null) { Log.i(TAG, "tap refused: " + TapGuard.DISAPPEARED + " (no screen)"); return false; }
         if (!allowedNow(root)) return false;
