@@ -34,10 +34,10 @@ Official builds run in GitHub Actions. A workflow injects the web content and na
 sed -i 's/__PACKAGE_NAME__/com.fathyoman.aiagent/' app/build.gradle
 sed -i 's/__APP_NAME__/Nova/' app/src/main/AndroidManifest.xml
 mkdir -p app/src/main/assets/www && cp -r ai-agent/. app/src/main/assets/www/
-gradle :app:testDebugUnitTest   # Gradle 8.7
+./gradlew :app:testDebugUnitTest   # Gradle 8.7 (الـwrapper في الريبو)
 ```
 
-(لا تلتزم بالتعديلات دي. مفيش Gradle wrapper في الريبو دلوقتي، استخدم Gradle 8.7 المثبّت / do not commit those edits. There is no Gradle wrapper in the repo yet: use an installed Gradle 8.7.)
+(لا تلتزم بالتعديلات دي. فيه Gradle wrapper في الريبو، فمش محتاج Gradle مثبّت / do not commit those edits. The repo carries the Gradle wrapper, so no installed Gradle is needed: `./gradlew`.)
 
 ## التوقيع والتحديث / Signing and updates
 
