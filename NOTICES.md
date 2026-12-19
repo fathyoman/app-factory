@@ -1,0 +1,46 @@
+# NOTICES — third-party components and their licences
+
+This file lists what Nova ships or downloads, with the licence that governs it. It is written to be
+read by someone deciding whether they can distribute a build, so it separates **what is already in
+the APK today** from **what the Egyptian voice adds**.
+
+## Already in the app (before KemeTone)
+
+| component | how it is included | licence |
+| --- | --- | --- |
+| **espeak-ng** | linked **statically** into `libsherpa-onnx-c-api.so` (symbols such as `espeak_Initialize`, `espeak_TextToPhonemes` are exported from that file), and `espeak-ng-data` ships in `assets/nabra-esp.zip` | **GPL-3.0-or-later** |
+| sherpa-onnx (v1.12.14) | Android shared libraries in `jniLibs/` | Apache-2.0 |
+| ONNX Runtime (1.20.0) | `com.microsoft.onnxruntime:onnxruntime-android` | MIT |
+| Piper Arabic voice `ar_JO-SA_dii-high` | downloaded on demand (Jordanian voice, fallback) | MIT (Piper voice model) |
+| llama.cpp / ggml, LiteRT-LM, Tesseract4Android, Conscrypt, Bouncy Castle, libadb-android, spake2-android | as listed in `app/build.gradle` | see each project |
+
+**The espeak-ng point is the one that matters for distribution.** It is GPL-3.0-or-later and it is
+linked into a library this app ships, so a publicly distributed APK already carries the obligations
+that come with that (source availability for the combined work). That was true before KemeTone and is
+not changed by it.
+
+## What the Egyptian voice adds
+
+| component | how it is included | licence |
+| --- | --- | --- |
+| **KemeTone weights** (`encoder_qdq.onnx`, `dec_head_q.onnx`, `dec_gen_q.onnx`, `voice.npy`) | **not in the APK** — downloaded on demand into the app's private storage, SHA-256 pinned | **Apache-2.0** (model `Rabe3/kemetone`, itself a fine-tune of `oddadmix/Nabra-82M-v0.1` on `hexgrad/Kokoro-82M`) |
+| KemeTone front-end port (`KemetoneG2P.java`, `config.json`, `lexicons/*.tsv`) | source in this repository, data in `assets/kemetone/` | **Apache-2.0** (same repository) |
+| espeak-ng (used by the front-end through `NativeG2P`) | the copy already in `libsherpa-onnx-c-api.so` — **nothing new is linked** | **GPL-3.0-or-later** (pre-existing, see above) |
+| the int8 ONNX export itself | downloaded, not shipped | conversion of Apache-2.0 weights; the converter's own code is not redistributed here |
+
+**Nothing in KemeTone adds a new licence obligation beyond the espeak-ng one the app already had.**
+The weights are Apache-2.0, the front-end is Apache-2.0, and no new GPL or copyleft component is
+introduced. What KemeTone does add is a dependency on espeak-ng at *runtime* for phonemisation, which
+is the same dependency the Jordanian voice already has.
+
+## Data attribution
+
+The Egyptian front-end is a port of the model author's `kemetone/g2p.py` and its four exception
+lexicons (ق، ث، ذ، ظ). The rules and lexicons are reproduced under Apache-2.0 with attribution in the
+source file headers.
+
+## Voices are modelled on real people
+
+The KemeTone model card asks that this voice not be used to impersonate anyone or to produce audio
+that could be mistaken for a genuine recording. Nova uses it to read its own answers aloud, which is
+the use the model card describes as intended.
