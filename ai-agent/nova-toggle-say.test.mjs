@@ -84,3 +84,13 @@ test('the backup line lands next to the memory numbers', () => {
   assert.ok(b.includes("document.getElementById('memStats')"), 'the backup answer has no anchor');
   assert.ok(!b.includes("addMsg('bot'"), 'the backup answer still goes to the chat');
 });
+
+test('a brain download that finishes says so where the download was watched', () => {
+  const i = page.indexOf('window.__onBrainDone=');
+  assert.ok(i >= 0, 'the download callback is missing');
+  const b = page.slice(i, page.indexOf('};', i));
+  assert.ok(b.includes("document.getElementById('brainDlBtn')"), 'the end of the download has no anchor');
+  assert.ok(b.includes("nvSay('الموديل خلص تنزيله."), 'a finished download says nothing on screen');
+  assert.ok(b.includes('nvSay(\'تنزيل الموديل مكملش: '), 'a failed download still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the download end still goes to the chat');
+});

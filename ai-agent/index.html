@@ -956,7 +956,14 @@ function brainDl(){
 function brainDel(){var b=brainB();if(b&&b.deleteModel){b.deleteModel();}setTimeout(brainRefresh,800);}
 function brainTierSet(){var v=(document.getElementById('brainTier')||{}).value||'auto';localStorage.setItem('aiBrainTier',v);var b=brainB();if(b&&b.setTier){b.setTier(v);}setTimeout(brainRefresh,300);}
 window.__onBrainProgress=function(p){try{if(p%10===0){DG.add('dl','progress '+p+'%');}}catch(_){}var st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn');if(dl){dl.textContent='بينزل '+p+'%';}if(st){st.textContent='بينزل '+p+'%';}};
-window.__onBrainDone=function(ok,note){try{DG.add('dl','done ok='+ok+' '+note);}catch(_){}brainRefresh();if(!ok&&note){try{addMsg('bot','تنزيل الموديل مكملش: '+note);}catch(e){}}};
+window.__onBrainDone=function(ok,note){
+  try{DG.add('dl','done ok='+ok+' '+note);}catch(_){}
+  brainRefresh();
+  /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
+  var _bb=document.getElementById('brainDlBtn');
+  if(ok){nvSay('الموديل خلص تنزيله. دوس «جرّبها» وأنا أرد عليك من الموبايل من غير نت.',_bb);}
+  else{nvSay('تنزيل الموديل مكملش: '+((note&&String(note).slice(0,160))||'حاول تاني'),_bb);}
+};
 /* The page owns the switch; the app is told before anything else can call out. */
 try{offLoad();if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);}offRender();}catch(e){}
 function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&b&&b.setTier){try{b.setTier(t);}catch(e){}}brainRefresh();}
