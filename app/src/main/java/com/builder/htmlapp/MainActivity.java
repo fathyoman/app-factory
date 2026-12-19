@@ -102,6 +102,8 @@ public class MainActivity extends Activity {
     private android.speech.SpeechRecognizer sr;
     private volatile boolean glRun = false;
     private android.media.AudioRecord glRec = null;
+    /** The thread that owns glRec and is the only one allowed to free it. */
+    private volatile Thread glRecThread = null;
     private boolean pendingVoice;
     private int fetchSeq;
     private static final String IMG_SHRINK_JS =
@@ -169,6 +171,14 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
+           No audio content, ever. */
+        com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
+            @Override public kotlin.Unit invoke(String line) {
+                android.util.Log.i("NOVA_MIC", line);
+                return kotlin.Unit.INSTANCE;
+            }
+        });
         // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
         try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
@@ -1433,6 +1443,12 @@ public class MainActivity extends Activity {
                     int min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
                     if (min <= 0) { micAttemptFailed("no buffer size"); return false; }
                     final int bs = Math.max(min, 8192);
+                    /* One owner: no capture opens while another one is still reading. */
+                    if (!com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.acquire("live",
+                            com.builder.htmlapp.engine.asr.MicOwner.State.LIVE_SESSION, null, 1500)) {
+                        micAttemptFailed("الميك مشغول: " + com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.lastError());
+                        return false;
+                    }
                     final android.media.AudioRecord rec = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, bs);
                     if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); micAttemptFailed("recorder did not initialise"); return false; }
                     rec.startRecording();
@@ -1440,7 +1456,7 @@ public class MainActivity extends Activity {
                     glRec = rec;
                     glRun = true;
                     com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
-                    new Thread(new Runnable() { public void run() {
+                    Thread reader = new Thread(new Runnable() { public void run() {
                         byte[] buf = new byte[3200];
                         while (glRun) {
                             int n = 0;
@@ -1453,7 +1469,12 @@ public class MainActivity extends Activity {
                         glRun = false;
                         try { rec.stop(); } catch (Exception ignored) {}
                         try { rec.release(); } catch (Exception ignored) {}
-                    }}).start();
+                        /* The thread that opened the recorder is the only one that frees it. */
+                        com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "reader-end");
+                    }};
+                    glRecThread = reader;
+                    reader.start();
+                    com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.attachThread("live", reader);
                     return true;
                 } catch (Exception e) { glRun = false; micAttemptFailed(e.getClass().getSimpleName()); return false; }
             }
@@ -1468,6 +1489,10 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void glMicStop() {
                 if (!isTrustedCaller()) { return; }
+                /* Ask, do not free: the reading thread owns the recorder and releases it when it ends.
+                   Freeing it here as well was the double release. */
+                com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.moveTo("live",
+                        com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
                 glRun = false;
             }
             /** Why the app's own recorder could not open, in words the panel can show. */
@@ -2096,12 +2121,15 @@ public class MainActivity extends Activity {
     private void releaseMicForWebView() {
         String held = micHolders();
         if (held.isEmpty()) { return; }
+        com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.moveTo("live",
+                com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
         glRun = false;
-        android.media.AudioRecord r = glRec;
-        glRec = null;
-        if (r != null) {
-            try { r.stop(); } catch (Throwable ignored) {}
-            try { r.release(); } catch (Throwable ignored) {}
+        Thread reader = glRecThread;
+        if (reader != null && reader != Thread.currentThread()) {
+            try { reader.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            if (reader.isAlive()) {
+                android.util.Log.w("NOVA_MIC", "MIC_STOP_REQUEST path=live state=STOPPING timeout 1500 ms");
+            }
         }
         try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.cancel(); } } catch (Throwable ignored) {}
         android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held);

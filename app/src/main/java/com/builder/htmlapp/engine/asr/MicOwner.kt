@@ -1,0 +1,155 @@
+package com.builder.htmlapp.engine.asr
+
+/**
+ * One owner for the microphone.
+ *
+ * Before this the app had five capture paths - the live-session recorder in MainActivity, AsrBridge,
+ * the voice-note recorder in AudioSession, the diagnostics recorder, and the WebView's own
+ * getUserMedia - and two of them released the same AudioRecord. glMicStop only flipped a flag, so
+ * "stopped" meant "asked to stop", and AsrBridge.cancel slept 120 ms and called it done. A new
+ * capture could therefore open while the previous one was still reading.
+ *
+ * The rules this class enforces:
+ *  - one holder at a time, named, with the state it is capturing for;
+ *  - a new acquire waits for the previous holder's thread to actually finish, with a timeout that
+ *    reports failure instead of pretending;
+ *  - release is idempotent and only the owner of a token can release it, so a second path cannot
+ *    free the same recorder;
+ *  - every transition is logged as MIC_* with the path, state and reason - never audio content.
+ *
+ * Pure Kotlin on purpose: the state machine is tested on the JVM in MicOwnerTest.
+ */
+object MicOwner {
+
+    /** The states the order names, and nothing else. */
+    enum class State { IDLE, WAKE_LISTENING, COMMAND_CAPTURE, PROCESSING, TTS_PLAYBACK, LIVE_SESSION, STOPPING, ERROR }
+
+    /** Who is capturing, for which state, and the thread that has to end before the next one starts. */
+    data class Holder(val token: String, val state: State, val thread: Thread?)
+
+    /** A log line sink; the app passes android.util.Log, tests collect the lines. */
+    var log: (String) -> Unit = { }
+
+    @Volatile private var holder: Holder? = null
+    @Volatile private var state: State = State.IDLE
+    @Volatile var lastError: String = ""
+        private set
+
+    private val lock = Object()
+
+    /** The current state, for the diagnostics panel. */
+    fun state(): State = state
+
+    /** The holder's name, or empty when the microphone is free. */
+    fun holderToken(): String = holder?.token ?: ""
+
+    /**
+     * Take the microphone for [token]. Returns false when the previous holder did not finish within
+     * [timeoutMs]; the caller must not open a recorder in that case.
+     */
+    fun acquire(token: String, next: State, thread: Thread? = null, timeoutMs: Long = 1500): Boolean {
+        synchronized(lock) {
+            val prev = holder
+            if (prev != null) {
+                if (prev.token == token) {
+                    /* Same owner asking again: keep the token, just move the state. */
+                    holder = prev.copy(state = next, thread = thread ?: prev.thread)
+                    state = next
+                    emit("MIC_HANDOFF", token, next, "same-owner")
+                    return true
+                }
+                emit("MIC_CONFLICT", token, next, "held by " + prev.token + " in " + prev.state)
+                val t = prev.thread
+                if (t != null && t !== Thread.currentThread()) {
+                    try { t.join(timeoutMs) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+                    if (t.isAlive) {
+                        lastError = "previous capture (" + prev.token + ") did not finish within " + timeoutMs + " ms"
+                        emit("MIC_STOP_REQUEST", prev.token, prev.state, "timeout " + timeoutMs + " ms")
+                        state = State.ERROR
+                        return false
+                    }
+                }
+                /* The previous holder ended without releasing (a crash in its finally): take over, but
+                   say so, because that is a bug we want to see in the log rather than hide. */
+                holder = null
+                emit("MIC_RELEASED", prev.token, prev.state, "after-thread-end-without-release")
+            }
+            holder = Holder(token, next, thread)
+            state = next
+            lastError = ""
+            emit("MIC_GRANTED", token, next, "acquired")
+            return true
+        }
+    }
+
+    /**
+     * Give the microphone back. Only the current holder's token can release it; a second call from
+     * anywhere else is ignored and logged, which is what stops the double release.
+     */
+    fun release(token: String, reason: String = ""): Boolean {
+        synchronized(lock) {
+            val h = holder
+            if (h == null) {
+                emit("MIC_RELEASED", token, state, "already-free" + suffix(reason))
+                return false
+            }
+            if (h.token != token) {
+                emit("MIC_CONFLICT", token, state, "release refused, held by " + h.token)
+                return false
+            }
+            holder = null
+            state = State.IDLE
+            emit("MIC_RELEASED", token, State.IDLE, reason)
+            return true
+        }
+    }
+
+    /** Attach the thread that has to end before the next capture, once the caller has it. */
+    fun attachThread(token: String, thread: Thread) {
+        synchronized(lock) {
+            val h = holder ?: return
+            if (h.token != token) { return }
+            holder = h.copy(thread = thread)
+        }
+    }
+
+    /** The capture moved on but still owns the microphone (processing a command, speaking a reply). */
+    fun moveTo(token: String, next: State) {
+        synchronized(lock) {
+            val h = holder ?: return
+            if (h.token != token) {
+                emit("MIC_CONFLICT", token, next, "move refused, held by " + h.token)
+                return
+            }
+            holder = h.copy(state = next)
+            state = next
+            emit("MIC_HANDOFF", token, next, "state change")
+        }
+    }
+
+    /** A read that returned zero or a negative code, which is how a dying capture shows up. */
+    fun readError(token: String, code: Int) {
+        lastError = "read returned " + code
+        emit("MIC_READ_ERROR", token, state, "code " + code)
+    }
+
+    /** True when nobody holds the microphone. */
+    fun isFree(): Boolean = holder == null
+
+    /** One line for micOwners(), so the panel shows the owner instead of guessing. */
+    fun snapshot(): String = synchronized(lock) {
+        val h = holder
+        if (h == null) "free" else h.token + ":" + h.state
+    }
+
+    /** Test seam: forget everything without logging. */
+    fun reset() {
+        synchronized(lock) { holder = null; state = State.IDLE; lastError = "" }
+    }
+
+    private fun suffix(reason: String) = if (reason.isEmpty()) "" else " " + reason
+
+    private fun emit(kind: String, token: String, st: State, detail: String) {
+        try { log(kind + " path=" + token + " state=" + st + " " + detail) } catch (t: Throwable) { }
+    }
+}

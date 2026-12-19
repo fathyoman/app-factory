@@ -96,6 +96,8 @@ object AsrBridge {
     // The recorder: written by the capture thread, read once at stop.
     @Volatile private var recording = false
     private var rec: AudioRecord? = null
+    /** The capture thread that owns [rec]; cancel waits for it instead of sleeping. */
+    @Volatile private var recThread: Thread? = null
     private var pos = 0             // samples captured in this recording
     private var segStart = 0        // where the segment being filled begins
     private var win = ShortArray(0) // the segment being filled, one model pass long
@@ -162,6 +164,8 @@ object AsrBridge {
         }
     }
 
+    private const val TOKEN = "asr"
+
     fun startRecord(): Boolean {
         lastError = ""
         val ctx = appCtx
@@ -177,6 +181,10 @@ object AsrBridge {
         initOnce()
         // One owner: a new recording closes the old one instead of leaving it holding the mic.
         if (recording) cancel()
+        if (!MicOwner.acquire(TOKEN, MicOwner.State.COMMAND_CAPTURE, null, 1500)) {
+            lastError = "المايك مشغول: " + MicOwner.lastError
+            return false
+        }
         return try {
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val r = AudioRecord(
@@ -240,7 +248,9 @@ object AsrBridge {
                 try { r.stop() } catch (t: Throwable) {}
                 try { r.release() } catch (t: Throwable) {}
                 rec = null
-            }, "asr-rec").start()
+                /* The thread that opened it is the only one that frees it. */
+                MicOwner.release(TOKEN, "recorder-end")
+            }, "asr-rec").also { recThread = it; MicOwner.attachThread(TOKEN, it) }.start()
             watchdog()
             true
         } catch (t: Throwable) {
@@ -267,7 +277,19 @@ object AsrBridge {
         val was = recording
         recording = false
         if (was) {
-            try { Thread.sleep(120) } catch (e: InterruptedException) {}
+            /* Wait for the capture thread to actually end and free the recorder. The old 120 ms sleep
+               was a guess: a slow read on a busy phone outlived it, and the next capture opened on a
+               recorder that was still reading. */
+            MicOwner.moveTo(TOKEN, MicOwner.State.STOPPING)
+            val t = recThread
+            if (t != null && t !== Thread.currentThread()) {
+                try { t.join(1500) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+                if (t.isAlive) {
+                    MicOwner.readError(TOKEN, -1000)
+                    lastError = "التسجيل ماخلصش في الوقت"
+                }
+            }
+            MicOwner.release(TOKEN, "cancel")
         }
         stopWorker()
         synchronized(lock) {
