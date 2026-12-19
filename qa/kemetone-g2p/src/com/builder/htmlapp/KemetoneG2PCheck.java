@@ -1,0 +1,119 @@
+/* Desktop checks for native-tts/KemetoneG2P.java — no phone, no Android SDK, no espeak:
+ * the phonemiser is injected, and the strings it returns are the ones espeak-ng actually emitted
+ * on the espeak-ng-data Nova ships (captured with espeak_TextToPhonemes on that data), keyed by
+ * the word's letter skeleton so a missing final haraka cannot hide an entry.
+ *
+ * The rule this file exists for: a sentence with ج and ق must come out with ɡ and ʔ. If the
+ * affricate is not unified (dʒ -> ʤ) the ج rule silently does nothing and the voice is MSA
+ * while still sounding "working".
+ *
+ *   qa/kemetone-g2p/run.sh
+ */
+package com.builder.htmlapp;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public final class KemetoneG2PCheck {
+
+    private static int failures = 0;
+
+    private static void check(boolean ok, String what) {
+        System.out.println((ok ? "PASS: " : "FAIL: ") + what);
+        if (!ok) { failures++; }
+    }
+
+    /** Fake espeak: the real IPA per word, looked up by skeleton. */
+    private static KemetoneG2P g2p(final Map<String, String> bySkeleton) {
+        return new KemetoneG2P(new KemetoneG2P.Phonemizer() {
+            public String phonemize(String text) throws Exception {
+                StringBuilder out = new StringBuilder();
+                for (String w : text.trim().split("\\s+")) {
+                    if (w.isEmpty()) { continue; }
+                    String ipa = bySkeleton.get(KemetoneG2P.skeleton(w));
+                    if (ipa == null) { ipa = "?"; }
+                    if (out.length() > 0) { out.append(' '); }
+                    out.append(ipa);
+                }
+                return out.toString();
+            }
+        });
+    }
+
+    private static Map<String, String> map(String... kv) {
+        Map<String, String> m = new HashMap<String, String>();
+        for (int i = 0; i + 1 < kv.length; i += 2) { m.put(kv[i], kv[i + 1]); }
+        return m;
+    }
+
+    public static void main(String[] args) throws Exception {
+        Map<String, String> real = map(
+                "جميل", "dʒˈamiːl",
+                "قال", "qˈaːla",
+                "ثلاثه", "θˈalaːθt",
+                "ذهب", "ðˈahab",
+                "ظلم", "ðˈalam",
+                "اقتصاد", "ʔiqtiˈsˤaːd",
+                "رجل", "radʒˈul",
+                "باب", "ʔalbˈaːb",
+                "دار", "d̪ˈaːr");
+
+        /* ---- the sentence the rule exists for: ج -> ɡ and ق -> ʔ ---- */
+        KemetoneG2P g = g2p(real);
+        String out = g.phonemize("جَمِيل قَالَ");
+        check(out.contains("ɡ"), "ج طلعت ɡ: " + out);
+        check(out.contains("ʔ"), "ق طلعت ʔ: " + out);
+        check(!out.contains("dʒ") && !out.contains("ʤ"), "مفيش dʒ ولا ʤ في المخرج: " + out);
+        check(!out.contains("q"), "مفيش q في الجملة دي: " + out);
+
+        /* ---- affricate unification is the step that makes the ج rule fire ---- */
+        check(KemetoneG2P.unifyAffricate("dʒˈamiːl").equals("ʤˈamiːl"), "dʒ بتتوحد لـʤ");
+        check(KemetoneG2P.unifyAffricate("d͡ʒˈamiːl").equals("ʤˈamiːl"), "d͡ʒ (بالتای) بتتوحد لـʤ كمان");
+
+        /* ---- the rest of the Cairene rules ---- */
+        out = g.phonemize("ثَلاثة");
+        check(out.equals("tˈalaːtt"), "ث -> t (الاتنين): " + out);
+        out = g.phonemize("ذَهَبَ");
+        check(out.equals("zˈahab"), "ذ -> z: " + out);
+        out = g.phonemize("ظَلَمَ");
+        check(out.equals("zˈalam"), "ظ -> z (بعد شيل علامة التفخيم): " + out);
+
+        /* ---- exception lexicon: اقتصاد keeps its q ---- */
+        check(g.phonemize("اقْتِصَاد").contains("ʔ"), "من غير الليكسيكون: ق -> ʔ");
+        KemetoneG2P withLex = g2p(real);
+        withLex.addLexicon("ق", "# words taking the exception reading\nاقتصاد\tq\n");
+        check(withLex.phonemize("اقْتِصَاد").contains("q"), "بالليكسيكون: اقتصاد بتحافظ على q");
+
+        /* ---- proclitic-tolerant lookup: والاقتصاد hits اقتصاد ---- */
+        KemetoneG2P pro = g2p(map("والاقتصاد", "walʔiqtiˈsˤaːd"));
+        pro.addLexicon("ق", "اقتصاد\n");
+        check(pro.phonemize("والاقْتِصَاد").contains("q"), "البحث بيتخطى «وال» ويلاقي اقتصاد");
+
+        /* ---- i'rab, tatweel, Latin, dental bridge ---- */
+        check(g.phonemize("رَجُلٌ").equals("raɡˈul"), "رَجُلٌ اتشال منها الإعراب وطلع ɡ: " + g.phonemize("رَجُلٌ"));
+        check(KemetoneG2P.stripIrab("رَجُلٌ").equals("رَجُل"), "stripIrab: رَجُلٌ -> رَجُل");
+        check(KemetoneG2P.stripIrab("مِنْ").equals("مِنْ"), "السكون في الآخر بيفضل");
+        check(KemetoneG2P.normalizeText("الـبَاب").equals("البَاب"), "التطويل بيتشال");
+        check(KemetoneG2P.normalizeText("hello جَمِيل").equals("جَمِيل"), "اللاتيني بيتشال");
+        check(KemetoneG2P.normalizeText("قال [1] كلام").equals("قال كلام"), "الإحالات [1] بتتشال");
+        check(g.phonemize("د̪ار").equals("dˈaːr"), "علامة الجسر السني بتتشال: " + g.phonemize("د̪ار"));
+
+        /* ---- mark order: haraka before shadda would silently drop the vowel ---- */
+        String wrongOrder = "\u0627\u0644\u0634\u064E\u0651\u0645\u0652\u0633"; // fatha BEFORE shadda
+        String canonical = "\u0627\u0644\u0634\u0651\u064E\u0645\u0652\u0633";   // shadda BEFORE fatha
+        check(KemetoneG2P.normalizeMarks(wrongOrder).equals(canonical),
+                "shadda/haraka order is canonicalised: " + KemetoneG2P.normalizeMarks(wrongOrder));
+
+        /* ---- counters say what fired, not that it did ---- */
+        KemetoneG2P counting = g2p(real);
+        counting.phonemize("جَمِيل قَالَ");
+        check(counting.rules.containsKey("ج>ɡ") && counting.rules.containsKey("ق>ʔ"),
+                "العدادات سجلت القاعدتين: " + counting.stats());
+
+        if (failures > 0) {
+            System.out.println("FAILURES: " + failures);
+            System.exit(1);
+        }
+        System.out.println("ALL OK");
+    }
+}
