@@ -35,9 +35,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Egyptian front-end rules (KemeTone G2P, desktop, no espeak needed)
+      - name: Egyptian front-end rules + token map (KemeTone, desktop, no espeak needed)
         # ج و ق في جملة واحدة لازم يطلعوا ɡ و ʔ. لو الخطوة دي فشلت، الصوت هيتكلم فصحى وهو شكله شغال.
-        run: qa/kemetone-g2p/run.sh
+        run: |
+          qa/kemetone-g2p/run.sh
+          qa/kemetone-voice/run.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'

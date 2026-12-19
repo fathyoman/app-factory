@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Desktop checks for native-tts/KemetoneVoice.java (token ids, style rows, 510-token chunking).
+# Needs the model's two text-side files: config.json and voice.npy from the KemeTone ONNX build.
+#
+#   qa/kemetone-voice/run.sh <config.json> <voice.npy>
+#
+# With no arguments it downloads them from the published build (small: 3.5 KB + 0.5 MB).
+set -u
+ROOT=${1:-}
+if [ -z "$ROOT" ]; then ROOT=$(cd "$(dirname "$0")/../.." && pwd); else ROOT=$(cd "$ROOT" && pwd); fi
+CONFIG=${2:-}
+VOICE=${3:-}
+JAVAC=${JAVAC:-javac}
+JAVA=${JAVA:-java}
+TMP=$(mktemp -d) || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+if [ -z "$CONFIG" ] || [ -z "$VOICE" ]; then
+  BASE="https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx/resolve/main"
+  CONFIG="$TMP/config.json"; VOICE="$TMP/voice.npy"
+  curl -fsSL -o "$CONFIG" "$BASE/config.json" || { echo "FAIL: could not fetch config.json"; exit 1; }
+  curl -fsSL -o "$VOICE" "$BASE/voice.npy" || { echo "FAIL: could not fetch voice.npy"; exit 1; }
+fi
+
+# org.json is on Android but not on a bare JVM: the qa tree carries the jar the app tests use.
+JSON=$(ls "$ROOT"/qa/kemetone-voice/lib/*.jar 2>/dev/null | head -1)
+if [ -z "$JSON" ]; then
+  JSON="$TMP/json.jar"
+  curl -fsSL -o "$JSON" "https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar" \
+    || { echo "FAIL: could not fetch org.json for the JVM check"; exit 1; }
+fi
+
+$JAVAC -nowarn -encoding UTF-8 -cp "$JSON" -d "$TMP/out" \
+    "$ROOT/native-tts/KemetoneVoice.java" \
+    $(find "$ROOT/qa/kemetone-voice/src" -name '*.java') || { echo "FAIL: did not compile"; exit 1; }
+
+$JAVA -cp "$TMP/out:$JSON" com.builder.htmlapp.KemetoneVoiceCheck "$CONFIG" "$VOICE"
