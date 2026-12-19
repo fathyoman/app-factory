@@ -4061,16 +4061,23 @@ function nvServerProbe(url,key,fetchFn){
     if(st&&st>=400){return {code:'status',ok:false,status:st,models:[],message:'السيرفر رد بكود '+st+'. راجع عنوان السيرفر.'};}
     var read=(r&&r.text)?r.text():Promise.resolve('');
     return Promise.resolve(read).then(function(t){
-      var models=[];
+      var models=[],parsed=true;
       try{
-        var j=JSON.parse(String(t||'{}'));
+        var raw=String(t==null?'':t);
+        if(!raw.trim()){throw new Error('empty');}
+        var j=JSON.parse(raw);
         var arr=j.data||j.models||[];
         for(var i=0;i<arr.length;i++){
           var m=arr[i]||{};
           var id=m.id||m.name||m.model;
           if(id){models.push(String(id));}
         }
-      }catch(e){}
+      }catch(e){parsed=false;}
+      /* رد ٢٠٠ بس مش JSON: صفحة دخول شبكة أو بروكسي، مش سيرفر موديل. قبل كده كنا بنقول
+         «السيرفر شغال» على أي رد ٢٠٠، وده كان بيطمّن المستخدم على حاجة مش شغالة. */
+      if(!parsed){
+        return {code:'notjson',ok:false,models:[],message:'السيرفر رد بحاجة مش JSON. غالبًا صفحة دخول شبكة أو بروكسي — اتأكد إن العنوان بتاع سيرفر الموديل نفسه.'};
+      }
       return models.length
         ? {code:'ok',ok:true,models:models,message:'السيرفر شغال وفيه '+models.length+' موديل. اختار واحد من القايمة.'}
         : {code:'ok',ok:true,models:[],message:'السيرفر شغال، بس مش راجع قايمة موديلات. اكتب اسم الموديل بإيدك.'};

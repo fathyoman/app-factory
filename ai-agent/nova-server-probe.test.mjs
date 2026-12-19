@@ -55,6 +55,11 @@ r = await P('https://box.local/v1', '', res(200, '{"models":[{"name":"mistral:7b
 check(r.ok === true && r.models[0] === 'mistral:7b', 'شكل Ollama (models[].name) بيتقرا كمان');
 r = await P('https://box.local/v1', '', res(200, '{}'));
 check(r.ok === true && r.models.length === 0 && /بإيدك/.test(r.message), 'شغال من غير قايمة → إدخال يدوي');
+r = await P('https://box.local/v1', '', res(200, '<html><body>Sign in to Wi-Fi</body></html>'));
+check(r.code === 'notjson' && r.ok === false, 'رد ٢٠٠ مش JSON → مش سيرفر موديل: ' + r.code);
+check(/مش JSON/.test(r.message), 'والرسالة بتقول إن الرد مش JSON وممكن يكون صفحة دخول شبكة');
+r = await P('https://box.local/v1', '', res(200, ''));
+check(r.ok === false, 'رد ٢٠٠ فاضي مابيتحسبش «شغال»');
 
 /* ---- واقع / مقطوع ---- */
 r = await P('https://box.local/v1', '', () => Promise.reject(new Error('Failed to fetch')));
