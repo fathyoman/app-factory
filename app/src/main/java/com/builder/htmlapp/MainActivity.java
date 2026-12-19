@@ -1115,6 +1115,16 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "[]"; }
                 return speech().arabicVoicesJson();
             }
+            /** Every speech engine installed on this phone, so settings can offer the choice. */
+            @JavascriptInterface public String ttsEnginesJson() {
+                if (!isTrustedCaller()) { return "[]"; }
+                return speech().enginesJson();
+            }
+            /** Pick an engine by name, or "" for the phone's default. */
+            @JavascriptInterface public void setTtsEngine(final String name) {
+                if (!isTrustedCaller()) { return; }
+                speech().setEngine(name);
+            }
             @JavascriptInterface public void stopSpeaking() {
                 if (!isTrustedCaller()) { return; }
                 spCancel = true;

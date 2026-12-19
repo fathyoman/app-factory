@@ -112,10 +112,74 @@ public final class NovaSpeech implements SpeechChain.Host {
         }
     }
 
+    /** The engine he picked, or "" for the phone's default. Kept in the app's own preferences. */
+    private static final String PREF = "nova_tts";
+    private static final String PREF_ENGINE = "engine";
+
+    private String enginePref() {
+        try {
+            return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(PREF_ENGINE, "");
+        } catch (Throwable t) { return ""; }
+    }
+
     public NovaSpeech(Context ctx, Sink sink) {
         this.ctx = ctx.getApplicationContext();
         this.sink = sink;
         this.chain = new SpeechChain(this);
+    }
+
+    /** Every engine installed on this phone, as JSON, so the screen can offer the choice. */
+    public String enginesJson() {
+        final String[] out = new String[] { "[]" };
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        ui.post(new Runnable() {
+            public void run() {
+                try {
+                    ensureTts();
+                    if (tts != null) {
+                        String pref = enginePref();
+                        String def = "";
+                        try { def = tts.getDefaultEngine(); } catch (Throwable ignored) {}
+                        StringBuilder b = new StringBuilder("[");
+                        boolean first = true;
+                        for (android.speech.tts.TextToSpeech.EngineInfo e : tts.getEngines()) {
+                            if (!first) { b.append(","); }
+                            b.append("{\"name\":\"").append(e.name.replace("\"", "")).append("\",")
+                             .append("\"label\":\"").append(String.valueOf(e.label).replace("\"", "").replace("\n", " ")).append("\",")
+                             .append("\"def\":").append(e.name.equals(def)).append(",")
+                             .append("\"on\":").append(e.name.equals(pref)).append("}");
+                            first = false;
+                        }
+                        b.append("]");
+                        out[0] = b.toString();
+                    }
+                } catch (Throwable ignored) {
+                }
+                latch.countDown();
+            }
+        });
+        try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
+        return out[0];
+    }
+
+    /** Choose an engine by name, or "" to go back to the phone's default. Re-creates the engine. */
+    public void setEngine(final String name) {
+        ui.post(new Runnable() {
+            public void run() {
+                try {
+                    ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                        .putString(PREF_ENGINE, name == null ? "" : name).apply();
+                    if (tts != null) { try { tts.shutdown(); } catch (Throwable ignored) {} }
+                    tts = null;
+                    ttsReady = false;
+                    ttsState = "init";
+                    log("tts_engine_chosen", -1, -1, "engine=" + (name == null || name.isEmpty() ? "default" : name));
+                    ensureTts();
+                } catch (Throwable t) {
+                    ttsErr = String.valueOf(t);
+                }
+            }
+        });
     }
 
     /* ===================== the two public ways to speak ===================== */
@@ -509,7 +573,8 @@ public final class NovaSpeech implements SpeechChain.Host {
                 ttsState = "init";
                 log("tts_init_started", -1, -1, "state=init");
                 try {
-                    tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+                    String want = enginePref();
+                    TextToSpeech.OnInitListener init = new TextToSpeech.OnInitListener() {
                         public void onInit(int status) {
                             ttsIniting = false;
                             if (status == TextToSpeech.SUCCESS && tts != null) {
@@ -536,7 +601,9 @@ public final class NovaSpeech implements SpeechChain.Host {
                                 failTtsQueue("no engine");
                             }
                         }
-                    });
+                    };
+                    /* His engine when he picked one, the phone's default when he did not. */
+                    tts = want.isEmpty() ? new TextToSpeech(ctx, init) : new TextToSpeech(ctx, init, want);
                 } catch (Throwable t) {
                     ttsIniting = false;
                     ttsState = "no-engine";

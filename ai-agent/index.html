@@ -6598,6 +6598,55 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== محرك الصوت: اللي على الجهاز، مش محرك جوجل بس =====
+   بعض الموبايلات فيها أكتر من محرك (RHVoice، eSpeak NG، محرك الشركة)، ونوفا كانت بتاخد الافتراضي
+   وبس. الاختيار بيتحفظ في التطبيق، و«افتراضي» بترجّعه زي الأول. */
+(function(){
+  if(window.__nvTtsEng){return;}
+  window.__nvTtsEng=1;
+  function nvTtsEngList(){
+    try{if(window.NovaVoice&&NovaVoice.ttsEnginesJson){return JSON.parse(NovaVoice.ttsEnginesJson()||'[]');}}catch(e){}
+    return [];
+  }
+  function nvTtsEngPaint(){
+    var box=document.getElementById('nvTtsEngRow');if(!box){return;}
+    var list=nvTtsEngList();
+    if(!list.length){box.textContent='مش لاقي أكتر من محرك صوت على الجهاز، فهيشتغل بالافتراضي.';return;}
+    box.innerHTML='';
+    list.forEach(function(e){
+      var b=document.createElement('button');b.type='button';
+      b.textContent=String(e.label||e.name)+(e.def?' (افتراضي)':'')+(e.on?' ✓':'');
+      b.style.cssText='display:block;width:100%;text-align:right;padding:10px 12px;margin:4px 0;border:0;border-radius:12px;color:#fff;font-size:14px;background:'+(e.on?'#2563eb':'#334155');
+      b.onclick=function(){
+        try{if(window.NovaVoice&&NovaVoice.setTtsEngine){NovaVoice.setTtsEngine(e.on?'':e.name);}}catch(x){}
+        setTimeout(nvTtsEngPaint,350);
+      };
+      box.appendChild(b);
+    });
+  }
+  function nvTtsEngRow(){
+    var body=document.querySelector('#settings .sbody');if(!body){return;}
+    if(document.getElementById('nvTtsEngRow')){nvTtsEngPaint();return;}
+    var card=document.createElement('div');card.className='card';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='محرك الصوت';f.appendChild(l);
+    var box=document.createElement('div');box.id='nvTtsEngRow';box.className='s';f.appendChild(box);
+    var note=document.createElement('div');note.className='s';
+    note.textContent='ده محرك الصوت المثبّت على الموبايل. لو اخترت واحد، كل الكلام بصوت الموبايل هيخرج منه. دوس على المختار تاني ترجع للافتراضي.';
+    f.appendChild(note);card.appendChild(f);
+    var v=document.getElementById('geminiVoice');
+    var host=v&&v.closest?v.closest('.card'):null;
+    if(host&&host.parentNode){host.parentNode.insertBefore(card,host.nextSibling);}else{body.appendChild(card);}
+    nvTtsEngPaint();
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvTtsEng){
+    var ooT=window.openSettings;
+    window.openSettings=function(){var r=ooT.apply(this,arguments);try{nvTtsEngRow();}catch(e){}return r;};
+    window.openSettings.__nvTtsEng=1;
+  }
+})();
+</script>
+<script>
 /* ===== Nova orb: a real 3D sphere, drawn with WebGL, offline, no libraries =====
    One analytic ray-sphere intersection per pixel: no marching, no textures, no
    network, no three.js. Two fixed lights give a diffuse term and a tight specular
