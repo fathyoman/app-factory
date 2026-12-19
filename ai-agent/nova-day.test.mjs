@@ -77,3 +77,15 @@ test('the page records his messages and the reply, not the notices', () => {
   assert.ok(page.includes("if(reply){nvDayRemember('model',reply);}"), 'the reply is not recorded');
   assert.ok(page.includes('NovaDay.digest(nvDayList())'), 'the digest is never built');
 });
+
+// Nova can be asked what happened today without the model needing the whole block in the prompt.
+test('a day_digest tool exists, is read-only, and answers from the same list', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes("{name:'day_digest'"), 'the tool is not declared');
+  assert.ok(/var NV_RO=\{capabilities:1,day_digest:1,/.test(page), 'the tool is not marked read-only');
+  assert.ok(/var DRYREAD=\{self_check:1,day_digest:1\};/.test(page), 'the tool is not allowed in dry mode');
+  assert.ok(page.includes("day_digest:'read'"), 'the tool has no gate kind');
+  assert.ok(page.includes("if(name==='day_digest'){"), 'the tool has no handler');
+  assert.ok(page.includes('nvDayDigest()'), 'the handler does not use the day list');
+  assert.ok(page.includes('مفيش حاجة اتقالت أو اتعملت النهاردة'), 'an empty day has no honest answer');
+});

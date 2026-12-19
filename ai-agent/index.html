@@ -1969,6 +1969,7 @@ function showWelcome(){
 
 /* ===== tools ===== */
 var TOOLS=[{function_declarations:[
+ {name:'day_digest',description:'What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did today, what he asked earlier today, or to remember a thing from earlier in the day without making him repeat it.',parameters:{type:'OBJECT',properties:{}}},
  {name:'capabilities',description:'List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked by a permission or a setting, and the live switch states (app bridge, network, keys saved, exact alarm, book pack). Call this before telling the user that something is impossible or that no such tool exists.',parameters:{type:'OBJECT',properties:{}}},
  {name:'self_check',description:'Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص نفسك or asks what is broken or missing in Nova.',parameters:{type:'OBJECT',properties:{}}},
  {name:'save_skill',description:'Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a skill, or after a successful multi-step task if the user agrees. instructions = short Arabic steps.',parameters:{type:'OBJECT',properties:{name:{type:'STRING'},instructions:{type:'STRING'}},required:['name','instructions']}},
@@ -2052,7 +2053,7 @@ var TOOLS=[{function_declarations:[
    هو مين، وبيعمل ايه، وكل حاجة مقفولة ومحتاجة ايه. ممنوع يتكتب فيه وعد بحاجة مش موجودة.
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
- {t:'نفسك وقدراتك',tools:['capabilities','self_check'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة'},
+ {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة'},
  {t:'الملاحظات والمعرفة',tools:['save_note','list_notes','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
@@ -2681,7 +2682,7 @@ function novaX(name,a){
 }
 var DRYSIDE={cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_reminder:1,notify:1,open_app:1,play_music:1,stop_music:1,create_file:1,add_routine:1,remove_routine:1,build_app:1,add_place_alert:1,share_text:1,save_note:1,add_task:1,complete_task:1,card_add:1,save_skill:1,copy_text:1,speak:1,toast:1,set_volume:1,flashlight:1};
 /* A report is not a side effect: self_check stays real even in dry mode. */
-var DRYREAD={self_check:1};
+var DRYREAD={self_check:1,day_digest:1};
 function dryOn(){return localStorage.getItem('aiDry')==='1';}
 /* ============================================================================
    قاعدة الالتزام (commit gate).
@@ -2693,7 +2694,7 @@ function dryOn(){return localStorage.getItem('aiDry')==='1';}
 var GATEKINDS={read:0,reversible:1,compensatable:2,irreversible:3};
 var GATEKIND={
   /* ما بيغيّرش حاجة */
-  capabilities:'read',research:'read',read_file:'read',self_check:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
+  day_digest:'read',capabilities:'read',research:'read',read_file:'read',self_check:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
@@ -2881,6 +2882,10 @@ async function runToolCore(name,args){
 if(typeof document!=='undefined'&&typeof setInterval==='function'){setInterval(function(){try{if(document.hidden){return;}if(window.NovaContract&&NVContract.enabled()&&NovaContract.evaluate){NovaContract.evaluate();}}catch(e){}},60000);}
 async function runToolInner(name,args){
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
+  if(name==='day_digest'){
+    var _dd=(window.nvDayDigest?nvDayDigest():'');
+    return _dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.';
+  }
   if(name==='capabilities'){return capText()+'\n\nالحالة دلوقتي:\n'+capStatus();}
   if(name==='research'){return await nvResearch(args.question||args.q||'');}
   if(name==='voice_note'){return await nvVoiceNote(args.text||'');}
@@ -3471,7 +3476,7 @@ async function readSSE(r){
   return {parts:parts,incomplete:st.incomplete,reason:st.reason};
 }
 
-var NV_RO={capabilities:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
+var NV_RO={capabilities:1,day_digest:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
 function nvGC(m){var g={maxOutputTokens:liveOn?400:(window.__nvQuick?700:2500)};if(!window.__noThink){if(/gemini-2\.5-flash/.test(m)){g.thinkingConfig={thinkingBudget:0};}else if(/gemini-3/.test(m)){g.thinkingConfig={thinkingLevel:window.__nvQuick?'minimal':'low'};}}return g;}
 function nvLog(type,msg){try{var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');a.push({t:Date.now(),k:type,m:typeof msg==='string'?msg.slice(0,200):msg});localStorage.setItem('aiNvLog',JSON.stringify(a.slice(-120)));}catch(e){}}
 /* بوابة واحدة، عند لحظة الإرسال. كل اللي التطبيق فاكره عنه - الملاحظات المحفوظة، والملف اللي

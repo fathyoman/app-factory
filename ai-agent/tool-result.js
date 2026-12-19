@@ -122,6 +122,7 @@
     secret_scan:       { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.security' },
 
     /* ---- capabilities, self, build ---- */
+    day_digest:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     capabilities:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     self_check:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     morning_summary:   { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
