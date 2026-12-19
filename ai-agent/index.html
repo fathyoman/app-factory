@@ -111,7 +111,7 @@ header button.on::after{content:'';position:absolute;top:6px;right:6px;width:8px
 #settings .sbar b{font-size:20px;font-weight:600;color:#e3e3e3}
 #settings .back{background:none!important;border:0;color:#e3e3e3;width:40px;height:40px;border-radius:20px!important;padding:0!important;display:flex;align-items:center;justify-content:center}
 #settings .back:active{background:#2a2b2d!important}
-#settings .sbody{flex:1;overflow-y:auto;padding:0 14px;-webkit-overflow-scrolling:touch}
+#settings .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px;-webkit-overflow-scrolling:touch}
 #settings .sech{font-size:13px;color:#9aa0a6;margin:20px 8px 8px;font-weight:600;letter-spacing:.2px}
 #settings .card{background:#1e1f20;border-radius:22px;padding:6px 0;overflow:hidden}
 #settings .row{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
@@ -732,18 +732,60 @@ window.addEventListener('popstate',function(){
   if(typeof setOpen!=='undefined'&&setOpen){setOpen=false;setLock=Date.now()+380;document.getElementById('settings').classList.remove('open');if(window.__swT){clearInterval(window.__swT);window.__swT=0;}return;}
   var mp=document.getElementById('memPage');if(mp&&mp.classList.contains('open')){mp.classList.remove('open');}var kp=document.getElementById('skPage');if(kp&&kp.classList.contains('open')){kp.classList.remove('open');}
 });
+/* كل قسم في الإعدادات بيرسم لوحده. استثناء في قسم مايقفلش اللي بعده، والقسم اللي فشل
+   بيقول كده على الشاشة بدل ما يسيب نص من غير أزرار من غير سبب. */
+var SETREP={total:0,ok:0,failed:[]};
+function setReset(){
+  SETREP={total:0,ok:0,failed:[]};
+  var b=document.getElementById('setSecErr');if(b){b.textContent='';b.style.display='none';}
+}
+function setRepPaint(){
+  var b=document.querySelector('#settings .sbody');if(!b){return;}
+  var el=document.getElementById('setRep');
+  if(!el){el=document.createElement('div');el.id='setRep';el.className='note';b.insertBefore(el,b.firstChild);}
+  el.textContent='الأقسام اللي رسمت: '+SETREP.ok+' من '+SETREP.total+(SETREP.failed.length?(' · فشل: '+SETREP.failed.join('، ')):'');
+}
+function setSecError(label,msg){
+  var b=document.querySelector('#settings .sbody');if(!b){return;}
+  var box=document.getElementById('setSecErr');
+  if(!box){box=document.createElement('div');box.id='setSecErr';b.insertBefore(box,b.firstChild);}
+  box.style.display='block';
+  box.style.cssText='display:block;background:#3b0d0d;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.5';
+  var line=document.createElement('div');
+  line.textContent='القسم ده مش قادر يرسم: '+label+' — '+String(msg||'').slice(0,160);
+  box.appendChild(line);
+}
+function setGuard(label,fn){
+  SETREP.total++;
+  try{fn();SETREP.ok++;}
+  catch(e){SETREP.failed.push(label);try{setSecError(label,(e&&e.message)||e);}catch(_){}}
+  try{setRepPaint();}catch(_){}
+  return SETREP.failed.length===0;
+}
 function openSettings(){
   if(setOpen||Date.now()<setLock){return;}
   setOpen=true;setLock=Date.now()+380;navOpen('s');
   var s=document.getElementById('settings');s.classList.add('open');
-  try{renderGuard();keyBadges();natFbShow();stripSetEmoji();obRender();rgRender();}catch(e){}
+  setReset();
+  setGuard('الحارس',renderGuard);
+  setGuard('المفاتيح',keyBadges);
+  setGuard('الصوت البديل',natFbShow);
+  setGuard('الإيموجي',stripSetEmoji);
+  setGuard('الإرسال المعلّق',obRender);
+  setGuard('سجل الرجوع',rgRender);
   // الأصوات بتتبني من الحالة المحفوظة قبل ما الشاشة تظهر، فبتكون بحجمها النهائي أول ما يشوفها.
-  try{vsUpdate();vlRender(true);}catch(e){}
+  setGuard('الأصوات',vsUpdate);
+  setGuard('سجل الأصوات',function(){vlRender(true);});
   // اللي بيقرا من الجهاز أو من الجسر بيتحسب بعد ما الشاشة تثبت (320 مللي زحلقة)،
   // عشان مايحصلش نص بيوصل والصفحة لسه بتتحرك تحت صبعه.
-  setTimeout(function(){try{updateStats();loadDeviceVoices();rmRender();brainRefresh();}catch(e){}},380);
-  syncSw();var b=s.querySelector('.sbody');if(b){b.scrollTop=0;}
-  if(window.__swT){clearInterval(window.__swT);}window.__swT=setInterval(syncSw,600);
+  setTimeout(function(){
+    setGuard('الإحصاء',updateStats);
+    setGuard('أصوات الجهاز',loadDeviceVoices);
+    setGuard('التذكيرات',rmRender);
+    setGuard('الدماغ',brainRefresh);
+  },380);
+  setGuard('المفاتيح الظاهرة',syncSw);var b=s.querySelector('.sbody');if(b){b.scrollTop=0;}
+  if(window.__swT){clearInterval(window.__swT);}window.__swT=setInterval(function(){setGuard('المفاتيح الظاهرة',syncSw);},600);
 }
 
 /* ===== صندوق الإرسال والصور الممنوعة ===== */
