@@ -54,3 +54,12 @@ emulator the local model cannot load, while the other native libraries in the AP
 every architecture, so the reason does not show by itself. His phone is arm64; dropping the other
 ABIs for the rest of the libraries would shrink the APK, but that is a size change rather than a
 correctness one, so it is left alone instead of traded against features.
+
+## The committed OTA base is a floor, and it has to stay above the versionCode
+
+`ota/ota.json`'s `base` is what the page compares with the installed versionCode: a bundle whose base
+is below it is refused as "built for an older app". The bundle workflow rewrites the value from the
+last successful native build, so the committed number is only a floor, but the JUnit test
+`bundleBaseCoversTheVersionCodeBeingBuilt` reads the committed file. It was left at 1189 while the
+versionCode passed 1249, and CI turned red on a commit that had nothing to do with it. Bump it when
+the versionCode approaches it; it is data, not a rule, and nothing else reads it at build time.
