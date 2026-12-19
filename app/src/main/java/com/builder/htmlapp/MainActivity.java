@@ -1125,6 +1125,15 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 speech().setEngine(name);
             }
+            /** The speaking speed, 1.0 when untouched. */
+            @JavascriptInterface public float ttsRate() {
+                if (!isTrustedCaller()) { return 1f; }
+                return speech().speechRate();
+            }
+            @JavascriptInterface public void setTtsRate(final float rate) {
+                if (!isTrustedCaller()) { return; }
+                speech().setRate(rate);
+            }
             @JavascriptInterface public void stopSpeaking() {
                 if (!isTrustedCaller()) { return; }
                 spCancel = true;

@@ -292,6 +292,36 @@ public final class NovaSpeech implements SpeechChain.Host {
         return -1;
     }
 
+    private static final String PREF_RATE = "rate";
+    private static final float RATE_MIN = 0.5f;
+    private static final float RATE_MAX = 2f;
+
+    /** The speaking speed he chose, 1.0 when he never touched it. Clamped to what engines accept. */
+    public float speechRate() {
+        try {
+            float r = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getFloat(PREF_RATE, 1f);
+            if (r < RATE_MIN) { return RATE_MIN; }
+            if (r > RATE_MAX) { return RATE_MAX; }
+            return r;
+        } catch (Throwable t) { return 1f; }
+    }
+
+    /** Set the speaking speed, 0.5 (slow) to 2.0 (fast). Applied before the next utterance. */
+    public void setRate(final float rate) {
+        final float r = rate < RATE_MIN ? RATE_MIN : (rate > RATE_MAX ? RATE_MAX : rate);
+        ui.post(new Runnable() {
+            public void run() {
+                try {
+                    ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putFloat(PREF_RATE, r).apply();
+                    if (tts != null) { try { tts.setSpeechRate(r); } catch (Throwable ignored) {} }
+                    log("tts_rate_chosen", -1, -1, "rate=" + r);
+                } catch (Throwable t) {
+                    ttsErr = String.valueOf(t);
+                }
+            }
+        });
+    }
+
     /* ===================== SpeechChain.Host ===================== */
 
     public void chainDownload(final int requestId, final int chunkIndex, final String text) {
@@ -763,9 +793,12 @@ public final class NovaSpeech implements SpeechChain.Host {
 
     private void applyVoice() {
         try {
+            if (tts == null) { return; }
+            /* Speed is his setting, not the engine's: applied on every utterance, named voice or not. */
+            try { tts.setSpeechRate(speechRate()); } catch (Throwable ignored) {}
             SharedPreferences p = ctx.getSharedPreferences("nova", 0);
             String name = p.getString("ttsVoice", "");
-            if (name == null || name.length() == 0 || tts == null) { return; }
+            if (name == null || name.length() == 0) { return; }
             java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
             if (vs == null) { return; }
             for (android.speech.tts.Voice v : vs) {

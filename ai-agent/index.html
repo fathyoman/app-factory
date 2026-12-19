@@ -6647,6 +6647,65 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== سرعة الكلام: نوفا تتكلم بالسرعة اللي تريحك =====
+   محرك الصوت بيشتغل بسرعته الافتراضية ومحدش بيغيّرها، فناس بتلاقي الكلام بطيء أو سريع زيادة.
+   الاختيار بيتحفظ في التطبيق وبيتطبق قبل كل جملة، فما بيحتاجش إعادة تشغيل. */
+(function(){
+  if(window.__nvTtsRate){return;}
+  window.__nvTtsRate=1;
+  var RATES=[['0.75','أبطأ'],['1','عادي'],['1.25','أسرع شوية'],['1.5','أسرع']];
+  function cur(){
+    var v=1;
+    try{if(window.NovaVoice&&NovaVoice.ttsRate){v=parseFloat(NovaVoice.ttsRate());}}catch(e){}
+    if(!(v>0)){v=1;}
+    return v;
+  }
+  function paint(){
+    var box=document.getElementById('nvTtsRateRow');if(!box){return;}
+    var c=cur(),btns=box.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++){
+      var on=Math.abs(parseFloat(btns[i].getAttribute('data-r'))-c)<0.01;
+      btns[i].style.background=on?'#2563eb':'#334155';
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    var n=document.getElementById('nvTtsRateNote');
+    if(n){n.textContent='السرعة الحالية '+c+'×، وبتتطبق على الكلام الجاي على طول.';}
+  }
+  function row(){
+    var body=document.querySelector('#settings .sbody');if(!body){return;}
+    if(document.getElementById('nvTtsRateRow')){paint();return;}
+    var card=document.createElement('div');card.className='card';card.id='nvTtsRateCard';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='سرعة الكلام';f.appendChild(l);
+    var wrap=document.createElement('div');wrap.id='nvTtsRateRow';
+    wrap.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:6px 0';
+    RATES.forEach(function(r){
+      var b=document.createElement('button');b.type='button';b.setAttribute('data-r',r[0]);b.textContent=r[1]+' ('+r[0]+'×)';
+      b.style.cssText='flex:1;min-width:88px;padding:10px 12px;border:0;border-radius:12px;color:#fff;font-size:14px;font-weight:600;background:#334155';
+      b.onclick=function(){
+        try{if(window.NovaVoice&&NovaVoice.setTtsRate){NovaVoice.setTtsRate(parseFloat(r[0]));}}catch(e){}
+        paint();
+      };
+      wrap.appendChild(b);
+    });
+    f.appendChild(wrap);
+    var note=document.createElement('div');note.className='s';note.id='nvTtsRateNote';f.appendChild(note);
+    card.appendChild(f);
+    var eng=document.getElementById('nvTtsEngRow');
+    var engCard=eng&&eng.closest?eng.closest('.card'):null;
+    var v=document.getElementById('geminiVoice');
+    var host=engCard||(v&&v.closest?v.closest('.card'):null);
+    if(host&&host.parentNode){host.parentNode.insertBefore(card,host.nextSibling);}else{body.appendChild(card);}
+    paint();
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvTtsRate){
+    var ooR=window.openSettings;
+    window.openSettings=function(){var r=ooR.apply(this,arguments);try{row();}catch(e){}return r;};
+    window.openSettings.__nvTtsRate=1;
+  }
+})();
+</script>
+<script>
 /* ===== Nova orb: a real 3D sphere, drawn with WebGL, offline, no libraries =====
    One analytic ray-sphere intersection per pixel: no marching, no textures, no
    network, no three.js. Two fixed lights give a diffuse term and a tight specular
