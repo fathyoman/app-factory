@@ -98,6 +98,20 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- وقفة في النص: المستخدم لازم يعرف إيه اللي فاضل ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: false, code: 'denied', why: 'الكتابة مرفوضة' }); }
+});
+r = await api.fill([
+  { label: 'الاسم', value: 'فتحي', source: 'user' },
+  { label: 'الإيميل', value: 'f@x.com', source: 'memory' }
+]);
+check(r.ok === false, 'الكتابة المرفوضة بتوقف الخطة');
+check(Array.isArray(r.pending) && r.pending.includes('الإيميل'), 'وبتقول إن الإيميل لسه ماتكتبش: ' + JSON.stringify(r.pending));
+check(/اللي ماتكتبش/.test(api.text(r)) && /الإيميل/.test(api.text(r)), 'والملخص بيسمّي اللي فاضل');
+
 /* ---- سقف الخطة: أكتر من ١٠ خانات بيترفض قبل أي كتابة ---- */
 calls = [];
 api = build({
