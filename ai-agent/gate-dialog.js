@@ -26,6 +26,11 @@
     return n;
   }
 
+  /* الجواب ممكن ييجي من بره الصفحة (نوتيفيكيشن). الشاشة بتتقفل من غير ما تبعته تاني. */
+  window.__novaGateClose = function (id) {
+    if (current && current.id === id) { close(); }
+  };
+
   function close() {
     if (box && box.parentNode) { box.parentNode.removeChild(box); }
     box = null;

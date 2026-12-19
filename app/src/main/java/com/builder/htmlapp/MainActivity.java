@@ -148,6 +148,7 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
         setIntent(in);
+        applyGateAnswer(in);
         if (in != null && in.getBooleanExtra("quicktalk", false)) {
             pendingTalk = true;
             if (w != null) { w.post(new Runnable() { public void run() { w.evaluateJavascript("window.__quickTalk && window.__quickTalk()", null); }}); }
@@ -1940,6 +1941,7 @@ public class MainActivity extends Activity {
         // The Sufi corpus ships inside the APK as a gzip; unpack and verify it off the main thread so
         // the app stays usable. It is a no-op once the pack is verified, and single-flight besides.
         com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
+        applyGateAnswer(getIntent());
         addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
     /**
@@ -2776,6 +2778,32 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * الجواب اللي جاي من نوتيفيكيشن الموافقة. بيعدي على نفس البوابة بنفس الـtoken، فالسؤال اللي
+     * انتهى وقته أو اللي اتغيّر بيترفض هنا كمان، وبيتقفل في الصفحة لو كانت لسه عارضاه.
+     */
+    private void applyGateAnswer(Intent in) {
+        if (in == null) { return; }
+        final String gid = in.getStringExtra(GateNotifier.EXTRA_ID);
+        if (gid == null || gid.isEmpty()) { return; }
+        final String gtok = in.getStringExtra(GateNotifier.EXTRA_TOKEN);
+        final String how = in.getStringExtra(GateNotifier.EXTRA_HOW);
+        in.removeExtra(GateNotifier.EXTRA_ID);
+        final WebView page = w;
+        Runnable work = new Runnable() { public void run() {
+            com.builder.htmlapp.engine.GateAnswer a = "reject".equals(how)
+                ? com.builder.htmlapp.engine.GateAnswer.REJECT
+                : com.builder.htmlapp.engine.GateAnswer.ONCE;
+            try { com.builder.htmlapp.engine.NovaGate.answer(gid, gtok == null ? "" : gtok, a); } catch (Throwable ignored) { }
+            try { GateNotifier.cancel(MainActivity.this); } catch (Throwable ignored) { }
+            if (page != null) {
+                final String js = "window.__novaGateClose && window.__novaGateClose(" + jsQuoteBig(gid) + ")";
+                page.post(new Runnable() { public void run() { page.evaluateJavascript(js, null); } });
+            }
+        }};
+        if (page != null) { page.post(work); } else { work.run(); }
+    }
+
+    /**
      * لو البوابة رجعت «محتاج موافقة»، السؤال بيتبعت للصفحة وهي اللي بتعرضه.
      * مفيش تنفيذ هنا: الفعل نفسه بيستنى الجواب (أو إعادة النداء لو الأداة بترجع نص).
      */
@@ -2800,6 +2828,9 @@ public class MainActivity extends Activity {
             }
             o.put("args", args);
         } catch (Exception e) { return; }
+        /* السؤال بيظهر بره الصفحة كمان: الجواب من بره الصفحة هو اللي ميقدرش كود شغال في الصفحة
+           يزوّره، والـtoken بيرجع معاه فبيتقفل بنفس الفعل ونفس الوقت. */
+        try { GateNotifier.show(this, ask.getId(), ask.getToken(), q.text()); } catch (Throwable ignored) { }
         final String js = "window.__novaGateAsk && window.__novaGateAsk(" + jsQuoteBig(o.toString()) + ")";
         if (w != null) {
             w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); } });
