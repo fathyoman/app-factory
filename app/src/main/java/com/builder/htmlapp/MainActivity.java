@@ -1446,7 +1446,7 @@ public class MainActivity extends Activity {
                     /* One owner: no capture opens while another one is still reading. */
                     if (!com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.acquire("live",
                             com.builder.htmlapp.engine.asr.MicOwner.State.LIVE_SESSION, null, 1500)) {
-                        micAttemptFailed("الميك مشغول: " + com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.lastError());
+                        micAttemptFailed("الميك مشغول: " + com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.getLastError());
                         return false;
                     }
                     final android.media.AudioRecord rec = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, bs);
@@ -1471,7 +1471,7 @@ public class MainActivity extends Activity {
                         try { rec.release(); } catch (Exception ignored) {}
                         /* The thread that opened the recorder is the only one that frees it. */
                         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "reader-end");
-                    }};
+                    }});
                     glRecThread = reader;
                     reader.start();
                     com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.attachThread("live", reader);
@@ -2114,9 +2114,9 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Lets go of the microphone so the page can open it. Stops and releases the app's own recorder on
-     * the calling thread rather than waiting for the capture thread to notice, and says what it
-     * released, so a failure afterwards has a cause in the log instead of a guess.
+     * Lets go of the microphone so the page can open it. Asks the reader thread to stop and waits for
+     * it, because that thread is the only one that frees the recorder; freeing it here as well was the
+     * double release. If the wait times out it says so instead of claiming the microphone is free.
      */
     private void releaseMicForWebView() {
         String held = micHolders();
