@@ -2466,6 +2466,7 @@ var TOOLS=[{function_declarations:[
  {name:'save_note',description:'Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
  {name:'recall',description:'Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something said or saved before. Returns the best matching lines with their role and time. Nothing leaves the device.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'the words to look for'},limit:{type:'NUMBER',description:'how many lines, default 5'}},required:['query']}},
  {name:'inspect_screen',description:'Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagnose what the user is seeing and to suggest a fix. Values typed into fields are never returned, only whether a field is filled. Nothing leaves the phone and no Accessibility service is involved.',parameters:{type:'OBJECT',properties:{area:{type:'STRING',description:'settings, chat, or current'},max:{type:'NUMBER',description:'how many elements, default 120'}}}},
+ {name:'fill_form',description:'Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is "user" (he said it in this request) or "memory" (he said it before and it is saved). Never for passwords, OTPs, card numbers or national IDs: those are left to him. Never presses send/pay/confirm.',parameters:{type:'OBJECT',properties:{fields:{type:'STRING',description:'JSON array like [{"label":"الاسم","value":"فتحي","source":"user"}]'}},required:['fields']}},
  {name:'list_notes',description:'List the saved quick notes',parameters:{type:'OBJECT',properties:{}}},
  {name:'play_music',description:'Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs the audio-read permission; if it returns NEED_PERMISSION, say the music permission is off and he has to allow it.',parameters:{type:'OBJECT',properties:{q:{type:'STRING',description:'Song or artist name'}},required:['q']}},
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
@@ -2528,7 +2529,7 @@ var CAP_GROUPS=[
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تحفظ خطوات نجحت كمهارة يعيد استخدامها'},
- {t:'الموبايل',tools:['notify','toast','speak','open_app','phone_task','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
+ {t:'الموبايل',tools:['notify','toast','speak','open_app','phone_task','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
  {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراءة صفحة، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت'},
@@ -3163,6 +3164,8 @@ function dryOn(){return localStorage.getItem('aiDry')==='1';}
 var GATEKINDS={read:0,reversible:1,compensatable:2,irreversible:3};
 var GATEKIND={
   /* ما بيغيّرش حاجة */
+  /* كتابة في تطبيق تاني: تتشال بالتعديل، لكن البوابة الأصلية بتسأل كل مرة برضه. */
+  fill_form:'reversible',
   day_digest:'read',capabilities:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
@@ -3401,6 +3404,11 @@ async function runToolInner(name,args){
       var nodes=nvScreenNodes(root,mx);
       if(!nodes.length){return 'مفيش عناصر ظاهرة في '+area;}
       return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
+    }
+    if(name==='fill_form'){
+      var wants=[];try{wants=JSON.parse(String(args.fields||'[]'));}catch(e){wants=null;}
+      if(!wants||!wants.length){return 'محتاج قايمة خانات وقيم.';}
+      return nvFillForm(wants).then(function(res){return nvFillFormText(res);});
     }
     if(name==='recall'){
       var b=nvRecallBridge();
@@ -3946,6 +3954,51 @@ function nvFormPlan(fields,wants){
     out.push({ok:true,code:'type',label:label,value:value,fieldId:String(f2.id||''),fieldLabel:String(f2.label||'')});
   }
   return out;
+}
+/* قراءة حقول الشاشة الحالية من الجسر (قراءة بس، ومفيش قيم). null يعني الجسر مش موجود. */
+function nvFormFieldsRead(){
+  try{
+    if(window.Android&&typeof Android.formFields==='function'){return JSON.parse(Android.formFields()||'[]');}
+  }catch(e){}
+  return null;
+}
+/* تنفيذ خطة الفورم: كل كتابة نداء لوحده على الجسر (اللي بيعدي على بوابة الموافقة)، ومفيش أي
+   دوس على إرسال/دفع/تأكيد. لو الجسر رجّع «محتاج موافقة» بنقف ونقول للمستخدم. */
+function nvFillForm(wants){
+  var fields=nvFormFieldsRead();
+  if(fields===null){return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});}
+  var plan=nvFormPlan(fields,wants);
+  var out=[],stopped=false;
+  function step(i){
+    if(stopped||i>=plan.length){return Promise.resolve({ok:!stopped,steps:out,message:''});}
+    var s=plan[i];
+    if(!s.ok){
+      out.push({label:s.label||'',ok:false,code:s.code,why:s.message});
+      if(s.code==='secret'){return step(i+1);}
+      stopped=true;
+      return Promise.resolve({ok:false,code:s.code,steps:out,message:s.message});
+    }
+    var r={};
+    try{r=JSON.parse(Android.formType(s.fieldId,s.value)||'{}');}catch(e){r={ok:false,code:'error',why:String((e&&e.message)||e)};}
+    out.push({label:s.label,fieldId:s.fieldId,ok:!!r.ok,code:r.code||'',why:r.why||''});
+    if(!r.ok){stopped=true;return Promise.resolve({ok:false,code:r.code||'failed',steps:out,message:r.why||'الكتابة فشلت'});}
+    return step(i+1);
+  }
+  return step(0);
+}
+/* ملخّص بالعربي للي حصل، للعرض في الشات. */
+function nvFillFormText(res){
+  if(!res){return 'مفيش نتيجة.';}
+  if(res.code==='nobridge'){return res.message;}
+  var lines=[];
+  (res.steps||[]).forEach(function(s){
+    if(s.ok){lines.push('اتكتب في «'+s.label+'»');}
+    else if(s.code==='secret'){lines.push('«'+s.label+'» سبتها ليك — اكتبها إنت');}
+    else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
+  });
+  if(res.ok){lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');}
+  else if(res.code==='ask'){lines.push('محتاج موافقتك على الكتابة، وبعدها هكمّل.');}
+  return lines.join('\n');
 }
 function nvServerProbe(url,key,fetchFn){
   var u=String(url||'').trim().replace(/\/+$/,'');

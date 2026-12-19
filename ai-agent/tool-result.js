@@ -44,6 +44,8 @@
     set_volume:        { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
     flashlight:        { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
     add_place_alert:   { s: 'N', ck: 'none', v: 'unverifiable', cb: 'none', cap: 'cap.phone' },
+    /* تعبئة فورم في تطبيق تاني: كل كتابة بموافقة، والنص اللي اتكتب مش بيتقرا تاني للتحقق. */
+    fill_form:         { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     device_info:       { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.phone' },
     now:               { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.phone' },
     net_check:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.phone' },

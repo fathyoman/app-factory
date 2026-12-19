@@ -1,0 +1,89 @@
+/* توصيل تعبئة الفورم في الصفحة: كل كتابة نداء لوحده، ومفيش دوس على إرسال/دفع/تأكيد.
+ * اللي مابيتأكدش منه: إن الشجرة على تليفون حقيقي بترجّع الحقول دي — ده محتاج جهاز.
+ * التشغيل: node ai-agent/nova-form-fill.test.mjs */
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+
+let failures = 0;
+const ok = (m) => console.log('PASS: ' + m);
+const bad = (m) => { failures++; console.log('FAIL: ' + m); };
+const check = (cond, m) => (cond ? ok(m) : bad(m));
+
+function fn(src, name) {
+  const start = src.indexOf('function ' + name + '(');
+  if (start < 0) { return null; }
+  const end = src.indexOf('\n}', start);
+  return end < 0 ? null : src.slice(start, end + 2);
+}
+const names = ['nvFormNorm', 'nvFormIsSubmit', 'nvFormIsSecret', 'nvFormPlan', 'nvFormFieldsRead', 'nvFillForm', 'nvFillFormText'];
+const parts = names.map((n) => fn(page, n));
+if (parts.some((p) => !p)) { bad('دوال التوصيل مش موجودة'); process.exit(1); }
+const consts = /var NV_FORM_SUBMIT=\[[^\]]*\];/.exec(page)[0] + '\n' + /var NV_FORM_SECRET=\[[^\]]*\];/.exec(page)[0];
+
+function build(android) {
+  const sandbox = { window: { Android: android }, Android: android, Promise: Promise, JSON: JSON };
+  return new Function('window', 'Android', 'Promise', 'JSON', consts + '\n' + parts.join('\n') +
+    '\nreturn {fill:nvFillForm,text:nvFillFormText,plan:nvFormPlan};')(sandbox.window, android, Promise, JSON);
+}
+
+const fields = [{ label: 'الاسم', id: 'name' }, { label: 'الإيميل', id: 'mail' }, { label: 'كلمة السر', id: 'pw', secret: true }];
+
+/* ---- المسار الناجح: كل خانة نداء لوحده ---- */
+let calls = [];
+let api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true, code: 'ok' }); }
+});
+let r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }, { label: 'الإيميل', value: 'f@x.com', source: 'memory' }]);
+check(r.ok === true && calls.length === 2, 'كتابتين = نداءين منفصلين: ' + calls.length);
+check(calls[0][0] === 'name' && calls[1][0] === 'mail', 'كل نداء على الخانة الصح');
+check(/راجع الخانات/.test(api.text(r)) && /مش بدوس/.test(api.text(r)), 'الملخص بيقول راجع قبل الإرسال ومش بدوس');
+
+/* ---- السر: بيتساب ويكمّل ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true, code: 'ok' }); }
+});
+r = await api.fill([
+  { label: 'كلمة السر', value: 'secret1', source: 'user' },
+  { label: 'الاسم', value: 'فتحي', source: 'user' }
+]);
+check(r.ok === true && calls.length === 1 && calls[0][0] === 'name', 'خانة السر ماتكتبتش والاسم اتكتب');
+check(!JSON.stringify(r).includes('secret1'), 'قيمة السر مش في النتيجة');
+check(/اكتبها إنت/.test(api.text(r)), 'الملخص بيقول له يكتبها بنفسه');
+
+/* ---- موافقة مطلوبة: يقف ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push(id); return JSON.stringify({ ok: false, code: 'ask', why: 'محتاج موافقتك على الكتابة' }); }
+});
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }, { label: 'الإيميل', value: 'f@x.com', source: 'user' }]);
+check(r.ok === false && r.code === 'ask' && calls.length === 1, 'لما البوابة تسأل بيقف ومبيكملش');
+check(/موافقتك/.test(api.text(r)), 'والملخص بيقول إنه محتاج موافقة');
+
+/* ---- قيمة من غير مصدر: مفيش أي نداء ---- */
+calls = [];
+api = build({ formFields: () => JSON.stringify(fields), formType: (id) => { calls.push(id); return '{"ok":true}'; } });
+r = await api.fill([{ label: 'الاسم', value: 'فتحي' }]);
+check(r.ok === false && calls.length === 0, 'قيمة من غير مصدر → مفيش كتابة خالص');
+
+/* ---- مفيش جسر ---- */
+api = build({});
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r.code === 'nobridge' && /مش متاحة/.test(api.text(r)), 'من غير جسر بيقول إنها مش متاحة');
+
+/* ---- أداة fill_form مسجّلة ---- */
+check(/name:'fill_form'/.test(page), 'الأداة معرّفة للموديل');
+check(/fill_form:'reversible'/.test(page), 'وليها تصنيف في GATEKIND');
+check(/fill_form/.test(page.slice(page.indexOf('var CAP_GROUPS='), page.indexOf('var CAP_GROUPS=') + 4000)), 'وموجودة في قايمة القدرات');
+const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fill_form'") + 700);
+check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
+
+console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
+process.exit(failures ? 1 : 0);
