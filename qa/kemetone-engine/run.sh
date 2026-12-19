@@ -9,17 +9,24 @@ OUT_WAV=${1:-/tmp/kemetone-engine-check.wav}
 JAVAC=${JAVAC:-javac}
 JAVA=${JAVA:-java}
 TMP=$(mktemp -d) || exit 2
+
+# A mirror answers 429 or 5xx when it is busy, and one such answer turned a green build red for no
+# reason in the code. Every fetch retries with a delay before it is allowed to fail.
+fetch() {
+  curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors --retry-max-time 240 -o "$1" "$2"
+}
+
 trap 'rm -rf "$TMP"' EXIT
 
 BASE="https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx/resolve/main"
 ORT="$TMP/ort.jar"
 JSON="$TMP/json.jar"
-curl -fsSL -o "$ORT" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
+fetch "$ORT" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
   || { echo "FAIL: could not fetch onnxruntime"; exit 1; }
-curl -fsSL -o "$JSON" "https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar" \
+fetch "$JSON" "https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar" \
   || { echo "FAIL: could not fetch org.json"; exit 1; }
 for f in config.json voice.npy encoder_qdq.onnx dec_head_q.onnx dec_gen_q.onnx; do
-  curl -fsSL -o "$TMP/$f" "$BASE/$f" || { echo "FAIL: could not fetch $f"; exit 1; }
+  fetch "$TMP/$f" "$BASE/$f" || { echo "FAIL: could not fetch $f"; exit 1; }
 done
 
 $JAVAC -nowarn -encoding UTF-8 -cp "$ORT:$JSON" -d "$TMP/out" \

@@ -15,7 +15,7 @@ for i in $(seq 1 60); do
 done
 # Download the small test model only after the emulator is up. Qwen2.5-0.5B-Instruct Q4_K_M, Apache-2.0, sha256 pinned.
 mkdir -p model
-curl -fsSL -o "$MODEL" https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors -o "$MODEL" https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
 echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  $MODEL" | sha256sum -c - || { echo "LLAMA_TEST_ERROR: model sha256 mismatch" > shots/llama.txt; exit 1; }
 ls -l "$MODEL"
 adb install -r "$APK"
