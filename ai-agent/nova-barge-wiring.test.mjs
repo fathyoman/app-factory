@@ -46,6 +46,18 @@ const fullStop = fn(page, 'stopSpeech') || '';
 check(/Voice\.stop\('user'\)/.test(fullStop), 'stopSpeech الكاملة بتوقف طبقة Voice');
 check(/NB\.srcs/.test(fullStop), 'وبتوقف بافر الصوت المحلي');
 check(/Android\.stopSpeaking/.test(fullStop), 'وبتوقف صوت الموبايل');
+/* وقف الصوت مابيرميش لو طبقة مش جاهزة (NB قبل ما يتحمّل) */
+{
+  const calls = [];
+  const run = new Function('window', 'Android', 'Voice', 'NB', fullStop + '\nreturn stopSpeech;');
+  const android = { stopSpeaking: () => calls.push('android') };
+  const voice = { stop: () => calls.push('voice') };
+  const f = run({ sqReset: () => calls.push('sq'), Android: android, Voice: voice }, android, voice, undefined);
+  let threw = null;
+  try { f(); } catch (e) { threw = e; }
+  check(threw === null, 'stopSpeech مابيرميش لو NB مش جاهز: ' + (threw && threw.message));
+  check(calls.includes('android') && calls.includes('voice'), 'وبيسكت باقي الطبقات برضه: ' + JSON.stringify(calls));
+}
 check(!/endLive\(/.test(handle || ''), 'مفيش قفل للشات في مسار المقاطعة');
 check(!/liveSend\(/.test(handle || ''), 'كلمة المقاطعة مابتتبعتش كرسالة');
 check(/nvBargeSpeaking\(\)/.test(handle || ''), 'بتحكم الأول إنها بتتكلم فعلًا');

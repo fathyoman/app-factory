@@ -6609,11 +6609,12 @@ async function nbSpeak(text){
   setTimeout(function(){if(my===NB.gen&&window.__onSpeakDone){window.__onSpeakDone();}},wait);
 }
 function stopSpeech(){
-  if(window.sqReset){sqReset();}
-  if(window.Voice){Voice.stop('user');}
-  NB.gen++;
-  NB.srcs.slice().forEach(function(s){try{s.stop();}catch(e){}});NB.srcs=[];NB.endT=0;
-  if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}
+  /* كل طبقة في try لوحدها: وقف الصوت بيتنادى من مسارات كتير (زرار، مقاطعة، قفل المحادثة)،
+     ولو طبقة واحدة مش جاهزة (NB قبل ما يتحمّل مثلًا) الوقف كله كان بيتوقف عندها. */
+  try{if(window.sqReset){sqReset();}}catch(e){}
+  try{if(window.Voice){Voice.stop('user');}}catch(e){}
+  try{NB.gen++;NB.srcs.slice().forEach(function(s){try{s.stop();}catch(e){}});NB.srcs=[];NB.endT=0;}catch(e){}
+  try{if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}}catch(e){}
 }
 function natFbOn(){return localStorage.getItem('aiNatFB')!=='0';}
 /* v59 diacritization for the native voice: Gemini adds tashkeel, local Piper voice speaks it. Falls back to plain text. */
