@@ -154,7 +154,9 @@ object GgufBrain {
                 },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
-                freeSpaceBytes = { AndroidProbes.freeBytes(File(app.filesDir, "models")) },
+                /* The directory the model file is actually in, not filesDir: the two can be
+                   different volumes, and only one of them is where the file is written. */
+                freeSpaceBytes = { BrainStorage.freeBytesFor(modelFile(app, pin)) },
                 memoryProbe = AndroidMemoryProbe(),
                 check = { f -> GgufCheck.check(f, pin) },
                 log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) }

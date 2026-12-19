@@ -70,7 +70,7 @@ object LocalBrain {
                 engineFactory = { LiteRtLmEngine() },
                 modelFile = { modelFile(app) },
                 cacheDir = { java.io.File(app.cacheDir, "litertlm").also { it.mkdirs() } },
-                freeSpaceBytes = { AndroidProbes.freeBytes(app.filesDir) },
+                freeSpaceBytes = { BrainStorage.freeBytesFor(modelFile(app)) },
                 memoryProbe = AndroidMemoryProbe(),
                 log = BrainLog(200) { android.util.Log.i("NovaLocalBrain", it) }
             ).also { mgr = it }
