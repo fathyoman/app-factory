@@ -3,20 +3,22 @@
  *
  * السبب: فتحي شاف على 1284 السطر «صوت الجهاز فشل: nnSpeak is not defined». الدالة معرّفة في
  * index.html جوه (function(){...})()، والنداء برّه، فالصوت النيتف بيرمي ReferenceError ويروح
- * للسحابة. script-scope.test.mjs بيمسك الحالة ستاتيك؛ الملف ده بيثبتها على صفحة محمّلة فعلًا:
+ * للسحابة. الملف ده بيقيسها على صفحة محمّلة فعلًا في Chrome، لأن ده المكان اللي ظهر فيه العطل:
  * الدالة موجودة على window، والنداء بينتج نص للصوت النيتف مش استثناء.
+ *
+ * من غير CDP ومن غير WebSocket: الصفحة بتتنسخ لمجلد مؤقت، بيتحط فيها مسبار بيكتب النتيجة في
+ * document.title، وبنقرا الـDOM المطبوعة. كده الملف بيشتغل على Node 20 زي 22.
  *
  * التشغيل: node ai-agent/voice-scope.test.mjs
  * محتاج Chrome (CHROME=/path). من غير Chrome بيخرج 2 «skipped»، مش 0.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const page = join(here, 'index.html');
 
 function findChrome() {
   const candidates = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
@@ -24,79 +26,49 @@ function findChrome() {
   return null;
 }
 
-const PROBE = `(async () => {
-  const out = {};
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  out.types = {};
-  for (const n of ['nnSpeak','nnSt','micWhy','glGetMic','glEnabled','endLiveUI','glClose','boot','loadModel']) {
-    out.types[n] = typeof window[n];
-  }
+const WANT = ['nnSpeak', 'nnSt', 'micWhy', 'glGetMic', 'glEnabled', 'endLiveUI', 'glClose', 'boot', 'loadModel'];
+
+const PROBE = `<script>
+(function(){
+  var out={types:{}};
+  ${JSON.stringify(WANT)}.forEach(function(n){out.types[n]=typeof window[n];});
+  window.__spoke=null;
   /* الهاتف المزيف: الصفحة بتنادي NativeTts بعد ما تجهّز النص، وده كل اللي محتاجينه هنا. */
-  window.__spoke = null;
-  window.NativeTts = { status: () => JSON.stringify({ have: true, ready: true, loading: false, downloading: false, err: '', dlDone: 0, dlTotal: 0 }),
-                       init: () => true, speak: (t, p) => { window.__spoke = [t, p]; }, stop: () => {} };
-  try { window.nnSpeak('أهلا يا فتحي'); } catch (e) { out.err = String((e && e.message) || e); }
-  await sleep(600);
-  out.spoke = window.__spoke;
-  try { out.st = window.nnSt(); } catch (e) { out.stErr = String((e && e.message) || e); }
-  return out;
-})()`;
+  window.NativeTts={status:function(){return JSON.stringify({have:true,ready:true,loading:false,downloading:false,err:'',dlDone:0,dlTotal:0});},
+                    init:function(){return true;},speak:function(t,p){window.__spoke=[t,p];},stop:function(){}};
+  try{window.nnSpeak('أهلا يا فتحي');}catch(e){out.err=String((e&&e.message)||e);}
+  setTimeout(function(){
+    out.spoke=window.__spoke;
+    try{out.st=window.nnSt();}catch(e){out.stErr=String((e&&e.message)||e);}
+    document.title='PROBE:'+JSON.stringify(out);
+  },800);
+})();
+</script>
+`;
 
 const bin = findChrome();
 if (!bin) { console.log('skipped: no Chrome binary found (set CHROME=/path/to/chrome). Nothing was measured.'); process.exit(2); }
 
-const profile = mkdtempSync(join(tmpdir(), 'nova-voice-'));
-const url = 'file://' + page;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let child = null;
+const dir = mkdtempSync(join(tmpdir(), 'nova-voice-'));
 let measured = null;
-
-async function connect() {
-  const portFile = join(profile, 'DevToolsActivePort');
-  let port = 0;
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(portFile)) { port = Number(readFileSync(portFile, 'utf8').split('\n')[0]); if (port) break; }
-    await sleep(100);
-  }
-  if (!port) throw new Error('Chrome never opened a debugging port');
-  let target = null;
-  for (let i = 0; i < 100; i++) {
-    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    target = list.find((t) => t.type === 'page' && t.url.startsWith('file://'));
-    if (target) break;
-    await sleep(100);
-  }
-  if (!target) throw new Error('Chrome opened no page target');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('debug socket refused')); });
-  let id = 0;
-  const pending = new Map();
-  ws.onmessage = (ev) => { const msg = JSON.parse(ev.data); if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); } };
-  const call = (method, params = {}) => new Promise((res, rej) => {
-    const myId = ++id;
-    pending.set(myId, (msg) => (msg.error ? rej(new Error(msg.error.message)) : res(msg.result)));
-    ws.send(JSON.stringify({ id: myId, method, params }));
-  });
-  return { ws, call };
-}
-
 try {
-  child = spawn(bin, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--allow-file-access-from-files',
-    '--enable-unsafe-swiftshader', '--window-size=412,915', '--remote-debugging-port=0',
-    '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`, url], { stdio: 'ignore' });
-  const { ws, call } = await connect();
-  await call('Runtime.enable');
-  await call('Page.enable');
-  await sleep(2500);
-  const res = await call('Runtime.evaluate', { expression: PROBE, awaitPromise: true, returnByValue: true, timeout: 60000 });
-  if (res.exceptionDetails) throw new Error('probe threw: ' + JSON.stringify((res.exceptionDetails.exception && res.exceptionDetails.exception.description) || res.exceptionDetails.text));
-  measured = res.result.value;
-  ws.close();
-} catch (e) {
-  console.log('harness could not run: ' + ((e && e.message) || e));
+  cpSync(here, dir, { recursive: true, filter: (f) => !f.endsWith('.test.mjs') });
+  const page = join(dir, 'index.html');
+  const html = readFileSync(page, 'utf8');
+  writeFileSync(page, html.replace(/<\/body>/i, PROBE + '</body>'), 'utf8');
+
+  const run = spawnSync(bin, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+    '--allow-file-access-from-files', '--virtual-time-budget=8000', '--dump-dom', 'file://' + page],
+    { encoding: 'utf8', timeout: 90000, maxBuffer: 64 * 1024 * 1024 });
+  const dom = (run.stdout || '') + (run.stderr || '');
+  const m = /<title>PROBE:(.*?)<\/title>/s.exec(dom);
+  if (m) {
+    try { measured = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')); } catch (e) { console.log('harness could not parse the probe: ' + e.message); }
+  } else {
+    console.log('harness could not run: the page never wrote a probe result');
+  }
 } finally {
-  if (child) try { child.kill('SIGKILL'); } catch (e) {}
-  try { rmSync(profile, { recursive: true, force: true }); } catch (e) {}
+  try { rmSync(dir, { recursive: true, force: true }); } catch (e) {}
 }
 
 if (!measured) process.exit(2);
@@ -104,8 +76,7 @@ if (!measured) process.exit(2);
 let bad = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };
 
-const want = ['nnSpeak', 'nnSt', 'micWhy', 'glGetMic', 'glEnabled', 'endLiveUI', 'glClose', 'boot', 'loadModel'];
-const wrong = want.filter((n) => measured.types[n] !== 'function');
+const wrong = WANT.filter((n) => measured.types[n] !== 'function');
 check(wrong.length === 0, 'كل الدوال اللي بلوك مقفول بيعرّفها وبرّه بيناديها موجودة على window' + (wrong.length ? ' — ناقصة: ' + wrong.join(', ') : ''));
 check(!measured.err, 'نداء nnSpeak مبيرميش استثناء' + (measured.err ? ' — ' + measured.err : ''));
 check(Array.isArray(measured.spoke) && measured.spoke[0] === 'أهلا يا فتحي',
