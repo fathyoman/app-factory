@@ -68,3 +68,9 @@ test('a turn that is not a speaking turn cannot leave the flag on', () => {
   assert.ok(/sqReset\(\);window\.__nvSpeakStream=false;/.test(html), 'the flag is not cleared at the start of a turn');
   assert.ok(html.includes('window.__nvStream=null;window.__nvSpeakStream=false;'), 'the flag is not cleared after the provider loop');
 });
+
+test('a failure reason from an older turn cannot be printed on a later one', () => {
+  assert.ok(html.includes("window.__nvLastFailed='';"), 'the provider failure reason is never cleared');
+  assert.ok(/sqReset\(\);window\.__nvSpeakStream=false;window\.__nvReqId=\(window\.__nvReqId\|\|0\)\+1;window\.__nvGroupTurn=false;window\.__nvLastFailed='';/.test(html),
+    'the reason is not cleared at the start of the turn');
+});
