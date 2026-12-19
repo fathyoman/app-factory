@@ -100,3 +100,16 @@ test('every settings section lives inside the scroll area, not beside it', () =>
     assert.ok(inside.includes(h), 'section outside the scroll area: ' + h);
   }
 });
+
+test('no settings section is in the page twice', () => {
+  for (const marker of ['id="upTok"', 'id="asrBtn"', 'id="dryBtn"', 'id="nvRep"']) {
+    const n = page.split(marker).length - 1;
+    assert.ok(n <= 1, marker + ' appears ' + n + ' times');
+  }
+  const counts = {};
+  for (const m of page.matchAll(/<div class="sech">([^<]*)<\/div>/g)) {
+    counts[m[1]] = (counts[m[1]] || 0) + 1;
+  }
+  const dup = Object.entries(counts).filter(([, c]) => c > 1);
+  assert.deepEqual(dup, [], 'a settings section is repeated: ' + JSON.stringify(dup));
+});
