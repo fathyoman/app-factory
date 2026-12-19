@@ -2983,7 +2983,7 @@ function dryOn(){return localStorage.getItem('aiDry')==='1';}
 var GATEKINDS={read:0,reversible:1,compensatable:2,irreversible:3};
 var GATEKIND={
   /* ما بيغيّرش حاجة */
-  day_digest:'read',capabilities:'read',research:'read',read_file:'read',self_check:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
+  day_digest:'read',capabilities:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
@@ -3209,6 +3209,35 @@ async function runToolInner(name,args){
   if(name==='add_place_alert'){return await addPlaceAlert(args.place||'',args.message||'');}
   if(name==='study_doc'){var dl=lsGet('aiDocs');if(!args.name){return dl.length?('المراجع المحفوظة: '+dl.map(function(d){return d.name;}).join(' | ')):'مفيش مراجع محفوظة. فعّل 📚 وارفق ملف.';}var dd=dl.filter(function(d){return d.name.indexOf(args.name)>=0;})[0];return dd?wrapExt({name:dd.name,text:dd.text.slice(0,24000)}):'المرجع ده مش موجود';}
   if(name==='morning_summary'){return await morningInfo();}
+    if(name==='inspect_screen'){
+      var area=String(args.area||'current');
+      var root=null;
+      if(area==='settings'){root=document.getElementById('settings');}
+      else if(area==='chat'){root=document.getElementById('chat');}
+      if(!root){root=document.body;}
+      var mx=Math.max(10,Math.min(200,Number(args.max)||120));
+      var nodes=nvScreenNodes(root,mx);
+      if(!nodes.length){return 'مفيش عناصر ظاهرة في '+area;}
+      return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
+    }
+    if(name==='recall'){
+      var b=nvRecallBridge();
+      if(!b||typeof b.search!=='function'){return 'البحث في الذاكرة مش في النسخة المثبتة دي؛ المحادثة نفسها زي ما هي في IndexedDB.';}
+      var q=String(args.query||'').trim();if(!q){return 'محتاج كلمة أبحث عنها';}
+      var lim=Math.max(1,Math.min(10,Number(args.limit)||5));
+      var hits=[];try{hits=JSON.parse(b.search(q,lim)||'[]');}catch(e){hits=[];}
+      if(!hits.length){
+        var nt=[];try{nt=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
+        var low=q.toLowerCase();
+        nt=nt.filter(function(n){return String(n.text||'').toLowerCase().indexOf(low)>=0;}).slice(-lim);
+        if(nt.length){return nt.map(function(n){return 'ملاحظة ('+new Date(n.ts).toLocaleDateString('ar-EG')+'): '+n.text;}).join('\n');}
+        return 'مفيش حاجة في ذاكرتك عن «'+q+'»';
+      }
+      return hits.map(function(h){
+        var when='';try{when=new Date(h.ts).toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo'});}catch(e){}
+        return (h.r==='user'?'فتحي':'Nova')+(when?(' · '+when):'')+': '+String(h.t||'').slice(0,300);
+      }).join('\n');
+    }
   if(!window.Android){return 'الجسر غير متاح';}
   try{
     if(name==='notify'&&Android.notify){Android.notify(args.title||'Nova',args.body||'');return 'تم';}
@@ -3243,35 +3272,6 @@ async function runToolInner(name,args){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       if(!notes.length){return 'مفيش ملاحظات محفوظة';}
       return notes.slice(-20).map(function(n,i){return (i+1)+'. '+n.text;}).join('\n');
-    }
-    if(name==='inspect_screen'){
-      var area=String(args.area||'current');
-      var root=null;
-      if(area==='settings'){root=document.getElementById('settings');}
-      else if(area==='chat'){root=document.getElementById('chat');}
-      if(!root){root=document.body;}
-      var mx=Math.max(10,Math.min(200,Number(args.max)||120));
-      var nodes=nvScreenNodes(root,mx);
-      if(!nodes.length){return 'مفيش عناصر ظاهرة في '+area;}
-      return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
-    }
-    if(name==='recall'){
-      var b=nvRecallBridge();
-      if(!b||typeof b.search!=='function'){return 'البحث في الذاكرة مش في النسخة المثبتة دي؛ المحادثة نفسها زي ما هي في IndexedDB.';}
-      var q=String(args.query||'').trim();if(!q){return 'محتاج كلمة أبحث عنها';}
-      var lim=Math.max(1,Math.min(10,Number(args.limit)||5));
-      var hits=[];try{hits=JSON.parse(b.search(q,lim)||'[]');}catch(e){hits=[];}
-      if(!hits.length){
-        var nt=[];try{nt=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
-        var low=q.toLowerCase();
-        nt=nt.filter(function(n){return String(n.text||'').toLowerCase().indexOf(low)>=0;}).slice(-lim);
-        if(nt.length){return nt.map(function(n){return 'ملاحظة ('+new Date(n.ts).toLocaleDateString('ar-EG')+'): '+n.text;}).join('\n');}
-        return 'مفيش حاجة في ذاكرتك عن «'+q+'»';
-      }
-      return hits.map(function(h){
-        var when='';try{when=new Date(h.ts).toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo'});}catch(e){}
-        return (h.r==='user'?'فتحي':'Nova')+(when?(' · '+when):'')+': '+String(h.t||'').slice(0,300);
-      }).join('\n');
     }
     if(name==='morning_summary'){return await morningInfo();}
     if(name==='whatsapp_summary'){return 'ميزة تلخيص واتساب اتشالت من النسخة دي لأن جوجل بلاي بروتكت بيمنع تثبيت أي تطبيق بيطلب قراءة الإشعارات. قول لفتحي إنها اتقفلت.';}

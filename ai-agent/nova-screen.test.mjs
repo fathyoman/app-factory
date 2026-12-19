@@ -71,3 +71,15 @@ test('the tool is offered, classified as a read, and answers from the page itsel
   const cls = fs.readFileSync(path.join(HERE, 'tool-result.js'), 'utf8');
   assert.ok(/inspect_screen:\s*\{ s: 'S'/.test(cls), 'the tool is not classified as a read');
 });
+
+test('reading the screen does not wait for a phone bridge, and can run twice', () => {
+  const guard = page.indexOf("if(!window.Android){return 'الجسر غير متاح';}");
+  assert.ok(guard > 0, 'the bridge guard moved');
+  const impl = page.indexOf("if(name==='inspect_screen')");
+  const recall = page.indexOf("if(name==='recall')");
+  assert.ok(impl >= 0 && impl < guard, 'inspect_screen sits behind the bridge guard');
+  assert.ok(recall >= 0 && recall < guard, 'recall sits behind the bridge guard');
+  const kinds = page.slice(page.indexOf('var GATEKIND={'), page.indexOf('function gateKind('));
+  assert.ok(/inspect_screen:'read'/.test(kinds), 'a read that can only run once per task');
+  assert.ok(/recall:'read'/.test(kinds), 'recall can only run once per task');
+});
