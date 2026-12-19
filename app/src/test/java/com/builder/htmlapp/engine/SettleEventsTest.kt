@@ -43,7 +43,7 @@ class SettleEventsTest {
     @Test
     fun a_screen_that_loads_for_a_second_is_waited_out() {
         // The load runs to 1000 ms, then the screen is still.
-        val events = (0..1_000 step 50).toList()
+        val events = (0L..1_000L step 50L).toList()
         val b = Bench(events = events, screens = listOf("A", "B", "C", "C"))
         assertTrue(b.await())
         assertTrue("ended at ${b.t}ms, before the last event plus the quiet window", b.t >= 1_000L + Settle.QUIET_MS)
@@ -52,7 +52,7 @@ class SettleEventsTest {
 
     @Test
     fun a_screen_that_never_goes_quiet_is_given_up_on_at_the_ceiling() {
-        val events = (0..10_000 step 50).toList()
+        val events = (0L..10_000L step 50L).toList()
         val b = Bench(events = events, screens = listOf("A", "B", "C"))
         assertFalse(b.await())
         assertTrue("gave up at ${b.t}ms", b.t in Settle.MAX_WAIT_MS..(Settle.MAX_WAIT_MS + Settle.POLL_MS))
