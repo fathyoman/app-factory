@@ -6641,6 +6641,11 @@ function stopSpeech(){
   try{if(window.Voice){Voice.stop('user');}}catch(e){}
   try{NB.gen++;NB.srcs.slice().forEach(function(s){try{s.stop();}catch(e){}});NB.srcs=[];NB.endT=0;}catch(e){}
   try{if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}}catch(e){}
+  /* القفل اللي بيتحط عشان صوت الموبايل بيكلم بره ساعة الصفحة (engHold) لازم يتفك هنا كمان.
+     من غيره، بعد «استنى» الحالة تفضل «بتتكلم» لحد مؤقت الـ١٥ ثانية، فالمقاطعة تفضل تفتح
+     المايك على صوت مفيش، والنوفا مايرجعش يسمع. */
+  try{clearTimeout(speakWatch);}catch(e){}
+  try{if(window.Voice&&Voice.release){Voice.release('stop');}}catch(e){}
 }
 function natFbOn(){return localStorage.getItem('aiNatFB')!=='0';}
 /* v59 diacritization for the native voice: Gemini adds tashkeel, local Piper voice speaks it. Falls back to plain text. */
