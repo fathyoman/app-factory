@@ -1338,10 +1338,26 @@ function proShow(){var c=proCfg();var b=document.getElementById('proBtn');if(!b)
 function proTog(){var c=proCfg();c.on=!c.on;proSave(c);proShow();}
 function proSet(){var c=proCfg();c.every=+document.getElementById('proEvery').value;c.qs=+document.getElementById('proQs').value;c.qe=+document.getElementById('proQe').value;proSave(c);}
 function proPause(){var c=proCfg();c.pauseUntil=(c.pauseUntil>Date.now()?0:Date.now()+3600000);proSave(c);proShow();}
+/* المهام بترجع من الأداة نص أو JSON. التذكير بيقراه فتحي، فبيتكتب سطور بدل ما يتحوّل لـJSON خام. */
+function proFormat(t){
+  var raw=String(t||'').trim();
+  if(!raw){return '';}
+  var items=null;
+  try{
+    var j=JSON.parse(raw);
+    var arr=Array.isArray(j)?j:(j&&Array.isArray(j.tasks)?j.tasks:(j&&Array.isArray(j.items)?j.items:null));
+    if(arr){items=[];for(var i=0;i<arr.length&&items.length<8;i++){var it=arr[i];var s=it&&typeof it==='object'?(it.title||it.text||it.name||it.task||''):String(it||'');s=String(s||'').trim();if(s){items.push(s);}}}
+  }catch(e){items=null;}
+  if(items&&items.length){return items.map(function(x){return '\u2022 '+x.slice(0,120);}).join('\n');}
+  if(items&&!items.length){return '';}
+  return raw.slice(0,500);
+}
 async function proFire(force){var c=proCfg();if(!force){if(!c.on||Date.now()<c.pauseUntil||proQuiet(c,new Date())){return 'skip';}}
  var t='';try{t=String(await runTool('list_tasks',{}));}catch(e){}
  if(!t||/مفيش|لا يوجد|no tasks/i.test(t)){return 'none';}
- var msg='تذكير لطيف يا فتحي، دي مهامك المفتوحة:\n'+t.slice(0,500);try{addMsg('bot',msg);}catch(e){}
+ var body=proFormat(t);
+ if(!body){return 'none';}
+ var msg='تذكير لطيف يا فتحي، دي مهامك المفتوحة:\n'+body;try{addMsg('bot',msg);}catch(e){}
  try{if(document.hidden&&window.Android&&Android.notify){Android.notify('Nova','عندك مهام مفتوحة');}}catch(e){}
  return 'sent';}
 (function(){var last=Date.now();setInterval(function(){var c=proCfg();if(!c.on){last=Date.now();return;}if(Date.now()-last>=c.every*60000){last=Date.now();proFire(false);}},30000);})();
