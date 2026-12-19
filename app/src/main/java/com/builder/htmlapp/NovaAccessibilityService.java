@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.builder.htmlapp.engine.AppPolicy;
+import com.builder.htmlapp.engine.FallbackTap;
 import com.builder.htmlapp.engine.Settle;
 import com.builder.htmlapp.engine.TapCand;
 import com.builder.htmlapp.engine.TapChoice;
@@ -233,7 +234,35 @@ public class NovaAccessibilityService extends AccessibilityService {
         int at = ((TapChoice.Hit) choice).getIndex();
         AccessibilityNodeInfo n = indexed.get(at);
         while (n != null && !n.isClickable()) n = n.getParent();
-        return n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        /* الحارس وافق على الضغط والكنترول نفسه رفض يستقبله (شايفين ده في تطبيقات كتير)، فبندوس
+           على النقطة بدل ما الضغطة تفشل. الرفض (اختفت/اتكررت/مش ظاهرة/مغطاة) مابيوصلش هنا خالص. */
+        int[] fallback = FallbackTap.point(want.getLeftPct(), want.getTopPct(),
+                want.getRightPct(), want.getBottomPct(), dm.widthPixels, dm.heightPixels);
+        if (fallback == null) {
+            Log.i(TAG, "tap: the control would not take a press and its box cannot be aimed at");
+            return false;
+        }
+        return gestureTap(fallback[0], fallback[1]);
+    }
+
+    /** A short touch at one point, for a control that will not take a click action. */
+    private boolean gestureTap(int x, int y) {
+        if (Build.VERSION.SDK_INT < 24) return false;
+        try {
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(x, y);
+            android.accessibilityservice.GestureDescription.StrokeDescription stroke =
+                    new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 40);
+            android.accessibilityservice.GestureDescription gesture =
+                    new android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build();
+            boolean sent = dispatchGesture(gesture, null, null);
+            Log.i(TAG, "tap: gesture fallback at " + x + "," + y + " -> " + sent);
+            return sent;
+        } catch (Throwable t) {
+            Log.i(TAG, "tap: gesture fallback failed: " + t);
+            return false;
+        }
     }
 
     /** What a node is, in the terms a later press can look it up by. Percentages of the screen. */
