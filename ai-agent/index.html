@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
 <script src="nova-speakup.js"></script>
@@ -856,6 +857,8 @@ function brainTierRow(t,sel){
   /* The weights are mmapped from the file, so free RAM decides speed, not whether it runs. */
   var chip=t.diskFits?(t.ramFits?'<span class="bdg ok">ينفع</span>':'<span class="bdg ok">ينفع · هيبقى بطيء</span>'):'<span class="bdg wr">مساحة مش كفاية</span>';
   var disk=t.diskFits?'<span class="bdg ok">مساحة كفاية</span>':'<span class="bdg wr">مساحة مش كفاية</span>';
+  /* متزّل ولا لأ: الحالة اللي الموبايل بيقولها، مش تخمين من الحجم. */
+  if(window.NovaTiers){try{disk+='<span class="bdg '+(t.installed?'ok':'wr')+'">'+NovaTiers.badge(t)+'</span>';}catch(e){}}
   var fit='';
   if(!t.ramFits&&t.diskFits){
     fit=' · الموديل أكبر من الرام الفاضية، فهيشتغل من الملف على المساحة ويرد أبطأ';
@@ -874,7 +877,8 @@ function brainRefresh(){
   var ready=!!j.ready&&fileOk;
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
   brainLast=j;
-  if(box&&j.tiers){box.innerHTML=j.tiers.map(function(t){return brainTierRow(t,j.tier);}).join('');}
+  /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
+  if(box&&j.tiers){var _tr=(window.NovaTiers?NovaTiers.sort(j.tiers,j.tier):j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,j.tier);}).join('');}
   if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
