@@ -36,7 +36,13 @@ class LocalLlamaClientTest {
     @Test fun verifyRejectsWrongSize() { val f = hello(); assertFalse(LlamaModel.verify(f, 6L, h)); f.delete() }
     @Test fun verifyRejectsWrongHash() { val f = hello(); assertFalse(LlamaModel.verify(f, 5L, "0".repeat(64))); f.delete() }
     @Test fun verifyRejectsMissingFile() { assertFalse(LlamaModel.verify(File("/no/such/file"), 5L, h)) }
-    @Test fun pinnedHashLooksRight() { assertEquals(64, LlamaModel.SHA256.length); assertTrue(LlamaModel.SIZE_BYTES > 1_000_000_000L) }
+    /* The pin is the brain's light tier now, not a 1.5B of its own: this checks the shape of the hash
+       and that the size is the tier's, so a second definition cannot creep back in. */
+    @Test fun pinnedHashLooksRight() {
+        assertEquals(64, LlamaModel.SHA256.length)
+        assertEquals(com.builder.htmlapp.localbrain.BrainPins.SMALL.bytes, LlamaModel.SIZE_BYTES)
+        assertTrue(LlamaModel.SIZE_BYTES > 100_000_000L)
+    }
 
     @Test fun worksWithFallbackWhenLocalFails() {
         val local = LocalLlamaClient(Fake(ok = false))
