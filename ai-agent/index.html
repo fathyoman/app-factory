@@ -6727,6 +6727,8 @@ window.vvTest=vvTest;
   }
   function row(){
     var b=body();if(!b){return;}
+    /* الشاشة بتفضل في الذاكرة، فإعادة فتحها كانت بترجعك لنص القايمة بدل أولها. */
+    try{b.scrollTop=0;}catch(e){}
     if(document.getElementById('nvSearchBox')){
       /* الشاشة بتفضل مفتوحة في الذاكرة، فبحث قديم كان بيفضل شغال ويخفي أقسام من غير ما حد يطلب. */
       var old=document.getElementById('nvSearchBox');

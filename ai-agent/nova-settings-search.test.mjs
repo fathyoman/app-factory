@@ -42,3 +42,7 @@ test('the box never hides itself, so the text can always be cleared', () => {
 test('reopening settings clears an old search instead of hiding sections silently', () => {
   assert.ok(page.includes("if(old.value){old.value='';filter('');}"), 'an old filter survives a reopen');
 });
+
+test('opening settings starts at the top, not where you left it', () => {
+  assert.ok(page.includes('try{b.scrollTop=0;}catch(e){}'), 'settings reopens mid-list');
+});
