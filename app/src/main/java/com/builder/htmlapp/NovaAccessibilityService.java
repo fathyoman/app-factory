@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import com.builder.htmlapp.engine.AppPolicy;
 import com.builder.htmlapp.engine.FallbackTap;
 import com.builder.htmlapp.engine.GuideMode;
+import com.builder.htmlapp.engine.ButtonPick;
 import com.builder.htmlapp.engine.Settle;
 import com.builder.htmlapp.engine.TapCand;
 import com.builder.htmlapp.engine.TapChoice;
@@ -256,6 +257,63 @@ public class NovaAccessibilityService extends AccessibilityService {
             return false;
         }
         return gestureTap(fallback[0], fallback[1]);
+    }
+
+    /**
+     * «دوس على إرسال» بلا موديل: الشاشة بتتقرا، والأزرار القابلة للدوس بتتقارن بالطلب محليًا.
+     * نتيجة واضحة = ضغطة (بتحترم وضع التعليم)، ونتيجة ملتبسة = أفضل ٣ أسماء بتتعرض على المستخدم.
+     */
+    public synchronized String tapByText(String query) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { return "{\"ok\":false,\"why\":\"no-screen\"}"; }
+        if (!allowedNow(root)) { return "{\"ok\":false,\"why\":\"blocked\"}"; }
+        awaitSettle(Settle.MAX_WAIT_MS);
+        root = getRootInActiveWindow();
+        if (root == null) { return "{\"ok\":false,\"why\":\"no-screen\"}"; }
+        renderLocked(root);
+        java.util.List<ButtonPick.Cand> cands = new ArrayList<ButtonPick.Cand>();
+        for (int i = 0; i < indexed.size(); i++) {
+            AccessibilityNodeInfo n = indexed.get(i);
+            String label = n.getText() != null ? n.getText().toString() : "";
+            if (label.isEmpty() && n.getContentDescription() != null) {
+                label = n.getContentDescription().toString();
+            }
+            String pkg = n.getPackageName() == null ? "" : n.getPackageName().toString();
+            cands.add(new ButtonPick.Cand(pkg, label, n.isClickable()));
+        }
+        ButtonPick.Pick pick = ButtonPick.INSTANCE.pick(cands, query == null ? "" : query);
+        long version = renderVersion;
+        if (pick instanceof ButtonPick.Pick.Hit) {
+            ButtonPick.Pick.Hit hit = (ButtonPick.Pick.Hit) pick;
+            boolean pressed = tap(hit.getIndex(), version);
+            Log.i(TAG, "tapByText: " + query + " -> " + hit.getLabel() + " (" + pressed + ")");
+            return "{\"ok\":" + pressed + ",\"label\":" + jsonString(hit.getLabel()) + "}";
+        }
+        if (pick instanceof ButtonPick.Pick.Ambiguous) {
+            ButtonPick.Pick.Ambiguous a = (ButtonPick.Pick.Ambiguous) pick;
+            StringBuilder names = new StringBuilder();
+            for (int idx : a.getBest()) {
+                String label = indexedIds.get(idx).getText();
+                if (names.length() > 0) names.append("\u060c ");
+                names.append(label);
+            }
+            Log.i(TAG, "tapByText: ambiguous " + names);
+            return "{\"ok\":false,\"why\":\"ambiguous\",\"options\":" + jsonString(names.toString()) + "}";
+        }
+        Log.i(TAG, "tapByText: nothing like " + query);
+        return "{\"ok\":false,\"why\":\"none\"}";
+    }
+
+    private static String jsonString(String s) {
+        if (s == null) return "\"\"";
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else b.append(c);
+        }
+        return b.append('"').toString();
     }
 
     /** A short touch at one point, for a control that will not take a click action. */

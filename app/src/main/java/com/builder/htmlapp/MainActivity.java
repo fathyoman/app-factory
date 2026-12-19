@@ -1878,6 +1878,14 @@ public class MainActivity extends Activity {
                     .getString("mode", "execute");
             }
 
+            /** «دوس على إرسال» بلا موديل: بتتقرا الشاشة ويتختار الزرار محليًا. */
+            @JavascriptInterface public String a11yTapByText(String query) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"untrusted\"}"; }
+                com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                if (svc == null) { return "{\"ok\":false,\"why\":\"no-service\"}"; }
+                try { return svc.tapByText(query); } catch (Throwable t) { return "{\"ok\":false,\"why\":\"failed\"}"; }
+            }
+
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
