@@ -1387,6 +1387,14 @@ async function nvUpFind(){
   if(!best){throw new Error('مفيش نسخة Nova منشورة');}
   return best;
 }
+/* أي خطأ من الشبكة بيوصل هنا بنص إنجليزي زي «Failed to fetch»، واللي بيقرا مش عارف يعني إيه.
+   بنقول السبب الحقيقي بكلمة واحدة، وأي حاجة تانية بنسيبها زي ما هي عشان تفضل دليل. */
+function netWhy(e){
+  var m=String((e&&(e.message||e.name))||e||'');
+  if(/failed to fetch|networkerror|load failed|network request failed|offline|err_internet/i.test(m)){return 'مفيش نت';}
+  if(/abort/i.test(m)){return 'الشبكة بطيئة والطلب اتقطع';}
+  return m;
+}
 /* حالة التحديث دايمًا بجملة واحدة صادقة: إنت على الأحدث / فيه أحدث / بننزّل. */
 async function nvUpCheck0(){
  nvUpMsg('بشيك على آخر نسخة Nova...');
@@ -1397,7 +1405,7 @@ async function nvUpCheck0(){
   if(my&&f.vc>my){nvUpMsg('فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. اضغط "حمّل وثبّت مباشرة".');}
   else if(my&&f.vc===my){nvUpMsg('إنت على أحدث نسخة ('+my+').');}
   else{nvUpMsg('آخر نسخة منشورة '+f.vc+(d?' ('+d+')':'')+(my?' وإنت على '+my:'')+'. اضغط "حمّل وثبّت مباشرة".');}
- }catch(e){nvUpMsg('مش قادر أشوف آخر نسخة: '+((e&&e.message)||e));}
+ }catch(e){nvUpMsg('مش قادر أشوف آخر نسخة: '+netWhy(e));}
 }
 /* فحص صامت عند الفتح، ومن غير توكن كمان. لو فيه نسخة أحدث ينبّهه مرة واحدة لكل نسخة. */
 var nvUpQuietBusy=false;
