@@ -98,6 +98,15 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- مسافات زيادة في القيمة: بتتشال قبل الكتابة ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true }); }
+});
+r = await api.fill([{ label: 'الاسم', value: '  فتحي  ', source: 'user' }]);
+check(calls.length === 1 && calls[0][1] === 'فتحي', 'المسافات الزيادة اتشالت: ' + JSON.stringify(calls));
+
 /* ---- أسرار ناقصة من القايمة: الرقم السري وتاريخ انتهاء الكارت ---- */
 for (const [label, why] of [['الرقم السري', 'الرقم السري'], ['تاريخ انتهاء الكارت', 'تاريخ انتهاء'], ['رمز سري', 'رمز سري']]) {
   calls = [];
