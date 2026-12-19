@@ -98,6 +98,17 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- أسرار ناقصة من القايمة: الرقم السري وتاريخ انتهاء الكارت ---- */
+for (const [label, why] of [['الرقم السري', 'الرقم السري'], ['تاريخ انتهاء الكارت', 'تاريخ انتهاء'], ['رمز سري', 'رمز سري']]) {
+  calls = [];
+  api = build({
+    formFields: () => JSON.stringify([{ label, id: 'x' }]),
+    formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true }); }
+  });
+  r = await api.fill([{ label, value: '1234', source: 'user' }]);
+  check(calls.length === 0 && /اكتبها إنت/.test(api.text(r)), '«' + why + '» بتتساب للمستخدم مش بتتكتب');
+}
+
 /* ---- اسمين بيوصّلوا لنفس الخانة: مفيش كتابة فوق بعض ---- */
 calls = [];
 api = build({
