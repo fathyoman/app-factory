@@ -56,7 +56,10 @@ dependencies {
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.1'
     // On-device speech recognition: ONNX Runtime. Apache-2.0. The model itself is downloaded
     // on first use, never shipped in the APK.
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+    // 1.20.0 and not 1.17.1: the KemeTone graphs declare ai.onnx.ml opset 5, and 1.17 refuses to
+    // load a model whose declared opset is above what it ships (it failed with ORT_FAIL on the
+    // encoder). 1.20 loads the same file unchanged. ASR keeps working on the newer runtime.
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'
     // ADB privilege bridge (wireless-debugging pairing, then shell-uid commands).
     // libadb-android 3.1.1 and spake2-android 2.2.1 are vendored as plain jars in app/libs, not pulled
     // from JitPack: their AAR manifests carry a `package` attribute that AGP 8 refuses to merge. A jar has

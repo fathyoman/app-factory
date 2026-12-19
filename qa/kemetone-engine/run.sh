@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs the three KemeTone ONNX graphs through native-tts/KemetoneEngine.java on a desktop JVM.
+# Needs the model files (downloaded on demand here) and ONNX Runtime's JVM package.
+#
+#   qa/kemetone-engine/run.sh [out.wav]
+set -u
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+OUT_WAV=${1:-/tmp/kemetone-engine-check.wav}
+JAVAC=${JAVAC:-javac}
+JAVA=${JAVA:-java}
+TMP=$(mktemp -d) || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+BASE="https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx/resolve/main"
+ORT="$TMP/ort.jar"
+JSON="$TMP/json.jar"
+curl -fsSL -o "$ORT" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
+  || { echo "FAIL: could not fetch onnxruntime"; exit 1; }
+curl -fsSL -o "$JSON" "https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar" \
+  || { echo "FAIL: could not fetch org.json"; exit 1; }
+for f in config.json voice.npy encoder_qdq.onnx dec_head_q.onnx dec_gen_q.onnx; do
+  curl -fsSL -o "$TMP/$f" "$BASE/$f" || { echo "FAIL: could not fetch $f"; exit 1; }
+done
+
+$JAVAC -nowarn -encoding UTF-8 -cp "$ORT:$JSON" -d "$TMP/out" \
+  "$ROOT/native-tts/KemetoneVoice.java" "$ROOT/native-tts/KemetoneNumbers.java" \
+  "$ROOT/native-tts/KemetoneG2P.java" "$ROOT/native-tts/KemetoneEngine.java" \
+  $(find "$ROOT/qa/kemetone-engine/src" -name '*.java') || { echo "FAIL: did not compile"; exit 1; }
+
+$JAVA -cp "$TMP/out:$ORT:$JSON" com.builder.htmlapp.KemetoneEngineCheck "$TMP" "$TMP/config.json" "$TMP/voice.npy" "$OUT_WAV"
