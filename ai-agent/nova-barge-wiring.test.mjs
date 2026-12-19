@@ -96,6 +96,7 @@ const winSrc = fn(page, 'nvBargeWindowStart') || '';
 check(/__nvBargeMicFails/.test(winSrc) && /setTimeout\(nvBargeWindowStart,600\)/.test(winSrc),
   'لو المايك مفتحش بيجرّب ٣ مرات قبل ما يقف');
 check(/DG\.add\('barge','mic-fail'\)/.test(winSrc), 'ولما يقف بيسجّل السبب في التشخيص');
+check(/setCaption\(/.test(winSrc) && /مش راضي يفتح/.test(winSrc), 'وبيقول للمستخدم ليه المقاطعة مش شغالة');
 check(/__nvBargeMicFails=0/.test(page) && /__nvBargeMicLogged=0/.test(page),
   'وكل إجابة جديدة بتصفّر عدّاد الفشل');
 
@@ -112,13 +113,16 @@ check(/__nvBargeMicFails=0/.test(page) && /__nvBargeMicLogged=0/.test(page),
     Mic: { isOpen: () => false, close: () => {} },
   };
   const body = fn(page, 'nvBargeWindowStart');
-  const run = new Function('window', 'DG', 'nvBargeOn', 'nvBargeSpeaking', 'micOpen', 'setTimeout', 'Mic', 'liveOn', 'liveMuted',
+  const caps = [];
+  const run = new Function('window', 'DG', 'nvBargeOn', 'nvBargeSpeaking', 'micOpen', 'setTimeout', 'Mic', 'liveOn', 'liveMuted', 'setCaption',
     body + '\nreturn nvBargeWindowStart;');
-  const start = run(sandbox.window, sandbox.DG, sandbox.nvBargeOn, sandbox.nvBargeSpeaking, sandbox.micOpen, sandbox.setTimeout, sandbox.Mic, true, false);
+  const start = run(sandbox.window, sandbox.DG, sandbox.nvBargeOn, sandbox.nvBargeSpeaking, sandbox.micOpen, sandbox.setTimeout, sandbox.Mic, true, false, (t) => caps.push(t));
+  sandbox.caps = caps;
   for (let i = 0; i < 10; i++) { start(); }
   check(opens === 4, 'بيحاول ٤ مرات (أول مرة + ٣ إعادات) وبعدها يقف: ' + opens);
   check(timers === 3, 'والإعادات بتتجدول ٣ مرات بس: ' + timers);
   check(dg.length === 1 && /mic-fail/.test(dg[0]), 'وفي السجل سطر واحد بس: ' + JSON.stringify(dg));
+  check(caps.length === 1 && /مش راضي يفتح/.test(caps[0]), 'والمستخدم بيشوف سبب واحد بس: ' + JSON.stringify(caps));
 }
 check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(winSrc || ''), 'لو الكلام خلص النافذة بتقفل');
 check(/2500/.test(winSrc || ''), 'النافذة قصيرة (٢.٥ ثانية)');

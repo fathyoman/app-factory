@@ -6060,7 +6060,12 @@ function nvBargeWindowStart(){
          بنسجّل مرة واحدة ونقف لباقي الكلام. */
       window.__nvBargeMicFails=(window.__nvBargeMicFails||0)+1;
       if(window.__nvBargeMicFails<=3){setTimeout(nvBargeWindowStart,600);}
-      else if(!window.__nvBargeMicLogged){window.__nvBargeMicLogged=1;try{DG.add('barge','mic-fail');}catch(e){}}
+      else if(!window.__nvBargeMicLogged){
+        window.__nvBargeMicLogged=1;
+        try{DG.add('barge','mic-fail');}catch(e){}
+        /* المستخدم لازم يعرف ليه «استنى» ماسمعهوش، بدل ما يفتكر المقاطعة بايظة. */
+        try{setCaption('المايك مش راضي يفتح، فمش هقدر أسمعك وأنا بتكلم. لو اتكرر، اقفل «المقاطعة بالكلام» من الإعدادات.');}catch(e){}
+      }
       return;
     }
     window.__nvBargeTimer=setTimeout(function(){
