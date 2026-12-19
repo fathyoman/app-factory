@@ -76,3 +76,26 @@ test('the diagnostic says whether the copy is behind, and why', () => {
   assert.ok(row.includes('cannot:true'), 'a missing bridge or an unfinished move would show as a fault');
   assert.ok(row.includes('nvRecallStats()'), 'the diagnostic does not show the write counters');
 });
+
+test('the day summary is written after the rolling summary, and cannot break it', () => {
+  const sum = grab('async function maybeSummarize()', '/* ===== AI providers');
+  const saved = sum.indexOf("setMeta('sumCount',sumCount)");
+  const day = sum.indexOf('nvRecallDay(');
+  assert.ok(saved >= 0 && day > saved, 'the day row is written before the summary is saved');
+  const fn = grab('function nvRecallDay(', 'function nvRecallStats(');
+  assert.ok(fn.includes('catch(e){return false;}'), 'a bridge failure would escape into summarising');
+  assert.ok(fn.includes("toLocaleDateString('en-CA'"), 'the day key is not a plain date');
+  assert.ok(fn.includes('Africa/Cairo'), 'the day key is not his own day');
+  assert.ok(fn.includes("typeof b.day!=='function'"), 'an older bridge without day() would throw');
+});
+
+test('the day table is added without touching the messages table', () => {
+  const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
+  assert.ok(store.includes('nova_local_brain.db", null, 2'), 'the database version did not move, so the table never appears');
+  const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
+  assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
+  assert.ok(!up.includes('DROP TABLE'), 'the upgrade drops a table');
+  assert.ok(!up.includes('messages'), 'the upgrade rewrites the messages table');
+  assert.ok(store.includes('fun putDay('), 'no write for a day');
+  assert.ok(store.includes('CONFLICT_REPLACE'), 'a second summary for the same day would fail instead of replacing');
+});

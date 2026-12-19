@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 1), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 2), MemoryStore {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -15,9 +15,17 @@ class SqliteMemoryStore(context: Context) :
                 "role TEXT NOT NULL, content TEXT NOT NULL, ts INTEGER NOT NULL, UNIQUE(conv, hash))"
         )
         db.execSQL("CREATE INDEX idx_messages_conv ON messages(conv, id)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
+        )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        /* 1 -> 2: يوميات. الجدول بيتضاف من غير أي لمس لجدول الرسايل. */
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
+        )
+    }
 
     override fun insert(convId: String, msgId: String?, hash: String, role: String, content: String, ts: Long): Boolean {
         val v = ContentValues()
@@ -54,6 +62,21 @@ class SqliteMemoryStore(context: Context) :
 
     override fun count(convId: String): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages WHERE conv=?", arrayOf(convId)).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    /** ملخص يوم واحد. الكتابة بتستبدل ملخص نفس اليوم، مش بتضيف سطر جديد. */
+    fun putDay(day: String, summary: String, updated: Long): Boolean {
+        val v = ContentValues()
+        v.put("day", day); v.put("summary", summary); v.put("updated", updated)
+        return writableDatabase.insertWithOnConflict("days", null, v, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    }
+
+    fun day(day: String): String =
+        readableDatabase.rawQuery("SELECT summary FROM days WHERE day=?", arrayOf(day)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else ""
+        }
+
+    fun daysCount(): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM days", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
     /** كل الرسائل في القاعدة، من أي محادثة: اللي بيتعرض في التشخيص. */
     fun countAll(): Int =

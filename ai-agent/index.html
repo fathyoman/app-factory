@@ -664,6 +664,13 @@ function nvRecallAdd(cid,role,text,ts){
   var b=nvRecallBridge();if(!b){return false;}
   try{b.add(String(cid||'c0'),String(role||'user'),String(text||''),Number(ts||Date.now()));return true;}catch(e){return false;}
 }
+/* ملخص اليوم: بيتكتب بعد الملخص المتدرّج بنفس النص، وملخص نفس اليوم بيستبدل نفسه. */
+function nvRecallDay(text){
+  var b=nvRecallBridge();if(!b||typeof b.day!=='function'){return false;}
+  var key='';try{key=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}catch(e){key='';}
+  if(!key){return false;}
+  try{b.day(key,String(text||'').slice(0,4000));return true;}catch(e){return false;}
+}
 function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
 /* مرة واحدة، بدفعات 200. الصفوف المكررة بتتجاهل بالمفتاح، فالقطع في النص مابيضرّش: بيكمل من الأول. */
 async function nvRecallMigrate(){
@@ -3515,7 +3522,7 @@ async function maybeSummarize(){
       var j2=await r2.json();
       t=(j2.choices&&j2.choices[0]&&j2.choices[0].message&&j2.choices[0].message.content)||'';
     }
-    if(t){summary=t;sumCount+=30;await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);}
+    if(t){summary=t;sumCount+=30;await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);nvRecallDay(summary);}
   }catch(e){}
 }
 
@@ -9110,7 +9117,8 @@ async function dgSelfTest(){
     var mig=localStorage.getItem('aiSqliteMig')||'0';
     if(n<0){return {ok:false,why:'قاعدة البحث ماتقريتش: '+((st&&st.last)||'سبب غير معروف')};}
     if(n===0&&mig!=='1'){return {ok:false,cannot:true,needs:'migrate',why:'الترحيل مامشيش لآخره: قاعدة البحث فاضية. المحادثة نفسها في IndexedDB وزي ما هي.'};}
-    return {ok:n>0,q:n+' رسالة في قاعدة البحث · اكتب ' +((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
+    var dc=-1;try{dc=Number(b.daysCount());}catch(e){}
+    return {ok:n>0,q:n+' رسالة في قاعدة البحث · '+(dc>=0?(dc+' يوم ملخّص · '):'')+'اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */

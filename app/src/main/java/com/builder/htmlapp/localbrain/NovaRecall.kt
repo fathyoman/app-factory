@@ -79,6 +79,21 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
 
     @JavascriptInterface fun count(): Int = try { store.countAll() } catch (t: Throwable) { -1 }
 
+    /** ملخص اليوم. بيتكتب بعد الملخص المتدرّج، وملخص نفس اليوم بيستبدل نفسه. */
+    @JavascriptInterface fun day(day: String, summary: String): Boolean {
+        if (!trusted.ok()) { return false }
+        if (day.isEmpty() || summary.isEmpty()) { return false }
+        return try {
+            store.putDay(day, summary, System.currentTimeMillis())
+        } catch (t: Throwable) {
+            failed++
+            lastError = (t.message ?: t.javaClass.simpleName).take(160)
+            false
+        }
+    }
+
+    @JavascriptInterface fun daysCount(): Int = try { store.daysCount() } catch (t: Throwable) { -1 }
+
     /** What the page shows in the diagnostic: how many writes landed, and why the rest did not. */
     @JavascriptInterface fun stats(): String =
         "{\"written\":" + written + ",\"failed\":" + failed + ",\"last\":\"" +
