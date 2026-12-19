@@ -591,7 +591,30 @@ public final class NovaSpeech implements SpeechChain.Host {
         if (requestId <= 0) { log("tts_stale", -1, -1, "id=" + id); return; }
         if (requestId != sysRequest) { log("tts_stale", requestId, -1, "id=" + id + " active=" + sysRequest); return; }
         if (!ok && why.length() > 0) { ttsErr = why; }
-        sysFinish(requestId, ok, why.length() == 0 ? "done" : why);
+        if (!ok) { sysFinish(requestId, false, why.length() == 0 ? "done" : why); return; }
+        /* The engine's onDone says it finished handing text to the mixer, not that the last word has
+           left the speaker: on this phone the tail plays after the callback, and Live used to open the
+           mic on top of it. The request is finished only once the engine says it is no longer
+           speaking, with a cap so an engine that never answers cannot hold the turn open. */
+        waitForTail(requestId, why, System.currentTimeMillis());
+    }
+
+    /** How often the engine is asked whether it is still speaking, and for how long at most. */
+    private static final long TAIL_POLL_MS = 80;
+    private static final long TAIL_MAX_MS = 2500;
+
+    private void waitForTail(int requestId, String why, long started) {
+        boolean speaking = false;
+        try { speaking = tts != null && tts.isSpeaking(); } catch (Throwable ignored) { }
+        long waited = System.currentTimeMillis() - started;
+        if (speaking && waited < TAIL_MAX_MS) {
+            ui.postDelayed(new Runnable() {
+                public void run() { waitForTail(requestId, why, started); }
+            }, TAIL_POLL_MS);
+            return;
+        }
+        if (waited > 0) { log("tts_tail", requestId, (int) Math.min(waited, Integer.MAX_VALUE), "still_speaking=" + speaking); }
+        sysFinish(requestId, true, why.length() == 0 ? "done" : why);
     }
 
     private static int parseUtterance(String id) {
