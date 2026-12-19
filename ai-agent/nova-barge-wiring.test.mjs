@@ -39,6 +39,13 @@ check(/NovaBarge\.classify\(/.test(handle || ''), 'بتستخدم المصنّف
 check(/NovaBarge\.effect\(/.test(handle || ''), 'بتستخدم أثر الكلمة من الموديول');
 check(/nvBargeStopVoice\(\)/.test(handle || ''), 'بتوقف الصوت');
 check(/stopSpeech/.test(fn(page, 'nvBargeStopVoice') || ''), 'وقف الصوت بينده stopSpeech');
+/* النسخة المختصرة كانت بتستبدل الدالة الكاملة وتمنع وقف Voice/الصوت المحلي */
+check(!/window\.stopSpeech=function\(\)\{sqReset\(\);if\(window\.Android&&Android\.stopSpeaking\)\{Android\.stopSpeaking\(\);\}\};/.test(page),
+  'مفيش نسخة مختصرة من stopSpeech بتستبدل الكاملة');
+const fullStop = fn(page, 'stopSpeech') || '';
+check(/Voice\.stop\('user'\)/.test(fullStop), 'stopSpeech الكاملة بتوقف طبقة Voice');
+check(/NB\.srcs/.test(fullStop), 'وبتوقف بافر الصوت المحلي');
+check(/Android\.stopSpeaking/.test(fullStop), 'وبتوقف صوت الموبايل');
 check(!/endLive\(/.test(handle || ''), 'مفيش قفل للشات في مسار المقاطعة');
 check(!/liveSend\(/.test(handle || ''), 'كلمة المقاطعة مابتتبعتش كرسالة');
 check(/nvBargeSpeaking\(\)/.test(handle || ''), 'بتحكم الأول إنها بتتكلم فعلًا');

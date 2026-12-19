@@ -4583,7 +4583,9 @@ function toggleNatural(){
   if(!naturalOn&&window.Android&&Android.stopSpeaking){stopSpeech();}
 }
 var speakWatch=null,nbSkip=false;
-window.stopSpeech=function(){sqReset();if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}};
+/* هنا كان في نسخة مختصرة من stopSpeech بتستبدل الدالة الكاملة: بتعمل sqReset وAndroid.stopSpeaking
+   وبس، من غير Voice.stop ولا وقف بافر الصوت المحلي. يعني «استنى» كانت بتسكت الموبايل وتسيب
+   الصوت اللي جاي من طبقة Voice/الصوت المحلي شغال. النسخة الكاملة تحت بتعمل كل حاجة. */
 /* The phone's own voice reports completion through the app's speakDone(), which calls
    __onSpeakDone(). Until that arrives the voice layer must still say "speaking", or the end of the
    text stream is mistaken for the end of the sound and the last sentence is cut. */
