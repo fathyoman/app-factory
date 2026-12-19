@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
 <script src="nova-speakup.js"></script>
 <script src="nova-day.js"></script>
@@ -4592,6 +4593,15 @@ async function send(source){
         if(_sk&&_sk.id&&_sk.block&&enabledPacks[_sk.id]){skillBlock=String(_sk.block);}
       }
     }catch(e){skillBlock='';}
+    /* لو فهرس الموبايل ما اختارش مهارة، الاختيار بيتعمل هنا على مهارات فتحي هو: نفس قاعدة «واحدة
+       أو ولا حاجة»، بدل ما الدور يمشي بلا مهارة على بناء مفيهوش الجسر. */
+    try{
+      if(!skillBlock&&window.NovaSkills){
+        var _mine=(typeof CSK!=='undefined'?CSK:[]).filter(function(sk){return sk&&sk.id&&enabledPacks[sk.id];});
+        var _picked=NovaSkills.pick(text,_mine,{max:1});
+        if(_picked.length){skillBlock=String(_picked[0].text||'');try{nvLog('skill','picked in page: '+_picked[0].id);}catch(e){}}
+      }
+    }catch(e){}
     var _nvShareSavedMemory=false;
     nvSendCarriesMemory=false;
     try{_nvShareSavedMemory=!!(window.NovaMemoryConsent&&NovaMemoryConsent.allowsPromptMemory(OFF.on,localStorage.getItem('novaCloudMemoryConsent')==='1'));}catch(e){}
