@@ -55,5 +55,11 @@ check(!!doneBody, '__onAgentDone موجودة');
   check(msgs2.some((m) => /خلصت من غير رد/.test(m)), 'ومن غير خطأ ولا نص، الرسالة القديمة زي ما هي');
 }
 
+/* ---- الموافقة على المهمة بتقول شرط القائمة المسموحة قبل ما يبدأ ---- */
+const taskIdx = page.indexOf('async function runPhoneTask');
+const taskSrc = taskIdx < 0 ? '' : page.slice(taskIdx, taskIdx + 1200);
+check(/تحكم نوفا/.test(taskSrc) && /مسموح/.test(taskSrc), 'نص الموافقة بيقول شرط التطبيق المسموح');
+check(/الفلوس والباسوردات ممنوعة/.test(taskSrc), 'ولسه بيقول ممنوع الفلوس والباسوردات');
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');

@@ -3642,7 +3642,7 @@ async function runPhoneTask(a){
   AG.on=true;
   /* الموافقة هنا مش في الشات بس: المهمة بتدوس وتكتب في تطبيقات تانية، ومفيش رجوع ليها. */
   var ok=false;
-  try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.','ابدأ');}catch(e){ok=false;}
+  try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.\nلو التطبيق اللي هتشتغل عليه مش مسموح في «تحكم نوفا»، المهمة هتوقف عند أول خطوة جواه.','ابدأ');}catch(e){ok=false;}
   if(!ok){AG.on=false;return 'اتلغت.';}
   agentCfgPush();
   try{Android.agentRun(goal);}catch(e){AG.on=false;return 'مش عرفت أبدأ: '+((e&&e.message)||e);}
