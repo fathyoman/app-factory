@@ -146,6 +146,9 @@ object BrainPins {
         return ALL.firstOrNull { it.tier == t }
     }
 
+    /** The download target is the owner's explicit choice, even when a smaller installed tier is running. */
+    fun downloadTarget(override: String?, automatic: GgufPin): GgufPin = byTier(override) ?: automatic
+
     /**
      * The pin this phone gets on auto: the strongest tier whose free-RAM need is met right now.
      * When nothing fits, the light tier is still offered, because the RAM reading is a snapshot and
