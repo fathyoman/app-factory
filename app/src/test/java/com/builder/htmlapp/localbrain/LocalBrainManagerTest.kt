@@ -8,12 +8,21 @@ import org.junit.rules.TemporaryFolder
 class LocalBrainManagerTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun mgr(engine: () -> LlmEngine, free: Long = 5_000_000_000L, model: java.io.File? = null, count: IntArray? = null) =
+    private fun mgr(
+        engine: () -> LlmEngine,
+        free: Long = 5_000_000_000L,
+        model: java.io.File? = null,
+        count: IntArray? = null,
+        /* A slot per manager by default: the process-wide one would let one test's loaded model
+           refuse the next test's. */
+        slot: HeavyModelSlot = HeavyModelSlot()
+    ) =
         LocalBrainManager(
             engineFactory = { count?.set(0, count[0] + 1); engine() },
             modelFile = { model ?: TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
-            freeSpaceBytes = { free }
+            freeSpaceBytes = { free },
+            slot = slot
         )
 
     @Test fun constructingDoesNotLoadTheModel() {
@@ -92,5 +101,51 @@ class LocalBrainManagerTest {
         assertTrue(m.generate(null, "x") is GenResult.Failed)
         assertEquals(BrainState.READY, m.state)
         assertNotNull(m.lastError)
+    }
+
+    /* ---- موديل تقيل واحد بس في نفس الوقت (بند الأمان 8) ---- */
+
+    @Test fun aSecondHeavyModelIsRefusedWhileTheFirstIsLoaded() {
+        /* The second load is the one that runs the phone out of memory, so it is refused with a
+           sentence instead of being attempted. */
+        val shared = HeavyModelSlot()
+        val first = mgr({ FakeEngine() }, slot = shared)
+        assertTrue(first.generate(null, "hi") is GenResult.Ok)
+        val second = LocalBrainManager(
+            engineFactory = { FakeEngine() },
+            modelFile = { TestModel.valid(tmp.root, "second.litertlm") },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { 5_000_000_000L },
+            slot = shared,
+            slotName = "موديل الأوامر المحلي"
+        )
+        val r = second.load() as LoadResult.Failed
+        assertEquals(FailureKind.BUSY, r.kind)
+        assertTrue("the reason must name what is loaded: " + r.reason, r.reason.contains("دماغ نوفا"))
+        assertTrue("the reason must say the second model was not started: " + r.reason,
+            r.reason.contains("موديل تقيل شغال"))
+        assertEquals(BrainState.NOT_LOADED, second.state)
+        assertEquals(0, second.failureCount)
+        /* Once the first model is unloaded the slot is free again. */
+        first.unload()
+        assertTrue(second.load() is LoadResult.Ok)
+    }
+
+    @Test fun aFailedLoadDoesNotKeepTheSlot() {
+        /* One bad file must not refuse every heavy model for the rest of the session. */
+        val shared = HeavyModelSlot()
+        val bad = mgr({ FakeEngine(failLoad = RuntimeException("boom")) }, slot = shared)
+        assertTrue(bad.load() is LoadResult.Failed)
+        assertFalse("a failed load holds no model", shared.isHeld())
+    }
+
+    @Test fun theSameManagerCanLoadAgainAfterUnload() {
+        val shared = HeavyModelSlot()
+        val m = mgr({ FakeEngine() }, slot = shared)
+        assertTrue(m.generate(null, "one") is GenResult.Ok)
+        m.unload()
+        assertFalse(shared.isHeld())
+        assertTrue(m.generate(null, "two") is GenResult.Ok)
+        assertTrue(shared.isHeld())
     }
 }

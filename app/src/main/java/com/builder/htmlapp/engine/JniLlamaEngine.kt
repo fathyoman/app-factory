@@ -1,6 +1,7 @@
 package com.builder.htmlapp.engine
 
 import android.util.Log
+import com.builder.htmlapp.localbrain.HeavyModelSlot
 import java.io.File
 
 /** CPU-only llama.cpp (MIT) adapter. Verify model bytes before creating a native engine. */
@@ -27,6 +28,29 @@ class JniLlamaEngine internal constructor(
         verifyModel: (File) -> Boolean = { LlamaModel.verify(it) }
     ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel)
 
+    companion object {
+        /** This engine's claim on the heavy-model slot, and the name the refusal message uses. */
+        private const val SLOT_OWNER = "llama-jni"
+        private const val SLOT_LABEL = "موديل الأوامر المحلي"
+
+        /**
+         * One engine per model file for the whole process.
+         *
+         * The agent screen built a new engine for every run and never closed the old one, so a second
+         * run loaded a second copy of the same 1.1 GB file. Now a run reuses the model that is already
+         * in memory, which is also what makes the one-heavy-model rule livable: the common case does
+         * not hit it at all. Calls are serialised by [generate]'s @Synchronized.
+         */
+        private val shared = java.util.concurrent.ConcurrentHashMap<String, JniLlamaEngine>()
+
+        /** The process-wide engine for [modelFile]. @JvmStatic so the Java call sites can use it. */
+        @JvmStatic
+        fun forModel(modelFile: File, nCtx: Int = 2048, threads: Int = 4): JniLlamaEngine =
+            shared.computeIfAbsent(modelFile.absolutePath + "|" + nCtx + "|" + threads) {
+                JniLlamaEngine(modelFile, nCtx, threads)
+            }
+    }
+
     internal interface NativeBridge {
         fun available(): Boolean
         fun init(path: String, nCtx: Int, threads: Int): Long
@@ -44,14 +68,29 @@ class JniLlamaEngine internal constructor(
     private var handle = 0L
     override fun isAvailable(): Boolean = modelFile.isFile && native.available()
 
+    /**
+     * Opens the native model once, through the one-heavy-model-at-a-time slot. Two models at once do
+     * not fit on a phone, so a refusal here is a sentence the router can act on (it falls back to
+     * Ollama or Gemini) instead of an out-of-memory crash.
+     */
+    private fun openIfNeeded() {
+        if (handle != 0L) return
+        check(verifyModel(modelFile)) { "llama model verification failed" }
+        check(HeavyModelSlot.process.tryReserve(SLOT_OWNER, SLOT_LABEL)) {
+            HeavyModelSlot.busyMessage(HeavyModelSlot.process.holderLabel() ?: "موديل تاني")
+        }
+        handle = native.init(modelFile.absolutePath, nCtx, threads)
+        if (handle == 0L) {
+            /* Nothing was loaded, so the slot goes back before the failure is reported. */
+            HeavyModelSlot.process.release(SLOT_OWNER)
+            error("llama model load failed")
+        }
+    }
+
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int): String {
         check(isAvailable()) { "llama not available" }
-        if (handle == 0L) {
-            check(verifyModel(modelFile)) { "llama model verification failed" }
-            handle = native.init(modelFile.absolutePath, nCtx, threads)
-            check(handle != 0L) { "llama model load failed" }
-        }
+        openIfNeeded()
         val bytes = native.generate(handle, prompt, maxTokens)
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
@@ -68,11 +107,7 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int, sampling: SamplingParams): String {
         check(isAvailable()) { "llama not available" }
-        if (handle == 0L) {
-            check(verifyModel(modelFile)) { "llama model verification failed" }
-            handle = native.init(modelFile.absolutePath, nCtx, threads)
-            check(handle != 0L) { "llama model load failed" }
-        }
+        openIfNeeded()
         val bytes = native.generate(handle, prompt, maxTokens, sampling)
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
@@ -89,6 +124,7 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     override fun close() {
         if (handle != 0L) { native.free(handle); handle = 0L }
+        HeavyModelSlot.process.release(SLOT_OWNER)
     }
 
     /** How many prompt tokens the native side dropped on the last call. Zero when it kept them all. */

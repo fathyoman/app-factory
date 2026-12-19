@@ -34,7 +34,15 @@ class LocalBrainManager(
     private val maxTokens: Int? = DEFAULT_MAX_TOKENS,
     private val generateTimeoutMs: Long = 120_000L,
     /** Which file format this manager accepts. Default is the LiteRT-LM header; the GGUF brain passes [GgufCheck]. */
-    private val check: (File) -> ModelFileCheck.Result = { ModelFileCheck.check(it) }
+    private val check: (File) -> ModelFileCheck.Result = { ModelFileCheck.check(it) },
+    /**
+     * The one-heavy-model-at-a-time slot this manager reserves from. Default is the process-wide
+     * one: a second heavy model on the same phone is an out-of-memory crash, not a slow answer.
+     * Tests pass their own so one test's loaded model cannot refuse the next test's.
+     */
+    private val slot: HeavyModelSlot = HeavyModelSlot.process,
+    /** What this manager is called in the refusal message. */
+    private val slotName: String = "دماغ نوفا"
 ) {
     companion object {
         private val ids = java.util.concurrent.atomic.AtomicInteger(0)
@@ -50,6 +58,9 @@ class LocalBrainManager(
      * and a failure logged without this number could not be tied to the engine that produced it.
      */
     val id: Int = nextId()
+
+    /** This manager's own claim on [slot]: the same manager may re-reserve, a different one may not. */
+    private val slotKey: String = slotName + "#" + id
 
     private val lock = Any()
     @Volatile private var engine: LlmEngine? = null
@@ -71,6 +82,15 @@ class LocalBrainManager(
         synchronized(lock) {
             if (state == BrainState.READY && engine != null) return LoadResult.AlreadyLoaded()
             if (generating) return LoadResult.Failed("busy", FailureKind.BUSY)
+            /* Before anything expensive: the second heavy model is what turns a slow phone into an
+               OOM. The state stays NOT_LOADED (this manager never started), and the reason is a
+               sentence the screen can show. */
+            if (!slot.tryReserve(slotKey, slotName)) {
+                val msg = HeavyModelSlot.busyMessage(slot.holderLabel() ?: "موديل تاني")
+                lastError = msg
+                log.add("REFUSED [BUSY] $msg")
+                return LoadResult.Failed(msg, FailureKind.BUSY)
+            }
             state = BrainState.LOADING
             lastError = null
             val file = modelFile()
@@ -160,11 +180,16 @@ class LocalBrainManager(
             closeQuietly(engine)
             engine = null
             state = BrainState.NOT_LOADED
+            /* The model is out of memory, so the next heavy model may load. */
+            slot.release(slotKey)
             log.add("unloaded")
         }
     }
 
     private fun fail(reason: String, kind: FailureKind): LoadResult.Failed {
+        /* A failed load holds no model, so it must not keep the slot: otherwise one bad file would
+           refuse every heavy model for the rest of the session. */
+        slot.release(slotKey)
         failureCount++
         lastError = reason
         state = BrainState.ERROR

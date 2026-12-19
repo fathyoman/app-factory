@@ -58,7 +58,7 @@ class LocalMemoryTest {
     }
 
     @Test fun promptContainsHistory() {
-        val chat = LocalChat(LocalBrainManager({ FakeEngine() }, { java.io.File("x") }, { null }, { 0 }), mem(), "c")
+        val chat = LocalChat(LocalBrainManager({ FakeEngine() }, { java.io.File("x") }, { null }, { 0 }, slot = HeavyModelSlot()), mem(), "c")
         val p = chat.buildPrompt(listOf(StoredMessage("user", "hi", 0), StoredMessage("assistant", "yo", 0)), "next")
         assertTrue(p.contains("User: hi")); assertTrue(p.contains("Assistant: yo")); assertTrue(p.endsWith("next"))
     }

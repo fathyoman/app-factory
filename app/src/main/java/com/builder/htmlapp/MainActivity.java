@@ -1294,7 +1294,7 @@ public class MainActivity extends Activity {
                 final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(getFilesDir());
                 final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
                         new com.builder.htmlapp.engine.GuardedLlamaEngine(
-                                new com.builder.htmlapp.engine.JniLlamaEngine(llamaFile, 2048, 4),
+                                com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
                                 llamaFile, com.builder.htmlapp.engine.LlamaModel.SIZE_BYTES, com.builder.htmlapp.engine.LlamaModel.SHA256),
                         256);
                 final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(

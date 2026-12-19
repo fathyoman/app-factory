@@ -85,6 +85,7 @@ class BrainStatsTest {
             modelFile = { TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
             freeSpaceBytes = { 5_000_000_000L },
+            slot = HeavyModelSlot(),
             /* A clock that moves 250 ms per read: the generation window is a known number of ticks. */
             clock = { now += 250; now }
         )
@@ -112,7 +113,8 @@ class BrainStatsTest {
             engineFactory = { e },
             modelFile = { TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
-            freeSpaceBytes = { 5_000_000_000L }
+            freeSpaceBytes = { 5_000_000_000L },
+            slot = HeavyModelSlot()
         )
         val mt = (m.generate(null, "hi") as GenResult.Ok).metrics
         assertNull(mt.tokens)
@@ -130,7 +132,8 @@ class BrainStatsTest {
             engineFactory = { e },
             modelFile = { TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
-            freeSpaceBytes = { 5_000_000_000L }
+            freeSpaceBytes = { 5_000_000_000L },
+            slot = HeavyModelSlot()
         )
         val prompt = "س".repeat(4321)
         val r = m.generate(null, prompt)
@@ -144,7 +147,8 @@ class BrainStatsTest {
             engineFactory = { FakeEngine() },
             modelFile = { TestModel.valid(tmp.root, "second.litertlm") },
             cacheDir = { tmp.root },
-            freeSpaceBytes = { 5_000_000_000L }
+            freeSpaceBytes = { 5_000_000_000L },
+            slot = HeavyModelSlot()
         ).id)
     }
 }

@@ -1,0 +1,78 @@
+/* بند أمان 8: موديلين تقيلين مع بعض ممنوعين.
+ * الفكرة: الموديلين (دماغ نوفا GGUF وموديل الأوامر على llama.cpp) كل واحد فيهم حوالي جيجا في الذاكرة،
+ * وتليفون بيحمل الاتنين مش بيبقى أبطأ — بيخلص ذاكرة. البوابة في مكان واحد (HeavyModelSlot) والاتنين
+ * لازم يمروا عليها، والرفض بيطلع جملة الشاشة تقدر تعرضها بدل ما التطبيق يقع.
+ * اللي مابيتأكدش منه هنا: إن الذاكرة فعلاً بتوفر على تليفون حقيقي — ده محتاج جهاز.
+ * التشغيل: node ai-agent/nova-heavy-model.test.mjs */
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, '..');
+const read = (p) => readFileSync(join(repo, p), 'utf8');
+
+let failures = 0;
+const ok = (m) => console.log('PASS: ' + m);
+const bad = (m) => { failures++; console.log('FAIL: ' + m); };
+const check = (cond, m) => (cond ? ok(m) : bad(m));
+
+const slot = read('app/src/main/java/com/builder/htmlapp/localbrain/HeavyModelSlot.kt');
+const mgr = read('app/src/main/java/com/builder/htmlapp/localbrain/LocalBrainManager.kt');
+const jni = read('app/src/main/java/com/builder/htmlapp/engine/JniLlamaEngine.kt');
+const gguf = read('app/src/main/java/com/builder/htmlapp/localbrain/GgufBrain.kt');
+const probes = read('app/src/main/java/com/builder/htmlapp/localbrain/AndroidProbes.kt');
+
+/* ---- البوابة نفسها ---- */
+check(/class HeavyModelSlot/.test(slot), 'HeavyModelSlot موجودة');
+check(/fun tryReserve\(/.test(slot), 'tryReserve موجودة');
+check(/fun release\(/.test(slot), 'release موجودة');
+check(/val process = HeavyModelSlot\(\)/.test(slot), 'في نسخة واحدة للعملية كلها (process)');
+check(/fun busyMessage\(/.test(slot), 'busyMessage موجودة');
+check(slot.includes('موديل تقيل شغال'), 'رسالة الرفض بتقول إن فيه موديل شغال');
+check(slot.includes('اقفل اللي شغال الأول'), 'رسالة الرفض بتقول له يعمل إيه');
+
+/* ---- مدير الدماغ: الحجز قبل أي تحميل، والفك عند الفشل وعند الإغلاق ---- */
+const loadIdx = mgr.indexOf('fun load(): LoadResult');
+const loadBody = loadIdx < 0 ? '' : mgr.slice(loadIdx, mgr.indexOf('fun generate(', loadIdx));
+check(loadBody.length > 0, 'load() موجودة');
+check(/slot\.tryReserve\(slotKey, slotName\)/.test(loadBody), 'load() بتحجز المكان');
+check(/FailureKind\.BUSY/.test(loadBody), 'الرفض بيرجع FailureKind.BUSY');
+check(loadBody.indexOf('tryReserve') < loadBody.indexOf('engineFactory'),
+  'الحجز بيحصل قبل ما المحرك يتحمل (مش بعده)');
+check(/private fun fail\([\s\S]{0,400}?slot\.release\(slotKey\)/.test(mgr), 'التحميل الفاشل بيفك المكان');
+check(/fun unload\(\)[\s\S]{0,300}?slot\.release\(slotKey\)/.test(mgr), 'الإغلاق بيفك المكان');
+check(/private val slot: HeavyModelSlot = HeavyModelSlot\.process/.test(mgr),
+  'الافتراضي هو مكان العملية كله، مش مكان خاص بكل مدير');
+
+/* ---- موديل الأوامر (llama.cpp): نفس البوابة ---- */
+check(/import com\.builder\.htmlapp\.localbrain\.HeavyModelSlot/.test(jni), 'محرك llama بيستورد البوابة');
+check(/HeavyModelSlot\.process\.tryReserve\(SLOT_OWNER, SLOT_LABEL\)/.test(jni), 'محرك llama بيحجز المكان');
+check(/check\(HeavyModelSlot\.process\.tryReserve/.test(jni),
+  'الرفض بيرمي رسالة الشاشة، مش OOM');
+check(/private fun openIfNeeded\(\)/.test(jni), 'الفتح في مكان واحد للاتنين (greedy و sampling)');
+const opens = (jni.match(/native\.init\(/g) || []).length;
+check(opens === 1, 'مفيش فتح تاني للموديل بره openIfNeeded: ' + opens);
+check(/fun close\(\)[\s\S]{0,200}?HeavyModelSlot\.process\.release\(SLOT_OWNER\)/.test(jni),
+  'close() بيفك المكان');
+check(/handle == 0L\)[\s\S]{0,300}?release\(SLOT_OWNER\)[\s\S]{0,80}?llama model load failed/.test(jni),
+  'لو الفتح فشل المكان بيترجع قبل الرسالة');
+
+/* ---- محرك واحد لكل ملف موديل: المهمة التانية بتستخدم اللي في الذاكرة، مش بتحمل نسخة تانية ---- */
+check(/fun forModel\(/.test(jni), 'في محرك مشترك لكل ملف موديل (forModel)');
+check(/computeIfAbsent/.test(jni), 'المحرك المشترك بيتخزن ويتعاد استخدامه');
+const mainJava = read('app/src/main/java/com/builder/htmlapp/MainActivity.java');
+const cmdsJava = read('app/src/main/java/com/builder/htmlapp/NovaCommands.java');
+check(/JniLlamaEngine\.forModel\(/.test(mainJava), 'مسار المهمة في MainActivity بياخد المحرك المشترك');
+check(/JniLlamaEngine\.forModel\(/.test(cmdsJava), 'مسار الأوامر في NovaCommands بياخد المحرك المشترك');
+check(!/new com\.builder\.htmlapp\.engine\.JniLlamaEngine\(/.test(mainJava + cmdsJava),
+  'مفيش محرك جديد بيتعمل لكل مهمة (ده كان بيحمل جيجا زيادة كل مرة)');
+
+/* ---- الاتنين في الإنتاج بيمروا على البوابة (مش بيستخدموا مكان خاص) ---- */
+const ggufNew = gguf.slice(gguf.indexOf('LocalBrainManager('), gguf.indexOf('manager = fresh'));
+check(ggufNew.length > 0 && !/slot\s*=/.test(ggufNew), 'دماغ GGUF بياخد مكان العملية الافتراضي');
+const litertNew = probes.slice(probes.indexOf('LocalBrainManager('));
+check(litertNew.length > 0 && !/slot\s*=/.test(litertNew), 'دماغ LiteRT بياخد مكان العملية الافتراضي');
+
+console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
+process.exit(failures ? 1 : 0);
