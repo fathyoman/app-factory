@@ -30,6 +30,10 @@ if [ "$CONTENT_DIR" = "ai-agent" ] && [ -f ota/nova-shell.html ]; then
   mv "$WWW/index.html" "$WWW/app.html"
   sed "s/__NOVA_VC__/$VC/" ota/nova-shell.html > "$WWW/index.html"
   echo "shell: app.html + ota/nova-shell.html -> index.html (vc=$VC)"
+  # The page carries the version it was built with, so the shell can tell a stored page from
+  # the one this APK ships. A stored page without the stamp cannot prove it is current.
+  printf '<!--NOVA-BUILD vc=%s-->\n' "$VC" | cat - "$WWW/app.html" > "$WWW/app.html.stamp"
+  mv "$WWW/app.html.stamp" "$WWW/app.html"
 else
   echo "warning: no shell for $CONTENT_DIR; the page ships as index.html" >&2
 fi

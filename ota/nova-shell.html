@@ -26,6 +26,10 @@ try{
  LS.setItem('nvOtaTry',String(tries+1));
  getHtml(function(html){
   if(!html||html.length<50000||html.indexOf('</html>')<0){drop('missing');app();return;}
+  /* A stored page is only as good as the build it came from: one from before this stamp, or
+     from an older native build, would show an old screen on a new app. Use the APK's own page. */
+  var bm=String(html).match(/<!--NOVA-BUILD vc=(\d+)-->/);
+  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<VC){drop('oldpage');app();return;}
   window.__nvVC=VC;window.__nvOtaRun=1;
   document.open();document.write(html);document.close();
   setTimeout(function(){if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');}catch(e){}}else{drop('noboot');app();}},7000);

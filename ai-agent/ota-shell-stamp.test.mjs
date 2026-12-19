@@ -1,0 +1,39 @@
+// A stored page must prove which build it came from before it replaces the app's own page.
+//
+// The shell prefers a stored web bundle, and an old bundle shows an old settings screen on a
+// brand-new app with nothing on screen to say so. Every page is stamped with the native build it
+// was made from, and a page without a stamp - or one from an older build - is dropped.
+//
+// Run: node --test ai-agent/ota-shell-stamp.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const shell = fs.readFileSync(new URL('../ota/nova-shell.html', import.meta.url), 'utf8');
+const prep = fs.readFileSync(new URL('../scripts/prepare-www.sh', import.meta.url), 'utf8');
+const web = fs.readFileSync(new URL('../.github/workflows/build-nova-web.yml', import.meta.url), 'utf8');
+
+test('the shell refuses a stored page that cannot say which build it is', () => {
+  assert.ok(shell.includes('NOVA-BUILD vc='), 'the shell never looks for the stamp');
+  assert.ok(shell.includes("drop('oldpage')"), 'an old stored page is not dropped');
+  assert.ok(shell.includes('Number(bm[1])<VC'), 'the stamp is not compared with the installed app');
+  assert.ok(shell.includes('!bm||'), 'a page with no stamp is trusted');
+});
+
+test('the check runs before the stored page is written into the document', () => {
+  const checkAt = shell.indexOf("drop('oldpage')");
+  const writeAt = shell.indexOf('document.write(html)');
+  assert.ok(checkAt > 0 && writeAt > checkAt, 'the stored page is written before it is checked');
+});
+
+test('the shipped page is stamped with the version the APK carries', () => {
+  assert.ok(prep.includes("<!--NOVA-BUILD vc=%s-->"), 'prepare-www.sh does not stamp app.html');
+  assert.ok(prep.includes('"$VC"'), 'the stamp is not the build version');
+  const stampAt = prep.indexOf('NOVA-BUILD vc=%s');
+  const mvAt = prep.indexOf('mv "$WWW/index.html" "$WWW/app.html"');
+  assert.ok(stampAt > mvAt, 'the stamp is written before the page is renamed');
+});
+
+test('a web bundle is stamped with the native build it came from', () => {
+  assert.ok(web.includes("'<!--NOVA-BUILD vc=%d-->\\n' % base"), 'the bundle is not stamped with its base');
+});
