@@ -64,13 +64,33 @@
     return true;
   }
 
+  /* One execution, two answers. toolOnce() says who won the race; runOnce() is what the other
+     caller waits on, so both models of a Group turn see the same tool result instead of the second
+     one running the tool again or getting nothing. Keyed like toolOnce, kept for the request, and a
+     failure clears the slot so a retry can happen. */
+  var running = Object.create(null);
+  var runningCount = 0;
+
+  function runOnce(requestId, callKey, fn) {
+    var k = String(requestId || '') + '\u0001' + String(callKey || '');
+    if (running[k]) { return running[k]; }
+    var p;
+    try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
+    running[k] = p;
+    runningCount++;
+    if (runningCount > 500) { running = Object.create(null); runningCount = 0; running[k] = p; }
+    p.then(null, function () { if (running[k] === p) { delete running[k]; } });
+    return p;
+  }
+
   function forget(requestId) {
     var pre = String(requestId || '') + '\u0001';
     Object.keys(seen).forEach(function (k) { if (k.indexOf(pre) === 0) { delete seen[k]; } });
+    Object.keys(running).forEach(function (k) { if (k.indexOf(pre) === 0) { delete running[k]; } });
     return true;
   }
 
-  function reset() { seen = Object.create(null); seenCount = 0; return true; }
+  function reset() { seen = Object.create(null); seenCount = 0; running = Object.create(null); runningCount = 0; return true; }
 
   root.NovaModes = {
     modes: function () { return MODES.slice(); },
@@ -78,6 +98,7 @@
     plan: plan,
     choose: choose,
     toolOnce: toolOnce,
+    runOnce: runOnce,
     forget: forget,
     reset: reset,
     limits: function () { return { groupMax: GROUP_MAX, minAnswer: MIN_ANSWER }; }

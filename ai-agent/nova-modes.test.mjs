@@ -77,3 +77,65 @@ test('the same tool call runs once per request, however many models asked for it
   M.forget('t1');
   assert.equal(M.toolOnce('t1', 'send_sms:{"to":"x"}'), true);
 });
+
+test('one tool run serves both models of a group turn', async () => {
+  M.reset();
+  let runs = 0;
+  const fn = () => { runs++; return new Promise((r) => setTimeout(() => r('42'), 5)); };
+  const [a, b] = await Promise.all([
+    M.runOnce('req-1', 'weather:{}', fn),
+    M.runOnce('req-1', 'weather:{}', fn),
+  ]);
+  assert.equal(runs, 1, 'the tool ran twice');
+  assert.equal(a, '42');
+  assert.equal(b, '42');
+});
+
+test('a different call in the same turn is not shared', async () => {
+  M.reset();
+  const calls = [];
+  const fn = (v) => { calls.push(v); return Promise.resolve(v); };
+  assert.equal(await M.runOnce('req-2', 'a:{}', () => fn('a')), 'a');
+  assert.equal(await M.runOnce('req-2', 'b:{}', () => fn('b')), 'b');
+  assert.deepEqual(calls, ['a', 'b']);
+});
+
+test('a failed tool run does not poison the next attempt', async () => {
+  M.reset();
+  let n = 0;
+  const boom = () => { n++; return Promise.reject(new Error('offline')); };
+  await assert.rejects(() => M.runOnce('req-3', 'net:{}', boom), /offline/);
+  await assert.rejects(() => M.runOnce('req-3', 'net:{}', boom), /offline/);
+  assert.equal(n, 2, 'the failure was cached instead of retried');
+});
+
+test('forgetting a request drops its shared runs', async () => {
+  M.reset();
+  let n = 0;
+  const fn = () => { n++; return Promise.resolve(n); };
+  await M.runOnce('req-4', 'x:{}', fn);
+  M.forget('req-4');
+  assert.equal(await M.runOnce('req-4', 'x:{}', fn), 2);
+});
+
+// The modes are only real if the turn reads them. These pin the wiring in index.html, because the
+// failure they prevent is silent: a stored mode that nothing consults.
+const page = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+
+test('the turn asks the modes which providers it may call', () => {
+  assert.ok(/var nvModeNow=window\.nvMode\?nvMode\(\):'auto';/.test(page), 'the turn no longer reads the chosen mode');
+  assert.ok(/NovaModes\.plan\(nvModeNow,order\)/.test(page), 'the provider order no longer comes from the mode');
+});
+
+test('group asks two providers and picks one answer by the fixed rules', () => {
+  assert.ok(/NovaModes\.choose\(/.test(page), 'group no longer chooses between the answers');
+  assert.ok(/window\.__nvGroupTurn=!!\(window\.NovaModes&&nvModeNow==='group'/.test(page), 'the group turn is not marked');
+  assert.ok(/if\(window\.__nvGroupTurn\)\{window\.__nvSpeakStream=false;\}/.test(page), 'group would speak two answers at once');
+});
+
+test('a tool runs once per turn when two models ask for it', () => {
+  assert.ok(/function nvToolExec\(name,args,run\)\{/.test(page), 'the shared tool gate is gone');
+  assert.ok(/return NovaModes\.runOnce\(window\.__nvReqId,/.test(page), 'the gate no longer shares one run');
+  const uses = page.match(/await nvToolExec\(/g) || [];
+  assert.equal(uses.length, 2, 'both provider loops have to go through the gate');
+});

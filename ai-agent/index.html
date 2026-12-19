@@ -3450,6 +3450,12 @@ function nvCloudSendAllowed(carriesMemory){
   }catch(e){}
   return false;
 }
+/* في وضع Group نفس السؤال بيوصل لموديلين، فأي أداة لازم تتشغل مرة واحدة والاتنين يشوفوا نفس
+   النتيجة. أول واحد بيشغّلها والتاني بيستنى نفس الـpromise. في باقي الأوضاع مفيش مشاركة. */
+function nvToolExec(name,args,run){
+  if(!window.__nvGroupTurn||!window.NovaModes||!NovaModes.runOnce){return run();}
+  return NovaModes.runOnce(window.__nvReqId,String(name||'')+'\u0001'+JSON.stringify(args||{}),run);
+}
 async function readSSE2(r){
   var rd=r.body.getReader(),dec=new TextDecoder(),buf='',parts=[],got=false,fr='';
   /* The ordinary chat used to speak only after the whole reply had arrived, so the first sound came
@@ -3533,7 +3539,7 @@ async function chatGeminiInner(sys,msgs,key){
     if(!calls.length){return {ok:true,reply:reply};}
     var resps=[];
     async function runOne(fc0){var fc=fc0.functionCall;var lbl=(STEP_LABELS[fc.name]||function(){return '\u2699\ufe0f '+fc.name;})(fc.args||{});var st=addStep(lbl);var result,t1=Date.now();
-      try{result=await runTool(fc.name,fc.args||{});}catch(te){result='\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0623\u062f\u0627\u0629: '+te.message;nvLog('tool',fc.name+': '+te.message);}
+      try{result=await nvToolExec(fc.name,fc.args||{},function(){return runTool(fc.name,fc.args||{});});}catch(te){result='\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0623\u062f\u0627\u0629: '+te.message;nvLog('tool',fc.name+': '+te.message);}
       if(typeof result==='string'&&/^\u062e\u0637\u0623|\u0645\u0634 \u0645\u062a\u0627\u062d|\u0641\u0634\u0644/.test(result)){nvLog('tool',fc.name+': '+result.slice(0,80));}
       var dt=Date.now()-t1;if(dt>4000){nvLog('slow',fc.name+' '+dt+'ms');}
       st.textContent+=' \u2713';return {functionResponse:{name:fc.name,response:{result:typeof result==='string'?result:JSON.stringify(result)}}};}
@@ -3586,7 +3592,7 @@ async function chatOAI(p,sys,msgs,key){
       var lbl=(STEP_LABELS[tc.function.name]||function(){return '⚙️ '+tc.function.name;})(args);
       var st=addStep(lbl);
       var result;
-      try{result=await runTool(tc.function.name,args);}catch(te){result='خطأ في الأداة: '+te.message;}
+      try{result=await nvToolExec(tc.function.name,args,function(){return runTool(tc.function.name,args);});}catch(te){result='خطأ في الأداة: '+te.message;}
       st.textContent+=' ✓';
       convo.push({role:'tool',tool_call_id:tc.id,content:typeof result==='string'?result:JSON.stringify(result)});
       var _stopO=failCap(tc.function.name,typeof result==='string'?result:JSON.stringify(result));
@@ -4578,7 +4584,7 @@ async function send(source){
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
-    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
+    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
@@ -4690,12 +4696,15 @@ async function send(source){
        نصي، والصوت أو اللايف شغال، وعلى موبايل بيعرف يتكلم. الستريم بينادي الطابور بالشرط ده
        بس، فالتلخيص الخلفي ومسارات تانية مش بتتكلم. */
     window.__nvSpeakStream=!textOnly&&(voiceOn||liveOn)&&!!window.Android;
-    for(var pi=0;pi<order.length;pi++){
-      if(reply!==null){break;}
-      /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
-         ترتيب البدائل. */
-      if(!nvCloudSendAllowed(nvSendCarriesMemory)){lastErr='__nvConsent';break;}
-      var pv=order[pi];
+    /* الوضع اللي فتحي اختاره هو اللي بيحدد مين يتنده: Single المختار وبس، Auto المختار وبعده
+       الباقي، Group اتنين بيجاوبوا نفس السؤال. قبل كده الاختيار كان بيتخزن ومحدش بيقراه. */
+    var nvModeNow=window.nvMode?nvMode():'auto';
+    var nvPlan=(window.NovaModes?NovaModes.plan(nvModeNow,order):order)||order;
+    if(!nvPlan||!nvPlan.length){nvPlan=order;}
+    window.__nvGroupTurn=!!(window.NovaModes&&nvModeNow==='group'&&nvPlan.length>1&&!liveOn);
+    /* Group بيسمع في الآخر مرة واحدة: اتنين بيتكلموا في نفس الوقت مش رد. */
+    if(window.__nvGroupTurn){window.__nvSpeakStream=false;}
+    async function nvAskProvider(pv){
       currentProv=pv;
       var P=provCfg(pv);
       var msgs=baseMsgs.slice(-P.convMsgs).map(function(m){return {role:m.role,text:m.text};});
@@ -4710,11 +4719,28 @@ async function send(source){
         if(pv==='gemini'){res=await chatGemini(sys,msgs,gkey());}
         else{res=await chatOAI(pv,sys,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
       }
+      res.provider=pv;res.name=P.name;
+      return res;
+    }
+    if(window.__nvGroupTurn){
+      var nvAll=await Promise.all(nvPlan.map(function(pp){return nvAskProvider(pp).catch(function(e){return {ok:false,err:String((e&&e.message)||e),provider:pp,name:provCfg(pp).name};});}));
+      var nvPick=window.NovaModes.choose(nvAll.map(function(r){return {ok:!!r.ok,text:String(r.reply||''),provider:r.provider,name:r.name};}));
+      try{nvLog('group',nvPick.reason+' '+(nvPick.pick&&nvPick.pick.provider)+' / '+nvAll.map(function(r){return r.provider+':'+(r.ok?String(r.reply||'').length:'x');}).join(' '));}catch(e){}
+      if(nvPick.pick){reply=nvPick.pick.text;currentProv=nvPick.pick.provider;lastErr='';}
+      else{lastErr=nvAll.map(function(r){return r.err||'فشل';}).join(' | ')||'فشل';}
+    } else {
+    for(var pi=0;pi<nvPlan.length;pi++){
+      if(reply!==null){break;}
+      /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
+         ترتيب البدائل. */
+      if(!nvCloudSendAllowed(nvSendCarriesMemory)){lastErr='__nvConsent';break;}
+      var res=await nvAskProvider(nvPlan[pi]);
       if(res.ok){reply=res.reply;break;}
       lastErr=res.err||'فشل';
-      if(pi<order.length-1){addStep('🔁 '+String(res.err||P.name+' فشل').slice(0,190)+' | بجرب '+provCfg(order[pi+1]).name);}
+      if(pi<nvPlan.length-1){addStep('🔁 '+String(res.err||res.name+' فشل').slice(0,190)+' | بجرب '+provCfg(nvPlan[pi+1]).name);}
     }
-    window.__nvStream=null;window.__nvSpeakStream=false;
+    }
+    window.__nvStream=null;window.__nvSpeakStream=false;window.__nvGroupTurn=false;
     if(reply===null&&lastErr==='__nvConsent'){
       reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
       srcTag='الذاكرة مقفولة';

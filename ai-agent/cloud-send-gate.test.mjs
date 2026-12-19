@@ -43,8 +43,11 @@ test('both provider entry points ask the gate before they open a socket', () => 
 });
 
 test('the fallback loop refuses before trying the next provider, and says why', () => {
-  const loop = page.slice(page.indexOf('for(var pi=0;pi<order.length;pi++){'), page.indexOf('window.__nvStream=null;'));
+  // The loop now walks the mode's own list (nvPlan) instead of the raw order; the gate still comes
+  // before any provider is called, which is what this pins.
+  const loop = page.slice(page.indexOf('for(var pi=0;pi<nvPlan.length;pi++){'), page.indexOf('window.__nvStream=null;'));
   assert.match(loop, /if\(!nvCloudSendAllowed\(nvSendCarriesMemory\)\)\{lastErr='__nvConsent';break;\}/);
+  assert.ok(loop.indexOf('nvCloudSendAllowed') < loop.indexOf('nvAskProvider'), 'the gate runs before a provider is called');
   assert.match(page, /lastErr==='__nvConsent'/);
 });
 
