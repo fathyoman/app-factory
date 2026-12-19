@@ -77,7 +77,10 @@ test('a blocked tool is refused before the blocker, the gate or the work', () =>
   assert.ok(perm >= 0, 'runTool does not check the switched-off list');
   assert.ok(perm < body.indexOf('NovaState.blocker'), 'the check runs after the state blocker');
   assert.ok(perm < body.indexOf('runToolCore'), 'the check runs after the work');
-  assert.ok(body.includes('ممنوعة من عندك'), 'the refusal does not say who switched it off');
+  /* The wording lives in one function now, so the check follows it there instead of a copy here. */
+  assert.ok(body.includes('NV_PERM_BLOCKED(name)'), 'the refusal does not come from NV_PERM_BLOCKED');
+  const fn = page.slice(page.indexOf('function NV_PERM_BLOCKED('), page.indexOf('function NV_PERM_BLOCKED(') + 300);
+  assert.ok(fn.includes('ممنوعة من عندك'), 'the refusal does not say who switched it off');
 });
 
 test('the section is in the page once, inside the scroll area', () => {
