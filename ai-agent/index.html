@@ -6647,6 +6647,67 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== نسخة نوفا: التطبيق اللي متثبّت والواجهة اللي شغالة =====
+   الواجهة تقدر تتحدّث لوحدها (تحديث صغير بيتخزن على الموبايل وبيشتغل مكان واجهة التطبيق)،
+   فساعتها اللي على الشاشة مش هو اللي في الـAPK. الرقمين هنا بيخلّوا ده باين، وزرار واحد
+   بيرجّع واجهة التطبيق الأصلية لو حاجة بقت شكلها قديم. */
+(function(){
+  if(window.__nvVerRow){return;}
+  window.__nvVerRow=1;
+  function num(x){x=Number(x);return x>0?x:0;}
+  function appVc(){
+    try{
+      var v=num(window.__nvVC);if(v){return v;}
+      if(window.Android&&Android.appVersion){return num(Android.appVersion());}
+    }catch(e){}
+    return 0;
+  }
+  function otaVer(){try{return String(localStorage.getItem('nvOtaVer')||'');}catch(e){return '';}}
+  function otaOn(){try{return !!localStorage.getItem('nvOtaArt');}catch(e){return false;}}
+  function verLine(){
+    var vc=appVc(),ota=otaVer();
+    return 'نسخة التطبيق '+(vc||'مش معروفة')+' · الواجهة اللي شغالة '+(ota?('محدّثة رقم '+ota):(vc?String(vc):'مش معروفة'));
+  }
+  function paint(){
+    var box=document.getElementById('nvVerRow');if(!box){return;}
+    box.textContent=verLine();
+    var b=document.getElementById('nvVerReset');
+    if(b){b.style.display=otaOn()?'inline-block':'none';}
+  }
+  function reset(){
+    try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry','nvOtaWhy','nvOtaOff'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
+    try{
+      var q=indexedDB.open('nvota',1);
+      q.onsuccess=function(){try{q.result.transaction('b','readwrite').objectStore('b').delete('html');}catch(e){}};
+    }catch(e){}
+    location.replace(location.pathname.replace(/app\.html$/,'index.html'));
+  }
+  function row(){
+    var body=document.querySelector('#settings .sbody');if(!body){return;}
+    if(document.getElementById('nvVerRow')){paint();return;}
+    var card=document.createElement('div');card.className='card';card.id='nvVerCard';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='نسخة نوفا';f.appendChild(l);
+    var box=document.createElement('div');box.id='nvVerRow';box.className='s';f.appendChild(box);
+    var note=document.createElement('div');note.className='s';
+    note.textContent='لو الرقمين مختلفين، يبقى فيه واجهة محدّثة متنزّلة وبتشتغل مكان واجهة التطبيق. لو حاجة في الشاشة شكلها قديم، امسح تحديث الواجهة وارجع للأصل.';
+    f.appendChild(note);
+    var b=document.createElement('button');b.id='nvVerReset';b.type='button';
+    b.textContent='امسح تحديث الواجهة وارجع للأصل';
+    b.style.cssText='display:none;margin-top:8px;padding:10px 14px;border:0;border-radius:12px;background:#334155;color:#fff;font-size:14px';
+    b.onclick=reset;f.appendChild(b);
+    card.appendChild(f);
+    body.insertBefore(card,body.firstChild);
+    paint();
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvVer){
+    var ooV=window.openSettings;
+    window.openSettings=function(){var r=ooV.apply(this,arguments);try{row();}catch(e){}return r;};
+    window.openSettings.__nvVer=1;
+  }
+})();
+</script>
+<script>
 /* ===== سرعة الكلام: نوفا تتكلم بالسرعة اللي تريحك =====
    محرك الصوت بيشتغل بسرعته الافتراضية ومحدش بيغيّرها، فناس بتلاقي الكلام بطيء أو سريع زيادة.
    الاختيار بيتحفظ في التطبيق وبيتطبق قبل كل جملة، فما بيحتاجش إعادة تشغيل. */
