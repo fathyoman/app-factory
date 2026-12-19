@@ -23,7 +23,7 @@ function fn(src, name) {
   return end < 0 ? null : src.slice(start, end + 2);
 }
 
-const names = ['nvMemNorm', 'nvMemTerms', 'nvMemIntent', 'nvMemPick', 'nvMemWhen', 'nvMemCompose', 'nvMemMiss', 'nvMemAnswer'];
+const names = ['nvDayOf', 'nvDayCap', 'nvMemNorm', 'nvMemTerms', 'nvMemIntent', 'nvMemPick', 'nvMemWhen', 'nvMemCompose', 'nvMemMiss', 'nvMemAnswer'];
 const parts = names.map((n) => fn(page, n));
 if (parts.some((p) => !p)) {
   bad('دوال مسار الذاكرة مش موجودة: ' + names.filter((n, i) => !parts[i]).join(', '));
