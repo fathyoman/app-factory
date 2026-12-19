@@ -4292,6 +4292,14 @@ function rmAdd(){
   document.getElementById('rmTxt').value='';rmRender();
 }
 window.rmCancel=rmCancel;window.rmAdd=rmAdd;window.rmRender=rmRender;window.rmSchedule=rmSchedule;window.rmUpcoming=rmUpcoming;window.rmWhen=rmWhen;
+/* «باقي ٧ دقيقة» بتقدم لوحدها والشاشة مفتوحة، فبنجددها كل دقيقة وهي مفتوحة بس. */
+setInterval(function(){
+  try{
+    if(!window.setOpen){return;}
+    if(!document.getElementById('rmList')){return;}
+    rmRender();
+  }catch(e){}
+},60000);
 function openTasks(){return lsGet('aiTasks').filter(function(t){return !t.done;}).sort(function(a,b){return a.p-b.p;});}
 function routineAlarmId(i,d){return 9000+i*3+d;}
 function scheduleRoutineAlarms(){

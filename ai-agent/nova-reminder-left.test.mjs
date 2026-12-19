@@ -45,3 +45,11 @@ test('the list shows it next to the time', () => {
   assert.ok(page.includes('var left=rmLeft(r.at)'), 'the list never asks for it');
   assert.ok(page.includes("(left?' <span style=\"color:#94a3b8\">'+left+'</span>':'')"), 'the value is computed and dropped');
 });
+
+test('the remaining time is refreshed while the screen is open', () => {
+  assert.ok(page.includes("if(!window.setOpen){return;}"), 'the refresh runs with settings closed');
+  assert.ok(page.includes('},60000);'), 'nothing refreshes the line');
+  const tick = page.indexOf("if(!document.getElementById('rmList')){return;}");
+  const render = page.indexOf('function rmRender()');
+  assert.ok(tick > render, 'the refresh is installed before the list exists');
+});
