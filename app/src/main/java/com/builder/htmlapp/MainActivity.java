@@ -1443,6 +1443,34 @@ public class MainActivity extends Activity {
                    does not name a suspect. */
                 return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0634 \u0645\u0627\u0633\u0643 \u0627\u0644\u0645\u0627\u064a\u0643\u061b \u0645\u064a\u0646 \u0645\u0627\u0633\u0643\u0647 \u0645\u0634 \u0645\u0639\u0631\u0648\u0641 \u0645\u0646 \u062c\u0648\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642";
             }
+            /**
+             * Who holds the microphone right now, as far as the system will tell this app: our own
+             * recorders by name, and the packages the audio framework reports as capturing. A failed
+             * open can then name a holder instead of blaming the app for a microphone someone else has.
+             */
+            @JavascriptInterface public String micOwners() {
+                if (!isTrustedCaller()) { return ""; }
+                StringBuilder cl = new StringBuilder();
+                String err = "";
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                    if (am != null && Build.VERSION.SDK_INT >= 24) {
+                        java.util.List<android.media.AudioRecordingConfiguration> list = am.getActiveRecordingConfigurations();
+                        boolean first = true;
+                        if (list != null) {
+                            for (android.media.AudioRecordingConfiguration c : list) {
+                                String pkg;
+                                try { pkg = String.valueOf(c.getClientPackageName()); } catch (Throwable t) { pkg = "?"; }
+                                if (pkg == null) { pkg = "?"; }
+                                if (!first) { cl.append(','); }
+                                first = false;
+                                cl.append('"').append(pkg.replace("\"", "")).append('"');
+                            }
+                        }
+                    }
+                } catch (Throwable t) { err = t.getClass().getSimpleName(); }
+                return "{\"own\":\"" + micHolders() + "\",\"clients\":[" + cl + "],\"err\":\"" + err + "\"}";
+            }
             @JavascriptInterface public void stopVoiceInput() {
                 if (!isTrustedCaller()) { return; }
                 runOnUiThread(new Runnable() { public void run() { if (sr != null) { try { sr.cancel(); } catch (Exception ignored) {} } }});
