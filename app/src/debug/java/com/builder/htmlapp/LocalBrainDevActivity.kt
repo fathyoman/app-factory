@@ -14,8 +14,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import com.builder.htmlapp.localbrain.AiMode
-import com.builder.htmlapp.localbrain.AiSettings
 import com.builder.htmlapp.localbrain.AndroidProbes
 import com.builder.htmlapp.localbrain.BrainState
 import com.builder.htmlapp.localbrain.GenResult
@@ -45,7 +43,6 @@ class LocalBrainDevActivity : Activity() {
         super.onCreate(savedInstanceState)
         val brain = LocalBrain.manager(this)
         chat = LocalChat(brain, LocalMemory(SqliteMemoryStore(this)), convId)
-        val settings = AiSettings.from(this)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
         fun tv(text: String = "") = TextView(this).apply { this.text = text; textSize = 13f }
@@ -62,20 +59,7 @@ class LocalBrainDevActivity : Activity() {
         row.addView(btn("Pick model file") { pickModel() })
         root.addView(row)
 
-        val mode = Spinner(this)
-        val names = listOf("Gemini (current)", "Local Gemma (test)", "Auto (test, off by default)")
-        mode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
-        mode.setSelection(settings.mode.ordinal)
-        val autoBox = CheckBox(this).apply { text = "Allow Auto mode (test)"; isChecked = settings.autoEnabled }
-        autoBox.setOnCheckedChangeListener { _, c -> settings.autoEnabled = c }
-        mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
-                settings.mode = AiMode.values()[pos]
-            }
-            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
-        }
-        root.addView(tv("AI mode:")); root.addView(mode); root.addView(autoBox)
-        root.addView(tv("This test box always talks to Gemma. The selector above sets the mode the router reads; Gemini stays the default."))
+        root.addView(tv("This test box always talks to Gemma. Which model answers in the app is decided by the page, not here."))
 
         input = EditText(this).apply { hint = "Type a test message"; minLines = 2 }
         root.addView(input)

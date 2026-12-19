@@ -49,7 +49,6 @@ export const SURFACES = [
       'app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt',
       'app/src/main/java/com/builder/htmlapp/engine/PrivacyGuard.kt',
       'app/src/main/java/com/builder/htmlapp/net/NovaNet.kt',
-      'app/src/main/java/com/builder/htmlapp/localbrain/AiRouter.kt',
       'app/src/main/java/com/builder/htmlapp/MainActivity.java'
     ],
     symbols: ['ModelRouter', 'PrivacyGuard']

@@ -41,19 +41,6 @@ object AndroidProbes {
     } catch (e: Throwable) { -1L }
 }
 
-/** Stores the AI mode. Default GEMINI. AUTO is only honoured when the developer flag is switched on. */
-class AiSettings(private val prefs: SharedPreferences) {
-    companion object {
-        const val PREFS = "nova_local_brain_settings"
-        fun from(ctx: Context) = AiSettings(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
-    }
-    var mode: AiMode
-        get() = AiMode.parse(prefs.getString("ai_mode", null))
-        set(v) { prefs.edit().putString("ai_mode", v.name).apply() }
-    var autoEnabled: Boolean
-        get() = prefs.getBoolean("auto_enabled", false)
-        set(v) { prefs.edit().putBoolean("auto_enabled", v).apply() }
-}
 
 /** One shared manager per process, created lazily. Creating it does not load the model. */
 object LocalBrain {

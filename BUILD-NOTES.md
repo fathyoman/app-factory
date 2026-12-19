@@ -38,3 +38,19 @@ release build drifted apart before.
 `native-tts/` is copied into the tree by the build, not committed. `MainActivity` registers the
 bridge with `Class.forName("com.builder.htmlapp.NativeTts")`, so the source compiles with or
 without that class and no workflow patches this file.
+
+## Model routing lives in the page, and only there
+
+`index.html` decides which provider answers a turn, and the mode he picks (Single / Auto / Group)
+decides the list; the phone's own model is the last resort when every provider has failed. There is
+no second router in Kotlin: `AiRouter` and its `AiMode` setting were removed because nothing in
+production read them, and two routers are two sources of truth. If a native caller ever needs to
+route, it asks the page's decision rather than growing a second one.
+
+## `libnova_llama.so` ships for arm64-v8a only
+
+The on-device GGUF engine has a 64-bit ARM build and nothing else. On a 32-bit phone or an x86
+emulator the local model cannot load, while the other native libraries in the APK are present for
+every architecture, so the reason does not show by itself. His phone is arm64; dropping the other
+ABIs for the rest of the libraries would shrink the APK, but that is a size change rather than a
+correctness one, so it is left alone instead of traded against features.
