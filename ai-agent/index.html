@@ -3667,6 +3667,9 @@ window.__onAgentStep=function(j){
 window.__onAgentDone=function(j){
   var o={};try{o=JSON.parse(j);}catch(e){}
   AG.on=false;
+  /* مهمة جديدة تبدأ بخطوة ممكن تكون نفس آخر خطوة في اللي فاتت؛ من غير التصفير ده كانت هتتشال
+     كإنها تكرار. */
+  window.__agLastStep='';
   /* الطبقة الأصلية ممكن تبعت error بدل text (خدمة الوصول اتقفلت، أو خطأ في التشغيل). قبل كده
      كنا بنقول «خلصت من غير رد.» — وده بيوهم المستخدم إن المهمة خلصت وهي ماعملتش حاجة. */
   var t=String(o.text||'').trim();

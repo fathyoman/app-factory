@@ -53,6 +53,7 @@ check(!!doneBody, '__onAgentDone موجودة');
   const f2 = run({}, { on: true }, (who, t) => msgs2.push(t), { add: () => {} }, [], () => {}, { add: () => {} }, JSON);
   f2(JSON.stringify({}));
   check(msgs2.some((m) => /خلصت من غير رد/.test(m)), 'ومن غير خطأ ولا نص، الرسالة القديمة زي ما هي');
+  check(/__agLastStep=''/.test(doneBody), 'ونهاية المهمة بتصفّر آخر خطوة عشان المهمة الجاية تبتدي صح');
 }
 
 /* ---- الموافقة على المهمة بتقول شرط القائمة المسموحة قبل ما يبدأ ---- */
