@@ -800,10 +800,14 @@ public final class NovaSpeech implements SpeechChain.Host {
             String name = p.getString("ttsVoice", "");
             if (name == null || name.length() == 0) { return; }
             java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
-            if (vs == null) { return; }
+            if (vs == null || vs.isEmpty()) { return; }
             for (android.speech.tts.Voice v : vs) {
                 if (name.equals(v.getName())) { tts.setVoice(v); return; }
             }
+            /* الصوت المحفوظ مش في المحرك الحالي: المحرك اتغيّر أو الصوت اتشال من الجهاز.
+               من غير ما نمسحه، الإعداد بيفضل شكله متظبط وهو مش بيعمل حاجة. */
+            try { p.edit().remove("ttsVoice").apply(); } catch (Throwable ignored) {}
+            log("tts_voice_gone", -1, -1, "voice=" + name);
         } catch (Throwable ignored) {}
     }
 
