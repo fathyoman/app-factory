@@ -4745,6 +4745,21 @@ async function send(source){
       reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
       srcTag='الذاكرة مقفولة';
     }
+    /* كل المزوّدين وقعوا والنت شغال: الموديل اللي على الموبايل أحسن من رسالة خطأ. بيرد مرة واحدة
+       بس، وبيقول إنه من الموبايل، ومش بيحل محل أي إجابة سحابية وصلت. الذاكرة المقفولة ليها
+       رسالتها، فالرد المحلي مش بيغطي عليها. */
+    if(reply===null&&lastErr!=='__nvConsent'&&!OFF.on&&window.NovaBrain){
+      try{
+        if(NovaBrain.ready&&NovaBrain.ready()){
+          var _fl=await localAnswer((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'),text);
+          if(_fl&&_fl.ok&&!_fl.unknown&&_fl.text){
+            reply=String(_fl.text).trim();srcTag='من الموبايل';
+            dbgBrain='fallback '+(_fl.tier||'')+' '+(_fl.ms||0)+'ms';
+            try{nvLog('local','provider fallback: '+String(lastErr||'').slice(0,120));}catch(e){}
+          }
+        }
+      }catch(e){}
+    }
     if(reply===null){
       /* Offline, the honest line names the two things that could have answered and are not there. */
       if(OFF.on){
