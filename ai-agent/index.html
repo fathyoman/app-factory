@@ -3930,12 +3930,25 @@ function nvFormPlan(fields,wants){
       out.push({ok:false,code:'secret',label:label,message:'الخانة دي اكتبها إنت: «'+label+'»'});
       continue;
     }
-    var want=nvFormNorm(label),hit=-1;
-    for(var j=0;j<list.length;j++){
-      if(used[j]){continue;}
-      var f=list[j]||{};
-      var hay=nvFormNorm(f.label)+' '+nvFormNorm(f.hint);
-      if(want&&hay.indexOf(want)>=0){hit=j;break;}
+    /* المطابقة: الاسم بالظبط الأول، وبعدها أقرب اسم بيحتوي الكلمة (الأقصر)، عشان «الاسم» ما
+       تروحش على «اسم المستخدم» لمجرد إنها جت الأول في الشجرة. */
+    var want=nvFormNorm(label),hit=-1,bestLen=-1;
+    if(want){
+      for(var e=0;e<list.length;e++){
+        if(used[e]){continue;}
+        if(nvFormNorm((list[e]||{}).label)===want){hit=e;break;}
+      }
+      if(hit<0){
+        for(var j=0;j<list.length;j++){
+          if(used[j]){continue;}
+          var f=list[j]||{};
+          var hay=nvFormNorm(f.label)+' '+nvFormNorm(f.hint);
+          if(hay.indexOf(want)>=0){
+            var len=nvFormNorm(f.label).length||9999;
+            if(bestLen<0||len<bestLen){bestLen=len;hit=j;}
+          }
+        }
+      }
     }
     if(hit<0){
       out.push({ok:false,code:'missing',label:label,message:'مش لاقي الخانة: '+label});

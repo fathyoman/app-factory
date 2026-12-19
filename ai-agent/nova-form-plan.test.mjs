@@ -97,6 +97,20 @@ r = api.plan([{ label: 'الاسم', id: 'a' }], [
 ]);
 check(r[0].ok === true && r[1].code === 'missing', 'نفس الخانة مش بتتكتب مرتين');
 
+/* ---- المطابقة: الاسم بالظبط قبل أي احتواء ---- */
+const tricky = [
+  { label: 'اسم المستخدم', id: 'user' },
+  { label: 'الاسم', id: 'name' }
+];
+r = api.plan(tricky, [{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r[0].ok === true && r[0].fieldId === 'name', '«الاسم» راحت على «الاسم» مش على «اسم المستخدم»');
+const tricky2 = [
+  { label: 'اسم المستخدم', id: 'user' },
+  { label: 'الاسم الكامل', id: 'full' }
+];
+r = api.plan(tricky2, [{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r[0].ok === true && r[0].fieldId === 'full', 'من غير مطابقة بالظبط، الأقصر بياخدها: ' + r[0].fieldId);
+
 /* ---- التطبيع العربي ---- */
 check(api.secret('كلمة السّر', '') === true, 'التشكيل مش بيمنع التعرف على خانة السر');
 
