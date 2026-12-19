@@ -6713,6 +6713,8 @@ window.vvTest=vvTest;
   window.__nvClean=1;
   var PROV=['gemini','groq','openrouter','pollinations','custom'];
   var MODES=['single','auto','group'];
+  /* أحجام دماغ نوفا زي ما هي معرّفة في BrainPins.kt: 0.6b / 1.7b / 4b، و«auto» يعني اختار لوحده. */
+  var TIERS=['auto','0.6b','1.7b','4b'];
   function log(msg){
     try{if(typeof nvLog==='function'){nvLog('state_clean',msg);}}catch(e){}
     try{if(window.console&&console.log){console.log('state_clean',msg);}}catch(e){}
@@ -6724,6 +6726,8 @@ window.vvTest=vvTest;
       if(p&&PROV.indexOf(p)<0){localStorage.setItem('aiProvider','gemini');fixed.push('provider '+p+' -> gemini');}
       var m=localStorage.getItem('aiModelMode');
       if(m&&MODES.indexOf(m)<0){localStorage.removeItem('aiModelMode');fixed.push('mode '+m+' -> default');}
+      var t=localStorage.getItem('aiBrainTier');
+      if(t&&TIERS.indexOf(t)<0){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto');}
     }catch(e){}
     window.__nvCleanFixes=fixed;
     if(fixed.length){log('اتصلح: '+fixed.join(' · '));}

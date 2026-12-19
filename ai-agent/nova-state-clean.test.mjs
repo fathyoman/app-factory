@@ -77,3 +77,26 @@ test('it runs by itself at boot, not only when called', () => {
   assert.ok(/setTimeout\(function\(\)\{try\{run\(\);/.test(src), 'nothing runs at boot');
   assert.ok(src.includes('window.nvStateClean=run'), 'the fix cannot be called on demand');
 });
+
+test('a brain size this build does not have goes back to automatic', () => {
+  const r = runWith({ aiBrainTier: '9b' });
+  assert.equal('aiBrainTier' in r.store, false);
+  assert.equal(r.fixed.length, 1);
+});
+
+test('the four real brain choices are kept', () => {
+  for (const t of ['auto', '0.6b', '1.7b', '4b']) {
+    const r = runWith({ aiBrainTier: t });
+    assert.equal(r.store.aiBrainTier, t, t + ' was changed');
+    assert.equal(r.fixed.length, 0);
+  }
+});
+
+test('three bad keys at once are all fixed and reported together', () => {
+  const r = runWith({ aiProvider: 'gone', aiModelMode: 'parallel', aiBrainTier: '9b' });
+  assert.equal(r.store.aiProvider, 'gemini');
+  assert.equal('aiModelMode' in r.store, false);
+  assert.equal('aiBrainTier' in r.store, false);
+  assert.equal(r.fixed.length, 3);
+  assert.equal(r.logs.length, 1);
+});
