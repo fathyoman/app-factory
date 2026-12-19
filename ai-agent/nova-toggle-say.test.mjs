@@ -40,3 +40,24 @@ test('the prayer alert switch answers on the switch', () => {
   assert.ok(b.includes('nvSay('), 'the prayer answer still goes to the chat');
   assert.ok(!b.includes("addMsg('bot'"), 'the prayer answer still goes to the chat');
 });
+
+test('the background switches answer on their own row', () => {
+  const guard = body('toggleGuard');
+  assert.ok(guard.includes("document.getElementById('guardBtn')"), 'the guard answer has no anchor');
+  assert.ok(!guard.includes("addMsg('bot'"), 'the guard answer still goes to the chat');
+  const alive = body('toggleAlive');
+  assert.ok(alive.includes("document.getElementById('aliveBtn')"), 'the alive answer has no anchor');
+  assert.ok(!alive.includes("addMsg('bot'"), 'the alive answer still goes to the chat');
+  const tg = body('toggleAliveTg');
+  assert.ok(tg.includes("document.getElementById('aliveTgBtn')"), 'the telegram answer has no anchor');
+  assert.ok(!tg.includes("addMsg('bot'"), 'the telegram answer still goes to the chat');
+});
+
+test('the exact-alarm permission explains itself next to its row', () => {
+  const i = page.indexOf('function exactAsk(');
+  assert.ok(i >= 0, 'exactAsk is missing');
+  const b = page.slice(i, page.indexOf('\n}', i));
+  assert.ok(b.includes("document.getElementById('exactNote')"), 'no anchor for the permission note');
+  assert.ok(b.includes('nvSay('), 'the permission note still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the permission note still goes to the chat');
+});

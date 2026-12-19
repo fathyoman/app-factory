@@ -852,7 +852,8 @@ function renderGuard(){
   b.style.background=on?'#dc2626':'#059669';
 }
 function toggleGuard(){
-  if(!window.Android||!Android.guardStart){addMsg('bot','الحارس محتاج تحديث التطبيق للنسخة الجديدة.');return;}
+  var _gb=document.getElementById('guardBtn');
+  if(!window.Android||!Android.guardStart){nvSay('الحارس محتاج تحديث التطبيق للنسخة الجديدة.',_gb);return;}
   if(guardOn()){Android.guardStop();}else{Android.guardStart();}
   setTimeout(renderGuard,600);setTimeout(function(){try{keyBadges();}catch(e){}},300);
 }
@@ -3100,22 +3101,24 @@ function lockTog(){var v=!lockOn();localStorage.setItem('nvLock',v?'1':'0');lock
 function aliveOn(){try{return !!(window.Android&&Android.aliveStatus&&Android.aliveStatus()==='on');}catch(e){return false;}}
 function alivePaint(){var b=document.getElementById('aliveBtn');if(!b){return;}var on=aliveOn();b.textContent='نوفا حية: '+(on?'شغالة':'مقفولة');b.style.background=on?'#dc2626':'#334155';try{syncSw();}catch(e){}}
 function toggleAlive(){
-  if(!window.Android||!Android.aliveStart){addMsg('bot','الحياة في الخلفية محتاجة تحديث التطبيق.');return;}
+  var _ab=document.getElementById('aliveBtn');
+  if(!window.Android||!Android.aliveStart){nvSay('الحياة في الخلفية محتاجة تحديث التطبيق.',_ab);return;}
   if(aliveOn()){try{Android.aliveStop();}catch(e){}}else{try{Android.aliveStart();}catch(e){}}
   setTimeout(alivePaint,600);
 }
 /* تليجرام مش جزء من «نوفا حية» افتراضيًا: التفعيل اختيار منفصل، و«نوفا حية» بتشتغل محلي من غيره. */
 function aliveTgOn(){try{return !!(window.Android&&Android.aliveTgGet&&Android.aliveTgGet()==='on');}catch(e){return false;}}
 function toggleAliveTg(){
-  if(!window.Android||!Android.aliveTgSet){addMsg('bot','الاختيار ده محتاج تحديث التطبيق.');return;}
+  var _tb=document.getElementById('aliveTgBtn');
+  if(!window.Android||!Android.aliveTgSet){nvSay('الاختيار ده محتاج تحديث التطبيق.',_tb);return;}
   var v=!aliveTgOn();
   try{Android.aliveTgSet(v);}catch(e){}
   if(v){
     var hasTok=false;
     try{hasTok=!!(window.NovaTg&&NovaTg.status&&JSON.parse(NovaTg.status()||'{}').hasToken);}catch(e){}
-    if(!hasTok){addMsg('bot','اتفتح، بس مفيش توكن تليجرام محفوظ. ظبط البوت الأول، وبعدها البوت هيقوم مع «نوفا حية» والتطبيق مقفول.');}
-    else{addMsg('bot','تليجرام هيفضل شغال مع «نوفا حية». لو قفلت «نوفا حية» البوت بيقف معاها.');}
-  }else{addMsg('bot','تليجرام اتقفل مع «نوفا حية». نوفا لسه شغالة محلي.');}
+    if(!hasTok){nvSay('اتفتح، بس مفيش توكن تليجرام محفوظ. ظبط البوت الأول، وبعدها البوت هيقوم مع «نوفا حية» والتطبيق مقفول.',_tb);}
+    else{nvSay('تليجرام هيفضل شغال مع «نوفا حية». لو قفلت «نوفا حية» البوت بيقف معاها.',_tb);}
+  }else{nvSay('تليجرام اتقفل مع «نوفا حية». نوفا لسه شغالة محلي.',_tb);}
   setTimeout(alivePaint,400);
 }
 /* إذن المنبه الدقيق: من غيره المنبهات بتتأخر، فالحالة بتتقال صريحة بدل وعد مش مضمون. */
@@ -3123,9 +3126,10 @@ function exactState(){try{return (window.Android&&Android.exactAlarmState)?Strin
 function exactAsk(){
   var st=exactState();
   if(st==='granted'){return;}
-  if(st!=='denied'){addMsg('bot','الجهاز ده مش محتاج إذن منبه دقيق.');return;}
+  var _en=document.getElementById('exactNote');
+  if(st!=='denied'){nvSay('الجهاز ده مش محتاج إذن منبه دقيق.',_en);return;}
   try{if(window.Android&&Android.exactAlarmAsk){Android.exactAlarmAsk();}}catch(e){}
-  addMsg('bot','من شاشة «المنبهات والتذكيرات» اللي هتفتح، اختار نوفا واسمح. من غير الإذن ده المنبهات بتتأخر دقايق، وأنا مش هوعدك بميعاد مضمون.');
+  nvSay('من شاشة «المنبهات والتذكيرات» اللي هتفتح، اختار نوفا واسمح. من غير الإذن ده المنبهات بتتأخر دقايق، وأنا مش هوعدك بميعاد مضمون.',_en);
   setTimeout(exactPaint,1500);
 }
 function exactPaint(){

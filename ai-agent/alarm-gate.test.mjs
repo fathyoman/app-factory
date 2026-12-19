@@ -43,6 +43,7 @@ const run = (state, tgOn, docEl) => new Function('calls', 'said', 'docEl', `
   const Android = window.Android;
   const document = { getElementById: () => docEl };
   const addMsg = (who, text) => said.push(text);
+  const nvSay = (text) => said.push(text);
   const setTimeout = () => 0;
   const alivePaint = () => 0;
   let aliveTg = ${tgOn};
