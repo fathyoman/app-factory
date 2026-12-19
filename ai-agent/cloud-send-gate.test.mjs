@@ -65,3 +65,12 @@ test('every memory block that reaches the prompt raises the flag the gate reads'
   assert.ok(flags >= 4, 'saved notes, the profile, the summary and old messages each set the flag: ' + flags);
   assert.match(send, /nvSendCarriesMemory=false;/, 'the flag is reset at the start of every turn');
 });
+
+test('the live socket asks the same gate before it carries the saved profile', () => {
+  const live = page.slice(page.indexOf('window.openLive=openLive=async function(){'), page.indexOf('window.endLive=endLive='));
+  assert.ok(live.length > 0, 'openLive is missing');
+  assert.ok(live.includes('nvCloudSendAllowed(true)'), 'the live session reads the profile without asking the gate');
+  assert.ok(live.indexOf('nvCloudSendAllowed(true)') < live.indexOf("DB.getMeta('profile')"),
+    'the gate has to run before the profile is read into the session');
+  assert.match(live, /if\(_glProfOk\)\{GL\.prof=/, 'the profile is attached regardless of the answer');
+});
