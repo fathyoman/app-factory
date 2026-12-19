@@ -6057,7 +6057,9 @@ function nvBargeSpeaking(){
 }
 function nvBargeStopVoice(){
   try{clearTimeout(speakWatch);}catch(e){}
-  try{if(window.Android&&Android.stopSpeaking){stopSpeech();}}catch(e){}
+  /* stopSpeech بقت بتحمي كل طبقة لوحدها، فمفيش سبب نربط الوقف بوجود Android.stopSpeaking:
+     في نسخة من غير الجسر ده (أو في المتصفح) كان «استنى» مايوقفش صوت Voice خالص. */
+  try{stopSpeech();}catch(e){}
 }
 function nvBargeHandle(text){
   if(!nvBargeOn()){return false;}

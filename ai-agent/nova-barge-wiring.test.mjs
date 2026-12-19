@@ -38,7 +38,10 @@ check(!!handle, 'nvBargeHandle موجودة');
 check(/NovaBarge\.classify\(/.test(handle || ''), 'بتستخدم المصنّف نفسه مش نسخة تانية');
 check(/NovaBarge\.effect\(/.test(handle || ''), 'بتستخدم أثر الكلمة من الموديول');
 check(/nvBargeStopVoice\(\)/.test(handle || ''), 'بتوقف الصوت');
-check(/stopSpeech/.test(fn(page, 'nvBargeStopVoice') || ''), 'وقف الصوت بينده stopSpeech');
+const stopVoiceFn = fn(page, 'nvBargeStopVoice') || '';
+check(/stopSpeech/.test(stopVoiceFn), 'وقف الصوت بينده stopSpeech');
+check(!/if\(window\.Android&&Android\.stopSpeaking\)\{stopSpeech/.test(stopVoiceFn),
+  'ومابيربطش الوقف بوجود Android.stopSpeaking (كان بيمنع وقف صوت Voice من غير الجسر)');
 /* النسخة المختصرة كانت بتستبدل الدالة الكاملة وتمنع وقف Voice/الصوت المحلي */
 check(!/window\.stopSpeech=function\(\)\{sqReset\(\);if\(window\.Android&&Android\.stopSpeaking\)\{Android\.stopSpeaking\(\);\}\};/.test(page),
   'مفيش نسخة مختصرة من stopSpeech بتستبدل الكاملة');
