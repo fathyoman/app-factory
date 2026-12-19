@@ -20,6 +20,7 @@ function run(booted) {
   const made = [];
   const body = { appendChild: (el) => made.push(el) };
   const timers = [];
+  const listeners = [];
   const ctx = {
     window: {},
     document: {
@@ -28,6 +29,7 @@ function run(booted) {
       createElement: () => ({ style: {}, appendChild() {}, set textContent(v) {}, set onclick(v) {} }),
     },
     setTimeout: (fn, ms) => timers.push([fn, ms]),
+    addEventListener: (ev, fn) => { if (ev === 'error') listeners.push(fn); },
     console: { log() {} },
   };
   ctx.window = ctx;
@@ -35,7 +37,7 @@ function run(booted) {
   vm.createContext(ctx);
   vm.runInContext(moduleSrc(), ctx);
   timers.forEach(([fn]) => fn());
-  return { made, timers };
+  return { made, timers, listeners };
 }
 
 test('it waits, it does not fire on a normal load', () => {
@@ -62,4 +64,9 @@ test('it is installed after the page has had its chance to boot', () => {
   const bootAt = page.indexOf('window.__nvBooted=1;');
   const guardAt = page.indexOf('/* ===== لو الصفحة ما فتحتش =====');
   assert.ok(bootAt > 0 && guardAt > bootAt, 'the guard runs before the page can boot');
+});
+
+test('an early script error brings the panel forward instead of waiting the full eight seconds', () => {
+  const { listeners } = run(false);
+  assert.equal(listeners.length, 1, 'no early-error hook');
 });

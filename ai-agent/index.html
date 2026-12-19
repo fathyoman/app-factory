@@ -6755,6 +6755,8 @@ window.vvTest=vvTest;
     document.body.appendChild(box);
   }
   window.nvBootGuardShow=show;
+  /* لو خطأ واضح وقع قبل ما الصفحة تجهز، مفيش فايدة نستنى الثمانية ثواني. */
+  window.addEventListener('error',function(){try{setTimeout(show,1200);}catch(e){}});
   setTimeout(function(){try{show();}catch(e){}},8000);
 })();
 </script>
