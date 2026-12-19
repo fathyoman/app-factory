@@ -3452,14 +3452,18 @@ function nvCloudSendAllowed(carriesMemory){
 }
 async function readSSE2(r){
   var rd=r.body.getReader(),dec=new TextDecoder(),buf='',parts=[],got=false,fr='';
+  /* The ordinary chat used to speak only after the whole reply had arrived, so the first sound came
+     after the last token. It feeds the speech queue as the text arrives now, like Live does. */
+  if(window.__nvSpeakStream){sqBegin();}
   try{for(;;){var x=await rd.read();if(x.done){break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
     while((idx=buf.indexOf('\n'))>=0){var line=buf.slice(0,idx).trim();buf=buf.slice(idx+1);if(line.indexOf('data:')!==0){continue;}var js=line.slice(5).trim();if(!js||js==='[DONE]'){continue;}var ev;try{ev=JSON.parse(js);}catch(e){continue;}
       var cand=ev.candidates&&ev.candidates[0];if(cand&&cand.finishReason){fr=cand.finishReason;}
       var ps=(ev.candidates&&ev.candidates[0]&&ev.candidates[0].content&&ev.candidates[0].content.parts)||[];
       for(var pi=0;pi<ps.length;pi++){var p=ps[pi];if(p.functionCall){got=true;parts.push(p);}else if(p.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last=parts[parts.length-1];if(last&&last.text!==undefined&&!last.functionCall){last.text+=p.text;}else{parts.push({text:p.text});}
+        if(window.__nvSpeakStream){sqFeed(p.text);}
         if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}
   }catch(e){if(!got){throw e;}}
-  if(buf&&buf.trim().length){try{var ln2=buf.trim();buf='';if(ln2.indexOf('data:')===0){var js2=ln2.slice(5).trim();if(js2&&js2!=='[DONE]'){var ev2=JSON.parse(js2);var c2=ev2.candidates&&ev2.candidates[0];if(c2&&c2.finishReason){fr=c2.finishReason;}var ps2=(c2&&c2.content&&c2.content.parts)||[];for(var pi2=0;pi2<ps2.length;pi2++){var p2=ps2[pi2];if(p2.functionCall){got=true;parts.push(p2);}else if(p2.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last2=parts[parts.length-1];if(last2&&last2.text!==undefined&&!last2.functionCall){last2.text+=p2.text;}else{parts.push({text:p2.text});}if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}}catch(e){}}
+  if(buf&&buf.trim().length){try{var ln2=buf.trim();buf='';if(ln2.indexOf('data:')===0){var js2=ln2.slice(5).trim();if(js2&&js2!=='[DONE]'){var ev2=JSON.parse(js2);var c2=ev2.candidates&&ev2.candidates[0];if(c2&&c2.finishReason){fr=c2.finishReason;}var ps2=(c2&&c2.content&&c2.content.parts)||[];for(var pi2=0;pi2<ps2.length;pi2++){var p2=ps2[pi2];if(p2.functionCall){got=true;parts.push(p2);}else if(p2.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last2=parts[parts.length-1];if(last2&&last2.text!==undefined&&!last2.functionCall){last2.text+=p2.text;}else{parts.push({text:p2.text});}if(window.__nvSpeakStream){sqFeed(p2.text);}if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}}catch(e){}}
   if(!got){throw new Error('empty stream');}
   nvTruncNote(fr);
   var st2=nvStreamState(fr,got);
@@ -4574,7 +4578,7 @@ async function send(source){
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
-    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
+    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
@@ -4682,6 +4686,10 @@ async function send(source){
         dbg();
       }catch(e){dbgBrain='local:err';}
     }
+    /* هل الدور ده بيتكلم وهو بيستقبل؟ نفس الشرط اللي الرد بيتكلم بيه في آخر الدور: مش دور
+       نصي، والصوت أو اللايف شغال، وعلى موبايل بيعرف يتكلم. الستريم بينادي الطابور بالشرط ده
+       بس، فالتلخيص الخلفي ومسارات تانية مش بتتكلم. */
+    window.__nvSpeakStream=!textOnly&&(voiceOn||liveOn)&&!!window.Android;
     for(var pi=0;pi<order.length;pi++){
       if(reply!==null){break;}
       /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
@@ -4706,7 +4714,7 @@ async function send(source){
       lastErr=res.err||'فشل';
       if(pi<order.length-1){addStep('🔁 '+String(res.err||P.name+' فشل').slice(0,190)+' | بجرب '+provCfg(order[pi+1]).name);}
     }
-    window.__nvStream=null;
+    window.__nvStream=null;window.__nvSpeakStream=false;
     if(reply===null&&lastErr==='__nvConsent'){
       reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
       srcTag='الذاكرة مقفولة';

@@ -42,3 +42,29 @@ test('no text at all is never a complete reply', () => {
   assert.equal(state('STOP', false).incomplete, true);
   assert.equal(state('', false).reason, 'empty');
 });
+
+// The ordinary chat speaks as the text arrives, not after the last token. readSSE2 is the stream the
+// ordinary chat uses; it used to hand back the whole reply before anything was spoken.
+const sse2Start = html.indexOf('async function readSSE2(');
+const sse2End = html.indexOf('async function chatGemini(', sse2Start);
+assert.ok(sse2Start > 0 && sse2End > sse2Start, 'readSSE2 is missing from index.html');
+const sse2 = html.slice(sse2Start, sse2End);
+
+test('the ordinary chat feeds the speech queue while the text is still arriving', () => {
+  assert.ok(sse2.includes('if(window.__nvSpeakStream){sqBegin();}'), 'readSSE2 no longer opens the speech queue');
+  assert.ok(sse2.includes('sqFeed(p.text)'), 'the stream loop no longer feeds the speech queue');
+  assert.ok(sse2.includes('sqFeed(p2.text)'), 'the leftover-buffer pass no longer feeds the speech queue');
+});
+
+test('only a turn that would be spoken at the end streams its speech', () => {
+  assert.ok(html.includes('window.__nvSpeakStream=!textOnly&&(voiceOn||liveOn)&&!!window.Android;'),
+    'the streaming-speech rule is gone from the turn');
+  // the same rule the finished reply is spoken under, minus "it has not been spoken yet"
+  assert.ok(html.includes('if(reply&&!spokeThisReply&&!textOnly&&(voiceOn||liveOn)&&window.Android){speakReply(reply);}'),
+    'the end-of-turn speak rule changed; the streaming rule has to match it');
+});
+
+test('a turn that is not a speaking turn cannot leave the flag on', () => {
+  assert.ok(/sqReset\(\);window\.__nvSpeakStream=false;/.test(html), 'the flag is not cleared at the start of a turn');
+  assert.ok(html.includes('window.__nvStream=null;window.__nvSpeakStream=false;'), 'the flag is not cleared after the provider loop');
+});
