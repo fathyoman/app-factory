@@ -4266,7 +4266,8 @@ function micEngines(){
   Mic.setQuiet({mute:function(){try{if(window.MicQuiet&&localStorage.getItem('aiMicQuiet')!=='0'){MicQuiet.mute();}}catch(e){}},
                 restore:function(){try{if(window.MicQuiet){MicQuiet.restore();}}catch(e){}}});
   Mic.setReport(function(line){try{addStep(line);}catch(e){}try{DG.add('mic-layer',line);}catch(_){}});
-  Mic.setSpeakCheck(function(){return !!(window.Voice&&Voice.isSpeaking());});
+  /* نافذة المقاطعة هي المكان الوحيد اللي المايك بيتفتح فيه وصوت شغال، وباقي الوقت زي ما هو. */
+  Mic.setSpeakCheck(function(){return !window.__nvBargeWin && !!(window.Voice&&Voice.isSpeaking());});
   Mic.register({name:'device',
     available:function(){try{var s=nvAsrSt();return !!(s&&s.ready);}catch(e){return false;}},
     start:function(h){window.__micHandlers=h;var ok=false;try{ok=NovaVoice.asrStart();}catch(e){ok=false;}
@@ -4438,6 +4439,7 @@ window.__onAsrText=function(r){
     try{
       /* نفس البوابة على المسار التاني للمايك: المقاطعة مش رسالة. */
       if(e.ok&&nvBargeHandle(e.text)){return;}
+      if(window.__nvBargeWin){nvBargeWindowStop();setTimeout(nvBargeWindowStart,300);return;}
       if(e.ok){
         if(e.meta&&e.meta.note){addStep(e.meta.note);}
         var i=document.getElementById('input');if(i){i.value=e.text;}
@@ -4494,6 +4496,7 @@ function nvConfLow(c){return typeof c==='number'&&c>0&&c<NV_CONF_MIN;}
 window.__onVoice=function(text,conf){mqRestore();
   /* كلمة مقاطعة وهي بتتكلم: بتنفّذ هنا ومابتتحولش لرسالة. */
   if(nvBargeHandle(text)){return;}
+  if(window.__nvBargeWin){nvBargeWindowStop();setTimeout(nvBargeWindowStart,300);return;}
   if(liveOn){
     if(liveState!=='listening'){return;}
     clearTimeout(livePT);liveErr=0;
@@ -5482,6 +5485,8 @@ function setCaption(t){t=String(t||'');var a=document.getElementById('liveCap'),
 function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add('state',s);}}catch(_){}
   if(liveState===s){return;}
   liveState=s;dbg();
+  /* نافذة المقاطعة بتفتح أول ما يبدأ يتكلم، وبتتقفل أول ما الكلام يخلص. */
+  if(s==='speaking'){window.__nvBargeTries=0;setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();}
   var c=ORB_COL[s]||ORB_COL.listening;
   ['orb','orb2'].forEach(function(id){var e=document.getElementById(id);if(e){e.style.setProperty('--c1',c[0]);e.style.setProperty('--c2',c[1]);e.style.setProperty('--c3',c[2]);}});
   document.getElementById('liveState').textContent=ST_TXT[s]||'';
@@ -5560,6 +5565,42 @@ function liveMute(){
 /* ===== مقاطعة الكلام (barge-in) =====
    نوفا وهي بتتكلم، اللي المايك بيسمعه بيتحاكم على NovaBarge: كلمة مقاطعة (استنى/كمل/غيّر) بتنفّذ،
    وأي جملة كاملة بتترمي — عشان صوت نوفا نفسه مايتحولش لطلب جديد. ووقف الصوت مش وقف الشات. */
+/* المفتاح: شغال افتراضيًا، ومقفول معناه إن كل حاجة ترجع زي ما كانت قبل الميزة (مفيش مايك، مفيش منطق). */
+function nvBargeOn(){
+  try{return localStorage.getItem('aiBargeIn')!=='0';}catch(e){return true;}
+}
+function nvBargeTog(){
+  var on=nvBargeOn();
+  try{localStorage.setItem('aiBargeIn',on?'0':'1');}catch(e){}
+  if(on){nvBargeWindowStop();}
+  try{DG.add('voice','مقاطعة الكلام: '+(on?'مقفولة':'شغالة'));}catch(e){}
+}
+/* النافذة: المايك بيفتح لحظات قصيرة أثناء الكلام وبس. كل نافذة بتقفل لوحدها، واللي جوه الكلام
+   مش بيتحول لرسالة في أي حالة. */
+window.__nvBargeWin=false;window.__nvBargeTries=0;window.__nvBargeTimer=null;
+function nvBargeWindowStop(){
+  window.__nvBargeWin=false;
+  try{if(window.__nvBargeTimer){clearTimeout(window.__nvBargeTimer);window.__nvBargeTimer=null;}}catch(e){}
+  try{if(window.Mic&&Mic.isOpen()){Mic.close('barge-end');}}catch(e){}
+}
+function nvBargeWindowStart(){
+  try{
+    if(!nvBargeOn()){return;}
+    if(!liveOn||liveMuted){return;}
+    if(!nvBargeSpeaking()){nvBargeWindowStop();return;}
+    if(window.__nvBargeWin){return;}
+    if(window.__nvBargeTries>=12){return;}
+    if(!window.Mic){return;}
+    window.__nvBargeTries++;
+    window.__nvBargeWin=true;
+    if(!micOpen(null)){window.__nvBargeWin=false;return;}
+    window.__nvBargeTimer=setTimeout(function(){
+      window.__nvBargeWin=false;
+      try{if(window.Mic&&Mic.isOpen()){Mic.close('barge-timeout');}}catch(e){}
+      setTimeout(nvBargeWindowStart,300);
+    },2500);
+  }catch(e){window.__nvBargeWin=false;}
+}
 function nvBargeSpeaking(){
   try{return !!(liveOn&&(liveState==='speaking'||(window.Voice&&Voice.isSpeaking())));}catch(e){return false;}
 }
@@ -5568,6 +5609,7 @@ function nvBargeStopVoice(){
   try{if(window.Android&&Android.stopSpeaking){stopSpeech();}}catch(e){}
 }
 function nvBargeHandle(text){
+  if(!nvBargeOn()){return false;}
   if(!nvBargeSpeaking()){return false;}
   var r=null;
   try{r=window.NovaBarge?NovaBarge.classify(text):null;}catch(e){r=null;}
@@ -5592,6 +5634,7 @@ function liveOrbTap(){
 }
 function endLive(){
   if(!liveOn){return;}
+  nvBargeWindowStop();
   if(window.__nvRec){window.__nvRec=false;try{NovaVoice.asrStop();}catch(e){}}
   liveOn=false;clearTimeout(livePT);dbg();
   clearTimeout(speakWatch);
@@ -9846,6 +9889,46 @@ function nvRenderCloudMemoryConsent(){
   var card=document.createElement('div');card.innerHTML='<div class="sech"><span class="tile t3">🔒</span>خصوصية الذاكرة</div><div class="card"><div class="fld"><div class="s">ذاكرة Nova محفوظة ومشفرة على الهاتف. لا تُرسل للموديلات السحابية افتراضيًا. يمكنك السماح بمشاركتها هنا، وسحب الموافقة في أي وقت.</div><button id="nvCloudMemoryButton" onclick="nvCloudMemoryToggle()" style="width:100%;padding:12px;margin-top:8px"></button></div></div>';
   hero.insertAdjacentElement('afterend',card);
   nvRenderCloudMemoryConsent();
+})();
+</script>
+<script>
+/* ===== مفتاح مقاطعة الكلام في الإعدادات =====
+   المفتاح ده بيوقف الميزة كلها بزرار واحد: لو صوت نوفا رجع في المايك وقاطع نفسه على جهاز معيّن،
+   بيتقفل وكل حاجة ترجع زي ما كانت (مفيش مايك بيتفتح أثناء الكلام خالص). */
+(function(){
+  if(window.__nvBargeRow){return;}
+  window.__nvBargeRow=1;
+  function paint(){
+    var b=document.getElementById('nvBargeBtn');if(!b){return;}
+    var on=nvBargeOn();
+    b.textContent=on?'مقاطعة الكلام: شغالة':'مقاطعة الكلام: مقفولة';
+    b.style.background=on?'#059669':'#334155';
+    b.setAttribute('aria-pressed',on?'true':'false');
+  }
+  function row(){
+    var body=document.querySelector('#settings .sbody');if(!body){return;}
+    if(document.getElementById('nvBargeRow')){paint();return;}
+    var card=document.createElement('div');card.className='card';card.id='nvBargeRow';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='مقاطعة الكلام';f.appendChild(l);
+    var b=document.createElement('button');b.id='nvBargeBtn';b.type='button';
+    b.style.cssText='background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px';
+    b.onclick=function(){nvBargeTog();paint();};
+    f.appendChild(b);
+    var d=document.createElement('div');d.className='s';
+    d.textContent='وهي بتتكلم، المايك بيفتح لحظات قصيرة يسمع كلمة زي «استنى» أو «كمل» أو «غيّر». أي جملة كاملة بتترمي، ومفيش رسالة بتتبعت من اللي بيتسمع وهي بتتكلم. لو صوتها رجع في المايك وقاطع نفسه، اقفل المفتاح ده وكل حاجة ترجع زي الأول.';
+    f.appendChild(d);
+    card.appendChild(f);
+    var host=document.getElementById('naturalBtn');
+    var hc=host&&host.closest?host.closest('.card'):null;
+    if(hc&&hc.parentNode){hc.parentNode.insertBefore(card,hc.nextSibling);}else{body.appendChild(card);}
+    paint();
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvBarge){
+    var oo=window.openSettings;
+    window.openSettings=function(){var r=oo.apply(this,arguments);try{row();}catch(e){}return r;};
+    window.openSettings.__nvBarge=1;
+  }
 })();
 </script>
 </body>

@@ -60,5 +60,40 @@ check(micHead.indexOf('nvBargeHandle') < micHead.indexOf('send()'),
 /* ---- بعد ما توقف، بيرجع يسمع ---- */
 check(/setTimeout\(function\(\)\{try\{liveListen\(\)/.test(handle || ''), 'بعد المقاطعة بيرجع يسمع');
 
+/* ---- النافذة: قصيرة، أثناء الكلام بس، وبتقفل أول ما يخلص ---- */
+const win = fn(page, 'nvBargeWindowStart');
+check(!!win, 'nvBargeWindowStart موجودة');
+check(/__nvBargeTries>=12/.test(win || ''), 'في سقف للنوافذ في الدور الواحد');
+check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(win || ''), 'لو الكلام خلص النافذة بتقفل');
+check(/2500/.test(win || ''), 'النافذة قصيرة (٢.٥ ثانية)');
+check(/!liveOn\|\|liveMuted/.test(win || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
+const stopFn = fn(page, 'nvBargeWindowStop');
+check(/Mic\.close\('barge-end'\)/.test(stopFn || ''), 'النافذة بتقفل المايك');
+check(/liveState=s;dbg\(\);[\s\S]{0,200}?s==='speaking'[\s\S]{0,80}?nvBargeWindowStart/.test(page),
+  'النافذة بتفتح لما يبدأ يتكلم');
+check(/\}else\{nvBargeWindowStop\(\);\}/.test(page), 'وبتتقفل لما يخرج من الكلام');
+check(/function endLive\(\)\{[\s\S]{0,120}?nvBargeWindowStop\(\)/.test(page), 'قفل المحادثة بيقفل النافذة');
+
+/* ---- المفتاح: مقفول = مفيش أي أثر ---- */
+const onFn = fn(page, 'nvBargeOn');
+check(/aiBargeIn/.test(onFn || ''), 'المفتاح متخزن في aiBargeIn');
+check(/!==\s*'0'/.test(onFn || ''), 'شغال افتراضيًا');
+check(handle.indexOf('nvBargeOn()') >= 0 && handle.indexOf('nvBargeOn()') < handle.indexOf('nvBargeSpeaking()'),
+  'المفتاح بيتفحص قبل أي منطق تاني');
+check(/function nvBargeWindowStart\(\)\{[\s\S]{0,200}?if\(!nvBargeOn\(\)\)\{return;\}/.test(page),
+  'المفتاح المقفول بيمنع فتح النافذة');
+check(/window\.__nvBargeWin && !!\(window\.Voice/.test(page), 'المايك بيتفتح في نافذة المقاطعة بس');
+
+/* ---- مفيش رسالة بتتبعت من صوت اتسمع أثناء الكلام ---- */
+const bargeBlock = page.slice(page.indexOf('function nvBargeOn('), page.indexOf('function liveOrbTap('));
+check(bargeBlock.length > 0 && !/liveSend\(|send\(\)/.test(bargeBlock), 'مفيش إرسال في مسار المقاطعة');
+
+/* ---- المفتاح في الإعدادات، وشرحه بالسوري ---- */
+check(/b\.id='nvBargeBtn'/.test(page), 'زرار المفتاح موجود');
+check(/id='nvBargeRow'|id="nvBargeRow"/.test(page), 'صف المفتاح في الإعدادات');
+check(/اقفل المفتاح ده/.test(page), 'الشرح بيقول له يقفل المفتاح لو حصلت مشكلة');
+check(/«استنى»/.test(page), 'الشرح بيوري الكلمات اللي بتشتغل');
+check(/'مقاطعة الكلام: شغالة'/.test(page) && /'مقاطعة الكلام: مقفولة'/.test(page), 'الزرار بيوري حالته');
+
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
