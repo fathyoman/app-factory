@@ -2026,13 +2026,55 @@ function addMsg(cls,text){
   var d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
 }
+/* المحادثة بتتحفظ كلها، والشاشة كانت بتعرض آخر ٤٠ رسالة بس ومفيش طريق للقديم. دلوقتي فيه زرار
+   فوق بيفتح اللي قبله، ٤٠ كل مرة، من غير ما يعيد رسم اللي هو شايفه. */
+var HIST_ALL=[],HIST_FROM=0,olderBusy=false;
+/* فين يبدأ اللي معروض: آخر ٤٠ رسالة، أو أقل لو المحادثة أقصر. */
+function histFrom(total){var page=40;return Math.max(0,(Number(total)||0)-page);}
 async function loadRecent(){
   var all=await DB.cur();
-  HIST=all.slice(-40);
+  HIST_ALL=all;
+  HIST_FROM=histFrom(all.length);
+  HIST=all.slice(HIST_FROM);
   chat.innerHTML='';
-  HIST.forEach(function(m){if(m.role==='day'){addDayDivider(m.text,m.ts);}else if(m.audio){nvVoiceBubble(m.audio,m.dur,m.say||'');}else{var me=addMsg(m.role==='user'?'me':'bot',m.text);if(m.role!=='user'){addActs(me,m.text,true);}}});refreshActs();
+  HIST.forEach(function(m){paintMsg(m);});refreshActs();
+  olderNote();
   var lastTs=0;HIST.forEach(function(m){if(m.role!=='day'&&m.ts>lastTs){lastTs=m.ts;}});
   if(!lastTs||Date.now()-lastTs>1800000){showWelcome();}
+}
+function paintMsg(m){
+  if(m.role==='day'){addDayDivider(m.text,m.ts);return null;}
+  if(m.audio){nvVoiceBubble(m.audio,m.dur,m.say||'');return null;}
+  var me=addMsg(m.role==='user'?'me':'bot',m.text);
+  if(m.role!=='user'){addActs(me,m.text,true);}
+  return me;
+}
+function olderNote(){
+  var old=document.getElementById('olderBar');
+  if(old&&old.parentNode){old.parentNode.removeChild(old);}
+  if(HIST_FROM<=0){return;}
+  var b=document.createElement('div');b.id='olderBar';
+  b.style.cssText='text-align:center;margin:10px 0';
+  var btn=document.createElement('button');btn.textContent='اعرض الرسايل الأقدم ('+HIST_FROM+' قبل كده)';
+  btn.style.cssText='background:#334155;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px';
+  btn.onclick=function(){showOlder();};
+  b.appendChild(btn);
+  chat.insertBefore(b,chat.firstChild);
+}
+function showOlder(){
+  if(olderBusy||HIST_FROM<=0){return;}
+  olderBusy=true;
+  try{
+    var from=histFrom(HIST_FROM);
+    var older=HIST_ALL.slice(from,HIST_FROM);
+    var tmp=document.createElement('div');
+    var real=chat;chat=tmp;
+    try{older.forEach(function(m){paintMsg(m);});}finally{chat=real;}
+    var at=document.getElementById('olderBar')||chat.firstChild;
+    while(tmp.firstChild){chat.insertBefore(tmp.firstChild,at);}
+    HIST_FROM=from;
+    olderNote();
+  }finally{olderBusy=false;}
 }
 function showWelcome(){
   if(document.getElementById('welcome')){return;}
