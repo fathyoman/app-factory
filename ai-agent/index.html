@@ -3981,7 +3981,7 @@ function nvFillForm(wants){
   try{ if(!window.Android||typeof Android.formFields!=='function'){ throw new Error('nobridge'); } }catch(e){
     return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});
   }
-  var list=wants||[],out=[];
+  var list=wants||[],out=[],wrote={};
   /* سقف للخطة: خطة من عشرات الخانات معناها إن حد غلط في الطلب، ومش هنكتب عشرين خانة بالغلط. */
   if(list.length>10){
     return Promise.resolve({ok:false,code:'toomany',steps:[],message:'الخطة فيها '+list.length
@@ -4022,8 +4022,15 @@ function nvFillForm(wants){
       if(s.code==='secret'){return step(i+1);}
       return Promise.resolve({ok:false,code:s.code,steps:out,pending:pend(i),message:s.message});
     }
+    /* نفس الخانة اتكتبت قبل كده في نفس الخطة (اسمين مختلفين بيوصّلوا لنفس الخانة): مش هنكتب
+       فوق الكتابة الأولى من غير ما نقول. */
+    if(s.fieldId&&wrote[s.fieldId]){
+      out.push({label:s.label,fieldId:s.fieldId,ok:false,code:'samefield',why:'الخانة دي اتكتبت خلاص في نفس الطلب'});
+      return step(i+1);
+    }
     var r={};
     try{r=JSON.parse(Android.formType(s.fieldId,s.value)||'{}');}catch(e){r={ok:false,code:'error',why:String((e&&e.message)||e)};}
+    if(r.ok&&s.fieldId){wrote[s.fieldId]=1;}
     out.push({label:s.label,fieldId:s.fieldId,ok:!!r.ok,code:r.code||'',why:r.why||''});
     if(!r.ok){return Promise.resolve({ok:false,code:r.code||'failed',steps:out,pending:pend(i+1),message:r.why||'الكتابة فشلت'});}
     return step(i+1);
@@ -4038,6 +4045,7 @@ function nvFillFormText(res){
   (res.steps||[]).forEach(function(s){
     if(s.ok){lines.push('اتكتب في «'+s.label+'»');}
     else if(s.code==='secret'){lines.push('«'+s.label+'» سبتها ليك — اكتبها إنت');}
+    else if(s.code==='samefield'){lines.push('«'+s.label+'» بتوصّل لنفس الخانة اللي اتكتبت — مكررتش الكتابة');}
     else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
   });
   if(res.ok&&res.screenGone){lines.push('بعد آخر خانة الشاشة اتغيّرت ومبقتش شايف الفورم — يمكن التطبيق كمّل لوحده. راجع اللي ظاهر.');}

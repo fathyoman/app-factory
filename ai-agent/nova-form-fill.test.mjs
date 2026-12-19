@@ -98,6 +98,20 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- اسمين بيوصّلوا لنفس الخانة: مفيش كتابة فوق بعض ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true }); }
+});
+r = await api.fill([
+  { label: 'الاسم', value: 'فتحي', source: 'user' },
+  { label: 'اسم', value: 'حاجة تانية', source: 'user' }
+]);
+check(calls.length === 1 && calls[0][0] === 'name', 'الخانة نفسها اتكتبت مرة واحدة بس: ' + JSON.stringify(calls));
+check((r.steps || []).some((x) => x.code === 'samefield'), 'وبيقول إن الخانة اتكتبت خلاص');
+check(/مكررتش/.test(api.text(r)), 'والملخص بيقول إنه مكررش الكتابة');
+
 /* ---- الشاشة اختفت بعد آخر خانة: بتقول للمستخدم ---- */
 let readsGone = 0;
 api = build({
