@@ -21,6 +21,41 @@ object HttpModelOpener {
         u.protocol == "https" && hostAllowed(u.host)
     } catch (e: Exception) { false }
 
+    /** The Range header a resume sends, in one place so a test can state it. */
+    fun rangeHeader(from: Long): String = "bytes=" + from + "-"
+
+    /** Only a partial response may be appended to a part file; a 200 carries the whole body. */
+    fun isPartial(code: Int): Boolean = code == 206
+
+    /**
+     * [open] for a resume: ask for the bytes after [from], and refuse a whole-file answer, because
+     * appending a full body onto a part file produces a file that is neither. The downloader turns
+     * [ModelDownloader.RangeIgnored] into "start over", which is the only safe thing to do then.
+     */
+    fun openAt(url: String, from: Long): InputStream {
+        var current = url
+        for (hop in 0..5) {
+            if (!urlAllowed(current)) throw java.io.IOException("redirect not allowed")
+            val c = URL(current).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 20000
+            c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", "Nova")
+            if (from > 0L) c.setRequestProperty("Range", rangeHeader(from))
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                current = URL(URL(current), loc).toString()
+                c.disconnect()
+                continue
+            }
+            if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
+            if (from > 0L && !isPartial(code)) { c.disconnect(); throw ModelDownloader.RangeIgnored() }
+            return c.inputStream
+        }
+        throw java.io.IOException("too many redirects")
+    }
+
     fun open(url: String): InputStream {
         var current = url
         for (hop in 0..5) {
@@ -68,6 +103,7 @@ object ModelDownloadController {
     @JvmStatic fun start(
         dest: File,
         open: (String) -> InputStream = { HttpModelOpener.open(it) },
+        openAt: ((String, Long) -> InputStream)? = { u, from -> HttpModelOpener.openAt(u, from) },
         freeBytes: () -> Long = { (dest.absoluteFile.parentFile ?: dest).let { d -> d.mkdirs(); d.usableSpace } },
         size: Long = LlamaModel.SIZE_BYTES,
         sha256: String = LlamaModel.SHA256,
@@ -78,7 +114,7 @@ object ModelDownloadController {
         val job = Runnable {
             try {
                 val r = ModelDownloader.download(true, dest, open, freeBytes, size = size, sha256 = sha256,
-                    onProgress = { bytes = it }, cancelled = { cancel })
+                    onProgress = { bytes = it }, cancelled = { cancel }, openAt = openAt)
                 last = when (r) {
                     is ModelDownloader.Result.Done -> "تم. الموديل اتحقق منه."
                     is ModelDownloader.Result.Refused -> "اترفض: " + r.reason

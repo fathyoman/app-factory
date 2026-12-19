@@ -322,31 +322,11 @@ class GgufBrainInstall(
      * ([com.builder.htmlapp.engine.HttpModelOpener.hostAllowed]): https, and only Hugging Face's own
      * domains. The starting URL is still pinned by [ModelDownloader] and the bytes are still verified
      * against the pinned size and sha256 before they become the model.
+     *
+     * Resume is [HttpModelOpener.openAt]: HTTPS only, pinned host only, Range honoured, and a server
+     * that answers 200 to a Range request makes the download start over instead of appending a whole
+     * file onto a part. One definition of those rules, not two.
      */
-    /** HTTPS only, pinned host only, Range honoured so a dropped download resumes instead of restarting. */
-    private fun openRange(url: String, from: Long): InputStream {
-        var current = url
-        for (hop in 0..5) {
-            val u = URL(current)
-            if (u.protocol != "https" || !hostAllowedForRedirect(u.host)) throw java.io.IOException("host not allowed")
-            val c = u.openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 20_000
-            c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "Nova")
-            if (from > 0L) c.setRequestProperty("Range", "bytes=$from-")
-            val code = c.responseCode
-            if (code in 300..399) {
-                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
-                current = URL(u, loc).toString()
-                c.disconnect()
-                continue
-            }
-            if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
-            // طلبنا جزء والسيرفر رجّع الملف كله: الضم على الجزء القديم بيعمل ملف بايظ، فنبدأ من الأول.
-            if (from > 0L && code == 200) { c.disconnect(); throw ModelDownloader.RangeIgnored() }
-            return c.inputStream
-        }
-        throw java.io.IOException("too many redirects")
-    }
+    private fun openRange(url: String, from: Long): InputStream =
+        com.builder.htmlapp.engine.HttpModelOpener.openAt(url, from)
 }
