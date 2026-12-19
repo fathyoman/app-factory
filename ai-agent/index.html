@@ -895,9 +895,16 @@ function brainTierRow(t,sel){
   return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 function brainPick(t){localStorage.setItem('aiBrainTier',t);var b=brainB();if(b&&b.setTier){try{b.setTier(t);}catch(e){}}setTimeout(brainRefresh,250);}
+/* الحالة مابقتش تسكت: لو الجسر مش موجود أو الرد مش مقروء، الشاشة تقول كده بدل ما تفضل «بنتشك». */
+function brainStuck(msg){
+  var st=document.getElementById('brainStat');if(st){st.textContent=msg;}
+  var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;}
+  var prove=document.getElementById('brainProveBtn');if(prove){prove.style.display='none';}
+}
 function brainRefresh(){
-  var b=brainB();if(!b||!b.statusJson){return;}
-  var j={};try{j=JSON.parse(b.statusJson());}catch(e){return;}
+  var b=brainB();
+  if(!b||!b.statusJson){brainStuck('الجزء ده من دماغ نوفا مش موجود في النسخة دي. التطبيق محتاج تحديث.');return;}
+  var j={};try{j=JSON.parse(b.statusJson());}catch(e){brainStuck('مش قادر أقرا حالة الموديل: '+((e&&e.message)||e));return;}
   var sum=document.getElementById('brainSum'),st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn'),del=document.getElementById('brainDelBtn'),sel=document.getElementById('brainTier'),prove=document.getElementById('brainProveBtn');
   /* The download flag alone can lie: the tier is picked from live RAM, so the pin this call resolved
      can be a different, empty one from the file that was downloaded. Read the file and the engine. */
