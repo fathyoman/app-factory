@@ -113,6 +113,16 @@ api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.str
 await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
 check(dgLines.some((l) => /^form:fill denied 0\/1$/.test(l)), 'خطة فاشلة = سطر بالكود وعدد 0: ' + JSON.stringify(dgLines));
 
+dgLines.length = 0;
+api = build({ formFields: () => JSON.stringify([]), formType: () => JSON.stringify({ ok: true }) });
+await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(dgLines.some((l) => /^form:fill nofields 0\/1$/.test(l)), 'مفيش حقول = سطر nofields: ' + JSON.stringify(dgLines));
+
+dgLines.length = 0;
+api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.stringify({ ok: true }) });
+await api.fill(Array.from({ length: 11 }, () => ({ label: 'الاسم', value: 'x', source: 'user' })));
+check(dgLines.some((l) => /^form:fill toomany 0\/11$/.test(l)), 'خطة كبيرة = سطر toomany: ' + JSON.stringify(dgLines));
+
 /* ---- شجرة مقطوعة عند ٤٠: «مش لاقي» ≠ «مش موجودة» ---- */
 const many = Array.from({ length: 40 }, (_, i) => ({ label: 'خانة ' + i, id: 'f' + i }));
 api = build({ formFields: () => JSON.stringify(many), formType: () => JSON.stringify({ ok: true }) });

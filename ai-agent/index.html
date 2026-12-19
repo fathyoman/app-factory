@@ -4004,6 +4004,7 @@ function nvFillForm(wants){
   var list=wants||[],out=[],wrote={};
   /* سقف للخطة: خطة من عشرات الخانات معناها إن حد غلط في الطلب، ومش هنكتب عشرين خانة بالغلط. */
   if(list.length>10){
+    nvFormDiag('toomany',[],list.length);
     return Promise.resolve({ok:false,code:'toomany',steps:[],message:'الخطة فيها '+list.length
       +' خانة، وأقصى حد ١٠ في المرة. قسّمها على مرتين وابدأ بأول ١٠.'});
   }
@@ -4039,6 +4040,7 @@ function nvFillForm(wants){
         message:'قريت الشاشة بس اللي رجع مش مفهوم. اقفل التطبيق المستهدف وافتحه وجرّب تاني.'});
     }
     if(!fields.length){
+      nvFormDiag('nofields',out,list.length);
       return Promise.resolve({ok:false,code:'nofields',steps:out,pending:pend(i),message:i===0
         ? 'مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش مسموح في «تحكم نوفا»، فعّله الأول.'
         : 'الشاشة اتغيّرت ومبقتش شايف حقول.'});
