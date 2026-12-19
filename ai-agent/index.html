@@ -4295,6 +4295,11 @@ function nvServerTest(){
     }
     try{DG.add('server','probe '+r.code+(r.status?(' '+r.status):'')+(r.ok?(' models='+r.models.length):''));}catch(e){}
     nvSrvSave(r);
+    if(!r.ok){
+      /* السيرفر فشل: قايمة الموديلات القديمة بقت بتاعة سيرفر تاني. نفضّيها عشان المستخدم مايختارش
+         منها موديل مش موجود على السيرفر اللي قدامه. */
+      try{var dlOld=document.getElementById('customModelList');if(dlOld){dlOld.innerHTML='';}}catch(e){}
+    }
     if(r.ok){
       try{localStorage.setItem('customUrl',String(u||'').trim());if(k){localStorage.setItem('customKey',k);}}catch(e){}
       var dl=document.getElementById('customModelList');

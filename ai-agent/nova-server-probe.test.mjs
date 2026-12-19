@@ -63,6 +63,10 @@ check(/مش JSON/.test(r.message), 'والرسالة بتقول إن الرد م
 r = await P('https://box.local/v1', '', res(200, ''));
 check(r.ok === false, 'رد ٢٠٠ فاضي مابيتحسبش «شغال»');
 
+/* ---- فشل الفحص: قايمة الموديلات القديمة بتتفضى ---- */
+check(/if\(!r\.ok\)\{[\s\S]{0,400}?getElementById\('customModelList'\)[\s\S]{0,60}?innerHTML=''/.test(page),
+  'الفحص الفاشل بيفضّي قايمة الموديلات القديمة');
+
 /* ---- «جرّب رد» بينجح: بيحفظ العنوان والموديل ---- */
 check(/localStorage\.setItem\('customModel',String\(m\|\|''\)\.trim\(\)\)/.test(page),
   'نجاح «جرّب رد» بيحفظ اسم الموديل');
