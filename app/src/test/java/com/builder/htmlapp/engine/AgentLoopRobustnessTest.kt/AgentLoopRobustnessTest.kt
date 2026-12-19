@@ -125,6 +125,19 @@ class AgentLoopRobustnessTest {
 
     @Test fun finishedTaskStillReturnsTheSummary() {
         val m = Model { "{\"action\":\"done\",\"why\":\"فتحت الكاميرا\"}" }
-        assertEquals("خلصت: فتحت الكاميرا", loop(m, Ui()).run("افتح الكاميرا") { })
+        /* كلام الموديل لوحده مابقاش نجاح: الرد بيرجع زي ما هو، ومعاه سطر إن التحقق مالوش دليل. */
+        val r = loop(m, Ui()).run("افتح الكاميرا") { }
+        assertTrue(r, r.startsWith("خلصت: فتحت الكاميرا"))
+        assertTrue(r, r.contains("التحقق البرمجي"))
+    }
+
+    @Test fun aTapThatChangedTheScreenIsAVerifiedFinish() {
+        var tapped = false
+        val m = Model {
+            if (tapped) "{\"action\":\"done\",\"why\":\"فتحت الكاميرا\"}"
+            else { tapped = true; "{\"action\":\"tap\",\"index\":0}" }
+        }
+        val r = loop(m, Ui()).run("افتح الكاميرا") { }
+        assertEquals("خلصت: فتحت الكاميرا", r)
     }
 }

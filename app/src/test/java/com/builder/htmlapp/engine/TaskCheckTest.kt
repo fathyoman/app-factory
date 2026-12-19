@@ -75,8 +75,14 @@ class TaskCheckTest {
 
     @Test
     fun the_loop_returns_the_verdict_with_the_answer() {
+        /* موديل بيقول «خلصت» من غير فعل: الرد بيرجع ومعاه سطر إن التحقق مالوش دليل. */
         val ok = AgentLoop(Model(listOf(done)), Ui(screen), 4, 0L).run("افتح التطبيق") { }
-        assertTrue("a verified finish is left alone: " + ok, ok.startsWith("خلصت") && !ok.contains("التحقق البرمجي"))
+        assertTrue("a claim with no action is marked unverified: " + ok, ok.startsWith("خلصت") && ok.contains("التحقق البرمجي"))
+
+        /* فعل اتنفذ وغيّر الشاشة بعدين قال خلص: بينفع يعدي من غير السطر. */
+        val acted = AgentLoop(Model(listOf("{\"action\":\"tap\",\"index\":0}", done)), Ui(screen), 4, 0L)
+            .run("افتح التطبيق") { }
+        assertTrue("a verified finish is left alone: " + acted, acted.startsWith("خلصت") && !acted.contains("التحقق البرمجي"))
 
         val empty = AgentLoop(Model(listOf("{\"action\":\"done\",\"index\":null,\"text\":null,\"why\":\"\"}")),
             Ui(screen), 4, 0L).run("افتح التطبيق") { }
@@ -91,7 +97,7 @@ class TaskCheckTest {
     @Test
     fun the_verdict_is_written_to_the_action_log() {
         val log = ActionLog(null)
-        val loop = AgentLoop(Model(listOf(done)), Ui(screen), 4, 0L)
+        val loop = AgentLoop(Model(listOf("{\"action\":\"tap\",\"index\":0}", done)), Ui(screen), 4, 0L)
         loop.audit = log
         loop.run("افتح التطبيق") { }
         val entry = log.last(1)[0]
