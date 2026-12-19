@@ -801,8 +801,19 @@ function closeSettings(){
 }
 function toggleSettings(){if(setOpen){closeSettings();}else{openSettings();}}
 /* عقد نتيجة الأدوات: الفلاج الحقيقي في التطبيق مش في الصفحة. الصفحة بتقفل بس، والتطبيق بيفتح. */
+/* أي كلام عن إعداد لازم يبان في الإعدادات. الشات ورا الشاشة، فحد ما بيشوفه وهو فيها. */
+function nvSay(msg,near){
+  try{
+    if(!window.setOpen){addMsg('bot',msg);return;}
+    var host=near&&near.parentNode?near.parentNode:null;
+    if(!host){addMsg('bot',msg);return;}
+    var n=host.querySelector('.nv-say');
+    if(!n){n=document.createElement('div');n.className='s nv-say';host.appendChild(n);}
+    n.textContent=msg;n.style.display='block';
+  }catch(e){try{addMsg('bot',msg);}catch(x){}}
+}
 function ctrPaint(){var b=document.getElementById('ctrBtn');if(!b)return;var on=false;try{on=!!(window.NovaContract&&NovaContract.enabled&&NovaContract.enabled());}catch(e){on=false;}b.textContent='عقد نتيجة الأدوات: '+(on?'شغال':'مقفول');b.style.background=on?'#166534':'#334155';}
-function ctrExport(){try{if(!window.NovaContract||!NovaContract.export){addMsg('bot','التصدير متاح من التطبيق بس.');return;}var s=NovaContract.export()||'';if(!s||s.length<3){addMsg('bot','مفيش سجل أصدّره.');return;}if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(s))),'application/json');addMsg('bot','اتحفظ تصدير سجل الأدوات في التنزيلات ('+Math.round(s.length/1024)+' كيلوبايت).');}else{addMsg('bot','مقدرتش أحفظ الملف على الجهاز ده.');}}catch(e){addMsg('bot','التصدير فشل: '+((e&&e.message)||e));}}
+function ctrExport(){var _b=document.getElementById('ctrExpBtn');try{if(!window.NovaContract||!NovaContract.export){nvSay('التصدير متاح من التطبيق بس.',_b);return;}var s=NovaContract.export()||'';if(!s||s.length<3){nvSay('مفيش سجل أصدّره.',_b);return;}if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(s))),'application/json');nvSay('اتحفظ تصدير سجل الأدوات في التنزيلات ('+Math.round(s.length/1024)+' كيلوبايت).',_b);}else{nvSay('مقدرتش أحفظ الملف على الجهاز ده.',_b);}}catch(e){nvSay('التصدير فشل: '+netWhy(e),_b);}}
 function ctrToggle(){try{if(!window.NovaContract||!NovaContract.setEnabled){addMsg('bot','العقد بيتظبط من التطبيق بس، والنسخة دي مش شايفاه.');return;}var wasOn=!!NovaContract.enabled();if(NovaContract.setEnabled(!wasOn)){try{localStorage.removeItem('aiContract');}catch(e){}ctrPaint();addMsg('bot',(wasOn?'قفلت':'شغّلت')+' عقد نتيجة الأدوات. كل أداة بتسجّل نتيجتها، والمتحقّق هو اللي يقول يعني إيه.');}}catch(e){addMsg('bot','مقدرتش أغيّر الإعداد: '+((e&&e.message)||e));}}
 function swOn(id){
   try{
