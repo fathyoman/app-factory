@@ -70,12 +70,40 @@ check(!!win, 'nvBargeWindowStart موجودة');
 check(/__nvBargeTries>=40/.test(win || ''), 'في سقف صلب للنوافذ عشان مفيش مايك مالوش نهاية');
 check(/__nvBargeStart/.test(win || '') && /45000/.test(win || ''), 'وفيه ميزانية زمنية (٤٥ ثانية) للإجابة الطويلة');
 check(/window\.__nvBargeStart=Date\.now\(\)/.test(page), 'الميزانية بتبدأ أول ما الكلام يبدأ');
-check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(win || ''), 'لو الكلام خلص النافذة بتقفل');
-check(/2500/.test(win || ''), 'النافذة قصيرة (٢.٥ ثانية)');
-check(/!liveOn\|\|liveMuted/.test(win || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
+const winSrc = fn(page, 'nvBargeWindowStart') || '';
+check(/__nvBargeMicFails/.test(winSrc) && /setTimeout\(nvBargeWindowStart,600\)/.test(winSrc),
+  'لو المايك مفتحش بيجرّب ٣ مرات قبل ما يقف');
+check(/DG\.add\('barge','mic-fail'\)/.test(winSrc), 'ولما يقف بيسجّل السبب في التشخيص');
+check(/__nvBargeMicFails=0/.test(page) && /__nvBargeMicLogged=0/.test(page),
+  'وكل إجابة جديدة بتصفّر عدّاد الفشل');
+
+/* سلوكيًا: فشل المايك ٣ مرات بيوقف المحاولات وبيسجّل مرة واحدة */
+{
+  let opens = 0, dg = [], timers = 0;
+  const sandbox = {
+    window: { Mic: { isOpen: () => false, close: () => {} } }, liveOn: true, liveMuted: false, Date: Date,
+    DG: { add: (k, v) => dg.push(k + ':' + v) },
+    nvBargeOn: () => true,
+    nvBargeSpeaking: () => true,
+    micOpen: () => { opens++; return false; },
+    setTimeout: () => { timers++; },
+    Mic: { isOpen: () => false, close: () => {} },
+  };
+  const body = fn(page, 'nvBargeWindowStart');
+  const run = new Function('window', 'DG', 'nvBargeOn', 'nvBargeSpeaking', 'micOpen', 'setTimeout', 'Mic', 'liveOn', 'liveMuted',
+    body + '\nreturn nvBargeWindowStart;');
+  const start = run(sandbox.window, sandbox.DG, sandbox.nvBargeOn, sandbox.nvBargeSpeaking, sandbox.micOpen, sandbox.setTimeout, sandbox.Mic, true, false);
+  for (let i = 0; i < 10; i++) { start(); }
+  check(opens === 4, 'بيحاول ٤ مرات (أول مرة + ٣ إعادات) وبعدها يقف: ' + opens);
+  check(timers === 3, 'والإعادات بتتجدول ٣ مرات بس: ' + timers);
+  check(dg.length === 1 && /mic-fail/.test(dg[0]), 'وفي السجل سطر واحد بس: ' + JSON.stringify(dg));
+}
+check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(winSrc || ''), 'لو الكلام خلص النافذة بتقفل');
+check(/2500/.test(winSrc || ''), 'النافذة قصيرة (٢.٥ ثانية)');
+check(/!liveOn\|\|liveMuted/.test(winSrc || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
 const stopFn = fn(page, 'nvBargeWindowStop');
 check(/Mic\.close\('barge-end'\)/.test(stopFn || ''), 'النافذة بتقفل المايك');
-check(/liveState=s;dbg\(\);[\s\S]{0,200}?s==='speaking'[\s\S]{0,80}?nvBargeWindowStart/.test(page),
+check(/liveState=s;dbg\(\);[\s\S]{0,200}?s==='speaking'[\s\S]{0,220}?nvBargeWindowStart/.test(page),
   'النافذة بتفتح لما يبدأ يتكلم');
 check(/\}else\{nvBargeWindowStop\(\);window\.__nvBargeStart=0;\}/.test(page), 'وبتتقفل لما يخرج من الكلام');
 check(/function endLive\(\)\{[\s\S]{0,120}?nvBargeWindowStop\(\)/.test(page), 'قفل المحادثة بيقفل النافذة');

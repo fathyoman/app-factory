@@ -5859,7 +5859,7 @@ function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add(
   if(liveState===s){return;}
   liveState=s;dbg();
   /* نافذة المقاطعة بتفتح أول ما يبدأ يتكلم، وبتتقفل أول ما الكلام يخلص. */
-  if(s==='speaking'){window.__nvBargeTries=0;window.__nvBargeStart=Date.now();setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();window.__nvBargeStart=0;}
+  if(s==='speaking'){window.__nvBargeTries=0;window.__nvBargeStart=Date.now();window.__nvBargeMicFails=0;window.__nvBargeMicLogged=0;setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();window.__nvBargeStart=0;}
   var c=ORB_COL[s]||ORB_COL.listening;
   ['orb','orb2'].forEach(function(id){var e=document.getElementById(id);if(e){e.style.setProperty('--c1',c[0]);e.style.setProperty('--c2',c[1]);e.style.setProperty('--c3',c[2]);}});
   document.getElementById('liveState').textContent=ST_TXT[s]||'';
@@ -5967,9 +5967,19 @@ function nvBargeWindowStart(){
     if(window.__nvBargeTries>=40){return;}
     if(window.__nvBargeStart&&(Date.now()-window.__nvBargeStart)>45000){return;}
     if(!window.Mic){return;}
+    if((window.__nvBargeMicFails||0)>3){return;}
     window.__nvBargeTries++;
     window.__nvBargeWin=true;
-    if(!micOpen(null)){window.__nvBargeWin=false;return;}
+    if(!micOpen(null)){
+      window.__nvBargeWin=false;
+      /* المايك مفتحش (مشغول أو الصلاحية اتسحبت). قبل كده كنا بنقف في صمت ومفيش أثر في السجل،
+         فالمقاطعة كانت تبقى مش شغالة من غير ما حد يعرف ليه. بنجرّب ٣ مرات بسرعة، وبعدها
+         بنسجّل مرة واحدة ونقف لباقي الكلام. */
+      window.__nvBargeMicFails=(window.__nvBargeMicFails||0)+1;
+      if(window.__nvBargeMicFails<=3){setTimeout(nvBargeWindowStart,600);}
+      else if(!window.__nvBargeMicLogged){window.__nvBargeMicLogged=1;try{DG.add('barge','mic-fail');}catch(e){}}
+      return;
+    }
     window.__nvBargeTimer=setTimeout(function(){
       window.__nvBargeWin=false;
       try{if(window.Mic&&Mic.isOpen()){Mic.close('barge-timeout');}}catch(e){}
