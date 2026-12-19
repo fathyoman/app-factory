@@ -5807,7 +5807,7 @@ function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add(
   if(liveState===s){return;}
   liveState=s;dbg();
   /* نافذة المقاطعة بتفتح أول ما يبدأ يتكلم، وبتتقفل أول ما الكلام يخلص. */
-  if(s==='speaking'){window.__nvBargeTries=0;setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();}
+  if(s==='speaking'){window.__nvBargeTries=0;window.__nvBargeStart=Date.now();setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();window.__nvBargeStart=0;}
   var c=ORB_COL[s]||ORB_COL.listening;
   ['orb','orb2'].forEach(function(id){var e=document.getElementById(id);if(e){e.style.setProperty('--c1',c[0]);e.style.setProperty('--c2',c[1]);e.style.setProperty('--c3',c[2]);}});
   document.getElementById('liveState').textContent=ST_TXT[s]||'';
@@ -5910,7 +5910,10 @@ function nvBargeWindowStart(){
     if(!liveOn||liveMuted){return;}
     if(!nvBargeSpeaking()){nvBargeWindowStop();return;}
     if(window.__nvBargeWin){return;}
-    if(window.__nvBargeTries>=12){return;}
+    /* ميزانية زمنية مش عدد نوافذ: إجابة طويلة (دقيقة مثلًا) لازم تقدر تتقاطع في آخرها كمان،
+       وفي نفس الوقت مفيش فتح مايك مالوش نهاية. */
+    if(window.__nvBargeTries>=40){return;}
+    if(window.__nvBargeStart&&(Date.now()-window.__nvBargeStart)>45000){return;}
     if(!window.Mic){return;}
     window.__nvBargeTries++;
     window.__nvBargeWin=true;

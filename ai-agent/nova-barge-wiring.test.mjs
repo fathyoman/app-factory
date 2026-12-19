@@ -67,7 +67,9 @@ check((handle || '').indexOf('eff.stopTask') < (handle || '').indexOf('eff.say')
 /* ---- النافذة: قصيرة، أثناء الكلام بس، وبتقفل أول ما يخلص ---- */
 const win = fn(page, 'nvBargeWindowStart');
 check(!!win, 'nvBargeWindowStart موجودة');
-check(/__nvBargeTries>=12/.test(win || ''), 'في سقف للنوافذ في الدور الواحد');
+check(/__nvBargeTries>=40/.test(win || ''), 'في سقف صلب للنوافذ عشان مفيش مايك مالوش نهاية');
+check(/__nvBargeStart/.test(win || '') && /45000/.test(win || ''), 'وفيه ميزانية زمنية (٤٥ ثانية) للإجابة الطويلة');
+check(/window\.__nvBargeStart=Date\.now\(\)/.test(page), 'الميزانية بتبدأ أول ما الكلام يبدأ');
 check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(win || ''), 'لو الكلام خلص النافذة بتقفل');
 check(/2500/.test(win || ''), 'النافذة قصيرة (٢.٥ ثانية)');
 check(/!liveOn\|\|liveMuted/.test(win || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
@@ -75,7 +77,7 @@ const stopFn = fn(page, 'nvBargeWindowStop');
 check(/Mic\.close\('barge-end'\)/.test(stopFn || ''), 'النافذة بتقفل المايك');
 check(/liveState=s;dbg\(\);[\s\S]{0,200}?s==='speaking'[\s\S]{0,80}?nvBargeWindowStart/.test(page),
   'النافذة بتفتح لما يبدأ يتكلم');
-check(/\}else\{nvBargeWindowStop\(\);\}/.test(page), 'وبتتقفل لما يخرج من الكلام');
+check(/\}else\{nvBargeWindowStop\(\);window\.__nvBargeStart=0;\}/.test(page), 'وبتتقفل لما يخرج من الكلام');
 check(/function endLive\(\)\{[\s\S]{0,120}?nvBargeWindowStop\(\)/.test(page), 'قفل المحادثة بيقفل النافذة');
 
 /* ---- المفتاح: مقفول = مفيش أي أثر ---- */
