@@ -31,7 +31,16 @@ public final class KemetoneVoice {
     /** Parse the {@code vocab} object of config.json into symbol -> id. */
     public static Map<String, Integer> vocabFromConfig(String configJson) {
         Map<String, Integer> out = new HashMap<String, Integer>();
-        JSONObject root = new JSONObject(configJson);
+        JSONObject root;
+        try {
+            /* Android's org.json throws a checked JSONException here (the desktop jar does not),
+               so this catch is required to compile on the device toolchain. */
+            root = new JSONObject(configJson);
+        } catch (Exception e) {
+            /* A config that will not parse is a corrupt model, not an empty vocabulary: fail loudly
+               instead of synthesising with no symbols at all, which would only sound broken. */
+            throw new IllegalArgumentException("config.json will not parse: " + e.getMessage(), e);
+        }
         JSONObject vocab = root.optJSONObject("vocab");
         if (vocab == null) { return out; }
         for (java.util.Iterator<String> it = vocab.keys(); it.hasNext(); ) {

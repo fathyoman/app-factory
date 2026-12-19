@@ -32,6 +32,13 @@ public final class KemetoneVoiceCheck {
         check(vocab.containsKey("ʔ") && vocab.get("ʔ") == 148, "الـʔ عندها id 148");
         check(vocab.containsKey("ʤ") && vocab.get("ʤ") == 82, "الـʤ عندها id 82 (مش dʒ)");
 
+        /* A corrupt config must fail loudly, not yield an empty vocabulary: an empty map means every
+           symbol is dropped and the model hums. */
+        boolean threw = false;
+        try { KemetoneVoice.vocabFromConfig("{not json"); }
+        catch (IllegalArgumentException e) { threw = true; }
+        check(threw, "config بايظ بيرمي IllegalArgumentException مش بيرجّع vocab فاضي");
+
         /* The reference run of the model's own sample produced 361 tokens for this phoneme string. */
         String ipa = "ʔimbˈaːriħ rˈuːħt wˈast albˈalad mˈaʕ sˈaːħbiː wˌiaːtfˈarraɡnˌaː ʕˈalaː almˈaħallˌaːt alʔadˈiːmat";
         int[] ids = KemetoneVoice.tokenIds(ipa, vocab);

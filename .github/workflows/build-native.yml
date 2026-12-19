@@ -82,6 +82,11 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
+      - name: KemeTone text side compiles against Android's org.json
+        # The desktop checks compile against the Maven org.json jar, where JSONException is
+        # unchecked. Android's is checked, and that difference failed a release build at
+        # KemetoneVoice.java:34. This compiles the file against a stub with Android's shape.
+        run: bash qa/kemetone-voice/strict-json.sh
       - name: Arabic G2P shim (JNI into the espeak-ng inside sherpa-onnx)
         # libnova_g2p.so is one small C++ file: it opens libsherpa-onnx-c-api.so, resolves
         # espeak_Initialize/SetVoiceByName/TextToPhonemes and points espeak at the espeak-ng-data
