@@ -6696,6 +6696,37 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== تنضيف حالة قديمة =====
+   الإعدادات بتتخزن على الموبايل، ونسخة قديمة من التطبيق ممكن تسيب وراها قيمة مش موجودة
+   في النسخة الجديدة (مزود اتشال، وضع موديل اتغيّر اسمه). القيمة دي بتتقري بعد كده كأنها
+   صحيحة، فالتطبيق بيحاول يستخدم حاجة مش موجودة ويفشل من غير ما حد يفهم ليه. الفحص ده
+   بيرجّع القيم المعروفة بس، ويسجّل أي حاجة اتصلحت في سجل التشخيص. */
+(function(){
+  if(window.__nvClean){return;}
+  window.__nvClean=1;
+  var PROV=['gemini','groq','openrouter','pollinations','custom'];
+  var MODES=['single','auto','group'];
+  function log(msg){
+    try{if(typeof nvLog==='function'){nvLog('state_clean',msg);}}catch(e){}
+    try{if(window.console&&console.log){console.log('state_clean',msg);}}catch(e){}
+  }
+  function run(){
+    var fixed=[];
+    try{
+      var p=localStorage.getItem('aiProvider');
+      if(p&&PROV.indexOf(p)<0){localStorage.setItem('aiProvider','gemini');fixed.push('provider '+p+' -> gemini');}
+      var m=localStorage.getItem('aiModelMode');
+      if(m&&MODES.indexOf(m)<0){localStorage.removeItem('aiModelMode');fixed.push('mode '+m+' -> default');}
+    }catch(e){}
+    window.__nvCleanFixes=fixed;
+    if(fixed.length){log('اتصلح: '+fixed.join(' · '));}
+    return fixed;
+  }
+  window.nvStateClean=run;
+  setTimeout(function(){try{run();}catch(e){}},1500);
+})();
+</script>
+<script>
 /* ===== نسخة نوفا: التطبيق اللي متثبّت والواجهة اللي شغالة =====
    الواجهة تقدر تتحدّث لوحدها (تحديث صغير بيتخزن على الموبايل وبيشتغل مكان واجهة التطبيق)،
    فساعتها اللي على الشاشة مش هو اللي في الـAPK. الرقمين هنا بيخلّوا ده باين، وزرار واحد
