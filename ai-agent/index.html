@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-state.js"></script>
 <script src="nova-modes.js"></script>
 <script src="nova-quick.js"></script>
 <script src="mic-layer.js"></script>
@@ -5929,6 +5930,16 @@ window.TAILR=TAILR;window.tailNote=tailNote;
 window.nvTrace=function(n){try{return window.NovaTrace?NovaTrace.dump(n||5):'';}catch(e){return '';}};
 window.nvMode=function(){try{return localStorage.getItem('aiModelMode')||'auto';}catch(e){return 'auto';}};
 window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);return v;}catch(e){return 'auto';}};
+/* الحالة الصادقة: كل حاجة من مصدرها على الجهاز، والناقص بيتقال قبل ما يتجرب مش بعده. */
+window.nvStateFacts=function(){
+  var f={providerName:'',online:!!(navigator&&navigator.onLine),speaker:false,mic:false,localModel:false,memory:(window.HIST&&HIST.length)||0};
+  try{if(!OFF.on){var pv=localStorage.getItem('aiProvider')||'gemini';if(usable(pv)){f.providerName=provCfg(pv).name;}}}catch(e){}
+  try{f.speaker=!!(window.Android&&(Android.speak||Android.speakNative));}catch(e){}
+  try{f.mic=!!((window.Android&&Android.startVoiceInput)||(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia));}catch(e){}
+  try{f.localModel=!!(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready());}catch(e){}
+  return f;
+};
+window.nvState=function(){try{return window.NovaState?NovaState.sentence(nvStateFacts()):'';}catch(e){return '';}};
 function tailRow(){
   var l=TAILR.last;
   if(!l){
