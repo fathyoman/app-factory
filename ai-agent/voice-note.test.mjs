@@ -27,7 +27,10 @@ if (i < 0 || j < 0) { bad('the voice note block is not in the page'); process.ex
 const BLOCK = PAGE.slice(i, j);
 
 globalThis.window = globalThis;
-globalThis.localStorage = { getItem: () => 'Achernar', setItem() {}, removeItem() {} };
+globalThis.localStorage = { getItem: (k) => (k === 'aiGeminiVoice' ? 'Sulafat' : null), setItem() {}, removeItem() {} };
+/* The voice note block is evaluated on its own; these two live outside it. */
+globalThis.cloudVoice = () => 'Sulafat';
+globalThis.cloudStyle = () => 'warm, soft and natural';
 globalThis.chat = { appendChild() {}, scrollTop: 0, scrollHeight: 0 };
 globalThis.document = { createElement: () => ({ style: {}, appendChild() {}, textContent: '', className: '' }), getElementById: () => null };
 globalThis.DB = { add: async () => 1 };

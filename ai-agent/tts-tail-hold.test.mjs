@@ -30,7 +30,8 @@ function extract(name) {
 }
 
 const FNS = ['nbClean', 'nbSplit', 'gtChunks', 'gtHd', 'gtB64All', 'gtPcmOne', 'gtPcmAll', 'gtPcm',
-  'gtPost', 'gtFetch', 'gSpeak', 'nbPlay', 'nbEnsure', 'nbReady', 'gkey', 'cleanKey', 'gtFriendly', 'engHold'];
+  'gtPost', 'gtFetch', 'gSpeak', 'nbPlay', 'nbEnsure', 'nbReady', 'gkey', 'cleanKey', 'gtFriendly', 'engHold',
+  'cloudVoice', 'cloudStyle'];
 
 // window.__onSpeakDone is an assignment, not a declaration; slice it out by brace matching.
 function extractAssign(name) {
