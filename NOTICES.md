@@ -11,8 +11,12 @@ the APK today** from **what the Egyptian voice adds**.
 | **espeak-ng** | linked **statically** into `libsherpa-onnx-c-api.so` (symbols such as `espeak_Initialize`, `espeak_TextToPhonemes` are exported from that file), and `espeak-ng-data` ships in `assets/nabra-esp.zip` | **GPL-3.0-or-later** |
 | sherpa-onnx (v1.12.14) | Android shared libraries in `jniLibs/` | Apache-2.0 |
 | ONNX Runtime (1.20.0) | `com.microsoft.onnxruntime:onnxruntime-android` | MIT |
-| Piper Arabic voice `ar_JO-SA_dii-high` | downloaded on demand (Jordanian voice, fallback) | MIT (Piper voice model) |
+| Piper Arabic voice `ar_JO-SA_dii-high` (int8) | downloaded on demand into the app's private storage (Jordanian voice, the third choice: after the cloud voice and after KemeTone) | **CC BY-NC-SA 4.0** — non-commercial, and the licence must travel with any redistribution of the model. Stated by the model itself: https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8 |
 | llama.cpp / ggml, LiteRT-LM, Tesseract4Android, Conscrypt, Bouncy Castle, libadb-android, spake2-android | as listed in `app/build.gradle` | see each project |
+
+**Two of these are not permissive.** espeak-ng is GPL-3.0-or-later, and the Jordanian voice is
+CC BY-NC-SA 4.0, which forbids commercial use and requires the licence to be passed on. The Egyptian
+voice is Apache-2.0, so it carries neither restriction.
 
 **The espeak-ng point is the one that matters for distribution.** It is GPL-3.0-or-later and it is
 linked into a library this app ships, so a publicly distributed APK already carries the obligations
