@@ -9218,8 +9218,10 @@ function dgExport(){
 }
 function nvCloudMemoryToggle(){
   var key='novaCloudMemoryConsent',enabled=localStorage.getItem(key)==='1';
-  if(enabled){localStorage.removeItem(key);addMsg('bot','اتلغت موافقة إرسال الذاكرة للموديلات السحابية. هتفضل محفوظة على الموبايل.');}
-  else if(window.confirm('لو وافقت، ممكن إرسال الملاحظات التي حفظتها في ذاكرة Nova إلى مزود النموذج السحابي المختار لتخصيص الردود. الموافقة اختيارية وقابلة للإلغاء من الإعدادات. هل توافق؟')){localStorage.setItem(key,'1');addMsg('bot','اتفعّلت مشاركة الذاكرة مع المزود السحابي. تقدر تلغيها من الإعدادات في أي وقت.');}
+  /* الموافقة دي خصوصية، وبتتاخد من جوه الإعدادات: تأكيدها لازم يبان جنب زرارها مش في الشات وراها. */
+  var _cb=document.getElementById('nvCloudMemoryButton');
+  if(enabled){localStorage.removeItem(key);nvSay('اتلغت موافقة إرسال الذاكرة للموديلات السحابية. هتفضل محفوظة على الموبايل.',_cb);}
+  else if(window.confirm('لو وافقت، ممكن إرسال الملاحظات التي حفظتها في ذاكرة Nova إلى مزود النموذج السحابي المختار لتخصيص الردود. الموافقة اختيارية وقابلة للإلغاء من الإعدادات. هل توافق؟')){localStorage.setItem(key,'1');nvSay('اتفعّلت مشاركة الذاكرة مع المزود السحابي. تقدر تلغيها من الإعدادات في أي وقت.',_cb);}
   nvRenderCloudMemoryConsent();
 }
 function nvRenderCloudMemoryConsent(){

@@ -94,3 +94,10 @@ test('a brain download that finishes says so where the download was watched', ()
   assert.ok(b.includes('nvSay(\'تنزيل الموديل مكملش: '), 'a failed download still goes to the chat');
   assert.ok(!b.includes("addMsg('bot'"), 'the download end still goes to the chat');
 });
+
+test('the cloud-memory consent answers next to its own switch', () => {
+  const b = body('nvCloudMemoryToggle');
+  assert.ok(b.includes("document.getElementById('nvCloudMemoryButton')"), 'the consent answer has no anchor');
+  assert.ok(b.includes('nvSay('), 'the consent answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the consent answer still goes to the chat');
+});
