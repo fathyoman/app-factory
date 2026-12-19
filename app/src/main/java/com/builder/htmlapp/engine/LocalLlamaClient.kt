@@ -39,11 +39,23 @@ interface TrimReporting {
     fun lastTrimmedTokens(): Int
 }
 
-/** Default local model: Qwen2.5-1.5B-Instruct Q4_K_M (Apache-2.0), pinned by size and sha256. Downloaded in the app, never in git. */
+/**
+ * The on-device model this path loads.
+ *
+ * It used to be a second pin of its own - Qwen2.5-1.5B, 1,117,320,736 bytes - while the brain screen
+ * downloaded Qwen3-0.6B, 396,705,472 bytes, so the app had two models under one name and the phone
+ * report named a file the downloader never fetched. The definition now comes from
+ * [com.builder.htmlapp.localbrain.BrainPins.SMALL], the same object the tier picker and the downloader
+ * read, so the size, the hash and the file name cannot disagree again.
+ *
+ * Which tier a phone gets is decided by its free RAM (BrainPins.pick), not here: Fathy's phone showed
+ * 2.1 GB free, below the 2.2 GB the 1.7B tier needs, so it gets the 0.6B one.
+ */
 object LlamaModel {
-    const val FILE_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    const val SIZE_BYTES = 1_117_320_736L
-    const val SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+    private val pin = com.builder.htmlapp.localbrain.BrainPins.SMALL
+    val FILE_NAME: String get() = pin.file
+    val SIZE_BYTES: Long get() = pin.bytes
+    val SHA256: String get() = pin.sha256
 
     /** True only when the file has the pinned size and hash. A partial or swapped download is rejected. */
     fun verify(file: File, size: Long = SIZE_BYTES, sha256: String = SHA256): Boolean {
