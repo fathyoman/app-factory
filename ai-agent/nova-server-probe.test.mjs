@@ -46,6 +46,8 @@ r = await P('https://box.local/v1', '', res(403, ''));
 check(r.code === 'auth', '403 → نفس الرسالة');
 r = await P('https://box.local/v1', '', res(404, ''));
 check(r.code === 'notopenai' && /OpenAI/.test(r.message), '404 → مسار مش موجود، والرسالة بتقول إيه المتوقع');
+r = await P('https://box.local/v1', '', res(429, ''));
+check(r.code === 'limit' && /الحد/.test(r.message) && !/راجع عنوان/.test(r.message), '429 → الحد خلص، مش عنوان غلط');
 r = await P('https://box.local/v1', '', res(500, ''));
 check(r.code === 'status' && r.status === 500 && /500/.test(r.message), '500 → كود الخطأ في الرسالة');
 

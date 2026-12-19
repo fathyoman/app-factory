@@ -4074,6 +4074,9 @@ function nvServerProbe(url,key,fetchFn){
     var st=Number((r&&r.status)||0);
     if(st===401||st===403){return {code:'auth',ok:false,models:[],message:'السيرفر رد إن المفتاح غلط أو مش مسموح. راجع المفتاح.'};}
     if(st===404){return {code:'notopenai',ok:false,models:[],message:'وصلت للسيرفر بس مفيش مسار /models. اتأكد إنه سيرفر متوافق مع OpenAI (زي Ollama أو LM Studio).'};}
+    /* 429 مش عنوان غلط: المفتاح شغال والحد خلص. الرسالة القديمة كانت بتقول «راجع العنوان» وتبعت
+       المستخدم يدوّر في المكان الغلط. */
+    if(st===429){return {code:'limit',ok:false,status:429,models:[],message:'السيرفر رد إن الحد خلص (429). الاتصال والمفتاح شغالين — استنى شوية أو استخدم مفتاح تاني.'};}
     if(st&&st>=400){return {code:'status',ok:false,status:st,models:[],message:'السيرفر رد بكود '+st+'. راجع عنوان السيرفر.'};}
     var read=(r&&r.text)?r.text():Promise.resolve('');
     return Promise.resolve(read).then(function(t){
