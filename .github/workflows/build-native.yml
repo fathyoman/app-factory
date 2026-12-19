@@ -83,6 +83,21 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
+      - name: On-device llama engine (built from the pinned source)
+        # The APK used to carry a committed libnova_llama.so that no release step had built. Now the
+        # release builds it here, from the pinned commit, and refuses to continue unless the result
+        # passes the gate: present, non-empty, arm64, 16 KB aligned, self-contained, 4 JNI exports,
+        # newer than this build, and every source path it was compiled from exists at the pin.
+        run: |
+          set -e
+          export LLAMA_SRC=/tmp/llama.cpp
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/* | tail -1)}"
+          START=$(date +%s)
+          ABIS=arm64-v8a bash scripts/build-llama-android.sh
+          bash scripts/verify-llama-lib.sh --so app/src/main/jniLibs/arm64-v8a/libnova_llama.so             --pin 616c931e4b6ea7dc8d3f59e2e056d056ffcbd8af --abi arm64-v8a --since "$START" \
+            | tee /tmp/llama-manifest.txt
+          grep -q 'RESULT: PASSED' /tmp/llama-manifest.txt
+          echo "built at $(date -u +%FT%TZ)" >> /tmp/llama-manifest.txt
       - name: KemeTone text side compiles against Android's org.json
         # The desktop checks compile against the Maven org.json jar, where JSONException is
         # unchecked. Android's is checked, and that difference failed a release build at
@@ -208,6 +223,27 @@ jobs:
           echo "Spake2Role descriptor count: $ROLE" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$CTX" -eq 0 ] || [ "$ROLE" -eq 0 ]; then
             echo "FATAL: the Spake2 pairing classes are missing from the APK dex (Spake2Context=$CTX, Spake2Role=$ROLE); libadb reaches them reflectively, so wireless pairing would throw NoClassDefFoundError on the phone"
+            exit 1
+          fi
+      - name: Check the APK carries the llama engine this build produced
+        # The engine inside the APK has to be the one this run built and gated, not a file that was
+        # sitting in jniLibs. Comparing against the built binary is the check a fixed hash cannot
+        # do: it compares this build with itself.
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/signed.apk"
+          BUILT=app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+          [ -f "$BUILT" ] || { echo "FATAL: the llama engine was not built in this run"; exit 1; }
+          mkdir -p /tmp/apk-llama && unzip -o -q "$APK" 'lib/arm64-v8a/libnova_llama.so' -d /tmp/apk-llama
+          IN_APK=/tmp/apk-llama/lib/arm64-v8a/libnova_llama.so
+          [ -f "$IN_APK" ] || { echo "FATAL: the APK has no lib/arm64-v8a/libnova_llama.so"; exit 1; }
+          A=$(sha256sum "$IN_APK" | cut -d' ' -f1)
+          B=$(sha256sum "$BUILT" | cut -d' ' -f1)
+          echo "engine in APK: $A" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "engine built:  $B" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat /tmp/llama-manifest.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          if [ "$A" != "$B" ]; then
+            echo "FATAL: the APK ships a libnova_llama.so that this build did not produce"
             exit 1
           fi
       - name: Sign and verify AAB

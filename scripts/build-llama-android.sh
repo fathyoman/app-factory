@@ -18,7 +18,10 @@ git -C "$SRC" checkout -q "$PIN"
 echo "checked out: $(git -C "$SRC" rev-parse HEAD)"
 head -2 "$SRC/LICENSE"
 
-for abi in arm64-v8a x86_64; do
+# The release ships arm64-v8a only; the debug workflow asks for x86_64 as well for the emulator.
+ABIS=${ABIS:-"arm64-v8a x86_64"}
+echo "abis: $ABIS"
+for abi in $ABIS; do
   cmake -S app/src/main/cpp-llama -B "/tmp/lnb-$abi" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-24 \
@@ -40,6 +43,7 @@ for abi in arm64-v8a x86_64; do
 done
 # Free the multi-GB clone and build trees; the emulator step needs the disk for the AVD.
 df -h / | tail -1
-rm -rf "$SRC" /tmp/lnb-arm64-v8a /tmp/lnb-x86_64 /tmp/lnc-arm64-v8a.log /tmp/lnc-x86_64.log
+for abi in $ABIS; do rm -rf "/tmp/lnb-$abi" "/tmp/lnc-$abi.log"; done
+rm -rf "$SRC"
 df -h / | tail -1
 # Libraries are stripped; run by build-debug.yml before the APK build.

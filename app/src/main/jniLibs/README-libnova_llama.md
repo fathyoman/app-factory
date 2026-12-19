@@ -1,7 +1,12 @@
-# libnova_llama.so — the prebuilt on-device engine
+# libnova_llama.so — the on-device engine
 
-Committed binary, because the release workflow (`build-native.yml`) does not build native code
-and the workflow scope is not ours to change. The APK picks it up from this folder with no CI step.
+**The release build now builds this file from the pinned source** (`build-native.yml`, step
+"On-device llama engine"), and fails the build unless the result passes `scripts/verify-llama-lib.sh`
+and the APK carries the same bytes. The copy in this folder is a convenience for local builds and
+tests; it is no longer the source of truth for what ships.
+
+The release ships **arm64-v8a only**. There is no x86_64 engine in the APK, so emulators and x86
+devices have no on-device model and fall back to the network or the phone's own path.
 
 - file: `arm64-v8a/libnova_llama.so`
 - bytes: 5,084,648 (stripped with `llvm-strip --strip-unneeded`)
@@ -10,6 +15,14 @@ and the workflow scope is not ours to change. The APK picks it up from this fold
 - NDK: r27c (`android-ndk-r27c`), toolchain `build/cmake/android.toolchain.cmake`
 - ABI: arm64-v8a only, `ANDROID_PLATFORM=android-24`, `CMAKE_BUILD_TYPE=Release`
 - LOAD segment alignment: `0x4000` (16 KB, required by Android 15 on 16 KB-page devices)
+
+## The gate
+
+`scripts/verify-llama-lib.sh` refuses a file that is missing, too small, not an ELF, the wrong
+architecture, not 16 KB aligned, carrying unresolved llama/ggml symbols, missing a JNI export, older
+than the build that asked for it, or built from a tree that does not match the pin. The last one is
+`scripts/llama-provenance.py`: every `/tmp/llama.cpp/...` path baked into the binary must exist at the
+pinned commit. `qa/llama-lib/run.sh` exercises every failure mode.
 
 ## How it was built
 
@@ -43,5 +56,6 @@ the intent: file-backed and evictable, never copied into anonymous memory, never
 ```sh
 llvm-readelf -l libnova_llama.so | awk '/LOAD/{print $NF}' | sort -u   # expect 0x4000
 nm -D --undefined-only libnova_llama.so | grep -cE ' (llama_|ggml_)'    # expect 0
-nm -D --defined-only  libnova_llama.so | grep -c Java_com_builder_htmlapp  # expect 3
+nm -D --defined-only  libnova_llama.so | grep -c Java_com_builder_htmlapp  # expect 4
+scripts/verify-llama-lib.sh --so libnova_llama.so --pin 616c931e4b6ea7dc8d3f59e2e056d056ffcbd8af
 ```
