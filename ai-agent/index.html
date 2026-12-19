@@ -3965,24 +3965,31 @@ function nvFormFieldsRead(){
 /* تنفيذ خطة الفورم: كل كتابة نداء لوحده على الجسر (اللي بيعدي على بوابة الموافقة)، ومفيش أي
    دوس على إرسال/دفع/تأكيد. لو الجسر رجّع «محتاج موافقة» بنقف ونقول للمستخدم. */
 function nvFillForm(wants){
-  var fields=nvFormFieldsRead();
-  if(fields===null){return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});}
-  if(!fields.length){return Promise.resolve({ok:false,code:'nofields',steps:[],message:'مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش مسموح في «تحكم نوفا»، فعّله الأول.'});}
-  var plan=nvFormPlan(fields,wants);
-  var out=[],stopped=false;
+  try{ if(!window.Android||typeof Android.formFields!=='function'){ throw new Error('nobridge'); } }catch(e){
+    return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});
+  }
+  var list=wants||[],out=[];
+  /* الحقول بتتقرا تاني قبل كل خانة: الشاشة بتتغيّر بعد الكتابة (سكرول أو حقول بتظهر)، ومعرّف
+     اتقرا في الأول ممكن ميبقاش هو نفسه في الآخر. */
   function step(i){
-    if(stopped||i>=plan.length){return Promise.resolve({ok:!stopped,steps:out,message:''});}
-    var s=plan[i];
+    if(i>=list.length){return Promise.resolve({ok:true,steps:out,message:''});}
+    var fields=nvFormFieldsRead();
+    if(fields===null||!fields.length){
+      return Promise.resolve({ok:false,code:'nofields',steps:out,message:i===0
+        ? 'مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش مسموح في «تحكم نوفا»، فعّله الأول.'
+        : 'الشاشة اتغيّرت ومبقتش شايف حقول.'});
+    }
+    var one=nvFormPlan(fields,[list[i]]);
+    var s=one[0]||{ok:false,code:'missing',label:String((list[i]||{}).label||''),message:'مش لاقي الخانة'};
     if(!s.ok){
       out.push({label:s.label||'',ok:false,code:s.code,why:s.message});
       if(s.code==='secret'){return step(i+1);}
-      stopped=true;
       return Promise.resolve({ok:false,code:s.code,steps:out,message:s.message});
     }
     var r={};
     try{r=JSON.parse(Android.formType(s.fieldId,s.value)||'{}');}catch(e){r={ok:false,code:'error',why:String((e&&e.message)||e)};}
     out.push({label:s.label,fieldId:s.fieldId,ok:!!r.ok,code:r.code||'',why:r.why||''});
-    if(!r.ok){stopped=true;return Promise.resolve({ok:false,code:r.code||'failed',steps:out,message:r.why||'الكتابة فشلت'});}
+    if(!r.ok){return Promise.resolve({ok:false,code:r.code||'failed',steps:out,message:r.why||'الكتابة فشلت'});}
     return step(i+1);
   }
   return step(0);

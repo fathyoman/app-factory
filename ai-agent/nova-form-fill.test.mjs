@@ -78,6 +78,18 @@ api = build({});
 r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
 check(r.code === 'nobridge' && /مش متاحة/.test(api.text(r)), 'من غير جسر بيقول إنها مش متاحة');
 
+/* ---- الحقول بتتقرا تاني قبل كل خانة ---- */
+let reads = 0;
+let typed = [];
+api = build({
+  formFields: () => { reads++; return JSON.stringify(reads === 1 ? fields : fields.slice(1)); },
+  formType: (id, v) => { typed.push([id, v]); return JSON.stringify({ ok: true, code: 'ok' }); }
+});
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }, { label: 'الإيميل', value: 'f@x.com', source: 'user' }]);
+check(reads >= 2, 'الشاشة اتقرت تاني قبل الخانة التانية: ' + reads);
+check(typed.length === 2, 'الاتنين اتكتبوا رغم إن الشجرة اتغيّرت');
+check(typed[1][0] === 'mail', 'التانية راحت على الخانة الصح بعد إعادة القراءة');
+
 /* ---- أداة fill_form مسجّلة ---- */
 check(/name:'fill_form'/.test(page), 'الأداة معرّفة للموديل');
 check(/fill_form:'reversible'/.test(page), 'وليها تصنيف في GATEKIND');
