@@ -1614,7 +1614,7 @@ function cskParse(raw){raw=String(raw||'').replace(/\r/g,'').trim();var name='',
 function cskRender(){var c=document.getElementById('cskList');if(!c){return;}c.innerHTML='';if(!CSK.length){c.innerHTML='<div class="s pad">المهارات الجاهزة (أكتر من 100) في "مكتبة المهارات" من الإعدادات. هنا بتظهر المهارات اللي بتكتبها أنت. اكتب واحدة تحت أو افتح ملف SKILL.md.</div>';return;}
  CSK.forEach(function(s,i){var r=document.createElement('div');r.className='row';r.innerHTML='<div class="rt"><div class="t"></div><div class="s"></div></div>';r.querySelector('.t').textContent=s.name;r.querySelector('.s').textContent=(enabledPacks[s.id]?'شغالة. ':'مقفولة (فعّلها من قايمة المهارات فوق). ')+'اضغط للحذف';
   r.onclick=function(){if(confirm('تمسح مهارة "'+s.name+'"؟')){CSK.splice(i,1);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));cskSync();cskRender();renderPacks();}};c.appendChild(r);});}
-function cskAdd(){var ta=document.getElementById('cskText');if(!ta.value.trim()){return;}var p=cskParse(ta.value);CSK.push({id:'c_'+Date.now(),name:p.name,text:p.text});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));var id=CSK[CSK.length-1].id;enabledPacks[id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));ta.value='';cskSync();cskRender();renderPacks();if(window.Android&&Android.toast){Android.toast('اتحفظت المهارة وهي شغالة');}}
+function cskAdd(){var ta=document.getElementById('cskText');if(!ta.value.trim()){nvSay('اكتب المهارة الأول (أو دوس «نموذج» واملا الفراغات).',ta);return;}var p=cskParse(ta.value);CSK.push({id:'c_'+Date.now(),name:p.name,text:p.text});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));var id=CSK[CSK.length-1].id;enabledPacks[id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));ta.value='';cskSync();cskRender();renderPacks();if(window.Android&&Android.toast){Android.toast('اتحفظت المهارة وهي شغالة');}}
 function cskTemplate(){document.getElementById('cskText').value='---\nname: اسم المهارة\ndescription: امتى تستخدمها\n---\nاكتب هنا التعليمات اللي عايز Nova تلتزم بيها.';}
 function cskPick(){document.getElementById('cskFile').click();}
 document.getElementById('cskFile').onchange=function(e){var f=e.target.files[0];if(!f){return;}var rd=new FileReader();rd.onload=function(){document.getElementById('cskText').value=String(rd.result||'').slice(0,4000);};rd.readAsText(f);e.target.value='';};
@@ -5689,7 +5689,7 @@ function nbRender(){
   var d=document.getElementById('nbDel');if(d){d.style.display=(NB.ready||NB.have)?'inline-block':'none';}
 }
 async function nbClick(){
-  if(NB.busy){return;}NB.failed=false;
+  if(NB.busy){nbStat('لسه بيجهّز الصوت. استنى ثانية وجرب تاني.');return;}NB.failed=false;
   if(!NB.ready){
     var have=true;try{for(var i=0;i<NB_FILES.length;i++){if(!(await nbGet(NB_FILES[i][0]))){have=false;break;}}}catch(e){have=false;}
     if(have){nbStat('بجهّز الصوت...');try{await nbSetup();localStorage.setItem('aiNabra','1');nbStat('جاهز.');}catch(e){nbStat('فشل التجهيز ('+NB.err+')');}nbRender();return;}
