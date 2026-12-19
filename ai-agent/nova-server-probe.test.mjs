@@ -63,6 +63,12 @@ check(/مش JSON/.test(r.message), 'والرسالة بتقول إن الرد م
 r = await P('https://box.local/v1', '', res(200, ''));
 check(r.ok === false, 'رد ٢٠٠ فاضي مابيتحسبش «شغال»');
 
+/* ---- «جرّب رد» بينجح: بيحفظ العنوان والموديل ---- */
+check(/localStorage\.setItem\('customModel',String\(m\|\|''\)\.trim\(\)\)/.test(page),
+  'نجاح «جرّب رد» بيحفظ اسم الموديل');
+check(/if\(r\.ok\)\{[\s\S]{0,200}?localStorage\.setItem\('customUrl'/.test(page),
+  'وبيحفظ العنوان كمان');
+
 /* ---- جرّب رد: موديل تفكير بياخد الحد كله في التفكير ---- */
 const chat = (body) => () => Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(body) });
 r = await R('https://box.local/v1', '', 'thinker:7b', chat(JSON.stringify({ choices: [{ message: { content: '', reasoning_content: '...' }, finish_reason: 'length' }] })));

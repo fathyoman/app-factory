@@ -4215,6 +4215,15 @@ function nvServerTryReplyUI(){
   var m=(document.getElementById('customModel')||{}).value||'';
   if(out){out.textContent='بجرّب رد من الموديل...';}
   return nvServerTryReply(u,k,m).then(function(r){
+    /* «جرّب رد» نجح: نحفظ العنوان والموديل والمفتاح زي زرار الفحص، وإلا اللي كتبه يضيع ويبقى
+       محتاج يعيده كل مرة يفتح الإعدادات. */
+    if(r.ok){
+      try{
+        localStorage.setItem('customUrl',String(u||'').trim());
+        localStorage.setItem('customModel',String(m||'').trim());
+        if(k){localStorage.setItem('customKey',k);}
+      }catch(e){}
+    }
     if(out){out.textContent=r.message;}
     try{DG.add('server','reply '+r.code+(r.status?(' '+r.status):''));}catch(e){}
     nvSrvSave(r);
