@@ -3855,6 +3855,98 @@ function nvServerUrlProblem(u){
    بيسأل مسار /models المتوافق مع OpenAI (Ollama وLM Studio بيدعموه) وبيرجّع كود مفهوم:
    url (العنوان غلط أو مش https) / auth (المفتاح) / notopenai (مسار مش موجود) / status / down.
    الدالة بتاخد fetch من برّه عشان تتست من غير شبكة. */
+/* ===== تعبئة الفورم: القرار قبل أي كتابة =====
+   بتاخد حقول الشاشة اللي اتقرت (label/hint/id) والقيم اللي المستخدم عايزها، وبترجّع لكل قيمة:
+   تتكتب في أنهي خانة، أو «مش لاقي الخانة»، أو رفض. الدالة دي مابتلمسش أي فعل بنفسها: الكتابة
+   نفسها بتمشي بعد كده على بوابة الموافقة زي أي فعل تاني. وأول فشل بيوقف الخطة كلها.
+   «إرسال/ادفع/تأكيد/اشتري» مش خانات: لو الهدف كده، الخطة بترفض وما بتدوسش. */
+function nvFormNorm(s){
+  return String(s==null?'':s)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا')
+    .replace(/ى/g,'ي')
+    /* في الفورم بس: «ة/ه» بتتوحد عشان اسم الخانة يطابق اللي المستخدم يقوله بأي رسم. */
+    .replace(/ة/g,'ه')
+    .toLowerCase()
+    .replace(/[.,!?؟،؛:"'«»()\[\]{}<>\/\\|_+=*&^%$#@~`ـ-]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+var NV_FORM_SUBMIT=['ارسال','ادفع','دفع','تاكيد','اشتري','شراء','احجز','submit','pay','confirm','checkout','place order','buy now'];
+/* الأسرار ممنوعة تمامًا: نوفا ما بتكتبهاش ولا بتحفظها. الخانة دي بتتساب للمستخدم ويكمّل الباقي. */
+var NV_FORM_SECRET=['كلمه السر','الباسورد','باسورد','password','passcode','pin','رمز التحقق','كود التحقق','كود التفعيل','otp','one time','cvv','cvc','رقم الكارت','رقم البطاقه','card number','الرقم القومي','رقم قومي','ssn'];
+function nvFormIsSecret(label,hint){
+  var t=nvFormNorm(String(label||'')+' '+String(hint||''));
+  if(!t){return false;}
+  for(var i=0;i<NV_FORM_SECRET.length;i++){
+    var w=nvFormNorm(NV_FORM_SECRET[i]);
+    if(w&&t.indexOf(w)>=0){return true;}
+  }
+  return false;
+}
+function nvFormIsSubmit(label){
+  var t=nvFormNorm(label);
+  if(!t){return false;}
+  for(var i=0;i<NV_FORM_SUBMIT.length;i++){
+    var w=nvFormNorm(NV_FORM_SUBMIT[i]);
+    if(w&&(t===w||t.indexOf(w)>=0)){return true;}
+  }
+  return false;
+}
+function nvFormPlan(fields,wants){
+  var out=[],used={};
+  var list=fields||[],req=wants||[];
+  for(var i=0;i<req.length;i++){
+    var w=req[i]||{};
+    var label=String(w.label||'').trim();
+    var value=String(w.value==null?'':w.value);
+    if(!label){
+      out.push({ok:false,code:'nolabel',message:'فيه قيمة من غير اسم خانة، ومش هخمّن خانة.'});
+      break;
+    }
+    if(nvFormIsSubmit(label)){
+      out.push({ok:false,code:'submit',label:label,message:'«'+label+'» مش خانة، دي حاجة بتأكد أو بتدفع. مش بدوس عليها.'});
+      break;
+    }
+    /* مصدر القيمة لازم يبقى معروف: كلام المستخدم نفسه، أو حاجة هو قالها ومحفوظة. */
+    var src=String(w.source||'');
+    if(src!=='user'&&src!=='memory'){
+      out.push({ok:false,code:'nosource',label:label,message:'القيمة دي مصدرها مش معروف، ومش هكتبها من عندي.'});
+      break;
+    }
+    if(!value.trim()){
+      out.push({ok:false,code:'novalue',label:label,message:'محتاج منك قيمة «'+label+'» — مش هخترعها.'});
+      break;
+    }
+    if(nvFormIsSecret(label,'')){
+      out.push({ok:false,code:'secret',label:label,message:'الخانة دي اكتبها إنت: «'+label+'»'});
+      continue;
+    }
+    var want=nvFormNorm(label),hit=-1;
+    for(var j=0;j<list.length;j++){
+      if(used[j]){continue;}
+      var f=list[j]||{};
+      var hay=nvFormNorm(f.label)+' '+nvFormNorm(f.hint);
+      if(want&&hay.indexOf(want)>=0){hit=j;break;}
+    }
+    if(hit<0){
+      out.push({ok:false,code:'missing',label:label,message:'مش لاقي الخانة: '+label});
+      break;
+    }
+    var f2=list[hit]||{};
+    if(nvFormIsSubmit(f2.label)){
+      out.push({ok:false,code:'submit',label:label,message:'الخانة دي بتأكد أو بتدفع، مش بكتب فيها.'});
+      break;
+    }
+    if(f2.secret===true||nvFormIsSecret(f2.label,f2.hint)){
+      out.push({ok:false,code:'secret',label:label,message:'الخانة دي اكتبها إنت: «'+String(f2.label||label)+'»'});
+      continue;
+    }
+    used[hit]=1;
+    out.push({ok:true,code:'type',label:label,value:value,fieldId:String(f2.id||''),fieldLabel:String(f2.label||'')});
+  }
+  return out;
+}
 function nvServerProbe(url,key,fetchFn){
   var u=String(url||'').trim().replace(/\/+$/,'');
   var problem=nvServerUrlProblem(u);
