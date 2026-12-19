@@ -4094,7 +4094,25 @@ renderAdhkar();
 
 /* ===== attach file/image + morning summary ===== */
 var pendingAttach=null;
-function clearAttach(){pendingAttach=null;var c=document.getElementById('attachChip');c.style.display='none';c.textContent='';document.getElementById('attachFile').value='';}
+/* المرفق بيعيش في الذاكرة بس. لو قفلت التطبيق في النص، الصفحة بتقوم من غير مرفق: لازم تتقال،
+   مش تسيبك تفتكر إن الملف لسه معايا وتبعته من غيره. */
+function attRemember(name){try{localStorage.setItem('aiDraftAttach',String(name||''));}catch(e){}}
+function attForget(){try{localStorage.removeItem('aiDraftAttach');}catch(e){}}
+function attGoneLine(name){
+  var n=String(name||'').trim();
+  if(!n){return '';}
+  return '\uD83D\uDCCE \u00AB'+n.slice(0,60)+'\u00BB \u0645\u0634 \u0645\u0631\u0641\u0648\u0639 \u062a\u0627\u0646\u064a \u2014 \u0642\u0641\u0644\u062a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0641\u064a \u0627\u0644\u0646\u0635. \u0627\u0631\u0641\u0639\u0647 \u062a\u0627\u0646\u064a \u0644\u0648 \u0645\u062d\u062a\u0627\u062c\u0647.';
+}
+function attBootCheck(){
+  var name='';try{name=localStorage.getItem('aiDraftAttach')||'';}catch(e){name='';}
+  var line=attGoneLine(name);
+  attForget();
+  if(!line){return;}
+  var c=document.getElementById('attachChip');if(!c){return;}
+  c.textContent=line;c.style.display='block';
+}
+function clearAttach(){pendingAttach=null;attForget();var c=document.getElementById('attachChip');c.style.display='none';c.textContent='';document.getElementById('attachFile').value='';}
+setTimeout(attBootCheck,0);
 document.getElementById('attachFile').addEventListener('change',function(ev){
   var f=ev.target.files&&ev.target.files[0];if(!f){return;}
   var c=document.getElementById('attachChip');
@@ -4106,7 +4124,7 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
       cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
       var data=cv.toDataURL('image/jpeg',0.85).split(',')[1];
       URL.revokeObjectURL(url);
-      pendingAttach={name:f.name||'image',image:data};
+      pendingAttach={name:f.name||'image',image:data};attRemember(pendingAttach.name);
       c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال للتلخيص)';c.style.display='block';
     };
     img.onerror=function(){addMsg('bot','معرفتش أفتح الصورة دي.');clearAttach();};
@@ -4116,7 +4134,7 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
     pdfText(f).then(function(t){
       if(!t.trim()){addMsg('bot','الـ PDF ده مفيهوش نص قابل للقراءة (ممكن يكون صور ممسوحة).');clearAttach();return;}
       if(studyMode){saveStudyDoc(f.name||'file.pdf',t);addMsg('bot','اتحفظ كمرجع مذاكرة: '+(f.name||'file.pdf')+'. اسألني عنه.');clearAttach();return;}
-      pendingAttach={name:f.name||'file.pdf',text:t.slice(0,30000),cut:t.length>30000};
+      pendingAttach={name:f.name||'file.pdf',text:t.slice(0,30000),cut:t.length>30000};attRemember(pendingAttach.name);
       c.textContent='📎 PDF: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال للتلخيص)';
     }).catch(function(e){addMsg('bot','معرفتش أقرا الـ PDF: محتاج نت عشان أحمل القارئ. ('+(e&&e.message||e)+')');clearAttach();});
   }else{
@@ -4126,7 +4144,7 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
       if(t.indexOf('\u0000')>=0){addMsg('bot','الملف ده مش نصي (مثلا PDF أو Word). أنا بقرا النصوص والصور بس دلوقتي.');clearAttach();return;}
       var cut=t.length>30000;
       if(studyMode){saveStudyDoc(f.name||'file',t);addMsg('bot','اتحفظ كمرجع مذاكرة: '+(f.name||'file')+'. اسألني عنه.');clearAttach();return;}
-      pendingAttach={name:f.name||'file',text:t.slice(0,30000),cut:cut};
+      pendingAttach={name:f.name||'file',text:t.slice(0,30000),cut:cut};attRemember(pendingAttach.name);
       c.textContent='📎 ملف: '+pendingAttach.name+(cut?' (اتقص لأول 30 ألف حرف)':'')+' (اكتب سؤالك أو دوس إرسال للتلخيص)';c.style.display='block';
     };
     rd.onerror=function(){addMsg('bot','معرفتش أقرا الملف ده.');clearAttach();};
@@ -4444,7 +4462,7 @@ function snapCam(){
   var sc=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
   var cv=document.createElement('canvas');cv.width=Math.round(v.videoWidth*sc);cv.height=Math.round(v.videoHeight*sc);
   cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
-  pendingAttach={name:'camera.jpg',image:cv.toDataURL('image/jpeg',0.85).split(',')[1]};
+  pendingAttach={name:'camera.jpg',image:cv.toDataURL('image/jpeg',0.85).split(',')[1]};attRemember('camera.jpg');
   closeCam();
   var c=document.getElementById('attachChip');c.textContent='📷 صورة من الكاميرا (اكتب سؤالك: إيه ده؟ أو دوس إرسال للشرح)';c.style.display='block';
 }
