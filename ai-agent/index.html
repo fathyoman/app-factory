@@ -4192,6 +4192,21 @@ function nvServerTryReplyUI(){
   });
 }
 /* آخر نتيجة فحص بتتحفظ، عشان لما يفتح الإعدادات تاني يلاقي آخر حالة بدل ما يعيد الفحص. */
+/* /models بيرجّع كل حاجة على السيرفر: موديلات محادثة وموديلات embedding/rerank كمان. اختيار أول
+   واحد في القايمة كان ممكن يختار موديل embedding، وبعدها «جرّب رد» يفشل برسالة مالهاش معنى
+   للمستخدم. بنختار أول موديل محادثة، ولو مفيش بنسيب الخانة للمستخدم. */
+var NV_NONCHAT=['embed','bge-','bge_','minilm','rerank','whisper','clip','stable-diffusion','tts-','-tts'];
+function nvSrvIsChatModel(id){
+  var t=String(id||'').toLowerCase();
+  if(!t){return false;}
+  for(var i=0;i<NV_NONCHAT.length;i++){if(t.indexOf(NV_NONCHAT[i])>=0){return false;}}
+  return true;
+}
+function nvSrvPickModel(models){
+  var a=models||[];
+  for(var i=0;i<a.length;i++){if(nvSrvIsChatModel(a[i])){return String(a[i]);}}
+  return '';
+}
 function nvSrvSave(r){
   try{localStorage.setItem('aiSrvLast',JSON.stringify({m:String((r&&r.message)||''),ok:!!(r&&r.ok),ts:Date.now()}));}catch(e){}
 }
@@ -4238,7 +4253,11 @@ function nvServerTest(){
           var o=document.createElement('option');o.value=id;dl.appendChild(o);
         });
       }
-      if(mIn&&!String(mIn.value||'').trim()&&r.models.length){mIn.value=r.models[0];}
+      if(mIn&&!String(mIn.value||'').trim()){
+        var pick=nvSrvPickModel(r.models);
+        if(pick){mIn.value=pick;}
+        else if(r.models.length&&out){out.textContent=r.message+' كل اللي رجع شكله موديل مش محادثة (embedding مثلًا) — اكتب اسم موديل محادثة بإيدك.';}
+      }
       if(mIn&&String(mIn.value||'').trim()){try{localStorage.setItem('customModel',String(mIn.value).trim());}catch(e){}}
     }
     return r;
