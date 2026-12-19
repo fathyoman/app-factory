@@ -948,7 +948,9 @@ async function brainProve(){
   try{brainRefresh();}catch(e){}
 }
 function brainDl(){
-  var b=brainB();if(!b||!b.download){return;}
+  var b=brainB();
+  /* زرار مابيعملش حاجة أسوأ من زرار بيقول ليه. */
+  if(!b||!b.download){nvSay('التنزيل ده مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDlBtn'));return;}
   var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;dl.textContent='بينزل…';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
   try{b.download();}catch(e){if(dl){dl.disabled=false;}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
@@ -960,7 +962,11 @@ function brainDl(){
     brainRefresh();
   },6000);
 }
-function brainDel(){var b=brainB();if(b&&b.deleteModel){b.deleteModel();}setTimeout(brainRefresh,800);}
+function brainDel(){
+  var b=brainB();
+  if(!b||!b.deleteModel){nvSay('مسح الموديل مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDelBtn'));return;}
+  b.deleteModel();setTimeout(brainRefresh,800);
+}
 function brainTierSet(){var v=(document.getElementById('brainTier')||{}).value||'auto';localStorage.setItem('aiBrainTier',v);var b=brainB();if(b&&b.setTier){b.setTier(v);}setTimeout(brainRefresh,300);}
 window.__onBrainProgress=function(p){try{if(p%10===0){DG.add('dl','progress '+p+'%');}}catch(_){}var st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn');if(dl){dl.textContent='بينزل '+p+'%';}if(st){st.textContent='بينزل '+p+'%';}};
 window.__onBrainDone=function(ok,note){
