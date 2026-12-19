@@ -656,6 +656,30 @@ document.getElementById('skills').value=localStorage.getItem('aiSkills')||'';
 document.getElementById('provider').value=localStorage.getItem('aiProvider')||'gemini';
 ['groqKey','orKey','groqModel','orModel','customUrl','customModel','customKey','ghPat'].forEach(function(id){document.getElementById(id).value=localStorage.getItem(id)||'';});
 
+/* ===== نسخة محلية للبحث (SQLite) جانب IndexedDB =====
+   IndexedDB هي المصدر: الرسالة بتتكتب فيها الأول، وبعدها بتتنقل نسخة لـSQLite للبحث بس.
+   لو الجسر مش موجود أو رمى، مفيش أي أثر على المحادثة، والترحيل مابيمسحش الأصل أبدًا. */
+function nvRecallBridge(){try{return (window.NovaRecall&&typeof NovaRecall.add==='function')?NovaRecall:null;}catch(e){return null;}}
+function nvRecallAdd(cid,role,text,ts){
+  var b=nvRecallBridge();if(!b){return false;}
+  try{b.add(String(cid||'c0'),String(role||'user'),String(text||''),Number(ts||Date.now()));return true;}catch(e){return false;}
+}
+function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
+/* مرة واحدة، بدفعات 200. الصفوف المكررة بتتجاهل بالمفتاح، فالقطع في النص مابيضرّش: بيكمل من الأول. */
+async function nvRecallMigrate(){
+  var b=nvRecallBridge();if(!b){return 'no-bridge';}
+  if(localStorage.getItem('aiSqliteMig')==='1'){return 'done';}
+  var all;try{all=await DB.all();}catch(e){return 'no-read';}
+  if(!all||!all.length){localStorage.setItem('aiSqliteMig','1');return 'empty';}
+  var sent=0;
+  for(var i=0;i<all.length;i+=200){
+    var batch=all.slice(i,i+200).map(function(m){return {c:m.cid||'c0',r:m.role||'user',t:String(m.text||'').slice(0,4000),ts:m.ts||0};});
+    try{var n=b.addBatch(JSON.stringify(batch));sent+=Number(n||0);}catch(e){return 'stopped:'+sent;}
+  }
+  if(sent>0){localStorage.setItem('aiSqliteMig','1');}
+  return 'moved:'+sent;
+}
+
 /* ===== IndexedDB: full verbatim memory ===== */
 var DB={db:null,
  open:function(){return new Promise(function(res,rej){
@@ -669,7 +693,7 @@ var DB={db:null,
   t.oncomplete=function(){res(out&&out.result!==undefined?out.result:out);};
   t.onerror=function(e){rej(e);};
  });},
- add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(){if(role==='user'){chatAutoName(text);}return ts;});},
+ add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(){if(role==='user'){chatAutoName(text);}nvRecallAdd(cid,role,text,ts);return ts;});},
  cur:function(){return DB.all().then(function(a){return a.filter(function(m){return (m.cid||'c0')===CUR;});});},
  all:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').getAll();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
  count:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').count();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
@@ -5095,6 +5119,8 @@ async function send(source){
   try{
     await DB.open();
     await chatsInit();
+    /* الترحيل بعد ما المحادثة جاهزة، وبهدوء: أي فشل هنا مايقفش التطبيق ولا يمسح حاجة. */
+    try{var _mig=await nvRecallMigrate();if(_mig&&String(_mig).indexOf('moved')===0){try{DG.add('mem','نسخة البحث المحلي: '+_mig);}catch(_){}}}catch(_){}
     summary=(await DB.getMeta('summary'))||'';
     sumCount=(await DB.getMeta('sumCount'))||0;
     var n=await DB.count();
@@ -9074,6 +9100,17 @@ async function dgSelfTest(){
       return {ok:false,cannot:true,needs:'wait',why:'المحرك ما زال يحمّل؛ انتظر انتهاء التهيئة ثم أعد الفحص. '+_why};
     }
     return {ok:false,why:_why};
+  });
+
+  await run('ذاكرة البحث',async function(){
+    var b=nvRecallBridge();
+    if(!b){return {ok:false,cannot:true,needs:'bridge',why:'جسر NovaRecall مش في النسخة المثبتة — النسخة دي أقدم من الإضافة. مش عطل.'};}
+    var st=nvRecallStats();
+    var n=-1;try{n=Number(b.count());}catch(e){}
+    var mig=localStorage.getItem('aiSqliteMig')||'0';
+    if(n<0){return {ok:false,why:'قاعدة البحث ماتقريتش: '+((st&&st.last)||'سبب غير معروف')};}
+    if(n===0&&mig!=='1'){return {ok:false,cannot:true,needs:'migrate',why:'الترحيل مامشيش لآخره: قاعدة البحث فاضية. المحادثة نفسها في IndexedDB وزي ما هي.'};}
+    return {ok:n>0,q:n+' رسالة في قاعدة البحث · اكتب ' +((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */

@@ -1,0 +1,86 @@
+package com.builder.htmlapp.localbrain
+
+import android.app.Activity
+import android.webkit.JavascriptInterface
+import com.builder.htmlapp.access.TrustedCaller
+import org.json.JSONArray
+import java.util.concurrent.Executors
+
+/**
+ * The page's door to the local memory database.
+ *
+ * The page already keeps every message in IndexedDB; this writes the same messages into SQLite
+ * beside it, so a search can run over them later. Nothing here reads IndexedDB and nothing here
+ * deletes it: the page stays the source of truth, and a failure in this class only means the copy
+ * is missing, never that the conversation is.
+ *
+ * Every call answers immediately. The write itself happens on one background thread, because a
+ * JavaScript bridge call blocks the page until the Java method returns, and a disk write on the
+ * page's thread would show up as a stutter while someone is typing.
+ */
+class NovaRecall(private val activity: Activity, private val trusted: TrustedCaller) {
+
+    private val store by lazy { SqliteMemoryStore(activity.applicationContext) }
+    private val io = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-recall").apply { isDaemon = true }
+    }
+
+    @Volatile private var written = 0
+    @Volatile private var failed = 0
+    @Volatile private var lastError: String = ""
+
+    private fun hashOf(conv: String, role: String, text: String, ts: Long): String =
+        (conv + "\u0001" + role + "\u0001" + ts + "\u0001" + text).hashCode().toString(16) + "-" + text.length
+
+    /** One message, written beside IndexedDB. Answers at once; the write lands on the io thread. */
+    @JavascriptInterface fun add(conv: String, role: String, text: String, ts: Long): Boolean {
+        if (!trusted.ok()) { return false }
+        if (text.isEmpty()) { return false }
+        val c = if (conv.isEmpty()) "c0" else conv
+        io.execute {
+            try {
+                store.insert(c, null, hashOf(c, role, text, ts), role, text, ts)
+                written++
+            } catch (t: Throwable) {
+                failed++
+                lastError = (t.message ?: t.javaClass.simpleName).take(160)
+            }
+        }
+        return true
+    }
+
+    /**
+     * A batch from the one-time move of the old IndexedDB history. Rows already there are ignored by
+     * the unique hash, so a half-finished move can simply be run again. Returns how many rows the
+     * batch carried, not how many were new: the page counts what it sent.
+     */
+    @JavascriptInterface fun addBatch(json: String): Int {
+        if (!trusted.ok()) { return 0 }
+        var n = 0
+        try {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val conv = o.optString("c", "c0").ifEmpty { "c0" }
+                val role = o.optString("r", "user")
+                val text = o.optString("t", "")
+                val ts = o.optLong("ts", 0L)
+                if (text.isEmpty()) { continue }
+                store.insert(conv, null, hashOf(conv, role, text, ts), role, text, ts)
+                n++
+            }
+            written += n
+        } catch (t: Throwable) {
+            failed++
+            lastError = (t.message ?: t.javaClass.simpleName).take(160)
+        }
+        return n
+    }
+
+    @JavascriptInterface fun count(): Int = try { store.countAll() } catch (t: Throwable) { -1 }
+
+    /** What the page shows in the diagnostic: how many writes landed, and why the rest did not. */
+    @JavascriptInterface fun stats(): String =
+        "{\"written\":" + written + ",\"failed\":" + failed + ",\"last\":\"" +
+            lastError.replace("\\", "\\\\").replace("\"", "'") + "\"}"
+}

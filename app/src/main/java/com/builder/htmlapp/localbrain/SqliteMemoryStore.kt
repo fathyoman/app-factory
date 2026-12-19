@@ -54,4 +54,8 @@ class SqliteMemoryStore(context: Context) :
 
     override fun count(convId: String): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages WHERE conv=?", arrayOf(convId)).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    /** كل الرسائل في القاعدة، من أي محادثة: اللي بيتعرض في التشخيص. */
+    fun countAll(): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM messages", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 }
