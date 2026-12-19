@@ -89,5 +89,17 @@ const find = svc.slice(findStart, svc.indexOf('public String formFieldsJson'));
 check(/id\.equals\(viewId\)/.test(find) && /isEditable\(\)/.test(find) && /isVisibleToUser\(\)/.test(find),
   'المطابقة على المعرّف + قابلة للكتابة + ظاهرة');
 
+/* ---- بوابة التطبيقات: التطبيق لازم يكون في القايمة المسموحة ---- */
+check(/AppLaunchGate\.INSTANCE\.may\(this, pkg\)/.test(svc), 'الخدمة بتسأل بوابة فتح التطبيقات');
+const fjson = svc.slice(svc.indexOf('public String formFieldsJson'), svc.indexOf('private void collectFormFields'));
+check(/AppLaunchGate/.test(fjson), 'قراءة الحقول بتمشي على بوابة التطبيقات');
+check(/return "blocked"/.test(ti), 'الكتابة في تطبيق مش مسموح → blocked');
+check(/blocked/.test(ft) && /القائمة المسموحة/.test(ft), 'الجسر بيقول للمستخدم إن التطبيق مش في القايمة');
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+const fill = page.indexOf('function nvFillForm(');
+const fillBody = page.slice(fill, page.indexOf('function nvFillFormText('));
+check(/code:'nofields'/.test(fillBody), 'مفيش حقول → رسالة مخصوصة');
+check(/تحكم نوفا/.test(fillBody), 'والرسالة بتقول له يفعّل التطبيق من تحكم نوفا');
+
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);

@@ -584,6 +584,7 @@ public class MainActivity extends Activity {
                         : "secret".equals(code) ? "الخانة دي اكتبها إنت"
                         : "notfound".equals(code) ? "مش لاقي الخانة في الشاشة الحالية"
                         : "policy".equals(code) ? "الشاشة دي محمية"
+                        : "blocked".equals(code) ? "التطبيق ده مش في القائمة المسموحة في «تحكم نوفا»"
                         : "الكتابة فشلت";
                 return "{\"ok\":" + "ok".equals(code) + ",\"code\":\"" + code + "\",\"why\":\"" + why + "\"}";
             }

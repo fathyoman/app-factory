@@ -3967,6 +3967,7 @@ function nvFormFieldsRead(){
 function nvFillForm(wants){
   var fields=nvFormFieldsRead();
   if(fields===null){return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});}
+  if(!fields.length){return Promise.resolve({ok:false,code:'nofields',steps:[],message:'مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش مسموح في «تحكم نوفا»، فعّله الأول.'});}
   var plan=nvFormPlan(fields,wants);
   var out=[],stopped=false;
   function step(i){
@@ -3989,7 +3990,7 @@ function nvFillForm(wants){
 /* ملخّص بالعربي للي حصل، للعرض في الشات. */
 function nvFillFormText(res){
   if(!res){return 'مفيش نتيجة.';}
-  if(res.code==='nobridge'){return res.message;}
+  if(res.code==='nobridge'||res.code==='nofields'){return res.message;}
   var lines=[];
   (res.steps||[]).forEach(function(s){
     if(s.ok){lines.push('اتكتب في «'+s.label+'»');}

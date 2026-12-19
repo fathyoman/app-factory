@@ -451,6 +451,10 @@ public class NovaAccessibilityService extends AccessibilityService {
         if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
             return "policy";
         }
+        /* التطبيق لازم يعدي بوابة فتح التطبيقات وقايمة المستخدم قبل أي كتابة. */
+        if (!com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.may(this, pkg)) {
+            return "blocked";
+        }
         AccessibilityNodeInfo hit = findEditableById(root, viewId.trim(), 0);
         if (hit == null) return "notfound";
         if (hit.isPassword()) return "secret";
@@ -492,6 +496,10 @@ public class NovaAccessibilityService extends AccessibilityService {
         CharSequence p = root.getPackageName();
         String pkg = p == null ? "" : p.toString();
         if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
+            return arr.toString();
+        }
+        /* نفس بوابة فتح التطبيقات: التطبيق لازم يكون في القايمة المسموحة اللي المستخدم حطها. */
+        if (!com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.may(this, pkg)) {
             return arr.toString();
         }
         collectFormFields(root, arr, 0, max <= 0 ? 40 : Math.min(max, 80));
