@@ -98,6 +98,7 @@ check(/fill_form/.test(page.slice(page.indexOf('var CAP_GROUPS='), page.indexOf(
 const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fill_form'") + 700);
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
+check(/at most 10 fields/.test(tool), 'وبيقول للموديل أقصى ١٠ خانات في النداء الواحد');
 
 /* ---- سجل التشخيص: كل خطة بتسيب سطر بعدد اللي اتكتب ---- */
 dgLines.length = 0;
