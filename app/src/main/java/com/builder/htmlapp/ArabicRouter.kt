@@ -108,6 +108,22 @@ object ArabicRouter {
             val parsed = ArabicParser.parse(text, appList(ctx))
             val t1 = System.nanoTime()
             if (parsed == null) {
+                /* جملة فيها أمرين: بتتقسم على حروف العطف وتتنفذ بالقواعد، بدل نداء سحابي كامل. */
+                val parts = com.builder.htmlapp.engine.CompoundCommand.parts(text) {
+                    ArabicParser.parse(it, appList(ctx)) != null
+                }
+                if (parts.size > 1) {
+                    val replies = ArrayList<String>()
+                    for (p in parts) {
+                        val one = ArabicParser.parse(p, appList(ctx))
+                        if (one == null || one.needsConfirm) { replies.clear(); break }
+                        replies.add(execute(ctx, one.cmd))
+                    }
+                    if (replies.isNotEmpty()) {
+                        return done(j, true, replies.joinToString("\n"), (t1 - t0) / 1e6,
+                            (System.nanoTime() - t1) / 1e6, "compound")
+                    }
+                }
                 return done(j, false, "", (t1 - t0) / 1e6, 0.0, "none")
             }
             if (parsed.needsConfirm) {
