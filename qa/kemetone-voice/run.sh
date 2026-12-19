@@ -29,7 +29,9 @@ if [ -z "$CONFIG" ] || [ -z "$VOICE" ]; then
   fetch "$VOICE" "$BASE/voice.npy" || { echo "FAIL: could not fetch voice.npy"; exit 1; }
 fi
 
-# org.json is on Android but not on a bare JVM: the qa tree carries the jar the app tests use.
+# org.json is on Android but not on a bare JVM, and repo1.maven.org answers 429 to a busy runner:
+# the jar is in the tree (qa/kemetone-voice/lib/json-20240303.jar, 78_332 B, sha256 3cf6cd68…14ed)
+# so this check never depends on a mirror being in a good mood. The download stays as a fallback.
 JSON=$(ls "$ROOT"/qa/kemetone-voice/lib/*.jar 2>/dev/null | head -1)
 if [ -z "$JSON" ]; then
   JSON="$TMP/json.jar"

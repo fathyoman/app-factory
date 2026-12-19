@@ -16,15 +16,24 @@ fetch() {
   curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors --retry-max-time 240 -o "$1" "$2"
 }
 
+# Maven Central has more than one name, and a rate limit on one is not a failure of the build.
+fetch_maven() {
+  fetch "$1" "https://repo1.maven.org/maven2/$2" || fetch "$1" "https://repo.maven.apache.org/maven2/$2"
+}
+
 trap 'rm -rf "$TMP"' EXIT
 
 BASE="https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx/resolve/main"
 ORT="$TMP/ort.jar"
 JSON="$TMP/json.jar"
-fetch "$ORT" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
+fetch_maven "$ORT" "com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
   || { echo "FAIL: could not fetch onnxruntime"; exit 1; }
-fetch "$JSON" "https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar" \
-  || { echo "FAIL: could not fetch org.json"; exit 1; }
+# org.json is already in the tree; only fetch it when it is not.
+JSON=$(ls "$ROOT"/qa/kemetone-voice/lib/*.jar 2>/dev/null | head -1)
+if [ -z "$JSON" ]; then
+  JSON="$TMP/json.jar"
+  fetch_maven "$JSON" "org/json/json/20240303/json-20240303.jar" || { echo "FAIL: could not fetch org.json"; exit 1; }
+fi
 for f in config.json voice.npy encoder_qdq.onnx dec_head_q.onnx dec_gen_q.onnx; do
   fetch "$TMP/$f" "$BASE/$f" || { echo "FAIL: could not fetch $f"; exit 1; }
 done
