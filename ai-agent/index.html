@@ -9318,6 +9318,48 @@ function dgExport(){
   try{if(window.Android&&Android.copyText){Android.copyText(txt);DG.add('diag','copied to clipboard');if(Android.toast){Android.toast('السجل اتنسخ');}return;}}catch(e){}
   try{navigator.clipboard.writeText(txt);DG.add('diag','copied');}catch(e){}
 }
+/* ===== وضع التحكم في الموبايل: تنفيذ / تعليم / معاينة ===== */
+function guideMode(){
+  var m=localStorage.getItem('novaGuide')||'execute';
+  return (m==='guide'||m==='preview')?m:'execute';
+}
+function guideLabel(m){
+  if(m==='guide'){return 'تعليم: علّم على الزرار وأنا أدوس';}
+  if(m==='preview'){return 'معاينة: قولي هتدوس فين';}
+  return 'تنفيذ: نوفا تدوس بنفسها';
+}
+function guideNote(m){
+  if(m==='guide'){return 'لما ألاقي الزرار، هعلّم عليه بس. الضغطة ضغطتك.';}
+  if(m==='preview'){return 'هقولك هدوس فين من غير ما أدوس ومن غير ما أعلّم.';}
+  return 'زي ما هو: لما توافق، أنا اللي بدوس.';
+}
+function guideRender(){
+  var row=document.getElementById('guideRow');if(!row){return;}
+  var m=guideMode();
+  row.innerHTML='';
+  ['execute','guide','preview'].forEach(function(k){
+    var b=document.createElement('button');
+    b.textContent=guideLabel(k);
+    b.style.cssText='background:'+(k===m?'#059669':'#334155')+';color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:13px;margin:4px 4px 0 0';
+    b.onclick=function(){guideSet(k);};
+    row.appendChild(b);
+  });
+  var n=document.getElementById('guideNote');if(n){n.textContent=guideNote(m);}
+}
+function guideSet(m){
+  localStorage.setItem('novaGuide',m);
+  try{if(window.Android&&Android.setGuideMode){Android.setGuideMode(m);}}catch(e){}
+  guideRender();
+}
+(function(){
+  var hero=document.querySelector('#settings .hero');if(!hero||document.getElementById('guideRow')){return;}
+  var card=document.createElement('div');
+  card.innerHTML='<div class="sech">\u2699\uFE0F التحكم في الموبايل</div><div class="card"><div class="fld"><div class="s">لما نوفا تشتغل على الشاشة: تنفذ بنفسها، أو تعلّم لك على الزرار وإنت تدوس، أو تقولك هتدوس فين بس.</div><div class="btns" id="guideRow"></div><div class="s" id="guideNote"></div></div></div>';
+  hero.insertAdjacentElement('afterend',card);
+  guideRender();
+  /* الاختيار بيتحفظ في الصفحة وفي التطبيق: الخدمة اللي بتدوس بتقراه من التطبيق. */
+  setTimeout(function(){try{if(window.Android&&Android.setGuideMode){Android.setGuideMode(guideMode());}}catch(e){}},1500);
+})();
 function nvCloudMemoryToggle(){
   var key='novaCloudMemoryConsent',enabled=localStorage.getItem(key)==='1';
   /* الموافقة دي خصوصية، وبتتاخد من جوه الإعدادات: تأكيدها لازم يبان جنب زرارها مش في الشات وراها. */

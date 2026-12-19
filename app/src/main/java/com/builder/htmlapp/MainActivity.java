@@ -1863,6 +1863,21 @@ public class MainActivity extends Activity {
                     && ((com.builder.htmlapp.engine.NovaOutcome.Ran) out).getOk();
                 return ok ? "{\"ok\":true}" : "{\"ok\":false}";
             }
+            /** تنفيذ / تعليم / معاينة: الصفحة بتحفظ الاختيار، والخدمة بتقراه قبل أي ضغطة. */
+            @JavascriptInterface public void setGuideMode(String mode) {
+                if (!isTrustedCaller()) { return; }
+                String m = mode == null ? "" : mode.trim().toLowerCase();
+                if (!m.equals("guide") && !m.equals("preview") && !m.equals("execute")) { m = "execute"; }
+                getSharedPreferences(com.builder.htmlapp.engine.GuideMode.KEY, 0)
+                    .edit().putString("mode", m).apply();
+            }
+
+            @JavascriptInterface public String guideMode() {
+                if (!isTrustedCaller()) { return "execute"; }
+                return getSharedPreferences(com.builder.htmlapp.engine.GuideMode.KEY, 0)
+                    .getString("mode", "execute");
+            }
+
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();

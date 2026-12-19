@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.builder.htmlapp.engine.AppPolicy;
 import com.builder.htmlapp.engine.FallbackTap;
+import com.builder.htmlapp.engine.GuideMode;
 import com.builder.htmlapp.engine.Settle;
 import com.builder.htmlapp.engine.TapCand;
 import com.builder.htmlapp.engine.TapChoice;
@@ -234,6 +235,17 @@ public class NovaAccessibilityService extends AccessibilityService {
         int at = ((TapChoice.Hit) choice).getIndex();
         AccessibilityNodeInfo n = indexed.get(at);
         while (n != null && !n.isClickable()) n = n.getParent();
+        /* وضع التعليم: نوفا بتلاقي الزرار وبتعلّم عليه، والضغطة ضغطة صاحب الموبايل. */
+        GuideMode.Mode guide = GuideMode.from(
+                getSharedPreferences(GuideMode.KEY, 0).getString("mode", ""));
+        if (!GuideMode.presses(guide)) {
+            android.graphics.Rect box = new android.graphics.Rect();
+            AccessibilityNodeInfo shown = n != null ? n : indexed.get(at);
+            if (shown != null) { shown.getBoundsInScreen(box); }
+            GuideOverlay.show(this, box, GuideMode.hint(guide, want.getText()));
+            Log.i(TAG, "tap guided (" + guide.name() + "): " + box.toShortString());
+            return false;
+        }
         if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
         /* الحارس وافق على الضغط والكنترول نفسه رفض يستقبله (شايفين ده في تطبيقات كتير)، فبندوس
            على النقطة بدل ما الضغطة تفشل. الرفض (اختفت/اتكررت/مش ظاهرة/مغطاة) مابيوصلش هنا خالص. */
