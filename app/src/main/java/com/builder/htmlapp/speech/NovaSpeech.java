@@ -116,6 +116,9 @@ public final class NovaSpeech implements SpeechChain.Host {
     private static final String PREF = "nova_tts";
     private static final String PREF_ENGINE = "engine";
 
+    /** True once the chosen engine was dropped for this start, so the fallback cannot loop. */
+    private boolean engineFellBack;
+
     private String enginePref() {
         try {
             return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(PREF_ENGINE, "");
@@ -169,6 +172,7 @@ public final class NovaSpeech implements SpeechChain.Host {
                 try {
                     ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                         .putString(PREF_ENGINE, name == null ? "" : name).apply();
+                    engineFellBack = false;
                     if (tts != null) { try { tts.shutdown(); } catch (Throwable ignored) {} }
                     tts = null;
                     ttsReady = false;
@@ -593,46 +597,76 @@ public final class NovaSpeech implements SpeechChain.Host {
                 ttsState = "init";
                 log("tts_init_started", -1, -1, "state=init");
                 try {
-                    String want = enginePref();
-                    TextToSpeech.OnInitListener init = new TextToSpeech.OnInitListener() {
-                        public void onInit(int status) {
-                            ttsIniting = false;
-                            if (status == TextToSpeech.SUCCESS && tts != null) {
-                                int r = tts.setLanguage(new Locale("ar"));
-                                ttsState = (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
-                                    ? "ar-missing" : "ok";
-                                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                                    public void onStart(String id) { }
-                                    public void onDone(String id) { sysUtteranceDone(id, true, ""); }
-                                    public void onStop(String id, boolean interrupted) { sysUtteranceDone(id, false, "stopped"); }
-                                    public void onError(String id) { sysUtteranceDone(id, false, "engine error"); }
-                                });
-                                applyVoice();
-                                ttsReady = true;
-                                log("tts_init_done", -1, -1, "state=" + ttsState);
-                                drainTtsQueue();
-                            } else {
-                                ttsState = "no-engine";
-                                ttsErr = "init status " + status;
-                                ttsReady = false;
-                                try { if (tts != null) { tts.shutdown(); } } catch (Throwable ignored) {}
-                                tts = null;
-                                log("tts_init_done", -1, -1, "state=no-engine status=" + status);
-                                failTtsQueue("no engine");
-                            }
-                        }
-                    };
-                    /* His engine when he picked one, the phone's default when he did not. */
-                    tts = want.isEmpty() ? new TextToSpeech(ctx, init) : new TextToSpeech(ctx, init, want);
+                    createTts(enginePref());
                 } catch (Throwable t) {
-                    ttsIniting = false;
-                    ttsState = "no-engine";
-                    ttsErr = String.valueOf(t);
-                    tts = null;
-                    failTtsQueue("no engine");
+                    noEngine(-1, enginePref(), t);
                 }
             }
         });
+    }
+
+    /**
+     * Build the phone engine with a named one, or with the phone's default when the name is empty.
+     * One attempt only: a chosen engine that will not start is dropped once (see noEngine), never retried.
+     */
+    private void createTts(final String want) {
+        TextToSpeech.OnInitListener init = new TextToSpeech.OnInitListener() {
+            public void onInit(int status) {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    ttsIniting = false;
+                    engineFellBack = false;
+                    int r = tts.setLanguage(new Locale("ar"));
+                    ttsState = (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
+                        ? "ar-missing" : "ok";
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        public void onStart(String id) { }
+                        public void onDone(String id) { sysUtteranceDone(id, true, ""); }
+                        public void onStop(String id, boolean interrupted) { sysUtteranceDone(id, false, "stopped"); }
+                        public void onError(String id) { sysUtteranceDone(id, false, "engine error"); }
+                    });
+                    applyVoice();
+                    ttsReady = true;
+                    log("tts_init_done", -1, -1, "state=" + ttsState);
+                    drainTtsQueue();
+                } else {
+                    noEngine(status, want, null);
+                }
+            }
+        };
+        /* His engine when he picked one, the phone's default when he did not. */
+        tts = want.isEmpty() ? new TextToSpeech(ctx, init) : new TextToSpeech(ctx, init, want);
+    }
+
+    /**
+     * No engine came up. If that was the one he picked - uninstalled, disabled, or broken - say so
+     * once and fall back to the phone's default, instead of reporting "no engine" on a phone that
+     * still has a working voice. The choice is cleared so the next start does not try it again.
+     */
+    private void noEngine(int status, String want, Throwable thrown) {
+        ttsIniting = false;
+        ttsState = "no-engine";
+        ttsErr = thrown != null ? String.valueOf(thrown) : ("init status " + status);
+        ttsReady = false;
+        try { if (tts != null) { tts.shutdown(); } } catch (Throwable ignored) {}
+        tts = null;
+        log("tts_init_done", -1, -1, "state=no-engine status=" + status + " want=" + (want == null ? "" : want));
+        if (want != null && !want.isEmpty() && !engineFellBack) {
+            engineFellBack = true;
+            try { ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(PREF_ENGINE).apply(); } catch (Throwable ignored) {}
+            log("tts_engine_gone", -1, -1, "engine=" + want);
+            ttsIniting = true;
+            ttsState = "init";
+            try {
+                createTts("");
+                return;
+            } catch (Throwable t2) {
+                ttsIniting = false;
+                ttsState = "no-engine";
+                ttsErr = String.valueOf(t2);
+                tts = null;
+            }
+        }
+        failTtsQueue("no engine");
     }
 
     /**

@@ -54,3 +54,12 @@ test('the voice panel says how many engines the phone has when there is more tha
   assert.ok(page.includes('si.engines>1'), 'the panel never mentions the count');
   assert.ok(page.includes("الجهاز فيه '+si.engines+' محركات"), 'the count has no wording');
 });
+
+test('a chosen engine that will not start falls back to the phone default, once', () => {
+  assert.ok(native.includes('private void noEngine('), 'no fallback path when the engine refuses');
+  assert.ok(native.includes('tts_engine_gone'), 'the fallback is never logged');
+  assert.ok(native.includes('.remove(PREF_ENGINE)'), 'the dead choice is kept and retried forever');
+  assert.ok(native.includes('createTts("")'), 'the default engine is never tried');
+  assert.ok(native.includes('!engineFellBack'), 'the fallback can loop');
+  assert.ok(native.includes('engineFellBack = false;'), 'a fresh choice cannot clear the fallback flag');
+});
