@@ -834,7 +834,7 @@ function swOn(id){
 }
 function syncSw(){var a=document.querySelectorAll('#settings .sw');for(var i=0;i<a.length;i++){a[i].classList.toggle('on',swOn(a[i].getAttribute('data-for')));}}
 function rowTap(id){var b=document.getElementById(id);if(b){b.click();}setTimeout(syncSw,80);setTimeout(syncSw,500);}
-function saveSettingsUI(){saveSettings();var t=document.getElementById('toast');t.textContent='\u0627\u062a\u062d\u0641\u0638';t.classList.add('show');setTimeout(function(){t.classList.remove('show');},1400);}
+function saveSettingsUI(){saveSettings();}
 function guardOn(){return !!(window.Android&&Android.guardStatus&&Android.guardStatus()==='on');}
 function renderAlive(){try{alivePaint();}catch(e){}try{exactPaint();}catch(e){}}
 function renderPersona(){try{personaPaint();}catch(e){}}
@@ -857,7 +857,15 @@ function saveSettings(quiet){
   ['groqKey','orKey','groqModel','orModel','customUrl','customModel','customKey','ghPat'].forEach(function(id){var nv=document.getElementById(id).value.trim();if(!nv&&/Key$|ghPat/.test(id)&&(localStorage.getItem(id)||'')){return;}localStorage.setItem(id,nv);});
   try{agentCfgPush();}catch(e){}
   /* الحفظ الصامت (وقت ما تسيب الخانة) ما بيكتبش في الشات: الرسالة دي للحفظ اللي انت طلبته. */
-  if(!quiet){addMsg('bot','اتحفظ. المزود الحالي: '+provCfg(localStorage.getItem('aiProvider')).name);}
+  if(!quiet){
+    /* الشات ورا شاشة الإعدادات، فالتأكيد بيطلع توست فوق الشاشة اللي هو شايفها. */
+    var _prov=provCfg(localStorage.getItem('aiProvider')).name;
+    try{
+      var _t=document.getElementById('toast');
+      if(_t){_t.textContent='اتحفظ. المزود: '+_prov;_t.classList.add('show');setTimeout(function(){_t.classList.remove('show');},1600);}
+      else{addMsg('bot','اتحفظ. المزود الحالي: '+_prov);}
+    }catch(e){addMsg('bot','اتحفظ. المزود الحالي: '+_prov);}
+  }
   try{keyBadges();}catch(e){}
 }
 localStorage.getItem('aiBrainTier');

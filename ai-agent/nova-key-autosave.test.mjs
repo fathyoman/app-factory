@@ -9,7 +9,8 @@ const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
 test('the save routine can run without posting in the chat', () => {
   assert.ok(page.includes('function saveSettings(quiet){'), 'saveSettings has no quiet mode');
-  assert.ok(page.includes("if(!quiet){addMsg('bot','اتحفظ."), 'the quiet save still writes to the chat');
+  assert.ok(page.includes("if(_t){_t.textContent='اتحفظ. المزود: '+_prov;"), 'the confirmation is not on screen');
+  assert.ok(page.includes("if(!quiet){"), 'the quiet mode is gone');
 });
 
 test('leaving a key field saves it', () => {
@@ -24,4 +25,8 @@ test('the update token is left to its own button', () => {
 
 test('fields are wired once', () => {
   assert.ok(page.includes("if(!el||el.__nvKeySaveWired){return;}"), 'fields can be wired twice');
+});
+
+test('pressing «حفظ» shows one confirmation, not two', () => {
+  assert.ok(page.includes('function saveSettingsUI(){saveSettings();}'), 'the footer still paints its own toast');
 });
