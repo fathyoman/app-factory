@@ -5762,7 +5762,23 @@ function vsCopy(){
     try{if(window.Android&&Android.toast){Android.toast('مفيش تقرير لسه. دوس فحص الأصوات الأول.');}}catch(e){}
     return;
   }
-  try{navigator.clipboard.writeText(R.textContent);}catch(e){try{var r=document.createRange();r.selectNodeContents(R);var s=window.getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');}catch(x){}}
+  function manual(){
+    /* لو النسخ مرفوض (الصفحة file://، أو إذن النادي)، منسيبوش من غير كلمة: بنوري التقرير عشان يختاره بإيده. */
+    try{R.style.display='block';}catch(e){}
+    try{var m=document.getElementById('vlMsg');if(m){m.style.display='block';m.textContent='مقدرتش أنسخ لوحده. التقرير ظاهر تحت، اختاره بإيدك وانسخه.';}}catch(e){}
+    try{if(window.Android&&Android.toast){Android.toast('مقدرتش أنسخ لوحده. التقرير تحت، اختاره وانسخه.');}}catch(e){}
+  }
+  function oldWay(){
+    try{var r=document.createRange();r.selectNodeContents(R);var s=window.getSelection();s.removeAllRanges();s.addRange(r);if(document.execCommand('copy')===false){manual();}}catch(x){manual();}
+  }
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      var p=navigator.clipboard.writeText(R.textContent);
+      if(p&&p.then){p.then(function(){},oldWay);}
+      return;
+    }
+  }catch(e){}
+  oldWay();
 }
 function testVoice(){
   var t=document.getElementById('vsTest');

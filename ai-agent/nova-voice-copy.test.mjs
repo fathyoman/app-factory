@@ -29,7 +29,7 @@ function run(text) {
   const ctx = {
     vsRep: () => rep,
     document: { getElementById: (id) => (id === 'vlMsg' ? msg : null) },
-    navigator: { clipboard: { writeText: (t) => copied.push(t) } },
+    navigator: { clipboard: { writeText: (t) => { copied.push(t); return Promise.resolve(); } } },
     window: { Android: { toast: (t) => toast.push(t) } },
     Android: { toast: (t) => toast.push(t) },
     console: { log() {} },
@@ -53,4 +53,25 @@ test('with a report it copies the report and leaves the note alone', () => {
   assert.equal(r.copied.length, 1);
   assert.equal(r.copied[0], 'سطر تقرير');
   assert.equal(r.toast.length, 0);
+});
+
+test('when the clipboard refuses, the report is shown so it can be copied by hand', () => {
+  const msg = { style: {}, textContent: '' };
+  const rep = { textContent: 'سطر تقرير', style: {} };
+  const toasts = [];
+  const ctx = {
+    vsRep: () => rep,
+    document: { getElementById: (id) => (id === 'vlMsg' ? msg : null), execCommand: () => false, createRange: () => ({ selectNodeContents() {} }), getSelection: () => ({ removeAllRanges() {}, addRange() {} }) },
+    navigator: { clipboard: { writeText: () => Promise.reject(new Error('denied')) } },
+    window: { Android: { toast: (t) => toasts.push(t) } },
+    Android: { toast: (t) => toasts.push(t) },
+    console: { log() {} },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(extract('vsCopy'), ctx);
+  ctx.vsCopy();
+  return Promise.resolve().then(() => Promise.resolve()).then(() => {
+    assert.equal(rep.style.display, 'block', 'the report stayed hidden');
+    assert.match(msg.textContent, /اختاره بإيدك/);
+  });
 });
