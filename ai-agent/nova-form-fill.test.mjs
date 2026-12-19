@@ -98,6 +98,22 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- الموافقة: الخانة مستنية موافقة، مش «ماتكتبتش» ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: () => JSON.stringify({ ok: false, code: 'ask', why: 'محتاج موافقتك على الكتابة' })
+});
+r = await api.fill([
+  { label: 'الاسم', value: 'فتحي', source: 'user' },
+  { label: 'الإيميل', value: 'f@x.com', source: 'memory' }
+]);
+const txt = api.text(r);
+check(r.ok === false && r.code === 'ask', 'الموافقة بتوقف الخطة');
+check(/مستنية موافقتك/.test(txt) && !/ماتكتبش[^\n]*الاسم/.test(txt), 'الخانة اللي مستنية موافقة مابتتحسبش «ماتكتبش»');
+check(/كمّل/.test(txt), 'والملخص بيقول له يقول «كمّل» بعد الموافقة');
+check((r.pending || []).includes('الإيميل') && !(r.pending || []).includes('الاسم'), 'واللي فاضل بعدها هو الباقي بس');
+
 /* ---- الجسر بيرد بحاجة مش JSON: رسالة مختلفة عن «مفيش حقول» ---- */
 api = build({ formFields: () => '<html>oops</html>', formType: () => JSON.stringify({ ok: true }) });
 r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);

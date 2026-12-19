@@ -4065,12 +4065,14 @@ function nvFillFormText(res){
     if(s.ok){lines.push('اتكتب في «'+s.label+'»');}
     else if(s.code==='secret'){lines.push('«'+s.label+'» سبتها ليك — اكتبها إنت');}
     else if(s.code==='samefield'){lines.push('«'+s.label+'» بتوصّل لنفس الخانة اللي اتكتبت — مكررتش الكتابة');}
+    /* الموافقة مش فشل: البوابة بتكتب الخانة بنفسها بعد ما توافق، فمانقولش عنها «ماتكتبتش». */
+    else if(s.code==='ask'){lines.push('«'+s.label+'» مستنية موافقتك — لو وافقت هتتكتب.');}
     else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
   });
   if(res.ok&&res.screenGone){lines.push('بعد آخر خانة الشاشة اتغيّرت ومبقتش شايف الفورم — يمكن التطبيق كمّل لوحده. راجع اللي ظاهر.');}
   if(res.ok){lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');}
   if(res.dups&&res.dups.length){lines.push('«'+res.dups[0]+'» كانت مكرّرة في الطلب — كتبتها مرة واحدة.');}
-  else if(res.code==='ask'){lines.push('محتاج موافقتك على الكتابة، وبعدها هكمّل.');}
+  else if(res.code==='ask'){lines.push('وقفت عند الموافقة. بعد ما توافق، قول لي «كمّل» وأنا أكتب الخانات اللي فاضلة — مش بدوس إرسال.');}
   if(!res.ok&&res.pending&&res.pending.length){
     lines.push('اللي ماتكتبش: '+res.pending.map(function(l){return '«'+l+'»';}).join('، '));
   }
