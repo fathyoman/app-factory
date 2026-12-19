@@ -471,10 +471,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         /* Its own thread, not the job queue: this is the one action that changes which model runs, and
            it must not be able to wait behind a generation. It queued behind a stuck job once, and the
            owner's choice then never reached the engine for the life of the process. */
-        Thread({
-            GgufBrain.unload()
-            GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
-        }, "nova-brain-tier").apply { isDaemon = true }.start()
+        val selected = if (tier == "auto") null else tier.trim().lowercase()
+        if (selected != null && BrainPins.byTier(selected) == null) return
+        /* Persist the choice before starting the slower unload. The page refreshes the row immediately;
+           saving only after unload made the old tier win that refresh and the switch snapped back off. */
+        GgufBrain.setTierOverride(app, selected)
+        Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
