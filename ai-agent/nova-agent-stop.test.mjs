@@ -61,5 +61,25 @@ const taskSrc = taskIdx < 0 ? '' : page.slice(taskIdx, taskIdx + 1200);
 check(/تحكم نوفا/.test(taskSrc) && /مسموح/.test(taskSrc), 'نص الموافقة بيقول شرط التطبيق المسموح');
 check(/الفلوس والباسوردات ممنوعة/.test(taskSrc), 'ولسه بيقول ممنوع الفلوس والباسوردات');
 
+/* ---- خطوات المهمة: مفيش تكرار حرف بحرف، ومفيش خطوات بعد الوقف ---- */
+const stepIdx = page.indexOf('window.__onAgentStep=function');
+const stepEnd = page.indexOf('\n};', stepIdx);
+const stepBody = stepIdx < 0 ? '' : page.slice(stepIdx, stepEnd + 3);
+check(!!stepBody, '__onAgentStep موجودة');
+{
+  const shown = [];
+  const win = {};
+  const run = new Function('window', 'addStep', 'DG', 'JSON', stepBody + '\nreturn window.__onAgentStep;');
+  const f = run(win, (t) => shown.push(t), { add: () => {} }, JSON);
+  f(JSON.stringify({ step: 'بيدوس على بحث' }));
+  f(JSON.stringify({ step: 'بيدوس على بحث' }));
+  check(shown.length === 1, 'الخطوة المتكررة مابتتعرضش مرتين: ' + shown.length);
+  f(JSON.stringify({ step: 'بيكتب' }));
+  check(shown.length === 2, 'والخطوة الجديدة بتتعرض');
+  win.__agStopAt = Date.now();
+  f(JSON.stringify({ step: 'بيدوس تاني' }));
+  check(shown.length === 2, 'وبعد الوقف مفيش خطوات جديدة بتتعرض: ' + shown.length);
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');

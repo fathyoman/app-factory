@@ -3631,6 +3631,8 @@ async function agStart(){
 function agStop(){
   try{if(window.Android&&Android.agentStop){Android.agentStop();}}catch(e){}
   AG.on=false;
+  window.__agStopAt=Date.now();
+  window.__agLastStep='';
   try{DG.add('agent','stop');}catch(e){}
   agNote('وقفت.');
 }
@@ -3640,6 +3642,8 @@ async function runPhoneTask(a){
   if(!window.Android||!Android.agentRun){return 'التحكم في الموبايل بيشتغل من التطبيق بس.';}
   if(AG.on){return 'فيه مهمة شغالة دلوقتي. استنى تخلص أو دوس وقف.';}
   AG.on=true;
+  window.__agStopAt=0;
+  window.__agLastStep='';
   /* الموافقة هنا مش في الشات بس: المهمة بتدوس وتكتب في تطبيقات تانية، ومفيش رجوع ليها. */
   var ok=false;
   try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.\nلو التطبيق اللي هتشتغل عليه مش مسموح في «تحكم نوفا»، المهمة هتوقف عند أول خطوة جواه.','ابدأ');}catch(e){ok=false;}
@@ -3652,6 +3656,11 @@ window.__onAgentStep=function(j){
   var o={};try{o=JSON.parse(j);}catch(e){}
   var line=String(o.step||'').trim();
   if(!line){return;}
+  /* بعد «وقف» الطبقة الأصلية ممكن تبعت خطوات متأخرة، والمستخدم يشوف الشاشة بتتحرك وهو واقف.
+     وكمان الخطوة المتكررة حرف بحرف مش معلومة جديدة، بتحوّل الشات لضجيج. */
+  if(window.__agStopAt){return;}
+  if(line===window.__agLastStep){return;}
+  window.__agLastStep=line;
   try{addStep(line);}catch(e){}
   try{DG.add('agent',line);}catch(e){}
 };
