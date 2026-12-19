@@ -52,10 +52,10 @@ interface TrimReporting {
  * 2.1 GB free, below the 2.2 GB the 1.7B tier needs, so it gets the 0.6B one.
  */
 object LlamaModel {
-    private val pin = com.builder.htmlapp.localbrain.BrainPins.SMALL
-    val FILE_NAME: String get() = pin.file
-    val SIZE_BYTES: Long get() = pin.bytes
-    val SHA256: String get() = pin.sha256
+    /* @JvmField, because the Java call sites read these as static fields (NovaCommands, MainActivity). */
+    @JvmField val FILE_NAME: String = com.builder.htmlapp.localbrain.BrainPins.SMALL.file
+    @JvmField val SIZE_BYTES: Long = com.builder.htmlapp.localbrain.BrainPins.SMALL.bytes
+    @JvmField val SHA256: String = com.builder.htmlapp.localbrain.BrainPins.SMALL.sha256
 
     /** True only when the file has the pinned size and hash. A partial or swapped download is rejected. */
     fun verify(file: File, size: Long = SIZE_BYTES, sha256: String = SHA256): Boolean {
