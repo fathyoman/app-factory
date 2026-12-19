@@ -166,6 +166,7 @@ api = build({
 r = await api.fill(Array.from({ length: 11 }, () => ({ label: 'الاسم', value: 'فتحي', source: 'user' })));
 check(r.ok === false && r.code === 'toomany' && calls.length === 0, 'خطة أكبر من ١٠ بتترفض من غير أي كتابة');
 check(/١٠/.test(r.message), 'والرسالة بتقول الحد ١٠');
+check(api.text(r).length > 0 && api.text(r) === r.message, 'والمستخدم بيشوف الرسالة نفسها مش نص فاضي');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);

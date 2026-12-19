@@ -4040,7 +4040,9 @@ function nvFillForm(wants){
 /* ملخّص بالعربي للي حصل، للعرض في الشات. */
 function nvFillFormText(res){
   if(!res){return 'مفيش نتيجة.';}
-  if(res.code==='nobridge'||res.code==='nofields'){return res.message;}
+  /* ردود مالهاش خطوات: الرسالة نفسها هي الرد. «toomany» كانت بتسقط هنا وترجّع نص فاضي،
+     يعني المستخدم كان بيشوف بلاش وهو بيبعت ١١ خانة. */
+  if(res.code==='nobridge'||res.code==='nofields'||res.code==='toomany'){return res.message;}
   var lines=[];
   (res.steps||[]).forEach(function(s){
     if(s.ok){lines.push('اتكتب في «'+s.label+'»');}
