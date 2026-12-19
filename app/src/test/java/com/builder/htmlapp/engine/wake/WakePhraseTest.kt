@@ -39,7 +39,8 @@ class WakePhraseTest {
 
     @Test
     fun normalisation_folds_the_variants_and_drops_punctuation() {
-        assertEquals("يا نوفا", WakePhrase.normalize("يَا نَوْفَى!"))
+        /* ى folds to ي, so this is the «يا نوفي» variant, which the phrase list carries. */
+        assertEquals("يا نوفي", WakePhrase.normalize("يَا نَوْفَى!"))
         assertEquals("احمد", WakePhrase.normalize("أحمد"))
         assertEquals("مدرسه", WakePhrase.normalize("مدرسة"))
         assertEquals("nova", WakePhrase.normalize("NOVA"))
