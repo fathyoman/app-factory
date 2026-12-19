@@ -66,3 +66,13 @@ test('a reply with no scheduled audio is not counted', () => {
   tailNote(0, 0);
   assert.equal(TAILR.n, before);
 });
+
+// The counter measures the page's own audio clock. The phone engine and Piper have no such clock, so a
+// reply spoken by them used to leave the panel saying "no reply has been spoken yet" after it spoke.
+test('a reply spoken without an audio clock is counted as spoken, not as silence', () => {
+  assert.ok(html.includes('TAILR={n:0,cut:0,last:null,voice:0}'), 'the tail counter has no count for clock-less replies');
+  assert.ok(/window\.__onSpeakDone=function\(\)\{[\s\S]{0,260}TAILR\.voice\+\+/.test(html),
+    'the end of a phone/Piper reply does not reach the counter');
+  assert.ok(html.includes('صوت الموبايل ('), 'the row still claims nothing has been spoken');
+  assert.ok(/window\.__nvTailSpoke=false;/.test(html), 'the once-per-reply guard is never reset');
+});

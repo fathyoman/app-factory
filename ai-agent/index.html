@@ -3967,7 +3967,8 @@ window.__onVoiceError=function(code){mqRestore();
   }
   else{setMic(false);addMsg('bot','مسمعتش كويس، حاول تاني.');}
 };
-window.__onSpeakDone=function(){ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+window.__onSpeakDone=function(){/* A reply spoken by the phone engine or by Piper has no audio clock to
+  measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 
@@ -4584,7 +4585,7 @@ async function send(source){
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
-    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
+    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
@@ -5913,7 +5914,7 @@ async function gtFetch(text,voice){
 /* Did the last reply actually play to its end? The audio clock says how much of the scheduled
    audio was reached when the layer reported the finish; the counter keeps the last one and how
    many replies came up short, so the voice panel can show a fact instead of an impression. */
-var TAILR={n:0,cut:0,last:null};
+var TAILR={n:0,cut:0,last:null,voice:0};
 function tailNote(played,total){
   played=Number(played)||0;total=Number(total)||0;
   if(total<=0){return;}
@@ -5930,7 +5931,11 @@ window.nvMode=function(){try{return localStorage.getItem('aiModelMode')||'auto';
 window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);return v;}catch(e){return 'auto';}};
 function tailRow(){
   var l=TAILR.last;
-  if(!l){return ['آخر رد اتكلم','لسه مفيش رد اتكلم','g','اتكلم رد واحد وشوف الرقم هنا'];}
+  if(!l){
+    /* صوت الموبايل وPiper مفيش لهم عدّاد صوت، فالسطر بيقول إنه اتكلم بدل ما يقول إنه لسه ما اتكلمش. */
+    if(TAILR.voice>0){return ['آخر رد اتكلم','صوت الموبايل ('+TAILR.voice+' رد، من غير عدّاد صوت)','o','الرقم ده بيقيس صوت جوجل اللي بيتشغّل من الصفحة. صوت الموبايل مفيش له عدّاد، وبيرجّع إنه خلص لما المحرك يقول إنه وقف.'];}
+    return ['آخر رد اتكلم','لسه مفيش رد اتكلم','g','اتكلم رد واحد وشوف الرقم هنا'];
+  }
   var p=l.played.toFixed(1),t=l.total.toFixed(1);
   if(!l.short){return ['آخر رد اتكلم','كامل لآخره ('+p+' من '+t+' ثانية)',(TAILR.cut?'a':'o'),'الردود اللي اتقطعت: '+TAILR.cut+' من '+TAILR.n];}
   return ['آخر رد اتكلم','اتقطع ('+p+' من '+t+' ثانية)','r','الردود اللي اتقطعت: '+TAILR.cut+' من '+TAILR.n];
