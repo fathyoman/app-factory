@@ -23,8 +23,11 @@ function fn(src, name) {
 }
 const urlRule = fn(page, 'nvServerUrlProblem');
 const probe = fn(page, 'nvServerProbe');
-if (!urlRule || !probe) { bad('دوال السيرفر مش موجودة'); process.exit(1); }
-const P = new Function(urlRule + '\n' + probe + '\nreturn nvServerProbe;')();
+const tryReply = fn(page, 'nvServerTryReply');
+if (!urlRule || !probe || !tryReply) { bad('دوال السيرفر مش موجودة'); process.exit(1); }
+const both = new Function(urlRule + '\n' + probe + '\n' + tryReply + '\nreturn {probe:nvServerProbe,tryReply:nvServerTryReply};')();
+const P = both.probe;
+const R = both.tryReply;
 
 const res = (status, body) => () => Promise.resolve({ status: status, ok: status < 400, text: () => Promise.resolve(body) });
 
@@ -76,6 +79,42 @@ check(/nvServerProbe\(u,k\)/.test(fn(page, 'nvServerTest') || ''), 'الزرار
 check(/localStorage\.setItem\('customModel'/.test(fn(page, 'nvServerTest') || ''), 'المختار بيتحفظ');
 check(/سيرفر خاص/.test(fn(page, 'nvServerTest') || ''), 'لما ينجح بيقول له يختار «سيرفر خاص» كمزوّد');
 check(/aiProvider/.test(fn(page, 'nvServerTest') || ''), 'وبيشوف المزوّد الحالي قبل ما يقولها');
+
+/* ---- «جرّب رد»: الاتصال مش دليل إن الموديل بيرد ---- */
+let seenBody = null;
+let rr = await R('https://box.local/v1', 'k', 'qwen3:8b', (u, o) => { seenBody = { u: u, o: o }; return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve('{"choices":[{"message":{"content":"تمام"}}]}') }); });
+check(rr.ok === true && rr.reply === 'تمام', 'رد OpenAI بيتقرا: ' + rr.message);
+check(seenBody && seenBody.u === 'https://box.local/v1/chat/completions', 'الطلب بيروح على /chat/completions: ' + (seenBody && seenBody.u));
+check(seenBody && /"model":"qwen3:8b"/.test(seenBody.o.body), 'اسم الموديل في الطلب');
+check(seenBody && seenBody.o.headers.Authorization === 'Bearer k', 'المفتاح في الهيدر');
+check(seenBody && /max_tokens":8/.test(seenBody.o.body), 'طلب صغير (٨ توكنز)');
+
+rr = await R('https://box.local/v1', '', 'llama3', () => Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve('{"response":"أهلا"}') }));
+check(rr.ok === true && rr.reply === 'أهلا', 'رد Ollama (response) بيتقرا كمان');
+
+rr = await R('https://box.local/v1', '', 'ghost:1b', () => Promise.resolve({ status: 404, ok: false, text: () => Promise.resolve('model not found') }));
+check(rr.code === 'nomodel' && /ghost:1b/.test(rr.message), 'موديل مش موجود → رسالة باسم الموديل');
+
+rr = await R('https://box.local/v1', '', 'qwen3:8b', () => Promise.resolve({ status: 401, ok: false, text: () => Promise.resolve('') }));
+check(rr.code === 'auth', 'مفتاح غلط → auth');
+
+rr = await R('https://box.local/v1', '', 'qwen3:8b', () => Promise.resolve({ status: 500, ok: false, text: () => Promise.resolve('boom happened') }));
+check(rr.code === 'status' && /500/.test(rr.message) && /boom/.test(rr.message), 'كود خطأ + نص السيرفر');
+
+rr = await R('https://box.local/v1', '', 'qwen3:8b', () => Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve('{}') }));
+check(rr.code === 'empty' && /فاضي/.test(rr.message), 'رد فاضي → رسالة صريحة');
+
+rr = await R('https://box.local/v1', '', 'qwen3:8b', () => Promise.reject(new Error('Failed to fetch')));
+check(rr.code === 'down', 'السيرفر واقع → down');
+
+rr = await R('https://box.local/v1', '', '  ', () => Promise.reject(new Error('should not be called')));
+check(rr.code === 'nomodel' && /اكتب اسم الموديل/.test(rr.message), 'من غير اسم موديل مفيش طلب أصلاً');
+
+rr = await R('http://192.168.1.9:11434/v1', '', 'qwen3:8b', () => Promise.reject(new Error('should not be called')));
+check(rr.code === 'url', 'http على الشبكة مرفوض زي بند أمان ٦');
+
+check(/onclick="nvServerTryReplyUI\(\)"/.test(page), 'زرار «جرّب رد» موجود');
+check(/جرّب رد/.test(page), 'ومكتوب عليه بالسوري');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
