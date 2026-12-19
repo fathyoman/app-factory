@@ -15,7 +15,12 @@ data class OutboxItem(
     val imagePath: String = "",
     val sourcePackage: String = "",
     val attempts: Int = 0,
-    val nextAttemptAt: Long = 0L
+    val nextAttemptAt: Long = 0L,
+    /**
+     * الملف اللي المفروض يتبعت مش موجود. بتتسجل وتفضل في الطابور ظاهرة للمستخدم،
+     * وما بتتحذفش وما بتتحسبش نجاح.
+     */
+    val missingSince: Long = 0L
 )
 
 /**
@@ -54,7 +59,7 @@ object Outbox {
 
     /** Oldest first, ready to send, and not yet out of attempts. */
     fun due(items: List<OutboxItem>, now: Long): List<OutboxItem> =
-        items.filter { it.attempts < MAX_ATTEMPTS && it.nextAttemptAt <= now }
+        items.filter { it.attempts < MAX_ATTEMPTS && it.nextAttemptAt <= now && it.missingSince == 0L }
             .sortedWith(compareBy({ it.createdAt }, { it.id }))
 
     fun onSuccess(items: List<OutboxItem>, id: String): List<OutboxItem> = items.filterNot { it.id == id }
@@ -68,6 +73,14 @@ object Outbox {
 
     /** Gave up after MAX_ATTEMPTS. Kept on disk so the user can see what never landed. */
     fun deadLetters(items: List<OutboxItem>): List<OutboxItem> = items.filter { it.attempts >= MAX_ATTEMPTS }
+
+    /** المرفق مش موجود على القرص: بتتسجل بحالة ظاهرة ومابتتحذفش. */
+    fun markMissing(items: List<OutboxItem>, id: String, now: Long): List<OutboxItem> = items.map {
+        if (it.id != id || it.missingSince > 0L) it else it.copy(missingSince = now)
+    }
+
+    /** اللي مستني مرفق ضايع: بيتعرض للمستخدم. */
+    fun missingPayload(items: List<OutboxItem>): List<OutboxItem> = items.filter { it.missingSince > 0L }
 
     /** How long until the next item is due; null when nothing is waiting. */
     fun nextAttemptDelayMs(items: List<OutboxItem>, now: Long): Long? {

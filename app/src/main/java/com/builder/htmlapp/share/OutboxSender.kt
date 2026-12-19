@@ -24,6 +24,12 @@ class OutboxSender(ctx: Context) {
         var sent = 0
         var items = store.load()
         for (item in Outbox.due(items, now)) {
+            /* المرفق الضايع مش بيتحسب مرسل ومابيتحذفش: بيتسجل بحالته ويفضل ظاهر. */
+            if (!hasPayload(item)) {
+                items = Outbox.markMissing(items, item.id, now)
+                store.save(items.first { it.id == item.id })
+                continue
+            }
             val ok = trySend(item)
             if (ok) {
                 store.delete(item.id)
@@ -39,6 +45,10 @@ class OutboxSender(ctx: Context) {
 
     /** One item, one attempt. Used by the live session, which sends as it goes. */
     fun sendNow(item: OutboxItem): Boolean {
+        if (!hasPayload(item)) {
+            store.save(Outbox.markMissing(listOf(item), item.id, System.currentTimeMillis()).first())
+            return false
+        }
         val ok = trySend(item)
         if (ok) {
             store.delete(item.id)
@@ -54,7 +64,8 @@ class OutboxSender(ctx: Context) {
             OutboxKind.LINK -> tg.send(CaptureMessage.forLink(item.url, item.excerpt, item.sourcePackage))
             OutboxKind.IMAGE -> {
                 val f = store.payloadFile(item.imagePath)
-                if (!f.isFile) return true // nothing to send and nothing to retry
+                /* لو الملف مش موجود، محاولة الإرسال نفسها مش بتتعمل — والقرار فوق في drain/sendNow. */
+                if (!f.isFile) return false
                 if (item.imagePath.endsWith(".ogg")) {
                     tg.sendVoice(f, CaptureMessage.forImage(item.excerpt, item.sourcePackage))
                 } else {
@@ -86,6 +97,9 @@ class OutboxSender(ctx: Context) {
     }
 
     fun pending(): Int = store.load().size
+
+    /** المرفقات الضايعة: بتتعرض للمستخدم، ومش بتتحسب ضمن اللي مستني يتبعت. */
+    fun missingCount(): Int = Outbox.missingPayload(store.load()).size
 
     fun hasPayload(item: OutboxItem): Boolean =
         item.imagePath.isEmpty() || File(store.payloadFile(item.imagePath).absolutePath).isFile
