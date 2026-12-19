@@ -6710,6 +6710,36 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== لو الصفحة ما فتحتش =====
+   لو سكربت وقع في النص، اللي بيشوفه المستخدم شاشة فاضية وما بيعرفش يعمل إيه. الشاشة دي
+   بتظهر بس لو الصفحة ما وصلتش لآخرها، وبترجّعه بزرار واحد بدل ما يقفل التطبيق ويفتحه. */
+(function(){
+  if(window.__nvBootGuard){return;}
+  window.__nvBootGuard=1;
+  function show(){
+    if(window.__nvBooted){return;}
+    if(document.getElementById('nvBootFail')){return;}
+    var box=document.createElement('div');
+    box.id='nvBootFail';
+    box.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#0b1020;color:#e2e8f0;padding:32px 24px;font-family:sans-serif;text-align:center;direction:rtl';
+    var h=document.createElement('div');
+    h.style.cssText='font-size:20px;font-weight:700;margin-bottom:10px';
+    h.textContent='نوفا ما فتحتش';
+    var p=document.createElement('div');
+    p.style.cssText='color:#94a3b8;font-size:14px;line-height:1.8;margin-bottom:18px';
+    p.textContent='الصفحة وقفت قبل ما تجهز. جرّب تحاول تاني، ولو حصل تاني افتح سجل التشخيص وابعت اللي فيه.';
+    var b=document.createElement('button');
+    b.type='button';b.textContent='حاول تاني';
+    b.style.cssText='padding:12px 22px;border:0;border-radius:12px;background:#3b5bdb;color:#fff;font-size:16px';
+    b.onclick=function(){try{location.reload();}catch(e){}};
+    box.appendChild(h);box.appendChild(p);box.appendChild(b);
+    document.body.appendChild(box);
+  }
+  window.nvBootGuardShow=show;
+  setTimeout(function(){try{show();}catch(e){}},8000);
+})();
+</script>
+<script>
 /* ===== تنضيف حالة قديمة =====
    الإعدادات بتتخزن على الموبايل، ونسخة قديمة من التطبيق ممكن تسيب وراها قيمة مش موجودة
    في النسخة الجديدة (مزود اتشال، وضع موديل اتغيّر اسمه). القيمة دي بتتقري بعد كده كأنها
