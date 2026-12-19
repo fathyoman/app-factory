@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-day.js"></script>
 <script src="nova-state.js"></script>
 <script src="nova-modes.js"></script>
 <script src="nova-quick.js"></script>
@@ -1908,7 +1909,12 @@ function personaLead(){
   if(se&&se.length){s+=' حدود ثابتة: '+se.join('، ')+'.';}
   return s;
 }
+/* سياق اليوم: كل رسالة بتتسجل في قايمة اليوم، والقايمة بتتصفّر لوحدها مع أول رسالة في يوم جديد. */
+function nvDayList(){try{return JSON.parse(localStorage.getItem('nvDayEvents')||'[]');}catch(e){return [];}}
+function nvDayRemember(who,text){try{if(!window.NovaDay){return;}var l=NovaDay.remember(nvDayList(),{ts:Date.now(),who:who,text:text});localStorage.setItem('nvDayEvents',JSON.stringify(l));}catch(e){}}
+window.nvDayDigest=function(){try{return window.NovaDay?NovaDay.digest(nvDayList()):'';}catch(e){return '';}};
 function addMsg(cls,text){
+  try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   var _k=cls+'\u0001'+String(text||'');
   var _now=Date.now();
   if(_k===_lastMsg.t&&_now-_lastMsg.at<3000){try{DG.add('ui','dropped a duplicate '+cls+' bubble');}catch(e){}return null;}
@@ -4580,6 +4586,9 @@ async function send(source){
     if(profile){sys+='\n\nمعلومات ثابتة عن فتحي (من ملف ذاكرته اللي كتبه بنفسه):\n'+profile;nvSendCarriesMemory=true;}
     if(summary&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nملخص ذاكرتك الطويلة عن فتحي ومحادثاتكم: '+summary;nvSendCarriesMemory=true;}
     if(mems.length&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nرسائل من محادثات قديمة ليها علاقة بسؤاله دلوقتي:\n'+mems.join('\n');nvSendCarriesMemory=true;}
+    /* سياق اليوم: اللي قاله وعمله من أول النهار. بيتحط لو الموافقة تسمح؛ ومقفولة يعني الدور بيكمل
+       من غيره، مش يتوقف. */
+    try{if(!memIsPaused()&&_nvShareSavedMemory&&window.NovaDay&&nvCloudSendAllowed(true)){var _nvDD=nvDayDigest();if(_nvDD){sys+='\n\n'+_nvDD;nvSendCarriesMemory=true;}}}catch(e){}
     sys+=' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.';
     /* المسار السريع (من غير أدوات، موديل أخف، مهلة 4 ثواني) كان بيتفعّل لأي رسالة 14 حرف أو أقل
        ومفيهاش كلمة من قايمة أفعال — يعني سؤال زي "سعر الدولار" كان بيتبعت والتools مقفولة، فيرد
@@ -4788,6 +4797,7 @@ async function send(source){
     /* الرد الفاضي بعد فشل مزوّد بيتقال صريح، مش بيتغطى بجملة «خلصت». */
     if(!reply&&window.__nvLastFailed){try{addStep('الموديل ما رجّعش رد: '+String(window.__nvLastFailed).slice(0,180));}catch(e){}}
     thinking.textContent=reply||doneLine('');
+    try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     if(!liveOn&&reply){try{var _tg=document.createElement('div');_tg.className='srctag';_tg.textContent=srcTag+(OFF.on?' • بدون نت':'');thinking.appendChild(_tg);}catch(e){}}
     if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);

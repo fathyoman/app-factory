@@ -65,3 +65,15 @@ test('an empty event adds nothing', () => {
   const out = D.remember([], { ts: NOW, who: 'user', text: '   ' }, { now: NOW });
   assert.equal(out.length, 0);
 });
+
+// The page records what he said and what Nova answered, and nothing else: the bot bubble is also used
+// for notices, which would read as something Nova said.
+test('the page records his messages and the reply, not the notices', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('<script src="nova-day.js"></script>'), 'the module is not loaded');
+  const i = page.indexOf('function addMsg(cls,text){');
+  const bubble = page.slice(i, i + 400);
+  assert.ok(bubble.includes("if(cls==='me'){nvDayRemember('user',text);}"), 'the bubble hook records more than his messages');
+  assert.ok(page.includes("if(reply){nvDayRemember('model',reply);}"), 'the reply is not recorded');
+  assert.ok(page.includes('NovaDay.digest(nvDayList())'), 'the digest is never built');
+});
