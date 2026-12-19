@@ -6109,6 +6109,7 @@ function nvBargeStopVoice(){
   try{stopSpeech();}catch(e){}
 }
 function nvBargeHandle(text){
+  if(!String(text||'').trim()){return false;}
   if(!nvBargeOn()){return false;}
   if(!nvBargeSpeaking()){return false;}
   var r=null;

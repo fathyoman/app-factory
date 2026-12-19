@@ -67,6 +67,7 @@ check(/clearTimeout\(speakWatch\)/.test(fullStop), 'وبتلغي مؤقت انت
 check(!/endLive\(/.test(handle || ''), 'مفيش قفل للشات في مسار المقاطعة');
 check(!/liveSend\(/.test(handle || ''), 'كلمة المقاطعة مابتتبعتش كرسالة');
 check(/nvBargeSpeaking\(\)/.test(handle || ''), 'بتحكم الأول إنها بتتكلم فعلًا');
+check(/if\(!String\(text\|\|''\)\.trim\(\)\)\{return false;\}/.test(handle || ''), 'ونص فاضي مابيتحسبش مقاطعة');
 
 /* ---- الوصل في مساري المايك ---- */
 const voiceIdx = page.indexOf('window.__onVoice=function(text,conf){');
