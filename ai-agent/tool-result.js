@@ -62,6 +62,8 @@
     /* ---- notes, knowledge, decisions ---- */
     save_note:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     list_notes:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
+    /* قراءة الشاشة: قراءة بحتة، وبس من صفحة التطبيق نفسه. مفيش Accessibility. */
+    inspect_screen:    { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     /* بحث في ذاكرة الموبايل: قراءة بحتة، ومفيش أي حاجة بتطلع بره الجهاز. */
     recall:            { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     kb_add:            { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },

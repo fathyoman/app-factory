@@ -673,6 +673,43 @@ function nvRecallDay(text){
 }
 /* بلوك واحد صغير من ذاكرة الموبايل، بيتحط في البرومبت قبل الرد. سقف 900 حرف و3 مقاطع.
    لو مفيش نتايج أو الجسر مش موجود: بيرجع فاضي، والبرومبت بيفضل زي ما هو بالحرف. */
+/* قراءة الشاشة: نوفا تقرا صفحتها هي. مفيش Accessibility هنا خالص — الـDOM بتاع الصفحة نفسها.
+   القيم مابتترجعش أبدًا: الخانة بتتقال وخلاص (فاضية/مليانة). سقف 120 عنصر و8 مستويات. */
+function nvScreenNodes(root,max){
+  var out=[];max=max||120;
+  function walk(el,depth){
+    if(out.length>=max||depth>8){return;}
+    var kids=el.children||[];
+    for(var i=0;i<kids.length;i++){
+      if(out.length>=max){return;}
+      var k=kids[i];
+      if(!k||k.id==='toast'||k.id==='__m_top'||k.id==='__m_bottom'){continue;}
+      var r=null;try{r=k.getBoundingClientRect();}catch(e){r=null;}
+      var cs=null;try{cs=getComputedStyle(k);}catch(e){cs=null;}
+      var vis=!!(r&&r.width>0&&r.height>0)&&!(cs&&cs.visibility==='hidden')&&!(cs&&cs.display==='none');
+      var own='';
+      for(var j=0;j<k.childNodes.length;j++){var n=k.childNodes[j];if(n&&n.nodeType===3){own+=n.nodeValue;}}
+      own=String(own).replace(/\s+/g,' ').trim().slice(0,80);
+      var tag=String(k.tagName||'').toLowerCase();
+      var st=[];
+      if(!vis){st.push('hidden');}
+      if(k.disabled){st.push('disabled');}
+      if(k.checked){st.push('on');}
+      if(tag==='input'||tag==='select'||tag==='textarea'){st.push('field');st.push(k.value?'filled':'empty');}
+      if(own||k.id||tag==='button'||tag==='input'||tag==='select'||tag==='textarea'){
+        out.push({tag:tag,id:k.id||'',text:own,state:st.join(',')});
+      }
+      walk(k,depth+1);
+    }
+  }
+  try{walk(root||document.body,0);}catch(e){}
+  return out;
+}
+function nvScreenFmt(nodes){
+  return (nodes||[]).map(function(n){
+    return String(n.tag||'?')+(n.id?('#'+n.id):'')+(n.text?(' «'+n.text+'»'):'')+(n.state?(' ['+n.state+']'):'');
+  }).join('\n');
+}
 function nvRecallBlock(text){
   try{
     var b=nvRecallBridge();if(!b||typeof b.search!=='function'){return '';}
@@ -2248,6 +2285,7 @@ var TOOLS=[{function_declarations:[
  {name:'open_app',description:'Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it against the installed apps by its label in Arabic or English, or give the exact package when you already know it. If the result starts with «مفيش تطبيق» it also lists the closest installed names: ask him which one, never guess. The result does not confirm the app actually opened.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'App name as he says it, Arabic or English'},package_name:{type:'STRING',description:'Exact package name, only when you know it'}}}},
  {name:'save_note',description:'Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
  {name:'recall',description:'Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something said or saved before. Returns the best matching lines with their role and time. Nothing leaves the device.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'the words to look for'},limit:{type:'NUMBER',description:'how many lines, default 5'}},required:['query']}},
+ {name:'inspect_screen',description:'Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagnose what the user is seeing and to suggest a fix. Values typed into fields are never returned, only whether a field is filled. Nothing leaves the phone and no Accessibility service is involved.',parameters:{type:'OBJECT',properties:{area:{type:'STRING',description:'settings, chat, or current'},max:{type:'NUMBER',description:'how many elements, default 120'}}}},
  {name:'list_notes',description:'List the saved quick notes',parameters:{type:'OBJECT',properties:{}}},
  {name:'play_music',description:'Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs the audio-read permission; if it returns NEED_PERMISSION, say the music permission is off and he has to allow it.',parameters:{type:'OBJECT',properties:{q:{type:'STRING',description:'Song or artist name'}},required:['q']}},
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
@@ -2305,7 +2343,7 @@ var TOOLS=[{function_declarations:[
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
  {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة'},
- {t:'الملاحظات والمعرفة',tools:['save_note','list_notes','recall','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
+ {t:'الملاحظات والمعرفة',tools:['save_note','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
@@ -3205,6 +3243,17 @@ async function runToolInner(name,args){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       if(!notes.length){return 'مفيش ملاحظات محفوظة';}
       return notes.slice(-20).map(function(n,i){return (i+1)+'. '+n.text;}).join('\n');
+    }
+    if(name==='inspect_screen'){
+      var area=String(args.area||'current');
+      var root=null;
+      if(area==='settings'){root=document.getElementById('settings');}
+      else if(area==='chat'){root=document.getElementById('chat');}
+      if(!root){root=document.body;}
+      var mx=Math.max(10,Math.min(200,Number(args.max)||120));
+      var nodes=nvScreenNodes(root,mx);
+      if(!nodes.length){return 'مفيش عناصر ظاهرة في '+area;}
+      return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
     }
     if(name==='recall'){
       var b=nvRecallBridge();
