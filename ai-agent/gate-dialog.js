@@ -26,9 +26,13 @@
     return n;
   }
 
-  /* الجواب ممكن ييجي من بره الصفحة (نوتيفيكيشن). الشاشة بتتقفل من غير ما تبعته تاني. */
-  window.__novaGateClose = function (id) {
-    if (current && current.id === id) { close(); }
+  /* الجواب ممكن ييجي من بره الصفحة (نوتيفيكيشن). الشاشة بتتقفل، ولو الطبقة الأصلية قالت إن
+     الفعل ده أداة بترجع نص، الصفحة بتعيد النداء زي ما بتعمل لما الجواب ييجي من هنا. */
+  window.__novaGateClose = function (id, retry) {
+    var q = current;
+    if (!q || q.id !== id) { return; }
+    close();
+    if (retry === true) { runAgain(q); }
   };
 
   function close() {

@@ -37,6 +37,14 @@ test('both entry points deliver the answer', () => {
 });
 
 test('the page closes its own dialog when the answer came from outside', () => {
-  assert.ok(dialog.includes('window.__novaGateClose = function (id)'), 'nothing closes the dialog');
-  assert.ok(dialog.includes('if (current && current.id === id)'), 'it closes a different question');
+  assert.ok(dialog.includes('window.__novaGateClose = function (id, retry)'), 'nothing closes the dialog');
+  assert.ok(dialog.includes('if (!q || q.id !== id) { return; }'), 'it closes a different question');
+});
+
+test('a text tool is re-run by the page after an answer from outside', () => {
+  const b = main.slice(main.indexOf('private void applyGateAnswer(Intent in)'));
+  const body = b.slice(0, b.indexOf('\n    }'));
+  assert.ok(body.includes('NovaOutcome.Granted'), 'the outside answer does not notice a one-shot grant');
+  assert.ok(body.includes('(granted ? "true" : "false")'), 'the page is not told to retry');
+  assert.ok(dialog.includes('if (retry === true) { runAgain(q); }'), 'the page ignores the retry');
 });

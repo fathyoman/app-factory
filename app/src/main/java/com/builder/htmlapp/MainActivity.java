@@ -2793,10 +2793,16 @@ public class MainActivity extends Activity {
             com.builder.htmlapp.engine.GateAnswer a = "reject".equals(how)
                 ? com.builder.htmlapp.engine.GateAnswer.REJECT
                 : com.builder.htmlapp.engine.GateAnswer.ONCE;
-            try { com.builder.htmlapp.engine.NovaGate.answer(gid, gtok == null ? "" : gtok, a); } catch (Throwable ignored) { }
+            boolean granted = false;
+            try {
+                granted = com.builder.htmlapp.engine.NovaGate.answer(gid, gtok == null ? "" : gtok, a)
+                    instanceof com.builder.htmlapp.engine.NovaOutcome.Granted;
+            } catch (Throwable ignored) { }
             try { GateNotifier.cancel(MainActivity.this); } catch (Throwable ignored) { }
             if (page != null) {
-                final String js = "window.__novaGateClose && window.__novaGateClose(" + jsQuoteBig(gid) + ")";
+                /* أداة بترجع نص: الموافقة منحت سماح مرة واحدة، والصفحة هي اللي بتعيد النداء. */
+                final String js = "window.__novaGateClose && window.__novaGateClose(" + jsQuoteBig(gid) + ","
+                    + (granted ? "true" : "false") + ")";
                 page.post(new Runnable() { public void run() { page.evaluateJavascript(js, null); } });
             }
         }};
