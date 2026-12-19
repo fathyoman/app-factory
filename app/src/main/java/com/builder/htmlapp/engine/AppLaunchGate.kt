@@ -62,7 +62,7 @@ object AppLaunchGate {
         main.addCategory(Intent.CATEGORY_LAUNCHER)
         val cands = try {
             pm.queryIntentActivities(main, 0).map {
-                Cand(it.activityInfo.packageName, String.valueOf(it.loadLabel(pm)))
+                Cand(it.activityInfo.packageName, it.loadLabel(pm)?.toString() ?: "")
             }
         } catch (t: Throwable) {
             return null
