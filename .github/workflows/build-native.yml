@@ -60,6 +60,16 @@ jobs:
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
           cp native-tts/NativeG2P.java app/src/main/java/com/builder/htmlapp/NativeG2P.java
           cp native-tts/KemetoneG2P.java app/src/main/java/com/builder/htmlapp/KemetoneG2P.java
+          cp native-tts/KemetoneVoice.java app/src/main/java/com/builder/htmlapp/KemetoneVoice.java
+          cp native-tts/KemetoneNumbers.java app/src/main/java/com/builder/htmlapp/KemetoneNumbers.java
+          cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
+          # the model's text-side files are small (config + four lexicons): they ship in the APK.
+          # The 125 MB of weights do not; KemetoneDownload fetches them on demand.
+          mkdir -p app/src/main/assets/kemetone
+          cp native-tts/kemetone-assets/config.json app/src/main/assets/kemetone/config.json
+          cp -r native-tts/kemetone-assets/lexicons app/src/main/assets/kemetone/
           curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
           tar xjf /tmp/nabra.tar.bz2 -C /tmp
           (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
@@ -68,7 +78,7 @@ jobs:
           s = open(p, encoding="utf-8").read()
           key = "        w.addJavascriptInterface(new Object() {"
           assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n' + key)
+          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this), "NativeKemetone");\n' + key)
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets

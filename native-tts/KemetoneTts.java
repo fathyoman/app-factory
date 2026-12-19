@@ -1,0 +1,247 @@
+package com.builder.htmlapp;
+
+import android.app.Activity;
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.os.PowerManager;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.util.Map;
+
+/**
+ * The Egyptian (KemeTone) voice as the page sees it: {@code NativeKemetone}.
+ *
+ * <p>It is a second engine, not a replacement: {@link NativeTts} keeps the Jordanian voice and stays
+ * the fallback. Nothing here runs on the UI thread; every method returns immediately and the page
+ * polls {@link #status()} or reads the last error.
+ *
+ * <p>Order of work on {@link #prepare()}: download (resumable, SHA-256 pinned) → load the three
+ * ONNX graphs → build the Egyptian front-end from the assets → self-test. Only after a real
+ * synthesis produces samples does {@code ready} turn true.
+ */
+public class KemetoneTts {
+
+    /* Pinned bytes: sizes and hashes are the ones the published build serves. A substituted file
+       fails the check and the voice stays off instead of speaking in a voice nobody verified. */
+    private static final String BASE = "https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx/resolve/main/";
+    private static final KemetoneDownload.Item[] ITEMS = {
+            new KemetoneDownload.Item("encoder_qdq.onnx", 61873845L,
+                    "8bd6ae468641b974210e969914b8c029f1c96cfe2b2e33ef0540d516c6faf0e7"),
+            new KemetoneDownload.Item("dec_head_q.onnx", 33774356L,
+                    "459d8addb0ca71c12a2265904b303a12c9f41dd2f66cc50e5935822d8ae5934a"),
+            new KemetoneDownload.Item("dec_gen_q.onnx", 29169973L,
+                    "fd0cada3716a34db9d976fc02bb4d1dd752d392a35d2dc6a346cc16d991a54a2"),
+            new KemetoneDownload.Item("voice.npy", 522368L,
+                    "36e3c1e7a44ae301115b57d4871bac9e61cf9fb15cc79aab87d631b9805f98c4"),
+    };
+
+    private final Activity act;
+    private final File dir;
+    private final Object lock = new Object();
+
+    private volatile boolean busy = false;
+    private volatile boolean ready = false;
+    private volatile String stage = "idle";
+    private volatile String err = "";
+    private volatile long have = 0;
+    private volatile long total = 0;
+    private volatile AudioTrack track = null;
+    private volatile boolean stopWanted = false;
+    private KemetoneEngine engine = null;
+    private KemetoneG2P g2p = null;
+    private int lastSynthMs = -1;
+    private int lastAudioMs = -1;
+
+    public KemetoneTts(Activity act) {
+        this.act = act;
+        this.dir = new File(act.getFilesDir(), "tts/kemetone");
+        for (KemetoneDownload.Item it : ITEMS) { total += it.size; }
+    }
+
+    /** Where the model lives, for the diagnostics report. */
+    public File dir() {
+        return dir;
+    }
+
+    @JavascriptInterface public String status() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ready", ready);
+            o.put("busy", busy);
+            o.put("stage", stage);
+            o.put("error", err);
+            o.put("have", have);
+            o.put("total", total);
+            o.put("lastSynthMs", lastSynthMs);
+            o.put("lastAudioMs", lastAudioMs);
+            o.put("g2p", g2p == null ? "" : g2p.stats());
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+
+    /** Download if needed, then load. Safe to call repeatedly. */
+    @JavascriptInterface public void prepare() {
+        synchronized (lock) {
+            if (busy || ready) { return; }
+            busy = true;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    stage = "download";
+                    KemetoneDownload dl = new KemetoneDownload(dir, BASE, ITEMS,
+                            new KemetoneDownload.Progress() {
+                                public void onProgress(String name, long done, long tot) {
+                                    have = done;
+                                    total = tot;
+                                }
+                            });
+                    if (!dl.ready()) { dl.fetch(); }
+                    stage = "load";
+                    Map<String, Integer> vocab = KemetoneVoice.vocabFromConfig(readAsset("kemetone/config.json"));
+                    float[][] voice = KemetoneVoice.parseNpy(readFile(new File(dir, "voice.npy")));
+                    if (voice == null) { throw new Exception("voice.npy did not parse"); }
+                    engine = new KemetoneEngine(dir, vocab, voice);
+                    g2p = buildG2P();
+                    stage = "selftest";
+                    float[] probe = engine.speak(g2p, "أهلا بيك");
+                    if (probe.length < 4000) { throw new Exception("self-test produced " + probe.length + " samples"); }
+                    ready = true;
+                    stage = "ready";
+                    err = "";
+                } catch (Throwable t) {
+                    err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    stage = "failed";
+                    ready = false;
+                } finally {
+                    busy = false;
+                }
+            }
+        }, "kemetone-prepare").start();
+    }
+
+    /** Speak text in the Egyptian voice. Returns immediately; the page polls status(). */
+    @JavascriptInterface public void speak(final String text) {
+        if (!ready || text == null || text.trim().isEmpty()) { return; }
+        stopWanted = false;
+        new Thread(new Runnable() {
+            public void run() {
+                PowerManager.WakeLock wl = null;
+                try {
+                    PowerManager pm = (PowerManager) act.getSystemService(Context.POWER_SERVICE);
+                    wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nova:kemetone");
+                    wl.acquire(120000);
+                    long t0 = System.currentTimeMillis();
+                    float[] audio = engine.speak(g2p, text);
+                    lastSynthMs = (int) (System.currentTimeMillis() - t0);
+                    lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
+                    play(audio);
+                } catch (Throwable t) {
+                    err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                } finally {
+                    if (wl != null && wl.isHeld()) { wl.release(); }
+                }
+            }
+        }, "kemetone-speak").start();
+    }
+
+    @JavascriptInterface public void stop() {
+        stopWanted = true;
+        AudioTrack at = track;
+        if (at != null) {
+            try { at.pause(); at.flush(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** True when the model is on disk and loaded; the page uses it to pick the voice. */
+    @JavascriptInterface public boolean isReady() {
+        return ready;
+    }
+
+    private void play(float[] audio) throws Exception {
+        if (audio.length == 0) { return; }
+        int rate = KemetoneVoice.SAMPLE_RATE;
+        byte[] pcm = new byte[audio.length * 2];
+        for (int i = 0; i < audio.length; i++) {
+            int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
+            pcm[i * 2] = (byte) (s & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack at = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .build();
+        track = at;
+        try {
+            at.play();
+            int off = 0;
+            while (off < pcm.length && !stopWanted) {
+                int w = at.write(pcm, off, Math.min(pcm.length - off, 8192), AudioTrack.WRITE_BLOCKING);
+                if (w <= 0) { break; }
+                off += w;
+            }
+        } finally {
+            try { at.stop(); } catch (Exception ignored) { }
+            at.release();
+            track = null;
+        }
+    }
+
+    private KemetoneG2P buildG2P() {
+        final String esp = new File(act.getFilesDir(), "tts/espeak-ng-data").getAbsolutePath();
+        final String lib = NativeG2P.sherpaLibName();
+        KemetoneG2P g = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
+            public String phonemize(String text) throws Exception {
+                String ipa = NativeG2P.phonemize(text, esp, lib);
+                if (ipa == null) { throw new IllegalStateException("espeak: " + NativeG2P.lastError()); }
+                return ipa;
+            }
+        });
+        g.addLexicon("ق", readAsset("kemetone/lexicons/ق.tsv"));
+        g.addLexicon("ث", readAsset("kemetone/lexicons/ث.tsv"));
+        g.addLexicon("ذ", readAsset("kemetone/lexicons/ذ.tsv"));
+        g.addLexicon("ظ", readAsset("kemetone/lexicons/ظ.tsv"));
+        return g;
+    }
+
+    private String readAsset(String path) {
+        try (InputStream in = act.getAssets().open(path)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+            return new String(out.toByteArray(), "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static byte[] readFile(File f) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+            return out.toByteArray();
+        }
+    }
+}
