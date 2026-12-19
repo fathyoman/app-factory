@@ -802,10 +802,17 @@ function closeSettings(){
 function toggleSettings(){if(setOpen){closeSettings();}else{openSettings();}}
 /* عقد نتيجة الأدوات: الفلاج الحقيقي في التطبيق مش في الصفحة. الصفحة بتقفل بس، والتطبيق بيفتح. */
 /* أي كلام عن إعداد لازم يبان في الإعدادات. الشات ورا الشاشة، فحد ما بيشوفه وهو فيها. */
+/* الصف اللي فيه الزرار ساعات جواه div مخفي، فالكلام لازم يطلع على أقرب أب ظاهر. */
+function nvUp(el,vis){
+  var h=el&&el.parentNode?el.parentNode:null;
+  while(h&&vis&&!vis(h)&&h.parentNode){h=h.parentNode;}
+  return h;
+}
+function nvShown(el){try{return !!(el&&el.getClientRects&&el.getClientRects().length);}catch(e){return false;}}
 function nvSay(msg,near){
   try{
     if(!window.setOpen){addMsg('bot',msg);return;}
-    var host=near&&near.parentNode?near.parentNode:null;
+    var host=nvUp(near,nvShown);
     if(!host){addMsg('bot',msg);return;}
     var n=host.querySelector('.nv-say');
     if(!n){n=document.createElement('div');n.className='s nv-say';host.appendChild(n);}
