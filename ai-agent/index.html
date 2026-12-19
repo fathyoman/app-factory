@@ -5727,7 +5727,14 @@ async function voiceCheck(){
   nbRender();ktRender();vsUpdate();
 }
 function vsCopy(){
-  var R=vsRep();if(!R||!R.textContent){return;}
+  var R=vsRep();if(!R){return;}
+  if(!R.textContent){
+    /* الزرار ده كان بيبان ويدوس عليه ومفيش حاجة بتحصل، لأن التقرير بيتولد من «فحص الأصوات».
+       بقى يقول إيه الناقص بدل ما يبان عطل. */
+    try{var m=document.getElementById('vlMsg');if(m){m.style.display='block';m.textContent='مفيش تقرير لسه. دوس «فحص الأصوات» الأول، وبعدها انسخ.';}}catch(e){}
+    try{if(window.Android&&Android.toast){Android.toast('مفيش تقرير لسه. دوس فحص الأصوات الأول.');}}catch(e){}
+    return;
+  }
   try{navigator.clipboard.writeText(R.textContent);}catch(e){try{var r=document.createRange();r.selectNodeContents(R);var s=window.getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');}catch(x){}}
 }
 function testVoice(){
