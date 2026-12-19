@@ -838,14 +838,16 @@ function toggleGuard(){
   if(guardOn()){Android.guardStop();}else{Android.guardStart();}
   setTimeout(renderGuard,600);setTimeout(function(){try{keyBadges();}catch(e){}},300);
 }
-function saveSettings(){
+function saveSettings(quiet){
   (function(){var nk=cleanKey(document.getElementById('key').value);if(nk||!localStorage.getItem('geminiKey')){localStorage.setItem('geminiKey',nk);}})();localStorage.removeItem('aiGModels2');modelsChecked=false;
   localStorage.setItem('aiSkills',document.getElementById('skills').value.trim());
   localStorage.setItem('aiProvider',document.getElementById('provider').value);
   (function(){var bt=document.getElementById('brainTier');if(bt){localStorage.setItem('aiBrainTier',bt.value);}else if(!localStorage.getItem('aiBrainTier')){localStorage.setItem('aiBrainTier','auto');}})();
   ['groqKey','orKey','groqModel','orModel','customUrl','customModel','customKey','ghPat'].forEach(function(id){var nv=document.getElementById(id).value.trim();if(!nv&&/Key$|ghPat/.test(id)&&(localStorage.getItem(id)||'')){return;}localStorage.setItem(id,nv);});
   try{agentCfgPush();}catch(e){}
-  addMsg('bot','اتحفظ. المزود الحالي: '+provCfg(localStorage.getItem('aiProvider')).name);try{keyBadges();}catch(e){}
+  /* الحفظ الصامت (وقت ما تسيب الخانة) ما بيكتبش في الشات: الرسالة دي للحفظ اللي انت طلبته. */
+  if(!quiet){addMsg('bot','اتحفظ. المزود الحالي: '+provCfg(localStorage.getItem('aiProvider')).name);}
+  try{keyBadges();}catch(e){}
 }
 localStorage.getItem('aiBrainTier');
 /* ===== دماغ نوفا: الموديل اللي على الموبايل نفسه ===== */
@@ -6752,6 +6754,29 @@ window.vvTest=vvTest;
     window.openSettings=function(){var r=ooS.apply(this,arguments);try{row();}catch(e){}return r;};
     window.openSettings.__nvSearch=1;
   }
+})();
+</script>
+<script>
+/* ===== مفاتيح ما تضيعش =====
+   الخانات دي بتتحفظ لما تدوس «حفظ» بس. لو كتبت المفتاح وخرجت من الإعدادات، المفتاح بيروح
+   والباج بيقول «مفيش مفتاح محفوظ». بنحفظ لما تسيب الخانة، من غير رسالة في الشات. */
+(function(){
+  if(window.__nvKeySave){return;}
+  window.__nvKeySave=1;
+  var IDS=['key','groqKey','orKey','customUrl','customModel','customKey','ghPat','skills','upTok'];
+  function wire(){
+    IDS.forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el||el.__nvKeySaveWired){return;}
+      el.__nvKeySaveWired=1;
+      el.addEventListener('blur',function(){
+        if(id==='upTok'){return;}
+        try{if(typeof saveSettings==='function'){saveSettings(true);}}catch(e){}
+      });
+    });
+  }
+  setTimeout(wire,1500);
+  window.nvKeySaveWire=wire;
 })();
 </script>
 <script>
