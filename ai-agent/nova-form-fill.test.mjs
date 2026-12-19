@@ -138,6 +138,20 @@ api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.str
 r = await api.fill([{ label: 'رقم الموبايل', value: '0100', source: 'user' }]);
 check(r.code === 'missing', 'قايمة قصيرة → missing زي ما هي');
 
+/* ---- القاعدة الصلبة: مسار التعبئة ماينادي أي جسر غير قراءة الحقول والكتابة فيها ---- */
+{
+  const fillSrc = ['nvFillForm', 'nvFormPlan', 'nvFillFormText', 'nvFormFieldsRead']
+    .map((n) => fn(page, n) || '').join('\n');
+  const bridges = [...fillSrc.matchAll(/Android\.(\w+)/g)].map((m) => m[1]);
+  const allowed = new Set(['formFields', 'formType']);
+  const bad = bridges.filter((b) => !allowed.has(b));
+  check(bad.length === 0, 'مفيش أي جسر تاني في مسار التعبئة (دوس/إرسال/دفع): ' + JSON.stringify(bad));
+  check(!/\bclick\b|\bpay\b|tap\b/i.test(fillSrc), 'ومفيش أي دوس أو دفع في الكود نفسه');
+  /* 'submit' بتظهر بس كقيمة كود للرفض (code:'submit')، مش كنداء */
+  check(!/Android\.\w*[Cc]lick|Android\.\w*[Ss]ubmit|Android\.\w*[Pp]ay/.test(fillSrc),
+    'ومفيش أي جسر دوس/إرسال/دفع');
+}
+
 /* ---- الموافقة: الخانة مستنية موافقة، مش «ماتكتبتش» ---- */
 calls = [];
 api = build({
