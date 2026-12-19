@@ -4251,7 +4251,12 @@ function nvServerTryReplyUI(){
         if(k){localStorage.setItem('customKey',k);}
       }catch(e){}
     }
-    if(out){out.textContent=r.message;}
+    if(out){
+      var extraR='';
+      /* نفس تنبيه زرار الفحص: نجاح الرد مش معناه إن نوفا بتستخدم السيرفر — لازم يختار «سيرفر خاص». */
+      try{ if(r.ok&&(localStorage.getItem('aiProvider')||'gemini')!=='custom'){ extraR=' ولسه محتاج تختار «سيرفر خاص» من قايمة المزوّد عشان نوفا تستخدمه.'; } }catch(e){}
+      out.textContent=r.message+extraR;
+    }
     try{DG.add('server','reply '+r.code+(r.status?(' '+r.status):''));}catch(e){}
     nvSrvSave(r);
     return r;

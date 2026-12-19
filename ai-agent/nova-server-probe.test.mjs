@@ -65,6 +65,10 @@ check(/مش JSON/.test(r.message), 'والرسالة بتقول إن الرد م
 r = await P('https://box.local/v1', '', res(200, ''));
 check(r.ok === false, 'رد ٢٠٠ فاضي مابيتحسبش «شغال»');
 
+/* ---- «جرّب رد» بينجح: بيقول كمان إنه لازم يختار «سيرفر خاص» ---- */
+const tryUi = page.slice(page.indexOf('function nvServerTryReplyUI'), page.indexOf('function nvServerTryReplyUI') + 1400);
+check(/سيرفر خاص/.test(tryUi) && /aiProvider/.test(tryUi), 'نجاح الرد بيقول يختار «سيرفر خاص»');
+
 /* ---- فشل الفحص: قايمة الموديلات القديمة بتتفضى ---- */
 check(/if\(!r\.ok\)\{[\s\S]{0,400}?getElementById\('customModelList'\)[\s\S]{0,60}?innerHTML=''/.test(page),
   'الفحص الفاشل بيفضّي قايمة الموديلات القديمة');
