@@ -80,6 +80,7 @@ check(r.code === 'cut' && /٨ توكنز/.test(r.message), 'رد فاضي بسب
 check(!/راجع السيرفر/.test(r.message), 'ومابيقولش للمستخدم يراجع السيرفر وهو سليم');
 r = await R('https://box.local/v1', '', 'qwen3:8b', chat(JSON.stringify({ choices: [{ message: { content: 'تمام' }, finish_reason: 'stop' }] })));
 check(r.code === 'ok' && /تمام/.test(r.reply), 'الرد العادي لسه شغال');
+check(/qwen3:8b/.test(r.message) && r.model === 'qwen3:8b', 'رسالة النجاح بتقول أنهي موديل رد');
 
 /* ---- واقع / مقطوع ---- */
 r = await P('https://box.local/v1', '', () => Promise.reject(new Error('Failed to fetch')));

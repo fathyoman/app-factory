@@ -4210,7 +4210,7 @@ function nvServerTryReply(url,key,model,fetchFn){
         return {code:'cut',ok:false,message:'الموديل وصل لحد ٨ توكنز قبل ما يكتب رد'+(reasoning?' (بيحسب الأول)':'')+'. ده سيرفر شغال وموديله بيرد، بس محتاج موديل أسرع أو موديل مش تفكير.'};
       }
       if(!reply){return {code:'empty',ok:false,message:'السيرفر رد، بس الرد فاضي. جرّب موديل تاني أو راجع السيرفر.'};}
-      return {code:'ok',ok:true,reply:reply.slice(0,120),message:'الموديل رد فعلًا: «'+reply.slice(0,80)+'»'};
+      return {code:'ok',ok:true,reply:reply.slice(0,120),model:m,message:'الموديل «'+m+'» رد فعلًا: «'+reply.slice(0,80)+'»'};
     });
   }).catch(function(e){
     var why=String((e&&(e.message||e.name))||e||'');
