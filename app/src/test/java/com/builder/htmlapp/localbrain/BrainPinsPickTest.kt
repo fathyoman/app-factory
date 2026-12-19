@@ -48,6 +48,15 @@ class BrainPinsPickTest {
         assertEquals("0.6b", atNight.pin.tier)
     }
 
+    /** An explicit selection remains the download target while the installed fallback keeps answering. */
+    @Test
+    fun explicit_download_target_is_not_replaced_by_the_installed_fallback() {
+        val running = BrainPins.pick("4b", tightRam, plentyDisk, installed("0.6b"))
+        assertEquals("0.6b", running.pin.tier)
+        assertEquals("4b", BrainPins.downloadTarget("4b", running.pin).tier)
+        assertEquals("0.6b", BrainPins.downloadTarget(null, running.pin).tier)
+    }
+
     /** With everything on disk, the strongest tier that fits RAM and storage wins, as before. */
     @Test
     fun the_strongest_installed_tier_wins_when_it_fits() {
