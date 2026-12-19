@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+function body(fn) {
+  const i = page.indexOf('function ' + fn + '(');
+  assert.ok(i >= 0, fn + ' is missing');
+  const j = page.indexOf('\n}', i);
+  return page.slice(i, j);
+}
+
+test('the adhkar switch answers on the switch', () => {
+  const b = body('toggleAdhkar');
+  assert.ok(b.includes("document.getElementById('adhkarBtn')"), 'no anchor for the adhkar answer');
+  assert.ok(b.includes('nvSay('), 'the adhkar answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the adhkar answer still goes to the chat');
+});
+
+test('the morning summary switch answers on the switch', () => {
+  const b = body('toggleMorning');
+  assert.ok(b.includes("document.getElementById('morningBtn')"), 'no anchor for the morning answer');
+  assert.ok(b.includes('nvSay('), 'the morning answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the morning answer still goes to the chat');
+});
+
+test('the quick talk switch answers on the switch', () => {
+  const b = body('toggleQT');
+  assert.ok(b.includes("document.getElementById('qtBtn')"), 'no anchor for the quick talk answer');
+  assert.ok(b.includes('nvSay('), 'the quick talk answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the quick talk answer still goes to the chat');
+});
+
+test('the prayer alert switch answers on the switch', () => {
+  const i = page.indexOf('async function togglePray(');
+  assert.ok(i >= 0, 'togglePray is missing');
+  const b = page.slice(i, page.indexOf('\nrenderPray();', i));
+  assert.ok(b.includes("document.getElementById('prayBtn')"), 'no anchor for the prayer answer');
+  assert.ok(b.includes('nvSay('), 'the prayer answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the prayer answer still goes to the chat');
+});

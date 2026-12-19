@@ -4064,9 +4064,10 @@ function toggleAdhkar(){
   localStorage.setItem('aiAdhkarM',document.getElementById('adhkarM').value);
   localStorage.setItem('aiAdhkarE',document.getElementById('adhkarE').value);
   renderAdhkar();
-  if(!window.Android||!Android.scheduleAdhkar){addMsg('bot','الأذكار محتاجة تحديث التطبيق.');adhkarOn=false;localStorage.setItem('aiAdhkar','0');renderAdhkar();return;}
-  if(adhkarOn){Android.scheduleAdhkar(mins('adhkarM'),mins('adhkarE'));addMsg('bot','الأذكار اتفعلت. هتوصلك بالصوت كل يوم في المواعيد اللي اخترتها، حتى لو التطبيق مقفول.');}
-  else{Android.cancelAdhkar();addMsg('bot','الأذكار اتقفلت.');}
+  var _ab=document.getElementById('adhkarBtn');
+  if(!window.Android||!Android.scheduleAdhkar){nvSay('الأذكار محتاجة تحديث التطبيق.',_ab);adhkarOn=false;localStorage.setItem('aiAdhkar','0');renderAdhkar();return;}
+  if(adhkarOn){Android.scheduleAdhkar(mins('adhkarM'),mins('adhkarE'));nvSay('الأذكار اتفعلت. هتوصلك بالصوت كل يوم في المواعيد اللي اخترتها، حتى لو التطبيق مقفول.',_ab);}
+  else{Android.cancelAdhkar();nvSay('الأذكار اتقفلت.',_ab);}
 }
 renderAdhkar();
 
@@ -4160,13 +4161,14 @@ var morningOn=localStorage.getItem('aiMorning')==='1';
 (function(){var t=localStorage.getItem('aiMorningT');if(t){document.getElementById('morningT').value=t;}})();
 function renderMorning(){var b=document.getElementById('morningBtn');b.textContent=morningOn?'إيقاف ملخص الصبح (شغال)':'تشغيل ملخص الصبح';b.style.background=morningOn?'#dc2626':'#334155';}
 function toggleMorning(){
-  if(!window.Android||!Android.scheduleMorning){addMsg('bot','ملخص الصبح محتاج تحديث التطبيق.');return;}
+  var _mb=document.getElementById('morningBtn');
+  if(!window.Android||!Android.scheduleMorning){nvSay('ملخص الصبح محتاج تحديث التطبيق.',_mb);return;}
   morningOn=!morningOn;
   localStorage.setItem('aiMorning',morningOn?'1':'0');
   localStorage.setItem('aiMorningT',document.getElementById('morningT').value);
   renderMorning();
-  if(morningOn){Android.scheduleMorning(mins('morningT'));addMsg('bot','ملخص الصبح اتفعل. هيجيلك إشعار كل يوم في الميعاد، ولما تفتح التطبيق بعده هقولك الملخص بصوت.');}
-  else{Android.cancelMorning();addMsg('bot','ملخص الصبح اتقفل.');}
+  if(morningOn){Android.scheduleMorning(mins('morningT'));nvSay('ملخص الصبح اتفعل. هيجيلك إشعار كل يوم في الميعاد، ولما تفتح التطبيق بعده هقولك الملخص بصوت.',_mb);}
+  else{Android.cancelMorning();nvSay('ملخص الصبح اتقفل.',_mb);}
 }
 renderMorning();
 async function autoMorning(){
@@ -4187,9 +4189,10 @@ setTimeout(autoMorning,4000);
 var qtOn=localStorage.getItem('aiQT')==='1';
 function renderQT(){var b=document.getElementById('qtBtn');b.textContent=qtOn?'إيقاف زرار التكلم السريع (شغال)':'تشغيل زرار التكلم السريع';b.style.background=qtOn?'#dc2626':'#334155';}
 function toggleQT(){
-  if(!window.Android||!Android.quickTalk){addMsg('bot','محتاج تحديث التطبيق.');return;}
+  var _qb=document.getElementById('qtBtn');
+  if(!window.Android||!Android.quickTalk){nvSay('محتاج تحديث التطبيق.',_qb);return;}
   qtOn=!qtOn;localStorage.setItem('aiQT',qtOn?'1':'0');Android.quickTalk(qtOn);renderQT();
-  addMsg('bot',qtOn?'اتفعل. هتلاقي إشعار ثابت اسمه Nova، دوس عليه وتكلم.':'زرار التكلم السريع اتقفل.');
+  nvSay(qtOn?'اتفعل. هتلاقي إشعار ثابت اسمه Nova، دوس عليه وتكلم.':'زرار التكلم السريع اتقفل.',_qb);
 }
 renderQT();
 window.__quickTalk=function(){if(!listening){try{toggleMic();}catch(e){}}};
@@ -4230,16 +4233,17 @@ async function schedulePrayer(){
   return count;
 }
 async function togglePray(){
-  if(!window.Android||!Android.scheduleReminder){addMsg('bot','محتاج تحديث التطبيق.');return;}
+  var _pb=document.getElementById('prayBtn');
+  if(!window.Android||!Android.scheduleReminder){nvSay('محتاج تحديث التطبيق.',_pb);return;}
   prayOn=!prayOn;localStorage.setItem('aiPray',prayOn?'1':'0');renderPray();
   if(prayOn){
     var n=await schedulePrayer(),_pm='';
     if(n==='native'){_pm='تنبيه الصلاة شغال في الخلفية: نوفا بتجيب المواقيت بنفسها وتضرب المنبه كل يوم وتعيد ضربها بعد إعادة التشغيل، فمش محتاج تفتح التطبيق. مواقيت الهيئة المصرية حسب موقعك أو طنطا.';if(exactState()==='denied'){_pm+=' بس إذن المنبه الدقيق مقفول على الموبايل ده، فالمنبه ممكن يتأخر دقايق. افتحه من الإعدادات > «إذن المنبه الدقيق».';}}
     else if(n&&n!=='no'){_pm='اتجدولت '+n+' تنبيه صلاة (3 أيام قدام) بالصوت، مواقيت الهيئة المصرية حسب موقعك أو طنطا. افتح التطبيق كل يومين تلات عشان تتجدد.';}
     else{_pm='معرفتش أجيب المواقيت (محتاج نت). جرب تاني.';}
-    addMsg('bot',_pm);
+    nvSay(_pm,_pb);
   }
-  else{try{if(Android.cancelPrayer){Android.cancelPrayer();}}catch(e){}addMsg('bot','تنبيه الصلاة اتقفل، والمنبهات اللي كانت متجدولة اتلغت.');}
+  else{try{if(Android.cancelPrayer){Android.cancelPrayer();}}catch(e){}nvSay('تنبيه الصلاة اتقفل، والمنبهات اللي كانت متجدولة اتلغت.',_pb);}
 }
 renderPray();
 /* مفيش طلب موقع تلقائي عند فتح الصفحة. المنبهات الأصلية بتعيد ضرب نفسها لوحدها (كل أذان، وبعد
