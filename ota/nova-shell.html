@@ -29,7 +29,12 @@ try{
   /* A stored page is only as good as the build it came from: one from before this stamp, or
      from an older native build, would show an old screen on a new app. Use the APK's own page. */
   var bm=String(html).match(/<!--NOVA-BUILD vc=(\d+)-->/);
-  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<VC){drop('oldpage');app();return;}
+  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<=VC){drop('oldpage');app();return;}
+  /* A page can also be too new for this app: it may call bridges this APK does not have.
+     The bundle states the oldest native it needs, and that is the only say allowed. */
+  var om=String(html).match(/<!--NOVA-OTA (\{[^}]*\})-->/);
+  if(om){var meta=null;try{meta=JSON.parse(om[1]);}catch(e){meta=null;}
+    if(meta&&Number(meta.minNative)>VC){drop('newpage');app();return;}}
   window.__nvVC=VC;window.__nvOtaRun=1;
   document.open();document.write(html);document.close();
   setTimeout(function(){if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');}catch(e){}}else{drop('noboot');app();}},7000);

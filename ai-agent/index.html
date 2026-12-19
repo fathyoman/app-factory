@@ -6647,6 +6647,55 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== دوّر في الإعدادات =====
+   الإعدادات بقت طويلة (أكتر من ٨٠٠٠ بكسل)، والواحد بيدور على سطر واحد فيها بالتمرير. خانة بحث
+   فوق بتخفي اللي مش مطابق، وبترجّع كل حاجة لما تتمسح. مفيش تخزين: البحث أداة نظر مش إعداد. */
+(function(){
+  if(window.__nvSearch){return;}
+  window.__nvSearch=1;
+  function body(){return document.querySelector('#settings .sbody');}
+  function boxes(){return document.querySelectorAll('#settings .sbody > .card, #settings .sbody > .sech');}
+  function emptyNote(on){
+    var n=document.getElementById('nvSearchNone');
+    if(n){n.style.display=on?'block':'none';}
+  }
+  function filter(q){
+    var b=body();if(!b){return;}
+    q=String(q||'').trim();
+    var kids=boxes(),lastSech=null,hits=0;
+    for(var i=0;i<kids.length;i++){
+      var el=kids[i];
+      if(el.classList.contains('sech')){lastSech=el;el.style.display=q?'none':'';continue;}
+      if(!q){el.style.display='';continue;}
+      var hit=String(el.textContent||'').indexOf(q)>=0;
+      el.style.display=hit?'':'none';
+      if(hit){hits++;if(lastSech){lastSech.style.display='';}}
+    }
+    emptyNote(!!q&&hits===0);
+  }
+  function row(){
+    var b=body();if(!b){return;}
+    if(document.getElementById('nvSearchBox')){return;}
+    var card=document.createElement('div');card.className='card';card.id='nvSearchCard';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='دوّر في الإعدادات';f.appendChild(l);
+    var inp=document.createElement('input');inp.type='search';inp.id='nvSearchBox';inp.placeholder='اكتب اسم الإعداد (صوت، تحديث، أفاتار...)';
+    inp.oninput=function(){filter(inp.value);};
+    f.appendChild(inp);
+    var none=document.createElement('div');none.id='nvSearchNone';none.className='s';
+    none.textContent='مفيش إعداد بالاسم ده. امسح الخانة وكل حاجة ترجع.';
+    none.style.display='none';f.appendChild(none);
+    card.appendChild(f);
+    b.insertBefore(card,b.firstChild);
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvSearch){
+    var ooS=window.openSettings;
+    window.openSettings=function(){var r=ooS.apply(this,arguments);try{row();}catch(e){}return r;};
+    window.openSettings.__nvSearch=1;
+  }
+})();
+</script>
+<script>
 /* ===== نسخة نوفا: التطبيق اللي متثبّت والواجهة اللي شغالة =====
    الواجهة تقدر تتحدّث لوحدها (تحديث صغير بيتخزن على الموبايل وبيشتغل مكان واجهة التطبيق)،
    فساعتها اللي على الشاشة مش هو اللي في الـAPK. الرقمين هنا بيخلّوا ده باين، وزرار واحد

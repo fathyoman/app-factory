@@ -16,8 +16,13 @@ const web = fs.readFileSync(new URL('../.github/workflows/build-nova-web.yml', i
 test('the shell refuses a stored page that cannot say which build it is', () => {
   assert.ok(shell.includes('NOVA-BUILD vc='), 'the shell never looks for the stamp');
   assert.ok(shell.includes("drop('oldpage')"), 'an old stored page is not dropped');
-  assert.ok(shell.includes('Number(bm[1])<VC'), 'the stamp is not compared with the installed app');
+  assert.ok(shell.includes('Number(bm[1])<=VC'), 'a stored page is kept even when the app is as new as it is');
   assert.ok(shell.includes('!bm||'), 'a page with no stamp is trusted');
+});
+
+test('a stored page built for a newer app than this one is refused', () => {
+  assert.ok(shell.includes("drop('newpage')"), 'a page too new for this app is still used');
+  assert.ok(shell.includes('Number(meta.minNative)>VC'), 'the bundle\'s own minimum native is ignored');
 });
 
 test('the check runs before the stored page is written into the document', () => {
