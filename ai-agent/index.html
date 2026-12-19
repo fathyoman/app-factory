@@ -4436,6 +4436,8 @@ window.__onAsrText=function(r){
   if(!window.Mic){return;}
   Mic.on('transcript',function(e){
     try{
+      /* نفس البوابة على المسار التاني للمايك: المقاطعة مش رسالة. */
+      if(e.ok&&nvBargeHandle(e.text)){return;}
       if(e.ok){
         if(e.meta&&e.meta.note){addStep(e.meta.note);}
         var i=document.getElementById('input');if(i){i.value=e.text;}
@@ -4490,6 +4492,8 @@ window.__onPartial=function(t){mqRestore();
 var NV_CONF_MIN=0.5;
 function nvConfLow(c){return typeof c==='number'&&c>0&&c<NV_CONF_MIN;}
 window.__onVoice=function(text,conf){mqRestore();
+  /* كلمة مقاطعة وهي بتتكلم: بتنفّذ هنا ومابتتحولش لرسالة. */
+  if(nvBargeHandle(text)){return;}
   if(liveOn){
     if(liveState!=='listening'){return;}
     clearTimeout(livePT);liveErr=0;
@@ -5552,6 +5556,30 @@ function liveMute(){
   ['liveMute','dockMute'].forEach(function(id){document.getElementById(id).classList.toggle('on',liveMuted);});
   if(liveMuted){if(liveState==='listening'&&window.Android){Android.stopVoiceInput();}if(liveState!=='speaking'&&liveState!=='thinking'){setLiveState('muted');}}
   else if(liveState==='muted'){liveSil=0;liveListen();}
+}
+/* ===== مقاطعة الكلام (barge-in) =====
+   نوفا وهي بتتكلم، اللي المايك بيسمعه بيتحاكم على NovaBarge: كلمة مقاطعة (استنى/كمل/غيّر) بتنفّذ،
+   وأي جملة كاملة بتترمي — عشان صوت نوفا نفسه مايتحولش لطلب جديد. ووقف الصوت مش وقف الشات. */
+function nvBargeSpeaking(){
+  try{return !!(liveOn&&(liveState==='speaking'||(window.Voice&&Voice.isSpeaking())));}catch(e){return false;}
+}
+function nvBargeStopVoice(){
+  try{clearTimeout(speakWatch);}catch(e){}
+  try{if(window.Android&&Android.stopSpeaking){stopSpeech();}}catch(e){}
+}
+function nvBargeHandle(text){
+  if(!nvBargeSpeaking()){return false;}
+  var r=null;
+  try{r=window.NovaBarge?NovaBarge.classify(text):null;}catch(e){r=null;}
+  if(!r||!r.act){return false;}
+  var eff={stopVoice:true,stopTask:false,keepChat:true,say:''};
+  try{eff=NovaBarge.effect(r.act);}catch(e){}
+  if(eff.stopVoice){nvBargeStopVoice();}
+  if(eff.say){try{setCaption(eff.say);}catch(e){}}
+  try{DG.add('voice','مقاطعة: '+r.act+' «'+String(text||'').slice(0,40)+'»');}catch(e){}
+  /* الكلام وقف: نرجع نسمع على طول بدل ما نستنى نهاية الرد. الشات نفسه مفتوح زي ما هو. */
+  if(eff.stopVoice){setTimeout(function(){try{liveListen();}catch(e){}},350);}
+  return true;
 }
 function liveOrbTap(){
   if(!liveOn){return;}
