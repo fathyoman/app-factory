@@ -77,7 +77,7 @@ button svg{display:block}
 #live .rb svg{width:22px;height:22px}
 #orbWrap{flex:1;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
 #orb{--ang:160deg;--c1:#a66bff;--c2:#e6d9ff;--c3:#f6f0ff;width:200px;height:200px;border-radius:50%;background:linear-gradient(var(--ang),var(--c1) 0%,var(--c1) 40%,var(--c3) 58%,var(--c2) 100%);box-shadow:0 0 70px rgba(166,107,255,.35);will-change:transform,border-radius}
-#liveState{position:absolute;bottom:64px;color:#9aa0a6;font-size:15px}
+#liveState{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);color:#e9e9ee;font-size:13px;background:rgba(10,10,14,.72);padding:6px 12px;border-radius:999px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 #liveCap{position:absolute;top:8px;left:18px;right:18px;text-align:center;color:#e3e3e3;font-size:17px;line-height:1.6;max-height:120px;overflow:hidden}
 #live .bot{width:100%;display:flex;gap:10px;align-items:center;background:none;padding:0;margin:0}
 #live .endb{width:60px;height:60px;border-radius:50%;border:0;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
@@ -5480,7 +5480,7 @@ setTimeout(function(){try{brainInit();}catch(e){}},900);setTimeout(function(){tr
 /* ===== live voice mode ===== */
 var liveOn=false,liveState='',liveMuted=false,liveErr=0,orbLvl=0,orbRaf=0,liveDocked=false;
 var ORB_COL={listening:['#a66bff','#e6d9ff','#f6f0ff'],thinking:['#7c4ddb','#b9a3f5','#d9ccff'],speaking:['#b27dff','#f0e6ff','#ffffff'],muted:['#4a4458','#6b6480','#7d7694']};
-var ST_TXT={listening:'بسمعك...',thinking:'بفكر...',speaking:'بتكلم... دوس على الدايرة عشان توقفني',muted:'الميكروفون مكتوم'};
+var ST_TXT={listening:'بسمعك...',thinking:'بفكر...',speaking:'بتكلم... «استنى» بتوقفني أو الدايرة',muted:'الميكروفون مكتوم'};
 function setCaption(t){t=String(t||'');var a=document.getElementById('liveCap'),b=document.getElementById('dockCap');if(a){a.textContent=t;}if(b){b.textContent=t;}}
 function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add('state',s);}}catch(_){}
   if(liveState===s){return;}
