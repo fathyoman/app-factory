@@ -17,9 +17,9 @@ class TaskCheckTest {
         override fun decide(system: String, user: String): String = replies[minOf(calls++, replies.size - 1)]
     }
 
-    private class Ui(private val screen: String) : AgentLoop.UiController {
+    private class Ui(private val screen: String, private val after: String = screen + "[1] Button \"تم\"\n") : AgentLoop.UiController {
         var taps = 0
-        override fun screenText(): String = screen
+        override fun screenText(): String = if (taps > 0) after else screen
         override fun tap(index: Int): Boolean { taps++; return true }
         override fun type(text: String) = true
         override fun scroll() = true
@@ -31,9 +31,11 @@ class TaskCheckTest {
     private val done = "{\"action\":\"done\",\"index\":null,\"text\":null,\"why\":\"اتفتح التطبيق\"}"
     private val screen = "foreground: com.app\n[0] Button \"رجوع\"\n"
 
+    private fun proof() = listOf(TaskCheck.ActionEvidence("tap", true, "a", "b", true))
+
     @Test
     fun a_summary_with_detail_passes() {
-        val v = TaskCheck.judge("افتح التطبيق", "خلصت: اتفتح التطبيق وظهرت الشاشة الرئيسية", screen)
+        val v = TaskCheck.judge("افتح التطبيق", "خلصت: اتفتح التطبيق وظهرت الشاشة الرئيسية", screen, proof())
         assertEquals(TaskCheck.Outcome.PASS, v.outcome)
     }
 
@@ -57,10 +59,10 @@ class TaskCheckTest {
         assertTrue(fail.why, fail.why.contains("كلمة السر بتاعتنا"))
 
         val pass = TaskCheck.judge("ابعت رسالة فيها «كلمة السر بتاعتنا»",
-            "خلصت: بعتت الرسالة وفيها كلمة السر بتاعتنا", screen)
+            "خلصت: بعتت الرسالة وفيها كلمة السر بتاعتنا", screen, proof())
         assertEquals(TaskCheck.Outcome.PASS, pass.outcome)
 
-        val onScreen = TaskCheck.judge("افتح «الإعدادات»", "خلصت: اتفتحت", "foreground: x\n[0] Text \"الإعدادات\"\n")
+        val onScreen = TaskCheck.judge("افتح «الإعدادات»", "خلصت: اتفتحت", "foreground: x\n[0] Text \"الإعدادات\"\n", proof())
         assertEquals("the screen counts as evidence too", TaskCheck.Outcome.PASS, onScreen.outcome)
     }
 

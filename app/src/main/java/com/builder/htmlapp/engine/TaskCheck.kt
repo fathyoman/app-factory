@@ -27,6 +27,18 @@ object TaskCheck {
     /** [why] is one line for the person and for the audit log. */
     data class Verdict(val outcome: Outcome, val why: String)
 
+    /**
+     * دليل إن الفعل حصل فعلاً: اسم الفعل، هل اتنفذ، الشاشة قبله وبعده، وهل اتأكد إن الشاشة اتغيرت.
+     * «خلصت» من غير دليل = INCONCLUSIVE، مش PASS.
+     */
+    data class ActionEvidence(
+        val action: String,
+        val ran: Boolean,
+        val before: String = "",
+        val after: String = "",
+        val verified: Boolean = false
+    )
+
     /** What a summary says when the task did not actually happen. */
     private val failureWords = listOf(
         "مش قادر", "مقدرتش", "معرفتش", "فشل", "مش لاقي", "مش عارف", "مقدر", "مستحيل"
@@ -39,7 +51,7 @@ object TaskCheck {
      * [result] is what the loop is about to return, [lastScreen] the last screen it read (empty when
      * it never read one).
      */
-    fun judge(task: String, result: String, lastScreen: String): Verdict {
+    fun judge(task: String, result: String, lastScreen: String, evidence: List<ActionEvidence> = emptyList()): Verdict {
         val r = result.trim()
         if (r.startsWith("خلصت")) {
             val summary = r.substringAfter(':', "").trim()
@@ -53,7 +65,15 @@ object TaskCheck {
             if (failureWords.any { summary.contains(it) }) {
                 return Verdict(Outcome.INCONCLUSIVE, "ملخص الخلاص بيقول إنه ما قدرش")
             }
-            return Verdict(Outcome.PASS, "قال خلص، والملخص فيه تفصيل")
+            /* الكلام لوحده مش دليل: لازم فعل اتنفذ واتأكد إن الشاشة اتغيرت بعده. */
+            val proven = evidence.filter { it.ran && it.verified }
+            if (proven.isEmpty()) {
+                val ran = evidence.count { it.ran }
+                val why = if (ran == 0) "قال خلص من غير ما ينفذ أي فعل"
+                else "$ran فعل اتنفذ ومفيش ولا واحد اتأكد إن الشاشة اتغيرت بعده"
+                return Verdict(Outcome.INCONCLUSIVE, why)
+            }
+            return Verdict(Outcome.PASS, "قال خلص، و${proven.size} فعل اتنفذ واتأكد: " + proven.joinToString("، ") { it.action })
         }
         if (r.startsWith("محتاج قرار")) return Verdict(Outcome.INCONCLUSIVE, "مستني قرار منك")
         if (r.startsWith("وقفت") || r.startsWith("اتلغت")) return Verdict(Outcome.FAIL, "الحلقة وقفت قبل ما تخلص")

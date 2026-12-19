@@ -226,6 +226,8 @@ class AgentLoop @JvmOverloads constructor(
 
     /** آخر شاشة اتقرأت، عشان التحقق من الإنجاز بعد ما الحلقة تخلص. */
     @Volatile private var lastScreen: String = ""
+    /** كل فعل اتنفذ في الجولة، بدليله: اللي يسمح بـPASS قدام TaskCheck. */
+    private val evidence = ArrayList<TaskCheck.ActionEvidence>()
 
     /** وقوف عند نقطة تفتيش: الشاشة بتطلب حاجة من صاحب التلفون نفسه. */
     private fun checkpointStop(screen: String, log: (String) -> Unit): String? {
@@ -271,7 +273,7 @@ class AgentLoop @JvmOverloads constructor(
      * أو الملخص فاضي، أو الحلقة وقفت — الكلام بيتقال زي ما هو، والحكم بيتكتب في السجل وبيوصل للمستخدم.
      */
     private fun verify(task: String, out: String, log: (String) -> Unit): String {
-        val v = TaskCheck.judge(task, out, lastScreen)
+        val v = TaskCheck.judge(task, out, lastScreen, evidence)
         audit?.record("task_check", task, when (v.outcome) {
             TaskCheck.Outcome.PASS -> ActionLog.Outcome.OK
             TaskCheck.Outcome.FAIL -> ActionLog.Outcome.FAILED
@@ -286,6 +288,7 @@ class AgentLoop @JvmOverloads constructor(
     }
 
     private fun runLoop(task: String, log: (String) -> Unit): String {
+        evidence.clear()
         if (RiskGate.classify(task) == Risk.MONEY) return RiskGate.MONEY_REFUSAL
         val history = StringBuilder()
         val reflection = ReflectionStep()
@@ -369,6 +372,16 @@ class AgentLoop @JvmOverloads constructor(
                     if (ok) {
                         if (settleMs > 0) Thread.sleep(settleMs)
                         val after = ui.screenText()
+                        /* دليل الفعل: اتنفذ، والشاشة اتغيرت بعده ولا لأ. الدليل هو اللي يسمح بـPASS. */
+                        evidence.add(
+                            TaskCheck.ActionEvidence(
+                                action = action.type + (action.text?.let { " «" + it.take(40) + "»" } ?: ""),
+                                ran = true,
+                                before = ScreenSignature.ofText(screen).shape,
+                                after = ScreenSignature.ofText(after).shape,
+                                verified = after != screen
+                            )
+                        )
                         lastScreen = after
                         checkpointStop(after, log)?.let { return it }
                         when (reflection.judge(screen, after)) {
@@ -388,6 +401,9 @@ class AgentLoop @JvmOverloads constructor(
                         if (verdict != Stagnation.Verdict.PROGRESS) history.append("  " + stagnation.note(verdict, key) + "\n")
                     }
                     if (ok) failStreak = 0 else failStreak++
+                    if (!ok) {
+                        evidence.add(TaskCheck.ActionEvidence(action.type, ran = false))
+                    }
                     if (failStreak >= MAX_FAILED_IN_ROW) return "وقفت: $MAX_FAILED_IN_ROW أفعال فشلت ورا بعض. مش هكمل أحاول."
                     if (!ok) log("الفعل ما اتنفذش؛ هقرأ الشاشة تاني.")
                 }
