@@ -7033,14 +7033,14 @@ async function voiceCheck(){
   try{var AC=window.AudioContext||window.webkitAudioContext;var c=NB.ctx||new AC();NB.ctx=c;P('الصوت (AudioContext): '+c.state);}catch(e){P('AudioContext: فشل '+e.message);}
   P('Android: '+(window.Android?('موجود'+(Android.speakGemini?' gemini':'')+(Android.speakNatural?' natural':'')+(Android.speak?' tts':'')):'مش موجود'));
   await nbScan();
-  P('ملفات بدون إنترنت: '+(NB.keys||[]).length+'/'+NB_FILES.length+' ('+((NB.keys||[]).join(',')||'-')+')'+(NB.scanErr?' خطأ: '+NB.scanErr:''));
-  P('علم التشغيل: aiNabra='+localStorage.getItem('aiNabra')+' aiKt='+localStorage.getItem('aiKt'));
+  P('الصوت المصري (KemeTone) ملفات: '+(NB.keys||[]).length+'/'+NB_FILES.length+' ('+((NB.keys||[]).join(',')||'-')+')'+(NB.scanErr?' خطأ: '+NB.scanErr:''));
+  P('مفاتيح التشغيل (مش حالة الملفات): aiNabra='+(localStorage.getItem('aiNabra')||'0')+' aiKt='+(localStorage.getItem('aiKt')||'0'));
   var gk=gkey();
   P('مفتاح Gemini: '+(gk?('موجود، طوله '+gk.length+' (مصدره: '+(localStorage.getItem('geminiKey')?'المحفوظ':'الخانة بس، لسه ما اتحفظش')+')'):'مش موجود'));
   if(gk){try{var tg=Date.now();var pcm=await gtFetch('أهلا يا فتحي، تجربة صوت جيميناي.',cloudVoice());P('صوت Gemini: شغال ('+(Date.now()-tg)+' مللي، موديل '+GT.model+')');nbPlay(pcm);}catch(e){GT.err=e&&e.message||String(e);P('صوت Gemini: فشل: '+GT.err);}}
-  if(NB.have&&!NB.ready){var t0=Date.now();P('بجهّز بدون إنترنت (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
-  else if(!NB.have){P('بدون إنترنت: مش منزّل كله، مفيش تجهيز.');}
-  else{P('بدون إنترنت: جاهز.');}
+  if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت المصري (KemeTone): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
+  else if(!NB.have){P('الصوت المصري (KemeTone): مش منزّل كله، مفيش تجهيز.');}
+  else{P('الصوت المصري (KemeTone): جاهز.');}
   if(NB.ready){try{var t1=Date.now();var ch=await prepare('أهلا يا فتحي',{normalize:true});P('  نبرة: '+(NB.voiceInfo||'؟'));P('  فونيمات: '+(ch.length?('«'+ch[0].phonemes+'» توكنز '+ch[0].inputIds.length):'مفيش'));var au=await nbSynth(ch[0],1);var pk=0;for(var i=0;i<au.length;i++){var v=Math.abs(au[i]);if(v>pk){pk=v;}}P('تجربة توليد (أوفلاين): '+(Date.now()-t1)+' مللي، '+(au.length/24000).toFixed(1)+' ث، أعلى مستوى '+pk.toFixed(2)+(pk<0.02?' (صامت!)':''));nbPlay(au);}catch(e){P('تجربة التوليد: فشلت ('+(e&&e.message||e)+')');}}
   if(NB.lastMs){P('سرعة بدون إنترنت: '+NB.lastMs+' مللي لجملة '+(NB.lastDur||0).toFixed(1)+' ث');}
   if(window.NativeTts){try{
