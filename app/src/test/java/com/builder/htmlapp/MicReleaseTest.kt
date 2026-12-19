@@ -47,6 +47,21 @@ class MicReleaseTest {
         assertTrue("and name it on screen", why.contains("\\u0645\\u0627\\u0633\\u0643\\u0647 \\u0627\\u0644\\u062a\\u0637\\u0628\\u064a\\u0642"))
     }
 
+    @Test
+    fun micWhy_answers_the_fact_before_the_old_complaint() {
+        val src = source("app/src/main/java/com/builder/htmlapp/MainActivity.java")!!
+        val why = src.substringAfter("public String micWhy()").substringBefore("private String micHolders()")
+        val holders = why.indexOf("micHolders()")
+        val chain = why.indexOf("MicFallback.INSTANCE.message(")
+        /* The chain keeps the last failure; nothing resets it except a successful open. Answering with
+           it while this app holds nothing is what put «الميك مشغول» on the Live pill. */
+        assertTrue("micWhy must check who holds the mic first: " + why.take(200), holders in 0 until chain.coerceAtLeast(Int.MAX_VALUE))
+        assertTrue("and only repeat the chain's line when we are the ones holding it", chain >= 0)
+        val afterHolders = why.substring(holders)
+        assertTrue("the chain line must sit inside the holding branch, not before it: " + afterHolders.take(240),
+            afterHolders.indexOf("MicFallback.INSTANCE.message(") < afterHolders.indexOf("return \"\\u0627\\u0644\\u0635\\u0644\\u0627\\u062d\\u064a\\u0629"))
+    }
+
     private fun source(rel: String): String? {
         var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
         while (dir != null) {

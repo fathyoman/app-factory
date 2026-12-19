@@ -1504,19 +1504,21 @@ public class MainActivity extends Activity {
                 /* A read, and only a read: the panel asks this while a recording may be running, so
                    it must not move the chain or touch the microphone. The chain moves on a failed
                    open, in glMicStart. */
+                String held = micHolders();
                 com.builder.htmlapp.engine.asr.MicFallback.Step step =
                     com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.current();
-                if (step != com.builder.htmlapp.engine.asr.MicFallback.Step.RELEASE_BEFORE_GRANT) {
-                    return com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(step);
-                }
-                String held = micHolders();
                 if (!held.isEmpty()) {
                     /* Named, not guessed: the app can hold the microphone itself, and saying "another
                        device took it" while our own recorder holds it sent this the wrong way once. */
-                    return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0627\u0633\u0643\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0646\u0641\u0633\u0647: " + held;
+                    String chain = com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.message(step);
+                    return "\u0627\u0644\u0645\u064a\u0643 \u0645\u0627\u0633\u0643\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0646\u0641\u0633\u0647: " + held
+                        + (chain.isEmpty() ? "" : " \u2014 " + chain);
                 }
-                /* What is known, and nothing else: the permission is granted and this app holds no
-                   recorder. Who else has the input cannot be seen from inside this app, so the message
+                /* Nothing of ours is holding the input, so the chain's last complaint is history, not
+                   the current reason. Answering with it is what put "the mic is busy" on the Live pill
+                   while this app held nothing at all: in Live the page opens its own capture, and the
+                   app recorder's last failure has nothing to do with it. What is known, and nothing
+                   else: the permission is granted and this app holds no recorder. Who else has the input cannot be seen from inside this app, so the message
                    does not name a suspect. */
                 return "\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0645\u0648\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0634 \u0645\u0627\u0633\u0643 \u0627\u0644\u0645\u0627\u064a\u0643\u061b \u0645\u064a\u0646 \u0645\u0627\u0633\u0643\u0647 \u0645\u0634 \u0645\u0639\u0631\u0648\u0641 \u0645\u0646 \u062c\u0648\u0647 \u0627\u0644\u062a\u0637\u0628\u064a\u0642";
             }
