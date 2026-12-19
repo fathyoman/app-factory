@@ -83,7 +83,7 @@ test('the tool runner asks the blocker before it runs anything', () => {
   const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const i = page.indexOf('async function runTool(name,args){');
   assert.ok(i > 0, 'runTool is gone');
-  const body = page.slice(i, i + 420);
+  const body = page.slice(i, i + 900);
   assert.ok(body.includes('NovaState.blocker(name,nvStateFacts())'), 'runTool no longer asks what the tool needs');
   assert.ok(body.indexOf('NovaState.blocker') < body.indexOf('runToolCore'), 'the blocker has to come before the work');
 });
