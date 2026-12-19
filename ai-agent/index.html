@@ -4161,12 +4161,19 @@ function nvServerTryReply(url,key,model,fetchFn){
         var why=txt.replace(/\s+/g,' ').slice(0,120);
         return {code:'status',ok:false,status:st,message:'السيرفر رفض الطلب (كود '+st+')'+(why?(': '+why):'.')};
       }
-      var reply='';
+      var reply='',fin='',reasoning=false;
       try{
         var j=JSON.parse(txt||'{}');
         var ch=(j.choices&&j.choices[0])||{};
         reply=String((ch.message&&ch.message.content)||ch.text||j.response||j.message||'').trim();
+        fin=String(ch.finish_reason||'');
+        reasoning=!!(ch.message&&ch.message.reasoning_content);
       }catch(e){}
+      /* موديلات التفكير بتحط كل التوكنز في التفكير الأول، فالرد بيطلع فاضي بحد ٨ توكنز.
+         «الرد فاضي» لوحدها بتخلي المستخدم يدوّر في السيرفر وهو شغال تمام. */
+      if(!reply&&fin==='length'){
+        return {code:'cut',ok:false,message:'الموديل وصل لحد ٨ توكنز قبل ما يكتب رد'+(reasoning?' (بيحسب الأول)':'')+'. ده سيرفر شغال وموديله بيرد، بس محتاج موديل أسرع أو موديل مش تفكير.'};
+      }
       if(!reply){return {code:'empty',ok:false,message:'السيرفر رد، بس الرد فاضي. جرّب موديل تاني أو راجع السيرفر.'};}
       return {code:'ok',ok:true,reply:reply.slice(0,120),message:'الموديل رد فعلًا: «'+reply.slice(0,80)+'»'};
     });

@@ -63,6 +63,14 @@ check(/مش JSON/.test(r.message), 'والرسالة بتقول إن الرد م
 r = await P('https://box.local/v1', '', res(200, ''));
 check(r.ok === false, 'رد ٢٠٠ فاضي مابيتحسبش «شغال»');
 
+/* ---- جرّب رد: موديل تفكير بياخد الحد كله في التفكير ---- */
+const chat = (body) => () => Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(body) });
+r = await R('https://box.local/v1', '', 'thinker:7b', chat(JSON.stringify({ choices: [{ message: { content: '', reasoning_content: '...' }, finish_reason: 'length' }] })));
+check(r.code === 'cut' && /٨ توكنز/.test(r.message), 'رد فاضي بسبب حد التوكنز → cut، والسيرفر شغال: ' + r.code);
+check(!/راجع السيرفر/.test(r.message), 'ومابيقولش للمستخدم يراجع السيرفر وهو سليم');
+r = await R('https://box.local/v1', '', 'qwen3:8b', chat(JSON.stringify({ choices: [{ message: { content: 'تمام' }, finish_reason: 'stop' }] })));
+check(r.code === 'ok' && /تمام/.test(r.reply), 'الرد العادي لسه شغال');
+
 /* ---- واقع / مقطوع ---- */
 r = await P('https://box.local/v1', '', () => Promise.reject(new Error('Failed to fetch')));
 check(r.code === 'down' && /مش قادر أوصل/.test(r.message), 'فشل الشبكة → down برسالة مفهومة');
