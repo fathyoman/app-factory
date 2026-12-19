@@ -139,3 +139,10 @@ test('a tool runs once per turn when two models ask for it', () => {
   const uses = page.match(/await nvToolExec\(/g) || [];
   assert.equal(uses.length, 2, 'both provider loops have to go through the gate');
 });
+
+test('the choice is offered in settings, not only stored', () => {
+  assert.ok(/MODES=\[\['single',/.test(page), 'the settings row no longer lists the modes');
+  assert.ok(/\['group',/.test(page), 'group is not offered');
+  assert.ok(/nvSetMode\(m\[0\]\)/.test(page), 'the row does not save the choice');
+  assert.ok(/document\.getElementById\('nvModeRow'\)/.test(page), 'the row is not added to the settings body');
+});

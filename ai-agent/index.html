@@ -6455,6 +6455,54 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== وضع الموديل: مزود واحد / تلقائي / اتنين مع بعض =====
+   الاختيار كان بيتخزن في aiModelMode ومحدش بيعرضه ولا بيقراه. السطر ده بيعرضه في الإعدادات
+   جوه قسم المزود، والدور بيقراه في send() قبل ما ينده أي مزود. */
+(function(){
+  if(window.__nvModeRow){return;}
+  window.__nvModeRow=1;
+  var MODES=[['single','مزود واحد'],['auto','تلقائي'],['group','اتنين مع بعض']];
+  function paint(){
+    var box=document.getElementById('nvModeRow');if(!box){return;}
+    var cur=window.nvMode?nvMode():'auto';
+    var btns=box.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++){
+      var on=btns[i].getAttribute('data-m')===cur;
+      btns[i].style.background=on?'#2563eb':'#334155';
+      btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    var n=document.getElementById('nvModeNote');
+    if(n){n.textContent=cur==='single'?'بيسأل المزود اللي اخترته وبس. لو فشل بيقولك، وما بيحوّلش لمزود تاني من غير ما تعرف.':(cur==='group'?'بيسأل اتنين مع بعض وبيختار إجابة واحدة. أبطأ، وبيستهلك من حد الاستخدام أسرع.':'بيسأل المزود اللي اخترته الأول، ولو فشل بيجرّب اللي بعده.');}
+  }
+  function row(){
+    var body=document.querySelector('#settings .sbody');if(!body){return;}
+    if(document.getElementById('nvModeRow')){paint();return;}
+    var card=document.createElement('div');card.className='card';card.id='nvModeRow';
+    var f=document.createElement('div');f.className='fld';
+    var l=document.createElement('label');l.textContent='وضع الموديل';f.appendChild(l);
+    var wrap=document.createElement('div');wrap.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:6px 0';
+    MODES.forEach(function(m){
+      var b=document.createElement('button');b.type='button';b.setAttribute('data-m',m[0]);b.textContent=m[1];
+      b.style.cssText='flex:1;min-width:96px;padding:10px 12px;border:0;border-radius:12px;color:#fff;font-size:14px;font-weight:600;background:#334155';
+      b.onclick=function(){try{if(window.nvSetMode){nvSetMode(m[0]);}}catch(e){}paint();};
+      wrap.appendChild(b);
+    });
+    f.appendChild(wrap);
+    var note=document.createElement('div');note.className='s';note.id='nvModeNote';f.appendChild(note);
+    card.appendChild(f);
+    var prov=document.getElementById('provider');
+    var host=prov&&prov.closest?prov.closest('.card'):null;
+    if(host&&host.parentNode){host.parentNode.insertBefore(card,host.nextSibling);}else{body.appendChild(card);}
+    paint();
+  }
+  if(typeof window.openSettings==='function'&&!window.openSettings.__nvMode){
+    var oo=window.openSettings;
+    window.openSettings=function(){var r=oo.apply(this,arguments);try{row();}catch(e){}return r;};
+    window.openSettings.__nvMode=1;
+  }
+})();
+</script>
+<script>
 /* ===== Nova orb: a real 3D sphere, drawn with WebGL, offline, no libraries =====
    One analytic ray-sphere intersection per pixel: no marching, no textures, no
    network, no three.js. Two fixed lights give a diffuse term and a tight specular
