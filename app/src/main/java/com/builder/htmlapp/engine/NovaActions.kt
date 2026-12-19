@@ -199,12 +199,14 @@ class NovaActions(
      */
     fun answer(id: String, token: String, answer: GateAnswer): NovaOutcome {
         pruneExpired()
-        val p = pending.remove(id) ?: return NovaOutcome.Denied("مفيش سؤال بالرقم ده، أو انتهت صلاحيته")
-        /* الجواب لازم يكون للسؤال ده بالظبط، وفي وقته. رقم لوحده مش كفاية. */
+        val p = pending[id] ?: return NovaOutcome.Denied("مفيش سؤال بالرقم ده، أو انتهت صلاحيته")
+        /* الجواب لازم يكون للسؤال ده بالظبط، وفي وقته. رقم لوحده مش كفاية.
+           السؤال ما بيتحرقش بجواب غلط: اللي مش مطابق بيترفض والسؤال بيفضل مستني صاحبه. */
         if (!GateTicket.accepts(p.ticket, token, now())) {
             log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "جواب مش مطابق للسؤال")
             return NovaOutcome.Denied("الجواب مش مطابق للسؤال ده، أو السؤال انتهت صلاحيته. اطلب الفعل تاني.")
         }
+        pending.remove(id)
         if (answer == GateAnswer.REJECT) {
             log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "المستخدم رفض")
             return NovaOutcome.Denied("مرفوض")
@@ -251,6 +253,7 @@ class NovaActions(
         untraced: List<Pair<String, String>>,
         onApprove: (() -> NovaOutcome)? = null
     ): NovaOutcome {
+        pruneExpired()
         if (pending.size >= MAX_PENDING) {
             log?.record(action.id, resource, ActionLog.Outcome.DENIED, "أسئلة كتير معلّقة")
             return NovaOutcome.Denied("فيه أسئلة كتير مستنية موافقة. خلّصها الأول.")
