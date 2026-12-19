@@ -114,7 +114,9 @@ object ModelDownloadController {
         val job = Runnable {
             try {
                 val ranged = openAt ?: { u: String, from: Long -> HttpModelOpener.openChecked(u, from, size) }
-                val whole = { u: String -> HttpModelOpener.openChecked(u, 0L, size) }
+                /* The first fetch uses the opener the caller gave (tests inject a stream); the length
+                   check lives on the resume path, where a wrong body would corrupt the part file. */
+                val whole = open
                 val r = ModelDownloader.download(true, dest, whole, freeBytes, size = size, sha256 = sha256,
                     onProgress = { bytes = it }, cancelled = { cancel }, openAt = ranged)
                 last = when (r) {
