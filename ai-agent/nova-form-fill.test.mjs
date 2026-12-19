@@ -98,6 +98,16 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- شجرة مقطوعة عند ٤٠: «مش لاقي» ≠ «مش موجودة» ---- */
+const many = Array.from({ length: 40 }, (_, i) => ({ label: 'خانة ' + i, id: 'f' + i }));
+api = build({ formFields: () => JSON.stringify(many), formType: () => JSON.stringify({ ok: true }) });
+r = await api.fill([{ label: 'رقم الموبايل', value: '0100', source: 'user' }]);
+check(r.code === 'cut' && /٤٠/.test(r.message), 'قايمة كاملة ٤٠ + خانة مش موجودة → cut مش missing: ' + r.code);
+
+api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.stringify({ ok: true }) });
+r = await api.fill([{ label: 'رقم الموبايل', value: '0100', source: 'user' }]);
+check(r.code === 'missing', 'قايمة قصيرة → missing زي ما هي');
+
 /* ---- الموافقة: الخانة مستنية موافقة، مش «ماتكتبتش» ---- */
 calls = [];
 api = build({
