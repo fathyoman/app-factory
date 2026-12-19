@@ -4021,7 +4021,13 @@ function nvFillForm(wants){
       return Promise.resolve({ok:true,steps:out,dups:dups,screenGone:after!==null&&after.length===0,message:''});
     }
     var fields=nvFormFieldsRead();
-    if(fields===null||!fields.length){
+    /* null = الجسر رد بحاجة مش مفهومة (مش نفس «مفيش حقول»): الرسالة لازم تفرّق، وإلا المستخدم
+       يدوّر في الصلاحيات وهو المشكلة في القراءة نفسها. */
+    if(fields===null){
+      return Promise.resolve({ok:false,code:'badfields',steps:out,pending:pend(i),
+        message:'قريت الشاشة بس اللي رجع مش مفهوم. اقفل التطبيق المستهدف وافتحه وجرّب تاني.'});
+    }
+    if(!fields.length){
       return Promise.resolve({ok:false,code:'nofields',steps:out,pending:pend(i),message:i===0
         ? 'مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش مسموح في «تحكم نوفا»، فعّله الأول.'
         : 'الشاشة اتغيّرت ومبقتش شايف حقول.'});
@@ -4053,7 +4059,7 @@ function nvFillFormText(res){
   if(!res){return 'مفيش نتيجة.';}
   /* ردود مالهاش خطوات: الرسالة نفسها هي الرد. «toomany» كانت بتسقط هنا وترجّع نص فاضي،
      يعني المستخدم كان بيشوف بلاش وهو بيبعت ١١ خانة. */
-  if(res.code==='nobridge'||res.code==='nofields'||res.code==='toomany'){return res.message;}
+  if(res.code==='nobridge'||res.code==='nofields'||res.code==='toomany'||res.code==='badfields'){return res.message;}
   var lines=[];
   (res.steps||[]).forEach(function(s){
     if(s.ok){lines.push('اتكتب في «'+s.label+'»');}

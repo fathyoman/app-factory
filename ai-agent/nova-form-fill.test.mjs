@@ -98,6 +98,12 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- الجسر بيرد بحاجة مش JSON: رسالة مختلفة عن «مفيش حقول» ---- */
+api = build({ formFields: () => '<html>oops</html>', formType: () => JSON.stringify({ ok: true }) });
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r.ok === false && r.code === 'badfields', 'رد مش مفهوم → badfields مش nofields');
+check(/مش مفهوم/.test(api.text(r)) && !/مفيش حقول/.test(api.text(r)), 'والرسالة بتفرّق بين الحالتين');
+
 /* ---- مسافات زيادة في القيمة: بتتشال قبل الكتابة ---- */
 calls = [];
 api = build({
