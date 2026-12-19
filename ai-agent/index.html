@@ -813,6 +813,100 @@ function nvWithRecall(sys,msgs){
     return sys+sum+block;
   }catch(e){return sys;}
 }
+/* ===== إجابة من الذاكرة المحلية من غير موديل =====
+   الطبقة ١+٢ من التصميم: السؤال بيتطبّع (تشكيل وتطويل وألف/ياء)، بيتقسّم كلمات، وبيتدوّر في فهرس
+   الرسايل المحلي (FTS5). الإجابة بتتكوّن من نص المقطع نفسه زي ما هو، مش من تأليف. لو مفيش مطابقة
+   كفاية، المسار بيقف ويقول «مالقيتش»: مفيش نداء لموديل ومفيش اختراع.
+   البوابة: بيسأل بس لو السؤال بيسأل عن حاجة قديمة (فاكر / قلت لي / آخر مرة / قبل كده...). أي كلام
+   تاني بيمشي على الموديل زي الأول، ولو جسر البحث مش موجود المسار بيسيب الموديل يرد بدل ما يدّعي. */
+function nvMemNorm(s){
+  return String(s==null?'':s)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا')
+    .replace(/ى/g,'ي')
+    .replace(/[ؤئ]/g,'ء')
+    .toLowerCase()
+    .replace(/[.,!?؟،؛:"'«»()\[\]{}<>\/\\|_+=*&^%$#@~`ـ-]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+/* كلمات مش بتحمل معنى للسؤال (ولا لكلمة «فاكر» نفسها: دي بتقول نوع السؤال مش موضوعه). */
+var NV_MEM_STOP={'انا':1,'انت':1,'انتي':1,'هو':1,'هي':1,'احنا':1,'في':1,'من':1,'على':1,'عن':1,'مع':1,'اللي':1,'الذي':1,'التي':1,'كان':1,'كانت':1,'يكون':1,'ده':1,'دي':1,'كده':1,'كدا':1,'ايه':1,'يعني':1,'ولا':1,'او':1,'لو':1,'ثم':1,'بعد':1,'قبل':1,'عشان':1,'علشان':1,'برضو':1,'كمان':1,'فاكر':1,'فاكرة':1,'افتكر':1,'بتفتكر':1,'تفتكر':1,'قلت':1,'قلتلي':1,'قلتلى':1,'قولت':1,'قولتلي':1,'قلتلك':1,'قولتلك':1,'كلمتك':1,'اتكلمنا':1,'حكيتلي':1,'مرة':1,'اخر':1,'امبارح':1,'النهاردة':1,'دلوقتي':1,'ايام':1,'حاجة':1,'اي':1,'عليها':1,'عليه':1,'عليهم':1,'فيه':1,'فيها':1,'منه':1,'منها':1,'عني':1,'ليه':1,'ازاي':1,'ازاى':1,'امتي':1,'امتى':1,'فين':1,'مين':1,'كام':1,'تاني':1,'تانى':1,'لسه':1,'خالص':1,'بقى':1,'بقي':1,'لما':1,'يا':1,'دا':1,'ديه':1,'هو':1};
+function nvMemTerms(q){
+  var w=nvMemNorm(q).split(' '),out=[];
+  for(var i=0;i<w.length;i++){
+    var t=w[i];
+    if(t.length<3){continue;}
+    if(NV_MEM_STOP[t]){continue;}
+    if(out.indexOf(t)<0){out.push(t);}
+  }
+  return out.slice(0,8);
+}
+function nvMemIntent(q){
+  var s=nvMemNorm(q);
+  if(/(^| )(فاكر|فاكرة|افتكر|بتفتكر|تفتكر)( |$)/.test(s)){return true;}
+  if(/(^| )(قلت|قلتلي|قلتلى|قولت|قولتلي|قلتلك|قولتلك|كلمتك|اتكلمنا|حكيتلي)( |$)/.test(s)){return true;}
+  if(/اخر مرة/.test(s)){return true;}
+  if(/قبل (كده|كدا)/.test(s)){return true;}
+  if(/(امبارح|الاسبوع اللي فات|الشهر اللي فات)/.test(s)){return true;}
+  if(/(نسيت|فكرني|فكرنى)/.test(s)){return true;}
+  return false;
+}
+/* الترتيب: عدد كلمات السؤال اللي في المقطع، وبعدها الأحدث. */
+function nvMemPick(hits,terms){
+  var out=[];
+  for(var i=0;i<(hits||[]).length;i++){
+    var h=hits[i]||{};
+    var t=nvMemNorm(h.t);
+    if(!t){continue;}
+    var got=0;
+    for(var j=0;j<terms.length;j++){if(t.indexOf(terms[j])>=0){got++;}}
+    if(!got){continue;}
+    out.push({h:h,score:got,ts:Number(h.ts)||0});
+  }
+  out.sort(function(a,b){return b.score-a.score||b.ts-a.ts;});
+  /* مطابقة كفاية: كلمتين من السؤال، أو كلمة واحدة لو السؤال نفسه كلمة واحدة. */
+  var need=terms.length>=2?2:1;
+  return out.filter(function(x){return x.score>=need;}).slice(0,3);
+}
+function nvMemWhen(ts){
+  try{return new Date(ts).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}catch(e){return '';}
+}
+function nvMemCompose(picked){
+  var lines=[];
+  for(var i=0;i<picked.length;i++){
+    var h=picked[i].h,line=String(h.t||'').replace(/\s+/g,' ').trim();
+    if(!line){continue;}
+    var who=h.r==='user'?'انت':'نوفا';
+    var when=nvMemWhen(h.ts);
+    lines.push('- '+(when?('['+when+'] '):'')+who+': '+line.slice(0,240));
+  }
+  return 'من اللي محفوظ في كلامك على الموبايل:\n'+lines.join('\n')+'\n\n(ده نص منقول زي ما هو، مش استنتاج مني.)';
+}
+function nvMemMiss(q){
+  return 'مالقيتش حاجة في كلامك المحفوظ عن «'+String(q||'').trim()+'».\nمفيش موديل اشتغل على السؤال ده، ومش هخترع إجابة.';
+}
+/* بيرجع {text,miss,found} لو المسار مسؤول عن الرد، أو null لو السؤال يتساب للموديل. */
+function nvMemAnswer(q,search){
+  try{
+    var text=String(q||'').trim();
+    if(!text||text.length<4){return null;}
+    if(!nvMemIntent(text)){return null;}
+    var terms=nvMemTerms(text);
+    if(!terms.length){return null;}
+    var hits=search(text,5);
+    /* مش جسر بحث؟ مفيش دليل إن الذاكرة فاضية، فالمسار بيسيب الموديل يرد بدل ما يقول «مالقيتش» غلط. */
+    if(hits===null||hits===undefined){return null;}
+    var picked=nvMemPick(hits,terms);
+    if(!picked.length){return {text:nvMemMiss(text),miss:true,found:0};}
+    return {text:nvMemCompose(picked),miss:false,found:picked.length};
+  }catch(e){return null;}
+}
+function nvMemSearch(q,n){
+  var b=nvRecallBridge();
+  if(!b||typeof b.search!=='function'){return null;}
+  try{return JSON.parse(b.search(q,n)||'[]');}catch(e){return null;}
+}
 function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
 /* مرة واحدة، بدفعات 200. الصفوف المكررة بتتجاهل بالمفتاح، فالقطع في النص مابيضرّش: بيكمل من الأول. */
 async function nvRecallMigrate(){
@@ -4957,6 +5051,20 @@ async function send(source){
         addMsg('bot',_r.reply+'\n('+_ms+' ms)');
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_r.reply);HIST.push({role:'model',text:_r.reply,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_r.reply);}}catch(e){}
+        return;
+      }
+    }
+    /* سؤال عن حاجة قديمة: الذاكرة المحلية بتجاوب من نصها من غير موديل، أو بتقول «مالقيتش».
+       المسار ده بيشتغل حتى لو مفيش مزود مضبوط، لأنه أصلًا مش محتاج موديل. */
+    if(_t&&!pendingAttach&&typeof nvMemAnswer==='function'){
+      var _ma=null;
+      try{_ma=nvMemAnswer(_t,nvMemSearch);}catch(e){_ma=null;}
+      if(_ma&&_ma.text){
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_ma.text);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ma.text);HIST.push({role:'model',text:_ma.text,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_ma.text);}}catch(e){}
         return;
       }
     }
