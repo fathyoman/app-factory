@@ -4297,8 +4297,15 @@ function rmRender(){
 }
 function rmAdd(){
   var t=(document.getElementById('rmTxt').value||'').trim(),m=Number(document.getElementById('rmMin').value)||0;
-  if(!t||m<1){addMsg('bot','اكتب التذكير وعدد الدقايق (من 1 فوق).');return;}
-  if(!rmSchedule(t,t,m*60)){addMsg('bot','التذكيرات مش شغالة على النسخة دي من التطبيق.');return;}
+  /* الخطأ بيتقال جنب الخانات اللي فيها المشكلة. الشات ورا الشاشة، فمحدش بيشوفه وهو في الإعدادات. */
+  function say(msg){
+    var n=document.getElementById('rmNote');
+    if(n&&window.setOpen){n.textContent=msg;n.style.display='block';return;}
+    addMsg('bot',msg);
+  }
+  if(!t||m<1){say('اكتب التذكير وعدد الدقايق (من 1 فوق).');return;}
+  if(!rmSchedule(t,t,m*60)){say('التذكيرات مش شغالة على النسخة دي من التطبيق.');return;}
+  var n2=document.getElementById('rmNote');if(n2){n2.style.display='none';}
   document.getElementById('rmTxt').value='';rmRender();
 }
 window.rmCancel=rmCancel;window.rmAdd=rmAdd;window.rmRender=rmRender;window.rmSchedule=rmSchedule;window.rmUpcoming=rmUpcoming;window.rmWhen=rmWhen;
@@ -6754,6 +6761,22 @@ window.vvTest=vvTest;
     window.openSettings=function(){var r=ooS.apply(this,arguments);try{row();}catch(e){}return r;};
     window.openSettings.__nvSearch=1;
   }
+})();
+</script>
+<script>
+/* ===== رسالة التذكير في مكانها ===== */
+(function(){
+  if(window.__nvRmNote){return;}
+  window.__nvRmNote=1;
+  function ensure(){
+    var list=document.getElementById('rmList');
+    if(!list||!list.parentNode){return;}
+    if(document.getElementById('rmNote')){return;}
+    var n=document.createElement('div');
+    n.id='rmNote';n.className='s';n.style.display='none';
+    list.parentNode.insertBefore(n,list.nextSibling);
+  }
+  setTimeout(ensure,1600);
 })();
 </script>
 <script>
