@@ -61,6 +61,8 @@ public class KemetoneTts {
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
     private volatile KemetonePost.Settings settings = new KemetonePost.Settings();
+    /** The sentence the phone proves the voice with: Egyptian, with ج and ق, and a number. */
+    static final String PROOF_SENTENCE = "إزيك يا فتحي، أنا نوفا. النهاردة الجو حلو، والساعة 3 ونص، هساعدك في يومك.";
 
     public KemetoneTts(Activity act, android.webkit.WebView web) {
         this.act = act;
@@ -181,6 +183,108 @@ public class KemetoneTts {
     /** True when the model is on disk and loaded; the page uses it to pick the voice. */
     @JavascriptInterface public boolean isReady() {
         return ready;
+    }
+
+    /**
+     * Synthesize the proof sentence, write it as a WAV the user can keep, read the file back from
+     * disk, check its header, and report numbers measured from the file. No upload and no sharing:
+     * the file stays in the app's own external folder until the user deletes it.
+     */
+    @JavascriptInterface public void proveVoice(final String text) {
+        if (!ready) { proofDone("{\"ok\":false,\"error\":\"الموديل مش متحمّل\"}"); return; }
+        final String say = (text == null || text.trim().isEmpty()) ? PROOF_SENTENCE : text;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    float[] audio = engine.speak(g2p, say);
+                    audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
+                    File dir = proofDir();
+                    String name = "nova-proof-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",
+                            java.util.Locale.US).format(new java.util.Date()) + ".wav";
+                    File f = new File(dir, name);
+                    byte[] wav = KemetoneProof.wav(audio, KemetoneVoice.SAMPLE_RATE);
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                    try { o.write(wav); } finally { o.close(); }
+                    /* Read the file back: the numbers must describe what is on disk, not what was in
+                       memory when the write was attempted. */
+                    byte[] back = readAll(f);
+                    KemetoneProof.Wav w = KemetoneProof.read(back);
+                    if (!w.ok()) {
+                        proofDone("{\"ok\":false,\"error\":\"" + w.error + "\",\"path\":\"" + f.getAbsolutePath() + "\"}");
+                        return;
+                    }
+                    String json = KemetoneProof.proofJson(audio, KemetoneVoice.SAMPLE_RATE, f.getAbsolutePath());
+                    json = json.replace("\"ok\":true", "\"ok\":true,\"fileBytes\":" + back.length
+                            + ",\"header\":\"" + w.sampleRate + "Hz/" + w.channels + "ch/" + w.bits + "bit\"");
+                    proofDone(json);
+                } catch (Throwable t) {
+                    String msg = String.valueOf(t.getMessage() == null ? t : t.getMessage()).replace('"', '\'');
+                    proofDone("{\"ok\":false,\"error\":\"" + msg + "\"}");
+                }
+            }
+        }, "kemetone-proof").start();
+    }
+
+    /** The proof files on disk, newest first, with their sizes. */
+    @JavascriptInterface public String proofs() {
+        File[] fs = proofDir().listFiles();
+        StringBuilder b = new StringBuilder("[");
+        int n = 0;
+        if (fs != null) {
+            java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
+                public int compare(File a, File b) { return b.getName().compareTo(a.getName()); }
+            });
+            for (File f : fs) {
+                if (!f.getName().endsWith(".wav")) { continue; }
+                if (n++ > 0) { b.append(','); }
+                b.append("{\"name\":\"").append(f.getName()).append("\",\"bytes\":").append(f.length())
+                        .append(",\"path\":\"").append(f.getAbsolutePath()).append("\"}");
+            }
+        }
+        return b.append(']').toString();
+    }
+
+    /** Delete every proof file. Returns how many were removed. */
+    @JavascriptInterface public int deleteProofs() {
+        File[] fs = proofDir().listFiles();
+        int n = 0;
+        if (fs != null) {
+            for (File f : fs) {
+                if (f.getName().endsWith(".wav") && f.delete()) { n++; }
+            }
+        }
+        return n;
+    }
+
+    private File proofDir() {
+        File base = act.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
+        File dir = new File(base == null ? new File(act.getFilesDir(), "proofs") : base, "nova-voice-proof");
+        if (!dir.exists()) { dir.mkdirs(); }
+        return dir;
+    }
+
+    private static byte[] readAll(File f) throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) { o.write(buf, 0, r); }
+            return o.toByteArray();
+        } finally { in.close(); }
+    }
+
+    private void proofDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onKemetoneProof&&window.__onKemetoneProof('" + safe + "')", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
     }
 
     /** Tone settings the page can change; the defaults are the soft tone. */

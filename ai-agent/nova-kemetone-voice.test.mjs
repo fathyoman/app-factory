@@ -68,6 +68,17 @@ check(/!isFinite\(n\)/.test(clean) && /n<b\.min\|\|n>b\.max/.test(clean),
 check(/delete t\[key\]/.test(fn(page, 'ktSave')), 'والقيمة المرفوضة بتتشال فيرجع الافتراضي');
 check(/localStorage\.removeItem\('aiKemetoneTone'\)/.test(fn(page, 'kemetoneToneReset')),
   'وفي زر يرجّع الافتراضي');
+/* ---- the phone's own proof: writes, reads back, checks the header, shows measured numbers ---- */
+check(/function kemetoneProve\(/.test(page) && /NativeKemetone\.proveVoice/.test(page),
+  'في زر بيسجّل إثبات الصوت من الجسر');
+check(/window\.__onKemetoneProof=function/.test(page), 'وفي رد بيرجع من الجسر بالأرقام');
+const proofHandler = page.slice(page.indexOf('window.__onKemetoneProof'), page.indexOf('window.__onKemetoneProof') + 700);
+check(/o\.numbers/.test(proofHandler) && /n\.clipped/.test(proofHandler) && /n\.maxJump/.test(proofHandler),
+  'الأرقام المعروضة هي اللي جاية من الملف (dc/peak/clipping/jump)');
+check(/if\(!o\.ok\)/.test(proofHandler), 'والفشل بيتقال صريح مش بيتعرض كنجاح');
+check(/function kemetoneProofsDelete\(/.test(page) && /deleteProofs/.test(page), 'وفي زر مسح للتسجيلات');
+check(!/upload/i.test(proofHandler), 'مفيش رفع تلقائي في مسار الإثبات');
+
 check(page.indexOf('kemetoneToneRender();kemetonePushTone();') > 0,
   'وبتتبعت للمحرك عند فتح الإعدادات');
 check(page.indexOf('ktPitch') < 0 && page.indexOf('kemetonePitch') < 0 && !/pitch/i.test(fn(page, 'kemetoneToneRender')),
