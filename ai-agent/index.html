@@ -3987,13 +3987,23 @@ function nvFillForm(wants){
     return Promise.resolve({ok:false,code:'toomany',steps:[],message:'الخطة فيها '+list.length
       +' خانة، وأقصى حد ١٠ في المرة. قسّمها على مرتين وابدأ بأول ١٠.'});
   }
+  /* نفس الخانة مرتين في الخطة: الكتابة التانية بتستبدل الأولى أو بتلزق فيها، والنتيجة مش واضحة
+     للمستخدم. بنكتبها مرة واحدة، وبنقول في الملخص إن التكرار اتجاهل. */
+  var seen={},uniq=[],dups=[];
+  list.forEach(function(w){
+    var k=nvFormNorm((w&&w.label)||'');
+    if(k&&seen[k]){dups.push(String((w&&w.label)||''));return;}
+    if(k){seen[k]=1;}
+    uniq.push(w);
+  });
+  list=uniq;
   /* الحقول بتتقرا تاني قبل كل خانة: الشاشة بتتغيّر بعد الكتابة (سكرول أو حقول بتظهر)، ومعرّف
      اتقرا في الأول ممكن ميبقاش هو نفسه في الآخر. */
   /* اللي فاضل من الخطة: لو وقفنا في نصها، المستخدم لازم يعرف إيه الخانات اللي ماتكتبتش،
      وإلا يفتكر إن كله خلص. */
   function pend(i){return list.slice(i).map(function(w){return String((w&&w.label)||'');}).filter(Boolean);}
   function step(i){
-    if(i>=list.length){return Promise.resolve({ok:true,steps:out,message:''});}
+    if(i>=list.length){return Promise.resolve({ok:true,steps:out,dups:dups,message:''});}
     var fields=nvFormFieldsRead();
     if(fields===null||!fields.length){
       return Promise.resolve({ok:false,code:'nofields',steps:out,pending:pend(i),message:i===0
@@ -4026,6 +4036,7 @@ function nvFillFormText(res){
     else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
   });
   if(res.ok){lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');}
+  if(res.dups&&res.dups.length){lines.push('«'+res.dups[0]+'» كانت مكرّرة في الطلب — كتبتها مرة واحدة.');}
   else if(res.code==='ask'){lines.push('محتاج موافقتك على الكتابة، وبعدها هكمّل.');}
   if(!res.ok&&res.pending&&res.pending.length){
     lines.push('اللي ماتكتبش: '+res.pending.map(function(l){return '«'+l+'»';}).join('، '));

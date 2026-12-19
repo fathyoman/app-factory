@@ -98,6 +98,20 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- خانة مكرّرة في الخطة: بتتكتب مرة واحدة ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true }); }
+});
+r = await api.fill([
+  { label: 'الاسم', value: 'فتحي', source: 'user' },
+  { label: 'الإيميل', value: 'f@x.com', source: 'memory' },
+  { label: 'الاسم', value: 'فتحي', source: 'user' }
+]);
+check(calls.length === 2 && calls.filter((c) => c[0] === 'name').length === 1, 'الخانة المكرّرة اتكتبت مرة واحدة: ' + calls.length);
+check(/مكرّرة/.test(api.text(r)), 'والملخص بيقول إنها كانت مكرّرة');
+
 /* ---- وقفة في النص: المستخدم لازم يعرف إيه اللي فاضل ---- */
 calls = [];
 api = build({
