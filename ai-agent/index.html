@@ -3658,7 +3658,10 @@ window.__onAgentStep=function(j){
 window.__onAgentDone=function(j){
   var o={};try{o=JSON.parse(j);}catch(e){}
   AG.on=false;
-  var t=String(o.text||'').trim()||'خلصت من غير رد.';
+  /* الطبقة الأصلية ممكن تبعت error بدل text (خدمة الوصول اتقفلت، أو خطأ في التشغيل). قبل كده
+     كنا بنقول «خلصت من غير رد.» — وده بيوهم المستخدم إن المهمة خلصت وهي ماعملتش حاجة. */
+  var t=String(o.text||'').trim();
+  if(!t){t=o.error?('المهمة وقفت: '+String(o.error)):'خلصت من غير رد.';}
   try{addMsg('bot',t);}catch(e){}
   try{DB.add('model',t);HIST.push({role:'model',text:t,ts:Date.now()});}catch(e){}
   if(o.setup){try{addMsg('bot','من «تحكم نوفا»: فعّل خدمة إمكانية الوصول، وبعدين جرّب المهمة تاني.');}catch(e){}}

@@ -35,5 +35,25 @@ check(sandbox.AG.on === false, 'لو الجسر رمى استثناء القفل
 check(sandbox.note === 'وقفت.', 'والمستخدم بيشوف «وقفت.»');
 check(sandbox.dg.length === 1, 'وسطر تشخيص واحد: ' + JSON.stringify(sandbox.dg));
 
+/* ---- نهاية المهمة: خطأ بيبان كخطأ، مش «خلصت من غير رد» ---- */
+const doneIdx = page.indexOf('window.__onAgentDone=function');
+const doneEnd = page.indexOf('\n};', doneIdx);
+const doneBody = doneIdx < 0 || doneEnd < 0 ? null : page.slice(doneIdx, doneEnd + 3);
+check(!!doneBody, '__onAgentDone موجودة');
+{
+  const msgs = [];
+  const win = {};
+  const run = new Function('window', 'AG', 'addMsg', 'DB', 'HIST', 'agNote', 'DG', 'JSON', doneBody + '\nreturn window.__onAgentDone;');
+  const f = run(win, { on: true }, (who, t) => msgs.push(t), { add: () => {} }, [],
+    () => {}, { add: () => {} }, JSON);
+  f(JSON.stringify({ error: 'خدمة إمكانية الوصول مقفولة' }));
+  check(msgs.some((m) => /وقفت/.test(m) && /إمكانية الوصول/.test(m)), 'الخطأ بيظهر كخطأ: ' + JSON.stringify(msgs));
+  check(!msgs.some((m) => /خلصت من غير رد/.test(m)), 'ومابيقولش «خلصت» لما فيه خطأ');
+  const msgs2 = [];
+  const f2 = run({}, { on: true }, (who, t) => msgs2.push(t), { add: () => {} }, [], () => {}, { add: () => {} }, JSON);
+  f2(JSON.stringify({}));
+  check(msgs2.some((m) => /خلصت من غير رد/.test(m)), 'ومن غير خطأ ولا نص، الرسالة القديمة زي ما هي');
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
