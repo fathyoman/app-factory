@@ -5843,6 +5843,8 @@ function nvBargeHandle(text){
   var eff={stopVoice:true,stopTask:false,keepChat:true,say:''};
   try{eff=NovaBarge.effect(r.act);}catch(e){}
   if(eff.stopVoice){nvBargeStopVoice();}
+  /* «غيّر» معناها إن الطلب نفسه اتغيّر: المهمة الشغالة على الموبايل بتقف كمان، مش الصوت بس. */
+  if(eff.stopTask){try{if(typeof agStop==='function'){agStop();}}catch(e){}}
   if(eff.say){try{setCaption(eff.say);}catch(e){}}
   try{DG.add('voice','مقاطعة: '+r.act+' «'+String(text||'').slice(0,40)+'»');}catch(e){}
   /* الكلام وقف: نرجع نسمع على طول بدل ما نستنى نهاية الرد. الشات نفسه مفتوح زي ما هو. */

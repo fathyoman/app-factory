@@ -59,6 +59,10 @@ check(micHead.indexOf('nvBargeHandle') < micHead.indexOf('send()'),
 
 /* ---- بعد ما توقف، بيرجع يسمع ---- */
 check(/setTimeout\(function\(\)\{try\{liveListen\(\)/.test(handle || ''), 'بعد المقاطعة بيرجع يسمع');
+check(/eff\.stopTask/.test(handle || '') && /agStop\(\)/.test(handle || ''),
+  '«غيّر» بتوقف المهمة الشغالة كمان، مش الصوت بس');
+check((handle || '').indexOf('eff.stopTask') < (handle || '').indexOf('eff.say'),
+  'وقف المهمة قبل أي كلام');
 
 /* ---- النافذة: قصيرة، أثناء الكلام بس، وبتقفل أول ما يخلص ---- */
 const win = fn(page, 'nvBargeWindowStart');
