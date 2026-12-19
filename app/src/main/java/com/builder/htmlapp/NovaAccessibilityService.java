@@ -436,6 +436,58 @@ public class NovaAccessibilityService extends AccessibilityService {
         }
     }
 
+    /**
+     * حقول الشاشة القابلة للكتابة: اسم الخانة وتلميحها وهل هي خانة سر. قراءة بس.
+     *
+     * مفيش قيمة بتتقرا هنا: الحقل المليان نصّه هو القيمة، فبنقرا التلميح أو الوصف أو اسم المعرّف
+     * بس ومش بننده getText على خانة قابلة للكتابة. ونفس بوابة الخصوصية بتاعة زرار المشاركة
+     * (CapturePolicy) بتمنع تطبيقات البنوك والباسوردات من الأول.
+     */
+    public String formFieldsJson(int max) {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return arr.toString();
+        CharSequence p = root.getPackageName();
+        String pkg = p == null ? "" : p.toString();
+        if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
+            return arr.toString();
+        }
+        collectFormFields(root, arr, 0, max <= 0 ? 40 : Math.min(max, 80));
+        return arr.toString();
+    }
+
+    private void collectFormFields(AccessibilityNodeInfo node, org.json.JSONArray out, int depth, int max) {
+        if (node == null || depth > 40 || out.length() >= max) return;
+        try {
+            if (node.isEditable() && node.isVisibleToUser()) {
+                String label = "";
+                CharSequence h = node.getHintText();
+                if (h != null) label = h.toString();
+                if (label.trim().isEmpty()) {
+                    CharSequence d = node.getContentDescription();
+                    if (d != null) label = d.toString();
+                }
+                String id = node.getViewIdResourceName();
+                if (label.trim().isEmpty() && id != null) {
+                    int slash = id.indexOf('/');
+                    label = slash >= 0 ? id.substring(slash + 1) : id;
+                }
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("label", label.trim());
+                o.put("secret", node.isPassword());
+                o.put("id", id == null ? "" : id);
+                android.graphics.Rect r = new android.graphics.Rect();
+                node.getBoundsInScreen(r);
+                o.put("top", r.top);
+                out.put(o);
+            }
+        } catch (Throwable ignored) {
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectFormFields(node.getChild(i), out, depth + 1, max);
+        }
+    }
+
     /** One frame of the screen as a bitmap, or null. Used when the tree exposes no link. */
     public Bitmap captureScreenshotBitmap() {
         if (Build.VERSION.SDK_INT < 30) return null;

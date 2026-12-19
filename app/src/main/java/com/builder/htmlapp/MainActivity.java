@@ -540,6 +540,20 @@ public class MainActivity extends Activity {
                 return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من الحفظ\"}" : out[0];
             }
 
+            /**
+             * حقول الشاشة القابلة للكتابة (اسم وتلميح وهل خانة سر). قراءة بس: مفيش قيم ومفيش كتابة.
+             * الكتابة نفسها فعل منفصل بيعدي على بوابة الموافقة، وخانة السر بتترفض في الخدمة نفسها.
+             */
+            @JavascriptInterface public String formFields() {
+                if (!isTrustedCaller()) { return "[]"; }
+                try {
+                    NovaAccessibilityService svc = NovaAccessibilityService.instance;
+                    return svc == null ? "[]" : svc.formFieldsJson(40);
+                } catch (Exception e) {
+                    return "[]";
+                }
+            }
+
             /** Can this app read a path directly, or does it need the picker? Answered, not guessed. */
             @JavascriptInterface public String filesAccess() {
                 if (!isTrustedCaller()) { return "{\"can\":false,\"why\":\"المتصل مش موثوق\"}"; }
