@@ -6480,7 +6480,7 @@ function status(){
   }
   if(si.state==='ar-missing'){kind='r';det.push('صوت الموبايل: العربي مش متسطّب على جهازك. ثبّت "Speech Services by Google" وحمّل العربي.');}
   else if(si.state==='no-engine'){kind='r';det.push('مفيش محرك نطق شغال على الموبايل ('+(si.err||'')+').');}
-  else if(si.state==='ok'){det.push('صوت الموبايل جاهز'+(si.engine?(' ('+si.engine+')'):''));}
+  else if(si.state==='ok'){det.push('صوت الموبايل جاهز'+(si.engine?(' ('+si.engine+')'):'')+(si.engines>1?(' · الجهاز فيه '+si.engines+' محركات'):''));}
   if(si.err&&si.state==='ok'){det.push('آخر خطأ في صوت الموبايل: '+si.err);}
   if(VV.lastMs>=0){det.push('آخر تأخير لحد أول صوت: '+VV.lastMs+' مللي');}
   if(VV.note){det.push(VV.note);}

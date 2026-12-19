@@ -40,3 +40,17 @@ test('the row lives in settings and is added once', () => {
   assert.ok(page.includes("document.getElementById('nvTtsEngRow')"), 'the row is not in settings');
   assert.ok(page.includes('window.openSettings.__nvTtsEng=1'), 'the settings wrapper can be applied twice');
 });
+
+test('the diagnostics line names the engine that will speak, not a placeholder', () => {
+  const bridge = fs.readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/MainActivity.java', import.meta.url), 'utf8');
+  assert.ok(native.includes('public String engineName()'), 'nothing reports which engine speaks');
+  assert.ok(native.includes('public int engineCount()'), 'nothing reports how many engines the phone has');
+  assert.ok(native.includes('return String.valueOf(t.getDefaultEngine())'), 'the default engine is never read back');
+  assert.ok(bridge.includes('jsJson(sp2.engineName())'), 'ttsInfo still sends an empty engine');
+  assert.ok(bridge.includes('sp2.engineCount()'), 'ttsInfo still sends a placeholder count');
+});
+
+test('the voice panel says how many engines the phone has when there is more than one', () => {
+  assert.ok(page.includes('si.engines>1'), 'the panel never mentions the count');
+  assert.ok(page.includes("الجهاز فيه '+si.engines+' محركات"), 'the count has no wording');
+});

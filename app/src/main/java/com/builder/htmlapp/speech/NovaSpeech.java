@@ -268,6 +268,26 @@ public final class NovaSpeech implements SpeechChain.Host {
     public String error() { return ttsErr; }
     public int spokenCount() { return ttsSpoken; }
 
+    /** The engine that will actually speak: the one he picked, or the phone's default. */
+    public String engineName() {
+        String pref = enginePref();
+        if (!pref.isEmpty()) { return pref; }
+        try {
+            TextToSpeech t = tts;
+            if (t != null) { return String.valueOf(t.getDefaultEngine()); }
+        } catch (Throwable ignored) {}
+        return "";
+    }
+
+    /** How many engines this phone reports, or -1 before the engine exists. */
+    public int engineCount() {
+        try {
+            TextToSpeech t = tts;
+            if (t != null) { return t.getEngines().size(); }
+        } catch (Throwable ignored) {}
+        return -1;
+    }
+
     /* ===================== SpeechChain.Host ===================== */
 
     public void chainDownload(final int requestId, final int chunkIndex, final String text) {

@@ -961,7 +961,7 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{}"; }
                 com.builder.htmlapp.speech.NovaSpeech sp2 = speech();
                 return "{\"state\":\"" + sp2.state() + "\",\"err\":\"" + jsJson(sp2.error()) + "\",\"spoken\":" + sp2.spokenCount()
-                    + ",\"engine\":\"" + jsJson("") + "\",\"engines\":" + -1 + ",\"elErr\":\"" + jsJson(elErr) + "\",\"elMs\":" + elMs + ",\"elOk\":" + elOk + "}";
+                    + ",\"engine\":\"" + jsJson(sp2.engineName()) + "\",\"engines\":" + sp2.engineCount() + ",\"elErr\":\"" + jsJson(elErr) + "\",\"elMs\":" + elMs + ",\"elOk\":" + elOk + "}";
             }
             @JavascriptInterface public void speakEleven(final String text, final String key, final String voice) {
                 if (!isTrustedCaller()) { return; }
