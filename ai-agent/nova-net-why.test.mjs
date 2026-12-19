@@ -45,3 +45,7 @@ test('the small-update paths use it too, so the raw text has one way in', () => 
   assert.ok(page.includes("nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+netWhy(e))"), 'the update search still prints raw text');
   assert.ok(page.includes("nvOtaMsg('فشل تحديث الواجهة: '+netWhy(e))"), 'the page download still prints raw text');
 });
+
+test('the key test says «مفيش نت» when the check could not reach Google', () => {
+  assert.ok(page.includes("out.textContent='المفتاح فيه مشكلة: '+netWhy(r.msg)"), 'the key test still prints raw text');
+});

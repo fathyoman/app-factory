@@ -643,7 +643,7 @@ async function testKey(){
   if(k.length<20){out.textContent='المفتاح قصير أو فاضي. لازم يبدأ بـ AIza وطوله حوالي 39 حرف.';return;}
   out.textContent='بفحص المفتاح...';
   var r=await listGModels(k);
-  if(!r.ok){out.textContent='المفتاح فيه مشكلة: '+r.msg;return;}
+  if(!r.ok){out.textContent='المفتاح فيه مشكلة: '+netWhy(r.msg);return;}
   if(!r.list.length){out.textContent='المفتاح شغال لكن مفيش موديل flash متاح. عدد الموديلات: '+r.total;return;}
   localStorage.setItem('geminiKey',k);document.getElementById('key').value=k;
   GMODELS=r.list;gmIdx=0;localStorage.setItem('aiGModels2',JSON.stringify(r.list));modelsChecked=true;
