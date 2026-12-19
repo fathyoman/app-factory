@@ -694,12 +694,26 @@ function nvRecallBlock(text){
     return '\n\nسياق من ذاكرة فتحي (بحث محلي على موبايله، من كلامه هو؛ استخدمه لو مفيد وما تنسبش له كلام مش فيه):\n'+out.join('\n');
   }catch(e){return '';}
 }
+/* الملخص المتدرّج كان بيتحسب ويتحفظ ومابيروحش للموديل خالص. ده البلوك اللي بيرجّعه للسياق:
+   أول بلوك، وسقفه 400 حرف، ولو فاضي مفيش بلوك ومفيش أي تغيير في البرومبت. */
+function nvSummaryBlock(){
+  try{
+    var t='';
+    try{t=String(summary||'');}catch(e){t='';}
+    t=t.replace(/\s+/g,' ').trim();
+    if(!t){return '';}
+    return '\n\nملخص الكلام القديم (من موبايله، ملخص اتكتب قبل كده؛ استخدمه للسياق):\n'+t.slice(0,400);
+  }catch(e){return '';}
+}
 function nvWithRecall(sys,msgs){
   try{
     var last='';
     for(var i=msgs.length-1;i>=0;i--){if(msgs[i]&&msgs[i].role==='user'){last=msgs[i].text;break;}}
+    var sum=nvSummaryBlock();
     var block=nvRecallBlock(last);
-    return block?(sys+block):sys;
+    if(!sum&&!block){return sys;}
+    /* الملخص الأول لأنه أعلى مستوى، وبعده المقاطع. */
+    return sys+sum+block;
   }catch(e){return sys;}
 }
 function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
