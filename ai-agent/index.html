@@ -777,6 +777,8 @@ function nvRecallBlock(text){
     if(q.length<8||q.split(/\s+/).length<3){return '';}
     var hits=[];try{hits=JSON.parse(b.search(q,3)||'[]');}catch(e){return '';}
     if(!hits||!hits.length){return '';}
+    /* نفس القاعدة على بلوك السياق: التكرار في يوم واحد ميزاحمش يوم تاني. */
+    try{hits=nvDayCap(hits,function(h){return nvDayOf(h&&h.ts);},function(h){return h&&h.t;});}catch(e){}
     var out=[],used=0;
     for(var i=0;i<hits.length&&out.length<3;i++){
       var h=hits[i],line=String(h.t||'').replace(/\s+/g,' ').trim();
@@ -819,6 +821,26 @@ function nvWithRecall(sys,msgs){
    كفاية، المسار بيقف ويقول «مالقيتش»: مفيش نداء لموديل ومفيش اختراع.
    البوابة: بيسأل بس لو السؤال بيسأل عن حاجة قديمة (فاكر / قلت لي / آخر مرة / قبل كده...). أي كلام
    تاني بيمشي على الموديل زي الأول، ولو جسر البحث مش موجود المسار بيسيب الموديل يرد بدل ما يدّعي. */
+/* ===== الترتيب بيحسب الأيام مش المرات =====
+   العيب اللي اتقاس: حقيقة اتقالت ٤ مرات في يوم واحد طلعت فوق حقيقة اتقالت مرة واحدة وهي الأهم.
+   التكرار في يوم مش متانة. القاعدة هنا: أول سطر من كل يوم بياخد مكانه، والتكرار (نفس اليوم أو نفس
+   النص) بيرجع لآخر الطابور. مفيش embeddings ولا أي حاجة تانية: ترتيب على النص والتاريخ بس. */
+function nvDayOf(ts){
+  try{return new Date(Number(ts)||0).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}catch(e){return '';}
+}
+function nvDayCap(items,tsOf,textOf){
+  var head=[],tail=[],day={},txt={};
+  for(var i=0;i<(items||[]).length;i++){
+    var it=items[i],d=tsOf(it),t=nvMemNorm(textOf(it));
+    /* نفس النص بالظبط: بيتشال خالص — عرضه تاني مش بيضيف حاجة. */
+    if(t&&txt[t]){continue;}
+    if(d&&day[d]){tail.push(it);continue;}
+    if(d){day[d]=1;}
+    if(t){txt[t]=1;}
+    head.push(it);
+  }
+  return head.concat(tail);
+}
 function nvMemNorm(s){
   return String(s==null?'':s)
     .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
@@ -867,7 +889,10 @@ function nvMemPick(hits,terms){
   out.sort(function(a,b){return b.score-a.score||b.ts-a.ts;});
   /* مطابقة كفاية: كلمتين من السؤال، أو كلمة واحدة لو السؤال نفسه كلمة واحدة. */
   var need=terms.length>=2?2:1;
-  return out.filter(function(x){return x.score>=need;}).slice(0,3);
+  out=out.filter(function(x){return x.score>=need;});
+  /* سطر واحد من كل يوم الأول، فالتكرار في يوم واحد ميزاحمش يوم تاني. */
+  out=nvDayCap(out,function(x){return nvDayOf(x.ts);},function(x){return x.h&&x.h.t;});
+  return out.slice(0,3);
 }
 function nvMemWhen(ts){
   try{return new Date(ts).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}catch(e){return '';}
