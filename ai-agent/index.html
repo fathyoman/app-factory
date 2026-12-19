@@ -6737,6 +6737,38 @@ window.vvTest=vvTest;
 })();
 </script>
 <script>
+/* ===== مسودة الرسالة =====
+   تكتب رسالة طويلة، تخرج من التطبيق أو أندرويد يقفل الصفحة، وترجع تلاقي الخانة فاضية.
+   المسودة بتتحفظ على الموبايل أول ما تبطّل تكتب بلحظة، وبتترجع لما تفتح تاني، وبتتمسح لما تتبعت. */
+(function(){
+  if(window.__nvDraft){return;}
+  window.__nvDraft=1;
+  var KEY='aiDraft',timer=0;
+  function box(){return document.getElementById('input');}
+  function save(v){
+    try{ if(v){localStorage.setItem(KEY,v);}else{localStorage.removeItem(KEY);} }catch(e){}
+  }
+  function wire(){
+    var i=box();if(!i||i.__nvDraftWired){return;}
+    i.__nvDraftWired=1;
+    try{var d=localStorage.getItem(KEY)||'';if(d&&!i.value){i.value=d;}}catch(e){}
+    i.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(function(){save(i.value);},400);});
+  }
+  function clear(){clearTimeout(timer);save('');}
+  window.nvDraftClear=clear;
+  setTimeout(function(){
+    try{wire();}catch(e){}
+    try{
+      if(typeof window.send==='function'&&!window.send.__nvDraft){
+        var orig=window.send;
+        window.send=function(){var r=orig.apply(this,arguments);try{clear();}catch(e){}return r;};
+        window.send.__nvDraft=1;
+      }
+    }catch(e){}
+  },1200);
+})();
+</script>
+<script>
 /* ===== لو الصفحة ما فتحتش =====
    لو سكربت وقع في النص، اللي بيشوفه المستخدم شاشة فاضية وما بيعرفش يعمل إيه. الشاشة دي
    بتظهر بس لو الصفحة ما وصلتش لآخرها، وبترجّعه بزرار واحد بدل ما يقفل التطبيق ويفتحه. */
