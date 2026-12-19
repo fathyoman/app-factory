@@ -24,14 +24,19 @@ class MicReleaseTest {
     }
 
     @Test
-    fun the_release_stops_and_releases_the_recorder_on_the_calling_thread() {
+    fun the_release_waits_for_the_reader_and_never_frees_it_twice() {
         val src = source("app/src/main/java/com/builder/htmlapp/MainActivity.java")!!
         val body = src.substringAfter("private void releaseMicForWebView()").substringBefore("private void postNotification")
-        assertTrue("the recorder must be stopped: " + body.take(120), body.contains("r.stop()"))
-        assertTrue("and released, not just stopped", body.contains("r.release()"))
-        assertTrue("and dropped, so nothing reports it as held", body.contains("glRec = null"))
+        /* The reader thread is the only one that frees the recorder; this path asks it to stop and
+           waits for it. Freeing here as well was the double release. */
+        assertTrue("the release must wait for the reader thread: " + body.take(160), body.contains("glRecThread"))
+        assertTrue("and actually join it", body.contains("join("))
+        assertTrue("it asks the owner to move to STOPPING instead of freeing", body.contains("MicOwner.INSTANCE.moveTo(\"live\""))
+        assertTrue("a reader that will not end must be named, not assumed gone", body.contains("isAlive()"))
         assertTrue("the recogniser must be let go too", body.contains("AsrBridge.INSTANCE.cancel()"))
         assertTrue("and what was released must reach the log", body.contains("NOVA_MIC"))
+        assertTrue("this path must not free the recorder a second time: " + body.take(160),
+            !body.contains("glRec.release()") && !body.contains("glRec.stop()"))
     }
 
     @Test

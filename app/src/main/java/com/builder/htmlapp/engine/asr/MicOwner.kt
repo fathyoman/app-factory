@@ -48,38 +48,65 @@ object MicOwner {
      * [timeoutMs]; the caller must not open a recorder in that case.
      */
     fun acquire(token: String, next: State, thread: Thread? = null, timeoutMs: Long = 1500): Boolean {
+        var waitFor: Thread? = null
         synchronized(lock) {
             val prev = holder
-            if (prev != null) {
-                if (prev.token == token) {
-                    /* Same owner asking again: keep the token, just move the state. */
-                    holder = prev.copy(state = next, thread = thread ?: prev.thread)
-                    state = next
-                    emit("MIC_HANDOFF", token, next, "same-owner")
-                    return true
-                }
-                emit("MIC_CONFLICT", token, next, "held by " + prev.token + " in " + prev.state)
-                val t = prev.thread
-                if (t != null && t !== Thread.currentThread()) {
-                    try { t.join(timeoutMs) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
-                    if (t.isAlive) {
-                        lastError = "previous capture (" + prev.token + ") did not finish within " + timeoutMs + " ms"
-                        emit("MIC_STOP_REQUEST", prev.token, prev.state, "timeout " + timeoutMs + " ms")
-                        state = State.ERROR
-                        return false
-                    }
+            if (prev != null && prev.token == token) {
+                /* Same owner asking again: keep the token, just move the state. */
+                holder = prev.copy(state = next, thread = thread ?: prev.thread)
+                state = next
+                emit("MIC_HANDOFF", token, next, "same-owner")
+                return true
+            }
+            if (prev == null) {
+                grant(token, next, thread)
+                return true
+            }
+            emit("MIC_CONFLICT", token, next, "held by " + prev.token + " in " + prev.state)
+            val t = prev.thread
+            if (t == null || t === Thread.currentThread()) {
+                /* Nothing to wait for: the previous holder never registered a thread, or we are it. */
+                emit("MIC_RELEASED", prev.token, prev.state, "after-thread-end-without-release")
+                grant(token, next, thread)
+                return true
+            }
+            waitFor = t
+        }
+        /* The wait happens outside the lock on purpose. The thread we wait for ends by calling
+           release(), which needs the same lock: holding it across join() deadlocked the two of them
+           until the timeout expired, and the new capture was refused for no reason. */
+        val w = waitFor
+        if (w == null) {
+            /* Not reached: the only way past the block above is with a thread to wait for. */
+            synchronized(lock) { grant(token, next, thread) }
+            return true
+        }
+        try { w.join(timeoutMs) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+        synchronized(lock) {
+            val prev = holder
+            if (prev != null && prev.token != token) {
+                if (w.isAlive) {
+                    lastError = "previous capture (" + prev.token + ") did not finish within " + timeoutMs + " ms"
+                    emit("MIC_STOP_REQUEST", prev.token, prev.state, "timeout " + timeoutMs + " ms")
+                    state = State.ERROR
+                    return false
                 }
                 /* The previous holder ended without releasing (a crash in its finally): take over, but
                    say so, because that is a bug we want to see in the log rather than hide. */
-                holder = null
                 emit("MIC_RELEASED", prev.token, prev.state, "after-thread-end-without-release")
+                holder = null
             }
-            holder = Holder(token, next, thread)
-            state = next
-            lastError = ""
-            emit("MIC_GRANTED", token, next, "acquired")
+            grant(token, next, thread)
             return true
         }
+    }
+
+    /** Take the microphone for a caller that has already cleared the way. */
+    private fun grant(token: String, next: State, thread: Thread?) {
+        holder = Holder(token, next, thread)
+        state = next
+        lastError = ""
+        emit("MIC_GRANTED", token, next, "acquired")
     }
 
     /**
