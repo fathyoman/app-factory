@@ -1510,7 +1510,7 @@ async function nvOtaShow(){
  var box=document.getElementById('otaBtns');if(!box){return;}box.textContent='';
  var t=localStorage.getItem('aiGhTok');if(!t){return;}
  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'},info=null;
- try{info=await nvOtaFind(H);}catch(e){nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+((e&&e.message)||e));}
+ try{info=await nvOtaFind(H);}catch(e){nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+netWhy(e));}
  function btn(l,fn){var b=document.createElement('button');b.textContent=l;b.onclick=fn;box.appendChild(b);}
  btn('تنزيل النسخة بالكاملة',nvUpInstall);
  if(!info){nvOtaMsg(nvOtaInfo()+'مفيش تحديث صغير متاح دلوقتي، المتاح النسخة الكاملة.');return;}
@@ -1550,7 +1550,7 @@ async function nvOtaDownload(info){
    nvOtaMsg('نزل تحديث الواجهة رقم '+meta.ver+'. اضغط "طبّق دلوقتي" أو اقفل التطبيق وافتحه.');
    var box=document.getElementById('otaBtns');if(box){var b=document.createElement('button');b.textContent='طبّق دلوقتي';b.onclick=nvOtaApply;box.appendChild(b);}
   });
- }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.message)||e));}
+ }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+netWhy(e));}
 }
 async function nvUpCheck(){await nvUpCheck0();await nvOtaShow();}
 /* ===== custom SKILL.md skills ===== */

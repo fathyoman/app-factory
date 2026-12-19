@@ -40,3 +40,8 @@ test('anything else keeps its own text, because it is the evidence', () => {
 test('the update check uses it', () => {
   assert.ok(page.includes("nvUpMsg('مش قادر أشوف آخر نسخة: '+netWhy(e))"), 'the update check still prints the raw error');
 });
+
+test('the small-update paths use it too, so the raw text has one way in', () => {
+  assert.ok(page.includes("nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+netWhy(e))"), 'the update search still prints raw text');
+  assert.ok(page.includes("nvOtaMsg('فشل تحديث الواجهة: '+netWhy(e))"), 'the page download still prints raw text');
+});
