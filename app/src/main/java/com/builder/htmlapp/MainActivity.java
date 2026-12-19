@@ -2727,16 +2727,13 @@ public class MainActivity extends Activity {
     /** يسجّل الرسالة في صندوق الإرسال وبعدين يحاول يبعتها على طول. */
     /** فتح تطبيق. البوابة بتناديها من مكان واحد بس (openApp في الجسر). */
     private boolean openAppNow(final String pkg) {
-        try {
-            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (i == null) { showToast("App not installed"); return false; }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-            return true;
-        } catch (Exception e) {
-            showToast("Could not open app");
-            return false;
+        /* جسر الصفحة بيعدي من نفس البوابة، مش بيبدأ من نفسه. */
+        boolean ok = com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.launch(this, pkg);
+        if (!ok) {
+            boolean allowed = com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.may(this, pkg);
+            showToast(allowed ? "App not installed" : "التطبيق ده مش مسموح. شوف الإعدادات ← التحكم في الموبايل");
         }
+        return ok;
     }
 
     /** قراءة صفحة من النت للصفحة. البوابة بتناديها من مكان واحد بس (fetchUrl في الجسر). */

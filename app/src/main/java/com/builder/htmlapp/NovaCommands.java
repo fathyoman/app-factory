@@ -72,14 +72,7 @@ public class NovaCommands {
                 com.builder.htmlapp.engine.Route routed = com.builder.htmlapp.engine.IntentRouter.INSTANCE.route(text);
                 if (routed.getKind() == com.builder.htmlapp.engine.RouteKind.DIRECT_TOOL && "open_app".equals(routed.getTool())) {
                     // simple command: no model call (IntentRouter)
-                    android.content.Intent li = ctx.getPackageManager().getLaunchIntentForPackage(routed.getArg());
-                    if (li != null) {
-                        li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                        ctx.startActivity(li);
-                        result = "فتحت " + routed.getArg();
-                    } else {
-                        result = openApp(ctx, routed.getArg());
-                    }
+                    result = openApp(ctx, routed.getArg());
                 } else {
                     result = "الأمر ده مش موجود. المتاح:\n" + helpText();
                 }
@@ -370,26 +363,10 @@ public class NovaCommands {
 
     private static String openApp(Context ctx, String name) {
         if (name.isEmpty()) return "اكتب اسم التطبيق: /open يوتيوب";
-        PackageManager pm = ctx.getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN, null);
-        main.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
-        String f = name.toLowerCase(Locale.US);
-        List<ResolveInfo> exact = new ArrayList<>();
-        List<ResolveInfo> loose = new ArrayList<>();
-        for (ResolveInfo ri : list) {
-            String label = String.valueOf(ri.loadLabel(pm)).toLowerCase(Locale.US);
-            if (label.equals(f)) exact.add(ri);
-            else if (label.contains(f) || ri.activityInfo.packageName.toLowerCase(Locale.US).contains(f)) loose.add(ri);
-        }
-        ResolveInfo pick = exact.isEmpty() ? (loose.isEmpty() ? null : loose.get(0)) : exact.get(0);
-        if (pick == null) return "مش لاقي تطبيق اسمه " + name;
-        Intent i = new Intent(Intent.ACTION_MAIN);
-        i.addCategory(Intent.CATEGORY_LAUNCHER);
-        i.setClassName(pick.activityInfo.packageName, pick.activityInfo.name);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(i);
-        return "فتحت " + pick.loadLabel(pm);
+        /* بوابة واحدة: نفس القايمة المسموحة اللي الوكيل والجسر بيعدوا منها. */
+        String pkg = com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.launchByName(ctx, name);
+        if (pkg == null) return "مفيش تطبيق مسموح اسمه " + name + ". شوف الإعدادات ← التحكم في الموبايل.";
+        return "فتحت " + name;
     }
 
     private static String openWeb(WebView web, String url) {

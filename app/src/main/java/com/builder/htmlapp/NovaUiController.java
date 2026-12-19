@@ -43,24 +43,7 @@ public class NovaUiController implements AgentLoop.UiController {
     @Override public boolean home() { NovaAccessibilityService s = svc(); return s != null && s.home(); }
 
     @Override public boolean openApp(String name) {
-        PackageManager pm = ctx.getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN);
-        main.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> ris = pm.queryIntentActivities(main, 0);
-        String q = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) return false;
-        for (ResolveInfo ri : ris) {
-            String label = ri.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
-            String pkg = ri.activityInfo.packageName;
-            if (com.builder.htmlapp.engine.AppPolicy.INSTANCE.isSensitive(pkg)) continue;
-            if (label.contains(q) || pkg.equals(q)) {
-                Intent li = pm.getLaunchIntentForPackage(pkg);
-                if (li == null) return false;
-                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(li);
-                return true;
-            }
-        }
-        return false;
+        /* كل فتح تطبيق بيعدي من البوابة الواحدة: القايمة المسموحة والممنوع المالي. */
+        return com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.launchByName(ctx, name == null ? "" : name) != null;
     }
 }

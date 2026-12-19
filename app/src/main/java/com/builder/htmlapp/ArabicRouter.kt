@@ -156,8 +156,9 @@ object ArabicRouter {
     private fun execute(ctx: Context, cmd: Cmd): String {
         return when (cmd) {
             is Cmd.OpenApp -> {
-                val li = ctx.packageManager.getLaunchIntentForPackage(cmd.pkg)
-                if (li != null && start(ctx, li)) "فتحت " + cmd.label else "معرفتش أفتح " + cmd.label
+                /* البوابة الواحدة، مش startActivity مباشرة. */
+                if (com.builder.htmlapp.engine.AppLaunchGate.launch(ctx, cmd.pkg)) "فتحت " + cmd.label
+                else "معرفتش أفتح " + cmd.label + " (مش مسموح أو مش متثبت)"
             }
             is Cmd.OpenSettings -> {
                 if (start(ctx, Intent(cmd.action))) "فتحت إعدادات " + cmd.label
