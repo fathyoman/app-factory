@@ -62,8 +62,8 @@ class NovaActionsProvenanceTest {
         val out = a.invoke(
             NovaCatalog.SEND_SMS, mapOf("target" to "01200000000", "text" to "أهلا"),
             Body().commit(), DraftSink { handed = it }, false, "ابعت رسالة لأحمد")
-        val id = (out as NovaOutcome.NeedsApproval).id
-        val answered = a.answer(id, GateAnswer.ONCE)
+        val asked = out as NovaOutcome.NeedsApproval
+        val answered = a.answer(asked.id, asked.token, GateAnswer.ONCE)
         assertTrue("after the answer the draft is made: " + answered, answered is NovaOutcome.Drafted)
         assertTrue(handed != null)
     }
