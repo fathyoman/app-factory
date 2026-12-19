@@ -1,0 +1,138 @@
+/* The two things Nova has to be able to answer about herself, and the tests that keep them true.
+ *
+ * 1) The permissions screen. Fathy asked whether everything was open and Nova said "no difference".
+ *    The screen does make a difference: a blocked tool does not run at all, and an allowed one still
+ *    asks at the moment it acts. If that description is missing from the prompt, the model answers
+ *    from its own guess, so the test drives the real capBlock() and reads what comes out.
+ *
+ * 2) What is new in this version. Every build has to be something Nova can describe, with how to try
+ *    each item. The test fails when the version that shipped has no entries.
+ *
+ *   node ai-agent/nova-notes.test.mjs
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+
+let failures = 0;
+const ok = (m) => console.log('PASS: ' + m);
+const bad = (m) => { failures++; console.log('FAIL: ' + m); };
+const check = (c, m) => (c ? ok(m) : bad(m));
+
+/* ---- pull the pieces capBlock() needs out of the page and run them ------------------------- */
+function sliceVar(name) {
+  const at = page.indexOf('var ' + name + '=');
+  if (at < 0) { throw new Error('no var ' + name); }
+  const open = page.indexOf('=', at) + 1;
+  const openCh = page[open];
+  if (openCh !== '[' && openCh !== '{') { throw new Error('var ' + name + ' is not a literal'); }
+  const closeCh = openCh === '[' ? ']' : '}';
+  let depth = 0;
+  for (let i = open; i < page.length; i++) {
+    if (page[i] === openCh) { depth++; }
+    else if (page[i] === closeCh) { depth--; if (depth === 0) { return page.slice(at, i + 1) + ';'; } }
+  }
+  throw new Error('unbalanced ' + name);
+}
+function sliceFn(name) {
+  const at = page.indexOf('function ' + name + '(');
+  if (at < 0) { throw new Error('no function ' + name); }
+  let i = page.indexOf('{', at);
+  let depth = 0;
+  for (; i < page.length; i++) {
+    if (page[i] === '{') { depth++; }
+    else if (page[i] === '}') { depth--; if (depth === 0) { i++; break; } }
+  }
+  return page.slice(at, i);
+}
+
+const code = [
+  sliceVar('CAP_GROUPS'),
+  sliceVar('CAP_MISSING'),
+  sliceVar('NOVA_NOTES'),
+  sliceFn('capGroupLine'),
+  sliceFn('NV_PERM_BLOCKED'),
+  sliceFn('capPermLine'),
+  sliceFn('novaVersionCode'),
+  sliceFn('notesBlock'),
+  sliceFn('honestyBlock'),
+  sliceFn('capBlock'),
+].join('\n');
+
+/* The bridge is a global in the page (window.Android, reachable as bare Android), so both exist here. */
+const android = { appVersion: () => 1284 };
+const box = { window: { Android: android }, Android: android, console };
+vm.createContext(box);
+vm.runInContext(code, box);
+
+const block = vm.runInContext('capBlock()', box);
+
+/* ---- 0) the honesty rules: the same failure the permissions answer came from ---------------- */
+const rules = vm.runInContext('honestyBlock()', box);
+check(/ممنوع تقول إنك عملت حاجة/.test(rules), 'قاعدة: ممنوع تدّعي تنفيذ حاجة ماحصلتش');
+check(/من غير نتيجة أداة حقيقية/.test(rules), 'وبتربط التنفيذ بنتيجة أداة حقيقية');
+check(/قول «مش عارفة»/.test(rules), 'وقاعدة: تقول مش عارفة بدل التخمين');
+check(/ممنوع تخترع رقم أو معلومة أو نتيجة أو مصدر/.test(rules), 'وقاعدة: ممنوع اختراع رقم/معلومة/نتيجة/مصدر');
+check(/من وصف متحقق في البرومبت/.test(rules), 'وأسئلة التطبيق بتتجاوب من وصف متحقق أو أداة');
+check(block.indexOf(rules) > 0, 'والقواعد دي فعلًا جوه البرومبت اللي بيتبعت للموديل');
+check(rules.split('\n').length >= 5, 'القاعدة مش سطر ضعيف: أربع بنود صريحة');
+
+/* ---- 1) the permissions screen is described, correctly ----------------------------------- */
+check(/الأدوات والصلاحيات/.test(block), 'وصف شاشة الأدوات والصلاحيات موجود في البرومبت');
+check(/مسموحة افتراضيًا/.test(block), 'وبيقول إن الأدوات مسموحة افتراضيًا');
+check(/مابيتنفذش خالص/.test(block), 'وبيقول إن الممنوع مابيتنفذش خالص');
+check(/بيطلب موافقته وقت التنفيذ/.test(block), 'وبيقول إن المسموح لسه بيطلب موافقة وقت التنفيذ');
+check(/ومتقولش «مافيش فرق»/.test(block), 'وبيمنع صراحةً الرد الغلط اللي فتحي سمعه');
+check(/الممنوع منها: 0/.test(block), 'وبيقول عدد الممنوع دلوقتي من الحالة الحقيقية مش من التخمين');
+
+/* the message a blocked tool returns has to be the one the prompt describes */
+const blockedMsg = vm.runInContext('NV_PERM_BLOCKED("open_app")', box);
+check(block.indexOf('ممنوعة من عندك') > 0, 'رسالة المنع موجودة في الوصف');
+check(page.indexOf("return NV_PERM_BLOCKED(name);") > 0,
+  'ونفس الدالة هي اللي بترجع الرسالة للأداة الممنوعة (مش نسخة تانية من الجملة)');
+check(block.indexOf(blockedMsg.replace('open_app', '<اسم الأداة>')) > 0,
+  'والجملة اللي في الوصف هي نفس الجملة اللي بتوصل للموديل عن الأداة');
+
+/* ---- 2) the release notes ----------------------------------------------------------------- */
+check(/إيه الجديد في النسخة 1284/.test(block), 'بنود النسخة الحالية بتوصل للبرومبت');
+check(/يجرّبها كده:/.test(block), 'وكل بند معاه إزاي يجرّبه');
+check(/لو سألك «إيه الجديد»/.test(block), 'وفي تعليمات إنه يجاوب من البنود دي');
+
+const notes = vm.runInContext('NOVA_NOTES', box);
+const versions = Object.keys(notes).map(Number).sort((a, b) => a - b);
+check(versions.length > 0, 'في قايمة ملاحظات: ' + versions.join(', '));
+for (const v of versions) {
+  const items = notes[v] || [];
+  check(items.length > 0, 'النسخة ' + v + ' لها بنود (' + items.length + ')');
+  check(items.every((i) => i.t && i.try), 'وكل بند في ' + v + ' معاه عنوان وإزاي يجرّبه');
+}
+
+/* the version that actually shipped must have notes: that is the loop that keeps this honest */
+let latest = 0;
+try {
+  const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: join(here, '..'), encoding: 'utf8' }).trim();
+  const m = tag.match(/nova-(\d+)/);
+  if (m) { latest = Number(m[1]); }
+} catch (e) { /* no tags in this checkout: the check below says so instead of passing silently */ }
+if (latest > 0) {
+  check(!!notes[latest], 'النسخة اللي اتصدرت (' + latest + ') لها بنود في القايمة');
+} else {
+  console.log('SKIP: مفيش tag في الشيك أوت ده، فمش قادر أتأكد من آخر نسخة اتصدرت');
+}
+
+/* an unknown version must say so rather than invent items */
+const android2 = { appVersion: () => 9999 };
+const box2 = { window: { Android: android2 }, Android: android2, console };
+vm.createContext(box2);
+vm.runInContext(code, box2);
+const unknown = vm.runInContext('notesBlock()', box2);
+check(/مش مسجلة/.test(unknown) && !/يجرّبها كده/.test(unknown),
+  'نسخة مش مسجلة → بيقول إنه مش متأكد ومبيخترعش بنود');
+
+if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
+console.log('ALL OK');

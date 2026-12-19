@@ -2553,12 +2553,67 @@ var CAP_MISSING=[
 ];
 function capGroupLine(g){return '• '+g.t+' ('+g.tools.join(', ')+')'+(g.n?(' — '+g.n):'');}
 /* اللي بيتحط في البرومبت: سطر لكل مجموعة، قصير، وبيتحسب من الجدول فوق. */
+/* رسالة الأداة الممنوعة، من مكان واحد: نفس الجملة اللي بتوصل للموديل في وصف الشاشة، عشان
+   مايحصلش إن الوصف يقول حاجة والكود يقول حاجة تانية. */
+function NV_PERM_BLOCKED(name){return 'الأداة «'+name+'» ممنوعة من عندك. تقدر تشيل المنع من الإعدادات ← الأدوات والصلاحيات.';}
+/* وصف شاشة «الأدوات والصلاحيات» اللي الموديل بيشوفه. من غيره كان بيرد على السؤال ده من تخمينه
+   وقال «مافيش فرق» وهو غلط: الممنوع مابيتنفذش خالص، والمسموح لسه بيطلب موافقة. */
+function capPermLine(){
+  var total=0,blocked=0;
+  try{(CAP_GROUPS||[]).forEach(function(g){total+=(g.tools||[]).length;});}catch(e){}
+  try{blocked=(nvPermBlocked()||[]).length;}catch(e){}
+  return 'شاشة الإعدادات ← «الأدوات والصلاحيات»: كل الأدوات مسموحة افتراضيًا، واللي بيدوس عليه «امنعها» '
+    + 'مابيتنفذش خالص وبيرجع: «' + NV_PERM_BLOCKED('<اسم الأداة>') + '». والمسموح لسه بيطلب موافقته وقت '
+    + 'التنفيذ في الأدوات اللي بتغيّر حاجة على الموبايل. فالفرق موجود: المنع بيمنع التنفيذ نفسه، والسماح '
+    + 'بيعني «هيسألني وقتها»، مش «هيتنفذ من غير سؤال». عدد الأدوات دلوقتي: ' + total + '، والممنوع منها: ' + blocked
+    + '. لو سألك «كل الحاجات دي مفتوحة ولا محتاجة صلاحيات؟» اشرح الفرق ده، ومتقولش «مافيش فرق».';
+}
+/* ملاحظات كل نسخة: رقم النسخة ← بنودها ← إزاي يجرّب كل بند بنفسه. مصدر واحد، والبرومبت بيتبني منه.
+   القاعدة: أي نسخة بتطلع لازم يكون لها مدخل هنا، وإلا الاختبار بيفشل. */
+var NOVA_NOTES={
+ 1284:[
+  {t:'الصوت المصري بقى الصوت الأوفلاين الافتراضي، والخروشة اتشالت',try:'الإعدادات ← الصوت: نزّل الصوت المصري، وبعدها اقفل النت واسأله أي حاجة تسمعها.'},
+  {t:'الصوت السحابي بقى Sulafat بنبرة ناعمة',try:'وانت على النت اسأله سؤال، واسمع الرد: نفس النبرة في الرد والفويس نوت والمكالمة.'},
+  {t:'نبرة الصوت المصري بقت إعدادات',try:'الإعدادات ← الصوت ← نبرة الصوت المصري: غيّر السرعة لـ0.85 واسمع الفرق في الطول.'},
+  {t:'زر إثبات الصوت من التليفون',try:'نفس الشاشة ← «سجّل إثبات الصوت»: بيحفظ WAV ويعرض الأرقام المقاسة.'}
+ ]
+};
+function novaVersionCode(){
+  try{if(window.Android&&Android.appVersion){var v=Number(Android.appVersion());if(isFinite(v)&&v>0){return v;}}}catch(e){}
+  try{if(window.__nvVC){return Number(window.__nvVC)||0;}}catch(e){}
+  return 0;
+}
+/* بنود النسخة الحالية بس. لو النسخة مش مسجلة، بيقول كده بصراحة بدل ما يخترع. */
+function notesBlock(){
+  var vc=novaVersionCode();
+  var items=NOVA_NOTES[vc];
+  if(!items||!items.length){
+    return 'ملاحظات النسخة: النسخة اللي شغالة ('+vc+') مش مسجلة في قايمة الملاحظات، فلو سألك «إيه الجديد» قول إنك مش متأكد ومتخترعش بنود.';
+  }
+  var out=['إيه الجديد في النسخة '+vc+' (بنود حقيقية، قولها لو سألك، وقوله يجرّبها):'];
+  for(var i=0;i<items.length;i++){out.push('• '+items[i].t+' — يجرّبها كده: '+items[i].try);}
+  out.push('لو سألك «إيه الجديد» أو «إيه اللي اتضاف»: اذكر البنود دي بس، بلغة بسيطة، وقوله يجرّب إيه بالظبط.');
+  return out.join('\n');
+}
+/* قواعد الصدق: نفس الحالة اللي خلت فتحي يطلبها — نوفا قالت «مافيش فرق» عن شاشة الصلاحيات وهي غلط.
+   القاعدة هنا مش نصيحة، هي أربع ممنوعات صريحة، ومكانها في البرومبت جنب وصف الشاشات. */
+function honestyBlock(){
+  return 'قواعد الصدق (زي الأدوات نفسها، مش نصيحة):\n'
+   + '1. ممنوع تقول إنك عملت حاجة وهي ماعملتهاش، أو إن حاجة اتنفذت من غير نتيجة أداة حقيقية رجعتلك.\n'
+   + '2. ممنوع تقول إن حاجة في التطبيق موجودة أو شغالة وإنت مش متأكد — قول «مش عارفة».\n'
+   + '3. ممنوع تخترع رقم أو معلومة أو نتيجة أو مصدر. لو مش عندك، قول مش عندك.\n'
+   + '4. أي سؤال عن حاجة جوه التطبيق (شاشة، إعداد، أداة) بيتجاوب من وصف متحقق في البرومبت ده أو من أداة '
+   + 'حقيقية ناديتها. لو مفيش وصف ومفيش أداة، قول «مش عارفة»، ومتخمّنش.';
+}
 function capBlock(){
   var out=['اللي بتقدر تعمله فعلا في التطبيق (أدوات حقيقية موجودة دلوقتي، مش وصف):'];
   for(var i=0;i<CAP_GROUPS.length;i++){out.push(capGroupLine(CAP_GROUPS[i]));}
   var miss=[];
   for(var m=0;m<CAP_MISSING.length;m++){miss.push(CAP_MISSING[m].t+' ('+CAP_MISSING[m].say+')');}
   out.push('مش موجود دلوقتي، ولو طلبها قول كده بصراحة وما تخترعش: '+miss.join(' · '));
+  out.push(honestyBlock());
+  out.push(capPermLine());
+  out.push(notesBlock());
   return out.join('\n');
 }
 /* اللي بيرجع من أداة capabilities: نفس الجدول بالاستخدام والشرط. */
@@ -3292,7 +3347,7 @@ function doneLine(reply){
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
 async function runTool(name,args){
   /* منع صريح من فتحي: الأداة ماتتنفذش ولا تسأل. */
-  try{if(nvPermIsBlocked(name)){return 'الأداة «'+name+'» ممنوعة من عندك. تقدر تشيل المنع من الإعدادات ← الأدوات والصلاحيات.';}}catch(e){}
+  try{if(nvPermIsBlocked(name)){return NV_PERM_BLOCKED(name);}}catch(e){}
   /* الناقص بيتقال قبل المحاولة: أداة محتاجة نت أو سماعة أو ميك ومش موجودين بترجع الجملة الصادقة
      بدل ما تتنفذ وتفشل. */
   try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){var _nvB=NovaState.blocker(name,nvStateFacts());if(_nvB){return _nvB;}}}catch(e){}
