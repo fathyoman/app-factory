@@ -4157,7 +4157,9 @@ function nvServerProbe(url,key,fetchFn){
         var raw=String(t==null?'':t);
         if(!raw.trim()){throw new Error('empty');}
         var j=JSON.parse(raw);
-        var arr=j.data||j.models||[];
+        /* بعض السيرفرات بترجّع القايمة كـarray على طول بدل {data:[...]}. قبل كده كانت بتتحسب
+           «شغال من غير قايمة» وتخلي المستخدم يكتب اسم الموديل بإيده. */
+        var arr=(j&&j.length!==undefined&&typeof j.length==='number')?j:(j.data||j.models||[]);
         for(var i=0;i<arr.length;i++){
           var m=arr[i]||{};
           var id=m.id||m.name||m.model;

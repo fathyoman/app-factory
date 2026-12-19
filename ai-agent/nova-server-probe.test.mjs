@@ -55,6 +55,8 @@ r = await P('https://box.local/v1', '', res(200, '{"data":[{"id":"qwen3:8b"},{"i
 check(r.ok === true && r.models.length === 2 && r.models[0] === 'qwen3:8b', 'قايمة data بتتقرا');
 r = await P('https://box.local/v1', '', res(200, '{"models":[{"name":"mistral:7b"}]}'));
 check(r.ok === true && r.models[0] === 'mistral:7b', 'شكل Ollama (models[].name) بيتقرا كمان');
+r = await P('https://box.local/v1', '', res(200, '[{"id":"qwen3:8b"}]'));
+check(r.ok === true && r.models[0] === 'qwen3:8b', 'قايمة array على طول بتتقرا');
 r = await P('https://box.local/v1', '', res(200, '{}'));
 check(r.ok === true && r.models.length === 0 && /بإيدك/.test(r.message), 'شغال من غير قايمة → إدخال يدوي');
 r = await P('https://box.local/v1', '', res(200, '<html><body>Sign in to Wi-Fi</body></html>'));
