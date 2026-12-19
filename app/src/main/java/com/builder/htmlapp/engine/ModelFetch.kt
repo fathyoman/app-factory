@@ -28,11 +28,25 @@ object HttpModelOpener {
     fun isPartial(code: Int): Boolean = code == 206
 
     /**
+     * What the server says it is about to send must be exactly what is missing. A mirror that answers
+     * with a shorter body, or an error page, is refused before its bytes reach the part file.
+     * A server that sends no Content-Length is allowed: -1 means "not stated", not "wrong".
+     */
+    fun lengthOk(declared: Long, expected: Long): Boolean = declared < 0L || declared == expected
+
+    fun open(url: String): InputStream = openRange(url, 0L, null)
+
+    /**
      * [open] for a resume: ask for the bytes after [from], and refuse a whole-file answer, because
      * appending a full body onto a part file produces a file that is neither. The downloader turns
      * [ModelDownloader.RangeIgnored] into "start over", which is the only safe thing to do then.
      */
-    fun openAt(url: String, from: Long): InputStream {
+    fun openAt(url: String, from: Long): InputStream = openRange(url, from, null)
+
+    /** A resume that also checks the declared length against the pinned total. */
+    fun openChecked(url: String, from: Long, expectedTotal: Long): InputStream = openRange(url, from, expectedTotal)
+
+    private fun openRange(url: String, from: Long, expectedTotal: Long?): InputStream {
         var current = url
         for (hop in 0..5) {
             if (!urlAllowed(current)) throw java.io.IOException("redirect not allowed")
@@ -51,28 +65,14 @@ object HttpModelOpener {
             }
             if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
             if (from > 0L && !isPartial(code)) { c.disconnect(); throw ModelDownloader.RangeIgnored() }
-            return c.inputStream
-        }
-        throw java.io.IOException("too many redirects")
-    }
-
-    fun open(url: String): InputStream {
-        var current = url
-        for (hop in 0..5) {
-            if (!urlAllowed(current)) throw java.io.IOException("redirect not allowed")
-            val c = URL(current).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 20000
-            c.readTimeout = 30000
-            c.setRequestProperty("User-Agent", "Nova")
-            val code = c.responseCode
-            if (code in 300..399) {
-                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
-                current = URL(URL(current), loc).toString()
-                c.disconnect()
-                continue
+            if (expectedTotal != null) {
+                val declared = c.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
+                val expected = expectedTotal - (if (from > 0L) from else 0L)
+                if (!lengthOk(declared, expected)) {
+                    c.disconnect()
+                    throw java.io.IOException("حجم الرد " + declared + " مش " + expected)
+                }
             }
-            if (code != 200) { c.disconnect(); throw java.io.IOException("HTTP $code") }
             return c.inputStream
         }
         throw java.io.IOException("too many redirects")
@@ -103,7 +103,7 @@ object ModelDownloadController {
     @JvmStatic fun start(
         dest: File,
         open: (String) -> InputStream = { HttpModelOpener.open(it) },
-        openAt: ((String, Long) -> InputStream)? = { u, from -> HttpModelOpener.openAt(u, from) },
+        openAt: ((String, Long) -> InputStream)? = null,
         freeBytes: () -> Long = { (dest.absoluteFile.parentFile ?: dest).let { d -> d.mkdirs(); d.usableSpace } },
         size: Long = LlamaModel.SIZE_BYTES,
         sha256: String = LlamaModel.SHA256,
@@ -113,8 +113,10 @@ object ModelDownloadController {
         running = true; cancel = false; bytes = 0L
         val job = Runnable {
             try {
-                val r = ModelDownloader.download(true, dest, open, freeBytes, size = size, sha256 = sha256,
-                    onProgress = { bytes = it }, cancelled = { cancel }, openAt = openAt)
+                val ranged = openAt ?: { u: String, from: Long -> HttpModelOpener.openChecked(u, from, size) }
+                val whole = { u: String -> HttpModelOpener.openChecked(u, 0L, size) }
+                val r = ModelDownloader.download(true, dest, whole, freeBytes, size = size, sha256 = sha256,
+                    onProgress = { bytes = it }, cancelled = { cancel }, openAt = ranged)
                 last = when (r) {
                     is ModelDownloader.Result.Done -> "تم. الموديل اتحقق منه."
                     is ModelDownloader.Result.Refused -> "اترفض: " + r.reason

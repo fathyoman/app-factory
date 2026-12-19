@@ -42,13 +42,22 @@ class HttpRangeTest {
     }
 
     @Test
-    fun the_production_downloader_passes_a_range_capable_opener() {
+    fun a_declared_length_must_be_the_bytes_that_are_missing() {
+        assertTrue("the whole file when nothing is on disk", HttpModelOpener.lengthOk(1000, 1000))
+        assertTrue("the rest of it on a resume", HttpModelOpener.lengthOk(400, 400))
+        assertTrue("a server that states no length is not a liar", HttpModelOpener.lengthOk(-1, 400))
+        assertFalse("a short body is refused before it reaches the part", HttpModelOpener.lengthOk(399, 400))
+        assertFalse("and a long one too", HttpModelOpener.lengthOk(401, 400))
+    }
+
+    @Test
+    fun the_production_downloader_passes_a_range_capable_checked_opener() {
         val src = source("app/src/main/java/com/builder/htmlapp/engine/ModelFetch.kt")
         assertTrue("ModelFetch.kt was not found from " + System.getProperty("user.dir"), src != null)
         val start = src!!.substringAfter("fun start(").substringBefore("fun destFor(")
-        assertTrue("start() must hand the downloader a Range opener: " + start.take(200),
-            start.contains("openAt") && start.contains("HttpModelOpener.openAt"))
-        assertTrue("and it must reach ModelDownloader.download", start.contains("openAt = openAt"))
+        assertTrue("start() must hand the downloader a Range opener that checks the length: " + start.take(240),
+            start.contains("HttpModelOpener.openChecked"))
+        assertTrue("and it must reach ModelDownloader.download", start.contains("openAt = ranged"))
     }
 
     @Test
