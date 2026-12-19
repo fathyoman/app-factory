@@ -2071,7 +2071,9 @@ function capText(){
 /* الحالة دلوقتي، من الحاجات الرخيصة اللي التطبيق عارفها بنفسه: مفاتيح موجودة أو لأ (مش قيمتها)،
    والنت، والمنبه الدقيق، وحزمة الكتب. عشان يقول «مقفول» بدل ما يخمّن. */
 function capStatus(){
+  /* السطر الأول من مكان واحد: nova-state.js. اللي بعده تفاصيل الجهاز اللي مش من الستة الكبار. */
   var s=[];
+  try{if(window.NovaState&&window.nvStateFacts){s.push(NovaState.sentence(nvStateFacts()));}}catch(e){}
   try{s.push('جوه التطبيق: '+(window.Android?'أيوه، جسر الموبايل موجود':'لأ، الصفحة مفتوحة من غير جسر فأدوات الموبايل مش هتشتغل'));}catch(e){}
   try{s.push('النت: '+(navigator.onLine?'شغال':'مقفول')+((window.OFF&&OFF.on)?' · الوضع بدون نت مفتوح':''));}catch(e){}
   try{s.push('مفتاح جوجل: '+(gkey()?'محفوظ':'مش موجود'));}catch(e){}

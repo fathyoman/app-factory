@@ -47,3 +47,15 @@ test('a local model that is there and a memory with messages are both stated', (
   assert.ok(out.includes('3 رسالة'));
   assert.ok(out.includes('الميك مش متاح'));
 });
+
+// One source for the headline: the device report opens with the same sentence, so the two cannot
+// describe the phone differently.
+test('the device report opens with the state sentence', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const i = page.indexOf('function capStatus(){');
+  assert.ok(i > 0, 'capStatus is gone');
+  const body = page.slice(i, i + 900);
+  assert.ok(body.includes('NovaState.sentence(nvStateFacts())'), 'capStatus no longer uses the one state sentence');
+  assert.ok(page.includes('window.nvStateFacts=function(){'), 'the facts collector is gone');
+  assert.ok(page.includes('<script src="nova-state.js"></script>'), 'the module is not loaded by the page');
+});
