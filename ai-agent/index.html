@@ -6871,9 +6871,13 @@ window.vvTest=vvTest;
   }
   function otaVer(){try{return String(localStorage.getItem('nvOtaVer')||'');}catch(e){return '';}}
   function otaOn(){try{return !!localStorage.getItem('nvOtaArt');}catch(e){return false;}}
+  function newerSeen(){try{return Number(localStorage.getItem('nvNotifiedVc'))||0;}catch(e){return 0;}}
   function verLine(){
-    var vc=appVc(),ota=otaVer();
-    return 'نسخة التطبيق '+(vc||'مش معروفة')+' · الواجهة اللي شغالة '+(ota?('محدّثة رقم '+ota):(vc?String(vc):'مش معروفة'));
+    var vc=appVc(),ota=otaVer(),newer=newerSeen();
+    var t='نسخة التطبيق '+(vc||'مش معروفة')+' · الواجهة اللي شغالة '+(ota?('محدّثة رقم '+ota):(vc?String(vc):'مش معروفة'));
+    /* الفحص الصامت بيسجّل آخر نسخة شافها؛ بنوريها هنا كمان عشان السطر يبقى مفيد مش رقم وبس. */
+    if(newer&&vc&&newer>vc){t+=' · فيه أحدث ('+newer+')';}
+    return t;
   }
   function paint(){
     var box=document.getElementById('nvVerRow');if(!box){return;}

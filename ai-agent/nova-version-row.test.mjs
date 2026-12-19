@@ -33,3 +33,8 @@ test('the settings wrapper is applied once', () => {
   assert.ok(page.includes('window.openSettings.__nvVer=1'), 'the wrapper can be applied twice');
   assert.ok(page.includes('if(window.__nvVerRow){return;}'), 'the module can be installed twice');
 });
+
+test('the row says when a newer version has already been seen', () => {
+  assert.ok(page.includes("localStorage.getItem('nvNotifiedVc')"), 'the quiet check result is not used');
+  assert.ok(page.includes("if(newer&&vc&&newer>vc){t+=' · فيه أحدث ('+newer+')';}"), 'a newer version is not mentioned');
+});
