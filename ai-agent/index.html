@@ -4055,6 +4055,7 @@ function nvFillForm(wants){
       }
       out.push({label:s.label||'',ok:false,code:s.code,why:s.message});
       if(s.code==='secret'){return step(i+1);}
+      nvFormDiag(s.code||'stop',out,list.length);
       return Promise.resolve({ok:false,code:s.code,steps:out,pending:pend(i),message:s.message});
     }
     /* نفس الخانة اتكتبت قبل كده في نفس الخطة (اسمين مختلفين بيوصّلوا لنفس الخانة): مش هنكتب

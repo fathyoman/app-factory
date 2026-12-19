@@ -123,6 +123,11 @@ api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.str
 await api.fill(Array.from({ length: 11 }, () => ({ label: 'الاسم', value: 'x', source: 'user' })));
 check(dgLines.some((l) => /^form:fill toomany 0\/11$/.test(l)), 'خطة كبيرة = سطر toomany: ' + JSON.stringify(dgLines));
 
+dgLines.length = 0;
+api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.stringify({ ok: true }) });
+await api.fill([{ label: 'رقم الموبايل', value: '0100', source: 'user' }]);
+check(dgLines.some((l) => /^form:fill missing 0\/1$/.test(l)), 'وقفة «مش لاقي» كمان ليها سطر: ' + JSON.stringify(dgLines));
+
 /* ---- شجرة مقطوعة عند ٤٠: «مش لاقي» ≠ «مش موجودة» ---- */
 const many = Array.from({ length: 40 }, (_, i) => ({ label: 'خانة ' + i, id: 'f' + i }));
 api = build({ formFields: () => JSON.stringify(many), formType: () => JSON.stringify({ ok: true }) });
