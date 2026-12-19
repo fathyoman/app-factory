@@ -9,6 +9,6 @@ final class NovaModel {
     private NovaModel() {}
 
     static String handle(Context ctx, String arg) {
-        return ModelDownloadController.command(ctx.getFilesDir(), arg);
+        return ModelDownloadController.command(ctx, arg);
     }
 }

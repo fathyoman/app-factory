@@ -90,12 +90,21 @@ object ModelDownloadController {
         return if (sync) last else "بدأ التنزيل. اكتب /model status تشوف التقدم."
     }
 
-    @JvmStatic fun destFor(filesDir: File): File = File(File(filesDir, "models"), LlamaModel.FILE_NAME)
+    /**
+     * The file the pinned brain actually loads.
+     *
+     * This used to build its own path under `filesDir` while the brain read
+     * `getExternalFilesDir(null)/models`, so a finished download sat where nothing looked for it and
+     * the engine still said the model was missing. There is one definition now, and it is the
+     * brain's.
+     */
+    @JvmStatic fun destFor(ctx: android.content.Context): File =
+        com.builder.htmlapp.localbrain.GgufBrain.modelFile(ctx, com.builder.htmlapp.localbrain.BrainPins.SMALL)
 
-    /** Text for the `/model` command. [filesDir] is the app-private files directory. */
-    @JvmStatic fun command(filesDir: File, arg: String?): String {
+    /** Text for the `/model` command. [ctx] is the app context. */
+    @JvmStatic fun command(ctx: android.content.Context, arg: String?): String {
         val a = (arg ?: "").trim().lowercase()
-        val d = destFor(filesDir)
+        val d = destFor(ctx)
         if (a == "download" || a == "تنزيل") return start(d)
         if (a == "cancel") return cancel()
         return status(d) + "\nللتنزيل: /model download (حوالي " + (LlamaModel.SIZE_BYTES / 1048576) +

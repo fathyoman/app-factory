@@ -151,7 +151,7 @@ public class NovaCommands {
                 mp.getString("apiKey", null));
         // On-device llama, wrapped so a missing or bad model file never reaches the native side.
         // The 1.1 GB hash runs on first use, inside the agent thread below, never on this thread.
-        final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(ctx.getFilesDir());
+        final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(ctx);
         final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
                 new com.builder.htmlapp.engine.GuardedLlamaEngine(
                         com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),

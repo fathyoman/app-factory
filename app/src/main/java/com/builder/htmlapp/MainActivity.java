@@ -1350,7 +1350,7 @@ public class MainActivity extends Activity {
                         mp.getString("provider", null), mp.getString("baseUrl", null),
                         mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
                         mp.getString("apiKey", null));
-                final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(getFilesDir());
+                final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(this);
                 final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
                         new com.builder.htmlapp.engine.GuardedLlamaEngine(
                                 com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
