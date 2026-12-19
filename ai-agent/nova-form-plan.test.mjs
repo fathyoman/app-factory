@@ -111,6 +111,11 @@ const tricky2 = [
 r = api.plan(tricky2, [{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
 check(r[0].ok === true && r[0].fieldId === 'full', 'من غير مطابقة بالظبط، الأقصر بياخدها: ' + r[0].fieldId);
 
+/* ---- قيمة جاية كأوبجكت: مش هتتكتب كـ[object Object] ---- */
+r = api.plan([{ label: 'الاسم', id: 'a' }], [{ label: 'الاسم', value: { text: 'فتحي' }, source: 'user' }]);
+check(r[0].ok === false && r[0].code === 'badvalue', 'قيمة أوبجكت → badvalue: ' + JSON.stringify(r[0]));
+check(!/object Object/.test(JSON.stringify(r)), 'ومفيش [object Object] في أي مكان');
+
 /* ---- التطبيع العربي ---- */
 check(api.secret('كلمة السّر', '') === true, 'التشكيل مش بيمنع التعرف على خانة السر');
 

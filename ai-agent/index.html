@@ -3916,6 +3916,12 @@ function nvFormPlan(fields,wants){
   for(var i=0;i<req.length;i++){
     var w=req[i]||{};
     var label=String(w.label||'').trim();
+    /* قيمة جاية كأوبجكت (الموديل بعت {text:"..."} بدل نص) كانت بتتحول لـ«[object Object]» وتتكتب
+       في الخانة. بنرفضها بدل ما نكتب حاجة مش من كلام المستخدم. */
+    if(w.value!=null&&typeof w.value==='object'){
+      out.push({ok:false,code:'badvalue',label:label,message:'قيمة «'+label+'» جاية بشكل مش نص، ومش هكتبها كده. ابعتها نص.'});
+      break;
+    }
     /* مسافات زيادة من الموديل بتتكتب في الخانة زي ما هي، وبتظهر للمستخدم كإنه كتبها. بنشيل
        المسافات من الأطراف بس (اللي جوه السطر بتفضل). */
     var value=String(w.value==null?'':w.value).trim();
