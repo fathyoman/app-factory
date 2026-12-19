@@ -2031,6 +2031,11 @@ function addMsg(cls,text){
 var HIST_ALL=[],HIST_FROM=0,olderBusy=false;
 /* فين يبدأ اللي معروض: آخر ٤٠ رسالة، أو أقل لو المحادثة أقصر. */
 function histFrom(total){var page=40;return Math.max(0,(Number(total)||0)-page);}
+/* الرسايل القديمة بتتحط فوق، فمن غير حساب بسيط الشاشة بتنط لفوق وتسيب اللي كنت بتقراه. */
+function scrollKeep(oldHeight,newHeight,oldTop){
+  var extra=(Number(newHeight)||0)-(Number(oldHeight)||0);
+  return Math.max(0,(Number(oldTop)||0)+extra);
+}
 async function loadRecent(){
   var all=await DB.cur();
   HIST_ALL=all;
@@ -2070,10 +2075,13 @@ function showOlder(){
     var tmp=document.createElement('div');
     var real=chat;chat=tmp;
     try{older.forEach(function(m){paintMsg(m);});}finally{chat=real;}
+    var wasTop=chat.scrollTop,wasHeight=chat.scrollHeight;
     var at=document.getElementById('olderBar')||chat.firstChild;
     while(tmp.firstChild){chat.insertBefore(tmp.firstChild,at);}
     HIST_FROM=from;
     olderNote();
+    /* نفس اللي كان بيقراه يفضل في مكانه، والجديد فوقه. */
+    chat.scrollTop=scrollKeep(wasHeight,chat.scrollHeight,wasTop);
   }finally{olderBusy=false;}
 }
 function showWelcome(){
