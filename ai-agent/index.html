@@ -3982,6 +3982,11 @@ function nvFillForm(wants){
     return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});
   }
   var list=wants||[],out=[];
+  /* سقف للخطة: خطة من عشرات الخانات معناها إن حد غلط في الطلب، ومش هنكتب عشرين خانة بالغلط. */
+  if(list.length>10){
+    return Promise.resolve({ok:false,code:'toomany',steps:[],message:'الخطة فيها '+list.length
+      +' خانة، وأقصى حد ١٠ في المرة. قسّمها على مرتين وابدأ بأول ١٠.'});
+  }
   /* الحقول بتتقرا تاني قبل كل خانة: الشاشة بتتغيّر بعد الكتابة (سكرول أو حقول بتظهر)، ومعرّف
      اتقرا في الأول ممكن ميبقاش هو نفسه في الآخر. */
   function step(i){

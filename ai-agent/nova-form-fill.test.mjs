@@ -98,5 +98,15 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- سقف الخطة: أكتر من ١٠ خانات بيترفض قبل أي كتابة ---- */
+calls = [];
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: (id, v) => { calls.push([id, v]); return JSON.stringify({ ok: true }); }
+});
+r = await api.fill(Array.from({ length: 11 }, () => ({ label: 'الاسم', value: 'فتحي', source: 'user' })));
+check(r.ok === false && r.code === 'toomany' && calls.length === 0, 'خطة أكبر من ١٠ بتترفض من غير أي كتابة');
+check(/١٠/.test(r.message), 'والرسالة بتقول الحد ١٠');
+
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
