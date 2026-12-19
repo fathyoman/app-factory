@@ -3860,9 +3860,12 @@ window.__onAsrDone=function(ok,note){
 };
 // The dictation model has a row in settings: its size on the button's face, and the same button
 // from the mic. A fresh install reaches the download from either place.
+function nvAsrBridge(){return !!(window.NovaVoice&&NovaVoice.asrStatus);}
 function nvAsrRow(){
   var n=document.getElementById('asrNote'),b=document.getElementById('asrBtn');
   if(!n||!b){return;}
+  /* من غير الجسر مفيش تنزيل هيبدأ، فالصف يقول كده بدل ما يعرض زرار ٦٨ ميجا بيفشل. */
+  if(!nvAsrBridge()){n.textContent='موديل التفريغ مش موجود في النسخة دي. التطبيق محتاج تحديث.';b.style.display='none';return;}
   var st=nvAsrSt();
   if(st.ready){n.textContent='\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u062c\u0627\u0647\u0632 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u0645\u064a\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a.';b.style.display='none';return;}
   if(st.state==='DOWNLOADING'){n.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a \u0645\u0646 '+nvMb(st.total||71830395)+' \u0645\u064a\u062c\u0627\u2026';b.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a';b.style.display='inline-block';b.disabled=true;return;}
