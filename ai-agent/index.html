@@ -2080,6 +2080,8 @@ function showOlder(){
     while(tmp.firstChild){chat.insertBefore(tmp.firstChild,at);}
     HIST_FROM=from;
     olderNote();
+    /* زرار «اعيد» بتاع آخر رسالة بس؛ الرسايل القديمة اللي لسه دخلت مش آخر رد. */
+    try{refreshActs();}catch(e){}
     /* نفس اللي كان بيقراه يفضل في مكانه، والجديد فوقه. */
     chat.scrollTop=scrollKeep(wasHeight,chat.scrollHeight,wasTop);
   }finally{olderBusy=false;}

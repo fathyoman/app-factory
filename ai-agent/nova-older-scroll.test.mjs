@@ -41,3 +41,11 @@ test('the older load corrects the scroll after it inserts', () => {
   const fix = b.indexOf('chat.scrollTop=scrollKeep(');
   assert.ok(insert >= 0 && fix > insert, 'the scroll is set before the messages are in');
 });
+
+test('only the newest reply keeps its regenerate button after older messages load', () => {
+  const b = fn('showOlder');
+  const refresh = b.indexOf('refreshActs()');
+  const insert = b.indexOf('chat.insertBefore(tmp.firstChild,at)');
+  assert.ok(refresh >= 0, 'the older messages keep their own regenerate buttons');
+  assert.ok(refresh > insert, 'the buttons are refreshed before the messages are in');
+});
