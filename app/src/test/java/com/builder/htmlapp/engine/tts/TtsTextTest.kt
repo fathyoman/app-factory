@@ -60,7 +60,7 @@ class TtsTextTest {
             assertTrue("piece longer than the limit: " + p.length + " — " + p, p.length <= 120)
         }
         assertTrue("the first piece must start where the text starts", pieces.first().startsWith("النهارده الصبح"))
-        assertTrue("the last piece must reach the end", paragraph.trim().endsWith(pieces.last().trimEnd('.', ' ')))
+        assertTrue("the last piece must reach the end", paragraph.trim().trimEnd('.', ' ').endsWith(pieces.last().trimEnd('.', ' ')))
     }
 
     @Test
