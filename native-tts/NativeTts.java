@@ -67,6 +67,9 @@ public class NativeTts {
     private volatile String err = "";
     private volatile boolean loading = false;
     private volatile boolean ready = false;
+    /* What the last self-test actually produced, so a report can state it instead of asserting it. */
+    private volatile float selftestPeak = 0f;
+    private volatile long selftestMs = 0L;
     private volatile boolean speaking = false;
     private volatile long initMs = -1;
     private volatile long lastSynthMs = -1;
@@ -282,6 +285,7 @@ public class NativeTts {
             + ",\"downloading\":" + downloading
             + ",\"dlDone\":" + dlDone + ",\"dlTotal\":" + dlTotal
             + ",\"loading\":" + loading + ",\"ready\":" + ready
+            + ",\"selftestPeak\":" + selftestPeak + ",\"selftestMs\":" + selftestMs
             + ",\"speaking\":" + speaking
             + ",\"initMs\":" + initMs + ",\"synthMs\":" + lastSynthMs + ",\"audioMs\":" + lastAudioMs
             + ",\"threads\":" + threads + ",\"cores\":" + Runtime.getRuntime().availableProcessors()
@@ -443,8 +447,19 @@ public class NativeTts {
             OfflineTtsConfig cfg = OfflineTtsConfig.builder().setModel(m).build();
             tts = new OfflineTts(cfg);
             try {
+                /* "Ready" means the engine produced audible audio, not that the files are present.
+                   Length alone is not enough: a second of zeros is silence that passes any length
+                   check. The peak is what tells them apart. */
                 GeneratedAudio ga = gen("\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627", 1.0f);
                 if (ga == null || ga.getSamples() == null || ga.getSamples().length == 0) { throw new Exception("engine made no audio (front end missing)"); }
+                float[] sm = ga.getSamples();
+                int sr = ga.getSampleRate() > 0 ? ga.getSampleRate() : 22050;
+                if (sm.length < sr / 5) { throw new Exception("selftest audio too short: " + sm.length + " samples at " + sr); }
+                float peak = 0f;
+                for (int si = 0; si < sm.length; si++) { float v = sm[si] < 0 ? -sm[si] : sm[si]; if (v > peak) { peak = v; } }
+                if (peak < 0.001f) { throw new Exception("selftest audio is silent (peak " + peak + ")"); }
+                selftestPeak = peak;
+                selftestMs = Math.round(sm.length * 1000.0 / sr);
             } catch (Throwable te) {
                 try { tts.release(); } catch (Throwable t2) { }
                 tts = null;
