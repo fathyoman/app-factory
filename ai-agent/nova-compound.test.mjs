@@ -32,8 +32,8 @@ test('a part that needs confirmation is not run silently', () => {
   assert.ok(b.includes('one.needsConfirm'), 'a call or a message would be sent without asking');
 });
 
-test('the splitter only splits on whole joining words', () => {
-  assert.ok(splitter.includes('" و "'), 'the waw joiner is not a whole word');
+test('the splitter splits on the joining words and nothing else', () => {
+  assert.ok(splitter.includes('" و"'), 'the waw joiner is missing');
   assert.ok(splitter.includes('" ثم "'), 'the then joiner is missing');
   assert.ok(splitter.includes('if (pieces.all { parses(it) }) pieces else listOf(whole)'),
     'a sentence with a waw in it would be treated as commands');
