@@ -33,6 +33,7 @@ public final class SpeechChainScenarios {
         timeoutMidway();
         staleCallbacksIgnored();
         staleChunkIndexIgnored();
+        prefetchWhilePlaying();
         emptyText();
         fallbackFails();
         stopOncePerRequest();
@@ -59,12 +60,13 @@ public final class SpeechChainScenarios {
         Fake h = new Fake();
         SpeechChain c = new SpeechChain(h); h.chain = c;
         int id = c.start("x", parts("a", "b", "c", "d", "e"));
+        eq(h.downloads.size(), 2, "five chunks: the next chunk is fetched before the first one plays");
         for (int i = 0; i < 5; i++) {
-            eq(h.downloads.size(), i + 1, "five chunks: chunk " + i + " downloaded in order");
             eq(h.downloads.get(i).index, i, "five chunks: download index " + i);
             h.ready(id, i, mp3());
             eq(h.plays.size(), i + 1, "five chunks: play " + i);
             h.played(id, i);
+            eq(h.downloads.size(), Math.min(i + 2, 5), "five chunks: exactly one chunk is fetched ahead after " + i);
         }
         eq(h.finished.size(), 1, "five chunks: one finish");
         eq(h.finished.get(0).ok, true, "five chunks: finished ok");
@@ -93,7 +95,7 @@ public final class SpeechChainScenarios {
         eq(h.finished.get(0).ok, false, "cancel: ended as not ok");
         eq(h.finished.get(0).why, "cancelled", "cancel: says it was cancelled");
         h.played(id, 0);
-        eq(h.downloads.size(), 1, "cancel: no further chunk is downloaded after a late callback");
+        eq(h.downloads.size(), 2, "cancel: a late callback starts no further download");
         eq(h.finished.size(), 1, "cancel: still one finish");
     }
 
@@ -180,10 +182,35 @@ public final class SpeechChainScenarios {
         h.ready(id, 1, mp3());
         eq(h.plays.size(), 1, "concurrency: a second chunk cannot start while one is playing");
         h.played(id, 0);
+        eq(h.plays.size(), 2, "concurrency: the chunk that was already fetched plays next, with no wait");
         h.ready(id, 2, mp3());
-        eq(h.plays.size(), 1, "concurrency: a chunk out of order is refused");
+        eq(h.plays.size(), 2, "concurrency: a chunk out of order is refused while another plays");
+        h.played(id, 1);
+        eq(h.plays.size(), 3, "concurrency: the held chunk plays when its turn comes");
+    }
+
+    /* The silence between two sentences used to be the time it took to download the next one. */
+    static void prefetchWhilePlaying() {
+        Fake h = new Fake();
+        SpeechChain c = new SpeechChain(h); h.chain = c;
+        int id = c.start("x", parts("a", "b", "c"));
+        eq(h.downloads.size(), 2, "prefetch: the second chunk is fetched before the first is heard");
+        eq(h.downloads.get(1).index, 1, "prefetch: it is the one after the playing chunk");
+        h.ready(id, 0, mp3());
+        eq(h.plays.size(), 1, "prefetch: the first chunk plays at once");
         h.ready(id, 1, mp3());
-        eq(h.plays.size(), 2, "concurrency: the right chunk plays next");
+        eq(h.plays.size(), 1, "prefetch: a held chunk never interrupts the one playing");
+        h.played(id, 0);
+        eq(h.plays.size(), 2, "prefetch: the held chunk plays without a download wait");
+        eq(h.plays.get(1).index, 1, "prefetch: it is the next chunk");
+        eq(h.downloads.size(), 3, "prefetch: the chunk after it is fetched while it plays");
+        eq(h.downloads.get(2).index, 2, "prefetch: that is chunk two");
+        h.ready(id, 2, mp3());
+        h.played(id, 1);
+        h.played(id, 2);
+        eq(h.finished.size(), 1, "prefetch: the reply still ends once");
+        eq(h.finished.get(0).ok, true, "prefetch: and ends ok");
+        eq(h.plays.size(), 3, "prefetch: every chunk was played exactly once");
     }
 
     static void emptyText() {

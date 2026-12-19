@@ -1,8 +1,10 @@
 package com.builder.htmlapp.speech;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -34,6 +36,10 @@ public final class SpeechChain {
     private int active = 0;
     private List<String> chunks = new ArrayList<String>();
     private int next = 0;
+    /* Audio that arrived while the chunk before it was still playing, and the chunks already asked
+       for, so a chunk is fetched once and never twice. */
+    private final Map<Integer, byte[]> ready = new HashMap<Integer, byte[]>();
+    private final Set<Integer> requested = new HashSet<Integer>();
     private boolean playing = false;
     private int playingIndex = -1;
     private final Set<Integer> finishedIds = new HashSet<Integer>();
@@ -59,21 +65,33 @@ public final class SpeechChain {
         next = 0;
         playing = false;
         playingIndex = -1;
+        ready.clear();
+        requested.clear();
         host.chainLog("request_started", id, -1, "chunks=" + chunks.size() + " chars=" + (text == null ? 0 : text.length()));
         if (chunks.isEmpty()) { finish(id, false, "empty text"); return id; }
-        host.chainDownload(id, 0, chunks.get(0));
+        /* The first chunk plays, the second is fetched while it does: the silence between two
+           sentences used to be the time it took to download the next one. */
+        request(id, 0);
+        request(id, 1);
         return id;
     }
 
     /** The adapter has decodable audio for a chunk. */
     public synchronized void chunkReady(int requestId, int chunkIndex, byte[] audio) {
         if (!current(requestId, "chunk_ready", chunkIndex)) { return; }
-        if (chunkIndex != next) { host.chainLog("stale_chunk_index", requestId, chunkIndex, "want=" + next); return; }
-        if (playing) { host.chainLog("stale_chunk_busy", requestId, chunkIndex, "playing=" + playingIndex); return; }
         if (audio == null || audio.length == 0) { failChunk(requestId, chunkIndex, "empty audio"); return; }
-        playing = true;
-        playingIndex = chunkIndex;
-        host.chainPlay(requestId, chunkIndex, audio);
+        if (chunkIndex == next) {
+            if (playing) { host.chainLog("stale_chunk_busy", requestId, chunkIndex, "playing=" + playingIndex); return; }
+            startPlay(requestId, chunkIndex, audio);
+            return;
+        }
+        /* The one after the chunk being heard: hold it until the speaker is free. */
+        if (playing && chunkIndex == playingIndex + 1) {
+            ready.put(chunkIndex, audio);
+            host.chainLog("chunk_prefetched", requestId, chunkIndex, "bytes=" + audio.length);
+            return;
+        }
+        host.chainLog("stale_chunk_index", requestId, chunkIndex, "want=" + next);
     }
 
     /** The adapter could not get or decode this chunk. */
@@ -93,7 +111,25 @@ public final class SpeechChain {
         playingIndex = -1;
         if (chunkIndex + 1 >= chunks.size()) { finish(requestId, true, "done"); return; }
         next = chunkIndex + 1;
-        host.chainDownload(requestId, next, chunks.get(next));
+        byte[] held = ready.remove(next);
+        if (held != null) { startPlay(requestId, next, held); return; }
+        request(requestId, next);
+    }
+
+    /* Play one chunk and start fetching the one after it, so the fetch happens under the voice. */
+    private void startPlay(int requestId, int chunkIndex, byte[] audio) {
+        ready.remove(chunkIndex);
+        playing = true;
+        playingIndex = chunkIndex;
+        host.chainPlay(requestId, chunkIndex, audio);
+        request(requestId, chunkIndex + 1);
+    }
+
+    private void request(int requestId, int chunkIndex) {
+        if (chunkIndex < 0 || chunkIndex >= chunks.size()) { return; }
+        if (requested.contains(chunkIndex)) { return; }
+        requested.add(chunkIndex);
+        host.chainDownload(requestId, chunkIndex, chunks.get(chunkIndex));
     }
 
     /** The player reported an error for this chunk. */
@@ -136,6 +172,9 @@ public final class SpeechChain {
     private void failChunk(int requestId, int chunkIndex, String why) {
         playing = false;
         playingIndex = -1;
+        /* The fallback owns the rest of the reply now; nothing held is played after it. */
+        ready.clear();
+        requested.clear();
         /* Only what was not heard: from this chunk to the end, never the whole reply again. */
         StringBuilder rest = new StringBuilder();
         for (int i = chunkIndex; i < chunks.size(); i++) {
@@ -163,6 +202,8 @@ public final class SpeechChain {
         finishedIds.add(requestId);
         playing = false;
         playingIndex = -1;
+        ready.clear();
+        requested.clear();
         host.chainLog("request_finished", requestId, -1, (ok ? "ok:" : "failed:") + why);
         host.chainFinished(requestId, ok, why);
     }

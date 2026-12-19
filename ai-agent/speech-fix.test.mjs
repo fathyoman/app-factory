@@ -90,7 +90,9 @@ const lacks = (src, s, m) => eq(src.indexOf(s) < 0, true, m);
   has(SC, 'for (int i = chunkIndex; i < chunks.size(); i++)', 'a mid-reply failure speaks from that chunk to the end only');
   lacks(SC, 'speakInternal(text)', 'the chain never re-reads the whole reply');
   has(SC, 'if (playing) { host.chainLog("stale_chunk_busy"', 'two chunks can never play at once');
-  has(SC, 'if (chunkIndex != next)', 'a chunk out of order is refused');
+  /* The chain now plays the chunk equal to next and holds the one after the playing chunk; anything
+     else is logged and refused. The behaviour itself is proven in SpeechChainScenarios. */
+  has(SC, 'host.chainLog("stale_chunk_index"', 'a chunk out of order is refused');
 }
 
 /* ---------- 5) download: closed streams, real MP3, logged, no temp file ---------- */
