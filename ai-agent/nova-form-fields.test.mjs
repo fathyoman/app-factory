@@ -53,13 +53,18 @@ check(/allowedNow\(root\)/.test(typeBody), 'الكتابة لسه بتمشي ع�
 /* ---- خطوة الكتابة: formType ---- */
 const ftIdx = main.indexOf('public String formType(');
 check(ftIdx > 0, 'جسر formType موجود');
-const ft = main.slice(ftIdx, ftIdx + 1500);
+const ft = main.slice(ftIdx, ftIdx + 2400);
 check(/isTrustedCaller\(\)/.test(ft), 'formType بيرفض المتصل غير الموثوق');
 check(/NovaCatalog\.TYPE_INTO_FIELD/.test(ft), 'formType بيعدي على فعل معرّف في الكتالوج');
 check(/NovaGate\.invoke\(/.test(ft), 'formType بيعدي على بوابة الموافقة');
 check(ft.indexOf('NovaGate.invoke(') < ft.indexOf('typeIntoField('), 'الكتابة بتحصل بعد البوابة بس');
 check(/NovaOutcome\.Ran/.test(ft), 'الرفض من البوابة بيرجع سبب، مش كتابة');
 check(/secret/.test(ft) && /اكتبها إنت/.test(ft), 'خانة السر ليها رسالة «اكتبها إنت»');
+/* الموافقة لازم توري النص اللي هيتكتب، مش معرّف الخانة بس. */
+check(/substring\(0, 40\)/.test(ft), 'المعاينة أول ٤٠ حرف');
+check(/\+ "…"/.test(ft), 'ولو فيه باقي بيتحط «…»');
+check(/"يكتب", preview/.test(ft), 'المعاينة بتتبعت كوسيط في حوار الموافقة');
+check(ft.indexOf('preview') < ft.indexOf('NovaGate.invoke('), 'المعاينة بتتحسب قبل الحوار');
 
 const catalog = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt'), 'utf8');
 check(/const val TYPE_INTO_FIELD = "type_into_field"/.test(catalog), 'الفعل مسجّل في الكتالوج');

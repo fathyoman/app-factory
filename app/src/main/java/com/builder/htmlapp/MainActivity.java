@@ -562,9 +562,13 @@ public class MainActivity extends Activity {
             @JavascriptInterface public String formType(final String fieldId, final String value) {
                 if (!isTrustedCaller()) { return "{\"ok\":false,\"code\":\"untrusted\",\"why\":\"المتصل مش موثوق\"}"; }
                 final String[] out = new String[] { "" };
+                /* المستخدم لازم يشوف اللي هيتكتب قبل ما يوافق: أول ٤٠ حرف، وبعدها «…» لو فيه باقي.
+                   القيم السرية مش بتوصل هنا أصلاً لأن الخطة بتشيلها قبل الجسر. */
+                String preview = value == null ? "" : value.trim();
+                if (preview.length() > 40) { preview = preview.substring(0, 40) + "…"; }
                 com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke(
                     com.builder.htmlapp.engine.NovaCatalog.TYPE_INTO_FIELD,
-                    com.builder.htmlapp.engine.NovaGate.args("field", fieldId == null ? "" : fieldId),
+                    com.builder.htmlapp.engine.NovaGate.args("field", fieldId == null ? "" : fieldId, "يكتب", preview),
                     new com.builder.htmlapp.engine.Commit() {
                         public boolean run() {
                             NovaAccessibilityService svc = NovaAccessibilityService.instance;
