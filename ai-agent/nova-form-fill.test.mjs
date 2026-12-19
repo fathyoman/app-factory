@@ -98,6 +98,23 @@ const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fi
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
+/* ---- الشاشة اختفت بعد آخر خانة: بتقول للمستخدم ---- */
+let readsGone = 0;
+api = build({
+  formFields: () => { readsGone++; return readsGone <= 1 ? JSON.stringify(fields) : '[]'; },
+  formType: () => JSON.stringify({ ok: true })
+});
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r.ok === true && r.screenGone === true, 'الشاشة اللي اختفت بعد الكتابة بتتسجّل');
+check(/اتغيّرت/.test(api.text(r)), 'والملخص بيقول إن الشاشة اتغيّرت بعد آخر خانة');
+
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: () => JSON.stringify({ ok: true })
+});
+r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(r.ok === true && r.screenGone === false && !/اتغيّرت/.test(api.text(r)), 'ولو الفورم لسه ظاهر مفيش كلام زيادة');
+
 /* ---- خانة مكرّرة في الخطة: بتتكتب مرة واحدة ---- */
 calls = [];
 api = build({

@@ -4003,7 +4003,12 @@ function nvFillForm(wants){
      وإلا يفتكر إن كله خلص. */
   function pend(i){return list.slice(i).map(function(w){return String((w&&w.label)||'');}).filter(Boolean);}
   function step(i){
-    if(i>=list.length){return Promise.resolve({ok:true,steps:out,dups:dups,message:''});}
+    if(i>=list.length){
+      /* بعد آخر خانة: لو مفيش أي حقول باينة، الشاشة غالبًا اتغيّرت (التطبيق كمّل لوحده أو رجع
+         لورا). ده مش خطأ، بس المستخدم لازم يعرف إن اللي شافه بعد كده مش نفس الفورم. */
+      var after=nvFormFieldsRead();
+      return Promise.resolve({ok:true,steps:out,dups:dups,screenGone:after!==null&&after.length===0,message:''});
+    }
     var fields=nvFormFieldsRead();
     if(fields===null||!fields.length){
       return Promise.resolve({ok:false,code:'nofields',steps:out,pending:pend(i),message:i===0
@@ -4035,6 +4040,7 @@ function nvFillFormText(res){
     else if(s.code==='secret'){lines.push('«'+s.label+'» سبتها ليك — اكتبها إنت');}
     else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
   });
+  if(res.ok&&res.screenGone){lines.push('بعد آخر خانة الشاشة اتغيّرت ومبقتش شايف الفورم — يمكن التطبيق كمّل لوحده. راجع اللي ظاهر.');}
   if(res.ok){lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');}
   if(res.dups&&res.dups.length){lines.push('«'+res.dups[0]+'» كانت مكرّرة في الطلب — كتبتها مرة واحدة.');}
   else if(res.code==='ask'){lines.push('محتاج موافقتك على الكتابة، وبعدها هكمّل.');}
