@@ -3626,7 +3626,14 @@ async function agStart(){
   agNote('...');
   agNote(await runPhoneTask({goal:goal}));
 }
-function agStop(){try{if(window.Android&&Android.agentStop){Android.agentStop();agNote('وقفت.');}}catch(e){}}
+/* «وقف» لازم يفتح القفل كمان: لو الطبقة الأصلية ماردّتش __onAgentDone (العملية اتقفلت أو رميت
+   استثناء)، AG.on كان بيفضل مفتوح للأبد وكل مهمة جديدة ترد «فيه مهمة شغالة دلوقتي» ومفيش مخرج. */
+function agStop(){
+  try{if(window.Android&&Android.agentStop){Android.agentStop();}}catch(e){}
+  AG.on=false;
+  try{DG.add('agent','stop');}catch(e){}
+  agNote('وقفت.');
+}
 async function runPhoneTask(a){
   var goal=String((a&&(a.goal||a.task))||'').trim();
   if(!goal){return 'اكتب المهمة اللي عايزها على الموبايل.';}
