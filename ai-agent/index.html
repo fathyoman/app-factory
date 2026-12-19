@@ -4700,6 +4700,20 @@ function speakReply(text){
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
   speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
+  /* الصوت المصري (KemeTone): محرك تاني بيتحمّل عند الطلب، واللي بعده (الأردني) بيفضل fallback. */
+  if(window.NativeKemetone&&kemetoneOn()){
+    try{
+      if(NativeKemetone.isReady()){
+        window.__eng='صوت مصري (KemeTone)';
+        engHold();
+        clearTimeout(speakWatch);
+        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},30000+String(text||'').length*150);
+        NativeKemetone.speak(String(text||''));
+        try{DG.add('tts','kemetone '+String(text||'').length+' حرف');}catch(e){}
+        return;
+      }
+    }catch(e){addStep('الصوت المصري فشل: '+((e&&e.message)||e));}
+  }
   if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
     /* The native path reports its own end through __onSpeakDone after the buffer drains, so the
        watchdog is cleared here and sized to the text, not left at a fixed 15 s. */
@@ -4717,6 +4731,14 @@ function speakReply(text){
   if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}
 }
 renderNatural();
+/* نهاية صوت KemeTone: الطبقة الأصلية بتنادي هنا بعد آخر عيّنة، فبنفك القفل ونرجع نسمع. */
+window.__onKemetoneDone=function(){
+  try{clearTimeout(speakWatch);}catch(e){}
+  try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}
+  if(liveOn&&liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}
+};
+/* مفتاح الصوت المصري: مقفول لحد ما المستخدم ينزّل النموذج من الإعدادات. */
+function kemetoneOn(){try{return localStorage.getItem('aiKemetone')==='1';}catch(e){return false;}}
 var GVOICES=[['Achernar','ناعمة - بنت'],['Sulafat','دافية - بنت'],['Vindemiatrix','لطيفة - بنت'],['Aoede','منعشة - بنت'],['Leda','شابة - بنت'],['Despina','سلسة - بنت'],['Kore','ثابتة - بنت'],['Puck','مرحة - ولد'],['Charon','هادي ومعلوماتي - ولد'],['Achird','ودود - ولد'],['Orus','حازم - ولد'],['Iapetus','واضح - ولد'],['Algieba','ناعم - ولد']];
 (function(){
   var gv=document.getElementById('geminiVoice');
