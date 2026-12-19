@@ -3927,6 +3927,12 @@ function nvFormPlan(fields,wants){
   var list=fields||[],req=wants||[];
   for(var i=0;i<req.length;i++){
     var w=req[i]||{};
+    /* اسم الخانة جاي كأوبجكت (نفس مشكلة القيمة): String() بتعمله «[object Object]» والمطابقة
+       تفشل برسالة «مش لاقي الخانة» اللي مالهاش معنى للمستخدم. */
+    if(w.label!=null&&typeof w.label==='object'){
+      out.push({ok:false,code:'badlabel',message:'اسم الخانة جاي بشكل مش نص، ومش هخمّن خانة.'});
+      break;
+    }
     var label=String(w.label||'').trim();
     /* قيمة جاية كأوبجكت (الموديل بعت {text:"..."} بدل نص) كانت بتتحول لـ«[object Object]» وتتكتب
        في الخانة. بنرفضها بدل ما نكتب حاجة مش من كلام المستخدم. */

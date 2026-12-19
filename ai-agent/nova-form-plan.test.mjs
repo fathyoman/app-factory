@@ -116,6 +116,9 @@ r = api.plan([{ label: 'الاسم', id: 'a' }], [{ label: 'الاسم', value: 
 check(r[0].ok === false && r[0].code === 'badvalue', 'قيمة أوبجكت → badvalue: ' + JSON.stringify(r[0]));
 check(!/object Object/.test(JSON.stringify(r)), 'ومفيش [object Object] في أي مكان');
 
+r = api.plan([{ label: 'الاسم', id: 'a' }], [{ label: { t: 'الاسم' }, value: 'فتحي', source: 'user' }]);
+check(r[0].ok === false && r[0].code === 'badlabel', 'اسم خانة أوبجكت → badlabel: ' + JSON.stringify(r[0]));
+
 /* ---- التطبيع العربي ---- */
 check(api.secret('كلمة السّر', '') === true, 'التشكيل مش بيمنع التعرف على خانة السر');
 
