@@ -554,6 +554,36 @@ public class MainActivity extends Activity {
                 }
             }
 
+            /**
+             * كتابة في خانة جوه تطبيق تاني. كل نداء فعل لوحده: بوابة الموافقة بتسأل كل مرة
+             * (تصنيف أوامر)، والكتابة بتحصل بعد الموافقة بس. الخدمة بترفض خانة مش في الشجرة
+             * الحالية أو خانة سر، والنتيجة بترجع بالسوري للصفحة.
+             */
+            @JavascriptInterface public String formType(final String fieldId, final String value) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"code\":\"untrusted\",\"why\":\"المتصل مش موثوق\"}"; }
+                final String[] out = new String[] { "" };
+                com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke(
+                    com.builder.htmlapp.engine.NovaCatalog.TYPE_INTO_FIELD,
+                    com.builder.htmlapp.engine.NovaGate.args("field", fieldId == null ? "" : fieldId),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() {
+                            NovaAccessibilityService svc = NovaAccessibilityService.instance;
+                            out[0] = svc == null ? "notfound" : svc.typeIntoField(fieldId, value);
+                            return true;
+                        }
+                    });
+                if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    return "{\"ok\":false,\"code\":\"ask\",\"why\":\"محتاج موافقتك على الكتابة\"}";
+                }
+                String code = out[0] == null || out[0].isEmpty() ? "failed" : out[0];
+                String why = "ok".equals(code) ? ""
+                        : "secret".equals(code) ? "الخانة دي اكتبها إنت"
+                        : "notfound".equals(code) ? "مش لاقي الخانة في الشاشة الحالية"
+                        : "policy".equals(code) ? "الشاشة دي محمية"
+                        : "الكتابة فشلت";
+                return "{\"ok\":" + "ok".equals(code) + ",\"code\":\"" + code + "\",\"why\":\"" + why + "\"}";
+            }
+
             /** Can this app read a path directly, or does it need the picker? Answered, not guessed. */
             @JavascriptInterface public String filesAccess() {
                 if (!isTrustedCaller()) { return "{\"can\":false,\"why\":\"المتصل مش موثوق\"}"; }

@@ -437,6 +437,48 @@ public class NovaAccessibilityService extends AccessibilityService {
     }
 
     /**
+     * الكتابة في خانة محددة بالمعرّف. الخانة لازم تكون موجودة **في الشجرة الحالية** وبنفس بوابة
+     * الخصوصية اللي بتقرا منها formFieldsJson: يعني الصفحة ما تقدرش تكتب في خانة هي مش شايفاها،
+     * ولا في خانة مش ظاهرة، ولا في خانة سر (الباسورد بيترفض هنا كمان، مش بس في الخطة).
+     * النتيجة: ok / notfound / secret / policy / failed.
+     */
+    public String typeIntoField(String viewId, String value) {
+        if (viewId == null || viewId.trim().isEmpty()) return "notfound";
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return "notfound";
+        CharSequence p = root.getPackageName();
+        String pkg = p == null ? "" : p.toString();
+        if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
+            return "policy";
+        }
+        AccessibilityNodeInfo hit = findEditableById(root, viewId.trim(), 0);
+        if (hit == null) return "notfound";
+        if (hit.isPassword()) return "secret";
+        if (!awaitSettle(Settle.MAX_WAIT_MS)) {
+            Log.i(TAG, "typeIntoField: the screen did not go quiet, typing anyway");
+        }
+        Bundle a = new Bundle();
+        a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value == null ? "" : value);
+        return hit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a) ? "ok" : "failed";
+    }
+
+    private AccessibilityNodeInfo findEditableById(AccessibilityNodeInfo node, String viewId, int depth) {
+        if (node == null || depth > 40) return null;
+        try {
+            String id = node.getViewIdResourceName();
+            if (id != null && id.equals(viewId) && node.isEditable() && node.isVisibleToUser()) {
+                return node;
+            }
+        } catch (Throwable ignored) {
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findEditableById(node.getChild(i), viewId, depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /**
      * حقول الشاشة القابلة للكتابة: اسم الخانة وتلميحها وهل هي خانة سر. قراءة بس.
      *
      * مفيش قيمة بتتقرا هنا: الحقل المليان نصّه هو القيمة، فبنقرا التلميح أو الوصف أو اسم المعرّف

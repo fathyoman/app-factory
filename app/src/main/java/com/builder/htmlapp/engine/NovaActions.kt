@@ -329,6 +329,8 @@ object NovaCatalog {
     const val DEVICE_COMMAND = "device_command"
     const val OPEN_APP = "open_app"
     const val WEB_FETCH = "web_fetch"
+    /** الكتابة في خانة جوه تطبيق تاني: كل كتابة فعل لوحده، وبتسأل المستخدم كل مرة. */
+    const val TYPE_INTO_FIELD = "type_into_field"
 
     val all: List<NovaAction> = listOf(
         NovaAction(SHARE, GateCategory.SEND, GateEffect.EXECUTE, "مشاركة نص من الصفحة") { "share" },
@@ -340,7 +342,9 @@ object NovaCatalog {
         NovaAction(DOWNLOAD_MODEL, GateCategory.FILES, GateEffect.WRITE, "تنزيل موديل") { it["model"].orEmpty() },
         NovaAction(DEVICE_COMMAND, GateCategory.COMMANDS, GateEffect.EXECUTE, "أمر على الجهاز") { it["tool"].orEmpty() },
         NovaAction(OPEN_APP, GateCategory.APPS, GateEffect.EXECUTE, "فتح تطبيق") { it["pkg"].orEmpty() },
-        NovaAction(WEB_FETCH, GateCategory.WEB, GateEffect.READ, "قراءة صفحة ويب") { it["host"].orEmpty() }
+        NovaAction(WEB_FETCH, GateCategory.WEB, GateEffect.READ, "قراءة صفحة ويب") { it["host"].orEmpty() },
+        /* تصنيف «أوامر» معناه سؤال كل مرة (نفس افتراضي أوامر الشل)، فمفيش قاعدة دايمة بتخليها تعدي. */
+        NovaAction(TYPE_INTO_FIELD, GateCategory.COMMANDS, GateEffect.WRITE, "كتابة في خانة جوه تطبيق تاني") { it["field"].orEmpty() }
     )
 }
 

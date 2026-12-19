@@ -50,5 +50,39 @@ check(/isPassword\(\)/.test(typeBody), 'الكتابة لسه بترفض خان�
 check(/ACTION_SET_TEXT/.test(typeBody), 'الكتابة لسه بـACTION_SET_TEXT');
 check(/allowedNow\(root\)/.test(typeBody), 'الكتابة لسه بتمشي على بوابة السياسة');
 
+/* ---- خطوة الكتابة: formType ---- */
+const ftIdx = main.indexOf('public String formType(');
+check(ftIdx > 0, 'جسر formType موجود');
+const ft = main.slice(ftIdx, ftIdx + 1500);
+check(/isTrustedCaller\(\)/.test(ft), 'formType بيرفض المتصل غير الموثوق');
+check(/NovaCatalog\.TYPE_INTO_FIELD/.test(ft), 'formType بيعدي على فعل معرّف في الكتالوج');
+check(/NovaGate\.invoke\(/.test(ft), 'formType بيعدي على بوابة الموافقة');
+check(ft.indexOf('NovaGate.invoke(') < ft.indexOf('typeIntoField('), 'الكتابة بتحصل بعد البوابة بس');
+check(/NovaOutcome\.Ran/.test(ft), 'الرفض من البوابة بيرجع سبب، مش كتابة');
+check(/secret/.test(ft) && /اكتبها إنت/.test(ft), 'خانة السر ليها رسالة «اكتبها إنت»');
+
+const catalog = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt'), 'utf8');
+check(/const val TYPE_INTO_FIELD = "type_into_field"/.test(catalog), 'الفعل مسجّل في الكتالوج');
+const row = catalog.slice(catalog.indexOf('NovaAction(TYPE_INTO_FIELD'), catalog.indexOf('NovaAction(TYPE_INTO_FIELD') + 160);
+check(/GateCategory\.COMMANDS/.test(row), 'تصنيفه «أوامر» — يعني سؤال كل مرة');
+check(/GateEffect\.WRITE/.test(row), 'أثره كتابة');
+
+/* ---- الخدمة: الكتابة في خانة من الشجرة الحالية بس ---- */
+const tiIdx = svc.indexOf('public String typeIntoField(');
+check(tiIdx > 0, 'typeIntoField موجودة');
+const ti = svc.slice(tiIdx, svc.indexOf('private AccessibilityNodeInfo findEditableById'));
+check(/getRootInActiveWindow\(\)/.test(ti), 'بتقرا الشجرة الحالية');
+check(/CapturePolicy/.test(ti), 'بتمشي على بوابة الخصوصية');
+check(/findEditableById\(root, viewId/.test(ti), 'بتدوّر على المعرّف جوه الشجرة الحالية');
+check(/if \(hit == null\) return "notfound"/.test(ti), 'معرّف مش في الشجرة → notfound');
+check(/hit\.isPassword\(\)\) return "secret"/.test(ti), 'خانة سر → مرفوضة في الخدمة كمان');
+check(/ACTION_SET_TEXT/.test(ti), 'الكتابة بـACTION_SET_TEXT');
+check(ti.indexOf('isPassword') < ti.indexOf('ACTION_SET_TEXT'), 'رفض السر قبل أي كتابة');
+
+const findStart = svc.indexOf('private AccessibilityNodeInfo findEditableById');
+const find = svc.slice(findStart, svc.indexOf('public String formFieldsJson'));
+check(/id\.equals\(viewId\)/.test(find) && /isEditable\(\)/.test(find) && /isVisibleToUser\(\)/.test(find),
+  'المطابقة على المعرّف + قابلة للكتابة + ظاهرة');
+
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
