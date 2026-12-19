@@ -34,3 +34,11 @@ test('the wrapper is applied once and the search is not stored', () => {
   assert.ok(page.includes('window.openSettings.__nvSearch=1'), 'the wrapper can be applied twice');
   assert.ok(!/localStorage\.setItem\('nvSearch/.test(page), 'the search text is being persisted');
 });
+
+test('the box never hides itself, so the text can always be cleared', () => {
+  assert.ok(page.includes("if(el.id==='nvSearchCard'){el.style.display='';continue;}"), 'the search card can be filtered away');
+});
+
+test('reopening settings clears an old search instead of hiding sections silently', () => {
+  assert.ok(page.includes("if(old.value){old.value='';filter('');}"), 'an old filter survives a reopen');
+});

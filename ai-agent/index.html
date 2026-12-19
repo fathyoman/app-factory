@@ -6672,6 +6672,8 @@ window.vvTest=vvTest;
     var kids=boxes(),lastSech=null,hits=0;
     for(var i=0;i<kids.length;i++){
       var el=kids[i];
+      /* الخانة نفسها ما تتخفيش أبدًا: لو اتخفت، مش هتقدر تمسح اللي كتبته. */
+      if(el.id==='nvSearchCard'){el.style.display='';continue;}
       if(el.classList.contains('sech')){lastSech=el;el.style.display=q?'none':'';continue;}
       if(!q){el.style.display='';continue;}
       var hit=String(el.textContent||'').indexOf(q)>=0;
@@ -6682,7 +6684,12 @@ window.vvTest=vvTest;
   }
   function row(){
     var b=body();if(!b){return;}
-    if(document.getElementById('nvSearchBox')){return;}
+    if(document.getElementById('nvSearchBox')){
+      /* الشاشة بتفضل مفتوحة في الذاكرة، فبحث قديم كان بيفضل شغال ويخفي أقسام من غير ما حد يطلب. */
+      var old=document.getElementById('nvSearchBox');
+      if(old.value){old.value='';filter('');}
+      return;
+    }
     var card=document.createElement('div');card.className='card';card.id='nvSearchCard';
     var f=document.createElement('div');f.className='fld';
     var l=document.createElement('label');l.textContent='دوّر في الإعدادات';f.appendChild(l);
