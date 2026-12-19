@@ -4116,7 +4116,11 @@ function nvFillFormText(res){
     else{lines.push(s.why||('مش قدرت أكتب في «'+(s.label||'')+'»'));}
   });
   if(res.ok&&res.screenGone){lines.push('بعد آخر خانة الشاشة اتغيّرت ومبقتش شايف الفورم — يمكن التطبيق كمّل لوحده. راجع اللي ظاهر.');}
-  if(res.ok){lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');}
+  if(res.ok){
+    var wroteN=0;(res.steps||[]).forEach(function(s){if(s.ok){wroteN++;}});
+    if(wroteN){lines.push('اتكتب في '+wroteN+' خانة.');}
+    lines.push('خلصت. راجع الخانات قبل ما تدوس إرسال — أنا مش بدوس.');
+  }
   if(res.dups&&res.dups.length){lines.push('«'+res.dups[0]+'» كانت مكرّرة في الطلب — كتبتها مرة واحدة.');}
   else if(res.code==='ask'){lines.push('وقفت عند الموافقة. بعد ما توافق، قول لي «كمّل» وأنا أكتب الخانات اللي فاضلة — مش بدوس إرسال.');}
   if(!res.ok&&res.pending&&res.pending.length){

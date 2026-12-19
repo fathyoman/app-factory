@@ -43,6 +43,7 @@ let r = await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user'
 check(r.ok === true && calls.length === 2, 'كتابتين = نداءين منفصلين: ' + calls.length);
 check(calls[0][0] === 'name' && calls[1][0] === 'mail', 'كل نداء على الخانة الصح');
 check(/راجع الخانات/.test(api.text(r)) && /مش بدوس/.test(api.text(r)), 'الملخص بيقول راجع قبل الإرسال ومش بدوس');
+check(/اتكتب في 2 خانة/.test(api.text(r)), 'والملخص بيقول كام خانة اتكتبت: ' + JSON.stringify(api.text(r).split('\n')));
 
 /* ---- السر: بيتساب ويكمّل ---- */
 calls = [];
