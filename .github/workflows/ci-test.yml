@@ -29,6 +29,7 @@ jobs:
         run: |
           node ai-agent/diag-states.test.mjs || code=$?
           if [ "${code:-0}" = "2" ]; then echo 'skipped: no Chrome on this runner'; exit 0; fi
+          node ai-agent/voice-scope.test.mjs || code=$?
           exit "${code:-0}"
 
       - uses: actions/setup-java@v4

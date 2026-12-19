@@ -6324,6 +6324,10 @@ renderWake();
 </script>
 <script>
 (function(){
+/* الصفحة اللي برّه الحاجز ده بتنادي الدوال دي بالاسم، والدالة اللي جوه (function(){...})() مش
+   موجودة برّه: nnSpeak ضربت «nnSpeak is not defined» على تليفون فتحي (1284)، فمسار الصوت النيتف
+   وقع على السحابة. اللي بيتنشر هنا هو اللي برّه بيستخدمه فعلاً. */
+window.nnSpeak=nnSpeak;window.nnSt=nnSt;
 const VOCAB                         = {
   ";": 1,
   ":": 2,
@@ -8601,6 +8605,8 @@ paint();start();
 </script>
 <script>
 (function(){
+/* نفس السبب: زرار الإعادة واختيار الموديل برّه الحاجز ده بينادوا boot و loadModel. */
+window.boot=boot;window.loadModel=loadModel;
 /* One character, pinned on the phone: the model is a local file, so there is nothing to pick between. */
 var M=[['Vivi','فيفي']];
 var box=document.getElementById('nvAv'),note=document.getElementById('nvNote'),sel=document.getElementById('nvSel'),sw=document.getElementById('nvSw');
