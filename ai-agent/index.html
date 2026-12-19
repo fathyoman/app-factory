@@ -671,6 +671,37 @@ function nvRecallDay(text){
   if(!key){return false;}
   try{b.day(key,String(text||'').slice(0,4000));return true;}catch(e){return false;}
 }
+/* بلوك واحد صغير من ذاكرة الموبايل، بيتحط في البرومبت قبل الرد. سقف 900 حرف و3 مقاطع.
+   لو مفيش نتايج أو الجسر مش موجود: بيرجع فاضي، والبرومبت بيفضل زي ما هو بالحرف. */
+function nvRecallBlock(text){
+  try{
+    var b=nvRecallBridge();if(!b||typeof b.search!=='function'){return '';}
+    var q=String(text||'').trim();
+    if(q.length<8||q.split(/\s+/).length<3){return '';}
+    var hits=[];try{hits=JSON.parse(b.search(q,3)||'[]');}catch(e){return '';}
+    if(!hits||!hits.length){return '';}
+    var out=[],used=0;
+    for(var i=0;i<hits.length&&out.length<3;i++){
+      var h=hits[i],line=String(h.t||'').replace(/\s+/g,' ').trim();
+      if(!line){continue;}
+      line=line.slice(0,300);
+      var when='';try{when=new Date(h.ts).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}catch(e){}
+      var one=('- '+(when?('['+when+'] '):'')+(h.r==='user'?'فتحي':'نوفا')+': '+line).slice(0,300);
+      if(used+one.length>900){break;}
+      out.push(one);used+=one.length;
+    }
+    if(!out.length){return '';}
+    return '\n\nسياق من ذاكرة فتحي (بحث محلي على موبايله، من كلامه هو؛ استخدمه لو مفيد وما تنسبش له كلام مش فيه):\n'+out.join('\n');
+  }catch(e){return '';}
+}
+function nvWithRecall(sys,msgs){
+  try{
+    var last='';
+    for(var i=msgs.length-1;i>=0;i--){if(msgs[i]&&msgs[i].role==='user'){last=msgs[i].text;break;}}
+    var block=nvRecallBlock(last);
+    return block?(sys+block):sys;
+  }catch(e){return sys;}
+}
 function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
 /* مرة واحدة، بدفعات 200. الصفوف المكررة بتتجاهل بالمفتاح، فالقطع في النص مابيضرّش: بيكمل من الأول. */
 async function nvRecallMigrate(){
@@ -5042,16 +5073,18 @@ async function send(source){
       currentProv=pv;
       var P=provCfg(pv);
       var msgs=baseMsgs.slice(-P.convMsgs).map(function(m){return {role:m.role,text:m.text};});
+      /* ذاكرة محلية: نتايج البحث في بلوك واحد قبل الرد. لو مفيش نتايج، sys بيفضل زي ما هو بالحرف. */
+      var sysR=nvWithRecall(sys,msgs);
       var res;
-      if(pv==='gemini'){res=await chatGemini(sys,msgs,gkey());}
-      else{res=await chatOAI(pv,sys,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
+      if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey());}
+      else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
       /* الصوت بدأ قبل ما المزود يقع. ده مش نجاح: الرد فاضي والفشل حقيقي، فبنسجّله ونقول للمستخدم
          إن الرد وقف — بدل ما نحوّله لنجاح ويطلع «خلصت الخطوات» على رد ما وصلش. */
       if(!res.ok&&spokeThisReply){res={ok:true,reply:'',failed:true,reason:res.err||'provider'};window.__nvLastFailed=res.reason;}
       if(!res.ok&&/\s5\d\d/.test(res.err||'')){
         await new Promise(function(r){setTimeout(r,1200);});
-        if(pv==='gemini'){res=await chatGemini(sys,msgs,gkey());}
-        else{res=await chatOAI(pv,sys,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
+        if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey());}
+        else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
       }
       res.provider=pv;res.name=P.name;
       return res;
