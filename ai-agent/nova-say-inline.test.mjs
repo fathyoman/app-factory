@@ -22,3 +22,9 @@ test('the tools-contract export reports next to its own button', () => {
 test('a network failure in that path is still translated', () => {
   assert.ok(page.includes("nvSay('التصدير فشل: '+netWhy(e),_b)"), 'the raw error is back');
 });
+
+test('turning the tools contract on or off also answers in place', () => {
+  assert.ok(page.includes("var _b=document.getElementById('ctrBtn');"), 'the toggle does not pass its button');
+  assert.ok(page.includes("nvSay((wasOn?'قفلت':'شغّلت')+' عقد نتيجة الأدوات."), 'the toggle result still goes to the chat');
+  assert.ok(page.includes("nvSay('مقدرتش أغيّر الإعداد: '+netWhy(e),_b)"), 'the toggle failure still prints raw text');
+});
