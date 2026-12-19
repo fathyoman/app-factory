@@ -76,3 +76,13 @@ test('a reply spoken without an audio clock is counted as spoken, not as silence
   assert.ok(html.includes('صوت الموبايل ('), 'the row still claims nothing has been spoken');
   assert.ok(/window\.__nvTailSpoke=false;/.test(html), 'the once-per-reply guard is never reset');
 });
+
+// The exported diagnostics carry the voice facts the page actually has, so a report says whether the
+// voice was measured, cut, or never had a clock at all.
+test('the diagnostic report carries the voice facts', () => {
+  const rep = block('function dgReportText(){');
+  assert.ok(rep.includes("'voice: measured='"), 'the report has no voice line');
+  assert.ok(rep.includes('_vr.cut'), 'the cut count is missing from the report');
+  assert.ok(rep.includes('no-clock='), 'the clock-less count is missing from the report');
+  assert.ok(rep.includes("k==='speech_timeline'"), 'the last speech timeline is missing from the report');
+});

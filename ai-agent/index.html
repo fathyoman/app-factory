@@ -7722,6 +7722,17 @@ function dgReportText(){
   h.push('lastPair: '+(p.lastPair||'-'));
   if(p.audit){h.push('audit-tail: '+String(p.audit).replace(/\n/g,' | '));}
   if(window.__dgSum){h.push('summary: '+window.__dgSum);}
+  /* حقائق الصوت اللي الصفحة عارفاها: كام رد اتقاس بعدّاد الصوت، وكام اتقطع، وكام اتكلم من غير
+     عدّاد (صوت الموبايل أو Piper)، وآخر تايم لاين للكلام. */
+  try{
+    var _vr=window.TAILR||{};
+    var _vl='voice: measured='+(_vr.n||0)+' cut='+(_vr.cut||0)+' no-clock='+(_vr.voice||0);
+    var _lg=JSON.parse(localStorage.getItem('aiNvLog')||'[]');
+    var _st=null;
+    for(var _i=_lg.length-1;_i>=0;_i--){if(_lg[_i]&&_lg[_i].k==='speech_timeline'){_st=_lg[_i].m;break;}}
+    if(_st){_vl+=' | last: '+String(_st).slice(0,240);}
+    h.push(_vl);
+  }catch(e){}
   var _t=dgTally();
   h.push('counts: '+_t.pass+' pass · '+_t.fail+' fail · '+_t.blocked+' blocked · '+_t.sim+' simulated (not a pass)');
   /* Every result that exists, in the order it ran. This used to walk DGMETA, so seven tests ran,
