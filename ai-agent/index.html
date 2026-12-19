@@ -4049,7 +4049,11 @@ function nvServerTest(){
   var mIn=document.getElementById('customModel');
   if(out){out.textContent='بختبر السيرفر...';}
   return nvServerProbe(u,k).then(function(r){
-    if(out){out.textContent=r.message;}
+    if(out){
+      var extra='';
+      try{ if(r.ok&&(localStorage.getItem('aiProvider')||'gemini')!=='custom'){ extra=' ولسه محتاج تختار «سيرفر خاص» من قايمة المزوّد عشان نوفا تستخدمه.'; } }catch(e){}
+      out.textContent=r.message+extra;
+    }
     try{DG.add('server','probe '+r.code+(r.status?(' '+r.status):'')+(r.ok?(' models='+r.models.length):''));}catch(e){}
     if(r.ok){
       try{localStorage.setItem('customUrl',String(u||'').trim());if(k){localStorage.setItem('customKey',k);}}catch(e){}

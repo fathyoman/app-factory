@@ -74,6 +74,8 @@ check(/id="nvSrvOut"/.test(page) && (page.match(/id="nvSrvOut"/g) || []).length 
 check(/id="customModelList"/.test(page) && /list="customModelList"/.test(page), 'قايمة الموديلات مربوطة بالخانة');
 check(/nvServerProbe\(u,k\)/.test(fn(page, 'nvServerTest') || ''), 'الزرار بينده على الفحص');
 check(/localStorage\.setItem\('customModel'/.test(fn(page, 'nvServerTest') || ''), 'المختار بيتحفظ');
+check(/سيرفر خاص/.test(fn(page, 'nvServerTest') || ''), 'لما ينجح بيقول له يختار «سيرفر خاص» كمزوّد');
+check(/aiProvider/.test(fn(page, 'nvServerTest') || ''), 'وبيشوف المزوّد الحالي قبل ما يقولها');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
