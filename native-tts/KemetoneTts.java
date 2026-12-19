@@ -60,12 +60,19 @@ public class KemetoneTts {
     private KemetoneG2P g2p = null;
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
+    private volatile KemetonePost.Settings settings = new KemetonePost.Settings();
 
     public KemetoneTts(Activity act, android.webkit.WebView web) {
         this.act = act;
         this.web = web;
         this.dir = new File(act.getFilesDir(), "tts/kemetone");
         for (KemetoneDownload.Item it : ITEMS) { total += it.size; }
+        /* The tone the page chose last time; the defaults stand when nothing was saved. */
+        try {
+            String saved = act.getSharedPreferences("nova", Context.MODE_PRIVATE)
+                    .getString("kemetoneSettings", "");
+            if (saved != null && saved.length() > 1) { settings = KemetonePost.Settings.fromJson(saved); }
+        } catch (Throwable ignored) { }
     }
 
     /** Where the model lives, for the diagnostics report. */
@@ -144,6 +151,10 @@ public class KemetoneTts {
                     long t0 = System.currentTimeMillis();
                     float[] audio = engine.speak(g2p, text);
                     lastSynthMs = (int) (System.currentTimeMillis() - t0);
+                    /* The quantised graphs add a large sub-20 Hz component that fp32 does not have;
+                       KemetonePost removes it and applies the soft tone. Without this the voice
+                       rattles on a phone speaker. */
+                    audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
                     lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
                     play(audio);
                 } catch (Throwable t) {
@@ -170,6 +181,25 @@ public class KemetoneTts {
     /** True when the model is on disk and loaded; the page uses it to pick the voice. */
     @JavascriptInterface public boolean isReady() {
         return ready;
+    }
+
+    /** Tone settings the page can change; the defaults are the soft tone. */
+    @JavascriptInterface public void setSettings(String json) {
+        KemetonePost.Settings s = KemetonePost.Settings.fromJson(json);
+        settings = s;
+        try {
+            act.getSharedPreferences("nova", Context.MODE_PRIVATE).edit()
+                    .putString("kemetoneSettings", json == null ? "" : json).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    /** The settings in force, for the diagnostics panel. */
+    @JavascriptInterface public String getSettings() {
+        KemetonePost.Settings s = settings;
+        return "{\"highPassHz\":" + s.highPassHz + ",\"shelfHz\":" + s.shelfHz
+                + ",\"shelfDb\":" + s.shelfDb + ",\"compressThreshold\":" + s.compressThreshold
+                + ",\"compressRatio\":" + s.compressRatio + ",\"targetPeak\":" + s.targetPeak
+                + ",\"speed\":" + s.speed + "}";
     }
 
     private void done() {

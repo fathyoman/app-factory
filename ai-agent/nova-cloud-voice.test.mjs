@@ -67,8 +67,9 @@ check(/localStorage\.setItem\('aiGeminiStyle'/.test(page), 'الخانة بتح�
 check(/aiVoiceSeedSulafat/.test(page), 'الصوت الجديد بيتثبّت مرة واحدة على الأجهزة القديمة');
 
 /* ---- offline stays exactly as it was ---- */
-check(/function kemetoneOn\(\)/.test(page) && /localStorage\.getItem\('aiKemetone'\)==='1'/.test(page),
-  'الصوت المصري لسه مقفول افتراضيًا');
+/* The Egyptian voice is the offline default now; it only stays off when the user turned it off. */
+check(/function kemetoneOn\(\)/.test(page) && /v===null\?true:v==='1'/.test(page),
+  'الصوت المصري شغال افتراضيًا ومقفول لو المستخدم قفله');
 check(/window\.NativeTts/.test(fn('speakReply')), 'الصوت الأردني لسه fallback في speakReply');
 check(/Android\.speak\(/.test(fn('speakReply')), 'صوت الموبايل لسه آخر ملاذ');
 

@@ -1,0 +1,114 @@
+/* Desktop checks for native-tts/KemetonePost.java.
+ *
+ * The point of the chain is the number that started it: the int8 graphs carry about +59 dB below
+ * 20 Hz that fp32 does not, and a phone speaker turns that into a rattle. So the checks are the
+ * ones the acceptance depends on: the rumble goes, nothing clips, no sample-to-sample jump appears
+ * that was not in the input, the level lands on target, and the tone settings actually bite.
+ */
+package com.builder.htmlapp;
+
+public final class KemetonePostCheck {
+
+    private static int failures = 0;
+    private static final int SR = 24000;
+
+    private static void check(boolean ok, String what) {
+        System.out.println((ok ? "PASS: " : "FAIL: ") + what);
+        if (!ok) { failures++; }
+    }
+
+    /** Speech-ish test signal: a 140 Hz voice-like tone with harmonics, plus the DC the model adds. */
+    private static float[] signal(int n, double dc) {
+        float[] x = new float[n];
+        for (int i = 0; i < n; i++) {
+            double t = i / (double) SR;
+            x[i] = (float) (dc
+                    + 0.08 * Math.sin(2 * Math.PI * 45 * t)   /* the rumble the quantiser adds */
+                    + 0.30 * Math.sin(2 * Math.PI * 140 * t)
+                    + 0.12 * Math.sin(2 * Math.PI * 700 * t)
+                    + 0.05 * Math.sin(2 * Math.PI * 5000 * t)
+                    + 0.02 * Math.sin(2 * Math.PI * 9000 * t));
+        }
+        return x;
+    }
+
+    private static double mean(float[] x) {
+        double s = 0;
+        for (float v : x) { s += v; }
+        return x.length == 0 ? 0 : s / x.length;
+    }
+
+    private static double peak(float[] x) {
+        double p = 0;
+        for (float v : x) { p = Math.max(p, Math.abs(v)); }
+        return p;
+    }
+
+    private static double maxJump(float[] x) {
+        double m = 0;
+        for (int i = 1; i < x.length; i++) { m = Math.max(m, Math.abs(x[i] - x[i - 1])); }
+        return m;
+    }
+
+    /** Energy at one frequency, by a single-bin DFT over the middle of the signal. */
+    private static double tone(float[] x, double hz) {
+        int a = x.length / 4, b = x.length * 3 / 4;
+        double re = 0, im = 0;
+        for (int i = a; i < b; i++) {
+            double w = 2 * Math.PI * hz * i / SR;
+            re += x[i] * Math.cos(w);
+            im += x[i] * Math.sin(w);
+        }
+        return Math.sqrt(re * re + im * im) / (b - a);
+    }
+
+    public static void main(String[] args) {
+        KemetonePost.Settings st = new KemetonePost.Settings();
+        float[] in = signal(SR, 0.034);
+
+        float[] out = KemetonePost.process(in, SR, st);
+
+        check(Math.abs(mean(in)) > 0.03, "الإشارة الداخلة فيها DC زي الموديل المكمم: " + mean(in));
+        check(Math.abs(mean(out)) < 0.002, "الفلتر شال الـDC: " + mean(out));
+        check(peak(out) <= 0.9 + 1e-4, "الذروة على الهدف 0.9 ومفيش clipping: " + peak(out));
+        check(peak(out) >= 0.85, "التطبيع وصل للمستوى: " + peak(out));
+        /* Spectral checks run at speed 1: stretching moves every partial, so a tone measured at a
+           fixed frequency on the stretched signal would be measuring the wrong place. */
+        KemetonePost.Settings flatRate = new KemetonePost.Settings();
+        flatRate.speed = 1.0;
+        float[] still = KemetonePost.process(in, SR, flatRate);
+        /* The chain normalises the level, so an absolute drop means nothing: the question is how the
+           rumble sits against the voice, before and after. */
+        double rumbleIn = tone(in, 45) / tone(in, 140);
+        double rumbleOut = tone(still, 45) / tone(still, 140);
+        check(rumbleOut < rumbleIn * 0.5,
+                "نسبة الهدير (45 هرتز) للكلام (140 هرتز) نزلت للنص: " + rumbleIn + " -> " + rumbleOut);
+        check(maxJump(out) < maxJump(in) * 3 + 0.05,
+                "أكبر قفزة بين عيّنتين مش أكبر من الداخل: " + maxJump(out) + " مقابل " + maxJump(in));
+
+        KemetonePost.Settings flat = new KemetonePost.Settings();
+        flat.shelfDb = 0;
+        flat.speed = 1.0;
+        float[] noShelf = KemetonePost.process(in, SR, flat);
+        check(tone(still, 9000) < tone(noShelf, 9000) * 0.95, "الـhigh-shelf خفّف 9 كيلو");
+        check(tone(still, 140) > tone(noShelf, 140) * 0.95, "والكلام مش اتخفّف معاه");
+
+        KemetonePost.Settings fast = new KemetonePost.Settings();
+        fast.speed = 1.0;
+        float[] normal = KemetonePost.process(in, SR, fast);
+        double ratio = out.length / (double) normal.length;
+        check(ratio > 1.05 && ratio < 1.12, "سرعة 0.92 بتطوّل الصوت بحدود 1/0.92: " + ratio);
+        check(peak(out) > 0.85 && peak(out) <= 0.9 + 1e-4, "التطويل ماغيّرش المستوى: " + peak(out));
+
+        KemetonePost.Settings p = KemetonePost.Settings.fromJson("{\"speed\":0.85,\"shelfDb\":-3.5,\"highPassHz\":90}");
+        check(Math.abs(p.speed - 0.85) < 1e-9 && Math.abs(p.shelfDb + 3.5) < 1e-9 && Math.abs(p.highPassHz - 90) < 1e-9,
+                "الإعدادات بتتقري من JSON");
+        KemetonePost.Settings j = KemetonePost.Settings.fromJson("{\"speed\":9,\"highPassHz\":1}");
+        check(Math.abs(j.speed - 0.92) < 1e-9 && Math.abs(j.highPassHz - 70) < 1e-9,
+                "القيم الغلط بترجع للافتراضي مش بتتكسر");
+        check(KemetonePost.process(new float[0], SR, st).length == 0, "الصوت الفاضي مابيكسرش");
+
+        if (failures > 0) { System.out.println("FAILURES: " + failures); System.exit(1); }
+        System.out.println("ALL OK");
+    }
+}

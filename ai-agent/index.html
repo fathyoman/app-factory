@@ -4737,8 +4737,14 @@ window.__onKemetoneDone=function(){
   try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}
   if(liveOn&&liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}
 };
-/* مفتاح الصوت المصري: مقفول لحد ما المستخدم ينزّل النموذج من الإعدادات. */
-function kemetoneOn(){try{return localStorage.getItem('aiKemetone')==='1';}catch(e){return false;}}
+/* الصوت المصري هو الصوت الأوفلاين الافتراضي. المفتاح موجود عشان يقدر يقفله، والغياب معناه شغال:
+   النموذج مش بينزل غير لما هو يطلب، والفرع مابيشتغلش غير لو isReady(). */
+function kemetoneOn(){try{var v=localStorage.getItem('aiKemetone');return v===null?true:v==='1';}catch(e){return true;}}
+/* نبرة الصوت المصري: نفس القيم اللي في KemetonePost، والجافا هي اللي بتطبقها. */
+function kemetoneTone(){try{return JSON.parse(localStorage.getItem('aiKemetoneTone')||'{}')||{};}catch(e){return {};}}
+function kemetonePushTone(){
+  try{if(window.NativeKemetone&&NativeKemetone.setSettings){NativeKemetone.setSettings(JSON.stringify(kemetoneTone()));}}catch(e){}
+}
 /* الصوت السحابي: اسم واحد ونبرة واحدة لكل المسارات: الكلام العادي، الفويس نوت، والمكالمة
    المباشرة. فتحي اختار Sulafat بنبرة هادية دافية، والاتنين إعدادات مش قيم محفورة. */
 var NOVA_VOICE='Sulafat';

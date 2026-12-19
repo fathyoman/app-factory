@@ -47,10 +47,13 @@ check(/Voice\.release\('engine'\)/.test(done), 'نهاية الصوت بتفك �
 check(/clearTimeout\(speakWatch\)/.test(done), 'وبتلغي مؤقت الانتظار');
 check(/liveListen\(\)/.test(done), 'وبترجع تسمع في المحادثة المباشرة');
 
-/* ---- the toggle defaults to off, so nothing downloads behind the user's back ---- */
+/* ---- the Egyptian voice is the offline default now: the switch is on unless it was turned off ---- */
 const toggle = fn(page, 'kemetoneOn');
-check(!!toggle && /localStorage\.getItem\('aiKemetone'\)==='1'/.test(toggle),
-  'المفتاح مقفول افتراضيًا (المستخدم هو اللي بينزّل النموذج)');
+check(!!toggle && /v===null\?true:v==='1'/.test(toggle),
+  'المفتاح شغال افتراضيًا، ومقفول لو المستخدم قفله');
+check(/function kemetoneTone\(/.test(page) && /function kemetonePushTone\(/.test(page),
+  'نبرة الصوت المصري بتتبعت للجافا من الصفحة');
+check(/NativeKemetone\.setSettings/.test(page), 'الصفحة بتستخدم setSettings على الجسر');
 
 /* ---- the bridge calls the JNI-backed shim, not a Python path ---- */
 check(/NativeKemetone\.speak\(/.test(speak || ''), 'النداء على الجسر الأصلي');

@@ -65,6 +65,7 @@ jobs:
           cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
           cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
           cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
+          cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java
           # the model's text-side files are small (config + four lexicons): they ship in the APK.
           # The 125 MB of weights do not; KemetoneDownload fetches them on demand.
           mkdir -p app/src/main/assets/kemetone
