@@ -96,6 +96,7 @@ check(/fill_form:'reversible'/.test(page), 'وليها تصنيف في GATEKIND'
 check(/fill_form/.test(page.slice(page.indexOf('var CAP_GROUPS='), page.indexOf('var CAP_GROUPS=') + 4000)), 'وموجودة في قايمة القدرات');
 const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fill_form'") + 700);
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
+check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);
