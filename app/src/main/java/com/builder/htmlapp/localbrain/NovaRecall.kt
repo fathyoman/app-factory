@@ -4,6 +4,7 @@ import android.app.Activity
 import android.webkit.JavascriptInterface
 import com.builder.htmlapp.access.TrustedCaller
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
@@ -93,6 +94,29 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
     }
 
     @JavascriptInterface fun daysCount(): Int = try { store.daysCount() } catch (t: Throwable) { -1 }
+
+    /** بحث في الرسايل: بيرجع JSON بمقطع لكل نتيجة (الدور، النص، الوقت) وبـFTS5 موجود ولا لأ. */
+    @JavascriptInterface fun search(query: String, limit: Int): String {
+        if (!trusted.ok()) { return "[]" }
+        return try {
+            val arr = JSONArray()
+            for (m in store.search(query, limit)) {
+                val o = JSONObject()
+                o.put("r", m.role)
+                o.put("t", m.content.take(600))
+                o.put("ts", m.ts)
+                arr.put(o)
+            }
+            arr.toString()
+        } catch (t: Throwable) {
+            failed++
+            lastError = (t.message ?: t.javaClass.simpleName).take(160)
+            "[]"
+        }
+    }
+
+    /** هل الجهاز ده فيه FTS5؟ التشخيص بيقوله بدل ما البحث يبان دلالي وهو LIKE. */
+    @JavascriptInterface fun fts(): Boolean = try { store.ftsReady } catch (t: Throwable) { false }
 
     /** What the page shows in the diagnostic: how many writes landed, and why the rest did not. */
     @JavascriptInterface fun stats(): String =

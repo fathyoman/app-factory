@@ -91,11 +91,35 @@ test('the day summary is written after the rolling summary, and cannot break it'
 
 test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
-  assert.ok(store.includes('nova_local_brain.db", null, 2'), 'the database version did not move, so the table never appears');
+  assert.ok(store.includes('nova_local_brain.db", null, 3'), 'the database version did not move to 3, so the search index never appears');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
   assert.ok(!up.includes('DROP TABLE'), 'the upgrade drops a table');
-  assert.ok(!up.includes('messages'), 'the upgrade rewrites the messages table');
+  for (const bad of ['DROP TABLE messages', 'DELETE FROM messages', 'ALTER TABLE messages']) {
+    assert.ok(!up.includes(bad), 'the upgrade touches the messages table: ' + bad);
+  }
   assert.ok(store.includes('fun putDay('), 'no write for a day');
   assert.ok(store.includes('CONFLICT_REPLACE'), 'a second summary for the same day would fail instead of replacing');
+});
+
+test('the recall tool is offered to the model and answers from the phone', () => {
+  const tool = page.indexOf("{name:'recall'");
+  assert.ok(tool >= 0, 'the tool is not offered to the model');
+  assert.ok(page.slice(tool, tool + 600).includes("query"), 'the tool takes no query');
+  const impl = page.indexOf("if(name==='recall')");
+  assert.ok(impl >= 0, 'the tool has no implementation');
+  const body = page.slice(impl, page.indexOf("if(name==='morning_summary')", impl));
+  assert.ok(body.includes('b.search(q,lim)'), 'it does not search the local database');
+  assert.ok(body.includes('aiNotes'), 'it has no fallback to the saved notes');
+  assert.ok(body.includes("مفيش حاجة في ذاكرتك"), 'an empty result would look like an answer');
+});
+
+test('the search is quoted for FTS5 and falls back to LIKE', () => {
+  const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
+  const fn = store.slice(store.indexOf('fun search('), store.indexOf('override fun trim('));
+  assert.ok(fn.includes('it.replace'), 'a quote or star in the question is not stripped');
+  assert.ok(fn.includes('MATCH ?'), 'no full-text match');
+  assert.ok(fn.includes('LIKE ?'), 'no fallback when FTS5 is missing');
+  assert.ok(store.includes('ftsReady = false'), 'a missing FTS5 is not recorded');
+  assert.ok(store.includes('insert into messages_fts'.toUpperCase().toLowerCase()) || store.includes('INSERT INTO messages_fts'), 'new messages never reach the index');
 });

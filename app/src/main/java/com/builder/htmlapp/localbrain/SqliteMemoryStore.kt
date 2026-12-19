@@ -7,7 +7,11 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 2), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 3), MemoryStore {
+
+    /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
+    @Volatile var ftsReady: Boolean = false
+        private set
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -18,6 +22,16 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
         )
+        /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
+           بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
+        try {
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
+            )
+            ftsReady = true
+        } catch (t: Throwable) {
+            ftsReady = false
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -25,12 +39,62 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
         )
+        /* 2 -> 3: فهرس البحث، وبتبنيته من الرسايل اللي موجودة قبل كده. */
+        try {
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
+            )
+            ftsReady = true
+            db.execSQL(
+                "INSERT INTO messages_fts(content, conv, role, ts) SELECT content, conv, role, ts FROM messages"
+            )
+        } catch (t: Throwable) {
+            ftsReady = false
+        }
     }
 
     override fun insert(convId: String, msgId: String?, hash: String, role: String, content: String, ts: Long): Boolean {
         val v = ContentValues()
         v.put("conv", convId); v.put("hash", hash); v.put("role", role); v.put("content", content); v.put("ts", ts)
-        return writableDatabase.insertWithOnConflict("messages", null, v, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+        val id = writableDatabase.insertWithOnConflict("messages", null, v, SQLiteDatabase.CONFLICT_IGNORE)
+        if (id == -1L) { return false }
+        /* نفس الرسالة في فهرس البحث. لو الفهرس مش موجود، الرسالة نفسها اتكتبت وخلاص. */
+        if (ftsReady) {
+            try {
+                writableDatabase.execSQL(
+                    "INSERT INTO messages_fts(rowid, content, conv, role, ts) VALUES (?,?,?,?,?)",
+                    arrayOf<Any>(id, content, convId, role, ts)
+                )
+            } catch (t: Throwable) { }
+        }
+        return true
+    }
+
+    /**
+     * البحث في الرسايل: FTS5 بـbm25 لو موجود، وإلا LIKE. الكلمات بتتحوط في علامات تنصيص
+     * عشان أي حرف في السؤال (نجمة، شرطة، "AND") مايتفسرش كصيغة FTS.
+     */
+    fun search(query: String, limit: Int): List<StoredMessage> {
+        val terms = query.split(Regex("\\s+")).map { it.replace("\"", "").trim() }.filter { it.length >= 2 }.take(8)
+        if (terms.isEmpty()) { return emptyList() }
+        val n = if (limit in 1..50) limit else 5
+        val out = ArrayList<StoredMessage>()
+        if (ftsReady) {
+            val match = terms.joinToString(" OR ") { "\"" + it + "\"" }
+            try {
+                readableDatabase.rawQuery(
+                    "SELECT role, content, ts FROM messages_fts WHERE messages_fts MATCH ? ORDER BY bm25(messages_fts) LIMIT ?",
+                    arrayOf(match, n.toString())
+                ).use { c -> while (c.moveToNext()) out.add(StoredMessage(c.getString(0), c.getString(1), c.getLong(2))) }
+                return out
+            } catch (t: Throwable) { /* فشل البحث مش فشل القاعدة: بنكمل بـLIKE */ }
+        }
+        val where = terms.joinToString(" OR ") { "content LIKE ?" }
+        val args = ArrayList<String>(); terms.forEach { args.add("%" + it + "%") }; args.add(n.toString())
+        readableDatabase.rawQuery(
+            "SELECT role, content, ts FROM messages WHERE $where ORDER BY id DESC LIMIT ?", args.toTypedArray()
+        ).use { c -> while (c.moveToNext()) out.add(StoredMessage(c.getString(0), c.getString(1), c.getLong(2))) }
+        return out
     }
 
     override fun last(convId: String, n: Int): List<StoredMessage> {
