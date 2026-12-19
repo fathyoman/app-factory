@@ -72,3 +72,31 @@ test('nothing in the panel is pinned over the content', () => {
   assert.ok(!/#vsPanel[^{]*\{[^}]*position:(fixed|sticky)/.test(page), 'the voice card is pinned');
   assert.ok(!/\.sbody[^{]*\{[^}]*position:(fixed|sticky)/.test(page), 'the scroll area is pinned');
 });
+
+test('every settings section lives inside the scroll area, not beside it', () => {
+  const i = page.indexOf('<div id="settings"');
+  assert.ok(i >= 0, 'the panel is gone');
+  let depth = 0, bodyStart = null, bodyEnd = null, end = null;
+  const re = /<div\b[^>]*>|<\/div>/g;
+  re.lastIndex = i;
+  let m;
+  while ((m = re.exec(page))) {
+    const tok = m[0];
+    if (tok.startsWith('</')) {
+      depth--;
+      if (depth === 1 && bodyStart !== null && bodyEnd === null && m.index > bodyStart) bodyEnd = m.index;
+      if (depth === 0) { end = m.index + 6; break; }
+    } else {
+      if (tok.includes('class="sbody"')) bodyStart = m.index + tok.length;
+      depth++;
+    }
+  }
+  assert.ok(bodyStart && bodyEnd && end, 'the panel markup could not be walked');
+  const outside = page.slice(bodyEnd, end);
+  assert.equal((outside.match(/class="sech"/g) || []).length, 0, 'a section heading sits outside the scroll area');
+  assert.equal((outside.match(/class="card"/g) || []).length, 0, 'a section card sits outside the scroll area');
+  const inside = page.slice(bodyStart, bodyEnd);
+  for (const h of ['افحص نفسك', 'وضع التجربة', 'تحديث Nova', 'التفريغ على الموبايل']) {
+    assert.ok(inside.includes(h), 'section outside the scroll area: ' + h);
+  }
+});
