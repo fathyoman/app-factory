@@ -58,6 +58,8 @@ jobs:
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          cp native-tts/NativeG2P.java app/src/main/java/com/builder/htmlapp/NativeG2P.java
+          cp native-tts/KemetoneG2P.java app/src/main/java/com/builder/htmlapp/KemetoneG2P.java
           curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
           tar xjf /tmp/nabra.tar.bz2 -C /tmp
           (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
@@ -70,6 +72,28 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
+      - name: Arabic G2P shim (JNI into the espeak-ng inside sherpa-onnx)
+        # libnova_g2p.so is one small C++ file: it opens libsherpa-onnx-c-api.so, resolves
+        # espeak_Initialize/SetVoiceByName/TextToPhonemes and points espeak at the espeak-ng-data
+        # Nova already ships. No second espeak build, no model inside the shim.
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if ! ls -d "$SDK"/ndk/* > /dev/null 2>&1; then
+            SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [ -x "$SM" ]; then yes | "$SM" "ndk;27.2.12479018" > /dev/null; else sdkmanager "ndk;27.2.12479018" > /dev/null; fi
+          fi
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$SDK"/ndk/* | tail -1)}"
+          echo "ndk: $ANDROID_NDK_HOME"
+          scripts/build-g2p-android.sh
+          ls -l app/src/main/jniLibs/*/libnova_g2p.so
+          # espeak must be reachable from the sherpa library the shim opens
+          SO=$(find /tmp/sherpa-android -type d -name arm64-v8a | head -1)
+          RE="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          [ -x "$RE" ] || RE=readelf
+          "$RE" --dyn-syms -W "$SO/libsherpa-onnx-c-api.so" | grep -q "espeak_TextToPhonemes" \
+            || { echo "::error::libsherpa-onnx-c-api.so does not export espeak_TextToPhonemes"; exit 1; }
+          echo "espeak_TextToPhonemes is exported by libsherpa-onnx-c-api.so"
       - name: Voice audio proof (desktop, Piper ar_JO SA_dii, sherpa-onnx==1.12.14, FATAL on empty audio)
         run: |
           set -e
