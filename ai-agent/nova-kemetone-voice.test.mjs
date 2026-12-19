@@ -55,6 +55,24 @@ check(/function kemetoneTone\(/.test(page) && /function kemetonePushTone\(/.test
   'نبرة الصوت المصري بتتبعت للجافا من الصفحة');
 check(/NativeKemetone\.setSettings/.test(page), 'الصفحة بتستخدم setSettings على الجسر');
 
+/* ---- the tone is editable from the panel, with the engine's own bounds ---- */
+for (const id of ['ktSpeed', 'ktShelf', 'ktHighPass', 'ktPeak']) {
+  check(page.indexOf('id="' + id + '"') > 0, 'في خانة ' + id + ' في الإعدادات');
+}
+check(/var KT_TONE=\{speed:\{min:0\.6,max:1\.2/.test(page), 'حدود السرعة 0.6-1.2 زي المحرك');
+check(/shelfDb:\{min:-12,max:0/.test(page) && /highPassHz:\{min:20,max:200/.test(page)
+  && /targetPeak:\{min:0\.3,max:0\.99/.test(page), 'وحدود التلاتة التانية زي المحرك');
+const clean = fn(page, 'ktClean');
+check(/!isFinite\(n\)/.test(clean) && /n<b\.min\|\|n>b\.max/.test(clean),
+  'القيم الغلط (NaN أو نص أو برّه المدى) بترفض مش بتتحفظ');
+check(/delete t\[key\]/.test(fn(page, 'ktSave')), 'والقيمة المرفوضة بتتشال فيرجع الافتراضي');
+check(/localStorage\.removeItem\('aiKemetoneTone'\)/.test(fn(page, 'kemetoneToneReset')),
+  'وفي زر يرجّع الافتراضي');
+check(page.indexOf('kemetoneToneRender();kemetonePushTone();') > 0,
+  'وبتتبعت للمحرك عند فتح الإعدادات');
+check(page.indexOf('ktPitch') < 0 && page.indexOf('kemetonePitch') < 0 && !/pitch/i.test(fn(page, 'kemetoneToneRender')),
+  'مفيش إعداد طبقة صوت وهمي — المحرك مش بيدعمه');
+
 /* ---- the bridge calls the JNI-backed shim, not a Python path ---- */
 check(/NativeKemetone\.speak\(/.test(speak || ''), 'النداء على الجسر الأصلي');
 check(!/kemetone.*fetch\(/i.test(speak || ''), 'ومفيش أي نداء شبكة في مسار الكلام');
