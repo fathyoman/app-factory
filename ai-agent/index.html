@@ -3988,6 +3988,15 @@ function nvFormFieldsRead(){
 }
 /* تنفيذ خطة الفورم: كل كتابة نداء لوحده على الجسر (اللي بيعدي على بوابة الموافقة)، ومفيش أي
    دوس على إرسال/دفع/تأكيد. لو الجسر رجّع «محتاج موافقة» بنقف ونقول للمستخدم. */
+/* سطر واحد في سجل التشخيص لكل خطة: كود النهاية وعدد اللي اتكتب من كام. من غير السطر ده، أي
+   شكوى «الفورم ماعملش حاجة» مالهاش أثر يتشاف في السجل. */
+function nvFormDiag(code,steps,total){
+  try{
+    var w=0;
+    (steps||[]).forEach(function(x){if(x&&x.ok){w++;}});
+    DG.add('form','fill '+String(code||'')+' '+w+'/'+(Number(total)||0));
+  }catch(e){}
+}
 function nvFillForm(wants){
   try{ if(!window.Android||typeof Android.formFields!=='function'){ throw new Error('nobridge'); } }catch(e){
     return Promise.resolve({ok:false,code:'nobridge',steps:[],message:'قراءة حقول الشاشة مش متاحة في النسخة دي.'});
@@ -4018,12 +4027,14 @@ function nvFillForm(wants){
       /* بعد آخر خانة: لو مفيش أي حقول باينة، الشاشة غالبًا اتغيّرت (التطبيق كمّل لوحده أو رجع
          لورا). ده مش خطأ، بس المستخدم لازم يعرف إن اللي شافه بعد كده مش نفس الفورم. */
       var after=nvFormFieldsRead();
+      nvFormDiag('done',out,list.length);
       return Promise.resolve({ok:true,steps:out,dups:dups,screenGone:after!==null&&after.length===0,message:''});
     }
     var fields=nvFormFieldsRead();
     /* null = الجسر رد بحاجة مش مفهومة (مش نفس «مفيش حقول»): الرسالة لازم تفرّق، وإلا المستخدم
        يدوّر في الصلاحيات وهو المشكلة في القراءة نفسها. */
     if(fields===null){
+      nvFormDiag('badfields',out,list.length);
       return Promise.resolve({ok:false,code:'badfields',steps:out,pending:pend(i),
         message:'قريت الشاشة بس اللي رجع مش مفهوم. اقفل التطبيق المستهدف وافتحه وجرّب تاني.'});
     }
@@ -4054,7 +4065,10 @@ function nvFillForm(wants){
     try{r=JSON.parse(Android.formType(s.fieldId,s.value)||'{}');}catch(e){r={ok:false,code:'error',why:String((e&&e.message)||e)};}
     if(r.ok&&s.fieldId){wrote[s.fieldId]=1;}
     out.push({label:s.label,fieldId:s.fieldId,ok:!!r.ok,code:r.code||'',why:r.why||''});
-    if(!r.ok){return Promise.resolve({ok:false,code:r.code||'failed',steps:out,pending:pend(i+1),message:r.why||'الكتابة فشلت'});}
+    if(!r.ok){
+      nvFormDiag(r.code||'failed',out,list.length);
+      return Promise.resolve({ok:false,code:r.code||'failed',steps:out,pending:pend(i+1),message:r.why||'الكتابة فشلت'});
+    }
     return step(i+1);
   }
   return step(0);

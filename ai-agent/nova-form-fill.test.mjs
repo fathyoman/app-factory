@@ -24,10 +24,11 @@ const parts = names.map((n) => fn(page, n));
 if (parts.some((p) => !p)) { bad('دوال التوصيل مش موجودة'); process.exit(1); }
 const consts = /var NV_FORM_SUBMIT=\[[^\]]*\];/.exec(page)[0] + '\n' + /var NV_FORM_SECRET=\[[^\]]*\];/.exec(page)[0];
 
+const dgLines = [];
 function build(android) {
-  const sandbox = { window: { Android: android }, Android: android, Promise: Promise, JSON: JSON };
-  return new Function('window', 'Android', 'Promise', 'JSON', consts + '\n' + parts.join('\n') +
-    '\nreturn {fill:nvFillForm,text:nvFillFormText,plan:nvFormPlan};')(sandbox.window, android, Promise, JSON);
+  const sandbox = { window: { Android: android }, Android: android, Promise: Promise, JSON: JSON, DG: { add: (k, v) => dgLines.push(k + ':' + v) } };
+  return new Function('window', 'Android', 'Promise', 'JSON', 'DG', consts + '\n' + fn(page, 'nvFormDiag') + '\n' + parts.join('\n') +
+    '\nreturn {fill:nvFillForm,text:nvFillFormText,plan:nvFormPlan};')(sandbox.window, android, Promise, JSON, sandbox.DG);
 }
 
 const fields = [{ label: 'الاسم', id: 'name' }, { label: 'الإيميل', id: 'mail' }, { label: 'كلمة السر', id: 'pw', secret: true }];
@@ -97,6 +98,20 @@ check(/fill_form/.test(page.slice(page.indexOf('var CAP_GROUPS='), page.indexOf(
 const tool = page.slice(page.indexOf("name:'fill_form'"), page.indexOf("name:'fill_form'") + 700);
 check(/source/.test(tool) && /Never presses send/.test(tool), 'وصف الأداة بيقول المصدر وممنوع الدوس');
 check(/If no fields come back/.test(tool), 'وبيقول للموديل: مفيش حقول = التطبيق مش مفتوح، اسأله يفتحه');
+
+/* ---- سجل التشخيص: كل خطة بتسيب سطر بعدد اللي اتكتب ---- */
+dgLines.length = 0;
+api = build({
+  formFields: () => JSON.stringify(fields),
+  formType: () => JSON.stringify({ ok: true })
+});
+await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }, { label: 'الإيميل', value: 'f@x.com', source: 'memory' }]);
+check(dgLines.some((l) => /^form:fill done 2\/2$/.test(l)), 'خطة ناجحة = سطر form:fill done 2/2: ' + JSON.stringify(dgLines));
+
+dgLines.length = 0;
+api = build({ formFields: () => JSON.stringify(fields), formType: () => JSON.stringify({ ok: false, code: 'denied', why: 'مرفوضة' }) });
+await api.fill([{ label: 'الاسم', value: 'فتحي', source: 'user' }]);
+check(dgLines.some((l) => /^form:fill denied 0\/1$/.test(l)), 'خطة فاشلة = سطر بالكود وعدد 0: ' + JSON.stringify(dgLines));
 
 /* ---- شجرة مقطوعة عند ٤٠: «مش لاقي» ≠ «مش موجودة» ---- */
 const many = Array.from({ length: 40 }, (_, i) => ({ label: 'خانة ' + i, id: 'f' + i }));
