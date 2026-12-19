@@ -4262,6 +4262,17 @@ function rmSchedule(title,body,seconds){
   return id;
 }
 function rmWhen(t){var d=new Date(t),n=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);var same=d.toDateString()===n.toDateString();var tm=new Date(n.getTime()+86400000).toDateString()===d.toDateString();return (same?'النهارده':(tm?'بكرة':(d.getDate()+'/'+(d.getMonth()+1))))+' '+hm;}
+/* باقي قد إيه على التذكير: التاريخ لوحده مش بيقول لو التذكير قرب ولا لسه. */
+function rmLeft(at,now){
+  var ms=Number(at)-Number(now||Date.now());
+  if(!(ms>0)){return '';}
+  var m=Math.round(ms/60000);
+  if(m<1){return 'باقي أقل من دقيقة';}
+  if(m<60){return 'باقي '+m+' دقيقة';}
+  var h=Math.round(m/60);
+  if(h<24){return 'باقي '+h+' ساعة';}
+  return '';
+}
 function rmUpcoming(){return lsGet('aiReminders').filter(function(r){return r.at>Date.now();}).sort(function(a,b){return a.at-b.at;});}
 function rmCancel(id){
   var rs=lsGet('aiReminders'),r=rs.filter(function(x){return x.id===id;})[0];if(!r){return false;}
@@ -4272,7 +4283,7 @@ function rmRender(){
   var box=document.getElementById('rmList');if(!box){return;}
   var rs=rmUpcoming();
   if(!rs.length){box.innerHTML='<div class="note">مفيش تذكيرات جاية.</div>';return;}
-  box.innerHTML=rs.map(function(r){var t=String(r.title).replace(/[<>&]/g,'');return '<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+t+' <b>'+rmWhen(r.at)+'</b></span><button onclick="rmCancel('+r.id+')" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px">إلغاء</button></div>';}).join('');
+  box.innerHTML=rs.map(function(r){var t=String(r.title).replace(/[<>&]/g,'');var left=rmLeft(r.at);return '<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+t+' <b>'+rmWhen(r.at)+'</b>'+(left?' <span style="color:#94a3b8">'+left+'</span>':'')+'</span><button onclick="rmCancel('+r.id+')" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px">إلغاء</button></div>';}).join('');
 }
 function rmAdd(){
   var t=(document.getElementById('rmTxt').value||'').trim(),m=Number(document.getElementById('rmMin').value)||0;
