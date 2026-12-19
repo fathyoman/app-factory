@@ -26,6 +26,7 @@ globalThis.localStorage = {
 globalThis.document = { getElementById: () => null };
 const msgs = [];
 globalThis.addMsg = (c, t) => msgs.push([c, String(t)]);
+globalThis.nvSay = (t) => msgs.push(['bot', String(t)]);
 globalThis.DG = { add: () => {} };
 function cut(a, b) {
   const i = PAGE.indexOf(a), j = PAGE.indexOf(b, i);

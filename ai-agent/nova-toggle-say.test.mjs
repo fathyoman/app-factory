@@ -61,3 +61,26 @@ test('the exact-alarm permission explains itself next to its row', () => {
   assert.ok(b.includes('nvSay('), 'the permission note still goes to the chat');
   assert.ok(!b.includes("addMsg('bot'"), 'the permission note still goes to the chat');
 });
+
+test('the brain test answers next to its own button', () => {
+  const i = page.indexOf('async function brainProve(');
+  assert.ok(i >= 0, 'brainProve is missing');
+  const b = page.slice(i, page.indexOf('\n}', i));
+  assert.ok(b.includes("document.getElementById('brainProveBtn')"), 'the brain answer has no anchor');
+  assert.ok(b.includes('nvSay('), 'the brain answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the brain answer still goes to the chat');
+});
+
+test('a brain download that does not start says so next to the button', () => {
+  const b = body('brainDl');
+  assert.ok(b.includes('nvSay('), 'the download answer still goes to the chat');
+  assert.ok(!b.includes("addMsg('bot'"), 'the download answer still goes to the chat');
+});
+
+test('the backup line lands next to the memory numbers', () => {
+  const i = page.indexOf('async function backupChat(');
+  assert.ok(i >= 0, 'backupChat is missing');
+  const b = page.slice(i, page.indexOf('\n}', i));
+  assert.ok(b.includes("document.getElementById('memStats')"), 'the backup answer has no anchor');
+  assert.ok(!b.includes("addMsg('bot'"), 'the backup answer still goes to the chat');
+});

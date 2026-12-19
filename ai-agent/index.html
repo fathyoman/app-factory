@@ -928,27 +928,28 @@ function brainRefresh(){
 }
 /* أول مرة: بعد التنزيل، زرار واحد يسألها سؤال ويعرض ردها ووقته. كده «شغالة» بتبان مش بتتقال. */
 async function brainProve(){
-  var b=brainB();if(!b||!b.ask){addMsg('bot','دماغ نوفا مش موجودة في النسخة دي.');return;}
+  var _pb=document.getElementById('brainProveBtn');
+  var b=brainB();if(!b||!b.ask){nvSay('دماغ نوفا مش موجودة في النسخة دي.',_pb);return;}
   var t0=Date.now();
-  addMsg('bot','بسألها سؤال على الموبايل من غير نت…');
+  nvSay('بسألها سؤال على الموبايل من غير نت…',_pb);
   var r={};
   try{r=JSON.parse(b.ask('أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.')||'{}');}
-  catch(e){addMsg('bot','الاختبار فشل: '+((e&&e.message)||e));return;}
+  catch(e){nvSay('الاختبار فشل: '+((e&&e.message)||e),_pb);return;}
   var ms=Date.now()-t0;
-  if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');addMsg('bot','دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300));}
-  else{addMsg('bot','منزّلة بس مش بترد ('+ms+' مللي): '+((r&&(r.reason||r.kind))||'سبب غير معروف'));}
+  if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');nvSay('دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300),_pb);}
+  else{nvSay('منزّلة بس مش بترد ('+ms+' مللي): '+((r&&(r.reason||r.kind))||'سبب غير معروف'),_pb);}
   try{brainRefresh();}catch(e){}
 }
 function brainDl(){
   var b=brainB();if(!b||!b.download){return;}
   var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;dl.textContent='بينزل…';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
-  try{b.download();}catch(e){if(dl){dl.disabled=false;}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}addMsg('bot','زرار التنزيل مابدا: '+((e&&e.message)||e));return;}
+  try{b.download();}catch(e){if(dl){dl.disabled=false;}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
   /* لو مافيش أي تقدم بعد ٦ ثواني، السبب اللي التطبيق سجّله هو اللي بيتقال، مش زرار بيفضل ساكت. */
   setTimeout(function(){
     var j={};try{j=JSON.parse(b.statusJson());}catch(e){return;}
     if(j.ready||j.state==='DOWNLOADING'||j.state==='PARTIAL'){return;}
-    addMsg('bot','التنزيل مابدا: '+((j.storedError||j.reason||j.state)||'مفيش سبب مسجّل'));
+    nvSay('التنزيل مابدا: '+((j.storedError||j.reason||j.state)||'مفيش سبب مسجّل'),dl);
     brainRefresh();
   },6000);
 }
@@ -1038,8 +1039,9 @@ async function clearChat(){
 async function backupChat(){
   var all=await DB.all();
   var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
-  if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(data))),'application/json');addMsg('bot','النسخة الاحتياطية في التنزيلات.');}
-  else{addMsg('bot','النسخ الاحتياطي متاح من التطبيق بس.');}
+  var _ms=document.getElementById('memStats');
+  if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(data))),'application/json');nvSay('النسخة الاحتياطية في التنزيلات.',_ms);}
+  else{nvSay('النسخ الاحتياطي متاح من التطبيق بس.',_ms);}
 }
 document.getElementById('importFile').addEventListener('change',async function(e){
   var f=e.target.files[0];if(!f){return;}
