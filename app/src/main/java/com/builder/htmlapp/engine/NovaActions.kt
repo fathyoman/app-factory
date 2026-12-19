@@ -54,8 +54,16 @@ sealed class NovaOutcome {
     /** إرسال: اتعملت مسودة، والفعل ما اتنفذش ومش هيتنفذ من نوفا. */
     data class Drafted(val draft: SendDraft) : NovaOutcome()
 
-    /** محتاج موافقة. مفيش أي حاجة اتنفذت. [id] بيتقدم لـ[answer]. */
-    data class NeedsApproval(val id: String, val question: GateQuestion) : NovaOutcome()
+    /**
+     * محتاج موافقة. مفيش أي حاجة اتنفذت. [id] و[token] بيتقدموا لـ[answer]، والجواب بيترفض لو
+     * الـtoken مش بتاع نفس الفعل أو لو [expiresAt] عدّى.
+     */
+    data class NeedsApproval(
+        val id: String,
+        val question: GateQuestion,
+        val token: String = "",
+        val expiresAt: Long = 0L
+    ) : NovaOutcome()
 
     /** صاحب الجهاز وافق على أداة بترجع نص: الصفحة تعيد النداء، والسماح بيتمشّى مرة واحدة. */
     object Granted : NovaOutcome()
@@ -83,7 +91,9 @@ sealed class NovaOutcome {
 class NovaActions(
     private val gate: PermissionGate,
     private val log: ActionLog? = null,
-    actions: List<NovaAction> = NovaCatalog.all
+    actions: List<NovaAction> = NovaCatalog.all,
+    /** الساعة بتتقدم من بره، عشان الصلاحية تتحسب على البنش. */
+    private val now: () -> Long = { System.currentTimeMillis() }
 ) {
 
     companion object {
@@ -101,7 +111,9 @@ class NovaActions(
          * اللي بيحصل بعد الموافقة لما اللي اتسأل عنه مش الـcommit: مسودة إرسال مثلًا، اللي لازم
          * تتقدم للصفحة مش تتنفذ.
          */
-        val approve: (() -> NovaOutcome)? = null
+        val approve: (() -> NovaOutcome)? = null,
+        /** بصمة الفعل + وقت انتهاء السؤال: الجواب لازم يطابقهم. */
+        val ticket: GateTicket.Ticket
     )
 
     private val byId: Map<String, NovaAction> = actions.associateBy { it.id }
@@ -185,8 +197,14 @@ class NovaActions(
      * جواب صاحب الجهاز على سؤال معلّق. «دايماً» بتتحول لقاعدة دايمة قبل التنفيذ،
      * فالمرة الجاية مش هتسأل. الرفض بينفّذ ولا حاجة.
      */
-    fun answer(id: String, answer: GateAnswer): NovaOutcome {
-        val p = pending.remove(id) ?: return NovaOutcome.Denied("مفيش سؤال بالرقم ده")
+    fun answer(id: String, token: String, answer: GateAnswer): NovaOutcome {
+        pruneExpired()
+        val p = pending.remove(id) ?: return NovaOutcome.Denied("مفيش سؤال بالرقم ده، أو انتهت صلاحيته")
+        /* الجواب لازم يكون للسؤال ده بالظبط، وفي وقته. رقم لوحده مش كفاية. */
+        if (!GateTicket.accepts(p.ticket, token, now())) {
+            log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "جواب مش مطابق للسؤال")
+            return NovaOutcome.Denied("الجواب مش مطابق للسؤال ده، أو السؤال انتهت صلاحيته. اطلب الفعل تاني.")
+        }
         if (answer == GateAnswer.REJECT) {
             log?.record(p.action.id, p.resource, ActionLog.Outcome.DENIED, "المستخدم رفض")
             return NovaOutcome.Denied("مرفوض")
@@ -238,12 +256,14 @@ class NovaActions(
             return NovaOutcome.Denied("فيه أسئلة كتير مستنية موافقة. خلّصها الأول.")
         }
         val qid = "gate-" + seq.incrementAndGet()
-        pending[qid] = Pending(action, resource, if (permitOnly) null else commit, args.toMap(), onApprove)
+        val ticket = GateTicket.Ticket(qid, GateTicket.hash(action.id, resource, args), now() + GateTicket.TTL_MS)
+        pending[qid] = Pending(action, resource, if (permitOnly) null else commit, args.toMap(), onApprove, ticket)
         log?.record(action.id, resource, ActionLog.Outcome.DENIED,
             if (untraced.isEmpty()) "مستني موافقة" else "مستني موافقة: مش من كلام المستخدم")
         val note = if (untraced.isEmpty()) "" else Provenance.why(untraced)
         return NovaOutcome.NeedsApproval(
-            qid, GateQuestion(action.id, action.category, resource, action.effect, args, note))
+            qid, GateQuestion(action.id, action.category, resource, action.effect, args, note),
+            ticket.hash, ticket.expiresAt)
     }
 
     private fun permitKey(id: String, args: Map<String, String>): String =
@@ -259,6 +279,16 @@ class NovaActions(
             } else {
                 if (permits.replace(key, n, n - 1)) return true
             }
+        }
+    }
+
+    /** الأسئلة اللي عدّى وقتها مابتستناش جواب: بتتشال، وأي جواب عليها بيترفض. */
+    fun pruneExpired() {
+        val t = now()
+        val it = pending.entries.iterator()
+        while (it.hasNext()) {
+            val e = it.next()
+            if (!GateTicket.fresh(e.value.ticket, t)) it.remove()
         }
     }
 
@@ -383,9 +413,9 @@ object NovaGate {
     }
 
     @JvmStatic
-    fun answer(id: String, answer: GateAnswer): NovaOutcome {
+    fun answer(id: String, token: String, answer: GateAnswer): NovaOutcome {
         val a = actions ?: return NovaOutcome.Denied("البوابة مش متركّبة: مفيش تنفيذ")
-        return a.answer(id, answer)
+        return a.answer(id, token, answer)
     }
 
     /** للتستات ولإعادة التركيب بعد تغيير الإعدادات. */

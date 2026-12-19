@@ -29,6 +29,13 @@ class NovaActionsTest {
     private fun actions(gate: PermissionGate, list: List<NovaAction> = NovaCatalog.all) =
         NovaActions(gate, null, list)
 
+    /** نفس الأفعال، بس بساعة بنقدر نقدّمها: الصلاحية بتتحسب على البنش. */
+    private fun actionsAt(clock: () -> Long, gate: PermissionGate = PermissionGate(), list: List<NovaAction> = NovaCatalog.all) =
+        NovaActions(gate, null, list, clock)
+
+    private fun deleteAction() =
+        NovaAction("delete_file", GateCategory.DELETE, GateEffect.WRITE, "حذف") { it["path"].orEmpty() }
+
     @Test
     fun unknownActionNeverRuns() {
         val body = Body()
@@ -68,7 +75,7 @@ class NovaActionsTest {
         // السؤال بياخد وسايط الفعل معاه، عشان الصفحة تعيد نفس النداء بعد الموافقة.
         assertEquals("/sdcard/x", (asked as NovaOutcome.NeedsApproval).question.args["path"])
 
-        val ok = a.answer(asked.id, GateAnswer.ONCE)
+        val ok = a.answer(asked.id, asked.token, GateAnswer.ONCE)
         assertTrue(ok is NovaOutcome.Ran)
         assertEquals(1, body.runs)
         assertEquals(0, a.pendingCount())
@@ -83,7 +90,7 @@ class NovaActionsTest {
         assertTrue(first is NovaOutcome.NeedsApproval)
         assertEquals(0, runs)
 
-        assertTrue(a.answer((first as NovaOutcome.NeedsApproval).id, GateAnswer.ONCE) is NovaOutcome.Granted)
+        assertTrue(a.answer((first as NovaOutcome.NeedsApproval).id, (first as NovaOutcome.NeedsApproval).token, GateAnswer.ONCE) is NovaOutcome.Granted)
         assertEquals(0, runs)
 
         val retry = a.invoke(NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs"), Commit { runs++; true })
@@ -103,12 +110,12 @@ class NovaActionsTest {
         val gate = PermissionGate()
         val a = actions(gate, catalog(listOf(delete)))
         val asked = a.invoke("delete_file", mapOf("path" to "/sdcard/x"), body.commit()) as NovaOutcome.NeedsApproval
-        val out = a.answer(asked.id, GateAnswer.REJECT)
+        val out = a.answer(asked.id, asked.token, GateAnswer.REJECT)
         assertTrue(out is NovaOutcome.Denied)
         assertEquals(0, body.runs)
         assertTrue(gate.rules().isEmpty())
         // سؤال اتشال: الجواب التاني مش هينفّذ حاجة.
-        assertTrue(a.answer(asked.id, GateAnswer.ONCE) is NovaOutcome.Denied)
+        assertTrue(a.answer(asked.id, asked.token, GateAnswer.ONCE) is NovaOutcome.Denied)
         assertEquals(0, body.runs)
     }
 
@@ -120,7 +127,7 @@ class NovaActionsTest {
         val a = actions(gate, catalog(listOf(delete)))
         val first = Body()
         val asked = a.invoke("delete_file", mapOf("path" to "/sdcard/x"), first.commit()) as NovaOutcome.NeedsApproval
-        assertTrue(a.answer(asked.id, GateAnswer.ALWAYS) is NovaOutcome.Ran)
+        assertTrue(a.answer(asked.id, asked.token, GateAnswer.ALWAYS) is NovaOutcome.Ran)
         assertEquals(1, first.runs)
         assertEquals(1, gate.rules().size)
 
@@ -148,7 +155,7 @@ class NovaActionsTest {
             Commit { runs++; true }, DraftSink { }, permitOnly = true
         )
         assertTrue(first is NovaOutcome.NeedsApproval)
-        assertTrue(a.answer((first as NovaOutcome.NeedsApproval).id, GateAnswer.ONCE) is NovaOutcome.Granted)
+        assertTrue(a.answer((first as NovaOutcome.NeedsApproval).id, (first as NovaOutcome.NeedsApproval).token, GateAnswer.ONCE) is NovaOutcome.Granted)
         assertEquals(0, runs)
 
         val other = a.invoke(
@@ -171,7 +178,7 @@ class NovaActionsTest {
             NovaCatalog.DEVICE_COMMAND, linkedMapOf("tool" to "revoke", "arg" to "com.x", "perm" to "op:CAMERA"),
             Commit { runs++; true }, DraftSink { }, permitOnly = true
         ) as NovaOutcome.NeedsApproval
-        a.answer(first.id, GateAnswer.ONCE)
+        a.answer(first.id, first.token, GateAnswer.ONCE)
         val same = a.invoke(
             NovaCatalog.DEVICE_COMMAND, linkedMapOf("perm" to "op:CAMERA", "arg" to "com.x", "tool" to "revoke"),
             Commit { runs++; true }
@@ -189,7 +196,7 @@ class NovaActionsTest {
             NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
             Commit { true }, DraftSink { }, permitOnly = true
         ) as NovaOutcome.NeedsApproval
-        assertTrue(a.answer(asked.id, GateAnswer.ALWAYS) is NovaOutcome.Granted)
+        assertTrue(a.answer(asked.id, asked.token, GateAnswer.ALWAYS) is NovaOutcome.Granted)
         assertEquals(1, gate.rules().size)
         assertEquals(GateState.ALLOWED, gate.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "appops")).state)
         assertEquals(GateState.ASK, gate.decide(GateCategory.COMMANDS, "labs", GateEffect.EXECUTE, mapOf("tool" to "labs", "arg" to "pm")).state)
@@ -219,7 +226,7 @@ class NovaActionsTest {
             NovaCatalog.DEVICE_COMMAND, mapOf("tool" to "labs", "arg" to "appops"),
             Commit { true }, DraftSink { }, permitOnly = true
         ) as NovaOutcome.NeedsApproval
-        a.answer(asked.id, GateAnswer.ALWAYS)
+        a.answer(asked.id, asked.token, GateAnswer.ALWAYS)
         assertEquals(1, gate.rules().size)
         assertEquals("labs", gate.rules()[0].resource)
         assertEquals(mapOf("arg" to "appops", "tool" to "labs"), gate.rules()[0].args)
@@ -388,5 +395,55 @@ class NovaActionsTest {
         } finally {
             NovaGate.reset()
         }
+    }
+
+    @Test
+    fun aQuestionIsOnlyAnsweredByItsOwnTicket() {
+        // رقم السؤال لوحده ما بقاش كفاية: الجواب لازم يجيب البصمة اللي السؤال اتبعت بيها.
+        val body = Body()
+        val a = actionsAt({ 1_000L }, list = catalog(listOf(deleteAction())))
+        val asked = a.invoke("delete_file", mapOf("path" to "/sdcard/x"), body.commit()) as NovaOutcome.NeedsApproval
+        assertTrue(asked.token.isNotEmpty())
+        assertEquals(0, body.runs)
+
+        // بلا token
+        assertTrue(a.answer(asked.id, "", GateAnswer.ONCE) is NovaOutcome.Denied)
+        assertEquals(0, body.runs)
+
+        // ببصمة فعل تاني
+        val other = a.invoke("delete_file", mapOf("path" to "/sdcard/y"), body.commit()) as NovaOutcome.NeedsApproval
+        assertTrue(a.answer(asked.id, other.token, GateAnswer.ONCE) is NovaOutcome.Denied)
+        assertEquals(0, body.runs)
+
+        // بالبصمة الصح
+        val ok = a.answer(asked.id, asked.token, GateAnswer.ONCE)
+        assertTrue(ok is NovaOutcome.Ran)
+        assertEquals(1, body.runs)
+    }
+
+    @Test
+    fun aQuestionThatWaitedTooLongIsRefusedAndDropped() {
+        var t = 1_000L
+        val body = Body()
+        val a = actionsAt({ t }, list = catalog(listOf(deleteAction())))
+        val asked = a.invoke("delete_file", mapOf("path" to "/sdcard/x"), body.commit()) as NovaOutcome.NeedsApproval
+        assertEquals(1, a.pendingCount())
+
+        t += GateTicket.TTL_MS + 1
+        assertTrue(a.answer(asked.id, asked.token, GateAnswer.ONCE) is NovaOutcome.Denied)
+        assertEquals(0, body.runs)
+        assertEquals(0, a.pendingCount())
+    }
+
+    @Test
+    fun anExpiredQuestionIsPrunedBeforeTheNextOneIsAsked() {
+        var t = 1_000L
+        val body = Body()
+        val a = actionsAt({ t }, list = catalog(listOf(deleteAction())))
+        a.invoke("delete_file", mapOf("path" to "/sdcard/1"), body.commit())
+        t += GateTicket.TTL_MS + 1
+        val fresh = a.invoke("delete_file", mapOf("path" to "/sdcard/2"), body.commit()) as NovaOutcome.NeedsApproval
+        assertEquals(1, a.pendingCount())
+        assertTrue(a.answer(fresh.id, fresh.token, GateAnswer.ONCE) is NovaOutcome.Ran)
     }
 }

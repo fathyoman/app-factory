@@ -42,7 +42,8 @@
     var q = current;
     if (!A || !q) { close(); return; }
     var out = '';
-    try { out = String(A.gateAnswer(q.id, how) || ''); } catch (e) { out = ''; }
+    /* الـtoken بيرجع مع الجواب: من غيره الطبقة الأصلية بترفض، لأن رقم السؤال لوحده مش دليل. */
+    try { out = String(A.gateAnswer(q.id, how, q.token || '') || ''); } catch (e) { out = ''; }
     close();
     var retry = out.indexOf('"retry":true') >= 0;
     if (how === 'reject') { return; }

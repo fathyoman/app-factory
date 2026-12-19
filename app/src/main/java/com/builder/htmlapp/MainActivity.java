@@ -1842,14 +1842,19 @@ public class MainActivity extends Activity {
                 } catch (Throwable t) { return "{\"none\":true}"; }
             }
             /** جواب صاحب الجهاز على سؤال البوابة: once | always | reject. «دايماً» بتتحول لقاعدة دايمة. */
-            @JavascriptInterface public String gateAnswer(String id, String answer) {
+            /**
+             * جواب صاحب الجهاز. لازم يجيب معاه الـtoken اللي السؤال اتبعت بيه: رقم لوحده كان كفاية
+             * لأي حاجة شغالة في الصفحة توافق على فعل ما شافتهوش، وللسؤال اللي عدّى وقته.
+             */
+            @JavascriptInterface public String gateAnswer(String id, String answer, String token) {
                 if (!isTrustedCaller()) { return "{\"ok\":false}"; }
                 com.builder.htmlapp.engine.GateAnswer a = "always".equalsIgnoreCase(answer)
                     ? com.builder.htmlapp.engine.GateAnswer.ALWAYS
                     : "reject".equalsIgnoreCase(answer)
                         ? com.builder.htmlapp.engine.GateAnswer.REJECT
                         : com.builder.htmlapp.engine.GateAnswer.ONCE;
-                com.builder.htmlapp.engine.NovaOutcome out = com.builder.htmlapp.engine.NovaGate.answer(id, a);
+                com.builder.htmlapp.engine.NovaOutcome out =
+                    com.builder.htmlapp.engine.NovaGate.answer(id, token == null ? "" : token, a);
                 if (out instanceof com.builder.htmlapp.engine.NovaOutcome.Granted) {
                     return "{\"ok\":true,\"retry\":true}";
                 }
@@ -2787,6 +2792,8 @@ public class MainActivity extends Activity {
             o.put("resource", q.getResource());
             o.put("effect", q.getEffect().name());
             o.put("question", q.text());
+            o.put("token", ask.getToken());
+            o.put("expiresAt", ask.getExpiresAt());
             org.json.JSONObject args = new org.json.JSONObject();
             for (java.util.Map.Entry<String, String> e : q.getArgs().entrySet()) {
                 args.put(e.getKey(), e.getValue());
