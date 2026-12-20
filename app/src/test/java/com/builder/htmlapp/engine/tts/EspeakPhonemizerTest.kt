@@ -21,12 +21,34 @@ class EspeakPhonemizerTest {
         val p = EspeakPhonemizer(native("(arz)ʔˈaːla ɡˈamiːl")).phonemize("آلة جميل")
         assertNotNull(p)
         assertEquals(p!!.tokens.size, p.stress.size)
-        /* ʔ ˈ aː l a ɡ ˈ a m iː l  ->  nine tokens after the two stress marks become a feature, and the
-           stress lands on the token that follows each mark: aː (index 1) and the second a (index 5). */
+        /* The word pass runs first and moves the stress to where the Cairene rule puts it: espeak had
+           ɡˈamiːl, the rule has ɡamˈiːl (a superheavy final takes it). Nine tokens either way, with
+           the stress on aː (index 1) and on iː (index 7). */
+        assertEquals("ʔˈaːla ɡamˈiːl", ArzPost.surfaceLine("(arz)ʔˈaːla ɡˈamiːl"))
         assertEquals(9, p.tokens.size)
         assertEquals(1, p.stress[1])
-        assertEquals(1, p.stress[5])
+        assertEquals(1, p.stress[7])
         assertEquals(0, p.stress[0])
+    }
+
+    @Test
+    fun a_sentence_reaches_the_graph_as_the_reference_writes_it() {
+        /* The line espeak-arz prints for this sentence, with the stress marks as it placed them. */
+        val raw = "ʔˈahlan jˈa fˈatħi\nʔinnahˈarda idːˈunja ħˈelwa"
+        val p = EspeakPhonemizer(native(raw)).phonemize("أهلا يا فتحي، النهارده الدنيا حلوة")
+        assertNotNull(p)
+        /* One long vowel per word, the geminate spelled twice, and a glottal onset on الدنيا, which
+           espeak wrote vowel-initial: that ʔ is the extra token the word pass adds. */
+        assertEquals("ʔˈahlan jˈa fˈatħi ʔinnahˈarda ʔiddˈunja ħˈelwa", ArzPost.surfaceLine(raw))
+        assertEquals(36, p!!.tokens.size)
+        assertEquals(
+            "18,44,30,33,44,32,36,44,19,44,13,28,46,18,46,32,32,44,30,44,34,14,44,18,46,14,14,48,32,36,44,28,50,33,35,44",
+            p.tokens.joinToString(",")
+        )
+        assertEquals(
+            "0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0",
+            p.stress.joinToString(",")
+        )
     }
 
     @Test

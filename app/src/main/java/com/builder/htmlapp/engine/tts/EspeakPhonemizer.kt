@@ -20,7 +20,10 @@ class EspeakPhonemizer(private val native: Native) : TinyVocaEngine.Phonemizer {
 
     override fun phonemize(text: String): TinyVocaEngine.Phones? {
         val ipa = try { native.phonemize(text) } catch (t: Throwable) { null } ?: return null
-        val cleaned = try { TinyVocaClean.clean(ipa, text) } catch (e: IllegalArgumentException) { return null }
+        /* espeak's rules run inside one dictionary word; the reference's word pass repairs what that
+           leaves behind (a second long vowel, a CCC, a missing glottal onset, the stress). */
+        val surface = ArzPost.surfaceLine(ipa)
+        val cleaned = try { TinyVocaClean.clean(surface, text) } catch (e: IllegalArgumentException) { return null }
         if (cleaned.isEmpty()) { return null }
         val tokens = try { TinyVocaTokens.tokens(cleaned) } catch (e: IllegalArgumentException) { return null }
         if (tokens.isEmpty()) { return null }

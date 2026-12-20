@@ -153,6 +153,16 @@ class ArzPostTest {
     }
 
     @Test
+    fun a_line_keeps_its_words_and_gets_the_word_pass_each() {
+        assertEquals(
+            "ʔˈahlan jˈa fˈatħi ʔinnahˈarda ʔiddˈunja ħˈelwa",
+            ArzPost.surfaceLine("ʔˈahlan jˈa fˈatħi\nʔinnahˈarda idːˈunja ħˈelwa")
+        )
+        assertEquals("", ArzPost.surfaceLine("   "))
+        assertEquals("", ArzPost.surfaceLine("(arz)"))
+    }
+
+    @Test
     fun the_table_is_the_size_it_says() {
         assertTrue("the table lost cases: ${cases.size}", cases.size >= 90)
         assertTrue("no glide case", cases.any { it.raw == "tilifizjunaːt" })

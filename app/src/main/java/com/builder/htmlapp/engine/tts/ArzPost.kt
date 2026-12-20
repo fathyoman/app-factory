@@ -115,6 +115,7 @@ object ArzPost {
     private val INITIAL_VOWEL = Regex("^[aeiouɑ]")
     private val PROCLITIC_GLOTTAL = Regex("^((?:li|wi|wu|bi|fi|ha|ʕa|ka)ʔ)ʔ")
     private val SYL_VOWEL = Regex("[aeiouɑ]ː?")
+    private val WHITESPACE = Regex("\\s+")
 
     /** Step 1 on a whole espeak line: the language markers and the marks that are markup, not sound. */
     fun stripMarkup(ph: String): String =
@@ -317,6 +318,14 @@ object ArzPost {
         val pos = nuclei[k].range.first
         return w.substring(0, pos) + "ˈ" + w.substring(pos)
     }
+
+    /**
+     * A whole espeak line: each word through [surface], joined back with one space. This is the
+     * reference's per-word pass over espeak's output, and the point where its IPA becomes the
+     * model's.
+     */
+    fun surfaceLine(line: String): String =
+        line.split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ") { surface(it) }
 
     /**
      * The espeak path as the reference runs it, for one word with no clitic: prepare, finish,
