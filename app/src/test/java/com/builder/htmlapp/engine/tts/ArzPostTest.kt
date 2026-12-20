@@ -171,4 +171,51 @@ class ArzPostTest {
         assertEquals("", ArzPost.stripMarkup("(arz)"))
         assertEquals("ɡamiːl", ArzPost.stripMarkup("(arz)ɡamiːl."))
     }
+
+    @Test
+    fun an_article_after_a_vowel_hands_its_consonant_to_the_host() {
+        /* The reference on these lines: في البيت -> fi lbeːt, على الفاضي -> ʕala lfɑːdi,
+           أكلت التفاحة -> ʔakalt ittuffaːħa (consonant before it: vowel kept, glottal gone). */
+        assertEquals(
+            "fˈi lbˈeːt",
+            ArzPost.surfaceLine("fˈi ʔilbˈeːt", "في البيت")
+        )
+        assertEquals(
+            "ʕˈala lfˈɑːdi",
+            ArzPost.surfaceLine("ʕˈala ʔilfˈɑːdˤi", "على الفاضي")
+        )
+        assertEquals(
+            "ʔakˈalt ittuffˈaːħa",
+            ArzPost.surfaceLine("ʔakˈalt ʔittuffˈaːħa", "اكلت التفاحة")
+        )
+        /* A consonant before it keeps the article's vowel and loses only the glottal (min ilbeːt). */
+        assertEquals(
+            "rˈaːjeħ ilbˈeːt",
+            ArzPost.surfaceLine("rˈaːjeħ ʔilbˈeːt", "رايح البيت")
+        )
+    }
+
+    @Test
+    fun a_word_that_is_not_an_article_keeps_its_glottal() {
+        /* إن and إزاي come out of espeak as ʔiCC too, and the text is what tells them apart: the
+           reference's rule reads the text word, so a phoneme-only rule would eat them. */
+        assertEquals(
+            "xˈɑːlid ʔˈinna",
+            ArzPost.surfaceLine("xˈɑːlid ʔˈinna", "خالد إننا")
+        )
+        assertEquals(
+            "mˈiʃ ʔˈizaj",
+            ArzPost.surfaceLine("mˈiʃ ʔizaj", "مش إزاي")
+        )
+    }
+
+    @Test
+    fun a_line_whose_words_do_not_pair_keeps_the_word_pass_alone() {
+        /* espeak spells a number out or drops a word; pairing the rest by position would elide an
+           article onto the wrong host, so the line is left as the word pass made it. */
+        assertEquals(
+            "fˈi ʔilbˈeːt ʔiddˈunja",
+            ArzPost.surfaceLine("fˈi ʔilbˈeːt ʔiddˈunja", "في البيت")
+        )
+    }
 }

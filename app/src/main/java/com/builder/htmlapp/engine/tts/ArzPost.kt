@@ -117,6 +117,18 @@ object ArzPost {
     private val SYL_VOWEL = Regex("[aeiouɑ]ː?")
     private val WHITESPACE = Regex("\\s+")
 
+    /* Cross-word rule 1, from the reference's sandhi.elide_article: what follows a vowel-final word
+       loses the glottal of its hamzat al-wasl, and an article's ʔi goes entirely, its consonant
+       joining the host (fi lbeːt). After a consonant the article keeps its vowel and only the
+       glottal goes (min ilbeːt). The text decides which words are articles: إن and إزاي also come
+       out of espeak as ʔiCC and must never be touched. */
+    private val VOWEL_END = Regex("[aeiouɑ]ː?$")
+    private val ARTICLE = Regex("^ʔ?[ie](l|([^aeiouɑː])\\2)(.*)$")
+    private val HAMZAT_I_E = Regex("^ʔ[ie]")
+    private val TEXT_ARTICLE = Regex("^(?:و|ف|ب|ك|ل)?(?:ال|لل)")
+    private val TEXT_HARAKAT = Regex("[\u064B-\u0652]")
+    private val WASL = Regex("^[ie][^aeiouɑːˈˌʔ][^aeiouɑːːˈˌ]")
+
     /** Step 1 on a whole espeak line: the language markers and the marks that are markup, not sound. */
     fun stripMarkup(ph: String): String =
         LANG_MARK.replace(ph) { "" }.filterNot { it in STRIP }
@@ -326,6 +338,43 @@ object ArzPost {
      */
     fun surfaceLine(line: String): String =
         line.split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ") { surface(it) }
+
+    /**
+     * A whole line with its text beside it: the per-word pass, then the cross-word rule that needs
+     * the words.
+     *
+     * The two sides are only paired when they have the same number of words; a line where espeak
+     * split or dropped one (a number, a spelled-out letter) keeps the word pass alone rather than
+     * eliding an article onto the wrong host.
+     */
+    fun surfaceLine(line: String, text: String): String {
+        val ipa = line.split(WHITESPACE).filter { it.isNotEmpty() }
+        val words = text.split(WHITESPACE).filter { it.isNotEmpty() }
+        val out = ipa.mapTo(ArrayList(ipa.size)) { surface(it) }
+        if (words.size != out.size) { return out.joinToString(" ") }
+        elideArticle(out, words)
+        return out.joinToString(" ")
+    }
+
+    /** Rule 1 in place: the article after a vowel, and the glottal of hamzat al-wasl anywhere. */
+    private fun elideArticle(words: MutableList<String>, text: List<String>) {
+        for (i in 1 until words.size) {
+            val prev = words[i - 1]
+            val cur = words[i]
+            if (prev.isEmpty() || cur.isEmpty()) { continue }
+            if (!TEXT_ARTICLE.containsMatchIn(TEXT_HARAKAT.replace(text[i], ""))) { continue }
+            if (!VOWEL_END.containsMatchIn(prev)) {
+                if (HAMZAT_I_E.containsMatchIn(cur)) { words[i] = cur.substring(1) }
+                continue
+            }
+            val m = ARTICLE.find(cur) ?: continue
+            val geminate = m.groupValues[2]
+            val cons = if (geminate.isEmpty()) "l" else geminate
+            var rest = if (geminate.isEmpty()) m.groupValues[3] else cons + m.groupValues[3]
+            if (rest.isNotEmpty() && rest[0] in VOWELS && !WASL.containsMatchIn(rest)) { rest = "ʔ" + rest }
+            words[i] = cons + rest
+        }
+    }
 
     /**
      * The espeak path as the reference runs it, for one word with no clitic: prepare, finish,
