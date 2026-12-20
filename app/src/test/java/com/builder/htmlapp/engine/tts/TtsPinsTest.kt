@@ -33,7 +33,9 @@ class TtsPinsTest {
         assertEquals("the default model is the Egyptian one", TtsPins.EGYPTIAN.id, m.id)
         assertEquals("the default voice must exist in the voice list", 1, m.defaultVoiceValue())
         assertEquals("female is voice 1", "arzcs_female", m.defaultVoice)
-        assertTrue("the male voice stays available as a choice", m.voiceValue("arzcs_male") > 0)
+        /* config.json lists ["arzcs_male", "arzcs_female"] and the measured female is 1, so the number is
+           the 0-based index: male is 0. */
+        assertEquals("the male voice stays available as a choice", 0, m.voiceValue("arzcs_male"))
         assertEquals("24 kHz is what the graph outputs", 24000, m.sampleRate)
     }
 

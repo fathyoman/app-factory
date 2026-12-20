@@ -89,11 +89,16 @@ object TtsPins {
         ),
         voices = listOf(
             TtsVoice("arzcs_female", 1, "أنثوي (افتراضي)"),
-            TtsVoice("arzcs_male", 2, "مذكر (فيه عيب: «يا فتحي» بتطلع «يفتحي»)")
+            /* config.json lists speakers as ["arzcs_male", "arzcs_female"], and the measured default
+               is female = 1: the voice number is the 0-based index in that list, so male is 0. The
+               earlier "2" was a guess and would have spoken the wrong voice. */
+            TtsVoice("arzcs_male", 0, "مذكر (فيه عيب: «يا فتحي» بتطلع «يفتحي»)")
         ),
         defaultVoice = "arzcs_female",
         dir = "tts/tiny-voca",
-        note = "24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل."
+        note = "24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل. " +
+            "من config.json عند نفس الكوميت: vocab 84، أقصى 512 توكن و3000 فريم (حوالي 32 ثانية)، " +
+            "والأصوات بترتيب [arzcs_male, arzcs_female] فالصوت رقمه index في القايمة."
     )
 
     val MODELS: List<TtsModel> = listOf(EGYPTIAN)

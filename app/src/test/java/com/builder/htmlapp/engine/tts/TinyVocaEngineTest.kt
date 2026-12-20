@@ -45,7 +45,7 @@ class TinyVocaEngineTest {
         assertEquals(4, tokens)
 
         e.synthesize("أهلا يا فتحي", "arzcs_male")
-        assertEquals("the male voice is number 2 in the model", 2L, voice)
+        assertEquals("the male voice is index 0 in config.json's speaker list", 0L, voice)
     }
 
     @Test
