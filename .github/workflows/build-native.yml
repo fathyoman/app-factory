@@ -77,6 +77,9 @@ jobs:
           cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
           cp native-tts/WakeMic.java app/src/main/java/com/builder/htmlapp/WakeMic.java
           cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
+          # الملفين دول بيتنادوا من NativeArz، فلو ماتنقلوش البناء بيفشل (حصل فعلًا في 1294)
+          cp native-tts/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/PlaybackDrain.java
+          cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
           # the model's text-side files are small (config + four lexicons): they ship in the APK.
