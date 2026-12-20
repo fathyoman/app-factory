@@ -59,7 +59,7 @@ test('the saved speed is the one shown, and it reaches the bridge', () => {
   const calls = [];
   const h = run({ saved: '0.7', bridge: { speed: () => 0.7, setSpeed: (v) => calls.push(v) } });
   h.ctx.arzSpeedPaint();
-  assert.equal(h.els.arzSpeedBtn.textContent, 'سرعة الصوت المصري: 0.7×');
+  assert.equal(h.els.arzSpeedBtn.textContent, 'سرعة الصوت المصري: 0.7 (الطبيعي 1.0)');
   h.ctx.arzSpeedTap();
   assert.deepEqual(calls, [1.0], 'the bridge was not told about the new speed');
 });
