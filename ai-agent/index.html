@@ -889,6 +889,15 @@ function nvMemTerms(q){
   }
   return out.slice(0,8);
 }
+/* مطابقة كلمة: تساوي، أو واحدة بادئة للتانية، أو أول ٤ حروف واحدة والكلمة طويلة كفاية.
+   ده اللي بيخلي «صلاة» تلاقي «الصلوات» و«الأب» تلاقي «أبويا»، من غير ما «اب» تلاقي «ابيض»
+   (الكلمتين قصيرين فمابيتقارنوش بالبادئة). */
+function nvMemWordHit(tok,term){
+  if(tok===term){return true;}
+  if(term.length>=4&&(tok.indexOf(term)===0||term.indexOf(tok)===0)){return true;}
+  if(term.length>=5&&tok.length>=5&&tok.slice(0,4)===term.slice(0,4)){return true;}
+  return false;
+}
 function nvMemIntent(q){
   var s=nvMemNorm(q);
   if(/(^| )(فاكر|فاكرة|افتكر|بتفتكر|تفتكر)( |$)/.test(s)){return true;}
@@ -906,8 +915,16 @@ function nvMemPick(hits,terms){
     var h=hits[i]||{};
     var t=nvMemNorm(h.t);
     if(!t){continue;}
+    /* «الكتاب» في السؤال و«كتاب» في الكلام واحد: أداة التعريف بتتشال من الطرفين قبل المقارنة،
+       والكلمة بتتحسب مرة واحدة برضه — عشان كلمة واحدة من كلمتين تفضل «مطابقة ضعيفة» مش كفاية. */
+    var toks=t.split(' ');
+    var t2=toks.map(function(w){return (w.indexOf('ال')===0&&w.length>=4)?w.slice(2):w;}).join(' ');
     var got=0;
-    for(var j=0;j<terms.length;j++){if(t.indexOf(terms[j])>=0){got++;}}
+    for(var j=0;j<terms.length;j++){
+      var tm=terms[j];
+      var tm2=(tm.indexOf('ال')===0&&tm.length>=5)?tm.slice(2):tm;
+      if(t.indexOf(tm)>=0||t2.indexOf(tm2)>=0){got++;continue;}
+    }
     if(!got){continue;}
     out.push({h:h,score:got,ts:Number(h.ts)||0});
   }
