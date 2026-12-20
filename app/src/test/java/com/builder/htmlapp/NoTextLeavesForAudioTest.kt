@@ -46,7 +46,9 @@ class NoTextLeavesForAudioTest {
     fun the_cloud_voice_says_that_it_sends_the_text() {
         val page = read("ai-agent/index.html")
         assertTrue("the cloud voice no longer discloses that it sends the reply text",
-            page.contains("الصوت السحابي بيبعت نص الرد لجوجل"))
+            page.contains("صوت Gemini السحابي (بمفتاحك) هو الوحيد اللي بيبعت نص الرد لجوجل"))
+        assertTrue("the free public endpoint is not mentioned as an option any more",
+            !page.contains("translate_tts"))
         assertTrue("the note no longer says the local voices send nothing",
             page.contains("مابيبعتوش أي نص"))
     }

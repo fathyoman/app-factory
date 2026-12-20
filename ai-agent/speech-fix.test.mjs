@@ -95,16 +95,16 @@ const lacks = (src, s, m) => eq(src.indexOf(s) < 0, true, m);
   has(SC, 'host.chainLog("stale_chunk_index"', 'a chunk out of order is refused');
 }
 
-/* ---------- 5) download: closed streams, real MP3, logged, no temp file ---------- */
+/* ---------- 5) the chunk path: no public endpoint, a refusal the chain can act on ---------- */
 {
-  has(NS, '} finally {', 'the download has a finally');
-  has(NS, 'try { if (in != null) { in.close(); } }', 'the stream is always closed');
-  has(NS, 'try { if (conn != null) { conn.disconnect(); } }', 'the connection is always closed');
-  has(NS, 'if (code != 200)', 'the HTTP status is checked');
-  has(NS, 'private String notMp3Reason(byte[] b)', 'the bytes are checked for being an MP3, not just for size');
-  has(NS, 'b[0] == \'I\' && b[1] == \'D\' && b[2] == \'3\'', 'an ID3 tag is accepted');
-  has(NS, '(b[0] & 0xFF) == 0xFF && (b[1] & 0xE0) == 0xE0', 'a frame sync is accepted');
-  has(NS, 'MAX_CHUNK_BYTES', 'a runaway download is capped');
+  /* The download used to fetch the chunk from a public translation endpoint. It is gone: the chain is
+     told the chunk cannot come and speaks the rest with the phone's engine. The old assertions here
+     pinned that fetch (streams closed, HTTP status, MP3 sniffing); they are replaced by the property
+     that matters now: nothing leaves the phone to become audio. */
+  lacks(NS, 'openConnection', 'the chunk path opens no connection');
+  lacks(NS, 'translate_tts', 'and names no public speech endpoint');
+  has(NS, 'chain.chunkFailed(requestId, chunkIndex, "no public voice endpoint")', 'it refuses through the chain, which falls back to the phone engine');
+  has(NS, '"chunk_download_refused"', 'the refusal is logged');
   has(NS, 'new BytesSource(audio)', 'the audio reaches the player from memory, not from a file');
   has(NS, 'extends MediaDataSource', 'no temp file, so nothing can be left behind');
 }
@@ -118,7 +118,7 @@ const lacks = (src, s, m) => eq(src.indexOf(s) < 0, true, m);
   has(NS, 'sink.duckMusic(true)', 'the app music is ducked while a reply speaks');
   has(NS, 'sink.duckMusic(false)', 'and restored afterwards');
   has(NS, 'public static final String TAG = "NovaSpeech"', 'the log tag is fixed');
-  for (const e of ['request_started', 'chunk_download_started', 'chunk_download_completed', 'player_created',
+  for (const e of ['request_started', 'chunk_download_refused', 'player_created',
     'player_prepared', 'player_started', 'player_completed', 'player_error', 'player_released',
     'request_cancelled', 'fallback_started', 'request_finished']) {
     has(NS, '"' + e + '"', 'it logs ' + e);

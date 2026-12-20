@@ -27,7 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The one place the app speaks. The Google voice (translate_tts, chunked) plays through
+ * The one place the app speaks. The chunked voice plays through the phone's engine; there is no
  * MediaPlayer, and the phone's own engine is the fallback.
  *
  * Every rule that matters is in {@link SpeechChain}: who owns the speaker, which chunk is next,
@@ -46,9 +46,8 @@ public final class NovaSpeech implements SpeechChain.Host {
 
     /** How long one chunk may take from download start to playback end before the chain gives up. */
     private static final int CHUNK_TIMEOUT_MS = 30000;
-    /** Chunk size that keeps translate_tts happy and a reply flowing. */
+    /** Chunk size that keeps a reply flowing between the engine and the player. */
     private static final int CHUNK_CHARS = 180;
-    private static final int MAX_CHUNK_BYTES = 4000000;
 
     /** What the speech layer needs from the activity. */
     public interface Sink {
@@ -188,7 +187,8 @@ public final class NovaSpeech implements SpeechChain.Host {
 
     /* ===================== the two public ways to speak ===================== */
 
-    /** The Google voice, chunked, with the phone's engine as the fallback. */
+    /** The phone voice, chunked through the chain; a chunk that cannot be fetched falls back to
+     *  the engine itself, never to a public endpoint. */
     public void speakGoogle(String text) {
         List<String> parts = chunkText(text, CHUNK_CHARS);
         int id = chain.start(text, parts);
@@ -388,67 +388,17 @@ public final class NovaSpeech implements SpeechChain.Host {
 
     /* ===================== downloading ===================== */
 
-    private void download(int requestId, int chunkIndex, String text) {
-        if (chain.isFinished(requestId)) { return; }
-        long t0 = System.currentTimeMillis();
-        log("chunk_download_started", requestId, chunkIndex, "chars=" + text.length());
-        HttpURLConnection conn = null;
-        InputStream in = null;
-        try {
-            if (com.builder.htmlapp.net.NovaNet.isOffline(ctx)) {
-                chain.chunkFailed(requestId, chunkIndex, "offline");
-                return;
-            }
-            String url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q="
-                + URLEncoder.encode(text, "UTF-8");
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                chain.chunkFailed(requestId, chunkIndex, "http " + code);
-                return;
-            }
-            in = conn.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) != -1) {
-                if (chain.isFinished(requestId)) { return; }
-                bos.write(buf, 0, n);
-                if (bos.size() > MAX_CHUNK_BYTES) {
-                    chain.chunkFailed(requestId, chunkIndex, "too big");
-                    return;
-                }
-            }
-            byte[] audio = bos.toByteArray();
-            String why = notMp3Reason(audio);
-            if (why != null) {
-                chain.chunkFailed(requestId, chunkIndex, why);
-                return;
-            }
-            log("chunk_download_completed", requestId, chunkIndex,
-                "bytes=" + audio.length + " ms=" + (System.currentTimeMillis() - t0));
-            chain.chunkReady(requestId, chunkIndex, audio);
-        } catch (Throwable t) {
-            chain.chunkFailed(requestId, chunkIndex, "download " + t.getClass().getSimpleName());
-        } finally {
-            try { if (in != null) { in.close(); } } catch (Throwable ignored) {}
-            try { if (conn != null) { conn.disconnect(); } } catch (Throwable ignored) {}
-        }
-    }
-
     /**
-     * An MP3 starts with an ID3 tag or a frame sync. Size alone proves nothing: a 200-byte HTML
-     * apology page has a 200 status too, and playing one is the error that used to cut a reply short.
+     * The chunk the chain asked for.
+     *
+     * This used to fetch the chunk from a public translation endpoint, so the reply text went out as
+     * a URL on its way to being heard, with no key and no notice. That endpoint is
+     * gone from the app: the chain is told the chunk cannot come, and its own fallback speaks the rest
+     * with the phone's engine. The Egyptian voice and Gemini TTS (with the owner's key) are unaffected.
      */
-    private String notMp3Reason(byte[] b) {
-        if (b == null || b.length < 512) { return "not mp3: too small (" + (b == null ? 0 : b.length) + " bytes)"; }
-        boolean id3 = b.length > 3 && b[0] == 'I' && b[1] == 'D' && b[2] == '3';
-        boolean sync = (b[0] & 0xFF) == 0xFF && (b[1] & 0xE0) == 0xE0;
-        if (!id3 && !sync) { return "not mp3: no header (" + b.length + " bytes)"; }
-        return null;
+    private void download(int requestId, int chunkIndex, String text) {
+        log("chunk_download_refused", requestId, chunkIndex, "chars=" + (text == null ? 0 : text.length()));
+        chain.chunkFailed(requestId, chunkIndex, "no public voice endpoint");
     }
 
     /* ===================== playing ===================== */
