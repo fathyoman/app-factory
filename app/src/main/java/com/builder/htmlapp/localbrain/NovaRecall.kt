@@ -100,7 +100,10 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
         if (!trusted.ok()) { return "[]" }
         return try {
             val arr = JSONArray()
-            for (m in store.search(query, limit)) {
+            val found = store.search(query, limit)
+            /* السطر بيتكتب قبل الرد: لو الرد طلع غلط بعد كده، السؤال والنتايج بيفضلوا موجودين. */
+            try { store.logRecall(query, found, null, if (store.ftsReady) "fts" else "like", false) } catch (t: Throwable) { }
+            for (m in found) {
                 val o = JSONObject()
                 o.put("r", m.role)
                 o.put("t", m.content.take(600))
@@ -118,8 +121,11 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
     /** هل الجهاز ده فيه FTS5؟ التشخيص بيقوله بدل ما البحث يبان دلالي وهو LIKE. */
     @JavascriptInterface fun fts(): Boolean = try { store.ftsReady } catch (t: Throwable) { false }
 
+    /** كام استعلام اتسجل في سجل الاسترجاع: الرقم من القاعدة، مش عدّاد في الذاكرة. */
+    private fun recallCount(): Int = try { store.recallCount() } catch (t: Throwable) { -1 }
+
     /** What the page shows in the diagnostic: how many writes landed, and why the rest did not. */
     @JavascriptInterface fun stats(): String =
-        "{\"written\":" + written + ",\"failed\":" + failed + ",\"last\":\"" +
+        "{\"written\":" + written + ",\"failed\":" + failed + ",\"recalls\":" + recallCount() + ",\"last\":\"" +
             lastError.replace("\\", "\\\\").replace("\"", "'") + "\"}"
 }

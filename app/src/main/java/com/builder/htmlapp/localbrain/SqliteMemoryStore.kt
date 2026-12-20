@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 3), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 4), MemoryStore {
 
     /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
     @Volatile var ftsReady: Boolean = false
@@ -22,6 +22,8 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
         )
+        /* سجل الاسترجاع: كل استعلام وبيرجع إيه. من غيره أي رد غلط مش قابل للتشخيص. */
+        db.execSQL(RECALL_LOG_SQL)
         /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
            بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
         try {
@@ -51,7 +53,24 @@ class SqliteMemoryStore(context: Context) :
         } catch (t: Throwable) {
             ftsReady = false
         }
+        /* 3 -> 4: سجل الاسترجاع. جدول جديد لوحده، مابيلمسش الرسايل ولا اليوميات. */
+        db.execSQL(RECALL_LOG_SQL)
     }
+
+    /** سجل الاسترجاع: استعلام، ونتايجه بدرجاتها، وليه، وهل الرد استخدمه. */
+    fun logRecall(query: String, hits: List<StoredMessage>, scores: DoubleArray?, why: String, used: Boolean): Long {
+        val v = ContentValues()
+        v.put("ts", System.currentTimeMillis())
+        v.put("query", (query ?: "").take(RecallLog.MAX_QUERY))
+        v.put("row", RecallLog.row(query, hits, scores, why))
+        v.put("used", if (used) 1 else 0)
+        return try { writableDatabase.insert("recall_log", null, v) } catch (t: Throwable) { -1L }
+    }
+
+    /** كام استعلام اتسجل؟ التشخيص بيقول الرقم ده بدل ما السجل يبقى موجود ومحدش عارف. */
+    fun recallCount(): Int = try {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM recall_log", null).use { c -> if (c.moveToFirst()) c.getInt(0) else -1 }
+    } catch (t: Throwable) { -1 }
 
     override fun insert(convId: String, msgId: String?, hash: String, role: String, content: String, ts: Long): Boolean {
         val v = ContentValues()
@@ -145,4 +164,10 @@ class SqliteMemoryStore(context: Context) :
     /** كل الرسائل في القاعدة، من أي محادثة: اللي بيتعرض في التشخيص. */
     fun countAll(): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    private companion object {
+        const val RECALL_LOG_SQL =
+            "CREATE TABLE IF NOT EXISTS recall_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, " +
+                "query TEXT NOT NULL, row TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0)"
+    }
 }
