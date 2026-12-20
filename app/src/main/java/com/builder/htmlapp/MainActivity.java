@@ -501,6 +501,36 @@ public class MainActivity extends Activity {
                     return "{}";
                 }
             }
+            /**
+             * نوفا تقرا ملفاتها هي من جوه التطبيق: الصفحة، السكربتات، المانيفست، قايمة الأدوات.
+             * قراءة بس — الكود المثبت ما بيتكتبش عليه أبدًا. الاقتراح بيتكتب في الشات، والتنفيذ
+             * بيعدي على مراجعة وبناء جديد.
+             */
+            @JavascriptInterface public String readAsset(String path) {
+                if (!isTrustedCaller()) { return ""; }
+                if (path == null) { return ""; }
+                String p = path.trim();
+                if (p.length() == 0 || p.length() > 200) { return ""; }
+                if (p.startsWith("/") || p.contains("..")) { return ""; }
+                java.io.InputStream in = null;
+                try {
+                    in = getAssets().open(p);
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[64 * 1024];
+                    int r, n = 0;
+                    while ((r = in.read(buf)) > 0) {
+                        out.write(buf, 0, r);
+                        n += r;
+                        if (n > 4 * 1024 * 1024) { break; }
+                    }
+                    return out.toString("UTF-8");
+                } catch (Throwable t) {
+                    return "";
+                } finally {
+                    try { if (in != null) { in.close(); } } catch (Throwable ignored) {}
+                }
+            }
+
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
                 final String body = text == null ? "" : text;

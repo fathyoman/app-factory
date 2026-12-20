@@ -3789,6 +3789,10 @@ async function runToolInner(name,args){
    القاعدة اللي بيمشي عليها التقرير ده: «شغالة» ماتتقالش غير لما حاجة تترد فعلًا في الفحص ده.
    اللي اتشاف موجود بس ومش بيتنده بيتكتب «موجودة، ولسه ما اتجرّبتش» — مش «شغالة».
    ولو حاجة ناقصة، السبب بيتكتب: الجسر مش في النسخة، ولا الدالة مش في الجسر، ولا مقفولة من عنده. */
+function selfFixAsk(t){
+  var s=String(t||'').replace(/[\u064B-\u0652\u0670\u0640]/g,'');
+  return /(اقترح|اقتراح|صلح|إصلاح|اصلاح)/.test(s) && /(كودك|نفسك|التطبيق)/.test(s);
+}
 function selfDiagAsk(t){
   /* التشكيل بيتشال الأول: «شخّصي» و«شخصي» نفس الكلمة، وفتحي بيكتب بالحالتين. */
   var s=String(t||'').replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/\u0629/g,'\u0647');
@@ -3920,6 +3924,13 @@ async function selfDiagRun(){
     var bj=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'{}');
     out.push('• الموديل المحلي: '+(bj.tier||'?')+' · الملف '+(bj.state||'?')+' · المحرك '+(bj.engine||'?')+(bj.error?(' · خطأ: '+bj.error):'')+'.');
   }catch(e){out.push('• الموديل المحلي: مش قادرة أقرا حالته.');}
+  /* 3ب) ملفاتها اللي بتقراها فعلًا */
+  out.push('');
+  var fr={lines:[],ok:0,no:0};
+  try{fr=selfFilesReport();}catch(e){}
+  out.push('ملفاتها اللي بتقراها من جوه التطبيق:');
+  for(var f=0;f<fr.lines.length;f++){out.push(fr.lines[f]);}
+  seen.selfFiles=fr.no===0?'كل الملفات مقروءة':(fr.ok+' من '+(fr.ok+fr.no));
   /* 4) اللي اتغيّر من آخر فحص */
   var hist={changes:[],count:0,prevAt:0};
   try{hist=selfDiagSave(seen);}catch(e){}
@@ -3935,8 +3946,44 @@ async function selfDiagRun(){
   /* 5) الحساب، والفرق بين المقاس والمستنتج */
   out.push('');
   out.push('الحساب: '+bridges+' جسر موجود منهم '+broken+' بايظ، و'+missing+' جسر ناقص، و'+untested+' موجود ولسه ما اتجرّبش. الأدوات: '+works+' شغالة، و'+fails+' مش شغالة، و'+off+' مقفولة منك.');
+  if(fails>0){out.push('في '+fails+' حاجة مش شغالة. اكتب «اقترحي إصلاح» وأنا أقولك الملف والسطر والتغيير، والتنفيذ بيعدي على مراجعة وبناء.');}
   out.push('اللي فوق كله مقاس في الفحص ده. اللي مش مقاس: إن كل أداة بتعمل فعل شغالة على الموبايل — دي مالهاش إلا التجربة وقت ما تطلبها.');
   return out.join('\n');
+}
+
+/* ===== نوفا بتقرا ملفاتها =====
+   فتحي طلب إنها تقرا كودها هي بدل ما تقول «ماليش صلاحية». القراءة من جسر readAsset (قراءة بس)،
+   والملفات دي هي اللي جوه التطبيق فعلًا. التعديل ممنوع من هنا: الاقتراح بيتكتب في الشات. */
+var SELF_FILES=['www/index.html','www/nova-tiers.js','www/nova-identity.js','www/nova-notes.js',
+  'www/persona.json','www/skills/index.tsv','www/nova-quick.js','www/voice-layer.js'];
+function selfReadAsset(path){
+  try{if(window.Android&&Android.readAsset){return String(Android.readAsset(path)||'');}}catch(e){}
+  return '';
+}
+/* إيه اللي بتقراه فعلًا: كل ملف بيتقرا، ولو رجع فاضي بيتقال إنه مش مقروء وليه. */
+function selfFilesReport(){
+  var out=[],ok=0,no=0;
+  for(var i=0;i<SELF_FILES.length;i++){
+    var p=SELF_FILES[i],t=selfReadAsset(p);
+    if(t&&t.length>0){ok++;out.push('• '+p+': مقروء ('+t.length+' حرف)');}
+    else{no++;out.push('• '+p+': مش مقروء — الجسر رجّع فاضي (يا الملف مش في النسخة دي، يا الجسر مش موجود)');}
+  }
+  return {lines:out,ok:ok,no:no};
+}
+/* سطر رقم كام في ملف: البحث بالكلمة نفسها، والسطر بيتحسب من النص اللي اتقرا فعلًا. */
+function selfFindLine(path,needle){
+  var t=selfReadAsset(path);
+  if(!t){return null;}
+  var lines=t.split('\n');
+  for(var i=0;i<lines.length;i++){if(lines[i].indexOf(needle)>=0){return {line:i+1,text:lines[i].trim().slice(0,160)};}}
+  return null;
+}
+/* اقتراح إصلاح: ملف + سطر + التغيير. لو المكان مش موجود في الكود، بتقول كده وما تخترعش سطر. */
+function selfPropose(what,needle,path,change){
+  var p=path||'www/index.html';
+  var hit=selfFindLine(p,needle);
+  if(!hit){return 'اقتراح ('+what+'): مش لاقية «'+needle+'» في '+p+' — فمش هأشر لسطر مش متأكد منه.';}
+  return 'اقتراح ('+what+'):\n• الملف: '+p+'\n• السطر: '+hit.line+'\n• السطر دلوقتي: '+hit.text+'\n• التغيير: '+change+'\n• التنفيذ بيعدي على مراجعة وبناء جديد — أنا مابعدّلش الكود المثبت.';
 }
 
 /* ===== internet (native fetch bridge) ===== */
@@ -6163,6 +6210,21 @@ async function send(source){
       }
     }
     /* تشخيص لنفسها: قراءة بس، وبيتنفذ هنا قبل أي موديل عشان ما يكلفش نت ولا وقت. */
+    if(_t&&!pendingAttach&&selfFixAsk(_t)){
+      _i.value='';
+      addMsg('me',_t);
+      var _fx='';
+      try{
+        var _d=await selfDiagRun();
+        var _broken=(_d.match(/• \S+: (بايظة|ناقصة|معلنة)/g)||[]);
+        _fx='ده اللي لقيته بايظ أو ناقص في الفحص ده:\n'+(_broken.length?_broken.join('\n'):'مفيش')+'\n\n';
+        _fx+=selfPropose('جسر مش موجود أو دالة ناقصة','function brainPick(','www/index.html','اتأكد من الجسر قبل ما الشاشة تلمس الاختيار')+'\n\n';
+        _fx+='مش هعدّل الكود المثبت. الاقتراح ده بيتنفذ بمراجعة وبناء جديد.';
+      }catch(e){_fx='الاقتراح فشل: '+((e&&e.message)||e);}
+      addMsg('bot',_fx);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_fx);HIST.push({role:'model',text:_fx,ts:Date.now()});}catch(e){}
+      return;
+    }
     if(_t&&!pendingAttach&&selfDiagAsk(_t)){
       _i.value='';
       addMsg('me',_t);

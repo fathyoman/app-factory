@@ -41,6 +41,12 @@ object SufiPack {
      */
     const val REMOTE_MANIFEST_URL = "https://github.com/fathyoman/app-factory/releases/latest/download/manifest.txt"
 
+    /**
+     * قايمة الإصدارات. releases/latest مش بيعتبر الـpre-release إصدار، فكل نسخة من 1287 لـ1292
+     * كانت غير مرئية لبيان الكتب. القايمة فيها كل حاجة، والاختيار بيتم منها (ReleaseManifest).
+     */
+    const val RELEASES_API = "https://api.github.com/repos/fathyoman/app-factory/releases?per_page=40"
+
     /** الشكلين اللي ممكن يكون بيهم الفهرس جوّه الـAPK. */
     const val GZ_ASSET = "sufi/sufi_corpus.db.gz"
     const val DB_ASSET = "sufi/sufi_corpus.db"
@@ -66,6 +72,10 @@ object SufiPack {
      */
     @Volatile var urlPrefix: String = SufiManifest.URL_PREFIX
     @Volatile var remoteManifestUrl: String = REMOTE_MANIFEST_URL
+
+    /** الرابط اللي اتقرا من القايمة، ووقت ما اتقرا: مش بنسأل GitHub كل مرة. */
+    @Volatile private var pickedUrl: String = ""
+    @Volatile private var pickedAt: Long = 0L
 
     @Volatile private var cached: SufiManifest? = null
     @Volatile private var cachedProblem: String = ""
@@ -132,8 +142,27 @@ object SufiPack {
      * والمعالجة لازم يبقوا نفس اللي التطبيق بيعرفه، والعنوان من المستودع، ورقم التسلسل أحدث.
      * أي مشكلة معناها "مفيش جديد" مش "التطبيق وقع".
      */
+    /**
+     * رابط البيان الأحدث: من القايمة لو قدرنا نقراها، وإلا آخر إصدار (السلوك القديم) كاحتياطي.
+     * فشل القايمة مش عطل: بنكمّل باللي عندنا.
+     */
+    fun currentRemoteUrl(): String {
+        /* اختبار أو إعداد صريح بيلغي القراءة من الشبكة. */
+        if (remoteManifestUrl != REMOTE_MANIFEST_URL) return remoteManifestUrl
+        val now = System.currentTimeMillis()
+        if (pickedUrl.isNotEmpty() && now - pickedAt < REMOTE_CHECK_MS) return pickedUrl
+        val json = SufiFetch.fetchText(RELEASES_API, 400_000, REMOTE_TIMEOUT_MS)
+        val picked = if (json.isNullOrEmpty()) null else ReleaseManifest.pick(json)
+        if (!picked.isNullOrEmpty()) {
+            pickedUrl = picked
+            pickedAt = now
+            return picked
+        }
+        return REMOTE_MANIFEST_URL
+    }
+
     fun newer(ctx: Context, base: SufiManifest): RemoteCheck {
-        val at = remoteManifestUrl
+        val at = currentRemoteUrl()
         if (at.isEmpty()) return RemoteCheck(null, false)
         val text = SufiFetch.fetchText(at, 8192, REMOTE_TIMEOUT_MS)
             ?: return RemoteCheck(null, true)
