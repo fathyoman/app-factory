@@ -34,6 +34,11 @@ class WakeTranscriberTest {
     @Test
     fun nothing_to_recognise_is_an_empty_string_not_an_exception() {
         assertEquals("", WakeTranscriber.transcribe(ByteArray(0)))
+        /* NovaAsr is one object for the whole app, so another test may have left a recogniser in it.
+           This test is about "no recogniser", so it says so instead of assuming the order the tests
+           ran in -- that assumption is what failed on CI while it passed here. */
+        com.builder.htmlapp.engine.asr.NovaAsr.init(null, null)
+        assertEquals(false, com.builder.htmlapp.engine.asr.NovaAsr.ready())
         assertEquals("", WakeTranscriber.transcribe(byteArrayOf(1, 2, 3, 4)))
     }
 }
