@@ -465,6 +465,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
 <script src="nova-notes.js"></script>
+<script src="nova-self.js"></script>
 <script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
@@ -2754,6 +2755,23 @@ function voiceBlock(){
   out.push('قاعدة: ممنوع تقترح إعداد صوت مش في القايمة دي (زي «سرعة النطق» أو «جودة الصوت») — الإعدادات دي مش موجودة. لو الحل محتاج إعداد مش موجود، قول إنه مش موجود في النسخة دي واقترح أقرب حاجة موجودة.');
   return out.join('\n');
 }
+/* ملف تعريف نوفا عن نفسها: بيتولّد من الكود وقت البناء (nova-self.gen.mjs) وبيوصل هنا كبيانات.
+   القاعدة اللي جواه هي اللي بتمنع الاختراع: اللي مش في الملف مش موجود. */
+function selfProfile(){
+  try{return (window.NOVA_SELF&&window.NOVA_SELF.tools)?window.NOVA_SELF:null;}catch(e){return null;}
+}
+function selfProfileBlock(){
+  var p=selfProfile();
+  if(!p){return 'ملف تعريف نوفا مش موجود في النسخة دي، فلو اتسألت عن نفسك قول إنك مش متأكدة ومتخترعيش.';}
+  var out=['ملف تعريف نوفا (اتولّد من الكود نفسه بتاريخ '+(p.generatedAt||'?')+'):'];
+  out.push('القاعدة: '+(p.rule||'اللي مش في الملف مش موجود.'));
+  out.push('المحركات: '+(p.engines||[]).map(function(e){return e.name+' ('+e.id+')';}).join(' · '));
+  out.push('الإعدادات الموجودة بأسمائها: '+(p.settings||[]).join(', '));
+  out.push('الأدوات ('+(p.tools||[]).length+'): '+(p.tools||[]).map(function(t){return t.name;}).join(', '));
+  out.push('ملفاتها اللي بتقراها: '+(p.files||[]).join(', '));
+  out.push('الجسور المتسجلة: '+(p.bridges||[]).join(', '));
+  return out.join('\n');
+}
 function capBlock(){
   var out=['اللي بتقدر تعمله فعلا في التطبيق (أدوات حقيقية موجودة دلوقتي، مش وصف):'];
   for(var i=0;i<CAP_GROUPS.length;i++){out.push(capGroupLine(CAP_GROUPS[i]));}
@@ -2762,6 +2780,7 @@ function capBlock(){
   out.push('مش موجود دلوقتي، ولو طلبها قول كده بصراحة وما تخترعش: '+miss.join(' · '));
   out.push(honestyBlock());
   out.push(capPermLine());
+  out.push(selfProfileBlock());
   out.push(voiceBlock());
   out.push(notesBlock());
   return out.join('\n');
@@ -3944,6 +3963,11 @@ async function selfDiagRun(){
     var bj=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'{}');
     out.push('• الموديل المحلي: '+(bj.tier||'?')+' · الملف '+(bj.state||'?')+' · المحرك '+(bj.engine||'?')+(bj.error?(' · خطأ: '+bj.error):'')+'.');
   }catch(e){out.push('• الموديل المحلي: مش قادرة أقرا حالته.');}
+  /* 3أ) ملف تعريفها */
+  out.push('');
+  var _pf=selfProfile();
+  if(_pf){out.push('ملف تعريفها: متولّد '+(_pf.generatedAt||'?')+' — '+(_pf.tools||[]).length+' أداة، '+(_pf.engines||[]).length+' محرك، '+(_pf.settings||[]).length+' إعداد، '+(_pf.files||[]).length+' ملف.');}
+  else{out.push('ملف تعريفها: مش موجود في النسخة دي.');}
   /* 3ب) ملفاتها اللي بتقراها فعلًا */
   out.push('');
   var fr={lines:[],ok:0,no:0};

@@ -59,6 +59,8 @@ const code = [
   sliceFn('NV_PERM_BLOCKED'),
   sliceFn('capPermLine'),
   sliceFn('voiceBlock'),
+  sliceFn('selfProfile'),
+  sliceFn('selfProfileBlock'),
   sliceFn('novaVersionCode'),
   sliceFn('notesBlock'),
   sliceFn('honestyBlock'),

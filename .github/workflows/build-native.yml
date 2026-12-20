@@ -44,6 +44,8 @@ jobs:
           # «إيه الجديد»: بنود النسخة دي من الكوميتات نفسها، عشان ما تطلعش نسخة بلا كلام
           PREV=$(git describe --tags --abbrev=0 --match 'nova-*' 2>/dev/null || echo '')
           node ai-agent/nova-notes.gen.mjs --vc "$((GITHUB_RUN_NUMBER + OFF))" ${PREV:+--since "$PREV"} || true
+          # ملف تعريف نوفا عن نفسها: من الكود نفسه، عشان ما يبقاش قديم
+          node ai-agent/nova-self.gen.mjs
           cat ai-agent/nova-notes.js | head -5
           scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))" "$CONTENT_DIR"
           sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle

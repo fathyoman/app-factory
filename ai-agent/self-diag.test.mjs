@@ -12,7 +12,8 @@ const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const from = page.indexOf('/* ===== تشخيص ذاتي كامل');
 const to = page.indexOf('/* ===== internet (native fetch bridge) ===== */');
 assert.ok(from > 0 && to > from, 'the self diagnosis block is not in the page');
-const code = page.slice(from, to);
+const code = page.slice(from, to)
+  + '\n' + page.slice(page.indexOf('function selfProfile('), page.indexOf('function capBlock('));
 
 const LINES = (out) => String(out).split('\n');
 
