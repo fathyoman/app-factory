@@ -126,6 +126,20 @@ jobs:
           "$RE" --dyn-syms -W "$SO/libsherpa-onnx-c-api.so" | grep -q "espeak_TextToPhonemes" \
             || { echo "::error::libsherpa-onnx-c-api.so does not export espeak_TextToPhonemes"; exit 1; }
           echo "espeak_TextToPhonemes is exported by libsherpa-onnx-c-api.so"
+      - name: Egyptian voice (arz) phonemiser and its data
+        # The sherpa path can only speak MSA: sherpa carries upstream espeak-ng, which has no arz
+        # voice. This builds the shim from the fork that has it (sha256-pinned tar) and packs the
+        # espeak-ng-data it reads. Both are verified here, so the phone is not the first place they
+        # are tried.
+        run: |
+          set -e
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/* | tail -1)}"
+          bash scripts/build-arzphon-android.sh arm64-v8a x86_64
+          DATA=$(WORK=/tmp/arzphon-build bash scripts/fetch-arz-espeak.sh | tail -1 | cut -d' ' -f2)
+          echo "data: $DATA"
+          bash scripts/pack-arz-data.sh "$DATA" app/src/main/assets/arz-esp.zip
+          cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
+          ls -l app/src/main/jniLibs/*/libarzphon.so app/src/main/assets/arz-esp.zip
       - name: Voice audio proof (desktop, Piper ar_JO SA_dii, sherpa-onnx==1.12.14, FATAL on empty audio)
         run: |
           set -e
@@ -247,6 +261,22 @@ jobs:
             echo "FATAL: the APK ships a libnova_llama.so that this build did not produce"
             exit 1
           fi
+      - name: Check the APK carries the Egyptian voice's phonemiser and data
+        # A .so that is built but not packaged is the failure this catches, and an asset the code
+        # expects but the APK does not carry is the other one.
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/signed.apk"
+          for f in lib/arm64-v8a/libarzphon.so lib/x86_64/libarzphon.so assets/arz-esp.zip; do
+            unzip -l "$APK" "$f" | grep -q "$f" || { echo "FATAL: the APK has no $f"; exit 1; }
+            echo "in APK: $f"
+          done
+          mkdir -p /tmp/apk-arz && unzip -o -q "$APK" 'lib/arm64-v8a/libarzphon.so' -d /tmp/apk-arz
+          if readelf -d /tmp/apk-arz/lib/arm64-v8a/libarzphon.so | grep -q libc++_shared; then
+            echo "FATAL: libarzphon.so needs libc++_shared.so, which the APK does not carry"; exit 1
+          fi
+          echo "libarzphon.so has no libc++_shared dependency"
+
       - name: Sign and verify AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
