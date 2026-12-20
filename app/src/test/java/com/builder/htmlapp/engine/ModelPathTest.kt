@@ -35,8 +35,11 @@ class ModelPathTest {
             .substringBefore("fun command(")
         assertTrue("the destination must be the brain's own file: " + body.take(160),
             body.contains("GgufBrain.modelFile(ctx"))
-        assertTrue("and for the pinned tier, not a name typed here: " + body.take(160),
-            body.contains("BrainPins.SMALL"))
+        /* For the tier the brain loads, which is the owner's choice when there is one and the
+           automatic pick otherwise. This used to name the light tier here, which is the bug that
+           made /model download fetch a different model than the one the brain had chosen. */
+        assertTrue("the destination must follow the tier the brain loads: " + body.take(160),
+            body.contains("target(ctx)"))
         assertFalse("it must not build a models directory of its own", body.contains("\"models\""))
     }
 
