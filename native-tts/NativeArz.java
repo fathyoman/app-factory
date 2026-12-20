@@ -149,6 +149,7 @@ public final class NativeArz {
                 }
             }
         });
+        engine.setSpeed(arzSpeed());
         return engine;
     }
 
@@ -156,7 +157,7 @@ public final class NativeArz {
         TtsPins.TtsModel m = TtsPins.INSTANCE.current();
         boolean have = dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m);
         boolean ready = have && engine != null;
-        return "{\"shim\":" + ArzPhon.available()
+        return "{\"speed\":" + arzSpeed() + ",\"shim\":" + ArzPhon.available()
                 + ",\"data\":" + dataReady()
                 + ",\"unpacking\":" + unpacking
                 + ",\"have\":" + have
@@ -224,6 +225,24 @@ public final class NativeArz {
                 downloadGate.finish();
             }
         } }, "arz-download").start();
+    }
+
+    /** سرعة الصوت المصري: بتتحفظ وتتطبق على المحرك، وبتتنقل في status() للشاشة. */
+    @android.webkit.JavascriptInterface public float speed() {
+        return arzSpeed();
+    }
+
+    @android.webkit.JavascriptInterface public void setSpeed(float value) {
+        float v = Math.max(0.6f, Math.min(1.4f, value));
+        act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
+                .edit().putFloat("speed", v).apply();
+        TinyVocaEngine e = engine;
+        if (e != null) { e.setSpeed(v); }
+    }
+
+    private float arzSpeed() {
+        return act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
+                .getFloat("speed", TinyVocaEngine.DEFAULT_SPEED);
     }
 
     @android.webkit.JavascriptInterface public void speak(final String text, final String voice) {

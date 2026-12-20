@@ -51,7 +51,7 @@ class TinyVocaEngine(
         if (phones.tokens.isEmpty() || !phones.sameLength()) {
             throw IllegalStateException("فونيمات غلط: " + phones.tokens.size + " توكن و" + phones.stress.size + " نبرة")
         }
-        val audio = runner.run(phones.tokens, phones.stress, voice.toLong(), SPEED)
+        val audio = runner.run(phones.tokens, phones.stress, voice.toLong(), speed)
         if (audio.isEmpty()) { throw IllegalStateException("الموديل رجّع صوت فاضي") }
         val pcm = toPcm(audio)
         /* Silence is not speech: the caller must not play it as a success. */
@@ -59,9 +59,20 @@ class TinyVocaEngine(
         return pcm
     }
 
+    /**
+     * سرعة النطق. 1.0 = سرعة الموديل الأصلية، وأقل منها أهدى وأطول.
+     *
+     * فتحي قال إن سرعته عالية عنده، فالافتراضي بقى 0.9 (أهدى)، وهو إعداد بيتغير من الشاشة.
+     * ملاحظة مهمة: السرعة الأبطأ بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل.
+     */
+    var speed: Float = DEFAULT_SPEED
+        set(value) { field = value.coerceIn(MIN_SPEED, MAX_SPEED) }
+
     companion object {
-        /** The owner's setting; the model card's own default is 1.0. */
-        const val SPEED = 1.0f
+        /** أهدى من 1.0 شوية، ولسه مفهوم. */
+        const val DEFAULT_SPEED = 0.9f
+        const val MIN_SPEED = 0.6f
+        const val MAX_SPEED = 1.4f
 
         /**
          * float samples in [-1, 1] to 16-bit PCM, clamped. A sample outside the range is a bug in the
