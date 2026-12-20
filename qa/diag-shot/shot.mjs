@@ -34,7 +34,7 @@ const PROBE = `(async () => {
   window.NovaRecall = {
     add: () => true, addBatch: () => 0, day: () => true, daysCount: () => 3, fts: () => true,
     count: () => 42,
-    stats: () => JSON.stringify({ written: 42, failed: 0, recalls: 7, last: '' }),
+    stats: () => JSON.stringify({ written: 42, failed: 0, recalls: 7, facts: 3, links: 5, last: '' }),
     search: () => '[]', migrate: () => 0
   };
   await dgSelfTest();
