@@ -1,35 +1,45 @@
 package com.builder.htmlapp.localbrain
 
 /**
- * سطر في سجل الاسترجاع: كل استعلام وبيرجع إيه وليه.
+ * سطر في سجل الاسترجاع: الاستعلام وبيرجع إيه — من غير نص السؤال ومن غير نص الرسايل.
  *
- * من غير السطر ده أي رد غلط بيبقى غير قابل للتشخيص: مش عارفين الاسترجاع كان فيه الحقيقة الصح
- * ولا لأ، ولا الاسترجاع جاب حاجة تانية بدالها. الجدول نفسه في [SqliteMemoryStore]، والحساب هنا
- * عشان يتختبر على JVM من غير جهاز.
+ * قاعدة فتحي (١٢ ديسمبر): سجلات نوفا ما تحتويش محتوى الرسايل الخاصة ولا بيانات شخصية مش لازمة.
+ * فالسطر بيحتفظ باللي بيفيد التشخيص بس: بصمة السؤال (مش السؤال)، وعدده، وترتيب النتايج ودرجاتها،
+ * والمحرك، وهل الرد استخدمها. البصمة بتفرّق بين الاستعلامات ومش بترجّع النص.
+ *
+ * الجدول نفسه في [SqliteMemoryStore]، والحساب هنا عشان يتختبر على JVM من غير جهاز.
  */
 object RecallLog {
-
-    /** أطول استعلام بيتخزن. السؤال الطويل بيتقص عند حد. */
-    const val MAX_QUERY = 300
 
     /** أقصى عدد نتايج بيتخزنوا في السطر. أكتر من كده مش بيغير أي قرار. */
     const val MAX_HITS = 50
 
-    /** سطر واحد: النتائج بترتيبها، وكل واحدة معاها درجتها ومكانها في النص. */
+    /** طول بصمة السؤال بالحروف. ١٢ حرف كفاية للتمييز ومش بيكشف النص. */
+    const val HASH_LEN = 12
+
+    /** بصمة السؤال: SHA-256 مقصوصة. مش قابلة للرجوع، وثابتة لنفس السؤال. */
+    fun hash(query: String): String {
+        val q = (query ?: "").trim()
+        if (q.isEmpty()) { return "" }
+        val d = java.security.MessageDigest.getInstance("SHA-256").digest(q.toByteArray(Charsets.UTF_8))
+        return d.joinToString("") { String.format(java.util.Locale.US, "%02x", it) }.take(HASH_LEN)
+    }
+
+    /**
+     * سطر واحد: بصمة السؤال، وعدد النتايج، والمحرك، وكل نتيجة برتبتها ودرجتها ووقتها.
+     * مفيش نص رسالة ولا نص سؤال — اللي بيتخزن أرقام وبصمة.
+     */
     fun row(query: String, hits: List<StoredMessage>, scores: DoubleArray?, why: String): String {
-        val q = (query ?: "").trim().take(MAX_QUERY)
         val sb = StringBuilder()
-        sb.append("{\"q\":\"").append(esc(q)).append("\",\"why\":\"").append(esc((why ?: "").take(160))).append("\",\"hits\":[")
+        sb.append("{\"qh\":\"").append(hash(query)).append("\",\"n\":").append(hits.size)
+            .append(",\"why\":\"").append(esc((why ?: "").take(40))).append("\",\"hits\":[")
         val n = minOf(hits.size, MAX_HITS)
         for (i in 0 until n) {
-            val m = hits[i]
             if (i > 0) sb.append(',')
             /* الدرجة ممكن تكون مش محسوبة (بحث FTS بيرجع ترتيب من غير رقم): بتتخزن null مش صفر،
                عشان صفر معناها «درجة صفر» وده كلام تاني. */
             val score = if (scores != null && i < scores.size) String.format(java.util.Locale.US, "%.4f", scores[i]) else "null"
-            sb.append("{\"r\":\"").append(esc(m.role)).append("\",\"ts\":").append(m.ts)
-                .append(",\"score\":").append(score)
-                .append(",\"t\":\"").append(esc(m.content.take(120))).append("\"}")
+            sb.append("{\"rank\":").append(i).append(",\"ts\":").append(hits[i].ts).append(",\"score\":").append(score).append('}')
         }
         sb.append("]}")
         return sb.toString()

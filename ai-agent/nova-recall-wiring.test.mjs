@@ -93,11 +93,14 @@ test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
   /* Version 4 carries the recall log. The test names the number on purpose: a bump that forgets
      the upgrade is exactly the bug this line exists to catch. */
-  assert.ok(store.includes('nova_local_brain.db", null, 4'), 'the database version did not move to 4, so the recall log never appears');
+  assert.ok(store.includes('nova_local_brain.db", null, 6'), 'the database version did not move to 6, so the tables never appear');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
   assert.ok(up.includes('RECALL_LOG_SQL'), 'the upgrade does not create the recall log');
-  assert.ok(!up.includes('DROP TABLE'), 'the upgrade drops a table');
+  /* الاستثناء الوحيد: سجل الاسترجاع، لأنه كان بيخزّن نص السؤال الخام وبيتبني من جديد من غيره.
+     الرسايل واليوميات والحقائق ممنوع يتلمسوا. */
+  const drops = [...up.matchAll(/DROP TABLE (?:IF EXISTS )?([A-Za-z_]+)/g)].map((m) => m[1]);
+  assert.deepEqual(drops.filter((t) => t !== 'recall_log'), [], 'the upgrade drops a table: ' + drops.join(', '));
   for (const bad of ['DROP TABLE messages', 'DELETE FROM messages', 'ALTER TABLE messages']) {
     assert.ok(!up.includes(bad), 'the upgrade touches the messages table: ' + bad);
   }
@@ -133,4 +136,16 @@ test('the diagnosis shows the recall log count, and says so when the build has n
   assert.match(page, /st\.recalls/, 'the diagnosis line does not read the recall count');
   assert.match(page, /سجل الاسترجاع /, 'the line does not name the recall log');
   assert.match(page, /مش متاح في النسخة دي/, 'a missing count would be shown as a number');
+});
+
+test('the recall log stores a hash of the question, never the question', () => {
+  const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
+  const log = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/RecallLog.kt'), 'utf8');
+  assert.ok(store.includes('qh TEXT NOT NULL'), 'the recall table has no hash column');
+  assert.ok(!/recall_log \([^)]*query TEXT/.test(store), 'the recall table stores the raw query');
+  assert.ok(store.includes('v.put("qh", RecallLog.hash(query))'), 'the raw query is written instead of its hash');
+  assert.ok(!/m\.content/.test(log), 'the row still copies message text');
+  assert.ok(!/"q":/.test(log), 'the row still carries the question');
+  assert.ok(log.includes('MAX_HITS'), 'the row has no cap');
+  assert.ok(store.includes('DROP TABLE IF EXISTS recall_log'), 'the old raw-query rows are kept');
 });

@@ -2,26 +2,48 @@ package com.builder.htmlapp.localbrain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * سجل الاسترجاع: السطر اللي بيفسّر أي رد بعد كده.
+ * سجل الاسترجاع: اللي بيتخزن واللي مابيتخزنش.
  *
- * اللي بيتأكد هنا: السطر بيطلع JSON سليم، والدرجة الغايبة بتتخزن null مش صفر، والنص بيتقص،
- * والاستعلام الطويل بيتقص، وعدد النتايج ليه سقف. اللي مش بيتأكد هنا: الكتابة نفسها في SQLite
- * على الجهاز — دي محتاجة جهاز.
+ * اللي بيتأكد هنا: السؤال الخام ونص الرسايل مابيدخلوش السجل خالص، والبصمة بتفرّق بين الاستعلامات،
+ * والترتيب والدرجات والعدد بيتخزنوا. اللي مش هنا: الكتابة في SQLite على الجهاز.
  */
 class RecallLogTest {
 
     private fun msg(t: String, ts: Long = 1L) = StoredMessage("user", t, ts)
 
     @Test
-    fun aRowCarriesTheQueryTheHitsAndTheirScores() {
-        val row = RecallLog.row("العربية الزرقا", listOf(msg("في الورشة", 10), msg("محتاجة كاوتش", 20)), doubleArrayOf(0.91, 0.4), "fts")
-        assertTrue(row, row.startsWith("{\"q\":\"العربية الزرقا\""))
+    fun theRawQuestionAndTheMessageTextNeverReachTheRow() {
+        val secret = "فاتحي بيقول إنه مسافر القاهرة يوم الثلاثاء"
+        val row = RecallLog.row(secret, listOf(msg("الرسالة الخاصة نفسها")), doubleArrayOf(0.9), "fts")
+        assertFalse("السؤال الخام في السطر", row.contains("مسافر القاهرة"))
+        assertFalse("نص الرسالة في السطر", row.contains("الرسالة الخاصة"))
+        assertTrue("مفيش بصمة", row.contains("\"qh\":\""))
+        assertEquals(RecallLog.HASH_LEN, Regex("\"qh\":\"([0-9a-f]*)\"").find(row)!!.groupValues[1].length)
+    }
+
+    @Test
+    fun theHashTellsQueriesApartAndDoesNotGiveTheTextBack() {
+        val a = RecallLog.hash("العربية الزرقا")
+        val b = RecallLog.hash("العربية الحمرا")
+        assertEquals(a, RecallLog.hash("  العربية الزرقا  "))
+        assertNotEquals(a, b)
+        assertEquals("", RecallLog.hash(""))
+        assertFalse(a.contains("العربية"))
+    }
+
+    @Test
+    fun theRowKeepsOrderScoresAndCount() {
+        val row = RecallLog.row("س", listOf(msg("a", 10), msg("b", 20)), doubleArrayOf(0.91, 0.4), "fts")
+        assertTrue(row, row.contains("\"n\":2"))
+        assertTrue(row, row.contains("\"rank\":0"))
+        assertTrue(row, row.contains("\"rank\":1"))
         assertTrue(row, row.contains("\"score\":0.9100"))
-        assertTrue(row, row.contains("\"score\":0.4000"))
+        assertTrue(row, row.contains("\"ts\":20"))
         assertTrue(row, row.contains("\"why\":\"fts\""))
         assertFalse(RecallLog.isEmpty(row))
     }
@@ -37,23 +59,14 @@ class RecallLogTest {
     fun anEmptyResultIsRecordedAsSuch() {
         val row = RecallLog.row("حاجة مش موجودة", emptyList(), null, "fts")
         assertTrue(RecallLog.isEmpty(row))
+        assertTrue(row, row.contains("\"n\":0"))
     }
 
     @Test
-    fun longQueriesTextAndCountsAreCapped() {
-        val hits = (1..80).map { msg("نص $it") }
-        val row = RecallLog.row("س".repeat(900), hits, null, "fts")
-        val q = Regex("\"q\":\"([^\"]*)\"").find(row)!!.groupValues[1]
-        assertEquals("الاستعلام اتقص", RecallLog.MAX_QUERY, q.length)
-        assertEquals("السقف ٥٠ نتيجة", RecallLog.MAX_HITS, Regex("\"score\"").findAll(row).count())
-        val long = RecallLog.row("س", listOf(msg("ط".repeat(500))), null, "fts")
-        assertTrue("النص اتقص", long.contains("ط".repeat(120)) && !long.contains("ط".repeat(121)))
-    }
-
-    @Test
-    fun quotesAndNewlinesDoNotBreakTheJson() {
-        val row = RecallLog.row("قال \"إيه\"", listOf(msg("سطر\nتاني")), null, "fts")
-        assertTrue(row, row.contains("\\\"إيه\\\""))
-        assertTrue(row, row.contains("سطر\\nتاني"))
+    fun theHitCountIsCappedAndTheTotalIsStillStated() {
+        val hits = (1..80).map { msg("نص $it", it.toLong()) }
+        val row = RecallLog.row("س", hits, null, "fts")
+        assertEquals(RecallLog.MAX_HITS, Regex("\"rank\"").findAll(row).count())
+        assertTrue("العدد الكلي مكتوب", row.contains("\"n\":80"))
     }
 }

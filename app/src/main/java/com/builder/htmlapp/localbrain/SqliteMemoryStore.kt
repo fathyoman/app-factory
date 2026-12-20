@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 4), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 6), MemoryStore {
 
     /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
     @Volatile var ftsReady: Boolean = false
@@ -24,6 +24,9 @@ class SqliteMemoryStore(context: Context) :
         )
         /* سجل الاسترجاع: كل استعلام وبيرجع إيه. من غيره أي رد غلط مش قابل للتشخيص. */
         db.execSQL(RECALL_LOG_SQL)
+        /* الحقائق اللي لسه صح: مفيش حذف، اللي بتتغيّر بتتعلّم superseded. */
+        db.execSQL(FACTS_SQL)
+        db.execSQL(FACTS_INDEX_SQL)
         /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
            بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
         try {
@@ -55,16 +58,86 @@ class SqliteMemoryStore(context: Context) :
         }
         /* 3 -> 4: سجل الاسترجاع. جدول جديد لوحده، مابيلمسش الرسايل ولا اليوميات. */
         db.execSQL(RECALL_LOG_SQL)
+        /* 4 -> 5: الحقائق. جدول جديد لوحده برضه. */
+        db.execSQL(FACTS_SQL)
+        db.execSQL(FACTS_INDEX_SQL)
+        /* 5 -> 6: سجل الاسترجاع بقى من غير نص السؤال. الجدول القديم كان بيخزّن السؤال الخام،
+           فبيتمسح مرة واحدة ويتبني بالشكل اللي مابيحتفظش بالنص. */
+        if (oldVersion < 6) {
+            db.execSQL("DROP TABLE IF EXISTS recall_log")
+        }
+        db.execSQL(RECALL_LOG_SQL)
     }
 
     /** سجل الاسترجاع: استعلام، ونتايجه بدرجاتها، وليه، وهل الرد استخدمه. */
     fun logRecall(query: String, hits: List<StoredMessage>, scores: DoubleArray?, why: String, used: Boolean): Long {
         val v = ContentValues()
         v.put("ts", System.currentTimeMillis())
-        v.put("query", (query ?: "").take(RecallLog.MAX_QUERY))
+        /* بصمة السؤال، مش السؤال. النص الخام مابيدخلش الجدول (قاعدة فتحي ١٢ ديسمبر). */
+        v.put("qh", RecallLog.hash(query))
+        v.put("n", hits.size)
         v.put("row", RecallLog.row(query, hits, scores, why))
         v.put("used", if (used) 1 else 0)
         return try { writableDatabase.insert("recall_log", null, v) } catch (t: Throwable) { -1L }
+    }
+
+    /**
+     * كتابة حقيقة: القديمة اللي بنفس النوع والمفتاح وقيمتها مختلفة بتتعلّم superseded، والجديدة
+     * بتتكتب شغالة. بيرجّع عدد اللي اتعلّم superseded، أو -1 لو الكتابة فشلت.
+     */
+    fun putFact(f: Facts.Fact): Int {
+        val db = writableDatabase
+        return try {
+            db.beginTransaction()
+            var n = 0
+            db.rawQuery(
+                "SELECT id, value FROM facts WHERE status=? AND kind=? AND key=?",
+                arrayOf(Facts.ACTIVE, f.kind, f.key)
+            ).use { c ->
+                val supersede = ArrayList<String>()
+                while (c.moveToNext()) { if (c.getString(1) != f.value) { supersede.add(c.getString(0)) } }
+                for (id in supersede) {
+                    val v = ContentValues()
+                    v.put("status", Facts.SUPERSEDED)
+                    v.put("superseded_by", f.id)
+                    db.update("facts", v, "id=?", arrayOf(id))
+                    n++
+                }
+            }
+            val v = ContentValues()
+            v.put("id", f.id); v.put("kind", f.kind); v.put("key", f.key); v.put("value", f.value)
+            v.put("status", Facts.ACTIVE); v.putNull("superseded_by"); v.put("importance", f.importance)
+            v.put("first_seen", f.firstSeen); v.put("last_seen", f.lastSeen)
+            /* نفس الحقيقة بالحرف: مفيش صف تاني، بس آخر ظهور بيتحدّث. */
+            val id = db.insertWithOnConflict("facts", null, v, SQLiteDatabase.CONFLICT_IGNORE)
+            if (id == -1L) {
+                db.execSQL("UPDATE facts SET last_seen=? WHERE id=?", arrayOf<Any>(f.lastSeen, f.id))
+            }
+            db.setTransactionSuccessful()
+            n
+        } catch (t: Throwable) {
+            -1
+        } finally {
+            try { db.endTransaction() } catch (t: Throwable) { }
+        }
+    }
+
+    /** الحقائق الشغالة، الأحدث الأول. اللي اتعلّم superseded مابيرجعش هنا. */
+    fun activeFacts(limit: Int): List<Facts.Fact> {
+        val out = ArrayList<Facts.Fact>()
+        val n = if (limit in 1..200) limit else 20
+        try {
+            readableDatabase.rawQuery(
+                "SELECT id, kind, key, value, importance, first_seen, last_seen FROM facts WHERE status=? ORDER BY last_seen DESC LIMIT ?",
+                arrayOf(Facts.ACTIVE, n.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out.add(Facts.Fact(c.getString(0), c.getString(1), c.getString(2), c.getString(3),
+                        Facts.ACTIVE, null, c.getInt(4), c.getLong(5), c.getLong(6)))
+                }
+            }
+        } catch (t: Throwable) { }
+        return out
     }
 
     /** كام استعلام اتسجل؟ التشخيص بيقول الرقم ده بدل ما السجل يبقى موجود ومحدش عارف. */
@@ -166,8 +239,14 @@ class SqliteMemoryStore(context: Context) :
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
     private companion object {
+        const val FACTS_SQL =
+            "CREATE TABLE IF NOT EXISTS facts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, key TEXT NOT NULL, " +
+                "value TEXT NOT NULL, status TEXT NOT NULL, superseded_by TEXT, importance INTEGER NOT NULL DEFAULT 0, " +
+                "first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL)"
+        const val FACTS_INDEX_SQL =
+            "CREATE INDEX IF NOT EXISTS idx_facts_live ON facts(status, kind, key)"
         const val RECALL_LOG_SQL =
             "CREATE TABLE IF NOT EXISTS recall_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, " +
-                "query TEXT NOT NULL, row TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0)"
+                "qh TEXT NOT NULL, n INTEGER NOT NULL, row TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0)"
     }
 }
