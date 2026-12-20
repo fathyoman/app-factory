@@ -41,6 +41,10 @@ jobs:
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           echo "versionCode offset: $OFF"
           rm -rf app/src/main/assets/www
+          # «إيه الجديد»: بنود النسخة دي من الكوميتات نفسها، عشان ما تطلعش نسخة بلا كلام
+          PREV=$(git describe --tags --abbrev=0 --match 'nova-*' 2>/dev/null || echo '')
+          node ai-agent/nova-notes.gen.mjs --vc "$((GITHUB_RUN_NUMBER + OFF))" ${PREV:+--since "$PREV"} || true
+          cat ai-agent/nova-notes.js | head -5
           scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))" "$CONTENT_DIR"
           sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
           grep -n versionCode app/build.gradle

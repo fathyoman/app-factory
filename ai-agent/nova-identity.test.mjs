@@ -60,3 +60,21 @@ test('the brain is named, and it is not Nova that chooses it', () => {
   assert.ok(b.includes('الدماغ اللي بيرد بيها: Gemini'));
   assert.ok(b.includes('مش مني'));
 });
+
+// Fathy's own words: Nova called him "المهندس بيان" and said it did not know the design. The block
+// now says who he is and who builds her, and forbids inventing a name for the person she talks to.
+test('Nova knows who she talks to and who builds her', () => {
+  const b = I.block({ name: 'نوفا' });
+  assert.ok(b.includes('فتحي محمد'), 'the owner is not named');
+  assert.ok(b.includes('بيطوّرني'), 'the block does not say who builds Nova');
+  assert.ok(b.includes('مأناديهوش باسم من عندي'), 'nothing stops an invented name');
+  assert.ok(b.includes('مخترعش تصميم'), 'nothing stops an invented design');
+});
+
+test('the prompt lead names the owner too, so a reply does not start from a guess', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const i = page.indexOf('function personaLead(');
+  const body = page.slice(i, i + 400);
+  assert.ok(body.includes('فتحي محمد'), 'personaLead does not name the owner');
+  assert.ok(body.includes('ماتناديهوش باسم من عندك'), 'personaLead does not forbid inventing a name');
+});

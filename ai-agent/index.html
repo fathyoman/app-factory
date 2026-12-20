@@ -459,6 +459,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
+<script src="nova-notes.js"></script>
 <script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
@@ -1236,7 +1237,42 @@ function brainTierRow(t,sel){
   }
   return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
-function brainPick(t){localStorage.setItem('aiBrainTier',t);var b=brainB();if(b&&b.setTier){try{b.setTier(t);}catch(e){}}setTimeout(brainRefresh,250);}
+/* The tier row is a switch, and a switch that goes back on its own is the worst answer there is:
+   it looks like the tap was not seen. A tap here ends in one of two things and nothing else: the
+   download starts, or a line says why it cannot. */
+function brainTierInfo(t){
+  var j=brainLast||{};var list=j.tiers||[];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].tier===t){return list[i];}}
+  return null;
+}
+function brainPick(t){
+  var b=brainB();
+  var row=document.getElementById('brainTiers');
+  if(!b||!b.setTier){
+    nvSay('مش قادرة أغيّر الموديل: الجزء المسؤول عن الموديل مش موجود في النسخة اللي على الموبايل. التطبيق محتاج تحديث.',row);
+    return;
+  }
+  var info=brainTierInfo(t);
+  localStorage.setItem('aiBrainTier',t);
+  try{b.setTier(t);}
+  catch(e){
+    nvSay('الموديل ماتغيّرش: '+((e&&e.message)||e),row);
+    return;
+  }
+  /* The engine's own answer, not the tap, decides what the screen shows. If the choice did not
+     land, say so here instead of letting the switch slide back in silence. */
+  setTimeout(function(){
+    try{brainRefresh();}catch(e){}
+    var now=(brainLast&&brainLast.tier)||'';
+    if(now===t){
+      /* Not on the phone yet: the tap that picks it also asks for it. */
+      if(info&&info.installed===false){brainDl();}
+      return;
+    }
+    var why=(brainLast&&(brainLast.error||brainLast.storedError||brainLast.reason))||'';
+    nvSay('الموديل ماتغيّرش لـ'+t+': '+(why||'المحرك رجّع نفس الاختيار القديم ('+(now||'مفيش اختيار')+')'),row);
+  },250);
+}
 /* الحالة مابقتش تسكت: لو الجسر مش موجود أو الرد مش مقروء، الشاشة تقول كده بدل ما تفضل «بنتشك». */
 function brainStuck(msg){
   var st=document.getElementById('brainStat');if(st){st.textContent=msg;}
@@ -1247,6 +1283,8 @@ function brainRefresh(){
   var b=brainB();
   if(!b||!b.statusJson){brainStuck('الجزء ده من دماغ نوفا مش موجود في النسخة دي. التطبيق محتاج تحديث.');return;}
   var j={};try{j=JSON.parse(b.statusJson());}catch(e){brainStuck('مش قادر أقرا حالة الموديل: '+((e&&e.message)||e));return;}
+  /* A status that came back half-built says why instead of drawing a list with no tier in it. */
+  if(!j.tier&&j.error){brainStuck('حالة الموديل رجعت ناقصة: '+j.error);return;}
   var sum=document.getElementById('brainSum'),st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn'),del=document.getElementById('brainDelBtn'),sel=document.getElementById('brainTier'),prove=document.getElementById('brainProveBtn');
   /* The download flag alone can lie: the tier is picked from live RAM, so the pin this call resolved
      can be a different, empty one from the file that was downloaded. Read the file and the engine. */
@@ -2326,7 +2364,7 @@ function personaPaint(){
 function personaName(){try{return String(personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
 function personaLead(){
   var c=personaCfg();
-  var s='أنت "'+personaName()+'"، مساعد عربي ذكي على موبايل فتحي.';
+  var s='أنت "'+personaName()+'"، مساعد عربي ذكي على موبايل فتحي محمد، وهو اللي بيطوّرك وبيراجع شغلك. اللي بتكلمه هو فتحي؛ ماتناديهوش باسم من عندك.';
   s+=' نبرتك: '+String(c.tone||PERSONA_FALLBACK.tone)+'.';
   s+=' اللغة '+String(c.dialect||'مصري')+' بسيط وطبيعي.';
   var st=(c.style&&c.style.length)?c.style:PERSONA_FALLBACK.style;
@@ -2531,7 +2569,7 @@ var TOOLS=[{function_declarations:[
    هو مين، وبيعمل ايه، وكل حاجة مقفولة ومحتاجة ايه. ممنوع يتكتب فيه وعد بحاجة مش موجودة.
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
- {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة'},
+ {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
  {t:'الملاحظات والمعرفة',tools:['save_note','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
@@ -2585,6 +2623,14 @@ var NOVA_NOTES={
   {t:'نبرة الصوت المصري بقت إعدادات',try:'الإعدادات ← الصوت ← نبرة الصوت المصري: غيّر السرعة لـ0.85 واسمع الفرق في الطول.'},
   {t:'زر إثبات الصوت من التليفون',try:'نفس الشاشة ← «سجّل إثبات الصوت»: بيحفظ WAV ويعرض الأرقام المقاسة.'}
  ],
+ 1291:[
+  {t:'صوت التنبيهات بقى من الموبايل مش من السحابة',try:'اقفل النت، وخلي حد يبعتلك رسالة على واتساب أو تليجرام: التنبيه لازم يتكلم بصوت الموبايل.'},
+  {t:'النسخة الاحتياطية بتتقرا بعد ما تتكتب',try:'الإعدادات ← النسخة الاحتياطية ← اعمل نسخة: لازم يقول لك إنه قراها بعد الكتابة، مش بس كتبها.'},
+  {t:'الاسترجاع بيتأكد ويرجع لورا لو فشل',try:'اعمل نسخة، غيّر حاجة، ارجع النسخة: لازم يقول إيه اللي رجع، ولو حصل خطأ يرجع الحالة اللي كانت.'},
+  {t:'المزود العام مابيشتغلش من غير «أيوه» صريحة',try:'جرّب تشغيل مزود مش بمفتاحه: لازم يسألك بالاسم الأول، ومش يشتغل لوحده.'},
+  {t:'الكلام بيستنى المحرك يبدأ',try:'خليه يتكلم، وقبل ما يخلص دوس يتكلم تاني: أول كلمة ماتتقطعش، والكلام القديم يقف.'},
+  {t:'الفرق بين جسر ناقص وأداة مش معروفة',try:'اطلب أداة جسرها مش في النسخة: لازم يقول إنها متعرّفة بس مش متاحة هنا، مش «أداة غير معروفة».'}
+ ],
  1290:[
   {t:'النداء بيقف لما تسيب التطبيق',try:'شغّل النداء، واطلع من التطبيق دقيقة، وارجع: لازم يرجع لوحده من غير ما تفتحه.'},
   {t:'/model download بينزّل الموديل اللي اخترته',try:'اختار 4B من الإعدادات، وبعدها اكتب /model download: لازم يقول اسم الموديل اللي بينزّله.'},
@@ -2602,7 +2648,9 @@ function novaVersionCode(){
 /* بنود النسخة الحالية بس. لو النسخة مش مسجلة، بيقول كده بصراحة بدل ما يخترع. */
 function notesBlock(){
   var vc=novaVersionCode();
-  var items=NOVA_NOTES[vc];
+  /* البنود المكتوبة بإيد الأول؛ ولو النسخة دي مالهاش مدخل، بياخد اللي اتولّد من الكوميتات
+     وقت البناء (nova-notes.js) عشان ما تطلعش نسخة بلا كلام. */
+  var items=NOVA_NOTES[vc]||((window.NOVA_NOTES_AUTO||{})[vc]);
   if(!items||!items.length){
     return 'ملاحظات النسخة: النسخة اللي شغالة ('+vc+') مش مسجلة في قايمة الملاحظات، فلو سألك «إيه الجديد» قول إنك مش متأكد ومتخترعش بنود.';
   }
@@ -3666,6 +3714,119 @@ async function runToolInner(name,args){
       ? 'الأداة «'+name+'» متعرّفة بس مش متاحة في النسخة المثبتة دي (جسرها مش موجود). حدّث التطبيق، أو استخدم أداة تانية.'
       : 'أداة غير معروفة: '+name;
   }catch(e){return 'خطأ: '+e.message;}
+}
+
+/* ===== تشخيص ذاتي كامل =====
+   فتحي طلب إن نوفا تعرف عندها إيه ومش عندها إيه، وإيه اللي شغال وإيه اللي بايظ، وليه.
+   القاعدة اللي بيمشي عليها التقرير ده: «شغالة» ماتتقالش غير لما حاجة تترد فعلًا في الفحص ده.
+   اللي اتشاف موجود بس ومش بيتنده بيتكتب «موجودة، ولسه ما اتجرّبتش» — مش «شغالة».
+   ولو حاجة ناقصة، السبب بيتكتب: الجسر مش في النسخة، ولا الدالة مش في الجسر، ولا مقفولة من عنده. */
+function selfDiagAsk(t){
+  /* التشكيل بيتشال الأول: «شخّصي» و«شخصي» نفس الكلمة، وفتحي بيكتب بالحالتين. */
+  var s=String(t||'').replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/\u0629/g,'\u0647');
+  if(!/تشخيص|شخص|افحص|فحص/.test(s)){return false;}
+  return /نفسك|نفسها|ذاتي|تطبيق|قدراتك/.test(s);
+}
+/* الجسور اللي الصفحة بتتكلم معاها، وكل واحد بيتجرّب بالحاجة اللي بيرجّعها فعلًا. */
+var SELF_BRIDGES=[
+  {n:'NovaBrain — الموديل المحلي', probe:'statusJson', read:function(v){var j={};try{j=JSON.parse(v||'{}');}catch(e){return '';}return 'الحجم المختار '+(j.tier||'?')+' وحالة الملف '+(j.state||'?');}},
+  {n:'NovaRecall — ذاكرة البحث', probe:'count'},
+  {n:'AccessApi — الأدوات والصلاحيات', probe:'statusJson'},
+  {n:'NovaContractBridge — عقد نتائج الأدوات', probe:'enabled'},
+  {n:'NovaVoice — الصوت', probe:null},
+  {n:'NativeTts — محرك صوت الموبايل', probe:null},
+  {n:'NovaTg — تيليجرام', probe:null},
+  {n:'NovaTheme — الثيم', probe:null},
+  {n:'NovaLifecycleNative — دورة حياة التطبيق', probe:null},
+  {n:'Android — الجسر الأساسي', probe:'appVersion'}
+];
+/* أدوات بتقرا بس. اللي بيعمل فعل (بيبعت، بيفتح، بينزّل، بيكتب) مابيتندهش هنا:
+   التشخيص مش طلب تنفيذ. */
+var SELF_TOOLS=['capabilities','self_check','day_digest','now','device_info','net_check',
+  'list_notes','list_tasks','list_reminders','list_routines','asset_list','time_report','weekly_report','stats_summary'];
+function selfDiagToolVerdict(name,res){
+  var s=String(res==null?'':res);
+  if(/^خطأ:/.test(s)){return 'بايظة — '+s.slice(0,120);}
+  if(/ممنوعة من عندك/.test(s)){return 'مقفولة من عندك، مش عطل';}
+  if(/مش متاحة في النسخة/.test(s)){return 'ناقصة في النسخة دي — الجسر بتاعها مش موجود';}
+  if(/أداة غير معروفة/.test(s)){return 'معلنة في القايمة وبلا تنفيذ في النسخة دي';}
+  if(/وضع التجربة/.test(s)){return 'اتخطت — وضع التجربة شغال';}
+  if(!s.trim()){return 'بايظة — ردّت فاضي';}
+  return 'شغالة — نديت عليها في الفحص ده ورجّعت رد';
+}
+async function selfDiagRun(){
+  var out=['تشخيص '+personaName()+' لنفسها — النسخة '+novaVersionCode()+'',''];
+  /* 1) الجسور */
+  out.push('الجسور (اللي بين الصفحة والتطبيق):');
+  var bridges=0,broken=0,missing=0,untested=0;
+  for(var i=0;i<SELF_BRIDGES.length;i++){
+    var b=SELF_BRIDGES[i],obj=null;
+    try{obj=window[b.n.split(' ')[0]]||null;}catch(e){obj=null;}
+    if(!obj){
+      missing++;
+      out.push('• '+b.n+': ناقصة — الجسر نفسه مش في النسخة المثبتة، فأي حاجة بتعتمد عليه مش هتشتغل.');
+      continue;
+    }
+    bridges++;
+    if(!b.probe){
+      untested++;
+      out.push('• '+b.n+': موجودة، ولسه ما اتجرّبتش في الفحص ده.');
+      continue;
+    }
+    if(typeof obj[b.probe]!=='function'){
+      broken++;
+      out.push('• '+b.n+': بايظة — الجسر موجود بس الدالة «'+b.probe+'» مش فيه (نسخة قديمة من التطبيق).');
+      continue;
+    }
+    try{
+      var v=obj[b.probe]();
+      if(v===undefined||v===null||v===''){
+        broken++;
+        out.push('• '+b.n+': بايظة — الدالة «'+b.probe+'» ردّت فاضي.');
+      }else{
+        var extra=b.read?(' — '+b.read(v)):'';
+        out.push('• '+b.n+': شغالة — ناديت «'+b.probe+'» ورجّعت رد'+extra);
+      }
+    }catch(e){
+      broken++;
+      out.push('• '+b.n+': بايظة — «'+b.probe+'» رمت خطأ: '+((e&&e.message)||e));
+    }
+  }
+  /* 2) الأدوات: نداء حقيقي لكل واحدة بتقرا بس */
+  out.push('');
+  out.push('الأدوات اللي بتقرا بس (كل واحدة اتندت فعلًا دلوقتي):');
+  var works=0,fails=0,off=0;
+  for(var k=0;k<SELF_TOOLS.length;k++){
+    var nm=SELF_TOOLS[k],res='';
+    try{res=await runToolInner(nm,{});}
+    catch(e){res='خطأ: '+((e&&e.message)||e);}
+    var verdict=selfDiagToolVerdict(nm,res);
+    if(/^شغالة/.test(verdict)){works++;}
+    else if(/^مقفولة/.test(verdict)){off++;}
+    else{fails++;}
+    out.push('• '+nm+': '+verdict);
+  }
+  /* 3) الحالة: حاجات التطبيق عارفها عن نفسه */
+  out.push('');
+  out.push('حالتها دلوقتي:');
+  var declared=0;
+  try{declared=(TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations||[]).length;}catch(e){declared=0;}
+  out.push('• الأدوات المعلنة في النسخة: '+declared+' — منهم '+SELF_TOOLS.length+' اتجرّبوا في الفحص ده، والباقي أدوات بتعمل فعل (بعت، فتح، نزّل) ومالهاش لازمة تتنادى من غير طلبك.');
+  var keyed='';
+  try{keyed=(localStorage.getItem('geminiKey')||'')?'مفتاح Gemini موجود':'مفيش مفتاح Gemini، فالردود السحابية مقفولة';}catch(e){keyed='مش قادرة أقرا المفاتيح';}
+  out.push('• '+keyed+'.');
+  var net='';
+  try{net=navigator.onLine?'النت متوصل':'النت مقفول';}catch(e){net='حالة النت مش معروفة';}
+  out.push('• '+net+'.');
+  try{
+    var bj=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'{}');
+    out.push('• الموديل المحلي: '+(bj.tier||'?')+' · الملف '+(bj.state||'?')+' · المحرك '+(bj.engine||'?')+(bj.error?(' · خطأ: '+bj.error):'')+'.');
+  }catch(e){out.push('• الموديل المحلي: مش قادرة أقرا حالته.');}
+  /* 4) الحساب، والفرق بين المقاس والمستنتج */
+  out.push('');
+  out.push('الحساب: '+bridges+' جسر موجود منهم '+broken+' بايظ، و'+missing+' جسر ناقص، و'+untested+' موجود ولسه ما اتجرّبش. الأدوات: '+works+' شغالة، و'+fails+' مش شغالة، و'+off+' مقفولة منك.');
+  out.push('اللي فوق كله مقاس في الفحص ده. اللي مش مقاس: إن كل أداة بتعمل فعل شغالة على الموبايل — دي مالهاش إلا التجربة وقت ما تطلبها.');
+  return out.join('\n');
 }
 
 /* ===== internet (native fetch bridge) ===== */
@@ -5889,6 +6050,16 @@ async function send(source){
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
         return;
       }
+    }
+    /* تشخيص لنفسها: قراءة بس، وبيتنفذ هنا قبل أي موديل عشان ما يكلفش نت ولا وقت. */
+    if(_t&&!pendingAttach&&selfDiagAsk(_t)){
+      _i.value='';
+      addMsg('me',_t);
+      var _sd='';
+      try{_sd=await selfDiagRun();}catch(e){_sd='التشخيص نفسه فشل: '+((e&&e.message)||e);}
+      addMsg('bot',_sd);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_sd);HIST.push({role:'model',text:_sd,ts:Date.now()});}catch(e){}
+      return;
     }
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;

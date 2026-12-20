@@ -17,9 +17,12 @@ const ok = (m) => console.log('PASS: ' + m);
 const bad = (m) => { failed++; console.log('FAIL: ' + m); };
 
 /* 1. the tap saves the choice before the bridge is asked, so the 250 ms refresh reads the new tier */
-const pick = PAGE.slice(PAGE.indexOf('function brainPick('), PAGE.indexOf('function brainPick(') + 400);
+/* the whole function, not a fixed 400 characters: the tap handler got longer when it started
+   saying why, and a slice that stops short would fail for the wrong reason */
+const pickStart = PAGE.indexOf('function brainPick(');
+const pick = PAGE.slice(pickStart, PAGE.indexOf('\nfunction ', pickStart + 1));
 const saveAt = pick.indexOf("localStorage.setItem('aiBrainTier'");
-const callAt = pick.indexOf('setTier');
+const callAt = pick.indexOf('b.setTier('); // the call itself: the guard above mentions the name too
 if (saveAt >= 0 && callAt > saveAt) ok('brainPick saves the choice before it calls setTier');
 else bad('brainPick calls setTier before saving the choice');
 
