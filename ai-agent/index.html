@@ -4760,7 +4760,7 @@ function speakReply(text){
   if(window.NativeArz){
     try{
       var az=arzSt();
-      if(az.ready){
+      if(az.ready&&vpk()==='ar'){
         window.__eng='مصري (tiny-voca)';
         engHold();
         clearTimeout(speakWatch);
@@ -7166,7 +7166,7 @@ function vlRender(force){
     r.appendChild(info);
     r.appendChild(vsEl('span',st[0],'font-size:11px;padding:2px 8px;border-radius:99px;background:'+VS_CH[st[1]][0]+';color:'+VS_CH[st[1]][1]));
     var bp=vsEl('button','جرّب','background:#334155;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bp.onclick=function(){vlPreview(x.id);};r.appendChild(bp);
-    if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)?'نزّل':'استخدم','background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};r.appendChild(bu);}
+    if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)||(x.id==='ar'&&!arzSt().have)?'نزّل':'استخدم','background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};r.appendChild(bu);}
     p.appendChild(r);
   });
 }
@@ -7251,6 +7251,35 @@ vlPreview=async function(id,quiet){
   vlMsg(s.err?('فشل: '+s.err):('اتولّد في '+s.synthMs+' مللي لـ '+s.audioMs+' مللي صوت'));
 };
 window.vlPick=vlPick;window.vlPreview=vlPreview;
+/* ===== tiny-voca: the Egyptian voice that ships in the app ===== */
+var __vlList1=vlList;
+vlList=function(){var L=__vlList1();if(window.NativeArz){L.unshift({id:'ar',name:'مصري (tiny-voca)',desc:'أحدث صوت مصري: الموديل 27 ميجا بينزل مرة، وداتا espeak جوّه التطبيق. الصوت الأنثوي افتراضي، والمذكر فيه عيب معروف مع «يا فتحي».'});}return L;};
+var __vlState1=vlState;
+vlState=function(id){if(id==='ar'){var s=arzSt();if(s.unpacking){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState1(id);};
+var __vlPick1=vlPick;
+vlPick=async function(id){
+  if(id!=='ar'){return __vlPick1(id);}
+  vlMsg('');var s=arzSt();
+  try{
+    if(!s.shim){vlMsg('الصوت المصري مش في النسخة دي: '+(s.why||''));return;}
+    if(!s.data){vlMsg('بفك داتا espeak...');NativeArz.ensure();var t0=Date.now();while(Date.now()-t0<180000){await nnSleep(700);s=arzSt();if(s.data||s.err){break;}}s=arzSt();if(!s.data){vlMsg('الداتا ما اتفكّتش: '+(s.err||s.why||''));return;}}
+    if(!s.have){vlMsg('بنزّل الموديل (27 ميجا)...');NativeArz.download();var t1=Date.now();while(Date.now()-t1<1800000){await nnSleep(900);s=arzSt();if(s.err||s.have){break;}}s=arzSt();if(!s.have){vlMsg('التنزيل ما اكتملش: '+(s.err||s.install||''));return;}}
+    if(!s.ready){vlMsg('بجهّز الصوت...');NativeArz.ensure();var t2=Date.now();while(Date.now()-t2<180000){await nnSleep(700);s=arzSt();if(s.ready||s.err){break;}}s=arzSt();if(!s.ready){vlMsg('فشل التجهيز: '+(s.err||s.why||''));return;}}
+  }catch(e){vlMsg('الصوت المصري فشل: '+(e&&e.message||e));return;}
+  localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');localStorage.setItem('aiVoicePick','ar');
+  vlMsg('');try{nbRender();}catch(e){}vlRender(true);vsUpdate();vlPreview('ar',true);
+};
+var __vlPrev1=vlPreview;
+vlPreview=async function(id,quiet){
+  if(id!=='ar'){return __vlPrev1(id,quiet);}
+  try{stopSpeech();}catch(e){}
+  var s=arzSt();
+  if(!s.ready){vlMsg('الصوت المصري مش جاهز. دوس نزّل أو استخدم.');return;}
+  vlMsg('بجرّب الصوت المصري...');
+  try{NativeArz.speak('أهلا يا فتحي، دي نبرتي. عاجباك؟','');}catch(e){vlMsg('الصوت ما اشتغلش: '+(e&&e.message||e));return;}
+  await nnSleep(2500);vlMsg(NativeArz.report()||'');
+};
+window.arzSt=arzSt;
 var __ss58=window.stopSpeech;
 window.stopSpeech=function(){window.__nnTok=(window.__nnTok||0)+1;try{if(window.NativeTts){NativeTts.stop();}}catch(e){}return __ss58&&__ss58.apply(this,arguments);};
 window.nnDelete=function(){try{NativeTts.deleteFiles();if(vpk()==='nn'){localStorage.removeItem('aiVoicePick');}vlRender(true);vsUpdate();}catch(e){}};
