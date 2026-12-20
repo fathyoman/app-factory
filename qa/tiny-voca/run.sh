@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# هل الـadapter بيشغّل الـgraph الحقيقي؟
+#
+# بينزّل موديل tiny-voca المثبّت (27,285,164 بايت، sha256 f3099dc0…6a64) وonnxruntime، ويترجم
+# native-tts/TinyVocaOrt.java مع الفحص، ويقيس: عيّنات راجعة، مش صمت، ونفس العيّنات في تشغيل تاني
+# (الـgraph مفيهاش عشوائية)، والصوتين مختلفين.
+#
+# اللي الملف ده مابيثبتوش: إن الكلام مفهوم — ده محتاج الـfront end بتاع espeak-arz.
+#
+# التشغيل: qa/tiny-voca/run.sh
+set -e
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+JAVAC=${JAVAC:-javac}
+JAVA=${JAVA:-java}
+TMP=$(mktemp -d) || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+fetch() {
+  curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors --retry-max-time 600 -o "$1" "$2"
+}
+fetch_maven() {
+  fetch "$1" "https://repo1.maven.org/maven2/$2" || fetch "$1" "https://repo.maven.apache.org/maven2/$2"
+}
+
+MODEL="$TMP/tiny-voca.onnx"
+MODEL_SHA=f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64
+MODEL_BYTES=27285164
+BASE="https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e"
+fetch "$MODEL" "$BASE/tiny-voca-neural-egyptian-fp32.onnx" || { echo "FAIL: could not fetch the model"; exit 1; }
+
+SIZE=$(wc -c < "$MODEL" | tr -d ' ')
+if [ "$SIZE" != "$MODEL_BYTES" ]; then echo "FAIL: model is $SIZE bytes, pinned $MODEL_BYTES"; exit 1; fi
+GOT=$(sha256sum "$MODEL" | cut -d' ' -f1)
+if [ "$GOT" != "$MODEL_SHA" ]; then echo "FAIL: model sha256 $GOT, pinned $MODEL_SHA"; exit 1; fi
+echo "PASS: the model on disk is the pinned one ($SIZE bytes, sha256 ${GOT:0:8}…)"
+
+ORT="$TMP/ort.jar"
+fetch_maven "$ORT" "com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
+  || { echo "FAIL: could not fetch onnxruntime"; exit 1; }
+
+$JAVAC -nowarn -encoding UTF-8 -cp "$ORT" -d "$TMP/out" \
+  "$ROOT/native-tts/TinyVocaOrt.java" \
+  "$ROOT/qa/tiny-voca/src/TinyVocaCheck.java" || { echo "FAIL: did not compile"; exit 1; }
+
+$JAVA -cp "$TMP/out:$ORT" qa.tinyvoca.TinyVocaCheck "$MODEL"

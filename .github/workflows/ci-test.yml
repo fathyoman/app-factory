@@ -70,6 +70,12 @@ jobs:
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           VC=$((GITHUB_RUN_NUMBER + OFF))
           gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC
+      - name: The Egyptian voice's graph, really run (downloads the pinned 27 MB model)
+        # الـadapter بيتشغّل على الـgraph الحقيقي: عيّنات راجعة، مش صمت، ونفس العيّنات في تشغيل تاني.
+        run: |
+          set -e
+          bash qa/tiny-voca/run.sh
+
       - name: Compile optional Arabic offline voice wiring
         run: |
           set -e
