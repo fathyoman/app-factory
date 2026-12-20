@@ -58,6 +58,7 @@ const code = [
   sliceFn('capGroupLine'),
   sliceFn('NV_PERM_BLOCKED'),
   sliceFn('capPermLine'),
+  sliceFn('voiceBlock'),
   sliceFn('novaVersionCode'),
   sliceFn('notesBlock'),
   sliceFn('honestyBlock'),
@@ -97,6 +98,12 @@ check(page.indexOf("return NV_PERM_BLOCKED(name);") > 0,
   'ونفس الدالة هي اللي بترجع الرسالة للأداة الممنوعة (مش نسخة تانية من الجملة)');
 check(block.indexOf(blockedMsg.replace('open_app', '<اسم الأداة>')) > 0,
   'والجملة اللي في الوصف هي نفس الجملة اللي بتوصل للموديل عن الأداة');
+
+/* ---- 1b) the audio path, described from the live list and not from memory --------------- */
+check(/مسار الصوت في التطبيق/.test(block), 'وصف مسار الصوت موجود في البرومبت');
+check(/فلتر الهدير تحت 20 هرتز/.test(block), 'الفلتر مذكور باسمه الحقيقي');
+check(/ممنوع تقترح إعداد صوت مش في القايمة دي/.test(block), 'مفيش قاعدة بتمنع اقتراح إعداد مش موجود');
+check(!/سرعة النطق/.test(block) || /مش موجودة/.test(block), 'البرومبت بيقدّم «سرعة النطق» كأنها موجودة');
 
 /* ---- 2) the release notes ----------------------------------------------------------------- */
 check(/إيه الجديد في النسخة 1284/.test(block), 'بنود النسخة الحالية بتوصل للبرومبت');
