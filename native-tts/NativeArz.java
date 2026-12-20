@@ -164,8 +164,17 @@ public final class NativeArz {
                 + ",\"model\":" + quote(m.getId())
                 + ",\"install\":" + quote(TtsInstall.INSTANCE.report(baseDir(), m))
                 + ",\"why\":" + quote(ArzPhon.why())
+                + ",\"abi\":" + quote(abi())
                 + ",\"err\":" + quote(lastError)
                 + "}";
+    }
+
+    /** The phone's own ABI, so a 32-bit phone can be told the voice cannot work there before it tries. */
+    private static String abi() {
+        try {
+            String[] a = android.os.Build.SUPPORTED_ABIS;
+            return a != null && a.length > 0 && a[0] != null ? a[0] : "";
+        } catch (Throwable t) { return ""; }
     }
 
     /** What the last speak did, in words: for the voice report, not for the audio path. */

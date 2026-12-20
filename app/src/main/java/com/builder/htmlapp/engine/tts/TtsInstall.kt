@@ -42,10 +42,21 @@ object TtsInstall {
             .map { it.name }
     }
 
-    /** One line: what is installed and what is not, named by file. */
+    /**
+     * One line: what is installed and what is not, named by file.
+     *
+     * The count used to read "2/2" in both cases, so a voice with both files missing looked the same
+     * as a voice with both files present. The numbers stay, but the words say which case it is.
+     */
     fun report(baseDir: File, model: TtsPins.TtsModel = TtsPins.default()): String {
+        val total = model.files.size
         val miss = missing(baseDir, model)
-        if (miss.isEmpty()) { return model.label + ": الملفات موجودة ومطابقة للحجم (" + model.files.size + "/" + model.files.size + ")." }
-        return model.label + ": ناقص أو حجمه غلط " + miss.size + "/" + model.files.size + " (" + miss.joinToString(", ") + ")."
+        if (miss.isEmpty()) { return model.label + ": كل الملفات موجودة ومطابقة للحجم (" + total + " من " + total + ")." }
+        val head = if (miss.size == total) {
+            "مفيش ولا ملف من " + total + " موجود"
+        } else {
+            "ناقص " + miss.size + " من " + total
+        }
+        return model.label + ": " + head + " (" + miss.joinToString(", ") + ")."
     }
 }
