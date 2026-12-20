@@ -19,7 +19,10 @@ class EspeakPhonemizer(private val native: Native) : TinyVocaEngine.Phonemizer {
     }
 
     override fun phonemize(text: String): TinyVocaEngine.Phones? {
-        val ipa = try { native.phonemize(text) } catch (t: Throwable) { null } ?: return null
+        /* The counted numeral is rewritten before espeak reads it (تلات كتب, not talaːta kˈatab);
+           the text handed to the later stages stays as it was typed, so the two stay aligned. */
+        val spoken = ArzNumbers.shortForms(text)
+        val ipa = try { native.phonemize(spoken) } catch (t: Throwable) { null } ?: return null
         /* espeak's rules run inside one dictionary word; the reference's word pass repairs what that
            leaves behind (a second long vowel, a CCC, a missing glottal onset, the stress). */
         val surface = ArzPost.surfaceLine(ipa, text)

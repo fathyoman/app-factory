@@ -12,23 +12,27 @@ import sys
 
 JAVA = "java"
 ARZPOST = "/tmp/arzpost-cli/arzpost.jar"
+ARZNUMBERS = "/tmp/nums-cli/arznums.jar"
 
 def main():
     binary, data, ref_repo = sys.argv[1], sys.argv[2], sys.argv[3]
     corpus = sys.argv[4] if len(sys.argv) > 4 else "qa/arz/corpus.txt"
     lines = [l.strip() for l in open(corpus, encoding="utf-8") if l.strip()]
-    raw = subprocess.run([binary, data], input="\n".join(lines) + "\n",
+    # The phone's chain starts before espeak: the counted numeral is rewritten first (ArzNumbers).
+    spoken = subprocess.run([JAVA, "-jar", ARZNUMBERS], input="\n".join(lines) + "\n",
+                            capture_output=True, text=True, check=True).stdout.splitlines()
+    raw = subprocess.run([binary, data], input="\n".join(spoken) + "\n",
                          capture_output=True, text=True, check=True).stdout
     pairs = [l.split("\t", 1) for l in raw.splitlines() if "\t" in l]
     post = subprocess.run([JAVA, "-jar", ARZPOST], input="".join("%s\t%s\n" % (t, i) for t, i in pairs),
                           capture_output=True, text=True, check=True).stdout.splitlines()
-    ours = {t: p for (t, _), p in zip(pairs, post)}
+    ours = [p for p in post]
     sys.path.insert(0, ref_repo + "/code")
     from arz_frontend import text_to_phonemes
     total = same_words = same_sent = 0
-    for text in lines:
+    for i, text in enumerate(lines):
         want = text_to_phonemes(text, espeak_root=__import__("os").path.dirname(data))
-        got = ours.get(text, "")
+        got = ours[i] if i < len(ours) else ""
         tw, gw = want.split(), got.split()
         total += len(tw)
         same_words += sum(1 for a, b in zip(gw, tw) if a == b)
