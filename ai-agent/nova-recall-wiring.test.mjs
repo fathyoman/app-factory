@@ -91,9 +91,12 @@ test('the day summary is written after the rolling summary, and cannot break it'
 
 test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
-  assert.ok(store.includes('nova_local_brain.db", null, 3'), 'the database version did not move to 3, so the search index never appears');
+  /* Version 4 carries the recall log. The test names the number on purpose: a bump that forgets
+     the upgrade is exactly the bug this line exists to catch. */
+  assert.ok(store.includes('nova_local_brain.db", null, 4'), 'the database version did not move to 4, so the recall log never appears');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
+  assert.ok(up.includes('RECALL_LOG_SQL'), 'the upgrade does not create the recall log');
   assert.ok(!up.includes('DROP TABLE'), 'the upgrade drops a table');
   for (const bad of ['DROP TABLE messages', 'DELETE FROM messages', 'ALTER TABLE messages']) {
     assert.ok(!up.includes(bad), 'the upgrade touches the messages table: ' + bad);
