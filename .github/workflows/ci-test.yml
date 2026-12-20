@@ -72,17 +72,6 @@ jobs:
           set -e
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))"
-      - name: Inject the native TTS sources exactly as the release build does
-        # The app's Java calls classes that live in native-tts/ and are copied in at build time
-        # (PlaybackDrain, SpeedFactor, TinyVocaOrt, ...). This job compiled the tree without that
-        # copy, so it failed on files the release build compiles fine. The list is read out of
-        # build-native.yml instead of being written a second time, so the two cannot drift.
-        run: |
-          set -e
-          grep -E '^ +mkdir -p app/src/main/(java|assets)' .github/workflows/build-native.yml | sed 's/^ *//' | bash -e
-          grep -E '^ +cp native-tts/' .github/workflows/build-native.yml | sed 's/^ *//' | bash -e
-          ls app/src/main/java/com/builder/htmlapp/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
-
       - name: Unit tests
         run: |
           set -e
@@ -109,11 +98,16 @@ jobs:
           # The Egyptian voice's Java side: the shim's bridge and the phone-side speaker. Compiled
           # here so a Kotlin/Java mismatch is a red build, not a crash on the phone.
           cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
+          cp native-tts/NativeG2P.java app/src/main/java/com/builder/htmlapp/NativeG2P.java
           cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
           cp native-tts/WakeMic.java app/src/main/java/com/builder/htmlapp/WakeMic.java
           cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
+          # The speaker's drain and the speed line are called from NativeArz; without them this
+          # compile step fails on files the release build has shipped since 1298.
+          cp native-tts/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/PlaybackDrain.java
+          cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
       - name: Verify APK packages the wireless-pairing native library
         run: |

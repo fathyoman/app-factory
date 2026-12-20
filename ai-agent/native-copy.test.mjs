@@ -39,8 +39,20 @@ test('what NativeArz calls is in the list', () => {
   }
 });
 
-test('the CI job copies the same files, so it compiles what the release build compiles', () => {
+test('the CI compile step copies every file the files it copies call', () => {
   const ci = fs.readFileSync(join(root, '.github/workflows/ci-test.yml'), 'utf8');
-  assert.match(ci, /cp native-tts\//, 'ci-test.yml never copies native-tts, so the app cannot compile there');
-  assert.match(ci, /grep -E '\^ \+cp native-tts\/'/, 'the copy list is written by hand instead of read from build-native.yml');
+  const ciCopied = new Set([...ci.matchAll(/cp\s+native-tts\/([A-Za-z0-9_]+\.java)/g)].map((m) => m[1]));
+  assert.ok(ciCopied.size >= 5, 'ci-test.yml no longer copies the native sources: ' + [...ciCopied].join(', '));
+  const missing = [];
+  for (const name of ciCopied) {
+    const src = fs.readFileSync(join(dir, name), 'utf8');
+    for (const other of onDisk) {
+      if (other === name) { continue; }
+      const cls = other.replace(/\.java$/, '');
+      if (new RegExp('\\b' + cls + '\\b').test(src) && !ciCopied.has(other)) {
+        missing.push(cls + ' (called by ' + name + ')');
+      }
+    }
+  }
+  assert.deepEqual(missing, [], 'ci-test.yml compiles these without copying them: ' + missing.join(', '));
 });
