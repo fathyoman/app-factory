@@ -127,6 +127,11 @@ object ArzPost {
     private val HAMZAT_I_E = Regex("^ʔ[ie]")
     private val TEXT_ARTICLE = Regex("^(?:و|ف|ب|ك|ل)?(?:ال|لل)")
     private val TEXT_HARAKAT = Regex("[\u064B-\u0652]")
+
+    /* A pause stops every cross-word rule: the reference splits the text into clauses at punctuation
+       and runs the rules inside one clause. أهلا يا فتحي، النهارده الدنيا حلوة elides الدنيا (same
+       clause) and leaves النهارده alone (the comma is between them). */
+    private val PAUSE_END = Regex("[،,.!?؛:…\"\u061B\u060C]$")
     private val WASL = Regex("^[ie][^aeiouɑːˈˌʔ][^aeiouɑːːˈˌ]")
 
     /* Cross-word rule 2, from the reference's sandhi.construct_state: an indefinite ة-noun before a
@@ -381,6 +386,7 @@ object ArzPost {
             val prev = words[i - 1]
             val cur = words[i]
             if (prev.isEmpty() || cur.isEmpty()) { continue }
+            if (PAUSE_END.containsMatchIn(text[i - 1])) { continue }
             if (!TEXT_ARTICLE.containsMatchIn(TEXT_HARAKAT.replace(text[i], ""))) { continue }
             if (!VOWEL_END.containsMatchIn(prev)) {
                 if (HAMZAT_I_E.containsMatchIn(cur)) { words[i] = cur.substring(1) }
@@ -402,6 +408,7 @@ object ArzPost {
             if (head.length < 3 || !TEXT_H.containsMatchIn(head) || TEXT_DEFINITE.containsMatchIn(head)) { continue }
             if (head in ArzSandhiTables.NOT_NOUN) { continue }
             if (head.endsWith("ه") && VERB_PREFIX.containsMatchIn(head)) { continue }
+            if (i > 0 && PAUSE_END.containsMatchIn(text[i - 1])) { continue }
             val prev = if (i > 0) TEXT_HARAKAT.replace(text[i - 1], "") else ""
             if (prev in ArzSandhiTables.PREDICATE_BEFORE || prev in ArzSandhiTables.QUANT_BEFORE ||
                 ELATIVE.containsMatchIn(prev) || (prev to head) in ArzSandhiTables.IDIOMS || prev == "يا"

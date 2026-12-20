@@ -37,16 +37,20 @@ class EspeakPhonemizerTest {
         val raw = "ʔˈahlan jˈa fˈatħi\nʔinnahˈarda idːˈunja ħˈelwa"
         val p = EspeakPhonemizer(native(raw)).phonemize("أهلا يا فتحي، النهارده الدنيا حلوة")
         assertNotNull(p)
-        /* One long vowel per word, the geminate spelled twice, and a glottal onset on الدنيا, which
-           espeak wrote vowel-initial: that ʔ is the extra token the word pass adds. */
+        /* The word pass alone keeps the glottal onset on الدنيا, which espeak wrote vowel-initial. */
         assertEquals("ʔˈahlan jˈa fˈatħi ʔinnahˈarda ʔiddˈunja ħˈelwa", ArzPost.surfaceLine(raw))
-        assertEquals(36, p!!.tokens.size)
+        /* With the text beside it, الدنيا loses that onset and its vowel, because the word before it
+           ends in one (ʔinnahˈarda ddˈunja), which is what the reference writes. النهارده is across
+           the comma, so the pause stops the rule there and it keeps its ʔi. Two tokens fewer. */
+        assertEquals("ʔˈahlan jˈa fˈatħi ʔinnahˈarda ddˈunja ħˈelwa",
+            ArzPost.surfaceLine(raw, "أهلا يا فتحي، النهارده الدنيا حلوة"))
+        assertEquals(34, p!!.tokens.size)
         assertEquals(
-            "18,44,30,33,44,32,36,44,19,44,13,28,46,18,46,32,32,44,30,44,34,14,44,18,46,14,14,48,32,36,44,28,50,33,35,44",
+            "18,44,30,33,44,32,36,44,19,44,13,28,46,18,46,32,32,44,30,44,34,14,44,14,14,48,32,36,44,28,50,33,35,44",
             p.tokens.joinToString(",")
         )
         assertEquals(
-            "0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0",
+            "0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0",
             p.stress.joinToString(",")
         )
     }
