@@ -2,6 +2,7 @@ package com.builder.htmlapp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -44,13 +45,30 @@ class OtaVersionTest {
         assertTrue("ota base " + bundleBase() + " is below the versionCode floor " + offset(), bundleBase() >= offset())
     }
 
-    /** Enforced when the build supplies -Dnova.currentVersionCode, which build-native.yml does. */
+    /**
+     * The check that keeps the OTA honest, and the only one of these that is about a real release.
+     *
+     * It judges a release build only: `-Dnova.releaseBuild=true` is passed by build-native.yml, the
+     * workflow that produces the APK, and that same run writes the base into ota/ota.json before the
+     * build. On a development run (a push, a pull request) there is no release and no base to judge,
+     * so the test skips and says so. It is skipped, not passed: a log that says "passed" when nothing
+     * was judged is the kind of green that hides a broken release.
+     *
+     * The other half of the guard is in publish-release.yml, where the tag is made: it compares the
+     * base in ota/ota.json with the versionCode of the APK it is about to publish, and refuses to
+     * publish a release whose bundle would refuse itself.
+     */
     @Test
     fun bundleBaseCoversTheVersionCodeBeingBuilt() {
-        val current = System.getProperty("nova.currentVersionCode")?.toIntOrNull() ?: return
+        val current = System.getProperty("nova.currentVersionCode")?.toIntOrNull()
+        assumeTrue("not a release build: no versionCode was supplied, so there is no base to judge", current != null)
+        assumeTrue(
+            "not a release build: -Dnova.releaseBuild=true is passed only where an APK is produced",
+            System.getProperty("nova.releaseBuild") == "true"
+        )
         assertTrue(
             "ota base " + bundleBase() + " is below the versionCode " + current + " being built, so the bundle would refuse itself",
-            bundleBase() >= current
+            bundleBase() >= current!!
         )
     }
 }

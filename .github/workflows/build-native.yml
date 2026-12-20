@@ -213,7 +213,9 @@ jobs:
           json.dump(o, open(p, 'w'))
           print('ota base ->', o['base'], 'minNative', o['minNative'])
           PY
-          gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
+          # -Dnova.releaseBuild=true is what makes OtaVersionTest judge the base at all; on a push it
+          # skips with a reason instead of passing without judging anything.
+          gradle --no-daemon -Dnova.currentVersionCode=$VC -Dnova.releaseBuild=true assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
       - name: Sign and verify APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

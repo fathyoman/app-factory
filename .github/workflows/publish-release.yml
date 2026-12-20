@@ -30,6 +30,27 @@ jobs:
           find dl -type f -exec ls -la {} \;
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: The published APK and ota/ota.json must agree
+        # This is where a release tag is made, so this is where the two numbers that must match are
+        # compared: the versionCode the APK was actually built with, and the base ota/ota.json
+        # records for the web bundle. A base above the APK means the bundle refuses itself on every
+        # phone that installs it; a base below it means the small-update path is a release behind.
+        # Either way the release stops here instead of shipping.
+        run: |
+          set -e
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'no apk found'; exit 1; }
+          BT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0"
+          VC=$("$BT/aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
+          echo "APK versionCode: $VC"
+          echo "ota/ota.json base: $BASE"
+          if [ -z "$VC" ]; then echo "FATAL: could not read the APK versionCode"; exit 1; fi
+          if [ "$VC" != "$BASE" ]; then
+            echo "FATAL: the APK is $VC but ota/ota.json says $BASE; the bundle would refuse itself or lag a release"
+            exit 1
+          fi
+          echo "the published APK and the bundle base agree"
       - name: Hash and publish release
         run: |
           apk=$(find dl -name '*.apk' | head -1)
