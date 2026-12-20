@@ -3483,6 +3483,27 @@ async function runToolCore(name,args){
 /* عقد نتيجة الأداة: كل دقيقة بنسأل المتحقّق عن الليدات اللي لسه مفتوحة (بعتناها؟ اتنفذت؟).
    من غير النداء ده الليد بيفضل مفتوح للأبد. مقفول بنفس الفلاج، ومش بيشتغل والتطبيق في الخلفية. */
 if(typeof document!=='undefined'&&typeof setInterval==='function'){setInterval(function(){try{if(document.hidden){return;}if(window.NovaContract&&NVContract.enabled()&&NovaContract.evaluate){NovaContract.evaluate();}}catch(e){}},60000);}
+/* الأداة بترجّع "بدأ" لما محرك الصوت يقول إنه بدأ فعلًا، مش لما نطلب الكلام وبس. المحرك بينادي
+   window.__onSpeakStart (الصفحة أو الجسر الأصلي)، ولو ما جاش في الوقت ده بنقول الحقيقة: اتطلب بس. */
+function nvSpeakStarted(text,timeoutMs){
+  return new Promise(function(res){
+    var settled=false, prev=window.__onSpeakStart;
+    function finish(started){
+      if(settled){return;}
+      settled=true;
+      try{window.__onSpeakStart=prev;}catch(e){}
+      res(started);
+    }
+    var t=setTimeout(function(){finish(false);},Math.max(200,Number(timeoutMs)||3000));
+    window.__onSpeakStart=function(){
+      if(settled){return;}
+      clearTimeout(t);
+      finish(true);
+      try{if(prev){prev.apply(this,arguments);}}catch(e){}
+    };
+    try{speakReply(text);}catch(e){clearTimeout(t);finish(false);}
+  });
+}
 async function runToolInner(name,args){
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
   if(name==='day_digest'){
@@ -3560,7 +3581,12 @@ async function runToolInner(name,args){
   if(!window.Android){return 'الجسر غير متاح';}
   try{
     if(name==='notify'&&Android.notify){Android.notify(args.title||'Nova',args.body||'');return 'تم';}
-    if(name==='speak'){spokeThisReply=true;speakReply(args.text||'');return 'تم';}
+    if(name==='speak'){
+      spokeThisReply=true;
+      var began=await nvSpeakStarted(args.text||'',3000);
+      return began?'الصوت بدأ يتشغل على الموبايل.'
+        :'اتطلب الكلام، بس محرك الصوت ماقلّيش إنه بدأ. لو مسمعتش حاجة، قول لفتحي كده بدل ما تقول إنك قلت.';
+    }
     if(name==='toast'&&Android.toast){Android.toast(args.text||'');return 'تم';}
     if(name==='schedule_reminder'){
       var rid=rmSchedule(args.title,args.body,args.seconds||60);
