@@ -24,8 +24,10 @@ class TinyVocaTokensTest {
 
     @Test
     fun a_long_vowel_joins_its_length_mark_and_words_drop_their_spaces() {
-        val t = TinyVocaTokens.tokens("ˈaːla ˈɡamiːl")
-        assertEquals(listOf("ˈ", "aː", "l", "a", "ˈ", "ɡ", "a", "m", "iː", "l"), t)
+        /* «ʔˈaːla ɡˈamiːl»: the stress sits on the syllable it belongs to, not at the front of the
+           word — «ˈɡamiːl» would be a stress mark before a consonant, which the model refuses. */
+        val t = TinyVocaTokens.tokens("ʔˈaːla ɡˈamiːl")
+        assertEquals(listOf("ʔ", "ˈ", "aː", "l", "a", "ɡ", "ˈ", "a", "m", "iː", "l"), t)
         assertFalse("a space is a boundary, not a token", t.contains(" "))
     }
 
