@@ -2,6 +2,7 @@ package com.builder.htmlapp.engine.tts
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,11 +66,15 @@ class TtsPinsTest {
         /* Read from the Hugging Face API on 2026-12-20 at the pinned revision. */
         assertEquals(27_285_164L, onnx!!.bytes)
         assertEquals("f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64", onnx.sha256)
-        val espeak = m.file("espeak-ng-arz.tar.gz")
-        assertNotNull("the phonemiser data must be pinned with the model", espeak)
-        assertEquals(54_125_348L, espeak!!.bytes)
-        assertEquals("d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f", espeak.sha256)
-        assertEquals("every file is named by the registry, not by the caller", 3, m.names().size)
+        /* The phonemiser is not one of them: libarzphon.so is built into the APK and its data ships
+           as the arz-esp.zip asset, both from the tar pinned in scripts/fetch-arz-espeak.sh. Listing
+           the tar here made the download plan wait forever for a file no runtime path reads. */
+        assertNull("the phonemiser's tar is a build input, not a download", m.file("espeak-ng-arz.tar.gz"))
+        assertEquals("every file is named by the registry, not by the caller", 2, m.names().size)
+        assertEquals(
+            setOf("tiny-voca-neural-egyptian-fp32.onnx", "config.json"),
+            m.names().toSet()
+        )
     }
 
     @Test

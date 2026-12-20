@@ -80,11 +80,11 @@ object TtsPins {
                 bytes = 27_285_164L,
                 sha256 = "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64"
             ),
-            TtsFile(
-                name = "espeak-ng-arz.tar.gz",
-                bytes = 54_125_348L,
-                sha256 = "d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f"
-            ),
+            /* The phonemiser is not a download: libarzphon.so is built into the APK from the pinned
+               fork, and the espeak-ng-data it reads ships as the arz-esp.zip asset built from the same
+               tar. That tar is pinned once, in scripts/fetch-arz-espeak.sh, because that is what
+               builds the library and the data -- listing it here made the voice look half-installed
+               forever, waiting for a file no runtime path reads. */
             TtsFile(name = "config.json", bytes = 1_086L, sha256 = "")
         ),
         voices = listOf(
@@ -96,7 +96,7 @@ object TtsPins {
         ),
         defaultVoice = "arzcs_female",
         dir = "tts/tiny-voca",
-        note = "24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل. " +
+        note = "الـphonemizer جوّه الـAPK (libarzphon.so) والداتا أصل arz-esp.zip، فالنزيل ملفين بس. 24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل. " +
             "من config.json عند نفس الكوميت: vocab 84، أقصى 512 توكن و3000 فريم (حوالي 32 ثانية)، " +
             "والأصوات بترتيب [arzcs_male, arzcs_female] فالصوت رقمه index في القايمة."
     )
