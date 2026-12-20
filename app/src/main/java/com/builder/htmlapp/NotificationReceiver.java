@@ -92,14 +92,13 @@ public class NotificationReceiver extends BroadcastReceiver {
     }
 
     private static void speakChain(Context c, String text) {
-        try {
-            java.util.List<String> chunks = chunkText(text, 180);
-            for (String ch : chunks) {
-                speakChunkOnline(c, ch);
-            }
-            return;
-        } catch (Exception e) {}
-        speakDevice(c, text);
+        /* Local only. This used to fetch each chunk from translate.google.com first, so every adhan,
+           reminder and adhkar body was sent to Google as a URL before it was heard; the device voice
+           was only the fallback. The notification text now never leaves the phone: the system voice
+           engine speaks it, and if there is no Arabic engine the reminder stays silent. */
+        for (String ch : chunkText(text, 180)) {
+            speakDevice(c, ch);
+        }
     }
 
     private static java.util.List<String> chunkText(String text, int max) {
@@ -115,58 +114,10 @@ public class NotificationReceiver extends BroadcastReceiver {
         return out;
     }
 
-    private static void speakChunkOnline(Context c, String ch) throws Exception {
-        String url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=" + java.net.URLEncoder.encode(ch, "UTF-8");
-        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(8000);
-        if (conn.getResponseCode() != 200) { throw new Exception("http"); }
-        java.io.InputStream in = conn.getInputStream();
-        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int r;
-        while ((r = in.read(buf)) != -1) { bos.write(buf, 0, r); }
-        in.close();
-        conn.disconnect();
-        if (bos.size() < 200) { throw new Exception("empty"); }
-        final java.io.File f = java.io.File.createTempFile("novar", ".mp3", c.getCacheDir());
-        java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
-        fos.write(bos.toByteArray());
-        fos.close();
-        try { playFileSync(f); } finally { f.delete(); }
-    }
-
-    private static void playFileSync(final java.io.File f) throws Exception {
-        final Object lock = new Object();
-        final boolean[] done = new boolean[]{false};
-        final boolean[] failed = new boolean[]{false};
-        final android.media.MediaPlayer mp = new android.media.MediaPlayer();
-        try {
-            mp.setDataSource(f.getAbsolutePath());
-            mp.prepare();
-            mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
-                public void onCompletion(android.media.MediaPlayer m) { synchronized (lock) { done[0] = true; lock.notifyAll(); } }
-            });
-            mp.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
-                public boolean onError(android.media.MediaPlayer m, int what, int extra) {
-                    synchronized (lock) { failed[0] = true; done[0] = true; lock.notifyAll(); }
-                    return true;
-                }
-            });
-            mp.start();
-        } catch (Exception e) {
-            mp.release();
-            throw e;
-        }
-        synchronized (lock) {
-            long until = System.currentTimeMillis() + 30000;
-            while (!done[0] && System.currentTimeMillis() < until) {
-                try { lock.wait(1000); } catch (InterruptedException ie) { break; }
-            }
-        }
-        try { mp.stop(); } catch (Exception e) {}
-        mp.release();
-        if (!done[0] || failed[0]) { throw new Exception("playback"); }
+    /** One engine per utterance, shut down after it: an engine left open holds the audio session. */
+    private static void release(android.speech.tts.TextToSpeech t) {
+        if (t == null) { return; }
+        try { t.shutdown(); } catch (Throwable ignored) {}
     }
 
     private static void speakDevice(final Context c, final String text) {
@@ -180,11 +131,12 @@ public class NotificationReceiver extends BroadcastReceiver {
                         holder[0].setLanguage(new java.util.Locale("ar"));
                         holder[0].setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                             public void onStart(String id) {}
-                            public void onDone(String id) { synchronized (lock) { done[0] = true; lock.notifyAll(); } }
-                            public void onError(String id) { synchronized (lock) { done[0] = true; lock.notifyAll(); } }
+                            public void onDone(String id) { release(holder[0]); synchronized (lock) { done[0] = true; lock.notifyAll(); } }
+                            public void onError(String id) { release(holder[0]); synchronized (lock) { done[0] = true; lock.notifyAll(); } }
                         });
                         holder[0].speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nova-reminder");
                     } else {
+                        release(holder[0]);
                         synchronized (lock) { done[0] = true; lock.notifyAll(); }
                     }
                 }
