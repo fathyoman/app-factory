@@ -511,17 +511,20 @@ public class MainActivity extends Activity {
                         public void hand(com.builder.htmlapp.engine.SendDraft d) { openSendComposer(d); }
                     }));
             }
-            @JavascriptInterface public void notify(String title, String body) {
-                if (!isTrustedCaller()) { return; }
+            /** Returns "shown" or "permission": on 33+ with the permission refused the notification is
+             *  held back and the dialog is opened, so the tool must not say it was posted. */
+            @JavascriptInterface public String notify(String title, String body) {
+                if (!isTrustedCaller()) { return "untrusted"; }
                 if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     pendingNotification = new String[]{title, body};
                     ensureNotificationPermission();
                     showToast("Allow notifications, it will appear right after");
-                    return;
+                    return "permission";
                 }
                 postNotification(title, body);
                 showToast("Notification posted");
+                return "shown";
             }
             @JavascriptInterface public void saveBlob(final String base64, final String mimeType) {
                 if (!isTrustedCaller()) { return; }
@@ -783,13 +786,14 @@ public class MainActivity extends Activity {
                     return (int) vc;
                 } catch (Exception e) { return 0; }
             }
-            @JavascriptInterface public void copyText(String text) {
-                if (!isTrustedCaller()) { return; }
+            /** "copied" only when the clipboard really took it; a null service is not a copy. */
+            @JavascriptInterface public String copyText(String text) {
+                if (!isTrustedCaller()) { return "untrusted"; }
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) {
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("text", text));
-                    showToast("Copied");
-                }
+                if (cm == null) { return "no"; }
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("text", text));
+                showToast("Copied");
+                return "copied";
             }
             @JavascriptInterface public void setStatusBarColor(String color) {
                 if (!isTrustedCaller()) { return; }

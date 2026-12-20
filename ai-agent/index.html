@@ -3562,7 +3562,7 @@ async function runToolInner(name,args){
     }
     if(name==='recall'){
       var b=nvRecallBridge();
-      if(!b||typeof b.search!=='function'){return 'البحث في الذاكرة مش في النسخة المثبتة دي؛ المحادثة نفسها زي ما هي في IndexedDB.';}
+      if(!b||typeof b.search!=='function'){return 'البحث في الذاكرة مش شغال في النسخة المثبتة دي، فبدوّر في المحادثة والملاحظات بس.';}
       var q=String(args.query||'').trim();if(!q){return 'محتاج كلمة أبحث عنها';}
       var lim=Math.max(1,Math.min(10,Number(args.limit)||5));
       var hits=[];try{hits=JSON.parse(b.search(q,lim)||'[]');}catch(e){hits=[];}
@@ -3580,14 +3580,19 @@ async function runToolInner(name,args){
     }
   if(!window.Android){return 'الجسر غير متاح';}
   try{
-    if(name==='notify'&&Android.notify){Android.notify(args.title||'Nova',args.body||'');return 'تم';}
+    if(name==='notify'&&Android.notify){
+      var ns=String(Android.notify(args.title||'Nova',args.body||'')||'');
+      if(ns==='shown'){return 'الإشعار اتعرض على التليفون.';}
+      if(ns==='permission'){return 'مش هينفع أعرض إشعار: صلاحية الإشعارات مقفولة. فتحت له شاشة الصلاحية، والإشعار محفوظ وهيبان بعد ما يسمح. قول لفتحي كده.';}
+      return 'اتبعت طلب الإشعار، بس الجسر مارجّعش تأكيد إنه ظهر.';
+    }
     if(name==='speak'){
       spokeThisReply=true;
       var began=await nvSpeakStarted(args.text||'',3000);
       return began?'الصوت بدأ يتشغل على الموبايل.'
         :'اتطلب الكلام، بس محرك الصوت ماقلّيش إنه بدأ. لو مسمعتش حاجة، قول لفتحي كده بدل ما تقول إنك قلت.';
     }
-    if(name==='toast'&&Android.toast){Android.toast(args.text||'');return 'تم';}
+    if(name==='toast'&&Android.toast){Android.toast(args.text||'');return 'اتبعت طلب التوست على الشاشة (مش تأكيد إنه ظهر).';}
     if(name==='schedule_reminder'){
       var rid=rmSchedule(args.title,args.body,args.seconds||60);
       if(rid){return 'اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid;}
@@ -3595,8 +3600,11 @@ async function runToolInner(name,args){
       return {ok:false,code:'alarm_not_armed',why:'مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب تاني أو راجع إذن الإشعارات.'};
     }
     if(name==='open_link'&&Android.openInBrowser){Android.openInBrowser(args.url||'');return 'اتفتح';}
-    if(name==='share_text'&&Android.share){Android.share(args.text||'');return 'تم';}
-    if(name==='copy_text'&&Android.copyText){Android.copyText(args.text||'');return 'اتنسخ';}
+    if(name==='share_text'&&Android.share){Android.share(args.text||'');return 'اتفتح شيت المشاركة بالنص؛ فتحي هو اللي يختار التطبيق ويبعت.';}
+    if(name==='copy_text'&&Android.copyText){
+      var cs=String(Android.copyText(args.text||'')||'');
+      return cs==='copied'?'اتنسخ النص في الحافظة.':'مقدرتش أنسخ: الحافظة مش متاحة في النسخة دي.';
+    }
     if(name==='calc'){
       var ex=String(args.expression||'').replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-1632);}).replace(/\^/g,'**').replace(/[x\u00d7]/g,'*').replace(/\u00f7/g,'/').replace(/,/g,'');
       if(!/^[0-9+\-*\/%().\s*]+$/.test(ex)||ex.length>200){return 'تعبير حسابي غير صالح';}
@@ -3618,7 +3626,6 @@ async function runToolInner(name,args){
       if(!notes.length){return 'مفيش ملاحظات محفوظة';}
       return notes.slice(-20).map(function(n,i){return (i+1)+'. '+n.text;}).join('\n');
     }
-    if(name==='morning_summary'){return await morningInfo();}
     if(name==='whatsapp_summary'){return 'ميزة تلخيص واتساب اتشالت من النسخة دي لأن جوجل بلاي بروتكت بيمنع تثبيت أي تطبيق بيطلب قراءة الإشعارات. قول لفتحي إنها اتقفلت.';}
     if(name==='open_app'&&Android.openApp){
       var pkg=String(args.package_name||'').trim(),nm=String(args.name||args.app||'').trim();
