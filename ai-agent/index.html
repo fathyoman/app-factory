@@ -2771,6 +2771,7 @@ function selfProfileBlock(){
   out.push('الأدوات ('+(p.tools||[]).length+'): '+(p.tools||[]).map(function(t){return t.name;}).join(', '));
   out.push('ملفاتها اللي بتقراها: '+(p.files||[]).join(', '));
   out.push('الجسور المتسجلة: '+(p.bridges||[]).join(', '));
+  out.push('الفلاتر اللي بتشتغل فعلًا: '+(p.audio||[]).map(function(a){return a.note;}).join(' '));
   return out.join('\n');
 }
 function capBlock(){
@@ -5353,6 +5354,20 @@ function kemetoneOn(){try{var v=localStorage.getItem('aiKemetone');return v===nu
    A value outside them, a NaN, or text is not stored: the default stands and the field says so. */
 var KT_TONE={speed:{min:0.6,max:1.2,def:0.92},shelfDb:{min:-12,max:0,def:-2.5},highPassHz:{min:20,max:200,def:70},targetPeak:{min:0.3,max:0.99,def:0.9}};
 function kemetoneTone(){try{return JSON.parse(localStorage.getItem('aiKemetoneTone')||'{}')||{};}catch(e){return {};}}
+/* فلتر الهدير: بيتطبق في محرك كيمتون بس (KemetonePost.process). المسار اللي اتكلم فعلًا هو اللي
+   يحدد الحقيقة، فالسطر بيتولد من المسار نفسه بدل ما يبقى وعد عام. */
+function ktToneLine(eng){
+  var e=String(eng||'');
+  if(e.indexOf('كيمتون')<0){
+    return 'فلتر الهدير: مش على المسار ده ('+(e||'لسه ما اتحددش')+') — الفلتر بيتطبق في محرك كيمتون بس.';
+  }
+  var f=null;
+  try{var p=selfProfile();if(p&&p.audio){for(var i=0;i<p.audio.length;i++){if(p.audio[i].id==='kt'){f=p.audio[i].filter;}}}}catch(_){}
+  var t=kemetoneTone();
+  function v(k){var x=t[k];return (x===undefined||x===null)?KT_TONE[k].def:x;}
+  return 'فلتر الهدير: شغال على المسار ده — '+v('highPassHz')+' هرتز، وتخفيف الحدّة '+v('shelfDb')+' dB'+(f&&f.shelfHz?' من '+f.shelfHz+' هرتز':'')+'، والمستوى '+v('targetPeak')+'.';
+}
+window.ktToneLine=ktToneLine;
 function ktClean(key,v){
   var b=KT_TONE[key];if(!b){return null;}
   var n=Number(v);
@@ -7731,6 +7746,7 @@ function testVoice(){
   if(t){
     var w=ktWhy();
     var s='الصوت المستخدم: '+(window.__eng||plan);
+    s+='\n'+ktToneLine(window.__eng||plan);
     if(w&&(window.__eng||plan).indexOf('كيمتون')<0){s+='\nكيمتون مش شغال: '+w+'.';}
     if((window.__eng||plan).indexOf('آلي')>=0){s+='\nده صوت الموبايل الآلي. للأحسن حط مفتاح Gemini أو نزّل الصوت بدون إنترنت.';}
     t.textContent=s;t.style.display='block';

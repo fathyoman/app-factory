@@ -432,6 +432,26 @@ window.NOVA_SELF={
   "aiElVoice",
   "geminiStyle"
  ],
+ "audio": [
+  {
+   "id": "kt",
+   "path": "KemetoneTts.speak -> KemetonePost.process",
+   "filter": {
+    "highPassHz": 70,
+    "shelfHz": 6000,
+    "shelfDb": -2.5,
+    "targetPeak": 0.9,
+    "speed": 0.92
+   },
+   "note": "صوت كيمتون: فلتر هدير 70 هرتز + تخفيف حدّة -2.5 dB من 6000 هرتز + المستوى 0.9."
+  },
+  {
+   "id": "ar",
+   "path": "NativeArz.speak -> tiny-voca ONNX",
+   "filter": null,
+   "note": "صوت tiny-voca: مفيش فلتر هدير ولا تخفيف حدّة على المسار ده."
+  }
+ ],
  "files": [
   "www/gate-dialog.js",
   "www/index.html",
@@ -449,6 +469,7 @@ window.NOVA_SELF={
   "www/nova-modes.js",
   "www/nova-notes.js",
   "www/nova-quick.js",
+  "www/nova-self.js",
   "www/nova-skills.js",
   "www/nova-speakup.js",
   "www/nova-state.js",

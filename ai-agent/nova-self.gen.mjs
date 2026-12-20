@@ -76,12 +76,37 @@ const files = [
 const bridges = [...new Set([...main.matchAll(/"([A-Za-z]+)"\);/g)].map((m) => m[1]))]
   .filter((n) => /^(Nova|Android|Native)/.test(n));
 
+/* ---- audio: the filters that really run, read from the engine that applies them -------------- */
+const audio = [];
+{
+  const kp = readFileSync(join(root, 'native-tts/KemetonePost.java'), 'utf8');
+  const num = (n) => { const m = kp.match(new RegExp('\\b' + n + '\\s*=\\s*(-?[0-9.]+)')); return m ? Number(m[1]) : null; };
+  const kt = { highPassHz: num('highPassHz'), shelfHz: num('shelfHz'), shelfDb: num('shelfDb'), targetPeak: num('targetPeak'), speed: num('speed') };
+  audio.push({
+    id: 'kt',
+    path: 'KemetoneTts.speak -> KemetonePost.process',
+    filter: kt,
+    note: 'صوت كيمتون: فلتر هدير ' + kt.highPassHz + ' هرتز + تخفيف حدّة ' + kt.shelfDb + ' dB من ' + kt.shelfHz + ' هرتز + المستوى ' + kt.targetPeak + '.'
+  });
+  const arz = readFileSync(join(root, 'native-tts/NativeArz.java'), 'utf8');
+  const arzFiltered = /biquad|highPass|highShelf|KemetonePost/.test(arz);
+  audio.push({
+    id: 'ar',
+    path: 'NativeArz.speak -> tiny-voca ONNX',
+    filter: arzFiltered ? 'unknown' : null,
+    note: arzFiltered
+      ? 'صوت tiny-voca: فيه معالجة إشارة في الكود، راجعها قبل ما تقول إنه من غير فلتر.'
+      : 'صوت tiny-voca: مفيش فلتر هدير ولا تخفيف حدّة على المسار ده.'
+  });
+}
+
 const profile = {
   generatedAt: new Date().toISOString().slice(0, 10),
   rule: 'لو حاجة مش في الملف ده، ماتقولش إنها موجودة. قول إنها مش موجودة في النسخة دي.',
   tools,
   engines,
   settings,
+  audio,
   files,
   bridges
 };
@@ -90,4 +115,4 @@ const body = '/* Generated at build time by ai-agent/nova-self.gen.mjs — do no
   + 'window.NOVA_SELF=' + JSON.stringify(profile, null, 1) + ';\n';
 writeFileSync(out, body);
 console.log('nova-self.js: ' + tools.length + ' tools, ' + engines.length + ' engines, '
-  + settings.length + ' settings, ' + files.length + ' files, ' + bridges.length + ' bridges');
+  + settings.length + ' settings, ' + audio.length + ' audio paths, ' + files.length + ' files, ' + bridges.length + ' bridges');
