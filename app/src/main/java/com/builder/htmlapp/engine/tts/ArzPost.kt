@@ -129,6 +129,22 @@ object ArzPost {
     private val TEXT_HARAKAT = Regex("[\u064B-\u0652]")
     private val WASL = Regex("^[ie][^aeiouɑːˈˌʔ][^aeiouɑːːˈˌ]")
 
+    /* Cross-word rule 2, from the reference's sandhi.construct_state: an indefinite ة-noun before a
+       definite noun is in the construct state and takes -it (جامعة القاهرة ɡamʕit ʔilqaːhira,
+       مدينة نصر madiːnit nasˤr), -et after ħ / ʕ or an emphatic (شركة ʃirket). The guards are the
+       reference's: a quantifier, a predicate pronoun or an elative before it means the ة-word is not
+       a head (أهم حاجة البركة, كل حاجة), a definite adverb after it is no partner (حاجة حلوة النهارده),
+       and a definite ة-word is already construct-free. */
+    private val TEXT_H = Regex("[ةه]$")
+    private val TEXT_DEFINITE = Regex("^(?:و|ف)?(?:ب|ك|ل)?(?:ال|لل)")
+    private val ELATIVE = Regex("^(?:و|ف)?[أا][^\\s]{3}$")
+    private val VERB_PREFIX = Regex("^(?:و|ف)?(?:ي|هي|بي|هت|بت|هن|بن|حي|حت|ما|م)")
+    private val FINAL_A = Regex("[aɑ]$")
+    private val FINAL_LONG_A = Regex("[aɑ]ː$")
+    private val FINAL_AAH = Regex("[aɑ]ːh$")
+    private val LOW_END = Regex("[ħʕ][aɑ]$")
+    private val EMPHATIC_HEAD = Regex("[صضطظ][ةه]$")
+
     /** Step 1 on a whole espeak line: the language markers and the marks that are markup, not sound. */
     fun stripMarkup(ph: String): String =
         LANG_MARK.replace(ph) { "" }.filterNot { it in STRIP }
@@ -352,6 +368,9 @@ object ArzPost {
         val words = text.split(WHITESPACE).filter { it.isNotEmpty() }
         val out = ipa.mapTo(ArrayList(ipa.size)) { surface(it) }
         if (words.size != out.size) { return out.joinToString(" ") }
+        /* The reference's order: the ة takes -it first, so the article that follows it comes after a
+           consonant and keeps its vowel (جامعة القاهرة ɡamʕit ilqaːhira). */
+        constructState(out, words)
         elideArticle(out, words)
         return out.joinToString(" ")
     }
@@ -373,6 +392,31 @@ object ArzPost {
             var rest = if (geminate.isEmpty()) m.groupValues[3] else cons + m.groupValues[3]
             if (rest.isNotEmpty() && rest[0] in VOWELS && !WASL.containsMatchIn(rest)) { rest = "ʔ" + rest }
             words[i] = cons + rest
+        }
+    }
+
+    /** Rule 2 in place: the ة of an indefinite head becomes -it / -et before a definite partner. */
+    private fun constructState(words: MutableList<String>, text: List<String>) {
+        for (i in 0 until words.size - 1) {
+            val head = TEXT_HARAKAT.replace(text[i], "")
+            if (head.length < 3 || !TEXT_H.containsMatchIn(head) || TEXT_DEFINITE.containsMatchIn(head)) { continue }
+            if (head in ArzSandhiTables.NOT_NOUN) { continue }
+            if (head.endsWith("ه") && VERB_PREFIX.containsMatchIn(head)) { continue }
+            val prev = if (i > 0) TEXT_HARAKAT.replace(text[i - 1], "") else ""
+            if (prev in ArzSandhiTables.PREDICATE_BEFORE || prev in ArzSandhiTables.QUANT_BEFORE ||
+                ELATIVE.containsMatchIn(prev) || (prev to head) in ArzSandhiTables.IDIOMS || prev == "يا"
+            ) { continue }
+            val next = TEXT_HARAKAT.replace(text[i + 1], "")
+            val definite = next.startsWith("ال") && next !in ArzSandhiTables.DEF_ADVERBS
+            if (!definite && next !in ArzSandhiTables.PLACES) { continue }
+            val last = words[i]
+            if (last.isEmpty()) { continue }
+            when {
+                FINAL_AAH.containsMatchIn(last) && head.endsWith("ة") ->
+                    words[i] = last.dropLast(1) + "t"
+                FINAL_A.containsMatchIn(last) && !FINAL_LONG_A.containsMatchIn(last) ->
+                    words[i] = last.dropLast(1) + (if (LOW_END.containsMatchIn(last) || EMPHATIC_HEAD.containsMatchIn(head)) "et" else "it")
+            }
         }
     }
 

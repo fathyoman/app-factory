@@ -218,4 +218,24 @@ class ArzPostTest {
             ArzPost.surfaceLine("fˈi ʔilbˈeːt ʔiddˈunja", "في البيت")
         )
     }
+
+    @Test
+    fun an_indefinite_feminine_head_takes_it_before_a_definite_partner() {
+        /* sandhi.construct_state: جامعة القاهرة ɡamʕit ilqaːhira, مدرسة البنات madrˤasit ilbanaːt,
+           and a place without the article counts as definite (مدينة نصر madiːnit nɑsˤr). */
+        assertEquals("ɡˈamʕet ilqaːhˈira", ArzPost.surfaceLine("ɡˈamʕa ʔilqaːhˈira", "جامعة القاهرة"))
+        assertEquals("madrˈasit ilbanˈaːt", ArzPost.surfaceLine("madrˈasa ʔilbanˈaːt", "مدرسة البنات"))
+        assertEquals("madˈiːnit nˈɑsr", ArzPost.surfaceLine("madˈiːna nˈɑsr", "مدينة نصر"))
+        assertEquals("ʃˈirkit ilkahrabˈaːʔ", ArzPost.surfaceLine("ʃˈirka ʔilkahrabˈaːʔ", "شركة الكهرباء"))
+    }
+
+    @Test
+    fun the_guards_keep_a_predicate_from_becoming_a_construct() {
+        /* أهم حاجة البركة: an elative before the head. حاجة حلوة النهارده: حلوة is an adjective, and
+           النهارده is a definite adverb, so the ة-word is a predicate. الشقة الكبيرة: the head is
+           already definite. */
+        assertEquals("ʔahˈamm ħˈaːɡa lbˈaraka", ArzPost.surfaceLine("ʔˈahamm ħˈaːɡa ʔilbˈaraka", "أهم حاجة البركة"))
+        assertEquals("ħˈaːɡa ħˈelwa nnahˈarda", ArzPost.surfaceLine("ħˈaːɡa ħˈelwa ʔinnahˈarda", "حاجة حلوة النهارده"))
+        assertEquals("ʔiʃʃˈaʔʔa lkibˈiːra", ArzPost.surfaceLine("ʔiʃʃˈaʔʔa ʔilkibˈiːra", "الشقة الكبيرة"))
+    }
 }
