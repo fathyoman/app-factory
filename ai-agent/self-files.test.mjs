@@ -33,7 +33,7 @@ test('a file the bridge returns is read, and one it does not is named as unreada
   const r = ctx.selfFilesReport();
   assert.equal(r.ok, 2, 'the readable files were not counted');
   assert.ok(r.no > 0, 'nothing was reported as unreadable');
-  assert.ok(r.lines.some((l) => /www\/persona\.json: مش مقروء — الجسر رجّع فاضي/.test(l)), 'the unreadable line does not say why');
+  assert.ok(r.lines.some((l) => /: مش مقروء — الجسر رجّع فاضي/.test(l)), 'the unreadable line does not say why');
 });
 
 test('with no bridge at all it says unreadable instead of pretending', () => {

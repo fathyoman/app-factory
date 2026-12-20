@@ -3801,16 +3801,18 @@ function selfDiagAsk(t){
 }
 /* الجسور اللي الصفحة بتتكلم معاها، وكل واحد بيتجرّب بالحاجة اللي بيرجّعها فعلًا. */
 var SELF_BRIDGES=[
-  {n:'NovaBrain — الموديل المحلي', probe:'statusJson', read:function(v){var j={};try{j=JSON.parse(v||'{}');}catch(e){return '';}return 'الحجم المختار '+(j.tier||'?')+' وحالة الملف '+(j.state||'?');}},
-  {n:'NovaRecall — ذاكرة البحث', probe:'count'},
-  {n:'AccessApi — الأدوات والصلاحيات', probe:'statusJson'},
-  {n:'NovaContractBridge — عقد نتائج الأدوات', probe:'enabled'},
-  {n:'NovaVoice — الصوت', probe:null},
-  {n:'NativeTts — محرك صوت الموبايل', probe:null},
-  {n:'NovaTg — تيليجرام', probe:null},
-  {n:'NovaTheme — الثيم', probe:null},
-  {n:'NovaLifecycleNative — دورة حياة التطبيق', probe:null},
-  {n:'Android — الجسر الأساسي', probe:'appVersion'}
+  {js:'NovaBrain', n:'NovaBrain — الموديل المحلي', probe:'statusJson', read:function(v){var j={};try{j=JSON.parse(v||'{}');}catch(e){return '';}return 'الحجم المختار '+(j.tier||'?')+' وحالة الملف '+(j.state||'?');}},
+  {js:'NovaRecall', n:'NovaRecall — ذاكرة البحث', probe:'count'},
+  /* الاسم اللي الجسر اتسجل بيه في MainActivity، مش اسم الكلاس: AccessApi بتتسجل NovaBridge
+     وNovaContractBridge بتتسجل NovaContract. تست بيقرا الملف بيتأكد من الأسماء دي. */
+  {js:'NovaBridge', n:'NovaBridge (AccessApi) — الأدوات والصلاحيات', probe:'statusJson'},
+  {js:'NovaContract', n:'NovaContract (NovaContractBridge) — عقد نتايج الأدوات', probe:'enabled'},
+  {js:'NovaVoice', n:'NovaVoice — الصوت', probe:null},
+  {js:'NativeTts', n:'NativeTts — محرك صوت الموبايل', probe:null},
+  {js:'NovaTg', n:'NovaTg — تيليجرام', probe:null},
+  {js:'NovaTheme', n:'NovaTheme — الثيم', probe:null},
+  {js:'NovaLifecycleNative', n:'NovaLifecycleNative — دورة حياة التطبيق', probe:null},
+  {js:'Android', n:'Android — الجسر الأساسي', probe:'appVersion'}
 ];
 /* أدوات بتقرا بس. اللي بيعمل فعل (بيبعت، بيفتح، بينزّل، بيكتب) مابيتندهش هنا:
    التشخيص مش طلب تنفيذ. */
@@ -3858,7 +3860,7 @@ async function selfDiagRun(){
   var bridges=0,broken=0,missing=0,untested=0;
   for(var i=0;i<SELF_BRIDGES.length;i++){
     var b=SELF_BRIDGES[i],obj=null;
-    try{obj=window[b.n.split(' ')[0]]||null;}catch(e){obj=null;}
+    try{obj=window[b.js||b.n.split(' ')[0]]||null;}catch(e){obj=null;}
     if(!obj){
       missing++;
       seen[b.n.split(' ')[0]]='ناقصة';
@@ -3955,7 +3957,7 @@ async function selfDiagRun(){
    فتحي طلب إنها تقرا كودها هي بدل ما تقول «ماليش صلاحية». القراءة من جسر readAsset (قراءة بس)،
    والملفات دي هي اللي جوه التطبيق فعلًا. التعديل ممنوع من هنا: الاقتراح بيتكتب في الشات. */
 var SELF_FILES=['www/index.html','www/nova-tiers.js','www/nova-identity.js','www/nova-notes.js',
-  'www/persona.json','www/skills/index.tsv','www/nova-quick.js','www/voice-layer.js'];
+  'persona.json','skills/index.tsv','www/nova-quick.js','www/voice-layer.js'];
 function selfReadAsset(path){
   try{if(window.Android&&Android.readAsset){return String(Android.readAsset(path)||'');}}catch(e){}
   return '';
