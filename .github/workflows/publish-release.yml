@@ -30,6 +30,31 @@ jobs:
           find dl -type f -exec ls -la {} \;
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: The base follows the release, where the tag is made
+        # The base is the versionCode the served bundle belongs to, so it moves with the release
+        # and nowhere else: it is set here, from the APK that is about to be published, and the
+        # commit it makes is what the check below then verifies. Doing it by hand earlier is how
+        # a base ends up a release behind (the bundle lags) or ahead (every phone refuses it).
+        run: |
+          set -e
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'no apk found'; exit 1; }
+          BT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0"
+          VC=$("$BT/aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          test -n "$VC" || { echo 'FATAL: could not read the APK versionCode'; exit 1; }
+          BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
+          echo "APK versionCode: $VC, ota/ota.json base before: $BASE"
+          if [ "$VC" = "$BASE" ]; then
+            echo "the base already matches; nothing to move"
+            exit 0
+          fi
+          python3 -c "import json; p='ota/ota.json'; d=json.load(open(p)); d['base']=int('$VC'); json.dump(d, open(p,'w'), indent=2, ensure_ascii=False); open(p,'a').write(chr(10))"
+          git config user.name 'Nova release'
+          git config user.email 'nova@localhost'
+          git add ota/ota.json
+          git commit -m "ota/ota.json base is the APK being released: $VC"
+          git push origin HEAD:main
+          echo "base moved to $VC and committed"
       - name: The published APK and ota/ota.json must agree
         # This is where a release tag is made, so this is where the two numbers that must match are
         # compared: the versionCode the APK was actually built with, and the base ota/ota.json
