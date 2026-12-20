@@ -228,6 +228,27 @@ jobs:
           "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:$KEYSTORE_PASSWORD --key-pass pass:$KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
+      - name: Every injected bridge is registered in the APK
+        # The Java bridges are copied in and registered by the injection above, so "the bridge is in
+        # the build" has to be read from the built APK, not from a file in the repo. A registration
+        # that quietly stops being injected is the failure this catches: the page then says the
+        # feature is not in this build and nothing else notices.
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/signed.apk" python3 - <<'PY'
+          import os, zipfile
+          names = ["NativeTts", "NativeArz", "NativeWake", "NativeKemetone", "MicQuiet"]
+          z = zipfile.ZipFile(os.environ["APK"])
+          dex = b"".join(z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+          # A dex string is stored length-prefixed, so the interface name passed to
+          # addJavascriptInterface appears as one exact entry. Matching the bare substring would also
+          # match the class name (Lcom/builder/htmlapp/NativeTts;) and would pass even when the
+          # registration line is gone - the page would then find window.NativeTts undefined.
+          missing = [n for n in names if bytes([len(n)]) + n.encode() not in dex]
+          if missing:
+              raise SystemExit("FATAL: bridges not registered in the APK: " + " ".join(missing))
+          print("all injected bridges are registered in the APK: " + " ".join(names))
+          PY
       - name: Verify APK package id (release check)
         run: |
           ACTUAL=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump packagename "$RUNNER_TEMP/signed.apk")
