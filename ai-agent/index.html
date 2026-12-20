@@ -239,6 +239,11 @@ html,body,button,input,select,textarea{font-family:'Tajawal',system-ui,-apple-sy
 #skPage select{width:100%;padding:12px;border:1px solid #3c4043;border-radius:14px;background:#131314;color:#e3e3e3;font-size:15px;margin:4px 0}
 #skPage .nt{font-size:13px;color:#c4c7c5;line-height:1.7;padding:12px 16px}
 
+
+/* أزرار تحت كل رد: نسخ، إعادة، وأطول. صغيرة وهادية، ومالهاش أثر غير إنها تطلب تاني. */
+.mact{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.mact button{font:inherit;font-size:12px;line-height:1;padding:7px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cbd5e1;cursor:pointer}
+.mact button:active{background:rgba(255,255,255,.14)}
 </style>
 <style id="nvThemeCss">
 /* ===== Nova theme layer =====
@@ -397,7 +402,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
+<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
@@ -2420,15 +2425,56 @@ window.nvSpeakUpTick=function(){
   }catch(e){return null;}
 };
 setInterval(function(){try{if(!document.hidden){window.nvSpeakUpTick();}}catch(e){}},60000);
+var lastUserAsk='';
 function addMsg(cls,text){
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
+  if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
   var _now=Date.now();
   if(_k===_lastMsg.t&&_now-_lastMsg.at<3000){try{DG.add('ui','dropped a duplicate '+cls+' bubble');}catch(e){}return null;}
   _lastMsg={t:_k,at:_now};
   var w0=document.getElementById('welcome');if(w0){w0.remove();}
   var d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
+  if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk);}catch(e){}}
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+/* نسخ الرد، أو إعادة السؤال، أو رد أطول. التلاتة بيقولوا اللي حصل بدل ما يسكتوا. */
+function msgCopy(text,anchor){
+  var ok=false;
+  try{if(window.Android&&Android.copyText){Android.copyText(text);ok=true;}}catch(e){ok=false;}
+  if(!ok){try{navigator.clipboard.writeText(text);ok=true;}catch(e){ok=false;}}
+  try{nvSay(ok?'اتنسخ الرد.':'مش قادرة أنسخ هنا.',anchor||null);}catch(e){}
+  return ok;
+}
+function msgRegen(userText,anchor){
+  var u=String(userText||'').trim();
+  if(!u){try{nvSay('مش لاقية السؤال الأصلي للرد ده.',anchor||null);}catch(e){}return false;}
+  var i=document.getElementById('input');
+  if(!i){try{nvSay('مش قادرة أعيد: خانة الكتابة مش موجودة.',anchor||null);}catch(e){}return false;}
+  i.value=u;
+  try{send('regen');}catch(e){try{nvSay('إعادة الرد مابدأتش: '+((e&&e.message)||e),anchor||null);}catch(_){}return false;}
+  return true;
+}
+function msgLonger(userText,anchor){
+  var u=String(userText||'').trim();
+  if(!u){try{nvSay('مش لاقية السؤال الأصلي للرد ده.',anchor||null);}catch(e){}return false;}
+  var i=document.getElementById('input');
+  if(!i){try{nvSay('مش قادرة أطلب رد أطول: خانة الكتابة مش موجودة.',anchor||null);}catch(e){}return false;}
+  i.value=u+'\n\n(رد أطول: فصّل أكتر واشرح النقط واحدة واحدة، من غير حشو ولا مقدمة.)';
+  try{send('longer');}catch(e){try{nvSay('طلب الرد الأطول مابدأش: '+((e&&e.message)||e),anchor||null);}catch(_){}return false;}
+  return true;
+}
+function msgActions(d,text,userText){
+  var bar=document.createElement('div');bar.className='mact';
+  var b1=document.createElement('button');b1.type='button';b1.textContent='نسخ';
+  b1.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgCopy(text,b1);};
+  var b2=document.createElement('button');b2.type='button';b2.textContent='إعادة';
+  b2.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgRegen(userText,b2);};
+  var b3=document.createElement('button');b3.type='button';b3.textContent='أطول';
+  b3.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgLonger(userText,b3);};
+  bar.appendChild(b1);bar.appendChild(b2);bar.appendChild(b3);
+  d.appendChild(bar);
+  return bar;
 }
 /* المحادثة بتتحفظ كلها، والشاشة كانت بتعرض آخر ٤٠ رسالة بس ومفيش طريق للقديم. دلوقتي فيه زرار
    فوق بيفتح اللي قبله، ٤٠ كل مرة، من غير ما يعيد رسم اللي هو شايفه. */
@@ -7219,13 +7265,28 @@ async function nbSynth(chunk,speed){
   }
   return a;
 }
+/* فلتر الهدير: تحت 20 هرتز مابيتسمعش ككلام، وبياخد مساحة من المخرج وبيبان كخروشة.
+   شغال افتراضيًا، ومقفول بكلمة من صاحب الموبايل. بيغطي كل صوت بيعدي من هنا (الصوت المصري
+   الأوفلاين وGemini TTS بعد فك الترميز). صوت محرك أندرويد نفسه مابيعديش من هنا، فالفلتر مش شامل له. */
+var RUMBLE_HZ=20;
+function rumbleOn(){try{return localStorage.getItem('aiRumble')!=='0';}catch(e){return true;}}
+function rumbleSet(on){
+  try{localStorage.setItem('aiRumble',on?'1':'0');}catch(e){}
+  try{nbEnsure();}catch(e){}
+  var el=document.getElementById('rumbleBtn');
+  if(el){el.textContent='فلتر الهدير (تحت 20 هرتز): '+(on?'شغال':'مقفول');}
+  return on;
+}
 function nbEnsure(){
-  if(!NB.ctx){var AC=window.AudioContext||window.webkitAudioContext;try{NB.ctx=new AC({latencyHint:0.12});}catch(e0){NB.ctx=new AC();}NB.out=null;}
+  if(!NB.ctx){var AC=window.AudioContext||window.webkitAudioContext;try{NB.ctx=new AC({latencyHint:0.12});}catch(e0){NB.ctx=new AC();}NB.out=null;NB.hp=null;}
   if(!NB.out||NB.outCtx!==NB.ctx){
     var c=NB.ctx,g=c.createGain();g.gain.value=0.88;
-    g.connect(c.destination);
-    NB.out=g;NB.outCtx=c;
+    var hp=null;
+    try{hp=c.createBiquadFilter();hp.type='highpass';hp.Q.value=0.707;}catch(e){hp=null;}
+    if(hp){g.connect(hp);hp.connect(c.destination);}else{g.connect(c.destination);}
+    NB.hp=hp;NB.out=g;NB.outCtx=c;
   }
+  if(NB.hp){try{NB.hp.frequency.value=rumbleOn()?RUMBLE_HZ:0;}catch(e){}}
   return NB.ctx;
 }
 async function nbReady(){
