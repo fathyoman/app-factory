@@ -38,3 +38,9 @@ test('what NativeArz calls is in the list', () => {
     assert.ok(copied.has(name + '.java'), name + ' is used by NativeArz but not copied into the app');
   }
 });
+
+test('the CI job copies the same files, so it compiles what the release build compiles', () => {
+  const ci = fs.readFileSync(join(root, '.github/workflows/ci-test.yml'), 'utf8');
+  assert.match(ci, /cp native-tts\//, 'ci-test.yml never copies native-tts, so the app cannot compile there');
+  assert.match(ci, /grep -E '\^ \+cp native-tts\/'/, 'the copy list is written by hand instead of read from build-native.yml');
+});

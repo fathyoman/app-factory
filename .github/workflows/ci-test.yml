@@ -72,6 +72,17 @@ jobs:
           set -e
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))"
+      - name: Inject the native TTS sources exactly as the release build does
+        # The app's Java calls classes that live in native-tts/ and are copied in at build time
+        # (PlaybackDrain, SpeedFactor, TinyVocaOrt, ...). This job compiled the tree without that
+        # copy, so it failed on files the release build compiles fine. The list is read out of
+        # build-native.yml instead of being written a second time, so the two cannot drift.
+        run: |
+          set -e
+          grep -E '^ +mkdir -p app/src/main/(java|assets)' .github/workflows/build-native.yml | sed 's/^ *//' | bash -e
+          grep -E '^ +cp native-tts/' .github/workflows/build-native.yml | sed 's/^ *//' | bash -e
+          ls app/src/main/java/com/builder/htmlapp/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
+
       - name: Unit tests
         run: |
           set -e
