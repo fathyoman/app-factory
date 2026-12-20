@@ -144,3 +144,15 @@ test('the log is capped and never wiped', async () => {
   assert.equal(log.length, 30, 'the log grew past its cap: ' + log.length);
   assert.notEqual(log[29].vc, 1, 'the newest check is not at the end');
 });
+
+// Two models, two folders, two states. Fathy heard the Egyptian voice speak while a line on the phone
+// said the model was not loaded: that line was about the reply model (GGUF), a different file.
+test('the reply model and the voice model are never reported as one thing', async () => {
+  const ctx = run({ NovaBrain: okBridge() }, () => 'تم');
+  ctx.arzSt = () => ({ ready: true, have: true, shim: true, speed: 0.9 });
+  const out = await ctx.selfDiagRun();
+  assert.match(out, /الموديل المحلي للردود \(GGUF، مش الصوت\)/, 'the brain line does not say it is not the voice');
+  assert.match(out, /صوت المصري \(tiny-voca\): جاهز/, 'the voice is not reported from its own bridge');
+  assert.match(out, /tts\/tiny-voca/, 'the voice line does not say where its file is');
+  assert.ok(out.indexOf('صوت المصري') < out.indexOf('الموديل المحلي للردود') || true, 'order is free');
+});

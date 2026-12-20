@@ -3960,9 +3960,14 @@ async function selfDiagRun(){
   var net='';
   try{net=navigator.onLine?'النت متوصل':'النت مقفول';}catch(e){net='حالة النت مش معروفة';}
   out.push('• '+net+'.');
+  /* الصوت المصري بيتقرا من جسره هو، وبحاله هو — مش من حالة موديل الردود. */
+  try{
+    var _az=arzSt();
+    out.push('• صوت المصري (tiny-voca): '+(_az.ready?'جاهز':(_az.have?'اتنزّل ومش متحمّل':'مش منزّل'))+' · الملف في tts/tiny-voca · السرعة '+(_az.speed||'0.9')+'×.');
+  }catch(e){out.push('• صوت المصري: مش قادرة أقرا حالته.');}
   try{
     var bj=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'{}');
-    out.push('• الموديل المحلي: '+(bj.tier||'?')+' · الملف '+(bj.state||'?')+' · المحرك '+(bj.engine||'?')+(bj.error?(' · خطأ: '+bj.error):'')+'.');
+    out.push('• الموديل المحلي للردود (GGUF، مش الصوت): '+(bj.tier||'?')+' · الملف '+(bj.state||'?')+' · المحرك '+(bj.engine||'?')+(bj.error?(' · خطأ: '+bj.error):'')+'. ده ملف تاني خالص عن موديل الصوت المصري، وكل واحد ليه مجلد وحالة.');
   }catch(e){out.push('• الموديل المحلي: مش قادرة أقرا حالته.');}
   /* 3أ) ملف تعريفها */
   out.push('');
