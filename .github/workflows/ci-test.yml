@@ -92,6 +92,12 @@ jobs:
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
           cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          # The Egyptian voice's Java side: the shim's bridge and the phone-side speaker. Compiled
+          # here so a Kotlin/Java mismatch is a red build, not a crash on the phone.
+          cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
+          cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
       - name: Verify APK packages the wireless-pairing native library
         run: |

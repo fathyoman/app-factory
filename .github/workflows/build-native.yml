@@ -67,6 +67,10 @@ jobs:
           cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
           cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java
           cp native-tts/KemetoneProof.java app/src/main/java/com/builder/htmlapp/KemetoneProof.java
+          cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
+          cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
           # the model's text-side files are small (config + four lexicons): they ship in the APK.
           # The 125 MB of weights do not; KemetoneDownload fetches them on demand.
           mkdir -p app/src/main/assets/kemetone
@@ -80,7 +84,7 @@ jobs:
           s = open(p, encoding="utf-8").read()
           key = "        w.addJavascriptInterface(new Object() {"
           assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this, w), "NativeKemetone");\n' + key)
+          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this, w), "NativeKemetone");\n        w.addJavascriptInterface(new NativeArz(MainActivity.this, w), "NativeArz");\n' + key)
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets

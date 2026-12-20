@@ -80,6 +80,10 @@ object TtsDownload {
         return Outcome(true, TtsInstall.report(baseDir, model), fetched, skipped)
     }
 
+    /** The same run, from Java: no progress callback, which is the only part Java cannot pass easily. */
+    fun runSimple(baseDir: File, model: TtsPins.TtsModel, open: (String) -> InputStream): Outcome =
+        run(baseDir, model, open)
+
     private fun mb(bytes: Long): String = (bytes / (1024 * 1024)).toString()
 
     /** The file's sha256, in the same lowercase hex the pins use. */

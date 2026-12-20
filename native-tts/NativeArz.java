@@ -1,0 +1,289 @@
+package com.builder.htmlapp;
+
+import android.app.Activity;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.webkit.WebView;
+
+import com.builder.htmlapp.engine.tts.EspeakPhonemizer;
+import com.builder.htmlapp.engine.tts.TinyVocaEngine;
+import com.builder.htmlapp.engine.tts.TtsDownload;
+import com.builder.htmlapp.engine.tts.TtsInstall;
+import com.builder.htmlapp.engine.tts.TtsPins;
+import com.builder.htmlapp.tts.TinyVocaOrt;
+
+import java.io.File;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * The Egyptian voice on the phone, from the app's own code: the fork phonemises, ArzPost writes the
+ * Cairene surface, the graph makes the samples, AudioTrack plays them.
+ *
+ * <p>Everything it needs is either in the APK (libarzphon.so, arz-esp.zip) or is the two files the
+ * download fetches (the onnx and config.json). The data zip is unpacked once, into the app's private
+ * files dir, next to the model.
+ *
+ * <p>Nothing here reports success it did not have: {@link #status()} says what is missing and
+ * {@link #report()} keeps the last failure in words, because a voice that quietly falls back to
+ * another dialect is the failure this whole path exists to end.
+ */
+public final class NativeArz {
+
+    private static final String DATA_ZIP = "arz-esp.zip";
+    private static final String DATA_DIR = "tts/arz/espeak-ng-data";
+
+    private final Activity act;
+    private final WebView web;
+
+    private volatile TinyVocaEngine engine = null;
+    private volatile TinyVocaOrt ort = null;
+    private volatile AudioTrack track = null;
+    private volatile boolean stopWanted = false;
+    private volatile String lastError = "";
+    private volatile String lastInfo = "";
+    private volatile boolean unpacking = false;
+
+    public NativeArz(Activity a, WebView w) {
+        this.act = a;
+        this.web = w;
+    }
+
+    private File baseDir() { return act.getFilesDir(); }
+
+    private File dataDir() { return new File(act.getFilesDir(), DATA_DIR); }
+
+    private boolean dataReady() { return new File(dataDir(), "arz_dict").isFile(); }
+
+    /** Unpacks the data asset once. Returns "" on success, or why it could not. */
+    private String unpackData() {
+        if (dataReady()) { return ""; }
+        if (unpacking) { return "بيتفك دلوقتي"; }
+        unpacking = true;
+        File root = act.getFilesDir();
+        File tmp = new File(root, "tts/arz.tmp");
+        try {
+            deleteTree(tmp);
+            tmp.mkdirs();
+            try (ZipInputStream zip = new ZipInputStream(act.getAssets().open(DATA_ZIP))) {
+                ZipEntry e;
+                byte[] buf = new byte[64 * 1024];
+                while ((e = zip.getNextEntry()) != null) {
+                    File out = new File(tmp, e.getName());
+                    if (e.isDirectory()) { out.mkdirs(); continue; }
+                    File parent = out.getParentFile();
+                    if (parent != null) { parent.mkdirs(); }
+                    try (java.io.OutputStream o = new java.io.FileOutputStream(out)) {
+                        int n;
+                        while ((n = zip.read(buf)) > 0) { o.write(buf, 0, n); }
+                    }
+                }
+            }
+            File got = new File(tmp, "espeak-ng-data");
+            if (!new File(got, "arz_dict").isFile()) {
+                deleteTree(tmp);
+                return "الملف المضغوط مطلعش arz_dict";
+            }
+            File dest = dataDir();
+            deleteTree(dest);
+            File parent = dest.getParentFile();
+            if (parent != null) { parent.mkdirs(); }
+            if (!got.renameTo(dest)) {
+                deleteTree(tmp);
+                return "مش قادر أنقل الداتا لمكانها";
+            }
+            return "";
+        } catch (Throwable t) {
+            deleteTree(tmp);
+            return String.valueOf(t.getMessage() == null ? t : t.getMessage());
+        } finally {
+            unpacking = false;
+        }
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) { return; }
+        File[] kids = f.listFiles();
+        if (kids != null) { for (File k : kids) { deleteTree(k); } }
+        f.delete();
+    }
+
+    private File modelFile() {
+        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+        return new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), m.getOnnx().getName());
+    }
+
+    /** Builds the chain once. Throws with a readable reason when a piece is missing. */
+    private synchronized TinyVocaEngine engine() throws Exception {
+        if (engine != null) { return engine; }
+        if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
+        final String dir = dataDir().getAbsolutePath();
+        if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
+        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+        if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
+            throw new IllegalStateException("الموديل مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
+        }
+        ort = new TinyVocaOrt(modelFile());
+        EspeakPhonemizer ph = new EspeakPhonemizer(new EspeakPhonemizer.Native() {
+            @Override public String phonemize(String text) {
+                return ArzPhon.phonemize(text, dir);
+            }
+        });
+        final TinyVocaOrt o = ort;
+        engine = new TinyVocaEngine(m, ph, new TinyVocaEngine.Runner() {
+            @Override public float[] run(long[] tokens, long[] stress, long voice, float speed) {
+                return o.run(tokens, stress, voice, speed);
+            }
+        });
+        return engine;
+    }
+
+    @android.webkit.JavascriptInterface public String status() {
+        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+        boolean have = dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m);
+        boolean ready = have && engine != null;
+        return "{\"shim\":" + ArzPhon.available()
+                + ",\"data\":" + dataReady()
+                + ",\"unpacking\":" + unpacking
+                + ",\"have\":" + have
+                + ",\"ready\":" + ready
+                + ",\"model\":" + quote(m.getId())
+                + ",\"install\":" + quote(TtsInstall.INSTANCE.report(baseDir(), m))
+                + ",\"why\":" + quote(ArzPhon.why())
+                + ",\"err\":" + quote(lastError)
+                + "}";
+    }
+
+    /** What the last speak did, in words: for the voice report, not for the audio path. */
+    @android.webkit.JavascriptInterface public String report() { return lastInfo; }
+
+    @android.webkit.JavascriptInterface public void ensure() {
+        new Thread(new Runnable() { public void run() {
+            String why = unpackData();
+            lastError = why;
+            try { engine(); lastError = ""; }
+            catch (Throwable t) { lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage()); }
+        } }, "arz-ensure").start();
+    }
+
+    /** Fetches the two model files. Says what happened; never claims success it does not have. */
+    @android.webkit.JavascriptInterface public void download() {
+        new Thread(new Runnable() { public void run() {
+            try {
+                TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+                TtsDownload.Outcome o = TtsDownload.INSTANCE.runSimple(baseDir(), m,
+                        new kotlin.jvm.functions.Function1<String, InputStream>() {
+                            @Override public InputStream invoke(String url) {
+                                try {
+                                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                                    c.setConnectTimeout(20000);
+                                    c.setReadTimeout(60000);
+                                    c.setRequestProperty("User-Agent", "Nova");
+                                    int code = c.getResponseCode();
+                                    if (code / 100 != 2) { throw new IllegalStateException("HTTP " + code); }
+                                    return c.getInputStream();
+                                } catch (RuntimeException e) {
+                                    throw e;
+                                } catch (Exception e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
+                        });
+                lastError = o.getOk() ? "" : o.getDetail();
+                lastInfo = o.getDetail();
+            } catch (Throwable t) {
+                lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+            }
+        } }, "arz-download").start();
+    }
+
+    @android.webkit.JavascriptInterface public void speak(final String text, final String voice) {
+        if (text == null || text.trim().isEmpty()) { return; }
+        stopWanted = false;
+        new Thread(new Runnable() { public void run() {
+            long t0 = System.currentTimeMillis();
+            try {
+                TinyVocaEngine e = engine();
+                short[] pcm = e.synthesize(text, voice == null || voice.isEmpty()
+                        ? TtsPins.INSTANCE.default().getDefaultVoice() : voice);
+                lastError = "";
+                lastInfo = "مصري (tiny-voca): " + pcm.length + " عيّنة في " + (System.currentTimeMillis() - t0) + " مللي";
+                play(pcm, e.getSampleRate());
+            } catch (Throwable t) {
+                lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                lastInfo = "فشل: " + lastError;
+            } finally {
+                done();
+            }
+        } }, "arz-speak").start();
+    }
+
+    @android.webkit.JavascriptInterface public void stop() {
+        stopWanted = true;
+        AudioTrack at = track;
+        if (at != null) { try { at.pause(); at.flush(); } catch (Throwable ignored) { } }
+    }
+
+    private void play(short[] pcm, int rate) throws Exception {
+        if (pcm.length == 0) { return; }
+        byte[] bytes = new byte[pcm.length * 2];
+        for (int i = 0; i < pcm.length; i++) {
+            bytes[i * 2] = (byte) (pcm[i] & 0xFF);
+            bytes[i * 2 + 1] = (byte) ((pcm[i] >> 8) & 0xFF);
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack at = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .build();
+        track = at;
+        try {
+            at.play();
+            int off = 0;
+            while (off < bytes.length && !stopWanted) {
+                int w = at.write(bytes, off, Math.min(bytes.length - off, 8192), AudioTrack.WRITE_BLOCKING);
+                if (w <= 0) { break; }
+                off += w;
+            }
+        } finally {
+            try { at.stop(); } catch (Throwable ignored) { }
+            at.release();
+            track = null;
+        }
+    }
+
+    private void done() {
+        if (web == null) { return; }
+        act.runOnUiThread(new Runnable() { public void run() {
+            try { web.evaluateJavascript("window.__onArzDone&&window.__onArzDone()", null); }
+            catch (Throwable ignored) { }
+        } });
+    }
+
+    public void release() {
+        stop();
+        TinyVocaOrt o = ort;
+        ort = null;
+        engine = null;
+        if (o != null) { try { o.close(); } catch (Throwable ignored) { } }
+    }
+
+    private static String quote(String s) {
+        if (s == null) { return "\"\""; }
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", " ").replace("\r", " ") + "\"";
+    }
+}
