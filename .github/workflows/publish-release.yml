@@ -28,6 +28,12 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      # The base lives in the repository, so the job needs the repository: without this the check
+      # that reads ota/ota.json and the commit that moves it both fail on a missing file.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - name: Download artifact from run
         run: |
           gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" --name "${{ inputs.artifact_name }}" --dir dl

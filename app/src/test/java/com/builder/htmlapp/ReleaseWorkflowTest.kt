@@ -55,4 +55,15 @@ class ReleaseWorkflowTest {
         assertTrue("the flag is not driven by an input", text.contains("prerelease:"))
         assertTrue("the pre-release default is not true", Regex("prerelease:[\\s\\S]{0,200}?default: 'true'").containsMatchIn(text))
     }
+
+    @Test
+    fun theJobHasTheRepositoryBeforeItReadsTheBase() {
+        /* ota/ota.json lives in the repo, and the job used to download only the artifact: the check
+           read a file that was not there and the release stopped on FileNotFoundError. */
+        val text = workflow()
+        val checkout = text.indexOf("actions/checkout@v4")
+        val base = text.indexOf("The base follows the release")
+        assertTrue("the publish job never checks the repository out", checkout > 0)
+        assertTrue("the base is read before the repository is checked out", checkout < base)
+    }
 }
