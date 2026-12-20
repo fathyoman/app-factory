@@ -124,7 +124,10 @@ object ArzPost {
        out of espeak as ʔiCC and must never be touched. */
     private val VOWEL_END = Regex("[aeiouɑ]ː?$")
     private val ARTICLE = Regex("^ʔ?[ie](l|([^aeiouɑː])\\2)(.*)$")
-    private val HAMZAT_I_E = Regex("^ʔ[ie]")
+    /* The word pass places stress before the article rules run, so the mark sits between the glottal
+       and its vowel (ʔˈilli). A pattern that does not allow for it never fires on a real line: اللي
+       after a consonant kept its ʔ (ʔˈilli) where the reference writes ˈilli. */
+    private val HAMZAT_I_E = Regex("^ʔ[ˈˌ]?[ie]")
     private val TEXT_ARTICLE = Regex("^(?:و|ف|ب|ك|ل)?(?:ال|لل)")
     private val TEXT_HARAKAT = Regex("[\u064B-\u0652]")
 

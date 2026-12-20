@@ -238,4 +238,15 @@ class ArzPostTest {
         assertEquals("ħˈaːɡa ħˈelwa nnahˈarda", ArzPost.surfaceLine("ħˈaːɡa ħˈelwa ʔinnahˈarda", "حاجة حلوة النهارده"))
         assertEquals("ʔiʃʃˈaʔʔa lkibˈiːra", ArzPost.surfaceLine("ʔiʃʃˈaʔʔa ʔilkibˈiːra", "الشقة الكبيرة"))
     }
+
+    @Test
+    fun the_article_after_a_consonant_loses_its_glottal_even_with_the_stress_mark_between() {
+        /* The word pass places stress before these rules run, so the glottal and its vowel are split
+           by ˈ (ʔˈilli). اللي is ال + لي, so after a consonant it keeps its vowel and loses only the
+           glottal: the reference writes ˈilli, not ʔˈilli. */
+        assertEquals(
+            "mˈiʃ ʕˈaːrif ʔˈeːh ˈilli ħˈɑsɑl",
+            ArzPost.surfaceLine("mˈiʃ ʕˈaːrif ˈeːh ʔˈilli ħˈɑsˤɑl", "مش عارف ايه اللي حصل")
+        )
+    }
 }
