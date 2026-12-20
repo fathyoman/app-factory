@@ -138,8 +138,25 @@ object ModelDownloadController {
      * the engine still said the model was missing. There is one definition now, and it is the
      * brain's.
      */
+    /**
+     * The tier this path must use: the owner's choice when there is one, otherwise the automatic
+     * pick. It used to be [com.builder.htmlapp.localbrain.BrainPins.SMALL] unconditionally, so after
+     * choosing the 4B the `/model download` command fetched the 0.6B and called it "the model".
+     */
+    @JvmStatic fun target(ctx: android.content.Context): com.builder.htmlapp.localbrain.GgufPin =
+        com.builder.htmlapp.localbrain.BrainPins.downloadTarget(
+            com.builder.htmlapp.localbrain.GgufBrain.tierOverride(ctx),
+            com.builder.htmlapp.localbrain.GgufBrain.pin(ctx)
+        )
+
     @JvmStatic fun destFor(ctx: android.content.Context): File =
-        com.builder.htmlapp.localbrain.GgufBrain.modelFile(ctx, com.builder.htmlapp.localbrain.BrainPins.SMALL)
+        com.builder.htmlapp.localbrain.GgufBrain.modelFile(ctx, target(ctx))
+
+    /** The pinned size of the file [destFor] returns, so a guard cannot check the wrong number. */
+    @JvmStatic fun sizeOf(ctx: android.content.Context): Long = target(ctx).bytes
+
+    /** The pinned hash of the file [destFor] returns. */
+    @JvmStatic fun shaOf(ctx: android.content.Context): String = target(ctx).sha256
 
     /** Text for the `/model` command. [ctx] is the app context. */
     @JvmStatic fun command(ctx: android.content.Context, arg: String?): String {
@@ -147,7 +164,8 @@ object ModelDownloadController {
         val d = destFor(ctx)
         if (a == "download" || a == "تنزيل") return start(d)
         if (a == "cancel") return cancel()
-        return status(d) + "\nللتنزيل: /model download (حوالي " + (LlamaModel.SIZE_BYTES / 1048576) +
-            " MB، من huggingface.co بس، بيتحقق من sha256)"
+        val pin = target(ctx)
+        return status(d) + "\nللتنزيل: /model download (" + pin.model + " · " + pin.sizeLabel() +
+            "، من huggingface.co بس، بيتحقق من sha256)"
     }
 }

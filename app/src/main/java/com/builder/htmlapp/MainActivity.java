@@ -1354,7 +1354,7 @@ public class MainActivity extends Activity {
                 final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
                         new com.builder.htmlapp.engine.GuardedLlamaEngine(
                                 com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                                llamaFile, com.builder.htmlapp.engine.LlamaModel.SIZE_BYTES, com.builder.htmlapp.engine.LlamaModel.SHA256),
+                                llamaFile, com.builder.htmlapp.engine.ModelDownloadController.sizeOf(MainActivity.this), com.builder.htmlapp.engine.ModelDownloadController.shaOf(MainActivity.this)),
                         256);
                 final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
                         com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms,

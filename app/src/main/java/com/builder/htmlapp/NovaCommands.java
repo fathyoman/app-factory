@@ -155,7 +155,7 @@ public class NovaCommands {
         final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
                 new com.builder.htmlapp.engine.GuardedLlamaEngine(
                         com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                        llamaFile, com.builder.htmlapp.engine.LlamaModel.SIZE_BYTES, com.builder.htmlapp.engine.LlamaModel.SHA256),
+                        llamaFile, com.builder.htmlapp.engine.ModelDownloadController.sizeOf(ctx), com.builder.htmlapp.engine.ModelDownloadController.shaOf(ctx)),
                 256);
         final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
                 com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms, mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
