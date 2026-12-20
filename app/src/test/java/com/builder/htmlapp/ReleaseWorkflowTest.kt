@@ -42,4 +42,17 @@ class ReleaseWorkflowTest {
         assertTrue("the step does not commit the new base", step.contains("git commit"))
         assertTrue("the step does not push the new base", step.contains("git push"))
     }
+
+    @Test
+    fun aBuildForAPhoneToTryIsPublishedAsAPreRelease() {
+        /* The APK has to be downloadable without a GitHub login (artifacts need one), and a build
+           nobody has installed yet must not become the latest release: 1284 stays latest until the
+           person testing 1287 says it is the one. */
+        val text = workflow()
+        val publish = text.substring(text.indexOf("Hash and publish release"))
+        assertTrue("the release is created without --prerelease", publish.contains("--prerelease"))
+        assertTrue("the release would take over the latest tag", publish.contains("--latest=false"))
+        assertTrue("the flag is not driven by an input", text.contains("prerelease:"))
+        assertTrue("the pre-release default is not true", Regex("prerelease:[\\s\\S]{0,200}?default: 'true'").containsMatchIn(text))
+    }
 }

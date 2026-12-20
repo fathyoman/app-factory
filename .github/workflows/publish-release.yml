@@ -17,6 +17,10 @@ on:
         description: 'Release title'
         required: true
         default: 'Nova 1.0 (build 1018, run 18)'
+      prerelease:
+        description: 'Mark it pre-release and keep it off the latest release (a build for a phone to try)'
+        required: true
+        default: 'true'
 permissions:
   contents: write
   actions: read
@@ -81,9 +85,16 @@ jobs:
           apk=$(find dl -name '*.apk' | head -1)
           test -n "$apk" || { echo 'no apk found'; exit 1; }
           sha256sum "$apk" | tee apk.sha256
+          # A build someone is about to install and try is a pre-release: it is published so the APK
+          # can be downloaded without a GitHub login, and it stays off the latest release until
+          # whoever tested it says it is the one. --latest=false is what keeps /releases/latest on
+          # the previous build.
+          FLAGS=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease --latest=false"; fi
           gh release create "${{ inputs.tag }}" "$apk" apk.sha256 -R "${{ github.repository }}" \
             --title "${{ inputs.title }}" \
-            --notes "Signed release APK from build-native run ${{ inputs.run_id }}. Verify with the attached apk.sha256."
+            --notes "Signed release APK from build-native run ${{ inputs.run_id }}. Verify with the attached apk.sha256.${{ inputs.prerelease == 'true' && ' This is a pre-release: a build to try on a phone, not the latest release.' || '' }}" \
+            $FLAGS
           echo "RELEASE_URL=$(gh release view "${{ inputs.tag }}" -R "${{ github.repository }}" --json url -q .url)"
           gh release view "${{ inputs.tag }}" -R "${{ github.repository }}" --json assets -q '.assets[] | .name + " " + .url'
         env:
