@@ -113,8 +113,8 @@ public final class NativeArz {
     }
 
     private File modelFile() {
-        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
-        return new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), m.getOnnx().getName());
+        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
+        return new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), m.onnx().getName());
     }
 
     /** Builds the chain once. Throws with a readable reason when a piece is missing. */
@@ -123,7 +123,7 @@ public final class NativeArz {
         if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
         final String dir = dataDir().getAbsolutePath();
         if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
-        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
         if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
             throw new IllegalStateException("الموديل مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
         }
@@ -136,14 +136,20 @@ public final class NativeArz {
         final TinyVocaOrt o = ort;
         engine = new TinyVocaEngine(m, ph, new TinyVocaEngine.Runner() {
             @Override public float[] run(long[] tokens, long[] stress, long voice, float speed) {
-                return o.run(tokens, stress, voice, speed);
+                /* TinyVocaEngine.Runner cannot throw a checked exception; the ORT adapter's is
+                   checked in the Maven jar and unchecked on Android. One wrapping, one message. */
+                try {
+                    return o.run(tokens, stress, voice, speed);
+                } catch (Exception e) {
+                    throw new IllegalStateException("الـgraph وقف: " + e.getMessage(), e);
+                }
             }
         });
         return engine;
     }
 
     @android.webkit.JavascriptInterface public String status() {
-        TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
         boolean have = dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m);
         boolean ready = have && engine != null;
         return "{\"shim\":" + ArzPhon.available()
@@ -174,7 +180,7 @@ public final class NativeArz {
     @android.webkit.JavascriptInterface public void download() {
         new Thread(new Runnable() { public void run() {
             try {
-                TtsPins.TtsModel m = TtsPins.INSTANCE.default();
+                TtsPins.TtsModel m = TtsPins.INSTANCE.current();
                 TtsDownload.Outcome o = TtsDownload.INSTANCE.runSimple(baseDir(), m,
                         new kotlin.jvm.functions.Function1<String, InputStream>() {
                             @Override public InputStream invoke(String url) {
@@ -209,7 +215,7 @@ public final class NativeArz {
             try {
                 TinyVocaEngine e = engine();
                 short[] pcm = e.synthesize(text, voice == null || voice.isEmpty()
-                        ? TtsPins.INSTANCE.default().getDefaultVoice() : voice);
+                        ? TtsPins.INSTANCE.current().getDefaultVoice() : voice);
                 lastError = "";
                 lastInfo = "مصري (tiny-voca): " + pcm.length + " عيّنة في " + (System.currentTimeMillis() - t0) + " مللي";
                 play(pcm, e.getSampleRate());

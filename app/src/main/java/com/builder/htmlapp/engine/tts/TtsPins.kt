@@ -107,6 +107,14 @@ object TtsPins {
     @JvmField
     val DEFAULT_ID: String = EGYPTIAN.id
 
+    /**
+     * The same model [default] returns, under a name Java can call.
+     *
+     * `default` is a Java keyword, so `TtsPins.default()` compiles to a method no Java caller can
+     * write. The phone-side bridge is Java, and this is the one name it uses.
+     */
+    fun current(): TtsModel = default()
+
     fun byId(id: String): TtsModel? = MODELS.firstOrNull { it.id == id }
 
     fun default(): TtsModel = byId(DEFAULT_ID) ?: EGYPTIAN
