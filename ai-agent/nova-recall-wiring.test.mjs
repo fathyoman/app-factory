@@ -93,7 +93,7 @@ test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
   /* Version 4 carries the recall log. The test names the number on purpose: a bump that forgets
      the upgrade is exactly the bug this line exists to catch. */
-  assert.ok(store.includes('nova_local_brain.db", null, 6'), 'the database version did not move to 6, so the tables never appear');
+  assert.ok(store.includes('nova_local_brain.db", null, 7'), 'the database version did not move to 7, so the tables never appear');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
   assert.ok(up.includes('RECALL_LOG_SQL'), 'the upgrade does not create the recall log');
@@ -148,4 +148,16 @@ test('the recall log stores a hash of the question, never the question', () => {
   assert.ok(!/"q":/.test(log), 'the row still carries the question');
   assert.ok(log.includes('MAX_HITS'), 'the row has no cap');
   assert.ok(store.includes('DROP TABLE IF EXISTS recall_log'), 'the old raw-query rows are kept');
+});
+
+test('the links between facts are computed, carry evidence, and never cross a superseded fact', () => {
+  const links = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/Links.kt'), 'utf8');
+  const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
+  assert.ok(store.includes('CREATE TABLE IF NOT EXISTS links'), 'there is no links table');
+  assert.ok(store.includes('Links.forNew('), 'the store never computes a link');
+  assert.match(links, /f\.status != Facts\.ACTIVE/, 'a superseded fact can still be linked');
+  assert.match(links, /evidence/, 'a link carries no evidence');
+  for (const t of ['same_entity', 'same_day', 'stated_together', 'follows']) {
+    assert.ok(links.includes('const val ' + t.toUpperCase() + ' = "' + t + '"'), 'missing link type ' + t);
+  }
 });

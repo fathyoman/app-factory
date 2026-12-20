@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 6), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 7), MemoryStore {
 
     /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
     @Volatile var ftsReady: Boolean = false
@@ -27,6 +27,7 @@ class SqliteMemoryStore(context: Context) :
         /* الحقائق اللي لسه صح: مفيش حذف، اللي بتتغيّر بتتعلّم superseded. */
         db.execSQL(FACTS_SQL)
         db.execSQL(FACTS_INDEX_SQL)
+        db.execSQL(LINKS_SQL)
         /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
            بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
         try {
@@ -67,6 +68,8 @@ class SqliteMemoryStore(context: Context) :
             db.execSQL("DROP TABLE IF EXISTS recall_log")
         }
         db.execSQL(RECALL_LOG_SQL)
+        /* 6 -> 7: الوصلات بين الحقائق. جدول جديد لوحده. */
+        db.execSQL(LINKS_SQL)
     }
 
     /** سجل الاسترجاع: استعلام، ونتايجه بدرجاتها، وليه، وهل الرد استخدمه. */
@@ -113,6 +116,16 @@ class SqliteMemoryStore(context: Context) :
             if (id == -1L) {
                 db.execSQL("UPDATE facts SET last_seen=? WHERE id=?", arrayOf<Any>(f.lastSeen, f.id))
             }
+            /* الوصلات بتتحسب من الحقائق الموجودة، مش بتتولّد: نفس الكيان، نفس الجلسة، اللي بعده،
+               نفس اليوم. الحساب محدود بآخر ٢٠٠ حقيقة عشان الكتابة تفضل سريعة. */
+            try {
+                for (l in Links.forNew(f, activeFacts(200), ::dayKey)) {
+                    val lv = ContentValues()
+                    lv.put("from_id", l.from); lv.put("to_id", l.to); lv.put("type", l.type)
+                    lv.put("weight", l.weight); lv.put("evidence", l.evidence)
+                    db.insertWithOnConflict("links", null, lv, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+            } catch (t: Throwable) { }
             db.setTransactionSuccessful()
             n
         } catch (t: Throwable) {
@@ -121,6 +134,18 @@ class SqliteMemoryStore(context: Context) :
             try { db.endTransaction() } catch (t: Throwable) { }
         }
     }
+
+    /** يوم بتوقيت القاهرة، زي ما الشاشة والتشخيص بيحسبوا اليوم. */
+    fun dayKey(ts: Long): String {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        f.timeZone = java.util.TimeZone.getTimeZone("Africa/Cairo")
+        return f.format(java.util.Date(ts))
+    }
+
+    /** كام وصلة محسوبة؟ التشخيص بيقوله بدل ما الجدول يبقى موجود ومحدش عارف. */
+    fun linkCount(): Int = try {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM links", null).use { c -> if (c.moveToFirst()) c.getInt(0) else -1 }
+    } catch (t: Throwable) { -1 }
 
     /** الحقائق الشغالة، الأحدث الأول. اللي اتعلّم superseded مابيرجعش هنا. */
     fun activeFacts(limit: Int): List<Facts.Fact> {
@@ -243,6 +268,9 @@ class SqliteMemoryStore(context: Context) :
             "CREATE TABLE IF NOT EXISTS facts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, key TEXT NOT NULL, " +
                 "value TEXT NOT NULL, status TEXT NOT NULL, superseded_by TEXT, importance INTEGER NOT NULL DEFAULT 0, " +
                 "first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL)"
+        const val LINKS_SQL =
+            "CREATE TABLE IF NOT EXISTS links (from_id TEXT NOT NULL, to_id TEXT NOT NULL, type TEXT NOT NULL, " +
+                "weight REAL NOT NULL, evidence TEXT NOT NULL, PRIMARY KEY(from_id, to_id, type))"
         const val FACTS_INDEX_SQL =
             "CREATE INDEX IF NOT EXISTS idx_facts_live ON facts(status, kind, key)"
         const val RECALL_LOG_SQL =
