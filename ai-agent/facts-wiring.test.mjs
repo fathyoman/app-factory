@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
@@ -35,4 +36,37 @@ test('the facts reach the context above the recalled snippets, and an absent bri
   assert.match(block, /تغيّرش فيها/, 'the block does not tell the model to keep them as stated');
   assert.match(block, /catch\(e\)\{return '';\}/, 'a bridge failure would escape into the prompt');
   assert.ok(page.includes("(typeof nvFactsBlock==='function'?nvFactsBlock():'')+nvRecallBlock(last)"), 'the facts are not in the prompt, or come after the snippets');
+});
+
+test('the assembled prompt really carries the facts, and an empty memory adds nothing', () => {
+  const { createContext, runInContext } = vm;
+  function assemble(bridge) {
+    const ctx = {
+      console, JSON, String, Number,
+      localStorage: { getItem: () => null, setItem() {} },
+      NovaRecall: bridge
+    };
+    ctx.window = ctx;
+    createContext(ctx);
+    /* الملخص والمقاطع لهم بلوكاتهم؛ التست ده عن الحقائق بس. */
+    runInContext(["function nvSummaryBlock(){return '';}", "function nvRecallBlock(){return '';}",
+      "function nvRecallBridge(){return (window.NovaRecall&&typeof window.NovaRecall.add==='function')?window.NovaRecall:null;}",
+      fn('nvFactsBlock'), fn('nvWithRecall'), 'window.__out = nvWithRecall;'].join('\n'), ctx);
+    return ctx.__out('SYS', [{ role: 'user', text: 'سؤال' }]);
+  }
+  /* nvRecallBridge بيسأل عن add الأول: من غيره الجسر مش جسر. */
+  const withFacts = assemble({
+    add: () => true,
+    factActive: () => JSON.stringify([{ k: 'pref:السرعة', v: '0.9 أهدى', i: 5, ts: 1 }]),
+    search: () => '[]'
+  });
+  assert.match(withFacts, /حقائق قالها فتحي بنفسه/, 'the facts are not in the prompt');
+  assert.match(withFacts, /0.9 أهدى/, 'the fact text is missing');
+  assert.match(withFacts, /السرعة/, 'the fact key is missing');
+
+  const empty = assemble({ add: () => true, factActive: () => '[]', search: () => '[]' });
+  assert.equal(empty, 'SYS', 'an empty memory changed the prompt');
+
+  const broken = assemble({ add: () => true, factActive: () => { throw new Error('boom'); }, search: () => '[]' });
+  assert.equal(broken, 'SYS', 'a failing bridge leaked into the prompt');
 });
