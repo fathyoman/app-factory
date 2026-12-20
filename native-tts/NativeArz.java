@@ -285,6 +285,22 @@ public final class NativeArz {
                 if (w <= 0) { break; }
                 off += w;
             }
+            /* write() بيرجّع أول ما البيانات تتحط في الطابور، مش لما تتسمع. من غير الانتظار ده،
+               stop() اللي تحت بيشيل اللي لسه في الطابور (حوالي 1.3 ثانية) وبيقطع آخر الكلام. */
+            final android.media.AudioTrack drain = at;
+            PlaybackDrain.wait(off / 2, rate,
+                    new PlaybackDrain.Head() {
+                        public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                    },
+                    new PlaybackDrain.Waiter() {
+                        public void sleepMs(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        }
+                    },
+                    new PlaybackDrain.Alive() {
+                        public boolean alive() { return speakGate.isCurrent(token); }
+                    },
+                    800);
         } finally {
             try { at.stop(); } catch (Throwable ignored) { }
             at.release();
