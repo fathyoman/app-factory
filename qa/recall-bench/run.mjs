@@ -31,7 +31,7 @@ function fn(src, name) {
   return end < 0 ? null : src.slice(start, end + 2);
 }
 
-const names = ['nvDayOf', 'nvDayCap', 'nvMemNorm', 'nvMemTerms', 'nvMemWordHit', 'nvMemIntent', 'nvMemPick', 'nvMemWhen', 'nvMemCompose', 'nvMemMiss', 'nvMemAnswer'];
+const names = ['nvDayOf', 'nvDayCap', 'nvMemNorm', 'nvMemTerms', 'nvMemIntent', 'nvMemPick', 'nvMemWhen', 'nvMemCompose', 'nvMemMiss', 'nvMemAnswer'];
 const parts = names.map((n) => fn(page, n));
 const missing = names.filter((n, i) => !parts[i]);
 if (missing.length) { console.log('مش موجود: ' + missing.join(', ')); process.exit(2); }

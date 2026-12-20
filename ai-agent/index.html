@@ -889,15 +889,6 @@ function nvMemTerms(q){
   }
   return out.slice(0,8);
 }
-/* مطابقة كلمة: تساوي، أو واحدة بادئة للتانية، أو أول ٤ حروف واحدة والكلمة طويلة كفاية.
-   ده اللي بيخلي «صلاة» تلاقي «الصلوات» و«الأب» تلاقي «أبويا»، من غير ما «اب» تلاقي «ابيض»
-   (الكلمتين قصيرين فمابيتقارنوش بالبادئة). */
-function nvMemWordHit(tok,term){
-  if(tok===term){return true;}
-  if(term.length>=4&&(tok.indexOf(term)===0||term.indexOf(tok)===0)){return true;}
-  if(term.length>=5&&tok.length>=5&&tok.slice(0,4)===term.slice(0,4)){return true;}
-  return false;
-}
 function nvMemIntent(q){
   var s=nvMemNorm(q);
   if(/(^| )(فاكر|فاكرة|افتكر|بتفتكر|تفتكر)( |$)/.test(s)){return true;}
