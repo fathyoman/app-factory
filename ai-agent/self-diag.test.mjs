@@ -17,12 +17,17 @@ const code = page.slice(from, to);
 const LINES = (out) => String(out).split('\n');
 
 function run(bridges, toolResult, extra = {}) {
+  const store = {
+    aiDiagLog: null,
+    getItem(k) { return this[k] ?? null; },
+    setItem(k, v) { this[k] = String(v); }
+  };
   const ctx = {
     window: {}, console, JSON, String, Number, Math, Date,
     personaName: () => 'نوفا',
     novaVersionCode: () => 1292,
     TOOLS: [{ function_declarations: new Array(92).fill({ name: 'x' }) }],
-    localStorage: { getItem: () => 'key' },
+    localStorage: store,
     navigator: { onLine: true },
     runToolInner: async (name) => toolResult(name),
     ...extra
@@ -105,4 +110,36 @@ test('the command is recognised, and a normal question is not', () => {
   assert.equal(ctx.selfDiagAsk('شخّصي نفسك وقولي إيه اللي بايظ'), true);
   assert.equal(ctx.selfDiagAsk('إيه الأخبار النهاردة'), false);
   assert.equal(ctx.selfDiagAsk('اعمل تشخيص للتطبيق'), true);
+});
+
+// The log Fathy asked for: every check is kept, on top of the one before, and a change of state
+// between two checks is said in words instead of being recomputed and lost.
+test('the first check is saved and says there is nothing to compare yet', async () => {
+  const ctx = run({ NovaBrain: okBridge() }, () => 'تم');
+  const out = await ctx.selfDiagRun();
+  assert.match(out, /ده أول فحص محفوظ/, 'the first check does not say it is the first');
+  const log = JSON.parse(ctx.localStorage.getItem('aiDiagLog'));
+  assert.equal(log.length, 1, 'the check was not saved');
+  assert.equal(log[0].vc, 1292, 'the saved check does not carry the version');
+  assert.ok(log[0].items && log[0].items.NovaBrain, 'the saved check has no verdicts');
+});
+
+test('a second check is added on top and the change is named', async () => {
+  const ctx = run({ NovaBrain: okBridge() }, () => 'تم');
+  await ctx.selfDiagRun();
+  ctx.window.NovaVoice = { speak: () => true }; // a bridge that was missing and is now there
+  const out = await ctx.selfDiagRun();
+  assert.match(out, /اللي اتغيّر من آخر فحص/, 'no comparison section');
+  assert.match(out, /NovaVoice: كانت «ناقصة» وبقت «موجودة ولسه ما اتجرّبتش»/, 'the change is not named: ' + out);
+  const log = JSON.parse(ctx.localStorage.getItem('aiDiagLog'));
+  assert.equal(log.length, 2, 'the new check replaced the old one instead of being added');
+});
+
+test('the log is capped and never wiped', async () => {
+  const ctx = run({}, () => 'تم');
+  ctx.localStorage.setItem('aiDiagLog', JSON.stringify(new Array(30).fill({ ts: 1, vc: 1, items: { x: 'شغالة' } })));
+  await ctx.selfDiagRun();
+  const log = JSON.parse(ctx.localStorage.getItem('aiDiagLog'));
+  assert.equal(log.length, 30, 'the log grew past its cap: ' + log.length);
+  assert.notEqual(log[29].vc, 1, 'the newest check is not at the end');
 });
