@@ -2797,6 +2797,7 @@ var BACKUP_PREFS=['aiProvider','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceS
   'aiOutside','aiSkills','aiLibSkills','aiKtSlow','aiGModels2','nvAvOn','nvAvModel','nvAvLight',
   'nvOrbMini','novaCloudMemoryConsent'];
 function nvBackupLs(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return [];}}
+function nvRestoreLs(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function nvBackupPayload(all){
   var prefs={};
   BACKUP_PREFS.forEach(function(k){var v=null;try{v=localStorage.getItem(k);}catch(e){}if(v!==null&&v!==undefined){prefs[k]=v;}});
@@ -2841,6 +2842,10 @@ async function nvRestoreData(){
   var j=null;
   try{j=JSON.parse(String(picked.text||''));}catch(e){return 'مفيش استرجاع: الملف اللي اتختار مش JSON صالح.';}
   if(!j||!j.messages||!Array.isArray(j.messages)){return 'مفيش استرجاع: الملف ده مش نسخة نوفا (مفيش رسايل جواه).';}
+  /* المحادثات اللي على الموبايل دلوقتي بتتقرا الأول وتفضل في الذاكرة، عشان لو الكتابة الجديدة فشلت
+     في النص نقدر نرجّعها. قبل كده كان بيتمسح وبعدين يكتب، فالفشل في النص كان بيسيب نص-نص. */
+  var oldAll=[],oldChats=CHATS,oldSummary=summary,oldSumCount=sumCount,oldCur=CUR;
+  try{oldAll=await DB.all();}catch(e){return 'مفيش استرجاع: مقدرتش أقرا المحادثات الحالية، فمش هلمسها ('+String((e&&e.message)||e).slice(0,60)+').';}
   try{
     CHATGEN++;
     await DB.clearAll();
@@ -2848,14 +2853,44 @@ async function nvRestoreData(){
       var m=j.messages[i];
       await DB.tx('messages','readwrite',function(s){s.add({role:m.role,text:m.text,ts:m.ts||Date.now(),cid:m.cid});});
     }
+    /* اتكتبت ولا لأ؟ العدد اللي رجع من المخزن هو الحكم، مش عدّاد في الذاكرة. */
+    var back=await DB.all();
+    if(back.length!==j.messages.length){throw new Error('اتكتب '+back.length+' من '+j.messages.length);}
     summary=j.summary||'';sumCount=j.sumCount||0;
     await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);
     if(j.chats&&j.chats.length){CHATS=j.chats;CUR=CHATS[CHATS.length-1].id;await chatsSave();await DB.setMeta('curChat',CUR);}
+    /* المخازن الصغيرة بعد ما المحادثات اتأكدت. الملفات القديمة اللي مش فيها الحقول دي بتسيب اللي
+       على الموبايل زي ما هو بدل ما تمسحه. */
+    if(Array.isArray(j.notes)){nvRestoreLs('aiNotes',j.notes);}
+    if(Array.isArray(j.tasks)){nvRestoreLs('aiTasks',j.tasks);}
+    if(Array.isArray(j.routines)){nvRestoreLs('aiRoutines',j.routines);}
+    if(Array.isArray(j.skills)){nvRestoreLs('aiCustomSkills',j.skills);}
+    if(j.packs&&typeof j.packs==='object'){nvRestoreLs('aiPacks',j.packs);}
+    if(j.prefs&&typeof j.prefs==='object'){
+      Object.keys(j.prefs).forEach(function(k){if(BACKUP_PREFS.indexOf(k)>=0){try{localStorage.setItem(k,String(j.prefs[k]));}catch(e){}}});
+    }
     await loadRecent();
   }catch(e){
-    return 'مفيش استرجاع: الفشل حصل في نص الاسترجاع ('+String((e&&e.message)||e).slice(0,60)+') — ونسخة الأمان اللي اتعملت قبلها محفوظة في التنزيلات.';
+    /* رجوع: نمسح ونكتب اللي كان موجود. لو الرجوع نفسه فشل، بنقول كده وما بنخبّيش. */
+    var backOk=false;
+    try{
+      await DB.clearAll();
+      for(var k=0;k<oldAll.length;k++){(function(o){return DB.tx('messages','readwrite',function(s){s.add(o);});})(oldAll[k]);}
+      var now=await DB.all();
+      backOk=(now.length===oldAll.length);
+      CHATS=oldChats;summary=oldSummary;sumCount=oldSumCount;CUR=oldCur;
+    }catch(_){backOk=false;}
+    var why=String((e&&e.message)||e).slice(0,60);
+    return 'مفيش استرجاع: الفشل حصل في نص الاسترجاع ('+why+') — '+(backOk
+      ? 'رجّعت المحادثات اللي كانت موجودة زي ما هي، ومفيش حاجة ضاعت.'
+      : 'والرجوع التلقائي فشل كمان؛ نسخة الأمان اللي اتعملت قبلها في التنزيلات، استرجعها منها.');
   }
-  return 'اترجعت '+j.messages.length+' رسالة من «'+String(picked.name||'ملف')+'»، ونسخة اللي كان موجود محفوظة في التنزيلات.';
+  var extra=[];
+  if(Array.isArray(j.notes)){extra.push(j.notes.length+' ملاحظة');}
+  if(Array.isArray(j.tasks)){extra.push(j.tasks.length+' مهمة');}
+  if(Array.isArray(j.routines)){extra.push(j.routines.length+' روتين');}
+  if(Array.isArray(j.skills)){extra.push(j.skills.length+' مهارة');}
+  return 'اترجعت '+j.messages.length+' رسالة'+(extra.length?('، و'+extra.join('، ')):'')+' من «'+String(picked.name||'ملف')+'»، ونسخة اللي كان موجود محفوظة في التنزيلات.';
 }
 /* ===== نهاية النسخ الاحتياطي ===== */
 /* ===== ملف فتحي =====

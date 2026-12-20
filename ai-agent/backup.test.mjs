@@ -207,15 +207,52 @@ globalThis.Android = {
   eq(out.indexOf('مفيش استرجاع: ') === 0, true, 'and fails loudly: ' + out);
 }
 
-/* ---------- 7) a restore that breaks in the middle admits it ---------- */
+/* ---------- 7) a restore that breaks in the middle puts the old chats back ---------- */
 {
   reset();
   world.picked = { ok: true, name: 'x.json', text: JSON.stringify({ messages: [{ role: 'user', text: 'أ' }] }) };
-  globalThis.DB.tx = async () => { throw new Error('quota'); };
+  const realTx = globalThis.DB.tx;
+  let calls = 0;
+  /* the first write of the new messages fails; the rollback's writes go through */
+  globalThis.DB.tx = async (t, m, fn) => { calls++; if (calls === 1) { throw new Error('quota'); } return realTx(t, m, fn); };
   const out = await globalThis.nvRestoreData();
+  globalThis.DB.tx = realTx;
   eq(out.indexOf('مفيش استرجاع: ') === 0, true, 'a half-done restore is reported as a failure, not a success');
-  eq(out.indexOf('نسخة الأمان') > 0, true, 'and it points at the safety copy');
+  eq(out.indexOf('رجّعت المحادثات') > 0, true, 'and it says the old chats were put back: ' + out);
+  eq(world.msgs.some(x => x.text === 'قديم'), true, 'the message that was there is really back in the store');
   eq(world.loadRecent, 0, 'and it does not claim to have reloaded anything');
+}
+
+/* ---------- 7b) a restore whose writes do not land is a failure, and rolls back ---------- */
+{
+  reset();
+  world.picked = { ok: true, name: 'x.json', text: JSON.stringify({ messages: [{ role: 'user', text: 'أ' }, { role: 'bot', text: 'ب' }] }) };
+  const realTx = globalThis.DB.tx;
+  /* the store accepts the call and keeps nothing: exactly the case the count check exists for */
+  globalThis.DB.tx = async () => {};
+  const out = await globalThis.nvRestoreData();
+  globalThis.DB.tx = realTx;
+  eq(out.indexOf('مفيش استرجاع: ') === 0, true, 'a restore that wrote nothing is not called done');
+  eq(out.indexOf('الرجوع التلقائي فشل') > 0, true, 'and it says the rollback failed instead of pretending: ' + out);
+  eq(out.indexOf('اترجعت') < 0, true, 'it never claims the restore happened');
+}
+
+/* ---------- 7c) a restore carries the small stores too ---------- */
+{
+  reset();
+  world.picked = { ok: true, name: 'x.json', text: JSON.stringify({
+    messages: [{ role: 'user', text: 'أ' }],
+    notes: [{ ts: 1, text: 'ملاحظة' }], tasks: [{ title: 'مهمة', p: 2 }], routines: [{ time: '07:00', prompt: 'ص' }],
+    skills: [{ id: 'c1', name: 'م', text: 'خ' }], packs: { c1: true }, prefs: { aiProvider: 'groq', geminiKey: 'X' },
+  }) };
+  const out = await globalThis.nvRestoreData();
+  eq(out.indexOf('اترجعت') === 0, true, 'the restore is reported: ' + out);
+  eq(JSON.parse(globalThis.localStorage.getItem('aiNotes')).length, 1, 'notes came back');
+  eq(JSON.parse(globalThis.localStorage.getItem('aiTasks')).length, 1, 'tasks came back');
+  eq(JSON.parse(globalThis.localStorage.getItem('aiRoutines')).length, 1, 'routines came back');
+  eq(JSON.parse(globalThis.localStorage.getItem('aiCustomSkills')).length, 1, 'skills came back');
+  eq(globalThis.localStorage.getItem('aiProvider'), 'groq', 'a preference came back');
+  eq(globalThis.localStorage.getItem('geminiKey'), null, 'a key in the file is ignored, never written');
 }
 
 /* ---------- 8) the native half is there, and gated ---------- */
