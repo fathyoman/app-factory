@@ -96,6 +96,8 @@ jobs:
           # here so a Kotlin/Java mismatch is a red build, not a crash on the phone.
           cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
           cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
+          cp native-tts/WakeMic.java app/src/main/java/com/builder/htmlapp/WakeMic.java
+          cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace

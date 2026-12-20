@@ -69,6 +69,8 @@ jobs:
           cp native-tts/KemetoneProof.java app/src/main/java/com/builder/htmlapp/KemetoneProof.java
           cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
           cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
+          cp native-tts/WakeMic.java app/src/main/java/com/builder/htmlapp/WakeMic.java
+          cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
           # the model's text-side files are small (config + four lexicons): they ship in the APK.
@@ -84,7 +86,7 @@ jobs:
           s = open(p, encoding="utf-8").read()
           key = "        w.addJavascriptInterface(new Object() {"
           assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this, w), "NativeKemetone");\n        w.addJavascriptInterface(new NativeArz(MainActivity.this, w), "NativeArz");\n' + key)
+          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n        w.addJavascriptInterface(new KemetoneTts(MainActivity.this, w), "NativeKemetone");\n        w.addJavascriptInterface(new NativeArz(MainActivity.this, w), "NativeArz");\n        w.addJavascriptInterface(new NativeWake(MainActivity.this, w, new WakeMic.Transcriber() { public String transcribe(byte[] pcm, int rate) throws Exception { return com.builder.htmlapp.engine.wake.WakeTranscriber.INSTANCE.transcribe(pcm, rate); } }), "NativeWake");\n' + key)
           open(p, "w", encoding="utf-8").write(s)
           PY
           ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
