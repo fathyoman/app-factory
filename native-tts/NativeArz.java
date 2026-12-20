@@ -47,6 +47,10 @@ public final class NativeArz {
     private volatile String lastError = "";
     private volatile String lastInfo = "";
     private volatile boolean unpacking = false;
+    /** One download at a time: a second tap used to start a second writer on the same .part file. */
+    private final com.builder.htmlapp.engine.JobGate downloadGate = new com.builder.htmlapp.engine.JobGate("arz-download");
+    /** One speak at a time, newest wins: two tracks used to write over each other and stop() lost the older one. */
+    private final com.builder.htmlapp.engine.JobGate speakGate = new com.builder.htmlapp.engine.JobGate("arz-speak");
 
     public NativeArz(Activity a, WebView w) {
         this.act = a;
@@ -178,6 +182,10 @@ public final class NativeArz {
 
     /** Fetches the two model files. Says what happened; never claims success it does not have. */
     @android.webkit.JavascriptInterface public void download() {
+        if (!downloadGate.tryStart()) {
+            lastInfo = "فيه تنزيل شغال بالفعل، استنى لما يخلص.";
+            return;
+        }
         new Thread(new Runnable() { public void run() {
             try {
                 TtsPins.TtsModel m = TtsPins.INSTANCE.current();
@@ -203,13 +211,17 @@ public final class NativeArz {
                 lastInfo = o.getDetail();
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+            } finally {
+                downloadGate.finish();
             }
         } }, "arz-download").start();
     }
 
     @android.webkit.JavascriptInterface public void speak(final String text, final String voice) {
         if (text == null || text.trim().isEmpty()) { return; }
-        stopWanted = false;
+        /* The new call takes over: the older loop sees a token that is no longer current and stops
+           writing, instead of both tracks playing and the newer one losing the stop button. */
+        final long token = speakGate.startPreempting();
         new Thread(new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             try {
@@ -218,7 +230,7 @@ public final class NativeArz {
                         ? TtsPins.INSTANCE.current().getDefaultVoice() : voice);
                 lastError = "";
                 lastInfo = "مصري (tiny-voca): " + pcm.length + " عيّنة في " + (System.currentTimeMillis() - t0) + " مللي";
-                play(pcm, e.getSampleRate());
+                play(pcm, e.getSampleRate(), token);
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                 lastInfo = "فشل: " + lastError;
@@ -229,12 +241,12 @@ public final class NativeArz {
     }
 
     @android.webkit.JavascriptInterface public void stop() {
-        stopWanted = true;
+        speakGate.cancel();
         AudioTrack at = track;
         if (at != null) { try { at.pause(); at.flush(); } catch (Throwable ignored) { } }
     }
 
-    private void play(short[] pcm, int rate) throws Exception {
+    private void play(short[] pcm, int rate, long token) throws Exception {
         if (pcm.length == 0) { return; }
         byte[] bytes = new byte[pcm.length * 2];
         for (int i = 0; i < pcm.length; i++) {
@@ -259,7 +271,7 @@ public final class NativeArz {
         try {
             at.play();
             int off = 0;
-            while (off < bytes.length && !stopWanted) {
+            while (off < bytes.length && speakGate.isCurrent(token)) {
                 int w = at.write(bytes, off, Math.min(bytes.length - off, 8192), AudioTrack.WRITE_BLOCKING);
                 if (w <= 0) { break; }
                 off += w;
@@ -267,7 +279,9 @@ public final class NativeArz {
         } finally {
             try { at.stop(); } catch (Throwable ignored) { }
             at.release();
-            track = null;
+            /* Only the track this thread owns is cleared: an older thread used to null the newer
+               one's handle, and then the stop button had nothing to stop. */
+            if (track == at) { track = null; }
         }
     }
 
