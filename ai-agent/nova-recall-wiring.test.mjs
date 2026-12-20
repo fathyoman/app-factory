@@ -126,3 +126,11 @@ test('the search is quoted for FTS5 and falls back to LIKE', () => {
   assert.ok(store.includes('ftsReady = false'), 'a missing FTS5 is not recorded');
   assert.ok(store.includes('insert into messages_fts'.toUpperCase().toLowerCase()) || store.includes('INSERT INTO messages_fts'), 'new messages never reach the index');
 });
+
+test('the diagnosis shows the recall log count, and says so when the build has no such number', () => {
+  /* السطر بيتبني من stats() اللي جاي من الجسر. الجسر القديم مابيرجّعش recalls، والسطر لازم يقول
+     «مش متاح» بدل ما يكتب صفر كأنه اتقاس. */
+  assert.match(page, /st\.recalls/, 'the diagnosis line does not read the recall count');
+  assert.match(page, /سجل الاسترجاع /, 'the line does not name the recall log');
+  assert.match(page, /مش متاح في النسخة دي/, 'a missing count would be shown as a number');
+});

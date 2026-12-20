@@ -10971,7 +10971,9 @@ async function dgSelfTest(){
     if(n<0){return {ok:false,why:'قاعدة البحث ماتقريتش: '+((st&&st.last)||'سبب غير معروف')};}
     if(n===0&&mig!=='1'){return {ok:false,cannot:true,needs:'migrate',why:'الترحيل مامشيش لآخره: قاعدة البحث فاضية. المحادثة نفسها في IndexedDB وزي ما هي.'};}
     var dc=-1;try{dc=Number(b.daysCount());}catch(e){}
-    return {ok:n>0,q:n+' رسالة في قاعدة البحث · '+(dc>=0?(dc+' يوم ملخّص · '):'')+'اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
+    /* سجل الاسترجاع: رقم من القاعدة، مش عدّاد في الذاكرة. لو صفر يبقى مفيش استعلام اتسجل. */
+    var rc=(st&&typeof st.recalls==='number')?st.recalls:-1;
+    return {ok:n>0,q:n+' رسالة في قاعدة البحث · '+(dc>=0?(dc+' يوم ملخّص · '):'')+'اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0)+' · سجل الاسترجاع '+(rc>=0?rc+' استعلام':'مش متاح في النسخة دي'),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */
