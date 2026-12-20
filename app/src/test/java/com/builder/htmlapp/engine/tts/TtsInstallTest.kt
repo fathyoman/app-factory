@@ -62,10 +62,16 @@ class TtsInstallTest {
         val model = TtsPins.default()
         val dir = TtsInstall.dirFor(base, model)
         dir.mkdirs()
+        /* Every file but the first at its pinned size, so the report is about one wrong file and not
+           about a voice that was never installed. A fresh folder has all of them missing and the
+           report says that instead, which is a different sentence. */
+        model.files.drop(1).forEach { f ->
+            java.io.RandomAccessFile(File(dir, f.name), "rw").use { raf -> raf.setLength(f.bytes) }
+        }
         File(dir, model.files.first().name).writeBytes(ByteArray(3))
         val line = TtsInstall.report(base, model)
         assertTrue("the report must name what is wrong: $line", line.contains(model.files.first().name))
-        assertTrue(line.contains("ناقص"))
+        assertTrue("and say it is short: $line", line.contains("ناقص"))
         dir.deleteRecursively()
     }
 }
