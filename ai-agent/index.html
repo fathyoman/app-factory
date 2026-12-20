@@ -11004,7 +11004,10 @@ async function dgSelfTest(){
     var dc=-1;try{dc=Number(b.daysCount());}catch(e){}
     /* سجل الاسترجاع: رقم من القاعدة، مش عدّاد في الذاكرة. لو صفر يبقى مفيش استعلام اتسجل. */
     var rc=(st&&typeof st.recalls==='number')?st.recalls:-1;
-    return {ok:n>0,q:n+' رسالة في قاعدة البحث · '+(dc>=0?(dc+' يوم ملخّص · '):'')+'اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0)+' · سجل الاسترجاع '+(rc>=0?rc+' استعلام':'مش متاح في النسخة دي'),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
+    var fc=(st&&typeof st.facts==='number')?st.facts:-1;
+    var lc=(st&&typeof st.links==='number')?st.links:-1;
+    return {ok:n>0,q:n+' رسالة في قاعدة البحث · '+(dc>=0?(dc+' يوم ملخّص · '):'')+'اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0)+' · سجل الاسترجاع '+(rc>=0?rc+' استعلام':'مش متاح في النسخة دي')
+      +((fc>=0||lc>=0)?(' · حقائق '+(fc>=0?fc:'?')+' · وصلات '+(lc>=0?lc:'?')):''),why:'مؤشر الترحيل: '+mig+((st&&st.last)?(' · آخر خطأ: '+st.last):'')};
   });
 
   /* The engine, not just the file: this is the step that used to deadlock. */

@@ -159,11 +159,16 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
         } catch (t: Throwable) { "[]" }
     }
 
+    /** كام حقيقة شغالة وكام وصلة: أرقام من القاعدة، والتشخيص بيعرضهم. */
+    private fun factCount(): Int = try { store.activeFacts(200).size } catch (t: Throwable) { -1 }
+    private fun linkCount(): Int = try { store.linkCount() } catch (t: Throwable) { -1 }
+
     /** كام استعلام اتسجل في سجل الاسترجاع: الرقم من القاعدة، مش عدّاد في الذاكرة. */
     private fun recallCount(): Int = try { store.recallCount() } catch (t: Throwable) { -1 }
 
     /** What the page shows in the diagnostic: how many writes landed, and why the rest did not. */
     @JavascriptInterface fun stats(): String =
-        "{\"written\":" + written + ",\"failed\":" + failed + ",\"recalls\":" + recallCount() + ",\"last\":\"" +
+        "{\"written\":" + written + ",\"failed\":" + failed + ",\"recalls\":" + recallCount() +
+            ",\"facts\":" + factCount() + ",\"links\":" + linkCount() + ",\"last\":\"" +
             lastError.replace("\\", "\\\\").replace("\"", "'") + "\"}"
 }

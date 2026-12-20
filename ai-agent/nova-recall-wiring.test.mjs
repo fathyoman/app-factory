@@ -136,6 +136,11 @@ test('the diagnosis shows the recall log count, and says so when the build has n
   assert.match(page, /st\.recalls/, 'the diagnosis line does not read the recall count');
   assert.match(page, /سجل الاسترجاع /, 'the line does not name the recall log');
   assert.match(page, /مش متاح في النسخة دي/, 'a missing count would be shown as a number');
+  /* الحقائق والوصلات: بيتبنوا في نفس السطر، ولو الجسر القديم مش بيرجّعهم مابيتقالوش رقم غلط. */
+  assert.match(page, /st\.facts/, 'the line does not read the facts count');
+  assert.match(page, /st\.links/, 'the line does not read the links count');
+  assert.match(page, /حقائق /, 'the line does not name the facts');
+  assert.match(page, /وصلات /, 'the line does not name the links');
 });
 
 test('the recall log stores a hash of the question, never the question', () => {
