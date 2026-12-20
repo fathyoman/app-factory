@@ -257,7 +257,10 @@ public final class NativeArz {
                 short[] pcm = e.synthesize(text, voice == null || voice.isEmpty()
                         ? TtsPins.INSTANCE.current().getDefaultVoice() : voice);
                 lastError = "";
-                lastInfo = "مصري (tiny-voca): " + pcm.length + " عيّنة في " + (System.currentTimeMillis() - t0) + " مللي";
+                /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
+                   مدة الصوت مقابل زمن التوليد. أقل من 1× يعني أبطأ من الزمن الحقيقي. */
+                long synthMs = System.currentTimeMillis() - t0;
+                lastInfo = "مصري (tiny-voca): " + SpeedFactor.line(pcm.length, e.getSampleRate(), synthMs);
                 play(pcm, e.getSampleRate(), token);
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());

@@ -45,6 +45,7 @@ jobs:
           qa/kemetone-download/run.sh
           # الصوت المصري كان بيشتغل شوية ويقف: الانتظار ده هو اللي بيمنع قطع آخر الكلام
           qa/playback-drain/run.sh
+          qa/speed-factor/run.sh
       - name: Egyptian voice phonemiser, built from the pinned fork and asked the exact IPA
         # المسار القديم بياخد espeak من sherpa، والـsherpa مفيهوش صوت arz، فبيرد بالفصحى. الخطوة دي بتبني
         # الـfork المثبّت وتتأكد إن الشيم بيرد بـarz وبالـIPA الصح حرف بحرف.
