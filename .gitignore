@@ -28,3 +28,6 @@ app/src/main/assets/www/
 app/src/main/jniLibs/
 app/src/main/assets/*.onnx
 test-shots/
+
+# Built in CI from the pinned fork, not committed (16.7 MB)
+app/src/main/assets/arz-esp.zip
