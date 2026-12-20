@@ -1220,13 +1220,19 @@ function brainB(){try{return window.NovaBrain||null}catch(e){return null}}
 function brainTierRow(t,sel){
   var on=t.tier===sel;
   /* The weights are mmapped from the file, so free RAM decides speed, not whether it runs. */
-  var chip=t.diskFits?(t.ramFits?'<span class="bdg ok">ينفع</span>':'<span class="bdg ok">ينفع · هيبقى بطيء</span>'):'<span class="bdg wr">مساحة مش كفاية</span>';
+  /* Three cases, not two. A tier a little above free RAM pages from the file and answers slower; a
+     tier above the phone's whole RAM does not run here at all, and saying "slower" about it is a
+     promise the phone cannot keep. */
+  var v=t.ramVerdict||(t.ramFits?'fits':'short');
+  var chip=t.diskFits?(v==='fits'?'<span class="bdg ok">ينفع</span>':(v==='never'?'<span class="bdg wr">مش هيتشغّل على الجهاز ده</span>':'<span class="bdg wr">مش هيتشغّل دلوقتي</span>')):'<span class="bdg wr">مساحة مش كفاية</span>';
   var disk=t.diskFits?'<span class="bdg ok">مساحة كفاية</span>':'<span class="bdg wr">مساحة مش كفاية</span>';
   /* متزّل ولا لأ: الحالة اللي الموبايل بيقولها، مش تخمين من الحجم. */
   if(window.NovaTiers){try{disk+='<span class="bdg '+(t.installed?'ok':'wr')+'">'+NovaTiers.badge(t)+'</span>';}catch(e){}}
   var fit='';
-  if(!t.ramFits&&t.diskFits){
-    fit=' · الموديل أكبر من الرام الفاضية، فهيشتغل من الملف على المساحة ويرد أبطأ';
+  if(t.diskFits&&v==='never'){
+    fit=' · محتاج '+t.ramLabel+' رام ورام الموبايل كله أقل من كده، فمش هيتشغّل هنا — اللي هيشتغل: الأصغر';
+  }else if(t.diskFits&&v==='short'){
+    fit=' · محتاج '+t.ramLabel+' رام فاضية، فمش هيتشغّل دلوقتي — اللي هيشتغل دلوقتي: الأصغر. لو فضّيت رام كفاية ممكن يشتغل';
   }
   return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
@@ -1255,8 +1261,10 @@ function brainRefresh(){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
     var nt='فاضل عندك دلوقتي '+(j.availRamMb||0)+' ميجا رام (رام الموبايل كلها، مش حصة التطبيق) و'+(j.freeDiskMb||0)+' ميجا مساحة. التلقائي بياخد أقوى حجم يمسك على المساحة، ولو أكبر من الرام هيشتغل أبطأ.';
-    if(j.slow){
-      nt+='\nالحجم المختار أكبر من الرام الفاضية ('+(j.needRamLabel||'')+' مطلوبة). هيشتغل، بس بيقرأ من المساحة ويرد أبطأ. لو عايزه أسرع اختار حجم أصغر.';
+    if(j.ramVerdict==='never'){
+      nt+='\nالحجم المختار ('+(j.needRamLabel||'')+' رام) أكبر من رام الموبايل كله، فمش هيتشغّل على الجهاز ده. الاختيار بيتحفظ وبيفضل ظاهر، واللي هيرد فعلاً هو الأصغر.';
+    }else if(j.ramVerdict==='short'){
+      nt+='\nالحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية، ومفيش كده دلوقتي، فمش هيتشغّل دلوقتي واللي هيرد هو الأصغر. لو قفلت تطبيقات وفضّيت رام كفاية ممكن يشتغل.';
     }
     note.style.whiteSpace='pre-line';
     note.textContent=nt;

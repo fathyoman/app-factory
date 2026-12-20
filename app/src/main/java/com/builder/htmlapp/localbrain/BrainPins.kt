@@ -140,6 +140,38 @@ object BrainPins {
     /** Strongest first, so the first fit is the best the phone can carry. */
     val ALL: List<GgufPin> = listOf(POWER, MEDIUM, SMALL)
 
+    /**
+     * The download target is the owner's choice, even while a smaller installed tier answers.
+     *
+     * [pick] answers "what runs", and with the chosen file missing that is the installed fallback.
+     * Using it as the download target meant choosing the 4B and downloading the 0.6B again, so the
+     * choice could never be installed. Nothing chosen means the automatic pick stands.
+     */
+    fun downloadTarget(override: String?, automatic: GgufPin): GgufPin = byTier(override) ?: automatic
+
+    /** Fits the free RAM it needs right now. */
+    const val RAM_FITS = "fits"
+
+    /** Above the free RAM right now: not this session unless memory is freed first. */
+    const val RAM_SHORT = "short"
+
+    /** Above the phone's whole RAM: it cannot run on this phone at all, whatever is freed. */
+    const val RAM_NEVER = "never"
+
+    /**
+     * What to tell the owner about a tier on this phone, in three cases that are not one case.
+     *
+     * The old line said a tier above free RAM "runs from the file and answers slower", which is true
+     * for a small gap and false for a 4B against a 2 GB phone: mmapping does not conjure 6 GB. So the
+     * tiers are separated by the number itself, and the screen can say "not on this phone" instead of
+     * promising a slower answer that never comes.
+     */
+    fun ramVerdict(pin: GgufPin, freeRamBytes: Long, totalRamBytes: Long): String = when {
+        freeRamBytes >= pin.needFreeRamBytes -> RAM_FITS
+        totalRamBytes > 0L && pin.needFreeRamBytes >= totalRamBytes -> RAM_NEVER
+        else -> RAM_SHORT
+    }
+
     fun byTier(tier: String?): GgufPin? {
         val t = tier?.trim()?.lowercase().orEmpty()
         if (t.isEmpty()) return null

@@ -145,4 +145,44 @@ class BrainPinsPickTest {
         assertTrue(fourB.needFreeRamBytes > oneSeven.needFreeRamBytes)
         assertTrue(oneSeven.needFreeRamBytes > small.needFreeRamBytes)
     }
+
+    /* ---------- the owner's choice, which is not the same question as "what runs" ---------- */
+
+    /** A chosen 1.7B stays chosen while the installed 0.6B keeps answering. */
+    @Test
+    fun a_chosen_medium_tier_stays_the_choice() {
+        assertEquals("1.7b", BrainPins.byTier("1.7b")?.tier)
+        val running = BrainPins.pick("1.7b", tightRam, plentyDisk, installed("0.6b"))
+        assertEquals("0.6b", running.pin.tier)
+        assertEquals("1.7b", running.wanted?.tier)
+        assertEquals("1.7b", BrainPins.downloadTarget("1.7b", running.pin).tier)
+    }
+
+    /** And a chosen 4B is not replaced by the running 0.6B when the download starts. */
+    @Test
+    fun a_chosen_power_tier_stays_the_download_target() {
+        val running = BrainPins.pick("4b", tightRam, plentyDisk, installed("0.6b"))
+        assertEquals("0.6b", running.pin.tier)
+        assertEquals("4b", BrainPins.downloadTarget("4b", running.pin).tier)
+        /* nothing chosen means the automatic pick stands */
+        assertEquals("0.6b", BrainPins.downloadTarget(null, running.pin).tier)
+        assertEquals("0.6b", BrainPins.downloadTarget("", running.pin).tier)
+        /* an unknown tier is not a pin and must not become a download target */
+        assertEquals("0.6b", BrainPins.downloadTarget("7b", running.pin).tier)
+    }
+
+    /** The three RAM verdicts, which the screen now says in words instead of one "slower" for all. */
+    @Test
+    fun the_ram_verdict_separates_slower_from_never() {
+        val twoGb = 2_000_000_000L
+        val fourGbPhone = 4_000_000_000L
+        assertEquals(BrainPins.RAM_FITS, BrainPins.ramVerdict(small, twoGb, fourGbPhone))
+        assertEquals(BrainPins.RAM_SHORT, BrainPins.ramVerdict(oneSeven, twoGb, fourGbPhone))
+        /* 6 GB asked of a 4 GB phone: not slower, not this phone at all */
+        assertEquals(BrainPins.RAM_NEVER, BrainPins.ramVerdict(fourB, twoGb, fourGbPhone))
+        /* the same 4B on a phone that could hold it, with nothing free right now */
+        assertEquals(BrainPins.RAM_SHORT, BrainPins.ramVerdict(fourB, twoGb, 8_000_000_000L))
+        /* a reading of zero is unknown, not "never" */
+        assertEquals(BrainPins.RAM_SHORT, BrainPins.ramVerdict(fourB, twoGb, 0L))
+    }
 }

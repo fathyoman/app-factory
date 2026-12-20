@@ -257,7 +257,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             val file = GgufBrain.modelFile(app, pin)
             out.put("model", Build.MODEL ?: "")
             out.put("sdk", Build.VERSION.SDK_INT)
-            out.put("totalMemMb", AndroidProbes.totalRamBytes(app) / (1024 * 1024))
+            val totalRam = AndroidProbes.totalRamBytes(app)
+            out.put("totalMemMb", totalRam / (1024 * 1024))
             val freeRam = AndroidProbes.availRamBytes(app)
             val freeDisk = AndroidProbes.freeBytes(GgufBrain.modelFile(app, pin).parentFile ?: app.filesDir)
             out.put("tier", pin.tier)
@@ -282,6 +283,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("ramFits", BrainPins.ramFits(pin, freeRam))
             out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
             out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
+            out.put("ramVerdict", BrainPins.ramVerdict(pin, freeRam, totalRam))
             val tiers = org.json.JSONArray()
             for (t in BrainPins.ALL) {
                 tiers.put(
@@ -296,6 +298,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         .put("ramFits", BrainPins.ramFits(t, freeRam))
                         .put("diskFits", BrainPins.diskFits(t, freeDisk))
                         .put("slow", BrainPins.slowOnThisPhone(t, freeRam, freeDisk))
+                        .put("ramVerdict", BrainPins.ramVerdict(t, freeRam, totalRam))
                         .put("installed", GgufBrain.isInstalled(app, t))
                 )
             }
@@ -471,10 +474,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         /* Its own thread, not the job queue: this is the one action that changes which model runs, and
            it must not be able to wait behind a generation. It queued behind a stuck job once, and the
            owner's choice then never reached the engine for the life of the process. */
-        Thread({
-            GgufBrain.unload()
-            GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
-        }, "nova-brain-tier").apply { isDaemon = true }.start()
+        val selected = if (tier == "auto") null else tier.trim().lowercase()
+        if (selected != null && BrainPins.byTier(selected) == null) return
+        /* The choice is saved BEFORE the slower unload starts. The page refreshes the row 250 ms
+           after the tap and reads the saved tier back; saving after the unload let the old tier win
+           that read, and the switch snapped back to it as if the tap had not happened. */
+        GgufBrain.setTierOverride(app, selected)
+        Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
