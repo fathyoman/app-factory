@@ -4755,6 +4755,22 @@ function speakReply(text){
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
   speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
+  /* الصوت المصري الجديد (tiny-voca): محرك جوّه التطبيق، بيسأل عن حاله قبل ما يتكلم ومابيسقطش على
+     لهجة تانية في صمت. لو مش جاهز (مش منزّل أو الداتا مش متفككة) بيسيب الدور للي بعده. */
+  if(window.NativeArz){
+    try{
+      var az=arzSt();
+      if(az.ready){
+        window.__eng='مصري (tiny-voca)';
+        engHold();
+        clearTimeout(speakWatch);
+        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},30000+String(text||'').length*150);
+        NativeArz.speak(String(text||''),'');
+        try{DG.add('tts','arz '+String(text||'').length+' حرف');}catch(e){}
+        return;
+      }
+    }catch(e){addStep('الصوت المصري (tiny-voca) فشل: '+((e&&e.message)||e));}
+  }
   /* الصوت المصري (KemeTone): محرك تاني بيتحمّل عند الطلب، واللي بعده (الأردني) بيفضل fallback. */
   if(window.NativeKemetone&&kemetoneOn()){
     try{
@@ -4786,6 +4802,15 @@ function speakReply(text){
   if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}
 }
 renderNatural();
+/* حالة الصوت الجديد: من الجسر نفسه، ومفيش جسر معناها مش موجود — مش «جاهز». */
+function arzSt(){try{if(window.NativeArz){return JSON.parse(NativeArz.status());}}catch(e){}return {shim:false,data:false,have:false,ready:false,unpacking:false,install:'',why:'',err:''};}
+window.arzSt=arzSt;
+/* نهاية صوت tiny-voca: الجسر بينادي هنا بعد آخر عيّنة، فبنفك القفل ونرجع نسمع. */
+window.__onArzDone=function(){
+  try{clearTimeout(speakWatch);}catch(e){}
+  try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}
+  if(liveOn&&liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}
+};
 /* نهاية صوت KemeTone: الطبقة الأصلية بتنادي هنا بعد آخر عيّنة، فبنفك القفل ونرجع نسمع. */
 window.__onKemetoneDone=function(){
   try{clearTimeout(speakWatch);}catch(e){}
