@@ -44,12 +44,17 @@ public final class WakeMic implements WakeSession.Engine {
     /** Stops the current capture at the next read, so stop() does not wait out the cap. */
     public void stopCapture() { stopWanted = true; }
 
+    /** True once the owner asked to stop; a new capture must not clear it by itself. */
+    public boolean stopped() { return stopWanted; }
+
     /**
      * Records one utterance. Returns null when nothing was said before the wait ran out, so the
      * session can say "silence" instead of handing the recogniser an empty buffer.
      */
     @Override public byte[] recordUtterance() {
-        stopWanted = false;
+        /* No reset here: this used to clear the stop flag, so a capture started after stop() ran a
+           whole utterance with the microphone open after the switch was turned off. */
+        if (stopWanted) { return null; }
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         int size = Math.max(min, CHUNK_BYTES * 4);
         AudioRecord rec;

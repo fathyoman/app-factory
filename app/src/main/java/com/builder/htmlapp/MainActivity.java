@@ -3472,7 +3472,32 @@ public class MainActivity extends Activity {
             try { com.builder.htmlapp.sufi.SufiStore.closeIdle(); } catch (Throwable ignored) {}
         }
     }
+    /**
+     * The wake word lives in a bridge only the release build compiles in, so the Activity cannot call
+     * it directly. WakeHost is the app-side owner that always exists: the bridge registers itself
+     * there, and these two hooks stop it. Without this the listening loop outlived the screen and kept
+     * opening the microphone with a dead Activity behind it.
+     */
+    @Override protected void onPause() {
+        try { com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.onBackground("pause"); } catch (Throwable ignored) {}
+        /* The page is told as well: the switch has to show what actually happened, and the wake word
+           has to come back on its own when the app returns, because the loop was stopped here. */
+        try {
+            if (w != null) { w.evaluateJavascript("window.__onAppBackground&&window.__onAppBackground()", null); }
+        } catch (Throwable ignored) {}
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        try { com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.onForeground(); } catch (Throwable ignored) {}
+        try {
+            if (w != null) { w.evaluateJavascript("window.__onAppForeground&&window.__onAppForeground()", null); }
+        } catch (Throwable ignored) {}
+    }
+
     @Override protected void onDestroy() {
+        try { com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.onBackground("destroy"); } catch (Throwable ignored) {}
         glRun = false;
         try { if (speech != null) { speech.shutdown(); } } catch (Throwable ignored) {}
         if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }

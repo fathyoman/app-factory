@@ -7345,6 +7345,21 @@ async function wakeTog(){
   }catch(e){alert('كلمة التنبيه فشلت: '+((e&&e.message)||e));}
 }
 window.wakeTog=wakeTog;
+/* The Activity stops the listening loop when the app goes to the background (it has to: nothing else
+   would), so the page puts it back when the app returns, and says so in the row meanwhile. */
+window.__onAppBackground=function(){
+  try{ if(window.NativeWake){NativeWake.stop();} }catch(e){}
+  wakeRender();
+};
+window.__onAppForeground=function(){
+  try{
+    if(localStorage.getItem('aiWake')==='1'&&window.NativeWake){
+      var st=wakeSt();
+      if(!st.on){NativeWake.start();}
+    }
+  }catch(e){}
+  wakeRender();
+};
 /* نداء: الأمر بيتحط في الخانة ويتبعت زي المكتوب بالظبط، عشان اللي بيحصل يبقى اللي المستخدم شافه. */
 window.__onWake=function(cmd){
   try{

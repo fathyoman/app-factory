@@ -17,7 +17,7 @@ import com.builder.htmlapp.engine.wake.WakeSession;
  * <p>The recogniser is injected: without one the switch still turns on and status() says why it
  * cannot hear, instead of pretending to listen.
  */
-public final class NativeWake {
+public final class NativeWake implements com.builder.htmlapp.engine.wake.WakeHost.Listener {
 
     private static final int PAUSE_MS = 200;
 
@@ -52,6 +52,13 @@ public final class NativeWake {
     /** Turns the wake word on: one thread, and it is not started twice. */
     @android.webkit.JavascriptInterface public void start() {
         if (wanted) { return; }
+        /* The app owns the lifetime: registered here, stopped from the Activity when it pauses or
+           goes away, so a closed app cannot keep opening the microphone. */
+        if (!com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.inFront()) {
+            lastError = "التطبيق في الخلفية، فالنداء مش هيتسمع";
+            return;
+        }
+        com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.register(this);
         if (transcriber == null) {
             lastError = "المحدّد السمعي مش موجود في النسخة دي، فالنداء مش هيتسمع";
             return;
@@ -61,7 +68,7 @@ public final class NativeWake {
         mic = m;
         Thread t = new Thread(new Runnable() {
             public void run() {
-                while (wanted) {
+                while (wanted && com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.inFront()) {
                     try {
                         WakeSession.Cycle c = WakeSession.INSTANCE.tick(m, System.currentTimeMillis());
                         lastCycle = c.getNote();
@@ -77,7 +84,13 @@ public final class NativeWake {
         t.start();
     }
 
+    /** From WakeHost: the app paused, went to the background, or is being destroyed. */
+    @Override public void stopFromHost(String reason) {
+        stop();
+    }
+
     @android.webkit.JavascriptInterface public void stop() {
+        com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.unregister(this);
         wanted = false;
         WakeMic m = mic;
         if (m != null) { m.stopCapture(); }
@@ -89,6 +102,10 @@ public final class NativeWake {
 
     private void onWake(final String command) {
         if (web == null) { return; }
+        /* A wake that arrives while the Activity is finishing is dropped, not posted to a WebView
+           that is already gone. */
+        boolean alive = !act.isFinishing() && !act.isDestroyed();
+        if (!com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.mayDeliver(alive)) { return; }
         final String cmd = command == null ? "" : command;
         act.runOnUiThread(new Runnable() { public void run() {
             try {
