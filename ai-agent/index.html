@@ -4724,7 +4724,22 @@ async function chatGemini(sys,msgs,key){
   finally{sqFinish();}
 }
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
+/* موديل زحمة بيتقفل دقايق، مش نص ساعة: 429 واحدة كانت بتشيل أقوى موديل من الخدمة لنص ساعة كاملة،
+   فالطلبات بعدها تروح لموديلات أضعف وتاخد وقت أطول. وأول ما ينجح، العلامة بتتشال. */
+var NV_BAD_TTL_MS=180000;
 function gbadMark(m){GBAD[m]=Date.now();try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}
+function gbadClear(m){if(GBAD[m]){delete GBAD[m];try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}}
+/* ميزانيتين معلنتين للطلب: واحدة للطلب كله (ساعة الحائط من أوله لآخره)، وواحدة للوقت اللي بيضيع
+   مستنيين موديل. قبل كده كان فيه قطع عند 8 ثواني جوه الدور: الطلب كان بيفشل وفيه موديلات ما اتجربتش،
+   ورسالة «جوجل زحمة» كانت تظهر لطلب كان هينجح. القطع بقى عند حدود الميزانية بس. */
+var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوات */
+var NV_MODEL_WAIT_MS=20000;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
+var __nvB={t0:0,wait:0};
+function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
+function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
+function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
+function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
+function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
 async function chatGeminiInner(sys,msgs,key){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
@@ -4739,37 +4754,43 @@ async function chatGeminiInner(sys,msgs,key){
     if(gi>=0){gmIdx=gi;}
     else if(liveOn||(window.__nvQuick&&getMode()==='auto')){var li=GMODELS.findIndex(function(n){return /lite/.test(n)&&!/latest/.test(n);});if(li>=0){gmIdx=li;}}})();
   (function(){var k=modeIdx();if(k>=0){gmIdx=k;}})();
-  (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<1800000;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
+  (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<NV_BAD_TTL_MS;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='';
   try{
+  nvBudgetInit();
   for(var round=0;round<5;round++){
-    var r=null,tx='',sres=null;var __t0=Date.now();
+    var r=null,tx='',sres=null;
     for(var mi=0;mi<GMODELS.length;mi++){
-      if(mi>0&&Date.now()-__t0>8000){return {ok:false,err:'جوجل زحمة دلوقتي. جرب تاني بعد شوية.'};}
+      /* الميزانية هي اللي بتوقف المحاولات، مش ساعة من أول الدور. لو خلصت، بنخرج من الحلقة وبنقول
+         الحقيقة بعدين، بدل ما نرمي فشل وفيه موديلات ما اتجربتش. */
+      if(!nvBudgetCanTry(mi)){break;}
       try{
-        var ac9=new AbortController();window.__nvTmo=setTimeout(function(){ac9.abort();},liveOn?6000:Math.min((window.__nvQuick?4000:(mi<2?4500:9000)),Math.max(1500,8000-(Date.now()-__t0))));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
+        var ac9=new AbortController();var __a0=Date.now();
+        var __cap=liveOn?6000:(window.__nvQuick?4000:(mi<2?4500:9000));
+        window.__nvTmo=setTimeout(function(){ac9.abort();},Math.max(1200,Math.min(__cap,nvBudgetLeftModel())));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:TOOLS),generationConfig:nvGC(GMODELS[gmIdx])})
         ,signal:ac9.signal});
       }catch(fe){clearTimeout(window.__nvTmo);
         if(spokeThisReply){return {ok:true,reply:reply,incomplete:true,failed:true,reason:'provider'};}
         dbgHttp=0;
-        if(fe&&fe.name==='AbortError'&&mi<GMODELS.length-1){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();addStep(__old+' اتأخر، بجرب '+GMODELS[gmIdx]);continue;}
+        if(fe&&fe.name==='AbortError'&&mi<GMODELS.length-1){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();nvBudgetSpend(Date.now()-__a0);window.__nvRot=(window.__nvRot||0)+1;try{nvLog('rot',__old+' timeout -> '+GMODELS[gmIdx]);}catch(e){}continue;}
         return {ok:false,err:'network '+(fe&&fe.name==='AbortError'?'انتهت المهلة':fe.message)};
       }
       try{dbgHttp=r.status;}catch(e){dbgHttp=0;}
       if(!r.ok||liveOn){clearTimeout(window.__nvTmo);}
       if(r.ok){
         {try{sres=await (liveOn?readSSE(r):readSSE2(r));}catch(se){clearTimeout(window.__nvTmo);var __old=GMODELS[gmIdx];gbadMark(__old);nvLog('warn','stream '+__old+' '+((se&&se.name)||''));if(mi<GMODELS.length-1){gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();addStep(__old+(se&&se.name==='AbortError'?' اتأخر':' مش راضي يرد')+'، بجرب '+GMODELS[gmIdx]);continue;}return {ok:false,err:'stream '+((se&&se.message)||se)};}}
-        dbgAnswered=GMODELS[gmIdx];dbg();
+        dbgAnswered=GMODELS[gmIdx];gbadClear(GMODELS[gmIdx]);dbg();
         clearTimeout(window.__nvTmo);try{localStorage.setItem(liveOn?'aiGoodLive':'aiGoodChat',GMODELS[gmIdx]);localStorage.setItem((liveOn?'aiGoodLive':'aiGoodChat')+'Ts',String(Date.now()));}catch(e){}break;}
       tx=await r.text();
       if(r.status===400&&/thinking/i.test(tx)&&!window.__noThink){window.__noThink=true;nvLog('warn','thinking config rejected by '+GMODELS[gmIdx]);mi--;continue;}
       if(spokeThisReply){return {ok:true,reply:reply,incomplete:true,failed:true,reason:'provider'};}
-      if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();if(mi<GMODELS.length-1){addStep(__old+' '+(r.status===503?'زحمة':(r.status===429?'وصل حده':'مش راضي يرد'))+'، بجرب '+GMODELS[gmIdx]);continue;}}
+      if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();nvBudgetSpend(Date.now()-__a0);window.__nvRot=(window.__nvRot||0)+1;try{nvLog('rot',__old+' '+r.status+' -> '+GMODELS[gmIdx]);}catch(e){}if(mi<GMODELS.length-1){continue;}}
       break;
     }
+    if(!r){return {ok:false,err:'خلص وقت المحاولة ('+Math.round(NV_MODEL_WAIT_MS/1000)+' ث على الموديلات) وفيه موديلات ما اتجربتش. جرب تاني بعد شوية.'};}
     if(!r.ok){return {ok:false,err:'Gemini '+gerr(r.status,tx)};}
     var parts;
     if(sres){parts=sres.parts;}else{var j=await r.json();parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];}
@@ -6240,6 +6261,11 @@ async function send(source){
     clearInterval(tint);thinking.classList.remove('think');
     /* الرد الفاضي بعد فشل مزوّد بيتقال صريح، مش بيتغطى بجملة «خلصت». */
     if(!reply&&window.__nvLastFailed){try{addStep('الموديل ما رجّعش رد: '+String(window.__nvLastFailed).slice(0,180));}catch(e){}}
+    /* سطر واحد بس، وفي الآخر، ولو الطلب طال: التبديلات نفسها في سجل التشخيص. */
+    try{
+      var __rot=window.__nvRot||0;window.__nvRot=0;
+      if(__rot>0&&Date.now()-t0>15000){addStep('بدّلت '+__rot+' موديل قبل ما أرد ('+Math.round((Date.now()-t0)/1000)+' ث).');}
+    }catch(e){}
     thinking.textContent=reply||doneLine('');
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     /* لو الرد قال إنه عمل حاجة وما اشتغلتش أداة في الدور ده، ده ادّعاء فاضي — بيتسجل. */
