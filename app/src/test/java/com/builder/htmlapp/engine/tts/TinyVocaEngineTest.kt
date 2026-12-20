@@ -41,7 +41,9 @@ class TinyVocaEngineTest {
         })
         e.synthesize("أهلا يا فتحي", "arzcs_female")
         assertEquals(1L, voice)
-        assertEquals(TinyVocaEngine.SPEED, speed, 0.0001f)
+        /* Speed is a setting now (default 0.9, slower than the model's own 1.0); the engine's default
+           is what a fresh engine must hand the graph. */
+        assertEquals(TinyVocaEngine.DEFAULT_SPEED, speed, 0.0001f)
         assertEquals(4, tokens)
 
         e.synthesize("أهلا يا فتحي", "arzcs_male")
