@@ -4482,7 +4482,21 @@ function buildOrder(){
   var order=[];
   if(usable(sel)){order.push(sel);}
   PROVIDER_ORDER.forEach(function(p){if(order.indexOf(p)<0&&usable(p)){order.push(p);}});
+  /* مزود عام من غير مفتاح: مايدخلش الترتيب غير بعد موافقة صريحة. من غير السطر ده، أول تشغيل من
+     غير مفتاح كان بيبعت كلام فتحي لخدمة عامة من غير ما يعرف، والفارق كله سطر صغير في الشات. */
+  if(localStorage.getItem('novaPublicConsent')!=='1'){
+    order=order.filter(function(p){return p!=='pollinations';});
+  }
   return order;
+}
+/* أول تشغيل من غير أي مفتاح: سؤال واحد واضح قبل أي رسالة. مش بيمسك حاجة: لو رفض، مفيش إرسال. */
+async function nvKeyOnboard(){
+  var open=await confirmCard('لسه مفيش مفتاح','عشان Nova ترد عليك، محتاج مفتاح مزود من ⚙️. أو تقدر تستخدم المزود المجاني (Pollinations) من غير مفتاح، بس كلامك بيتبعت لخدمة عامة على النت، وردوده بطيئة (حوالي 45 ثانية).','افتح الإعدادات وأحط مفتاح');
+  if(open){try{openSettings();}catch(e){}return false;}
+  var ok=await confirmCard('المزود المجاني','هيتبعت كلامك لـ Pollinations، خدمة عامة مجانية على النت. توافق؟','أوافق على المجاني');
+  if(!ok){addMsg('bot','تمام، مش هبعت حاجة. لما تحب، حط مفتاح من ⚙️.');return false;}
+  try{localStorage.setItem('novaPublicConsent','1');}catch(e){}
+  return true;
 }
 function oaiSchema(o,slim,top){
   if(Array.isArray(o)){return o.map(function(x){return oaiSchema(x,slim,false);});}
@@ -5858,6 +5872,12 @@ async function send(source){
   var identityTurn=typedPersonality(source,voiceOn,liveOn,rawTyped);
   var selfId=identityTurn&&!pendingAttach?NovaPersonality.identityReply(identityTurn,rawTyped):null;
   var order=selfId?[]:buildOrder();
+  if(!order.length&&!selfId&&!OFF.on){
+    /* Nothing usable: ask once, in plain words, before anything is typed into the chat. */
+    var goOn=await nvKeyOnboard();
+    if(!goOn){return;}
+    order=buildOrder();
+  }
   if(!order.length&&!selfId){
     /* No provider usable. Online, that sends him to settings. Offline it is the normal case. */
     if(!OFF.on){openSettings();addMsg('bot','الصق مفتاح أي مزود من ⚙️ واضغط حفظ، أو اختار Pollinations (بدون مفتاح).');return;}
