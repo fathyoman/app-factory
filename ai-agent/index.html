@@ -2459,7 +2459,7 @@ var TOOLS=[{function_declarations:[
  {name:'now',description:'Get the current date, weekday and time in Cairo',parameters:{type:'OBJECT',properties:{}}},
  {name:'device_info',description:'Get phone model and Android version',parameters:{type:'OBJECT',properties:{}}},
  {name:'search_web',description:'Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, recent or real-world information, or when a multi-step task needs sources.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query, in the language most likely to have good results'}},required:['query']}},
- {name:'backup_data',description:'Save a backup of all chats and memory to a file in Downloads, named nova-backup-<date>.json, and say the name and how many messages it holds. Use it when he asks for a backup.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'backup_data',description:'Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (provider keys and the GitHub token are NOT included). It reads the file back after writing and says the size it verified. Use it when he asks for a backup.',parameters:{type:'OBJECT',properties:{}}},
  {name:'restore_data',description:'Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then replaces the chats; if he says no, nothing changes. Use it only when he asks to restore.',parameters:{type:'OBJECT',properties:{}}},
  {name:'adhan',description:'Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in the app, not a choice). action: "times" for today and the next prayer, "on" or "off" to switch the alarm, "status" to see it. Give city to use another place (مثل «أسوان»); without it the phone location or the saved coordinates are used. Never guess a prayer time: if the result starts with «مفيش مواقيت» say you could not get it.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'times, on, off or status'},city:{type:'STRING',description:'City name, optional'}}}},
  {name:'read_file',description:'Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path it reads that path directly, which only works when the app has All-files access (the result says so when it does not). Returns up to 12000 characters and says when it cut. Only text files: a binary file is refused by name.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'Full path like /storage/emulated/0/Download/notes.txt, or leave it out to let him pick'}}}},
@@ -2544,7 +2544,7 @@ var CAP_GROUPS=[
  {t:'الشغل والتنظيم',tools:['project_new','project_task','project_status','project_log','time_log','time_report','weekly_report'],u:'مشاريع ومهامها وسجلها، وتسجيل وقت وتقرير أسبوعي'},
  {t:'المراجعة والحفظ',tools:['card_add','card_next'],u:'بطاقات مراجعة بسؤال وجواب وجدولة تكرار'},
  {t:'الورد والروحانيات',tools:['tasbeeh','wird_log','hifz_log','muhasaba','adhan'],u:'عداد تسبيح، تسجيل ورد وحفظ قرآن ومحاسبة يوم، ومواقيت الصلاة وتشغيل الأذان',n:'المواقيت من الهيئة المصرية (method 5) وبتاخد نت؛ والطريقة نفسها ثابتة في التطبيق مش اختيار'},
- {t:'النسخ الاحتياطي',tools:['backup_data','restore_data'],u:'تعمل نسخة احتياطية لكل المحادثات في التنزيلات، وترجّع نسخة بيسأل قبلها ويحفظ نسخة أمان',n:'الاسترجاع بيمسح اللي موجود، فبيسأل الأول وبعدين بينفّذ'} ,
+ {t:'النسخ الاحتياطي',tools:['backup_data','restore_data'],u:'تعمل نسخة احتياطية في التنزيلات: المحادثات والملاحظات والمهام والروتين والمهارات والإعدادات (من غير المفاتيح)، وتقراها بعد الحفظ وتقول الحجم اللي اتأكدت منه، وترجّع نسخة بيسأل قبلها ويحفظ نسخة أمان الأول.',n:'الاسترجاع بيمسح اللي موجود، فبيسأل الأول وبعدين بينفّذ'} ,
 {t:'الصحة والأصول والمختبر',tools:['health_log','asset_add','asset_list','lab_log'],u:'سجل صحي من غير تشخيص، أصول وضمانات وصيانة، دفتر مختبر'},
  {t:'الحساب والتفكير',tools:['calc','stats_summary','monte_carlo','decision_matrix','compare_text'],u:'حساب دقيق، إحصاء، تقدير احتمالات، مصفوفة قرار، مقارنة نصين'},
  {t:'الأمان',tools:['redact_text','secret_scan','link_check'],u:'تمويه بيانات حساسة، فحص أسرار مسربة، فحص لينك مشبوه'},
@@ -2584,6 +2584,14 @@ var NOVA_NOTES={
   {t:'الصوت السحابي بقى Sulafat بنبرة ناعمة',try:'وانت على النت اسأله سؤال، واسمع الرد: نفس النبرة في الرد والفويس نوت والمكالمة.'},
   {t:'نبرة الصوت المصري بقت إعدادات',try:'الإعدادات ← الصوت ← نبرة الصوت المصري: غيّر السرعة لـ0.85 واسمع الفرق في الطول.'},
   {t:'زر إثبات الصوت من التليفون',try:'نفس الشاشة ← «سجّل إثبات الصوت»: بيحفظ WAV ويعرض الأرقام المقاسة.'}
+ ],
+ 1290:[
+  {t:'النداء بيقف لما تسيب التطبيق',try:'شغّل النداء، واطلع من التطبيق دقيقة، وارجع: لازم يرجع لوحده من غير ما تفتحه.'},
+  {t:'/model download بينزّل الموديل اللي اخترته',try:'اختار 4B من الإعدادات، وبعدها اكتب /model download: لازم يقول اسم الموديل اللي بينزّله.'},
+  {t:'ضغطتين على التنزيل مايعملوش نسختين',try:'دوس نزّل مرتين بسرعة: الضغطة التانية بتترفض برسالة.'},
+  {t:'الكلام الجديد بيوقف القديم',try:'خليه يتكلم، وقبل ما يخلص دوس يتكلم تاني: الصوت القديم بيقف فورًا.'},
+  {t:'إيقاف النداء مايفتحش المايك تاني',try:'شغّل النداء واقفله، واستنى دقيقة: المايك مايتفتحش من نفسه.'},
+  {t:'فحص إن الجسور مسجّلة في النسخة',try:'ده فحص وقت البناء: لو جسر اختفى، البناء بيفشل قبل ما توصلك النسخة.'}
  ]
 };
 function novaVersionCode(){
@@ -2782,15 +2790,38 @@ async function nvAdhan(action,city){
    النسخة الاحتياطية كانت في الإعدادات بس. دلوقتي ليها أداتين في الشات، والاسترجاع بيسأل الأول
    ويحفظ نسخة أمان من اللي موجود قبل ما يمسح أي حاجة — لأن استرجاع بيمسح من غير سؤال أسوأ من
    مفيش استرجاع. لو نسخة الأمان فشلت، بنرفض نكمل. */
+/* الإعدادات اللي بتتحفظ: تفضيلات بس. مفاتيح المزودين وتوكن GitHub مش جواها، لأن الملف بيروح
+   التنزيلات مكشوف. القايمة دي بالاسم، مش كل الـlocalStorage، عشان أي مفتاح يتضاف بعد كده ما يتسربش. */
+var BACKUP_PREFS=['aiProvider','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceSrc','aiGeminiVoice',
+  'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiTtsModel','aiAdhkar','aiPray','aiTasbeeh',
+  'aiOutside','aiSkills','aiLibSkills','aiKtSlow','aiGModels2','nvAvOn','nvAvModel','nvAvLight',
+  'nvOrbMini','novaCloudMemoryConsent'];
+function nvBackupLs(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return [];}}
+function nvBackupPayload(all){
+  var prefs={};
+  BACKUP_PREFS.forEach(function(k){var v=null;try{v=localStorage.getItem(k);}catch(e){}if(v!==null&&v!==undefined){prefs[k]=v;}});
+  return {app:'mosaadi',version:4,at:Date.now(),chats:CHATS,summary:summary,sumCount:sumCount,messages:all,
+          notes:nvBackupLs('aiNotes'),tasks:nvBackupLs('aiTasks'),routines:nvBackupLs('aiRoutines'),
+          skills:nvBackupLs('aiCustomSkills'),packs:nvBackupLs('aiPacks'),prefs:prefs};
+}
 async function nvBackupData(){
   if(!window.Android||!Android.saveBackup){return 'مفيش نسخة احتياطية: الجسر مش موجود في النسخة دي من التطبيق.';}
   var all=[];
-  try{all=await DB.all();}catch(e){return 'مفيش نسخة احتياطية: قراءة المحادثات فشلت ('+String((e&&e.message)||e).slice(0,50)+').';}
-  var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
+  try{all=await DB.all();}catch(e){return 'مفيش نسخة احتياطية: قراءة المحادثات فشلت ('+String((e&&e.message)||e).slice(0,60)+').';}
+  var payload=nvBackupPayload(all);
+  var data=JSON.stringify(payload);
   var r={};
   try{r=JSON.parse(String(Android.saveBackup(btoa(unescape(encodeURIComponent(data))))||''));}catch(e){}
   if(!r||!r.ok){return 'مفيش نسخة احتياطية: '+((r&&r.why)||'الحفظ فشل من غير سبب واضح')+'.';}
-  return 'اتعملت نسخة احتياطية فيها '+all.length+' رسالة، اسمها '+String(r.name||'')+' في التنزيلات.';
+  /* الحجم اللي رجع هو اللي الملف بقى عليه فعلًا بعد ما اتقرا تاني، مش اللي طلبنا نكتبه. */
+  var wrote=Number(r.bytes||0);
+  if(!r.verified||wrote!==unescape(encodeURIComponent(data)).length){
+    return 'مفيش نسخة احتياطية مضمونة: الملف "'+String(r.name||'')+'" اتحفظ بس مش مطابق للحجم اللي كتبناه. جرّب تاني.';
+  }
+  return 'اتعملت نسخة احتياطية واتقرت بعد الحفظ وطابقت: '+all.length+' رسالة، '+payload.notes.length+
+    ' ملاحظة، '+payload.tasks.length+' مهمة، '+payload.routines.length+' روتين، '+payload.skills.length+
+    ' مهارة، '+Object.keys(payload.prefs).length+' إعداد. اسمها '+String(r.name||'')+' في التنزيلات ('+wrote+' بايت). '+
+    'مفاتيح المزودين وتوكن GitHub مش جواها.';
 }
 async function nvRestoreData(){
   if(!window.Android||!Android.restoreFile){return 'مفيش استرجاع: جسر الاسترجاع مش موجود في النسخة دي من التطبيق.';}

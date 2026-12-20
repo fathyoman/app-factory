@@ -3025,28 +3025,54 @@ public class MainActivity extends Activity {
             byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US);
             String name = "nova-backup-" + f.format(new java.util.Date()) + ".json";
+            Uri uri = null;
+            java.io.File legacy = null;
             if (Build.VERSION.SDK_INT >= 29) {
                 android.content.ContentValues v = new android.content.ContentValues();
                 v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
                 v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json");
                 v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri == null) { return "{\"ok\":false,\"why\":\"مقدرتش أفتح مكان الحفظ في التنزيلات\"}"; }
                 java.io.OutputStream os = getContentResolver().openOutputStream(uri);
                 if (os == null) { return "{\"ok\":false,\"why\":\"مقدرتش أكتب الملف\"}"; }
                 os.write(data);
                 os.close();
             } else {
-                java.io.File f2 = new java.io.File(
+                legacy = new java.io.File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
-                java.io.FileOutputStream os = new java.io.FileOutputStream(f2);
+                java.io.FileOutputStream os = new java.io.FileOutputStream(legacy);
                 os.write(data);
                 os.close();
+            }
+            /* Read it back. The write returning without an exception is not the file being there:
+               a full disk or a provider that truncates leaves a short file, and the page would then
+               say "the backup is done" over a backup that cannot be restored. */
+            long got = -1L;
+            try {
+                if (uri != null) {
+                    java.io.InputStream is = getContentResolver().openInputStream(uri);
+                    if (is != null) {
+                        got = 0L;
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = is.read(buf)) != -1) { got += n; }
+                        is.close();
+                    }
+                } else if (legacy != null) {
+                    got = legacy.length();
+                }
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"why\":\"الملف اتحفظ بس مقدرتش أقراه تاني للتأكد\"}";
+            }
+            if (got != data.length) {
+                return "{\"ok\":false,\"why\":\"الملف اتحفظ ناقص: " + got + " من " + data.length + " بايت\"}";
             }
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("ok", true);
             o.put("name", name);
-            o.put("bytes", data.length);
+            o.put("bytes", got);
+            o.put("verified", true);
             return o.toString();
         } catch (Throwable t) {
             return "{\"ok\":false,\"why\":\"الحفظ فشل: " + t.getClass().getSimpleName() + "\"}";

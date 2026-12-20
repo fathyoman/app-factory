@@ -37,9 +37,17 @@ function reset() {
   world.answer = true;
   world.bridge = 'ok';
   world.chatsSaved = 0;
+  if (globalThis.localStorage) { globalThis.localStorage._m.clear(); }
 }
 reset();
 
+/* The payload reads preferences out of localStorage now, so the world needs one. */
+globalThis.localStorage = {
+  _m: new Map(),
+  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+  setItem(k, v) { this._m.set(k, String(v)); },
+  removeItem(k) { this._m.delete(k); },
+};
 globalThis.window = globalThis;
 globalThis.CHATS = [{ id: 'c0', name: 'المحادثة الأولى', ts: 0 }];
 globalThis.CUR = 'c0';
@@ -62,8 +70,13 @@ globalThis.Android = {
   saveBackup(b64) {
     if (world.bridge === 'missing') { throw new Error('no bridge'); }
     if (world.bridge === 'fail') { return JSON.stringify({ ok: false, why: 'القرص مليان' }); }
-    world.written = Buffer.from(b64, 'base64').toString('utf8');
-    return JSON.stringify({ ok: true, name: 'nova-backup-2026-12-13-1800.json', bytes: world.written.length });
+    const raw = Buffer.from(b64, 'base64');
+    world.written = raw.toString('utf8');
+    world.writtenBytes = raw.length;
+    /* The bridge reads the file back and reports the size it found, so a fixture that models it has
+       to say the same: bytes is the size on disk after the read-back, not the size we asked for. */
+    if (world.bridge === 'short') { return JSON.stringify({ ok: true, name: 'nova-backup-short.json', bytes: raw.length - 10, verified: true }); }
+    return JSON.stringify({ ok: true, name: 'nova-backup-2026-12-13-1800.json', bytes: raw.length, verified: true });
   },
   restoreFile() { return JSON.stringify({ ok: true }); },
 };
@@ -97,6 +110,40 @@ globalThis.Android = {
   const out = await globalThis.nvBackupData();
   eq(out.indexOf('مفيش نسخة احتياطية: ') === 0, true, 'a missing bridge is a loud failure, not a quiet success');
   globalThis.Android.saveBackup = keep;
+}
+
+/* ---------- 2b) a write that does not match what we wrote is a failure ---------- */
+{
+  reset();
+  world.bridge = 'short';
+  const out = await globalThis.nvBackupData();
+  eq(out.indexOf('مفيش نسخة احتياطية') === 0, true, 'a short write is not reported as a backup: ' + out);
+  eq(out.indexOf('مضمونة') > 0, true, 'and it says the copy is not verified');
+}
+
+/* ---------- 2c) the file carries every store, and no key ---------- */
+{
+  reset();
+  globalThis.localStorage.setItem('aiNotes', JSON.stringify([{ ts: 1, text: 'ملاحظة' }]));
+  globalThis.localStorage.setItem('aiTasks', JSON.stringify([{ title: 'مهمة', p: 2, done: false }]));
+  globalThis.localStorage.setItem('aiRoutines', JSON.stringify([{ time: '07:00', prompt: 'صباح' }]));
+  globalThis.localStorage.setItem('aiCustomSkills', JSON.stringify([{ id: 'c1', name: 'مهارة', text: 'خطوات' }]));
+  globalThis.localStorage.setItem('aiPacks', JSON.stringify({ c1: true }));
+  globalThis.localStorage.setItem('aiProvider', 'gemini');
+  globalThis.localStorage.setItem('geminiKey', 'AIzaSECRETKEYVALUE');
+  globalThis.localStorage.setItem('aiGhTok', 'ghp_SECRETTOKEN');
+  const out = await globalThis.nvBackupData();
+  const saved = JSON.parse(world.written);
+  eq(out.indexOf('اتعملت نسخة احتياطية') === 0, true, 'a verified write is reported as a backup: ' + out);
+  eq(saved.notes.length, 1, 'notes are in the file');
+  eq(saved.tasks.length, 1, 'tasks are in the file');
+  eq(saved.routines.length, 1, 'routines are in the file');
+  eq(saved.skills.length, 1, 'skills are in the file');
+  eq(Object.keys(saved.packs).length, 1, 'the enabled packs are in the file');
+  eq(saved.prefs.aiProvider, 'gemini', 'preferences are in the file');
+  eq(world.written.indexOf('AIzaSECRETKEYVALUE') < 0, true, 'the provider key is not in the file');
+  eq(world.written.indexOf('ghp_SECRETTOKEN') < 0, true, 'the GitHub token is not in the file');
+  eq(out.indexOf('مفاتيح المزودين') > 0, true, 'and the answer says the keys are not inside');
 }
 
 /* ---------- 3) restore asks first ---------- */
