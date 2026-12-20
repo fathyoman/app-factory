@@ -25,6 +25,11 @@ jobs:
         # كل ملف اختبار في ai-agent بينفذ هنا. القايمة المكتوبة بالاسم كانت بتسيب ٢٦ ملف بره الـCI
         # (منهم tool-result وcapabilities وdiag-states) فأعطال حقيقية كانت بتعدي.
         run: node --test $(ls ai-agent/*.test.mjs | grep -v 'diag-states.test.mjs')
+      - name: Recall bench (30 answerable questions and 10 that must be refused)
+        # رقم مش رأي: نسبة السطر الصح في أول ٣ نتايج، ونسبة الرد اللي فيه النص الصح، وأي سؤال
+        # معندوش إجابة بيرد عليه بسطر مالوش علاقة بيفشل الخطوة.
+        run: node qa/recall-bench/run.mjs
+
       - name: Browser harness (needs Chrome; skipped with exit 2 when there is none)
         run: |
           node ai-agent/diag-states.test.mjs || code=$?
