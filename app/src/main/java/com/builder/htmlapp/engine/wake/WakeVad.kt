@@ -17,6 +17,9 @@ import java.io.ByteArrayOutputStream
  */
 object WakeVad {
 
+    /** The rate the recorder, the segmenter and the recogniser all use. */
+    const val SPEECH_RATE = 16000
+
     /** rms above this is speech. */
     const val SPEECH = 900
 
