@@ -811,12 +811,30 @@ function nvSummaryBlock(){
     return '\n\nملخص الكلام القديم (من موبايله، ملخص اتكتب قبل كده؛ استخدمه للسياق):\n'+t.slice(0,400);
   }catch(e){return '';}
 }
+/* الحقائق اللي قالها فتحي بنفسه ولسه صح: بتتحقن في السياق زي المقاطع، بس أعلى منها لأنها
+   كلامه هو مش استنتاج. اللي اتغيّر رأيه فيه بيتعلّم superseded في القاعدة فمابيجيش هنا. */
+function nvFactsBlock(){
+  try{
+    var b=nvRecallBridge();if(!b||typeof b.factActive!=='function'){return '';}
+    var arr=[];try{arr=JSON.parse(b.factActive(8)||'[]');}catch(e){return '';}
+    if(!arr||!arr.length){return '';}
+    var out=[];
+    for(var i=0;i<arr.length&&out.length<8;i++){
+      var f=arr[i]||{},v=String(f.v||'').replace(/\s+/g,' ').trim();
+      if(!v){continue;}
+      var k=String(f.k||'');if(k.indexOf(':')>=0){k=k.slice(k.indexOf(':')+1);}
+      out.push('- '+(k?(k+': '):'')+v.slice(0,200));
+    }
+    if(!out.length){return '';}
+    return '\n\nحقائق قالها فتحي بنفسه (محفوظة على موبايله؛ استخدمها زي ما هي وما تغيّرش فيها):\n'+out.join('\n');
+  }catch(e){return '';}
+}
 function nvWithRecall(sys,msgs){
   try{
     var last='';
     for(var i=msgs.length-1;i>=0;i--){if(msgs[i]&&msgs[i].role==='user'){last=msgs[i].text;break;}}
     var sum=nvSummaryBlock();
-    var block=nvRecallBlock(last);
+    var block=(typeof nvFactsBlock==='function'?nvFactsBlock():'')+nvRecallBlock(last);
     if(!sum&&!block){return sys;}
     /* الملخص الأول لأنه أعلى مستوى، وبعده المقاطع. */
     return sys+sum+block;
@@ -2580,6 +2598,7 @@ var TOOLS=[{function_declarations:[
  {name:'send_email',description:'Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself.',parameters:{type:'OBJECT',properties:{to:{type:'STRING'},subject:{type:'STRING'},body:{type:'STRING'}},required:['to','subject','body']}},
  {name:'open_app',description:'Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it against the installed apps by its label in Arabic or English, or give the exact package when you already know it. If the result starts with «مفيش تطبيق» it also lists the closest installed names: ask him which one, never guess. The result does not confirm the app actually opened.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'App name as he says it, Arabic or English'},package_name:{type:'STRING',description:'Exact package name, only when you know it'}}}},
  {name:'save_note',description:'Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
+ {name:'fact_add',description:'Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never for something you inferred. A new value for the same key marks the old one as changed instead of deleting it.',parameters:{type:'OBJECT',properties:{kind:{type:'STRING'},key:{type:'STRING'},value:{type:'STRING'}},required:['key','value']}},
  {name:'recall',description:'Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something said or saved before. Returns the best matching lines with their role and time. Nothing leaves the device.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'the words to look for'},limit:{type:'NUMBER',description:'how many lines, default 5'}},required:['query']}},
  {name:'inspect_screen',description:'Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagnose what the user is seeing and to suggest a fix. Values typed into fields are never returned, only whether a field is filled. Nothing leaves the phone and no Accessibility service is involved.',parameters:{type:'OBJECT',properties:{area:{type:'STRING',description:'settings, chat, or current'},max:{type:'NUMBER',description:'how many elements, default 120'}}}},
  {name:'fill_form',description:'Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is "user" (he said it in this request) or "memory" (he said it before and it is saved). Never for passwords, OTPs, card numbers or national IDs: those are left to him. Never presses send/pay/confirm. If no fields come back, the user is not in the target app: ask him to open it and try again, do not guess. Send at most 10 fields per call: for a longer form, send the first 10, then the next 10 after he says go on.',parameters:{type:'OBJECT',properties:{fields:{type:'STRING',description:'JSON array like [{"label":"الاسم","value":"فتحي","source":"user"}]'}},required:['fields']}},
@@ -2640,7 +2659,7 @@ var TOOLS=[{function_declarations:[
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
  {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
- {t:'الملاحظات والمعرفة',tools:['save_note','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
+ {t:'الملاحظات والمعرفة',tools:['save_note','fact_add','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
@@ -3459,7 +3478,7 @@ var GATEKIND={
   cancel_reminder:'reversible',add_routine:'reversible',remove_routine:'reversible',schedule_reminder:'reversible',
   card_add:'reversible',card_next:'reversible',tasbeeh:'reversible',wird_log:'reversible',hifz_log:'reversible',
   muhasaba:'reversible',project_new:'reversible',project_task:'reversible',project_log:'reversible',
-  time_log:'reversible',kb_add:'reversible',decision_add:'reversible',health_log:'reversible',
+  time_log:'reversible',kb_add:'reversible',decision_add:'reversible',fact_add:'reversible',health_log:'reversible',
   asset_add:'reversible',lab_log:'reversible',study_doc:'reversible',
   /* خرج من الموبايل أو من إيده: مش بنلغيه، بس بنسجّله ونقول له */
   open_link:'compensatable',open_url:'compensatable',voice_note:'compensatable',adhan:'reversible',backup_data:'compensatable',restore_data:'irreversible',open_app:'compensatable',share_text:'compensatable',
@@ -3775,6 +3794,18 @@ async function runToolInner(name,args){
       notes.push({ts:Date.now(),text:args.text||''});
       localStorage.setItem('aiNotes',JSON.stringify(notes.slice(-200)));
       return 'اتحفظت الملاحظة رقم '+Math.min(notes.length,200);
+    }
+    if(name==='fact_add'){
+      /* القاعدة: تتكتب لما فتحي يقولها. لو الذاكرة المحلية مش في النسخة، السطر بيقول كده
+         بدل ما يدّعي إنها اتحفظت. */
+      var fb=nvRecallBridge();
+      if(!fb||typeof fb.factAdd!=='function'){return 'الذاكرة المحلية مش في النسخة دي، فالحقيقة ما اتحفظتش.';}
+      var fr='';try{fr=String(fb.factAdd(JSON.stringify({kind:args.kind||'pref',key:args.key||'',value:args.value||'',importance:5}))||'');}catch(e){fr='err:'+((e&&e.message)||e);}
+      if(fr.indexOf('ok:')===0){
+        var sn=Number(fr.slice(3))||0;
+        return sn>0?('اتحفظت، و'+sn+' حقيقة قديمة اتعلّمت إنها اتغيّرت.'):'اتحفظت.';
+      }
+      return 'ما اتحفظتش: '+fr.replace('err:','');
     }
     if(name==='list_notes'){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}

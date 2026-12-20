@@ -63,6 +63,8 @@
 
     /* ---- notes, knowledge, decisions ---- */
     save_note:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
+    /* حقيقة بتتكتب في الذاكرة المحلية، وبتتقري من نفس الجسر بعدها. */
+    fact_add:          { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     list_notes:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     /* قراءة الشاشة: قراءة بحتة، وبس من صفحة التطبيق نفسه. مفيش Accessibility. */
     inspect_screen:    { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
@@ -166,7 +168,7 @@
 
   /* Tools that change something. A sentence from one of these is not evidence that it changed. */
   var WRITES = {
-    save_note: 1, add_task: 1, complete_task: 1, add_routine: 1, remove_routine: 1,
+    save_note: 1, fact_add: 1, add_task: 1, complete_task: 1, add_routine: 1, remove_routine: 1,
     cancel_reminder: 1, kb_add: 1, decision_add: 1, save_skill: 1, project_new: 1,
     project_task: 1, project_log: 1, time_log: 1, restore_data: 1, build_app: 1,
     create_file: 1, voice_note: 1, backup_data: 1, health_log: 1, asset_add: 1

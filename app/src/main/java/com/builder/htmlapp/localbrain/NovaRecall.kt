@@ -121,6 +121,44 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
     /** هل الجهاز ده فيه FTS5؟ التشخيص بيقوله بدل ما البحث يبان دلالي وهو LIKE. */
     @JavascriptInterface fun fts(): Boolean = try { store.ftsReady } catch (t: Throwable) { false }
 
+    /**
+     * حقيقة قالها فتحي بنفسه. مش للاستنتاج: النموذج بينده هنا لما فتحي يقول تفضيل أو قاعدة،
+     * والقاعدة القديمة اللي بنفس المفتاح بتتعلّم superseded بدل ما تتمسح.
+     * بيرجّع "ok:<عدد اللي اتعلّم superseded>" أو "err:<السبب>".
+     */
+    @JavascriptInterface fun factAdd(json: String): String {
+        if (!trusted.ok()) { return "err:not-trusted" }
+        return try {
+            val o = JSONObject(json)
+            val kind = o.optString("kind", "pref")
+            val f = Facts.of(kind, o.optString("key", ""), o.optString("value", ""), o.optInt("importance", 5), System.currentTimeMillis())
+                ?: return "err:empty"
+            val n = store.putFact(f)
+            if (n < 0) { "err:db" } else { "ok:" + n }
+        } catch (t: Throwable) {
+            failed++
+            lastError = (t.message ?: t.javaClass.simpleName).take(160)
+            "err:" + lastError
+        }
+    }
+
+    /** الحقائق الشغالة: اللي قالها فتحي ولسه صح. اللي اتعلّم superseded مابيرجعش. */
+    @JavascriptInterface fun factActive(limit: Int): String {
+        if (!trusted.ok()) { return "[]" }
+        return try {
+            val arr = JSONArray()
+            for (f in store.activeFacts(limit)) {
+                val o = JSONObject()
+                o.put("k", f.key)
+                o.put("v", f.value)
+                o.put("i", f.importance)
+                o.put("ts", f.lastSeen)
+                arr.put(o)
+            }
+            arr.toString()
+        } catch (t: Throwable) { "[]" }
+    }
+
     /** كام استعلام اتسجل في سجل الاسترجاع: الرقم من القاعدة، مش عدّاد في الذاكرة. */
     private fun recallCount(): Int = try { store.recallCount() } catch (t: Throwable) { -1 }
 
