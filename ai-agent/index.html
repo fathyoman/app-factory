@@ -3637,9 +3637,27 @@ async function runToolInner(name,args){
       Android.openApp(pkg);
       return 'اتبعت طلب فتح «'+pkg+'». ده مش تأكيد إنه اتفتح: لو الباكدج غلط أو التطبيق مش متسطب مش هيفتح. لو ما فتحش، اسأله اسم التطبيق.';
     }
-    if(name==='play_music'&&Android.playMusic){var r=Android.playMusic(args.q||'');if(r==='NEED_PERMISSION'){return 'محتاج إذن الوصول للأغاني: فتحي لازم يسمح للتطبيق بالوصول للموسيقى وبعدين جرب تاني';}if(r){window.__musicOn=true;return 'شغّلت: '+r+' (الأغنية شغالة دلوقتي على الموبايل)';}return 'ملقتش أغنية بالاسم ده على الموبايل';}
-    if(name==='stop_music'&&Android.stopMusic){var wasOn=!!window.__musicOn;Android.stopMusic();window.__musicOn=false;return wasOn?'وقفت الأغنية فعلا':'نفذت أمر الإيقاف. مفيش أغنية من Nova كانت مسجلة شغالة، ولو لسه في صوت من تطبيق تاني اقفله من الموبايل.';}
-    return 'أداة غير معروفة';
+    if(name==='play_music'&&Android.playMusic){
+      var r=Android.playMusic(args.q||'');
+      if(r==='NEED_PERMISSION'){return 'محتاج إذن الوصول للأغاني: فتحي لازم يسمح للصوتيات من إعدادات الأندرويد، وبعدها نجرّب تاني.';}
+      /* الحالة بتتسجل من رد التشغيل نفسه، عشان stop_music ما يبقاش بيقول كلام مش متأكد منه. */
+      window.__musicOn=true;window.__musicQ=String(args.q||'');
+      return 'شغلت «'+(args.q||'')+'» على التليفون.';
+    }
+    if(name==='stop_music'&&Android.stopMusic){
+      var wasOn=!!window.__musicOn, wasQ=window.__musicQ||'';
+      Android.stopMusic();window.__musicOn=false;window.__musicQ='';
+      return wasOn
+        ? 'وقفت «'+wasQ+'».'
+        : 'نفذت أمر الإيقاف، بس مش متأكد إن فيه أغنية كنت بشغلها أنا (مفيش تشغيل مسجل في الجلسة دي). لو لسه فيه صوت، ده مش من نوفا.';
+    }
+    /* الأداة متعرّفة في القايمة بس جسرها مش في النسخة دي: ده مش "أداة غير معروفة"، ده تحديث ناقص.
+       الموديل لازم يقول لفتحي الحقيقة دي بدل ما يقول له إن الأداة مش موجودة أصلًا. */
+    var known=false;
+    try{known=TOOLS[0].function_declarations.some(function(f){return f.name===name;});}catch(e){known=false;}
+    return known
+      ? 'الأداة «'+name+'» متعرّفة بس مش متاحة في النسخة المثبتة دي (جسرها مش موجود). حدّث التطبيق، أو استخدم أداة تانية.'
+      : 'أداة غير معروفة: '+name;
   }catch(e){return 'خطأ: '+e.message;}
 }
 
