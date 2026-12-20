@@ -46,9 +46,12 @@ object Facts {
         return (k + ":" + v).take(MAX_KEY)
     }
 
-    /** معرّف ثابت للحقيقة: نفس الكلام في نفس اللحظة بيدي نفس المعرّف، فالتكرار مايتخزنش مرتين. */
+    /**
+     * معرّف ثابت للحقيقة: النوع والمفتاح والقيمة وبس. الوقت مش داخل فيه، فلو فتحي قال نفس الحقيقة
+     * تاني بعد شهر تفضل صف واحد و last_seen بيتحدّث، مش صفين متكررين.
+     */
     fun id(fact: Fact): String {
-        val s = fact.kind + "|" + fact.key + "|" + fact.value + "|" + fact.firstSeen
+        val s = fact.kind + "|" + fact.key + "|" + fact.value
         val d = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
         return d.joinToString("") { String.format(java.util.Locale.US, "%02x", it) }.take(32)
     }

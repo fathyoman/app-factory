@@ -70,4 +70,12 @@ class FactsTest {
         assertEquals(a.id, b.id)
         assertNotEquals(a.id, c.id)
     }
+
+    @Test
+    fun sayingTheSameFactLaterIsTheSameRowAndNotASecondOne() {
+        val first = Facts.of("pref", "القهوة", "من غير سكر", 5, 100L)!!
+        val later = Facts.of("pref", "القهوة", "من غير سكر", 5, 900L)!!
+        assertEquals("same fact, same row", first.id, later.id)
+        assertTrue("the newer time is what the store refreshes", later.lastSeen > first.lastSeen)
+    }
 }
