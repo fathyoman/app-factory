@@ -6087,6 +6087,7 @@ function novaSharedApply(){
     if(i){i.value=o.text;i.focus();}
   }
   if(o.image){
+    if(o.demoOnce){if(window.__novaDemoSent){return false;}window.__novaDemoSent=true;}
     pendingAttach={name:o.name||'shared.jpg',image:o.image};
     try{attRemember(pendingAttach.name);}catch(e){}
     var c=document.getElementById('attachChip');

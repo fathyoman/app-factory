@@ -133,7 +133,7 @@ sleep 7
 shot 13-receipt-attached
 sleep 14
 shot 14-receipt-read
-adb logcat -d -s NOVA_OCR:I NOVA_DEMO:E > shots/receipt-demo.txt 2>&1 || true
+adb logcat -d -s NOVA_OCR:I NOVA_DEMO:V > shots/receipt-demo.txt 2>&1 || true
 adb shell settings put global airplane_mode_on 0 >> shots/adb.log 2>&1 || true
 adb shell "svc wifi enable; svc data enable" >> shots/adb.log 2>&1 || true
 

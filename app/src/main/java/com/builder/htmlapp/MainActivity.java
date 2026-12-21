@@ -328,9 +328,11 @@ public class MainActivity extends Activity {
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
                    في نسخة الإصدار الجزء ده مش موجود (BuildConfig.DEBUG). */
-                if (isDebuggableBuild() && getIntent() != null
-                        && getIntent().getBooleanExtra("demoReceipt", false) && !demoReceiptSent) {
-                    demoReceiptSent = true;
+                /* onPageFinished بينده أكتر من مرة (صفحة فاضية، صفحة خطأ، بعدين index.html)، والمرة
+                   الأولى بتضيع لأن مستندها بيتغيّر. فبنجرّب على كل مرة الصفحة الحقيقية تتحمّل،
+                   والصفحة نفسها اللي بتمنع التكرار. */
+                if (isDebuggableBuild() && url != null && url.contains("index.html")
+                        && getIntent() != null && getIntent().getBooleanExtra("demoReceipt", false)) {
                     final long delay = getIntent().getLongExtra("demoReceiptSendAfterMs", 4000L);
                     view.postDelayed(new Runnable() { public void run() {
                         try {
@@ -339,7 +341,7 @@ public class MainActivity extends Activity {
                             /* الصفحة ممكن تكون لسه بتتحمّل لما السطر ده يشتغل، فبنستنى الاسم يظهر
                                بدل ما نبعت مرة واحدة على صفحة فاضية. */
                             String js = "(function t(n){if(window.__novaShared){window.__novaShared({name:'\u0627\u064a\u0635\u0627\u0644.jpg',"
-                                + "image:'" + b64 + "',sendAfterMs:" + delay + "});"
+                                + "image:'" + b64 + "',sendAfterMs:" + delay + ",demoOnce:true});"
                                 + "}else if(n<60){setTimeout(function(){t(n+1);},500);}})(0)";
                             view.evaluateJavascript(js, new android.webkit.ValueCallback<String>() {
                                 public void onReceiveValue(String v) {
