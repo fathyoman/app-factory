@@ -183,22 +183,6 @@ jobs:
           if bad: sys.exit('VOICE PROOF FAILED: empty or too short audio')
           print('VOICE PROOF OK: non-empty audio for plain+tashkeel')
           PY
-      - name: Offline OCR model (arabic-ocr-nano recogniser, checksum pinned)
-        # «نوفا يشوف»: قراءة الصور على الموبايل من غير نت. الموديل مش في git: بيتحمّل هنا بالـsha256،
-        # والملفين بيتحطوا في assets عشان يبقوا جوّه الـAPK. الرخصة: الكود MIT والأوزان CC BY-SA 4.0
-        # (https://huggingface.co/ahmadsy/arabic-ocr-nano) — النسبة في NOTICES.md وفي شاشة التراخيص.
-        run: |
-          set -e
-          mkdir -p app/src/main/assets/ocr
-          curl -fsSL --retry 3 -o app/src/main/assets/ocr/rec.onnx \
-            https://huggingface.co/ahmadsy/arabic-ocr-nano/resolve/main/arabic_ocr_nano/weights/rec.onnx
-          curl -fsSL --retry 3 -o app/src/main/assets/ocr/vocab.json \
-            https://huggingface.co/ahmadsy/arabic-ocr-nano/resolve/main/arabic_ocr_nano/weights/vocab.json
-          printf '%s  %s\n' \
-            01629a023c0a3431ff0809a5655e906054c3f7982c6a7a478aa852b884ad5d62 app/src/main/assets/ocr/rec.onnx \
-            669a3c3a1126d72f4c51345946fd25f986ef1aa4781755c9aab0f17c6d5745fb app/src/main/assets/ocr/vocab.json \
-            | sha256sum -c -
-          ls -l app/src/main/assets/ocr
       - name: Prepare app icon
         env:
           CONTENT_DIR: ${{ github.event.inputs.content_dir || 'ai-agent' }}
@@ -262,7 +246,7 @@ jobs:
           set -e
           APK="$RUNNER_TEMP/signed.apk" python3 - <<'PY'
           import os, zipfile
-          names = ["NativeTts", "NativeArz", "NativeWake", "NativeKemetone", "MicQuiet", "NovaVision"]
+          names = ["NativeTts", "NativeArz", "NativeWake", "NativeKemetone", "MicQuiet"]
           z = zipfile.ZipFile(os.environ["APK"])
           dex = b"".join(z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
           # A dex string is stored length-prefixed, so the interface name passed to

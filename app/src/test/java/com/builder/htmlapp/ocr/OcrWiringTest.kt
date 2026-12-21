@@ -34,35 +34,34 @@ class OcrWiringTest {
     }
 
     @Test
-    fun theBuildPutsTheModelInTheApkAndChecksWhatItDownloaded() {
+    fun theReleaseBuildDoesNotCarryTheReaderYet() {
+        // The reader failed on a real receipt photo (89% character error, 7 rows instead of 25), so
+        // it does not ship while it is like that. Without the model in the assets the bridge reports
+        // itself as not ready and the page keeps its old path, so the feature is inert, not broken.
         val yml = repoFile(".github/workflows/build-native.yml").readText()
-        assertTrue("no OCR model step in the build", yml.contains("Offline OCR model"))
-        assertTrue(
-            "the recogniser is not downloaded into the assets",
-            yml.contains("arabic_ocr_nano/weights/rec.onnx") &&
-                yml.contains("app/src/main/assets/ocr/rec.onnx")
-        )
-        assertTrue(
-            "the vocab is not downloaded into the assets",
-            yml.contains("arabic_ocr_nano/weights/vocab.json") &&
-                yml.contains("app/src/main/assets/ocr/vocab.json")
-        )
-        assertTrue("the download is not checked against a checksum", yml.contains("sha256sum -c -"))
-        assertTrue(
-            "the checksum in the build does not match the one the app was measured with",
-            yml.contains("01629a023c0a3431ff0809a5655e906054c3f7982c6a7a478aa852b884ad5d62")
-        )
-        assertTrue(
-            "the checksum in the build does not match the vocab the app was measured with",
-            yml.contains("669a3c3a1126d72f4c51345946fd25f986ef1aa4781755c9aab0f17c6d5745fb")
+        assertFalse(
+            "the release build downloads the OCR model again: the feature is not ready to ship",
+            yml.contains("app/src/main/assets/ocr/rec.onnx")
         )
         assertFalse(
-            "the line detector is shipped too: the rows are found by our own code, and det.onnx is 3.7 MB nobody needs",
-            yml.contains("weights/det.onnx")
+            "the release APK check promises a bridge that is not meant to ship yet",
+            yml.contains("\"NovaVision\"")
+        )
+    }
+
+    @Test
+    fun theModelIsFetchedWhereTheWorkIsTested() {
+        // The debug build keeps it: that is where the emulator self-test runs the reader.
+        val debug = repoFile(".github/workflows/build-debug.yml").readText()
+        assertTrue("the debug build cannot test the reader without the model", debug.contains("app/src/main/assets/ocr/rec.onnx"))
+        assertTrue("the download is not checked against a checksum", debug.contains("sha256sum -c -"))
+        assertTrue(
+            "the checksum in the build does not match the one the app was measured with",
+            debug.contains("01629a023c0a3431ff0809a5655e906054c3f7982c6a7a478aa852b884ad5d62")
         )
         assertTrue(
-            "the built APK is not checked for the bridge",
-            yml.contains("\"NovaVision\"")
+            "the vocab checksum does not match the one the app was measured with",
+            debug.contains("669a3c3a1126d72f4c51345946fd25f986ef1aa4781755c9aab0f17c6d5745fb")
         )
     }
 
