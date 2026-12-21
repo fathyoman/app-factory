@@ -2905,7 +2905,7 @@ window.__novaSelfQuestions=async function(){
   var sys=personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'+(selfKernel()?'\n\n'+selfKernel():'');
   for(var i=0;i<SELF_QUESTIONS.length;i++){
     var q=SELF_QUESTIONS[i],a='';
-    try{var r=await offlineJob('ask',sys,q,localBudget());a=(r&&r.ok&&r.text)?String(r.text).replace(/\s+/g,' ').trim():('(فشل: '+((r&&r.kind)||'؟')+')');}
+    try{var r=await offlineJob('ask',sys,q,localBudget());a=(r&&r.ok&&r.text)?String(r.text).replace(/\s+/g,' ').trim():('(فشل: '+((r&&r.kind)||'؟')+(r&&r.reason?(': '+String(r.reason).slice(0,120)):'')+')');}
     catch(e){a='(خطأ: '+String((e&&e.message)||e)+')';}
     log('Q'+(i+1),q+' || '+a);
     await new Promise(function(z){setTimeout(z,300);});
