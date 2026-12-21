@@ -30,7 +30,10 @@ const MAP = {
     duty: ['يرد بالعربي المصري', 'يقول مش عندي بدل ما يخترع'],
   },
   counts: { screens: 9, buttons: 119, bridges: 6, permissions: 29, settings: 105, models: 3, boundaries: 1 },
-  screens: [{ id: 'dgBox', label: 'dgBox', where: 'ai-agent/index.html:1' }],
+  screens: [
+    { id: 'dgBox', label: 'dgBox', where: 'سجل التشخيص', buttons: ['dgClose', 'dgSend'] },
+    { id: 'main', label: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: ['sendBtn', 'menu'] },
+  ],
   buttons: [{ id: 'sendBtn', label: '➤', handler: "send('typed')", where: 'ai-agent/index.html:458' }],
   bridges: [{ id: 'NovaBand', java: 'com.builder.htmlapp.band.NovaBandBridge', where: 'x:1', methods: ['start', 'step', 'end'] }],
   permissions: [{ id: 'CAMERA', label: 'android.permission.CAMERA', where: 'm:1' }],
@@ -49,10 +52,23 @@ test('the kernel says who she is, her duty, what she has and what she does not',
   const k = load(MAP).selfKernel();
   assert.match(k, /نوفا/);
   assert.match(k, /واجبك/);
-  assert.match(k, /اللي عندك/);
+  assert.match(k, /الشاشات/);
   assert.match(k, /اللي مش عندك/);
   assert.match(k, /قراءة الصور مش في نسخة الإصدار/, 'the boundary has to be in the always-on kernel');
   assert.match(k, /selfmap/, 'the kernel has to point at the inspector tool');
+});
+
+test('each screen is one line and carries its own buttons', () => {
+  const k = load(MAP).selfKernel();
+  const screenLines = k.split('\n').filter((l) => l.startsWith('شاشة '));
+  assert.equal(screenLines.length, 2, 'one line per screen');
+  assert.match(screenLines[0], /dgClose/);
+  assert.match(screenLines[1], /sendBtn/);
+});
+
+test('the kernel stays short enough for a small local model', () => {
+  const k = load(MAP).selfKernel();
+  assert.ok(k.split('\n').length <= 12, 'kernel grew to ' + k.split('\n').length + ' lines');
 });
 
 test('a thing that exists is found with its place in the code', () => {

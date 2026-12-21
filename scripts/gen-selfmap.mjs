@@ -34,18 +34,66 @@ function collect(text, re, make) {
 const page = read('ai-agent/index.html');
 const pagePath = 'ai-agent/index.html';
 
-const buttons = collect(page, /<button\b([^>]*)>([\s\S]{0,80}?)<\/button>/g, (m) => {
+// الأزرار: العلامة كاملة، والاسم من aria-label أو title أو النص الظاهر، ولو مفيش من الدالة.
+// الـid لازم يكون معرّف HTML صالح؛ أي حاجة فيها أقواس أو نقط أو مسافات هي نداء دالة، مش id.
+const VALID_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const stripTags = (t) => t.replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+
+// أقرب نص ظاهر حوالين العلامة: المفتاح اللي حد بيدوّر بيه، بدل رقم سطر في ملف مضغوط.
+function nearKey(text, at, len) {
+  const from = Math.max(0, at - 120);
+  const around = stripTags(text.slice(from, at + len + 120));
+  return around.slice(0, 90);
+}
+
+// نص ظاهر حقيقي قبل المكان: بين > و<، من غير أقواس أو رموز كود. ده اللي حد بيدوّر بيه.
+function visibleNear(text, at) {
+  const before = text.slice(Math.max(0, at - 500), at);
+  const hits = [...before.matchAll(/>([^<>{}();=]{2,50})</g)].map((m) => m[1].trim()).filter(Boolean);
+  return hits.length ? hits[hits.length - 1] : '';
+}
+
+const buttons = collect(page, /<button\b([^>]*)>([\s\S]*?)<\/button>/g, (m) => {
   const attrs = m[1];
-  const id = (attrs.match(/id="([^"]+)"/) || [])[1] || '';
+  const idRaw = (attrs.match(/id="([^"]+)"/) || [])[1] || '';
+  const id = VALID_ID.test(idRaw) ? idRaw : '';
   const handler = (attrs.match(/onclick="([^"]+)"/) || [])[1] || '';
-  const label = m[2].replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/g, ' ').trim();
-  if (!id && !handler) return null;
-  return { kind: 'button', id: id || handler, label, handler, where: `${pagePath}:{line}` };
+  const aria = (attrs.match(/aria-label="([^"]+)"/) || [])[1] || '';
+  const title = (attrs.match(/title="([^"]+)"/) || [])[1] || '';
+  const inner = stripTags(m[2]);
+  let label = aria || title || inner;
+  if (!label && handler) {
+    const fn = (handler.match(/^\s*([A-Za-z_$][\w$]*)\s*\(/) || [])[1];
+    if (fn) label = 'زرار ' + fn;
+  }
+  if (!id && !label) return null;
+  const near = visibleNear(page, m.index);
+  const key = (label && !label.startsWith('زرار ') ? label : (near || handler || '')).slice(0, 60);
+  return { kind: 'button', id: id || '(بلا id)', label, handler, where: key };
 });
 
 // الشاشات: أي عنصر id بيستخدمه كود الفتح/الإظهار (dgOpen, openSettings, renderX) أو overlay/panel.
-const screens = collect(page, /id="([a-zA-Z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g,
-  (m) => ({ kind: 'screen', id: m[1], label: m[1], where: `${pagePath}:{line}` }));
+const screens = collect(page, /id="([A-Za-z][A-Za-z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g,
+  (m) => ({ kind: 'screen', id: m[1], label: m[1], where: nearKey(page, m.index, m[0].length) }));
+
+// كل زرار بيتحط تحت أقرب شاشة قبله في الملف؛ اللي قبل أي شاشة → الشاشة الرئيسية.
+const screensWithButtons = (() => {
+  const marks = [];
+  for (const sc of screens) {
+    const at = page.indexOf('id="' + sc.id + '"');
+    if (at >= 0) marks.push({ at, id: sc.id });
+  }
+  marks.sort((a, b) => a.at - b.at);
+  const byId = new Map(screens.map((sc) => [sc.id, { ...sc, buttons: [] }]));
+  const main = { kind: 'screen', id: 'main', label: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: [] };
+  for (const b of buttons) {
+    const at = page.indexOf(b.where.slice(0, 30));
+    let owner = main;
+    for (const mk of marks) if (at < 0 || mk.at <= at) owner = byId.get(mk.id) || main;
+    owner.buttons.push(b.id === '(بلا id)' ? b.label : b.id);
+  }
+  return [...byId.values(), main];
+})();
 
 // الجسور من الصفحة: كل اسم بيدخل من أندرويد (window.X أو Android.X أو NovaX.y)
 const pageBridges = new Set();
@@ -143,7 +191,7 @@ const map = {
     ],
   },
   counts: {
-    screens: screens.length,
+    screens: screensWithButtons.length,
     buttons: buttons.length,
     bridges: bridges.length,
     permissions: permissions.length,
@@ -151,7 +199,7 @@ const map = {
     models: models.length,
     boundaries: boundaries.length,
   },
-  screens: withLine(screens),
+  screens: screensWithButtons,
   buttons: withLine(buttons),
   bridges: withLine(bridges).map((b) => ({ ...b, methods: bridgeMethods[b.id]?.methods || [] })),
   permissions: withLine(permissions),
@@ -182,8 +230,13 @@ function toMarkdown(m) {
     lines.push('|' + cols.map(() => '---').join('|') + '|');
     for (const r of rows) lines.push('| ' + cols.map((c) => String(r[c] ?? '').replace(/\|/g, '\\|')).join(' | ') + ' |');
   };
-  table('الشاشات', m.screens, ['id', 'where']);
-  table('الأزرار', m.buttons, ['id', 'label', 'handler', 'where']);
+  lines.push('');
+  lines.push(`## الشاشات وأزرارها (${m.screens.length})`);
+  for (const sc of m.screens) {
+    const btns = (sc.buttons || []).join('، ');
+    lines.push(`- **${sc.label}** (${sc.id})${sc.where ? ' — ' + sc.where : ''}${btns ? '\n  - أزرار: ' + btns : ''}`);
+  }
+  table('كل الأزرار', m.buttons, ['id', 'label', 'handler', 'where']);
   table('الجسور', m.bridges, ['id', 'java', 'where']);
   lines.push('');
   lines.push('### طرق الجسور');

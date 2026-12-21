@@ -15,143 +15,159 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 9 شاشة · 119 زرار · 6 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 10 شاشة · 126 زرار · 6 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
 
-## الشاشات (9)
-| id | where |
-|---|---|
-| vsPanel | ai-agent/index.html:411 |
-| vlPanel | ai-agent/index.html:411 |
-| skPage | ai-agent/index.html:426 |
-| memPage | ai-agent/index.html:437 |
-| camBox | ai-agent/index.html:445 |
-| brPage | ai-agent/index.html:9894 |
-| brAdvBox | ai-agent/index.html:9934 |
-| bkPage | ai-agent/index.html:10118 |
-| dgBox | ai-agent/index.html:10308 |
+## الشاشات وأزرارها (10)
+- **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
+  - أزرار: فحص الأصوات، انسخ التقرير
+- **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
+- **skPage** (skPage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
+  - أزرار: فعّل الأساسية، اقفل الكل، اعرض المهارات
+- **memPage** (memPage) — رخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق. <svg viewBox="0 0 24 24" width=
+  - أزرار: أضف
+- **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
+  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute، جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل
+- **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
+  - أزرار: شاشة المطورين، إلغاء الربط
+- **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
+  - أزرار: إقران يدوي، اتصل على البورت ده، رجوع للقايمة، ادّي كل الصلاحيات، اشيل، اقرا الصلاحيات تاني، قواعد البوابة، رجوع للأدوات، رجوع للأدوات
+- **bkPage** (bkPage) — nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l
+  - أزرار: كمّل القراءة
+- **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
+  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+- **الشاشة الرئيسية** (main) — أول الصفحة
+  - أزرار: menu، offChip، voiceBtn، gear، back، offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، proBtn، حفظ، back، back، dockEnd، offChatBtn، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، امسح، back، تصدير، مسح
 
-## الأزرار (119)
+## كل الأزرار (126)
 | id | label | handler | where |
 |---|---|---|---|
-| menu |  | openDrawer() | ai-agent/index.html:404 |
-| voiceBtn |  | toggleVoice() | ai-agent/index.html:404 |
-| gear |  | toggleSettings() | ai-agent/index.html:404 |
-| offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | ai-agent/index.html:405 |
-| rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | ai-agent/index.html:405 |
-| arzSpeedBtn | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) | arzSpeedTap() | ai-agent/index.html:405 |
-| diagBigBtn | سجل التشخيص | dgOpen() | ai-agent/index.html:405 |
-| ctrBtn | عقد نتيجة الأدوات: مقفول | ctrToggle() | ai-agent/index.html:405 |
-| ctrExpBtn | تصدير سجل الأدوات | ctrExport() | ai-agent/index.html:405 |
-| nvServerTest() | اختبر اتصال السيرفر | nvServerTest() | ai-agent/index.html:411 |
-| nvServerTryReplyUI() | جرّب رد | nvServerTryReplyUI() | ai-agent/index.html:411 |
-| testKey() | اختبار المفتاح | testKey() | ai-agent/index.html:411 |
-| naturalBtn | الصوت الناعم شغال | toggleNatural() | ai-agent/index.html:411 |
-| glBtn | المكالمة المباشرة مقفولة | toggleGL() | ai-agent/index.html:411 |
-| kemetoneToneReset() | رجّع الافتراضي | kemetoneToneReset() | ai-agent/index.html:411 |
-| kemetoneProve() | سجّل إثبات الصوت | kemetoneProve() | ai-agent/index.html:411 |
-| kemetoneProofsList() | شوف التسجيلات | kemetoneProofsList() | ai-agent/index.html:411 |
-| kemetoneProofsDelete() | امسح التسجيلات | kemetoneProofsDelete() | ai-agent/index.html:411 |
-| voiceCheck() | فحص الأصوات | voiceCheck() | ai-agent/index.html:411 |
-| vsCopy() | انسخ التقرير | vsCopy() | ai-agent/index.html:411 |
-| natFbBtn | الصوت الاحتياطي | natFbTog() | ai-agent/index.html:411 |
-| wakeBtn | كلمة التنبيه: مقفولة | wakeTog() | ai-agent/index.html:411 |
-| wakeDlBtn | نزّل المحدّد السمعي (68 ميجا) | wakeDl() | ai-agent/index.html:411 |
-| nbBtn | تنزيل الصوت (حوالي 30 ميجا) | nbClick() | ai-agent/index.html:411 |
-| nbDel | مسح الصوت | nbDelete() | ai-agent/index.html:411 |
-| testVoice() | اختبار الصوت | testVoice() | ai-agent/index.html:411 |
-| brainDlBtn | تنزيل الموديل | brainDl() | ai-agent/index.html:411 |
-| brainDelBtn | مسح الموديل | brainDel() | ai-agent/index.html:411 |
-| brainProveBtn | جرّب دماغ نوفا | brainProve() | ai-agent/index.html:411 |
-| dgOpen() | سجل التشخيص | dgOpen() | ai-agent/index.html:411 |
-| offBtn | الوضع بدون نت: مقفول | offToggle() | ai-agent/index.html:411 |
-| agStart() | نفّذ | agStart() | ai-agent/index.html:411 |
-| agStop() | وقف | agStop() | ai-agent/index.html:411 |
-| try{Android.openControl()}catch(e){} | افتح تحكم نوفا (خدمة الوصول) | try{Android.openControl()}catch(e){} | ai-agent/index.html:411 |
-| backupData() | حفظ نسخة | backupData() | ai-agent/index.html:411 |
-| document.getElementById('restoreFile').click() | استرجاع نسخة | document.getElementById('restoreFile').click() | ai-agent/index.html:411 |
-| rmAdd() | إضافة | rmAdd() | ai-agent/index.html:411 |
-| guardBtn | تشغيل الحارس | toggleGuard() | ai-agent/index.html:415 |
-| outsideBtn | السؤال بره الكتب: مسموح | nvToggleOutside() | ai-agent/index.html:415 |
-| aliveBtn | نوفا حية: مقفولة | toggleAlive() | ai-agent/index.html:416 |
-| aliveTgBtn | تليجرام مع نوفا الحية | toggleAliveTg() | ai-agent/index.html:416 |
-| adhkarBtn | تشغيل الأذكار | toggleAdhkar() | ai-agent/index.html:416 |
-| morningBtn | تشغيل ملخص الصبح | toggleMorning() | ai-agent/index.html:416 |
-| qtBtn | تشغيل زرار التكلم السريع | toggleQT() | ai-agent/index.html:416 |
-| prayBtn | تشغيل تنبيه الصلاة | togglePray() | ai-agent/index.html:416 |
-| batBtn | تشغيل تنبيه البطارية | toggleBat() | ai-agent/index.html:416 |
-| lockBtn | قفل نوفا: مقفول | lockTog() | ai-agent/index.html:416 |
-| cskAdd() | حفظ المهارة | cskAdd() | ai-agent/index.html:416 |
-| cskTemplate() | نموذج | cskTemplate() | ai-agent/index.html:416 |
-| cskPick() | فتح ملف | cskPick() | ai-agent/index.html:416 |
-| proBtn | ... | proTog() | ai-agent/index.html:416 |
-| proPause() | وقف مؤقت ساعة / كمل | proPause() | ai-agent/index.html:416 |
-| proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';}) | جرّب دلوقتي | proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';}) | ai-agent/index.html:416 |
-| obRender() | حدّث القايمة | obRender() | ai-agent/index.html:416 |
-| nvCheckUI() | افحص نفسك | nvCheckUI() | ai-agent/index.html:416 |
-| nvPlanUI() | اقترح إصلاحات | nvPlanUI() | ai-agent/index.html:416 |
-| nvSendReq() | جهز طلب التعديل | nvSendReq() | ai-agent/index.html:416 |
-| localStorage.removeItem('aiNvLog');nvCheckUI() | امسح السجل | localStorage.removeItem('aiNvLog');nvCheckUI() | ai-agent/index.html:416 |
-| dryBtn | وضع التجربة: ... | dryTog() | ai-agent/index.html:416 |
-| nvUpSaveTok() | حفظ التوكن | nvUpSaveTok() | ai-agent/index.html:416 |
-| nvUpCheck() | تشيك على آخر نسخة | nvUpCheck() | ai-agent/index.html:416 |
-| nvUpInstall() | حمّل وثبّت مباشرة | nvUpInstall() | ai-agent/index.html:416 |
-| nvUpOpen() | افتح التحميل | nvUpOpen() | ai-agent/index.html:416 |
-| asrBtn | نزّل موديل التفريغ | nvAsrDownload() | ai-agent/index.html:416 |
-| orbMiniBtn | الكرة فوق الشات شغالة | orbMiniTog() | ai-agent/index.html:416 |
-| avBtn | نزّل الأفاتار | avDownload() | ai-agent/index.html:416 |
-| nvRetry | إعادة المحاولة |  | ai-agent/index.html:416 |
-| nvLight | وضع خفيف: ... | nvLightTog() | ai-agent/index.html:416 |
-| saveSettingsUI() | حفظ | saveSettingsUI() | ai-agent/index.html:416 |
-| skStarter() | فعّل الأساسية | skStarter() | ai-agent/index.html:430 |
-| skAllOff() | اقفل الكل | skAllOff() | ai-agent/index.html:430 |
-| skBrowse() | اعرض المهارات | skBrowse() | ai-agent/index.html:433 |
-| memAdd() | أضف | memAdd() | ai-agent/index.html:440 |
-| snapCam() | صوّر | snapCam() | ai-agent/index.html:445 |
-| closeCam() | إغلاق | closeCam() | ai-agent/index.html:445 |
-| dockMute |  |  | ai-agent/index.html:448 |
-| dockEnd |  |  | ai-agent/index.html:448 |
-| modeChip |  | cycleMode() | ai-agent/index.html:449 |
-| offChatBtn |  | offSet(!OFF.on) | ai-agent/index.html:451 |
-| attachBtn |  | document.getElementById('attachFile').click() | ai-agent/index.html:453 |
-| camBtn |  | openCamera() | ai-agent/index.html:455 |
-| studyBtn |  | toggleStudy() | ai-agent/index.html:456 |
-| micBtn |  | toggleMic() | ai-agent/index.html:457 |
-| sendBtn |  | send('typed') | ai-agent/index.html:458 |
-| liveSet |  |  | ai-agent/index.html:461 |
-| liveTr |  |  | ai-agent/index.html:461 |
-| liveEnd |  |  | ai-agent/index.html:463 |
-| liveMute |  |  | ai-agent/index.html:463 |
-| obRetry('+r.id+') | جرّب تاني | obRetry('+r.id+') | ai-agent/index.html:1168 |
-| obCancel('+r.id+') | ألغي | obCancel('+r.id+') | ai-agent/index.html:1168 |
-| rmCancel('+r.id+') | إلغاء | rmCancel('+r.id+') | ai-agent/index.html:6294 |
-| brPairOneTap() | إقران | brPairOneTap() | ai-agent/index.html:9929 |
-| brNotifPerm() | الإشعارات | brNotifPerm() | ai-agent/index.html:9929 |
-| brConnectAuto() | اتصل | brConnectAuto() | ai-agent/index.html:9929 |
-| brDev() | شاشة المطورين | brDev() | ai-agent/index.html:9929 |
-| brForget() | إلغاء الربط | brForget() | ai-agent/index.html:9929 |
-| brPairManual() | إقران يدوي | brPairManual() | ai-agent/index.html:9937 |
-| brConnectPort() | اتصل على البورت ده | brConnectPort() | ai-agent/index.html:9941 |
-| brGo(\'perms\') | الصلاحيات | brGo(\'perms\') | ai-agent/index.html:9945 |
-| brGo(\'labs\') | الأدوات | brGo(\'labs\') | ai-agent/index.html:9945 |
-| brCur=null;brPerms() | رجوع للقايمة | brCur=null;brPerms() | ai-agent/index.html:10013 |
-| brGrant() | ادّي كل الصلاحيات | brGrant() | ai-agent/index.html:10015 |
-| brRevoke(\''+brEsc(r.perm)+'\') | اشيل | brRevoke(\''+brEsc(r.perm)+'\') | ai-agent/index.html:10018 |
-| brApp(\''+brEsc(pkg)+'\') | اقرا الصلاحيات تاني | brApp(\''+brEsc(pkg)+'\') | ai-agent/index.html:10053 |
-| brGateRules() | قواعد البوابة | brGateRules() | ai-agent/index.html:10060 |
-| brLab(\''+brEsc(t.id)+'\') | '+brEsc(t.title)+''+brEsc(t.desc)+' | brLab(\''+brEsc(t.id)+'\') | ai-agent/index.html:10062 |
-| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10070 |
-| brRun(\''+brEsc(t.id)+'\') | نفّذ | brRun(\''+brEsc(t.id)+'\') | ai-agent/index.html:10073 |
-| brUndo(\''+brEsc(t.id)+'\') | رجّع | brUndo(\''+brEsc(t.id)+'\') | ai-agent/index.html:10073 |
-| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10082 |
-| brGateRevoke('+r.i+') | امسح | brGateRevoke('+r.i+') | ai-agent/index.html:10086 |
-| bkMore() | كمّل القراءة | bkMore() | ai-agent/index.html:10247 |
-| dgSend() | ابعت التقرير | dgSend() | ai-agent/index.html:10311 |
-| dgExport() | تصدير | dgExport() | ai-agent/index.html:10311 |
-| dgClear() | مسح | dgClear() | ai-agent/index.html:10312 |
-| dgClose() | قفل | dgClose() | ai-agent/index.html:10313 |
-| dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | ai-agent/index.html:11091 |
-| dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | ai-agent/index.html:11129 |
-| nvCloudMemoryButton |  | nvCloudMemoryToggle() | ai-agent/index.html:11710 |
+| menu | زرار openDrawer | openDrawer() | openDrawer() |
+| offChip | بدون نت — دوس للسجل | dgOpen() | بدون نت — دوس للسجل |
+| voiceBtn | زرار toggleVoice | toggleVoice() | بدون نت |
+| gear | زرار toggleSettings | toggleSettings() | بدون نت |
+| (بلا id) | back | toggleSettings() | back |
+| offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | الوضع بدون نت: مقفول |
+| rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | فلتر الهدير (تحت 20 هرتز): شغال |
+| arzSpeedBtn | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) | arzSpeedTap() | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) |
+| diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
+| ctrBtn | عقد نتيجة الأدوات: مقفول | ctrToggle() | عقد نتيجة الأدوات: مقفول |
+| ctrExpBtn | تصدير سجل الأدوات | ctrExport() | تصدير سجل الأدوات |
+| (بلا id) | اختبر اتصال السيرفر | nvServerTest() | اختبر اتصال السيرفر |
+| (بلا id) | جرّب رد | nvServerTryReplyUI() | جرّب رد |
+| (بلا id) | اختبار المفتاح | testKey() | اختبار المفتاح |
+| naturalBtn | الصوت الناعم شغال | toggleNatural() | الصوت الناعم شغال |
+| glBtn | المكالمة المباشرة مقفولة | toggleGL() | المكالمة المباشرة مقفولة |
+| (بلا id) | رجّع الافتراضي | kemetoneToneReset() | رجّع الافتراضي |
+| (بلا id) | سجّل إثبات الصوت | kemetoneProve() | سجّل إثبات الصوت |
+| (بلا id) | شوف التسجيلات | kemetoneProofsList() | شوف التسجيلات |
+| (بلا id) | امسح التسجيلات | kemetoneProofsDelete() | امسح التسجيلات |
+| (بلا id) | فحص الأصوات | voiceCheck() | فحص الأصوات |
+| (بلا id) | انسخ التقرير | vsCopy() | انسخ التقرير |
+| natFbBtn | الصوت الاحتياطي | natFbTog() | الصوت الاحتياطي |
+| wakeBtn | كلمة التنبيه: مقفولة | wakeTog() | كلمة التنبيه: مقفولة |
+| wakeDlBtn | نزّل المحدّد السمعي (68 ميجا) | wakeDl() | نزّل المحدّد السمعي (68 ميجا) |
+| nbBtn | تنزيل الصوت (حوالي 30 ميجا) | nbClick() | تنزيل الصوت (حوالي 30 ميجا) |
+| nbDel | مسح الصوت | nbDelete() | مسح الصوت |
+| (بلا id) | اختبار الصوت | testVoice() | اختبار الصوت |
+| brainDlBtn | تنزيل الموديل | brainDl() | تنزيل الموديل |
+| brainDelBtn | مسح الموديل | brainDel() | مسح الموديل |
+| brainProveBtn | جرّب دماغ نوفا | brainProve() | جرّب دماغ نوفا |
+| (بلا id) | سجل التشخيص | dgOpen() | سجل التشخيص |
+| offBtn | الوضع بدون نت: مقفول | offToggle() | الوضع بدون نت: مقفول |
+| (بلا id) | نفّذ | agStart() | نفّذ |
+| (بلا id) | وقف | agStop() | وقف |
+| (بلا id) | افتح تحكم نوفا (خدمة الوصول) | try{Android.openControl()}catch(e){} | افتح تحكم نوفا (خدمة الوصول) |
+| (بلا id) | حفظ نسخة | backupData() | حفظ نسخة |
+| (بلا id) | استرجاع نسخة | document.getElementById('restoreFile').click() | استرجاع نسخة |
+| (بلا id) | إضافة | rmAdd() | إضافة |
+| guardBtn | تشغيل الحارس | toggleGuard() | تشغيل الحارس |
+| outsideBtn | السؤال بره الكتب: مسموح | nvToggleOutside() | السؤال بره الكتب: مسموح |
+| aliveBtn | نوفا حية: مقفولة | toggleAlive() | نوفا حية: مقفولة |
+| aliveTgBtn | تليجرام مع نوفا الحية | toggleAliveTg() | تليجرام مع نوفا الحية |
+| adhkarBtn | تشغيل الأذكار | toggleAdhkar() | تشغيل الأذكار |
+| morningBtn | تشغيل ملخص الصبح | toggleMorning() | تشغيل ملخص الصبح |
+| qtBtn | تشغيل زرار التكلم السريع | toggleQT() | تشغيل زرار التكلم السريع |
+| prayBtn | تشغيل تنبيه الصلاة | togglePray() | تشغيل تنبيه الصلاة |
+| batBtn | تشغيل تنبيه البطارية | toggleBat() | تشغيل تنبيه البطارية |
+| lockBtn | قفل نوفا: مقفول | lockTog() | قفل نوفا: مقفول |
+| (بلا id) | حفظ المهارة | cskAdd() | حفظ المهارة |
+| (بلا id) | نموذج | cskTemplate() | نموذج |
+| (بلا id) | فتح ملف | cskPick() | فتح ملف |
+| proBtn | ... | proTog() | ... |
+| (بلا id) | وقف مؤقت ساعة / كمل | proPause() | وقف مؤقت ساعة / كمل |
+| (بلا id) | جرّب دلوقتي | proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';}) | جرّب دلوقتي |
+| (بلا id) | حدّث القايمة | obRender() | حدّث القايمة |
+| (بلا id) | افحص نفسك | nvCheckUI() | افحص نفسك |
+| (بلا id) | اقترح إصلاحات | nvPlanUI() | اقترح إصلاحات |
+| (بلا id) | جهز طلب التعديل | nvSendReq() | جهز طلب التعديل |
+| (بلا id) | امسح السجل | localStorage.removeItem('aiNvLog');nvCheckUI() | امسح السجل |
+| dryBtn | وضع التجربة: ... | dryTog() | وضع التجربة: ... |
+| (بلا id) | حفظ التوكن | nvUpSaveTok() | حفظ التوكن |
+| (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
+| (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
+| (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
+| asrBtn | نزّل موديل التفريغ | nvAsrDownload() | نزّل موديل التفريغ |
+| orbMiniBtn | الكرة فوق الشات شغالة | orbMiniTog() | الكرة فوق الشات شغالة |
+| avBtn | نزّل الأفاتار | avDownload() | نزّل الأفاتار |
+| nvRetry | إعادة المحاولة |  | إعادة المحاولة |
+| nvLight | وضع خفيف: ... | nvLightTog() | وضع خفيف: ... |
+| (بلا id) | حفظ | saveSettingsUI() | حفظ |
+| (بلا id) | back | closeSkills() | back |
+| (بلا id) | فعّل الأساسية | skStarter() | فعّل الأساسية |
+| (بلا id) | اقفل الكل | skAllOff() | اقفل الكل |
+| (بلا id) | اعرض المهارات | skBrowse() | اعرض المهارات |
+| (بلا id) | back | closeMemory() | back |
+| (بلا id) | أضف | memAdd() | أضف |
+| (بلا id) | صوّر | snapCam() | صوّر |
+| (بلا id) | إغلاق | closeCam() | إغلاق |
+| dockMute | mute |  | mute |
+| dockEnd | end |  | end |
+| modeChip | زرار cycleMode | cycleMode() | إغلاق |
+| offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
+| attachBtn | attachBtn | document.getElementById('attachFile').click() | attachBtn |
+| camBtn | camBtn | openCamera() | camBtn |
+| studyBtn | studyBtn | toggleStudy() | studyBtn |
+| micBtn | micBtn | toggleMic() | micBtn |
+| sendBtn | زرار send | send('typed') | send('typed') |
+| liveSet | settings |  | settings |
+| liveTr | chat |  | chat |
+| liveEnd | end |  | end |
+| liveMute | mute |  | mute |
+| (بلا id) | جرّب تاني | obRetry('+r.id+') | جرّب تاني |
+| (بلا id) | ألغي | obCancel('+r.id+') | ألغي |
+| (بلا id) | \u0644\u0623 |  | \u0644\u0623 |
+| (بلا id) | إلغاء | rmCancel('+r.id+') | إلغاء |
+| (بلا id) | back | brClose() | back |
+| (بلا id) | إقران | brPairOneTap() | إقران |
+| (بلا id) | الإشعارات | brNotifPerm() | الإشعارات |
+| (بلا id) | اتصل | brConnectAuto() | اتصل |
+| (بلا id) | شاشة المطورين | brDev() | شاشة المطورين |
+| (بلا id) | إلغاء الربط | brForget() | إلغاء الربط |
+| (بلا id) | إقران يدوي | brPairManual() | إقران يدوي |
+| (بلا id) | اتصل على البورت ده | brConnectPort() | اتصل على البورت ده |
+| (بلا id) | الصلاحيات | brGo(\'perms\') | الصلاحيات |
+| (بلا id) | الأدوات | brGo(\'labs\') | الأدوات |
+| (بلا id) | رجوع للقايمة | brCur=null;brPerms() | رجوع للقايمة |
+| (بلا id) | ادّي كل الصلاحيات | brGrant() | ادّي كل الصلاحيات |
+| (بلا id) | اشيل | brRevoke(\''+brEsc(r.perm)+'\') | اشيل |
+| (بلا id) | اقرا الصلاحيات تاني | brApp(\''+brEsc(pkg)+'\') | اقرا الصلاحيات تاني |
+| (بلا id) | قواعد البوابة | brGateRules() | قواعد البوابة |
+| (بلا id) | '+brEsc(t.title)+' '+brEsc(t.desc)+' | brLab(\''+brEsc(t.id)+'\') | '+brEsc(t.title)+' '+brEsc(t.desc)+' |
+| (بلا id) | رجوع للأدوات | brLabs() | رجوع للأدوات |
+| (بلا id) | نفّذ | brRun(\''+brEsc(t.id)+'\') | نفّذ |
+| (بلا id) | رجّع | brUndo(\''+brEsc(t.id)+'\') | رجّع |
+| (بلا id) | رجوع للأدوات | brLabs() | رجوع للأدوات |
+| (بلا id) | امسح | brGateRevoke('+r.i+') | امسح |
+| (بلا id) | back | bkBack() | back |
+| (بلا id) | كمّل القراءة | bkMore() | كمّل القراءة |
+| (بلا id) | ابعت التقرير | dgSend() | ابعت التقرير |
+| (بلا id) | تصدير | dgExport() | تصدير |
+| (بلا id) | مسح | dgClear() | مسح |
+| (بلا id) | قفل | dgClose() | قفل |
+| (بلا id) | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' |
+| (بلا id) | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' |
+| nvCloudMemoryButton | زرار nvCloudMemoryToggle | nvCloudMemoryToggle() | خصوصية الذاكرة |
 
 ## الجسور (6)
 | id | java | where |
