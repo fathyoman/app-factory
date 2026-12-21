@@ -27,7 +27,7 @@
 - **memPage** (memPage) — رخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق. <svg viewBox="0 0 24 24" width=
   - أزرار: أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
-  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute، جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل
+  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute، جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
   - أزرار: شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
@@ -35,7 +35,7 @@
 - **bkPage** (bkPage) — nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
-  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، افحص الصوت، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، proBtn، حفظ، back، back، dockEnd، offChatBtn، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، امسح، back، تصدير، مسح
 
