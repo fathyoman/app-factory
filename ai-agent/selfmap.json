@@ -24,7 +24,7 @@
   "counts": {
     "screens": 10,
     "buttons": 148,
-    "bridges": 7,
+    "bridges": 13,
     "permissions": 29,
     "settings": 105,
     "models": 3,
@@ -2165,11 +2165,111 @@
   "bridges": [
     {
       "kind": "bridge",
+      "id": "NovaVoice",
+      "label": "NovaVoice",
+      "java": "Object",
+      "line": 522,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:522",
+      "methods": [],
+      "keys": [
+        "جسر",
+        "صوت",
+        "كلام",
+        "تتكلمي",
+        "سمع",
+        "مصري"
+      ]
+    },
+    {
+      "kind": "bridge",
+      "id": "NovaAvatar",
+      "label": "NovaAvatar",
+      "java": "Object",
+      "line": 541,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:541",
+      "methods": [],
+      "keys": [
+        "جسر",
+        "صورة",
+        "وش"
+      ]
+    },
+    {
+      "kind": "bridge",
+      "id": "NovaTg",
+      "label": "NovaTg",
+      "java": "NovaTelegram",
+      "line": 542,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:542",
+      "methods": [],
+      "keys": [
+        "جسر",
+        "تليجرام",
+        "رسايل"
+      ]
+    },
+    {
+      "kind": "bridge",
+      "id": "NovaTheme",
+      "label": "NovaTheme",
+      "java": "com.builder.htmlapp.theme.NovaThemeBridge",
+      "line": 545,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:545",
+      "methods": [
+        "current",
+        "ids",
+        "list",
+        "tokens",
+        "set"
+      ],
+      "keys": [
+        "جسر",
+        "مظهر",
+        "لون",
+        "شكل"
+      ]
+    },
+    {
+      "kind": "bridge",
+      "id": "NovaBrain",
+      "label": "NovaBrain",
+      "java": "com.builder.htmlapp.localbrain.NovaBrain",
+      "line": 550,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:550",
+      "methods": [
+        "jobStart",
+        "jobPoll",
+        "jobAbandon",
+        "jobBusy",
+        "statusJson",
+        "download",
+        "booksProbe",
+        "downloadProbe",
+        "deleteModel",
+        "setTier",
+        "unload",
+        "ask",
+        "askBooks",
+        "askBooksModel",
+        "facts"
+      ],
+      "keys": [
+        "جسر",
+        "موديل",
+        "دماغ",
+        "عقل",
+        "رد",
+        "اوفلاين",
+        "بدون نت"
+      ]
+    },
+    {
+      "kind": "bridge",
       "id": "NovaRecall",
       "label": "NovaRecall",
       "java": "com.builder.htmlapp.localbrain.NovaRecall",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
       "line": 553,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
       "methods": [
         "add",
         "addBatch",
@@ -2197,8 +2297,8 @@
       "id": "NovaVision",
       "label": "NovaVision",
       "java": "com.builder.htmlapp.ocr.NovaVision",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:556",
       "line": 556,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:556",
       "methods": [
         "statusJson",
         "readStart",
@@ -2219,8 +2319,8 @@
       "id": "NovaSelfLog",
       "label": "NovaSelfLog",
       "java": "com.builder.htmlapp.SelfLog",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:560",
       "line": 560,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:560",
       "methods": [
         "line"
       ],
@@ -2236,8 +2336,8 @@
       "id": "NovaBand",
       "label": "NovaBand",
       "java": "com.builder.htmlapp.band.NovaBandBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:561",
       "line": 561,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:561",
       "methods": [
         "state",
         "start",
@@ -2256,8 +2356,8 @@
       "id": "NovaContract",
       "label": "NovaContract",
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:564",
       "line": 564,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:564",
       "methods": [
         "enabled",
         "accept",
@@ -2277,8 +2377,8 @@
       "id": "NovaBridge",
       "label": "NovaBridge",
       "java": "com.builder.htmlapp.access.AccessApi",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
       "line": 584,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -2310,7 +2410,11 @@
         "gateRevoke"
       ],
       "keys": [
-        "جسر"
+        "جسر",
+        "تحكم",
+        "الوصول",
+        "شاشة",
+        "ادوات"
       ]
     },
     {
@@ -2318,11 +2422,29 @@
       "id": "NovaLifecycleNative",
       "label": "NovaLifecycleNative",
       "java": "LifecycleBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:585",
       "line": 585,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:585",
       "methods": [],
       "keys": [
-        "جسر"
+        "جسر",
+        "حياة",
+        "خلفية",
+        "دورة"
+      ]
+    },
+    {
+      "kind": "bridge",
+      "id": "NativeTts",
+      "label": "NativeTts",
+      "java": "Object",
+      "line": 595,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:595",
+      "methods": [],
+      "keys": [
+        "جسر",
+        "صوت",
+        "كلام",
+        "الجهاز"
       ]
     }
   ],

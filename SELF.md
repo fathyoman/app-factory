@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 10 شاشة · 148 زرار · 7 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 10 شاشة · 148 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (10)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -191,9 +191,14 @@
 | (بلا id) | وقف الذاكرة مؤقتا | memPauseTap() | لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك |
 | (بلا id) | '+t.label+' · '+t.model+' | brainPick(\''+t.tier+'\') | '+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي |
 
-## الجسور (7)
+## الجسور (13)
 | id | java | where |
 |---|---|---|
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:522 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:541 |
+| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:542 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:545 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:550 |
 | NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
 | NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:556 |
 | NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:560 |
@@ -201,8 +206,11 @@
 | NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:564 |
 | NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
 | NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:585 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:595 |
 
 ### طرق الجسور
+- **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, statusJson, download, booksProbe, downloadProbe, deleteModel, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line

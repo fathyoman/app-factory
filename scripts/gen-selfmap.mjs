@@ -119,13 +119,67 @@ const settings = [...new Set([...page.matchAll(/localStorage\.(?:getItem|setItem
 const activity = read('app/src/main/java/com/builder/htmlapp/MainActivity.java');
 const activityPath = 'app/src/main/java/com/builder/htmlapp/MainActivity.java';
 
-const bridges = collect(activity, /addJavascriptInterface\(\s*new\s+([\w.]+)\([^;]*?\),\s*"([^"]+)"\)/g, (m) => ({
-  kind: 'bridge',
-  id: m[2],
-  label: m[2],
-  java: m[1],
-  where: `${activityPath}:{line}`,
-}));
+/* الجسور: كل نداء addJavascriptInterface، مش اللي بيتعمل بـnew بس.
+   السبب: NovaBrain (الموديل) وNovaVoice (الصوت) بيتعملوا كمتغيّر أو كائن داخلي، فكانوا بره الخريطة —
+   يعني «عندك موديل؟» و«صوتك بتاع مين؟» مكانوش بيوصلوا للجسر الحقيقي. */
+function callArgs(text, openParen) {
+  let depth = 0, quote = '';
+  for (let i = openParen; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') { i++; continue; }
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '(') depth++;
+    else if (c === ')') { depth--; if (depth === 0) return text.slice(openParen + 1, i); }
+  }
+  return '';
+}
+
+function bridgeClass(activityText, expr) {
+  const e = expr.trim();
+  const direct = e.match(/^new\s+([\w.]+)\s*\(/);
+  if (direct) return direct[1] === 'Object' ? '(كائن داخلي)' : direct[1];
+  if (!/^[A-Za-z_$][\w$]*$/.test(e)) return '';
+  const decl = activityText.match(new RegExp('([A-Za-z_$][\\w$.]*)\\s+' + e + '\\s*[=;]'));
+  if (decl) {
+    const t = decl[1];
+    if (t !== 'final' && t !== 'return' && t !== 'new') return t;
+  }
+  const assign = activityText.match(new RegExp(e + '\\s*=\\s*new\\s+([\\w.]+)\\('));
+  if (assign) return assign[1] === 'Object' ? '(كائن داخلي)' : assign[1];
+  const factory = activityText.match(new RegExp(e + '\\s*=\\s*([A-Z][\\w.]*)\\.'));
+  if (factory) return factory[1];
+  const reflect = activityText.match(new RegExp('Class\\.forName\\("([\\w.$]+)"\\)[\\s\\S]{0,500}?' + e));
+  if (reflect) return reflect[1];
+  return '';
+}
+
+const bridges = (() => {
+  const out = [];
+  const re = /addJavascriptInterface\(/g;
+  let m;
+  while ((m = re.exec(activity)) !== null) {
+    const open = activity.indexOf('(', m.index);
+    const args = callArgs(activity, open);
+    if (!args) continue;
+    const quoted = args.match(/,\s*"([^"]+)"\s*$/);
+    if (!quoted) continue;
+    const expr = args.slice(0, args.length - quoted[0].length).trim();
+    if (!expr) continue;
+    out.push({
+      kind: 'bridge',
+      id: quoted[1],
+      label: quoted[1],
+      java: bridgeClass(activity, expr) || '(غير معروف)',
+      line: lineOf(activity, m.index),
+      where: `${activityPath}:{line}`,
+    });
+  }
+  return out;
+})();
 
 // طرق كل جسر: من ملف الصنف اللي فيه @JavascriptInterface
 const bridgeMethods = {};
@@ -208,6 +262,14 @@ const EGY_KEYS = [
   { kind: 'permissions', id: /FOREGROUND_SERVICE/, keys: ['خدمة', 'شغالة'] },
   { kind: 'permissions', id: /POST_NOTIFICATIONS/, keys: ['تنبيه', 'اشعار'] },
   { kind: 'bridges', id: /NovaRecall/, keys: ['ذاكرة', 'بتخزني', 'بتفتكري', 'كلامي', 'افتكر', 'حفظ'] },
+  { kind: 'bridges', id: /NovaBrain/, keys: ['موديل', 'دماغ', 'عقل', 'رد', 'اوفلاين', 'بدون نت'] },
+  { kind: 'bridges', id: /^NovaVoice$/, keys: ['صوت', 'كلام', 'تتكلمي', 'سمع', 'مصري'] },
+  { kind: 'bridges', id: /^NativeTts$/, keys: ['صوت', 'كلام', 'الجهاز'] },
+  { kind: 'bridges', id: /^NovaTg$/, keys: ['تليجرام', 'رسايل'] },
+  { kind: 'bridges', id: /^NovaTheme$/, keys: ['مظهر', 'لون', 'شكل'] },
+  { kind: 'bridges', id: /^NovaAvatar$/, keys: ['صورة', 'وش'] },
+  { kind: 'bridges', id: /^NovaBridge$/, keys: ['تحكم', 'الوصول', 'شاشة', 'ادوات'] },
+  { kind: 'bridges', id: /NovaLifecycleNative/, keys: ['حياة', 'خلفية', 'دورة'] },
   { kind: 'bridges', id: /NovaVision/, keys: ['صور', 'قراية', 'اقرا', 'شوف', 'كاميرا', 'ocr'] },
   { kind: 'bridges', id: /NovaVoice/, keys: ['صوت', 'كلام', 'تتكلمي', 'سمع'] },
   { kind: 'bridges', id: /NovaBand/, keys: ['شريط', 'ستاتس', 'حالة'] },
