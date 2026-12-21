@@ -232,7 +232,7 @@
       "kind": "screen",
       "id": "settings",
       "label": "الإعدادات",
-      "where": "ai-agent/index.html:{line}",
+      "where": "ai-agent/index.html:1108",
       "opensWith": "openSettings",
       "line": 1108,
       "buttons": [
@@ -274,7 +274,7 @@
       "kind": "screen",
       "id": "drawer",
       "label": "القائمة الجانبية",
-      "where": "ai-agent/index.html:{line}",
+      "where": "ai-agent/index.html:1708",
       "opensWith": "openDrawer",
       "line": 1708,
       "buttons": [],
@@ -291,7 +291,7 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:{line}",
+      "where": "ai-agent/index.html:6575",
       "opensWith": "openCamera",
       "line": 6575,
       "buttons": [
@@ -317,7 +317,7 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:{line}",
+      "where": "ai-agent/index.html:7292",
       "opensWith": "openLive",
       "line": 7292,
       "buttons": [

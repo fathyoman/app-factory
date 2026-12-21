@@ -101,7 +101,7 @@ const openScreens = (() => {
       kind: 'screen',
       id: idMatch[1],
       label: OPEN_SCREEN_LABELS[idMatch[1]] || m[1],
-      where: 'ai-agent/index.html:{line}',
+      where: pagePath + ':' + lineOf(page, m.index),
       opensWith: m[1],
       line: lineOf(page, m.index),
     });
