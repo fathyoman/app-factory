@@ -79,6 +79,9 @@
     decision_add:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     decision_search:   { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.notes' },
     save_skill:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.skills' },
+    /* أداة بتتصنع وتتحفظ في نفس الصفحة، وبتتقري من السجل بعدها. مش كتابة بره التطبيق. */
+    make_tool:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
+    my_tools:          { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     study_doc:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.books' },
 
     /* ---- files ---- */
@@ -177,7 +180,8 @@
     save_note: 1, fact_add: 1, add_task: 1, complete_task: 1, add_routine: 1, remove_routine: 1,
     cancel_reminder: 1, kb_add: 1, decision_add: 1, save_skill: 1, project_new: 1,
     project_task: 1, project_log: 1, time_log: 1, restore_data: 1, build_app: 1,
-    create_file: 1, voice_note: 1, backup_data: 1, health_log: 1, asset_add: 1
+    create_file: 1, voice_note: 1, backup_data: 1, health_log: 1, asset_add: 1,
+    make_tool: 1, my_tools: 1
   };
 
   function classOf(name) {

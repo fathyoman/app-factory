@@ -11,7 +11,7 @@
 //   --check  يقارن الملفين المولّدين باللي في الريبو ويفشل لو مختلفين (بيتنده في البناء).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(join(here, '..'));
@@ -323,6 +323,33 @@ const modelFiles = [
 ];
 const models = modelFiles.map(([id, label]) => ({ kind: 'model', id, label, where: 'app/src/main/assets/' + id }));
 
+// ---- الأدوات اللي نوفا بتصنعها بنفسها (القوالب) ----
+// الكتالوج بيتقرا من الملف اللي التطبيق بيشغّله فعلًا (ai-agent/nova-forge.js)، مش مكتوب هنا بإيد.
+// يعني أي قالب جديد بيظهر في الخريطة بحكم البناء، و`--check` بيفشل لو الملف المتولّد ما اتحدّثش.
+// الأدوات نفسها بتتولد وقت التشغيل في localStorage، فالخريطة بتقول مكانها وقوالبها، والصفحة
+// بتقرا السجل الحقيقي لما تتسأل.
+await import(pathToFileURL(join(root, 'ai-agent/nova-forge.js')).href);
+const FORGE = globalThis.NovaForge;
+if (!FORGE || !Array.isArray(FORGE.TEMPLATES)) { throw new Error('nova-forge.js did not expose its templates'); }
+const forgeTemplates = FORGE.TEMPLATES.map((t) => ({
+  kind: 'template',
+  id: t.id,
+  label: t.name,
+  icon: t.icon,
+  for: t.blurb,
+  slots: t.slots.slice(),
+  where: 'ai-agent/nova-forge.js',
+}));
+const customTools = {
+  kind: 'customTools',
+  label: 'أدوات بتتصنع من كلامه وقت التشغيل (قوالب جاهزة، مش كود)',
+  storage: FORGE.TOOLS_KEY,
+  state: FORGE.STATE_KEY,
+  madeBy: FORGE.MADE_BY,
+  max: FORGE.MAX_TOOLS,
+  templates: forgeTemplates,
+};
+
 // ---- الحدود: اللي مش موجود، مكتوب صريح ----
 // كل سطر هنا لازم يبقى له سبب في الكود: إما الموديل مش في نسخة الإصدار، أو الجسر مش مسجّل.
 const boundaries = [
@@ -473,6 +500,7 @@ const map = {
     models: models.length,
     boundaries: boundaries.length,
     tools: tools.length,
+    toolTemplates: forgeTemplates.length,
   },
   screens: withKeys('screens', screensWithButtons),
   buttons: withKeys('buttons', withLine(buttons).concat(rows.map((r) => ({ ...r, line: r.line })))),
@@ -480,6 +508,7 @@ const map = {
   permissions: withKeys('permissions', withLine(permissions)),
   settings: withKeys('settings', settings),
   models: withKeys('models', models),
+  customTools,
   boundaries: withKeys('boundaries', boundaries),
   parts: withKeys('parts', parts),
   tools: withKeys('tools', withLine(tools)),
@@ -522,6 +551,10 @@ function toMarkdown(m) {
   table('الإعدادات (localStorage)', m.settings, ['id']);
   table('الموديلات', m.models, ['id', 'label', 'where']);
   table('الأدوات', m.tools, ['id', 'label', 'keys']);
+  lines.push('');
+  lines.push(`## الأدوات اللي بتصنعها بنفسها (${m.customTools.templates.length} قالب)`);
+  lines.push(`بتتخزن في \`${m.customTools.storage}\` وحالتها في \`${m.customTools.state}\`، والمصنوعية \`${m.customTools.madeBy}\`، والحد ${m.customTools.max} أداة. الكتالوج من \`ai-agent/nova-forge.js\`.`);
+  table('قوالب الأدوات', m.customTools.templates, ['id', 'label', 'for', 'where']);
   table('الحدود — اللي مش عندها', m.boundaries, ['id', 'label', 'because']);
   lines.push('');
   return lines.join('\n');

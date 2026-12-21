@@ -15,14 +15,16 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 14 شاشة · 149 زرار · 13 جسر · 29 صلاحية · 106 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 152 زرار · 13 جسر · 29 صلاحية · 106 إعداد · 3 موديل · 3 حد
 
-## الشاشات وأزرارها (14)
+## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
   - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
-- **skPage** (skPage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
+- **forgePage** (forgePage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
+- **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
+- **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
   - أزرار: فعّل الأساسية، اقفل الكل، اعرض المهارات
 - **memPage** (memPage) — رخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق. <svg viewBox="0 0 24 24" width=
   - أزرار: أضف
@@ -35,17 +37,17 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1112
-  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:1712
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:6980
+- **الإعدادات** (settings) — ai-agent/index.html:1137
+  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:1737
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7152
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:7736
+- **الشاشة الحية** (live) — ai-agent/index.html:7924
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
+  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
 
-## كل الأزرار (149)
+## كل الأزرار (152)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -120,6 +122,9 @@
 | nvRetry | إعادة المحاولة |  | إعادة المحاولة |
 | nvLight | وضع خفيف: ... | nvLightTog() | وضع خفيف: ... |
 | (بلا id) | حفظ | saveSettingsUI() | حفظ |
+| (بلا id) | back | closeForge() | back |
+| (بلا id) | back | closeTool() | back |
+| toolDel | امسح | toolDeleteCurrent() | امسح |
 | (بلا id) | back | closeSkills() | back |
 | (بلا id) | فعّل الأساسية | skStarter() | فعّل الأساسية |
 | (بلا id) | اقفل الكل | skAllOff() | اقفل الكل |
@@ -375,7 +380,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (83)
+## الأدوات (85)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -461,6 +466,22 @@
 | asset_list | List assets and flag expired or soon-expiring warranties and due maintenance. |  |
 | lab_log | Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries |  |
 | net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
+| make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
+| my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
+
+## الأدوات اللي بتصنعها بنفسها (7 قالب)
+بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
+
+## قوالب الأدوات (7)
+| id | label | for | where |
+|---|---|---|---|
+| counter | عدّاد | بتدوس فتزيد واحد، وبيفضل محفوظ | ai-agent/nova-forge.js |
+| checklist | قايمة | قايمة حاجات تعلّم عليها وتشيلها | ai-agent/nova-forge.js |
+| timer | مؤقت | بيعد تنازلي من الوقت اللي تحدده | ai-agent/nova-forge.js |
+| calc | حاسبة | جمع وطرح وضرب وقسمة بالأرقام | ai-agent/nova-forge.js |
+| notes | لوحة ملاحظات | بتكتب فيها وبتتحفظ لوحدها | ai-agent/nova-forge.js |
+| tracker | متتبّع | بيسجل رقم مع الوقت ويعرض آخر قيمة والمجموع | ai-agent/nova-forge.js |
+| reminder | تذكير متكرر | بيفكرك كل مدة ثابتة وإنت فاتح التطبيق | ai-agent/nova-forge.js |
 
 ## الحدود — اللي مش عندها (3)
 | id | label | because |

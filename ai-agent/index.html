@@ -221,6 +221,20 @@ html,body,button,input,select,textarea{font-family:'Tajawal',system-ui,-apple-sy
 #skPage .sbody{flex:1;overflow-y:auto;padding:0 14px}
 #skPage .sech{font-size:13px;color:#9aa0a6;margin:20px 8px 8px;font-weight:600}
 #skPage .card{background:#1e1f20;border-radius:22px;padding:6px 0;overflow:hidden}
+#forgePage,#toolPage{position:fixed;inset:0;background:#131314!important;z-index:41;padding-top:env(safe-area-inset-top);transform:translateX(100%);visibility:hidden;display:flex!important;flex-direction:column;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s linear .3s}
+#forgePage.open,#toolPage.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,.8,.3,1),visibility 0s}
+#forgePage .sbar,#toolPage .sbar{display:flex;align-items:center;gap:8px;padding:10px 12px}
+#forgePage .sbar b,#toolPage .sbar b{font-size:20px;font-weight:600;color:#e3e3e3}
+#forgePage .back,#toolPage .back{background:none;border:0;color:#e3e3e3;width:40px;height:40px;border-radius:20px;padding:0;display:flex;align-items:center;justify-content:center}
+#forgePage .sbody,#toolPage .sbody{flex:1;overflow-y:auto;padding:0 14px}
+#forgePage .card{background:#1e1f20;border-radius:22px;padding:6px 0;overflow:hidden}
+#forgePage .row{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
+#forgePage .row:active{background:#2a2b2d}
+#forgePage .rt{flex:1}
+#forgePage .t{font-size:16px;color:#e3e3e3}
+#forgePage .s{font-size:12.5px;color:#9aa0a6;margin-top:2px}
+#forgePage .ic{font-size:22px;width:30px;text-align:center}
+#toolPage iframe{width:100%;height:calc(100vh - 200px);min-height:420px;border:0;border-radius:18px;background:#0f172a}
 #skPage .row{display:flex;align-items:center;gap:14px;padding:14px 16px}
 #skPage .rt{flex:1}#skPage .t{font-size:16px;color:#e3e3e3}#skPage .s{font-size:12.5px;color:#9aa0a6;margin-top:2px;line-height:1.5}
 #skPage .sw{flex:0 0 auto;width:48px;height:28px;border-radius:14px;background:#3c4043;position:relative}
@@ -422,8 +436,18 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div style="padding:12px 16px;border-bottom:1px solid #334155"><a href="#" onclick="openMemory();return false" style="color:#38bdf8;text-decoration:none">ملف الذاكرة (معلومات عنك)</a></div>
 <div style="padding:12px 16px;border-bottom:1px solid #334155"><a href="#" onclick="closeDrawer();setTimeout(function(){openBooks();},120);return false" style="color:#38bdf8;text-decoration:none">كتب التصوف (مكتبتك)</a></div>
 <div id="dayList" style="overflow-y:auto;flex:1"></div>
+<div class="setrow" onclick="closeDrawer();setTimeout(openForge,60)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 01-5 5L4 17v3h3l5.7-5.7a4 4 0 015-5l-2.4 2.4-2.1-2.1z"/></svg><span>أدواتي (اللي صنعتها)</span></div>
 <div class="setrow" onclick="closeDrawer();setTimeout(openSettings,60)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>الإعدادات</span></div>
 </div>
+<div id="forgePage"><div class="sbar"><button class="back" aria-label="back" onclick="closeForge()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>أدواتي</b></div>
+<div class="sbody"><div id="fgSum" style="padding:10px 8px;font-size:13px;color:#9aa0a6;min-height:20px"></div>
+<div class="card" id="fgList"></div>
+<div style="padding:12px 8px;font-size:12px;color:#8b93a1;line-height:1.7">الأدوات دي نوفا صنعتها من كلامك. كل أداة قالب جاهز جوه التطبيق، ومفيش كود بيتكتب ولا بيتنفذ من الموديل. بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق.</div>
+<div style="height:90px"></div></div></div>
+<div id="toolPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeTool()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="toolTitle">أداة</b><button id="toolDel" onclick="toolDeleteCurrent()" style="margin-right:auto;background:#7f1d1d;color:#fff;border:0;border-radius:14px;padding:9px 14px;font-size:13px">امسح</button></div>
+<div class="sbody"><div id="toolMeta" style="padding:6px 8px 10px;font-size:12px;color:#9aa0a6;min-height:18px"></div>
+<iframe id="toolFrame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="أداة"></iframe>
+<div style="height:80px"></div></div></div>
 <div id="skPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeSkills()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>المهارات</b></div>
 <div class="sbody"><div class="s pad" id="skSum2" style="padding:4px 8px 6px;font-size:13px;color:#9aa0a6"></div>
 <div class="fld" style="padding:4px 0"><input id="skQ" placeholder="دور على مهارة" oninput="renderSkills()"></div>
@@ -468,6 +492,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-trace.js"></script>
 <script src="nova-notes.js"></script>
 <script src="nova-self.js"></script>
+<script src="nova-forge.js"></script>
 <script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
@@ -2769,7 +2794,9 @@ var TOOLS=[{function_declarations:[
  {name:'asset_add',description:'Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes.',parameters:{type:'OBJECT',properties:{name:{type:'STRING'},warranty_end:{type:'STRING'},maintenance:{type:'STRING'},note:{type:'STRING'}},required:['name']}},
  {name:'asset_list',description:'List assets and flag expired or soon-expiring warranties and due maintenance.',parameters:{type:'OBJECT',properties:{}}},
  {name:'lab_log',description:'Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries and basic uncertainty.',parameters:{type:'OBJECT',properties:{experiment:{type:'STRING'},note:{type:'STRING'},value:{type:'NUMBER'},unit:{type:'STRING'}},required:['experiment']}},
- {name:'net_check',description:'Check the current network quality: connection type, estimated speed, and measured latency.',parameters:{type:'OBJECT',properties:{}}}
+ {name:'net_check',description:'Check the current network quality: connection type, estimated speed, and measured latency.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'make_tool',description:'Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tracker or reminder. You never write code: you pick the template and fill the slots. Use it when he asks for a thing to count with, a list, a timer, a tracker, or says «اعملي أداة». If the request is unclear, ask one short question first and then call this.',parameters:{type:'OBJECT',properties:{description:{type:'STRING',description:'His request in his own words'},template:{type:'STRING',description:'counter, checklist, timer, calc, notes, tracker or reminder'},name:{type:'STRING'},unit:{type:'STRING'},initial:{type:'NUMBER'},icon:{type:'STRING'},color:{type:'STRING'}},required:['description']}},
+ {name:'my_tools',description:'List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. Built-in tools are never touched.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'list or delete'},query:{type:'STRING',description:'the tool name, for delete'}},required:['action']}}
 ]}];
 /* ===== خريطة القدرات =====
    مصدر واحد للحقيقة: كل أداة في TOOLS ليها سطر هنا، ومفيش سطر هنا من غير أداة.
@@ -2796,6 +2823,7 @@ var CAP_GROUPS=[
  {t:'الحساب والتفكير',tools:['calc','stats_summary','monte_carlo','decision_matrix','compare_text'],u:'حساب دقيق، إحصاء، تقدير احتمالات، مصفوفة قرار، مقارنة نصين'},
  {t:'الأمان',tools:['redact_text','secret_scan','link_check'],u:'تمويه بيانات حساسة، فحص أسرار مسربة، فحص لينك مشبوه'},
  {t:'بناء تطبيقات',tools:['build_app'],u:'يبني تطبيق أندرويد جديد من صفحة HTML واحدة',n:'محتاج مفتاح GitHub محفوظ في الإعدادات'},
+ {t:'أدواتي',tools:['make_tool','my_tools'],u:'تصنع أداة صغيرة جوه التطبيق من قالب جاهز (عدّاد، قايمة، مؤقت، حاسبة، لوحة ملاحظات، متتبّع، تذكير متكرر)، وتشوف الأدوات اللي صنعتها أو تمسح واحدة منها. القوالب هي اللي بتشتغل، ومفيش كود بيتكتب ولا بيتنفذ من الموديل'},
  {t:'واتساب',tools:['whatsapp_summary'],u:'تلخيص إشعارات واتساب',n:'مقفولة في النسخة دي لأن سياسة جوجل بلاي بتمنع قراءة إشعارات تطبيق تاني'}
 ];
 /* اللي التطبيق ما بيعملهوش لسه. مكتوب عشان الموديل يقول «مش موجود» بصراحة وما يخترعش،
@@ -2870,6 +2898,8 @@ function selfLookup(q){
   if(!selfMapReady()){return 'الخريطة مش متاحة في النسخة دي، فمش هخمّن.';}
   var m=SELFMAP,raw=String(q||'').trim();
   if(!raw){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
+  /* الأدوات اللي صنعتها بنفسها مش في الملف المتولّد (بتتولد وقت التشغيل)، فبتتقرا من سجلها. */
+  try{if(window.NovaForge){var _fa=NovaForge.selfAnswer(raw);if(_fa){return _fa;}}}catch(e){}
   var STOP={'عندك':1,'عندها':1,'فين':1,'ايه':1,'إيه':1,'مين':1,'اللي':1,'هو':1,'هي':1,'في':1,'من':1,'على':1,'عن':1,'و':1,'يا':1,'ده':1,'دي':1,'كده':1,'دلوقتي':1,'مش':1,'غير':1,'ليه':1,'ازاي':1,'إزاي':1,'بتاع':1,'بتاعة':1,'ولا':1,'لو':1,'قد':1,'ايه؟':1};
   var KINDS=[['screens','شاشة'],['buttons','زرار'],['bridges','جسر'],['tools','أداة'],['permissions','صلاحية'],['settings','إعداد'],['models','موديل'],['boundaries','حد'],['parts','ويدجت']];
   function norm(t){
@@ -3134,7 +3164,9 @@ var NV_ROUTE_GROUPS=[
  {id:'health',tools:['health_log','asset_add','asset_list','lab_log'],
   w:{'صحه':2,'دواء':3,'دوا':3,'عاده':2,'عادات':2,'ضمان':3,'صيانه':3,'اصول':2,'مختبر':3,'تحليل':2}},
  {id:'calc',tools:['calc','stats_summary','monte_carlo'],
-  w:{'احسب':3,'حساب':2,'ناتج':2,'احصاء':3,'متوسط':3,'نسبه':2}}
+  w:{'احسب':3,'حساب':2,'ناتج':2,'احصاء':3,'متوسط':3,'نسبه':2}},
+ {id:'forge',tools:['make_tool','my_tools','capabilities'],
+  w:{'اداه':3,'ادوات':2,'ادواتي':3,'اصنع':3,'اصنعي':3,'صنعت':2,'قايمه':1,'مؤقت':1,'عداد':1,'حاسبه':1,'متتبع':1,'تذكير':1}}
 ];
 /* مش واضحة؟ دي المجموعة العامة: خمس أدوات بتغطي معظم الكلام اليومي، مش الـ٨١. */
 var NV_ROUTE_GENERAL=['recall','save_note','schedule_reminder','now','capabilities'];
@@ -3399,6 +3431,8 @@ function capBlock(only){
     shown+=keep.length;
     out.push(capGroupLine({t:g.t,tools:keep,u:g.u,n:g.n}));
   }
+  /* أدوات صنعتها بنفسها: بتتقال بالاسم، وإلا الموديل يقول «مش عندي أداة» على أداة شغالة قدامه. */
+  try{if(window.NovaForge){var _fl=NovaForge.capLine();if(_fl){out.push(_fl);}}}catch(e){}
   /* اللي مش معروض موجود برضه: السطر ده بيمنع «مش عندي أداة» على حاجة موجودة. */
   if(have){out.push('وفي أدوات تانية موجودة في التطبيق ومش معروضة في الطلب ده ('+Math.max(0,nvToolCount()-shown)+' أداة). لو الطلب محتاج واحدة منها، نادي capabilities الأول، ومتقولش «مش عندي أداة» قبل ما تناديها.');}
   var miss=[];
@@ -3447,6 +3481,141 @@ function capRules(){
    +'ولو مش متأكد من قدراتك، نادي أداة capabilities الأول قبل ما ترد.';
 }
 /* ===== نهاية خريطة القدرات ===== */
+/* ===== أدوات نوفا اللي بتصنعها بنفسها =====
+   المصدر الواحد لكل حاجة: nova-forge.js. اللي هنا هو التوصيل بس:
+   - forgeSync: تعريفات الأدوات اللي صنعتها بتتحط في نفس جدول TOOLS اللي الموديل بيشوفه.
+   - التوجيه: أداة جديدة بتظهر في الطلب لما اسمها أو كلماتها تتقال، والكلام اللي معناه
+     «اصنع أداة» بيفتح مجموعة make_tool/my_tools.
+   - الأدوات المدمجة ما بتتلمسش: forgeSync بيشيل تعريفات forge_ بس ويرجّع يضيفها من السجل. */
+function forgeDecls(){try{return window.NovaForge?NovaForge.declarations():[];}catch(e){return [];}}
+function forgeSync(){
+  try{
+    var f=TOOLS[0].function_declarations;
+    var keep=f.filter(function(d){return String(d.name||'').indexOf('forge_')!==0;});
+    var mine=forgeDecls();
+    for(var i=0;i<mine.length;i++){keep.push(mine[i]);}
+    TOOLS[0].function_declarations=keep;
+  }catch(e){}
+  return nvToolCount();
+}
+/* توجيه الأدوات: الأدوات اللي صنعتها بتتضاف قبل أدوات النية، عشان الحد (١٢) ما يزقهاش بره. */
+var _nvToolRouteBase=nvToolRoute;
+nvToolRoute=function(text,prev){
+  var r=_nvToolRouteBase(text,prev);
+  try{
+    if(window.NovaForge){
+      var fh=NovaForge.routeHits(text)||[];
+      var names=[];
+      for(var a=0;a<NV_ROUTE_ALWAYS.length;a++){names.push(NV_ROUTE_ALWAYS[a]);}
+      for(var b=0;b<fh.length;b++){if(names.indexOf(fh[b])<0&&names.length<NV_ROUTE_CAP){names.push(fh[b]);}}
+      for(var c=0;c<r.names.length;c++){if(names.indexOf(r.names[c])<0&&names.length<NV_ROUTE_CAP){names.push(r.names[c]);}}
+      r.names=names;
+    }
+  }catch(e){}
+  return r;
+};
+/* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
+function nvForgeMake(a){
+  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  var r=NovaForge.create({template:a.template||'',description:a.description||'',slots:{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color}});
+  if(!r.ok){
+    if(r.reason==='template_unclear'){return 'الوصف مش واضح كفاية. اسأله سؤال واحد: عايزها عدّاد ولا قايمة ولا مؤقت؟ وبعد ما يرد نادي make_tool تاني ومعاه القالب.';}
+    if(r.reason==='too_many'){return 'الحد '+NovaForge.MAX_TOOLS+' أداة. لازم يمسح واحدة الأول، ومش همسح حاجة من غير ما يقول.';}
+    return 'مقدرتش أصنع الأداة: '+r.reason;
+  }
+  try{forgeSync();renderForge();}catch(e){}
+  return 'اتصنعت أداة «'+r.tool.slots.name+'» ('+NovaForge.template(r.tool.template).name+') وبقت في «أدواتي» وفي أدواتك. قولله كده في سطر واحد.';
+}
+function nvForgeMyTools(a){
+  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  var act=String(a.action||'list').toLowerCase();
+  if(act==='delete'){
+    var r=NovaForge.remove(a.query||'');
+    if(!r.ok){
+      var names=NovaForge.list().map(function(x){return x.slots.name;});
+      return 'مفيش أداة بالاسم ده. اللي عندي: '+(names.length?names.join('، '):'مفيش')+'.';
+    }
+    try{forgeSync();renderForge();}catch(e){}
+    return 'مسحت أداة «'+r.tool.slots.name+'» وبياناتها. مفيش أداة تانية اتلمست.';
+  }
+  var list=NovaForge.list();
+  if(!list.length){return 'مافيش أدوات صنعتها لسه.';}
+  return list.map(function(x){return NovaForge.status(x)+' ('+NovaForge.madeLabel(x)+')';}).join('\n');
+}
+/* ===== شاشة أدواتي ===== */
+var FORGE_OPEN_ID='';
+function forgeRow(r){
+  var t=NovaForge.template(r.template);
+  var d=document.createElement('div');d.className='row';
+  var ic=document.createElement('span');ic.className='ic';ic.textContent=(r.slots&&r.slots.icon)||t.icon;
+  var rt=document.createElement('div');rt.className='rt';
+  var tt=document.createElement('div');tt.className='t';tt.textContent=r.slots.name;
+  var ss=document.createElement('div');ss.className='s';ss.textContent=NovaForge.madeLabel(r)+' · '+t.name;
+  rt.appendChild(tt);rt.appendChild(ss);d.appendChild(ic);d.appendChild(rt);
+  d.onclick=function(){openTool(r.id);};
+  return d;
+}
+function renderForge(){
+  var box=document.getElementById('fgList');if(!box){return;}
+  var list=[];try{list=NovaForge.list();}catch(e){list=[];}
+  box.innerHTML='';
+  if(!list.length){
+    var p=document.createElement('div');p.style.padding='14px 16px';p.style.color='#9aa0a6';p.style.fontSize='14px';
+    p.textContent='لسه ما صنعتش أدوات. قوللي في الشات «اعملي أداة …» وأنا أصنعها.';
+    box.appendChild(p);
+  }
+  list.slice().reverse().forEach(function(r){box.appendChild(forgeRow(r));});
+  var s=document.getElementById('fgSum');
+  if(s){s.textContent=list.length?('عندك '+list.length+' أداة صنعتها بنفسي، وكلها محفوظة على الموبايل.'):'';}
+}
+function openForge(){closeDrawer();renderForge();document.getElementById('forgePage').classList.add('open');navOpen('f');}
+function closeForge(){var p=document.getElementById('forgePage');if(p.classList.contains('open')){p.classList.remove('open');navClose();}}
+function openTool(id){
+  var page=document.getElementById('toolPage');
+  var rec=null;
+  try{rec=NovaForge.list().filter(function(r){return r.id===id;})[0];}catch(e){rec=null;}
+  if(!rec){return;}
+  FORGE_OPEN_ID=id;
+  document.getElementById('toolTitle').textContent=rec.slots.name;
+  document.getElementById('toolMeta').textContent=NovaForge.madeLabel(rec)+' · '+NovaForge.template(rec.template).name;
+  var f=document.getElementById('toolFrame');
+  f.removeAttribute('srcdoc');
+  f.setAttribute('srcdoc',NovaForge.docFor(rec));
+  page.classList.add('open');navOpen('t');
+}
+function closeTool(){
+  var p=document.getElementById('toolPage');
+  if(p.classList.contains('open')){p.classList.remove('open');navClose();}
+  FORGE_OPEN_ID='';
+  var f=document.getElementById('toolFrame');if(f){f.removeAttribute('srcdoc');}
+}
+function toolDeleteCurrent(){
+  var rec=null;
+  try{rec=NovaForge.list().filter(function(r){return r.id===FORGE_OPEN_ID;})[0];}catch(e){rec=null;}
+  if(!rec){return;}
+  confirmCard('مسح أداة','هتمسح أداة «'+rec.slots.name+'» وكل بياناتها. مش هينفع ترجع.','امسح').then(function(ok){
+    if(!ok){return;}
+    try{NovaForge.remove(rec.id);}catch(e){}
+    closeTool();
+    try{forgeSync();}catch(e){}
+    renderForge();
+  });
+}
+/* الأداة جوه iframe مقفول (sandbox بمن غير same-origin): بتبعت حالتها برسالة، والصفحة هي اللي
+   بتحفظ. يعني الأداة ما بتقدرش تقرا مفاتيح التطبيق ولا تلمس حاجة بره نفسها. */
+window.addEventListener('message',function(ev){
+  var f=document.getElementById('toolFrame');
+  if(!f||ev.source!==f.contentWindow){return;}
+  var d=ev.data||{};
+  if(d.__forge==='ready'){
+    try{f.contentWindow.postMessage({__forge:'init',state:NovaForge.stateOf(FORGE_OPEN_ID)},'*');}catch(e){}
+  }else if(d.__forge==='state'&&d.id&&d.id===FORGE_OPEN_ID){
+    try{NovaForge.setState(d.id,d.state||{});}catch(e){}
+  }else if(d.__forge==='remind'){
+    try{addMsg('bot','تذكير من أداة «'+(d.name||'')+'»: الوقت جاي.');}catch(e){}
+  }
+});
+try{forgeSync();}catch(e){}
 /* ===== الصلاة والأذان =====
    المواقيت من نفس المصدر اللي المنبهات بتتضرب منه (aladhan، طريقة الهيئة المصرية method 5)،
    عشان السؤال والمنبه ما يختلفوش أبدا. الطريقة مش اختيار في التطبيق، فالأداة ما بتدّعيش إنها بتغيّره:
@@ -4170,7 +4339,7 @@ var GATEKIND={
   /* ما بيغيّرش حاجة */
   /* كتابة في تطبيق تاني: تتشال بالتعديل، لكن البوابة الأصلية بتسأل كل مرة برضه. */
   fill_form:'reversible',
-  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
+  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
@@ -4396,6 +4565,9 @@ async function runToolInner(name,args){
   if(name==='backup_data'){return await nvBackupData();}
   if(name==='restore_data'){return await nvRestoreData();}
   if(name==='self_check'){return nvReport();}
+  if(name==='make_tool'){return nvForgeMake(args||{});}
+  if(name==='my_tools'){return nvForgeMyTools(args||{});}
+  if(window.NovaForge){var _fx=NovaForge.run(name,args||{});if(_fx!==undefined){return _fx;}}
   if(name==='phone_task'){return await runPhoneTask(args||{});}
   if(name==='call_contact'){return await nvCallContact(args||{});}
   if(name==='take_photo'){return await nvTakePhoto(args||{});}
@@ -5783,7 +5955,7 @@ async function readSSE(r){
   return {parts:parts,incomplete:st.incomplete,reason:st.reason};
 }
 
-var NV_RO={capabilities:1,day_digest:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1};
+var NV_RO={capabilities:1,day_digest:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1,my_tools:1};
 function nvGC(m){var g={maxOutputTokens:liveOn?400:(window.__nvQuick?700:2500)};if(!window.__noThink){if(/gemini-2\.5-flash/.test(m)){g.thinkingConfig={thinkingBudget:0};}else if(/gemini-3/.test(m)){g.thinkingConfig={thinkingLevel:window.__nvQuick?'minimal':'low'};}}return g;}
 function nvLog(type,msg){try{var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');a.push({t:Date.now(),k:type,m:typeof msg==='string'?msg.slice(0,200):msg});localStorage.setItem('aiNvLog',JSON.stringify(a.slice(-120)));}catch(e){}}
 /* بوابة واحدة، عند لحظة الإرسال. كل اللي التطبيق فاكره عنه - الملاحظات المحفوظة، والملف اللي
@@ -7156,6 +7328,22 @@ async function send(source){
     thinkReset();
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    /* نوفا بتصنع أدواتها: الطلب اللي معناه «اصنع أداة» بيتنفذ هنا بحتمية، من غير موديل ومن غير
+       نت. الموديل ما بيكتبش كود: القوالب هي اللي بتشتغل، والخانات بتتفلتر قبل ما تتخزن. */
+    if(_t&&!pendingAttach&&window.NovaForge){
+      var _fg=null;
+      try{_fg=NovaForge.turn(_t,Date.now());}catch(e){_fg=null;}
+      if(_fg&&_fg.reply){
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_fg.reply);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_fg.reply);HIST.push({role:'model',text:_fg.reply,ts:Date.now()});}catch(e){}
+        try{if(_fg.action==='create'||_fg.action==='delete'){forgeSync();renderForge();}}catch(e){}
+        try{if(_fg.action==='open'&&_fg.tool){openTool(_fg.tool.id);}}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_fg.reply);}}catch(e){}
+        return;
+      }
+    }
     /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
        الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
     if(_t&&!pendingAttach&&window.NovaQuick){
