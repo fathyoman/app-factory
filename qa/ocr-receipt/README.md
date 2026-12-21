@@ -102,3 +102,15 @@ So the next step is not the row rule. In order: binarise the line crops before t
 (Sauvola per crop, or contrast stretch), try a higher-resolution photo, and only then judge the
 model. The row rule stays as it is (fixed share) until a change is measured to help all three
 images, which is why it was reverted rather than shipped.
+
+### Preparing the line crop (measured, same rows)
+
+| crop preparation | clean synthetic | photographed synthetic |
+|---|---|---|
+| as it comes out of the page | **1.5%** | 8.3% |
+| the recogniser's contrast stretch | 1.9% | **7.5%** |
+| local binarisation (Sauvola on the crop) | 6.0% | 13.2% |
+
+Binarising the crop makes it worse, and the stretch is a wash. On the real photo, with all 26 rows
+found, the best combination (profile rows + stretch) is **79.4% character error and zero lines exact**
+- so the gap there is not image preparation alone.
