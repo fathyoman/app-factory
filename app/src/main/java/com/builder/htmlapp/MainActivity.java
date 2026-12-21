@@ -430,6 +430,9 @@ public class MainActivity extends Activity {
         // ذاكرة محلية للبحث: نسخة من الرسايل في SQLite جانب IndexedDB. القراءة والكتابة من الصفحة،
         // والفشل هنا معناه النسخة ناقصة بس — المحادثة نفسها في مكانها.
         w.addJavascriptInterface(new com.builder.htmlapp.localbrain.NovaRecall(MainActivity.this, this::isTrustedCaller), "NovaRecall");
+        // «نوفا يشوف»: قراءة صورة على الموبايل من غير نت ومن غير مفتاح. الموديل في الـassets،
+        // والصفحة بتسأل، والمهمة بتشتغل على خيط لوحده عشان الصفحة تفضل بترسم وهي مستنية.
+        w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");
         // عقد نتيجة الأداة: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق هو اللي يقول يعني إيه.
         w.addJavascriptInterface(new com.builder.htmlapp.engine.contract.NovaContractBridge(
                 MainActivity.this, this::isTrustedCaller), "NovaContract");

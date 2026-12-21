@@ -1,0 +1,110 @@
+package com.builder.htmlapp.ocr
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The pieces of "Nova sees" that only a whole build can break: the bridge being registered, the model
+ * being in the APK, the checksums matching what the code expects, and the attribution that the
+ * weights' licence requires.
+ *
+ * The reading itself is tested next to its own code; this file tests that the reading can reach the
+ * page at all.
+ */
+class OcrWiringTest {
+
+    private fun repoFile(path: String): File {
+        var d = File("").absoluteFile
+        while (d.parentFile != null && !File(d, "gradle.properties").exists()) d = d.parentFile
+        val f = File(d, path)
+        assertTrue("$path is missing", f.exists())
+        return f
+    }
+
+    @Test
+    fun theBridgeIsRegisteredForThePage() {
+        val main = repoFile("app/src/main/java/com/builder/htmlapp/MainActivity.java").readText()
+        assertTrue(
+            "MainActivity does not register NovaVision, so the page can never see it",
+            main.contains("com.builder.htmlapp.ocr.NovaVision") && main.contains("\"NovaVision\"")
+        )
+    }
+
+    @Test
+    fun theBuildPutsTheModelInTheApkAndChecksWhatItDownloaded() {
+        val yml = repoFile(".github/workflows/build-native.yml").readText()
+        assertTrue("no OCR model step in the build", yml.contains("Offline OCR model"))
+        assertTrue(
+            "the recogniser is not downloaded into the assets",
+            yml.contains("arabic_ocr_nano/weights/rec.onnx") &&
+                yml.contains("app/src/main/assets/ocr/rec.onnx")
+        )
+        assertTrue(
+            "the vocab is not downloaded into the assets",
+            yml.contains("arabic_ocr_nano/weights/vocab.json") &&
+                yml.contains("app/src/main/assets/ocr/vocab.json")
+        )
+        assertTrue("the download is not checked against a checksum", yml.contains("sha256sum -c -"))
+        assertTrue(
+            "the checksum in the build does not match the one the app was measured with",
+            yml.contains("01629a023c0a3431ff0809a5655e906054c3f7982c6a7a478aa852b884ad5d62")
+        )
+        assertTrue(
+            "the checksum in the build does not match the vocab the app was measured with",
+            yml.contains("669a3c3a1126d72f4c51345946fd25f986ef1aa4781755c9aab0f17c6d5745fb")
+        )
+        assertFalse(
+            "the line detector is shipped too: the rows are found by our own code, and det.onnx is 3.7 MB nobody needs",
+            yml.contains("weights/det.onnx")
+        )
+        assertTrue(
+            "the built APK is not checked for the bridge",
+            yml.contains("\"NovaVision\"")
+        )
+    }
+
+    @Test
+    fun theCodeReadsTheSamePathsTheBuildWrites() {
+        assertEquals("ocr/rec.onnx", NanoOcr.MODEL)
+        assertEquals("ocr/vocab.json", NanoOcr.VOCAB)
+        assertTrue(
+            "the engine name must say where the text came from",
+            NanoOcr.ENGINE.contains("offline")
+        )
+    }
+
+    @Test
+    fun theReadingNeverTouchesTheNetwork() {
+        val dir = repoFile("app/src/main/java/com/builder/htmlapp/ocr")
+        for (name in listOf("NanoOcr.kt", "NovaVision.kt", "PageRows.kt", "NanoLine.kt", "NanoVocab.kt")) {
+            // Comments carry the licence link on purpose; the code must not carry a way out.
+            val code = File(dir, name).readLines()
+                .filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }
+                .joinToString("\n")
+            for (forbidden in listOf("http://", "https://", "OkHttp", "HttpURLConnection", "java.net.URL", "Socket")) {
+                assertFalse("$name must stay offline, its code mentions $forbidden", code.contains(forbidden))
+            }
+        }
+    }
+
+    @Test
+    fun theWeightsLicenceTravelsWithTheApp() {
+        val notices = repoFile("NOTICES.md").readText()
+        assertTrue("NOTICES does not mention the OCR model", notices.contains("arabic-ocr-nano"))
+        assertTrue(
+            "the weights are CC BY-SA 4.0 and that has to be written down",
+            notices.contains("CC BY-SA 4.0")
+        )
+        assertTrue(
+            "the share-alike obligation on fine-tuned weights has to be written down",
+            notices.contains("fine-tuned weights must be published")
+        )
+        assertTrue(
+            "the attribution has to name where the model comes from",
+            notices.contains("huggingface.co/ahmadsy/arabic-ocr-nano")
+        )
+    }
+}

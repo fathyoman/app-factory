@@ -23,6 +23,24 @@ linked into a library this app ships, so a publicly distributed APK already carr
 that come with that (source availability for the combined work). That was true before KemeTone and is
 not changed by it.
 
+## What "Nova sees" adds (offline OCR)
+
+| component | how it is included | licence |
+| --- | --- | --- |
+| **arabic-ocr-nano recogniser** (`rec.onnx`, 3.7 MB, and `vocab.json`) | **inside the APK**, in `assets/ocr/`, fetched at build time with its SHA-256 pinned | **weights CC BY-SA 4.0**, code MIT — https://huggingface.co/ahmadsy/arabic-ocr-nano |
+
+The weights are CC BY-SA 4.0: we may use, modify and redistribute them, including commercially, on
+two conditions — **attribution**, and **share-alike on the weights themselves**. Concretely:
+
+- The credit and the licence link are in this file and in the app's own licences screen. We do not
+  claim the model as ours.
+- If we ever fine-tune the recogniser on receipts, the **fine-tuned weights must be published under
+  CC BY-SA 4.0**. That obligation covers the weights, not the rest of the app.
+- The text the model reads is **not** covered by the licence; it is the user's.
+
+The line detector half of the model is not shipped: rows are found by our own code
+(`app/src/main/java/com/builder/htmlapp/ocr/PageRows.kt`).
+
 ## What the Egyptian voice adds
 
 | component | how it is included | licence |
