@@ -5482,9 +5482,9 @@ function speakReply(text){
   if(gtOff&&vpk().indexOf('gm:')===0){if(!GT.noted){GT.noted=true;addStep('صوت Gemini خلص حده المجاني النهارده، هستخدم الصوت الاحتياطي لحد ما يرجع.');}try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}}
   /* Offline there is no Gemini voice to reach: the call would be refused on every spoken reply and
      logged as such. Speak with the voice that is on the phone instead. */
-  if(!gtOff&&!OFF.on&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(cloudVoice())+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='صوت الموبايل الناعم';engHold();Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}});return;}
-  if(naturalOn&&Android.speakNatural){window.__eng='صوت الموبايل الناعم';engHold();Android.speakNatural(text);return;}
-  if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();Android.speak(text);}
+  if(!gtOff&&!OFF.on&&vpk().indexOf('gm:')===0&&gk&&window.gSpeak){window.__eng='Gemini العصبي ('+(cloudVoice())+')';gSpeak(text).catch(function(e){var m=(e&&e.message)||String(e);GT.err=m;window.__eng='';addStep('صوت Gemini مشتغلش: '+gtFriendly(m)+'. بتكلم بصوت تاني.');try{if(natFbOn()&&natReady()){window.__eng='نبرة نيتف (احتياطي)';nnSpeak(text);return;}}catch(e){}if(Android.speakNatural){window.__eng='صوت الموبايل الناعم';engHold();nvVoiceStart();Android.speakNatural(text);}else if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();nvVoiceStart();Android.speak(text);}});return;}
+  if(naturalOn&&Android.speakNatural){window.__eng='صوت الموبايل الناعم';engHold();nvVoiceStart();Android.speakNatural(text);return;}
+  if(Android.speak){window.__eng='صوت الموبايل العادي (آلي)';engHold();nvVoiceStart();Android.speak(text);}
 }
 renderNatural();
 /* حالة الصوت الجديد: من الجسر نفسه، ومفيش جسر معناها مش موجود — مش «جاهز». */
@@ -5905,7 +5905,7 @@ window.__onVoiceError=function(code){mqRestore();
   else{setMic(false);addMsg('bot','مسمعتش كويس، حاول تاني.');}
 };
 window.__onSpeakDone=function(){/* A reply spoken by the phone engine or by Piper has no audio clock to
-  measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+  measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;var _vs=voicePlayed(window.__nvVoiceT0,Date.now());if(_vs>0){TAILR.voiceSec=_vs;TAILR.voiceAt=Date.now();}window.__nvVoiceT0=0;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 
@@ -8102,7 +8102,7 @@ async function vlPreview(id,quiet){
       if(!(window.Android&&Android.speak)){vlMsg('ده بيشتغل على الموبايل بس.');return;}
       var dn=id.slice(4);vlMsg('بجرّب '+(dn||'الصوت الافتراضي')+'...');
       if(Android.setTtsVoice){Android.setTtsVoice(dn);}
-      Android.speak(T);
+      nvVoiceStart();Android.speak(T);
       setTimeout(function(){var c=localStorage.getItem('aiDeviceVoice')||'';if(Android.setTtsVoice){Android.setTtsVoice(c);}},6000);
     }
   }catch(e){vlMsg('الصوت ما اشتغلش: '+(e&&e.message||e));}
@@ -8361,7 +8361,15 @@ async function gtFetch(text,voice){
 /* Did the last reply actually play to its end? The audio clock says how much of the scheduled
    audio was reached when the layer reported the finish; the counter keeps the last one and how
    many replies came up short, so the voice panel can show a fact instead of an impression. */
-var TAILR={n:0,cut:0,last:null,voice:0};
+var TAILR={n:0,cut:0,last:null,voice:0,voiceSec:0,voiceAt:0};
+/* صوت الموبايل مفيش له ساعة صوت زي صوت جوجل، فبنقيس الحاجة الوحيدة اللي بنشوفها: من لحظة ما طلبنا
+   الكلام لحد ما المحرك قال خلص. ده زمن تشغيل، مش طول الملف — وبنسميه كده في السطر. */
+function voicePlayed(t0,now){
+  t0=Number(t0)||0;now=Number(now)||0;
+  if(!t0||!now||now<t0){return 0;}
+  return Math.round((now-t0)/100)/10;
+}
+function nvVoiceStart(){window.__nvVoiceT0=Date.now();}
 function tailNote(played,total){
   played=Number(played)||0;total=Number(total)||0;
   if(total<=0){return;}
@@ -8390,7 +8398,9 @@ function tailRow(){
   var l=TAILR.last;
   if(!l){
     /* صوت الموبايل وPiper مفيش لهم عدّاد صوت، فالسطر بيقول إنه اتكلم بدل ما يقول إنه لسه ما اتكلمش. */
-    if(TAILR.voice>0){return ['آخر رد اتكلم','صوت الموبايل ('+TAILR.voice+' رد، من غير عدّاد صوت)','o','الرقم ده بيقيس صوت جوجل اللي بيتشغّل من الصفحة. صوت الموبايل مفيش له عدّاد، وبيرجّع إنه خلص لما المحرك يقول إنه وقف.'];}
+    if(TAILR.voice>0){
+      var _v=TAILR.voiceSec>0?('آخر واحد اتكلم '+TAILR.voiceSec.toFixed(1)+' ثانية'):'من غير مدة';
+      return ['آخر رد اتكلم','صوت الموبايل ('+TAILR.voice+' رد، '+_v+')','o','صوت الموبايل مفيش له ساعة صوت، فالرقم هنا زمن من لحظة ما طلبنا الكلام لحد ما المحرك قال خلص — مش طول ملف الصوت. صوت جوجل اللي من الصفحة بيقيس ساعته بنفسه.'];}
     return ['آخر رد اتكلم','لسه مفيش رد اتكلم','g','اتكلم رد واحد وشوف الرقم هنا'];
   }
   var p=l.played.toFixed(1),t=l.total.toFixed(1);
