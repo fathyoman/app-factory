@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 10 شاشة · 147 زرار · 7 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 10 شاشة · 148 زرار · 7 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (10)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -35,11 +35,11 @@
 - **bkPage** (bkPage) — nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
-  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، افحص الصوت، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، proBtn، حفظ، back، back، dockEnd، offChatBtn، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، امسح، back، تصدير، مسح
 
-## كل الأزرار (147)
+## كل الأزرار (148)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -163,6 +163,7 @@
 | (بلا id) | كمّل القراءة | bkMore() | كمّل القراءة |
 | (بلا id) | ابعت التقرير | dgSend() | ابعت التقرير |
 | (بلا id) | تصدير | dgExport() | تصدير |
+| (بلا id) | افحص الصوت | audioProbeRun() | افحص الصوت |
 | (بلا id) | مسح | dgClear() | مسح |
 | (بلا id) | قفل | dgClose() | قفل |
 | (بلا id) | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' |

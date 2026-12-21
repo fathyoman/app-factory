@@ -61,6 +61,12 @@ public class KemetoneTts {
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
     private volatile KemetonePost.Settings settings = new KemetonePost.Settings();
+    /**
+     * The sentence the self-test speaks: long enough (about ٢٢ كلمة) that a cut at the end shows up
+     * as a number, and plain enough that nothing in it depends on the phone's state.
+     */
+    static final String AUDIO_TEST_SENTENCE = "النهاردة الصبح صحيت بدري وشربت شاي، وبعدين نزلت الشارع أجيب فطار، ورجعت البيت تاني وقعدت أقرا شوية، ولحد دلوقتي أنا مبسوط ومش تعبان خالص، والحمد لله على كل حال.";
+
     /** The sentence the phone proves the voice with: Egyptian, with ج and ق, and a number. */
     static final String PROOF_SENTENCE = "إزيك يا فتحي، أنا نوفا. النهاردة الجو حلو، والساعة 3 ونص، هساعدك في يومك.";
 
@@ -281,6 +287,105 @@ public class KemetoneTts {
             act.runOnUiThread(new Runnable() {
                 public void run() {
                     try { web.evaluateJavascript("window.__onKemetoneProof&&window.__onKemetoneProof('" + safe + "')", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Measure the voice instead of asking the person whether it sounded right.
+     *
+     * Speaks one known sentence on its own AudioTrack, counts the frames it wrote and the frames the
+     * track says it played before it was stopped, and reports the difference. The normal speaking
+     * path is not touched: this uses a separate track, a separate thread, and it is only reached from
+     * the diagnostics button.
+     *
+     * The result goes to the page as `window.__onAudioProbe(json)` and to the log as one Arabic line.
+     */
+    @JavascriptInterface public void audioSelfTest() {
+        if (!ready) { probeDone("{\"ok\":false,\"line\":\"الصوت مش جاهز، نزّل الموديل الأول\"}"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    float[] audio = engine.speak(g2p, AUDIO_TEST_SENTENCE);
+                    audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
+                    int rate = KemetoneVoice.SAMPLE_RATE;
+                    long written = audio.length;
+                    long played = measure(audio, rate);
+                    String json = com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate);
+                    android.util.Log.i("NOVA_AUDIO", com.builder.htmlapp.audio.AudioProbeMath.line(written, played, rate));
+                    probeDone(json);
+                } catch (Throwable t) {
+                    String why = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                    probeDone("{\"ok\":false,\"line\":\"الفحص فشل: " + why.replace("\"", "") + "\"}");
+                }
+            }
+        }, "kemetone-audio-probe").start();
+    }
+
+    /**
+     * Play [audio] on a fresh track and return how many frames the track says it played before it was
+     * stopped. Its own track on purpose: measuring must not change what the normal path does.
+     */
+    private long measure(float[] audio, int rate) throws Exception {
+        byte[] pcm = new byte[audio.length * 2];
+        for (int i = 0; i < audio.length; i++) {
+            int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
+            pcm[i * 2] = (byte) (s & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack at = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .build();
+        try {
+            at.play();
+            int off = 0;
+            while (off < pcm.length) {
+                int w = at.write(pcm, off, Math.min(pcm.length - off, 8192), AudioTrack.WRITE_BLOCKING);
+                if (w <= 0) { break; }
+                off += w;
+            }
+            final long written = off / 2;
+            /* نفس الانتظار المشترك: الرأس لازم يوصل للمكتوب قبل stop()، وإلا الرقم بيبقى غلط. */
+            return PlaybackDrain.wait(written, rate,
+                    new PlaybackDrain.Head() {
+                        public long playedFrames() { return at.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                    },
+                    new PlaybackDrain.Waiter() {
+                        public void sleepMs(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        }
+                    },
+                    new PlaybackDrain.Alive() {
+                        public boolean alive() { return true; }
+                    },
+                    2000);
+        } finally {
+            try { at.stop(); } catch (Exception ignored) { }
+            at.release();
+        }
+    }
+
+    private void probeDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onAudioProbe&&window.__onAudioProbe('" + safe + "')", null); }
                     catch (Throwable ignored) { }
                 }
             });

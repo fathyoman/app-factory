@@ -23,7 +23,7 @@
   },
   "counts": {
     "screens": 10,
-    "buttons": 147,
+    "buttons": 148,
     "bridges": 7,
     "permissions": 29,
     "settings": 105,
@@ -234,6 +234,7 @@
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
+        "افحص الصوت",
         "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
         "'+rep.label+'",
         "nvCloudMemoryButton"
@@ -1813,6 +1814,21 @@
     {
       "kind": "button",
       "id": "(بلا id)",
+      "label": "افحص الصوت",
+      "handler": "audioProbeRun()",
+      "where": "افحص الصوت",
+      "line": 10496,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
@@ -1840,7 +1856,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 11275,
+      "line": 11276,
       "keys": [
         "زرار",
         "زر",
@@ -1857,7 +1873,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 11313,
+      "line": 11314,
       "keys": [
         "زرار",
         "زر"
@@ -1869,7 +1885,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 11894,
+      "line": 11913,
       "keys": [
         "زرار",
         "زر"
