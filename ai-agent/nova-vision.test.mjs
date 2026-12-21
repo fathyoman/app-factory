@@ -98,3 +98,11 @@ test('the model is credited where the app says what is in the build', () => {
   assert.match(line, /CC BY-SA 4\.0/, 'the weights licence is not named');
   assert.match(line, /huggingface\.co\/ahmadsy\/arabic-ocr-nano/, 'the licence link is not there');
 });
+
+test('the diagnosis shows how long the last read took', () => {
+  assert.match(page, /var VISION_LAST=null/, 'the last read is not remembered');
+  const at = page.indexOf("h.push('ocr: '");
+  const line = page.slice(at - 400, at + 600);
+  assert.match(line, /last read: /, 'the report does not show the last read');
+  assert.match(line, /VISION_LAST\.ms/, 'the milliseconds are not shown');
+});

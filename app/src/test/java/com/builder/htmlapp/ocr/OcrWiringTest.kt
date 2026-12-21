@@ -91,6 +91,29 @@ class OcrWiringTest {
     }
 
     @Test
+    fun theEmulatorSelfTestRunsTheReaderWithTheNetworkOff() {
+        val receiver = repoFile("app/src/debug/java/com/builder/htmlapp/OcrSelfTestReceiver.kt").readText()
+        assertTrue(
+            "the debug receiver has no test for the offline reader",
+            receiver.contains("com.builder.htmlapp.NANO_OCR_SELFTEST")
+        )
+        assertTrue("the self-test does not run the reader", receiver.contains("NanoOcr(ctx)"))
+        assertTrue("the self-test does not report the time it took", receiver.contains("NANO_OCR_MS"))
+        val script = repoFile("scripts/emu-nova.sh").readText()
+        assertTrue("the emulator run does not switch the network off", script.contains("airplane_mode_on 1"))
+        assertTrue(
+            "the emulator run does not ask for the offline reader's self-test",
+            script.contains("com.builder.htmlapp.NANO_OCR_SELFTEST")
+        )
+        assertTrue("the emulator run keeps no screenshot of the airplane-mode read", script.contains("11-airplane-app"))
+        val debug = repoFile(".github/workflows/build-debug.yml").readText()
+        assertTrue(
+            "the debug build does not fetch the reader's model, so the self-test would find nothing",
+            debug.contains("app/src/main/assets/ocr/rec.onnx")
+        )
+    }
+
+    @Test
     fun theWeightsLicenceTravelsWithTheApp() {
         val notices = repoFile("NOTICES.md").readText()
         assertTrue("NOTICES does not mention the OCR model", notices.contains("arabic-ocr-nano"))

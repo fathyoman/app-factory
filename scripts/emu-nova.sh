@@ -97,6 +97,35 @@ else
   echo "OCR models missing, self-test skipped" > shots/ocr.txt
 fi
 
+# 6b) «نوفا يشوف»: القراءة على الموديل الجديد، في وضع الطيران. الجهاز هنا مفصول عن الشبكة فعلاً،
+#     فاللي بيتقرا بيتقرا على الجهاز. الزمن اللي بيتكتب هو زمن المعالج ده، مش تقدير.
+adb shell "svc wifi disable; svc data disable" >> shots/adb.log 2>&1 || true
+adb shell settings put global airplane_mode_on 1 >> shots/adb.log 2>&1 || true
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >> shots/adb.log 2>&1 || true
+sleep 4
+echo "airplane_mode_on=$(adb shell settings get global airplane_mode_on | tr -d '\r')" > shots/airplane.txt
+adb shell "ping -c 1 -W 2 8.8.8.8" > shots/ping-offline.txt 2>&1 || true
+adb shell am start -W -n "$ACT" >> shots/adb.log 2>&1 || true
+sleep 4
+shot 11-airplane-app
+adb logcat -c >> shots/adb.log 2>&1 || true
+adb shell am broadcast -n "$PKG/com.builder.htmlapp.OcrSelfTestReceiver" -a com.builder.htmlapp.NANO_OCR_SELFTEST >> shots/adb.log 2>&1 || true
+for i in $(seq 1 60); do
+  adb logcat -d -s NOVA_OCR:I > shots/nano-ocr.txt 2>&1
+  grep -q 'NANO_OCR_DONE' shots/nano-ocr.txt && break
+  sleep 2
+done
+shot 12-airplane-after-read
+{
+  echo "--- offline reader, airplane mode: $(cat shots/airplane.txt) ---"
+  echo "--- ping while offline ---"
+  cat shots/ping-offline.txt
+  echo "--- logcat NOVA_OCR ---"
+  cat shots/nano-ocr.txt
+} >> shots/ocr.txt
+adb shell settings put global airplane_mode_on 0 >> shots/adb.log 2>&1 || true
+adb shell "svc wifi enable; svc data enable" >> shots/adb.log 2>&1 || true
+
 # 7) /ocr command end to end: accessibility service on, Settings app allowed, screenshot + OCR through NovaCommands
 if [ -f ocr-models/ara.traineddata ]; then
   adb shell settings put secure enabled_accessibility_services "$PKG/com.builder.htmlapp.NovaAccessibilityService" >> shots/adb.log 2>&1
@@ -135,9 +164,9 @@ ls -l shots > shots/listing.txt 2>&1
 RED=0
 for f in shots/*.txt; do
   [ -f "$f" ] || continue
-  if grep -qE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f"; then
+  if grep -qE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|NANO_OCR_FAIL|NANO_OCR_ERROR|"ok":false|FAIL ' "$f"; then
     echo "RED in $f:"
-    grep -nE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f" | head -5
+    grep -nE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|NANO_OCR_FAIL|NANO_OCR_ERROR|"ok":false|FAIL ' "$f" | head -5
     RED=1
   fi
 done

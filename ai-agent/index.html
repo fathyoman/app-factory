@@ -6346,6 +6346,8 @@ function typedPersonality(source, voiceReplies, live, text){
    الصورة بتوصل من الصفحة base64، والقراءة بتحصل في التطبيق (NovaVision)، والنص بيرجع للصفحة.
    نفس شكل شغلانة الدماغ المحلي: بنسأل كل 250 مللي بدل ما نعلّق الصفحة، وبنوقف عند مهلتنا. */
 var VISION_MS=20000;
+/* آخر قراءة: كام سطر وكام مللي وبأي محرك. بيتعرض في سجل التشخيص عشان الوقت يتشاف من غير ما نسأل. */
+var VISION_LAST=null;
 function visionB(){try{return window.NovaVision||null}catch(e){return null}}
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
 function visionReady(){return !!visionSt().ready;}
@@ -6550,6 +6552,7 @@ async function send(source){
       visionFieldsTxt=visionFieldsLine(visionFields(_vr.text));
       text=(userSaid?userSaid+'\n\n':'')+'النص اللي في الصورة:\n'+_vr.text;
       att={name:att.name,text:_vr.text,ocr:true};
+      VISION_LAST={lines:_vr.lines||0,ms:_vr.ms||0,engine:_vr.engine||'',at:Date.now()};
       try{DG.add('vision','read ok lines='+(_vr.lines||0)+' ms='+(_vr.ms||0)+' engine='+(_vr.engine||''));}catch(_){}
     }else{
       try{DG.add('vision','read failed: '+((_vr&&(_vr.reason||_vr.kind))||'unknown'));}catch(_){}
@@ -10433,7 +10436,8 @@ function dgReportText(){
   /* نسبة العمل اللي رخصة الأوزان بتطلبها: الموديل اللي بيقرا الصور، واسم رخصته ولينكها. */
   try{
     var _vs=visionSt();
-    h.push('ocr: '+(_vs.ready?'ready':'not ready')+' | arabic-ocr-nano recogniser (weights CC BY-SA 4.0, code MIT) | https://huggingface.co/ahmadsy/arabic-ocr-nano');
+    var _vl2=VISION_LAST?(' | last read: '+VISION_LAST.lines+' lines in '+VISION_LAST.ms+' ms'):' | last read: none yet';
+    h.push('ocr: '+(_vs.ready?'ready':'not ready')+_vl2+' | arabic-ocr-nano recogniser (weights CC BY-SA 4.0, code MIT) | https://huggingface.co/ahmadsy/arabic-ocr-nano');
   }catch(e){}
   /* Every result that exists, in the order it ran. This used to walk DGMETA, so seven tests ran,
      were counted in the summary and never appeared in the file at all. */

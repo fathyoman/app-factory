@@ -56,6 +56,32 @@ class OcrSelfTestReceiver : BroadcastReceiver() {
             }.start()
             return
         }
+        if (intent.action == "com.builder.htmlapp.NANO_OCR_SELFTEST") {
+            Thread {
+                try {
+                    /* «نوفا يشوف»: صفحة عربية مرسومة على الجهاز، بتتقرا بالموديل اللي في الـAPK، من
+                       غير نت. الأرقام اللي بتطلع هنا هي الزمن الحقيقي على معالج الجهاز. */
+                    val page = renderPage()
+                    val nano = com.builder.htmlapp.ocr.NanoOcr(ctx)
+                    Log.i(TAG, "NANO_READY: " + nano.ready() + " why=" + nano.why())
+                    val r = nano.read(page)
+                    if (r == null) {
+                        Log.e(TAG, "NANO_OCR_FAIL: " + nano.why())
+                    } else {
+                        Log.i(TAG, "NANO_OCR_LINES: " + r.lines)
+                        Log.i(TAG, "NANO_OCR_MS: " + r.ms)
+                        Log.i(TAG, "NANO_OCR_ENGINE: " + r.engine)
+                        for (line in r.text.split("\n")) Log.i(TAG, "NANO_OCR_RESULT: " + line)
+                    }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "NANO_OCR_ERROR: $t")
+                } finally {
+                    Log.i(TAG, "NANO_OCR_DONE")
+                    pending.finish()
+                }
+            }.start()
+            return
+        }
         Thread {
             try {
                 val ocr = OcrEngine(ctx.filesDir)
@@ -69,6 +95,30 @@ class OcrSelfTestReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }.start()
+    }
+
+    /** A receipt-like page: five lines, Arabic and digits, on white. */
+    private fun renderPage(): Bitmap {
+        val bmp = Bitmap.createBitmap(1000, 700, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.WHITE)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.BLACK
+        p.textSize = 54f
+        p.textAlign = Paint.Align.RIGHT
+        val lines = listOf(
+            "مطعم الشرقاوي",
+            "شارع الجيش - طنطا",
+            "الاجمالي 205.00",
+            "التاريخ: 20/12/2026",
+            "شكرا لزيارتكم"
+        )
+        var y = 110f
+        for (line in lines) {
+            c.drawText(line, 950f, y, p)
+            y += 120f
+        }
+        return bmp
     }
 
     private fun render(text: String): Bitmap {
