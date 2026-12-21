@@ -39,7 +39,7 @@ const MAP = {
   permissions: [{ id: 'CAMERA', label: 'android.permission.CAMERA', where: 'm:1' }],
   settings: [{ id: 'aiProvider' }],
   models: [{ id: 'arz-esp.zip', label: 'صوت مصري' }],
-  boundaries: [{ id: 'no-reader-in-release', label: 'قراءة الصور مش في نسخة الإصدار', because: 'build-native مابينزّلش الموديل' }],
+  boundaries: [{ id: 'no-reader-in-release', short: 'قراية الصور', label: 'قراءة الصور مش في نسخة الإصدار', because: 'build-native مابينزّلش الموديل' }],
 };
 
 function load(map) {
@@ -52,23 +52,22 @@ test('the kernel says who she is, her duty, what she has and what she does not',
   const k = load(MAP).selfKernel();
   assert.match(k, /نوفا/);
   assert.match(k, /واجبك/);
-  assert.match(k, /الشاشات/);
-  assert.match(k, /اللي مش عندك/);
-  assert.match(k, /قراءة الصور مش في نسخة الإصدار/, 'the boundary has to be in the always-on kernel');
+  assert.match(k, /واجبك/);
+  assert.match(k, /مش عندك: /, 'the boundary list has to be in the always-on kernel');
   assert.match(k, /selfmap/, 'the kernel has to point at the inspector tool');
 });
 
-test('each screen is one line and carries its own buttons', () => {
+test('no screen or button names in the kernel: they live in the tool', () => {
   const k = load(MAP).selfKernel();
-  const screenLines = k.split('\n').filter((l) => l.startsWith('شاشة '));
-  assert.equal(screenLines.length, 2, 'one line per screen');
-  assert.match(screenLines[0], /dgClose/);
-  assert.match(screenLines[1], /sendBtn/);
+  assert.doesNotMatch(k, /dgClose/, 'a button id leaked into the kernel');
+  assert.doesNotMatch(k, /شاشة dgBox/, 'a screen line leaked into the kernel');
+  assert.match(k, /selfmap/, 'the kernel must point at the tool that holds the details');
 });
 
 test('the kernel stays short enough for a small local model', () => {
   const k = load(MAP).selfKernel();
-  assert.ok(k.split('\n').length <= 12, 'kernel grew to ' + k.split('\n').length + ' lines');
+  assert.ok(k.split('\n').length <= 6, 'kernel grew to ' + k.split('\n').length + ' lines');
+  assert.ok(k.length <= 600, 'kernel grew to ' + k.length + ' characters');
 });
 
 test('a thing that exists is found with its place in the code', () => {

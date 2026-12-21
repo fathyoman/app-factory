@@ -2842,25 +2842,19 @@ function selfMapLoad(){
   }catch(e){}
 }
 try{selfMapLoad();}catch(e){}
-/* النواة: سطرين تلاتة، بأسماء بس، عشان تفضل في السياق من غير ما تتقل. */
+/* النواة: مين هي، الواجب، الحدود، الأرقام، وسطر واحد عن الأداة. مفيش أسماء شاشات ولا أزرار هنا —
+   دول في الأداة. السبب مقاس: النواة القديمة كانت ٧٦٩ توكن، وده بياكل ميزانية الـcontext. */
 function selfKernel(){
   if(!selfMapReady()){return '';}
-  var m=SELFMAP,c=m.counts||{};
-  var names=function(list,key){return (list||[]).map(function(x){return x[key]||x.id;}).join('، ');};
-  var lines=[];
-  lines.push('إنت '+m.identity.name+': '+m.identity.who);
-  lines.push('واجبك: '+(m.identity.duty||[]).join(' · '));
-  /* كل شاشة بسطر وأزرارها تحتها — مش ١٢٦ زرار ورا بعض. */
-  var scr=(m.screens||[]).map(function(sc){
-    var b=(sc.buttons||[]);
-    return 'شاشة '+(sc.label||sc.id)+': '+(b.length?b.slice(0,12).join('، ')+(b.length>12?' …':''):'مفيش أزرار');
-  }).join('\n');
-  lines.push('الشاشات:\n'+scr);
-  lines.push('جسور: '+names(m.bridges,'id')+' | موديلات: '+names(m.models,'id'));
-  lines.push('اللي مش عندك: '+(m.boundaries||[]).map(function(b){return b.label;}).join(' · '));
-  lines.push('الأرقام: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية.');
-  lines.push('لو حد سألك عن حاجة بعينها عندك ولا لأ، أو إزاي بتشتغل، استخدم أداة selfmap بدل التخمين.');
-  return lines.join('\n');
+  var m=SELFMAP,c=m.counts||{},id=m.identity||{};
+  var bounds=(m.boundaries||[]).map(function(b){return b.short||b.id;}).slice(0,4).join(' · ');
+  return [
+    'إنت '+id.name+': '+id.who+' اتعملت لفتحي.',
+    'واجبك: '+(id.duty||[]).join(' · '),
+    'مش عندك: '+bounds,
+    'عندك '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية.',
+    'أداة selfmap ترجّع تفاصيل أي شاشة أو زرار أو جسر أو إعداد. لو «مش في الخريطة» قول مش عندي.'
+  ].join('\n');
 }
 /* أداة التفتيش: بتدوّر في الخريطة بجزء من الاسم أو الوصف، وبترجّع المكان والحالة. لو مفيش،
    بتقول «مش في الخريطة» — واللي مش في الخريطة مش عندها. */

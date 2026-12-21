@@ -7,13 +7,13 @@
   },
   "identity": {
     "name": "نوفا",
-    "who": "مساعد على موبايل فتحي، بيتكلم مصري، وبيشتغل من غير نت لما يقدر.",
-    "madeFor": "فتحي محمد — عشان يخلّص حاجاته من الموبايل من غير ما يلف على تطبيقات.",
+    "who": "مساعد على موبايل فتحي، بيتكلم مصري.",
+    "madeFor": "اتعملت لفتحي عشان يخلّص حاجاته.",
     "duty": [
-      "يرد على أسئلته بالعربي المصري، قصير ومباشر",
-      "يشتغل أوفلاين على قد ما عنده (الموديل المحلي، الكتب، الذاكرة)",
-      "يقول «مش عندي» بدل ما يخترع، ولو مش متأكد يقول «مش متأكد»",
-      "ما يبعتش حاجة على الشبكة من غير ما فتحي يوافق"
+      "ترد بالمصري، قصير",
+      "تشتغل أوفلاين على اللي عندك",
+      "تقول «مش عندي» بدل ما تخترع",
+      "ما تبعتش حاجة على النت من غير إذنه"
     ],
     "notMyJob": [
       "مش بديل للطبيب ولا للمحامي ولا للبنك",
@@ -151,7 +151,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 9927,
+      "line": 9921,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
@@ -162,7 +162,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 9967,
+      "line": 9961,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -180,7 +180,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l",
-      "line": 10151,
+      "line": 10145,
       "buttons": [
         "كمّل القراءة"
       ]
@@ -190,7 +190,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 10341,
+      "line": 10335,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -1006,7 +1006,7 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 3513
+      "line": 3507
     },
     {
       "kind": "button",
@@ -1014,7 +1014,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 6327
+      "line": 6321
     },
     {
       "kind": "button",
@@ -1022,7 +1022,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 9927
+      "line": 9921
     },
     {
       "kind": "button",
@@ -1030,7 +1030,7 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 9962
+      "line": 9956
     },
     {
       "kind": "button",
@@ -1038,7 +1038,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 9962
+      "line": 9956
     },
     {
       "kind": "button",
@@ -1046,7 +1046,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 9962
+      "line": 9956
     },
     {
       "kind": "button",
@@ -1054,7 +1054,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 9962
+      "line": 9956
     },
     {
       "kind": "button",
@@ -1062,7 +1062,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 9962
+      "line": 9956
     },
     {
       "kind": "button",
@@ -1070,7 +1070,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 9970
+      "line": 9964
     },
     {
       "kind": "button",
@@ -1078,7 +1078,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 9974
+      "line": 9968
     },
     {
       "kind": "button",
@@ -1086,7 +1086,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 9978
+      "line": 9972
     },
     {
       "kind": "button",
@@ -1094,7 +1094,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 9978
+      "line": 9972
     },
     {
       "kind": "button",
@@ -1102,7 +1102,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 10046
+      "line": 10040
     },
     {
       "kind": "button",
@@ -1110,7 +1110,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 10048
+      "line": 10042
     },
     {
       "kind": "button",
@@ -1118,7 +1118,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 10051
+      "line": 10045
     },
     {
       "kind": "button",
@@ -1126,7 +1126,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 10086
+      "line": 10080
     },
     {
       "kind": "button",
@@ -1134,7 +1134,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 10093
+      "line": 10087
     },
     {
       "kind": "button",
@@ -1142,7 +1142,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 10095
+      "line": 10089
     },
     {
       "kind": "button",
@@ -1150,7 +1150,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10103
+      "line": 10097
     },
     {
       "kind": "button",
@@ -1158,7 +1158,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 10106
+      "line": 10100
     },
     {
       "kind": "button",
@@ -1166,7 +1166,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 10106
+      "line": 10100
     },
     {
       "kind": "button",
@@ -1174,7 +1174,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10115
+      "line": 10109
     },
     {
       "kind": "button",
@@ -1182,7 +1182,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 10119
+      "line": 10113
     },
     {
       "kind": "button",
@@ -1190,7 +1190,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 10151
+      "line": 10145
     },
     {
       "kind": "button",
@@ -1198,7 +1198,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 10280
+      "line": 10274
     },
     {
       "kind": "button",
@@ -1206,7 +1206,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 10344
+      "line": 10338
     },
     {
       "kind": "button",
@@ -1214,7 +1214,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 10344
+      "line": 10338
     },
     {
       "kind": "button",
@@ -1222,7 +1222,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 10345
+      "line": 10339
     },
     {
       "kind": "button",
@@ -1230,7 +1230,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 10346
+      "line": 10340
     },
     {
       "kind": "button",
@@ -1238,7 +1238,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 11124
+      "line": 11118
     },
     {
       "kind": "button",
@@ -1246,7 +1246,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 11162
+      "line": 11156
     },
     {
       "kind": "button",
@@ -1254,7 +1254,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 11743
+      "line": 11737
     }
   ],
   "bridges": [
@@ -2240,16 +2240,19 @@
   "boundaries": [
     {
       "id": "no-reader-in-release",
+      "short": "قراية الصور في نسخة الإصدار",
       "label": "قراءة الصور مش في نسخة الإصدار (الموديل بيتحمّل في build-debug بس)",
       "because": "build-native.yml مابينزّلش ocr/rec.onnx، وOcrWiringTest بيتأكد من غيابه في الإصدار"
     },
     {
       "id": "no-transcription-model",
+      "short": "تفريغ صوتي محلي",
       "label": "مفيش موديل تفريغ صوتي محلي (التفريغ محتاج تنزيل ٦٩ ميجا)",
       "because": "الصفحة بتقول «نزّل موديل التفريغ (69 ميجا)» — يعني مش موجود افتراضيًا"
     },
     {
       "id": "no-calls",
+      "short": "اتصال أو رسايل",
       "label": "مفيش اتصال تليفوني أو رسايل SMS بترسلها بنفسها",
       "because": "مفيش جسر اتصال/رسايل مسجّل في MainActivity"
     }

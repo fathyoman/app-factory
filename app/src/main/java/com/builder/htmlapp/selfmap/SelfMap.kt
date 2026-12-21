@@ -31,27 +31,18 @@ class SelfMap private constructor(private val json: JSONObject) {
         if (id.length() == 0) return ""
         val duty = (0 until (id.optJSONArray("duty")?.length() ?: 0))
             .map { id.getJSONArray("duty").optString(it) }.joinToString(" · ")
-        val names = { key: String ->
-            array(key).map { it.optString("id") }.filter { it.isNotEmpty() }.joinToString("، ")
-        }
-        // كل شاشة بسطر وأزرارها تحتها: الموديل بيلاقي الحاجة بالشاشة، والنواة تفضل قصيرة.
-        val screens = array("screens").joinToString("\n") { sc ->
-            val b = sc.optJSONArray("buttons")
-            val btns = (0 until (b?.length() ?: 0)).map { b!!.optString(it) }
-            "شاشة " + sc.optString("label").ifEmpty { sc.optString("id") } + ": " +
-                (if (btns.isEmpty()) "مفيش أزرار" else btns.take(12).joinToString("، ") + (if (btns.size > 12) " …" else ""))
-        }
-        val bounds = array("boundaries").map { it.optString("label") }.joinToString(" · ")
+        val bounds = array("boundaries").map { it.optString("short").ifEmpty { it.optString("id") } }
+            .take(4).joinToString(" · ")
         val c = counts
+        /* النواة قصيرة عن قصد: ١٨٤ توكن بالـtokenizer بتاع Qwen3. مفيش أسماء شاشات ولا أزرار هنا —
+           دول في أداة selfmap. كل توكن هنا بيتخصم من الرد على التليفون. */
         return listOf(
-            "إنت " + id.optString("name") + ": " + id.optString("who"),
+            "إنت " + id.optString("name") + ": " + id.optString("who") + " اتعملت لفتحي.",
             "واجبك: " + duty,
-            "الشاشات:\n" + screens,
-            "جسور: " + names("bridges") + " | موديلات: " + names("models"),
-            "اللي مش عندك: " + bounds,
-            "الأرقام: " + c.optInt("screens") + " شاشة، " + c.optInt("buttons") + " زرار، " +
+            "مش عندك: " + bounds,
+            "عندك " + c.optInt("screens") + " شاشة، " + c.optInt("buttons") + " زرار، " +
                 c.optInt("bridges") + " جسر، " + c.optInt("permissions") + " صلاحية.",
-            "لو حد سألك عن حاجة بعينها عندك ولا لأ، أو إزاي بتشتغل، استخدم أداة selfmap بدل التخمين."
+            "أداة selfmap ترجّع تفاصيل أي شاشة أو زرار أو جسر أو إعداد. لو «مش في الخريطة» قول مش عندي."
         ).joinToString("\n")
     }
 
