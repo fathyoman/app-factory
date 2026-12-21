@@ -94,3 +94,12 @@ test('the settings people ask about carry an Arabic name, not just the raw key',
     assert.ok(sc.label.includes(id), id + ' lost its raw key');
   }
 });
+
+test('الويدجت جوه الخريطة بملفاته، وبيقول حالة بس', () => {
+  const parts = map.parts || [];
+  const w = parts.find((p) => p.id === 'NovaWidget');
+  assert.ok(w, 'the widget is not in the map');
+  assert.ok(/حالة بس/.test(w.label), 'the widget line does not say it shows a state only: ' + w.label);
+  assert.ok(!/آخر رد|نص الرد/.test(w.label), 'the widget line promises reply text');
+  assert.ok(readFileSync(new URL('../' + w.where, import.meta.url), 'utf8').length > 0, 'the widget file is gone: ' + w.where);
+});

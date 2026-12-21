@@ -192,6 +192,18 @@ const settings = [...new Set([...page.matchAll(/localStorage\.(?:getItem|setItem
   .sort()
   .map((key) => ({ kind: 'setting', id: key, label: SETTING_LABELS[key] ? (SETTING_LABELS[key] + ' (' + key + ')') : key, where: pagePath }));
 
+// ---- الويدجت: سطح بره التطبيق ----
+/* الويدجت مش شاشة في الصفحة ومش زرار، وكان غايب من الخريطة خالص: «فين الويدجت؟» كانت بترجّع
+   «مش في الخريطة» وهو موجود ومتركّب. سطره بيقول حالته بس — القاعدة إنه ما يعرضش كلام حد. */
+const widgetProvider = 'app/src/main/java/com/builder/htmlapp/NovaWidget.java';
+const widgetLayout = 'app/src/main/res/layout/nova_widget.xml';
+read(widgetProvider);
+read(widgetLayout);
+const parts = [
+  { kind: 'part', id: 'NovaWidget', label: 'الويدجت اللي على شاشة القفل — حالة بس (جاهزة / بتفكر + ثواني / خلصت)', where: widgetProvider },
+  { kind: 'part', id: 'nova_widget', label: 'شكل الويدجت اللي بيتحط على الشاشة', where: widgetLayout },
+];
+
 // ---- أندرويد: الجسور والصلاحيات ----
 const activity = read('app/src/main/java/com/builder/htmlapp/MainActivity.java');
 const activityPath = 'app/src/main/java/com/builder/htmlapp/MainActivity.java';
@@ -325,6 +337,7 @@ const KIND_KEYS = {
   settings: [],
   models: ['موديل', 'مودل', 'دماغ', 'عقل'],
   boundaries: ['حدود', 'ناقص', 'مش عندي'],
+  parts: ['ويدجت', 'widget'],
 };
 
 const EGY_KEYS = [
@@ -437,6 +450,7 @@ const map = {
   settings: withKeys('settings', settings),
   models: withKeys('models', models),
   boundaries: withKeys('boundaries', boundaries),
+  parts: withKeys('parts', parts),
 };
 
 function toMarkdown(m) {
