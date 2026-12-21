@@ -99,6 +99,8 @@ fi
 
 # 6a2) الموديل المحلي: التطبيق ينزّله بنفسه قبل ما نقفل النت — نفس المسار اللي فتحي بيستخدمه.
 M=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+# الشاشة تفضل صاحية: في المحاولة اللي فاتت الشاشة نامت والتطبيق خرج من المقدمة في نص الانتظار.
+adb shell svc power stayon true >> shots/adb.log 2>&1 || true
 adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
 sleep 2
 adb logcat -c >> shots/adb.log 2>&1 || true
@@ -114,16 +116,46 @@ adb shell am start -W -n "$ACT" --ez downloadModel true > shots/am-start.txt 2>&
   echo "--- crash log"
   adb logcat -b crash -d 2>&1 | tail -20
 } > shots/app-up.txt 2>&1 || true
+
+# المحاولة ١ استنت ١٥ دقيقة على مجلد وماعرفناش السبب. المرة دي بنسأل التطبيق نفسه:
+# اللي على الشاشة، واللي في الـprefs بتاعته، وسطر الـconsole اللي بيقول إن الدالة مش موجودة.
+screen_text() {
+  adb shell uiautomator dump "/sdcard/$1.xml" > /dev/null 2>&1
+  adb shell cat "/sdcard/$1.xml" 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' | head -40
+}
+app_says() {
+  echo "--- screen"
+  screen_text "$1"
+  echo "--- brain prefs"
+  adb shell "run-as $PKG cat shared_prefs/nova_gguf_brain.xml" 2>&1 | head -30
+  echo "--- console and app log"
+  adb logcat -d 2>&1 | grep -iE "chromium|nova-dl|NovaGguf|NovaBrain|MODEL_FILE|NovaBrainDl" | tail -30
+}
+
+sleep 14
+app_says dl1 > shots/brain-screen.txt 2>&1 || true
+
 {
-  # مش بنستنى حجم ملف بعينه: زرار التنزيل في التطبيق بينزّل موديل الـGGUF اللي الدماغ بتشتغل بيه،
-  # مش ملف الـlitertlm. فبنستنى أي موديل يظهر ويبقى أكبر من 50 ميجا.
   # بنستنى الملف يخلص: ملف .gguf مكتمل (مش .part) وأكبر من 100 ميجا.
-  for i in $(seq 1 90); do
+  # ٩٠ محاولة عمياء ضيّعت المحاولة الأولى كلها. بقى فيه توقف مبكر بحالتين:
+  #   مفيش ملف خالص بعد ٩٠ ثانية  =>  التنزيل ما بدأش، وبنقرا السبب من التطبيق نفسه.
+  #   فيه .part بس حجمه واقف ٦٠ ثانية  =>  واقف، ونفس الحكاية.
+  last=-1
+  same=0
+  for i in $(seq 1 72); do
     LIST=$(adb shell "ls -l /sdcard/Android/data/$PKG/files/models 2>/dev/null; run-as $PKG ls -l files/models 2>/dev/null" | tr -d '\r')
     DONE=$(echo "$LIST" | awk '$NF ~ /\.gguf$/ && $5+0 > 100000000 {print $5" "$NF}' | head -3)
     PART=$(echo "$LIST" | awk '$NF ~ /\.part$/ {print $5" "$NF}' | head -2)
     echo "--- try $i done=[${DONE:-none}] part=[${PART:-none}]"
     [ -n "$DONE" ] && break
+    if [ -z "$PART" ]; then
+      if [ "$i" -ge 9 ]; then echo "--- verdict: no file after $i tries, the download never started"; break; fi
+    else
+      sz=$(echo "$PART" | awk '{print $1}' | head -1)
+      if [ "$sz" = "$last" ]; then same=$((same+1)); else same=0; fi
+      last="$sz"
+      if [ "$same" -ge 6 ]; then echo "--- verdict: part file stopped growing at $sz"; break; fi
+    fi
     sleep 10
   done
   echo "--- final listing"
@@ -131,12 +163,11 @@ adb shell am start -W -n "$ACT" --ez downloadModel true > shots/am-start.txt 2>&
   adb shell "ls -l /sdcard/Android/data/$PKG/files/models" 2>&1
 } > shots/brain-download.txt 2>&1
 adb shell "run-as $PKG ls -l files/models" >> shots/brain-download.txt 2>&1 || true
-# ليه التنزيل ما بدأش: لوج التطبيق نفسه + اللي على الشاشة
+# ليه التنزيل ما بدأش: التطبيق نفسه بيقول السبب (prefs + console + الشاشة)، مش احنا بنخمّنه.
 {
   echo "--- focus ---"
   adb shell dumpsys window 2>&1 | grep -i "mCurrentFocus" | head -3
-  echo "--- app log ---"
-  adb logcat -d -s NovaLocalBrain:I NovaGgufBrain:I NovaSelfLog:I NOVA_SELF:I AndroidRuntime:E 2>&1 | tail -40
+  app_says dl2
 } > shots/brain-log.txt 2>&1 || true
 
 # 6b) «نوفا يشوف»: القراءة على الموديل الجديد، في وضع الطيران. الجهاز هنا مفصول عن الشبكة فعلاً،
