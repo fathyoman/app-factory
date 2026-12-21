@@ -172,6 +172,13 @@ test('الأدوات الخطيرة معروضة في كل طلب، وبوابت
   for (const t of box.always) {
     assert.ok(gate.indexOf(t + ":'") > 0, t + ' مالوش تصنيف في GATEKIND');
   }
+  /* القيمة نفسها، مش بس وجود الاسم: أربعة منهم مفيش رجوع عنهم، وshare_text مصنّف compensatable
+     من قبل التوجيه ويفضل كده — تصنيفه قرار بوابة، مش قرار توجيه. */
+  const GATE = new Function(gate + '; return GATEKIND;')();
+  for (const t of ['send_whatsapp', 'send_sms', 'send_email', 'restore_data']) {
+    assert.equal(GATE[t], 'irreversible', t + ' مش مصنّف irreversible');
+  }
+  assert.equal(GATE.share_text, 'compensatable', 'share_text اتغيّر تصنيفه في البوابة');
 });
 
 test('التوجيه حتمي: نفس الكلام بيدي نفس المجموعة، ومفيش موديل ولا شبكة جواه', () => {
