@@ -6092,7 +6092,10 @@ function novaSharedApply(){
     var c=document.getElementById('attachChip');
     if(c){c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال)';c.style.display='block';}
   }
-  try{DG.add('share','shared text='+(o.text?'yes':'no')+' image='+(o.image?'yes':'no'));}catch(e){}
+  /* للاختبار على الإيميوليتر: المرفق يتسلّم زي ما هو، وبعد مدة يتبعت لوحده عشان اللقطة توري
+     القراية في المحادثة من غير ما حد يدوس. مفيش مسار في التطبيق بيستخدم الرقم ده. */
+  if(o.sendAfterMs>0){setTimeout(function(){try{send('typed');}catch(e){}},o.sendAfterMs|0);}
+  try{DG.add('share','shared text='+(o.text?'yes':'no')+' image='+(o.image?'yes':'no')+(o.sendAfterMs?' auto-send':''));}catch(e){}
   return true;
 }
 window.__novaShared=novaSharedApply;

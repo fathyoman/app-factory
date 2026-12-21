@@ -30,6 +30,21 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
+    /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
+    private boolean demoReceiptSent;
+
+    /** Read a whole asset. Only the debug demo above uses it. */
+    static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        try {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+            return out.toByteArray();
+        } finally {
+            try { in.close(); } catch (Throwable ignored) {}
+        }
+    }
     private static final int FILE_REQUEST = 1001;
     private static final int PERMISSION_REQUEST = 1002;
     private static final int WEB_PERMISSION_REQUEST = 1003;
@@ -305,6 +320,25 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 recoverOutboxOnce();
+                /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
+                   كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
+                   في نسخة الإصدار الجزء ده مش موجود (BuildConfig.DEBUG). */
+                if (com.builder.htmlapp.BuildConfig.DEBUG && getIntent() != null
+                        && getIntent().getBooleanExtra("demoReceipt", false) && !demoReceiptSent) {
+                    demoReceiptSent = true;
+                    final long delay = getIntent().getLongExtra("demoReceiptSendAfterMs", 4000L);
+                    view.postDelayed(new Runnable() { public void run() {
+                        try {
+                            byte[] b = readAll(MainActivity.this.getAssets().open("ocr/demo-receipt.jpg"));
+                            String b64 = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+                            String js = "window.__novaShared && window.__novaShared({name:'\u0627\u064a\u0635\u0627\u0644.jpg',"
+                                + "image:'" + b64 + "',sendAfterMs:" + delay + "})";
+                            view.evaluateJavascript(js, null);
+                        } catch (Throwable t) {
+                            android.util.Log.e("NOVA_DEMO", "demo receipt failed: " + t);
+                        }
+                    }}, 2500);
+                }
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
                 view.evaluateJavascript(META_JS, null);

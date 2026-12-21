@@ -123,6 +123,17 @@ shot 12-airplane-after-read
   echo "--- logcat NOVA_OCR ---"
   cat shots/nano-ocr.txt
 } >> shots/ocr.txt
+# 6c) الإيصال جوه المحادثة: الصفحة بتستقبل الصورة زي ما لو جت من تطبيق تاني (نفس مسار المشاركة)،
+#     وبعد ٤ ثواني بتتبعت لوحدها. اللقطة بتوري النص اللي اتقرا وسطر التاريخ/المبلغ — ده الإثبات
+#     اللي بيتشاف في التطبيق نفسه، مش سطر في اللوج.
+adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
+sleep 2
+adb shell am start -W -n "$ACT" --ez demoReceipt true --el demoReceiptSendAfterMs 4000 >> shots/adb.log 2>&1 || true
+sleep 7
+shot 13-receipt-attached
+sleep 14
+shot 14-receipt-read
+adb logcat -d -s NOVA_OCR:I NOVA_DEMO:E > shots/receipt-demo.txt 2>&1 || true
 adb shell settings put global airplane_mode_on 0 >> shots/adb.log 2>&1 || true
 adb shell "svc wifi enable; svc data enable" >> shots/adb.log 2>&1 || true
 

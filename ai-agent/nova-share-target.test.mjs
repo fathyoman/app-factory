@@ -53,3 +53,12 @@ test('the share intake runs on its own after the page loads', () => {
 test('the bridge self-test knows about consumeShare', () => {
   assert.match(page, /consumeShare/, 'the diagnosis screen does not check the new bridge method');
 });
+
+// مسار الإيميوليتر: الصورة تتسلّم زي ما هي، والبعث بيحصل بس لو الطلب قال بعد كام مللي.
+test('the shared image is only sent on its own when the caller asks for it', () => {
+  const src = page.slice(page.indexOf('function novaSharedApply('));
+  const body = src.slice(0, src.indexOf('window.__novaShared'));
+  assert.match(body, /pendingAttach=\{name:o\.name/, 'the shared image no longer becomes the attachment');
+  assert.match(body, /if\(o\.sendAfterMs>0\)/, 'the auto-send is unconditional or gone');
+  assert.match(body, /send\('typed'\)/, 'the auto-send does not go through the normal send');
+});
