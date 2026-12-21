@@ -33,6 +33,11 @@ public class MainActivity extends Activity {
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
+    /** True only in a debug build: the flag the package manager sets, not a constant. */
+    boolean isDebuggableBuild() {
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
     /** Read a whole asset. Only the debug demo above uses it. */
     static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
         try {
@@ -323,7 +328,7 @@ public class MainActivity extends Activity {
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
                    في نسخة الإصدار الجزء ده مش موجود (BuildConfig.DEBUG). */
-                if (com.builder.htmlapp.BuildConfig.DEBUG && getIntent() != null
+                if (isDebuggableBuild() && getIntent() != null
                         && getIntent().getBooleanExtra("demoReceipt", false) && !demoReceiptSent) {
                     demoReceiptSent = true;
                     final long delay = getIntent().getLongExtra("demoReceiptSendAfterMs", 4000L);
