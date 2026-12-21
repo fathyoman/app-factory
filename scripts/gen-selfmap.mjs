@@ -72,6 +72,17 @@ const buttons = collect(page, /<button\b([^>]*)>([\s\S]*?)<\/button>/g, (m) => {
   return { kind: 'button', id: id || '(بلا id)', label, handler, where: key };
 });
 
+// الصفوف القابلة للضغط: مش <button> لكنها بتعمل نفس الحاجة (مكتبة الكتب، مواضيع الذاكرة، تحكم نوفا).
+// كانت غايبة عن الخريطة، فسؤال «بتقري كتب؟» كان بيوصل لزرار تشخيص بدل مكتبة الكتب.
+const rows = collect(page, /<div class="row"[^>]*?onclick="([^"]+)"[^>]*>/g, (m) => {
+  const after = page.slice(m.index, m.index + 900);
+  const t = (after.match(/<div class="t">([^<]+)<\/div>/) || [])[1] || '';
+  const s = (after.match(/<div class="s">([^<]*)<\/div>/) || [])[1] || '';
+  const label = stripTags(t);
+  if (!label) return null;
+  return { kind: 'button', id: '(بلا id)', label, handler: m[1], where: stripTags(s).slice(0, 60) || label };
+});
+
 // الشاشات: أي عنصر id بيستخدمه كود الفتح/الإظهار (dgOpen, openSettings, renderX) أو overlay/panel.
 const screens = collect(page, /id="([A-Za-z][A-Za-z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g,
   (m) => ({ kind: 'screen', id: m[1], label: m[1], where: nearKey(page, m.index, m[0].length) }));
@@ -179,7 +190,7 @@ const KIND_KEYS = {
   permissions: ['صلاحية', 'إذن', 'تصريح'],
   settings: ['إعداد', 'اعداد', 'مفتاح'],
   models: ['موديل', 'مودل', 'دماغ', 'عقل'],
-  boundaries: ['حد', 'حدود', 'ناقص', 'مش عندي'],
+  boundaries: ['حدود', 'ناقص', 'مش عندي'],
 };
 
 const EGY_KEYS = [
@@ -266,7 +277,7 @@ const map = {
   },
   counts: {
     screens: screensWithButtons.length,
-    buttons: buttons.length,
+    buttons: buttons.length + rows.length,
     bridges: bridges.length,
     permissions: permissions.length,
     settings: settings.length,
@@ -274,7 +285,7 @@ const map = {
     boundaries: boundaries.length,
   },
   screens: withKeys('screens', screensWithButtons),
-  buttons: withKeys('buttons', withLine(buttons)),
+  buttons: withKeys('buttons', withLine(buttons).concat(rows.map((r) => ({ ...r, line: r.line })))),
   bridges: withKeys('bridges', withLine(bridges).map((b) => ({ ...b, methods: bridgeMethods[b.id]?.methods || [] }))),
   permissions: withKeys('permissions', withLine(permissions)),
   settings: withKeys('settings', settings),

@@ -2909,13 +2909,92 @@ function selfLookup(q){
   if(said(/عملك|عملها|اتعملت|لمين/)){return (id.name||'نوفا')+': '+(id.madeFor||'اتعملت لفتحي.');}
   if(said(/انتي مين|انت مين|مين انتي|مين انت/)){return (id.name||'نوفا')+': '+(id.who||'');}
   if(said(/واجب|شغلك|مهمتك/)){return 'واجبك: '+((id.duty||[]).join(' · '));}
-  if(said(/بتعرفي تعمل|بتعملي ايه|تعملي ايه|قدراتك|بتقدري تعمل/)){
-    var c=m.counts||{},bs=(m.boundaries||[]).map(function(b){return (b.short||b.id);}).join(' · ');
-    return 'اللي عندي: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية، '+c.models+' موديل.\nاللي مش عندي: '+bs+'\nأي حاجة تانية: اسألني باسمها أو بمرادفها وأنا أدوّر في الخريطة.';
-  }
   if(said(/مش بتعرف|مش عارف|بعرفش|مش عندي|مش موجود|مفيش عندي|ناقص/)){
     var bd=(m.boundaries||[]).map(function(b){return '• '+(b.short||b.id)+': '+(b.label||'')+(b.because?(' — السبب: '+b.because):'');});
     return 'اللي مش عندي:\n'+bd.join('\n');
+  }
+  /* ٢ب) موضوعات: سؤال فتحي بييجي بموضوع («بتعرفي تبعتي واتساب؟»، «من غير وايفاي؟») مش باسم عنصر.
+     كل موضوع مكتوب بإيدي، وجوابه مبني من الخريطة نفسها. الترتيب مقصود: الكتب قبل القراية (عشان
+     «بتقري كتب؟» متتقريش على إنها سؤال عن قراية الصور)، والذاكرة قبل التذكير. */
+  function kindLabel(k){return k==='screens'?'شاشة':k==='buttons'?'زرار':k==='bridges'?'جسر':k==='permissions'?'صلاحية':k==='settings'?'إعداد':k==='models'?'موديل':'حد';}
+  function show(kind, pick, header, limit){
+    var list=m[kind]||[],out=[];
+    for(var i=0;i<list.length;i++){
+      var l=lineOf(kindLabel(kind),list[i]);
+      if(pick(list[i])&&out.indexOf(l)<0){out.push(l);}
+      if(out.length>=(limit||3)){break;}
+    }
+    if(!out.length){return '';}
+    return (header?(header+'\n'):'')+out.join('\n');
+  }
+  function boundaryText(id){
+    var list=m.boundaries||[];
+    for(var i=0;i<list.length;i++){
+      if(list[i].id===id){return 'حد: '+(list[i].label||'')+(list[i].because?(' — السبب: '+list[i].because):'');}
+    }
+    return '';
+  }
+  var join=function(){var out=[];for(var i=0;i<arguments.length;i++){if(arguments[i]){out.push(arguments[i]);}}return out.join('\n');};
+  var notDiag=function(it){return !/السؤال بره|تشخيص/.test(it.label||'');};
+  var TOPICS=[
+    /* إيه الجديد — البنود الحقيقية */
+    [/الجديد|جديد|اتغير|اتضاف|التحديث|اصدار/, function(){return typeof notesBlock==='function'?notesBlock():'';}],
+    /* بعت رسايل / كلم حد: الحد بيقول مش بتعملها بنفسها، والتحكم في الشاشة هو البديل الحقيقي */
+    [/واتساب|تلجرام|تبعتي|ابعت|رسالة|رسايل|مكالمة|مكالمه|اتصل|تكلمي مع|اتكلم مع|كلم حد/, function(){
+      return join(boundaryText('no-calls')||'مش عندي اتصال ولا رسايل.',
+        show('buttons',function(it){return /تحكم|الوصول/.test(it.label||'');},'والبديل اللي عندي:',1));
+    }],
+    /* الذاكرة: كلامي، إمبارح، فاكرة */
+    [/فاكرة|فاكره|بتفتكري|ميموري|ذاكرة|بتخزني|كلامي|افتكر|قلتلك/, function(){
+      return join(show('bridges',function(it){return /NovaRecall/.test(it.id||'');},'ذاكرتي:',1),
+        show('buttons',function(it){return /ذاكرة/.test(it.label||'')&&notDiag(it);},'ومن الشاشة:',2));
+    }],
+    /* التذكير: فكرني، منبه، تنبيه */
+    [/فكرني|تفكريني|بتفكريني|تذكير|منبه|تنبيه|صلاة/, function(){
+      return show('buttons',function(it){return /تذكير|فكرني|صلاة|منبه/.test(it.label||'')&&notDiag(it);},'التذكير عندي:',3);
+    }],
+    /* من غير نت / وايفاي */
+    [/انترنت|وايفاي|wifi|اوفلاين|بدون نت|من غير نت|النت قطع|قطع/, function(){
+      return join(show('buttons',function(it){return /بدون نت/.test(it.label||'')&&!/دوس للسجل/.test(it.label||'');},'الوضع بدون نت:',2),
+        show('buttons',function(it){return /موديل/.test(it.label||'');},'والموديل اللي بيشتغل من غيره:',1));
+    }],
+    /* الكتب قبل القراية */
+    [/كتب|كتاب|مكتبة/, function(){
+      return join(show('buttons',function(it){return /مكتبة الكتب|^الكتب/.test(it.label||'');},'الكتب:',2),
+        show('screens',function(it){return /books|book/i.test(it.id||'');},'وشاشتها:',1));
+    }],
+    /* قراية الصور والإيصالات: الحد بنصه */
+    [/قراي|اقرا|قري|ايصال|فواتير|ocr/, function(){
+      return join(boundaryText('no-reader-in-release')||'مفيش قراية صور في نسخة الإصدار.',
+        show('bridges',function(it){return /NovaVision/.test(it.id||'');},'والجسر الموجود:',1));
+    }],
+    /* الكاميرا */
+    [/كاميرا|كاميره|تصور|صوري|صورة|صوره|صور/, function(){
+      return join(show('permissions',function(it){return /CAMERA/.test(it.id||'');},'الكاميرا:',1),
+        show('bridges',function(it){return /NovaVision/.test(it.id||'');},'واللي بيستخدمها:',1));
+    }],
+    /* الصلاحيات والمسموح */
+    [/صلاحي|مسموح|اذونات|أذونات|إذن|تصريح/, function(){
+      var c=m.counts||{};
+      return 'عندي '+c.permissions+' صلاحية في المانيفست. أولها:\n'+
+        show('permissions',function(it){return true;},'',3);
+    }],
+    /* الصوت */
+    [/صوت|بتتكلمي|فويس/, function(){
+      return join(show('models',function(it){return /arz|صوت/.test((it.id||'')+(it.label||''));},'الصوت اللي عندي:',1),
+        show('buttons',function(it){return /صوت/.test(it.label||'')&&notDiag(it);},'وإعداداته:',2));
+    }],
+    /* التحكم في الموبايل */
+    [/يوتيوب|تفتحي|تتحكمي|توصلي|تفتح تطبيق/, function(){
+      return show('buttons',function(it){return /تحكم|الوصول/.test(it.label||'');},'التحكم في الموبايل:',2);
+    }],
+  ];
+  for(var t=0;t<TOPICS.length;t++){
+    if(said(TOPICS[t][0])){var ans=TOPICS[t][1]();if(ans){return ans.replace(/\n+$/,'');}}
+  }
+  if(said(/بتعرفي تعمل|بتعملي ايه|تعملي ايه|قدراتك|بتقدري تعمل/)){
+    var c=m.counts||{},bs=(m.boundaries||[]).map(function(b){return (b.short||b.id);}).join(' · ');
+    return 'اللي عندي: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية، '+c.models+' موديل.\nاللي مش عندي: '+bs+'\nأي حاجة تانية: اسألني باسمها أو بمرادفها وأنا أدوّر في الخريطة.';
   }
   /* ٣) البحث بالاسم والمرادف. الحدود الأول: سؤال «بتعرفي تقري صور؟» جوابه الحد بنصه. */
   var qs=words(raw),scored=[];
