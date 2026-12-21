@@ -133,6 +133,8 @@
     day_digest:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     capabilities:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     self_check:        { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
+    // selfmap: reading her own map is a read, and it is checked by reading it back.
+    selfmap:          { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     morning_summary:   { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     /* No run id comes back from the tool, only a slug, and a slug is not something the build's own
        status can be asked about. Until the answer carries a run id, this makes no promise. */

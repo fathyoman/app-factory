@@ -2772,7 +2772,7 @@ var TOOLS=[{function_declarations:[
    هو مين، وبيعمل ايه، وكل حاجة مقفولة ومحتاجة ايه. ممنوع يتكتب فيه وعد بحاجة مش موجودة.
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
- {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
+ {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest','selfmap'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
  {t:'الملاحظات والمعرفة',tools:['save_note','fact_add','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
@@ -3696,7 +3696,7 @@ var GATEKIND={
   /* ما بيغيّرش حاجة */
   /* كتابة في تطبيق تاني: تتشال بالتعديل، لكن البوابة الأصلية بتسأل كل مرة برضه. */
   fill_form:'reversible',
-  day_digest:'read',capabilities:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
+  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
