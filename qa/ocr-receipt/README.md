@@ -56,3 +56,29 @@ case is an open defect, not a claimed feature.
 One thing that did come out of the real photo: the decode rule treated a space as breaking a run, so
 an English line came back as "Total812.00 Sub". A space now joins two Latin words but not two numbers
 ("14% 28.70" must stay two runs). The synthetic receipt is unchanged at 1.9% / 7.9% after that fix.
+## Where the real-photo work stands (21 Dec, after the failure above)
+
+The row finder was the problem, not the model. With a fixed threshold (a share of the page width)
+a photo's background puts a few pixels of ink on every row, so the profile never sees a gap and the
+whole page becomes one band. With the threshold taken from the profile's own two modes (Otsu on the
+row profile, floored at 6% of the tallest row), the same photo gives **26 rows for 26 lines**, and
+the text comes out like this:
+
+```
+Balacon Restaurant
+Table15 Date 07/05/2019
+Guests. 4Shift Afternoon
+Taken bys cash
+Customer Minimm 200 Minimum
+Sub Total812.00
+Balance Due926.68
+```
+
+The English structure lines read; the Arabic item lines do not (the receipt's Arabic is small and
+this photo is 696 px wide). CER against a hand transcription of all 26 lines: **79.9%** - most of it
+in the Arabic items, which is the honest number and not a rounding of the English part.
+
+Next, in this order: port the profile-Otsu banding to `PageRows` (Kotlin) with tests on both the
+synthetic pair and this photo, then try Sauvola inside the paper box for the Arabic lines, then
+measure on at least three real photos with different light. `real_probe.py`, `real_bands.py` and
+`real_measure.py` are the prototypes that produced these numbers.
