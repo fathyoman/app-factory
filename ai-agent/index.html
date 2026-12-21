@@ -2716,6 +2716,7 @@ var TOOLS=[{function_declarations:[
  {name:'inspect_screen',description:'Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagnose what the user is seeing and to suggest a fix. Values typed into fields are never returned, only whether a field is filled. Nothing leaves the phone and no Accessibility service is involved.',parameters:{type:'OBJECT',properties:{area:{type:'STRING',description:'settings, chat, or current'},max:{type:'NUMBER',description:'how many elements, default 120'}}}},
  {name:'fill_form',description:'Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is "user" (he said it in this request) or "memory" (he said it before and it is saved). Never for passwords, OTPs, card numbers or national IDs: those are left to him. Never presses send/pay/confirm. If no fields come back, the user is not in the target app: ask him to open it and try again, do not guess. Send at most 10 fields per call: for a longer form, send the first 10, then the next 10 after he says go on.',parameters:{type:'OBJECT',properties:{fields:{type:'STRING',description:'JSON array like [{"label":"الاسم","value":"فتحي","source":"user"}]'}},required:['fields']}},
  {name:'list_notes',description:'List the saved quick notes',parameters:{type:'OBJECT',properties:{}}},
+ {name:'selfmap',description:'Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have',parameters:{type:'OBJECT',properties:{about:{type:'STRING',description:'name or word to look up'}},required:['about']}},
  {name:'play_music',description:'Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs the audio-read permission; if it returns NEED_PERMISSION, say the music permission is off and he has to allow it.',parameters:{type:'OBJECT',properties:{q:{type:'STRING',description:'Song or artist name'}},required:['q']}},
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
  {name:'morning_summary',description:'Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary',parameters:{type:'OBJECT',properties:{}}},
@@ -2818,6 +2819,68 @@ function capPermLine(){
 }
 /* ملاحظات كل نسخة: رقم النسخة ← بنودها ← إزاي يجرّب كل بند بنفسه. مصدر واحد، والبرومبت بيتبني منه.
    القاعدة: أي نسخة بتطلع لازم يكون لها مدخل هنا، وإلا الاختبار بيفشل. */
+/* ===== خريطة نوفا لنفسها =====
+   selfmap.json بيتولّد من الكود وقت البناء (scripts/gen-selfmap.mjs)، وبيتحط جانب الصفحة. الصفحة
+   ما بتحفظهوش: بتقرا منه وقت السؤال. النواة القصيرة هي اللي دايمًا في السياق (مين هي + الواجب +
+   أسماء بس)، والتفاصيل بتتقرا لما السؤال يطلبها — عشان الموديل المحلي صغير ومش هيمسك الخريطة كلها. */
+var SELFMAP=null;
+function selfMapReady(){return !!(SELFMAP&&SELFMAP.identity);}
+function selfMapLoad(){
+  if(SELFMAP){return;}
+  /* الخريطة ملف جانب الصفحة، والصفحة بتتحمّل من file:// جوه التطبيق — fetch على file:// ممكن يرفض.
+     فبنجرب XHR متزامن الأول (بيشتغل على file:// في الـWebView)، وبعدين fetch لو فشل. */
+  try{
+    var x=new XMLHttpRequest();
+    x.open('GET','selfmap.json',false);
+    x.send(null);
+    if(x.responseText){var j=JSON.parse(x.responseText);if(j&&j.identity){SELFMAP=j;return;}}
+  }catch(e){}
+  try{
+    fetch('selfmap.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(j&&j.identity){SELFMAP=j;}
+    }).catch(function(){});
+  }catch(e){}
+}
+try{selfMapLoad();}catch(e){}
+/* النواة: سطرين تلاتة، بأسماء بس، عشان تفضل في السياق من غير ما تتقل. */
+function selfKernel(){
+  if(!selfMapReady()){return '';}
+  var m=SELFMAP,c=m.counts||{};
+  var names=function(list,key,n){return (list||[]).slice(0,40).map(function(x){return x[key]||x.id;}).join('، ');};
+  var lines=[];
+  lines.push('إنت '+m.identity.name+': '+m.identity.who);
+  lines.push('واجبك: '+(m.identity.duty||[]).join(' · '));
+  lines.push('اللي عندك: '+names(m.screens,'id')+' | جسور: '+names(m.bridges,'id')+' | موديلات: '+names(m.models,'id'));
+  lines.push('اللي مش عندك: '+(m.boundaries||[]).map(function(b){return b.label;}).join(' · '));
+  lines.push('الأرقام: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية.');
+  lines.push('لو حد سألك عن حاجة بعينها عندك ولا لأ، أو إزاي بتشتغل، استخدم أداة selfmap بدل التخمين.');
+  return lines.join('\n');
+}
+/* أداة التفتيش: بتدوّر في الخريطة بجزء من الاسم أو الوصف، وبترجّع المكان والحالة. لو مفيش،
+   بتقول «مش في الخريطة» — واللي مش في الخريطة مش عندها. */
+function selfLookup(q){
+  if(!selfMapReady()){return 'الخريطة مش متاحة في النسخة دي، فمش هخمّن.';}
+  var m=SELFMAP,s=String(q||'').trim().toLowerCase();
+  if(!s){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
+  var pools=[
+    ['شاشة','screens'],['زرار','buttons'],['جسر','bridges'],['صلاحية','permissions'],
+    ['إعداد','settings'],['موديل','models'],['حد','boundaries']
+  ];
+  var hits=[];
+  for(var i=0;i<pools.length;i++){
+    var kind=pools[i][0],list=m[pools[i][1]]||[];
+    for(var k=0;k<list.length;k++){
+      var it=list[k],hay=((it.id||'')+' '+(it.label||'')+' '+(it.handler||'')+' '+(it.java||'')+' '+(it.because||'')).toLowerCase();
+      if(hay.indexOf(s)>=0){hits.push(kind+': '+(it.label||it.id)+' — '+(it.where||'')+(it.because?(' — '+it.because):''));}
+      if(hits.length>=8){break;}
+    }
+    if(hits.length>=8){break;}
+  }
+  if(!hits.length){return 'مش في الخريطة: «'+q+'» مش موجودة عندي.';}
+  return hits.join('\n');
+}
+window.selfLookup=selfLookup;window.selfKernel=selfKernel;
+
 var NOVA_NOTES={
  1303:[
   {t:'الصوت: محاولة إصلاح قطع آخر الجملة',try:'شغّل الصوت وخليه يقرا رد طويل لآخره: قوللي آخر كلمة اتقالت كاملة ولا اتقطعت. ده اللي محتاج تجربتك عشان نقول إنه اتصلح.'},
@@ -3938,6 +4001,7 @@ async function runToolInner(name,args){
       }
       return 'ما اتحفظتش: '+fr.replace('err:','');
     }
+    if(name==='selfmap'){return selfLookup(args&&args.about);}
     if(name==='list_notes'){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       if(!notes.length){return 'مفيش ملاحظات محفوظة';}
@@ -6843,7 +6907,7 @@ async function send(source){
       try{
         var _lr=null;
         if(NovaBrain.ready()){
-          var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"schedule_reminder","args":{"text":"...","minutes":10}} من غير أي كلام تاني. الأدوات: schedule_reminder, save_note, list_notes, open_app, notify, speak. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
+          var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')+((selfKernel())?'\n\n'+selfKernel():'')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"schedule_reminder","args":{"text":"...","minutes":10}} من غير أي كلام تاني. الأدوات: schedule_reminder, save_note, list_notes, open_app, notify, speak. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
           _lr=await localAnswer(lsys,text);
         }
         if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}

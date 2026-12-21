@@ -1,0 +1,86 @@
+// نواة الخريطة وأداة التفتيش: اللي بتخلي نوفا تجاوب من اللي عندها بدل ما تخترع.
+//
+// اللي بيتأكد منه هنا: النواة بتشيل الهوية والواجب والحدود، وأداة التفتيش بتلاقي عنصر موجود،
+// وبترجّع «مش في الخريطة» لعنصر مش موجود، وبتقول إن الخريطة مش متاحة بدل ما تخمّن.
+// اللي ما بيتأكدش منه: إن الموديل المحلي بيستخدمها صح — ده بيتقاس بالأسئلة العشرة على الجهاز.
+//
+// التشغيل: node --test ai-agent/selfmap-kernel.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+function fnSource(name) {
+  const at = page.indexOf('function ' + name + '(');
+  assert.ok(at > 0, name + ' is gone from the page');
+  let depth = 0;
+  const start = page.indexOf('{', at);
+  for (let i = start; i < page.length; i++) {
+    if (page[i] === '{') depth++;
+    else if (page[i] === '}') { depth--; if (depth === 0) return page.slice(at, i + 1); }
+  }
+  assert.fail(name + ' has no closing brace');
+}
+
+const MAP = {
+  identity: {
+    name: 'نوفا',
+    who: 'مساعد على موبايل فتحي.',
+    duty: ['يرد بالعربي المصري', 'يقول مش عندي بدل ما يخترع'],
+  },
+  counts: { screens: 9, buttons: 119, bridges: 6, permissions: 29, settings: 105, models: 3, boundaries: 1 },
+  screens: [{ id: 'dgBox', label: 'dgBox', where: 'ai-agent/index.html:1' }],
+  buttons: [{ id: 'sendBtn', label: '➤', handler: "send('typed')", where: 'ai-agent/index.html:458' }],
+  bridges: [{ id: 'NovaBand', java: 'com.builder.htmlapp.band.NovaBandBridge', where: 'x:1', methods: ['start', 'step', 'end'] }],
+  permissions: [{ id: 'CAMERA', label: 'android.permission.CAMERA', where: 'm:1' }],
+  settings: [{ id: 'aiProvider' }],
+  models: [{ id: 'arz-esp.zip', label: 'صوت مصري' }],
+  boundaries: [{ id: 'no-reader-in-release', label: 'قراءة الصور مش في نسخة الإصدار', because: 'build-native مابينزّلش الموديل' }],
+};
+
+function load(map) {
+  const src = 'var SELFMAP=' + JSON.stringify(map) + ';\n' + fnSource('selfMapReady') + '\n' +
+    fnSource('selfKernel') + '\n' + fnSource('selfLookup') + '\nreturn {selfKernel, selfLookup, selfMapReady};';
+  return new Function(src)();
+}
+
+test('the kernel says who she is, her duty, what she has and what she does not', () => {
+  const k = load(MAP).selfKernel();
+  assert.match(k, /نوفا/);
+  assert.match(k, /واجبك/);
+  assert.match(k, /اللي عندك/);
+  assert.match(k, /اللي مش عندك/);
+  assert.match(k, /قراءة الصور مش في نسخة الإصدار/, 'the boundary has to be in the always-on kernel');
+  assert.match(k, /selfmap/, 'the kernel has to point at the inspector tool');
+});
+
+test('a thing that exists is found with its place in the code', () => {
+  const out = load(MAP).selfLookup('sendBtn');
+  assert.match(out, /زرار: /);
+  assert.match(out, /index\.html:458/);
+});
+
+test('a bridge is found and its methods are listed', () => {
+  const out = load(MAP).selfLookup('NovaBand');
+  assert.match(out, /جسر: NovaBand/);
+});
+
+test('a thing that does not exist says so instead of guessing', () => {
+  const out = load(MAP).selfLookup('طيران');
+  assert.match(out, /مش في الخريطة/);
+});
+
+test('with no map the answer is that there is no map, not an invention', () => {
+  const box = load(null);
+  assert.equal(box.selfMapReady(), false);
+  assert.match(box.selfLookup('sendBtn'), /مش متاحة/);
+  assert.equal(box.selfKernel(), '');
+});
+
+test('the page puts the kernel into the local prompt and registers the tool', () => {
+  assert.match(page, /\+\(\(selfKernel\(\)\)\?'\\n\\n'\+selfKernel\(\):''\)/, 'the kernel is not in the local system prompt');
+  assert.match(page, /name:'selfmap'/, 'the selfmap tool is not in the tool list');
+  assert.match(page, /if\(name==='selfmap'\)\{return selfLookup/, 'the selfmap tool has no implementation');
+  assert.match(page, /selfmap\.json/, 'the page never loads the generated map');
+});
