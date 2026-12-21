@@ -24,7 +24,7 @@
   "counts": {
     "screens": 10,
     "buttons": 126,
-    "bridges": 6,
+    "bridges": 7,
     "permissions": 29,
     "settings": 105,
     "models": 3,
@@ -151,7 +151,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 9900,
+      "line": 9927,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
@@ -162,7 +162,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 9940,
+      "line": 9967,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -180,7 +180,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l",
-      "line": 10124,
+      "line": 10151,
       "buttons": [
         "كمّل القراءة"
       ]
@@ -190,7 +190,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 10314,
+      "line": 10341,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -1006,7 +1006,7 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 3486
+      "line": 3513
     },
     {
       "kind": "button",
@@ -1014,7 +1014,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 6300
+      "line": 6327
     },
     {
       "kind": "button",
@@ -1022,7 +1022,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 9900
+      "line": 9927
     },
     {
       "kind": "button",
@@ -1030,7 +1030,7 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 9935
+      "line": 9962
     },
     {
       "kind": "button",
@@ -1038,7 +1038,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 9935
+      "line": 9962
     },
     {
       "kind": "button",
@@ -1046,7 +1046,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 9935
+      "line": 9962
     },
     {
       "kind": "button",
@@ -1054,7 +1054,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 9935
+      "line": 9962
     },
     {
       "kind": "button",
@@ -1062,7 +1062,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 9935
+      "line": 9962
     },
     {
       "kind": "button",
@@ -1070,7 +1070,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 9943
+      "line": 9970
     },
     {
       "kind": "button",
@@ -1078,7 +1078,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 9947
+      "line": 9974
     },
     {
       "kind": "button",
@@ -1086,7 +1086,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 9951
+      "line": 9978
     },
     {
       "kind": "button",
@@ -1094,7 +1094,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 9951
+      "line": 9978
     },
     {
       "kind": "button",
@@ -1102,7 +1102,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 10019
+      "line": 10046
     },
     {
       "kind": "button",
@@ -1110,7 +1110,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 10021
+      "line": 10048
     },
     {
       "kind": "button",
@@ -1118,7 +1118,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 10024
+      "line": 10051
     },
     {
       "kind": "button",
@@ -1126,7 +1126,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 10059
+      "line": 10086
     },
     {
       "kind": "button",
@@ -1134,7 +1134,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 10066
+      "line": 10093
     },
     {
       "kind": "button",
@@ -1142,7 +1142,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 10068
+      "line": 10095
     },
     {
       "kind": "button",
@@ -1150,7 +1150,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10076
+      "line": 10103
     },
     {
       "kind": "button",
@@ -1158,7 +1158,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 10079
+      "line": 10106
     },
     {
       "kind": "button",
@@ -1166,7 +1166,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 10079
+      "line": 10106
     },
     {
       "kind": "button",
@@ -1174,7 +1174,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10088
+      "line": 10115
     },
     {
       "kind": "button",
@@ -1182,7 +1182,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 10092
+      "line": 10119
     },
     {
       "kind": "button",
@@ -1190,7 +1190,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 10124
+      "line": 10151
     },
     {
       "kind": "button",
@@ -1198,7 +1198,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 10253
+      "line": 10280
     },
     {
       "kind": "button",
@@ -1206,7 +1206,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 10317
+      "line": 10344
     },
     {
       "kind": "button",
@@ -1214,7 +1214,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 10317
+      "line": 10344
     },
     {
       "kind": "button",
@@ -1222,7 +1222,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 10318
+      "line": 10345
     },
     {
       "kind": "button",
@@ -1230,7 +1230,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 10319
+      "line": 10346
     },
     {
       "kind": "button",
@@ -1238,7 +1238,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 11097
+      "line": 11124
     },
     {
       "kind": "button",
@@ -1246,7 +1246,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 11135
+      "line": 11162
     },
     {
       "kind": "button",
@@ -1254,7 +1254,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 11716
+      "line": 11743
     }
   ],
   "bridges": [
@@ -1263,8 +1263,8 @@
       "id": "NovaRecall",
       "label": "NovaRecall",
       "java": "com.builder.htmlapp.localbrain.NovaRecall",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:533",
-      "line": 533,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:542",
+      "line": 542,
       "methods": [
         "add",
         "addBatch",
@@ -1283,8 +1283,8 @@
       "id": "NovaVision",
       "label": "NovaVision",
       "java": "com.builder.htmlapp.ocr.NovaVision",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:536",
-      "line": 536,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:545",
+      "line": 545,
       "methods": [
         "statusJson",
         "readStart",
@@ -1293,11 +1293,22 @@
     },
     {
       "kind": "bridge",
+      "id": "NovaSelfLog",
+      "label": "NovaSelfLog",
+      "java": "com.builder.htmlapp.SelfLog",
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:549",
+      "line": 549,
+      "methods": [
+        "line"
+      ]
+    },
+    {
+      "kind": "bridge",
       "id": "NovaBand",
       "label": "NovaBand",
       "java": "com.builder.htmlapp.band.NovaBandBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:539",
-      "line": 539,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:550",
+      "line": 550,
       "methods": [
         "state",
         "start",
@@ -1310,8 +1321,8 @@
       "id": "NovaContract",
       "label": "NovaContract",
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:542",
-      "line": 542,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
+      "line": 553,
       "methods": [
         "enabled",
         "accept",
@@ -1326,8 +1337,8 @@
       "id": "NovaBridge",
       "label": "NovaBridge",
       "java": "com.builder.htmlapp.access.AccessApi",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:562",
-      "line": 562,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
+      "line": 573,
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -1364,8 +1375,8 @@
       "id": "NovaLifecycleNative",
       "label": "NovaLifecycleNative",
       "java": "LifecycleBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:563",
-      "line": 563,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:574",
+      "line": 574,
       "methods": []
     }
   ],

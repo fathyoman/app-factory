@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
                 /* onPageFinished بينده أكتر من مرة (صفحة فاضية، صفحة خطأ، بعدين index.html)، والمرة
                    الأولى بتضيع لأن مستندها بيتغيّر. فبنجرّب على كل مرة الصفحة الحقيقية تتحمّل،
                    والصفحة نفسها اللي بتمنع التكرار. */
-                if (isDebuggableBuild() && url != null && url.contains("index.html")
+                if (isDebuggableBuild() && url != null && (url.contains("app.html") || url.contains("index.html"))
                         && getIntent() != null && getIntent().getBooleanExtra("demoReceipt", false)) {
                     final long delay = getIntent().getLongExtra("demoReceiptSendAfterMs", 4000L);
                     view.postDelayed(new Runnable() { public void run() {
@@ -352,6 +352,15 @@ public class MainActivity extends Activity {
                             android.util.Log.e("NOVA_DEMO", "demo receipt failed: " + t);
                         }
                     }}, 2500);
+                }
+                /* نسخة التطوير بس: عشر أسئلة عن نفسها للموديل المحلي، ردودها في لوج NOVA_SELF. */
+                if (isDebuggableBuild() && url != null && (url.contains("app.html") || url.contains("index.html"))
+                        && getIntent() != null && getIntent().getBooleanExtra("selfQuestions", false)) {
+                    view.postDelayed(new Runnable() { public void run() {
+                        view.evaluateJavascript(
+                            "(function t(n){if(window.__novaSelfQuestions){window.__novaSelfQuestions();}"
+                            + "else if(n<120){setTimeout(function(){t(n+1);},500);}})(0)", null);
+                    }}, 4000);
                 }
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
@@ -536,6 +545,8 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");
         // «الشريط الحي»: إشعار دائم في الستاتس بار بيتحرك مع المهمة وبيختفي لما تخلص. لو الموبايل
         // مش هيوريه (أندرويد 13 من غير إذن، أو القناة مقفولة) الصفحة بترسمه بنفسها — مش بتسكت.
+        // نسخة التطوير بس: الصفحة بتكتب سطور لوج عشان الإيميوليتر يقرا ردود الموديل المحلي.
+        if (isDebuggableBuild()) { w.addJavascriptInterface(new com.builder.htmlapp.SelfLog(), "NovaSelfLog"); }
         w.addJavascriptInterface(new com.builder.htmlapp.band.NovaBandBridge(
                 new com.builder.htmlapp.band.LiveBand(MainActivity.this), this::isTrustedCaller), "NovaBand");
         // عقد نتيجة الأداة: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق هو اللي يقول يعني إيه.

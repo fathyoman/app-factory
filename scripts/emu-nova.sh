@@ -134,6 +134,17 @@ shot 13-receipt-attached
 sleep 14
 shot 14-receipt-read
 adb logcat -d -s NOVA_OCR:I NOVA_DEMO:V > shots/receipt-demo.txt 2>&1 || true
+# 6d) عشر أسئلة عن نفسها، للموديل المحلي، في وضع الطيران. كل رد سطر في لوج NOVA_SELF.
+adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
+sleep 2
+adb logcat -c >> shots/adb.log 2>&1 || true
+adb shell am start -W -n "$ACT" --ez selfQuestions true >> shots/adb.log 2>&1 || true
+for i in $(seq 1 90); do
+  adb logcat -d -s NOVA_SELF:I > shots/self-questions.txt 2>&1
+  grep -q 'DONE' shots/self-questions.txt && break
+  sleep 5
+done
+shot 15-self-questions
 adb shell settings put global airplane_mode_on 0 >> shots/adb.log 2>&1 || true
 adb shell "svc wifi enable; svc data enable" >> shots/adb.log 2>&1 || true
 

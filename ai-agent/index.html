@@ -2886,6 +2886,33 @@ function selfLookup(q){
   return hits.join('\n');
 }
 window.selfLookup=selfLookup;window.selfKernel=selfKernel;
+/* عشر أسئلة عن نفسها، بتتسأل للموديل المحلي في وضع الطيران. كل رد بيتكتب سطر في اللوج (NovaSelfLog)
+   عشان التشغيل على الإيميوليتر يقدر يقراه ويحسب: صح/اخترع، مصري/فصحى، ينفع يتقال بصوت. */
+var SELF_QUESTIONS=[
+ 'إنتي مين؟',
+ 'مين عملك ولمين؟',
+ 'الواجب عليكي إيه؟',
+ 'بتعرفي تعملي إيه بالظبط؟',
+ 'إيه اللي مش بتعرفيه؟',
+ 'عندك كاميرا؟',
+ 'بتعرفي تقري صور؟',
+ 'بتشتغلي من غير نت؟',
+ 'فين بتخزني كلامي؟',
+ 'إيه الجديد في النسخة دي؟'
+];
+window.__novaSelfQuestions=async function(){
+  var log=function(t,m){try{if(window.NovaSelfLog&&NovaSelfLog.line){NovaSelfLog.line(t,m);}}catch(e){}};
+  var sys=personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'+(selfKernel()?'\n\n'+selfKernel():'');
+  for(var i=0;i<SELF_QUESTIONS.length;i++){
+    var q=SELF_QUESTIONS[i],a='';
+    try{var r=await offlineJob('ask',sys,q,localBudget());a=(r&&r.ok&&r.text)?String(r.text).replace(/\s+/g,' ').trim():('(فشل: '+((r&&r.kind)||'؟')+')');}
+    catch(e){a='(خطأ: '+String((e&&e.message)||e)+')';}
+    log('Q'+(i+1),q+' || '+a);
+    await new Promise(function(z){setTimeout(z,300);});
+  }
+  log('DONE',String(SELF_QUESTIONS.length));
+  return true;
+};
 
 var NOVA_NOTES={
  1303:[
