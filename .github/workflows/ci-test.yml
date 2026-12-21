@@ -119,6 +119,14 @@ jobs:
           # The speaker's drain and the speed line are called from NativeArz; without them this
           # compile step fails on files the release build has shipped since 1298.
           cp native-tts/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/PlaybackDrain.java
+          cp native-tts/KemetoneG2P.java app/src/main/java/com/builder/htmlapp/KemetoneG2P.java
+          cp native-tts/KemetoneVoice.java app/src/main/java/com/builder/htmlapp/KemetoneVoice.java
+          cp native-tts/KemetoneNumbers.java app/src/main/java/com/builder/htmlapp/KemetoneNumbers.java
+          cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
+          cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java
+          cp native-tts/KemetoneProof.java app/src/main/java/com/builder/htmlapp/KemetoneProof.java
           cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
           gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
       - name: Verify APK packages the wireless-pairing native library

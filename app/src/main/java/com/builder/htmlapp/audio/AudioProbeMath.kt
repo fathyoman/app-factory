@@ -17,19 +17,23 @@ import java.util.Locale
 object AudioProbeMath {
 
     /** Frames written but never played. Never negative: a track cannot play more than it was given. */
+    @JvmStatic
     fun missing(written: Long, played: Long): Long = if (written <= played) 0L else written - played
 
     /** How long a number of frames lasts at a sample rate. */
+    @JvmStatic
     fun seconds(frames: Long, rateHz: Int): Double =
         if (rateHz <= 0 || frames <= 0) 0.0 else frames.toDouble() / rateHz.toDouble()
 
     /** False when the track never reported a position, so the missing count cannot be trusted. */
+    @JvmStatic
     fun reliable(played: Long): Boolean = played > 0L
 
     private fun sec(frames: Long, rateHz: Int): String =
         String.format(Locale.US, "%.2f", seconds(frames, rateHz))
 
     /** One Arabic line for the diagnostics panel, and the same line in the log. */
+    @JvmStatic
     fun line(written: Long, played: Long, rateHz: Int): String {
         if (written <= 0L) return "الفحص مالوش صوت: مفيش فريمات اتكتبت أصلًا."
         if (!reliable(played)) {
@@ -41,6 +45,7 @@ object AudioProbeMath {
     }
 
     /** The same result as JSON, for the page and the log. */
+    @JvmStatic
     fun json(written: Long, played: Long, rateHz: Int): String {
         val miss = missing(written, played)
         val ok = written > 0L && reliable(played) && miss == 0L
