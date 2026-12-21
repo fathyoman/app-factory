@@ -83,6 +83,16 @@ const QUESTIONS = [
   ['عندك مكنسة كهربائية؟', /مش في الخريطة/, null],
   ['فين الإعدادات؟', /settings|الإعدادات/, /مش في الخريطة/],
   ['فين القائمة الجانبية؟', /drawer|القائمة/, /مش في الخريطة/],
+  ['إيه الشاشة الحية؟', /الشاشة الحية/, /مش في الخريطة/],
+  ['بتفتحي الكاميرا إزاي؟', /CAMERA/, null],
+  ['عندك تليجرام؟', /تليجرام/, /مش في الخريطة/],
+  ['بتغيري شكل التطبيق؟', /NovaTheme/, /مش في الخريطة/],
+  ['بتعملي إشعارات؟', /POST_NOTIFICATIONS|إشعارات/, /مفيش مطابق/],
+  ['بتشتغلي في الخلفية؟', /خلفية|الحية/, /مش في الخريطة/],
+  ['عندك تفريغ صوتي؟', /تفريغ/, /مش في الخريطة/],
+  ['بتقرالي الأخبار؟', /مش في الخريطة/, null],
+  ['بتفتكري مواعيدي؟', /NovaRecall|ذاكرة/, /مش في الخريطة/],
+  ['عندك سجل تشخيص؟', /NovaSelfLog|تشخيص/, /مش في الخريطة/],
 ];
 
 for (const [q, want, forbid] of QUESTIONS) {
@@ -94,13 +104,13 @@ for (const [q, want, forbid] of QUESTIONS) {
   });
 }
 
-test('التلاتين واتنين كلهم بيرجّعوا الصح', () => {
+test('الاتنين وأربعين كلهم بيرجّعوا الصح', () => {
   const bad = QUESTIONS.filter(([q, want, forbid]) => {
     const out = ask(q);
     return !want.test(out) || (forbid && forbid.test(out));
   }).map(([q]) => q);
   assert.deepEqual(bad, [], 'questions answered wrong: ' + bad.join(' · '));
-  assert.equal(QUESTIONS.length, 32, 'the list is not thirty-two questions');
+  assert.equal(QUESTIONS.length, 42, 'the list is not forty-two questions');
 });
 
 test('سؤال مالوش عنصر واضح بيترفض بدل ما يترد عليه بأقرب حاجة', () => {

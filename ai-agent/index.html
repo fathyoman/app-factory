@@ -2979,6 +2979,16 @@ function selfLookup(q){
       return 'عندي '+c.permissions+' صلاحية في المانيفست. أولها:\n'+
         show('permissions',function(it){return true;},'',3);
     }],
+    /* تفريغ الصوت: الحاجة مش موجودة، والحد بيقولها بسببها بدل ما نجرّب نبيعها كصوت */
+    [/تفريغ|تحويل الصوت|نص صوتي|تفريغي|اسمع كلامي/, function(){
+      return join(boundaryText('no-transcription-model')||'مفيش موديل تفريغ محلي.',
+        show('buttons',function(it){return /تفريغ/.test(it.label||'');},'واللي محتاج تنزيل:',1));
+    }],
+    /* الإشعارات: إذن + سويتش، مش «أقرب حاجة» */
+    [/اشعار|إشعار|تنبيهات/, function(){
+      return join(show('permissions',function(it){return /POST_NOTIFICATIONS/.test(it.id||'');},'إشعارات النظام:',1),
+        show('buttons',function(it){return /إشعارات/.test(it.label||'')&&notDiag(it);},'ومن الشاشة:',2));
+    }],
     /* الصوت */
     [/صوت|بتتكلمي|فويس/, function(){
       return join(show('models',function(it){return /arz|صوت/.test((it.id||'')+(it.label||''));},'الصوت اللي عندي:',1),
