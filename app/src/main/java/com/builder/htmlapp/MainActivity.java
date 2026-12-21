@@ -486,6 +486,10 @@ public class MainActivity extends Activity {
         // «نوفا يشوف»: قراءة صورة على الموبايل من غير نت ومن غير مفتاح. الموديل في الـassets،
         // والصفحة بتسأل، والمهمة بتشتغل على خيط لوحده عشان الصفحة تفضل بترسم وهي مستنية.
         w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");
+        // «الشريط الحي»: إشعار دائم في الستاتس بار بيتحرك مع المهمة وبيختفي لما تخلص. لو الموبايل
+        // مش هيوريه (أندرويد 13 من غير إذن، أو القناة مقفولة) الصفحة بترسمه بنفسها — مش بتسكت.
+        w.addJavascriptInterface(new com.builder.htmlapp.band.NovaBandBridge(
+                new com.builder.htmlapp.band.LiveBand(MainActivity.this), this::isTrustedCaller), "NovaBand");
         // عقد نتيجة الأداة: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق هو اللي يقول يعني إيه.
         w.addJavascriptInterface(new com.builder.htmlapp.engine.contract.NovaContractBridge(
                 MainActivity.this, this::isTrustedCaller), "NovaContract");

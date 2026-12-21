@@ -1431,6 +1431,72 @@ function localBudget(){var cold=true;try{var s=JSON.parse(brainB().statusJson())
 /* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
    once, the page polls, and a job that never finishes stops being waited on instead of freezing the
    page. The answer comes back as data and is never parsed for a tool call. */
+/* «الشريط الحي»: شريط في الستاتس بار بيتحرك مع المهمة وبيختفي لوحده لما تخلص. لو الموبايل مش
+   هيوريه (أندرويد 13 من غير إذن الإشعارات، أو القناة مقفولة) بنرسمه جوه الصفحة — المهمة ما تبانش
+   من غير علامة أبدًا. لو مفيش جسر خالص، الشكل اللي فاضل هو شريط الصفحة. */
+var BAND={on:false,shape:'',pad:''};
+function bandShape(){
+  try{
+    if(window.NovaBand&&NovaBand.state){var s=String(NovaBand.state());
+      if(s==='notification'||s==='inapp'){return s;}}
+  }catch(e){}
+  return 'inapp';
+}
+function bandStart(t){
+  try{
+    BAND.shape=bandShape();BAND.on=true;
+    var ok=false;
+    if(BAND.shape==='notification'){
+      ok=!!(window.NovaBand&&NovaBand.start&&NovaBand.start(String(t)));
+      if(!ok){BAND.shape='inapp';}
+    }
+    if(BAND.shape==='inapp'){bandPaint(String(t),0,0);}
+  }catch(e){}
+}
+function bandStep(t,d,n){
+  if(!BAND.on){return;}
+  try{
+    if(BAND.shape==='notification'){
+      if(window.NovaBand&&NovaBand.step){NovaBand.step(String(t),d|0,n|0);}
+    }else{bandPaint(String(t),d|0,n|0);}
+  }catch(e){}
+}
+function bandEnd(){
+  if(!BAND.on){return;}
+  BAND.on=false;
+  try{if(window.NovaBand&&NovaBand.end){NovaBand.end();}}catch(e){}
+  bandPaint(null);
+}
+/* الشريط البديل: عنصر واحد ثابت فوق الصفحة، بيتشال لما المهمة تخلص. */
+function bandPaint(t,d,n){
+  try{
+    var el=document.getElementById('nova-band');
+    if(t===null){
+      if(el&&el.parentNode){el.parentNode.removeChild(el);}
+      try{document.body.style.paddingTop=BAND.pad||'';}catch(e){}
+      return;
+    }
+    if(!el){
+      el=document.createElement('div');el.id='nova-band';
+      el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+      el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;align-items:center;gap:8px;'+
+        'padding:6px 12px;font:13px system-ui,sans-serif;background:#111;color:#fff;direction:rtl;';
+      var bar=document.createElement('div');bar.id='nova-band-bar';
+      bar.style.cssText='height:3px;background:#3ea6ff;width:0;border-radius:2px;flex:0 0 auto;min-width:2px;';
+      var txt=document.createElement('div');txt.id='nova-band-txt';txt.style.cssText='flex:1 1 auto;';
+      el.appendChild(bar);el.appendChild(txt);
+      /* الشريط بياخد مكانه فوق بدل ما يغطي هيدر التطبيق: بنزق الصفحة بقدر ارتفاعه وبنرجّعها. */
+      BAND.pad=document.body.style.paddingTop||'';
+      el.style.minHeight='30px';el.style.boxSizing='border-box';
+      document.body.appendChild(el);
+      document.body.style.paddingTop='30px';
+    }
+    var tx=document.getElementById('nova-band-txt');
+    var br=document.getElementById('nova-band-bar');
+    if(tx){tx.textContent=(n>0?((Math.min(d,n))+'/'+n+' · '):'')+t;}
+    if(br){br.style.width=(n>0?Math.round(100*Math.min(d,n)/n):30)+'%';}
+  }catch(e){}
+}
 function offlineJob(kind,system,user,ms){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){return Promise.resolve({ok:false,kind:'NOJOB'});}
@@ -1441,15 +1507,23 @@ function offlineJob(kind,system,user,ms){
      every wait this page has is a different fact from a job that just started. */
   if(st.busy){return Promise.resolve({ok:false,kind:'BUSY',wedged:!!st.wedged,age:st.age||0,reason:String(st.reason||'')});}
   var id=st.id,t0=Date.now();
+  /* الشريط الحي بيمشي مع المهمة: بيبدأ معاها، وبياخد مرحلتها لو قالته، وبيتشال في كل طريق خروج
+     (نجاح، مهلة، جسر وقع) — مفيش طريق بيرجع من غير ما يقفله. */
+  bandStart('بفكر…');
+  var bandSec=0;
   return new Promise(function(res){
+    function finish(v){bandEnd();res(v);}
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
-        if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);abandonJob(id);res({ok:false,kind:'TIMEOUT'});}
+        /* الحركة اللي بتشوفها: عدّاد الثواني. مش بنبعت إشعار لكل تغيّر — كل ثانيتين بس. */
+        var _sec=Math.floor((Date.now()-t0)/1000);
+        if(_sec!==bandSec){bandSec=_sec;bandStep('بفكر… '+_sec+' ث',0,0);}
+        if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);abandonJob(id);finish({ok:false,kind:'TIMEOUT'});}
         return;
       }
       clearInterval(iv);
-      res(p||{ok:false,kind:'BRIDGE'});
+      finish(p||{ok:false,kind:'BRIDGE'});
     },250);
   });
 }
