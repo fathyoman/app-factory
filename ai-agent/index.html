@@ -6320,6 +6320,69 @@ function typedPersonality(source, voiceReplies, live, text){
   if(source!=='typed'||voiceReplies||live||!window.NovaPersonality){return null;}
   try{return NovaPersonality.turn(readPersonalityProfile(),text);}catch(e){return null;}
 }
+/* «نوفا يشوف»: قراءة صورة على الموبايل من غير نت ومن غير مفتاح.
+   الصورة بتوصل من الصفحة base64، والقراءة بتحصل في التطبيق (NovaVision)، والنص بيرجع للصفحة.
+   نفس شكل شغلانة الدماغ المحلي: بنسأل كل 250 مللي بدل ما نعلّق الصفحة، وبنوقف عند مهلتنا. */
+var VISION_MS=20000;
+function visionB(){try{return window.NovaVision||null}catch(e){return null}}
+function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
+function visionReady(){return !!visionSt().ready;}
+function visionRead(base64,ms){
+  var b=visionB();
+  if(!b||!b.readStart||!b.readPoll){return Promise.resolve({ok:false,kind:'NOBRIDGE',reason:'الجسر مش في النسخة دي'});}
+  var st=null;
+  try{st=JSON.parse(b.readStart(String(base64||''))||'{}');}catch(e){return Promise.resolve({ok:false,kind:'BRIDGE',reason:String((e&&e.message)||e)});}
+  if(st.busy){return Promise.resolve({ok:false,kind:'BUSY',reason:'الموبايل لسه بيقرا صورة تانية'});}
+  if(!st.id){return Promise.resolve({ok:false,kind:'BRIDGE',reason:'مفيش رقم شغلانة'});}
+  var id=st.id,t0=Date.now();
+  return new Promise(function(res){
+    var iv=setInterval(function(){
+      var p=null;try{p=JSON.parse(b.readPoll(id)||'{}');}catch(e){p=null;}
+      if(p&&p.pending){
+        if(Date.now()-t0>(ms||VISION_MS)){clearInterval(iv);res({ok:false,kind:'TIMEOUT',reason:'القراءة أخدت وقت أطول من المتوقع'});}
+        return;
+      }
+      clearInterval(iv);
+      res(p||{ok:false,kind:'BRIDGE',reason:'رد فاضي'});
+    },250);
+  });
+}
+/* المبلغ والتاريخ والرقم من نص مقروء. مش بنخمّن: لو مفيش حاجة واضحة، مفيش سطر.
+   التاريخ بيتشال من النص قبل تدوير الأرقام، عشان سنة زي 2026 ما تطلعش «رقم». */
+function visionFields(text){
+  var s=String(text||'');
+  /* فواصل الآلاف والفاصلة العربية: 1,250.50 تبقى 1250.50 قبل أي تدوير، وإلا الرقم يتقرا غلط. */
+  s=s.replace(/(\d)[,\u066c](\d{3})\b/g,'$1$2').replace(/\u066b/g,'.');
+  var out=[],i;
+  var dates=s.match(/\b\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}\b/g)||[];
+  if(dates.length){out.push({kind:'تاريخ',value:dates[0]});}
+  var rest=s;
+  for(i=0;i<dates.length;i++){rest=rest.split(dates[i]).join(' ');}
+  var amounts=rest.match(/\d+(?:[.,]\d{1,2})?\s*(?:ج\.?\s?م|جنيه|EGP)/gi)||[];
+  var plain=rest.match(/\b\d+[.,]\d{2}\b/g)||[];
+  var cands=amounts.concat(plain);
+  var best=null;
+  for(i=0;i<cands.length;i++){
+    var digits=String(cands[i]).replace(/[^\d.,]/g,'').replace(',','.');
+    var v=parseFloat(digits);
+    if(!isNaN(v)&&(best===null||v>best.v)){best={v:v,raw:digits,matched:String(cands[i])};}
+  }
+  if(best){
+    out.push({kind:'مبلغ',value:best.raw});
+    /* المبلغ نفسه بيتشال قبل تدوير الأرقام، عشان 1250 من 1250.50 ما تطلعش «رقم» تاني. */
+    rest=rest.split(best.matched).join(' ');
+  }
+  var phones=rest.match(/\b01\d{9}\b/g)||[];
+  var longs=rest.match(/\b\d{4,}\b/g)||[];
+  var num=phones[0]||longs[0]||'';
+  if(num){out.push({kind:'رقم',value:num});}
+  return out;
+}
+function visionFieldsLine(fields){
+  if(!fields||!fields.length){return '';}
+  return fields.map(function(f){return f.kind+': '+f.value;}).join(' · ');
+}
+
 async function send(source){
   var turnGen=CHATGEN;
   try{
@@ -6454,11 +6517,27 @@ async function send(source){
   var text=inp.value.trim();
   var att=pendingAttach;
   if(!text&&!att){return;}
+  var userSaid=text,visionFieldsTxt='';
+  /* «نوفا يشوف»: لو فيه صورة ومحرك القراءة موجود في النسخة دي، الموبايل بيقراها الأول، من غير نت
+     ومن غير مفتاح. النص بيدخل المحادثة كأنه هو اللي كتبه، والصورة نفسها ما بتطلعش على الشبكة بعد
+     كده (المرفق بيبقى نص). لو القراءة فشلت، المرفق بيفضل زي ما هو ويمشي طريقه القديم. */
+  if(att&&att.image&&visionReady()){
+    var _vr=null;
+    try{_vr=await visionRead(att.image);}catch(e){_vr={ok:false,reason:String((e&&e.message)||e)};}
+    if(_vr&&_vr.ok&&_vr.text){
+      visionFieldsTxt=visionFieldsLine(visionFields(_vr.text));
+      text=(userSaid?userSaid+'\n\n':'')+'النص اللي في الصورة:\n'+_vr.text;
+      att={name:att.name,text:_vr.text,ocr:true};
+      try{DG.add('vision','read ok lines='+(_vr.lines||0)+' ms='+(_vr.ms||0)+' engine='+(_vr.engine||''));}catch(_){}
+    }else{
+      try{DG.add('vision','read failed: '+((_vr&&(_vr.reason||_vr.kind))||'unknown'));}catch(_){}
+    }
+  }
   inp.value='';
   var shown=text;
   if(att){
     if(!text){text='لخصلي المرفق ده باختصار';}
-    shown=(text)+'\n📎 '+att.name;
+    shown=(userSaid||text)+'\n📎 '+att.name;
     clearAttach();
   }
   var today=new Date();today.setHours(0,0,0,0);
@@ -6475,6 +6554,7 @@ async function send(source){
     }
   }
   addMsg('me',shown);
+  if(visionFieldsTxt){addMsg('bot','🔎 '+visionFieldsTxt);}
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');
   var tdots=0,t0=Date.now();var tint=setInterval(function(){tdots=(tdots+1)%4;thinking.textContent='بيفكر'+'.'.repeat(tdots)+(Date.now()-t0>8000?' ('+Math.round((Date.now()-t0)/1000)+' ث)':'');},500);
   novaSetBusy(true);
