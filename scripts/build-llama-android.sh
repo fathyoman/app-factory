@@ -26,6 +26,7 @@ for abi in $ABIS; do
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-24 \
     -DCMAKE_BUILD_TYPE=Release -DLLAMA_DIR="$SRC" \
+    -DCMAKE_SHARED_LINKER_FLAGS="${NOVA_SHARED_LDFLAGS:-}" \
     > "/tmp/lnc-$abi.log" 2>&1 || { echo "cmake $abi failed"; tail -30 "/tmp/lnc-$abi.log"; exit 1; }
   cmake --build "/tmp/lnb-$abi" -j4 --target nova_llama > "/tmp/lnb-$abi.log" 2>&1 \
     || { echo "build $abi failed"; grep -E 'error|Error' "/tmp/lnb-$abi.log" | head -20; tail -15 "/tmp/lnb-$abi.log"; exit 1; }

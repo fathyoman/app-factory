@@ -43,6 +43,10 @@ jobs:
           if [ -f app-content/icon.png ]; then cp app-content/icon.png app/src/main/res/drawable/app_icon.png; fi
           grep -n 'applicationId\|versionCode' app/build.gradle
       - name: Build llama native libs (on-device LLM)
+        env:
+          # Android 15 on 16 KB pages refuses a .so whose LOAD segments are not 16 KB aligned, and this
+          # workflow checks for it. The release path leaves this empty, so nothing it builds changes.
+          NOVA_SHARED_LDFLAGS: "-Wl,-z,max-page-size=16384"
         run: |
           set +e
           bash scripts/build-llama-android.sh >> "$GITHUB_STEP_SUMMARY" 2>&1
