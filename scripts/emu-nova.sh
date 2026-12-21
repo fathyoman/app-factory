@@ -136,9 +136,20 @@ shot 14-receipt-read
 adb logcat -d -s NOVA_OCR:I NOVA_DEMO:V > shots/receipt-demo.txt 2>&1 || true
 # 6d-0) الموديل المحلي: بيتنزّل في الـworkflow وبيتدفع هنا، عشان الأسئلة تتسأل لموديل حقيقي.
 if [ -f brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm ]; then
+  M=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+  # المساحة الخارجية بتاعت التطبيق
   adb shell mkdir -p "/sdcard/Android/data/$PKG/files/models" >> shots/adb.log 2>&1 || true
-  adb push brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "/sdcard/Android/data/$PKG/files/models/" >> shots/adb.log 2>&1 || true
-  adb shell ls -l "/sdcard/Android/data/$PKG/files/models" > shots/brain-model-listing.txt 2>&1 || true
+  adb push "brain-model/$M" "/sdcard/Android/data/$PKG/files/models/" >> shots/adb.log 2>&1 || true
+  # ونفس الملف في المساحة الداخلية كمان: التطبيق بيقرا من الخارجية لو موجودة، وبيرجع للداخلية لو لأ
+  adb push "brain-model/$M" /data/local/tmp/ >> shots/adb.log 2>&1 || true
+  adb shell "run-as $PKG mkdir -p files/models" >> shots/adb.log 2>&1 || true
+  adb shell "run-as $PKG sh -c 'cat /data/local/tmp/$M > files/models/$M'" >> shots/adb.log 2>&1 || true
+  {
+    echo "--- external ---"
+    adb shell ls -l "/sdcard/Android/data/$PKG/files/models" 2>&1
+    echo "--- internal ---"
+    adb shell "run-as $PKG ls -l files/models" 2>&1
+  } > shots/brain-model-listing.txt 2>&1 || true
 else
   echo "no brain model in this run" > shots/brain-model-listing.txt
 fi
