@@ -2745,6 +2745,18 @@ function capPermLine(){
 /* ملاحظات كل نسخة: رقم النسخة ← بنودها ← إزاي يجرّب كل بند بنفسه. مصدر واحد، والبرومبت بيتبني منه.
    القاعدة: أي نسخة بتطلع لازم يكون لها مدخل هنا، وإلا الاختبار بيفشل. */
 var NOVA_NOTES={
+ 1300:[
+  {t:'سجل الاسترجاع بقى من غير نص سؤالك',try:'الإعدادات ← سجل التشخيص: لازم تلاقي سجل الاسترجاع فيه العدد والترتيب والنقاط والمحرك، ومفيش نص سؤالك ولا نص رسايلك.'},
+  {t:'الموديل بقى بيفتكر حقائق عنك لوحدها',try:'قول له «افتكر إن مواعيدي الصبح»، وبعدها اسأله في محادثة جديدة: لازم يستخدمها.'},
+  {t:'الحقائق اللي بتوصل للموديل بقت اللي تخص سؤالك',try:'خزّن أكتر من 8 حقائق، واسأل عن واحدة منهم: اللي تخص السؤال هي اللي توصل، مش الأحدث.'},
+  {t:'شاشة التشخيص بتعدّ الاسترجاع والحقائق والوصلات',try:'افتح سجل التشخيص: لازم تشوف عدد استعلامات الاسترجاع، والحقائق، والوصلات.'}
+ ],
+ 1301:[
+  {t:'أول سؤال بعد ما تفتح التطبيق بقى يستنى تحميل الموديل',try:'اقفل التطبيق وافتحه واسأل على طول من غير نت: لازم يستنى التحميل (حوالي دقيقة أول مرة) وبعدها يرد، بدل ما يقول إنه أخد وقت أطول.'},
+  {t:'الرد المحلي مابقاش يجمّد الشاشة',try:'اسأل سؤال بدون نت والرد بيتأخر: الصفحة تفضل بتترسم، والكتابة والنزول شغالين، بدل ما تتجمّد لحد ما الرد يخلص.'},
+  {t:'زرار «جرّب دماغ نوفا» مابقاش يجمّد الإعدادات',try:'الإعدادات ← دماغ نوفا ← «جرّب دماغ نوفا»: الزرار يقول «بسألها…» والصفحة تفضل شغالة، وبعدها يعرض الرد ووقته.'},
+  {t:'سجل التشخيص بيسأل أسئلته من غير تجميد',try:'افتح سجل التشخيص وشغّل الفحص: النقط بتتحدّث سؤال ورا سؤال بدل ما الصفحة تتجمّد.'}
+ ],
  1284:[
   {t:'الصوت المصري بقى الصوت الأوفلاين الافتراضي، والخروشة اتشالت',try:'الإعدادات ← الصوت: نزّل الصوت المصري، وبعدها اقفل النت واسأله أي حاجة تسمعها.'},
   {t:'الصوت السحابي بقى Sulafat بنبرة ناعمة',try:'وانت على النت اسأله سؤال، واسمع الرد: نفس النبرة في الرد والفويس نوت والمكالمة.'},
@@ -10630,8 +10642,12 @@ async function dgProbes(){
           DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:why,needs:'model',cites:0});
           continue;
         }
-        var raw=String(b.ask('أنت '+personaName()+'، مساعد على الموبايل.', e.q)||'');
-        var o={};try{o=JSON.parse(raw);}catch(x){o={};}
+        /* The job route, so the panel keeps painting while a question is being answered: the blocking
+           call froze the page for its whole deadline, once per question in this loop. */
+        var tq=Date.now();
+        var o=await offlineJob('ask','أنت '+personaName()+'، مساعد على الموبايل.',e.q,localBudget())||{};
+        if(!o.ms){o.ms=Date.now()-tq;}
+        var raw=JSON.stringify(o);
         if(o&&o.harness){dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
           DGPROBE.push({name:name,q:e.q,kind:e.kind,state:'blocked',grade:'cannot',ok:false,why:'الجسر مش بيرد على الهارنس',ms:0,needs:'engine',cites:0});
           continue;}
@@ -10648,7 +10664,7 @@ async function dgProbes(){
         }
       }else{
         var j={},tq=Date.now();
-        try{j=JSON.parse(String(b.askBooks(e.q)||'{}'));}catch(x){j={ok:false,reason:'رد مش JSON'};}
+        try{j=await offlineJob('books','',e.q,BRAIN_WALK_MS)||{};}catch(x){j={ok:false,reason:'رد مش JSON'};}
         e.ms=Date.now()-tq;
         /* A bridge that refuses to answer is not a wrong answer. */
         if(j&&j.harness){e.ms=Date.now()-tq;e.q2='';dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(j.reason||''),'');
@@ -10997,9 +11013,10 @@ async function dgSelfTest(){
 
   /* Generation on its own: the prose. Without a model on the box this is honestly grey, never green. */
   await run('الكتب — الإجابة',async function(){
-    if(!b||!b.askBooks){return {ok:false,why:'مفيش جسر الإجابة'};}
+    if(!b||!b.jobStart){return {ok:false,why:'مفيش جسر الإجابة'};}
     if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: الإجابة بتوصل للموديل. دوس "جرّب الموديل" عشان تتقاس'};}
-    var j={};try{j=JSON.parse(String(b.askBooks('ما هو التصوف')||'{}'));}catch(e){return {ok:false,why:'الرد مش JSON'};}
+    /* The job route here too: one blocking question in this panel held the page for its whole deadline. */
+    var j={};try{j=await offlineJob('books','','ما هو التصوف',BRAIN_WALK_MS)||{};}catch(e){return {ok:false,why:'الرد مش JSON'};}
     if(j.harness||j.engine==='none'){return {ok:false,cannot:true,why:'الإجابة محتاجة موديل، ومفيش موديل على الجهاز ده — الاسترجاع اتجرّب لوحده فوق'};}
     var ans=String(j.answer||'');
     return {ok:!!(j.ok&&ans&&j.answeredFromBooks!==false),q:(ans?ans.split(/\s+/).length+' كلمة':''),why:'الطريق: '+(j.inBooks?'الكتب':'رفض')+' · '+(j.reason||'')};
@@ -11051,12 +11068,14 @@ async function dgSelfTest(){
 
   /* The engine, not just the file: this is the step that used to deadlock. */
   await run('تحميل الموديل',async function(){
-    if(!b||!b.ask){return {ok:false,why:'مفيش جسر السؤال'};}
+    if(!b||!b.jobStart){return {ok:false,why:'مفيش جسر السؤال'};}
     if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: تحميل الموديل بياخد 63 ثانية في أول رد. دوس "جرّب الموديل" عشان يتقاس'};}
     var cold=false;try{var s0=JSON.parse(b.statusJson());cold=!s0.engineReady;}catch(e){}
     var t0=Date.now();
     var raw='';
-    try{raw=String(b.ask('أنت '+personaName()+'، مساعد على الموبايل. جاوب بأقل كلام.', 'اكتب كلمة: تمام')||'');}
+    /* Same route as the chat. This is the longest wait in the panel, and freezing the page for it is
+       what made a slow engine look like a broken one. */
+    try{var _ld=await offlineJob('ask','أنت '+personaName()+'، مساعد على الموبايل. جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget());raw=_ld?JSON.stringify(_ld):'';}
     catch(e){return {ok:false,why:'التحميل رمى: '+((e&&e.message)||e)};}
     var o={};try{o=JSON.parse(raw);}catch(e){o={ok:false,reason:'رد مش JSON: '+raw.slice(0,140)};}
     /* A cold engine is unloaded again so opening the panel twice does not eat his memory. */

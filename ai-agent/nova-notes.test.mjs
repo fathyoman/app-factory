@@ -121,17 +121,27 @@ for (const v of versions) {
   check(items.every((i) => i.t && i.try), 'وكل بند في ' + v + ' معاه عنوان وإزاي يجرّبه');
 }
 
-/* the version that actually shipped must have notes: that is the loop that keeps this honest */
+/* The version that actually shipped must have notes: that is the loop that keeps this honest.
+   It is read from ota/ota.json first, because that file is in the repository, so CI sees it. The tag
+   alone was not enough: 1300 was published with no entry in this list and nothing failed, because a
+   CI checkout has no tags to describe. */
 let latest = 0;
+let latestFrom = '';
 try {
-  const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: join(here, '..'), encoding: 'utf8' }).trim();
-  const m = tag.match(/nova-(\d+)/);
-  if (m) { latest = Number(m[1]); }
-} catch (e) { /* no tags in this checkout: the check below says so instead of passing silently */ }
+  const ota = JSON.parse(readFileSync(join(here, '..', 'ota', 'ota.json'), 'utf8'));
+  if (Number(ota.base) > 0) { latest = Number(ota.base); latestFrom = 'ota/ota.json'; }
+} catch (e) { /* no ota file in this checkout: the tag below is the fallback */ }
+if (!latest) {
+  try {
+    const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: join(here, '..'), encoding: 'utf8' }).trim();
+    const m = tag.match(/nova-(\d+)/);
+    if (m) { latest = Number(m[1]); latestFrom = 'آخر tag'; }
+  } catch (e) { /* no tags either: the check below says so instead of passing silently */ }
+}
 if (latest > 0) {
-  check(!!notes[latest], 'النسخة اللي اتصدرت (' + latest + ') لها بنود في القايمة');
+  check(!!notes[latest], 'النسخة اللي اتصدرت (' + latest + ' من ' + latestFrom + ') لها بنود في القايمة');
 } else {
-  console.log('SKIP: مفيش tag في الشيك أوت ده، فمش قادر أتأكد من آخر نسخة اتصدرت');
+  console.log('SKIP: مفيش ota.json ولا tag في الشيك أوت ده، فمش قادر أتأكد من آخر نسخة اتصدرت');
 }
 
 /* an unknown version must say so rather than invent items */

@@ -88,3 +88,14 @@ test('the button that proves the brain does not freeze the settings page', () =>
   assert.doesNotMatch(src, /\bb\.ask\(/, 'brainProve still makes the blocking bridge call');
   assert.match(src, /localBudget\(\)/, 'brainProve uses its own deadline instead of the shared budget');
 });
+
+// The diagnosis panel asks several questions in a row. Each blocking question froze the page for its
+// whole deadline, so pressing this button on a cold engine could hold the page for minutes with only
+// the first dot painted.
+test('the diagnosis panel asks its questions without freezing the page', () => {
+  const src = fnSource('dgProbes');
+  assert.doesNotMatch(src, /\bb\.ask\(/, 'a question in the panel still uses the blocking call');
+  assert.doesNotMatch(src, /\bb\.askBooks\(/, 'the books question in the panel still uses the blocking call');
+  assert.match(src, /offlineJob\('ask'/, 'the chat questions do not use the job route');
+  assert.match(src, /offlineJob\('books'/, 'the books question does not use the job route');
+});
