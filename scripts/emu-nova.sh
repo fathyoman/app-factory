@@ -102,7 +102,18 @@ M=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
 adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
 sleep 2
 adb logcat -c >> shots/adb.log 2>&1 || true
-adb shell am start -W -n "$ACT" --ez downloadModel true >> shots/adb.log 2>&1 || true
+adb shell am start -W -n "$ACT" --ez downloadModel true > shots/am-start.txt 2>&1 || true
+# بنتأكد إن النشاط بقى قدام فعلًا قبل ما نستنى أي تنزيل: مرة فاتت كان اللي قدام هو اللانشر.
+{
+  for i in $(seq 1 20); do
+    F=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
+    echo "try $i: $F"
+    echo "$F" | grep -q aiagent && break
+    sleep 2
+  done
+  echo "--- crash log"
+  adb logcat -b crash -d 2>&1 | tail -20
+} > shots/app-up.txt 2>&1 || true
 {
   # مش بنستنى حجم ملف بعينه: زرار التنزيل في التطبيق بينزّل موديل الـGGUF اللي الدماغ بتشتغل بيه،
   # مش ملف الـlitertlm. فبنستنى أي موديل يظهر ويبقى أكبر من 50 ميجا.
