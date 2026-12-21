@@ -78,3 +78,19 @@ test('the three screens that were missing are in, with an Arabic label', () => {
     assert.ok((sc.keys || []).length >= 2, id + ' has no synonyms');
   }
 });
+
+test('the settings people ask about carry an Arabic name, not just the raw key', () => {
+  const labelled = (map.settings || []).filter((x) => /\([a-zA-Z]/.test(x.label || ''));
+  assert.ok(labelled.length >= 25, 'only ' + labelled.length + ' settings have an Arabic name');
+  for (const [id, label] of [
+    ['aiBrainTier', 'حجم الموديل'],
+    ['novaOffline', 'بدون نت'],
+    ['aiProvider', 'مزود الذكاء'],
+    ['aiPray', 'الصلاة'],
+  ]) {
+    const sc = (map.settings || []).find((x) => x.id === id);
+    assert.ok(sc, id + ' is not in the map');
+    assert.ok(sc.label.includes(label), id + ' has no Arabic name: ' + sc.label);
+    assert.ok(sc.label.includes(id), id + ' lost its raw key');
+  }
+});

@@ -86,13 +86,18 @@ const QUESTIONS = [
   ['إيه الشاشة الحية؟', /الشاشة الحية/, /مش في الخريطة/],
   ['بتفتحي الكاميرا إزاي؟', /CAMERA/, null],
   ['عندك تليجرام؟', /تليجرام/, /مش في الخريطة/],
-  ['بتغيري شكل التطبيق؟', /NovaTheme/, /مش في الخريطة/],
+  /* الجواب بقى الإعداد اللي بيغيّر الشكل (nvTheme) مش جسر الكود — الاتنين مقبولين. */
+  ['بتغيري شكل التطبيق؟', /NovaTheme|شكل التطبيق/, /مش في الخريطة/],
   ['بتعملي إشعارات؟', /POST_NOTIFICATIONS|إشعارات/, /مفيش مطابق/],
   ['بتشتغلي في الخلفية؟', /خلفية|الحية/, /مش في الخريطة/],
   ['عندك تفريغ صوتي؟', /تفريغ/, /مش في الخريطة/],
   ['بتقرالي الأخبار؟', /مش في الخريطة/, null],
   ['بتفتكري مواعيدي؟', /NovaRecall|ذاكرة/, /مش في الخريطة/],
   ['عندك سجل تشخيص؟', /NovaSelfLog|تشخيص/, /مش في الخريطة/],
+  ['فين إعداد حجم الموديل؟', /حجم الموديل/, /مش في الخريطة/],
+  ['فين إعداد الصلاة؟', /تنبيه الصلاة|aiPray/, /مش في الخريطة/],
+  /* ده كان بيرجّع الأذكار: كل إعداد كان شايل كلمة «مفتاح» في مفاتيحه. */
+  ['فين إعداد المفتاح؟', /مفتاح Gemini/, /الأذكار/],
 ];
 
 for (const [q, want, forbid] of QUESTIONS) {
@@ -104,13 +109,13 @@ for (const [q, want, forbid] of QUESTIONS) {
   });
 }
 
-test('الاتنين وأربعين كلهم بيرجّعوا الصح', () => {
+test('الخمسة وأربعين كلهم بيرجّعوا الصح', () => {
   const bad = QUESTIONS.filter(([q, want, forbid]) => {
     const out = ask(q);
     return !want.test(out) || (forbid && forbid.test(out));
   }).map(([q]) => q);
   assert.deepEqual(bad, [], 'questions answered wrong: ' + bad.join(' · '));
-  assert.equal(QUESTIONS.length, 42, 'the list is not forty-two questions');
+  assert.equal(QUESTIONS.length, 45, 'the list is not forty-five questions');
 });
 
 test('سؤال مالوش عنصر واضح بيترفض بدل ما يترد عليه بأقرب حاجة', () => {
@@ -128,11 +133,16 @@ test('سؤال مالوش علاقة بيقول مش في الخريطة بدل 
   assert.match(ask('زرافة بنفسجية على القمر'), /مش في الخريطة/);
 });
 
+/* الإعدادات مستثناة عن قصد: المفاتيح العامة («إعداد»، «مفتاح») كانت على الـ105 كلهم، فخلّت
+   «فين إعداد المفتاح؟» يرجّع الأذكار. الإعداد بيتوصّل باسمه العربي، واللي ملوش اسم عربي (63 مفتاح
+   زي nova_band_draft) بيتوصّل بالاسم الخام — محدش بيسأل عنه بالمصري. */
 test('كل عنصر في الخريطة معاه مرادفات مصرية مكتوبة بإيد', () => {
-  const kinds = ['screens', 'buttons', 'bridges', 'permissions', 'settings', 'models', 'boundaries'];
+  const kinds = ['screens', 'buttons', 'bridges', 'permissions', 'models', 'boundaries'];
   const withKeys = kinds.reduce((n, k) => n + (map[k] || []).filter((it) => (it.keys || []).length).length, 0);
   const total = kinds.reduce((n, k) => n + (map[k] || []).length, 0);
   assert.equal(withKeys, total, 'items without synonyms: ' + (total - withKeys));
   const cam = map.permissions.find((p) => p.id === 'CAMERA');
   assert.ok(cam && cam.keys.includes('كاميرا'), 'the camera permission has no Egyptian synonym');
+  const generic = (map.settings || []).filter((it) => (it.keys || []).some((k) => k === 'مفتاح' || k === 'إعداد'));
+  assert.equal(generic.length, 0, 'generic words are back on settings: ' + generic.map((s) => s.id).join(','));
 });

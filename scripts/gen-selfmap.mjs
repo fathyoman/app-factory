@@ -141,9 +141,56 @@ const pageBridges = new Set();
 for (const m of page.matchAll(/\b(Nova[A-Z][A-Za-z]*|Android)\s*\./g)) pageBridges.add(m[1]);
 
 // مفاتيح التخزين المحلي: كل مفتاح بتقراه أو بتكتبه الصفحة
+/* أسماء عربية مكتوبة بإيد للإعدادات اللي حد بيسأل عنها فعلًا. المفتاح الخام (aiBrainTier) مش اسم
+   حد بيدوّر بيه، وبيتحط بين قوسين عشان يفضل ظاهر للمراجعة. */
+const SETTING_LABELS = {
+  aiBrainTier: 'حجم الموديل اللي بيشتغل',
+  aiModelMode: 'وضع الموديل (تلقائي/محلي/سحابي)',
+  novaOffline: 'الوضع بدون نت',
+  aiVoice: 'صوت نوفا',
+  aiVoiceSrc: 'مصدر الصوت',
+  aiTtsModel: 'موديل الكلام',
+  aiDeviceVoice: 'صوت الموبايل',
+  aiNatural: 'الصوت الناعم',
+  aiKemetone: 'الصوت المصري',
+  aiKemetoneTone: 'نبرة الصوت المصري',
+  arzSpeed: 'سرعة الكلام المصري',
+  aiProvider: 'مزود الذكاء',
+  geminiKey: 'مفتاح Gemini',
+  groqKey: 'مفتاح Groq',
+  orKey: 'مفتاح OpenRouter',
+  ghPat: 'مفتاح GitHub',
+  geminiModel: 'موديل Gemini',
+  groqModel: 'موديل Groq',
+  orModel: 'موديل OpenRouter',
+  customUrl: 'سيرفر Ollama',
+  customModel: 'موديل السيرفر',
+  customKey: 'مفتاح السيرفر',
+  aiMemPause: 'وقف الذاكرة مؤقتًا',
+  novaCloudMemoryConsent: 'موافقة الذاكرة السحابية',
+  aiAdhkar: 'الأذكار',
+  aiAdhkarM: 'أذكار المساء',
+  aiAdhkarE: 'أذكار الصباح',
+  aiPray: 'تنبيه الصلاة',
+  aiMorning: 'ملخص الصبح',
+  aiDiagLog: 'سجل التشخيص',
+  novaDiag: 'التشخيص',
+  nvTheme: 'شكل التطبيق',
+  aiQT: 'التكلم السريع',
+  aiWake: 'كلمة التنبيه',
+  aiAsrOffer: 'موديل التفريغ',
+  aiBargeIn: 'المقاطعة بالكلام',
+  aiRumble: 'فلتر الهدير',
+  aiDry: 'وضع التجربة',
+  aiSkills: 'المهارات',
+  aiCustomSkills: 'مهارات فتحي',
+  nvLock: 'القفل',
+  aiDebug: 'وضع التطوير',
+};
+
 const settings = [...new Set([...page.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\('([^']+)'/g)].map((m) => m[1]))]
   .sort()
-  .map((key) => ({ kind: 'setting', id: key, label: key, where: pagePath }));
+  .map((key) => ({ kind: 'setting', id: key, label: SETTING_LABELS[key] ? (SETTING_LABELS[key] + ' (' + key + ')') : key, where: pagePath }));
 
 // ---- أندرويد: الجسور والصلاحيات ----
 const activity = read('app/src/main/java/com/builder/htmlapp/MainActivity.java');
@@ -272,7 +319,10 @@ const KIND_KEYS = {
   buttons: ['زرار', 'زر'],
   bridges: ['جسر'],
   permissions: ['صلاحية', 'إذن', 'تصريح'],
-  settings: ['إعداد', 'اعداد', 'مفتاح'],
+  /* الإعدادات من غير كلمة عامة: «إعداد» و«مفتاح» كانوا بيتحطوا على الـ105 إعداد كلهم، فسؤال
+     «فين إعداد المفتاح؟» كان بيرجّع الأذكار بثقة (كلهم score متساوي والترتيب هو اللي بيحكم).
+     الاسم العربي لكل إعداد بقى هو اللي بيوصّله. */
+  settings: [],
   models: ['موديل', 'مودل', 'دماغ', 'عقل'],
   boundaries: ['حدود', 'ناقص', 'مش عندي'],
 };

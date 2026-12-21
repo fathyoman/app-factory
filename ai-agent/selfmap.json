@@ -160,7 +160,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 10122,
+      "line": 10123,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
@@ -176,7 +176,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 10162,
+      "line": 10163,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -199,7 +199,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l",
-      "line": 10346,
+      "line": 10347,
       "buttons": [
         "كمّل القراءة"
       ],
@@ -214,7 +214,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 10536,
+      "line": 10537,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -291,9 +291,9 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:6615",
+      "where": "ai-agent/index.html:6616",
       "opensWith": "openCamera",
-      "line": 6615,
+      "line": 6616,
       "buttons": [
         "صوّر",
         "إغلاق",
@@ -317,9 +317,9 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:7333",
+      "where": "ai-agent/index.html:7334",
       "opensWith": "openLive",
-      "line": 7333,
+      "line": 7334,
       "buttons": [
         "جرّب تاني",
         "ألغي",
@@ -1562,7 +1562,7 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 3707,
+      "line": 3708,
       "keys": [
         "زرار",
         "زر"
@@ -1574,7 +1574,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 6521,
+      "line": 6522,
       "keys": [
         "زرار",
         "زر"
@@ -1586,7 +1586,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 10122,
+      "line": 10123,
       "keys": [
         "زرار",
         "زر"
@@ -1598,7 +1598,7 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 10157,
+      "line": 10158,
       "keys": [
         "زرار",
         "زر"
@@ -1610,7 +1610,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 10157,
+      "line": 10158,
       "keys": [
         "زرار",
         "زر"
@@ -1622,7 +1622,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 10157,
+      "line": 10158,
       "keys": [
         "زرار",
         "زر"
@@ -1634,7 +1634,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 10157,
+      "line": 10158,
       "keys": [
         "زرار",
         "زر"
@@ -1646,7 +1646,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 10157,
+      "line": 10158,
       "keys": [
         "زرار",
         "زر"
@@ -1658,7 +1658,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 10165,
+      "line": 10166,
       "keys": [
         "زرار",
         "زر"
@@ -1670,7 +1670,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 10169,
+      "line": 10170,
       "keys": [
         "زرار",
         "زر"
@@ -1682,7 +1682,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 10173,
+      "line": 10174,
       "keys": [
         "زرار",
         "زر"
@@ -1694,7 +1694,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 10173,
+      "line": 10174,
       "keys": [
         "زرار",
         "زر"
@@ -1706,7 +1706,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 10241,
+      "line": 10242,
       "keys": [
         "زرار",
         "زر"
@@ -1718,7 +1718,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 10243,
+      "line": 10244,
       "keys": [
         "زرار",
         "زر"
@@ -1730,7 +1730,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 10246,
+      "line": 10247,
       "keys": [
         "زرار",
         "زر"
@@ -1742,7 +1742,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 10281,
+      "line": 10282,
       "keys": [
         "زرار",
         "زر"
@@ -1754,7 +1754,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 10288,
+      "line": 10289,
       "keys": [
         "زرار",
         "زر"
@@ -1766,7 +1766,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 10290,
+      "line": 10291,
       "keys": [
         "زرار",
         "زر"
@@ -1778,7 +1778,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10298,
+      "line": 10299,
       "keys": [
         "زرار",
         "زر"
@@ -1790,7 +1790,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 10301,
+      "line": 10302,
       "keys": [
         "زرار",
         "زر"
@@ -1802,7 +1802,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 10301,
+      "line": 10302,
       "keys": [
         "زرار",
         "زر"
@@ -1814,7 +1814,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10310,
+      "line": 10311,
       "keys": [
         "زرار",
         "زر"
@@ -1826,7 +1826,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 10314,
+      "line": 10315,
       "keys": [
         "زرار",
         "زر"
@@ -1838,7 +1838,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 10346,
+      "line": 10347,
       "keys": [
         "زرار",
         "زر"
@@ -1850,7 +1850,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 10475,
+      "line": 10476,
       "keys": [
         "زرار",
         "زر"
@@ -1862,7 +1862,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 10539,
+      "line": 10540,
       "keys": [
         "زرار",
         "زر"
@@ -1874,7 +1874,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 10539,
+      "line": 10540,
       "keys": [
         "زرار",
         "زر"
@@ -1886,7 +1886,7 @@
       "label": "افحص الصوت",
       "handler": "audioProbeRun()",
       "where": "افحص الصوت",
-      "line": 10540,
+      "line": 10541,
       "keys": [
         "زرار",
         "زر",
@@ -1901,7 +1901,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 10540,
+      "line": 10541,
       "keys": [
         "زرار",
         "زر"
@@ -1913,7 +1913,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 10541,
+      "line": 10542,
       "keys": [
         "زرار",
         "زر"
@@ -1925,7 +1925,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 11320,
+      "line": 11321,
       "keys": [
         "زرار",
         "زر",
@@ -1942,7 +1942,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 11358,
+      "line": 11359,
       "keys": [
         "زرار",
         "زر"
@@ -1954,7 +1954,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 11957,
+      "line": 11958,
       "keys": [
         "زرار",
         "زر"
@@ -2925,45 +2925,30 @@
     {
       "kind": "setting",
       "id": "aiAdhkar",
-      "label": "aiAdhkar",
+      "label": "الأذكار (aiAdhkar)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiAdhkarE",
-      "label": "aiAdhkarE",
+      "label": "أذكار الصباح (aiAdhkarE)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiAdhkarM",
-      "label": "aiAdhkarM",
+      "label": "أذكار المساء (aiAdhkarM)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiAsrOffer",
-      "label": "aiAsrOffer",
+      "label": "موديل التفريغ (aiAsrOffer)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "تفريغ",
         "نص"
       ]
@@ -2971,24 +2956,16 @@
     {
       "kind": "setting",
       "id": "aiBargeIn",
-      "label": "aiBargeIn",
+      "label": "المقاطعة بالكلام (aiBargeIn)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiBat",
       "label": "aiBat",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
@@ -2996,9 +2973,6 @@
       "label": "aiBrainProved",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3007,12 +2981,9 @@
     {
       "kind": "setting",
       "id": "aiBrainTier",
-      "label": "aiBrainTier",
+      "label": "حجم الموديل اللي بيشتغل (aiBrainTier)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3023,132 +2994,84 @@
       "id": "aiBuildSeen",
       "label": "aiBuildSeen",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiChangeReq",
       "label": "aiChangeReq",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiContract",
       "label": "aiContract",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiCustomSkills",
-      "label": "aiCustomSkills",
+      "label": "مهارات فتحي (aiCustomSkills)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiDebug",
-      "label": "aiDebug",
+      "label": "وضع التطوير (aiDebug)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiDeviceVoice",
-      "label": "aiDeviceVoice",
+      "label": "صوت الموبايل (aiDeviceVoice)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiDiagLog",
-      "label": "aiDiagLog",
+      "label": "سجل التشخيص (aiDiagLog)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiDraftAttach",
       "label": "aiDraftAttach",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiDry",
-      "label": "aiDry",
+      "label": "وضع التجربة (aiDry)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiElKey",
       "label": "aiElKey",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiElVoice",
       "label": "aiElVoice",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiGLive",
       "label": "aiGLive",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
@@ -3156,9 +3079,6 @@
       "label": "aiGModels2",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3169,131 +3089,84 @@
       "id": "aiGbad",
       "label": "aiGbad",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiGeminiStyle",
       "label": "aiGeminiStyle",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiGeminiVoice",
       "label": "aiGeminiVoice",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiGhTok",
       "label": "aiGhTok",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiHistory",
       "label": "aiHistory",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiKemetone",
-      "label": "aiKemetone",
+      "label": "الصوت المصري (aiKemetone)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiKemetoneTone",
-      "label": "aiKemetoneTone",
+      "label": "نبرة الصوت المصري (aiKemetoneTone)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiKt",
       "label": "aiKt",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiKtSlow",
       "label": "aiKtSlow",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiKtSlowMs",
       "label": "aiKtSlowMs",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiLibSkills",
       "label": "aiLibSkills",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiMemPause",
-      "label": "aiMemPause",
+      "label": "وقف الذاكرة مؤقتًا (aiMemPause)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "ذاكرة",
         "كلامي"
       ]
@@ -3303,32 +3176,21 @@
       "id": "aiMicQuiet",
       "label": "aiMicQuiet",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiMode",
       "label": "aiMode",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiModelMode",
-      "label": "aiModelMode",
+      "label": "وضع الموديل (تلقائي/محلي/سحابي) (aiModelMode)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3337,320 +3199,205 @@
     {
       "kind": "setting",
       "id": "aiMorning",
-      "label": "aiMorning",
+      "label": "ملخص الصبح (aiMorning)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiMorningDone",
       "label": "aiMorningDone",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiMorningT",
       "label": "aiMorningT",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNabra",
       "label": "aiNabra",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNabraSpeed",
       "label": "aiNabraSpeed",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNatFB",
       "label": "aiNatFB",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNatural",
-      "label": "aiNatural",
+      "label": "الصوت الناعم (aiNatural)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNotes",
       "label": "aiNotes",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiNvLog",
       "label": "aiNvLog",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiOrtProxy",
       "label": "aiOrtProxy",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiOutside",
       "label": "aiOutside",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPacks",
       "label": "aiPacks",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPickSeed56",
       "label": "aiPickSeed56",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPiperEnable",
       "label": "aiPiperEnable",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPiperOff69",
       "label": "aiPiperOff69",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPray",
-      "label": "aiPray",
+      "label": "تنبيه الصلاة (aiPray)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiPro",
       "label": "aiPro",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiProvider",
-      "label": "aiProvider",
+      "label": "مزود الذكاء (aiProvider)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiQT",
-      "label": "aiQT",
+      "label": "التكلم السريع (aiQT)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiRumble",
-      "label": "aiRumble",
+      "label": "فلتر الهدير (aiRumble)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSkSeed50",
       "label": "aiSkSeed50",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSkSeed51",
       "label": "aiSkSeed51",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSkSeed52",
       "label": "aiSkSeed52",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSkills",
-      "label": "aiSkills",
+      "label": "المهارات (aiSkills)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSqliteMig",
       "label": "aiSqliteMig",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiSrvLast",
       "label": "aiSrvLast",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiTasbeeh",
       "label": "aiTasbeeh",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiToolBlocked",
       "label": "aiToolBlocked",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiTtsModel",
-      "label": "aiTtsModel",
+      "label": "موديل الكلام (aiTtsModel)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3659,100 +3406,65 @@
     {
       "kind": "setting",
       "id": "aiVoice",
-      "label": "aiVoice",
+      "label": "صوت نوفا (aiVoice)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiVoiceDiag",
       "label": "aiVoiceDiag",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiVoicePick",
       "label": "aiVoicePick",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiVoiceSeedSulafat",
       "label": "aiVoiceSeedSulafat",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiVoiceSrc",
-      "label": "aiVoiceSrc",
+      "label": "مصدر الصوت (aiVoiceSrc)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "aiWake",
-      "label": "aiWake",
+      "label": "كلمة التنبيه (aiWake)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "arzSpeed",
-      "label": "arzSpeed",
+      "label": "سرعة الكلام المصري (arzSpeed)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "customKey",
-      "label": "customKey",
+      "label": "مفتاح السيرفر (customKey)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "customModel",
-      "label": "customModel",
+      "label": "موديل السيرفر (customModel)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3761,34 +3473,23 @@
     {
       "kind": "setting",
       "id": "customUrl",
-      "label": "customUrl",
+      "label": "سيرفر Ollama (customUrl)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "geminiKey",
-      "label": "geminiKey",
+      "label": "مفتاح Gemini (geminiKey)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "geminiModel",
-      "label": "geminiModel",
+      "label": "موديل Gemini (geminiModel)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3797,34 +3498,23 @@
     {
       "kind": "setting",
       "id": "ghPat",
-      "label": "ghPat",
+      "label": "مفتاح GitHub (ghPat)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "groqKey",
-      "label": "groqKey",
+      "label": "مفتاح Groq (groqKey)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "groqModel",
-      "label": "groqModel",
+      "label": "موديل Groq (groqModel)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3833,12 +3523,9 @@
     {
       "kind": "setting",
       "id": "novaCloudMemoryConsent",
-      "label": "novaCloudMemoryConsent",
+      "label": "موافقة الذاكرة السحابية (novaCloudMemoryConsent)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "ذاكرة",
         "كلامي"
       ]
@@ -3846,56 +3533,37 @@
     {
       "kind": "setting",
       "id": "novaDiag",
-      "label": "novaDiag",
+      "label": "التشخيص (novaDiag)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "novaDiagRuns",
       "label": "novaDiagRuns",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "novaGateLog",
       "label": "novaGateLog",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "novaGuide",
       "label": "novaGuide",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "novaOffline",
-      "label": "novaOffline",
+      "label": "الوضع بدون نت (novaOffline)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "بدون نت",
         "اوفلاين"
       ]
@@ -3905,22 +3573,14 @@
       "id": "novaPublicConsent",
       "label": "novaPublicConsent",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvAvLight",
       "label": "nvAvLight",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
@@ -3928,9 +3588,6 @@
       "label": "nvAvModel",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
@@ -3941,175 +3598,112 @@
       "id": "nvAvOn",
       "label": "nvAvOn",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvDayEvents",
       "label": "nvDayEvents",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvLock",
-      "label": "nvLock",
+      "label": "القفل (nvLock)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvNotifiedVc",
       "label": "nvNotifiedVc",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOrbMini",
       "label": "nvOrbMini",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaArt",
       "label": "nvOtaArt",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaBase",
       "label": "nvOtaBase",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaMin",
       "label": "nvOtaMin",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaTry",
       "label": "nvOtaTry",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaVer",
       "label": "nvOtaVer",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvOtaWhy",
       "label": "nvOtaWhy",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvSpeakUp",
       "label": "nvSpeakUp",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvTgHint",
       "label": "nvTgHint",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "nvTheme",
-      "label": "nvTheme",
+      "label": "شكل التطبيق (nvTheme)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "orKey",
-      "label": "orKey",
+      "label": "مفتاح OpenRouter (orKey)",
       "where": "ai-agent/index.html",
-      "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح"
-      ]
+      "keys": []
     },
     {
       "kind": "setting",
       "id": "orModel",
-      "label": "orModel",
+      "label": "موديل OpenRouter (orModel)",
       "where": "ai-agent/index.html",
       "keys": [
-        "إعداد",
-        "اعداد",
-        "مفتاح",
         "موديل",
         "دماغ",
         "عقل"
