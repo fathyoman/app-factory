@@ -6001,7 +6001,29 @@ function toggleQT(){
 }
 renderQT();
 window.__quickTalk=function(){if(!listening){try{toggleMic();}catch(e){}}};
+/* اللي اتشارك من تطبيق تاني (واتساب، تليجرام، متصفح): نوفا بتفتح وهي واخداها جاهزة. النص بيدخل
+   الخانة زي ما هو كتبه، والصورة بتبقى مرفق جاهز للقراءة على الموبايل. قراءة واحدة، وبتتمسح بعدها. */
+function novaSharedApply(){
+  var raw='';
+  try{if(window.Android&&Android.consumeShare){raw=Android.consumeShare()||'';}}catch(e){return false;}
+  if(!raw){return false;}
+  var o={};try{o=JSON.parse(raw);}catch(e){return false;}
+  if(o.text){
+    var i=document.getElementById('input');
+    if(i){i.value=o.text;i.focus();}
+  }
+  if(o.image){
+    pendingAttach={name:o.name||'shared.jpg',image:o.image};
+    try{attRemember(pendingAttach.name);}catch(e){}
+    var c=document.getElementById('attachChip');
+    if(c){c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال)';c.style.display='block';}
+  }
+  try{DG.add('share','shared text='+(o.text?'yes':'no')+' image='+(o.image?'yes':'no'));}catch(e){}
+  return true;
+}
+window.__novaShared=novaSharedApply;
 setTimeout(function(){try{if(window.Android&&Android.consumeQuickTalk&&Android.consumeQuickTalk()){window.__quickTalk();}}catch(e){}},2500);
+setTimeout(function(){try{novaSharedApply();}catch(e){}},2600);
 var prayOn=localStorage.getItem('aiPray')==='1';
 var PNAMES=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
 function renderPray(){var b=document.getElementById('prayBtn');b.textContent=prayOn?'إيقاف تنبيه الصلاة (شغال)':'تشغيل تنبيه الصلاة';b.style.background=prayOn?'#dc2626':'#334155';}
@@ -11212,7 +11234,7 @@ async function dgSelfTest(){
     var names=('allowRemoteContent blockedRemoteCount cancelAdhkar cancelMorning cancelReminder consumeQuickTalk copyText '+
       'deviceInfo fetchUrl flashlight glMicStart glMicStop guardStart guardStatus guardStop installApk listArabicVoices '+
       'memoryContext micWhy notify nova2 nova2Warm openApp openControl openInBrowser outboxCancel outboxJson outboxRetry '+
-      'playMusic quickTalk saveBlob saveDiag scheduleAdhkar scheduleMorning scheduleNotification scheduleReminder '+
+      'playMusic quickTalk consumeShare saveBlob saveDiag scheduleAdhkar scheduleMorning scheduleNotification scheduleReminder '+
       'sendEmail sendSms sendWhatsApp setBatteryAlert setNavBarColor setOffline setStatusBarColor setTtsModel setTtsVoice '+
       'setVolume share speak speakEleven speakGemini speakNatural startVoiceInput stopMusic stopSpeaking stopVoiceInput '+
       'sufiBooks sufiPackNoteSeen sufiPackRetry sufiPackStatus sufiReady sufiRecall sufiSearch toast ttsInfo '+

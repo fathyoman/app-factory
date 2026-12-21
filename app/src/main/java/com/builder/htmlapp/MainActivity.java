@@ -147,14 +147,66 @@ public class MainActivity extends Activity {
         "www.gstatic.com"
     };
     private static boolean pendingTalk = false;
+    /* ما شاركه تطبيق تاني مع نوفا (نص أو صورة)، مستني الصفحة تسأل عنه. JSON، ومحدود الحجم. */
+    private static String pendingShare = null;
     @Override protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
         setIntent(in);
         applyGateAnswer(in);
+        captureShare(in);
+        if (pendingShare != null && w != null) {
+            final String js = "window.__novaShared && window.__novaShared()";
+            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+        }
         if (in != null && in.getBooleanExtra("quicktalk", false)) {
             pendingTalk = true;
             if (w != null) { w.post(new Runnable() { public void run() { w.evaluateJavascript("window.__quickTalk && window.__quickTalk()", null); }}); }
         }
+    }
+    /**
+     * تطبيق تاني شارك حاجة مع نوفا: نص أو صورة. بنحتفظ بها لحد ما الصفحة تطلبها، عشان الصفحة
+     * بتحمّل بعد الـintent. الصورة بتتقري بايتات وبتتحول base64، والصفحة هي اللي تقرر تعمل إيه.
+     * مفيش أي حاجة بتطلع على الشبكة هنا.
+     */
+    private void captureShare(Intent in) {
+        if (in == null) { return; }
+        String action = in.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) { return; }
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            String text = in.getStringExtra(Intent.EXTRA_TEXT);
+            if (text != null && !text.trim().isEmpty()) { o.put("text", text.length() > 20000 ? text.substring(0, 20000) : text); }
+            String subject = in.getStringExtra(Intent.EXTRA_SUBJECT);
+            if (subject != null && !subject.trim().isEmpty()) { o.put("subject", subject); }
+            android.net.Uri uri = null;
+            Object stream = in.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (stream instanceof android.net.Uri) { uri = (android.net.Uri) stream; }
+            if (uri == null) { uri = in.getData(); }
+            if (uri != null) {
+                String type = in.getType();
+                java.io.InputStream is = getContentResolver().openInputStream(uri);
+                if (is != null) {
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = is.read(buf)) > 0) {
+                        total += n;
+                        if (total > 12 * 1024 * 1024) { break; }
+                        bos.write(buf, 0, n);
+                    }
+                    is.close();
+                    if (total > 0 && total <= 12 * 1024 * 1024) {
+                        o.put("image", android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP));
+                        o.put("name", "shared" + (type != null && type.contains("png") ? ".png" : ".jpg"));
+                        o.put("mime", type == null ? "" : type);
+                    }
+                }
+            }
+            if (o.has("text") || o.has("image")) {
+                o.put("at", System.currentTimeMillis());
+                pendingShare = o.toString();
+            }
+        } catch (Throwable ignored) { }
     }
     public static void postQuickTalk(android.content.Context c) {
         try {
@@ -182,6 +234,7 @@ public class MainActivity extends Activity {
         // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
         try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
+        captureShare(getIntent());
         try {
             com.builder.htmlapp.theme.NovaTheme t0 = com.builder.htmlapp.theme.NovaThemeStore.theme(this);
             getWindow().setStatusBarColor(t0.statusBar);
@@ -1920,6 +1973,11 @@ public class MainActivity extends Activity {
             @JavascriptInterface public boolean consumeQuickTalk() {
                 if (!isTrustedCaller()) { return false; }
                 boolean r = pendingTalk; pendingTalk = false; return r;
+            }
+            /** اللي اتشارك من تطبيق تاني، مرة واحدة: "" لو مفيش حاجة. */
+            @JavascriptInterface public String consumeShare() {
+                if (!isTrustedCaller()) { return ""; }
+                String r = pendingShare; pendingShare = null; return r == null ? "" : r;
             }
             @JavascriptInterface public void quickTalk(boolean on) {
                 if (!isTrustedCaller()) { return; }
