@@ -15,11 +15,11 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 14 شاشة · 148 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 14 شاشة · 149 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (14)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
-  - أزرار: فحص الأصوات، انسخ التقرير
+  - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
   - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
 - **skPage** (skPage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
@@ -38,14 +38,14 @@
 - **الإعدادات** (settings) — ai-agent/index.html:1108
   - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:1708
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:6777
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:6852
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:7499
+- **الشاشة الحية** (live) — ai-agent/index.html:7574
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
 
-## كل الأزرار (148)
+## كل الأزرار (149)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -70,6 +70,7 @@
 | (بلا id) | امسح التسجيلات | kemetoneProofsDelete() | امسح التسجيلات |
 | (بلا id) | فحص الأصوات | voiceCheck() | فحص الأصوات |
 | (بلا id) | انسخ التقرير | vsCopy() | انسخ التقرير |
+| (بلا id) | قيس كل مسارات الصوت | voicePathsProbe() | قيس كل مسارات الصوت |
 | natFbBtn | الصوت الاحتياطي | natFbTog() | الصوت الاحتياطي |
 | wakeBtn | كلمة التنبيه: مقفولة | wakeTog() | كلمة التنبيه: مقفولة |
 | wakeDlBtn | نزّل المحدّد السمعي (68 ميجا) | wakeDl() | نزّل المحدّد السمعي (68 ميجا) |
@@ -200,19 +201,19 @@
 ## الجسور (13)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:522 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:541 |
-| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:542 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:545 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:550 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:556 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:560 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:561 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:564 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:585 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:595 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:523 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:542 |
+| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:543 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:546 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:551 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:554 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:557 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:561 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:562 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:565 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:585 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:586 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:596 |
 
 ### طرق الجسور
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set

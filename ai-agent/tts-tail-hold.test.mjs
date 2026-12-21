@@ -36,15 +36,18 @@ const FNS = ['nbClean', 'nbSplit', 'gtChunks', 'gtHd', 'gtB64All', 'gtPcmOne', '
 // window.__onSpeakDone is an assignment, not a declaration; slice it out by brace matching.
 function extractAssign(name) {
   const head = 'window.' + name + '=function';
-  const at = html.indexOf(head);
+  /* التعيين الحقيقي بيبدأ في أول السطر. فيه نسخة تانية جوه vppHook (قياس مسارات الصوت) مزيّحة
+     بمسافتين، وindexOf كان بيمسكها الأول فيرجّع الغلاف بدل الهاندلر الحقيقي. */
+  const at = html.indexOf('\n' + head);
   if (at < 0) { throw new Error('not found in index.html: ' + head); }
-  let i = html.indexOf('{', at);
+  const start = at + 1;
+  let i = html.indexOf('{', start);
   let depth = 0;
   for (; i < html.length; i++) {
     const c = html[i];
     if (c === '{') { depth++; } else if (c === '}') { depth--; if (depth === 0) { i++; break; } }
   }
-  return head + html.slice(at + head.length, i);
+  return head + html.slice(start + head.length, i);
 }
 
 const rec = { requests: [], scheduled: [], ctxTime: 0, steps: [] };

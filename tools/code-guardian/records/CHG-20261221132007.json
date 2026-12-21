@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "CHG-20261221132007",
+  "purpose": "صوت جوجل مبقاش يقطع آخر الكلمة: المشغل بيتقفل بعد الذيل مش على الكولباك، وزرار قياس التلات مسارات في سجل التشخيص",
+  "reason": "ChunkPlayer كان بيقفل الـMediaPlayer على نداء الإكمال، فالذيل بيتقطع. القياس على qa: القديم 824/900 فريم و2 قطع وأكبر خطوة -14.4dB؛ الجديد 900/900 وصفر قطع و-35.8dB. واتضاف قياس من التطبيق نفسه (زرار واحد للـ3 مسارات) عشان الرقم يتقاس على تليفون فتحي مش على الورق.",
+  "scope": "MainActivity.java (ربط المشغل الجديد)، NovaSpeech.java (تقرير آخر كلام)، ChunkPlayer.java (جديد)، index.html (زرار القياس + الوش)، تست JVM ChunkPlayerTest، وأدوات qa/chunk-player. مفيش تغيير في الصلاحيات المصدّرة ولا في extractNativeLibs ولا في litertlm.",
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "dependencies": [],
+  "risk": "MEDIUM",
+  "verification": "ChunkPlayerTest 6/6 + 721 تست JS + فحص الخريطة + CI. واللي لسه مش مقاس: التسجيل على تليفونه هو اللي يقول إن الذيل اتحفظ فعلًا.",
+  "created_at": "2026-12-21T13:20:07.679Z"
+}
