@@ -21,7 +21,8 @@ import java.nio.FloatBuffer
  */
 class NanoOcr(private val context: Context) {
 
-    class Result(val text: String, val lines: Int, val ms: Long, val engine: String)
+    /** [scale] is how much the page was shrunk before reading: 1.0 means it was read as it came. */
+    class Result(val text: String, val lines: Int, val ms: Long, val engine: String, val scale: Double = 1.0)
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var vocab: NanoVocab? = null
@@ -74,10 +75,24 @@ class NanoOcr(private val context: Context) {
         /* بلا قص للورق: المحاولة اللي كانت بتقص الورق من صورة على ترابيزة نجحت في القص لكن وقعت
            سطور على الصورة المصطنعة (7.9% بقت 57%)، فمش مفعّلة. صورة الإيصال الحقيقي على خلفية
            غامقة لسه مش شغالة، وهي مكتوبة كعيب مفتوح في qa/ocr-receipt/README.md. */
-        val page = grey(bitmap)
-        val flat = PageRows.flatten(page)
-        val rows = PageRows.rows(flat)
-        if (rows.isEmpty()) return Result("", 0, System.currentTimeMillis() - t0, ENGINE)
+        var page = grey(bitmap)
+        var flat = PageRows.flatten(page)
+        var rows = PageRows.rows(flat)
+        /* الخط الطويل بيتكبس على 32 بكسل جوه الموديل، فصورة بدقة عالية بتقرا أسوأ من صورة صغيرة
+           (147 بكسل = 58.9% مقابل 29 بكسل = 1.5% على الإيصال المصطنع). فبنصغّر الصفحة لارتفاع
+           سطر ~40 بكسل قبل القراية، وبنعيد إيجاد السطور على الصفحة الصغيرة. */
+        var scale = 1.0
+        val median = PageScale.medianRowHeight(rows)
+        if (median > 0) {
+            val f = PageScale.factorFor(median)
+            if (f < 0.999) {
+                page = PageScale.resize(page, f)
+                flat = PageRows.flatten(page)
+                rows = PageRows.rows(flat)
+                scale = f
+            }
+        }
+        if (rows.isEmpty()) return Result("", 0, System.currentTimeMillis() - t0, ENGINE, scale)
         val texts = ArrayList<String>(rows.size)
         for (row in rows) {
             val prepared = NanoLine.prepare(PageRows.crop(flat, row))
@@ -103,7 +118,7 @@ class NanoOcr(private val context: Context) {
                 }
             }
         }
-        return Result(texts.joinToString("\n"), rows.size, System.currentTimeMillis() - t0, ENGINE)
+        return Result(texts.joinToString("\n"), rows.size, System.currentTimeMillis() - t0, ENGINE, scale)
     }
 
     /** The same grey conversion the model was measured with; no colour information is used. */

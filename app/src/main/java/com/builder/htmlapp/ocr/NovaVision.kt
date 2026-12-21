@@ -67,6 +67,9 @@ class NovaVision(private val activity: Activity, private val trusted: TrustedCal
                             .put("text", r.text)
                             .put("lines", r.lines)
                             .put("ms", r.ms)
+                            /* بنقول للصفحة إذا الصورة اتصلّحت (اتصغّرت) قبل القراية وبكام، عشان
+                               رقم على صورة كبيرة يبقى مفهوم بدل ما يبان قراية وحشة من غير سبب. */
+                            .put("scale", Math.round(r.scale * 100) / 100.0)
                             .put("engine", r.engine).toString()
                     }
                 } catch (t: Throwable) {

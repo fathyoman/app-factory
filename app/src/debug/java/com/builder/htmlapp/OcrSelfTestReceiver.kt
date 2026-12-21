@@ -70,6 +70,7 @@ class OcrSelfTestReceiver : BroadcastReceiver() {
                     } else {
                         Log.i(TAG, "NANO_OCR_LINES: " + r.lines)
                         Log.i(TAG, "NANO_OCR_MS: " + r.ms)
+                        Log.i(TAG, "NANO_OCR_SCALE: " + r.scale)
                         Log.i(TAG, "NANO_OCR_ENGINE: " + r.engine)
                         for (line in r.text.split("\n")) Log.i(TAG, "NANO_OCR_RESULT: " + line)
                     }

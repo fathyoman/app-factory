@@ -114,3 +114,25 @@ images, which is why it was reverted rather than shipped.
 Binarising the crop makes it worse, and the stretch is a wash. On the real photo, with all 26 rows
 found, the best combination (profile rows + stretch) is **79.4% character error and zero lines exact**
 - so the gap there is not image preparation alone.
+
+### Resolution: bigger is not better, because the model squashes to 32 px
+
+Same Egyptian receipt fixture, rendered at three widths and photographed the same way each time
+(same blur, tilt, light falloff and JPEG), then read through the shipped path:
+
+| render width | rows found | median line height | exact lines | character error |
+|---|---|---|---|---|
+| 700 px | 15/15 | 29 px | 13/15 | **1.5%** |
+| 1400 px | 15/15 | 64 px | 0/15 | 12.8% |
+| 3000 px | 15/15 | 147 px | 0/15 | 58.9% |
+
+The higher the resolution, the worse it read. The cause is measured and it is in the recogniser:
+`NanoLine` resizes every line crop to 32 pixels high, so a 147-pixel line is squashed 4.6 times, and
+squashing a blurred, noisy photo aliases it instead of using the detail. Shrinking the 3000 px photo
+to 1000 px before reading moved it from 58.9% to 56.6% only, because the blur in this fixture grows
+with the render width, so this table does not model a real phone photo at 3000 px.
+
+What it does establish: the model wants a line about 30-50 px tall, and any page far above that is
+being downsampled badly. `PageScale` now shrinks a page whose median row is over 56 px to about 40 px
+a line and finds the rows again (`PageScaleTest`, 5 tests). Whether a real 3000 px phone photo then
+reads better is still unmeasured - it needs a real photographed receipt, which is the open item.
