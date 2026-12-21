@@ -82,3 +82,23 @@ Next, in this order: port the profile-Otsu banding to `PageRows` (Kotlin) with t
 synthetic pair and this photo, then try Sauvola inside the paper box for the Arabic lines, then
 measure on at least three real photos with different light. `real_probe.py`, `real_bands.py` and
 `real_measure.py` are the prototypes that produced these numbers.
+## What was tried on the row finder, and what it cost (21 Dec, same day)
+
+Three rules for "is this row a line of text", all measured with the app's own Kotlin path
+(PageRows -> NanoLine -> rec.onnx) on the two synthetic fixtures and the one real photo:
+
+| rule | clean synthetic | photographed synthetic | real photo |
+|---|---|---|---|
+| fixed share of the width (what is in the code) | 15 rows, **1.9%** | 15 rows, **7.9%** | 7 rows, 89.4% |
+| Otsu on the row profile, counts clamped at 255 | 14 rows, 25.3% | 16 rows, 15.5% | **26 rows**, 191.7% |
+| half the median row that has any ink | 15 rows | 16 rows | 5 rows |
+
+The real photo has 26 lines. The profile rule finds all 26 and the fixed rule finds 7, so the row
+finder *is* the reason the photo collapses - but finding all 26 rows does not make the photo read:
+with 26 rows the character error goes to 191% (more characters emitted than the page has), because
+the Arabic on that photo is small, low-contrast and the recogniser produces noise line after line.
+
+So the next step is not the row rule. In order: binarise the line crops before the recogniser
+(Sauvola per crop, or contrast stretch), try a higher-resolution photo, and only then judge the
+model. The row rule stays as it is (fixed share) until a change is measured to help all three
+images, which is why it was reverted rather than shipped.
