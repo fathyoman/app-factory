@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- debug builds only: a real ACTION_CALL, so the guarded path in CallPlan can be exercised
+         on the emulator. The release manifest never holds CALL_PHONE, so on his phone the dialer
+         opens and he taps call himself. -->
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
     <application>
         <!-- debug builds only: emulator OCR self-test, never in release -->
         <receiver android:name="com.builder.htmlapp.OcrSelfTestReceiver" android:exported="true"/>

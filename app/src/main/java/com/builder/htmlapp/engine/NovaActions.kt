@@ -328,6 +328,12 @@ object NovaCatalog {
     const val DOWNLOAD_MODEL = "download_model"
     const val DEVICE_COMMAND = "device_command"
     const val OPEN_APP = "open_app"
+    /** فتح شاشة الاتصال برقم جاهز: زي فتح تطبيق، مفيش مكالمة بتطلع منه. */
+    const val DIAL = "dial"
+    /** مكالمة فعلية: تصنيف «أوامر» يعني سؤال كل مرة، ومحتاجة صلاحية الاتصال كمان. */
+    const val PLACE_CALL = "place_call"
+    /** فتح الكاميرا لصورة واحدة: مفيش ملف بيتحفظ برة مجلد الكاش بتاع التطبيق. */
+    const val CAPTURE_PHOTO = "capture_photo"
     const val WEB_FETCH = "web_fetch"
     /** الكتابة في خانة جوه تطبيق تاني: كل كتابة فعل لوحده، وبتسأل المستخدم كل مرة. */
     const val TYPE_INTO_FIELD = "type_into_field"
@@ -342,6 +348,10 @@ object NovaCatalog {
         NovaAction(DOWNLOAD_MODEL, GateCategory.FILES, GateEffect.WRITE, "تنزيل موديل") { it["model"].orEmpty() },
         NovaAction(DEVICE_COMMAND, GateCategory.COMMANDS, GateEffect.EXECUTE, "أمر على الجهاز") { it["tool"].orEmpty() },
         NovaAction(OPEN_APP, GateCategory.APPS, GateEffect.EXECUTE, "فتح تطبيق") { it["pkg"].orEmpty() },
+        /* الاتصال شاشة بتتفتح، فتصنيفه زي فتح تطبيق. المكالمة نفسها أمر على الجهاز: سؤال كل مرة. */
+        NovaAction(DIAL, GateCategory.APPS, GateEffect.EXECUTE, "فتح شاشة الاتصال برقم") { it["number"].orEmpty() },
+        NovaAction(PLACE_CALL, GateCategory.COMMANDS, GateEffect.EXECUTE, "مكالمة فعلية") { it["number"].orEmpty() },
+        NovaAction(CAPTURE_PHOTO, GateCategory.APPS, GateEffect.EXECUTE, "فتح الكاميرا لصورة") { "camera" },
         NovaAction(WEB_FETCH, GateCategory.WEB, GateEffect.READ, "قراءة صفحة ويب") { it["host"].orEmpty() },
         /* تصنيف «أوامر» معناه سؤال كل مرة (نفس افتراضي أوامر الشل)، فمفيش قاعدة دايمة بتخليها تعدي. */
         NovaAction(TYPE_INTO_FIELD, GateCategory.COMMANDS, GateEffect.WRITE, "كتابة في خانة جوه تطبيق تاني") { it["field"].orEmpty() }

@@ -204,6 +204,30 @@ const parts = [
   { kind: 'part', id: 'nova_widget', label: 'شكل الويدجت اللي بيتحط على الشاشة', where: widgetLayout },
 ];
 
+// ---- الأدوات: من جدول الأدوات في الصفحة نفسه، مش من قايمة مكتوبة بإيد ----
+/* السبب: الخريطة كانت بتوصف الشاشات والجسور والصلاحيات، ومش بتوصف الأدوات نفسها — فسؤال
+   «عندك أداة اتصال؟» كان بيتجاوب من الحد («مفيش اتصال») حتى بعد ما الاتصال بقى موجود. الأداة
+   بتتقرا من `var TOOLS` بنفس النمط الثابت، والمرادفات المصرية بتتحط في EGY_KEYS تحت بإيد. */
+const toolsBlock = (() => {
+  const at = page.indexOf('var TOOLS=[{function_declarations:[');
+  const end = page.indexOf(']}];', at);
+  if (at < 0 || end < 0) return '';
+  return page.slice(at, end);
+})();
+const toolsAt = page.indexOf('var TOOLS=[{function_declarations:[');
+const tools = [...toolsBlock.matchAll(/\{name:'([a-z_0-9]+)',description:'/g)].map((m) => {
+  const from = toolsAt + m.index + m[0].length;
+  const to = page.indexOf("',parameters:", from);
+  const text = to > from ? page.slice(from, to) : '';
+  return {
+    kind: 'tool',
+    id: m[1],
+    label: text.slice(0, 120),
+    line: lineOf(page, toolsAt + m.index),
+    where: `${pagePath}:{line}`,
+  };
+});
+
 // ---- أندرويد: الجسور والصلاحيات ----
 const activity = read('app/src/main/java/com/builder/htmlapp/MainActivity.java');
 const activityPath = 'app/src/main/java/com/builder/htmlapp/MainActivity.java';
@@ -316,9 +340,9 @@ const boundaries = [
   },
   {
     id: 'no-calls',
-    short: 'اتصال أو رسايل',
-    label: 'مفيش اتصال تليفوني أو رسايل SMS بترسلها بنفسها',
-    because: 'مفيش جسر اتصال/رسايل مسجّل في MainActivity',
+    short: 'مكالمة بتطلع لوحدها',
+    label: 'مفيش اتصال بيطلع من غير ما تدوس «اتصال» بنفسك، ومفيش رسايل بتتبعت من غير ما تدوس إرسال',
+    because: 'جسر الاتصال بيفتح شاشة الاتصال (ACTION_DIAL) بس والصفحة بتقول «هو اللي يدوس»، والمكالمة الفعلية (ACTION_CALL) مقفولة إلا لو صلاحية الاتصال ممنوحة والبوابة سألته ووافق',
   },
 ];
 
@@ -338,6 +362,9 @@ const KIND_KEYS = {
   models: ['موديل', 'مودل', 'دماغ', 'عقل'],
   boundaries: ['حدود', 'ناقص', 'مش عندي'],
   parts: ['ويدجت', 'widget'],
+  /* الأدوات من غير كلمة عامة: «أداة» على الـ83 كلهم بترجّع أول واحد في القايمة بثقة، زي درس
+     الإعدادات. اللي بيوصّل للأداة هو مرادفها المكتوب بإيد تحت، أو اسمها. */
+  tools: [],
 };
 
 const EGY_KEYS = [
@@ -386,6 +413,9 @@ const EGY_KEYS = [
   { kind: 'settings', id: /mem|recall/i, keys: ['ذاكرة', 'كلامي'] },
   { kind: 'settings', id: /offline/i, keys: ['بدون نت', 'اوفلاين'] },
   { kind: 'settings', id: /asr/i, keys: ['تفريغ', 'نص'] },
+  /* الأدوات الجديدة (٢١ ديسمبر): الكلمات اللي فتحي بيقولها، مش اسم الأداة. */
+  { kind: 'tools', id: /^call_contact$/, keys: ['اتصال', 'اتصل', 'كلم', 'رن', 'تليفون', 'مكالمه', 'جهات الاتصال', 'ارقام'] },
+  { kind: 'tools', id: /^take_photo$/, keys: ['كاميرا', 'كاميره', 'صور', 'صوّر', 'صورة', 'فوتو', 'التقط'] },
 ];
 
 // حدود مكتوبة بإيد: السؤال «بتعرفي تقري صور؟» لازم يرجّع الحد بنصه، مش «مش في الخريطة».
@@ -442,6 +472,7 @@ const map = {
     settings: settings.length,
     models: models.length,
     boundaries: boundaries.length,
+    tools: tools.length,
   },
   screens: withKeys('screens', screensWithButtons),
   buttons: withKeys('buttons', withLine(buttons).concat(rows.map((r) => ({ ...r, line: r.line })))),
@@ -451,6 +482,7 @@ const map = {
   models: withKeys('models', models),
   boundaries: withKeys('boundaries', boundaries),
   parts: withKeys('parts', parts),
+  tools: withKeys('tools', withLine(tools)),
 };
 
 function toMarkdown(m) {
@@ -489,6 +521,7 @@ function toMarkdown(m) {
   table('الصلاحيات', m.permissions, ['id', 'label', 'where']);
   table('الإعدادات (localStorage)', m.settings, ['id']);
   table('الموديلات', m.models, ['id', 'label', 'where']);
+  table('الأدوات', m.tools, ['id', 'label', 'keys']);
   table('الحدود — اللي مش عندها', m.boundaries, ['id', 'label', 'because']);
   lines.push('');
   return lines.join('\n');

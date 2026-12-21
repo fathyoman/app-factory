@@ -57,6 +57,13 @@ public class MainActivity extends Activity {
     private static final int VOICE_PERMISSION_REQUEST = 1005;
     private static final int READ_FILE_REQUEST = 1006;
     private static final int RESTORE_FILE_REQUEST = 1007;
+    /* الكاميرا والاتصال: الكاميرا بترجع متأخرة (onActivityResult) والصفحة بتستنى window.__onPhoto؛
+       الاتصال بيرجع على طول لأنه شاشة، مش فعل. */
+    private static final int CAPTURE_REQUEST = 1008;
+    private static final int CAPTURE_PERMISSION_REQUEST = 1009;
+    private static final int CONTACTS_PERMISSION_REQUEST = 1010;
+    private boolean pendingCapture = false;
+    private String capturePath = "";
     /** How much of a file the chat tool may hand to the model: enough for a document, not a book. */
     private static final int READ_FILE_CHARS = 12000;
     private android.webkit.PermissionRequest pendingPermissionRequest;
@@ -1806,6 +1813,129 @@ public class MainActivity extends Activity {
                     com.builder.htmlapp.engine.NovaGate.args("pkg", pkg == null ? "" : pkg),
                     new com.builder.htmlapp.engine.Commit() { public boolean run() { return openAppNow(pkg); } }));
             }
+            /**
+             * جهات الاتصال بالاسم: الصفوف مرتبة في ContactPick (تطبيع عربي، مرادفات قرابة، أرقام)،
+             * والصفحة بتسأل لو أكتر من واحد. قراءة بس، وبإذن قراءة جهات الاتصال؛ لو الإذن مقفول
+             * بترجع need_permission بدل «مفيش» — الفرق بين «مش موجود» و«مش مسموح».
+             */
+            @JavascriptInterface public String contactsFind(final String query) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String q = query == null ? "" : query.trim();
+                if (q.isEmpty()) { return "{\"ok\":false,\"why\":\"مفيش اسم أدوّر عليه\"}"; }
+                if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        requestPermissions(new String[] { android.Manifest.permission.READ_CONTACTS }, CONTACTS_PERMISSION_REQUEST);
+                    }});
+                    return "{\"ok\":false,\"code\":\"need_permission\",\"why\":\"صلاحية قراءة جهات الاتصال مقفولة\"}";
+                }
+                java.util.List<com.builder.htmlapp.engine.ContactPick.Row> all = new java.util.ArrayList<>();
+                android.database.Cursor c = null;
+                try {
+                    c = getContentResolver().query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        new String[] {
+                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.TYPE
+                        }, null, null, null);
+                    if (c != null) {
+                        int n = 0;
+                        while (c.moveToNext() && n < 5000) {
+                            n++;
+                            all.add(new com.builder.htmlapp.engine.ContactPick.Row(
+                                "", c.getString(0), c.getString(1), phoneTypeLabel(c.getInt(2))));
+                        }
+                    }
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"قراءة جهات الاتصال فشلت: " + t.getClass().getSimpleName() + "\"}";
+                } finally {
+                    if (c != null) { try { c.close(); } catch (Throwable ignored) { } }
+                }
+                try {
+                    com.builder.htmlapp.engine.ContactPick.Pick pick =
+                        com.builder.htmlapp.engine.ContactPick.pick(q, all);
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", true);
+                    o.put("status", pick.kind().name().toLowerCase(java.util.Locale.US));
+                    o.put("total", all.size());
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (com.builder.htmlapp.engine.ContactPick.Row r : pick.rows()) {
+                        org.json.JSONObject x = new org.json.JSONObject();
+                        x.put("name", r.name);
+                        x.put("number", r.number);
+                        x.put("label", r.label);
+                        arr.put(x);
+                    }
+                    o.put("rows", arr);
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"ترتيب جهات الاتصال فشل\"}";
+                }
+            }
+
+            /**
+             * الاتصال: ACTION_DIAL هو الافتراضي — الرقم بيوصل جاهز وهو اللي يدوس «اتصال».
+             * ACTION_CALL بس لو call_now من فتحي، وصلاحية الاتصال ممنوحة، والبوابة سألته ووافق
+             * (القرار في CallPlan). الرد JSON: mode = dial أو call، ومفيش وضع تالت.
+             */
+            @JavascriptInterface public String dial(final String number, final String name, final boolean callNow) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String digits = com.builder.htmlapp.engine.ContactPick.digits(number);
+                if (digits.isEmpty()) { return "{\"ok\":false,\"why\":\"مفيش رقم أتصل بيه\"}"; }
+                final String who = name == null ? "" : name.trim();
+                final boolean hasCall = checkSelfPermission(android.Manifest.permission.CALL_PHONE)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                if (com.builder.htmlapp.engine.CallPlan.wantsCall(callNow, hasCall)) {
+                    com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("place_call",
+                        com.builder.htmlapp.engine.NovaGate.args("number", digits, "name", who),
+                        new com.builder.htmlapp.engine.Commit() {
+                            public boolean run() { return startTel(Intent.ACTION_CALL, digits); }
+                        });
+                    if (r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran
+                        && ((com.builder.htmlapp.engine.NovaOutcome.Ran) r).getOk()) {
+                        return telJson(true, com.builder.htmlapp.engine.CallPlan.CALL, digits, who);
+                    }
+                    if (r instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) {
+                        gatePush(r);
+                        return approvalJson(((com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) r).getQuestion().text());
+                    }
+                    /* ممنوع أو مش متاح: الطريق الآمن هو شاشة الاتصال، مش مكالمة. */
+                }
+                com.builder.htmlapp.engine.NovaOutcome d = com.builder.htmlapp.engine.NovaGate.invoke("dial",
+                    com.builder.htmlapp.engine.NovaGate.args("number", digits, "name", who),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { return startTel(Intent.ACTION_DIAL, digits); }
+                    });
+                if (d instanceof com.builder.htmlapp.engine.NovaOutcome.Ran
+                    && ((com.builder.htmlapp.engine.NovaOutcome.Ran) d).getOk()) {
+                    return telJson(true, com.builder.htmlapp.engine.CallPlan.DIAL, digits, who);
+                }
+                if (d instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) {
+                    gatePush(d);
+                    return approvalJson(((com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) d).getQuestion().text());
+                }
+                return "{\"ok\":false,\"why\":\"مفيش تطبيق تليفون بيفتح الرقم ده على الجهاز\"}";
+            }
+
+            /**
+             * الكاميرا: تطبيق الكاميرا بيكتب الصورة في مسار بنجهزه (FileProvider، مش file://)،
+             * والرد بيرجع في onActivityResult على window.__onPhoto. البوابة بتسأل قبل الفتح
+             * (capture_photo)، ومفيش صورة بتتحفظ برة مجلد الكاش بتاع التطبيق.
+             */
+            @JavascriptInterface public String capturePhoto() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    pendingCapture = true;
+                    runOnUiThread(new Runnable() { public void run() {
+                        requestPermissions(new String[] { android.Manifest.permission.CAMERA }, CAPTURE_PERMISSION_REQUEST);
+                    }});
+                    return "{\"ok\":true,\"pending\":true,\"permission\":true}";
+                }
+                return startCaptureNow();
+            }
+
             @JavascriptInterface public void guardStart() {
                 if (!isTrustedCaller()) { return; }
                 ensureNotificationPermission();
@@ -3241,6 +3371,183 @@ public class MainActivity extends Activity {
      * لو البوابة رجعت «محتاج موافقة»، السؤال بيتبعت للصفحة وهي اللي بتعرضه.
      * مفيش تنفيذ هنا: الفعل نفسه بيستنى الجواب (أو إعادة النداء لو الأداة بترجع نص).
      */
+    /** رد الاتصال للصفحة: الشكل واحد دايمًا (ok, mode, number, name). */
+    private String telJson(boolean ok, String mode, String number, String name) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", ok);
+            o.put("mode", mode);
+            o.put("number", number);
+            o.put("name", name);
+            return o.toString();
+        } catch (Throwable t) { return "{\"ok\":false,\"why\":\"رد غير مفهوم\"}"; }
+    }
+
+    /** البوابة سألت: الصفحة بتعرض السؤال، والأداة بتقول إن الحاجة محصلتش. */
+    private String approvalJson(String question) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", false);
+            o.put("code", "needs_approval");
+            o.put("why", question == null ? "محتاج موافقة" : question);
+            return o.toString();
+        } catch (Throwable t) { return "{\"ok\":false,\"code\":\"needs_approval\",\"why\":\"محتاج موافقة\"}"; }
+    }
+
+    /**
+     * بتفتح شاشة الاتصال أو المكالمة. بترجع false لو مفيش تطبيق بيستقبل الـintent، عشان الأداة
+     * تقول الحقيقة بدل ما تقول «اتصلت» والجهاز ما عملش حاجة.
+     */
+    private boolean startTel(final String action, final String digits) {
+        final Intent i = new Intent(action, Uri.parse("tel:" + digits));
+        if (Intent.ACTION_CALL.equals(action)) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+        if (i.resolveActivity(getPackageManager()) == null) { return false; }
+        runOnUiThread(new Runnable() { public void run() {
+            try { startActivity(i); } catch (Throwable t) { showToast("مقدرتش أفتح شاشة الاتصال"); }
+        }});
+        return true;
+    }
+
+    private boolean contactsGranted(int[] grantResults) {
+        return grantResults.length > 0
+            && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private String phoneTypeLabel(int type) {
+        switch (type) {
+            case android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE: return "موبايل";
+            case android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_HOME: return "بيت";
+            case android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_WORK: return "شغل";
+            default: return "";
+        }
+    }
+
+    /** بيبدأ التقاط صورة واحدة. الرد بيروح للصفحة من onActivityResult، مش من هنا. */
+    private String startCaptureNow() {
+        Intent probe = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        if (probe.resolveActivity(getPackageManager()) == null) {
+            return "{\"ok\":false,\"code\":\"no_camera_app\",\"why\":\"مفيش تطبيق كاميرا على الموبايل\"}";
+        }
+        final java.io.File dir = new java.io.File(getCacheDir(), "diag");
+        if (!dir.exists() && !dir.mkdirs()) {
+            return "{\"ok\":false,\"why\":\"مقدرتش أجهز مكان للصورة\"}";
+        }
+        final java.io.File f = new java.io.File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
+        final String[] bad = new String[] { "" };
+        com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("capture_photo",
+            com.builder.htmlapp.engine.NovaGate.args("target", "camera"),
+            new com.builder.htmlapp.engine.Commit() {
+                public boolean run() {
+                    try {
+                        final Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                            MainActivity.this, getPackageName() + ".diag", f);
+                        final Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+                        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        capturePath = f.getAbsolutePath();
+                        runOnUiThread(new Runnable() { public void run() {
+                            try { startActivityForResult(i, CAPTURE_REQUEST); }
+                            catch (Throwable t) { nvPhotoFail("الكاميرا ما فتحتش: " + t.getClass().getSimpleName(), "camera_failed"); }
+                        }});
+                        return true;
+                    } catch (Throwable t) {
+                        bad[0] = t.getClass().getSimpleName();
+                        return false;
+                    }
+                }
+            });
+        if (r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran
+            && ((com.builder.htmlapp.engine.NovaOutcome.Ran) r).getOk()) {
+            return "{\"ok\":true,\"pending\":true}";
+        }
+        if (r instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) {
+            gatePush(r);
+            return approvalJson(((com.builder.htmlapp.engine.NovaOutcome.NeedsApproval) r).getQuestion().text());
+        }
+        return "{\"ok\":false,\"why\":\"الكاميرا ما فتحتش" + (bad[0].isEmpty() ? "" : ": " + bad[0]) + "\"}";
+    }
+
+    /** نتيجة الكاميرا كـJSON للصفحة: الصورة نفسها (مصغّرة) أو سبب حقيقي لغيابها. */
+    private String captureResult(boolean ok) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            if (!ok) {
+                o.put("ok", false);
+                o.put("why", "مفيش صورة: الكاميرا اتقفلت من غير ما تصور");
+                return o.toString();
+            }
+            java.io.File f = new java.io.File(capturePath == null ? "" : capturePath);
+            if (!f.isFile() || f.length() == 0) {
+                o.put("ok", false);
+                o.put("why", "الكاميرا رجعت من غير ملف صورة");
+                return o.toString();
+            }
+            byte[] jpeg = readPhotoJpeg(f);
+            if (jpeg == null || jpeg.length == 0) {
+                o.put("ok", false);
+                o.put("why", "قراءة الصورة فشلت");
+                return o.toString();
+            }
+            o.put("ok", true);
+            o.put("name", f.getName());
+            o.put("bytes", jpeg.length);
+            o.put("b64", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP));
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"why\":\"قراءة الصورة فشلت: " + t.getClass().getSimpleName() + "\"}";
+        }
+    }
+
+    /**
+     * الصورة بتتصغّر قبل ما تدخل المحادثة: كاميرا 12 ميجا بتطلع 3 ميجا، وده مش بيتعرض في WebView
+     * ولا بيتخزن. 1280 بكسل و78% جودة كفاية لسؤال «إيه ده؟».
+     */
+    private byte[] readPhotoJpeg(java.io.File f) {
+        try {
+            android.graphics.BitmapFactory.Options probe = new android.graphics.BitmapFactory.Options();
+            probe.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), probe);
+            int max = Math.max(probe.outWidth, probe.outHeight);
+            int sample = 1;
+            while (max / sample > 1600) { sample *= 2; }
+            android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+            if (bmp == null) { return null; }
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            int side = Math.max(w, h);
+            if (side > 1280) {
+                float s = 1280f / side;
+                bmp = android.graphics.Bitmap.createScaledBitmap(bmp,
+                    Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), true);
+            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, out);
+            bmp.recycle();
+            return out.toByteArray();
+        } catch (Throwable t) { return null; }
+    }
+
+    /** الكاميرا رجعت بحاجة غير صورة: الصفحة لازم تعرف، مش تستنى دقيقتين. */
+    private void nvPhotoFail(final String why, final String code) {
+        final WebView wv = w;
+        if (wv == null) { return; }
+        final String payload;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", false);
+            o.put("why", why);
+            o.put("code", code == null ? "" : code);
+            payload = o.toString();
+        } catch (Throwable t) { return; }
+        wv.post(new Runnable() { public void run() {
+            try {
+                wv.evaluateJavascript("window.__onPhoto && window.__onPhoto("
+                    + org.json.JSONObject.quote(payload) + ")", null);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
     private void gatePush(com.builder.htmlapp.engine.NovaOutcome out) {
         if (!(out instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval)) { return; }
         final com.builder.htmlapp.engine.NovaOutcome.NeedsApproval ask =
@@ -3710,6 +4017,22 @@ public class MainActivity extends Activity {
             if (ok) { startListening(); }
             return;
         }
+        if (requestCode == CAPTURE_PERMISSION_REQUEST) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean was = pendingCapture;
+            pendingCapture = false;
+            if (was) {
+                if (ok) { startCaptureNow(); }
+                else { nvPhotoFail("صلاحية الكاميرا مقفولة", "need_permission"); }
+            }
+            showToast(ok ? "Camera allowed" : "Camera denied - the camera cannot open");
+            return;
+        }
+        if (requestCode == CONTACTS_PERMISSION_REQUEST) {
+            boolean ok = contactsGranted(grantResults);
+            showToast(ok ? "Contacts allowed" : "Contacts denied - search by name will not work");
+            return;
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -3759,6 +4082,19 @@ public class MainActivity extends Activity {
                     public void run() {
                         try {
                             wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
+                                + org.json.JSONObject.quote(payload) + ")", null);
+                        } catch (Throwable ignored) { }
+                    }
+                });
+            }
+        } else if (requestCode == CAPTURE_REQUEST) {
+            final String payload = captureResult(resultCode == RESULT_OK);
+            final WebView wv = w;
+            if (wv != null) {
+                wv.post(new Runnable() {
+                    public void run() {
+                        try {
+                            wv.evaluateJavascript("window.__onPhoto && window.__onPhoto("
                                 + org.json.JSONObject.quote(payload) + ")", null);
                         } catch (Throwable ignored) { }
                     }

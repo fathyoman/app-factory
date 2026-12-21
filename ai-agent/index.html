@@ -2725,6 +2725,8 @@ var TOOLS=[{function_declarations:[
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
  {name:'morning_summary',description:'Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary',parameters:{type:'OBJECT',properties:{}}},
  {name:'phone_task',description:'Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do something inside another app (send a message, search inside an app, change a setting). Needs the accessibility service from the «تحكم نوفا» screen to be on, and he approves the task in a card each time. Money, banking and password screens are refused by the phone side. If it comes back asking for the accessibility service, say that and point him to that screen.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
+ {name:'call_contact',description:'اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإذن القراءة، أو بتكتب الرقم لو قاله. الأداة بتفتح شاشة الاتصال بالرقم جاهز (ACTION_DIAL) وهو اللي يدوس «اتصال» بنفسه؛ المكالمة الفعلية بتحصل بس لو طلب يتصل على طول (call_now) والصلاحية ممنوحة والبوابة سألته ووافق. لو أكتر من واحد مطابق بترجّع الأسامي والأرقام مرقّمة وتسأل مين، ولو مفيش مطابق بتقول كده وتطلب الرقم. ممنوع تخترع رقم أو تختار واحد من نفسك.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'الاسم زي ما قاله، مصري'},number:{type:'STRING',description:'الرقم لو معروف'},call_now:{type:'BOOLEAN',description:'true لو طلب مكالمة على طول'}}}},
+ {name:'take_photo',description:'صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش تطبيق كاميرا. هو اللي يدوس زرار التصوير. لما الصورة ترجع بتتحط في المحادثة وبتتربط بالرسالة اللي بعدها، فتقدر تسأله «إيه ده؟» وهو شايفها. لو إذن الكاميرا مقفول بتفتح شاشة الإذن وتقول كده، ولو قفل الكاميرا من غير صورة بتقول مفيش صورة.',parameters:{type:'OBJECT',properties:{note:{type:'STRING',description:'هو عايز يصوّر إيه، لو قال'}}}},
  {name:'whatsapp_summary',description:'Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can summarize them. Use only when he asks about his WhatsApp messages. It is switched off in this build because Google Play policy forbids reading another app notifications; calling it returns that reason, which you can then tell him.',parameters:{type:'OBJECT',properties:{}}},
  {name:'flashlight',description:'Turn the phone flashlight on or off',parameters:{type:'OBJECT',properties:{on:{type:'BOOLEAN'}},required:['on']}},
  {name:'set_volume',description:'Set the phone media volume to a percent 0-100',parameters:{type:'OBJECT',properties:{percent:{type:'NUMBER'}},required:['percent']}},
@@ -2782,7 +2784,7 @@ var CAP_GROUPS=[
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تحفظ خطوات نجحت كمهارة يعيد استخدامها'},
- {t:'الموبايل',tools:['notify','toast','speak','open_app','phone_task','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
+ {t:'الموبايل',tools:['notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
  {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراءة صفحة، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت'},
@@ -2869,7 +2871,7 @@ function selfLookup(q){
   var m=SELFMAP,raw=String(q||'').trim();
   if(!raw){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
   var STOP={'عندك':1,'عندها':1,'فين':1,'ايه':1,'إيه':1,'مين':1,'اللي':1,'هو':1,'هي':1,'في':1,'من':1,'على':1,'عن':1,'و':1,'يا':1,'ده':1,'دي':1,'كده':1,'دلوقتي':1,'مش':1,'غير':1,'ليه':1,'ازاي':1,'إزاي':1,'بتاع':1,'بتاعة':1,'ولا':1,'لو':1,'قد':1,'ايه؟':1};
-  var KINDS=[['screens','شاشة'],['buttons','زرار'],['bridges','جسر'],['permissions','صلاحية'],['settings','إعداد'],['models','موديل'],['boundaries','حد'],['parts','ويدجت']];
+  var KINDS=[['screens','شاشة'],['buttons','زرار'],['bridges','جسر'],['tools','أداة'],['permissions','صلاحية'],['settings','إعداد'],['models','موديل'],['boundaries','حد'],['parts','ويدجت']];
   function norm(t){
     return String(t==null?'':t).toLowerCase()
       .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
@@ -2950,10 +2952,11 @@ function selfLookup(q){
   var TOPICS=[
     /* إيه الجديد — البنود الحقيقية */
     [/الجديد|جديد|اتغير|اتضاف|التحديث|اصدار/, function(){return typeof notesBlock==='function'?notesBlock():'';}],
-    /* بعت رسايل / كلم حد: الحد بيقول مش بتعملها بنفسها، والتحكم في الشاشة هو البديل الحقيقي */
-    [/واتساب|تلجرام|تبعتي|ابعت|رسالة|رسايل|مكالمة|مكالمه|اتصل|تكلمي مع|اتكلم مع|كلم حد/, function(){
-      return join(boundaryText('no-calls')||'مش عندي اتصال ولا رسايل.',
-        show('buttons',function(it){return /تحكم|الوصول/.test(it.label||'');},'والبديل اللي عندي:',1));
+    /* الاتصال والرسايل: عندها أداة اتصال حقيقية بتفتح شاشة الاتصال، والرسايل بتتجهّز وهو بيبعت. */
+    [/واتساب|تلجرام|تبعتي|ابعت|رسالة|رسايل|مكالمة|مكالمه|اتصال|اتصل|تصلي|تكلمي مع|اتكلم مع|كلم حد/, function(){
+      return join(boundaryText('no-calls')||'مفيش اتصال ولا رسايل بتبعتها بنفسي.',
+        show('tools',function(it){return /^call_contact$/.test(it.id||'');},'واللي عندي للاتصال:',1),
+        show('buttons',function(it){return /تحكم|الوصول/.test(it.label||'');},'والتحكم في الشاشة:',1));
     }],
     /* الذاكرة: كلامي، إمبارح، فاكرة */
     [/فاكرة|فاكره|بتفتكري|ميموري|ذاكرة|بتخزني|كلامي|افتكر|قلتلك/, function(){
@@ -2979,10 +2982,11 @@ function selfLookup(q){
       return join(boundaryText('no-reader-in-release')||'مفيش قراية صور في نسخة الإصدار.',
         show('bridges',function(it){return /NovaVision/.test(it.id||'');},'والجسر الموجود:',1));
     }],
-    /* الكاميرا */
+    /* الكاميرا: أداة حقيقية، وإذنها، واللي بيقرا الصورة */
     [/كاميرا|كاميره|تصور|صوري|صورة|صوره|صور/, function(){
-      return join(show('permissions',function(it){return /CAMERA/.test(it.id||'');},'الكاميرا:',1),
-        show('bridges',function(it){return /NovaVision/.test(it.id||'');},'واللي بيستخدمها:',1));
+      return join(show('tools',function(it){return /^take_photo$/.test(it.id||'');},'الكاميرا عندي:',1),
+        show('permissions',function(it){return /CAMERA/.test(it.id||'');},'وإذنها:',1),
+        show('bridges',function(it){return /NovaVision/.test(it.id||'');},'واللي بيقرا الصورة:',1));
     }],
     /* الأدوات: المسموح بيطلب موافقة وقت التنفيذ، والممنوع بيترفض برسالة. النص من capPermLine نفسها
        اللي الموديل بيشوفها — قبل كده السؤال ده كان بيقع على وصف صلاحيات المانيفست، وفتحي سمع
@@ -3105,14 +3109,14 @@ var NV_ROUTE_GROUPS=[
   ph:[[/(?:^| )ايه الجديد(?= |$)|(?:^| )الاخبار(?= |$)/,3]]},
  {id:'msg',tools:['voice_note','copy_text','redact_text','open_app'],
   w:{'واتساب':3,'وتساب':3,'رساله':3,'رسايل':3,'ايميل':3,'=sms':3,'ابعت':2,'بعت':2,'راسل':2,'قوله':2,'قولها':2,'=قول':1}},
- {id:'call',tools:['phone_task','open_app','voice_note','copy_text'],
-  w:{'اتصل':3,'مكالمه':3,'مكالمات':3,'رن':2,'تليفون':2,'=فون':2,'=كلم':2}},
+ {id:'call',tools:['call_contact','phone_task','open_app','voice_note','copy_text'],
+  w:{'اتصل':3,'مكالمه':3,'مكالمات':3,'رن':2,'تليفون':2,'=فون':2,'=كلم':2,'جهات':2,'=ارقام':2}},
  {id:'routine',tools:['add_routine','list_routines','remove_routine'],
   w:{'روتين':3,'روتينات':3}},
  {id:'remind',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],
   w:{'فكرني':3,'ذكرني':3,'تذكير':3,'تذكيرات':3,'نبهني':3,'منبه':2,'مهمه':2,'مهام':3,'=خلصت':1}},
- {id:'media',tools:['phone_task','open_app','inspect_screen','fill_form'],
-  w:{'كاميرا':2,'كميرا':2,'صوره':2,'صور':2,'سيلفي':3,'فوتو':2}},
+ {id:'media',tools:['take_photo','phone_task','open_app','inspect_screen','fill_form'],
+  w:{'كاميرا':2,'كميرا':2,'صوره':2,'صور':2,'سيلفي':3,'فوتو':2,'=التقط':2}},
  {id:'voice',tools:['speak','voice_note','play_music','stop_music','set_volume'],
   w:{'صوت':2,'اغنيه':3,'موسيقي':3,'=غني':2,'فويس':3,'=نوت':3,'اسمع':2}},
  {id:'app',tools:['open_app','phone_task','inspect_screen','fill_form','device_info','now'],
@@ -3843,6 +3847,102 @@ async function nvVoiceNote(text){
   return 'اتعمل فويس نوت ('+(Math.round(dur*10)/10)+' ثانية) واتحط في المحادثة كرسالة صوتية، واتحفظ في التطبيق على المسار '+j.path+'. ما تقراش نفس الكلام بصوت تاني، وما تناديش speak على نفس النص.'+(cut?' الكلام اتقص عند '+NV_NOTE_CHARS+' حرف.':'');
 }
 /* ===== نهاية فويس نوت ===== */
+
+/* ===== اتصال من جهات الاتصال =====
+   الرقم بيوصل لشاشة الاتصال جاهز، وهو اللي يدوس «اتصال»: مفيش مكالمة تطلع من غير دوسة منه.
+   اختيار الاسم نفسه مش في الصفحة: الجسر بيرجّع صفوف مرتبة من ContactPick (تطبيع عربي، مرادفات
+   القرابة، أرقام)، والصفحة بتسأل لو أكتر من واحد وبتقول الحقيقة لو مفيش. لو الجسر مش في النسخة
+   دي، الأداة بتقول كده وبتطلب الرقم — مش بتدّعي إنها اتصلت. */
+function nvPhoneDigits(v){
+  return String(v==null?'':v)
+    .replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-1632);})
+    .replace(/[\u06F0-\u06F9]/g,function(c){return String(c.charCodeAt(0)-1776);})
+    .replace(/[^\d+]/g,'').replace(/\+(?=.)/g,function(m,off){return off===0?'+':'';});
+}
+function nvCallRowsText(rows,asked){
+  var lines=rows.slice(0,6).map(function(r,i){return (i+1)+') '+r.name+(r.label?(' ('+r.label+')'):'')+' — '+r.number;});
+  return 'في '+rows.length+' مطابق لـ«'+asked+'»، ومش هختار لوحدي. اسأله مين:\n'+lines.join('\n')
+    +'\nلما يقول، نادي call_contact تاني بالرقم اللي جنب الاسم.';
+}
+async function nvCallContact(a){
+  if(!window.Android||!Android.dial){return 'مفيش اتصال: جسر الاتصال مش في النسخة دي من التطبيق، محتاج تحديث.';}
+  var num=nvPhoneDigits(a.number),asked=String(a.name||'').trim();
+  if(!num){
+    if(!asked){return 'محتاج اسم جهة اتصال أو رقم.';}
+    if(!Android.contactsFind){return 'مفيش قراءة جهات الاتصال في النسخة دي، فمحتاج الرقم نفسه.';}
+    var res='';
+    try{res=String(Android.contactsFind(asked)||'');}catch(e){return 'قراءة جهات الاتصال فشلت: '+((e&&e.message)||e)+'.';}
+    var j={};try{j=JSON.parse(res);}catch(e){j={ok:false,why:'الجسر ماردّش رد مفهوم'};}
+    if(!j.ok){
+      if(j.code==='need_permission'){return 'صلاحية قراءة جهات الاتصال مقفولة، فمش قادر أدوّر بالاسم. فتحت شاشة الصلاحية: قول لفتحي يسمح ونجرب تاني، أو يديني الرقم.';}
+      return 'مفيش قراءة جهات الاتصال: '+(j.why||'سبب غير معروف')+'.';
+    }
+    var rows=j.rows||[];
+    if(!rows.length){return 'مفيش جهة اتصال اسمها «'+asked+'». قول لفتحي كده واسأله الرقم، وما تخترعش رقم.';}
+    if(rows.length>1){return nvCallRowsText(rows,asked);}
+    num=nvPhoneDigits(rows[0].number);asked=rows[0].name||asked;
+    if(!num){return 'جهة الاتصال «'+asked+'» ملهاش رقم صالح.';}
+  }
+  var out='';try{out=String(Android.dial(num,asked,!!a.call_now)||'');}catch(e){return 'الاتصال ما اتنفذش: '+((e&&e.message)||e)+'.';}
+  var r={};try{r=JSON.parse(out);}catch(e){r={ok:false,why:'الجسر ماردّش رد مفهوم'};}
+  if(!r.ok){
+    if(r.code==='needs_approval'){return 'المكالمة الفعلية محتاجة موافقته في البوابة، ومحصلتش: '+(r.why||'')+'. لو مش موافق، نفتح شاشة الاتصال وهو يدوس.';}
+    return 'الاتصال ما اتنفذش: '+(r.why||'سبب غير معروف')+'.';
+  }
+  if(r.mode==='call'){return 'المكالمة بدأت على «'+(r.name||r.number)+'» ('+r.number+') بعد موافقته في البوابة.';}
+  return 'فتحت شاشة الاتصال بـ«'+(r.name||r.number)+'» ('+r.number+') والرقم جاهز، وهو اللي يدوس «اتصال» بنفسه. ما تقولش إن المكالمة حصلت.';
+}
+/* ===== كاميرا ===== */
+var NV_SHOT=null;
+window.__onPhoto=function(j){
+  var o={};try{o=JSON.parse(String(j||''));}catch(e){o={ok:false,why:'رد غير مفهوم من الكاميرا'};}
+  var f=NV_SHOT;NV_SHOT=null;if(f){f(o);}
+};
+function nvShotWait(ms){
+  return new Promise(function(res){
+    NV_SHOT=res;
+    setTimeout(function(){if(NV_SHOT===res){NV_SHOT=null;res({ok:false,why:'الكاميرا ما رجعتش بصورة خلال دقيقتين'});}},ms||NV_PICK_WAIT);
+  });
+}
+function nvPhotoBubble(b64,name){
+  if(!b64){return null;}
+  var d=document.createElement('div');d.className='msg bot';
+  var im=document.createElement('img');im.alt=name||'صورة';im.style.cssText='max-width:100%;border-radius:12px;display:block';
+  im.src='data:image/jpeg;base64,'+b64;
+  var cap=document.createElement('div');
+  cap.style.cssText='font-size:12px;color:#94a3b8;margin-top:4px';
+  cap.textContent='📷 '+(name||'صورة من الكاميرا');
+  d.appendChild(im);d.appendChild(cap);
+  var w0=document.getElementById('welcome');if(w0){w0.remove();}
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+async function nvTakePhoto(a){
+  if(!window.Android||!Android.capturePhoto){return 'مفيش كاميرا: جسر الكاميرا مش في النسخة دي من التطبيق، محتاج تحديث.';}
+  var res='';try{res=String(Android.capturePhoto()||'');}catch(e){return 'الكاميرا ما فتحتش: '+((e&&e.message)||e)+'.';}
+  var j={};try{j=JSON.parse(res);}catch(e){j={ok:false,why:'الجسر ماردّش رد مفهوم'};}
+  if(!j.ok&&j.code==='no_camera_app'){
+    try{await openCamera();}catch(e){}
+    return 'مفيش تطبيق كاميرا على الموبايل، فتحت كاميرا نوفا اللي جوه التطبيق: دوس «صوّر».';
+  }
+  if(!j.ok){
+    if(j.code==='needs_approval'){return 'الكاميرا محتاجة موافقته في البوابة، وما فتحتش: '+(j.why||'')+'.';}
+    return 'الكاميرا ما فتحتش: '+(j.why||'سبب غير معروف')+'.';
+  }
+  var shot=await nvShotWait();
+  if(!shot.ok){
+    if(shot.code==='need_permission'){return 'صلاحية الكاميرا مقفولة، فمفيش صورة. فتحت شاشة الإذن: قول لفتحي يسمح ونجرب تاني.';}
+    return 'مفيش صورة: '+(shot.why||'الكاميرا اتقفلت من غير صورة')+'.';
+  }
+  var name=shot.name||'camera.jpg';
+  nvPhotoBubble(shot.b64,name);
+  pendingAttach={name:name,image:shot.b64};
+  try{attRemember(name);}catch(e){}
+  var c=document.getElementById('attachChip');
+  if(c){c.textContent='📷 '+name+' (اسأل: إيه ده؟ أو ابعت سؤالك)';c.style.display='block';}
+  return 'الصورة اتاخدت واتحطت في المحادثة ('+name+')'+(a&&a.note?(' — '+String(a.note).slice(0,80)):'')+'. لو عايز يعرف إيه فيها، خليه يبعت سؤاله وهي مرفقة معاه.';
+}
+/* ===== نهاية الاتصال والكاميرا ===== */
 /* ===== قراءة ملف من الموبايل =====
    أندرويد مش بيدّي تطبيق يقرا أي ملف من غير إذن. اللي ممكن فعلا: (١) اختيار الملف بنفسه من
    منتقي النظام — بيشتغل على أي جهاز من غير أي صلاحية؛ (٢) مسار مباشر، وده محتاج إذن «الوصول لكل
@@ -4086,12 +4186,15 @@ var GATEKIND={
   copy_text:'compensatable',notify:'compensatable',speak:'compensatable',toast:'compensatable',
   set_volume:'compensatable',flashlight:'compensatable',play_music:'compensatable',stop_music:'compensatable',
   add_place_alert:'compensatable',project_status:'read',time_report:'read',weekly_report:'read',decision_matrix:'read',
+  /* الاتصال والكاميرا: بيخرجوا من التطبيق لشاشة تانية، ومفيش حاجة بتحصل غير لما هو يدوس بنفسه. */
+  call_contact:'compensatable',take_photo:'compensatable',
   /* مفيش رجوع عنها: لازم تتسجّل، والرسالة بتتعامل كإنها خرجت */
   send_whatsapp:'irreversible',send_sms:'irreversible',send_email:'irreversible',
   build_app:'irreversible',create_file:'irreversible',phone_task:'irreversible'
 };
 /* فحص قبل التنفيذ. بيرجع {ok:false,why} فيرفض قبل ما أي حاجة تتكتب. */
 var GATECHECK={
+  call_contact:function(a){return ((String(a.name||'').trim()||String(a.number||'').trim())?'':'لازم اسم جهة اتصال أو رقم');},
   add_task:function(a){return (String(a.title||'').trim()?'':'لازم عنوان للمهمة');},
   add_routine:function(a){return (/^\d{1,2}:\d{2}$/.test(String(a.time||''))?'':'الوقت لازم HH:MM');},
   save_skill:function(a){return (String(a.name||'').trim()&&String(a.instructions||'').trim()?'':'لازم اسم وتعليمات');},
@@ -4294,6 +4397,8 @@ async function runToolInner(name,args){
   if(name==='restore_data'){return await nvRestoreData();}
   if(name==='self_check'){return nvReport();}
   if(name==='phone_task'){return await runPhoneTask(args||{});}
+  if(name==='call_contact'){return await nvCallContact(args||{});}
+  if(name==='take_photo'){return await nvTakePhoto(args||{});}
   if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
   var nvx=novaX(name,args);if(nvx!==undefined){return nvx;}
   var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
@@ -4882,6 +4987,8 @@ var STEP_LABELS={
   search_web:function(a){return '🔎 بيدور في الإنترنت عن: '+(a.query||'');},
   open_url:function(a){try{return '🌐 بيفتح: '+new URL(a.url||'').hostname;}catch(e){return '🌐 بيفتح صفحة';}},
   notify:function(){return '🔔 بيبعت إشعار';},
+  call_contact:function(a){return '📞 بيدوّر على '+(String((a&&(a.name||a.number))||'').slice(0,30)||'رقم');},
+  take_photo:function(){return '📷 بيفتح الكاميرا';},
   speak:function(){return '🔊 بيقرأ بصوت عالي';},
   toast:function(){return '💬 بيعرض رسالة قصيرة';},
   schedule_reminder:function(a){return '⏰ بيجدول تذكير: '+(a.title||'');},

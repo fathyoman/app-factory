@@ -35,6 +35,10 @@
   var C = {
     /* ---- phone ---- */
     open_app:          { s: 'D', h: 'pkg', ck: 'foreground', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    /* الاتصال: شاشة الاتصال بتتفتح بالرقم جاهز، والمكالمة نفسها مش بتخرج من هنا — هو اللي يدوس. */
+    call_contact:      { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    /* الكاميرا: تطبيق الكاميرا بيتفتح؛ دليل الصورة هو الصورة نفسها، مش النداء. */
+    take_photo:        { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     phone_task:        { s: 'D', h: 'agent', ck: 'agent_state', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     notify:            { s: 'D', h: 'notification', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     toast:             { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
