@@ -32,8 +32,10 @@ not changed by it.
 The weights are CC BY-SA 4.0: we may use, modify and redistribute them, including commercially, on
 two conditions — **attribution**, and **share-alike on the weights themselves**. Concretely:
 
-- The credit and the licence link are in this file and in the app's own licences screen. We do not
-  claim the model as ours.
+- The credit and the licence link are in this file, and in the app's diagnosis report (the `ocr:`
+  line, which also says whether the model is ready in this build). The app has no separate licences
+  screen yet; when it gets one, this line moves there and stays here. We do not claim the model as
+  ours.
 - If we ever fine-tune the recogniser on receipts, the **fine-tuned weights must be published under
   CC BY-SA 4.0**. That obligation covers the weights, not the rest of the app.
 - The text the model reads is **not** covered by the licence; it is the user's.

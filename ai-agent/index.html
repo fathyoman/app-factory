@@ -10430,6 +10430,11 @@ function dgReportText(){
   }catch(e){}
   var _t=dgTally();
   h.push('counts: '+_t.pass+' pass · '+_t.fail+' fail · '+_t.blocked+' blocked · '+_t.sim+' simulated (not a pass)');
+  /* نسبة العمل اللي رخصة الأوزان بتطلبها: الموديل اللي بيقرا الصور، واسم رخصته ولينكها. */
+  try{
+    var _vs=visionSt();
+    h.push('ocr: '+(_vs.ready?'ready':'not ready')+' | arabic-ocr-nano recogniser (weights CC BY-SA 4.0, code MIT) | https://huggingface.co/ahmadsy/arabic-ocr-nano');
+  }catch(e){}
   /* Every result that exists, in the order it ran. This used to walk DGMETA, so seven tests ran,
      were counted in the summary and never appeared in the file at all. */
   var _names=[];for(var _n in DGRES){if(DGRES.hasOwnProperty(_n)){_names.push(_n);}}

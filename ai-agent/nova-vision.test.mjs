@@ -89,3 +89,12 @@ test('nothing in the reading path uses the network', () => {
     assert.ok(!block.includes(bad), 'the reading path mentions ' + bad);
   }
 });
+
+test('the model is credited where the app says what is in the build', () => {
+  const at = page.indexOf("h.push('ocr: '");
+  assert.ok(at > 0, 'the diagnosis report does not name the OCR model');
+  const line = page.slice(at, at + 400);
+  assert.match(line, /arabic-ocr-nano/, 'the model is not named');
+  assert.match(line, /CC BY-SA 4\.0/, 'the weights licence is not named');
+  assert.match(line, /huggingface\.co\/ahmadsy\/arabic-ocr-nano/, 'the licence link is not there');
+});
