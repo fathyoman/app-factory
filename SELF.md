@@ -15,9 +15,9 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 10 شاشة · 148 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 14 شاشة · 148 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
 
-## الشاشات وأزرارها (10)
+## الشاشات وأزرارها (14)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
@@ -27,7 +27,6 @@
 - **memPage** (memPage) — رخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق. <svg viewBox="0 0 24 24" width=
   - أزرار: أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
-  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute، جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
   - أزرار: شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
@@ -36,8 +35,15 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+- **الإعدادات** (settings) — ai-agent/index.html:{line}
+  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:{line}
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:{line}
+  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:{line}
+  - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، proBtn، حفظ، back، back، dockEnd، offChatBtn، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، امسح، back، تصدير، مسح
+  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
 
 ## كل الأزرار (148)
 | id | label | handler | where |

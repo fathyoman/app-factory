@@ -87,15 +87,45 @@ const rows = collect(page, /<div class="row"[^>]*?onclick="([^"]+)"[^>]*>/g, (m)
 const screens = collect(page, /id="([A-Za-z][A-Za-z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g,
   (m) => ({ kind: 'screen', id: m[1], label: m[1], where: nearKey(page, m.index, m[0].length) }));
 
+/* الشاشات اللي بتتفتح بدالة openX: العنصر اللي أول حاجة الدالة بتقراه هو الشاشة.
+   السبب: الإعدادات والقائمة الجانبية والشاشة الحية مش أسماؤهم على نمط *Box/*Panel، فكانوا بره
+   الخريطة — يعني «فين الإعدادات؟» مكانش ليه جواب. الاسم الظاهر مكتوب بإيد، والباقي من اسم الدالة. */
+const OPEN_SCREEN_LABELS = { settings: 'الإعدادات', live: 'الشاشة الحية', drawer: 'القائمة الجانبية', camVid: 'شاشة الكاميرا' };
+const openScreens = (() => {
+  const out = [];
+  for (const m of page.matchAll(/function (open[A-Z][A-Za-z]*)\(/g)) {
+    const body = page.slice(m.index, m.index + 400);
+    const idMatch = body.match(/getElementById\(['"]([\w-]+)['"]\)/);
+    if (!idMatch) continue;
+    out.push({
+      kind: 'screen',
+      id: idMatch[1],
+      label: OPEN_SCREEN_LABELS[idMatch[1]] || m[1],
+      where: 'ai-agent/index.html:{line}',
+      opensWith: m[1],
+      line: lineOf(page, m.index),
+    });
+  }
+  return out;
+})();
+
+/* شاشة واحدة لكل id: اللي جاية من النمط الأول بتحتفظ بوصفها، والباقي بيتضاف. */
+const allScreens = (() => {
+  const byId = new Map();
+  for (const sc of screens) byId.set(sc.id, sc);
+  for (const sc of openScreens) if (!byId.has(sc.id)) byId.set(sc.id, sc);
+  return [...byId.values()];
+})();
+
 // كل زرار بيتحط تحت أقرب شاشة قبله في الملف؛ اللي قبل أي شاشة → الشاشة الرئيسية.
 const screensWithButtons = (() => {
   const marks = [];
-  for (const sc of screens) {
+  for (const sc of allScreens) {
     const at = page.indexOf('id="' + sc.id + '"');
     if (at >= 0) marks.push({ at, id: sc.id });
   }
   marks.sort((a, b) => a.at - b.at);
-  const byId = new Map(screens.map((sc) => [sc.id, { ...sc, buttons: [] }]));
+  const byId = new Map(allScreens.map((sc) => [sc.id, { ...sc, buttons: [] }]));
   const main = { kind: 'screen', id: 'main', label: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: [] };
   for (const b of buttons) {
     const at = page.indexOf(b.where.slice(0, 30));
@@ -285,6 +315,10 @@ const EGY_KEYS = [
   { kind: 'buttons', label: /صوت|كلام|فويس/i, keys: ['صوت', 'كلام', 'تتكلمي'] },
   { kind: 'buttons', label: /تفريغ/, keys: ['تفريغ', 'نص'] },
   { kind: 'screens', label: /ذاكرة/, keys: ['ذاكرة', 'كلامي'] },
+  { kind: 'screens', id: /^settings$/, keys: ['إعدادات', 'ظبط', 'ضبط'] },
+  { kind: 'screens', id: /^drawer$/, keys: ['قائمة', 'منيو', 'جانبي'] },
+  { kind: 'screens', id: /^live$/, keys: ['حية', 'خلفية', 'شريط'] },
+  { kind: 'screens', id: /^camVid$/, keys: ['كاميرا', 'تصوير'] },
   { kind: 'settings', id: /brain|model/i, keys: ['موديل', 'دماغ', 'عقل'] },
   { kind: 'settings', id: /mem|recall/i, keys: ['ذاكرة', 'كلامي'] },
   { kind: 'settings', id: /offline/i, keys: ['بدون نت', 'اوفلاين'] },

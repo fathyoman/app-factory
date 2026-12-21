@@ -10,6 +10,7 @@ import test from 'node:test';
 
 const activity = readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/MainActivity.java', import.meta.url), 'utf8');
 const map = JSON.parse(readFileSync(new URL('./selfmap.json', import.meta.url), 'utf8'));
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
 /** كل اسم جسر مسجّل في النشاط، بأي شكل من الأشكال اللي بيسجّل بيها. */
 const registered = [...activity.matchAll(/addJavascriptInterface\(([\s\S]{0,600}?)\);/g)]
@@ -49,4 +50,31 @@ test('the model and the voice answer in Egyptian words', () => {
   assert.ok(brain.keys.includes('موديل'), 'NovaBrain has no "موديل" synonym');
   const voice = (map.bridges || []).find((b) => b.id === 'NovaVoice');
   assert.ok(voice.keys.includes('صوت'), 'NovaVoice has no "صوت" synonym');
+});
+
+/** الشاشات اللي بتتفتح بدالة openX: لازم تكون في الخريطة، وإلا «فين الإعدادات؟» مالوش جواب. */
+const openFns = [...new Set([...page.matchAll(/function (open[A-Z][A-Za-z]*)\(/g)].map((m) => m[1]))];
+const openIds = openFns
+  .map((fn) => {
+    const at = page.indexOf('function ' + fn + '(');
+    const body = page.slice(at, at + 400);
+    const id = (body.match(/getElementById\(['"]([\w-]+)['"]\)/) || [])[1];
+    return id ? { fn, id } : null;
+  })
+  .filter(Boolean);
+
+test('every screen an openX function shows is in the map', () => {
+  const screens = new Set((map.screens || []).map((s) => s.id));
+  const missing = openIds.filter((x) => !screens.has(x.id)).map((x) => x.fn + '→' + x.id);
+  assert.deepEqual(missing, [], 'screens opened by a function but missing from the map: ' + missing.join(', '));
+  assert.ok(openIds.length >= 5, 'the scan only found ' + openIds.length + ' openX functions');
+});
+
+test('the three screens that were missing are in, with an Arabic label', () => {
+  for (const [id, label] of [['settings', 'الإعدادات'], ['live', 'الشاشة الحية'], ['drawer', 'القائمة الجانبية']]) {
+    const sc = (map.screens || []).find((x) => x.id === id);
+    assert.ok(sc, id + ' is not in the map');
+    assert.equal(sc.label, label, id + ' has the wrong label: ' + sc.label);
+    assert.ok((sc.keys || []).length >= 2, id + ' has no synonyms');
+  }
 });

@@ -22,7 +22,7 @@
     ]
   },
   "counts": {
-    "screens": 10,
+    "screens": 14,
     "buttons": 148,
     "bridges": 13,
     "permissions": 29,
@@ -148,24 +148,7 @@
       "label": "camBox",
       "where": "i\" aria-label=\"Nova\"> <div id=\"camBox\" style=\"display:none;position:fixed;inset:0;backgrou",
       "line": 445,
-      "buttons": [
-        "صوّر",
-        "إغلاق",
-        "dockMute",
-        "modeChip",
-        "attachBtn",
-        "camBtn",
-        "studyBtn",
-        "sendBtn",
-        "liveMute",
-        "جرّب تاني",
-        "ألغي",
-        "\\u0644\\u0623",
-        "إلغاء",
-        "الإشعارات",
-        "اتصل",
-        "افحص الصوت"
-      ],
+      "buttons": [],
       "keys": [
         "شاشة",
         "صفحة",
@@ -247,15 +230,12 @@
     },
     {
       "kind": "screen",
-      "id": "main",
-      "label": "الشاشة الرئيسية",
-      "where": "أول الصفحة",
+      "id": "settings",
+      "label": "الإعدادات",
+      "where": "ai-agent/index.html:{line}",
+      "opensWith": "openSettings",
+      "line": 1108,
       "buttons": [
-        "menu",
-        "offChip",
-        "voiceBtn",
-        "gear",
-        "back",
         "offSetBtn",
         "rumbleBtn",
         "arzSpeedBtn",
@@ -273,23 +253,112 @@
         "امسح التسجيلات",
         "سجل التشخيص",
         "offBtn",
-        "proBtn",
         "حفظ",
+        "offChatBtn",
+        "الأدوات",
+        "رجّع",
+        "امسح",
+        "تصدير",
+        "مسح"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة",
+        "إعدادات",
+        "ظبط",
+        "ضبط"
+      ]
+    },
+    {
+      "kind": "screen",
+      "id": "drawer",
+      "label": "القائمة الجانبية",
+      "where": "ai-agent/index.html:{line}",
+      "opensWith": "openDrawer",
+      "line": 1708,
+      "buttons": [],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة",
+        "قائمة",
+        "منيو",
+        "جانبي"
+      ]
+    },
+    {
+      "kind": "screen",
+      "id": "camVid",
+      "label": "شاشة الكاميرا",
+      "where": "ai-agent/index.html:{line}",
+      "opensWith": "openCamera",
+      "line": 6575,
+      "buttons": [
+        "صوّر",
+        "إغلاق",
+        "dockMute",
+        "modeChip",
+        "attachBtn",
+        "camBtn",
+        "studyBtn",
+        "sendBtn",
+        "liveMute"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة",
+        "كاميرا",
+        "تصوير"
+      ]
+    },
+    {
+      "kind": "screen",
+      "id": "live",
+      "label": "الشاشة الحية",
+      "where": "ai-agent/index.html:{line}",
+      "opensWith": "openLive",
+      "line": 7292,
+      "buttons": [
+        "جرّب تاني",
+        "ألغي",
+        "\\u0644\\u0623",
+        "إلغاء",
+        "الإشعارات",
+        "اتصل",
+        "افحص الصوت"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة",
+        "حية",
+        "خلفية",
+        "شريط"
+      ]
+    },
+    {
+      "kind": "screen",
+      "id": "main",
+      "label": "الشاشة الرئيسية",
+      "where": "أول الصفحة",
+      "buttons": [
+        "menu",
+        "offChip",
+        "voiceBtn",
+        "gear",
+        "back",
+        "proBtn",
         "back",
         "back",
         "dockEnd",
-        "offChatBtn",
         "micBtn",
         "liveSet",
         "liveTr",
         "liveEnd",
         "back",
-        "الأدوات",
-        "رجّع",
-        "امسح",
-        "back",
-        "تصدير",
-        "مسح"
+        "back"
       ],
       "keys": [
         "شاشة",

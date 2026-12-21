@@ -81,6 +81,8 @@ const QUESTIONS = [
   ['إيه الحاجات اللي مش بتعرفيها؟', /اللي مش عندي/, null],
   ['بتعرفي تطبخي؟', /مش في الخريطة/, null],
   ['عندك مكنسة كهربائية؟', /مش في الخريطة/, null],
+  ['فين الإعدادات؟', /settings|الإعدادات/, /مش في الخريطة/],
+  ['فين القائمة الجانبية؟', /drawer|القائمة/, /مش في الخريطة/],
 ];
 
 for (const [q, want, forbid] of QUESTIONS) {
@@ -92,13 +94,13 @@ for (const [q, want, forbid] of QUESTIONS) {
   });
 }
 
-test('التلاتين كلهم بيرجّعوا الصح', () => {
+test('التلاتين واتنين كلهم بيرجّعوا الصح', () => {
   const bad = QUESTIONS.filter(([q, want, forbid]) => {
     const out = ask(q);
     return !want.test(out) || (forbid && forbid.test(out));
   }).map(([q]) => q);
   assert.deepEqual(bad, [], 'questions answered wrong: ' + bad.join(' · '));
-  assert.equal(QUESTIONS.length, 30, 'the list is not thirty questions');
+  assert.equal(QUESTIONS.length, 32, 'the list is not thirty-two questions');
 });
 
 test('سؤال مالوش عنصر واضح بيترفض بدل ما يترد عليه بأقرب حاجة', () => {
