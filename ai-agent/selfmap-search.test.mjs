@@ -37,11 +37,26 @@ function varObject(name) {
 }
 
 /* النسخة اللي في الاختبار هي اللي اتنشرت آخر مرة: بنودها في NOVA_NOTES، ورقمها من Android.appVersion. */
+/* مصفوفة مكتوبة بإيد في الصفحة (زي CAP_GROUPS): بناخد نصها من القوس للقوس. */
+function varArray(name) {
+  const at = page.indexOf('var ' + name + '=[');
+  assert.ok(at > 0, name + ' is gone from the page');
+  const open = page.indexOf('[', at);
+  let depth = 0;
+  for (let i = open; i < page.length; i++) {
+    if (page[i] === '[') depth++;
+    else if (page[i] === ']') { depth--; if (depth === 0) return page.slice(open, i + 1); }
+  }
+  assert.fail('the array has no closing bracket');
+}
+
 const box = new Function(
   'var SELFMAP=' + JSON.stringify(map) + ';\n' +
   'var NOVA_NOTES=' + varObject('NOVA_NOTES') + ';\n' +
+  'var CAP_GROUPS=' + varArray('CAP_GROUPS') + ';\n' +
   'var Android={appVersion:function(){return 1303;}};var window={Android:Android};\n' +
   fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('notesBlock') + '\n' +
+  fnSource('NV_PERM_BLOCKED') + '\n' + fnSource('capPermLine') + '\n' +
   fnSource('selfLookup') + '\nreturn {selfLookup:selfLookup};'
 )();
 
@@ -105,6 +120,9 @@ const QUESTIONS = [
   ['بتنبهيني للصلاة؟', /تنبيه الصلاة/, /مفيش مطابق بالظبط/],
   /* «الأفاتار» بتتحول لكلمتين، والتطابق الجزئي كان بيقفل الباب قبل الكامل. */
   ['عندك أفاتار؟', /الأفاتار/, /مفيش مطابق بالظبط/],
+  /* فتحي سألها عن الفرق بين المسموح والممنوع فردّت «مافيش فرق» — والفرق موجود في الكود. */
+  ['إيه الفرق بين المسموح والممنوع في الأدوات؟', /المنع بيمنع التنفيذ/, /مافيش فرق|لو سألك/],
+  ['إيه اللي ممنوع عندك؟', /ممنوع/, /مش في الخريطة/],
 ];
 
 for (const [q, want, forbid] of QUESTIONS) {
@@ -116,13 +134,13 @@ for (const [q, want, forbid] of QUESTIONS) {
   });
 }
 
-test('التسعة وأربعين كلهم بيرجّعوا الصح', () => {
+test('الواحد وخمسين كلهم بيرجّعوا الصح', () => {
   const bad = QUESTIONS.filter(([q, want, forbid]) => {
     const out = ask(q);
     return !want.test(out) || (forbid && forbid.test(out));
   }).map(([q]) => q);
   assert.deepEqual(bad, [], 'questions answered wrong: ' + bad.join(' · '));
-  assert.equal(QUESTIONS.length, 49, 'the list is not forty-nine questions');
+  assert.equal(QUESTIONS.length, 51, 'the list is not fifty-one questions');
 });
 
 test('سؤال مالوش عنصر واضح بيترفض بدل ما يترد عليه بأقرب حاجة', () => {
