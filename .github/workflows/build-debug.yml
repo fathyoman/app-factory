@@ -129,6 +129,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Fetch the on-device model for the self questions (checksum pinned, 977 MB)
+        # الموديل المحلي مش جوّه الـAPK (بيتنزّل على التليفون وقت الاستخدام)، فالـemulator محتاجه
+        # عشان يقدر يجاوب العشر أسئلة أوفلاين.
+        run: |
+          set -e
+          mkdir -p brain-model
+          curl -fsSL --retry 3 -o "brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm" \
+            "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+          printf '%s  %s\n' 2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8 \
+            "brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm" | sha256sum -c -
       - name: Fetch OCR models (checksum pinned, not stored in git)
         run: |
           mkdir -p ocr-models

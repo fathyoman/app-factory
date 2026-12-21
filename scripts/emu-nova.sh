@@ -134,6 +134,15 @@ shot 13-receipt-attached
 sleep 14
 shot 14-receipt-read
 adb logcat -d -s NOVA_OCR:I NOVA_DEMO:V > shots/receipt-demo.txt 2>&1 || true
+# 6d-0) الموديل المحلي: بيتنزّل في الـworkflow وبيتدفع هنا، عشان الأسئلة تتسأل لموديل حقيقي.
+if [ -f brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm ]; then
+  adb shell mkdir -p "/sdcard/Android/data/$PKG/files/models" >> shots/adb.log 2>&1 || true
+  adb push brain-model/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "/sdcard/Android/data/$PKG/files/models/" >> shots/adb.log 2>&1 || true
+  adb shell ls -l "/sdcard/Android/data/$PKG/files/models" > shots/brain-model-listing.txt 2>&1 || true
+else
+  echo "no brain model in this run" > shots/brain-model-listing.txt
+fi
+
 # 6d) عشر أسئلة عن نفسها، للموديل المحلي، في وضع الطيران. كل رد سطر في لوج NOVA_SELF.
 adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
 sleep 2
