@@ -336,9 +336,16 @@ public class MainActivity extends Activity {
                         try {
                             byte[] b = readAll(MainActivity.this.getAssets().open("ocr/demo-receipt.jpg"));
                             String b64 = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
-                            String js = "window.__novaShared && window.__novaShared({name:'\u0627\u064a\u0635\u0627\u0644.jpg',"
-                                + "image:'" + b64 + "',sendAfterMs:" + delay + "})";
-                            view.evaluateJavascript(js, null);
+                            /* الصفحة ممكن تكون لسه بتتحمّل لما السطر ده يشتغل، فبنستنى الاسم يظهر
+                               بدل ما نبعت مرة واحدة على صفحة فاضية. */
+                            String js = "(function t(n){if(window.__novaShared){window.__novaShared({name:'\u0627\u064a\u0635\u0627\u0644.jpg',"
+                                + "image:'" + b64 + "',sendAfterMs:" + delay + "});"
+                                + "}else if(n<60){setTimeout(function(){t(n+1);},500);}})(0)";
+                            view.evaluateJavascript(js, new android.webkit.ValueCallback<String>() {
+                                public void onReceiveValue(String v) {
+                                    android.util.Log.i("NOVA_DEMO", "demo receipt handed to the page: " + v);
+                                }
+                            });
                         } catch (Throwable t) {
                             android.util.Log.e("NOVA_DEMO", "demo receipt failed: " + t);
                         }
