@@ -1,13 +1,21 @@
-/* Model modes: Single, Auto, Group — and the rule that a phone tool runs once per request.
+/* Model modes: Single, Auto, Group — plus the pin, and the rule that a phone tool runs once per request.
  *
- * Single: the chosen provider only. If it fails, it says so. No silent switching, because a silent
- *         switch is how a user ends up reading a different model's answer and never knowing.
- * Auto:   the chosen provider first, then the others in order (this is what buildOrder already
- *         does). One answer, from whichever provider got there.
- * Group:  two different providers answer the same question in parallel. Fixed rules pick between
- *         them: a failed or empty answer is discarded, and among the rest the longer one wins,
- *         ties going to the provider that came first. Two names can be the same model behind
- *         different endpoints, which is why the choice is made on the answer and not on the name.
+ * The pin is a concrete model the owner picked (`aiModelPin`: "local", "local:1.7b",
+ * "gemini:gemini-flash-latest", "groq"). It is a reordering, not a fourth mode: the caller puts the
+ * pinned provider first in `order`, and every mode then does what it always did. A pin whose model is
+ * gone falls back to the provider's own default instead of asking for a name the service retired.
+ *
+ * Single: the first provider in the order — the pin, when there is one — and nobody else. If it fails,
+ *         it says so. No silent switching, because a silent switch is how a user ends up reading a
+ *         different model's answer and never knowing. The turn's repair step and the phone's own model
+ *         still catch the failure, and both announce themselves in the reply.
+ * Auto:   the pin first, then the others in order (this is what buildOrder already does). One answer,
+ *         from whichever provider got there.
+ * Group:  two different providers get the same question at once and the first usable answer wins; the
+ *         other one is not shown and the turn does not wait for it. This replaced "the longer answer
+ *         wins", which was not a rule about quality — length says nothing about being right — and
+ *         waiting for both made a group turn as slow as its slowest model for no measured gain.
+ *         What a race buys is the faster of the two; what it does not buy is the better of the two.
  *
  * The guard: in Group the same question reaches more than one model, so a tool the model asks for
  * must not run twice. toolOnce() is keyed by the request id and the tool call, and the first
@@ -34,20 +42,58 @@
     return list;
   }
 
-  /* Pick one answer from what came back. Fixed rules, no scoring model. */
-  function choose(results) {
-    var ok = (results || []).filter(function (r) {
-      return r && r.ok && typeof r.text === 'string' && r.text.trim().length >= MIN_ANSWER;
+  /* ===== التثبيت =====
+   * المفتاح المخزّن: «المزود» أو «المزود:الموديل». الموديل ممكن يكون فاضي (معناه موديل المزود
+   * الافتراضي)، و«local:1.7b» معناه درجة معيّنة من دماغ الموبايل. أي مزود مش في القايمة بيرجع null،
+   * والتنضيف بيمسحه بدل ما التطبيق يحاول يستخدم حاجة مش موجودة. */
+  var PIN_PROVIDERS = ['local', 'gemini', 'groq', 'openrouter', 'pollinations', 'custom'];
+
+  function parsePin(s) {
+    var raw = String(s == null ? '' : s).trim();
+    if (!raw) { return null; }
+    var i = raw.indexOf(':');
+    var prov = (i < 0 ? raw : raw.slice(0, i)).toLowerCase();
+    var model = i < 0 ? '' : raw.slice(i + 1).trim();
+    if (PIN_PROVIDERS.indexOf(prov) < 0) { return null; }
+    return { provider: prov, model: model };
+  }
+
+  function pinKey(p) {
+    if (!p || !p.provider || PIN_PROVIDERS.indexOf(p.provider) < 0) { return ''; }
+    return p.model ? (p.provider + ':' + p.model) : p.provider;
+  }
+
+  /* ===== المسابقة =====
+   * أول رد صالح بيفوز، والباقي بيتساب. `ask` بيرجع {ok, text} وممكن يرفض. القرار بيتاخد على الرد
+   * نفسه (مش على اسم الموديل): مزودين مختلفين ممكن يكونوا نفس الموديل ورا عنوانين.
+   * اللي بيترجع: الفايز، كل اللي وصل لحد لحظة الفوز، الزمن اللي المستخدم استناه، وعدد النداءات اللي
+   * اتبعتت. الزمن والعدد بيتقاسوا بالساعة الحقيقية عشان الاختبار يقدر يورّي الفرق مش يقول إنه موجود. */
+  function race(items, ask, opts) {
+    var list = (items || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    var min = (opts && typeof opts.minAnswer === 'number') ? opts.minAnswer : MIN_ANSWER;
+    var t0 = Date.now();
+    var usable = function (r) { return !!(r && r.ok && typeof r.text === 'string' && r.text.trim().length >= min); };
+    return new Promise(function (resolve) {
+      var settled = false, pending = list.length, answers = [];
+      var finish = function (winner) {
+        if (settled) { return; }
+        settled = true;
+        resolve({ winner: winner, answers: answers, ms: Date.now() - t0, calls: list.length });
+      };
+      if (!pending) { finish(null); return; }
+      list.forEach(function (item) {
+        var p;
+        try { p = Promise.resolve(ask(item)); } catch (e) { p = Promise.reject(e); }
+        p.then(function (r) {
+          answers.push({ item: item, res: r });
+          if (usable(r)) { finish({ item: item, res: r }); return; }
+          if (--pending === 0) { finish(null); }
+        }, function (e) {
+          answers.push({ item: item, res: { ok: false, text: '', err: String((e && e.message) || e) } });
+          if (--pending === 0) { finish(null); }
+        });
+      });
     });
-    if (!ok.length) { return { pick: null, reason: 'none' }; }
-    if (ok.length === 1) { return { pick: ok[0], reason: 'one' }; }
-    var best = ok[0];
-    for (var i = 1; i < ok.length; i++) {
-      if (ok[i].text.trim().length > best.text.trim().length) { best = ok[i]; }
-    }
-    var tie = ok.filter(function (r) { return r.text.trim().length === best.text.trim().length; });
-    if (tie.length > 1) { return { pick: ok[0], reason: 'tie-first' }; }
-    return { pick: best, reason: 'longest' };
   }
 
   /* One execution per request per tool call. */
@@ -96,7 +142,10 @@
     modes: function () { return MODES.slice(); },
     norm: normMode,
     plan: plan,
-    choose: choose,
+    race: race,
+    parsePin: parsePin,
+    pinKey: pinKey,
+    pinProviders: function () { return PIN_PROVIDERS.slice(); },
     toolOnce: toolOnce,
     runOnce: runOnce,
     forget: forget,

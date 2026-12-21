@@ -36,36 +36,55 @@ test('an unknown mode falls back to auto, not to something invented', () => {
   assert.equal(M.norm('SINGLE'), 'single');
 });
 
-test('a failed or empty answer is discarded', () => {
-  const r = M.choose([
-    { provider: 'gemini', ok: false, text: '' },
-    { provider: 'groq', ok: true, text: '' },
-    { provider: 'openrouter', ok: true, text: 'تمام يا فتحي، الملف اترفع.' },
-  ]);
-  assert.equal(r.pick.provider, 'openrouter');
-  assert.equal(r.reason, 'one');
+/* ===== المسابقة =====
+ * الأزمنة هنا حقيقية (مؤقتات نود) والمزوّدين مزيفين: اللي بيتقاس هو سلوك القاعدة نفسها،
+ * مش زمن شبكة حقيقي. زمن جوجل وGroq الفعلي محتاج جهاز. */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('a failed or empty answer is discarded, and the other one wins', async () => {
+  const r = await M.race(['gemini', 'groq'], async (p) => {
+    if (p === 'gemini') { throw new Error('429'); }
+    return { ok: true, text: 'تمام يا فتحي، الملف اترفع.' };
+  });
+  assert.equal(r.winner.item, 'groq');
+  assert.equal(r.calls, 2);
 });
 
-test('nothing usable means nothing is shown as an answer', () => {
-  const r = M.choose([{ provider: 'gemini', ok: false, text: 'خطأ' }, { provider: 'groq', ok: true, text: 'ok' }]);
-  assert.equal(r.pick, null);
-  assert.equal(r.reason, 'none');
+test('nothing usable means nothing is shown as an answer', async () => {
+  const r = await M.race(['gemini', 'groq'], async () => ({ ok: false, text: '' }));
+  assert.equal(r.winner, null);
 });
 
-test('among usable answers the longer one wins, ties go to the first provider', () => {
-  const r = M.choose([
-    { provider: 'gemini', ok: true, text: 'رد قصير خالص بس مقبول' },
-    { provider: 'groq', ok: true, text: 'رد أطول بكتير وفيه تفاصيل أكتر للمستخدم' },
-  ]);
-  assert.equal(r.pick.provider, 'groq');
-  assert.equal(r.reason, 'longest');
+test('the first usable answer wins, and the turn stops waiting for the slower model', async () => {
+  const ask = async (p) => {
+    await sleep(p === 'fast' ? 40 : 400);
+    return { ok: true, text: 'رد صالح من ' + p + ' فيه كلام كفاية' };
+  };
+  const t0 = Date.now();
+  const race = await M.race(['fast', 'slow'], ask);
+  const raceMs = Date.now() - t0;
+  const allT0 = Date.now();
+  await Promise.all(['fast', 'slow'].map(ask));
+  const allMs = Date.now() - allT0;
+  assert.equal(race.winner.item, 'fast');
+  assert.ok(raceMs < allMs / 2, 'the race waited for the slow model: ' + raceMs + 'ms vs ' + allMs + 'ms');
+  console.log('# measured: race ' + raceMs + 'ms, waiting for both ' + allMs + 'ms (fast 40ms, slow 400ms)');
+});
 
-  const tie = M.choose([
-    { provider: 'gemini', ok: true, text: 'نفس الطول بالظبط' },
-    { provider: 'groq', ok: true, text: 'نفس الطول بالظبط' },
-  ]);
-  assert.equal(tie.pick.provider, 'gemini');
-  assert.equal(tie.reason, 'tie-first');
+test('a fast empty answer does not beat a slower real one', async () => {
+  const ask = async (p) => {
+    await sleep(p === 'fast' ? 20 : 120);
+    return p === 'fast' ? { ok: true, text: '' } : { ok: true, text: 'أهلا يا فتحي، الحساب اتجدد.' };
+  };
+  const r = await M.race(['fast', 'slow'], ask);
+  assert.equal(r.winner.item, 'slow', 'an empty answer was accepted as the winner');
+});
+
+test('a provider that throws is a failure, not a crash', async () => {
+  const r = await M.race(['a', 'b'], async () => { throw new Error('network'); });
+  assert.equal(r.winner, null);
+  assert.equal(r.answers.length, 2);
+  assert.match(r.answers[0].res.err, /network/);
 });
 
 test('the same tool call runs once per request, however many models asked for it', () => {
@@ -127,10 +146,19 @@ test('the turn asks the modes which providers it may call', () => {
   assert.ok(/NovaModes\.plan\(nvModeNow,order\)/.test(page), 'the provider order no longer comes from the mode');
 });
 
-test('group asks two providers and picks one answer by the fixed rules', () => {
-  assert.ok(/NovaModes\.choose\(/.test(page), 'group no longer chooses between the answers');
+test('group races two providers and takes the first usable answer', () => {
+  assert.ok(/NovaModes\.race\(nvPlan,/.test(page), 'group no longer races the providers');
+  assert.ok(page.indexOf('NovaModes.choose') < 0, 'the old longest-answer rule is still in the page');
   assert.ok(/window\.__nvGroupTurn=!!\(window\.NovaModes&&nvModeNow==='group'/.test(page), 'the group turn is not marked');
-  assert.ok(/if\(window\.__nvGroupTurn\)\{window\.__nvSpeakStream=false;\}/.test(page), 'group would speak two answers at once');
+  assert.ok(/if\(window\.__nvGroupTurn\)\{window\.__nvSpeakStream=false;window\.__nvStream=null;\}/.test(page), 'group would speak or paint two answers at once');
+});
+
+test('a pinned model is parsed out of the stored key, and an unknown provider is not a pin', () => {
+  assert.equal(M.pinKey(M.parsePin('local:1.7b')), 'local:1.7b');
+  assert.equal(M.pinKey(M.parsePin('gemini')), 'gemini');
+  assert.equal(M.parsePin('openai-legacy:gpt-4'), null);
+  assert.equal(M.parsePin(''), null);
+  assert.equal(M.parsePin(null), null);
 });
 
 test('a tool runs once per turn when two models ask for it', () => {

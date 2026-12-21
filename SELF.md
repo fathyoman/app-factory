@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 14 شاشة · 149 زرار · 13 جسر · 29 صلاحية · 105 إعداد · 3 موديل · 3 حد
+## الأعداد: 14 شاشة · 149 زرار · 13 جسر · 29 صلاحية · 106 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (14)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -35,12 +35,12 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1108
+- **الإعدادات** (settings) — ai-agent/index.html:1112
   - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:1708
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:6852
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:1712
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:6873
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:7574
+- **الشاشة الحية** (live) — ai-agent/index.html:7629
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
@@ -258,7 +258,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (105)
+## الإعدادات (localStorage) (106)
 | id |
 |---|
 | aiAdhkar |
@@ -297,6 +297,7 @@
 | aiMicQuiet |
 | aiMode |
 | aiModelMode |
+| aiModelPin |
 | aiMorning |
 | aiMorningDone |
 | aiMorningT |

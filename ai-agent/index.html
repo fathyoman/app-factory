@@ -25,7 +25,8 @@ header b{font-size:17px}
 #sendBtn{padding:10px 12px!important;font-size:14px!important}
 #input{flex:1;width:0;padding:12px;border:1px solid #334155;border-radius:12px;background:#0f172a;color:#e2e8f0;font-size:15px}
 .note{color:#a9b4c8;font-size:13px;line-height:1.6;margin:5px 0}
-.srctag{display:inline-block;margin-top:6px;font-size:11px;opacity:.6;border:1px solid currentColor;border-radius:9px;padding:1px 7px}
+.srctag{display:inline-block;margin-top:6px;font-size:11px;opacity:.6;border:1px solid currentColor;border-radius:9px;padding:1px 7px;cursor:pointer}
+#nvDest{display:none;flex:0 0 auto;padding:5px 12px 0;font-size:11px;line-height:1.5;color:#94a3b8}
 .linkrow{display:flex;gap:12px;margin-top:6px;flex-wrap:wrap}
 .linkrow a{color:#38bdf8;font-size:13px}
 #drawer{position:fixed;top:0;right:0;display:none;width:min(260px,80vw);height:100%;background:#1e293b;transition:right .2s;z-index:20;flex-direction:column}
@@ -447,6 +448,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="dbg" hidden style="display:none"></div>
 <div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="mute"></button><button class="rb2 endd" id="dockEnd" aria-label="end"></button></div>
 <button id="modeChip" onclick="cycleMode()"></button>
+<div id="nvDest"></div>
 <div id="inputRow">
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
 <input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send('typed')">
@@ -473,6 +475,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-day.js"></script>
 <script src="nova-state.js"></script>
 <script src="nova-modes.js"></script>
+<script src="nova-pin.js"></script>
 <script src="nova-quick.js"></script><script src="nova-barge.js"></script>
 <script src="mic-layer.js"></script>
 <script src="gate-dialog.js"></script>
@@ -535,6 +538,7 @@ function offSet(on,silent){
   try{DG.add('offline',OFF.on?'ON':'OFF');}catch(e){}
   try{if(OFF.on&&GL.on){glClose();endLiveUI();}}catch(e){}
   try{offRender();}catch(e){}
+  try{if(window.NovaPin){NovaPin.paint();}}catch(e){}
   /* لو الوضع بدون نت اتفتح ومفيش صوت بيشتغل من غير شبكة، بتقال الحاجة الواحدة اللي يعملها. */
   if(OFF.on&&!silent){
     try{
@@ -3237,6 +3241,19 @@ window.__novaSelfQuestions=async function(){
 };
 
 var NOVA_NOTES={
+ /* المفتاح 1307 بتاع البيلد المدمج: التثبيت والمسابقة مع الاتصال والكاميرا،
+    في مفتاح واحد عشان مفتاحين على نفس الرقم يمسحوش بعض في الاوبجكت.
+    بنود الاتصال والكاميرا مكتوبة بنص فتحي زي ما بعتها، والتجربة بتاعتها من فصلها. */
+ 1307:[
+  {t:'تقدر تثبّت موديل معيّن، ونوفا ما تخرجش عنه غير لو وقع',try:'من ⚙️ ← «الموديل اللي يرد» اختار «الموبايل — Qwen3 1.7B» أو موديل جوجل، واسألها سؤال عادي. لو المثبّت وقع، الرد بيقولك مين رد بدله — مش بيبدّل في السكات.'},
+  {t:'الشارة تحت كل رد بقت بتقول اسم الموديل اللي رد فعلًا، ودوس عليها تغيّره',try:'بعد أي رد دوس على الشارة (زي «Gemini · gemini-flash-latest») واختار موديل تاني من القايمة: بيتحفط على الطول وبيشتغل من الرسالة اللي بعدها.'},
+  {t:'سطر فوق خانة الكتابة بيقول الرسالة رايحة فين قبل ما تتبعت',try:'بص فوق خانة الكتابة قبل ما تبعت: بيقول «هيتبعت لـ Groq · … (سحابي)» أو «الرد من الموبايل…». ثبّت الموديل المحلي وشوف السطر بيتغيّر.'},
+  {t:'وضع «اتنين مع بعض» بقى مسابقة: أول رد صالح بيفوز بدل ما يستنى الأبطأ',try:'اختار «اتنين مع بعض» واسأل سؤال، وقارن الوقت مع «مثبّت». لو حسّيت إن الرد الأسرع أضعف من التاني، قوللي: الوضع ده بيتشال.'},
+  {t:'بقى عندها اتصال: تدوّر على الاسم في جهات الاتصال وتفتح شاشة الاتصال بالرقم جاهز',try:'قول «اتصل بماما» أو «كلم محمد في التليفون». بتقرا الاسم من جهات الاتصال (بعد ما تسمح بالقراءة)، ولو أكتر من واحد مطابق بتسألك مين، وبعدها بتفتح شاشة الاتصال والرقم جاهز وأنت اللي تدوس «اتصال». مفيش مكالمة بتطلع من غير دوسة منك.'},
+  {t:'بقى عندها كاميرا: صورة من كاميرا الموبايل تتحط في المحادثة',try:'قول «صور» أو «افتح الكاميرا»، صوّر، والصورة ترجع في المحادثة مربوطة بالرسالة اللي بعدها؛ اسأل «إيه ده؟» وهي شايفاها. لو إذن الكاميرا مقفول بتقول كده وتفتح شاشة الإذن.'},
+  {t:'نوفا بتصنع أدواتها: قول «عايز حاجة أعدّ بيها القهوة» وهي تعمل أداة باسمها وبلونها وتفضل موجودة بعد ما تقفل',try:'قول «اعملي أداة أعدّ بيها القهوة»، افتحها من «أدواتي»، دوس «+» كام مرة، اقفل التطبيق وارجع — الرقم لسه زي ما هو.'},
+  {t:'كل أداة صنعتها نوفا مكتوب عليها تاريخها، وبتتشال بزرار «امسح» بعد تأكيد',try:'افتح أي أداة صنعتها، دوس «امسح»، أكّد.'}
+ ],
  1306:[
   {t:'سؤالها عن نفسها بيروح لخريطتها على طول، مش للاختيار بين الأدوات',try:'اسألها «عندك كاميرا؟» أو «فين بتخزني كلامي؟» أو «فين الإعدادات؟»: بترد من اللي عندها فعلًا. ولو الحاجة مش موجودة بتقول «مش عندي» بدل ما تخترع.'},
   {t:'إجاباتها عن نفسها بقت جمل كاملة',try:'اسألها «إنتي مين؟» و«مين عملك؟» و«الواجب عليكي إيه؟»: الإجابة جملة كاملة تقدر تقولها، مش أسماء مقطوعة.'},
@@ -3550,7 +3567,7 @@ async function nvAdhan(action,city){
    مفيش استرجاع. لو نسخة الأمان فشلت، بنرفض نكمل. */
 /* الإعدادات اللي بتتحفظ: تفضيلات بس. مفاتيح المزودين وتوكن GitHub مش جواها، لأن الملف بيروح
    التنزيلات مكشوف. القايمة دي بالاسم، مش كل الـlocalStorage، عشان أي مفتاح يتضاف بعد كده ما يتسربش. */
-var BACKUP_PREFS=['aiProvider','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceSrc','aiGeminiVoice',
+var BACKUP_PREFS=['aiProvider','aiModelPin','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceSrc','aiGeminiVoice',
   'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiTtsModel','aiAdhkar','aiPray','aiTasbeeh',
   'aiOutside','aiSkills','aiLibSkills','aiKtSlow','aiGModels2','nvAvOn','nvAvModel','nvAvLight',
   'nvOrbMini','novaCloudMemoryConsent'];
@@ -5704,8 +5721,8 @@ async function readSSE2(r){
   }
   return {parts:parts,incomplete:st2.incomplete,reason:st2.reason};
 }
-async function chatGemini(sys,msgs,key){
-  try{return await chatGeminiInner(sys,msgs,key);}
+async function chatGemini(sys,msgs,key,pinModel){
+  try{return await chatGeminiInner(sys,msgs,key,pinModel);}
   finally{sqFinish();}
 }
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
@@ -5725,7 +5742,7 @@ function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
-async function chatGeminiInner(sys,msgs,key){
+async function chatGeminiInner(sys,msgs,key,pinModel){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
   key=cleanKey(key);
@@ -5739,6 +5756,10 @@ async function chatGeminiInner(sys,msgs,key){
     if(gi>=0){gmIdx=gi;}
     else if(liveOn||(window.__nvQuick&&getMode()==='auto')){var li=GMODELS.findIndex(function(n){return /lite/.test(n)&&!/latest/.test(n);});if(li>=0){gmIdx=li;}}})();
   (function(){var k=modeIdx();if(k>=0){gmIdx=k;}})();
+  /* الموديل المثبّت: لو لسه في قايمة جوجل، هو اللي بيتنده قبل التدوير بين الموديلات.
+     لو اتشال من القايمة، بنكمّل بموديل المزوّد الافتراضي بدل ما نبعت اسم مش موجود.
+     التدوير بعده بيفضل شغال: موديل معلّم بالخطأ بيتعدّاه زي أي موديل. */
+  (function(){var pm=String(pinModel||'');if(!pm){return;}var ix=GMODELS.indexOf(pm);if(ix>=0){gmIdx=ix;}})();
   (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<NV_BAD_TTL_MS;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='';
@@ -5805,7 +5826,7 @@ async function chatGeminiInner(sys,msgs,key){
   return {ok:true,reply:doneLine(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
-async function chatOAI(p,sys,msgs,key){
+async function chatOAI(p,sys,msgs,key,pinModel){
   /* نفس البوابة على كل مزود احتياطي: الترتيب بيتغير، والفحص ما بيتغيرش. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
   var P=provCfg(p);
@@ -5815,7 +5836,7 @@ async function chatOAI(p,sys,msgs,key){
   key=String(key||'').replace(/[^\x21-\x7e]/g,'');
   try{
   for(var round=0;round<6;round++){
-    var body={model:P.model,messages:convo,max_tokens:P.maxOut};
+    var body={model:(String(pinModel||'')||P.model),messages:convo,max_tokens:P.maxOut};
     if(!P.noTools&&!noToolsNow){body.tools=oaiTools(p==='groq'||p==='openrouter',nvToolRoute(msgs.length?String(msgs[msgs.length-1].text||''):'',window.__nvPrevTools||[]).names);body.tool_choice='auto';}
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
@@ -7151,6 +7172,17 @@ async function send(source){
   }
   var selProv=localStorage.getItem('aiProvider')||'gemini';
   if(order.length&&!usable(selProv)){addStep('ℹ️ المزود المختار مفيهوش مفتاح، هستخدم '+provCfg(order[0]).name);}
+  /* التثبيت بيغيّر الترتيب بس: الموديل اللي فتحي اختاره بيبقى الأول، وبعد كده الوضع (Single/Auto/Group)
+     بيعمل شغله زي ما هو. التثبيت على الموبايل مش مزود في القايمة، فبيتعامل معاه في بلوك
+     الموديل المحلي تحت، والترتيب السحابي بيفضل زي ما هو عشان يبقى هو البديل لو المحلي وقع. */
+  var nvPinNow=window.NovaPin?NovaPin.get():null;
+  var nvPinLocal=!!(nvPinNow&&nvPinNow.provider==='local');
+  var nvPinProv=(nvPinNow&&!nvPinLocal)?nvPinNow.provider:'';
+  var nvPinModel=(nvPinNow&&!nvPinLocal)?(nvPinNow.model||''):'';
+  if(nvPinProv&&order.length){
+    try{if(usable(nvPinProv)){order=[nvPinProv].concat(order.filter(function(p){return p!==nvPinProv;}));}}catch(e){}
+  }
+  try{if(window.NovaPin){NovaPin.paint();}}catch(e){}
   var inp=document.getElementById('input');
   var text=inp.value.trim();
   var att=pendingAttach;
@@ -7276,7 +7308,7 @@ async function send(source){
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
     window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
-    var srcTag='من السحابة';
+    var srcTag='من السحابة';var srcModel='';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
        the app says so and stops, with no model text after a refusal, from any provider. A message
@@ -7343,7 +7375,7 @@ async function send(source){
         novaSetBusy(false);return;
       }
       if(_tj&&_tj.ok&&!_tj.unknown&&_tj.text){
-        reply=String(_tj.text).trim();srcTag='من الموبايل';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';
+        reply=String(_tj.text).trim();srcTag='من الموبايل';srcModel=_tj.tier||'';dbgBrain='offline-text '+(_tj.tier||'')+' '+(_tj.ms||0)+'ms';
         /* When the phone answered from a different model than the one he picked, the reply says so
            in words instead of leaving it to a log. */
         if(_tj.tierNote){reply+='\n\n('+_tj.tierNote+')';}
@@ -7371,7 +7403,7 @@ async function send(source){
        page and it can run a tool the model asked for. Live and online keep it exactly as shipped,
        which is why it still needs a books walk to have run and not refused: a message that never
        asked for the books takes the shipped route to the provider, not a slow local pre-answer. */
-    if(!att&&!bookRefused&&bookAsked&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
+    if(!att&&!bookRefused&&(bookAsked||nvPinLocal)&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
       try{
         var _lr=null;
         if(NovaBrain.ready()){
@@ -7379,10 +7411,16 @@ async function send(source){
           var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')+((selfKernel())?'\n\n'+selfKernel():'')+((selfPreRoute(text))?('\n\nجواب جاهز من خريطتك (استخدمه زي ما هو بالعامية، ومتخترعش حاجة تانية):\n'+selfPreRoute(text)):'')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"'+_nvLr.names[0]+'","args":{...}} من غير أي كلام تاني. الأدوات اللي عندك في الطلب ده: '+_nvLr.names.join(', ')+'. ولو الطلب محتاج أداة مش في القايمة دي متقولش إنها مش موجودة، قول لفتحي يطلبها في الشات. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
           _lr=await localAnswer(lsys,text);
         }
-        if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}
+        if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';srcModel=_lr.tier||'';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}
         else{dbgBrain='local:'+((_lr&&(_lr.unknown?'unsure':(_lr.reason||_lr.kind)))||'none');}
         dbg();
       }catch(e){dbgBrain='local:err';}
+      /* المثبّت على الموبايل ما ردّش (أو مش منزّل): الدور بيكمل على الترتيب السحابي،
+         والسطر بيقول كده قبل أي رد — مش بعده. */
+      if(nvPinLocal&&reply===null&&!offlineTextTurn()){
+        var _whyLocal=(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready())?'الموديل المثبّت على الموبايل ما ردّش':'الموديل المثبّت على الموبايل مش منزّل';
+        try{addStep('ℹ️ '+_whyLocal+'، بجرب '+(order.length?provCfg(order[0]).name:'الكتب')+'.');}catch(e){}
+      }
     }
     /* هل الدور ده بيتكلم وهو بيستقبل؟ نفس الشرط اللي الرد بيتكلم بيه في آخر الدور: مش دور
        نصي، والصوت أو اللايف شغال، وعلى موبايل بيعرف يتكلم. الستريم بينادي الطابور بالشرط ده
@@ -7395,33 +7433,41 @@ async function send(source){
     if(!nvPlan||!nvPlan.length){nvPlan=order;}
     window.__nvGroupTurn=!!(window.NovaModes&&nvModeNow==='group'&&nvPlan.length>1&&!liveOn);
     /* Group بيسمع في الآخر مرة واحدة: اتنين بيتكلموا في نفس الوقت مش رد. */
-    if(window.__nvGroupTurn){window.__nvSpeakStream=false;}
+    if(window.__nvGroupTurn){window.__nvSpeakStream=false;window.__nvStream=null;}
     async function nvAskProvider(pv){
       currentProv=pv;
       var P=provCfg(pv);
       var msgs=baseMsgs.slice(-P.convMsgs).map(function(m){return {role:m.role,text:m.text};});
       /* ذاكرة محلية: نتايج البحث في بلوك واحد قبل الرد. لو مفيش نتايج، sys بيفضل زي ما هو بالحرف. */
       var sysR=nvWithRecall(sys,msgs);
+      /* الموديل المثبّت لمزوّده هو اللي بيتنده، مش موديل المزوّد الافتراضي. */
+      var _pinM=(nvPinProv===pv)?nvPinModel:'';
       var res;
-      if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey());}
-      else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
+      if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM);}
+      else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM);}
       /* الصوت بدأ قبل ما المزود يقع. ده مش نجاح: الرد فاضي والفشل حقيقي، فبنسجّله ونقول للمستخدم
          إن الرد وقف — بدل ما نحوّله لنجاح ويطلع «خلصت الخطوات» على رد ما وصلش. */
       if(!res.ok&&spokeThisReply){res={ok:true,reply:'',failed:true,reason:res.err||'provider'};window.__nvLastFailed=res.reason;}
       if(!res.ok&&/\s5\d\d/.test(res.err||'')){
         await new Promise(function(r){setTimeout(r,1200);});
-        if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey());}
-        else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null);}
+        if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM);}
+        else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM);}
       }
-      res.provider=pv;res.name=P.name;
+      /* الاسم اللي رد بيتسجّل مع الرد: جوجل ممكن تدور بين موديلاتها جوّا، فالمهم اللي رد فعلاً. */
+      res.provider=pv;res.name=P.name;res.model=(pv==='gemini')?(GMODELS[gmIdx]||''):(String(_pinM||'')||P.model||'');
       return res;
     }
-    if(window.__nvGroupTurn){
-      var nvAll=await Promise.all(nvPlan.map(function(pp){return nvAskProvider(pp).catch(function(e){return {ok:false,err:String((e&&e.message)||e),provider:pp,name:provCfg(pp).name};});}));
-      var nvPick=window.NovaModes.choose(nvAll.map(function(r){return {ok:!!r.ok,text:String(r.reply||''),provider:r.provider,name:r.name};}));
-      try{nvLog('group',nvPick.reason+' '+(nvPick.pick&&nvPick.pick.provider)+' / '+nvAll.map(function(r){return r.provider+':'+(r.ok?String(r.reply||'').length:'x');}).join(' '));}catch(e){}
-      if(nvPick.pick){reply=nvPick.pick.text;currentProv=nvPick.pick.provider;lastErr='';}
-      else{lastErr=nvAll.map(function(r){return r.err||'فشل';}).join(' | ')||'فشل';}
+    /* المسابقة بتشتغل بس لو مفيش رد لسه: لو الكتب أو الموبايل ردوا، مفيش معنى
+       ننده مزوّدين ونستنى اتنين عشان نرمي الرد اللي وصل. */
+    if(window.__nvGroupTurn&&reply===null){
+      /* مسابقة: أول رد صالح بيفوز، والتاني بيتساب. الزمن وعدد النداءات بيتسجلوا
+         في سجل التشخيص كده: الرقم يبقى مقاس مش محسوس. */
+      var nvRace=await window.NovaModes.race(nvPlan,function(pp){
+        return nvAskProvider(pp).then(function(r){return {ok:!!r.ok,text:String(r.reply||''),provider:r.provider,name:r.name,model:r.model};});
+      });
+      try{nvLog('group','race '+nvRace.ms+'ms calls='+nvRace.calls+' winner='+((nvRace.winner&&nvRace.winner.item)||'none')+' / '+nvRace.answers.map(function(a){return a.item+':'+(a.res&&a.res.ok?String(a.res.text||'').length:'x');}).join(' '));}catch(e){}
+      if(nvRace.winner){reply=nvRace.winner.res.text;currentProv=nvRace.winner.item;srcModel=nvRace.winner.res.model||'';lastErr='';}
+      else{lastErr=nvRace.answers.map(function(a){return (a.res&&a.res.err)||'فشل';}).join(' | ')||'فشل';}
     } else {
     for(var pi=0;pi<nvPlan.length;pi++){
       if(reply!==null){break;}
@@ -7429,7 +7475,7 @@ async function send(source){
          ترتيب البدائل. */
       if(!nvCloudSendAllowed(nvSendCarriesMemory)){lastErr='__nvConsent';break;}
       var res=await nvAskProvider(nvPlan[pi]);
-      if(res.ok){reply=res.reply;break;}
+      if(res.ok){reply=res.reply;srcModel=res.model||'';break;}
       lastErr=res.err||'فشل';
       if(pi<nvPlan.length-1){addStep('🔁 '+String(res.err||res.name+' فشل').slice(0,190)+' | بجرب '+provCfg(nvPlan[pi+1]).name);}
     }
@@ -7445,7 +7491,7 @@ async function send(source){
       try{
         var _rp=await repairAsk(_t);
         if(_rp&&_rp.text){
-          reply=_rp.text;srcTag='بعد إعادة محاولة';
+          reply=_rp.text;srcTag='بعد إعادة محاولة';srcModel=_rp.model||'';
           try{addStep('أعدت المحاولة بموديل تاني ('+_rp.model+')');}catch(e){}
           try{nvLog('local','repair ok via '+_rp.model);}catch(e){}
         }
@@ -7459,7 +7505,7 @@ async function send(source){
         if(NovaBrain.ready&&NovaBrain.ready()){
           var _fl=await localAnswer((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'),text);
           if(_fl&&_fl.ok&&!_fl.unknown&&_fl.text){
-            reply=String(_fl.text).trim();srcTag='من الموبايل';
+            reply=String(_fl.text).trim();srcTag='من الموبايل';srcModel=_fl.tier||'';
             dbgBrain='fallback '+(_fl.tier||'')+' '+(_fl.ms||0)+'ms';
             try{nvLog('local','provider fallback: '+String(lastErr||'').slice(0,120));}catch(e){}
           }
@@ -7495,7 +7541,16 @@ async function send(source){
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     /* لو الرد قال إنه عمل حاجة وما اشتغلتش أداة في الدور ده، ده ادّعاء فاضي — بيتسجل. */
     try{if(window.NovaIdentity&&reply){var _nvCl=NovaIdentity.claims(reply,window.__nvToolsRan||[]);if(_nvCl.unbacked){nvLog('warn','unbacked claim: '+_nvCl.action);}}}catch(e){}
-    if(!liveOn&&reply){try{var _tg=document.createElement('div');_tg.className='srctag';_tg.textContent=srcTag+(OFF.on?' • بدون نت':'');thinking.appendChild(_tg);}catch(e){}}
+    if(!liveOn&&reply){try{
+      var _tg=document.createElement('div');_tg.className='srctag';
+      /* الشارة بتقول مين رد بالاسم، ودوس عليها بيفتح قايمة الموديلات. لو المثبّت وقع ورد
+         غيره، الشارة بتقول كده بالنص بدل ما يبان كأنه هو اللي رد. */
+      var _tagTxt=srcTag+(srcModel?(' · '+srcModel):'')+(OFF.on?' • بدون نت':'');
+      if(!nvPinLocal&&nvPinModel&&srcModel&&srcModel!==nvPinModel){_tagTxt+=' · بديل عن '+nvPinModel;}
+      _tg.textContent=_tagTxt;_tg.title='دوس تغيّر الموديل';
+      _tg.onclick=function(){try{NovaPin.sheet();}catch(e){}};
+      thinking.appendChild(_tg);
+    }catch(e){}}
     if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);
     if(liveOn){setCaption(reply||'');}
@@ -8926,7 +8981,7 @@ function tailNote(played,total){
 window.TAILR=TAILR;window.tailNote=tailNote;
 window.nvTrace=function(n){try{return window.NovaTrace?NovaTrace.dump(n||5):'';}catch(e){return '';}};
 window.nvMode=function(){try{return localStorage.getItem('aiModelMode')||'auto';}catch(e){return 'auto';}};
-window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);return v;}catch(e){return 'auto';}};
+window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);try{if(window.NovaPin){NovaPin.paint();}}catch(_){}return v;}catch(e){return 'auto';}};
 /* الحالة الصادقة: كل حاجة من مصدرها على الجهاز، والناقص بيتقال قبل ما يتجرب مش بعده. */
 window.nvStateFacts=function(){
   var f={providerName:'',online:!!(navigator&&navigator.onLine),speaker:false,mic:false,localModel:false,memory:(window.HIST&&HIST.length)||0};
@@ -9505,7 +9560,7 @@ window.vvTest=vvTest;
       btns[i].setAttribute('aria-pressed',on?'true':'false');
     }
     var n=document.getElementById('nvModeNote');
-    if(n){n.textContent=cur==='single'?'بيسأل المزود اللي اخترته وبس. لو فشل بيقولك، وما بيحوّلش لمزود تاني من غير ما تعرف.':(cur==='group'?'بيسأل اتنين مع بعض وبيختار إجابة واحدة. أبطأ، وبيستهلك من حد الاستخدام أسرع.':'بيسأل المزود اللي اخترته الأول، ولو فشل بيجرّب اللي بعده.');}
+    if(n){n.textContent=cur==='single'?'بيسأل الموديل اللي مثبّته وبس. لو وقع، بيقولك مين رد بدله — ما بيبدّلش في السكات.':(cur==='group'?'بيسأل اتنين في نفس الوقت، وأول رد صالح بيفوز. أسرع من أبطأهم، بس بيستهلك من حد الاستخدام أسرع.':'بيسأل المثبّت الأول، ولو فشل بيجرّب اللي بعده.');}
   }
   function row(){
     var body=document.querySelector('#settings .sbody');if(!body){return;}
@@ -9762,6 +9817,8 @@ window.vvTest=vvTest;
   if(window.__nvClean){return;}
   window.__nvClean=1;
   var PROV=['gemini','groq','openrouter','pollinations','custom'];
+  /* تثبيت موديل لمزود مش في النسخة دي (أو مش موجود) بيتشال، ويرجع للوضع بدل ما يحاول يستخدمه. */
+  var PIN=['local','gemini','groq','openrouter','pollinations','custom'];
   var MODES=['single','auto','group'];
   /* أحجام دماغ نوفا زي ما هي معرّفة في BrainPins.kt: 0.6b / 1.7b / 4b، و«auto» يعني اختار لوحده. */
   var TIERS=['auto','0.6b','1.7b','4b'];
@@ -9776,6 +9833,8 @@ window.vvTest=vvTest;
       if(p&&PROV.indexOf(p)<0){localStorage.setItem('aiProvider','gemini');fixed.push('provider '+p+' -> gemini');}
       var m=localStorage.getItem('aiModelMode');
       if(m&&MODES.indexOf(m)<0){localStorage.removeItem('aiModelMode');fixed.push('mode '+m+' -> default');}
+      var pn=localStorage.getItem('aiModelPin');
+      if(pn&&PIN.indexOf(String(pn).split(':')[0])<0){localStorage.removeItem('aiModelPin');fixed.push('pin '+pn+' -> none');}
       var t=localStorage.getItem('aiBrainTier');
       if(t&&TIERS.indexOf(t)<0){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto');}
     }catch(e){}
