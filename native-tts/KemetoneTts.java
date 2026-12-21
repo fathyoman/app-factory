@@ -65,7 +65,7 @@ public class KemetoneTts {
      * The sentence the self-test speaks: long enough (about ٢٢ كلمة) that a cut at the end shows up
      * as a number, and plain enough that nothing in it depends on the phone's state.
      */
-    static final String AUDIO_TEST_SENTENCE = "النهاردة الصبح صحيت بدري وشربت شاي، وبعدين نزلت الشارع أجيب فطار، ورجعت البيت تاني وقعدت أقرا شوية، ولحد دلوقتي أنا مبسوط ومش تعبان خالص، والحمد لله على كل حال.";
+    static final String AUDIO_TEST_SENTENCE = "النهاردة الصبح صحيت بدري وشربت شاي، وبعدين نزلت الشارع أجيب فطار، ورجعت البيت وقعدت أقرا شوية، ولحد دلوقتي أنا مبسوط، والحمد لله.";
 
     /** The sentence the phone proves the voice with: Egyptian, with ج and ق, and a number. */
     static final String PROOF_SENTENCE = "إزيك يا فتحي، أنا نوفا. النهاردة الجو حلو، والساعة 3 ونص، هساعدك في يومك.";
