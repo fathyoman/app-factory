@@ -813,14 +813,32 @@ function nvSummaryBlock(){
 }
 /* الحقائق اللي قالها فتحي بنفسه ولسه صح: بتتحقن في السياق زي المقاطع، بس أعلى منها لأنها
    كلامه هو مش استنتاج. اللي اتغيّر رأيه فيه بيتعلّم superseded في القاعدة فمابيجيش هنا. */
-function nvFactsBlock(){
+function nvFactsBlock(text){
   try{
     var b=nvRecallBridge();if(!b||typeof b.factActive!=='function'){return '';}
-    var arr=[];try{arr=JSON.parse(b.factActive(8)||'[]');}catch(e){return '';}
+    /* بنسأل عن أكتر من ٨: الترتيب بيختار الأنسب للسؤال، مش الأحدث بس. */
+    var arr=[];try{arr=JSON.parse(b.factActive(40)||'[]');}catch(e){return '';}
     if(!arr||!arr.length){return '';}
+    /* الحقائق اللي ليها علاقة بالسؤال الأول. لو مفيش ولا واحدة ليها علاقة، الأحدث زي الأول —
+       السياق مايفضلش فاضي لمجرد إن السؤال مالوش كلمة مشتركة. */
+    var terms=[];try{terms=nvMemTerms(String(text||''));}catch(e){terms=[];}
+    var scored=[];
+    for(var i=0;i<arr.length;i++){
+      var f0=arr[i]||{},hit=0;
+      if(terms.length){
+        var hay=String((f0.k||'')+' '+(f0.v||''));
+        try{hay=nvMemNorm(hay);}catch(e){}
+        for(var j=0;j<terms.length;j++){
+          var tm=terms[j],tm2=(tm.indexOf('ال')===0&&tm.length>=5)?tm.slice(2):tm;
+          if(hay.indexOf(tm)>=0||hay.indexOf(tm2)>=0){hit++;}
+        }
+      }
+      scored.push({f:f0,hit:hit,i:i});
+    }
+    scored.sort(function(x,y){return (y.hit-x.hit)||((Number(y.f.i)||0)-(Number(x.f.i)||0))||(x.i-y.i);});
     var out=[];
-    for(var i=0;i<arr.length&&out.length<8;i++){
-      var f=arr[i]||{},v=String(f.v||'').replace(/\s+/g,' ').trim();
+    for(var q=0;q<scored.length&&out.length<8;q++){
+      var f=scored[q].f,v=String(f.v||'').replace(/\s+/g,' ').trim();
       if(!v){continue;}
       var k=String(f.k||'');if(k.indexOf(':')>=0){k=k.slice(k.indexOf(':')+1);}
       out.push('- '+(k?(k+': '):'')+v.slice(0,200));
@@ -834,7 +852,7 @@ function nvWithRecall(sys,msgs){
     var last='';
     for(var i=msgs.length-1;i>=0;i--){if(msgs[i]&&msgs[i].role==='user'){last=msgs[i].text;break;}}
     var sum=nvSummaryBlock();
-    var block=(typeof nvFactsBlock==='function'?nvFactsBlock():'')+nvRecallBlock(last);
+    var block=(typeof nvFactsBlock==='function'?nvFactsBlock(last):'')+nvRecallBlock(last);
     if(!sum&&!block){return sys;}
     /* الملخص الأول لأنه أعلى مستوى، وبعده المقاطع. */
     return sys+sum+block;

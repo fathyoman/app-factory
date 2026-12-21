@@ -35,7 +35,7 @@ test('the facts reach the context above the recalled snippets, and an absent bri
   assert.match(block, /factActive/, 'the block does not read the facts');
   assert.match(block, /تغيّرش فيها/, 'the block does not tell the model to keep them as stated');
   assert.match(block, /catch\(e\)\{return '';\}/, 'a bridge failure would escape into the prompt');
-  assert.ok(page.includes("(typeof nvFactsBlock==='function'?nvFactsBlock():'')+nvRecallBlock(last)"), 'the facts are not in the prompt, or come after the snippets');
+  assert.ok(page.includes("(typeof nvFactsBlock==='function'?nvFactsBlock(last):'')+nvRecallBlock(last)"), 'the facts are not in the prompt, or come after the snippets');
 });
 
 test('the assembled prompt really carries the facts, and an empty memory adds nothing', () => {
@@ -69,4 +69,39 @@ test('the assembled prompt really carries the facts, and an empty memory adds no
 
   const broken = assemble({ add: () => true, factActive: () => { throw new Error('boom'); }, search: () => '[]' });
   assert.equal(broken, 'SYS', 'a failing bridge leaked into the prompt');
+});
+
+test('the facts that answer this question come first, and an unrelated question still gets the newest', () => {
+  const { createContext, runInContext } = vm;
+  function block(text, facts) {
+    const ctx = {
+      console, JSON, String, Number,
+      localStorage: { getItem: () => null, setItem() {} },
+      NovaRecall: { add: () => true, factActive: () => JSON.stringify(facts) }
+    };
+    ctx.window = ctx;
+    createContext(ctx);
+    runInContext([
+      "function nvRecallBridge(){return (window.NovaRecall&&typeof window.NovaRecall.add==='function')?window.NovaRecall:null;}",
+      /var NV_MEM_STOP=\{[^}]*\};/.exec(page)[0], fn('nvMemNorm'), fn('nvMemTerms'),
+      fn('nvFactsBlock'), 'window.__f = nvFactsBlock;'
+    ].join('\n'), ctx);
+    return ctx.__f(text);
+  }
+  const facts = [
+    { k: 'pref:القهوة', v: 'من غير سكر', i: 5, ts: 3 },
+    { k: 'pref:العربية', v: 'محتاجة كاوتش', i: 5, ts: 2 },
+    { k: 'note:الشغل', v: 'تسليم يوم الخميس', i: 5, ts: 1 }
+  ];
+  const aboutCar = block('فاكر العربية محتاجة إيه؟', facts);
+  const carLine = aboutCar.indexOf('محتاجة كاوتش');
+  const coffeeLine = aboutCar.indexOf('من غير سكر');
+  assert.ok(carLine > 0, 'the relevant fact is missing');
+  assert.ok(coffeeLine < 0 || carLine < coffeeLine, 'the relevant fact is not first');
+
+  const unrelated = block('حاجة مالهاش علاقة', facts);
+  assert.match(unrelated, /من غير سكر/, 'an unrelated question should still get the newest facts');
+
+  const many = block('', Array.from({ length: 20 }, (_, i) => ({ k: 'k' + i, v: 'قيمة ' + i, i: 5, ts: i })));
+  assert.equal((many.match(/^- /gm) || []).length, 8, 'the block is not capped at eight facts');
 });
