@@ -55,8 +55,13 @@ object NanoLine {
     private fun isLatinOrDigit(c: Char): Boolean =
         (c in '0'..'9') || (c in 'A'..'Z') || (c in 'a'..'z') || (c in '\u0660'..'\u0669')
 
+    private fun isLatinLetter(c: Char): Boolean =
+        (c in 'A'..'Z') || (c in 'a'..'z')
+
+    /** A space counts here too: an English line is one run, not one run per word, or the words come
+     *  back in the wrong order ("Total 812.00 Sub" for "Sub Total 812.00"). */
     private fun isSeparator(c: Char): Boolean =
-        c == '.' || c == ',' || c == '%' || c == '/' || c == ':' || c == '-' || c == '+' ||
+        c == ' ' || c == '.' || c == ',' || c == '%' || c == '/' || c == ':' || c == '-' || c == '+' ||
             c == '(' || c == ')' || c == '\u066b' || c == '\u066c'
 
     /**
@@ -85,9 +90,13 @@ object NanoLine {
         while (i < order.size) {
             if (isLatinOrDigit(letters[i])) {
                 var j = i
-                while (j + 1 < order.size &&
-                    (isLatinOrDigit(letters[j + 1]) ||
-                        (isSeparator(letters[j + 1]) && j + 2 < order.size && isLatinOrDigit(letters[j + 2])))
+                while (j + 1 < order.size && (
+                    isLatinOrDigit(letters[j + 1]) ||
+                        (isSeparator(letters[j + 1]) && j + 2 < order.size && isLatinOrDigit(letters[j + 2]) &&
+                            // A space joins two English words; it does not join two numbers, or
+                            // "14% 28.70" would come back as one reversed blob.
+                            (letters[j + 1] != ' ' || isLatinLetter(letters[j])))
+                    )
                 ) j++
                 var a = i
                 var b = j

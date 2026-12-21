@@ -37,3 +37,22 @@ that image. That is why the recogniser alone is the shape to port to Android.
 What the photo still gets wrong (nano-lines): `20/12/2026` -> `2001202026` (slashes read as ones),
 `14% 28.70` -> `28.70014`, `مياه معدنية 10.00` glued together, and one item line unreadable
 (`شاي بالنعناع` -> `شى بلعدع`).
+
+## A real receipt photo (public, not the owner's)
+
+Measured on 21 Dec 2026 on a public news photo of an Egyptian restaurant receipt ("Balcona",
+07/05/2019, published by mfyoum.com; a phone photo of the paper on a wooden table, not a scan):
+
+| engine | result |
+|---|---|
+| the app's path (Kotlin: PageRows -> NanoLine -> rec.onnx) | **7 rows found instead of ~25, CER 89.4%** |
+
+What went wrong: the receipt is a bright sheet on a dark table. Otsu over the whole photo puts the
+table on the ink side, so the profile sees one huge band and the page collapses into a few rows. A
+paper-crop step was written for exactly this and it fixed the table - but on the synthetic
+photographed receipt it also cut rows away (7.9% -> 57%), so it is **not enabled**. The real-photo
+case is an open defect, not a claimed feature.
+
+One thing that did come out of the real photo: the decode rule treated a space as breaking a run, so
+an English line came back as "Total812.00 Sub". A space now joins two Latin words but not two numbers
+("14% 28.70" must stay two runs). The synthetic receipt is unchanged at 1.9% / 7.9% after that fix.

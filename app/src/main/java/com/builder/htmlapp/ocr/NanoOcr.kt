@@ -71,6 +71,9 @@ class NanoOcr(private val context: Context) {
         val v = vocab ?: return null
         val e = env ?: return null
         val t0 = System.currentTimeMillis()
+        /* بلا قص للورق: المحاولة اللي كانت بتقص الورق من صورة على ترابيزة نجحت في القص لكن وقعت
+           سطور على الصورة المصطنعة (7.9% بقت 57%)، فمش مفعّلة. صورة الإيصال الحقيقي على خلفية
+           غامقة لسه مش شغالة، وهي مكتوبة كعيب مفتوح في qa/ocr-receipt/README.md. */
         val page = grey(bitmap)
         val flat = PageRows.flatten(page)
         val rows = PageRows.rows(flat)
