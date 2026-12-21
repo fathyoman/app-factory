@@ -25,6 +25,11 @@ jobs:
         # كل ملف اختبار في ai-agent بينفذ هنا. القايمة المكتوبة بالاسم كانت بتسيب ٢٦ ملف بره الـCI
         # (منهم tool-result وcapabilities وdiag-states) فأعطال حقيقية كانت بتعدي.
         run: node --test $(ls ai-agent/*.test.mjs | grep -v 'diag-states.test.mjs')
+      - name: Recall-log upgrade check (a 1299 database loses its raw questions)
+        # الخصوصية بند: الجدول اللي نزل في 1299 كان بيخزّن نص السؤال، والترقية لازم تمسحه.
+        # السكربت بيبني قاعدة بالشكل القديم وبيطبّق نفس SQL الترقية من SqliteMemoryStore.kt.
+        run: python3 qa/recall-migration/run.py
+
       - name: Recall bench (30 answerable questions and 10 that must be refused)
         # رقم مش رأي: نسبة السطر الصح في أول ٣ نتايج، ونسبة الرد اللي فيه النص الصح، وأي سؤال
         # معندوش إجابة بيرد عليه بسطر مالوش علاقة بيفشل الخطوة.
