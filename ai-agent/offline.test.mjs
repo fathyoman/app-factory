@@ -36,6 +36,9 @@ function cut(a, b) {
 globalThis.personaName = () => 'نوفا';
 globalThis.brainRefresh = () => {};
 const fn = (a, b) => (0, eval)('(' + cut(a, b).trim() + ')');
+/* The real budget and the real job route, so a test that says "it asked once" is counting the calls
+   the page really makes, not a stub's idea of them. */
+(0, eval)(cut('var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;', '/* The page has stopped waiting for this answer'));
 const pass = m => { console.log('PASS: ' + m); process.exit(0); };
 const fail = m => { console.log('FAIL: ' + m); process.exit(1); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -89,7 +92,11 @@ const tests = {
     const asked = [];
     globalThis.personaName = () => 'نوفا';
     globalThis.brainRefresh = () => {};
-    globalThis.brainB = () => ({ ask(sys, user) { asked.push(user); return JSON.stringify({ ok: true, text: 'أنا شغالة من غير نت.' }); } });
+    globalThis.brainB = () => ({
+      statusJson() { return JSON.stringify({ engineReady: true }); },
+      jobStart(kind, sys, user) { asked.push(user); return JSON.stringify({ id: 1, kind: kind }); },
+      jobPoll() { return JSON.stringify({ ok: true, text: 'أنا شغالة من غير نت.' }); },
+    });
     const brainProve = fn('async function brainProve(){', 'function brainDl(){');
     await brainProve();
     if (asked.length !== 1) return fail('it did not ask exactly once: ' + asked.length);
@@ -99,7 +106,11 @@ const tests = {
 
   t5_brain_failure_is_not_dressed_up: `
     msgs.length = 0;
-    globalThis.brainB = () => ({ ask() { return JSON.stringify({ ok: false, reason: 'model-not-loaded' }); } });
+    globalThis.brainB = () => ({
+      statusJson() { return JSON.stringify({ engineReady: true }); },
+      jobStart() { return JSON.stringify({ id: 1, kind: 'ask' }); },
+      jobPoll() { return JSON.stringify({ ok: false, reason: 'model-not-loaded' }); },
+    });
     const brainProve = fn('async function brainProve(){', 'function brainDl(){');
     await brainProve();
     if (!msgs.some(m => /مش بترد/.test(m[1]) && /model-not-loaded/.test(m[1]))) return fail('the failure was not named: ' + JSON.stringify(msgs));

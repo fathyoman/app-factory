@@ -1368,11 +1368,13 @@ function brainRefresh(){
 /* أول مرة: بعد التنزيل، زرار واحد يسألها سؤال ويعرض ردها ووقته. كده «شغالة» بتبان مش بتتقال. */
 async function brainProve(){
   var _pb=document.getElementById('brainProveBtn');
-  var b=brainB();if(!b||!b.ask){nvSay('دماغ نوفا مش موجودة في النسخة دي.',_pb);return;}
+  var b=brainB();if(!b||!b.jobStart||!b.jobPoll){nvSay('دماغ نوفا مش موجودة في النسخة دي.',_pb);return;}
   var t0=Date.now();
   nvSay('بسألها سؤال على الموبايل من غير نت…',_pb);
   var r={};
-  try{r=JSON.parse(b.ask('أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.')||'{}');}
+  /* The job route here too: this button is the one pressed to find out whether the model works, and a
+     button that freezes the settings page for its whole deadline answers the wrong question. */
+  try{r=await offlineJob('ask','أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};}
   catch(e){nvSay('الاختبار فشل: '+((e&&e.message)||e),_pb);return;}
   var ms=Date.now()-t0;
   if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');nvSay('دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300),_pb);}
@@ -1419,6 +1421,13 @@ function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&
    job kept running, and every later question was refused behind it. The model is the slow part, not
    the walk, so this is the one that has to cover a cold corpus. */
 var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;
+/* A cold engine pays the model load before its first token, and the load runs inside the same job as the
+   answer: 63 seconds measured on this phone. A wait that covers generation only abandons a working model
+   a second before it speaks, so the first question after the app opens gets the load on top. */
+var BRAIN_LOAD_MS=70000;
+/* One budget for one local answer, so the page's deadline covers what the job in front of it is doing.
+   Cold means the engine is not loaded yet; that is read from the app, never assumed. */
+function localBudget(){var cold=true;try{var s=JSON.parse(brainB().statusJson());cold=!s.engineReady;}catch(e){}return TEXTGEN_MS+(cold?BRAIN_LOAD_MS:0);}
 /* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
    once, the page polls, and a job that never finishes stops being waited on instead of freezing the
    page. The answer comes back as data and is never parsed for a tool call. */
@@ -1473,11 +1482,15 @@ function booksAsked(t){
   return false;
 }
 async function localAnswer(lsys,text){
-  var b=brainB();if(!b||!b.ask){return null;}
-  var r=null;try{r=JSON.parse(b.ask(lsys,text));}catch(e){return null;}
+  /* The job route, not the blocking one. NovaBrain.ask waits inside the bridge for its whole deadline
+     (GEN_DEADLINE_MS, 75 s in NovaBrain.kt), and while it waits the page cannot repaint, poll or give up,
+     so one cold load looked like a frozen app. offlineJob polls every 250 ms, stops at its own deadline
+     and tells the app it stopped, so the next question is queued instead of refused behind it. */
+  var b=brainB();if(!b||!b.jobStart||!b.jobPoll){return null;}
+  var r=null;try{r=await offlineJob('ask',lsys,text,localBudget());}catch(e){return null;}
   if(!(r&&r.ok&&!r.unknown)){return r;}
   var m=String(r.text||'').match(/\{[\s\S]*\}/);
-  if(m){try{var o=JSON.parse(m[0]);if(o&&o.tool&&typeof runTool==='function'){var res=await runTool(o.tool,o.args||{});var r2=JSON.parse(b.ask(lsys,text+'\n\nنتيجة الأداة: '+String(JSON.stringify(res)).slice(0,900)+'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.'));if(r2&&r2.ok&&!r2.unknown){return r2;}return r;}}catch(e){}}
+  if(m){try{var o=JSON.parse(m[0]);if(o&&o.tool&&typeof runTool==='function'){var res=await runTool(o.tool,o.args||{});var r2=await offlineJob('ask',lsys,text+'\n\nنتيجة الأداة: '+String(JSON.stringify(res)).slice(0,900)+'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.',localBudget());if(r2&&r2.ok&&!r2.unknown){return r2;}return r;}}catch(e){}}
   return r;
 }
 async function updateStats(){
@@ -6591,7 +6604,7 @@ async function send(source){
       var _lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')
         +(bookNote?'\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.':'');
       var _tj=null;
-      try{_tj=await offlineJob('ask',_lsys,text,TEXTGEN_MS);}catch(e){_tj=null;}
+      try{_tj=await offlineJob('ask',_lsys,text,localBudget());}catch(e){_tj=null;}
       if(turnGen!==CHATGEN){
         try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
         novaSetBusy(false);return;
