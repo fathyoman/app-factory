@@ -94,7 +94,13 @@ jobs:
           done
           # Android 15 devices with 16 KB pages refuse a .so whose LOAD segments are not 16 KB aligned.
           tmp=$(mktemp -d); unzip -o -q "$apk" "lib/arm64-v8a/libnova_llama.so" -d "$tmp"
-          align=$(llvm-readelf -l "$tmp/lib/arm64-v8a/libnova_llama.so" | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')
+          # llvm-readelf is not on PATH in this image; the NDK ships one. An empty reading here is
+          # "the tool was missing", not "the library is misaligned", and the message has to say which.
+          RE=$(ls -d "${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/*}" 2>/dev/null | tail -1)/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf
+          if [ ! -x "$RE" ]; then RE=$(command -v llvm-readelf || true); fi
+          if [ -z "$RE" ] || [ ! -x "$RE" ]; then echo "::error::no llvm-readelf to check the alignment with (looked in the NDK and on PATH)"; exit 1; fi
+          echo "readelf: $RE" >> "$GITHUB_STEP_SUMMARY"
+          align=$("$RE" -l "$tmp/lib/arm64-v8a/libnova_llama.so" | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')
           echo "LOAD align: $align" >> "$GITHUB_STEP_SUMMARY"
           echo "$align" | grep -q "0x4000" || { echo "::error::libnova_llama.so is not 16 KB aligned (LOAD align: $align)"; exit 1; }
       # Storage: artifacts only on manual runs, 1 day retention.
