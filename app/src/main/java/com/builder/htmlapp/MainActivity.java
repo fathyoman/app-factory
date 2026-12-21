@@ -72,7 +72,9 @@ public class MainActivity extends Activity {
     private volatile String failedUrl;
     private com.builder.htmlapp.speech.NovaSpeech speech;
     private android.media.MediaPlayer mp;
-    private android.media.MediaPlayer sp;
+    private com.builder.htmlapp.speech.ChunkPlayer chunks;
+    private Object speechFocusRequest;
+    private boolean speechFocusHeld;
     private volatile boolean spCancel;
     private volatile int spGen = 0;
     private final ThreadLocal<Integer> tlGen = new ThreadLocal<Integer>();
@@ -88,9 +90,8 @@ public class MainActivity extends Activity {
         final int g = ++spGen;
         spCancel = false;
         try { speech().cancelAll(); } catch (Throwable e) {}
-        runOnUiThread(new Runnable() { public void run() {
-            if (sp != null) { try { sp.stop(); } catch (Exception e) {} try { sp.release(); } catch (Exception e) {} sp = null; }
-        }});
+        dropSpeechFocus("replaced");
+        chunks().cancel("replaced");
         return g;
     }
 
@@ -1190,6 +1191,11 @@ public class MainActivity extends Activity {
                 return "{\"state\":\"" + sp2.state() + "\",\"err\":\"" + jsJson(sp2.error()) + "\",\"spoken\":" + sp2.spokenCount()
                     + ",\"engine\":\"" + jsJson(sp2.engineName()) + "\",\"engines\":" + sp2.engineCount() + ",\"elErr\":\"" + jsJson(elErr) + "\",\"elMs\":" + elMs + ",\"elOk\":" + elOk + "}";
             }
+            /** The last request's own numbers from the speech owner, for the voice-paths probe. */
+            @JavascriptInterface public String lastSpeechReport() {
+                if (!isTrustedCaller()) { return "{}"; }
+                return speech().lastReportJson();
+            }
             @JavascriptInterface public void speakEleven(final String text, final String key, final String voice) {
                 if (!isTrustedCaller()) { return; }
                 if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
@@ -1292,6 +1298,7 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 final int myGen = takeSpeaker();
                 final String vz = (voice == null || voice.length() == 0) ? "Achernar" : voice;
+                takeSpeechFocus();
                 new Thread(new Runnable() { public void run() {
                     tlGen.set(myGen);
                     try {
@@ -1325,7 +1332,10 @@ public class MainActivity extends Activity {
                         }
                         if (!(spCancel || myGen != spGen)) { speakDone(); }
                     } catch (Exception e) {
+                        dropSpeechFocus("gemini_failed");
                         if (!(spCancel || myGen != spGen)) { speech().speakGoogle(text); }
+                    } finally {
+                        dropSpeechFocus("gemini_done");
                     }
                 }}).start();
             }
@@ -1366,9 +1376,8 @@ public class MainActivity extends Activity {
                 spCancel = true;
                 spGen++;
                 try { speech().cancelAll(); } catch (Throwable ignored) {}
-                runOnUiThread(new Runnable() { public void run() {
-                    if (sp != null) { try { sp.stop(); } catch (Exception e) {} sp.release(); sp = null; }
-                }});
+                dropSpeechFocus("stop");
+                chunks().cancel("stop");
             }
             @JavascriptInterface public String playMusic(String q) {
                 if (!isTrustedCaller()) { return null; }
@@ -2507,6 +2516,8 @@ public class MainActivity extends Activity {
         java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
         fos.write(wav);
         fos.close();
+        /* The player is released before playFileSync returns, so deleting the file here cannot pull
+           the audio out from under a player that is still reading it. */
         try { playFileSync(f); } finally { f.delete(); }
     }
     /**
@@ -2538,39 +2549,139 @@ public class MainActivity extends Activity {
         }
         return out;
     }
+    /**
+     * One chunk, played to its end and released before this returns. The rules live in
+     * {@link com.builder.htmlapp.speech.ChunkPlayer} so the JVM tests can run them; this method only
+     * hands it the file and turns a failure into an exception.
+     *
+     * What used to be here, and what it cost: a MediaPlayer field the whole activity shared, released
+     * only when the next chunk started or when something called stop, with no release at all on the
+     * timeout and error paths. It also returned as soon as onCompletion fired - which is the moment
+     * the last sample reached the output, not the moment it left the speaker. The next chunk's
+     * stop() then threw away whatever the device still held: a click and a clipped last word at the
+     * end of every sentence. That is measured in qa/chunk-player, before and after.
+     */
     private void playFileSync(final java.io.File f) throws Exception {
-        final Object lock = new Object();
-        final boolean[] done = new boolean[]{false};
-        final boolean[] failed = new boolean[]{false};
-        final boolean c0 = cancelled();
-        runOnUiThread(new Runnable() { public void run() {
-            if (c0) { synchronized (lock) { done[0] = true; lock.notifyAll(); } return; }
-            if (sp != null) { try { sp.stop(); } catch (Exception e) {} sp.release(); sp = null; }
-            sp = new android.media.MediaPlayer();
-            try {
-                sp.setDataSource(f.getAbsolutePath());
-                sp.prepare();
-                sp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
-                    public void onCompletion(android.media.MediaPlayer m) { synchronized (lock) { done[0] = true; lock.notifyAll(); } }
-                });
-                sp.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
-                    public boolean onError(android.media.MediaPlayer m, int what, int extra) {
-                        synchronized (lock) { failed[0] = true; done[0] = true; lock.notifyAll(); }
-                        return true;
+        if (cancelled()) { throw new Exception("playback: cancelled"); }
+        chunks().play(f.getAbsolutePath());
+    }
+
+    /** The one chunk player for this activity, made on first use. */
+    private synchronized com.builder.htmlapp.speech.ChunkPlayer chunks() {
+        if (chunks == null) {
+            chunks = new com.builder.htmlapp.speech.ChunkPlayer(
+                new MediaChunkDevice(),
+                new com.builder.htmlapp.speech.ChunkPlayer.Clock() {
+                    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+                    public long now() { return android.os.SystemClock.uptimeMillis(); }
+                    public void postDelayed(Runnable r, long delayMs) { h.postDelayed(r, delayMs); }
+                    public void removeCallbacks(Runnable r) { h.removeCallbacks(r); }
+                },
+                new com.builder.htmlapp.speech.ChunkPlayer.Log() {
+                    public void line(String event, int gen, String detail) {
+                        try { android.util.Log.i("Nova", "chunk_player " + event + " gen=" + gen + " " + detail); }
+                        catch (Throwable ignored) {}
                     }
                 });
-                sp.start();
-            } catch (Exception e) {
-                synchronized (lock) { failed[0] = true; done[0] = true; lock.notifyAll(); }
-            }
-        }});
-        synchronized (lock) {
-            long until = System.currentTimeMillis() + 30000;
-            while (!done[0] && System.currentTimeMillis() < until) {
-                try { lock.wait(1000); } catch (InterruptedException ie) { break; }
-            }
         }
-        if (!done[0] || failed[0]) { throw new Exception("playback"); }
+        return chunks;
+    }
+
+    /** The Android side of {@link com.builder.htmlapp.speech.ChunkPlayer}: one MediaPlayer per chunk. */
+    private final class MediaChunkDevice implements com.builder.htmlapp.speech.ChunkPlayer.Device {
+        private android.media.MediaPlayer p;
+        private int pGen = 0;
+
+        public void start(final int gen, final String path) {
+            runOnUiThread(new Runnable() { public void run() {
+                releaseAny("replaced");
+                final android.media.MediaPlayer np = new android.media.MediaPlayer();
+                p = np;
+                pGen = gen;
+                try {
+                    np.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build());
+                    /* Listeners before preparation: a player that fails at once must still be heard. */
+                    np.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                        public void onCompletion(android.media.MediaPlayer m) { chunks().onCompleted(gen); }
+                    });
+                    np.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                        public boolean onError(android.media.MediaPlayer m, int what, int extra) {
+                            chunks().onError(gen, "what=" + what + " extra=" + extra);
+                            return true;
+                        }
+                    });
+                    np.setDataSource(path);
+                    np.prepare();
+                    np.start();
+                    chunks().onStarted(gen);
+                } catch (Throwable t) {
+                    chunks().onError(gen, "setup:" + t.getClass().getSimpleName());
+                }
+            }});
+        }
+
+        public void release(final int gen, final String why) {
+            runOnUiThread(new Runnable() { public void run() {
+                if (p != null && pGen == gen) { releaseAny(why); }
+            }});
+        }
+
+        /** The only place a player goes away, on the UI thread, whatever generation asked. */
+        private void releaseAny(String why) {
+            final android.media.MediaPlayer old = p;
+            if (old == null) { return; }
+            p = null;
+            pGen = 0;
+            try { old.setOnCompletionListener(null); } catch (Throwable ignored) {}
+            try { old.setOnErrorListener(null); } catch (Throwable ignored) {}
+            try { if (old.isPlaying()) { old.stop(); } } catch (Throwable ignored) {}
+            try { old.reset(); } catch (Throwable ignored) {}
+            try { old.release(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /* ---- audio focus for the cloud voice: the in-app music player really does play over a reply ---- */
+
+    private void takeSpeechFocus() {
+        if (speechFocusHeld) { return; }
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) { return; }
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.media.AudioFocusRequest r = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setWillPauseWhenDucked(false)
+                    .build();
+                speechFocusRequest = r;
+                speechFocusHeld = am.requestAudioFocus(r) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            } else {
+                speechFocusHeld = am.requestAudioFocus(null, android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            }
+        } catch (Throwable t) { speechFocusHeld = false; }
+        try { android.util.Log.i("Nova", "speech_focus taken=" + speechFocusHeld); } catch (Throwable ignored) {}
+    }
+
+    private void dropSpeechFocus(String why) {
+        if (!speechFocusHeld && speechFocusRequest == null) { return; }
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= 26 && speechFocusRequest instanceof android.media.AudioFocusRequest) {
+                    am.abandonAudioFocusRequest((android.media.AudioFocusRequest) speechFocusRequest);
+                } else {
+                    am.abandonAudioFocus(null);
+                }
+            }
+        } catch (Throwable ignored) {}
+        speechFocusRequest = null;
+        speechFocusHeld = false;
+        try { android.util.Log.i("Nova", "speech_focus released why=" + why); } catch (Throwable ignored) {}
     }
     /* ===== reminders the page scheduled, kept so a reboot does not lose them ===== */
     private static final String REM_PREFS = "nova_reminders";

@@ -99,6 +99,16 @@ public final class NovaSpeech implements SpeechChain.Host {
     private volatile String ttsState = "none";
     private volatile String ttsErr = "";
     private volatile int ttsSpoken = 0;
+    /* What the last request actually did, for the voice-paths probe on the diagnosis screen. The
+       numbers are the app's own: wall time while the engine said it was speaking, and how long the
+       tail kept playing after the engine said it was done. No audio clock exists for the phone
+       engine, so this is not the length of a file and the probe says so. */
+    private volatile String lastKind = "";
+    private volatile int lastChars = 0;
+    private volatile long lastStartMs = 0;
+    private volatile long lastSpokenMs = -1;
+    private volatile long lastTailMs = -1;
+    private volatile String lastWhy = "";
     private int sysRequest = 0;
     private final java.util.HashSet<Integer> sysFinished = new java.util.HashSet<Integer>();
 
@@ -191,12 +201,14 @@ public final class NovaSpeech implements SpeechChain.Host {
      *  the engine itself, never to a public endpoint. */
     public void speakGoogle(String text) {
         List<String> parts = chunkText(text, CHUNK_CHARS);
+        noteStart("chain", text);
         int id = chain.start(text, parts);
         log("request_started", id, -1, "engine=google chunks=" + parts.size());
     }
 
     /** The phone's own engine, whole. */
     public void speakSystem(final String text) {
+        noteStart("engine", text);
         chain.cancelAll();
         ui.post(new Runnable() {
             public void run() {
@@ -271,6 +283,27 @@ public final class NovaSpeech implements SpeechChain.Host {
     public String state() { return ttsState; }
     public String error() { return ttsErr; }
     public int spokenCount() { return ttsSpoken; }
+
+    /** The last request's own numbers, as JSON, for the voice-paths probe. */
+    public String lastReportJson() {
+        return "{\"kind\":\"" + lastKind + "\",\"chars\":" + lastChars
+            + ",\"spokenMs\":" + lastSpokenMs + ",\"tailMs\":" + lastTailMs
+            + ",\"why\":\"" + lastWhy.replace("\"", "") + "\"}";
+    }
+
+    private void noteStart(String kind, String text) {
+        lastKind = kind;
+        lastChars = text == null ? 0 : text.length();
+        lastStartMs = System.currentTimeMillis();
+        lastSpokenMs = -1;
+        lastTailMs = -1;
+        lastWhy = "";
+    }
+
+    private void noteEnd(String why) {
+        if (lastStartMs > 0) { lastSpokenMs = System.currentTimeMillis() - lastStartMs; }
+        lastWhy = why == null ? "" : why;
+    }
 
     /** The engine that will actually speak: the one he picked, or the phone's default. */
     public String engineName() {
@@ -376,6 +409,7 @@ public final class NovaSpeech implements SpeechChain.Host {
                 if (playerRequest == requestId) { releasePlayer(player, "finished"); }
                 if (player == null) { released.clear(); }
                 dropFocus(ok ? "done" : "failed");
+                noteEnd(why);
                 log("request_finished", requestId, -1, "ok=" + ok + " why=" + why);
                 sink.postJs("window.__onSpeakDone && window.__onSpeakDone()");
             }
@@ -715,6 +749,7 @@ public final class NovaSpeech implements SpeechChain.Host {
             return;
         }
         if (waited > 0) { log("tts_tail", requestId, (int) Math.min(waited, Integer.MAX_VALUE), "still_speaking=" + speaking); }
+        lastTailMs = waited;
         sysFinish(requestId, true, why.length() == 0 ? "done" : why);
     }
 
@@ -731,6 +766,7 @@ public final class NovaSpeech implements SpeechChain.Host {
         }
         sysFinished.add(requestId);
         log("request_finished", requestId, -1, "engine=system ok=" + ok + " why=" + why);
+        noteEnd(why);
         if (requestId != sysRequest) { return; }
         boolean fromChain = chain.activeRequest() != 0 && !chain.isFinished(chain.activeRequest());
         if (fromChain) {
