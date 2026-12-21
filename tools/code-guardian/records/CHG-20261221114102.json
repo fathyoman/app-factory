@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "CHG-20261221114102",
+  "purpose": "إصلاح عيب في السمع: نص نافذة كاملة (20 ثانية) كان بيترمي لو آخر فريم فيها ساكت",
+  "reason": "NawahAsr.decode كان بينتهي بـ if (emitted == 0) return Piece(\"\",0.0,0)، وemitted بيتصفّر مع كل فريم ساكت، فالنافذة اللي بتخلص على صمت كانت بترجّع فاضي والنص كله بيضيع. محاكاة على 200 مقطع: الشرط بيتحقق في 206 نافذة من 206. ده تفسير شكوى فتحي «بتسمع ومش بتفهم».",
+  "scope": "12 سطر في نهاية NawahAsr.decode + نقل قاعدة نهاية النافذة لدالة مستقلة AsrWindowResult.of، وتست JVM ليها. مفيش تغيير في الواجهات ولا في الصلاحيات ولا في مسار الصوت التاني.",
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
+    "app/src/main/java/com/builder/htmlapp/engine/asr/AsrWindowResult.kt",
+    "app/src/test/java/com/builder/htmlapp/engine/asr/AsrWindowResultTest.kt"
+  ],
+  "dependencies": [],
+  "risk": "MEDIUM",
+  "verification": "AsrWindowResultTest (JVM، من غير ONNX): بيفشل قبل التغيير وبينجح بعده؛ 713 تست JS + فحص الخريطة؛ CI على الـcommit. اللي لسه مش مقاس: النتيجة على تليفون فتحي بتسجيل حقيقي.",
+  "created_at": "2026-12-21T11:41:02.021Z"
+}
