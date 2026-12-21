@@ -112,6 +112,13 @@ adb shell am start -W -n "$ACT" --ez downloadModel true >> shots/adb.log 2>&1 ||
   done
 } > shots/brain-download.txt 2>&1
 adb shell "run-as $PKG ls -l files/models" >> shots/brain-download.txt 2>&1 || true
+# ليه التنزيل ما بدأش: لوج التطبيق نفسه + اللي على الشاشة
+{
+  echo "--- focus ---"
+  adb shell dumpsys window 2>&1 | grep -i "mCurrentFocus" | head -3
+  echo "--- app log ---"
+  adb logcat -d -s NovaLocalBrain:I NovaGgufBrain:I NovaSelfLog:I NOVA_SELF:I AndroidRuntime:E 2>&1 | tail -40
+} > shots/brain-log.txt 2>&1 || true
 
 # 6b) «نوفا يشوف»: القراءة على الموديل الجديد، في وضع الطيران. الجهاز هنا مفصول عن الشبكة فعلاً،
 #     فاللي بيتقرا بيتقرا على الجهاز. الزمن اللي بيتكتب هو زمن المعالج ده، مش تقدير.
