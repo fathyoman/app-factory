@@ -104,12 +104,18 @@ sleep 2
 adb logcat -c >> shots/adb.log 2>&1 || true
 adb shell am start -W -n "$ACT" --ez downloadModel true >> shots/adb.log 2>&1 || true
 {
+  # مش بنستنى حجم ملف بعينه: زرار التنزيل في التطبيق بينزّل موديل الـGGUF اللي الدماغ بتشتغل بيه،
+  # مش ملف الـlitertlm. فبنستنى أي موديل يظهر ويبقى أكبر من 50 ميجا.
   for i in $(seq 1 90); do
-    SZ=$(adb shell stat -c %s "/sdcard/Android/data/$PKG/files/models/$M" 2>/dev/null | tr -d '\r')
-    echo "$i ${SZ:-0}"
-    [ "$SZ" = "977184032" ] && break
+    LIST=$(adb shell "run-as $PKG ls -l files/models 2>/dev/null; ls -l /sdcard/Android/data/$PKG/files/models 2>/dev/null" | tr -d '\r')
+    BIG=$(echo "$LIST" | awk '$5+0 > 50000000 {print $5" "$NF}' | head -3)
+    echo "--- try $i"; echo "${BIG:-none}"
+    [ -n "$BIG" ] && break
     sleep 10
   done
+  echo "--- final listing"
+  adb shell "run-as $PKG ls -l files/models" 2>&1
+  adb shell "ls -l /sdcard/Android/data/$PKG/files/models" 2>&1
 } > shots/brain-download.txt 2>&1
 adb shell "run-as $PKG ls -l files/models" >> shots/brain-download.txt 2>&1 || true
 # ليه التنزيل ما بدأش: لوج التطبيق نفسه + اللي على الشاشة
