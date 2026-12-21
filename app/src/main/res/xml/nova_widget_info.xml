@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- previewLayout بيوري شكل الويدجت الحقيقي في شاشة الاختيار بدل مربع فاضي.
+     updatePeriodMillis=0 مقصود: الحالة بتتحدّث من التطبيق (NovaWidget.push) مش بمؤقت. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
-    android:minHeight="40dp"
+    android:minHeight="56dp"
+    android:minResizeHeight="56dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/nova_widget"
-    android:resizeMode="horizontal"/>
+    android:previewLayout="@layout/nova_widget"
+    android:description="@string/nova_widget_description"
+    android:resizeMode="horizontal|vertical" />

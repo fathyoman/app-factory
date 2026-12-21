@@ -1,16 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- الويدجت بيبان على شاشة القفل كمان، فالسطر التاني حالة بس (جاهزة/بتفكر/خلصت) —
+     مفيش نص رسالة ولا سؤال ولا رد عليه. السبب مكتوب في NovaWidget.java. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:background="#4F46E5"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="6dp">
     <TextView
         android:id="@+id/nova_widget_btn"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#4F46E5"
+        android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Nova"
         android:textColor="#FFFFFF"
-        android:textSize="18sp"
-        android:textStyle="bold"/>
+        android:textSize="16sp"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@+id/nova_widget_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="جاهزة"
+        android:textColor="#E0E7FF"
+        android:textSize="11sp" />
 </LinearLayout>
