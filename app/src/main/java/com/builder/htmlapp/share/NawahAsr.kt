@@ -8,6 +8,7 @@ import com.builder.htmlapp.engine.asr.AsrChunker
 import com.builder.htmlapp.engine.asr.AsrFeatures
 import com.builder.htmlapp.engine.asr.AsrFiles
 import com.builder.htmlapp.engine.asr.AsrRecognizer
+import com.builder.htmlapp.engine.asr.AsrWindowResult
 import com.builder.htmlapp.engine.asr.Transcript
 import org.json.JSONArray
 import org.json.JSONObject
@@ -179,8 +180,11 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
             t += dur
             if (emitted >= MAX_SYMBOLS) emitted = 0
         }
-        if (emitted == 0) return Piece("", 0.0, 0)
-        return Piece(clean(sb.toString()), exp(probSum / emitted), emitted)
+        // A blank last frame puts the counter back to zero. That is not a reason to drop the
+        // window's text: it only means the window ended on silence. Only a window that decoded
+        // no text at all answers empty, so silence still answers nothing.
+        val out = AsrWindowResult.of(sb.toString(), probSum, emitted) ?: return Piece("", 0.0, 0)
+        return Piece(out.text, out.confidence, out.tokens)
     }
 
     private class Step(val pred: FloatArray, val h: FloatArray, val c: FloatArray)
@@ -238,10 +242,6 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         for (v in a) sum += exp((v - max).toDouble())
         return exp((a[at] - max).toDouble()) / sum
     }
-
-    /** SentencePiece marks a space with U+2581; GPT-2 style vocabularies use U+0120. */
-    private fun clean(s: String): String = s.replace('\u2581', ' ').replace('\u0120', ' ')
-        .replace(Regex(" +"), " ").trim()
 
     private fun readVocab(f: File): Array<String> {
         val out = Array(VOCAB) { "" }
