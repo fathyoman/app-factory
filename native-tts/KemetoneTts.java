@@ -351,6 +351,24 @@ public class KemetoneTts {
                 if (w <= 0) { break; }
                 off += w;
             }
+            /* write() بيرجّع أول ما البيانات تتحط في الطابور، مش لما تتسمع. من غير الانتظار ده،
+               stop() اللي في finally بيشيل اللي لسه في الطابور: عند 24 kHz mono وطابور 64 كيلو
+               ده حوالي 1.3 ثانية، يعني آخر كلمة أو أكتر من كل جملة بتتقص، والجملة الطويلة بتبان
+               كأنها وقفت في النص. نفس الانتظار اللي في NativeArz، ومن نفس الملف المشترك. */
+            final android.media.AudioTrack drain = at;
+            PlaybackDrain.wait(off / 2, rate,
+                    new PlaybackDrain.Head() {
+                        public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                    },
+                    new PlaybackDrain.Waiter() {
+                        public void sleepMs(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        }
+                    },
+                    new PlaybackDrain.Alive() {
+                        public boolean alive() { return !stopWanted; }
+                    },
+                    800);
         } finally {
             try { at.stop(); } catch (Exception ignored) { }
             at.release();
