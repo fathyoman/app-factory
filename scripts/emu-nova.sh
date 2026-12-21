@@ -97,6 +97,22 @@ else
   echo "OCR models missing, self-test skipped" > shots/ocr.txt
 fi
 
+# 6a2) الموديل المحلي: التطبيق ينزّله بنفسه قبل ما نقفل النت — نفس المسار اللي فتحي بيستخدمه.
+M=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+adb shell am force-stop "$PKG" >> shots/adb.log 2>&1 || true
+sleep 2
+adb logcat -c >> shots/adb.log 2>&1 || true
+adb shell am start -W -n "$ACT" --ez downloadModel true >> shots/adb.log 2>&1 || true
+{
+  for i in $(seq 1 90); do
+    SZ=$(adb shell stat -c %s "/sdcard/Android/data/$PKG/files/models/$M" 2>/dev/null | tr -d '\r')
+    echo "$i ${SZ:-0}"
+    [ "$SZ" = "977184032" ] && break
+    sleep 10
+  done
+} > shots/brain-download.txt 2>&1
+adb shell "run-as $PKG ls -l files/models" >> shots/brain-download.txt 2>&1 || true
+
 # 6b) «نوفا يشوف»: القراءة على الموديل الجديد، في وضع الطيران. الجهاز هنا مفصول عن الشبكة فعلاً،
 #     فاللي بيتقرا بيتقرا على الجهاز. الزمن اللي بيتكتب هو زمن المعالج ده، مش تقدير.
 adb shell "svc wifi disable; svc data disable" >> shots/adb.log 2>&1 || true

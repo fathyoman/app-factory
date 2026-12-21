@@ -353,6 +353,17 @@ public class MainActivity extends Activity {
                         }
                     }}, 2500);
                 }
+                /* نسخة التطوير بس: التطبيق ينزّل الموديل بنفسه (زي ما فتحي بيعمل)، عشان نختبر
+                   مسار التنزيل الحقيقي بدل ما ندفع الملف من بره. */
+                if (isDebuggableBuild() && url != null && (url.contains("app.html") || url.contains("index.html"))
+                        && getIntent() != null && getIntent().getBooleanExtra("downloadModel", false)) {
+                    view.postDelayed(new Runnable() { public void run() {
+                        view.evaluateJavascript(
+                            "(function t(n){if(typeof brainDl==='function'){brainDl();}"
+                            + "else if(n<120){setTimeout(function(){t(n+1);},500);}"
+                            + "else{console.log('nova-dl: no brainDl');}})(0)", null);
+                    }}, 5000);
+                }
                 /* نسخة التطوير بس: عشر أسئلة عن نفسها للموديل المحلي، ردودها في لوج NOVA_SELF. */
                 if (isDebuggableBuild() && url != null && (url.contains("app.html") || url.contains("index.html"))
                         && getIntent() != null && getIntent().getBooleanExtra("selfQuestions", false)) {

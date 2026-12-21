@@ -1263,8 +1263,8 @@
       "id": "NovaRecall",
       "label": "NovaRecall",
       "java": "com.builder.htmlapp.localbrain.NovaRecall",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:542",
-      "line": 542,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
+      "line": 553,
       "methods": [
         "add",
         "addBatch",
@@ -1283,8 +1283,8 @@
       "id": "NovaVision",
       "label": "NovaVision",
       "java": "com.builder.htmlapp.ocr.NovaVision",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:545",
-      "line": 545,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:556",
+      "line": 556,
       "methods": [
         "statusJson",
         "readStart",
@@ -1296,8 +1296,8 @@
       "id": "NovaSelfLog",
       "label": "NovaSelfLog",
       "java": "com.builder.htmlapp.SelfLog",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:549",
-      "line": 549,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:560",
+      "line": 560,
       "methods": [
         "line"
       ]
@@ -1307,8 +1307,8 @@
       "id": "NovaBand",
       "label": "NovaBand",
       "java": "com.builder.htmlapp.band.NovaBandBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:550",
-      "line": 550,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:561",
+      "line": 561,
       "methods": [
         "state",
         "start",
@@ -1321,8 +1321,8 @@
       "id": "NovaContract",
       "label": "NovaContract",
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
-      "line": 553,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:564",
+      "line": 564,
       "methods": [
         "enabled",
         "accept",
@@ -1337,8 +1337,8 @@
       "id": "NovaBridge",
       "label": "NovaBridge",
       "java": "com.builder.htmlapp.access.AccessApi",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
-      "line": 573,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
+      "line": 584,
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -1375,8 +1375,8 @@
       "id": "NovaLifecycleNative",
       "label": "NovaLifecycleNative",
       "java": "LifecycleBridge",
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:574",
-      "line": 574,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:585",
+      "line": 585,
       "methods": []
     }
   ],
