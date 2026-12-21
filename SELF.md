@@ -25,10 +25,10 @@
 | skPage | ai-agent/index.html:426 |
 | memPage | ai-agent/index.html:437 |
 | camBox | ai-agent/index.html:445 |
-| brPage | ai-agent/index.html:9824 |
-| brAdvBox | ai-agent/index.html:9864 |
-| bkPage | ai-agent/index.html:10048 |
-| dgBox | ai-agent/index.html:10238 |
+| brPage | ai-agent/index.html:9830 |
+| brAdvBox | ai-agent/index.html:9870 |
+| bkPage | ai-agent/index.html:10054 |
+| dgBox | ai-agent/index.html:10244 |
 
 ## الأزرار (119)
 | id | label | handler | where |
@@ -123,35 +123,35 @@
 | liveMute |  |  | ai-agent/index.html:463 |
 | obRetry('+r.id+') | جرّب تاني | obRetry('+r.id+') | ai-agent/index.html:1168 |
 | obCancel('+r.id+') | ألغي | obCancel('+r.id+') | ai-agent/index.html:1168 |
-| rmCancel('+r.id+') | إلغاء | rmCancel('+r.id+') | ai-agent/index.html:6224 |
-| brPairOneTap() | إقران | brPairOneTap() | ai-agent/index.html:9859 |
-| brNotifPerm() | الإشعارات | brNotifPerm() | ai-agent/index.html:9859 |
-| brConnectAuto() | اتصل | brConnectAuto() | ai-agent/index.html:9859 |
-| brDev() | شاشة المطورين | brDev() | ai-agent/index.html:9859 |
-| brForget() | إلغاء الربط | brForget() | ai-agent/index.html:9859 |
-| brPairManual() | إقران يدوي | brPairManual() | ai-agent/index.html:9867 |
-| brConnectPort() | اتصل على البورت ده | brConnectPort() | ai-agent/index.html:9871 |
-| brGo(\'perms\') | الصلاحيات | brGo(\'perms\') | ai-agent/index.html:9875 |
-| brGo(\'labs\') | الأدوات | brGo(\'labs\') | ai-agent/index.html:9875 |
-| brCur=null;brPerms() | رجوع للقايمة | brCur=null;brPerms() | ai-agent/index.html:9943 |
-| brGrant() | ادّي كل الصلاحيات | brGrant() | ai-agent/index.html:9945 |
-| brRevoke(\''+brEsc(r.perm)+'\') | اشيل | brRevoke(\''+brEsc(r.perm)+'\') | ai-agent/index.html:9948 |
-| brApp(\''+brEsc(pkg)+'\') | اقرا الصلاحيات تاني | brApp(\''+brEsc(pkg)+'\') | ai-agent/index.html:9983 |
-| brGateRules() | قواعد البوابة | brGateRules() | ai-agent/index.html:9990 |
-| brLab(\''+brEsc(t.id)+'\') | '+brEsc(t.title)+''+brEsc(t.desc)+' | brLab(\''+brEsc(t.id)+'\') | ai-agent/index.html:9992 |
-| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10000 |
-| brRun(\''+brEsc(t.id)+'\') | نفّذ | brRun(\''+brEsc(t.id)+'\') | ai-agent/index.html:10003 |
-| brUndo(\''+brEsc(t.id)+'\') | رجّع | brUndo(\''+brEsc(t.id)+'\') | ai-agent/index.html:10003 |
-| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10012 |
-| brGateRevoke('+r.i+') | امسح | brGateRevoke('+r.i+') | ai-agent/index.html:10016 |
-| bkMore() | كمّل القراءة | bkMore() | ai-agent/index.html:10177 |
-| dgSend() | ابعت التقرير | dgSend() | ai-agent/index.html:10241 |
-| dgExport() | تصدير | dgExport() | ai-agent/index.html:10241 |
-| dgClear() | مسح | dgClear() | ai-agent/index.html:10242 |
-| dgClose() | قفل | dgClose() | ai-agent/index.html:10243 |
-| dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | ai-agent/index.html:11021 |
-| dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | ai-agent/index.html:11059 |
-| nvCloudMemoryButton |  | nvCloudMemoryToggle() | ai-agent/index.html:11640 |
+| rmCancel('+r.id+') | إلغاء | rmCancel('+r.id+') | ai-agent/index.html:6230 |
+| brPairOneTap() | إقران | brPairOneTap() | ai-agent/index.html:9865 |
+| brNotifPerm() | الإشعارات | brNotifPerm() | ai-agent/index.html:9865 |
+| brConnectAuto() | اتصل | brConnectAuto() | ai-agent/index.html:9865 |
+| brDev() | شاشة المطورين | brDev() | ai-agent/index.html:9865 |
+| brForget() | إلغاء الربط | brForget() | ai-agent/index.html:9865 |
+| brPairManual() | إقران يدوي | brPairManual() | ai-agent/index.html:9873 |
+| brConnectPort() | اتصل على البورت ده | brConnectPort() | ai-agent/index.html:9877 |
+| brGo(\'perms\') | الصلاحيات | brGo(\'perms\') | ai-agent/index.html:9881 |
+| brGo(\'labs\') | الأدوات | brGo(\'labs\') | ai-agent/index.html:9881 |
+| brCur=null;brPerms() | رجوع للقايمة | brCur=null;brPerms() | ai-agent/index.html:9949 |
+| brGrant() | ادّي كل الصلاحيات | brGrant() | ai-agent/index.html:9951 |
+| brRevoke(\''+brEsc(r.perm)+'\') | اشيل | brRevoke(\''+brEsc(r.perm)+'\') | ai-agent/index.html:9954 |
+| brApp(\''+brEsc(pkg)+'\') | اقرا الصلاحيات تاني | brApp(\''+brEsc(pkg)+'\') | ai-agent/index.html:9989 |
+| brGateRules() | قواعد البوابة | brGateRules() | ai-agent/index.html:9996 |
+| brLab(\''+brEsc(t.id)+'\') | '+brEsc(t.title)+''+brEsc(t.desc)+' | brLab(\''+brEsc(t.id)+'\') | ai-agent/index.html:9998 |
+| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10006 |
+| brRun(\''+brEsc(t.id)+'\') | نفّذ | brRun(\''+brEsc(t.id)+'\') | ai-agent/index.html:10009 |
+| brUndo(\''+brEsc(t.id)+'\') | رجّع | brUndo(\''+brEsc(t.id)+'\') | ai-agent/index.html:10009 |
+| brLabs() | رجوع للأدوات | brLabs() | ai-agent/index.html:10018 |
+| brGateRevoke('+r.i+') | امسح | brGateRevoke('+r.i+') | ai-agent/index.html:10022 |
+| bkMore() | كمّل القراءة | bkMore() | ai-agent/index.html:10183 |
+| dgSend() | ابعت التقرير | dgSend() | ai-agent/index.html:10247 |
+| dgExport() | تصدير | dgExport() | ai-agent/index.html:10247 |
+| dgClear() | مسح | dgClear() | ai-agent/index.html:10248 |
+| dgClose() | قفل | dgClose() | ai-agent/index.html:10249 |
+| dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | ai-agent/index.html:11027 |
+| dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | ai-agent/index.html:11065 |
+| nvCloudMemoryButton |  | nvCloudMemoryToggle() | ai-agent/index.html:11646 |
 
 ## الجسور (6)
 | id | java | where |

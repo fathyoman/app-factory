@@ -70,29 +70,29 @@
       "kind": "screen",
       "id": "brPage",
       "label": "brPage",
-      "where": "ai-agent/index.html:9824",
-      "line": 9824
+      "where": "ai-agent/index.html:9830",
+      "line": 9830
     },
     {
       "kind": "screen",
       "id": "brAdvBox",
       "label": "brAdvBox",
-      "where": "ai-agent/index.html:9864",
-      "line": 9864
+      "where": "ai-agent/index.html:9870",
+      "line": 9870
     },
     {
       "kind": "screen",
       "id": "bkPage",
       "label": "bkPage",
-      "where": "ai-agent/index.html:10048",
-      "line": 10048
+      "where": "ai-agent/index.html:10054",
+      "line": 10054
     },
     {
       "kind": "screen",
       "id": "dgBox",
       "label": "dgBox",
-      "where": "ai-agent/index.html:10238",
-      "line": 10238
+      "where": "ai-agent/index.html:10244",
+      "line": 10244
     }
   ],
   "buttons": [
@@ -821,232 +821,232 @@
       "id": "rmCancel('+r.id+')",
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
-      "where": "ai-agent/index.html:6224",
-      "line": 6224
+      "where": "ai-agent/index.html:6230",
+      "line": 6230
     },
     {
       "kind": "button",
       "id": "brPairOneTap()",
       "label": "إقران",
       "handler": "brPairOneTap()",
-      "where": "ai-agent/index.html:9859",
-      "line": 9859
+      "where": "ai-agent/index.html:9865",
+      "line": 9865
     },
     {
       "kind": "button",
       "id": "brNotifPerm()",
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
-      "where": "ai-agent/index.html:9859",
-      "line": 9859
+      "where": "ai-agent/index.html:9865",
+      "line": 9865
     },
     {
       "kind": "button",
       "id": "brConnectAuto()",
       "label": "اتصل",
       "handler": "brConnectAuto()",
-      "where": "ai-agent/index.html:9859",
-      "line": 9859
+      "where": "ai-agent/index.html:9865",
+      "line": 9865
     },
     {
       "kind": "button",
       "id": "brDev()",
       "label": "شاشة المطورين",
       "handler": "brDev()",
-      "where": "ai-agent/index.html:9859",
-      "line": 9859
+      "where": "ai-agent/index.html:9865",
+      "line": 9865
     },
     {
       "kind": "button",
       "id": "brForget()",
       "label": "إلغاء الربط",
       "handler": "brForget()",
-      "where": "ai-agent/index.html:9859",
-      "line": 9859
+      "where": "ai-agent/index.html:9865",
+      "line": 9865
     },
     {
       "kind": "button",
       "id": "brPairManual()",
       "label": "إقران يدوي",
       "handler": "brPairManual()",
-      "where": "ai-agent/index.html:9867",
-      "line": 9867
+      "where": "ai-agent/index.html:9873",
+      "line": 9873
     },
     {
       "kind": "button",
       "id": "brConnectPort()",
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
-      "where": "ai-agent/index.html:9871",
-      "line": 9871
+      "where": "ai-agent/index.html:9877",
+      "line": 9877
     },
     {
       "kind": "button",
       "id": "brGo(\\'perms\\')",
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
-      "where": "ai-agent/index.html:9875",
-      "line": 9875
+      "where": "ai-agent/index.html:9881",
+      "line": 9881
     },
     {
       "kind": "button",
       "id": "brGo(\\'labs\\')",
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
-      "where": "ai-agent/index.html:9875",
-      "line": 9875
+      "where": "ai-agent/index.html:9881",
+      "line": 9881
     },
     {
       "kind": "button",
       "id": "brCur=null;brPerms()",
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
-      "where": "ai-agent/index.html:9943",
-      "line": 9943
+      "where": "ai-agent/index.html:9949",
+      "line": 9949
     },
     {
       "kind": "button",
       "id": "brGrant()",
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
-      "where": "ai-agent/index.html:9945",
-      "line": 9945
+      "where": "ai-agent/index.html:9951",
+      "line": 9951
     },
     {
       "kind": "button",
       "id": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
-      "where": "ai-agent/index.html:9948",
-      "line": 9948
+      "where": "ai-agent/index.html:9954",
+      "line": 9954
     },
     {
       "kind": "button",
       "id": "brApp(\\''+brEsc(pkg)+'\\')",
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
-      "where": "ai-agent/index.html:9983",
-      "line": 9983
+      "where": "ai-agent/index.html:9989",
+      "line": 9989
     },
     {
       "kind": "button",
       "id": "brGateRules()",
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
-      "where": "ai-agent/index.html:9990",
-      "line": 9990
+      "where": "ai-agent/index.html:9996",
+      "line": 9996
     },
     {
       "kind": "button",
       "id": "brLab(\\''+brEsc(t.id)+'\\')",
       "label": "'+brEsc(t.title)+''+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
-      "where": "ai-agent/index.html:9992",
-      "line": 9992
+      "where": "ai-agent/index.html:9998",
+      "line": 9998
     },
     {
       "kind": "button",
       "id": "brLabs()",
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
-      "where": "ai-agent/index.html:10000",
-      "line": 10000
+      "where": "ai-agent/index.html:10006",
+      "line": 10006
     },
     {
       "kind": "button",
       "id": "brRun(\\''+brEsc(t.id)+'\\')",
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
-      "where": "ai-agent/index.html:10003",
-      "line": 10003
+      "where": "ai-agent/index.html:10009",
+      "line": 10009
     },
     {
       "kind": "button",
       "id": "brUndo(\\''+brEsc(t.id)+'\\')",
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
-      "where": "ai-agent/index.html:10003",
-      "line": 10003
+      "where": "ai-agent/index.html:10009",
+      "line": 10009
     },
     {
       "kind": "button",
       "id": "brLabs()",
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
-      "where": "ai-agent/index.html:10012",
-      "line": 10012
+      "where": "ai-agent/index.html:10018",
+      "line": 10018
     },
     {
       "kind": "button",
       "id": "brGateRevoke('+r.i+')",
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
-      "where": "ai-agent/index.html:10016",
-      "line": 10016
+      "where": "ai-agent/index.html:10022",
+      "line": 10022
     },
     {
       "kind": "button",
       "id": "bkMore()",
       "label": "كمّل القراءة",
       "handler": "bkMore()",
-      "where": "ai-agent/index.html:10177",
-      "line": 10177
+      "where": "ai-agent/index.html:10183",
+      "line": 10183
     },
     {
       "kind": "button",
       "id": "dgSend()",
       "label": "ابعت التقرير",
       "handler": "dgSend()",
-      "where": "ai-agent/index.html:10241",
-      "line": 10241
+      "where": "ai-agent/index.html:10247",
+      "line": 10247
     },
     {
       "kind": "button",
       "id": "dgExport()",
       "label": "تصدير",
       "handler": "dgExport()",
-      "where": "ai-agent/index.html:10241",
-      "line": 10241
+      "where": "ai-agent/index.html:10247",
+      "line": 10247
     },
     {
       "kind": "button",
       "id": "dgClear()",
       "label": "مسح",
       "handler": "dgClear()",
-      "where": "ai-agent/index.html:10242",
-      "line": 10242
+      "where": "ai-agent/index.html:10248",
+      "line": 10248
     },
     {
       "kind": "button",
       "id": "dgClose()",
       "label": "قفل",
       "handler": "dgClose()",
-      "where": "ai-agent/index.html:10243",
-      "line": 10243
+      "where": "ai-agent/index.html:10249",
+      "line": 10249
     },
     {
       "kind": "button",
       "id": "dgHeavy()",
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
-      "where": "ai-agent/index.html:11021",
-      "line": 11021
+      "where": "ai-agent/index.html:11027",
+      "line": 11027
     },
     {
       "kind": "button",
       "id": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
-      "where": "ai-agent/index.html:11059",
-      "line": 11059
+      "where": "ai-agent/index.html:11065",
+      "line": 11065
     },
     {
       "kind": "button",
       "id": "nvCloudMemoryButton",
       "label": "",
       "handler": "nvCloudMemoryToggle()",
-      "where": "ai-agent/index.html:11640",
-      "line": 11640
+      "where": "ai-agent/index.html:11646",
+      "line": 11646
     }
   ],
   "bridges": [
