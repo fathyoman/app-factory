@@ -40,6 +40,11 @@
       "buttons": [
         "فحص الأصوات",
         "انسخ التقرير"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -98,6 +103,11 @@
         "الصلاحيات",
         "نفّذ",
         "قفل"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -110,6 +120,11 @@
         "فعّل الأساسية",
         "اقفل الكل",
         "اعرض المهارات"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -120,6 +135,11 @@
       "line": 437,
       "buttons": [
         "أضف"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -144,6 +164,11 @@
         "إلغاء",
         "الإشعارات",
         "اتصل"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -151,10 +176,15 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 9921,
+      "line": 9991,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -162,7 +192,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 9961,
+      "line": 10031,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -173,6 +203,11 @@
         "قواعد البوابة",
         "رجوع للأدوات",
         "رجوع للأدوات"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -180,9 +215,14 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l",
-      "line": 10145,
+      "line": 10215,
       "buttons": [
         "كمّل القراءة"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -190,13 +230,18 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 10335,
+      "line": 10405,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
         "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
         "'+rep.label+'",
         "nvCloudMemoryButton"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     },
     {
@@ -244,6 +289,11 @@
         "back",
         "تصدير",
         "مسح"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
       ]
     }
   ],
@@ -254,7 +304,11 @@
       "label": "زرار openDrawer",
       "handler": "openDrawer()",
       "where": "openDrawer()",
-      "line": 404
+      "line": 404,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -262,7 +316,15 @@
       "label": "بدون نت — دوس للسجل",
       "handler": "dgOpen()",
       "where": "بدون نت — دوس للسجل",
-      "line": 404
+      "line": 404,
+      "keys": [
+        "زرار",
+        "زر",
+        "بدون نت",
+        "اوفلاين",
+        "انترنت",
+        "نت"
+      ]
     },
     {
       "kind": "button",
@@ -270,7 +332,11 @@
       "label": "زرار toggleVoice",
       "handler": "toggleVoice()",
       "where": "بدون نت",
-      "line": 404
+      "line": 404,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -278,7 +344,11 @@
       "label": "زرار toggleSettings",
       "handler": "toggleSettings()",
       "where": "بدون نت",
-      "line": 404
+      "line": 404,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -286,7 +356,11 @@
       "label": "back",
       "handler": "toggleSettings()",
       "where": "back",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -294,7 +368,15 @@
       "label": "الوضع بدون نت: مقفول",
       "handler": "offSet(!OFF.on)",
       "where": "الوضع بدون نت: مقفول",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر",
+        "بدون نت",
+        "اوفلاين",
+        "انترنت",
+        "نت"
+      ]
     },
     {
       "kind": "button",
@@ -302,7 +384,11 @@
       "label": "فلتر الهدير (تحت 20 هرتز): شغال",
       "handler": "rumbleSet(!rumbleOn())",
       "where": "فلتر الهدير (تحت 20 هرتز): شغال",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -310,7 +396,14 @@
       "label": "سرعة الصوت المصري: 0.9 (الطبيعي 1.0)",
       "handler": "arzSpeedTap()",
       "where": "سرعة الصوت المصري: 0.9 (الطبيعي 1.0)",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -318,7 +411,14 @@
       "label": "سجل التشخيص",
       "handler": "dgOpen()",
       "where": "سجل التشخيص",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر",
+        "تشخيص",
+        "لوج",
+        "سجل"
+      ]
     },
     {
       "kind": "button",
@@ -326,7 +426,11 @@
       "label": "عقد نتيجة الأدوات: مقفول",
       "handler": "ctrToggle()",
       "where": "عقد نتيجة الأدوات: مقفول",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -334,7 +438,11 @@
       "label": "تصدير سجل الأدوات",
       "handler": "ctrExport()",
       "where": "تصدير سجل الأدوات",
-      "line": 405
+      "line": 405,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -342,7 +450,11 @@
       "label": "اختبر اتصال السيرفر",
       "handler": "nvServerTest()",
       "where": "اختبر اتصال السيرفر",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -350,7 +462,11 @@
       "label": "جرّب رد",
       "handler": "nvServerTryReplyUI()",
       "where": "جرّب رد",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -358,7 +474,11 @@
       "label": "اختبار المفتاح",
       "handler": "testKey()",
       "where": "اختبار المفتاح",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -366,7 +486,14 @@
       "label": "الصوت الناعم شغال",
       "handler": "toggleNatural()",
       "where": "الصوت الناعم شغال",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -374,7 +501,11 @@
       "label": "المكالمة المباشرة مقفولة",
       "handler": "toggleGL()",
       "where": "المكالمة المباشرة مقفولة",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -382,7 +513,11 @@
       "label": "رجّع الافتراضي",
       "handler": "kemetoneToneReset()",
       "where": "رجّع الافتراضي",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -390,7 +525,14 @@
       "label": "سجّل إثبات الصوت",
       "handler": "kemetoneProve()",
       "where": "سجّل إثبات الصوت",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -398,7 +540,11 @@
       "label": "شوف التسجيلات",
       "handler": "kemetoneProofsList()",
       "where": "شوف التسجيلات",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -406,7 +552,11 @@
       "label": "امسح التسجيلات",
       "handler": "kemetoneProofsDelete()",
       "where": "امسح التسجيلات",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -414,7 +564,11 @@
       "label": "فحص الأصوات",
       "handler": "voiceCheck()",
       "where": "فحص الأصوات",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -422,7 +576,11 @@
       "label": "انسخ التقرير",
       "handler": "vsCopy()",
       "where": "انسخ التقرير",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -430,7 +588,14 @@
       "label": "الصوت الاحتياطي",
       "handler": "natFbTog()",
       "where": "الصوت الاحتياطي",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -438,7 +603,11 @@
       "label": "كلمة التنبيه: مقفولة",
       "handler": "wakeTog()",
       "where": "كلمة التنبيه: مقفولة",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -446,7 +615,11 @@
       "label": "نزّل المحدّد السمعي (68 ميجا)",
       "handler": "wakeDl()",
       "where": "نزّل المحدّد السمعي (68 ميجا)",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -454,7 +627,14 @@
       "label": "تنزيل الصوت (حوالي 30 ميجا)",
       "handler": "nbClick()",
       "where": "تنزيل الصوت (حوالي 30 ميجا)",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -462,7 +642,14 @@
       "label": "مسح الصوت",
       "handler": "nbDelete()",
       "where": "مسح الصوت",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -470,7 +657,14 @@
       "label": "اختبار الصوت",
       "handler": "testVoice()",
       "where": "اختبار الصوت",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "صوت",
+        "كلام",
+        "تتكلمي"
+      ]
     },
     {
       "kind": "button",
@@ -478,7 +672,16 @@
       "label": "تنزيل الموديل",
       "handler": "brainDl()",
       "where": "تنزيل الموديل",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "موديل",
+        "دماغ",
+        "عقل",
+        "تنزيل",
+        "تحميل"
+      ]
     },
     {
       "kind": "button",
@@ -486,7 +689,16 @@
       "label": "مسح الموديل",
       "handler": "brainDel()",
       "where": "مسح الموديل",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "موديل",
+        "دماغ",
+        "عقل",
+        "تنزيل",
+        "تحميل"
+      ]
     },
     {
       "kind": "button",
@@ -494,7 +706,11 @@
       "label": "جرّب دماغ نوفا",
       "handler": "brainProve()",
       "where": "جرّب دماغ نوفا",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -502,7 +718,14 @@
       "label": "سجل التشخيص",
       "handler": "dgOpen()",
       "where": "سجل التشخيص",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "تشخيص",
+        "لوج",
+        "سجل"
+      ]
     },
     {
       "kind": "button",
@@ -510,7 +733,15 @@
       "label": "الوضع بدون نت: مقفول",
       "handler": "offToggle()",
       "where": "الوضع بدون نت: مقفول",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر",
+        "بدون نت",
+        "اوفلاين",
+        "انترنت",
+        "نت"
+      ]
     },
     {
       "kind": "button",
@@ -518,7 +749,11 @@
       "label": "نفّذ",
       "handler": "agStart()",
       "where": "نفّذ",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -526,7 +761,11 @@
       "label": "وقف",
       "handler": "agStop()",
       "where": "وقف",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -534,7 +773,11 @@
       "label": "افتح تحكم نوفا (خدمة الوصول)",
       "handler": "try{Android.openControl()}catch(e){}",
       "where": "افتح تحكم نوفا (خدمة الوصول)",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -542,7 +785,11 @@
       "label": "حفظ نسخة",
       "handler": "backupData()",
       "where": "حفظ نسخة",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -550,7 +797,11 @@
       "label": "استرجاع نسخة",
       "handler": "document.getElementById('restoreFile').click()",
       "where": "استرجاع نسخة",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -558,7 +809,11 @@
       "label": "إضافة",
       "handler": "rmAdd()",
       "where": "إضافة",
-      "line": 411
+      "line": 411,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -566,7 +821,11 @@
       "label": "تشغيل الحارس",
       "handler": "toggleGuard()",
       "where": "تشغيل الحارس",
-      "line": 415
+      "line": 415,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -574,7 +833,11 @@
       "label": "السؤال بره الكتب: مسموح",
       "handler": "nvToggleOutside()",
       "where": "السؤال بره الكتب: مسموح",
-      "line": 415
+      "line": 415,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -582,7 +845,11 @@
       "label": "نوفا حية: مقفولة",
       "handler": "toggleAlive()",
       "where": "نوفا حية: مقفولة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -590,7 +857,11 @@
       "label": "تليجرام مع نوفا الحية",
       "handler": "toggleAliveTg()",
       "where": "تليجرام مع نوفا الحية",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -598,7 +869,11 @@
       "label": "تشغيل الأذكار",
       "handler": "toggleAdhkar()",
       "where": "تشغيل الأذكار",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -606,7 +881,11 @@
       "label": "تشغيل ملخص الصبح",
       "handler": "toggleMorning()",
       "where": "تشغيل ملخص الصبح",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -614,7 +893,11 @@
       "label": "تشغيل زرار التكلم السريع",
       "handler": "toggleQT()",
       "where": "تشغيل زرار التكلم السريع",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -622,7 +905,11 @@
       "label": "تشغيل تنبيه الصلاة",
       "handler": "togglePray()",
       "where": "تشغيل تنبيه الصلاة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -630,7 +917,11 @@
       "label": "تشغيل تنبيه البطارية",
       "handler": "toggleBat()",
       "where": "تشغيل تنبيه البطارية",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -638,7 +929,11 @@
       "label": "قفل نوفا: مقفول",
       "handler": "lockTog()",
       "where": "قفل نوفا: مقفول",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -646,7 +941,11 @@
       "label": "حفظ المهارة",
       "handler": "cskAdd()",
       "where": "حفظ المهارة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -654,7 +953,11 @@
       "label": "نموذج",
       "handler": "cskTemplate()",
       "where": "نموذج",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -662,7 +965,11 @@
       "label": "فتح ملف",
       "handler": "cskPick()",
       "where": "فتح ملف",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -670,7 +977,11 @@
       "label": "...",
       "handler": "proTog()",
       "where": "...",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -678,7 +989,11 @@
       "label": "وقف مؤقت ساعة / كمل",
       "handler": "proPause()",
       "where": "وقف مؤقت ساعة / كمل",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -686,7 +1001,11 @@
       "label": "جرّب دلوقتي",
       "handler": "proFire(true).then(function(r){document.getElementById('proNote').textContent=r=='none'?'مفيش مهام مفتوحة دلوقتي':'';})",
       "where": "جرّب دلوقتي",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -694,7 +1013,11 @@
       "label": "حدّث القايمة",
       "handler": "obRender()",
       "where": "حدّث القايمة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -702,7 +1025,11 @@
       "label": "افحص نفسك",
       "handler": "nvCheckUI()",
       "where": "افحص نفسك",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -710,7 +1037,11 @@
       "label": "اقترح إصلاحات",
       "handler": "nvPlanUI()",
       "where": "اقترح إصلاحات",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -718,7 +1049,11 @@
       "label": "جهز طلب التعديل",
       "handler": "nvSendReq()",
       "where": "جهز طلب التعديل",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -726,7 +1061,11 @@
       "label": "امسح السجل",
       "handler": "localStorage.removeItem('aiNvLog');nvCheckUI()",
       "where": "امسح السجل",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -734,7 +1073,11 @@
       "label": "وضع التجربة: ...",
       "handler": "dryTog()",
       "where": "وضع التجربة: ...",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -742,7 +1085,11 @@
       "label": "حفظ التوكن",
       "handler": "nvUpSaveTok()",
       "where": "حفظ التوكن",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -750,7 +1097,11 @@
       "label": "تشيك على آخر نسخة",
       "handler": "nvUpCheck()",
       "where": "تشيك على آخر نسخة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -758,7 +1109,11 @@
       "label": "حمّل وثبّت مباشرة",
       "handler": "nvUpInstall()",
       "where": "حمّل وثبّت مباشرة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -766,7 +1121,11 @@
       "label": "افتح التحميل",
       "handler": "nvUpOpen()",
       "where": "افتح التحميل",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -774,7 +1133,18 @@
       "label": "نزّل موديل التفريغ",
       "handler": "nvAsrDownload()",
       "where": "نزّل موديل التفريغ",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر",
+        "موديل",
+        "دماغ",
+        "عقل",
+        "تنزيل",
+        "تحميل",
+        "تفريغ",
+        "نص"
+      ]
     },
     {
       "kind": "button",
@@ -782,7 +1152,11 @@
       "label": "الكرة فوق الشات شغالة",
       "handler": "orbMiniTog()",
       "where": "الكرة فوق الشات شغالة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -790,7 +1164,11 @@
       "label": "نزّل الأفاتار",
       "handler": "avDownload()",
       "where": "نزّل الأفاتار",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -798,7 +1176,11 @@
       "label": "إعادة المحاولة",
       "handler": "",
       "where": "إعادة المحاولة",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -806,7 +1188,11 @@
       "label": "وضع خفيف: ...",
       "handler": "nvLightTog()",
       "where": "وضع خفيف: ...",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -814,7 +1200,11 @@
       "label": "حفظ",
       "handler": "saveSettingsUI()",
       "where": "حفظ",
-      "line": 416
+      "line": 416,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -822,7 +1212,11 @@
       "label": "back",
       "handler": "closeSkills()",
       "where": "back",
-      "line": 426
+      "line": 426,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -830,7 +1224,11 @@
       "label": "فعّل الأساسية",
       "handler": "skStarter()",
       "where": "فعّل الأساسية",
-      "line": 430
+      "line": 430,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -838,7 +1236,11 @@
       "label": "اقفل الكل",
       "handler": "skAllOff()",
       "where": "اقفل الكل",
-      "line": 430
+      "line": 430,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -846,7 +1248,11 @@
       "label": "اعرض المهارات",
       "handler": "skBrowse()",
       "where": "اعرض المهارات",
-      "line": 433
+      "line": 433,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -854,7 +1260,11 @@
       "label": "back",
       "handler": "closeMemory()",
       "where": "back",
-      "line": 437
+      "line": 437,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -862,7 +1272,11 @@
       "label": "أضف",
       "handler": "memAdd()",
       "where": "أضف",
-      "line": 440
+      "line": 440,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -870,7 +1284,11 @@
       "label": "صوّر",
       "handler": "snapCam()",
       "where": "صوّر",
-      "line": 445
+      "line": 445,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -878,7 +1296,11 @@
       "label": "إغلاق",
       "handler": "closeCam()",
       "where": "إغلاق",
-      "line": 445
+      "line": 445,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -886,7 +1308,11 @@
       "label": "mute",
       "handler": "",
       "where": "mute",
-      "line": 448
+      "line": 448,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -894,7 +1320,11 @@
       "label": "end",
       "handler": "",
       "where": "end",
-      "line": 448
+      "line": 448,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -902,7 +1332,11 @@
       "label": "زرار cycleMode",
       "handler": "cycleMode()",
       "where": "إغلاق",
-      "line": 449
+      "line": 449,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -910,7 +1344,15 @@
       "label": "الوضع بدون نت",
       "handler": "offSet(!OFF.on)",
       "where": "الوضع بدون نت",
-      "line": 451
+      "line": 451,
+      "keys": [
+        "زرار",
+        "زر",
+        "بدون نت",
+        "اوفلاين",
+        "انترنت",
+        "نت"
+      ]
     },
     {
       "kind": "button",
@@ -918,7 +1360,11 @@
       "label": "attachBtn",
       "handler": "document.getElementById('attachFile').click()",
       "where": "attachBtn",
-      "line": 453
+      "line": 453,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -926,7 +1372,11 @@
       "label": "camBtn",
       "handler": "openCamera()",
       "where": "camBtn",
-      "line": 455
+      "line": 455,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -934,7 +1384,11 @@
       "label": "studyBtn",
       "handler": "toggleStudy()",
       "where": "studyBtn",
-      "line": 456
+      "line": 456,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -942,7 +1396,11 @@
       "label": "micBtn",
       "handler": "toggleMic()",
       "where": "micBtn",
-      "line": 457
+      "line": 457,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -950,7 +1408,11 @@
       "label": "زرار send",
       "handler": "send('typed')",
       "where": "send('typed')",
-      "line": 458
+      "line": 458,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -958,7 +1420,11 @@
       "label": "settings",
       "handler": "",
       "where": "settings",
-      "line": 461
+      "line": 461,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -966,7 +1432,11 @@
       "label": "chat",
       "handler": "",
       "where": "chat",
-      "line": 461
+      "line": 461,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -974,7 +1444,11 @@
       "label": "end",
       "handler": "",
       "where": "end",
-      "line": 463
+      "line": 463,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -982,7 +1456,11 @@
       "label": "mute",
       "handler": "",
       "where": "mute",
-      "line": 463
+      "line": 463,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -990,7 +1468,11 @@
       "label": "جرّب تاني",
       "handler": "obRetry('+r.id+')",
       "where": "جرّب تاني",
-      "line": 1168
+      "line": 1168,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -998,7 +1480,11 @@
       "label": "ألغي",
       "handler": "obCancel('+r.id+')",
       "where": "ألغي",
-      "line": 1168
+      "line": 1168,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1006,7 +1492,11 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 3507
+      "line": 3577,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1014,7 +1504,11 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 6321
+      "line": 6391,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1022,7 +1516,11 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 9921
+      "line": 9991,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1030,7 +1528,11 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 9956
+      "line": 10026,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1038,7 +1540,11 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 9956
+      "line": 10026,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1046,7 +1552,11 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 9956
+      "line": 10026,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1054,7 +1564,11 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 9956
+      "line": 10026,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1062,7 +1576,11 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 9956
+      "line": 10026,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1070,7 +1588,11 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 9964
+      "line": 10034,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1078,7 +1600,11 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 9968
+      "line": 10038,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1086,7 +1612,11 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 9972
+      "line": 10042,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1094,7 +1624,11 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 9972
+      "line": 10042,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1102,7 +1636,11 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 10040
+      "line": 10110,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1110,7 +1648,11 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 10042
+      "line": 10112,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1118,7 +1660,11 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 10045
+      "line": 10115,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1126,7 +1672,11 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 10080
+      "line": 10150,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1134,7 +1684,11 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 10087
+      "line": 10157,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1142,7 +1696,11 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 10089
+      "line": 10159,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1150,7 +1708,11 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10097
+      "line": 10167,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1158,7 +1720,11 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 10100
+      "line": 10170,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1166,7 +1732,11 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 10100
+      "line": 10170,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1174,7 +1744,11 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 10109
+      "line": 10179,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1182,7 +1756,11 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 10113
+      "line": 10183,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1190,7 +1768,11 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 10145
+      "line": 10215,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1198,7 +1780,11 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 10274
+      "line": 10344,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1206,7 +1792,11 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 10338
+      "line": 10408,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1214,7 +1804,11 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 10338
+      "line": 10408,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1222,7 +1816,11 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 10339
+      "line": 10409,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1230,7 +1828,11 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 10340
+      "line": 10410,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1238,7 +1840,16 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 11118
+      "line": 11188,
+      "keys": [
+        "زرار",
+        "زر",
+        "موديل",
+        "دماغ",
+        "عقل",
+        "تنزيل",
+        "تحميل"
+      ]
     },
     {
       "kind": "button",
@@ -1246,7 +1857,11 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 11156
+      "line": 11226,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     },
     {
       "kind": "button",
@@ -1254,7 +1869,11 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 11737
+      "line": 11807,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
     }
   ],
   "bridges": [
@@ -1276,6 +1895,15 @@
         "factAdd",
         "factActive",
         "stats"
+      ],
+      "keys": [
+        "جسر",
+        "ذاكرة",
+        "بتخزني",
+        "بتفتكري",
+        "كلامي",
+        "افتكر",
+        "حفظ"
       ]
     },
     {
@@ -1289,6 +1917,15 @@
         "statusJson",
         "readStart",
         "readPoll"
+      ],
+      "keys": [
+        "جسر",
+        "صور",
+        "قراية",
+        "اقرا",
+        "شوف",
+        "كاميرا",
+        "ocr"
       ]
     },
     {
@@ -1300,6 +1937,12 @@
       "line": 560,
       "methods": [
         "line"
+      ],
+      "keys": [
+        "جسر",
+        "تشخيص",
+        "لوج",
+        "سجل"
       ]
     },
     {
@@ -1314,6 +1957,12 @@
         "start",
         "step",
         "end"
+      ],
+      "keys": [
+        "جسر",
+        "شريط",
+        "ستاتس",
+        "حالة"
       ]
     },
     {
@@ -1330,6 +1979,11 @@
         "pending",
         "export",
         "setEnabled"
+      ],
+      "keys": [
+        "جسر",
+        "عقد",
+        "اتفاق"
       ]
     },
     {
@@ -1368,6 +2022,9 @@
         "labsUndo",
         "gateRules",
         "gateRevoke"
+      ],
+      "keys": [
+        "جسر"
       ]
     },
     {
@@ -1377,7 +2034,10 @@
       "java": "LifecycleBridge",
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:585",
       "line": 585,
-      "methods": []
+      "methods": [],
+      "keys": [
+        "جسر"
+      ]
     }
   ],
   "permissions": [
@@ -1386,203 +2046,402 @@
       "id": "INTERNET",
       "label": "android.permission.INTERNET",
       "where": "app/src/main/AndroidManifest.xml:3",
-      "line": 3
+      "line": 3,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "نت",
+        "انترنت",
+        "شبكة"
+      ]
     },
     {
       "kind": "permission",
       "id": "REQUEST_INSTALL_PACKAGES",
       "label": "android.permission.REQUEST_INSTALL_PACKAGES",
       "where": "app/src/main/AndroidManifest.xml:4",
-      "line": 4
+      "line": 4,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "ACCESS_NETWORK_STATE",
       "label": "android.permission.ACCESS_NETWORK_STATE",
       "where": "app/src/main/AndroidManifest.xml:5",
-      "line": 5
+      "line": 5,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "POST_NOTIFICATIONS",
       "label": "android.permission.POST_NOTIFICATIONS",
       "where": "app/src/main/AndroidManifest.xml:6",
-      "line": 6
+      "line": 6,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "تنبيه",
+        "اشعار"
+      ]
     },
     {
       "kind": "permission",
       "id": "VIBRATE",
       "label": "android.permission.VIBRATE",
       "where": "app/src/main/AndroidManifest.xml:7",
-      "line": 7
+      "line": 7,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "SET_ALARM",
       "label": "com.android.alarm.permission.SET_ALARM",
       "where": "app/src/main/AndroidManifest.xml:8",
-      "line": 8
+      "line": 8,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "USE_BIOMETRIC",
       "label": "android.permission.USE_BIOMETRIC",
       "where": "app/src/main/AndroidManifest.xml:9",
-      "line": 9
+      "line": 9,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "SCHEDULE_EXACT_ALARM",
       "label": "android.permission.SCHEDULE_EXACT_ALARM",
       "where": "app/src/main/AndroidManifest.xml:10",
-      "line": 10
+      "line": 10,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "CAMERA",
       "label": "android.permission.CAMERA",
       "where": "app/src/main/AndroidManifest.xml:11",
-      "line": 11
+      "line": 11,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "كاميرا",
+        "كاميره",
+        "تصوير",
+        "صورة",
+        "صور"
+      ]
     },
     {
       "kind": "permission",
       "id": "RECORD_AUDIO",
       "label": "android.permission.RECORD_AUDIO",
       "where": "app/src/main/AndroidManifest.xml:12",
-      "line": 12
+      "line": 12,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "صوت",
+        "مايك",
+        "ميكروفون",
+        "تسجيل",
+        "كلام"
+      ]
     },
     {
       "kind": "permission",
       "id": "FOREGROUND_SERVICE_MEDIA_PROJECTION",
       "label": "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
       "where": "app/src/main/AndroidManifest.xml:13",
-      "line": 13
+      "line": 13,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "خدمة",
+        "شغالة"
+      ]
     },
     {
       "kind": "permission",
       "id": "FOREGROUND_SERVICE_MICROPHONE",
       "label": "android.permission.FOREGROUND_SERVICE_MICROPHONE",
       "where": "app/src/main/AndroidManifest.xml:14",
-      "line": 14
+      "line": 14,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "خدمة",
+        "شغالة"
+      ]
     },
     {
       "kind": "permission",
       "id": "RECEIVE_BOOT_COMPLETED",
       "label": "android.permission.RECEIVE_BOOT_COMPLETED",
       "where": "app/src/main/AndroidManifest.xml:15",
-      "line": 15
+      "line": 15,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "READ_MEDIA_AUDIO",
       "label": "android.permission.READ_MEDIA_AUDIO",
       "where": "app/src/main/AndroidManifest.xml:16",
-      "line": 16
+      "line": 16,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "ملفات",
+        "تخزين",
+        "حفظ"
+      ]
     },
     {
       "kind": "permission",
       "id": "ACCESS_FINE_LOCATION",
       "label": "android.permission.ACCESS_FINE_LOCATION",
       "where": "app/src/main/AndroidManifest.xml:17",
-      "line": 17
+      "line": 17,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "مكان",
+        "موقع",
+        "فين"
+      ]
     },
     {
       "kind": "permission",
       "id": "ACCESS_COARSE_LOCATION",
       "label": "android.permission.ACCESS_COARSE_LOCATION",
       "where": "app/src/main/AndroidManifest.xml:18",
-      "line": 18
+      "line": 18,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "مكان",
+        "موقع",
+        "فين"
+      ]
     },
     {
       "kind": "permission",
       "id": "WRITE_EXTERNAL_STORAGE",
       "label": "android.permission.WRITE_EXTERNAL_STORAGE",
       "where": "app/src/main/AndroidManifest.xml:19",
-      "line": 19
+      "line": 19,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "ملفات",
+        "تخزين",
+        "حفظ"
+      ]
     },
     {
       "kind": "permission",
       "id": "QUERY_ALL_PACKAGES",
       "label": "android.permission.QUERY_ALL_PACKAGES",
       "where": "app/src/main/AndroidManifest.xml:20",
-      "line": 20
+      "line": 20,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "WAKE_LOCK",
       "label": "android.permission.WAKE_LOCK",
       "where": "app/src/main/AndroidManifest.xml:21",
-      "line": 21
+      "line": 21,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     },
     {
       "kind": "permission",
       "id": "FOREGROUND_SERVICE",
       "label": "android.permission.FOREGROUND_SERVICE",
       "where": "app/src/main/AndroidManifest.xml:22",
-      "line": 22
+      "line": 22,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "خدمة",
+        "شغالة"
+      ]
     },
     {
       "kind": "permission",
       "id": "FOREGROUND_SERVICE_DATA_SYNC",
       "label": "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
       "where": "app/src/main/AndroidManifest.xml:23",
-      "line": 23
+      "line": 23,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "خدمة",
+        "شغالة"
+      ]
     },
     {
       "kind": "permission",
       "id": "FOREGROUND_SERVICE_SPECIAL_USE",
       "label": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
       "where": "app/src/main/AndroidManifest.xml:24",
-      "line": 24
+      "line": 24,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "خدمة",
+        "شغالة"
+      ]
     },
     {
       "kind": "permission",
       "id": "SYSTEM_ALERT_WINDOW",
       "label": "android.permission.SYSTEM_ALERT_WINDOW",
       "where": "app/src/main/AndroidManifest.xml:25",
-      "line": 25
+      "line": 25,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "فوق",
+        "شاشة"
+      ]
     },
     {
       "kind": "permission",
       "id": "READ_CONTACTS",
       "label": "android.permission.READ_CONTACTS",
       "where": "app/src/main/AndroidManifest.xml:26",
-      "line": 26
+      "line": 26,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "جهات",
+        "ارقام",
+        "ناس"
+      ]
     },
     {
       "kind": "permission",
       "id": "READ_CALENDAR",
       "label": "android.permission.READ_CALENDAR",
       "where": "app/src/main/AndroidManifest.xml:27",
-      "line": 27
+      "line": 27,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "معاد",
+        "مواعيد",
+        "كالندر"
+      ]
     },
     {
       "kind": "permission",
       "id": "READ_MEDIA_IMAGES",
       "label": "android.permission.READ_MEDIA_IMAGES",
       "where": "app/src/main/AndroidManifest.xml:28",
-      "line": 28
+      "line": 28,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "ملفات",
+        "تخزين",
+        "حفظ"
+      ]
     },
     {
       "kind": "permission",
       "id": "READ_MEDIA_VIDEO",
       "label": "android.permission.READ_MEDIA_VIDEO",
       "where": "app/src/main/AndroidManifest.xml:29",
-      "line": 29
+      "line": 29,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "ملفات",
+        "تخزين",
+        "حفظ"
+      ]
     },
     {
       "kind": "permission",
       "id": "MANAGE_EXTERNAL_STORAGE",
       "label": "android.permission.MANAGE_EXTERNAL_STORAGE",
       "where": "app/src/main/AndroidManifest.xml:30",
-      "line": 30
+      "line": 30,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح",
+        "ملفات",
+        "تخزين",
+        "حفظ"
+      ]
     },
     {
       "kind": "permission",
       "id": "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
       "label": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
       "where": "app/src/main/AndroidManifest.xml:31",
-      "line": 31
+      "line": 31,
+      "keys": [
+        "صلاحية",
+        "إذن",
+        "تصريح"
+      ]
     }
   ],
   "settings": [
@@ -1590,631 +2449,1194 @@
       "kind": "setting",
       "id": "aiAdhkar",
       "label": "aiAdhkar",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiAdhkarE",
       "label": "aiAdhkarE",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiAdhkarM",
       "label": "aiAdhkarM",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiAsrOffer",
       "label": "aiAsrOffer",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "تفريغ",
+        "نص"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiBargeIn",
       "label": "aiBargeIn",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiBat",
       "label": "aiBat",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiBrainProved",
       "label": "aiBrainProved",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiBrainTier",
       "label": "aiBrainTier",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiBuildSeen",
       "label": "aiBuildSeen",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiChangeReq",
       "label": "aiChangeReq",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiContract",
       "label": "aiContract",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiCustomSkills",
       "label": "aiCustomSkills",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiDebug",
       "label": "aiDebug",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiDeviceVoice",
       "label": "aiDeviceVoice",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiDiagLog",
       "label": "aiDiagLog",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiDraftAttach",
       "label": "aiDraftAttach",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiDry",
       "label": "aiDry",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiElKey",
       "label": "aiElKey",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiElVoice",
       "label": "aiElVoice",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGLive",
       "label": "aiGLive",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGModels2",
       "label": "aiGModels2",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGbad",
       "label": "aiGbad",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGeminiStyle",
       "label": "aiGeminiStyle",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGeminiVoice",
       "label": "aiGeminiVoice",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiGhTok",
       "label": "aiGhTok",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiHistory",
       "label": "aiHistory",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiKemetone",
       "label": "aiKemetone",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiKemetoneTone",
       "label": "aiKemetoneTone",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiKt",
       "label": "aiKt",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiKtSlow",
       "label": "aiKtSlow",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiKtSlowMs",
       "label": "aiKtSlowMs",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiLibSkills",
       "label": "aiLibSkills",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMemPause",
       "label": "aiMemPause",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "ذاكرة",
+        "كلامي"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMicQuiet",
       "label": "aiMicQuiet",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMode",
       "label": "aiMode",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiModelMode",
       "label": "aiModelMode",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMorning",
       "label": "aiMorning",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMorningDone",
       "label": "aiMorningDone",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiMorningT",
       "label": "aiMorningT",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNabra",
       "label": "aiNabra",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNabraSpeed",
       "label": "aiNabraSpeed",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNatFB",
       "label": "aiNatFB",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNatural",
       "label": "aiNatural",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNotes",
       "label": "aiNotes",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiNvLog",
       "label": "aiNvLog",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiOrtProxy",
       "label": "aiOrtProxy",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiOutside",
       "label": "aiOutside",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPacks",
       "label": "aiPacks",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPickSeed56",
       "label": "aiPickSeed56",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPiperEnable",
       "label": "aiPiperEnable",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPiperOff69",
       "label": "aiPiperOff69",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPray",
       "label": "aiPray",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiPro",
       "label": "aiPro",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiProvider",
       "label": "aiProvider",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiQT",
       "label": "aiQT",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiRumble",
       "label": "aiRumble",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSkSeed50",
       "label": "aiSkSeed50",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSkSeed51",
       "label": "aiSkSeed51",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSkSeed52",
       "label": "aiSkSeed52",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSkills",
       "label": "aiSkills",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSqliteMig",
       "label": "aiSqliteMig",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiSrvLast",
       "label": "aiSrvLast",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiTasbeeh",
       "label": "aiTasbeeh",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiToolBlocked",
       "label": "aiToolBlocked",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiTtsModel",
       "label": "aiTtsModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiVoice",
       "label": "aiVoice",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiVoiceDiag",
       "label": "aiVoiceDiag",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiVoicePick",
       "label": "aiVoicePick",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiVoiceSeedSulafat",
       "label": "aiVoiceSeedSulafat",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiVoiceSrc",
       "label": "aiVoiceSrc",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "aiWake",
       "label": "aiWake",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "arzSpeed",
       "label": "arzSpeed",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "customKey",
       "label": "customKey",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "customModel",
       "label": "customModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "customUrl",
       "label": "customUrl",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "geminiKey",
       "label": "geminiKey",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "geminiModel",
       "label": "geminiModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "ghPat",
       "label": "ghPat",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "groqKey",
       "label": "groqKey",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "groqModel",
       "label": "groqModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaCloudMemoryConsent",
       "label": "novaCloudMemoryConsent",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "ذاكرة",
+        "كلامي"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaDiag",
       "label": "novaDiag",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaDiagRuns",
       "label": "novaDiagRuns",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaGateLog",
       "label": "novaGateLog",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaGuide",
       "label": "novaGuide",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaOffline",
       "label": "novaOffline",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "بدون نت",
+        "اوفلاين"
+      ]
     },
     {
       "kind": "setting",
       "id": "novaPublicConsent",
       "label": "novaPublicConsent",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvAvLight",
       "label": "nvAvLight",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvAvModel",
       "label": "nvAvModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvAvOn",
       "label": "nvAvOn",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvDayEvents",
       "label": "nvDayEvents",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvLock",
       "label": "nvLock",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvNotifiedVc",
       "label": "nvNotifiedVc",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOrbMini",
       "label": "nvOrbMini",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaArt",
       "label": "nvOtaArt",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaBase",
       "label": "nvOtaBase",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaMin",
       "label": "nvOtaMin",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaTry",
       "label": "nvOtaTry",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaVer",
       "label": "nvOtaVer",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvOtaWhy",
       "label": "nvOtaWhy",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvSpeakUp",
       "label": "nvSpeakUp",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvTgHint",
       "label": "nvTgHint",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "nvTheme",
       "label": "nvTheme",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "orKey",
       "label": "orKey",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح"
+      ]
     },
     {
       "kind": "setting",
       "id": "orModel",
       "label": "orModel",
-      "where": "ai-agent/index.html"
+      "where": "ai-agent/index.html",
+      "keys": [
+        "إعداد",
+        "اعداد",
+        "مفتاح",
+        "موديل",
+        "دماغ",
+        "عقل"
+      ]
     }
   ],
   "models": [
@@ -2222,19 +3644,48 @@
       "kind": "model",
       "id": "ocr/rec.onnx",
       "label": "عارض قراءة السطور العربي (arabic-ocr-nano) — في نسخة التطوير بس",
-      "where": "app/src/main/assets/ocr/rec.onnx"
+      "where": "app/src/main/assets/ocr/rec.onnx",
+      "keys": [
+        "موديل",
+        "مودل",
+        "دماغ",
+        "عقل",
+        "قراية",
+        "صور",
+        "اقرا",
+        "ocr"
+      ]
     },
     {
       "kind": "model",
       "id": "ocr/vocab.json",
       "label": "مفردات عارض القراءة",
-      "where": "app/src/main/assets/ocr/vocab.json"
+      "where": "app/src/main/assets/ocr/vocab.json",
+      "keys": [
+        "موديل",
+        "مودل",
+        "دماغ",
+        "عقل",
+        "قراية",
+        "صور",
+        "اقرا",
+        "ocr"
+      ]
     },
     {
       "kind": "model",
       "id": "arz-esp.zip",
       "label": "صوت مصري (espeak-ng arz)",
-      "where": "app/src/main/assets/arz-esp.zip"
+      "where": "app/src/main/assets/arz-esp.zip",
+      "keys": [
+        "موديل",
+        "مودل",
+        "دماغ",
+        "عقل",
+        "صوت",
+        "مصري",
+        "كلام"
+      ]
     }
   ],
   "boundaries": [
@@ -2242,19 +3693,52 @@
       "id": "no-reader-in-release",
       "short": "قراية الصور في نسخة الإصدار",
       "label": "قراءة الصور مش في نسخة الإصدار (الموديل بيتحمّل في build-debug بس)",
-      "because": "build-native.yml مابينزّلش ocr/rec.onnx، وOcrWiringTest بيتأكد من غيابه في الإصدار"
+      "because": "build-native.yml مابينزّلش ocr/rec.onnx، وOcrWiringTest بيتأكد من غيابه في الإصدار",
+      "keys": [
+        "حد",
+        "حدود",
+        "ناقص",
+        "مش عندي",
+        "قراية",
+        "اقرا",
+        "قري",
+        "قراءة الصور",
+        "صور",
+        "ocr"
+      ]
     },
     {
       "id": "no-transcription-model",
       "short": "تفريغ صوتي محلي",
       "label": "مفيش موديل تفريغ صوتي محلي (التفريغ محتاج تنزيل ٦٩ ميجا)",
-      "because": "الصفحة بتقول «نزّل موديل التفريغ (69 ميجا)» — يعني مش موجود افتراضيًا"
+      "because": "الصفحة بتقول «نزّل موديل التفريغ (69 ميجا)» — يعني مش موجود افتراضيًا",
+      "keys": [
+        "حد",
+        "حدود",
+        "ناقص",
+        "مش عندي",
+        "تفريغ",
+        "نص صوتي",
+        "تحويل الصوت",
+        "transcribe"
+      ]
     },
     {
       "id": "no-calls",
       "short": "اتصال أو رسايل",
       "label": "مفيش اتصال تليفوني أو رسايل SMS بترسلها بنفسها",
-      "because": "مفيش جسر اتصال/رسايل مسجّل في MainActivity"
+      "because": "مفيش جسر اتصال/رسايل مسجّل في MainActivity",
+      "keys": [
+        "حد",
+        "حدود",
+        "ناقص",
+        "مش عندي",
+        "اتصال",
+        "مكالمة",
+        "مكالمه",
+        "رسايل",
+        "sms"
+      ]
     }
   ]
 }

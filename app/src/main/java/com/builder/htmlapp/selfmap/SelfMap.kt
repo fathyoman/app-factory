@@ -46,29 +46,79 @@ class SelfMap private constructor(private val json: JSONObject) {
         ).joinToString("\n")
     }
 
-    /** One entry, by a word from its name or its description. Empty when nothing matches. */
+    /**
+     * One entry, by a word from its name, its description, or a hand-written Egyptian synonym
+     * (the map carries them in `keys`). Falls back to the three nearest entries when nothing matches
+     * exactly, so a question in plain Egyptian is not answered with "not in the map" about something
+     * she has. Empty only when nothing overlaps at all.
+     */
     fun lookup(q: String): List<String> {
-        val s = q.trim().lowercase()
+        val s = norm(q)
         if (s.isEmpty()) return emptyList()
         val kinds = listOf(
             "شاشة" to "screens", "زرار" to "buttons", "جسر" to "bridges", "صلاحية" to "permissions",
             "إعداد" to "settings", "موديل" to "models", "حد" to "boundaries"
         )
-        val out = ArrayList<String>()
+        val stop = setOf("عندك", "فين", "ايه", "مين", "اللي", "هو", "هي", "في", "من", "علي", "عن", "و", "ده", "دي", "مش", "غير", "ازاي")
+        val words = s.split(' ').filter { it.length >= 2 && it !in stop }.distinct()
+        if (words.isEmpty()) return emptyList()
+        val scores = ArrayList<Int>()
+        val lines = ArrayList<String>()
+        val kindKeys = ArrayList<String>()
         for ((label, key) in kinds) {
             for (it in array(key)) {
-                val hay = (it.optString("id") + " " + it.optString("label") + " " + it.optString("handler") +
-                    " " + it.optString("java") + " " + it.optString("because")).lowercase()
-                if (hay.contains(s)) {
-                    val because = it.optString("because")
-                    out.add(label + ": " + (it.optString("label").ifEmpty { it.optString("id") }) +
-                        " — " + it.optString("where") + (if (because.isNotEmpty()) " — $because" else ""))
+                val keys = (0 until (it.optJSONArray("keys")?.length() ?: 0))
+                    .joinToString(" ") { i -> it.optJSONArray("keys")!!.optString(i) }
+                val hay = norm(
+                    it.optString("id") + " " + it.optString("label") + " " + it.optString("handler") +
+                        " " + it.optString("java") + " " + it.optString("because") + " " + keys
+                )
+                val hayWords = hay.split(' ').toSet()
+                var score = 0
+                for (w in words) {
+                    if (hayWords.contains(w)) { score += 2; continue }
+                    if (w.length >= 4) {
+                        for (h in hayWords) {
+                            if (h.length >= 4 && (h.contains(w) || w.contains(h))) { score += 1; break }
+                        }
+                    }
                 }
-                if (out.size >= 8) return out
+                if (score > 0) {
+                    val because = it.optString("because")
+                    scores.add(score)
+                    kindKeys.add(key)
+                    lines.add(
+                        label + ": " + it.optString("label").ifEmpty { it.optString("id") } +
+                            " — " + it.optString("where") + (if (because.isNotEmpty()) " — $because" else "")
+                    )
+                }
             }
+        }
+        if (scores.isEmpty()) return emptyList()
+        val best = scores.maxOrNull() ?: 0
+        /* الحدود الأول: سؤال عن حاجة مش عندها جوابه الحد بنصه، مش أقرب زرار. */
+        val order = (0 until scores.size).sortedWith(
+            compareByDescending<Int> { if (kindKeys[it] == "boundaries") 1 else 0 }.thenByDescending { scores[it] }
+        )
+        val out = ArrayList<String>()
+        for (i in order) {
+            if (best >= 2 && scores[i] < best) continue
+            val line = lines[i]
+            if (out.contains(line)) continue
+            out.add(line)
+            if (out.size >= 3) break
         }
         return out
     }
+
+    /** The same normalisation the page uses: no diacritics, one shape for alef/ya/ta, punctuation out. */
+    private fun norm(t: String): String = t.lowercase()
+        .replace(Regex("[\\u064B-\\u0652\\u0670\\u0640]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+        .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+        .replace(Regex("[\\u060C\\u061B\\u061F\\u066A-\\u066D\\u06D4]"), " ")
+        .replace(Regex("[^0-9a-z\\u0600-\\u06FF]+"), " ")
+        .trim()
 
     companion object {
         const val ASSET = "www/selfmap.json"

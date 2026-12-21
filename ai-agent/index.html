@@ -2853,31 +2853,101 @@ function selfKernel(){
     'واجبك: '+(id.duty||[]).join(' · '),
     'مش عندك: '+bounds,
     'عندك '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية.',
-    'أداة selfmap ترجّع تفاصيل أي شاشة أو زرار أو جسر أو إعداد. لو «مش في الخريطة» قول مش عندي.'
+    'أداة selfmap بتدوّر بالاسم أو بالمرادف وترجّع أقرب ٣. لو «مش في الخريطة» قول مش عندي.'
   ].join('\n');
 }
-/* أداة التفتيش: بتدوّر في الخريطة بجزء من الاسم أو الوصف، وبترجّع المكان والحالة. لو مفيش،
-   بتقول «مش في الخريطة» — واللي مش في الخريطة مش عندها. */
+/* أداة التفتيش: بتدوّر بالاسم وبالمرادف المصري اللي في الخريطة (keys)، وبترجّع المكان والحالة.
+   لو مفيش مطابق واحد بس فيه كلام مشترك، بترجّع أقرب ٣ وتقول إنها أقرب حاجة — لأن «مش موجودة»
+   على حاجة موجودة أسوأ من إجابة قريبة المستخدم يصلّحها. ولو مفيش أي كلام مشترك: «مش في الخريطة».
+   الدوال مساعدة جوه الدالة نفسها: مفيش أسماء جديدة بتتسرّب للصفحة كلها. */
 function selfLookup(q){
   if(!selfMapReady()){return 'الخريطة مش متاحة في النسخة دي، فمش هخمّن.';}
-  var m=SELFMAP,s=String(q||'').trim().toLowerCase();
-  if(!s){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
-  var pools=[
-    ['شاشة','screens'],['زرار','buttons'],['جسر','bridges'],['صلاحية','permissions'],
-    ['إعداد','settings'],['موديل','models'],['حد','boundaries']
-  ];
-  var hits=[];
-  for(var i=0;i<pools.length;i++){
-    var kind=pools[i][0],list=m[pools[i][1]]||[];
-    for(var k=0;k<list.length;k++){
-      var it=list[k],hay=((it.id||'')+' '+(it.label||'')+' '+(it.handler||'')+' '+(it.java||'')+' '+(it.because||'')).toLowerCase();
-      if(hay.indexOf(s)>=0){hits.push(kind+': '+(it.label||it.id)+' — '+(it.where||'')+(it.because?(' — '+it.because):''));}
-      if(hits.length>=8){break;}
-    }
-    if(hits.length>=8){break;}
+  var m=SELFMAP,raw=String(q||'').trim();
+  if(!raw){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
+  var STOP={'عندك':1,'عندها':1,'فين':1,'ايه':1,'إيه':1,'مين':1,'اللي':1,'هو':1,'هي':1,'في':1,'من':1,'على':1,'عن':1,'و':1,'يا':1,'ده':1,'دي':1,'كده':1,'دلوقتي':1,'مش':1,'غير':1,'ليه':1,'ازاي':1,'إزاي':1,'بتاع':1,'بتاعة':1,'ولا':1,'لو':1,'قد':1,'ايه؟':1};
+  var KINDS=[['screens','شاشة'],['buttons','زرار'],['bridges','جسر'],['permissions','صلاحية'],['settings','إعداد'],['models','موديل'],['boundaries','حد']];
+  function norm(t){
+    return String(t==null?'':t).toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+      .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+      /* علامات الترقيم العربي (؟ ، ؛ ٪ …) جوه نطاق الحروف العربي، فلازم تتشال بالنص قبل القاعدة العامة —
+         وإلا «نت؟» بتفضل كلمة واحدة ومش بتطابق «نت». */
+      .replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4\u06D6-\u06ED]+/g,' ')
+      .replace(/[^0-9a-z\u0600-\u06FF]+/g,' ')
+      .replace(/^\s+|\s+$/g,'');
   }
-  if(!hits.length){return 'مش في الخريطة: «'+q+'» مش موجودة عندي.';}
-  return hits.join('\n');
+  /* كلمات الوقف بتتطبّع بنفس التطبيع، وإلا «على» في القايمة مش هتمسك «علي» بعد ما الياء تتوحّد. */
+  var STOPN={};
+  for(var sk in STOP){STOPN[norm(sk)]=1;}
+  function words(t){
+    var a=norm(t).split(' '),out=[],seen={};
+    var add=function(w){if(w&&!STOPN[w]&&!seen[w]){seen[w]=1;out.push(w);}};
+    for(var i=0;i<a.length;i++){
+      var w=a[i];
+      add(w);
+      /* «الكاميرا» و«كاميرا» نفس الحاجة في المصري، زي «الذاكرة» و«ذاكرة». */
+      if(w.length>4&&w.indexOf('ال')===0){add(w.slice(2));}
+    }
+    return out;
+  }
+  function lineOf(kind,it){
+    return kind+': '+(it.label||it.id)+' — '+(it.where||'')+(it.because?(' — '+it.because):'');
+  }
+  function itemWords(it){
+    var parts=[it.id,it.label,it.handler,it.java,it.because,(it.keys||[]).join(' ')],out=[],seen={};
+    for(var i=0;i<parts.length;i++){
+      var w=words(parts[i]);
+      for(var k=0;k<w.length;k++){if(!seen[w[k]]){seen[w[k]]=1;out.push(w[k]);}}
+    }
+    return out;
+  }
+  var id=m.identity||{},n=' '+norm(raw)+' ';
+  var said=function(re){return re.test(n);};
+  /* ١) «إيه الجديد في النسخة دي؟» — بنود النسخة الحقيقية، مش تخمين ولا «مافيش جديد». */
+  if(said(/الجديد|جديد|اتضاف|اتغير|اخر تحديث|التحديث|اصدار/)&&typeof notesBlock==='function'){return notesBlock();}
+  /* ٢) مين هي، عملها مين، واجبها، وقدراتها — من الهوية، مش من البحث. */
+  if(said(/عملك|عملها|اتعملت|لمين/)){return (id.name||'نوفا')+': '+(id.madeFor||'اتعملت لفتحي.');}
+  if(said(/انتي مين|انت مين|مين انتي|مين انت/)){return (id.name||'نوفا')+': '+(id.who||'');}
+  if(said(/واجب|شغلك|مهمتك/)){return 'واجبك: '+((id.duty||[]).join(' · '));}
+  if(said(/بتعرفي تعمل|بتعملي ايه|تعملي ايه|قدراتك|بتقدري تعمل/)){
+    var c=m.counts||{},bs=(m.boundaries||[]).map(function(b){return (b.short||b.id);}).join(' · ');
+    return 'اللي عندي: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية، '+c.models+' موديل.\nاللي مش عندي: '+bs+'\nأي حاجة تانية: اسألني باسمها أو بمرادفها وأنا أدوّر في الخريطة.';
+  }
+  if(said(/مش بتعرف|مش عارف|بعرفش|مش عندي|مش موجود|مفيش عندي|ناقص/)){
+    var bd=(m.boundaries||[]).map(function(b){return '• '+(b.short||b.id)+': '+(b.label||'')+(b.because?(' — السبب: '+b.because):'');});
+    return 'اللي مش عندي:\n'+bd.join('\n');
+  }
+  /* ٣) البحث بالاسم والمرادف. الحدود الأول: سؤال «بتعرفي تقري صور؟» جوابه الحد بنصه. */
+  var qs=words(raw),scored=[];
+  for(var i=0;i<KINDS.length;i++){
+    var kind=KINDS[i][1],list=m[KINDS[i][0]]||[];
+    for(var k=0;k<list.length;k++){
+      var it=list[k],iw=itemWords(it),score=0;
+      for(var w=0;w<qs.length;w++){
+        for(var x=0;x<iw.length;x++){
+          if(iw[x]===qs[w]){score+=2;break;}
+          /* الكلمتين لازم يكونوا ٤ حروف على الأقل: «زر» جوه «زرافة» مش تطابق، و«نت» بتتطابق بالكلمة بس. */
+          if(qs[w].length>=4&&iw[x].length>=4&&(iw[x].indexOf(qs[w])>=0||qs[w].indexOf(iw[x])>=0)){score+=1;break;}
+        }
+      }
+      if(score>0){scored.push({s:score,k:KINDS[i][0],line:lineOf(kind,it)});}
+    }
+  }
+  if(!scored.length){return 'مش في الخريطة: «'+raw+'» مش موجودة عندي.';}
+  scored.sort(function(a,b){
+    if(a.k!==b.k){if(a.k==='boundaries'){return -1;}if(b.k==='boundaries'){return 1;}}
+    return b.s-a.s;
+  });
+  var best=scored[0].s,out=[],seenLine={};
+  for(var j=0;j<scored.length;j++){
+    if(best>=2&&scored[j].s<best){continue;}
+    if(best<2&&j>=3){break;}
+    if(seenLine[scored[j].line]){continue;}
+    seenLine[scored[j].line]=1;out.push(scored[j].line);
+    if(out.length>=3){break;}
+  }
+  if(best>=2){return out.join('\n');}
+  return 'مفيش مطابق بالظبط. أقرب حاجة عندي:\n'+out.join('\n');
 }
 window.selfLookup=selfLookup;window.selfKernel=selfKernel;
 /* عشر أسئلة عن نفسها، بتتسأل للموديل المحلي في وضع الطيران. كل رد بيتكتب سطر في اللوج (NovaSelfLog)

@@ -168,6 +168,77 @@ const boundaries = [
   },
 ];
 
+// ---- المرادفات المصرية: مكتوبة بإيد، مش مولّدة ----
+// السبب: فتحي بيسأل «عندك كاميرا؟» مش «CAMERA»، و«فين بتخزني كلامي؟» مش «NovaRecall». الأداة كانت
+// بتدوّر على الاسم الحرفي بس، فكانت بترجّع «مش في الخريطة» على حاجات موجودة. الكلمات دي بتتحط جوه
+// الخريطة نفسها (keys)، فبتوصل لأي حد بيقرا الملف: الصفحة وأي كود تاني.
+const KIND_KEYS = {
+  screens: ['شاشة', 'صفحة', 'واجهة'],
+  buttons: ['زرار', 'زر'],
+  bridges: ['جسر'],
+  permissions: ['صلاحية', 'إذن', 'تصريح'],
+  settings: ['إعداد', 'اعداد', 'مفتاح'],
+  models: ['موديل', 'مودل', 'دماغ', 'عقل'],
+  boundaries: ['حد', 'حدود', 'ناقص', 'مش عندي'],
+};
+
+const EGY_KEYS = [
+  { kind: 'permissions', id: /CAMERA/, keys: ['كاميرا', 'كاميره', 'تصوير', 'صورة', 'صور'] },
+  { kind: 'permissions', id: /RECORD_AUDIO/, keys: ['صوت', 'مايك', 'ميكروفون', 'تسجيل', 'كلام'] },
+  { kind: 'permissions', id: /^INTERNET$/, keys: ['نت', 'انترنت', 'شبكة'] },
+  { kind: 'permissions', id: /BLUETOOTH|NFC/, keys: ['بلوتوث', 'قريب'] },
+  { kind: 'permissions', id: /LOCATION|ACCESS_FINE|ACCESS_COARSE/, keys: ['مكان', 'موقع', 'فين'] },
+  { kind: 'permissions', id: /CONTACTS/, keys: ['جهات', 'ارقام', 'ناس'] },
+  { kind: 'permissions', id: /CALENDAR/, keys: ['معاد', 'مواعيد', 'كالندر'] },
+  { kind: 'permissions', id: /SMS|PHONE_STATE|CALL/, keys: ['اتصال', 'مكالمه', 'رسايل'] },
+  { kind: 'permissions', id: /NOTIFICATION/, keys: ['تنبيه', 'اشعار'] },
+  { kind: 'permissions', id: /SYSTEM_ALERT_WINDOW|OVERLAY/, keys: ['فوق', 'شاشة'] },
+  { kind: 'permissions', id: /(READ|WRITE)_(EXTERNAL|MEDIA)|MANAGE_EXTERNAL/, keys: ['ملفات', 'تخزين', 'حفظ'] },
+  { kind: 'permissions', id: /FOREGROUND_SERVICE/, keys: ['خدمة', 'شغالة'] },
+  { kind: 'permissions', id: /POST_NOTIFICATIONS/, keys: ['تنبيه', 'اشعار'] },
+  { kind: 'bridges', id: /NovaRecall/, keys: ['ذاكرة', 'بتخزني', 'بتفتكري', 'كلامي', 'افتكر', 'حفظ'] },
+  { kind: 'bridges', id: /NovaVision/, keys: ['صور', 'قراية', 'اقرا', 'شوف', 'كاميرا', 'ocr'] },
+  { kind: 'bridges', id: /NovaVoice/, keys: ['صوت', 'كلام', 'تتكلمي', 'سمع'] },
+  { kind: 'bridges', id: /NovaBand/, keys: ['شريط', 'ستاتس', 'حالة'] },
+  { kind: 'bridges', id: /NovaSelfLog/, keys: ['تشخيص', 'لوج', 'سجل'] },
+  { kind: 'bridges', id: /NovaContract/, keys: ['عقد', 'اتفاق'] },
+  { kind: 'models', id: /rec\.onnx|vocab\.json/, keys: ['قراية', 'صور', 'اقرا', 'ocr'] },
+  { kind: 'models', id: /arz-esp/, keys: ['صوت', 'مصري', 'كلام'] },
+  { kind: 'buttons', label: /بدون نت|offline/i, keys: ['بدون نت', 'اوفلاين', 'انترنت', 'نت'] },
+  { kind: 'buttons', label: /موديل/, keys: ['موديل', 'دماغ', 'عقل', 'تنزيل', 'تحميل'] },
+  { kind: 'buttons', label: /كاميرا|صورة|attachment|مرفق/i, keys: ['كاميرا', 'صورة', 'تصوير', 'مرفق'] },
+  { kind: 'buttons', label: /ذاكرة/, keys: ['ذاكرة', 'كلامي', 'بتخزني'] },
+  { kind: 'buttons', label: /تشخيص/, keys: ['تشخيص', 'لوج', 'سجل'] },
+  { kind: 'buttons', label: /صوت|كلام|فويس/i, keys: ['صوت', 'كلام', 'تتكلمي'] },
+  { kind: 'buttons', label: /تفريغ/, keys: ['تفريغ', 'نص'] },
+  { kind: 'screens', label: /ذاكرة/, keys: ['ذاكرة', 'كلامي'] },
+  { kind: 'settings', id: /brain|model/i, keys: ['موديل', 'دماغ', 'عقل'] },
+  { kind: 'settings', id: /mem|recall/i, keys: ['ذاكرة', 'كلامي'] },
+  { kind: 'settings', id: /offline/i, keys: ['بدون نت', 'اوفلاين'] },
+  { kind: 'settings', id: /asr/i, keys: ['تفريغ', 'نص'] },
+];
+
+// حدود مكتوبة بإيد: السؤال «بتعرفي تقري صور؟» لازم يرجّع الحد بنصه، مش «مش في الخريطة».
+const BOUNDARY_KEYS = {
+  'no-reader-in-release': ['قراية', 'اقرا', 'قري', 'قراءة الصور', 'صور', 'ocr'],
+  'no-transcription-model': ['تفريغ', 'نص صوتي', 'تحويل الصوت', 'transcribe'],
+  'no-calls': ['اتصال', 'مكالمة', 'مكالمه', 'رسايل', 'sms'],
+};
+
+function keysFor(kind, item) {
+  const out = new Set(KIND_KEYS[kind] || []);
+  for (const r of EGY_KEYS) {
+    if (r.kind && r.kind !== kind) continue;
+    if (r.id && !r.id.test(item.id || '')) continue;
+    if (r.label && !r.label.test(item.label || '')) continue;
+    for (const k of r.keys) out.add(k);
+  }
+  for (const k of BOUNDARY_KEYS[item.id] || []) out.add(k);
+  return [...out];
+}
+
+const withKeys = (kind, items) => items.map((i) => ({ ...i, keys: keysFor(kind, i) }));
+
 const withLine = (items) => items.map((i) => ({ ...i, where: i.where.replace('{line}', String(i.line ?? '')) }));
 
 const map = {
@@ -202,13 +273,13 @@ const map = {
     models: models.length,
     boundaries: boundaries.length,
   },
-  screens: screensWithButtons,
-  buttons: withLine(buttons),
-  bridges: withLine(bridges).map((b) => ({ ...b, methods: bridgeMethods[b.id]?.methods || [] })),
-  permissions: withLine(permissions),
-  settings,
-  models,
-  boundaries,
+  screens: withKeys('screens', screensWithButtons),
+  buttons: withKeys('buttons', withLine(buttons)),
+  bridges: withKeys('bridges', withLine(bridges).map((b) => ({ ...b, methods: bridgeMethods[b.id]?.methods || [] }))),
+  permissions: withKeys('permissions', withLine(permissions)),
+  settings: withKeys('settings', settings),
+  models: withKeys('models', models),
+  boundaries: withKeys('boundaries', boundaries),
 };
 
 function toMarkdown(m) {
