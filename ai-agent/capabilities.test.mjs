@@ -69,7 +69,10 @@ const conditional = globalThis.CAP_GROUPS.filter(g => String(g.n || '').trim());
 if (conditional.length < 5) { bad('expected the blocked capabilities to carry a condition'); } else { ok(conditional.length + ' groups carry their real condition'); }
 
 /* ---------- 4) the prompt really carries identity, map and rules ---------- */
-if (PAGE.indexOf("'+capIdentity()+' '+capBlock()+' '+capRules()+'") < 0) { bad('the system prompt does not compose the map'); } else { ok('the system prompt composes identity, map and rules'); }
+/* البرومبت بياخد الخريطة على قد الأدوات اللي الموديل شايفها في الطلب ده (توجيه الأدوات)، مش الـ٨١. */
+if (PAGE.indexOf("'+capIdentity()+' '+capBlock(_nvRt.names)+' '+capRules()+'") < 0) { bad('the system prompt does not compose the map'); } else { ok('the system prompt composes identity, map and rules'); }
+if (PAGE.indexOf('function capBlock(only){') < 0) { bad('capBlock() lost its routed form'); } else { ok('capBlock() can be narrowed to the routed tools'); }
+if (PAGE.indexOf("'وفي أدوات تانية موجودة في التطبيق ومش معروضة في الطلب ده ('") < 0) { bad('the narrowed map does not say other tools exist'); } else { ok('the narrowed map still says other tools exist'); }
 if (PAGE.indexOf("'عندك أدوات كتير جوه التطبيق وعلى الموبايل") < 0) { bad('the old narrow tool list is still in the prompt'); } else { ok('the narrow tool list is gone from the prompt'); }
 if (PAGE.indexOf('(إشعارات، نطق، تنبيهات مجدولة، فتح روابط، مشاركة ونسخ نصوص)') >= 0) { bad('the old parenthetical enumeration survived'); } else { ok('the old enumeration is gone'); }
 

@@ -43,8 +43,10 @@ test('the block that goes out every turn stays inside its budget', () => {
 });
 
 test('the compact form exists and is what the tight paths use', () => {
-  assert.match(page, /function oaiTools\(slim\)/, 'the slim tool builder is gone');
-  assert.match(page, /oaiTools\(p==='groq'\|\|p==='openrouter'\)/, 'the slim form is no longer used where it was chosen');
-  /* Gemini بياخد TOOLS كاملة، والبلوك ده بيتقاس فوق. السطر هنا بيثبت إن الاختيار مقصود. */
-  assert.match(page, /tools:\(window\.__nvQuick&&!liveOn\?undefined:TOOLS\)/, 'the Gemini tools line changed shape');
+  assert.match(page, /function oaiTools\(slim,names\)/, 'the slim tool builder is gone');
+  /* Gemini بياخد تعريفات مفلترة بتوجيه الأدوات (nvToolDecls)، مش الـ٨١ كلهم. البلوك الكامل لسه
+     بيتقاس فوق، والسطر هنا بيثبت إن اللي بيتبعت فعلا هو المفلتر. */
+  assert.match(page, /tools:\(window\.__nvQuick&&!liveOn\?undefined:nvToolDecls\(msgs\)\)/, 'the Gemini tools line changed shape');
+  assert.match(page, /function nvToolDecls\(msgs\)/, 'the routed declarations builder is gone');
+  assert.match(page, /body\.tools=oaiTools\(p==='groq'\|\|p==='openrouter',nvToolRoute\(/, 'the OAI-compatible path no longer filters by the route');
 });
