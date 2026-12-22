@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+/* الصفحة المنشورة: بناخد مسارها كأول وسيط، زي قاعدة NOVA_TEST_STRATEGY (التست على الملف اللي نزل،
+   مش على الريبو). من غير وسيط بنقرا الصفحة اللي جنب التست. */
+const page = readFileSync(process.argv[2] || new URL('./index.html', import.meta.url), 'utf8');
 const START = '/* ===== الموديلات والتنزيل بأمر عادي';
 const END = '/* ===== نهاية «الموديلات والتنزيل بأمر عادي» ===== */';
 
