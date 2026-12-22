@@ -1598,14 +1598,52 @@ function brainB(){try{return window.NovaBrain||null}catch(e){return null}}
    المفتاح كان بياخد حالته من الحجم اللي المحرك قدر يشغّله (j.tier)، فالاختيار بيتحفظ في
    aiBrainTier وبعد 250 مللي المفتاح يرجع لحاله — وده اللي فتحي شافه «بختار موديل تاني مابيجيش».
    دلوقتي: المفتاح = الاختيار المحفوظ. التشغيل ليه سطر لوحده بحالته وسببه. */
+/* ===== اختيار الحجم: مصدر واحد للحقيقة =====
+ * السبب الحقيقي لعيب «بختار موديل والعلامة ترجع لأول واحد فوق»: مكانش في الاختيار غلط.
+ *  - brainRefresh كان بيرتّب الصفوف بدالة الترتيب بتاعة NovaTiers (sort(list, chosen))، وهي بتحط الحجم المختار
+ *    أول واحد. فكل دوسة الصف بتاعها كان بيتنقل لأول الصفوف، والعلامة بتبان على «أول موديل فوق»
+ *    مهما كان اللي دُست عليه، والأسماء بتتحرك تحت الإيد فاللمسة اللي بعدها بتيجي على حجم تاني.
+ *  - وكمان brainSelTier كان بيفضّل j.tierPinned، والجسر مابيبعتهاش أصلاً (مفيش tierPinned في
+ *    NovaBrain.kt)، فالسويتش كان بيقف على القيمة المخزّنة من غير ما يكون ده مكتوب في مكان.
+ * القاعدة دلوقتي: الترتيب ثابت زي ما الجسر بيبعته (أقوى حجم أول)، والاختيار المحفوظ هو السويتش،
+ * واللي بيرد فعلاً ليه سطر لوحده.
+ */
 function brainSelTier(j){
   try{
-    var p=j&&j.tierPinned;
-    if(p){return String(p);}
+    /* الاختيار اللي المستخدم دُس عليه هو الأول: مكتوب في aiBrainTier قبل أي setTier. */
     var s=localStorage.getItem('aiBrainTier');
-    return (s&&s!=='auto')?s:'auto';
+    if(s&&s!=='auto'){return String(s);}
+    /* جسر مستقبلي لو بعت اختياره هو (tierPinned) بنقبله، بس بعد اختيار المستخدم مش قبله. */
+    var p=j&&j.tierPinned;
+    if(p&&String(p)!=='auto'){return String(p);}
+    return 'auto';
   }catch(e){return 'auto';}
 }
+/* ترتيب الصفوف: زي ما الجسر بيبعته بالحرف. مفيش ترتيب بالاختيار ومفيش ترتيب باللي شغال،
+   عشان الصفوف ما تتحركش تحت إيد اللي بيدوس. */
+function brainOrder(tiers){
+  var list=(tiers||[]),out=[];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].tier){out.push(list[i]);}}
+  return out;
+}
+/* سطر واحد بيجاوب «أنا دلوقتي على أي موديل؟»: المختار، واللي بيرد فعلاً، وحالة ملف المختار. */
+function brainNowLine(j,sel){
+  var list=brainOrder((j&&j.tiers)||[]);
+  var chosen=null;
+  for(var i=0;i<list.length;i++){if(list[i].tier===sel){chosen=list[i];}}
+  var run=null;
+  var runTier=(j&&j.runTier)||'';
+  for(var k=0;k<list.length;k++){if(list[k].tier===runTier){run=list[k];}}
+  var name=chosen?(chosen.label+' · '+chosen.model):(sel==='auto'?'تلقائي':String(sel||'تلقائي'));
+  var s='المختار: '+name;
+  if(chosen&&chosen.installed===false){s+=' (مش نازل)';}
+  if(run&&run.tier===sel){s+=' · بيرد دلوقتي: نفسه';}
+  else if(run){s+=' · بيرد دلوقتي: '+run.label+' · '+run.model;}
+  else if(chosen&&chosen.installed!==false){s+=' · بيرد دلوقتي: نفسه';}
+  else {s+=' · بيرد دلوقتي: مفيش موديل نازل';}
+  return s;
+}
+/* ===== نهاية اختيار الحجم ===== */
 /* أصغر حجم يشتغل على الجهاز ده دلوقتي — عشان الرسالة تقول البديل، مش بس الرفض. */
 function brainSmallestFit(j){
   var list=(j&&j.tiers)||[];
@@ -1637,7 +1675,8 @@ function brainTierRow(t,sel,run){
   }else if(t.diskFits&&v==='short'){
     fit=' · محتاج '+t.ramLabel+' رام فاضية، فمش هيتشغّل دلوقتي — اللي هيشتغل دلوقتي: الأصغر. لو فضّيت رام كفاية ممكن يشتغل';
   }
-  var runLine=running?' · <b>شغال دلوقتي</b>':(on?' · <b>مختار</b> (مش شغال)':'');
+  /* المختار بيفضل مختار حتى لو مش نازل: السويتش ما بيرجعش لحجم تاني، والسطر بيقول الحالة. */
+  var runLine=running?' · <b>شغال دلوقتي</b>':(on?(t.installed===false?' · <b>مختار</b> (مش نازل)':' · <b>مختار</b> (مش شغال)'):'');
   return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+runLine+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 /* The tier row is a switch, and a switch that goes back on its own is the worst answer there is:
@@ -1702,12 +1741,12 @@ function brainRefresh(){
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
   brainLast=j;
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
-  if(box&&j.tiers){var _sel=brainSelTier(j),_run=j.runTier||'';var _tr=(window.NovaTiers?NovaTiers.sort(j.tiers,_sel):j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,_sel,_run);}).join('');}
+  if(box&&j.tiers){var _sel=brainSelTier(j),_run=j.runTier||'';var _tr=brainOrder(j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,_sel,_run);}).join('');}
   if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
     var _sf=brainSmallestFit(j);
-    var nt='الرام الفاضية دلوقتي '+(j.availRamMb||0)+' ميجا من إجمالي '+(j.totalMemMb||0)+' ميجا على الموبايل (مش حصة التطبيق)، والمساحة الفاضية '+(j.freeDiskMb||0)+' ميجا. التلقائي بياخد أقوى حجم يمسك على المساحة.';
+    var nt=brainNowLine(j,brainSelTier(j))+'\nالرام الفاضية دلوقتي '+(j.availRamMb||0)+' ميجا من إجمالي '+(j.totalMemMb||0)+' ميجا على الموبايل (مش حصة التطبيق)، والمساحة الفاضية '+(j.freeDiskMb||0)+' ميجا. التلقائي بياخد أقوى حجم يمسك على المساحة.';
     if(j.ramVerdict==='never'){
       nt+='\nالحجم المختار ('+(j.needRamLabel||'')+' رام) أكبر من رام الموبايل كله، فمش هيتشغّل على الجهاز ده. الاختيار بيتحفظ وبيفضل ظاهر، واللي هيرد فعلاً هو '+(j.runTierLabel||'الأصغر')+'.'+(_sf?(' أصغر حجم يشتغل عندك: '+_sf.label+' · '+_sf.model+' (محتاج '+_sf.ramLabel+' رام فاضية).'):'');
     }else if(j.ramVerdict==='short'){

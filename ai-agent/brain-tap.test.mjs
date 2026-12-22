@@ -60,7 +60,8 @@ function harness(bridge, opts = {}) {
     NovaTiers: undefined,
     brainLast: null
   };
-  const code = [src('brainB'), src('brainSelTier'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
+  /* brainOrder و brainNowLine اتضافوا للصفحة مع إصلاح السويتش، فالهارنس بياخدهم زي الباقي. */
+  const code = [src('brainB'), src('brainSelTier'), src('brainOrder'), src('brainNowLine'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
   vm.createContext(ctx);
   ctx.window = ctx;
   ctx.globalThis = ctx;

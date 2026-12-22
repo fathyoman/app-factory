@@ -51,8 +51,11 @@ test('the badge says downloaded, or how big the download is', () => {
 test('the brain screen sorts the tiers and marks what is on the phone', () => {
   const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   assert.ok(page.includes('<script src="nova-tiers.js"></script>'), 'the module is not loaded');
-  /* الترتيب بقى على الاختيار المحفوظ (brainSelTier) مش على الحجم اللي المحرك قدر يشغّله —
-     ده قرار فتحي ٢٢ ديسمبر: «متختار» حاجة و«متشغّل» حاجة. */
-  assert.ok(/NovaTiers\.sort\(j\.tiers,_sel\)/.test(page), 'the screen does not sort the tiers by the saved choice');
+  /* الترتيب اتغيّر ٢٢ ديسمبر بعد شكوى فتحي «بختار موديل والعلامة ترجع لأول واحد فوق»:
+     الترتيب بقى ثابت زي ما الجسر بيبعته، والاختيار بيتعلّم على صفه (t.tier===sel)، عشان الصفوف
+     ما تتحركش تحت إيده. «متختار» و«متشغّل» لسه حاجتين مختلفتين، والسطر فوق بيقول الاتنين. */
+  assert.ok(!/NovaTiers\.sort\(/.test(page), 'the screen still reorders the rows by the choice, so the row under the finger moves');
+  assert.ok(page.includes('brainOrder(j.tiers)'), 'the screen does not render the tiers in the bridge order');
+  assert.ok(page.includes('var on=t.tier===sel;'), 'the row does not mark the saved choice');
   assert.ok(page.includes('NovaTiers.badge(t)'), 'the row does not say whether the file is on the phone');
 });
