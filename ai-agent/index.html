@@ -1425,8 +1425,34 @@ localStorage.getItem('aiBrainTier');
 var dbgBrain='',dbgFacts='',brainLast=null;
 function brainFitNow(){var j=brainLast;if(!j||!j.tiers){return null;}for(var i=0;i<j.tiers.length;i++){if(j.tiers[i].ramFits&&j.tiers[i].diskFits){return j.tiers[i];}}return null;}
 function brainB(){try{return window.NovaBrain||null}catch(e){return null}}
-function brainTierRow(t,sel){
+/* «متختار» و«متشغّل» حاجتين مختلفتين، و1309 كان بيحطهم في مفتاح واحد:
+   المفتاح كان بياخد حالته من الحجم اللي المحرك قدر يشغّله (j.tier)، فالاختيار بيتحفظ في
+   aiBrainTier وبعد 250 مللي المفتاح يرجع لحاله — وده اللي فتحي شافه «بختار موديل تاني مابيجيش».
+   دلوقتي: المفتاح = الاختيار المحفوظ. التشغيل ليه سطر لوحده بحالته وسببه. */
+function brainSelTier(j){
+  try{
+    var p=j&&j.tierPinned;
+    if(p){return String(p);}
+    var s=localStorage.getItem('aiBrainTier');
+    return (s&&s!=='auto')?s:'auto';
+  }catch(e){return 'auto';}
+}
+/* أصغر حجم يشتغل على الجهاز ده دلوقتي — عشان الرسالة تقول البديل، مش بس الرفض. */
+function brainSmallestFit(j){
+  var list=(j&&j.tiers)||[];
+  var best=null;
+  for(var i=0;i<list.length;i++){
+    var t=list[i];
+    if(!t||t.diskFits===false){continue;}
+    if(t.ramVerdict&&t.ramVerdict!=='fits'){continue;}
+    if(!t.ramVerdict&&!t.ramFits){continue;}
+    if(!best||(t.bytes||0)<(best.bytes||0)){best=t;}
+  }
+  return best;
+}
+function brainTierRow(t,sel,run){
   var on=t.tier===sel;
+  var running=!!(run&&t.tier===run);
   /* The weights are mmapped from the file, so free RAM decides speed, not whether it runs. */
   /* Three cases, not two. A tier a little above free RAM pages from the file and answers slower; a
      tier above the phone's whole RAM does not run here at all, and saying "slower" about it is a
@@ -1442,7 +1468,8 @@ function brainTierRow(t,sel){
   }else if(t.diskFits&&v==='short'){
     fit=' · محتاج '+t.ramLabel+' رام فاضية، فمش هيتشغّل دلوقتي — اللي هيشتغل دلوقتي: الأصغر. لو فضّيت رام كفاية ممكن يشتغل';
   }
-  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
+  var runLine=running?' · <b>شغال دلوقتي</b>':(on?' · <b>مختار</b> (مش شغال)':'');
+  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+runLine+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 /* The tier row is a switch, and a switch that goes back on its own is the worst answer there is:
    it looks like the tap was not seen. A tap here ends in one of two things and nothing else: the
@@ -1476,8 +1503,13 @@ function brainPick(t){
       if(info&&info.installed===false){brainDl();}
       return;
     }
+    /* الاختيار اتحفظ فعلًا (فوق، في aiBrainTier وقبل أي unload). اللي ماحصلش هو التشغيل،
+       والرسالة لازم تقول كده بالظبط + البديل اللي يشتغل — مش «ماتغيّرش» كأن اللمسة ضاعت. */
     var why=(brainLast&&(brainLast.error||brainLast.storedError||brainLast.reason))||'';
-    nvSay('الموديل ماتغيّرش لـ'+t+': '+(why||'المحرك رجّع نفس الاختيار القديم ('+(now||'مفيش اختيار')+')'),row);
+    var _sf2=brainSmallestFit(brainLast||{});
+    var _rl=(brainLast&&brainLast.runTierLabel)||'الأصغر';
+    nvSay('اختيارك اتحفظ: '+t+'. بس مش هيشتغل دلوقتي'+(why?(': '+why):'')+'. اللي بيرد فعلاً: '+_rl+
+      (_sf2?('. أصغر حجم يشتغل عندك: '+_sf2.label+' · '+_sf2.model):'')+'.',row);
   },250);
 }
 /* الحالة مابقتش تسكت: لو الجسر مش موجود أو الرد مش مقروء، الشاشة تقول كده بدل ما تفضل «بنتشك». */
@@ -1501,15 +1533,16 @@ function brainRefresh(){
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
   brainLast=j;
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
-  if(box&&j.tiers){var _tr=(window.NovaTiers?NovaTiers.sort(j.tiers,j.tier):j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,j.tier);}).join('');}
+  if(box&&j.tiers){var _sel=brainSelTier(j),_run=j.runTier||'';var _tr=(window.NovaTiers?NovaTiers.sort(j.tiers,_sel):j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,_sel,_run);}).join('');}
   if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
-    var nt='فاضل عندك دلوقتي '+(j.availRamMb||0)+' ميجا رام (رام الموبايل كلها، مش حصة التطبيق) و'+(j.freeDiskMb||0)+' ميجا مساحة. التلقائي بياخد أقوى حجم يمسك على المساحة، ولو أكبر من الرام هيشتغل أبطأ.';
+    var _sf=brainSmallestFit(j);
+    var nt='الرام الفاضية دلوقتي '+(j.availRamMb||0)+' ميجا من إجمالي '+(j.totalMemMb||0)+' ميجا على الموبايل (مش حصة التطبيق)، والمساحة الفاضية '+(j.freeDiskMb||0)+' ميجا. التلقائي بياخد أقوى حجم يمسك على المساحة.';
     if(j.ramVerdict==='never'){
-      nt+='\nالحجم المختار ('+(j.needRamLabel||'')+' رام) أكبر من رام الموبايل كله، فمش هيتشغّل على الجهاز ده. الاختيار بيتحفظ وبيفضل ظاهر، واللي هيرد فعلاً هو الأصغر.';
+      nt+='\nالحجم المختار ('+(j.needRamLabel||'')+' رام) أكبر من رام الموبايل كله، فمش هيتشغّل على الجهاز ده. الاختيار بيتحفظ وبيفضل ظاهر، واللي هيرد فعلاً هو '+(j.runTierLabel||'الأصغر')+'.'+(_sf?(' أصغر حجم يشتغل عندك: '+_sf.label+' · '+_sf.model+' (محتاج '+_sf.ramLabel+' رام فاضية).'):'');
     }else if(j.ramVerdict==='short'){
-      nt+='\nالحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية، ومفيش كده دلوقتي، فمش هيتشغّل دلوقتي واللي هيرد هو الأصغر. لو قفلت تطبيقات وفضّيت رام كفاية ممكن يشتغل.';
+      nt+='\nالحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية، وفاضل '+(j.availRamMb||0)+'، فمش هيتشغّل دلوقتي واللي هيرد هو '+(j.runTierLabel||'الأصغر')+'.'+(_sf?(' أصغر حجم يشتغل عندك: '+_sf.label+' · '+_sf.model+' (محتاج '+_sf.ramLabel+' رام فاضية).'):'')+' لو قفلت تطبيقات وفضّيت رام كفاية ممكن يشتغل.';
     }
     note.style.whiteSpace='pre-line';
     note.textContent=nt;
@@ -6066,12 +6099,42 @@ window.speakReport=function(played,total){
     addStep(txt);
   }catch(e){}
 };
+/* «كمّل»: الرد اللي اتقطع بيتكمّل من آخر نقطة وصل لها، مش بيتقال من أوله.
+   الكاشف بيسيب آخر رد مقطوع في __nvLastCut، والطلب بيتبني منه — عشان الموديل ما يعيدش اللي
+   المستخدم شافه بالفعل. */
+var NV_CONT_CUES=['كمل','اكمل','كمل من مكانك','كمل كلامك','كمل الرد','كمل من حيث وقفت'];
+function nvIsContinue(t){
+  var n=String(t||'').trim();
+  if(!n||n.length>40){return false;}
+  n=n.replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+  n=n.replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+  for(var i=0;i<NV_CONT_CUES.length;i++){if(n===NV_CONT_CUES[i]){return true;}}
+  return false;
+}
+function nvContinueAsk(prev){
+  var tail=String(prev||'').slice(-700);
+  return 'كمّل الرد اللي وقف قبل آخره. ده آخر اللي وصلني بالحرف (متكررش أي جزء منه):\n…'+tail+
+    '\nكمّل من آخر نقطة بالحرف، من غير مقدمة ومن غير إعادة من الأول.';
+}
+function nvJoinCont(prev,cont){
+  var a=String(prev||''),b=String(cont||'');
+  if(!a){return b;}
+  if(!b){return a;}
+  var sep=/[\s\u060C،]$/.test(a)?'':' ';
+  return a+sep+b;
+}
 /* هل الرد اللي وصل كامل؟ الستريم اللي بيقفل من غير finishReason معناه الاتصال اتقطع في النص،
    والرد ناقص — مش ناجح. القرار هنا نقي عشان يتختبر. */
-function nvStreamState(fr,gotText){
+function nvStreamState(fr,gotText,endedClean){
   var f=String(fr||'').toUpperCase();
   if(!gotText){return {incomplete:true,reason:'empty'};}
-  if(!f){return {incomplete:true,reason:'no-finish'};}
+  if(!f){
+    /* مفيش finishReason: ده ممكن يكون ستريم قفل لوحده (جوجل مابتبعتش finishReason في كل الحالات)،
+       وممكن يكون اتصال اتقطع. الفرق مش في النص — هو في القراءة نفسها: لو وصلنا done يبقى الستريم
+       خلص، ولو القراءة وقعت يبقى اتقطع. الحكم على اللي حصل فعلًا، مش على غياب علامة. */
+    if(endedClean){return {incomplete:false,reason:'no-finish-clean'};}
+    return {incomplete:true,reason:'no-finish'};
+  }
   if(f==='STOP'){return {incomplete:false,reason:''};}
   return {incomplete:true,reason:f};
 }
@@ -6145,24 +6208,33 @@ function nvToolExec(name,args,run){
   return NovaModes.runOnce(window.__nvReqId,String(name||'')+'\u0001'+JSON.stringify(args||{}),run);
 }
 async function readSSE2(r){
-  var rd=r.body.getReader(),dec=new TextDecoder(),buf='',parts=[],got=false,fr='';
+  var rd=r.body.getReader(),dec=new TextDecoder(),buf='',parts=[],got=false,fr='',endedClean=false;
   /* The ordinary chat used to speak only after the whole reply had arrived, so the first sound came
      after the last token. It feeds the speech queue as the text arrives now, like Live does. */
   if(window.__nvSpeakStream){sqBegin();}
-  try{for(;;){var x=await rd.read();if(x.done){break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
+  try{for(;;){var x=await rd.read();if(x.done){endedClean=true;break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
     while((idx=buf.indexOf('\n'))>=0){var line=buf.slice(0,idx).trim();buf=buf.slice(idx+1);if(line.indexOf('data:')!==0){continue;}var js=line.slice(5).trim();if(!js||js==='[DONE]'){continue;}var ev;try{ev=JSON.parse(js);}catch(e){continue;}
       var cand=ev.candidates&&ev.candidates[0];if(cand&&cand.finishReason){fr=cand.finishReason;}
+      /* جوجل بتبعت usageMetadata في آخر جزء لما الرد يخلص. ده علامة نهاية تانية غير finishReason،
+         ومن غيرها الرد الكامل اللي جه من غير finishReason كان بيتحسب مقطوع. */
+      if(ev.usageMetadata){endedClean=true;}
       var ps=(ev.candidates&&ev.candidates[0]&&ev.candidates[0].content&&ev.candidates[0].content.parts)||[];
       for(var pi=0;pi<ps.length;pi++){var p=ps[pi];if(p.functionCall){got=true;parts.push(p);}else if(p.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last=parts[parts.length-1];if(last&&last.text!==undefined&&!last.functionCall){last.text+=p.text;}else{parts.push({text:p.text});}
-        if(window.__nvSpeakStream){sqFeed(p.text);}
-        if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}
-  }catch(e){if(!got){throw e;}}
+        /* كولباك العرض والكلام بيتغلّفوا لوحدهم: استثناء فيهم كان بيقفل القراءة كلها، فالرد يتقص
+           في نصه، ومافيش finishReason، فتطلع رسالة «الاتصال قفل» على كل رد. العرض مايوقفش القراءة. */
+        if(window.__nvSpeakStream){try{sqFeed(p.text);}catch(_e){}}
+        if(window.__nvStream){try{window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}catch(_e){}}}}}}
+  }catch(e){if(!got){throw e;}window.__nvReadErr=(e&&e.name)||'read';}
   if(buf&&buf.trim().length){try{var ln2=buf.trim();buf='';if(ln2.indexOf('data:')===0){var js2=ln2.slice(5).trim();if(js2&&js2!=='[DONE]'){var ev2=JSON.parse(js2);var c2=ev2.candidates&&ev2.candidates[0];if(c2&&c2.finishReason){fr=c2.finishReason;}var ps2=(c2&&c2.content&&c2.content.parts)||[];for(var pi2=0;pi2<ps2.length;pi2++){var p2=ps2[pi2];if(p2.functionCall){got=true;parts.push(p2);}else if(p2.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last2=parts[parts.length-1];if(last2&&last2.text!==undefined&&!last2.functionCall){last2.text+=p2.text;}else{parts.push({text:p2.text});}if(window.__nvSpeakStream){sqFeed(p2.text);}if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}}catch(e){}}
   if(!got){throw new Error('empty stream');}
   nvTruncNote(fr);
-  var st2=nvStreamState(fr,got);
+  var st2=nvStreamState(fr,got,endedClean);
   if(st2.incomplete&&st2.reason==='no-finish'){
-    try{window.__nvTrunc='NO_FINISH';addStep('الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');}catch(e){}
+    try{
+      window.__nvTrunc='NO_FINISH';
+      window.__nvLastCut={text:parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'),at:Date.now()};
+      addStep('الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');
+    }catch(e){}
   }
   return {parts:parts,incomplete:st2.incomplete,reason:st2.reason};
 }
@@ -6375,7 +6447,7 @@ function speakReply(text){
   if(window.NativeArz){
     try{
       var az=arzSt();
-      if(az.ready&&vpk()==='ar'){
+      if(nvArzActive()){
         window.__eng='مصري (tiny-voca)';
         engHold();
         clearTimeout(speakWatch);
@@ -8090,6 +8162,15 @@ async function send(source){
   var att=pendingAttach;
   if(!text&&!att){return;}
   var userSaid=text,visionFieldsTxt='';
+  /* «كمّل» بعد رد اتقطع: اللي بيتبعت للموديل هو آخر جزء وصل + طلب يكمّل منه، مش السؤال الأصلي
+     تاني — عشان ما يعيدش الرد من أوله. اللي المستخدم شافه في الشات بيفضل زي ما هو. */
+  var _contTurn=false;
+  try{
+    if(nvIsContinue(text)&&window.__nvLastCut&&(Date.now()-window.__nvLastCut.at<1800000)){
+      text=nvContinueAsk(window.__nvLastCut.text);
+      _contTurn=true;
+    }
+  }catch(e){}
   /* «نوفا يشوف»: لو فيه صورة ومحرك القراءة موجود في النسخة دي، الموبايل بيقراها الأول، من غير نت
      ومن غير مفتاح. النص بيدخل المحادثة كأنه هو اللي كتبه، والصورة نفسها ما بتطلعش على الشبكة بعد
      كده (المرفق بيبقى نص). لو القراءة فشلت، المرفق بيفضل زي ما هو ويمشي طريقه القديم. */
@@ -8458,6 +8539,13 @@ async function send(source){
     nvSufiBadge(thinking,sufi);
     if(liveOn){setCaption(reply||'');}
     if(reply&&!spokeThisReply&&!textOnly&&(voiceOn||liveOn)&&window.Android){speakReply(reply);}
+    if(reply&&_contTurn&&window.__nvLastCut){
+      /* رد التكملة بيتسجل مع الرد الأصلي كرسالة واحدة، فالسجل ما يتضاعفش ولا يتقال النص مرتين. */
+      try{
+        reply=nvJoinCont(window.__nvLastCut.text,reply);
+        window.__nvLastCut=null;window.__nvTrunc='';
+      }catch(e){}
+    }
     if(reply){
       await DB.add('model',reply);
       /* The save is the last await of the turn: if the chat changed under it, the answer stays out of
@@ -9352,7 +9440,20 @@ window.ktDbg=function(){return 'nb='+(NB.ready?'ok':(NB.have?'files':'none'))+(N
 /* ===== v51 voice status + checks ===== */
 function vsEl(tag,txt,css){var e=document.createElement(tag);if(txt){e.textContent=txt;}if(css){e.style.cssText=css;}return e;}
 async function nbScan(){try{var db=await nbDb();var ks=await new Promise(function(res,rej){var q=db.transaction('f').objectStore('f').getAllKeys();q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};});try{db.close();}catch(e){}NB.keys=ks;NB.have=NB_FILES.every(function(f){return ks.indexOf(f[0])>=0;});}catch(e){NB.scanErr=String(e&&e.message||e);}}
+/* مصدر واحد للحقيقة: هل الصوت المصري (tiny-voca) هو اللي بينطق دلوقتي؟
+   نفس السؤال بيتسأل في مكانين — الكلام نفسه (speakReply) واللي بيتعرض في الإعدادات (vsEngine) —
+   وكانوا بيجاوبوا إجابتين مختلفتين: الإعدادات كانت بتقول «صوت الموبايل العادي» والاختيار «مصري»،
+   وده اللي فتحي شافه. الشرط بقى في دالة واحدة، فالاتنين ما يقدروش يختلفوا. */
+function nvArzActive(){
+  try{return !!(window.NativeArz&&vpk()==='ar'&&arzSt().ready);}catch(e){return false;}
+}
 function vsEngine(){
+  if(vpk()==='ar'){
+    if(nvArzActive()){return 'مصري (tiny-voca)';}
+    /* متحدد بس مش جاهز: بنقول الحقيقة — مش بنسمّيه صوت الموبايل كأنه هو اللي اتختار. */
+    try{var _az=arzSt();return 'مصري (tiny-voca) مش جاهز ('+(_az.have?'بيتجهّز':'مش منزّل')+') — بيتكلم بصوت الموبايل دلوقتي';}catch(e){}
+    return 'مصري (tiny-voca) مش جاهز — بيتكلم بصوت الموبايل دلوقتي';
+  }
   if(vpk()==='nn'&&window.NativeTts){return 'نبرة نيتف (Piper Dii)';}
   if(ktEnabled()){return 'كيمتون المصري';}
   if(nbEn()){return 'بدون إنترنت (فصحى)';}
@@ -9414,7 +9515,16 @@ async function vsUpdate(){
   // بنجهّز الصفوف الأول وبعدين نقارن. نفس الحالة معناها إننا مانلمسش الشاشة خالص:
   // البناء من الأول كل 1.5 ثانية هو اللي كان بيخلّي القسم يرقص تحت صباعه.
   var rows=[];
-  rows.push(['الصوت بدون إنترنت (30 ميجا)',a[1],a[0],a[2]]);
+  try{
+    var _az2=arzSt();
+    if(window.NativeArz){
+      rows.push(['مصري (tiny-voca، 27 ميجا)',_az2.ready?'جاهز':(_az2.unpacking?'بيتجهّز':(_az2.have?'اتنزّل بس مش جاهز':'مش منزّل')),
+        _az2.ready?'o':(_az2.have?'a':'g'),
+        (vpk()==='ar'?(nvArzActive()?'مختار وهو اللي بيتكلم':'مختار بس مش جاهز'):'مش مختار')+(vpk()==='ar'&&!_az2.ready?' — دلوقتي بيتكلم '+(window.__eng||'صوت الموبايل'):'')]);
+    }
+  }catch(e){}
+  /* اللي تحت ده صوت تاني خالص (فصحى نيتف، ٣٠ ميجا) — مش نفس المصري، والاسم بيقول كده. */
+  rows.push(['فصحى بدون إنترنت (نيتف، 30 ميجا)',a[1],a[0],a[2]]);
   if(window.NativeTts){
     var nns=nnSt();
     /* صوت أندرويد العربي الأوفلاين اللي على الجهاز ببلاش ومش محتاج 19 ميجا تنزيل. لو موجود، بنقوله

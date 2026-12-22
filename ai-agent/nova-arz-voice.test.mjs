@@ -42,9 +42,13 @@ check(arzAt > 0 && ktAt > arzAt, 'and reaches it before KemeTone, so the newer v
 
 /* The state is read inside the branch, before the call: ask first, then speak. */
 const speakAt = speak ? speak.indexOf('NativeArz.speak(') : -1;
-const askAt = speak ? speak.indexOf('arzSt()') : -1;
-check(askAt > 0 && speakAt > askAt, 'the branch asks the bridge for its state before speaking');
-check(/az\.ready/.test(speak || ''), 'and speaks only when that state says ready');
+/* الشرط بقى في دالة واحدة (nvArzActive) عشان سطر الإعدادات «اللي هيتكلم دلوقتي» والمحرك
+   ما يقدروش يختلفوا — كان ده عيب 1309 اللي فتحي شافه. الفحص هنا بيتأكد إن الفرع بيسأل نفس
+   الدالة، وإن الدالة بتحتاج arzSt().ready — مش إنه بيلمس الجسر من غير سؤال. */
+const predAt = speak ? speak.indexOf('nvArzActive()') : -1;
+check(predAt > 0 && speakAt > predAt, 'the branch asks the shared predicate before speaking');
+const pred = fn(page, 'nvArzActive');
+check(pred !== null && /arzSt\(\)\.ready/.test(pred || ''), 'and speaks only when that state says ready');
 check(/catch\(e\)/.test(speak || ''), 'a throwing bridge is caught instead of ending the reply');
 
 const st = fn(page, 'arzSt');

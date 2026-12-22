@@ -60,7 +60,7 @@ function harness(bridge, opts = {}) {
     NovaTiers: undefined,
     brainLast: null
   };
-  const code = [src('brainB'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
+  const code = [src('brainB'), src('brainSelTier'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
   vm.createContext(ctx);
   ctx.window = ctx;
   ctx.globalThis = ctx;
@@ -126,14 +126,17 @@ test('the engine throws: the tap says what it said', () => {
   assert.match(h.said[0], /boom/, 'the line does not carry the reason: ' + h.said[0]);
 });
 
-test('the engine ignores the pick: the switch does not slide back in silence', () => {
+test('the engine ignores the pick: the switch keeps the choice and the line says what runs', () => {
+  /* العقد اتغيّر بقرار فتحي (٢٢ ديسمبر): «متختار» و«متشغّل» حاجتين. الاختيار بيتحفظ ويفضل ظاهر
+     حتى لو المحرك مارضيش يشغّله، والرسالة بتقول السبب والبديل — مش «الموديل ماتغيّرش». */
   const b = goodBridge();
   b.setTier = () => {}; // accepts the call and changes nothing
   const h = harness(b);
   h.tap('0.6b');
   assert.equal(h.said.length, 1, 'the pick was dropped and nothing was said');
-  assert.match(h.said[0], /ماتغيّرش/, 'the line does not say the pick did not land: ' + h.said[0]);
-  assert.match(h.said[0], /1\.7b/, 'the line does not name what stayed: ' + h.said[0]);
+  assert.match(h.said[0], /اختيارك اتحفظ: 0\.6b/, 'the line does not say the choice was kept: ' + h.said[0]);
+  assert.match(h.said[0], /اللي بيرد فعلاً/, 'the line does not say what is running: ' + h.said[0]);
+  assert.ok(!/ماتغيّرش/.test(h.said[0]), 'the line still says the pick did not land: ' + h.said[0]);
 });
 
 test('a half-built status says why instead of drawing a list with no tier', () => {
