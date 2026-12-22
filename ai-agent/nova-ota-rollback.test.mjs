@@ -86,6 +86,7 @@ function world(opts) {
       + sliceFn('fmtVer') + '\n' + sliceFn('nvDb') + '\n' + sliceFn('nvIdbPut') + '\n' + sliceFn('nvIdbGetKey') + '\n'
       + sliceFn('nvIdbPutKey') + '\n' + sliceFn('nvIdbDelKey') + '\n' + sliceFn('nvOtaMsg') + '\n'
       + sliceFn('nvOtaApply') + '\n' + sliceFn('nvOtaPrev') + '\n' + sliceFn('nvOtaRollbackState') + '\n'
+      + sliceFn('nvOtaAppPageSource') + '\n' + sliceFn('nvOtaSavePrev') + '\n' + sliceFn('nvOtaRollbackOriginal') + '\n'
       + sliceFn('nvOtaRollback') + '\n' + sliceFn('nvOtaBad') + '\n' + sliceFn('nvOtaGood'),
     ctx
   );
@@ -218,4 +219,53 @@ test('الفحص من غير نت: بيقول «مش قادر أفحص» مش «
   const msg = w.said.join('\n');
   assert.match(msg, /مش قادر أفحص/);
   assert.ok(!/أحدث نسخة/.test(msg), 'لسه بيطمّنه إنه على أحدث نسخة وهو مش عارف');
+});
+
+/* ---- حفظ النسخة السابقة قبل أي تحديث (عيب فتحي ٢٢ ديسمبر) ---- */
+
+test('أول تحديث على صفحة الـAPK: بنحفظ صفحة الأصل كنسخة سابقة من الجسر', async () => {
+  const w = world({ vc: 1311, ls: {}, idb: { html: big('apk-page') } });
+  w.ctx.Android = { otaAppPage: () => JSON.stringify({ ok: true, html: big('apk-asset') }) };
+  const r = await w.run('nvOtaSavePrev()');
+  assert.equal(r.saved, true, 'مفيش نسخة سابقة اتحفظت');
+  assert.equal(r.apk, true, 'المصدر مش صفحة الأصل');
+  assert.equal(w.idb.prev, big('apk-asset'), 'المحفوظ مش نص صفحة الأصل');
+  assert.match(w.store.nvOtaPrev, /1311/, 'الرقم اللي هيظهر في الزرار مش مكتوب');
+});
+
+test('تحديث فوق حزمة شغالة: النسخة المحفوظة هي الحزمة القديمة مش الجديدة', async () => {
+  const w = world({ vc: 1311, ls: { nvOtaArt: '11', nvOtaVer: '1311', nvOtaSeq: '1' }, idb: { html: big('old-bundle') } });
+  const r = await w.run('nvOtaSavePrev()');
+  assert.equal(r.saved, true);
+  assert.equal(r.apk, false);
+  assert.equal(w.idb.prev, big('old-bundle'), 'الحفظ واخد صفحة غلط');
+  assert.match(w.store.nvOtaPrev, /1311/);
+});
+
+test('مفيش حزمة ومفيش جسر: مابيدّعيش إنه حفظ', async () => {
+  const w = world({ vc: 1311, ls: {} });
+  const r = await w.run('nvOtaSavePrev()');
+  assert.equal(r.saved, false);
+  assert.equal(w.store.nvOtaPrev, undefined, 'كتب نسخة سابقة من غير ما يحفظ حاجة');
+});
+
+test('الرجوع بعد الرجوع: النسخة المحفوظة مابتتمسحش، فالزرار شغال تاني', async () => {
+  const w = world({
+    ls: { nvOtaArt: '999', nvOtaVer: '1311', nvOtaPrev: JSON.stringify({ ver: '1310', art: '888' }) },
+    idb: { html: big('bad'), prev: big('good') }
+  });
+  w.run('nvOtaRollback()');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(w.store.nvOtaPrev, 'nvOtaPrev اتمسح بعد أول رجوع');
+  const st = w.run('nvOtaRollbackState()');
+  assert.equal(st.can, true, 'الزرار بقى معطّل بعد أول رجوع');
+});
+
+test('الرجوع لصفحة الأصل خيار منفصل ومسمّى كده', async () => {
+  const w = world({ ls: { nvOtaArt: '999', nvOtaVer: '1311' }, idb: { html: big('bundle') } });
+  w.run('nvOtaRollbackOriginal()');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(w.store.nvOtaArt, undefined, 'الحزمة لسه معلّمة كشغالة');
+  assert.match(w.store.nvOtaWhy, /صفحة التطبيق الأصلية/);
+  assert.equal(w.reloads(), 1, 'مفيش إعادة تحميل');
 });

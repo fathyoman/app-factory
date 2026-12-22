@@ -2434,6 +2434,32 @@ function nvOtaMsg(t){var e=document.getElementById('otaNote');if(e){e.textConten
    الشِل بيقرا المفتاح html وبس. فالرجوع كله من هنا: بنحفظ الحزمة اللي كانت شغالة في مفتاح prev
    وقت أي تحديث، والزرار بيكتب prev مكان html ويعيد التحميل. مفيش حاجة أصلية مطلوبة.
    ولو مفيش prev (يعني اللي شغال هو صفحة الـAPK نفسها) بنقول الحقيقة بدل زرار ميت. */
+/* بيحفظ الصفحة اللي شغالة دلوقتي في مفتاح prev قبل أي تحديث جديد.
+   بيرجّع {saved, apk, ver} — ولو مفيش حاجة تتحفظ (مفيش حزمة ومفيش جسر) بيرجّع saved:false
+   بدل ما يدّعي إنه حفظ. */
+async function nvOtaSavePrev(){
+  var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer'),_curBase=localStorage.getItem('nvOtaBase');
+  var _prev=await new Promise(function(res){try{nvIdbGetKey('html',function(h){res(h||null);});}catch(e){res(null);}});
+  var _isApk=false;
+  if(!(_curVer&&_prev&&_prev.length>50000)){
+    _prev=nvOtaAppPageSource();_isApk=!!_prev;
+  }
+  if(!(_prev&&_prev.length>50000)){return {saved:false,apk:false,ver:null};}
+  var _ok=await new Promise(function(res){try{nvIdbPutKey('prev',_prev,function(ok){res(!!ok);});}catch(e){res(false);}});
+  if(!_ok){return {saved:false,apk:_isApk,ver:null};}
+  var _ver=_isApk?String(window.__nvVC||'?'):_curVer;
+  try{localStorage.setItem('nvOtaPrev',JSON.stringify({ver:_ver,art:_isApk?'':(_curArt||''),base:_curBase||'',seq:Number(localStorage.getItem('nvOtaSeq'))||1,apk:_isApk}));}catch(e){}
+  return {saved:true,apk:_isApk,ver:_ver};
+}
+
+/* صفحة التطبيق الأصلية كنص من الجسر. لو الجسر مش موجود في النسخة دي بنرجع null — مفيش تخمين. */
+function nvOtaAppPageSource(){
+  try{
+    if(!window.Android||!Android.otaAppPage){return null;}
+    var r=JSON.parse(Android.otaAppPage()||'{}');
+    return (r&&r.ok&&r.html&&String(r.html).length>50000)?String(r.html):null;
+  }catch(e){return null;}
+}
 function nvOtaPrev(){try{var j=JSON.parse(localStorage.getItem('nvOtaPrev')||'null');return (j&&j.ver)?j:null;}catch(e){return null;}}
 function nvOtaRollbackState(){
   var p=nvOtaPrev();
@@ -2453,8 +2479,8 @@ function nvOtaRollback(){
           localStorage.setItem('nvOtaVer',String(p.ver));
           if(p.art){localStorage.setItem('nvOtaArt',String(p.art));}
           localStorage.setItem('nvOtaTry','0');
+          /* nvOtaPrev بيفضل مكانه: الضغطة التانية كانت مابتلاقيش حاجة والزرار يبان كأنه اتكسر. */
           localStorage.setItem('nvOtaWhy','رجعت بإيدي للنسخة '+p.ver);
-          localStorage.removeItem('nvOtaPrev');
         }catch(e){}
         nvOtaApply();
       });
@@ -2472,6 +2498,15 @@ function nvOtaRollback(){
     return;
   }
   nvOtaMsg('مفيش نسخة سابقة محفوظة — اللي شغال دلوقتي هو صفحة التطبيق الأصلية، ومفيش تحديث صغير متنزّل ترجع منه.');
+}
+/* الرجوع لصفحة التطبيق الأصلية: خيار منفصل ومسمّى كده. مش بديل عن «النسخة السابقة». */
+function nvOtaRollbackOriginal(){
+  nvOtaMsg('برجع لصفحة التطبيق الأصلية…');
+  try{
+    ['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){localStorage.removeItem(k);});
+    localStorage.setItem('nvOtaWhy','رجعت بإيدي لصفحة التطبيق الأصلية');
+  }catch(e){}
+  nvIdbDelKey('html',function(){nvOtaApply();});
 }
 /* رجوع تلقائي كمان لما الردود تبوظ، مش بس لما الصفحة مافتحش: الشِل بيلقط اللي مابيفتحش،
    لكن حزمة بتفتح وبتبوّظ الردود كانت هتفضل شغالة. عدّادين فاشلين ورا بعض = رجوع. */
@@ -2500,6 +2535,13 @@ function nvOtaPaintRollback(){
   b.disabled=!st.can;
   if(st.can){b.onclick=nvOtaRollback;}
   box.appendChild(b);
+  /* الرجوع للأصل خيار تاني، ومكتوب إنه للأصل — مش بديل عن النسخة السابقة. */
+  if(localStorage.getItem('nvOtaArt')){
+    var b2=document.createElement('button');
+    b2.textContent='الرجوع لصفحة التطبيق الأصلية ('+String(window.__nvVC||'?')+')';
+    b2.onclick=nvOtaRollbackOriginal;
+    box.appendChild(b2);
+  }
 }
 function nvOtaApply(){location.replace(location.pathname.replace(/app\.html$/,'index.html'));}
 /* رقم النسخة للمستخدم بعلامة عشرية: 1310 → 13.10 و1309 → 13.09.
@@ -2610,18 +2652,16 @@ async function nvOtaDownload(info){
   if(!m||html.indexOf('</html>')<0||html.length<50000){throw new Error('ملف التحديث مش سليم');}
   var meta=JSON.parse(m[1]),VC=window.__nvVC||0;
   if(VC&&(Number(meta.minNative)>VC||Number(meta.base)<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
-  /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
-  try{
-    var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer'),_curBase=localStorage.getItem('nvOtaBase');
-    if(_curVer){
-      nvIdbGetKey('html',function(cur){
-        if(cur&&cur.length>50000){
-          nvIdbPutKey('prev',cur,function(){});
-          try{localStorage.setItem('nvOtaPrev',JSON.stringify({ver:_curVer,art:_curArt||'',base:_curBase||'',seq:Number(localStorage.getItem('nvOtaSeq'))||1}));}catch(e){}
-        }
-      });
-    }
-  }catch(e){}
+  /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى.
+     تلات حاجات كانت بتكسر الرجوع:
+     ١) الحفظ كان بيحصل بس لو اللي شغال حزمة (_curVer). أول تحديث بيتم على صفحة الـAPK نفسها،
+        فمكانش فيه نسخة سابقة، والزرار كان بيرمي لصفحة الأصل ويقول كده.
+     ٢) الحفظ كان callback مش متستنى، والكتابة الجديدة بتحصل بعده — فالـprev كان ممكن ياخد الصفحة
+        الجديدة بدل القديمة.
+     ٣) الرجوع كان بيمسح nvOtaPrev بعد أول استخدام، فالضغطة التانية مابتلاقيش حاجة.
+     دلوقتي: بنقرا الصفحة اللي شغالة (حزمة أو صفحة الأصل من الجسر)، بنكتبها prev، بنستنى الكتابة،
+     وبعدها بس بنكتب الجديد. */
+  try{await nvOtaSavePrev();}catch(e){}
   nvIdbPut(html,function(ok){
    if(!ok){nvOtaMsg('مقدرتش أخزّن التحديث على الموبايل.');return;}
    localStorage.setItem('nvOtaArt',String(info.ver||0));

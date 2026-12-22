@@ -848,6 +848,32 @@ public class MainActivity extends Activity {
                 }
             }
 
+            /**
+             * صفحة التطبيق الأصلية كنص (assets/www/app.html). محتاجة في الرجوع: أول تحديث صغير
+             * بيتم على صفحة الـAPK نفسها، ومن غير النص ده مفيش حاجة تتخزّن كنسخة سابقة —
+             * والزرار كان بيقول «رجعت لصفحة الأصل» بدل «رجعت للنسخة اللي قبله».
+             * قراءة من الأصول مرة واحدة، ومفيش أي كتابة ولا شبكة.
+             */
+            @JavascriptInterface public String otaAppPage() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    java.io.InputStream in = getAssets().open("www/app.html");
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(1 << 20);
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+                    in.close();
+                    String html = out.toString("UTF-8");
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", html.length() > 50000);
+                    o.put("bytes", html.length());
+                    o.put("html", html);
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"" + t.getClass().getSimpleName() + "\"}";
+                }
+            }
+
             /** Open the system file picker; the answer arrives at window.__onPickedFile. */
             @JavascriptInterface public String pickFile() {
                 if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
