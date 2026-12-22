@@ -11600,6 +11600,23 @@ var NovaCode=(function(){
       return res;
     }catch(e){res.err=String((e&&e.message)||e);return res;}
   }
+  /* الأسماء اللي ليها أكتر من تعريف. */
+  function dupNames(){
+    var ix=build(),out=[];
+    for(var name in ix.byName){if(ix.byName[name].length>1){out.push(name);}}
+    return out;
+  }
+  /* التعارض المؤكد: نسخة فعلية على window + أكتر من تعريف في نطاق عام. */
+  function conflictingNames(){
+    var out=[],list=dupNames();
+    for(var i=0;i<list.length;i++){
+      var b=bindings(list[i]);
+      if(b.collision){out.push({name:list[i],winner:b.winner,count:b.count});}
+    }
+    return out;
+  }
+  /* أرقام السطور من الصفحة الشغالة: المتصفح بيسلّمها أقصر بسطر من الملف، فبنقولها. */
+  var LINE_NOTE='(أرقام السطور من الصفحة الشغالة، وممكن تفرق سطر عن الملف)';
   /* تقرير الأسماء المتكرّرة: بيقول معزولة ولا متعارضة، ومين شغال دلوقتي. */
   function dupReport(limit){
     var ix=build(),lines=[],n=0;
@@ -11656,10 +11673,9 @@ var NovaCode=(function(){
     return out;
   }
   function reportLog(){
-    var errs=logErrors(3),lines=[];
-    if(!errs.length){
-      lines.push('السجل مفيش فيه أخطاء JS مسجّلة.');
-    }else{
+    var errs=logErrors(3),lines=[],holes=scopeHoles(),conf=conflictingNames(),dups=dupNames();
+    /* مشكلة حقيقية: خطأ في السجل، أو اسم بيتنادى من برّه بلوكه، أو تعارض مؤكد. */
+    if(errs.length){
       lines.push('آخر '+errs.length+' خطأ في السجل:');
       for(var i=0;i<errs.length;i++){
         var d=diagnose(errs[i].m);
@@ -11668,18 +11684,29 @@ var NovaCode=(function(){
         else if(d){lines.push('  '+d.reason);}
       }
     }
-    var holes=scopeHoles();
     if(holes.length){
-      lines.push('وفي الصفحة '+holes.length+' اسم في نفس الشكل (مش مؤكد لحد ما يظهر في السجل):');
+      lines.push('وفي الصفحة '+holes.length+' اسم معرّف جوه بلوك ملفوف وبيتنادى من برّه من غير نشر (مش مؤكد لحد ما يظهر في السجل):');
       for(var h=0;h<holes.length&&h<3;h++){
         lines.push('• '+holes[h].name+': معرّفة سطر '+holes[h].defLine+' في البلوك '+holes[h].defBlock+'، وبتتنادى سطر '+holes[h].callLine);
       }
-    }else{
-      lines.push('ومفيش في الصفحة اسم معرّف جوه بلوك ملفوف وبيتنادى من برّه من غير نشر.');
     }
-    /* الاسم المتكرّر كان بيطلع «الأخيرة بتلغي اللي قبلها» وده مش صح لما التعريفات معزولة. */
-    var dup=dupReport(3);
-    if(dup){lines.push(dup);}
+    /* التعارض في نفس النطاق مش عطل: بيتقال في سطر المتكرّرين، مش في وش «فيه مشكلة؟». */
+    if(!lines.length){
+      var clean='مفيش أخطاء مسجّلة، ومفيش اسم بيتنادى من برّه بلوكه.';
+      if(conf.length){
+        clean+=' فيه '+dups.length+' اسم متكرر، منهم '+conf.length+' متعارض في نفس النطاق ('+conf[0].name+'، واللي بيشتغل سطر '+conf[0].winner+') — الباقي معزول.';
+      }else if(dups.length){
+        clean+=' فيه '+dups.length+' اسم متكرر، كلهم معزولين — مش محتاجين مراجعة.';
+      }
+      return clean+'\n'+LINE_NOTE;
+    }
+    /* فيه مشكلة: التفصيل فوق، وسطر واحد عن المتكرّرين. */
+    var iso=dups.length-conf.length;
+    if(conf.length){lines.push('وفيه '+conf.length+' اسم متعارض في نفس النطاق ('+conf[0].name+'، واللي بيشتغل سطر '+conf[0].winner+')'+(iso>0?(' و'+iso+' معزول'):'')+' — مش عطل، بس يستاهل مراجعة.');}
+    else if(iso>0){
+      lines.push('وفيه '+iso+' اسم متكرر معزول (زي '+dups.slice(0,3).join('، ')+') — مش محتاجين مراجعة.');
+    }
+    lines.push(LINE_NOTE);
     return lines.join('\n');
   }
   function stats(){
@@ -11692,7 +11719,7 @@ var NovaCode=(function(){
     return {blocks:ix.blocks.length,functions:ix.fns.length,editable:editable,inIife:iife,exported:pub,holes:scopeHoles().length,chars:ix.src.length};
   }
   return {find:find,slice:slice,block:block,entry:entry,scopeHoles:scopeHoles,diagnose:diagnose,
-    bindings:bindings,live:live,dupReport:dupReport,
+    bindings:bindings,live:live,dupReport:dupReport,dupNames:dupNames,conflictingNames:conflictingNames,
     logErrors:logErrors,reportLog:reportLog,stats:stats,index:build};
 })();
 /* أمر عادي في الشات: «إيه المشكلة في السجل؟» بيجاوب من الفحص الحتمي، قبل أي مزوّد. */
@@ -11729,7 +11756,12 @@ function nvCodeCmd(txt){
         }
       }
     }catch(e){}
-    return {action:'find',reply:head+extra+'\n'+body};
+    return {action:'find',reply:head+extra+'\n'+body+'\n(أرقام السطور من الصفحة الشغالة، وممكن تفرق سطر عن الملف)'};
+  }
+  if(/الاسماء المتكرره|الأسماء المتكررة|جرد الاسماء|قايمة الاسماء/.test(t)){
+    var drep='';
+    try{drep=NovaCode.dupReport(20);}catch(e){drep='الفحص رمى: '+((e&&e.message)||e);}
+    return {action:'dups',reply:(drep||'مفيش أسماء متكرّرة في الصفحة.')};
   }
   if(/كام داله|احصائيات الكود|الفهرس/.test(t)){
     var st=NovaCode.stats();
