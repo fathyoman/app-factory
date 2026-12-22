@@ -36,6 +36,9 @@ object TtsInstall {
      * every start: a file is trusted while its stamp still matches its size and modification time, and
      * anything in doubt is hashed once here and then stamped. [hash] is injected so a test can count it.
      */
+    /* @JvmOverloads عشان NativeArz.java (جسر الصوت) بينادي installed(baseDir, model) من غير
+       الـhash — من غيرها الكوتلن بيولّد التوقيع الكامل بس، وجافا ما بتلاقيش الدالة. */
+    @JvmOverloads
     fun installed(
         baseDir: File,
         model: TtsPins.TtsModel = TtsPins.default(),
