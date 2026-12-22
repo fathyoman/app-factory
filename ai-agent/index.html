@@ -6621,6 +6621,8 @@ function speakReply(text){
         try{DG.add('tts','arz '+String(text||'').length+' حرف');}catch(e){}
         return;
       }
+      /* الملف موجود والمحرك مش محمّل: بنحمّله ونستنى، مش بنسقط على صوت الموبايل في صمت. */
+      if(az&&az.have&&!az.ready){if(nvArzLoadThenSpeak(String(text||''),az)){return;}}
     }catch(e){addStep('الصوت المصري (tiny-voca) فشل: '+((e&&e.message)||e));}
   }
   /* الصوت المصري (KemeTone): محرك تاني بيتحمّل عند الطلب، واللي بعده (الأردني) بيفضل fallback. */
@@ -6657,6 +6659,56 @@ renderNatural();
 /* حالة الصوت الجديد: من الجسر نفسه، ومفيش جسر معناها مش موجود — مش «جاهز». */
 function arzSt(){try{if(window.NativeArz){return JSON.parse(NativeArz.status());}}catch(e){}return {shim:false,data:false,have:false,ready:false,unpacking:false,install:'',why:'',err:''};}
 window.arzSt=arzSt;
+/* السبب بالحرف من الجسر: err الأول، وبعده تقرير التثبيت، وبعده وصف الحالة. */
+function nvArzWhy(s){
+  s=s||arzSt();
+  var why=String(s.err||'').trim();
+  if(!why){why=String(s.install||'').trim();}
+  if(!why){why=(s.have?'المحرك ما اتحمّلش':'الملف مش موجود')+(s.abi?(' ['+s.abi+']'):'');}
+  return why;
+}
+window.nvArzWhy=nvArzWhy;
+/* الملف موجود والمحرك مش محمّل: بنطلب التحميل ونستنى، ولو فشل بنقول السبب ونسقط على صوت الموبايل
+   بصراحة. مرة واحدة للنص الواحد عشان مايتكررش. */
+function nvArzLoadThenSpeak(text,az){
+  if(window.__nvArzWait&&window.__nvArzWait.text===text){return true;}
+  var w={text:text,t0:Date.now(),err0:String((az&&az.err)||'')};
+  window.__nvArzWait=w;
+  try{if(window.NativeArz&&NativeArz.ensure){NativeArz.ensure();}}catch(e){}
+  var tick=function(){
+    if(window.__nvArzWait!==w){return;}
+    var s=arzSt();
+    if(s.ready){window.__nvArzWait=null;speakReply(text);return;}
+    var fresh=s.err&&String(s.err)!==w.err0;
+    if(fresh||Date.now()-w.t0>45000){
+      window.__nvArzWait=null;
+      var why=nvArzWhy(s);
+      addStep('الصوت المصري (tiny-voca) ما اشتغلش: '+why+' — بيتكلم بصوت الموبايل دلوقتي.');
+      try{window.__eng='صوت الموبايل العادي (آلي)';if(window.Android&&Android.speak){engHold();nvVoiceStart();Android.speak(text);}}catch(e){}
+      return;
+    }
+    setTimeout(tick,700);
+  };
+  setTimeout(tick,700);
+  return true;
+}
+window.nvArzLoadThenSpeak=nvArzLoadThenSpeak;
+/* تحميل هادي عند الفتح: الملف موجود والمحرك ناقص → نحمّله من غير ما نستنى حد يدوس. */
+function nvArzAutoLoad(){
+  try{
+    if(!window.NativeArz){return false;}
+    if(vpk()!=='ar'){return false;}
+    var s=arzSt();
+    if(!s.have||s.ready){return false;}
+    try{NativeArz.ensure();}catch(e){return false;}
+    var n=0;
+    var chk=function(){n++;try{if(arzSt().ready){try{vsUpdate();}catch(e){}try{vlRender(true);}catch(e){}return;}}catch(e){}if(n<12){setTimeout(chk,2500);}};
+    setTimeout(chk,2500);
+    return true;
+  }catch(e){return false;}
+}
+window.nvArzAutoLoad=nvArzAutoLoad;
+try{setTimeout(function(){try{nvArzAutoLoad();}catch(e){}},3000);}catch(e){}
 /* نهاية المقطع لمحرك جوه التطبيق: نفس اللي __onSpeakDone بيعمله للطابور.
    من غيره sqSpeaking بيفضل true بعد أول مقطع، فباقي الرد بيتجمع ومحدش بيشغّله — ده اللي كان بيقطع
    الرد بعد أول جملة على tiny-voca (فتحي سمعه: وقف عند «الخفيف»). */
@@ -9625,7 +9677,7 @@ function vsEngine(){
   if(vpk()==='ar'){
     if(nvArzActive()){return 'مصري (tiny-voca)';}
     /* متحدد بس مش جاهز: بنقول الحقيقة — مش بنسمّيه صوت الموبايل كأنه هو اللي اتختار. */
-    try{var _az=arzSt();return 'مصري (tiny-voca) مش جاهز ('+(_az.have?'بيتجهّز':'مش منزّل')+') — بيتكلم بصوت الموبايل دلوقتي';}catch(e){}
+    try{var _az=arzSt();return (_az.have?'مصري (tiny-voca) — الملف موجود والمحرك مش محمّل':'مصري (tiny-voca) مش منزّل')+' — بيتكلم بصوت الموبايل دلوقتي';}catch(e){}
     return 'مصري (tiny-voca) مش جاهز — بيتكلم بصوت الموبايل دلوقتي';
   }
   if(vpk()==='nn'&&window.NativeTts){return 'نبرة نيتف (Piper Dii)';}
@@ -9848,6 +9900,18 @@ function vlRender(force){
     var bp=vsEl('button','جرّب','background:#334155;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bp.onclick=function(){vlPreview(x.id);};r.appendChild(bp);
     if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)||(x.id==='ar'&&!arzSt().shim)?'مش متاح':((x.id==='ar'&&!arzSt().have)?'نزّل':'استخدم'),'background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};r.appendChild(bu);}
     p.appendChild(r);
+    /* السبب سطر لوحده بعرض الشاشة: جوّه الصف بيتزنق في عمود ضيق ويتقطع كلمة كلمة. */
+    if(x.id==='ar'){
+      var _av=arzSt();
+      if(_av.have&&!_av.ready){
+        var _bw=vsEl('div',null,'display:flex;align-items:center;gap:8px;padding:0 8px 8px');
+        _bw.appendChild(vsEl('div','آخر سبب: '+nvArzWhy(_av),'flex:1;min-width:0;font-size:11px;color:#fca5a5;word-break:break-word'));
+        var _bc=vsEl('button','انسخ التقرير','flex:none;background:#334155;color:#fff;border:0;border-radius:8px!important;padding:4px 8px!important;font-size:11px!important;margin:0!important');
+        _bc.onclick=function(){try{copyTxt('arz status: '+NativeArz.status()+'\nreport: '+(NativeArz.report?NativeArz.report():''));}catch(e){}};
+        _bw.appendChild(_bc);
+        p.appendChild(_bw);
+      }
+    }
   });
 }
 async function vlPick(id){
@@ -9935,7 +9999,7 @@ window.vlPick=vlPick;window.vlPreview=vlPreview;
 var __vlList1=vlList;
 vlList=function(){var L=__vlList1();if(window.NativeArz){L.unshift({id:'ar',name:'مصري (tiny-voca)',desc:'أحدث صوت مصري: الموديل 27 ميجا بينزل مرة، وداتا espeak جوّه التطبيق. الصوت الأنثوي افتراضي، والمذكر فيه عيب معروف مع «يا فتحي».'});}return L;};
 var __vlState1=vlState;
-vlState=function(id){if(id==='ar'){var s=arzSt();if(!s.shim){return ['مش شغال على الجهاز','r'];}if(s.unpacking){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState1(id);};
+vlState=function(id){if(id==='ar'){var s=arzSt();if(!s.shim){return ['مش شغال على الجهاز','r'];}if(s.unpacking){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['الملف موجود — المحرك مش محمّل','a'];}return ['مش منزّل','g'];}return __vlState1(id);};
 var __vlPick1=vlPick;
 vlPick=async function(id){
   if(id!=='ar'){return __vlPick1(id);}

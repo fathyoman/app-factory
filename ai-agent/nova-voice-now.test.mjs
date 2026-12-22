@@ -53,6 +53,10 @@ function world(opts) {
       speakNatural(t) { calls.push('androidNatural:' + t); }
     },
     DG: { add() {} },
+    /* الفحص هنا مش محتاج الوقت يمشي: المؤقّتات بتتجمّع ومابتشتغلش، عشان الانتظار في
+       nvArzLoadThenSpeak ما يخلّيش الشيل يفضل عايش ٤٥ ثانية. */
+    setTimeout: () => 0,
+    clearTimeout: () => {},
     nvVoiceStart() {}, stopSpeech() {}, speakDone() {}, sqReset() {}, sqFinish() {},
     sqActive: false, sqDone: true, sq: [], sqSegments: 0, sqChars: 0,
     sqTimingLogged: false, sqSpeaking: false, sqLogTimeline() {}, sqPump() {}
@@ -62,7 +66,8 @@ function world(opts) {
       status() {
         return JSON.stringify({ shim: true, have: !!opts.have, ready: !!opts.ready, unpacking: false });
       },
-      speak(t) { calls.push('arz:' + t); }
+      speak(t) { calls.push('arz:' + t); },
+      ensure() { calls.push('ensure'); }
     };
   }
   ctx.window = ctx;
@@ -71,7 +76,8 @@ function world(opts) {
   vm.runInContext(
     'var liveOn=false,ttsOn=false,ttsT=0,speakWatch=0,voiceOn=true,naturalOn=false,nbSkip=false,natFbOn=false,gtOff=false;\n'
       + sliceFn('vpk') + '\n' + sliceFn('arzSt') + '\n' + sliceFn('nvArzActive') + '\n'
-      + sliceFn('vsEngine') + '\n' + sliceFn('engHold') + '\n' + sliceFn('speakReply'),
+      + sliceFn('vsEngine') + '\n' + sliceFn('engHold') + '\n'
+      + sliceFn('nvArzWhy') + '\n' + sliceFn('nvArzLoadThenSpeak') + '\n' + sliceFn('speakReply'),
     ctx
   );
   return { ctx, calls, steps, store };
@@ -85,21 +91,24 @@ test('مختار مصري والملف جاهز: السطر يقول مصري، 
   assert.deepEqual(w.calls, ['arz:أهلا يا فتحي'], 'المحرك مانطقش بالصوت المصري المختار');
 });
 
-test('مختار مصري والملف مش جاهز: السطر يقول الحقيقة، والمحرك يقع على صوت الموبايل', () => {
+/* 1310: الصف كان بيقول «اتنزّل» والسطر «مش جاهز (بيتجهّز)» ومحدش كان بيحمّل المحرك. بقى:
+   السطر بيقول الحالة الرابعة بكلامها، وspeakReply بيطلب التحميل بدل ما يسقط في صمت. */
+test('مختار مصري والملف موجود والمحرك مش محمّل: السطر يقولها، والمحرك بيطلب التحميل', () => {
   const w = world({ ready: false, have: true });
   assert.equal(vm.runInContext('nvArzActive()', w.ctx), false);
   const label = vm.runInContext('vsEngine()', w.ctx);
-  assert.match(label, /مصري \(tiny-voca\) مش جاهز/);
+  assert.match(label, /الملف موجود والمحرك مش محمّل/);
   assert.match(label, /صوت الموبايل/);
   vm.runInContext('speakReply("أهلا")', w.ctx);
-  assert.ok(w.calls.some((c) => c.indexOf('android:') === 0), 'مفيش وقوع على صوت الموبايل');
+  assert.ok(w.calls.indexOf('ensure') >= 0, 'ما طلبش تحميل المحرك وهو موجود');
+  assert.ok(!w.calls.some((c) => c.indexOf('android:') === 0), 'سقط على صوت الموبايل قبل ما يحاول');
   assert.ok(!w.calls.some((c) => c.indexOf('arz:') === 0), 'نطق بالمصري وهو مش جاهز');
 });
 
 test('مختار مصري والجسر نفسه مش موجود: مفيش ادّعاء إنه بيتكلم مصري', () => {
   const w = world({ ready: true, have: true, nativeArz: false });
   assert.equal(vm.runInContext('nvArzActive()', w.ctx), false);
-  assert.match(vm.runInContext('vsEngine()', w.ctx), /مش جاهز/);
+  assert.match(vm.runInContext('vsEngine()', w.ctx), /مش منزّل/);
 });
 
 test('السطر والمحرك بيقروا من نفس الشرط: مفيش حالة يقول مصري وينطق موبايل', () => {
