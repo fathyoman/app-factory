@@ -493,6 +493,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-notes.js"></script>
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
+<script src="nova-models.js"></script>
 <script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
 <script src="nova-identity.js"></script>
@@ -642,6 +643,96 @@ var MODEL='gemini-flash-latest';
 var GMODELS=['gemini-flash-latest'];var gmIdx=0;
 try{var sm=JSON.parse(localStorage.getItem('aiGModels2')||'null');if(sm&&sm.length){GMODELS=sm;}}catch(e){}
 try{var tmx=localStorage.getItem('aiTtsModel');if(tmx&&window.Android&&Android.setTtsModel){Android.setTtsModel(tmx);}}catch(e){}
+
+/* ===== قايمة الموديلات من ملف =====
+   فتحي طلب إن أي موديل جديد أو تغيير في الافتراضي يوصله من غير نسخة جديدة. الملف (models.json) بيتقرا
+   هنا، والتحقق كله في nova-models.js: مزود معروف، وموديل موجود في كتالوج التطبيق، وصيغة صح. أي غلط
+   = الملف يترمي كله والتطبيق يفضل على اللي جواه. الملف ما يقدرش يضيف مزود ولا موديل بره الكتالوج،
+   فمستحيل يوجّه التطبيق لمكان جديد من بره. */
+function nvModelsCtx(){
+  var cat={gemini:[],groq:[],openrouter:[],custom:[],pollinations:['openai'],local:['auto','0.6b','1.7b','4b']};
+  try{(GMODELS||[]).forEach(function(m){if(m&&cat.gemini.indexOf(m)<0){cat.gemini.push(m);}});}catch(e){}
+  if(cat.gemini.indexOf('gemini-flash-latest')<0){cat.gemini.push('gemini-flash-latest');}
+  try{var g=JSON.parse(localStorage.getItem('aiGModels2')||'[]');(g||[]).forEach(function(m){if(m&&cat.gemini.indexOf(m)<0){cat.gemini.push(m);}});}catch(e){}
+  try{var q=localStorage.getItem('groqModel');if(q){cat.groq.push(q);}}catch(e){}
+  try{var o=localStorage.getItem('orModel');if(o){cat.openrouter.push(o);}}catch(e){}
+  try{var c=localStorage.getItem('customModel');if(c){cat.custom.push(c);}}catch(e){}
+  return {catalog:cat};
+}
+function nvModelsApplyText(txt){
+  if(!window.NovaModels){return null;}
+  var state={pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto')};
+  var r=null;
+  try{r=NovaModels.apply(txt,nvModelsCtx(),state);}catch(e){return null;}
+  if(!r||!r.applied){return r||null;}
+  try{
+    if(r.mode){localStorage.setItem('aiModelMode',r.mode);}
+    if(r.droppedPin){
+      if(r.pin){localStorage.setItem('aiModelPin',r.pin);}else{localStorage.removeItem('aiModelPin');}
+      try{if(typeof addMsg==='function'){addMsg('nova',r.message);}else if(typeof nvSay==='function'){nvSay(r.message);}}catch(e){}
+      try{if(window.DG&&DG.add){DG.add('models',r.message);}}catch(e){}
+    }
+    var d=r.value&&r.value.def;
+    if(d&&d.provider==='gemini'&&d.model){
+      var i=GMODELS.indexOf(d.model);
+      if(i>0){GMODELS.splice(i,1);GMODELS.unshift(d.model);gmIdx=0;}
+      MODEL=d.model;
+    }
+    window.__nvModelLabels=(r.value&&r.value.labels)||{};
+  }catch(e){}
+  return r;
+}
+/* مصدر الملف على النت: مستودع فتحي نفسه، قراءة عامة والكتابة بحسابه. الفرع ثابت (main)،
+   والملف اللي جوه التطبيق بيفضل الأساس لحد ما المنزّل يعدّي نفس التحقق. */
+var NV_MODELS_URL='https://raw.githubusercontent.com/fathyoman/app-factory/main/ai-agent/models.json';
+var NV_MODELS_CACHE='nvModelsCache';
+function nvModelsBoot(){
+  /* ١) المثبت جوه التطبيق: الأساس دايمًا، ومابيستناش نت. */
+  var base=null;
+  try{
+    var x=new XMLHttpRequest();x.open('GET','models.json',false);x.send(null);
+    if(x.responseText){base=nvModelsApplyText(x.responseText);}
+  }catch(e){}
+  if(!base){
+    try{fetch('models.json',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(tx){if(tx){nvModelsApplyText(tx);}}).catch(function(){});}catch(e){}
+  }
+  /* ٢) نسخة نزلت قبل كده: لو بصمتها مطابقة، بتتطبق بدل المثبت (هي أحدث). */
+  try{
+    var c=JSON.parse(localStorage.getItem(NV_MODELS_CACHE)||'null');
+    if(c&&c.text&&window.NovaModels&&NovaModels.cacheIsSound(c.text,c.sha)){
+      nvModelsApplyText(c.text);
+    }
+  }catch(e){}
+  /* ٣) تحديث في الخلفية: محاولة واحدة، مهلة قصيرة، ومفيش أي رسالة لو فشلت. */
+  try{nvModelsRefresh();}catch(e){}
+  return base;
+}
+function nvModelsRefresh(){
+  if(!window.NovaModels||!window.fetch){return;}
+  var ac=null;
+  try{ac=new AbortController();}catch(e){ac=null;}
+  var t=setTimeout(function(){try{if(ac){ac.abort();}}catch(e){}},4000);
+  fetch(NV_MODELS_URL,{cache:'no-store',signal:ac?ac.signal:undefined})
+    .then(function(r){return r.ok?r.text():'';})
+    .then(function(tx){
+      if(!tx){return;}
+      var r=null;
+      try{r=NovaModels.acceptRemote(tx,nvModelsCtx(),{pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto')});}catch(e){r=null;}
+      if(!r||!r.applied){
+        /* ملف نزّل بايظ أو مش متوقع: المثبت بيفضل شغال، والسبب في سجل التشخيص بس. */
+        try{if(window.DG&&DG.add){DG.add('models','منزّل مرفوض: '+((r&&r.reason)||'خطأ'));}}catch(e){}
+        return;
+      }
+      try{localStorage.setItem(NV_MODELS_CACHE,JSON.stringify({sha:r.sha,text:tx,at:Date.now()}));}catch(e){}
+      nvModelsApplyText(tx);
+    })
+    .catch(function(e){
+      /* أوف لاين أو مهلة: مفيش رسالة، مفيش أثر على التطبيق. */
+      try{if(window.DG&&DG.add){DG.add('models','تحديث الملف مافيش: '+((e&&e.name)||'خطأ'));}}catch(e2){}
+    })
+    .then(function(){clearTimeout(t);});
+}
+try{nvModelsBoot();}catch(e){}
 function cleanKey(k){return String(k||'').replace(/[^\x21-\x7E]/g,'');}
 function vpk(){var p=localStorage.getItem('aiVoicePick');if(p!==null&&p!=='kt'){return p;}
   /* بدون نت: الصوت اللي بيشتغل من غير شبكة هو صوت الجهاز الأصلي (نيتف). لو جاهز، هو الأول،
