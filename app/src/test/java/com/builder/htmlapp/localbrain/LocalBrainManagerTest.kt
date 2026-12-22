@@ -124,7 +124,9 @@ class LocalBrainManagerTest {
         assertTrue("the reason must name what is loaded: " + r.reason, r.reason.contains("دماغ نوفا"))
         assertTrue("the reason must say the second model was not started: " + r.reason,
             r.reason.contains("موديل تقيل شغال"))
-        assertEquals(BrainState.NOT_LOADED, second.state)
+        /* الرفض ده فشل بسبب، مش «ما بدأش»: الحالة بتتسجّل ERROR ورسالتها هي السبب، عشان الشاشة
+           تقول السبب بدل ما تفضل تقرا NOT_LOADED وتقول «المحرك ما بدأش» للأبد. */
+        assertEquals(BrainState.ERROR, second.state)
         assertEquals(0, second.failureCount)
         /* Once the first model is unloaded the slot is free again. */
         first.unload()
