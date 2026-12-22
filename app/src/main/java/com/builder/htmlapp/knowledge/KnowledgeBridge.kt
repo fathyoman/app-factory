@@ -22,7 +22,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * كل ميثود بتسأل TrustedCaller الأول — نفس بوابة باقي الجسور.
  */
-class KnowledgeBridge(
+/* @JvmOverloads: MainActivity (جافا) بينادي بـ(context, trusted) بس. من غيرها الكومبايلر
+   الكوتلن مش بيولّد الصيغة الناقصة، والجافا بتقع: constructor cannot be applied to given types
+   (CI run 51035900189، MainActivity.java:567). */
+class KnowledgeBridge @JvmOverloads constructor(
     private val context: Context,
     private val trusted: TrustedCaller,
     private val manifestUrl: String = DEFAULT_MANIFEST
