@@ -554,6 +554,27 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 .mact.nvIr .nvi{padding:6px 10px;display:inline-flex;align-items:center;justify-content:center;color:#a9b0b8}
 .mact.nvIr .nvi:active{background:rgba(255,255,255,.14)}
 
+/* ===== مفيش سكرول متداخل: السكرول الوحيد في صفحة الإعدادات هو .sbody.
+   أي كارت أو قايمة جوه الإعدادات بتطول مع الصفحة، ومفيش max-height ولا overflow بيقصّها ===== */
+#settings .sbody .card,
+#settings .sbody .pad,
+#settings .sbody #nvThemeCard,
+#settings .sbody #nvThemeCard .nvrow,
+#settings .sbody #permList,
+#settings .sbody [id$="List"],
+#settings .sbody [id$="list"],
+#settings .sbody [class*="list"],
+#settings .sbody .fld{
+  max-height:none!important;
+  overflow:visible!important;
+  overscroll-behavior:auto!important;
+}
+#settings .sbody .card>*{max-height:none!important}
+/* الحقول النصية بس هي اللي ليها سكرول داخلي، وده طبيعي */
+#settings .sbody textarea,
+#settings .sbody select,
+#settings .sbody input{overflow:auto}
+
 </style>
 </head>
 <body>
