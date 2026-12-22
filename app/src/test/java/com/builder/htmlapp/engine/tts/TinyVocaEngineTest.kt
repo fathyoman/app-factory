@@ -98,20 +98,49 @@ class TinyVocaEngineTest {
         catch (e: IllegalStateException) { assertTrue(e.message!!.contains("فونيمات غلط")) }
     }
 
+    /**
+     * Ready is size *and* verification now, not size alone.
+     *
+     * The files this test used to call ready were zeros written to the pinned length — exactly the
+     * case the review found: the right size with the wrong bytes counted as installed and the engine
+     * loaded it. A pin with a hash cannot be satisfied by zeros, so the ready-true half runs on a
+     * size-only model (the shape a config file has), and the hashed case asserts the refusal.
+     * [TtsStampTest] owns the hashing itself.
+     */
     @Test
-    fun ready_means_the_pinned_files_are_on_disk_at_their_size() {
+    fun ready_means_the_pinned_files_are_there_and_verified() {
         val dir = File(System.getProperty("java.io.tmpdir"), "nova-tv-" + System.nanoTime())
-        val e = engine()
-        assertFalse("no folder means not ready", e.ready())
-        val modelDir = TtsInstall.dirFor(dir, model)
-        modelDir.mkdirs()
+        assertFalse("no folder means not ready", engine().ready())
+
+        /* The real model: files at the pinned length, filled with zeros. Not ready. */
+        val real = engine()
+        val realDir = TtsInstall.dirFor(dir, model)
+        realDir.mkdirs()
         model.files.forEach { f ->
-            val out = File(modelDir, f.name)
-            java.io.RandomAccessFile(out, "rw").use { raf -> raf.setLength(f.bytes) }
+            java.io.RandomAccessFile(File(realDir, f.name), "rw").use { raf -> raf.setLength(f.bytes) }
         }
+        real.baseDir = dir
+        assertFalse("the pinned length with the wrong bytes is not ready", real.ready())
+        realDir.deleteRecursively()
+
+        /* A size-only model: the pinned size is the whole check. */
+        val sizeOnly = TtsPins.TtsModel(
+            id = "test", label = "اختبار", repo = "r/r", revision = "abc", license = "x",
+            sampleRate = 24000,
+            files = listOf(TtsPins.TtsFile("a.bin", 4L, ""), TtsPins.TtsFile("b.bin", 3L, "")),
+            voices = listOf(TtsPins.TtsVoice("v", 1, "v")),
+            defaultVoice = "v", dir = "tts/test", note = ""
+        )
+        val e = TinyVocaEngine(sizeOnly, object : TinyVocaEngine.Phonemizer {
+            override fun phonemize(text: String) = phones(4)
+        }, TinyVocaEngine.Runner { _, _, _, _ -> tone(240) })
+        val sizeDir = TtsInstall.dirFor(dir, sizeOnly)
+        sizeDir.mkdirs()
+        File(sizeDir, "a.bin").writeBytes(byteArrayOf(1, 2, 3, 4))
+        File(sizeDir, "b.bin").writeBytes(byteArrayOf(5, 6, 7))
         e.baseDir = dir
-        assertTrue("every file at the pinned size means ready", e.ready())
-        File(modelDir, model.files.first().name).delete()
+        assertTrue("every file at the pinned size, with no hash pinned", e.ready())
+        File(sizeDir, "b.bin").delete()
         assertFalse("one missing file means not ready", e.ready())
         dir.deleteRecursively()
     }
