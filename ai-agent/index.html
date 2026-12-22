@@ -1557,7 +1557,11 @@ function swOn(id){
   }catch(e){}
   return false;
 }
-function syncSw(){var a=document.querySelectorAll('#settings .sw');for(var i=0;i<a.length;i++){a[i].classList.toggle('on',swOn(a[i].getAttribute('data-for')));}}
+/* السويتشات اللي في الإعدادات بتتزامن من مفتاح مكتوب في data-for. سويتش الموديل مش منهم:
+   حالته من الاختيار المحفوظ (brainSelTier)، وbrainRefresh هو اللي بيرسمه. قبل كده syncSw كان
+   بيمسح «on» من أي سويتش من غير data-for، فسويتش الموديل كان بيولّع وينطفي في أقل من 600 مللي
+   (الإنترفال اللي تحت) والصف بيفضل عليه الإطار الأزرق — شاشتين بيقولوا حاجتين مختلفتين. */
+function syncSw(){var a=document.querySelectorAll('#settings .sw');for(var i=0;i<a.length;i++){var k=a[i].getAttribute('data-for');if(!k){continue;}a[i].classList.toggle('on',swOn(k));}}
 function rowTap(id){var b=document.getElementById(id);if(b){b.click();}setTimeout(syncSw,80);setTimeout(syncSw,500);}
 function saveSettingsUI(){saveSettings();}
 function guardOn(){return !!(window.Android&&Android.guardStatus&&Android.guardStatus()==='on');}
@@ -1703,7 +1707,10 @@ function brainPick(t){
   localStorage.setItem('aiBrainTier',t);
   try{b.setTier(t);}
   catch(e){
-    nvSay('الموديل ماتغيّرش: '+((e&&e.message)||e),row);
+    /* الاختيار محفوظ فوق، فاللي فشل هو التشغيل مش الاختيار. الشاشة لازم تقول كده، والسويتش
+       يفضل على اختياره: brainRefresh بيرسم من brainSelTier (اللي بيقرا aiBrainTier). */
+    try{brainRefresh();}catch(e2){}
+    nvSay('اختيارك اتحفظ: '+t+'. بس التطبيق رفض يشغّله: '+((e&&e.message)||e)+'.',row);
     return;
   }
   /* The engine's own answer, not the tap, decides what the screen shows. If the choice did not
@@ -1926,7 +1933,7 @@ function brainDel(){
   if(!b||!b.deleteModel){nvSay('مسح الموديل مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDelBtn'));return;}
   b.deleteModel();setTimeout(brainRefresh,800);
 }
-function brainTierSet(){var v=(document.getElementById('brainTier')||{}).value||'auto';localStorage.setItem('aiBrainTier',v);var b=brainB();if(b&&b.setTier){b.setTier(v);}setTimeout(brainRefresh,300);}
+function brainTierSet(){var el=document.getElementById('brainTier');if(!el){return;}var v=el.value||'auto';localStorage.setItem('aiBrainTier',v);var b=brainB();if(b&&b.setTier){b.setTier(v);}setTimeout(brainRefresh,300);}
 window.__onBrainProgress=function(p){try{if(p%10===0){DG.add('dl','progress '+p+'%');}}catch(_){}var st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn');if(dl){dl.textContent='بينزل '+p+'%';}if(st){st.textContent='بينزل '+p+'%';}};
 window.__onBrainDone=function(ok,note){
   try{DG.add('dl','done ok='+ok+' '+note);}catch(_){}
@@ -3995,7 +4002,8 @@ var NOVA_NOTES={
    {t:'أي إصلاح بتستأذنك الأول: شاشة فيها هيتغيّر إيه وليه، وزرار سماح ورفض، ومفيش تغيير قبل السماح',try:'لما تقترح إصلاح، الشاشة بتظهر لوحدها'},
    {t:'بعد السماح بتفحص نفسها ١٢ فحص، ولو أي واحد فشل التعديل بيرجع في نفس اللحظة',try:'التستات: nova-patch.test.mjs'},
    {t:'«رجّع آخر خطوة» بترجّع آخر تعديل، ولو مش قابل للعكس بتقول كده',try:'قول: رجّع آخر خطوة'},
-   {t:'التحديث بقى يطبّق لوحده بعد ما البصمة تتأكد، وأزرار التحديث بقت جوه الشاشة',try:'لما ينزل تحديث، التطبيق يطبّقه من غير دوسة'}
+   {t:'التحديث بقى يطبّق لوحده بعد ما البصمة تتأكد، وأزرار التحديث بقت جوه الشاشة',try:'لما ينزل تحديث، التطبيق يطبّقه من غير دوسة'},
+   {t:'سويتش الموديل بقى بيفضل مولّع على اختيارك، ومابيرجعش مقفول لوحده',try:'الإعدادات ← دماغ نوفا: اختار موديل، واستنى ثانيتين — السويتش لازم يفضل مولّع والسطر تحته يقول «مختار»'}
  ],
  /* 1312: خطّ الشكل الجديد فوق 1311. البنود دي مكتوبة من الفرق اللي في الكود نفسه:
     تحية واقتراحات في الشاشة الفاضية، تنسيق الردود، وسماعة/مشاركة تحت كل رد. */
