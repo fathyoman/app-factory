@@ -766,6 +766,9 @@ function nvModelsRefresh(){
 /* ترحيل لمرة واحدة: الوضع الموجود قبل ميزة الملف هو اختيار المستخدم، مش افتراضي ملف. */
 try{nvModelsMigrateUserMode();}catch(e){}
 try{nvModelsBoot();}catch(e){}
+/* البدايات: بعد ما الشات يبقى جاهز، وبعد قرار مخزّن (سقف/هدوء/إيقاف/تأجيل). لو الجسر مش موجود،
+   الكلام بيبان في الشات بس. */
+setTimeout(function(){try{if(window.NovaInit){NovaInit.onOpen();}}catch(e){}},5000);
 function cleanKey(k){return String(k||'').replace(/[^\x21-\x7E]/g,'');}
 function vpk(){var p=localStorage.getItem('aiVoicePick');if(p!==null&&p!=='kt'){return p;}
   /* بدون نت: الصوت اللي بيشتغل من غير شبكة هو صوت الجهاز الأصلي (نيتف). لو جاهز، هو الأول،
@@ -7517,6 +7520,163 @@ function nvResumeReply(list,q){
 window.NovaResume={cue:nvResumeCue,resolve:nvProjResolve,reply:nvResumeReply,score:nvProjScore,norm:nvProjNorm,addTask:nvProjAddTask,doneTask:nvProjDoneTask,stepLine:nvStepLine};
 /* ===== نهاية «كمّلي مشروعنا» ===== */
 
+/* ===== نوفا تبدأ الكلام: أسباب مكتوبة، سقف، ساعات هدوء، ومفتاح إيقاف واحد =====
+ * القاعدة الأولى: مفيش كلام من غير سبب مخزّن ومقروء من فعل — مش من إحساس. كل بداية بتتسجل في
+ * `aiInit.log` بسببها ونصّها ووقتها، فاللي بيقراها بعدين يعرف ليه اتكلمت.
+ * القاعدة التانية: السقف (٢ في اليوم) وساعات الهدوء ومفتاح الإيقاف بيتحكموا قبل أي كلام.
+ * «مش دلوقتي» بتطوّل الفترة (٣ أيام) — مش استنّى ساعة وأسأل تاني.
+ * القاعدة التالتة: أي تصحيح من فتحي بيتخزن في `aiLessons`، وأي سؤال زي اللي اتصحّح بيتقفل —
+ * مش يتكرر. والنص ما بيقولش «أنا زعلانة» أو أي إحساس: بيقول اللي شايفاه من الفعل.
+ */
+var NV_INIT_MAX_PER_DAY=2;
+var NV_INIT_QUIET_FROM=22;   /* من ١٠ بالليل */
+var NV_INIT_QUIET_TO=8;      /* لحد ٨ الصبح */
+var NV_INIT_SNOOZE_DAYS=3;   /* «مش دلوقتي» */
+var NV_INIT_STALL_DAYS=3;    /* مشروع واقف من غير حركة */
+function nvInitState(){
+  var st=null;
+  try{st=JSON.parse(localStorage.getItem('aiInit')||'null');}catch(e){st=null;}
+  if(!st||typeof st!=='object'){st={};}
+  st.day=st.day||'';
+  st.count=Number(st.count)||0;
+  st.muted=!!st.muted;
+  st.nextAt=Number(st.nextAt)||0;
+  st.log=st.log||[];
+  return st;
+}
+function nvInitSave(st){try{localStorage.setItem('aiInit',JSON.stringify(st));}catch(e){}return st;}
+function nvInitDayKey(now){var d=new Date(now);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function nvInitQuiet(now){
+  var h=new Date(now).getHours();
+  if(NV_INIT_QUIET_FROM<=NV_INIT_QUIET_TO){return h>=NV_INIT_QUIET_FROM&&h<NV_INIT_QUIET_TO;}
+  return h>=NV_INIT_QUIET_FROM||h<NV_INIT_QUIET_TO;
+}
+/* التصحيحات: أي تصحيح بيتحول درس، والدرس بيتقرا قبل أي سؤال. المفتاح نص مطبّع عشان الصياغة تتغير. */
+function nvLessons(){try{return JSON.parse(localStorage.getItem('aiLessons')||'[]')||[];}catch(e){return [];}}
+function nvLessonFor(key){
+  var k=nvProjNorm(key);if(!k){return null;}
+  var ls=nvLessons();
+  for(var i=ls.length-1;i>=0;i--){var lk=nvProjNorm(ls[i]&&ls[i].key);if(lk&&lk===k){return ls[i];}}
+  return null;
+}
+function nvLessonAdd(key,what,src){
+  var ls=nvLessons();
+  ls.push({at:Date.now(),key:String(key||''),what:String(what||''),src:String(src||'تصحيح من المستخدم')});
+  try{localStorage.setItem('aiLessons',JSON.stringify(ls.slice(-200)));}catch(e){}
+  return ls[ls.length-1];
+}
+/* الأسباب: كل واحد بيقرا من فعل مخزّن. مفيش سبب = مفيش كلام. */
+function nvInitReasons(now){
+  var out=[];
+  try{
+    var ps=JSON.parse(localStorage.getItem('aiProjects')||'[]')||[];
+    ps.forEach(function(p){
+      var last=Number(p&&p.created)||0;
+      (p&&p.log||[]).forEach(function(x){var t=x&&x.at?Number(x.at):0;if(t>last){last=t;}});
+      var openT=(p&&p.tasks||[]).filter(function(t){return !t.done;})[0];
+      var days=last?(now-last)/86400000:999;
+      if(openT&&days>=NV_INIT_STALL_DAYS){
+        out.push({kind:'stalled',key:'مشروع:'+p.name,why:'مشروع «'+p.name+'» واقف من '+Math.floor(days)+' يوم، والمهمة المفتوحة: '+openT.t,
+          text:'مشروع «'+p.name+'» واقف من '+Math.floor(days)+' يوم. المهمة المفتوحة: '+openT.t+'. تحب نكمّل فيها دلوقتي؟'});
+      }
+    });
+  }catch(e){}
+  try{
+    var rs=JSON.parse(localStorage.getItem('aiReminders')||'[]')||[];
+    rs.filter(function(r){return r&&r.at&&r.at<=now&&!r.done;}).slice(0,1).forEach(function(r){
+      out.push({kind:'due',key:'تذكير:'+String(r.title||r.id),why:'تذكير فات معاده: '+String(r.title||''),
+        text:'عندك تذكير فات معاده: '+String(r.title||'')+'. تحب أفكرك تاني بعدين؟'});
+    });
+  }catch(e){}
+  try{
+    var pr=JSON.parse(localStorage.getItem('aiPromises')||'[]')||[];
+    pr.filter(function(x){return x&&x.at&&x.at<=now&&!x.done;}).slice(0,1).forEach(function(x){
+      out.push({kind:'promise',key:'وعد:'+String(x.what||''),why:'حاجة قلت إنك هترجع بيها: '+String(x.what||''),
+        text:'أنا قلت قبل كده إني هرجع لك بـ'+String(x.what||'')+'. تحب نخلصها؟'});
+    });
+  }catch(e){}
+  /* سبب رابع: تصحيح قديم لسه مفتوح (درس اتسجل ومحصلش بعده حاجة). */
+  var ls=nvLessons();
+  /* الدرس وظيفته يسكّت السؤال اللي اتصحّح، مش يبقى هو نفسه بداية كلام. عشان كده لازم يكون
+     مفتوح صريح (open:true) عشان يتقال. */
+  var openL=ls.filter(function(l){return l&&l.open===true&&l.what;}).slice(-1)[0];
+  if(openL){out.push({kind:'lesson',key:'درس:'+String(openL.key||''),why:'تصحيح سابق: '+String(openL.what),
+    text:'آخر تصحيح منك كان: '+String(openL.what)+'. أخدت بالي ومش هعمل زي اللي اتصلّح تاني.'});}
+  return out;
+}
+/* القرار كله هنا: نقي، ومخزّن، ومقروء من الفعل. */
+function nvInitDecide(now,opts){
+  opts=opts||{};
+  var st=nvInitState();
+  var day=nvInitDayKey(now);
+  if(st.day!==day){st.day=day;st.count=0;}
+  var quiet=opts.quietOverride===true?false:nvInitQuiet(now);
+  if(st.muted){return {fire:false,why:'مقفولة',state:st};}
+  if(now<st.nextAt){return {fire:false,why:'مؤجلة لحد '+new Date(st.nextAt).toISOString().slice(0,10),state:st};}
+  if(quiet){return {fire:false,why:'ساعات هدوء',state:st};}
+  if(st.count>=NV_INIT_MAX_PER_DAY){return {fire:false,why:'وصلت السقف النهارده ('+st.count+'/'+NV_INIT_MAX_PER_DAY+')',state:st};}
+  var reasons=nvInitReasons(now);
+  var fresh=reasons.filter(function(r){
+    var asked=(st.log||[]).some(function(l){return l&&l.key===r.key&&(now-(Number(l.at)||0))<7*86400000;});
+    if(asked&&r.kind!=='lesson'){return false;}
+    var lsn=nvLessonFor(r.key);
+    if(lsn&&lsn.silent!==false){return false;}
+    return true;
+  });
+  if(!fresh.length){return {fire:false,why:'مفيش سبب جديد',state:st};}
+  return {fire:true,reason:fresh[0],state:st};
+}
+function nvInitMark(now,reason,how){
+  var st=nvInitState();
+  var day=nvInitDayKey(now);
+  if(st.day!==day){st.day=day;st.count=0;}
+  st.count=Number(st.count||0)+1;
+  st.log=(st.log||[]).concat([{at:now,key:reason&&reason.key||'',why:reason&&reason.why||'',how:String(how||'open')}]).slice(-100);
+  return nvInitSave(st);
+}
+/* «مش دلوقتي»: بتطوّل الفترة، ومابتخليش نفس السؤال يرجع بعد ساعة. */
+function nvInitSnooze(now,key){
+  var st=nvInitState();
+  st.nextAt=now+NV_INIT_SNOOZE_DAYS*86400000;
+  st.log=(st.log||[]).concat([{at:now,key:String(key||''),why:'مش دلوقتي',how:'snooze'}]).slice(-100);
+  nvInitSave(st);
+  return st.nextAt;
+}
+function nvInitMute(on){var st=nvInitState();st.muted=!!on;nvInitSave(st);return st.muted;}
+function nvInitText(reason){return reason?String(reason.text||''):'';}
+/* أوامر البدايات: مفتاح إيقاف واحد، و«مش دلوقتي» بتطوّل. حتمية، قبل أي مزوّد. */
+function nvInitCommand(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  if(/^(مش دلوقتي|مش دلوقت|مش الان|مش الآن|مش وقته)$/.test(t)){
+    return {action:'snooze',reply:'تمام، مش هبدأ كلام من نفسي لمدة '+NV_INIT_SNOOZE_DAYS+' أيام. لو عايزني أرجع قبل كده قول «شغّل البدايات».'};
+  }
+  if(/اقفل البدايات|وقف البدايات|بلاش تبدأ|متبدأش لوحدك/.test(t)){
+    return {action:'mute',reply:'تمام، البدايات اتقفلت. مش هبدأ كلام من نفسي لحد ما تقول «شغّل البدايات».'};
+  }
+  if(/شغل البدايات|رجّع البدايات|ابدأ لوحدك/.test(t)){
+    return {action:'unmute',reply:'رجّعت البدايات. مش هتكون أكتر من '+NV_INIT_MAX_PER_DAY+' في اليوم، وفي ساعات الصحيان بس.'};
+  }
+  return null;
+}
+function nvInitOnOpen(){
+  var now=Date.now();
+  var d=nvInitDecide(now);
+  if(!d.fire){return false;}
+  var text=nvInitText(d.reason);
+  if(!text){return false;}
+  try{addMsg('bot',text);}catch(e){return false;}
+  /* إشعار بره التطبيق لو الجسر موجود؛ لو مش موجود الكلام في الشات قايم لوحده. */
+  try{if(window.Android&&Android.notify){Android.notify('نوفا',text);}}catch(e){}
+  try{if((voiceOn||liveOn)&&window.Android){speakReply(text);}}catch(e){}
+  nvInitMark(now,d.reason,'open');
+  return true;
+}
+window.NovaInit={decide:nvInitDecide,mark:nvInitMark,snooze:nvInitSnooze,mute:nvInitMute,reasons:nvInitReasons,
+  state:nvInitState,quiet:nvInitQuiet,text:nvInitText,lessonAdd:nvLessonAdd,lessonFor:nvLessonFor,lessons:nvLessons,
+  max:NV_INIT_MAX_PER_DAY,snoozeDays:NV_INIT_SNOOZE_DAYS,command:nvInitCommand,onOpen:nvInitOnOpen};
+/* ===== نهاية «نوفا تبدأ الكلام» ===== */
+
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
 function visionReady(){return !!visionSt().ready;}
 function visionRead(base64,ms){
@@ -7626,6 +7786,19 @@ async function send(source){
         addMsg('bot',_q.answer);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_q.answer);HIST.push({role:'model',text:_q.answer,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
+        return;
+      }
+    }
+    /* أوامر البدايات (مفتاح الإيقاف و«مش دلوقتي»): حتمية، قبل أي مزوّد. */
+    if(_t&&!pendingAttach&&window.NovaInit){
+      var _ic=null;
+      try{_ic=nvInitCommand(_t);}catch(e){_ic=null;}
+      if(_ic&&_ic.reply){
+        try{if(_ic.action==='snooze'){nvInitSnooze(Date.now(),'');}else if(_ic.action==='mute'){nvInitMute(true);}else if(_ic.action==='unmute'){nvInitMute(false);}}catch(e){}
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_ic.reply);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ic.reply);HIST.push({role:'model',text:_ic.reply,ts:Date.now()});}catch(e){}
         return;
       }
     }
