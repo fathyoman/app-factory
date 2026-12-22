@@ -87,7 +87,10 @@ class LocalBrainManager(
                sentence the screen can show. */
             if (!slot.tryReserve(slotKey, slotName)) {
                 val msg = HeavyModelSlot.busyMessage(slot.holderLabel() ?: "موديل تاني")
+                /* الحالة كانت بتفضل NOT_LOADED على الرفض ده: الشاشة تقرا NOT_LOADED وتقول «المحرك
+                   ما بدأش» وهي الحقيقة إنه اترفض. الرفض فشل، ولازم يتسجّل فشل بسبب. */
                 lastError = msg
+                state = BrainState.ERROR
                 log.add("REFUSED [BUSY] $msg")
                 return LoadResult.Failed(msg, FailureKind.BUSY)
             }
@@ -115,7 +118,11 @@ class LocalBrainManager(
                 return LoadResult.Ok(m)
             } catch (t: OutOfMemoryError) {
                 closeQuietly(e)
-                return fail("out of memory while loading", FailureKind.OUT_OF_MEMORY)
+                val m = safeMemory()
+                /* الأرقام جنب الرسالة: من غيرها «مش كفاية رام» مش قابلة للتصرف ولا للتصديق. */
+                val why = "out of memory while loading" +
+                    (if (m != null) " (pss=${m.pssKb}kB heap=${m.javaHeapUsedKb}kB freeSpaceReported=${free}B)" else "")
+                return fail(why, FailureKind.OUT_OF_MEMORY)
             } catch (t: Throwable) {
                 closeQuietly(e)
                 return fail("engine load failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}", FailureKind.ENGINE)
