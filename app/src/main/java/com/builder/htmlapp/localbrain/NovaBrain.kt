@@ -240,6 +240,42 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     /** Which model this phone gets, what it costs to download, and how far along it is. */
+    /**
+     * تجربة تحميل حقيقية: بتبدأ load() على العامل وترجع فورًا. الحالة بعدها بتتقرا من statusJson
+     * (LOADING → READY أو ERROR مع lastError)، فمفيش بروتوكول جديد ومفيش انتظار في خيط الويب.
+     * السبب: المحرك بيتحمّل أول ما حد يطلب رد محلي. تليفون ما طلبش ولا مرة، حالته NOT_LOADED
+     * وده مش عطل — بس كمان مش دليل إنه شغال. الزرار ده بيحوّل الشك إلى قياس.
+     */
+    @JavascriptInterface
+    fun loadTest(): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        return try {
+            val pin = GgufBrain.pinForJob(app)
+            val mgr = GgufBrain.manager(app)
+            val freeRam = AndroidProbes.availRamBytes(app)
+            out.put("tier", pin.tier)
+            out.put("needRamMb", pin.needFreeRamBytes / (1024 * 1024))
+            out.put("availRamMb", freeRam / (1024 * 1024))
+            out.put("ramFits", BrainPins.ramFits(pin, freeRam))
+            out.put("state", mgr.state.name)
+            if (mgr.isReady) {
+                out.put("started", false)
+                out.put("why", "already_ready")
+                return out.toString()
+            }
+            /* الرفض من غير سبب ظاهر كان بيخلّي الشاشة تقول «ما بدأش» للأبد. هنا بنقول السبب. */
+            bridge.execute {
+                try { mgr.load() } catch (_: Throwable) {}
+            }
+            out.put("started", true)
+            out.toString()
+        } catch (t: Throwable) {
+            try { out.put("started", false).put("why", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+            out.toString()
+        }
+    }
+
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""

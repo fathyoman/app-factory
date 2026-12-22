@@ -148,4 +148,18 @@ class LocalBrainManagerTest {
         assertTrue(m.generate(null, "two") is GenResult.Ok)
         assertTrue(shared.isHeld())
     }
+
+    @Test fun aRefusedLoadIsAFailureNotAnEngineThatNeverStarted() {
+        /* الرفض من موديل تاني كان بيسيب الحالة NOT_LOADED: الشاشة تقراها وتقول «المحرك ما بدأش»،
+           والحقيقة إنه اترفض بسبب. الحالتين مختلفتين ولازم يبانوا مختلفين. */
+        val slot = HeavyModelSlot()
+        val other = mgr({ FakeEngine() }, slot = slot)
+        assertTrue(other.generate(null, "hi") is GenResult.Ok)   // بياخد السلوت
+        val second = mgr({ FakeEngine() }, slot = slot)
+        val r = second.generate(null, "hi")
+        assertTrue(r is GenResult.Failed)
+        assertEquals(FailureKind.BUSY, (r as GenResult.Failed).kind)
+        assertEquals(BrainState.ERROR, second.state)
+        assertNotNull(second.lastError)
+    }
 }

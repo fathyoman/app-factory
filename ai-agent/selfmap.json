@@ -2477,6 +2477,7 @@
         "jobPoll",
         "jobAbandon",
         "jobBusy",
+        "loadTest",
         "statusJson",
         "download",
         "booksProbe",
