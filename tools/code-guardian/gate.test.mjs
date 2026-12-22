@@ -68,10 +68,9 @@ test('البوابة بتفرّق: الـ25 المسجّلة بتعدّي، وت
   assert.doesNotMatch(r.out, /ai-agent\/index\.html — /, 'المخالفات القديمة بقت جديدة');
 });
 
-test('reseal-guard بيرفض أي ملف بره الحارس', () => {
-  const r = run(['reseal-guard', '--paths', 'ai-agent/index.html']);
-  assert.equal(r.code, 3, 'إعادة بصم ملف محمي مش من الحارس لازم تترفض: ' + r.out);
-  assert.match(r.out, /مش من ملفات الحارس/);
+test('مفيش أمر بيعيد بصم كود الحارس', () => {
+  const src = readFileSync(new URL('./guardian.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /reseal-guard|resealGuard|commandResealGuard/, 'رجعت قدرة إعادة البصم');
 });
 
 test('أمر البوابة موجود وبيشتغل', () => {

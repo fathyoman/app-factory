@@ -4,7 +4,6 @@
  *   node tools/code-guardian/guardian.mjs check           فحص الشغل الحالي
  *   node tools/code-guardian/guardian.mjs check --json    نفس الفحص بصيغة للبرامج
  *   node tools/code-guardian/guardian.mjs gate            بوابة CI: الجديدة بس هي اللي بتفشل
- *   node tools/code-guardian/guardian.mjs reseal-guard --paths a,b   إعادة بصم كود الحارس وبس
  *   node tools/code-guardian/guardian.mjs status          ملخص سريع
  *   node tools/code-guardian/guardian.mjs record ...      يسجّل تغيير بسبب ونطاق ومخاطر
  *   node tools/code-guardian/guardian.mjs registry build  يبني السجل والبصمة من جديد
@@ -207,40 +206,6 @@ function commandBuildRegistry(args) {
   return 0;
 }
 
-/* إعادة بصم كود الحارس نفسه بعد تغيير فيه، وبس.
- *
- * `registry build` بيعيد بصم كل الملفات المحمية، وده بيغطي أي مخالفة قديمة في التطبيق — ممنوع.
- * الأمر ده بيلمس ملفات الحارس هو بس (guardian.mjs، lib/guard.mjs، surfaces.mjs لو اتطلب)، عشان
- * تعديل في الحارس مايخلّيش الـCI أخضر بإنه يمسح مخالفات التطبيق. أي ملف بره الحارس بيترفض.
- */
-function commandResealGuard(args) {
-  const root = findRoot(args.root);
-  const guardSources = [
-    `${GUARDIAN_DIR}/guardian.mjs`,
-    `${GUARDIAN_DIR}/lib/guard.mjs`,
-    `${GUARDIAN_DIR}/surfaces.mjs`
-  ];
-  const asked = String(args.paths || '').split(',').map((p) => p.trim()).filter(Boolean);
-  if (!asked.length) throw new FailClosed('قول أي ملفات الحارس (-paths a,b)');
-  const seal = loadJson(root, SEAL_FILE);
-  const changed = [];
-  for (const rel of asked) {
-    if (!guardSources.includes(rel)) {
-      throw new FailClosed(rel + ' مش من ملفات الحارس، فمش من حق الأمر ده يعيد بصمته');
-    }
-    const entry = fileEntry(root, rel);
-    const i = (seal.files || []).findIndex((f) => f.path === rel);
-    if (i >= 0) seal.files[i] = entry;
-    const g = (seal.guard_files || []).find((f) => f.path === rel);
-    if (g) g.sha256 = entry.sha256;
-    changed.push(rel);
-  }
-  seal.self_pin = sealSelfPin(seal);
-  writeFileSync(join(root, SEAL_FILE), JSON.stringify(seal, null, 2) + '\n', 'utf8');
-  process.stdout.write('اتعاد بصم كود الحارس: ' + changed.join(', ') + '\n');
-  return 0;
-}
-
 /* البوابة: نفس الفحص، وقرار مختلف. مخالفة مسجّلة في baseline.json بتعدّي، والجديدة بتفشل. */
 function commandGate(args) {
   const root = findRoot(args.root);
@@ -273,7 +238,6 @@ function main() {
   try {
     if (command === 'check') return commandCheck(args);
     if (command === 'gate') return commandGate(args);
-    if (command === 'reseal-guard') return commandResealGuard(args);
     if (command === 'status') return commandStatus(args);
     if (command === 'record') return commandRecord(args);
     if (command === 'registry' && args._[1] === 'build') return commandBuildRegistry(args);

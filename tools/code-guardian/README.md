@@ -20,7 +20,6 @@ node tools/code-guardian/guardian.mjs record --purpose "..." --reason "..." \
 
 ```bash
 node tools/code-guardian/guardian.mjs gate                     # بوابة الـCI
-node tools/code-guardian/guardian.mjs reseal-guard --paths a,b  # إعادة بصم كود الحارس نفسه وبس
 ```
 
 رموز الخروج:
@@ -40,9 +39,9 @@ node tools/code-guardian/guardian.mjs reseal-guard --paths a,b  # إعادة ب�
 المسجّلة بتفضل ظاهرة في `check` عشان فتحي يراجعها. كل سطر فيه بيقول الكوميت اللي جاب المخالفة،
 والسطر بيتشال لما المخالفة تتصلح فعلًا (والبوابة بتطبع اللي اتصلح ومش متشال).
 
-`reseal-guard` بيعيد بصم ملفات الحارس نفسه (تعديل في الحارس لازم يبان، مش يتغطى)، وبيرفض أي ملف
-بره `tools/code-guardian/`. `registry build` مش بيستخدم في الـCI لأنه بيعيد بصم كل الملفات المحمية،
-وده بيغطي مخالفات التطبيق القديمة.
+مفيش أمر بيعيد بصم كود الحارس: تعديل في الحارس نفسه بيظهر كـ`GUARD_TAMPER` و`PROTECTED_MODIFIED`
+لحد ما فتحي يقرر (إذن موثّق أو رجوع التعديل). `registry build` مش بيستخدم في الـCI لأنه بيعيد بصم
+كل الملفات المحمية، وده بيغطي مخالفات التطبيق القديمة.
 
 ### `--baseline`
 
