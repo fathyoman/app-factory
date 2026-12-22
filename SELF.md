@@ -15,13 +15,13 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 154 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
 - **forgePage** (forgePage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -47,7 +47,7 @@
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
 
-## كل الأزرار (152)
+## كل الأزرار (154)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -116,6 +116,8 @@
 | (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
 | (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
 | (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
+| (بلا id) | اختار ملف قاعدة الكتب | nvKbImport() | اختار ملف قاعدة الكتب |
+| (بلا id) | حدّث الحالة | nvKbStatus() | حدّث الحالة |
 | asrBtn | نزّل موديل التفريغ | nvAsrDownload() | نزّل موديل التفريغ |
 | orbMiniBtn | الكرة فوق الشات شغالة | orbMiniTog() | الكرة فوق الشات شغالة |
 | avBtn | نزّل الأفاتار | avDownload() | نزّل الأفاتار |
@@ -206,20 +208,20 @@
 ## الجسور (14)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:530 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:549 |
-| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:550 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:558 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:561 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:564 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:572 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:573 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:576 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:596 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:597 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:607 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:534 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
+| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:554 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:557 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:562 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:565 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:568 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:573 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:577 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:578 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:581 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:601 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:602 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:612 |
 
 ### طرق الجسور
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set

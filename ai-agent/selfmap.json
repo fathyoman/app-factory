@@ -23,7 +23,7 @@
   },
   "counts": {
     "screens": 16,
-    "buttons": 152,
+    "buttons": 154,
     "bridges": 14,
     "permissions": 29,
     "settings": 118,
@@ -97,6 +97,8 @@
         "تشيك على آخر نسخة",
         "حمّل وثبّت مباشرة",
         "افتح التحميل",
+        "اختار ملف قاعدة الكتب",
+        "حدّث الحالة",
         "asrBtn",
         "orbMiniBtn",
         "avBtn",
@@ -189,7 +191,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 11790,
+      "line": 11824,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
@@ -205,7 +207,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 11830,
+      "line": 11864,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -228,7 +230,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "nt-size:14px;font-family:inherit} .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;l",
-      "line": 12014,
+      "line": 12048,
       "buttons": [
         "كمّل القراءة"
       ],
@@ -243,7 +245,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 12204,
+      "line": 12238,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -1246,6 +1248,30 @@
     },
     {
       "kind": "button",
+      "id": "(بلا id)",
+      "label": "اختار ملف قاعدة الكتب",
+      "handler": "nvKbImport()",
+      "where": "اختار ملف قاعدة الكتب",
+      "line": 431,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "حدّث الحالة",
+      "handler": "nvKbStatus()",
+      "where": "حدّث الحالة",
+      "line": 431,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
       "id": "asrBtn",
       "label": "نزّل موديل التفريغ",
       "handler": "nvAsrDownload()",
@@ -1669,7 +1695,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 11790,
+      "line": 11824,
       "keys": [
         "زرار",
         "زر"
@@ -1681,7 +1707,7 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 11825,
+      "line": 11859,
       "keys": [
         "زرار",
         "زر"
@@ -1693,7 +1719,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 11825,
+      "line": 11859,
       "keys": [
         "زرار",
         "زر"
@@ -1705,7 +1731,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 11825,
+      "line": 11859,
       "keys": [
         "زرار",
         "زر"
@@ -1717,7 +1743,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 11825,
+      "line": 11859,
       "keys": [
         "زرار",
         "زر"
@@ -1729,7 +1755,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 11825,
+      "line": 11859,
       "keys": [
         "زرار",
         "زر"
@@ -1741,7 +1767,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 11833,
+      "line": 11867,
       "keys": [
         "زرار",
         "زر"
@@ -1753,7 +1779,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 11837,
+      "line": 11871,
       "keys": [
         "زرار",
         "زر"
@@ -1765,7 +1791,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 11841,
+      "line": 11875,
       "keys": [
         "زرار",
         "زر"
@@ -1777,7 +1803,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 11841,
+      "line": 11875,
       "keys": [
         "زرار",
         "زر"
@@ -1789,7 +1815,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 11909,
+      "line": 11943,
       "keys": [
         "زرار",
         "زر"
@@ -1801,7 +1827,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 11911,
+      "line": 11945,
       "keys": [
         "زرار",
         "زر"
@@ -1813,7 +1839,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 11914,
+      "line": 11948,
       "keys": [
         "زرار",
         "زر"
@@ -1825,7 +1851,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 11949,
+      "line": 11983,
       "keys": [
         "زرار",
         "زر"
@@ -1837,7 +1863,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 11956,
+      "line": 11990,
       "keys": [
         "زرار",
         "زر"
@@ -1849,7 +1875,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 11958,
+      "line": 11992,
       "keys": [
         "زرار",
         "زر"
@@ -1861,7 +1887,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 11966,
+      "line": 12000,
       "keys": [
         "زرار",
         "زر"
@@ -1873,7 +1899,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 11969,
+      "line": 12003,
       "keys": [
         "زرار",
         "زر"
@@ -1885,7 +1911,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 11969,
+      "line": 12003,
       "keys": [
         "زرار",
         "زر"
@@ -1897,7 +1923,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 11978,
+      "line": 12012,
       "keys": [
         "زرار",
         "زر"
@@ -1909,7 +1935,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 11982,
+      "line": 12016,
       "keys": [
         "زرار",
         "زر"
@@ -1921,7 +1947,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 12014,
+      "line": 12048,
       "keys": [
         "زرار",
         "زر"
@@ -1933,7 +1959,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 12143,
+      "line": 12177,
       "keys": [
         "زرار",
         "زر"
@@ -1945,7 +1971,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 12207,
+      "line": 12241,
       "keys": [
         "زرار",
         "زر"
@@ -1957,7 +1983,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 12207,
+      "line": 12241,
       "keys": [
         "زرار",
         "زر"
@@ -1969,7 +1995,7 @@
       "label": "افحص الصوت",
       "handler": "audioProbeRun()",
       "where": "افحص الصوت",
-      "line": 12208,
+      "line": 12242,
       "keys": [
         "زرار",
         "زر",
@@ -1984,7 +2010,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 12208,
+      "line": 12242,
       "keys": [
         "زرار",
         "زر"
@@ -1996,7 +2022,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 12209,
+      "line": 12243,
       "keys": [
         "زرار",
         "زر"
@@ -2008,7 +2034,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 12988,
+      "line": 13022,
       "keys": [
         "زرار",
         "زر",
@@ -2025,7 +2051,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 13026,
+      "line": 13060,
       "keys": [
         "زرار",
         "زر"
@@ -2037,7 +2063,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 13625,
+      "line": 13659,
       "keys": [
         "زرار",
         "زر"
@@ -2320,8 +2346,8 @@
       "id": "NovaVoice",
       "label": "NovaVoice",
       "java": "Object",
-      "line": 530,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:530",
+      "line": 534,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:534",
       "methods": [],
       "keys": [
         "جسر",
@@ -2337,8 +2363,8 @@
       "id": "NovaAvatar",
       "label": "NovaAvatar",
       "java": "Object",
-      "line": 549,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:549",
+      "line": 553,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
       "methods": [],
       "keys": [
         "جسر",
@@ -2351,8 +2377,8 @@
       "id": "NovaTg",
       "label": "NovaTg",
       "java": "NovaTelegram",
-      "line": 550,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:550",
+      "line": 554,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:554",
       "methods": [],
       "keys": [
         "جسر",
@@ -2365,8 +2391,8 @@
       "id": "NovaTheme",
       "label": "NovaTheme",
       "java": "com.builder.htmlapp.theme.NovaThemeBridge",
-      "line": 553,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:553",
+      "line": 557,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:557",
       "methods": [
         "current",
         "ids",
@@ -2386,8 +2412,8 @@
       "id": "NovaBrain",
       "label": "NovaBrain",
       "java": "com.builder.htmlapp.localbrain.NovaBrain",
-      "line": 558,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:558",
+      "line": 562,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:562",
       "methods": [
         "jobStart",
         "jobPoll",
@@ -2420,8 +2446,8 @@
       "id": "NovaRecall",
       "label": "NovaRecall",
       "java": "com.builder.htmlapp.localbrain.NovaRecall",
-      "line": 561,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:561",
+      "line": 565,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:565",
       "methods": [
         "add",
         "addBatch",
@@ -2449,8 +2475,8 @@
       "id": "NovaVision",
       "label": "NovaVision",
       "java": "com.builder.htmlapp.ocr.NovaVision",
-      "line": 564,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:564",
+      "line": 568,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:568",
       "methods": [
         "statusJson",
         "readStart",
@@ -2471,8 +2497,8 @@
       "id": "NovaKnowledge",
       "label": "NovaKnowledge",
       "java": "com.builder.htmlapp.knowledge.KnowledgeBridge",
-      "line": 567,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:567",
+      "line": 573,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
       "methods": [
         "status",
         "canned",
@@ -2496,8 +2522,8 @@
       "id": "NovaSelfLog",
       "label": "NovaSelfLog",
       "java": "com.builder.htmlapp.SelfLog",
-      "line": 572,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:572",
+      "line": 577,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:577",
       "methods": [
         "line"
       ],
@@ -2513,8 +2539,8 @@
       "id": "NovaBand",
       "label": "NovaBand",
       "java": "com.builder.htmlapp.band.NovaBandBridge",
-      "line": 573,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
+      "line": 578,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:578",
       "methods": [
         "state",
         "start",
@@ -2533,8 +2559,8 @@
       "id": "NovaContract",
       "label": "NovaContract",
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
-      "line": 576,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:576",
+      "line": 581,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:581",
       "methods": [
         "enabled",
         "accept",
@@ -2554,8 +2580,8 @@
       "id": "NovaBridge",
       "label": "NovaBridge",
       "java": "com.builder.htmlapp.access.AccessApi",
-      "line": 596,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:596",
+      "line": 601,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:601",
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -2599,8 +2625,8 @@
       "id": "NovaLifecycleNative",
       "label": "NovaLifecycleNative",
       "java": "LifecycleBridge",
-      "line": 597,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:597",
+      "line": 602,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:602",
       "methods": [],
       "keys": [
         "جسر",
@@ -2614,8 +2640,8 @@
       "id": "NativeTts",
       "label": "NativeTts",
       "java": "Object",
-      "line": 607,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:607",
+      "line": 612,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:612",
       "methods": [],
       "keys": [
         "جسر",

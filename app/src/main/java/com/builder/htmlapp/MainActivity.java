@@ -25,6 +25,8 @@ public class MainActivity extends Activity {
     /** المهمة اللي بتشتغل على الشاشة دلوقتي. واحدة بس في المرة، زي /agent في تليجرام. */
     private static volatile com.builder.htmlapp.engine.AgentLoop agentRunning;
     private com.builder.htmlapp.theme.NovaThemeBridge themeBridge;
+    /* جسر قاعدة سلمى محفوظ في حقل عشان منتقي الملفات يرجّع له الملف اللي المستخدم اختاره. */
+    private com.builder.htmlapp.knowledge.KnowledgeBridge knowledgeBridge;
     private ValueCallback<Uri[]> fileCallback;
     private android.view.View lockOverlay;
     private android.view.View splashView;
@@ -57,6 +59,8 @@ public class MainActivity extends Activity {
     private static final int VOICE_PERMISSION_REQUEST = 1005;
     private static final int READ_FILE_REQUEST = 1006;
     private static final int RESTORE_FILE_REQUEST = 1007;
+    /* استيراد قاعدة الكتب: المستخدم بينزّل الملف بنفسه برّه التطبيق وبيختاره هنا. */
+    private static final int IMPORT_DB_REQUEST = 1008;
     /* الكاميرا والاتصال: الكاميرا بترجع متأخرة (onActivityResult) والصفحة بتستنى window.__onPhoto؛
        الاتصال بيرجع على طول لأنه شاشة، مش فعل. */
     private static final int CAPTURE_REQUEST = 1008;
@@ -564,8 +568,9 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");
         // «مكتبة سلمى»: بحث عربي في الكتب اللي على الجهاز. القاعدة نفسها مش في الـAPK —
         // بتتنزّل مرة على الجهاز، وكل علم له جدول بحث لوحده. القراءة بس: مفيش كتابة هنا.
-        w.addJavascriptInterface(new com.builder.htmlapp.knowledge.KnowledgeBridge(
-                MainActivity.this, this::isTrustedCaller), "NovaKnowledge");
+        knowledgeBridge = new com.builder.htmlapp.knowledge.KnowledgeBridge(
+                MainActivity.this, this::isTrustedCaller);
+        w.addJavascriptInterface(knowledgeBridge, "NovaKnowledge");
         // «الشريط الحي»: إشعار دائم في الستاتس بار بيتحرك مع المهمة وبيختفي لما تخلص. لو الموبايل
         // مش هيوريه (أندرويد 13 من غير إذن، أو القناة مقفولة) الصفحة بترسمه بنفسها — مش بتسكت.
         // نسخة التطوير بس: الصفحة بتكتب سطور لوج عشان الإيميوليتر يقرا ردود الموديل المحلي.
@@ -817,6 +822,26 @@ public class MainActivity extends Activity {
                     i.setType("*/*");
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivityForResult(i, RESTORE_FILE_REQUEST);
+                    return "{\"ok\":true}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"مقدرتش أفتح منتقي الملفات: " + t.getClass().getSimpleName() + "\"}";
+                }
+            }
+
+            /**
+             * استيراد قاعدة الكتب: بيفتح منتقي الملفات، والملف المختار بيتنسخ بالبلوكات جوه
+             * مساحة التطبيق (مش بيدخل الرام ومش بيطلع لأي سيرفر). الرد في window.__onKnowledgeImport.
+             */
+            @JavascriptInterface public String importKnowledgeDb() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                if (knowledgeBridge == null) { return "{\"ok\":false,\"why\":\"جسر قاعدة الكتب مش متحمّل\"}"; }
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/octet-stream", "application/x-sqlite3", "application/vnd.sqlite3"});
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, IMPORT_DB_REQUEST);
                     return "{\"ok\":true}";
                 } catch (Throwable t) {
                     return "{\"ok\":false,\"why\":\"مقدرتش أفتح منتقي الملفات: " + t.getClass().getSimpleName() + "\"}";
@@ -4090,6 +4115,43 @@ public class MainActivity extends Activity {
                         } catch (Throwable ignored) { }
                     }
                 });
+            }
+        } else if (requestCode == IMPORT_DB_REQUEST) {
+            final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            final WebView wv = w;
+            if (uri == null) {
+                if (wv != null) {
+                    wv.post(new Runnable() { public void run() {
+                        try { wv.evaluateJavascript("window.__onKnowledgeImport && window.__onKnowledgeImport('{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}')", null); } catch (Throwable ignored) { }
+                    } });
+                }
+            } else {
+                String nm = null;
+                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
+                final String name = nm == null ? "" : nm;
+                /* النسخ بيحصل على خيط خلفي: ٢٫٤ جيجا على خيط الواجهة بيجمّد التطبيق. */
+                new Thread(new Runnable() {
+                    public void run() {
+                        String payload;
+                        java.io.InputStream in = null;
+                        try {
+                            in = getContentResolver().openInputStream(uri);
+                            if (in == null) { payload = "{\"ok\":false,\"why\":\"مقدرتش أفتح الملف\"}"; }
+                            else { payload = knowledgeBridge.importFrom(in, name).toString(); }
+                        } catch (Throwable t) {
+                            payload = "{\"ok\":false,\"why\":\"" + String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()).replace("\\", " ").replace("\"", " ") + "\"}";
+                        } finally {
+                            try { if (in != null) { in.close(); } } catch (Throwable ignored) { }
+                        }
+                        final String out = payload;
+                        final WebView page = w;
+                        if (page != null) {
+                            page.post(new Runnable() { public void run() {
+                                try { page.evaluateJavascript("window.__onKnowledgeImport && window.__onKnowledgeImport(" + org.json.JSONObject.quote(out) + ")", null); } catch (Throwable ignored) { }
+                            } });
+                        }
+                    }
+                }, "nova-knowledge-import").start();
             }
         } else if (requestCode == CAPTURE_REQUEST) {
             final String payload = captureResult(resultCode == RESULT_OK);

@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface
 import com.builder.htmlapp.access.TrustedCaller
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -40,6 +41,8 @@ class KnowledgeBridge @JvmOverloads constructor(
     private val dbFile = File(dir, DB_NAME)
     private val partFile = File(dir, "$DB_NAME.part")
     private val metaFile = File(dir, "manifest.json")
+    /* علامة الاستيراد: القاعدة جت من ملف المستخدم، مش من تنزيل. */
+    private val importedFile = File(dir, "imported.json")
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "nova-knowledge").apply { isDaemon = true } }
     private val running = AtomicBoolean(false)
     private val store = KnowledgeStore(dbFile.absolutePath)
@@ -50,6 +53,7 @@ class KnowledgeBridge @JvmOverloads constructor(
         if (!trusted.ok()) return "{\"ready\":false,\"state\":\"denied\"}"
         val s = store.status()
         s.put("bytesOnDisk", dbFile.length())
+        if (importedFile.isFile) { s.put("imported", true) }
         s.put("partial", partFile.length())
         s.put("downloading", running.get())
         if (lastError.isNotEmpty()) s.put("lastError", lastError)
@@ -157,6 +161,70 @@ class KnowledgeBridge @JvmOverloads constructor(
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         metaFile.writeText(body)
         return JSONObject(body)
+    }
+
+    /**
+     * استيراد القاعدة اللي المستخدم نزّلها بنفسه واختارها من التخزين.
+     *
+     * مفيش شبكة هنا خالص: النسخ بالبلوكات إلى salma.db.part (فالملف ٢٫٤ جيجا مابيدخلش الرام)،
+     * وبعدها فحص الشكل (أول ١٦ بايت لازم يكونوا «SQLite format 3\0»)، وبعدها إغلاق القاعدة
+     * واستبدالها. أي فشل بيمسح الـ.part وبيرجّع السبب بالحرف — مفيش نجاح من غير ملف صالح.
+     *
+     * بيتنادى من MainActivity بعد ما المستخدم يختار الملف، على خيط خلفي.
+     */
+    fun importFrom(input: InputStream, name: String): JSONObject {
+        val out = JSONObject()
+        if (!trusted.ok()) { return out.put("ok", false).put("why", "المتصل مش موثوق") }
+        if (!running.getAndSet(true)) {
+            try {
+                partFile.delete()
+                var total = 0L
+                FileOutputStream(partFile).use { fout ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        fout.write(buf, 0, n)
+                        total += n
+                    }
+                    fout.flush()
+                }
+                val head = ByteArray(16)
+                val read = FileInputStream(partFile).use { it.read(head) }
+                if (read < 16 || !KnowledgeImport.looksLikeSqlite(head)) {
+                    partFile.delete()
+                    return out.put("ok", false).put("why", "الملف ده مش قاعدة SQLite (أول ١٦ بايت مش متطابقة)")
+                }
+                if (total < 4096) {
+                    partFile.delete()
+                    return out.put("ok", false).put("why", "الملف صغير أوي (" + total + " بايت) — مش قاعدة كاملة")
+                }
+                store.close()
+                if (dbFile.exists() && !dbFile.delete()) {
+                    partFile.delete()
+                    return out.put("ok", false).put("why", "مش قادر أستبدل القاعدة القديمة")
+                }
+                if (!partFile.renameTo(dbFile)) {
+                    partFile.delete()
+                    return out.put("ok", false).put("why", "مش قادر أحط الملف في مساحة التطبيق")
+                }
+                /* علامة محلية: القاعدة دي جت من استيراد، فمفيش تنزيل بعدها. ملف منفصل عن
+                   manifest.json عشان مسار التنزيل ما يتلخبطش. */
+                importedFile.writeText(JSONObject()
+                    .put("imported", true).put("bytes", total)
+                    .put("name", name ?: "").put("at", System.currentTimeMillis()).toString())
+                lastError = ""
+                return out.put("ok", true).put("bytes", total)
+            } catch (t: Throwable) {
+                lastError = (t.message ?: t.javaClass.simpleName).take(200)
+                partFile.delete()
+                return out.put("ok", false).put("why", lastError)
+            } finally {
+                try { input.close() } catch (t: Throwable) { }
+                running.set(false)
+            }
+        }
+        return out.put("ok", false).put("why", "فيه عملية على القاعدة شغالة دلوقتي، استنى لما تخلص")
     }
 
     private fun sha256(f: File): String {
