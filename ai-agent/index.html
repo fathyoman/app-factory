@@ -2340,6 +2340,19 @@ function addDayDivider(text,ts){
   chat.appendChild(d);
 }
 function copyTxt(t){try{if(window.Android&&Android.copyText){Android.copyText(t);return;}}catch(e){}try{navigator.clipboard.writeText(t);}catch(e){}}
+/* زرار السماع: يعيد صوت الرد من غير ما يتبعت تاني ولا يتولّد رد جديد.
+   لو الرد ما اتكلمش قبل كده (الصوت كان مقفول)، speakReply بيولّده ويشغّله — نفس المسار بالظبط.
+   بيرجّع false لو مفيش نص، عشان الزرار ما يدّيش إحساس إنه عمل حاجة وهو ما عملش. */
+function replayVoice(text){
+  var t=String(text==null?'':text).trim();
+  if(!t){return false;}
+  try{if(window.Android&&Android.stopSpeaking){stopSpeech();}}catch(e){}
+  try{sqReset();}catch(e){}
+  try{DG.add('tts','replay '+t.length+' حرف');}catch(e){}
+  try{speakReply(t);}catch(e){return false;}
+  return true;
+}
+window.replayVoice=replayVoice;
 function addActs(el,text,canRegen){
   if(!el||el.querySelector('.acts')||!text){return;}
   var a=document.createElement('div');a.className='acts';
@@ -2347,6 +2360,12 @@ function addActs(el,text,canRegen){
   b1.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
   b1.onclick=function(){copyTxt(text);var o=b1.innerHTML;b1.textContent='\u0627\u062a\u0646\u0633\u062e';setTimeout(function(){b1.innerHTML=o;},1200);};
   a.appendChild(b1);
+  /* جنب النسخ: سماع الرد تاني. نفس شكل الزرار، ومن غير ما يتبعت أي حاجة للسيرفر. */
+  var bL=document.createElement('button');bL.setAttribute('aria-label','listen');
+  bL.title='\u0627\u0633\u0645\u0639 \u0627\u0644\u0631\u062f \u062a\u0627\u0646\u064a';
+  bL.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/></svg>';
+  bL.onclick=function(){replayVoice(text);};
+  a.appendChild(bL);
   if(canRegen){var b2=document.createElement('button');b2.setAttribute('aria-label','regenerate');
     b2.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/></svg>';
     b2.onclick=function(){if(busy){return;}document.getElementById('input').value='\u0627\u0639\u064a\u062f \u0627\u0644\u0631\u062f \u0639\u0644\u0649 \u0622\u062e\u0631 \u0633\u0624\u0627\u0644 \u0628\u0637\u0631\u064a\u0642\u0629 \u062a\u0627\u0646\u064a\u0629';send();};
@@ -6378,16 +6397,29 @@ renderNatural();
 /* حالة الصوت الجديد: من الجسر نفسه، ومفيش جسر معناها مش موجود — مش «جاهز». */
 function arzSt(){try{if(window.NativeArz){return JSON.parse(NativeArz.status());}}catch(e){}return {shim:false,data:false,have:false,ready:false,unpacking:false,install:'',why:'',err:''};}
 window.arzSt=arzSt;
+/* نهاية المقطع لمحرك جوه التطبيق: نفس اللي __onSpeakDone بيعمله للطابور.
+   من غيره sqSpeaking بيفضل true بعد أول مقطع، فباقي الرد بيتجمع ومحدش بيشغّله — ده اللي كان بيقطع
+   الرد بعد أول جملة على tiny-voca (فتحي سمعه: وقف عند «الخفيف»). */
+function sqAfterSegment(){
+  if(!sqActive){return false;}
+  sqSpeaking=false;
+  if(sq.length){sqPump();return true;}
+  if(!sqDone){return true;}
+  sqActive=false;sqLogTimeline();
+  return false;
+}
 /* نهاية صوت tiny-voca: الجسر بينادي هنا بعد آخر عيّنة، فبنفك القفل ونرجع نسمع. */
 window.__onArzDone=function(){
   try{clearTimeout(speakWatch);}catch(e){}
   try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}
+  try{if(sqAfterSegment()){return;}}catch(e){}
   if(liveOn&&liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}
 };
 /* نهاية صوت KemeTone: الطبقة الأصلية بتنادي هنا بعد آخر عيّنة، فبنفك القفل ونرجع نسمع. */
 window.__onKemetoneDone=function(){
   try{clearTimeout(speakWatch);}catch(e){}
   try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}
+  try{if(sqAfterSegment()){return;}}catch(e){}
   if(liveOn&&liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}
 };
 /* ===== قياس مسارات الصوت، واحد ورا التاني =====
