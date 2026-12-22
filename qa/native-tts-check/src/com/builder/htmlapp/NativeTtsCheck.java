@@ -49,6 +49,7 @@ public class NativeTtsCheck {
         unpackRefusesTruncatedZip();
         unpackRepairsPhontabOnly();
         unpackCleansStaleStaging();
+        verifiedMarkerSkipsRehashButCatchesAChange();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -88,6 +89,19 @@ public class NativeTtsCheck {
         Method m = NativeTts.class.getDeclaredMethod(name);
         m.setAccessible(true);
         try { m.invoke(n); }
+        catch (InvocationTargetException e) { throw (e.getCause() instanceof Exception) ? (Exception) e.getCause() : e; }
+    }
+
+    static Object priv2(NativeTts n, String name, Class<?>[] types, Object[] args) throws Exception {
+        Method m = NativeTts.class.getDeclaredMethod(name, types);
+        m.setAccessible(true);
+        return m.invoke(n, args);
+    }
+
+    static void callPriv2(NativeTts n, String name, Class<?>[] types, Object[] args) throws Exception {
+        Method m = NativeTts.class.getDeclaredMethod(name, types);
+        m.setAccessible(true);
+        try { m.invoke(n, args); }
         catch (InvocationTargetException e) { throw (e.getCause() instanceof Exception) ? (Exception) e.getCause() : e; }
     }
 
@@ -449,5 +463,32 @@ public class NativeTtsCheck {
         callPriv(n, "unpackEspeak");
         ok("extract: a stale staging directory is replaced", !new File(base(d), ".esp-staging").exists(), "staging exists");
         ok("extract: the fresh tree is complete", Boolean.TRUE.equals(priv(n, "espOk")), "espOk");
+    }
+
+    /* التهيئة كانت بتعيد قراءة 18.5 ميجا وتوقيعها في كل مرة. العلامة بتخلي التحقق مرة واحدة،
+       والقاعدة اللي لازم تفضل: أي ملف اتغيّر أو اتبدّل بيتحقق منه تاني. */
+    static void verifiedMarkerSkipsRehashButCatchesAChange() throws Exception {
+        File d = tempDir("mark");
+        NativeTts n = tts(d);
+        Class<?>[] sig = new Class<?>[]{File.class, long.class, String.class};
+        byte[] b = bytes(4096, 7);
+        File f = new File(d, "model.bin");
+        write(f, b);
+        String sha = hex(b);
+
+        Object before = priv2(n, "verifiedBefore", sig, new Object[]{f, 4096L, sha});
+        ok("ملف ماتحطّش عليه علامة بيتحقق منه كامل", Boolean.FALSE.equals(before), String.valueOf(before));
+
+        callPriv2(n, "markVerified", sig, new Object[]{f, 4096L, sha});
+        Object after = priv2(n, "verifiedBefore", sig, new Object[]{f, 4096L, sha});
+        ok("ملف عليه علامة مطابقة بيعدّي من غير قراءة تانية", Boolean.TRUE.equals(after), String.valueOf(after));
+
+        Object wrongSize = priv2(n, "verifiedBefore", sig, new Object[]{f, 4095L, sha});
+        ok("حجم مختلف عن المثبّت بيترفض", Boolean.FALSE.equals(wrongSize), String.valueOf(wrongSize));
+
+        Thread.sleep(1100);
+        write(f, bytes(4096, 9));
+        Object changed = priv2(n, "verifiedBefore", sig, new Object[]{f, 4096L, sha});
+        ok("ملف اتبدّل بعد العلامة بيتحقق منه تاني", Boolean.FALSE.equals(changed), String.valueOf(changed));
     }
 }

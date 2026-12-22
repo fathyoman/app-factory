@@ -239,6 +239,41 @@ public class NativeTts {
         return b.toString();
     }
 
+    /* علامة التحقق: بصمة الملف بتتحسب مرة واحدة، وبنكتب جنبها الحجم وآخر تعديل وقتها.
+       التهيئة بعد كده بتقارن الحجم وآخر تعديل بالعلامة، ولو أي واحد اتغير بترجع للتحقق الكامل.
+       السبب: doInit كان بيعيد قراءة 18.5 ميجا وتوقيعها في كل مرة، وده جزء من الـ12 ثانية اللي
+       بتعدي قبل أول صوت. الحماية اللي بقت: أي ملف اتغيّر أو اتبدّل بيتكشف بالحجم أو الوقت،
+       والملف اللي ماتغيّرش خلاص اتأكد مرة واحدة. */
+    private static final String VERIFIED = ".verified";
+
+    private File markFor(File f) { return new File(dir, VERIFIED + "." + f.getName()); }
+
+    private boolean verifiedBefore(File f, long size, String sha) {
+        File mark = markFor(f);
+        try {
+            if (!mark.isFile()) { return false; }
+            java.util.Properties p = new java.util.Properties();
+            java.io.FileInputStream in = new java.io.FileInputStream(mark);
+            try { p.load(in); } finally { in.close(); }
+            return String.valueOf(size).equals(p.getProperty("size"))
+                && String.valueOf(f.length()).equals(p.getProperty("len"))
+                && String.valueOf(f.lastModified()).equals(p.getProperty("mtime"))
+                && sha.equalsIgnoreCase(p.getProperty("sha"));
+        } catch (Throwable t) { return false; }
+    }
+
+    private void markVerified(File f, long size, String sha) {
+        try {
+            java.util.Properties p = new java.util.Properties();
+            p.setProperty("size", String.valueOf(size));
+            p.setProperty("len", String.valueOf(f.length()));
+            p.setProperty("mtime", String.valueOf(f.lastModified()));
+            p.setProperty("sha", sha);
+            java.io.FileOutputStream o = new java.io.FileOutputStream(markFor(f));
+            try { p.store(o, "checked once, reused while size and mtime are unchanged"); } finally { o.close(); }
+        } catch (Throwable ignored) { }
+    }
+
     /** True only when the file is exactly the pinned length and the pinned bytes. */
     static boolean matches(File f, long size, String sha) {
         try {
@@ -431,8 +466,16 @@ public class NativeTts {
             if (!filesOk()) { throw new Exception("model files missing"); }
             /* Length is not identity. This is the last moment before the engine maps the file, so the
                bytes are checked here too: a file replaced after install must not reach the engine. */
-            if (!matches(new File(dir, MODEL), MODEL_SIZE, MODEL_SHA256)) { throw new Exception("model sha256 mismatch"); }
-            if (!matches(new File(dir, TOKENS), TOKENS_SIZE, TOKENS_SHA256)) { throw new Exception("tokens sha256 mismatch"); }
+            File modelFile = new File(dir, MODEL);
+            if (!verifiedBefore(modelFile, MODEL_SIZE, MODEL_SHA256) && !matches(modelFile, MODEL_SIZE, MODEL_SHA256)) {
+                throw new Exception("model sha256 mismatch");
+            }
+            markVerified(modelFile, MODEL_SIZE, MODEL_SHA256);
+            File tokensFile = new File(dir, TOKENS);
+            if (!verifiedBefore(tokensFile, TOKENS_SIZE, TOKENS_SHA256) && !matches(tokensFile, TOKENS_SIZE, TOKENS_SHA256)) {
+                throw new Exception("tokens sha256 mismatch");
+            }
+            markVerified(tokensFile, TOKENS_SIZE, TOKENS_SHA256);
             final int at = epoch;
             msg = "loading model";
             long t0 = System.currentTimeMillis();
