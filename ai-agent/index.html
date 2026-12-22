@@ -491,6 +491,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
 <script src="nova-notes.js"></script>
+<script src="nova-knowledge.js"></script>
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
 <script src="nova-models.js"></script>
@@ -2927,6 +2928,7 @@ var TOOLS=[{function_declarations:[
  {name:'compare_text',description:'Compare two texts or file versions line by line and list what was added, removed.',parameters:{type:'OBJECT',properties:{a:{type:'STRING'},b:{type:'STRING'}},required:['a','b']}},
  {name:'kb_add',description:'Save a fact or snippet in the personal knowledge base with a title and tags.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},text:{type:'STRING'},tags:{type:'STRING'}},required:['title','text']}},
  {name:'kb_search',description:'Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the books library and not files on the phone.',parameters:{type:'OBJECT',properties:{query:{type:'STRING'}},required:['query']}},
+ {name:'salma_search',description:'Search the books library (the Salama knowledge base: sufism, spiritual sciences, dream interpretation, yoga, medicine, architecture, other) on the device. Use it whenever he asks what a book says, or asks a question about religion, medicine, dreams, sufism, yoga or architecture that a book could answer. Returns passages with their book name and passage number. If it returns nothing above the confidence threshold, say «مفيش عندي في القاعدة» and do NOT answer from your own knowledge. Quote the returned passage, never paraphrase it as fact.',parameters:{type:'OBJECT',properties:{query:{type:'STRING'},disc:{type:'STRING'},limit:{type:'NUMBER'}},required:['query']}},
  {name:'decision_add',description:'Record a decision with its reason, so it can be recalled later.',parameters:{type:'OBJECT',properties:{decision:{type:'STRING'},reason:{type:'STRING'},project:{type:'STRING'}},required:['decision']}},
  {name:'decision_search',description:'Search past recorded decisions (empty query lists the latest).',parameters:{type:'OBJECT',properties:{query:{type:'STRING'}}}},
  {name:'weekly_report',description:'Build a weekly report: tasks done and open, time spent, wird streak.',parameters:{type:'OBJECT',properties:{}}},
@@ -2955,7 +2957,7 @@ var CAP_GROUPS=[
  {t:'الملاحظات والمعرفة',tools:['save_note','fact_add','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
- {t:'الكتب والمراجع',tools:['study_doc'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
+ {t:'الكتب والمراجع',tools:['study_doc','salma_search'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تحفظ خطوات نجحت كمهارة يعيد استخدامها'},
  {t:'الموبايل',tools:['notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
  {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
@@ -3272,7 +3274,7 @@ var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','resto
 var NV_ROUTE_CAP=12;
 var NV_ROUTE_GROUPS=[
  /* الترتيب ده هو كسر التعادل: الأخص الأول. */
- {id:'books',tools:['study_doc','kb_search','recall'],
+ {id:'books',tools:['study_doc','kb_search','salma_search','recall'],
   w:{'كتاب':3,'مرجع':2,'مجلد':2,'=كتب':3,'مصحف':2,'تصوف':3}},
  {id:'web',tools:['search_web','open_url','research','open_link'],
   w:{'انترنت':3,'جوجل':2,'ابحث':3,'بحث':2,'لينك':3,'رابط':3,'موقع':2},
@@ -4454,6 +4456,12 @@ function novaX(name,a){
     return 'اتشال '+rm.length+' سطر، واتضاف '+ad.length+' سطر\n'+rm.slice(0,40).map(function(l){return '- '+l;}).concat(ad.slice(0,40).map(function(l){return '+ '+l;})).join('\n');
   }
   if(name==='kb_add'){var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return 'اتحفظ في المكتبة: '+a.title;}
+  if(name==='salma_search'){
+    /* قاعدة الكتب: كل رد بيطلع من مقطع، ولو مفيش مقطع فوق العتبة بيرجع «مفيش» —
+       مش الموديل بيكمّل من عنده. الحالات كلها في nova-knowledge.js. */
+    try{ if(window.NovaKnowledgePage&&typeof NovaKnowledgePage.tool==='function'){ return NovaKnowledgePage.tool(a||{}); } }catch(e){}
+    return 'قاعدة الكتب مش في النسخة دي من التطبيق. مش عطل — النسخة دي أقدم من الإضافة.';
+  }
   if(name==='kb_search'||name==='decision_search'){
     var isk=name==='kb_search',arr=L(isk?'aiKb':'aiDec'),q=String(a.query||'').toLowerCase().split(/\s+/).filter(function(w){return w;});
     var hit=arr.filter(function(r){var s=(isk?r.t+' '+r.x+' '+r.g:r.d+' '+r.r+' '+r.p).toLowerCase();return q.every(function(w){return s.indexOf(w)>=0;});}).slice(-8);
@@ -4487,7 +4495,7 @@ var GATEKIND={
   fill_form:'reversible',
   day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
-  kb_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
+  kb_search:'read',salma_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
   /* بيتغيّر محليًا، ولقطته بترجّعه بالظبط */
   save_skill:'reversible',save_note:'reversible',add_task:'reversible',complete_task:'reversible',
@@ -5328,6 +5336,7 @@ var STEP_LABELS={
   weekly_report:function(){return '📈 بيجهز تقرير الأسبوع';},
   project_status:function(){return '📁 بيراجع المشروع';},
   kb_search:function(){return '📚 بيدور في مكتبتك';},
+  salma_search:function(){return '📖 بيدور في كتب سلمى';},
   list_notes:function(){return '📋 بيراجع الملاحظات';},
   play_music:function(a){return '🎵 بيدور على الأغنية ويشغلها: '+(a.q||'');},
   stop_music:function(){return '⏹️ بيوقف الأغنية';},
@@ -6101,7 +6110,7 @@ async function readSSE(r){
   return {parts:parts,incomplete:st.incomplete,reason:st.reason};
 }
 
-var NV_RO={capabilities:1,day_digest:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1,my_tools:1};
+var NV_RO={capabilities:1,day_digest:1,research:1,read_file:1,now:1,search_web:1,open_url:1,list_notes:1,list_tasks:1,kb_search:1,calc:1,device_info:1,net_check:1,link_check:1,weekly_report:1,time_report:1,stats_summary:1,project_status:1,decision_search:1,asset_list:1,list_routines:1,morning_summary:1,self_check:1,my_tools:1,salma_search:1};
 function nvGC(m){var g={maxOutputTokens:liveOn?400:(window.__nvQuick?700:2500)};if(!window.__noThink){if(/gemini-2\.5-flash/.test(m)){g.thinkingConfig={thinkingBudget:0};}else if(/gemini-3/.test(m)){g.thinkingConfig={thinkingLevel:window.__nvQuick?'minimal':'low'};}}return g;}
 function nvLog(type,msg){try{var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');a.push({t:Date.now(),k:type,m:typeof msg==='string'?msg.slice(0,200):msg});localStorage.setItem('aiNvLog',JSON.stringify(a.slice(-120)));}catch(e){}}
 /* بوابة واحدة، عند لحظة الإرسال. كل اللي التطبيق فاكره عنه - الملاحظات المحفوظة، والملف اللي

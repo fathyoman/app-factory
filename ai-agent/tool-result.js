@@ -83,6 +83,8 @@
     make_tool:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     my_tools:          { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     study_doc:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.books' },
+    /* بحث في كتب سلمى: قراءة بحتة من قاعدة على الجهاز. مفيش كتابة ومفيش نت. */
+    salma_search:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.books' },
 
     /* ---- files ---- */
     create_file:       { s: 'S', ck: 'file_stat', v: 'self', cb: 'tool', cap: 'cap.files' },

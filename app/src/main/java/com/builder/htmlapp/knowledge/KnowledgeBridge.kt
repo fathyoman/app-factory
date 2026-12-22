@@ -1,0 +1,156 @@
+package com.builder.htmlapp.knowledge
+
+import android.content.Context
+import android.webkit.JavascriptInterface
+import com.builder.htmlapp.access.TrustedCaller
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * جسر الصفحة لقاعدة سلمى: حالة، تنزيل، بحث.
+ *
+ * القاعدة مش جوه الـAPK: ٢.٤ جيجا. بتتنزّل مرة على الجهاز (مع استكمال لو النت
+ * قطع) وبتتحقق بالحجم والبصمة قبل ما تتفتح، وبتقعد في filesDir/knowledge/.
+ * التنزيل ما يبدأش لوحده: الصفحة بتطلب، والطلب بيرجع حالة فورًا.
+ *
+ * كل ميثود بتسأل TrustedCaller الأول — نفس بوابة باقي الجسور.
+ */
+class KnowledgeBridge(
+    private val context: Context,
+    private val trusted: TrustedCaller,
+    private val manifestUrl: String = DEFAULT_MANIFEST
+) {
+    companion object {
+        /** ملف صغير على الشبكة: {version, bytes, sha256, url}. القاعدة نفسها مش هنا. */
+        const val DEFAULT_MANIFEST = "https://example.invalid/salma/manifest.json"
+        const val DB_NAME = "salma.db"
+    }
+
+    private val dir = File(context.filesDir, "knowledge").apply { mkdirs() }
+    private val dbFile = File(dir, DB_NAME)
+    private val partFile = File(dir, "$DB_NAME.part")
+    private val metaFile = File(dir, "manifest.json")
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "nova-knowledge").apply { isDaemon = true } }
+    private val running = AtomicBoolean(false)
+    private val store = KnowledgeStore(dbFile.absolutePath)
+
+    @Volatile private var lastError: String = ""
+
+    @JavascriptInterface fun status(): String {
+        if (!trusted.ok()) return "{\"ready\":false,\"state\":\"denied\"}"
+        val s = store.status()
+        s.put("bytesOnDisk", dbFile.length())
+        s.put("partial", partFile.length())
+        s.put("downloading", running.get())
+        if (lastError.isNotEmpty()) s.put("lastError", lastError)
+        return s.toString()
+    }
+
+    @JavascriptInterface fun search(request: String): String {
+        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"denied\"}"
+        val o = try { JSONObject(request) } catch (t: Throwable) { return "{\"ok\":false,\"error\":\"bad_request\"}" }
+        return try { store.search(o).toString() } catch (t: Throwable) {
+            JSONObject().put("ok", false).put("error", t.message ?: t.javaClass.simpleName).toString()
+        }
+    }
+
+    /** تنزيل القاعدة. بيرجع فورًا؛ التقدم من status(). */
+    @JavascriptInterface fun download(): Boolean {
+        if (!trusted.ok()) return false
+        if (running.getAndSet(true)) return false
+        io.execute {
+            try { runDownload() } catch (t: Throwable) { lastError = (t.message ?: t.javaClass.simpleName).take(200) }
+            finally { running.set(false) }
+        }
+        return true
+    }
+
+    @JavascriptInterface fun cancel(): Boolean {
+        if (!trusted.ok()) return false
+        running.set(false)
+        return true
+    }
+
+    /** بيمسح القاعدة من الجهاز (المستخدم طلب). البيلد اللي بعدها بينزّلها تاني. */
+    @JavascriptInterface fun remove(): Boolean {
+        if (!trusted.ok()) return false
+        store.close()
+        return dbFile.delete() || !dbFile.exists()
+    }
+
+    private fun runDownload() {
+        val manifest = fetchManifest()
+        val url = manifest.optString("url", "")
+        val wantBytes = manifest.optLong("bytes", 0)
+        val wantSha = manifest.optString("sha256", "")
+        if (url.isEmpty()) { lastError = "manifest بلا رابط"; return }
+        if (wantBytes > 0) {
+            val free = dir.usableSpace
+            if (free < wantBytes * 1.2) { lastError = "مفيش مساحة كفاية"; return }
+        }
+        var have = if (partFile.exists()) partFile.length() else 0L
+        if (wantBytes > 0 && have == wantBytes) { finishDownload(wantSha); return }
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 30000
+            setRequestProperty("Range", "bytes=$have-")
+        }
+        if (conn.responseCode == HttpURLConnection.HTTP_OK) { have = 0; partFile.delete() }
+        val input: InputStream = conn.inputStream
+        FileOutputStream(partFile, have > 0).use { out ->
+            val buf = ByteArray(256 * 1024)
+            while (running.get()) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                out.write(buf, 0, n)
+                have += n
+            }
+            out.flush()
+        }
+        try { input.close() } catch (t: Throwable) { }
+        try { conn.disconnect() } catch (t: Throwable) { }
+        if (!running.get()) { lastError = "اتلغى"; return }
+        if (wantBytes > 0 && partFile.length() != wantBytes) { lastError = "الحجم مش مطابق"; return }
+        finishDownload(wantSha)
+    }
+
+    private fun finishDownload(wantSha: String) {
+        if (wantSha.isNotEmpty()) {
+            val got = sha256(partFile)
+            if (!got.equals(wantSha, ignoreCase = true)) { lastError = "البصمة مش مطابقة"; partFile.delete(); return }
+        }
+        store.close()
+        if (dbFile.exists()) dbFile.delete()
+        if (!partFile.renameTo(dbFile)) { lastError = "مش قادر أحط الملف"; return }
+        lastError = ""
+    }
+
+    private fun fetchManifest(): JSONObject {
+        if (metaFile.isFile) {
+            try { return JSONObject(metaFile.readText()) } catch (t: Throwable) { }
+        }
+        val conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 15000
+        }
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        metaFile.writeText(body)
+        return JSONObject(body)
+    }
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { s ->
+            val buf = ByteArray(256 * 1024)
+            while (true) { val n = s.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}

@@ -418,6 +418,7 @@ const EGY_KEYS = [
   { kind: 'bridges', id: /^NovaBridge$/, keys: ['تحكم', 'الوصول', 'شاشة', 'ادوات'] },
   { kind: 'bridges', id: /NovaLifecycleNative/, keys: ['حياة', 'خلفية', 'دورة'] },
   { kind: 'bridges', id: /NovaVision/, keys: ['صور', 'قراية', 'اقرا', 'شوف', 'كاميرا', 'ocr'] },
+  { kind: 'bridges', id: /NovaKnowledge/, keys: ['كتب', 'كتاب', 'مكتبة', 'سلمى', 'بحث', 'مقاطع'] },
   { kind: 'bridges', id: /NovaVoice/, keys: ['صوت', 'كلام', 'تتكلمي', 'سمع'] },
   { kind: 'bridges', id: /NovaBand/, keys: ['شريط', 'ستاتس', 'حالة'] },
   { kind: 'bridges', id: /NovaSelfLog/, keys: ['تشخيص', 'لوج', 'سجل'] },

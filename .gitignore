@@ -31,3 +31,10 @@ test-shots/
 
 # Built in CI from the pinned fork, not committed (16.7 MB)
 app/src/main/assets/arz-esp.zip
+
+# Salma corpus build artifacts (never committed)
+*.db
+*.db-wal
+*.db-shm
+*.gz
+tools/salma/__pycache__/
