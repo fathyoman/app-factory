@@ -3884,7 +3884,7 @@ async function nvAdhan(action,city){
 /* الإعدادات اللي بتتحفظ: تفضيلات بس. مفاتيح المزودين وتوكن GitHub مش جواها، لأن الملف بيروح
    التنزيلات مكشوف. القايمة دي بالاسم، مش كل الـlocalStorage، عشان أي مفتاح يتضاف بعد كده ما يتسربش. */
 var BACKUP_PREFS=['aiProvider','aiModelPin','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceSrc','aiGeminiVoice',
-  'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiModelModeUser','aiTtsModel','aiAdhkar','aiPray','aiTasbeeh',
+  'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiModelModeUser','aiTtsModel','aiProjects','aiAdhkar','aiPray','aiTasbeeh',
   'aiOutside','aiSkills','aiLibSkills','aiKtSlow','aiGModels2','nvAvOn','nvAvModel','nvAvLight',
   'nvOrbMini','novaCloudMemoryConsent'];
 function nvBackupLs(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return [];}}
@@ -4433,8 +4433,8 @@ function novaX(name,a){
     if(name==='project_status'&&!a.name){return ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع';}
     var p2=ps.filter(function(x){return x.name===a.name;})[0];if(!p2){return 'مفيش مشروع بالاسم ده';}
     if(name==='project_task'){
-      if(a.task){p2.tasks.push({t:a.task,done:false});p2.log.push({d:day(),e:'مهمة جديدة: '+a.task});}
-      if(a.done_index){var tk=p2.tasks[Number(a.done_index)-1];if(!tk){return 'رقم غير صحيح';}tk.done=true;p2.log.push({d:day(),e:'خلصت: '+tk.t});}
+      if(a.task){nvProjAddTask(p2,a.task,'أمر المستخدم');}
+      if(a.done_index){var tk=nvProjDoneTask(p2,a.done_index,'أمر المستخدم');if(!tk){return 'رقم غير صحيح';}}
       S('aiProjects',ps);
     }
     if(name==='project_log'&&a.entry){p2.log.push({d:day(),e:a.entry});S('aiProjects',ps);}
@@ -7421,6 +7421,102 @@ var VISION_MS=20000;
 /* آخر قراءة: كام سطر وكام مللي وبأي محرك. بيتعرض في سجل التشخيص عشان الوقت يتشاف من غير ما نسأل. */
 var VISION_LAST=null;
 function visionB(){try{return window.NovaVision||null}catch(e){return null}}
+/* ===== «كمّلي مشروعنا»: بوابة حتمية (بلا موديل، بلا سحابة، بلا أداة) =====
+ * القاعدة اللي بتحكم: الاسم المطابق، وبعده الاحتواء، وبعده الأحدث — والدرجة رقم، والتعادل بيتسأل
+ * مش بيتخمّن. الرد بيتبني من `aiProjects` نفسها (اللي بتعيش بعد إعادة التشغيل)، ومابينادي أي مزوّد
+ * ومابيشغّل أي أداة: أي عدّاد للاتنين لازم يفضل صفر (ده مقاس في nova-resume.test.mjs).
+ * الكود هنا مش في ملف مستقل عن قصد: قناة OTA بتحمل index.html بس، وأي ملف مستقل بيقفل في الـAPK.
+ */
+var NV_RESUME_CUES=['كملي مشروعنا','كمل مشروعنا','كمّل مشروعنا','كملي شغلنا','كمل شغلنا','كملي المشروع','كمل المشروع','فين وصلنا في مشروعنا','فين وقفنا في مشروعنا'];
+var NV_RESUME_STOP=['مشروعنا','المشروع','مشروع','كملي','كمل','كمّل','فين','وصلنا','وقفنا','يا','نوفا','من','في','على','و','عن'];
+function nvProjNorm(x){
+  return String(x==null?'':x).toLowerCase()
+    .replace(/[\u064B-\u0652\u0670]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+}
+function nvProjWords(x){
+  return nvProjNorm(x).split(' ').filter(function(w){return w.length>1&&NV_RESUME_STOP.indexOf(w)<0;});
+}
+/* درجة المطابقة: 100 للاسم بالحرف، 80+ للاحتواء، وبعدها نسبة كلمات مشتركة. صفر = مش مطابق. */
+function nvProjScore(p,q){
+  var name=nvProjNorm(p&&p.name), goal=nvProjNorm(p&&p.goal), nq=nvProjNorm(q);
+  if(!name||!nq){return 0;}
+  if(nq===name){return 100;}
+  if(nq.indexOf(name)>=0){return 80+Math.min(10,name.length);}
+  var qw=nvProjWords(q), nw=nvProjWords(name).concat(nvProjWords(goal));
+  if(!qw.length||!nw.length){return 0;}
+  var hit=0;
+  qw.forEach(function(w){if(nw.some(function(x){return x.indexOf(w)>=0||w.indexOf(x)>=0;})){hit++;}});
+  return hit?Math.round(60*hit/qw.length):0;
+}
+/* {id, score, tie, options} — نفس شكل NovaForge.pick، عشان اللي بيقرا الاتنين يلاقي نفس الحقول. */
+function nvProjResolve(list,q){
+  var arr=(list||[]).map(function(p){return {id:String(p&&p.name||''),score:nvProjScore(p,q),created:Number(p&&p.created)||0};})
+    .filter(function(x){return x.id;});
+  var matched=arr.filter(function(x){return x.score>0;});
+  /* مفيش اسم مطابق: الأحدث. لو فيه أكتر من واحد، التعادل بيتسأل. */
+  var pool=matched.length?matched:arr.map(function(x){return {id:x.id,score:0,created:x.created};});
+  pool.sort(function(a,b){ if(b.score!==a.score){return b.score-a.score;} return b.created-a.created; });
+  var top=pool[0]||null;
+  var tie=!!top&&pool.length>1&&pool[1].score===top.score;
+  return {id:top?top.id:'',score:top?top.score:0,tie:tie,options:pool.map(function(x){return {id:x.id,score:x.score};})};
+}
+function nvResumeCue(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return false;}
+  /* أداة أو إنشاء أداة: دي حاجة تانية، وبوابة NovaForge هي اللي تاخدها. */
+  if(/اداه|أداة|توليد|بوت/.test(String(txt||''))){return false;}
+  return NV_RESUME_CUES.some(function(c){return t.indexOf(nvProjNorm(c))>=0;});
+}
+function nvEvDate(ts){
+  var n=Number(ts)||0; if(!n){return '';}
+  try{var d=new Date(n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}catch(e){return '';}
+}
+/* خطوة واحدة بسطرها: اتقالت ولا اتعملت، امتى، ومصدرها. مفيش دليل = السطر بيقول كده. */
+function nvStepLine(t){
+  var ev=(t&&t.ev&&t.ev.length)?t.ev[t.ev.length-1]:null;
+  var mark=(t&&t.done)?'✓ ':'• ';
+  if(!ev){return mark+String(t&&t.t||'')+((t&&t.done)?' — من غير دليل مسجّل':'');}
+  return mark+String(t&&t.t||'')+' — '+(nvEvDate(ev.at)||'?')+' · '+String(ev.src||'?')+(ev.what?(' · '+ev.what):'');
+}
+function nvProjAddTask(p,task,src){
+  p.tasks=p.tasks||[];
+  var t={t:String(task||''),done:false,ev:[{at:Date.now(),what:'اتسجلت',src:String(src||'المستخدم')}]};
+  p.tasks.push(t);(p.log=p.log||[]).push({d:day(),e:'مهمة جديدة: '+t.t,src:String(src||'المستخدم')});
+  return t;
+}
+function nvProjDoneTask(p,idx,src){
+  var t=(p.tasks||[])[Number(idx)-1];
+  if(!t){return null;}
+  t.done=true;
+  (t.ev=t.ev||[]).push({at:Date.now(),what:'خلصت',src:String(src||'المستخدم')});
+  (p.log=p.log||[]).push({d:day(),e:'خلصت: '+t.t,src:String(src||'المستخدم')});
+  return t;
+}
+function nvResumeReply(list,q){
+  var r=nvProjResolve(list,q);
+  if(!list||!list.length){
+    return {reply:'مفيش مشروع مسجّل عندي. تحب نعمل واحد؟ اكتب: «مشروع جديد» واسمه، وأنا أسجّله وأبدأ معاك.',action:'create',resolve:r};
+  }
+  if(r.tie){
+    var opts=r.options.slice(0,4).map(function(o){return o.id;});
+    return {reply:'فيه أكتر من مشروع ممكن تقصده:\n'+opts.map(function(n,i){return (i+1)+'. '+n;}).join('\n')+'\nقول اسم المشروع (أو رقمه) وأنا أكمّل من آخر خطوة فيه.',action:'ask',resolve:r,options:opts};
+  }
+  var p=(list||[]).filter(function(x){return String(x&&x.name||'')===r.id;})[0];
+  if(!p){return {reply:'مش لاقي المشروع ده في السجل.',action:'none',resolve:r};}
+  var tasks=p.tasks||[], done=tasks.filter(function(t){return t.done;});
+  var open=tasks.filter(function(t){return !t.done;})[0]||null;
+  var head='مشروع «'+p.name+'»'+(p.goal?(' — '+p.goal):'')+'\n';
+  head+='المهمة المفتوحة: '+(open?open.t:'مفيش، كل المهام خلصت')+'\n';
+  head+='الخطوات: '+done.length+' خلصت من '+tasks.length+'\n';
+  if(tasks.length){head+=tasks.slice(-5).map(nvStepLine).join('\n')+'\n';}
+  head+=open?('الخطوة الجاية: '+open.t):'تحب نسجّل مهمة جديدة؟';
+  return {reply:head,action:'resume',resolve:r,project:p.name,task:open?open.t:''};
+}
+window.NovaResume={cue:nvResumeCue,resolve:nvProjResolve,reply:nvResumeReply,score:nvProjScore,norm:nvProjNorm,addTask:nvProjAddTask,doneTask:nvProjDoneTask,stepLine:nvStepLine};
+/* ===== نهاية «كمّلي مشروعنا» ===== */
+
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
 function visionReady(){return !!visionSt().ready;}
 function visionRead(base64,ms){
@@ -7530,6 +7626,19 @@ async function send(source){
         addMsg('bot',_q.answer);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_q.answer);HIST.push({role:'model',text:_q.answer,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
+        return;
+      }
+    }
+    /* «كمّلي مشروعنا»: حتمي، وبيرد من السجل قبل أي مزوّد وقبل أي أداة. */
+    if(_t&&!pendingAttach&&nvResumeCue(_t)){
+      var _rs=null;
+      try{_rs=nvResumeReply(L('aiProjects'),_t);}catch(e){_rs=null;}
+      if(_rs&&_rs.reply){
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_rs.reply);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_rs.reply);HIST.push({role:'model',text:_rs.reply,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_rs.reply);}}catch(e){}
         return;
       }
     }
