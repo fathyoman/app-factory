@@ -36,6 +36,8 @@ function world({ android, status }) {
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(between('function brainB(){', '/* «متختار»'), ctx);
+  /* الدوال اللي بتحوّل رسالة الكوتلن الخام لجملة عربي — brainLoadTest بيناديها. */
+  try { vm.runInContext(between('function brainClean(', 'function brainLoadTest('), ctx); } catch (e) { /* صفحة قديمة مفيهاش الدوال دي */ }
   vm.runInContext(between('function brainLoadTest(){', 'async function brainProve(){'), ctx);
   return { ctx, notes, tick: () => timers.forEach((f) => f()) };
 }
@@ -53,7 +55,7 @@ test('نسخة قديمة مفيهاش الجسر: بتقول محتاج تحد�
 });
 
 test('بيبدأ التحميل وبيعرض الرام والنتيجة لما توصل READY', () => {
-  let state = { engine: 'LOADING', tier: '4b' };
+  let state = { engine: 'NOT_LOADED', tier: '4b' };
   const w = world({
     android: { loadTest: () => JSON.stringify({ started: true, tier: '4b', needRamMb: 5722, availRamMb: 1993, ramFits: false, state: 'NOT_LOADED' }) },
     status: () => JSON.stringify(state)
@@ -67,20 +69,51 @@ test('بيبدأ التحميل وبيعرض الرام والنتيجة لما 
   assert.match(w.notes.brainLoadNote.textContent, /اتحمّل فعلًا/, 'النتيجة الناجحة مش معروضة');
 });
 
-test('فشل التحميل بيوري السبب اللي المحرك سجّله', () => {
+test('فشل التحميل بيوري السبب بجملة عربي، مش الاستثناء الخام', () => {
   const w = world({
     android: { loadTest: () => JSON.stringify({ started: true, tier: '4b', needRamMb: 5722, availRamMb: 1993, ramFits: false }) },
-    status: () => JSON.stringify({ engine: 'ERROR', tier: '4b', lastError: 'out of memory while loading (pss=1800000kB)' })
+    status: () => JSON.stringify({ engine: 'ERROR', tier: '4b', lastError: 'out of memory while loading (pss=1800000kB heap=200000kB)' })
   });
   w.ctx.brainLoadTest();
-  assert.match(w.notes.brainLoadNote.textContent, /out of memory/, 'السبب مش معروض');
+  assert.match(w.notes.brainLoadNote.textContent, /الرام مش كفاية/, 'السبب مش مترجم لعربي');
+  assert.doesNotMatch(w.notes.brainLoadNote.textContent, /pss=/, 'أرقام التشخيص مالهاش لازمة في وش المستخدم');
 });
 
-test('المحرك شغال بالفعل: مابيبدأش تحميل تاني', () => {
+test('المحرك شغال: الزرار بيقرا الحالة الأول ومبينادي load() خالص', () => {
+  let loads = 0;
   const w = world({
-    android: { loadTest: () => JSON.stringify({ started: false, state: 'READY', tier: '0.6b', needRamMb: 858, availRamMb: 1993, ramFits: true }) },
-    status: () => JSON.stringify({ engine: 'READY', tier: '0.6b' })
+    android: { loadTest: () => { loads++; return JSON.stringify({ started: true, state: 'NOT_LOADED' }); } },
+    status: () => JSON.stringify({ engine: 'READY', runTierLabel: '0.6B', availRamMb: 2228 })
   });
   w.ctx.brainLoadTest();
-  assert.match(w.notes.brainLoadNote.textContent, /شغال بالفعل/);
+  assert.equal(loads, 0, 'الزرار نادى load() والمحرك شغال بالفعل');
+  assert.match(w.notes.brainLoadNote.textContent, /شغال/);
+  assert.match(w.notes.brainLoadNote.textContent, /0\.6B/, 'الموديل الشغال مش معروض');
+  assert.match(w.notes.brainLoadNote.textContent, /2228/, 'الرام المتاحة مش معروضة');
+});
+
+test('نفس حالة تليفون فتحي: READY + خطأ قديم فيه أقواس تشخيص — الأقواس مش بتظهر', () => {
+  let loads = 0;
+  const stale = 'generation failed: IllegalArgumentException: فيه موديل تقيل شغال على الموبايل دلوقتي (دماغ نوفا). '
+    + 'مش بشغّل اتنين مع بعض عشان الذاكرة متكفيش. [manager#6 state=READY promptChars=36 maxTokens=1280]';
+  const w = world({
+    android: { loadTest: () => { loads++; return '{}'; } },
+    status: () => JSON.stringify({ engine: 'READY', runTierLabel: '0.6B', availRamMb: 2228, lastError: stale })
+  });
+  w.ctx.brainLoadTest();
+  assert.equal(loads, 0, 'الزرار نادى load() والمحرك شغال بالفعل');
+  const shown = w.notes.brainLoadNote.textContent;
+  assert.doesNotMatch(shown, /manager#/, 'أقواس التشخيص ظهرت في وش المستخدم');
+  assert.doesNotMatch(shown, /promptChars/, 'أرقام التشخيص ظهرت في وش المستخدم');
+  assert.doesNotMatch(shown, /generation failed/, 'نص الاستثناء الخام ظهر');
+});
+
+test('محرك مش محمّل: بينادي load() فعلًا (المسار العادي لسه شغال)', () => {
+  let loads = 0;
+  const w = world({
+    android: { loadTest: () => { loads++; return JSON.stringify({ started: true, tier: '0.6b', needRamMb: 858, availRamMb: 2228, ramFits: true, state: 'NOT_LOADED' }); } },
+    status: () => JSON.stringify({ engine: 'NOT_LOADED' })
+  });
+  w.ctx.brainLoadTest();
+  assert.equal(loads, 1, 'المحرك مش محمّل والزرار مابدأش تحميل');
 });

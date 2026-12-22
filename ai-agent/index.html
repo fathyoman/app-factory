@@ -1768,24 +1768,67 @@ function brainRefresh(){
    المحرك بيتحمّل أول ما حد يطلب رد محلي — فلو محدش طلب، الحالة NOT_LOADED وده مش عطل.
    الزرار بيبدأ تحميل حقيقي في التطبيق (Android.loadTest) وبيقرا الحالة كل ثانية عشر ثواني،
    وبيعرض الموديل والحالة والرام المطلوبة والمتاحة وهل تكفي، والسبب لو فشل. */
+/* العربية للخطأ اللي جاي من الكوتلن. الرسالة الخام فيها اسم الاستثناء وأقواس تشخيص
+   ([manager#6 state=READY promptChars=36 maxTokens=1280]) — دي للمطور مش للي بيدوس.
+   بنشيل الأقواس وبنقول السبب بجملة، ولو مش عارفينه بنسيب النص زي ما هو بدل ما نخترع. */
+function brainClean(t){
+  var s=String(t==null?'':t);
+  s=s.replace(/\s*\[manager#[^\]]*\]/g,'').replace(/^generation failed:\s*[A-Za-z.]*\s*:?\s*/,'').trim();
+  return s;
+}
+function brainHuman(t){
+  var s=brainClean(t);
+  if(!s){return '';}
+  if(/موديل تقيل شغال|موديل شغال على الموبايل|اتنين مع بعض/.test(s)){return 'محرك تاني شغال على الموبايل، ومفيش مكان لمحركين في نفس الوقت. اقفل اللي شغال وجرّب تاني.';}
+  if(/out of memory/i.test(s)){return 'الرام مش كفاية للمحرك ده.';}
+  if(/engine load failed/i.test(s)){return 'المحرك مش قادر يفتح ملف الموديل.';}
+  if(/cannot honour/i.test(s)){return 'المحرك مش بيدعم الإعدادات اللي اتطلبت منه.';}
+  if(/no answer on any of three attempts/i.test(s)){return 'المحرك مردّش على السؤال في تلات محاولات.';}
+  if(/the context is already/i.test(s)){return 'السؤال أطول من اللي المحرك بيقدر يشيله على الموبايل.';}
+  return s;
+}
+/* سطر واحد بالعربي يوصف الحالة من غير أقواس ولا أسماء إنجليزي زيادة عن اللزوم. */
+function brainSayLine(j){
+  j=j||{};
+  var st=String(j.engine||'');
+  var word=st==='READY'?'شغال':(st==='LOADING'?'بيحمّل دلوقتي':(st==='ERROR'?'وقف على خطأ':(st==='NOT_LOADED'?'مش محمّل':'حالته '+st)));
+  var model=String(j.runTierLabel||j.tierLabel||j.runTier||j.tier||'');
+  var l='المحرك '+word+(model?(' · '+model):'')+(st?(' · الحالة '+st):'')+
+        ' · الرام المتاحة '+String(j.availRamMb==null?'؟':j.availRamMb)+' ميجا';
+  if(j.needRamLabel){l+=' (بيحتاج '+String(j.needRamLabel)+')';}
+  return l;
+}
 function brainLoadTest(){
   var note=document.getElementById('brainLoadNote');
   function say(t){if(note){note.style.display='block';note.textContent=String(t||'');}}
   if(!window.Android||!Android.loadTest){say('محتاج تحديث التطبيق: النسخة دي مفيهاش أمر تجربة تحميل المحرك.');return;}
   var b=brainB();
   if(!b||!b.statusJson){say('محتاج تحديث التطبيق: حالة الدماغ مش متاحة في النسخة دي.');return;}
+  /* الحالة الأول: لو المحرك شغال أو بيحمّل، الزرار بيقولها وخلاص ومبينادي load() أصلًا.
+     النداء في الحالة دي هو اللي كان بيرجع «فيه موديل شغال» ويرمي استثناء في وش اللي بيدوس. */
+  var j0={};try{j0=JSON.parse(b.statusJson()||'{}');}catch(e){j0={};}
+  var st0=String(j0.engine||'');
+  if(st0==='READY'||st0==='LOADING'){
+    say(brainSayLine(j0)+'\n'+(st0==='READY'?'مفيش داعي نحمّله تاني — جرّب تسألها سؤال وهي هترد من الموبايل.':'سيب التطبيق شوية وافتح الشاشة دي تاني، الحالة محفوظة.'));
+    return;
+  }
   var st=null;
   try{st=JSON.parse(Android.loadTest()||'{}');}catch(e){say('مش قادر أبدأ التجربة: '+((e&&e.message)||e));return;}
   var ram='الرام: المطلوبة '+String(st.needRamMb==null?'?':st.needRamMb)+' ميجا · المتاحة '+String(st.availRamMb==null?'?':st.availRamMb)+' ميجا · '+(st.ramFits?'تكفي':'مش كافية')+'\n';
-  if(!st.started){say('المحرك شغال بالفعل ('+String(st.state||'?')+').\n'+ram);return;}
+  if(!st.started){
+    /* الرفض بييجي بسبب من الكوتلن (why) — بنترجمه بدل ما نعرضه خام. */
+    var why=brainHuman(st.why||'');
+    say('المحرك '+(String(st.state||'')==='READY'?'شغال بالفعل':'ما بدأش')+(st.tier?(' · '+String(st.tier)):'')+'.\n'+(why?('السبب: '+why+'\n'):'')+ram);
+    return;
+  }
   var left=10;
   var draw=function(){
     var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}
     var head='بنجرّب تحميل المحرك… ('+(10-left)+'/10)\n';
-    var body='الموديل: '+String(j.tier||st.tier||'?')+' · الحالة: '+String(j.engine||st.state||'?')+'\n'+ram;
-    if(j.lastError){body+='السبب: '+String(j.lastError)+'\n';}
+    var body=brainSayLine(j)+'\n'+ram;
+    if(j.engine==='ERROR'&&j.lastError){body+='السبب: '+brainHuman(j.lastError)+'\n';}
     say(head+body);
-    if(j.engine==='READY'){say('المحرك اتحمّل فعلًا وبيقدر يرد ('+String(j.tier||st.tier||'')+').\n'+ram);return true;}
+    if(j.engine==='READY'){say('المحرك اتحمّل فعلًا وبيقدر يرد.\n'+brainSayLine(j));return true;}
     if(j.engine==='ERROR'){say('التحميل فشل.\n'+body);return true;}
     return false;
   };
@@ -1794,7 +1837,7 @@ function brainLoadTest(){
     left--;
     if(draw()||left<=0){
       clearInterval(timer);
-      if(left<=0){var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}if(j.engine==='LOADING'){say('لسه بيحمّل بعد ١٠ ثواني — سيب التطبيق شوية وافتح الشاشة دي تاني، الحالة محفوظة.\n'+ram);}}
+      if(left<=0){var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}if(j.engine==='LOADING'){say('لسه بيحمّل بعد ١٠ ثواني — سيب التطبيق شوية وافتح الشاشة دي تاني، الحالة محفوظة.\n'+brainSayLine(j));}}
     }
   },1000);
 }
