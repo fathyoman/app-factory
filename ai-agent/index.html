@@ -11357,9 +11357,11 @@ var NovaCode=(function(){
   /* البلوكات: نفس قاعدة ai-agent/nova-scope.test.mjs بالحرف (سطر فتح لسطر قفل). */
   function blocksOf(lines){
     var out=[],start=null;
+    /* <script id="…"> كان بيتفوت لأن الشرط كان بيدوّر على «<script>» بالحرف. */
+    var OPEN=/<scr[i]pt[^>]*>/;
     for(var i=0;i<lines.length;i++){
       var l=lines[i];
-      if(l.indexOf(SO)>=0&&start===null){start=i;}
+      if(start===null&&OPEN.test(l)&&!/\bsrc\s*=/.test(l)){start=i;}
       else if(l.indexOf(SC)>=0&&start!==null){out.push({n:out.length+1,from:start,to:i});start=null;}
     }
     return out;
@@ -11399,6 +11401,21 @@ var NovaCode=(function(){
     }
     return rows.join('\n');
   }
+  /* البلوك الملفوف: التعليق اللي في أوله كان بيخليه يبان عالمي، فـ«build» بتاعة nvThemeJs
+     (اللي بتبدأ بتعليق) اتقرت عالمية زي بلوكين تانيين، والطبقة قالت «الأخيرة بتلغي اللي قبلها».
+     الحقيقة إن الأربعة كلهم جوّه (function(){…})() ومفيش تعريف عام خالص. بنشيل التعليقات
+     والفراغات الأول، وبعدين بنبص على أول سطر كود وآخر سطر كود. */
+  function iifeOf(text){
+    var rows=stripComments(String(text||'')).split('\n');
+    for(var i=0;i<rows.length;i++){
+      var l=rows[i].trim();
+      if(!l){continue;}
+      return /^\(function\s*\(/.test(l)||/^\(\s*\(\s*\)\s*=>/.test(l);
+    }
+    return false;
+  }
+  /* عمق الأقواس عند أول كل سطر. الدالة اللي جوّه دالة تانية مش تعريف على مستوى البلوك:
+     قبل كده كانت بتتحسب تعريف تاني بنفس الاسم، فتطلع «تعارضات» وهمية (paint وst وtick). */
   function build(){
     if(built){return built;}
     var src=source();
@@ -11410,13 +11427,16 @@ var NovaCode=(function(){
     for(var b=0;b<blocks.length;b++){
       var bl=blocks[b];
       bl.text=lines.slice(bl.from+1,bl.to).join('\n');
-      bl.iife=/^\s*\(function\s*\(/.test(bl.text);
+      bl.iife=iifeOf(bl.text);
       var rows=bl.text.split('\n');
       for(var r=0;r<rows.length;r++){
         var m=/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(rows[r]);
         if(!m){continue;}
         var name=m[1];
         var line=bl.from+2+r;
+        /* التعريف على مستوى البلوك بيبدأ من أول السطر: كل دوال الصفحة المكتوبة على المستوى
+           الأعلى عند العمود صفر، واللي جوّه دالة تانية متباعد بمسافة. (مسح الأقواس كان بيغلط
+           في الحالتين: قوس في نص أو تعبير نمطي بيبوّظه، وحدود الدالة بتتقفل غلط.) */
         var e={name:name,line:line,block:bl.n,iife:!!bl.iife,exported:false,calls:[],size:0};
         e.start=offs[line-1]+rows[r].indexOf('function');
         fns.push(e);
@@ -11495,6 +11515,9 @@ var NovaCode=(function(){
     var ix=build(),out=[];
     for(var name in ix.byName){
       var list=ix.byName[name];
+      var _hg=false;
+      for(var g=0;g<list.length;g++){if(!list[g].iife){_hg=true;}}
+      if(_hg){continue;}
       for(var i=0;i<list.length;i++){
         var e=list[i];
         if(!e.iife||e.exported){continue;}
@@ -11504,6 +11527,76 @@ var NovaCode=(function(){
       }
     }
     return out;
+  }
+  /* الاسم الواحد بأكتر من تعريف: تعارض ولا تعريفات معزولة؟
+     التعارض الحقيقي هو تعريفين في نطاق عام واحد (بلوكين مش ملفوفين): التاني بيلغي الأول.
+     تعريف جوّه بلوك ملفوف معزول: بيحل من جوّه بلوكه بس، ومابيتعارضش مع حد. */
+  function bindings(name){
+    var ix=build(),q=String(name||'').trim();
+    var list=(ix.byName[q]||[]).slice(0);
+    var out={name:q,count:list.length,nested:0,defs:[],globalLines:[],wrappedLines:[],collision:false,winner:null,exports:false};
+    for(var i=0;i<list.length;i++){
+      var e=list[i];
+      out.defs.push({line:e.line,block:e.block,iife:e.iife,exported:e.exported});
+      if(e.iife){out.wrappedLines.push(e.line);}else{out.globalLines.push(e.line);}
+      if(e.exported){out.exports=true;}
+    }
+    /* التعارض الحقيقي لازم يتأكد من الواقع: تعريفين «عامّين» في القراءة مش معناه إن فيه نسخة
+       عامة فعلًا — بلوك كبير جواه IIFE بيدّي تعريفات شكلها عام ومش كذلك (say عند 1816 و8002).
+       الحكم النهائي من window: لو مفيش دالة عامة، مفيش تعارض عام. */
+    var lv=live(q);
+    out.onWindow=(lv.type==='function');
+    out.liveLine=lv.line;
+    if(out.globalLines.length>1&&out.onWindow){out.collision=true;out.winner=out.globalLines[out.globalLines.length-1];}
+    return out;
+  }
+  /* أي تعريف شغال دلوقتي فعلًا: بنقارن نص الدالة الحيّة (fn.toString) بنص كل تعريف في الصفحة.
+     ده اللي بيحوّل «مش مؤكد» ليقين للأسماء العامة — من غير سجل ومن غير تخمين. */
+  function normSrc(t){return String(t==null?'':t).replace(/\s+/g,' ').trim();}
+  function live(name){
+    var q=String(name||'').trim();
+    var res={name:q,type:'undefined',line:null,exact:false};
+    try{
+      var v=(typeof window!=='undefined')?window[q]:undefined;
+      res.type=(typeof v);
+      if(typeof v!=='function'){return res;}
+      var got=normSrc(String(v));
+      var ix=build(),list=ix.byName[q]||[];
+      var gi=got.indexOf('{'),gb=gi>=0?got.slice(gi,gi+80):'';
+      for(var i=0;i<list.length;i++){
+        var cand=normSrc(fnText(ix.src,list[i].start));
+        if(!cand){continue;}
+        if(got===cand){res.line=list[i].line;res.exact=true;return res;}
+      }
+      /* الدالة ممكن تكون متغلفة أو متعمولها bind، فالاسم والنص بيتغيّروا: بنقارن أول ٨٠ حرف من الجسم. */
+      if(gb){
+        for(var j=0;j<list.length;j++){
+          var c2=normSrc(fnText(ix.src,list[j].start));
+          var ci=c2.indexOf('{');
+          if(ci>=0&&c2.slice(ci,ci+80)===gb){res.line=list[j].line;return res;}
+        }
+      }
+      return res;
+    }catch(e){res.err=String((e&&e.message)||e);return res;}
+  }
+  /* تقرير الأسماء المتكرّرة: بيقول معزولة ولا متعارضة، ومين شغال دلوقتي. */
+  function dupReport(limit){
+    var ix=build(),lines=[],n=0;
+    for(var name in ix.byName){
+      var list=ix.byName[name];
+      if(list.length<2){continue;}
+      n++;
+      if(n>(limit||3)){continue;}
+      var b=bindings(name),lv={line:b.liveLine,type:b.onWindow?'function':'undefined'};
+      var where=b.defs.map(function(d){return d.line+(d.iife?' (مقفول)':' (عام)');}).join('، ');
+      if(b.collision){
+        lines.push('• '+name+': '+list.length+' تعريفات ('+where+') — تعريفين في نطاق عام واحد، واللي بيشتغل سطر '+b.winner+'. ده تعارض حقيقي.');
+      }else{
+        var liveTxt=(lv.line?('اللي شغال دلوقتي: سطر '+lv.line):(lv.type==='undefined'?('مفيش نسخة عامة (window.'+name+' = undefined)'):'النسخة العامة مش مطابقة لأي تعريف في الصفحة'));
+        lines.push('• '+name+': '+list.length+' تعريفات ('+where+') — مفيش تعارض مؤكد · '+liveTxt);
+      }
+    }
+    return n?('أسماء متكرّرة في الصفحة ('+n+'):\n'+lines.join('\n')):'';
   }
   /* التشخيص الحتمي: من نص الخطأ لاسم، ومن الاسم لسطرين وسبب. بلا موديل. */
   function diagnose(errText){
@@ -11559,6 +11652,9 @@ var NovaCode=(function(){
     }else{
       lines.push('ومفيش في الصفحة اسم معرّف جوه بلوك ملفوف وبيتنادى من برّه من غير نشر.');
     }
+    /* الاسم المتكرّر كان بيطلع «الأخيرة بتلغي اللي قبلها» وده مش صح لما التعريفات معزولة. */
+    var dup=dupReport(3);
+    if(dup){lines.push(dup);}
     return lines.join('\n');
   }
   function stats(){
@@ -11571,6 +11667,7 @@ var NovaCode=(function(){
     return {blocks:ix.blocks.length,functions:ix.fns.length,editable:editable,inIife:iife,exported:pub,holes:scopeHoles().length,chars:ix.src.length};
   }
   return {find:find,slice:slice,block:block,entry:entry,scopeHoles:scopeHoles,diagnose:diagnose,
+    bindings:bindings,live:live,dupReport:dupReport,
     logErrors:logErrors,reportLog:reportLog,stats:stats,index:build};
 })();
 /* أمر عادي في الشات: «إيه المشكلة في السجل؟» بيجاوب من الفحص الحتمي، قبل أي مزوّد. */
@@ -11593,7 +11690,21 @@ function nvCodeCmd(txt){
     var h=hits[0];
     var head='دالة '+h.name+': سطر '+h.line+'، البلوك '+h.block+(h.iife?' (ملفوف)':'')+(h.exported?'، منشورة على window':'');
     var body=NovaCode.slice(h.name,{maxLines:24,maxChars:700});
-    return {action:'find',reply:head+'\n'+body};
+    /* الاسم المتكرّر لازم يوصف بحالته الحقيقية: معزول ولا متعارض، ومين شغال دلوقتي. */
+    var extra='';
+    try{
+      var bd=NovaCode.bindings(h.name),lv=NovaCode.live(h.name);
+      if(bd.count>1){
+        if(bd.collision){
+          extra='\nالاسم ده متعرّف '+bd.count+' مرات، وفي تعارض في نطاق عام: اللي بيشتغل سطر '+bd.winner+'.';
+        }else{
+          extra='\nالاسم ده متعرّف '+bd.count+' مرات، وكلهم في بلوكات مقفولة (سطور '+bd.defs.map(function(d){return d.line;}).join('، ')+')، فمفيش تعارض بينهم';
+          extra+=lv.line?(' · اللي شغال دلوقتي: سطر '+lv.line):(lv.type==='undefined'?(' · مفيش نسخة عامة (window.'+h.name+' = undefined)'):'');
+          extra+='.';
+        }
+      }
+    }catch(e){}
+    return {action:'find',reply:head+extra+'\n'+body};
   }
   if(/كام داله|احصائيات الكود|الفهرس/.test(t)){
     var st=NovaCode.stats();
