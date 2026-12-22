@@ -1,0 +1,221 @@
+// المرحلة أ: نوفا تقرا كودها (فهرس + find/slice/block + تشخيص النطاق) بلا تعديل أي حاجة.
+//
+// اللي بيتقاس: الفهرس بيتولّد من نص الصفحة نفسها، find بيرجّع السطر الصح، slice بيمشي على الحد،
+// والتشخيص بيلاقي «دالة جوه IIFE بتتنادى من بلوك تاني» بالاسم والسطرين (١٠ حالات)، والسطر في
+// الشات بيقول السبب. اللي مابيتقاسش: الرندر الحقيقي في الويب فيو (محتاج جهاز).
+//
+// التشغيل: node --test ai-agent/nova-code.test.mjs
+// على الملف المنشور: node ai-agent/nova-code.test.mjs /tmp/out/nova-web.html
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const pagePath = process.argv[2] || new URL('./index.html', import.meta.url);
+const page = readFileSync(pagePath, 'utf8');
+const pageLines = page.split('\n');
+
+const START = '/* ===== نوفا تقرا كودها';
+const END = '/* ===== نهاية نوفا تقرا كودها ===== */';
+
+function block() {
+  const a = page.indexOf(START);
+  const b = page.indexOf(END);
+  assert.ok(a > 0 && b > a, 'بلوك نوفا تقرا كودها مش موجود');
+  return page.slice(a, b);
+}
+
+/* مطبّع النص زي nvProjNorm في الصفحة (التشكيل بيتشال، أ←ا، ى←ي، ة←ه، غير الحروف ← مسافة). */
+function norm(x) {
+  return String(x == null ? '' : x).toLowerCase()
+    .replace(/[\u064B-\u0652\u0670]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function world(text, store) {
+  const data = Object.assign({}, store || {});
+  const ctx = {
+    console: { log() {} },
+    JSON, String, Number, Math,
+    document: { documentElement: { outerHTML: text } },
+    localStorage: {
+      _d: data,
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    },
+    nvProjNorm: norm
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(block(), ctx);
+  return { ctx, data };
+}
+
+const real = () => world(page);
+
+/* صفحة صغيرة بنفس الشكل اللي كسر الصوت: التعريف جوه (function(){…})() والنداء من بلوك تاني. */
+function twoBlocks(defName, callName) {
+  return [
+    '<html><body>',
+    '<script>',
+    'var a=1;',
+    callName + '();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function ' + defName + '(x){ return x+1; }',
+    '})();',
+    '</script>',
+    '</body></html>'
+  ].join('\n');
+}
+
+test('الفهرس بيتولّد من نص الصفحة: دوال وبلوكات وأرقام', () => {
+  const w = real();
+  const st = w.ctx.NovaCode.stats();
+  assert.ok(st.blocks >= 20, 'عدد البلوكات قليل: ' + st.blocks);
+  assert.ok(st.functions > 500, 'عدد الدوال قليل: ' + st.functions);
+  assert.ok(st.editable > 0 && st.inIife > 0, 'التقسيم مش منطقي');
+  assert.equal(st.chars, page.length);
+});
+
+test('find بيرجّع السطر الصح للدالة (مطابقة بالحرف)', () => {
+  const w = real();
+  const at = pageLines.findIndex((l) => /^function nvTurnPrompt\(/.test(l));
+  assert.ok(at > 0, 'nvTurnPrompt مش في الصفحة');
+  const hits = w.ctx.NovaCode.find('nvTurnPrompt');
+  assert.ok(hits.length >= 1);
+  assert.equal(hits[0].name, 'nvTurnPrompt');
+  assert.equal(hits[0].line, at + 1);
+});
+
+test('find بيعرف الدالة اللي جوه IIFE ويقول إنها ملفوفة', () => {
+  const w = real();
+  const hits = w.ctx.NovaCode.find('nvArzActive');
+  assert.ok(hits.length >= 1, 'nvArzActive مش موجودة');
+  assert.equal(hits[0].iife, true);
+});
+
+test('find مش بيرجّع أكتر من ٥ نتايج', () => {
+  const w = real();
+  assert.ok(w.ctx.NovaCode.find('nv').length <= 5);
+});
+
+test('اسم مش موجود: find بيرجّع فاضي، مش بيخترع', () => {
+  const w = real();
+  assert.equal(w.ctx.NovaCode.find('nvDefinitelyNotHere_9x').length, 0);
+});
+
+test('slice بيرجّع نص الدالة ومابيعدّيش الحد', () => {
+  const w = real();
+  const body = w.ctx.NovaCode.slice('nvTurnPrompt', { maxLines: 5, maxChars: 400 });
+  assert.match(body, /^function nvTurnPrompt\(/);
+  assert.ok(body.length <= 400 + 40, 'الحد اتعدّى: ' + body.length);
+  assert.ok(body.split('\n').length <= 5 + 1);
+});
+
+test('block بيرجّع حدود البلوك الصح', () => {
+  const w = real();
+  const hits = w.ctx.NovaCode.find('nvTurnPrompt');
+  const b = w.ctx.NovaCode.block(hits[0].block);
+  assert.ok(b && b.from > 0 && b.to > b.from);
+  assert.ok(hits[0].line > b.from && hits[0].line < b.to, 'سطر الدالة برّه حدود البلوك');
+});
+
+test('التشخيص: ١٠ حالات نطاق مكسور، كلها بالاسم والسطرين', () => {
+  const names = ['nvAlpha', 'nvBeta', 'nvGamma', 'nvDelta', 'nvEpsilon', 'nvZeta', 'nvEta', 'nvTheta', 'nvIota', 'nvKappa'];
+  for (const name of names) {
+    const text = twoBlocks(name, name);
+    const w = world(text);
+    const d = w.ctx.NovaCode.diagnose('ReferenceError: ' + name + ' is not defined');
+    assert.ok(d, name + ': مفيش تشخيص');
+    assert.equal(d.known, true, name + ': مش معروفة');
+    assert.equal(d.hole, true, name + ': النطاق مش متشخّص');
+    assert.equal(d.line, 8, name + ': سطر التعريف غلط');
+    assert.equal(d.callLine, 4, name + ': سطر النداء غلط');
+    assert.match(d.reason, /النطاق مكسور/);
+    assert.match(d.fix, new RegExp('window\\.' + name + '=' + name));
+  }
+});
+
+test('التشخيص: الاسم المنشور على window مش نطاق مكسور', () => {
+  const text = [
+    '<html><body>',
+    '<script>',
+    'nvPub();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function nvPub(){ return 1; }',
+    '  window.nvPub=nvPub;',
+    '})();',
+    '</script>',
+    '</body></html>'
+  ].join('\n');
+  const w = world(text);
+  const d = w.ctx.NovaCode.diagnose('ReferenceError: nvPub is not defined');
+  assert.equal(d.known, true);
+  assert.equal(d.hole, false);
+  assert.equal(d.exported, true);
+  assert.equal(d.fix, null);
+});
+
+test('التشخيص: اسم مش في الصفحة خالص بيقول كده', () => {
+  const w = real();
+  const d = w.ctx.NovaCode.diagnose('ReferenceError: notInThisPage_zz is not defined');
+  assert.equal(d.known, false);
+  assert.match(d.reason, /مش معرّفة في الصفحة/);
+});
+
+test('التشخيص: نص مالوش علاقة بيرجّع null مش تخمين', () => {
+  const w = real();
+  assert.equal(w.ctx.NovaCode.diagnose('NetworkError: failed to fetch'), null);
+});
+
+test('الصفحة الحالية: مفيش ثقب مؤكد، والمشتبه فيه بيتقال إنه مش مؤكد', () => {
+  const w = real();
+  const holes = w.ctx.NovaCode.scopeHoles();
+  /* المشتبه فيه مسموح: اسم زي vsEl معرّف كمان في ملف JS خارجي، والجهاز مش بيقرا الملفات دي.
+     المؤكد هو اللي بيظهر في السجل، وساعتها diagnose بيقول hole=true. */
+  assert.ok(holes.length <= 5, 'عدد المشتبه فيهم كبير: ' + holes.length);
+  for (const h of holes) { assert.ok(h.name && h.defLine && h.callLine); }
+  const rep = w.ctx.NovaCode.reportLog();
+  if (holes.length) { assert.match(rep, /مش مؤكد/); }
+});
+
+test('سطر الشات: «إيه المشكلة في السجل؟» بيجاوب بالاسم والسطرين', () => {
+  const log = JSON.stringify([{ t: Date.now(), k: 'err', m: 'ReferenceError: nvGhost is not defined' }]);
+  const w = world(twoBlocks('nvGhost', 'nvGhost'), { aiNvLog: log });
+  const r = w.ctx.nvCodeCmd('إيه المشكلة في السجل؟');
+  assert.ok(r, 'الأمر ماتعرفش');
+  assert.equal(r.action, 'log');
+  assert.match(r.reply, /nvGhost/);
+  assert.match(r.reply, /سطر 8/);
+  assert.match(r.reply, /سطر 4/);
+});
+
+test('سطر الشات: سجل فاضي بيقول فاضي مش بيسكت', () => {
+  const w = real();
+  const r = w.ctx.nvCodeCmd('افحص السجل');
+  assert.equal(r.action, 'log');
+  assert.match(r.reply, /مفيش فيه أخطاء/);
+});
+
+test('سطر الشات: «فين دالة X» بيرجّع السطر ونص الدالة', () => {
+  const w = real();
+  const r = w.ctx.nvCodeCmd('فين دالة nvTurnPrompt');
+  assert.ok(r);
+  assert.equal(r.action, 'find');
+  assert.match(r.reply, /nvTurnPrompt/);
+  assert.match(r.reply, /سطر \d+/);
+  assert.match(r.reply, /function nvTurnPrompt\(/);
+});
+
+test('سطر الشات: كلام عادي مابيتخطّفش من الراوتر', () => {
+  const w = real();
+  assert.equal(w.ctx.nvCodeCmd('اعمل لي قهوة'), null);
+  assert.equal(w.ctx.nvCodeCmd('نزّل المتوسط'), null);
+});

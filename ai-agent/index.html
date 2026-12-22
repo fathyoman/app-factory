@@ -8671,6 +8671,271 @@ function nvDlConfirm(txt){
 window.NovaModelCmd={model:nvModelCmd,download:nvDlCmd,confirm:nvDlConfirm,catalog:nvModelCatalog,alias:nvModelAlias,mb:nvMb,big:NV_DL_BIG,targets:nvDlTargets,
   brainTiers:nvBrainTiers,brainTierOf:nvBrainTierOf,brainTierLine:nvBrainTierLine,brainWhy:nvBrainWhy,brainPending:nvBrainPending};
 /* ===== نهاية «الموديلات والتنزيل بأمر عادي» ===== */
+/* ===== نوفا تقرا كودها: فهرس واستعلام وتشخيص (المرحلة أ) =====
+ * التصميم: NOVA_SELF_EDIT_DESIGN §١. المرحلة دي مابتعدّلش حاجة: بتقرا، وبتلاقي، وبتقول.
+ * المصدر هو الصفحة اللي شغالة (document.documentElement.outerHTML)، مش ملف على الشبكة،
+ * فالصفحة اللي على التليفون هي اللي بتتفحص (ممكن تكون من الحزمة ومختلفة عن الريبو).
+ * الفهرس بيتبني مرة واحدة عند أول استعلام وبيتساب في الذاكرة؛ الملف نفسه ما بيدخلش سياق أي موديل.
+ */
+var NovaCode=(function(){
+  var built=null;
+  function source(){
+    try{
+      var d=(typeof document!=='undefined')?document:null;
+      var t=d&&d.documentElement&&d.documentElement.outerHTML;
+      return (typeof t==='string')?t:'';
+    }catch(e){return '';}
+  }
+  /* علامات السكربت بتتبني بالجمع: لو الوسم مكتوب بالحرف جوه بلوك سكربت، المتصفح بيقفل البلوك عنده. */
+  var SO='<scr'+'ipt>',SC='</scr'+'ipt>';
+  /* البلوكات: نفس قاعدة ai-agent/nova-scope.test.mjs بالحرف (سطر فتح لسطر قفل). */
+  function blocksOf(lines){
+    var out=[],start=null;
+    for(var i=0;i<lines.length;i++){
+      var l=lines[i];
+      if(l.indexOf(SO)>=0&&start===null){start=i;}
+      else if(l.indexOf(SC)>=0&&start!==null){out.push({n:out.length+1,from:start,to:i});start=null;}
+    }
+    return out;
+  }
+  /* نص الدالة من أول حرف فيها لحد ما الأقواس تتقفل. */
+  function fnText(src,start){
+    var i=src.indexOf('{',start);
+    if(i<0){return '';}
+    var d=0;
+    for(var k=i;k<src.length;k++){
+      var c=src.charAt(k);
+      if(c==='{'){d++;}
+      else if(c==='}'){d--;if(d===0){return src.slice(start,k+1);}}
+    }
+    return src.slice(start);
+  }
+  /* الأسماء اللي بتتنادى في نص، من غير lookbehind (WebView قديم مايفهمهاش). */
+  function callsIn(text,self){
+    var out=[],m;
+    var re=/([A-Za-z_$][\w$]*)\s*\(/g;
+    while((m=re.exec(text))){
+      var at=m.index,name=m[1];
+      var before=at>0?text.charAt(at-1):'';
+      if(/[\w$.]/.test(before)){continue;}
+      if(name===self){continue;}
+      if(out.indexOf(name)<0){out.push(name);}
+    }
+    return out;
+  }
+  /* شيل التعليقات بسطر بسطر: الـregex اللي جواه سطر جديد بيتكسر في ملف الصفحة. */
+  function stripComments(text){
+    var t=text.replace(/\/\*[\s\S]*?\*\//g,'');
+    var rows=t.split('\n');
+    for(var i=0;i<rows.length;i++){
+      var at=rows[i].indexOf('//');
+      if(at>0&&rows[i].charAt(at-1)!==':'){rows[i]=rows[i].slice(0,at);}
+    }
+    return rows.join('\n');
+  }
+  function build(){
+    if(built){return built;}
+    var src=source();
+    var lines=src.split('\n');
+    var blocks=blocksOf(lines);
+    var offs=[],acc=0;
+    for(var i=0;i<lines.length;i++){offs.push(acc);acc+=lines[i].length+1;}
+    var byName={},fns=[];
+    for(var b=0;b<blocks.length;b++){
+      var bl=blocks[b];
+      bl.text=lines.slice(bl.from+1,bl.to).join('\n');
+      bl.iife=/^\s*\(function\s*\(/.test(bl.text);
+      var rows=bl.text.split('\n');
+      for(var r=0;r<rows.length;r++){
+        var m=/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(rows[r]);
+        if(!m){continue;}
+        var name=m[1];
+        var line=bl.from+2+r;
+        var e={name:name,line:line,block:bl.n,iife:!!bl.iife,exported:false,calls:[],size:0};
+        e.start=offs[line-1]+rows[r].indexOf('function');
+        fns.push(e);
+        if(!byName[name]){byName[name]=[];}
+        byName[name].push(e);
+      }
+    }
+    var pub={},pm,pre=/window\.([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)/g;
+    while((pm=pre.exec(src))){if(pm[1]===pm[2]){pub[pm[1]]=true;}}
+    /* الأسماء اللي بتتعرّف كمتغيّر: «st()» و«tick()» نداءات لمتغيّر محلي، مش دوال ناقصة النشر. */
+    var vars={},vm2,vre=/(?:var|let|const)\s+([A-Za-z_$][\w$]*)/g;
+    while((vm2=vre.exec(src))){vars[vm2[1]]=true;}
+    for(var f=0;f<fns.length;f++){
+      var body=fnText(src,fns[f].start);
+      fns[f].size=body.length;
+      fns[f].exported=!!pub[fns[f].name];
+      fns[f].calls=callsIn(body,fns[f].name).slice(0,3);
+    }
+    /* اللي بيتنادى من برّه البلوكات الملفوفة، مع رقم السطر. */
+    var outside={};
+    for(var b2=0;b2<blocks.length;b2++){
+      if(blocks[b2].iife){continue;}
+      var rows2=stripComments(blocks[b2].text).split('\n');
+      for(var r2=0;r2<rows2.length;r2++){
+        var names=callsIn(rows2[r2],'');
+        for(var q=0;q<names.length;q++){
+          if(!outside[names[q]]){outside[names[q]]={line:blocks[b2].from+2+r2,block:blocks[b2].n};}
+        }
+      }
+    }
+    built={src:src,lines:lines,blocks:blocks,fns:fns,byName:byName,published:pub,outside:outside,vars:vars};
+    return built;
+  }
+  function find(name){
+    var ix=build(),q=String(name==null?'':name).trim();
+    if(!q){return [];}
+    var hits=(ix.byName[q]||[]).slice(0);
+    if(!hits.length){
+      for(var k in ix.byName){if(k.indexOf(q)===0){hits=hits.concat(ix.byName[k]);}}
+    }
+    if(!hits.length){
+      var low=q.toLowerCase();
+      for(var k2 in ix.byName){if(k2.toLowerCase().indexOf(low)>=0){hits=hits.concat(ix.byName[k2]);}}
+    }
+    return hits.slice(0,5).map(function(e){
+      return {name:e.name,line:e.line,block:e.block,iife:e.iife,exported:e.exported,size:e.size,calls:e.calls.slice(0)};
+    });
+  }
+  function entry(name){
+    var ix=build(),list=ix.byName[String(name||'')]||[];
+    return list.length?list[0]:null;
+  }
+  function slice(name,opt){
+    var e=entry(name);
+    if(!e){return '';}
+    var o=opt||{};
+    var maxLines=o.maxLines||60,maxChars=o.maxChars||1500;
+    var body=fnText(build().src,e.start);
+    var rows=body.split('\n');
+    if(rows.length>maxLines){body=rows.slice(0,maxLines).join('\n')+'\n… (اتقطع: '+rows.length+' سطر)';}
+    if(body.length>maxChars){body=body.slice(0,maxChars)+'\n… (اتقطع: '+body.length+' حرف)';}
+    return body;
+  }
+  function block(n){
+    var ix=build();
+    for(var i=0;i<ix.blocks.length;i++){
+      if(ix.blocks[i].n===Number(n)){
+        return {n:ix.blocks[i].n,from:ix.blocks[i].from+1,to:ix.blocks[i].to+1,iife:!!ix.blocks[i].iife};
+      }
+    }
+    return null;
+  }
+  /* الثقوب: دالة معرّفة جوه بلوك ملفوف، بتتنادى من برّه، ومش منشورة على window.
+     مش «مؤكد» لأن ملف JS خارجي ممكن يعرّف نفس الاسم؛ لو الخطأ في السجل سماها، ساعتها مؤكد. */
+  function scopeHoles(){
+    var ix=build(),out=[];
+    for(var name in ix.byName){
+      var list=ix.byName[name];
+      for(var i=0;i<list.length;i++){
+        var e=list[i];
+        if(!e.iife||e.exported){continue;}
+        if(ix.vars[name]){continue;}
+        if(!ix.outside[name]){continue;}
+        out.push({name:name,defLine:e.line,defBlock:e.block,callLine:ix.outside[name].line,callBlock:ix.outside[name].block});
+      }
+    }
+    return out;
+  }
+  /* التشخيص الحتمي: من نص الخطأ لاسم، ومن الاسم لسطرين وسبب. بلا موديل. */
+  function diagnose(errText){
+    var t=String(errText||'');
+    var m=/([A-Za-z_$][\w$]*)\s+is not defined/.exec(t);
+    if(!m){return null;}
+    var name=m[1];
+    var e=entry(name);
+    if(!e){return {name:name,known:false,reason:'مش معرّفة في الصفحة خالص (ممكن من ملف JS خارجي أو الاسم اتغيّر)'};}
+    var call=build().outside[name]||null;
+    var hole=!!(e.iife&&!e.exported&&call);
+    return {
+      name:name,known:true,line:e.line,block:e.block,iife:e.iife,exported:e.exported,
+      callLine:call?call.line:null,callBlock:call?call.block:null,
+      hole:hole,
+      reason:hole?('الدالة معرّفة جوه بلوك ملفوف (IIFE) في البلوك '+e.block+' سطر '+e.line+(call?(', وبتتنادى من البلوك '+call.block+' سطر '+call.line):'')+'. النطاق مكسور.')
+        :(e.exported?'الدالة معرّفة ومنشورة على window، فالخطأ مش من النطاق.':'الدالة معرّفة في البلوك '+e.block+' سطر '+e.line+'، ومفيش نداء ليها من برّه البلوكات الملفوفة.'),
+      fix:hole?('window.'+name+'='+name+' في الريبو (تعديل بنية، مش تعديل على الجهاز)، وبعده حزمة جديدة.'):null
+    };
+  }
+  function logErrors(limit){
+    var out=[];
+    try{
+      var a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');
+      for(var i=a.length-1;i>=0&&out.length<(limit||3);i--){
+        var r=a[i];
+        if(!r){continue;}
+        var msg=String(r.m||'');
+        if(r.k==='err'||/is not defined|TypeError|ReferenceError/.test(msg)){out.push({t:r.t,k:r.k,m:msg});}
+      }
+    }catch(e){}
+    return out;
+  }
+  function reportLog(){
+    var errs=logErrors(3),lines=[];
+    if(!errs.length){
+      lines.push('السجل مفيش فيه أخطاء JS مسجّلة.');
+    }else{
+      lines.push('آخر '+errs.length+' خطأ في السجل:');
+      for(var i=0;i<errs.length;i++){
+        var d=diagnose(errs[i].m);
+        lines.push('• '+errs[i].m.slice(0,120));
+        if(d&&d.known){lines.push('  '+d.reason+(d.fix?(' الإصلاح: '+d.fix):''));}
+        else if(d){lines.push('  '+d.reason);}
+      }
+    }
+    var holes=scopeHoles();
+    if(holes.length){
+      lines.push('وفي الصفحة '+holes.length+' اسم في نفس الشكل (مش مؤكد لحد ما يظهر في السجل):');
+      for(var h=0;h<holes.length&&h<3;h++){
+        lines.push('• '+holes[h].name+': معرّفة سطر '+holes[h].defLine+' في البلوك '+holes[h].defBlock+'، وبتتنادى سطر '+holes[h].callLine);
+      }
+    }else{
+      lines.push('ومفيش في الصفحة اسم معرّف جوه بلوك ملفوف وبيتنادى من برّه من غير نشر.');
+    }
+    return lines.join('\n');
+  }
+  function stats(){
+    var ix=build();
+    var editable=0,iife=0,pub=0;
+    for(var i=0;i<ix.fns.length;i++){
+      if(ix.fns[i].iife){iife++;}else{editable++;}
+      if(ix.fns[i].exported){pub++;}
+    }
+    return {blocks:ix.blocks.length,functions:ix.fns.length,editable:editable,inIife:iife,exported:pub,holes:scopeHoles().length,chars:ix.src.length};
+  }
+  return {find:find,slice:slice,block:block,entry:entry,scopeHoles:scopeHoles,diagnose:diagnose,
+    logErrors:logErrors,reportLog:reportLog,stats:stats,index:build};
+})();
+/* أمر عادي في الشات: «إيه المشكلة في السجل؟» بيجاوب من الفحص الحتمي، قبل أي مزوّد. */
+function nvCodeCmd(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  if(/المشكله في السجل|مشكله في السجل|افحص السجل|الاخطاء|اخر خطا|في مشكله في الكود|افحص الكود|ايه الغلط/.test(t)){
+    var rep='';
+    try{rep=NovaCode.reportLog();}catch(e){rep='الفحص رمى: '+((e&&e.message)||e);}
+    return {action:'log',reply:rep};
+  }
+  /* النص الخام فيه «دالة» بالهاء المربوطة، فالنمط بيقبل الشكلين.
+     الاسم لازم يكون في نفس البديل: البديل اللي من غير مجموعة كان بيسبق فيرجّع m[1] فاضي. */
+  var raw=String(txt||'');
+  var m=/(?:فين|وريني|كود)\s+دال[هة]\s+([A-Za-z_$][\w$]*)/.exec(raw);
+  if(!m){m=/دال[هة]\s+([A-Za-z_$][\w$]*)/.exec(raw);}
+  if(m&&m[1]){
+    var hits=NovaCode.find(m[1]);
+    if(!hits.length){return {action:'find',reply:'مفيش دالة بالاسم ده في الصفحة: '+m[1]};}
+    var h=hits[0];
+    var head='دالة '+h.name+': سطر '+h.line+'، البلوك '+h.block+(h.iife?' (ملفوف)':'')+(h.exported?'، منشورة على window':'');
+    var body=NovaCode.slice(h.name,{maxLines:24,maxChars:700});
+    return {action:'find',reply:head+'\n'+body};
+  }
+  if(/كام داله|احصائيات الكود|الفهرس/.test(t)){
+    var st=NovaCode.stats();
+    return {action:'stats',reply:'الصفحة '+st.chars+' حرف · '+st.blocks+' بلوك · '+st.functions+' دالة ('+st.editable+' من برّه، '+st.inIife+' جوه IIFE) · '+st.exported+' منشورة على window · '+st.holes+' اسم في شكل نطاق مكسور.'};
+  }
+  return null;
+}
+/* ===== نهاية نوفا تقرا كودها ===== */
 
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
 function visionReady(){return !!visionSt().ready;}
@@ -8803,7 +9068,7 @@ async function send(source){
     /* الموديلات والتنزيل: تبديل بالمصري أو الفصحى، وسؤال قبل أي تنزيل كبير. حتمي، قبل أي مزوّد. */
     if(_t&&!pendingAttach&&window.NovaModelCmd){
       var _mc=null;
-      try{_mc=nvDlConfirm(_t)||nvModelCmd(_t)||nvDlCmd(_t);}catch(e){_mc=null;}
+      try{_mc=nvDlConfirm(_t)||nvModelCmd(_t)||nvDlCmd(_t)||nvCodeCmd(_t);}catch(e){_mc=null;}
       if(_mc&&_mc.reply){
         try{if(_mc.action==='ask'){localStorage.setItem('aiDlPending',JSON.stringify({target:_mc.target,bytes:_mc.bytes,at:Date.now()}));}}catch(e){}
         _i.value='';
