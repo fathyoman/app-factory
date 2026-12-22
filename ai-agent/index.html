@@ -7266,6 +7266,24 @@ var pendingAttach=null;
 /* خانة الكتابة والنص اللي المستخدم كتبه.
    الإرسال اللي بيتم: الخانة بتتفضّى. الإرسال اللي ما اتمشّاش (مشغول، ولا الرد ما وصلش): النص
    بيرجع مكانه والسبب بيتقال — مفيش دوسة تضيع في صمت ومفيش نص يتمسح على الفاضي. */
+/* رد مطابق حرفيًا لرد سابق على سؤال جديد = الموديل ماردّش على السؤال، أعاد اللي قبله.
+   فتحي شاف ده: سؤال بغلطة إملائية رجع نفس الرد السابق بالحرف. التكرار علامة فشل، مش إجابة. */
+function nvReplyRepeats(text){
+  try{
+    var t=String(text||'').replace(/\s+/g,' ').trim();
+    if(t.length<40){return false;}
+    var seen=0;
+    for(var i=HIST.length-1;i>=0&&seen<3;i--){
+      var m=HIST[i];
+      if(!m||m.role!=='model'){continue;}
+      seen++;
+      var p=String(m.text||'').replace(/\s+/g,' ').trim();
+      if(p&&p===t){return true;}
+    }
+  }catch(e){}
+  return false;
+}
+window.nvReplyRepeats=nvReplyRepeats;
 function nvComposerKeep(text,why){
   try{
     var i=document.getElementById('input');
@@ -8773,6 +8791,14 @@ async function send(source){
     if(!reply&&window.__nvLastFailed){try{addStep('الموديل ما رجّعش رد: '+String(window.__nvLastFailed).slice(0,180));}catch(e){}}
     /* الرد ما وصلش: الكلام اللي المستخدم كتبه بيرجع في الخانة بدل ما يضيع. */
     if(!reply){try{nvComposerKeep(userSaid||'','\u26a0\ufe0f الرد ما وصلش — النص رجع في الخانة، ابعت تاني.');}catch(e){}}
+    /* رد مطابق للي قبله بالحرف على سؤال جديد: بنقول إننا مش فاهمين، مش بنعرض نفس الكلام تاني. */
+    try{
+      if(reply&&nvReplyRepeats(reply)){
+        nvLog('warn','repeat reply '+String(reply).length+' chars');
+        reply='مش فاهم قصدك بالظبط، ومش هكرر الرد اللي قبله. اكتب السؤال بصيغة تانية (أو صحّح الغلطة) وأنا أرد عليه.';
+        srcTag='';srcModel='';window.__nvLastFailed='repeat';
+      }
+    }catch(e){}
     /* سطر واحد بس، وفي الآخر، ولو الطلب طال: التبديلات نفسها في سجل التشخيص. */
     try{
       var __rot=window.__nvRot||0;window.__nvRot=0;
