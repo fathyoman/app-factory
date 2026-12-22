@@ -37,16 +37,16 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1394
-  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2027
+- **الإعدادات** (settings) — ai-agent/index.html:1434
+  - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، رجّع، امسح، تصدير، مسح
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2067
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7842
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7888
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:9221
+- **الشاشة الحية** (live) — ai-agent/index.html:9267
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، back
+  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، back
 
 ## كل الأزرار (158)
 | id | label | handler | where |
@@ -57,9 +57,9 @@
 | gear | زرار toggleSettings | toggleSettings() | بدون نت |
 | (بلا id) | back | toggleSettings() | back |
 | offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | الوضع بدون نت: مقفول |
+| diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
 | rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | فلتر الهدير (تحت 20 هرتز): شغال |
 | arzSpeedBtn | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) | arzSpeedTap() | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) |
-| diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
 | ctrBtn | عقد نتيجة الأدوات: مقفول | ctrToggle() | عقد نتيجة الأدوات: مقفول |
 | ctrExpBtn | تصدير سجل الأدوات | ctrExport() | تصدير سجل الأدوات |
 | (بلا id) | اختبر اتصال السيرفر | nvServerTest() | اختبر اتصال السيرفر |
