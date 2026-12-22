@@ -4003,7 +4003,9 @@ var NOVA_NOTES={
    {t:'بعد السماح بتفحص نفسها ١٢ فحص، ولو أي واحد فشل التعديل بيرجع في نفس اللحظة',try:'التستات: nova-patch.test.mjs'},
    {t:'«رجّع آخر خطوة» بترجّع آخر تعديل، ولو مش قابل للعكس بتقول كده',try:'قول: رجّع آخر خطوة'},
    {t:'التحديث بقى يطبّق لوحده بعد ما البصمة تتأكد، وأزرار التحديث بقت جوه الشاشة',try:'لما ينزل تحديث، التطبيق يطبّقه من غير دوسة'},
-   {t:'سويتش الموديل بقى بيفضل مولّع على اختيارك، ومابيرجعش مقفول لوحده',try:'الإعدادات ← دماغ نوفا: اختار موديل، واستنى ثانيتين — السويتش لازم يفضل مولّع والسطر تحته يقول «مختار»'}
+   {t:'سويتش الموديل بقى بيفضل مولّع على اختيارك، ومابيرجعش مقفول لوحده',try:'الإعدادات ← دماغ نوفا: اختار موديل، واستنى ثانيتين — السويتش لازم يفضل مولّع والسطر تحته يقول «مختار»'},
+   {t:'زرار «فلتر الهدير» وزرار «سرعة الصوت المصري» بقوا شغالين (كانوا ميتين ومش بيعملوا حاجة)',try:'الإعدادات ← الصوت: دوس «فلتر الهدير» وشوف النص بيتغيّر، ودوس «سرعة الصوت المصري» وشوف الرقم بيزيد'},
+   {t:'فحص الصوت بقى يسأل المحرك بنفسه ويقول «بطء مش قطع» بدل ما يحكم قطع على سقف ثابت',try:'الإعدادات ← سجل التشخيص ← «افحص نفسك»: سطر «صوت مقاس» بيطبع الجزء وinitMs والتوليد وطول الصوت'}
  ],
  /* 1312: خطّ الشكل الجديد فوق 1311. البنود دي مكتوبة من الفرق اللي في الكود نفسه:
     تحية واقتراحات في الشاشة الفاضية، تنسيق الردود، وسماعة/مشاركة تحت كل رد. */
@@ -11931,6 +11933,10 @@ window.NovaCode=NovaCode;
 window.NovaPatch=NovaPatch;
 window.nvCodeCmd=nvCodeCmd;
 window.nvPatchCmd=nvPatchCmd;
+/* الأزرار اللي في الماركب بتنادي الدوال دي بالاسم، وهي معرّفة جوّه الحاجز ده: من غير النشر
+   الدوسة بترمي ReferenceError والزرار مابيعملش حاجة (نفس غلطة nnSpeak في 1284 وnvArzActive في 1310).
+   الاختبار nova-inline-handlers.test.mjs بيفشل لو ظهر تاني زرار بالشكل ده. */
+window.rumbleOn=rumbleOn;window.rumbleSet=rumbleSet;window.arzSpeedTap=arzSpeedTap;window.toggleGL=toggleGL;
 /* علامة إن الصفحة فتحت كاملة: فترة الاختبار بتتقاس بيها. */
 try{if(typeof NovaPatch!=='undefined'){NovaPatch.markBooted();}}catch(e){}
 </script>
@@ -14668,8 +14674,14 @@ async function dgSelfTest(){
       return {ok:false,why:'مفيش صوت بدأ على '+path+' في 6 ثواني — الجسر موجود والصوت مش بيطلع'};
     }
     var budget=voiceBudget(text);
-    var dd=Date.now()+budget;
-    while(Date.now()<dd&&!window.__dgSp.done){await new Promise(function(r){setTimeout(r,120);});}
+    /* السقف من طول النص (voiceBudget)، وبنطّلع على المحرك كل ثانية: لو رجّع خطأ بنقف فورًا،
+       ولو لسه بيشتغل بنقول «بطء» مش «قطع». */
+    var dd=Date.now()+budget,ns=null;
+    while(Date.now()<dd&&!window.__dgSp.done){
+      await new Promise(function(r){setTimeout(r,1000);});
+      try{if(window.NativeTts&&NativeTts.status){ns=JSON.parse(NativeTts.status());}}catch(e){ns=null;}
+      if(ns&&ns.err){break;}
+    }
     restore();
     sp=window.__dgSp||{};
     if(!sp.start){return {ok:false,why:'مفيش صوت بدأ على '+path+' — الجسر شغال والصوت مش'};}
@@ -14678,7 +14690,8 @@ async function dgSelfTest(){
       var after={};try{if(window.NativeTts){after=JSON.parse(NativeTts.status());}}catch(e){after={};}
       var ch=String(after.chunk||'');
       var still=after.speaking===true||/chunk\s+\d+\/\d+/.test(ch);
-      var nums=' (جزء '+(ch||'؟')+' · توليد '+String(after.synthMs)+'ms · صوت '+String(after.audioMs)+'ms · اتشغل '+String(after.played)+')';
+      var nums=' (جزء '+(ch||'؟')+' · init '+String(after.initMs)+'ms · توليد '+String(after.synthMs)+'ms · صوت '+String(after.audioMs)+'ms · اتشغل '+String(after.played)+')';
+      if(after.err){return {ok:false,q:'أول صوت بعد '+firstMs+'ms',why:'الصوت وقف بخطأ على '+path+': '+after.err+nums};}
       return {ok:false,q:'أول صوت بعد '+firstMs+'ms · '+(budget/1000)+'ث',
         why:'الصوت بدأ ومخلصش في '+(budget/1000)+' ثانية على '+path+
           (still?(' — المحرك لسه شغال'+nums+': ده بطء مش قطع'):(' — مفيش دليل إنه لسه شغال'+nums+': ده قطع'))};
