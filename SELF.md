@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 159 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 161 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -39,16 +39,16 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1434
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2185
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2228
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8016
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8059
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:9395
-  - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
+- **الشاشة الحية** (live) — ai-agent/index.html:9438
+  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، back
 
-## كل الأزرار (159)
+## كل الأزرار (161)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -156,6 +156,8 @@
 | liveMute | mute |  | mute |
 | (بلا id) | جرّب تاني | obRetry('+r.id+') | جرّب تاني |
 | (بلا id) | ألغي | obCancel('+r.id+') | ألغي |
+| (بلا id) | '+(v===1?'مقفولة (1.0)':String(v))+' | brainGenSet('+v+','+(lastN==null?64:lastN)+') | '+(v===1?'مقفولة (1.0)':String(v))+' |
+| (بلا id) | آخر '+n+' توكن | brainGenSet('+(pen==null?1.3:pen)+','+n+') | آخر '+n+' توكن |
 | (بلا id) | \u0644\u0623 |  | \u0644\u0623 |
 | (بلا id) | إلغاء | rmCancel('+r.id+') | إلغاء |
 | (بلا id) | back | brClose() | back |
@@ -231,7 +233,7 @@
 
 ### طرق الجسور
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, statusJson, download, booksProbe, downloadProbe, deleteModel, setTier, unload, ask, askBooks, askBooksModel, facts
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, statusJson, download, booksProbe, downloadProbe, deleteModel, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
 - **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove
