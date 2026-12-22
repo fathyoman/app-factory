@@ -7284,6 +7284,26 @@ function nvReplyRepeats(text){
   return false;
 }
 window.nvReplyRepeats=nvReplyRepeats;
+/* أثر الطلب في السجل، من غير أي نص: عدد الرسايل، مجموع الحروف، وبصمة قصيرة لآخر سؤال ولآخر رد.
+   كده لو رد اتكرر نعرف السبب: السؤال الجديد كان في الطلب فعلًا (البصمة موجودة) ولا التاريخ كان قديم.
+   النص نفسه ما بيتسجلش — قاعدة الخصوصية. */
+function nvHash(s){
+  var h=2166136261,u=String(s||'');
+  for(var i=0;i<u.length;i++){h^=u.charCodeAt(i);h=Math.imul(h,16777619);}
+  return (h>>>0).toString(16);
+}
+function nvPromptTrace(msgs,pv,model){
+  try{
+    var list=msgs||[];
+    var last=list.length?list[list.length-1]:null,prevModel=null;
+    for(var i=list.length-2;i>=0;i--){if(list[i].role==='model'){prevModel=list[i];break;}}
+    var chars=0;for(var j=0;j<list.length;j++){chars+=String(list[j].text||'').length;}
+    nvLog('prompt',JSON.stringify({p:String(pv||''),m:String(model||''),n:list.length,chars:chars,
+      lastRole:last?String(last.role||''):'',lastLen:last?String(last.text||'').length:0,
+      lastHash:last?nvHash(last.text):'',prevReplyHash:prevModel?nvHash(prevModel.text):''}));
+  }catch(e){}
+}
+window.nvPromptTrace=nvPromptTrace;
 function nvComposerKeep(text,why){
   try{
     var i=document.getElementById('input');
@@ -8694,6 +8714,7 @@ async function send(source){
       currentProv=pv;
       var P=provCfg(pv);
       var msgs=baseMsgs.slice(-P.convMsgs).map(function(m){return {role:m.role,text:m.text};});
+      try{nvPromptTrace(msgs,pv,P.model);}catch(e){}
       /* ذاكرة محلية: نتايج البحث في بلوك واحد قبل الرد. لو مفيش نتايج، sys بيفضل زي ما هو بالحرف. */
       var sysR=nvWithRecall(sys,msgs);
       /* الموديل المثبّت لمزوّده هو اللي بيتنده، مش موديل المزوّد الافتراضي. */
@@ -9553,6 +9574,12 @@ function arzSpeedCur(){
 }
 /* السرعة الافتراضية بقت 0.8 مش 0.9: فتحي قال «عايزه أبطأ شوية». اللي ظبّط السرعة بنفسه عنده
    arzSpeed في التخزين، فبنلمسهوش — الافتراضي بيتغيّر للناس اللي مااختارتش. */
+/* توقيت الصوت: الصفحة بتقدر تظبّطه من غير APK. الـvoice layer بيقراه وقت التحميل، وأي قيمة غريبة
+   بتتجاهل ويرجع للافتراضي. مفيش منطق هنا — أرقام بس. */
+try{
+  var _vt=JSON.parse(localStorage.getItem('nvVoiceTiming')||'null');
+  if(_vt&&typeof _vt==='object'){window.NV_VOICE_TIMING=_vt;}
+}catch(e){}
 function nvArzSpeedDefault(){
   try{
     if(localStorage.getItem('arzSpeed')){return false;}

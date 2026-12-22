@@ -33,9 +33,20 @@
      the finish landed on the audio clock's end while the speaker was still playing the last 100-200ms.
      Fathy heard it as "الصوت بيشتغل بس ما تكملش الجملة للآخر". The silence is inside the buffer, so
      the words are over before the clock says the utterance is. */
-  var TAIL = 0.120;        // seconds of true silence after the last part
+  /* الأرقام دي قابلة للضبط من الصفحة عبر window.NV_VOICE_TIMING (مللي ثانية أو ثواني)، عشان التحديث
+     الصغير يقدر يظبّط التوقيت من غير APK. المنطق نفسه ما بيتغيّرش: نفس الأسماء ونفس الأماكن، بس
+     القيمة بتيجي من برّه لو موجودة. أي رقم غريب أو خارج المدى بيتجاهل. */
+  function timingOverride(name, dflt, lo, hi) {
+    var v = 0;
+    try { var o = root.NV_VOICE_TIMING; if (o && typeof o === 'object') { v = Number(o[name]); } } catch (e) { v = 0; }
+    if (!isFinite(v) || v <= 0) { return dflt; }
+    if (v > 10) { v = v / 1000; }          /* مللي ثانية من الصفحة، ثواني هنا */
+    if (v < lo || v > hi) { return dflt; }
+    return v;
+  }
+  var TAIL = timingOverride('tail', 0.120, 0.02, 0.5);   // seconds of true silence after the last part
   /* Floor for that same finish, for the same reason: the platform's number is a hint, not a promise. */
-  var SETTLE_PAD = 0.150;
+  var SETTLE_PAD = timingOverride('settlePad', 0.150, 0.05, 1.0);
   var POLL_MS = 50;
   var IDLE_END_MS = 450;   // no more pushes within this window => utterance ends
   var ENGINE_MIN_TRUE_MS = 2600;
@@ -171,7 +182,7 @@
   }
 
   /* آخر ٢٠٠ مللي من الكلام: قريبة من نهايتها، فإيقافها هنا هو القطع نفسه. */
-  var TAIL_GRACE = 0.200;
+  var TAIL_GRACE = timingOverride('tailGrace', 0.200, 0.0, 1.0);
   function begin(why) {
     /* A new utterance replacing an old one is an interrupt only while the old one still has
        something left to say. When the old one is in its last 200ms, stop('replaced') was stopping

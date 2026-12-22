@@ -28,7 +28,7 @@ const ok = (m) => console.log('PASS: ' + m);
 const bad = (m) => { failures++; console.log('FAIL: ' + m); };
 const check = (c, m) => (c ? ok(m) : bad(m));
 
-function world() {
+function world(timing) {
   const made = [];
   const timers = [];
   const instances = [];
@@ -60,6 +60,7 @@ function world() {
     clearTimeout: () => {},
     AudioContext: FakeCtx,
   };
+  if (timing) { box.NV_VOICE_TIMING = timing; }   /* the layer reads it while it loads */
   box.window = box;
   vm.createContext(box);
   vm.runInContext(src, box);
@@ -134,6 +135,34 @@ function world() {
   ctx2._t = end2 - 0.6;                     /* still has real speech left (outside the 200ms grace) */
   w2.box.Voice.begin('interrupt');          /* a real interrupt */
   check(src2.stopped === true, 'لكن لو لسه بينطق، المقاطعة بتوقفه فعلًا');
+}
+
+/* 5) the timings can be set from the page (window.NV_VOICE_TIMING), without changing the logic:
+      a small update can tune them, a bad value falls back to the default */
+{
+  const w = world({ tail: 80, settlePad: 120 });   /* milliseconds, as the page writes them */
+  const rate = 24000;
+  const pcm = new Float32Array(rate / 2);
+  w.box.Voice.begin('timing');
+  const end = w.box.Voice.schedule(pcm, rate, true);
+  const pad = w.made[0].buffer.length - pcm.length;
+  check(Math.round(pad / rate * 1000) === 80, 'الصفحة تقدر تظبّط الذيل (٨٠ مللي بدل ١٢٠)');
+  const ctx = w.instances[0];
+  let settled = null;
+  w.box.Voice.end().then((r) => { settled = r; });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  ctx._t = end + 0.13;
+  w.drain(); await flush();
+  check(settled === 'clock', 'وحدّ الإنهاء بيتبع نفس الرقم (١٢٠ مللي)');
+}
+{
+  const w = world({ tail: -5, settlePad: 'x' });     /* nonsense must not reach the audio */
+  const rate = 24000;
+  const pcm = new Float32Array(rate / 2);
+  w.box.Voice.begin('bad');
+  w.box.Voice.schedule(pcm, rate, true);
+  const pad = w.made[0].buffer.length - pcm.length;
+  check(Math.round(pad / rate * 1000) === 120, 'قيمة غريبة بتتجاهل ويرجع للافتراضي (١٢٠)');
 }
 
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
