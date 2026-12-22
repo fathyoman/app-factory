@@ -28,7 +28,12 @@ function world(store, opts) {
   const ctx = {
     console: { log() {} },
     Date, Math, JSON,
-    navigator: { onLine: opts.online !== false },
+    /* الإذن بالتنزيل دائم (فتحي: «ادي نوفا صلاحية انها تنزلها»)؛ السؤال بس على داتا الموبايل
+       والملف كبير — ده حماية فلوس النت، مش إذن تنزيل. */
+    navigator: {
+      onLine: opts.online !== false,
+      connection: opts.mobile ? { type: 'cellular' } : (opts.wifi ? { type: 'wifi' } : undefined)
+    },
     ran,
     /* الجسور المزيّفة: بتسجل إن التنزيل بدأ فعلًا. */
     NativeArz: { download: () => ran.push('voice') },
@@ -90,7 +95,7 @@ test('قايمة الموديلات: بتعرض المتاح والمثبت', ()
 });
 
 test('تنزيل كبير: سؤال بالحجم قبل ما يبدأ', () => {
-  const w = world();
+  const w = world({}, { mobile: true });
   const r = w.M.download('نزّل دماغ نوفا');
   assert.equal(r.action, 'ask');
   assert.match(r.reply, /378 ميجا|396|ميجا/);
@@ -99,7 +104,7 @@ test('تنزيل كبير: سؤال بالحجم قبل ما يبدأ', () => {
 });
 
 test('«مش دلوقتي» بعد السؤال: مابيبدأش', () => {
-  const w = world();
+  const w = world({}, { mobile: true });
   const ask = w.M.download('نزّل دماغ نوفا');
   w.data.aiDlPending = JSON.stringify({ target: ask.target, bytes: ask.bytes, at: 1 });
   const r = w.M.confirm('مش دلوقتي');
@@ -109,7 +114,7 @@ test('«مش دلوقتي» بعد السؤال: مابيبدأش', () => {
 });
 
 test('«نزّله» بعد السؤال: بيبدأ', () => {
-  const w = world();
+  const w = world({}, { mobile: true });
   const ask = w.M.download('نزّل دماغ نوفا');
   w.data.aiDlPending = JSON.stringify({ target: ask.target, bytes: ask.bytes, at: 1 });
   const r = w.M.confirm('نزّله');
@@ -124,6 +129,30 @@ test('تنزيل صغير: بيبدأ من غير سؤال وبيقول حجمه
   assert.deepEqual(w.ran, ['voice']);
   assert.match(r.reply, /26 ميجا|27 ميجا|ميجا/);
   assert.match(r.reply, /بنزّل/);
+});
+
+test('على الواي فاي: الكبير بينزل على الطول من غير سؤال', () => {
+  const w = world({}, { wifi: true });
+  const r = w.M.download('نزّل دماغ نوفا');
+  assert.equal(r.action, 'start');
+  assert.deepEqual(w.ran, ['brain']);
+  assert.doesNotMatch(r.reply, /أنزّله/);
+});
+
+test('على الداتا: الصغير بينزل على الطول من غير سؤال', () => {
+  const w = world({}, { mobile: true });
+  const r = w.M.download('نزّل الصوت');
+  assert.equal(r.action, 'start');
+  assert.deepEqual(w.ran, ['voice']);
+  assert.doesNotMatch(r.reply, /أنزّله/);
+});
+
+test('على الداتا: السؤال بيقول إن السبب داتا الموبايل', () => {
+  const w = world({}, { mobile: true });
+  const r = w.M.download('نزّل دماغ نوفا');
+  assert.equal(r.action, 'ask');
+  assert.match(r.reply, /داتا/);
+  assert.match(r.reply, /مش دلوقتي/);
 });
 
 test('النت واقف: بتقول قبل ما تبدأ', () => {
