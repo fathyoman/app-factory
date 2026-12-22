@@ -2155,7 +2155,7 @@ function nvShaParse(txt){
 }
 function nvShaMatch(a,b){return !!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
-var NV_VC_OFFSET=1098; /* must match nova.versionCodeOffset in gradle.properties */
+var NV_VC_OFFSET=1099; /* must match nova.versionCodeOffset in gradle.properties */
 async function nvUpFind(){
   /* التحديث بيتقرا من الإصدارات المنشورة (releases) مش من ملفات Actions: الأصل المنشور بينزل
      من غير توكن، أما ملف الـ artifact فيحتاج توكن بصلاحية Actions read، ولما التوكن يبقى غلط
