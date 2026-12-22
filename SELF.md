@@ -37,12 +37,12 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1186
+- **الإعدادات** (settings) — ai-agent/index.html:1228
   - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:1786
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7201
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:1828
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7243
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:7973
+- **الشاشة الحية** (live) — ai-agent/index.html:8015
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back

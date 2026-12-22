@@ -682,13 +682,55 @@ function nvModelsApplyText(txt){
   }catch(e){}
   return r;
 }
+/* مصدر الملف على النت: مستودع فتحي نفسه، قراءة عامة والكتابة بحسابه. الفرع ثابت (main)،
+   والملف اللي جوه التطبيق بيفضل الأساس لحد ما المنزّل يعدّي نفس التحقق. */
+var NV_MODELS_URL='https://raw.githubusercontent.com/fathyoman/app-factory/main/ai-agent/models.json';
+var NV_MODELS_CACHE='nvModelsCache';
 function nvModelsBoot(){
+  /* ١) المثبت جوه التطبيق: الأساس دايمًا، ومابيستناش نت. */
+  var base=null;
   try{
     var x=new XMLHttpRequest();x.open('GET','models.json',false);x.send(null);
-    if(x.responseText){return nvModelsApplyText(x.responseText);}
+    if(x.responseText){base=nvModelsApplyText(x.responseText);}
   }catch(e){}
-  try{fetch('models.json',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(tx){if(tx){nvModelsApplyText(tx);}}).catch(function(){});}catch(e){}
-  return null;
+  if(!base){
+    try{fetch('models.json',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(tx){if(tx){nvModelsApplyText(tx);}}).catch(function(){});}catch(e){}
+  }
+  /* ٢) نسخة نزلت قبل كده: لو بصمتها مطابقة، بتتطبق بدل المثبت (هي أحدث). */
+  try{
+    var c=JSON.parse(localStorage.getItem(NV_MODELS_CACHE)||'null');
+    if(c&&c.text&&window.NovaModels&&NovaModels.cacheIsSound(c.text,c.sha)){
+      nvModelsApplyText(c.text);
+    }
+  }catch(e){}
+  /* ٣) تحديث في الخلفية: محاولة واحدة، مهلة قصيرة، ومفيش أي رسالة لو فشلت. */
+  try{nvModelsRefresh();}catch(e){}
+  return base;
+}
+function nvModelsRefresh(){
+  if(!window.NovaModels||!window.fetch){return;}
+  var ac=null;
+  try{ac=new AbortController();}catch(e){ac=null;}
+  var t=setTimeout(function(){try{if(ac){ac.abort();}}catch(e){}},4000);
+  fetch(NV_MODELS_URL,{cache:'no-store',signal:ac?ac.signal:undefined})
+    .then(function(r){return r.ok?r.text():'';})
+    .then(function(tx){
+      if(!tx){return;}
+      var r=null;
+      try{r=NovaModels.acceptRemote(tx,nvModelsCtx(),{pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto')});}catch(e){r=null;}
+      if(!r||!r.applied){
+        /* ملف نزّل بايظ أو مش متوقع: المثبت بيفضل شغال، والسبب في سجل التشخيص بس. */
+        try{if(window.DG&&DG.add){DG.add('models','منزّل مرفوض: '+((r&&r.reason)||'خطأ'));}}catch(e){}
+        return;
+      }
+      try{localStorage.setItem(NV_MODELS_CACHE,JSON.stringify({sha:r.sha,text:tx,at:Date.now()}));}catch(e){}
+      nvModelsApplyText(tx);
+    })
+    .catch(function(e){
+      /* أوف لاين أو مهلة: مفيش رسالة، مفيش أثر على التطبيق. */
+      try{if(window.DG&&DG.add){DG.add('models','تحديث الملف مافيش: '+((e&&e.name)||'خطأ'));}}catch(e2){}
+    })
+    .then(function(){clearTimeout(t);});
 }
 try{nvModelsBoot();}catch(e){}
 function cleanKey(k){return String(k||'').replace(/[^\x21-\x7E]/g,'');}

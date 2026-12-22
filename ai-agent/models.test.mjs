@@ -160,3 +160,57 @@ test('الصفحة بتحمّل الملف من غير ما تقدر تمنع ا
   const body = page.slice(at, page.indexOf('\nfunction nvModelsBoot', at));
   assert.match(body, /try\{r=NovaModels\.apply\(/, 'the apply call is not guarded');
 });
+
+/* ===== الملف اللي بينزل من الشبكة ===== */
+
+test('البصمة صح على قيم معروفة', () => {
+  assert.equal(M.sha256(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+  assert.equal(M.sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  assert.equal(M.sha256('مرحبا'), '80eff1a750bb540045622ad23c148c8875790515e3f768c77d5dff8c1d221b49');
+});
+
+test('ملف نزّل سليم: بيتطبق وبيرجّع بصمته للكاش', () => {
+  const text = file({ schema: 1, mode: 'single', default: { provider: 'gemini', model: 'gemini-2.5-flash' } });
+  const r = M.acceptRemote(text, CTX, { pin: '', mode: 'auto' });
+  assert.equal(r.applied, true, r.reason);
+  assert.equal(r.mode, 'single');
+  assert.equal(r.sha, M.sha256(text));
+  assert.equal(M.cacheIsSound(text, r.sha), true);
+});
+
+test('ملف نزّل بايظ أو بيسمّي موديل/مزود مش موجود: بيترمي والمثبت بيفضل', () => {
+  const bad = [
+    'not json',
+    file({}),
+    file({ schema: 1, default: { provider: 'gemini', model: 'gemini-9-ultra' } }),
+    file({ schema: 1, providers: { anthropic: ['claude-3'] } }),
+    file({ schema: 1, providers: { gemini: ['gemini-2.5-flash'] }, default: { provider: 'gemini', model: 'gemini-2.5-flash-lite' } })
+  ];
+  for (const text of bad) {
+    const r = M.acceptRemote(text, CTX, { pin: 'gemini:gemini-2.5-flash', mode: 'auto' });
+    assert.equal(r.applied, false, 'اتطبق وهو بايظ: ' + text.slice(0, 40));
+    assert.equal(r.pin, 'gemini:gemini-2.5-flash');
+  }
+});
+
+test('الكاش: بصمة مش مطابقة للنص معناها إن الكاش ما يتطبقش', () => {
+  const text = file({ schema: 1 });
+  const other = file({ schema: 1, mode: 'group' });
+  assert.equal(M.cacheIsSound(text, M.sha256(text)), true);
+  assert.equal(M.cacheIsSound(text, M.sha256(other)), false);
+  assert.equal(M.cacheIsSound(text, ''), false);
+  assert.equal(M.cacheIsSound(text, 'x'.repeat(64)), false);
+});
+
+test('التحديث في الخلفية: مهلة قصيرة، محاولة واحدة، وفشل صامت', () => {
+  const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const at = page.indexOf('function nvModelsRefresh');
+  assert.ok(at > 0, 'the background refresh is gone');
+  const body = page.slice(at, page.indexOf('\ntry{nvModelsBoot();}', at));
+  assert.match(body, /setTimeout\(function\(\)\{[^}]*ac\.abort\(\)/, 'the timeout does not abort the fetch');
+  assert.match(body, /4000/, 'the timeout is not the short one');
+  assert.equal((body.match(/fetch\(NV_MODELS_URL/g) || []).length, 1, 'more than one network attempt');
+  assert.match(body, /DG\.add\('models','منزّل مرفوض/, 'a rejected download is not logged');
+  assert.doesNotMatch(body, /addMsg\(/, 'a failed download talks to the user');
+  assert.match(page, /NV_MODELS_URL='https:\/\/raw\.githubusercontent\.com\/fathyoman\/app-factory\/main\/ai-agent\/models\.json'/, 'the download URL changed');
+});
