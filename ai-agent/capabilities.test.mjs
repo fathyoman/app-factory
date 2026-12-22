@@ -70,7 +70,10 @@ if (conditional.length < 5) { bad('expected the blocked capabilities to carry a 
 
 /* ---------- 4) the prompt really carries identity, map and rules ---------- */
 /* البرومبت بياخد الخريطة على قد الأدوات اللي الموديل شايفها في الطلب ده (توجيه الأدوات)، مش الـ٨١. */
-if (PAGE.indexOf("'+capIdentity()+' '+capBlock(_nvRt.names)+' '+capRules()+'") < 0) { bad('the system prompt does not compose the map'); } else { ok('the system prompt composes identity, map and rules'); }
+/* التجميع بقى جوّه الدالة النقية nvTurnPrompt (شقّ 22 ديسمبر): البرومبت لسه بيحط الهوية والخريطة
+   والقواعد والبروفايل بنفس الترتيب وبمسافة بينهم، بس القطع بتوصل كـp.identity/p.tools/p.rules/p.profile.
+   المقارنة بالحرف بين القديم والجديد في nova-turn-prompt.test.mjs. */
+if (PAGE.indexOf("p.identity+' '+p.tools+' '+p.rules+' '+p.profile") < 0) { bad('the system prompt does not compose the map'); } else { ok('the system prompt composes identity, map and rules'); }
 if (PAGE.indexOf('function capBlock(only){') < 0) { bad('capBlock() lost its routed form'); } else { ok('capBlock() can be narrowed to the routed tools'); }
 if (PAGE.indexOf("'وفي أدوات تانية موجودة في التطبيق ومش معروضة في الطلب ده ('") < 0) { bad('the narrowed map does not say other tools exist'); } else { ok('the narrowed map still says other tools exist'); }
 if (PAGE.indexOf("'عندك أدوات كتير جوه التطبيق وعلى الموبايل") < 0) { bad('the old narrow tool list is still in the prompt'); } else { ok('the narrow tool list is gone from the prompt'); }
@@ -121,7 +124,7 @@ else {
   const pb = globalThis.profileBlock();
   if (pb.indexOf('ما يسمحش') < 0 || pb.indexOf('ما تقولش إنك عملتها') < 0) { bad('the profile does not carry the honesty guard'); }
   else { ok('the profile carries the honesty guard'); }
-  if (PAGE.indexOf("'+profileBlock()+'") < 0) { bad('the prompt does not compose the profile'); } else { ok('the prompt composes the profile'); }
+  if (PAGE.indexOf("p.rules+' '+p.profile+' '+p.skills") < 0) { bad('the prompt does not compose the profile'); } else { ok('the prompt composes the profile'); }
   if (pj < PAGE.indexOf('/* ===== العامل اللي بيجيب المعلومة')) { ok('the profile block sits on its own, outside the capability map'); }
   else { bad('the profile block is not separate from the map'); }
 }
