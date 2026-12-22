@@ -15,14 +15,14 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 154 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 158 زرار · 14 جسر · 29 صلاحية · 118 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
   - أزرار: natFbBtn، wakeBtn، wakeDlBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
-- **forgePage** (forgePage) — 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> الإعدادات <svg v
+- **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
   - أزرار: فعّل الأساسية، اقفل الكل، اعرض المهارات
@@ -37,17 +37,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1265
-  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:1898
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7694
-  - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:8929
+- **الإعدادات** (settings) — ai-agent/index.html:1394
+  - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، رجّع، امسح، تصدير، مسح
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2027
+  - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7834
+  - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:9069
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
+  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، back
 
-## كل الأزرار (154)
+## كل الأزرار (158)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -124,6 +125,9 @@
 | nvRetry | إعادة المحاولة |  | إعادة المحاولة |
 | nvLight | وضع خفيف: ... | nvLightTog() | وضع خفيف: ... |
 | (بلا id) | حفظ | saveSettingsUI() | حفظ |
+| (بلا id) | إغلاق | closeDrawer() | إغلاق |
+| (بلا id) | + محادثة جديدة | chatNew();closeDrawer() | + محادثة جديدة |
+| (بلا id) | الإعدادات | closeDrawer();setTimeout(openSettings,60) | الإعدادات |
 | (بلا id) | back | closeForge() | back |
 | (بلا id) | back | closeTool() | back |
 | toolDel | امسح | toolDeleteCurrent() | امسح |
@@ -138,6 +142,7 @@
 | dockMute | mute |  | mute |
 | dockEnd | end |  | end |
 | modeChip | زرار cycleMode | cycleMode() | إغلاق |
+| nvModelPill | اختار الموديل | try{NovaPin.sheet()}catch(e){} | اختار الموديل |
 | offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
 | attachBtn | attachBtn | document.getElementById('attachFile').click() | attachBtn |
 | camBtn | camBtn | openCamera() | camBtn |
@@ -193,7 +198,7 @@
 | (بلا id) | الحارس | rowTap('guardBtn') | فحص كل نص ساعة للتطبيقات الجديدة والصلاحيات الخطيرة |
 | (بلا id) | نوفا حية في الخلفية | rowTap('aliveBtn') | إشعار ثابت بيخلي الجزء الأصلي قايم بين الفتحات: المنبهات وال |
 | (بلا id) | تليجرام مع نوفا الحية | rowTap('aliveTgBtn') | مقفول افتراضيًا. نوفا بتشتغل محلي من غير تليجرام خالص. لو فت |
-| (بلا id) | إذن المنبه الدقيق | exactAsk() | أذكار الصباح والمساء بمنبهات النظام |
+| (بلا id) | إذن المنبه الدقيق | exactAsk() | إذن المنبه الدقيق |
 | (بلا id) | الأذكار في وقتها | rowTap('adhkarBtn') | أذكار الصباح والمساء بمنبهات النظام |
 | (بلا id) | ملخص الصبح | rowTap('morningBtn') | طقس وملاحظاتك وتاريخ اليوم كإشعار يومي |
 | (بلا id) | زرار التكلم السريع | rowTap('qtBtn') | إشعار ثابت تضغط عليه فيفتح ويسمعك |
