@@ -11,6 +11,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
 const page = readFileSync(join(here, 'index.html'), 'utf8');
 const main = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
+/* جسر الدماغ المحلي بيتسجّل باسم NovaBrain، ودواله في NovaBrain.kt مش في MainActivity —
+   والصفحة بتنادي Android.loadTest من هناك. من غير الملف ده التست بيقول «جسر مش موجود» وهو موجود. */
+const brain = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt'), 'utf8');
 
 let failures = 0;
 const ok = (m) => console.log('PASS: ' + m);
@@ -19,7 +22,8 @@ const bad = (m) => { failures++; console.log('FAIL: ' + m); };
 /* 1) كل Android.x اللي بتناديها الصفحة موجود على الجسر، وإلا الزرار بيبقى ميت في صمت */
 {
   const called = new Set([...page.matchAll(/Android\.([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]));
-  const bridge = new Set([...main.matchAll(/@JavascriptInterface\s+public\s+[\w\.\[\]<>]+\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]));
+  const bridge = new Set([...main.matchAll(/@JavascriptInterface\s+public\s+[\w\.\[\]<>]+\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1])
+    .concat([...brain.matchAll(/@JavascriptInterface\s*\n?\s*fun\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1])));
   const missing = [...called].filter((n) => !bridge.has(n)).sort();
   if (missing.length) { bad('الصفحة بتنادي جسر مش موجود: ' + missing.join(', ')); }
   else { ok('كل ' + called.size + ' دالة جسر بتناديها الصفحة موجودة'); }
@@ -31,6 +35,14 @@ const bad = (m) => { failures++; console.log('FAIL: ' + m); };
   const open = methods.filter((m) => !main.slice(m.index + m[0].length, m.index + m[0].length + 400).includes('isTrustedCaller()')).map((m) => m[1]);
   if (open.length) { bad('جسر من غير isTrustedCaller: ' + open.join(', ')); }
   else { ok('كل ' + methods.length + ' جسر بيعدي على بوابة المتصل'); }
+}
+
+/* 2ب) جسر الدماغ المحلي: كل دالة بتتسجّل لازم تعدي على trusted.ok() */
+{
+  const methods = [...brain.matchAll(/@JavascriptInterface\s*\n?\s*fun\s+([A-Za-z_]\w*)\s*\(/g)];
+  const open = methods.filter((m) => !brain.slice(m.index + m[0].length, m.index + m[0].length + 400).includes('trusted.ok()')).map((m) => m[1]);
+  if (open.length) { bad('جسر دماغ من غير trusted.ok(): ' + open.join(', ')); }
+  else { ok('كل ' + methods.length + ' دالة في جسر الدماغ بتعدي على بوابة المتصل'); }
 }
 
 /* 3) سجل الأفعال بياخد النشاط، مش كائن الجسر (خطأ الترجمة اللي وقّف البيلد) */
