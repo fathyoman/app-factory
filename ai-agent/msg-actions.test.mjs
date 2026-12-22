@@ -17,7 +17,7 @@ function slice(name) {
 }
 
 function el(tag) {
-  return { tag, children: [], className: '', textContent: '', type: '', value: '', appendChild(c) { this.children.push(c); }, onclick: null };
+  return { tag, children: [], className: '', textContent: '', type: '', value: '', appendChild(c) { this.children.push(c); }, onclick: null, setAttribute() {}, title: '' };
 }
 function harness({ userText = 'السؤال', copyWorks = true } = {}) {
   const said = [], sent = [], copied = [];
@@ -42,6 +42,23 @@ test('a reply gets three buttons: copy, again, longer', () => {
   const bar = h.ctx.msgActions(h.el('div'), 'الرد', 'السؤال');
   assert.equal(bar.className, 'mact', 'the bar has no class');
   assert.deepEqual(bar.children.map((b) => b.textContent), ['نسخ', 'إعادة', 'أطول']);
+});
+
+test('under them a small speaker and a share icon, both wired to the reply', () => {
+  const h = harness();
+  const spoke = [], shared = [];
+  h.ctx.speakReply = (t) => spoke.push(t);
+  h.ctx.nvShare = (t) => { shared.push(t); return true; };
+  h.ctx.window.nvShare = h.ctx.nvShare;
+  const d = h.el('div');
+  h.ctx.msgActions(d, 'الرد', 'السؤال');
+  const ir = d.children[1];
+  assert.ok(ir && /nvIr/.test(ir.className), 'the icon row is missing');
+  assert.equal(ir.children.length, 2, 'the icon row needs a speaker and a share');
+  ir.children[0].onclick();
+  ir.children[1].onclick();
+  assert.deepEqual(spoke, ['الرد'], 'the speaker did not speak the reply');
+  assert.deepEqual(shared, ['الرد'], 'share did not share the reply');
 });
 
 test('copy takes the reply text and says it copied', () => {
