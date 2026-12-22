@@ -1,12 +1,3 @@
-/* QUARANTINED 2026-12-18: this harness fails on a clean tree because send() now opens with
- * `var turnGen=CHATGEN;` before its try, so the source-shape assertion for the ledger reset no
- * longer matches. The behaviour itself is intact (send() still calls taskReset()). The file skips
- * itself and says so rather than failing where nobody looks; NOVA_RUN_DRIFTED=1 runs it anyway.
- */
-if (!process.env.NOVA_RUN_DRIFTED) {
-  console.log('SKIP task-ledger: harness drifted from index.html — send() opens with var turnGen=CHATGEN; now');
-  process.exit(0);
-}
 /* تستات «قرار واحد لكل مهمة»: نفس الفعل بنفس المعاملات ما يتكررش في نفس المهمة، والفعل الجديد
  * أو المعاملات اللي اتغيرت بتاخد قرارها لوحدها. التشغيل: node ai-agent/task-ledger.test.mjs */
 import { execFileSync } from 'node:child_process';
@@ -55,7 +46,15 @@ const tests = {
     const src = PAGE;
     if (src.indexOf('if(kind!==\\'read\\'&&TASKLEDGER[_lk])') < 0) return fail('runTool does not check the ledger before running');
     if (src.indexOf('TASKLEDGER[_lk]=true;') < 0) return fail('runTool does not record the action after it runs');
-    if (!/async function send\\((?:source)?\\)\\{\\s*\\n\\s*try\\{\\s*\\n\\s*taskReset\\(\\);/.test(src)) return fail('send() does not reset the ledger');
+    /* المهم إن taskReset() بتحصل في أول send() وقبل أي مزوّد — مش إنها أول سطر بالحرف.
+       الشكل القديم كان بيربط التست بمسافات وأول سطر، فأي سطر يتزاد قبله كان بيوقّعه. */
+    const sendAt = src.indexOf('async function send(');
+    if (sendAt < 0) return fail('send() is not in the page');
+    const resetAt = src.indexOf('taskReset();', sendAt);
+    if (resetAt < 0) return fail('send() does not reset the ledger');
+    if (resetAt - sendAt > 400) return fail('the ledger reset is not at the start of send()');
+    const providerAt = ['chatGemini(', 'chatOAI('].map(n => src.indexOf(n, sendAt)).filter(k => k > 0).sort((a, b) => a - b)[0];
+    if (providerAt && resetAt > providerAt) return fail('the ledger resets after a provider is already called');
     pass('the ledger is checked before a write, set after it, and reset per message');`,
 };
 
