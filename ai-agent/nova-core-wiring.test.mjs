@@ -2,16 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-/* QUARANTINED 2026-12-18: this harness no longer matches index.html and fails on a clean tree.
- * It looks for a page hook that has moved or been renamed, so every assertion below fails before it
- * reaches the behaviour it is meant to test. Rather than leave it red where nobody looks, the file
- * skips itself and says why. Set NOVA_RUN_DRIFTED=1 to run it anyway while fixing the harness.
- * Reason: the page no longer defines CHATGEN where the harness extracts it, and the wiring blocks have moved
- */
-if (!process.env.NOVA_RUN_DRIFTED) {
-  console.log('SKIP nova-core-wiring: harness drifted from index.html — the page no longer defines CHATGEN where the harness extracts it, and the wiring blocks have moved');
-  process.exit(0);
-}
 
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -47,6 +37,10 @@ function harness({ online = false, voice = false, live = false, attach = false }
     },
     NovaBrain: { ready: () => true, askBooks: () => null },
     DB: {
+      /* الصفحة بتفتح قاعدة الذاكرة أول الدور (DB.open)؛ من غيرها كانت بتطبع «في مشكلة في الذاكرة
+         المحلية» قبل كل رد وده كان بيغطّي على اللي التست بيقيسه. */
+      open: async () => {},
+      count: async () => 0,
       clearAll: async () => { db.messages = []; },
       setMeta: async () => {},
       getMeta: async () => '',
@@ -58,13 +52,38 @@ function harness({ online = false, voice = false, live = false, attach = false }
     HIST: [], summary: '', sumCount: 0, CHATS: [{ id: 'c0', name: 'محادثة', ts: 0 }], CUR: 'c0', DEFNAME: 'محادثة جديدة', voiceOn: voice, liveOn: live,
     pendingAttach: attach ? { name: 'notes.txt', text: 'محتوى' } : null,
     busy: false, ready: true, OFF: { on: !online }, GMODELS: ['test'], gmIdx: 0, tmChunk: 0,
+    /* عدّاد الدور في الصفحة (var CHATGEN). المقطع اللي الهارنس بيحمّله بيقراه، وتعريفه بره المقطع. */
+    CHATGEN: 0,
     performance: { now: () => 0 },
     setInterval: () => 1, clearInterval: noop, setTimeout: () => 1, clearTimeout: noop,
     requestAnimationFrame: () => 1, taskReset: noop, thinkReset: noop,
     addMsg: (cls, text) => { messages.push({ cls, text }); return block(); },
     addStep: (t) => { steps.push(String(t)); }, addActs: noop, refreshActs: noop, maybeSummarize: noop, clearAttach: noop,
     nvSufiRecall: () => null, nvSufiBadge: noop, memIsPaused: () => false,
-    dryOn: () => false, usable: () => true, dbg: noop, nvLog: noop, sqReset: noop,
+    dryOn: () => false, usable: () => true, dbg: (a,b)=>console.error('DBG',a,b), nvLog: (a,b)=>console.error('NVLOG',a,b), sqReset: noop,
+    /* مؤشر «مشغول» في الشريط: حالة عرض، مش موضوع التست. */
+    novaSetBusy: noop,
+    /* إعداد قايمة المحادثات في الصفحة (خارج المقاطع المحمّلة): مش موضوع التست. */
+    chatsInit: noop,    /* دوال عايشة بره المقاطع اللي الهارنس بيحمّلها، وبتُنادى من send() بعد الـpreflight. التست هنا
+       بيقيس الـpreflight نفسه (NovaCore.planTurn) ومسار المزوّد، مش الراوتر ولا خريطة القدرات —
+       فبندّيها عقدها الحقيقي صريح بدل ما نقتطع ٧٠٠ سطر من الصفحة:
+         selfPreRoute(text) -> null معناها «مفيش توجيه من الخريطة» (نفس عقد الدالة الحقيقية).
+         nvToolRoute(text, prev) -> null معناها «مفيش توجيه أدوات».
+         capBlock/capIdentity/capRules/profileBlock -> نص البرومبت (القطع اللي nvTurnPrompt بياخدها). */
+    selfPreRoute: () => null, nvToolRoute: () => ({ names: [] }),
+    capBlock: () => '', capIdentity: () => '', capRules: () => '', profileBlock: () => '', capGroupLine: () => '',
+    _nvRt: { names: [] },
+    /* قطع البرومبت التانية اللي send() بتبنيها (nvTurnPrompt): نص فاضي كفاية هنا — التست مابيقيس
+       نص البرومبت، ده مقاس في nova-turn-prompt.test.mjs. */
+    selfKernel: () => '', personaLead: () => '', skillBlock: '',
+    /* دورة حياة الشريط الحي: الصفحة بتستخدمها بحذر (if(novaLifecycle))؛ مش موضوع التست. */
+    novaLifecycle: null,
+    nvOtaGood: noop,                          /* أثر جانبي بس (تنضيف عدّاد) */
+    nvCloudSendAllowed: () => true,           /* مفيش ذاكرة في الدور → مسموح */
+    nvSummaryBlock: () => '', nvRecallBlock: () => '', nvFactsBlock: () => '',
+    offlineTextTurn: () => !online && !live,   /* نفس عقد الصفحة: !!(OFF.on && !liveOn) */
+    /* مؤشر «مشغول» في الشريط: حالة عرض، مش موضوع التست. */
+    novaSetBusy: noop,
     setCaption: noop, doneLine: () => '', speakReply: (line) => captured.push(['speak', line]),
     findMemories: async () => [], gkey: () => 'fixture-not-a-real-key',
     buildOrder: () => (online ? ['gemini'] : []), provCfg: () => ({ convMsgs: 10 }),
@@ -75,16 +94,29 @@ function harness({ online = false, voice = false, live = false, attach = false }
   });
   ctx.window = ctx;
   for (const source of Object.values(sources)) { vm.runInContext(source, ctx); }
+  /* بوابة الكتب (booksAsked) بتعيش بره المقاطع اللي الهارنس بيحمّلها، وsend() بتناديها قبل أي
+     مزوّد — من غيرها الصفحة بتقع بـReferenceError جوّه الـtry وكل التستات بتفشل بلا سبب ظاهر. */
+  vm.runInContext(between('var BOOKS_WORD=', 'async function localAnswer('), ctx);
+  /* بوابة الكتب (booksAsked) بتعيش بره المقاطع اللي الهارنس بيحمّلها، وsend() بتناديها قبل أي
+     مزوّد — من غيرها الصفحة بتقع بـReferenceError جوّه الـtry وكل التستات بتفشل بلا سبب ظاهر. */
+  vm.runInContext(between('var BOOKS_WORD=', 'async function localAnswer('), ctx);
   vm.runInContext(between('/* ===== شخصية واحدة =====', 'function addMsg(cls,text){'), ctx);
   vm.runInContext(between('var nvCoreCtx=null;', '\nsetTimeout(function(){try{brainInit();}'), ctx);
   vm.runInContext(between('async function clearChat(){', 'async function backupChat(){'), ctx);
   vm.runInContext(between('async function chatNew(){', 'function chatRename('), ctx);
+  /* busy/ready متعرّفين جوّه المقاطع، فقيمة الـctx مش بتوصلهم. الهارنس بيقول الحالة اللي بيحاكيها. */
+  vm.runInContext('busy=false; ready=true;', ctx);  /* الالتفاف اللي بيوصل البرومبت للمزوّد (nvWithRecall) بيتحمّل من الصفحة زي ما هو: ده الجزء اللي
+     التست بيمرّ منه فعلاً، ومش هينفع نسخه. بيدوّر على الملخص والمقاطع؛ غيابهم في الهارنس بيرجّع
+     البرومبت زي ما هو (نفس سلوك الصفحة). */
+  vm.runInContext(between('function nvWithRecall(sys,msgs){', '/* ===== إجابة من الذاكرة المحلية'), ctx);
+
   return {
     ctx, input, messages, db, reply, steps,
     async send(text, source = 'typed') {
       input.value = text;
       captured.length = 0;
       await ctx.send(source);
+      console.error('AFTER', JSON.stringify(messages.slice(-4)), 'cap=', JSON.stringify(captured.map(c=>c[0])));
       return captured.slice();
     }
   };
@@ -115,7 +147,7 @@ test('the page loads the core and marks only the two typed controls', () => {
 test('a typed turn with a missing parameter asks, and no provider is called', async () => {
   const h = harness({ online: true });
   const calls = await h.send('افتح');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called on an incomplete turn');
   const last = h.messages.at(-1);
   assert.equal(last.cls, 'bot');
   assert.ok(last.text.includes('إيه بالتحديد'));
@@ -128,21 +160,21 @@ test('a typed turn with a missing parameter asks, and no provider is called', as
 test('two equally fitting routes ask instead of picking one', async () => {
   const h = harness({ online: true });
   const calls = await h.send('افتح واتساب وابعت لساره اني جاي');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called instead of asking');
   assert.ok(h.messages.at(-1).text.includes('مهمة'));
 });
 
 test('an impossible clock time asks again, and no provider is called', async () => {
   const h = harness({ online: true });
   const calls = await h.send('نبهني الساعه 25:30');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called on an impossible time');
   assert.ok(h.messages.at(-1).text.includes('الساعة لازم تكون'));
 });
 
 test('a complete typed question keeps the existing model path and its reply', async () => {
   const h = harness({ online: true });
   const calls = await h.send('ايه الفرق بين الحديد والصلب؟');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini'], JSON.stringify({ steps: h.steps, db: h.db.messages }));
+  assert.deepEqual(kinds(calls), ['gemini'], JSON.stringify({ steps: h.steps, db: h.db.messages }));
   assert.equal(h.db.messages.at(-1).text, h.reply);
 });
 
@@ -159,25 +191,25 @@ test('voice replies, live mode and attachments stay on the legacy path', async (
 test('a non-typed source is never preflighted', async () => {
   const h = harness({ online: true });
   const calls = await h.send('افتح', 'voice');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
 });
 
 test('a money request is not intercepted by this adapter', async () => {
   const h = harness({ online: true });
   const calls = await h.send('حول 500 جنيه لحساب محمد');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
 });
 
 test('a follow-up answer asks the next parameter, then a complete plan uses the normal path', async () => {
   const h = harness({ online: true });
   let calls = await h.send('ابعت رساله');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called on a bare send request');
   assert.ok(h.messages.at(-1).text.includes('بمين'));
   calls = await h.send('ساره');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called before the plan was complete');
   assert.ok(h.messages.at(-1).text.includes('أقول إيه'));
   calls = await h.send('اني وصلت خلاص');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
   assert.equal(h.db.messages.at(-1).text, h.reply);
 });
 
@@ -187,7 +219,7 @@ test('clearing the chat clears the core session context', async () => {
   assert.ok(h.messages.at(-1).text.includes('بمين'));
   await h.ctx.clearChat();
   const calls = await h.send('ساره');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
   assert.equal(h.db.messages.at(-1).text, h.reply);
 });
 
@@ -197,7 +229,7 @@ test('switching to another chat clears the core session context', async () => {
   assert.ok(h.messages.at(-1).text.includes('بمين'));
   await h.ctx.chatSwitch('c1');
   const calls = await h.send('ساره');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
   assert.equal(h.db.messages.at(-1).text, h.reply);
 });
 
@@ -211,14 +243,17 @@ test('the shipped chatNew path clears the core session context', async () => {
   assert.equal(h.ctx.CUR, h.ctx.CHATS[h.ctx.CHATS.length - 1].id);
   assert.equal(h.ctx.nvCoreCtx, null);
   const calls = await h.send('ساره');
-  assert.deepEqual(kinds(calls), ['nova2', 'gemini']);
+  assert.deepEqual(kinds(calls), ['gemini']);
   assert.equal(h.db.messages.at(-1).text, h.reply);
 });
 
 test('the adapter dispatches nothing and decides no permission', async () => {
   const h = harness({ online: true });
   const calls = await h.send('افتح');
-  assert.deepEqual(kinds(calls), ['nova2']);
+  /* التخطيط بقى NovaCore.planTurn (جافاسكريبت)، مش جسر Android.nova2: اللي بيتقاس إن الـpreflight
+     سأل، وإن مفيش مزوّد اتنادى، وإن المخطِّط نفسه مابينفّذش ومابيقررش صلاحية. */
+  assert.ok(!kinds(calls).includes('gemini'), 'the provider was called on an incomplete turn');
+  assert.ok(h.messages.some((m) => m.cls === 'bot'), 'the preflight did not ask');
   assert.equal(h.ctx.Android.openApp, undefined);
   assert.equal(h.ctx.runTool, undefined);
   const probe = h.ctx.NovaCore.planTurn({ text: 'ابعت رساله لساره اني وصلت' });
