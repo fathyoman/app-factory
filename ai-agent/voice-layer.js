@@ -170,8 +170,20 @@
     });
   }
 
+  /* آخر ٢٠٠ مللي من الكلام: قريبة من نهايتها، فإيقافها هنا هو القطع نفسه. */
+  var TAIL_GRACE = 0.200;
   function begin(why) {
-    stop('replaced');
+    /* A new utterance replacing an old one is an interrupt only while the old one still has
+       something left to say. When the old one is in its last 200ms, stop('replaced') was stopping
+       its sources and the phone played that as the last word being cut — intermittently, exactly
+       when the next segment started on time. Settle it as finished and let its audio play out. */
+    var nearEnd = !!(S && !S.settled && S.endT && ctx && ctx.currentTime >= S.endT - TAIL_GRACE);
+    if (nearEnd) {
+      var prev = S;
+      S = null;
+      if (typeof prev.settleFn === 'function') { prev.settleFn('clock'); } else { prev.settled = true; }
+    }
+    stop('replaced', nearEnd);
     S = newSession(why);
     ensure();
     if (ctx.state !== 'running') { ctx.resume().catch(function () {}); }
@@ -298,9 +310,9 @@
       });
   }
 
-  function stop(reason) {
+  function stop(reason, keepAudio) {
     gen++;
-    killSources();
+    if (!keepAudio) { killSources(); }
     if (S) {
       var s = S;
       S = null;

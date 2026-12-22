@@ -112,5 +112,29 @@ function world() {
   check(settled === 'clock', 'وبعد ٢٠٠ مللي خلص، والسبب «clock»');
 }
 
+/* 4) a new utterance must not stop audio that has already played out (the intermittent cut:
+      the next segment starts on time and kills the last word of the one before) */
+{
+  const w = world();
+  const rate = 24000;
+  const pcm = new Float32Array(rate / 2);
+  w.box.Voice.begin('first');
+  const end = w.box.Voice.schedule(pcm, rate, true);
+  const src = w.made[0];
+  const ctx = w.instances[0];
+  ctx._t = end + 0.2;                       /* its audio has played to the end */
+  w.box.Voice.begin('second');              /* the next segment starts */
+  check(src.stopped === false, 'مقطع خلص صوتيًا مابيتوقفش لما يبدأ اللي بعده (القطع المتقطع)');
+
+  const w2 = world();
+  w2.box.Voice.begin('first');
+  const end2 = w2.box.Voice.schedule(pcm, rate, true);
+  const src2 = w2.made[0];
+  const ctx2 = w2.instances[0];
+  ctx2._t = end2 - 0.6;                     /* still has real speech left (outside the 200ms grace) */
+  w2.box.Voice.begin('interrupt');          /* a real interrupt */
+  check(src2.stopped === true, 'لكن لو لسه بينطق، المقاطعة بتوقفه فعلًا');
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
