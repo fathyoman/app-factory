@@ -50,6 +50,7 @@ public class NativeTtsCheck {
         unpackRepairsPhontabOnly();
         unpackCleansStaleStaging();
         verifiedMarkerSkipsRehashButCatchesAChange();
+        speakWithoutReadyReportsInsteadOfSilence();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -490,5 +491,18 @@ public class NativeTtsCheck {
         write(f, bytes(4096, 9));
         Object changed = priv2(n, "verifiedBefore", sig, new Object[]{f, 4096L, sha});
         ok("ملف اتبدّل بعد العلامة بيتحقق منه تاني", Boolean.FALSE.equals(changed), String.valueOf(changed));
+    }
+
+    /* الرفض في speak() كان بيسيب الصفحة مستنية للسقف: مفيش صوت، ومفيش بلاغ، فالحكم يطلع «اتقطع».
+       المطلوب: السبب يتقال، والانتظار يتقفل في نفس اللحظة. */
+    static void speakWithoutReadyReportsInsteadOfSilence() throws Exception {
+        File d = tempDir("notready");
+        NativeTts n = tts(d);
+        WebView.CALLS.clear();
+        n.speak("مرحبا", 1f);
+        Object err = get(n, "err");
+        ok("نطق من غير تهيئة بيقول السبب", err != null && String.valueOf(err).contains("not ready"), String.valueOf(err));
+        ok("ونفس النداء بيقفل انتظار الصفحة بدل السكوت",
+            WebView.CALLS.toString().contains("__onSpeakDone"), WebView.CALLS.toString());
     }
 }

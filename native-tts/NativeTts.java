@@ -527,7 +527,14 @@ public class NativeTts {
     }
 
     @JavascriptInterface public void speak(final String text, final float speed) {
-        if (!ready || tts == null) { err = "speak: not ready"; return; }
+        if (!ready || tts == null) {
+            /* الرفض مابقاش سكوت. الصفحة بتستنى __onSpeakDone، ولو محدش بلّغها بتفضل مستنية للسقف
+               وبعدين تقول «اتقطع» على نطق مابدأش. هنا بنقول السبب ونقفل الانتظار في نفس اللحظة. */
+            err = "speak: not ready";
+            jsCb("__onSpeakError");
+            jsCb("__onSpeakDone");
+            return;
+        }
         err = "";
         final String t = text == null ? "" : text;
         final float sp = (speed < 0.5f || speed > 2.0f) ? 1.0f : speed;
