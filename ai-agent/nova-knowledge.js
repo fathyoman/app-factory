@@ -221,11 +221,54 @@
     return head + '\n\n' + f.text;
   }
 
+
+  /* ---- بنك الردود الجاهزة: قبل البحث وقبل أي موديل ---- */
+
+  /**
+   * بيرجع {state:'canned', reply, source} أو {state:'personal'|'none'|'no_bridge'}.
+   * الرد الجاهز مصري وقصير، ومصدره (لو موجود) بيتقرا من الكتاب نفسه وقت العرض.
+   */
+  function nvkCanned(question) {
+    var b = bridge();
+    if (!b || typeof b.canned !== 'function') { return { state: 'no_bridge' }; }
+    var st = nvkStatus();
+    if (!st.ready) { return { state: 'not_downloaded' }; }
+    var r = parse(b.canned(String(question || '')));
+    if (!r || !r.state) { return { state: 'none' }; }
+    if (r.state === 'canned' && r.source && r.source.title) {
+      r.text = r.reply + '\n\n«' + String(r.source.quote || '').slice(0, 320) + '»\n📖 ' +
+        r.source.title + (r.source.author ? ' — ' + r.source.author : '') +
+        ' (مقطع ' + ((r.source.ord || 0) + 1) + ')';
+    } else if (r.state === 'canned') {
+      /* رد بلا مصدر: بيتعرض زي ما هو، وممنوع نلزق له كتاب. */
+      r.text = r.reply;
+      r.source = null;
+    }
+    return r;
+  }
+
+  /**
+   * الأولوية: بنك الردود ← بحث الكتب ← الموديل.
+   * بيرجع {via:'canned'|'search'|'model', ...}. `model` معناها الصفحة تكمل
+   * بالمسار العادي زي ما هو.
+   */
+  function nvkAnswer(question, opts) {
+    var c = nvkCanned(question);
+    if (c.state === 'canned') { return { via: 'canned', state: 'ok', text: c.text, source: c.source, reply: c.reply }; }
+    if (c.state === 'no_bridge' || c.state === 'not_downloaded') {
+      return { via: 'model', state: c.state, reason: c.state };
+    }
+    var r = nvkSearch(question, opts || {});
+    var f = nvkFormat(r, { limit: (opts && opts.limit) || 2 });
+    if (f.ok) { return { via: 'search', state: 'ok', text: f.text, hits: r.hits }; }
+    return { via: 'model', state: r.state, text: f.text, why: r.why };
+  }
+
   var api = {
     VERSION: VERSION, THRESHOLD: THRESHOLD,
     normalize: nvkNormalize, tokens: nvkTokens, groups: nvkGroups, expression: nvkExpression,
     status: nvkStatus, search: nvkSearch, verify: nvkVerify, format: nvkFormat,
-    tool: nvkTool, STATE_TEXT: STATE_TEXT
+    tool: nvkTool, canned: nvkCanned, answer: nvkAnswer, STATE_TEXT: STATE_TEXT
   };
   if (typeof window !== 'undefined') { window.NovaKnowledgePage = api; }
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

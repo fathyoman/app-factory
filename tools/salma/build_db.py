@@ -24,7 +24,7 @@ Only stdlib (sqlite3, zlib); no network, no pip.
 import argparse, collections, hashlib, json, os, sqlite3, sys, time, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality, salma_norm
+import canned, quality, salma_norm
 
 CHUNK_MIN, CHUNK_MAX = 420, 640
 SENT_END = "\u061F\u061B.!?\n\u06D4"   # ؟ ؛ . ! ? newline ۔
@@ -89,7 +89,8 @@ def chunk(text, lo=CHUNK_MIN, hi=CHUNK_MAX):
     return out
 
 
-def build(src, out, scale=1, min_item_chars=400, min_passage_chars=120, stats_path=None):
+def build(src, out, scale=1, min_item_chars=400, min_passage_chars=120, stats_path=None,
+          canned_bank=None):
     t0 = time.time()
     s = sqlite3.connect(src)
     s.row_factory = sqlite3.Row
@@ -97,6 +98,7 @@ def build(src, out, scale=1, min_item_chars=400, min_passage_chars=120, stats_pa
         os.remove(out)
     d = sqlite3.connect(out)
     d.executescript(SCHEMA)
+    d.executescript(canned.SCHEMA)
     for slug, _ in DISCIPLINES:
         d.execute(
             "CREATE VIRTUAL TABLE passages_fts_%s USING fts5(x, content='', detail=full, "
@@ -185,6 +187,34 @@ def build(src, out, scale=1, min_item_chars=400, min_passage_chars=120, stats_pa
                  ("scale", str(scale)), ("terms", str(len(df)))):
         d.execute("insert into meta(k,v) values(?,?)", (k, v))
     d.commit()
+    if canned_bank:
+        # بنك الردود الجاهزة: كل رد بيتحل لمقطع حقيقي لو البنك بيقول من كتاب،
+        # واللي مالوش مصدر بيفضل source_item_id = NULL صريح.
+        bank = json.load(open(canned_bank))
+        resolved = []
+        for e in bank:
+            find = e.get("find")
+            if not find:
+                resolved.append((None, None))
+                continue
+            hit = None
+            try:
+                import query as _q
+                r = _q.Knowledge(out).search(e["q"], limit=5)
+                for h in r["hits"]:
+                    if find["title"] in (h["title"] or "") and find["kw"] in (h["snippet"] or ""):
+                        hit = h
+                        break
+                if hit is None:
+                    for h in r["hits"]:
+                        if find["title"] in (h["title"] or ""):
+                            hit = h
+                            break
+            except Exception:
+                hit = None
+            resolved.append((hit["item_id"], hit["ord"]) if hit else (None, None))
+        st["canned"] = canned.install(d, bank, resolve=lambda e: resolved[bank.index(e)])
+    d.commit()
     for slug, _ in DISCIPLINES:
         d.execute("insert into passages_fts_%s(passages_fts_%s) values('optimize')" % (slug, slug))
     d.commit()
@@ -205,5 +235,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", dest="out", required=True)
     ap.add_argument("--scale", type=int, default=1)
     ap.add_argument("--stats-out", default=None)
+    ap.add_argument("--canned", default=None, help="JSON bank of ready replies")
     a = ap.parse_args()
-    print(json.dumps(build(a.src, a.out, a.scale, stats_path=a.stats_out), ensure_ascii=False, indent=1))
+    print(json.dumps(build(a.src, a.out, a.scale, stats_path=a.stats_out, canned_bank=a.canned),
+                     ensure_ascii=False, indent=1))

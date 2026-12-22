@@ -22,7 +22,8 @@ function fakeBridge(res) {
   globalThis.window = globalThis;
   globalThis.NovaKnowledge = {
     status: () => JSON.stringify(res.status || { ready: true, state: 'ready' }),
-    search: () => JSON.stringify(res.search || { ok: true, hits: [], why: 'no_match' })
+    search: () => JSON.stringify(res.search || { ok: true, hits: [], why: 'no_match' }),
+    canned: () => JSON.stringify(res.canned || { state: 'none' })
   };
 }
 function clearBridge() { delete globalThis.NovaKnowledge; }
@@ -124,4 +125,54 @@ test('الأداة بترجع نص واحد فيه المصدر، أو نص ال
   assert.match(ok, /مقطع 3/);
   fakeBridge({ status: { ready: true }, search: { ok: true, hits: [] } });
   assert.match(k.tool({ query: 'طريقة عمل الكشري' }), /مفيش/);
+});
+
+/* ---- بنك الردود الجاهزة: المطابقة قبل البحث وقبل الموديل ---- */
+
+const CANNED_HIT = {
+  state: 'canned', score: 1, reply: 'أيوه، الرقية الشرعية هي القرآن والأدعية. بص على المقتبس.',
+  source: { item_id: 23, title: 'الرحمة في الطب والحكمة لمحة', author: 'السيوطي', ord: 9, quote: 'العلاج بالقرآن (الرقية الشرعية)' }
+};
+const SEARCH_HIT = { conf: 0.71, title: 'كتاب تاني', ord: 1, quote: 'نص من كتاب تاني' };
+
+test('بنك: رد جاهز بمصدره - رد مصري + اقتباس + اسم الكتاب + رقم المقطع', () => {
+  fakeBridge({ status: { ready: true }, canned: CANNED_HIT, search: { ok: true, hits: [SEARCH_HIT] } });
+  const a = k.answer('ايه هي الرقية الشرعية');
+  assert.equal(a.via, 'canned', 'البنك بيسبق البحث');
+  assert.match(a.text, /بص على المقتبس/);
+  assert.match(a.text, /الرحمة في الطب والحكمة لمحة/);
+  assert.match(a.text, /مقطع 10/);
+  assert.match(a.text, /العلاج بالقرآن/);
+});
+
+test('بنك: رد بلا مصدر - مفيش كتاب ملزوق', () => {
+  fakeBridge({ status: { ready: true }, canned: { state: 'canned', reply: 'أنا نوفا، مساعدك.', source: null } });
+  const a = k.answer('مين انت');
+  assert.equal(a.via, 'canned');
+  assert.equal(a.source, null);
+  assert.ok(a.text.indexOf('\u{1F4D6}') < 0, 'مفيش سطر مصدر');
+});
+
+test('بنك: سؤال شخصي/متغير بيروح للبحث مش للبنك', () => {
+  fakeBridge({ status: { ready: true }, canned: { state: 'personal' }, search: { ok: true, hits: [SEARCH_HIT] } });
+  const a = k.answer('كام سعر ايفون النهارده');
+  assert.equal(a.via, 'search', 'البنك رفض، فالبحث واخد الدور');
+});
+
+test('بنك: مفيش مطابقة والبحث ضعيف - بيروح للموديل', () => {
+  fakeBridge({ status: { ready: true }, canned: { state: 'none' }, search: { ok: true, hits: [{ conf: 0.31, title: 'x', ord: 0, quote: 'y' }] } });
+  const a = k.answer('سؤال مش في البنك');
+  assert.equal(a.via, 'model');
+});
+
+test('الأولوية: بنك ثم بحث ثم موديل', () => {
+  fakeBridge({ status: { ready: true }, canned: CANNED_HIT, search: { ok: true, hits: [SEARCH_HIT] } });
+  const q = 'الرقية الشرعية';
+  assert.equal(k.answer(q).via, 'canned');
+  fakeBridge({ status: { ready: true }, canned: { state: 'none' }, search: { ok: true, hits: [SEARCH_HIT] } });
+  assert.equal(k.answer(q).via, 'search');
+  fakeBridge({ status: { ready: true }, canned: { state: 'none' }, search: { ok: true, hits: [] } });
+  assert.equal(k.answer(q).via, 'model');
+  clearBridge();
+  assert.equal(k.answer(q).via, 'model');
 });

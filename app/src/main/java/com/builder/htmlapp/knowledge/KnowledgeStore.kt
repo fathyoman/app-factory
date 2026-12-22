@@ -287,6 +287,27 @@ class KnowledgeStore(private val path: String) {
         return out
     }
 
+    /**
+     * مصدر مقطع: اسم الكتاب والمؤلف والمقطع نفسه. بيتقرا من القاعدة وقت العرض،
+     * مش من نسخة محفوظة، عشان الاقتباس يفضل نص الكتاب الحقيقي.
+     */
+    fun source(itemId: Long, ord: Int?): JSONObject? {
+        val d = open() ?: return null
+        return try {
+            val title = d.rawQuery("select title,author from items where id=?", arrayOf(itemId.toString()))
+                .use { c -> if (c.moveToFirst()) arrayOf(c.getString(0) ?: "", c.getString(1) ?: "") else null }
+                ?: return null
+            val row = d.rawQuery(
+                "select start,stop from passages where item_id=? and ord=? limit 1",
+                arrayOf(itemId.toString(), (ord ?: 0).toString())
+            ).use { c -> if (c.moveToFirst()) intArrayOf(c.getInt(0), c.getInt(1)) else null } ?: return null
+            val text = body(itemId)
+            val quote = if (row[1] <= text.length) text.substring(row[0], row[1]).take(420) else ""
+            JSONObject().put("item_id", itemId).put("title", title[0]).put("author", title[1])
+                .put("ord", ord ?: 0).put("quote", quote)
+        } catch (t: Throwable) { null }
+    }
+
     /** نافذة من المقطع الأصلي حوالين أول كلمة من السؤال، بالتشكيل زي ما هو. */
     private fun snippet(text: String, terms: List<String>, width: Int = 90): String {
         val norm = ArabicText.normalize(text)

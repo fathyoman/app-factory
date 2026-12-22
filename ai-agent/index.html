@@ -7769,6 +7769,22 @@ async function send(source){
         return;
       }
     }
+    /* قاعدة سلمى: الأولوية بنك الردود ← بحث الكتب ← الموديل.
+       البنك بيرد على الأسئلة الثابتة بس (بيرفض الشخصي والمتغير: ميعاد، سعر، حالة
+       جهاز). البحث بيرد باقتباس من الكتاب مع اسمه ورقم المقطع. لو الاتنين مالهمش
+       نتيجة واثقة، بيكمل للموديل زي ما هو — من غير أي فرق في المسار. */
+    if(_t&&!pendingAttach&&window.NovaKnowledgePage&&NovaKnowledgePage.answer){
+      var _kb=null;
+      try{_kb=NovaKnowledgePage.answer(_t,{limit:2});}catch(e){_kb=null;}
+      if(_kb&&(_kb.via==='canned'||_kb.via==='search')&&_kb.text){
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_kb.text);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
+        return;
+      }
+    }
     /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
        الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
     if(_t&&!pendingAttach&&window.NovaQuick){

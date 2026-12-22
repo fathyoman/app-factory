@@ -53,6 +53,17 @@ class KnowledgeBridge(
         return s.toString()
     }
 
+    /**
+     * بنك الردود الجاهزة. الصفحة بتناديها **قبل** أي بحث أو موديل: لو رجع
+     * `canned` الرد بيتعرض زي ما هو، ولو `personal` المسار بيكمل عادي.
+     */
+    @JavascriptInterface fun canned(question: String): String {
+        if (!trusted.ok()) return "{\"state\":\"denied\"}"
+        return try { CannedBank(store).match(question).toString() } catch (t: Throwable) {
+            JSONObject().put("state", "none").toString()
+        }
+    }
+
     @JavascriptInterface fun search(request: String): String {
         if (!trusted.ok()) return "{\"ok\":false,\"error\":\"denied\"}"
         val o = try { JSONObject(request) } catch (t: Throwable) { return "{\"ok\":false,\"error\":\"bad_request\"}" }
