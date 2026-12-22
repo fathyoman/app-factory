@@ -26,6 +26,18 @@ run() { bash "$V" "$@" > "$TMP/out" 2>&1; echo $?; }
 if [ "$(run --so "$GOOD" --pin "$PIN")" = "0" ]; then ok "the shipped binary passes"; else bad "the shipped binary does not pass"; cat "$TMP/out"; fi
 grep -q '"jniExports":4' "$TMP/out" && ok "the manifest reports the 4 JNI exports" || bad "manifest has no jniExports"
 
+# 1b) the tree comes from the source archive, not the API with its 60-requests-an-hour quota.
+# Run 216 failed the release at this step with "HTTP Error 403: rate limit exceeded", so the source
+# is asserted here and not only described in a comment.
+grep -q 'source=codeload' "$TMP/out" && ok "the tree is read from the source archive, not the rate-limited API" || bad "the tree is still read from api.github.com (rate limited per IP)"
+
+# 1c) no token anywhere in the check: the repository builds without credentials.
+if grep -qiE 'authorization|GITHUB_TOKEN|GH_TOKEN|--token' "$ROOT/scripts/llama-provenance.py"; then
+  bad "the provenance check uses a token, but this repository builds without credentials"
+else
+  ok "the provenance check uses no token"
+fi
+
 # 2) missing file
 if [ "$(run --so "$TMP/nothing.so" --pin "$PIN")" != "0" ]; then ok "a missing file fails"; else bad "a missing file passed"; fi
 grep -q "FAIL: missing" "$TMP/out" && ok "and it says the file is missing" || bad "missing-file message is wrong"
