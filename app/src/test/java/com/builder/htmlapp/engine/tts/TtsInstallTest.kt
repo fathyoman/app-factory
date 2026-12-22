@@ -29,31 +29,52 @@ class TtsInstallTest {
         }
     }
 
+    /**
+     * The gate is size *and* verification now. The zero-filled files this test used to call "installed"
+     * are exactly the case the review found: the right length with the wrong bytes. A pin with a hash
+     * cannot be satisfied by writing zeros, so the "everything present" half runs on a size-only model
+     * (the shape a config file has), and [TtsStampTest] owns the hashed case.
+     */
     @Test
-    fun nothing_is_installed_until_every_file_is_the_pinned_size() {
+    fun nothing_is_installed_until_every_file_is_there_and_verified() {
         val base = base()
-        val model = TtsPins.default()
-        assertFalse(TtsInstall.installed(base, model))
-        assertEquals(model.files.size, TtsInstall.missing(base, model).size)
+        val real = TtsPins.default()
+        assertFalse(TtsInstall.installed(base, real))
+        assertEquals(real.files.size, TtsInstall.missing(base, real).size)
 
-        val dir = TtsInstall.dirFor(base, model)
+        val dir = TtsInstall.dirFor(base, real)
         dir.mkdirs()
-        /* All but one file at the right size. */
-        model.files.drop(1).forEach { f ->
+        /* All but one file at the right size, filled with zeros: present, but not the pinned bytes. */
+        real.files.drop(1).forEach { f ->
             val out = File(dir, f.name)
             out.writeBytes(ByteArray(f.bytes.toInt().coerceAtMost(16)))
-            /* Write the declared length without holding the bytes in memory. */
             java.io.RandomAccessFile(out, "rw").use { raf -> raf.setLength(f.bytes) }
         }
-        assertFalse("one missing file means not installed", TtsInstall.installed(base, model))
-        assertEquals(listOf(model.files.first().name), TtsInstall.missing(base, model))
+        assertFalse("one missing file means not installed", TtsInstall.installed(base, real))
+        assertEquals(listOf(real.files.first().name), TtsInstall.missing(base, real))
 
-        val first = File(dir, model.files.first().name)
-        java.io.RandomAccessFile(first, "rw").use { raf -> raf.setLength(model.files.first().bytes) }
-        assertTrue("all files at the pinned size", TtsInstall.installed(base, model))
-        assertTrue(TtsInstall.report(base, model).contains("الملفات موجودة"))
-
+        /* The hashed file at the pinned length with the wrong bytes: still not installed. */
+        val first = File(dir, real.files.first().name)
+        java.io.RandomAccessFile(first, "rw").use { raf -> raf.setLength(real.files.first().bytes) }
+        assertFalse("the pinned length with the wrong bytes is not an install", TtsInstall.installed(base, real))
         dir.deleteRecursively()
+
+        /* A size-only model: every file at its pinned size is the whole check, and it says so. */
+        val sizeOnly = TtsPins.TtsModel(
+            id = "test", label = "اختبار", repo = "r/r", revision = "abc", license = "x",
+            sampleRate = 24000,
+            files = listOf(TtsPins.TtsFile("a.bin", 4L, ""), TtsPins.TtsFile("b.bin", 3L, "")),
+            voices = listOf(TtsPins.TtsVoice("v", 1, "v")),
+            defaultVoice = "v", dir = "tts/test", note = ""
+        )
+        val base2 = base()
+        val dir2 = TtsInstall.dirFor(base2, sizeOnly)
+        dir2.mkdirs()
+        File(dir2, "a.bin").writeBytes(byteArrayOf(1, 2, 3, 4))
+        File(dir2, "b.bin").writeBytes(byteArrayOf(5, 6, 7))
+        assertTrue("all files at the pinned size, with no hash pinned", TtsInstall.installed(base2, sizeOnly))
+        assertTrue(TtsInstall.report(base2, sizeOnly).contains("الملفات موجودة"))
+        dir2.deleteRecursively()
     }
 
     @Test

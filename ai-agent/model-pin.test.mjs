@@ -213,9 +213,10 @@ test('a pinned phone model answers first, and a failure is announced before the 
 });
 
 test('the pinned model is what the provider is asked for, on both transports', () => {
-  assert.match(page, /async function chatGemini\(sys,msgs,key,pinModel\)/, 'Gemini takes no pin');
+  /* التوقيع بقى فيه إشارة الإلغاء (وضع «اتنين مع بعض» بيلغي الخاسر)، والبصمة لسه بتتبعت. */
+  assert.match(page, /async function chatGemini\(sys,msgs,key,pinModel,sig\)/, 'Gemini takes no pin');
   assert.match(page, /var ix=GMODELS\.indexOf\(pm\);if\(ix>=0\)\{gmIdx=ix;\}/, 'the Gemini pin does not select the model');
-  assert.match(page, /async function chatOAI\(p,sys,msgs,key,pinModel\)/, 'the OpenAI-compatible path takes no pin');
+  assert.match(page, /async function chatOAI\(p,sys,msgs,key,pinModel,sig\)/, 'the OpenAI-compatible path takes no pin');
   assert.match(page, /model:\(String\(pinModel\|\|''\)\|\|P\.model\)/, 'the OpenAI-compatible path ignores the pin');
   assert.match(page, /res\.model=\(pv==='gemini'\)\?\(GMODELS\[gmIdx\]\|\|''\):\(String\(_pinM\|\|''\)\|\|P\.model\|\|''\)/, 'the answering model is not recorded');
 });

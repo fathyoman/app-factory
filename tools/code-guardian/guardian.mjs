@@ -3,6 +3,7 @@
  *
  *   node tools/code-guardian/guardian.mjs check           فحص الشغل الحالي
  *   node tools/code-guardian/guardian.mjs check --json    نفس الفحص بصيغة للبرامج
+ *   node tools/code-guardian/guardian.mjs gate            بوابة CI: الجديدة بس هي اللي بتفشل
  *   node tools/code-guardian/guardian.mjs status          ملخص سريع
  *   node tools/code-guardian/guardian.mjs record ...      يسجّل تغيير بسبب ونطاق ومخاطر
  *   node tools/code-guardian/guardian.mjs registry build  يبني السجل والبصمة من جديد
@@ -10,11 +11,11 @@
  * رموز الخروج: 0 سليم، 2 فيه مخالفة، 3 مش قادر يفحص (مش «سليم»).
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256,
+  runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
   FailClosed, EXIT_FAILCLOSED, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
@@ -205,12 +206,38 @@ function commandBuildRegistry(args) {
   return 0;
 }
 
+/* البوابة: نفس الفحص، وقرار مختلف. مخالفة مسجّلة في baseline.json بتعدّي، والجديدة بتفشل. */
+function commandGate(args) {
+  const root = findRoot(args.root);
+  const registry = loadJson(root, REGISTRY_FILE);
+  const seal = loadJson(root, SEAL_FILE);
+  const result = runCheck({ root, registry, seal });
+  const baselinePath = join(GUARDIAN_DIR, 'baseline.json');
+  if (!existsSync(join(root, baselinePath))) {
+    throw new FailClosed('مفيش ' + baselinePath + '، فمش قادر أفرّق بين مخالفة قديمة وجديدة');
+  }
+  const baseline = loadJson(root, baselinePath);
+  const verdict = gate(result.violations || [], baseline);
+  for (const u of verdict.unknown) {
+    process.stderr.write('مخالفة جديدة مش مسجّلة: ' + u.code + ' ' + u.path + (u.detail ? ' — ' + u.detail : '') + '\n');
+  }
+  for (const st of verdict.stale) {
+    process.stdout.write('مسجّلة وبقت مش موجودة (امسحها من baseline.json): ' + st.code + ' ' + st.path + '\n');
+  }
+  process.stdout.write(
+    'الحارس: ' + (result.violations || []).length + ' مخالفة، منها ' + verdict.unknown.length + ' جديدة، ' +
+    verdict.stale.length + ' مسجّلة واتصلحت.\n'
+  );
+  return verdict.ok ? 0 : 2;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const args = parseArgs(argv);
   const command = args._[0] || 'check';
   try {
     if (command === 'check') return commandCheck(args);
+    if (command === 'gate') return commandGate(args);
     if (command === 'status') return commandStatus(args);
     if (command === 'record') return commandRecord(args);
     if (command === 'registry' && args._[1] === 'build') return commandBuildRegistry(args);

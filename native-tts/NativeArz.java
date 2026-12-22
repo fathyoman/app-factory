@@ -15,8 +15,6 @@ import com.builder.htmlapp.tts.TinyVocaOrt;
 
 import java.io.File;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -199,22 +197,20 @@ public final class NativeArz {
         new Thread(new Runnable() { public void run() {
             try {
                 TtsPins.TtsModel m = TtsPins.INSTANCE.current();
-                TtsDownload.Outcome o = TtsDownload.INSTANCE.runSimple(baseDir(), m,
+                /* The opener is the same one the brain uses: https only, the pinned host, redirects
+                   followed by hand, and a range request that a mirror answers with the whole file is
+                   refused instead of appended. A voice download that dies keeps its .part and the next
+                   tap continues from it, which is the only thing that makes 27 MB over a phone
+                   connection bearable. */
+                TtsDownload.Outcome o = TtsDownload.INSTANCE.runResumable(baseDir(), m,
                         new kotlin.jvm.functions.Function1<String, InputStream>() {
                             @Override public InputStream invoke(String url) {
-                                try {
-                                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                                    c.setConnectTimeout(20000);
-                                    c.setReadTimeout(60000);
-                                    c.setRequestProperty("User-Agent", "Nova");
-                                    int code = c.getResponseCode();
-                                    if (code / 100 != 2) { throw new IllegalStateException("HTTP " + code); }
-                                    return c.getInputStream();
-                                } catch (RuntimeException e) {
-                                    throw e;
-                                } catch (Exception e) {
-                                    throw new RuntimeException(e);
-                                }
+                                return com.builder.htmlapp.engine.HttpModelOpener.INSTANCE.open(url);
+                            }
+                        },
+                        new kotlin.jvm.functions.Function2<String, Long, InputStream>() {
+                            @Override public InputStream invoke(String url, Long from) {
+                                return com.builder.htmlapp.engine.HttpModelOpener.INSTANCE.openAt(url, from);
                             }
                         });
                 lastError = o.getOk() ? "" : o.getDetail();

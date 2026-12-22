@@ -1,0 +1,133 @@
+{
+  "note": "المخالفات المعروفة اللي كانت موجودة قبل ما الحارس يبقى بوابة. البوابة بتقارن كل فحص بالملف ده: مخالفة موجودة هنا بتعدّي (مسجّلة، ومش مخفية)، ومخالفة مش موجودة هنا بتفشل الـCI. الملف ده **مش إذن**: مفيش فيه إذن بتعديل، ولا بيغطي تعديل جديد على نفس الملف — الملفات دي بتفضل ظاهرة في check لفتحي. البند بيتشال من هنا لما يتصلح فعلًا، مش لما نتعب.",
+  "recorded_at": "2026-12-22",
+  "product_baseline": "79eeae9",
+  "how_to_update": "لما مخالفة تتصلح: امسح سطرها من entries بعد ما تتأكد إن check مابقاش بيطلعها. ممنوع تضيف سطر لمخالفة جديدة من غير قرار من فتحي.",
+  "entries": [
+    {
+      "code": "GUARD_TAMPER",
+      "path": "tools/code-guardian/surfaces.mjs",
+      "since": "f0a87b2"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": ".github/workflows/build.yml",
+      "since": "66b5b3c"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": ".github/workflows/publish-release.yml",
+      "since": "cd854ec"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "ai-agent/index.html",
+      "since": "cc5461b"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "ai-agent/voice-layer.js",
+      "since": "ac8ac05"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/AndroidManifest.xml",
+      "since": "39ddc06"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
+      "since": "f0fa96c"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
+      "since": "80c0546"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+      "since": "eb6574f"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
+      "since": "80c0546"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+      "since": "27b2193"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
+      "since": "dd3db7a"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt",
+      "since": "eb6574f"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/PersonalMemory.kt",
+      "since": "a6da74d"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/PersonalMemoryStore.kt",
+      "since": "d4703cc"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
+      "since": "a46573a"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
+      "since": "6179c1c"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt",
+      "since": "89707a4"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
+      "since": "1336114"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "native-tts/NativeTts.java",
+      "since": "6267b70"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "ota/nova-shell.html",
+      "since": "67fed3f"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "ota/ota.json",
+      "since": "9edcc59"
+    },
+    {
+      "code": "PROTECTED_MODIFIED",
+      "path": "tools/code-guardian/surfaces.mjs",
+      "since": "f0a87b2"
+    },
+    {
+      "code": "PROTECTED_DELETED",
+      "path": ".github/workflows/update-install-test.yml",
+      "since": "b664855"
+    },
+    {
+      "code": "PROTECTED_DELETED",
+      "path": "app/src/main/java/com/builder/htmlapp/localbrain/AiRouter.kt",
+      "since": "f0a87b2"
+    }
+  ]
+}

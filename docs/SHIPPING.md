@@ -15,16 +15,40 @@ APK and web bundle builds are manual-dispatch only (workflow_dispatch). `CI unit
 
 ## Which voice Nova uses
 
+The order below is the one the code states, not the one this page used to claim. `TtsPins` is the
+registry (one model: `tiny-voca-arz`, and it is the default), and `TtsChoice.select` is what decides
+which backend speaks and what the screen says when the chosen one is not there.
+
 | order | voice | when | where it comes from |
 | --- | --- | --- | --- |
 | 1 | Gemini cloud voice `Sulafat`, soft and warm tone | online, when a Gemini key is set | Google, per reply; the voice name and the tone instructions are both settings |
-| 2 | **KemeTone** Egyptian Cairene (offline default) | offline, or when the cloud voice is off or out of quota | downloaded on demand into `filesDir/tts/kemetone/`, never inside the APK |
-| 3 | Piper `ar_JO-SA_dii-high` (Jordanian, offline fallback) | the Egyptian model is missing or fails | downloaded on demand into the app's private storage |
-| 4 | the phone's own TTS engine | last resort | the device |
+| 2 | **tiny-voca** Egyptian (`TtsPins.EGYPTIAN`, the offline default) | offline, or when the cloud voice is off or out of quota, and its files are on disk and verified | downloaded on demand into `filesDir/tts/tiny-voca-arz/`, never inside the APK |
+| 3 | **KemeTone** Egyptian Cairene | tiny-voca is not downloaded, not verified, or its engine did not load | `native-tts/Kemetone*.java`, downloaded on demand into `filesDir/tts/kemetone/` |
+| 4 | Piper `ar_JO-SA_dii-high` (Jordanian) | the Egyptian voices are missing or fail | downloaded on demand into the app's private storage |
+| 5 | the phone's own TTS engine | last resort | the device |
 
-**KemeTone is the offline voice.** It is Egyptian Cairene, which the Jordanian voice is not, so it goes first among the offline voices. The switch is on unless the user turned it off, and the branch only runs when the model is actually loaded.
+**tiny-voca is the offline default, and KemeTone is what keeps speaking until it is ready.** That
+order is `TtsChoice.select`: the Egyptian model speaks only when its files are verified and the engine
+loaded, and otherwise the answer names KemeTone as the voice actually speaking, with the reason. The
+app never silently swaps one for the other.
 
 ### How the Egyptian model gets onto the phone
+
+- Nothing is bundled: the APK carries no voice model. `ai-agent`'s page and the native bridge are the
+  only voice code in the APK.
+- `tiny-voca-neural-egyptian-fp32.onnx` (27,285,164 B) and `config.json` (1,086 B) download into
+  `filesDir/tts/tiny-voca-arz/` from the pinned Hugging Face commit
+  `608ae27657690b44f18559a44f68b743e7c5604e` (`oddadmix/tiny-voca-neural-egyptian-code-switching`).
+  The onnx file is SHA-256 pinned; `config.json` has no sha256 upstream and is pinned by size.
+- The download is resumable: a run that dies leaves `<name>.part`, the next tap asks the server for the
+  bytes after it, and a mirror that answers a range request with the whole file is restarted once
+  instead of appended. A part at the pinned size is promoted only when it verifies.
+- A file counts as installed only when it is present at the pinned size *and* verified: `TtsStamp`
+  records the size, modification time and hash that were checked, and a file that moved or has no stamp
+  is hashed again once. The right size with the wrong bytes is not an install.
+- After the download the voice works with no network at all.
+
+### How the older KemeTone voice gets onto the phone
 
 - Nothing is bundled: the APK carries the front end only (`assets/kemetone/config.json` and the four lexicons, a few KB).
 - The three ONNX graphs and `voice.npy` (about 125 MB) download into `filesDir/tts/kemetone/` when the user asks for the voice in Settings. The download is resumable, SHA-256 pinned per file, extracted to a temporary name, and `.complete` is written only after verification. A working copy is never deleted before its replacement verifies.

@@ -472,6 +472,31 @@ export function runCheck({ root, now = Date.now(), registry, seal, strictGit = n
   };
 }
 
+/**
+ * المقارنة اللي البوابة بتستخدمها: كل مخالفة موجودة في القاعدة مسجّلة، وكل مخالفة جديدة تفشل.
+ *
+ * الملف ده مش إذن ولا بصمة بتتخطى الفحص: الفحص لسه بيطلع كل حاجة، والملفات المسجّلة بتفضل ظاهرة
+ * في `check` لفتحي. اللي بيتغيّر هو قرار الـCI: كان بيقبل أي حالة، وبقى بيفشل على الجديد بس.
+ * المدخلات صافية (مفيش ملفات ولا شبكة) عشان تتختبر لوحدها.
+ */
+export function gate(violations, baseline) {
+  const known = new Set((baseline && baseline.entries ? baseline.entries : [])
+    .map((e) => String(e.code) + '\u0000' + String(e.path)));
+  const unknown = [];
+  const seen = new Set();
+  for (const v of violations || []) {
+    const key = String(v.code) + '\u0000' + String(v.path);
+    seen.add(key);
+    if (!known.has(key)) unknown.push({ code: v.code, path: v.path, detail: v.detail || '' });
+  }
+  const stale = [];
+  for (const e of (baseline && baseline.entries) || []) {
+    const key = String(e.code) + '\u0000' + String(e.path);
+    if (!seen.has(key)) stale.push({ code: e.code, path: e.path });
+  }
+  return { ok: unknown.length === 0, unknown, stale };
+}
+
 export function recordChange(root, input) {
   const required = ['purpose', 'reason', 'scope', 'risk', 'verification'];
   const missing = required.filter((k) => typeof input[k] !== 'string' || input[k].trim().length === 0);

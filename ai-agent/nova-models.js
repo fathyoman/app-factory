@@ -120,7 +120,9 @@
     if (!v.ok) { return { applied: false, reason: v.reason, pin: str(state && state.pin), mode: str(state && state.mode), droppedPin: '', message: '' }; }
     var value = v.value;
     var catalog = catalogOf(ctx);
-    var mode = value.mode || str(state && state.mode) || '';
+    /* اختيار المستخدم بيفوز على وضع الملف. الملف بيغيّر الافتراضي بس؛ اللي اختار بنفسه
+       (userMode) ماحدش بيغيّره، وإلا كان الملف بيلغي إعداد المستخدم من وراه. */
+    var mode = str(state && state.userMode) || value.mode || str(state && state.mode) || '';
     if (MODES.indexOf(mode) < 0) { mode = ''; }
 
     var pin = str(state && state.pin);
