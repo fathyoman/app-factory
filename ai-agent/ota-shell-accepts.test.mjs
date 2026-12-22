@@ -1,0 +1,145 @@
+// Does the OTA shell actually accept the bundle we are about to ship, and still refuse an old one?
+//
+// The shell is the only thing standing between a stored web bundle and the screen, so its two
+// version rules are checked here by running its own script, not by looking for strings in it:
+//
+//   * a stored bundle whose NOVA-BUILD stamp is not newer than the app is dropped as 'oldpage';
+//   * a stored bundle whose base is below the app is dropped as 'stale'.
+//
+// Why this file exists (23 December, from Fathy's phone): ota/ota.json pointed at a bundle stamped
+// vc=1313 while the installed APK was 1314, so a 1314 phone downloaded it, stored it, and the shell
+// threw it away on the next boot. The bundle has to be stamped with a version strictly above the
+// installed one, which is why build-nova-web.yml derives its base as RUN+OFF+1.
+//
+//   node --test ai-agent/ota-shell-accepts.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const SHELL = fs.readFileSync(new URL('../ota/nova-shell.html', import.meta.url), 'utf8');
+const BODY = SHELL.match(/<script>([\s\S]*?)<\/script>/)[1];
+
+/** A page as the bundle ships it: the stamp first, the NOVA-OTA meta last. */
+function bundle({ stampVc, base, minNative = 1012, ver = 24, filler = 60000 }) {
+  const meta = JSON.stringify({ ver, base, minNative });
+  return '<!--NOVA-BUILD vc=' + stampVc + '-->\n' + '<!DOCTYPE html><html><body>' +
+    'x'.repeat(filler) + '</body></html>\n<!--NOVA-OTA ' + meta + '-->';
+}
+
+/**
+ * Run the shell's own script for a phone at `vc` that has `stored` in localStorage and `html` in
+ * the bundle store. Returns what the shell decided: whether it fell back to the app's own page,
+ * the reason it dropped the bundle (nvOtaWhy), and the page it wrote if it used the bundle.
+ */
+function runShell({ vc, stored = {}, html = null }) {
+  const ls = new Map(Object.entries(stored));
+  const result = { fellBack: false, why: null, written: null, url: null };
+  const pending = [];
+  const later = (fn) => pending.push(fn);
+
+  const localStorage = {
+    getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+    setItem: (k, v) => { ls.set(k, String(v)); },
+    removeItem: (k) => { ls.delete(k); },
+  };
+
+  const store = { html, prev: null };
+  const makeRequest = () => {
+    const req = {};
+    later(() => {
+      req.result = {
+        transaction: () => ({
+          objectStore: () => ({
+            get: (key) => {
+              const r = {};
+              later(() => { r.result = store[key] == null ? null : store[key]; if (r.onsuccess) r.onsuccess(); });
+              return r;
+            },
+            delete: () => {},
+            put: () => {},
+          }),
+        }),
+      };
+      if (req.onsuccess) req.onsuccess();
+    });
+    return req;
+  };
+
+  const sandbox = {
+    localStorage,
+    indexedDB: { open: () => makeRequest() },
+    location: { replace: (u) => { result.fellBack = true; result.url = u; } },
+    document: {
+      open: () => {},
+      close: () => {},
+      write: (h) => { result.written = h; sandbox.window.__nvBooted = 1; },
+    },
+    setTimeout: (fn) => { later(fn); return 1; },
+    console,
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  const script = BODY.replace("Number('__NOVA_VC__')", String(vc));
+  vm.runInContext(script, sandbox);
+
+  // Drain the callbacks the shell queued (indexedDB reads, the boot check), in order.
+  for (let guard = 0; pending.length && guard < 50; guard++) pending.shift()();
+
+  result.why = ls.has('nvOtaWhy') ? ls.get('nvOtaWhy') : null;
+  return result;
+}
+
+const storedBundle = (base, minNative = 1012) => ({
+  nvOtaArt: '23',
+  nvOtaBase: String(base),
+  nvOtaMin: String(minNative),
+  nvOtaVer: '23',
+});
+
+test('a bundle stamped one above the installed app is accepted', () => {
+  // What build-nova-web.yml makes after a 1314 release: base = 216 + 1098 + 1 = 1315.
+  const html = bundle({ stampVc: 1315, base: 1315 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1315), html });
+  assert.equal(r.why, null, 'the bundle was dropped: ' + r.why);
+  assert.equal(r.fellBack, false, 'the shell fell back to the app page');
+  assert.ok(r.written && r.written.includes('NOVA-BUILD vc=1315'), 'the bundle was not the page that ran');
+});
+
+test('the bundle ota/ota.json points at today (stamp 1313) is refused on a 1314 app', () => {
+  // This is the fault found on the phone: base in ota.json is 1314, so the base rule passes, but the
+  // page inside the zip is stamped 1313 and the shell will not run a page older than the app.
+  const html = bundle({ stampVc: 1313, base: 1313, ver: 23 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1314), html });
+  assert.equal(r.why, 'oldpage', 'a page stamped 1313 was accepted on 1314');
+  assert.equal(r.fellBack, true);
+  assert.equal(r.written, null);
+});
+
+test('a bundle stamped with the installed versionCode itself is refused, not accepted', () => {
+  // So "base 1314 and NOVA-BUILD vc=1314" cannot be what ships: 1314 is not strictly above 1314.
+  const html = bundle({ stampVc: 1314, base: 1314 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1314), html });
+  assert.equal(r.why, 'oldpage');
+  assert.equal(r.written, null);
+});
+
+test('a bundle whose base is below the app is still refused as stale', () => {
+  const html = bundle({ stampVc: 1320, base: 1313 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1313), html });
+  assert.equal(r.why, 'stale');
+  assert.equal(r.written, null);
+});
+
+test('a bundle that needs a newer app than this one is still refused as newpage', () => {
+  const html = bundle({ stampVc: 1315, base: 1315, minNative: 1400 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1315, 1012), html });
+  assert.equal(r.why, 'newpage');
+  assert.equal(r.written, null);
+});
+
+test('with no stored bundle the shell goes straight to the app page', () => {
+  const r = runShell({ vc: 1314, stored: {} });
+  assert.equal(r.fellBack, true);
+  assert.equal(r.written, null);
+});
