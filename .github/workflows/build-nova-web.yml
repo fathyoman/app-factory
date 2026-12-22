@@ -21,7 +21,9 @@ jobs:
             "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-native.yml/runs?branch=main&status=success&per_page=1" \
             | python3 -c 'import json,sys; r=json.load(sys.stdin)["workflow_runs"]; print(r[0]["run_number"] if r else "")')
           test -n "$RUN" || { echo "FATAL: no successful native build on main, so the bundle base is unknown. Refusing to publish one that would refuse itself."; exit 1; }
-          python3 - "$((RUN + OFF))" <<'PY'
+          # base لازم يكون أكبر من versionCode المنشور: الشل بيرمي أي حزمة base بتاعها <= VC
+          # (drop('oldpage')), فحزمة base = VC بتاعة النسخة الحالية بترفض نفسها على طول.
+          python3 - "$((RUN + OFF + 1))" <<'PY'
           import json, sys
           p = 'ota/ota.json'
           o = json.load(open(p))

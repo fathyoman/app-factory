@@ -42,3 +42,11 @@ test('the shipped page is stamped with the version the APK carries', () => {
 test('a web bundle is stamped with the native build it came from', () => {
   assert.ok(web.includes("'<!--NOVA-BUILD vc=%d-->\\n' % base"), 'the bundle is not stamped with its base');
 });
+
+test('the bundle base is one above the published build, so the shipped app does not drop it', () => {
+  // The shell drops a stored page when `Number(bm[1]) <= VC`, i.e. when the bundle's base is not
+  // strictly greater than the app's versionCode. Deriving base as RUN+OFF gives exactly the
+  // versionCode that was just published, so every bundle made right after a release would refuse
+  // itself on the very app it was built for.
+  assert.ok(web.includes('RUN + OFF + 1'), 'the bundle base equals the published versionCode, so the shell drops it as oldpage');
+});
