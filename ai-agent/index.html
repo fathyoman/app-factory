@@ -8224,6 +8224,81 @@ function nvOnMobile(){
   }catch(e){return false;}
 }
 function nvMb(b){var n=Number(b)||0;return (n>=1073741824?((n/1073741824).toFixed(1)+' جيجا'):(Math.round(n/1048576)+' ميجا'));}
+/* ===== الموديلات التلاتة على الموبايل =====
+ * الحقيقة كلها من الجسر (statusJson). مفيش رقم مكتوب هنا: الحجم اللي بيتسأل عليه قبل الداتا
+ * لازم يكون حجم الملف اللي هينزل فعلًا. لو الجسر مش في النسخة، بترجع فاضية والسطر بيقول كده.
+ */
+function nvBrainSt(){
+  try{
+    var b=window.NovaBrain;
+    if(!b||!b.statusJson){return null;}
+    var j=JSON.parse(b.statusJson()||'{}');
+    return (j&&typeof j==='object')?j:null;
+  }catch(e){return null;}
+}
+function nvBrainTiers(){
+  var st=nvBrainSt();
+  var list=(st&&st.tiers)||[];
+  var out=[];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].tier){out.push(list[i]);}}
+  return out;
+}
+/* اسم الحجم اللي فتحي بيقوله ← tier. النص مطبّع (مفيش تشكيل، أ←ا، ى←ي، ة←ه، النقطة ← مسافة). */
+function nvBrainTierByName(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  if(/قوي|4b|4 b|كبير|اقوي|التقيل/.test(t)){return '4b';}
+  if(/متوسط|1 7b|1 7|17b|وسط/.test(t)){return '1.7b';}
+  if(/خفيف|0 6b|0 6|صغير|اصغر|الاصغر|tiny/.test(t)){return '0.6b';}
+  return null;
+}
+function nvBrainTierOf(tier){
+  var list=nvBrainTiers();
+  for(var i=0;i<list.length;i++){if(list[i].tier===tier){return list[i];}}
+  return null;
+}
+/* سطر واحد عن حجم: الاسم والحجم، نازل ولا لأ، وبيشتغل على الرام دي ولا لأ. */
+function nvBrainTierLine(t){
+  var s=t.label+' ('+t.model+') · '+t.sizeLabel;
+  s+=t.installed?(' · نازل على الموبايل'):' · مش نازل';
+  if(t.ramVerdict==='never'){s+=' · مش بيشتغل على الموبايل ده خالص (محتاج '+t.ramLabel+' رام)';}
+  else if(t.ramVerdict==='short'){s+=' · محتاج '+t.ramLabel+' رام فاضية، فمش هيشتغل دلوقتي';}
+  else {s+=' · بيشتغل على الرام دي';}
+  return s;
+}
+/* السبب الحقيقي بدل NOT_LOADED صامت: خطأ التنزيل المخزّن، وبعده سبب التثبيت، وبعده خطأ المحرك. */
+function nvBrainWhy(){
+  var st=nvBrainSt();
+  if(!st){return 'الجسر مش في النسخة دي';}
+  var w=String(st.storedError||st.reason||'');
+  if(!w&&st.engine==='ERROR'&&st.lastError){w=String(st.lastError);}
+  if(!w&&st.state==='ABSENT'){w='الملف مش منزّل';}
+  if(!w&&st.state==='NOT_LOADED'){w='الملف مش موجود، أو المحرك ما اتحمّلش لسه';}
+  if(!w&&st.lastError){w=String(st.lastError);}
+  return w||'مفيش سبب مسجّل';
+}
+function nvBrainPending(){
+  var list=nvBrainTiers(),miss=[];
+  for(var i=0;i<list.length;i++){if(!list[i].installed){miss.push(list[i]);}}
+  return miss;
+}
+/* بدء تنزيل حجم بعينه: اختيار الحجم الأول (عشان التنزيل ياخد نفس الملف)، وبعدين التنزيل.
+   التنزيل بيرجع لوحده من .part لو كان نازل جزء، فمفيش تنزيل من الأول. */
+function nvBrainStart(tier){
+  var b=window.NovaBrain;
+  if(!b||!b.setTier||!b.download){return false;}
+  try{if(tier&&tier!=='auto'){b.setTier(tier);}}catch(e){return false;}
+  try{b.download();}catch(e){return false;}
+  /* زرار مايعملش حاجة أسوأ من زرار بيقول ليه: لو مفيش تقدم بعد ٦ ثواني، السبب المسجّل بيتقال. */
+  if(typeof setTimeout==='function'){
+    try{setTimeout(function(){
+      var j=nvBrainSt()||{};
+      if(j.ready||j.state==='DOWNLOADING'||j.state==='PARTIAL'){return;}
+      try{if(typeof nvSay==='function'){nvSay('التنزيل مابدا: '+nvBrainWhy());}}catch(e){}
+    },6000);}catch(e){}
+  }
+  return true;
+}
 function nvModelCatalog(){
   var out=[{id:'gemini',label:'Gemini',kind:'cloud'},{id:'groq',label:'Groq',kind:'cloud'},
            {id:'openrouter',label:'OpenRouter',kind:'cloud'},{id:'local',label:'الموبايل (دماغ نوفا)',kind:'local'}];
@@ -8240,6 +8315,9 @@ function nvModelAlias(txt){
   var map=[['gemini','gemini'],['جوجل','gemini'],['جيميناي','gemini'],['google','gemini'],
            ['groq','groq'],['جروك','groq'],['openrouter','openrouter'],['اوروبن','openrouter'],
            ['الموبايل','local'],['المحلي','local'],['دماغ نوفا','local'],['local','local'],['النيتف','local']];
+  /* اسم حجم على الموبايل بيسبق «الموبايل»: «الموبايل القوي» يعني الحجم القوي مش التثبيت المحلي. */
+  var _bt=nvBrainTierByName(txt);
+  if(_bt){return 'brain:'+_bt;}
   for(var i=0;i<map.length;i++){if(t.indexOf(nvProjNorm(map[i][0]))>=0){return map[i][1];}}
   return null;
 }
@@ -8250,13 +8328,28 @@ function nvModelCmd(txt){
   if(/ايه الموديلات|الموديلات المتاحه|ايه المتاح|قايمه الموديلات/.test(t)){
     var list=nvModelCatalog();
     var cur=nvCurrentPin()||'مفيش مثبت';
-    return {action:'list',reply:'المتاح دلوقتي: '+list.map(function(m){return m.label+' ('+m.id+')';}).join('، ')+'.\nالمثبّت دلوقتي: '+cur+'. تقدر تقول «استخدم Gemini» أو «رجّع الموبايل».'};
+    /* التلاتة اللي على الموبايل بحالتها، من الجسر مش من رقم مكتوب هنا. */
+    var _tiers=nvBrainTiers();
+    var _tl=_tiers.length?('\n\nعلى الموبايل '+_tiers.length+' موديلات:\n'+_tiers.map(function(x){return '• '+nvBrainTierLine(x);}).join('\n')):('\n\nموديلات الموبايل: الجسر مش في النسخة دي، فمش قادرة أقرا أحجامها.');
+    return {action:'list',reply:'المتاح دلوقتي: '+list.map(function(m){return m.label+' ('+m.id+')';}).join('، ')+'.\nالمثبّت دلوقتي: '+cur+'.'+_tl+'\nتقدر تقول «استخدم القوي» أو «نزّل المتوسط».'};
   }
   /* النص هنا مطبّع (الشدة والتشكيل بيتشالوا)، فالمقارنة على الشكل المطبّع: «رجع» مش «رجّع». */
   if(/استخدم |شغل |حول ل|بدل ل|خليك علي|رجع الموبايل|رجع المحلي|رجع النيتف/.test(t)){
     var want=nvModelAlias(txt);
     if(!want){
       return {action:'unknown',reply:'الموديل ده مش في القايمة عندي، ومش هخترع واحد. المتاح: '+nvModelCatalog().map(function(m){return m.label;}).join('، ')+'.'};
+    }
+    /* حجم من التلاتة: الاختيار للحجم نفسه، ولو ملفه مش نازل بنقول كده ونسيب التنزيل لأمر تاني. */
+    if(want.indexOf('brain:')===0){
+      var _tr=want.slice(6);
+      var _info=nvBrainTierOf(_tr);
+      if(!_info){return {action:'unknown',reply:'الحجم ده مش في النسخة اللي على الموبايل. لو عايز تعرف الموجود قول «ايه الموديلات».'};}
+      try{localStorage.setItem('aiModelPin','local');localStorage.setItem('aiModelModeUser','single');}catch(e){}
+      try{var _nb=window.NovaBrain;if(_nb&&_nb.setTier){_nb.setTier(_tr);}}catch(e){}
+      var _rl='تمام، '+_info.label+' ('+_info.model+' '+_info.sizeLabel+') هو المختار على الموبايل.';
+      if(!_info.installed){_rl+=' بس ملفه مش نازل، فمش هيرد غير لما ينزل: قول «نزّل '+_info.label+'» وأنا أنزّله.';}
+      else if(_info.ramVerdict==='short'){_rl+=' ومحتاج '+_info.ramLabel+' رام فاضية، فلو الرام مش كفاية هيرد الأصغر مؤقتًا.';}
+      return {action:'switch',pin:'local',tier:_tr,reply:_rl};
     }
     var label=(nvModelCatalog().filter(function(m){return m.id===want;})[0]||{}).label||want;
     try{localStorage.setItem('aiModelPin',want);localStorage.setItem('aiModelModeUser','single');}catch(e){}
@@ -8266,11 +8359,23 @@ function nvModelCmd(txt){
 }
 /* التنزيل: الهدف وحجمه من الأرقام المثبتة في الكود، مش من التخمين. */
 function nvDlTargets(){
-  return {
+  var t={
     voice:{label:'موديل الصوت المصري (tiny-voca)',bytes:27285164,run:function(){try{if(window.NativeArz&&NativeArz.download){NativeArz.download();return true;}}catch(e){}return false;}},
-    brain:{label:'دماغ نوفا على الموبايل',bytes:396705472,run:function(){try{if(typeof brainDl==='function'){brainDl();return true;}}catch(e){}return false;}},
     asr:{label:'موديل التفريغ العربي',bytes:0,run:function(){try{if(typeof nvAsrDownload==='function'){nvAsrDownload();return true;}}catch(e){}return false;}}
   };
+  /* التلاتة من الجسر: الحجم لكل حجم بحالته، مش رقم واحد لكل الحالات
+     (كان 396705472 للكل، فسؤال الداتا كان بيتحسب على حجم الأصغر). */
+  var tiers=nvBrainTiers();
+  if(tiers.length){
+    for(var i=0;i<tiers.length;i++){(function(x){
+      t['brain:'+x.tier]={label:'دماغ نوفا '+x.label+' ('+x.model+')',bytes:Number(x.bytes)||0,sizeText:x.sizeLabel,tier:x.tier,
+        run:function(){return nvBrainStart(x.tier);}};
+    })(tiers[i]);}
+  }else{
+    /* جسر قديم مالوش tiers: الدماغ الواحدة القديمة، عشان النسخة القديمة تفضل شغالة زي ما هي. */
+    t.brain={label:'دماغ نوفا على الموبايل',bytes:396705472,run:function(){try{if(typeof brainDl==='function'){brainDl();return true;}}catch(e){}return false;}};
+  }
+  return t;
 }
 function nvDlCmd(txt){
   var t=nvProjNorm(txt);
@@ -8278,25 +8383,54 @@ function nvDlCmd(txt){
   if(!/نزل|تنزيل|حمل|نزّل/.test(t)){return null;}
   var targets=nvDlTargets();
   var want=null;
+  /* اسم الحجم لوحده كفاية: «نزّل القوي» مفيش فيها كلمة «موديل» ولا «دماغ». */
+  var tierHint=nvBrainTierByName(txt);
   if(/صوت|tiny|فوكال|نبره/.test(t)){want='voice';}
-  else if(/دماغ|موديل الموبايل|موديل المحلي|brain/.test(t)){want='brain';}
   else if(/تفريغ|asr|تحويل الكلام/.test(t)){want='asr';}
+  else if(tierHint||/دماغ|موديل|brain/.test(t)){
+    var tier=tierHint;
+    var tiers=nvBrainTiers();
+    if(tier&&targets['brain:'+tier]){want='brain:'+tier;}
+    else if(tiers.length){
+      var miss=nvBrainPending();
+      if(miss.length===1){want='brain:'+miss[0].tier;}
+      else if(miss.length===0){
+        return {action:'none',reply:'التلاتة نازلين خلاص: '+tiers.map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ')+'. لو عايز تنزّل واحد تاني قول اسمه.'};
+      }else{
+        return {action:'ask',target:'brain',
+          reply:'فيه '+miss.length+' موديلات مش نازلة. أنهي واحد أنزّله؟ '+miss.map(function(x){return x.label+' ('+x.model+' '+x.sizeLabel+')';}).join('، ')+'.'};
+      }
+    }else if(targets.brain){want='brain';}
+  }
   if(!want){return null;}
   var tg=targets[want];
+  if(!tg){return null;}
+  /* قبل أي بايت: هل الحجم ده يشتغل على الرام دي؟ ولو نازل جزء بنقول هيكمّل. */
+  var st=nvBrainSt()||{};
+  var info=tg.tier?nvBrainTierOf(tg.tier):null;
+  var extra='';
+  if(info){
+    if(info.ramVerdict==='never'){
+      return {action:'refused',target:want,bytes:tg.bytes,
+        reply:'مش هنزّل '+tg.label+': محتاج '+info.ramLabel+' رام، والموبايل كله '+((st.totalMemMb||0)?(st.totalMemMb+' ميجا'):'مش مقروء')+'. هينزل ومش هيشتغل خالص، فمش هضيّع مساحة.'};
+    }
+    if(info.ramVerdict==='short'){extra=' هينزل، بس محتاج '+info.ramLabel+' رام فاضية وفاضل '+((st.availRamMb||0))+' ميجا، يعني ممكن ينزل ومش يشتغل غير لما تفضّي رام.';}
+    if(st.state==='PARTIAL'&&Number(st.percent)>0){extra+=' هيكمّل من '+st.percent+'٪ اللي نزلوا قبل كده.';}
+  }
   var online=(typeof navigator!=='undefined'&&typeof navigator.onLine==='boolean')?navigator.onLine:true;
   if(!online){
     return {action:'offline',target:want,reply:'النت واقف دلوقتي، فمش هبدأ تنزيل '+tg.label+'. أول ما يرجع قول «نزّل» وأنا أكمّل.'};
   }
   var big=tg.bytes>NV_DL_BIG||tg.bytes===0;
   if(big&&nvOnMobile()){
-    var sizeLine=tg.bytes?('حجمه '+nvMb(tg.bytes)):'حجمه مش متسجّل عندي بالظبط';
+    var sizeLine=tg.bytes?('حجمه '+(tg.sizeText||nvMb(tg.bytes))):'حجمه مش متسجّل عندي بالظبط';
     return {action:'ask',target:want,bytes:tg.bytes,
-      reply:'تنزيل '+tg.label+' — '+sizeLine+'. إنت على داتا موبايل وده كبير، فمش عايزة آكل من رصيدك من غير ما تعرف: أنزّله؟ (قول «نزّله» أو «مش دلوقتي»)'};
+      reply:'تنزيل '+tg.label+'، '+sizeLine+'. إنت على داتا موبايل وده كبير، فمش عايزة آكل من رصيدك من غير ما تعرف: أنزّله؟ (قول «نزّله» أو «مش دلوقتي»)'};
   }
   var started=false;
   try{started=tg.run();}catch(e){started=false;}
   return {action:started?'start':'failed',target:want,bytes:tg.bytes,
-    reply:started?('بنزّل '+tg.label+' ('+nvMb(tg.bytes)+'). هقولك أول ما يخلص.'):('مقدرتش أبدأ تنزيل '+tg.label+' — الجسر مش في النسخة دي.')};
+    reply:started?('بنزّل '+tg.label+' ('+(tg.sizeText||nvMb(tg.bytes))+').'+extra+' هقولك أول ما يخلص.'):('مقدرتش أبدأ تنزيل '+tg.label+'، '+(tg.tier?nvBrainWhy():'الجسر مش في النسخة دي')+'.')};
 }
 function nvDlConfirm(txt){
   var t=nvProjNorm(txt);
@@ -8317,7 +8451,8 @@ function nvDlConfirm(txt){
   }
   return null;
 }
-window.NovaModelCmd={model:nvModelCmd,download:nvDlCmd,confirm:nvDlConfirm,catalog:nvModelCatalog,alias:nvModelAlias,mb:nvMb,big:NV_DL_BIG,targets:nvDlTargets};
+window.NovaModelCmd={model:nvModelCmd,download:nvDlCmd,confirm:nvDlConfirm,catalog:nvModelCatalog,alias:nvModelAlias,mb:nvMb,big:NV_DL_BIG,targets:nvDlTargets,
+  brainTiers:nvBrainTiers,brainTierOf:nvBrainTierOf,brainTierLine:nvBrainTierLine,brainWhy:nvBrainWhy,brainPending:nvBrainPending};
 /* ===== نهاية «الموديلات والتنزيل بأمر عادي» ===== */
 
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
@@ -8851,7 +8986,7 @@ function nvTurnPrompt(p){
       /* المثبّت على الموبايل ما ردّش (أو مش منزّل): الدور بيكمل على الترتيب السحابي،
          والسطر بيقول كده قبل أي رد — مش بعده. */
       if(nvPinLocal&&reply===null&&!offlineTextTurn()){
-        var _whyLocal=(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready())?'الموديل المثبّت على الموبايل ما ردّش':'الموديل المثبّت على الموبايل مش منزّل';
+        var _whyLocal=(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready())?'الموديل المثبّت على الموبايل ما ردّش':('الموديل المثبّت على الموبايل مش نازل: '+((window.NovaModelCmd&&NovaModelCmd.brainWhy)?NovaModelCmd.brainWhy():'مفيش سبب مسجّل'));
         try{addStep('ℹ️ '+_whyLocal+'، بجرب '+(order.length?provCfg(order[0]).name:'الكتب')+'.');}catch(e){}
       }
     }
