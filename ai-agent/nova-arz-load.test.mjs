@@ -20,7 +20,10 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
+/* The page under test is the repo's own page by default; a published bundle's page is passed in as
+   the first argument, so the shipped file is checked and not only the source. */
+const pagePath = process.argv[2] || join(here, 'index.html');
+const page = readFileSync(pagePath, 'utf8');
 
 let failures = 0;
 const ok = (m) => console.log('PASS: ' + m);
