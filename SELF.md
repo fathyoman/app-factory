@@ -42,7 +42,7 @@
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:1865
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:7335
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:8521
+- **الشاشة الحية** (live) — ai-agent/index.html:8532
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
