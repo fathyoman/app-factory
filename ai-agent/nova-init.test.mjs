@@ -170,6 +170,17 @@ test('البداية بتروح للشات وللإشعار، وبتتسجل ب�
   assert.equal(JSON.parse(w.data.aiInit).count, 1);
 });
 
+test('القرار بيقرا الوقت اللي بيتدّى له، مش ساعة الجهاز', () => {
+  // اللي بيحصل من غير كده (٢٣ ديسمبر، ١:٢٠ الصبح): نفس التست اللي فوق بيعدّي الظهر وبيقع بالليل،
+  // لأن nvInitOnOpen كانت بتاخد Date.now() وبتتجاهل الوقت اللي التست بيديه — وساعات الهدوء
+  // من ١٠ بالليل لـ٨ الصبح، فالبوابة بتطلع حمرا بالليل وبس.
+  const noon = world({ aiProjects: stalledProject(5) });
+  assert.equal(noon.I.onOpen(NOON), true, 'النهار: البداية ماطلعتش');
+  const night = world({ aiProjects: stalledProject(5) });
+  assert.equal(night.I.onOpen(NIGHT), false, 'بالليل: البداية طلعت في ساعات الهدوء');
+  assert.equal(night.said.length, 0, 'بالليل: اتكلمت');
+});
+
 test('البدايات متجدولة عند فتح التطبيق', () => {
   assert.match(page, /setTimeout\(function\(\)\{try\{if\(window\.NovaInit\)\{NovaInit\.onOpen\(\);\}\}catch\(e\)\{\}\},5000\)/,
     'onOpen مش متجدول عند الفتح');

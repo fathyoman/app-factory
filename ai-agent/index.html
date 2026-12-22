@@ -8445,8 +8445,11 @@ function nvInitCommand(txt){
   }
   return null;
 }
-function nvInitOnOpen(){
-  var now=Date.now();
+/* الوقت بيتاخد من بره لو اتبعت (التست بيدّي وقت ثابت)، وإلا الساعة الحقيقية. من غير كده
+   القرار بيتغيّر بالساعة اللي بيتشغّل فيها التست: من ١٠ بالليل لـ٨ الصبح بيدخل ساعات هدوء
+   فالتست اللي بيقول «البداية بتروح للشات» بيقع لوحده بالليل. */
+function nvInitOnOpen(at){
+  var now=(Number(at)>0?Number(at):Date.now());
   var d=nvInitDecide(now);
   if(!d.fire){return false;}
   var text=nvInitText(d.reason);
