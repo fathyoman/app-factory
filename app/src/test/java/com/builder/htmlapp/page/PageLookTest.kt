@@ -57,7 +57,13 @@ class PageLookTest {
     }
 
     /**
-     * The diagnostics button: big, and the first thing in settings rather than the last.
+     * The diagnostics button: big, and near the top of settings rather than buried at the bottom.
+     *
+     * The shape pass of 22 December put a small grey section title above every settings card, which
+     * Fa asked for, so "before the first section heading" stopped being the same thing as "at the
+     * top": the first heading now sits above the first card. The meaning is kept by asking for the
+     * button inside that first card, directly under the offline switch and before the second
+     * section - still big, still full width, still not buried.
      */
     @Test
     fun theDiagnosticsButtonIsBigAndAtTheTop() {
@@ -68,9 +74,10 @@ class PageLookTest {
         assertTrue("it must be a big button: " + tag.take(200), tag.contains("font-size:18px"))
         assertTrue("it must be a big button: " + tag.take(200), tag.contains("padding:20px"))
         assertTrue("it must be full width: " + tag.take(200), tag.contains("width:100%"))
-        val firstSection = page.indexOf("<div class=\"sech\"")
-        assertTrue("the button must come before the first settings section", at < firstSection)
+        val firstCard = page.indexOf("<div class=\"card nvQuick\">")
+        val secondSection = page.indexOf("<div class=\"sech\"", page.indexOf("<div class=\"sech\"") + 1)
+        assertTrue("the button must be inside the first settings card", at in (firstCard + 1) until secondSection)
         assertTrue("the offline switch it sits under must still be above it",
-            page.indexOf("id=\"offSetBtn\"") in 0 until at)
+            page.indexOf("id=\"offSetBtn\"") in (firstCard + 1) until at)
     }
 }
