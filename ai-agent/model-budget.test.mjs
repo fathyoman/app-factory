@@ -46,7 +46,12 @@ check(PAGE.indexOf('if(!nvBudgetCanTry(mi)){break;}') > 0, 'the loop stops on th
 const rot1 = PAGE.slice(PAGE.indexOf('if(fe&&fe.name===\'AbortError\''), PAGE.indexOf('if(fe&&fe.name===\'AbortError\'') + 600);
 check(rot1.indexOf('nvLog(\'rot\'') > 0, 'a timeout rotation is logged for diagnostics');
 check(rot1.indexOf('addStep(') < 0, 'and no longer written into the chat');
-const rot2 = PAGE.slice(PAGE.indexOf("if(/^(404|429|500|502|503|504)$/.test(String(r.status))"), PAGE.indexOf("if(/^(404|429|500|502|503|504)$/.test(String(r.status))") + 700);
+/* التدوير نفسه بيفضل ساكت في الشات، لكن كتلة إعادة المحاولة بعد 429 بتقول إنها بتحاول تاني — دي
+   مش كلام التدوير، فالمقطع بيقف عند أولها. */
+const rot2From = "if(/^(404|429|500|502|503|504)$/.test(String(r.status))";
+const rot2a = PAGE.indexOf(rot2From);
+const rot2Stop = [PAGE.indexOf('if(r&&r.status===429', rot2a), PAGE.indexOf("if(!r){return", rot2a), rot2a + 700].filter(function (x) { return x > rot2a; });
+const rot2 = PAGE.slice(rot2a, Math.min.apply(null, rot2Stop));
 check(rot2.indexOf('nvLog(\'rot\'') > 0, 'a status rotation is logged for diagnostics');
 check(rot2.indexOf('addStep(') < 0, 'and no longer written into the chat');
 

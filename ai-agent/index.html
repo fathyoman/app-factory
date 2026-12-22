@@ -6376,6 +6376,11 @@ async function readSSE2(r){
   /* The ordinary chat used to speak only after the whole reply had arrived, so the first sound came
      after the last token. It feeds the speech queue as the text arrives now, like Live does. */
   if(window.__nvSpeakStream){sqBegin();}
+  /* سقف على القراءة كلها: لو السيرفر سيّل ببطء، بنقفل القراءة بنفسنا بدل ما نسيبه صامت. */
+  window.__nvHardCut=0;
+  /* الرقم من السقف المعلن، ولو الدالة اتقرت لوحدها (زي التستات) بترجع لـ٧٥ ثانية. */
+  var __capMs=Number(window.NV_STREAM_CAP_MS)||75000;
+  var __hardT=setTimeout(function(){window.__nvHardCut=1;try{rd.cancel();}catch(e){}},__capMs);
   try{for(;;){var x=await rd.read();if(x.done){endedClean=true;break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
     while((idx=buf.indexOf('\n'))>=0){var line=buf.slice(0,idx).trim();buf=buf.slice(idx+1);if(line.indexOf('data:')!==0){continue;}var js=line.slice(5).trim();if(!js||js==='[DONE]'){continue;}var ev;try{ev=JSON.parse(js);}catch(e){continue;}
       var cand=ev.candidates&&ev.candidates[0];if(cand&&cand.finishReason){fr=cand.finishReason;}
@@ -6388,7 +6393,8 @@ async function readSSE2(r){
            في نصه، ومافيش finishReason، فتطلع رسالة «الاتصال قفل» على كل رد. العرض مايوقفش القراءة. */
         if(window.__nvSpeakStream){try{sqFeed(p.text);}catch(_e){}}
         if(window.__nvStream){try{window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}catch(_e){}}}}}}
-  }catch(e){if(!got){throw e;}window.__nvReadErr=(e&&e.name)||'read';}
+  }catch(e){clearTimeout(__hardT);if(!got){throw e;}window.__nvReadErr=(e&&e.name)||'read';}
+  clearTimeout(__hardT);
   if(buf&&buf.trim().length){try{var ln2=buf.trim();buf='';if(ln2.indexOf('data:')===0){var js2=ln2.slice(5).trim();if(js2&&js2!=='[DONE]'){var ev2=JSON.parse(js2);var c2=ev2.candidates&&ev2.candidates[0];if(c2&&c2.finishReason){fr=c2.finishReason;}var ps2=(c2&&c2.content&&c2.content.parts)||[];for(var pi2=0;pi2<ps2.length;pi2++){var p2=ps2[pi2];if(p2.functionCall){got=true;parts.push(p2);}else if(p2.text){got=true;if(!tmChunk){tmChunk=Date.now();}var last2=parts[parts.length-1];if(last2&&last2.text!==undefined&&!last2.functionCall){last2.text+=p2.text;}else{parts.push({text:p2.text});}if(window.__nvSpeakStream){sqFeed(p2.text);}if(window.__nvStream){window.__nvStream(parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'));}}}}}}catch(e){}}
   if(!got){throw new Error('empty stream');}
   nvTruncNote(fr);
@@ -6398,7 +6404,8 @@ async function readSSE2(r){
       window.__nvTrunc='NO_FINISH';
       window.__nvLastCut={text:parts.filter(function(q){return q.text;}).map(function(q){return q.text;}).join('\n'),at:Date.now()};
       try{nvOtaBad('cut');}catch(_e){}
-      addStep('الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');
+      addStep(window.__nvHardCut?'\u26a0\ufe0f السيرفر بطّأ أكتر من '+Math.round(__capMs/1000)+' ثانية، فوقفت الرد. اللي وصل لحد هنا فوق — اضغط «كمّل» وأنا أكمل من عنده.':'الرد وقف في النص (الاتصال قفل قبل ما السيرفر يخلّص). قول "كمّل" وأنا أكمل.');
+      window.__nvHardCut=0;
     }catch(e){}
   }
   return {parts:parts,incomplete:st2.incomplete,reason:st2.reason};
@@ -6417,6 +6424,9 @@ function gbadClear(m){if(GBAD[m]){delete GBAD[m];try{localStorage.setItem('aiGba
    مستنيين موديل. قبل كده كان فيه قطع عند 8 ثواني جوه الدور: الطلب كان بيفشل وفيه موديلات ما اتجربتش،
    ورسالة «جوجل زحمة» كانت تظهر لطلب كان هينجح. القطع بقى عند حدود الميزانية بس. */
 var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوات */
+/* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
+   دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
+var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
 var NV_MODEL_WAIT_MS=20000;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
 var __nvB={t0:0,wait:0};
 function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
@@ -6424,6 +6434,8 @@ function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
+/* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
+function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
@@ -6446,7 +6458,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   (function(){var pm=String(pinModel||'');if(!pm){return;}var ix=GMODELS.indexOf(pm);if(ix>=0){gmIdx=ix;}})();
   (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<NV_BAD_TTL_MS;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
-  var reply='';
+  var reply='',tries429=0;
   try{
   nvBudgetInit();
   for(var round=0;round<5;round++){
@@ -6481,7 +6493,15 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
       if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();nvBudgetSpend(Date.now()-__a0);window.__nvRot=(window.__nvRot||0)+1;try{nvLog('rot',__old+' '+r.status+' -> '+GMODELS[gmIdx]);}catch(e){}if(mi<GMODELS.length-1){continue;}}
       break;
     }
+    /* 429 على آخر موديل: انتظار متزايد ومحاولة تانية قبل ما نقول إن الحد خلص. */
+    if(r&&r.status===429&&nv429Wait(tries429)){
+      var w429=nv429Wait(tries429);tries429=(Number(tries429)||0)+1;
+      addStep('\u26a0\ufe0f المزوّد رفض الطلب (429). بحاول تاني بعد '+Math.round(w429/1000)+' ثانية.');
+      await new Promise(function(res){setTimeout(res,w429);});
+      continue;
+    }
     if(!r){return {ok:false,err:'خلص وقت المحاولة ('+Math.round(NV_MODEL_WAIT_MS/1000)+' ث على الموديلات) وفيه موديلات ما اتجربتش. جرب تاني بعد شوية.'};}
+    if(r.status===429){return {ok:false,err:'limit429 حد الاستخدام على المفتاح ده خلص. استنى شوية، أو غيّر المفتاح من \u2699\ufe0f، أو جرّب موديل تاني.'};}
     if(!r.ok){return {ok:false,err:'Gemini '+gerr(r.status,tx)};}
     var parts;
     if(sres){parts=sres.parts;}else{var j=await r.json();parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];}
@@ -6683,7 +6703,7 @@ function nvArzLoadThenSpeak(text,az){
     if(fresh||Date.now()-w.t0>45000){
       window.__nvArzWait=null;
       var why=nvArzWhy(s);
-      addStep('الصوت المصري (tiny-voca) ما اشتغلش: '+why+' — بيتكلم بصوت الموبايل دلوقتي.');
+      addStep('\u26a0\ufe0f الصوت المصري (tiny-voca) ما اشتغلش: '+why+' — بيتكلم بصوت الموبايل دلوقتي.');
       try{window.__eng='صوت الموبايل العادي (آلي)';if(window.Android&&Android.speak){engHold();nvVoiceStart();Android.speak(text);}}catch(e){}
       return;
     }
@@ -7700,6 +7720,7 @@ function humanErr(s){
   s=String(s||'');
   if(s.indexOf('جوجل زحمة')===0){return s;}
   if(/402|FREE_LIMIT|free limit/i.test(s)){return 'المزود المجاني بدون مفتاح وصل للحد المسموح دلوقتي. الأحسن تحط مفتاح Gemini المجاني من ⚙️ (بياخد دقيقة) وبعدها نوفا هتشتغل بسرعة وثبات.';}
+  if(/limit429/.test(s)){return 'حد الاستخدام على مفتاح Gemini خلص (429). استنى شوية، أو غيّر المفتاح من ⚙️، أو جرّب موديل تاني.';}
   if(/429|quota|rate/i.test(s)){return 'المزود زحمة أو وصلت لحد الاستخدام. استنى شوية وجرب تاني، أو غيّر المزود من ⚙️.';}
   if(/401|403|API key|invalid|permission/i.test(s)){return 'المفتاح مش مقبول. تأكد إنك لصقت المفتاح الصح في ⚙️ وضغطت حفظ.';}
   if(/failed to fetch|network|offline|انتهت/i.test(s)){return 'مفيش اتصال بالنت دلوقتي. تأكد من الإنترنت وجرب تاني.';}
@@ -8781,6 +8802,10 @@ async function send(source){
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
+/* تخزين دائم للصفحة نفسها: صفحة التحديث الصغير بتتحفظ في IndexedDB، ومن غير persist المتصفح
+   ممكن يمسحها. ده بيحمي الصفحة، مش ملفات الصوت الأصلية (دي في مجلد التطبيق ومش داخلة في حساب
+   مساحة الويب أصلًا). */
+try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(had){if(!had){return navigator.storage.persist();}}).catch(function(){});}}catch(e){}
 /* ===== init (with v2 migration) ===== */
 (async function(){
   try{
@@ -9890,15 +9915,19 @@ function vlRender(force){
   while(p.firstChild){p.removeChild(p.firstChild);}
   L.forEach(function(x){
     var st=vlState(x.id).slice(),sel=(x.id===cur),spk=(x.id===now&&now!==cur);if(!sel&&st[0]==='جاهز'){st[0]='متاح';}
-    var r=vsEl('div',null,'display:flex;align-items:center;gap:8px;padding:8px 6px;margin:4px 0;border-radius:10px;border:1px solid '+(sel?'#34d399':(spk?'#f59e0b':'#1e293b'))+';background:'+(sel?'#06281f':'#0f172a'));
+    var r=vsEl('div',null,'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 6px;margin:4px 0;border-radius:10px;border:1px solid '+(sel?'#34d399':(spk?'#f59e0b':'#1e293b'))+';background:'+(sel?'#06281f':'#0f172a'));
     r.appendChild(vsEl('span',null,'flex:none;width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:2px solid '+(sel?'#34d399':'#64748b')+';background:'+(sel?'radial-gradient(#34d399 45%,transparent 50%)':'transparent')));
     var info=vsEl('div',null,'flex:1;min-width:0');
     info.appendChild(vsEl('div',x.name+(sel?' (المختار)':''),'font-size:14px;font-weight:600'));
     info.appendChild(vsEl('div',(spk?'بيتكلم دلوقتي كاحتياطي. ':'')+x.desc,'font-size:11px;color:#94a3b8'));
     r.appendChild(info);
-    r.appendChild(vsEl('span',st[0],'font-size:11px;padding:2px 8px;border-radius:99px;background:'+VS_CH[st[1]][0]+';color:'+VS_CH[st[1]][1]));
-    var bp=vsEl('button','جرّب','background:#334155;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bp.onclick=function(){vlPreview(x.id);};r.appendChild(bp);
-    if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)||(x.id==='ar'&&!arzSt().shim)?'مش متاح':((x.id==='ar'&&!arzSt().have)?'نزّل':'استخدم'),'background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};r.appendChild(bu);}
+    /* الأزرار والباج في سطر لوحدهم: مع الاسم والوصف في سطر واحد كان الوصف بيتزنق في عمود
+       ضيق ويتقطع كلمة كلمة على شاشة ٤١٢. */
+    var acts=vsEl('div',null,'flex:1 0 100%;display:flex;align-items:center;gap:8px;margin-top:6px');
+    r.appendChild(acts);
+    acts.appendChild(vsEl('span',st[0],'font-size:11px;padding:2px 8px;border-radius:99px;background:'+VS_CH[st[1]][0]+';color:'+VS_CH[st[1]][1]));
+    var bp=vsEl('button','جرّب','background:#334155;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bp.onclick=function(){vlPreview(x.id);};acts.appendChild(bp);
+    if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)||(x.id==='ar'&&!arzSt().shim)?'مش متاح':((x.id==='ar'&&!arzSt().have)?'نزّل':'استخدم'),'background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};acts.appendChild(bu);}
     p.appendChild(r);
     /* السبب سطر لوحده بعرض الشاشة: جوّه الصف بيتزنق في عمود ضيق ويتقطع كلمة كلمة. */
     if(x.id==='ar'){
