@@ -201,7 +201,7 @@ test('سطر الشات: سجل فاضي بيقول فاضي مش بيسكت', (
   const w = real();
   const r = w.ctx.nvCodeCmd('افحص السجل');
   assert.equal(r.action, 'log');
-  assert.match(r.reply, /مفيش فيه أخطاء/);
+  assert.match(r.reply, /مفيش أخطاء مسجّلة/);
 });
 
 test('سطر الشات: «فين دالة X» بيرجّع السطر ونص الدالة', () => {
@@ -218,4 +218,181 @@ test('سطر الشات: كلام عادي مابيتخطّفش من الراو�
   const w = real();
   assert.equal(w.ctx.nvCodeCmd('اعمل لي قهوة'), null);
   assert.equal(w.ctx.nvCodeCmd('نزّل المتوسط'), null);
+});
+
+
+/* ===== الاسم المتكرّر: معزول ولا متعارض (٢٢ ديسمبر) =====
+ * البلوك اللي بيبدأ بتعليق ثم (function(){…})() كان بيتقرا «عام»، فـbuild بتاعة nvThemeJs طلعت
+ * تعريف عام رابع. الحقيقة إنهم معزولين. القاعدة: تعريفات في بلوكات ملفوفة مابيتعارضوش، والتعارض
+ * العام لازم يتأكد من window. */
+
+function pageOf(blocks) {
+  return ['<html><body>', ...blocks, '</body></html>'].join('\n');
+}
+
+test('بلوك بيبدأ بتعليق ثم IIFE بيتقرا ملفوف (مش عام)', () => {
+  const w = world(pageOf([
+    '<script>',
+    '/* تعليق في أول البلوك */',
+    '(function(){',
+    '  function build(){ return 1; }',
+    '  window.a=build;',
+    '})();',
+    '</script>'
+  ]));
+  const hits = w.ctx.NovaCode.find('build');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].iife, true, 'البلوك الملفوف اتقرا عام');
+});
+
+test('تعريفين بنفس الاسم في بلوكين ملفوفين: مفيش تعارض', () => {
+  const w = world(pageOf([
+    '<script>',
+    '(function(){',
+    '  function build(){ return 1; }',
+    '  window.a=build;',
+    '})();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function build(id){ return 2; }',
+    '})();',
+    '</script>'
+  ]));
+  const b = w.ctx.NovaCode.bindings('build');
+  assert.equal(b.count, 2);
+  assert.equal(b.collision, false, 'اتقال تعارض وهما معزولين');
+  assert.equal(b.onWindow, false);
+});
+
+test('تعريفين في بلوكين عامّين + نسخة على window: تعارض مؤكد واللي شغال الأخير', () => {
+  const w = world(pageOf([
+    '<script>',
+    'function build(){ return 1; }',
+    '</script>',
+    '<script>',
+    'function build(){ return 2; }',
+    '</script>'
+  ]));
+  w.ctx.build = function build(){ return 2; };
+  const b = w.ctx.NovaCode.bindings('build');
+  assert.equal(b.count, 2);
+  assert.equal(b.onWindow, true);
+  assert.equal(b.collision, true, 'تعارض حقيقي ومحصلش تأكيد');
+  assert.equal(b.winner, b.defs[1].line);
+  assert.equal(w.ctx.NovaCode.live('build').line, b.defs[1].line, 'live مالقاش النسخة الشغالة');
+});
+
+test('تعريف جوّه دالة تانية: بيتشاف في القراءة، ومابيتقالش إنه تعارض من غير دليل', () => {
+  const w = world(pageOf([
+    '<script>',
+    'function outer(){',
+    '  function paint(){ return 1; }',
+    '  return paint();',
+    '}',
+    'function paint(){ return 2; }',
+    '</script>'
+  ]));
+  const b = w.ctx.NovaCode.bindings('paint');
+  assert.equal(b.count, 2, 'القراءة ماشافتش التعريفين');
+  assert.equal(b.onWindow, false);
+  assert.equal(b.collision, false, 'اتقال تعارض ومفيش نسخة عامة تثبته');
+  const rep = w.ctx.NovaCode.reportLog();
+  assert.match(rep, /مش محتاجين مراجعة/);
+  assert.doesNotMatch(rep, /ده تعارض حقيقي/);
+  assert.doesNotMatch(rep, /\(عام\)/, 'الرد لسه بيقول «عام» على تعريف في بلوك مفتوح');
+});
+
+test('الصفحة الحقيقية: build أربع تعريفات ومفيش تعارض بينهم', () => {
+  const w = real();
+  const b = w.ctx.NovaCode.bindings('build');
+  assert.equal(b.count, 4, 'عدد تعريفات build اتغيّر: ' + b.count);
+  assert.equal(b.collision, false, 'الصفحة الحقيقية اتقال فيها تعارض على build');
+  assert.equal(w.ctx.NovaCode.live('build').type, 'undefined', 'build مش المفروض تكون على window');
+});
+
+test('تقرير السجل بيقول «مفيش تعارض مؤكد» بدل ما يدّعي إلغاء', () => {
+  const w = world(pageOf([
+    '<script>',
+    '(function(){',
+    '  function build(){ return 1; }',
+    '})();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function build(id){ return 2; }',
+    '})();',
+    '</script>'
+  ]));
+  const rep = w.ctx.NovaCode.reportLog();
+  assert.equal(rep.split('\n').length, 2, 'الرد النضيف لازم يكون سطرين: ' + rep);
+  assert.doesNotMatch(rep, /build/, 'الجرد مالوش لازمة في رد «فيه مشكلة؟»');
+  assert.match(rep, /مش محتاجين مراجعة/);
+  /* ممنوع التناقض: «عام» على تعريف + «مفيش نسخة على window» في نفس السطر. */
+  assert.doesNotMatch(rep, /بلوك مفتوح\)[^\n]*مفيش نسخة على window/);
+});
+
+test('سطر الشات بيوصف الاسم المتكرّر بحالته مش بإلغاء', () => {
+  const w = world(pageOf([
+    '<script>',
+    '/* تعليق */',
+    '(function(){',
+    '  function paint(){ return 1; }',
+    '})();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function paint(x){ return x; }',
+    '})();',
+    '</script>'
+  ]));
+  const r = w.ctx.nvCodeCmd('فين دالة paint');
+  assert.equal(r.action, 'find');
+  assert.match(r.reply, /متعرّف 2 مرات/);
+  assert.match(r.reply, /مفيش تعارض/);
+  assert.doesNotMatch(r.reply, /بيشتغل سطر/);
+});
+
+test('تعارض في نفس النطاق: بيتقال في سطر المتكرّرين، والرد يفضل سطرين', () => {
+  const w = world(pageOf([
+    '<script>',
+    'function build(){ return 1; }',
+    '</script>',
+    '<script>',
+    'function build(){ return 2; }',
+    '</script>'
+  ]));
+  w.ctx.build = function build(){ return 2; };
+  const rep = w.ctx.NovaCode.reportLog();
+  assert.equal(rep.split('\n').length, 2, 'الرد لازم يفضل سطرين: ' + rep);
+  assert.match(rep, /متعارض في نفس النطاق/);
+  assert.match(rep, /اللي بيشتغل سطر/);
+  assert.match(rep, /أرقام السطور من الصفحة الشغالة/);
+});
+
+test('لما فيه عطل حقيقي (اسم بيتنادى من برّه بلوكه): التفصيل الأول', () => {
+  const w = world(pageOf([
+    '<script>',
+    'boom();',
+    '</script>',
+    '<script>',
+    '(function(){',
+    '  function boom(){ return 1; }',
+    '})();',
+    '</script>'
+  ]));
+  const rep = w.ctx.NovaCode.reportLog();
+  assert.match(rep, /اسم معرّف جوه بلوك ملفوف/);
+  assert.match(rep, /boom/);
+  assert.ok(rep.split('\n').length >= 2);
+  assert.match(rep, /أرقام السطور من الصفحة الشغالة/);
+});
+
+test('سؤال «الأسماء المتكررة» بيعرض الجرد كامل لوحده', () => {
+  const w = real();
+  const r = w.ctx.nvCodeCmd('الأسماء المتكررة');
+  assert.ok(r, 'السؤال ماتعرفش');
+  assert.equal(r.action, 'dups');
+  assert.match(r.reply, /أسماء متكرّرة في الصفحة/);
+  assert.match(r.reply, /build/);
 });
