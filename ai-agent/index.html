@@ -659,9 +659,24 @@ function nvModelsCtx(){
   try{var c=localStorage.getItem('customModel');if(c){cat.custom.push(c);}}catch(e){}
   return {catalog:cat};
 }
+/* اختيار المستخدم للوضع في مفتاح لوحده (aiModelModeUser)، والملف بيغيّر الافتراضي بس.
+   الترحيل بيحصل مرة واحدة قبل أي قراءة للملف (تحت خالص، قبل nvModelsBoot): قبل ميزة الملف
+   مكنش فيه كاتب لـaiModelMode غير nvSetMode، يعني أي قيمة موجودة = اختيار المستخدم بنفسه.
+   لو الترحيل اتعمل جوه التطبيق، أول ملف كان هيسجّل قيمته هو كأنها اختيار المستخدم. */
+function nvModelsUserMode(){
+  try{return String(localStorage.getItem('aiModelModeUser')||'');}catch(e){return '';}
+}
+function nvModelsMigrateUserMode(){
+  try{
+    if(localStorage.getItem('aiModelModeUser')===null){
+      var cur=localStorage.getItem('aiModelMode');
+      if(cur){localStorage.setItem('aiModelModeUser',cur);}
+    }
+  }catch(e){}
+}
 function nvModelsApplyText(txt){
   if(!window.NovaModels){return null;}
-  var state={pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto')};
+  var state={pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto'),userMode:nvModelsUserMode()};
   var r=null;
   try{r=NovaModels.apply(txt,nvModelsCtx(),state);}catch(e){return null;}
   if(!r||!r.applied){return r||null;}
@@ -687,25 +702,41 @@ function nvModelsApplyText(txt){
 var NV_MODELS_URL='https://raw.githubusercontent.com/fathyoman/app-factory/main/ai-agent/models.json';
 var NV_MODELS_CACHE='nvModelsCache';
 function nvModelsBoot(){
-  /* ١) المثبت جوه التطبيق: الأساس دايمًا، ومابيستناش نت. */
-  var base=null;
-  try{
-    var x=new XMLHttpRequest();x.open('GET','models.json',false);x.send(null);
-    if(x.responseText){base=nvModelsApplyText(x.responseText);}
-  }catch(e){}
-  if(!base){
-    try{fetch('models.json',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(tx){if(tx){nvModelsApplyText(tx);}}).catch(function(){});}catch(e){}
+  /* ١) المثبت جوه التطبيق: الأساس دايمًا، ومابيستناش نت.
+     القراءة غير متزامنة: قراءة متزامنة (async=false) بتحبس الصفحة كلها على مسار الإقلاع،
+     والملف على فلاش بطيء أو WebView بارد بيتحوّل لتأخير المستخدم بيحسّه. الترتيب محفوظ:
+     المثبت الأول، وبعده الكاش، وبعده التنزيل — كله جوه go() فمفيش حاجة بتتخطى اللي قبلها. */
+  var started=false;
+  function go(tx){
+    if(started){return;}
+    started=true;
+    if(tx){try{nvModelsApplyText(tx);}catch(e){}}
+    /* ٢) نسخة نزلت قبل كده: لو بصمتها مطابقة، بتتطبق بدل المثبت (هي أحدث). */
+    try{
+      var c=JSON.parse(localStorage.getItem(NV_MODELS_CACHE)||'null');
+      if(c&&c.text&&window.NovaModels&&NovaModels.cacheIsSound(c.text,c.sha)){
+        nvModelsApplyText(c.text);
+      }
+    }catch(e){}
+    /* ٣) تحديث في الخلفية: محاولة واحدة، مهلة قصيرة، ومفيش أي رسالة لو فشلت. */
+    try{nvModelsRefresh();}catch(e){}
   }
-  /* ٢) نسخة نزلت قبل كده: لو بصمتها مطابقة، بتتطبق بدل المثبت (هي أحدث). */
+  function viaFetch(){
+    try{
+      fetch('models.json',{cache:'no-store'})
+        .then(function(r){return r.ok?r.text():'';})
+        .then(function(tx){go(tx);})
+        .catch(function(){go('');});
+    }catch(e){go('');}
+  }
   try{
-    var c=JSON.parse(localStorage.getItem(NV_MODELS_CACHE)||'null');
-    if(c&&c.text&&window.NovaModels&&NovaModels.cacheIsSound(c.text,c.sha)){
-      nvModelsApplyText(c.text);
-    }
-  }catch(e){}
-  /* ٣) تحديث في الخلفية: محاولة واحدة، مهلة قصيرة، ومفيش أي رسالة لو فشلت. */
-  try{nvModelsRefresh();}catch(e){}
-  return base;
+    var x=new XMLHttpRequest();
+    x.open('GET','models.json',true);
+    x.onload=function(){ if(x.responseText){go(x.responseText);}else{viaFetch();} };
+    x.onerror=function(){viaFetch();};
+    x.ontimeout=function(){viaFetch();};
+    x.send(null);
+  }catch(e){viaFetch();}
 }
 function nvModelsRefresh(){
   if(!window.NovaModels||!window.fetch){return;}
@@ -717,7 +748,7 @@ function nvModelsRefresh(){
     .then(function(tx){
       if(!tx){return;}
       var r=null;
-      try{r=NovaModels.acceptRemote(tx,nvModelsCtx(),{pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto')});}catch(e){r=null;}
+      try{r=NovaModels.acceptRemote(tx,nvModelsCtx(),{pin:String(localStorage.getItem('aiModelPin')||''),mode:String(localStorage.getItem('aiModelMode')||'auto'),userMode:nvModelsUserMode()});}catch(e){r=null;}
       if(!r||!r.applied){
         /* ملف نزّل بايظ أو مش متوقع: المثبت بيفضل شغال، والسبب في سجل التشخيص بس. */
         try{if(window.DG&&DG.add){DG.add('models','منزّل مرفوض: '+((r&&r.reason)||'خطأ'));}}catch(e){}
@@ -732,6 +763,8 @@ function nvModelsRefresh(){
     })
     .then(function(){clearTimeout(t);});
 }
+/* ترحيل لمرة واحدة: الوضع الموجود قبل ميزة الملف هو اختيار المستخدم، مش افتراضي ملف. */
+try{nvModelsMigrateUserMode();}catch(e){}
 try{nvModelsBoot();}catch(e){}
 function cleanKey(k){return String(k||'').replace(/[^\x21-\x7E]/g,'');}
 function vpk(){var p=localStorage.getItem('aiVoicePick');if(p!==null&&p!=='kt'){return p;}
@@ -776,7 +809,7 @@ async function testKey(){
   GMODELS=r.list;gmIdx=0;localStorage.setItem('aiGModels2',JSON.stringify(r.list));modelsChecked=true;
   out.textContent='المفتاح شغال. هستخدم: '+r.list.slice(0,3).join('، ')+(r.tts?' | صوت: '+r.tts:'')+' (عدد الموديلات: '+r.total+')';
 }
-function fetchT(url,opts,ms){var ac=new AbortController();var t=setTimeout(function(){ac.abort();},ms);opts=opts||{};opts.signal=ac.signal;return fetch(url,opts).finally(function(){clearTimeout(t);});}
+function fetchT(url,opts,ms,outer){var ac=new AbortController();var t=setTimeout(function(){ac.abort();},ms);opts=opts||{};opts.signal=ac.signal;if(outer){if(outer.aborted){clearTimeout(t);return Promise.reject(Object.assign(new Error('aborted'),{name:'AbortError'}));}try{outer.addEventListener('abort',function(){try{ac.abort();}catch(e){}});}catch(e){}}return fetch(url,opts).finally(function(){clearTimeout(t);});}
 var chat=document.getElementById('chat');
 document.getElementById('key').value=gkey();
 document.getElementById('skills').value=localStorage.getItem('aiSkills')||'';
@@ -3832,7 +3865,7 @@ async function nvAdhan(action,city){
 /* الإعدادات اللي بتتحفظ: تفضيلات بس. مفاتيح المزودين وتوكن GitHub مش جواها، لأن الملف بيروح
    التنزيلات مكشوف. القايمة دي بالاسم، مش كل الـlocalStorage، عشان أي مفتاح يتضاف بعد كده ما يتسربش. */
 var BACKUP_PREFS=['aiProvider','aiModelPin','aiVoice','aiVoicePick','aiDeviceVoice','aiVoiceSrc','aiGeminiVoice',
-  'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiTtsModel','aiAdhkar','aiPray','aiTasbeeh',
+  'aiBrainTier','aiWake','aiNatural','aiDry','aiModelMode','aiModelModeUser','aiTtsModel','aiAdhkar','aiPray','aiTasbeeh',
   'aiOutside','aiSkills','aiLibSkills','aiKtSlow','aiGModels2','nvAvOn','nvAvModel','nvAvLight',
   'nvOrbMini','novaCloudMemoryConsent'];
 function nvBackupLs(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return [];}}
@@ -6091,8 +6124,8 @@ async function readSSE2(r){
   }
   return {parts:parts,incomplete:st2.incomplete,reason:st2.reason};
 }
-async function chatGemini(sys,msgs,key,pinModel){
-  try{return await chatGeminiInner(sys,msgs,key,pinModel);}
+async function chatGemini(sys,msgs,key,pinModel,sig){
+  try{return await chatGeminiInner(sys,msgs,key,pinModel,sig);}
   finally{sqFinish();}
 }
 var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
@@ -6112,9 +6145,11 @@ function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
-async function chatGeminiInner(sys,msgs,key,pinModel){
+async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
+  /* «اتنين مع بعض»: اللي خسر بيتلغى. الإلغاء بيوصل هنا عشان الطلب اللي في السكة يتقفل فعلًا. */
+  if(sig&&sig.aborted){return {ok:false,err:'__nvAbort'};}
   key=cleanKey(key);
   if(!modelsChecked){
     modelsChecked=true;
@@ -6143,6 +6178,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel){
       if(!nvBudgetCanTry(mi)){break;}
       try{
         var ac9=new AbortController();var __a0=Date.now();
+        if(sig){if(sig.aborted){return {ok:false,err:'__nvAbort'};}try{sig.addEventListener('abort',function(){try{ac9.abort();}catch(e){}});}catch(e){}}
         var __cap=liveOn?6000:(window.__nvQuick?4000:(mi<2?4500:9000));
         window.__nvTmo=setTimeout(function(){ac9.abort();},Math.max(1200,Math.min(__cap,nvBudgetLeftModel())));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
@@ -6196,9 +6232,10 @@ async function chatGeminiInner(sys,msgs,key,pinModel){
   return {ok:true,reply:doneLine(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
-async function chatOAI(p,sys,msgs,key,pinModel){
+async function chatOAI(p,sys,msgs,key,pinModel,sig){
   /* نفس البوابة على كل مزود احتياطي: الترتيب بيتغير، والفحص ما بيتغيرش. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
+  if(sig&&sig.aborted){return {ok:false,err:'__nvAbort'};}
   var P=provCfg(p);
   var convo=[{role:'system',content:sys}];
   msgs.forEach(function(m){convo.push({role:m.role==='model'?'assistant':'user',content:m.text});});
@@ -6211,7 +6248,7 @@ async function chatOAI(p,sys,msgs,key,pinModel){
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
     if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathyoman/app-factory';headers['X-Title']='Mosaadi';}
-    var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},20000);
+    var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},20000,sig);
     if(!r.ok){var tx=await r.text();var why=oaiReason(tx);
       if(body.tools&&!noToolsNow&&/^(400|413|422|429)$/.test(String(r.status))){noToolsNow=true;addStep('\u26a0\ufe0f '+P.name+' '+r.status+': '+why+' | بجرب من غير أدوات');continue;}
       return {ok:false,err:P.name+' '+r.status+': '+why};}
@@ -7820,7 +7857,7 @@ async function send(source){
     window.__nvGroupTurn=!!(window.NovaModes&&nvModeNow==='group'&&nvPlan.length>1&&!liveOn);
     /* Group بيسمع في الآخر مرة واحدة: اتنين بيتكلموا في نفس الوقت مش رد. */
     if(window.__nvGroupTurn){window.__nvSpeakStream=false;window.__nvStream=null;}
-    async function nvAskProvider(pv){
+    async function nvAskProvider(pv,ctl){
       currentProv=pv;
       var P=provCfg(pv);
       var msgs=baseMsgs.slice(-P.convMsgs).map(function(m){return {role:m.role,text:m.text};});
@@ -7829,15 +7866,16 @@ async function send(source){
       /* الموديل المثبّت لمزوّده هو اللي بيتنده، مش موديل المزوّد الافتراضي. */
       var _pinM=(nvPinProv===pv)?nvPinModel:'';
       var res;
-      if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM);}
-      else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM);}
+      var _sig=(ctl&&ctl.signal)||null;
+      if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM,_sig);}
+      else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM,_sig);}
       /* الصوت بدأ قبل ما المزود يقع. ده مش نجاح: الرد فاضي والفشل حقيقي، فبنسجّله ونقول للمستخدم
          إن الرد وقف — بدل ما نحوّله لنجاح ويطلع «خلصت الخطوات» على رد ما وصلش. */
       if(!res.ok&&spokeThisReply){res={ok:true,reply:'',failed:true,reason:res.err||'provider'};window.__nvLastFailed=res.reason;}
       if(!res.ok&&/\s5\d\d/.test(res.err||'')){
         await new Promise(function(r){setTimeout(r,1200);});
-        if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM);}
-        else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM);}
+        if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM,_sig);}
+        else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM,_sig);}
       }
       /* الاسم اللي رد بيتسجّل مع الرد: جوجل ممكن تدور بين موديلاتها جوّا، فالمهم اللي رد فعلاً. */
       res.provider=pv;res.name=P.name;res.model=(pv==='gemini')?(GMODELS[gmIdx]||''):(String(_pinM||'')||P.model||'');
@@ -7848,10 +7886,10 @@ async function send(source){
     if(window.__nvGroupTurn&&reply===null){
       /* مسابقة: أول رد صالح بيفوز، والتاني بيتساب. الزمن وعدد النداءات بيتسجلوا
          في سجل التشخيص كده: الرقم يبقى مقاس مش محسوس. */
-      var nvRace=await window.NovaModes.race(nvPlan,function(pp){
-        return nvAskProvider(pp).then(function(r){return {ok:!!r.ok,text:String(r.reply||''),provider:r.provider,name:r.name,model:r.model};});
+      var nvRace=await window.NovaModes.race(nvPlan,function(pp,ctl){
+        return nvAskProvider(pp,ctl).then(function(r){return {ok:!!r.ok,text:String(r.reply||''),provider:r.provider,name:r.name,model:r.model};});
       });
-      try{nvLog('group','race '+nvRace.ms+'ms calls='+nvRace.calls+' winner='+((nvRace.winner&&nvRace.winner.item)||'none')+' / '+nvRace.answers.map(function(a){return a.item+':'+(a.res&&a.res.ok?String(a.res.text||'').length:'x');}).join(' '));}catch(e){}
+      try{nvLog('group','race '+nvRace.ms+'ms calls='+nvRace.calls+' winner='+((nvRace.winner&&nvRace.winner.item)||'none')+' aborted='+nvRace.aborted+' live='+nvRace.live+' / '+nvRace.answers.map(function(a){return a.item+':'+(a.res&&a.res.ok?String(a.res.text||'').length:'x');}).join(' '));}catch(e){}
       if(nvRace.winner){reply=nvRace.winner.res.text;currentProv=nvRace.winner.item;srcModel=nvRace.winner.res.model||'';lastErr='';}
       else{lastErr=nvRace.answers.map(function(a){return (a.res&&a.res.err)||'فشل';}).join(' | ')||'فشل';}
     } else {
@@ -9367,7 +9405,7 @@ function tailNote(played,total){
 window.TAILR=TAILR;window.tailNote=tailNote;
 window.nvTrace=function(n){try{return window.NovaTrace?NovaTrace.dump(n||5):'';}catch(e){return '';}};
 window.nvMode=function(){try{return localStorage.getItem('aiModelMode')||'auto';}catch(e){return 'auto';}};
-window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);try{if(window.NovaPin){NovaPin.paint();}}catch(_){}return v;}catch(e){return 'auto';}};
+window.nvSetMode=function(m){try{var v=(window.NovaModes?NovaModes.norm(m):m);localStorage.setItem('aiModelMode',v);try{localStorage.setItem('aiModelModeUser',v);}catch(_){}try{if(window.NovaPin){NovaPin.paint();}}catch(_){}return v;}catch(e){return 'auto';}};
 /* الحالة الصادقة: كل حاجة من مصدرها على الجهاز، والناقص بيتقال قبل ما يتجرب مش بعده. */
 window.nvStateFacts=function(){
   var f={providerName:'',online:!!(navigator&&navigator.onLine),speaker:false,mic:false,localModel:false,memory:(window.HIST&&HIST.length)||0};
@@ -10219,6 +10257,8 @@ window.vvTest=vvTest;
       if(p&&PROV.indexOf(p)<0){localStorage.setItem('aiProvider','gemini');fixed.push('provider '+p+' -> gemini');}
       var m=localStorage.getItem('aiModelMode');
       if(m&&MODES.indexOf(m)<0){localStorage.removeItem('aiModelMode');fixed.push('mode '+m+' -> default');}
+      var mu=localStorage.getItem('aiModelModeUser');
+      if(mu!==null&&MODES.indexOf(mu)<0){localStorage.removeItem('aiModelModeUser');fixed.push('user mode '+mu+' -> none');}
       var pn=localStorage.getItem('aiModelPin');
       if(pn&&PIN.indexOf(String(pn).split(':')[0])<0){localStorage.removeItem('aiModelPin');fixed.push('pin '+pn+' -> none');}
       var t=localStorage.getItem('aiBrainTier');

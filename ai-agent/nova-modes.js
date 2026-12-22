@@ -73,24 +73,50 @@
     var min = (opts && typeof opts.minAnswer === 'number') ? opts.minAnswer : MIN_ANSWER;
     var t0 = Date.now();
     var usable = function (r) { return !!(r && r.ok && typeof r.text === 'string' && r.text.trim().length >= min); };
+    /* لكل مزوّد وحدة إلغاء خاصة بيه. أول ما حد يرد، الباقي بيتلغى فعلًا (مش بس بيتساب):
+       الطلب اللي فضل شغال كان بيكمّل على النت وعلى حساب المستخدم بعد ما الرد وصل، وده كان
+       بيخلّي «اتنين مع بعض» أغلى من اللازم وممكن يوصّل رد تاني لشاشة محدش مستنيه. */
+    var ctls = [];
     return new Promise(function (resolve) {
       var settled = false, pending = list.length, answers = [];
-      var finish = function (winner) {
+      var done = Object.create(null);
+      var abortOthers = function (winnerItem) {
+        var aborted = 0;
+        ctls.forEach(function (c) {
+          if (!c || c.item === winnerItem) { return; }
+          try { if (!c.ctl.signal.aborted) { c.ctl.abort(); aborted++; } } catch (e) {}
+        });
+        return aborted;
+      };
+      var finish = function (winner, aborted) {
         if (settled) { return; }
         settled = true;
-        resolve({ winner: winner, answers: answers, ms: Date.now() - t0, calls: list.length });
+        /* «شغال» يعني طلب لسه ماردّش ومش ملغي — مش معناه «اللي مش فايز». */
+        var live = ctls.filter(function (c) { return c && !done[c.item] && !c.ctl.signal.aborted; }).length;
+        resolve({ winner: winner, answers: answers, ms: Date.now() - t0, calls: list.length, aborted: aborted || 0, live: live });
       };
-      if (!pending) { finish(null); return; }
+      if (!pending) { finish(null, 0); return; }
       list.forEach(function (item) {
+        var ctl = null;
+        try { ctl = new AbortController(); } catch (e) { ctl = null; }
+        var entry = ctl ? { item: item, ctl: ctl } : { item: item, ctl: { signal: { aborted: false }, abort: function () {} } };
+        ctls.push(entry);
         var p;
-        try { p = Promise.resolve(ask(item)); } catch (e) { p = Promise.reject(e); }
+        try { p = Promise.resolve(ask(item, entry.ctl)); } catch (e) { p = Promise.reject(e); }
         p.then(function (r) {
+          done[item] = 1;
           answers.push({ item: item, res: r });
-          if (usable(r)) { finish({ item: item, res: r }); return; }
-          if (--pending === 0) { finish(null); }
+          if (settled) { return; }
+          if (usable(r)) { finish({ item: item, res: r }, abortOthers(item)); return; }
+          if (--pending === 0) { finish(null, 0); }
         }, function (e) {
-          answers.push({ item: item, res: { ok: false, text: '', err: String((e && e.message) || e) } });
-          if (--pending === 0) { finish(null); }
+          done[item] = 1;
+          var why = String((e && e.message) || e);
+          /* الملغي مش فشل: الخاسر بيتلغى لأنه خسر، ومش بيتحسب في رسالة الفشل. */
+          if (e && (e.name === 'AbortError' || why === '__nvAbort')) { return; }
+          answers.push({ item: item, res: { ok: false, text: '', err: why } });
+          if (settled) { return; }
+          if (--pending === 0) { finish(null, 0); }
         });
       });
     });

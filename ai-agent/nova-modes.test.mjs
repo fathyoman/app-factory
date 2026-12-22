@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(HERE, 'nova-modes.js'), 'utf8');
-const ctx = vm.createContext({});
+/* AbortController من عند node: الصفحة بتستخدم اللي في المتصفح، والاختبار بيقيس نفس السلوك. */
+const ctx = vm.createContext({ AbortController });
 vm.runInContext(src + '\n;globalThis.__m=NovaModes;', ctx);
 const M = ctx.__m;
 const ORDER = ['gemini', 'groq', 'openrouter', 'pollinations'];
@@ -173,4 +174,49 @@ test('the choice is offered in settings, not only stored', () => {
   assert.ok(/\['group',/.test(page), 'group is not offered');
   assert.ok(/nvSetMode\(m\[0\]\)/.test(page), 'the row does not save the choice');
   assert.ok(/document\.getElementById\('nvModeRow'\)/.test(page), 'the row is not added to the settings body');
+});
+
+/* ===== إلغاء الخاسر في «اتنين مع بعض» ===== */
+
+test('أول ما الفايز يرد، الخاسر بيتلغى فعلًا: صفر طلبات شغالة بعد الرد', async () => {
+  let loserSignal = null;
+  const ask = (item, ctl) => {
+    if (item === 'a') { return Promise.resolve({ ok: true, text: 'answer a is long enough' }); }
+    loserSignal = ctl.signal;
+    return new Promise((_, rej) => {
+      ctl.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    });
+  };
+  const r = await M.race(['a', 'b'], ask);
+  assert.equal(r.winner.item, 'a');
+  assert.equal(r.aborted, 1, 'الخاسر مااتلغاش');
+  assert.equal(loserSignal.aborted, true, 'الإشارة اللي وصلت للخاسر مش ملغية');
+  assert.equal(r.live, 0, 'لسه فيه طلب شغال بعد ما الرد وصل: ' + r.live);
+});
+
+test('الملغي مش فشل: رد الخاسر بعد الإلغاء مايدخلش في رسالة الفشل', async () => {
+  const ask = (item, ctl) => {
+    if (item === 'a') { return Promise.resolve({ ok: true, text: 'the winner answered first' }); }
+    return new Promise((_, rej) => { ctl.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); });
+  };
+  const r = await M.race(['a', 'b'], ask);
+  assert.equal(r.answers.map((x) => x.item).join(','), 'a', 'رد ملغي اتسجل كأنه إجابة');
+});
+
+test('لما مفيش فايز، كل الطلبات بتبقى خلصت: مفيش طلب معلّق', async () => {
+  const ask = (item) => Promise.resolve({ ok: false, text: '', err: item + ' failed' });
+  const r = await M.race(['a', 'b'], ask);
+  assert.equal(r.winner, null);
+  assert.equal(r.live, 0);
+  assert.equal(r.answers.length, 2, 'الفشلين لازم يظهروا في الرسالة');
+});
+
+test('النداء بيوصّل الإلغاء للمزوّد نفسه (الصفحة)، مش بيسيبه على الشاشة', () => {
+  const page = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+  assert.match(page, /NovaModes\.race\(nvPlan,function\(pp,ctl\)/, 'النداء مش بياخد وحدة الإلغاء');
+  assert.match(page, /nvAskProvider\(pp,ctl\)/, 'المزوّد مش مستلم الإلغاء');
+  assert.match(page, /function fetchT\(url,opts,ms,outer\)/, 'fetchT مش بياخد إشارة من برّه');
+  assert.match(page, /chatOAI\(pv,sysR,msgs,P\.keyField\?localStorage\.getItem\(P\.keyField\):null,_pinM,_sig\)/, 'chatOAI مش مستلم الإشارة');
+  assert.match(page, /chatGemini\(sysR,msgs,gkey\(\),_pinM,_sig\)/, 'chatGemini مش مستلم الإشارة');
+  assert.match(page, /aborted='\+nvRace\.aborted\+' live='\+nvRace\.live/, 'الأرقام مش بتتسجل في سجل التشخيص');
 });
