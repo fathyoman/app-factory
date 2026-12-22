@@ -22,11 +22,31 @@ fetch_maven() {
   fetch "$1" "https://repo1.maven.org/maven2/$2" || fetch "$1" "https://repo.maven.apache.org/maven2/$2"
 }
 
-MODEL="$TMP/tiny-voca.onnx"
 MODEL_SHA=f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64
 MODEL_BYTES=27285164
 BASE="https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e"
-fetch "$MODEL" "$BASE/tiny-voca-neural-egyptian-fp32.onnx" || { echo "FAIL: could not fetch the model"; exit 1; }
+
+# لو TINY_VOCA_CACHE متظبّط (الـCI بيظبّطه بـactions/cache)، الموديل بيتحفظ هناك ويترجع من غير نت.
+# الفحص على الحجم والبصمة بيحصل في الحالتين — الكاش بيلغي التنزيل، مش بيتخطى التحقق.
+if [ -n "${TINY_VOCA_CACHE:-}" ]; then
+  mkdir -p "$TINY_VOCA_CACHE" || exit 2
+  MODEL="$TINY_VOCA_CACHE/tiny-voca.onnx"
+else
+  MODEL="$TMP/tiny-voca.onnx"
+fi
+
+have_model() {
+  [ -f "$MODEL" ] || return 1
+  [ "$(wc -c < "$MODEL" | tr -d ' ')" = "$MODEL_BYTES" ] || return 1
+  [ "$(sha256sum "$MODEL" | cut -d' ' -f1)" = "$MODEL_SHA" ]
+}
+
+if have_model; then
+  echo "PASS: the model came from the cache ($MODEL_BYTES bytes, sha256 ${MODEL_SHA:0:8}…)"
+else
+  rm -f "$MODEL"
+  fetch "$MODEL" "$BASE/tiny-voca-neural-egyptian-fp32.onnx" || { echo "FAIL: could not fetch the model"; exit 1; }
+fi
 
 SIZE=$(wc -c < "$MODEL" | tr -d ' ')
 if [ "$SIZE" != "$MODEL_BYTES" ]; then echo "FAIL: model is $SIZE bytes, pinned $MODEL_BYTES"; exit 1; fi

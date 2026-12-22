@@ -90,8 +90,19 @@ jobs:
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           VC=$((GITHUB_RUN_NUMBER + OFF))
           gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC
-      - name: The Egyptian voice's graph, really run (downloads the pinned 27 MB model)
+      # الموديل ٢٧ ميجا بيتنزّل من huggingface، والـrate limit هناك (429) وقّع الخطوة دي مرتين على
+      # كوميتات سليمة. الكاش بيلغي التنزيل المتكرر، و`qa/tiny-voca/run.sh` بيفحص الحجم والبصمة
+      # المثبّتين بعد ما يقرا من الكاش برضه — يعني الكاش مش بيتخطى التحقق، بيلغي الشبكة بس.
+      - name: Cache the pinned 27 MB voice model
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.cache/tiny-voca
+          key: tiny-voca-f3099dc042bfb9c6
+
+      - name: The Egyptian voice's graph, really run (the pinned 27 MB model, cached)
         # الـadapter بيتشغّل على الـgraph الحقيقي: عيّنات راجعة، مش صمت، ونفس العيّنات في تشغيل تاني.
+        env:
+          TINY_VOCA_CACHE: ${{ github.workspace }}/.cache/tiny-voca
         run: |
           set -e
           bash qa/tiny-voca/run.sh
