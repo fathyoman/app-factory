@@ -6728,7 +6728,7 @@ function nvArzAutoLoad(){
   }catch(e){return false;}
 }
 window.nvArzAutoLoad=nvArzAutoLoad;
-try{setTimeout(function(){try{nvArzAutoLoad();}catch(e){}},3000);}catch(e){}
+try{setTimeout(function(){try{nvArzSpeedDefault();}catch(e){}try{nvArzAutoLoad();}catch(e){}},3000);}catch(e){}
 /* نهاية المقطع لمحرك جوه التطبيق: نفس اللي __onSpeakDone بيعمله للطابور.
    من غيره sqSpeaking بيفضل true بعد أول مقطع، فباقي الرد بيتجمع ومحدش بيشغّله — ده اللي كان بيقطع
    الرد بعد أول جملة على tiny-voca (فتحي سمعه: وقف عند «الخفيف»). */
@@ -9523,8 +9523,20 @@ var ARZ_SPEEDS=[0.9,0.8,0.7,1.0];
 function arzSpeedCur(){
   try{if(window.NativeArz&&NativeArz.speed){var v=Number(NativeArz.speed());if(isFinite(v)&&v>0){return v;}}}catch(e){}
   try{var s2=Number(localStorage.getItem('arzSpeed'));if(isFinite(s2)&&s2>0){return s2;}}catch(e){}
-  return 0.9;
+  return 0.8;
 }
+/* السرعة الافتراضية بقت 0.8 مش 0.9: فتحي قال «عايزه أبطأ شوية». اللي ظبّط السرعة بنفسه عنده
+   arzSpeed في التخزين، فبنلمسهوش — الافتراضي بيتغيّر للناس اللي مااختارتش. */
+function nvArzSpeedDefault(){
+  try{
+    if(localStorage.getItem('arzSpeed')){return false;}
+    if(!window.NativeArz||!NativeArz.setSpeed||!NativeArz.speed){return false;}
+    var cur=Number(NativeArz.speed());
+    if(isFinite(cur)&&cur>0&&Math.abs(cur-0.8)>0.001){NativeArz.setSpeed(0.8);return true;}
+  }catch(e){}
+  return false;
+}
+window.nvArzSpeedDefault=nvArzSpeedDefault;
 function arzSpeedPaint(){
   var b=document.getElementById('arzSpeedBtn');
   /* «×» بعد الرقم في سطر عربي بتطلع قبله («×0.9»)، فبنكتبها كلمة: الرقم والطبيعي 1.0. */

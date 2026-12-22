@@ -158,5 +158,31 @@ const base = () => ({ shim: true, data: true, have: true, ready: false, unpackin
   check(/p\.appendChild\(_bw\)/.test(afterRow), 'والسطر بيتحط في البانل بعرض الشاشة، مش جوّه الصف الضيق');
 }
 
+/* 8) the default speaking speed is one step slower, and a speed the user chose is left alone */
+{
+  const fnDef = fn('nvArzSpeedDefault');
+  check(fnDef !== null, 'nvArzSpeedDefault موجودة');
+  check(/return 0\.8;/.test(fn('arzSpeedCur') || ''), 'الافتراضي في الواجهة بقى 0.8');
+  const run = (stored, cur) => {
+    const sets = [];
+    const box = {
+      console, Number, Math, JSON,
+      localStorage: { getItem: (k) => (k === 'arzSpeed' ? stored : null) },
+      NativeArz: { speed: () => cur, setSpeed: (v) => sets.push(v) },
+    };
+    box.window = box;
+    vm.createContext(box);
+    vm.runInContext(fnDef, box);
+    const changed = vm.runInContext('nvArzSpeedDefault()', box);
+    return { changed, sets };
+  };
+  const a = run(null, 0.9);
+  check(a.changed === true && a.sets.length === 1 && a.sets[0] === 0.8, 'مفيش اختيار محفوظ → الافتراضي بيتحول 0.8');
+  const b = run('0.9', 0.9);
+  check(b.changed === false && b.sets.length === 0, 'والمستخدم اللي ظبّط السرعة بنفسه ما بيتغيّرش');
+  const c = run(null, 0.8);
+  check(c.changed === false && c.sets.length === 0, 'ولو هي 0.8 أصلًا مفيش نداء زيادة');
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
