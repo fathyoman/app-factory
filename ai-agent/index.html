@@ -1816,8 +1816,9 @@ function brainLoadTest(){
   try{st=JSON.parse(Android.loadTest()||'{}');}catch(e){say('مش قادر أبدأ التجربة: '+((e&&e.message)||e));return;}
   var ram='الرام: المطلوبة '+String(st.needRamMb==null?'?':st.needRamMb)+' ميجا · المتاحة '+String(st.availRamMb==null?'?':st.availRamMb)+' ميجا · '+(st.ramFits?'تكفي':'مش كافية')+'\n';
   if(!st.started){
-    /* الرفض بييجي بسبب من الكوتلن (why) — بنترجمه بدل ما نعرضه خام. */
-    var why=brainHuman(st.why||'');
+    /* الرفض بييجي من الكوتلن: message جملة جاهزة بالعربي، وwhy كود قصير للتوثيق.
+       بنفضّل الجملة، ولو مش موجودة بنترجم الكود بدل ما نعرضه خام. */
+    var why=brainHuman(st.message||st.why||'');
     say('المحرك '+(String(st.state||'')==='READY'?'شغال بالفعل':'ما بدأش')+(st.tier?(' · '+String(st.tier)):'')+'.\n'+(why?('السبب: '+why+'\n'):'')+ram);
     return;
   }

@@ -253,15 +253,32 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         return try {
             val pin = GgufBrain.pinForJob(app)
             val mgr = GgufBrain.manager(app)
+            val running = GgufBrain.chosen(app)
             val freeRam = AndroidProbes.availRamBytes(app)
             out.put("tier", pin.tier)
+            out.put("runTier", running.tier)
+            out.put("runTierLabel", running.label)
             out.put("needRamMb", pin.needFreeRamBytes / (1024 * 1024))
             out.put("availRamMb", freeRam / (1024 * 1024))
             out.put("ramFits", BrainPins.ramFits(pin, freeRam))
             out.put("state", mgr.state.name)
-            if (mgr.isReady) {
+            /* الحالة الأول: محرك شغال أو بيحمّل = مفيش load() خالص. النداء في الحالة دي هو اللي كان
+               بيرجع «فيه موديل شغال» ويرمي استثناء في وش اللي بيدوس، بدل ما يقول الحقيقة. */
+            if (mgr.state == BrainState.READY || mgr.state == BrainState.LOADING) {
                 out.put("started", false)
-                out.put("why", "already_ready")
+                out.put("why", if (mgr.isReady) "already_ready" else "already_loading")
+                out.put("message", if (mgr.isReady)
+                    "المحرك شغال بالفعل على " + running.label + " — مفيش داعي نحمّله تاني."
+                else
+                    "المحرك بيحمّل دلوقتي (" + running.label + ") — استنى شوية وجرّب تاني.")
+                return out.toString()
+            }
+            /* محرك تاني ماسك المكان الوحيد للموديل التقيل: الرفض بيتقال كجملة، مش كاستثناء خام. */
+            val holder = HeavyModelSlot.process.holderLabel()
+            if (HeavyModelSlot.process.isHeld()) {
+                out.put("started", false)
+                out.put("why", "busy")
+                out.put("message", HeavyModelSlot.busyMessage(holder ?: "موديل تاني"))
                 return out.toString()
             }
             /* الرفض من غير سبب ظاهر كان بيخلّي الشاشة تقول «ما بدأش» للأبد. هنا بنقول السبب. */
