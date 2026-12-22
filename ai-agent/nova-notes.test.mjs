@@ -54,6 +54,7 @@ function sliceFn(name) {
 const code = [
   sliceVar('CAP_GROUPS'),
   sliceVar('CAP_MISSING'),
+  sliceVar('NOVA_NOTES_ALIAS'),
   sliceVar('NOVA_NOTES'),
   sliceFn('capGroupLine'),
   sliceFn('NV_PERM_BLOCKED'),
@@ -139,7 +140,9 @@ if (!latest) {
   } catch (e) { /* no tags either: the check below says so instead of passing silently */ }
 }
 if (latest > 0) {
-  check(!!notes[latest], 'النسخة اللي اتصدرت (' + latest + ' من ' + latestFrom + ') لها بنود في القايمة');
+  /* 1308 اتصدر من المفتاح 1307 (بيلد مدمج)، فبنوده بتتقرا من المفتاح اللي بيشاور عليه. */
+  const alias = vm.runInContext('NOVA_NOTES_ALIAS', box) || {};
+  check(!!(notes[latest] || notes[alias[latest]]), 'النسخة اللي اتصدرت (' + latest + ' من ' + latestFrom + ') لها بنود في القايمة');
 } else {
   console.log('SKIP: مفيش ota.json ولا tag في الشيك أوت ده، فمش قادر أتأكد من آخر نسخة اتصدرت');
 }
