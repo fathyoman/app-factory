@@ -59,8 +59,8 @@ class SamplingChainTest {
         assertEquals(0.65f, s.temperature, 0.0001f)
         assertEquals(0.90f, s.topP, 0.0001f)
         assertEquals(30, s.topK)
-        assertEquals(1.12f, s.repeatPenalty, 0.0001f)
-        assertEquals(64, s.repeatLastN)
+        assertEquals(GenTuning.DEFAULT_PENALTY.toFloat(), s.repeatPenalty, 0.0001f)
+        assertEquals(GenTuning.DEFAULT_LAST_N, s.repeatLastN)
         assertFalse(s.greedy)
     }
 
@@ -115,8 +115,11 @@ class SamplingChainTest {
         assertEquals(0.65, p.temperature!!, 0.0001)
         assertEquals(0.90, p.topP!!, 0.0001)
         assertEquals(30, p.topK)
-        assertEquals(1.12, p.repeatPenalty!!, 0.0001)
-        assertEquals(64, p.repeatLastN)
+        assertEquals(GenTuning.DEFAULT_PENALTY, p.repeatPenalty!!, 0.0001)
+        assertEquals(GenTuning.DEFAULT_LAST_N, p.repeatLastN)
+        /* الرقم اللي اتقاس على 0.6B واتطلب صريح: 1.3 على آخر 64 توكن. */
+        assertEquals(1.3, GenTuning.DEFAULT_PENALTY, 0.0001)
+        assertEquals(64, GenTuning.DEFAULT_LAST_N)
         assertEquals(GenParams.TUNED_N_PREDICT, 160)
         /* The reply budget stays the loaded one unless a caller asks for a different cap. */
         assertEquals(300, p.maxTokensOr(300))

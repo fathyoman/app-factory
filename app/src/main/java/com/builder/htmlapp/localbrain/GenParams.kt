@@ -100,8 +100,8 @@ data class GenParams(
 
         /**
          * قيم البداية اللي الحلقة بتشتغل بيها: temperature 0.65، top_p 0.90، top_k 30،
-         * repeat_penalty 1.12 على آخر 64 توكن. دي قيم بداية للاختبار، والغرض منها إن الرد
-         * يبقى فيه تنويع بدل ما يرد بنفس الجملة.
+         * وعقوبة التكرار من [GenTuning] (الافتراضي 1.3 على آخر 64 توكن، مقاس على 0.6B،
+         * وقابل للتغيير من الإعدادات من غير بناء).
          *
          * [maxTokens] افتراضيًا null، يعني ميزانية الرد اللي المحمّل بيحددها (زي ما كانت). القيمة
          * TUNED_N_PREDICT موجودة لللي عايز يقيّد الرد بـ160 توكن صريح.
@@ -111,8 +111,8 @@ data class GenParams(
             temperature = 0.65,
             topK = 30,
             topP = 0.90,
-            repeatPenalty = 1.12,
-            repeatLastN = 64
+            repeatPenalty = GenTuning.penalty,
+            repeatLastN = GenTuning.lastN
         )
     }
 }

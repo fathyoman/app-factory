@@ -23,6 +23,21 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     private val app get() = activity.applicationContext
 
+    /* معاملات التكرار المختارة من الإعدادات: بتتحمّل مرة عند إنشاء الجسر، وبعدها [GenParams.tuned]
+       بيقراها وقت كل توليد. لو التخزين اتقرا غلط أو القيمة القديمة بقت خارج المدى، بيفضل الافتراضي. */
+    private val genPrefs get() = app.getSharedPreferences("nova_gen", android.content.Context.MODE_PRIVATE)
+
+    init {
+        try {
+            val p = genPrefs
+            val pen = p.getFloat("repeatPenalty", GenTuning.DEFAULT_PENALTY.toFloat()).toDouble()
+            val lastN = p.getInt("repeatLastN", GenTuning.DEFAULT_LAST_N)
+            if (GenTuning.valid(pen, lastN) != null) GenTuning.reset() else GenTuning.apply(pen, lastN)
+        } catch (_: Throwable) {
+            GenTuning.reset()
+        }
+    }
+
     /* On-device work runs here, never on the page's thread.
      *
      * A JavaScript bridge call does not return until this Java method does, so anything slow in here
@@ -293,6 +308,40 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
     }
 
+    /**
+     * عقوبة التكرار من الإعدادات. بتتحقق هنا قبل ما تتحفظ، وبترجّع القيمة اللي اتطبقت فعلًا —
+     * الشاشة بتعرض رد الجسر مش اللي اتضغط عليه.
+     */
+    @JavascriptInterface
+    fun setGen(json: String): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        return try {
+            val o = JSONObject(json ?: "{}")
+            val pen = if (o.has("repeatPenalty")) o.getDouble("repeatPenalty") else GenTuning.penalty
+            val lastN = if (o.has("repeatLastN")) o.getInt("repeatLastN") else GenTuning.lastN
+            val why = GenTuning.valid(pen, lastN)
+            if (why != null) {
+                out.put("ok", false).put("why", why)
+            } else {
+                GenTuning.apply(pen, lastN)
+                try {
+                    genPrefs.edit().putFloat("repeatPenalty", pen.toFloat()).putInt("repeatLastN", lastN).apply()
+                } catch (_: Throwable) { }
+                out.put("ok", true)
+            }
+            out.put("repeatPenalty", GenTuning.penalty)
+            out.put("repeatLastN", GenTuning.lastN)
+            out.toString()
+        } catch (t: Throwable) {
+            try {
+                out.put("ok", false).put("why", t.javaClass.simpleName + ": " + (t.message ?: ""))
+                out.put("repeatPenalty", GenTuning.penalty).put("repeatLastN", GenTuning.lastN)
+            } catch (_: Throwable) { }
+            out.toString()
+        }
+    }
+
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
@@ -369,6 +418,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
             out.put("lastError", mgr.lastError ?: "")
+            /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
+            out.put("genPenalty", GenTuning.penalty)
+            out.put("genLastN", GenTuning.lastN)
             out.put("ready", install.ready)
             out.put("engineReady", mgr.isReady)
             val eng = mgr.lastReplyMetrics
