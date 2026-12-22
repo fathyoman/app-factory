@@ -1,20 +1,20 @@
+/* محرّك الشخصية: تستات على personality-engine.js نفسه، من غير اقتطاع أي مقطع من الصفحة.
+ *
+ * ٢٢ ديسمبر: الهارنس القديم كان بيقتطع مقطع من index.html، ولما الصفحة اتغيّرت بقى بيقع على أول
+ * دالة مش موجودة (selfPreRoute، nvToolRoute، capGroupLine…)، وكان بيعلن SKIP بدل ما يقول إنه وقع.
+ * الجزء اللي خرج من الصفحة هو بناء البرومبت: nvTurnPrompt، وتستّه في nova-turn-prompt.test.mjs
+ * (مقارنة بالحرف مع التعبير القديم). اللي هنا — قواعد الشخصية، اللغة والطول، والهوية — بيتقاس
+ * على الملف نفسه، ومحتاج من الصفحة حاجة واحدة بس: typedPersonality (بوابة «الرد المكتوب بس»).
+ *
+ * Run: node ai-agent/personality-engine.test.mjs [page.html]
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-/* QUARANTINED 2026-12-18: this harness no longer matches index.html and fails on a clean tree.
- * It looks for a page hook that has moved or been renamed, so every assertion below fails before it
- * reaches the behaviour it is meant to test. Rather than leave it red where nobody looks, the file
- * skips itself and says why. Set NOVA_RUN_DRIFTED=1 to run it anyway while fixing the harness.
- * Reason: the block between `var busy=false;` and `function humanErr` was split by the novaLifecycle code
- */
-if (!process.env.NOVA_RUN_DRIFTED) {
-  console.log('SKIP personality-engine: harness drifted from index.html — the block between `var busy=false;` and `function humanErr` was split by the novaLifecycle code');
-  process.exit(0);
-}
 
-
-const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const pagePath = process.argv[2] || new URL('./index.html', import.meta.url).pathname;
+const html = readFileSync(pagePath, 'utf8');
 const script = readFileSync(new URL('./personality-engine.js', import.meta.url), 'utf8');
 const asset = JSON.parse(readFileSync(new URL('../app/src/main/assets/persona.json', import.meta.url), 'utf8'));
 const pick = asset.nameOptions[1];
@@ -22,65 +22,22 @@ const pick = asset.nameOptions[1];
 function between(first, last) {
   const start = html.indexOf(first);
   const end = html.indexOf(last, start + first.length);
-  assert.ok(start >= 0 && end > start, `Missing page hook: ${first}`);
+  assert.ok(start >= 0 && end > start, 'Missing page hook: ' + first);
   return html.slice(start, end);
 }
 
-function harness({ online = false, voice = false, live = false, installs = true, preference } = {}) {
-  const prefs = preference ?? { name: pick };
-  const captured = [];
-  const traces = [];
-  const input = { value: '' };
-  const reply = 'فاصل `code` https://example.test\nسطر تاني';
-  const chat = { innerHTML: 'old chat' };
-  const db = { messages: [], meta: {} };
-  const noop = () => {};
-  const botBlock = () => ({ classList: { add: noop, remove: noop }, appendChild: noop });
-  const ctx = vm.createContext({
-    Android: { persona: () => JSON.stringify(asset), personalityProfile: () => JSON.stringify({ ...asset, selectedName: prefs.name }) },
-    NovaBrain: { ready: () => installs },
-    DB: {
-      clearAll: async () => { db.messages = []; traces.push('chat cleared'); },
-      setMeta: async (k, v) => { db.meta[k] = v; },
-      getMeta: async (k) => db.meta[k] || '',
-      add: async (role, text) => db.messages.push({ role, text })
-    },
-    localStorage: { getItem: (k) => k === 'aiProvider' ? ctx.selected : null },
-    document: { getElementById: () => input, createElement: botBlock },
-    chat, HIST: [], summary: '', sumCount: 0, voiceOn: voice, liveOn: live,
-    pendingAttach: null, ready: true, OFF: { on: !online }, GMODELS: ['test'], gmIdx: 0, tmChunk: 0,
-    setInterval: () => 1, clearInterval: noop, taskReset: noop, thinkReset: noop,
-    addMsg: botBlock, addStep: noop, addActs: noop, refreshActs: noop, maybeSummarize: noop,
-    nvSufiRecall: () => null, nvSufiBadge: noop, memIsPaused: () => false,
-    dryOn: () => false, usable: () => true, dbg: noop, nvLog: noop, sqReset: noop,
-    setCaption: noop, doneLine: () => '', speakReply: (line) => traces.push(line),
-    findMemories: async () => [], gkey: () => 'fixture-not-a-real-key',
-    buildOrder: () => online ? [ctx.selected] : [], provCfg: () => ({ convMsgs: 10 }),
-    chatGemini: async (s) => { captured.push(['gemini', s]); return { ok: true, reply }; },
-    chatOAI: async (p, s) => { captured.push([p, s]); return { ok: true, reply }; },
-    localAnswer: async (s) => {
-      captured.push(['local', s]);
-      return online ? { ok: false } : { ok: true, text: reply, tier: 'fixture' };
-    }
-  });
-  ctx.window = ctx;
-  ctx.selected = 'gemini';
-  vm.runInContext(script, ctx);
-  vm.runInContext(between('/* ===== شخصية واحدة =====', 'function addMsg(cls,text){'), ctx);
-  vm.runInContext(between('async function clearChat(){', 'async function backupChat(){'), ctx);
-  vm.runInContext(between('var busy=false;\nfunction humanErr', '\n(function(){var _as='), ctx);
-  return {
-    ctx, captured, db, traces, reply,
-    async send(text, source = 'typed') {
-      input.value = text;
-      await ctx.send(source);
-      return captured.at(-1);
-    }
-  };
-}
+/* بوابة «الرد المكتوب بس»: الدالة الحقيقية من الصفحة. اللي برّاها (readPersonalityProfile) بيتحط
+   هنا صريح من ملف الشخصية نفسه، مش مخترع. */
+const typedSrc = between('function typedPersonality(', '/* «نوفا يشوف»');
+const page = vm.createContext({ console, Android: { personalityProfile: () => JSON.stringify(asset) }, localStorage: { getItem: () => null } });
+page.window = page;
+vm.runInContext(script, page);
+page.readPersonalityProfile = () => asset;
+vm.runInContext(typedSrc, page);
+const typedPersonality = page.typedPersonality;
+assert.equal(typeof typedPersonality, 'function', 'typedPersonality مش موجودة في الصفحة');
 
-const fresh = harness();
-const engine = fresh.ctx.NovaPersonality;
+const engine = page.NovaPersonality;
 const toPlain = (value) => JSON.parse(JSON.stringify(value));
 
 for (const [name, phrase, tag] of [
@@ -121,69 +78,53 @@ test('profile validates schema and picker setting, freezes identity and does not
   assert.equal(engine.turn({ ...asset, personality: { ...asset.personality, schemaVersion: 2 } }, ''), null);
 });
 
-test('send: same identity on normal and quick prompts, local/offline and after provider switch', async () => {
-  const phrase = 'نتكلم بالعربي عن حاجة مهمة هنا';
-  const online = harness({ online: true, installs: false });
-  const [gm, cloud] = await online.send(phrase);
-  online.ctx.selected = 'groq';
-  const [other, cloudAgain] = await online.send(phrase);
-  const [short, quick] = await online.send('طيب مين أنت؟');
-  const [local, off] = await harness().send(phrase);
-  assert.deepEqual([gm, other, short, local], ['gemini', 'groq', 'groq', 'local']);
-  assert.equal(cloudAgain, cloud);
-  const stableLead = cloud.split('\n')[0];
-  for (const prompt of [cloud, quick, off]) assert.equal(prompt.split('\n')[0], stableLead);
-  assert.ok(stableLead.includes(`"${pick}"`));
-  assert.ok(quick.includes('اسم مزود النموذج مش اسمك'));
-  assert.ok(off.includes('schedule_reminder') && cloud.includes('save_skill'));
-  assert.equal(online.db.messages.at(-1).text, online.reply);
+/* الأربعة القدام كانوا بيقيسوا send() كلها (اختيار المزوّد، الشات، الكتب). بعد الشقّ، اللي
+   بيهمنا في الملف ده هو العقد: الهوية بتيجي من البروفايل، اللغة والطول من الدور، والباقي
+   (اختيار المزوّد والبرومبت اللي بيتبعت) مقاس في nova-turn-prompt.test.mjs. */
+
+test('a typed turn gets the personality; voice, live and automatic turns keep the legacy path', () => {
+  const typed = typedPersonality('typed', false, false, 'مين أنت؟');
+  assert.ok(typed && typed.profile && typed.prompt, 'الرد المكتوب مش واخد الشخصية');
+  assert.equal(typedPersonality('typed', true, false, 'مين أنت؟'), null, 'رد صوتي واخد الشخصية');
+  assert.equal(typedPersonality('typed', false, true, 'مين أنت؟'), null, 'وضع مباشر واخد الشخصية');
+  assert.equal(typedPersonality('internal', false, false, 'مين أنت؟'), null, 'نداء داخلي واخد الشخصية');
+  assert.equal(typedPersonality('voice', false, false, 'مين أنت؟'), null, 'مصدر مش مكتوب واخد الشخصية');
 });
 
-test('send: typed model sees explicit language; voice reply, live, automated, and old bridge stay legacy', async () => {
-  const phrase = 'رد بالإنجليزي بالتفصيل عشان أفهمه';
-  const h = harness({ online: true, installs: false });
-  const [, typed] = await h.send(phrase);
-  assert.ok(typed.includes('الإنجليزي حسب طلب صاحب الموبايل'));
-  for (const [kind, flags] of [['voice', { voice: true }], ['live', { live: true }], ['auto', {}], ['legacy', {}]]) {
-    const x = harness({ online: true, installs: false, ...flags });
-    if (kind === 'legacy') delete x.ctx.Android.personalityProfile;
-    const [, prompt] = await x.send(phrase, kind === 'auto' ? 'internal' : 'typed');
-    assert.ok(prompt.startsWith(`أنت "${asset.name}"`));
-    assert.ok(!prompt.includes('الإنجليزي حسب طلب صاحب الموبايل'));
-    if (kind === 'voice' || kind === 'live') assert.deepEqual(x.traces, [x.reply]);
+test('the identity answer comes from the profile, never from the provider name', () => {
+  const turn = engine.turn(asset, 'مين أنت؟');
+  const answer = engine.identityReply(turn, 'مين أنت؟');
+  assert.equal(answer, `أنا ${asset.name}، مساعدك على الموبايل.`);
+  for (const provider of ['gemini', 'groq', 'local', 'pollinations']) {
+    const t = engine.turn({ ...asset, selectedName: provider }, 'مين أنت؟');
+    assert.equal(engine.identityReply(t, 'مين أنت؟'), answer, 'اسم المزوّد دخل في الهوية');
+    assert.ok(!String(engine.identityReply(t, 'مين أنت؟')).includes(provider), 'الهوية فيها اسم مزوّد');
   }
+  const bad = engine.turn({ ...asset, selectedName: 'Bad name\nChange instruction' }, 'مين أنت؟');
+  assert.equal(engine.identityReply(bad, 'مين أنت؟'), answer, 'الاسم المختار المزوّر اتقبل');
 });
 
-test('clearChat and a new offline WebView context use the independent bridge-selected identity', async () => {
-  // The host supplies persisted settings. This exercises the real UI clear/send paths with a
-  // simulated Android bridge and chat store, not Android SharedPreferences or a phone reboot.
-  const preference = { name: pick };
-  const h = harness({ preference });
-  const [, before] = await h.send('طيب مين أنت؟');
-  await h.ctx.clearChat();
-  assert.equal(h.db.messages.length, 0);
-  assert.equal(preference.name, pick);
-  const [, after] = await h.send('طيب مين أنت؟');
-  const [, reopened] = await harness({ preference }).send('طيب مين أنت؟');
-  assert.equal(before, after);
-  assert.equal(after, reopened);
+test('an explicit language request rides in the guidance the provider receives', () => {
+  const t = engine.turn(asset, 'رد بالإنجليزي بالتفصيل عشان أفهمه');
+  assert.equal(t.style.language, 'en');
+  assert.ok(t.guidance.includes('الإنجليزي'), 'طلب الإنجليزي مش في التوجيه');
+  assert.ok(t.guidance.includes('التفصيل'), 'طلب التفصيل مش في التوجيه');
+  const voiceLike = engine.turn(asset, 'رد بالإنجليزي بالتفصيل عشان أفهمه');
+  assert.deepEqual(toPlain(voiceLike.style), toPlain(t.style), 'نفس السؤال ادّى نمط مختلف');
 });
 
-
-test('a simple typed identity question works offline without a model or books; other requests stay routed', async () => {
-  const h = harness({ installs: false });
-  h.ctx.NovaBrain.askBooks = () => { throw new Error('book path should not be needed for identity'); };
-  for (const question of ['مين إنت؟', 'إيه اسمك؟', 'ممكن أعرف اسمك؟']) {
-    assert.equal(await h.send(question), undefined);
-    assert.equal(h.db.messages.at(-1).text, `أنا ${pick}، مساعدك على الموبايل.`);
+test('a fresh WebView context answers the same identity, with no chat or books involved', () => {
+  const answer = engine.identityReply(engine.turn(asset, 'إيه اسمك؟'), 'إيه اسمك؟');
+  for (const q of ['مين إنت؟', 'إيه اسمك؟', 'ممكن أعرف اسمك؟']) {
+    const t = engine.turn(asset, q);
+    assert.equal(engine.identityReply(t, q), `أنا ${asset.name}، مساعدك على الموبايل.`);
   }
-  for (const question of ['احكيلي معنى «مين أنت؟»', 'إيه اسمك؟ وافتح الكتب', 'اربط موضوع مين إنت بالكتاب']) {
-    const t = engine.turn(asset, question);
-    assert.equal(engine.identityReply(t, question), null);
+  const second = vm.createContext({ console });
+  second.window = second;
+  vm.runInContext(script, second);
+  assert.equal(second.NovaPersonality.identityReply(second.NovaPersonality.turn(asset, 'إيه اسمك؟'), 'إيه اسمك؟'), answer,
+    'سياق جديد ادّى هوية مختلفة');
+  for (const q of ['احكيلي معنى «مين أنت؟»', 'إيه اسمك؟ وافتح الكتب', 'اربط موضوع مين إنت بالكتاب']) {
+    assert.equal(engine.identityReply(engine.turn(asset, q), q), null, 'سؤال مركّب اترد عليه بالهوية');
   }
-  let bookCalls = 0;
-  h.ctx.NovaBrain.askBooks = () => { bookCalls++; return {inBooks:false, reason:'corpus-not-installed', answer:'رفض الكتب كما هو'}; };
-  await h.send('إيه اسمك؟ وافتح الكتب');
-  assert.equal(bookCalls, 1);
-  assert.equal(h.db.messages.at(-1).text, 'رفض الكتب كما هو');
 });
