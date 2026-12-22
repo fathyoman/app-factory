@@ -41,18 +41,19 @@ function run({ bridge = null, saved = null } = {}) {
   return { ctx, said, els, store };
 }
 
-test('the default speed is 0.9, slower than the old fixed 1.0', () => {
+/* الافتراضي بقى 0.8 بعد ما فتحي قال «عايزه أبطأ شوية» — خطوة واحدة أبطأ من 0.9. */
+test('the default speed is 0.8, one step slower than 0.9', () => {
   const h = run();
-  assert.equal(h.ctx.arzSpeedCur(), 0.9, 'the default is not 0.9');
+  assert.equal(h.ctx.arzSpeedCur(), 0.8, 'the default is not 0.8');
   assert.ok(!/const val SPEED = 1\.0f/.test(fs.readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/engine/tts/TinyVocaEngine.kt', import.meta.url), 'utf8')),
     'the engine still has the fixed 1.0');
 });
 
 test('a tap moves to the next slower step and saves it', () => {
   const h = run();
-  assert.equal(h.ctx.arzSpeedTap(), 0.8, 'the first tap did not slow it down');
-  assert.equal(h.store.arzSpeed, '0.8', 'the choice was not saved');
-  assert.equal(h.ctx.arzSpeedTap(), 0.7, 'the second tap did not slow it further');
+  assert.equal(h.ctx.arzSpeedTap(), 0.7, 'the first tap did not slow it down');
+  assert.equal(h.store.arzSpeed, '0.7', 'the choice was not saved');
+  assert.equal(h.ctx.arzSpeedTap(), 1.0, 'the second tap did not move on in the cycle');
 });
 
 test('the saved speed is the one shown, and it reaches the bridge', () => {
