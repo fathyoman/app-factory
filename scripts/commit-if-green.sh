@@ -6,6 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ $# -lt 1 ]; then echo "usage: scripts/commit-if-green.sh \"رسالة الكوميت\""; exit 2; fi
 node scripts/gen-selfmap.mjs >/dev/null
+# الملفات المتولّدة بتتحط في نفس الكوميت. من غير السطرين دول، النسخة القديمة اللي كانت متسجّلة
+# قبل التوليد هي اللي بتتكوميت، والفحص بيبقى أخضر والـCI بيطلع أحمر (حصل في 35f6c47).
+git add ai-agent/selfmap.json SELF.md
 if ! node scripts/gen-selfmap.mjs --check >/dev/null 2>&1; then
   echo "FATAL: self-map مش مطابق للكود — شغّل node scripts/gen-selfmap.mjs"; exit 2
 fi
