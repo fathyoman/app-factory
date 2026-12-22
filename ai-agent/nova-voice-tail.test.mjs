@@ -1,0 +1,116 @@
+/* The last word has to be heard, not just started.
+ *
+ * Fathy: «الصوت بيشتغل بس ما تكملش الجملة للآخر». The audio clock says when a buffer was handed to the
+ * output, not when it reached the speaker, and a WebView usually reports no output latency at all. The
+ * finish therefore landed on the clock's end while the last 100-200ms were still in the speaker, the
+ * app took the mic back and stopped playback over the last word.
+ *
+ * This runs the real voice layer against a fake audio context whose clock the test moves, and checks:
+ *   1) the last part carries a tail of true silence (>= 100ms) inside its buffer;
+ *   2) the finish does not fire before the clock's end plus a floor of 150ms;
+ *   3) the last part is not faded out (only the parts in the middle of an utterance are).
+ *
+ *   node ai-agent/nova-voice-tail.test.mjs
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const here = dirname(fileURLToPath(import.meta.url));
+/* the file under test is the repo's own; a published page's copy is passed in as the first argument */
+const srcPath = process.argv[2] || join(here, 'voice-layer.js');
+const src = readFileSync(srcPath, 'utf8');
+console.log('الصفحة اللي بتتفحص: ' + srcPath);
+
+let failures = 0;
+const ok = (m) => console.log('PASS: ' + m);
+const bad = (m) => { failures++; console.log('FAIL: ' + m); };
+const check = (c, m) => (c ? ok(m) : bad(m));
+
+function world() {
+  const made = [];
+  const timers = [];
+  const instances = [];
+  class FakeCtx {
+    constructor() {
+      instances.push(this);
+      this.state = 'running';
+      this._t = 0;
+      this.destination = { connect() {} };
+      this.outputLatency = 0;      /* what a WebView reports */
+      this.baseLatency = 0;
+    }
+    get currentTime() { return this._t; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    createGain() { return { gain: { value: 1 }, connect() {} }; }
+    createBuffer(ch, len, rate) {
+      const data = new Float32Array(len);
+      return { numberOfChannels: ch, length: len, sampleRate: rate, duration: len / rate, getChannelData: () => data, _data: data };
+    }
+    createBufferSource() {
+      const s = { buffer: null, onended: null, startAt: 0, stopped: false, connect() {}, start(t) { this.startAt = t; }, stop() { this.stopped = true; } };
+      made.push(s);
+      return s;
+    }
+  }
+  const box = {
+    console, Math, Number, String, Promise, Date, JSON,
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; },
+    clearTimeout: () => {},
+    AudioContext: FakeCtx,
+  };
+  box.window = box;
+  vm.createContext(box);
+  vm.runInContext(src, box);
+  const drain = () => { for (let n = 0; n < 500 && timers.length; n++) { timers.shift().f(); } };
+  return { box, made, drain, instances };
+}
+
+/* 1 + 3) the last part's buffer */
+{
+  const w = world();
+  const rate = 24000;
+  const pcm = new Float32Array(rate);
+  for (let i = 0; i < pcm.length; i++) { pcm[i] = 0.5; }
+  w.box.Voice.begin('test');
+  w.box.Voice.schedule(pcm, rate, true);
+  const src = w.made[0];
+  check(!!src && !!src.buffer, 'الصوت اتجدول في بافر');
+  const pad = src.buffer.length - pcm.length;
+  check(pad >= Math.round(0.1 * rate), 'آخر مقطع وراه صمت ١٠٠ مللي على الأقل (الموجود ' + Math.round(pad / rate * 1000) + ' مللي)');
+  const data = src.buffer._data;
+  check(data[data.length - 1] === 0, 'والصمت ده فعلًا ساكت');
+  check(data[pcm.length - 1] === 0.5, 'وآخر عيّنة كلام مش متلاشية (مفيش fade-out على آخر مقطع)');
+  const mid = w.made.length;
+  w.box.Voice.begin('test2');
+  w.box.Voice.schedule(pcm, rate, false);
+  const src2 = w.made[mid];
+  check(src2.buffer.length === pcm.length, 'المقطع اللي في النص من غير صمت زيادة');
+  check(src2.buffer._data[pcm.length - 1] < 0.2, 'وبيتلاشى في آخره عشان مايبقاش فيه قطع');
+}
+
+/* 2) the finish waits for the floor after the clock's end */
+{
+  const w = world();
+  const rate = 24000;
+  const pcm = new Float32Array(rate / 2);
+  w.box.Voice.begin('test3');
+  const end = w.box.Voice.schedule(pcm, rate, true);
+  let settled = null;
+  w.box.Voice.end().then((r) => { settled = r; });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const ctx = w.instances[0];
+  ctx._t = end;
+  w.drain(); await flush();
+  check(settled === null, 'الساعة وصلت آخر الصوت ولسه ماخلصش (الصمت بيتحسب)');
+  ctx._t = end + 0.10;
+  w.drain(); await flush();
+  check(settled === null, 'وبعد ١٠٠ مللي لسه ماخلصش (الأرضية ١٥٠)');
+  ctx._t = end + 0.20;
+  w.drain(); await flush();
+  check(settled === 'clock', 'وبعد ٢٠٠ مللي خلص، والسبب «clock»');
+}
+
+if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
+console.log('ALL OK');

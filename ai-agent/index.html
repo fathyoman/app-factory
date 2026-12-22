@@ -10348,7 +10348,9 @@ async function gSpeak(text){
     return;
   }
   var ol=(NB.ctx.baseLatency||0)+(NB.ctx.outputLatency||0);
-  var wait=Math.max(0,(lastEnd-NB.ctx.currentTime)*1000)+Math.max(60,Math.round(ol*1000)+30);
+  /* 150ms floor, same reason as the voice layer: a device that reports no output latency still
+     holds the last 100-200ms in the speaker, and finishing early cuts the last word. */
+  var wait=Math.max(0,(lastEnd-NB.ctx.currentTime)*1000)+Math.max(150,Math.round(ol*1000)+30);
   try{if(NB.lastSrc){var prevEnd=NB.lastSrc.onended;NB.lastSrc.onended=function(){try{if(prevEnd){prevEnd();}}catch(e){}rep();};}}catch(e){}
   setTimeout(function(){if(my===NB.gen){rep();if(window.__onSpeakDone){window.__onSpeakDone();}}},wait);
 }

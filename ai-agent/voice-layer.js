@@ -28,7 +28,14 @@
   var LEAD = 0.06;         // seconds of lead before the first buffer
   var FADE_IN = 0.008;     // seconds, start of the utterance
   var FADE_OUT = 0.008;    // seconds, every part that is not the last
-  var TAIL = 0.030;        // seconds of true silence after the last part
+  /* 120ms of true silence after the last part, not 30. The clock that decides "finished" cannot see
+     the phone's own output latency, and on a device that reports none (a WebView usually reports 0)
+     the finish landed on the audio clock's end while the speaker was still playing the last 100-200ms.
+     Fathy heard it as "الصوت بيشتغل بس ما تكملش الجملة للآخر". The silence is inside the buffer, so
+     the words are over before the clock says the utterance is. */
+  var TAIL = 0.120;        // seconds of true silence after the last part
+  /* Floor for that same finish, for the same reason: the platform's number is a hint, not a promise. */
+  var SETTLE_PAD = 0.150;
   var POLL_MS = 50;
   var IDLE_END_MS = 450;   // no more pushes within this window => utterance ends
   var ENGINE_MIN_TRUE_MS = 2600;
@@ -153,7 +160,9 @@
         }
         s.suspendedAt = 0;
         if (!s.parts) { settle('no-audio'); return; }
-        if (ctx.currentTime >= s.endT + outputDelay() - 0.012) { settle('clock'); return; }
+        /* The finish is the clock's end plus whatever the device holds, and never less than the
+           floor: an early finish takes the mic back and stops playback over the last word. */
+        if (ctx.currentTime >= s.endT + Math.max(outputDelay(), SETTLE_PAD) - 0.012) { settle('clock'); return; }
         poll = setTimeout(check, POLL_MS);
       }
       s.settleFn = settle;

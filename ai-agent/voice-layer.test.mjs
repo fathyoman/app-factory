@@ -6,7 +6,7 @@ const tests = {
     let r=null; V.say({text:'x',chunks:['a','b'],synth:async()=>pcm(1000)}).then(x=>r=x);
     await sleep(150); if(r) return fail('finished before audio started');
     now=1.0; await sleep(150); if(r) return fail('finished at 1.0s, audio runs to 2.06s');
-    now=2.2; await sleep(200); if(!r) return fail('never finished'); if(r.reason!=='clock') return fail('reason '+r.reason);
+    now=2.35; await sleep(200); if(!r) return fail('never finished'); if(r.reason!=='clock') return fail('reason '+r.reason);
     pass('finishes on the audio clock, not on the text stream');`,
   t2_sentences_one_finish: `
     let r=null; const s=V.begin('reply');
@@ -57,8 +57,8 @@ const tests = {
     let r=null; V.end().then(x=>{r=x;});
     now=1.09; await sleep(200);
     if(r) return fail('finished at the scheduled end, before the device had played it');
-    now=1.25; await sleep(200);
-    if(!r) return fail('never finished after the output latency had passed');
+    now=1.40; await sleep(200);
+    if(!r) return fail('never finished after the output latency and the 150ms floor had passed');
     if(r!=='clock') return fail('reason '+r);
     pass('the finish waits for the output latency, so the last word is heard');`,
   t11_a_momentary_suspension_is_not_the_end: `
@@ -67,7 +67,7 @@ const tests = {
     let r=null; V.end().then(x=>{r=x;});
     now=0.5; state='suspended'; await sleep(300);
     if(r) return fail('a suspended context was reported as the end of the utterance');
-    state='running'; now=3.2; await sleep(400);
+    state='running'; now=3.45; await sleep(400);
     if(!r||r!=='clock') return fail('did not finish after the context came back: '+(r||'none'));
     pass('a momentary suspension is survived, not treated as the end');`,
   t9_last_part_carries_its_tail: `
@@ -76,7 +76,8 @@ const tests = {
     const mid=__bufs[__bufs.length-1];
     V.schedule(pcm(500),24000,true);
     const last=__bufs[__bufs.length-1];
-    const wantMid=12000/24000, wantLast=(12000+Math.round(0.030*24000))/24000;
+    /* الذيل بقى ١٢٠ مللي مش ٣٠: الموبايل بيمسك آخر الكلام في السماعة بعد ما ساعة الصوت تقول خلص. */
+    const wantMid=12000/24000, wantLast=(12000+Math.round(0.120*24000))/24000;
     if(Math.abs(mid.duration-wantMid)>1e-6) return fail('a middle part was scheduled '+mid.duration.toFixed(3)+'s, expected '+wantMid.toFixed(3)+'s');
     if(Math.abs(last.duration-wantLast)>1e-6) return fail('the last part was scheduled '+last.duration.toFixed(3)+'s, expected '+wantLast.toFixed(3)+'s (its 30ms tail is missing)');
     pass('the last part is scheduled whole, with its tail: '+last.duration.toFixed(3)+'s');`
