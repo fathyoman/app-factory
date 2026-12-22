@@ -8961,6 +8961,14 @@ renderWake();
    موجودة برّه: nnSpeak ضربت «nnSpeak is not defined» على تليفون فتحي (1284)، فمسار الصوت النيتف
    وقع على السحابة. اللي بيتنشر هنا هو اللي برّه بيستخدمه فعلاً. */
 window.nnSpeak=nnSpeak;window.nnSt=nnSt;
+/* نفس الغلطة اللي ضربت nnSpeak في 1284 ضربت تاني في 1310: «الصوت المصري (tiny-voca) فشل:
+   nvArzActive is not defined» — سكرين فتحي. الدوال اللي تحت معرّفة جوّه الحاجز ده وبتتنادى
+   بالاسم من السكربت اللي برّه، فمش بتتشاف. الاختبار nova-scope.test.mjs بيمسك الحالة دي
+   (كان بيفشل بـ ١١ اسم قبل السطر ده). اللي بيتنشر هنا هو اللي برّه بيستخدمه فعلاً. */
+window.nvArzActive=nvArzActive;window.nvVoiceStart=nvVoiceStart;window.vsEngine=vsEngine;
+window.vlList=vlList;window.voicePlayed=voicePlayed;window.arzSpeedPaint=arzSpeedPaint;
+window.glEnabled=glEnabled;window.glClose=glClose;window.endLiveUI=endLiveUI;
+window.micWhy=micWhy;window.restore=restore;
 const VOCAB                         = {
   ";": 1,
   ":": 2,
