@@ -209,16 +209,41 @@
     return { ok: true, state: 'ok', text: lines.join('\n\n'), hits: res.hits, conf: res.hits[0].conf };
   }
 
-  /** الأداة اللي الموديل بيناديها: نص واحد جاهز، ومفيش طريق تاني. */
+  /** الأداة اللي الموديل بيناديها: نص واحد جاهز، ومفيش طريق تاني.
+   *  مفيش جملة بتوصل لفتحي من غير ما تعدّي على nvkVerify: الاقتباس نفسه بيتحقق
+   *  من المقاطع، ولو مفيش جملة مسنودة النتيجة بتبقى «مفيش حاجة أكيدة» مش نص مخترع. */
   function nvkTool(args) {
     var qq = String((args && (args.query || args.q)) || '').trim();
     if (!qq) { return STATE_TEXT.no_terms; }
     var res = nvkSearch(qq, { limit: (args && args.limit) || 3, disc: args && args.disc });
     var f = nvkFormat(res, { limit: (args && args.limit) || 2 });
     if (!f.ok) { return f.text; }
+    var v = nvkVerify(f.text, res.hits);
+    if (!v.ok) { return STATE_TEXT.weak; }
     var head = 'لقيت ' + res.hits.length + ' مقطع في القاعدة:';
     if (res.hits.length === 1) { head = 'لقيت مقطع واحد في القاعدة:'; }
-    return head + '\n\n' + f.text;
+    return head + '\n\n' + v.text;
+  }
+
+  /**
+   * رد الموديل عن سؤال في القاعدة: بنتحقق من كل جملة قبل العرض.
+   * اللي بيتشال: أي جملة نص كلماتها مش موجودة في المقاطع اللي رجعت.
+   * اللي بيفضل: الجمل المسنودة، وتحتها الاقتباس واسم الكتاب ورقم المقطع من المقطع نفسه.
+   * ولو مفيش جملة فضلت، النتيجة رفض صريح — مش نص مخترع ومش صمت.
+   */
+  function nvkVerified(question, modelText, opts) {
+    opts = opts || {};
+    var q = String(question || '').trim();
+    var res = nvkSearch(q, { limit: opts.searchLimit || 3, disc: opts.disc });
+    var f = nvkFormat(res, { limit: opts.limit || 2 });
+    if (!f.ok) {
+      return { ok: false, state: (res && res.state) || 'no_match', text: f.text, dropped: [], hits: [] };
+    }
+    var v = nvkVerify(modelText, res.hits, opts.minShare);
+    if (!v.ok) {
+      return { ok: false, state: 'unsupported', text: STATE_TEXT.weak, dropped: v.dropped, hits: res.hits };
+    }
+    return { ok: true, state: 'ok', text: v.text + '\n\n' + f.text, dropped: v.dropped, kept: v.kept, hits: res.hits };
   }
 
 
@@ -267,7 +292,7 @@
   var api = {
     VERSION: VERSION, THRESHOLD: THRESHOLD,
     normalize: nvkNormalize, tokens: nvkTokens, groups: nvkGroups, expression: nvkExpression,
-    status: nvkStatus, search: nvkSearch, verify: nvkVerify, format: nvkFormat,
+    status: nvkStatus, search: nvkSearch, verify: nvkVerify, format: nvkFormat, verified: nvkVerified,
     tool: nvkTool, canned: nvkCanned, answer: nvkAnswer, STATE_TEXT: STATE_TEXT
   };
   if (typeof window !== 'undefined') { window.NovaKnowledgePage = api; }

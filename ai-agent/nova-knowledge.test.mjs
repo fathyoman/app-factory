@@ -176,3 +176,47 @@ test('الأولوية: بنك ثم بحث ثم موديل', () => {
   clearBridge();
   assert.equal(k.answer(q).via, 'model');
 });
+
+/* ---- التحقق موصول بمسار الرد: مفيش جملة توصل لفتحي من غير سند ---- */
+
+test('رد الموديل: الجمل المسنودة بتفضل، واللي مش مسنودة بتتشال، والاقتباس والمصدر بيفضلوا', () => {
+  const hit = { conf: 0.8, title: 'الطب النبوي', author: 'ابن القيم', ord: 2, quote: 'الرقية الشرعية تكون بالقرآن والأدعية المأثورة' };
+  fakeBridge({ status: { ready: true }, search: { ok: true, hits: [hit] } });
+  const model = 'الرقية الشرعية تكون بالقرآن والأدعية المأثورة. وأفضل وقت ليها بعد صلاة الفجر في المسجد الكبير.';
+  const r = k.verified('الرقية الشرعية', model);
+  assert.equal(r.ok, true);
+  assert.equal(r.dropped.length, 1, 'الجملة غير المسنودة اتشالت');
+  assert.ok(r.text.indexOf('صلاة الفجر') < 0, 'الجملة غير المسنودة ظهرت في الرد');
+  assert.ok(r.text.indexOf('الرقية الشرعية تكون بالقرآن') >= 0, 'الجملة المسنودة اتشالت');
+  assert.match(r.text, /الطب النبوي/, 'اسم الكتاب اختفى');
+  assert.match(r.text, /مقطع 3/, 'رقم المقطع اختفى');
+});
+
+test('رد الموديل اللي مفيش فيه جملة مسنودة: رفض صريح، مش نص مخترع', () => {
+  const hit = { conf: 0.8, title: 'الطب النبوي', ord: 1, quote: 'الرقية الشرعية تكون بالقرآن والأدعية المأثورة' };
+  fakeBridge({ status: { ready: true }, search: { ok: true, hits: [hit] } });
+  const r = k.verified('الرقية الشرعية', 'الرقية بتتعمل بعد صلاة الفجر في المسجد الكبير دايماً.');
+  assert.equal(r.ok, false);
+  assert.equal(r.state, 'unsupported');
+  assert.equal(r.text, k.STATE_TEXT.weak);
+  assert.ok(r.text.indexOf('صلاة الفجر') < 0);
+  assert.equal(r.dropped.length, 1);
+});
+
+test('مفيش نتيجة بحث: التحقق مابيخترعش رد، بيقول «مفيش»', () => {
+  fakeBridge({ status: { ready: true }, search: { ok: true, hits: [] } });
+  const r = k.verified('طريقة عمل الكشري', 'الكشري بيتعمل بالرز والعدس.');
+  assert.equal(r.ok, false);
+  assert.equal(r.text, k.STATE_TEXT.no_match);
+  assert.ok(r.text.indexOf('العدس') < 0);
+});
+
+test('نص الأداة نفسه مسنود: الاقتباس اللي فيه بيعدّي التحقق', () => {
+  const hit = { conf: 0.9, title: 'الجفر الجامع', author: '', ord: 2, quote: 'الجفر علم الحروف' };
+  fakeBridge({ status: { ready: true }, search: { ok: true, hits: [hit] } });
+  const out = k.tool({ query: 'الجفر الجامع' });
+  assert.match(out, /الجفر علم الحروف/);
+  const v = k.verify(out, [hit]);
+  assert.equal(v.ok, true);
+  assert.ok(v.text.indexOf('الجفر علم الحروف') >= 0, 'الاقتباس اتشال في التحقق');
+});
