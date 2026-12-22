@@ -89,7 +89,10 @@ class KnowledgeStore(private val path: String) {
     private fun scalar(d: SQLiteDatabase, sql: String): String =
         try { d.rawQuery(sql, null).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" } } catch (t: Throwable) { "" }
 
-    private fun passagesTotal(): Int = scalar(open() ?: return 1, "select v from meta where k='passages'").toIntOrNull() ?: 1
+    private fun passagesTotal(): Int {
+        val d = open() ?: return 1
+        return scalar(d, "select v from meta where k='passages'").toIntOrNull() ?: 1
+    }
 
     private fun df(term: String): Int {
         dfCache[term]?.let { return it }
