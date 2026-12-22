@@ -78,3 +78,53 @@ test('a web bundle with no published digest is never stored', () => {
   assert.equal(nvShaParse(''), '', 'an empty digest must not become a match');
   assert.ok(!nvShaMatch('', ''), 'two missing digests are not a match');
 });
+
+// The page runs from file:///android_asset/www/index.html, and the WebView does not allow
+// universal access from file URLs (MainActivity.java: setAllowFileAccessFromFileURLs only), so a
+// fetch to the release-asset host is refused by the browser: github.com/.../releases/download/...
+// redirects to release-assets.githubusercontent.com, which sends no Access-Control-Allow-Origin.
+// The checksum therefore has to come from the API response the page already holds, where GitHub
+// publishes it as `digest` on the asset itself.
+function findWith(releases, opts) {
+  const c = vm.createContext({ console });
+  c.window = c;
+  c.fetch = async (u) => {
+    const url = String(u);
+    if (url.indexOf('api.github.com') >= 0) { return { ok: true, json: async () => releases }; }
+    if (opts && opts.checksumBlocked) { throw new TypeError('Failed to fetch'); }
+    return { ok: true, text: async () => (opts && opts.checksumText) || '' };
+  };
+  vm.runInContext(extract('nvUpFind') + '\n;globalThis.__f=nvUpFind;', c);
+  return c.__f();
+}
+
+const SHA = '544d6faad75d45b9820e168d552a82a6e4b4b3ee281ce3dd35162d1a4f1a7929';
+const rel1312 = {
+  tag_name: 'nova-1312', draft: false, html_url: 'https://github.com/o/r/releases/tag/nova-1312',
+  published_at: '2026-12-22T15:00:00Z',
+  assets: [
+    { name: 'apk.sha256', size: 80, browser_download_url: 'https://github.com/o/r/releases/download/nova-1312/apk.sha256' },
+    { name: 'signed.apk', size: 133684932, browser_download_url: 'https://github.com/o/r/releases/download/nova-1312/signed.apk', digest: 'sha256:' + SHA },
+  ],
+};
+
+test('the published sha is read from the API digest, so a blocked checksum download cannot stop the install', async () => {
+  const f = await findWith([rel1312], { checksumBlocked: true });
+  assert.equal(f.vc, 1312);
+  assert.equal(nvShaParse(f.digest), SHA, 'the digest on the APK asset is the published sha');
+});
+
+test('a release with no digest leaves the checksum file as the only source', async () => {
+  const noDigest = JSON.parse(JSON.stringify(rel1312));
+  delete noDigest.assets[1].digest;
+  const f = await findWith([noDigest], { checksumText: SHA + '  signed.apk\n' });
+  assert.equal(f.digest, '', 'a missing digest must stay empty');
+  assert.equal(nvShaParse(f.digest), '', 'a missing digest must never become a checksum');
+});
+
+test('the newest published version is still the one offered', async () => {
+  const older = { tag_name: 'nova-1311', draft: false, html_url: 'u', published_at: 'p', assets: [{ name: 'signed.apk', size: 1, browser_download_url: 'a' }] };
+  const f = await findWith([older, rel1312], { checksumBlocked: true });
+  assert.equal(f.vc, 1312);
+  assert.equal(f.tag, 'nova-1312');
+});

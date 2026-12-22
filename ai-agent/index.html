@@ -2423,7 +2423,11 @@ async function nvUpFind(){
       best={vc:vc,tag:rel.tag_name,
             url:rel.html_url||('https://github.com/fathyoman/app-factory/releases/tag/'+rel.tag_name),
             apk:apk.browser_download_url||apk.url,size:apk.size||0,at:rel.published_at||rel.created_at||'',
-            sha:sha?(sha.browser_download_url||sha.url):''};
+            sha:sha?(sha.browser_download_url||sha.url):'',
+            /* GitHub بيرجّع بصمة كل asset في digest جوه رد الـAPI نفسه. بناخدها من هناك لأن رابط
+               التنزيل (github.com/.../releases/download/...) بيحوّل لهوست ما بيبعتش
+               Access-Control-Allow-Origin، والصفحة شغالة من file:// فمش قادرة تنزّله. */
+            digest:apk.digest||''};
     }
   }
   if(!best){throw new Error('مفيش نسخة Nova منشورة');}
@@ -2492,8 +2496,8 @@ async function nvUpInstall(){
    stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+mb+' ميجا) في الخلفية...');
    /* التوكن فاضي بقصد: الأصل المنشور مش محتاج تصريح، والخدمة بتبعت الهيدر بس لو التوكن مش فاضي.
       البصمة بتتبعت مع الطلب: الخدمة بتحسبها على الملف اللي نزل وترفض التثبيت لو مش مطابقة. */
-   var wantHex='';
-   if(f.sha){try{var rsh=await fetch(f.sha);if(rsh.ok){wantHex=nvShaParse(await rsh.text());}}catch(e){}}
+   var wantHex=nvShaParse(f.digest);
+   if(!wantHex&&f.sha){try{var rsh=await fetch(f.sha);if(rsh.ok){wantHex=nvShaParse(await rsh.text());}}catch(e){}}
    if(!wantHex){
      nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
      return;
@@ -2512,9 +2516,9 @@ async function nvUpInstall(){
   var ab=await rz.arrayBuffer();
   stage='بتأكد إن الملف اللي نزل هو اللي اتبنى';
   nvUpMsg(stage+'...');
-  if(f.sha){
-    var want='';
-    try{var rs=await fetch(f.sha);if(rs.ok){want=nvShaParse(await rs.text());}}catch(e){}
+  if(f.digest||f.sha){
+    var want=nvShaParse(f.digest);
+    if(!want){try{var rs=await fetch(f.sha);if(rs.ok){want=nvShaParse(await rs.text());}}catch(e){}}
     if(!want){throw new Error('مقدرتش أقرا بصمة النسخة المنشورة، مش هثبت ملف مش متأكد منه');}
     var got=await nvShaHex(ab);
     if(!nvShaMatch(want,got)){
@@ -3878,6 +3882,12 @@ window.__novaSelfQuestions=async function(){
    يسأل «إيه الجديد» يروح للبنود المتولّدة من الكوميتات، ولو مش موجودة يقول «مش متأكد». */
 var NOVA_NOTES_ALIAS={1308:1307, /* 1311 مش بيلد موبايل: ده رقم الشحنة اللي بيسافر عليها التحديث الصغير اللي جوّه 1310 (1310.1)، فبنوده هي بنود 1310 نفسها. الرقم بيكبر عن النسخة المثبتة عشان الشل ميرفضش الشحنة. */1311:1310};
 var NOVA_NOTES={
+ /* 1313: قاعدة الحزم الصغيرة فوق 1312. بندين بس: زرار تجربة المحرك (v18)،
+    وإصلاح بصمة «تنزيل النسخة بالكاملة» اللي كان بيمنع التحديث الكامل (v19). */
+ 1313:[
+  {t:'زرار «جرّب تحميل المحرك» في «دماغ نوفا»',try:'الإعدادات ← دماغ نوفا ← «جرّب تحميل المحرك». لازم يبدأ التحميل فعلًا، ويوريك الموديل والحالة والرام المطلوبة والمتاحة وهل تكفي، والسبب لو فشل.'},
+  {t:'«تنزيل النسخة بالكاملة» بقى بيفتح شاشة التثبيت بدل ما يقول «مش منشورة معاها بصمة»',try:'الإعدادات ← تحديث Nova ← «تنزيل النسخة بالكاملة». لازم ينزّل ويقول مطابق للنسخة المنشورة، وبعدها تفتح شاشة التثبيت.'}
+ ],
  /* 1312: خطّ الشكل الجديد فوق 1311. البنود دي مكتوبة من الفرق اللي في الكود نفسه:
     تحية واقتراحات في الشاشة الفاضية، تنسيق الردود، وسماعة/مشاركة تحت كل رد. */
  1312:[
