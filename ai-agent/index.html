@@ -142,7 +142,12 @@ header button.on::after{content:'';position:absolute;top:6px;right:6px;width:8px
 #settings .linkrow a{color:#a8c7fa;font-size:14px;padding:6px 0}
 #settings .sfoot{position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#131314 38%)}
 #settings .savebtn{width:100%;background:#a8c7fa!important;color:#062e6f!important;border:0;border-radius:26px!important;padding:14px!important;font-size:16px!important;font-weight:600}
-#toast{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);background:#e3e3e3;color:#131314;padding:10px 20px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s}
+#toast{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);background:#e3e3e3;color:#131314;padding:10px 20px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:calc(100vw - 24px);box-sizing:border-box;overflow-wrap:anywhere;text-align:center}
+/* صف أزرار التحديث: كان flex من غير التفاف، فالأزرار كانت بتطلع برّه الشاشة على 288–360.
+   دلوقتي بيلتف، وكل زرار مقيّد بعرض الشاشة، والمسافة بينهم بتتحسب جوه العرض. */
+#otaBtns,#otaRoll{flex-wrap:wrap;box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;padding:10px 12px;gap:8px}
+#otaBtns button,#otaRoll button{max-width:100%;min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;font-size:14px;padding:10px 12px;border:0;border-radius:10px;background:#0e7490;color:#fff}
+#otaNote{max-width:100%;overflow-wrap:anywhere}
 #toast.show{opacity:1}
 
 /* v31 */
@@ -2760,7 +2765,12 @@ async function nvOtaShow(){
  var shown=fmtVer(VC,info.seq||1);
  var kb=Math.max(1,Math.round((info.size||0)/1024));
  if(String(info.sha)===String(localStorage.getItem('nvOtaSha')||'')){
-   nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل عندك بالفعل.');
+   nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل عندك بالفعل والبصمة مطابقة.');
+   /* لو إحنا اللي طبقناه أوتوماتيك قبل كده، مفيش ريلود تاني: اللوب هنا بيقفل التطبيق على نفسه. */
+   if(String(localStorage.getItem('nvOtaAuto')||'')===String(info.ver||'')){
+     nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل ومطبّق. لو الشاشة لسه قديمة، اقفل التطبيق وافتحه.');
+     return;
+   }
    btn('طبّق دلوقتي',nvOtaApply);
    return;
  }
@@ -2836,8 +2846,14 @@ async function nvOtaDownload(info){
    localStorage.setItem('nvOtaSeq',String(info.seq||1));
    localStorage.setItem('nvOtaSha',String(want));
    localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
-   nvOtaMsg('نزل تحديث '+fmtVer(window.__nvVC,info.seq||1)+' ('+Math.max(1,Math.round((info.size||0)/1024))+' كيلو). اضغط «طبّق دلوقتي» أو اقفل التطبيق وافتحه.');
-   var box=document.getElementById('otaBtns');if(box){var b=document.createElement('button');b.textContent='طبّق دلوقتي';b.onclick=nvOtaApply;box.appendChild(b);}
+   /* طلب فتحي ٢٢ ديسمبر: التنزيل بيطبّق لوحده. البصمة اتأكدت فوق قبل التخزين،
+      فمفيش خطوة تانية غير لما التطبيق التلقائي نفسه يفشل. */
+   var _ver=fmtVer(window.__nvVC,info.seq||1);
+   nvOtaMsg('نزل تحديث '+_ver+' ('+Math.max(1,Math.round((info.size||0)/1024))+' كيلو) والبصمة مطابقة. بطبّقه دلوقتي…');
+   /* العلامة بتتحط بعد التطبيق نفسه: لو التطبيق رمى، الشاشة لازم تفضل فيها زرار
+      «طبّق دلوقتي» بدل ما تقول «مطبّق» وهو مااتطبقش. */
+   try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));}
+   catch(e){nvOtaMsg('نزل التحديث والبصمة مطابقة، بس التطبيق التلقائي مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
   });
  }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
 }
@@ -3978,7 +3994,8 @@ var NOVA_NOTES={
    {t:'نوفا تقول الغلط فين بالاسم والسطر',try:'اسألها: إيه المشكلة في السجل؟'},
    {t:'أي إصلاح بتستأذنك الأول: شاشة فيها هيتغيّر إيه وليه، وزرار سماح ورفض، ومفيش تغيير قبل السماح',try:'لما تقترح إصلاح، الشاشة بتظهر لوحدها'},
    {t:'بعد السماح بتفحص نفسها ١٢ فحص، ولو أي واحد فشل التعديل بيرجع في نفس اللحظة',try:'التستات: nova-patch.test.mjs'},
-   {t:'«رجّع آخر خطوة» بترجّع آخر تعديل، ولو مش قابل للعكس بتقول كده',try:'قول: رجّع آخر خطوة'}
+   {t:'«رجّع آخر خطوة» بترجّع آخر تعديل، ولو مش قابل للعكس بتقول كده',try:'قول: رجّع آخر خطوة'},
+   {t:'التحديث بقى يطبّق لوحده بعد ما البصمة تتأكد، وأزرار التحديث بقت جوه الشاشة',try:'لما ينزل تحديث، التطبيق يطبّقه من غير دوسة'}
  ],
  /* 1312: خطّ الشكل الجديد فوق 1311. البنود دي مكتوبة من الفرق اللي في الكود نفسه:
     تحية واقتراحات في الشاشة الفاضية، تنسيق الردود، وسماعة/مشاركة تحت كل رد. */
