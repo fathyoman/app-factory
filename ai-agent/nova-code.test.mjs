@@ -297,7 +297,10 @@ test('تعريف جوّه دالة تانية: بيتشاف في القراءة�
   assert.equal(b.count, 2, 'القراءة ماشافتش التعريفين');
   assert.equal(b.onWindow, false);
   assert.equal(b.collision, false, 'اتقال تعارض ومفيش نسخة عامة تثبته');
-  assert.match(w.ctx.NovaCode.reportLog(), /مفيش تعارض مؤكد/);
+  const rep = w.ctx.NovaCode.reportLog();
+  assert.match(rep, /مفيش دليل تعارض عام/);
+  assert.doesNotMatch(rep, /ده تعارض حقيقي/);
+  assert.doesNotMatch(rep, /\(عام\)/, 'الرد لسه بيقول «عام» على تعريف في بلوك مفتوح');
 });
 
 test('الصفحة الحقيقية: build أربع تعريفات ومفيش تعارض بينهم', () => {
@@ -323,8 +326,10 @@ test('تقرير السجل بيقول «مفيش تعارض مؤكد» بدل �
   ]));
   const rep = w.ctx.NovaCode.reportLog();
   assert.match(rep, /build/);
-  assert.match(rep, /مفيش تعارض مؤكد/);
+  assert.match(rep, /مفيش دليل تعارض عام/);
   assert.doesNotMatch(rep, /ده تعارض حقيقي/);
+  /* ممنوع التناقض: «عام» على تعريف + «مفيش نسخة على window» في نفس السطر. */
+  assert.doesNotMatch(rep, /بلوك مفتوح\)[^\n]*مفيش نسخة على window/);
 });
 
 test('سطر الشات بيوصف الاسم المتكرّر بحالته مش بإلغاء', () => {

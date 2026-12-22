@@ -11345,6 +11345,22 @@ window.__nvBooted=1;
  */
 var NovaCode=(function(){
   var built=null;
+  /* documentElement.outerHTML بيبدأ من <html>، فالأسطر اللي قبله (تعليق البناء وdoctype)
+     مش محسوبة، وكل رقم سطر كان أقل من رقم الملف. بنعدّهم من عُقد المستند. */
+  function lineOffset(){
+    try{
+      var d=(typeof document!=='undefined')?document:null;
+      if(!d||!d.childNodes){return 0;}
+      var n=0;
+      for(var i=0;i<d.childNodes.length;i++){
+        var nd=d.childNodes[i];
+        if(!nd){continue;}
+        if(nd.nodeType===8){n+=String(nd.data||'').split('\n').length;}
+        else if(nd.nodeType===10){n+=1;}
+      }
+      return n;
+    }catch(e){return 0;}
+  }
   function source(){
     try{
       var d=(typeof document!=='undefined')?document:null;
@@ -11421,6 +11437,7 @@ var NovaCode=(function(){
     var src=source();
     var lines=src.split('\n');
     var blocks=blocksOf(lines);
+    var LO=lineOffset();
     var offs=[],acc=0;
     for(var i=0;i<lines.length;i++){offs.push(acc);acc+=lines[i].length+1;}
     var byName={},fns=[];
@@ -11433,7 +11450,7 @@ var NovaCode=(function(){
         var m=/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(rows[r]);
         if(!m){continue;}
         var name=m[1];
-        var line=bl.from+2+r;
+        var line=bl.from+2+r+LO;
         /* التعريف على مستوى البلوك بيبدأ من أول السطر: كل دوال الصفحة المكتوبة على المستوى
            الأعلى عند العمود صفر، واللي جوّه دالة تانية متباعد بمسافة. (مسح الأقواس كان بيغلط
            في الحالتين: قوس في نص أو تعبير نمطي بيبوّظه، وحدود الدالة بتتقفل غلط.) */
@@ -11463,7 +11480,7 @@ var NovaCode=(function(){
       for(var r2=0;r2<rows2.length;r2++){
         var names=callsIn(rows2[r2],'');
         for(var q=0;q<names.length;q++){
-          if(!outside[names[q]]){outside[names[q]]={line:blocks[b2].from+2+r2,block:blocks[b2].n};}
+          if(!outside[names[q]]){outside[names[q]]={line:blocks[b2].from+2+r2+LO,block:blocks[b2].n};}
         }
       }
     }
@@ -11515,9 +11532,13 @@ var NovaCode=(function(){
     var ix=build(),out=[];
     for(var name in ix.byName){
       var list=ix.byName[name];
-      var _hg=false;
-      for(var g=0;g<list.length;g++){if(!list[g].iife){_hg=true;}}
-      if(_hg){continue;}
+      var _call=ix.outside[name],_hg=false,_local=false;
+      for(var g=0;g<list.length;g++){
+        if(!list[g].iife){_hg=true;}
+        /* بلوك النداء نفسه بيعرّف الاسم؟ يبقى النداء بيتحل محليًا، مش ثقب. */
+        if(_call&&list[g].block===_call.block){_local=true;}
+      }
+      if(_hg||_local){continue;}
       for(var i=0;i<list.length;i++){
         var e=list[i];
         if(!e.iife||e.exported){continue;}
@@ -11588,11 +11609,15 @@ var NovaCode=(function(){
       n++;
       if(n>(limit||3)){continue;}
       var b=bindings(name),lv={line:b.liveLine,type:b.onWindow?'function':'undefined'};
-      var where=b.defs.map(function(d){return d.line+(d.iife?' (مقفول)':' (عام)');}).join('، ');
+      var where=b.defs.map(function(d){return d.line+(d.iife?' (مقفول)':' (بلوك مفتوح)');}).join('، ');
       if(b.collision){
         lines.push('• '+name+': '+list.length+' تعريفات ('+where+') — تعريفين في نطاق عام واحد، واللي بيشتغل سطر '+b.winner+'. ده تعارض حقيقي.');
       }else{
-        var liveTxt=(lv.line?('اللي شغال دلوقتي: سطر '+lv.line):(lv.type==='undefined'?('مفيش نسخة عامة (window.'+name+' = undefined)'):'النسخة العامة مش مطابقة لأي تعريف في الصفحة'));
+        /* مفيش نسخة على window ≠ «التعريفين عامّين». التعريف في بلوك مفتوح ممكن يكون جوّه دالة
+           أعمق، فالجملة لازم تقول اللي اتأكد بس. */
+        var liveTxt=(lv.line?('اللي شغال دلوقتي: سطر '+lv.line):(lv.type==='undefined'
+          ?('مفيش نسخة على window (window.'+name+' = undefined)، فمفيش دليل تعارض عام')
+          :'النسخة على window مش مطابقة لأي تعريف في الصفحة'));
         lines.push('• '+name+': '+list.length+' تعريفات ('+where+') — مفيش تعارض مؤكد · '+liveTxt);
       }
     }
