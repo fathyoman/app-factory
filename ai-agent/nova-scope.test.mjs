@@ -15,7 +15,13 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
+/* The page under test is the repo's own page by default. A published bundle is one file on its own,
+   so it is passed in as the first argument, with the folder that holds the script files the page
+   loads as the second:  node ai-agent/nova-scope.test.mjs /tmp/out/nova-web.html /tmp/app-factory/ai-agent */
+const pagePath = process.argv[2] || join(here, 'index.html');
+const jsDir = process.argv[3] || here;
+const page = readFileSync(pagePath, 'utf8');
+console.log('الصفحة اللي بتتفحص: ' + pagePath + ' (' + page.length + ' حرف)');
 const lines = page.split('\n');
 
 let failures = 0;
@@ -52,7 +58,7 @@ const elsewhere = new Set();
 for (const m of outer.matchAll(/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) { elsewhere.add(m[1]); }
 for (const src of page.matchAll(/<script src="([^"]+)\.js"><\/script>/g)) {
   let js = '';
-  try { js = readFileSync(join(here, src[1] + '.js'), 'utf8'); } catch (e) { continue; }
+  try { js = readFileSync(join(jsDir, src[1] + '.js'), 'utf8'); } catch (e) { continue; }
   for (const m of js.matchAll(/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) { elsewhere.add(m[1]); }
   for (const m of js.matchAll(/^\s*(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=/gm)) { elsewhere.add(m[1]); }
 }
@@ -70,6 +76,13 @@ if (missing.length) {
 }
 
 /* ---- and the name from the phone screenshot, by name --------------------------------------- */
+/* The eleven names that were invisible on 1310, by name, so the check says which one is missing. */
+const ELEVEN = ['nvArzActive', 'nvVoiceStart', 'vsEngine', 'glEnabled', 'glClose', 'endLiveUI',
+  'vlList', 'voicePlayed', 'arzSpeedPaint', 'micWhy', 'restore'];
+const notThere = ELEVEN.filter((n) => !new RegExp('window\\.' + n + '\\s*=\\s*' + n).test(page));
+if (notThere.length) { bad('منشورة على window: ناقص ' + notThere.join(', ')); }
+else { ok('الـ11 اسم منشورين على window: ' + ELEVEN.join(', ')); }
+
 for (const name of ['nvArzActive', 'nnSpeak']) {
   const declared = new RegExp('function\\s+' + name + '\\s*\\(').test(page);
   const pub = new RegExp('window\\.' + name + '\\s*=\\s*' + name).test(page);
