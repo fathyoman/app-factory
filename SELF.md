@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 112 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 113 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -42,7 +42,7 @@
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:1865
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:7324
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:8392
+- **الشاشة الحية** (live) — ai-agent/index.html:8510
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
@@ -265,7 +265,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (112)
+## الإعدادات (localStorage) (113)
 | id |
 |---|
 | aiAdhkar |
@@ -283,6 +283,7 @@
 | aiDebug |
 | aiDeviceVoice |
 | aiDiagLog |
+| aiDlPending |
 | aiDraftAttach |
 | aiDry |
 | aiElKey |

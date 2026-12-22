@@ -7686,6 +7686,110 @@ window.NovaInit={decide:nvInitDecide,mark:nvInitMark,snooze:nvInitSnooze,mute:nv
   max:NV_INIT_MAX_PER_DAY,snoozeDays:NV_INIT_SNOOZE_DAYS,command:nvInitCommand,onOpen:nvInitOnOpen};
 /* ===== نهاية «نوفا تبدأ الكلام» ===== */
 
+/* ===== الموديلات والتنزيل بأمر عادي: حتمي، قبل أي مزوّد =====
+ * نوفا بتعرف القايمة كلها (models.json + الموجود فعلًا)، وبتغيّر التثبيت بأمر، وبتنزّل اللي ناقص
+ * من غير ما تطلب من المستخدم يدوس — بس بحدّ: أي تنزيل أكبر من ٥٠ ميجا بتقول حجمه الأول وتسأل.
+ * ولو النت واقف بتقول كده قبل ما تبدأ. اللي مش قادرة تتأكد منه (واي فاي/مساحة) بتقوله صريح،
+ * مش بتدّعي إنها فحصته.
+ */
+var NV_DL_BIG=50*1024*1024;
+function nvMb(b){var n=Number(b)||0;return (n>=1073741824?((n/1073741824).toFixed(1)+' جيجا'):(Math.round(n/1048576)+' ميجا'));}
+function nvModelCatalog(){
+  var out=[{id:'gemini',label:'Gemini',kind:'cloud'},{id:'groq',label:'Groq',kind:'cloud'},
+           {id:'openrouter',label:'OpenRouter',kind:'cloud'},{id:'local',label:'الموبايل (دماغ نوفا)',kind:'local'}];
+  try{
+    var v=window.__nvModelLabels||{};
+    Object.keys(v).forEach(function(k){out.push({id:k,label:String(v[k]),kind:'cloud'});});
+  }catch(e){}
+  return out;
+}
+/* الاسم اللي المستخدم بيقوله → مزود التطبيق. مش موجود = null (ومش بنخترع). */
+function nvModelAlias(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  var map=[['gemini','gemini'],['جوجل','gemini'],['جيميناي','gemini'],['google','gemini'],
+           ['groq','groq'],['جروك','groq'],['openrouter','openrouter'],['اوروبن','openrouter'],
+           ['الموبايل','local'],['المحلي','local'],['دماغ نوفا','local'],['local','local'],['النيتف','local']];
+  for(var i=0;i<map.length;i++){if(t.indexOf(nvProjNorm(map[i][0]))>=0){return map[i][1];}}
+  return null;
+}
+function nvCurrentPin(){try{return String(localStorage.getItem('aiModelPin')||'');}catch(e){return '';}}
+function nvModelCmd(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  if(/ايه الموديلات|الموديلات المتاحه|ايه المتاح|قايمه الموديلات/.test(t)){
+    var list=nvModelCatalog();
+    var cur=nvCurrentPin()||'مفيش مثبت';
+    return {action:'list',reply:'المتاح دلوقتي: '+list.map(function(m){return m.label+' ('+m.id+')';}).join('، ')+'.\nالمثبّت دلوقتي: '+cur+'. تقدر تقول «استخدم Gemini» أو «رجّع الموبايل».'};
+  }
+  /* النص هنا مطبّع (الشدة والتشكيل بيتشالوا)، فالمقارنة على الشكل المطبّع: «رجع» مش «رجّع». */
+  if(/استخدم |شغل |حول ل|بدل ل|خليك علي|رجع الموبايل|رجع المحلي|رجع النيتف/.test(t)){
+    var want=nvModelAlias(txt);
+    if(!want){
+      return {action:'unknown',reply:'الموديل ده مش في القايمة عندي، ومش هخترع واحد. المتاح: '+nvModelCatalog().map(function(m){return m.label;}).join('، ')+'.'};
+    }
+    var label=(nvModelCatalog().filter(function(m){return m.id===want;})[0]||{}).label||want;
+    try{localStorage.setItem('aiModelPin',want);localStorage.setItem('aiModelModeUser','single');}catch(e){}
+    return {action:'switch',pin:want,reply:'تمام، غيّرت الموديل لـ'+label+' ('+want+'). من هنا الردود بتيجي منه، وأي وقت تقول «رجّع الموبايل» أرجع.'};
+  }
+  return null;
+}
+/* التنزيل: الهدف وحجمه من الأرقام المثبتة في الكود، مش من التخمين. */
+function nvDlTargets(){
+  return {
+    voice:{label:'موديل الصوت المصري (tiny-voca)',bytes:27285164,run:function(){try{if(window.NativeArz&&NativeArz.download){NativeArz.download();return true;}}catch(e){}return false;}},
+    brain:{label:'دماغ نوفا على الموبايل',bytes:396705472,run:function(){try{if(typeof brainDl==='function'){brainDl();return true;}}catch(e){}return false;}},
+    asr:{label:'موديل التفريغ العربي',bytes:0,run:function(){try{if(typeof nvAsrDownload==='function'){nvAsrDownload();return true;}}catch(e){}return false;}}
+  };
+}
+function nvDlCmd(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  if(!/نزل|تنزيل|حمل|نزّل/.test(t)){return null;}
+  var targets=nvDlTargets();
+  var want=null;
+  if(/صوت|tiny|فوكال|نبره/.test(t)){want='voice';}
+  else if(/دماغ|موديل الموبايل|موديل المحلي|brain/.test(t)){want='brain';}
+  else if(/تفريغ|asr|تحويل الكلام/.test(t)){want='asr';}
+  if(!want){return null;}
+  var tg=targets[want];
+  var online=(typeof navigator!=='undefined'&&typeof navigator.onLine==='boolean')?navigator.onLine:true;
+  if(!online){
+    return {action:'offline',target:want,reply:'النت واقف دلوقتي، فمش هبدأ تنزيل '+tg.label+'. أول ما يرجع قول «نزّل» وأنا أكمّل.'};
+  }
+  var big=tg.bytes>NV_DL_BIG||tg.bytes===0;
+  if(big){
+    var sizeLine=tg.bytes?('حجمه '+nvMb(tg.bytes)):'حجمه مش متسجّل عندي بالظبط';
+    return {action:'ask',target:want,bytes:tg.bytes,
+      reply:'تنزيل '+tg.label+' — '+sizeLine+'. ده أكبر من ٥٠ ميجا، فمحتاج موافقتك: أنزّله؟ (قول «نزّله» أو «مش دلوقتي»)'};
+  }
+  var started=false;
+  try{started=tg.run();}catch(e){started=false;}
+  return {action:started?'start':'failed',target:want,bytes:tg.bytes,
+    reply:started?('بنزّل '+tg.label+' ('+nvMb(tg.bytes)+'). هقولك أول ما يخلص.'):('مقدرتش أبدأ تنزيل '+tg.label+' — الجسر مش في النسخة دي.')};
+}
+function nvDlConfirm(txt){
+  var t=nvProjNorm(txt);
+  if(!t){return null;}
+  var pending=null;
+  try{pending=JSON.parse(localStorage.getItem('aiDlPending')||'null');}catch(e){pending=null;}
+  if(!pending||!pending.target){return null;}
+  if(/^نزله|^نزلو|^ايوة نزل|^تمام نزل/.test(t)){
+    var tg=nvDlTargets()[pending.target];
+    if(!tg){try{localStorage.removeItem('aiDlPending');}catch(e){}return null;}
+    var ok=false;try{ok=tg.run();}catch(e){ok=false;}
+    try{localStorage.removeItem('aiDlPending');}catch(e){}
+    return {action:ok?'start':'failed',reply:ok?('بنزّل '+tg.label+' ('+nvMb(tg.bytes)+'). هقولك أول ما يخلص.'):('مقدرتش أبدأ تنزيل '+tg.label+'.')};
+  }
+  if(/^مش دلوقتي|^مش دلوقت|^لا مش/.test(t)){
+    try{localStorage.removeItem('aiDlPending');}catch(e){}
+    return {action:'declined',reply:'تمام، مش هنزّل حاجة دلوقتي. قول «نزّل» وقت ما تحب.'};
+  }
+  return null;
+}
+window.NovaModelCmd={model:nvModelCmd,download:nvDlCmd,confirm:nvDlConfirm,catalog:nvModelCatalog,alias:nvModelAlias,mb:nvMb,big:NV_DL_BIG,targets:nvDlTargets};
+/* ===== نهاية «الموديلات والتنزيل بأمر عادي» ===== */
+
 function visionSt(){var b=visionB();if(!b||!b.statusJson){return {ready:false,why:'الجسر مش في النسخة دي'};}try{return JSON.parse(b.statusJson()||'{}')||{ready:false,why:'حالة فاضية'};}catch(e){return {ready:false,why:String((e&&e.message)||e)};}}
 function visionReady(){return !!visionSt().ready;}
 function visionRead(base64,ms){
@@ -7811,6 +7915,20 @@ async function send(source){
         addMsg('bot',_q.answer);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_q.answer);HIST.push({role:'model',text:_q.answer,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
+        return;
+      }
+    }
+    /* الموديلات والتنزيل: تبديل بالمصري أو الفصحى، وسؤال قبل أي تنزيل كبير. حتمي، قبل أي مزوّد. */
+    if(_t&&!pendingAttach&&window.NovaModelCmd){
+      var _mc=null;
+      try{_mc=nvDlConfirm(_t)||nvModelCmd(_t)||nvDlCmd(_t);}catch(e){_mc=null;}
+      if(_mc&&_mc.reply){
+        try{if(_mc.action==='ask'){localStorage.setItem('aiDlPending',JSON.stringify({target:_mc.target,bytes:_mc.bytes,at:Date.now()}));}}catch(e){}
+        _i.value='';
+        addMsg('me',_t);
+        addMsg('bot',_mc.reply);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_mc.reply);HIST.push({role:'model',text:_mc.reply,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_mc.reply);}}catch(e){}
         return;
       }
     }
