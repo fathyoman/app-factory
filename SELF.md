@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 152 زرار · 13 جسر · 29 صلاحية · 112 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 112 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -37,12 +37,12 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1264
+- **الإعدادات** (settings) — ai-agent/index.html:1265
   - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:1864
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7315
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:1865
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7324
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:8367
+- **الشاشة الحية** (live) — ai-agent/index.html:8392
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
@@ -203,7 +203,7 @@
 | (بلا id) | وقف الذاكرة مؤقتا | memPauseTap() | لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك |
 | (بلا id) | '+t.label+' · '+t.model+' | brainPick(\''+t.tier+'\') | '+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي |
 
-## الجسور (13)
+## الجسور (14)
 | id | java | where |
 |---|---|---|
 | NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:530 |
@@ -213,18 +213,20 @@
 | NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:558 |
 | NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:561 |
 | NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:564 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:568 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:569 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:572 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:592 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:593 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:603 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:572 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:573 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:576 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:596 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:597 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:607 |
 
 ### طرق الجسور
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
 - **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, statusJson, download, booksProbe, downloadProbe, deleteModel, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
+- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
@@ -386,7 +388,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (85)
+## الأدوات (86)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -458,6 +460,7 @@
 | compare_text | Compare two texts or file versions line by line and list what was added, removed. |  |
 | kb_add | Save a fact or snippet in the personal knowledge base with a title and tags. |  |
 | kb_search | Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo |  |
+| salma_search | Search the books library (the Salama knowledge base: sufism, spiritual sciences, dream interpretation, yoga, medicine, a |  |
 | decision_add | Record a decision with its reason, so it can be recalled later. |  |
 | decision_search | Search past recorded decisions (empty query lists the latest). |  |
 | weekly_report | Build a weekly report: tasks done and open, time spent, wird streak. |  |
