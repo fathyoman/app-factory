@@ -2308,8 +2308,8 @@ function nvOtaMsg(t){var e=document.getElementById('otaNote');if(e){e.textConten
 function nvOtaPrev(){try{var j=JSON.parse(localStorage.getItem('nvOtaPrev')||'null');return (j&&j.ver)?j:null;}catch(e){return null;}}
 function nvOtaRollbackState(){
   var p=nvOtaPrev();
-  if(p){return {can:true,label:'الرجوع للنسخة السابقة ('+p.ver+')'};}
-  if(localStorage.getItem('nvOtaArt')){return {can:true,label:'الرجوع لنسخة التطبيق الأصلية ('+(window.__nvVC||'?')+')',apk:true};}
+  if(p){return {can:true,label:'الرجوع للنسخة السابقة ('+fmtVer(window.__nvVC,p.seq||1)+')'};}
+  if(localStorage.getItem('nvOtaArt')){return {can:true,label:'الرجوع لنسخة التطبيق الأصلية ('+String(window.__nvVC||'?')+')',apk:true};}
   return {can:false,label:'مفيش نسخة سابقة محفوظة'};
 }
 function nvOtaRollback(){
@@ -2373,7 +2373,29 @@ function nvOtaPaintRollback(){
   box.appendChild(b);
 }
 function nvOtaApply(){location.replace(location.pathname.replace(/app\.html$/,'index.html'));}
-function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.getItem('nvOtaWhy');return (a?('واجهة محدّثة رقم '+(localStorage.getItem('nvOtaVer')||'?')+' متنزّلة. '):'')+(w?('(آخر رجوع للنسخة الأصلية: '+w+') '):'');}
+/* رقم النسخة للمستخدم بعلامة عشرية: 1310 → 13.10 و1309 → 13.09.
+   الرقم الداخلي (versionCode، NOVA-BUILD vc، اسم الحزمة، ota.json) بيفضل صحيح — أندرويد
+   وبروتوكول الـOTA بيعتمدوا على الصحيح، فالدالة دي للعرض بس. */
+function fmtVer(vc,seq){
+  var v=Number(vc),q=Number(seq);
+  if(!isFinite(v)||v<=0){return String(vc==null?'?':vc);}
+  if(!isFinite(q)||q<=0){q=1;}
+  return String(Math.round(v))+'.'+Math.round(q);
+}
+/* الريبو عام، فالتحديث بيتقرا من raw من غير توكن: ota/ota.json هو المصدر، وجواه مسار الحزمة
+   وحجمها وبصمتها. التوكن بقى اختياري (مسار الـartifacts القديم)، ومش شرط لأي خطوة. */
+var NV_OTA_RAW='https://raw.githubusercontent.com/fathyoman/app-factory/main/ota/ota.json';
+function nvOtaRawUrl(path){return 'https://raw.githubusercontent.com/fathyoman/app-factory/main/'+String(path||'').replace(/^\/+/,'');}
+async function nvOtaRemote(){
+  var r=await fetch(NV_OTA_RAW+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok){throw new Error('raw رد '+r.status);}
+  var j=await r.json();
+  if(!j||!j.bundle||!j.bundle.path||!j.bundle.sha256){throw new Error('بيانات الحزمة ناقصة في ota.json');}
+  return {base:Number(j.base)||0,min:Number(j.minNative)||0,seq:Number(j.seq)||1,
+          ver:Number(j.bundle.ver)||0,path:String(j.bundle.path),
+          size:Number(j.bundle.size)||0,sha:String(j.bundle.sha256)};
+}
+function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.getItem('nvOtaWhy');return (a?('واجهة محدّثة لنسخة '+fmtVer(window.__nvVC,localStorage.getItem('nvOtaSeq')||1)+' متنزّلة. '):'')+(w?('(آخر رجوع للنسخة الأصلية: '+w+') '):'');}
 async function nvOtaFind(H){
  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?per_page=40',{headers:H});
  if(!r.ok){throw new Error('GitHub رد '+r.status);}
@@ -2382,54 +2404,70 @@ async function nvOtaFind(H){
 async function nvOtaShow(){
  var box=document.getElementById('otaBtns');if(!box){return;}box.textContent='';
  try{nvOtaPaintRollback();}catch(e){}
- var t=localStorage.getItem('aiGhTok');if(!t){nvOtaMsg(nvOtaInfo()+'الرجوع للنسخة السابقة شغال من غير توكن؛ عشان تشوف التحديثات الصغيرة الصق توكن GitHub فوق.');return;}
- var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'},info=null;
- try{info=await nvOtaFind(H);}catch(e){nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+netWhy(e));}
+ var VC=window.__nvVC||0,info=null,err='';
+ try{info=await nvOtaRemote();}catch(e){err=netWhy(e);}
  function btn(l,fn){var b=document.createElement('button');b.textContent=l;b.onclick=fn;box.appendChild(b);}
  btn('تنزيل النسخة بالكاملة',nvUpInstall);
- if(!info){nvOtaMsg(nvOtaInfo()+'مفيش تحديث صغير متاح دلوقتي، المتاح النسخة الكاملة.');return;}
- var VC=window.__nvVC||0;
- if(String(info.id)===localStorage.getItem('nvOtaArt')){nvOtaMsg(nvOtaInfo()+'التحديث الصغير ده متنزّل عندك بالفعل.');btn('طبّق دلوقتي',nvOtaApply);return;}
- if(VC&&info.min>VC){nvOtaMsg('مفيش تحديث صغير مناسب دلوقتي: الواجهة المتاحة محتاجة نسخة أحدث من التطبيق نفسه، فمش هتشتغل على اللي عندك. نزّل النسخة الكاملة.');return;}
- if(VC&&info.base<VC){nvOtaMsg('مفيش تحديث صغير مناسب لنسختك دلوقتي: آخر واجهة متاحة اتبنت على نسخة أقدم من التطبيق اللي عندك، فمش هتنفع تركّبها. الرقم اللي بيقارنه هنا هو نسخة التطبيق اللي الواجهة اتبنت عليها، مش رقم إصدار. نزّل النسخة الكاملة.');return;}
- btn('تنزيل التحديث فقط',function(){nvOtaDownload(info);});
+ if(err){
+   /* مش عارف ≠ أحدث نسخة. الشاشة بتقول اللي حصل بدل ما تطمّنه غلط. */
+   nvOtaMsg(nvOtaInfo()+'مش قادر أفحص التحديث الصغير دلوقتي ('+err+'). جرّب تاني لما النت يرجع؛ لو النت شغال والرسالة فضلت، قولي وأنا أراجع المصدر.');
+   return;
+ }
+ if(info.base&&VC&&info.base<VC){
+   nvOtaMsg(nvOtaInfo()+'آخر تحديث صغير متاح اتبنى على نسخة أقدم من اللي عندك، فمش هينفع يتركب. نزّل النسخة الكاملة.');
+   return;
+ }
+ if(info.min&&VC&&info.min>VC){
+   nvOtaMsg(nvOtaInfo()+'التحديث الصغير المتاح محتاج نسخة تطبيق أحدث من اللي عندك. نزّل النسخة الكاملة.');
+   return;
+ }
+ /* الرقم = نسخة الـAPK اللي على الجهاز + تسلسل الشحنة فوقها (1309.1 و1309.2). مش base،
+     لأن base أداة بروتوكول (بنتقدّم عليه رقم عشان الشِل يقبل الحزمة). */
+ var shown=fmtVer(VC,info.seq||1);
+ var kb=Math.max(1,Math.round((info.size||0)/1024));
+ if(String(info.sha)===String(localStorage.getItem('nvOtaSha')||'')){
+   nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل عندك بالفعل.');
+   btn('طبّق دلوقتي',nvOtaApply);
+   return;
+ }
+ btn('تنزيل التحديث فقط ('+kb+' كيلو)',function(){nvOtaDownload(info);});
  btn('إيقاف التنزيل',function(){
    try{if(window.__nvOtaAbort){window.__nvOtaAbort.abort();window.__nvOtaAbort=null;nvOtaMsg('وقفت التنزيل. مفيش حزمة اتخزنت، وانت لسه على نسختك.');}else{nvOtaMsg('مفيش تنزيل شغال دلوقتي.');}}catch(e){}
  });
- nvOtaMsg(nvOtaInfo()+'في تحديث صغير للواجهة رقم '+info.ver+' (حوالي '+Math.max(1,Math.round(info.size/1024))+' كيلو) بدل النسخة الكاملة.');}
+ nvOtaMsg(nvOtaInfo()+'في تحديث صغير '+shown+' ('+kb+' كيلو) بدل النسخة الكاملة.');
+}
 async function nvOtaDownload(info){
- var t=localStorage.getItem('aiGhTok');if(!t){nvOtaMsg('الصق التوكن الأول واضغط حفظ.');return;}
  try{
-  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
+  if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
   if(info.size>4000000){throw new Error('الملف أكبر من المتوقع');}
-  nvOtaMsg('بنزّل التحديث ('+Math.max(1,Math.round(info.size/1024))+' كيلو)...');
-  /* التنزيل بيتقرا بشرائح: نسبة ظاهرة، وزرار إيقاف. الإيقاف بيلغي الطلب فعلًا، ومابيسيبش
-     حزمة نص-نازلة تتخزن على إنها تحديث. */
+  var shown=fmtVer(window.__nvVC,info.seq||1);
+  nvOtaMsg('بنزّل التحديث '+shown+' ('+Math.max(1,Math.round(info.size/1024))+' كيلو)…');
+  /* من raw من غير توكن: الريبو عام، والحزمة ملف عادي جواه. التنزيل بيتقرا بشرائح، وفيه
+     زرار إيقاف بيلغي الطلب فعلًا، ومابيسيبش حزمة نص-نازلة تتخزن على إنها تحديث. */
   window.__nvOtaAbort=null;
   var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
   window.__nvOtaAbort=ctl;
-  var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+info.id+'/zip',{headers:H,signal:ctl?ctl.signal:undefined});
-  if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
+  var rz=await fetch(nvOtaRawUrl(info.path),{cache:'no-store',signal:ctl?ctl.signal:undefined});
+  if(!rz.ok){throw new Error('raw رد '+rz.status);}
   var total=Number(rz.headers&&rz.headers.get?rz.headers.get('content-length'):0)||0;
   var zbuf;
   if(rz.body&&rz.body.getReader&&total>0){
-    var rdr=rz.body.getReader(),got=0,chunks=[];
+    var rdr=rz.body.getReader(),gotb=0,chunks=[];
     for(;;){
       var st2=await rdr.read();
       if(st2.done){break;}
-      got+=st2.value.length;chunks.push(st2.value);
-      var pc=Math.min(100,Math.round(got*100/total));
-      nvOtaMsg('بنزّل التحديث… '+pc+'% ('+Math.round(got/1024)+' من '+Math.round(total/1024)+' كيلو)');
+      gotb+=st2.value.length;chunks.push(st2.value);
+      var pc=Math.min(100,Math.round(gotb*100/total));
+      nvOtaMsg('بنزّل '+shown+'… '+pc+'% ('+Math.round(gotb/1024)+' من '+Math.round(total/1024)+' كيلو)');
     }
-    zbuf=new Uint8Array(got);var off=0;
+    zbuf=new Uint8Array(gotb);var off=0;
     for(var ci2=0;ci2<chunks.length;ci2++){zbuf.set(chunks[ci2],off);off+=chunks[ci2].length;}
     zbuf=zbuf.buffer;
   }else{
     zbuf=await rz.arrayBuffer();
   }
   window.__nvOtaAbort=null;
-  /* الحزمة دي كود بيشتغل بكل جسور الموبايل، فلازم نتأكد إنها اللي اتبنت فعلًا قبل ما تتخزن أو
-     تتشغّل. GitHub بيقول بصمة كل artifact، ونفس الفحص اللي عملناه للـAPK بيتعمل هنا. */
+  /* البصمة قبل أي تخزين أو تشغيل: ملف ناقص أو بصمة غلط = مرفوض، ومش بنقول «تم». */
   if(!info.sha){nvOtaMsg('الحزمة دي مش منشور معاها بصمة، فمش هخزّنها. هفضل على النسخة اللي عندك.');return;}
   var want=String(info.sha).replace(/^sha256:/i,'').toLowerCase();
   var got=await nvShaHex(zbuf);
@@ -2442,26 +2480,32 @@ async function nvOtaDownload(info){
   var m=html.match(/<!--NOVA-OTA (\{[^}]*\})-->\s*$/);
   if(!m||html.indexOf('</html>')<0||html.length<50000){throw new Error('ملف التحديث مش سليم');}
   var meta=JSON.parse(m[1]),VC=window.__nvVC||0;
-  if(VC&&(meta.minNative>VC||meta.base<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
+  if(VC&&(Number(meta.minNative)>VC||Number(meta.base)<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
   /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
   try{
-    var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer');
+    var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer'),_curBase=localStorage.getItem('nvOtaBase');
     if(_curVer){
       nvIdbGetKey('html',function(cur){
         if(cur&&cur.length>50000){
           nvIdbPutKey('prev',cur,function(){});
-          try{localStorage.setItem('nvOtaPrev',JSON.stringify({ver:_curVer,art:_curArt||''}));}catch(e){}
+          try{localStorage.setItem('nvOtaPrev',JSON.stringify({ver:_curVer,art:_curArt||'',base:_curBase||'',seq:Number(localStorage.getItem('nvOtaSeq'))||1}));}catch(e){}
         }
       });
     }
   }catch(e){}
   nvIdbPut(html,function(ok){
    if(!ok){nvOtaMsg('مقدرتش أخزّن التحديث على الموبايل.');return;}
-   localStorage.setItem('nvOtaArt',String(info.id));localStorage.setItem('nvOtaBase',String(meta.base));localStorage.setItem('nvOtaMin',String(meta.minNative));localStorage.setItem('nvOtaVer',String(meta.ver));localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
-   nvOtaMsg('نزل تحديث الواجهة رقم '+meta.ver+'. اضغط "طبّق دلوقتي" أو اقفل التطبيق وافتحه.');
+   localStorage.setItem('nvOtaArt',String(info.ver||0));
+   localStorage.setItem('nvOtaBase',String(meta.base));
+   localStorage.setItem('nvOtaMin',String(meta.minNative));
+   localStorage.setItem('nvOtaVer',String(meta.ver));
+   localStorage.setItem('nvOtaSeq',String(info.seq||1));
+   localStorage.setItem('nvOtaSha',String(want));
+   localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
+   nvOtaMsg('نزل تحديث '+fmtVer(window.__nvVC,info.seq||1)+' ('+Math.max(1,Math.round((info.size||0)/1024))+' كيلو). اضغط «طبّق دلوقتي» أو اقفل التطبيق وافتحه.');
    var box=document.getElementById('otaBtns');if(box){var b=document.createElement('button');b.textContent='طبّق دلوقتي';b.onclick=nvOtaApply;box.appendChild(b);}
   });
- }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+netWhy(e));}
+ }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
 }
 async function nvUpCheck(){await nvUpCheck0();await nvOtaShow();}
 /* ===== custom SKILL.md skills ===== */

@@ -55,6 +55,7 @@ const code = [
   sliceVar('CAP_GROUPS'),
   sliceVar('CAP_MISSING'),
   sliceVar('NOVA_NOTES_ALIAS'),
+  sliceFn('fmtVer'),
   sliceVar('NOVA_NOTES'),
   sliceFn('capGroupLine'),
   sliceFn('NV_PERM_BLOCKED'),

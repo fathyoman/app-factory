@@ -42,8 +42,10 @@ test('the update check uses it', () => {
 });
 
 test('the small-update paths use it too, so the raw text has one way in', () => {
-  assert.ok(page.includes("nvOtaMsg('مقدرتش أدوّر على التحديث الصغير: '+netWhy(e))"), 'the update search still prints raw text');
-  assert.ok(page.includes("nvOtaMsg('فشل تحديث الواجهة: '+netWhy(e))"), 'the page download still prints raw text');
+  /* البحث بقى من raw العام (من غير توكن)، والفحص اللي بيفشل بيقول «مش قادر أفحص» بسبب
+     مفهوم من netWhy — مش نص الخطأ الخام. */
+  assert.ok(/catch\(e\)\{err=netWhy\(e\);\}/.test(page), 'فحص التحديث الصغير بيطبع نص خام');
+  assert.ok(page.includes("nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));"), 'تنزيل الصفحة بيطبع نص خام');
 });
 
 test('the key test says «مفيش نت» when the check could not reach Google', () => {

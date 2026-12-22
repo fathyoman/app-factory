@@ -83,7 +83,7 @@ function world(opts) {
   vm.createContext(ctx);
   vm.runInContext(
     'window.__nvVC=' + (opts.vc || 1309) + ';\n'
-      + sliceFn('nvDb') + '\n' + sliceFn('nvIdbPut') + '\n' + sliceFn('nvIdbGetKey') + '\n'
+      + sliceFn('fmtVer') + '\n' + sliceFn('nvDb') + '\n' + sliceFn('nvIdbPut') + '\n' + sliceFn('nvIdbGetKey') + '\n'
       + sliceFn('nvIdbPutKey') + '\n' + sliceFn('nvIdbDelKey') + '\n' + sliceFn('nvOtaMsg') + '\n'
       + sliceFn('nvOtaApply') + '\n' + sliceFn('nvOtaPrev') + '\n' + sliceFn('nvOtaRollbackState') + '\n'
       + sliceFn('nvOtaRollback') + '\n' + sliceFn('nvOtaBad') + '\n' + sliceFn('nvOtaGood'),
@@ -157,4 +157,65 @@ test('من غير تحديث صغير شغال: العدّاد مابيتحرك�
   const w = world({});
   assert.equal(w.run('nvOtaBad("cut")'), false);
   assert.equal(w.store.nvOtaBadN, undefined);
+});
+
+/* ---- من غير توكن: الفحص والتنزيل من raw العام ---- */
+function netWorld(opts) {
+  opts = opts || {};
+  const said = [];
+  const store = {};
+  const ctx = {
+    console: { log() {} },
+    Date, Math, JSON, Number, String, isFinite, TextDecoder, TextEncoder,
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    },
+    nvOtaMsg: (t) => said.push(String(t)),
+    nvUpInstall: () => {},
+    nvOtaPaintRollback: () => {},
+    nvOtaApply: () => {},
+    nvOtaInfo: () => '',
+    netWhy: (e) => 'سبب: ' + ((e && e.message) || e),
+    nvShaHex: async () => 'abc',
+    nvShaMatch: (a, b) => String(a).toLowerCase() === String(b).toLowerCase(),
+    nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode('x') }),
+    nvIdbGetKey: (k, cb) => cb(null),
+    nvIdbPutKey: (k, v, cb) => cb(true),
+    nvIdbPut: (h, cb) => cb(false),
+    document: { getElementById: () => ({ textContent: '', appendChild() {} }), createElement: () => ({}) },
+    fetch: opts.fetch || (async () => { throw new Error('offline'); })
+  };
+  ctx.window = ctx; ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(
+    'window.__nvVC=1309;\nvar NV_OTA_RAW=' + JSON.stringify((page.match(/var NV_OTA_RAW='([^']+)'/) || [, ''])[1]) + ';\n'
+      + sliceFn('fmtVer') + '\n' + sliceFn('nvOtaRawUrl') + '\n' + sliceFn('nvOtaRemote') + '\n' + sliceFn('nvOtaShow'),
+    ctx
+  );
+  return { ctx, said, store, run: (c) => vm.runInContext(c, ctx) };
+}
+
+test('الفحص من غير توكن: بيقرا ota/ota.json من raw ويرجّع الحزمة', async () => {
+  const w = netWorld({
+    fetch: async (u) => {
+      assert.ok(String(u).indexOf('raw.githubusercontent.com') > 0, 'مش بيقرا من raw: ' + u);
+      assert.ok(String(u).indexOf('ota/ota.json') > 0);
+      return { ok: true, status: 200, json: async () => ({ base: 1309, minNative: 1012, seq: 2, bundle: { path: 'ota/bundles/x.zip', size: 388265, sha256: 'deadbeef', ver: 4 } }) };
+    }
+  });
+  const info = await w.run('nvOtaRemote()');
+  assert.equal(info.base, 1309);
+  assert.equal(info.seq, 2);
+  assert.equal(info.path, 'ota/bundles/x.zip');
+  assert.equal(info.sha, 'deadbeef');
+});
+
+test('الفحص من غير نت: بيقول «مش قادر أفحص» مش «إنت على أحدث نسخة»', async () => {
+  const w = netWorld({});
+  await w.run('nvOtaShow()');
+  const msg = w.said.join('\n');
+  assert.match(msg, /مش قادر أفحص/);
+  assert.ok(!/أحدث نسخة/.test(msg), 'لسه بيطمّنه إنه على أحدث نسخة وهو مش عارف');
 });

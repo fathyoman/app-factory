@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 115 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 152 زرار · 14 جسر · 29 صلاحية · 117 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -40,9 +40,9 @@
 - **الإعدادات** (settings) — ai-agent/index.html:1265
   - أزرار: offSetBtn، rumbleBtn، arzSpeedBtn، diagBigBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، حفظ، toolDel، offChatBtn، الأدوات، رجّع، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:1898
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7520
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:7564
   - أزرار: صوّر، إغلاق، dockMute، modeChip، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:8734
+- **الشاشة الحية** (live) — ai-agent/index.html:8778
   - أزرار: جرّب تاني، ألغي، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، back
@@ -265,7 +265,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (115)
+## الإعدادات (localStorage) (117)
 | id |
 |---|
 | aiAdhkar |
@@ -375,6 +375,8 @@
 | nvOtaBase |
 | nvOtaMin |
 | nvOtaPrev |
+| nvOtaSeq |
+| nvOtaSha |
 | nvOtaTry |
 | nvOtaVer |
 | nvOtaWhy |

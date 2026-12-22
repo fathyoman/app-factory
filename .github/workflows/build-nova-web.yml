@@ -2,6 +2,9 @@ name: Build Nova web bundle
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write   # الحزمة بتتكتب في الريبو نفسه عشان تتقرا من raw من غير توكن
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -48,3 +51,36 @@ jobs:
           name: ${{ env.ONAME }}
           path: out/nova-web.html
           retention-days: 90
+      # الحزمة بتتحفظ جوه الريبو نفسه، والريبو عام، فالتطبيق بيقراها من raw من غير توكن.
+      # artifacts بتتنضف بعد ٩٠ يوم وبتحتاج توكن؛ الملف في الريبو لا.
+      - name: Publish the bundle into the repo (public, no token for the app)
+        run: |
+          set -e
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          o = json.load(open('ota/ota.json'))
+          base, mn = int(o['base']), int(o['minNative'])
+          ver = int(os.environ['GITHUB_RUN_NUMBER'])
+          name = 'Nova-web-v%d-b%d.zip' % (ver, base)
+          path = 'ota/bundles/' + name
+          os.makedirs('ota/bundles', exist_ok=True)
+          with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              z.write('out/nova-web.html', 'nova-web.html')
+          raw = open(path, 'rb').read()
+          sha = hashlib.sha256(raw).hexdigest()
+          seq = (int(o.get('seq') or 0) + 1) if int(o.get('base') or 0) == base else 1
+          o['seq'] = seq
+          o['bundle'] = {'path': path, 'size': len(raw), 'sha256': sha, 'ver': ver}
+          json.dump(o, open('ota/ota.json', 'w'), ensure_ascii=False, indent=2)
+          open('ota/ota.json', 'a').write('\n')
+          print('bundle', path, len(raw), sha, 'seq', seq)
+          PY
+      - name: Commit the bundle and the pointer
+        run: |
+          set -e
+          git config user.name 'Nova release'
+          git config user.email 'nova@localhost'
+          git add ota/ota.json ota/bundles
+          git diff --cached --quiet && { echo 'nothing to commit'; exit 0; }
+          git commit -m "OTA: bundle ${{ env.ONAME }} (public, read from raw)"
+          git push

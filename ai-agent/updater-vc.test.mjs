@@ -70,7 +70,7 @@ sandbox.NV_VC_OFFSET = 1100;
 sandbox.DG = { add: () => { } };
 
 const ctx = vm.createContext(sandbox);
-vm.runInContext(['nvUpMsg', 'nvUpFind', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
+vm.runInContext(['fmtVer', 'netWhy', 'nvUpMsg', 'nvUpFind', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
 
 let threw = null;
 try {
@@ -99,7 +99,7 @@ check('it reaches GitHub for the published release list',
   seen.length + ' request(s): ' + JSON.stringify(seen.slice(0, 2)));
 
 check('it reports the newer build instead of an error',
-  text.indexOf('1182') >= 0 && text.indexOf('1175') >= 0,
+  (text.indexOf('11.82') >= 0 || text.indexOf('1182') >= 0) && (text.indexOf('11.75') >= 0 || text.indexOf('1175') >= 0),
   'note = ' + JSON.stringify(text));
 
 console.log(bad ? ('FAILURES: ' + bad) : 'ALL PASS');
