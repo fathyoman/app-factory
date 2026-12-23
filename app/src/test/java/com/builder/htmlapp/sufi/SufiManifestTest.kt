@@ -45,8 +45,12 @@ class SufiManifestTest {
         assertEquals(19, m.books)
         assertEquals(20_568, m.passages)
         assertEquals(2, m.schema)
-        assertTrue(m.bundled)
-        assertNull(m.url)
+        /* الفهرس مابقاش جوّه الـAPK: بقى بيتنزّل أول تشغيل من أصل الإصدار الثابت، والبيان
+           لازم يقول الحجم والبصمة اللي الملف النازل هيتحقق بيهم قبل ما يتثبت. */
+        assertFalse(m.bundled)
+        assertEquals("https://github.com/fathyoman/app-factory/releases/download/sufi-pack/sufi_corpus.db.gz", m.url)
+        assertEquals(29_748_574L, m.gzBytes)
+        assertEquals("53ac4f88698226019be76dab538d81dc384a32f47c26373a5108ac7b63e3dc34", m.gzSha256)
     }
 
     @Test fun theManifestSurvivesBeingWrittenBackOut() {

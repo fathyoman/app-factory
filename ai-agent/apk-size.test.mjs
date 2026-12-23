@@ -36,3 +36,14 @@ test('نسخة الإصدار مابتحملش مكتبات x86', () => {
 test('المحاكي لسه بيشتغل من نسخة الـdebug', () => {
   assert.match(debugAbis(), /x86_64/, 'الـdebug مابقاش فيه x86_64، فالمحاكي مش هيقدر يشغّل التطبيق');
 });
+
+test('الكتب والجراف مش محزومين في الـAPK', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'app/src/main/assets/sufi/sufi_corpus.db.gz')),
+    'فهرس الكتب رجع جوّه الـAPK (٣٠.٢٤ ميجا)');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'app/src/main/assets/brain/brain_graph.db.gz')),
+    'جراف الدماغ رجع جوّه الـAPK (٦.٤٩ ميجا)');
+  assert.ok(fs.existsSync(path.join(ROOT, 'packs/sufi_corpus.db.gz')),
+    'فهرس الكتب اتشال من الريبو كله — المفروض يكون في packs/ مش يتمسح');
+  assert.ok(fs.existsSync(path.join(ROOT, 'packs/brain_graph.db.gz')),
+    'جراف الدماغ اتشال من الريبو كله — المفروض يكون في packs/ مش يتمسح');
+});

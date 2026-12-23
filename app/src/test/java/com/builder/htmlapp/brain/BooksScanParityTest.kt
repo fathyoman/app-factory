@@ -47,7 +47,7 @@ class BooksScanParityTest {
         }
 
         private fun unpack(): File? {
-            val src = File(root(), "app/src/main/assets/sufi/sufi_corpus.db.gz")
+            val src = File(root(), "packs/sufi_corpus.db.gz")
             if (!src.isFile) return null
             val out = File(System.getProperty("java.io.tmpdir"), "nova-books-parity.db")
             if (out.isFile && out.length() > 0) return out

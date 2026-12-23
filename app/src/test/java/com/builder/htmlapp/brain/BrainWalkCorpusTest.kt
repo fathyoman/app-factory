@@ -30,7 +30,7 @@ class BrainWalkCorpusTest {
         }
 
         private fun unpack(asset: String, name: String): File? {
-            val src = File(root(), "app/src/main/assets/$asset")
+            val src = File(root(), "packs/$asset")
             if (!src.isFile) return null
             val out = File(System.getProperty("java.io.tmpdir"), "nova-brain-test-$name")
             if (out.isFile && out.length() > 0) return out

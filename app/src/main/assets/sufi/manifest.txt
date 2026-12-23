@@ -19,3 +19,10 @@ stemmer light10-simplified
 tokenizer unicode61 remove_diacritics 2
 min_native 1
 built 2026-12-10T03:02:47+0200
+
+# الفهرس بقى بيتنزّل أول تشغيل بدل ما يتحزم في الـAPK: ٣٠.٢٤ ميجا كانت بتتحمل مع كل نسخة.
+# العنوان على أصل إصدار ثابت (sufi-pack) لأن التحقق في SufiManifest بيرفض أي مصدر تاني،
+# والحجم والبصمة بيقفلوا الملف: أي تغيير فيه بيترفض قبل ما يتثبت.
+url https://github.com/fathyoman/app-factory/releases/download/sufi-pack/sufi_corpus.db.gz
+gz_bytes 29748574
+gz_sha256 53ac4f88698226019be76dab538d81dc384a32f47c26373a5108ac7b63e3dc34

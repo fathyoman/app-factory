@@ -120,8 +120,8 @@ q34 q35 q37 q42، منهم ٣ في نفس الباب ومقطع تاني):**
 ## ٧) إعادة التشغيل
 
 ```
-gunzip -k app/src/main/assets/sufi/sufi_corpus.db.gz
-gunzip -k app/src/main/assets/brain/brain_graph.db.gz
+gunzip -k packs/sufi_corpus.db.gz
+gunzip -k packs/brain_graph.db.gz
 python3 qa/nova-ruler/nova_eval.py --questions qa/nova-ruler/questions.json \
     --db sufi_corpus.db --graph brain_graph.db --path a            # الكتب الأول
 python3 qa/nova-ruler/nova_eval.py --questions qa/nova-ruler/questions.json \

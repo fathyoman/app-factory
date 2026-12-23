@@ -28,8 +28,8 @@ class SufiReaderTest {
         @BeforeClass
         fun unpackThePack() {
             val gz = listOf(
-                File("src/main/assets/sufi/sufi_corpus.db.gz"),
-                File("app/src/main/assets/sufi/sufi_corpus.db.gz")
+                File("packs/sufi_corpus.db.gz"),
+                File("packs/sufi_corpus.db.gz")
             ).firstOrNull { it.isFile }
             if (gz == null) {
                 dbPath = ""
