@@ -276,7 +276,9 @@ export function formatReport(r) {
   const t = r.totals;
   const n = t.questions;
   const lines = [];
-  lines.push(t.correct + '/' + n + ' صح، ' + t.abstain + '/' + n + ' امتنع، متوسط ' + secs(t.ttft.avgMs) + ' ثانية');
+  /* الرقمين مفصولين على طول: كام صح، ومنهم كام امتناع صح. رقم واحد «صح» لوحده بيضلل، لأن
+     الامتناع في سؤال مالوش دليل نجاح مقصود مش إجابة. */
+  lines.push(t.correct + '/' + n + ' صح منهم ' + t.abstainCorrect + ' امتناع صح، ' + t.abstain + '/' + n + ' امتنع، متوسط ' + secs(t.ttft.avgMs) + ' ثانية');
   lines.push('');
   lines.push('المولّد: ' + r.generator.label + ' · الأسئلة: ' + n);
   lines.push('صح ' + t.correct + ' · غلط ' + t.wrong + ' · امتنع ' + t.abstain);

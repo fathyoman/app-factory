@@ -126,7 +126,7 @@ test('السطر الأول من التقرير فيه الأرقام التلا
   ];
   const r = await runSuite(suite, makeMockGenerator({ a: '1', b: 'مش عارف' }, { firstTokenDelayMs: 1, chunkDelayMs: 0 }));
   const first = formatReport(r).split('\n')[0];
-  assert.match(first, /^1\/2 صح، 1\/2 امتنع، متوسط [0-9.]+ ثانية$/);
+  assert.match(first, /^1\/2 صح منهم 0 امتناع صح، 1\/2 امتنع، متوسط [0-9.]+ ثانية$/);
 });
 
 test('ملف الأسئلة الحقيقي: ٢٠ سؤال، ٤ من كل نوع، وكل سؤال له معيار', () => {
@@ -169,5 +169,5 @@ test('ملخص التجميع بيمشي من غير أي رد (صفر أسئل�
   const r = summarise([]);
   assert.equal(r.totals.questions, 0);
   assert.equal(r.totals.ttft.avgMs, null);
-  assert.equal(formatReport(r).split('\n')[0], '0/0 صح، 0/0 امتنع، متوسط — ثانية');
+  assert.equal(formatReport(r).split('\n')[0], '0/0 صح منهم 0 امتناع صح، 0/0 امتنع، متوسط — ثانية');
 });
