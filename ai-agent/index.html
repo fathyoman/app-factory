@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>Nova</title>
+<script>/* ساعة التحميل: من أول بايت لآخر سطر في السكربت الأساسي. الرقم ده بيظهر في الإعدادات،
+   عشان «التطبيق تقيل عند الفتح» تبقى قياس على الموبايل بدل إحساس. */
+window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now();</script>
 <style>
 html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none}
 body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;position:fixed;inset:0;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
@@ -1420,6 +1423,7 @@ function setRepPaint(){
   if(!el){el=document.createElement('div');el.id='setRep';el.className='note';b.insertBefore(el,b.firstChild);}
   var t='الأقسام اللي رسمت: '+SETREP.ok+' من '+SETREP.total+(SETREP.failed.length?(' · فشل: '+SETREP.failed.join('، ')):'');
   if(SETREP.ms){t+=' · الوقت: '+SETREP.ms+' مللي'+(SETREP.slow[1]>=120?(' · أبطأ قسم: '+SETREP.slow[0]+' ('+SETREP.slow[1]+' مللي)'):'');}
+  if(window.__nvBootMs){t+=' · التطبيق فتح في '+window.__nvBootMs+' مللي';}
   el.textContent=t;
 }
 function setSecError(label,msg){
@@ -3582,11 +3586,13 @@ function selfMapLoad(){
   if(SELFMAP){return;}
   /* الخريطة ملف جانب الصفحة، والصفحة بتتحمّل من file:// جوه التطبيق — fetch على file:// ممكن يرفض.
      فبنجرب XHR متزامن الأول (بيشتغل على file:// في الـWebView)، وبعدين fetch لو فشل. */
+  /* متزامن؟ لأ. النداء المتزامن ده كان بيقفل خيط الصفحة وقت التحميل والسبلاش لسه على الشاشة.
+     Async XHR بيفتح على file:// في الـWebView زي المتزامن، وبيرجع لنفس النتيجة من غير ما يوقف حد. */
   try{
     var x=new XMLHttpRequest();
-    x.open('GET','selfmap.json',false);
+    x.open('GET','selfmap.json',true);
+    x.onload=function(){try{if(x.responseText){var j=JSON.parse(x.responseText);if(j&&j.identity){SELFMAP=j;}}}catch(e){}};
     x.send(null);
-    if(x.responseText){var j=JSON.parse(x.responseText);if(j&&j.identity){SELFMAP=j;return;}}
   }catch(e){}
   try{
     fetch('selfmap.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
@@ -11439,6 +11445,7 @@ var GL_SYS=personaLead()+' لو النص اللي وصلك من كلامه مش 
   renderGL();
 })();
 window.__nvBooted=1;
+try{window.__nvBootMs=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-(window.__nvT0||0));}catch(e){}
 
 /* ===== نوفا تقرا كودها: فهرس واستعلام وتشخيص (المرحلة أ) =====
  * التصميم: NOVA_SELF_EDIT_DESIGN §١. المرحلة دي مابتعدّلش حاجة: بتقرا، وبتلاقي، وبتقول.
