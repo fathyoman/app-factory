@@ -146,7 +146,8 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
   await new Promise(r => setTimeout(r, 10));   /* القرار بانتظار دوسة، فالكولباك async */
   check(h.seen.applied === 1, 'البصمة مطابقة + المستخدم دوس «طبّق» ← التطبيق بيحصل مرة واحدة');
   check(h.store.nvOtaSha === 'goodhash', 'الحزمة اتخزنت بعد مطابقة البصمة');
-  check(h.store.nvOtaAuto === '19', 'واتسجل إن النسخة 19 اتطبقت بقراره');
+  check(h.store.nvOtaAuto === '19', 'واتسجل إن النسخة 19 اتطبقت');
+
   const last = h.seen.msgs[h.seen.msgs.length - 1] || '';
   check(/الفحص: سليمة/.test(h.seen.msgs.join(' ')), 'الرسالة بتقول نتيجة الفحص: ' + last.slice(0, 60));
 }
@@ -190,6 +191,7 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
   check(!h.store.nvOtaSha, 'بصمة غلط ← الحزمة مابتتخزنش');
   check(/مش مطابقة للبصمة/.test(all), 'بصمة غلط ← رسالة صريحة إنها مش مطابقة');
   check(/مش هخزّنها/.test(all), 'بصمة غلط ← بتقول إنها مش هتتخزن');
+  check(!h.seen.askedReject, 'شاشة الرفض فتحت على بصمة غلط — مفيش حزمة أصلًا عشان تتقرر');
 }
 
 /* ---- 4) no published hash: refuse, do not apply ------------------------------------------ */
@@ -198,6 +200,7 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
   await h.ctx.__run(h.info);
   check(h.seen.applied === 0, 'من غير بصمة منشورة ← مفيش تطبيق');
   check(/مش منشور معاها بصمة/.test(h.seen.msgs.join(' | ')), 'من غير بصمة ← رسالة واضحة');
+  check(!h.seen.askedReject, 'شاشة الرفض فتحت من غير بصمة');
 }
 
 /* ---- 5) «إيقاف» before the package lands: abort, no apply --------------------------------- */
@@ -242,3 +245,72 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
 console.log('');
 console.log(failures === 0 ? 'ALL OK' : failures + ' FAILURES');
 process.exit(failures === 0 ? 0 : 1);
+
+
+/* ---- 6) «طبق» من غير حزمة مستنية: رد واضح، مش الموديل ------------------------------ */
+{
+  const i = page.indexOf('مفيش حزمة مستنية أطبّقها');
+  check(i > 0, 'مفيش رد على «طبق» من غير حزمة مستنية');
+  const before = page.slice(Math.max(0, i - 900), i);
+  check(/!nvOtaPendingGet\(\)/.test(before), 'الفرع مش مربوط بغياب الـpending');
+  check(/nvOtaDecision\(_t\)/.test(before), 'الفرع مش مربوط بكلمة القرار');
+  const model = page.indexOf('res=await chatGemini(');
+  check(model > i, 'الرد على «طبق» لازم يجي قبل الموديل');
+}
+
+
+/* ---- 7) مسار الشات: التنزيل بيسجّل pending، والقرار بيلاقيه -------------------------- */
+function chatHarness({ shaOk = true, gateOk = true, storeOk = true } = {}) {
+  const store = {};
+  const seen = { msgs: [] };
+  const localStorage = {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+  };
+  const ctx = {
+    localStorage, console, JSON, String, RegExp, Function, Object, Math, Array, Error,
+    Promise, Number, Boolean, TextDecoder, TextEncoder, Uint8Array, isFinite, setTimeout,
+    fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1000) }),
+    nvOtaRawUrl: (p) => 'https://raw.example/' + p,
+    nvShaHex: async () => (shaOk ? 'goodhash' : 'badhash'),
+    nvShaMatch: (w, g) => String(w) === String(g),
+    nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode(OTA_HTML) }),
+    nvBundleCheck: () => (gateOk ? { ok: true, why: [] } : { ok: false, why: ['شيل غير معلن'] }),
+    nvIdbPut: (html, cb) => cb(storeOk),
+    nvLog: () => {},
+  };
+  vm.createContext(ctx);
+  const start = page.indexOf('function nvOtaPendingGet(){');
+  const end = page.indexOf('function nvOtaAsk(txt){');
+  check(start > 0 && end > start, 'مقدرتش ألاقي بلوك دورة الحزمة في الصفحة');
+  vm.runInContext(page.slice(start, end) + '\n;globalThis.__chat=nvOtaChatFetch;', ctx);
+  return { ctx, store, seen };
+}
+
+{
+  const h = chatHarness();
+  const remote = { seq: 48, bundle: { path: 'ota/bundles/x.zip', size: 1000, sha256: 'goodhash', ver: 63 } };
+  const r = await h.ctx.__chat(remote);
+  check(r.ok === true, 'مسار الشات ما نزّلش الحزمة السليمة: ' + r.msg);
+  check(!!h.store.nvOtaPending, 'مسار الشات ما سجّلش pending — «طبق» هتضيع زي اللي حصل');
+  check(JSON.parse(h.store.nvOtaPending).ver === 63, 'الـpending مسجّل بنسخة غلط');
+}
+
+{
+  const h = chatHarness({ shaOk: false });
+  const remote = { seq: 48, bundle: { path: 'ota/bundles/x.zip', size: 1000, sha256: 'other', ver: 63 } };
+  const r = await h.ctx.__chat(remote);
+  check(r.ok === false, 'بصمة غلط في مسار الشات عدّت');
+  check(!h.store.nvOtaPending, 'بصمة غلط سجّلت pending');
+  check(!h.store.nvOtaSha, 'بصمة غلط خزّنت الحزمة');
+}
+
+{
+  const h = chatHarness({ gateOk: false });
+  const remote = { seq: 48, bundle: { path: 'ota/bundles/x.zip', size: 1000, sha256: 'goodhash', ver: 63 } };
+  const r = await h.ctx.__chat(remote);
+  check(r.ok === false, 'الفحص رفض في مسار الشات والحزمة عدّت');
+  check(!h.store.nvOtaPending, 'الفحص رفض وسجّل pending');
+  check(!h.store.nvOtaSha, 'الفحص رفض وخزّن');
+}

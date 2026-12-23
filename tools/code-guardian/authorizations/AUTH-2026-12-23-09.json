@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-23-09",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "8d750c52ad5a69249793ed23b2da30976c5f4752a69ab9dffd9bdd1d6400902d"
+  },
+  "reason": "An orphan decision word ('طبق'/'احذف' with no pending bundle) now gets a clear answer instead of falling through to the model. This is what made Fathy believe the update applied while nothing happened.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "parent: تست تاني — لو الـpending ضاع، «طبق» ترد برسالة واضحة مش تروح للموديل (بعد تشخيص رد الموديل على «طبق»)"
+  ],
+  "approved_at": "2026-12-23T23:45:00+02:00",
+  "expires_at": "2027-01-23T23:53:00+02:00",
+  "guard": false
+}

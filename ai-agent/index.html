@@ -10508,6 +10508,23 @@ function nvOtaDecision(txt){
   if(/^(احذف|امسح|الغي|ألغي|لا|لأ|مش دلوقتي|سيبها)$/.test(t)){return 'delete';}
   return null;
 }
+    /* «طبق»/«احذف» من غير حزمة مستنية: رد واضح بدل ما الرسالة تروح للموديل.
+       فتحي (٢٣ ديسمبر): قال «طبق» بعد ما نزّلت الحزمة، والموديل هو اللي ردّ —
+       يعني الـpending كان ضايع والسكوت خلّى الرد يوهمه إن مفيش حاجة تحصل. */
+    if(_t&&!pendingAttach&&!nvOtaPendingGet()&&nvOtaDecision(_t)){
+      var _orph=nvOtaDecision(_t);
+      _i.value='';
+      addMsg('me',_t);
+      var _om=_orph==='apply'
+        ? 'مفيش حزمة مستنية أطبّقها. اطلب التحديث الأول («فيه تحديث على السيرفر»)، وأنا أنزّلها وأفحصها وأقولك النتيجة — وبعدها «طبق».'
+        : 'مفيش حزمة مستنية أحذفها.';
+      addMsg('bot',_om);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_om);HIST.push({role:'model',text:_om,ts:Date.now()});}catch(e){}
+      try{nvDayRemember('model',_om);}catch(e){}
+      try{if((voiceOn||liveOn)&&window.Android){speakReply(_om);}}catch(e){}
+      try{nvLog('ota','orphan decision word: '+_t);}catch(e){}
+      return;
+    }
     /* قرار الحزمة بكلمة من فتحي: «أطبّق» أو «احذف». */
     if(_t&&!pendingAttach&&nvOtaPendingGet()&&nvOtaDecision(_t)){
       var _dec=nvOtaDecision(_t);
