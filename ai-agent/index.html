@@ -1464,6 +1464,51 @@ function setGuard(label,fn){
   try{setRepPaint();}catch(_){}
   return SETREP.failed.length===0;
 }
+/* ===== الإعدادات: الأساسي الأول، والتقني في قسم واحد مقفول =====
+   طلب فتحي (٢٣ ديسمبر، بند ٣): الإعدادات كانت ١٩ قسم ومصطلحات تقنية (جسر، محرك، خيوط، OTA) وسط
+   الحاجات اليومية. الدالة دي بتسيب الأساسي زي ما هو وبتنقل التقني كله جوه «متقدم والتشخيص» —
+   مقفول افتراضيًا، واللي عايزه بيفتحه. */
+var NV_ADV_TITLES=['دماغ نوفا','الجسر والصلاحيات','متقدم','مهارات بكتابتك','الإرسال المعلّق','الأدوات والصلاحيات','افحص نفسك','وضع التجربة','تحديث Nova','قاعدة الكتب','الأفاتار','رسائل Nova التلقائية'];
+function nvSectionTitle(el){
+  if(!el){return '';}
+  var t=String(el.textContent||'').trim();
+  return t.replace(/\s+/g,' ').slice(0,80);
+}
+function nvIsAdvTitle(t){
+  t=String(t||'');
+  for(var i=0;i<NV_ADV_TITLES.length;i++){if(t.indexOf(NV_ADV_TITLES[i])===0){return true;}}
+  return false;
+}
+/* بترجّع عدد الأقسام اللي اتنقلت. بتشتغل على أي DOM فيه children/appendChild — عشان تتست. */
+function nvSettingsTidy(sbody){
+  if(!sbody||!sbody.children){return 0;}
+  var kids=Array.prototype.slice.call(sbody.children);
+  var box=sbody.querySelector?sbody.querySelector('.nvAdvBox'):null;
+  if(!box){
+    box=document.createElement('div');
+    box.className='nvAdvBox';
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.className='nvAdvToggle';
+    btn.textContent='متقدم والتشخيص';
+    btn.style.cssText='display:block;width:100%;margin:18px 0 8px;padding:14px 16px;border:1px solid #334155;border-radius:14px;background:#0f172a;color:#cbd5e1;font-size:15px;font-weight:600;text-align:right';
+    var inner=document.createElement('div');
+    inner.className='nvAdvBody';
+    inner.hidden=true;
+    btn.onclick=function(){inner.hidden=!inner.hidden;};
+    box.appendChild(btn);box.appendChild(inner);
+    sbody.appendChild(box);
+  }
+  var inner=box.querySelector?box.querySelector('.nvAdvBody'):null;
+  if(!inner){return 0;}
+  var moved=0,current=null;
+  kids.forEach(function(el){
+    var isHead=el.className&&String(el.className).indexOf('sech')>=0;
+    if(isHead){current=nvIsAdvTitle(nvSectionTitle(el))?inner:null;}
+    if(current&&el!==box&&el.parentNode===sbody){current.appendChild(el);moved++;}
+  });
+  return moved;
+}
 function openSettings(){
   if(setOpen||Date.now()<setLock){return;}
   setOpen=true;setLock=Date.now()+380;navOpen('s');
@@ -1489,6 +1534,7 @@ function openSettings(){
     setGuard('الدماغ',brainRefresh);
   },380);
   setGuard('المفاتيح الظاهرة',syncSw);var b=s.querySelector('.sbody');if(b){b.scrollTop=0;}
+  try{nvSettingsTidy(s.querySelector('.sbody'));}catch(e){}
   /* المفاتيح بتتزامن كل نص ثانية، وده مش «قسم بيرسم»: مايتحسبش في الكاونتر. */
   if(window.__swT){clearInterval(window.__swT);}window.__swT=setInterval(function(){try{syncSw();}catch(e){}},600);
 }
