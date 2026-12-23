@@ -3687,6 +3687,17 @@ function personaLead(){
   /* القدرات: نوفا كانت بتقول «الشيزوكو مش مربوطة» وهي عندها جسر تصحيح شغال و٣٩ قدرة.
      السطر ده بييجي من السجل الحقيقي، والقاعدة بتمنع أي كلام عن القدرات قبل قرايته. */
   try{var _cl=capRegistryLine();if(_cl){s+=' '+_cl;}}catch(e){}
+  /* فتحي (سكرين شوتس ٢٣ ديسمبر): «حسه غبي» — بتسأل «تحب أفتحلك؟» على حاجة بترجع. */
+  s+=' قاعدة التنفيذ: لو العملية بترجع (فتح تطبيق، قراية، تنقّل، بحث، تشغيل، تصوير، ضبط إعداد) نفّذها على طول وقول عملت إيه — ماتسألش «تحب أفتحلك؟» ولا «خلينا نجرب؟». السؤال بس قبل حاجة مش بترجع أو فيها فلوس.';
+  /* رقمين مختلفين مش بدائل: القدرات (شغل على الموبايل) والأدوات (أدوات نوفا). من نفس المصدر. */
+  try{
+    var _caps=capRegistry();var _capN=(_caps&&_caps.capabilities)?_caps.capabilities.length:0;
+    var _toolN=0;try{_toolN=((TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations)||[]).length;}catch(e){_toolN=0;}
+    if(_capN||_toolN){
+      s+=' الأرقام من مصدرها: '+( _capN?('سجل القدرات فيه '+_capN+' قدرة (شغل على الموبايل)'):'')+((_capN&&_toolN)?'، و':'')+(_toolN?('وقايمة الأدوات فيها '+_toolN+' أداة (أدوات نوفا)'):'')+' — دول حاجتين مختلفتين، وماتقولش رقم مش من هنا.';
+    }
+  }catch(e){}
+  s+=' وماتكتبش اسم أداة أو قدرة في ردك (زي phone_task أو take_screenshot) كأنه كلام — قول اللي عملته بالعربي، ولو الاسم مش موجود قول إنه مش موجود بدل ما تخترعه.';
   s+=' قاعدة القدرات: أي سؤال عن «تعملي إيه على الموبايل» أو «تعرفي تتحكمي؟» بيتجاوب من سجل القدرات ده — ماتقولش «مش موجود» ولا «مش مربوطة» ولا «محتاجة كود» قبل ما تقراه. لو قدرة مش جاهزة، قول السبب والخطوة اللي تنفّذها (تصحيح لاسلكي / خدمة وصول / روت)، والشيزوكو بوابة احتياطية مش الحاجة الأساسية — الأساسي جسر التصحيح اللاسلكي.';
   var st=(c.style&&c.style.length)?c.style:PERSONA_FALLBACK.style;
   if(st&&st.length){s+=' '+st.join('، ')+'.';}
@@ -3720,7 +3731,24 @@ window.nvSpeakUpTick=function(){
 };
 setInterval(function(){try{if(!document.hidden){window.nvSpeakUpTick();}}catch(e){}},60000);
 var lastUserAsk='';
+/* بادئة اسم أداة بتتسرّب للرد (زي «.phone_task» في أول رسالة). بنشيلها بس لو الاسم
+   معروف فعلًا (أداة أو قدرة)، عشان مفيش نص عادي بيتشال بالغلط. */
+var NV_CAP_IDS=['open_app','battery_read','read_screen','tap_screen','back_home','grant_permission','revoke_permission','appops_read','appops_set','freeze_app','unfreeze_app','uninstall_app','reinstall_existing','clear_app_data','force_stop','open_screen','list_packages','dump_package','read_setting','write_setting','read_prop','battery_status','network_toggle','notification_listener','device_info','screen_size','files_list','tap_type_adb','screenshot','read_wifi_passwords','read_app_data','uninstall_system_app','disable_system_app','install_system_app','edit_system_files','change_device_id','block_ads_hosts','backup_app_data','per_app_firewall'];
+function nvKnownNames(){
+  var names=NV_CAP_IDS.slice();
+  try{((TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations)||[]).forEach(function(d){if(d&&d.name){names.push(d.name);}});}catch(e){}
+  return names;
+}
+function nvStripToolPrefix(text){
+  var t=String(text==null?'':text);
+  var m=t.match(/^\s*[.·]?\s*([a-z][a-z0-9_]{2,30})\s*[:،\-]?\s+/);
+  if(!m){return t;}
+  if(nvKnownNames().indexOf(m[1])<0){return t;}
+  var rest=t.slice(m[0].length);
+  return rest?rest:t;
+}
 function addMsg(cls,text,opts){
+  if(cls==='bot'){try{text=nvStripToolPrefix(text);}catch(e){}}
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
@@ -4469,6 +4497,9 @@ var NOVA_NOTES={
   {t:'جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية لما الجسر مش متاح',try:'شوف تبويب القدرات: البوابات مكتوبة، واللي ناقص معاه خطوته'},
  ],
  1324:[
+  {t:'بقت تنفّذ بدل ما تسأل: فتح تطبيق، قراية، تنقّل، ضبط إعداد — بتعملها وتقول عملت إيه، والسؤال بس قبل حاجة مش بترجع أو فيها فلوس',try:'قولها «افتح الإعدادات» أو «جرب كل حاجة وشوف الشغال» — لازم تنفّذ وتقول النتيجة، مش تسألك تحب تفتح'},
+  {t:'الأرقام من مصدرها: عدد القدرات من سجل القدرات، وعدد الأدوات من قايمة الأدوات — ومفيش رقم من الذاكرة',try:'اسألها كام قدرة وكام أداة؛ الرقمين لازم يكونوا متسمّيين ومتفرّقين'},
+  {t:'«بيضبط الصوت %undefined» اتصلحت، واسم الأداة مابقاش بيتسرّب في أول الرد (زي .phone_task)',try:'قولها «خلي الصوت ٥٠» وشوف الرد، وقولها حاجة تفتح تطبيق وشوف أول سطر'},
   {t:'نوفا بقت تعرف قدراتها: سجل القدرات داخل البرومبت، فسؤال «تعرفي تتحكمي في الموبايل؟» بيتجاوب من الحالة الحقيقية',try:'اسألها «تعرفي تتحكمي في الموبايل؟» — لازم تذكر جسر التصحيح وحالته، مش «مش مربوطة»'},
   {t:'قاعدة صريحة: ممنوع تقول «مش موجود» أو «مش مربوطة» قبل ما تقرا السجل، ولو قدرة مش جاهزة تقول السبب والخطوة',try:'اسألها عن قدرة معيّنة وهي مش موصولة، وشوف بتقول السبب ولا بتخمّن'},
  ],
@@ -6649,7 +6680,7 @@ var STEP_LABELS={
   morning_summary:function(){return '☀️ بيجهز ملخص الصبح';},
   whatsapp_summary:function(){return '💬 بيقرا إشعارات واتساب الحالية';},
   flashlight:function(a){return a.on?'🔦 بيشغل الفلاش':'🔦 بيطفي الفلاش';},
-  set_volume:function(a){return '🔊 بيضبط الصوت '+a.percent+'%';},
+  set_volume:function(a){var vp=Number(a&&a.percent);return isFinite(vp)?('🔊 بيضبط الصوت '+Math.max(0,Math.min(100,Math.round(vp)))+'%'):'🔊 بيضبط الصوت';},
   add_task:function(a){return '✅ بيضيف مهمة: '+(a.title||'');},
   list_tasks:function(){return '📋 بيراجع المهام';},
   complete_task:function(){return '✔️ بيقفل مهمة';},
