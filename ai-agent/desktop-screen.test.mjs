@@ -26,13 +26,25 @@ test('لو الجسر مش في النسخة، الشاشة بتقول كده ب
   assert.ok(pcRun.includes('الجسر مش في النسخة دي'), 'pcRun does not report the missing bridge');
 });
 
-test('الأمر بيتعرض على فتحي قبل ما أي طلب يتبعت', () => {
+test('الصفحة مابقتش تسأل قبل كل أمر — القرار في برنامج الكمبيوتر', () => {
   const ask = pcRun.indexOf('confirmCard(');
   const send = pcRun.indexOf("b.call('POST','/v1/op'");
-  assert.ok(ask > -1, 'pcRun never asks');
   assert.ok(send > -1, 'pcRun never sends');
-  assert.ok(ask < send, 'the send happens before the confirmation');
-  assert.ok(pcRun.includes('فتحي رفض'), 'a refusal has no answer');
+  assert.ok(ask === -1 || ask > send, 'the page asks before the desktop has decided');
+});
+
+test('الفلوس بتترفض وتتقال، مش تتسأل', () => {
+  assert.ok(pcRun.includes('denied_policy'), 'the deny answer is not handled');
+  assert.ok(pcRun.includes('مش هينفّذ'), 'a denied command has no answer');
+  assert.ok(/مش بيتخطّى بموافقة/.test(pcRun), 'a deny could be read as asking for approval');
+});
+
+test('القاعدة نفسها في اللي نوفا بتقراه، مش في الكود بس', () => {
+  const lead = page.indexOf('function personaLead()');
+  const body = page.slice(lead, lead + 2200);
+  assert.ok(body.includes('قاعدة ثابتة من فتحي'), 'personaLead does not carry the rule');
+  assert.ok(body.includes('الفلوس ممنوعة'), 'the rule does not name money');
+  assert.ok(body.includes('من غير ما تسأله في كل خطوة'), 'the rule does not say ordinary work runs unasked');
 });
 
 test('النتيجة بتتعرض بالخرج والخروج مش بكلمة نجاح', () => {

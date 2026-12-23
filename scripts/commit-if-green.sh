@@ -17,5 +17,7 @@ if ! node --test $(ls ai-agent/*.test.mjs | grep -v 'diag-states.test.mjs') > /t
   tail -20 /tmp/nv-tests.log
   exit 1
 fi
-grep -E "^# (tests|pass|fail)" /tmp/nv-tests.log
+# الشكل اللي node بيطبعه بيتغيّر مع نسخته (# tests/pass/fail مرة، و# skipped/todo/duration_ms مرة).
+# من غير `|| true` الـgrep بيرجع 1 و`set -e` بيوقف قبل الكوميت — وده بيخلّي الكوميت يختفي بصمت.
+grep -E "^# (tests|pass|fail)" /tmp/nv-tests.log || tail -3 /tmp/nv-tests.log
 git commit -m "$1"
