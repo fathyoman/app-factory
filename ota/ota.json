@@ -1,11 +1,11 @@
 {
   "base": 1324,
   "minNative": 1321,
-  "seq": 43,
+  "seq": 44,
   "bundle": {
-    "path": "ota/bundles/Nova-web-v56-b1324.zip",
-    "size": 551148,
-    "sha256": "72ac50de602d5e9212c06cbb6e15606b996928a0b5d74715adaf829c7fc06869",
-    "ver": 56
+    "path": "ota/bundles/Nova-web-v57-b1324.zip",
+    "size": 552795,
+    "sha256": "298642fdc30ebcb2eb9e3894ae2283ccc2af8afc626f3d8c86fd280690c10ab2",
+    "ver": 57
   }
 }
