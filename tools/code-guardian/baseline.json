@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "377d27d",
-      "by": "control-route",
-      "at": "2026-12-23T11:49:39.527Z"
+      "since": "a82b730",
+      "by": "bundle-v38",
+      "at": "2026-12-23T11:51:41.792Z"
     }
   ]
 }
