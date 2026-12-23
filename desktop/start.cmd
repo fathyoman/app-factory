@@ -1,5 +1,11 @@
 @echo off
+chcp 65001 >nul
+set PYTHONIOENCODING=utf-8
 cd /d "%~dp0"
-node "%~dp0nova-desktop.mjs" start
+if exist "%~dp0runtime\python.exe" (
+  "%~dp0runtime\python.exe" "%~dp0nova_desktop.py" start
+) else (
+  python "%~dp0nova_desktop.py" start
+)
 echo.
 pause

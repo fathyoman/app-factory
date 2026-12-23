@@ -35,8 +35,11 @@ proof = HMAC-SHA256(pairKey, "pair:" + clientNonce)
 { "sealed": { "iv": "b64", "ct": "b64", "tag": "b64" } }
 ```
 
-`ct` = AES-256-GCM لـ JSON فيه `{ clientId, clientSecret, deviceId, deviceName, roots }`،
-والمفتاح `pairKey`، و AAD = `clientNonce`.
+`ct` = تشفير لـ JSON فيه `{ clientId, clientSecret, deviceId, deviceName, roots }` بمفتاح `pairKey`:
+keystream من SHA-256 (المفتاح + nonce + عدّاد) مع HMAC-SHA256 على (nonce + AAD + ciphertext)
+ومفتاح MAC مشتق من `pairKey`. الـ AAD = `clientNonce`. الحقول: `nonce`, `ct`, `tag` (كلها base64).
+مفيش AES في مكتبة Python القياسية، والتركيب ده مشفّر ومُوقّع (encrypt-then-MAC) بنفس القوة
+المطلوبة لحماية رد الإقران لثواني على الشبكة المحلية.
 
 `clientSecret` = ٣٢ بايت hex = المفتاح المشترك. البرنامج بيخزنه في `~/.nova-desktop/config.json`
 (صلاحيات 0600) ومش بيرجّعه تاني أبدًا. الكود بيتحرق بعد أول إقران ناجح.
@@ -148,6 +151,8 @@ op.executed · op.failed · request
 
 - مفيش TLS. الاتصال محلي، والحماية من التوقيع + المفتاح المشترك. لو احتاجنا HTTPS بعدين،
   ده إضافة على نفس التوقيع.
+- التنفيذ بـ Python 3 (مكتبة قياسية بس، من غير أي حزمة خارجية)، والحزمة بتاعة ويندوز
+  فيها Python جواها.
 - مفيش ربط بحساب أو سحابة. مفيش أي حاجة بتطلع من الجهاز.
 - المفتاح المشترك متخزن على الكمبيوتر كملف 0600 (لازم للتوقيع). لو الجهاز نفسه اتسرق،
   الحل هو `clients unpair <id>` من CLI وإقران جديد.
