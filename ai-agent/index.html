@@ -357,6 +357,11 @@ html[data-nv-theme="6-precision"] header b{letter-spacing:0;font-size:14px}
    في عنوان «Nova» بس، والنص العربي بيرجع لخط عادي عشان يوصل. */
 html[data-nv-theme="6-precision"] body,html[data-nv-theme="6-precision"] .msg,html[data-nv-theme="6-precision"] input,html[data-nv-theme="6-precision"] textarea{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important}
 html[data-nv-theme="6-precision"] header b{font-family:ui-monospace,"Droid Sans Mono",monospace!important}
+/* Precision: حقل الكتابة كان محسوب على خط عريض فالكلام التجريبي بيتقص من الشمال. بنصغّر الحقل
+   وبنسيب باقي الشريط زي ما هو، عشان «اكتب رسالتك...» تبان كاملة. */
+html[data-nv-theme="6-precision"] #input{font-size:15px!important;padding:10px 8px!important}
+html[data-nv-theme="6-precision"] #input::placeholder{font-size:14px;opacity:.85}
+html[data-nv-theme="6-precision"] #inputRow button{padding:9px 7px!important}
 /* على السكينز الفاتحة (جسور، زجاج) التدرّج الفاتح بيتحول نص باهت على ورق فاتح — بنستخدم حبر الثيم. */
 /* السكينز الفاتحة: أي كلام على الورق بياخد حبر الثيم، مش الأبيض/الرمادي الفاتح بتاع السكينز الداكنة. */
 html[data-nv-theme="3-bold"] #welcome,html[data-nv-theme="5-glass"] #welcome,
