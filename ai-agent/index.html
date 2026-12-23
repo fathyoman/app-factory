@@ -3347,6 +3347,28 @@ function nvToggleOutside(){localStorage.setItem('aiOutside',nvOutsideOn()?'0':'1
 function nvRenderOutside(){var b=document.getElementById('outsideBtn');if(!b){return;}
   b.textContent=nvOutsideOn()?'السؤال بره الكتب: مسموح':'السؤال بره الكتب: مقفول';
   b.style.background=nvOutsideOn()?'#059669':'#334155';}
+/* سطر السند تحت أي رد جاي من الكتب: اسم الكتاب + العنوان/المقطع. البند ٢ من مراجعة سلمى.
+   الحقول اللي الجسر بيرجّعها فعلًا: book / heading / text / how / via / coverage — مفيش رقم صفحة،
+   فبنقول العنوان ولو مفيش بنحط أول المقطع. مبنخترعش صفحة مش موجودة. */
+function nvSourceLine(cites){
+  if(!cites||!cites.length){return '';}
+  var c=cites[0]||{};
+  var book=String(c.book||'').trim()||'كتاب مش معروف الاسم';
+  var where=String(c.heading||'').trim();
+  var tail='';
+  if(where){tail=where;}
+  else if(String(c.text||'').trim()){var t=String(c.text).trim();tail='«'+t.slice(0,60)+(t.length>60?'…':'')+'»';}
+  var more=(cites.length>1)?(' · و'+(cites.length-1)+' مقطع تاني'):'';
+  return 'المصدر: '+book+(tail?(' — '+tail):'')+more;
+}
+function nvSourceShow(el,txt){
+  if(!el||!txt){return;}
+  try{
+    var n=el.querySelector?el.querySelector('.nvSrcLine'):null;
+    if(!n){n=document.createElement('div');n.className='nvSrcLine';n.style.cssText='margin-top:8px;font-size:12px;color:#a5b4fc;line-height:1.6';el.appendChild(n);}
+    n.textContent=txt;
+  }catch(e){}
+}
 function nvBookCites(el,cites){
   if(!el||!cites||!cites.length){return;}
   var box=document.createElement('div');
@@ -9670,7 +9692,7 @@ function nvTurnPrompt(p){
       _tg.onclick=function(){try{NovaPin.sheet();}catch(e){}};
       thinking.appendChild(_tg);
     }catch(e){}}
-    if(!liveOn&&bookCites&&bookCites.length){try{nvBookCites(thinking,bookCites);}catch(e){}}
+    if(!liveOn&&bookCites&&bookCites.length){try{nvSourceShow(thinking,nvSourceLine(bookCites));}catch(e){}try{nvBookCites(thinking,bookCites);}catch(e){}}
     nvSufiBadge(thinking,sufi);
     if(liveOn){setCaption(reply||'');}
     if(reply&&!spokeThisReply&&!textOnly&&(voiceOn||liveOn)&&window.Android){speakReply(reply);}
