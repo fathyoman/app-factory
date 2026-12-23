@@ -7799,6 +7799,9 @@ function nvDictationCard(note,sticky){
     if(document.getElementById('asrCard')){return;}
     var st=nvAsrSt(),ready=!!(st&&st.ready);
     var head=note?note+' ':'';
+    /* الحجم كان مستخدم هنا من غير ما يتعرّف في الدالة، فالكارت كان بيرمي ReferenceError قبل ما
+       يترسم — يعني الزرار ما كانش بيظهر أصلًا. */
+    var mb=Math.round((Number((st&&st.total)||0)||71830395)/1048576);
     var _card=nvAsrCardText(st);
     var line=head+_card.line;
     var d=document.createElement('div');d.className='msg bot';d.id='asrCard';
