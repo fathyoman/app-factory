@@ -77,7 +77,7 @@ class PackInstallTest {
         assertTrue(r is PackInstall.Result.Installed)
         val target = PackInstall.dir(dir, "sample_pack")
         assertTrue(target.isDirectory)
-        assertFalse("مجلد التجهيز فضل", File(dir, "sample_pack.staging").exists())
+        assertFalse("مجلد التجهيز فضل", PackTrusted.stagingDir(File(PackInstall.dir(dir, "sample_pack"), "v1")).exists())
         val st = PackInstall.stamp(target)
         assertEquals(3, st?.files?.size)
         assertEquals(1, st?.version)
@@ -92,7 +92,7 @@ class PackInstallTest {
             writing("a.txt" to "abcd", "b.txt" to "efgh"))
         assertTrue(r is PackInstall.Result.Failed)
         assertFalse("الحزمة اتحطت وفيها ملف بصمته غلط", PackInstall.dir(dir, "sample_pack").exists())
-        assertFalse(File(dir, "sample_pack.staging").exists())
+        assertFalse(PackTrusted.stagingDir(File(PackInstall.dir(dir, "sample_pack"), "v1")).exists())
     }
 
     @Test fun aFailedUpgradeLeavesTheOldPackReadable() {
@@ -115,7 +115,7 @@ class PackInstallTest {
         assertEquals("الحزمة القديمة اتغيّرت بعد فشل الترقية", before,
             PackInstall.contents(PackInstall.dir(dir, "sample_pack"), "sample_pack"))
         assertEquals("الختم اتغيّر بعد فشل الترقية", 1, PackInstall.stamp(PackInstall.dir(dir, "sample_pack"))?.version)
-        assertFalse(File(dir, "sample_pack.staging").exists())
+        assertFalse(PackTrusted.stagingDir(File(PackInstall.dir(dir, "sample_pack"), "v1")).exists())
         assertFalse("نسخة قديمة اتسابت", File(dir, "sample_pack.old").exists())
     }
 
@@ -136,7 +136,9 @@ class PackInstallTest {
         assertTrue(PackInstall.install(spec(file("a.txt", "abcd")), dir, true, { Long.MAX_VALUE },
             writing("a.txt" to "abcd")) is PackInstall.Result.Installed)
         val target = PackInstall.dir(dir, "sample_pack")
-        File(target, "a.txt").writeText("xxxx")
+        val active = PackInstall.activeDir(target)
+        assertNotNull(active)
+        File(active, "a.txt").writeText("xxxx")
         assertNull("ملف متغيّر بعد التثبيت اتقرا", PackInstall.contents(target, "sample_pack"))
     }
 
@@ -154,8 +156,10 @@ class PackInstallTest {
     @Test fun aCorruptStampCountsAsNoInstall() {
         val dir = tmp()
         val target = PackInstall.dir(dir, "sample_pack")
-        target.mkdirs()
-        File(target, PackInstall.STAMP).writeText("id=sample_pack\nversion=not-a-number\n")
+        val v1 = File(target, "v1")
+        v1.mkdirs()
+        File(target, PackInstall.POINTER).writeText("v1\n")
+        File(v1, PackInstall.STAMP).writeText("id=sample_pack\nversion=not-a-number\n")
         assertNull(PackInstall.stamp(target))
     }
 
@@ -280,19 +284,21 @@ class PackInstallTest {
                 })
             assertTrue("التثبيت فشل: " + r, r is PackInstall.Result.Installed)
             val target = PackInstall.dir(dir, "books_demo")
+            val active = PackInstall.activeDir(target)
+            assertNotNull("مفيش نسخة نشطة بعد التثبيت", active)
 
             /* القراءة من جوه الكود بعد التثبيت: بترجع المحتوى الموثّق بالبصمة. */
             assertNotNull(PackInstall.contents(target, "books_demo"))
             /* نفس الملفات المثبتة بتتقاس بالواجهة الموثوقة، والقياس لازم يطابق التعريف. */
             files.forEach { f ->
-                val m = PackTrusted.measure(File(target, f.name))
+                val m = PackTrusted.measure(File(active, f.name))
                 assertEquals("حجم " + f.name + " بعد التثبيت", f.sizeBytes, m?.size)
                 assertEquals("بصمة " + f.name + " بعد التثبيت", f.sha256, m?.sha256)
             }
 
             /* استعلام SQL حقيقي على الملف المثبت نفسه، ومقارنة الصفوف بالبيانات المصنوعة. */
             books.forEach { (name, rows) ->
-                val installed = File(target, name)
+                val installed = File(active, name)
                 assertTrue("ملف القاعدة مش موجود: " + name, installed.isFile)
                 assertEquals("الكتب اللي رجعت من " + name + " مش هي اللي اتحطت", rows, readBooks(installed))
                 assertEquals("الفصول اللي رجعت من " + name + " مش هي اللي اتحطت",
@@ -369,6 +375,10 @@ class PackInstallTest {
             if (f.absolutePath == watched.absolutePath) touches.add(op)
         }
         override fun isFile(f: File): Boolean { note("isFile", f); return PackTrusted.RealIo.isFile(f) }
+        override fun isDir(f: File): Boolean { note("isDir", f); return PackTrusted.RealIo.isDir(f) }
+        override fun list(f: File): Array<File> = PackTrusted.RealIo.list(f)
+        override fun writeText(f: File, text: String) { note("writeText", f); PackTrusted.RealIo.writeText(f, text) }
+        override fun readText(f: File): String? = PackTrusted.RealIo.readText(f)
         override fun measure(f: File): PackTrusted.Measure? { note("measure", f); return PackTrusted.RealIo.measure(f) }
         override fun copy(from: File, to: File) {
             note("copy", from); note("copy", to); PackTrusted.RealIo.copy(from, to)
@@ -435,5 +445,81 @@ class PackInstallTest {
 
         assertTrue(PackTrusted.commit(stage) is PackTrusted.Activate.Done)
         assertEquals("المنقول لازم يكون نسخة التجهيز اللي اتقاست", "abcd", to.readText())
+    }
+
+    /** غلاف بيعدّ **الكتابات** جوه مسار معيّن، عشان «صفر كتابة بعد التفعيل» تبقى دليل مش استنتاج. */
+    private class WriteWatchIo(private val inside: File) : PackTrusted.Io {
+        val writes = ArrayList<String>()
+        private fun note(op: String, f: File) {
+            val p = f.absolutePath
+            if (p == inside.absolutePath || p.startsWith(inside.absolutePath + File.separator)) {
+                writes.add(op + ":" + f.name)
+            }
+        }
+        override fun isFile(f: File): Boolean = PackTrusted.RealIo.isFile(f)
+        override fun isDir(f: File): Boolean = PackTrusted.RealIo.isDir(f)
+        override fun list(f: File): Array<File> = PackTrusted.RealIo.list(f)
+        override fun measure(f: File): PackTrusted.Measure? = PackTrusted.RealIo.measure(f)
+        override fun copy(from: File, to: File) { note("copy", to); PackTrusted.RealIo.copy(from, to) }
+        override fun rename(from: File, to: File): Boolean { note("rename", to); return PackTrusted.RealIo.rename(from, to) }
+        override fun delete(f: File): Boolean { note("delete", f); return PackTrusted.RealIo.delete(f) }
+        override fun mkdirs(d: File): Boolean { note("mkdirs", d); return PackTrusted.RealIo.mkdirs(d) }
+        override fun writeText(f: File, text: String) { note("writeText", f); PackTrusted.RealIo.writeText(f, text) }
+        override fun readText(f: File): String? = PackTrusted.RealIo.readText(f)
+    }
+
+    private fun specV(version: Int, body: String) = PackSpec(
+        id = "sample_pack", titleAr = "حزمة تجربة", host = "packs.example.org",
+        files = listOf(PackFile("a.txt", "https://packs.example.org/a.txt",
+            body.toByteArray().size.toLong(), sha(body))),
+        minNative = 1317, version = version,
+    )
+
+    private fun writingOne(body: String) =
+        { _: String, dest: File, _: Long, _: String, _: (Long) -> Unit ->
+            dest.writeText(body); PackInstall.Fetch.Ok
+        }
+
+    @Test fun nothingIsWrittenInsideThePackDirAfterActivation() {
+        val dir = tmp()
+        val packDir = PackInstall.dir(dir, "sample_pack")
+        val io = WriteWatchIo(packDir)
+        val r = PackInstall.install(specV(1, "abcd"), dir, true, { Long.MAX_VALUE },
+            writingOne("abcd"), {}, io)
+        assertTrue(r is PackInstall.Result.Installed)
+        /* آخر كتابة لازم تكون المؤشر (النقلة الواحدة)، وبعدها مفيش أي كتابة جوه مجلد الحزمة. */
+        val last = io.writes.lastOrNull() ?: ""
+        assertEquals("آخر كتابة مش على المؤشر: " + io.writes, "rename:" + PackInstall.POINTER, last)
+        assertEquals("فيه كتابة بعد المؤشر: " + io.writes, 1, io.writes.count { it.endsWith(PackInstall.POINTER) })
+        /* والختم مكانه جوه النسخة، مش في التجهيز اللي بره. */
+        val active = PackInstall.activeDir(packDir)
+        assertNotNull(active)
+        assertTrue(File(active, PackInstall.STAMP).isFile)
+    }
+
+    @Test fun upgradeSwitchesThePointerWithASingleMoveOverANonEmptyTarget() {
+        val dir = tmp()
+        val packDir = PackInstall.dir(dir, "sample_pack")
+        assertTrue(PackInstall.install(specV(1, "abcd"), dir, true, { Long.MAX_VALUE }, writingOne("abcd"))
+            is PackInstall.Result.Installed)
+        assertEquals("v1", PackInstall.activeVersion(packDir))
+        assertTrue("النسخة الأولى مش موجودة", File(packDir, "v1").isDirectory)
+        assertTrue("النسخة الأولى فاضية", File(packDir, "v1").listFiles()!!.isNotEmpty())
+
+        val io = WriteWatchIo(packDir)
+        val r = PackInstall.install(specV(2, "wxyz"), dir, true, { Long.MAX_VALUE }, writingOne("wxyz"), {}, io)
+        assertTrue("الترقية فشلت: " + r, r is PackInstall.Result.Installed)
+        assertEquals("v2", PackInstall.activeVersion(packDir))
+        assertEquals(mapOf("a.txt" to "wxyz"), PackInstall.contents(packDir, "sample_pack"))
+        /* نقلة واحدة على المؤشر هي التفعيل. */
+        assertEquals("نقلات على المؤشر: " + io.writes, 1, io.writes.count { it == "rename:" + PackInstall.POINTER })
+        /* النسخة اللي كانت نشطة وقت الترقية مابتتمسحش قبل المؤشر (دي كانت الحي وقتها)،
+           وبتتنضف في التثبيت اللي بعده — التنضيف دايًا قبل التفعيل، مش بعده. */
+        assertTrue("النسخة القديمة اتمسحت وهي لسه حية", File(packDir, "v1").exists())
+        assertTrue(PackInstall.install(specV(3, "lmno"), dir, true, { Long.MAX_VALUE }, writingOne("lmno"))
+            is PackInstall.Result.Installed)
+        assertEquals("v3", PackInstall.activeVersion(packDir))
+        assertFalse("النسخة القديمة (v1) ماتنضفتش في التثبيت اللي بعده", File(packDir, "v1").exists())
+        assertTrue("النسخة اللي كانت نشطة اتسمحت قبل التفعيل", File(packDir, "v2").exists())
     }
 }

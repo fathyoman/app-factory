@@ -45,11 +45,15 @@ object PackTrusted {
     /** كل عمليات القرص في مكان واحد. الاختبار بيغلفها ويعدّ النداءات على مسار التشغيل. */
     interface Io {
         fun isFile(f: File): Boolean
+        fun isDir(f: File): Boolean
+        fun list(f: File): Array<File>
         fun measure(f: File): Measure?
         fun copy(from: File, to: File)
         fun rename(from: File, to: File): Boolean
         fun delete(f: File): Boolean
         fun mkdirs(d: File): Boolean
+        fun writeText(f: File, text: String)
+        fun readText(f: File): String?
     }
 
     object RealIo : Io {
@@ -82,6 +86,10 @@ object PackTrusted {
         override fun rename(from: File, to: File): Boolean = from.renameTo(to)
         override fun delete(f: File): Boolean = f.delete()
         override fun mkdirs(d: File): Boolean = d.mkdirs()
+        override fun isDir(f: File): Boolean = f.isDirectory
+        override fun list(f: File): Array<File> = f.listFiles() ?: emptyArray()
+        override fun writeText(f: File, text: String) { f.writeText(text) }
+        override fun readText(f: File): String? = try { if (f.isFile) f.readText() else null } catch (e: Exception) { null }
     }
 
     /** قياس حقيقي على القرص. */
