@@ -42,11 +42,13 @@ check(waitFn !== null, 'nv429Wait موجودة');
 if (waitFn) {
   const box = { Number };
   vm.createContext(box);
+  const waitsSrc = page.match(/var NV_429_WAITS=\[[^\]]*\];/);
+  if (waitsSrc) { vm.runInContext(waitsSrc[0], box); }
   vm.runInContext(waitFn, box);
   const w = (t) => vm.runInContext('nv429Wait(' + t + ')', box);
   check(w(0) === 2000, 'أول 429 → انتظار ٢ ثانية');
-  check(w(1) === 4000, 'تاني 429 → انتظار ٤ ثواني');
-  check(w(2) === 0 && w(9) === 0, 'بعد محاولتين → مفيش انتظار زيادة (مش حلقة لا نهائية)');
+  check(w(1) === 6000, 'تاني 429 → انتظار ٦ ثواني (متزايد مش ثابت)');
+  check(w(2) > w(1) && w(3) === 0 && w(9) === 0, 'وبعد ٣ محاولات → مفيش انتظار زيادة (مش حلقة لا نهائية)');
 }
 
 /* 2) the retry is wired into the request, and the final word is the limit, not "الرد وقف" */

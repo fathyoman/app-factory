@@ -3749,7 +3749,19 @@ function nvStripToolPrefix(text){
   return rest?rest:t;
 }
 function addMsg(cls,text,opts){
+  /* سجل اليوم بيتكتب من نفس المكان اللي بيرسم الرسالة، فأول سطر في الدالة. */
+  if(cls==='me'){nvDayRemember('user',text);}
   if(cls==='bot'){try{text=nvStripToolPrefix(text);}catch(e){}}
+  /* رد واحد لكل سؤال: لو نفس النص اتضاف مرتين ورا بعض في أقل من ٥ ثواني (مسار retry أو
+     handler بيتنادى مرتين)، التاني بيتشال. فتحي شاف الرد مكرر حرفيًا. */
+  if(cls==='bot'){
+    try{
+      var _t=String(text==null?'':text).replace(/\s+/g,' ').trim();
+      var _now=Date.now();
+      if(_t&&window.__nvLastBot&&window.__nvLastBot.t===_t&&(_now-window.__nvLastBot.at)<5000){return;}
+      window.__nvLastBot={t:_t,at:_now};
+    }catch(e){}
+  }
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
@@ -7628,7 +7640,10 @@ function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudge
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
 /* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
-function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
+/* 429: انتظار متزايد حقيقي (٢ → ٦ → ١٥ ثانية) وبحد أقصى ٣ محاولات، وبعدها رسالة واحدة.
+   الثانيتين الثابتة كانت بتخلي التطبيق يخبط على المزوّد بنفس الإيقاع ويفضل يكرر «بحاول تاني». */
+var NV_429_WAITS=[2000,6000,15000];
+function nv429Wait(tries){var t=Number(tries)||0;return t>=NV_429_WAITS.length?0:NV_429_WAITS[t];}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
@@ -7689,7 +7704,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
     /* 429 على آخر موديل: انتظار متزايد ومحاولة تانية قبل ما نقول إن الحد خلص. */
     if(r&&r.status===429&&nv429Wait(tries429)){
       var w429=nv429Wait(tries429);tries429=(Number(tries429)||0)+1;
-      addStep('\u26a0\ufe0f المزوّد رفض الطلب (429). بحاول تاني بعد '+Math.round(w429/1000)+' ثانية.');
+      if(!tries429){addStep('\u23f3 المزوّد مشغول دلوقتي. بحاول تاني لوحده — لو ماوصلش رد في '+Math.round((NV_429_WAITS.reduce(function(a,b){return a+b;},0))/1000)+' ثانية هقولك.');}
       await new Promise(function(res){setTimeout(res,w429);});
       continue;
     }
