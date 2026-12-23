@@ -56,5 +56,29 @@ check(!/confirmCard\('تحديث جاهز'/.test(page), 'لسه فيه دوسة 
 /* ٧) النتيجة تتكتب في سجل التشخيص */
 check(/nvLog\('ota','gate v'/.test(page), 'النتيجة والسبب بيتسجلوا في التشخيص');
 
+/* ٨) حزمة أقدم من الصفحة الشغالة: مش «مكسورة» — stale وبتتجاهل بهدوء */
+{
+  const newerPage = page.replace('function nvAutoOta(', 'function nvAutoOta(');
+  // الشغالة فيها دالة جديدة مش في الحزمة القديمة
+  const withExtra = newerPage.replace('async function nvOtaDownload(info){',
+    'function nvBrandNewThing(){return 1;}\nasync function nvOtaDownload(info){');
+  const oldBundle = page; /* الحزمة القديمة: مفيهاش nvBrandNewThing */
+  const r = nvBundleCheck(oldBundle, withExtra);
+  check(r.ok === false, 'الانحدار لازم يتلاحظ');
+  check(r.stale === true, 'الحزمة الأقدم لازم تتعلّم stale مش مكسورة: ' + JSON.stringify(r.why));
+  /* لو فيه مشكلة تانية غير الانحدار: مش stale */
+  /* كسر حقيقي + انحدار: لازم يترفض، ومش يتعلّم stale */
+  const broken = oldBundle.replace('function nvOtaDownload(info)', 'function nvOtaDownloa_d(info)');
+  const r2 = nvBundleCheck(broken, withExtra);
+  check(r2.ok === false, 'الحزمة المكسورة لازم تترفض');
+  check(r2.stale !== true, 'حزمة فيها كسر حقيقي (رمز أساسي ناقص) اتعلّمت stale: ' + JSON.stringify(r2.why));
+  /* والمسار الذاتي بيتجاهلها من غير شاشة */
+  check(/if\(_gate&&_gate\.stale\)/.test(page), 'مسار التنزيل مش بيتعامل مع stale');
+  const i = page.indexOf('if(_gate&&_gate.stale)');
+  const seg = page.slice(i, i + 400);
+  check(/return;/.test(seg), 'الـstale لازم يرجع من غير ما يطلع شاشة');
+  check(!/nvRejectChoice|confirmCard/.test(seg), 'الـstale بيفتح شاشة أزرار');
+}
+
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);

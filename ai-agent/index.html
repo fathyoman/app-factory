@@ -3256,7 +3256,11 @@ function nvBundleCheck(html,currentHtml){
   for(var s=0;s<NV_REQUIRED_SYMBOLS.length;s++){
     if(body.indexOf(NV_REQUIRED_SYMBOLS[s])<0){bad.push('ناقص: '+NV_REQUIRED_SYMBOLS[s]);}
   }
-  /* الانحدار: أي دالة موجودة في الشغالة ومش موجودة في الجديدة. */
+  /* الانحدار: أي دالة موجودة في الشغالة ومش موجودة في الجديدة.
+     فتحي (٢٤ ديسمبر): لو ده السبب الوحيد، فالحزمة مش مكسورة — هي **أقدم** من الصفحة الشغالة
+     (حصل بعد ما ركّب APK أحدث من آخر حزمة على السيرفر). الحالة دي بتتعلّم stale وبتتجاهل
+     بهدوء في مسار التنزيل، مش بتطلع شاشة رفض. */
+  var _badBeforeReg=bad.length, _goneCount=0;
   if(currentHtml){
     var cur=nvScriptBlocks(currentHtml).join('\n');
     var re=/function\s+([A-Za-z_$][\w$]*)\s*\(/g,m,seen={};
@@ -3265,8 +3269,12 @@ function nvBundleCheck(html,currentHtml){
     /* الانحدار بيتقارن بالصفحة كاملة: الدوال اللي البوابة نفسها بتعرفها موجودة في بلوكها. */
     for(var k in seen){ if(page.indexOf('function '+k+'(')<0){ gone.push(k); } }
     if(gone.length){bad.push('انحدار: دوال ناقصة ('+gone.slice(0,6).join(', ')+(gone.length>6?'…':'')+')');}
+    _goneCount=gone.length;
   }
-  return {ok:!bad.length,why:bad,warn:warn};
+  /* stale: مفيش مشكلة غير إن الحزمة أقدم من اللي شغّال. */
+  /* stale بس لو مفيش أي مشكلة تانية قبل الانحدار. */
+  var stale=(_goneCount>0&&_badBeforeReg===0&&bad.length===1);
+  return {ok:!bad.length,why:bad,warn:warn,stale:stale};
 }
 /* ===== بوابة النسخة الكاملة قبل التطبيق =====
    طلب فتحي (٢٣ ديسمبر): النسخة الكاملة تتنزّل كحزمة، نوفا تفحصها، ولو فيها حاجة مكسورة ما تتطبقش
@@ -3699,6 +3707,11 @@ async function nvOtaDownload(info){
   var _curHtml='';
   try{_curHtml=await nvOtaBaseSource();}catch(e){_curHtml='';}
   var _gate=nvBundleCheck(html,_curHtml);
+  /* أقدم من اللي شغّال = تتساب في حالها بهدوء: مفيش شاشة، مفيش أزرار، مفيش كلام لفتحي. */
+  if(_gate&&_gate.stale){
+    try{nvLog('ota','bundle v'+String(info.ver||'?')+' is older than the running page — ignored silently');}catch(e){}
+    return;
+  }
   try{
     nvLog('ota','gate v'+String(info.ver||'?')+' ok='+_gate.ok+(_gate.why&&_gate.why.length?(' | '+_gate.why.slice(0,4).join(' | ')):''));
     /* التحذيرات بتتسجل بالاسم: بلوك كان مكسور في الشغالة أصلًا واتنقل زي ما هو. */

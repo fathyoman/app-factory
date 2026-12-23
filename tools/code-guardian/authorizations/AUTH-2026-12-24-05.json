@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-24-05",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6e19ed92364a6a4db4aa21ee4a2fa3fc9aa1b17460fec84144d4755dc7d43909"
+  },
+  "reason": "An older bundle is no longer treated as broken: when the only finding is functions missing from the candidate that the running page has, nvBundleCheck marks it stale and the download path ignores it silently - no reject screen, no buttons, no message. This is the case that hit Fathy after installing an APK newer than the served bundle.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "parent: فحص الإصدار في المسار الذاتي لازم يتجاهل أي حزمة أقدم من الصفحة الشغالة — من غير شاشة رفض ولا أزرار"
+  ],
+  "approved_at": "2026-12-24T01:30:00+02:00",
+  "expires_at": "2027-01-24T01:30:00+02:00",
+  "guard": false
+}
