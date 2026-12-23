@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "cede636",
-      "by": "manual-commit",
-      "at": "2026-12-23T10:38:00.558Z"
+      "since": "59174e6",
+      "by": "publish-release.yml",
+      "at": "2026-12-23T11:00:36.995Z"
     }
   ]
 }

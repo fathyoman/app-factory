@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "fd32621785b08e9bfdc6630bfc5c459985adaa55c0d23c0e061d40d922c708e2",
+  "self_pin": "b1bfe1160f75b05f9832c37791816b60b5991a4a43c6f2ce9a3d0bcc7b0d7a94",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "c9c61b4dd80c1cb7df51a26ec8c990e21c7b736c10bcca417c8083f98288c286",
-      "bytes": 1361734,
-      "lines": 16090
+      "sha256": "2549a5bad16c64c33fcd753f80a185fd35796c94a7ce8a82969e67a6497ebddc",
+      "bytes": 1366640,
+      "lines": 16131
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -101,15 +101,15 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/Access.kt",
-      "sha256": "b0aaa0f36943c198d57da13f59acf26060ba3bcc17d3242c1292c4ff94d5ebc3",
-      "bytes": 18044,
-      "lines": 363
+      "sha256": "d6636eab4a3390ff4b7db85e0fb15d840726cca5a7f36271ec10c89bac8141a9",
+      "bytes": 18127,
+      "lines": 359
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
-      "sha256": "173afb23e3cd1f31cc1dab4a1002bb18742128f74c99e8687f66a3f43f843bbb",
-      "bytes": 25441,
-      "lines": 536
+      "sha256": "2ffe17e675419cf87620274e2ac1e9e3b66e4d893aa5a3db01c1e06a7024ba08",
+      "bytes": 28956,
+      "lines": 616
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/AccessKey.kt",
@@ -119,9 +119,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/Pairing.kt",
-      "sha256": "038d387d6c36aac3ef1a976a5c8438bda5055f4721d568ad6ae28f5ed6380e26",
-      "bytes": 11388,
-      "lines": 244
+      "sha256": "241e6516ea47d90f0b70cb5cd1ddbcd385d41020c15701f7892a833fc9e8bd11",
+      "bytes": 12495,
+      "lines": 267
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/PairingCodeWatcher.kt",
@@ -659,7 +659,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "0db1cad13d55ada892e45b6e80aa8dbbd6325360430007742073ff6c91eb7352",
+      "sha256": "9c07b599f3c425997e6467554e8d7125fe884050bd57f230a5e7026d888b02e3",
       "bytes": 238,
       "lines": 11
     },
@@ -708,5 +708,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "f8cd0f6f25f27efe7d29586f6faea0b87f193a22a55db1970134187895392fce"
+  "registry_sha256": "152611b41f7a8d8435295005de64597b12a816503b6e3a662c76aad8c8b55741"
 }
