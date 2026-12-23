@@ -8,11 +8,14 @@ import org.junit.Test
 /** التعريف بيتفحص قبل أي تنزيل: مضيف، رابط، بصمة، حجم، نسخ. */
 class PackCatalogTest {
 
+    private val goodFile = PackFile(
+        name = "a.txt", url = "https://packs.example.org/a.txt", sizeBytes = 1024L,
+        sha256 = "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+    )
+
     private val good = PackSpec(
         id = "sample_pack", titleAr = "حزمة تجربة", host = "packs.example.org",
-        url = "https://packs.example.org/a.zip", sizeBytes = 1024L,
-        sha256 = "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
-        minNative = 1317, version = 3,
+        files = listOf(goodFile), minNative = 1317, version = 3,
     )
 
     @Test fun aCompleteDefinitionPasses() {
@@ -23,12 +26,18 @@ class PackCatalogTest {
         assertNotNull(PackCatalog.problem(good.copy(id = "Sample")))
         assertNotNull(PackCatalog.problem(good.copy(titleAr = " ")))
         assertNotNull(PackCatalog.problem(good.copy(host = "packs.example.org/x")))
-        assertNotNull(PackCatalog.problem(good.copy(url = "https://elsewhere.example.org/a.zip")))
-        assertNotNull(PackCatalog.problem(good.copy(sha256 = "abc")))
-        assertNotNull(PackCatalog.problem(good.copy(sha256 = good.sha256.uppercase())))
-        assertNotNull(PackCatalog.problem(good.copy(sizeBytes = 0)))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(url = "https://elsewhere.example.org/a.txt")))))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(sha256 = "abc")))))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(sha256 = goodFile.sha256.uppercase())))))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(sizeBytes = 0)))))
         assertNotNull(PackCatalog.problem(good.copy(version = 0)))
         assertNotNull(PackCatalog.problem(good.copy(minNative = 0)))
+        assertNotNull(PackCatalog.problem(good.copy(files = emptyList())))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile, goodFile))))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(name = "../x")))))
+        assertNotNull(PackCatalog.problem(good.copy(files = listOf(goodFile.copy(name = "a/b.txt")))))
+        assertNotNull(PackCatalog.problem(good.copy(
+            files = List(PackCatalog.MAX_FILES + 1) { goodFile.copy(name = "f" + it + ".txt") })))
     }
 
     @Test fun lookupById() {
