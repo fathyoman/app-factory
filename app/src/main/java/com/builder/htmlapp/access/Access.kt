@@ -202,7 +202,7 @@ internal object Access {
         if (!connect(ctx)) {
             return ShellResult(false, "", lastWhy.ifBlank { NOT_CONNECTED })
         }
-        Audit.log(ctx, "shell", cmd.take(200))
+        val startedAt = System.currentTimeMillis()
         var stream: AdbStream? = null
         return try {
             stream = manager(ctx).openStream("shell:$cmd")
@@ -222,9 +222,15 @@ internal object Access {
                 if (out.length > 400_000) break
             }
             val text = out.toString()
+            val ms = System.currentTimeMillis() - startedAt
+            // The record has to answer "what did it do": the command, a short answer, the door it went
+            // through and how long it took, not just that something ran.
+            Audit.log(ctx, "shell", cmd.take(200), text.take(400), "adb", ms)
             if (looksLikeError(text)) ShellResult(false, text, explain(text))
             else ShellResult(true, text, "")
         } catch (t: Throwable) {
+            Audit.log(ctx, "shell-failed", cmd.take(200), t.javaClass.simpleName, "adb",
+                System.currentTimeMillis() - startedAt)
             ShellResult(false, "", "الأمر فشل: " + (t.message ?: t.javaClass.simpleName))
         } finally {
             try { stream?.close() } catch (_: Throwable) {}
@@ -287,42 +293,16 @@ internal object Access {
 /** Everything the bridge may run, and the record of what it did. */
 internal object AccessPolicy {
     /**
-     * The exact shapes allowed. Anything else is refused before it reaches the shell, so a bug in the
-     * page cannot turn this into a general shell.
+     * The rules live in [BridgePolicy]: every allowed shape, how much it can change, and the money
+     * refusal, all in pure Kotlin so a JVM test drives every one of them. This object stays the name
+     * the rest of the bridge calls.
      */
-    private val allowed = listOf(
-        Regex("^pm list packages( -[a-z0-9]+)*$"),
-        Regex("^pm list permissions( -[a-z0-9]+)*$"),
-        Regex("^pm grant [A-Za-z0-9_.]+ android\\.permission\\.[A-Z_0-9]+$"),
-        Regex("^pm revoke [A-Za-z0-9_.]+ android\\.permission\\.[A-Z_0-9]+$"),
-        Regex("^pm clear [A-Za-z0-9_.]+$"),
-        Regex("^pm (disable-user|enable|uninstall|install-existing) [A-Za-z0-9_.]+$"),
-        Regex("^appops get [A-Za-z0-9_.]+( [A-Z_0-9]+)?$"),
-        Regex("^appops set [A-Za-z0-9_.]+ [A-Z_0-9]+ (allow|deny|ignore|default)$"),
-        Regex("^appops reset [A-Za-z0-9_.]+( [A-Z_0-9]+)?$"),
-        Regex("^dumpsys package( [A-Za-z0-9_.]+)?$"),
-        Regex("^dumpsys (activity|window|battery|meminfo|notification)$"),
-        Regex("^dumpsys deviceidle( [a-z]+)?$"),
-        Regex("^am start( -[a-z]+ [^ ]+)* -n [A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$"),
-        Regex("^am start( -[a-z]+ [^ ]+)* -a android\\.intent\\.action\\.[A-Z_]+$"),
-        Regex("^am force-stop [A-Za-z0-9_.]+$"),
-        Regex("^settings get (system|secure|global) [A-Za-z0-9_.]+$"),
-        Regex("^settings put (system|secure|global) [A-Za-z0-9_.]+ [^ ]{1,200}$"),
-        Regex("^cmd notification (allow_listener|disallow_listener) [A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$"),
-        Regex("^input (tap|swipe|keyevent|text) [A-Za-z0-9 _.\\-]{1,80}$"),
-        Regex("^svc (power|data|wifi) [a-z]+$"),
-        Regex("^wm (size|density)( [0-9x]+)?$"),
-        Regex("^ls -l /sdcard/Android/data$"),
-        Regex("^id$"),
-        Regex("^getprop [A-Za-z0-9_.\\[\\]-]{1,60}$")
-    )
+    fun allowed(command: String): Boolean = BridgePolicy.allowed(command)
 
-    fun allowed(command: String): Boolean {
-        val c = command.trim()
-        if (c.isEmpty() || c.length > 300) return false
-        if (c.contains(";") || c.contains("&&") || c.contains("|") || c.contains("`") || c.contains("$(") || c.contains("\n")) return false
-        return allowed.any { it.matches(c) }
-    }
+    fun risk(command: String): BridgePolicy.Risk? = BridgePolicy.risk(command)
+
+    /** The sentence the screen shows when a command is refused because it could call or spend. */
+    const val MONEY_REFUSED = u"الأوامر اللي بتفتح مكالمة أو تبعت رسالة أو تدفع مش مسموحة في الجسر."
 
     /** What the permission screen lists, in the owner's words. */
     val CAPABILITIES = listOf(
@@ -340,7 +320,8 @@ internal object AccessPolicy {
         "مش روت: أوامر بتيجي من صلاحية شل (uid 2000) اللي الموبايل بيديها لتصحيح الأخطاء",
         "مش بيقرا رسايلك ولا صورك ولا ملفاتك من نفسه: بيمنح الصلاحية للتطبيق اللي انت تختاره",
         "مش بيشتغل من غير ما تربطه بنفسك من تصحيح لاسلكي، وتقدر تلغيه في أي وقت",
-        "مفيش أي أمر خارج القايمة اللي فوق: أي حاجة تانية بتترفض قبل ما توصل"
+        "مفيش أي أمر خارج القايمة اللي فوق: أي حاجة تانية بتترفض قبل ما توصل",
+        "مفيش أي أمر بيفتح مكالمة أو يبعت رسالة أو يدفع: دي بتترفض قبل القايمة نفسها"
     )
 }
 
@@ -348,15 +329,22 @@ internal object AccessPolicy {
 internal object Audit {
     private const val FILE = "nova-bridge-audit.jsonl"
 
-    fun log(ctx: Context, kind: String, detail: String) {
+    /**
+     * One line per action. The command, a short answer, the door it went through and how long it took:
+     * enough for the owner to see what happened without reading a log file by hand.
+     */
+    fun log(ctx: Context, kind: String, detail: String, out: String = "", door: String = "", ms: Long = 0L) {
         try {
             val f = File(ctx.filesDir, FILE)
             if (f.length() > 2_000_000L) f.delete()
-            val line = org.json.JSONObject()
+            val json = org.json.JSONObject()
                 .put("ts", System.currentTimeMillis())
                 .put("kind", kind)
                 .put("detail", detail)
-                .toString()
+            if (out.isNotBlank()) json.put("out", out)
+            if (door.isNotBlank()) json.put("door", door)
+            if (ms > 0L) json.put("ms", ms)
+            val line = json.toString()
             f.appendText(line + "\n")
         } catch (_: Throwable) {}
     }

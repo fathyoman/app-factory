@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import com.builder.htmlapp.engine.NovaCatalog
+import com.builder.htmlapp.shizuku.ShizukuExec
 import com.builder.htmlapp.engine.NovaGate
 import com.builder.htmlapp.engine.TextBody
 import org.json.JSONArray
@@ -132,6 +133,42 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     /** The door line on its own, for a screen that only wants that. */
     @JavascriptInterface
     fun doorJson(): String = if (trusted.ok()) Doors.status().toString() else ""
+
+    /**
+     * The capability register: one row per capability, what it needs, and how it stands on this phone
+     * right now. The screen reads this instead of guessing, so "not available" becomes "needs root" or
+     * "needs wireless debugging" with the step that fixes it.
+     */
+    @JavascriptInterface
+    fun capabilitiesJson(): String {
+        if (!trusted.ok()) return ""
+        val live = CapabilityRegistry.DeviceState(
+            sdkInt = Build.VERSION.SDK_INT,
+            bridgePaired = Access.isPaired(app),
+            bridgeConnected = Access.isConnected(app),
+            shizukuReady = runCatching { ShizukuExec.attach(app); ShizukuExec.probe() == null }.getOrDefault(false),
+            rootReady = RootShell.available(),
+            accessibilityOn = com.builder.htmlapp.NovaAccessibilityService.instance != null
+        )
+        val arr = JSONArray()
+        for (e in CapabilityRegistry.all()) {
+            arr.put(
+                JSONObject()
+                    .put("id", e.id)
+                    .put("title", e.title)
+                    .put("need", CapabilityRegistry.needName(e.need))
+                    .put("doors", JSONArray(CapabilityRegistry.doors(e)))
+                    .put("risk", e.risk)
+                    .put("state", CapabilityRegistry.state(e, live).name.lowercase())
+                    .put("stateLine", CapabilityRegistry.stateLine(CapabilityRegistry.state(e, live)))
+                    .put("step", e.step)
+            )
+        }
+        return JSONObject()
+            .put("capabilities", arr)
+            .put("summary", JSONObject(CapabilityRegistry.summary(live)))
+            .toString()
+    }
 
     /** Opens the wireless-debugging screen, which is where the pairing code appears. */
     @JavascriptInterface
