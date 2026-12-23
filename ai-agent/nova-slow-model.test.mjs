@@ -63,7 +63,7 @@ test('the note under the bubble changes as the wait gets long', () => {
   assert.ok(at20.includes('لسه بيحسب'), at20);
   assert.ok(at20.includes('1.7B'), 'the running tier is named: ' + at20);
   assert.ok(at60.includes('60'), at60);
-  assert.ok(at60.includes('أصغر'), 'after a minute it stops hedging: ' + at60);
+  assert.ok(/افحص المحرك|مفيش ولا توكن/.test(at60), 'after a minute it reports and points at the probe: ' + at60);
   assert.notEqual(at20, at60);
 });
 
