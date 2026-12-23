@@ -4,12 +4,40 @@ on:
 
 permissions:
   contents: write   # الحزمة بتتكتب في الريبو نفسه عشان تتقرا من raw من غير توكن
+  actions: write    # تشغيل الـCI على كوميت الحزمة (الـdispatch هو المستثنى من قاعدة الـGITHUB_TOKEN)
 
 jobs:
   bundle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse to publish when CI on this commit is not green
+        # الدرس (23 ديسمبر): الحزمة v58 اتنشرت من كوميت الـCI بتاعه أحمر (Code guardian gate)،
+        # لأن اللي اتقال «CI أخضر» كان تشغيل بناء الحزمة مش الـCI. البوابة دي بتقفل الباب:
+        # مفيش نشر من غير تشغيل CI مكتمل وناجح على نفس الـSHA.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os, urllib.request
+          sha = os.environ['SHA']; tok = os.environ['GH_TOKEN']; repo = os.environ['GITHUB_REPOSITORY']
+          url = ('https://api.github.com/repos/%s/actions/workflows/ci-test.yml/runs'
+                 '?head_sha=%s&per_page=20' % (repo, sha))
+          req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok,
+              'Accept': 'application/vnd.github+json'})
+          runs = json.load(urllib.request.urlopen(req)).get('workflow_runs', [])
+          good = [r for r in runs if r.get('status') == 'completed' and r.get('conclusion') == 'success']
+          if not good:
+              print('FATAL: مفيش CI أخضر على ' + sha[:7] + ' — الحزمة مش هتتنشر.')
+              for r in runs:
+                  print('  run %s: %s/%s' % (r.get('run_number'), r.get('status'), r.get('conclusion')))
+              print('شغّل «CI unit tests» على نفس الكوميت، ولما يبقى أخضر ابعت بناء الحزمة تاني.')
+              raise SystemExit(1)
+          g = good[0]
+          print('CI green: run %s on %s — %s' % (g.get('run_number'), sha[:7], g.get('html_url')))
+          PY
       - name: Derive the base versionCode from the newest native build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -145,3 +173,18 @@ jobs:
           print('pointer ok: ver', b['ver'], 'seq', o.get('seq'), sha[:12], len(raw))
           PY
           git push
+      - name: Start CI on the bundle commit too
+        if: env.NV_NOCHANGE != '1'
+        # كوميت الحزمة بيتعمل بـGITHUB_TOKEN، والـGitHub مابيشغّلش workflows من أحداثه.
+        # فبنشغّل الـCI عليه بالـdispatch (workflow_dispatch مستثنى من القاعدة) عشان كل كوميت
+        # على main يبقى له تشغيل، ومفيش كوميت يفضل من غير بوابة.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          code=$(curl -s -o /tmp/dispatch.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci-test.yml/dispatches" \
+            -d '{"ref":"main"}')
+          test "$code" = "204" || { echo "FATAL: مش قادر أشغّل الـCI على كوميت الحزمة (HTTP $code)"; cat /tmp/dispatch.json; exit 1; }
+          echo 'CI اتشغّل على main بعد كوميت الحزمة'
