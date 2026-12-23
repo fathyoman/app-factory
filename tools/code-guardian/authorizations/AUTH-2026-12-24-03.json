@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-24-03",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "ff08f04e9c17fe4966837b604fbc060039388034d1cecf93bb5837d2b36b5b8b"
+  },
+  "reason": "New bridge method listApps(): returns every installed app (label + package) as one JSON object, from the same ArabicRouter.appsFor source findApp uses. Fathy asked Nova to know all installed apps, not just resolve one name; this is the read-only door the page needs. No permission change, no manifest change, no filtering.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 235795399: الجسر بيعرض 542 تطبيق ونوفا مش شايفة منهم ولا واحد",
+    "telegram 235885665: طيب اعمل (على عرض قايمة التطبيقات)"
+  ],
+  "approved_at": "2026-12-24T00:20:00+02:00",
+  "expires_at": "2027-01-24T00:20:00+02:00",
+  "guard": false
+}

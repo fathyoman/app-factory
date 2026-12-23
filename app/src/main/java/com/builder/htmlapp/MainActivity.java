@@ -871,6 +871,34 @@ public class MainActivity extends Activity {
              * package. Uses the same matcher the Arabic command router already uses, and answers
              * with the package when it is sure, or with the closest installed names when it is not.
              */
+            /**
+             * كل التطبيقات المتسطة: الاسم الظاهر + معرّف الحزمة، JSON واحد.
+             * فتحي (٢٤ ديسمبر): «عايزها تعرف التطبيقات اللي على الهاتف» — القايمة كلها مش
+             * تطبيق واحد. نفس مصدر findApp (ArabicRouter.appsFor) عشان الاتنين ما يختلفوش،
+             * واللي بيقراها الصفحة بتعرضها وبتفتح منها. مفيش فلترة ولا عيّنة هنا.
+             */
+            @JavascriptInterface public String listApps() {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                try {
+                    java.util.List<com.builder.htmlapp.engine.AppEntry> apps =
+                        com.builder.htmlapp.ArabicRouter.INSTANCE.appsFor(MainActivity.this);
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (com.builder.htmlapp.engine.AppEntry a : apps) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("label", a.getLabel());
+                        o.put("pkg", a.getPkg());
+                        arr.put(o);
+                    }
+                    org.json.JSONObject out = new org.json.JSONObject();
+                    out.put("ok", true);
+                    out.put("count", apps.size());
+                    out.put("apps", arr);
+                    return out.toString();
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"قراءة التطبيقات فشلت: " + t.getClass().getSimpleName() + "\"}";
+                }
+            }
+
             @JavascriptInterface public String findApp(final String name) {
                 if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
                 final String q = name == null ? "" : name.trim();
