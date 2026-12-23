@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 globalThis.window = globalThis;
 const PAGE = readFileSync(${JSON.stringify(page)}, 'utf8');
 const A = '/* ===== شخصية واحدة =====';
-const B = 'function addMsg(cls,text){';
+const B = 'function addMsg(cls,text,opts){';
 const i = PAGE.indexOf(A), j = PAGE.indexOf(B, i);
 if (i < 0 || j < 0) { console.log('FAIL: the persona block is not in the page'); process.exit(1); }
 const BLOCK = PAGE.slice(i, j);

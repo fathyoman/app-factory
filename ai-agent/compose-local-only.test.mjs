@@ -82,3 +82,17 @@ test('أدوار الأدوات المركّبة مابتعديش على الس�
   assert.match(page, /messages:all\.filter\(function\(m\)\{return !m\.compose;\}\)/, 'النسخة الاحتياطية فيها أدوار مركّبة');
   assert.match(page, /if\(!\(extra&&extra\.compose\)\)\{nvRecallAdd/, 'فهرس الاستدعاء بيشمل أدوار مركّبة');
 });
+
+test('رد الأداة المركّبة مالوش أزرار خروج: نسخ بس', () => {
+  assert.match(page, /function msgActions\(d,text,userText,compose\)/, 'msgActions مش عارف الرد مركّب');
+  assert.match(page, /if\(compose\)\{return bar;\}/, 'msgActions مش بيقف عند النسخ');
+  assert.match(page, /function addActs\(el,text,canRegen,compose\)/, 'addActs مش عارف الرد مركّب');
+  assert.match(page, /if\(compose\)\{el\.appendChild\(a\);return;\}/, 'addActs مش بيقف عند النسخ');
+  assert.match(page, /msgActions\(d,String\(text\|\|''\),lastUserAsk,!!\(opts&&opts\.compose\)\)/, 'العلامة مابتتوصلش لصف الأزرار');
+});
+
+test('العلامة بتعيش بعد إعادة الرسم، وسطور التدقيق مابتتحطش في التقرير', () => {
+  assert.match(page, /addMsg\(m\.role==='user'\?'me':'bot',m\.text,m\.compose\?\{compose:1\}:null\)/, 'إعادة الرسم بتفقد العلامة');
+  assert.match(page, /addActs\(me,m\.text,true,!!m\.compose\)/, 'أزرار الرسالة القديمة بتفقد العلامة');
+  assert.match(page, /if\(x\.k==='compose'\)\{return;\}/, 'سطور compose بتدخل تقرير النسخ');
+});

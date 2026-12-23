@@ -2735,6 +2735,9 @@ function nvReport(){
  if(!a.length){return 'السجل فاضي لسه، مفيش بيانات كفاية. استخدم Nova شوية وارجع افحص.';}
  var lat=[],first=[],speech=[],cnt={err:0,tool:0,slow:0,warn:0,gap:0},errs={},gaps=[],tools={};
  a.forEach(function(x){
+   /* سطور الأدوات المركّبة مابتتحطش في التقرير القابل للنسخ ولا في تحليل السحابة — التقرير ده
+      بيتنسخ ويتبعت، والقدرة دي محلية بالكامل. */
+   if(x.k==='compose'){return;}
    if(x.k==='lat'){try{var j=JSON.parse(x.m);lat.push(j.total);if(j.first!=null){first.push(j.first);}}catch(e){}}
    else if(x.k==='speech_timeline'){try{speech.push(JSON.parse(x.m));}catch(e){}}
    else{cnt[x.k]=(cnt[x.k]||0)+1;var key=String(x.m).slice(0,70);if(x.k==='err'||x.k==='warn'){errs[key]=(errs[key]||0)+1;}if(x.k==='tool'){tools[key]=(tools[key]||0)+1;}if(x.k==='gap'&&gaps.indexOf(x.m)<0){gaps.push(x.m);}}
@@ -3215,13 +3218,14 @@ function replayVoice(text){
   return true;
 }
 window.replayVoice=replayVoice;
-function addActs(el,text,canRegen){
+function addActs(el,text,canRegen,compose){
   if(!el||el.querySelector('.acts')||!text){return;}
   var a=document.createElement('div');a.className='acts';
   var b1=document.createElement('button');b1.setAttribute('aria-label','copy');
   b1.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
   b1.onclick=function(){copyTxt(text);var o=b1.innerHTML;b1.textContent='\u0627\u062a\u0646\u0633\u062e';setTimeout(function(){b1.innerHTML=o;},1200);};
   a.appendChild(b1);
+  if(compose){el.appendChild(a);return;}
   /* جنب النسخ: سماع الرد تاني. نفس شكل الزرار، ومن غير ما يتبعت أي حاجة للسيرفر. */
   var bL=document.createElement('button');bL.setAttribute('aria-label','listen');
   bL.title='\u0627\u0633\u0645\u0639 \u0627\u0644\u0631\u062f \u062a\u0627\u0646\u064a';
@@ -3621,7 +3625,7 @@ window.nvSpeakUpTick=function(){
 };
 setInterval(function(){try{if(!document.hidden){window.nvSpeakUpTick();}}catch(e){}},60000);
 var lastUserAsk='';
-function addMsg(cls,text){
+function addMsg(cls,text,opts){
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
@@ -3631,7 +3635,7 @@ function addMsg(cls,text){
   var w0=document.getElementById('welcome');if(w0){w0.remove();}
   var d=document.createElement('div');d.className='msg '+cls;
   if(cls==='bot'&&window.nvShapeRender){window.nvShapeRender(d,text);}else{d.textContent=text;}
-  if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk);}catch(e){}}
+  if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk,!!(opts&&opts.compose));}catch(e){}}
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
 }
 /* نسخ الرد، أو إعادة السؤال، أو رد أطول. التلاتة بيقولوا اللي حصل بدل ما يسكتوا. */
@@ -3660,7 +3664,7 @@ function msgLonger(userText,anchor){
   try{send('longer');}catch(e){try{nvSay('طلب الرد الأطول مابدأش: '+((e&&e.message)||e),anchor||null);}catch(_){}return false;}
   return true;
 }
-function msgActions(d,text,userText){
+function msgActions(d,text,userText,compose){
   var bar=document.createElement('div');bar.className='mact';
   var b1=document.createElement('button');b1.type='button';b1.textContent='نسخ';
   b1.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgCopy(text,b1);};
@@ -3668,8 +3672,12 @@ function msgActions(d,text,userText){
   b2.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgRegen(userText,b2);};
   var b3=document.createElement('button');b3.type='button';b3.textContent='أطول';
   b3.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}msgLonger(userText,b3);};
-  bar.appendChild(b1);bar.appendChild(b2);bar.appendChild(b3);
+  bar.appendChild(b1);
   d.appendChild(bar);
+  /* رد أداة مركّبة: نسخ بس. مفيش إعادة ولا أطول (كانوا هيبعتوا طلب الأداة كدور جديد)، ومفيش
+     سماع ولا مشاركة (الصوت ممكن يكون سحابي، والمشاركة بتسلّم نص النتيجة لتطبيق تاني). */
+  if(compose){return bar;}
+  bar.appendChild(b2);bar.appendChild(b3);
   /* صف الأيقونات تحت الصف النصي: سمّع الرد بصوت + مشاركة النص. نفس الصف القديم بالظبط، وزوّدنا المشاركة. */
   var ir=document.createElement('div');ir.className='mact nvIr';
   var sp=document.createElement('button');sp.type='button';sp.className='nvi';sp.title='اسمّع الرد';sp.setAttribute('aria-label','اسمّع الرد');
@@ -3706,8 +3714,9 @@ async function loadRecent(){
 function paintMsg(m){
   if(m.role==='day'){addDayDivider(m.text,m.ts);return null;}
   if(m.audio){nvVoiceBubble(m.audio,m.dur,m.say||'');return null;}
-  var me=addMsg(m.role==='user'?'me':'bot',m.text);
-  if(m.role!=='user'){addActs(me,m.text,true);}
+  /* العلامة لازم تعيش بعد إعادة الرسم: رد أداة مركّبة مايرجعش له أزرار سماع/مشاركة/إعادة. */
+  var me=addMsg(m.role==='user'?'me':'bot',m.text,m.compose?{compose:1}:null);
+  if(m.role!=='user'){addActs(me,m.text,true,!!m.compose);}
   return me;
 }
 function olderNote(){

@@ -71,7 +71,7 @@ test('an empty event adds nothing', () => {
 test('the page records his messages and the reply, not the notices', () => {
   const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   assert.ok(page.includes('<script src="nova-day.js"></script>'), 'the module is not loaded');
-  const i = page.indexOf('function addMsg(cls,text){');
+  const i = page.indexOf('function addMsg(cls,text,opts){');
   const bubble = page.slice(i, i + 400);
   assert.ok(bubble.includes("if(cls==='me'){nvDayRemember('user',text);}"), 'the bubble hook records more than his messages');
   assert.ok(page.includes("if(reply){nvDayRemember('model',reply);}"), 'the reply is not recorded');

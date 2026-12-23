@@ -75,7 +75,7 @@ function harness({ online = false, voice = false, live = false, attach = false }
   });
   ctx.window = ctx;
   for (const source of Object.values(sources)) { vm.runInContext(source, ctx); }
-  vm.runInContext(between('/* ===== شخصية واحدة =====', 'function addMsg(cls,text){'), ctx);
+  vm.runInContext(between('/* ===== شخصية واحدة =====', 'function addMsg(cls,text,opts){'), ctx);
   vm.runInContext(between('var nvCoreCtx=null;', '\nsetTimeout(function(){try{brainInit();}'), ctx);
   vm.runInContext(between('async function clearChat(){', 'async function backupChat(){'), ctx);
   vm.runInContext(between('async function chatNew(){', 'function chatRename('), ctx);
