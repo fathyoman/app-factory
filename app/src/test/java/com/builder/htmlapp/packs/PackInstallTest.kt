@@ -158,24 +158,41 @@ class PackInstallTest {
         assertNull(PackInstall.stamp(target))
     }
 
-    /** بيعمل ملف SQLite حقيقي فيه جدول كتب وبيانات مصنوعة، وبيرجّع صفوفه. */
-    private fun makeBookDb(file: File, rows: List<Pair<String, String>>) {
+    /** بيعمل ملف SQLite حقيقي فيه جدول كتب وجدول فصول ببيانات مصنوعة. */
+    private fun makeBookDb(
+        file: File,
+        books: List<Pair<String, String>>,
+        chapters: List<Triple<Int, String, String>>,
+    ) {
         java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { c ->
             c.createStatement().use { st ->
                 st.executeUpdate("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL)")
+                st.executeUpdate(
+                    "CREATE TABLE chapters (id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL, " +
+                        "title TEXT NOT NULL, body TEXT NOT NULL)"
+                )
             }
             c.prepareStatement("INSERT INTO books (id, title, body) VALUES (?, ?, ?)").use { ps ->
-                rows.forEachIndexed { i, row ->
+                books.forEachIndexed { i, row ->
                     ps.setInt(1, i + 1)
                     ps.setString(2, row.first)
                     ps.setString(3, row.second)
                     ps.executeUpdate()
                 }
             }
+            c.prepareStatement("INSERT INTO chapters (id, book_id, title, body) VALUES (?, ?, ?, ?)").use { ps ->
+                chapters.forEachIndexed { i, row ->
+                    ps.setInt(1, i + 1)
+                    ps.setInt(2, row.first)
+                    ps.setString(3, row.second)
+                    ps.setString(4, row.third)
+                    ps.executeUpdate()
+                }
+            }
         }
     }
 
-    /** استعلام حقيقي على الملف المثبت: بيرجّع (العنوان، النص) مرتبين بالـid. */
+    /** استعلام حقيقي على الكتب في الملف المثبت. */
     private fun readBooks(file: File): List<Pair<String, String>> =
         java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { c ->
             c.createStatement().use { st ->
@@ -187,16 +204,40 @@ class PackInstallTest {
             }
         }
 
+    /** استعلام حقيقي على الفصول في الملف المثبت، مرتبة بالـid. */
+    private fun readChapters(file: File): List<Triple<Int, String, String>> =
+        java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT book_id, title, body FROM chapters ORDER BY id").use { rs ->
+                    val out = ArrayList<Triple<Int, String, String>>()
+                    while (rs.next()) out.add(Triple(rs.getInt(1), rs.getString(2), rs.getString(3)))
+                    out
+                }
+            }
+        }
+
     @Test fun endToEndMultiFileSqlitePackOverLocalHttp() {
         /* بيانات كتب **مصنوعة**: مفيش أي كتاب حقيقي، ومفيش أي رابط تنزيل حقيقي.
-           الملفات دي قواعد SQLite فعلية، فيها جدول books وصفوف، والاستعلام عليها حقيقي. */
+           الملفات دي قواعد SQLite فعلية، فيها جدولين: books وchapters، والاستعلام عليهم حقيقي. */
         val books = linkedMapOf(
             "books_a.db" to listOf("مقدمة" to "صفحة تجريبية أ", "فصل أول" to "نص مصنوع أ٢"),
             "books_b.db" to listOf("مقدمة" to "صفحة تجريبية ب"),
             "books_c.db" to listOf("خاتمة" to "صفحة تجريبية ج", "ملحق" to "نص مصنوع ج٢"),
         )
+        /* فصول مصنوعة، كل فصل مربوط بكتاب برقمه. */
+        val chapters = linkedMapOf(
+            "books_a.db" to listOf(
+                Triple(1, "الباب الأول", "نص الفصل الأول"),
+                Triple(2, "الباب التاني", "نص الفصل التاني"),
+            ),
+            "books_b.db" to listOf(Triple(1, "مدخل", "نص المدخل")),
+            "books_c.db" to listOf(
+                Triple(1, "خاتمة الكتاب", "نص الخاتمة"),
+                Triple(2, "ملحق", "نص الملحق"),
+            ),
+        )
         val source = tmp()
-        books.forEach { (name, rows) -> makeBookDb(File(source, name), rows) }
+        books.forEach { (name, rows) -> makeBookDb(File(source, name), rows, chapters.getValue(name)) }
 
         /* القياس على الملفات الحقيقية اللي على القرص، مش مكتوب بالإيد. */
         val files = books.keys.map { name ->
@@ -244,7 +285,9 @@ class PackInstallTest {
             books.forEach { (name, rows) ->
                 val installed = File(target, name)
                 assertTrue("ملف القاعدة مش موجود: " + name, installed.isFile)
-                assertEquals("البيانات اللي رجعت من " + name + " مش هي اللي اتحطت", rows, readBooks(installed))
+                assertEquals("الكتب اللي رجعت من " + name + " مش هي اللي اتحطت", rows, readBooks(installed))
+                assertEquals("الفصول اللي رجعت من " + name + " مش هي اللي اتحطت",
+                    chapters.getValue(name), readChapters(installed))
             }
             assertEquals(3, PackInstall.stamp(target)?.files?.size)
         } finally {
