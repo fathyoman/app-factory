@@ -1,14 +1,14 @@
 /* nova-repair.js — كشف المشاكل، اقتراح وصفة إصلاح، وتطبيقها بتأكيد. مسودة مستقلة، مش مربوطة بحاجة.
  *
- * ثلاث قواعد الملف كلها:
+ * أربع قواعد الملف كلها:
  *  ١. الكشف والاقتراح مابيعملوش حاجة. مفيش أثر غير في apply، وapply بيحتاج confirm === true
  *     في نفس النداء — مفيش موافقة محفوظة، والتأكيد القديم ما بيفتحش وصفة تانية.
- *  ٢. الوصفات ثابتة (٣ بس) ومكتوبة هنا، مش مولّدة. كل وصفة ليها **دليل** لازم يتحقق قبل أي خطوة:
- *     لو الدليل مش موجود أو مش كافي، الوصفة ما بتشتغلش خالص — وده مش خطأ، ده الرفض الصح.
- *  ٣. بعد الخطوات **تحقق** إلزامي. لو التحقق فشل، الوصفة بترجع (rollback) والنتيجة فشل، مش نجاح.
+ *  ٢. الوصفات ثابتة (٣ بس) ومكتوبة هنا، مش مولّدة. كل وصفة ليها **دليل** لازم يتحقق قبل أي خطوة.
+ *  ٣. التحقق **قياس على الملف نفسه** من واجهة موثوقة (trusted)، مش حالة نصية من الـhost العام.
+ *     الـhost هو اللي نزّل، فشهادته على نفسها مش إثبات. من غير الواجهة الموثوقة الوصفة تفشل.
+ *  ٤. أي فشل — خطوة أو تحقق أو تفعيل — بيرجّع الوصفة، والنتيجة فشل مش نجاح.
  *
- * الملف ما بيعرفش يعمل أثر بنفسه: كل خطوة بتتنفذ عن طريق host.do(op, args). من غير host،
- * مفيش تنفيذ. ومفيش هنا تنفيذ كود حر ولا عملية بره القايمة.
+ * ومفيش عملية بترجّع ملفًا تالفًا لمسار التشغيل: العملية دي مش موجودة في القايمة أصلًا.
  */
 (function (root) {
   'use strict';
@@ -20,24 +20,20 @@
     abort_download:   { effect: 'none' },     /* إلغاء التنزيل الشغال، والملف الجزئي بيفضل زي ما هو */
     discard_download: { effect: 'delete' },   /* شيل اللي نزل جديد في محاولة فاشلة */
     set_flag:         { effect: 'state' },    /* كتابة مفتاح إعداد معروف بقيمة مسموحة */
-    quarantine:       { effect: 'move' },     /* زح ملف تالف جانبًا بدل مسحه (عشان الرجوع) */
-    unquarantine:     { effect: 'move' },     /* رجّع الملف المزحوط مكانه */
+    quarantine:       { effect: 'move' },     /* زح ملف تالف لمكان الحجر — ومفيش عملية بترجّعه */
     ask_owner:        { effect: 'none' }      /* مش إصلاح: بيقترح يسأل فتحي */
   };
 
-  /* عمليات التحقق: بترجع نص بيتقارن بـexpect. مالهاش أثر. */
-  var VERIFY_OPS = {
-    stat_download: true,
-    read_flag: true,
-    stat_pack: true
-  };
+  /* أنواع التحقق: قياس ملف، أو قراءة إعداد. الاتنين من الواجهة الموثوقة، مش من الـhost. */
+  var VERIFY_KINDS = { file: true, flag: true };
 
   var MAX_STEPS = 6;
   var HEX64 = /^[0-9a-f]{64}$/;
 
   /* ===== الكشف =====
      بياخد ملاحظات وبيرجع مشاكل. pure: مابتلمسش أي حالة ومابتعدّلش المدخلات.
-     الدليل بيتنقل زي ما هو في evidence، لأن الوصفة بتقرر منه. */
+     الدليل بيتنقل زي ما هو في evidence، لأن الوصفة بتقرر منه — والتحقق بياخد تعريفه الموثوق
+     (المسار والحجم والبصمة) من نفس الدليل، مش من الـhost. */
   function detect(obs) {
     var list = Array.isArray(obs) ? obs : [];
     var out = [];
@@ -48,17 +44,23 @@
       var o = list[i] || {};
       if (o.kind === 'download' && o.state === 'stopped') {
         add('download_partial', 'تنزيل وقف في النص',
-          'البايتات اللي نزلت هي نقطة الاستكمال، فالإصلاح إكمال مش بداية من الأول.',
-          'medium', { got: Number(o.got || 0), want: Number(o.want || 0) });
+          'البايتات اللي نزلت هي نقطة الاستكمال. الإصلاح يكمل، والتحقق بيقيس الملف نفسه.',
+          'medium', {
+          got: Number(o.got || 0), want: Number(o.want || 0),
+          path: o.path || null, sha256: o.sha256 || null
+        });
       }
       if (o.kind === 'pack' && o.state === 'bad_hash') {
         add('pack_bad_hash', 'حزمة بصمتها مش مطابقة',
-          'الملف اللي على الجهاز مش اللي المفروض. بيتزح جانبًا (مش بيتمسح) والتنزيل بيبدأ من الأول.',
-          'high', { id: o.id || null, got_sha: o.got_sha || null, want_sha: o.want_sha || null });
+          'الملف بيتزح للحجر ومابيرجعش لمسار التشغيل. التنزيل بيبدأ من الأول، والتحقق بيقيس الجديد.',
+          'high', {
+          id: o.id || null, got_sha: o.got_sha || null, want_sha: o.want_sha || null,
+          path: o.path || null, size: Number(o.size || 0)
+        });
       }
       if (o.kind === 'setting' && o.state === 'invalid') {
         add('setting_invalid', 'إعداد بقيمة مش مسموحة',
-          'القيمة الحالية بره القايمة المسموحة. الإصلاح يرجّع القيمة الافتراضية، والرجوع بيرجّع القديمة.',
+          'القيمة الحالية بره القايمة المسموحة. الإصلاح يرجّع الافتراضي، والقراءة من الواجهة الموثوقة.',
           'medium', {
           key: o.key || null, value: o.value, fallback: o.fallback,
           allowed: Array.isArray(o.allowed) ? o.allowed.slice() : null
@@ -74,8 +76,8 @@
   }
 
   /* ===== الوصفات الثابتة =====
-     كل وصفة: evidence (بترجع سبب الرفض أو null)، build (بتبني الوصفة من الدليل)،
-     وخطوات محدودة + تحقق + رجوع. مفيش وصفة بتتعمل من غير دليل. */
+     كل وصفة: evidence (سبب الرفض أو null)، build (بتبني الوصفة من الدليل)، وخطوات محدودة
+     + تحقق بالقياس + تفعيل موثوق (لو الوصفة بتفعّل حاجة) + رجوع. */
   var RECIPES = [
     {
       code: 'download_partial',
@@ -85,6 +87,8 @@
         if (!isFinite(got) || !isFinite(want)) return 'مفيش أرقام للتنزيل (got/want)';
         if (got <= 0) return 'مفيش بايت نزل، فمش تنزيل ناقص';
         if (want <= got) return 'الدليل مش بيقول إن التنزيل ناقص';
+        if (!e.path || typeof e.path !== 'string') return 'مفيش مسار للملف المطلوب قياسه';
+        if (!HEX64.test(String(e.sha256 || ''))) return 'مفيش بصمة موثوقة في تعريف الحزمة';
         return null;
       },
       build: function (f) {
@@ -93,7 +97,8 @@
           code: 'download_partial',
           title_ar: 'إكمال التنزيل من اللي نزل',
           steps: [{ op: 'retry_download', args: { from: Number(e.got) } }],
-          verify: { op: 'stat_download', args: {}, expect: 'complete' },
+          verify: { kind: 'file', path: e.path, size: Number(e.want), sha256: String(e.sha256) },
+          activate: { id: null, path: e.path },
           rollback: [{ op: 'abort_download', args: {} }]
         };
       }
@@ -106,6 +111,8 @@
         if (!HEX64.test(String(e.got_sha || ''))) return 'مفيش بصمة مقيسة للملف اللي على الجهاز';
         if (!HEX64.test(String(e.want_sha || ''))) return 'مفيش بصمة متوقعة';
         if (e.got_sha === e.want_sha) return 'البصمتين متطابقتين، فمفيش تلف';
+        if (!e.path || typeof e.path !== 'string') return 'مفيش مسار للملف الجديد اللي هيتقاس';
+        if (!(Number(e.size) > 0)) return 'مفيش حجم متوقع للحزمة';
         return null;
       },
       build: function (f) {
@@ -117,11 +124,10 @@
             { op: 'quarantine', args: { id: e.id } },
             { op: 'retry_download', args: { from: 0 } }
           ],
-          verify: { op: 'stat_pack', args: { id: e.id }, expect: 'ok_hash' },
-          rollback: [
-            { op: 'discard_download', args: {} },
-            { op: 'unquarantine', args: { id: e.id } }
-          ]
+          verify: { kind: 'file', path: e.path, size: Number(e.size), sha256: String(e.want_sha) },
+          activate: { id: e.id, path: e.path },
+          /* الرجوع **مافيهوش** رجوع للملف المزحوط: اللي بصمته غلط يفضل في الحجر. */
+          rollback: [{ op: 'discard_download', args: {} }]
         };
       }
     },
@@ -141,7 +147,7 @@
           code: 'setting_invalid',
           title_ar: 'إرجاع الإعداد لقيمته الافتراضية',
           steps: [{ op: 'set_flag', args: { key: e.key, value: e.fallback } }],
-          verify: { op: 'read_flag', args: { key: e.key }, expect: String(e.fallback) },
+          verify: { kind: 'flag', key: e.key, value: String(e.fallback) },
           rollback: [{ op: 'set_flag', args: { key: e.key, value: e.value } }]
         };
       }
@@ -175,9 +181,21 @@
       if (!OPS[s.op]) return 'عملية مش مسموحة في وصفة: ' + s.op;
       if (s.args !== undefined && (s.args === null || typeof s.args !== 'object')) return 'وسائط خطوة مش كائن';
     }
-    if (!recipe.verify || typeof recipe.verify !== 'object') return 'الوصفة مفيهاش تحقق';
-    if (!VERIFY_OPS[recipe.verify.op]) return 'عملية تحقق مش معروفة: ' + recipe.verify.op;
-    if (typeof recipe.verify.expect !== 'string') return 'التحقق من غير قيمة متوقعة';
+    var v = recipe.verify;
+    if (!v || typeof v !== 'object') return 'الوصفة مفيهاش تحقق';
+    if (!VERIFY_KINDS[v.kind]) return 'نوع تحقق مش معروف: ' + String(v.kind);
+    if (v.kind === 'file') {
+      if (!v.path || typeof v.path !== 'string') return 'التحقق من غير مسار ملف';
+      if (!(Number(v.size) > 0)) return 'التحقق من غير حجم متوقع';
+      if (!HEX64.test(String(v.sha256 || ''))) return 'التحقق من غير بصمة موثوقة';
+    } else {
+      if (!v.key || typeof v.key !== 'string') return 'تحقق الإعداد من غير مفتاح';
+      if (typeof v.value !== 'string') return 'تحقق الإعداد من غير قيمة متوقعة';
+    }
+    if (recipe.activate !== undefined) {
+      if (!recipe.activate || typeof recipe.activate !== 'object') return 'التفعيل مش كائن';
+      if (!recipe.activate.path || typeof recipe.activate.path !== 'string') return 'التفعيل من غير مسار';
+    }
     if (recipe.rollback !== undefined) {
       if (!Array.isArray(recipe.rollback)) return 'الرجوع مش قايمة';
       if (recipe.rollback.length > MAX_STEPS) return 'الرجوع أطول من الحد';
@@ -207,46 +225,123 @@
     return { ok: true, done: done };
   }
 
-  /* ===== التطبيق =====
-     تأكيد صريح في نفس النداء + أدوات متاحة. بعد الخطوات تحقق إلزامي؛ فشل التحقق =
-     رجوع + نتيجة فشل. */
-  async function apply(recipe, host, opts) {
-    opts = opts || {};
-    var why = checkRecipe(recipe);
-    if (why) return { ok: false, why: why, done: [], verified: false, rolledBack: false };
-    if (opts.confirm !== true) {
-      return { ok: false, why: 'محتاج تأكيد فتحي على الوصفة دي قبل أي خطوة', done: [], verified: false, rolledBack: false };
-    }
-    if (!host || typeof host.do !== 'function') {
-      return { ok: false, why: 'مفيش أدوات متاحة، فالوصفة مش هتتنفذ', done: [], verified: false, rolledBack: false };
-    }
-
-    var ran = await runSteps(recipe.steps, host);
-    if (!ran.ok) {
-      var rbFail = await rollback(recipe, host);
-      return { ok: false, why: ran.why, done: ran.done, verified: false,
-        rolledBack: rbFail.ok, rollback: rbFail };
-    }
-
-    var seen;
-    try {
-      seen = await host.do(recipe.verify.op, recipe.verify.args || {});
-    } catch (e) {
-      seen = 'error:' + String((e && e.message) || e);
-    }
-    if (String(seen) !== recipe.verify.expect) {
-      var rb = await rollback(recipe, host);
-      return { ok: false, done: ran.done, verified: false, rolledBack: rb.ok, rollback: rb,
-        why: 'التحقق فشل: النتيجة «' + String(seen) + '» مش «' + recipe.verify.expect + '»' };
-    }
-    return { ok: true, done: ran.done, verified: true, rolledBack: false };
-  }
-
   async function rollback(recipe, host) {
     var steps = Array.isArray(recipe.rollback) ? recipe.rollback : [];
     if (steps.length === 0) return { ok: false, done: [], why: 'الوصفة دي مفيهاش رجوع' };
     var r = await runSteps(steps, host);
     return { ok: r.ok, done: r.done, why: r.ok ? null : r.why };
+  }
+
+  /* القياس الموثوق. بيرجع {ok:true, size, sha256} أو {ok:false, why}. */
+  async function measureFile(trusted, path) {
+    if (!trusted || typeof trusted.measure !== 'function') {
+      return { ok: false, why: 'مفيش واجهة قياس موثوقة، فالتحقق مش ممكن' };
+    }
+    var m;
+    try { m = await trusted.measure(path); } catch (e) {
+      return { ok: false, why: 'القياس وقع: ' + String((e && e.message) || e) };
+    }
+    if (!m || typeof m !== 'object') return { ok: false, why: 'القياس رجع من غير نتيجة' };
+    var size = Number(m.size), sha = String(m.sha256 || '');
+    if (!(size >= 0) || !HEX64.test(sha)) return { ok: false, why: 'القياس رجع من غير حجم وبصمة صالحين' };
+    return { ok: true, size: size, sha256: sha };
+  }
+
+  /* ===== التطبيق =====
+     تأكيد صريح + أدوات + واجهة موثوقة. الترتيب: خطوات → قياس → تفعيل.
+     التفعيل مابيتناداش أبدًا قبل ما القياس يطابق التعريف الموثوق. */
+  async function apply(recipe, host, opts) {
+    opts = opts || {};
+    var base = { ok: false, done: [], verified: false, activated: false, rolledBack: false };
+    var why = checkRecipe(recipe);
+    if (why) { base.why = why; return base; }
+    if (opts.confirm !== true) {
+      base.why = 'محتاج تأكيد فتحي على الوصفة دي قبل أي خطوة';
+      return base;
+    }
+    if (!host || typeof host.do !== 'function') {
+      base.why = 'مفيش أدوات متاحة، فالوصفة مش هتتنفذ';
+      return base;
+    }
+
+    var ran = await runSteps(recipe.steps, host);
+    base.done = ran.done;
+    if (!ran.ok) {
+      var rbFail = await rollback(recipe, host);
+      base.why = ran.why;
+      base.rolledBack = rbFail.ok;
+      base.rollback = rbFail;
+      return base;
+    }
+
+    /* التحقق: قياس حقيقي، مش نص من الـhost. */
+    var v = recipe.verify;
+    if (v.kind === 'file') {
+      var m = await measureFile(opts.trusted, v.path);
+      if (!m.ok) {
+        var rb1 = await rollback(recipe, host);
+        base.why = 'التحقق مش ممكن: ' + m.why;
+        base.rolledBack = rb1.ok;
+        base.rollback = rb1;
+        return base;
+      }
+      if (m.size !== Number(v.size) || m.sha256 !== v.sha256) {
+        var rb2 = await rollback(recipe, host);
+        base.why = 'التحقق فشل: المقيس (' + m.size + ' بايت، ' + m.sha256.slice(0, 12) +
+          '…) مش المطلوب (' + v.size + ' بايت، ' + v.sha256.slice(0, 12) + '…)';
+        base.rolledBack = rb2.ok;
+        base.rollback = rb2;
+        return base;
+      }
+    } else {
+      if (!opts.trusted || typeof opts.trusted.readFlag !== 'function') {
+        var rb3 = await rollback(recipe, host);
+        base.why = 'التحقق مش ممكن: مفيش واجهة قراءة موثوقة';
+        base.rolledBack = rb3.ok;
+        base.rollback = rb3;
+        return base;
+      }
+      var seen;
+      try { seen = String(await opts.trusted.readFlag(v.key)); } catch (e) {
+        seen = 'error:' + String((e && e.message) || e);
+      }
+      if (seen !== v.value) {
+        var rb4 = await rollback(recipe, host);
+        base.why = 'التحقق فشل: القيمة المقروءة «' + seen + '» مش «' + v.value + '»';
+        base.rolledBack = rb4.ok;
+        base.rollback = rb4;
+        return base;
+      }
+    }
+    base.verified = true;
+
+    /* التفعيل: بس بعد تحقق ناجح، وبس من الواجهة الموثوقة. */
+    if (recipe.activate) {
+      if (!opts.trusted || typeof opts.trusted.activate !== 'function') {
+        var rb5 = await rollback(recipe, host);
+        base.why = 'مفيش تفعيل موثوق، فمفيش تفعيل';
+        base.rolledBack = rb5.ok;
+        base.rollback = rb5;
+        return base;
+      }
+      try {
+        await opts.trusted.activate({
+          id: recipe.activate.id === undefined ? null : recipe.activate.id,
+          path: recipe.activate.path,
+          size: v.kind === 'file' ? Number(v.size) : null,
+          sha256: v.kind === 'file' ? v.sha256 : null
+        });
+        base.activated = true;
+      } catch (e) {
+        var rb6 = await rollback(recipe, host);
+        base.why = 'التفعيل فشل: ' + String((e && e.message) || e);
+        base.rolledBack = rb6.ok;
+        base.rollback = rb6;
+        return base;
+      }
+    }
+    base.ok = true;
+    return base;
   }
 
   /* تشغيل كامل: كشف، اقتراح، وتطبيق لو اتأكد. بيرجع التقرير في كل الحالات. */
@@ -265,7 +360,7 @@
   }
 
   root.NovaRepair = {
-    OPS: OPS, VERIFY_OPS: VERIFY_OPS, MAX_STEPS: MAX_STEPS, RECIPES: RECIPES,
+    OPS: OPS, VERIFY_KINDS: VERIFY_KINDS, MAX_STEPS: MAX_STEPS, RECIPES: RECIPES,
     detect: detect, propose: propose, checkRecipe: checkRecipe, apply: apply, run: run
   };
 })(typeof window !== 'undefined' ? window : globalThis);
