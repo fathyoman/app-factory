@@ -277,7 +277,7 @@ html,body,button,input,select,textarea{font-family:'Tajawal',system-ui,-apple-sy
    or from the fallback table in nvThemeJs in a plain browser. */
 html[data-nv-theme] body{background-color:var(--nv-bg);background-image:var(--nv-glow);color:var(--nv-text);font-family:var(--nv-font)}
 html[data-nv-theme] header{background:var(--nv-bar);border-bottom:var(--nv-border-w) solid var(--nv-line);min-height:52px}
-html[data-nv-theme] header b{color:var(--nv-bar-text);font-family:var(--nv-title);letter-spacing:.01em}
+html[data-nv-theme] header b{color:var(--nv-bar-text);font-family:var(--nv-title);letter-spacing:0}
 html[data-nv-theme] header button{color:var(--nv-bar-dim)!important;border-radius:var(--nv-radius-sm)}
 html[data-nv-theme] #chat{background:transparent}
 html[data-nv-theme] .msg{border-radius:var(--nv-radius);font-size:var(--nv-fs);line-height:1.7}
@@ -337,7 +337,7 @@ html[data-nv-theme] .chip,html[data-nv-theme] #inputRow,html[data-nv-theme] #inp
 html[data-nv-theme] .chip:active{transform:scale(.985)}
 /* per-skin texture: the part that is not a palette swap */
 html[data-nv-theme="2-console"] body{background-image:var(--nv-glow),linear-gradient(rgba(140,255,120,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(140,255,120,.05) 1px,transparent 1px);background-size:100% 100%,22px 22px,22px 22px}
-html[data-nv-theme="2-console"] header b{letter-spacing:.22em;text-transform:uppercase;text-shadow:0 0 12px rgba(160,255,90,.45)}
+html[data-nv-theme="2-console"] header b{letter-spacing:0;text-shadow:0 0 12px rgba(160,255,90,.45)}
 html[data-nv-theme="3-bold"] header{border-bottom:3px solid #0b0b0c}
 html[data-nv-theme="3-bold"] header b{font-weight:800;font-size:21px;letter-spacing:-.02em}
 html[data-nv-theme="3-bold"] .me{border-radius:0;border:3px solid #0b0b0c;box-shadow:4px 4px 0 #0b0b0c}
@@ -352,7 +352,9 @@ html[data-nv-theme="5-glass"] header{backdrop-filter:blur(14px);-webkit-backdrop
 html[data-nv-theme="1-orbit"] header{border-bottom:1px solid rgba(143,240,255,.14)}
 html[data-nv-theme="1-orbit"] #sendBtn{box-shadow:0 0 22px rgba(143,240,255,.45)}
 html[data-nv-theme="6-precision"] header{border-bottom:1px solid #1c1c1c}
-html[data-nv-theme="6-precision"] header b{letter-spacing:.26em;text-transform:uppercase;font-size:14px}
+html[data-nv-theme="6-precision"] header b{letter-spacing:0;font-size:14px}
+/* على السكينز الفاتحة (جسور، زجاج) التدرّج الفاتح بيتحول نص باهت على ورق فاتح — بنستخدم حبر الثيم. */
+html[data-nv-theme="3-bold"] #welcome h1,html[data-nv-theme="5-glass"] #welcome h1{background:none!important;background-clip:border-box!important;-webkit-background-clip:border-box!important;-webkit-text-fill-color:var(--nv-text);color:var(--nv-text)}
 html[data-nv-theme="6-precision"] .me{border-radius:0;border:1px solid #1c1c1c}
 html[data-nv-theme="6-precision"] #settings .card{border-radius:0}
 /* the picker itself */
