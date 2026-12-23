@@ -133,3 +133,46 @@ test('a light skin paints the greeting with its own ink, not the dark gradient',
     assert.ok(re.test(page), id + ' sets the greeting ink itself instead of the #7aa2ff..#ff9ab5 gradient');
   }
 });
+
+/* الاتجاهات التلاتة الجديدة (المجلس، المخطوطة الحيّة، النبض) بتعيش في الصفحة كـEXTRA، مش في سجل
+   الكوتلن. نفس أزواج التباين بتنطبق عليها. */
+function extraThemes() {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const at = page.indexOf('var EXTRA = ');
+  if (at < 0) { return []; }
+  const start = page.indexOf('{', at);
+  let depth = 0, i = start;
+  for (; i < page.length; i++) {
+    if (page[i] === '{') { depth++; }
+    else if (page[i] === '}') { depth--; if (depth === 0) { break; } }
+  }
+  const json = page.slice(start, i + 1);
+  const parsed = JSON.parse(json);
+  return Object.keys(parsed).map((id) => ({ id, ar: id, tokens: parsed[id] }));
+}
+
+for (const t of extraThemes()) {
+  test(`${t.id}: the page text is readable on the page`, () => {
+    const r = ratio(toRgb(t.tokens.text), toRgb(t.tokens.bg));
+    assert.ok(r >= 4.5, `${t.id}: text on bg is ${r}:1`);
+  });
+  test(`${t.id}: the bar title is readable on the bar`, () => {
+    const bar = toRgb(t.tokens.bar, toRgb(t.tokens.bg));
+    const r = ratio(toRgb(t.tokens['bar-text'], bar), bar);
+    assert.ok(r >= 4.5, `${t.id}: bar-text on bar is ${r}:1`);
+  });
+  test(`${t.id}: the text on an accent button reads`, () => {
+    const accent = toRgb(t.tokens.accent);
+    const r = ratio(toRgb(t.tokens['on-accent'], accent), accent);
+    assert.ok(r >= 4.5, `${t.id}: on-accent on accent is ${r}:1`);
+  });
+}
+
+test('the three directions are added beside the seven, none replaced', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  for (const id of ['7-majlis', '8-live-manuscript', '9-pulse']) {
+    assert.ok(page.includes('"' + id + '"'), id + ' is in the theme layer');
+  }
+  assert.ok(/EXTRA_META/.test(page) && /out\.push\(m\)/.test(page), 'the picker merges them into the list');
+  assert.ok(/if\(EXTRA\[id\]\)return EXTRA\[id\]/.test(page), 'their tokens are used when the bridge does not know them');
+});
