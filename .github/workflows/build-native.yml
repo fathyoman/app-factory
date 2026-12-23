@@ -305,10 +305,17 @@ jobs:
         run: |
           set -e
           APK="$RUNNER_TEMP/signed.apk"
-          for f in lib/arm64-v8a/libarzphon.so lib/x86_64/libarzphon.so assets/arz-esp.zip; do
+          # نسخة فتحي arm64 بس: x86/x86_64 (المحاكي) وarmeabi-v7a اتشالوا بقرار الحجم، فالمطلوب
+          # وجوده هو اللي بيتحزم فعلًا. وبنقيس الغياب كمان: لو مكتبة x86 رجعت، يبقى فلتر
+          # المعماريات اتشال بالغلط والـAPK كبر ٢٣.٥٨ ميجا من غير ما حد ياخد باله.
+          for f in lib/arm64-v8a/libarzphon.so assets/arz-esp.zip; do
             unzip -l "$APK" "$f" | grep -q "$f" || { echo "FATAL: the APK has no $f"; exit 1; }
             echo "in APK: $f"
           done
+          for f in lib/x86/libarzphon.so lib/x86_64/libarzphon.so lib/armeabi-v7a/libarzphon.so; do
+            if unzip -l "$APK" "$f" | grep -q "$f"; then echo "FATAL: $f is back in the APK — abiFilters lost"; exit 1; fi
+          done
+          echo "no x86/armv7 phonemiser in the APK, as intended"
           mkdir -p /tmp/apk-arz && unzip -o -q "$APK" 'lib/arm64-v8a/libarzphon.so' -d /tmp/apk-arz
           if readelf -d /tmp/apk-arz/lib/arm64-v8a/libarzphon.so | grep -q libc++_shared; then
             echo "FATAL: libarzphon.so needs libc++_shared.so, which the APK does not carry"; exit 1
