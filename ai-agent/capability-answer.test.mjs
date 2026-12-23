@@ -1,0 +1,88 @@
+/* «تعرفي تتحكمي في الموبايل؟» لازم تتجاوب من سجل القدرات الحقيقي.
+ *
+ * المشكلة اللي التست ده بيقفلها: على 1323 نوفا قالت «صلاحيات Shizuku مش مربوطة بكود برمجي
+ * جاهز، فهنحتاج نعتمد على الإذن العادي» — وهي عندها جسر تصحيح لاسلكي و٣٩ قدرة في السجل.
+ * المعرفة كانت غلط مش الكود، فالعلاج إن السجل يدخل البرومبت، وإن أي كلام عن القدرات
+ * يبدأ منه.
+ *
+ *   node ai-agent/capability-answer.test.mjs
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+
+let failures = 0;
+const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failures++; console.log('FAIL: ' + m); } };
+
+function sliceFn(name) {
+  const at = page.indexOf('function ' + name + '(');
+  if (at < 0) { throw new Error('no function ' + name); }
+  let i = page.indexOf('{', at);
+  let depth = 0;
+  for (; i < page.length; i++) {
+    if (page[i] === '{') { depth++; }
+    else if (page[i] === '}') { depth--; if (depth === 0) { i++; break; } }
+  }
+  return page.slice(at, i);
+}
+
+function run(registry) {
+  const code = ['var __capRegCache={ts:0,data:null};', sliceFn('capRegistry'), sliceFn('capRegistryLine')].join('\n');
+  const android = registry === null ? {} : { capabilitiesJson: () => JSON.stringify(registry) };
+  const box = { window: { Android: android }, Android: android, console, Date };
+  vm.createContext(box);
+  vm.runInContext(code, box);
+  return vm.runInContext('capRegistryLine()', box);
+}
+
+const ready = {
+  capabilities: [
+    { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'ready', step: '' },
+    { id: 'uninstall_app', title: 'شيل تطبيق', need: 'shell', state: 'ready', step: '' },
+    { id: 'read_screen', title: 'قراءة الشاشة', need: 'accessibility', state: 'ready', step: '' },
+    { id: 'wifi_passwords', title: 'باسوردات الواي فاي', need: 'root', state: 'needs_root', step: 'محتاج روت' }
+  ],
+  summary: { ready: 3, needs_root: 1 }
+};
+
+const unpaired = {
+  capabilities: [
+    { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'needs_setup', step: 'شغّل التصحيح اللاسلكي واربط الجهاز' },
+    { id: 'read_screen', title: 'قراءة الشاشة', need: 'accessibility', state: 'needs_setup', step: 'شغّل خدمة الوصول' }
+  ],
+  summary: { needs_setup: 2 }
+};
+
+/* ---- ١) الجسر شغال: السطر بيقول كده، ومش بيقول «مش مربوطة» ---- */
+const lineReady = run(ready);
+check(/جسر التصحيح اللاسلكي شغال/.test(lineReady), 'لما الجسر موصول، السطر بيقول إنه شغال');
+check(/2 قدرة من 2 شغالة/.test(lineReady), 'وبيقول كام قدرة شل شغالة من كام');
+check(/شغالة: 3 من 4/.test(lineReady), 'وبيقول الإجمالي الحقيقي من السجل');
+check(!/مش مربوطة/.test(lineReady), 'ومابيقولش «مش مربوطة»');
+check(/الشيزوكو بوابة احتياطية/.test(lineReady), 'والشيزوكو متوصفة كبوابة احتياطية');
+check(/جسر التصحيح اللاسلكي هو الأساسي/.test(lineReady), 'وجسر التصحيح هو الأساسي');
+
+/* ---- ٢) الجسر مش موصول: بيقول السبب والخطوة، مش «مش موجودة» ---- */
+const lineOff = run(unpaired);
+check(/مش موصول/.test(lineOff), 'لما الجسر مش موصول، السطر بيقول كده صريح');
+check(/شغّل التصحيح اللاسلكي/.test(lineOff), 'وبيقول الخطوة اللي تتحل بيها');
+check(!/مش موجودة/.test(lineOff), 'ومابيقولش إن القدرة مش موجودة');
+
+/* ---- ٣) مفيش سجل (نسخة قديمة): مفيش تخمين ---- */
+const lineNone = run(null);
+check(lineNone === '', 'من غير سجل، مفيش سطر مخترع — البرومبت بيفضل زي ما هو');
+
+/* ---- ٤) التوصيل نفسه: السجل داخل البرومبت والتشخيص ---- */
+const lead = sliceFn('personaLead');
+check(/capRegistryLine\(\)/.test(lead), 'personaLead بيقرا سطر السجل');
+check(/قاعدة القدرات/.test(lead), 'وفيه قاعدة صريحة عن الكلام في القدرات');
+check(/ماتقولش «مش موجود» ولا «مش مربوطة»/.test(lead), 'والقاعدة بتمنع الرد الغلط اللي فتحي سمعه');
+const status = sliceFn('capStatus');
+check(/capRegistryLine\(\)/.test(status), 'capStatus (أداة capabilities والتشخيص) بيقرا السجل مش بيخمّن');
+
+console.log(failures ? 'FAILURES: ' + failures : 'كل التستات نجحت');
+process.exit(failures ? 1 : 0);

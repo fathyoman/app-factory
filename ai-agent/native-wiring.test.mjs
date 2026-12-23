@@ -14,6 +14,8 @@ const main = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/Main
 /* جسر الدماغ المحلي بيتسجّل باسم NovaBrain، ودواله في NovaBrain.kt مش في MainActivity —
    والصفحة بتنادي Android.loadTest من هناك. من غير الملف ده التست بيقول «جسر مش موجود» وهو موجود. */
 const brain = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt'), 'utf8');
+/* جسر التحكم في الموبايل بقى في access/AccessApi.kt، فمن غيره كل دواله بتتحسب «مش موجودة». */
+const accessApi = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/access/AccessApi.kt'), 'utf8');
 
 let failures = 0;
 const ok = (m) => console.log('PASS: ' + m);
@@ -23,7 +25,8 @@ const bad = (m) => { failures++; console.log('FAIL: ' + m); };
 {
   const called = new Set([...page.matchAll(/Android\.([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]));
   const bridge = new Set([...main.matchAll(/@JavascriptInterface\s+public\s+[\w\.\[\]<>]+\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1])
-    .concat([...brain.matchAll(/@JavascriptInterface\s*\n?\s*fun\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1])));
+    .concat([...brain.matchAll(/@JavascriptInterface\s*\n?\s*fun\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]))
+    .concat([...accessApi.matchAll(/@JavascriptInterface\s*\n?\s*fun\s+([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1])));
   const missing = [...called].filter((n) => !bridge.has(n)).sort();
   if (missing.length) { bad('الصفحة بتنادي جسر مش موجود: ' + missing.join(', ')); }
   else { ok('كل ' + called.size + ' دالة جسر بتناديها الصفحة موجودة'); }
