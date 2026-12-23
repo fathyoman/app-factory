@@ -3214,7 +3214,7 @@ function nvScriptBlocks(html){
 }
 /* فحص الحزمة. currentHtml = الصفحة الشغالة دلوقتي، وبتتحط لو عايزين نصطاد الانحدار. */
 function nvBundleCheck(html,currentHtml){
-  var bad=[];
+  var bad=[],warn=[];
   var page=String(html||'');
   if(page.length<50000){bad.push('الملف صغير أو فاضي');}
   if(page.indexOf('</html>')<0){bad.push('الصفحة ناقصة الآخر');}
@@ -3238,6 +3238,7 @@ function nvBundleCheck(html,currentHtml){
     catch(e){
       if(isApp){bad.push('سكربت التطبيق فيه خطأ صياغة: '+((e&&e.message)||e));}
       else if(!curBad[code.slice(0,40)]){bad.push('سكربت '+(i+1)+' فيه خطأ صياغة: '+((e&&e.message)||e));}
+      else {warn.push('سكربت '+(i+1)+' كان مكسور في النسخة الشغالة كمان: '+((e&&e.message)||e));}
     }
   }
   /* الفحص على الصفحة من غير بلوك البوابة نفسه: الأسماء مكتوبة جوه القايمة، فلو فحصنا الصفحة
@@ -3260,7 +3261,7 @@ function nvBundleCheck(html,currentHtml){
     for(var k in seen){ if(page.indexOf('function '+k+'(')<0){ gone.push(k); } }
     if(gone.length){bad.push('انحدار: دوال ناقصة ('+gone.slice(0,6).join(', ')+(gone.length>6?'…':'')+')');}
   }
-  return {ok:!bad.length,why:bad};
+  return {ok:!bad.length,why:bad,warn:warn};
 }
 async function nvOtaDownload(info){
  try{
@@ -3311,7 +3312,11 @@ async function nvOtaDownload(info){
   var _curHtml='';
   try{_curHtml=document.documentElement?document.documentElement.outerHTML:'';}catch(e){_curHtml='';}
   var _gate=nvBundleCheck(html,_curHtml);
-  try{nvLog('ota','gate v'+String(info.ver||'?')+' ok='+_gate.ok+(_gate.why&&_gate.why.length?(' | '+_gate.why.slice(0,4).join(' | ')):''));}catch(e){}
+  try{
+    nvLog('ota','gate v'+String(info.ver||'?')+' ok='+_gate.ok+(_gate.why&&_gate.why.length?(' | '+_gate.why.slice(0,4).join(' | ')):''));
+    /* التحذيرات بتتسجل بالاسم: بلوك كان مكسور في الشغالة أصلًا واتنقل زي ما هو. */
+    if(_gate.warn&&_gate.warn.length){nvLog('ota','gate warn: '+_gate.warn.slice(0,6).join(' | '));}
+  }catch(e){}
   if(!_gate.ok){
     nvOtaMsg('الحزمة دي هتبوظ التطبيق فما اتركبتش: '+_gate.why.slice(0,3).join(' · ')+' — هفضل على النسخة الشغالة.');
     return;
@@ -5728,7 +5733,7 @@ function confirmCard(title,body,okTxt){
 async function novaY(name,a){
   a=a||{};
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
-  var day=function(t){var d=new Date(t||Date.now());return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
+  var day=nvDayKey;
   var nums=function(s){return String(s||'').replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632;}).split(/[\s,;\u060c]+/).map(Number).filter(function(x){return isFinite(x)&&x!==null;});};
   var mean=function(v){return v.reduce(function(s,x){return s+x;},0)/v.length;};
   var sd=function(v){var m=mean(v);return Math.sqrt(v.reduce(function(s,x){return s+(x-m)*(x-m);},0)/Math.max(1,v.length-1));};
@@ -5812,7 +5817,7 @@ function novaX(name,a){
   if(name==='flashlight'){if(!window.Android||!Android.flashlight){return 'الفلاش مش متاح في النسخة دي.';}var fR=Android.flashlight(!!a.on);return fR==='ok'?(a.on?'الفلاش شغال':'الفلاش اتطفي'):(fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
   if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return 'اكتب نسبة من 0 لـ 100';}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return 'الصوت مش متاح في النسخة دي.';}var vR=Android.setVolume(vP);return vR==='ok'?('الصوت بقى '+vP+'%'):'مقدرتش أظبط الصوت';}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
-  var day=function(t){var d=new Date(t||Date.now());return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
+  var day=nvDayKey;
   var mstart=function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();};
   if(name==='card_add'){var c=L('aiCards');var id=(c.length?c[c.length-1].id:0)+1;c.push({id:id,front:a.front||'',back:a.back||'',deck:a.deck||'عام',due:0,iv:0});S('aiCards',c);return 'اتضافت بطاقة رقم '+id;}
   if(name==='card_next'){
@@ -9263,10 +9268,17 @@ function nvStepLine(t){
   if(!ev){return mark+String(t&&t.t||'')+((t&&t.done)?' — من غير دليل مسجّل':'');}
   return mark+String(t&&t.t||'')+' — '+(nvEvDate(ev.at)||'?')+' · '+String(ev.src||'?')+(ev.what?(' · '+ev.what):'');
 }
+/* مفتاح اليوم بصيغة YYYY-MM-DD، على مستوى الموديول.
+   السبب: nvProjAddTask/nvProjDoneTask بينادوا day() وهي كانت معرّفة var جوه novaY، فكل نداء
+   لـproject_task كان بيرمي day is not defined والمهمة ما بتتسجلش. مصدر واحد للصيغة. */
+function nvDayKey(t){
+  var d=new Date(t||Date.now());
+  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
 function nvProjAddTask(p,task,src){
   p.tasks=p.tasks||[];
   var t={t:String(task||''),done:false,ev:[{at:Date.now(),what:'اتسجلت',src:String(src||'المستخدم')}]};
-  p.tasks.push(t);(p.log=p.log||[]).push({d:day(),e:'مهمة جديدة: '+t.t,src:String(src||'المستخدم')});
+  p.tasks.push(t);(p.log=p.log||[]).push({d:nvDayKey(),e:'مهمة جديدة: '+t.t,src:String(src||'المستخدم')});
   return t;
 }
 function nvProjDoneTask(p,idx,src){
@@ -9274,7 +9286,7 @@ function nvProjDoneTask(p,idx,src){
   if(!t){return null;}
   t.done=true;
   (t.ev=t.ev||[]).push({at:Date.now(),what:'خلصت',src:String(src||'المستخدم')});
-  (p.log=p.log||[]).push({d:day(),e:'خلصت: '+t.t,src:String(src||'المستخدم')});
+  (p.log=p.log||[]).push({d:nvDayKey(),e:'خلصت: '+t.t,src:String(src||'المستخدم')});
   return t;
 }
 function nvResumeReply(list,q){
@@ -12678,7 +12690,10 @@ var NovaCode=(function(){
         /* التعريف على مستوى البلوك بيبدأ من أول السطر: كل دوال الصفحة المكتوبة على المستوى
            الأعلى عند العمود صفر، واللي جوّه دالة تانية متباعد بمسافة. (مسح الأقواس كان بيغلط
            في الحالتين: قوس في نص أو تعبير نمطي بيبوّظه، وحدود الدالة بتتقفل غلط.) */
-        var e={name:name,line:line,block:bl.n,iife:!!bl.iife,exported:false,calls:[],size:0};
+        var _pl=/^\s*function\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)/.exec(rows[r]);
+        var _pars={};
+        if(_pl){String(_pl[1]).split(',').forEach(function(x){x=x.trim().replace(/\s*=.*$/,'');if(/^[A-Za-z_$][\w$]*$/.test(x)){_pars[x]=1;}});}
+        var e={name:name,line:line,block:bl.n,iife:!!bl.iife,exported:false,calls:[],size:0,params:_pars,endLine:line};
         e.start=offs[line-1]+rows[r].indexOf('function');
         fns.push(e);
         if(!byName[name]){byName[name]=[];}
@@ -12693,6 +12708,8 @@ var NovaCode=(function(){
     for(var f=0;f<fns.length;f++){
       var body=fnText(src,fns[f].start);
       fns[f].size=body.length;
+      /* آخر سطر للدالة: بيتحسب من عدد أسطر نصها، عشان نعرف النداء جوه أي دالة. */
+      fns[f].endLine=fns[f].line+(String(body).split('\n').length-1);
       fns[f].exported=!!pub[fns[f].name];
       fns[f].calls=callsIn(body,fns[f].name).slice(0,3);
     }
@@ -12708,7 +12725,14 @@ var NovaCode=(function(){
         }
       }
     }
-    built={src:src,lines:lines,blocks:blocks,fns:fns,byName:byName,published:pub,outside:outside,vars:vars};
+    /* المتغيّرات لكل بلوك: الاسم المعرّف var/let/const جوه البلوك بيتحل محليًا، مش ثقب نطاق. */
+    var blockVars={};
+    for(var b3=0;b3<blocks.length;b3++){
+      var set={},v3,vre3=/(?:var|let|const)\s+([A-Za-z_$][\w$]*)/g,txt3=blocks[b3].text||'';
+      while((v3=vre3.exec(txt3))){set[v3[1]]=1;}
+      blockVars[blocks[b3].n]=set;
+    }
+    built={src:src,lines:lines,blocks:blocks,fns:fns,byName:byName,published:pub,outside:outside,vars:vars,blockVars:blockVars};
     return built;
   }
   function find(name){
@@ -12752,11 +12776,27 @@ var NovaCode=(function(){
   }
   /* الثقوب: دالة معرّفة جوه بلوك ملفوف، بتتنادى من برّه، ومش منشورة على window.
      مش «مؤكد» لأن ملف JS خارجي ممكن يعرّف نفس الاسم؛ لو الخطأ في السجل سماها، ساعتها مؤكد. */
+  /* الاسم باراميتر في الدالة اللي فيها السطر ده؟ الباراميتر مش تعريف نطاق، ومابيتعارضش مع حد. */
+  function isParam(name,line,ix){
+    try{
+      var fs2=ix.fns||[];
+      for(var i=0;i<fs2.length;i++){
+        var f=fs2[i];
+        if(!f.params||!f.params[name]){continue;}
+        if(line>=f.line&&line<=(f.endLine||f.line)){return true;}
+      }
+    }catch(e){}
+    return false;
+  }
   function scopeHoles(){
     var ix=build(),out=[];
     for(var name in ix.byName){
       var list=ix.byName[name];
       var _call=ix.outside[name],_hg=false,_local=false;
+      /* باراميتر مش تعريف نطاق: لو الاسم باراميتر في الدالة اللي فيها النداء، مش ثقب. */
+      if(_call&&isParam(name,_call.line,ix)){continue;}
+      /* الاسم معرّف var/let/const في نفس بلوك النداء؟ بيتحل محليًا، مش ثقب. */
+      if(_call&&ix.blockVars&&ix.blockVars[_call.block]&&ix.blockVars[_call.block][name]){continue;}
       for(var g=0;g<list.length;g++){
         if(!list[g].iife){_hg=true;}
         /* بلوك النداء نفسه بيعرّف الاسم؟ يبقى النداء بيتحل محليًا، مش ثقب. */
