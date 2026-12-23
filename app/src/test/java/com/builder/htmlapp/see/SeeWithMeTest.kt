@@ -38,6 +38,20 @@ class SeeWithMeTest {
         assertEquals("صباح الخير", o.arg)
     }
 
+    @Test fun anOrderWithSeveralStepsIsATask() {
+        val o = SeeWithMe.parse("روح على واتساب وابعت لسامح إني جاي")
+        assertEquals(SeeWithMe.Cmd.TASK, o.cmd)
+        assertEquals("روح على واتساب وابعت لسامح إني جاي", o.arg)
+        assertEquals(SeeWithMe.Cmd.TASK, SeeWithMe.parse("افتح يوتيوب ودور على أغنية").cmd)
+        assertEquals(SeeWithMe.Cmd.TASK, SeeWithMe.parse("اعمل بحث في جوجل عن الطقس").cmd)
+    }
+
+    @Test fun hamzaAndTaaMarbutaMatchTheSameWord() {
+        assertEquals(SeeWithMe.Cmd.DESCRIBE, SeeWithMe.parse("إنت شايفة إيه").cmd)
+        assertEquals(SeeWithMe.Cmd.HOME, SeeWithMe.parse("الرئيسية").cmd)
+        assertEquals(SeeWithMe.Cmd.HOME, SeeWithMe.parse("روح للرئيسية").cmd)
+    }
+
     @Test fun stopAndWait() {
         assertEquals(SeeWithMe.Cmd.STOP, SeeWithMe.parse("اقفلي").cmd)
         assertEquals(SeeWithMe.Cmd.STOP, SeeWithMe.parse("خلصنا").cmd)

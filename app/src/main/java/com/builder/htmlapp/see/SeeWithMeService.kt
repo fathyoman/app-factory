@@ -18,6 +18,15 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.builder.htmlapp.NovaAccessibilityService
+import com.builder.htmlapp.NovaCommands
+import com.builder.htmlapp.NovaUiController
+import com.builder.htmlapp.engine.AgentLoop
+import com.builder.htmlapp.engine.GuardedLlamaEngine
+import com.builder.htmlapp.engine.JniLlamaEngine
+import com.builder.htmlapp.engine.LocalLlamaClient
+import com.builder.htmlapp.engine.ModelDownloadController
+import com.builder.htmlapp.engine.ModelRouter
+import com.builder.htmlapp.engine.ModelSettings
 import com.builder.htmlapp.engine.asr.MicOwner
 import com.builder.htmlapp.engine.asr.NovaAsr
 import com.builder.htmlapp.share.AsrModelInstall
@@ -126,8 +135,16 @@ class SeeWithMeService : Service() {
     /** قطعة كلام واحدة: تتفهم على خيط لوحده، والملف بيتشال (مفيش تسجيل بيسيب أثر). */
     private fun onVoice(file: File, pcm: ShortArray) {
         file.delete()
-        if (stopped || busy) return
+        if (stopped) return
         if (System.currentTimeMillis() < speakingUntil) return
+        /* وهو بينفذ مهمة طويلة، الصوت مش بيتجاهل خالص: «اقفلي» لازم تشتغل في أي لحظة. */
+        if (busy) {
+            worker.execute {
+                val t = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
+                if (SeeWithMe.parse(t).cmd == SeeWithMe.Cmd.STOP) { say("قفلت."); stopSelf() }
+            }
+            return
+        }
         busy = true
         worker.execute {
             try {
@@ -179,8 +196,49 @@ class SeeWithMeService : Service() {
                 if (order.arg.isBlank()) { say("أكتب إيه؟"); return }
                 say(if (svc.type(order.arg)) "كتبت." else "مش عارفة أكتب هنا.")
             }
-            SeeWithMe.Cmd.TASK -> say("المهمة اللي فيها كذا خطوة من صفحة نوفا: «مهمة على الموبايل». الوضع ده خطوة واحدة في المرة.")
+            SeeWithMe.Cmd.TASK -> runTask(order.arg)
             SeeWithMe.Cmd.STOP, SeeWithMe.Cmd.WAIT, SeeWithMe.Cmd.NONE -> Unit
+        }
+    }
+
+    /**
+     * الأمر اللي محتاج كذا خطوة: نفس [AgentLoop] اللي الصفحة بتستخدمه، بنفس بوابة المخاطر
+     * ووقوف نقط التفتيش وسقف الخطوات. الخطوات بتظهر على الشريط، والنتيجة بتتقال.
+     */
+    private fun runTask(task: String) {
+        MicOwner.moveTo(TOKEN, MicOwner.State.PROCESSING)
+        val out = try {
+            val mp = getSharedPreferences("nova_model", 0)
+            val ms = ModelSettings.fromValues(
+                mp.getString("provider", null),
+                mp.getString("baseUrl", null),
+                mp.getString("profileModel", null) ?: mp.getString("model", null),
+                mp.getString("apiKey", null)
+            )
+            val llamaFile = ModelDownloadController.destFor(this)
+            val llama = LocalLlamaClient(
+                GuardedLlamaEngine(
+                    JniLlamaEngine.forModel(llamaFile, 2048, 4),
+                    llamaFile, ModelDownloadController.sizeOf(this), ModelDownloadController.shaOf(this)
+                ),
+                256
+            )
+            val client = ModelRouter.clientFor(
+                task, ms,
+                if (mp.getBoolean("allowGemini", true)) mp.getString("geminiKey", null) else null,
+                mp.getString("geminiModel", null),
+                { NovaAccessibilityService.instance?.foregroundPackage() },
+                llama
+            )
+            val loop = AgentLoop(client, NovaUiController(this), 12)
+            loop.audit = NovaCommands.actionLog(this)
+            loop.run(task) { line -> note(line) }
+        } catch (t: Throwable) {
+            "وقفت: " + t.javaClass.simpleName
+        }
+        if (!stopped) {
+            MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
+            say(out)
         }
     }
 

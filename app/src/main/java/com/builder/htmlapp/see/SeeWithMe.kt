@@ -35,9 +35,12 @@ object SeeWithMe {
         return b.toString()
     }
 
-    private fun has(n: String, vararg words: String) = words.any { n.contains(it) }
+    /* الأنماط بتتطوى زي الكلام بالظبط: «الرئيسية» في النمط لازم تبقى «الرئيسيه» قبل المقارنة،
+       وإلا الكلمة اللي فيها همزة أو تاء مربوطة عمرها ما تطابق. */
+    private fun has(n: String, vararg words: String) = words.any { n.contains(fold(it)) }
 
-    private fun starts(n: String, vararg words: String) = words.any { n == it || n.startsWith("$it ") }
+    private fun starts(n: String, vararg words: String) =
+        words.any { val w = fold(it); n == w || n.startsWith("$w ") }
 
     /**
      * الأمر من الكلام العادي. الترتيب مقصود: «اقفلي» قبل أي حاجة، والوصف قبل القراية،
