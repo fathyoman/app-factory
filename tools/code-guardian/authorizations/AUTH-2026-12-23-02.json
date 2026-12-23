@@ -8,18 +8,21 @@
   "files": [
     "app/src/main/java/com/builder/htmlapp/access/Access.kt",
     "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
+    "app/src/main/java/com/builder/htmlapp/access/Pairing.kt",
     "ai-agent/index.html"
   ],
   "accept": {
-    "app/src/main/java/com/builder/htmlapp/access/Access.kt": "3462969002c2af51c07746e0b4bf25db7118399af3cae3c412088e0c2eecc3b2",
-    "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt": "8cae2274770398657dfb8a7b1563e140dc3d749fc5400b1773acd8ce13cfd035",
-    "ai-agent/index.html": "9e4cc00f717b4948b147a24737ba5a781491d482b540d78b413f276c85745767"
+    "app/src/main/java/com/builder/htmlapp/access/Access.kt": "d6636eab4a3390ff4b7db85e0fb15d840726cca5a7f36271ec10c89bac8141a9",
+    "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt": "2ffe17e675419cf87620274e2ac1e9e3b66e4d893aa5a3db01c1e06a7024ba08",
+    "app/src/main/java/com/builder/htmlapp/access/Pairing.kt": "241e6516ea47d90f0b70cb5cd1ddbcd385d41020c15701f7892a833fc9e8bd11",
+    "ai-agent/index.html": "2549a5bad16c64c33fcd753f80a185fd35796c94a7ce8a82969e67a6497ebddc"
   },
-  "reason": "Mobile control capability set requested by the user: capability register with its tiers and live state, a named-key settings allowlist with money paths refused, destructive tools behind a recorded confirmation, and the register plus pairing steps on the bridge screen.",
+  "reason": "Mobile control requested by the user: capability register with tiers and live state, named-key settings allowlist with money paths refused, destructive tools behind a recorded confirmation, one-tap self-pairing that reads the code off the screen and then connects and verifies, and silent reconnect when the app opens.",
   "approved_by": "main agent (agent-01M815981PQR3BXPQB3FJ9SQBX)",
   "user_evidence": [
     "telegram 228822959",
-    "telegram 228834246"
+    "telegram 228834246",
+    "telegram 228909195"
   ],
   "approved_at": "2026-12-23T12:43:00+02:00",
   "expires_at": "2027-01-23T12:43:00+02:00",

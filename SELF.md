@@ -21,7 +21,7 @@
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، حدّث الحالة، نفّذ، قفل
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، الصلاحيات، حدّث الحالة، نفّذ، قفل
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -30,7 +30,7 @@
   - أزرار: أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
-  - أزرار: افتح التصحيح اللاسلكي، خيارات المطور، شاشة المطورين، إلغاء الربط
+  - أزرار: افتح التصحيح اللاسلكي، خيارات المطور، وصّل نوفا بالموبايل، شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
   - أزرار: إقران يدوي، اتصل على البورت ده، رجوع للقايمة، ادّي كل الصلاحيات، اشيل، اقرا الصلاحيات تاني، قواعد البوابة، رجوع للأدوات، رجوع للأدوات
 - **bkPage** (bkPage) — g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-
@@ -168,7 +168,7 @@
 | (بلا id) | back | brClose() | back |
 | (بلا id) | افتح التصحيح اللاسلكي | brWireless() | افتح التصحيح اللاسلكي |
 | (بلا id) | خيارات المطور | brDev() | خيارات المطور |
-| (بلا id) | إقران | brPairOneTap() | إقران |
+| (بلا id) | وصّل نوفا بالموبايل | brPairOneTap() | وصّل نوفا بالموبايل |
 | (بلا id) | الإشعارات | brNotifPerm() | الإشعارات |
 | (بلا id) | اتصل | brConnectAuto() | اتصل |
 | (بلا id) | شاشة المطورين | brDev() | شاشة المطورين |

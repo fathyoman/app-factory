@@ -54,10 +54,38 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     init {
         // The broker is the only door above the transport; it is told which app it works for once.
         Broker.attach(activity.applicationContext)
-        // Shizuku first, the wireless-debugging bridge underneath it. The router picks per call, so a
-        // phone without Shizuku (or without the grant) keeps working on the bridge with no wait and no
-        // command left undone.
+        // The wireless-debugging bridge first, Shizuku as the quiet second door. The router picks per
+        // call, so a phone without Shizuku keeps working on the bridge with no wait and no command
+        // left undone.
         Broker.use(Doors)
+        // After a reboot the pairing is still there; the connection is not. One silent attempt here is
+        // what makes opening the app enough.
+        autoReconnect()
+    }
+
+    /** The last silent connect attempt, for the screen to show without asking again. */
+    @Volatile private var autoNote: String = ""
+    @Volatile private var autoTried: Boolean = false
+
+    /**
+     * One quiet connect when the app opens. No dialog and no screen: the answer is a line the bridge
+     * screen can show when the owner looks, and the retry is cheap because [Access] remembers a recent
+     * failure instead of waiting out the timeout again.
+     */
+    private fun autoReconnect() {
+        if (autoTried) return
+        autoTried = true
+        if (!Access.isPaired(app)) return
+        if (Access.isConnected(app)) {
+            autoNote = "متوصل"
+            return
+        }
+        val t = Thread({
+            val ok = Access.connect(app, 12_000L)
+            autoNote = if (ok) "اتوصلت لوحدها" else Access.lastWhy.ifBlank { "مش متوصل" }
+        }, "nova-auto-connect")
+        t.isDaemon = true
+        t.start()
     }
 
     private class Job {
@@ -114,6 +142,7 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
             out.put("why", Access.lastWhy)
             out.put("notif", PairingCodeWatcher.isEnabled(app))
             out.put("notifAllowed", PairingNotify.allowed(app))
+            out.put("auto", autoNote)
             // Which door runs the commands right now, why, and what to do about it when it is the bridge.
             try { out.put("door", Doors.status()) } catch (_: Throwable) {}
         } catch (t: Throwable) {
@@ -276,7 +305,9 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
         if (!trusted.ok()) return ""
         return try {
             val note = postPairNotification()
-            Pairing.clickPairRowOnly(app)
+            // The whole run, not just the click: read the code off the screen, pair, connect and say
+            // what happened. The notification stays as the manual fallback when accessibility is off.
+            Pairing.start(app) { }
             openWirelessDebugging()
             note
         } catch (t: Throwable) {

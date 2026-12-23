@@ -69,16 +69,24 @@ internal object Access {
     /** The exact throwable from the last pairing attempt, for the diagnostics panel. */
     @Volatile var lastPairWhy: String = ""
 
-    fun pair(ctx: Context, port: Int, code: String): String {
+    fun pair(ctx: Context, port: Int, code: String): String = pair(ctx, "", port, code)
+
+    /**
+     * Pairs with the address mDNS advertised, which is the service the pairing dialog opened.
+     * Loopback is the fallback: on some builds the pairing service answers only on the interface
+     * address, and pairing against the wrong one fails with a timeout that says nothing.
+     */
+    fun pair(ctx: Context, host: String, port: Int, code: String): String {
         if (port <= 0) return "مفيش بورت للربط. شغّل التصحيح اللاسلكي وجرب تاني."
         if (!Regex("^\\d{6}$").matches(code.trim())) return "الكود لازم ٦ أرقام"
+        val target = if (host.isBlank()) "127.0.0.1" else host
         return try {
             val m = manager(ctx)
-            val ok = m.pair("127.0.0.1", port, code.trim())
+            val ok = m.pair(target, port, code.trim())
             if (ok) {
                 lastPairWhy = ""
                 prefs(ctx).edit().putBoolean(KEY_PAIRED, true).apply()
-                Audit.log(ctx, "pair", "paired on port $port")
+                Audit.log(ctx, "pair", "paired on $target:$port")
                 "اتربط"
             } else "الربط فشل. اتأكد إن الكود لسه ظاهر على الشاشة."
         } catch (t: Throwable) {

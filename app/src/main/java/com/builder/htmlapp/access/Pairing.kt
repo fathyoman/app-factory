@@ -86,6 +86,7 @@ internal object Pairing {
 
         val deadline = System.currentTimeMillis() + 45_000
         var paired = ""
+        var result = ""
         var sawCode = false
         var sawPort = false
         var sawScreen = false
@@ -97,11 +98,28 @@ internal object Pairing {
             if (found != null) sawCode = true
             if (port > 0) sawPort = true
             if (found != null && port > 0) {
-                stage = "لقينا الكود، بنقرن على بورت $port…"
+                val target = PairingPortDiscovery.host
+                stage = "لقينا الكود، بنقرن على بورت " + port + "…"
                 why = ""
                 onResult(stage)
-                paired = Access.pair(ctx, port, found.first)
-                if (paired != "اتربط") why = paired
+                paired = Access.pair(ctx, target, port, found.first)
+                if (paired != "اتربط") {
+                    why = paired
+                } else {
+                    // The code is a one-time secret: the listener that read it goes off right here.
+                    PairingCodeWatcher.disable(ctx)
+                    stage = "اتربطنا. بنتصل…"
+                    onResult(stage)
+                    if (Access.connect(ctx, 15_000L)) {
+                        val model = Access.shell(ctx, "getprop ro.product.model").trim()
+                        result = if (model.isBlank()) "اتوصلنا والجسر شغال."
+                        else "اتوصلنا. الموبايل: " + model
+                        why = ""
+                    } else {
+                        result = "اتربطنا، بس الاتصال ماجاش: " + Access.lastWhy.ifBlank { "دوس «اتصل» تاني." }
+                        why = result
+                    }
+                }
                 break
             }
             if (found != null) {
@@ -109,6 +127,11 @@ internal object Pairing {
                 why = "الكود اتقرا، بس مفيش بورت. البورت اللي تحت «IP address & Port» اكتبه في الإقران اليدوي."
             }
             sleep(600)
+        }
+        if (result.isNotBlank()) {
+            stage = result
+            onResult(stage)
+            return
         }
         stage = when {
             paired == "اتربط" -> "اتربط. لسه بنوصل…"
