@@ -1898,7 +1898,7 @@ function brainSayLine(j){
 function brainLoadTest(){
   var note=document.getElementById('brainLoadNote');
   function say(t){if(note){note.style.display='block';note.textContent=String(t||'');}}
-  if(!window.Android||!Android.loadTest){say('محتاج تحديث التطبيق: النسخة دي مفيهاش أمر تجربة تحميل المحرك.');return;}
+  var _b0=brainB();if(!(_b0&&_b0.loadTest)){say('محتاج تحديث التطبيق: النسخة دي مفيهاش أمر تجربة تحميل المحرك.');return;}
   var b=brainB();
   if(!b||!b.statusJson){say('محتاج تحديث التطبيق: حالة الدماغ مش متاحة في النسخة دي.');return;}
   /* الحالة الأول: لو المحرك شغال أو بيحمّل، الزرار بيقولها وخلاص ومبينادي load() أصلًا.
@@ -1910,7 +1910,7 @@ function brainLoadTest(){
     return;
   }
   var st=null;
-  try{st=JSON.parse(Android.loadTest()||'{}');}catch(e){say('مش قادر أبدأ التجربة: '+((e&&e.message)||e));return;}
+  try{st=JSON.parse(_b0.loadTest()||'{}');}catch(e){say('مش قادر أبدأ التجربة: '+((e&&e.message)||e));return;}
   var ram='الرام: المطلوبة '+String(st.needRamMb==null?'?':st.needRamMb)+' ميجا · المتاحة '+String(st.availRamMb==null?'?':st.availRamMb)+' ميجا · '+(st.ramFits?'تكفي':'مش كافية')+'\n';
   if(!st.started){
     /* الرفض بييجي من الكوتلن: message جملة جاهزة بالعربي، وwhy كود قصير للتوثيق.
@@ -2134,8 +2134,9 @@ async function nvBrainProbe(){
   if(!b||!b.statusJson){out('مفيش جسر دماغ في النسخة دي.');return;}
   var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}
   out(nvProbeFileLine(j));out(nvProbeEngineLine(j));
-  if(String(j.engine||'')!=='READY'&&window.Android&&Android.loadTest){
-    var ld=null;try{ld=Android.loadTest();}catch(e){ld=String((e&&e.message)||e);}
+  var _lb=brainB();
+  if(String(j.engine||'')!=='READY'&&_lb&&_lb.loadTest){
+    var ld='';try{ld=_lb.loadTest();}catch(e){ld=String((e&&e.message)||e);}
     out('   تحميل المحرك: '+String(ld||'مفيش نتيجة').slice(0,300));
   }
   if(!b.jobStart||!b.jobPoll){out('مفيش جسر مهمة في النسخة دي.');return;}

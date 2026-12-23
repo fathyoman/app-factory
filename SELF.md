@@ -39,11 +39,11 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1521
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2465
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2466
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8434
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8435
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:9841
+- **الشاشة الحية** (live) — ai-agent/index.html:9842
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back

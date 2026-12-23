@@ -31,7 +31,8 @@ function world({ android, status }) {
     setInterval: (fn) => { timers.push(fn); return timers.length; },
     clearInterval: () => {},
     Android: android,
-    NovaBrain: status ? { statusJson: status } : undefined
+    /* اختبار التحميل عايش على NovaBrain مش على Android — الجسر الغلط كان بيلغيه في سكوت. */
+    NovaBrain: (status || (android && android.loadTest)) ? { statusJson: status || function(){ return '{}'; }, loadTest: (android && android.loadTest) || undefined } : undefined
   };
   ctx.window = ctx;
   vm.createContext(ctx);

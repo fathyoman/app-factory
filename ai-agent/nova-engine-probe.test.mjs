@@ -92,3 +92,12 @@ test('the probe is reachable from the screen and reads the real bridge', () => {
   assert.ok(/Android\.loadTest/.test(page), 'it asks the app for a real load when the engine is not up');
   assert.ok(/statusJson\(\)/.test(page), 'it reads the engine state from the bridge');
 });
+
+test('the load test is asked on the brain bridge, not on Android', () => {
+  // loadTest lives on NovaBrain; Android has no such method, so a call there is silently undefined
+  const live = [...page.matchAll(/Android\.loadTest\s*\(/g)];
+  assert.equal(live.length, 0, 'no live call to Android.loadTest');
+  assert.ok(/b\.loadTest/.test(page), 'the page asks the brain bridge for it');
+  
+  assert.ok(!/nvHasLoadTest/.test(page), 'no helper that old harnesses would have to lift');
+});
