@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "270c823",
-      "by": "revert-to-v38",
-      "at": "2026-12-23T12:36:50.284Z"
+      "since": "50c04b7",
+      "by": "nova-v45",
+      "at": "2026-12-23T12:53:25.852Z"
     }
   ]
 }

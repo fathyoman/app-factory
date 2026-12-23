@@ -55,8 +55,9 @@ const rot2 = PAGE.slice(rot2a, Math.min.apply(null, rot2Stop));
 check(rot2.indexOf('nvLog(\'rot\'') > 0, 'a status rotation is logged for diagnostics');
 check(rot2.indexOf('addStep(') < 0, 'and no longer written into the chat');
 
-/* one line, at the end, only when it took long */
-check(PAGE.indexOf("if(__rot>0&&Date.now()-t0>15000){addStep(") > 0, 'one line at the end, only when the request took long');
+/* the rotation count is diagnostics only: فتحي طلب إن السطر الداخلي ما يظهرش في الشات (٢٣ ديسمبر) */
+check(PAGE.indexOf("if(__rot>0&&Date.now()-t0>15000){addStep(") < 0, 'the internal rotation line never reaches the chat');
+check(PAGE.indexOf("if(__rot>0&&Date.now()-t0>15000){try{nvLog('t','rotated '") > 0, 'and it is written to the diagnostics log instead');
 
 /* a bad model comes back in minutes, and a working one clears its mark */
 check(PAGE.indexOf('var NV_BAD_TTL_MS=180000;') > 0, 'a failed model is skipped for three minutes, not thirty');

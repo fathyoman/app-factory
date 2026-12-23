@@ -7617,6 +7617,9 @@ function gbadClear(m){if(GBAD[m]){delete GBAD[m];try{localStorage.setItem('aiGba
    مستنيين موديل. قبل كده كان فيه قطع عند 8 ثواني جوه الدور: الطلب كان بيفشل وفيه موديلات ما اتجربتش،
    ورسالة «جوجل زحمة» كانت تظهر لطلب كان هينجح. القطع بقى عند حدود الميزانية بس. */
 var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوات */
+/* مهلة الدور نفسه: بعدها الطلب اللي في السكة بيتلغي فعلًا (abort)، مش بنعرض رسالة ونسيبه شغال.
+   الرقم ٤٠ ثانية هو اللي فتحي طلبه بعد رد ٧٣ ثانية. */
+var NV_TURN_MAX_MS=40000;
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
@@ -10085,6 +10088,22 @@ function nvTurnPrompt(p){
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
     /* أدوار الأدوات المركّبة مابتعديش على أي مزوّد: لا تاريخ ولا ملخص ولا استدعاء. */
     var baseMsgs=HIST.filter(function(m){return m.role!=='day'&&!m.compose;});
+    /* المهلة بتقطع الطلب نفسه: كونترولر للدور بيتنقل مع كل نداء مزوّد، والمؤقت بينادي abort().
+       من غير ده، المهلة كانت بتعرض رسالة بس والمزوّد يفضل شغال (فتحي شاف ٧٣ ثانية). */
+    var __nvCtl=null;
+    try{if(typeof AbortController!=='undefined'){__nvCtl=new AbortController();}}catch(e){__nvCtl=null;}
+    window.__nvTurnDone=0;
+    try{
+      if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
+      window.__nvTurnTimer=setTimeout(function(){
+        try{
+          if(window.__nvTurnDone){return;}
+          window.__nvTurnDone=1;
+          if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
+          try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: request aborted');}catch(e){}
+        }catch(e){}
+      },NV_TURN_MAX_MS);
+    }catch(e){}
     window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';var srcModel='';
     var bookCites=null,bookRefused=false,bookNote='';
@@ -10264,7 +10283,10 @@ function nvTurnPrompt(p){
       /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
          ترتيب البدائل. */
       if(!nvCloudSendAllowed(nvSendCarriesMemory)){lastErr='__nvConsent';break;}
-      var res=await nvAskProvider(nvPlan[pi]);
+      var __c0=Date.now();
+      var res=await nvAskProvider(nvPlan[pi],__nvCtl);
+      /* قياس مش تخمين: كل نداء مزوّد ووقته في لوج التشخيص، عشان نعرف الوقت بيروح فين. */
+      try{nvLog('t','call '+nvPlan[pi]+' '+(Date.now()-__c0)+'ms ok='+!!(res&&res.ok));}catch(e){}
       if(res.ok){reply=res.reply;srcModel=res.model||'';break;}
       lastErr=res.err||'فشل';
       if(pi<nvPlan.length-1){addStep('🔁 '+String(res.err||res.name+' فشل').slice(0,190)+' | بجرب '+provCfg(nvPlan[pi+1]).name);}
@@ -10335,8 +10357,14 @@ function nvTurnPrompt(p){
     /* سطر واحد بس، وفي الآخر، ولو الطلب طال: التبديلات نفسها في سجل التشخيص. */
     try{
       var __rot=window.__nvRot||0;window.__nvRot=0;
-      if(__rot>0&&Date.now()-t0>15000){addStep('بدّلت '+__rot+' موديل قبل ما أرد ('+Math.round((Date.now()-t0)/1000)+' ث).');}
+      /* التفاصيل الداخلية (كام موديل اتجرب وكم ثانية) مالهاش لازمة للمستخدم: بتتسجل في لوج التشخيص بس.
+         طلب فتحي (٢٣ ديسمبر): السطر ده ممنوع يظهر في الشات. */
+      if(__rot>0&&Date.now()-t0>15000){try{nvLog('t','rotated '+__rot+' models in '+Math.round((Date.now()-t0)/1000)+'s');}catch(e){}}
     }catch(e){}
+    /* الرد وصل: المهلة بتتقفل، ووقت الدور كله بيتكتب في اللوج. */
+    window.__nvTurnDone=1;
+    try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
+    try{nvLog('t','turn '+(Date.now()-t0)+'ms model='+(dbgAnswered||'-'));}catch(e){}
     if(window.nvShapeRender){window.nvShapeRender(thinking,reply||doneLine(''));}else{thinking.textContent=reply||doneLine('');}
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     /* لو الرد قال إنه عمل حاجة وما اشتغلتش أداة في الدور ده، ده ادّعاء فاضي — بيتسجل. */
@@ -10377,6 +10405,8 @@ function nvTurnPrompt(p){
   }catch(e){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+e.message;
   }
+  window.__nvTurnDone=1;
+  try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
 }
