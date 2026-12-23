@@ -697,6 +697,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-knowledge.js"></script>
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
+<script src="nova-tasks.js"></script>
 <script src="nova-models.js"></script>
 <script src="nova-tiers.js"></script>
 <script src="nova-skills.js"></script>
@@ -9136,6 +9137,20 @@ async function send(source){
         return;
       }
     }
+    if(_t&&!pendingAttach&&window.NovaTasks&&NovaTasks.turn){
+      var _tk=null;
+      try{_tk=NovaTasks.turn(_t,Date.now());}catch(e){_tk=null;}
+      if(_tk&&_tk.handled&&_tk.task){
+        _i.value='';
+        addMsg('me',_t);
+        var _mb=addMsg('bot',_tk.reply||'المهمة خلصت.');
+        try{if(_mb&&NovaTasks.paint){NovaTasks.paint(_mb,_tk.task);}}catch(e){}
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_tk.reply||'');HIST.push({role:'model',text:_tk.reply||'',ts:Date.now()});}catch(e){}
+        try{nvDayRemember('model',_tk.reply||'');}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_tk.reply||'');}}catch(e){}
+        return;
+      }
+    }
     /* قاعدة سلمى: الأولوية بنك الردود ← بحث الكتب ← الموديل.
        البنك بيرد على الأسئلة الثابتة بس (بيرفض الشخصي والمتغير: ميعاد، سعر، حالة
        جهاز). البحث بيرد باقتباس من الكتاب مع اسمه ورقم المقطع. لو الاتنين مالهمش
@@ -13802,6 +13817,19 @@ function brUndo(id){var arg=brArgVal();brOut('brLabOut','بيرجّع…');setTi
 .bkhit .c{font-size:14px;line-height:1.8;color:#cbd5e1}
 .bkmore{display:block;width:calc(100% - 28px);margin:6px 14px 20px;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:10px;padding:11px;font-size:14px;font-family:inherit}
 .bknote{padding:10px 14px;font-size:13px;color:#94a3b8;line-height:1.7}
+
+.nvt{margin-top:8px;border:1px solid #334155;border-radius:10px;padding:8px 10px;background:#0f172a}
+.nvt-h{font-size:12px;color:#93c5fd;margin-bottom:6px;font-weight:600}
+.nvt-s{font-size:12px;line-height:1.7;padding:3px 0;border-top:1px solid #1e293b;display:block}
+.nvt-s:first-of-type{border-top:none}
+.nvt-k{color:#e2e8f0;font-weight:600;margin-inline-end:6px}
+.nvt-v{color:#94a3b8}
+.nvt-r{color:#86efac;display:block}
+.nvt-done .nvt-k{color:#86efac}
+.nvt-stalled .nvt-k,.nvt-failed .nvt-k{color:#fca5a5}
+.nvt-stalled .nvt-v,.nvt-failed .nvt-v{color:#fca5a5}
+.nvt-awaiting-approval .nvt-k{color:#fcd34d}
+.nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-space:pre-wrap}
 </style>
 <div id="bkPage"><div class="sbar"><button class="back" aria-label="back" onclick="bkBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="bkTitle">المكتبة</b></div><div id="bkHead"></div><div id="bkBody"></div></div>
 <script>
@@ -15616,6 +15644,19 @@ window.nvShare=function(text,btn){
   return false;
 };
 
+</script>
+
+<script>
+setTimeout(function(){
+  try{
+    if(!window.NovaTasks||!NovaTasks.resume){return;}
+    var r=NovaTasks.resume();
+    if(!r||!r.done||!r.task){return;}
+    var b=addMsg('bot',r.reply||'كمّلت المهمة اللي كانت واقفة.');
+    try{if(b&&NovaTasks.paint){NovaTasks.paint(b,r.task);}}catch(e){}
+    try{nvDayRemember('model',r.reply||'');}catch(e){}
+  }catch(e){}
+},2500);
 </script>
 
 </body>
