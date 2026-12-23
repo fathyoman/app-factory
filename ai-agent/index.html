@@ -2286,7 +2286,16 @@ function offlineJob(kind,system,user,ms){
       if(p&&p.pending){
         /* الحركة اللي بتشوفها: عدّاد الثواني. مش بنبعت إشعار لكل تغيّر — كل ثانيتين بس. */
         var _sec=Math.floor((Date.now()-t0)/1000);
-        if(_sec!==bandSec){bandSec=_sec;bandStep('بفكر… '+_sec+' ث',0,0);}
+        if(_sec!==bandSec){
+          bandSec=_sec;
+          /* العدّاد وأول توكن جايين من الـnative نفسه (jobPoll)، مش من عدّ ثواني: الفرق بين
+             «بيحمّل الموديل» و«بيكتب» بقى ظاهر بدل ما الاتنين يبقوا «بفكر…». */
+          var _tk=Number(p.tokens)||0;
+          var _tx=String(p.partial||'').replace(/\s+/g,' ').trim();
+          var _line=_tk>0?('بكتب… '+_tk+' توكن · '+_sec+' ث'):('بفكر… '+_sec+' ث');
+          if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
+          bandStep(_line,0,0);
+        }
         if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);abandonJob(id);finish({ok:false,kind:'TIMEOUT'});}
         return;
       }

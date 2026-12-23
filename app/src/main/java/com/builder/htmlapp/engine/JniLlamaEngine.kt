@@ -181,6 +181,16 @@ internal object LlamaNative {
     external fun nativeStats(ptr: Long): IntArray?
 
     /**
+     * الـnative بينادي هنا كل شوية توكنز وهو بيولّد ([soFar] = النص اللي وصل، [tokens] = عدده).
+     * الحالة بتتحط في LocalProgress، وNovaBrain.jobPoll بيرجّعها للشات، فالعدّاد وأول توكن
+     * بيبقوا من قياس مش من تخمين. مفيش محتوى هنا بيروح للوج.
+     */
+    @JvmStatic
+    fun onToken(soFar: ByteArray?, tokens: Int) {
+        com.builder.htmlapp.localbrain.LocalProgress.onToken(soFar, tokens, System.currentTimeMillis())
+    }
+
+    /**
      * The one place the native argument order lives, so the callers cannot drift from the C shim.
      * The debug harness calls this too.
      */

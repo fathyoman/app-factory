@@ -128,6 +128,34 @@ static struct llama_sampler * nova_sampler(float temperature, float top_p, int t
     return smpl;
 }
 
+/* بث التوكنز. قبل كده النداء ده كان بيقعد جوّه الحلقة ومايرجّعش أي حاجة غير في الآخر، فالشات
+   كان بيعد الثواني على الفاضي ومش عارف إذا كان الموديل بيكتب ولا لسه بيحمّل. الـKotlin بقى
+   بياخد النص اللي وصل لحد دلوقتي + عدد التوكنز كل شوية توكنز، وjobPoll بيرجّعهم للصفحة.
+   النداء كله جوّه try: أي مشكلة في الـJNI هنا مالهاش لازمة توقف التوليد نفسه. */
+static jclass g_progress_cls = NULL;
+static jmethodID g_progress_mid = NULL;
+static int g_progress_checked = 0;
+
+static void nova_emit_progress(JNIEnv *env, const char *buf, size_t len, int tokens) {
+    if (!g_progress_checked) {
+        g_progress_checked = 1;
+        jclass cls = (*env)->FindClass(env, "com/builder/htmlapp/engine/LlamaNative");
+        if (cls == NULL) { (*env)->ExceptionClear(env); return; }
+        g_progress_cls = (jclass) (*env)->NewGlobalRef(env, cls);
+        (*env)->DeleteLocalRef(env, cls);
+        if (g_progress_cls == NULL) return;
+        g_progress_mid = (*env)->GetStaticMethodID(env, g_progress_cls, "onToken", "([BI)V");
+        if (g_progress_mid == NULL) { (*env)->ExceptionClear(env); return; }
+    }
+    if (g_progress_mid == NULL) return;
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize) len);
+    if (arr == NULL) { (*env)->ExceptionClear(env); return; }
+    if (len > 0) (*env)->SetByteArrayRegion(env, arr, 0, (jsize) len, (const jbyte *) buf);
+    (*env)->CallStaticVoidMethod(env, g_progress_cls, g_progress_mid, arr, (jint) tokens);
+    (*env)->DeleteLocalRef(env, arr);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
 // Returns UTF-8 bytes (decoded safely on the Kotlin side), or NULL on failure.
 JNIEXPORT jbyteArray JNICALL
 Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass clazz, jlong ptr, jstring prompt,
@@ -222,6 +250,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     char *out = (char *) malloc(cap);
     if (out == NULL) { llama_sampler_free(smpl); return NULL; }
     size_t len = 0;
+    int produced = 0;
     for (int i = 0; i < max_tokens; i++) {
         llama_token tok = llama_sampler_sample(smpl, h->ctx, -1);
         /* End of generation: the vocabulary's own end tokens, then the template's stop tokens. */
@@ -235,6 +264,10 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         memcpy(out + len, piece, (size_t) pl);
         len += (size_t) pl;
         if (llama_decode(h->ctx, llama_batch_get_one(&tok, 1)) != 0) break;
+        produced++;
+        /* كل أربع توكنز: نداء JNI لكل توكن بيضيف شغل على الخيط اللي بيولّد، وأربعة كفاية
+           عشان الشات يحس إن فيه كتابة بتحصل. */
+        if ((produced & 3) == 0) nova_emit_progress(env, out, len, produced);
         /* A generated token is in the context too, so it is remembered with the prompt: the next
            call's shared prefix has to describe everything the context holds. */
         if (h->kv != NULL && h->n_past < h->kv_cap) h->kv[h->n_past++] = tok;
@@ -251,6 +284,8 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         if (stopped) break;
     }
     llama_sampler_free(smpl);
+    /* آخر نداء: الرقم النهائي والنص النهائي، عشان العدّاد مايفضلش على آخر مضاعف لأربعة. */
+    if (produced > 0) nova_emit_progress(env, out, len, produced);
 
     jbyteArray arr = (*env)->NewByteArray(env, (jsize) len);
     if (arr != NULL && len > 0) (*env)->SetByteArrayRegion(env, arr, 0, (jsize) len, (const jbyte *) out);

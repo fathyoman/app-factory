@@ -117,7 +117,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                        while the answer may still arrive, "close and reopen" once the job has outlived
                        every wait the page has. */
                     return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) +
-                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) + "}"
+                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS || (age >= FIRST_TOKEN_MS && LocalProgress.tokens() == 0)) + "}"
                 }
                 jobGen++
                 jobDone = true
@@ -131,12 +131,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             if (!processNativeWorkSlot.tryAcquire(claim)) {
                 val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
-                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
+                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS || (age >= FIRST_TOKEN_MS && LocalProgress.tokens() == 0)) +
                     ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
             }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
+            /* عدّاد التوكنز بيرجع صفر مع كل مهمة: رقم مهمة قديمة ميتقريش على مهمة جديدة. */
+            LocalProgress.reset(System.currentTimeMillis())
             jobAbandoned = false
             jobDone = false
             jobStartedAt = System.currentTimeMillis()
@@ -184,7 +186,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return ""
         synchronized(jobLock) {
             if (id != jobId) return "{\"gone\":true}"
-            if (!jobDone) return "{\"pending\":true}"
+            if (!jobDone) {
+                /* الحالة اللي الشات بيقراها: كام توكن، أول توكن بعد كام، والنص اللي وصل.
+                   من غيرها الصفحة كانت بتعد الثواني بس ومش عارفة الفرق بين تحميل وكتابة. */
+                return "{\"pending\":true," + LocalProgress.json(System.currentTimeMillis()) + "}"
+            }
             return jobResult ?: "{\"ok\":false,\"reason\":" + JSONObject.quote("no result") + "}"
         }
     }
@@ -800,6 +806,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          * closed and reopened.
          */
         const val WEDGE_MS = 90_000L
+
+        /**
+         * مهمة عدّت المدة دي من غير ولا توكن واحد مش "بتفكر": إما الموديل بيتحمّل (وده مش توليد)
+         * أو النداء الأصلي واقف. ٩٠ ثانية كانت بتخلي الرد ده يظهر بعد ما المستخدم يكون قفل
+         * التطبيق، فالعتبة بقت على أول توكن مش على المهمة كلها.
+         */
+        const val FIRST_TOKEN_MS = 25_000L
 
         /** The exact phrases the prompt asks for when the phone's model does not know. */
         val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")
