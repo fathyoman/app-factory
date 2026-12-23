@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 163 زرار · 14 جسر · 29 صلاحية · 121 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 163 زرار · 14 جسر · 29 صلاحية · 123 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -39,11 +39,11 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1522
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2488
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2497
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8468
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8488
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:9892
+- **الشاشة الحية** (live) — ai-agent/index.html:9912
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
@@ -277,7 +277,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (121)
+## الإعدادات (localStorage) (123)
 | id |
 |---|
 | aiAdhkar |
@@ -401,6 +401,8 @@
 | nvVoiceTiming |
 | orKey |
 | orModel |
+| tgChat |
+| tgToken |
 
 ## الموديلات (3)
 | id | label | where |
@@ -409,7 +411,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (86)
+## الأدوات (87)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -417,6 +419,7 @@
 | self_check | Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص  |  |
 | save_skill | Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a sk |  |
 | notify | Show an Android notification to the user right now |  |
+| send_telegram | Send a text message to the user own Telegram chat through the bot he set up. Use when he asks to send something to Teleg |  |
 | speak | Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba |  |
 | toast | Show a short on-screen toast message |  |
 | schedule_reminder | Schedule an Android notification after a number of seconds from now |  |

@@ -97,6 +97,8 @@
     send_whatsapp:     { s: 'R', h: 'outbox', ck: 'row_state', v: 'unverifiable', cb: 'outbox', cap: 'cap.messaging' },
     send_sms:          { s: 'R', h: 'outbox', ck: 'row_state', v: 'unverifiable', cb: 'outbox', cap: 'cap.messaging' },
     send_email:        { s: 'R', h: 'outbox', ck: 'row_state', v: 'unverifiable', cb: 'outbox', cap: 'cap.messaging' },
+    /* رسالة بتخرج من الموبايل: مش قابلة للتراجع، ومصدر التحقق هو رد تليجرام نفسه. */
+    send_telegram:     { s: 'R', h: 'outbox', ck: 'row_state', v: 'unverifiable', cb: 'outbox', cap: 'cap.messaging' },
     share_text:        { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.messaging' },
     copy_text:         { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.messaging' },
     open_link:         { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.messaging' },

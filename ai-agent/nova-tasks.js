@@ -212,7 +212,7 @@
 
   /* أسماء الأدوات من السجل اللي الصفحة بتحمّله، والأدوات اللي أثرها برّه الجهاز. */
   var EXTERNAL_TOOLS = ['schedule_reminder', 'cancel_reminder', 'notify', 'speak', 'open_link', 'share_text',
-    'call_contact', 'send_message', 'search_web', 'build_app', 'create_file', 'asset_add'];
+    'call_contact', 'send_message', 'send_telegram', 'search_web', 'build_app', 'create_file', 'asset_add'];
   function toolNames() {
     var out = [];
     try {
