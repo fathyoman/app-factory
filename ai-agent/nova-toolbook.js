@@ -1,8 +1,12 @@
 /* nova-toolbook: فهرس أدوات نوفا + سجل استخدامها، والاسترجاع قبل البناء.
  *
  * المشكلة اللي بتحلها: نوفا بتنسى إنها عملت أداة، فبتعيد تبنيها من الأول. الملف ده بيقرا
- * الأدوات اللي موجودة فعلًا من سجلاتها (TOOLS وGATEKIND في الصفحة، NovaForge، NovaCompose)
- * وبيعرّض استرجاع قبل البناء، فالتطبيق يسأل «في حاجة زي دي؟» قبل ما يصنع نسخة تانية.
+ * الأدوات اللي موجودة فعلًا من سجلاتها وبيعرّض استرجاع قبل البناء، فالتطبيق يسأل
+ * «في حاجة زي دي؟» قبل ما يصنع نسخة تانية.
+ *
+ * القراءة من السجلات نفسها: قايمة TOOLS بتاعة الصفحة (function_declarations)، وGATEKIND
+ * لأنواعها، وNovaForge.list() + declName()، وNovaCompose.list() + declName(). الفهرس
+ * بيتولّد من اللي في السجلات لحظة السؤال، فمفيش تعريف ولا اسم أداة مكتوب هنا.
  *
  * اللي ما بيعملهوش (شرط، مش تفضيل):
  *   - مفيش نسخة تانية من تعريفات الأدوات. الفهرس بيتقرا من السجلات وقت السؤال، ومفيش هنا
@@ -11,12 +15,14 @@
  *     وما بيدي إذن. أي تشغيل بيمر بالبوابة زي ما هو.
  *   - السجل ما بيحفظش نص خطأ خام ولا باراميترات ولا كلام مستخدم. اللي بيتحفظ: معرّف الأداة
  *     (اللي جاي من الفهرس)، نتيجة من قايمة مقفولة، كود فشل من قايمة مقفولة، وأرقام ووقت.
- *   - الرفض وانتظار الإذن مش فشل: بيتسجلوا بحالتهم وبس، وما بيزودوش عدّاد الإخفاقات.
+ *   - الرفض وانتظار الإذن والإلغاء والانقطاع مش فشل: بيتسجلوا بحالتهم وبس، وما بيزودوش
+ *     عدّاد الإخفاقات، وما بيصفّروش السلسلة كمان. النجاح الحقيقي بس هو اللي بيصفّرها.
  *   - ٣ إخفاقات متتالية = تنبيه. مفيش تعطيل تلقائي لأي أداة، لا دلوقتي ولا بعدين.
  *
- * مكان الاستدعاء (لما يتوصل في الصفحة): قبل البناء بس — أول nvForgeMake وقبل ما
- * nvDefineToolLocal يتحقق من التعريف — مش في مسار اختيار الأداة للتنفيذ. قبل المسح،
- * مسار حذف الأداة بينادي forget(id)؛ وprune() بتنضّف أي سجل لأداة اختفت من السجلات.
+ * الاسترجاع لسه مش موصول بنقاط البناء: الملف بيعرّض beforeBuild() بس، والصفحة لسه ما
+ * بتناديوش. لما يتوصل: قبل البناء — أول nvForgeMake وقبل ما nvDefineToolLocal يتحقق من
+ * التعريف — مش في مسار اختيار الأداة للتنفيذ. ومسار حذف الأداة بينادي forget(id)؛
+ * وprune() بتنضّف أي سجل لأداة اختفت من السجلات، وبس لما تقرا كل المصادر بنجاح.
  *
  * الخزن قابل للحقن (create({store})) عشان التست. الافتراضي: خزن الصفحة (localStorage).
  *
@@ -37,8 +43,9 @@
 
   /* أكواد الفشل المحدودة. أي حاجة تانية بتتحوّل لـ unknown، والنص الخام ما بيتخزنش أبدًا. */
   var CODES = ['timeout', 'not_found', 'bad_args', 'tool_error', 'network', 'conflict', 'unknown'];
-  /* ok نجح، fail فشل، denied اتسأل واترفض، pending مستني إذن. */
-  var OUTCOMES = ['ok', 'fail', 'denied', 'pending'];
+  /* ok نجح، fail فشل، والباقي محايد: denied اتسأل واترفض، pending مستني إذن،
+     cancelled المستخدم لغى، aborted التشغيل اتقطع من غير نتيجة. */
+  var OUTCOMES = ['ok', 'fail', 'denied', 'pending', 'cancelled', 'aborted'];
 
   var mem = {};
   function pageStore() {
@@ -67,10 +74,14 @@
       return s && typeof s.getItem === 'function' && typeof s.setItem === 'function' ? s : mem;
     }
 
-    /* ---------- الفهرس: قراءة من السجلات، مفيش تعريفات هنا ---------- */
+    /* ---------- الفهرس: قراءة من السجلات، مفيش تعريفات هنا ----------
+       كل قارئ بيرجّع {ok, list}. ok=false معناها إن المصدر ما اتقريش (السجل مش موجود
+       أو القراءة وقعت). ده مهم لحاجتين: ممنوع نحكم إن أداة «مش موجودة» وإحنا ما قرياناش،
+       وممنوع prune يمسح سجلات على أساس قراءة ناقصة. */
     function cloudDecls() {
-      var t = root.TOOLS, out = [];
-      if (!t) { return out; }
+      var t = root.TOOLS;
+      if (!t) { return { ok: false, list: [] }; }
+      var out = [];
       var groups = Array.isArray(t) ? t : [t];
       groups.forEach(function (g) {
         var d = g && g.function_declarations;
@@ -79,29 +90,39 @@
           if (x && x.name) { out.push({ name: String(x.name), source: 'cloud', label: '' }); }
         });
       });
-      return out;
+      return { ok: true, list: out };
     }
     function forgeDecls() {
       var f = root.NovaForge;
-      if (!f || typeof f.list !== 'function' || typeof f.declName !== 'function') { return []; }
+      if (!f || typeof f.list !== 'function' || typeof f.declName !== 'function') { return { ok: false, list: [] }; }
       var list = [];
-      try { list = f.list() || []; } catch (e) { return []; }
-      return list.map(function (rec) {
+      try { list = f.list() || []; } catch (e) { return { ok: false, list: [] }; }
+      return { ok: true, list: list.map(function (rec) {
         var slots = rec && rec.slots ? rec.slots : {};
         return { name: String(f.declName(rec)), source: 'forge', label: String(slots.name || ''),
-          key: String(slots.name || ''), template: String(rec.template || '') };
-      });
+          key: String(slots.name || ''), template: String(rec.template || ''),
+          madeAt: Number(rec.madeAt) || 0 };
+      }) };
     }
     function composeDecls() {
       var c = root.NovaCompose;
-      if (!c || typeof c.list !== 'function' || typeof c.declName !== 'function') { return []; }
+      if (!c || typeof c.list !== 'function' || typeof c.declName !== 'function') { return { ok: false, list: [] }; }
       var list = [];
-      try { list = c.list() || []; } catch (e) { return []; }
-      return list.map(function (rec) {
+      try { list = c.list() || []; } catch (e) { return { ok: false, list: [] }; }
+      return { ok: true, list: list.map(function (rec) {
         var def = rec && rec.def ? rec.def : {};
         return { name: String(c.declName(rec)), source: 'compose', label: String(def.title_ar || ''),
-          key: String(def.name || ''), fp: String(rec.fp || ''), logic: logicOf(def) };
+          key: String(def.name || ''), fp: String(rec.fp || ''), logic: logicOf(def),
+          madeAt: Number(rec.madeAt) || 0 };
+      }) };
+    }
+    function readSources() {
+      var complete = true, out = [];
+      [cloudDecls(), forgeDecls(), composeDecls()].forEach(function (g) {
+        if (!g.ok) { complete = false; }
+        out = out.concat(g.list);
       });
+      return { complete: complete, list: out };
     }
     /* نوع الأداة من جدول الأنواع اللي في الصفحة، والأداة المركّبة بتستنتج نوعها بنفسها. */
     function kindOf(name, source) {
@@ -112,19 +133,20 @@
       }
       return 'unknown';
     }
-    function index() {
+    function buildIndex(src) {
       var out = [], seen = {};
-      [cloudDecls(), forgeDecls(), composeDecls()].forEach(function (arr) {
-        arr.forEach(function (d) {
-          if (!d || !d.name || seen[d.name]) { return; }
-          seen[d.name] = 1;
-          out.push({ id: d.name, source: d.source, kind: kindOf(d.name, d.source),
-            label: d.label || '', key: d.key || '', template: d.template || '',
-            fp: d.fp || '', logic: d.logic || '' });
-        });
+      src.list.forEach(function (d) {
+        if (!d || !d.name || seen[d.name]) { return; }
+        seen[d.name] = 1;
+        out.push({ id: d.name, source: d.source, kind: kindOf(d.name, d.source),
+          label: d.label || '', key: d.key || '', template: d.template || '',
+          fp: d.fp || '', logic: d.logic || '',
+          /* وقت بناء الأداة زي ما هو في التعريف الأصلي. مش وقت آخر استخدام. */
+          madeAt: Number(d.madeAt) || 0 });
       });
       return out;
     }
+    function index() { return buildIndex(readSources()); }
 
     /* ---------- السجل ---------- */
     function readLog() {
@@ -164,6 +186,13 @@
       var c = String(code == null ? '' : code).toLowerCase();
       c = out === 'fail' ? (CODES.indexOf(c) >= 0 ? c : 'unknown') : '';
 
+      /* المعرّفات المسجلة بس. المعرّف اللي شكله سليم ومش في الفهرس بيترفض قبل أي كتابة،
+         عشان السجل ما يبقاش مكان يتخزن فيه نص جاي من المنادي.
+         لو مصدر منهم ما اتقريش ما نقدرش ننفي وجود الأداة، فبنسجّل بدل ما نضيّع الإشارة. */
+      var src = readSources();
+      var known = buildIndex(src).some(function (e) { return e.id === key; });
+      if (!known && src.complete) { return { ok: false, why: 'not_indexed' }; }
+
       var log = readLog();
       var prev = log[key] && typeof log[key] === 'object' ? copy(log[key]) : null;
       var next = prev || { at: 0, out: '', code: '', uses: 0, ok: 0, fails: 0, bad: 0, alert: false };
@@ -177,10 +206,10 @@
       } else if (out === 'fail') {
         next.fails += 1; next.bad += 1;
         if (next.fails >= ALERT_AT && !next.alert) { next.alert = true; firstAlert = true; }
-      } else {
-        /* رفض أو انتظار إذن: مش فشل. بيقطع سلسلة الإخفاقات ومش بيزودها. */
-        next.fails = 0; next.alert = false;
       }
+      /* محايد: رفض، انتظار إذن، إلغاء، انقطاع. الحالات دي مش نجاح ومش فشل، فما بتزوّدش
+         عدّاد الإخفاقات وما بتصفّرش السلسلة، والتنبيه اللي اتعمل قبلها بيفضل شغال.
+         النجاح الحقيقي بس هو اللي بيصفّر السلسلة ويشيل التنبيه. */
       log[key] = next;
       bound(log);
       var saved = writeLog(log);
@@ -206,15 +235,19 @@
       writeLog(log);
       return { ok: true, removed: true };
     }
-    /* تنضيف ذاتي: أي سجل لأداة مش في الفهرس خلاص بيتشال. */
+    /* تنضيف ذاتي: أي سجل لأداة مش في الفهرس خلاص بيتشال.
+       بشرط إن كل المصادر اتقرت بنجاح. مصدر فشل = مفيش حذف خالص (held)، لأن الأداة
+       ممكن تكون موجودة في المصدر اللي ما اتقريش. */
     function prune() {
+      var src = readSources();
+      if (!src.complete) { return { removed: [], held: true }; }
       var log = readLog(), known = {}, removed = [];
-      index().forEach(function (e) { known[e.id] = 1; });
+      buildIndex(src).forEach(function (e) { known[e.id] = 1; });
       Object.keys(log).forEach(function (k) {
         if (!known[k]) { removed.push(k); delete log[k]; }
       });
       if (removed.length) { writeLog(log); }
-      return { removed: removed };
+      return { removed: removed, held: false };
     }
     function reset() { writeLog({}); return true; }
 
