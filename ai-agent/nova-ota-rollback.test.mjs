@@ -94,6 +94,14 @@ function world(opts) {
   return { ctx, store, idb, said, els, reloads: () => reloads, run: (c) => vm.runInContext(c, ctx) };
 }
 
+/* استنى الشرط نفسه بدل تأخير ثابت. سلسلة IndexedDB بتخلص على تايمر، وتحت حمل الـCI
+   (ملفات تست بتشتغل بالتوازي) الـ٣٠ مللي كانت بتعدي قبلها فيفشل التست من غير عطل حقيقي. */
+async function waitFor(fn, ms = 10000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (fn()) return true; await new Promise((r) => setTimeout(r, 5)); }
+  return false;
+}
+
 const big = (tag) => '<html>' + tag + '</html>' + 'x'.repeat(60000);
 
 test('مفيش نسخة سابقة ومفيش تحديث شغال: الزرار بيقول الحقيقة ومش بيتفعّل', () => {
@@ -116,7 +124,9 @@ test('رجوع بعد تحديث بايظ: بيرجّع الحزمة الساب�
     idb: { html: big('bad'), prev: big('good') }
   });
   w.run('nvOtaRollback()');
-  await new Promise((r) => setTimeout(r, 30));
+  /* آخر حاجة بتحصل في الرجوع هي إعادة التحميل، فبنستناها هي: الكتابة في IndexedDB بعدها
+     الكولباك بيكتب مفاتيح localStorage. */
+  await waitFor(() => w.reloads() === 1);
   assert.equal(w.idb.html, w.idb.prev, 'html ماتغيّرش للنسخة السابقة');
   assert.equal(w.store.nvOtaVer, '1310');
   assert.equal(w.store.nvOtaArt, '888');
@@ -143,7 +153,7 @@ test('رجوع تلقائي بعد فشلين ورا بعض', async () => {
   assert.equal(w.run('nvOtaBad("cut")'), false, 'رجع من أول فشل');
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(w.run('nvOtaBad("cut")'), true, 'مرجعش بعد فشلين');
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(() => w.reloads() === 1);
   assert.equal(w.reloads(), 1, 'مفيش رجوع فعلي بعد فشلين');
 });
 
