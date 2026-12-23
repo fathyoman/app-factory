@@ -11064,6 +11064,10 @@ window.voiceCheck=voiceCheck;window.vsCopy=vsCopy;window.testVoice=testVoice;win
 })();
 setInterval(function(){var p=document.getElementById('vsPanel');if(p&&setOpen){vsUpdate();}},1500);
 
+/* الأزرار اللي في الماركب بتنادي الدوال دي بالاسم، وهي معرّفة جوّه الحاجز ده: النشر لازم
+   يكون جوّه نفس النطاق. السطر اللي كان برّه (12119) كان بيرمي ReferenceError وقت التحميل
+   وبيوقف كل اللي بعده في السطر: rumbleSet وarzSpeedTap فضلوا مش منشورين والزرارين ميتين. */
+window.rumbleOn=rumbleOn;window.rumbleSet=rumbleSet;window.arzSpeedTap=arzSpeedTap;
 })();
 
 /* ===== Gemini Live (experimental, opt-in) ===== */
@@ -12116,7 +12120,7 @@ window.nvPatchCmd=nvPatchCmd;
 /* الأزرار اللي في الماركب بتنادي الدوال دي بالاسم، وهي معرّفة جوّه الحاجز ده: من غير النشر
    الدوسة بترمي ReferenceError والزرار مابيعملش حاجة (نفس غلطة nnSpeak في 1284 وnvArzActive في 1310).
    الاختبار nova-inline-handlers.test.mjs بيفشل لو ظهر تاني زرار بالشكل ده. */
-window.rumbleOn=rumbleOn;window.rumbleSet=rumbleSet;window.arzSpeedTap=arzSpeedTap;window.toggleGL=toggleGL;
+window.toggleGL=toggleGL; /* rumbleOn/rumbleSet/arzSpeedTap بيتنشروا جوّه الحاجز بتاعهم (فوق قسم Gemini Live) */
 /* علامة إن الصفحة فتحت كاملة: فترة الاختبار بتتقاس بيها. */
 try{if(typeof NovaPatch!=='undefined'){NovaPatch.markBooted();}}catch(e){}
 </script>
