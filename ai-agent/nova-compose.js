@@ -392,7 +392,13 @@
      effect = {kind:'state',key,from,to} أو {kind:'primitive',tool,args}.
      الرفض بيرمي خطأ __composeDeclined شايل اللي اتنفذ خلاص في نفس التشغيل.
      الحالة بتتكتب مرة واحدة في الآخر، لو التنفيذ نجح كله — مفيش نص-نص. */
-  async function run(name, args, host) {
+  async function run(name, args, host, opts) {
+    /* dry صريح: تجربة في الصندوق بدل التنفيذ. الافتراضي زي ما هو بالحرف. */
+    if (opts && opts.dry) {
+      var t = await trial(name, args, { read: opts.read, expect: opts.expect });
+      if (!t.ok) { throw new Error(t.why); }
+      return t.text + ' (تجربة)';
+    }
     var rec = byDecl(name);
     if (!rec) { return undefined; }
     var env = coerceParams(rec, args);
@@ -463,11 +469,93 @@
     return text.length > MAX_RESULT ? text.slice(0, MAX_RESULT) + '…' : text;
   }
 
+  /* ===== تجربة في الصندوق (dry run) =====
+     نفس الـsteps بتتاخد على **نسخة** من الحالة. كل نداء بدائية بيترد عليه من
+     صندوق: القراءة بتتجاوب من opts.read لو اللي بينادي باعته (دالة قراءة بس)،
+     والكتابة بترجع نص «تم (تجربة)» — مفيش تنفيذ حقيقي.
+     مفيش writeState، مفيش save، مفيش confirmEffect، مفيش شبكة ومفيش ملف.
+     opts.expect (اختياري، من اللي بينادي مش من التعريف): الناتج لازم يحتويه.
+     بترجع {ok, text, why, steps, simulated, state}. */
+  async function trial(nameOrDef, args, opts) {
+    opts = opts || {};
+    var rec = null, def = null;
+    if (typeof nameOrDef === 'string') {
+      rec = byDecl(nameOrDef);
+      if (!rec) { return { ok: false, why: 'الأداة «' + nameOrDef + '» مش موجودة', steps: [], simulated: [] }; }
+      def = rec.def;
+    } else {
+      var vr;
+      try { vr = validate(nameOrDef); } catch (e5) { vr = { ok: false, why: e5.message }; }
+      if (!vr.ok) { return { ok: false, why: vr.why, steps: [], simulated: [] }; }
+      def = vr.def;
+    }
+    var trace = [], simulated = [];
+    var env, st;
+    try { env = coerceParams({ def: def }, args); }
+    catch (e) { return { ok: false, why: e.message, steps: trace, simulated: simulated }; }
+    var base = rec ? stateOf(rec.id) : {};
+    try { st = JSON.parse(JSON.stringify(base)); } catch (e2) { st = {}; }
+    if (!isObj(st)) { st = {}; }
+    var budget = { left: MAX_EXEC, t0: Date.now() };
+    function sandboxCall(tool, ca) {
+      var eff = effectOf(tool, ca);
+      if (eff === 'read' && typeof opts.read === 'function') {
+        try { return opts.read(tool, ca); } catch (e3) { return '(تجربة) ' + tool; }
+      }
+      simulated.push({ tool: tool, effect: eff });
+      return eff === 'read' ? '(تجربة) ' + tool : 'تم (تجربة): ' + tool;
+    }
+    async function exec(steps) {
+      for (var i = 0; i < steps.length; i += 1) {
+        if (--budget.left < 0) { throw new Error('الأداة عدت حد الخطوات'); }
+        if (Date.now() - budget.t0 > DEADLINE_MS) { throw new Error('الأداة خدت وقت طويل ووقفت'); }
+        var s = steps[i];
+        trace.push(s.op);
+        if (s.op === 'let') { env[s.as] = evalExpr(s.value, env); }
+        else if (s.op === 'today') { env[s.as] = todayObj(); }
+        else if (s.op === 'state_get') {
+          env[s.as] = s.key in st ? st[s.key]
+            : s.default !== undefined ? evalExpr(s.default, env) : null;
+        }
+        else if (s.op === 'state_set') {
+          st[s.key] = evalExpr(s.value, env); /* على النسخة بس */
+        }
+        else if (s.op === 'if') {
+          var r = await exec(truthy(evalExpr(s.cond, env)) ? s.then : (s.else || []));
+          if (r !== undefined) { return r; }
+        }
+        else if (s.op === 'call') {
+          if (!PRIMITIVES[s.tool]) { throw new Error('البدائية «' + s.tool + '» مش متاحة'); }
+          var ca = {};
+          Object.keys(s.args).forEach(function (k) { ca[k] = evalExpr(s.args[k], env); });
+          var out = sandboxCall(s.tool, ca);
+          if (s.as) { env[s.as] = out; }
+        }
+        else if (s.op === 'return') { return evalExpr(s.value, env); }
+      }
+      return undefined;
+    }
+    var result;
+    try { result = await exec(def.steps); }
+    catch (e4) { return { ok: false, why: 'التجربة وقفت: ' + e4.message, steps: trace, simulated: simulated }; }
+    var text = result === undefined ? 'تمام.' : String(result);
+    if (text.length > MAX_RESULT) { text = text.slice(0, MAX_RESULT) + '…'; }
+    if (opts.expect) {
+      var want = String(opts.expect);
+      if (text.indexOf(want) < 0) {
+        return { ok: false, why: 'الناتج التجريبي مش فيه «' + want + '» — الناتج: ' + text,
+          text: text, steps: trace, simulated: simulated };
+      }
+    }
+    if (!text.trim()) { return { ok: false, why: 'التجربة رجّعت نتيجة فاضية', text: text, steps: trace, simulated: simulated }; }
+    return { ok: true, text: text, steps: trace, simulated: simulated, state: st };
+  }
+
   root.NovaCompose = {
     TOOLS_KEY: TOOLS_KEY, MAX_TOOLS: MAX_TOOLS, PRIMITIVES: PRIMITIVES,
     validate: validate, define: define, remove: remove, list: all,
     localDeclarations: localDeclarations, localRouteHits: localRouteHits,
     kindOf: kindOf, effectOf: effectOf,
-    byDecl: byDecl, declName: declName, run: run, stateOf: stateOf
+    byDecl: byDecl, declName: declName, run: run, trial: trial, stateOf: stateOf
   };
 })(typeof window !== 'undefined' ? window : globalThis);

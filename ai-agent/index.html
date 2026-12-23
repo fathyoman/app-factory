@@ -5058,6 +5058,17 @@ async function nvDefineToolLocal(a){
     return 'تعريف الأداة اترفض: مش JSON سليم ('+e.message+'). صلّح وابعت define_tool تاني.';}
   var v=NovaCompose.validate(def);
   if(!v.ok){return 'تعريف الأداة اترفض: '+v.why+'. صلّح وابعت define_tool تاني.';}
+  /* تجربة في الصندوق قبل ما الكارت يتعرض: نفس الخطوات على نسخة من الحالة،
+     من غير أي أثر حقيقي — مفيش كتابة ملف، مفيش شبكة، مفيش تنفيذ فعلي.
+     التوقّع (expect) بييجي من اللي بينادي، مش حقل جوه التعريف. */
+  try{
+    var tr=await NovaCompose.trial(def,{},(typeof a.expect_contains==='string'&&a.expect_contains)?{expect:a.expect_contains}:{});
+    try{nvLog('compose','trial '+(tr.ok?'ok':'fail')+' '+String(def.name||'')+(tr.ok?' → '+tr.text:' — '+tr.why));}catch(e0){}
+    if(!tr.ok){
+      return 'التعريف بيعدي الفحص بس فشل في التجربة في الصندوق، فالكارت ما اتعرضش: '+tr.why+
+        '. صلّح وابعت define_tool تاني.';
+    }
+  }catch(eT){ try{nvLog('compose','trial error '+eT.message);}catch(e0){} }
   /* الإنشاء نفسه كتابة، فبيتسأل عنه دايمًا — والموافقة دي للإنشاء بس. */
   var effects=[];
   if(v.caps.stateWrite){effects.push('يكتب في حالة الأداة نفسها على الموبايل');}
