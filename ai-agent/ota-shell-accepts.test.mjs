@@ -16,6 +16,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 
 const SHELL = fs.readFileSync(new URL('../ota/nova-shell.html', import.meta.url), 'utf8');
 const BODY = SHELL.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -142,4 +144,39 @@ test('with no stored bundle the shell goes straight to the app page', () => {
   const r = runShell({ vc: 1314, stored: {} });
   assert.equal(r.fellBack, true);
   assert.equal(r.written, null);
+});
+
+/** The one page inside a bundle zip, without shelling out: our bundles hold a single deflated file. */
+function pageFromZip(buf) {
+  assert.equal(buf.readUInt32LE(0), 0x04034b50, 'the bundle is not a zip');
+  const method = buf.readUInt16LE(8);
+  const compSize = buf.readUInt32LE(18);
+  const nameLen = buf.readUInt16LE(26);
+  const extraLen = buf.readUInt16LE(28);
+  const start = 30 + nameLen + extraLen;
+  const data = buf.subarray(start, start + compSize);
+  const raw = method === 8 ? zlib.inflateRawSync(data) : data;
+  return raw.toString('utf8');
+}
+
+test('the published pointer agrees with itself, and the app one release behind accepts it', () => {
+  // The fault of 22 December: ota/ota.json said base 1314 while the zip it pointed at was stamped
+  // 1313, so the phone downloaded a page the shell would throw away. The pointer and the page have
+  // to agree, and the app the bundle was made for has to accept it: base = that app + 1.
+  const ota = JSON.parse(fs.readFileSync(new URL('../ota/ota.json', import.meta.url), 'utf8'));
+  const zip = fs.readFileSync(new URL('../' + ota.bundle.path, import.meta.url));
+  assert.equal(zip.length, ota.bundle.size, 'the published size and the file disagree');
+  assert.equal(crypto.createHash('sha256').update(zip).digest('hex'), ota.bundle.sha256,
+    'the published sha256 and the file disagree');
+  const html = pageFromZip(zip);
+  const stamp = Number((html.match(/<!--NOVA-BUILD vc=(\d+)-->/) || [])[1]);
+  const meta = JSON.parse((html.match(/<!--NOVA-OTA (\{[^}]*\})-->/) || [])[1]);
+  assert.equal(stamp, ota.base, 'the stamp inside the bundle is not the base in ota/ota.json');
+  assert.equal(meta.base, ota.base, 'the bundle meta base is not the base in ota/ota.json');
+  assert.ok(html.indexOf('</html>') > 0, 'the bundle page has no closing html');
+  const installed = ota.base - 1; // the release this bundle was built for
+  const r = runShell({ vc: installed, stored: storedBundle(ota.base), html });
+  assert.equal(r.why, null, 'the published bundle is dropped on the app it was built for: ' + r.why);
+  assert.equal(r.fellBack, false, 'the shell fell back to the app page instead of running the bundle');
+  assert.ok(r.written && r.written.includes('NOVA-BUILD vc=' + stamp), 'the bundle was not the page that ran');
 });
