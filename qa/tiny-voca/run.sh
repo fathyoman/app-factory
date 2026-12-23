@@ -21,6 +21,22 @@ fetch() {
 fetch_maven() {
   fetch "$1" "https://repo1.maven.org/maven2/$2" || fetch "$1" "https://repo.maven.apache.org/maven2/$2"
 }
+# الاختبار ده محتاج تنزيل من النت. لو التنزيل فشل بسبب الشبكة أو حد المعدّل (429/5xx/مفيش اتصال)،
+# بنتخطى بصراحة بدل ما نفشّل البيلد: الفشل هنا مش عيب في الكود، ومفيش حاجة اتأكدت في الشغلانة دي.
+# لكن 404 معناها إن الرابط أو الإصدار المثبّت اتشال — ده عطل حقيقي ولازم يوقف.
+skip_or_fail() {
+  local what=$1 url=$2 code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -I "$url" 2>/dev/null) || code=000
+  [ -n "$code" ] || code=000
+  case "$code" in
+    429|5??|000)
+      echo "SKIP: $what could not be downloaded (HTTP $code: network or rate limit)."
+      echo "SKIP: nothing about the code was checked in this job — this is not a pass."
+      exit 0
+      ;;
+  esac
+  echo "FAIL: could not fetch $what (HTTP $code)"; exit 1
+}
 
 MODEL_SHA=f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64
 MODEL_BYTES=27285164
@@ -45,7 +61,7 @@ if have_model; then
   echo "PASS: the model came from the cache ($MODEL_BYTES bytes, sha256 ${MODEL_SHA:0:8}…)"
 else
   rm -f "$MODEL"
-  fetch "$MODEL" "$BASE/tiny-voca-neural-egyptian-fp32.onnx" || { echo "FAIL: could not fetch the model"; exit 1; }
+  fetch "$MODEL" "$BASE/tiny-voca-neural-egyptian-fp32.onnx" || skip_or_fail "the model" "$BASE/tiny-voca-neural-egyptian-fp32.onnx"
 fi
 
 SIZE=$(wc -c < "$MODEL" | tr -d ' ')
@@ -56,7 +72,7 @@ echo "PASS: the model on disk is the pinned one ($SIZE bytes, sha256 ${GOT:0:8}�
 
 ORT="$TMP/ort.jar"
 fetch_maven "$ORT" "com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar" \
-  || { echo "FAIL: could not fetch onnxruntime"; exit 1; }
+  || skip_or_fail "onnxruntime" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar"
 
 $JAVAC -nowarn -encoding UTF-8 -cp "$ORT" -d "$TMP/out" \
   "$ROOT/native-tts/TinyVocaOrt.java" \
