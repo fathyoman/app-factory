@@ -1969,9 +1969,56 @@ var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;
    answer: 63 seconds measured on this phone. A wait that covers generation only abandons a working model
    a second before it speaks, so the first question after the app opens gets the load on top. */
 var BRAIN_LOAD_MS=70000;
+/* موديل أكبر من رام الموبايل كله: ٣٠ ثانية كفاية نقول إنه مش هيرد. */
+var NEVER_RAM_MS=30000;
 /* One budget for one local answer, so the page's deadline covers what the job in front of it is doing.
    Cold means the engine is not loaded yet; that is read from the app, never assumed. */
-function localBudget(){var cold=true;try{var s=JSON.parse(brainB().statusJson());cold=!s.engineReady;}catch(e){}return TEXTGEN_MS+(cold?BRAIN_LOAD_MS:0);}
+function localBudget(){
+  var cold=true,j={};
+  try{j=JSON.parse(brainB().statusJson()||'{}');cold=!j.engineReady;}catch(e){j={};}
+  var ms=TEXTGEN_MS+(cold?BRAIN_LOAD_MS:0);
+  /* موديل أكبر من الرام: الانتظار الطويل مش هيتحوّل لرد، فبنقولها بدري بدل ما نسيب الشاشة ساكتة
+     ١٦٠ ثانية. «مستحيل» = مش هيرد خالص، فمهلته قصيرة؛ «قصير» = ممكن يرد بس بطيء، فبنشيل بس
+     مهلة تحميل المحرك البارد. */
+  var v=String(j.ramVerdict||'');
+  if(v==='never'){ms=Math.min(ms,NEVER_RAM_MS);}
+  else if(v==='short'){ms=Math.min(ms,TEXTGEN_MS);}
+  return ms;
+}
+/* الحكم على الحجم اللي فتحي اختاره، بجملة واحدة. طلب فتحي (٢٣ ديسمبر): بدل ما الواحد يفضل مستني
+   «بيفكر» على موديل أكبر من رام موبايله، الكلام يتقال الأول. الفاضي معناه: مفيش مشكلة معروفة. */
+function nvTierVerdict(j){
+  j=j||{};
+  var v=String(j.ramVerdict||'');
+  if(v!=='short'&&v!=='never'){return '';}
+  var tier=String(j.tierLabel||j.tier||'الموديل المختار');
+  var need=String(j.needRamLabel||'رام أكبر');
+  var have=(j.availRamMb==null?'':('، وفاضل '+j.availRamMb+' ميجا'));
+  if(v==='never'){
+    return tier+' محتاج '+need+' وده أكبر من رام موبايلك كله'+have+'. الحجم ده مش هيرد من الموبايل — اختار حجم أصغر من «دماغ نوفا».';
+  }
+  return tier+' محتاج '+need+' فاضية'+have+': على موبايلك ده هيكون بطيء جدًا وممكن مايردش. الأسرع إنك تختار حجم أصغر من «دماغ نوفا».';
+}
+/* السطر اللي بيتحط تحت «بيفكر» بعد شوية انتظار — مش وعد، وصف للحظة. */
+function nvSlowNote(sec){
+  var j=window.__nvLastBrain||{};
+  var t=String(j.runTierLabel||j.tierLabel||'الموديل');
+  var have=(j.availRamMb==null?'؟':(j.availRamMb+' ميجا'));
+  if(sec>=60){
+    return 'لسه بيحسب بعد '+sec+' ثانية. '+t+' مش هيخلص على موبايلك بالسرعة دي (محتاج '+(j.needRamLabel||'رام أكتر')+' وفاضل '+have+'). اختار حجم أصغر من «دماغ نوفا» وهو يرد.';
+  }
+  return 'لسه بيحسب… '+t+' على موبايلك بطيء: محتاج '+(j.needRamLabel||'رام أكتر')+' وفاضل '+have+'. لو طوّل، هستنى برضه — مش هسيب الشاشة معلّقة.';
+}
+/* ملاحظة تحت فقاعة «بيفكر». الفقاعة بتتحدّث كل نص ثانية، فالنقط بقت في span لوحده
+   عشان الملاحظة ماتتمسحش مع كل تحديث. */
+function nvThinkNote(thinking,txt){
+  if(!thinking||!txt){return;}
+  try{
+    var n=thinking.querySelector?thinking.querySelector('.nvThinkNote'):null;
+    if(!n){n=document.createElement('div');n.className='nvThinkNote';n.style.cssText='margin-top:6px;font-size:13px;color:#fbbf24;line-height:1.6';thinking.appendChild(n);}
+    if(n.textContent!==txt){n.textContent=txt;}
+  }catch(e){}
+}
 /* One on-device job, awaited without blocking the page. The bridge starts the work and answers at
    once, the page polls, and a job that never finishes stops being waited on instead of freezing the
    page. The answer comes back as data and is never parsed for a tool call. */
@@ -9147,7 +9194,16 @@ async function send(source){
   addMsg('me',shown);
   if(visionFieldsTxt){addMsg('bot','🔎 '+visionFieldsTxt);}
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');
-  var tdots=0,t0=Date.now();var tint=setInterval(function(){tdots=(tdots+1)%4;thinking.textContent='بيفكر'+'.'.repeat(tdots)+(Date.now()-t0>8000?' ('+Math.round((Date.now()-t0)/1000)+' ث)':'');},500);
+  try{thinking.textContent='';var _dots=document.createElement('span');_dots.className='nvThinkDots';_dots.textContent='بيفكر';thinking.appendChild(_dots);}catch(e){}
+  var tdots=0,t0=Date.now();var tint=setInterval(function(){
+    tdots=(tdots+1)%4;
+    var _el=Date.now()-t0,_sec=Math.floor(_el/1000);
+    var _line='بيفكر'+'.'.repeat(tdots)+(_el>8000?' ('+_sec+' ث)':'');
+    var _d=null;try{_d=thinking.querySelector?thinking.querySelector('.nvThinkDots'):null;}catch(e){_d=null;}
+    /* النقط في span لوحدها: لو كتبنا على الفقاعة كلها، الملاحظة بتتمسح كل نص ثانية. */
+    if(_d){_d.textContent=_line;}else{thinking.textContent=_line;}
+    if(_sec===20||_sec===60){try{nvThinkNote(thinking,nvSlowNote(_sec));}catch(e){}}
+  },500);
   novaSetBusy(true);
   if(selfId){
     // The selected identity is a local setting. A simple question about it needs no model,
@@ -9297,6 +9353,11 @@ function nvTurnPrompt(p){
       }else{
       var _lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')
         +(bookNote?'\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.':'');
+      /* الحالة بتتقرا مرة واحدة قبل الانتظار: الحكم على الحجم بيتقال دلوقتي، والسطر اللي تحت
+         «بيفكر» بيستخدم نفس الأرقام بعد كده. */
+      var _bj=null;try{_bj=JSON.parse(brainB().statusJson()||'{}');}catch(e){_bj=null;}
+      window.__nvLastBrain=_bj||{};
+      try{var _wv=nvTierVerdict(_bj);if(_wv){nvThinkNote(thinking,_wv);}}catch(e){}
       var _tj=null;
       try{_tj=await offlineJob('ask',_lsys,text,localBudget());}catch(e){_tj=null;}
       if(turnGen!==CHATGEN){
@@ -9315,7 +9376,7 @@ function nvTurnPrompt(p){
         reply=_tj.reason?(_tj.wedged?('الرد المحلي السابق عالق من '+(_tj.age||0)+' ثانية ولا يمكن إيقافه بأمان. ما أضفتش طلبك لطابور انتظار؛ اقفل نوفا وافتحها من جديد.'):'الرد المحلي السابق ما زال يعمل منذ '+(_tj.age||0)+' ثانية، ولا يمكن إيقافه بأمان. ما أضفتش طلبك لطابور انتظار؛ استنى شوية وجرب تاني.'):_tj.wedged?'الموبايل واقف مش بيرد من الرد اللي قبله. اقفل التطبيق وافتحه تاني.':'الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';
         srcTag='بدون نت';
       }
-      else if(_tj&&_tj.kind==='TIMEOUT'){reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.';srcTag='بدون نت';}
+      else if(_tj&&_tj.kind==='TIMEOUT'){var _wv2='';try{_wv2=nvTierVerdict(window.__nvLastBrain);}catch(e){_wv2='';}reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة.'+(_wv2?('\n\n'+_wv2):'')+' اسألني تاني.';srcTag='بدون نت';}
       else{
         /* Say what the phone said, briefly. A screenshot of this line is the whole diagnosis: the
            reason comes from the bridge (engine, model file, or the linker's own words). */
