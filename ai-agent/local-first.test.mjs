@@ -17,18 +17,23 @@ function grab(marker) {
   return PAGE.slice(i, j + 3);
 }
 
-test('السؤال العادي بيوصل للمحلي: الشرط مبقاش محتاج كلمة كتب ولا تثبيت', () => {
-  const at = PAGE.indexOf("if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){");
-  assert.ok(at > 0, 'الشرط القديم (bookAsked||nvPinLocal) لسه بيمنع السؤال العادي من المحلي');
+test('المحلي بيبدأ الأول لما مفيش مفتاح سحابي', () => {
+  /* الشرط اتغيّر بقرار من فتحي: المحلي-first للأوفلاين/مفيش-مفتاح بس. قبل كده كان بيبدأ على
+     كل سؤال، فسؤال عادي مع مفتاح ونت قعد ٢٥+ ثانية على «بيفكر». */
+  const at = PAGE.indexOf('if(!att&&!bookRefused&&reply===null&&window.NovaBrain&&NovaBrain.ready&&!nvCloudKeyReady()){');
+  assert.ok(at > 0, 'شرط المحلي الأول مش مربوط بغياب المفتاح');
   const seg = PAGE.slice(at, at + 1200);
   assert.match(seg, /localAnswer\(lsys,text\)/, 'المحلي مش بيتنادى في المسار ده');
 });
 
-test('المحلي بيروح الأول، والسحابة بعديه', () => {
-  const local = PAGE.indexOf('_lr=await localAnswer(lsys,text);');
+test('وفيه مفتاح: السحابة الأول، والمحلي بعدها', () => {
+  const gate = PAGE.indexOf('!nvCloudKeyReady()');
   const cloud = PAGE.indexOf('nvAskProvider(', PAGE.indexOf('async function send(source){'));
-  assert.ok(local > 0 && cloud > 0);
-  assert.ok(local < cloud, 'السحابة بتتنادى قبل المحلي');
+  assert.ok(gate > 0 && cloud > 0);
+  assert.ok(gate < cloud, 'بلوك المحلي لسه قبل السحابة في المسار');
+  /* والاحتياطي المحلي لسه موجود بعد فشل المزوّدين. */
+  const fallback = PAGE.indexOf("if(reply===null&&lastErr!=='__nvConsent'&&!OFF.on&&window.NovaBrain){");
+  assert.ok(fallback > cloud, 'مفيش احتياطي محلي بعد السحابة');
 });
 
 test('لو المحلي رجّع فاضي أو unknown، الرد بيفضل مفتوح للسحابة', () => {

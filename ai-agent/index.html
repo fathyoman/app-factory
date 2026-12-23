@@ -2319,6 +2319,21 @@ function offlineTextReady(){
 function offlineTextTurn(){
   return !!(OFF.on&&!liveOn);
 }
+/* فيه مزوّد سحابي جاهز دلوقتي؟ المفتاح بتاع النوع المختار موجود (pollinations مش محتاج مفتاح)،
+   والوضع بدون نت مقفول. ده اللي بيحدد ترتيب الرد: سحابة الأول لما يبقى فيه مفتاح ونت، ومحلي
+   الأول لما يبقى مفيش واحد منهم. المحلي على كل سؤال كان بيخلي السؤال العادي يستنى ٢٥+ ثانية
+   قبل ما السحابة تشتغل، والتطبيق يبان بطيء وهو مش بطيء. */
+function nvCloudKeyReady(){
+  try{
+    if(OFF.on){return false;}
+    var p=localStorage.getItem('aiProvider')||'gemini';
+    if(p==='pollinations'){return true;}
+    if(p==='custom'){return !!(localStorage.getItem('customUrl')||'').trim();}
+    if(p==='groq'){return !!(localStorage.getItem('groqKey')||'').trim();}
+    if(p==='openrouter'){return !!(localStorage.getItem('orKey')||'').trim();}
+    return !!(localStorage.getItem('geminiKey')||'').trim();
+  }catch(e){return false;}
+}
 /* The books are searched only when his own message names them, and the trigger is one word, kept
    literal: any form of كتاب he would type, the bare plural كتب on its own word, and the English
    word. No classifier and no guess at intent. "اكتب" (write) is not "كتب" (books), and كتابة
@@ -4314,6 +4329,13 @@ var NOVA_NOTES={
  /* 1316: شحنة v25 اللي فوق 1315 (base 1316). البنود مكتوبة من فرق الكود نفسه:
    التفريغ على الجهاز، كارت التفريغ اللي مابيقولش «نزّله» وهو منزّل، وإصلاح شنق الإعدادات. */
  /* 1317: الشحنة اللي فوق 1316. البنود من فرق الكود نفسه: */
+ /* 1319: الحزمة اللي على APK 1319. البنود من فرق الكود نفسه. */
+ 1319:[
+  {t:'حجم التطبيق نزل من ١٣٤ ميجا لـ٦٤: الكتب وجراف الدماغ بينزلوا أول تشغيل بدل ما يتحزموا مع كل نسخة',try:'ثبّت النسخة الجديدة وافتحها: سطر «بنزّل كتبك… ٤٢٪ · باقي حوالي دقيقة» بيظهر فوق الشات، والكتب بتشتغل بعده'},
+  {t:'الشات بقى يقول «بكتب… ٢٤ توكن» بدل ما يعد الثواني على الفاضي',try:'اسأل سؤال والموديل المحلي شغال: العدّاد بيتحرك مع كل توكن، ولو لسه بيحمّل بيكتب «بفكر… ٧ ث» بس'},
+  {t:'رسالة المهلة مابقتش تتدخل في البرومبت فالموديل مايعيدهاش عليك',try:'اسأل سؤال طويل لحد ما يقف، وبعدين اسأل تاني: الرد مابقاش يبدأ بـ«الموبايل أخد وقت أطول»'},
+  {t:'السؤال العادي بيروح للسحابة الأول لما فيه مفتاح ونت، والمحلي احتياطي',try:'وانت على النت بمفتاح: اسأل «ايه الجديد» — الرد بييجي من السحابة على طول، مش بعد ٢٥ ثانية'},
+ ],
  /* 1318: حزمة v28 فوق 1317 (base 1318). البنود من فرق الكود نفسه. */
  1318:[
   {t:'نوفا بتبعت رسالة على تليجرام لما تطلبها، بعد ما تسألك الأول',try:'الإعدادات ← توكن بوت تليجرام وchat id، وبعدين قولها «ابعت على تليجرام …»'},
@@ -9681,10 +9703,12 @@ function nvTurnPrompt(p){
        page and it can run a tool the model asked for. Live and online keep it exactly as shipped,
        which is why it still needs a books walk to have run and not refused: a message that never
        asked for the books takes the shipped route to the provider, not a slow local pre-answer. */
-    /* المحلي الأول لكل سؤال، مش للكتب بس: كان الشرط (bookAsked||nvPinLocal)، فسؤال عادي كان
-       بيتخطّى الموديل المحلي خالص ويروح للسحابة. المحلي بيشتغل بمسار الـjob اللي مابيقفلش الصفحة،
+    /* الترتيب: (١) مفيش نت أو مفيش مفتاح → المحلي الأول. (٢) فيه نت ومفتاح → السحابة الأول،
+       والمحلي احتياطي لو كل المزوّدين وقعوا (البلوك اللي تحت). (٣) سؤال كتب → الكتب الأول دايمًا.
+       قبل كده كان المحلي بيبدأ على كل سؤال حتى مع مفتاح ونت، فسؤال عادي زي «ايه الجديد» كان
+       بيقعد ٢٥+ ثانية على «بيفكر» وهو بيجرب المحلي. المحلي بمسار الـjob اللي مابيقفلش الصفحة،
        ولو رجّع فاضي أو unknown السحابة بتكمّل زي الأول. */
-    if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
+    if(!att&&!bookRefused&&reply===null&&window.NovaBrain&&NovaBrain.ready&&!nvCloudKeyReady()){
       try{
         var _lr=null;
         if(NovaBrain.ready()){

@@ -207,7 +207,9 @@ test('the turn reorders the providers by the pin before it plans anything', () =
 });
 
 test('a pinned phone model answers first, and a failure is announced before the fallback answers', () => {
-  assert.match(page, /\(bookAsked\|\|nvPinLocal\)/, 'the phone is not asked first when it is the pinned model');
+  /* التثبيت على الموديل المحلي اختيار صريح من فتحي، فالمحلي بيبدأ حتى لو فيه مفتاح — عكس
+     السؤال العادي اللي بقى سحابة-الأول. الشرط اللي بيتقيس هو ده بالظبط، مش نص تعليق. */
+  assert.match(page, /if\(nvPinLocal&&reply===null&&!offlineTextTurn\(\)\)\{/, 'the pinned phone is not asked first');
   assert.match(page, /if\(nvPinLocal&&reply===null&&!offlineTextTurn\(\)\)\{/, 'a pinned local failure is silent');
   assert.match(page, /_whyLocal/, 'the reason is not distinguished (not installed vs did not answer)');
 });
