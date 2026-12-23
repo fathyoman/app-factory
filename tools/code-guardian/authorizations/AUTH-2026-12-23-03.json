@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-23-03",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "e97e2565765b91f29f01965212e7b1ef9da12febbe2105170b55bc11708cff4f"
+  },
+  "reason": "Sandbox dry-run for composed tools: before the definition card is shown the tool runs its steps on a copy of its state with no real effect, and the card is not shown when the trial fails. Additive only; the op contract and the definition format are unchanged.",
+  "approved_by": "main agent (agent-01M815981PQR3BXPQB3FJ9SQBX)",
+  "user_evidence": [
+    "agent message agentmsg-01MAHNCP3KPCMF482YCMYK0WF5 (plan approved: الخطة موافقة)"
+  ],
+  "approved_at": "2026-12-23T16:37:00+02:00",
+  "expires_at": "2027-01-23T16:37:00+02:00",
+  "guard": false
+}
