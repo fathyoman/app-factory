@@ -59,7 +59,7 @@ test('المحلي مش بيبدأ قبل السحابة لما فيه مفتا�
 });
 
 test('المحلي لسه احتياطي لما كل المزوّدين يقعوا', () => {
-  assert.match(page, /if\(reply===null&&lastErr!=='__nvConsent'&&!OFF\.on&&window\.NovaBrain\)/,
+  assert.match(page, /if\(reply===null&&lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted\(\)&&!OFF\.on&&window\.NovaBrain\)/,
     'مسار الاحتياطي المحلي اتشال');
   assert.ok(page.includes("srcTag='من الموبايل'"), 'الرد الاحتياطي مابقاش بيقول إنه من الموبايل');
 });

@@ -26,9 +26,9 @@ g.leave();
 /* مربوط في الصفحة بالحرف: أول سطر في send، وfinally في آخرها */
 const sendAt = page.indexOf('async function send(source){');
 const sendHead = page.slice(sendAt, sendAt + 260);
-check(sendHead.indexOf('if(!NV_TURN_GUARD.enter()){return;}') > 0, 'send بيبدأ بالحارس');
+check(sendHead.indexOf('if(!NV_TURN_GUARD.enter()){') > 0, 'send بيبدأ بالحارس');
 check(page.indexOf('}finally{NV_TURN_GUARD.leave();}') > 0, 'والتفكيك في finally');
-check(page.indexOf('var NV_TURN_GUARD=nvTurnGuard(45000);') > 0, 'والمهلة ٤٥ ثانية');
+check(page.indexOf('var NV_TURN_GUARD=nvTurnGuard(90000);') > 0, 'والحارس ٩٠ ثانية (أطول من أقصى دور)');
 
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);

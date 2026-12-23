@@ -9676,7 +9676,8 @@ function nvPressGate(ms){
 /* ٥٠٠ مللي على الزرار وEnter: الدوسة التانية في النص ثانية دي بتتشاف ومابتفتحش دور. */
 var NV_PRESS=nvPressGate(500);
 function nvPress(source){
-  if(!NV_PRESS()){return;}
+  /* الدوسة اللي بتتبلع بتتسجل في التشخيص بس — المستخدم مش بيتقاله حاجة. */
+  if(!NV_PRESS()){try{nvLog('t','press dropped: second tap inside 500ms');}catch(e){}return;}
   try{send(source);}catch(e){try{nvLog('err','press: '+((e&&e.message)||e));}catch(_e){}}
 }
 /* حارس الدور: دور واحد بس في نفس الوقت. التفكيك مضمون بطريقتين مستقلتين:
@@ -9705,11 +9706,15 @@ function nvTurnGuard(ms){
   };
 }
 /* ٤٥ ثانية: أطول من أي رد شفناه (٧٣ ثانية كان دورين)، وأقصر من إن الشات يبان واقف. */
-var NV_TURN_GUARD=nvTurnGuard(45000);
+/* ٩٠ ثانية: أطول من أقصى دور ممكن (٤٠ مهلة + أي شغل قبله)، عشان الحارس مايفتحش الباب لدورين
+   متزامنين. الدور نفسه بيقفل عند ٤٠. */
+var NV_TURN_GUARD=nvTurnGuard(90000);
+/* المهلة ضربت؟ الدور بيقفل على طول: مفيش نداء تاني ولا محاولة تانية. */
+function nvTurnAborted(){return !!window.__nvTurnAborted;}
 
 async function send(source){
   /* دوسة تانية والدور شغال: مفيش دور تاني. */
-  if(!NV_TURN_GUARD.enter()){return;}
+  if(!NV_TURN_GUARD.enter()){try{nvLog('t','turn refused: another turn is running');}catch(e){}return;}
   try{
   var turnGen=CHATGEN;
   try{
@@ -10144,12 +10149,15 @@ function nvTurnPrompt(p){
     var __nvCtl=null;
     try{if(typeof AbortController!=='undefined'){__nvCtl=new AbortController();}}catch(e){__nvCtl=null;}
     window.__nvTurnDone=0;
+    window.__nvTurnAborted=0;
     try{
       if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
       window.__nvTurnTimer=setTimeout(function(){
         try{
           if(window.__nvTurnDone){return;}
           window.__nvTurnDone=1;
+          /* العلم ده بيقفل الدور كله: مفيش repair ولا محلي ولا أي نداء تاني بعد المهلة. */
+          window.__nvTurnAborted=1;
           if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
           try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: request aborted');}catch(e){}
         }catch(e){}
@@ -10344,12 +10352,15 @@ function nvTurnPrompt(p){
     }
     }
     window.__nvStream=null;window.__nvSpeakStream=false;window.__nvGroupTurn=false;
+    /* المهلة ضربت: رسالة واحدة، والدور بيقفل. أي محاولة تانية بعد كده بتخلي الواحد يستنى دقيقة
+       زيادة بعد ما الطلب اتلغى أصلًا. */
+    if(nvTurnAborted()&&reply===null){reply='الرد اتأخر — ابعت تاني.';lastErr='__nvDeadline';srcTag='';}
     if(reply===null&&lastErr==='__nvConsent'){
       reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
       srcTag='الذاكرة مقفولة';
     }
     /* قبل ما ننزل للموديل المحلي أو لرسالة فشل: محاولة ترميم واحدة للطلب كله بموديل تاني. */
-    if(reply===null&&lastErr&&lastErr!=='__nvConsent'&&!OFF.on&&!window.__nvRepairTried){
+    if(reply===null&&lastErr&&lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&!window.__nvRepairTried){
       window.__nvRepairTried=1;
       try{
         var _rp=await repairAsk(_t);
@@ -10363,7 +10374,7 @@ function nvTurnPrompt(p){
     /* كل المزوّدين وقعوا والنت شغال: الموديل اللي على الموبايل أحسن من رسالة خطأ. بيرد مرة واحدة
        بس، وبيقول إنه من الموبايل، ومش بيحل محل أي إجابة سحابية وصلت. الذاكرة المقفولة ليها
        رسالتها، فالرد المحلي مش بيغطي عليها. */
-    if(reply===null&&lastErr!=='__nvConsent'&&!OFF.on&&window.NovaBrain){
+    if(reply===null&&lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&window.NovaBrain){
       try{
         if(NovaBrain.ready&&NovaBrain.ready()){
           var _fl=await localAnswer((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'),text);

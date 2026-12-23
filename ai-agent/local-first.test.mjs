@@ -32,7 +32,7 @@ test('وفيه مفتاح: السحابة الأول، والمحلي بعدها
   assert.ok(gate > 0 && cloud > 0);
   assert.ok(gate < cloud, 'بلوك المحلي لسه قبل السحابة في المسار');
   /* والاحتياطي المحلي لسه موجود بعد فشل المزوّدين. */
-  const fallback = PAGE.indexOf("if(reply===null&&lastErr!=='__nvConsent'&&!OFF.on&&window.NovaBrain){");
+  const fallback = PAGE.indexOf("if(reply===null&&lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&window.NovaBrain){");
   assert.ok(fallback > cloud, 'مفيش احتياطي محلي بعد السحابة');
 });
 

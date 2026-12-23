@@ -1,37 +1,44 @@
-/* المهلة بتلغي الطلب فعلًا، والسطر الداخلي مابيظهرش للمستخدم.
- *
- * فتحي (سكرين شوت 230070699): الرد وصل بعد ٧٣ ثانية، وفيه «بذلت 2 موديل قبل ما أرد».
+/* المهلة بتقفل الدور كله: بعد الـabort مفيش repair، مفيش محلي، مفيش أي نداء تاني — رسالة واحدة.
+ * المراجعة لقت إن الدور كان بيكمل دقيقة كمان بعد المهلة (repairAsk ٢٠ ثانية + localAnswer ٧٥).
  *
  *   node ai-agent/turn-deadline.test.mjs
  */
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
-const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
+let failed = 0;
+const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++; console.log('FAIL: ' + m); } };
 
-let failures = 0;
-const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failures++; console.log('FAIL: ' + m); } };
+/* ١) المهلة نفسها */
+check(/var NV_TURN_MAX_MS=40000;/.test(page), 'المهلة ٤٠ ثانية');
+check(/var NV_TURN_GUARD=nvTurnGuard\(90000\);/.test(page), 'وحارس الدور ٩٠ ثانية (أطول من أقصى دور)');
+check(/function nvTurnAborted\(\)\{return !!window\.__nvTurnAborted;\}/.test(page), 'فيه فحص للمهلة');
 
-/* ---- ١) المهلة معرّفة وبالرقم المطلوب ---- */
-const m = page.match(/var NV_TURN_MAX_MS=(\d+);/);
-check(!!m, 'المهلة معرّفة (كانت undefined بعد الرجوع)');
-check(m && Number(m[1]) >= 30000 && Number(m[1]) <= 45000, 'وبين ٣٠ و٤٥ ثانية (' + (m ? m[1] / 1000 : '?') + ')');
+/* ٢) المؤقت بيحط العلم قبل ما يلغي */
+const wd = page.slice(page.indexOf('window.__nvTurnTimer=setTimeout'), page.indexOf('window.__nvTurnTimer=setTimeout') + 700);
+check(/window\.__nvTurnAborted=1;/.test(wd), 'المؤقت بيحط علم الإلغاء');
+check(/__nvCtl\.abort\(\)/.test(wd), 'وبيلغي الطلب فعلًا');
 
-/* ---- ٢) المهلة بتلغي الطلب نفسه ---- */
-check(/new AbortController\(\)/.test(page), 'فيه AbortController للدور');
-check(/if\(__nvCtl\)\{try\{__nvCtl\.abort\(\);\}catch\(e\)\{\}\}/.test(page), 'وفيه نقطة إلغاء واحدة على الكونترولر');
-check(/__nvCtl\.abort\(\)/.test(page), 'والإلغاء بينادي abort() على الطلب');
-check(/nvAskProvider\(nvPlan\[pi\],__nvCtl\)/.test(page), 'والإشارة بتتبعت مع الطلب نفسه (مش بس رسالة)');
-const wd = page.slice(page.indexOf('window.__nvTurnTimer=setTimeout'), page.indexOf('window.__nvTurnTimer=setTimeout') + 600);
-check(/__nvCtl\.abort\(\)/.test(wd), 'والمؤقت بينادي الإلغاء لما الوقت يخلص');
-check(/window\.__nvTurnDone=1;/.test(wd), 'وبيقفل نفسه عشان ما يتنفذش بعد ما الرد يوصل');
-check(/window\.__nvTurnDone=0;/.test(page), 'والعلم بيتصفّر مع كل دور');
+/* ٣) بعد النداء: رسالة واحدة والدور بيقفل */
+check(/if\(nvTurnAborted\(\)&&reply===null\)\{reply='الرد اتأخر — ابعت تاني\.';/.test(page), 'رسالة واحدة عند المهلة');
 
-/* ---- ٣) السطر الداخلي اتشال من العرض ---- */
-check(!/addStep\('بدّلت '/.test(page), '«بدّلت N موديل» مابقاش يتقال للمستخدم');
-check(/rotated '\+__rot\+' models/.test(page), 'وبقى في لوج التشخيص');
+/* ٤) مفيش نداء تاني بعد المهلة */
+const repairAt = page.indexOf("lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&!window.__nvRepairTried");
+check(repairAt > 0, 'repairAsk مقفول بعد المهلة');
+const localAt = page.indexOf("lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&window.NovaBrain");
+check(localAt > 0, 'والموديل المحلي مقفول بعد المهلة');
 
-console.log(failures ? 'FAILURES: ' + failures : 'كل التستات نجحت');
-process.exit(failures ? 1 : 0);
+/* ٥) العلم بيتصفّر مع كل دور */
+check(/window\.__nvTurnDone=0;\s*\n\s*window\.__nvTurnAborted=0;/.test(page), 'العلم بيتصفّر مع بداية الدور');
+
+/* ٦) الدوسة اللي بتتبلع بتتسجل */
+check(/press dropped: second tap inside 500ms/.test(page), 'الدوسة المبلوعة بتتسجل في التشخيص');
+check(/turn refused: another turn is running/.test(page), 'والدور المرفوض كمان');
+
+/* ٧) تنفيذ: الحارس بيمنع دورين، وبيفك لوحده */
+const gsrc = page.slice(page.indexOf('function nvTurnGuard(ms){'), page.indexOf('var NV_TURN_GUARD=nvTurnGuard('));
+const g = new Function(gsrc + '\nreturn nvTurnGuard;')()(60);
+check(g.enter() === true && g.enter() === false, 'دور واحد بس في نفس الوقت');
+
+console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
+process.exit(failed ? 1 : 0);

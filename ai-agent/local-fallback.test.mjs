@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const at = page.indexOf("if(reply===null&&lastErr!=='__nvConsent'&&!OFF.on&&window.NovaBrain){");
+const at = page.indexOf("if(reply===null&&lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&window.NovaBrain){");
 const block = at < 0 ? '' : page.slice(at, at + 900);
 
 test('a failed turn asks the phone before it gives up', () => {
