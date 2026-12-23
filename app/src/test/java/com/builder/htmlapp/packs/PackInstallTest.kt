@@ -242,7 +242,9 @@ class PackInstallTest {
         /* القياس على الملفات الحقيقية اللي على القرص، مش مكتوب بالإيد. */
         val files = books.keys.map { name ->
             val f = File(source, name)
-            PackFile(name, "https://packs.example.org/" + name, f.length(), PackInstall.sha256(f)!!)
+            val m = PackTrusted.measure(f)
+            assertNotNull("القياس الموثوق فشل على " + name, m)
+            PackFile(name, "https://packs.example.org/" + name, m!!.size, m.sha256)
         }
         val pack = PackSpec("books_demo", "كتب تجريبية", "packs.example.org", files, 1317, 1)
         assertNull(PackCatalog.problem(pack))
@@ -280,6 +282,12 @@ class PackInstallTest {
 
             /* القراءة من جوه الكود بعد التثبيت: بترجع المحتوى الموثّق بالبصمة. */
             assertNotNull(PackInstall.contents(target, "books_demo"))
+            /* نفس الملفات المثبتة بتتقاس بالواجهة الموثوقة، والقياس لازم يطابق التعريف. */
+            files.forEach { f ->
+                val m = PackTrusted.measure(File(target, f.name))
+                assertEquals("حجم " + f.name + " بعد التثبيت", f.sizeBytes, m?.size)
+                assertEquals("بصمة " + f.name + " بعد التثبيت", f.sha256, m?.sha256)
+            }
 
             /* استعلام SQL حقيقي على الملف المثبت نفسه، ومقارنة الصفوف بالبيانات المصنوعة. */
             books.forEach { (name, rows) ->
@@ -293,5 +301,61 @@ class PackInstallTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test fun trustedMeasureReadsTheFileItself() {
+        val f = File(tmp(), "a.txt")
+        f.writeText("abcd")
+        val m = PackTrusted.measure(f)
+        assertNotNull(m)
+        assertEquals(4L, m!!.size)
+        assertEquals(sha("abcd"), m.sha256)
+        assertNull(PackTrusted.measure(File(tmp(), "missing.txt")))
+    }
+
+    @Test fun trustedActivateRefusesWhenTheFileChangedAfterMeasuring() {
+        val dir = tmp()
+        val from = File(dir, "new.bin")
+        from.writeText("abcd")
+        val to = File(dir, "live.bin")
+        to.writeText("النسخة الشغالة")
+
+        val measured = PackTrusted.measure(from)
+        assertNotNull(measured)
+        /* اتغيّر بعد القياس وقبل التفعيل — حتى لو نفس الحجم. */
+        from.writeText("wxyz")
+
+        val r = PackTrusted.activate(measured!!, from, to)
+        assertTrue("التفعيل عدّى والملف اتغيّر", r is PackTrusted.Activate.Refused)
+        assertEquals("النسخة الشغالة اتغيّرت", "النسخة الشغالة", to.readText())
+        assertTrue(from.isFile)
+    }
+
+    @Test fun trustedActivateKeepsTheOldCopyWhenTheNewFileIsGone() {
+        val dir = tmp()
+        val to = File(dir, "live.bin")
+        to.writeText("النسخة الشغالة")
+        val from = File(dir, "new.bin")
+        from.writeText("abcd")
+        val measured = PackTrusted.measure(from)!!
+        assertTrue(from.delete())
+
+        val r = PackTrusted.activate(measured, from, to)
+        assertTrue(r is PackTrusted.Activate.Refused)
+        assertEquals("النسخة الشغالة اتمسحت أو اتغيّرت", "النسخة الشغالة", to.readText())
+    }
+
+    @Test fun trustedActivateMovesTheVerifiedFileIntoPlace() {
+        val dir = tmp()
+        val from = File(dir, "new.bin")
+        from.writeText("abcd")
+        val to = File(dir, "live.bin")
+        to.writeText("قديمة")
+        val measured = PackTrusted.measure(from)!!
+
+        assertTrue(PackTrusted.activate(measured, from, to) is PackTrusted.Activate.Done)
+        assertEquals("abcd", to.readText())
+        assertFalse("الملف الجديد فضل مكانه بعد التفعيل", from.exists())
+        assertFalse("نسخة قديمة اتسابت", File(dir, "live.bin.old").exists())
     }
 }
