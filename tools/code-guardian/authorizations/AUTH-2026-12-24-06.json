@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-24-06",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "5be96727105d9e6932d565e16818781c031a8e1f7dae2d30487228cafb00b28c"
+  },
+  "reason": "Widen the app-list intent so a general question about the installed apps answers with the list instead of falling through to the model. Fathy's exact sentence ('الجديد اى تعرف التطبيقات الموجوده') missed the narrow trigger and the model said it had no app list.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram (٢٤ ديسمبر): الجديد اى تعرف التطبيقات الموجوده — والرد جه من الموديل",
+    "parent: لو الجسر شغال، نوفا ما يصحش تقول مش عندي"
+  ],
+  "approved_at": "2026-12-24T01:33:00+02:00",
+  "expires_at": "2027-01-24T01:33:00+02:00",
+  "guard": false
+}
