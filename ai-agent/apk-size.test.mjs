@@ -31,6 +31,7 @@ test('نسخة الإصدار مابتحملش مكتبات x86', () => {
   const abis = defaultConfigAbis();
   assert.doesNotMatch(abis, /x86/, 'x86/x86_64 رجعوا للنسخة اللي بتوصل فتحي — ٢٣.٥٨ ميجا زيادة');
   assert.match(abis, /arm64-v8a/, 'arm64-v8a اتشال من نسخة الإصدار');
+  assert.doesNotMatch(abis, /armeabi-v7a/, 'armeabi-v7a رجعت للنسخة اللي بتوصل فتحي — ٩.٥١ ميجا زيادة');
 });
 
 test('المحاكي لسه بيشتغل من نسخة الـdebug', () => {
