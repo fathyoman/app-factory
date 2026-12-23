@@ -4664,6 +4664,109 @@ function nvForgeMyTools(a){
   if(!list.length){return 'مافيش أدوات صنعتها لسه.';}
   return list.map(function(x){return NovaForge.status(x)+' ('+NovaForge.madeLabel(x)+')';}).join('\n');
 }
+
+/* ===== أدوات مركّبة: محلية بس، تعريف وتنفيذ ونتيجة على الموبايل =====
+   مفيش تسجيل في TOOLS ومفيش composeSync: TOOLS هي جدول السحابة.
+   السجل المحلي هو NovaCompose نفسه، والموديل المحلي بس هو اللي يشوفه. */
+var NV_COMPOSE_GRAMMAR='أدوات منطق محلية: لو فتحي طلب أداة تحسب أو تسجل بقاعدة، عرّفها بـJSON بس: {"tool":"define_tool","args":{"definition":"<JSON string>"}}. التعريف: {"v":1,"name":"snake_case","title_ar":"اسم عربي","desc_ar":"بيعمل ايه","keywords_ar":["كلمة"],"params":[{"name":"action","type":"enum","values":["log","status"],"default":"log"}],"steps":[…]}. خطوات بس: {"op":"today","as":"t"} {"op":"state_get","key":"last","as":"last","default":{"lit":""}} {"op":"state_set","key":"last","value":EXPR} {"op":"let","as":"x","value":EXPR} {"op":"if","cond":EXPR,"then":[…],"else":[…]} {"op":"call","tool":"schedule_reminder","args":{"title":EXPR,"seconds":EXPR},"as":"r"} {"op":"return","value":EXPR}. EXPR شجرة: {"lit":1} {"var":"x"} {"op":"+","a":EXPR,"b":EXPR} عمليات + - * / % == != < <= > >= and or not؛ {"fn":"days_between","args":[EXPR,EXPR]} دوال min max round abs len days_between؛ {"get":{"var":"t"},"key":"date"}؛ {"tpl":"النتيجة {x}"}. call بس من: now calc list_tasks list_reminders schedule_reminder notify save_note add_task card_add tasbeeh wird_log. ممنوع كتب ونت وملفات وإرسال وكود. لو التعريف اترفض، صلّح السبب وابعت define_tool مرة كمان. بعد التعريف نادي الأداة باسم comp_ في نفس الدور. كل أثر هيتسأل عنه فتحي قبل تنفيذه كل مرة، فمتوعدش إن حاجة اتنفذت قبل ما النتيجة ترجع.';
+var NV_PRIM_AR={schedule_reminder:'يعمل تذكير',notify:'يبعت إشعار',save_note:'يحفظ ملاحظة',
+  add_task:'يضيف مهمة',card_add:'يضيف كارت مراجعة',tasbeeh:'يعدّل عدّاد التسبيح',wird_log:'يسجل في الورد'};
+function nvComposeLocalNames(){
+  try{return window.NovaCompose?NovaCompose.localDeclarations().map(function(d){return d.name;}):[];}
+  catch(e){return [];}
+}
+async function nvDefineToolLocal(a){
+  if(!window.NovaCompose){return 'تعريف الأدوات مش محمّل في النسخة دي.';}
+  var def=null;
+  try{def=JSON.parse(String(a.definition||''));}catch(e){
+    return 'تعريف الأداة اترفض: مش JSON سليم ('+e.message+'). صلّح وابعت define_tool تاني.';}
+  var v=NovaCompose.validate(def);
+  if(!v.ok){return 'تعريف الأداة اترفض: '+v.why+'. صلّح وابعت define_tool تاني.';}
+  /* الإنشاء نفسه كتابة، فبيتسأل عنه دايمًا — والموافقة دي للإنشاء بس. */
+  var effects=[];
+  if(v.caps.stateWrite){effects.push('يكتب في حالة الأداة نفسها على الموبايل');}
+  v.caps.calls.forEach(function(c){effects.push(NV_PRIM_AR[c]||c);});
+  var ok=await confirmCard('أداة جديدة من صنع نوفا',
+    'نوفا عايزة تعرّف أداة «'+v.def.title_ar+'». '+v.def.desc_ar+
+    '\nالأداة دي محلية بس: تعريفها وبياناتها ونتيجتها مش بيطلعوا لأي سيرفر أبدًا.'+
+    (effects.length?'\nتقدر تعمل: '+effects.join('، ')+
+      '.\nالموافقة دي على الإنشاء بس. كل مرة تعمل أثر هسألك على الأثر نفسه بقيمه قبل ما أنفذه، كل مرة من جديد.'+
+      '\nلو رفضت أثر في النص، اللي اتنفذ قبله مش هيتراجع، وحالة الأداة مش هتتحفظ.'
+      :'\nالأداة دي حساب وقراءة بس، من غير أي أثر.')+
+    '\nتقدر تمسحها أي وقت من «أدواتي».',
+    'موافق، عرّفيها');
+  if(!ok){return 'فتحي رفض تعريف الأداة. ما تعرّفيهاش تاني في الدور ده.';}
+  var r=NovaCompose.define(def);
+  if(!r.ok){return 'تعريف الأداة اترفض: '+r.why;}
+  window.__nvJustMadeLocal=NovaCompose.declName(r.tool);
+  try{nvLog('compose','define '+window.__nvJustMadeLocal+' caps='+
+    (r.tool.caps.side?'side':r.tool.caps.stateWrite?'stateWrite':'pure'));}catch(e){}
+  return 'اتعرّفت أداة محلية «'+r.tool.def.title_ar+'» باسم '+window.__nvJustMadeLocal+
+    '. ناديها في نفس الدور ده لو محتاجها. كل أثر هتسأل فتحي عليه قبل تنفيذه.';
+}
+function nvEffectDescribe(toolTitle,effect){
+  function q(x){var s=String(x==null?'':x);return '«'+(s.length>300?s.slice(0,300)+'…':s)+'»';}
+  if(effect.kind==='state'){
+    return 'أداة «'+toolTitle+'» هتكتب في حالتها المحلية:\n'+effect.key+': '+
+      q(effect.from==null?'—':effect.from)+' ← '+q(effect.to);
+  }
+  var a=effect.args||{};
+  switch(effect.tool){
+    case 'schedule_reminder':{
+      var at=new Date(Date.now()+Math.round((Number(a.seconds)||60)*1000));
+      return 'أداة «'+toolTitle+'» هتعمل تذكير:\nالعنوان: '+q(a.title)+'\nالنص: '+q(a.body)+
+        '\nالميعاد: '+at.toLocaleString('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'})+
+        ' (بعد '+Math.round(Number(a.seconds)||60)+' ثانية)';
+    }
+    case 'notify': return 'أداة «'+toolTitle+'» هتبعت إشعار دلوقتي:\nالعنوان: '+q(a.title)+'\nالنص: '+q(a.body);
+    case 'save_note': return 'أداة «'+toolTitle+'» هتحفظ ملاحظة:\n'+q(a.text);
+    case 'add_task': return 'أداة «'+toolTitle+'» هتضيف مهمة:\n'+q(a.title)+
+      '\nأولوية: '+(a.priority||2)+(a.due?'\nلحد: '+q(a.due):'');
+    case 'card_add': return 'أداة «'+toolTitle+'» هتضيف كارت مراجعة:\nوش: '+q(a.front)+
+      '\nضهر: '+q(a.back)+'\nمجموعة: '+q(a.deck||'عام');
+    case 'tasbeeh': return a.action==='reset'
+      ? 'أداة «'+toolTitle+'» هتصفّر عدّاد تسبيح '+q(a.name||'تسبيح')+' بتاع النهارده.'
+      : 'أداة «'+toolTitle+'» هتزوّد عدّاد تسبيح '+q(a.name||'تسبيح')+' بمقدار '+(Number(a.n)||1)+'.';
+    case 'wird_log': return 'أداة «'+toolTitle+'» هتسجل في الورد:\n'+q(a.item)+(a.amount?'\nالمقدار: '+q(a.amount):'');
+    default: return 'أداة «'+toolTitle+'» هتنفذ: '+effect.tool;
+  }
+}
+async function nvComposeRunLocal(name,args){
+  var rec=window.NovaCompose?NovaCompose.byDecl(name):null;
+  if(!rec){return 'الأداة المحلية دي مش موجودة.';}
+  var t0=Date.now(),seq=
+0;
+  try{
+    var out=await NovaCompose.run(name,args||{},{
+      /* كل أثر: كارت جديد بقيمه المحلولة، كل مرة. مفيش كاش موافقة هنا
+         ولا في أي حتة تانية — ده مقصود ومش تحسين أداء. */
+      confirmEffect:function(effect){
+        return confirmCard('تأكيد أثر — '+rec.def.title_ar,
+          nvEffectDescribe(rec.def.title_ar,effect)+
+          '\n\nالموافقة دي على الأثر ده بس، المرة دي بس.',
+          'نفّذ الأثر ده');
+      },
+      call:function(tool,ca){
+        seq+=1;
+        return runTool(tool,ca,{composeEffect:name+':'+Date.now()+':'+seq});
+      }
+    });
+    try{nvLog('compose','run '+name+' ok '+(Date.now()-t0)+'ms');}catch(e){}
+    return out;
+  }catch(e){
+    if(e&&e.__composeDeclined){
+      var done=(e.done||[]).filter(function(d){return d.kind==='primitive';})
+        .map(function(d){return NV_PRIM_AR[d.tool]||d.tool;});
+      try{nvLog('compose','run '+name+' declined '+(e.effect?e.effect.kind:'?'));}catch(_){}
+      return 'فتحي رفض أثر من أداة «'+rec.def.title_ar+'»، فوقف التنفيذ.'+
+        (done.length?' اللي اتنفذ قبل الرفض ومش هيتراجع: '+done.join('، ')+'.':' مفيش أثر اتنفذ.')+
+        ' حالة الأداة ما اتحفظتش من التشغيل ده.';
+    }
+    try{nvLog('compose','run '+name+' fail');}catch(_){}
+    return 'أداة «'+rec.def.title_ar+'» وقفت: '+((e&&e.message)||e);
+  }
+}
+
 /* ===== شاشة أدواتي ===== */
 var FORGE_OPEN_ID='';
 function forgeRow(r){
@@ -5697,6 +5800,12 @@ async function runToolInner(name,args){
   if(name==='make_tool'){return nvForgeMake(args||{});}
   if(name==='my_tools'){return nvForgeMyTools(args||{});}
   if(window.NovaForge){var _fx=NovaForge.run(name,args||{});if(_fx!==undefined){return _fx;}}
+  /* القدرة ١ محلية بالكامل: التعريف والنداء والنتيجة بيمروا من مسار الموديل المحلي بس.
+     أي نداء تاني (حلقة أدوات سحابية، Live، مجموعة، تليجرام، أو وكيل native) بيرجع رفض —
+     ومن غير نتيجة يرجّعها، فالموديل السحابي مايقدرش يعرّف ولا ينادي ولا يعرض ولا يمسح. */
+  if(name==='define_tool'||name==='make_tool'||name==='my_tools'||String(name||'').indexOf('comp_')===0){
+    return 'الأدوات اللي بصنعها محلية بس وبتشتغل من الموديل اللي على الموبايل، مش من هنا.';
+  }
   if(name==='phone_task'){return await runPhoneTask(args||{});}
   if(name==='call_contact'){return await nvCallContact(args||{});}
   if(name==='take_photo'){return await nvTakePhoto(args||{});}

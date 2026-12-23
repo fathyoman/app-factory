@@ -48,7 +48,7 @@ test('التلات مسارات كلهم بيستخدموا نفس الفلتر'
 test('الموديول المحلي بيتحمّل في الصفحة، ومفيش أداة مركّبة في TOOLS', () => {
   assert.match(page, /<script src="nova-compose\.js"><\/script>/, 'nova-compose.js مش متحمّل');
   assert.ok(!/TOOLS\[0\]\.function_declarations\.push\([^)]*comp_/.test(page), 'فيه تسجيل مركّب في جدول السحابة');
-  assert.ok(!/composeSync/.test(page), 'فيه مزامنة للسحابة');
+  assert.ok(!/composeSync\s*\(/.test(page), 'فيه نداء مزامنة للسحابة');
 });
 
 test('define_tool مش موجود في أي قايمة أدوات سحابية', () => {
