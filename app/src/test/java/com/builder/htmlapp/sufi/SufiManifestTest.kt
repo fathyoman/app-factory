@@ -18,6 +18,14 @@ class SufiManifestTest {
 
     private fun text(): String = asset.readText(Charsets.UTF_8)
 
+    /**
+     * نفس البيان من غير سطور التنزيل. اختبارات الرفض بتبني عليه عشان «url» بقى موجود في الأصل
+     * نفسه، فأي url بيتضاف عليها بقى «مفتاح مكرر» مش «مصدر مش معروف».
+     */
+    private fun withoutDownload(): String = text().lineSequence()
+        .filterNot { it.startsWith("url ") || it.startsWith("gz_bytes ") || it.startsWith("gz_sha256 ") }
+        .joinToString("\n")
+
     private fun ok(s: String): SufiManifest {
         val r = SufiManifest.parse(s)
         assertTrue(r.error, r.ok)
@@ -99,14 +107,14 @@ class SufiManifestTest {
     }
 
     @Test fun rejectsADownloadFromSomewhereElse() {
-        val stray = text() + "url https://example.com/sufi_corpus.db.gz\ngz_bytes 10\ngz_sha256 " + "c".repeat(64) + "\n"
+        val stray = withoutDownload() + "url https://example.com/sufi_corpus.db.gz\ngz_bytes 10\ngz_sha256 " + "c".repeat(64) + "\n"
         assertTrue(rejected(stray).contains("مصدر"))
     }
 
     @Test fun rejectsDownloadFieldsWithoutTheOtherHalf() {
-        val noGz = text() + "url " + SufiManifest.URL_PREFIX + "v1/sufi_corpus.db.gz\n"
+        val noGz = withoutDownload() + "url " + SufiManifest.URL_PREFIX + "v1/sufi_corpus.db.gz\n"
         assertTrue(rejected(noGz).isNotEmpty())
-        val noUrl = text() + "gz_bytes 10\ngz_sha256 " + "c".repeat(64) + "\n"
+        val noUrl = withoutDownload() + "gz_bytes 10\ngz_sha256 " + "c".repeat(64) + "\n"
         assertTrue(rejected(noUrl).contains("عنوان"))
     }
 
