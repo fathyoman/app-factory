@@ -355,7 +355,51 @@ class PackInstallTest {
 
         assertTrue(PackTrusted.activate(measured, from, to) is PackTrusted.Activate.Done)
         assertEquals("abcd", to.readText())
-        assertFalse("الملف الجديد فضل مكانه بعد التفعيل", from.exists())
+        /* التفعيل بقى على نسخة تجهيز: المصدر بيفضل مكانه، والمنقول هو اللي بيتقاس ويتحط. */
+        assertTrue("المصدر اتمسح رغم إن التفعيل بالنقل من نسخة تجهيز", from.exists())
         assertFalse("نسخة قديمة اتسابت", File(dir, "live.bin.old").exists())
+        assertFalse("ملف تجهيز اتساب", File(dir, "live.bin.staging").exists())
+    }
+
+    @Test fun trustedCommitFailsWhenTheStagedArtifactChangesAfterMeasuring() {
+        /* الاختبار الحدي: بدّل الأثر بعد آخر قياس وقبل النقل.
+           المطلوب إن **التفعيل نفسه** يفشل، والنسخة الشغالة تفضل زي ما هي. */
+        val dir = tmp()
+        val from = File(dir, "new.bin")
+        from.writeText("abcd")
+        val to = File(dir, "live.bin")
+        to.writeText("النسخة الشغالة")
+
+        val measured = PackTrusted.measure(from)!!
+        val prepared = PackTrusted.stage(measured, from, to)
+        assertTrue(prepared is PackTrusted.Prepared.Ready)
+        val stage = (prepared as PackTrusted.Prepared.Ready).stage
+
+        /* بعد آخر قياس (اللي حصل على ملف التجهيز) وقبل النقل بالظبط. */
+        stage.staging.writeText("wxyz")
+
+        val r = PackTrusted.commit(stage)
+        assertTrue("التفعيل عدّى والملف اتبدّل بعد القياس", r is PackTrusted.Activate.Refused)
+        assertTrue((r as PackTrusted.Activate.Refused).why.contains("اتغيّر"))
+        assertEquals("النسخة الشغالة اتغيّرت", "النسخة الشغالة", to.readText())
+        assertFalse("ملف متبدّل اتحط في مكان التشغيل", to.readText() == "wxyz")
+    }
+
+    @Test fun trustedStageCopiesAndMeasuresWithoutReopeningTheSource() {
+        /* المصدر بيتقفل بعد التجهيز: تبديل مسار المصدر بعد القياس مابيغيّرش اللي هيتنقل،
+           والمنقول بيتقاس تاني بعد النقل. ده مش إثبات للشرط الأول — ده سلوك مقصود ومختلف. */
+        val dir = tmp()
+        val from = File(dir, "new.bin")
+        from.writeText("abcd")
+        val to = File(dir, "live.bin")
+        val measured = PackTrusted.measure(from)!!
+
+        val prepared = PackTrusted.stage(measured, from, to)
+        assertTrue(prepared is PackTrusted.Prepared.Ready)
+        val stage = (prepared as PackTrusted.Prepared.Ready).stage
+        from.writeText("تبديل بعد القياس")
+
+        assertTrue(PackTrusted.commit(stage) is PackTrusted.Activate.Done)
+        assertEquals("المنقول لازم يكون نسخة التجهيز اللي اتقاست", "abcd", to.readText())
     }
 }
