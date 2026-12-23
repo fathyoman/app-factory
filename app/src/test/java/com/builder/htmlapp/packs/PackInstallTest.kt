@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -358,31 +359,64 @@ class PackInstallTest {
         /* التفعيل بقى على نسخة تجهيز: المصدر بيفضل مكانه، والمنقول هو اللي بيتقاس ويتحط. */
         assertTrue("المصدر اتمسح رغم إن التفعيل بالنقل من نسخة تجهيز", from.exists())
         assertFalse("نسخة قديمة اتسابت", File(dir, "live.bin.old").exists())
-        assertFalse("ملف تجهيز اتساب", File(dir, "live.bin.staging").exists())
+        assertFalse("ملف تجهيز اتساب", File(PackTrusted.stagingDir(to), "live.bin").exists())
+    }
+
+    /** غلاف بيعدّ كل عملية بتلمس مسار معيّن، عشان «ما اتفتحش» تبقى دليل مش استنتاج. */
+    private class WatchIo(private val watched: File) : PackTrusted.Io {
+        val touches = ArrayList<String>()
+        private fun note(op: String, f: File) {
+            if (f.absolutePath == watched.absolutePath) touches.add(op)
+        }
+        override fun isFile(f: File): Boolean { note("isFile", f); return PackTrusted.RealIo.isFile(f) }
+        override fun measure(f: File): PackTrusted.Measure? { note("measure", f); return PackTrusted.RealIo.measure(f) }
+        override fun copy(from: File, to: File) {
+            note("copy", from); note("copy", to); PackTrusted.RealIo.copy(from, to)
+        }
+        override fun rename(from: File, to: File): Boolean {
+            note("rename", from); note("rename", to); return PackTrusted.RealIo.rename(from, to)
+        }
+        override fun delete(f: File): Boolean { note("delete", f); return PackTrusted.RealIo.delete(f) }
+        override fun mkdirs(d: File): Boolean = PackTrusted.RealIo.mkdirs(d)
+    }
+
+    private fun stamp(f: File): String {
+        val a = java.nio.file.Files.readAttributes(
+            f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java)
+        return "key=" + a.fileKey() + ";mtime=" + a.lastModifiedTime().toMillis() + ";size=" + a.size()
     }
 
     @Test fun trustedCommitFailsWhenTheStagedArtifactChangesAfterMeasuring() {
-        /* الاختبار الحدي: بدّل الأثر بعد آخر قياس وقبل النقل.
-           المطلوب إن **التفعيل نفسه** يفشل، والنسخة الشغالة تفضل زي ما هي. */
+        /* الاختبار الحدي: بدّل ملف التجهيز بعد القياس وقبل النقل.
+           المطلوب: رفض، **وإثبات إن مسار التشغيل ما اتفتحش ولا اتغيّر** — بالعدّاد مش بالبايت بس. */
         val dir = tmp()
         val from = File(dir, "new.bin")
         from.writeText("abcd")
         val to = File(dir, "live.bin")
         to.writeText("النسخة الشغالة")
 
+        val beforeBytes = to.readBytes()
+        val beforeStamp = stamp(to)
+        val io = WatchIo(to)
+
         val measured = PackTrusted.measure(from)!!
-        val prepared = PackTrusted.stage(measured, from, to)
+        val prepared = PackTrusted.stage(measured, from, to, io)
         assertTrue(prepared is PackTrusted.Prepared.Ready)
         val stage = (prepared as PackTrusted.Prepared.Ready).stage
+        /* ملف التجهيز بره مسار التشغيل. */
+        assertFalse("التجهيز حصل جنب الهدف", stage.staging.parentFile == to.parentFile)
 
-        /* بعد آخر قياس (اللي حصل على ملف التجهيز) وقبل النقل بالظبط. */
+        /* بعد القياس وقبل النقل بالظبط. */
         stage.staging.writeText("wxyz")
 
-        val r = PackTrusted.commit(stage)
+        val r = PackTrusted.commit(stage, io)
         assertTrue("التفعيل عدّى والملف اتبدّل بعد القياس", r is PackTrusted.Activate.Refused)
         assertTrue((r as PackTrusted.Activate.Refused).why.contains("اتغيّر"))
-        assertEquals("النسخة الشغالة اتغيّرت", "النسخة الشغالة", to.readText())
-        assertFalse("ملف متبدّل اتحط في مكان التشغيل", to.readText() == "wxyz")
+
+        /* الدليل: صفر عملية على مسار التشغيل في الرفض. */
+        assertEquals("مسار التشغيل اتلمس في الرفض: " + io.touches, 0, io.touches.size)
+        assertArrayEquals("بايتات مسار التشغيل اتغيّرت", beforeBytes, to.readBytes())
+        assertEquals("inode/mtime/حجم مسار التشغيل اتغيّروا", beforeStamp, stamp(to))
     }
 
     @Test fun trustedStageCopiesAndMeasuresWithoutReopeningTheSource() {
