@@ -423,6 +423,7 @@ const EGY_KEYS = [
   { kind: 'bridges', id: /NovaBand/, keys: ['شريط', 'ستاتس', 'حالة'] },
   { kind: 'bridges', id: /NovaSelfLog/, keys: ['تشخيص', 'لوج', 'سجل'] },
   { kind: 'bridges', id: /NovaContract/, keys: ['عقد', 'اتفاق'] },
+  { kind: 'bridges', id: /NovaDesktop/, keys: ['كمبيوتر', 'الكمبيوتر', 'ديسكتوب', 'امر', 'نفّذ'] },
   { kind: 'models', id: /rec\.onnx|vocab\.json/, keys: ['قراية', 'صور', 'اقرا', 'ocr'] },
   { kind: 'models', id: /arz-esp/, keys: ['صوت', 'مصري', 'كلام'] },
   { kind: 'buttons', label: /بدون نت|offline/i, keys: ['بدون نت', 'اوفلاين', 'انترنت', 'نت'] },
