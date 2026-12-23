@@ -1532,6 +1532,7 @@ function openSettings(){
   setGuard('الإرسال المعلّق',obRender);
   setGuard('التفريغ الصوتي',nvAsrCloudRender);
   setGuard('سجل الرجوع',rgRender);
+  setGuard('الكمبيوتر',pcRender);
   // الأصوات بتتبني من الحالة المحفوظة قبل ما الشاشة تظهر، فبتكون بحجمها النهائي أول ما يشوفها.
   setGuard('الأصوات',vsUpdate);
   setGuard('سجل الأصوات',function(){vlRender(true);});
@@ -1603,7 +1604,7 @@ function closeSettings(){
   document.getElementById('settings').classList.remove('open');
   if(window.__swT){clearInterval(window.__swT);window.__swT=0;}
 }
-function toggleSettings(){if(setOpen){closeSettings();}else{openSettings();try{pcRender();}catch(e){}}}
+function toggleSettings(){if(setOpen){closeSettings();}else{openSettings();}}
 /* عقد نتيجة الأدوات: الفلاج الحقيقي في التطبيق مش في الصفحة. الصفحة بتقفل بس، والتطبيق بيفتح. */
 /* أي كلام عن إعداد لازم يبان في الإعدادات. الشات ورا الشاشة، فحد ما بيشوفه وهو فيها. */
 /* الصف اللي فيه الزرار ساعات جواه div مخفي، فالكلام لازم يطلع على أقرب أب ظاهر. */
