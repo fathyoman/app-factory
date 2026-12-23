@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-24-02",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6e14d1f05df8b132fc437ec0c8bd423effb46a3fc6d2a1ff5d84bb663985a773"
+  },
+  "reason": "Version notes for the shipped 1325 page: the shipped version must not be blank in the notes list (nova-notes.test.mjs fails the build for it). Entries describe what actually shipped: the gate fix, auto-apply on a passing check, the three-button reject screen, the orphan decision reply, and opening apps by name.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "the shipped v64 page is 1325 and the notes test requires entries for it"
+  ],
+  "approved_at": "2026-12-24T00:10:00+02:00",
+  "expires_at": "2027-01-24T00:10:00+02:00",
+  "guard": false
+}
