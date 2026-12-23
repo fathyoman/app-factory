@@ -3614,6 +3614,41 @@ async function nvFullCheck(html,currentHtml){
   return rep;
 }
 
+/* ===== قرار الرفض: احذف / سيبها / ثبّت على كل حال =====
+   الزرار التالت (طلب فتحي ٢٣ ديسمبر، رسالة 235339348) بيتخطى الفحص عن قصد.
+   عشان كده: مش الافتراضي، ومش بيتنفذ لوحده — لازم دوسة صريحة عليه في نفس الشاشة،
+   وكل مرة. أي إغلاق أو أي مسار تاني معناه «مش هتثبت». */
+/* بعد الفحص: نجاح = تطبيق أوتوماتيك من غير أي دوسة (طلب فتحي ٢٣ ديسمبر، رسالة 235290954)،
+   وفشل = قرار المستخدم بس. الدالة دي هي الحد الفاصل، ومتقاسة بتست. */
+function nvOtaAfterGate(gateOk){ return gateOk ? 'auto' : 'manual'; }
+function nvRejectAction(choice){
+  var c=String(choice||'');
+  if(c==='force'){return {install:true,deleted:false,forced:true};}
+  if(c==='delete'){return {install:false,deleted:true,forced:false};}
+  return {install:false,deleted:false,forced:false};
+}
+/* نفس القرار، وبعده الفعل: الحذف بيتم هنا، والتثبيت بيرجع علم للنداء اللي فوقه
+   عشان يكمل على مسار التخزين العادي بدل ما يرجع. */
+function nvRejectResolve(choice,ctx){
+  var act=nvRejectAction(choice);
+  if(act.deleted){ try{if(ctx&&typeof ctx.del==='function'){ctx.del();}}catch(e){} }
+  return act;
+}
+function nvRejectChoice(title,body){
+  return new Promise(function(res){
+    var d=document.createElement('div');d.id='cfm3';
+    d.innerHTML='<div class="box"><h3></h3><p></p><div class="bt">'+
+      '<button class="no"></button><button class="keep"></button><button class="ok"></button></div></div>';
+    d.querySelector('h3').textContent=title;d.querySelector('p').textContent=body;
+    d.querySelector('.no').textContent='احذف';
+    d.querySelector('.keep').textContent='سيبها';
+    d.querySelector('.ok').textContent='ثبّت على كل حال';
+    d.querySelector('.no').onclick=function(){d.remove();res('delete');};
+    d.querySelector('.keep').onclick=function(){d.remove();res('keep');};
+    d.querySelector('.ok').onclick=function(){d.remove();res('force');};
+    document.body.appendChild(d);
+  });
+}
 async function nvOtaDownload(info){
  try{
   if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
@@ -3674,17 +3709,22 @@ async function nvOtaDownload(info){
     var _why='الحزمة دي هتبوظ التطبيق: '+_gate.why.slice(0,3).join(' · ');
     nvOtaMsg(_why+' — مش هتطبق. هفضل على النسخة الشغالة.');
     try{nvLog('ota','gate rejected v'+String(info.ver||'?')+' | '+_gate.why.join(' | '));}catch(e){}
+    var _lforce=false;
     try{
-      var _del=await confirmCard('الحزمة مرفوضة',_why,'احذف','سيبها');
-      if(_del){
-        try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}
+      var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why);
+      var _lact=nvRejectResolve(_ldec,{del:function(){try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}}});
+      if(_lact.deleted){
         nvOtaMsg('الحزمة المرفوضة اتشالت. النسخة الشغالة زي ما هي.');
         try{nvLog('ota','rejected bundle deleted by user');}catch(e){}
+      }else if(_lact.install){
+        _lforce=true;
+        nvOtaMsg('ماشي — بثبّتها على كل حال لأنك دُست «ثبّت على كل حال». الفحص رفضها.');
+        try{nvLog('ota','rejected bundle FORCED by user');}catch(e){}
       }else{
         try{nvLog('ota','rejected bundle kept on device (not applied)');}catch(e){}
       }
     }catch(e){}
-    return;
+    if(!_lforce){ return; }
   }
   /* بوابة النسخة الكاملة: سطح التطبيق (شاشات/أزرار/ids/ملفات) + تشغيل فعلي في إطار معزول.
      نفس قاعدة v49: الفشل بيرجع قبل أي تخزين، والفحص اللي بيوقع رفض مش تعدية. */
@@ -3699,17 +3739,22 @@ async function nvOtaDownload(info){
     var _fwhy='النسخة دي فيها حاجة مكسورة: '+_full.bad.slice(0,3).join(' · ');
     nvOtaMsg(_fwhy+' — مش هتطبق. هتفضل على النسخة الشغالة.');
     try{nvLog('ota','full gate rejected v'+String(info.ver||'?')+' | '+_full.bad.join(' | '));}catch(e){}
+    var _fforce=false;
     try{
-      var _fdel=await confirmCard('النسخة مرفوضة',_fwhy,'احذف','سيبها');
-      if(_fdel){
-        try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}
+      var _fdec=await nvRejectChoice('النسخة مرفوضة',_fwhy);
+      var _fact=nvRejectResolve(_fdec,{del:function(){try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}}});
+      if(_fact.deleted){
         nvOtaMsg('النسخة المرفوضة اتشالت. الشغالة زي ما هي.');
         try{nvLog('ota','rejected full copy deleted by user');}catch(e){}
+      }else if(_fact.install){
+        _fforce=true;
+        nvOtaMsg('ماشي — بثبّتها على كل حال لأنك دُست «ثبّت على كل حال». الفحص رفضها.');
+        try{nvLog('ota','rejected full copy FORCED by user');}catch(e){}
       }else{
         try{nvLog('ota','rejected full copy kept on device (not applied)');}catch(e){}
       }
     }catch(e){}
-    return;
+    if(!_fforce){ return; }
   }
   /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
   try{
@@ -3733,29 +3778,24 @@ async function nvOtaDownload(info){
    localStorage.setItem('nvOtaSeq',String(info.seq||1));
    localStorage.setItem('nvOtaSha',String(want));
    localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
-   /* طلب فتحي (٢٣ ديسمبر): الفحص تلقائي، والقرار بإيده. مفيش تطبيق من غير دوسة منه. */
+   /* طلب فتحي (٢٣ ديسمبر، رسالة 235290954): الفحص عدّى → التطبيق لوحده، من غير دوسة.
+      القرار اليدوي بقى لحالة الرفض بس (شاشة التلات أزرار). */
    var _ver=fmtVer(window.__nvVC,info.seq||1);
    var _kb=Math.max(1,Math.round((info.size||0)/1024));
    var _sum='حزمة '+_ver+' — '+_kb+' كيلو.';
    if(meta&&meta.note){_sum+='\nالوصف: '+String(meta.note).slice(0,180);}
    _sum+='\nالفحص: سليمة — مفيش خطأ صياغة، والحاجات الأساسية موجودة، ومفيش دالة اتشالت.';
    _sum+='\nالنسخة الكاملة: '+String((_full.counts||{}).screens||0)+' شاشة و'+String((_full.counts||{}).buttons||0)+' زرار اتفحصوا، والنسخة قلعت في إطار معزول وكل شاشة فتحت.';
-   nvOtaMsg(_sum);
-   try{nvLog('ota','gate passed v'+String(info.ver||'?')+' size '+String(info.size||0)+' sha '+String(want).slice(0,12)+' — waiting for the user');}catch(e){}
-   var _go=false;
-   try{_go=await confirmCard('تحديث جاهز',_sum,'طبّق','احذف');}catch(e){_go=false;}
-   if(!_go){
-     /* «احذف»: الحزمة تتشال من التخزين فعلًا، والتطبيق يفضل على الشغالة. */
-     try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');localStorage.removeItem('nvOtaVer');localStorage.removeItem('nvOtaSeq');}catch(e){}
-     try{ if(window.nvIdbDelKey){nvIdbDelKey('html',function(){});} else if(typeof nvIdbDelKey==='function'){nvIdbDelKey('html',function(){});} }catch(e){}
-     nvOtaMsg('الحزمة اتشالت. هتفضل على النسخة الشغالة.');
-     try{nvLog('ota','user deleted bundle v'+String(info.ver||'?')+' — stayed on the running one');}catch(e){}
-     return;
+   try{nvLog('ota','gate passed v'+String(info.ver||'?')+' size '+String(info.size||0)+' sha '+String(want).slice(0,12)+' — '+nvOtaAfterGate(true));}catch(e){}
+   if(nvOtaAfterGate(true)==='auto'){
+     nvOtaMsg(_sum+'\nبطبّقها دلوقتي.');
+     try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));try{nvLog('ota','auto-applied bundle v'+String(info.ver||'?'));}catch(e){}}
+     catch(e){nvOtaMsg('الحزمة سليمة، بس التطبيق مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
+   }else{
+     nvOtaMsg(_sum);
    }
-   try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));try{nvLog('ota','user applied bundle v'+String(info.ver||'?'));}catch(e){}}
-   catch(e){nvOtaMsg('الحزمة سليمة، بس التطبيق مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
   });
- }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
+  }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
 }
 async function nvUpCheck(){await nvUpCheck0();await nvOtaShow();}
 /* ===== custom SKILL.md skills ===== */

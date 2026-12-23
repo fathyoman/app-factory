@@ -182,7 +182,7 @@ test('البوابة مربوطة قبل أي تخزين، وفشلها بيرج
   assert.match(between, /if\(!_full\.ok\)\{/, 'مفيش فرع رفض');
   assert.match(between, /return;/, 'الرفض لازم يرجع قبل التخزين');
   assert.match(page.slice(gateAt - 400, gateAt), /try\{/, 'النداء لازم يكون جوه try');
-  assert.match(page, /confirmCard\('النسخة مرفوضة'/, 'مفيش شاشة رفض بالعربي');
+  assert.match(page, /nvRejectChoice\('النسخة مرفوضة'/, 'مفيش شاشة رفض بالعربي');
 });
 
 test('فحص التشغيل بيتحط قبل سكربتات النسخة وبيرجّع نتيجة', () => {
@@ -336,4 +336,78 @@ test('عنصر ثابت اتشال فعلًا من الحزمة → بيترفض
   assert.equal(r.ok, false, 'شاشة وزرار اتشالوا والبواية عدّتهم');
   assert.ok(r.gone.screens.includes('zzSettingsBox'), 'الشاشة الثابتة ما اتحسبتش: ' + badText(r));
   assert.ok(r.gone.buttons.includes('#zzOnlyBtn'), 'الزرار الثابت ما اتحسبش: ' + badText(r));
+});
+
+/* ---------- ٦) الزرار التالت في شاشة الرفض: «ثبّت على كل حال» ---------- */
+
+test('«ثبّت على كل حال» بيثبّت فعلًا رغم رفض الفحص', () => {
+  let deleted = 0;
+  const r = G.nvRejectResolve('force', { del: () => { deleted += 1; } });
+  assert.equal(r.install, true, 'التثبيت بالقوة مش بيثبّت');
+  assert.equal(r.deleted, false);
+  assert.equal(deleted, 0, 'التثبيت بالقوة مسح الحزمة');
+});
+
+test('«سيبها» مش بتثبّت ومش بتحذف', () => {
+  let deleted = 0;
+  const r = G.nvRejectResolve('keep', { del: () => { deleted += 1; } });
+  assert.equal(r.install, false, '«سيبها» ثبّتت');
+  assert.equal(r.deleted, false);
+  assert.equal(deleted, 0);
+});
+
+test('«احذف» بتحذف ومش بتثبّت', () => {
+  let deleted = 0;
+  const r = G.nvRejectResolve('delete', { del: () => { deleted += 1; } });
+  assert.equal(r.install, false);
+  assert.equal(r.deleted, true);
+  assert.equal(deleted, 1);
+});
+
+test('شاشة الرفض فيها تلات أزرار، والتالت مش الافتراضي', () => {
+  assert.match(page, /ثبّت على كل حال/, 'مفيش زرار تالت');
+  const body = page.slice(page.indexOf('function nvRejectChoice'), page.indexOf('async function nvOtaDownload'));
+  assert.match(body, /res\('keep'\)/, 'مفيش مسار «سيبها»');
+  assert.match(body, /res\('force'\)/, 'مفيش مسار «ثبّت على كل حال»');
+  assert.ok(!/Promise\.resolve\('force'\)/.test(body), '«ثبّت على كل حال» اتحوّل لافتراضي');
+  assert.ok(!/confirmCard\('النسخة مرفوضة'/.test(page), 'لسه شاشة الرفض بزرين (الكاملة)');
+  assert.ok(!/confirmCard\('الحزمة مرفوضة'/.test(page), 'لسه شاشة الرفض بزرين (الخفيفة)');
+});
+
+test('«ثبّت على كل حال» بيكمّل على مسار التخزين بدل ما يرجع', () => {
+  const i = page.indexOf('_fact.install');
+  assert.ok(i > 0, 'مفيش مسار تثبيت لقرار الرفض الكامل');
+  assert.match(page.slice(i, i + 600), /_fforce=true/, 'التثبيت مش بيتسجّل');
+  const guard = page.indexOf('if(!_fforce){ return; }');
+  assert.ok(guard > i, 'الرجوع مش مشروط بقرار المستخدم');
+  const store = page.indexOf('nvIdbPut(html,async function(ok){');
+  assert.ok(store > guard, 'التخزين لازم يجي بعد قرار التثبيت، مش قبل الفحص');
+  const li = page.indexOf('_lact.install');
+  assert.ok(li > 0, 'مفيش مسار تثبيت لقرار الرفض الخفيف');
+  assert.ok(page.indexOf('if(!_lforce){ return; }') > li, 'الخفيف ما بيمشيش على التخزين');
+});
+
+/* ---------- ٧) نجاح الفحص = تطبيق أوتوماتيك ---------- */
+
+test('الفحص نجح → تطبيق أوتوماتيك؛ فشل → قرار المستخدم بس', () => {
+  assert.equal(G.nvOtaAfterGate(true), 'auto', 'نجاح الفحص مش تطبيق أوتوماتيك');
+  assert.equal(G.nvOtaAfterGate(false), 'manual', 'الفشل بقى تطبيق أوتوماتيك');
+});
+
+test('مسار النجاح بيطبّق من غير أي دوسة، والمسار القديم بزراير اتشال', () => {
+  assert.ok(!/confirmCard\('تحديث جاهز'/.test(page), 'لسه فيه شاشة «تحديث جاهز» بدوسة');
+  const i = page.indexOf("if(nvOtaAfterGate(true)==='auto')");
+  assert.ok(i > 0, 'مفيش فرع التطبيق الأوتوماتيك');
+  const after = page.slice(i, i + 700);
+  assert.match(after, /nvOtaApply\(\)/, 'الأوتوماتيك مش بينادي التطبيق');
+  assert.ok(!/await confirmCard/.test(after), 'الأوتوماتيك مستني دوسة');
+  assert.ok(!/_go/.test(after), 'لسه فيه قرار يدوي في مسار النجاح');
+});
+
+test('الفشل مش بيكتب ولا بيطبّق لوحده', () => {
+  const i = page.indexOf("if(!_fforce){ return; }");
+  const j = page.indexOf("if(!_lforce){ return; }");
+  assert.ok(i > 0 && j > 0, 'الرجوع عند الفشل مش موجود');
+  const store = page.indexOf('nvIdbPut(html,async function(ok){');
+  assert.ok(store > i && store > j, 'الفشل بيوصل للتخزين');
 });

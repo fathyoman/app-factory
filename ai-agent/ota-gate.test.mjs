@@ -49,7 +49,9 @@ const putAt = page.indexOf('nvIdbPut(html,async function(ok){');
 check(gateAt > 0 && putAt > gateAt, 'الفحص بيتنفذ قبل تخزين الحزمة');
 check(/if\(!_gate\.ok\)\{[\s\S]{0,1600}?return;/.test(page.slice(gateAt, gateAt + 2000)), 'ولو فشل بيرجع قبل أي تخزين أو تطبيق');
 check(/الحزمة دي هتبوظ التطبيق: /.test(page), 'وفتحي بيشوف رسالة عربية بالسبب');
-check(/confirmCard\('الحزمة مرفوضة'/.test(page), 'ومعاها «احذف» بس (مفيش «طبّق» لحزمة مرفوضة)');
+check(/nvRejectChoice\('الحزمة مرفوضة'/.test(page), 'ومعاها شاشة رفض بتلات أزرار');
+check(/ثبّت على كل حال/.test(page), 'والزرار التالت «ثبّت على كل حال» موجود');
+check(!/confirmCard\('تحديث جاهز'/.test(page), 'لسه فيه دوسة مطلوبة بعد فحص ناجح');
 
 /* ٧) النتيجة تتكتب في سجل التشخيص */
 check(/nvLog\('ota','gate v'/.test(page), 'النتيجة والسبب بيتسجلوا في التشخيص');

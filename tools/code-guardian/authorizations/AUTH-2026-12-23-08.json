@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-23-08",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "e22236fe014afcbf00cebb7faaeadfcaabc8102de72ec68c729a3639c78b912c"
+  },
+  "reason": "OTA after the gate: a passing check applies the bundle by itself with no tap (Fathy 235290954). A failing check never applies on its own and opens a three-button screen - delete / keep / install anyway (Fathy 235339348). The third button needs an explicit tap, is never the default, and the code comment says it bypasses the check.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 235290954: منا عايزها تطبقها لوحدها",
+    "telegram 235339348: بدل ما يبقى فيه زرارين يبقى تلاتة، الزرار التالت ثبّت على كل حال"
+  ],
+  "approved_at": "2026-12-23T23:16:00+02:00",
+  "expires_at": "2027-01-23T23:16:00+02:00",
+  "guard": false
+}

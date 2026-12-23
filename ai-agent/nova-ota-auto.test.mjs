@@ -64,7 +64,7 @@ const dlSrc = fnSource('nvOtaDownload');
 const OTA_HTML = '<!doctype html><html><body>' + 'x'.repeat(60000) +
   '</body></html>\n<!--NOVA-OTA {"base":1313,"minNative":0,"ver":19}-->';
 
-function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false, userSays = true } = {}) {
+function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false, userSays = true, gateOk = true, rejectChoice = 'keep' } = {}) {
   const seen = { msgs: [], applied: 0, stored: {} };
   const store = {
     nvOtaArt: null, nvOtaBase: null, nvOtaVer: null, nvOtaSeq: null, nvOtaSha: null,
@@ -93,7 +93,19 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     netWhy: (e) => 'شبكة: ' + ((e && e.message) || e),
     nvOtaApply: () => { seen.applied++; },
     /* القرار بقى بإيد فتحي: confirmCard بترجّع اختياره. */
-    confirmCard: async () => userSays,
+    /* بعد قرار فتحي 235290954: الفحص الناجح مابيسألش حد. العدّاد هنا يثبت إن مفيش سؤال. */
+    confirmCard: async () => { seen.asked = (seen.asked || 0) + 1; return userSays; },
+    nvRejectChoice: async () => { seen.askedReject = (seen.askedReject || 0) + 1; return rejectChoice; },
+    /* نفس الدالتين الحقيقيتين في الصفحة (nova-fullgate.test.mjs بيقيسهم من الكود نفسه).
+       هنا بيدخلوا كتبعيات للشريحة اللي بيتستدعى فيها مسار التنزيل. */
+    nvOtaAfterGate: (ok) => (ok ? 'auto' : 'manual'),
+    nvRejectResolve: (choice, c) => {
+      const a = choice === 'force' ? { install: true, deleted: false, forced: true }
+        : choice === 'delete' ? { install: false, deleted: true, forced: false }
+        : { install: false, deleted: false, forced: false };
+      if (a.deleted && c && typeof c.del === 'function') { c.del(); }
+      return a;
+    },
     nvShaHex: async () => (shaOk ? 'goodhash' : 'badhash'),
     nvShaMatch: (want, got) => String(want) === String(got),
     nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode(OTA_HTML) }),
@@ -105,7 +117,9 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     nvBundleCheck: () => ({ ok: true, why: [] }),
     /* بوابة النسخة الكاملة ليها تستها لوحدها (nova-fullgate.test.mjs) — بتتعزل هنا بنفس سبب
        nvBundleCheck: التست ده عن مسار التنزيل والتطبيق، والحزمة الوهمية مش صفحة حقيقية. */
-    nvFullCheck: async () => ({ ok: true, bad: [], warn: [], counts: { screens: 16, buttons: 170 } }),
+    nvFullCheck: async () => (gateOk
+      ? { ok: true, bad: [], warn: [], counts: { screens: 16, buttons: 170 } }
+      : { ok: false, bad: ['شاشة اتشالت من النسخة'], warn: [], counts: {} }),
     fetch: async () => {
       if (abort) {
         const e = new Error('aborted'); e.name = 'AbortError'; throw e;
@@ -137,13 +151,34 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
   check(/الفحص: سليمة/.test(h.seen.msgs.join(' ')), 'الرسالة بتقول نتيجة الفحص: ' + last.slice(0, 60));
 }
 
-/* ---- 2b) same bundle, user says «احذف»: nothing applied, stored bundle cleared ------------- */
+/* ---- 2b) gate passed: applied on its own, nobody is asked (Fathy 235290954) ---------------- */
 {
   const h = harness({ userSays: false });
   await h.ctx.__run(h.info);
   await new Promise(r => setTimeout(r, 10));
-  check(h.seen.applied === 0, 'المستخدم دوس «احذف» ← مفيش تطبيق');
-  check(!h.store.nvOtaSha, 'والحزمة اتشالت من التخزين');
+  check(h.seen.applied === 1, 'الفحص عدّى ← التطبيق بيحصل لوحده من غير دوسة');
+  check(!h.seen.asked, 'لسه بيسأل المستخدم قبل التطبيق بعد فحص ناجح');
+  check(h.store.nvOtaSha === 'goodhash', 'الحزمة اتخزنت قبل التطبيق الأوتوماتيك');
+}
+
+/* ---- 2c) gate failed + «سيبها»: nothing applied, nothing written --------------------------- */
+{
+  const h = harness({ gateOk: false, rejectChoice: 'keep' });
+  await h.ctx.__run(h.info);
+  await new Promise(r => setTimeout(r, 10));
+  check(h.seen.applied === 0, 'الفحص رفض ← مفيش تطبيق');
+  check(!h.store.nvOtaSha, 'الفحص رفض + «سيبها» ← مفيش كتابة');
+  check(h.seen.askedReject === 1, 'شاشة الرفض ما ظهرتش');
+}
+
+/* ---- 2d) gate failed + «ثبّت على كل حال»: it does install, by an explicit tap only --------- */
+{
+  const h = harness({ gateOk: false, rejectChoice: 'force' });
+  await h.ctx.__run(h.info);
+  await new Promise(r => setTimeout(r, 10));
+  check(h.seen.applied === 1, '«ثبّت على كل حال» ما ثبّتش');
+  check(h.store.nvOtaSha === 'goodhash', '«ثبّت على كل حال» ما خزّنتش الحزمة');
+  check(h.seen.askedReject === 1, 'التثبيت بالقوة حصل من غير دوسة صريحة');
 }
 
 /* ---- 3) mismatch: explicit message, nothing stored, nothing applied ----------------------- */
