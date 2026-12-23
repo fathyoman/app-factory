@@ -128,5 +128,39 @@ globalThis.window = globalThis;
 /* the honest one-liner the parent asked for: it is in the description, not only in the report */
 if (PAGE.indexOf('only works when the app has All-files access') < 0) { bad('the read_file description does not state the permission condition'); } else { ok('the read_file description states the permission condition'); }
 
+/* ---------- «افتح <تطبيق>»: قرار حتمي قبل الموديل (فتحي، ٢٤ ديسمبر) ---------- */
+
+/* الدالة الحقيقية من الصفحة. */
+const nameStart = PAGE.indexOf('function nvAppName(txt){');
+if (nameStart < 0) { bad('nvAppName مش موجودة في الصفحة'); }
+let nameEnd = -1, nd = 0;
+for (let p = PAGE.indexOf('{', nameStart); p < PAGE.length; p++) {
+  if (PAGE[p] === '{') nd++;
+  else if (PAGE[p] === '}') { nd--; if (nd === 0) { nameEnd = p + 1; break; } }
+}
+const appName = new Function('txt', PAGE.slice(nameStart, nameEnd) + '\nreturn nvAppName(txt);');
+
+if (appName('افتح يوتيوب') !== 'يوتيوب') { bad('«افتح يوتيوب» → ' + JSON.stringify(appName('افتح يوتيوب'))); }
+if (appName('يا نوفا افتح Runway') !== 'Runway') { bad('«يا نوفا افتح Runway» → ' + JSON.stringify(appName('يا نوفا افتح Runway'))); }
+if (appName('شغّل واتساب') !== 'واتساب') { bad('«شغّل واتساب» → ' + JSON.stringify(appName('شغّل واتساب'))); }
+if (appName('افتح الرابط') !== '') { bad('«افتح الرابط» اتحسب تطبيق'); }
+if (appName('افتح الإعدادات') !== '') { bad('«افتح الإعدادات» اتحسب تطبيق'); }
+if (appName('فيه تحديث على السيرفر') !== '') { bad('جملة مش طلب فتح اتحسبت تطبيق'); }
+
+/* الترتيب: البلوك قبل الموديل، وبيرجع قبل ما الموديل يتنده. */
+{
+  const blk = PAGE.indexOf("var _apn=nvAppName(_t);");
+  const model = PAGE.indexOf('res=await chatGemini(');
+  if (blk < 0) { bad('بلوك «افتح تطبيق» مش في الصفحة'); }
+  else {
+    if (!(blk < model)) { bad('بلوك «افتح تطبيق» بعد الموديل'); }
+    const body = PAGE.slice(blk, blk + 2600);
+    if (!/Android\.findApp\(_apn\)/.test(body)) { bad('البلوك مش بيسأل الجسر عن الاسم'); }
+    if (!/Android\.openApp\(_afr\.pkg\)/.test(body)) { bad('البلوك مش بيفتح التطبيق'); }
+    if (!/suggestions/.test(body)) { bad('البلوك مش بيعرض الأقرب'); }
+    if (!/return;/.test(body)) { bad('البلوك مش بيرجع قبل الموديل'); }
+  }
+}
+
 console.log(failed ? ('FAILURES: ' + failed) : 'ALL PASS');
 process.exit(failed ? 1 : 0);

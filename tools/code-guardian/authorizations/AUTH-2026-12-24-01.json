@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-24-01",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "459617bb08a9f5c0d16987e566f38b0a0625c3729835a53728675d6fda420553"
+  },
+  "reason": "A deterministic 'افتح <app>' intent before the model: resolves the name through the existing Android.findApp bridge and opens it at once when the match is clear (reversible, Fathy's decision), and when nothing is close it says so with the nearest installed names instead of guessing. No bridge or manifest change.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 235795399: نوفا مش شايفة التطبيقات ومش بتفتحهم",
+    "parent: يفتح فورًا من غير استئذان؛ ولو الاسم مش متأكد متفتحش وقول الأقرب"
+  ],
+  "approved_at": "2026-12-24T00:00:00+02:00",
+  "expires_at": "2027-01-24T00:00:00+02:00",
+  "guard": false
+}

@@ -9735,6 +9735,19 @@ function nvProjNorm(x){
 function nvProjWords(x){
   return nvProjNorm(x).split(' ').filter(function(w){return w.length>1&&NV_RESUME_STOP.indexOf(w)<0;});
 }
+/* «افتح <تطبيق>»: اسم التطبيق من الجملة، أو '' لو مش طلب فتح تطبيق.
+   الفتح reversible ومنخفض الخطورة (فتحي ٢٤ ديسمبر)، فالمسار ده بيفتح على طول —
+   بس على مطابقة واضحة من الجسر بس؛ لو مفيش تطبيق قريب بنقول الأقرب مش بنخمّن.
+   الشاشات والأشياء اللي جوه التطبيق نفسه مستثناة، عشان «افتح الرابط» تفضل للموديل. */
+function nvAppName(txt){
+  var t=String(txt||'').trim();
+  var m=t.match(/^(?:يا\s*نوفا[،,]?\s*)?(?:افتح|افتحي|شغّل|شغل|شغلي|open)\s+(.{2,60})$/i);
+  if(!m){return '';}
+  var n=m[1].replace(/[.!؟?،,]+$/,'').trim();
+  if(!n){return '';}
+  if(/^(الرابط|رابط|الكتب|الكتاب|الإعدادات|الاعدادات|الشات|المحادثة|المهام|التذكيرات|الملاحظات|الذاكرة|المهارات|التشخيص|السجل|الصفحة|الصور|الملفات|الموقع|الخريطة|الوضع|الكاميرا|الواتساب بتاع نوفا)(\s|$)/.test(n)){return '';}
+  return n;
+}
 /* درجة المطابقة: 100 للاسم بالحرف، 80+ للاحتواء، وبعدها نسبة كلمات مشتركة. صفر = مش مطابق. */
 function nvProjScore(p,q){
   var name=nvProjNorm(p&&p.name), goal=nvProjNorm(p&&p.goal), nq=nvProjNorm(q);
@@ -10440,6 +10453,38 @@ async function send(source){
         try{nvDayRemember('model',_tk.reply||'');}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_tk.reply||'');}}catch(e){}
         return;
+      }
+    }
+    /* «افتح <تطبيق>»: قرار حتمي من الكود قبل الموديل — مش عدد أدوات ولا سؤال.
+       المطابقة من الجسر (Android.findApp) بالاسم العربي أو الإنجليزي. */
+    if(_t&&!pendingAttach&&window.Android&&Android.findApp){
+      var _apn=nvAppName(_t);
+      if(_apn){
+        var _afr=null;
+        try{_afr=JSON.parse(String(Android.findApp(_apn)||''));}catch(e){_afr=null;}
+        if(_afr&&_afr.ok&&_afr.pkg){
+          _i.value='';
+          addMsg('me',_t);
+          var _amsg='بفتح «'+String(_afr.label||_apn)+'».';
+          try{Android.openApp(_afr.pkg);}catch(e){_amsg='حاولت أفتح «'+String(_afr.label||_apn)+'» بس الطلب فشل: '+((e&&e.message)||e);}
+          addMsg('bot',_amsg);
+          try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_amsg);HIST.push({role:'model',text:_amsg,ts:Date.now()});}catch(e){}
+          try{nvLog('app','open '+_afr.pkg);}catch(e){}
+          try{if((voiceOn||liveOn)&&window.Android){speakReply(_amsg);}}catch(e){}
+          return;
+        }
+        if(_afr&&_afr.suggestions&&_afr.suggestions.length){
+          _i.value='';
+          addMsg('me',_t);
+          var _alist=_afr.suggestions.slice(0,5).join(' · ');
+          var _anf='مفيش تطبيق متسطب اسمه قريب من «'+_apn+'»'+(Number(_afr.installed)>0?(' (عندك '+_afr.installed+' تطبيق متسطب)'):'')+'.\nأقرب اللي عندك: '+_alist+'\nقول الاسم بالظبط وأنا أفتحه — مش هخمّن.';
+          addMsg('bot',_anf);
+          try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_anf);HIST.push({role:'model',text:_anf,ts:Date.now()});}catch(e){}
+          try{nvLog('app','no match for '+_apn);}catch(e){}
+          try{if((voiceOn||liveOn)&&window.Android){speakReply(_anf);}}catch(e){}
+          return;
+        }
+        /* مفيش اقتراحات خالص = غالبًا مش طلب تطبيق (زي «افتح الرابط») → نكمّل عادي. */
       }
     }
     /* قاعدة سلمى: الأولوية بنك الردود ← بحث الكتب ← الموديل.

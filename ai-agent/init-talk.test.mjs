@@ -64,7 +64,10 @@ const quietHour = new Date(); quietHour.setHours(23, 0, 0, 0);
 check(vm.runInContext('nvInitDecide(' + quietHour.getTime() + ').fire', b4) === false, 'ساعات الهدوء → سكوت');
 
 /* ٥) السقف → سكوت */
-const b5 = box({ __tasks: [{ title: 'حاجة', done: false }], aiInit: JSON.stringify({ day: new Date().toISOString().slice(0,10), count: 2 }) });
+/* نفس مفتاح اليوم اللي الكود بيحسبه (محلي)، مش UTC: بعد نص الليل المحلي الكود بيغيّر
+   اليوم وUTC لسه امبارح، فالسقف ما كانش بيتحسب والتست كان يقع ساعتين كل ليلة. */
+const b5day = vm.runInContext('nvInitDayKey(Date.now())', box({}));
+const b5 = box({ __tasks: [{ title: 'حاجة', done: false }], aiInit: JSON.stringify({ day: b5day, count: 2 }) });
 check(vm.runInContext('nvInitDecide(Date.now(),{quietOverride:true}).fire', b5) === false, 'السقف (٢) → سكوت');
 
 /* ٦) اللوج إلزامي */
