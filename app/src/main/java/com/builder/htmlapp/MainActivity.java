@@ -3103,10 +3103,19 @@ public class MainActivity extends Activity {
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
             android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
             long at = System.currentTimeMillis() + delayMs;
-            if (android.os.Build.VERSION.SDK_INT >= 23) {
-                am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
-            } else {
-                am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            /* أندرويد ١٤ بيرفض المنبه الدقيق لو الإذن مقفول. قبل كده الاستثناء كان بيتبلع
+               (catch Throwable ignored) فالمنبه عمره ما اتظبط والصفحة مش بتقول حاجة —
+               ده البند ٦ في مراجعة سلمى. دلوقتي: منبه عادي + سطر في اللوج بالنص. */
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                } else {
+                    am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                }
+            } catch (Throwable refused) {
+                am.set(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                android.util.Log.w("Nova", com.builder.htmlapp.alarm.AlarmPlan.INSTANCE.note(
+                    com.builder.htmlapp.alarm.AlarmPlan.Mode.INEXACT, "الأذان") + " (" + refused + ")");
             }
         } catch (Throwable ignored) {}
     }
