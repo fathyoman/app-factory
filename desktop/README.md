@@ -27,6 +27,9 @@ node nova-desktop.mjs stop
 node nova-desktop.mjs status
 ```
 
+أول مرة ويندوز هيسأل «هل تسمح للتطبيق بالوصول للشبكة؟» — اختار **Private networks** بس (مش Public).
+لو رفضت، الموبايل مش هيوصله؛ تشغّله تاني وتسمح.
+
 **يقوم مع تشغيل الجهاز:**
 
 ```
