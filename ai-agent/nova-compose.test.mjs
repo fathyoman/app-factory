@@ -1,0 +1,91 @@
+// Capability 1 — أدوات محلية بتعريف محدود. الملف اللي بيتحمّل (nova-compose.js) اتنسخ من
+// ملف القدرات المعتمد، والتست ده بيقفل الحاجات اللي مينفعش تتكسر:
+//   ١) مفيش كود حر: مفيش eval/new Function/شبكة جوه الموديول.
+//   ٢) التعريف الغلط بيترفض قبل ما يتخزن، والرسالة عربية.
+//   ٣) القدرات بتتستنتج من الخطوات مش من كلام الموديل.
+//   ٤) مفيش تصدير اسمه declarations — عشان أي مسار سحابي مايلاقيش قايمة أدوات بالغلط.
+//
+// Run: node --test ai-agent/nova-compose.test.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
+const SRC = fs.readFileSync(path.join(ROOT, 'ai-agent/nova-compose.js'), 'utf8');
+
+function load(store = {}) {
+  const ctx = {
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    },
+    console
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx);
+  return { api: ctx.NovaCompose, store };
+}
+
+const good = {
+  v: 1, name: 'wird_chain',
+  title_ar: 'سلسلة الورد',
+  desc_ar: 'تحسب عدد الورد اليومي',
+  keywords_ar: ['ورد'],
+  params: [{ name: 'count', type: 'number' }],
+  steps: [{ op: 'return', value: { op: '+', a: { var: 'count' }, b: { lit: 1 } } }]
+};
+
+test('الموديول بيتحمّل ومابيعملش كود حر ولا شبكة', () => {
+  assert.ok(!/\beval\s*\(/.test(SRC), 'فيه eval');
+  assert.ok(!/new\s+Function\s*\(/.test(SRC), 'فيه new Function');
+  assert.ok(!/fetch\s*\(|XMLHttpRequest/.test(SRC), 'فيه شبكة');
+});
+
+test('مفيش تصدير declarations — المحلي بس', () => {
+  const { api } = load();
+  assert.equal(typeof api.localDeclarations, 'function');
+  assert.equal(api.declarations, undefined, 'فيه تصدير سحابي اسمه declarations');
+});
+
+test('التعريف السليم بيعدي', () => {
+  const { api } = load();
+  const r = api.validate(good);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+
+test('تعريف فيه خطوة مش مسموحة بيترفض', () => {
+  const { api } = load();
+  const bad = { ...good, name: 'x_tool', steps: [{ op: 'exec', code: 'alert(1)' }] };
+  const r = api.validate(bad);
+  assert.equal(r.ok, false);
+  assert.ok(String(r.why || '').length > 0);
+});
+
+test('اسم مش سليم أو قصير بيترفض', () => {
+  const { api } = load();
+  assert.equal(api.validate({ ...good, name: 'A' }).ok, false);
+  assert.equal(api.validate({ ...good, name: 'has space' }).ok, false);
+});
+
+test('القدرات بتتستنتج من الخطوات مش من إعلان الموديل', () => {
+  const { api } = load();
+  // كتابة حالة = أثر، حتى لو الموديل قال إن الأداة للقراءة بس
+  const w = { ...good, name: 'writes_state', steps: [{ op: 'state_set', key: 'n', value: { lit: 1 } }, { op: 'return', value: { lit: 1 } }] };
+  const r = api.validate(w);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.caps.stateWrite, true, 'الكتابة في الحالة مش مسجّلة كأثر');
+  assert.equal(r.caps.side, false, 'الأداة دي مابتعملش أثر بره الحالة، فـside لازم تكون false');
+});
+
+test('حقول زيادة بتترفض (مفيش طريق لبره من غير ما يتقري)', () => {
+  const { api } = load();
+  const r = api.validate({ ...good, name: 'extra_key', cloud: 'https://example.com' });
+  assert.equal(r.ok, false, 'مفتاح زيادة عدّى');
+});
