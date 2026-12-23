@@ -41,9 +41,9 @@
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:2638
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8922
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8963
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:10384
+- **الشاشة الحية** (live) — ai-agent/index.html:10425
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
@@ -445,7 +445,7 @@
 | read_file | Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path i |  |
 | voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  |
 | research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  |
-| open_url | Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when |  |
+| open_url | Open a link he sent and read its content, then summarise it. Public GitHub repos are read through the public API with no |  |
 | create_file | Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use  |  |
 | send_whatsapp | Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t |  |
 | send_sms | Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself. |  |
