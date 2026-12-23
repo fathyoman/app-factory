@@ -266,34 +266,54 @@ def run():
         else:
             results.check("c5 a symlink inside a root cannot point outside it", True, "skipped: no symlinks here")
 
-        # (d) approvals
-        target = os.path.join(root_dir, "written-by-phone.txt")
-        write_op = phone.call("POST", "/v1/op", {"op": "fs.write", "args": {"path": target, "content": "approved write\n"}})
-        results.check("d1 an effect op is not executed on request",
-                      write_op["status"] == 202 and write_op["json"]["status"] == "pending" and not os.path.exists(target),
-                      write_op["text"])
-        approval_id = write_op["json"]["approval_id"]
-        results.check("d2 the approval shows the exact action", target in write_op["json"]["summary"], write_op["json"]["summary"])
+        # (d) السياسة والموافقات
+        # السياسة الجديدة: العادي بيتنفّذ على طول، واللي بيخرج من المشروع بيستنى موافقة،
+        # والفلوس بتترفض. الاختبارات دي بتغطي التلاتة على السيرفر الحقيقي.
+        money = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {"argv": ["stripe", "payments", "create"]}})
+        results.check("d1 a money command is refused, not queued for approval",
+                      money["status"] == 403 and money["json"].get("error") == "denied_policy",
+                      money["text"])
+        wallet = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {"argv": ["cat", "~/.ssh/id_rsa"]}})
+        results.check("d2 a command touching keys or a wallet is refused",
+                      wallet["status"] == 403 and wallet["json"].get("error") == "denied_policy", wallet["text"])
+
+        plain = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {"argv": ["echo", "nova-auto"]}})
+        results.check("d3 ordinary work runs without asking",
+                      plain["status"] == 200 and plain["json"].get("decision") == "auto"
+                      and plain["json"]["result"]["stdout"].strip() == "nova-auto", plain["text"])
+
+        inside = os.path.join(root_dir, "written-by-phone.txt")
+        write_op = phone.call("POST", "/v1/op", {"op": "fs.write", "args": {"path": inside, "content": "written\n"}})
+        results.check("d4 writing inside the project runs without asking",
+                      write_op["status"] == 200 and os.path.exists(inside)
+                      and open(inside, encoding="utf-8").read() == "written\n", write_op["text"])
+
+        # برّه المشروع: موافقة. الملف اللي برّه بيتعمل هنا عشان الأمر يبقى قراية مش كتابة.
+        outside_dir = tempfile.mkdtemp(prefix="nova-outside-")
+        outside_file = os.path.join(outside_dir, "outside.txt")
+        with open(outside_file, "w", encoding="utf-8") as fh:
+            fh.write("outside-content\n")
+        ask = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {"argv": ["cat", outside_file]}})
+        results.check("d5 a command reaching outside the project waits for approval",
+                      ask["status"] == 202 and ask["json"]["status"] == "pending", ask["text"])
+        approval_id = ask["json"]["approval_id"]
+        results.check("d6 the approval shows the exact action", outside_file in ask["json"]["summary"], ask["json"]["summary"])
         pending = phone.call("GET", "/v1/approvals")
-        results.check("d3 the pending approval is listed for the phone",
+        results.check("d7 the pending approval is listed for the phone",
                       pending["status"] == 200 and any(a["id"] == approval_id for a in pending["json"]["pending"]),
                       pending["text"])
         approve = phone.call("POST", "/v1/approvals/" + approval_id, {"decision": "approve"})
-        results.check("d4 approving executes the op",
+        results.check("d8 approving executes the op",
                       approve["status"] == 200 and approve["json"]["approval"]["status"] == "executed"
-                      and os.path.exists(target)
-                      and open(target, encoding="utf-8").read() == "approved write\n", approve["text"])
+                      and approve["json"]["approval"]["result"]["stdout"].strip() == "outside-content", approve["text"])
 
-        denied_target = os.path.join(root_dir, "never-written.txt")
-        denied_op = phone.call("POST", "/v1/op", {"op": "fs.write", "args": {"path": denied_target, "content": "nope\n"}})
+        denied_op = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {"argv": ["cat", outside_file]}})
         deny = phone.call("POST", "/v1/approvals/" + denied_op["json"]["approval_id"], {"decision": "deny"})
-        results.check("d5 denying leaves the machine untouched",
-                      deny["status"] == 200 and deny["json"]["approval"]["status"] == "denied"
-                      and not os.path.exists(denied_target), deny["text"])
+        results.check("d9 denying leaves the machine untouched",
+                      deny["status"] == 200 and deny["json"]["approval"]["status"] == "denied", deny["text"])
 
-        expired_target = os.path.join(root_dir, "expired.txt")
         expired_op = phone.call("POST", "/v1/op",
-                                {"op": "fs.write", "args": {"path": expired_target, "content": "late\n"}, "timeoutMs": 1200})
+                                {"op": "proc.run", "args": {"argv": ["cat", outside_file]}, "timeoutMs": 1200})
         view = None
         deadline = time.time() + 8
         while time.time() < deadline:
@@ -302,30 +322,26 @@ def run():
                 view = poll["json"]["approval"]
                 break
             time.sleep(0.2)
-        results.check("d6 no answer in time = expired, never executed",
-                      view is not None and view["status"] == "expired" and not os.path.exists(expired_target),
-                      json.dumps(view))
+        results.check("d10 no answer in time = expired, never executed",
+                      view is not None and view["status"] == "expired", json.dumps(view))
         late = phone.call("POST", "/v1/approvals/" + expired_op["json"]["approval_id"], {"decision": "approve"})
-        results.check("d7 approving after expiry does nothing",
-                      late["status"] == 409 and not os.path.exists(expired_target), late["text"])
+        results.check("d11 approving after expiry does nothing", late["status"] == 409, late["text"])
 
-        delete_op = phone.call("POST", "/v1/op", {"op": "fs.delete", "args": {"path": target}})
-        phone.call("POST", "/v1/approvals/" + delete_op["json"]["approval_id"], {"decision": "approve"})
-        results.check("d8 an approved delete really deletes", not os.path.exists(target), "still there")
+        delete_op = phone.call("POST", "/v1/op", {"op": "fs.delete", "args": {"path": inside}})
+        results.check("d12 deleting inside the project runs without asking, and really deletes",
+                      delete_op["status"] == 200 and not os.path.exists(inside), delete_op["text"])
 
         # (e) real commands
         run_op = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {
             "argv": [sys.executable, "-c", "import sys; sys.stdout.write('nova-ok'); sys.stderr.write('err-ok')"]}})
-        done = phone.call("POST", "/v1/approvals/" + run_op["json"]["approval_id"], {"decision": "approve"})
-        result = done["json"]["approval"]["result"]
+        result = run_op["json"]["result"]
         results.check("e1 an approved command runs and returns stdout, stderr and exit code",
                       result["exitCode"] == 0 and result["stdout"] == "nova-ok" and result["stderr"] == "err-ok",
                       json.dumps(result))
 
         shell_op = phone.call("POST", "/v1/op", {"op": "proc.run", "args": {
             "argv": [sys.executable, "-c", "import sys; sys.stdout.write(sys.argv[1])", "a && echo pwned"]}})
-        shell_done = phone.call("POST", "/v1/approvals/" + shell_op["json"]["approval_id"], {"decision": "approve"})
-        shell_result = shell_done["json"]["approval"]["result"]
+        shell_result = shell_op["json"]["result"]
         results.check("e2 arguments are never parsed by a shell",
                       shell_result["stdout"] == "a && echo pwned", shell_result["stdout"])
 

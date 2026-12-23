@@ -14,7 +14,7 @@ from .crypto import (client_proof, derive_pair_key, generate_pairing_code, new_c
                      open_sealed, safe_compare, seal, sha256_hex, sign_request)
 from .net import is_lan_address
 from .ops import run_effect_op, run_read_op
-from .policy import PolicyError, classify, display_command, resolve_in_roots, summarize
+from .policy import PolicyError, classify, decide, display_command, resolve_in_roots, summarize, AUTO, ASK, DENY
 from .config import save_config
 
 MAX_BODY = 2 * 1024 * 1024
@@ -399,6 +399,27 @@ class Handler(BaseHTTPRequestHandler):
             state.audit.write("op.rejected", op=op, client=client["id"], ip=ip, ok=False,
                               error="%s: %s" % (err.code, err.message))
             return self._json(403, {"error": err.code, "message": err.message})
+
+        # السياسة: فلوس = رفض، عادي = تنفيذ على طول، اللي بيخرج من الجهاز/المشروع = موافقة.
+        decision, reason = decide(op, args, state.cfg["roots"])
+        if decision == DENY:
+            state.audit.write("op.denied", op=op, client=client["id"], clientName=client["name"], ip=ip,
+                              ok=False, error="denied_policy: " + reason, args=self._safe_args(args))
+            return self._json(403, {"error": "denied_policy", "decision": DENY, "message": reason})
+        if decision == AUTO:
+            try:
+                result = state.approvals.execute(op, args)
+            except PolicyError as err:
+                state.audit.write("op.auto", op=op, client=client["id"], clientName=client["name"], ip=ip,
+                                  ok=False, error="%s: %s" % (err.code, err.message), args=self._safe_args(args))
+                return self._json(403, {"error": err.code, "message": err.message})
+            except (OSError, ValueError) as err:
+                state.audit.write("op.auto", op=op, client=client["id"], clientName=client["name"], ip=ip,
+                                  ok=False, error=str(err), args=self._safe_args(args))
+                return self._json(400, {"error": "failed", "message": str(err)})
+            state.audit.write("op.auto", op=op, client=client["id"], clientName=client["name"], ip=ip,
+                              ok=True, durationMs=0, args=self._safe_args(args))
+            return self._json(200, {"ok": True, "op": op, "decision": AUTO, "result": result})
 
         item = state.approvals.create(op, args, client, ip, body.get("timeoutMs"))
         if query.get("wait") != "1":
