@@ -442,7 +442,7 @@ class FloatingShareService : Service() {
     private fun ensureAsrModel() {
         if (NovaAsr.ready()) return
         val initial = NovaAsr.state()
-        handler.post { label?.visibility = View.VISIBLE; label?.text = AsrInstaller.logLine(initial) }
+        handler.post { label?.visibility = View.VISIBLE; label?.text = AsrInstaller.logLine(initial, audioLeaves = true) }
         Thread {
             NovaAsr.ensureModel(
                 { percent ->

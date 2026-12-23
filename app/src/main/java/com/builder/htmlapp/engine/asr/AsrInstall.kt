@@ -75,14 +75,24 @@ object AsrInstaller {
     fun resumeFrom(partialBytes: Long, expectedBytes: Long): Long =
         if (partialBytes >= MIN_RESUME_BYTES && (expectedBytes <= 0L || partialBytes < expectedBytes)) partialBytes else 0L
 
-    /** The line the bubble shows while the model is not usable yet. */
-    fun logLine(install: AsrInstall): String = when (install.state) {
-        AsrState.READY -> ""
-        AsrState.NOT_CONFIGURED -> "التفريغ الصوتي مش متظبط: بيتبعت الصوت زي ما هو."
-        AsrState.ABSENT -> "موديل التفريغ بينزل أول مرة؛ لحد ما يخلص الصوت بيتبعت زي ما هو."
-        AsrState.PARTIAL -> "نزّل " + install.percent + "٪ من الموديل، وبيكمّل؛ الصوت بيتبعت زي ما هو."
-        AsrState.DOWNLOADING -> "موديل التفريغ بينزل " + install.percent + "٪؛ الصوت بيتبعت زي ما هو."
-        AsrState.FAILED -> "تنزيل موديل التفريغ فشل" +
-            (if (install.reason.isBlank()) "" else " (" + install.reason + ")") + "؛ الصوت بيتبعت زي ما هو."
+    /**
+     * The line the bubble shows while the model is not usable yet.
+     *
+     * [audioLeaves] is whether this path really sends the recording anyway. The share sheet does:
+     * it still records and sends a voice note, so the line says so. Dictation does not: without a
+     * transcript there is nothing sent, so the line must not claim otherwise. One sentence for both
+     * paths told the user his voice was leaving when it was not, while the page said the opposite.
+     */
+    fun logLine(install: AsrInstall, audioLeaves: Boolean = false): String {
+        val tail = if (audioLeaves) "؛ الصوت بيتبعت زي ما هو." else "؛ ومفيش صوت بيتبعت."
+        return when (install.state) {
+            AsrState.READY -> ""
+            AsrState.NOT_CONFIGURED -> "التفريغ الصوتي مش متظبط" + tail
+            AsrState.ABSENT -> "موديل التفريغ بينزل أول مرة؛ لحد ما يخلص" + tail
+            AsrState.PARTIAL -> "نزّل " + install.percent + "٪ من الموديل، وبيكمّل" + tail
+            AsrState.DOWNLOADING -> "موديل التفريغ بينزل " + install.percent + "٪" + tail
+            AsrState.FAILED -> "تنزيل موديل التفريغ فشل" +
+                (if (install.reason.isBlank()) "" else " (" + install.reason + ")") + tail
+        }
     }
 }
