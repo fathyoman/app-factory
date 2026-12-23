@@ -81,7 +81,7 @@ test('speaking without a speaker is blocked before the attempt', () => {
 
 test('the tool runner asks the blocker before it runs anything', () => {
   const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-  const i = page.indexOf('async function runTool(name,args){');
+  const i = page.indexOf('async function runTool(name,args,opts){');
   assert.ok(i > 0, 'runTool is gone');
   const body = page.slice(i, i + 900);
   assert.ok(body.includes('NovaState.blocker(name,nvStateFacts())'), 'runTool no longer asks what the tool needs');

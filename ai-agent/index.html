@@ -1374,7 +1374,7 @@ var DB={db:null,
   t.oncomplete=function(){res(out&&out.result!==undefined?out.result:out);};
   t.onerror=function(e){rej(e);};
  });},
- add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(){if(role==='user'){chatAutoName(text);}nvRecallAdd(cid,role,text,ts);return ts;});},
+ add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(){if(role==='user'){chatAutoName(text);}if(!(extra&&extra.compose)){nvRecallAdd(cid,role,text,ts);}return ts;});},
  cur:function(){return DB.all().then(function(a){return a.filter(function(m){return (m.cid||'c0')===CUR;});});},
  all:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').getAll();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
  count:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').count();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
@@ -2387,8 +2387,28 @@ async function localAnswer(lsys,text){
   var b=brainB();if(!b||!b.jobStart||!b.jobPoll){return null;}
   var r=null;try{r=await offlineJob('ask',lsys,text,localBudget());}catch(e){return null;}
   if(!(r&&r.ok&&!r.unknown)){return r;}
-  var m=String(r.text||'').match(/\{[\s\S]*\}/);
-  if(m){try{var o=JSON.parse(m[0]);if(o&&o.tool&&typeof runTool==='function'){var res=await runTool(o.tool,o.args||{});var r2=await offlineJob('ask',lsys,text+'\n\nنتيجة الأداة: '+String(JSON.stringify(res)).slice(0,900)+'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.',localBudget());if(r2&&r2.ok&&!r2.unknown){return r2;}return r;}}catch(e){}}
+  /* دور محدود (٣) بدل أداة واحدة: الموديل المحلي يعرّف أداة ويستخدمها في نفس الدور.
+     define_tool وcomp_* بيتعاملوا هنا **بس** — ده المسار الوحيد اللي بيوصلهم، ونتيجتهم
+     بترجع للموديل المحلي والشاشة، مش لأي مزوّد. */
+  for(var round=0;round<3;round++){
+    var m=String(r.text||'').match(/\{[\s\S]*\}/);
+    if(!m){break;}
+    var o=null;try{o=JSON.parse(m[0]);}catch(e){break;}
+    if(!o||!o.tool){break;}
+    var res;
+    if(o.tool==='define_tool'){res=await nvDefineToolLocal(o.args||{});}
+    else if(String(o.tool).indexOf('comp_')===0){res=await nvComposeRunLocal(o.tool,o.args||{});}
+    else if(typeof runTool==='function'){res=await runTool(o.tool,o.args||{});}
+    else{break;}
+    var last=round===2;
+    var r2=await offlineJob('ask',lsys,text+'\n\nنتيجة الأداة '+o.tool+': '+
+      String(JSON.stringify(res)).slice(0,900)+
+      (last?'\nاكتب الرد النهائي لفتحي بالعربي، من غير JSON.'
+           :'\nلو محتاج أداة تانية (بما فيها أداة لسه معرّفها) ابعت JSON بس، وإلا اكتب الرد النهائي بالعربي.'),
+      localBudget());
+    if(!(r2&&r2.ok&&!r2.unknown)){return r;}
+    r=r2;
+  }
   return r;
 }
 async function updateStats(){
@@ -4974,7 +4994,8 @@ function nvRestoreLs(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e
 function nvBackupPayload(all){
   var prefs={};
   BACKUP_PREFS.forEach(function(k){var v=null;try{v=localStorage.getItem(k);}catch(e){}if(v!==null&&v!==undefined){prefs[k]=v;}});
-  return {app:'mosaadi',version:4,at:Date.now(),chats:CHATS,summary:summary,sumCount:sumCount,messages:all,
+  return {app:'mosaadi',version:4,at:Date.now(),chats:CHATS,summary:summary,sumCount:sumCount,
+          messages:all.filter(function(m){return !m.compose;}),
           notes:nvBackupLs('aiNotes'),tasks:nvBackupLs('aiTasks'),routines:nvBackupLs('aiRoutines'),
           skills:nvBackupLs('aiCustomSkills'),packs:nvBackupLs('aiPacks'),prefs:prefs};
 }
@@ -5607,7 +5628,12 @@ var GATECHECK={
   set_volume:function(a){var v=Number(a.level!==undefined?a.level:(a.percent!==undefined?a.percent:a.value));return (isFinite(v)&&v>=0&&v<=100?'':(String(a.direction||'')?'':'الصوت لازم من 0 لـ 100'));}
 };
 var GATELOG=[];
-function gateKind(n){return GATEKIND[n]||'compensatable';}
+function gateKind(n){
+  if(GATEKIND[n]){return GATEKIND[n];}
+  /* الأداة المركّبة مالهاش مدخل في جدول الأنواع؛ نوعها بيتستنتج من خطواتها. */
+  try{var k=window.NovaCompose&&NovaCompose.kindOf(n);if(k){return k;}}catch(e){}
+  return 'compensatable';
+}
 function gateSnap(){
   var o={};
   try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}}catch(e){}
@@ -5698,21 +5724,23 @@ function doneLine(reply){
 /* كل مسار بيخرج من runToolCore بيسجّل: الاستثناء، الرفض، التجربة، التكرار، والرجوع الفاشل.
    من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
-async function runTool(name,args){
+async function runTool(name,args,opts){
   /* منع صريح من فتحي: الأداة ماتتنفذش ولا تسأل. */
   try{if(nvPermIsBlocked(name)){return NV_PERM_BLOCKED(name);}}catch(e){}
   /* الناقص بيتقال قبل المحاولة: أداة محتاجة نت أو سماعة أو ميك ومش موجودين بترجع الجملة الصادقة
      بدل ما تتنفذ وتفشل. */
   try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){var _nvB=NovaState.blocker(name,nvStateFacts());if(_nvB){return _nvB;}}}catch(e){}
-  try{var _nvOut=await runToolCore(name,args);try{if(window.__nvToolsRan){window.__nvToolsRan.push(name);}}catch(e){}try{if(window.__nvTurnTools){window.__nvTurnTools.push(name);}}catch(e){}return _nvOut;}
+  try{var _nvOut=await runToolCore(name,args,opts);try{if(window.__nvToolsRan){window.__nvToolsRan.push(name);}}catch(e){}try{if(window.__nvTurnTools){window.__nvTurnTools.push(name);}}catch(e){}return _nvOut;}
   catch(e){
     if(!e||!e.__nvRecorded){nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e)});}
     throw e;
   }
 }
-async function runToolCore(name,args){
+async function runToolCore(name,args,opts){
   var kind=gateKind(name),t0=Date.now(),snap=null;
-  var _lk=ledgerKey(name,args);
+  /* أثر من أداة مركّبة بياخد مفتاح فريد لكل تنفيذ: السؤال مرتين والموافقة مرتين لازم يتنفذوا
+     مرتين. الدمج بالتكرار في نفس المهمة مالوش دعوة بقرار فتحي على الأثر ده. */
+  var _lk=(opts&&opts.composeEffect)?('compose:'+opts.composeEffect):ledgerKey(name,args);
   if(kind!=='read'&&TASKLEDGER[_lk]){
     gateNote(name,kind,true,'اتعمل خلاص في المهمة دي — مش هتكرر ومش هسأل تاني',Date.now()-t0);
     try{nvLog('decide','repeat-skipped '+name);}catch(e){}
@@ -6532,7 +6560,7 @@ async function maybeSummarize(){
     if(!nvCloudSendAllowed(true)){return;}
     var all=await DB.all();
     var chunk=all.slice(sumCount,sumCount+30);
-    var txt=chunk.map(function(m){return (m.role==='user'?'فتحي':'Nova')+': '+m.text;}).join('\n');
+    var txt=chunk.filter(function(m){return !m.compose;}).map(function(m){return (m.role==='user'?'فتحي':'Nova')+': '+m.text;}).join('\n');
     var prompt='دى محادثات قديمة بين فتحي ومساعده. الملخص الحالي: '+(summary||'لسه مفيش')+'\n\nالرسائل الجديدة:\n'+txt+'\n\nحدّث الملخص بالعربي في أقل من 150 كلمة، وركّز على: أسماء، تفضيلات، قرارات، مواعيد، ومواضيع مهمة. رد بالملخص الجديد بس.';
     var t='';
     var gk=localStorage.getItem('geminiKey');
@@ -9344,6 +9372,39 @@ async function send(source){
     thinkReset();
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    /* أدوات مركّبة: محلية بس. طلب إنشاء منطق أو نداء أداة مركّبة بيروح للموديل المحلي قبل أي
+       مزوّد، ولو المحلي مش جاهز بيترفض بصراحة — مفيش بديل سحابي للتعريف ولا للتنفيذ ولا للنتيجة. */
+    if(_t&&!pendingAttach&&window.NovaCompose){
+      var _compCreate=/(?:اعملي|اعمل|اصنع|عرّف|عرف|أنشئ|انشئ)[^.!؟]{0,30}(?:أداة|اداة)/.test(_t)&&
+        /(?:منطق|مركبة|تحسب|احسب|سلسلة|قاعدة|شرط|تقسيم|متتالية|هدف|تنبهني|تذكرني لما|تسجل[^.!؟]{0,20}تحسب)/.test(_t);
+      var _compHits=NovaCompose.localRouteHits(_t);
+      var _compInvoke=_compHits.length>0&&
+        /(?:خلصت|سجّل|سجل|شغّل|شغل|كام|حالة|اعرض|وريني)/.test(_t);
+      if(_compCreate||_compInvoke){
+        _i.value='';
+        addMsg('me',_t);
+        var _compReply='';
+        if(!offlineTextReady()||!(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready())){
+          _compReply='الأدوات اللي بصنعها بتتعمل وتشتغل على الموبايل بس، والموديل المحلي مش جاهز دلوقتي، فمش هعملها على سيرفر. نزّل الموديل من الإعدادات وجرّب تاني.';
+        }else{
+          var _clsys=personaLead()+' رد بالعربي المصري البسيط.\n'+NV_COMPOSE_GRAMMAR+
+            '\nالأدوات المحلية الموجودة: '+(nvComposeLocalNames().join(', ')||'مفيش لسه')+
+            '.\nلو الطلب محتاج تعريف أو نداء أداة رد بس بـ JSON زي {"tool":"define_tool","args":{...}} أو {"tool":"comp_...","args":{...}} من غير كلام تاني.';
+          var _clr=null;
+          try{_clr=await localAnswer(_clsys,_t);}catch(e){_clr=null;}
+          _compReply=(_clr&&_clr.ok&&!_clr.unknown&&_clr.text)
+            ? String(_clr.text).trim()
+            : 'الموديل المحلي ما ردّش على طلب الأداة، فما عملتش حاجة ومبعتش حاجة لأي سيرفر. جرّب تاني.';
+        }
+        addMsg('bot',_compReply,{compose:1});
+        try{
+          await DB.add('user',_t,{compose:1});HIST.push({role:'user',text:_t,ts:Date.now(),compose:1});
+          await DB.add('model',_compReply,{compose:1});HIST.push({role:'model',text:_compReply,ts:Date.now(),compose:1});
+        }catch(e){}
+        /* مفيش speakReply هنا: الصوت المختار ممكن يكون سحابي، ونتيجة الأداة ما تطلعش لأي خدمة صوت. */
+        return;
+      }
+    }
     /* نوفا بتصنع أدواتها: الطلب اللي معناه «اصنع أداة» بيتنفذ هنا بحتمية، من غير موديل ومن غير
        نت. الموديل ما بيكتبش كود: القوالب هي اللي بتشتغل، والخانات بتتفلتر قبل ما تتخزن. */
     if(_t&&!pendingAttach&&window.NovaForge){
@@ -9725,7 +9786,8 @@ function nvTurnPrompt(p){
     if(window.__nvQuick&&!liveOn&&profile){nvSendCarriesMemory=true;}
     if(window.__nvQuick&&!liveOn){sys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بمصري بسيط وطبيعي، قصير ومباشر وبجملة أو اتنين، من غير حشو أو قوائم.')+' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.'+(profile?'\n\nمعلومات عن فتحي:\n'+profile:'');}
     if(sufi&&sufi.block){sys+='\n\n'+sufi.block;}
-    var baseMsgs=HIST.filter(function(m){return m.role!=='day';});
+    /* أدوار الأدوات المركّبة مابتعديش على أي مزوّد: لا تاريخ ولا ملخص ولا استدعاء. */
+    var baseMsgs=HIST.filter(function(m){return m.role!=='day'&&!m.compose;});
     window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';var srcModel='';
     var bookCites=null,bookRefused=false,bookNote='';

@@ -63,3 +63,22 @@ test('التنفيذ العام بيرفض الأسماء المركّبة صر�
   const inner = grab('runToolInner');
   assert.match(inner, /comp_|nvNotComposeName/, 'التوجيه العام مش بيرفض الأسماء المركّبة');
 });
+
+test('اعتراض الدور: إنشاء/نداء أداة مركّبة بيروح للمحلي قبل أي مزوّد', () => {
+  const at = page.indexOf('var _compCreate=');
+  assert.ok(at > 0, 'مفيش اعتراض للأدوات المركّبة في send()');
+  const seg = page.slice(at, at + 2600);
+  assert.ok(seg.includes('localAnswer(_clsys,_t)'), 'الاعتراض مابيستخدمش الموديل المحلي');
+  assert.ok(seg.includes('NV_COMPOSE_GRAMMAR'), 'الاعتراض مابيبعتش نحو التعريف');
+  assert.ok(!/nvAskProvider|chatGemini|chatOAI/.test(seg), 'الاعتراض بيلمس مزوّد سحابي');
+  assert.ok(seg.includes('مش هعملها على سيرفر'), 'مفيش رفض صريح لما المحلي مش جاهز');
+  /* قبل اعتراض الـforge: طلب «أداة تحسب» لازم يروح للمنطق مش لقالب. */
+  assert.ok(at < page.indexOf('NovaForge.turn(_t,Date.now())'), 'الاعتراض بعد الـforge');
+});
+
+test('أدوار الأدوات المركّبة مابتعديش على السحابة', () => {
+  assert.match(page, /HIST\.filter\(function\(m\)\{return m\.role!=='day'&&!m\.compose;\}\)/, 'التاريخ السحابي فيه أدوار مركّبة');
+  assert.match(page, /chunk\.filter\(function\(m\)\{return !m\.compose;\}\)/, 'الملخص بيشمل أدوار مركّبة');
+  assert.match(page, /messages:all\.filter\(function\(m\)\{return !m\.compose;\}\)/, 'النسخة الاحتياطية فيها أدوار مركّبة');
+  assert.match(page, /if\(!\(extra&&extra\.compose\)\)\{nvRecallAdd/, 'فهرس الاستدعاء بيشمل أدوار مركّبة');
+});

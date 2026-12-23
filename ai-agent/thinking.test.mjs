@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 globalThis.window = globalThis;
 const PAGE = readFileSync(${JSON.stringify(page)}, 'utf8');
 const A = '/* ===== التفكير:';
-const B = 'async function runTool(name,args){';
+const B = 'async function runTool(name,args,opts){';
 const i = PAGE.indexOf(A), j = PAGE.indexOf(B, i);
 if (i < 0 || j < 0) { console.log('FAIL: the thinking block is not in the page'); process.exit(1); }
 const steps = [];

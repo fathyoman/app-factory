@@ -70,7 +70,7 @@ test('what he switched off is shown as off, and the rest as on', () => {
 });
 
 test('a blocked tool is refused before the blocker, the gate or the work', () => {
-  const i = page.indexOf('async function runTool(name,args){');
+  const i = page.indexOf('async function runTool(name,args,opts){');
   assert.ok(i > 0, 'runTool is gone');
   const body = page.slice(i, i + 900);
   const perm = body.indexOf('nvPermIsBlocked(name)');
