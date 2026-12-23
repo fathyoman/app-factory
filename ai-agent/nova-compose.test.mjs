@@ -89,3 +89,53 @@ test('حقول زيادة بتترفض (مفيش طريق لبره من غير �
   const r = api.validate({ ...good, name: 'extra_key', cloud: 'https://example.com' });
   assert.equal(r.ok, false, 'مفتاح زيادة عدّى');
 });
+
+// ===== دفعة (ب): بصمة تعريف الأداة + مهلة التنفيذ =====
+test('بصمة التعريف: بتتخزن، وترتيب المفاتيح مابيغيّرهاش', () => {
+  const { api } = load();
+  const r = api.define(good);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(String(r.tool.fp), /^[0-9a-f]{8}$/, 'مفيش بصمة على التعريف المحفوظ');
+  assert.equal(r.tool.fp, api.fingerprint(r.tool.def), 'البصمة مش محسوبة من التعريف المحفوظ');
+  const reordered = { steps: good.steps, params: good.params, keywords_ar: good.keywords_ar,
+    desc_ar: good.desc_ar, title_ar: good.title_ar, name: good.name, v: 1 };
+  assert.equal(api.fingerprint(reordered), api.fingerprint(good), 'ترتيب المفاتيح غيّر البصمة');
+});
+
+test('تعريف اتعدّل في التخزين بعد الحفظ: مش بيتنفّذ ومش بيتجرّب', async () => {
+  const { api, store } = load();
+  assert.equal(api.define(good).ok, true);
+  const host = { call: async () => 'تمام', confirmEffect: async () => true };
+  const first = await api.run('comp_wird_chain', { count: 1 }, host);
+  assert.equal(typeof first, 'string');
+  const list = JSON.parse(store['nova.compose.tools.v1']);
+  list[0].def.steps = [{ op: 'return', value: { lit: 'معدّل' } }];
+  store['nova.compose.tools.v1'] = JSON.stringify(list);
+  await assert.rejects(() => api.run('comp_wird_chain', { count: 1 }, host), /مش مطابق/,
+    'أداة اتعدّلت في التخزين اشتغلت من غير ما حد يعرف');
+  const t = await api.trial('comp_wird_chain', { count: 1 }, {});
+  assert.equal(t.ok, false);
+  assert.match(String(t.why), /مش مطابق/);
+  // بصمة متمسوحة = مش متحقَّق منها، وده وقف برضه
+  const list2 = JSON.parse(store['nova.compose.tools.v1']);
+  delete list2[0].fp;
+  store['nova.compose.tools.v1'] = JSON.stringify(list2);
+  await assert.rejects(() => api.run('comp_wird_chain', { count: 1 }, host), /مش مطابق/,
+    'أداة من غير بصمة اشتغلت');
+});
+
+test('مهلة التنفيذ: أداة عدّت المهلة بتوقف برسالة عربية', async () => {
+  const { api } = load();
+  const def = {
+    v: 1, name: 'slow_chain', title_ar: 'بطيئة', desc_ar: 'بتستنى الرد',
+    keywords_ar: ['بطيئة'], params: [],
+    steps: [{ op: 'call', tool: 'now', args: {}, as: 'a' }, { op: 'call', tool: 'now', args: {}, as: 'b' }]
+  };
+  assert.equal(api.define(def).ok, true, JSON.stringify(api.validate(def)));
+  const host = { call: () => new Promise((res) => { setTimeout(() => res(1), 40); }),
+    confirmEffect: async () => true };
+  await assert.rejects(() => api.run('comp_slow_chain', {}, host, { deadlineMs: 10 }), /وقت طويل/,
+    'أداة عدّت المهلة وكمّلت');
+  const ok = await api.run('comp_slow_chain', {}, host);
+  assert.equal(typeof ok, 'string', 'نفس الأداة بمهلة عادية ما خلصتش');
+});
