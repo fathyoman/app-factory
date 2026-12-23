@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "5455a9c",
-      "by": "turn-deadline-close",
-      "at": "2026-12-23T13:21:19.384Z"
+      "since": "a6d704d",
+      "by": "first-token-5s",
+      "at": "2026-12-23T13:23:30.518Z"
     }
   ]
 }

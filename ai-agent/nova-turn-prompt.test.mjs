@@ -45,7 +45,10 @@ const cases = [
 
 for (const [name, identityTurn, pre] of cases) {
   test('same prompt by the letter: ' + name, () => {
-    const oldText = ctx.oldSys(identityTurn, pre);
+    /* القاعدة الجديدة (٢٣ ديسمبر): ممنوع ادّعاء تغيير من غير أداة نجحت في نفس الدور.
+       التست ده بيحرس إن النص ما اتغيّرش غير بالسطر المعلن ده — أي فرق تاني بيسقط. */
+    const NEW_RULE = ' ممنوع تمامًا تقول إنك عدّلت أو ركّبت أو شغّلت أو غيّرت أو ظبّطت أي حاجة في التطبيق أو الموبايل إلا لو أداة رجعت بنجاح في نفس الدور ده. لو مفيش أداة اشتغلت، قول بصراحة إنك ما عملتش حاجة، ومتقولش «عملت» ولا «وقّتت» ولا «ربطت». ';
+    const oldText = ctx.oldSys(identityTurn, pre).replace(' لو فتحي طلب تحفظ اللي عملته كمهارة', NEW_RULE + 'لو فتحي طلب تحفظ اللي عملته كمهارة');
     const newText = ctx.nvTurnPrompt({
       identityTurn, lead: LEAD, kernel: KERNEL, dry: false, identity: IDENT,
       tools: toolsFor(['a', 'b']), rules: RULES, profile: PROFILE,
