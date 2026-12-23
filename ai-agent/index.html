@@ -10696,10 +10696,38 @@ function keyBadges(){
     var b=document.getElementById('kb_'+p[0]);
     if(!b){b=document.createElement('div');b.id='kb_'+p[0];b.className='note';inp.parentNode.insertBefore(b,inp.nextSibling);}
     var v=localStorage.getItem(p[1])||'';
-    if(v.length>8){b.textContent='محفوظ على الموبايل (آخره '+v.slice(-4)+')';b.style.color='#cbd5e1';}
+    if(v.length>8){
+      b.textContent='محفوظ على الموبايل (آخره '+v.slice(-4)+') · ';
+      /* المفتاح المحفوظ كان مفيش طريق يخرج بيه من الموبايل: الخانة الفاضية في saveSettings معناها
+         «سيب اللي محفوظ»، والنسخة الأصلية كانت بتسيب الفاضي زي ما هو كمان. الزر ده هو الطريق. */
+      var a=document.createElement('a');a.href='#';a.textContent='امسح';
+      a.onclick=function(ev){try{if(ev&&ev.preventDefault){ev.preventDefault();}}catch(e){}clearSavedKey(p[1],p[0]);return false;};
+      b.appendChild(a);b.style.color='#cbd5e1';
+    }
     else{b.textContent='مفيش مفتاح محفوظ';b.style.color='#f59e0b';}
   });
 }
+/* مسح مفتاح: من تخزين الصفحة، ومن الخانة، ومن النسخة الأصلية لو الجسر موجود. الجسر بيتمسح بيه
+   apiKey/geminiKey من nova_model؛ ومفاتيح تانية (Groq/OpenRouter/GitHub) الصفحة هي اللي بتحفظها. */
+function clearSavedKey(storeKey,inputId){
+  var k=String(storeKey||'');
+  if(!k){return false;}
+  try{if(!confirm('تمسح المفتاح المحفوظ ده من الموبايل؟')){return false;}}catch(e){}
+  try{localStorage.removeItem(k);}catch(e){}
+  try{var inp=document.getElementById(inputId||k);if(inp){inp.value='';}}catch(e){}
+  if(k==='geminiKey'){
+    try{localStorage.removeItem('aiGModels2');}catch(e){}
+    try{GMODELS=[];gmIdx=0;modelsChecked=false;}catch(e){}
+  }
+  /* الجسر الأصلي بيمسح المفاتيح اللي هو بيحفظها بس (نموذج نوفا). مفاتيح المزودين التانيين
+     الصفحة هي اللي بتحفظها، فمفيش داعي ننده عليه لهم. */
+  if(k==='geminiKey'||k==='apiKey'){
+    try{if(window.Android&&Android.clearModelKeys){Android.clearModelKeys(k);}}catch(e){}
+  }
+  try{keyBadges();}catch(e){}
+  return true;
+}
+window.clearSavedKey=clearSavedKey;
 window.natFbTog=natFbTog;window.natFbShow=natFbShow;window.voiceBudget=voiceBudget;window.keyBadges=keyBadges;window.natFbOn=natFbOn;window.natReady=natReady;
 function nbRender(){
   try{natFbShow();keyBadges();var nb0=document.getElementById('nbBtn');if(nb0&&window.NativeTts&&!NB.have&&!NB.ready){var f0=nb0.closest('.fld');if(f0){f0.style.display='none';}}}catch(e){}

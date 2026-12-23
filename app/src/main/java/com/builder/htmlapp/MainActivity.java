@@ -1615,6 +1615,19 @@ public class MainActivity extends Activity {
                     ed.apply();
                 } catch (Throwable ignored) {}
             }
+            /* مسح مفتاح من التطبيق فعلًا. agentConfig بيسيب الفاضي زي ما هو (عشان الصفحة بتبعت
+               فاضي لما تختار مزود تاني)، فمن غير الجسر ده المفتاح كان بيفضل في nova_model بعد ما
+               فتحي يمسحه من الإعدادات. البريدج ده بيمسح بس، ومش بيكتب حاجة. */
+            @JavascriptInterface public void clearModelKeys(String which) {
+                if (!isTrustedCaller()) { return; }
+                try {
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("nova_model", 0).edit();
+                    if (which == null || which.trim().length() == 0 || "geminiKey".equals(which)) { ed.remove("geminiKey"); }
+                    if (which == null || which.trim().length() == 0 || "apiKey".equals(which)) { ed.remove("apiKey"); }
+                    ed.apply();
+                } catch (Throwable ignored) {}
+            }
+
             /** اختيار الاسم من الإعدادات. فاضي = يرجع للي في persona.json. */
             @JavascriptInterface public void setPersonaName(String name) {
                 if (!isTrustedCaller()) { return; }
