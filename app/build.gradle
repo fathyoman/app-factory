@@ -8,6 +8,16 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0"
+        /* فتحي بياخد نسخة الموبايل بس: ARM. نسختين x86 (٤٧ ميجا مع بعض) كانتا بتتحزم لكل
+           إصدار ومحدش بيستخدمهم غير المحاكي، فبيتشالوا من نسخة الإصدار. الـdebug بيسيب
+           x86_64 عشان المحاكي يفضل يشتغل، وده مش بيتحزم في حاجة بتوصل فتحي. */
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+    buildTypes {
+        debug {
+            /* المحاكي بس. الإصدار مالوش x86 خالص. */
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+        }
     }
     kotlinOptions {
         jvmTarget = '1.8'
