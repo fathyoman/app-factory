@@ -35,12 +35,17 @@ function fn(name) {
 
 const repeats = fn('nvReplyRepeats');
 check(repeats !== null, 'nvReplyRepeats موجودة');
+/* الكشف بقى بالمعنى في nvReplyEchoes؛ nvReplyRepeats بقت غلاف بيرجّع boolean. */
+const echoes = fn('nvReplyEchoes');
+const echoScore = fn('nvEchoScore');
+const echoWords = fn('nvEchoWords');
 
 function ask(hist, text) {
   const box = { console, String, HIST: hist };
   box.window = box;
   vm.createContext(box);
-  vm.runInContext(repeats, box);
+  vm.runInContext('var NV_STOP={};', box);
+  for (const src of [echoWords, echoScore, echoes, repeats]) { if (src) { vm.runInContext(src, box); } }
   return vm.runInContext('nvReplyRepeats(' + JSON.stringify(text) + ')', box);
 }
 
@@ -58,9 +63,9 @@ check(ask([{ role: 'user', text: 'س' }], LONG) === false, 'مفيش رد ساب
 
 /* and the page uses it where the reply is shown, replacing it with a question instead */
 const send = fn('send');
-check(send !== null && /nvReplyRepeats\(reply\)/.test(send), 'send بتفحص التكرار قبل ما تعرض الرد');
-check(/مش هكرر الرد اللي قبله/.test(send), 'ولما يتكرر بتقول إنها مش فاهمة بدل ما تعرضه');
-check(/nvLog\('warn','repeat reply/.test(send), 'وبتتسجل في السجل عشان تتقري بالسبب');
+check(send !== null && /nvReplyEchoes\(reply\)/.test(send), 'send بتفحص التكرار وإعادة الصياغة قبل ما تعرض الرد');
+check(/مش هعيد كلامك/.test(send), 'ولما يتكرر بتقول رد حتمي بدل ما تعرضه');
+check(/nvLog\('warn','echo rejected: '/.test(send), 'وبتتسجل في السجل عشان تتقري بالسبب');
 
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');

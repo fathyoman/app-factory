@@ -25,10 +25,10 @@ check(/SELF_BRIDGES/.test(reg), 'وعدد الجسور من قايمة الجس�
 check(/الأدوات: '\+_tn\+' أداة/.test(reg), 'والسطر بيقول العددين');
 
 /* ٣) حارس الـecho */
-const rep = page.slice(page.indexOf('function nvReplyRepeats(text){'), page.indexOf('window.nvReplyRepeats=nvReplyRepeats;'));
+const rep = page.slice(page.indexOf('function nvReplyEchoes(text){'), page.indexOf('function nvReplyRepeats(text){'));
 check(/m\.role!=='model'/.test(rep), 'لسه بيقارن بردود نوفا');
 check(/u\.role!=='user'/.test(rep), 'وكمان بكلام فتحي');
-check(/share>=0\.7/.test(rep), 'وبنسبة تشابه واضحة');
+check(/sc>=0\.55/.test(rep), 'وبعتبة تشابه واضحة (المعنى مش الحرف)');
 
 /* ٤) منع ادّعاء التغيير */
 check(/ممنوع تمامًا تقول إنك عدّلت أو ركّبت أو شغّلت أو غيّرت/.test(page), 'البرومبت بيمنع ادّعاء التغيير');
