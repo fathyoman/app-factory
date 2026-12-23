@@ -49,12 +49,15 @@ const box = new Function(
   fnSource('capGroupLine') + '\n' +
   fnSource('nvRouteNorm') + '\n' + fnSource('nvRouteHit') + '\n' +
   fnSource('nvRoutePick') + '\n' + fnSource('nvToolRoute') + '\n' +
-  fnSource('nvToolDecls') + '\n' + fnSource('nvToolCount') + '\n' +
+  fnSource('nvNotComposeName') + '\n' + fnSource('nvToolDecls') + '\n' + fnSource('nvToolCount') + '\n' +
   fnSource('capBlock') + '\n' +
   /* البلوكات التانية في capBlock مش بتتغيّر بالتوجيه، فبتتقاس كنص ثابت. */
   'function honestyBlock(){return "H";}function capPermLine(){return "P";}function selfProfileBlock(){return "S";}function voiceBlock(){return "V";}function notesBlock(){return "N";}\n' +
   'return {route:nvToolRoute,pick:nvRoutePick,decls:nvToolDecls,count:nvToolCount,always:NV_ROUTE_ALWAYS,groups:NV_ROUTE_GROUPS,general:NV_ROUTE_GENERAL,tools:TOOLS,map:capBlock};'
 )();
+
+/* نفس فلتر الصفحة (nvNotComposeName): أسماء نوفا المحلية مالهاش وجود في أي طلب خارجي. */
+const notComposeOk = (n) => { const x = String(n || ''); return x !== 'define_tool' && x !== 'make_tool' && x !== 'my_tools' && x.indexOf('comp_') !== 0; };
 
 const ALL = box.count();
 assert.ok(ALL >= 70, 'the tool list itself shrank: ' + ALL);
@@ -208,7 +211,10 @@ test('سؤال المتابعة بيلاقي أداة الدور اللي فات
 
 test('اللي بيتبعت فعلا هو المفلتر: تعريفات الأداة على قد المجموعة', () => {
   for (const [q] of CASES.slice(0, 12)) {
-    const names = box.route(q, []).names;
+    /* التوجيه بيرجّع المجموعة، واللي بيتبعت للسحابة هو المجموعة ناقص أسماء نوفا المحلية
+       (الأدوات المركّبة وأدوات الإدارة) — القدرة ١ محلية بالكامل، فالأسماء دي مالهاش وجود
+       في أي طلب خارجي حتى لو التوجيه حطها. */
+    const names = box.route(q, []).names.filter(notComposeOk);
     const decls = box.decls([{ role: 'user', text: q }])[0].function_declarations;
     assert.deepEqual(decls.map((d) => d.name).sort(), names.slice().sort(), 'التعريفات مش زي التوجيه لـ«' + q + '»');
     for (const d of decls) {

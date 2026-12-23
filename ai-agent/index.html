@@ -697,6 +697,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-knowledge.js"></script>
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
+<script src="nova-compose.js"></script>
 <script src="nova-tasks.js"></script>
 <script src="nova-models.js"></script>
 <script src="nova-tiers.js"></script>
@@ -4261,13 +4262,21 @@ function nvToolRoute(text,prev){
   return {intent:hit.id,score:hit.score,names:names};
 }
 /* تعريفات الأداة اللي بتتبعت فعلا: نفس الكائنات، مفلترة بالأسماء، مفيش نسخة تانية من الوصف. */
+/* أسماء أدوات نوفا المركّبة (comp_*) وأداة تعريفها (define_tool) وأدوات الإدارة مالهاش
+   وجود في أي قايمة بتتبعت لسحابة — لا تعريف ولا اسم ولا إشارة إن القدرة دي موجودة.
+   الفلتر ده حزام تاني فوق إن السجل المحلي مش بيدخل TOOLS أصلًا: لو حد سجّل اسم غلط يوم،
+   الطلب بيروح ناقص مش بيبوح. */
+function nvNotComposeName(n){
+  var s=String(n||'');
+  return s!=='define_tool'&&s!=='make_tool'&&s!=='my_tools'&&s.indexOf('comp_')!==0;
+}
 function nvToolDecls(msgs){
   var last='';
   try{last=msgs&&msgs.length?String(msgs[msgs.length-1].text||''):'';}catch(e){last='';}
   var route=nvToolRoute(last,window.__nvPrevTools||[]);
   var out=[];
   try{
-    out=TOOLS[0].function_declarations.filter(function(f){return route.names.indexOf(f.name)>=0;});
+    out=TOOLS[0].function_declarations.filter(function(f){return route.names.indexOf(f.name)>=0&&nvNotComposeName(f.name);});
   }catch(e){out=[];}
   return [{function_declarations:out}];
 }
@@ -6972,7 +6981,7 @@ function oaiSchema(o,slim,top){
   return o;
 }
 function oaiTools(slim,names){
-  return TOOLS[0].function_declarations.filter(function(f){return !names||names.indexOf(f.name)>=0;}).map(function(f){return {type:'function',function:{name:f.name,description:slim?String(f.description||'').slice(0,60):f.description,parameters:oaiSchema(f.parameters||{type:'object',properties:{}},slim,true)}};});
+  return TOOLS[0].function_declarations.filter(function(f){return (!names||names.indexOf(f.name)>=0)&&nvNotComposeName(f.name);}).map(function(f){return {type:'function',function:{name:f.name,description:slim?String(f.description||'').slice(0,60):f.description,parameters:oaiSchema(f.parameters||{type:'object',properties:{}},slim,true)}};});
 }
 function oaiReason(tx){var m='';try{var j=JSON.parse(tx);m=(j.error&&(j.error.message||j.error.code))||j.message||'';}catch(e){}if(!m){m=String(tx||'');}return String(m).replace(/gsk_\w+/g,'gsk_...').replace(/sk-[\w-]{10,}/g,'sk-...').replace(/\s+/g,' ').slice(0,170);}
 var spokeThisReply=false;
@@ -11606,7 +11615,7 @@ var GL_TOOLNAMES=['play_music','stop_music','open_app','search_web',
  'now','calc','net_check','device_info','list_notes','save_note','list_tasks','add_task','complete_task',
  'list_reminders','schedule_reminder','cancel_reminder','notify','flashlight','set_volume','kb_search',
  'adhan','morning_summary'];
-function glDecls(){var out=[];try{TOOLS[0].function_declarations.forEach(function(d){if(GL_TOOLNAMES.indexOf(d.name)<0){return;}var c={name:d.name,description:d.description};if(d.parameters&&d.parameters.properties&&Object.keys(d.parameters.properties).length){c.parameters=d.parameters;}out.push(c);});}catch(e){}return out;}
+function glDecls(){var out=[];try{TOOLS[0].function_declarations.forEach(function(d){if(GL_TOOLNAMES.indexOf(d.name)<0||!nvNotComposeName(d.name)){return;}var c={name:d.name,description:d.description};if(d.parameters&&d.parameters.properties&&Object.keys(d.parameters.properties).length){c.parameters=d.parameters;}out.push(c);});}catch(e){}return out;}
 async function glTool(calls){
   var rs=[];
   for(var i=0;i<calls.length;i++){var c=calls[i],o='';
