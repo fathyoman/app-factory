@@ -97,9 +97,24 @@ jobs:
           git config user.name 'Nova release'
           git config user.email 'nova@localhost'
           git add ota/ota.json ota/bundles
-          git diff --cached --quiet && { echo 'nothing to commit'; exit 0; }
+          # حزمة من غير مانيفست = شغل ضايع: محدش بيلاقيها. الفشل هنا مقصود.
+          git diff --cached --quiet && { echo 'FATAL: الحزمة أو المانيفست ماتغيّروش — مفيش حاجة تتكوميت، والحزمة مش هتوصل'; exit 1; }
           git commit -m "OTA: bundle ${{ env.ONAME }} (public, read from raw)"
           node tools/code-guardian/guardian.mjs reseal --by build-nova-web.yml
           git add tools/code-guardian
           git commit --amend --no-edit
+          # التحقق بعد الكوميت: المانيفست في HEAD لازم يشاور على الحزمة اللي لسه بتتبني،
+          # بالبصمة والحجم، والملف نفسه موجود. لو لأ، الوركفلو بيفشل بدل ما يعدّي بابتسامة.
+          python3 - <<'PY'
+          import json, hashlib, os
+          o = json.load(open('ota/ota.json'))
+          b = o['bundle']
+          path = b['path']
+          assert os.path.exists(path), 'bundle file missing: ' + path
+          raw = open(path, 'rb').read()
+          sha = hashlib.sha256(raw).hexdigest()
+          assert sha == b['sha256'], 'pointer sha %s != bundle %s' % (b['sha256'][:12], sha[:12])
+          assert int(b['size']) == len(raw), 'pointer size %d != bundle %d' % (int(b['size']), len(raw))
+          print('pointer ok: ver', b['ver'], 'seq', o.get('seq'), sha[:12], len(raw))
+          PY
           git push
