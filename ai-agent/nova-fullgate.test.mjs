@@ -308,3 +308,32 @@ test('التشغيل الفعلي: نسخة ما بتقلعش بترفض', async
   assert.equal(r.ok, false, 'نسخة ما بتقلعش عدّت التشغيل');
   assert.match(badText(r), /قلعتش|شاشات مش بتفتح/);
 });
+
+/* ---------- ٥) البوابة بتقارن بمصدر مشحون، وعناصر وقت التشغيل مش «اتشالت» ---------- */
+
+test('المقارنة بمصدر مشحون: مفيش outerHTML في مسار البوابة', () => {
+  assert.ok(page.includes('await nvOtaBaseSource()'), 'البوابة لسه بتاخد الـDOM الحيّ');
+  assert.ok(!page.includes("_curHtml=document.documentElement.outerHTML"), 'لسه فيه مسار outerHTML');
+  const body = page.slice(page.indexOf('async function nvOtaBaseSource'), page.indexOf('async function nvFullCheck'));
+  assert.match(body, /nvIdbGetKey\('html'/, 'المصدر المشحون لازم يتقرا من التخزين');
+  assert.match(body, /localStorage\.getItem\('nvOtaArt'\)/, 'لازم يتأكد إن فيه حزمة مطبَّقة');
+});
+
+test('عنصر بيتعمله الكود وقت التشغيل: موجود في الشغالة ومش في الحزمة → بيعدّي', async () => {
+  assert.ok(shipped.includes("id='nvSearchBox'"), 'الحزمة لازم تكون بتعمل nvSearchBox وقت التشغيل');
+  assert.ok(shipped.includes("id='nvBargeBtn'"), 'الحزمة لازم تكون بتعمل nvBargeBtn وقت التشغيل');
+  const running = shipped.replace('<body',
+    '<div id="nvSearchBox"></div><button id="nvBargeBtn" onclick="zzRuntimeOnly()">بارج</button><body');
+  const r = await G.nvFullCheck(shipped, running);
+  assert.ok(!r.gone.screens.includes('nvSearchBox'), 'شاشة وقت التشغيل اتحسبت اتشالت: ' + badText(r));
+  assert.ok(!r.gone.buttons.includes('#nvBargeBtn'), 'زرار وقت التشغيل اتحسب اتشال: ' + badText(r));
+});
+
+test('عنصر ثابت اتشال فعلًا من الحزمة → بيترفض', async () => {
+  const running = shipped.replace('<body',
+    '<div id="zzSettingsBox"></div><button id="zzOnlyBtn" onclick="zzOnlyHandler()">زرار</button><body');
+  const r = await G.nvFullCheck(shipped, running);
+  assert.equal(r.ok, false, 'شاشة وزرار اتشالوا والبواية عدّتهم');
+  assert.ok(r.gone.screens.includes('zzSettingsBox'), 'الشاشة الثابتة ما اتحسبتش: ' + badText(r));
+  assert.ok(r.gone.buttons.includes('#zzOnlyBtn'), 'الزرار الثابت ما اتحسبش: ' + badText(r));
+});

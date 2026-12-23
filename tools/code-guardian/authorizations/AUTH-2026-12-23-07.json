@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-23-07",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "1aa6f294d69c5c807838b5a7bc8ada3034368f905b0419f9bcedd66bca67e8f6"
+  },
+  "reason": "OTA full gate: the baseline is the shipped source (applied bundle from storage, then the boot snapshot) instead of document.documentElement.outerHTML, and ids/buttons the new page creates at runtime count as present. The gate still rejects a static screen or button that really disappeared; the two new tests measure both directions.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 234568661: تمام موافق بس ماتبوظش حاجه",
+    "parent: نفّذ الإصلاح — دفعة لوحدها (قرار بعد تشخيص الرفض الكاذب)"
+  ],
+  "approved_at": "2026-12-23T23:01:00+02:00",
+  "expires_at": "2027-01-23T23:01:00+02:00",
+  "guard": false
+}
