@@ -9,7 +9,7 @@ let failed = 0;
 const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++; console.log('FAIL: ' + m); } };
 
 /* ١) مهلة أول توكين */
-check(/var NV_FIRST_TOKEN_MS=5000;/.test(page), 'مهلة أول توكين ٥ ثواني');
+check(/var NV_FIRST_TOKEN_MS=10000;/.test(page), 'مهلة أول توكين ١٠ ثواني');
 check(/var NV_TURN_MAX_MS=40000;/.test(page), 'والسقف الكلي ٤٠ شبكة أمان');
 const arm = page.slice(page.indexOf('window.__nvFirstTimer=setTimeout'), page.indexOf('window.__nvFirstTimer=setTimeout') + 600);
 check(/if\(window\.__nvTurnDone\|\|tmChunk\|\|tmText\)\{return;\}/.test(arm), 'المؤقت بيحترم النص اللي وصل');

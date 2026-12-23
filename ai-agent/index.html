@@ -7775,7 +7775,7 @@ var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوا
    الرقم ٤٠ ثانية هو اللي فتحي طلبه بعد رد ٧٣ ثانية. */
 var NV_TURN_MAX_MS=40000;
 /* ٥ ثواني من غير أي نص = الدور يقفل. أول ما أول جزء يوصل، المهلة دي بتتشال والنص بيكمل عادي. */
-var NV_FIRST_TOKEN_MS=5000;
+var NV_FIRST_TOKEN_MS=10000;
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
@@ -10020,7 +10020,56 @@ async function send(source){
         return;
       }
     }
-    /* «بتفحصي الحزمة قبل التطبيق؟»: رد حتمي من الكود الحي، مش من الموديل. */
+    /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية، مش من الموديل.
+   مصدرين: حزمة جاهزة في التخزين (nvOtaArt/nvOtaVer + IndexedDB)، وتحديث على السيرفر (ota.json). */
+function nvOtaAsk(txt){
+  var t=String(txt||'');
+  if(!/حزم|تحديث|ota|أبلكيت|ابليكيت/i.test(t)){return false;}
+  return /فيه|في|هل|موجود|جديد|جديدة|نزل|وصل|مستني|جاهز|متاح|كام|إيه|ايه/.test(t);
+}
+function nvOtaStored(cb){
+  try{
+    var ver=localStorage.getItem('nvOtaArt')||'',seq=localStorage.getItem('nvOtaSeq')||'';
+    if(!ver){cb(null);return;}
+    if(typeof nvIdbGetKey!=='function'){cb({ver:ver,seq:seq,html:true});return;}
+    nvIdbGetKey('html',function(html){cb({ver:ver,seq:seq,html:!!(html&&html.length>50000)});});
+  }catch(e){cb(null);}
+}
+async function nvOtaAnswer(){
+  var out=[];
+  var stored=await new Promise(function(res){nvOtaStored(res);});
+  if(stored&&stored.ver){
+    out.push('فيه حزمة v'+stored.ver+' في التخزين على الموبايل'+(stored.html?' (نزلت كاملة)':' (ناقصة)')+'، لسه ما اطبقتش.');
+  }
+  var remote=null;
+  try{
+    var r=await fetch(NV_OTA_RAW,{cache:'no-store'});
+    if(r&&r.ok){remote=await r.json();}
+  }catch(e){remote=null;}
+  if(remote&&remote.bundle){
+    var b=remote.bundle;
+    out.push('وعلى السيرفر فيه تحديث v'+b.ver+' (seq '+remote.seq+'، '+Math.max(1,Math.round((b.size||0)/1024))+' كيلو).');
+    if(!stored||!stored.ver){out.push('لسه ما نزّلتهوش عندك، فمفيش حاجة جاهزة للفحص على الموبايل.');}
+  }else{
+    out.push('ومش قادرة أقرا حالة السيرفر دلوقتي (شبكة)، فمش هأكد مفيش تحديث.');
+  }
+  if(!out.length){return 'مش عارفة حالة الحزم دلوقتي.';}
+  out.push('النسخة اللي شغالة عندك: '+(window.__nvVC||'؟')+'.');
+  return out.join(' ');
+}
+    /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية. ممنوع تنفي وجود حزمة وهي موجودة. */
+    if(_t&&!pendingAttach&&nvOtaAsk(_t)&&!nvGateAsk(_t)){
+      _i.value='';
+      addMsg('me',_t);
+      var _oa='مش عارفة حالة الحزم دلوقتي.';
+      try{_oa=await nvOtaAnswer();}catch(e){_oa='مش عارفة حالة الحزم دلوقتي.';}
+      addMsg('bot',_oa);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_oa);HIST.push({role:'model',text:_oa,ts:Date.now()});}catch(e){}
+      try{nvLog('ota','answered bundle question: '+_oa.slice(0,120));}catch(e){}
+      try{if((voiceOn||liveOn)&&window.Android){speakReply(_oa);}}catch(e){}
+      return;
+    }
+/* «بتفحصي الحزمة قبل التطبيق؟»: رد حتمي من الكود الحي، مش من الموديل. */
     if(_t&&!pendingAttach&&nvGateAsk(_t)){
       _i.value='';
       addMsg('me',_t);
