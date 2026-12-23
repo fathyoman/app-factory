@@ -405,6 +405,8 @@
     var st = stateOf(rec.id);
     var budget = { left: MAX_EXEC, t0: Date.now(), paused: 0 };
     var done = [];
+    /* تغييرات الحالة المتجمّعة: الموافقة عليها كارت واحد بعد الخطوات، قبل أي كتابة. */
+    var pending = [];
     async function confirm(effect) {
       if (!host || typeof host.confirmEffect !== 'function') {
         throw new Error('مفيش تأكيد متاح، فالأثر مش هيتنفذ');
@@ -434,9 +436,20 @@
             : s.default !== undefined ? evalExpr(s.default, env) : null;
         }
         else if (s.op === 'state_set') {
+          /* التغيير بيتحسب هنا، لكن الموافقة بتتجمّع: كارت واحد لكل تغييرات التشغيل،
+             قبل أي كتابة. القيمة القديمة بتتسجل أول مرة بس، عشان لو نفس المفتاح اتغيّر
+             مرتين في التشغيل الكارت يقول من إيه (القديمة الحقيقية) لإيه (الأخيرة). */
           var val = evalExpr(s.value, env);
-          await confirm({ kind: 'state', key: s.key,
-            from: s.key in st ? st[s.key] : null, to: val });
+          var hit = -1;
+          for (var pi = 0; pi < pending.length; pi += 1) {
+            if (pending[pi].key === s.key) { hit = pi; break; }
+          }
+          if (hit >= 0) {
+            /* نفس المفتاح اتغيّر تاني: الكارت بيفضل سطر واحد — من القديمة الحقيقية لآخر قيمة. */
+            pending[hit].to = val;
+          } else {
+            pending.push({ key: s.key, from: s.key in st ? st[s.key] : null, to: val });
+          }
           st[s.key] = val;
           done.push({ kind: 'state', key: s.key });
         }
@@ -462,6 +475,11 @@
       return undefined;
     }
     var result = await exec(rec.def.steps);
+    /* كارت واحد لكل تغييرات الحالة في التشغيل ده. الرفض هنا = مفيش كتابة خالص،
+       لأن writeState لسه ما اتناداتش والحالة المحفوظة مالمستش. */
+    if (pending.length) {
+      await confirm({ kind: 'state_batch', changes: pending.slice() });
+    }
     if (!writeState(rec.id, st)) { throw new Error('حالة الأداة كبرت عن الحد وما اتحفظتش'); }
     rec.runs = (rec.runs || 0) + 1;
     save(all().map(function (r) { return r.id === rec.id ? rec : r; }));

@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-23-06",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "ff12f353016a594744aebe2d36ddaf3c10038a179d2da1a8ad0f0bf681447643"
+  },
+  "reason": "Composed tools: one confirmation card per run for all state changes, applied as a unit; refusal or a failed write leaves no partial update. The card text is the only index.html change; no voice, TTS, ASR, bridge or navigation path changed.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 234906961: كمل كل حاجة",
+    "telegram 234907523: دلوقت"
+  ],
+  "approved_at": "2026-12-23T22:20:00+02:00",
+  "expires_at": "2027-01-23T22:20:00+02:00",
+  "guard": false
+}

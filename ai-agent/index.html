@@ -5453,6 +5453,15 @@ function nvEffectDescribe(toolTitle,effect){
     return 'أداة «'+toolTitle+'» هتكتب في حالتها المحلية:\n'+effect.key+': '+
       q(effect.from==null?'—':effect.from)+' ← '+q(effect.to);
   }
+  /* كارت واحد لكل تغييرات الحالة في التشغيل: كلها أو مفيش. */
+  if(effect.kind==='state_batch'){
+    var ch=Array.isArray(effect.changes)?effect.changes:[];
+    var lines=ch.map(function(c){
+      return '• '+c.key+': '+q(c.from==null?'—':c.from)+' ← '+q(c.to);
+    });
+    return 'أداة «'+toolTitle+'» هتغيّر '+ch.length+' حاجة في حالتها المحلية مرة واحدة:\n'+
+      lines.join('\n')+'\nالموافقة دي على التغييرات دي كلها كوحدة واحدة. لو رفضت، مفيش حاجة منها بتتكتب.';
+  }
   var a=effect.args||{};
   switch(effect.tool){
     case 'schedule_reminder':{
