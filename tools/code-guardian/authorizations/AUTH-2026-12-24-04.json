@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-24-04",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "b26c533ecf4c0e09ca200c960766a31c950cd3d309a1d2e7eaacfd31afd5b818"
+  },
+  "reason": "Page side of the app list: 'اعرض التطبيقات' prints the installed list from the new bridge call, and 'افتح <name>' matches Arabic spoken names against that full list (alias map + Latin skeleton) before falling back to findApp; when nothing is close it shows the nearest five instead of asking for a package name. Also the automatic bundle check on open/resume with chat notices and no user prompt.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 235795399: نوفا مش شايفة التطبيقات",
+    "telegram 235851835: خليها تعرف لوحدها وهي اللي تقول لو فيه حزمة جديدة",
+    "parent: كلر نوت لازم توصل ColorNote، وممنوع سؤال الباكدج"
+  ],
+  "approved_at": "2026-12-24T01:00:00+02:00",
+  "expires_at": "2027-01-24T01:00:00+02:00",
+  "guard": false
+}

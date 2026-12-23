@@ -8,6 +8,7 @@
  * لكل الملفات — دول محتاجين جهاز.
  */
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -160,6 +161,86 @@ if (appName('فيه تحديث على السيرفر') !== '') { bad('جملة �
     if (!/suggestions/.test(body)) { bad('البلوك مش بيعرض الأقرب'); }
     if (!/return;/.test(body)) { bad('البلوك مش بيرجع قبل الموديل'); }
   }
+}
+
+
+/* ---------- مطابقة الأسماء العربية للتطبيقات الإنجليزية + عرض القايمة ---------- */
+const helperStart = PAGE.indexOf('var NV_APP_ALIAS=');
+const helperEnd = PAGE.indexOf('function nvAppName(txt){');
+if (helperStart < 0 || helperEnd < helperStart) { bad('بلوك مطابقة التطبيقات مش في الصفحة'); }
+const APP = new Function(PAGE.slice(helperStart, helperEnd) +
+  '\nreturn {match:nvMatchApp,ask:nvAppsAsk,skel:nvLatSkel};')();
+const FIX = [
+  { label: 'ColorNote', pkg: 'com.socialnmobile.dictapps.notepad.color.note' },
+  { label: 'YouTube', pkg: 'com.google.android.youtube' },
+  { label: 'WhatsApp', pkg: 'com.whatsapp' },
+  { label: 'Instagram', pkg: 'com.instagram.android' },
+  { label: 'Telegram', pkg: 'org.telegram.messenger' },
+];
+[
+  ['كلر نوت', 'com.socialnmobile.dictapps.notepad.color.note'],
+  ['يوتيوب', 'com.google.android.youtube'],
+  ['واتس', 'com.whatsapp'],
+  ['انستجرام', 'com.instagram.android'],
+  ['تليجرام', 'org.telegram.messenger'],
+].forEach(([spoken, pkg]) => {
+  const r = APP.match(spoken, FIX);
+  if (!r.ok || !r.app || r.app.pkg !== pkg) { bad('«' + spoken + '» ما وصلش لـ' + pkg + ' (طلع: ' + JSON.stringify(r.ok ? r.app : r.top && r.top.map(a => a.label)) + ')'); }
+});
+{
+  const miss = APP.match('زورق شراعي', FIX);
+  if (miss.ok) { bad('اسم مش موجود اتطابق مع ' + JSON.stringify(miss.app)); }
+  if (!miss.top || !miss.top.length) { bad('الاسم المش موجود ما رجّعش أقرب أسماء'); }
+}
+if (!APP.ask('اعرض التطبيقات')) { bad('«اعرض التطبيقات» ما اتعرفتش'); }
+if (!APP.ask('إيه التطبيقات اللي عندي')) { bad('«إيه التطبيقات اللي عندي» ما اتعرفتش'); }
+if (APP.ask('افتح يوتيوب')) { bad('«افتح يوتيوب» اتحسبت طلب عرض قايمة'); }
+
+/* الترتيب: عرض القايمة وفتح التطبيق قبل الموديل، والقايمة الكاملة بتتقرا من الجسر. */
+{
+  const listAsk = PAGE.indexOf('nvAppsAsk(_t)');
+  const model = PAGE.indexOf('res=await chatGemini(');
+  if (listAsk < 0) { bad('مفيش مسار عرض التطبيقات'); }
+  else if (!(listAsk < model)) { bad('عرض التطبيقات بعد الموديل'); }
+  if (!/Android\.listApps/.test(PAGE)) { bad('الصفحة مش بتقرا listApps من الجسر'); }
+  const openBlk = PAGE.indexOf('var _full=nvAppsList();');
+  if (openBlk < 0) { bad('مسار «افتح» مش بيجرّب القايمة الكاملة الأول'); }
+  else if (!/nvMatchApp\(_apn,_full\)/.test(PAGE.slice(openBlk, openBlk + 400))) { bad('المسار مش بيستخدم مطابقة القايمة'); }
+  if (!/Android\.findApp\(_apn\)/.test(PAGE)) { bad('مسار الرجوع لـfindApp اتشال'); }
+}
+
+
+/* ---------- الفحص الذاتي للحزمة: بينزّل بس لما فيه أحدث، وبيقوله في الشات ---------- */
+{
+  const start = PAGE.indexOf('var NV_AUTOOTA_BUSY');
+  const end = PAGE.indexOf('async function nvUpCheck(){');
+  if (start < 0 || end < start) { bad('بلوك الفحص الذاتي مش في الصفحة'); }
+  const src = PAGE.slice(start, end).replace(/try\{\s*setTimeout[\s\S]*$/, '');
+  const make = (remoteVer, installed) => {
+    const store = { nvOtaArt: installed ? String(installed) : null };
+    const said = [];
+    const box = {
+      window: { __nvVC: 1324 }, navigator: { onLine: true }, Date, JSON, Number, String, Array, Math,
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+      addMsg: (who, t) => said.push(t), fmtVer: (vc, seq) => vc + '.' + seq, nvLog: () => {},
+      nvOtaRemote: async () => ({ ver: remoteVer, seq: 9, path: 'x.zip', size: 1, sha: 'a', base: 1324, min: 1321 }),
+      nvOtaDownload: async () => { said.push('__download__'); },
+    };
+    vm.createContext(box);
+    vm.runInContext(src, box);
+    return { box, said };
+  };
+  const newer = make(65, 64);
+  await newer.box.nvAutoOta(true);
+  if (!newer.said.includes('__download__')) { bad('مفيش حزمة أحدث والفحص الذاتي ما نزّلش'); }
+  if (!newer.said.some(t => /لقيت نسخة جديدة/.test(t))) { bad('الفحص الذاتي ما قالش في الشات إن فيه نسخة جديدة'); }
+  const same = make(64, 64);
+  await same.box.nvAutoOta(true);
+  if (same.said.includes('__download__')) { bad('الفحص الذاتي نزّل حزمة هي هي اللي عنده'); }
+  /* مفيش سؤال: مفيش أي نداء لتأكيد في المسار */
+  if (/confirmCard|nvRejectChoice\(/.test(src)) { bad('الفحص الذاتي بيسأل قبل التنزيل'); }
+  if (!/visibilitychange/.test(PAGE)) { bad('مفيش فحص عند الرجوع للمقدمة'); }
+  if (!/setTimeout\(function\(\)\{try\{nvAutoOta\(false\)/.test(PAGE)) { bad('مفيش فحص عند الفتح'); }
 }
 
 console.log(failed ? ('FAILURES: ' + failed) : 'ALL PASS');

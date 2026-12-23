@@ -3708,6 +3708,7 @@ async function nvOtaDownload(info){
     /* الفحص فشل: مفيش تخزين أصلًا، و«طبّق» مش موجودة. القرار الوحيد المتاح هو الحذف. */
     var _why='الحزمة دي هتبوظ التطبيق: '+_gate.why.slice(0,3).join(' · ');
     nvOtaMsg(_why+' — مش هتطبق. هفضل على النسخة الشغالة.');
+    try{addMsg('bot','لقيت حزمة بس الفحص رفضها: '+_gate.why.slice(0,2).join(' · ')+' — مش هطبّقها. الأزرار قدامك: احذف / سيبها / ثبّت على كل حال.');}catch(e){}
     try{nvLog('ota','gate rejected v'+String(info.ver||'?')+' | '+_gate.why.join(' | '));}catch(e){}
     var _lforce=false;
     try{
@@ -3738,6 +3739,7 @@ async function nvOtaDownload(info){
   if(!_full.ok){
     var _fwhy='النسخة دي فيها حاجة مكسورة: '+_full.bad.slice(0,3).join(' · ');
     nvOtaMsg(_fwhy+' — مش هتطبق. هتفضل على النسخة الشغالة.');
+    try{addMsg('bot','النسخة الجديدة رفضها الفحص: '+_full.bad.slice(0,2).join(' · ')+' — مش هطبّقها لوحدي. الأزرار: احذف / سيبها / ثبّت على كل حال.');}catch(e){}
     try{nvLog('ota','full gate rejected v'+String(info.ver||'?')+' | '+_full.bad.join(' | '));}catch(e){}
     var _fforce=false;
     try{
@@ -3789,6 +3791,7 @@ async function nvOtaDownload(info){
    try{nvLog('ota','gate passed v'+String(info.ver||'?')+' size '+String(info.size||0)+' sha '+String(want).slice(0,12)+' — '+nvOtaAfterGate(true));}catch(e){}
    if(nvOtaAfterGate(true)==='auto'){
      nvOtaMsg(_sum+'\nبطبّقها دلوقتي.');
+     try{addMsg('bot','الفحص عدّى — نزّلت النسخة '+_ver+' وطبّقتها لوحدي.');}catch(e){}
      try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));try{nvLog('ota','auto-applied bundle v'+String(info.ver||'?'));}catch(e){}}
      catch(e){nvOtaMsg('الحزمة سليمة، بس التطبيق مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
    }else{
@@ -3797,6 +3800,38 @@ async function nvOtaDownload(info){
   });
   }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
 }
+/* ===== الفحص الذاتي للحزمة =====
+   فتحي (٢٤ ديسمبر): «خليها تعرف لوحدها وهي اللي تقوللي لو فيه حزمة جديدة».
+   بتشتغل عند الفتح وعند الرجوع للمقدمة، بتروح على ota.json، ولو فيه أحدث بتنزّل وبتفحص
+   وبتطبّق لو الفحص عدّى (قراره) — وبتقول في الشات. مفيش سؤال منه، ومفيش تطبيق لو الفحص رفض:
+   ساعتها الرسالة بتقول السبب وشاشة الرفض بتظهر بأزرارها. */
+var NV_AUTOOTA_BUSY=false, NV_AUTOOTA_AT=0;
+async function nvAutoOta(force){
+  if(NV_AUTOOTA_BUSY||!navigator||navigator.onLine===false){return;}
+  var now=Date.now();
+  /* كل ٦ ساعات كفاية؛ الرجوع للمقدمة مش معناه فحص كل مرة. */
+  if(!force&&now-NV_AUTOOTA_AT<6*3600*1000){return;}
+  NV_AUTOOTA_BUSY=true;
+  try{
+    var info=null;
+    try{info=await nvOtaRemote();}catch(e){info=null;}
+    if(!info||!info.path){return;}
+    if(Number(info.ver||0)<=Number(localStorage.getItem('nvOtaArt')||0)){return;}
+    var VC=Number(window.__nvVC||0);
+    if(VC&&(Number(info.min||0)>VC||Number(info.base||0)<VC)){return;}
+    NV_AUTOOTA_AT=now;
+    try{addMsg('bot','لقيت نسخة جديدة '+fmtVer(VC,info.seq||1)+' — بنزّلها وبفحصها. لو الفحص عدّى هطبّقها لوحدي وأقولك.');}catch(e){}
+    try{nvLog('ota','auto check found v'+String(info.ver)+' seq '+String(info.seq));}catch(e){}
+    await nvOtaDownload(info);
+  }catch(e){}
+  finally{NV_AUTOOTA_BUSY=false;}
+}
+try{
+  setTimeout(function(){try{nvAutoOta(false);}catch(e){}},9000);
+  document.addEventListener('visibilitychange',function(){
+    try{if(!document.hidden){nvAutoOta(false);}}catch(e){}
+  });
+}catch(e){}
 async function nvUpCheck(){await nvUpCheck0();await nvOtaShow();}
 /* ===== custom SKILL.md skills ===== */
 var CSK=[];try{CSK=JSON.parse(localStorage.getItem('aiCustomSkills')||'[]');}catch(e){CSK=[];}
@@ -9744,6 +9779,91 @@ function nvProjNorm(x){
 function nvProjWords(x){
   return nvProjNorm(x).split(' ').filter(function(w){return w.length>1&&NV_RESUME_STOP.indexOf(w)<0;});
 }
+/* ===== مطابقة أسماء التطبيقات العربية =====
+   فتحي (٢٤ ديسمبر): «كلر نوت» لازم توصل ColorNote. الطبقة الأصلية بتطابق الحروف نفسها،
+   فالعربي مقابل اللاتيني بيدّي صفر. هنا بنطبّع العربي وبنطلّع سواكن لاتينية (كلر نوت → klrnt)
+   وبنقارنها بسواكن اسم التطبيق أو الباكدج. الأسماء المشهورة ليها مرادف مباشر (NV_APP_ALIAS)
+   عشان تبقى مضبوطة مش تقريبية. */
+var NV_APP_ALIAS={'كلر نوت':'colornote','كولر نوت':'colornote','يوتيوب':'youtube','واتس':'whatsapp','واتساب':'whatsapp',
+ 'انستجرام':'instagram','انستقرام':'instagram','فيسبوك':'facebook','فيس بوك':'facebook','تليجرام':'telegram',
+ 'تليكرام':'telegram','جيميل':'gmail','خرايط':'maps','خرائط':'maps','سبوتيفاي':'spotify',
+ 'نتفليكس':'netflix','تيك توك':'tiktok','تيكتوك':'tiktok','سناب':'snapchat','سناب شات':'snapchat','تويتر':'twitter',
+ 'زوم':'zoom','الالة الحاسبة':'calculator','الة حاسبة':'calculator'};
+var NV_AR2LA={'ا':'a','ب':'b','ت':'t','ث':'t','ج':'g','ح':'h','خ':'k','د':'d','ذ':'z','ر':'r','ز':'z','س':'s',
+ 'ش':'s','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'g','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n',
+ 'ه':'h','و':'o','ي':'i','ء':'','ئ':'i','ؤ':'o'};
+function nvArNorm(t){
+  return String(t||'').toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+}
+function nvLatSkel(t){
+  var s=nvArNorm(t).replace(/ /g,''),o='';
+  for(var i=0;i<s.length;i++){var c=s[i];
+    if(NV_AR2LA.hasOwnProperty(c)){o+=NV_AR2LA[c];}
+    else if(/[a-z0-9]/.test(c)){o+=c;}}
+  return o.replace(/[aeiou]/g,'');
+}
+function nvLev(a,b){
+  var m=a.length,n=b.length,i,j,prev=[],cur=[];
+  for(j=0;j<=n;j++){prev[j]=j;}
+  for(i=1;i<=m;i++){cur[0]=i;
+    for(j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));}
+    var t=prev;prev=cur;cur=t;}
+  return prev[n];
+}
+function nvSim(a,b){var m=Math.max(a.length,b.length);return m?1-nvLev(a,b)/m:0;}
+/* أحسن تطبيق للاسم اللي فتحي قاله، من القايمة الكاملة اللي جاية من الجسر. */
+function nvMatchApp(spoken,apps){
+  var q=nvArNorm(spoken),sk=nvLatSkel(spoken);
+  var alias=NV_APP_ALIAS[q]||NV_APP_ALIAS[q.replace(/^ال/,'')]||'';
+  var best=null,bs=0;
+  for(var i=0;i<(apps||[]).length;i++){
+    var a=apps[i]||{},lab=nvArNorm(a.label||''),pkg=String(a.pkg||'').toLowerCase();
+    var lsk=nvLatSkel(a.label||''),psk=nvLatSkel(pkg.split('.').pop()||'');
+    var sc=0;
+    if(lab===q||lab===q.replace(/^ال/,'')){sc=1;}
+    else if(alias&&(lsk===alias||psk===alias||pkg.indexOf(alias)>=0)){sc=0.98;}
+    else if(sk&&lsk&&lsk===sk){sc=0.95;}
+    else if(sk&&psk&&psk===sk){sc=0.93;}
+    else if(sk&&lsk&&Math.min(sk.length,lsk.length)>=3&&(lsk.indexOf(sk)===0||sk.indexOf(lsk)===0)){sc=0.85;}
+    else{sc=Math.max(nvSim(sk,lsk),nvSim(sk,psk));}
+    if(sc>bs){bs=sc;best=a;}
+  }
+  if(best&&bs>=0.8){return {ok:true,app:best,score:bs};}
+  return {ok:false,score:bs,top:nvAppTop(spoken,apps,5)};
+}
+function nvAppTop(spoken,apps,limit){
+  var q=nvArNorm(spoken),sk=nvLatSkel(spoken),out=[];
+  (apps||[]).forEach(function(a){
+    var lsk=nvLatSkel((a&&a.label)||''),sc=Math.max(nvSim(sk,lsk),nvSim(q,nvArNorm((a&&a.label)||'')));
+    out.push({app:a,sc:sc});
+  });
+  out.sort(function(x,y){return y.sc-x.sc;});
+  return out.slice(0,limit||5).map(function(x){return x.app;});
+}
+
+/* قايمة التطبيقات من الجسر، متخزنة دقيقة: كل «افتح» ما يقراش ٥٤٢ تطبيق من الأول. */
+var NV_APPS_CACHE={at:0,list:null};
+function nvAppsList(){
+  if(!window.Android||typeof Android.listApps!=='function'){return null;}
+  var now=Date.now();
+  if(NV_APPS_CACHE.list&&now-NV_APPS_CACHE.at<60000){return NV_APPS_CACHE.list;}
+  var raw=null;
+  try{raw=String(Android.listApps()||'');}catch(e){return null;}
+  var j=null;try{j=JSON.parse(raw);}catch(e){return null;}
+  if(!j||!j.ok||!Array.isArray(j.apps)){return null;}
+  NV_APPS_CACHE={at:now,list:j.apps};
+  return j.apps;
+}
+/* «اعرض التطبيقات» / «إيه التطبيقات اللي عندي» بأشكالها. */
+function nvAppsAsk(txt){
+  var t=nvArNorm(txt);
+  if(!t){return false;}
+  if(/^(التطبيقات|تطبيقاتي|قايمه التطبيقات|قائمة التطبيقات)$/.test(t)){return true;}
+  if(!/(تطبيق|تطبيقات|برنامج|برامج|ابلكيشن|ابليكيشن)/.test(t)){return false;}
+  return /(اعرض|هات|وريني|قوللي|ايه|عايز|عندي|شوف|كل)/.test(t);
+}
 /* «افتح <تطبيق>»: اسم التطبيق من الجملة، أو '' لو مش طلب فتح تطبيق.
    الفتح reversible ومنخفض الخطورة (فتحي ٢٤ ديسمبر)، فالمسار ده بيفتح على طول —
    بس على مطابقة واضحة من الجسر بس؛ لو مفيش تطبيق قريب بنقول الأقرب مش بنخمّن.
@@ -10464,11 +10584,59 @@ async function send(source){
         return;
       }
     }
+    /* «إيه التطبيقات اللي عندي» / «اعرض التطبيقات»: القايمة من الجسر، من غير «مقدرش». */
+    if(_t&&!pendingAttach&&nvAppsAsk(_t)&&window.Android){
+      _i.value='';
+      addMsg('me',_t);
+      var _lmsg='';
+      var _llist=nvAppsList();
+      if(_llist===null){
+        _lmsg=(Android.listApps? 'مش قادرة أقرا قايمة التطبيقات من الجسر دلوقتي — القراءة نفسها فشلت. جرّب تاني، ولو فضلت قوللي.' : 'النسخة المثبتة عندك لسه مش بتعرض القايمة — محتاجة تحديث التطبيق نفسه (APK)، مش تحديث واجهة.');
+      }else if(!_llist.length){
+        _lmsg='الجسر رجع قايمة فاضية — مفيش تطبيقات متسطة اتقريت.';
+      }else{
+        var _lshow=_llist.slice(0,50).map(function(a){return '• '+a.label+' ('+a.pkg+')';});
+        _lmsg='عندك '+_llist.length+' تطبيق متسطب:\n'+_lshow.join('\n')+(_llist.length>50?('\n…وفيه '+(_llist.length-50)+' كمان. قول «اعرض الباقي» وأنا أكمل.'):'');
+      }
+      addMsg('bot',_lmsg);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_lmsg);HIST.push({role:'model',text:_lmsg,ts:Date.now()});}catch(e){}
+      try{nvLog('app','list apps '+( _llist?_llist.length:'failed'));}catch(e){}
+      try{if((voiceOn||liveOn)&&window.Android){speakReply(_lmsg);}}catch(e){}
+      return;
+    }
     /* «افتح <تطبيق>»: قرار حتمي من الكود قبل الموديل — مش عدد أدوات ولا سؤال.
        المطابقة من الجسر (Android.findApp) بالاسم العربي أو الإنجليزي. */
     if(_t&&!pendingAttach&&window.Android&&Android.findApp){
       var _apn=nvAppName(_t);
       if(_apn){
+        /* القايمة الكاملة الأول (لو الجسر بيرجّعها): مطابقة عربية أدق، ومش بنسأل عن الباكدج.
+           لو القايمة مش متاحة، بنرجع لـfindApp زي الأول. */
+        var _full=nvAppsList();
+        if(_full&&_full.length){
+          var _m=nvMatchApp(_apn,_full);
+          if(_m.ok&&_m.app&&_m.app.pkg){
+            _i.value='';
+            addMsg('me',_t);
+            var _ms='بفتح «'+String(_m.app.label||_apn)+'».';
+            try{Android.openApp(_m.app.pkg);}catch(e){_ms='حاولت أفتح «'+String(_m.app.label||_apn)+'» بس الطلب فشل: '+((e&&e.message)||e);}
+            addMsg('bot',_ms);
+            try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ms);HIST.push({role:'model',text:_ms,ts:Date.now()});}catch(e){}
+            try{nvLog('app','open '+_m.app.pkg+' ('+String(_m.score).slice(0,4)+')');}catch(e){}
+            try{if((voiceOn||liveOn)&&window.Android){speakReply(_ms);}}catch(e){}
+            return;
+          }
+          if(_m.top&&_m.top.length){
+            _i.value='';
+            addMsg('me',_t);
+            var _tops=_m.top.slice(0,5).map(function(a){return a.label+' ('+a.pkg+')';}).join(' · ');
+            var _nf='مفيش تطبيق عندك اسمه قريب من «'+_apn+'» من '+_full.length+' تطبيق.\nأقرب اللي عندك: '+_tops+'\nقول الاسم بالظبط وأنا أفتحه — مش هخمّن.';
+            addMsg('bot',_nf);
+            try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_nf);HIST.push({role:'model',text:_nf,ts:Date.now()});}catch(e){}
+            try{nvLog('app','no match in list for '+_apn);}catch(e){}
+            try{if((voiceOn||liveOn)&&window.Android){speakReply(_nf);}}catch(e){}
+            return;
+          }
+        }
         var _afr=null;
         try{_afr=JSON.parse(String(Android.findApp(_apn)||''));}catch(e){_afr=null;}
         if(_afr&&_afr.ok&&_afr.pkg){
