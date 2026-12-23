@@ -182,3 +182,47 @@ test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة 
   assert.match(PAGE, /NovaTasks\.paint\(/, 'مفيش رسم لخطوات المهمة في الشات');
   assert.match(PAGE, /NovaTasks\.resume\(/, 'مفيش كمال بعد ما التطبيق يتقفل');
 });
+
+test('«قارن بين X وY» = بحثين محليين + مقارنة + تجميع', () => {
+  freshStore();
+  const T = fresh();
+  globalThis.NovaKnowledgePage = { search: (q) => ({ hits: [{ text: 'نص عن ' + q, source: 'كتاب ' + q }] }) };
+  const r = T.turn('قارن بين الصبر والشكر');
+  assert.equal(r.handled, true);
+  assert.deepEqual(r.task.steps.map((s) => s.kind), ['lookup', 'lookup', 'compare', 'compose']);
+  assert.equal(r.task.state, 'done');
+  assert.match(r.reply, /كتاب الصبر/);
+  assert.match(r.reply, /كتاب الشكر/);
+  assert.match(r.reply, /2 نتيجة بحث محلي/);
+  delete globalThis.NovaKnowledgePage;
+});
+
+test('المقارنة من نتيجة بحث واحدة بترفض تتنفذ وتقول السبب', () => {
+  freshStore();
+  const T = fresh();
+  const task = T.plan('قارن بين الصبر والشكر', 1).task;
+  const cmp = task.steps[2];
+  const v = T.kinds.compare.verify({}, { values: [{ kind: 'lookup', value: { text: 'واحد', source: 'كتاب' } }] });
+  assert.equal(v.ok, false);
+  assert.match(v.why, /الموجود 1/);
+  assert.equal(T.kinds.compare.run({}, { values: [{ kind: 'lookup', value: { text: 'واحد' } }] }).ok, false);
+  assert.equal(cmp.kind, 'compare');
+});
+
+test('سلسلة حسابية تلات خطوات بتتراكم على نتيجة اللي قبلها', () => {
+  freshStore();
+  const T = fresh();
+  const r = T.turn('احسب ٢+٣ وبعدين اضرب في ٤ وبعدين اطرح ١');
+  assert.equal(r.task.steps.map((s) => s.kind).join(','), 'calc,calc,calc,compose');
+  assert.match(r.reply, /النتيجة: 19/, r.reply);
+});
+
+test('خطوات مخلوطة: بحث محلي بعدين حساب', () => {
+  freshStore();
+  const T = fresh();
+  globalThis.NovaKnowledgePage = { search: (q) => ({ hits: [{ text: 'نص', source: 'كتاب' }] }) };
+  const p = T.plan('دوّر في الكتب عن الصبر وبعدين احسب ٣×٤', 1);
+  assert.equal(p.needed, true);
+  assert.deepEqual(p.task.steps.map((s) => s.kind), ['lookup', 'calc', 'compose']);
+  delete globalThis.NovaKnowledgePage;
+});

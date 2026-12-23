@@ -118,6 +118,24 @@
       },
       undo: function () { return { ok: true, why: 'البحث مش بيغيّر حاجة على الجهاز' }; }
     },
+    compare: {
+      label: 'مقارنة محلية',
+      effect: 'none',
+      verify: function (input, ctx) {
+        var looks = ((ctx && ctx.values) || []).filter(function (v) { return v && v.kind === 'lookup'; });
+        if (looks.length < 2) { return { ok: false, why: 'محتاج نتيجتين بحث محليتين أقارن بينهم، الموجود ' + looks.length }; }
+        return { ok: true, preview: 'هحط النتيجتين جنب بعض بمصادرهم' };
+      },
+      run: function (input, ctx) {
+        var looks = ((ctx && ctx.values) || []).filter(function (v) { return v && v.kind === 'lookup'; }).slice(-2);
+        if (looks.length < 2) { return { ok: false, why: 'محتاج نتيجتين بحث محليتين' }; }
+        var pairs = looks.map(function (v, i) {
+          return { n: i + 1, source: String((v.value && v.value.source) || 'مصدر محلي'), text: String((v.value && v.value.text) || '').slice(0, 300) };
+        });
+        return { ok: true, value: { pairs: pairs, note: 'جنب بعض بمصادرهم، من غير حكم من برّه' } };
+      },
+      undo: function () { return { ok: true, why: 'المقارنة عرض نص بس' }; }
+    },
     compose: {
       label: 'تجميع الرد',
       effect: 'none',
@@ -135,10 +153,15 @@
           if (!v) { continue; }
           if (v.kind === 'calc') { lines.push('خطوة ' + (i + 1) + ' (حساب): ' + fmt(v.value)); }
           else if (v.kind === 'lookup') { lines.push('خطوة ' + (i + 1) + ' (بحث): ' + String(v.value.source || 'مصدر محلي') + ' — ' + String(v.value.text || '').slice(0, 200)); }
+          else if (v.kind === 'compare' && v.value && v.value.pairs) {
+            v.value.pairs.forEach(function (pp) { lines.push('(' + pp.n + ') ' + pp.source + ': ' + String(pp.text || '').slice(0, 200)); });
+          }
         }
         var lastV = vals[vals.length - 1];
         if (lastV) {
-          lines.push('النتيجة: ' + (lastV.kind === 'calc' ? fmt(lastV.value) : String((lastV.value && lastV.value.text) || '').slice(0, 200)));
+          lines.push('النتيجة: ' + (lastV.kind === 'calc' ? fmt(lastV.value)
+            : (lastV.kind === 'compare' ? String(((lastV.value && lastV.value.pairs) || []).length) + ' نتيجة بحث محلي جنب بعض'
+              : String((lastV.value && lastV.value.text) || '').slice(0, 200))));
         }
         var text = lines.join('\n');
         return text ? { ok: true, value: text, why: '' } : { ok: false, why: 'الخطوات خلصت من غير نتيجة تتقال' };
@@ -197,19 +220,38 @@
     return null;
   }
 
+  /* «قارن بين X وY» = بحثين محليين + خطوة مقارنة. مش حكم: عرض النتيجتين بمصادرهم. */
+  function compareIntents(seg) {
+    var s = String(seg || '').trim();
+    var m = s.match(/^(?:و\s*)?(?:قارن|قارنلي|قارن لي)\s*(?:بين|بين كذا)?\s*(.+?)\s*(?:و|مع)\s*(.+)$/);
+    if (!m) { return null; }
+    var a = String(m[1] || '').replace(/[؟?]/g, '').trim();
+    var b = String(m[2] || '').replace(/[؟?]/g, '').trim();
+    if (a.length < 3 || b.length < 3) { return null; }
+    return [
+      { kind: 'lookup', input: { q: a } },
+      { kind: 'lookup', input: { q: b } },
+      { kind: 'compare', input: {} }
+    ];
+  }
+
   function intentOf(seg) { return calcIntent(seg) || lookupIntent(seg) || composeIntent(seg); }
 
   function plan(text, t) {
     var segs = segments(text);
-    if (segs.length < 2) { return { needed: false, why: 'طلب من خطوة واحدة' }; }
+    /* «قارن بين X وY» جزء واحد بس فيه تلات خطوات، فبيتخطّى شرط «جزئين». */
+    if (segs.length < 2 && !compareIntents(segs[0] || '')) { return { needed: false, why: 'طلب من خطوة واحدة' }; }
     var steps = [];
     for (var i = 0; i < segs.length; i++) {
-      var it = intentOf(segs[i]);
-      if (!it) { return { needed: false, why: 'فيه جزء مش عارف أعمله كخطوة: ' + segs[i].slice(0, 40) }; }
-      steps.push({
-        id: uid('s'), kind: it.kind, label: KINDS[it.kind].label, input: it.input,
-        state: 'planned', attempts: 0, effect: KINDS[it.kind].effect || 'none', approved: false
-      });
+      var list = compareIntents(segs[i]) || [intentOf(segs[i])];
+      for (var k = 0; k < list.length; k++) {
+        var it = list[k];
+        if (!it) { return { needed: false, why: 'فيه جزء مش عارف أعمله كخطوة: ' + segs[i].slice(0, 40) }; }
+        steps.push({
+          id: uid('s'), kind: it.kind, label: KINDS[it.kind].label, input: it.input,
+          state: 'planned', attempts: 0, effect: KINDS[it.kind].effect || 'none', approved: false
+        });
+      }
     }
     var hasCompose = steps.some(function (x) { return x.kind === 'compose'; });
     if (!hasCompose) {
