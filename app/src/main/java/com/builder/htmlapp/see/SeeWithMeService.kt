@@ -1,0 +1,304 @@
+package com.builder.htmlapp.see
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.builder.htmlapp.NovaAccessibilityService
+import com.builder.htmlapp.engine.asr.MicOwner
+import com.builder.htmlapp.engine.asr.NovaAsr
+import com.builder.htmlapp.share.AsrModelInstall
+import com.builder.htmlapp.share.AudioSession
+import com.builder.htmlapp.share.NawahAsr
+import com.builder.htmlapp.speech.NovaSpeech
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * «شوف معايا»: الوضع اللي فتحي بيشغّله بإيده، فتقرب الشاشة اللي قدامه وهو بيتكلم.
+ *
+ * ثلاث حاجات بس: يقرا (بصوت) اللي على الشاشة، ينفذ أمر واحد (دوس/اكتب/انزل/ارجع/الرئيسية)،
+ * ويقف لوحده على أي شاشة مش مسموح يقراها. مفيش تشغيل تلقائي: بيبدأ من زرار أو أمر،
+ * وبيبان طول ما هو شغال بشريط فوق الشاشة وإشعار دائم.
+ *
+ * المايك واحد: الوضع بياخده من [MicOwner] باسم "seewithme" ومش بيشتغل لو حد تاني ماسكه.
+ */
+class SeeWithMeService : Service() {
+
+    companion object {
+        const val ACTION_STOP = "nova.see.STOP"
+        const val PREFS = "nova_see"
+        const val KEY_ON = "on"
+        const val KEY_WHY = "why"
+        private const val NOTIF_ID = 2102
+        private const val CHANNEL = "nova_see"
+        private const val TOKEN = "seewithme"
+
+        @JvmStatic fun isOn(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_ON, false)
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var wm: WindowManager
+    private lateinit var speech: NovaSpeech
+    private var strip: LinearLayout? = null
+    private var stripText: TextView? = null
+    private var audio: AudioSession? = null
+    private var busy = false
+    private var speakingUntil = 0L
+    private var stopped = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        speech = NovaSpeech(this, object : NovaSpeech.Sink {
+            override fun postJs(js: String) { }
+            override fun duckMusic(on: Boolean) { }
+            override fun toast(msg: String) { }
+        })
+        NovaAsr.init(AsrModelInstall(this), NawahAsr(this, NawahAsr.defaultDir(this)))
+        channel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (stopped) return START_NOT_STICKY
+        ensureForeground("بتقرا الشاشة اللي قدامك")
+        if (NovaAccessibilityService.instance == null) {
+            say("خدمة إمكانية الوصول مقفولة. فعّلها من «تحكم نوفا» الأول.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startAudio()
+        showStrip()
+        setOn(true, "")
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        stopped = true
+        setOn(false, "")
+        audio?.stop()
+        audio = null
+        MicOwner.release(TOKEN, "see-with-me-stop")
+        hideStrip()
+        try { speech.cancelAll(); speech.shutdown() } catch (_: Throwable) { }
+        worker.shutdownNow()
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    /* ---------- المايك ---------- */
+
+    private fun startAudio() {
+        if (!MicOwner.acquire(TOKEN, MicOwner.State.COMMAND_CAPTURE, null, 1500)) {
+            val held = MicOwner.snapshot()
+            say("المايك مشغول ($held). اقفل اللي ماسكه الأول.")
+            return
+        }
+        val dir = File(filesDir, "see").apply { mkdirs() }
+        audio = AudioSession(
+            this,
+            dir,
+            { file, _, pcm -> onVoice(file, pcm) },
+            { msg -> note(msg) }
+        ).also { it.start() }
+    }
+
+    /** قطعة كلام واحدة: تتفهم على خيط لوحده، والملف بيتشال (مفيش تسجيل بيسيب أثر). */
+    private fun onVoice(file: File, pcm: ShortArray) {
+        file.delete()
+        if (stopped || busy) return
+        if (System.currentTimeMillis() < speakingUntil) return
+        busy = true
+        worker.execute {
+            try {
+                val t = NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)
+                val text = t?.text?.trim().orEmpty()
+                if (text.isEmpty()) return@execute
+                if (t != null && t.confidence > 0 && t.confidence < 0.45) {
+                    say("مش متأكد إني سمعتك. تعيد؟")
+                    return@execute
+                }
+                note("سمعت: " + text)
+                act(SeeWithMe.parse(text))
+            } catch (_: Throwable) {
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /* ---------- التنفيذ ---------- */
+
+    private fun act(order: SeeWithMe.Order) {
+        val svc = NovaAccessibilityService.instance
+        if (svc == null) { say("خدمة إمكانية الوصول اتقفلت."); stopSelf(); return }
+        val pkg = svc.foregroundPackage()
+        if (order.cmd == SeeWithMe.Cmd.STOP) { say("قفلت."); stopSelf(); return }
+        if (order.cmd == SeeWithMe.Cmd.WAIT) { say("مستنية."); return }
+        if (order.cmd == SeeWithMe.Cmd.NONE) {
+            say("مش فاهمة الطلب ده في الوضع ده.")
+            return
+        }
+        val screen = svc.screenText()
+        SeeWithMe.halt(pkg, packageName, screen)?.let {
+            say(it.line)
+            return
+        }
+        when (order.cmd) {
+            SeeWithMe.Cmd.DESCRIBE -> say(SeeWithMe.describe(appLabel(pkg), screen))
+            SeeWithMe.Cmd.READ -> say(SeeWithMe.read(screen))
+            SeeWithMe.Cmd.SCROLL -> say(if (svc.scroll()) "نزلت." else "مفيش حاجة تتنزل.")
+            SeeWithMe.Cmd.BACK -> say(if (svc.back()) "رجعت." else "مش عارفة أرجع.")
+            SeeWithMe.Cmd.HOME -> say(if (svc.home()) "روحت للرئيسية." else "مش عارفة أروح للرئيسية.")
+            SeeWithMe.Cmd.TAP -> {
+                if (order.arg.isBlank()) { say("دوس على إيه؟"); return }
+                val r = svc.tapByText(order.arg)
+                say(if (r.contains("\"ok\":true")) "دوست على ${order.arg}." else "مش لاقية «${order.arg}» على الشاشة.")
+            }
+            SeeWithMe.Cmd.TYPE -> {
+                if (order.arg.isBlank()) { say("أكتب إيه؟"); return }
+                say(if (svc.type(order.arg)) "كتبت." else "مش عارفة أكتب هنا.")
+            }
+            SeeWithMe.Cmd.TASK -> say("المهمة اللي فيها كذا خطوة من صفحة نوفا: «مهمة على الموبايل». الوضع ده خطوة واحدة في المرة.")
+            SeeWithMe.Cmd.STOP, SeeWithMe.Cmd.WAIT, SeeWithMe.Cmd.NONE -> Unit
+        }
+    }
+
+    private fun appLabel(pkg: String?): String? {
+        if (pkg.isNullOrBlank()) return null
+        return try {
+            val pm = packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** الرد بالصوت، والميك بيسكت وقته (الصدى مش أمر). */
+    private fun say(text: String) {
+        if (text.isBlank()) return
+        note(text)
+        MicOwner.moveTo(TOKEN, MicOwner.State.TTS_PLAYBACK)
+        speakingUntil = System.currentTimeMillis() + 1_500L + text.length * 65L
+        try { speech.speakSystem(text) } catch (_: Throwable) { }
+        handler.postDelayed({
+            if (!stopped) MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
+        }, 1_600L + text.length * 65L)
+    }
+
+    /* ---------- اللي بيبان ---------- */
+
+    private fun setOn(on: Boolean, why: String) {
+        try {
+            getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_ON, on).putString(KEY_WHY, why).apply()
+        } catch (_: Throwable) { }
+    }
+
+    private fun channel() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL) != null) return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "شوف معايا", NotificationManager.IMPORTANCE_LOW))
+    }
+
+    private fun ensureForeground(text: String) {
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, com.builder.htmlapp.MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, SeeWithMeService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
+        b.setContentTitle("شوف معايا شغالة")
+        b.setContentText(text)
+        b.setSmallIcon(android.R.drawable.ic_menu_view)
+        b.setOngoing(true)
+        b.setContentIntent(open)
+        b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stop)
+        val n = b.build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    private fun showStrip() {
+        if (!Settings.canDrawOverlays(this) || strip != null) return
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setBackgroundColor(0xE60B1220.toInt())
+        row.setPadding(28, 14, 20, 14)
+        val dot = TextView(this).apply {
+            text = "\u25CF"
+            setTextColor(0xFF34D399.toInt())
+            textSize = 13f
+            setPadding(0, 0, 12, 0)
+        }
+        val t = TextView(this).apply {
+            text = "شوف معايا شغالة"
+            setTextColor(0xFFE2E8F0.toInt())
+            textSize = 13f
+        }
+        val stop = TextView(this).apply {
+            text = "إيقاف"
+            setTextColor(0xFFFF8A80.toInt())
+            textSize = 13f
+            setPadding(28, 0, 8, 0)
+            setOnClickListener { stopSelf() }
+        }
+        row.addView(dot)
+        row.addView(t)
+        row.addView(stop)
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        lp.gravity = Gravity.TOP
+        lp.y = 0
+        try { wm.addView(row, lp) } catch (_: Throwable) { return }
+        strip = row
+        stripText = t
+    }
+
+    private fun note(line: String) {
+        handler.post { stripText?.text = "شوف معايا · " + line }
+    }
+
+    private fun hideStrip() {
+        val v = strip ?: return
+        try { wm.removeView(v) } catch (_: Throwable) { }
+        strip = null
+        stripText = null
+    }
+}

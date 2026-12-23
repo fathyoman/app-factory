@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-2026-12-24-08",
+  "surfaces": ["voice-engine", "navigation", "gemini", "auth-config"],
+  "files": ["ai-agent/index.html", "app/src/main/java/com/builder/htmlapp/MainActivity.java", "app/src/main/AndroidManifest.xml"],
+  "accept": {
+    "ai-agent/index.html": "c2aca47b14e33aafa113c5e11f88346b573fb6311155522b08ae0c260b997ece",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "05bc0ba003152336f3ebad3f01466e217122084a6be583dc89e31ffdf384410e",
+    "app/src/main/AndroidManifest.xml": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5"
+  },
+  "reason": "«شوف معايا»: وضع مشاركة شاشة يدوي بالكامل (فتحي بيشغّله ويقفله بإيده). زرار واحد في الصفحة + حالة، وبريدج تشغيل/إيقاف وحالة للخدمة الأمامية الجديدة، وتسجيل الخدمة في المانيفست. مفيش تشغيل تلقائي، والفلوس مرفوضة تمامًا، والشاشات المالية والباسورد مش بتتقرا.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر): التصميم مقبول. الاسم «شوف معايا» مناسب. ابدأ التنفيذ على كده.",
+    "parent (٢٤ ديسمبر): «أنا اللي أشغّله» — مشاركة الشاشة يدوية بالكامل، مفيش تشغيل تلقائي",
+    "parent (٢٤ ديسمبر): الفلوس مرفوضة تمامًا مش «بتأكيد»، والشاشات المالية والباسورد مش بتتقرا خالص، والوضع يقف عليها"
+  ],
+  "approved_at": "2026-12-24T01:45:00+02:00",
+  "expires_at": "2027-01-24T01:45:00+02:00",
+  "guard": false
+}

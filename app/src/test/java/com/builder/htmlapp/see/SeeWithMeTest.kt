@@ -1,0 +1,79 @@
+package com.builder.htmlapp.see
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** «شوف معايا»: الأمر من الكلام العادي، والوقوف على الشاشات اللي مش من حقها تتقرا. */
+class SeeWithMeTest {
+
+    private val own = "com.fathyoman.aiagent"
+
+    @Test fun describeIsUnderstoodInOrdinaryWords() {
+        assertEquals(SeeWithMe.Cmd.DESCRIBE, SeeWithMe.parse("إنت شايفة إيه؟").cmd)
+        assertEquals(SeeWithMe.Cmd.DESCRIBE, SeeWithMe.parse("شايفة ايه دلوقتي").cmd)
+        assertEquals(SeeWithMe.Cmd.DESCRIBE, SeeWithMe.parse("ايه اللي قدامي").cmd)
+    }
+
+    @Test fun readAndMove() {
+        assertEquals(SeeWithMe.Cmd.READ, SeeWithMe.parse("اقرا اللي مكتوب").cmd)
+        assertEquals(SeeWithMe.Cmd.SCROLL, SeeWithMe.parse("انزل تحت").cmd)
+        assertEquals(SeeWithMe.Cmd.BACK, SeeWithMe.parse("ارجع").cmd)
+        assertEquals(SeeWithMe.Cmd.HOME, SeeWithMe.parse("الرئيسية").cmd)
+    }
+
+    @Test fun tapKeepsTheArgumentAsItWasSaid() {
+        val o = SeeWithMe.parse("دوس على إرسال")
+        assertEquals(SeeWithMe.Cmd.TAP, o.cmd)
+        assertEquals("إرسال", o.arg)
+        val p = SeeWithMe.parse("اضغط بحث")
+        assertEquals(SeeWithMe.Cmd.TAP, p.cmd)
+        assertEquals("بحث", p.arg)
+    }
+
+    @Test fun typeKeepsTheWordsNotTheVerb() {
+        val o = SeeWithMe.parse("اكتب صباح الخير")
+        assertEquals(SeeWithMe.Cmd.TYPE, o.cmd)
+        assertEquals("صباح الخير", o.arg)
+    }
+
+    @Test fun stopAndWait() {
+        assertEquals(SeeWithMe.Cmd.STOP, SeeWithMe.parse("اقفلي").cmd)
+        assertEquals(SeeWithMe.Cmd.STOP, SeeWithMe.parse("خلصنا").cmd)
+        assertEquals(SeeWithMe.Cmd.WAIT, SeeWithMe.parse("استنى").cmd)
+    }
+
+    @Test fun unknownIsNoneNotAGuess() {
+        assertEquals(SeeWithMe.Cmd.NONE, SeeWithMe.parse("النهاردة الجو حلو").cmd)
+        assertEquals(SeeWithMe.Cmd.NONE, SeeWithMe.parse("").cmd)
+    }
+
+    @Test fun describeUsesTheScreenInFrontOfIt() {
+        val screen = "[0] Button \"إرسال\" (10,20)\n[1] EditText \"اكتب رسالة\" (10,40)\n[2] Button \"إرسال\" (10,60)"
+        val line = SeeWithMe.describe("واتساب", screen)
+        assertEquals(true, line.contains("واتساب"))
+        assertEquals(true, line.contains("اكتب رسالة"))
+        assertEquals(1, line.split("إرسال").size - 1)
+    }
+
+    @Test fun privateAndOwnScreensAreNotRead() {
+        assertNotNull(SeeWithMe.halt("com.bank.misr", own, "أي حاجة"))
+        assertNotNull(SeeWithMe.halt(own, own, "أي حاجة"))
+        assertNotNull(SeeWithMe.halt(null, own, "أي حاجة"))
+        assertNull(SeeWithMe.halt("com.whatsapp", own, "محادثة عادية"))
+    }
+
+    @Test fun aScreenWaitingForThePersonStopsTheMode() {
+        val hit = SeeWithMe.halt("com.whatsapp", own, "اكتب كود التحقق اللي وصلك")
+        assertNotNull(hit)
+        assertEquals("verification_code", hit?.kind)
+    }
+
+    @Test fun readIsCappedNotCutSilently() {
+        val long = "ا".repeat(SeeWithMe.MAX_READ + 100)
+        val out = SeeWithMe.read(long)
+        assertEquals(true, out.length > SeeWithMe.MAX_READ)
+        assertEquals(true, out.endsWith("والباقي كتير."))
+    }
+}

@@ -27,6 +27,7 @@ import android.widget.Toast
 import com.builder.htmlapp.NovaAccessibilityService
 import com.builder.htmlapp.engine.EdgeGuard
 import com.builder.htmlapp.engine.asr.AsrGate
+import com.builder.htmlapp.engine.asr.MicOwner
 import com.builder.htmlapp.engine.asr.AsrInstaller
 import com.builder.htmlapp.engine.asr.AsrInstall
 import com.builder.htmlapp.engine.asr.AsrPlan
@@ -69,6 +70,9 @@ class FloatingShareService : Service() {
          * Default false: Fa's first idea was one tap, one post.
          */
         private const val TAP_IS_SESSION = false
+
+        /** The microphone token this session holds while it records. */
+        const val SHARE_MIC = "share"
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -341,15 +345,19 @@ class FloatingShareService : Service() {
             { msg -> log(msg) }
         ).also { it.start() }
 
-        if (ShareLaunch.hasMic(this)) {
+        /* المايك واحد: الجلسة بتاخده من MicOwner باسمها، ومبتفتحش مسجل لو حد تاني ماسكه
+           (وضع «شوف معايا» مثلاً). الصوت جزء من الجلسة، والشاشة بتكمل لو المايك مشغول. */
+        if (!ShareLaunch.hasMic(this)) {
+            toast(ShareStrings.MIC_NEEDED)
+        } else if (!MicOwner.acquire(SHARE_MIC, MicOwner.State.LIVE_SESSION, null, 1500)) {
+            toast("المايك مشغول (" + MicOwner.snapshot() + ")، الجلسة شغالة من غير صوت.")
+        } else {
             audio = AudioSession(
                 this,
                 store.dir,
                 { file, durationMs, pcm -> onVoiceChunk(file, durationMs, pcm) },
                 { msg -> toast(msg) }
             ).also { it.start() }
-        } else {
-            toast(ShareStrings.MIC_NEEDED)
         }
         ensureAsrModel()
         sessionOn = true
@@ -368,6 +376,7 @@ class FloatingShareService : Service() {
         handler.removeCallbacks(ticker)
         audio?.stop()
         audio = null
+        MicOwner.release(SHARE_MIC, "share-session-end")
         live?.stop()
         live = null
         projection = null

@@ -683,6 +683,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="inputRow">
 <button id="nvModelPill" type="button" onclick="try{NovaPin.sheet()}catch(e){}" aria-label="اختار الموديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span id="nvModelPillT">تلقائي</span></button>
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
+<button id="seeBtn" onclick="seeTog()" title="شوف معايا" aria-label="شوف معايا" style="color:#94a3b8">👁</button>
 <input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')nvPress('typed')">
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
@@ -9159,6 +9160,29 @@ window.__onVoiceError=function(code){mqRestore();
 };
 window.__onSpeakDone=function(){/* A reply spoken by the phone engine or by Piper has no audio clock to
   measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;var _vs=voicePlayed(window.__nvVoiceT0,Date.now());if(_vs>0){TAILR.voiceSec=_vs;TAILR.voiceAt=Date.now();}window.__nvVoiceT0=0;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+/* ===== «شوف معايا»: وضع يدوي، فتحي بيشغّله بإيده ويقفله بإيده ===== */
+var SEE={on:false};
+function seePaint(){
+  var b=document.getElementById('seeBtn');if(!b){return;}
+  b.style.color=SEE.on?'#ff8a80':'#94a3b8';
+  b.style.background=SEE.on?'rgba(255,82,82,.18)':'transparent';
+  b.title=SEE.on?'شوف معايا شغالة — دوس تقفل':'شوف معايا';
+}
+function seeSync(){
+  try{if(!window.Android||!Android.seeWithMeState){return;}
+    var s=JSON.parse(Android.seeWithMeState()||'{}');SEE.on=!!s.on;seePaint();}catch(e){}
+}
+function seeTog(){
+  if(!window.Android||!Android.seeWithMe){addMsg('bot','وضع «شوف معايا» بيشتغل من التطبيق بس.');return;}
+  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
+  var ok=false;try{ok=Android.seeWithMe(true);}catch(e){ok=false;}
+  if(!ok){addMsg('bot','مش عارف أشغّل «شوف معايا»: خدمة إمكانية الوصول مقفولة. فعّلها من «تحكم نوفا» الأول.');return;}
+  SEE.on=true;seePaint();
+  addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «اقرا اللي مكتوب»، وقول «اقفلي» لما تخلص. الشاشات اللي فيها بنك أو باسورد مش هقراها.');
+}
+try{seeSync();}catch(e){}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){try{seeSync();}catch(e){}}});
+
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 

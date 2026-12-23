@@ -52,6 +52,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="personal assistant: keeps the owner's scheduled alerts and his own chat bridge alive between app launches"/>
         </service>
         <service android:name=".share.FloatingShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <service android:name=".see.SeeWithMeService" android:exported="false" android:foregroundServiceType="microphone"/>
         <activity android:name=".share.ShareConsentActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".share.ShareSetupActivity" android:exported="false"/>
         <activity android:name=".share.DiagActivity" android:exported="false" android:label="تشخيص الصوت"/>

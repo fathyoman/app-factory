@@ -2392,6 +2392,35 @@ public class MainActivity extends Activity {
                 try { return svc.tapByText(query); } catch (Throwable t) { return "{\"ok\":false,\"why\":\"failed\"}"; }
             }
 
+            /**
+             * «شوف معايا»: وضع بيشغّله فتحي بإيده (زرار أو أمر)، وبيقفل بزرار أو أمر.
+             * التشغيل من هنا بيروح لخدمة أمامية عشان الوضع يفضل شغال وهو في تطبيق تاني.
+             */
+            @JavascriptInterface public boolean seeWithMe(boolean on) {
+                if (!isTrustedCaller()) { return false; }
+                try {
+                    android.content.Intent i = new android.content.Intent(MainActivity.this, com.builder.htmlapp.see.SeeWithMeService.class);
+                    if (on) {
+                        if (com.builder.htmlapp.NovaAccessibilityService.instance == null) { return false; }
+                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                    } else {
+                        stopService(i);
+                    }
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
+            }
+
+            /** حالة الوضع ومين ماسك المايك، بنص واحد للصفحة. */
+            @JavascriptInterface public String seeWithMeState() {
+                if (!isTrustedCaller()) { return "{\"on\":false}"; }
+                boolean on = com.builder.htmlapp.see.SeeWithMeService.isOn(MainActivity.this);
+                String mic = "";
+                try { mic = com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.snapshot().replace("\"", ""); } catch (Throwable ignored) {}
+                return "{\"on\":" + on + ",\"mic\":\"" + mic + "\"}";
+            }
+
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();

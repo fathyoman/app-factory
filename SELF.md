@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 170 زرار · 15 جسر · 29 صلاحية · 126 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 171 زرار · 15 جسر · 29 صلاحية · 126 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -37,18 +37,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1528
+- **الإعدادات** (settings) — ai-agent/index.html:1529
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2643
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2644
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:9665
-  - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:11638
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:9689
+  - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:11662
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
-## كل الأزرار (170)
+## كل الأزرار (171)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -150,6 +150,7 @@
 | modeChip | زرار cycleMode | cycleMode() | إغلاق |
 | nvModelPill | اختار الموديل | try{NovaPin.sheet()}catch(e){} | اختار الموديل |
 | offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
+| seeBtn | شوف معايا | seeTog() | شوف معايا |
 | attachBtn | attachBtn | document.getElementById('attachFile').click() | attachBtn |
 | camBtn | camBtn | openCamera() | camBtn |
 | studyBtn | studyBtn | toggleStudy() | studyBtn |
