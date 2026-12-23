@@ -65,7 +65,7 @@ test('الموديول بيتحمّل، وبيعرّض الفهرس والسجل
   assert.equal(typeof T.beforeBuild, 'function');
   assert.equal(typeof T.create, 'function');
   assert.equal(T.ALERT_AT, 3);
-  assert.deepEqual(Array.from(T.OUTCOMES), ['ok', 'fail', 'denied', 'pending']);
+  assert.deepEqual(Array.from(T.OUTCOMES), ['ok', 'fail', 'denied', 'pending', 'cancelled', 'aborted']);
 });
 
 test('مفيش كود حر ولا شبكة ولا تنفيذ في الملف', () => {
@@ -115,6 +115,10 @@ test('أدوات نوفا المصنوعة وأدوات المنطق بتدخل 
   assert.ok(forge && forge.id === F.declName(made.tool), 'أداة نوفا مش في الفهرس');
   assert.equal(forge.label, 'عداد القهوة');
   assert.equal(forge.template, 'counter');
+  // وقت البناء الأصلي ظاهر في الفهرس، ومش وقت آخر استخدام.
+  assert.ok(forge.madeAt > 0, 'madeAt مش في الفهرس');
+  assert.equal(forge.madeAt, Number(made.tool.madeAt));
+  assert.ok(compose.madeAt === 0 || compose.madeAt > 0);
   assert.ok(compose && compose.id === 'comp_wird_chain', 'أداة المنطق مش في الفهرس');
   assert.equal(compose.label, 'سلسلة الورد');
   // نوعها بيتستنتج من خطواتها عن طريق NovaCompose، مش من جدول الصفحة.
@@ -174,6 +178,18 @@ test('معرّف مش معرّف (نص حر) بيترفض بدل ما يتخزن
   assert.equal(store.has(T.LOG_KEY), false, 'اتكتب سجل لمعرّف مرفوض');
 });
 
+test('معرّف شكله سليم بس مش مسجّل في الفهرس بيترفض وما بيتخزنش', () => {
+  const { T, store } = load();
+  const r = T.record('tool_that_never_existed', 'ok');
+  assert.equal(r.ok, false);
+  assert.equal(r.why, 'not_indexed');
+  assert.equal(store.has(T.LOG_KEY), false, 'اتكتب سجل لمعرّف مش مسجّل');
+
+  // والمسجّل بيمشي عادي.
+  assert.equal(T.record('search_web', 'ok').ok, true);
+  assert.equal(T.entry('search_web').uses, 1);
+});
+
 test('نتيجة مش من القايمة بتترفض، والسجل ما بيتغيّرش', () => {
   const { T } = load();
   assert.equal(T.record('search_web', 'نجحت').ok, false);
@@ -182,25 +198,49 @@ test('نتيجة مش من القايمة بتترفض، والسجل ما بي�
 
 /* ------------------------------------------------------------------ التنبيه */
 
-test('الرفض وانتظار الإذن مش فشل ومابيزودوش عدّاد الإخفاقات', () => {
+test('الرفض وانتظار الإذن والإلغاء والانقطاع محايدين: مابيزودوش ومابيصفّروش', () => {
   const { T } = load();
   T.record('send_telegram', 'fail', 'timeout');
   assert.equal(T.entry('send_telegram').fails, 1);
 
-  const denied = T.record('send_telegram', 'denied');
-  assert.equal(denied.entry.fails, 0, 'الرفض اتحسب فشل');
-  assert.equal(denied.entry.bad, 1, 'الرفض اتضاف على إجمالي الفشل');
-  assert.equal(denied.entry.out, 'denied');
-  assert.equal(denied.alert, false);
+  // الحالة المحايدة بتسيب السلسلة زي ما هي: مش بتزيدها ومش بتصفّرها.
+  for (const neutral of ['denied', 'pending', 'cancelled', 'aborted']) {
+    const r = T.record('send_telegram', neutral);
+    assert.equal(r.entry.out, neutral);
+    assert.equal(r.entry.fails, 1, neutral + ' غيّرت عدّاد الإخفاقات');
+    assert.equal(r.entry.bad, 1, neutral + ' اتضافت على إجمالي الفشل');
+    assert.equal(r.alert, false);
+  }
 
-  const pending = T.record('send_telegram', 'pending');
-  assert.equal(pending.entry.fails, 0, 'انتظار الإذن اتحسب فشل');
-  assert.equal(pending.entry.bad, 1);
-  assert.equal(pending.entry.out, 'pending');
-
-  // ١٠ رفض ورا بعض ما بيعملوش تنبيه.
+  // ١٠ رفض ورا بعض ما بيعملوش تنبيه من نفسهم.
   for (let i = 0; i < 10; i += 1) { T.record('send_telegram', 'denied'); }
   assert.deepEqual(Array.from(T.alerts()), []);
+  assert.equal(T.entry('send_telegram').fails, 1);
+});
+
+test('الرفض في نص السلسلة ما بيمسحش التنبيه: فشل، فشل، رفض، فشل = تنبيه', () => {
+  const { T } = load();
+  T.record('send_telegram', 'fail', 'timeout');
+  T.record('send_telegram', 'fail', 'timeout');
+  const denied = T.record('send_telegram', 'denied');
+  assert.equal(denied.entry.fails, 2, 'الرفض صفّر السلسلة');
+  assert.equal(denied.alert, false);
+
+  const third = T.record('send_telegram', 'fail', 'tool_error');
+  assert.equal(third.entry.fails, 3);
+  assert.equal(third.alert, true, 'التنبيه ما ظهرش بعد ٣ إخفاقات متتالية');
+  assert.equal(third.firstAlert, true);
+  assert.deepEqual(Array.from(T.alerts()), ['send_telegram']);
+
+  // وتنبيه قايم قبل كده بيفضل قايم بعد رفض أو انتظار إذن.
+  const keep = T.record('send_telegram', 'denied');
+  assert.equal(keep.alert, true, 'الرفض شال التنبيه');
+  assert.equal(T.entry('send_telegram').fails, 3);
+
+  // النجاح الحقيقي بس هو اللي بيصفّر.
+  const ok = T.record('send_telegram', 'ok');
+  assert.equal(ok.entry.fails, 0);
+  assert.equal(ok.alert, false);
 });
 
 test('٣ إخفاقات متتالية = تنبيه واحد، والنجاح بيصفّره', () => {
@@ -235,7 +275,8 @@ test('مفيش تعطيل تلقائي: الأداة فاضلة في الفهر�
 /* ------------------------------------------------------------------ الحدود والحذف */
 
 test('حد الحجم: العدد والبايتات، والأقدم استخدامًا بيتشال', () => {
-  const { T, store } = load();
+  const many = [{ function_declarations: Array.from({ length: 500 }, (_, i) => ({ name: 'tool_' + i, parameters: {} })) }];
+  const { T, store } = load({ tools: many, gatekind: {} });
   for (let i = 0; i < 500; i += 1) { T.record('tool_' + i, 'ok'); }
   const log = JSON.parse(store.get(T.LOG_KEY));
   assert.ok(Object.keys(log).length <= T.MAX_ENTRIES, 'العدد زاد: ' + Object.keys(log).length);
@@ -245,19 +286,45 @@ test('حد الحجم: العدد والبايتات، والأقدم استخد
 });
 
 test('حذف الأداة بيحذف سجلها، والتنضيف بيشيل اللي الأداة بتاعته اختفت', () => {
-  const { T } = load();
+  const { T, store } = load();
   T.record('search_web', 'ok');
   T.record('send_telegram', 'ok');
   assert.equal(T.forget('search_web').removed, true);
   assert.equal(T.entry('search_web'), null);
   assert.ok(T.entry('send_telegram'));
 
-  // أداة اتشالت من السجل وهي لسه في سجل الاستخدام → prune بيشيلها.
-  T.record('tool_that_died', 'ok');
+  // أداة اتشالت من السجل بعد ما كان ليها سجل استخدام → prune بيشيلها.
+  const log = JSON.parse(store.get(T.LOG_KEY));
+  log['tool_that_died'] = { at: 1, out: 'ok', code: '', uses: 1, ok: 1, fails: 0, bad: 0, alert: false };
+  store.set(T.LOG_KEY, JSON.stringify(log));
+
   const p = T.prune();
+  assert.equal(p.held, false);
   assert.deepEqual(Array.from(p.removed), ['tool_that_died']);
   assert.ok(T.entry('send_telegram'));
   assert.deepEqual(Array.from(T.prune().removed), []);
+});
+
+test('مصدر ما اتقريش = مفيش حذف: prune بيمسك بدل ما يضيّع سجلات', () => {
+  const { T, store, ctx } = load();
+  T.record('search_web', 'ok');
+  const log = JSON.parse(store.get(T.LOG_KEY));
+  log['tool_from_a_source_that_failed'] = { at: 1, out: 'ok', code: '', uses: 1, ok: 1, fails: 0, bad: 0, alert: false };
+  store.set(T.LOG_KEY, JSON.stringify(log));
+
+  // سجل الأدوات السحابية نفسه بقى مش موجود → قراءة ناقصة.
+  delete ctx.TOOLS;
+  const p = T.prune();
+  assert.equal(p.held, true, 'prune حذف على أساس قراءة ناقصة');
+  assert.deepEqual(Array.from(p.removed), []);
+  assert.ok(T.entry('tool_from_a_source_that_failed'), 'السجل اتشال مع إن المصدر ما اتقريش');
+  assert.ok(T.entry('search_web'));
+
+  // ولما المصدر يرجع، الحذف يحصل.
+  ctx.TOOLS = JSON.parse(JSON.stringify(CLOUD));
+  const again = T.prune();
+  assert.equal(again.held, false);
+  assert.deepEqual(Array.from(again.removed), ['tool_from_a_source_that_failed']);
 });
 
 /* ------------------------------------------------------------------ الاسترجاع */
