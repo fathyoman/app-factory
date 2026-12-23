@@ -9458,13 +9458,37 @@ function nvInitReasons(now){
         text:'أنا قلت قبل كده إني هرجع لك بـ'+String(x.what||'')+'. تحب نخلصها؟'});
     });
   }catch(e){}
+  /* مهمة مفتوحة في aiTasks: أهم سبب عملي، وبيبقى سؤال مباشر. */
+  try{
+    var tk=(typeof openTasks==='function')?openTasks():(JSON.parse(localStorage.getItem('aiTasks')||'[]')||[]).filter(function(t){return t&&!t.done;});
+    tk.slice(0,1).forEach(function(t){
+      var nm=String((t&&(t.title||t.t))||'').trim();
+      if(!nm){return;}
+      out.push({kind:'task',key:'مهمة:'+nm,why:'مهمة مفتوحة: '+nm,
+        text:'فاضل مهمة مفتوحة: «'+nm+'». تحب نبدأ فيها دلوقتي؟'});
+    });
+  }catch(e){}
+  /* خيط كلام من امبارح مالهوش متابعة: آخر رسالة من فتحي قبل النهارده، ولسه مفيش رد بعده النهارده. */
+  try{
+    var nowD=nvInitDayKey(now),said=null;
+    for(var hi=HIST.length-1;hi>=0;hi--){
+      var hm=HIST[hi];
+      if(!hm||hm.role!=='user'){continue;}
+      if(nvInitDayKey(Number(hm.ts)||0)!==nowD){said=hm;break;}
+    }
+    if(said&&String(said.text||'').trim().length>12){
+      var topic=String(said.text).replace(/\s+/g,' ').trim().slice(0,60);
+      out.push({kind:'thread',key:'خيط:'+topic,why:'كلام من امبارح من غير متابعة: '+topic,
+        text:'امبارح كنت بتقول «'+topic+'» — تحب نكمّل فيه النهاردة؟'});
+    }
+  }catch(e){}
   /* سبب رابع: تصحيح قديم لسه مفتوح (درس اتسجل ومحصلش بعده حاجة). */
   var ls=nvLessons();
   /* الدرس وظيفته يسكّت السؤال اللي اتصحّح، مش يبقى هو نفسه بداية كلام. عشان كده لازم يكون
      مفتوح صريح (open:true) عشان يتقال. */
   var openL=ls.filter(function(l){return l&&l.open===true&&l.what;}).slice(-1)[0];
   if(openL){out.push({kind:'lesson',key:'درس:'+String(openL.key||''),why:'تصحيح سابق: '+String(openL.what),
-    text:'آخر تصحيح منك كان: '+String(openL.what)+'. أخدت بالي ومش هعمل زي اللي اتصلّح تاني.'});}
+    text:'آخر تصحيح منك كان: «'+String(openL.what).slice(0,80)+'» — أعمل إيه بالظبط عشان ما يتكررش؟'});}
   return out;
 }
 /* القرار كله هنا: نقي، ومخزّن، ومقروء من الفعل. */
@@ -9528,7 +9552,8 @@ function nvInitCommand(txt){
 function nvInitOnOpen(at){
   var now=(Number(at)>0?Number(at):Date.now());
   var d=nvInitDecide(now);
-  if(!d.fire){return false;}
+  /* اللوج إلزامي في كل فتح: عايزين نعرف كام مرة اتكلمت وكام مرة سكتت وليه. */
+  if(!d.fire){try{nvLog('init','silent: '+String(d.why||''));}catch(e){}return false;}
   var text=nvInitText(d.reason);
   if(!text){return false;}
   try{addMsg('bot',text);}catch(e){return false;}
@@ -9536,6 +9561,7 @@ function nvInitOnOpen(at){
   try{if(window.Android&&Android.notify){Android.notify('نوفا',text);}}catch(e){}
   try{if((voiceOn||liveOn)&&window.Android){speakReply(text);}}catch(e){}
   nvInitMark(now,d.reason,'open');
+  try{nvLog('init','fired: '+String((d.reason&&d.reason.kind)||'')+' — '+String((d.reason&&d.reason.why)||'')+' | '+text.slice(0,80));}catch(e){}
   return true;
 }
 window.NovaInit={decide:nvInitDecide,mark:nvInitMark,snooze:nvInitSnooze,mute:nvInitMute,reasons:nvInitReasons,
