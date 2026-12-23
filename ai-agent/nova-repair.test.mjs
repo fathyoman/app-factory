@@ -22,6 +22,7 @@ function load() {
 const HEX_A = 'a'.repeat(64);
 const HEX_B = 'b'.repeat(64);
 const PATH = '/data/packs/sample.db';
+const TARGET = '/data/packs/live.db';
 
 function host(opts = {}) {
   const calls = [];
@@ -60,8 +61,8 @@ function finding(code, evidence) {
   return { code, title_ar: 'عطل', why_ar: 'سبب', severity: 'medium', evidence };
 }
 
-const partial = () => finding('download_partial', { got: 40, want: 100, path: PATH, sha256: HEX_B });
-const badPack = () => finding('pack_bad_hash', { id: 'p', got_sha: HEX_A, want_sha: HEX_B, path: PATH, size: 100 });
+const partial = () => finding('download_partial', { got: 40, want: 100, path: PATH, sha256: HEX_B, target: TARGET });
+const badPack = () => finding('pack_bad_hash', { id: 'p', got_sha: HEX_A, want_sha: HEX_B, path: PATH, size: 100, target: TARGET });
 const badFlag = () => finding('setting_invalid', { key: 'mode', value: 'x', fallback: 'auto', allowed: ['auto', 'manual'] });
 
 test('٣ وصفات ثابتة بالظبط، ومفيش عملية بترجّع ملفًا تالفًا', () => {
@@ -75,7 +76,7 @@ test('٣ وصفات ثابتة بالظبط، ومفيش عملية بترجّع
 test('الكشف بيطلّع الأسباب بأدلتها، ومابيغيّرش المدخلات', () => {
   const api = load();
   const input = [
-    { kind: 'download', state: 'stopped', got: 40, want: 100, path: PATH, sha256: HEX_B },
+    { kind: 'download', state: 'stopped', got: 40, want: 100, path: PATH, sha256: HEX_B, target: TARGET },
     { kind: 'pack', state: 'bad_hash', id: 'p', got_sha: HEX_A, want_sha: HEX_B, path: PATH, size: 100 },
     { kind: 'setting', state: 'invalid', key: 'mode', value: 'x', fallback: 'auto', allowed: ['auto', 'manual'] }
   ];
@@ -89,12 +90,12 @@ test('مفيش دليل = مفيش وصفة، ومفيش أي نداء', async (
   const api = load();
   const h = host();
   const cases = [
-    finding('download_partial', { got: 0, want: 100, path: PATH, sha256: HEX_B }),
-    finding('download_partial', { got: 100, want: 100, path: PATH, sha256: HEX_B }),
-    finding('download_partial', { got: 40, want: 100, path: PATH }),          // مفيش بصمة موثوقة
-    finding('download_partial', { got: 40, want: 100, sha256: HEX_B }),       // مفيش مسار
+    finding('download_partial', { got: 0, want: 100, path: PATH, sha256: HEX_B, target: TARGET }),
+    finding('download_partial', { got: 100, want: 100, path: PATH, sha256: HEX_B, target: TARGET }),
+    finding('download_partial', { got: 40, want: 100, path: PATH, target: TARGET }),   // مفيش بصمة موثوقة
+    finding('download_partial', { got: 40, want: 100, sha256: HEX_B, target: TARGET }), // مفيش مسار
     finding('pack_bad_hash', { id: 'p', got_sha: HEX_A }),                    // ناقص
-    finding('pack_bad_hash', { id: 'p', got_sha: HEX_A, want_sha: HEX_A, path: PATH, size: 100 }),
+    finding('pack_bad_hash', { id: 'p', got_sha: HEX_A, want_sha: HEX_A, path: PATH, size: 100, target: TARGET }),
     finding('setting_invalid', { key: 'k', value: 'x', fallback: 'auto', allowed: ['manual'] })
   ];
   for (const f of cases) {
@@ -111,8 +112,8 @@ test('السليم ما يتلمسش', async () => {
   const api = load();
   const h = host();
   const out = await api.run([
-    { kind: 'download', state: 'stopped', got: 100, want: 100, path: PATH, sha256: HEX_B },
-    { kind: 'pack', state: 'bad_hash', id: 'p', got_sha: HEX_A, want_sha: HEX_A, path: PATH, size: 100 }
+    { kind: 'download', state: 'stopped', got: 100, want: 100, path: PATH, sha256: HEX_B, target: TARGET },
+    { kind: 'pack', state: 'bad_hash', id: 'p', got_sha: HEX_A, want_sha: HEX_A, path: PATH, size: 100, target: TARGET }
   ], h, { confirm: true });
   assert.equal(out.findings, 2);
   assert.equal(h.calls.length, 0, 'حاجة اتنفذت على عطل مش حقيقي');
@@ -239,7 +240,7 @@ test('من غير أدوات متاحة مفيش تنفيذ حتى لو فيه �
 test('run من غير تأكيد بيقترح بس، ومابيلمسش الأدوات', async () => {
   const api = load();
   const h = host();
-  const out = await api.run([{ kind: 'download', state: 'stopped', got: 40, want: 100, path: PATH, sha256: HEX_B }], h, {});
+  const out = await api.run([{ kind: 'download', state: 'stopped', got: 40, want: 100, path: PATH, sha256: HEX_B, target: TARGET }], h, {});
   assert.equal(out.findings, 1);
   assert.equal(out.reports[0].proposed.steps.length, 1);
   assert.equal(out.reports[0].applied, null);

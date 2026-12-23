@@ -1,6 +1,8 @@
 // الحدود الدفاعية: الملف التالف يفضل في الحجر، حالة نصية مش إثبات، ومفيش تفعيل قبل التحقق.
 // Run: node --test ai-agent/nova-repair-safe.test.mjs
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import test from 'node:test';
@@ -22,6 +24,7 @@ function load() {
 const HEX_A = 'a'.repeat(64);
 const HEX_B = 'b'.repeat(64);
 const PATH = '/data/packs/sample.db';
+const TARGET = '/data/packs/live.db';
 
 function host(opts = {}) {
   const calls = [];
@@ -48,12 +51,12 @@ function trusted(opts = {}) {
 
 const packFinding = () => ({
   code: 'pack_bad_hash', title_ar: 'حزمة تالفة', why_ar: 'سبب', severity: 'high',
-  evidence: { id: 'p', got_sha: HEX_A, want_sha: HEX_B, path: PATH, size: 100 }
+  evidence: { id: 'p', got_sha: HEX_A, want_sha: HEX_B, path: PATH, size: 100, target: TARGET }
 });
 
 const partialFinding = () => ({
   code: 'download_partial', title_ar: 'تنزيل ناقص', why_ar: 'سبب', severity: 'medium',
-  evidence: { got: 40, want: 100, path: PATH, sha256: HEX_B }
+  evidence: { got: 40, want: 100, path: PATH, sha256: HEX_B, target: TARGET }
 });
 
 test('بعد الرجوع: الملف اللي بصمته غلط بيفضل في الحجر ومفيش أي محاولة ترجيع', async () => {
@@ -128,4 +131,162 @@ test('تفعيل بيفشل = رجوع ونتيجة فشل', async () => {
   assert.equal(r.verified, true);
   assert.equal(r.activated, false);
   assert.equal(r.rolledBack, true);
+});
+
+/* ===== واجهة trusted حقيقية على ملفات على القرص (node fs + crypto) =====
+   مفيش mock: الملفات بتتكتب وتتقاس وتتنقل فعلًا في مجلد مؤقت. */
+function realIo() {
+  return {
+    size: (p) => fs.statSync(p).size,
+    sha256: (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),
+    exists: (p) => fs.existsSync(p),
+    remove: (p) => fs.rmSync(p, { force: true }),
+    move: (from, to) => fs.renameSync(from, to),
+    readFlag: (k) => JSON.parse(fs.readFileSync(globalThis.__flagFile, 'utf8'))[k]
+  };
+}
+
+function tmpDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'nova-repair-'));
+}
+
+test('ملفات حقيقية: وصفة الحزمة التالفة بتنجح بقياس وتفعيل على القرص', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const bytes = Buffer.from('بيانات حزمة مصطنعة');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+
+  const h = {
+    calls: [],
+    do: async (op, args) => {
+      h.calls.push({ op, args });
+      if (op === 'retry_download') { fs.writeFileSync(fresh, bytes); return 'downloaded'; }
+      return 'ok:' + op;
+    }
+  };
+  const trusted = api.fileTrusted(realIo());
+  assert.ok(trusted, 'fileTrusted رجعت null مع io سليم');
+
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wantSha, path: fresh, size: bytes.length, target: live } });
+  assert.equal(p.ok, true, JSON.stringify(p));
+
+  const r = await api.apply(p.recipe, h, { confirm: true, trusted });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.activated, true);
+  assert.equal(fs.readFileSync(live).toString(), bytes.toString(), 'الملف المفعّل مش هو اللي نزل');
+  assert.equal(fs.existsSync(fresh), false, 'الملف المؤقت فضل بعد التفعيل');
+});
+
+test('ملفات حقيقية: الملف اتغيّر بين القياس والتفعيل → مفيش تفعيل والنسخة القديمة سليمة', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const oldBytes = Buffer.from('النسخة القديمة الشغالة');
+  fs.writeFileSync(live, oldBytes);
+
+  const bytes = Buffer.from('النسخة الجديدة');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+
+  const h = {
+    do: async (op) => { if (op === 'retry_download') fs.writeFileSync(fresh, bytes); return 'ok'; }
+  };
+  const real = api.fileTrusted(realIo());
+  /* الغش بيحصل بين القياس والتفعيل: بنكتب بايتات مختلفة بعد ما القياس نجح. */
+  const tampering = {
+    measure: real.measure,
+    readFlag: real.readFlag,
+    activate: async (a) => {
+      fs.writeFileSync(a.path, Buffer.from('بايتات متلاعب فيها'));
+      return real.activate(a);
+    }
+  };
+
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wantSha, path: fresh, size: bytes.length, target: live } });
+  const r = await api.apply(p.recipe, h, { confirm: true, trusted: tampering });
+
+  assert.equal(r.ok, false, 'اتفعّل رغم إن الملف اتغيّر بعد القياس');
+  assert.equal(r.activated, false);
+  assert.equal(fs.readFileSync(live).toString(), oldBytes.toString(), 'النسخة الشغالة اتغيّرت');
+});
+
+test('ملفات حقيقية: لو التفعيل فشل، النسخة القديمة بترجع زي ما كانت', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const oldBytes = Buffer.from('النسخة القديمة الشغالة');
+  fs.writeFileSync(live, oldBytes);
+  const bytes = Buffer.from('النسخة الجديدة');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+
+  const io = realIo();
+  /* النقل التاني (الملف الجديد → مكانه) بيفشل، والرجوع بتاع القديم لازم ينجح. */
+  let moves = 0;
+  io.move = (from, to) => {
+    moves += 1;
+    if (moves === 2) throw new Error('النقل فشل');
+    fs.renameSync(from, to);
+  };
+  const trusted = api.fileTrusted(io);
+  const h = { do: async (op) => { if (op === 'retry_download') fs.writeFileSync(fresh, bytes); return 'ok'; } };
+
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wantSha, path: fresh, size: bytes.length, target: live } });
+  const r = await api.apply(p.recipe, h, { confirm: true, trusted });
+
+  assert.equal(r.ok, false);
+  assert.equal(r.activated, false);
+  assert.equal(fs.readFileSync(live).toString(), oldBytes.toString(), 'النسخة القديمة ما رجعتش');
+});
+
+test('ملفات حقيقية: غياب الواجهة الموثوقة = مفيش تفعيل ولا كتابة', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const bytes = Buffer.from('x');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const h = { calls: [], do: async (op) => { h.calls.push(op); if (op === 'retry_download') fs.writeFileSync(fresh, bytes); return 'ok'; } };
+
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wantSha, path: fresh, size: bytes.length, target: live } });
+  const r = await api.apply(p.recipe, h, { confirm: true });
+
+  assert.equal(r.ok, false);
+  assert.equal(r.activated, false);
+  assert.equal(fs.existsSync(live), false, 'اتفعّل من غير واجهة موثوقة');
+  assert.ok(r.why.includes('موثوقة'));
+});
+
+test('ملفات حقيقية: الملف التالف بيفضل في الحجر بعد الرجوع', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const quarantined = path.join(dir, 'quarantine.db');
+  fs.writeFileSync(quarantined, 'ملف بصمته غلط');
+  const bytes = Buffer.from('نسخة جديدة ببصمة غلط');
+  const wrongSha = crypto.createHash('sha256').update('حاجة تانية خالص').digest('hex');
+  const h = {
+    calls: [],
+    do: async (op, args) => {
+      h.calls.push({ op, args });
+      if (op === 'retry_download') fs.writeFileSync(fresh, bytes);
+      return 'ok';
+    }
+  };
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wrongSha, path: fresh, size: bytes.length, target: live } });
+  const r = await api.apply(p.recipe, h, { confirm: true, trusted: api.fileTrusted(realIo()) });
+
+  assert.equal(r.ok, false);
+  assert.equal(r.rolledBack, true);
+  assert.equal(fs.readFileSync(quarantined).toString(), 'ملف بصمته غلط', 'الملف المزحوط اتغيّر أو اتمسح');
+  assert.equal(fs.existsSync(live), false, 'اتفعّل ملف بصمته غلط');
+  assert.equal(h.calls.some((c) => /unquarant|restore/.test(c.op)), false);
 });

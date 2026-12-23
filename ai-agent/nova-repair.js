@@ -47,7 +47,7 @@
           'البايتات اللي نزلت هي نقطة الاستكمال. الإصلاح يكمل، والتحقق بيقيس الملف نفسه.',
           'medium', {
           got: Number(o.got || 0), want: Number(o.want || 0),
-          path: o.path || null, sha256: o.sha256 || null
+          path: o.path || null, sha256: o.sha256 || null, target: o.target || null
         });
       }
       if (o.kind === 'pack' && o.state === 'bad_hash') {
@@ -55,7 +55,7 @@
           'الملف بيتزح للحجر ومابيرجعش لمسار التشغيل. التنزيل بيبدأ من الأول، والتحقق بيقيس الجديد.',
           'high', {
           id: o.id || null, got_sha: o.got_sha || null, want_sha: o.want_sha || null,
-          path: o.path || null, size: Number(o.size || 0)
+          path: o.path || null, size: Number(o.size || 0), target: o.target || null
         });
       }
       if (o.kind === 'setting' && o.state === 'invalid') {
@@ -89,6 +89,7 @@
         if (want <= got) return 'الدليل مش بيقول إن التنزيل ناقص';
         if (!e.path || typeof e.path !== 'string') return 'مفيش مسار للملف المطلوب قياسه';
         if (!HEX64.test(String(e.sha256 || ''))) return 'مفيش بصمة موثوقة في تعريف الحزمة';
+        if (!e.target || typeof e.target !== 'string') return 'مفيش مسار تفعيل موثوق';
         return null;
       },
       build: function (f) {
@@ -98,7 +99,7 @@
           title_ar: 'إكمال التنزيل من اللي نزل',
           steps: [{ op: 'retry_download', args: { from: Number(e.got) } }],
           verify: { kind: 'file', path: e.path, size: Number(e.want), sha256: String(e.sha256) },
-          activate: { id: null, path: e.path },
+          activate: { id: null, path: e.path, target: e.target },
           rollback: [{ op: 'abort_download', args: {} }]
         };
       }
@@ -113,6 +114,7 @@
         if (e.got_sha === e.want_sha) return 'البصمتين متطابقتين، فمفيش تلف';
         if (!e.path || typeof e.path !== 'string') return 'مفيش مسار للملف الجديد اللي هيتقاس';
         if (!(Number(e.size) > 0)) return 'مفيش حجم متوقع للحزمة';
+        if (!e.target || typeof e.target !== 'string') return 'مفيش مسار تفعيل موثوق';
         return null;
       },
       build: function (f) {
@@ -125,7 +127,7 @@
             { op: 'retry_download', args: { from: 0 } }
           ],
           verify: { kind: 'file', path: e.path, size: Number(e.size), sha256: String(e.want_sha) },
-          activate: { id: e.id, path: e.path },
+          activate: { id: e.id, path: e.path, target: e.target },
           /* الرجوع **مافيهوش** رجوع للملف المزحوط: اللي بصمته غلط يفضل في الحجر. */
           rollback: [{ op: 'discard_download', args: {} }]
         };
@@ -195,6 +197,7 @@
     if (recipe.activate !== undefined) {
       if (!recipe.activate || typeof recipe.activate !== 'object') return 'التفعيل مش كائن';
       if (!recipe.activate.path || typeof recipe.activate.path !== 'string') return 'التفعيل من غير مسار';
+      if (!recipe.activate.target || typeof recipe.activate.target !== 'string') return 'التفعيل من غير مسار هدف';
     }
     if (recipe.rollback !== undefined) {
       if (!Array.isArray(recipe.rollback)) return 'الرجوع مش قايمة';
@@ -328,6 +331,7 @@
         await opts.trusted.activate({
           id: recipe.activate.id === undefined ? null : recipe.activate.id,
           path: recipe.activate.path,
+          target: recipe.activate.target,
           size: v.kind === 'file' ? Number(v.size) : null,
           sha256: v.kind === 'file' ? v.sha256 : null
         });
@@ -359,8 +363,50 @@
     return { findings: findings.length, reports: reports };
   }
 
+  /* ===== trusted حقيقي على ملفات =====
+     الموديل بيعرّف الواجهة (measure / readFlag / activate)، والتنفيذ هنا بيشتغل على ملفات فعلية
+     عبر io محقون (size, sha256, exists, remove, move, readFlag). الضمانات جوه الموديل مش في التست:
+     التفعيل بيعيد القياس قبل النقل، ولو الملف اتغيّر بيرفض، ولو النقل فشل بيرجّع القديم. */
+  function fileTrusted(io) {
+    if (!io || typeof io.size !== 'function' || typeof io.sha256 !== 'function' ||
+        typeof io.move !== 'function') {
+      return null;
+    }
+    async function measure(path) {
+      var size = Number(await io.size(path));
+      var sha = String(await io.sha256(path));
+      if (!isFinite(size) || !HEX64.test(sha)) throw new Error('قياس مش صالح');
+      return { size: size, sha256: sha };
+    }
+    return {
+      measure: measure,
+      readFlag: async function (key) {
+        if (typeof io.readFlag !== 'function') throw new Error('مفيش قراءة إعدادات');
+        return String(await io.readFlag(key));
+      },
+      activate: async function (a) {
+        /* إعادة القياس لحظة التفعيل: القياس القديم مش إثبات. */
+        var now = await measure(a.path);
+        if (Number(a.size) !== now.size || String(a.sha256) !== now.sha256) {
+          throw new Error('الملف اتغيّر بين القياس والتفعيل');
+        }
+        var hadOld = io.exists ? !!(await io.exists(a.target)) : false;
+        if (hadOld) await io.move(a.target, a.target + '.old');
+        try {
+          await io.move(a.path, a.target);
+        } catch (e) {
+          if (hadOld) { try { await io.move(a.target + '.old', a.target); } catch (e2) {} }
+          throw e;
+        }
+        if (hadOld && io.remove) { try { await io.remove(a.target + '.old'); } catch (e3) {} }
+        return true;
+      }
+    };
+  }
+
   root.NovaRepair = {
     OPS: OPS, VERIFY_KINDS: VERIFY_KINDS, MAX_STEPS: MAX_STEPS, RECIPES: RECIPES,
+    fileTrusted: fileTrusted,
     detect: detect, propose: propose, checkRecipe: checkRecipe, apply: apply, run: run
   };
 })(typeof window !== 'undefined' ? window : globalThis);
