@@ -1,0 +1,391 @@
+// فهرس الأدوات وسجل استخدامها، والاسترجاع قبل البناء.
+//
+// التشغيل: node --test ai-agent/nova-toolbook.test.mjs
+//
+// اللي التست بيقفله:
+//   ١) الفهرس بيتقرا من السجلات الحقيقية (TOOLS وGATEKIND وNovaForge وNovaCompose) — مفيش
+//      نسخة تانية من التعريفات جوه الملف.
+//   ٢) السجل ما بيحفظش نص خطأ خام ولا باراميترات ولا كلام مستخدم.
+//   ٣) الرفض وانتظار الإذن مش فشل، و٣ إخفاقات متتالية بتنبه، ومفيش تعطيل تلقائي.
+//   ٤) البحث قراءة بس: ما بينفّذش أداة، وما بيغيّرش مخزن ولا سجل أدوات ولا حالة.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+const SRC = read('ai-agent/nova-toolbook.js');
+const FORGE = read('ai-agent/nova-forge.js');
+const COMPOSE = read('ai-agent/nova-compose.js');
+
+const CLOUD = [{ function_declarations: [
+  { name: 'send_telegram', description: 'x', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'search_web', description: 'x', parameters: { type: 'OBJECT', properties: {} } }
+] }];
+
+function load(opts = {}) {
+  const store = new Map();
+  const writes = [];
+  const ctx = vm.createContext({
+    console,
+    TOOLS: opts.tools === undefined ? JSON.parse(JSON.stringify(CLOUD)) : opts.tools,
+    GATEKIND: opts.gatekind === undefined ? { send_telegram: 'irreversible', search_web: 'read' } : opts.gatekind
+  });
+  ctx.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { writes.push(k); store.set(k, String(v)); },
+    removeItem: (k) => store.delete(k)
+  };
+  vm.runInContext(FORGE, ctx);
+  vm.runInContext(COMPOSE, ctx);
+  vm.runInContext(SRC, ctx);
+  return { T: ctx.NovaToolbook, F: ctx.NovaForge, C: ctx.NovaCompose, store, writes, ctx };
+}
+
+const GOOD_DEF = {
+  v: 1, name: 'wird_chain', title_ar: 'سلسلة الورد', desc_ar: 'تحسب عدد الورد اليومي',
+  keywords_ar: ['ورد'],
+  params: [{ name: 'count', type: 'number' }],
+  steps: [{ op: 'return', value: { op: '+', a: { var: 'count' }, b: { lit: 1 } } }]
+};
+
+/* ------------------------------------------------------------------ التحميل والشكل */
+
+test('الموديول بيتحمّل، وبيعرّض الفهرس والسجل والاسترجاع', () => {
+  const { T } = load();
+  assert.equal(T.SCHEMA, 1);
+  assert.equal(typeof T.index, 'function');
+  assert.equal(typeof T.record, 'function');
+  assert.equal(typeof T.recall, 'function');
+  assert.equal(typeof T.beforeBuild, 'function');
+  assert.equal(typeof T.create, 'function');
+  assert.equal(T.ALERT_AT, 3);
+  assert.deepEqual(Array.from(T.OUTCOMES), ['ok', 'fail', 'denied', 'pending']);
+});
+
+test('مفيش كود حر ولا شبكة ولا تنفيذ في الملف', () => {
+  for (const bad of ['eval(', 'new Function', 'fetch(', 'XMLHttpRequest', 'runTool', 'WebSocket']) {
+    assert.ok(!SRC.includes(bad), 'الملف فيه ' + bad);
+  }
+});
+
+test('مفيش نسخة تانية من تعريفات الأدوات: ولا اسم أداة سحابية مكتوب هنا', () => {
+  for (const name of ['send_telegram', 'take_photo', 'search_web', 'build_app', 'send_whatsapp', 'open_app']) {
+    assert.ok(!SRC.includes(name), 'الملف فيه اسم أداة مكتوب بإيد: ' + name);
+  }
+});
+
+/* ------------------------------------------------------------------ الفهرس */
+
+test('الفهرس بيقرا من TOOLS وGATEKIND وقت السؤال، مش من قايمة محفوظة', () => {
+  const { T, ctx } = load();
+  let ids = Array.from(T.index()).map((e) => e.id);
+  assert.deepEqual(ids.sort(), ['search_web', 'send_telegram']);
+  assert.equal(T.index().find((e) => e.id === 'send_telegram').kind, 'irreversible');
+  assert.equal(T.index().find((e) => e.id === 'search_web').kind, 'read');
+
+  // أداة جديدة اتضافت للسجل بعد التحميل — بتبان في الفهرس فورًا، من غير أي تسجيل.
+  ctx.TOOLS[0].function_declarations.push({ name: 'take_photo', description: 'x', parameters: {} });
+  ids = Array.from(T.index()).map((e) => e.id);
+  assert.ok(ids.includes('take_photo'), 'الفهرس ما شافش الأداة الجديدة');
+});
+
+test('أداة نوعها مش في جدول الأنواع بتظهر بـ unknown، مش بتختفي', () => {
+  const { T } = load({ tools: [{ function_declarations: [{ name: 'ghost_tool', parameters: {} }] }], gatekind: {} });
+  const e = T.index().find((x) => x.id === 'ghost_tool');
+  assert.ok(e);
+  assert.equal(e.kind, 'unknown');
+});
+
+test('أدوات نوفا المصنوعة وأدوات المنطق بتدخل الفهرس من سجلاتها هي', () => {
+  const { T, F, C } = load();
+  const made = F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
+  assert.ok(made.ok, 'الأداة ما اتصنعتش: ' + made.reason);
+  const comp = C.define(GOOD_DEF);
+  assert.ok(comp.ok, 'أداة المنطق ما اتعرفتش: ' + comp.why);
+
+  const idx = T.index();
+  const forge = idx.find((e) => e.source === 'forge');
+  const compose = idx.find((e) => e.source === 'compose');
+  assert.ok(forge && forge.id === F.declName(made.tool), 'أداة نوفا مش في الفهرس');
+  assert.equal(forge.label, 'عداد القهوة');
+  assert.equal(forge.template, 'counter');
+  assert.ok(compose && compose.id === 'comp_wird_chain', 'أداة المنطق مش في الفهرس');
+  assert.equal(compose.label, 'سلسلة الورد');
+  // نوعها بيتستنتج من خطواتها عن طريق NovaCompose، مش من جدول الصفحة.
+  assert.equal(compose.kind, 'read');
+});
+
+/* ------------------------------------------------------------------ السجل */
+
+test('لكل أداة: آخر استخدام، النتيجة، وكود فشل محدود', () => {
+  const { T } = load();
+  const r = T.record('search_web', 'ok');
+  assert.equal(r.ok, true);
+  assert.equal(r.entry.out, 'ok');
+  assert.equal(r.entry.code, '');
+  assert.equal(r.entry.uses, 1);
+  assert.ok(r.entry.at > 0);
+
+  const f = T.record('search_web', 'fail', 'timeout');
+  assert.equal(f.entry.out, 'fail');
+  assert.equal(f.entry.code, 'timeout');
+  assert.equal(f.entry.uses, 2);
+  assert.equal(f.entry.fails, 1);
+
+  assert.equal(T.entry('search_web').code, 'timeout');
+  assert.equal(T.entry('مفيش_أداة_بالاسم_ده'), null);
+});
+
+test('كود الفشل محدود: أي نص تاني بيتحول لـ unknown وما بيتخزنش', () => {
+  const { T, store } = load();
+  T.record('search_web', 'fail', 'ECONNREFUSED at 10.0.0.4:8080 for Ahmed');
+  assert.equal(T.entry('search_web').code, 'unknown');
+  const raw = store.get(T.LOG_KEY);
+  assert.ok(!raw.includes('ECONNREFUSED') && !raw.includes('Ahmed') && !raw.includes('10.0.0.4'));
+  // نفس الحكاية لو الكود اتكتب بحروف كبيرة.
+  T.record('search_web', 'fail', 'TIMEOUT');
+  assert.equal(T.entry('search_web').code, 'timeout');
+});
+
+test('مفيش محتوى حساس بيتحفظ: لا نص خطأ، لا باراميترات، لا كلام مستخدم', () => {
+  const { T, store } = load();
+  T.record('send_telegram', 'fail', 'chat id 123456789 لـ ماما: "ابعت الفلوس"');
+  T.record('send_telegram', 'ok');
+  T.record('send_telegram', 'fail', { args: { text: 'كلام خاص جدًا' }, code: 'tool_error' });
+  const raw = store.get(T.LOG_KEY);
+  for (const secret of ['123456789', 'ماما', 'الفلوس', 'كلام خاص', 'args', 'text']) {
+    assert.ok(!raw.includes(secret), 'السجل فيه محتوى ممنوع: ' + secret);
+  }
+  const keys = Object.keys(JSON.parse(raw)['send_telegram']).sort();
+  assert.deepEqual(keys, ['alert', 'at', 'bad', 'code', 'fails', 'ok', 'out', 'uses']);
+});
+
+test('معرّف مش معرّف (نص حر) بيترفض بدل ما يتخزن', () => {
+  const { T, store } = load();
+  for (const bad of ['', 'عداد القهوة بتاعي', 'a b', '<script>', 'x'.repeat(200)]) {
+    assert.equal(T.record(bad, 'ok').ok, false, 'اتقبل: ' + bad);
+  }
+  assert.equal(store.has(T.LOG_KEY), false, 'اتكتب سجل لمعرّف مرفوض');
+});
+
+test('نتيجة مش من القايمة بتترفض، والسجل ما بيتغيّرش', () => {
+  const { T } = load();
+  assert.equal(T.record('search_web', 'نجحت').ok, false);
+  assert.equal(T.entry('search_web'), null);
+});
+
+/* ------------------------------------------------------------------ التنبيه */
+
+test('الرفض وانتظار الإذن مش فشل ومابيزودوش عدّاد الإخفاقات', () => {
+  const { T } = load();
+  T.record('send_telegram', 'fail', 'timeout');
+  assert.equal(T.entry('send_telegram').fails, 1);
+
+  const denied = T.record('send_telegram', 'denied');
+  assert.equal(denied.entry.fails, 0, 'الرفض اتحسب فشل');
+  assert.equal(denied.entry.bad, 1, 'الرفض اتضاف على إجمالي الفشل');
+  assert.equal(denied.entry.out, 'denied');
+  assert.equal(denied.alert, false);
+
+  const pending = T.record('send_telegram', 'pending');
+  assert.equal(pending.entry.fails, 0, 'انتظار الإذن اتحسب فشل');
+  assert.equal(pending.entry.bad, 1);
+  assert.equal(pending.entry.out, 'pending');
+
+  // ١٠ رفض ورا بعض ما بيعملوش تنبيه.
+  for (let i = 0; i < 10; i += 1) { T.record('send_telegram', 'denied'); }
+  assert.deepEqual(Array.from(T.alerts()), []);
+});
+
+test('٣ إخفاقات متتالية = تنبيه واحد، والنجاح بيصفّره', () => {
+  const { T } = load();
+  assert.equal(T.record('search_web', 'fail', 'timeout').firstAlert, false);
+  assert.equal(T.record('search_web', 'fail', 'timeout').firstAlert, false);
+  const third = T.record('search_web', 'fail', 'network');
+  assert.equal(third.alert, true);
+  assert.equal(third.firstAlert, true);
+  assert.deepEqual(Array.from(T.alerts()), ['search_web']);
+
+  // رابع وخامس: التنبيه شغال بس مش بيتكرر كحدث جديد.
+  assert.equal(T.record('search_web', 'fail', 'timeout').firstAlert, false);
+  assert.equal(T.record('search_web', 'fail', 'timeout').alert, true);
+
+  T.record('search_web', 'ok');
+  assert.deepEqual(Array.from(T.alerts()), []);
+  assert.equal(T.entry('search_web').fails, 0);
+});
+
+test('مفيش تعطيل تلقائي: الأداة فاضلة في الفهرس بعد أي عدد إخفاقات', () => {
+  const { T } = load();
+  for (let i = 0; i < 10; i += 1) { T.record('search_web', 'fail', 'tool_error'); }
+  const e = T.entry('search_web');
+  assert.equal(e.fails, 10);
+  assert.equal(e.bad, 10);
+  assert.equal(e.alert, true);
+  assert.ok(!('disabled' in e) && !('off' in e) && !('blocked' in e), 'في حقل تعطيل في السجل');
+  assert.ok(T.index().some((x) => x.id === 'search_web'), 'الأداة اختفت من الفهرس');
+});
+
+/* ------------------------------------------------------------------ الحدود والحذف */
+
+test('حد الحجم: العدد والبايتات، والأقدم استخدامًا بيتشال', () => {
+  const { T, store } = load();
+  for (let i = 0; i < 500; i += 1) { T.record('tool_' + i, 'ok'); }
+  const log = JSON.parse(store.get(T.LOG_KEY));
+  assert.ok(Object.keys(log).length <= T.MAX_ENTRIES, 'العدد زاد: ' + Object.keys(log).length);
+  assert.ok(store.get(T.LOG_KEY).length <= T.MAX_BYTES, 'الحجم زاد: ' + store.get(T.LOG_KEY).length);
+  assert.ok(log['tool_499'], 'أحدث أداة اتشالت');
+  assert.ok(!log['tool_0'], 'أقدم أداة فضلت');
+});
+
+test('حذف الأداة بيحذف سجلها، والتنضيف بيشيل اللي الأداة بتاعته اختفت', () => {
+  const { T } = load();
+  T.record('search_web', 'ok');
+  T.record('send_telegram', 'ok');
+  assert.equal(T.forget('search_web').removed, true);
+  assert.equal(T.entry('search_web'), null);
+  assert.ok(T.entry('send_telegram'));
+
+  // أداة اتشالت من السجل وهي لسه في سجل الاستخدام → prune بيشيلها.
+  T.record('tool_that_died', 'ok');
+  const p = T.prune();
+  assert.deepEqual(Array.from(p.removed), ['tool_that_died']);
+  assert.ok(T.entry('send_telegram'));
+  assert.deepEqual(Array.from(T.prune().removed), []);
+});
+
+/* ------------------------------------------------------------------ الاسترجاع */
+
+test('الاسترجاع: نتيجة واحدة أو قايمة قصيرة أو مفيش', () => {
+  const { T, F } = load();
+  F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
+  F.create({ template: 'checklist', description: 'قايمة السوق', slots: { name: 'قايمة السوق' } });
+
+  const hit = T.recall('عداد القهوة');
+  assert.ok(hit.match, 'ما لقيش الأداة');
+  assert.equal(hit.match.label, 'عداد القهوة');
+  assert.ok(hit.similar.length <= 3);
+
+  const short = T.recall('عداد');
+  assert.ok(short.similar.length <= 3, 'القايمة طويلة: ' + short.similar.length);
+
+  const none = T.recall('طقس اسكندرية بكرة');
+  assert.equal(none.match, null);
+  assert.deepEqual(Array.from(none.similar), []);
+
+  const empty = T.recall('');
+  assert.equal(empty.match, null);
+  assert.deepEqual(Array.from(empty.similar), []);
+});
+
+test('قبل البناء: تطابق مؤكد = duplicate، تشابه = similar، مفيش = none', () => {
+  const { T, F, C } = load();
+  const made = F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
+  C.define(GOOD_DEF);
+
+  // نفس القالب ونفس الاسم = نسخة مطابقة.
+  const sameForge = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة' });
+  assert.equal(sameForge.verdict, 'duplicate');
+  assert.equal(sameForge.exact.id, F.declName(made.tool));
+
+  // نفس القالب باسم مختلف = قريب، مش نسخة مطابقة.
+  const otherName = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة التانية' });
+  assert.equal(otherName.verdict, 'similar');
+  assert.equal(otherName.exact, null);
+
+  // نفس منطق الأداة المركّبة باسم جديد = نسخة مطابقة (دي الحالة اللي بتتكرر).
+  const clone = JSON.parse(JSON.stringify(GOOD_DEF));
+  clone.name = 'wird_chain_2';
+  clone.title_ar = 'سلسلة ورد تانية';
+  const sameLogic = T.beforeBuild({ kind: 'compose', def: clone });
+  assert.equal(sameLogic.verdict, 'duplicate');
+  assert.equal(sameLogic.exact.id, 'comp_wird_chain');
+
+  // منطق مختلف = مش نسخة.
+  const different = JSON.parse(JSON.stringify(GOOD_DEF));
+  different.name = 'other_tool';
+  different.title_ar = 'حاجة تانية خالص';
+  different.steps = [{ op: 'return', value: { lit: 'تمام' } }];
+  const fresh = T.beforeBuild({ kind: 'compose', def: different });
+  assert.notEqual(fresh.verdict, 'duplicate');
+
+  // أداة سحابية بنفس الاسم.
+  assert.equal(T.beforeBuild({ kind: 'cloud', name: 'search_web' }).verdict, 'duplicate');
+  assert.equal(T.beforeBuild({ kind: 'cloud', name: 'never_heard_of_it' }).verdict, 'none');
+
+  // نص حر.
+  assert.equal(T.beforeBuild({ text: 'عداد القهوة' }).verdict, 'duplicate');
+});
+
+test('البحث ما بينفّذش أداة، وما بيغيّرش سجل أدوات ولا حالة ولا يكتب أي حاجة', () => {
+  const { T, F, C, store, writes } = load();
+  F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
+  C.define(GOOD_DEF);
+
+  const registryBefore = JSON.stringify([...store.entries()]);
+  const forgeToolsBefore = JSON.stringify(F.list());
+  const composeToolsBefore = JSON.stringify(C.list());
+  writes.length = 0;
+
+  T.recall('عداد القهوة');
+  T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة' });
+  T.beforeBuild({ kind: 'compose', def: GOOD_DEF });
+  T.beforeBuild({ kind: 'cloud', name: 'search_web' });
+  T.beforeBuild({ text: 'سلسلة الورد' });
+  T.index();
+
+  assert.deepEqual(writes, [], 'البحث كتب في المخزن: ' + writes.join(','));
+  assert.equal(JSON.stringify([...store.entries()]), registryBefore, 'المخزن اتغيّر');
+  assert.equal(JSON.stringify(F.list()), forgeToolsBefore, 'سجل أدوات نوفا اتغيّر');
+  assert.equal(JSON.stringify(C.list()), composeToolsBefore, 'سجل أدوات المنطق اتغيّر');
+
+  // ومفيش أي طريقة تنفيذ على السطح المصدَّر.
+  for (const fn of ['run', 'execute', 'exec', 'runTool', 'call']) {
+    assert.equal(typeof T[fn], 'undefined', 'السطح فيه ' + fn);
+  }
+});
+
+test('الاسترجاع مابيديش إذن ومابيلمسش حالة الأداة', () => {
+  const { T, F } = load();
+  const made = F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
+  const stateBefore = JSON.stringify(F.stateOf(made.tool.id));
+  const decl = F.declName(made.tool);
+
+  T.recall('عداد القهوة');
+  T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة' });
+
+  assert.equal(JSON.stringify(F.stateOf(made.tool.id)), stateBefore, 'حالة الأداة اتغيّرت');
+  assert.ok(!decl.includes(' '));
+});
+
+/* ------------------------------------------------------------------ خزن بديل */
+
+test('الخزن قابل للحقن: كل نسخة ليها سجلها', () => {
+  const { T } = load();
+  const a = new Map(), b = new Map();
+  const mk = (m) => ({
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k)
+  });
+  const one = T.create({ store: mk(a) });
+  const two = T.create({ store: mk(b) });
+  one.record('search_web', 'ok');
+  assert.equal(one.entry('search_web').uses, 1);
+  assert.equal(two.entry('search_web'), null);
+  assert.equal(b.size, 0);
+});
+
+/* ------------------------------------------------------------------ تعليق الملف */
+
+test('تعليق الملف بيقول صراحة إن البيانات مش مضمونة بعد مسح بيانات التطبيق', () => {
+  const head = SRC.slice(0, SRC.indexOf('(function (root)'));
+  assert.ok(head.includes('مسح بيانات التطبيق'), 'التعليق مش فيه تحذير مسح البيانات');
+  assert.ok(head.includes('مش مصدر حقيقة'));
+});
