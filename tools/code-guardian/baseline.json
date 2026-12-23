@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "7247b2c",
-      "by": "task agent (sandbox dry-run auth)",
-      "at": "2026-12-23T14:44:54.925Z"
+      "since": "7ac9ceb",
+      "by": "build-nova-web.yml",
+      "at": "2026-12-23T20:27:26.136Z"
     }
   ]
 }
