@@ -22,111 +22,110 @@ internal interface Door {
 }
 
 /**
- * The router: Shizuku when it is usable, the wireless-debugging bridge otherwise, and never a
- * command that fails because a door was closed.
+ * The router: the first door when it is usable, the second when it is not, and never a command that
+ * fails because a door was closed.
+ *
+ * Which door comes first is the product decision, and it is made once at the bottom of this file: the
+ * wireless-debugging bridge Nova already owns runs every command, and Shizuku is the quiet second door
+ * for a phone where the bridge is down and Shizuku happens to be running and granted. Nothing above
+ * this class knows which door ran.
  *
  * Two rules make the fallback safe rather than optimistic:
- *  - the door is picked by a cheap pre-flight, never by a fifteen-second bind, so a phone without
- *    Shizuku does not pay that wait on every command;
- *  - a command is re-sent to the other door only when the first door proves it never started it
- *    ([DoorAttempt.retryable]). A deadline, a non-zero exit or a binder that died mid-call are
- *    answers, not transport failures, and repeating them could run something twice.
+ * - the door is picked by a cheap pre-flight, never by a fifteen-second bind, so a phone without the
+ *   first door does not pay that wait on every command;
+ * - a command is re-sent to the other door only when the first door proves it never started it
+ *   ([DoorAttempt.retryable]). A deadline, a non-zero exit or a binder that died mid-call are
+ *   answers, not transport failures, and repeating them could run something twice.
  *
- * A door that just failed is skipped for a short while, so one broken Shizuku does not cost every
- * command its bind attempt; the skip ends on its own and the next command tries Shizuku again.
+ * A first door that just failed is skipped for a short while, so one broken transport does not cost
+ * every command its probe; the skip ends on its own and the next command tries it again.
  */
 internal class DoorRouter(
-    private val shizuku: Door,
-    private val bridge: Door,
+    private val primary: Door,
+    private val fallback: Door,
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) : Backend {
 
-    enum class Choice(val label: String) { SHIZUKU("shizuku"), BRIDGE("adb-shell") }
+    private class Decision(val door: Door, val other: Door, val why: String, val code: FailureCode?)
 
-    private class Decision(val choice: Choice, val why: String, val code: FailureCode?)
-
-    @Volatile private var skipShizukuUntil = 0L
+    @Volatile private var skipPrimaryUntil = 0L
     @Volatile private var lastFallback = ""
-    @Volatile private var lastChoice: Choice? = null
 
-    override val name: String get() = decide().choice.label
+    override val name: String get() = decide().door.label
 
     override fun available(): Set<Capability> {
         val all = LinkedHashSet<Capability>()
-        runCatching { all.addAll(shizuku.available()) }
-        runCatching { all.addAll(bridge.available()) }
+        runCatching { all.addAll(primary.available()) }
+        runCatching { all.addAll(fallback.available()) }
         return all
     }
 
     override fun run(capability: Capability, args: Map<String, String>): CapResult {
         val decision = decide()
-        lastChoice = decision.choice
-        if (decision.choice == Choice.SHIZUKU) {
-            val attempt = try {
-                shizuku.attempt(capability, args)
-            } catch (t: Throwable) {
-                DoorAttempt(
-                    CapResult(false, "", "الشيزوكو وقعت: " + (t.message ?: t.javaClass.simpleName)),
-                    true,
-                    FailureCode.NO_TRANSPORT.code,
-                )
-            }
-            // It ran (whether it worked or not): that is the answer, and it is not re-sent.
-            if (attempt.result.ok || !attempt.retryable) return attempt.result
-            // It never ran: skip this door for a while and let the bridge carry the command.
-            skipShizukuUntil = clock() + SKIP_MS
-            lastFallback = attempt.result.why.ifBlank { attempt.code }
-            lastChoice = Choice.BRIDGE
-        }
-        return try {
-            bridge.attempt(capability, args).result
+        val attempt = try {
+            decision.door.attempt(capability, args)
         } catch (t: Throwable) {
-            CapResult(false, "", "الجسر فشل: " + (t.message ?: t.javaClass.simpleName))
+            DoorAttempt(
+                CapResult(false, "", "البوابة " + decision.door.label + " وقعت: " + (t.message ?: t.javaClass.simpleName)),
+                true,
+                FailureCode.NO_TRANSPORT.code,
+            )
+        }
+        // It ran (whether it worked or not): that is the answer, and it is not re-sent.
+        if (attempt.result.ok || !attempt.retryable) return attempt.result
+        // It never ran: skip this door for a while and let the other one carry the command.
+        if (decision.door === primary) skipPrimaryUntil = clock() + SKIP_MS
+        lastFallback = attempt.result.why.ifBlank { attempt.code }
+        return try {
+            decision.other.attempt(capability, args).result
+        } catch (t: Throwable) {
+            CapResult(false, "", "البوابة التانية فشلت: " + (t.message ?: t.javaClass.simpleName))
         }
     }
 
-    /** Which door is live right now, why, and what the owner can do about it when it is the bridge. */
+    /** Which door is live right now, why, and what the owner can do about it when it is the second. */
     fun status(): JSONObject {
         val decision = decide()
         val json = JSONObject()
-        json.put("door", decision.choice.label)
+        json.put("door", decision.door.label)
         json.put("why", decision.why)
+        json.put("primary", primary.label)
+        json.put("fallback", fallback.label)
         val note = note(decision)
         if (note.isNotEmpty()) json.put("note", note)
-        val skipLeft = skipShizukuUntil - clock()
+        val skipLeft = skipPrimaryUntil - clock()
         if (skipLeft > 0) json.put("skippedForMs", skipLeft)
         if (lastFallback.isNotBlank()) json.put("lastFallback", lastFallback)
         runCatching { json.put("shizuku", JSONObject(ShizukuExec.statusJson())) }
-        runCatching { json.put("bridge", JSONObject().put("name", bridge.label).put("caps", bridge.available().size)) }
         return json
     }
 
     /** Asks for the Shizuku grant in-app, and always leaves the owner with something to read. */
     fun requestPermission(): String {
         val asked = runCatching { ShizukuExec.requestPermission() }.getOrDefault(false)
-        skipShizukuUntil = 0L
+        skipPrimaryUntil = 0L
         return if (asked) "" else ShizukuExec.permissionHint()
     }
 
-    /** Lets the next command try Shizuku again, for after the owner granted it. */
+    /** Lets the next command try the first door again, for after the owner granted it. */
     fun reset() {
-        skipShizukuUntil = 0L
+        skipPrimaryUntil = 0L
         lastFallback = ""
         ShizukuExec.reset()
     }
 
     private fun decide(): Decision {
         val now = clock()
-        if (now < skipShizukuUntil) {
-            return Decision(Choice.BRIDGE, lastFallback.ifBlank { "الشيزوكو مش متاحة دلوقتي" }, null)
+        if (now < skipPrimaryUntil) {
+            return Decision(fallback, primary, lastFallback.ifBlank { "البوابة الأساسية مش متاحة دلوقتي" }, null)
         }
         val problem = try {
-            shizuku.probe()
+            primary.probe()
         } catch (t: Throwable) {
             ExecFailure(FailureCode.NO_TRANSPORT, t.javaClass.simpleName)
         }
-        if (problem == null) return Decision(Choice.SHIZUKU, "الشيزوكو شغالة ومأخدة إذنها", null)
-        return Decision(Choice.BRIDGE, problem.code.why, problem.code)
+        if (problem == null) return Decision(primary, fallback, "جاهزة: " + primary.label, null)
+        return Decision(fallback, primary, problem.code.why, problem.code)
     }
 
     private fun note(decision: Decision): String = when (decision.code) {
@@ -162,7 +161,7 @@ internal object ShizukuDoor : Door {
         ShizukuBackend.attempt(capability, args)
 }
 
-/** The wireless-debugging bridge: the door Nova already had, and the one that must never be blocked. */
+/** The wireless-debugging bridge: the door Nova owns, and the one that runs first. */
 internal object BridgeDoor : Door {
     override val label: String = "adb-shell"
 
@@ -176,5 +175,8 @@ internal object BridgeDoor : Door {
         DoorAttempt(AdbShellBackend.run(capability, args), false)
 }
 
-/** The door the app uses. One instance, so the skip and the last reason survive between screens. */
-internal val Doors: DoorRouter = DoorRouter(ShizukuDoor, BridgeDoor)
+/**
+ * The door the app uses: the wireless-debugging bridge first, Shizuku only when it is there and the
+ * bridge is not. One instance, so the skip and the last reason survive between screens.
+ */
+internal val Doors: DoorRouter = DoorRouter(BridgeDoor, ShizukuDoor)

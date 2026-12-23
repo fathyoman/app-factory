@@ -135,6 +135,18 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
     fun doorJson(): String = if (trusted.ok()) Doors.status().toString() else ""
 
     /**
+     * The owner's confirmation for one Labs action: the page asks him, then calls this, then runs it.
+     * A destructive tool without this is refused natively, so the confirmation cannot be skipped by a
+     * page bug.
+     */
+    @JavascriptInterface
+    fun confirmLabs(id: String, arg: String, undo: Boolean): String {
+        if (!trusted.ok()) return ""
+        Labs.approve(id, arg, undo)
+        return ""
+    }
+
+    /**
      * The capability register: one row per capability, what it needs, and how it stands on this phone
      * right now. The screen reads this instead of guessing, so "not available" becomes "needs root" or
      * "needs wireless debugging" with the step that fixes it.

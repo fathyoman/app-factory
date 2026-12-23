@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2026-12-23-02",
+  "surfaces": [
+    "auth-config",
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/access/Access.kt",
+    "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/access/Access.kt": "3462969002c2af51c07746e0b4bf25db7118399af3cae3c412088e0c2eecc3b2",
+    "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt": "8cae2274770398657dfb8a7b1563e140dc3d749fc5400b1773acd8ce13cfd035",
+    "ai-agent/index.html": "9e4cc00f717b4948b147a24737ba5a781491d482b540d78b413f276c85745767"
+  },
+  "reason": "Mobile control capability set requested by the user: capability register with its tiers and live state, a named-key settings allowlist with money paths refused, destructive tools behind a recorded confirmation, and the register plus pairing steps on the bridge screen.",
+  "approved_by": "main agent (agent-01M815981PQR3BXPQB3FJ9SQBX)",
+  "user_evidence": [
+    "telegram 228822959",
+    "telegram 228834246"
+  ],
+  "approved_at": "2026-12-23T12:43:00+02:00",
+  "expires_at": "2027-01-23T12:43:00+02:00",
+  "guard": false
+}

@@ -15,13 +15,13 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 166 زرار · 15 جسر · 29 صلاحية · 123 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 170 زرار · 15 جسر · 29 صلاحية · 123 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، نفّذ، قفل
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إقران، الصلاحيات، حدّث الحالة، نفّذ، قفل
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -30,7 +30,7 @@
   - أزرار: أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
-  - أزرار: شاشة المطورين، إلغاء الربط
+  - أزرار: افتح التصحيح اللاسلكي، خيارات المطور، شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
   - أزرار: إقران يدوي، اتصل على البورت ده، رجوع للقايمة، ادّي كل الصلاحيات، اشيل، اقرا الصلاحيات تاني، قواعد البوابة، رجوع للأدوات، رجوع للأدوات
 - **bkPage** (bkPage) — g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-
@@ -44,11 +44,11 @@
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:8822
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
 - **الشاشة الحية** (live) — ai-agent/index.html:10284
-  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، افحص الصوت
+  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
-## كل الأزرار (166)
+## كل الأزرار (170)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -166,6 +166,8 @@
 | (بلا id) | \u0644\u0623 |  | \u0644\u0623 |
 | (بلا id) | إلغاء | rmCancel('+r.id+') | إلغاء |
 | (بلا id) | back | brClose() | back |
+| (بلا id) | افتح التصحيح اللاسلكي | brWireless() | افتح التصحيح اللاسلكي |
+| (بلا id) | خيارات المطور | brDev() | خيارات المطور |
 | (بلا id) | إقران | brPairOneTap() | إقران |
 | (بلا id) | الإشعارات | brNotifPerm() | الإشعارات |
 | (بلا id) | اتصل | brConnectAuto() | اتصل |
@@ -175,10 +177,12 @@
 | (بلا id) | اتصل على البورت ده | brConnectPort() | اتصل على البورت ده |
 | (بلا id) | الصلاحيات | brGo(\'perms\') | الصلاحيات |
 | (بلا id) | الأدوات | brGo(\'labs\') | الأدوات |
+| (بلا id) | القدرات | brGo(\'caps\') | القدرات |
 | (بلا id) | رجوع للقايمة | brCur=null;brPerms() | رجوع للقايمة |
 | (بلا id) | ادّي كل الصلاحيات | brGrant() | ادّي كل الصلاحيات |
 | (بلا id) | اشيل | brRevoke(\''+brEsc(r.perm)+'\') | اشيل |
 | (بلا id) | اقرا الصلاحيات تاني | brApp(\''+brEsc(pkg)+'\') | اقرا الصلاحيات تاني |
+| (بلا id) | حدّث الحالة | brCapsData=null;brCaps() | حدّث الحالة |
 | (بلا id) | قواعد البوابة | brGateRules() | قواعد البوابة |
 | (بلا id) | '+brEsc(t.title)+' '+brEsc(t.desc)+' | brLab(\''+brEsc(t.id)+'\') | '+brEsc(t.title)+' '+brEsc(t.desc)+' |
 | (بلا id) | رجوع للأدوات | brLabs() | رجوع للأدوات |
@@ -247,7 +251,7 @@
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
-- **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, gateRevoke
+- **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, gateRevoke
 
 ## الصلاحيات (29)
 | id | label | where |

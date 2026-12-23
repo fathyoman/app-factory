@@ -51,6 +51,50 @@ internal object Labs {
         Tool("freeze", "تجميد التطبيقات", "Freeze apps", "يجمّد تطبيق فيقف خالص وميشتغلش غير لما ترجّعه.", "ترجّعه تاني، والزرار موجود في نفس الشاشة.", "اسم الحزمة", true)
     )
 
+    /**
+     * What each tile does to the phone. A destructive tile needs the owner's confirmation first: the
+     * page asks, then records the answer through [approve], and only then does the command run.
+     */
+    private val RISK = mapOf(
+        "appops" to "read",
+        "files" to "read",
+        "device" to "read",
+        "autostart" to "read",
+        "log" to "read",
+        "wifi" to "read",
+        "firewall" to "destructive",
+        "freeze" to "destructive",
+        "terminal" to "destructive"
+    )
+
+    /** Undo is not always the safe half: putting an app back is harmless, removing it is not. */
+    private val UNDO_RISK = mapOf("installer" to "destructive")
+
+    /** One confirmed action, valid for two minutes and used once. */
+    private val approvals = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private const val CONFIRM_NEEDED =
+        "الأمر ده بيغيّر حاجة على الموبايل. أكّده من الشاشة الأول، وبعدها هيتنفّذ."
+
+    fun riskOf(id: String, undo: Boolean = false): String =
+        if (undo) UNDO_RISK[id] ?: "change" else RISK[id] ?: "change"
+
+    /** Records the owner's confirmation for one action, after the page asked him. */
+    fun approve(id: String, arg: String, undo: Boolean) {
+        approvals[approvalKey(id, arg, undo)] = System.currentTimeMillis() + 120_000L
+    }
+
+    private fun approvalKey(id: String, arg: String, undo: Boolean): String =
+        (if (undo) "undo|" else "run|") + id + "|" + arg.trim()
+
+    /** True only when this exact action was confirmed and the confirmation has not been used yet. */
+    private fun consumeApproval(id: String, arg: String, undo: Boolean): Boolean {
+        val until = approvals.remove(approvalKey(id, arg, undo)) ?: return false
+        return until >= System.currentTimeMillis()
+    }
+
+    private fun needsConfirm(id: String, undo: Boolean): Boolean = riskOf(id, undo) == "destructive"
+
     fun json(): String {
         val arr = JSONArray()
         for (t in ALL) {
@@ -63,6 +107,7 @@ internal object Labs {
                     .put("undo", t.undo)
                     .put("argHint", t.argHint)
                     .put("argRequired", t.argRequired)
+                    .put("risk", riskOf(t.id))
             )
         }
         return arr.toString()
@@ -70,6 +115,10 @@ internal object Labs {
 
     fun run(ctx: Context, id: String, arg: String): String {
         val a = arg.trim()
+        if (needsConfirm(id, false) && !consumeApproval(id, a, false)) {
+            Audit.log(ctx, "refused-confirm", id + " " + a.take(80))
+            return CONFIRM_NEEDED
+        }
         return when (id) {
             "appops" -> need(a) { shellOut(ctx, "appops get $a") }
             "installer" -> need(a) { shellOut(ctx, "pm install-existing $a") }
@@ -105,6 +154,10 @@ internal object Labs {
 
     fun undo(ctx: Context, id: String, arg: String): String {
         val a = arg.trim()
+        if (needsConfirm(id, true) && !consumeApproval(id, a, true)) {
+            Audit.log(ctx, "refused-confirm", "undo " + id + " " + a.take(80))
+            return CONFIRM_NEEDED
+        }
         return when (id) {
             "installer" -> need(a) { shellOut(ctx, "pm uninstall $a") }
             "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 1")

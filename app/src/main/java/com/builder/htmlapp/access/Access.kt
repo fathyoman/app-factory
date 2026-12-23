@@ -302,7 +302,7 @@ internal object AccessPolicy {
     fun risk(command: String): BridgePolicy.Risk? = BridgePolicy.risk(command)
 
     /** The sentence the screen shows when a command is refused because it could call or spend. */
-    const val MONEY_REFUSED = u"الأوامر اللي بتفتح مكالمة أو تبعت رسالة أو تدفع مش مسموحة في الجسر."
+    const val MONEY_REFUSED = "الأوامر اللي بتفتح مكالمة أو تبعت رسالة أو تدفع مش مسموحة في الجسر."
 
     /** What the permission screen lists, in the owner's words. */
     val CAPABILITIES = listOf(

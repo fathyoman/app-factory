@@ -14049,6 +14049,7 @@ function brRender(){
   var st=brStatus()||{};
   var state = st.connected ? 'متوصل بصلاحية shell' : (st.paired ? 'مقترن، بس مش متوصل دلوقتي' : 'مش مقترن');
   var h='';
+  h+='<div class="brline"><b>التحكم في الموبايل</b><div style="color:#94a3b8;font-size:12px;margin:4px 0 8px;line-height:1.8">الجسر بيدّي Nova أوامر adb على الموبايل من غير روت. الخطوات: ١) شغّل «خيارات المطور» و«التصحيح اللاسلكي». ٢) دوس «إقران» واكتب الكود السداسي اللي بيظهر. ٣) دوس «اتصل». بعد كده الأوامر بتشتغل لوحدها.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="brbtn" onclick="brWireless()">افتح التصحيح اللاسلكي</button><button class="brbtn grey" onclick="brDev()">خيارات المطور</button></div></div>';
   h+='<div class="brline"><b>الحالة:</b> '+brEsc(state)+'<br><span style="color:#94a3b8;font-size:12px">الجسر بيدخل من التصحيح اللاسلكي اللي في الموبايل نفسه. مش روت، ومش بيفتح باب على النت.</span>';
   if(st.uid) h+='<div style="margin-top:6px;font-size:11.5px;color:#64748b;direction:ltr;text-align:left">'+brEsc(st.uid)+'</div>';
   if(st.error) h+='<div style="margin-top:6px;color:#fca5a5;font-size:12px">'+brEsc(st.error)+'</div>';
@@ -14071,10 +14072,10 @@ h+=(st.notifAllowed===false?'<div style="margin-top:6px;font-size:12.5px;color:#
   h+='<div class="brout" id="brConnOut" style="display:none"></div>';
   h+='</div></div></div>';
   h+='<div class="brout" id="brPairOut" style="display:none"></div></div>';
-  h+='<div class="brtabs"><button class="'+(brTab==='perms'?'on':'')+'" onclick="brGo(\'perms\')">الصلاحيات</button><button class="'+(brTab==='labs'?'on':'')+'" onclick="brGo(\'labs\')">الأدوات</button></div>';
+  h+='<div class="brtabs"><button class="'+(brTab==='perms'?'on':'')+'" onclick="brGo(\'perms\')">الصلاحيات</button><button class="'+(brTab==='labs'?'on':'')+'" onclick="brGo(\'labs\')">الأدوات</button><button class="'+(brTab==='caps'?'on':'')+'" onclick="brGo(\'caps\')">القدرات</button></div>';
   h+='<div id="brPane"></div>';
   body.innerHTML=h;
-  if(brTab==='perms') brPerms(); else brLabs();
+  if(brTab==='perms') brPerms(); else if(brTab==='caps') brCaps(); else brLabs();
 }
 function brGo(t){brTab=t;brRender();}
 function brPairAuto(){var b=brB();if(!b)return;brOut('brPairOut','بيقرن…');setTimeout(function(){var r='';try{r=b.pairAuto();}catch(e){r=String(e);}brOut('brPairOut',r);brRender();},60);}
@@ -14183,6 +14184,35 @@ function brGrant(){
   })();
 }
 function brRevoke(perm){var pkg=brCur;var r='';try{r=brB().revoke(pkg,perm);}catch(e){r=String(e);}brApp(pkg);setTimeout(function(){brOut('brPermOut',r);},30);}
+function brWireless(){try{brB().openWirelessDebugging();}catch(e){brDev();}}
+/* سجل القدرات: كل قدرة، إيه اللي بتحتاجه، وحالتها على الجهاز دلوقتي. */
+var brCapsData=null;
+function brStateLabel(st){
+  if(st==='ready') return 'شغالة';
+  if(st==='needs_setup') return 'محتاجة خطوة منك';
+  if(st==='needs_computer') return 'محتاجة كمبيوتر مرة واحدة (أندرويد ١٠ وأقل)';
+  if(st==='needs_root') return 'محتاجة روت';
+  return 'الأمر مسموح، بس لسه مش موصول بشاشة';
+}
+function brCaps(){
+  var pane=document.getElementById('brPane'); if(!pane) return;
+  var b=brB(); if(!b||!b.capabilitiesJson){pane.innerHTML='<div class="brline">السجل مش متاح في النسخة دي من التطبيق.</div>';return;}
+  if(!brCapsData){try{brCapsData=JSON.parse(b.capabilitiesJson());}catch(e){brCapsData={capabilities:[],summary:{}};}}
+  var caps=brCapsData.capabilities||[]; var sum=brCapsData.summary||{};
+  var h='<div style="padding:8px 12px;font-size:12px;color:#94a3b8;line-height:1.8">';
+  h+='شغالة: '+brEsc(String(sum.ready||0))+' · محتاجة خطوة: '+brEsc(String(sum.needs_setup||0))+' · محتاجة روت: '+brEsc(String(sum.needs_root||0))+' · محتاجة كمبيوتر: '+brEsc(String(sum.needs_computer||0));
+  h+='</div>';
+  h+='<div style="padding:0 12px 8px"><button class="brbtn grey" onclick="brCapsData=null;brCaps()">حدّث الحالة</button></div>';
+  ['ready','needs_setup','needs_computer','needs_root','needs_wiring'].forEach(function(st){
+    var list=caps.filter(function(c){return c.state===st;});
+    if(!list.length) return;
+    h+='<div style="padding:6px 12px;font-size:12px;color:#7dd3fc">'+brEsc(brStateLabel(st))+' ('+list.length+')</div>';
+    list.forEach(function(c){
+      h+='<div class="brline"><b>'+brEsc(c.title)+'</b> <span style="font-size:11px;color:#64748b">'+brEsc(c.need)+'</span><div style="margin-top:4px;font-size:12px;color:#94a3b8;line-height:1.7">'+brEsc(c.step)+'</div></div>';
+    });
+  });
+  pane.innerHTML=h;
+}
 function brLabs(){
   var pane=document.getElementById('brPane'); if(!pane) return;
   if(!brTools){try{brTools=JSON.parse(brB().labsJson());}catch(e){brTools=[];}}
@@ -14199,6 +14229,7 @@ function brLab(id){
   var h='<div style="padding:8px 12px"><button class="brbtn grey" onclick="brLabs()">رجوع للأدوات</button></div>';
   h+='<div class="brline"><b>'+brEsc(t.title)+'</b><div style="margin-top:6px">'+brEsc(t.desc)+'</div><div style="margin-top:6px;color:#94a3b8;font-size:12px">الرجوع: '+brEsc(t.undo)+'</div></div>';
   if(t.argRequired||t.argHint) h+='<div style="padding:0 12px 8px"><input class="brin" id="brArg" placeholder="'+brEsc(t.argHint)+'" style="width:100%"></div>';
+  if(t.risk==='destructive') h+='<div class="brline" style="color:#fca5a5;font-size:12px;line-height:1.7">الأداة دي بتغيّر حاجة على الموبايل، وهتسألك تأكيد قبل التنفيذ.</div>';
   h+='<div style="padding:0 12px 8px;display:flex;gap:8px"><button class="brbtn" onclick="brRun(\''+brEsc(t.id)+'\')">نفّذ</button><button class="brbtn grey" onclick="brUndo(\''+brEsc(t.id)+'\')">رجّع</button></div>';
   h+='<div class="brout" id="brLabOut" style="display:none"></div>';
   pane.innerHTML=h;
@@ -14218,8 +14249,17 @@ function brGateRules(){
   pane.innerHTML=h;
 }
 function brGateRevoke(i){var r='';try{r=brB().gateRevoke(i);}catch(e){r=String(e);}brGateRules();setTimeout(function(){brOut('brGateOut',r);},30);}
-function brRun(id){var arg=brArgVal();brOut('brLabOut','بينفّذ…');setTimeout(function(){var r='';try{r=brB().labsRun(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم');},60);}
-function brUndo(id){var arg=brArgVal();brOut('brLabOut','بيرجّع…');setTimeout(function(){var r='';try{r=brB().labsUndo(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم الرجوع');},60);}
+function brTool(id){var l=(brTools||[]).filter(function(x){return x.id===id;});return l.length?l[0]:{};}
+/* الأدوات اللي بتغيّر حاجة بتسأل الأول، والتأكيد بيتسجل في التطبيق قبل ما الأمر يتبعت. */
+function brConfirm(t,arg,undo){
+  if(!t||t.risk!=='destructive') return true;
+  var q='«'+(t.title||t.id)+'» بيغيّر حاجة على الموبايل. تأكد إنك عايز تنفّذها؟';
+  if(!window.confirm(q)) return false;
+  try{brB().confirmLabs(t.id,arg,!!undo);}catch(e){}
+  return true;
+}
+function brRun(id){var arg=brArgVal();var t=brTool(id);if(!brConfirm(t,arg,false))return;brOut('brLabOut','بينفّذ…');setTimeout(function(){var r='';try{r=brB().labsRun(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم');},60);}
+function brUndo(id){var arg=brArgVal();var t=brTool(id);if(!brConfirm(t,arg,true))return;brOut('brLabOut','بيرجّع…');setTimeout(function(){var r='';try{r=brB().labsUndo(id,arg);}catch(e){r=String(e);}brOut('brLabOut',r||'تم الرجوع');},60);}
 </script>
 
 <style>
