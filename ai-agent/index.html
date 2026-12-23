@@ -9701,20 +9701,9 @@ function visionFieldsLine(fields){
 
 async function send(source){
   var turnGen=CHATGEN;
-  /* سؤال واحد = طلب واحد. من غير السطر ده، دوسة مزدوجة (Enter + زرار، أو دوسة سريعة مرتين)
-     بتفتح دورين بنفس النص، فالمزوّد بيتنده مرتين والرد بيبان مرتين. الدوسة التانية بتتساب
-     والسبب بيتسجل — مش بتتنفذ في صمت.
-     وأهم حاجة: القفل ده بيبطّل نفسه. لو الدور اللي شغال عدّى NV_TURN_MAX_MS، يبقى الدور ده
-     ميت أو متعلّق — بنحرره وبنسيبه يعدي، بدل ما الشات يقفل خالص («بيفكر» للأبد). */
-  if(busy){
-    var _age=Date.now()-(Number(window.__nvTurnAt)||0);
-    if(_age<NV_TURN_MAX_MS){
-      try{nvLog('warn','send dropped: a turn is already running ('+Math.round(_age/1000)+'s)');}catch(e){}
-      return;
-    }
-    try{nvLog('warn','stale turn lock released after '+Math.round(_age/1000)+'s');}catch(e){}
-    nvTurnForceUnlock('stale lock');
-  }
+  /* مفيش قفل ومفيش debounce على الإرسال — رجوع لسلوك ما قبل v40 بالحرف. فتحي: «الدنيا كانت
+     ماشية قبل كده»، والتكرار مش شكوى عنده. اللي فضل من غير ده: الووتش دوج تحت، عشان الدور
+     مايعلّقش أبدًا. */
   window.__nvTurnAt=Date.now();
   try{
     /* أدوات الدور اللي فاتت بتتاح للتوجيه لما النية تبقى مش واضحة (سؤال متابعة). */

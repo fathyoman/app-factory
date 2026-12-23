@@ -31,29 +31,11 @@ check(/window\.__nvTurnTimer=setTimeout/.test(page), 'وفيه ووتش دوج �
 check(/الطلب ده خد وقت أطول من اللازم/.test(page), 'والمهلة بتطلع رسالة واحدة واضحة');
 check(/جرب تاني/.test(page), 'والرسالة بتقول له يجرب تاني');
 
-/* ---- ٣) القفل بيبطّل نفسه: دور قديم مايقفلش الشات ---- */
-const gStart = page.indexOf('  if(busy){\n    var _age=');
-const gEnd = page.indexOf('  window.__nvTurnAt=Date.now();', gStart) + '  window.__nvTurnAt=Date.now();'.length;
-const guardSrc = page.slice(gStart, gEnd);
-check(/_age<NV_TURN_MAX_MS/.test(guardSrc), 'الحارس بيقارن عمر الدور بالمهلة');
-check(/nvTurnForceUnlock\('stale lock'\)/.test(guardSrc), 'وبيفتح القفل القديم بدل ما يرفض الرسالة');
-
-/* ---- ٤) سلوك الحارس فعلًا: دور جديد يمنع، ودور ميت يعدي ---- */
-function runGuard(ageMs) {
-  const box = { console, Date, Number, window: {}, nvLog: () => {}, NV_TURN_MAX_MS: ms, released: 0 };
-  box.nvTurnForceUnlock = () => { box.released++; };
-  vm.createContext(box);
-  vm.runInContext('var busy=true;', box);
-  const body = guardSrc.replace(/^  /gm, '');
-  vm.runInContext('function attempt(){' + body + ' return "passed"; }', box);
-  vm.runInContext('window.__nvTurnAt=' + (Date.now() - ageMs) + ';', box);
-  const r = vm.runInContext('attempt()', box);
-  return { passed: r === 'passed', released: box.released };
-}
-const fresh = runGuard(1000);
-check(!fresh.passed, 'دور شغال دلوقتي → الرسالة التانية بتتساب (مفيش دورين)');
-const dead = runGuard(ms + 5000);
-check(dead.passed && dead.released === 1, 'دور عدّى المهلة → القفل بيتحرر والرسالة بتعدي');
+/* ---- ٣) مفيش قفل على مسار الإرسال (فتحي: «الدنيا كانت ماشية قبل كده») ---- */
+check(!/if\(busy\)\{\s*var _age/.test(page), 'مفيش حارس قفل بيوقف الإرسال');
+check(!/send dropped: a turn is already running/.test(page), 'ومفيش رفض صامت للرسالة');
+check(/onclick="send\('typed'\)"/.test(page), 'الزرار بيرسل على طول');
+check(!/nvSendDebounced/.test(page), 'ومفيش debounce على مسار الإرسال');
 
 console.log(failures ? 'FAILURES: ' + failures : 'كل التستات نجحت');
 process.exit(failures ? 1 : 0);
