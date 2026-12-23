@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-24-07",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "cb705cff632774e0de364c82f554848cbe7e4e6007bfb3956ed387ee4639a1c3"
+  },
+  "reason": "App-list intent is read from ordinary speech (domain word + request/question marker), not a saved phrase; an unclear mention asks one short question instead of denying the capability; the open-app intent accepts free phrasing ('ممكن تفتح Runway؟'). No denial of a capability that exists.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram (٢٤ ديسمبر): يعني الطريقة اللي تختلف مش ده ذكاء اصطناعي",
+    "parent: النية من الكلام العادي مش جملة محفوظة، ولو مش واضحة سؤال توضيحي واحد"
+  ],
+  "approved_at": "2026-12-24T01:36:00+02:00",
+  "expires_at": "2027-01-24T01:36:00+02:00",
+  "guard": false
+}

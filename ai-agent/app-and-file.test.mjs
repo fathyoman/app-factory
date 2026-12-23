@@ -169,7 +169,7 @@ const helperStart = PAGE.indexOf('var NV_APP_ALIAS=');
 const helperEnd = PAGE.indexOf('function nvAppName(txt){');
 if (helperStart < 0 || helperEnd < helperStart) { bad('بلوك مطابقة التطبيقات مش في الصفحة'); }
 const APP = new Function(PAGE.slice(helperStart, helperEnd) +
-  '\nreturn {match:nvMatchApp,ask:nvAppsAsk,skel:nvLatSkel};')();
+  '\nreturn {match:nvMatchApp,ask:function(t){return nvAppsIntent(t,\'\')===\'list\';},skel:nvLatSkel};')();
 const FIX = [
   { label: 'ColorNote', pkg: 'com.socialnmobile.dictapps.notepad.color.note' },
   { label: 'YouTube', pkg: 'com.google.android.youtube' },
@@ -194,15 +194,23 @@ const FIX = [
 }
 if (!APP.ask('اعرض التطبيقات')) { bad('«اعرض التطبيقات» ما اتعرفتش'); }
 /* الجملة اللي فتحي قالها بالحرف — كانت بتروح للموديل */
-if (!APP.ask('الجديد اى تعرف التطبيقات الموجوده')) { bad('جملة فتحي «الجديد اى تعرف التطبيقات الموجوده» ما اتعرفتش'); }
+/* نية من الكلام العادي، مش جملة محفوظة (فتحي: «الطريقة اللي تختلف مش ده ذكاء اصطناعي») */
+const INTENT = new Function(PAGE.slice(PAGE.indexOf('var NV_APP_ALIAS='),
+  PAGE.indexOf('function nvAppName(txt){')) + '\nreturn nvAppsIntent;')();
+[
+  'إيه التطبيقات اللي عندي', 'تعرف التطبيقات الموجودة', 'قولي عندك إيه تطبيقات',
+  'وريني التطبيقات', 'الجديد اى تعرف التطبيقات الموجوده',
+].forEach(t => { if (INTENT(t, '') !== 'list') { bad('نية القايمة ما اتعرفتش من: «' + t + '»'); } });
+if (INTENT('اعرضهم', 'عندك ٥٤٢ تطبيق على الموبايل') !== 'list') { bad('«اعرضهم» بعد كلام عن التطبيقات ما اتعرفتش'); }
+if (INTENT('التطبيقات دي حلوة', '') !== 'ask') { bad('جملة غامضة عن التطبيقات ما طلبتش توضيح'); }
 if (!APP.ask('تعرفي التطبيقات اللي على الهاتف؟')) { bad('«تعرفي التطبيقات اللي على الهاتف» ما اتعرفتش'); }
 if (!APP.ask('قايمة التطبيقات')) { bad('«قايمة التطبيقات» ما اتعرفتش'); }
 if (!APP.ask('إيه التطبيقات اللي عندي')) { bad('«إيه التطبيقات اللي عندي» ما اتعرفتش'); }
-if (APP.ask('افتح يوتيوب')) { bad('«افتح يوتيوب» اتحسبت طلب عرض قايمة'); }
+if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيوب» اتحسبت طلب عرض قايمة'); }
 
 /* الترتيب: عرض القايمة وفتح التطبيق قبل الموديل، والقايمة الكاملة بتتقرا من الجسر. */
 {
-  const listAsk = PAGE.indexOf('nvAppsAsk(_t)');
+  const listAsk = PAGE.indexOf('nvAppsIntent(_t');
   const model = PAGE.indexOf('res=await chatGemini(');
   if (listAsk < 0) { bad('مفيش مسار عرض التطبيقات'); }
   else if (!(listAsk < model)) { bad('عرض التطبيقات بعد الموديل'); }
