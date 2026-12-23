@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "124344d",
-      "by": "bundle-manifest-guard",
-      "at": "2026-12-23T13:42:01.648Z"
+      "since": "e3d2fa8",
+      "by": "build-nova-web.yml",
+      "at": "2026-12-23T13:42:49.977Z"
     }
   ]
 }
