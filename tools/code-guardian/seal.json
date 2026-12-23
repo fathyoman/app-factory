@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "bb4d883d06109ea36ca193205d7306526fc54a5faffdc0e4f9ab0a2324deb108",
+  "self_pin": "fd32621785b08e9bfdc6630bfc5c459985adaa55c0d23c0e061d40d922c708e2",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -11,9 +11,9 @@
     },
     {
       "path": ".github/workflows/publish-release.yml",
-      "sha256": "f6f0cb3139b5f818684b97525a7936a3c559e6dc18e7c8cd4a3e0e4eb39970ec",
-      "bytes": 5696,
-      "lines": 107
+      "sha256": "9318dd18bc04293a75b7f1e212fa6924c5f0329c20df312f8b16a56db3517002",
+      "bytes": 6863,
+      "lines": 124
     },
     {
       "path": "ai-agent/index.html",
@@ -665,15 +665,15 @@
     },
     {
       "path": "tools/code-guardian/gate.test.mjs",
-      "sha256": "7a93f53ad1957f4abc1f5f64713866d0de6dbbf2ad9912db9779c36c123d7ac9",
-      "bytes": 6649,
-      "lines": 103
+      "sha256": "637190ead453b248e94551cc5163abbdc5c49c23f74c03b7c61ff9f5fcfc60cc",
+      "bytes": 6996,
+      "lines": 108
     },
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "0098d587657672c431fe0fcedd490014c905ef30dacdb333643e10bb695ab396",
-      "bytes": 11184,
-      "lines": 273
+      "sha256": "c324d1da985966b3324dfcffc5038247125130f0b1b47bc7a22b559d147e2490",
+      "bytes": 13832,
+      "lines": 332
     },
     {
       "path": "tools/code-guardian/guardian.test.mjs",
@@ -697,7 +697,7 @@
   "guard_files": [
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "0098d587657672c431fe0fcedd490014c905ef30dacdb333643e10bb695ab396"
+      "sha256": "c324d1da985966b3324dfcffc5038247125130f0b1b47bc7a22b559d147e2490"
     },
     {
       "path": "tools/code-guardian/lib/guard.mjs",
@@ -708,5 +708,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "911cd2dca0a3a31a04ccf9127182a2f2cbb1e46c405a71467fdfb14465d49efe"
+  "registry_sha256": "f8cd0f6f25f27efe7d29586f6faea0b87f193a22a55db1970134187895392fce"
 }

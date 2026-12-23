@@ -248,6 +248,64 @@ function commandGate(args) {
   return verdict.ok && unsealed.length === 0 ? 0 : 2;
 }
 
+/* الترقية الأوتوماتيكية: بتعيد بصم الشجرة المتتبَّعة، وبتسجّل في baseline.json إن الترقية دي
+   جه من فين وبأي كوميت — عشان ما تبقاش ترقية صامتة بتمسح أثر التغيير.
+   مش إذن: مابتفتحش أي حاجة؛ اللي بيفتح هو ملف إذن في authorizations/. */
+function commandReseal(args) {
+  const root = findRoot(args.root);
+  const by = typeof args.by === 'string' ? args.by : 'manual';
+  const { registry, seal } = buildRegistry(root, {
+    surfaces: SURFACES,
+    productBaseline: 'HEAD',
+    guardFiles: guardSources(root)
+  });
+  // البصمة على الملفات المتتبَّعة بس: مخرجات البناء المحلية (زي الـ.so) مش في git،
+  // فلو دخلت البصمة الـCI بيشوفها محذوفة والبوابة بتبقى حمرا وهو محلي أخضر.
+  let tracked = null;
+  try {
+    tracked = new Set(
+      execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+        .split('\n')
+        .filter(Boolean)
+    );
+  } catch {
+    tracked = null;
+  }
+  if (tracked) {
+    for (const surface of registry.surfaces || []) {
+      surface.files = (surface.files || []).filter((f) => tracked.has(f));
+    }
+    seal.files = (seal.files || []).filter((f) => tracked.has(typeof f === 'string' ? f : f.path));
+  }
+  const registryBytes = Buffer.from(JSON.stringify(registry, null, 2) + '\n', 'utf8');
+  seal.registry_sha256 = sha256(registryBytes);
+  seal.self_pin = sealSelfPin(seal);
+  writeFileSync(join(root, REGISTRY_FILE), registryBytes);
+  writeFileSync(join(root, SEAL_FILE), Buffer.from(JSON.stringify(seal, null, 2) + '\n', 'utf8'));
+
+  let head = '';
+  try {
+    head = execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    head = 'unknown';
+  }
+  const baselineRel = GUARDIAN_DIR + '/baseline.json';
+  const baselinePath = join(root, baselineRel);
+  const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
+  const entries = (baseline.entries || []).filter((e) => e.code !== 'RESEAL');
+  entries.push({
+    code: 'RESEAL',
+    path: SEAL_FILE,
+    since: head,
+    by: by,
+    at: new Date().toISOString()
+  });
+  baseline.entries = entries;
+  writeFileSync(baselinePath, Buffer.from(JSON.stringify(baseline, null, 2) + '\n', 'utf8'));
+  process.stdout.write('resealed by ' + by + ' at ' + head + ' (' + seal.files.length + ' files)\n');
+  return 0;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const args = parseArgs(argv);
@@ -257,6 +315,7 @@ function main() {
     if (command === 'gate') return commandGate(args);
     if (command === 'status') return commandStatus(args);
     if (command === 'record') return commandRecord(args);
+    if (command === 'reseal') return commandReseal(args);
     if (command === 'registry' && args._[1] === 'build') return commandBuildRegistry(args);
     process.stderr.write(`أمر مش معروف: ${command}\n`);
     return EXIT_FAILCLOSED;

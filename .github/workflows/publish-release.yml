@@ -65,6 +65,23 @@ jobs:
           git commit -m "ota/ota.json base is the APK being released: $VC"
           git push origin HEAD:main
           echo "base moved to $VC and committed"
+      - name: Reseal the guardian after the release (recorded, never silent)
+        # فتحي ٢٣ ديسمبر: الصفحة تفضل محمية، ومحتاجين الترقية تحصل أوتوماتيك بعد النشر بدل شغل
+        # يدوي كل مرة. الخطوة دي بتعيد بصم الشجرة المتتبَّعة، وبتكتب سطر في baseline.json
+        # فيه إن الترقية جت من الـworkflow ده وبأي كوميت — يعني الترقية أثر مكتوب مش صامت.
+        # ومابتفتحش أي حاجة: اللي بيفتح تعديل على ملف محمي هو ملف إذن في authorizations/.
+        run: |
+          set -e
+          git config user.name 'Nova release'
+          git config user.email 'nova@localhost'
+          node tools/code-guardian/guardian.mjs reseal --by publish-release.yml
+          if git diff --quiet -- tools/code-guardian; then
+            echo "nothing to reseal"
+            exit 0
+          fi
+          git add tools/code-guardian
+          git commit -m "guardian: reseal after the release (by publish-release.yml)"
+          git push origin HEAD:main
       - name: The published APK and ota/ota.json must agree
         # This is where a release tag is made, so this is where the two numbers that must match are
         # compared: the versionCode the APK was actually built with, and the base ota/ota.json

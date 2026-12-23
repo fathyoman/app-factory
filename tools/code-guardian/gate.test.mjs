@@ -49,7 +49,12 @@ test('المسجّلة اللي اتصلحت بتتبلّغ، مش بتعدّي 
 
 test('القاعدة اتجدّدت على main، والعدد القديم محفوظ في الملف', () => {
   // التجديد مشحي مش مخفي: عدد المخالفات اللي كانت قبل التجديد مكتوب، ومفيش سطر ضاع بصمت.
-  assert.equal(baseline.entries.length, 0, 'فيه مخالفات مسجّلة تاني بعد التجديد');
+  // سطور RESEAL هي سجل الترقية (مين عملها وبأي كوميت)، مش مخالفة مسجّلة.
+  const violations = baseline.entries.filter((e) => e.code !== 'RESEAL');
+  assert.equal(violations.length, 0, 'فيه مخالفات مسجّلة تاني بعد التجديد');
+  for (const e of baseline.entries.filter((x) => x.code === 'RESEAL')) {
+    assert.ok(e.by && e.since, 'سطر RESEAL ناقص: ' + JSON.stringify(e));
+  }
   assert.equal(baseline.previous_count, 25, 'عدد المخالفات القديمة اتغيّر من غير ما حد يقول');
   assert.match(String(baseline.renewed_at || ''), /^\d{4}-\d{2}-\d{2}$/, 'مفيش تاريخ تجديد');
   assert.ok(String(baseline.renewed_because || '').length > 30, 'مفيش سبب للتجديد');
