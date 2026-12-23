@@ -86,6 +86,28 @@
     for (var i = 0; i < list.length; i += 1) { if (declName(list[i]) === name) { return list[i]; } }
     return null;
   }
+  /* بصمة تعريف الأداة: الشكل القانوني (مفاتيح مرتّبة) → FNV-1a 32 بت.
+     الهدف إن اللي اتحفظ هو اللي يتنفّذ: أي تعديل في التخزين بعد الحفظ بيبان
+     عند التشغيل بدل ما يشتغل بصمت. */
+  function canon(v) {
+    /* زي JSON.stringify بالظبط في الحالات الحدّية: undefined بيتشال من الكائن،
+       وبيبقى null في المصفوفة. من غير كده البصمة قبل الحفظ ما بتساويش اللي بعده. */
+    if (v === undefined) { return undefined; }
+    if (v === null || typeof v !== 'object') { return JSON.stringify(v); }
+    if (Array.isArray(v)) {
+      return '[' + v.map(function (x) { var c = canon(x); return c === undefined ? 'null' : c; }).join(',') + ']';
+    }
+    return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; })
+      .map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+  }
+  function fingerprint(def) {
+    var str = canon(def), h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
   function stateOf(id) {
     var s = readJSON(STATE_KEY, {});
     return isObj(s) && isObj(s[id]) ? s[id] : {};
@@ -257,7 +279,7 @@
     if (list.length >= MAX_TOOLS) { return { ok: false, why: 'الحد ' + MAX_TOOLS + ' أداة مركّبة' }; }
     var t = typeof now === 'number' && isFinite(now) ? now : Date.now();
     var rec = { id: 'c' + t.toString(36) + Math.floor(Math.random() * 1296).toString(36),
-      def: v.def, caps: v.caps, madeBy: 'نوفا', madeAt: t, runs: 0 };
+      def: v.def, fp: fingerprint(v.def), caps: v.caps, madeBy: 'نوفا', madeAt: t, runs: 0 };
     list.push(rec);
     if (!save(list)) { return { ok: false, why: 'التخزين مليان' }; }
     return { ok: true, tool: rec };
@@ -401,8 +423,16 @@
     }
     var rec = byDecl(name);
     if (!rec) { return undefined; }
+    /* التعريف اللي اتحفظ هو اللي يتنفّذ: تعديل في التخزين بعد الحفظ = وقف،
+       مش تشغيل نسخة تانية من ورا فتحي. */
+    /* مفيش بصمة = مش متحقَّق منها، وده مش أقل خطر من بصمة غلط: الاتنين وقف. */
+    if (rec.fp !== fingerprint(rec.def)) {
+      throw new Error('تعريف الأداة مش مطابق لبصمته — مش هشغّلها');
+    }
     var env = coerceParams(rec, args);
     var st = stateOf(rec.id);
+    /* المهلة قابلة للحقن من اللي بينادي (تست بيقيسها بمللي ثانية)، والافتراضي ثابت. */
+    var deadlineMs = (opts && Number(opts.deadlineMs) > 0) ? Number(opts.deadlineMs) : DEADLINE_MS;
     var budget = { left: MAX_EXEC, t0: Date.now(), paused: 0 };
     var done = [];
     /* تغييرات الحالة المتجمّعة: الموافقة عليها كارت واحد بعد الخطوات، قبل أي كتابة. */
@@ -425,7 +455,7 @@
     async function exec(steps) {
       for (var i = 0; i < steps.length; i += 1) {
         if (--budget.left < 0) { throw new Error('الأداة عدت حد الخطوات'); }
-        if (Date.now() - budget.t0 - budget.paused > DEADLINE_MS) {
+        if (Date.now() - budget.t0 - budget.paused > deadlineMs) {
           throw new Error('الأداة خدت وقت طويل ووقفت');
         }
         var s = steps[i];
@@ -500,6 +530,9 @@
     if (typeof nameOrDef === 'string') {
       rec = byDecl(nameOrDef);
       if (!rec) { return { ok: false, why: 'الأداة «' + nameOrDef + '» مش موجودة', steps: [], simulated: [] }; }
+      if (rec.fp !== fingerprint(rec.def)) {
+        return { ok: false, why: 'تعريف الأداة مش مطابق لبصمته', steps: [], simulated: [] };
+      }
       def = rec.def;
     } else {
       var vr;
@@ -574,6 +607,7 @@
     validate: validate, define: define, remove: remove, list: all,
     localDeclarations: localDeclarations, localRouteHits: localRouteHits,
     kindOf: kindOf, effectOf: effectOf,
-    byDecl: byDecl, declName: declName, run: run, trial: trial, stateOf: stateOf
+    byDecl: byDecl, declName: declName, run: run, trial: trial, stateOf: stateOf,
+    fingerprint: fingerprint
   };
 })(typeof window !== 'undefined' ? window : globalThis);
