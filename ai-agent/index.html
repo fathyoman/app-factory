@@ -4881,6 +4881,34 @@ function capText(){
 /* سجل القدرات: ٣٩ قدرة وحالتها الحقيقية على الجهاز. المصدر الوحيد لأي كلام عن «تعرفي تعملي إيه»:
    لو السجل مش موجود، بنقول إن النسخة قديمة — مش بنخمّن إن القدرة مش موجودة. */
 var __capRegCache={ts:0,data:null};
+/* قدرات الصفحة نفسها، مقروءة من الكود الحي مش من ملف متولّد.
+   طلب فتحي (٢٣ ديسمبر): «عرّفها علشان هي مش عارفة» — البوابة لازم تبقى في وعيها الذاتي. */
+/* السؤال عن فحص الحزمة قبل تطبيقها. */
+function nvGateAsk(txt){
+  var t=String(txt||'');
+  if(!/حزم|تحديث|ota|أبلكيشن|التطبيق/i.test(t)){return false;}
+  return /بتفحص|تفحص|فحص|بتتأكد|بتتاكد|قبل ما تطبق|قبل التطبيق|بتطبقي/.test(t);
+}
+function nvGateReply(){
+  var c=nvPageCaps()[0];
+  if(!c){return 'مفيش فحص حزم في النسخة دي.';}
+  return 'أيوه. أي حزمة تحديث تنزل، بتتفحص قبل ما تتطبق — ولو فشلت ما بتتطبقش خالص وأنا بفضل على النسخة الشغالة.\n\nاللي بفحصه: '+c.detail+'\n\nوبعد الفحص بقولك النتيجة في رسالة واحدة، والقرار بإيدك: «طبّق» أو «احذف» — مفيش تطبيق من غير دوسة منك.';
+}
+function nvPageCaps(){
+  var out=[];
+  try{
+    if(typeof nvBundleCheck==='function'){
+      out.push({id:'bundle_gate',title:'فحص حزمة التحديث قبل تطبيقها',need:'page',state:'ready',
+        detail:'بتفحص صياغة كل بلوك سكربت، والدوال الأساسية اللي التطبيق مابيشتغلش من غيرها، والانحدار مقابل النسخة الشغالة، والبصمة والحجم، وبعدها القرار بإيد فتحي: تطبيق أو حذف.'});
+    }
+  }catch(e){}
+  return out;
+}
+function nvBundleGateLine(){
+  var c=nvPageCaps();
+  if(!c.length){return '';}
+  return 'قدرات الصفحة: '+c.map(function(x){return x.title;}).join(' · ')+'.';
+}
 function capRegistry(force){
   var now=Date.now();
   if(!force&&__capRegCache.data&&(now-__capRegCache.ts)<60000){return __capRegCache.data;}
@@ -4916,6 +4944,8 @@ function capRegistryLine(){
     if(_tn||_bn){out+=' · الأدوات: '+_tn+' أداة · الجسور: '+_bn;}
   }catch(e){}
   out+=' · البوابات: جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية، والروت لو موجود.';
+  /* قدرات الصفحة (زي فحص الحزمة قبل تطبيقها) من الكود الحي. */
+  try{var _pg=nvBundleGateLine();if(_pg){out+=' · '+_pg;}}catch(e){}
   var missing=caps.filter(function(c){return c.state!=='ready'&&c.step;}).slice(0,3);
   if(missing.length){
     out+=' · أقرب اللي ناقص: '+missing.map(function(c){return c.title+' ('+c.step+')';}).join(' · ');
@@ -9949,6 +9979,16 @@ async function send(source){
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
         return;
       }
+    }
+    /* «بتفحصي الحزمة قبل التطبيق؟»: رد حتمي من الكود الحي، مش من الموديل. */
+    if(_t&&!pendingAttach&&nvGateAsk(_t)){
+      _i.value='';
+      addMsg('me',_t);
+      var _grep=nvGateReply();
+      addMsg('bot',_grep);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_grep);HIST.push({role:'model',text:_grep,ts:Date.now()});}catch(e){}
+      try{if((voiceOn||liveOn)&&window.Android){speakReply(_grep);}}catch(e){}
+      return;
     }
     /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
        الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
