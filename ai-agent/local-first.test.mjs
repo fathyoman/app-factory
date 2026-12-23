@@ -59,7 +59,8 @@ test('الدالة بتشتغل فعلًا وبتحط السياق والأدو�
     TOOLS: [{ function_declarations: [{ name: 'now' }, { name: 'calc' }, { name: 'search_web' }] }],
   });
   ctx.window = ctx;
-  vm.runInContext(grab('function nvLocalSys('), ctx);
+  /* nvLocalSys بقى بينادي nvIsUiText (فلتر نصوص الواجهة)، فلازم تتحمّل معاه في نفس السياق. */
+  vm.runInContext(grab('function nvIsUiText(') + '\n' + grab('function nvLocalSys('), ctx);
   const out = ctx.nvLocalSys('أنت نوفا.');
   assert.match(out, /^أنت نوفا\./);
   assert.match(out, /فتحي: سؤالي التاني/);
