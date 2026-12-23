@@ -4819,6 +4819,30 @@ function renderForge(){
     box.appendChild(p);
   }
   list.slice().reverse().forEach(function(r){box.appendChild(forgeRow(r));});
+  /* الأدوات المركّبة (منطق) في قسم لوحده: مالهاش قالب ولا شاشة، بس تعريف ومسح. المسح بيسأل
+     فتحي لو الأداة عندها حالة محفوظة، ومفيش أي مزامنة — مفيش حاجة تتزامن. */
+  try{
+    var comp=(window.NovaCompose&&NovaCompose.list)?NovaCompose.list():[];
+    if(comp.length){
+      var hd=document.createElement('div');hd.style.cssText='padding:10px 16px 4px;color:#a5b4fc;font-size:13px;font-weight:600';
+      hd.textContent='أدوات منطق (محلية بس)';box.appendChild(hd);
+      comp.forEach(function(t){
+        var row=document.createElement('div');row.style.cssText='padding:10px 16px;border-top:1px solid rgba(148,163,184,.25)';
+        var ti=document.createElement('div');ti.style.cssText='color:#e2e8f0;font-size:14px';ti.textContent=String((t.def&&t.def.title_ar)||t.decl||'أداة');
+        var ds=document.createElement('div');ds.style.cssText='color:#9aa0a6;font-size:12px;margin-top:2px';ds.textContent=String((t.def&&t.def.desc_ar)||'');
+        var del=document.createElement('button');del.type='button';del.textContent='امسح';del.style.cssText='margin-top:8px;background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:6px 12px;font-size:13px';
+        del.onclick=async function(){
+          var hasState=false;try{hasState=!!(NovaCompose.stateOf&&NovaCompose.stateOf(t.decl)&&Object.keys(NovaCompose.stateOf(t.decl)).length);}catch(e){}
+          var ok=await confirmCard('مسح أداة','هتمسح أداة «'+String((t.def&&t.def.title_ar)||t.decl)+'» من الموبايل.'+
+            (hasState?' حالتها المحفوظة هتتمسح معاها.':' مالهاش حالة محفوظة.'),'امسحها');
+          if(!ok){return;}
+          try{NovaCompose.remove(t.decl);}catch(e){}
+          renderForge();
+        };
+        row.appendChild(ti);row.appendChild(ds);row.appendChild(del);box.appendChild(row);
+      });
+    }
+  }catch(e){}
   var s=document.getElementById('fgSum');
   if(s){s.textContent=list.length?('عندك '+list.length+' أداة صنعتها بنفسي، وكلها محفوظة على الموبايل.'):'';}
 }

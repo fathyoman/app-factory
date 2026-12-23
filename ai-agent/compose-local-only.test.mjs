@@ -96,3 +96,11 @@ test('العلامة بتعيش بعد إعادة الرسم، وسطور الت
   assert.match(page, /addActs\(me,m\.text,true,!!m\.compose\)/, 'أزرار الرسالة القديمة بتفقد العلامة');
   assert.match(page, /if\(x\.k==='compose'\)\{return;\}/, 'سطور compose بتدخل تقرير النسخ');
 });
+
+test('«أدواتي» فيها قسم للأدوات المركّبة، والمسح بيسأل', () => {
+  const fn = grab('renderForge');
+  assert.ok(fn.includes('NovaCompose.list()'), 'مفيش قايمة أدوات مركّبة في أدواتي');
+  assert.ok(fn.includes('confirmCard('), 'المسح مابيسألش');
+  assert.ok(fn.includes('NovaCompose.remove('), 'مفيش مسح');
+  assert.ok(!/composeSync|syncTo/.test(fn), 'فيه مزامنة للسحابة');
+});
