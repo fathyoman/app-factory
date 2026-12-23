@@ -42,6 +42,15 @@ class VoiceListCache(
         return empty
     }
 
+    /**
+     * Start a read now, whatever is cached. The engine calls this the moment it reports ready, so
+     * the list is there before the screen asks again.
+     */
+    fun refresh() { kick() }
+
+    /** Forget what is cached: the engine changed, so a list's "on" flag is no longer the truth. */
+    fun clear() { cached = null }
+
     /** The cached list without starting anything. */
     fun peek(): String = cached ?: empty
 

@@ -198,6 +198,8 @@ public final class NovaSpeech implements SpeechChain.Host {
                     if (tts != null) { try { tts.shutdown(); } catch (Throwable ignored) {} }
                     tts = null;
                     ttsReady = false;
+                    /* The old list said which engine was on; that answer just changed. */
+                    try { arabicVoicesCache.clear(); enginesCache.clear(); } catch (Throwable ignored) { }
                     ttsState = "init";
                     log("tts_engine_chosen", -1, -1, "engine=" + (name == null || name.isEmpty() ? "default" : name));
                     ensureTts();

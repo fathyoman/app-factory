@@ -102,4 +102,45 @@ class VoiceListCacheTest {
         worker.runAll()
         assertEquals(40L, cache.lastReadMs)
     }
+
+    @Test
+    fun `refresh reads again after the engine comes up`() {
+        val worker = HeldWorker()
+        var answer: String? = null
+        val cache = VoiceListCache(read = { answer }, worker = worker::post)
+        cache.get()
+        worker.runAll()
+        assertEquals("[]", cache.peek())
+        answer = "[\"ar-eg\"]"
+        cache.refresh()
+        worker.runAll()
+        assertEquals("[\"ar-eg\"]", cache.get())
+        assertEquals(2, cache.reads)
+    }
+
+    @Test
+    fun `refresh never starts a second read on top of a running one`() {
+        val worker = HeldWorker()
+        val cache = VoiceListCache(read = { "[\"ar-eg\"]" }, worker = worker::post)
+        cache.get()
+        cache.refresh()
+        cache.refresh()
+        assertEquals(1, worker.queued.size)
+    }
+
+    @Test
+    fun `clear forgets the list so the next read is fresh`() {
+        val worker = HeldWorker()
+        var answer = "[\"old\"]"
+        val cache = VoiceListCache(read = { answer }, worker = worker::post)
+        cache.get()
+        worker.runAll()
+        assertEquals("[\"old\"]", cache.get())
+        answer = "[\"new\"]"
+        cache.clear()
+        assertEquals("nothing cached after clear", "[]", cache.peek())
+        assertEquals("[]", cache.get())
+        worker.runAll()
+        assertEquals("[\"new\"]", cache.get())
+    }
 }
