@@ -31,7 +31,15 @@ jobs:
           json.dump(o, open(p, 'w'))
           print('ota base ->', o['base'], 'minNative', o['minNative'])
           PY
-      - name: Make bundle
+      - name: Inline the side scripts into the bundle page
+        # الحزمة بتحمل index.html لوحده، فأي ملف JS جانبي كان بيحتاج APK جديد عشان يوصل.
+        # الضم بيحصل على نسخة البناء بس: الملفات في الريبو وindex.html مابتتلمسش،
+        # والصفحة بتفضل شغالة لوحدها في التطوير بسكربتاتها الخارجية.
+        run: |
+          set -e
+          mkdir -p out
+          node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
+      - name: Build the bundle
         run: |
           set -e
           mkdir -p out
@@ -43,7 +51,7 @@ jobs:
           mn = max(mn, 1317)
           o['minNative'] = mn
           ver = int(os.environ['GITHUB_RUN_NUMBER'])
-          h = open('ai-agent/index.html', encoding='utf-8').read()
+          h = open('out/nova-web.html', encoding='utf-8').read()
           assert len(h) > 50000 and h.rstrip().endswith('</html>'), 'bad html'
           assert 'window.__nvBooted=1;' in h, 'boot marker missing'
           h = '<!--NOVA-BUILD vc=%d-->\n' % base + h.rstrip() + '\n<!--NOVA-OTA ' + json.dumps({"ver": ver, "base": base, "minNative": mn}) + '-->\n'
