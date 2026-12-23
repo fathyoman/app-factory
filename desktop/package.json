@@ -1,0 +1,16 @@
+{
+  "name": "nova-desktop-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nova Desktop Agent - lets Nova on the phone work on this computer, LAN only, signed requests, explicit approvals.",
+  "type": "module",
+  "bin": { "nova-desktop": "./nova-desktop.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node nova-desktop.mjs start",
+    "stop": "node nova-desktop.mjs stop",
+    "status": "node nova-desktop.mjs status",
+    "pair": "node nova-desktop.mjs pair",
+    "test": "node test/run-tests.mjs"
+  }
+}
