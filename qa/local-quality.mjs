@@ -217,6 +217,7 @@ export function summarise(answers, opts = {}) {
   const sources = new Set();
   let abstainExpected = 0;
   let abstainLost = 0;
+  let abstainCorrect = 0;
   let emptyAbstains = 0;
 
   for (const a of answers) {
@@ -229,6 +230,7 @@ export function summarise(answers, opts = {}) {
     }
     if (a.abstained) {
       if (a.expect.kind === 'abstain') { abstainExpected += 1; } else { abstainLost += 1; }
+      if (a.verdict === 'correct') { abstainCorrect += 1; }
       if (a.empty) { emptyAbstains += 1; }
     }
   }
@@ -250,6 +252,7 @@ export function summarise(answers, opts = {}) {
       ...totals,
       byType,
       abstainExpected,
+      abstainCorrect,
       abstainLost,
       emptyAbstains,
       ttft: {
@@ -277,7 +280,7 @@ export function formatReport(r) {
   lines.push('');
   lines.push('المولّد: ' + r.generator.label + ' · الأسئلة: ' + n);
   lines.push('صح ' + t.correct + ' · غلط ' + t.wrong + ' · امتنع ' + t.abstain);
-  lines.push('الامتناع: ' + t.abstainExpected + ' في سؤال مالوش دليل (صح) · ' + t.abstainLost + ' في سؤال ليه جواب (خسارة) · ' + t.emptyAbstains + ' رد فاضي');
+  lines.push('الامتناع: ' + t.abstainCorrect + ' صح (سؤال مالوش دليل) · ' + t.abstainLost + ' خسارة (سؤال ليه جواب) · ' + t.emptyAbstains + ' رد فاضي');
   const src = t.ttft.bySource || {};
   const parts = [];
   if (src.stream) { parts.push(src.stream + ' ستريم'); }

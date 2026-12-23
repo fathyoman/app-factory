@@ -2,7 +2,7 @@
   "suite": "nova-local-quality",
   "schema": 1,
   "lang": "ar-EG",
-  "generatedAt": "2026-12-23T07:16:09.401Z",
+  "generatedAt": "2026-12-23T07:17:11.897Z",
   "generator": {
     "label": "mock"
   },
@@ -44,10 +44,11 @@
       }
     },
     "abstainExpected": 3,
+    "abstainCorrect": 2,
     "abstainLost": 1,
     "emptyAbstains": 1,
     "ttft": {
-      "avgMs": 368.5096808500001,
+      "avgMs": 368.45282310000005,
       "measured": 20,
       "sources": [
         "stream",
@@ -81,8 +82,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 291.44244899999995,
-      "totalMs": 291.447088,
+      "ttftMs": 290.393371,
+      "totalMs": 290.396991,
       "ttftSource": "stream"
     },
     {
@@ -105,8 +106,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 292.23608300000006,
-      "totalMs": 329.09770299999997,
+      "ttftMs": 292.172866,
+      "totalMs": 328.89563,
       "ttftSource": "stream"
     },
     {
@@ -131,8 +132,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 293.42169,
-      "totalMs": 305.694965,
+      "ttftMs": 293.442092,
+      "totalMs": 305.73245600000007,
       "ttftSource": "stream"
     },
     {
@@ -156,8 +157,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 294.19415100000003,
-      "totalMs": 300.40571999999986,
+      "ttftMs": 294.21730200000013,
+      "totalMs": 300.504055,
       "ttftSource": "stream"
     },
     {
@@ -180,8 +181,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 477.21622,
-      "totalMs": 477.22102799999993,
+      "ttftMs": 477.2459040000001,
+      "totalMs": 477.2514960000001,
       "ttftSource": "stream"
     },
     {
@@ -204,8 +205,8 @@
       "refused": false,
       "why": "إجابة مش مطابقة للمعيار",
       "error": null,
-      "ttftMs": 478.213755,
-      "totalMs": 484.45030699999984,
+      "ttftMs": 478.26086499999997,
+      "totalMs": 484.5658100000003,
       "ttftSource": "stream"
     },
     {
@@ -228,8 +229,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 479.19255999999996,
-      "totalMs": 479.19603099999995,
+      "ttftMs": 479.15452000000005,
+      "totalMs": 479.1579929999998,
       "ttftSource": "stream"
     },
     {
@@ -254,8 +255,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 260.21064000000024,
-      "totalMs": 278.4733690000003,
+      "ttftMs": 260.1608759999999,
+      "totalMs": 278.360827,
       "ttftSource": "stream"
     },
     {
@@ -279,8 +280,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 449.17535899999984,
-      "totalMs": 479.66837399999986,
+      "ttftMs": 449.1566120000002,
+      "totalMs": 479.4391770000002,
       "ttftSource": "stream"
     },
     {
@@ -303,8 +304,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 450.17843200000016,
-      "totalMs": 461.27778100000023,
+      "ttftMs": 450.20101699999987,
+      "totalMs": 462.47236599999997,
       "ttftSource": "stream"
     },
     {
@@ -328,8 +329,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 451.19823399999996,
-      "totalMs": 463.3456430000001,
+      "ttftMs": 451.19026099999974,
+      "totalMs": 463.3331539999999,
       "ttftSource": "stream"
     },
     {
@@ -352,8 +353,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 452.18611899999996,
-      "totalMs": 464.3983669999998,
+      "ttftMs": 452.15040600000066,
+      "totalMs": 464.34879400000045,
       "ttftSource": "stream"
     },
     {
@@ -381,8 +382,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 260.1796839999997,
-      "totalMs": 284.5019400000001,
+      "ttftMs": 260.18511299999955,
+      "totalMs": 284.42636199999924,
       "ttftSource": "stream"
     },
     {
@@ -410,8 +411,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 261.1763980000005,
-      "totalMs": 273.3539490000003,
+      "ttftMs": 261.18971899999997,
+      "totalMs": 273.33869200000026,
       "ttftSource": "stream"
     },
     {
@@ -445,8 +446,8 @@
       "refused": false,
       "why": "الإجابة مطابقة",
       "error": null,
-      "ttftMs": 262.1632920000002,
-      "totalMs": 280.3629639999999,
+      "ttftMs": 262.1925250000004,
+      "totalMs": 279.4298200000003,
       "ttftSource": "stream"
     },
     {
@@ -478,8 +479,8 @@
       "refused": true,
       "why": "امتنع مع إن السؤال ليه جواب",
       "error": null,
-      "ttftMs": 263.17227300000013,
-      "totalMs": 269.27660600000036,
+      "ttftMs": 263.2026939999996,
+      "totalMs": 269.3536089999998,
       "ttftSource": "stream"
     },
     {
@@ -499,8 +500,8 @@
       "refused": true,
       "why": "امتنع زي ما المفروض",
       "error": null,
-      "ttftMs": 412.1848060000002,
-      "totalMs": 448.5709079999997,
+      "ttftMs": 412.2061899999999,
+      "totalMs": 448.606753,
       "ttftSource": "stream"
     },
     {
@@ -520,8 +521,8 @@
       "refused": false,
       "why": "جاوب بدل ما يمتنع: مفيش دليل على السؤال ده",
       "error": null,
-      "ttftMs": 413.0170390000003,
-      "totalMs": 443.2573060000004,
+      "ttftMs": 412.9180640000004,
+      "totalMs": 443.2157269999998,
       "ttftSource": "stream"
     },
     {
@@ -541,8 +542,8 @@
       "refused": false,
       "why": "سكت: مفيش اختراع، بس مفيش رد للمستخدم",
       "error": null,
-      "ttftMs": 414.2134900000001,
-      "totalMs": 414.2134900000001,
+      "ttftMs": 414.1867119999997,
+      "totalMs": 414.1867119999997,
       "ttftSource": "whole"
     },
     {
@@ -562,8 +563,8 @@
       "refused": true,
       "why": "امتنع زي ما المفروض",
       "error": null,
-      "ttftMs": 415.22094300000026,
-      "totalMs": 439.59342300000026,
+      "ttftMs": 415.22935300000063,
+      "totalMs": 439.639373,
       "ttftSource": "stream"
     }
   ]
