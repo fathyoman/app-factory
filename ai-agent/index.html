@@ -1990,6 +1990,17 @@ var BRAIN_LOAD_MS=70000;
 var NEVER_RAM_MS=30000;
 /* One budget for one local answer, so the page's deadline covers what the job in front of it is doing.
    Cold means the engine is not loaded yet; that is read from the app, never assumed. */
+/* من غير مفتاح سحابة: نوفا مش بتقفل ولا بتطلب مفتاح. اللي شغال على الموبايل بيتقال، والمفتاح
+   يبقى اختياري. طلب فتحي (٢٣ ديسمبر): «أول تجربة تبيّن إيه اللي شغال من غير مفتاح». */
+function nvNoKeyLine(j){
+  j=j||{};
+  var bits=[];
+  try{if(j.booksReady||j.books){bits.push('الكتب');}}catch(e){}
+  var local=String(j.engine||'')==='READY'||j.ready;
+  if(local){bits.push('الموديل اللي على موبايلك');}
+  var on=bits.length?('هرد من '+bits.join(' و')+'.'):'لسه مفيش حاجة على الموبايل ترد منها: نزّل الموديل أو استورد قاعدة الكتب من الإعدادات.';
+  return 'مفيش مفتاح سحابة، وده عادي — نوفا شغالة من غير مفتاح. '+on+' مفتاح Gemini اختياري: لو عايز ردود من السحابة حطه من ⚙️ الإعدادات.';
+}
 function localBudget(){
   var cold=true,j={};
   try{j=JSON.parse(brainB().statusJson()||'{}');cold=!j.engineReady;}catch(e){j={};}
@@ -9223,7 +9234,13 @@ async function send(source){
   }
   if(!order.length&&!selfId){
     /* No provider usable. Online, that sends him to settings. Offline it is the normal case. */
-    if(!OFF.on){openSettings();addMsg('bot','الصق مفتاح أي مزود من ⚙️ واضغط حفظ، أو اختار Pollinations (بدون مفتاح).');return;}
+    if(!OFF.on&&!window.__nvNoKeySaid){
+      /* قبل كده كان بيوقف الشات ويفتح الإعدادات لحد ما حد يحط مفتاح. المفتاح اختياري: بنقول
+         مرة واحدة، وبعدها بنكمّل على الكتب والموديل المحلي. */
+      window.__nvNoKeySaid=1;
+      var _bst={};try{_bst=JSON.parse(brainB().statusJson()||'{}');}catch(e){_bst={};}
+      addMsg('bot',nvNoKeyLine(_bst));
+    }
     /* Offline: there is no provider to try, and that is the point. Fall through to the books and the
        local model below. One short line, the first time in a session, then nothing. */
     if(!window.__offNoted){window.__offNoted=true;addStep('الوضع بدون نت شغال: بجاوب من الكتب والموديل اللي على الموبايل.');}
@@ -9704,7 +9721,11 @@ try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted
     await loadRecent();
     ready=true;
     if(novaLifecycle){novaLifecycle.ready();}
-    if(!HIST.length){addMsg('bot','أهلا! أنا Nova. دلوقتي بفتكر كل كلمة بينا على موبايلك. من ⚙️ الصق مفتاح Gemini المجاني وابدأ كلمنا.');}
+    if(!HIST.length){
+      /* أول فتحة: اللي شغال من غير مفتاح، مش طلب مفتاح. */
+      var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
+      addMsg('bot','أهلا يا فتحي! أنا Nova، وكل كلمة بينا بتتحفظ على موبايلك. '+nvNoKeyLine(_st));
+    }
   }catch(e){
     addMsg('bot','في مشكلة في الذاكرة المحلية: '+e.message);
   }
