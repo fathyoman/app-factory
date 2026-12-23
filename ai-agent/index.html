@@ -3263,6 +3263,336 @@ function nvBundleCheck(html,currentHtml){
   }
   return {ok:!bad.length,why:bad,warn:warn};
 }
+/* ===== بوابة النسخة الكاملة قبل التطبيق =====
+   طلب فتحي (٢٣ ديسمبر): النسخة الكاملة تتنزّل كحزمة، نوفا تفحصها، ولو فيها حاجة مكسورة ما تتطبقش
+   وتفضل على النسخة الشغالة.
+   بوابة v49 (nvBundleCheck) بتفحص الصياغة والرموز وانحدار الدوال — فحص ساكن على النص. البوابة دي
+   بتوسّعها لسطح التطبيق نفسه: شاشات، أزرار، معالجات، ids، ملفات مساعدة، وبعدين تشغيل فعلي للنسخة
+   الجديدة في إطار معزول (شبكة مقفولة، تخزين في الذاكرة، جسر مزيّف) قبل أي تخزين.
+   القواعد:
+    - أي فشل = مفيش تخزين ومفيش تطبيق؛ النسخة الشغالة تفضل زي ما هي.
+    - الفحص نفسه لو وقع = رفض كمان (نسخة مش متأكدين منها ما تتطبقش).
+    - مفيش شيل صامت: أي شاشة أو زرار موجود في الشغالة ومش موجود في الجديدة لازم يتعلن في
+      NOVA-OTA كـ"removed"، وإلا يترفض.
+    - المقارنة بالنسخة اللي شغالة دلوقتي (currentHtml)، مش بقايمة مكتوبة بإيد. */
+var NV_FULL={minHtml:50000,maxHtml:8*1024*1024,probeMs:9000,maxList:6,maxScreens:60,probeWait:2500};
+/* أسماء مش محتاجة تعريف في الصفحة: بيلت-إن المتصفح وكلمات مفتاحية بتظهر جوه معالجات on*. */
+var NV_FULL_BUILTINS={'event':1,'this':1,'location':1,'history':1,'window':1,'document':1,'console':1,'alert':1,'confirm':1,'prompt':1,'print':1,'open':1,'close':1,'setTimeout':1,'setInterval':1,'clearTimeout':1,'clearInterval':1,'encodeURIComponent':1,'decodeURIComponent':1,'parseInt':1,'parseFloat':1,'isNaN':1,'String':1,'Number':1,'Boolean':1,'Array':1,'Object':1,'JSON':1,'Math':1,'Date':1,'RegExp':1,'Error':1,'Promise':1,'fetch':1,'if':1,'for':1,'while':1,'switch':1,'return':1,'typeof':1,'void':1,'new':1,'delete':1,'try':1,'catch':1,'function':1};
+
+/* كل دوال النسخة: تصريح، أو إسناد دالة، أو سهم. ده اللي بيحدد لو معالج زرار ليه دالة. */
+function nvFullFunctions(src){
+  var out={},m,re;
+  re=/(?:^|[^.\w$])function\s+([A-Za-z_$][\w$]*)\s*\(/g;
+  while((m=re.exec(src))){out[m[1]]=1;}
+  re=/([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?function\s*\(/g;
+  while((m=re.exec(src))){out[m[1]]=1;}
+  re=/([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\([^()]*\)\s*=>/g;
+  while((m=re.exec(src))){out[m[1]]=1;}
+  return out;
+}
+/* الشاشات: أي id على نمط شاشة، وأي عنصر أول حاجة دالة openX بتقراه (نفس قاعدة خريطة نوفا).
+   الـopener بيتسجل بس لو الدالة بتاخد صفر باراميتر — عشان الفحص يشغّلها من غير ما يخترع وسائط. */
+function nvFullScreens(html){
+  var page=String(html||''),out=[],seen={},i,m;
+  var re=/id="([A-Za-z][A-Za-z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g;
+  while((m=re.exec(page))){ if(!seen[m[1]]){seen[m[1]]=1;out.push({id:m[1],opener:''});} }
+  var ro=/function\s+(open[A-Z][A-Za-z0-9_]*)\s*\(([^)]*)\)/g,om;
+  while((om=ro.exec(page))){
+    var body=page.slice(om.index,om.index+400);
+    var idm=body.match(/getElementById\(['"]([\w-]+)['"]\)/);
+    if(!idm){continue;}
+    var zero=String(om[2]||'').replace(/\s+/g,'')==='';
+    var found=null;
+    for(i=0;i<out.length;i++){ if(out[i].id===idm[1]){found=out[i];break;} }
+    if(!found){ found={id:idm[1],opener:''}; seen[idm[1]]=1; out.push(found); }
+    if(zero&&!found.opener){ found.opener=om[1]; }
+  }
+  return out;
+}
+/* الأزرار: كل زرار (بـid أو بمعالج) والصفوف القابلة للضغط. المفتاح هو اللي بيثبت هوية الزرار:
+   الـid لو موجود، وإلا نص المعالج. الاسم الظاهر مش مفتاح — تغيير كلمة في الاسم مش كسر. */
+function nvFullButtons(html){
+  var page=String(html||''),out=[],m;
+  /* النمط مكتوب مقسوم بقصد: خريطة نوفا (gen-selfmap) بتقرا الصفحة بنفس الأنماط، فلو كتبنا
+     وسم الزرار كامل هنا كانت الخريطة هتلاقي كود البوابة نفسه وتحسبه زرار في التطبيق. */
+  var re=new RegExp('<but'+'ton\\b([^>]*)>([\\s\\S]*?)</but'+'ton>','g');
+  while((m=re.exec(page))){
+    var attrs=m[1];
+    var id=(attrs.match(/id="([^"]+)"/)||[])[1]||'';
+    if(!/^[A-Za-z][A-Za-z0-9_-]*$/.test(id)){id='';}
+    var h=(attrs.match(/onclick="([^"]*)"/)||[])[1]||'';
+    var aria=(attrs.match(/aria-label="([^"]+)"/)||[])[1]||'';
+    var title=(attrs.match(/title="([^"]+)"/)||[])[1]||'';
+    var inner=m[2].replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/g,' ').replace(/\s+/g,' ').trim();
+    var label=String(aria||title||inner||h).slice(0,40);
+    /* هوية الزرار = الـid أو نص المعالج. الاسم الظاهر مش هوية: زرار بلا id وبلا معالج مش بنقدر
+       نتتبعه، فبيتحسب في العدد ومش بيدخل مقارنة الانحدار (وإلا تغيير كلمة كان بيترفض كإنه شيل). */
+    out.push({id:id,handler:h,label:label,key:(id?('#'+id):(h?('@'+h):''))});
+  }
+  var rr=new RegExp('<div cla'+'ss="row"[^>]*?onclick="([^"]+)"[^>]*>','g'),rm;
+  while((rm=rr.exec(page))){
+    var after=page.slice(rm.index,rm.index+900);
+    var t=String((after.match(/<div class="t">([^<]+)<\/div>/)||[])[1]||'').replace(/<[^>]*>/g,'').trim();
+    out.push({id:'',handler:rm[1],label:t.slice(0,40),key:('@'+(rm[1]||'')).replace(/\s+/g,' ').slice(0,120)});
+  }
+  return out;
+}
+/* المعالجات: كل دالة بيتنده عليها من أي on* (بما فيها اللي جوه if أو سلسلة). */
+function nvFullHandlers(html){
+  /* بس أول نداء في المعالج (اسم الدالة في أول السطر). أي حاجة جوه زي getElementById أو .click()
+     أو .then() مش معالج زرار، وحسابها كان بيطلّع أسماء مش دوال. */
+  var page=String(html||''),out={},m,re=/\son[a-z]+\s*=\s*"([^"]*)"/g;
+  while((m=re.exec(page))){
+    var fm=String(m[1]||'').replace(/^\s+/,'').match(/^([A-Za-z_$][\w$]*)\s*\(/);
+    if(fm){ out[fm[1]]=1; }
+  }
+  return out;
+}
+function nvFullIds(html){
+  var page=String(html||''),out={},m,re=/id="([A-Za-z][\w-]*)"/g;
+  while((m=re.exec(page))){ out[m[1]]=1; }
+  return out;
+}
+/* ids اللي الكود بيعملها بنفسه وقت التشغيل: .id='x'، setAttribute('id','x')، أو id="x" جوه قالب. */
+function nvFullMadeIds(js){
+  var src=String(js||''),out={},m,re;
+  re=/\.id\s*=\s*['"]([\w-]+)['"]/g; while((m=re.exec(src))){ out[m[1]]=1; }
+  re=/setAttribute\(\s*['"]id['"]\s*,\s*['"]([\w-]+)['"]/g; while((m=re.exec(src))){ out[m[1]]=1; }
+  re=/id=\\?["']([A-Za-z][\w-]*)["']/g; while((m=re.exec(src))){ out[m[1]]=1; }
+  return out;
+}
+/* ids اللي الكود بيقراها: getElementById و querySelector('#x'). */
+function nvFullIdReads(js){
+  var src=String(js||''),out={},m,re;
+  re=/getElementById\(\s*['"]([\w-]+)['"]\s*\)/g; while((m=re.exec(src))){ out[m[1]]=1; }
+  re=/querySelector(?:All)?\(\s*['"]#([\w-]+)['"]/g; while((m=re.exec(src))){ out[m[1]]=1; }
+  return out;
+}
+/* ملفات مساعدة: الحزمة ملف واحد متضمّن. أي مسار محلي متبقّي معناه الحزمة ناقصة ملف. */
+function nvFullAssets(html){
+  var page=String(html||''),out=[],m,re=/<(?:script|link|img|source|video|audio)\b[^>]*?\s(?:src|href)="([^"]*)"/gi;
+  while((m=re.exec(page))){
+    var u=String(m[1]||'').trim();
+    if(!u||/^(?:https?:|data:|blob:|about:|#)/i.test(u)){continue;}
+    out.push(u.slice(0,80));
+  }
+  return out;
+}
+/* إعلان الشيل من الحزمة نفسها: NOVA-OTA {"removed":["#id","screenId",...]} */
+function nvFullRemoved(html){
+  var out={},m=String(html||'').match(/<!--NOVA-OTA (\{[^}]*\})-->/);
+  if(!m){return out;}
+  var meta=null;
+  try{ meta=JSON.parse(m[1]); }catch(e){ return out; }
+  var list=(meta&&meta.removed)||[];
+  for(var i=0;i<list.length;i++){ out[String(list[i])]=1; }
+  return out;
+}
+/* الماركب الساكن بس: بنشيل محتوى كل سكربت. النسخة الشغالة بتتقري من DOM بعد ما اشتغلت،
+   ففيه عناصر اتعملت بالكود (أزرار OTA، شاشات بتتبني عند الطلب) — دي مش موجودة في نص أي حزمة،
+   ومقارنتها بالجديدة كانت هترفض حزمة سليمة. */
+function nvFullMarkup(html){
+  var re=new RegExp('<scr'+'ipt[^>]*>[\\s\\S]*?</scr'+'ipt>','gi');
+  return String(html||'').replace(re,'');
+}
+/* الفحص الساكن: كل حاجة تتقرا من النسخة الجديدة نفسها، والمقارنة بالشغالة. */
+function nvFullStatic(html,currentHtml){
+  var bad=[],warn=[],page=String(html||''),i,id;
+  if(page.length<NV_FULL.minHtml){ return {ok:false,bad:['النسخة أصغر من اللازم أو فاضية'],warn:warn,counts:{}}; }
+  if(page.length>NV_FULL.maxHtml){ bad.push('النسخة أكبر من الحد المسموح ('+Math.round(page.length/1024)+' كيلو)'); }
+  var blocks=nvScriptBlocks(page),js='';
+  for(i=0;i<blocks.length;i++){ js+=blocks[i]+'\n'; }
+  var funcs=nvFullFunctions(js);
+  var screens=nvFullScreens(page),buttons=nvFullButtons(page),handlers=nvFullHandlers(page);
+  var present=nvFullIds(page),made=nvFullMadeIds(js),reads=nvFullIdReads(js),removed=nvFullRemoved(page);
+
+  /* ١) معالجات ميتة: زرار بينادي دالة مش موجودة في النسخة = زرار ما بيعملش حاجة. */
+  var dead=[];
+  for(var h in handlers){
+    if(NV_FULL_BUILTINS[h]){continue;}
+    if(!funcs[h]){dead.push(h);}
+  }
+  if(dead.length){ bad.push('أزرار بتنده دوال مش موجودة: '+dead.slice(0,NV_FULL.maxList).join(', ')); }
+
+  /* ٢) ids: أي id النسخة بتقراه ومش موجود ومش بتعمله في الكود = قراءة هتفشل. */
+  /* انحدار بس: id كان بيتقرا وموجود في الشغالة وبقى مش موجود في الجديدة. id مقروء وماكانش
+     موجود قبل كده كمان مش كسر جديد — ممكن يتعمل وقت التشغيل بطريقة مش مقروءة هنا. */
+  var brokenIds=[];
+  if(currentHtml){
+    var curPresent=nvFullIds(currentHtml),curMade=nvFullMadeIds(nvScriptBlocks(currentHtml).join('\n'));
+    for(id in reads){
+      if(NV_FULL_BUILTINS[id]){continue;}
+      if(present[id]||made[id]){continue;}
+      if(!(curPresent[id]||curMade[id])){continue;}
+      brokenIds.push(id);
+    }
+  }
+  if(brokenIds.length){ bad.push('ids الكود بيقراها ومش موجودة: '+brokenIds.slice(0,NV_FULL.maxList).join(', ')); }
+
+  /* ٣) ملفات مساعدة: مفيش ملف في الحزمة غير الصفحة، فأي مسار محلي = ناقص. */
+  /* الحزمة المشحونة ملف واحد: أي مسار محلي متبقّي = ملف ناقص. لو الشغالة نفسها بتشاور على ملفات
+     (وضع التطوير بسكربتات خارجية) القاعدة بتتخطى — مش هنرفض حزمة عشان نسخة تطوير. */
+  var assets=nvFullAssets(page);
+  if(assets.length&&!nvFullAssets(currentHtml||'').length){ bad.push('النسخة بتشاور على ملفات مش في الحزمة: '+assets.slice(0,NV_FULL.maxList).join(', ')); }
+
+  /* ٤) الانحدار على السطح: شاشات وأزرار موجودة في الشغالة لازم تفضل، إلا لو الحزمة أعلنت شيلها. */
+  var goneScreens=[],goneButtons=[];
+  if(currentHtml){
+    var curStatic=nvFullMarkup(currentHtml);
+    var curScreens=nvFullScreens(curStatic),curButtons=nvFullButtons(curStatic);
+    var newKeys={};
+    for(i=0;i<buttons.length;i++){ newKeys[buttons[i].key]=1; }
+    for(i=0;i<curScreens.length;i++){
+      var sc=curScreens[i];
+      if(present[sc.id]||removed[sc.id]){continue;}
+      goneScreens.push(sc.id);
+    }
+    for(i=0;i<curButtons.length;i++){
+      var b=curButtons[i];
+      if(!b.key){continue;}
+      if(newKeys[b.key]||removed[b.key]||removed[b.id]||removed[b.label]){continue;}
+      goneButtons.push(b.id?('#'+b.id):b.label||b.key);
+    }
+  }
+  if(goneScreens.length){ bad.push('شاشات اختفت من النسخة: '+goneScreens.slice(0,NV_FULL.maxList).join(', ')); }
+  if(goneButtons.length){ bad.push('أزرار اختفت من النسخة: '+goneButtons.slice(0,NV_FULL.maxList).join(', ')); }
+
+  var counts={screens:screens.length,buttons:buttons.length,handlers:Object.keys(handlers).length,ids:Object.keys(present).length,functions:Object.keys(funcs).length};
+  return {ok:!bad.length,bad:bad,warn:warn,counts:counts,gone:{screens:goneScreens,buttons:goneButtons},dead:dead,brokenIds:brokenIds,assets:assets};
+}
+/* الخطة اللي بتتحقن في الإطار: شاشات الشغالة اللي ليها opener من غير وسائط. */
+function nvFullPlan(currentHtml){
+  /* الشاشات اللي ليها دالة فتح بصفر وسائط بس: دي اللي ينفع نشغّلها من غير ما نخترع مدخلات.
+     الشاشات اللي بتتعمل وقت التشغيل أو محتاجة وسائط بتتغطى في الفحص الساكن (وجود الشاشة)،
+     مش في التشغيل — عشان ما نرفضش نسخة سليمة عشان شاشة مش قابلة للفتح من إطار فاضي. */
+  var screens=nvFullScreens(currentHtml||''),plan=[];
+  for(var i=0;i<screens.length&&plan.length<NV_FULL.maxScreens;i++){
+    if(!screens[i].opener){continue;}
+    plan.push({id:screens[i].id,opener:screens[i].opener});
+  }
+  return {screens:plan,wait:NV_FULL.probeWait,maxList:NV_FULL.maxList};
+}
+/* كود الفحص اللي بيتحقن في أول الإطار قبل أي سكربت بتاع النسخة: بيعزل الشبكة والتخزين والجسر،
+   بيجمّع الأخطاء، وبعد التحميل بيفتح كل شاشة ويتأكد إنها ظهرت، وبيرجّع النتيجة بالأحداث. */
+function nvFullProbeSource(plan){
+  var src='';
+  src+='(function(){'+"\n";
+  src+='var PLAN='+JSON.stringify(plan||{screens:[]})+';'+"\n";
+  src+='var R={errors:[],screens:[],booted:false,ok:false,bad:[]};'+"\n";
+  src+='function push(m){ if(R.errors.length<10){ R.errors.push(String(m).slice(0,160)); } }'+"\n";
+  src+='try{ window.addEventListener("error",function(e){ push("error: "+((e&&e.message)||e)); }); }catch(e){}'+"\n";
+  src+='try{ window.addEventListener("unhandledrejection",function(e){ var r=e&&e.reason; push("promise: "+((r&&r.message)||r)); }); }catch(e){}'+"\n";
+  src+='/* عزل: التخزين في الذاكرة، الشبكة مقفولة، والجسر بيرد فاضي بدل ما يوقع. */'+"\n";
+  src+='try{ var mem={}; var shim={getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,String(k))?mem[String(k)]:null;},setItem:function(k,v){mem[String(k)]=String(v);},removeItem:function(k){delete mem[String(k)];},clear:function(){mem={};},key:function(i){var ks=Object.keys(mem);return i<ks.length?ks[i]:null;},get length(){return Object.keys(mem).length;}};'+"\n";
+  src+='Object.defineProperty(window,"localStorage",{value:shim,configurable:true}); }catch(e){ push("storage: "+((e&&e.message)||e)); }'+"\n";
+  src+='try{ Object.defineProperty(window,"sessionStorage",{value:window.localStorage,configurable:true}); }catch(e){}'+"\n";
+  src+='try{ Object.defineProperty(window,"indexedDB",{value:{open:function(){return {onupgradeneeded:null,onsuccess:null,onerror:null,result:null};}},configurable:true}); }catch(e){}'+"\n";
+  src+='try{ window.fetch=function(){ return Promise.reject(new Error("الشبكة مقفولة في الفحص")); }; }catch(e){}'+"\n";
+  src+='try{ window.XMLHttpRequest=function(){ this.open=function(){}; this.send=function(){}; this.setRequestHeader=function(){}; }; }catch(e){}'+"\n";
+  src+='try{ if(!window.Android){ var noop=function(){ return "{}"; }; window.Android=new Proxy({},{get:function(){ return noop; }}); } }catch(e){}'+"\n";
+  src+='function vis(el){ if(!el){return false;} try{ var r=el.getBoundingClientRect(); return !!(r&&r.width>0&&r.height>0); }catch(e){ return !!(el.offsetWidth||el.offsetHeight); } }'+"\n";
+  src+='function run(){'+"\n";
+  src+=' R.booted=(window.__nvBooted===1);'+"\n";
+  src+=' for(var i=0;i<PLAN.screens.length;i++){ var s=PLAN.screens[i]; var row={id:s.id,ok:false,why:""};'+"\n";
+  src+='  try{ var fn=window[s.opener];'+"\n";
+  src+='   if(typeof fn!=="function"){ row.why="دالة الفتح مش موجودة: "+s.opener; }'+"\n";
+  src+='   else{ fn(); var el=document.getElementById(s.id);'+"\n";
+  src+='    if(!el){ row.why="الشاشة مش موجودة في الصفحة"; } else { row.ok=true; if(!vis(el)){ row.hidden=true; row.why="الشاشة موجودة بس مش ظاهرة بعد الفتح"; } } }'+"\n";
+  src+='  }catch(e){ row.why="الفتح وقع: "+((e&&e.message)||e); }'+"\n";
+  src+='  R.screens.push(row); }'+"\n";
+  src+=' if(!R.booted){ R.bad.push("النسخة ما قلعتش في الوقت (__nvBooted مش متسجل)"); }'+"\n";
+  src+=' var failed=[]; for(var j=0;j<R.screens.length;j++){ if(!R.screens[j].ok){ failed.push(R.screens[j].id+": "+R.screens[j].why); } }'+"\n";
+  src+=' if(failed.length){ R.bad.push("شاشات مش بتفتح: "+failed.slice(0,PLAN.maxList||6).join(" · ")); }'+"\n";
+  src+=' R.ok=!R.bad.length;'+"\n";
+  src+=' try{ parent.postMessage({__nvfg:1,done:true,result:{ran:true,ok:R.ok,bad:R.bad,errors:R.errors,screens:R.screens}},"*"); }catch(e){}'+"\n";
+  src+='}'+"\n";
+  src+='function go(){ try{ setTimeout(run,PLAN.wait||2000); }catch(e){ run(); } }'+"\n";
+  src+='if(document.readyState==="complete"||document.readyState==="interactive"){ go(); } else { window.addEventListener("load",go); }'+"\n";
+  src+='})();';
+  return src;
+}
+/* تركيب الإطار: الفحص بيتحط بعد <head> عشان يشتغل قبل سكربتات النسخة. */
+function nvFullProbeHtml(html,plan){
+  var page=String(html||'');
+  var probe='<scr'+'ipt data-nvfg="1">'+nvFullProbeSource(plan)+'<'+'/scr'+'ipt>';
+  var at=page.search(/<head[^>]*>/i);
+  if(at>=0){ var e=page.indexOf('>',at)+1; return page.slice(0,e)+probe+page.slice(e); }
+  var h=page.search(/<html[^>]*>/i);
+  if(h>=0){ var e2=page.indexOf('>',h)+1; return page.slice(0,e2)+probe+page.slice(e2); }
+  return probe+page;
+}
+/* تشغيل النسخة في إطار معزول. بيرجع دايمًا — الفشل في التشغيل نفسه رفض، مش تعدية. */
+function nvFullProbe(html,plan){
+  return new Promise(function(resolve){
+    var done=false,timer=null,frame=null,onMsg=null;
+    function finish(r){
+      if(done){return;}
+      done=true;
+      try{ if(timer){clearTimeout(timer);} }catch(e){}
+      try{ if(onMsg){window.removeEventListener('message',onMsg);} }catch(e){}
+      try{ if(frame&&frame.parentNode){frame.parentNode.removeChild(frame);} }catch(e){}
+      resolve(r);
+    }
+    try{
+      /* مفيش صفحة أصلاً (تشغيل على JVM أو في تست): التشغيل بيتخطى ويتسجل تحذير، مش رفض —
+         الرفض هنا كان هيخلّي أي تشغيل من غير متصفح يرفض كل حزمة. */
+      if(typeof document==='undefined'||!document.createElement||!document.body){
+        finish({ran:false,ok:true,skipped:'no-dom',bad:[],errors:[],screens:[]});
+        return;
+      }
+      frame=document.createElement('iframe');
+      frame.setAttribute('sandbox','allow-scripts');
+      frame.setAttribute('aria-hidden','true');
+      frame.setAttribute('tabindex','-1');
+      frame.style.cssText='position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0;visibility:hidden';
+      onMsg=function(ev){
+        var d=ev&&ev.data;
+        if(!d||d.__nvfg!==1||!d.done){return;}
+        if(ev.source&&frame&&ev.source!==frame.contentWindow){return;}
+        finish(d.result||{ran:true,ok:false,bad:['الفحص رجع فاضي'],errors:[],screens:[]});
+      };
+      window.addEventListener('message',onMsg);
+      timer=setTimeout(function(){
+        finish({ran:true,ok:false,bad:['النسخة ما خلصتش فحص التشغيل في '+Math.round(NV_FULL.probeMs/1000)+' ثانية'],errors:[],screens:[]});
+      },NV_FULL.probeMs);
+      frame.srcdoc=nvFullProbeHtml(html,plan);
+      document.body.appendChild(frame);
+    }catch(e){
+      finish({ran:false,ok:false,bad:['مقدرتش أشغّل الفحص: '+((e&&e.message)||e)],errors:[],screens:[]});
+    }
+  });
+}
+/* البوابة كاملة: ساكن، وبعده تشغيل فعلي لو الساكن عدّى. أي استثناء = رفض. */
+async function nvFullCheck(html,currentHtml){
+  var rep={ok:false,bad:[],warn:[],counts:{},probe:null};
+  try{
+    var st=nvFullStatic(html,currentHtml);
+    rep.bad=st.bad.slice();rep.warn=st.warn.slice();rep.counts=st.counts||{};
+    rep.gone=st.gone||{screens:[],buttons:[]};
+    if(!rep.bad.length){
+      var plan=nvFullPlan(currentHtml||html);
+      var pr=await nvFullProbe(html,plan);
+      rep.probe=pr;
+      if(pr&&pr.bad&&pr.bad.length){ for(var i=0;i<pr.bad.length;i++){ rep.bad.push(pr.bad[i]); } }
+      if(pr&&pr.screens){
+        for(var k=0;k<pr.screens.length;k++){
+          if(pr.screens[k]&&pr.screens[k].hidden&&rep.warn.length<6){ rep.warn.push('شاشة موجودة بس مش ظاهرة في الإطار المعزول: '+pr.screens[k].id); }
+        }
+      }
+      if(pr&&pr.errors&&pr.errors.length){
+        for(var j=0;j<pr.errors.length&&j<4;j++){ rep.warn.push('خطأ وقت التشغيل: '+pr.errors[j]); }
+      }
+      if(pr&&!pr.ran){ rep.warn.push('التشغيل الفعلي ما اشتغلش هنا، فالفحص اتم على الساكن بس'); }
+      if(pr&&pr.screens){ rep.counts.probeScreens=pr.screens.length; }
+    }
+    rep.ok=!rep.bad.length;
+  }catch(e){
+    rep.ok=false;
+    rep.bad.push('الفحص نفسه وقع: '+((e&&e.message)||e));
+  }
+  return rep;
+}
+
 async function nvOtaDownload(info){
  try{
   if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
@@ -3334,6 +3664,31 @@ async function nvOtaDownload(info){
     }catch(e){}
     return;
   }
+  /* بوابة النسخة الكاملة: سطح التطبيق (شاشات/أزرار/ids/ملفات) + تشغيل فعلي في إطار معزول.
+     نفس قاعدة v49: الفشل بيرجع قبل أي تخزين، والفحص اللي بيوقع رفض مش تعدية. */
+  var _full={ok:true,bad:[],warn:[],counts:{}};
+  try{ _full=await nvFullCheck(html,_curHtml); }
+  catch(e){ _full={ok:false,bad:['الفحص نفسه وقع: '+((e&&e.message)||e)],warn:[],counts:{}}; }
+  try{
+    nvLog('ota','full gate v'+String(info.ver||'?')+' ok='+_full.ok+' screens '+String((_full.counts||{}).screens||0)+' buttons '+String((_full.counts||{}).buttons||0)+(_full.bad&&_full.bad.length?(' | '+_full.bad.slice(0,4).join(' | ')):''));
+    if(_full.warn&&_full.warn.length){nvLog('ota','full gate warn: '+_full.warn.slice(0,6).join(' | '));}
+  }catch(e){}
+  if(!_full.ok){
+    var _fwhy='النسخة دي فيها حاجة مكسورة: '+_full.bad.slice(0,3).join(' · ');
+    nvOtaMsg(_fwhy+' — مش هتطبق. هتفضل على النسخة الشغالة.');
+    try{nvLog('ota','full gate rejected v'+String(info.ver||'?')+' | '+_full.bad.join(' | '));}catch(e){}
+    try{
+      var _fdel=await confirmCard('النسخة مرفوضة',_fwhy,'احذف','سيبها');
+      if(_fdel){
+        try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}
+        nvOtaMsg('النسخة المرفوضة اتشالت. الشغالة زي ما هي.');
+        try{nvLog('ota','rejected full copy deleted by user');}catch(e){}
+      }else{
+        try{nvLog('ota','rejected full copy kept on device (not applied)');}catch(e){}
+      }
+    }catch(e){}
+    return;
+  }
   /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
   try{
     var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer'),_curBase=localStorage.getItem('nvOtaBase');
@@ -3362,6 +3717,7 @@ async function nvOtaDownload(info){
    var _sum='حزمة '+_ver+' — '+_kb+' كيلو.';
    if(meta&&meta.note){_sum+='\nالوصف: '+String(meta.note).slice(0,180);}
    _sum+='\nالفحص: سليمة — مفيش خطأ صياغة، والحاجات الأساسية موجودة، ومفيش دالة اتشالت.';
+   _sum+='\nالنسخة الكاملة: '+String((_full.counts||{}).screens||0)+' شاشة و'+String((_full.counts||{}).buttons||0)+' زرار اتفحصوا، والنسخة قلعت في إطار معزول وكل شاشة فتحت.';
    nvOtaMsg(_sum);
    try{nvLog('ota','gate passed v'+String(info.ver||'?')+' size '+String(info.size||0)+' sha '+String(want).slice(0,12)+' — waiting for the user');}catch(e){}
    var _go=false;

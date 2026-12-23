@@ -103,6 +103,9 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     /* بوابة الفحص ليها تستها لوحدها (ota-gate.test.mjs). هنا بنعزلها عشان التست ده يفضل عن
        مسار التنزيل والتطبيق نفسه، والحزمة الوهمية بتاعته مش صفحة حقيقية. */
     nvBundleCheck: () => ({ ok: true, why: [] }),
+    /* بوابة النسخة الكاملة ليها تستها لوحدها (nova-fullgate.test.mjs) — بتتعزل هنا بنفس سبب
+       nvBundleCheck: التست ده عن مسار التنزيل والتطبيق، والحزمة الوهمية مش صفحة حقيقية. */
+    nvFullCheck: async () => ({ ok: true, bad: [], warn: [], counts: { screens: 16, buttons: 170 } }),
     fetch: async () => {
       if (abort) {
         const e = new Error('aborted'); e.name = 'AbortError'; throw e;
