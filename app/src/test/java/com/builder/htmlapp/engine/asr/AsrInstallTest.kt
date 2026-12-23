@@ -117,8 +117,8 @@ class AsrInstallTest {
     @Test
     fun the_line_does_not_claim_the_voice_leaves_when_it_does_not() {
         val s = AsrInstall(AsrState.ABSENT, listOf(FileState("m.onnx", 71830395L, 0L, 0L, false)), "")
-        assertFalse(AsrInstaller.logLine(s).contains("بيتبعت"), "dictation says the audio leaves: " + AsrInstaller.logLine(s))
+        assertFalse("dictation says the audio leaves: " + AsrInstaller.logLine(s), AsrInstaller.logLine(s).contains("بيتبعت"))
         assertTrue(AsrInstaller.logLine(s).contains("مفيش صوت"))
-        assertTrue(AsrInstaller.logLine(s, audioLeaves = true).contains("الصوت بيتبعت"), "the share path must say it sends")
+        assertTrue("the share path must say it sends", AsrInstaller.logLine(s, audioLeaves = true).contains("الصوت بيتبعت"))
     }
 }
