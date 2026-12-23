@@ -64,11 +64,17 @@ const quietHour = new Date(); quietHour.setHours(23, 0, 0, 0);
 check(vm.runInContext('nvInitDecide(' + quietHour.getTime() + ').fire', b4) === false, 'ساعات الهدوء → سكوت');
 
 /* ٥) السقف → سكوت */
-/* نفس مفتاح اليوم اللي الكود بيحسبه (محلي)، مش UTC: بعد نص الليل المحلي الكود بيغيّر
-   اليوم وUTC لسه امبارح، فالسقف ما كانش بيتحسب والتست كان يقع ساعتين كل ليلة. */
-const b5day = vm.runInContext('nvInitDayKey(Date.now())', box({}));
+/* ساعة مثبتة: التست ما بيقاش معتمد على ساعة الحائط خالص. المفتاح بيتحسب من نفس اللحظة
+   المثبتة اللي بتتبعت للكود، فالفرق بين UTC والمحلي مش ممكن يخلي التست يقع (حصل قبل كده
+   ساعتين كل ليلة، بعد نص الليل المحلي). */
+const T5 = Date.parse('2026-12-23T15:00:00+02:00');
+const b5day = vm.runInContext('nvInitDayKey(' + T5 + ')', box({}));
 const b5 = box({ __tasks: [{ title: 'حاجة', done: false }], aiInit: JSON.stringify({ day: b5day, count: 2 }) });
-check(vm.runInContext('nvInitDecide(Date.now(),{quietOverride:true}).fire', b5) === false, 'السقف (٢) → سكوت');
+check(vm.runInContext('nvInitDecide(' + T5 + ',{quietOverride:true}).fire', b5) === false, 'السقف (٢) → سكوت');
+/* ونفس اللحظة + ٢٤ ساعة: اليوم اتغيّر، فالسقف ما بقاش ينطبق → بتتكلم. ده اللي بيثبت إن
+   المفتاح جاي من الساعة المثبتة نفسها مش من ساعة الحائط. */
+const T5b = T5 + 24 * 3600 * 1000;
+check(vm.runInContext('nvInitDecide(' + T5b + ',{quietOverride:true}).fire', b5) === true, 'اليوم اللي بعده → السقف ما بقاش ينطبق');
 
 /* ٦) اللوج إلزامي */
 check(/nvLog\('init','silent: '/.test(page) && /nvLog\('init','fired: '/.test(page), 'اللوج بيسجل الكلام والسكوت وليه');
