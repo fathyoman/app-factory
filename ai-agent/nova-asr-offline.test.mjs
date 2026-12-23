@@ -100,3 +100,41 @@ test('none of this depends on the offline switch', () => {
   assert.ok(gating.indexOf('OFF.on') < 0, 'the transcription choice reads the offline switch');
   assert.ok(gating.indexOf('offlineNow') < 0, 'the transcription choice reads the offline switch');
 });
+
+/* ---- the card's wording: "download it" only when it is really not there ---------------------- */
+function cardWorld() {
+  const ctx = { console };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  const from = page.indexOf('function nvAsrCardText(');
+  const to = page.indexOf('function nvDictationCard(');
+  assert.ok(from > 0 && to > from, 'nvAsrCardText is missing from the page');
+  vm.runInContext(page.slice(from, to), ctx);
+  return ctx;
+}
+
+test('a model that is downloaded but not running is not described as missing', () => {
+  // Fathy's phone reported the model READY at 71.8 MB. If the engine is not up for another reason,
+  // telling him to download it again is the wrong message and the wrong button.
+  const I = cardWorld();
+  const present = I.nvAsrCardText({ ready: false, state: 'FAILED', have: 71830395, total: 71830395, reason: 'المحرك مش فاتح' });
+  assert.equal(present.offerDownload, false, 'a downloaded model is offered for download again');
+  assert.ok(!/نزّله مرة/.test(present.line), 'the message still says to download it');
+  assert.ok(/نزّل خلاص/.test(present.line), 'the message does not say the model is already downloaded');
+  assert.ok(/المحرك مش فاتح/.test(present.line), 'the reason from the engine is dropped');
+  assert.ok(/مش هبعت صوتك للسحابة/.test(present.line), 'the message does not say the voice stays on the phone');
+});
+
+test('a model that is really absent is offered for download', () => {
+  const I = cardWorld();
+  const absent = I.nvAsrCardText({ ready: false, state: 'ABSENT', have: 0, total: 71830395, reason: '' });
+  assert.equal(absent.offerDownload, true);
+  assert.ok(/نزّله مرة واحدة/.test(absent.line));
+  assert.ok(/\d+ ميجا/.test(absent.line), 'the size is not shown: ' + absent.line);
+});
+
+test('a ready model never offers a download', () => {
+  const I = cardWorld();
+  const ready = I.nvAsrCardText({ ready: true, state: 'READY', have: 71830395, total: 71830395 });
+  assert.equal(ready.offerDownload, false);
+});

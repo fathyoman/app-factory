@@ -7476,18 +7476,33 @@ function nvAsrRow(){
 // One card, three ways in: on opening the app with no model, on a mic tap with no model,
 // and when the on-device path fails. Google's recogniser is offered as a button and never taken
 // on its own: the model exists so that his voice does not leave the phone, and that is his call.
+/* نص كارت التفريغ من الحالة نفسها: «نزّله» بتتقال بس لما الملف مش موجود فعلًا. لو الملف نزّل
+   والمحرك مش شغال، الرسالة بتقول كده وبتجيب السبب — مش بتطلب تنزيل تاني لحاجة موجودة. */
+function nvAsrCardText(st){
+  var ready=!!(st&&st.ready);
+  var have=Number((st&&st.have)||0), total=Number((st&&st.total)||0)||71830395;
+  var mb=Math.round(total/1048576);
+  var present=ready||(have>0&&have>=total*0.99);
+  if(ready){
+    return {line:'التفريغ على الموبايل مش شغال دلوقتي. تحب أفرّغ بصوت جوجل بدالها؟',offerDownload:false,present:true};
+  }
+  if(present){
+    return {line:'المحدّد السمعي نزّل خلاص بس مش شغال دلوقتي'+(st&&st.reason?(': '+String(st.reason)):'')+'. مش هبعت صوتك للسحابة من غيره.',offerDownload:false,present:true};
+  }
+  return {line:'مش عندي موديل التفريغ على الموبايل. نزّله مرة واحدة ('+mb+' ميجا) والميك هيفهمك من غير نت، وصوتك مش بيتبعت لأي حد.',offerDownload:true,present:false};
+}
+window.nvAsrCardText=nvAsrCardText;
 function nvDictationCard(note,sticky){
   try{
     if(!window.NovaVoice){addStep(note||'\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0645\u0634 \u0645\u062a\u0627\u062d \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');return;}
     if(document.getElementById('asrCard')){return;}
-    var st=nvAsrSt(),ready=!!(st&&st.ready),mb=nvMb((st&&st.total)||71830395);
+    var st=nvAsrSt(),ready=!!(st&&st.ready);
     var head=note?note+' ':'';
-    var line=ready
-      ? head+'\u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u0645\u0634 \u0634\u063a\u0627\u0644 \u062f\u0644\u0648\u0642\u062a\u064a. \u062a\u062d\u0628 \u0623\u0641\u0631\u0651\u063a \u0628\u0635\u0648\u062a \u062c\u0648\u062c\u0644 \u0628\u062f\u0627\u0644\u0647\u0627\u061f'
-      : head+'\u0645\u0634 \u0639\u0646\u062f\u064a \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644. \u0646\u0632\u0651\u0644\u0647 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 ('+mb+' \u0645\u064a\u062c\u0627) \u0648\u0627\u0644\u0645\u064a\u0643 \u0647\u064a\u0641\u0647\u0645\u0643 \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a\u060c \u0648\u0635\u0648\u062a\u0643 \u0645\u0634 \u0628\u064a\u062a\u0628\u0639\u062a \u0644\u0623\u064a \u062d\u062f.';
+    var _card=nvAsrCardText(st);
+    var line=head+_card.line;
     var d=document.createElement('div');d.className='msg bot';d.id='asrCard';
     d.appendChild(document.createTextNode(line));
-    if(!ready){
+    if(_card.offerDownload){
       var b=document.createElement('button');
       b.textContent='\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+mb+' \u0645\u064a\u062c\u0627)';
       b.style.cssText='margin-top:10px;padding:10px 16px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:14px;font-weight:600';
