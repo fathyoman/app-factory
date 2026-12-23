@@ -1,8 +1,9 @@
 package com.builder.htmlapp.packs
 
-import com.sun.net.httpserver.HttpServer
 import java.io.File
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import java.nio.file.Files
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -254,23 +255,37 @@ class PackInstallTest {
         val pack = PackSpec("books_demo", "كتب تجريبية", "packs.example.org", files, 1317, 1)
         assertNull(PackCatalog.problem(pack))
 
-        /* المصدر المحلي: سيرفر HTTP على 127.0.0.1 بس. */
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { ex ->
-            val name = ex.requestURI.path.trimStart('/')
-            val f = File(source, name)
-            if (f.isFile) {
-                val bytes = f.readBytes()
-                ex.sendResponseHeaders(200, bytes.size.toLong())
-                ex.responseBody.use { it.write(bytes) }
-            } else {
-                ex.sendResponseHeaders(404, -1)
-                ex.close()
+        /* المصدر المحلي: سيرفر HTTP صغير على 127.0.0.1 بس.
+           java.net.ServerSocket مش com.sun.net.httpserver — التاني مش موجود في كومبايل تستات أندرويد. */
+        val server = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
+        val serving = thread(isDaemon = true) {
+            try {
+                while (!server.isClosed) {
+                    val socket = server.accept()
+                    socket.use { s ->
+                        val input = s.getInputStream().bufferedReader()
+                        val requestLine = input.readLine() ?: ""
+                        while (true) { val h = input.readLine() ?: break; if (h.isEmpty()) break }
+                        val name = requestLine.split(' ').getOrNull(1)?.trimStart('/') ?: ""
+                        val f = File(source, name)
+                        val out = s.getOutputStream()
+                        if (f.isFile) {
+                            val bytes = f.readBytes()
+                            out.write(("HTTP/1.1 200 OK\r\nContent-Length: " + bytes.size +
+                                "\r\nConnection: close\r\n\r\n").toByteArray())
+                            out.write(bytes)
+                        } else {
+                            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        }
+                        out.flush()
+                    }
+                }
+            } catch (e: Exception) {
+                /* السيرفر بيتقفل في الآخر؛ الاستثناء هنا مش فشل تست. */
             }
         }
-        server.start()
         try {
-            val port = server.address.port
+            val port = server.localPort
             val dir = tmp()
             /* التنزيل بيمشي HTTP حقيقي، بس على السيرفر المحلي. الرابط في التعريف بيفضل https
                لأن قاعدة الإنتاج بترفض أي مصدر غير https، والـfetch هو اللي بيربط الاتنين. */
@@ -306,7 +321,8 @@ class PackInstallTest {
             }
             assertEquals(3, PackInstall.stamp(target)?.files?.size)
         } finally {
-            server.stop(0)
+            server.close()
+            serving.join(2000)
         }
     }
 
