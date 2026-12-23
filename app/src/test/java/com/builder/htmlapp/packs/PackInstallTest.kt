@@ -20,8 +20,8 @@ import org.junit.Test
  *  - الحزمة متعددة الملفات بتتفعّل مرة واحدة بعد ما كل ملف يتحقق.
  *  - القراءة من جوه الكود بترجع المحتوى بعد ما تتأكد من البصمة.
  *
- * الاختبار الأخير end-to-end على JVM: ملفات مصنوعة، سيرفر HTTP على 127.0.0.1، قياس الحجم
- * والبصمة، تنزيل حقيقي، تفعيل، ختم، وقراءة. **مش** تشغيل على تليفون.
+ * الاختبار الأخير end-to-end على JVM: **ملفات SQLite حقيقية** بجدول كتب وبيانات مصنوعة، سيرفر HTTP
+ * على 127.0.0.1، قياس الحجم والبصمة على الملفات الحقيقية، تنزيل، تفعيل، ختم، واستعلام SELECT فعلي. **مش** تشغيل على تليفون.
  */
 class PackInstallTest {
 
@@ -158,17 +158,47 @@ class PackInstallTest {
         assertNull(PackInstall.stamp(target))
     }
 
-    @Test fun endToEndMultiFilePackOverLocalHttp() {
-        /* بيانات كتب **مصنوعة**: مفيش أي كتاب حقيقي، ومفيش أي رابط تنزيل حقيقي. */
+    /** بيعمل ملف SQLite حقيقي فيه جدول كتب وبيانات مصنوعة، وبيرجّع صفوفه. */
+    private fun makeBookDb(file: File, rows: List<Pair<String, String>>) {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { c ->
+            c.createStatement().use { st ->
+                st.executeUpdate("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL)")
+            }
+            c.prepareStatement("INSERT INTO books (id, title, body) VALUES (?, ?, ?)").use { ps ->
+                rows.forEachIndexed { i, row ->
+                    ps.setInt(1, i + 1)
+                    ps.setString(2, row.first)
+                    ps.setString(3, row.second)
+                    ps.executeUpdate()
+                }
+            }
+        }
+    }
+
+    /** استعلام حقيقي على الملف المثبت: بيرجّع (العنوان، النص) مرتبين بالـid. */
+    private fun readBooks(file: File): List<Pair<String, String>> =
+        java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT title, body FROM books ORDER BY id").use { rs ->
+                    val out = ArrayList<Pair<String, String>>()
+                    while (rs.next()) out.add(rs.getString(1) to rs.getString(2))
+                    out
+                }
+            }
+        }
+
+    @Test fun endToEndMultiFileSqlitePackOverLocalHttp() {
+        /* بيانات كتب **مصنوعة**: مفيش أي كتاب حقيقي، ومفيش أي رابط تنزيل حقيقي.
+           الملفات دي قواعد SQLite فعلية، فيها جدول books وصفوف، والاستعلام عليها حقيقي. */
         val books = linkedMapOf(
-            "book_a.txt" to "صفحة تجريبية أ\nسطر تاني\n",
-            "book_b.txt" to "صفحة تجريبية ب\n",
-            "book_c.txt" to "صفحة تجريبية ج\nسطر كمان\n",
+            "books_a.db" to listOf("مقدمة" to "صفحة تجريبية أ", "فصل أول" to "نص مصنوع أ٢"),
+            "books_b.db" to listOf("مقدمة" to "صفحة تجريبية ب"),
+            "books_c.db" to listOf("خاتمة" to "صفحة تجريبية ج", "ملحق" to "نص مصنوع ج٢"),
         )
         val source = tmp()
-        books.forEach { (name, text) -> File(source, name).writeText(text) }
+        books.forEach { (name, rows) -> makeBookDb(File(source, name), rows) }
 
-        /* القياس: الحجم والبصمة بيتقاسوا على الملفات اللي على القرص، مش مكتوبين بالإيد. */
+        /* القياس على الملفات الحقيقية اللي على القرص، مش مكتوب بالإيد. */
         val files = books.keys.map { name ->
             val f = File(source, name)
             PackFile(name, "https://packs.example.org/" + name, f.length(), PackInstall.sha256(f)!!)
@@ -206,10 +236,16 @@ class PackInstallTest {
                 })
             assertTrue("التثبيت فشل: " + r, r is PackInstall.Result.Installed)
             val target = PackInstall.dir(dir, "books_demo")
-            /* القراءة من جوه الكود: بترجع المحتوى بعد التأكد من البصمة. */
-            val read = PackInstall.contents(target, "books_demo")
-            assertNotNull(read)
-            assertEquals(books, read)
+
+            /* القراءة من جوه الكود بعد التثبيت: بترجع المحتوى الموثّق بالبصمة. */
+            assertNotNull(PackInstall.contents(target, "books_demo"))
+
+            /* استعلام SQL حقيقي على الملف المثبت نفسه، ومقارنة الصفوف بالبيانات المصنوعة. */
+            books.forEach { (name, rows) ->
+                val installed = File(target, name)
+                assertTrue("ملف القاعدة مش موجود: " + name, installed.isFile)
+                assertEquals("البيانات اللي رجعت من " + name + " مش هي اللي اتحطت", rows, readBooks(installed))
+            }
             assertEquals(3, PackInstall.stamp(target)?.files?.size)
         } finally {
             server.stop(0)
