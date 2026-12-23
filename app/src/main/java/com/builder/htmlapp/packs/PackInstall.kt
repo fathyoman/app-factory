@@ -4,11 +4,12 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * تثبيت حزمة كوحدة واحدة: تنزيل، تحقق، وضع مكانه، ختم — والترتيب هو الضمانة.
+ * تثبيت حزمة كوحدة واحدة: تنزيل كل ملفاتها، تحقق من كل واحد، وبعد كده تفعيل مرة واحدة وختم.
  *
- * القاعدة اللي الملف ده كله مبني عليها: **الحزمة القديمة ما تتلمسش لحد ما الجديدة تتحقق**.
- * الملف بينزل في `.part`، بيتفحص الحجم والبصمة عليه هو نفسه (مش على كلام اللي نزّل)، وبعد كده
- * بس بيتحول لاسمه النهائي. أي فشل قبل كده بيسيب اللي كان مثبت زي ما هو.
+ * القاعدة اللي الملف ده كله مبني عليها: **الحزمة المثبتة ما تتلمسش لحد ما كل ملفات الجديدة تتحقق**.
+ * الملفات بتنزل في مجلد تجهيز (`.staging`)، كل ملف بيتفحص الحجم والبصمة عليه هو نفسه (مش على كلام
+ * اللي نزّل)، وبعد ما كلهم يعدّوا بيتحوّل مجلد التجهيز لمجلد الحزمة في خطوة واحدة. أي فشل في أي
+ * ملف بيسيب الحزمة المثبتة وختمها زي ما هما، وبيمسح التجهيز.
  *
  * التنزيل نفسه مش هنا: بيتحقن في [install] كدالة. السبب إن قواعد التنزيل والاستكمال وإعادة
  * المحاولة موجودة بالفعل في ModelDownloader ومكتوب عليها تستات؛ إعادة كتابتها هنا كانت هتخلي
@@ -17,13 +18,13 @@ import java.security.MessageDigest
  */
 object PackInstall {
 
-    /** اسم ملف الختم جوه مجلد الحزم. */
+    /** اسم ملف الختم جوه مجلد الحزمة. */
     const val STAMP = "installed.txt"
 
-    /** هامش مساحة فوق حجم الحزمة، لأن الملف بينزل ويتحول في نفس المجلد. */
+    /** هامش مساحة فوق حجم الحزمة، لأن الملفات بتنزل في مجلد تجهيز قبل التفعيل. */
     const val SPACE_MARGIN = 16L * 1024L * 1024L
 
-    /** نتيجة التنزيل زي ما التثبيت شايفها. الرفض مش فشل: الأول معناه «مش هينفع أبدأ»، والتاني «بدأت ووقفت». */
+    /** نتيجة تنزيل ملف واحد زي ما التثبيت شايفها. */
     sealed class Fetch {
         object Ok : Fetch()
         data class Refused(val why: String) : Fetch()
@@ -37,28 +38,46 @@ object PackInstall {
         data class Failed(val why: String) : Result()
     }
 
-    /** اللي مكتوب في ختم آخر تثبيت ناجح. */
-    data class Stamp(val id: String, val version: Int, val sha256: String, val sizeBytes: Long)
+    /** ملف واحد مثبت: اسمه وحجمه وبصمته كما اتأكدوا وقت التثبيت. */
+    data class StampedFile(val name: String, val sizeBytes: Long, val sha256: String)
 
-    /** ملف الحزمة النهائي على الجهاز. الاسم مشتق من المعرّف، فمفيش مسار بيتاخد من بره. */
-    fun file(dir: File, id: String): File = File(dir, id + ".pack")
+    /** اللي مكتوب في ختم آخر تثبيت ناجح. */
+    data class Stamp(val id: String, val version: Int, val files: List<StampedFile>)
+
+    /** مجلد الحزمة على الجهاز. الاسم مشتق من المعرّف، فمفيش مسار بيتاخد من بره. */
+    fun dir(dir: File, id: String): File = File(dir, id)
 
     /** الختم، أو null لو مش موجود أو مش مفهوم. ختم تالف = مفيش تثبيت، مش تثبيت مجهول. */
     fun stamp(dir: File): Stamp? {
         val f = File(dir, STAMP)
         if (!f.isFile) return null
         return try {
-            val map = HashMap<String, String>()
+            var id: String? = null
+            var version: Int? = null
+            val files = ArrayList<StampedFile>()
             f.readLines().forEach { line ->
                 val i = line.indexOf('=')
-                if (i > 0) map[line.substring(0, i).trim()] = line.substring(i + 1).trim()
+                if (i <= 0) return@forEach
+                val k = line.substring(0, i).trim()
+                val v = line.substring(i + 1).trim()
+                when (k) {
+                    "id" -> id = v
+                    "version" -> version = v.toIntOrNull()
+                    "file" -> {
+                        val parts = v.split('|')
+                        if (parts.size == 3) {
+                            val size = parts[1].toLongOrNull()
+                            if (size != null && Regex("^[0-9a-f]{64}$").matches(parts[2])) {
+                                files.add(StampedFile(parts[0], size, parts[2]))
+                            }
+                        }
+                    }
+                }
             }
-            val id = map["id"] ?: return null
-            val version = map["version"]?.toIntOrNull() ?: return null
-            val sha = map["sha256"] ?: return null
-            val size = map["size"]?.toLongOrNull() ?: return null
-            if (!Regex("^[0-9a-f]{64}$").matches(sha) || size <= 0L || version < 1) return null
-            Stamp(id, version, sha, size)
+            val idv = id
+            val vid = version
+            if (idv == null || vid == null || vid < 1 || files.isEmpty()) return null
+            Stamp(idv, vid, files)
         } catch (e: Exception) {
             null
         }
@@ -69,7 +88,7 @@ object PackInstall {
      *
      * @param confirmed دوسة فتحي. من غيرها مفيش أي بايت بينزل.
      * @param freeBytes مساحة فاضية على الجهاز، محقونة عشان الاختبار ما يحتاجش قرص حقيقي.
-     * @param fetch اللي بينزّل فعلًا: (url, dest, size, sha256, onProgress) -> [Fetch].
+     * @param fetch اللي بينزّل ملف واحد فعلًا: (url, dest, size, sha256, onProgress) -> [Fetch].
      */
     fun install(
         spec: PackSpec,
@@ -84,57 +103,107 @@ object PackInstall {
         val lock = PackLocks.acquire(spec.id)
             ?: return Result.Refused("فيه تثبيت شغال بالفعل. استنى لما يخلص.")
         lock.use {
-            val target = file(dir, spec.id)
-            val part = File(dir, spec.id + ".pack.part")
-            val current = stamp(dir)
-            /* نفس البصمة ونفس النسخة والملف موجود وسليم: مفيش تنزيل، ومفيش كتابة. */
-            if (current != null && current.sha256 == spec.sha256 && current.version == spec.version &&
-                target.isFile && sha256(target) == spec.sha256
+            val target = dir(dir, spec.id)
+            val staging = File(dir, spec.id + ".staging")
+            val current = stamp(target)
+            if (current != null && current.version == spec.version && sameFiles(current, spec) &&
+                contents(target, spec.id) != null
             ) {
-                return Result.AlreadyInstalled(spec.id, spec.version, dir)
+                return Result.AlreadyInstalled(spec.id, spec.version, target)
             }
             return try {
                 dir.mkdirs()
                 if (!dir.isDirectory) return Result.Failed("مقدرتش أجهّز مجلد الحزم")
-                if (freeBytes() < spec.sizeBytes + SPACE_MARGIN) {
-                    return Result.Refused("مساحة التخزين مش كفاية للحزمة")
+                val need = spec.files.sumOf { it.sizeBytes } + SPACE_MARGIN
+                if (freeBytes() < need) return Result.Refused("مساحة التخزين مش كفاية للحزمة")
+                staging.deleteRecursively()
+                if (!staging.mkdirs()) return Result.Failed("مقدرتش أجهّز مكان التجهيز")
+                for (f in spec.files) {
+                    val dest = File(staging, f.name)
+                    when (val got = fetch(f.url, dest, f.sizeBytes, f.sha256, onProgress)) {
+                        is Fetch.Refused -> { staging.deleteRecursively(); return Result.Refused(got.why) }
+                        is Fetch.Failed -> { staging.deleteRecursively(); return Result.Failed(got.why) }
+                        Fetch.Ok -> {}
+                    }
+                    if (!dest.isFile) {
+                        staging.deleteRecursively()
+                        return Result.Failed("التنزيل رجع تمام ومفيش ملف: " + f.name)
+                    }
+                    val size = dest.length()
+                    if (size != f.sizeBytes) {
+                        staging.deleteRecursively()
+                        return Result.Failed("الملف «" + f.name + "» وصل " + size + " من " + f.sizeBytes + " بايت")
+                    }
+                    if (sha256(dest) != f.sha256) {
+                        staging.deleteRecursively()
+                        return Result.Failed("بصمة الملف «" + f.name + "» مش مطابقة. الحزمة المثبتة زي ما هي.")
+                    }
                 }
-                when (val got = fetch(spec.url, part, spec.sizeBytes, spec.sha256, onProgress)) {
-                    is Fetch.Refused -> return Result.Refused(got.why)
-                    is Fetch.Failed -> return Result.Failed(got.why)
-                    Fetch.Ok -> {}
+                /* كل الملفات عدّت: التفعيل خطوة واحدة. القديمة بتتشال بعد ما الجديدة تاخد مكانها. */
+                val old = File(dir, spec.id + ".old")
+                old.deleteRecursively()
+                val hadOld = target.exists()
+                if (hadOld && !target.renameTo(old)) {
+                    staging.deleteRecursively()
+                    return Result.Failed("مقدرتش أزح الحزمة القديمة. القديمة زي ما هي.")
                 }
-                if (!part.isFile) return Result.Failed("التنزيل رجع تمام ومفيش ملف على الجهاز")
-                val got = part.length()
-                if (got != spec.sizeBytes) {
-                    /* الحجم مش مطابق: الملف ناقص، وسايبه عشان التنزيل يكمّل منه لو حب. */
-                    return Result.Failed("الحزمة وصلت " + got + " من " + spec.sizeBytes + " بايت")
+                if (!staging.renameTo(target)) {
+                    if (hadOld) old.renameTo(target)
+                    staging.deleteRecursively()
+                    return Result.Failed("مقدرتش أحط الحزمة الجديدة مكانها. القديمة رجعت زي ما كانت.")
                 }
-                if (sha256(part) != spec.sha256) {
-                    part.delete()
-                    return Result.Failed("بصمة الحزمة مش مطابقة، والملف اتمسح. اللي كان مثبت زي ما هو.")
-                }
-                if (!part.renameTo(target)) {
-                    return Result.Failed("مقدرتش أحط الحزمة مكانها. القديمة زي ما هي، والجديدة محفوظة.")
-                }
-                if (!writeStamp(dir, spec)) {
+                old.deleteRecursively()
+                if (!writeStamp(target, spec)) {
                     return Result.Failed("الحزمة اتحطت بس ختمها ماتكتبش، فهتتنزّل تاني في المرة الجاية")
                 }
-                Result.Installed(spec.id, spec.version, dir)
+                Result.Installed(spec.id, spec.version, target)
             } catch (e: Exception) {
+                staging.deleteRecursively()
                 Result.Failed("التثبيت وقف: " + (e.message ?: e.javaClass.simpleName))
             }
         }
     }
 
+    /**
+     * قراءة الحزمة من داخل الكود: بترجع محتوى كل ملف بعد التأكد إنه هو اللي اتختم، أو null لو
+     * الختم مش موجود أو أي ملف اتغيّر بعد التثبيت. القارئ مش بيثق في الاسم: بيقارن البصمة.
+     */
+    fun contents(target: File, id: String): Map<String, String>? {
+        val st = stamp(target) ?: return null
+        if (st.id != id) return null
+        val out = LinkedHashMap<String, String>()
+        for (f in st.files) {
+            val file = File(target, f.name)
+            if (!file.isFile || file.length() != f.sizeBytes) return null
+            if (sha256(file) != f.sha256) return null
+            out[f.name] = file.readText()
+        }
+        return out
+    }
+
+    private fun sameFiles(st: Stamp, spec: PackSpec): Boolean {
+        if (st.files.size != spec.files.size) return false
+        val byName = st.files.associateBy { it.name }
+        for (f in spec.files) {
+            val s = byName[f.name] ?: return false
+            if (s.sha256 != f.sha256 || s.sizeBytes != f.sizeBytes) return false
+        }
+        return true
+    }
+
     /** الختم بيتكتب على ملف مؤقت وبعدين بيتحول، عشان ختم نصف-مكتوب ما يبقاش «تثبيت ناجح». */
-    private fun writeStamp(dir: File, spec: PackSpec): Boolean {
-        val tmp = File(dir, STAMP + ".tmp")
-        val text = "id=" + spec.id + "\nversion=" + spec.version + "\nsha256=" + spec.sha256 +
-            "\nsize=" + spec.sizeBytes + "\n"
+    private fun writeStamp(target: File, spec: PackSpec): Boolean {
+        val tmp = File(target, STAMP + ".tmp")
+        val sb = StringBuilder()
+        sb.append("id=").append(spec.id).append('\n')
+        sb.append("version=").append(spec.version).append('\n')
+        for (f in spec.files) {
+            sb.append("file=").append(f.name).append('|').append(f.sizeBytes).append('|')
+                .append(f.sha256).append('\n')
+        }
         return try {
-            tmp.writeText(text)
-            val ok = tmp.renameTo(File(dir, STAMP))
+            tmp.writeText(sb.toString())
+            val ok = tmp.renameTo(File(target, STAMP))
             if (!ok) tmp.delete()
             ok
         } catch (e: Exception) {
