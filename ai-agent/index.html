@@ -10020,7 +10020,76 @@ async function send(source){
         return;
       }
     }
-    /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية، مش من الموديل.
+    /* ===== دورة الحزمة من جوه الشات =====
+   تقرا الحالة الحقيقية (المانيفست + التخزين)، تنزّل، تفحص، وتقول رسالة واحدة في الشات،
+   والقرار بكلمة من فتحي: «أطبّق» أو «احذف». الكارت في الإعدادات يفضل طريق تاني. */
+function nvOtaPendingGet(){
+  try{var j=JSON.parse(localStorage.getItem('nvOtaPending')||'null');return (j&&j.ver)?j:null;}catch(e){return null;}
+}
+function nvOtaPendingSet(j){
+  try{ if(j){localStorage.setItem('nvOtaPending',JSON.stringify(j));}else{localStorage.removeItem('nvOtaPending');} }catch(e){}
+}
+/* تنزيل + فحص + تخزين، من غير أي تطبيق. بترجّع {ok,msg}. */
+async function nvOtaChatFetch(remote){
+  var b=(remote&&remote.bundle)||null;
+  if(!b||!b.path){return {ok:false,msg:'مفيش بيانات حزمة على السيرفر.'};}
+  var info={path:b.path,size:b.size,sha:b.sha256,ver:b.ver,seq:remote.seq||0};
+  var rz=null;
+  try{rz=await fetch(nvOtaRawUrl(b.path),{cache:'no-store'});}catch(e){return {ok:false,msg:'مش قادرة أنزّل الحزمة (شبكة).'};}
+  if(!rz||!rz.ok){return {ok:false,msg:'مش قادرة أنزّل الحزمة (السيرفر رد '+((rz&&rz.status)||'؟')+').'};}
+  var buf=null;
+  try{buf=await rz.arrayBuffer();}catch(e){return {ok:false,msg:'التنزيل قطع في النص.'};}
+  if(Number(b.size)&&buf.byteLength!==Number(b.size)){return {ok:false,msg:'الحجم مش مطابق للمنشور.'};}
+  var got='';try{got=await nvShaHex(buf);}catch(e){got='';}
+  if(!nvShaMatch(b.sha256,got)){return {ok:false,msg:'البصمة مش مطابقة — الحزمة مرفوضة.'};}
+  var html='';
+  try{var fl=await nvUnzipFirst(buf);html=new TextDecoder('utf-8').decode(fl.bytes);}catch(e){return {ok:false,msg:'الملف مش سليم.'};}
+  var cur='';try{cur=document.documentElement?document.documentElement.outerHTML:'';}catch(e){cur='';}
+  var gate=nvBundleCheck(html,cur);
+  try{nvLog('ota','chat cycle v'+String(b.ver)+' ok='+gate.ok+(gate.why&&gate.why.length?(' | '+gate.why.slice(0,3).join(' | ')):''));}catch(e){}
+  if(!gate.ok){
+    nvOtaPendingSet(null);
+    return {ok:false,rejected:true,msg:'فيه حزمة v'+b.ver+' بس الفحص رفضها: '+gate.why.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.'};
+  }
+  var stored=await new Promise(function(res){nvIdbPut(html,res);});
+  if(!stored){return {ok:false,msg:'الحزمة سليمة بس مش قادرة أخزّنها على الموبايل.'};}
+  try{
+    localStorage.setItem('nvOtaArt',String(b.ver||0));localStorage.setItem('nvOtaSha',String(b.sha256||''));
+    localStorage.setItem('nvOtaSeq',String(remote.seq||1));localStorage.setItem('nvOtaTry','0');
+  }catch(e){}
+  nvOtaPendingSet({ver:b.ver,seq:remote.seq||0,sha:b.sha256,size:b.size,at:Date.now()});
+  var kb=Math.max(1,Math.round((b.size||0)/1024));
+  return {ok:true,msg:'فيه حزمة v'+b.ver+' — '+kb+' كيلو — الفحص سليم: مفيش خطأ صياغة، والدوال الأساسية موجودة، ومفيش دالة اتشالت. أطبّق؟'};
+}
+/* قرار فتحي بكلمة: أطبّق / احذف. */
+function nvOtaDecision(txt){
+  /* التشكيل بيتشال: «أطبّق» و«اطبق» نفس القرار. */
+  var t=nvProjNorm(txt).replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآ]/g,'ا');
+  if(!t){return null;}
+  if(/^(اطبق|طبق|طبقها|ايوه|أيوه|نعم|تمام طبق|يلا طبق|موافق)$/.test(t)){return 'apply';}
+  if(/^(احذف|امسح|الغي|ألغي|لا|لأ|مش دلوقتي|سيبها)$/.test(t)){return 'delete';}
+  return null;
+}
+    /* قرار الحزمة بكلمة من فتحي: «أطبّق» أو «احذف». */
+    if(_t&&!pendingAttach&&nvOtaPendingGet()&&nvOtaDecision(_t)){
+      var _dec=nvOtaDecision(_t);
+      _i.value='';
+      addMsg('me',_t);
+      var _dm='';
+      if(_dec==='apply'){
+        try{nvOtaApply();localStorage.setItem('nvOtaAuto',String((nvOtaPendingGet()||{}).ver||0));_dm='بطبّق الحزمة دلوقتي.';try{nvLog('ota','chat decision: apply');}catch(e){}}
+        catch(e){_dm='حاولت أطبقها بس مافتحتش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه.';}
+      }else{
+        try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');localStorage.removeItem('nvOtaVer');}catch(e){}
+        try{if(typeof nvIdbDelKey==='function'){nvIdbDelKey('html',function(){});}}catch(e){}
+        _dm='حذفتها. هتفضل على النسخة الشغالة.';try{nvLog('ota','chat decision: delete');}catch(e){}
+      }
+      nvOtaPendingSet(null);
+      addMsg('bot',_dm);
+      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_dm);HIST.push({role:'model',text:_dm,ts:Date.now()});}catch(e){}
+      return;
+    }
+/* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية، مش من الموديل.
    مصدرين: حزمة جاهزة في التخزين (nvOtaArt/nvOtaVer + IndexedDB)، وتحديث على السيرفر (ota.json). */
 function nvOtaAsk(txt){
   var t=String(txt||'');
@@ -10062,7 +10131,22 @@ async function nvOtaAnswer(){
       _i.value='';
       addMsg('me',_t);
       var _oa='مش عارفة حالة الحزم دلوقتي.';
-      try{_oa=await nvOtaAnswer();}catch(e){_oa='مش عارفة حالة الحزم دلوقتي.';}
+      try{
+        /* فيه حزمة مستنية قراره؟ بنفكّره بيها بدل ما ننزّل تاني. */
+        var _pend=nvOtaPendingGet();
+        if(_pend){
+          _oa='فيه حزمة v'+_pend.ver+' نزلت وفحصتها وطلعت سليمة، ومستنية قرارك: أطبّق؟';
+        }else{
+          var _rem=null;
+          try{var _rr=await fetch(NV_OTA_RAW,{cache:'no-store'});if(_rr&&_rr.ok){_rem=await _rr.json();}}catch(e){_rem=null;}
+          if(_rem&&_rem.bundle&&Number(_rem.bundle.ver)>Number(localStorage.getItem('nvOtaArt')||0)){
+            var _cy=await nvOtaChatFetch(_rem);
+            _oa=_cy.msg;
+          }else{
+            _oa=await nvOtaAnswer();
+          }
+        }
+      }catch(e){_oa='مش عارفة حالة الحزم دلوقتي.';}
       addMsg('bot',_oa);
       try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_oa);HIST.push({role:'model',text:_oa,ts:Date.now()});}catch(e){}
       try{nvLog('ota','answered bundle question: '+_oa.slice(0,120));}catch(e){}
