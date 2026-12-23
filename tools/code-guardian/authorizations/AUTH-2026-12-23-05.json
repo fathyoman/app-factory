@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-23-05",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "71074ed88190e029ee8790ed309520601469aac0810e3cb5a16ae56b58d6179b"
+  },
+  "reason": "Adds a full-copy gate before an OTA bundle is stored or applied: static checks over screens/buttons/handlers/ids/local assets against the running copy, plus a hermetic iframe boot/screen probe. No voice, TTS, ASR, bridge or navigation code path changed; the gate runs before nvIdbPut and a failure returns before any storage or apply.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "telegram 234568661: تمام موافق بس ماتبوظش حاجه"
+  ],
+  "approved_at": "2026-12-23T21:45:00+02:00",
+  "expires_at": "2027-01-23T21:45:00+02:00",
+  "guard": false
+}
