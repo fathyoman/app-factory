@@ -6,7 +6,12 @@
 <title>Nova</title>
 <script>/* ساعة التحميل: من أول بايت لآخر سطر في السكربت الأساسي. الرقم ده بيظهر في الإعدادات،
    عشان «التطبيق تقيل عند الفتح» تبقى قياس على الموبايل بدل إحساس. */
-window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now();</script>
+window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now();
+/* صورة الصفحة الأصلية وقت الفتح: بتتاخد قبل ما أي كود يعمل عناصر وقت التشغيل.
+   البوابة بتقارن بيها بدل الـDOM الحيّ (اللي فيه بحث الإعدادات وزرار barge وصفوف بتتعمل
+   وقت التشغيل، فكانت بتطلع «شاشات اختفت» وهي موجودة في كل نسخة). */
+try{document.addEventListener('DOMContentLoaded',function(){try{if(!window.__nvSelfSrc){window.__nvSelfSrc=document.documentElement.outerHTML;}}catch(e){}});}catch(e){}
+</script>
 <style>
 html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none}
 body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;position:fixed;inset:0;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
@@ -3442,9 +3447,12 @@ function nvFullStatic(html,currentHtml){
     var curScreens=nvFullScreens(curStatic),curButtons=nvFullButtons(curStatic);
     var newKeys={};
     for(i=0;i<buttons.length;i++){ newKeys[buttons[i].key]=1; }
+    /* زرار بيتعمل وقت التشغيل: الـid بتاعه في made، فبيتحسب موجود. */
+    for(id in made){ newKeys['#'+id]=1; }
     for(i=0;i<curScreens.length;i++){
       var sc=curScreens[i];
-      if(present[sc.id]||removed[sc.id]){continue;}
+      /* made = الكود الجديد بيعمل الـid ده وقت التشغيل: مش «اتشال». */
+      if(present[sc.id]||made[sc.id]||removed[sc.id]){continue;}
       goneScreens.push(sc.id);
     }
     for(i=0;i<curButtons.length;i++){
@@ -3563,6 +3571,19 @@ function nvFullProbe(html,plan){
   });
 }
 /* البوابة كاملة: ساكن، وبعده تشغيل فعلي لو الساكن عدّى. أي استثناء = رفض. */
+/* المصدر اللي البوابة بتقارن بيه — مش الـDOM الحيّ.
+   ترتيب الأولوية: الحزمة اللي اطبقت فعلًا ومتخزنة (دي بالظبط الكود الشغّال)، وبعدها
+   صورة الصفحة وقت الفتح، وأخيرًا الـDOM الحيّ لو الاتنين مش متاحين. */
+async function nvOtaBaseSource(){
+  try{
+    if(typeof localStorage!=='undefined'&&localStorage.getItem('nvOtaArt')&&typeof nvIdbGetKey==='function'){
+      var stored=await new Promise(function(res){try{nvIdbGetKey('html',function(h){res(h||null);});}catch(e){res(null);}});
+      if(stored&&String(stored).length>50000){return String(stored);}
+    }
+  }catch(e){}
+  try{if(typeof window!=='undefined'&&window.__nvSelfSrc&&String(window.__nvSelfSrc).length>50000){return String(window.__nvSelfSrc);}}catch(e){}
+  try{return document.documentElement?document.documentElement.outerHTML:'';}catch(e){return '';}
+}
 async function nvFullCheck(html,currentHtml){
   var rep={ok:false,bad:[],warn:[],counts:{},probe:null};
   try{
@@ -3639,8 +3660,9 @@ async function nvOtaDownload(info){
   var meta=JSON.parse(m[1]),VC=window.__nvVC||0;
   if(VC&&(Number(meta.minNative)>VC||Number(meta.base)<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
   /* بوابة الفحص: قبل أي تخزين أو تطبيق. الفشل بيرجّع هنا، فالحزمة ما بتتخزنش أصلًا. */
+  /* المقارنة بمصدر مشحون، مش بالـDOM الحيّ: عناصر وقت التشغيل ما تتحسبش «اتشالت». */
   var _curHtml='';
-  try{_curHtml=document.documentElement?document.documentElement.outerHTML:'';}catch(e){_curHtml='';}
+  try{_curHtml=await nvOtaBaseSource();}catch(e){_curHtml='';}
   var _gate=nvBundleCheck(html,_curHtml);
   try{
     nvLog('ota','gate v'+String(info.ver||'?')+' ok='+_gate.ok+(_gate.why&&_gate.why.length?(' | '+_gate.why.slice(0,4).join(' | ')):''));
