@@ -39,6 +39,9 @@ jobs:
           import json, os
           o = json.load(open('ota/ota.json'))
           base, mn = int(o['base']), int(o['minNative'])
+          # الصفحة بتنادي nova-tasks.js اللي مش موجود في APKs قبل 1317: أرضية هنا، مش بإيد في ota.json
+          mn = max(mn, 1317)
+          o['minNative'] = mn
           ver = int(os.environ['GITHUB_RUN_NUMBER'])
           h = open('ai-agent/index.html', encoding='utf-8').read()
           assert len(h) > 50000 and h.rstrip().endswith('</html>'), 'bad html'
