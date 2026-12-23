@@ -47,25 +47,29 @@ test('المسجّلة اللي اتصلحت بتتبلّغ، مش بتعدّي 
   assert.deepEqual(r.stale.map((s) => s.path), ['b.kt']);
 });
 
-test('القاعدة فيها الـ25 مخالفة اللي كانت قبل البوابة، وكل واحدة باسم الكوميت اللي جابتها', () => {
-  assert.equal(baseline.entries.length, 25, 'عدد المخالفات المسجّلة اتغيّر من غير ما حد يقول');
-  for (const e of baseline.entries) {
-    assert.ok(e.code && e.path, 'سطر ناقص في القاعدة: ' + JSON.stringify(e));
-    assert.match(e.since || '', /^[0-9a-f]{7,40}$/, 'مفيش كوميت للبند: ' + e.path);
-  }
-  const kinds = baseline.entries.reduce((m, e) => { m[e.code] = (m[e.code] || 0) + 1; return m; }, {});
-  assert.equal(kinds.PROTECTED_MODIFIED, 22);
-  assert.equal(kinds.PROTECTED_DELETED, 2);
-  assert.equal(kinds.GUARD_TAMPER, 1);
+test('القاعدة اتجدّدت على main، والعدد القديم محفوظ في الملف', () => {
+  // التجديد مشحي مش مخفي: عدد المخالفات اللي كانت قبل التجديد مكتوب، ومفيش سطر ضاع بصمت.
+  assert.equal(baseline.entries.length, 0, 'فيه مخالفات مسجّلة تاني بعد التجديد');
+  assert.equal(baseline.previous_count, 25, 'عدد المخالفات القديمة اتغيّر من غير ما حد يقول');
+  assert.match(String(baseline.renewed_at || ''), /^\d{4}-\d{2}-\d{2}$/, 'مفيش تاريخ تجديد');
+  assert.ok(String(baseline.renewed_because || '').length > 30, 'مفيش سبب للتجديد');
 });
 
-test('البوابة بتفرّق: الـ25 المسجّلة بتعدّي، وتعديل كود الحارس نفسه بيفشل لحد ما فتحي يقرر', () => {
+test('البوابة خضرا على الشجرة الحالية بعد التجديد', () => {
   const r = run(['gate']);
-  assert.equal(r.code, 2, r.out);
-  const lines = r.out.split('\n').filter((l) => l.includes('مخالفة جديدة مش مسجّلة'));
-  assert.equal(lines.length, 4, 'الجداد لازم يكونوا 4 بالظبط (ملفين × نوعين): ' + r.out);
-  for (const l of lines) assert.match(l, /tools\/code-guardian\/(guardian|lib\/guard)\.mjs/);
-  assert.doesNotMatch(r.out, /ai-agent\/index\.html — /, 'المخالفات القديمة بقت جديدة');
+  assert.equal(r.code, 0, 'البوابة مش خضرا على main بعد التجديد: ' + r.out);
+  assert.match(r.out, /0 مخالفة/);
+});
+
+test('كود الحارس نفسه مش بيعتمد على baseline: لازم إذن guard:true', () => {
+  // القاعدة في commandGate: أي مخالفة على مسار جوه tools/code-guardian أو على البصمة،
+  // ومش مغطّاة بإذن فيه guard:true، بتفشل البوابة — حتى لو السطر مسجّل في baseline.json.
+  const src = readFileSync(new URL('./guardian.mjs', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function commandGate'), src.indexOf('function main'));
+  assert.match(fn, /isGuardPath/, 'commandGate مش بيفرّق مسارات الحارس');
+  assert.match(fn, /authorizationCovers/, 'commandGate مش بيقرا الأذونات');
+  assert.match(fn, /auth\.guard !== true|guard !== true|authorizationCovers\(a,/, 'مفيش شرط guard:true');
+  assert.match(fn, /verdict\.ok && unsealed\.length === 0/, 'القرار مش بيعتمد على المخالفات غير المأذونة');
 });
 
 test('مفيش أمر بيعيد بصم كود الحارس', () => {

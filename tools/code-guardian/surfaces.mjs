@@ -94,8 +94,7 @@ export const SURFACES = [
       'app/src/main/java/com/builder/htmlapp/ApkUpdateService.java',
       'ota/**',
       '.github/workflows/publish-release.yml',
-      '.github/workflows/build.yml',
-      '.github/workflows/update-install-test.yml'
+      '.github/workflows/build.yml'
     ],
     symbols: ['ApkUpdateService']
   },

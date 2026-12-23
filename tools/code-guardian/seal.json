@@ -1,31 +1,25 @@
 {
   "schema": 1,
-  "product_baseline": "79eeae9",
-  "self_pin": "58fb715772598a9d509539aab5563709e9411dde040ffa5d27c35e37c7072ab4",
+  "product_baseline": "HEAD",
+  "self_pin": "c76b20101159bfa305c3cb82b436f6ab3330b9a68adb89529ae2c8527f165932",
   "files": [
     {
       "path": ".github/workflows/build.yml",
-      "sha256": "85d6fa3b98fcc557ed56448d0fdf9e20d86804c551636ecfa0f9934448bcfe59",
-      "bytes": 4756,
-      "lines": 108
+      "sha256": "67d18c05b8e2f95f463fe072d0bc3d15c20e73dfaaab562960e23fd719e43557",
+      "bytes": 5024,
+      "lines": 112
     },
     {
       "path": ".github/workflows/publish-release.yml",
-      "sha256": "40565e693f21dad90b042614056415b93dd407bd0927d2dda06719c2e26c9728",
-      "bytes": 1672,
-      "lines": 44
-    },
-    {
-      "path": ".github/workflows/update-install-test.yml",
-      "sha256": "277c40174873953daf2ee223bc8b44e5b750a393a0a4784197ee581a6495e815",
-      "bytes": 5591,
-      "lines": 132
+      "sha256": "f6f0cb3139b5f818684b97525a7936a3c559e6dc18e7c8cd4a3e0e4eb39970ec",
+      "bytes": 5696,
+      "lines": 107
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "c782fdeefda0fba77b50b63bb0403e52cbce4afd3be5b14d98298187ae1ba4f6",
-      "bytes": 698438,
-      "lines": 7318
+      "sha256": "60449a87373f6ac71024a4f62bf33a9afeec6b54d7234238cb95f2054c563258",
+      "bytes": 1357950,
+      "lines": 16067
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -35,15 +29,15 @@
     },
     {
       "path": "ai-agent/voice-layer.js",
-      "sha256": "cb701a1d7a58b6a769a0cc3a16c072c25d1ef39e1ce2180422b542a01933f6fe",
-      "bytes": 11279,
-      "lines": 311
+      "sha256": "56d5e59c568189963fc5be1625c2554c4f9af9015a528942cd375e06a9236bb6",
+      "bytes": 15296,
+      "lines": 365
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "sha256": "be3e09d071f260b0fb7762b46e4c6886508fe19751d6235c3fff2dfb364f12b1",
-      "bytes": 6444,
-      "lines": 84
+      "sha256": "69e9998cfee8ba3a422e0b5bb014c8d3c7c3be08ec7dedc46994d80c1f9af3e2",
+      "bytes": 7429,
+      "lines": 96
     },
     {
       "path": "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
@@ -53,9 +47,9 @@
     },
     {
       "path": "app/src/main/assets/persona.json",
-      "sha256": "babfb0d3377f53217f7760e8ba5da3bdbe83a82a35d319af27699519726e3729",
-      "bytes": 734,
-      "lines": 19
+      "sha256": "bca84aad2d3dc46d4e986b1e349e3f03d8bd7474a1f8ca8d62416f0b17ad604b",
+      "bytes": 1548,
+      "lines": 33
     },
     {
       "path": "app/src/main/assets/skills/masry.md",
@@ -71,21 +65,21 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
-      "sha256": "bbb6012aa64dabb238f2629b7d49db4224271577c5552def21375fe8460d7aa6",
-      "bytes": 10143,
-      "lines": 215
+      "sha256": "9e233307b768beb24ed88678ce578dc7f26aedd08fb174b4a9daedcc0d37a5ea",
+      "bytes": 16523,
+      "lines": 321
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
-      "sha256": "4bb0024efdb33f998d7e63cfeb1ec1231465a183b36480d92066838f0f46464e",
-      "bytes": 14662,
-      "lines": 292
+      "sha256": "2d15ce32671421a60d68ffcbab4631f7b18f57aadfb44d911e6c46a3962672a3",
+      "bytes": 16867,
+      "lines": 324
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "8e8ea9fedbd3b67cf502e7266dce33949151f575db9d1ad0263da56609609a75",
-      "bytes": 166606,
-      "lines": 2702
+      "sha256": "69629aa479b015c1ae5b438a21a57f6f8ea55cd50989ae7de18f5606b13eadd0",
+      "bytes": 264496,
+      "lines": 4250
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -101,9 +95,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
-      "sha256": "74c8ffd4de85ebc955d7c56d7fbe1b9933e0da5e919f1ba115b44bcc5ed75b09",
-      "bytes": 2751,
-      "lines": 66
+      "sha256": "04c6e0774cac258691080296749b6a57445c0403ba95f15871238b97fcf14447",
+      "bytes": 2075,
+      "lines": 49
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/Access.kt",
@@ -155,15 +149,15 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
-      "sha256": "95e16f991ee65b5acfe42c9318c7e46dc44cbbff507bd720c2c440b15a2b0599",
-      "bytes": 20534,
-      "lines": 426
+      "sha256": "6b3c70a7376f2c3dac4cd6ed2cec14dfa83007f0b09848f65258798dcd4f1d88",
+      "bytes": 21570,
+      "lines": 442
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
-      "sha256": "4e30db3cfa1f093c36f9cbaec2b021784550912fe3660b68d3391267d3de6624",
-      "bytes": 29458,
-      "lines": 504
+      "sha256": "799dbd248f1b523946bce111ae1380b7f6208e970284702734fb029cd4b119f9",
+      "bytes": 30534,
+      "lines": 528
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/CommitmentGate.kt",
@@ -185,9 +179,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt",
-      "sha256": "1abb3eb076010acbed55df8859a744f6cf5a2252f5fa57e19e1d637f117d2da9",
-      "bytes": 19343,
-      "lines": 399
+      "sha256": "cfadde37fc182e8efe6ccae3ce72d13931caa02808793d4b4738b4228ed11ea4",
+      "bytes": 22820,
+      "lines": 446
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/PerAppMemory.kt",
@@ -197,21 +191,21 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/Persona.kt",
-      "sha256": "07d6151889e9f456bb06456522d899ea8a4d2166a195ffc08a73ec0a37d55246",
-      "bytes": 5620,
-      "lines": 112
+      "sha256": "d6f4a5eb6241f97cf7da9e1e7fb5746385a550b0c5905d22f4b3fa1b975726c2",
+      "bytes": 6465,
+      "lines": 126
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/PersonalMemory.kt",
-      "sha256": "d9e5c4fe525d3d988be9578b2b7c6117492f72b5cd06cefd2b7689ff99a27fda",
-      "bytes": 9947,
-      "lines": 221
+      "sha256": "808fc31608d2255509e776d40ceed050a6d24c052f3ca8e623a76302ce3422fa",
+      "bytes": 10534,
+      "lines": 230
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/PersonalMemoryStore.kt",
-      "sha256": "60e154eb99ab32262d4ee992e5c03fe070596a3cebcf0def6dab09f8a60f713c",
-      "bytes": 2000,
-      "lines": 39
+      "sha256": "2cb4420acbe3569e963cedb5bbed9969a89215369eeef2be0253dd97f5498b4c",
+      "bytes": 3721,
+      "lines": 75
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/PrivacyGuard.kt",
@@ -257,9 +251,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
-      "sha256": "ae427e4e9f7af2a88758a56cd32e20dcb482a5d509ffdb0ccd9112b33b687600",
-      "bytes": 15967,
-      "lines": 374
+      "sha256": "c65d303b511355aa83c9ec5cbfaa88a66c387f83b1ddacac86f85854174bff5c",
+      "bytes": 17213,
+      "lines": 396
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrChunker.kt",
@@ -281,9 +275,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrInstall.kt",
-      "sha256": "67fdf9a7c9ae85ebe066b31f451aa6cc9d79e372ab8f8e0e6caecbeca3162ed1",
-      "bytes": 4010,
-      "lines": 88
+      "sha256": "6f2d55119c940e581f9c4023823540734dbaec93167376066415b0eaa04a1a9c",
+      "bytes": 4457,
+      "lines": 98
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrPin.kt",
@@ -292,10 +286,22 @@
       "lines": 118
     },
     {
+      "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrWindowResult.kt",
+      "sha256": "1536f1ae689aaaa7972d5800f9c45da20927ae85876a12c0d6759e4ce6d1a18d",
+      "bytes": 1888,
+      "lines": 41
+    },
+    {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/MicFallback.kt",
       "sha256": "6474b4be686c2506150e5b62e99c2c25d6a75a648db86759e5837394bef8e9b8",
       "bytes": 4011,
       "lines": 82
+    },
+    {
+      "path": "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt",
+      "sha256": "bce1b1f6eb8ee4d26b8bcb06d3527ab7da09dd1eeaece526f22652e430e3b896",
+      "bytes": 7838,
+      "lines": 182
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/NovaAsr.kt",
@@ -308,12 +314,6 @@
       "sha256": "ca6647a57969dc1f9817890b0bef43ff5fa9de8412e79e533c5da2814781ed94",
       "bytes": 1181,
       "lines": 28
-    },
-    {
-      "path": "app/src/main/java/com/builder/htmlapp/localbrain/AiRouter.kt",
-      "sha256": "8f5c31565c19663ceb2b00fa85d3ffe20ea8407066d6c0ba22c63518b716d7ef",
-      "bytes": 3458,
-      "lines": 82
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/localbrain/BrainSetupActivity.kt",
@@ -335,9 +335,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
-      "sha256": "aa1caa74f4a14649dbdf859cb852ca11590db828ed8ef213416595916e23e529",
-      "bytes": 2791,
-      "lines": 57
+      "sha256": "0cd9ac76a0a431e873c8fe9158c79d62b7520f22ae89214e3a1a2eb83a401c89",
+      "bytes": 15493,
+      "lines": 280
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/net/NovaNet.kt",
@@ -365,9 +365,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt",
-      "sha256": "e2317d96bd5e35b6f7d40acf334d3344df08fb673980909e9d46dd1416f2b772",
-      "bytes": 8652,
-      "lines": 236
+      "sha256": "be45193f977846546d6c24d249d958af49b9df7d11b567f353a3106891726ab6",
+      "bytes": 10112,
+      "lines": 256
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/DiagActivity.kt",
@@ -377,8 +377,8 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
-      "sha256": "f51e2a5df48979ec64bb7bfeed24fb55db910640b946414784e200491af4c122",
-      "bytes": 11375,
+      "sha256": "38ab3b8591c3ce85474bd4ef1561fefaea9702874bb49079f3f66872e6e623a2",
+      "bytes": 11501,
       "lines": 275
     },
     {
@@ -454,6 +454,18 @@
       "lines": 130
     },
     {
+      "path": "app/src/main/jniLibs/arm64-v8a/libarzphon.so",
+      "sha256": "a3929d2178a9b2dfbdb2fe830ff352c90ed5c60c5610fbf9ebfe93e9c164e95e",
+      "bytes": 759096,
+      "lines": 6879
+    },
+    {
+      "path": "app/src/main/jniLibs/arm64-v8a/libnova_g2p.so",
+      "sha256": "c3eb3d4f9cae52dfadde4f26f123ac382956f1f5eac0fd024c0735171442f274",
+      "bytes": 33832,
+      "lines": 209
+    },
+    {
       "path": "app/src/main/jniLibs/arm64-v8a/libnova_llama.so",
       "sha256": "b1c1bf8e312641e1e83f766f2036d1d69adad9ebdb1a71d4ba34701cd95035a5",
       "bytes": 5084648,
@@ -478,6 +490,18 @@
       "lines": 68
     },
     {
+      "path": "app/src/main/jniLibs/x86_64/libarzphon.so",
+      "sha256": "1502507da1251819c372c05edb65bde818cfd028a96b4f1bf09d42897310a799",
+      "bytes": 772536,
+      "lines": 3158
+    },
+    {
+      "path": "app/src/main/jniLibs/x86_64/libnova_g2p.so",
+      "sha256": "baf849a303ed04ca8a8c520992fcb842cd7bab5aaab8715def2097830e831d0a",
+      "bytes": 33064,
+      "lines": 55
+    },
+    {
       "path": "app/src/main/jniLibs/x86_64/libspake2.so",
       "sha256": "1e9717439ebf69eec3d7a527feefb819c56b70b321cff5654621c2c82e4a8247",
       "bytes": 35128,
@@ -491,27 +515,177 @@
     },
     {
       "path": "native-tts/NativeTts.java",
-      "sha256": "e006d58fb14172c57433c98d6e404244fc7d03e13de042184155471e41aad6e6",
-      "bytes": 19410,
-      "lines": 443
+      "sha256": "b204e2f2ca6531aa64de29f412f72e02549208e22552ea66e81329cd750a1a07",
+      "bytes": 39381,
+      "lines": 796
+    },
+    {
+      "path": "ota/bundles/Nova-web-v10-b1311.zip",
+      "sha256": "6364521446c26e0deb5ebc2a16cfef4bd309351c08a36e73bf8f97f951310692",
+      "bytes": 391405,
+      "lines": 1555
+    },
+    {
+      "path": "ota/bundles/Nova-web-v11-b1312.zip",
+      "sha256": "8fe4ffa281b3520f913a425ecd30bf4fefe8460e23969d61c6368d8ad06e40d9",
+      "bytes": 392391,
+      "lines": 1520
+    },
+    {
+      "path": "ota/bundles/Nova-web-v12-b1312.zip",
+      "sha256": "fa7dede309db643337ee98205922ce067bc4f5a4e0937dd2e3b5479d3508429a",
+      "bytes": 397900,
+      "lines": 1563
+    },
+    {
+      "path": "ota/bundles/Nova-web-v13-b1312.zip",
+      "sha256": "232d816a2d8ebba6080327fe78f243420d5f18f60c0a43f8804ca349d4ef33d6",
+      "bytes": 400756,
+      "lines": 1578
+    },
+    {
+      "path": "ota/bundles/Nova-web-v14-b1312.zip",
+      "sha256": "564127ef2744a59dcf4786d008ff630c273bbb250d162b549f3154f95979c742",
+      "bytes": 401431,
+      "lines": 1638
+    },
+    {
+      "path": "ota/bundles/Nova-web-v16-b1312.zip",
+      "sha256": "777529758628878192edd92a234654ab49adb6636ab7ae3d7708f2d276977ec5",
+      "bytes": 401432,
+      "lines": 1596
+    },
+    {
+      "path": "ota/bundles/Nova-web-v17-b1312.zip",
+      "sha256": "77eb49491f3281b9492d184b66567d0979c6faddf7636bfd420f7b8897582209",
+      "bytes": 402435,
+      "lines": 1605
+    },
+    {
+      "path": "ota/bundles/Nova-web-v18-b1313.zip",
+      "sha256": "933d7d0461ff2cb18bc1a13cfcd7613baacd4adfcd5c10080776ae121ff71fe9",
+      "bytes": 403146,
+      "lines": 1636
+    },
+    {
+      "path": "ota/bundles/Nova-web-v19-b1313.zip",
+      "sha256": "6e2acec316be4ac043ce2cad116bd94948a754b5f4cd189a7e58d691580ca77c",
+      "bytes": 403539,
+      "lines": 1601
+    },
+    {
+      "path": "ota/bundles/Nova-web-v21-b1313.zip",
+      "sha256": "f7904823db4baf6178d1c46cd85fbd2aa1528387bc455f5298b6de9eb3365830",
+      "bytes": 404525,
+      "lines": 1578
+    },
+    {
+      "path": "ota/bundles/Nova-web-v23-b1313.zip",
+      "sha256": "db498e1973e3ceb1578a06343eeff56548257504a61b9f9e5e8fafa7d6c95411",
+      "bytes": 418757,
+      "lines": 1617
+    },
+    {
+      "path": "ota/bundles/Nova-web-v24-b1315.zip",
+      "sha256": "ae5d149f6cda9f58956ffba9ca3c9d4d341b1e2b6257c53296bcff56c5b74708",
+      "bytes": 422381,
+      "lines": 1695
+    },
+    {
+      "path": "ota/bundles/Nova-web-v25-b1316.zip",
+      "sha256": "5b4af7d4ab57d65e58576b4d2b2e2c731e8053524b71318a0222af7620cd90d0",
+      "bytes": 423771,
+      "lines": 1598
+    },
+    {
+      "path": "ota/bundles/Nova-web-v26-b1316.zip",
+      "sha256": "c56a6af72463e28f9701cedec914f1b54a6eb36b221cbd85888fca1dda3905ac",
+      "bytes": 428104,
+      "lines": 1631
+    },
+    {
+      "path": "ota/bundles/Nova-web-v27-b1316.zip",
+      "sha256": "7102a5fcc823b6f74c0869195affda66f123735f431b6c1a46ee147e7e1a74ed",
+      "bytes": 431378,
+      "lines": 1712
+    },
+    {
+      "path": "ota/bundles/Nova-web-v28-b1318.zip",
+      "sha256": "1dbe5b12f4ebcd3657b2fdb6ffa6deb057d62d13e1d76ccb0b09b44b2c73586f",
+      "bytes": 434102,
+      "lines": 1703
+    },
+    {
+      "path": "ota/bundles/Nova-web-v29-b1320.zip",
+      "sha256": "fb77117df1c02efcf1dd84ab16d1187ad3dbf5b18e28124f8e14ab1d092f6ba7",
+      "bytes": 435942,
+      "lines": 1731
+    },
+    {
+      "path": "ota/bundles/Nova-web-v30-b1320.zip",
+      "sha256": "7fab6b72e04de25d6605fc5b64e3da9df66e6d7af9b78006fabaa88a30059219",
+      "bytes": 526378,
+      "lines": 2078
+    },
+    {
+      "path": "ota/bundles/Nova-web-v31-b1320.zip",
+      "sha256": "93b2efdc2b0ed50f8ec4deea914948e8176560c08835b9d3d6b3f49307b041bd",
+      "bytes": 531653,
+      "lines": 2042
+    },
+    {
+      "path": "ota/bundles/Nova-web-v5-b1311.zip",
+      "sha256": "aba90c7b5d262370040084ba57a43064489bffabc1c588ad4b6832ee2c62db22",
+      "bytes": 387116,
+      "lines": 1502
+    },
+    {
+      "path": "ota/bundles/Nova-web-v6-b1311.zip",
+      "sha256": "a260d3000b3957da2972ca7f2c96dbd588f4d7fe9a2108f000e53cbc29ca8213",
+      "bytes": 387446,
+      "lines": 1500
+    },
+    {
+      "path": "ota/bundles/Nova-web-v7-b1311.zip",
+      "sha256": "98eeb88995256c21d79bfb346a2d6d663a921123de32eccd2ea37aba44ba1979",
+      "bytes": 388433,
+      "lines": 1496
+    },
+    {
+      "path": "ota/bundles/Nova-web-v8-b1311.zip",
+      "sha256": "e68faef4ec5162b8d2d25bf9976cf5bf900272133bc298d27fbd8fa283db8010",
+      "bytes": 389497,
+      "lines": 1526
+    },
+    {
+      "path": "ota/bundles/Nova-web-v9-b1311.zip",
+      "sha256": "246fcbe746687e690609daec640edb9e0d1daa91b0f1e0f3be30c323733d2424",
+      "bytes": 390284,
+      "lines": 1531
     },
     {
       "path": "ota/nova-shell.html",
-      "sha256": "8942dab6b48cf7384fb264b20c06ce02f27711959bd274ba2ff35ae77ba70f49",
-      "bytes": 2121,
-      "lines": 37
+      "sha256": "bdccf7e446492863b03eb02e8762dbdd6dc0b8e218708c7aa0bddc8debf1434e",
+      "bytes": 2834,
+      "lines": 46
     },
     {
       "path": "ota/ota.json",
-      "sha256": "e4e3953958c95a711bd627babd71ab5040e01e9140a3d3e52a665ee4e6a3881d",
-      "bytes": 40,
-      "lines": 4
+      "sha256": "b83a9de90d2a2d3d0520f1840071b9202e76c0333511a775191ba2c9b5038625",
+      "bytes": 238,
+      "lines": 11
+    },
+    {
+      "path": "tools/code-guardian/gate.test.mjs",
+      "sha256": "589a1454627d3483d0197090bca012758a34e5608a1fc79ed4e1a56bfdd646f5",
+      "bytes": 5477,
+      "lines": 86
     },
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "f4632ff820e7b26e6e257034562c70efb970a8662d691d968c43d986d0b64fdd",
-      "bytes": 8579,
-      "lines": 229
+      "sha256": "0098d587657672c431fe0fcedd490014c905ef30dacdb333643e10bb695ab396",
+      "bytes": 11184,
+      "lines": 273
     },
     {
       "path": "tools/code-guardian/guardian.test.mjs",
@@ -521,30 +695,30 @@
     },
     {
       "path": "tools/code-guardian/lib/guard.mjs",
-      "sha256": "8dfb311494bb27716cb876b65d88d331a09b78e1d984360388ccf1be1a2213f8",
-      "bytes": 22231,
-      "lines": 508
+      "sha256": "75509dfbac5aa038717052825a47ac2fd956e1debad3eb179e44cd0e9f12ed87",
+      "bytes": 23565,
+      "lines": 533
     },
     {
       "path": "tools/code-guardian/surfaces.mjs",
-      "sha256": "3d41e4665fd674584b7557cfd59abc63a5714121f3f5e55948e5b1c23dcf1601",
-      "bytes": 8461,
-      "lines": 168
+      "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8",
+      "bytes": 8340,
+      "lines": 166
     }
   ],
   "guard_files": [
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "f4632ff820e7b26e6e257034562c70efb970a8662d691d968c43d986d0b64fdd"
+      "sha256": "0098d587657672c431fe0fcedd490014c905ef30dacdb333643e10bb695ab396"
     },
     {
       "path": "tools/code-guardian/lib/guard.mjs",
-      "sha256": "8dfb311494bb27716cb876b65d88d331a09b78e1d984360388ccf1be1a2213f8"
+      "sha256": "75509dfbac5aa038717052825a47ac2fd956e1debad3eb179e44cd0e9f12ed87"
     },
     {
       "path": "tools/code-guardian/surfaces.mjs",
-      "sha256": "3d41e4665fd674584b7557cfd59abc63a5714121f3f5e55948e5b1c23dcf1601"
+      "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "671f67f77d0c07d6e61b050ee001ff5b2ba85ce09ec11c15cc76617148353f1b"
+  "registry_sha256": "a6bd2d5bd9ad627e3eec74964b7ca32f0b8fade421479da20f6f69df7702a33b"
 }

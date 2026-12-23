@@ -23,6 +23,15 @@ jobs:
           node-version: '20'
       - name: Self-map matches the code (fails when a screen, button, bridge or permission is not in it)
         run: node scripts/gen-selfmap.mjs --check
+      - name: Code guardian gate (a protected file changed without an authorization fails the build)
+        # الحارس كان محلي: بيحمي بس لما حد يفتحه، ومفيش حاجة كانت بتمنع كوميت على ملف محمي.
+        # الخطوة دي هي البوابة: مخالفة جديدة = بيلد أحمر. وملفات الحارس نفسه (قايمة الحماية
+        # وكود الفحص والبصمة) مش بتعدّي بالـbaseline — لازمها إذن فيه guard:true.
+        run: node tools/code-guardian/guardian.mjs gate
+      - name: Code guardian tests (the gate's own rules, on fixtures)
+        run: |
+          node tools/code-guardian/guardian.test.mjs
+          node tools/code-guardian/gate.test.mjs
       - name: Web logic and privacy tests (every test file)
         # كل ملف اختبار في ai-agent بينفذ هنا. القايمة المكتوبة بالاسم كانت بتسيب ٢٦ ملف بره الـCI
         # (منهم tool-result وcapabilities وdiag-states) فأعطال حقيقية كانت بتعدي.

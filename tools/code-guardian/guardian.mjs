@@ -16,6 +16,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
+  isGuardPath, authorizationCovers, loadAuthorizations,
   FailClosed, EXIT_FAILCLOSED, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
@@ -224,11 +225,27 @@ function commandGate(args) {
   for (const st of verdict.stale) {
     process.stdout.write('مسجّلة وبقت مش موجودة (امسحها من baseline.json): ' + st.code + ' ' + st.path + '\n');
   }
+  // ملفات الحارس نفسه (قايمة الحماية، كود الفحص، البصمة) مش بتعدّي بالـbaseline:
+  // تعديل قايمة الحماية قرار، ومحتاج إذن فيه guard:true مكتوب. تسجيل في baseline.json
+  // مش إذن، فمينفعش يبقى طريق يفتح البوابة على الأسطح اللي بتعرّف نفسها.
+  const auths = loadAuthorizations(root);
+  const unsealed = (result.violations || [])
+    .filter((v) => isGuardPath(v.path))
+    .filter((v) => !auths.some((a) => {
+      try {
+        return authorizationCovers(a, { surfaceIds: ['code-guardian'], path: v.path, now: Date.now() });
+      } catch {
+        return false;
+      }
+    }));
+  for (const v of unsealed) {
+    process.stderr.write('كود الحارس نفسه اتغيّر من غير إذن guard:true: ' + v.code + ' ' + v.path + '\n');
+  }
   process.stdout.write(
     'الحارس: ' + (result.violations || []).length + ' مخالفة، منها ' + verdict.unknown.length + ' جديدة، ' +
-    verdict.stale.length + ' مسجّلة واتصلحت.\n'
+    verdict.stale.length + ' مسجّلة واتصلحت، ' + unsealed.length + ' على كود الحارس نفسه من غير إذن.\n'
   );
-  return verdict.ok ? 0 : 2;
+  return verdict.ok && unsealed.length === 0 ? 0 : 2;
 }
 
 function main() {
