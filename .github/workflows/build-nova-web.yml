@@ -39,7 +39,31 @@ jobs:
           set -e
           mkdir -p out
           node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
+      - name: Stop when the page did not change since the published bundle
+        # حزمة فاضية بتتحمل على موبايل فتحي وبتخليه يستنى تحميل على الفاضي، وبتزحزح seq.
+        # لو الصفحة بعد الضم مطابقة للمنشورة (بعد شيل سطور الختم)، مفيش نشر.
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os, re, zipfile
+          o = json.load(open('ota/ota.json'))
+          prev = (o.get('bundle') or {}).get('path') or ''
+          new = open('out/nova-web.html', encoding='utf-8').read()
+          def strip(s):
+              return re.sub(r'<!--NOVA-(BUILD|OTA)[^>]*-->\n?', '', s).strip()
+          if not prev or not os.path.exists(prev):
+              print('مفيش حزمة سابقة — هننشر')
+              raise SystemExit(0)
+          with zipfile.ZipFile(prev) as z:
+              old = z.read('nova-web.html').decode('utf-8')
+          if strip(old) == strip(new):
+              print('مفيش تغيير في الصفحة — مش هننشر')
+              open(os.environ['GITHUB_ENV'], 'a').write('NV_NOCHANGE=1\n')
+          else:
+              print('الصفحة اتغيرت — هننشر')
+          PY
       - name: Build the bundle
+        if: env.NV_NOCHANGE != '1'
         run: |
           set -e
           mkdir -p out
@@ -60,6 +84,7 @@ jobs:
           print('bundle', len(h), ver, base, mn)
           PY
       - uses: actions/upload-artifact@v4
+        if: env.NV_NOCHANGE != '1'
         with:
           name: ${{ env.ONAME }}
           path: out/nova-web.html
@@ -67,6 +92,7 @@ jobs:
       # الحزمة بتتحفظ جوه الريبو نفسه، والريبو عام، فالتطبيق بيقراها من raw من غير توكن.
       # artifacts بتتنضف بعد ٩٠ يوم وبتحتاج توكن؛ الملف في الريبو لا.
       - name: Publish the bundle into the repo (public, no token for the app)
+        if: env.NV_NOCHANGE != '1'
         run: |
           set -e
           python3 - <<'PY'
@@ -89,6 +115,7 @@ jobs:
           print('bundle', path, len(raw), sha, 'seq', seq)
           PY
       - name: Commit the bundle and the pointer, then reseal the guardian baseline
+        if: env.NV_NOCHANGE != '1'
         # البوابة كانت بتبقى حمرا مع كل حزمة: الحزمة بتكتب ota/ota.json (سطح محمي) والـbaseline
         # مابيعرفش التغيير. الحارس بيختم على HEAD، فالتختم بيجي بعد الكوميت، وبعدين بيتضم
         # للكوميت نفسه بـ--amend: كوميت واحد، وبوابته خضرا، ومفيش ضوضا معروفة كل مرة.

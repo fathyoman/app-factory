@@ -45,10 +45,11 @@ check(nvBundleCheck('<html></html>', page).ok === false, 'ملف صغير بيت
 
 /* ٦) البوابة بتمنع التطبيق فعلًا: النداء قبل التخزين */
 const gateAt = page.indexOf('var _gate=nvBundleCheck(html,_curHtml);');
-const putAt = page.indexOf('nvIdbPut(html,function(ok){');
+const putAt = page.indexOf('nvIdbPut(html,async function(ok){');
 check(gateAt > 0 && putAt > gateAt, 'الفحص بيتنفذ قبل تخزين الحزمة');
-check(/if\(!_gate\.ok\)\{[\s\S]{0,300}?return;/.test(page.slice(gateAt, gateAt + 700)), 'ولو فشل بيرجع قبل أي تخزين أو تطبيق');
-check(/هتبوظ التطبيق فما اتركبتش/.test(page), 'وفتحي بيشوف رسالة عربية بالسبب');
+check(/if\(!_gate\.ok\)\{[\s\S]{0,1600}?return;/.test(page.slice(gateAt, gateAt + 2000)), 'ولو فشل بيرجع قبل أي تخزين أو تطبيق');
+check(/الحزمة دي هتبوظ التطبيق: /.test(page), 'وفتحي بيشوف رسالة عربية بالسبب');
+check(/confirmCard\('الحزمة مرفوضة'/.test(page), 'ومعاها «احذف» بس (مفيش «طبّق» لحزمة مرفوضة)');
 
 /* ٧) النتيجة تتكتب في سجل التشخيص */
 check(/nvLog\('ota','gate v'/.test(page), 'النتيجة والسبب بيتسجلوا في التشخيص');

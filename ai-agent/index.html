@@ -3318,7 +3318,20 @@ async function nvOtaDownload(info){
     if(_gate.warn&&_gate.warn.length){nvLog('ota','gate warn: '+_gate.warn.slice(0,6).join(' | '));}
   }catch(e){}
   if(!_gate.ok){
-    nvOtaMsg('الحزمة دي هتبوظ التطبيق فما اتركبتش: '+_gate.why.slice(0,3).join(' · ')+' — هفضل على النسخة الشغالة.');
+    /* الفحص فشل: مفيش تخزين أصلًا، و«طبّق» مش موجودة. القرار الوحيد المتاح هو الحذف. */
+    var _why='الحزمة دي هتبوظ التطبيق: '+_gate.why.slice(0,3).join(' · ');
+    nvOtaMsg(_why+' — مش هتطبق. هفضل على النسخة الشغالة.');
+    try{nvLog('ota','gate rejected v'+String(info.ver||'?')+' | '+_gate.why.join(' | '));}catch(e){}
+    try{
+      var _del=await confirmCard('الحزمة مرفوضة',_why,'احذف','سيبها');
+      if(_del){
+        try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}
+        nvOtaMsg('الحزمة المرفوضة اتشالت. النسخة الشغالة زي ما هي.');
+        try{nvLog('ota','rejected bundle deleted by user');}catch(e){}
+      }else{
+        try{nvLog('ota','rejected bundle kept on device (not applied)');}catch(e){}
+      }
+    }catch(e){}
     return;
   }
   /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
@@ -3333,7 +3346,8 @@ async function nvOtaDownload(info){
       });
     }
   }catch(e){}
-  nvIdbPut(html,function(ok){
+  /* الكولباك async: القرار بقى بانتظار دوسة فتحي، والانتظار جوه كولباك عادي خطأ صياغة. */
+  nvIdbPut(html,async function(ok){
    if(!ok){nvOtaMsg('مقدرتش أخزّن التحديث على الموبايل.');return;}
    localStorage.setItem('nvOtaArt',String(info.ver||0));
    localStorage.setItem('nvOtaBase',String(meta.base));
@@ -3342,14 +3356,26 @@ async function nvOtaDownload(info){
    localStorage.setItem('nvOtaSeq',String(info.seq||1));
    localStorage.setItem('nvOtaSha',String(want));
    localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
-   /* طلب فتحي ٢٢ ديسمبر: التنزيل بيطبّق لوحده. البصمة اتأكدت فوق قبل التخزين،
-      فمفيش خطوة تانية غير لما التطبيق التلقائي نفسه يفشل. */
+   /* طلب فتحي (٢٣ ديسمبر): الفحص تلقائي، والقرار بإيده. مفيش تطبيق من غير دوسة منه. */
    var _ver=fmtVer(window.__nvVC,info.seq||1);
-   nvOtaMsg('نزل تحديث '+_ver+' ('+Math.max(1,Math.round((info.size||0)/1024))+' كيلو) والبصمة مطابقة. بطبّقه دلوقتي…');
-   /* العلامة بتتحط بعد التطبيق نفسه: لو التطبيق رمى، الشاشة لازم تفضل فيها زرار
-      «طبّق دلوقتي» بدل ما تقول «مطبّق» وهو مااتطبقش. */
-   try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));}
-   catch(e){nvOtaMsg('نزل التحديث والبصمة مطابقة، بس التطبيق التلقائي مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
+   var _kb=Math.max(1,Math.round((info.size||0)/1024));
+   var _sum='حزمة '+_ver+' — '+_kb+' كيلو.';
+   if(meta&&meta.note){_sum+='\nالوصف: '+String(meta.note).slice(0,180);}
+   _sum+='\nالفحص: سليمة — مفيش خطأ صياغة، والحاجات الأساسية موجودة، ومفيش دالة اتشالت.';
+   nvOtaMsg(_sum);
+   try{nvLog('ota','gate passed v'+String(info.ver||'?')+' size '+String(info.size||0)+' sha '+String(want).slice(0,12)+' — waiting for the user');}catch(e){}
+   var _go=false;
+   try{_go=await confirmCard('تحديث جاهز',_sum,'طبّق','احذف');}catch(e){_go=false;}
+   if(!_go){
+     /* «احذف»: الحزمة تتشال من التخزين فعلًا، والتطبيق يفضل على الشغالة. */
+     try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');localStorage.removeItem('nvOtaVer');localStorage.removeItem('nvOtaSeq');}catch(e){}
+     try{ if(window.nvIdbDelKey){nvIdbDelKey('html',function(){});} else if(typeof nvIdbDelKey==='function'){nvIdbDelKey('html',function(){});} }catch(e){}
+     nvOtaMsg('الحزمة اتشالت. هتفضل على النسخة الشغالة.');
+     try{nvLog('ota','user deleted bundle v'+String(info.ver||'?')+' — stayed on the running one');}catch(e){}
+     return;
+   }
+   try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));try{nvLog('ota','user applied bundle v'+String(info.ver||'?'));}catch(e){}}
+   catch(e){nvOtaMsg('الحزمة سليمة، بس التطبيق مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
   });
  }catch(e){nvOtaMsg('فشل تحديث الواجهة: '+((e&&e.name==='AbortError')?'وقفت التنزيل':netWhy(e)));}
 }
@@ -5720,11 +5746,12 @@ async function nvReadFile(path){
   return nvFileText(o);
 }
 /* ===== نهاية قراءة الملف ===== */
-function confirmCard(title,body,okTxt){
+function confirmCard(title,body,okTxt,noTxt){
   return new Promise(function(res){
     var d=document.createElement('div');d.id='cfm';
     d.innerHTML='<div class="box"><h3></h3><p></p><div class="bt"><button class="no">\u0644\u0623</button><button class="ok"></button></div></div>';
     d.querySelector('h3').textContent=title;d.querySelector('p').textContent=body;d.querySelector('.ok').textContent=okTxt||'\u0645\u0648\u0627\u0641\u0642';
+    if(noTxt){d.querySelector('.no').textContent=noTxt;}
     d.querySelector('.no').onclick=function(){d.remove();res(false);};
     d.querySelector('.ok').onclick=function(){d.remove();res(true);};
     document.body.appendChild(d);

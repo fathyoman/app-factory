@@ -64,7 +64,7 @@ const dlSrc = fnSource('nvOtaDownload');
 const OTA_HTML = '<!doctype html><html><body>' + 'x'.repeat(60000) +
   '</body></html>\n<!--NOVA-OTA {"base":1313,"minNative":0,"ver":19}-->';
 
-function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false } = {}) {
+function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false, userSays = true } = {}) {
   const seen = { msgs: [], applied: 0, stored: {} };
   const store = {
     nvOtaArt: null, nvOtaBase: null, nvOtaVer: null, nvOtaSeq: null, nvOtaSha: null,
@@ -92,6 +92,8 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     nvOtaRawUrl: (p) => 'https://raw.example/' + p,
     netWhy: (e) => 'شبكة: ' + ((e && e.message) || e),
     nvOtaApply: () => { seen.applied++; },
+    /* القرار بقى بإيد فتحي: confirmCard بترجّع اختياره. */
+    confirmCard: async () => userSays,
     nvShaHex: async () => (shaOk ? 'goodhash' : 'badhash'),
     nvShaMatch: (want, got) => String(want) === String(got),
     nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode(OTA_HTML) }),
@@ -122,13 +124,23 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
 
 /* ---- 2) success: verify then apply, no second step ---------------------------------------- */
 {
-  const h = harness();
+  const h = harness({ userSays: true });
   await h.ctx.__run(h.info);
-  check(h.seen.applied === 1, 'البصمة مطابقة ← التطبيق بيحصل لوحده مرة واحدة');
+  await new Promise(r => setTimeout(r, 10));   /* القرار بانتظار دوسة، فالكولباك async */
+  check(h.seen.applied === 1, 'البصمة مطابقة + المستخدم دوس «طبّق» ← التطبيق بيحصل مرة واحدة');
   check(h.store.nvOtaSha === 'goodhash', 'الحزمة اتخزنت بعد مطابقة البصمة');
-  check(h.store.nvOtaAuto === '19', 'اتسجل إن النسخة 19 اتطبقت أوتوماتيك (قفل اللوب)');
+  check(h.store.nvOtaAuto === '19', 'واتسجل إن النسخة 19 اتطبقت بقراره');
   const last = h.seen.msgs[h.seen.msgs.length - 1] || '';
-  check(/بطبّقه دلوقتي/.test(last), 'الرسالة بتقول إنه بيطبّق دلوقتي: ' + last.slice(0, 60));
+  check(/الفحص: سليمة/.test(h.seen.msgs.join(' ')), 'الرسالة بتقول نتيجة الفحص: ' + last.slice(0, 60));
+}
+
+/* ---- 2b) same bundle, user says «احذف»: nothing applied, stored bundle cleared ------------- */
+{
+  const h = harness({ userSays: false });
+  await h.ctx.__run(h.info);
+  await new Promise(r => setTimeout(r, 10));
+  check(h.seen.applied === 0, 'المستخدم دوس «احذف» ← مفيش تطبيق');
+  check(!h.store.nvOtaSha, 'والحزمة اتشالت من التخزين');
 }
 
 /* ---- 3) mismatch: explicit message, nothing stored, nothing applied ----------------------- */
