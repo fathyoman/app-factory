@@ -2,7 +2,7 @@
   "schema": 1,
   "guardian_version": "1.0.0",
   "product_baseline": "HEAD",
-  "generated_at": "2026-12-23T10:05:58.556Z",
+  "generated_at": "2026-12-23T10:07:56.581Z",
   "surfaces": [
     {
       "id": "voice-engine",
@@ -44,14 +44,10 @@
         "app/src/main/java/com/builder/htmlapp/share/AsrModelInstall.kt",
         "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt",
         "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
-        "app/src/main/jniLibs/arm64-v8a/libarzphon.so",
-        "app/src/main/jniLibs/arm64-v8a/libnova_g2p.so",
         "app/src/main/jniLibs/arm64-v8a/libnova_llama.so",
         "app/src/main/jniLibs/arm64-v8a/libspake2.so",
         "app/src/main/jniLibs/armeabi-v7a/libspake2.so",
         "app/src/main/jniLibs/x86/libspake2.so",
-        "app/src/main/jniLibs/x86_64/libarzphon.so",
-        "app/src/main/jniLibs/x86_64/libnova_g2p.so",
         "app/src/main/jniLibs/x86_64/libspake2.so",
         "native-tts/MicQuiet.java",
         "native-tts/NativeTts.java"

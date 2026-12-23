@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "c76b20101159bfa305c3cb82b436f6ab3330b9a68adb89529ae2c8527f165932",
+  "self_pin": "45b594c1e72a38c52ba1d1cfb56b083becedbc350b8492e3db7bc315f627797a",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -454,18 +454,6 @@
       "lines": 130
     },
     {
-      "path": "app/src/main/jniLibs/arm64-v8a/libarzphon.so",
-      "sha256": "a3929d2178a9b2dfbdb2fe830ff352c90ed5c60c5610fbf9ebfe93e9c164e95e",
-      "bytes": 759096,
-      "lines": 6879
-    },
-    {
-      "path": "app/src/main/jniLibs/arm64-v8a/libnova_g2p.so",
-      "sha256": "c3eb3d4f9cae52dfadde4f26f123ac382956f1f5eac0fd024c0735171442f274",
-      "bytes": 33832,
-      "lines": 209
-    },
-    {
       "path": "app/src/main/jniLibs/arm64-v8a/libnova_llama.so",
       "sha256": "b1c1bf8e312641e1e83f766f2036d1d69adad9ebdb1a71d4ba34701cd95035a5",
       "bytes": 5084648,
@@ -488,18 +476,6 @@
       "sha256": "d4b012acd779e877fe11f4ef90726465357bcafba12b9e4d4800d01650d0e696",
       "bytes": 42156,
       "lines": 68
-    },
-    {
-      "path": "app/src/main/jniLibs/x86_64/libarzphon.so",
-      "sha256": "1502507da1251819c372c05edb65bde818cfd028a96b4f1bf09d42897310a799",
-      "bytes": 772536,
-      "lines": 3158
-    },
-    {
-      "path": "app/src/main/jniLibs/x86_64/libnova_g2p.so",
-      "sha256": "baf849a303ed04ca8a8c520992fcb842cd7bab5aaab8715def2097830e831d0a",
-      "bytes": 33064,
-      "lines": 55
     },
     {
       "path": "app/src/main/jniLibs/x86_64/libspake2.so",
@@ -677,9 +653,9 @@
     },
     {
       "path": "tools/code-guardian/gate.test.mjs",
-      "sha256": "589a1454627d3483d0197090bca012758a34e5608a1fc79ed4e1a56bfdd646f5",
-      "bytes": 5477,
-      "lines": 86
+      "sha256": "7a93f53ad1957f4abc1f5f64713866d0de6dbbf2ad9912db9779c36c123d7ac9",
+      "bytes": 6649,
+      "lines": 103
     },
     {
       "path": "tools/code-guardian/guardian.mjs",
@@ -720,5 +696,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "a6bd2d5bd9ad627e3eec74964b7ca32f0b8fade421479da20f6f69df7702a33b"
+  "registry_sha256": "89e5ebd461de7c3856459162c14e0bb7e1465e24740761a0353fe4d0f440b40f"
 }
