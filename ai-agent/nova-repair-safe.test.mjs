@@ -139,6 +139,7 @@ function realIo() {
   return {
     size: (p) => fs.statSync(p).size,
     sha256: (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),
+    copy: (from, to) => fs.copyFileSync(from, to),
     exists: (p) => fs.existsSync(p),
     remove: (p) => fs.rmSync(p, { force: true }),
     move: (from, to) => fs.renameSync(from, to),
@@ -177,7 +178,8 @@ test('ملفات حقيقية: وصفة الحزمة التالفة بتنجح �
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.activated, true);
   assert.equal(fs.readFileSync(live).toString(), bytes.toString(), 'الملف المفعّل مش هو اللي نزل');
-  assert.equal(fs.existsSync(fresh), false, 'الملف المؤقت فضل بعد التفعيل');
+  assert.equal(fs.existsSync(fresh), true, 'المصدر اتمسح رغم إن التفعيل من نسخة تجهيز');
+  assert.equal(fs.existsSync(live + '.staging'), false, 'ملف تجهيز اتساب');
 });
 
 test('ملفات حقيقية: الملف اتغيّر بين القياس والتفعيل → مفيش تفعيل والنسخة القديمة سليمة', async () => {
@@ -226,10 +228,9 @@ test('ملفات حقيقية: لو التفعيل فشل، النسخة الق�
 
   const io = realIo();
   /* النقل التاني (الملف الجديد → مكانه) بيفشل، والرجوع بتاع القديم لازم ينجح. */
-  let moves = 0;
   io.move = (from, to) => {
-    moves += 1;
-    if (moves === 2) throw new Error('النقل فشل');
+    /* النقلة اللي بتحط الملف الجديد بتفشل؛ رجوع القديم لازم يعدّي. */
+    if (from === live + '.staging' && to === live) throw new Error('النقل فشل');
     fs.renameSync(from, to);
   };
   const trusted = api.fileTrusted(io);
@@ -289,4 +290,64 @@ test('ملفات حقيقية: الملف التالف بيفضل في الحج�
   assert.equal(fs.readFileSync(quarantined).toString(), 'ملف بصمته غلط', 'الملف المزحوط اتغيّر أو اتمسح');
   assert.equal(fs.existsSync(live), false, 'اتفعّل ملف بصمته غلط');
   assert.equal(h.calls.some((c) => /unquarant|restore/.test(c.op)), false);
+});
+
+test('ملفات حقيقية: بدّل الأثر بعد آخر قياس وقبل النقل → التفعيل نفسه بيفشل', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const oldBytes = Buffer.from('النسخة القديمة الشغالة');
+  fs.writeFileSync(live, oldBytes);
+  const bytes = Buffer.from('النسخة الجديدة');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+
+  const trusted = api.fileTrusted(realIo());
+  const h = { do: async (op) => { if (op === 'retry_download') fs.writeFileSync(fresh, bytes); return 'ok'; } };
+  const p = api.propose({ code: 'pack_bad_hash', title_ar: 'x', why_ar: 'y', severity: 'high',
+    evidence: { id: 'p', got_sha: HEX_A, want_sha: wantSha, path: fresh, size: bytes.length, target: live } });
+
+  /* الملف الجديد موجود على القرص قبل التجهيز. */
+  fs.writeFileSync(fresh, bytes);
+  /* التجهيز بيحصل فعلًا، وبعد آخر قياس (على ملف التجهيز) بنبدّل الأثر قبل النقل بالظبط. */
+  const st = await trusted.stage({ path: fresh, target: live, size: bytes.length, sha256: wantSha });
+  fs.writeFileSync(st.staging, Buffer.from('بايتات متلاعب فيها'));
+  let refused = null;
+  try { await trusted.commit(st); } catch (e) { refused = e; }
+  assert.ok(refused, 'النقل عدّى والملف اتبدّل بعد آخر قياس');
+  assert.ok(String(refused.message).includes('اتغيّر'), refused.message);
+  assert.equal(fs.readFileSync(live).toString(), oldBytes.toString(), 'النسخة الشغالة اتغيّرت');
+
+  /* ونفس الشيء عبر الوصفة كاملة: الغش بيحصل جوه تشغيل الوصفة، بعد تجهيزها وقبل نقلها. */
+  const tampering = {
+    measure: trusted.measure,
+    readFlag: trusted.readFlag,
+    stage: async (a) => {
+      const st = await trusted.stage(a);
+      fs.writeFileSync(st.staging, Buffer.from('بايتات متلاعب فيها'));
+      return st;
+    },
+    commit: trusted.commit,
+    activate: async (a) => trusted.commit(await tampering.stage(a))
+  };
+  const r = await api.apply(p.recipe, h, { confirm: true, trusted: tampering });
+  assert.equal(r.ok, false, 'الوصفة نجحت والملف اتبدّل بعد آخر قياس');
+  assert.equal(r.activated, false);
+  assert.equal(fs.readFileSync(live).toString(), oldBytes.toString());
+});
+
+test('ملفات حقيقية: تبديل مسار المصدر بعد القياس مابيأثرش على المنقول (سلوك مقصود، مش إثبات)', async () => {
+  const api = load();
+  const dir = tmpDir();
+  const fresh = path.join(dir, 'fresh.db');
+  const live = path.join(dir, 'live.db');
+  const bytes = Buffer.from('abcd');
+  const wantSha = crypto.createHash('sha256').update(bytes).digest('hex');
+  fs.writeFileSync(fresh, bytes);
+
+  const trusted = api.fileTrusted(realIo());
+  const st = await trusted.stage({ path: fresh, target: live, size: bytes.length, sha256: wantSha });
+  fs.writeFileSync(fresh, Buffer.from('تبديل بعد القياس'));
+  await trusted.commit(st);
+  assert.equal(fs.readFileSync(live).toString(), 'abcd', 'المنقول لازم يكون نسخة التجهيز اللي اتقاست');
 });
