@@ -1,0 +1,70 @@
+/* الرد المحلي: السؤال العادي بيروح للموديل المحلي الأول، والبرومبت بيشيل آخر ٣ أدوار وأسماء
+ * الأدوات، ولو المحلي رجّع فاضي أو unknown السحابة بتكمّل.
+ * اللي بيتأكد منه: الشروط دي في الصفحة فعلًا، والدالة اللي بتبني البرومبت بتضم السياق والأدوات.
+ * اللي مش بيتأكد منه: جودة رد الموديل نفسه — ده بيتقاس على جهاز. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+function grab(marker) {
+  const i = PAGE.indexOf(marker);
+  assert.ok(i > 0, 'مش لاقي ' + marker);
+  const j = PAGE.indexOf('\n}\n', i);
+  assert.ok(j > i, 'الدالة مفتوحة من غير قفل: ' + marker);
+  return PAGE.slice(i, j + 3);
+}
+
+test('السؤال العادي بيوصل للمحلي: الشرط مبقاش محتاج كلمة كتب ولا تثبيت', () => {
+  const at = PAGE.indexOf("if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){");
+  assert.ok(at > 0, 'الشرط القديم (bookAsked||nvPinLocal) لسه بيمنع السؤال العادي من المحلي');
+  const seg = PAGE.slice(at, at + 1200);
+  assert.match(seg, /localAnswer\(lsys,text\)/, 'المحلي مش بيتنادى في المسار ده');
+});
+
+test('المحلي بيروح الأول، والسحابة بعديه', () => {
+  const local = PAGE.indexOf('_lr=await localAnswer(lsys,text);');
+  const cloud = PAGE.indexOf('nvAskProvider(', PAGE.indexOf('async function send(source){'));
+  assert.ok(local > 0 && cloud > 0);
+  assert.ok(local < cloud, 'السحابة بتتنادى قبل المحلي');
+});
+
+test('لو المحلي رجّع فاضي أو unknown، الرد بيفضل مفتوح للسحابة', () => {
+  const at = PAGE.indexOf("if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){");
+  assert.ok(at > 0);
+  const seg = PAGE.slice(at, at + 700);
+  assert.match(seg, /dbgBrain='local:/, 'مفيش تسجيل لسبب تخطّي المحلي');
+  assert.ok(!/return;/.test(seg.slice(0, 200)), 'المسار بيقف عند فشل المحلي بدل ما يكمّل');
+});
+
+test('البرومبت المحلي فيه آخر ٣ أدوار وأسماء الأدوات', () => {
+  const fn = grab('function nvLocalSys(');
+  assert.match(fn, /turns\.length<3/, 'مفيش حد ٣ أدوار');
+  assert.match(fn, /HIST\[i\]/, 'مفيش قراءة من سجل المحادثة');
+  assert.match(fn, /فتحي|نوفا/, 'الأدوار مش موسومة بمين قالها');
+  assert.match(fn, /function_declarations/, 'مفيش أسماء أدوات في البرومبت');
+  assert.match(fn, /tool/, 'مفيش تعليم للموديل إزاي يطلب أداة');
+});
+
+test('الدالة بتشتغل فعلًا وبتحط السياق والأدوات في نص واحد', () => {
+  const ctx = vm.createContext({
+    HIST: [
+      { role: 'user', text: 'سؤالي الأول' },
+      { role: 'model', text: 'ردي الأول' },
+      { role: 'user', text: 'سؤالي التاني' },
+      { role: 'model', text: 'ردي التاني' },
+    ],
+    TOOLS: [{ function_declarations: [{ name: 'now' }, { name: 'calc' }, { name: 'search_web' }] }],
+  });
+  ctx.window = ctx;
+  vm.runInContext(grab('function nvLocalSys('), ctx);
+  const out = ctx.nvLocalSys('أنت نوفا.');
+  assert.match(out, /^أنت نوفا\./);
+  assert.match(out, /فتحي: سؤالي التاني/);
+  assert.match(out, /نوفا: ردي التاني/);
+  assert.ok(!/سؤالي الأول/.test(out), 'أكتر من ٣ أدوار: ' + out);
+  assert.match(out, /now/);
+  assert.match(out, /search_web/);
+});

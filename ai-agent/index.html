@@ -2314,6 +2314,27 @@ function booksAsked(t){
   for(i=0;i<toks.length;i++){if(toks[i]&&BOOKS_WORD.test(toks[i])){return true;}}
   return false;
 }
+/* البرومبت اللي بيروح للموديل المحلي: شخصية + آخر ٣ أدوار + أسماء الأدوات المتاحة.
+   الموديل المحلي ضعيف في العربي، فالأدوات والسياق هما اللي بيشيلوا الشغل بدله: من غيرهم كل سؤال
+   بيتبعت عريان ومحصلته صفر. */
+function nvLocalSys(base){
+  var out=String(base||'');
+  try{
+    var turns=[];
+    for(var i=HIST.length-1;i>=0&&turns.length<3;i--){
+      var m=HIST[i];if(!m||!m.text){continue;}
+      turns.unshift((m.role==='user'?'فتحي':'نوفا')+': '+String(m.text).replace(/\s+/g,' ').slice(0,220));
+    }
+    if(turns.length){out+='\n\nآخر الكلام بينّا:\n'+turns.join('\n');}
+  }catch(e){}
+  try{
+    var names=[];
+    var t=(window.TOOLS&&window.TOOLS[0]&&window.TOOLS[0].function_declarations)||[];
+    for(var j=0;j<t.length&&names.length<24;j++){if(t[j]&&t[j].name){names.push(String(t[j].name));}}
+    if(names.length){out+='\n\nأدوات على الموبايل تقدر تطلبها باسمها في سطر JSON واحد فيه tool وargs: '+names.join('، ');}
+  }catch(e){}
+  return out;
+}
 async function localAnswer(lsys,text){
   /* The job route, not the blocking one. NovaBrain.ask waits inside the bridge for its whole deadline
      (GEN_DEADLINE_MS, 75 s in NovaBrain.kt), and while it waits the page cannot repaint, poll or give up,
@@ -9562,7 +9583,7 @@ function nvTurnPrompt(p){
         reply='الوضع بدون نت شغال، ومفيش حاجة على الموبايل تجاوب السؤال ده.';
         srcTag='بدون نت';
       }else{
-      var _lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')
+      var _lsys=nvLocalSys((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'))
         +(bookNote?'\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.':'');
       /* الحالة بتتقرا مرة واحدة قبل الانتظار: الحكم على الحجم بيتقال دلوقتي، والسطر اللي تحت
          «بيفكر» بيستخدم نفس الأرقام بعد كده. */
@@ -9604,12 +9625,15 @@ function nvTurnPrompt(p){
        page and it can run a tool the model asked for. Live and online keep it exactly as shipped,
        which is why it still needs a books walk to have run and not refused: a message that never
        asked for the books takes the shipped route to the provider, not a slow local pre-answer. */
-    if(!att&&!bookRefused&&(bookAsked||nvPinLocal)&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
+    /* المحلي الأول لكل سؤال، مش للكتب بس: كان الشرط (bookAsked||nvPinLocal)، فسؤال عادي كان
+       بيتخطّى الموديل المحلي خالص ويروح للسحابة. المحلي بيشتغل بمسار الـjob اللي مابيقفلش الصفحة،
+       ولو رجّع فاضي أو unknown السحابة بتكمّل زي الأول. */
+    if(!att&&!bookRefused&&window.NovaBrain&&NovaBrain.ready&&!offlineTextTurn()){
       try{
         var _lr=null;
         if(NovaBrain.ready()){
           var _nvLr=nvToolRoute(text,window.__nvPrevTools||[]);
-          var lsys=(identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.')+((selfKernel())?'\n\n'+selfKernel():'')+((selfPreRoute(text))?('\n\nجواب جاهز من خريطتك (استخدمه زي ما هو بالعامية، ومتخترعش حاجة تانية):\n'+selfPreRoute(text)):'')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"'+_nvLr.names[0]+'","args":{...}} من غير أي كلام تاني. الأدوات اللي عندك في الطلب ده: '+_nvLr.names.join(', ')+'. ولو الطلب محتاج أداة مش في القايمة دي متقولش إنها مش موجودة، قول لفتحي يطلبها في الشات. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
+          var lsys=nvLocalSys((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'))+((selfKernel())?'\n\n'+selfKernel():'')+((selfPreRoute(text))?('\n\nجواب جاهز من خريطتك (استخدمه زي ما هو بالعامية، ومتخترعش حاجة تانية):\n'+selfPreRoute(text)):'')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"'+_nvLr.names[0]+'","args":{...}} من غير أي كلام تاني. الأدوات اللي عندك في الطلب ده: '+_nvLr.names.join(', ')+'. ولو الطلب محتاج أداة مش في القايمة دي متقولش إنها مش موجودة، قول لفتحي يطلبها في الشات. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
           _lr=await localAnswer(lsys,text);
         }
         if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';srcModel=_lr.tier||'';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}

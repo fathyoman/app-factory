@@ -194,7 +194,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 13597,
+      "line": 13621,
       "buttons": [
         "شاشة المطورين",
         "إلغاء الربط"
@@ -210,7 +210,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 13637,
+      "line": 13661,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -233,7 +233,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-",
-      "line": 13834,
+      "line": 13858,
       "buttons": [
         "كمّل القراءة"
       ],
@@ -248,7 +248,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 14024,
+      "line": 14048,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -306,9 +306,9 @@
       "kind": "screen",
       "id": "drawer",
       "label": "القائمة الجانبية",
-      "where": "ai-agent/index.html:2467",
+      "where": "ai-agent/index.html:2488",
       "opensWith": "openDrawer",
-      "line": 2467,
+      "line": 2488,
       "buttons": [
         "إغلاق",
         "+ محادثة جديدة",
@@ -328,9 +328,9 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:8437",
+      "where": "ai-agent/index.html:8458",
       "opensWith": "openCamera",
-      "line": 8437,
+      "line": 8458,
       "buttons": [
         "صوّر",
         "dockMute",
@@ -353,9 +353,9 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:9858",
+      "where": "ai-agent/index.html:9882",
       "opensWith": "openLive",
-      "line": 9858,
+      "line": 9882,
       "buttons": [
         "جرّب تاني",
         "ألغي",
@@ -1796,7 +1796,7 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 5177,
+      "line": 5198,
       "keys": [
         "زرار",
         "زر"
@@ -1808,7 +1808,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 8343,
+      "line": 8364,
       "keys": [
         "زرار",
         "زر"
@@ -1820,7 +1820,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 13597,
+      "line": 13621,
       "keys": [
         "زرار",
         "زر"
@@ -1832,7 +1832,7 @@
       "label": "إقران",
       "handler": "brPairOneTap()",
       "where": "إقران",
-      "line": 13632,
+      "line": 13656,
       "keys": [
         "زرار",
         "زر"
@@ -1844,7 +1844,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 13632,
+      "line": 13656,
       "keys": [
         "زرار",
         "زر"
@@ -1856,7 +1856,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 13632,
+      "line": 13656,
       "keys": [
         "زرار",
         "زر"
@@ -1868,7 +1868,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 13632,
+      "line": 13656,
       "keys": [
         "زرار",
         "زر"
@@ -1880,7 +1880,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 13632,
+      "line": 13656,
       "keys": [
         "زرار",
         "زر"
@@ -1892,7 +1892,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 13640,
+      "line": 13664,
       "keys": [
         "زرار",
         "زر"
@@ -1904,7 +1904,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 13644,
+      "line": 13668,
       "keys": [
         "زرار",
         "زر"
@@ -1916,7 +1916,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 13648,
+      "line": 13672,
       "keys": [
         "زرار",
         "زر"
@@ -1928,7 +1928,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 13648,
+      "line": 13672,
       "keys": [
         "زرار",
         "زر"
@@ -1940,7 +1940,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 13716,
+      "line": 13740,
       "keys": [
         "زرار",
         "زر"
@@ -1952,7 +1952,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 13718,
+      "line": 13742,
       "keys": [
         "زرار",
         "زر"
@@ -1964,7 +1964,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 13721,
+      "line": 13745,
       "keys": [
         "زرار",
         "زر"
@@ -1976,7 +1976,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 13756,
+      "line": 13780,
       "keys": [
         "زرار",
         "زر"
@@ -1988,7 +1988,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 13763,
+      "line": 13787,
       "keys": [
         "زرار",
         "زر"
@@ -2000,7 +2000,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 13765,
+      "line": 13789,
       "keys": [
         "زرار",
         "زر"
@@ -2012,7 +2012,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 13773,
+      "line": 13797,
       "keys": [
         "زرار",
         "زر"
@@ -2024,7 +2024,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 13776,
+      "line": 13800,
       "keys": [
         "زرار",
         "زر"
@@ -2036,7 +2036,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 13776,
+      "line": 13800,
       "keys": [
         "زرار",
         "زر"
@@ -2048,7 +2048,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 13785,
+      "line": 13809,
       "keys": [
         "زرار",
         "زر"
@@ -2060,7 +2060,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 13789,
+      "line": 13813,
       "keys": [
         "زرار",
         "زر"
@@ -2072,7 +2072,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 13834,
+      "line": 13858,
       "keys": [
         "زرار",
         "زر"
@@ -2084,7 +2084,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 13963,
+      "line": 13987,
       "keys": [
         "زرار",
         "زر"
@@ -2096,7 +2096,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 14027,
+      "line": 14051,
       "keys": [
         "زرار",
         "زر"
@@ -2108,7 +2108,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 14027,
+      "line": 14051,
       "keys": [
         "زرار",
         "زر"
@@ -2120,7 +2120,7 @@
       "label": "افحص الصوت",
       "handler": "audioProbeRun()",
       "where": "افحص الصوت",
-      "line": 14028,
+      "line": 14052,
       "keys": [
         "زرار",
         "زر",
@@ -2135,7 +2135,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 14028,
+      "line": 14052,
       "keys": [
         "زرار",
         "زر"
@@ -2147,7 +2147,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 14029,
+      "line": 14053,
       "keys": [
         "زرار",
         "زر"
@@ -2159,7 +2159,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 14808,
+      "line": 14832,
       "keys": [
         "زرار",
         "زر",
@@ -2176,7 +2176,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 14846,
+      "line": 14870,
       "keys": [
         "زرار",
         "زر"
@@ -2188,7 +2188,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 15467,
+      "line": 15491,
       "keys": [
         "زرار",
         "زر"
@@ -4330,312 +4330,312 @@
       "kind": "tool",
       "id": "day_digest",
       "label": "What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to",
-      "line": 3674,
-      "where": "ai-agent/index.html:3674",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "capabilities",
-      "label": "List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked ",
-      "line": 3675,
-      "where": "ai-agent/index.html:3675",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "self_check",
-      "label": "Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص ",
-      "line": 3676,
-      "where": "ai-agent/index.html:3676",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "save_skill",
-      "label": "Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a sk",
-      "line": 3677,
-      "where": "ai-agent/index.html:3677",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "notify",
-      "label": "Show an Android notification to the user right now",
-      "line": 3678,
-      "where": "ai-agent/index.html:3678",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "speak",
-      "label": "Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba",
-      "line": 3679,
-      "where": "ai-agent/index.html:3679",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "toast",
-      "label": "Show a short on-screen toast message",
-      "line": 3680,
-      "where": "ai-agent/index.html:3680",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "schedule_reminder",
-      "label": "Schedule an Android notification after a number of seconds from now",
-      "line": 3681,
-      "where": "ai-agent/index.html:3681",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "open_link",
-      "label": "Open a web link in the device browser",
-      "line": 3682,
-      "where": "ai-agent/index.html:3682",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "share_text",
-      "label": "Open the share sheet to share text with other apps",
-      "line": 3683,
-      "where": "ai-agent/index.html:3683",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "copy_text",
-      "label": "Copy text to the clipboard",
-      "line": 3684,
-      "where": "ai-agent/index.html:3684",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "calc",
-      "label": "Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men",
-      "line": 3685,
-      "where": "ai-agent/index.html:3685",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "now",
-      "label": "Get the current date, weekday and time in Cairo",
-      "line": 3686,
-      "where": "ai-agent/index.html:3686",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "device_info",
-      "label": "Get phone model and Android version",
-      "line": 3687,
-      "where": "ai-agent/index.html:3687",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "search_web",
-      "label": "Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, r",
-      "line": 3688,
-      "where": "ai-agent/index.html:3688",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "backup_data",
-      "label": "Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (pro",
-      "line": 3689,
-      "where": "ai-agent/index.html:3689",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "restore_data",
-      "label": "Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then repl",
-      "line": 3690,
-      "where": "ai-agent/index.html:3690",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "adhan",
-      "label": "Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in th",
-      "line": 3691,
-      "where": "ai-agent/index.html:3691",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "read_file",
-      "label": "Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path i",
-      "line": 3692,
-      "where": "ai-agent/index.html:3692",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "voice_note",
-      "label": "Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes",
-      "line": 3693,
-      "where": "ai-agent/index.html:3693",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "research",
-      "label": "Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page",
-      "line": 3694,
-      "where": "ai-agent/index.html:3694",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "open_url",
-      "label": "Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when",
       "line": 3695,
       "where": "ai-agent/index.html:3695",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "create_file",
-      "label": "Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use ",
+      "id": "capabilities",
+      "label": "List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked ",
       "line": 3696,
       "where": "ai-agent/index.html:3696",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "send_whatsapp",
-      "label": "Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t",
+      "id": "self_check",
+      "label": "Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص ",
       "line": 3697,
       "where": "ai-agent/index.html:3697",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "send_sms",
-      "label": "Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself.",
+      "id": "save_skill",
+      "label": "Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a sk",
       "line": 3698,
       "where": "ai-agent/index.html:3698",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "send_email",
-      "label": "Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself.",
+      "id": "notify",
+      "label": "Show an Android notification to the user right now",
       "line": 3699,
       "where": "ai-agent/index.html:3699",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "open_app",
-      "label": "Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it",
+      "id": "speak",
+      "label": "Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba",
       "line": 3700,
       "where": "ai-agent/index.html:3700",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "save_note",
-      "label": "Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.",
+      "id": "toast",
+      "label": "Show a short on-screen toast message",
       "line": 3701,
       "where": "ai-agent/index.html:3701",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "fact_add",
-      "label": "Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never f",
+      "id": "schedule_reminder",
+      "label": "Schedule an Android notification after a number of seconds from now",
       "line": 3702,
       "where": "ai-agent/index.html:3702",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "recall",
-      "label": "Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something sai",
+      "id": "open_link",
+      "label": "Open a web link in the device browser",
       "line": 3703,
       "where": "ai-agent/index.html:3703",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "inspect_screen",
-      "label": "Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagn",
+      "id": "share_text",
+      "label": "Open the share sheet to share text with other apps",
       "line": 3704,
       "where": "ai-agent/index.html:3704",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "fill_form",
-      "label": "Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is \"user\" (he said it i",
+      "id": "copy_text",
+      "label": "Copy text to the clipboard",
       "line": 3705,
       "where": "ai-agent/index.html:3705",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "list_notes",
-      "label": "List the saved quick notes",
+      "id": "calc",
+      "label": "Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men",
       "line": 3706,
       "where": "ai-agent/index.html:3706",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "selfmap",
-      "label": "Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have",
+      "id": "now",
+      "label": "Get the current date, weekday and time in Cairo",
       "line": 3707,
       "where": "ai-agent/index.html:3707",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "play_music",
-      "label": "Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th",
+      "id": "device_info",
+      "label": "Get phone model and Android version",
       "line": 3708,
       "where": "ai-agent/index.html:3708",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "stop_music",
-      "label": "Stop the currently playing music",
+      "id": "search_web",
+      "label": "Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, r",
       "line": 3709,
       "where": "ai-agent/index.html:3709",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "morning_summary",
-      "label": "Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short",
+      "id": "backup_data",
+      "label": "Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (pro",
       "line": 3710,
       "where": "ai-agent/index.html:3710",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "phone_task",
-      "label": "Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do",
+      "id": "restore_data",
+      "label": "Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then repl",
       "line": 3711,
       "where": "ai-agent/index.html:3711",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "call_contact",
-      "label": "اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ",
+      "id": "adhan",
+      "label": "Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in th",
       "line": 3712,
       "where": "ai-agent/index.html:3712",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "read_file",
+      "label": "Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path i",
+      "line": 3713,
+      "where": "ai-agent/index.html:3713",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "voice_note",
+      "label": "Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes",
+      "line": 3714,
+      "where": "ai-agent/index.html:3714",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "research",
+      "label": "Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page",
+      "line": 3715,
+      "where": "ai-agent/index.html:3715",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "open_url",
+      "label": "Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when",
+      "line": 3716,
+      "where": "ai-agent/index.html:3716",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "create_file",
+      "label": "Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use ",
+      "line": 3717,
+      "where": "ai-agent/index.html:3717",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "send_whatsapp",
+      "label": "Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t",
+      "line": 3718,
+      "where": "ai-agent/index.html:3718",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "send_sms",
+      "label": "Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself.",
+      "line": 3719,
+      "where": "ai-agent/index.html:3719",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "send_email",
+      "label": "Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself.",
+      "line": 3720,
+      "where": "ai-agent/index.html:3720",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "open_app",
+      "label": "Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it",
+      "line": 3721,
+      "where": "ai-agent/index.html:3721",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "save_note",
+      "label": "Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone.",
+      "line": 3722,
+      "where": "ai-agent/index.html:3722",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "fact_add",
+      "label": "Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never f",
+      "line": 3723,
+      "where": "ai-agent/index.html:3723",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "recall",
+      "label": "Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something sai",
+      "line": 3724,
+      "where": "ai-agent/index.html:3724",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "inspect_screen",
+      "label": "Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagn",
+      "line": 3725,
+      "where": "ai-agent/index.html:3725",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "fill_form",
+      "label": "Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is \"user\" (he said it i",
+      "line": 3726,
+      "where": "ai-agent/index.html:3726",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "list_notes",
+      "label": "List the saved quick notes",
+      "line": 3727,
+      "where": "ai-agent/index.html:3727",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "selfmap",
+      "label": "Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have",
+      "line": 3728,
+      "where": "ai-agent/index.html:3728",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "play_music",
+      "label": "Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th",
+      "line": 3729,
+      "where": "ai-agent/index.html:3729",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "stop_music",
+      "label": "Stop the currently playing music",
+      "line": 3730,
+      "where": "ai-agent/index.html:3730",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "morning_summary",
+      "label": "Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short",
+      "line": 3731,
+      "where": "ai-agent/index.html:3731",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "phone_task",
+      "label": "Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do",
+      "line": 3732,
+      "where": "ai-agent/index.html:3732",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "call_contact",
+      "label": "اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ",
+      "line": 3733,
+      "where": "ai-agent/index.html:3733",
       "keys": [
         "اتصال",
         "اتصل",
@@ -4651,8 +4651,8 @@
       "kind": "tool",
       "id": "take_photo",
       "label": "صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش ت",
-      "line": 3713,
-      "where": "ai-agent/index.html:3713",
+      "line": 3734,
+      "where": "ai-agent/index.html:3734",
       "keys": [
         "كاميرا",
         "كاميره",
@@ -4667,368 +4667,368 @@
       "kind": "tool",
       "id": "whatsapp_summary",
       "label": "Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can su",
-      "line": 3714,
-      "where": "ai-agent/index.html:3714",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "flashlight",
-      "label": "Turn the phone flashlight on or off",
-      "line": 3715,
-      "where": "ai-agent/index.html:3715",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "set_volume",
-      "label": "Set the phone media volume to a percent 0-100",
-      "line": 3716,
-      "where": "ai-agent/index.html:3716",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "add_task",
-      "label": "Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text",
-      "line": 3717,
-      "where": "ai-agent/index.html:3717",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "list_tasks",
-      "label": "List open tasks ordered by priority",
-      "line": 3718,
-      "where": "ai-agent/index.html:3718",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "complete_task",
-      "label": "Mark a task done by its number in list_tasks",
-      "line": 3719,
-      "where": "ai-agent/index.html:3719",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "list_reminders",
-      "label": "List upcoming reminders the user scheduled",
-      "line": 3720,
-      "where": "ai-agent/index.html:3720",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "cancel_reminder",
-      "label": "Cancel an upcoming reminder by its number from list_reminders (id)",
-      "line": 3721,
-      "where": "ai-agent/index.html:3721",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "add_routine",
-      "label": "Create a daily routine: every day at HH:MM (24h) Nova runs the given instruction (e.g. morning summary then read tasks).",
-      "line": 3722,
-      "where": "ai-agent/index.html:3722",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "list_routines",
-      "label": "List the daily routines",
-      "line": 3723,
-      "where": "ai-agent/index.html:3723",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "remove_routine",
-      "label": "Remove a daily routine by its number in list_routines",
-      "line": 3724,
-      "where": "ai-agent/index.html:3724",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "add_place_alert",
-      "label": "Alert the user by voice when he arrives near a named place (works only while Nova is open on screen). Provide the place ",
-      "line": 3725,
-      "where": "ai-agent/index.html:3725",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "study_doc",
-      "label": "Read a study document he saved inside the app, by name; with no name, list the saved documents. Only the documents saved",
-      "line": 3726,
-      "where": "ai-agent/index.html:3726",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "build_app",
-      "label": "Build a brand-new Android app from a complete single-file HTML page and package it as an APK via the app factory (takes ",
-      "line": 3727,
-      "where": "ai-agent/index.html:3727",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "card_add",
-      "label": "Add a review flashcard (front question, back answer) to a deck.",
-      "line": 3728,
-      "where": "ai-agent/index.html:3728",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "card_next",
-      "label": "Get the next flashcard that is due for review. Pass the grade (0 forgot, 1 hard, 2 good, 3 easy) for the previous card i",
-      "line": 3729,
-      "where": "ai-agent/index.html:3729",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "tasbeeh",
-      "label": "Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase.",
-      "line": 3730,
-      "where": "ai-agent/index.html:3730",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "wird_log",
-      "label": "Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status",
-      "line": 3731,
-      "where": "ai-agent/index.html:3731",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "hifz_log",
-      "label": "Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show ",
-      "line": 3732,
-      "where": "ai-agent/index.html:3732",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "muhasaba",
-      "label": "Daily self-accounting log: score 1-10, what went well, what to improve. With no score, show the last 7 days summary.",
-      "line": 3733,
-      "where": "ai-agent/index.html:3733",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "project_new",
-      "label": "Create a project with a name and optional goal.",
-      "line": 3734,
-      "where": "ai-agent/index.html:3734",
-      "keys": []
-    },
-    {
-      "kind": "tool",
-      "id": "project_task",
-      "label": "Add a task to a project (name, task), or mark one done (done_index = task number from project_status).",
       "line": 3735,
       "where": "ai-agent/index.html:3735",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "project_status",
-      "label": "Show a project progress percent, open tasks and recent log. With no name list all projects.",
+      "id": "flashlight",
+      "label": "Turn the phone flashlight on or off",
       "line": 3736,
       "where": "ai-agent/index.html:3736",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "project_log",
-      "label": "Add a changelog entry to a project, or with final=true produce its final report text.",
+      "id": "set_volume",
+      "label": "Set the phone media volume to a percent 0-100",
       "line": 3737,
       "where": "ai-agent/index.html:3737",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "time_log",
-      "label": "Log minutes spent on an activity today.",
+      "id": "add_task",
+      "label": "Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text",
       "line": 3738,
       "where": "ai-agent/index.html:3738",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "time_report",
-      "label": "Report time spent per activity over the last N days (default 7).",
+      "id": "list_tasks",
+      "label": "List open tasks ordered by priority",
       "line": 3739,
       "where": "ai-agent/index.html:3739",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "compare_text",
-      "label": "Compare two texts or file versions line by line and list what was added, removed.",
+      "id": "complete_task",
+      "label": "Mark a task done by its number in list_tasks",
       "line": 3740,
       "where": "ai-agent/index.html:3740",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "kb_add",
-      "label": "Save a fact or snippet in the personal knowledge base with a title and tags.",
+      "id": "list_reminders",
+      "label": "List upcoming reminders the user scheduled",
       "line": 3741,
       "where": "ai-agent/index.html:3741",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "kb_search",
-      "label": "Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo",
+      "id": "cancel_reminder",
+      "label": "Cancel an upcoming reminder by its number from list_reminders (id)",
       "line": 3742,
       "where": "ai-agent/index.html:3742",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "salma_search",
-      "label": "Search the books library (the Salama knowledge base: sufism, spiritual sciences, dream interpretation, yoga, medicine, a",
+      "id": "add_routine",
+      "label": "Create a daily routine: every day at HH:MM (24h) Nova runs the given instruction (e.g. morning summary then read tasks).",
       "line": 3743,
       "where": "ai-agent/index.html:3743",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "decision_add",
-      "label": "Record a decision with its reason, so it can be recalled later.",
+      "id": "list_routines",
+      "label": "List the daily routines",
       "line": 3744,
       "where": "ai-agent/index.html:3744",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "decision_search",
-      "label": "Search past recorded decisions (empty query lists the latest).",
+      "id": "remove_routine",
+      "label": "Remove a daily routine by its number in list_routines",
       "line": 3745,
       "where": "ai-agent/index.html:3745",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "weekly_report",
-      "label": "Build a weekly report: tasks done and open, time spent, wird streak.",
+      "id": "add_place_alert",
+      "label": "Alert the user by voice when he arrives near a named place (works only while Nova is open on screen). Provide the place ",
       "line": 3746,
       "where": "ai-agent/index.html:3746",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "decision_matrix",
-      "label": "Weighted decision matrix. options: comma separated names. criteria: \"name:weight\" pairs comma separated. scores: JSON ob",
+      "id": "study_doc",
+      "label": "Read a study document he saved inside the app, by name; with no name, list the saved documents. Only the documents saved",
       "line": 3747,
       "where": "ai-agent/index.html:3747",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "stats_summary",
-      "label": "Statistics for a list of numbers (comma or space separated): mean, median, std dev, min, max, outliers, and linear trend",
+      "id": "build_app",
+      "label": "Build a brand-new Android app from a complete single-file HTML page and package it as an APK via the app factory (takes ",
       "line": 3748,
       "where": "ai-agent/index.html:3748",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "monte_carlo",
-      "label": "Monte Carlo estimate from a three-point estimate (min, likely, max). Returns p10, p50, p90 and mean after many runs.",
+      "id": "card_add",
+      "label": "Add a review flashcard (front question, back answer) to a deck.",
       "line": 3749,
       "where": "ai-agent/index.html:3749",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "redact_text",
-      "label": "Mask emails, phone numbers, card numbers, ID numbers, IBANs and key-like secrets in a text before sharing it.",
+      "id": "card_next",
+      "label": "Get the next flashcard that is due for review. Pass the grade (0 forgot, 1 hard, 2 good, 3 easy) for the previous card i",
       "line": 3750,
       "where": "ai-agent/index.html:3750",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "secret_scan",
-      "label": "Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with mas",
+      "id": "tasbeeh",
+      "label": "Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase.",
       "line": 3751,
       "where": "ai-agent/index.html:3751",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "link_check",
-      "label": "Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters.",
+      "id": "wird_log",
+      "label": "Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status",
       "line": 3752,
       "where": "ai-agent/index.html:3752",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "health_log",
-      "label": "Log a personal health entry: kind is habit, symptom, medicine or visit. Never diagnose. With no entry, show the last ent",
+      "id": "hifz_log",
+      "label": "Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show ",
       "line": 3753,
       "where": "ai-agent/index.html:3753",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "asset_add",
-      "label": "Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes.",
+      "id": "muhasaba",
+      "label": "Daily self-accounting log: score 1-10, what went well, what to improve. With no score, show the last 7 days summary.",
       "line": 3754,
       "where": "ai-agent/index.html:3754",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "asset_list",
-      "label": "List assets and flag expired or soon-expiring warranties and due maintenance.",
+      "id": "project_new",
+      "label": "Create a project with a name and optional goal.",
       "line": 3755,
       "where": "ai-agent/index.html:3755",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "lab_log",
-      "label": "Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries",
+      "id": "project_task",
+      "label": "Add a task to a project (name, task), or mark one done (done_index = task number from project_status).",
       "line": 3756,
       "where": "ai-agent/index.html:3756",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "net_check",
-      "label": "Check the current network quality: connection type, estimated speed, and measured latency.",
+      "id": "project_status",
+      "label": "Show a project progress percent, open tasks and recent log. With no name list all projects.",
       "line": 3757,
       "where": "ai-agent/index.html:3757",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "make_tool",
-      "label": "Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr",
+      "id": "project_log",
+      "label": "Add a changelog entry to a project, or with final=true produce its final report text.",
       "line": 3758,
       "where": "ai-agent/index.html:3758",
       "keys": []
     },
     {
       "kind": "tool",
-      "id": "my_tools",
-      "label": "List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem",
+      "id": "time_log",
+      "label": "Log minutes spent on an activity today.",
       "line": 3759,
       "where": "ai-agent/index.html:3759",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "time_report",
+      "label": "Report time spent per activity over the last N days (default 7).",
+      "line": 3760,
+      "where": "ai-agent/index.html:3760",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "compare_text",
+      "label": "Compare two texts or file versions line by line and list what was added, removed.",
+      "line": 3761,
+      "where": "ai-agent/index.html:3761",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "kb_add",
+      "label": "Save a fact or snippet in the personal knowledge base with a title and tags.",
+      "line": 3762,
+      "where": "ai-agent/index.html:3762",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "kb_search",
+      "label": "Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo",
+      "line": 3763,
+      "where": "ai-agent/index.html:3763",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "salma_search",
+      "label": "Search the books library (the Salama knowledge base: sufism, spiritual sciences, dream interpretation, yoga, medicine, a",
+      "line": 3764,
+      "where": "ai-agent/index.html:3764",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "decision_add",
+      "label": "Record a decision with its reason, so it can be recalled later.",
+      "line": 3765,
+      "where": "ai-agent/index.html:3765",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "decision_search",
+      "label": "Search past recorded decisions (empty query lists the latest).",
+      "line": 3766,
+      "where": "ai-agent/index.html:3766",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "weekly_report",
+      "label": "Build a weekly report: tasks done and open, time spent, wird streak.",
+      "line": 3767,
+      "where": "ai-agent/index.html:3767",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "decision_matrix",
+      "label": "Weighted decision matrix. options: comma separated names. criteria: \"name:weight\" pairs comma separated. scores: JSON ob",
+      "line": 3768,
+      "where": "ai-agent/index.html:3768",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "stats_summary",
+      "label": "Statistics for a list of numbers (comma or space separated): mean, median, std dev, min, max, outliers, and linear trend",
+      "line": 3769,
+      "where": "ai-agent/index.html:3769",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "monte_carlo",
+      "label": "Monte Carlo estimate from a three-point estimate (min, likely, max). Returns p10, p50, p90 and mean after many runs.",
+      "line": 3770,
+      "where": "ai-agent/index.html:3770",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "redact_text",
+      "label": "Mask emails, phone numbers, card numbers, ID numbers, IBANs and key-like secrets in a text before sharing it.",
+      "line": 3771,
+      "where": "ai-agent/index.html:3771",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "secret_scan",
+      "label": "Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with mas",
+      "line": 3772,
+      "where": "ai-agent/index.html:3772",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "link_check",
+      "label": "Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters.",
+      "line": 3773,
+      "where": "ai-agent/index.html:3773",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "health_log",
+      "label": "Log a personal health entry: kind is habit, symptom, medicine or visit. Never diagnose. With no entry, show the last ent",
+      "line": 3774,
+      "where": "ai-agent/index.html:3774",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "asset_add",
+      "label": "Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes.",
+      "line": 3775,
+      "where": "ai-agent/index.html:3775",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "asset_list",
+      "label": "List assets and flag expired or soon-expiring warranties and due maintenance.",
+      "line": 3776,
+      "where": "ai-agent/index.html:3776",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "lab_log",
+      "label": "Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries",
+      "line": 3777,
+      "where": "ai-agent/index.html:3777",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "net_check",
+      "label": "Check the current network quality: connection type, estimated speed, and measured latency.",
+      "line": 3778,
+      "where": "ai-agent/index.html:3778",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "make_tool",
+      "label": "Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr",
+      "line": 3779,
+      "where": "ai-agent/index.html:3779",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "my_tools",
+      "label": "List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem",
+      "line": 3780,
+      "where": "ai-agent/index.html:3780",
       "keys": []
     }
   ]
