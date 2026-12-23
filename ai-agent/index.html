@@ -9139,7 +9139,7 @@ async function send(source){
     }
     if(_t&&!pendingAttach&&window.NovaTasks&&NovaTasks.turn){
       var _tk=null;
-      try{_tk=NovaTasks.turn(_t,Date.now());}catch(e){_tk=null;}
+      try{_tk=await NovaTasks.turn(_t,Date.now());}catch(e){_tk=null;}
       if(_tk&&_tk.handled&&_tk.task){
         _i.value='';
         addMsg('me',_t);
@@ -15647,10 +15647,10 @@ window.nvShare=function(text,btn){
 </script>
 
 <script>
-setTimeout(function(){
+setTimeout(async function(){
   try{
     if(!window.NovaTasks||!NovaTasks.resume){return;}
-    var r=NovaTasks.resume();
+    var r=await NovaTasks.resume();
     if(!r||!r.done||!r.task){return;}
     var b=addMsg('bot',r.reply||'كمّلت المهمة اللي كانت واقفة.');
     try{if(b&&NovaTasks.paint){NovaTasks.paint(b,r.task);}}catch(e){}

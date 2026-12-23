@@ -118,6 +118,44 @@
       },
       undo: function () { return { ok: true, why: 'البحث مش بيغيّر حاجة على الجهاز' }; }
     },
+    /* خطوة بتستخدم سجل الأدوات اللي التطبيق عنده فعلًا (`runTool`). القدرة بتزيد بأداة جديدة،
+       مش بإعادة كتابة المخطط. الأداة اللي أثرها برّه الجهاز بتحتاج موافقة قبل ما تشتغل. */
+    tool: {
+      label: 'أداة',
+      effect: 'none',
+      verify: function (input, ctx, step) {
+        var name = String((input && input.name) || '');
+        if (!name) { return { ok: false, why: 'مفيش اسم أداة' }; }
+        if (typeof root.runTool !== 'function') { return { ok: false, why: 'سجل الأدوات مش محمّل في الصفحة' }; }
+        var known = toolNames();
+        if (known.length && known.indexOf(name) < 0) { return { ok: false, why: 'الأداة مش موجودة في السجل: ' + name }; }
+        if (EXTERNAL_TOOLS.indexOf(name) >= 0 && step && step.approved !== true) {
+          return { ok: false, why: 'الأداة ' + name + ' أثرها برّه الجهاز ومحتاجة موافقة' };
+        }
+        return { ok: true, preview: 'هستعمل الأداة ' + name };
+      },
+      run: function (input) {
+        var name = String((input && input.name) || '');
+        return Promise.resolve(root.runTool(name, (input && input.args) || {})).then(function (r) {
+          if (r && r.error) { return { ok: false, why: String(r.error) }; }
+          var txt = '';
+          if (typeof r === 'string') { txt = r; }
+          else if (r && typeof r === 'object') { txt = String(r.text || r.result || r.answer || ''); }
+          if (!txt) { txt = String(r == null ? '' : r); }
+          /* الأداة بترجّع جملة صادقة بدل ما ترمي لما حاجة ناقصة (جسر، صلاحية، نت). الجملة دي
+             فشل خطوة مش نتيجة: الطبقة بتوقف وتقول السبب بدل ما تجمّع رد على «مش متاح». */
+          if (/مش متاح|غير متاح|مش موجود في النسخة|محتاج تحديث التطبيق|محتاج إذن|مش مسموح/.test(txt)) {
+            return { ok: false, why: txt };
+          }
+          return { ok: true, value: { name: name, text: txt } };
+        }).catch(function (e) { return { ok: false, why: (e && e.message) || 'الأداة رميت' }; });
+      },
+      undo: function (input) {
+        var name = String((input && input.name) || '');
+        if (EXTERNAL_TOOLS.indexOf(name) >= 0) { return { ok: false, why: 'الأداة دي أثرها برّه ومش بترجع لوحدها' }; }
+        return { ok: true, why: 'الأداة دي قراءة بس' };
+      }
+    },
     compare: {
       label: 'مقارنة محلية',
       effect: 'none',
@@ -153,6 +191,7 @@
           if (!v) { continue; }
           if (v.kind === 'calc') { lines.push('خطوة ' + (i + 1) + ' (حساب): ' + fmt(v.value)); }
           else if (v.kind === 'lookup') { lines.push('خطوة ' + (i + 1) + ' (بحث): ' + String(v.value.source || 'مصدر محلي') + ' — ' + String(v.value.text || '').slice(0, 200)); }
+          else if (v.kind === 'tool') { lines.push('خطوة ' + (i + 1) + ' (أداة ' + String((v.value && v.value.name) || '') + '): ' + String((v.value && v.value.text) || '').slice(0, 200)); }
           else if (v.kind === 'compare' && v.value && v.value.pairs) {
             v.value.pairs.forEach(function (pp) { lines.push('(' + pp.n + ') ' + pp.source + ': ' + String(pp.text || '').slice(0, 200)); });
           }
@@ -161,7 +200,8 @@
         if (lastV) {
           lines.push('النتيجة: ' + (lastV.kind === 'calc' ? fmt(lastV.value)
             : (lastV.kind === 'compare' ? String(((lastV.value && lastV.value.pairs) || []).length) + ' نتيجة بحث محلي جنب بعض'
-              : String((lastV.value && lastV.value.text) || '').slice(0, 200))));
+              : (lastV.kind === 'tool' ? String((lastV.value && lastV.value.text) || '').slice(0, 200)
+                : String((lastV.value && lastV.value.text) || '').slice(0, 200)))));
         }
         var text = lines.join('\n');
         return text ? { ok: true, value: text, why: '' } : { ok: false, why: 'الخطوات خلصت من غير نتيجة تتقال' };
@@ -169,6 +209,20 @@
       undo: function () { return { ok: true, why: 'التجميع نص بس، مفيش تغيير على الجهاز' }; }
     }
   };
+
+  /* أسماء الأدوات من السجل اللي الصفحة بتحمّله، والأدوات اللي أثرها برّه الجهاز. */
+  var EXTERNAL_TOOLS = ['schedule_reminder', 'cancel_reminder', 'notify', 'speak', 'open_link', 'share_text',
+    'call_contact', 'send_message', 'search_web', 'build_app', 'create_file', 'asset_add'];
+  function toolNames() {
+    var out = [];
+    try {
+      var t = root.TOOLS;
+      if (t && t[0] && t[0].function_declarations) {
+        for (var i = 0; i < t[0].function_declarations.length; i++) { out.push(String(t[0].function_declarations[i].name || '')); }
+      }
+    } catch (e) {}
+    return out.filter(Boolean);
+  }
 
   /* ---------- التخطيط: حتمي، من غير موديل ---------- */
   var CONNECT = /\s*(?:،|,)?\s*(?:و\s*)?(?:بعد\s*كده|بعد\s*كذا|وبعدين|بعدين|بعدها|ثم)\s*/;
@@ -235,7 +289,17 @@
     ];
   }
 
-  function intentOf(seg) { return calcIntent(seg) || lookupIntent(seg) || composeIntent(seg); }
+  /* الساعة/التاريخ على الجهاز: أداة موجودة، مش حاجة نألّفها. */
+  function toolIntent(seg) {
+    var s = String(seg || '').trim();
+    if (/^(?:و\s*)?(?:هات|قوللي|قول\s*لي|اعرف|ايه|إيه|كام)\s*(?:لي|لى)?\s*(?:الساعة|الوقت|التاريخ|اليوم|النهارده|النهاردة)/.test(s)) {
+      return { kind: 'tool', input: { name: 'now', args: {} } };
+    }
+    if (/^(?:الساعة\s*كام|التاريخ\s*كام|النهاردة\s*كام)/.test(s)) { return { kind: 'tool', input: { name: 'now', args: {} } }; }
+    return null;
+  }
+
+  function intentOf(seg) { return calcIntent(seg) || toolIntent(seg) || lookupIntent(seg) || composeIntent(seg); }
 
   function plan(text, t) {
     var segs = segments(text);
@@ -247,9 +311,11 @@
       for (var k = 0; k < list.length; k++) {
         var it = list[k];
         if (!it) { return { needed: false, why: 'فيه جزء مش عارف أعمله كخطوة: ' + segs[i].slice(0, 40) }; }
+        var eff = KINDS[it.kind].effect || 'none';
+        if (it.kind === 'tool' && EXTERNAL_TOOLS.indexOf(String((it.input && it.input.name) || '')) >= 0) { eff = 'external'; }
         steps.push({
           id: uid('s'), kind: it.kind, label: KINDS[it.kind].label, input: it.input,
-          state: 'planned', attempts: 0, effect: KINDS[it.kind].effect || 'none', approved: false
+          state: 'planned', attempts: 0, effect: eff, approved: false
         });
       }
     }
@@ -289,7 +355,7 @@
   function clear() { var s = store(); if (s) { try { s.removeItem(KEY); } catch (e) {} } }
 
   /* ---------- التنفيذ ---------- */
-  function run(task, ctx) {
+  async function run(task, ctx) {
     if (!task) { return null; }
     ctx = ctx || {};
     ctx.values = ctx.values || [];
@@ -309,7 +375,8 @@
       }
       /* التحقق قبل التنفيذ، مش بعده */
       var v = null;
-      try { v = k.verify(st.input, ctx); } catch (e) { v = { ok: false, why: (e && e.message) || 'التحقق رمى' }; }
+      try { v = k.verify(st.input, ctx, st); } catch (e) { v = { ok: false, why: (e && e.message) || 'التحقق رمى' }; }
+      if (v && typeof v.then === 'function') { v = await v; }
       st.verified = !!(v && v.ok);
       st.verifyWhy = (v && (v.preview || v.why)) || '';
       if (!v || !v.ok) {
@@ -330,6 +397,7 @@
       }
       var r = null;
       try { r = k.run(st.input, ctx); } catch (e) { r = { ok: false, why: (e && e.message) || 'التنفيذ رمى' }; }
+      if (r && typeof r.then === 'function') { r = await r; }
       if (!r || !r.ok) {
         st.attempts = (st.attempts || 0) + 1;
         st.lastWhy = (r && r.why) || 'التنفيذ فشل';
@@ -414,7 +482,9 @@
         rr.className = 'nvt-r';
         rr.textContent = st.kind === 'compose'
           ? ('الرد اتجمّع (' + String(st.value || '').split('\n').length + ' سطر)')
-          : ('النتيجة: ' + (st.kind === 'calc' ? fmt(st.value) : String(st.value && st.value.text ? st.value.text : st.value || '').slice(0, 120)));
+          : ('النتيجة: ' + (st.kind === 'calc' ? fmt(st.value)
+            : (st.kind === 'tool' ? String((st.value && st.value.text) || '').slice(0, 120)
+              : String(st.value && st.value.text ? st.value.text : st.value || '').slice(0, 120))));
         row.appendChild(rr);
       }
       box.appendChild(row);
@@ -428,14 +498,14 @@
   }
 
   /* ---------- الواجهة اللي الصفحة بتستخدمها ---------- */
-  function turn(text, t) {
+  async function turn(text, t) {
     var p = plan(text, t);
     if (!p.needed) { return { handled: false, why: p.why }; }
-    var task = run(p.task, {});
+    var task = await run(p.task, {});
     return { handled: true, task: task, reply: String(task.reply || '') || ('المهمة وقفت: ' + (task.why || 'من غير سبب واضح')) };
   }
 
-  function resume(t) {
+  async function resume(t) {
     var task = load();
     if (!task) { return null; }
     var open = task.state === 'running' || task.state === 'retry' || task.state === 'planned';
@@ -448,7 +518,7 @@
         ctx.values.push({ kind: st.kind, value: st.value });
       }
     }
-    var done = run(task, ctx);
+    var done = await run(task, ctx);
     return { task: done, done: true, reply: String(done.reply || '') };
   }
 

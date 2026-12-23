@@ -27,7 +27,7 @@ function fresh() {
   return require('./nova-tasks.js');
 }
 
-test('الطلب اللي محتاج خطوتين بيتخطّط بخطوات بأنواع محددة', () => {
+test('الطلب اللي محتاج خطوتين بيتخطّط بخطوات بأنواع محددة', async () => {
   freshStore();
   const T = fresh();
   const p = T.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1);
@@ -36,15 +36,15 @@ test('الطلب اللي محتاج خطوتين بيتخطّط بخطوات ب
   assert.equal(p.task.steps[1].input.expr, 'PREV-(١١)', 'الخطوة التانية مبنية على نتيجة الأولى');
 });
 
-test('الطلب اللي خطوة واحدة مابيتخطفش من المسار العادي', () => {
+test('الطلب اللي خطوة واحدة مابيتخطفش من المسار العادي', async () => {
   freshStore();
   const T = fresh();
   assert.equal(T.plan('احسب ٥+٥', 1).needed, false);
   assert.equal(T.plan('ازيك يا نوفا', 1).needed, false);
-  assert.equal(T.turn('ازيك يا نوفا').handled, false);
+  assert.equal((await T.turn('ازيك يا نوفا')).handled, false);
 });
 
-test('التحقق بيحصل قبل التنفيذ مش بعده', () => {
+test('التحقق بيحصل قبل التنفيذ مش بعده', async () => {
   freshStore();
   const T = fresh();
   const order = [];
@@ -53,13 +53,13 @@ test('التحقق بيحصل قبل التنفيذ مش بعده', () => {
   T.kinds.calc.verify = function (i, c) { order.push('verify'); return origVerify(i, c); };
   T.kinds.calc.run = function (i, c) { order.push('run'); return origRun(i, c); };
   const task = T.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1).task;
-  T.run(task, {});
+  await T.run(task, {});
   const firstRun = order.indexOf('run');
   assert.ok(firstRun > 0, 'مفيش تنفيذ أصلًا');
   assert.equal(order.slice(0, firstRun).every((x) => x === 'verify'), true, 'تنفيذ قبل تحقق: ' + order.join(','));
 });
 
-test('خطوة اعتمادها مش موجود بترفض تتنفذ، والتحقق هو اللي بيوقفها', () => {
+test('خطوة اعتمادها مش موجود بترفض تتنفذ، والتحقق هو اللي بيوقفها', async () => {
   freshStore();
   const T = fresh();
   let ran = 0;
@@ -67,43 +67,43 @@ test('خطوة اعتمادها مش موجود بترفض تتنفذ، والت
   T.kinds.calc.run = function (i, c) { ran++; return origRun(i, c); };
   const task = T.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1).task;
   task.cursor = 1; /* زي لو التطبيق اتقفل بعد الخطوة الأولى */
-  T.run(task, {}); /* من غير ctx.prevCalc */
+  await T.run(task, {}); /* من غير ctx.prevCalc */
   assert.equal(ran, 0, 'الخطوة اتنفذت من غير اعتماد');
   assert.equal(task.state, 'stalled');
   assert.match(task.why, /مفيش نتيجة/);
 });
 
-test('إعادة المحاولة بعدد محدود، وبعدها واقفة مش بتلف', () => {
+test('إعادة المحاولة بعدد محدود، وبعدها واقفة مش بتلف', async () => {
   freshStore();
   const T = fresh();
   let verifies = 0;
   const orig = T.kinds.calc.verify;
   T.kinds.calc.verify = function () { verifies++; return { ok: false, why: 'الفهرس مش موجود' }; };
   const task = T.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1).task;
-  T.run(task, {});
+  await T.run(task, {});
   assert.equal(verifies, T.MAX_ATTEMPTS, 'عدد المحاولات: ' + verifies);
   assert.equal(task.state, 'stalled');
   assert.equal(task.steps[0].attempts, T.MAX_ATTEMPTS);
   T.kinds.calc.verify = orig;
 });
 
-test('نفس الفشل مرتين = واقفة، ومش بتفضل تحاول', () => {
+test('نفس الفشل مرتين = واقفة، ومش بتفضل تحاول', async () => {
   freshStore();
   const T = fresh();
   const orig = T.kinds.calc.run;
   T.kinds.calc.run = function () { return { ok: false, why: 'نفس الغلط' }; };
   const task = T.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1).task;
-  T.run(task, {});
+  await T.run(task, {});
   assert.equal(task.state, 'stalled');
   assert.equal(task.why, 'نفس الغلط');
   assert.ok(task.steps[0].attempts <= T.MAX_ATTEMPTS);
   T.kinds.calc.run = orig;
 });
 
-test('الحالة بتتحفظ بعد كل خطوة، مش في الذاكرة بس', () => {
+test('الحالة بتتحفظ بعد كل خطوة، مش في الذاكرة بس', async () => {
   freshStore();
   const T = fresh();
-  const r = T.turn('احسب ١٧×٣ وبعدين اطرح ١١');
+  const r = await T.turn('احسب ١٧×٣ وبعدين اطرح ١١');
   assert.equal(r.task.state, 'done');
   const raw = globalThis.localStorage.getItem(T.KEY);
   assert.ok(raw, 'مفيش حاجة اتحفظت');
@@ -113,7 +113,7 @@ test('الحالة بتتحفظ بعد كل خطوة، مش في الذاكرة 
   assert.match(saved.reply, /النتيجة: 40/);
 });
 
-test('بعد ما التطبيق يتقفل، بتكمل من الخطوة اللي وقفت عندها', () => {
+test('بعد ما التطبيق يتقفل، بتكمل من الخطوة اللي وقفت عندها', async () => {
   freshStore();
   const T1 = fresh();
   const task = T1.plan('احسب ١٧×٣ وبعدين اطرح ١١', 1).task;
@@ -127,14 +127,14 @@ test('بعد ما التطبيق يتقفل، بتكمل من الخطوة ال�
   T1.save(task);
   /* إعادة تحميل: نسخة جديدة من الوحدة بتقرا نفس التخزين */
   const T2 = fresh();
-  const r = T2.resume();
+  const r = await T2.resume();
   assert.ok(r && r.done, 'مفيش كمال بعد القفل');
   assert.equal(r.task.state, 'done');
   assert.match(r.reply, /النتيجة: 40/, 'النتيجة اتحسبت من القيمة المحفوظة: ' + r.reply);
   assert.equal(r.task.steps[0].ranAt === undefined, true, 'الخطوة الأولى اتنفذت تاني');
 });
 
-test('الخطوة اللي أثرها خارجي بتقف وتطلب موافقة قبل ما تشتغل', () => {
+test('الخطوة اللي أثرها خارجي بتقف وتطلب موافقة قبل ما تشتغل', async () => {
   freshStore();
   const T = fresh();
   let ran = 0;
@@ -143,20 +143,20 @@ test('الخطوة اللي أثرها خارجي بتقف وتطلب موافق
   task.steps[0].effect = 'external';
   const orig = T.kinds.calc.run;
   T.kinds.calc.run = function (i, c) { ran++; return orig(i, c); };
-  T.run(task, {});
+  await T.run(task, {});
   assert.equal(ran, 0, 'خطوة خارجية اتنفذت من غير موافقة');
   assert.equal(task.state, 'awaiting-approval');
   task.steps[0].approved = true;
-  T.run(task, {});
+  await T.run(task, {});
   assert.ok(ran > 0, 'حتى بعد الموافقة مفيش تنفيذ');
   T.kinds.calc.run = orig;
   T.kinds.calc.effect = 'none';
 });
 
-test('كل خطوة ليها تراجع بيرجّع المؤشر', () => {
+test('كل خطوة ليها تراجع بيرجّع المؤشر', async () => {
   freshStore();
   const T = fresh();
-  const r = T.turn('احسب ١٧×٣ وبعدين اطرح ١١');
+  const r = await T.turn('احسب ١٧×٣ وبعدين اطرح ١١');
   const lastCalc = r.task.steps[1];
   const u = T.undoStep(r.task, lastCalc.id);
   assert.equal(u.ok, true, u.why);
@@ -164,7 +164,7 @@ test('كل خطوة ليها تراجع بيرجّع المؤشر', () => {
   assert.equal(r.task.cursor, 1);
 });
 
-test('مفيش تنفيذ كود حر ولا شبكة جوّه الطبقة', () => {
+test('مفيش تنفيذ كود حر ولا شبكة جوّه الطبقة', async () => {
   assert.ok(!/\beval\s*\(/.test(SRC), 'فيه eval');
   assert.ok(!/new\s+Function\s*\(/.test(SRC), 'فيه new Function');
   assert.ok(!/\bfetch\s*\(/.test(SRC), 'فيه fetch');
@@ -172,7 +172,7 @@ test('مفيش تنفيذ كود حر ولا شبكة جوّه الطبقة', ()
   assert.ok(!/import\s*\(/.test(SRC), 'فيه تحميل كود');
 });
 
-test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة بعد الفتح', () => {
+test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة بعد الفتح', async () => {
   assert.match(PAGE, /<script src="nova-tasks\.js"><\/script>/, 'الملف مش محمّل في الصفحة');
   const sendAt = PAGE.indexOf('async function send(source){');
   assert.ok(sendAt > 0);
@@ -183,11 +183,11 @@ test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة 
   assert.match(PAGE, /NovaTasks\.resume\(/, 'مفيش كمال بعد ما التطبيق يتقفل');
 });
 
-test('«قارن بين X وY» = بحثين محليين + مقارنة + تجميع', () => {
+test('«قارن بين X وY» = بحثين محليين + مقارنة + تجميع', async () => {
   freshStore();
   const T = fresh();
   globalThis.NovaKnowledgePage = { search: (q) => ({ hits: [{ text: 'نص عن ' + q, source: 'كتاب ' + q }] }) };
-  const r = T.turn('قارن بين الصبر والشكر');
+  const r = await T.turn('قارن بين الصبر والشكر');
   assert.equal(r.handled, true);
   assert.deepEqual(r.task.steps.map((s) => s.kind), ['lookup', 'lookup', 'compare', 'compose']);
   assert.equal(r.task.state, 'done');
@@ -197,7 +197,7 @@ test('«قارن بين X وY» = بحثين محليين + مقارنة + تج�
   delete globalThis.NovaKnowledgePage;
 });
 
-test('المقارنة من نتيجة بحث واحدة بترفض تتنفذ وتقول السبب', () => {
+test('المقارنة من نتيجة بحث واحدة بترفض تتنفذ وتقول السبب', async () => {
   freshStore();
   const T = fresh();
   const task = T.plan('قارن بين الصبر والشكر', 1).task;
@@ -209,15 +209,15 @@ test('المقارنة من نتيجة بحث واحدة بترفض تتنفذ �
   assert.equal(cmp.kind, 'compare');
 });
 
-test('سلسلة حسابية تلات خطوات بتتراكم على نتيجة اللي قبلها', () => {
+test('سلسلة حسابية تلات خطوات بتتراكم على نتيجة اللي قبلها', async () => {
   freshStore();
   const T = fresh();
-  const r = T.turn('احسب ٢+٣ وبعدين اضرب في ٤ وبعدين اطرح ١');
+  const r = await T.turn('احسب ٢+٣ وبعدين اضرب في ٤ وبعدين اطرح ١');
   assert.equal(r.task.steps.map((s) => s.kind).join(','), 'calc,calc,calc,compose');
   assert.match(r.reply, /النتيجة: 19/, r.reply);
 });
 
-test('خطوات مخلوطة: بحث محلي بعدين حساب', () => {
+test('خطوات مخلوطة: بحث محلي بعدين حساب', async () => {
   freshStore();
   const T = fresh();
   globalThis.NovaKnowledgePage = { search: (q) => ({ hits: [{ text: 'نص', source: 'كتاب' }] }) };
@@ -225,4 +225,69 @@ test('خطوات مخلوطة: بحث محلي بعدين حساب', () => {
   assert.equal(p.needed, true);
   assert.deepEqual(p.task.steps.map((s) => s.kind), ['lookup', 'calc', 'compose']);
   delete globalThis.NovaKnowledgePage;
+});
+
+test('خطوة أداة: بتتحقق من السجل قبل ما تنفّذ', async () => {
+  freshStore();
+  const T = fresh();
+  delete globalThis.runTool;
+  const v = T.kinds.tool.verify({ name: 'now' }, {}, { approved: false });
+  assert.equal(v.ok, false);
+  assert.match(v.why, /سجل الأدوات/);
+});
+
+test('خطوة أداة: أداة مش في السجل بترفض بالاسم', () => {
+  freshStore();
+  const T = fresh();
+  globalThis.runTool = async () => ({ text: 'x' });
+  globalThis.TOOLS = [{ function_declarations: [{ name: 'now' }, { name: 'schedule_reminder' }] }];
+  const v = T.kinds.tool.verify({ name: 'delete_everything' }, {}, { approved: true });
+  assert.equal(v.ok, false);
+  assert.match(v.why, /delete_everything/);
+});
+
+test('خطوة أداة قراءة بتشتغل ونتيجتها بتوصل للتجميع', async () => {
+  freshStore();
+  const T = fresh();
+  const seen = [];
+  globalThis.TOOLS = [{ function_declarations: [{ name: 'now' }, { name: 'schedule_reminder' }] }];
+  globalThis.runTool = async (name, args) => { seen.push(name); return { text: 'الوقت ١٠:١٥' }; };
+  const r = await T.turn('هات الساعة دلوقتي وبعدين احسب ٦٠×٦٠');
+  assert.deepEqual(r.task.steps.map((s) => s.kind), ['tool', 'calc', 'compose']);
+  assert.equal(r.task.state, 'done', r.task.why);
+  assert.deepEqual(seen, ['now']);
+  assert.match(r.reply, /النتيجة: 3600/, r.reply);
+  assert.match(r.reply, /الوقت ١٠:١٥/, 'نتيجة الأداة مش في الرد: ' + r.reply);
+  assert.ok(!/\[object Object\]/.test(r.reply), 'الرد فيه [object Object]');
+});
+
+test('خطوة أداة أثرها برّه بتقف تطلب موافقة، ومابتشتغلش قبلها', async () => {
+  freshStore();
+  const T = fresh();
+  let ran = 0;
+  globalThis.TOOLS = [{ function_declarations: [{ name: 'now' }, { name: 'schedule_reminder' }] }];
+  globalThis.runTool = async () => { ran++; return { text: 'اتعمل' }; };
+  const task = T.plan('هات الساعة دلوقتي وبعدين احسب ١+١', 1).task;
+  task.steps[0] = Object.assign({}, task.steps[0], { kind: 'tool', input: { name: 'schedule_reminder', args: { title: 'x', body: 'y', seconds: 60 } }, effect: 'external', approved: false, state: 'planned' });
+  const out = await T.run(task, {});
+  assert.equal(ran, 0, 'الأداة الخارجية اتنفذت من غير موافقة');
+  assert.equal(out.state, 'awaiting-approval');
+  task.steps[0].approved = true;
+  await T.run(task, {});
+  assert.ok(ran > 0, 'حتى بعد الموافقة مفيش تنفيذ');
+  delete globalThis.runTool;
+  delete globalThis.TOOLS;
+});
+
+test('أداة رجّعت «الجسر غير متاح» = خطوة فشلت، مش نتيجة', async () => {
+  freshStore();
+  const T = fresh();
+  globalThis.TOOLS = [{ function_declarations: [{ name: 'now' }] }];
+  globalThis.runTool = async () => 'الجسر غير متاح';
+  const r = await T.turn('هات الساعة دلوقتي وبعدين احسب ٦٠×٦٠');
+  assert.equal(r.task.state, 'stalled');
+  assert.match(r.task.why, /مش متاح|غير متاح/);
+  assert.ok(!/3600/.test(r.reply), 'الرد جمّع نتيجة على خطوة فاشلة: ' + r.reply);
+  delete globalThis.runTool;
+  delete globalThis.TOOLS;
 });
