@@ -9673,6 +9673,10 @@ function visionFieldsLine(fields){
 
 async function send(source){
   var turnGen=CHATGEN;
+  /* سؤال واحد = طلب واحد. من غير السطر ده، دوسة مزدوجة (Enter + زرار، أو دوسة سريعة مرتين)
+     بتفتح دورين بنفس النص، فالمزوّد بيتنده مرتين والرد بيبان مرتين. الدوسة التانية بتتساب
+     والسبب بيتسجل — مش بتتنفذ في صمت. */
+  if(busy){try{nvLog('warn','send dropped: a turn is already running');}catch(e){}return;}
   try{
     /* أدوات الدور اللي فاتت بتتاح للتوجيه لما النية تبقى مش واضحة (سؤال متابعة). */
     window.__nvPrevTools=window.__nvTurnTools||[];window.__nvTurnTools=[];

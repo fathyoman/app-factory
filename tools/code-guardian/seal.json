@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "473e663dde9fd4c66d868b77f89d0fbf9a06b5b1f5196ce1ada3ec81453a98a8",
+  "self_pin": "286351e940b8d53b08b25c4946ed706e22137b942b7913535dfa6da440c1e30f",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "4844f7ee9cc0be17046d341a38222e68d786cb008819ec700c2cfd2e1c9d5c16",
-      "bytes": 1388392,
-      "lines": 16328
+      "sha256": "9c31d93376267e4c566c896001f648588860300778b8f992ea790a2c2ea98fc4",
+      "bytes": 1388866,
+      "lines": 16332
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -744,5 +744,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "e8c7ebd5e2a7434faad6579a1b8c52ed91fed3e3dcc5498066f511fa19452c71"
+  "registry_sha256": "54ea44b4e3fcef5625c51dbceeec21a5c15c3032f3743669ed83207feb8992bb"
 }
