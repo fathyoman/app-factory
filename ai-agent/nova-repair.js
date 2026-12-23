@@ -365,16 +365,15 @@
 
   /* ===== trusted حقيقي على ملفات =====
      الموديل بيعرّف الواجهة (measure / readFlag / activate)، والتنفيذ هنا بيشتغل على ملفات فعلية
-     عبر io محقون (size, sha256, copy, exists, remove, move, readFlag).
+     عبر io محقون (size, sha256, copy, exists, remove, move, dirname, basename, join, readFlag).
 
-     إغلاق نافذة آخر-قياس/نقل: التفعيل مابيعيدش فتح المصدر بعد القياس.
-       ١. stage: بينسخ المصدر لملف تجهيز معزول **ويقيس ملف التجهيز** ويقارنه بالقياس المطلوب.
-       ٢. commit: بينقل ملف التجهيز (نفس الأثر اللي اتقاس) نقلة واحدة، وبعد النقل بيقيس النسخة
-          المنقولة نفسها. أي اختلاف = الجديد بيتشال والقديم بيرجع.
-     يعني لو حد بدّل الملف بين آخر قياس والنقل، النقل نفسه بيفشل. */
+     الترتيب: تجهيز في مجلد **معزول** عن مسار التشغيل (على نفس الـfilesystem) → قياس ملف التجهيز →
+     نقلة ذرّية واحدة لمسار التشغيل. مفيش «انقل ثم اقيس ثم ارجّع»، ومسار التشغيل مابيتفتحش للكتابة
+     أبدًا. أي رفض بيحصل **قبل** النقل، فمسار التشغيل ما بيتلمسش خالص. */
   function fileTrusted(io) {
     if (!io || typeof io.size !== 'function' || typeof io.sha256 !== 'function' ||
-        typeof io.copy !== 'function' || typeof io.move !== 'function') {
+        typeof io.copy !== 'function' || typeof io.move !== 'function' ||
+        typeof io.dirname !== 'function' || typeof io.join !== 'function') {
       return null;
     }
     async function measure(path) {
@@ -383,9 +382,14 @@
       if (!isFinite(size) || !HEX64.test(sha)) throw new Error('قياس مش صالح');
       return { size: size, sha256: sha };
     }
+    /* مجلد التجهيز: بره مجلد التشغيل، وجوه نفس القاعدة (نفس الـfilesystem). */
+    function stagingFor(target) {
+      var parent = io.dirname(target);
+      var base = io.dirname(parent);
+      return io.join(base, '.staging', io.basename(parent), io.basename(target));
+    }
     async function stage(a) {
-      var staging = a.target + '.staging';
-      if (io.exists && (await io.exists(staging))) await io.remove(staging);
+      var staging = stagingFor(a.target);
       await io.copy(a.path, staging);
       var m = await measure(staging);
       if (Number(a.size) !== m.size || String(a.sha256) !== m.sha256) {
@@ -395,21 +399,13 @@
       return { staging: staging, target: a.target, size: m.size, sha256: m.sha256 };
     }
     async function commit(st) {
-      var hadOld = io.exists ? !!(await io.exists(st.target)) : false;
-      if (hadOld) await io.move(st.target, st.target + '.old');
-      try {
-        await io.move(st.staging, st.target);
-      } catch (e) {
-        if (hadOld) { try { await io.move(st.target + '.old', st.target); } catch (e2) {} }
-        throw e;
+      var now = await measure(st.staging);
+      if (now.size !== st.size || now.sha256 !== st.sha256) {
+        await io.remove(st.staging);
+        throw new Error('الملف اتغيّر بعد القياس، فمفيش نقل. مسار التشغيل ما اتلمسش.');
       }
-      var m = await measure(st.target);
-      if (m.size !== st.size || m.sha256 !== st.sha256) {
-        await io.remove(st.target);
-        if (hadOld) { try { await io.move(st.target + '.old', st.target); } catch (e3) {} }
-        throw new Error('الملف اتغيّر بين القياس والنقل، فاتشال ورجعت النسخة القديمة');
-      }
-      if (hadOld && io.remove) { try { await io.remove(st.target + '.old'); } catch (e4) {} }
+      /* نقلة واحدة: rename بيستبدل الهدف ذرّيًا على Linux/Android. */
+      await io.move(st.staging, st.target);
       return true;
     }
     return {
@@ -418,6 +414,7 @@
         if (typeof io.readFlag !== 'function') throw new Error('مفيش قراءة إعدادات');
         return String(await io.readFlag(key));
       },
+      stagingFor: stagingFor,
       stage: stage,
       commit: commit,
       activate: async function (a) { return commit(await stage(a)); }
