@@ -48,7 +48,8 @@ check(rot1.indexOf('nvLog(\'rot\'') > 0, 'a timeout rotation is logged for diagn
 check(rot1.indexOf('addStep(') < 0, 'and no longer written into the chat');
 /* التدوير نفسه بيفضل ساكت في الشات، لكن كتلة إعادة المحاولة بعد 429 بتقول إنها بتحاول تاني — دي
    مش كلام التدوير، فالمقطع بيقف عند أولها. */
-const rot2From = "if(/^(404|429|500|502|503|504)$/.test(String(r.status))";
+/* 429 اتشال من قايمة التدوير: الحد خلص مش الموديل غلط، فبيستنى ويحاول على نفس الموديل. */
+const rot2From = "if(/^(404|500|502|503|504)$/.test(String(r.status))";
 const rot2a = PAGE.indexOf(rot2From);
 const rot2Stop = [PAGE.indexOf('if(r&&r.status===429', rot2a), PAGE.indexOf("if(!r){return", rot2a), rot2a + 700].filter(function (x) { return x > rot2a; });
 const rot2 = PAGE.slice(rot2a, Math.min.apply(null, rot2Stop));
@@ -56,7 +57,9 @@ check(rot2.indexOf('nvLog(\'rot\'') > 0, 'a status rotation is logged for diagno
 check(rot2.indexOf('addStep(') < 0, 'and no longer written into the chat');
 
 /* one line, at the end, only when it took long */
-check(PAGE.indexOf("if(__rot>0&&Date.now()-t0>15000){addStep(") > 0, 'one line at the end, only when the request took long');
+/* التفاصيل الداخلية (كام موديل اتجرب) بقت في اللوج مش في الشات — فتحي شاف «بذلت ٥ موديل». */
+check(PAGE.indexOf('rotated ' + '" + __rot + "') > 0 || /rotated '\+__rot\+' models/.test(PAGE) || PAGE.indexOf("'rotated '") > 0, 'the rotation count is logged, not shown');
+check(!/addStep\('بدّلت '/.test(PAGE), 'and it is never written into the chat');
 
 /* a bad model comes back in minutes, and a working one clears its mark */
 check(PAGE.indexOf('var NV_BAD_TTL_MS=180000;') > 0, 'a failed model is skipped for three minutes, not thirty');
