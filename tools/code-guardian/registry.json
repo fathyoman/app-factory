@@ -2,7 +2,7 @@
   "schema": 1,
   "guardian_version": "1.0.0",
   "product_baseline": "HEAD",
-  "generated_at": "2026-12-23T12:33:38.991Z",
+  "generated_at": "2026-12-23T12:36:50.278Z",
   "surfaces": [
     {
       "id": "voice-engine",

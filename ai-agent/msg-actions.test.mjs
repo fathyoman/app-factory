@@ -97,8 +97,7 @@ test('with no question to repeat, it says so instead of doing nothing', () => {
 });
 
 test('the page attaches the buttons to replies only, and remembers what was asked', () => {
-  /* النافذة اتوسّعت لأن addMsg كبرت (حارس تكرار الرد + سجل اليوم)، والتأكيد نفسه زي ما هو. */
-  const body = page.slice(page.indexOf('function addMsg('), page.indexOf('function addMsg(') + 1400);
+  const body = page.slice(page.indexOf('function addMsg('), page.indexOf('function addMsg(') + 700);
   assert.ok(body.includes("if(cls==='bot')"), 'replies do not get the buttons');
   assert.ok(body.includes('lastUserAsk=String(text'), 'the question is not remembered for the buttons');
   assert.ok(page.includes('.mact button'), 'there is no styling for the buttons');

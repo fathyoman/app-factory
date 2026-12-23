@@ -176,8 +176,7 @@ test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة 
   assert.match(PAGE, /<script src="nova-tasks\.js"><\/script>/, 'الملف مش محمّل في الصفحة');
   const sendAt = PAGE.indexOf('async function send(source){');
   assert.ok(sendAt > 0);
-  /* النافذة اتوسّعت لأن send() بقى فيها حارس الدور والووتش دوج، والتأكيد نفسه زي ما هو. */
-  const seg = PAGE.slice(sendAt, sendAt + 6000);
+  const seg = PAGE.slice(sendAt, sendAt + 4000);
   assert.match(seg, /NovaTasks\.turn\(/, 'مسار الرد مش بينادي الطبقة');
   assert.ok(PAGE.indexOf('NovaTasks.turn(') < PAGE.indexOf('nvAskProvider(', sendAt), 'الطبقة بتتنادى بعد السحابة');
   assert.match(PAGE, /NovaTasks\.paint\(/, 'مفيش رسم لخطوات المهمة في الشات');

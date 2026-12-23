@@ -3749,19 +3749,7 @@ function nvStripToolPrefix(text){
   return rest?rest:t;
 }
 function addMsg(cls,text,opts){
-  /* سجل اليوم بيتكتب من نفس المكان اللي بيرسم الرسالة، فأول سطر في الدالة. */
-  if(cls==='me'){nvDayRemember('user',text);}
   if(cls==='bot'){try{text=nvStripToolPrefix(text);}catch(e){}}
-  /* رد واحد لكل سؤال: لو نفس النص اتضاف مرتين ورا بعض في أقل من ٥ ثواني (مسار retry أو
-     handler بيتنادى مرتين)، التاني بيتشال. فتحي شاف الرد مكرر حرفيًا. */
-  if(cls==='bot'){
-    try{
-      var _t=String(text==null?'':text).replace(/\s+/g,' ').trim();
-      var _now=Date.now();
-      if(_t&&window.__nvLastBot&&window.__nvLastBot.t===_t&&(_now-window.__nvLastBot.at)<5000){return;}
-      window.__nvLastBot={t:_t,at:_now};
-    }catch(e){}
-  }
   try{if(cls==='me'){nvDayRemember('user',text);}}catch(e){}
   if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
@@ -7632,9 +7620,7 @@ var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوا
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
-var NV_MODEL_WAIT_MS=20000;
-/* سقف الموديلات في الدور الواحد: ٢. أكتر من كده معناه رد بعد دقيقة ونص أو مفيش رد. */
-var NV_MODEL_TRIES_MAX=2;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
+var NV_MODEL_WAIT_MS=20000;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
 var __nvB={t0:0,wait:0};
 function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
 function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
@@ -7642,10 +7628,7 @@ function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudge
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
 /* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
-/* 429: انتظار متزايد حقيقي (٢ → ٦ → ١٥ ثانية) وبحد أقصى ٣ محاولات، وبعدها رسالة واحدة.
-   الثانيتين الثابتة كانت بتخلي التطبيق يخبط على المزوّد بنفس الإيقاع ويفضل يكرر «بحاول تاني». */
-var NV_429_WAITS=[2000,6000,15000];
-function nv429Wait(tries){var t=Number(tries)||0;return t>=NV_429_WAITS.length?0:NV_429_WAITS[t];}
+function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
@@ -7700,19 +7683,13 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
       tx=await r.text();
       if(r.status===400&&/thinking/i.test(tx)&&!window.__noThink){window.__noThink=true;nvLog('warn','thinking config rejected by '+GMODELS[gmIdx]);mi--;continue;}
       if(spokeThisReply){return {ok:true,reply:reply,incomplete:true,failed:true,reason:'provider'};}
-      /* 429 مش عنوان موديل غلط: المفتاح شغال والحد خلص. تبديل الموديل عليه كان بيحرق ٥ موديلات
-       ورا بعض (فتحي شاف «بذلت ٥ موديل» بعد ١٠٩ ثانية). 429 بيستنى ويحاول على نفس الموديل. */
-      if(/^(404|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];
-        /* سقف موديلين: بعد كده بلاش ندور أكتر — الرد مش هييجي، والوقت بيضيع على المستخدم. */
-        window.__nvRot=(Number(window.__nvRot)||0)+1;
-        if(window.__nvRot>=NV_MODEL_TRIES_MAX){return {ok:false,err:'جربت موديلين ومفيش رد. جرّب تاني بعد شوية أو غيّر الموديل من ⚙️'};}
-        gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();nvBudgetSpend(Date.now()-__a0);window.__nvRot=(window.__nvRot||0)+1;try{nvLog('rot',__old+' '+r.status+' -> '+GMODELS[gmIdx]);}catch(e){}if(mi<GMODELS.length-1){continue;}}
+      if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;dbgRot=__old+'\u2192'+GMODELS[gmIdx];dbg();nvBudgetSpend(Date.now()-__a0);window.__nvRot=(window.__nvRot||0)+1;try{nvLog('rot',__old+' '+r.status+' -> '+GMODELS[gmIdx]);}catch(e){}if(mi<GMODELS.length-1){continue;}}
       break;
     }
     /* 429 على آخر موديل: انتظار متزايد ومحاولة تانية قبل ما نقول إن الحد خلص. */
     if(r&&r.status===429&&nv429Wait(tries429)){
       var w429=nv429Wait(tries429);tries429=(Number(tries429)||0)+1;
-      if(!tries429){addStep('\u23f3 المزوّد مشغول دلوقتي. بحاول تاني لوحده — لو ماوصلش رد في '+Math.round((NV_429_WAITS.reduce(function(a,b){return a+b;},0))/1000)+' ثانية هقولك.');}
+      addStep('\u26a0\ufe0f المزوّد رفض الطلب (429). بحاول تاني بعد '+Math.round(w429/1000)+' ثانية.');
       await new Promise(function(res){setTimeout(res,w429);});
       continue;
     }
@@ -8564,17 +8541,6 @@ var pendingAttach=null;
    بيرجع مكانه والسبب بيتقال — مفيش دوسة تضيع في صمت ومفيش نص يتمسح على الفاضي. */
 /* رد مطابق حرفيًا لرد سابق على سؤال جديد = الموديل ماردّش على السؤال، أعاد اللي قبله.
    فتحي شاف ده: سؤال بغلطة إملائية رجع نفس الرد السابق بالحرف. التكرار علامة فشل، مش إجابة. */
-/* الرد اللي هو نص السؤال نفسه: مرفوض. الموديل المحلي بيرد أحيانًا بنص اللي اتقاله، والمزوّد
-   لما يفشل بيرجع نفس الطلب — فالمستخدم شاف كلامه هو في فقاعة نوفا، مرتين.
-   المقارنة على النص من غير ترقيم ومسافات، ومش بس «يساوي»: نفس الجملة بفرق حرف واحد برضه echo. */
-function nvReplyEcho(reply,asked){
-  var norm=function(x){return String(x==null?'':x).replace(/[.,!?؟،؛:;"'«»()\[\]\-–—]/g,'').replace(/\s+/g,' ').trim();};
-  var a=norm(asked),r=norm(reply);
-  if(!a||!r){return false;}
-  if(r===a){return true;}
-  if(a.length>=20&&r.length>=12&&(r.indexOf(a)>=0||a.indexOf(r)>=0)){return true;}
-  return false;
-}
 function nvReplyRepeats(text){
   try{
     var t=String(text||'').replace(/\s+/g,' ').trim();
@@ -9084,15 +9050,6 @@ var novaLifecycle=window.NovaLifecycle?NovaLifecycle.create({
   }
 }):null;
 function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(busy);}}
-/* المهلة القصوى للدور. بعدها الدور بيتقفل بالعافية ورسالة واحدة بتظهر — مفيش «بيفكر» مفتوح. */
-var NV_TURN_MAX_MS=40000;
-/* تحرير القفل من أي مسار: نجاح، فشل، مهلة، استثناء. */
-function nvTurnForceUnlock(why){
-  try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);window.__nvTurnTimer=0;}}catch(e){}
-  try{novaSetBusy(false);}catch(e){}
-  try{if(window.__nvTurnDone){window.__nvTurnDone=1;}}catch(e){}
-  try{nvLog('warn','turn unlocked: '+why);}catch(e){}
-}
 /* Which chat a turn belongs to. Switch, new chat, clear and restore move it, so a turn still waiting
    can tell its chat is gone and drop its answer instead of writing it there. */
 var CHATGEN=0;
@@ -9701,10 +9658,6 @@ function visionFieldsLine(fields){
 
 async function send(source){
   var turnGen=CHATGEN;
-  /* مفيش قفل ومفيش debounce على الإرسال — رجوع لسلوك ما قبل v40 بالحرف. فتحي: «الدنيا كانت
-     ماشية قبل كده»، والتكرار مش شكوى عنده. اللي فضل من غير ده: الووتش دوج تحت، عشان الدور
-     مايعلّقش أبدًا. */
-  window.__nvTurnAt=Date.now();
   try{
     /* أدوات الدور اللي فاتت بتتاح للتوجيه لما النية تبقى مش واضحة (سؤال متابعة). */
     window.__nvPrevTools=window.__nvTurnTools||[];window.__nvTurnTools=[];
@@ -10040,22 +9993,6 @@ async function send(source){
     if(_sec===20||_sec===60){try{nvThinkNote(thinking,nvSlowNote(_sec));}catch(e){}}
   },500);
   novaSetBusy(true);
-  window.__nvTurnDone=0;
-  /* ووتش دوج: لو الدور عدّى المهلة، القفل بيتفتح والرسالة بتظهر مرة واحدة، والزرار بيرجع شغال. */
-  try{
-    if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
-    window.__nvTurnTimer=setTimeout(function(){
-      try{
-        if(window.__nvTurnDone){return;}
-        window.__nvTurnDone=1;
-        novaSetBusy(false);
-        clearInterval(tint);
-        try{thinking.classList.remove('think');}catch(e){}
-        thinking.textContent='الطلب ده خد وقت أطول من اللازم فوقفت المحاولة. الشبكة أو المزوّد مش بيرد — دوس «جرب تاني».';
-        try{nvLog('warn','turn timeout after '+Math.round(NV_TURN_MAX_MS/1000)+'s');}catch(e){}
-      }catch(e){}
-    },NV_TURN_MAX_MS);
-  }catch(e){}
   if(selfId){
     // The selected identity is a local setting. A simple question about it needs no model,
     // and does not change how the books gate handles content questions.
@@ -10339,10 +10276,7 @@ function nvTurnPrompt(p){
       srcTag='الذاكرة مقفولة';
     }
     /* قبل ما ننزل للموديل المحلي أو لرسالة فشل: محاولة ترميم واحدة للطلب كله بموديل تاني. */
-    /* المحلي الأول: لو الموديل اللي على الموبايل جاهز، هو أول بديل لما السحابة ترفض —
-       مش الخامس بعد ما نجرب موديلات تانية. الترميم بموديل سحابي تاني بيبقى لما المحلي مش جاهز. */
-    var __localReady=false;try{__localReady=!!(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready());}catch(e){__localReady=false;}
-    if(reply===null&&lastErr&&lastErr!=='__nvConsent'&&!OFF.on&&!window.__nvRepairTried&&!__localReady){
+    if(reply===null&&lastErr&&lastErr!=='__nvConsent'&&!OFF.on&&!window.__nvRepairTried){
       window.__nvRepairTried=1;
       try{
         var _rp=await repairAsk(_t);
@@ -10392,12 +10326,6 @@ function nvTurnPrompt(p){
     if(!reply){try{nvComposerKeep(userSaid||'','\u26a0\ufe0f الرد ما وصلش — النص رجع في الخانة، ابعت تاني.');}catch(e){}}
     /* رد مطابق للي قبله بالحرف على سؤال جديد: بنقول إننا مش فاهمين، مش بنعرض نفس الكلام تاني. */
     try{
-      /* الرد = كلام المستخدم نفسه: بيترفض قبل أي عرض. */
-      if(reply&&nvReplyEcho(reply,userSaid||'')){
-        nvLog('warn','echo reply rejected ('+String(reply).length+' chars)');
-        reply='مش قادرة أرد على السؤال ده دلوقتي — اللي وصلني من الموديل كان نفس كلامك، مش رد. جرّب تاني، أو غيّر الموديل من ⚙️.';
-        srcTag='';srcModel='';window.__nvLastFailed='echo';
-      }
       if(reply&&nvReplyRepeats(reply)){
         nvLog('warn','repeat reply '+String(reply).length+' chars');
         reply='مش فاهم قصدك بالظبط، ومش هكرر الرد اللي قبله. اكتب السؤال بصيغة تانية (أو صحّح الغلطة) وأنا أرد عليه.';
@@ -10407,8 +10335,7 @@ function nvTurnPrompt(p){
     /* سطر واحد بس، وفي الآخر، ولو الطلب طال: التبديلات نفسها في سجل التشخيص. */
     try{
       var __rot=window.__nvRot||0;window.__nvRot=0;
-      /* التفاصيل الداخلية (كام موديل اتجرب) بتتسجل في لوج التشخيص، مش بتتقال للمستخدم. */
-      if(__rot>0&&Date.now()-t0>15000){try{nvLog('warn','rotated '+__rot+' models in '+Math.round((Date.now()-t0)/1000)+'s');}catch(e){}}
+      if(__rot>0&&Date.now()-t0>15000){addStep('بدّلت '+__rot+' موديل قبل ما أرد ('+Math.round((Date.now()-t0)/1000)+' ث).');}
     }catch(e){}
     if(window.nvShapeRender){window.nvShapeRender(thinking,reply||doneLine(''));}else{thinking.textContent=reply||doneLine('');}
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
@@ -10451,8 +10378,7 @@ function nvTurnPrompt(p){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent='خطأ: '+e.message;
   }
   clearInterval(tint);thinking.classList.remove('think');
-  window.__nvTurnDone=1;
-  nvTurnForceUnlock('turn finished');
+  novaSetBusy(false);
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
