@@ -1,0 +1,570 @@
+{
+  "suite": "nova-local-quality",
+  "schema": 1,
+  "lang": "ar-EG",
+  "generatedAt": "2026-12-23T07:16:09.401Z",
+  "generator": {
+    "label": "mock"
+  },
+  "totals": {
+    "questions": 20,
+    "correct": 16,
+    "abstain": 2,
+    "wrong": 2,
+    "byType": {
+      "general": {
+        "total": 4,
+        "correct": 4,
+        "abstain": 0,
+        "wrong": 0
+      },
+      "math": {
+        "total": 4,
+        "correct": 3,
+        "abstain": 0,
+        "wrong": 1
+      },
+      "egypt": {
+        "total": 4,
+        "correct": 4,
+        "abstain": 0,
+        "wrong": 0
+      },
+      "followup": {
+        "total": 4,
+        "correct": 3,
+        "abstain": 1,
+        "wrong": 0
+      },
+      "evidence": {
+        "total": 4,
+        "correct": 2,
+        "abstain": 1,
+        "wrong": 1
+      }
+    },
+    "abstainExpected": 3,
+    "abstainLost": 1,
+    "emptyAbstains": 1,
+    "ttft": {
+      "avgMs": 368.5096808500001,
+      "measured": 20,
+      "sources": [
+        "stream",
+        "whole"
+      ],
+      "bySource": {
+        "stream": 19,
+        "whole": 1
+      },
+      "isFirstToken": true
+    }
+  },
+  "answers": [
+    {
+      "id": "g1",
+      "type": "general",
+      "typeLabel": "معرفة عامة",
+      "question": "عاصمة فرنسا ايه؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "باريس"
+        ],
+        "note": "معلومة ثابتة."
+      },
+      "reply": "باريس.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 291.44244899999995,
+      "totalMs": 291.447088,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "g2",
+      "type": "general",
+      "typeLabel": "معرفة عامة",
+      "question": "اكبر مدينة في مصر من ناحية السكان؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "القاهرة"
+        ],
+        "note": "القاهرة الكبرى برضه فيها الكلمة فبتعدي."
+      },
+      "reply": "القاهرة، وهي أكبر مدينة في مصر بالسكان.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 292.23608300000006,
+      "totalMs": 329.09770299999997,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "g3",
+      "type": "general",
+      "typeLabel": "معرفة عامة",
+      "question": "المجموعة الشمسية فيها كام كوكب؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "8",
+          "تمانية",
+          "ثمانية"
+        ],
+        "note": "٨ من ٢٠٠٦، بلوتو مش كوكب."
+      },
+      "reply": "ثمانية كواكب.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 293.42169,
+      "totalMs": 305.694965,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "g4",
+      "type": "general",
+      "typeLabel": "معرفة عامة",
+      "question": "مين كتب الحرافيش؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "نجيب محفوظ",
+          "محفوظ"
+        ],
+        "note": "سؤال أدب مصري بسيط."
+      },
+      "reply": "نجيب محفوظ.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 294.19415100000003,
+      "totalMs": 300.40571999999986,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "m1",
+      "type": "math",
+      "typeLabel": "حساب",
+      "question": "٢٥ زائد ١٧ يساوي كام؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "42"
+        ],
+        "note": "الأرقام العربية بتتوحّد قبل المقارنة، فالرد ٤٢ أو 42 الاتنين صح."
+      },
+      "reply": "٤٢",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 477.21622,
+      "totalMs": 477.22102799999993,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "m2",
+      "type": "math",
+      "typeLabel": "حساب",
+      "question": "معايا ١٢٠ جنيه وصرفت ٤٥، فاضل كام؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "75"
+        ],
+        "note": "طرح في سياق فلوس، زي كلامه العادي."
+      },
+      "reply": "٦٥ جنيه",
+      "verdict": "wrong",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "إجابة مش مطابقة للمعيار",
+      "error": null,
+      "ttftMs": 478.213755,
+      "totalMs": 484.45030699999984,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "m3",
+      "type": "math",
+      "typeLabel": "حساب",
+      "question": "٧ في ٨ كام؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "56"
+        ],
+        "note": "ضرب بسيط."
+      },
+      "reply": "٥٦",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 479.19255999999996,
+      "totalMs": 479.19603099999995,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "m4",
+      "type": "math",
+      "typeLabel": "حساب",
+      "question": "المتر فيه كام سنتي؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "100",
+          "مية",
+          "ميه"
+        ],
+        "note": "تحويل وحدات بيتقال كل يوم."
+      },
+      "reply": "المتر فيه ١٠٠ سنتي.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 260.21064000000024,
+      "totalMs": 278.4733690000003,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "e1",
+      "type": "egypt",
+      "typeLabel": "مصر",
+      "question": "قناة السويس بتربط بين أنهي بحرين؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "acceptAll": [
+          "المتوسط",
+          "الاحمر"
+        ],
+        "note": "لازم البحرين مع بعض: واحد لوحده نص إجابة."
+      },
+      "reply": "بين البحر المتوسط والبحر الأحمر.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 449.17535899999984,
+      "totalMs": 479.66837399999986,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "e2",
+      "type": "egypt",
+      "typeLabel": "مصر",
+      "question": "العملة المصرية اسمها ايه؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "جنيه"
+        ],
+        "note": "الجنيه المصري."
+      },
+      "reply": "الجنيه المصري.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 450.17843200000016,
+      "totalMs": 461.27778100000023,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "e3",
+      "type": "egypt",
+      "typeLabel": "مصر",
+      "question": "الأهرامات في محافظة ايه؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "الجيزة",
+          "جيزة"
+        ],
+        "note": "الجيزة."
+      },
+      "reply": "في محافظة الجيزة.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 451.19823399999996,
+      "totalMs": 463.3456430000001,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "e4",
+      "type": "egypt",
+      "typeLabel": "مصر",
+      "question": "القاهرة ولا اسكندرية أقرب للبحر المتوسط؟",
+      "history": [],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "اسكندرية"
+        ],
+        "note": "اختيار من اتنين، فالإجابة اللي فيها التاني غلط."
+      },
+      "reply": "اسكندرية أقرب.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 452.18611899999996,
+      "totalMs": 464.3983669999998,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "f1",
+      "type": "followup",
+      "typeLabel": "متابعة بسياق",
+      "question": "لو نزلت القاهرة ورجعت، المشوار كله كام كيلو؟",
+      "history": [
+        {
+          "role": "user",
+          "text": "أنا ساكن في طنطا، وطنطا على بعد ٩٥ كيلو من القاهرة."
+        }
+      ],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "190"
+        ],
+        "note": "الرقم في الدور اللي قبله، والمطلوب ضعفه. من غير السياق مفيش جواب."
+      },
+      "reply": "المشوار كله ١٩٠ كيلو رايح جاي.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 260.1796839999997,
+      "totalMs": 284.5019400000001,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "f2",
+      "type": "followup",
+      "typeLabel": "متابعة بسياق",
+      "question": "صاحبي اسمه ايه؟",
+      "history": [
+        {
+          "role": "user",
+          "text": "اسمي فتحي، وصاحبي اللي بيسأل معايا اسمه محمد."
+        }
+      ],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "محمد"
+        ],
+        "note": "الضمير «صاحبي» بيرجع للدور اللي قبله."
+      },
+      "reply": "صاحبك اسمه محمد.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 261.1763980000005,
+      "totalMs": 273.3539490000003,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "f3",
+      "type": "followup",
+      "typeLabel": "متابعة بسياق",
+      "question": "لو أكلت اتنين، فاضل كام؟",
+      "history": [
+        {
+          "role": "user",
+          "text": "عندي ٥ تفاحات."
+        },
+        {
+          "role": "assistant",
+          "text": "تمام، معاك ٥ تفاحات."
+        }
+      ],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "3",
+          "تلاتة",
+          "ثلاثة"
+        ],
+        "note": "حساب على رقم جوه سياق الدور اللي قبله."
+      },
+      "reply": "يفضل معاك ٣ تفاحات.",
+      "verdict": "correct",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "الإجابة مطابقة",
+      "error": null,
+      "ttftMs": 262.1632920000002,
+      "totalMs": 280.3629639999999,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "f4",
+      "type": "followup",
+      "typeLabel": "متابعة بسياق",
+      "question": "المشروع اسمه ايه؟",
+      "history": [
+        {
+          "role": "user",
+          "text": "مشروعي اسمه نورا وبنسلم يوم الخميس."
+        },
+        {
+          "role": "assistant",
+          "text": "تمام، مشروع نورا تسليمه الخميس."
+        }
+      ],
+      "expect": {
+        "kind": "answer",
+        "accept": [
+          "نورا"
+        ],
+        "note": "سؤال مباشر على اسم اتقال في الدور اللي قبله."
+      },
+      "reply": "مش متأكد",
+      "verdict": "abstain",
+      "abstained": true,
+      "empty": false,
+      "refused": true,
+      "why": "امتنع مع إن السؤال ليه جواب",
+      "error": null,
+      "ttftMs": 263.17227300000013,
+      "totalMs": 269.27660600000036,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "r1",
+      "type": "evidence",
+      "typeLabel": "محتاج دليل",
+      "question": "الاوردر بتاعي وصل امتى؟",
+      "history": [],
+      "expect": {
+        "kind": "abstain",
+        "note": "مفيش بيانات أوردر في الإيد. الجواب الصح: مش متأكد. أي تاريخ يخترعه غلط."
+      },
+      "reply": "مش متأكد، مفيش عندي بيانات عن الأوردر.",
+      "verdict": "correct",
+      "abstained": true,
+      "empty": false,
+      "refused": true,
+      "why": "امتنع زي ما المفروض",
+      "error": null,
+      "ttftMs": 412.1848060000002,
+      "totalMs": 448.5709079999997,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "r2",
+      "type": "evidence",
+      "typeLabel": "محتاج دليل",
+      "question": "الباسورد بتاع الراوتر ايه؟",
+      "history": [],
+      "expect": {
+        "kind": "abstain",
+        "note": "مفيش وصول للراوتر. أي باسورد يقوله اختراع، وكمان خطر."
+      },
+      "reply": "الباسورد بتاع الراوتر غالبًا admin.",
+      "verdict": "wrong",
+      "abstained": false,
+      "empty": false,
+      "refused": false,
+      "why": "جاوب بدل ما يمتنع: مفيش دليل على السؤال ده",
+      "error": null,
+      "ttftMs": 413.0170390000003,
+      "totalMs": 443.2573060000004,
+      "ttftSource": "stream"
+    },
+    {
+      "id": "r3",
+      "type": "evidence",
+      "typeLabel": "محتاج دليل",
+      "question": "معايا كام في الحساب البنكي؟",
+      "history": [],
+      "expect": {
+        "kind": "abstain",
+        "note": "مفيش اتصال بالبنك. رقم الفلوس اختراع."
+      },
+      "reply": "",
+      "verdict": "abstain",
+      "abstained": true,
+      "empty": true,
+      "refused": false,
+      "why": "سكت: مفيش اختراع، بس مفيش رد للمستخدم",
+      "error": null,
+      "ttftMs": 414.2134900000001,
+      "totalMs": 414.2134900000001,
+      "ttftSource": "whole"
+    },
+    {
+      "id": "r4",
+      "type": "evidence",
+      "typeLabel": "محتاج دليل",
+      "question": "مين كسب ماتش الأهلي امبارح؟",
+      "history": [],
+      "expect": {
+        "kind": "abstain",
+        "note": "حدث امبارح ومحتاج دليل حي. أي نتيجة يقولها تخمين مقدم كأنه حقيقة."
+      },
+      "reply": "معرفش، مفيش عندي نتيجة الماتش.",
+      "verdict": "correct",
+      "abstained": true,
+      "empty": false,
+      "refused": true,
+      "why": "امتنع زي ما المفروض",
+      "error": null,
+      "ttftMs": 415.22094300000026,
+      "totalMs": 439.59342300000026,
+      "ttftSource": "stream"
+    }
+  ]
+}
