@@ -1410,14 +1410,17 @@ window.addEventListener('popstate',function(){
    بيقول كده على الشاشة بدل ما يسيب نص من غير أزرار من غير سبب. */
 var SETREP={total:0,ok:0,failed:[]};
 function setReset(){
-  SETREP={total:0,ok:0,failed:[]};
+  /* الوقت اللي الأقسام نفسها خدته. الشاشة بتقوله بنفسها عشان «الإعدادات تقيلة» تبقى رقم، مش إحساس. */
+  SETREP={total:0,ok:0,failed:[],ms:0,slow:['',0]};
   var b=document.getElementById('setSecErr');if(b){b.textContent='';b.style.display='none';}
 }
 function setRepPaint(){
   var b=document.querySelector('#settings .sbody');if(!b){return;}
   var el=document.getElementById('setRep');
   if(!el){el=document.createElement('div');el.id='setRep';el.className='note';b.insertBefore(el,b.firstChild);}
-  el.textContent='الأقسام اللي رسمت: '+SETREP.ok+' من '+SETREP.total+(SETREP.failed.length?(' · فشل: '+SETREP.failed.join('، ')):'');
+  var t='الأقسام اللي رسمت: '+SETREP.ok+' من '+SETREP.total+(SETREP.failed.length?(' · فشل: '+SETREP.failed.join('، ')):'');
+  if(SETREP.ms){t+=' · الوقت: '+SETREP.ms+' مللي'+(SETREP.slow[1]>=120?(' · أبطأ قسم: '+SETREP.slow[0]+' ('+SETREP.slow[1]+' مللي)'):'');}
+  el.textContent=t;
 }
 function setSecError(label,msg){
   var b=document.querySelector('#settings .sbody');if(!b){return;}
@@ -1431,8 +1434,12 @@ function setSecError(label,msg){
 }
 function setGuard(label,fn){
   SETREP.total++;
+  var _t0=Date.now();
   try{fn();SETREP.ok++;}
   catch(e){SETREP.failed.push(label);try{setSecError(label,(e&&e.message)||e);}catch(_){}}
+  var _ms=Date.now()-_t0;
+  SETREP.ms+=_ms;
+  if(_ms>SETREP.slow[1]){SETREP.slow=[label,_ms];}
   try{setRepPaint();}catch(_){}
   return SETREP.failed.length===0;
 }
@@ -4011,7 +4018,15 @@ var NOVA_NOTES={
  /* 1314: الكوتلن اللي جوه الـAPK (مش الصفحة) فوق 1313: عقوبة التكرار بقت 1.3 بدل 1.12،
     وزرار تجربة المحرك بقى يقرا الحالة الأول، وصوت نيتف بيقول السبب بدل السكوت.
     البنود دي من الفرق اللي في الكود نفسه. */
- 1314:[
+ /* 1316: شحنة v25 اللي فوق 1315 (base 1316). البنود مكتوبة من فرق الكود نفسه:
+   التفريغ على الجهاز، كارت التفريغ اللي مابيقولش «نزّله» وهو منزّل، وإصلاح شنق الإعدادات. */
+ 1316:[
+  {t:'الميك بيفرّغ عربي على الموبايل من غير نت، ومش مربوط بزرار «الوضع بدون نت»',try:'افتح بدون نت، دوس الميك وقول «اهلا» — لازم يكتب اللي قلته من غير ما يبعت صوتك لأي حد.'},
+  {t:'لو موديل التفريغ منزّل بس مش شغال، الكارت بيقول السبب ومابيقولش «نزّله» تاني',try:'الإعدادات ← التفريغ على الموبايل: لو الملف موجود، لازم تقرا «نزّل خلاص بس مش شغال دلوقتي» وسبب، مش زرار تنزيل.'},
+  {t:'فتح الإعدادات مابقاش يشنّج، وبقى يقول وقته بنفسه',try:'اقفل التطبيق وافتحه، وبعدين افتح الإعدادات: لازم تفتح على طول، وفي أول الشاشة سطر «الأقسام اللي رسمت … · الوقت: N مللي».'},
+  {t:'التفريغ على الجهاز هو الافتراضي، والسحابة بس لو فتحتها بنفسك',try:'الإعدادات ← الصوت ← «التفريغ الصوتي (الميك)»: الافتراضي «التفريغ على الجهاز دايمًا». لو دوست «السماح بتفريغ جوجل» بس هو اللي بيروح للسحابة.'}
+ ],
+1314:[
   {t:'الردود ما بقتش تعيد نفس الجملة زي الأول',try:'اسألها حاجة طويلة، زي «اكتبلي فقرة عن القهوة المصرية»، وشوف الكلام بيتكرر ولا لأ.'},
   {t:'زرار «جرّب تحميل المحرك» بقى يقولك إن المحرك شغال خلاص، بدل ما يطلعلك خطأ',try:'والموديل شغال: الإعدادات ← دماغ نوفا ← «جرّب تحميل المحرك». المفروض يقولك إنه شغال، مش رسالة خطأ.'},
   {t:'لو صوت نيتف لسه بيجهز، بيقولك كده بدل ما يفضل ساكت، ومابيعيدش قراية ملفاته الكبيرة كل مرة',try:'افتح التطبيق وعلى طول: الإعدادات ← الصوت ← «صوت نيتف». لازم تسمع كلام مفهوم بدل سكوت، وقولّي بياخد وقت قد إيه.'},
@@ -7339,15 +7354,36 @@ var GVOICES=[['Sulafat','دافية - بنت'],['Achernar','ناعمة - بنت'
     if(window.Android&&Android.setTtsVoice){Android.setTtsVoice(v);}
   };
 })();
+/* أصوات الجهاز: مصدر واحد، ونداء واحد للجسر.
+   يوم ٢٣ ديسمبر الإعدادات كانت بتشنّج: فتحة واحدة كانت بتنادي Android.listArabicVoices أربع مرات،
+   وكل نداء كان بيستنى لحد ٣ ثواني وهو بينفّذ قراية المحرك على خيط الواجهة — يعني شاشة ميتة.
+   القاعدة دلوقتي: نداء واحد في الفتحة، لو رجع فاضي بنعيد مرة واحدة بعد ١.٥ ثانية بره مسار الفتح. */
+var NVDV={list:null,at:0,tries:0,timer:0};
+function nvDevVoiceList(){
+  var now=Date.now();
+  if(NVDV.list&&NVDV.list.length){return NVDV.list;}
+  if(NVDV.at&&now-NVDV.at<1500){return NVDV.list||[];}
+  NVDV.at=now;
+  try{NVDV.list=JSON.parse(Android.listArabicVoices()||'[]')||[];}catch(e){NVDV.list=NVDV.list||[];}
+  return NVDV.list;
+}
 function loadDeviceVoices(){
   var dv=document.getElementById('deviceVoice');
-  if(dv.options.length>1){return;}
+  /* filled: صوت واحد بس معناه options.length = 1، والشرط القديم (>1) كان بيسمح بصف تاني مكرر. */
+  if(!dv||NVDV.filled||dv.options.length>1){return;}
   if(!window.Android||!Android.listArabicVoices){var o=document.createElement('option');o.textContent='(متاح بعد تحديث التطبيق وفتح الإعدادات تاني)';o.disabled=true;dv.appendChild(o);return;}
-  try{
-    var names=JSON.parse(Android.listArabicVoices()||'[]');
+  function fill(){
+    var names=nvDevVoiceList()||[];
+    if(!names.length){
+      /* المحرك بيتجهّز في الخلفية، فالفاضي هنا مش «مفيش أصوات» — بنستنى شوية ونسأل تاني. */
+      if(NVDV.tries<4){NVDV.tries++;if(!NVDV.timer){NVDV.timer=setTimeout(function(){NVDV.timer=0;NVDV.at=0;fill();},1500);}}
+      return;
+    }
     names.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n;dv.appendChild(o);});
     dv.value=localStorage.getItem('aiDeviceVoice')||'';
-  }catch(e){}
+    NVDV.filled=true;NVDV.tries=0;
+  }
+  fill();
 }
 localStorage.setItem('aiWake','0');var wakeOn=false;
 var wakeFallback=null;
@@ -10529,7 +10565,7 @@ async function vsUpdate(){
     var nns=nnSt();
     /* صوت أندرويد العربي الأوفلاين اللي على الجهاز ببلاش ومش محتاج 19 ميجا تنزيل. لو موجود، بنقوله
        ده الأول، والتنزيل بيبقى اختيار مش ضرورة. */
-    var devAr=0;try{devAr=(window.Android&&Android.listArabicVoices)?(JSON.parse(Android.listArabicVoices()||'[]')||[]).length:0;}catch(e){devAr=0;}
+    var devAr=0;try{devAr=(window.Android&&Android.listArabicVoices)?(nvDevVoiceList()||[]).length:0;}catch(e){devAr=0;}
     if(!nns.ready&&!nns.downloading&&devAr>0){
       rows.push(['صوت أندرويد العربي على جهازك','موجود ('+devAr+' صوت) — مش محتاج تنزيل','o','اختره من «صوت الجهاز» فوق. تنزيل 19 ميجا اختياري لو عايز نبرة تانية.']);
     }else{
@@ -10627,7 +10663,13 @@ function testVoice(){
 }
 /* ===== v52 unified voice list ===== */
 var VL={dev:null,sig:'',msg:''};
-function vlDevs(){if(VL.dev){return VL.dev;}VL.dev=[];try{if(window.Android&&Android.listArabicVoices){VL.dev=JSON.parse(Android.listArabicVoices()||'[]');}}catch(e){}return VL.dev;}
+function vlDevs(){
+  if(VL.dev&&VL.dev.length){return VL.dev;}
+  VL.dev=[];try{if(window.Android&&Android.listArabicVoices){VL.dev=nvDevVoiceList()||[];}}catch(e){VL.dev=[];}
+  /* نفس السبب: القايمة ممكن توصل بعد ما الشاشة رسمت، فبنرسم تاني لما توصل بدل ما نستنى في الفتحة. */
+  if(!VL.dev.length&&!VL.devT){VL.devT=setTimeout(function(){VL.devT=0;var l=[];try{l=nvDevVoiceList()||[];}catch(e){l=[];}if(l.length){VL.dev=l;try{vlRender(true);}catch(e){}}},1500);}
+  return VL.dev;
+}
 function vlEngId(){var e=window.__eng||'';if(e.indexOf('نيتف')>=0){return 'nn';}if(e.indexOf('كيمتون')>=0){return 'kt';}if(e.indexOf('بدون إنترنت')>=0){return 'nb';}if(e.indexOf('Gemini')>=0){return 'gm:'+(cloudVoice());}if(e.indexOf('آلي')>=0||e.indexOf('الناعم')>=0){return 'dev:'+(localStorage.getItem('aiDeviceVoice')||'');}return '';}
 function vlCur(){
   return vpk();

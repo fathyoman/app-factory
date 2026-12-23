@@ -92,9 +92,24 @@ public final class NovaSpeech implements SpeechChain.Host {
     private Object focusRequest = null;
 
     /* ---- the phone's own engine: the fallback, and the plain speak() path ---- */
-    private TextToSpeech tts;
-    private boolean ttsReady = false;
+    /* Read from the voice-list worker as well as the UI thread: the lists are built off the UI
+       thread now, so these two are published to it rather than kept to one thread. */
+    private volatile TextToSpeech tts;
+    private volatile boolean ttsReady = false;
     private boolean ttsIniting = false;
+
+    /* The lists the settings screen reads. See VoiceListCache: the caller never waits, and the read
+       runs on its own thread. Before this, one Settings open waited up to twelve seconds. */
+    private final VoiceListCache arabicVoicesCache = new VoiceListCache(
+        () -> readArabicVoices(),
+        r -> { Thread t = new Thread(r, "nova-voice-list"); t.setDaemon(true); t.start(); return kotlin.Unit.INSTANCE; },
+        "[]",
+        () -> System.nanoTime() / 1_000_000L);
+    private final VoiceListCache enginesCache = new VoiceListCache(
+        () -> readEngines(),
+        r -> { Thread t = new Thread(r, "nova-engine-list"); t.setDaemon(true); t.start(); return kotlin.Unit.INSTANCE; },
+        "[]",
+        () -> System.nanoTime() / 1_000_000L);
     private final LinkedList<SysReq> ttsQueue = new LinkedList<SysReq>();
     private volatile String ttsState = "none";
     private volatile String ttsErr = "";
@@ -140,38 +155,36 @@ public final class NovaSpeech implements SpeechChain.Host {
         this.chain = new SpeechChain(this);
     }
 
-    /** Every engine installed on this phone, as JSON, so the screen can offer the choice. */
+    /**
+     * Every engine installed on this phone, as JSON, so the screen can offer the choice.
+     *
+     * Never waits: this is called from the WebView bridge, and a bridge call that waits is a frozen
+     * screen (23 December, Settings hung until the app was force-closed). The list is read on a
+     * worker thread and cached; the caller gets "[]" until the first read lands.
+     */
     public String enginesJson() {
-        final String[] out = new String[] { "[]" };
-        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        ui.post(new Runnable() {
-            public void run() {
-                try {
-                    ensureTts();
-                    if (tts != null) {
-                        String pref = enginePref();
-                        String def = "";
-                        try { def = tts.getDefaultEngine(); } catch (Throwable ignored) {}
-                        StringBuilder b = new StringBuilder("[");
-                        boolean first = true;
-                        for (android.speech.tts.TextToSpeech.EngineInfo e : tts.getEngines()) {
-                            if (!first) { b.append(","); }
-                            b.append("{\"name\":\"").append(e.name.replace("\"", "")).append("\",")
-                             .append("\"label\":\"").append(String.valueOf(e.label).replace("\"", "").replace("\n", " ")).append("\",")
-                             .append("\"def\":").append(e.name.equals(def)).append(",")
-                             .append("\"on\":").append(e.name.equals(pref)).append("}");
-                            first = false;
-                        }
-                        b.append("]");
-                        out[0] = b.toString();
-                    }
-                } catch (Throwable ignored) {
-                }
-                latch.countDown();
-            }
-        });
-        try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
-        return out[0];
+        return enginesCache.get();
+    }
+
+    /** The engines read itself. Runs on the voice-list worker, never on the caller's thread. */
+    private String readEngines() {
+        TextToSpeech e = readyEngine();
+        if (e == null) { try { ensureTts(); } catch (Throwable ignored) { } return null; }
+        String pref = enginePref();
+        String def = "";
+        try { def = e.getDefaultEngine(); } catch (Throwable ignored) { }
+        StringBuilder b = new StringBuilder("[");
+        boolean first = true;
+        for (android.speech.tts.TextToSpeech.EngineInfo info : e.getEngines()) {
+            if (!first) { b.append(","); }
+            b.append("{\"name\":\"").append(info.name.replace("\"", "")).append("\",")
+             .append("\"label\":\"").append(String.valueOf(info.label).replace("\"", "").replace("\n", " ")).append("\",")
+             .append("\"def\":").append(info.name.equals(def)).append(",")
+             .append("\"on\":").append(info.name.equals(pref)).append("}");
+            first = false;
+        }
+        b.append("]");
+        return b.toString();
     }
 
     /** Choose an engine by name, or "" to go back to the phone's default. Re-creates the engine. */
@@ -247,37 +260,47 @@ public final class NovaSpeech implements SpeechChain.Host {
     public void probe() { ensureTts(); }
 
     /** The Arabic voices this phone can actually speak offline, as a JSON array. */
+    /**
+     * The Arabic voices this phone can speak offline, as JSON.
+     *
+     * Same rule as {@link #enginesJson()}: the caller never waits. Four of these in one Settings
+     * open, each waiting three seconds on a latch while the engine was queried on the UI thread,
+     * is what froze the screen on 23 December.
+     */
     public String arabicVoicesJson() {
-        final String[] out = new String[] { "[]" };
-        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        ui.post(new Runnable() {
-            public void run() {
-                try {
-                    ensureTts();
-                    if (tts != null) {
-                        java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
-                        if (vs != null) {
-                            StringBuilder b = new StringBuilder("[");
-                            boolean first = true;
-                            for (android.speech.tts.Voice v : vs) {
-                                if (v.getLocale() != null && v.getLocale().getLanguage() != null
-                                    && v.getLocale().getLanguage().startsWith("ar") && !v.isNetworkConnectionRequired()) {
-                                    if (!first) { b.append(","); }
-                                    b.append("\"").append(v.getName().replace("\"", "")).append("\"");
-                                    first = false;
-                                }
-                            }
-                            b.append("]");
-                            out[0] = b.toString();
-                        }
-                    }
-                } catch (Throwable ignored) {
-                }
-                latch.countDown();
+        return arabicVoicesCache.get();
+    }
+
+    /** The voices read itself. Runs on the voice-list worker, never on the caller's thread. */
+    private String readArabicVoices() {
+        TextToSpeech e = readyEngine();
+        if (e == null) { try { ensureTts(); } catch (Throwable ignored) { } return null; }
+        java.util.Set<android.speech.tts.Voice> vs = e.getVoices();
+        if (vs == null) { return null; }
+        StringBuilder b = new StringBuilder("[");
+        boolean first = true;
+        for (android.speech.tts.Voice v : vs) {
+            if (v.getLocale() != null && v.getLocale().getLanguage() != null
+                && v.getLocale().getLanguage().startsWith("ar") && !v.isNetworkConnectionRequired()) {
+                if (!first) { b.append(","); }
+                b.append("\"").append(v.getName().replace("\"", "")).append("\"");
+                first = false;
             }
-        });
-        try { latch.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
-        return out[0];
+        }
+        b.append("]");
+        return b.toString();
+    }
+
+    /**
+     * The engine when it is ready, or null when it is not there yet — never a wait.
+     *
+     * A read that is not ready starts the engine and comes back empty; the init callback below
+     * refreshes the list the moment the engine reports ready. The speech path has no sleep, join or
+     * wait in it (a test holds that), and this is why it does not need one.
+     */
+    private TextToSpeech readyEngine() {
+        TextToSpeech e = tts;
+        return (ttsReady && e != null) ? e : null;
     }
 
     public String state() { return ttsState; }
@@ -640,6 +663,8 @@ public final class NovaSpeech implements SpeechChain.Host {
                     });
                     applyVoice();
                     ttsReady = true;
+                    /* The engine is up: the lists are read now, on the worker, never here. */
+                    try { arabicVoicesCache.refresh(); enginesCache.refresh(); } catch (Throwable ignored) { }
                     log("tts_init_done", -1, -1, "state=" + ttsState);
                     drainTtsQueue();
                 } else {
