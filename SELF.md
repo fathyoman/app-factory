@@ -30,7 +30,7 @@
   - أزرار: أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
-  - أزرار: افتح التصحيح اللاسلكي، خيارات المطور، وصّل نوفا بالموبايل، شاشة المطورين، إلغاء الربط
+  - أزرار: افتح التصحيح اللاسلكي، شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
   - أزرار: إقران يدوي، اتصل على البورت ده، رجوع للقايمة، ادّي كل الصلاحيات، اشيل، اقرا الصلاحيات تاني، قواعد البوابة، رجوع للأدوات، رجوع للأدوات
 - **bkPage** (bkPage) — g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-
@@ -41,10 +41,10 @@
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:2638
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8904
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8922
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:10366
-  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، الإشعارات، اتصل، القدرات، افحص الصوت
+- **الشاشة الحية** (live) — ai-agent/index.html:10384
+  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
@@ -420,7 +420,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (87)
+## الأدوات (89)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -462,6 +462,8 @@
 | stop_music | Stop the currently playing music |  |
 | morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  |
 | phone_task | Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do |  |
+| connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  |
+| phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  |
 | call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال,اتصل,كلم,رن,تليفون,مكالمه,جهات الاتصال,ارقام |
 | take_photo | صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش ت | كاميرا,كاميره,صور,صوّر,صورة,فوتو,التقط |
 | whatsapp_summary | Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can su |  |

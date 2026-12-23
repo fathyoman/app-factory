@@ -40,6 +40,9 @@
     /* الكاميرا: تطبيق الكاميرا بيتفتح؛ دليل الصورة هو الصورة نفسها، مش النداء. */
     take_photo:        { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     phone_task:        { s: 'D', h: 'agent', ck: 'agent_state', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    /* الإقران من الشات: بيتغيّر حالة الجهاز، والدليل هو حالة الإقران نفسها (pairStatusJson). */
+    connect_phone:     { s: 'D', h: 'agent', ck: 'agent_state', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    phone_control:     { s: 'D', h: 'agent', ck: 'agent_state', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     notify:            { s: 'D', h: 'notification', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     toast:             { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     speak:             { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },

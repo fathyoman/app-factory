@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "c184b3f",
-      "by": "execute-not-ask",
-      "at": "2026-12-23T11:32:37.600Z"
+      "since": "97cadce",
+      "by": "chat-control-tools",
+      "at": "2026-12-23T11:39:51.154Z"
     }
   ]
 }

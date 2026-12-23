@@ -3688,6 +3688,7 @@ function personaLead(){
      السطر ده بييجي من السجل الحقيقي، والقاعدة بتمنع أي كلام عن القدرات قبل قرايته. */
   try{var _cl=capRegistryLine();if(_cl){s+=' '+_cl;}}catch(e){}
   /* فتحي (سكرين شوتس ٢٣ ديسمبر): «حسه غبي» — بتسأل «تحب أفتحلك؟» على حاجة بترجع. */
+  s+=' أي حاجة في تبويب «التحكم في الموبايل» تتنفّذ من الشات بأداة (connect_phone للربط، phone_control لفتح خيارات المطور/الوصول للإشعارات/أدوات الموبايل/الرجوع/قراية القدرات) — التبويب للعرض والطوارئ، مش الطريق الأساسي، وماتقولش له «افتح الإعدادات» وهو بيسألك من الشات.';
   s+=' قاعدة التنفيذ: لو العملية بترجع (فتح تطبيق، قراية، تنقّل، بحث، تشغيل، تصوير، ضبط إعداد) نفّذها على طول وقول عملت إيه — ماتسألش «تحب أفتحلك؟» ولا «خلينا نجرب؟». السؤال بس قبل حاجة مش بترجع أو فيها فلوس.';
   /* رقمين مختلفين مش بدائل: القدرات (شغل على الموبايل) والأدوات (أدوات نوفا). من نفس المصدر. */
   try{
@@ -3927,6 +3928,8 @@ var TOOLS=[{function_declarations:[
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
  {name:'morning_summary',description:'Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary',parameters:{type:'OBJECT',properties:{}}},
  {name:'phone_task',description:'Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do something inside another app (send a message, search inside an app, change a setting). Needs the accessibility service from the «تحكم نوفا» screen to be on, and he approves the task in a card each time. Money, banking and password screens are refused by the phone side. If it comes back asking for the accessibility service, say that and point him to that screen.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
+ {name:'connect_phone',description:'Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. Use when he says «وصّل نوفا بالموبايل» or «وصّل التصحيح». Runs the whole chain and reports each stage; it never asks first because pairing can be undone by forgetting the device.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'phone_control',description:'Run one action from the mobile-control screen without going into settings: open the developer options, open notification access, run a Labs tool by id, undo it, or read the capability register. Use this instead of telling him to open settings.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['open_dev','open_notif','lab','undo','caps']},id:{type:'STRING'},arg:{type:'STRING'}},required:['action']}},
  {name:'call_contact',description:'اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإذن القراءة، أو بتكتب الرقم لو قاله. الأداة بتفتح شاشة الاتصال بالرقم جاهز (ACTION_DIAL) وهو اللي يدوس «اتصال» بنفسه؛ المكالمة الفعلية بتحصل بس لو طلب يتصل على طول (call_now) والصلاحية ممنوحة والبوابة سألته ووافق. لو أكتر من واحد مطابق بترجّع الأسامي والأرقام مرقّمة وتسأل مين، ولو مفيش مطابق بتقول كده وتطلب الرقم. ممنوع تخترع رقم أو تختار واحد من نفسك.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'الاسم زي ما قاله، مصري'},number:{type:'STRING',description:'الرقم لو معروف'},call_now:{type:'BOOLEAN',description:'true لو طلب مكالمة على طول'}}}},
  {name:'take_photo',description:'صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش تطبيق كاميرا. هو اللي يدوس زرار التصوير. لما الصورة ترجع بتتحط في المحادثة وبتتربط بالرسالة اللي بعدها، فتقدر تسأله «إيه ده؟» وهو شايفها. لو إذن الكاميرا مقفول بتفتح شاشة الإذن وتقول كده، ولو قفل الكاميرا من غير صورة بتقول مفيش صورة.',parameters:{type:'OBJECT',properties:{note:{type:'STRING',description:'هو عايز يصوّر إيه، لو قال'}}}},
  {name:'whatsapp_summary',description:'Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can summarize them. Use only when he asks about his WhatsApp messages. It is switched off in this build because Google Play policy forbids reading another app notifications; calling it returns that reason, which you can then tell him.',parameters:{type:'OBJECT',properties:{}}},
@@ -3989,7 +3992,7 @@ var CAP_GROUPS=[
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc','salma_search'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تحفظ خطوات نجحت كمهارة يعيد استخدامها'},
- {t:'الموبايل',tools:['send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
+ {t:'الموبايل',tools:['connect_phone','phone_control','send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
  {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراءة صفحة، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت'},
@@ -4497,6 +4500,7 @@ var NOVA_NOTES={
   {t:'جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية لما الجسر مش متاح',try:'شوف تبويب القدرات: البوابات مكتوبة، واللي ناقص معاه خطوته'},
  ],
  1324:[
+  {t:'التحكم في الموبايل بقى من الشات: أداة connect_phone بتربط التصحيح اللاسلكي وتقول كل مرحلة، وأداة phone_control بتفتح خيارات المطور أو الوصول للإشعارات أو تشغّل أدوات الموبايل وترجّعها وتقرا القدرات',try:'قولها «وصّل نوفا بالموبايل» — لازم تنفّذ وتقول المراحل، مش تقولك افتح الإعدادات'},
   {t:'بقت تنفّذ بدل ما تسأل: فتح تطبيق، قراية، تنقّل، ضبط إعداد — بتعملها وتقول عملت إيه، والسؤال بس قبل حاجة مش بترجع أو فيها فلوس',try:'قولها «افتح الإعدادات» أو «جرب كل حاجة وشوف الشغال» — لازم تنفّذ وتقول النتيجة، مش تسألك تحب تفتح'},
   {t:'الأرقام من مصدرها: عدد القدرات من سجل القدرات، وعدد الأدوات من قايمة الأدوات — ومفيش رقم من الذاكرة',try:'اسألها كام قدرة وكام أداة؛ الرقمين لازم يكونوا متسمّيين ومتفرّقين'},
   {t:'«بيضبط الصوت %undefined» اتصلحت، واسم الأداة مابقاش بيتسرّب في أول الرد (زي .phone_task)',try:'قولها «خلي الصوت ٥٠» وشوف الرد، وقولها حاجة تفتح تطبيق وشوف أول سطر'},
@@ -5789,9 +5793,22 @@ function novaX(name,a){
     var wd={};L('aiWird').filter(function(x){return x.ts>=wk;}).forEach(function(x){wd[x.d]=1;});
     return 'تقرير الأسبوع\nمهام: خلصت '+tk2.filter(function(t){return t.done;}).length+' ومفتوحة '+tk2.filter(function(t){return !t.done;}).length+'\nوقت مسجل: '+tmt+' دقيقة\nأيام الورد: '+Object.keys(wd).length+' من 7';
   }
+  if(name==='connect_phone'){
+    return await phoneConnectFromChat();
+  }
+  if(name==='phone_control'){
+    var act=String((a&&a.action)||'');
+    if(!window.Android){return 'الجسر مش في النسخة دي، فمفيش حاجة أتنفّذ من الشات.';}
+    if(act==='open_dev'){try{if(Android.openDevSettings){Android.openDevSettings();return 'فتحت خيارات المطور. شغّل «التصحيح اللاسلكي» من هناك، وبعدها قوللي «وصّل نوفا» وأنا أكمل.';}}catch(e){}return 'مقدرتش أفتح خيارات المطور في النسخة دي.';}
+    if(act==='open_notif'){try{if(Android.openNotifAccess){Android.openNotifAccess();return 'فتحت شاشة الوصول للإشعارات — ده اللي بيخلي الكود يوصلني من غير كتابة.';}}catch(e){}return 'شاشة الوصول للإشعارات مش متاحة في النسخة دي.';}
+    if(act==='lab'){var lid=String((a&&a.id)||'');if(!lid){return 'قوللي اسم الأداة (id).';}try{if(Android.labsRun){return String(Android.labsRun(lid,String((a&&a.arg)||'')));}}catch(e){return 'الأداة دي مشتغلتش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
+    if(act==='undo'){var uid=String((a&&a.id)||'');if(!uid){return 'قوللي اسم الأداة اللي ترجّعها.';}try{if(Android.labsUndo){return String(Android.labsUndo(uid,String((a&&a.arg)||'')));}}catch(e){return 'الرجوع مشتغلش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
+    if(act==='caps'){return capStatus();}
+    return 'عملية مش معروفة: '+act;
+  }
   return undefined;
 }
-var DRYSIDE={cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_reminder:1,notify:1,open_app:1,play_music:1,stop_music:1,create_file:1,add_routine:1,remove_routine:1,build_app:1,add_place_alert:1,share_text:1,save_note:1,add_task:1,complete_task:1,card_add:1,save_skill:1,copy_text:1,speak:1,toast:1,set_volume:1,flashlight:1};
+var DRYSIDE={connect_phone:1,phone_control:1,cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_reminder:1,notify:1,open_app:1,play_music:1,stop_music:1,create_file:1,add_routine:1,remove_routine:1,build_app:1,add_place_alert:1,share_text:1,save_note:1,add_task:1,complete_task:1,card_add:1,save_skill:1,copy_text:1,speak:1,toast:1,set_volume:1,flashlight:1};
 /* A report is not a side effect: self_check stays real even in dry mode. */
 var DRYREAD={self_check:1,day_digest:1};
 function dryOn(){return localStorage.getItem('aiDry')==='1';}
@@ -5809,6 +5826,7 @@ var GATEKIND={
   fill_form:'reversible',
   day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
+  connect_phone:'change',phone_control:'change',
   kb_search:'read',salma_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
   secret_scan:'read',link_check:'read',asset_list:'read',net_check:'read',morning_summary:'read',
   /* بيتغيّر محليًا، ولقطته بترجّعه بالظبط */
@@ -14165,6 +14183,25 @@ function brPairAuto(){var b=brB();if(!b)return;brOut('brPairOut','بيقرن…'
 /* إقران بضغطة واحدة: بورت من mDNS، كود من شاشة الإقران، ومفيش كتابة. */
 var brPairT=0;
 function brLine(txt,col){var e=document.getElementById('brPairLine');if(e){e.textContent=txt||'';if(col){e.style.color=col;}}}
+/* الإقران من الشات: نفس سلسلة الشاشة، وبنقول كل مرحلة زي ما بتحصل. */
+async function phoneConnectFromChat(){
+  var b=null;
+  try{b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){b=null;}
+  if(!b){return 'الجسر مش في النسخة دي، فمش قادر أقرن. ده محتاج نسخة فيها التحكم في الموبايل.';}
+  var log=[];
+  try{var first=b.pairOneTap();if(first){log.push(String(first));}}catch(e){log.push('البداية ماقبلتش: '+((e&&e.message)||e));}
+  if(!log.length){log.push('بدأت الإقران.');}
+  var deadline=Date.now()+60000,last='';
+  while(Date.now()<deadline){
+    await new Promise(function(r){setTimeout(r,800);});
+    var st={};try{st=JSON.parse((b.pairStatusJson&&b.pairStatusJson())||'{}');}catch(e){st={};}
+    if(st.stage&&st.stage!==last){last=st.stage;log.push(st.stage);}
+    if(st.paired&&st.connected){log.push('اتقرن واتوصل. جرّب أي أمر على الموبايل دلوقتي.');return log.join('\n');}
+    if(st.why&&!st.paired&&!st.running){log.push('وقف: '+st.why);return log.join('\n');}
+  }
+  log.push('لسه بيحاول بعد دقيقة. لو محتاج خطوة منك، هتلاقيها في السطر اللي فوق.');
+  return log.join('\n');
+}
 function brPairOneTap(){
   var b=brB();if(!b||!b.pairOneTap){brLine('الجسر مش متاح في النسخة دي.','#fca5a5');return;}
   var first='';try{first=b.pairOneTap();}catch(e){first=String(e);}
