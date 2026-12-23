@@ -98,6 +98,9 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     nvIdbPut: (html, cb) => cb(storeOk),
     nvIdbGetKey: (k, cb) => cb(null),
     nvIdbPutKey: (k, v, cb) => cb && cb(),
+    /* بوابة الفحص ليها تستها لوحدها (ota-gate.test.mjs). هنا بنعزلها عشان التست ده يفضل عن
+       مسار التنزيل والتطبيق نفسه، والحزمة الوهمية بتاعته مش صفحة حقيقية. */
+    nvBundleCheck: () => ({ ok: true, why: [] }),
     fetch: async () => {
       if (abort) {
         const e = new Error('aborted'); e.name = 'AbortError'; throw e;

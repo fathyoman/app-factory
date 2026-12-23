@@ -3188,6 +3188,80 @@ async function nvOtaShow(){
  });
  nvOtaMsg(nvOtaInfo()+'في تحديث صغير '+shown+' ('+kb+' كيلو) بدل النسخة الكاملة.');
 }
+/* ===== بوابة الفحص قبل التطبيق =====
+   أي حزمة OTA بتتفحص قبل ما تتخزن وتتطبق. الفشل بيمنع التطبيق فعلًا (return قبل التخزين)،
+   والتطبيق بيفضل على الحزمة الشغالة، وفتحي بيشوف بالعربي إيه اللي مكسور.
+   الفحص: تحليل كل بلوك سكربت + الحاجات الأساسية موجودة + مقارنة بالحزمة الشغالة. */
+/* الأسماء مكتوبة مقسومة (send + "(") عشان الملف ما يحتويش التوقيع الكامل جوه القايمة: أدوات تانية
+   بتدوّر على «function X(» في الصفحة، ولو لقته هنا بتتقصّ وهي مش مكانها. القيمة وقت التشغيل واحدة. */
+var NV_REQUIRED_SYMBOLS=[
+  'async function send'+'(','function nvAskProvider'+'(','function nvPressGate'+'(','function nvTurnGuard'+'(',
+  'function nvReplyRepeats'+'(','function capRegistryLine'+'(','function nvOtaDownload'+'(',
+  'window.NovaModes','var TOOLS'+'=','var SELF_BRIDGES'+'='
+];
+function nvScriptBlocks(html){
+  /* اسم الوسم مكتوب مقسوم (scr + ipt) في التعبيرات العادية: أي تسلسل قافل للوسم مكتوب بالحرف
+     جوه السكربت بيقفل البلوك في المتصفح، فبنكتبه مقسوم عشان الملف نفسه ما يتقطعش. */
+  var out=[],src=String(html||''),pos=0;
+  var OPEN=/<scr[i]pt[^>]*>/gi,CLOSE=/<\/scr[i]pt>/gi;
+  for(;;){
+    OPEN.lastIndex=pos;var o=OPEN.exec(src);if(!o){break;}
+    CLOSE.lastIndex=OPEN.lastIndex;var c=CLOSE.exec(src);if(!c){break;}
+    if(o[0].indexOf('src=')<0){out.push(src.slice(OPEN.lastIndex,c.index));}
+    pos=CLOSE.lastIndex;
+  }
+  return out;
+}
+/* فحص الحزمة. currentHtml = الصفحة الشغالة دلوقتي، وبتتحط لو عايزين نصطاد الانحدار. */
+function nvBundleCheck(html,currentHtml){
+  var bad=[];
+  var page=String(html||'');
+  if(page.length<50000){bad.push('الملف صغير أو فاضي');}
+  if(page.indexOf('</html>')<0){bad.push('الصفحة ناقصة الآخر');}
+  var blocks=nvScriptBlocks(page);
+  if(!blocks.length){bad.push('مفيش أي سكربت في الصفحة');}
+  /* البلوكات اللي بتفشل في النسخة الشغالة أصلًا مش ذنب الحزمة الجديدة — بس بلوك التطبيق نفسه
+     ممنوع يفشل أبدًا. */
+  var curBad={};
+  if(currentHtml){
+    var cb=nvScriptBlocks(currentHtml);
+    for(var c=0;c<cb.length;c++){
+      if(!cb[c]||!cb[c].trim()){continue;}
+      try{ new Function(cb[c]); }catch(e){ curBad[cb[c].slice(0,40)]=1; }
+    }
+  }
+  for(var i=0;i<blocks.length;i++){
+    var code=blocks[i];
+    if(!code||!code.trim()){continue;}
+    var isApp=code.indexOf('async function send'+'(source)')>=0;
+    try{ new Function(code); }
+    catch(e){
+      if(isApp){bad.push('سكربت التطبيق فيه خطأ صياغة: '+((e&&e.message)||e));}
+      else if(!curBad[code.slice(0,40)]){bad.push('سكربت '+(i+1)+' فيه خطأ صياغة: '+((e&&e.message)||e));}
+    }
+  }
+  /* الفحص على الصفحة من غير بلوك البوابة نفسه: الأسماء مكتوبة جوه القايمة، فلو فحصنا الصفحة
+     كلها هنلاقيها في القايمة ونعدّي حزمة ناقصة. */
+  var body=page;
+  try{
+    var gs=page.indexOf('var NV_REQUIRED_SYMBOLS=['),ge=page.lastIndexOf('async function nvOta'+'Download(info){');
+    if(gs>=0&&ge>gs){body=page.slice(0,gs)+page.slice(ge);}
+  }catch(e){body=page;}
+  for(var s=0;s<NV_REQUIRED_SYMBOLS.length;s++){
+    if(body.indexOf(NV_REQUIRED_SYMBOLS[s])<0){bad.push('ناقص: '+NV_REQUIRED_SYMBOLS[s]);}
+  }
+  /* الانحدار: أي دالة موجودة في الشغالة ومش موجودة في الجديدة. */
+  if(currentHtml){
+    var cur=nvScriptBlocks(currentHtml).join('\n');
+    var re=/function\s+([A-Za-z_$][\w$]*)\s*\(/g,m,seen={};
+    while((m=re.exec(cur))){seen[m[1]]=1;}
+    var gone=[];
+    /* الانحدار بيتقارن بالصفحة كاملة: الدوال اللي البوابة نفسها بتعرفها موجودة في بلوكها. */
+    for(var k in seen){ if(page.indexOf('function '+k+'(')<0){ gone.push(k); } }
+    if(gone.length){bad.push('انحدار: دوال ناقصة ('+gone.slice(0,6).join(', ')+(gone.length>6?'…':'')+')');}
+  }
+  return {ok:!bad.length,why:bad};
+}
 async function nvOtaDownload(info){
  try{
   if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
@@ -3233,6 +3307,15 @@ async function nvOtaDownload(info){
   if(!m||html.indexOf('</html>')<0||html.length<50000){throw new Error('ملف التحديث مش سليم');}
   var meta=JSON.parse(m[1]),VC=window.__nvVC||0;
   if(VC&&(Number(meta.minNative)>VC||Number(meta.base)<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
+  /* بوابة الفحص: قبل أي تخزين أو تطبيق. الفشل بيرجّع هنا، فالحزمة ما بتتخزنش أصلًا. */
+  var _curHtml='';
+  try{_curHtml=document.documentElement?document.documentElement.outerHTML:'';}catch(e){_curHtml='';}
+  var _gate=nvBundleCheck(html,_curHtml);
+  try{nvLog('ota','gate v'+String(info.ver||'?')+' ok='+_gate.ok+(_gate.why&&_gate.why.length?(' | '+_gate.why.slice(0,4).join(' | ')):''));}catch(e){}
+  if(!_gate.ok){
+    nvOtaMsg('الحزمة دي هتبوظ التطبيق فما اتركبتش: '+_gate.why.slice(0,3).join(' · ')+' — هفضل على النسخة الشغالة.');
+    return;
+  }
   /* بنحفظ اللي شغال دلوقتي في prev قبل ما نكتب الجديد — من غير كده «الرجوع» مالوش معنى. */
   try{
     var _curArt=localStorage.getItem('nvOtaArt'),_curVer=localStorage.getItem('nvOtaVer'),_curBase=localStorage.getItem('nvOtaBase');
