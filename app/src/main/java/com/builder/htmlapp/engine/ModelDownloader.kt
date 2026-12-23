@@ -52,13 +52,17 @@ object ModelDownloader {
            the downloader writes one .part, verifies it, then renames, so the peak is one copy plus a
            margin - not the old size + 20 percent. */
         needDiskBytes: Long = size + size / 5,
+        /* المضيف المسموح. الافتراضي هو مضيف الموديل، فالسلوك القديم زي ما هو بالحرف.
+           الحزم بتمرر مضيفها المثبّت في تعريفها (PackSpec.host): القاعدة واحدة — التنزيل
+           مابيبدأش من غير مضيف مثبّت في الكود — والمضيف بس هو اللي بيتغيّر. */
+        allowedHost: String = LlamaSource.HOST,
     ): Result {
         /* One writer per target, or none. A second tap is told so instead of fighting the first. */
         val held = DownloadLock.acquire(dest)
             ?: return Result.Refused("فيه تنزيل شغال بالفعل. استنى لما يخلص.")
         return try {
             downloadLocked(confirmed, dest, open, freeBytes, url, size, sha256, onProgress,
-                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify, out, needDiskBytes)
+                cancelled, resumeFrom, openAt, maxRetries, backoffMs, verify, out, needDiskBytes, allowedHost)
         } finally {
             held.close()
         }
@@ -81,9 +85,10 @@ object ModelDownloader {
         verify: (File) -> Boolean,
         out: (File, Boolean) -> java.io.OutputStream,
         needDiskBytes: Long,
+        allowedHost: String,
     ): Result {
         if (!confirmed) return Result.Refused("محتاج موافقتك بالضغط على تنزيل")
-        if (!url.startsWith("https://" + LlamaSource.HOST + "/")) return Result.Refused("المصدر مش مسموح")
+        if (!url.startsWith("https://" + allowedHost + "/")) return Result.Refused("المصدر مش مسموح")
         try {
             if (verify(dest)) return Result.Done
         } catch (e: Exception) {
