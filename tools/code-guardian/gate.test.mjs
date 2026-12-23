@@ -84,3 +84,20 @@ test('أمر البوابة موجود وبيشتغل', () => {
   assert.ok(r.code === 0 || r.code === 2, 'البوابة لازم ترجع 0 أو 2، مش ' + r.code);
   assert.match(r.out, /الحارس: \d+ مخالفة/);
 });
+
+test('البصمة فيها ملفات متتبَّعة بس — مش مخرجات بناء محلية', () => {
+  // الدرس (23 ديسمبر): البصمة اتبنت من الشجرة المحلية، وفيها libarzphon.so وlibnova_g2p.so
+  // اللي بيتولدوا في البناء ومش متتبَّعين، فالـCI شافهم PROTECTED_DELETED والبوابة بقت حمرا
+  // وأنا محلي أخضر. البصمة لازم تتبني من ملفات git بس.
+  const seal = JSON.parse(readFileSync(new URL('./seal.json', import.meta.url), 'utf8'));
+  const paths = [...new Set((seal.files || []).map((f) => f.path))];
+  assert.ok(paths.length > 0, 'البصمة فاضية');
+  const root = new URL('../../', import.meta.url).pathname;
+  const tracked = new Set(
+    execFileSync('git', ['-C', root, 'ls-files', '--', ...paths], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+      .split('\n')
+      .filter(Boolean)
+  );
+  const untracked = paths.filter((p) => !tracked.has(p));
+  assert.deepEqual(untracked, [], 'ملفات في البصمة مش متتبَّعة في git (هتفشل في الـCI): ' + untracked.join(', '));
+});
