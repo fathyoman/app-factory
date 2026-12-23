@@ -1,27 +1,54 @@
 package com.builder.htmlapp.localbrain
 
 /**
- * Bounds native local inference to one submitted or running job. The model runtime does not always
- * support interruption, so freeing the UI's wait must not queue unbounded work behind that call.
+ * The one native-work slot in the process, with an owner.
+ *
+ * Two bugs lived here. First, [release] had no owner: a worker that finished late could free the
+ * slot a *newer* job had just taken, and then two native calls ran at once on the same model.
+ * Second, a job that hung inside native code held the slot for the life of the process, so every
+ * later question was answered "busy" and nothing ever ran again — the state a phone was found in.
+ *
+ * So: an acquisition carries an owner token, a release only frees the caller's own claim, and a
+ * claim older than [maxHoldMs] is treated as wedged and taken over. The old worker keeps running
+ * (native calls cannot be safely interrupted), but its result is dropped by the generation check
+ * in NovaBrain, and it cannot free the new owner's slot when it finally returns.
  */
-internal class LocalJobSlot {
+internal class LocalJobSlot(private val maxHoldMs: Long = 95_000L) {
     private val lock = Any()
-    private var occupied = false
+    private var owner: Any? = null
     private var startedAtMs = 0L
+    private var takeovers = 0
 
-    fun tryAcquire(nowMs: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
-        if (occupied) return@synchronized false
-        occupied = true
+    /** Acquires the slot for [token]; false while a live claim is held by someone else. */
+    fun tryAcquire(token: Any, nowMs: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        val held = owner
+        if (held != null) {
+            val age = nowMs - startedAtMs
+            if (age in 0..maxHoldMs) return@synchronized false
+            /* Older than any wait the page has: the holder is wedged, not slow. */
+            takeovers++
+        }
+        owner = token
         startedAtMs = nowMs
         true
     }
 
-    fun release() = synchronized(lock) {
-        occupied = false
-        startedAtMs = 0L
+    /** Frees the slot only when [token] is the current owner. A late worker cannot free a newer claim. */
+    fun release(token: Any) = synchronized(lock) {
+        if (owner === token) {
+            owner = null
+            startedAtMs = 0L
+        }
     }
 
-    fun isOccupied(): Boolean = synchronized(lock) { occupied }
+    fun isOccupied(): Boolean = synchronized(lock) { owner != null }
 
     fun startedAtMillis(): Long = synchronized(lock) { startedAtMs }
+
+    fun isWedged(nowMs: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        owner != null && (nowMs - startedAtMs) > maxHoldMs
+    }
+
+    /** How many claims were taken over from a wedged holder. Read by the diagnostic report. */
+    fun takeoverCount(): Int = synchronized(lock) { takeovers }
 }

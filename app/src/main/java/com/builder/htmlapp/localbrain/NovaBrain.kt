@@ -98,6 +98,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val k = kind.trim()
         val id: Int
         val gen: Int
+        /* Every job carries its own claim token, declared out here so the worker and the rejection
+           path release exactly this claim and nothing else. */
+        val claim = Any()
         synchronized(jobLock) {
             if (!jobDone) {
                 /* A job that has outlived its deadline is retired rather than waited on. Without this,
@@ -125,7 +128,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         else "the previous answer never finished"
                     ) + "}"
             }
-            if (!processNativeWorkSlot.tryAcquire()) {
+            if (!processNativeWorkSlot.tryAcquire(claim)) {
                 val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
                     ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
@@ -155,11 +158,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     /* A result is kept only for the job that is still current and has not been retired. */
                     synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
                 } finally {
-                    processNativeWorkSlot.release()
+                    processNativeWorkSlot.release(claim)
                 }
             }
         } catch (t: java.util.concurrent.RejectedExecutionException) {
-            processNativeWorkSlot.release()
+            processNativeWorkSlot.release(claim)
             synchronized(jobLock) {
                 if (jobId == id && jobGen == gen) {
                     jobResult = "{\"ok\":false,\"kind\":\"BUSY\",\"reason\":" +
