@@ -60,3 +60,11 @@ test('a missing provider does not stop the chat or open settings', () => {
   assert.ok(/__nvNoKeySaid/.test(seg), 'it says the line once and carries on');
   assert.ok(!/return;\s*\}\s*\/\* Offline/.test(seg) || /__nvNoKeySaid/.test(seg));
 });
+
+test('the Gemini key never travels in the request URL', () => {
+  // a ?key= in a URL is written to every proxy log and every tool that can see the request
+  assert.ok(!/generateContent\?key=/.test(page), 'no key in a Gemini URL');
+  const posts = [...page.matchAll(/x-goog-api-key/g)];
+  assert.ok(posts.length >= 3, 'the key goes in a header instead, got ' + posts.length);
+  assert.ok(/function gtPost\(url,body,key\)/.test(page), 'the speech POST takes the key as an argument');
+});

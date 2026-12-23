@@ -6316,8 +6316,9 @@ async function maybeSummarize(){
     var t='';
     var gk=localStorage.getItem('geminiKey');
     if(gk){
-      var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':generateContent?key='+encodeURIComponent(gk),{
-        method:'POST',headers:{'Content-Type':'application/json'},
+      /* المفتاح في الهيدر مش في العنوان: أي ?key= بيتسجل في لوج البروكسي وأي أداة بتشوف الـURL. */
+      var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':generateContent',{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gk},
         body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:400}})
       });
       if(!r.ok){return;}
@@ -8113,8 +8114,8 @@ async function describeImage(b64,q){
   var key=gkey();
   if(!key){return {ok:false,err:'الصور محتاجة مفتاح Gemini في الإعدادات'};}
   try{
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':generateContent?key='+encodeURIComponent(key),{
-      method:'POST',headers:{'Content-Type':'application/json'},
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':generateContent',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:b64}},{text:(q||'لخص الصورة دي واوصف أهم حاجة فيها واكتب أي نص ظاهر فيها')+' (رد بالعربي)'}]}],generationConfig:{maxOutputTokens:1200}})
     });
     if(!r.ok){var tx=await r.text();return {ok:false,err:'Gemini '+r.status+': '+tx.slice(0,100)};}
@@ -11260,10 +11261,12 @@ function gtPcmAll(list){
   return g;
 }
 function gtPcm(b64){return gtPcmAll([b64]);}
-async function gtPost(url,body){
+async function gtPost(url,body,key){
   var ac=new AbortController();var tm=setTimeout(function(){ac.abort();},25000);
   try{
-    var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal});
+    /* المفتاح في هيدر لو اتبعت، مش في العنوان: ?key= بيتسجل في أي لوج. */
+    var hd={'Content-Type':'application/json'};if(key){hd['x-goog-api-key']=String(key);}
+    var r=await fetch(url,{method:'POST',headers:hd,body:JSON.stringify(body),signal:ac.signal});
     var j=null;try{j=await r.json();}catch(e){}
     return {ok:r.ok,status:r.status,j:j,msg:(j&&j.error&&j.error.message)||''};
   }finally{clearTimeout(tm);}
@@ -11286,7 +11289,7 @@ async function gtFetch(text,voice){
     }
   }
   try{
-    var r2=await gtPost(base+'models/gemini-2.5-flash-preview-tts:generateContent?key='+encodeURIComponent(key),{contents:[{parts:[{text:cloudStyle()+': '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+    var r2=await gtPost(base+'models/gemini-2.5-flash-preview-tts:generateContent',{contents:[{parts:[{text:cloudStyle()+': '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}},key);
     if(r2.ok){var b2l=gtB64All(r2.j);var b2=b2l.length?b2l[0]:null;if(b2){GT.model='2.5-preview';GT.ms=Date.now()-t0;GT.err='';GT.ok++;var pcmB=gtPcmAll(b2l);if(pcmB){GT.fmt+=' chars='+String(text||'').length;return pcmB;}}}
     else{last+=' | 2.5: http '+r2.status+(r2.msg?(' '+r2.msg.slice(0,100)):'');}
   }catch(e){last+=' | 2.5: '+(e&&e.message||e);}
