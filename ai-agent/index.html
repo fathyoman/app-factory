@@ -678,13 +678,13 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="inputRow">
 <button id="nvModelPill" type="button" onclick="try{NovaPin.sheet()}catch(e){}" aria-label="اختار الموديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span id="nvModelPillT">تلقائي</span></button>
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
-<input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send('typed')">
+<input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')nvPress('typed')">
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
 <button id="camBtn" onclick="openCamera()" aria-label="camBtn"></button>
 <button id="studyBtn" onclick="toggleStudy()" aria-label="studyBtn"></button>
 <button id="micBtn" onclick="toggleMic()" aria-label="micBtn"></button>
-<button id="sendBtn" onclick="send('typed')">&#10148;</button>
+<button id="sendBtn" onclick="nvPress('typed')">&#10148;</button>
 </div>
 <div id="live">
 <div class="top"><button class="rb" id="liveSet" aria-label="settings"></button><button class="rb" id="liveTr" aria-label="chat"></button></div>
@@ -5803,7 +5803,9 @@ function novaX(name,a){
     return 'تقرير الأسبوع\nمهام: خلصت '+tk2.filter(function(t){return t.done;}).length+' ومفتوحة '+tk2.filter(function(t){return !t.done;}).length+'\nوقت مسجل: '+tmt+' دقيقة\nأيام الورد: '+Object.keys(wd).length+' من 7';
   }
   if(name==='connect_phone'){
-    return await phoneConnectFromChat();
+    /* ممنوع await هنا: novaX مش async، وawait جوه دالة عادية خطأ صياغة بيوقف السكربت كله.
+       الوعد بيرجع زي ما هو، واللي بينادي runToolInner بيستناه. */
+    return phoneConnectFromChat();
   }
   if(name==='phone_control'){
     var act=String((a&&a.action)||'');
@@ -9659,7 +9661,56 @@ function visionFieldsLine(fields){
   return fields.map(function(f){return f.kind+': '+f.value;}).join(' · ');
 }
 
+/* ===== بوابة الدوسة وحارس الدور =====
+   المشكلة اللي اتحلت: دوسة مزدوجة على الزرار كانت بتفتح دورين، والرد بيتكرر. الحل القديم كان قفل
+   على الدور نفسه من غير تفكيك مضمون، فعلق الشات. الحل هنا: قفل صغير على الدوسة (مستحيل يعلّق لأنه
+   بيعدي لوحده بعد نص ثانية)، وحارس دور بيتفك من مكانين: finally، ومؤقت مستقل بيفكّه مهما حصل. */
+function nvPressGate(ms){
+  var last=-1e9;
+  return function(now){
+    now=(typeof now==='number')?now:Date.now();
+    if(now-last<ms){return false;}
+    last=now;return true;
+  };
+}
+/* ٥٠٠ مللي على الزرار وEnter: الدوسة التانية في النص ثانية دي بتتشاف ومابتفتحش دور. */
+var NV_PRESS=nvPressGate(500);
+function nvPress(source){
+  if(!NV_PRESS()){return;}
+  try{send(source);}catch(e){try{nvLog('err','press: '+((e&&e.message)||e));}catch(_e){}}
+}
+/* حارس الدور: دور واحد بس في نفس الوقت. التفكيك مضمون بطريقتين مستقلتين:
+   (أ) finally — بينجح ويفشل ويرمي استثناء؛ (ب) مؤقت بيفكّه بعد المهلة حتى لو الدور اتعلق ومابقاش يرد.
+   مفيش مسار بيرجع من enter قبل ما يتأكد إن المؤقت اشتغل: لو ماشتغلش، الدور بيترفض. */
+function nvTurnGuard(ms){
+  var busy=false,timer=null;
+  function release(why){
+    busy=false;
+    if(timer){try{clearTimeout(timer);}catch(e){}timer=null;}
+    try{nvLog('t','turn guard released: '+why);}catch(e){}
+  }
+  return {
+    enter:function(){
+      if(busy){return false;}
+      busy=true;
+      try{
+        timer=setTimeout(function(){timer=null;release('timeout '+ms+'ms');},ms);
+        if(!timer){busy=false;return false;}
+      }catch(e){busy=false;return false;}
+      return true;
+    },
+    leave:function(){release('done');},
+    busy:function(){return busy;},
+    ms:ms
+  };
+}
+/* ٤٥ ثانية: أطول من أي رد شفناه (٧٣ ثانية كان دورين)، وأقصر من إن الشات يبان واقف. */
+var NV_TURN_GUARD=nvTurnGuard(45000);
+
 async function send(source){
+  /* دوسة تانية والدور شغال: مفيش دور تاني. */
+  if(!NV_TURN_GUARD.enter()){return;}
+  try{
   var turnGen=CHATGEN;
   try{
     /* أدوات الدور اللي فاتت بتتاح للتوجيه لما النية تبقى مش واضحة (سؤال متابعة). */
@@ -10409,6 +10460,7 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
+  }finally{NV_TURN_GUARD.leave();}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();

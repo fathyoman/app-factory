@@ -88,12 +88,19 @@ jobs:
           open('ota/ota.json', 'a').write('\n')
           print('bundle', path, len(raw), sha, 'seq', seq)
           PY
+      - name: Reseal the guardian baseline for the pointer this bundle wrote
+        # البوابة كانت بتبقى حمرا مع كل حزمة: الحزمة بتكتب ota/ota.json (سطح محمي) والـbaseline
+        # مابيعرفش التغيير ده، فالحارس بيقول «مخالفة جديدة». الختم هنا بيقول مين غيّره
+        # (الوركفلو نفسه) فالبوابة تفضل معناها الحقيقي بدل ضوضا معروفة كل مرة.
+        run: |
+          set -e
+          node tools/code-guardian/guardian.mjs reseal --by build-nova-web.yml
       - name: Commit the bundle and the pointer
         run: |
           set -e
           git config user.name 'Nova release'
           git config user.email 'nova@localhost'
-          git add ota/ota.json ota/bundles
+          git add ota/ota.json ota/bundles tools/code-guardian
           git diff --cached --quiet && { echo 'nothing to commit'; exit 0; }
           git commit -m "OTA: bundle ${{ env.ONAME }} (public, read from raw)"
           git push

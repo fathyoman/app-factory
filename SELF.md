@@ -41,9 +41,9 @@
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:2638
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8984
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:8986
   - أزرار: صوّر، dockMute، nvModelPill، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:10477
+- **الشاشة الحية** (live) — ai-agent/index.html:10529
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
@@ -154,7 +154,7 @@
 | camBtn | camBtn | openCamera() | camBtn |
 | studyBtn | studyBtn | toggleStudy() | studyBtn |
 | micBtn | micBtn | toggleMic() | micBtn |
-| sendBtn | زرار send | send('typed') | send('typed') |
+| sendBtn | زرار nvPress | nvPress('typed') | nvPress('typed') |
 | liveSet | settings |  | settings |
 | liveTr | chat |  | chat |
 | liveEnd | end |  | end |
