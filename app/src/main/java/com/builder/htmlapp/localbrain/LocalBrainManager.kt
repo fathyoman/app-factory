@@ -108,6 +108,11 @@ class LocalBrainManager(
                 val before = safeMemory()
                 val t0 = clock()
                 e = engineFactory()
+                /* The engine that reserves the heavy-model slot itself must reserve it as THIS
+                   manager: the manager already holds the slot for this model, and an engine that
+                   reserved under a name of its own would be refused by its own manager (23 December:
+                   «فيه موديل تقيل شغال (دماغ نوفا)» على أول سؤال في الوضع بدون نت). */
+                (e as? SlotBound)?.bindSlot(slotKey)
                 e.load(file.absolutePath, cacheDir()?.absolutePath, maxTokens)
                 val ms = clock() - t0
                 engine = e

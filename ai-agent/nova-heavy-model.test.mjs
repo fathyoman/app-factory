@@ -47,15 +47,22 @@ check(/private val slot: HeavyModelSlot = HeavyModelSlot\.process/.test(mgr),
 
 /* ---- موديل الأوامر (llama.cpp): نفس البوابة ---- */
 check(/import com\.builder\.htmlapp\.localbrain\.HeavyModelSlot/.test(jni), 'محرك llama بيستورد البوابة');
-check(/HeavyModelSlot\.process\.tryReserve\(SLOT_OWNER, SLOT_LABEL\)/.test(jni), 'محرك llama بيحجز المكان');
+/* المحرك بيحجز بمفتاحه، والافتراضي لسه SLOT_OWNER؛ والمدير بيبلّغه مفتاحه قبل التحميل عشان
+   ما يبقوش حجزين لنفس الموديل (23 ديسمبر: «فيه موديل تقيل شغال (دماغ نوفا)» على أول سؤال). */
+check(/HeavyModelSlot\.process\.tryReserve\(slotOwner, SLOT_LABEL\)/.test(jni), 'محرك llama بيحجز المكان');
+check(/private var slotOwner: String = SLOT_OWNER/.test(jni), 'مفتاح المحرك الافتراضي هو SLOT_OWNER');
+check(/override fun bindSlot\(owner: String\)/.test(jni), 'المحرك بيقبل مفتاح المدير (SlotBound)');
+check(/\(e as\? SlotBound\)\?\.bindSlot\(slotKey\)/.test(mgr), 'المدير بيبلّغ المحرك بمفتاحه قبل التحميل');
+check(loadBody.indexOf('bindSlot') > 0 && loadBody.indexOf('bindSlot') < loadBody.indexOf('e.load('),
+  'التبليغ بيحصل قبل تحميل المحرك');
 check(/check\(HeavyModelSlot\.process\.tryReserve/.test(jni),
   'الرفض بيرمي رسالة الشاشة، مش OOM');
 check(/private fun openIfNeeded\(\)/.test(jni), 'الفتح في مكان واحد للاتنين (greedy و sampling)');
 const opens = (jni.match(/native\.init\(/g) || []).length;
 check(opens === 1, 'مفيش فتح تاني للموديل بره openIfNeeded: ' + opens);
-check(/fun close\(\)[\s\S]{0,200}?HeavyModelSlot\.process\.release\(SLOT_OWNER\)/.test(jni),
+check(/fun close\(\)[\s\S]{0,200}?HeavyModelSlot\.process\.release\(slotOwner\)/.test(jni),
   'close() بيفك المكان');
-check(/handle == 0L\)[\s\S]{0,300}?release\(SLOT_OWNER\)[\s\S]{0,80}?llama model load failed/.test(jni),
+check(/handle == 0L\)[\s\S]{0,300}?release\(slotOwner\)[\s\S]{0,80}?llama model load failed/.test(jni),
   'لو الفتح فشل المكان بيترجع قبل الرسالة');
 
 /* ---- محرك واحد لكل ملف موديل: المهمة التانية بتستخدم اللي في الذاكرة، مش بتحمل نسخة تانية ---- */

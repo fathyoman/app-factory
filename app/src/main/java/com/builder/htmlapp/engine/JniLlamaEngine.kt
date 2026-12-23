@@ -2,6 +2,7 @@ package com.builder.htmlapp.engine
 
 import android.util.Log
 import com.builder.htmlapp.localbrain.HeavyModelSlot
+import com.builder.htmlapp.localbrain.SlotBound
 import java.io.File
 
 /** CPU-only llama.cpp (MIT) adapter. Verify model bytes before creating a native engine. */
@@ -18,7 +19,7 @@ class JniLlamaEngine internal constructor(
     private val threads: Int,
     private val native: NativeBridge,
     private val verifyModel: (File) -> Boolean
-) : LlamaEngine, TrimReporting {
+) : SlotBound, LlamaEngine, TrimReporting {
     @JvmOverloads
     constructor(
         modelFile: File,
@@ -66,6 +67,18 @@ class JniLlamaEngine internal constructor(
     }
 
     private var handle = 0L
+
+    /**
+     * The owner this engine reserves the one-heavy-model slot under. A manager that already reserved
+     * for the model it is loading binds its own owner here ([SlotBound]), so the engine and its
+     * manager are one reservation instead of two that refuse each other. Standalone use (the command
+     * router) keeps [SLOT_OWNER].
+     */
+    private var slotOwner: String = SLOT_OWNER
+
+    override fun bindSlot(owner: String) {
+        if (handle == 0L && owner.isNotBlank()) slotOwner = owner
+    }
     override fun isAvailable(): Boolean = modelFile.isFile && native.available()
 
     /**
@@ -76,13 +89,13 @@ class JniLlamaEngine internal constructor(
     private fun openIfNeeded() {
         if (handle != 0L) return
         check(verifyModel(modelFile)) { "llama model verification failed" }
-        check(HeavyModelSlot.process.tryReserve(SLOT_OWNER, SLOT_LABEL)) {
+        check(HeavyModelSlot.process.tryReserve(slotOwner, SLOT_LABEL)) {
             HeavyModelSlot.busyMessage(HeavyModelSlot.process.holderLabel() ?: "موديل تاني")
         }
         handle = native.init(modelFile.absolutePath, nCtx, threads)
         if (handle == 0L) {
             /* Nothing was loaded, so the slot goes back before the failure is reported. */
-            HeavyModelSlot.process.release(SLOT_OWNER)
+            HeavyModelSlot.process.release(slotOwner)
             error("llama model load failed")
         }
     }
@@ -124,7 +137,7 @@ class JniLlamaEngine internal constructor(
     @Synchronized
     override fun close() {
         if (handle != 0L) { native.free(handle); handle = 0L }
-        HeavyModelSlot.process.release(SLOT_OWNER)
+        HeavyModelSlot.process.release(slotOwner)
     }
 
     /** How many prompt tokens the native side dropped on the last call. Zero when it kept them all. */

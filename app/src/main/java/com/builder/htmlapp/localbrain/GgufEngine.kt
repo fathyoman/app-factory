@@ -40,7 +40,7 @@ class GgufEngine(
      * process killed.
      */
     private val freeRamBytes: () -> Long = { -1L }
-) : LlmEngine {
+) : LlmEngine, SlotBound {
 
     companion object {
         const val N_CTX = 2048
@@ -98,6 +98,23 @@ class GgufEngine(
     }
 
     @Volatile private var engine: LlamaEngine? = null
+
+    /**
+     * The slot owner this engine's llama.cpp engine must reserve under, set by the manager that
+     * created it. Empty means "standalone": the inner engine keeps its own name.
+     */
+    @Volatile private var boundSlot: String = ""
+
+    override fun bindSlot(owner: String) {
+        boundSlot = owner
+        (engine as? JniLlamaEngine)?.bindSlot(owner)
+    }
+
+    /** Binds a freshly created inner engine to this engine's owner, so the two are one reservation. */
+    private fun <T : LlamaEngine> slotBound(created: T): T {
+        if (boundSlot.isNotBlank()) (created as? JniLlamaEngine)?.bindSlot(boundSlot)
+        return created
+    }
     @Volatile private var maxTokens: Int = DEFAULT_MAX_TOKENS
     /**
      * The reply budget that last fitted this context. The first question may have to climb down from
@@ -220,7 +237,7 @@ class GgufEngine(
         val startCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
         nCtxNow = startCtx
         log("opening with context " + startCtx + " (ceiling " + ceiling() + ", tier " + pin.tier + ")")
-        val e = create(file, startCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        val e = slotBound(create(file, startCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok })
         if (!e.isAvailable()) {
             backendInUse = "none"
             val why = com.builder.htmlapp.engine.NativeLoad.lastError
@@ -404,9 +421,9 @@ class GgufEngine(
         /* The old model is freed before the new one is opened: two models on a phone is not an option,
            and a freed engine is never put back. */
         close()
-        val e = create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok }
+        val e = slotBound(create(File(path), next, threads) { candidate -> GgufCheck.check(candidate, pin).ok })
         if (!e.isAvailable()) {
-            val back = try { create(File(path), wasOpen, threads) { candidate -> GgufCheck.check(candidate, pin).ok } } catch (_: Throwable) { null }
+            val back = try { slotBound(create(File(path), wasOpen, threads) { candidate -> GgufCheck.check(candidate, pin).ok }) } catch (_: Throwable) { null }
             if (back != null && back.isAvailable()) {
                 engine = back
                 throw IllegalStateException("reopen with context " + next + " failed; the engine is open again at " + wasOpen)
