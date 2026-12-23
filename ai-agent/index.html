@@ -11307,7 +11307,7 @@ async function gtFetch(text,voice){
     for(var sty=1;sty>=0;sty--){
       var tx={type:'text',text:text};if(sty){tx.annotations=[{type:'speech_metadata',style:cloudStyle()}];}
       var res;
-      try{res=await gtPost(base+'interactions?key='+encodeURIComponent(key),{model:ms[i],input:[{type:'user_input',content:[tx]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:voice}]}});}
+      try{res=await gtPost(base+'interactions',{model:ms[i],input:[{type:'user_input',content:[tx]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:voice}]}},key);}
       catch(e){last=ms[i]+': '+(e&&e.name==='AbortError'?'انتهت المهلة (النت بطيء)':(e&&e.message||e));continue;}
       if(res.ok){var bl=gtB64All(res.j);var b=bl.length?bl[0]:null;var mm=JSON.stringify(res.j||{}).match(/audio\/[a-z0-9.+;=\-]+/i);GT.mime=mm?mm[0]:'';if(b&&/mpeg|mp3|ogg|opus|aac|webm/i.test(GT.mime)){throw new Error('Gemini رجع صوت مضغوط ('+GT.mime+') مش بيتشغل مباشر');}if(b){GT.model=ms[i];GT.ms=Date.now()-t0;GT.err='';GT.ok++;var pcmA=gtPcmAll(bl);if(pcmA){GT.fmt+=' chars='+String(text||'').length;return pcmA;}}last=ms[i]+': الرد مفيهوش صوت';continue;}
       last=ms[i]+': http '+res.status+(res.msg?(' '+res.msg.slice(0,140)):'');

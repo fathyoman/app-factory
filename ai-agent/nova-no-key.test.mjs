@@ -68,3 +68,11 @@ test('the Gemini key never travels in the request URL', () => {
   assert.ok(posts.length >= 3, 'the key goes in a header instead, got ' + posts.length);
   assert.ok(/function gtPost\(url,body,key\)/.test(page), 'the speech POST takes the key as an argument');
 });
+
+test('no Gemini key in any HTTP request URL the page builds', () => {
+  // القفل القديم كان بيدوّر على generateContent?key= بس، وسكة الصوت (interactions?key=) عدّت منه.
+  // الاستثناء الوحيد: WebSocket مابياخدش هيدر من الصفحة، فالمفتاح بيمشي في العنوان بتاعه.
+  const urls = [...page.matchAll(/'[^'\n]*\?key=[^'\n]*'/g)].map((m) => m[0]);
+  const wsOnly = urls.filter((u) => /BidiGenerateContent/.test(u));
+  assert.equal(urls.length, wsOnly.length, 'مفتاح في عنوان طلب: ' + urls.join(' | '));
+});
