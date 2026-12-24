@@ -165,26 +165,46 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         // both argmaxes: on blank advance by max(duration, 1), on a token emit it, step the
         // predictor and advance by the duration. One argmax over all 1029 was the bug that made
         // every frame look like a duration.
+        /* حارس مطلق: كل دورة لازم تقدّم حاجة، والحارس ده بيمنع أي لفّ أبدي لو حصل شكل مش متوقع. */
+        var guard = 0
+        val guardMax = encoded.size * (MAX_SYMBOLS + 2) + 64
         while (t < encoded.size) {
+            if (++guard > guardMax) break
             val logits = join(e, joi, encoded[t], pred) ?: return null
             val tok = argmax(logits, 0, VOCAB)
             val dur = DURATIONS[argmax(logits, VOCAB, logits.size)]
-            if (tok == 0) {
-                t += maxOf(dur, 1); emitted = 0; continue
+            val blank = tok == 0
+            if (!blank) {
+                sb.append(vocab.getOrElse(tok) { "" })
+                probSum += ln(softmax(logits, tok))
+                val next = decoderStep(e, dec, tok.toLong(), h, c) ?: return null
+                pred = next.pred; h = next.h; c = next.c
             }
-            sb.append(vocab.getOrElse(tok) { "" })
-            probSum += ln(softmax(logits, tok))
-            emitted++
-            val next = decoderStep(e, dec, tok.toLong(), h, c) ?: return null
-            pred = next.pred; h = next.h; c = next.c
-            t += dur
-            if (emitted >= MAX_SYMBOLS) emitted = 0
+            /* مدة صفر مع توكن مش فاضي كانت بتخلّي t ثابت، وemitted بيتصفّر عند MAX_SYMBOLS،
+               فالحلقة تقدر تلف للأبد. التقدّم بقى مضمون في advanceFrame. */
+            val step = advanceFrame(t, dur, emitted, blank)
+            t = step.first; emitted = step.second
         }
         // A blank last frame puts the counter back to zero. That is not a reason to drop the
         // window's text: it only means the window ended on silence. Only a window that decoded
         // no text at all answers empty, so silence still answers nothing.
         val out = AsrWindowResult.of(sb.toString(), probSum, emitted) ?: return Piece("", 0.0, 0)
         return Piece(out.text, out.confidence, out.tokens)
+    }
+
+    /**
+     * تقدّم إطار في حلقة TDT، وهو المكان الوحيد اللي بيقرر ازاي t و emitted بيتغيّروا.
+     *
+     * ليه دالة لوحدها: عشان تتقاس في تست JVM من غير محرك onnx. القاعدة:
+     *  - إطار فاضي (blank): t بيتقدّم بـmax(dur,1) والعدّاد يرجع صفر.
+     *  - توكن: t بيتقدّم بـdur، والعدّاد بيزيد. لو المدة صفر **و** وصلنا سقف التوكنات،
+     *    بنجبر تقدّم إطار واحد — من غير كده الحلقة تقدر تلف للأبد.
+     */
+    internal fun advanceFrame(t: Int, dur: Int, emitted: Int, blank: Boolean, maxSymbols: Int = MAX_SYMBOLS): Pair<Int, Int> {
+        if (blank) return Pair(t + maxOf(dur, 1), 0)
+        val e = emitted + 1
+        if (e >= maxSymbols) return Pair(t + maxOf(dur, 1), 0)
+        return Pair(t + dur, e)
     }
 
     private class Step(val pred: FloatArray, val h: FloatArray, val c: FloatArray)
