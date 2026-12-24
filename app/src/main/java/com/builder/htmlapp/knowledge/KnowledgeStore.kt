@@ -230,8 +230,12 @@ class KnowledgeStore(private val path: String) {
             val text = body(itemId).let { if (stop <= it.length) it.substring(start, stop) else "" }
             if (text.isEmpty()) continue
             val norm = ArabicText.normalize(title + "\n\n" + text)
+            /* ٢٤ ديسمبر: الفلتر المحلي ده كان **حاكم** — أي مقطع FTS لاقاه بيتشال لو
+               النص مش فيه التوكن حرفيًا. الحالات اللي كانت بتضيع: مسافة غير فاصلة
+               (U+00A0) وسط الكلمتين، وكلمات لاتينية متشكّلة (café) الـFTS بيطابقها
+               بـremove_diacritics 2، وأرقام علوية (3²). القرار بقى لـFTS، والفلتر
+               بيتحسب للتغطية والتسجيل بس — مش بيشيل نتيجة. */
             val matched = groups.filter { g -> g.any { norm.contains(it) } }
-            if (matched.isEmpty()) continue
             var matchedWeight = 0.0
             for (g in groups) {
                 val w = g.maxOf { idf(it) }

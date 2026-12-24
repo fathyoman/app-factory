@@ -58,4 +58,15 @@ class KnowledgeSchemaTest {
         assertEquals(listOf("meta", "disciplines", "items", "item_text", "passages", "df"), KnowledgeSchema.REQUIRED_TABLES)
         assertEquals(listOf("items", "passages", "built_at", "norm_version", "chunk"), KnowledgeSchema.META_KEYS)
     }
+
+    @Test fun theLocalFilterDoesNotDropFtsHits() {
+        /* الفلتر المحلي كان بيشيل أي مقطع FTS لاقاه لو النص مش فيه التوكن حرفيًا.
+           القرار بقى لـFTS: مفيش continue على matched.isEmpty. */
+        val src = java.io.File("app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeStore.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("src/main/java/com/builder/htmlapp/knowledge/KnowledgeStore.kt")
+        val text = src.readText()
+        assertTrue("الفلتر لسه حاكم", !text.contains("if (matched.isEmpty()) continue"))
+        assertTrue("مفيش شرح للقرار", text.contains("القرار بقى لـFTS"))
+    }
 }

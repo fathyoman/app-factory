@@ -34,6 +34,12 @@ object ArabicText {
         val sb = StringBuilder(text.length)
         for (c in text) {
             if (isDropped(c)) continue
+            /* ٢٤ ديسمبر: المسافات غير الفاصلة (U+00A0 وأخواتها) كانت بتلزق الكلمتين في
+               بعض، و\s+ في جافا ASCII فمش بتفصلها. بتتوحّد لمسافة عادية — مش بتتشال. */
+            if (c == '\u00A0' || c == '\u2007' || c == '\u202F' || c == '\u2009' || c == '\u200A') {
+                sb.append(' ')
+                continue
+            }
             val f = FOLD[c]
             sb.append(f ?: if (c in 'A'..'Z') c.lowercaseChar() else c)
         }
