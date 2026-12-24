@@ -45,17 +45,20 @@ class ArabicTextNormalizeTest {
  */
 class ArabicTextStopwordsTest {
 
+    /* ٢٤ ديسمبر: الفلتر بيتطبّق في groups() مش في tokens() — tokens() فاصل بس،
+       وCannedBank بيستخدمه كده. التست القديم كان بيقيس على tokens() فوقع. */
     @Test fun alefMaksuraStopwordsAreRecognised() {
-        val t = ArabicText.tokens("الصبر على البلاء وإلى الله المصير")
-        assertTrue("«علي» فضلت في التوكنز: $t", t.none { it == "علي" })
-        assertTrue("«الي» فضلت في التوكنز: $t", t.none { it == "الي" })
-        assertTrue("الكلمة الدلالية اتشالت", t.any { it == "الصبر" })
+        val g = ArabicText.groups("الصبر على البلاء وإلى الله المصير")
+        val flat = g.flatten()
+        assertTrue("«علي» فضلت في المجموعات: $flat", flat.none { it == "علي" })
+        assertTrue("«الي» فضلت في المجموعات: $flat", flat.none { it == "الي" })
+        assertTrue("الكلمة الدلالية اتشالت: $flat", flat.any { it == "الصبر" })
     }
 
     @Test fun theStopSetItselfIsNormalised() {
-        /* أي كلمة في STOP لازم تكون بنفس الشكل اللي tokens() بتطلعه. */
-        val t = ArabicText.tokens("على إلى في من عن")
-        assertTrue("كلها وظيفية، المفروض تختفي: $t", t.isEmpty())
+        /* أي كلمة في STOP لازم تكون بنفس الشكل اللي groups() بتقارن بيه. */
+        val g = ArabicText.groups("على إلى في من عن")
+        assertTrue("كلها وظيفية، المفروض تختفي: $g", g.isEmpty())
     }
 
     @Test fun groupsDoNotCarryTheStopwords() {
