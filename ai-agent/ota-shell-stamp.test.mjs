@@ -46,15 +46,32 @@ test('a web bundle is stamped with the native build it came from', () => {
   assert.ok(web.includes("'<!--NOVA-BUILD vc=%d-->\\n' % base"), 'the bundle is not stamped with its base');
 });
 
-test('the bundle base is the versionCode of the last published release', () => {
+test('the bundle base is the versionCode of the last published APK, read from the APK', () => {
   // The shell drops a stored page when the bundle's stamp is below the installed versionCode
   // (ota/nova-shell.html: `Number(bm[1])<VC`), so base has to be the versionCode of the APK the
   // page was built for: a bundle stamped equal to the app is accepted.
-  // Deriving it from a run count (RUN + OFF + 1) is what went wrong on 24 December: the 1327 build
-  // ran on branch batch-one, the formula only saw the newest build on main (1325), it wrote base
-  // 1326, and the bundle was refused on the phone. The source is the release, not a run number.
+  // Two ways of getting that number went wrong on 24 December. RUN + OFF + 1 counted runs and only
+  // saw the newest build on main (1325), so it wrote 1326 while the phone was on 1327. Then the tag
+  // name was read instead: `nova-1327` is a label, not proof of what the APK carries. The number
+  // now comes off the published APK itself, and an unreadable APK stops the build instead of
+  // guessing.
   assert.ok(web.includes('releases?per_page'), 'the workflow does not read the published releases');
-  assert.ok(web.includes("nova-(\\d+)"), 'the workflow does not read the version out of the release tag');
-  assert.ok(!web.includes('RUN + OFF + 1'), 'the base is still derived from a run number instead of the release');
-  assert.ok(web.includes('ومش هخمّن'), 'a release with no readable version does not stop the build');
+  assert.ok(web.includes("endswith('.apk')"), 'the workflow does not pick the release APK');
+  assert.ok(web.includes('aapt2'), 'the workflow does not read versionCode from the APK with aapt2');
+  assert.ok(web.includes("'badging'"), 'the workflow does not dump the APK badging');
+  assert.ok(web.includes("versionCode='(\\d+)'"), 'the workflow does not parse the versionCode out of the badging');
+  assert.ok(!web.includes('RUN + OFF + 1'), 'the base is still derived from a run number');
+  assert.ok(!/re\.search\(r'nova-/.test(web), 'the base is still taken from the release tag name');
+  assert.ok(web.includes('مش هخمّن'), 'an unreadable versionCode does not stop the build');
+});
+
+test('a re-stamp publishes even when the page itself did not change', () => {
+  // The stamp is part of what the shell judges, so a bundle whose base moved is a different bundle
+  // even when every line of the page is the same: without this, moving base to 1327 produced
+  // nothing and the phone stayed on a bundle it refuses. The reason has to be in the log.
+  assert.ok(web.includes('NV_OLD_BASE'), 'the stop step does not know the base before the run');
+  assert.ok(web.includes('re-stamp'), 'a moved base is not recognised as a reason to publish');
+  assert.ok(web.includes('NV_BASE_SOURCE'), 'the log does not record why the bundle was re-stamped');
+  assert.ok(/strip\(old\) == strip\(new\) and old_base == new_base/.test(web),
+    'the stop step does not require both the page and the base to be unchanged');
 });

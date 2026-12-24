@@ -38,41 +38,72 @@ jobs:
           g = good[0]
           print('CI green: run %s on %s — %s' % (g.get('run_number'), sha[:7], g.get('html_url')))
           PY
-      - name: The base is the versionCode of the last published release
-        # فتحي ٢٤ ديسمبر: base معناها «أقل نسخة تطبيق الحزمة بتشتغل عليها». الشل بيرفض أي حزمة
-        # ختمها أقل من النسخة المثبتة (ota/nova-shell.html)، فـ base لازم يكون versionCode الـAPK
-        # اللي الصفحة اتبنت منه. رقم مشتق من عدّ تشغيلات (RUN+OFF+1) بيغلط أول ما بناء يطلع من
-        # فرع: بناء 1327 طلع من batch-one، فالحسبة شافت آخر بناء على main (1325) وحطّت 1326،
-        # والحزمة اترفضت على تليفون فتحي. المصدر الوحيد الصادق هو آخر إصدار منشور.
+      - name: The base is the versionCode of the last published APK
+        # فتحي ٢٤ ديسمبر: base معناها «أقل نسخة تطبيق الحزمة بتشتغل عليها»، والشل بيرفض أي حزمة
+        # ختمها أقل من النسخة المثبتة (ota/nova-shell.html). فالرقم لازم يتقرا من الـAPK المنشور
+        # نفسه، مش من اسم الـtag ومش من عدّ تشغيلات. الحسبة القديمة (RUN+OFF+1) شافت آخر بناء على
+        # main (1325) وحطّت 1326 لأن بناء 1327 طلع من فرع، والحزمة اترفضت على تليفون فتحي.
+        # لو الرقم مش مقروء بثقة، الخطوة دي بتوقف ومبتخمّنش.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           python3 - <<'PY'
-          import json, os, re, urllib.request
+          import json, os, re, shutil, subprocess, tempfile, urllib.request
           tok = os.environ['GH_TOKEN']; repo = os.environ['GITHUB_REPOSITORY']
-          url = 'https://api.github.com/repos/%s/releases?per_page=20' % repo
-          req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok,
-              'Accept': 'application/vnd.github+json'})
-          rels = json.load(urllib.request.urlopen(req))
+          def api(url, accept='application/vnd.github+json'):
+              req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok, 'Accept': accept})
+              return urllib.request.urlopen(req)
+
+          rels = json.load(api('https://api.github.com/repos/%s/releases?per_page=20' % repo))
           if not rels:
               raise SystemExit('FATAL: مفيش ولا إصدار منشور، فمش عارف الحزمة تتبني على أي نسخة.')
           rels.sort(key=lambda r: r.get('created_at') or '', reverse=True)
-          vc = None; tag = None; at = None
+          rel = None; asset = None
           for r in rels:
-              m = re.search(r'nova-(\d+)', r.get('tag_name') or '')
-              if m:
-                  vc = int(m.group(1)); tag = r.get('tag_name'); at = r.get('created_at')
+              apks = [a for a in (r.get('assets') or []) if (a.get('name') or '').lower().endswith('.apk')]
+              if apks:
+                  rel, asset = r, apks[0]
                   break
-          if vc is None:
-              raise SystemExit('FATAL: آخر إصدار منشور مالوش رقم نسخة في اسمه، ومش هخمّن: '
-                               + str([r.get('tag_name') for r in rels[:5]]))
-          print('last published release: %s (%s) -> base %d' % (tag, at, vc))
+          if rel is None:
+              raise SystemExit('FATAL: مفيش إصدار منشور فيه APK، فمفيش versionCode أقراه.')
+
+          sdk = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or '/usr/local/lib/android/sdk'
+          aapt2 = None
+          bt = os.path.join(sdk, 'build-tools')
+          if os.path.isdir(bt):
+              for d in sorted(os.listdir(bt), reverse=True):
+                  cand = os.path.join(bt, d, 'aapt2')
+                  if os.path.exists(cand):
+                      aapt2 = cand
+                      break
+          if not aapt2:
+              aapt2 = shutil.which('aapt2')
+          if not aapt2:
+              raise SystemExit('FATAL: مفيش aapt2 على الرَآنَر، فمش قادر أقرا versionCode من الـAPK. مش هخمّن من اسم الإصدار.')
+
+          fd, path = tempfile.mkstemp(suffix='.apk'); os.close(fd)
+          with api(asset['url'], accept='application/octet-stream') as r, open(path, 'wb') as f:
+              shutil.copyfileobj(r, f)
+          out = subprocess.run([aapt2, 'dump', 'badging', path], capture_output=True, text=True)
+          os.unlink(path)
+          m = re.search(r"versionCode='(\d+)'", out.stdout or '')
+          if not m:
+              raise SystemExit('FATAL: aapt2 مقدرش يقرا versionCode من الـAPK المنشور: '
+                               + ((out.stdout or '')[:200] + (out.stderr or '')[:200]))
+          vc = int(m.group(1))
+
           p = 'ota/ota.json'
           o = json.load(open(p))
+          old = int(o.get('base') or 0)
           o['base'] = vc
           json.dump(o, open(p, 'w'))
-          print('ota base ->', o['base'], 'minNative', o['minNative'])
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write('NV_OLD_BASE=%d\n' % old)
+              env.write('NV_BASE_SOURCE=release %s asset %s\n' % (rel.get('tag_name'), asset.get('name')))
+          print('last published release: %s (%s)' % (rel.get('tag_name'), rel.get('created_at')))
+          print('versionCode read from %s with aapt2: %d' % (asset.get('name'), vc))
+          print('ota base %d -> %d | minNative %s' % (old, o['base'], o['minNative']))
           PY
       - name: Inline the side scripts into the bundle page
         # الحزمة بتحمل index.html لوحده، فأي ملف JS جانبي كان بيحتاج APK جديد عشان يوصل.
@@ -99,9 +130,15 @@ jobs:
               raise SystemExit(0)
           with zipfile.ZipFile(prev) as z:
               old = z.read('nova-web.html').decode('utf-8')
-          if strip(old) == strip(new):
-              print('مفيش تغيير في الصفحة — مش هننشر')
+          old_base = int(os.environ.get('NV_OLD_BASE') or 0)
+          new_base = int(o.get('base') or 0)
+          if strip(old) == strip(new) and old_base == new_base:
+              print('مفيش تغيير في الصفحة ولا في الختم — مش هننشر')
               open(os.environ['GITHUB_ENV'], 'a').write('NV_NOCHANGE=1\n')
+          elif strip(old) == strip(new):
+              # الحزمة مختلفة حتى لو الصفحة زي ما هي: الختم اتغيّر، فالشل هيقبلها على النسخة الجديدة
+              print('re-stamp: الصفحة زي ما هي بس الختم اتغير من %d لـ%d — هننشر حزمة جديدة' % (old_base, new_base))
+              print('سبب النشرة: base اتحرك مع الـAPK المنشور (%s)' % os.environ.get('NV_BASE_SOURCE', 'غير معروف'))
           else:
               print('الصفحة اتغيرت — هننشر')
           PY
