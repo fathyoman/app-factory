@@ -260,7 +260,7 @@ class FloatingShareService : Service() {
         }
     }
 
-    /** One tap toggles the session; two quick taps still send the post in front of him. */
+    /** دوسة واحدة = «شوف معايا» تشتغل/تقف. دوستين سراع = مشاركة اللي قدامه (زي ما كان). */
     private fun onTap() {
         val now = SystemClock.uptimeMillis()
         val second = now - lastTapAt < DOUBLE_TAP_MS
@@ -272,10 +272,44 @@ class FloatingShareService : Service() {
         }
         lastTapAt = now
         handler.postAtTime(
-            { if (lastTapAt == now) { if (TAP_IS_SESSION) toggleSession() else oneShotCapture() } },
+            { if (lastTapAt == now) toggleSeeWithMe() },
             TOGGLE_TOKEN,
             now + DOUBLE_TAP_MS
         )
+    }
+
+    /**
+     * الحلقة اللي فتحي طلبها: دوسة على الزرار العايم → نوفا تقرا الشاشة، تكلّمه، وتنفّذ، وتفضل
+     * سامعة. دوسة تانية تقفلها. الحالة بتترسم على الزرار نفسه.
+     */
+    private fun toggleSeeWithMe() {
+        val see = com.builder.htmlapp.see.SeeWithMeService
+        if (see.isOn(this)) {
+            stopService(Intent(this, see::class.java))
+            toast("«شوف معايا» قفلت")
+            handler.postDelayed({ paintBubble() }, 200)
+            return
+        }
+        /* المايك بيتنقل: مشاركة شغالة بتسيب المايك الأول، وإلا «شوف معايا» تبقى صامتة. */
+        if (sessionOn) endSession()
+        if (NovaAccessibilityService.instance == null) {
+            toast("«شوف معايا» محتاجة تفعيل خدمة نوفا مرة واحدة من إعدادات تسهيل الاستخدام")
+            try {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Throwable) { }
+            return
+        }
+        val i = Intent(this, see::class.java)
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            toast("«شوف معايا» شغالة — اتكلم عادي")
+        } catch (_: Throwable) {
+            toast("مقدرتش أشغّل «شوف معايا»")
+        }
+        handler.postDelayed({ paintBubble() }, 400)
     }
 
     private val TOGGLE_TOKEN = Any()
@@ -284,14 +318,17 @@ class FloatingShareService : Service() {
         val root = bubble as? LinearLayout ?: return
         val circle = root.getChildAt(0) as? TextView ?: return
         val density = resources.displayMetrics.density
+        /* «شوف معايا» شغالة = أحمر ونقطة. مشاركة = نفس الأحمر. مقفولة = أخضر وسهم. */
+        val seeOn = try { com.builder.htmlapp.see.SeeWithMeService.isOn(this) } catch (_: Throwable) { false }
+        val hot = sessionOn || seeOn
         circle.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (sessionOn) 0xF0B3261E.toInt() else 0xF0222B36.toInt())
-            setStroke((2 * density).toInt(), if (sessionOn) 0xFFFF5252.toInt() else 0xFF34C759.toInt())
+            setColor(if (hot) 0xF0B3261E.toInt() else 0xF0222B36.toInt())
+            setStroke((2 * density).toInt(), if (hot) 0xFFFF5252.toInt() else 0xFF34C759.toInt())
         }
-        circle.text = if (sessionOn) "\u25CF" else "\u21E7"
-        label?.visibility = if (sessionOn) View.VISIBLE else View.GONE
-        label?.text = if (sessionOn) stats.line(System.currentTimeMillis()) else ""
+        circle.text = if (hot) "\u25CF" else "\u21E7"
+        label?.visibility = if (hot) View.VISIBLE else View.GONE
+        label?.text = if (seeOn) "شوف معايا" else if (sessionOn) stats.line(System.currentTimeMillis()) else ""
     }
 
     // ---------------------------------------------------------------- session

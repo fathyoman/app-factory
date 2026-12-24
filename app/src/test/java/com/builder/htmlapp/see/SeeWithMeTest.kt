@@ -114,4 +114,30 @@ class SeeWithMeTest {
         org.junit.Assert.assertTrue("التنقّل مبقاش في دالة مستقلة", src.contains("seeWithMeOpenSettings"))
         org.junit.Assert.assertTrue("الحالة مش بتقول إن الخدمة مفعّلة ولا لأ", src.contains("\"a11y\":"))
     }
+
+    /**
+     * الزرار العايم هو مدخل الحلقة (فتحي ٢٤ ديسمبر: «زر عايم… أدوس عليه يشوف الشاشة معايا»).
+     * الاختبار بيقرا مصدر الخدمة وبيتأكد إن الدوسة الواحدة بتشغّل «شوف معايا» مش المشاركة.
+     */
+    @Test fun theBubbleStartsSeeWithMeOnOneTap() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val f = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/FloatingShareService.kt")
+        org.junit.Assert.assertTrue("FloatingShareService مش موجود", f.exists())
+        val src = f.readText()
+        org.junit.Assert.assertTrue("الدوسة الواحدة مش بتشغّل «شوف معايا»", src.contains("toggleSeeWithMe()"))
+        val at = src.indexOf("private fun toggleSeeWithMe()")
+        org.junit.Assert.assertTrue("دالة التشغيل مش موجودة", at > 0)
+        val body = src.substring(at, src.indexOf("\n    }\n", at))
+        org.junit.Assert.assertTrue("مش بتشغّل خدمة «شوف معايا»", body.contains("SeeWithMeService"))
+        org.junit.Assert.assertTrue("مش بتسيب المايك من المشاركة", body.contains("endSession()"))
+        org.junit.Assert.assertTrue("مش بتقول لما الخدمة مقفولة", body.contains("ACTION_ACCESSIBILITY_SETTINGS"))
+    }
+
+    @Test fun anEmptyTranscriptIsSaidNotSwallowed() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        org.junit.Assert.assertTrue("السكوت لما مفيش كلام لسه موجود", src.contains("مسمعتكش"))
+    }
 }

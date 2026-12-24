@@ -3381,7 +3381,11 @@ public class MainActivity extends Activity {
     }
 
     private boolean isLocalPage() {
-        String u = currentUrl;
+        /* العنوان الحيّ الأول: currentUrl بيتكتب في onPageStarted بس، وdocument.open() في الشِل
+           مابيشغّلهاش، فكان بيفضل عنوان قديم أو فاضي — وكل جسر بيرد 0/false بسببها. */
+        String live = null;
+        try { if (w != null) { live = w.getUrl(); } } catch (Throwable ignored) { }
+        String u = (live != null && !live.isEmpty()) ? live : currentUrl;
         return u != null && u.startsWith("file:///android_asset/");
     }
     private boolean isTrustedCaller() {

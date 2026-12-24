@@ -150,7 +150,8 @@ class SeeWithMeService : Service() {
             try {
                 val t = NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)
                 val text = t?.text?.trim().orEmpty()
-                if (text.isEmpty()) return@execute
+                /* ممنوع السكوت: مفيش نص = بنقولها. السكوت كان أسوأ عيب في المسار. */
+                if (text.isEmpty()) { say("مسمعتكش، قولي تاني"); return@execute }
                 if (t != null && t.confidence > 0 && t.confidence < 0.45) {
                     say("مش متأكد إني سمعتك. تعيد؟")
                     return@execute

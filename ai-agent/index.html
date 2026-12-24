@@ -9490,8 +9490,11 @@ function nvSeeStop(txt){
 function seeStart(){
   var r='';try{r=String(Android.seeWithMe(true)||'');}catch(e){r='';}
   if(r!=='ok'){
-    /* مفيش تنقّل من هنا: بنقول الحقيقة بس. */
-    addMsg('bot',r==='no-a11y'?'خدمة نوفا لسه مش مفعّلة، فمش هقدر أشوف الشاشة. فعّلها من إعدادات «تسهيل الاستخدام» الأول.':'مش عارف أشغّل «شوف معايا» دلوقتي. جرّب تاني، ولو كررت هبعتلك السبب.');
+    /* مفيش تنقّل من هنا، وكل سبب بيتقال بنصه — مفيش «مش عارف» عامة. */
+    var _why=r==='no-a11y'?'خدمة نوفا لسه مش مفعّلة، فمش هقدر أشوف الشاشة. فعّلها من إعدادات «تسهيل الاستخدام» الأول.'
+      :(r==='untrusted'?'التطبيق رافض يشغّل الجسر للصفحة دي — يعني مش شايفها كصفحة التطبيق نفسها. اقفل التطبيق وافتحه، ولو كررت قولي.'
+      :('مش عارف أشغّل «شوف معايا» دلوقتي ('+String(r||'رد فاضي')+'). جرّب تاني.'));
+    addMsg('bot',_why);
     SEE.pending=(r==='no-a11y');
     return false;
   }
@@ -9516,6 +9519,20 @@ function seeTog(){
   seeStart();
 }
 try{seeSync();}catch(e){}
+/* الخدمة ممكن تقف لوحدها (a11y اتقفلت أو المايك اتمنع). الزرار لازم يتبع الحقيقة مش الشكل. */
+(function(){
+  if(window.__nvSeeWatch)return;window.__nvSeeWatch=1;
+  setInterval(function(){
+    try{
+      if(!SEE.on)return;
+      if(!window.Android||!Android.seeWithMeState)return;
+      var st=JSON.parse(Android.seeWithMeState()||'{}');
+      if(typeof st.a11y==='boolean'){SEE.a11y=st.a11y;}
+      if(!st.on){SEE.on=false;SEE.said=false;seePaint();addMsg('bot','«شوف معايا» اتقفلت — الخدمة مش شغالة دلوقتي. دوس على العين تاني لو محتاجها.');return;}
+      seePaint();
+    }catch(e){}
+  },5000);
+})();
 /* فحص دوري خفيف وهي مفتوحة: طلب المانيفست بس، ومن غير wake lock، وبيتخطى لما الشاشة مقفولة. */
 (function(){
   if(window.__nvPeriodic)return;window.__nvPeriodic=1;
