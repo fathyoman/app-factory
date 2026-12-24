@@ -8,10 +8,15 @@ import android.provider.Settings
 import android.webkit.JavascriptInterface
 import com.builder.htmlapp.engine.NovaCatalog
 import com.builder.htmlapp.shizuku.ShizukuExec
+import com.builder.htmlapp.engine.GateCategory
+import com.builder.htmlapp.engine.GateEffect
 import com.builder.htmlapp.engine.NovaGate
+import com.builder.htmlapp.engine.PromiseLedger
 import com.builder.htmlapp.engine.TextBody
 import org.json.JSONArray
 import org.json.JSONObject
+import com.builder.htmlapp.NovaMemory
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -549,6 +554,49 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
             arr.put(o)
         }
         return arr.toString()
+    }
+
+    /**
+     * الوعود من الصفحة (٢٤ ديسمبر): نفس منطق أمر «promise» في NovaCommands، من غير مسار تليجرام.
+     * بيرجّع نص عربي جاهز للعرض. لو المصدر مش موثوق بيرجّع فاضي، ومش بيرمي استثناء.
+     */
+    @JavascriptInterface
+    fun promiseCommand(arg: String): String {
+        if (!trusted.ok()) return ""
+        return try {
+            PromiseLedger.handle(File(app.filesDir, "promises.json"), arg, System.currentTimeMillis())
+        } catch (e: Exception) {
+            "مقدرتش أوصل لسجل الوعود."
+        }
+    }
+
+    /** الذاكرة الدايمة من الصفحة: add / task / lesson / confirm / delete / clear. */
+    @JavascriptInterface
+    fun memoryCommand(arg: String): String {
+        if (!trusted.ok()) return ""
+        return try {
+            NovaMemory.handle(app, arg)
+        } catch (e: Exception) {
+            "مقدرتش أوصل للذاكرة."
+        }
+    }
+
+    /**
+     * قرار البوابة قبل أي فعل خطير. بيرجّع {"state":...,"why":...} أو "" لو مفيش بوابة مركّبة
+     * أو المدخل مش مفهوم. القرار بيتقال للصفحة، والتنفيذ لسه عندها.
+     */
+    @JavascriptInterface
+    fun gateDecide(cat: String, resource: String, effect: String): String {
+        if (!trusted.ok()) return ""
+        val g = NovaGate.gate() ?: return ""
+        return try {
+            val c = GateCategory.values().firstOrNull { it.name.equals(cat.trim(), ignoreCase = true) } ?: return ""
+            val e = GateEffect.values().firstOrNull { it.name.equals(effect.trim(), ignoreCase = true) } ?: return ""
+            val d = g.decide(c, resource, e)
+            JSONObject().put("state", d.state.name).put("why", d.why).toString()
+        } catch (ex: Exception) {
+            ""
+        }
     }
 
     @JavascriptInterface
