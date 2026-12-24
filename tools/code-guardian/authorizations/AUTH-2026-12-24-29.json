@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-24-29",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "b4372864d66d36d5e323af98189a116df13be610f4471a5d541599de038bac36"
+  },
+  "reason": "سطر واحد بيربط جسر `NovaApk` (com.builder.htmlapp.apk.NovaApk) جنب NovaMemory، تحت isTrustedCaller — بوابة فحص الـAPK قبل التسطيب (البند الخامس في قايمة الأب). الجسر نفسه ملف جديد مش محمي، وقراءة بس: getPackageArchiveInfo + GET_SIGNING_CERTIFICATES + استخراج assets/www/app.html + نسخة مؤقتة في الكاش بيمسحها اللي بعدها. صفر تغيير في أي مسار قائم.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "تعليم الأب (٢٤ ديسمبر ١٧:٠١): «بوابة فحص الـAPK قبل التسطيب (PackageManager.getPackageArchiveInfo + GET_SIGNING_CERTIFICATES + استخراج assets/www/app.html + الفحص الميكانيكي + المقارنة بالنسخة الشغالة + كارت ٣ أزرار)» و(١٧:٠٣) «نفّذ ... + بوابة الـAPK».",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر ١٧:٠١): «بوابة فحص الـAPK قبل التسطيب ... وكارت ٣ أزرار»",
+    "parent (٢٤ ديسمبر ١٧:٠٣): «ابدأ التنفيذ دلوقتي على طول ... + بوابة الـAPK»"
+  ],
+  "approved_at": "2026-12-24T17:20:00+02:00",
+  "expires_at": "2027-01-24T17:20:00+02:00",
+  "guard": false
+}

@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 172 زرار · 16 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 172 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -224,7 +224,7 @@
 | (بلا id) | وقف الذاكرة مؤقتا | memPauseTap() | لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك |
 | (بلا id) | '+t.label+' · '+t.model+' | brainPick(\''+t.tier+'\') | '+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي |
 
-## الجسور (16)
+## الجسور (17)
 | id | java | where |
 |---|---|---|
 | NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:534 |
@@ -235,14 +235,15 @@
 | NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:565 |
 | NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:568 |
 | NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:571 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:574 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:579 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:583 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:587 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:607 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:608 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:618 |
+| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:574 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:577 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:582 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:586 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:587 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:590 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:610 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:611 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:621 |
 
 ### طرق الجسور
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
@@ -250,6 +251,7 @@
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfTest, clearBrain
+- **NovaApk** (app/src/main/java/com/builder/htmlapp/apk/NovaApk.kt): inspect, extractPage, stage, stagedPage, clearStaged, currentSigner
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
 - **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, schema
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line

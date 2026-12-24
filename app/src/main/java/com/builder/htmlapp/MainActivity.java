@@ -569,6 +569,9 @@ public class MainActivity extends Activity {
         // طبقة الذاكرة المستقلة: index/search/status. الترتيب محلي ← سحابة ← نص، والـstatus بيقول
         // مين اللي رد. موديل التضمين مش في الـAPK: بينزّل مرة على الجهاز ومتحقّق بالبصمة.
         w.addJavascriptInterface(new com.builder.htmlapp.localbrain.MemoryBridge(MainActivity.this, this::isTrustedCaller), "NovaMemory");
+        // بوابة الـAPK: قراءة نسخة/توقيع/صفحة الملف اللي الصفحة عايزة تسطّبه، من التطبيق نفسه.
+        // قراءة بس — التسطيب لسه قرار الصفحة ودوسة فتحي.
+        w.addJavascriptInterface(new com.builder.htmlapp.apk.NovaApk(MainActivity.this, this::isTrustedCaller), "NovaApk");
         // «نوفا يشوف»: قراءة صورة على الموبايل من غير نت ومن غير مفتاح. الموديل في الـassets،
         // والصفحة بتسأل، والمهمة بتشتغل على خيط لوحده عشان الصفحة تفضل بترسم وهي مستنية.
         w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");

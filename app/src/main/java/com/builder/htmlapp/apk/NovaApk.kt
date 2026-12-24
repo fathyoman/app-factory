@@ -27,6 +27,8 @@ class NovaApk(private val activity: Activity, private val trusted: TrustedCaller
         /** The page lives here inside the APK, and the gate reads it from the file, not the app. */
         const val PAGE = "assets/www/app.html"
         const val MAX_PAGE_BYTES = 24 * 1024 * 1024
+        /** A package bigger than this is not a Nova build; refuse it instead of filling the disk. */
+        const val MAX_STAGE_BYTES = 300 * 1024 * 1024
     }
 
     /**
@@ -73,6 +75,46 @@ class NovaApk(private val activity: Activity, private val trusted: TrustedCaller
         } catch (t: Throwable) {
             ""
         }
+    }
+
+    /**
+     * The page hands the bytes over, this writes them to a private cache file and reads the file
+     * back. That is the only way the page can see a signature: Android reads signatures off a
+     * file, never off a buffer.
+     *
+     * The copy lives in the cache and is deleted by the next stage or by Android itself. Nothing
+     * installs from here: the install is still the page's call and the owner's tap.
+     */
+    @JavascriptInterface fun stage(b64: String): String {
+        if (!trusted.ok()) return "{\"error\":\"not-trusted\"}"
+        return try {
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            if (bytes == null || bytes.isEmpty()) return "{\"error\":\"empty\"}"
+            if (bytes.size > MAX_STAGE_BYTES) return "{\"error\":\"too-large\"}"
+            val f = stagedFile()
+            f.outputStream().use { it.write(bytes) }
+            inspect(f.absolutePath)
+        } catch (t: Throwable) {
+            "{\"error\":\"" + (t.javaClass.simpleName + ": " + (t.message ?: "")).replace("\"", "'").take(120) + "\"}"
+        }
+    }
+
+    /** `assets/www/app.html` out of the file [stage] just wrote. */
+    @JavascriptInterface fun stagedPage(): String {
+        if (!trusted.ok()) return ""
+        val f = stagedFile()
+        return if (f.isFile) extractPage(f.absolutePath) else ""
+    }
+
+    /** Throws the staged copy away: called when the owner says «مش دلوقتي». */
+    @JavascriptInterface fun clearStaged(): Boolean {
+        if (!trusted.ok()) return false
+        return try { stagedFile().delete() } catch (t: Throwable) { false }
+    }
+
+    private fun stagedFile(): File {
+        val dir = File(activity.cacheDir, "apk-gate").apply { mkdirs() }
+        return File(dir, "staged.apk")
     }
 
     /** The signature of the copy that is running right now, to compare against the new file. */
