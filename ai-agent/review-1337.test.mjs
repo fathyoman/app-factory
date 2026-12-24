@@ -58,3 +58,18 @@ test('«امسح الذاكرة» بيمسح الذاكرة الشخصية وي�
   assert.match(body, /لسه قاعدة الدماغ على الجهاز/, 'الرسالة مش بتقول اللي لسه موجود');
   assert.ok(!/الذاكرة اتمسحت كلها/.test(PAGE), 'لسه فيه جملة بتقول إن كل حاجة اتمسحت');
 });
+
+test('نوفا بتعرف نسختها وحزمتها من حقائق محقونة كل دور', () => {
+  assert.match(PAGE, /function nvVersionFacts\(\)/, 'مفيش حقائق نسخة');
+  const f = PAGE.slice(PAGE.indexOf('function nvVersionFacts()'), PAGE.indexOf('function nvVersionFacts()') + 1800);
+  ['versionCode', 'nvOtaVer', 'nvOtaSeq', 'nvOtaBase', 'NOVA_NOTES'].forEach((k) => {
+    assert.ok(f.indexOf(k) >= 0, 'حقائق النسخة ناقصة: ' + k);
+  });
+  assert.match(f, /مش مقيس/, 'مفيش بديل لما الحقيقة مش متاحة');
+  assert.match(f, /ممنوع تقول «مش موجود»/, 'مفيش قاعدة ضد «مش موجود»');
+  /* الحقن في كل دور، مش في تقرير التطوير بس. */
+  const inj = PAGE.indexOf('nvVersionFacts().join');
+  assert.ok(inj > 0, 'حقائق النسخة مش بتتحقن');
+  const around = PAGE.slice(Math.max(0, inj - 400), inj + 200);
+  assert.match(around, /NV_FACTS\.push/, 'حقائق النسخة مش داخلة في NV_FACTS');
+});

@@ -3996,6 +3996,8 @@ async function nvOtaDownload(info){
    localStorage.setItem('nvOtaVer',String(meta.ver));
    localStorage.setItem('nvOtaSeq',String(info.seq||1));
    localStorage.setItem('nvOtaSha',String(want));
+   /* وقت التطبيق: حقائق النسخة بتقوله للمستخدم بدل ما تقول «مش عارف». */
+   try{var _d=new Date();localStorage.setItem('nvOtaAt',_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0')+' '+String(_d.getHours()).padStart(2,'0')+':'+String(_d.getMinutes()).padStart(2,'0'));}catch(e){}
    localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
    /* طلب فتحي (٢٣ ديسمبر، رسالة 235290954): الفحص عدّى → التطبيق لوحده، من غير دوسة.
       القرار اليدوي بقى لحالة الرفض بس (شاشة التلات أزرار). */
@@ -9304,6 +9306,46 @@ function nvAsrCloudOk(){try{return localStorage.getItem('aiAsrCloud')==='1';}cat
    كل مسار بينادي nvStartVoiceInput()، والفحص والرسالة هنا مرة واحدة. أي مسار صوتي جديد
    لازم يعدّي من هنا كمان — مش نسخة تانية من الشرط. */
 function nvVoiceInputAllowed(){return nvAsrCloudOk();}
+/* ٢٤ ديسمبر (فتحي): «نوفا مش عارفة هي شغالة على أنهي حزمة». الحقائق دي بتتحقن كل دور:
+   versionCode، الحزمة الشغالة (ver/seq/base)، متطبقة ولا لأ، وآخر تحديث، وآخر ملاحظات إصدار.
+   وأي حقيقة مش هنا = «مش مقيس»، ممنوع «مش موجود» عن حاجة هي شغالة عليها. */
+function nvVersionFacts(){
+  var out=[];
+  var vc=0;try{vc=Number(nvVc())||0;}catch(e){vc=0;}
+  out.push('• النسخة الأصلية (APK): '+(vc?('versionCode '+vc):'مش مقيس'));
+  var art='',ver='',seq='',base='';
+  try{
+    art=String(localStorage.getItem('nvOtaArt')||'');
+    ver=String(localStorage.getItem('nvOtaVer')||'');
+    seq=String(localStorage.getItem('nvOtaSeq')||'');
+    base=String(localStorage.getItem('nvOtaBase')||'');
+  }catch(e){}
+  var running=false;try{running=!!window.__nvOtaRun;}catch(e){running=false;}
+  if(art&&ver){
+    out.push('• حزمة الويب الشغالة: v'+ver+(seq?(' (seq '+seq+')'):'')+(base?(' أساس '+base):'')
+      +' — '+(running?'شغالة دلوقتي على الجهاز':'محفوظة ومش متأكد إنها اللي شغالة'));
+  }else{
+    out.push('• حزمة الويب الشغالة: مفيش حزمة محفوظة — التطبيق شغال على صفحة الـAPK نفسها');
+  }
+  try{
+    var last=String(localStorage.getItem('nvOtaAt')||'');
+    out.push('• آخر تحديث حزمة: '+(last?last:'مش مقيس'));
+  }catch(e){}
+  /* ملاحظات آخر حزمة: إيه اللي اتغير فعلًا. */
+  try{
+    var key=0;
+    if(art&&ver){key=Number(base)||Number(ver)||0;}
+    if(!key){key=vc;}
+    var notes=(typeof NOVA_NOTES!=='undefined'&&NOVA_NOTES)?NOVA_NOTES[key]:null;
+    if(notes&&notes.length){
+      out.push('• اللي اتغير في النسخة '+key+': '+notes.map(function(n){return String(n.t||'');}).filter(Boolean).join(' · '));
+    }else{
+      out.push('• اللي اتغير في النسخة: مش مقيس');
+    }
+  }catch(e){}
+  out.push('قاعدة: لو حقيقة مش مذكورة فوق، قول «مش مقيس» أو «مش عندي بيانات». ممنوع تقول «مش موجود» عن حاجة إنت شغالة عليها.');
+  return out;
+}
 function nvVoiceRefuseText(){return 'التفريغ بصوت جوجل بيبعت صوتك لجوجل، والموافقة دي مقفولة. شغّلها من الإعدادات → «التفريغ الصوتي»، أو نزّل المحدّد السمعي عشان يشتغل محلي. مش هبعت صوتك من غير موافقتك.';}
 function nvStartVoiceInput(){try{if(!nvVoiceInputAllowed()){return {ok:false,why:nvVoiceRefuseText()};}}catch(e){return {ok:false,why:'مش قادر أتأكد من الموافقة، فمش هبعت صوت.'};}
   try{if(window.Android&&Android.startVoiceInput){Android.startVoiceInput();return {ok:true};}}catch(e){return {ok:false,why:String((e&&e.message)||e)};}
@@ -11967,6 +12009,7 @@ function nvTurnPrompt(p){
        من دماغه. دلوقتي العكس: المسار السريع للكلام اللي مش طلب بس (تحية، تأكيد، "ايه"، "هه")،
        وأي حاجة تانية — ولو 5 حروف — بتاخد المسار الكامل بأدواته وقواعده. */
     /* الحقائق بتتحقن هنا: الموديل يشوفها ويقرر، ومابيتقالش منها رد جاهز. */
+    try{NV_FACTS.push('نسخة التطبيق والحزمة (حقائق من الجهاز):\n'+nvVersionFacts().join('\n'));}catch(e){}
     if(NV_FACTS.length){sys+='\n\nحالة حقيقية من الجهاز (استخدمها لو لها لازمة للرد؛ متسيبش الموضوع اللي المستخدم فيه عشانها):\n'+NV_FACTS.join('\n');}
     var NV_FILLER=/^(?:طيب|تمام|تمم|ماشي|ماشى|اوكي|أوكي|اوك|أوك|اوكيه|حاضر|خلاص|بس|معلش|هه+|لول|شكرا|شكرًا|تسلم|تسلملي|برافو|حلو|جميل|لا|لأ|ايوه|أيوه|ايوة|أيوة|ايه|إيه|اي|إي|اى|امم|اممم|اه|آه|صح|اكيد|أكيد|مفيش|صباح الخير|صباح الفل|تصبح علي خير|تصبح على خير|يلا|حبيبي|يا باشا|خلاص كده|كده تمام)[\s!.…،,؟?]*$/;
     window.__nvQuick=!att&&text.length<=14&&!window.__musicOn&&NV_FILLER.test(text);
