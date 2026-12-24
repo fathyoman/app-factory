@@ -4524,6 +4524,8 @@ function addMsg(cls,text,opts){
   var d=document.createElement('div');d.className='msg '+cls;
   if(cls==='bot'&&window.nvShapeRender){window.nvShapeRender(d,text);}else{d.textContent=text;}
   if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk,!!(opts&&opts.compose));}catch(e){}}
+  if(cls==='me'){try{nvPageOnUserText(String(text||''));}catch(e){}}
+  if(cls==='bot'){try{nvPagePromiseNote(String(text||''));}catch(e){}}
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
 }
 /* نسخ الرد، أو إعادة السؤال، أو رد أطول. التلاتة بيقولوا اللي حصل بدل ما يسكتوا. */
@@ -5241,6 +5243,14 @@ window.__novaSelfQuestions=async function(){
    يسأل «إيه الجديد» يروح للبنود المتولّدة من الكوميتات، ولو مش موجودة يقول «مش متأكد». */
 var NOVA_NOTES_ALIAS={1308:1307, /* 1311 مش بيلد موبايل: ده رقم الشحنة اللي بيسافر عليها التحديث الصغير اللي جوّه 1310 (1310.1)، فبنوده هي بنود 1310 نفسها. الرقم بيكبر عن النسخة المثبتة عشان الشل ميرفضش الشحنة. */1311:1310,/* 1315 مش بيلد موبايل: ده base الشحنة v24 اللي اتبنت فوق 1314 (1314.11)، فبنوده هي بنود 1314 نفسها. */1315:1314};
 var NOVA_NOTES={
+  /* 1330: الوعود والذاكرة والبوابة (٢٤ ديسمبر) */
+  1330:[
+   {t:'نوفا بقت تفكر في الوعود اللي بتوعدها',try:'قول لها «هبعتلك الملف بعد ساعة» — بتسجّله، ولما الوقت يجي بيوصلك إشعار من غير ما تفتح التطبيق.'},
+   {t:'الوعد اللي فات بيتسجّل «فايت» بدل ما يختفي',try:'سيب وعد فات وقته أكتر من ربع ساعة وافتح التطبيق — بتقولك إنه فات.'},
+   {t:'«افتكر إن…» بقت بتتكتب في الذاكرة بجد',try:'قول «افتكر إن مواعيدي الصبح» — بتقولك «حفظت»، والتفضيل بيفضل بعد ما تقفل التطبيق وتفتحه.'},
+   {t:'إنشاء أداة بقى بياخد إذنك الأول',try:'اطلب أداة («اعملي عدّاد») — بتظهر بطاقة إذن واحدة باسم الأداة ووصفها، ومفيش بناء غير لما تضغط «أيوه».'},
+   {t:'الوعود والذاكرة محفوظين على الجهاز مشفّرين',try:'لو النت قطع، الوعود والذاكرة لسه شغالين.'},
+  ],
   /* 1328: العيوب اللي ظهرت على التليفون بعد 1327 — كروت رفض متكررة، ونسخة مش معروفة، ومهلة قصيرة. */
   1328:[
    {t:'الحزمة الأقدم من نسختك بتتجاهل بهدوء — مفيش كارت ولا رسالة',try:'لو حزمة على السيرفر مبنية على نسخة أقدم من اللي عندك، التطبيق بيسكت خالص: مفيش كارت «مرفوضة» ولا سطر في الشات.'},
@@ -5764,6 +5774,9 @@ function nvToolbookSuggest(req){
 /* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
 async function nvForgeMake(a){
   if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  var _nvGate=true;
+  try{if(typeof nvPageGateAsk==='function'){_nvGate=await nvPageGateAsk('make_tool',a||{});}}catch(e){_nvGate=true;}
+  if(!_nvGate){return 'المستخدم رفض إنشاء الأداة. متحاولش تاني في الدور ده.';}
   /* قبل البناء: في أداة موجودة تعمل كده؟ العرض قراءة بس — مفيش بناء ولا تنفيذ هنا.
      الخانات بتتحسب بنفس دوال فورج (pick/slotsFor) قبل المقارنة: السجل بيحفظ خانات
      مكمّلة بالقيم الافتراضية، فمقارنة الخانات الخام ما كانتش هتلاقي التطابق أبدًا.
@@ -14092,7 +14105,50 @@ var GL_SYS=personaLead()+' لو النص اللي وصلك من كلامه مش 
   document.getElementById('orb').onclick=liveOrbTap;document.getElementById('orb2').onclick=liveOrbTap;
   renderGL();
 })();
+/* ---- القدرات الأربعة (٢٤ ديسمبر): الوعود والذاكرة والبوابة ----
+   كل النداءات بتمر على NovaBridge، ولو الجسر مش موجود (نسخة أقدم) بتتخطى بهدوء
+   من غير ما تكسر الصفحة. الصفحة مابتقررش إذا كان الكلام وعد ولا لأ — الطبقة الأصلية. */
+var NV_PROMISE_ASK=null;
+function nvBr(){try{return (typeof brB==='function')?brB():(window.NovaBridge||null);}catch(e){return null;}}
+function nvBrCall(fn,a,b,c){try{var x=nvBr();if(!x||typeof x[fn]!=='function'){return null;}return x[fn](a,b,c);}catch(e){return null;}}
+function nvPagePromiseNote(text){
+  var s=String(text||'').trim();if(!s){return;}
+  nvBrCall('promiseCommand','add '+s);
+}
+function nvPagePromiseDue(){
+  var out=nvBrCall('promiseCommand','due');
+  if(!out||typeof out!=='string'){return;}
+  var lines=out.split('\n').filter(function(x){return /^#\d+/.test(x.trim());});
+  if(!lines.length){return;}
+  NV_PROMISE_ASK=parseInt(lines[0].replace(/^#/,''),10)||null;
+  try{addMsg('bot','فاكرلك وعد:\n'+lines.join('\n')+'\nاتعمل ولا لأ؟');}catch(e){}
+}
+function nvPagePromiseAnswer(text){
+  if(!NV_PROMISE_ASK){return;}
+  var s=String(text||'').trim();
+  if(/^(أيوه|ايوه|اتعمل|اتعملت|عملتها|عملته|خلصت|خلصتها)/.test(s)){nvBrCall('promiseCommand','done '+NV_PROMISE_ASK);NV_PROMISE_ASK=null;return;}
+  if(/^(لأ|لا|لسه|مش|ماعملتهاش)/.test(s)){nvBrCall('promiseCommand','cancel '+NV_PROMISE_ASK);NV_PROMISE_ASK=null;}
+}
+function nvPageMemoryMaybe(text){
+  var m=String(text||'').trim().match(/^افتكر\s+(إن|ان|أن)\s*(.+)$/);
+  if(!m){return;}
+  var body=m[2].trim();if(body.length<2){return;}
+  if(nvBrCall('memoryCommand','add '+body)){try{addMsg('bot','حفظت: '+body);}catch(e){}}
+}
+function nvPageOnUserText(text){try{nvPagePromiseAnswer(text);}catch(e){}try{nvPageMemoryMaybe(text);}catch(e){}}
+function nvPageGateAsk(name,args){
+  var b=nvBr();if(!b||typeof b.gateDecide!=='function'){return Promise.resolve(true);}
+  var out=null;try{out=b.gateDecide('TOOLS',String(name||''),'CREATE');}catch(e){return Promise.resolve(true);}
+  if(!out){return Promise.resolve(true);}
+  var st='';try{st=String((JSON.parse(out)||{}).state||'');}catch(e){return Promise.resolve(true);}
+  if(st==='ALLOWED'){return Promise.resolve(true);}
+  if(st==='BLOCKED'){try{addMsg('bot','مش هعمل ده: ممنوع.');}catch(e){}return Promise.resolve(false);}
+  var d=String(name||'');try{if(args&&args.description){d+=' — '+args.description;}}catch(e){}
+  return Promise.resolve(confirmCard('إذن','هعمل أداة: '+d+'. موافق؟','أيوه','لأ')).then(function(ok){return ok===true;});
+}
+try{window.nvPagePromiseNote=nvPagePromiseNote;window.nvPagePromiseDue=nvPagePromiseDue;window.nvPagePromiseAnswer=nvPagePromiseAnswer;window.nvPageMemoryMaybe=nvPageMemoryMaybe;window.nvPageOnUserText=nvPageOnUserText;window.nvPageGateAsk=nvPageGateAsk;}catch(e){}
 window.__nvBooted=1;
+try{nvPagePromiseDue();}catch(e){}
 try{window.__nvBootMs=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-(window.__nvT0||0));}catch(e){}
 
 /* ===== نوفا تقرا كودها: فهرس واستعلام وتشخيص (المرحلة أ) =====
