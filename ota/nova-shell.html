@@ -14,7 +14,7 @@ var VC=Number('__NOVA_VC__');if(!(VC>0)){VC=0;}
 var LS=null;try{LS=window.localStorage;}catch(e){}
 function app(){location.replace('app.html?vc='+VC);}
 var WHY_AR={stale:'الحزمة دي أقدم من التطبيق اللي عندك، فاتسابت',failed:'الحزمة اتشالت بعد محاولات كتير',missing:'الحزمة ماتخزنتش على الموبايل',oldpage:'الحزمة دي أقدم من الصفحة الشغالة',newpage:'الحزمة دي محتاجة نسخة تطبيق أحدث',noboot:'الصفحة مافتتحتش في الوقت'};
-function drop(why){try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){LS.removeItem(k);});LS.setItem('nvOtaWhy',WHY_AR[why]||why);}catch(e){}
+function drop(why){try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){LS.removeItem(k);});LS.setItem('nvOtaWhy',why);LS.setItem('nvOtaWhyAr',WHY_AR[why]||why);}catch(e){}
   try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onsuccess=function(){try{q.result.transaction('b','readwrite').objectStore('b').delete('html');}catch(e){}};}catch(e){}}
 function getHtml(cb){try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onerror=function(){cb(null);};
   q.onsuccess=function(){try{var r=q.result.transaction('b','readonly').objectStore('b').get('html');r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};}catch(e){cb(null);}};}catch(e){cb(null);}}
@@ -43,7 +43,7 @@ try{
     if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');LS.removeItem('nvOtaWhy');}catch(e){}return;}
     /* مافتحتش في الوقت: منشيلش الحزمة (يمكن الجهاز تقيل)، بنرجع للصفحة المشحونة المرة دي
        ونسيب الحزمة لمحاولة تانية. السبب بيتكتب بالعربي عشان الصفحة تقوله. */
-    try{LS.setItem('nvOtaWhy',WHY_AR.noboot);}catch(e){}
+    try{LS.setItem('nvOtaWhy','noboot');LS.setItem('nvOtaWhyAr',WHY_AR.noboot);}catch(e){}
     app();
   },15000);
  });
