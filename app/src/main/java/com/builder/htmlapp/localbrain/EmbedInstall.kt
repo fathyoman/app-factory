@@ -57,42 +57,47 @@ class EmbedInstall(private val ctx: Context) {
         var doneBefore = if (modelReady(ctx)) EmbedFiles.MODEL_BYTES else 0L
         if (tokenizerReady(ctx)) doneBefore += EmbedFiles.TOKENIZER_BYTES
 
-        /* الرابط بيتبني من مسار الملف جوه المستودع، والملف بيتخزن باسمه المحلي. الخلط بينهم
-           كان عيب 1338: طلب 404 والتقدم فضل صفر من غير رسالة. */
+        /* كل ملف له أكتر من مصدر، بالترتيب: جيت هاب الأول وبعدها huggingface. أول مصدر
+           بيخلّص والملف بيتحقق منه (حجم + بصمة) هو اللي بيتحسب؛ ولو كله فشل، سبب كل محاولة
+           بيتسجل عشان الرسالة تقول الحقيقة بدل «مفيش شبكة». */
         val jobs = listOf(
-            Triple(EmbedFiles.modelUrl(), EmbedFiles.model(ctx), EmbedFiles.MODEL_BYTES to EmbedFiles.MODEL_SHA256),
-            Triple(EmbedFiles.tokenizerUrl(), EmbedFiles.tokenizer(ctx), EmbedFiles.TOKENIZER_BYTES to EmbedFiles.TOKENIZER_SHA256)
+            Triple(EmbedFiles.modelUrls(), EmbedFiles.model(ctx), EmbedFiles.MODEL_BYTES to EmbedFiles.MODEL_SHA256),
+            Triple(EmbedFiles.tokenizerUrls(), EmbedFiles.tokenizer(ctx), EmbedFiles.TOKENIZER_BYTES to EmbedFiles.TOKENIZER_SHA256)
         )
-        for ((url, dest, pin) in jobs) {
+        for ((urls, dest, pin) in jobs) {
             val (bytes, sha) = pin
             if (matches(dest, bytes, sha)) continue
             val part = File(dest.absolutePath + ".part")
-            val result = ModelDownloader.download(
-                confirmed = true, // the owner's tap on «نزّل الموديل» is the confirmation
-                dest = dest,
-                open = { url -> openRange(url, 0L) },
-                openAt = { url, from -> openRange(url, from) },
-                freeBytes = { EmbedFiles.dir(ctx).usableSpace },
-                url = url,
-                size = bytes,
-                sha256 = sha,
-                onProgress = { written ->
-                    val pct = (((doneBefore + written) * 100) / total).toInt().coerceIn(0, 100)
-                    onProgress(pct)
-                },
-                resumeFrom = if (part.isFile) part.length() else 0L,
-                verify = { candidate -> matches(candidate, bytes, sha) }
-            )
-            when (result) {
-                ModelDownloader.Result.Done -> doneBefore += bytes
-                is ModelDownloader.Result.Refused -> {
-                    prefs.edit().putString(KEY_ERROR, result.reason).apply()
-                    return false
+            val reasons = ArrayList<String>()
+            var done = false
+            for (url in urls) {
+                val result = ModelDownloader.download(
+                    confirmed = true, // the owner's tap on «نزّل الموديل» is the confirmation
+                    dest = dest,
+                    open = { u -> openRange(u, 0L) },
+                    openAt = { u, from -> openRange(u, from) },
+                    freeBytes = { EmbedFiles.dir(ctx).usableSpace },
+                    url = url,
+                    size = bytes,
+                    sha256 = sha,
+                    onProgress = { written ->
+                        val pct = (((doneBefore + written) * 100) / total).toInt().coerceIn(0, 100)
+                        onProgress(pct)
+                    },
+                    resumeFrom = if (part.isFile) part.length() else 0L,
+                    verify = { candidate -> matches(candidate, bytes, sha) },
+                    allowedHost = EmbedFiles.hostOf(url)
+                )
+                when (result) {
+                    ModelDownloader.Result.Done -> { doneBefore += bytes; done = true }
+                    is ModelDownloader.Result.Refused -> reasons.add(EmbedFiles.hostOf(url) + ": " + result.reason)
+                    is ModelDownloader.Result.Failed -> reasons.add(EmbedFiles.hostOf(url) + ": " + result.reason)
                 }
-                is ModelDownloader.Result.Failed -> {
-                    prefs.edit().putString(KEY_ERROR, result.reason).apply()
-                    return false
-                }
+                if (done) break
+            }
+            if (!done) {
+                prefs.edit().putString(KEY_ERROR, reasons.joinToString(" · ").take(300)).apply()
+                return false
             }
         }
         onProgress(100)

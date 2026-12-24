@@ -41,9 +41,31 @@ object EmbedFiles {
 
     fun tokenizer(ctx: android.content.Context): File = File(dir(ctx), TOKENIZER_NAME)
 
-    /** رابط الموديل من مساره في المستودع، مش من اسم الملف على الجهاز. */
-    fun modelUrl(): String = "https://$HOST/$REPO/resolve/$REVISION/$MODEL_PATH"
+    /**
+     * الملفين بيتبعتوا من جيت هاب الأول.
+     *
+     * السبب مقيس (٢٤ ديسمبر، تقرير فتحي): شبكته بترفض تحويل `huggingface.co` لعنوان
+     * (`UnknownHostException`)، وجيت هاب شغال عنده لأنه بينزّل منه الـAPK. الملفين مرفوعين على
+     * release اسمه `nova-models` بنفس الحجم والبصمة، فمفيش فرق في التحقق.
+     */
+    const val GITHUB_RELEASE = "https://github.com/fathyoman/app-factory/releases/download/nova-models"
 
-    /** التوكنيزر في جذر المستودع. */
-    fun tokenizerUrl(): String = "https://$HOST/$REPO/resolve/$REVISION/$TOKENIZER_NAME"
+    /** المصادر بالترتيب: جيت هاب، وبعدها huggingface. أول واحد بينجح وبيتحقق هو اللي بيتحسب. */
+    fun modelUrls(): List<String> = listOf(
+        "$GITHUB_RELEASE/$MODEL_NAME",
+        "https://$HOST/$REPO/resolve/$REVISION/$MODEL_PATH"
+    )
+
+    fun tokenizerUrls(): List<String> = listOf(
+        "$GITHUB_RELEASE/$TOKENIZER_NAME",
+        "https://$HOST/$REPO/resolve/$REVISION/$TOKENIZER_NAME"
+    )
+
+    /** المضيف اللي كل رابط بيتطلب منه — التنزيل بيمرره للتحقق قبل ما ينزل أي بايت. */
+    fun hostOf(url: String): String {
+        val i = url.indexOf("://")
+        val rest = if (i >= 0) url.substring(i + 3) else url
+        val slash = rest.indexOf('/')
+        return (if (slash > 0) rest.substring(0, slash) else rest).lowercase()
+    }
 }

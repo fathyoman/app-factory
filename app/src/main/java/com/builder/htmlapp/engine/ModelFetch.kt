@@ -7,11 +7,18 @@ import java.net.URL
 
 /**
  * Real network opener for [ModelDownloader]. https only. Redirects are followed by hand and only
- * to huggingface.co or hf.co hosts, so a redirect can never move the download somewhere else.
+ * to an allowlisted host (huggingface.co, hf.co, and github for the memory models), so a redirect
+ * can never move the download somewhere else.
  */
 object HttpModelOpener {
     fun hostAllowed(host: String): Boolean {
         val h = host.lowercase()
+        /* جيت هاب: مسار تاني للموديلات لما DNS بتاع huggingface.co يرفض على شبكة حد
+           (حصل مع فتحي ٢٤ ديسمبر: UnknownHostException وجيت هاب شغال). الأصول بتيجي من
+           release-assets.githubusercontent.com بعد 302، وobjects.githubusercontent.com
+           لسه مستخدم في روابط قديمة. */
+        if (h == "github.com" || h.endsWith(".github.com")) return true
+        if (h == "githubusercontent.com" || h.endsWith(".githubusercontent.com")) return true
         return h == "huggingface.co" || h.endsWith(".huggingface.co") || h == "hf.co" || h.endsWith(".hf.co")
     }
 
