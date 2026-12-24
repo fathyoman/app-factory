@@ -41,17 +41,17 @@ class KnowledgeSchemaTest {
 
     @Test fun missingMetaIsNamed() {
         val why = KnowledgeSchema.verdict(fullTables, fullMeta - "norm_version", emptyList(), emptyList())
-        assertTrue(why != null && why!!.contains("norm_version"), "السبب: $why")
+        assertTrue("السبب: $why", why != null && why!!.contains("norm_version"))
     }
 
     @Test fun aDisciplineWithoutItsSearchTableIsRejected() {
         val why = KnowledgeSchema.verdict(fullTables, fullMeta, listOf("sufism", "medicine"), emptyList())
-        assertTrue(why != null && why!!.contains("sufism"), "السبب: $why")
+        assertTrue("السبب: $why", why != null && why!!.contains("sufism"))
     }
 
     @Test fun aSearchTableWhoseRowidsDoNotMatchIsRejected() {
         val why = KnowledgeSchema.verdict(fullTables, fullMeta, emptyList(), listOf("fiqh"))
-        assertTrue(why != null && why!!.contains("fiqh"), "السبب: $why")
+        assertTrue("السبب: $why", why != null && why!!.contains("fiqh"))
     }
 
     @Test fun theSixTablesTheCodeQueriesAreTheRequiredOnes() {
