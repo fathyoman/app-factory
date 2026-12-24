@@ -76,7 +76,8 @@ function world(opts) {
       getElementById: (id) => (els[id] = els[id] || { id, textContent: '', innerHTML: '', appendChild() {} }),
       createElement: () => ({ textContent: '', disabled: false, onclick: null })
     },
-    location: { replace: () => { reloads++; }, pathname: '/index.html' }
+    /* التطبيق بقى يعمل reload حقيقي كمان (مش replace بس)، والاتنين بيتحسبوا كإعادة تحميل. */
+    location: { replace: () => { reloads++; }, reload: () => { reloads++; }, pathname: '/index.html', href: '/index.html' }
   };
   ctx.window = ctx;
   ctx.globalThis = ctx;

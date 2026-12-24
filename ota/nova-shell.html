@@ -13,7 +13,8 @@
 var VC=Number('__NOVA_VC__');if(!(VC>0)){VC=0;}
 var LS=null;try{LS=window.localStorage;}catch(e){}
 function app(){location.replace('app.html?vc='+VC);}
-function drop(why){try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){LS.removeItem(k);});LS.setItem('nvOtaWhy',why);}catch(e){}
+var WHY_AR={stale:'الحزمة دي أقدم من التطبيق اللي عندك، فاتسابت',failed:'الحزمة اتشالت بعد محاولات كتير',missing:'الحزمة ماتخزنتش على الموبايل',oldpage:'الحزمة دي أقدم من الصفحة الشغالة',newpage:'الحزمة دي محتاجة نسخة تطبيق أحدث',noboot:'الصفحة مافتتحتش في الوقت'};
+function drop(why){try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){LS.removeItem(k);});LS.setItem('nvOtaWhy',WHY_AR[why]||why);}catch(e){}
   try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onsuccess=function(){try{q.result.transaction('b','readwrite').objectStore('b').delete('html');}catch(e){}};}catch(e){}}
 function getHtml(cb){try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onerror=function(){cb(null);};
   q.onsuccess=function(){try{var r=q.result.transaction('b','readonly').objectStore('b').get('html');r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};}catch(e){cb(null);}};}catch(e){cb(null);}}
@@ -22,7 +23,8 @@ try{
  var base=Number(LS.getItem('nvOtaBase'))||0,minN=Number(LS.getItem('nvOtaMin'))||0;
  if(VC&&(base<VC||VC<minN)){drop('stale');app();return;}
  var tries=Number(LS.getItem('nvOtaTry'))||0;
- if(tries>=2){drop('failed');app();return;}
+ /* جهاز بطيء مش عيب في الحزمة: المحاولات بقت ٤، والعدّاد بيتصفر أول ما الصفحة تفتح. */
+ if(tries>=4){drop('failed');app();return;}
  LS.setItem('nvOtaTry',String(tries+1));
  getHtml(function(html){
   if(!html||html.length<50000||html.indexOf('</html>')<0){drop('missing');app();return;}
@@ -37,7 +39,13 @@ try{
     if(meta&&Number(meta.minNative)>VC){drop('newpage');app();return;}}
   window.__nvVC=VC;window.__nvOtaRun=1;
   document.open();document.write(html);document.close();
-  setTimeout(function(){if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');}catch(e){}}else{drop('noboot');app();}},7000);
+  setTimeout(function(){
+    if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');LS.removeItem('nvOtaWhy');}catch(e){}return;}
+    /* مافتحتش في الوقت: منشيلش الحزمة (يمكن الجهاز تقيل)، بنرجع للصفحة المشحونة المرة دي
+       ونسيب الحزمة لمحاولة تانية. السبب بيتكتب بالعربي عشان الصفحة تقوله. */
+    try{LS.setItem('nvOtaWhy',WHY_AR.noboot);}catch(e){}
+    app();
+  },15000);
  });
 }catch(e){try{drop('error');}catch(x){}app();}
 })();

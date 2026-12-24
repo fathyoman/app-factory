@@ -3815,7 +3815,17 @@ async function nvOtaDownload(info){
   }catch(e){}
   /* الكولباك async: القرار بقى بانتظار دوسة فتحي، والانتظار جوه كولباك عادي خطأ صياغة. */
   nvIdbPut(html,async function(ok){
-   if(!ok){nvOtaMsg('مقدرتش أخزّن التحديث على الموبايل.');return;}
+   if(!ok){nvOtaMsg('الحزمة اتنزلت بس ماتخزنتش على الموبايل، فالنسخة اللي عندك زي ما هي.');return;}
+   /* التحقق قبل كلمة «مطبّق»: بنقرا اللي اتخزن فعلًا، وبنتأكد من طوله وختمه. من غير الخطوة دي
+      الحزمة كانت بتتحسب مطبقة وهي مش مخزنة (حصل مع v66: الإعدادات قالت مطبّق والصفحة فضلت 1325). */
+   var _back=await new Promise(function(res){try{nvIdbGetKey('html',function(b){res(String(b||''));});}catch(e){res('');}});
+   var _bm=_back.match(/<!--NOVA-BUILD vc=(\d+)-->/);
+   var _good=!!_back&&_back.length>50000&&_back.indexOf('</html>')>=0&&_bm&&Number(_bm[1])>(Number(window.__nvVC)||0);
+   if(!_good){
+     nvOtaMsg('الحزمة اتنزلت بس ماتخزنتش صح على الموبايل (اللي اتقرا '+(_back?_back.length:0)+' حرف)، فمش هعتبرها مطبقة. هعيد المحاولة لوحدها.');
+     try{nvLog('ota','store verify failed len='+String(_back?_back.length:0));}catch(e){}
+     return;
+   }
    localStorage.setItem('nvOtaArt',String(info.ver||0));
    localStorage.setItem('nvOtaBase',String(meta.base));
    localStorage.setItem('nvOtaMin',String(meta.minNative));

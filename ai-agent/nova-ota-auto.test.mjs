@@ -61,7 +61,8 @@ function fnSource(name) {
 const dlSrc = fnSource('nvOtaDownload');
 
 /* The marker sits at the very end of the bundle, after </html>, exactly as the build writes it. */
-const OTA_HTML = '<!doctype html><html><body>' + 'x'.repeat(60000) +
+/* الختم اللي الشِل بيقارن بيه: الحزمة الحقيقية بتيجي مختومة بأحدث من التطبيق. */
+const OTA_HTML = '<!--NOVA-BUILD vc=1313-->\n<!doctype html><html><body>' + 'x'.repeat(60000) +
   '</body></html>\n<!--NOVA-OTA {"base":1313,"minNative":0,"ver":19}-->';
 
 function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false, userSays = true, gateOk = true, rejectChoice = 'keep' } = {}) {
@@ -110,8 +111,10 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     nvShaHex: async () => (shaOk ? 'goodhash' : 'badhash'),
     nvShaMatch: (want, got) => String(want) === String(got),
     nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode(OTA_HTML) }),
-    nvIdbPut: (html, cb) => cb(storeOk),
-    nvIdbGetKey: (k, cb) => cb(null),
+    /* التخزين في الاختبار بيقرا اللي اتكتب فعلًا: الصفحة بقت بتتحقق قبل «مطبّق»،
+       فـnvIdbGetKey لازم يرجّع نفس الحزمة اللي nvIdbPut خزّنها. */
+    nvIdbPut: (html, cb) => { if (storeOk) { globalThis.__stored = html; } cb(storeOk); },
+    nvIdbGetKey: (k, cb) => cb(k === 'html' ? (globalThis.__stored || null) : null),
     nvIdbPutKey: (k, v, cb) => cb && cb(),
     /* بوابة الفحص ليها تستها لوحدها (ota-gate.test.mjs). هنا بنعزلها عشان التست ده يفضل عن
        مسار التنزيل والتطبيق نفسه، والحزمة الوهمية بتاعته مش صفحة حقيقية. */
@@ -218,7 +221,7 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
   const h = harness({ storeOk: false });
   await h.ctx.__run(h.info);
   check(h.seen.applied === 0, 'لو التخزين فشل ← مفيش تطبيق');
-  check(/مقدرتش أخزّن/.test(h.seen.msgs.join(' | ')), 'فشل التخزين ← رسالة صريحة');
+  check(/ماتخزنتش/.test(h.seen.msgs.join(' | ')), 'فشل التخزين ← رسالة صريحة');
 }
 
 /* ---- 7) the already-downloaded branch must not reload in a loop --------------------------- */
