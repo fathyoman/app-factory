@@ -11688,6 +11688,16 @@ async function nvOtaAnswer(){
     /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية. ممنوع تنفي وجود حزمة وهي موجودة. */
     /* ٢٤ ديسمبر: مفيش رد جاهز على كلمة. البوابة بقت تجمع الحالة الحقيقية وتحطها في السياق،
        والموديل هو اللي يرد — ولو المستخدم في موضوع تاني يفضل فيه. */
+    /* ٢٤ ديسمبر (فتحي): «حزمة تفحص النسخة الكاملة» — الفحص من الشات بكارت. */
+    try{
+      if(/افحص النسخة|افحص التطبيق|فحص شامل|فحص النسخة/.test(_t)){
+        var _sc=await nvSelfCheck();
+        addMsg('bot',_sc.report);
+        try{confirmCard('فحص النسخة','تم. شغالة: '+_sc.counts.ok+' · مش شغالة: '+_sc.counts.bad+' · مش مقيسة: '+_sc.counts.unknown,'تمام');}catch(e){}
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_sc.report);HIST.push({role:'model',text:_sc.report,ts:Date.now()});}catch(e){}
+        return;
+      }
+    }catch(e){}
     /* ٢٤ ديسمبر: حقائق الجهاز اللي بتتجمع من البوابات، وبتتحقن في السياق بدل أي رد جاهز. */
     var NV_FACTS=[];
     /* ٢٤ ديسمبر (فتحي): «عايز تفصل اكتر» + «جملة مش مقيسة». تقرير التطوير بقى من أرقام
@@ -18206,6 +18216,97 @@ function dgExport(){
   try{if(window.Android&&Android.copyText){Android.copyText(txt);DG.add('diag','copied to clipboard');if(Android.toast){Android.toast('السجل اتنسخ');}return;}}catch(e){}
   try{navigator.clipboard.writeText(txt);DG.add('diag','copied');}catch(e){}
 }
+/* ===== الفحص الذاتي للنسخة: كل قدرة بحالتها ودليلها ===== */
+/* ٢٤ ديسمبر (فتحي): «حزمة تفحص النسخة الكاملة». الفحص ده قراءة وقياس بس — مابيعدّلش
+   ومابيمسحش، ومابيشغّلش صوت ولا بيفتح تطبيق. أي قدرة مش مقيسة بتتكتب «مش مقيسة» بسببها. */
+async function nvSelfCheck(){
+  var rows=[];
+  function add(name,status,evidence){rows.push({name:name,status:status,evidence:String(evidence||'')});}
+  function has(fn){try{return !!(window.Android&&Android[fn]);}catch(e){return false;}}
+  /* ١) الجسر والنسخة */
+  try{
+    if(has('appVersion')){var v=Android.appVersion();add('الجسر والنسخة',Number(v)>0?'شغالة':'مش شغالة','appVersion='+v);}
+    else{add('الجسر والنسخة','مش شغالة','مفيش Android.appVersion — الصفحة شغالة بدون جسر.');}
+  }catch(e){add('الجسر والنسخة','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٢) قدرات الموبايل من الجسر */
+  try{
+    if(has('capabilitiesJson')){
+      var cj=JSON.parse(String(Android.capabilitiesJson()||'{}'));
+      var caps=cj.capabilities||[];var sm=cj.summary||{};
+      var ready=0,notReady=0;
+      caps.forEach(function(c){if(String(c.state)==='ready'||String(c.state)==='granted'){ready+=1;}else{notReady+=1;}});
+      add('قدرات الموبايل',caps.length?('شغالة'):('مش مقيسة'),'قدرات: '+caps.length+' · جاهزة: '+ready+' · مش جاهزة: '+notReady+' · ملخص: '+JSON.stringify(sm).slice(0,120));
+    }else{add('قدرات الموبايل','مش مقيسة','مفيش Android.capabilitiesJson في النسخة دي.');}
+  }catch(e){add('قدرات الموبايل','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٣) التفريغ على الجهاز */
+  try{
+    var st=(window.NovaVoice&&NovaVoice.asrStatus)?JSON.parse(String(NovaVoice.asrStatus()||'{}')):{};
+    add('التفريغ على الجهاز',st&&st.ready?'شغالة':'مش شغالة','state='+(st&&st.state)+' ready='+(st&&st.ready)+' percent='+(st&&st.percent));
+  }catch(e){add('التفريغ على الجهاز','مش مقيسة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٤) الصوت */
+  add('الصوت','مش مقيسة','الفحص مابيشغّلش صوت عشان مايزعجكش — قيسه من «اختبار الصوت» في الإعدادات.');
+  /* ٥) المايك */
+  add('المايك','مش مقيسة','محتاج تسجيل فعلي؛ الفحص مابيسجّلش صوت من غير طلبك.');
+  /* ٦) الأدوات */
+  try{
+    var f=(window.NovaForge&&NovaForge.list)?NovaForge.list().length:0;
+    var cp=(window.NovaCompose&&NovaCompose.list)?NovaCompose.list().length:0;
+    add('الأدوات (إنشاء/تثبيت/فتح)',(window.NovaForge?'شغالة':'مش شغالة'),'قوالب: '+f+' · define_tool: '+cp+' · openTool موجود: '+(typeof openTool==='function'));
+  }catch(e){add('الأدوات','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٧) الذاكرة (المخزنين + قاعدة الدماغ) */
+  try{
+    var n=await DB.count();
+    var memN='مش مقيسة';
+    if(has('memoryCommand')){var ml=String(Android.memoryCommand('list')||'');memN=(ml.match(/^\s*[-•]/gm)||[]).length;}
+    /* daysCount على NovaRecall مش على Android — الاسم اتصلّح بعد ما تست الربط مسك النداء الغلط. */
+    var dbN='مش مقيسة';
+    try{if(window.NovaRecall&&NovaRecall.daysCount){dbN=String(NovaRecall.daysCount());}}catch(e2){}
+    add('الذاكرة',(n>=0&&memN!=='مش مقيسة')?'شغالة':'مش مقيسة','رسايل الشاشة: '+n+' · ذاكرة شخصية: '+memN+' بند · قاعدة الدماغ (days): '+dbN);
+  }catch(e){add('الذاكرة','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٨) قايمة التطبيقات */
+  try{
+    if(has('appsJson')){var aj=JSON.parse(String(Android.appsJson()||'[]'));add('قايمة التطبيقات',(aj&&aj.length)?'شغالة':'مش شغالة','تطبيقات: '+((aj&&aj.length)||0));}
+    else{add('قايمة التطبيقات','مش مقيسة','مفيش Android.appsJson.');}
+  }catch(e){add('قايمة التطبيقات','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
+  /* ٩) فتح تطبيق */
+  add('فتح تطبيق','مش مقيسة','الفحص مابيفتحش تطبيق — ده هيخرجك من نوفا. جرّبه بقول «افتح يوتيوب».');
+  /* ١٠) الحزم */
+  try{
+    var art=localStorage.getItem('nvOtaArt'),ver=localStorage.getItem('nvOtaVer'),seq=localStorage.getItem('nvOtaSeq');
+    add('الحزم (فحص/تطبيق)',(typeof nvBundleCheck==='function')?'شغالة':'مش شغالة',
+      'حزمة محفوظة: '+(art?('v'+ver+' seq '+seq):'مفيش')+' · nvBundleCheck: '+(typeof nvBundleCheck)+' · nvFullCheck: '+(typeof nvFullCheck)+' · فحص السيرفر: مش مقيس (محتاج نت)');
+  }catch(e){add('الحزم','مش مقيسة','النداء وقع: '+((e&&e.message)||e));}
+  /* ١١) الملفات والصور والروابط */
+  add('الملفات','مش مقيسة','محتاج اختيار ملف منك؛ الفحص مابيلمسش ملفات.');
+  add('الصور','مش مقيسة','محتاج صورة منك أو كاميرا؛ الفحص مابيفتحش كاميرا.');
+  add('الروابط','مش مقيسة','محتاج رابط منك؛ الفحص مابيفتحش لينك.');
+  /* ١٢) التحكم في الموبايل */
+  try{
+    var on='مش مقيسة';
+    if(has('capabilitiesJson')){var cj2=JSON.parse(String(Android.capabilitiesJson()||'{}'));var s2=cj2.summary||{};on=JSON.stringify(s2).slice(0,140);}
+    add('التحكم في الموبايل',(on==='مش مقيسة')?'مش مقيسة':'مقيسة','ملخص القدرات: '+on);
+  }catch(e){add('التحكم في الموبايل','مش مقيسة','النداء وقع.');}
+  /* ١٣) الموديلات */
+  try{
+    var mm=[];
+    try{if(has('statusJson')){mm.push('brain: '+String(Android.statusJson()).slice(0,80));}}catch(e3){}
+    try{mm.push('asr: '+String((window.NovaVoice&&NovaVoice.asrStatus)?NovaVoice.asrStatus():'').slice(0,80));}catch(e4){}
+    add('الموديلات',mm.length?'مقيسة':'مش مقيسة',mm.join(' · ')||'مفيش نداء متاح');
+  }catch(e){add('الموديلات','مش مقيسة','النداء وقع.');}
+  /* التقرير */
+  var counts={ok:0,bad:0,unknown:0};
+  rows.forEach(function(r){if(r.status==='شغالة'||r.status==='مقيسة'){counts.ok+=1;}else if(r.status==='مش شغالة'){counts.bad+=1;}else{counts.unknown+=1;}});
+  var lines=rows.map(function(r){return (r.status==='شغالة'||r.status==='مقيسة'?'✅':(r.status==='مش شغالة'?'❌':'➖'))+' '+r.name+': '+r.status+' — '+r.evidence;});
+  var bad=rows.filter(function(r){return r.status==='مش شغالة';});
+  var report='فحص النسخة — '+new Date().toLocaleString('ar-EG')+'\n'
+    +'شغالة: '+counts.ok+' · مش شغالة: '+counts.bad+' · مش مقيسة: '+counts.unknown+'\n\n'
+    +lines.join('\n')
+    +'\n\n'+(bad.length?('بيقول/بيدّعي ومش شغال فعليًا:\n'+bad.map(function(r){return '• '+r.name+' — '+r.evidence;}).join('\n')):'مفيش حاجة ظهرت «مش شغالة» في الفحص ده.')
+    +'\n\nالفحص ده قراءة بس: مفيش تعديل ومفيش مسح.';
+  try{nvLog('selfcheck','ok='+counts.ok+' bad='+counts.bad+' unknown='+counts.unknown);}catch(e){}
+  return {report:report,rows:rows,counts:counts};
+}
+
 /* ===== تقرير التطوير: أرقام من الجهاز، مش كلام ===== */
 /* كل سطر هنا مقيس في اللحظة دي. اللي مش مقيس مابيتكتبش — ولا جملة «النظام مستقر». */
 function nvDevFacts(){
