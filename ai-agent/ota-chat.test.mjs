@@ -73,7 +73,8 @@ check(!store3.nvOtaArt, 'ومش بتتخزن');
 
 /* ٤) الربط في send */
 check(/nvOtaDecision\(_t\)/.test(page), 'قرار الشات مربوط');
-check(/nvOtaChatFetch\(_rem\)/.test(page), 'والدورة مربوطة بسؤال الحزمة');
+/* ٢٤ ديسمبر: الدورة بقت تتحقن في السياق بدل ما ترد رد جاهز — الاسم اتغيّر مع التغيير. */
+check(/nvOtaChatFetch\(_rem0\)/.test(page), 'والدورة مربوطة بسؤال الحزمة (حقن سياق)');
 
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);

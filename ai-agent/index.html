@@ -11443,41 +11443,37 @@ async function nvOtaAnswer(){
   return out.join(' ');
 }
     /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية. ممنوع تنفي وجود حزمة وهي موجودة. */
-    if(_t&&!pendingAttach&&nvOtaAsk(_t)&&!nvGateAsk(_t)){
-      _i.value='';
-      addMsg('me',_t);
-      var _oa='مش عارفة حالة الحزم دلوقتي.';
+    /* ٢٤ ديسمبر: مفيش رد جاهز على كلمة. البوابة بقت تجمع الحالة الحقيقية وتحطها في السياق،
+       والموديل هو اللي يرد — ولو المستخدم في موضوع تاني يفضل فيه. */
+    /* ٢٤ ديسمبر: حقائق الجهاز اللي بتتجمع من البوابات، وبتتحقن في السياق بدل أي رد جاهز. */
+    var NV_FACTS=[];
+    if(_t&&!pendingAttach&&nvOtaAsk(_t)){
       try{
-        /* فيه حزمة مستنية قراره؟ بنفكّره بيها بدل ما ننزّل تاني. */
-        var _pend=nvOtaPendingGet();
-        if(_pend){
-          _oa='فيه حزمة v'+_pend.ver+' نزلت وفحصتها وطلعت سليمة، ومستنية قرارك: أطبّق؟';
+        var _ofact='';
+        var _pend0=nvOtaPendingGet();
+        if(_pend0){
+          _ofact='فيه حزمة v'+_pend0.ver+' نزلت وفحصتها وطلعت سليمة، ومستنية قرار المستخدم (أطبق ولا لأ).';
         }else{
-          var _rem=null;
-          try{var _rr=await fetch(NV_OTA_RAW,{cache:'no-store'});if(_rr&&_rr.ok){_rem=await _rr.json();}}catch(e){_rem=null;}
-          if(_rem&&_rem.bundle&&Number(_rem.bundle.ver)>Number(localStorage.getItem('nvOtaArt')||0)){
-            var _cy=await nvOtaChatFetch(_rem);
-            _oa=_cy.msg;
+          var _rem0=null;
+          try{var _rr0=await fetch(NV_OTA_RAW,{cache:'no-store'});if(_rr0&&_rr0.ok){_rem0=await _rr0.json();}}catch(e){_rem0=null;}
+          if(_rem0&&_rem0.bundle&&Number(_rem0.bundle.ver)>Number(localStorage.getItem('nvOtaArt')||0)){
+            var _cy0=await nvOtaChatFetch(_rem0);
+            _ofact=_cy0.msg;
           }else{
-            _oa=await nvOtaAnswer();
+            _ofact=await nvOtaAnswer();
           }
         }
-      }catch(e){_oa='مش عارفة حالة الحزم دلوقتي.';}
-      addMsg('bot',_oa);
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_oa);HIST.push({role:'model',text:_oa,ts:Date.now()});}catch(e){}
-      try{nvLog('ota','answered bundle question: '+_oa.slice(0,120));}catch(e){}
-      try{if((voiceOn||liveOn)&&window.Android){speakReply(_oa);}}catch(e){}
-      return;
+        if(_ofact){NV_FACTS.push('حالة الحزم: '+_ofact);}
+      }catch(e){NV_FACTS.push('حالة الحزم: مش قادرة أقراها دلوقتي.');}
     }
 /* «بتفحصي الحزمة قبل التطبيق؟»: رد حتمي من الكود الحي، مش من الموديل. */
+    /* ٢٤ ديسمبر: نفس القاعدة — المعلومة تتحقن، والرد للموديل. */
     if(_t&&!pendingAttach&&nvGateAsk(_t)){
-      _i.value='';
-      addMsg('me',_t);
-      var _grep=nvGateReply();
-      addMsg('bot',_grep);
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_grep);HIST.push({role:'model',text:_grep,ts:Date.now()});}catch(e){}
-      try{if((voiceOn||liveOn)&&window.Android){speakReply(_grep);}}catch(e){}
-      return;
+      try{
+        var _gfact='';
+        try{_gfact=nvGateReply();}catch(e){_gfact='';}
+        if(_gfact){NV_FACTS.push('قدرة فحص الحزمة: '+_gfact);}
+      }catch(e){}
     }
     /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
        الراوتر. المطابقة على السؤال كله مش على كلمة جواه، ومفيش هنا أي أمر بيعمل حاجة. */
@@ -11550,28 +11546,26 @@ async function nvOtaAnswer(){
     }
     /* تشخيص لنفسها: قراءة بس، وبيتنفذ هنا قبل أي موديل عشان ما يكلفش نت ولا وقت. */
     if(_t&&!pendingAttach&&selfFixAsk(_t)){
-      _i.value='';
-      addMsg('me',_t);
-      var _fx='';
+      /* ٢٤ ديسمبر: الاقتراح بيتحسب ويتحط في السياق، مش بيتبعت كرد جاهز. */
       try{
-        var _d=await selfDiagRun();
-        var _broken=(_d.match(/• \S+: (بايظة|ناقصة|معلنة)/g)||[]);
-        _fx='ده اللي لقيته بايظ أو ناقص في الفحص ده:\n'+(_broken.length?_broken.join('\n'):'مفيش')+'\n\n';
-        _fx+=selfPropose('جسر مش موجود أو دالة ناقصة','function brainPick(','www/index.html','اتأكد من الجسر قبل ما الشاشة تلمس الاختيار')+'\n\n';
-        _fx+='مش هعدّل الكود المثبت. الاقتراح ده بيتنفذ بمراجعة وبناء جديد.';
-      }catch(e){_fx='الاقتراح فشل: '+((e&&e.message)||e);}
-      addMsg('bot',_fx);
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_fx);HIST.push({role:'model',text:_fx,ts:Date.now()});}catch(e){}
-      return;
+        var _fx2='';
+        try{
+          var _d2=await selfDiagRun();
+          var _broken2=(_d2.match(/• \S+: (بايظة|ناقصة|معلنة)/g)||[]);
+          _fx2='الفحص لقى بايظ أو ناقص: '+(_broken2.length?_broken2.join(' | '):'مفيش')+'. ';
+          _fx2+=selfPropose('جسر مش موجود أو دالة ناقصة','function brainPick(','www/index.html','اتأكد من الجسر قبل الاستخدام.');
+          _fx2+=' (الاقتراح ده للمراجعة — مفيش تعديل تلقائي على الكود المثبت.)';
+        }catch(e){_fx2='اقتراح الإصلاح فشل: '+((e&&e.message)||e)+'.';}
+        if(_fx2){NV_FACTS.push('حالة الإصلاح: '+_fx2);}
+      }catch(e){}
     }
     if(_t&&!pendingAttach&&selfDiagAsk(_t)){
-      _i.value='';
-      addMsg('me',_t);
-      var _sd='';
-      try{_sd=await selfDiagRun();}catch(e){_sd='التشخيص نفسه فشل: '+((e&&e.message)||e);}
-      addMsg('bot',_sd);
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_sd);HIST.push({role:'model',text:_sd,ts:Date.now()});}catch(e){}
-      return;
+      /* ٢٤ ديسمبر: نتيجة التشخيص بتتحقن في السياق، والموديل بيصيغها. */
+      try{
+        var _sd2='';
+        try{_sd2=await selfDiagRun();}catch(e){_sd2='التشخيص نفسه فشل: '+((e&&e.message)||e);}
+        if(_sd2){NV_FACTS.push('نتيجة التشخيص: '+_sd2);}
+      }catch(e){}
     }
     if(_t&&!pendingAttach&&window.Android&&Android.nova2){
       var _p0=performance.now();var _r=null;
@@ -11813,6 +11807,8 @@ function nvTurnPrompt(p){
        ومفيهاش كلمة من قايمة أفعال — يعني سؤال زي "سعر الدولار" كان بيتبعت والتools مقفولة، فيرد
        من دماغه. دلوقتي العكس: المسار السريع للكلام اللي مش طلب بس (تحية، تأكيد، "ايه"، "هه")،
        وأي حاجة تانية — ولو 5 حروف — بتاخد المسار الكامل بأدواته وقواعده. */
+    /* الحقائق بتتحقن هنا: الموديل يشوفها ويقرر، ومابيتقالش منها رد جاهز. */
+    if(NV_FACTS.length){sys+='\n\nحالة حقيقية من الجهاز (استخدمها لو لها لازمة للرد؛ متسيبش الموضوع اللي المستخدم فيه عشانها):\n'+NV_FACTS.join('\n');}
     var NV_FILLER=/^(?:طيب|تمام|تمم|ماشي|ماشى|اوكي|أوكي|اوك|أوك|اوكيه|حاضر|خلاص|بس|معلش|هه+|لول|شكرا|شكرًا|تسلم|تسلملي|برافو|حلو|جميل|لا|لأ|ايوه|أيوه|ايوة|أيوة|ايه|إيه|اي|إي|اى|امم|اممم|اه|آه|صح|اكيد|أكيد|مفيش|صباح الخير|صباح الفل|تصبح علي خير|تصبح على خير|يلا|حبيبي|يا باشا|خلاص كده|كده تمام)[\s!.…،,؟?]*$/;
     window.__nvQuick=!att&&text.length<=14&&!window.__musicOn&&NV_FILLER.test(text);
     if(window.__nvQuick&&!liveOn&&profile){nvSendCarriesMemory=true;}
