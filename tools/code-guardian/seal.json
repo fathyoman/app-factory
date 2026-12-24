@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "bc8eb20a8450f5ad39e4d6ae1f4d597e952beacd184f7ece78252e3c4bd7864a",
+  "self_pin": "c0096b80e95120bab0d97b9b8e389a07518848a73662540ffe31660f9210350d",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "0bb47fc782d1c8fd37433a8d6aa06f1bf76e27161924685b063d2bba076280b7",
-      "bytes": 1566366,
-      "lines": 18776
+      "sha256": "da0a3b78fb3a4c300d9a8c861b6c8f7ecbe938bef990ff6040859d6699d5f8fd",
+      "bytes": 1567150,
+      "lines": 18790
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -65,9 +65,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
-      "sha256": "9e233307b768beb24ed88678ce578dc7f26aedd08fb174b4a9daedcc0d37a5ea",
-      "bytes": 16523,
-      "lines": 321
+      "sha256": "096f875a93787b435a2335ab779d08105ae4ffe38781f12319cbf5f532176807",
+      "bytes": 19873,
+      "lines": 377
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
@@ -954,5 +954,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "2d6467648056d2bf05f16c9a595d506b9103451fda578b8357acdd810be0bf4e"
+  "registry_sha256": "e2af929c0ea7a730ebcf4442c7289247bf6c2ff9f53630cf3923b2dfd00ec466"
 }
