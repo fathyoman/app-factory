@@ -26,7 +26,7 @@ const H0 = '/* ===== مكتبة الأدوات: سطر «آخر تشغيل نا�
 const H1 = '/* الأداة اللي الموديل بيناديها: make_tool.';
 const C0 = 'async function runToolCore(name,args,opts){';
 const C1 = '/* عقد نتيجة الأداة: كل دقيقة';
-const F0 = 'function nvForgeMake(a){';
+const F0 = 'async function nvForgeMake(a){';
 const F1 = 'function nvForgeMyTools(a){';
 const D0 = 'async function nvDefineToolLocal(a){';
 const D1 = 'function nvEffectDescribe(toolTitle,effect){';
@@ -259,40 +259,44 @@ function forgePage(opts) {
   };
   const c = page({ NovaForge });
   c.created = created;
+  c.__confirm = o.confirm === undefined ? false : o.confirm;
+  c.__asked = 0;
+  c.confirmCard = async () => { c.__asked += 1; return c.__confirm; };
   vm.runInContext(FORGE_MAKE + '\n;globalThis.nvForgeMake=nvForgeMake;', c);
   return c;
 }
 
-test('قبل البناء: تطابق مؤكد يعرض «عندك أداة تعمل كده» وما بيبنيش', () => {
+test('قبل البناء: تطابق مؤكد يعرض «عندك أداة تعمل كده» وما بيبنيش', async () => {
   const slots = { name: 'عداد', icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 };
   const tool = { id: 'r1abc123', template: 'counter', slots, madeAt: 1766500000000 };
   const c = forgePage({ tools: [tool] });
   const before = JSON.stringify(c.localStorage.dump());
-  const out = c.nvForgeMake({ template: 'counter', name: 'عداد', unit: 'مرة', description: 'عداد' });
+  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد', unit: 'مرة', description: 'عداد' });
   assert.match(out, /عندك أداة تعمل كده/);
   assert.match(out, /عداد/, 'الاسم في العرض');
   assert.equal(c.created.length, 0, 'ما بناش حاجة');
   assert.equal(JSON.stringify(c.localStorage.dump()), before, 'ما غيّرش سجل ولا حالة');
 });
 
-test('قبل البناء: تشابه يعرض لحد ٣ اقتراحات بالاسم والمصدر وتاريخ البناء', () => {
+test('قبل البناء: تشابه يعرض لحد ٣ اقتراحات بالاسم والمصدر وتاريخ البناء', async () => {
   const mk = (id, name, madeAt) => ({ id, template: 'counter', madeAt,
     slots: { name, icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 } });
   const tools = [mk('r1abc111', 'عداد مية', 1766500000000), mk('r1abc222', 'عداد تسبيح', 1766400000000),
     mk('r1abc333', 'عداد ورد', 1766300000000), mk('r1abc444', 'عداد صيام', 1766200000000)];
   const c = forgePage({ tools });
-  const out = c.nvForgeMake({ template: 'counter', name: 'عداد جديد', description: 'عداد' });
+  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد جديد', description: 'عداد' });
   assert.match(out, /قبل ما أبني/);
-  assert.equal(c.created.length, 0, 'ما بناش حاجة');
+  assert.equal(c.created.length, 0, 'من غير تأكيد ما بناش حاجة');
+  assert.equal(c.__asked, 1, 'التشابه بيسأل مرة واحدة');
   const shown = (out.match(/«/g) || []).length;
   assert.ok(shown >= 2 && shown <= 6, 'الاقتراحات محدودة بـ٣ (' + shown + ' علامة)');
   assert.match(out, /صنعتها نوفا/, 'المصدر');
   assert.match(out, /بُنيت \d{2}\/\d{2}\/\d{4}/, 'تاريخ البناء');
 });
 
-test('قبل البناء: مفيش اقتراح = البناء بيكمل عادي', () => {
+test('قبل البناء: مفيش اقتراح = البناء بيكمل عادي', async () => {
   const c = forgePage({ tools: [] });
-  const out = c.nvForgeMake({ template: 'counter', name: 'عداد', description: 'عداد' });
+  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد', description: 'عداد' });
   assert.equal(c.created.length, 1, 'بنى لما مفيش اقتراح');
   assert.match(out, /اتصنعت أداة/);
 });
@@ -332,12 +336,79 @@ test('قبل البناء في الأداة المحلية: تشابه بيعر�
       run: () => { executed += 1; }
     }
   });
+  c.confirmCard = async () => false;
   vm.runInContext(DEFINE_LOCAL + '\n;globalThis.nvDefineToolLocal=nvDefineToolLocal;', c);
   const out = await c.nvDefineToolLocal({ definition: JSON.stringify(wanted) });
   assert.match(out, /قبل ما أبني/);
   assert.match(out, /سجل ماء/);
   assert.equal(defined, 0);
   assert.equal(executed, 0, 'الاقتراح ما بينفّذش حاجة');
+});
+
+test('التشابه ما بيقفلش الطريق: بالتأكيد الصريح البناء بيكمّل', async () => {
+  const mk = (id, name, madeAt) => ({ id, template: 'counter', madeAt,
+    slots: { name, icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 } });
+  const c = forgePage({ tools: [mk('r1abc111', 'عداد مية', 1766500000000)], confirm: true });
+  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
+  assert.equal(c.__asked, 1, 'سأل مرة واحدة');
+  assert.equal(c.created.length, 1, 'بالتأكيد بنى');
+  assert.match(out, /اتصنعت أداة/);
+});
+
+test('الرفض ما بيبنيش، وتكرار الطلب من غير تأكيد ما بيبنيش', async () => {
+  const mk = (id, name, madeAt) => ({ id, template: 'counter', madeAt,
+    slots: { name, icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 } });
+  const c = forgePage({ tools: [mk('r1abc111', 'عداد مية', 1766500000000)], confirm: false });
+  const a = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
+  const b = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
+  assert.equal(c.created.length, 0, 'ولا مرة بنى من غير تأكيد');
+  assert.equal(c.__asked, 2, 'كل طلب بيسأل من جديد');
+  assert.match(a, /مفيش حاجة اتبنت/);
+  assert.match(b, /مفيش حاجة اتبنت/);
+});
+
+test('النتيجة صريحة: {ok:false} فشل بكوده، وundefined مش موجودة، والنص نجاح', async () => {
+  const c = corePage({ runToolInner: async () => ({ ok: false, code: 'timeout', why: 'مقدرتش' }) });
+  await c.runToolCore('nv_demo', {});
+  let e = c.NovaToolbook.entry('nv_demo');
+  assert.equal(e.out, 'fail', 'الفشل الصريح مش نجاح');
+  assert.equal(e.code, 'timeout', 'كود الفشل المحدود');
+
+  /* كود برّه المجموعة المحدودة بيتحوّل unknown — الأكواد محدودة بالتصميم. */
+  const c0 = corePage({ runToolInner: async () => ({ ok: false, code: 'alarm_not_armed' }) });
+  await c0.runToolCore('nv_demo', {});
+  assert.equal(c0.NovaToolbook.entry('nv_demo').code, 'unknown');
+  assert.equal(e.okAt, 0, 'ما اتسجلش «آخر تشغيل ناجح»');
+
+  const c2 = corePage({ runToolInner: async () => undefined });
+  await c2.runToolCore('nv_demo', {});
+  const e2 = c2.NovaToolbook.entry('nv_demo');
+  assert.equal(e2.out, 'fail');
+  assert.equal(e2.code, 'not_found');
+
+  const c3 = corePage({ runToolInner: async () => ({ ok: true }) });
+  await c3.runToolCore('nv_demo', {});
+  assert.equal(c3.NovaToolbook.entry('nv_demo').out, 'ok');
+
+  const c4 = corePage({ runToolInner: async () => ({ something: 1 }) });
+  await c4.runToolCore('nv_demo', {});
+  const e4 = c4.NovaToolbook.entry('nv_demo');
+  assert.equal(e4.out, 'aborted', 'شكل مش معروف = محايد مش نجاح');
+  assert.equal(e4.okAt, 0);
+});
+
+test('لون السطر بيعدّي 4.5:1 على #1e1f20', () => {
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); const hi = Math.max(x, y), lo = Math.min(x, y); return (hi + 0.05) / (lo + 0.05); };
+  const r = ratio('#9aa0a6', '#1e1f20');
+  assert.ok(r >= 4.5, 'التباين ' + r.toFixed(2) + ' أقل من 4.5');
+  assert.ok(PAGE.includes("lo.style.color='#9aa0a6'"), 'لون سطر صفوف القوالب');
+  assert.ok(PAGE.includes('color:#9aa0a6;font-size:12px'), 'لون سطر صفوف الأدوات المحلية');
+  assert.equal(PAGE.includes("color='#6b7280'"), false, 'اللون القديم القليل التباين اتشال');
 });
 
 test('دوال الربط نفسها ما بتنفّذش أداة ولا بتلمس الشبكة', () => {
