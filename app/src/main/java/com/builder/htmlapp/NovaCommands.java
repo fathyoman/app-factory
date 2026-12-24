@@ -335,6 +335,37 @@ public class NovaCommands {
         return loop.run(task);
     }
 
+    /**
+     * الأوامر اللي كانت في الطابور لما العملية اتقتلت.
+     *
+     * اللي لسه ما بدأش بيتنفّذ دلوقتي (ده اللي معناه «صفر مهمة ضاعت»). واللي كان شغال وقت القتل
+     * بيتحوّل لـ«انقطع» وبيتبلّغ عنه — مش بيتنفّذ تاني: تنفيذ فعل مرتين أخطر من بلاغ إنه انقطع.
+     * الجواب بيرجع لفتحي في تليجرام لو البوت شغال، والحالة بتتكتب في نفس الطابور.
+     */
+    public static void replayPending(Context ctx) {
+        final com.builder.htmlapp.engine.JobQueue q =
+                new com.builder.htmlapp.engine.JobQueue(new java.io.File(ctx.getFilesDir(), "nova-jobs.jsonl"));
+        for (com.builder.htmlapp.engine.JobQueue.Job job : q.pending()) {
+            String answer;
+            String state;
+            try {
+                if (com.builder.htmlapp.engine.JobQueue.RUNNING.equals(job.state)) {
+                    answer = "الأمر ده انقطع قبل ما يخلص (التطبيق اتقفل في نصه): " + job.raw;
+                    state = com.builder.htmlapp.engine.JobQueue.INTERRUPTED;
+                } else {
+                    answer = dispatchOffline(ctx, job.raw);
+                    if (answer == null || answer.trim().isEmpty()) answer = "الأمر اتنفّذ من الطابور بس مفيش رد نصي منه. شوف /log.";
+                    state = com.builder.htmlapp.engine.JobQueue.DONE;
+                }
+            } catch (Throwable t) {
+                answer = "فشل تنفيذ أمر كان في الطابور: " + t.getClass().getSimpleName();
+                state = com.builder.htmlapp.engine.JobQueue.FAILED;
+            }
+            try { q.finish(job.id, System.currentTimeMillis(), job.raw, answer, state); } catch (Throwable ignored) { }
+            try { NovaTelegram.get(ctx).send("من الطابور:\n" + answer); } catch (Throwable ignored) { }
+        }
+    }
+
     /** الجلب نفسه، من جوه البوابة بس. */
     private static String fetchNow(String u) {
         try {
