@@ -62,6 +62,16 @@ header button{color:#e3e3e3}
 #input{background:transparent;border:0;outline:0;padding:12px 10px;font-size:16px;color:#e3e3e3}
 #inputRow button{background:transparent!important;border-radius:50%!important;padding:9px 7px!important;font-size:18px!important}
 #inputRow #sendBtn{background:linear-gradient(135deg,#4f8cff,#a56bff)!important;color:#fff;width:42px;height:42px;padding:0!important;font-size:20px!important;transform:scaleX(-1)}
+/* فتحي (٢٤ ديسمبر): «ممكن تكبّرها شويه». أيقونات الصف بقت أوضح وأسهل للإصبع، من غير ما الصف
+   يتكسر: ارتفاع ثابت، والزرار بيكبر جوه الارتفاع، والمسافات اتظبطت. */
+#inputRow{gap:2px!important;padding:6px 8px!important;min-height:56px!important}
+#inputRow button{padding:11px 9px!important;font-size:22px!important;line-height:1!important}
+#inputRow button svg{width:23px!important;height:23px!important}
+#inputRow #sendBtn{width:48px!important;height:48px!important;font-size:23px!important}
+#inputRow #offChatBtn{width:48px!important;min-width:48px!important;max-width:48px!important;height:46px!important;flex:0 0 48px!important;font-size:11px!important}
+#inputRow #offChatBtn svg{width:19px!important;height:19px!important}
+#inputRow #input{min-height:44px!important;font-size:16px!important}
+#inputRow #nvModelPill{font-size:14px!important}
 #drawer{background:#1e1f20;border-radius:24px 0 0 24px}
 .dayItem{border-bottom:0;border-radius:14px;margin:2px 8px}
 #memPage{background:#131314}
@@ -9373,6 +9383,17 @@ function seeSync(){
   try{if(!window.Android||!Android.seeWithMeState){return;}
     var s=JSON.parse(Android.seeWithMeState()||'{}');SEE.on=!!s.on;seePaint();}catch(e){}
 }
+/* «اقفلي» في الشات بيقفل «شوف معايا» فعلًا: الشريط يختفي، ومفيش كتلة تعليمات بعدها. */
+function nvSeeStop(txt){
+  if(!SEE.on){return false;}
+  var t=String(txt||'').trim();
+  if(!/^(اقفلي|اقفلى|قفلي|ايقاف|إيقاف|بطلي|خلصنا|كفايه|كفاية)[.!؟]?$/.test(t)){return false;}
+  try{if(window.Android&&Android.seeWithMe){Android.seeWithMe(false);}}catch(e){}
+  SEE.on=false;seePaint();
+  addMsg('me',t);addMsg('bot','قفلت «شوف معايا».');
+  var i=document.getElementById('input');if(i){i.value='';}
+  return true;
+}
 function seeTog(){
   if(!window.Android||!Android.seeWithMe){addMsg('bot','وضع «شوف معايا» بيشتغل من التطبيق بس.');return;}
   if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
@@ -10787,6 +10808,7 @@ async function send(source){
     thinkReset();
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    if(nvSeeStop(_t)){return;}
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
       if(_t&&nvRepairIntent(_t)){
