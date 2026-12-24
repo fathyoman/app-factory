@@ -40,7 +40,10 @@ class ReleaseWorkflowTest {
         assertTrue("the release is created before the pointer is judged", publish > check)
         /* The judgement reads the stamp out of the bundle path the manifest carries, and stops the
            release when the two disagree. It writes nothing: no commit, no push. */
-        val step = text.substring(check, publish)
+        /* The step ends where the next one starts: the guardian reseal after it does commit, and
+           that is the reseal recording itself, not the base moving. */
+        val next = text.indexOf("\n      - name:", check + 1)
+        val step = text.substring(check, if (next > check) next else publish)
         assertTrue("the step does not read the bundle path", step.contains("bundle"))
         assertTrue("the step does not compare the base with the bundle stamp", step.contains("stamp") && step.contains("FATAL"))
         assertTrue("the step still writes ota/ota.json", !Regex("""\[\s*['"]base['"]\s*\]\s*=""").containsMatchIn(step))
