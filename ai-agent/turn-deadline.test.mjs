@@ -20,7 +20,12 @@ check(/window\.__nvTurnAborted=1;/.test(wd), 'المؤقت بيحط علم ال�
 check(/__nvCtl\.abort\(\)/.test(wd), 'وبيلغي الطلب فعلًا');
 
 /* ٣) بعد النداء: رسالة واحدة والدور بيقفل */
-check(/if\(nvTurnAborted\(\)&&reply===null\)\{reply='الرد اتأخر — ابعت تاني\.';/.test(page), 'رسالة واحدة عند المهلة');
+/* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». المهلة مابقاش ليها رسالة واحدة
+   بتستنى ضغطة: محاولة تانية تلقائية، وبعدها رسالة بتقول إنها كانت محاولتين وبتقول السبب. */
+check(/if\(nvTurnAborted\(\)&&reply===null\)\{/.test(page), 'فيه مسار لانتهاء الدور');
+check(/الرد ما وصلش بعد محاولتين/.test(page), 'رسالة الفشل النهائي مش بتقول إنها بعد محاولتين');
+check(/nvDeadlineFire=function\(second\)\{/.test(page), 'مفيش إعادة محاولة تلقائية');
+check(!/الرد اتأخر — ابعت تاني\./.test(page), 'لسه رسالة المهلة القديمة');
 
 /* ٤) مفيش نداء تاني بعد المهلة */
 const repairAt = page.indexOf("lastErr!=='__nvConsent'&&lastErr!=='__nvDeadline'&&!nvTurnAborted()&&!OFF.on&&!window.__nvRepairTried");

@@ -106,3 +106,47 @@ test('الصفحة متوصلة: السكربت ومدخل الدرج', () => {
   assert.ok(page.includes('<script src="nova-develop.js"></script>'), 'السكربت مش محمّل');
   assert.ok(page.includes('nvDevOpen()'), 'مفيش مدخل يفتح الصفحة');
 });
+
+/* ٢٤ ديسمبر (فتحي): «ملهاش لزمة» — الصفحة لازم تحوّل الملاحظة لطلب محدد وتتسجله بعد موافقة. */
+test('الملاحظة بتتحول لطلب فيه الملف والتغيير والتحقق', () => {
+  const src = readFileSync(new URL('./nova-develop.js', import.meta.url), 'utf8');
+  assert.match(src, /function requestOf\(/, 'مفيش بناء لطلب منظم');
+  assert.match(src, /file:/, 'الطلب مش بيحدد الملف');
+  assert.match(src, /verify:/, 'الطلب مش بيحدد إزاي نتحقق');
+  assert.match(src, /nova\.develop\.requests\.v1/, 'الطلب مش بيتسجل محليًا');
+  assert.match(src, /confirmCard/, 'مفيش كارت موافقة قبل تسجيل الطلب');
+  /* والحدود بتتقال في الصفحة نفسها. */
+  assert.match(src, /مايعدّلش نفسه|مايبنيش حزمة/, 'الصفحة مش بتقول إيه المستحيل');
+});
+
+/* ٢٤ ديسمبر (فتحي): تقرير التطوير لازم يقيس، والزرار لازم يفتح مسار حقيقي. */
+test('تقرير التطوير بيقيس من الجهاز والزرار بيفتح «طورني»', () => {
+  const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.match(page, /function nvDevFacts\(\)/, 'مفيش قياس للتقرير');
+  /* الأرقام دي لازم تكون موجودة، مش جملة «النظام مستقر». */
+  ['الأدوات:', 'طورني', 'الحزمة:', 'التخزين المحلي:'].forEach((k) => {
+    assert.ok(page.indexOf(k) >= 0, 'القياس ناقص: ' + k);
+  });
+  const at = page.indexOf('تقرير تطوير|تقرير عن التطوير');
+  assert.ok(at > 0, 'مفيش بوابة لتقرير التطوير');
+  const block = page.slice(at, at + 900);
+  assert.match(block, /NV_FACTS\.push/, 'التقرير مش بيتحط في السياق كحقائق');
+  assert.match(block, /confirmCard\(/, 'مفيش زرار حقيقي');
+  assert.match(block, /nvDevOpen\(\)/, 'الزرار مش بيوصل لمسار «طورني»');
+  assert.ok(!/تنفيذ التطوير/.test(page), 'لسه فيه نص زرار ميت');
+});
+
+/* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». */
+test('المهلة بتعمل محاولة تانية لوحدها، والتانية بتقول السبب', () => {
+  const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.ok(/var NV_TURN_MAX_MS=(\d+)/.test(page), 'مفيش مهلة معروفة');
+  assert.match(page, /nvDeadlineFire/, 'مفيش إعادة محاولة تلقائية');
+  const at = page.indexOf('nvDeadlineFire=function');
+  const block = page.slice(at, at + 1200);
+  assert.match(block, /__nvRetried=1/, 'مفيش تسجيل إن المحاولة اتعملت');
+  assert.match(block, /setTimeout\(function\(\)\{nvDeadlineFire\(1\);\},NV_TURN_MAX_MS\)/, 'مفيش مهلة تانية');
+  assert.match(block, /__nvTurnAborted=1/, 'المحاولة التانية مش بتقفل الدور');
+  const r = page.indexOf('الرد ما وصلش بعد محاولتين');
+  assert.ok(r > 0, 'رسالة الفشل النهائية مش بتقول إنها بعد محاولتين');
+  assert.ok(page.indexOf('الرد اتأخر — ابعت تاني.') < 0, 'لسه رسالة المهلة القديمة اللي بتستنى ضغطة');
+});

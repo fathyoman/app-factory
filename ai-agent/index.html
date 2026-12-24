@@ -11543,6 +11543,16 @@ async function nvOtaAnswer(){
        والموديل هو اللي يرد — ولو المستخدم في موضوع تاني يفضل فيه. */
     /* ٢٤ ديسمبر: حقائق الجهاز اللي بتتجمع من البوابات، وبتتحقن في السياق بدل أي رد جاهز. */
     var NV_FACTS=[];
+    /* ٢٤ ديسمبر (فتحي): «عايز تفصل اكتر» + «جملة مش مقيسة». تقرير التطوير بقى من أرقام
+       حقيقية على الجهاز، والزرار بقى بيفتح «طورني» (طلب منظم → موافقة → تسجيل) مش زرار ميت. */
+    try{
+      if(/تقرير تطوير|تقرير عن التطوير|طور نفسك|تطوير ذاتي|ايه الناقص|إيه الناقص/.test(_t)){
+        NV_FACTS.push('تقرير تطوير مقيس من الجهاز دلوقتي (استخدمه بالنص، ومتضيفش جملة مش مقيسة):\n'+nvDevFacts().join('\n'));
+        confirmCard('تقرير التطوير', 'التقرير ده مبني على قياس من الجهاز:\n'+nvDevFacts().join('\n')
+          +'\n\nلو عايز تحوّل أي حاجة منه لطلب تطوير محدد (الملف + التغيير + التحقق) ويتسجل بعد موافقتك، افتح «طورني».',
+          'افتح «طورني»').then(function(ok){if(ok){try{nvDevOpen();}catch(e){}}});
+      }
+    }catch(e){}
     if(_t&&!pendingAttach&&nvOtaAsk(_t)){
       try{
         var _ofact='';
@@ -11922,18 +11932,30 @@ function nvTurnPrompt(p){
     window.__nvTurnDone=0;
     window.__nvTurnAborted=0;
     window.__nvTurnFirst=0;
+    /* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». أول ما المهلة تضرب، التطبيق
+       بيدي الطلب نافذة تانية بنفس المدة ويقول إنه بيعيد المحاولة — بدل ما يقف ويستنى ضغطة.
+       المحاولة التانية هي الأخيرة: لو ضربت كمان، الرسالة بتقول السبب الحقيقي والزرار يبقى احتياط. */
+    window.__nvRetried=0;
+    var nvDeadlineFire=function(second){
+      try{
+        if(window.__nvTurnDone){return;}
+        if(!second){
+          window.__nvRetried=1;
+          try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.');}catch(e){}
+          try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: automatic retry');}catch(e){}
+          window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(1);},NV_TURN_MAX_MS);
+          return;
+        }
+        window.__nvTurnDone=1;
+        /* العلم ده بيقفل الدور كله: مفيش repair ولا محلي ولا أي نداء تاني بعد المحاولتين. */
+        window.__nvTurnAborted=1;
+        if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
+        try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms x2: request aborted');}catch(e){}
+      }catch(e){}
+    };
     try{
       if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
-      window.__nvTurnTimer=setTimeout(function(){
-        try{
-          if(window.__nvTurnDone){return;}
-          window.__nvTurnDone=1;
-          /* العلم ده بيقفل الدور كله: مفيش repair ولا محلي ولا أي نداء تاني بعد المهلة. */
-          window.__nvTurnAborted=1;
-          if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
-          try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: request aborted');}catch(e){}
-        }catch(e){}
-      },NV_TURN_MAX_MS);
+      window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(0);},NV_TURN_MAX_MS);
     }catch(e){}
     window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();
       /* أول نص وصل: مهلة الـ٥ ثواني بتتشال، والرد بيكمل من غير قطع. */
@@ -12143,7 +12165,15 @@ function nvTurnPrompt(p){
     window.__nvStream=null;window.__nvSpeakStream=false;window.__nvGroupTurn=false;
     /* المهلة ضربت: رسالة واحدة، والدور بيقفل. أي محاولة تانية بعد كده بتخلي الواحد يستنى دقيقة
        زيادة بعد ما الطلب اتلغى أصلًا. */
-    if(nvTurnAborted()&&reply===null){reply='الرد اتأخر — ابعت تاني.';lastErr='__nvDeadline';srcTag='';}
+    if(nvTurnAborted()&&reply===null){
+      /* المحاولة التانية ضربت كمان: السبب الحقيقي اللي اتسجل، مش «ابعت تاني» وبس. */
+      var _why='';
+      try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
+      reply='الرد ما وصلش بعد محاولتين ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية لكل واحدة). '
+        +(_why?('السبب اللي اتسجل: '+_why):('السبب اللي اتسجل: '+String(lastErr||'مفيش تفاصيل من المزود')+'.'))
+        +' لو حابب، ابعت تاني — بس ده احتياط مش الطريق الأساسي.';
+      lastErr='__nvDeadline';srcTag='';
+    }
     if(reply===null&&lastErr==='__nvConsent'){
       reply='معلومة محفوظة عنك كانت هتتبعت للمزود، والموافقة على مشاركة الذاكرة مقفولة. افتح ⚙️ وفعّلها، أو اسألني تاني من غيرها.';
       srcTag='الذاكرة مقفولة';
@@ -18027,6 +18057,35 @@ function dgExport(){
   try{if(window.Android&&Android.copyText){Android.copyText(txt);DG.add('diag','copied to clipboard');if(Android.toast){Android.toast('السجل اتنسخ');}return;}}catch(e){}
   try{navigator.clipboard.writeText(txt);DG.add('diag','copied');}catch(e){}
 }
+/* ===== تقرير التطوير: أرقام من الجهاز، مش كلام ===== */
+/* كل سطر هنا مقيس في اللحظة دي. اللي مش مقيس مابيتكتبش — ولا جملة «النظام مستقر». */
+function nvDevFacts(){
+  var out=[];
+  function n(x){return (typeof x==='number'&&isFinite(x))?x:0;}
+  try{
+    var forge=0,compose=0;
+    try{forge=(window.NovaForge&&NovaForge.list)?NovaForge.list().length:0;}catch(e){forge=0;}
+    try{compose=(window.NovaCompose&&NovaCompose.list)?NovaCompose.list().length:0;}catch(e){compose=0;}
+    out.push('• الأدوات: '+(n(forge)+n(compose))+' ('+n(forge)+' من القوالب، '+n(compose)+' معرّفة بـdefine_tool).');
+  }catch(e){}
+  try{
+    var reqs=0,notes=0;
+    try{reqs=(JSON.parse(localStorage.getItem('nova.develop.requests.v1')||'[]')||[]).length;}catch(e){reqs=0;}
+    try{notes=(JSON.parse(localStorage.getItem('nova.develop.notes.v1')||'[]')||[]).length;}catch(e){notes=0;}
+    out.push('• «طورني»: '+n(notes)+' ملاحظة محفوظة، و'+n(reqs)+' طلب تطوير مسجّل.');
+  }catch(e){}
+  try{
+    var b=null;try{b=JSON.parse(localStorage.getItem('novaOtaBundle')||'null');}catch(e){b=null;}
+    var vc='';try{vc=String((window.NV_VC||(document.documentElement.getAttribute('data-vc'))||'')).slice(0,8);}catch(e){}
+    out.push('• الحزمة: '+(b&&b.ver?('v'+b.ver+' أساس '+(b.base||'؟')+' (seq '+(b.seq||'؟')+')'):'مفيش حزمة محفوظة على الجهاز — بيشتغل على صفحة النسخة.'));
+  }catch(e){}
+  try{
+    var used=0;try{for(var k in localStorage){if(Object.prototype.hasOwnProperty.call(localStorage,k)){used+=String(localStorage.getItem(k)||'').length+k.length;}}}catch(e){}
+    out.push('• التخزين المحلي: '+(Math.round(used/1024))+' كيلوبايت في '+Object.keys(localStorage).length+' مفتاح.');
+  }catch(e){}
+  return out;
+}
+
 /* ===== وضع التحكم في الموبايل: تنفيذ / تعليم / معاينة ===== */
 function guideMode(){
   var m=localStorage.getItem('novaGuide')||'execute';
