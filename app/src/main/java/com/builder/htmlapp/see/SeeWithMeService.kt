@@ -90,6 +90,15 @@ class SeeWithMeService : Service() {
             return START_NOT_STICKY
         }
         if (stopped) return START_NOT_STICKY
+        /* ٢٤ ديسمبر: الفورجراوند بنوع المايك قبل فحص RECORD_AUDIO كان بيرمي
+           SecurityException على أندرويد ١٤ (targetSdk 34) ويقتل العملية قبل أي رسالة.
+           الفحص بقى الأول: مفيش إذن = كلام واضح ووقف، من غير ما نبدأ المايك أصلاً. */
+        if (!hasMic()) {
+            say("مفيش إذن مايك للتطبيق. افتح نوفا ووافق على المايك مرة واحدة، وبعدها شغّل «شوف معايا» تاني.")
+            note("مفيش إذن مايك — الخدمة وقفت قبل الفورجراوند")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         ensureForeground("بتقرا الشاشة اللي قدامك")
         if (NovaAccessibilityService.instance == null) {
             say("خدمة إمكانية الوصول مقفولة. فعّلها من «تحكم نوفا» الأول.")
@@ -116,6 +125,12 @@ class SeeWithMeService : Service() {
     }
 
     /* ---------- المايك ---------- */
+
+    /** الإذن الفعلي للمايك. الفورجراوند وبدء التسجيل بيسألوا نفس السؤال ده. */
+    private fun hasMic(): Boolean =
+        Build.VERSION.SDK_INT < 23 ||
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun startAudio() {
         /* ١) الإذن: من غيره مفيش تسجيل خالص، والرسالة لازم تقول كده مش «مسمعتكش». */
@@ -370,10 +385,21 @@ class SeeWithMeService : Service() {
         b.setContentIntent(open)
         b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stop)
         val n = b.build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-            startForeground(NOTIF_ID, n)
+        /* نوع المايك بيتحط بس لو الإذن ممنوح؛ ولو النظام رفضه لأي سبب بنرجع لبدون نوع
+           بدل ما العملية تموت. نفس اللي FloatingShareService بيعمله. */
+        try {
+            if (Build.VERSION.SDK_INT >= 29 && hasMic()) {
+                startForeground(NOTIF_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIF_ID, n)
+            }
+        } catch (e: SecurityException) {
+            note("الفورجراوند بنوع المايك اترفض: " + (e.message ?: "SecurityException"))
+            try {
+                startForeground(NOTIF_ID, n)
+            } catch (e2: Throwable) {
+                note("الفورجراوند فشل كمان من غير نوع: " + (e2.message ?: "?"))
+            }
         }
     }
 
