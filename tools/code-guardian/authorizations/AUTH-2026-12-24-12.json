@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2026-12-24-12",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    "tools/code-guardian/authorizations/AUTH-2026-12-24-11.json"
+  ],
+  "accept": {
+    "tools/code-guardian/authorizations/AUTH-2026-12-24-11.json": "4a8fc76b1f36bdf75ffd63cee25c0f1995b1a98f00f819411b94b7acdfe1df82"
+  },
+  "reason": "تصحيح سجل الإذن AUTH-2026-12-24-11: الحقل approved_by كان مكتوب فيه اسم المالك كأنه وقّع على تعديل الوركفلوات، والمالك طلب الشغل ده مش قرر التعديل. التغيير في الحقل ده بس: approved_by بقى الوكيل اللي نفّذ، والأمر المنقول من المالك اتنقل لـowner_authorization. مفيش تغيير في أي ملف تاني ومفيش تغيير في البصمات المقبولة.",
+  "approved_by": "وكيل فتحي (Instinct task agent) — تصحيح سجل، مش توقيع المالك",
+  "owner_authorization": "أمر فتحي المنقول: «إن الإذن يكتب اسمه كموافق — بتاريخ — ده سجل بموافقة مش حصلت». فسجّل الحقيقة: إن ده تنفيذ من الوكيل بأمر منه، مش توقيعه هو.",
+  "approved_at": "2026-12-24T04:25:00+02:00",
+  "expires_at": "2027-01-24T04:25:00+02:00",
+  "guard": true
+}
