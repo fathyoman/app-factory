@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "35064846bc0998aaa5aca39f06034257566615e592c89ce9c32066f57d36dfe8",
+  "self_pin": "a6f755fdf741f21caa89bd88cf3e2fc5c72ffa61d602452f1b7cf7af30850ccb",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -845,7 +845,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "01c41ef4c7de2825c1c363b1f90469c1b11b29e7ab52440d1e1c0531a4e667c3",
+      "sha256": "bbb3f6bdfe83d850e12ebd8fb2b9c4f5be899062241bcc467ef7b79304a8a1de",
       "bytes": 238,
       "lines": 11
     },
@@ -894,5 +894,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "a3617961b21b93e2ae2ab9815722cd7784ed6124b6a153e9654305e01ba83c2d"
+  "registry_sha256": "f6511019231d7abf2bdd49e2b2171af8f72c096b3c8faabce8a206bdb329bada"
 }
