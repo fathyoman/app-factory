@@ -31,7 +31,10 @@ try{
   /* A stored page is only as good as the build it came from: one from before this stamp, or
      from an older native build, would show an old screen on a new app. Use the APK's own page. */
   var bm=String(html).match(/<!--NOVA-BUILD vc=(\d+)-->/);
-  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<=VC){drop('oldpage');app();return;}
+  /* الحزمة اللي بنفس نسخة التطبيق مقبولة: البناء بيختمها بـbase، والـbase هو versionCode
+     الـAPK اللي اتبنت منه الحزمة. الشرط القديم (<=) كان بيرفض كل حزمة بنفس النسخة — يعني
+     كل حزمة من بعد تركيب الـAPK كانت بتتحفظ وتترفض في الصمت، والصفحة تفضل صفحة الـAPK. */
+  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<VC){drop('oldpage');app();return;}
   /* A page can also be too new for this app: it may call bridges this APK does not have.
      The bundle states the oldest native it needs, and that is the only say allowed. */
   var om=String(html).match(/<!--NOVA-OTA (\{[^}]*\})-->/);

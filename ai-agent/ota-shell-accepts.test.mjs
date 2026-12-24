@@ -118,12 +118,13 @@ test('the bundle ota/ota.json points at today (stamp 1313) is refused on a 1314 
   assert.equal(r.written, null);
 });
 
-test('a bundle stamped with the installed versionCode itself is refused, not accepted', () => {
-  // So "base 1314 and NOVA-BUILD vc=1314" cannot be what ships: 1314 is not strictly above 1314.
+test('a bundle stamped with the installed versionCode itself is accepted', () => {
+  /* ده بالظبط اللي بيحصل في الواقع: الحزمة بتختم بـbase، والـbase هو versionCode الـAPK اللي
+     اتبنت منه. الشرط القديم (<=) كان بيرفضها، فكل حزمة كانت بتتحفظ وتترفض في الصمت. */
   const html = bundle({ stampVc: 1314, base: 1314 });
   const r = runShell({ vc: 1314, stored: storedBundle(1314), html });
-  assert.equal(r.why, 'oldpage');
-  assert.equal(r.written, null);
+  assert.equal(r.why, null, 'حزمة بنفس نسخة التطبيق اترفضت: ' + r.why);
+  assert.ok(r.written, 'الصفحة ماتكتبتش');
 });
 
 test('a bundle whose base is below the app is still refused as stale', () => {

@@ -16,7 +16,10 @@ const web = fs.readFileSync(new URL('../.github/workflows/build-nova-web.yml', i
 test('the shell refuses a stored page that cannot say which build it is', () => {
   assert.ok(shell.includes('NOVA-BUILD vc='), 'the shell never looks for the stamp');
   assert.ok(shell.includes("drop('oldpage')"), 'an old stored page is not dropped');
-  assert.ok(shell.includes('Number(bm[1])<=VC'), 'a stored page is kept even when the app is as new as it is');
+  /* الشرط الصح: تترفض بس لو أقدم من التطبيق. الحزمة بتختم بـbase = versionCode الـAPK،
+     فالشرط القديم (<=) كان بيرفض كل حزمة بنفس النسخة — وده اللي خلّى كل تحديث ما يتفعّلش. */
+  assert.ok(shell.includes('Number(bm[1])<VC'), 'a stored page older than the app is not refused');
+  assert.ok(!shell.includes('Number(bm[1])<=VC'), 'the old <= rule is back and would refuse every bundle stamped with the app version');
   assert.ok(shell.includes('!bm||'), 'a page with no stamp is trusted');
 });
 
