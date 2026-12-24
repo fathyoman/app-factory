@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "258488e2b18a907050a85a32301ea112c43ef291360ca2f7b12912320d6aed97",
+  "self_pin": "d4e55cc1a99106ce47c835d126e17172d4dcad80de04eecd0024935bf72f606f",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -377,9 +377,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
-      "sha256": "38ab3b8591c3ce85474bd4ef1561fefaea9702874bb49079f3f66872e6e623a2",
-      "bytes": 11501,
-      "lines": 275
+      "sha256": "82ae970717b192da41cbc0d39fe9c53ab55b9f0640e6e34a57952f145c89c060",
+      "bytes": 12998,
+      "lines": 295
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/OutboxStore.kt",
@@ -912,5 +912,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "c8a0576c31b469b97eb8878f6d18880e11ea771b411b4b3465b99017556ea79f"
+  "registry_sha256": "bf2511a616d6f9c83ce99ae923198e71fcd21e7f2e6160269a7a81c417c04947"
 }
