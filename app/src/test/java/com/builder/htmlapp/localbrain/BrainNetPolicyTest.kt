@@ -10,7 +10,8 @@ class BrainNetPolicyTest {
     private val size = BrainModelPin.BYTES
 
     @Test fun mobileDataWithoutWifiIsRefused() {
-        assertEquals(BrainNetVerdict.NEEDS_WIFI, BrainNetPolicy.decide(isMetered = true, onWifi = false))
+        /* فتحي (٢٤ ديسمبر): التنزيل يشتغل على الداتا. المنع اتشال، والكلام هو اللي بيتغيّر. */
+        assertEquals(BrainNetVerdict.ALLOW, BrainNetPolicy.decide(isMetered = true, onWifi = false))
     }
 
     @Test fun unmeteredConnectionIsAllowed() {

@@ -43,7 +43,7 @@ class BrainSetupActivity : Activity() {
         root.addView(button("اختار ملف الموديل من التليفون") { pick() })
         token = EditText(this).apply { hint = "Hugging Face token (اختياري، الموديل مش محمي)" }
         root.addView(token)
-        root.addView(button("نزّل الموديل (واي فاي بس)") { startDownload() })
+        root.addView(button("نزّل الموديل") { startDownload() })
         root.addView(button("استنى الواي فاي وابدأ لوحده") { waitForWifi() })
         root.addView(button("اتأكد تاني") { render() })
         setContentView(ScrollView(this).apply { addView(root) })
@@ -89,7 +89,7 @@ class BrainSetupActivity : Activity() {
         val net = installer.connection()
         if (!net.allowed) {
             status.text = BrainNetPolicy.refusal(BrainModelPin.BYTES)
-            toast("محتاج واي فاي: الملف ${BrainNetPolicy.megabytes(BrainModelPin.BYTES)} ميجا")
+            toast("الملف ${BrainNetPolicy.megabytes(BrainModelPin.BYTES)} ميجا — بينزل على الداتا كمان")
             return
         }
         run(progress = true) { onProgress, onDone -> installer.download(token.text.toString(), onProgress, onDone) }

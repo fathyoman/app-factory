@@ -139,13 +139,14 @@ class BrainModelInstall(private val ctx: Context) {
      * Fetch the pinned file over the network. The token is optional: the pinned repo is not gated,
      * so an empty token means no Authorization header at all.
      *
-     * Refuses to start on a metered connection with no Wi-Fi, before a single byte moves.
+     * Starts on any connection. A metered connection gets the size said plainly first, and the
+     * download continues: the owner's tap is the decision, not the transport.
      */
     fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.) */
         val net = connection()
-        if (!net.allowed) {
+        if (net.metered && !net.onWifi) {
             prefs().edit().putString(KEY_ERROR, BrainNetPolicy.refusal(BrainModelPin.BYTES)).apply()
-            onDone(state()); return
         }
         val t = token.trim()
         clearError()
