@@ -35,3 +35,32 @@ class ArabicTextNormalizeTest {
         assertEquals("", ArabicText.normalize(""))
     }
 }
+
+/**
+ * فلتر الكلمات الوظيفية (٢٤ ديسمبر).
+ *
+ * العيب: STOP كانت مكتوبة بـ«على» و«إلى» (بألف مقصورة 0649)، وnormalize بيحوّل
+ * 0649→064A، فالكلمتين عمروا ما طابقوا «علي» و«الي» اللي tokens() بتطلعهم،
+ * وفضلوا في الاستعلام كأنهم دلاليين.
+ */
+class ArabicTextStopwordsTest {
+
+    @Test fun alefMaksuraStopwordsAreRecognised() {
+        val t = ArabicText.tokens("الصبر على البلاء وإلى الله المصير")
+        assertTrue("«علي» فضلت في التوكنز: $t", t.none { it == "علي" })
+        assertTrue("«الي» فضلت في التوكنز: $t", t.none { it == "الي" })
+        assertTrue("الكلمة الدلالية اتشالت", t.any { it == "الصبر" })
+    }
+
+    @Test fun theStopSetItselfIsNormalised() {
+        /* أي كلمة في STOP لازم تكون بنفس الشكل اللي tokens() بتطلعه. */
+        val t = ArabicText.tokens("على إلى في من عن")
+        assertTrue("كلها وظيفية، المفروض تختفي: $t", t.isEmpty())
+    }
+
+    @Test fun groupsDoNotCarryTheStopwords() {
+        val g = ArabicText.groups("ايه اللي على الصبر")
+        val flat = g.flatten()
+        assertTrue("المجموعات فيها «علي»: $flat", flat.none { it == "علي" })
+    }
+}
