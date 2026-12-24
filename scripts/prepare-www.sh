@@ -24,6 +24,16 @@ rm -rf "$WWW"
 mkdir -p "$WWW"
 cp -r "$CONTENT_DIR/." "$WWW/"
 
+# Test files are not part of what the phone runs. They were being copied with the content, so the
+# shipped APK carried 254 *.test.mjs files (1,454,016 bytes of 64,286,879). They go out here, and
+# the check below fails the build if any survive, so the exclusion cannot rot silently.
+find "$WWW" -type f \( -name '*.test.mjs' -o -name '*.test.cjs' -o -name '*.spec.mjs' \) -delete
+LEFT=$(find "$WWW" -type f \( -name '*.test.mjs' -o -name '*.test.cjs' -o -name '*.spec.mjs' \) | wc -l)
+if [ "$LEFT" -ne 0 ]; then
+  echo "test files still inside the shipped content: $LEFT" >&2
+  exit 1
+fi
+
 # The app runs the shell at index.html, and the real page sits beside it as app.html. Both are
 # part of the layout a test must see, not something only the release build does.
 if [ "$CONTENT_DIR" = "ai-agent" ] && [ -f ota/nova-shell.html ]; then
