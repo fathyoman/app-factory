@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "d4e55cc1a99106ce47c835d126e17172d4dcad80de04eecd0024935bf72f606f",
+  "self_pin": "360d867930cddc15d8be415e5157c4b8d7a7d8a16a8a475314c539adf186157e",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,8 +17,8 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "1cb80c6c1fe3e2b96223dcd1db681b41c4bec49b3c0b45ada26a2274ecf6eb9a",
-      "bytes": 1520052,
+      "sha256": "5dead55d1492472dc6ccc9ea94715350a688e4e754c7df8ab215b77de0eb1bf5",
+      "bytes": 1520674,
       "lines": 18180
     },
     {
@@ -912,5 +912,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "bf2511a616d6f9c83ce99ae923198e71fcd21e7f2e6160269a7a81c417c04947"
+  "registry_sha256": "6053e1c5835341db3043d4ac28f0804a8c10f1d308eb8b4330b3525da218b83f"
 }
