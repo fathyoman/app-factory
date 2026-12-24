@@ -49,3 +49,12 @@ test('التقرير مايخترعش: قاعدة «مش مقيس» والوقت
   assert.match(PAGE, /ممنوع تذكر أسماء ملفات أو أدوات أو ميزات مش موجودة/, 'مفيش قاعدة ضد الاختراع');
   assert.match(PAGE, /: مش مقيس/, 'مفيش بديل «مش مقيس» لما القياس يفشل');
 });
+
+test('«امسح الذاكرة» بيمسح الذاكرة الشخصية ويقول الحقيقة', () => {
+  const at = PAGE.indexOf('async function clearChat(');
+  assert.ok(at > 0, 'مفيش clearChat');
+  const body = PAGE.slice(at, at + 1400);
+  assert.match(body, /Android\.memoryCommand\('clear yes'\)/, 'مسح الذاكرة الشخصية مش متوصل');
+  assert.match(body, /لسه قاعدة الدماغ على الجهاز/, 'الرسالة مش بتقول اللي لسه موجود');
+  assert.ok(!/الذاكرة اتمسحت كلها/.test(PAGE), 'لسه فيه جملة بتقول إن كل حاجة اتمسحت');
+});

@@ -2544,7 +2544,14 @@ async function clearChat(){
   CHATGEN++;
   await DB.clearAll();await DB.setMeta('summary','');await DB.setMeta('sumCount',0);
   HIST=[];summary='';sumCount=0;chat.innerHTML='';nvCoreCtx=null;
-  addMsg('bot','الذاكرة اتمسحت كلها. ابدأ من جديد.');
+  /* ٢٤ ديسمبر (فتحي): «امسح الذاكرة» كان بيقول إنه مسح كل حاجة وهو مابيلمسش الذاكرة الشخصية
+     ولا قاعدة الدماغ. بقى يمسح الذاكرة الشخصية كمان (memoryCommand موجود في الجسر)،
+     ويقول الحقيقة عن اللي لسه على الجهاز. */
+  var _memCleared=false;
+  try{if(window.Android&&Android.memoryCommand){var _mc=String(Android.memoryCommand('clear yes')||'');_memCleared=true;try{nvLog('mem','personal memory cleared: '+_mc.slice(0,60));}catch(e){}}}catch(e){_memCleared=false;}
+  addMsg('bot','اتمسح: المحادثة والملخص' + (_memCleared?' والذاكرة الشخصية':'') + '. '
+    + 'لسه قاعدة الدماغ على الجهاز (الرسائل والوقائع اللي اتحفظت للبحث المحلي) — مسحها محتاج نسخة كاملة. '
+    + (_memCleared?'':'الذاكرة الشخصية ممسحتش: الجسر مش موجود في النسخة دي.'));
 }
 async function backupChat(){
   var all=await DB.all();
