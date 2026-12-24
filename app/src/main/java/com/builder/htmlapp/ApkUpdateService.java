@@ -91,7 +91,7 @@ public class ApkUpdateService extends Service {
      * مدخلات البوابة من الملف اللي نزل ومن النسخة الشغالة. أي حاجة مش قادرة تتقرأ بترجع فاضية،
      * والبوابة بترفضها — الفشل هنا معناه «مش متأكد»، ومش متأكد = مايثبتش.
      */
-    private com.builder.htmlapp.apk.ApkGate.Verdict gateVerdict(java.io.File apk, int newVc, int myVc) {
+    private com.builder.htmlapp.apk.ApkGate.Verdict gateVerdict(java.io.File apk, int newVc, int myVc) throws Exception {
         PackageManager pm = getPackageManager();
         int flag = Build.VERSION.SDK_INT >= 28
             ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
