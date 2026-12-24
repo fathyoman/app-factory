@@ -6067,11 +6067,86 @@ function renderForge(){
 }
 function openForge(){closeDrawer();renderForge();document.getElementById('forgePage').classList.add('open');navOpen('f');}
 function closeForge(){var p=document.getElementById('forgePage');if(p.classList.contains('open')){p.classList.remove('open');navClose();}}
+/* صفحة أداة من define_tool: العنوان والوصف والباراميترز وزرار تشغيل.
+   التشغيل بيروح على نفس مسار الشات (nvComposeRunLocal) — نفس الموافقة على كل أثر، مفيش طريق مختصر. */
+function nvComposeToolPage(rec){
+  var def=(rec&&rec.def)||{};
+  var name='';
+  try{name=NovaCompose.declName(rec);}catch(e){name='';}
+  if(!name){return '';}
+  var h='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+    +'<meta name="viewport" content="width=device-width,initial-scale=1">'
+    +'<style>body{background:#121212;color:#e5e7eb;font-family:Tahoma,Arial,sans-serif;margin:0;padding:14px}'
+    +'h1{font-size:18px;margin:0 0 6px}p{color:#9ca3af;font-size:13px;margin:0 0 12px}'
+    +'label{display:block;font-size:13px;margin:10px 0 4px;color:#cbd5e1}'
+    +'input,select{width:100%;box-sizing:border-box;background:#1e1e1e;border:1px solid #334155;color:#e5e7eb;'
+    +'border-radius:10px;padding:10px;font-size:14px}'
+    +'button{margin-top:14px;background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px;width:100%}'
+    +'pre{white-space:pre-wrap;word-break:break-word;background:#1e1e1e;border:1px solid #334155;border-radius:10px;'
+    +'padding:10px;font-size:13px;margin-top:12px;display:none}</style></head><body>'
+    +'<h1>'+String(def.title_ar||'').replace(/[<>&]/g,'')+'</h1>'
+    +'<p>'+String(def.desc_ar||'').replace(/[<>&]/g,'')+'</p><div id="f"></div>'
+    +'<button id="go">شغّل</button><pre id="out"></pre>';
+  var fields=[];
+  (def.params||[]).forEach(function(pr,i){
+    var idp='p'+i;
+    fields.push({id:idp,name:pr.name,type:pr.type});
+    if(pr.type==='enum'){
+      h+='<label>'+String(pr.desc_ar||pr.name).replace(/[<>&]/g,'')+'</label><select id="'+idp+'">'
+        +(pr.values||[]).map(function(v){return '<option value="'+String(v).replace(/["<>&]/g,'')+'">'+String(v).replace(/[<>&]/g,'')+'</option>';}).join('')
+        +'</select>';
+    }else{
+      h+='<label>'+String(pr.desc_ar||pr.name).replace(/[<>&]/g,'')+'</label><input id="'+idp+'" type="'
+        +(pr.type==='number'?'number':'text')+'" placeholder="'+String(pr.name).replace(/["<>&]/g,'')+'">';
+    }
+  });
+  /* الوسم مقطوع عشان فاحص الصياغة (page-syntax) ما يفهموش كأنه بداية سكربت جديد في الصفحة. */
+  h+='<'+'script>(function(){var F='+JSON.stringify(fields)+',NAME='+JSON.stringify(name)+';'
+    +'document.getElementById("go").onclick=function(){var a={};F.forEach(function(f){var e=document.getElementById(f.id);'
+    +'var v=e?e.value:"";if(v==="")return;if(f.type==="number"){v=Number(v);}if(f.type==="boolean"){v=(v==="true"||v==="1");}a[f.name]=v;});'
+    +'var o=document.getElementById("out");o.style.display="block";o.textContent="بشتغل...";'
+    +'try{parent.postMessage({__composeToolRun:NAME,args:a},"*");}catch(e){o.textContent="مش قادر أوصل للصفحة الأم.";}};'
+    +'window.addEventListener("message",function(ev){var d=ev.data||{};if(d.__composeToolResult){var o=document.getElementById("out");'
+    +'o.style.display="block";o.textContent=String(d.text||"");}});})();<\/script>' + '</' + 'body></html>';
+  return h;
+}
+function nvOpenComposeTool(id){
+  var rec=null;
+  try{rec=(NovaCompose.list()||[]).filter(function(r){
+    return NovaCompose.declName(r)===id || String((r.def&&r.def.name)||'')===id;})[0];}catch(e){rec=null;}
+  if(!rec){return;}
+  var html=nvComposeToolPage(rec);
+  if(!html){return;}
+  var page=document.getElementById('toolPage');
+  try{document.getElementById('toolTitle').textContent=String((rec.def&&rec.def.title_ar)||'');}catch(e){}
+  try{document.getElementById('toolMeta').textContent='أداة محلية · '+NovaCompose.declName(rec);}catch(e){}
+  var f=document.getElementById('toolFrame');
+  f.removeAttribute('srcdoc');
+  f.setAttribute('srcdoc',html);
+  FORGE_OPEN_ID='';
+  page.classList.add('open');navOpen('t');
+}
+/* نتيجة تشغيل أداة compose من صفحتها: نفس دالة الشات، فكل أثر بيسأل كارت زي ما هو. */
+async function nvComposeToolRunFromPage(name,args){
+  var text='';
+  try{text=await nvComposeRunLocal(name,args||{});}catch(e){text='مقدرتش أشغّلها: '+((e&&e.message)||e);}
+  return String(text==null?'':text);
+}
+window.addEventListener('message',function(ev){
+  var d=ev.data||{};
+  if(!d||!d.__composeToolRun){return;}
+  nvComposeToolRunFromPage(String(d.__composeToolRun),d.args||{}).then(function(text){
+    try{var f=document.getElementById('toolFrame');if(f&&f.contentWindow){f.contentWindow.postMessage({__composeToolResult:1,text:text},'*');}}catch(e){}
+  });
+});
+
 function openTool(id){
   var page=document.getElementById('toolPage');
   var rec=null;
   try{rec=NovaForge.list().filter(function(r){return r.id===id;})[0];}catch(e){rec=null;}
-  if(!rec){return;}
+  /* ٢٤ ديسمبر (فتحي): «مش عارفة تفتح أداة عملتها بنفسها». أدوات define_tool (NovaCompose)
+     كانت بتظهر في «أدواتي» ومالهاش صفحة، فالدوسة مابتفتحش حاجة. بقى ليها صفحة هنا. */
+  if(!rec){return nvOpenComposeTool(id);}
   FORGE_OPEN_ID=id;
   document.getElementById('toolTitle').textContent=rec.slots.name;
   document.getElementById('toolMeta').textContent=NovaForge.madeLabel(rec)+' · '+NovaForge.template(rec.template).name;
@@ -16139,6 +16214,13 @@ async function phoneConnectFromChat(){
   var b=null;
   try{b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){b=null;}
   if(!b){return 'الجسر مش في النسخة دي، فمش قادر أقرن. ده محتاج نسخة فيها التحكم في الموبايل.';}
+  /* ٢٤ ديسمبر: وضع التعليم/المعاينة معناه «أنا اللي بدوس». الإقران بيدوس بنفسه في الطبقة
+     الأصلية (access/Pairing.kt:188)، فبنقف هنا قبل ما نطلبه أصلًا ونقول السبب. */
+  if(typeof nvGuideBlocksPress==='function'&&nvGuideBlocksPress()){
+    var why=guideMode()==='preview'?'معاينة':'تعليم';
+    return 'وضع «'+guideLabel(guideMode())+'» شغال، فمش هدوس بنفسي. الإقران محتاج ضغطة منك: '
+      +'افتح «التحكم في الموبايل» → «جرب إقران» وشوف الخطوة، أو رجّع الوضع لـ«تنفيذ» وأنا أكمل.';
+  }
   var log=[];
   try{var first=b.pairOneTap();if(first){log.push(String(first));}}catch(e){log.push('البداية ماقبلتش: '+((e&&e.message)||e));}
   if(!log.length){log.push('بدأت الإقران.');}
@@ -17972,16 +18054,25 @@ function guideRender(){
     row.appendChild(b);
   });
   var n=document.getElementById('guideNote');if(n){n.textContent=guideNote(m);}
+  var st=document.getElementById('guideState');if(st){st.textContent='الوضع الحالي: '+guideLabel(m);}
 }
 function guideSet(m){
   localStorage.setItem('novaGuide',m);
   try{if(window.Android&&Android.setGuideMode){Android.setGuideMode(m);}}catch(e){}
   guideRender();
+  /* ٢٤ ديسمبر (فتحي): «ملهمش لازمة مش شغالين». التأكيد كان لون زرار بس. بقى فيه سطر حالة
+     ثابت فوق الأزرار + رسالة قصيرة، والوضع نفسه بقى بيتحترم قبل أي مسار ضغط من الصفحة. */
+  try{var b=document.getElementById('guideState');if(b){b.textContent='الوضع الحالي: '+guideLabel(m);}}catch(e){}
+  try{if(window.Android&&Android.toast){Android.toast('الوضع اتغيّر: '+guideLabel(m));}}catch(e){}
+  try{nvLog('guide','mode '+m);}catch(e){}
 }
+/* الوضع مش «تنفيذ» = الصفحة مش بتطلب من الجسر يدوس. ده بيغطي المسارات اللي مابتمرش على
+   حارس الخدمة (زي الإقران اللاسلكي Pairing.clickPairRow). */
+function nvGuideBlocksPress(){return guideMode()!=='execute';}
 (function(){
   var hero=document.querySelector('#settings .hero');if(!hero||document.getElementById('guideRow')){return;}
   var card=document.createElement('div');
-  card.innerHTML='<div class="sech">\u2699\uFE0F التحكم في الموبايل</div><div class="card"><div class="fld"><div class="s">لما نوفا تشتغل على الشاشة: تنفذ بنفسها، أو تعلّم لك على الزرار وإنت تدوس، أو تقولك هتدوس فين بس.</div><div class="btns" id="guideRow"></div><div class="s" id="guideNote"></div></div></div>';
+  card.innerHTML='<div class="sech">\u2699\uFE0F التحكم في الموبايل</div><div class="card"><div class="fld"><div class="s" id="guideState"></div><div class="s">لما نوفا تشتغل على الشاشة: تنفذ بنفسها، أو تعلّم لك على الزرار وإنت تدوس، أو تقولك هتدوس فين بس.</div><div class="btns" id="guideRow"></div><div class="s" id="guideNote"></div></div></div>';
   hero.insertAdjacentElement('afterend',card);
   guideRender();
   /* الاختيار بيتحفظ في الصفحة وفي التطبيق: الخدمة اللي بتدوس بتقراه من التطبيق. */

@@ -23,7 +23,7 @@
   },
   "counts": {
     "screens": 16,
-    "buttons": 171,
+    "buttons": 172,
     "bridges": 15,
     "permissions": 29,
     "settings": 131,
@@ -197,7 +197,7 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 16074,
+      "line": 16149,
       "buttons": [
         "افتح التصحيح اللاسلكي",
         "شاشة المطورين",
@@ -214,7 +214,7 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 16116,
+      "line": 16191,
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -237,7 +237,7 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-",
-      "line": 16371,
+      "line": 16453,
       "buttons": [
         "كمّل القراءة"
       ],
@@ -252,7 +252,7 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 16561,
+      "line": 16643,
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "ابعت التقرير",
@@ -293,6 +293,7 @@
         "offBtn",
         "toolDel",
         "offChatBtn",
+        "go",
         "امسح",
         "تصدير",
         "مسح"
@@ -332,9 +333,9 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:10228",
+      "where": "ai-agent/index.html:10303",
       "opensWith": "openCamera",
-      "line": 10228,
+      "line": 10303,
       "buttons": [
         "صوّر",
         "dockMute",
@@ -358,9 +359,9 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:12264",
+      "where": "ai-agent/index.html:12339",
       "opensWith": "openLive",
-      "line": 12264,
+      "line": 12339,
       "buttons": [
         "جرّب تاني",
         "ألغي",
@@ -1848,11 +1849,23 @@
     },
     {
       "kind": "button",
+      "id": "go",
+      "label": "شغّل",
+      "handler": "",
+      "where": "شغّل",
+      "line": 6089,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
       "id": "(بلا id)",
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 6654,
+      "line": 6729,
       "keys": [
         "زرار",
         "زر"
@@ -1864,7 +1877,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 10134,
+      "line": 10209,
       "keys": [
         "زرار",
         "زر"
@@ -1876,7 +1889,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 16074,
+      "line": 16149,
       "keys": [
         "زرار",
         "زر"
@@ -1888,7 +1901,7 @@
       "label": "افتح التصحيح اللاسلكي",
       "handler": "brWireless()",
       "where": "افتح التصحيح اللاسلكي",
-      "line": 16103,
+      "line": 16178,
       "keys": [
         "زرار",
         "زر"
@@ -1900,7 +1913,7 @@
       "label": "خيارات المطور",
       "handler": "brDev()",
       "where": "خيارات المطور",
-      "line": 16103,
+      "line": 16178,
       "keys": [
         "زرار",
         "زر"
@@ -1912,7 +1925,7 @@
       "label": "وصّل نوفا بالموبايل",
       "handler": "brPairOneTap()",
       "where": "وصّل نوفا بالموبايل",
-      "line": 16111,
+      "line": 16186,
       "keys": [
         "زرار",
         "زر"
@@ -1924,7 +1937,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 16111,
+      "line": 16186,
       "keys": [
         "زرار",
         "زر"
@@ -1936,7 +1949,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 16111,
+      "line": 16186,
       "keys": [
         "زرار",
         "زر"
@@ -1948,7 +1961,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 16111,
+      "line": 16186,
       "keys": [
         "زرار",
         "زر"
@@ -1960,7 +1973,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 16111,
+      "line": 16186,
       "keys": [
         "زرار",
         "زر"
@@ -1972,7 +1985,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 16119,
+      "line": 16194,
       "keys": [
         "زرار",
         "زر"
@@ -1984,7 +1997,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 16123,
+      "line": 16198,
       "keys": [
         "زرار",
         "زر"
@@ -1996,7 +2009,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 16127,
+      "line": 16202,
       "keys": [
         "زرار",
         "زر"
@@ -2008,7 +2021,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 16127,
+      "line": 16202,
       "keys": [
         "زرار",
         "زر"
@@ -2020,7 +2033,7 @@
       "label": "القدرات",
       "handler": "brGo(\\'caps\\')",
       "where": "القدرات",
-      "line": 16127,
+      "line": 16202,
       "keys": [
         "زرار",
         "زر"
@@ -2032,7 +2045,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 16214,
+      "line": 16296,
       "keys": [
         "زرار",
         "زر"
@@ -2044,7 +2057,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 16216,
+      "line": 16298,
       "keys": [
         "زرار",
         "زر"
@@ -2056,7 +2069,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 16219,
+      "line": 16301,
       "keys": [
         "زرار",
         "زر"
@@ -2068,7 +2081,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 16254,
+      "line": 16336,
       "keys": [
         "زرار",
         "زر"
@@ -2080,7 +2093,7 @@
       "label": "حدّث الحالة",
       "handler": "brCapsData=null;brCaps()",
       "where": "حدّث الحالة",
-      "line": 16276,
+      "line": 16358,
       "keys": [
         "زرار",
         "زر"
@@ -2092,7 +2105,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 16290,
+      "line": 16372,
       "keys": [
         "زرار",
         "زر"
@@ -2104,7 +2117,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 16292,
+      "line": 16374,
       "keys": [
         "زرار",
         "زر"
@@ -2116,7 +2129,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 16300,
+      "line": 16382,
       "keys": [
         "زرار",
         "زر"
@@ -2128,7 +2141,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 16304,
+      "line": 16386,
       "keys": [
         "زرار",
         "زر"
@@ -2140,7 +2153,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 16304,
+      "line": 16386,
       "keys": [
         "زرار",
         "زر"
@@ -2152,7 +2165,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 16313,
+      "line": 16395,
       "keys": [
         "زرار",
         "زر"
@@ -2164,7 +2177,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 16317,
+      "line": 16399,
       "keys": [
         "زرار",
         "زر"
@@ -2176,7 +2189,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 16371,
+      "line": 16453,
       "keys": [
         "زرار",
         "زر"
@@ -2188,7 +2201,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 16500,
+      "line": 16582,
       "keys": [
         "زرار",
         "زر"
@@ -2200,7 +2213,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 16564,
+      "line": 16646,
       "keys": [
         "زرار",
         "زر"
@@ -2212,7 +2225,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 16564,
+      "line": 16646,
       "keys": [
         "زرار",
         "زر"
@@ -2224,7 +2237,7 @@
       "label": "افحص الصوت",
       "handler": "audioProbeRun()",
       "where": "افحص الصوت",
-      "line": 16565,
+      "line": 16647,
       "keys": [
         "زرار",
         "زر",
@@ -2239,7 +2252,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 16565,
+      "line": 16647,
       "keys": [
         "زرار",
         "زر"
@@ -2251,7 +2264,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 16566,
+      "line": 16648,
       "keys": [
         "زرار",
         "زر"
@@ -2263,7 +2276,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 17345,
+      "line": 17427,
       "keys": [
         "زرار",
         "زر",
@@ -2280,7 +2293,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 17383,
+      "line": 17465,
       "keys": [
         "زرار",
         "زر"
@@ -2292,7 +2305,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 18004,
+      "line": 18095,
       "keys": [
         "زرار",
         "زر"
