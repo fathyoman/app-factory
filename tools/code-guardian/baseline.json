@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "5b7ca17e",
+      "since": "6aadb6c0",
       "by": "publish-release.yml",
-      "at": "2026-12-24T03:23:59.419Z"
+      "at": "2026-12-24T04:17:37.710Z"
     }
   ]
 }
