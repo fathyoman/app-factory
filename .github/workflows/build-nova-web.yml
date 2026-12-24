@@ -111,6 +111,35 @@ jobs:
           open(os.environ['GITHUB_ENV'], 'a').write('ONAME=Nova-web-v%d-b%d-m%d\n' % (ver, base, mn))
           print('bundle', len(h), ver, base, mn)
           PY
+      # عيب تكرر مرتين: حزمة بتوصل، وفيها «إيه الجديد» بيرد «مش متأكد». البناء بيرفض دلوقتي،
+      # مش بيحذّر: الصفحة اللي جوّه الحزمة لازم يكون فيها NOVA_NOTES[base] قبل أي كوميت أو نشر.
+      - name: Refuse a bundle whose version has no notes
+        if: env.NV_NOCHANGE != '1'
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os, re
+          base = int(json.load(open('ota/ota.json'))['base'])
+          h = open('out/nova-web.html', encoding='utf-8').read()
+          at = h.find('var NOVA_NOTES={')
+          assert at >= 0, 'NOVA_NOTES مش موجودة في الصفحة'
+          i = h.find('{', at)
+          depth = 0
+          end = -1
+          for j in range(i, len(h)):
+              if h[j] == '{':
+                  depth += 1
+              elif h[j] == '}':
+                  depth -= 1
+                  if depth == 0:
+                      end = j
+                      break
+          assert end > 0, 'NOVA_NOTES مش مقفولة'
+          block = h[i:end + 1]
+          if not re.search(r'(?<![0-9])%d\s*:\s*\[' % base, block):
+              raise SystemExit('FATAL: النسخة %d (base الحزمة) ملهاش بنود في NOVA_NOTES — الحزمة مش هتتنشر' % base)
+          print('notes ok for', base)
+          PY
       - uses: actions/upload-artifact@v4
         if: env.NV_NOCHANGE != '1'
         with:
