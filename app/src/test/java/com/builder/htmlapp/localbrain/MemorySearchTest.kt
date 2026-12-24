@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class MemorySearchTest {
 
-    private class Fake(val name: String, private val map: Map<String, FloatArray>?) : Embedder {
+    private class Fake(override val name: String, private val map: Map<String, FloatArray>?) : Embedder {
         var calls = 0
             private set
         override fun embed(text: String): FloatArray? {
