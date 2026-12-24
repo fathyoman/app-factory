@@ -53,17 +53,51 @@ class SingleConnection<T : Closeable>(
         return fresh
     }
 
+    /**
+     * استعارة محسوبة: الاتصال مابيتقفلش وحد لسه بيقرا منه.
+     *
+     * العيب (٢٤ ديسمبر، تقرير فتحي): `attempt to re-open an already-closed object`. السبب إن
+     * [close] (استبدال الفهرس، أو ضغط ذاكرة، أو drop من خيط تاني) كان بيقفل الاتصال اللي خيط
+     * قارئ لسه ماسكه بين `get` والاستعلام. العدّاد هنا بيخلّي القفل يستنى لحد ما آخر مستعير
+     * يخلّص، وبعدها يتنفّذ.
+     */
+    private var users: Int = 0
+    private var closeWhenIdle: Boolean = false
+
+    /** عدد المستعيرين الحاليين — للتشخيص وللتست. */
+    @Synchronized
+    fun users(): Int = users
+
+    fun <R> borrow(target: String, block: (T) -> R): R? {
+        val c = get(target) ?: return null
+        synchronized(this) { users++ }
+        try {
+            return block(c)
+        } finally {
+            val doClose = synchronized(this) {
+                users--
+                if (users <= 0 && closeWhenIdle) { closeWhenIdle = false; true } else false
+            }
+            if (doClose) closeQuietly()
+        }
+    }
+
     /** الاتصال يبوظ (استعلام رجع خطأ): بنقفله، والنداء الجاي بيفتح واحد جديد. */
     @Synchronized
     fun drop() = closeQuietly()
 
     /** الذاكرة قلت: بنقفل من غير ما نكسر حاجة، والنداء الجاي بيفتح تاني. */
-    @Synchronized
-    fun close() = closeQuietly()
+    fun close() {
+        val doClose = synchronized(this) {
+            if (users > 0) { closeWhenIdle = true; false } else true
+        }
+        if (doClose) closeQuietly()
+    }
 
     @Synchronized
     fun isOpen(): Boolean = conn != null
 
+    @Synchronized
     private fun closeQuietly() {
         val current = conn
         conn = null

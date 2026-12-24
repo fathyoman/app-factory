@@ -44,6 +44,27 @@ object SufiStore {
      * بيعمل الاستعلام على الاتصال المشترك، ولو الاتصال طلع بايظ بيقفله ويجرب مرة واحدة كمان.
      * رجوع null معناه إن القاعدة نفسها مش متاحة.
      */
+    /**
+     * استعارة محسوبة للقاعدة: القفل بيستنى لحد ما الاستعلام يخلص، ولو الاتصال طلع مقفول
+     * (سبق القفل القراءة) بنفتح واحد جديد ونجرب مرة. ده اللي بيمنع
+     * `attempt to re-open an already-closed object` من إنه يوصل للصفحة.
+     */
+    fun <T> borrow(ctx: Context, block: (SQLiteDatabase) -> T): T? {
+        val first = try {
+            link.borrow(dbFile(ctx).absolutePath, block)
+        } catch (t: Throwable) {
+            if (!isClosedError(t)) return null
+            dropConnection()
+            try { link.borrow(dbFile(ctx).absolutePath, block) } catch (t2: Throwable) { null }
+        }
+        return first
+    }
+
+    private fun isClosedError(t: Throwable): Boolean {
+        val m = t.message ?: return false
+        return m.contains("already-closed") || m.contains("already closed") || t is IllegalStateException
+    }
+
     private inline fun <T> withDb(ctx: Context, block: (SQLiteDatabase) -> T): T? {
         val first = open(ctx) ?: return null
         return try {

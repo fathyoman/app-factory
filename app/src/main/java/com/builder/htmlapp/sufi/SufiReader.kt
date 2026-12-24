@@ -51,10 +51,25 @@ object SufiReader {
      * one retry is the whole repair, and it is done here for every reader path.
      */
     private inline fun retryOnce(body: () -> String): String {
-        val first = body()
+        /* الاتصال ممكن يتقفل تحت الإيد (استبدال الفهرس، ضغط ذاكرة، drop من خيط تاني). قبل كده
+           الاستثناء كان بيطلع للصفحة كـFAIL؛ دلوقتي بيتعامل زي "مش جاهز": اتصال جديد ومحاولة
+           واحدة تانية. العدّاد في SingleConnection بيمنع معظم الحالات دي من الأصل. */
+        val first = try {
+            body()
+        } catch (t: Throwable) {
+            if (!closedHandle(t)) throw t
+            SufiStore.dropConnection()
+            return body()
+        }
         if (first.indexOf("\"ready\":false") < 0) return first
         SufiStore.dropConnection()
         return body()
+    }
+
+    /** هل ده اتصال مقفول (مش عطل في البيانات)؟ */
+    private fun closedHandle(t: Throwable): Boolean {
+        val m = t.message ?: return t is IllegalStateException
+        return m.contains("already-closed") || m.contains("already closed") || t is IllegalStateException
     }
 
     fun booksJson(ctx: Context): String = retryOnce { booksJsonOnce(ctx) }
