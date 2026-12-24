@@ -200,8 +200,11 @@ public class NovaTelegram implements Runnable {
             out.put("chatId", from);
             out.put("date", msg.optLong("date"));
             final String payload = out.toString();
-            // Run the command through the allowlist + audit gate, then answer in the chat.
-            String answer = NovaCommands.dispatch(ctx, web, text);
+            /* التطبيق مقفول (مفيش WebView): الأوامر اللي جسمها أصلي بتتنفّذ من جوه البوابة،
+               والباقي بيرد بصراحة إنه محتاج التطبيق مفتوح. */
+            String answer = (web == null)
+                ? NovaCommands.dispatchOffline(ctx, text)
+                : NovaCommands.dispatch(ctx, web, text);
             if (answer != null && !answer.isEmpty()) {
                 reply(String.valueOf(msg.optLong("id")), answer);
             }

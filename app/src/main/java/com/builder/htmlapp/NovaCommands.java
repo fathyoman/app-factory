@@ -39,6 +39,37 @@ public class NovaCommands {
     private static TextToSpeech tts;
     private static String ttsState = "not started";
 
+    /**
+     * نفس [dispatch] لكن والتطبيق مقفول (مفيش WebView).
+     *
+     * الأوامر اللي جسمها أصلي بتعدي على البوابة ([com.builder.htmlapp.engine.NativeCommands.GATED])
+     * وبتتنفّذ؛ وأي أمر جسمه في الصفحة بيرد بصراحة «محتاج التطبيق مفتوح» — مفيش تعليق ومفيش
+     * ادعاء إنه اشتغل. القرار في [com.builder.htmlapp.engine.NativeCommands] عشان يتستى في JVM.
+     */
+    public static String dispatchOffline(final Context ctx, String raw) {
+        String text = raw == null ? "" : raw.trim();
+        if (text.startsWith("/")) text = text.substring(1);
+        String verb = text;
+        String arg = "";
+        int sp = text.indexOf(' ');
+        if (sp > 0) { verb = text.substring(0, sp).trim(); arg = text.substring(sp + 1).trim(); }
+        String v = verb.toLowerCase(java.util.Locale.US);
+        if (!com.builder.htmlapp.engine.NativeCommands.INSTANCE.isNative(v)) {
+            return com.builder.htmlapp.engine.NativeCommands.INSTANCE.needsApp(verb);
+        }
+        final String id = com.builder.htmlapp.engine.NativeCommands.INSTANCE.gateId(v);
+        final String a = arg;
+        java.util.Map<String, String> args = new java.util.LinkedHashMap<>();
+        args.put("pkg", a);
+        args.put("arg", a);
+        /* التنفيذ نفسه: نفس دالة الفتح اللي بيسخدمها المسار العادي، من جوه البوابة. */
+        return com.builder.htmlapp.engine.NovaGate.gatedText(id, args, new com.builder.htmlapp.engine.TextBody() {
+            public String run() {
+                return openApp(ctx, a);
+            }
+        });
+    }
+
     public static String dispatch(Context ctx, WebView web, String raw) {
         String text = raw == null ? "" : raw.trim();
         if (text.startsWith("/")) text = text.substring(1);
