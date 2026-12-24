@@ -38,24 +38,39 @@ jobs:
           g = good[0]
           print('CI green: run %s on %s — %s' % (g.get('run_number'), sha[:7], g.get('html_url')))
           PY
-      - name: Derive the base versionCode from the newest native build
+      - name: The base is the versionCode of the last published release
+        # فتحي ٢٤ ديسمبر: base معناها «أقل نسخة تطبيق الحزمة بتشتغل عليها». الشل بيرفض أي حزمة
+        # ختمها أقل من النسخة المثبتة (ota/nova-shell.html)، فـ base لازم يكون versionCode الـAPK
+        # اللي الصفحة اتبنت منه. رقم مشتق من عدّ تشغيلات (RUN+OFF+1) بيغلط أول ما بناء يطلع من
+        # فرع: بناء 1327 طلع من batch-one، فالحسبة شافت آخر بناء على main (1325) وحطّت 1326،
+        # والحزمة اترفضت على تليفون فتحي. المصدر الوحيد الصادق هو آخر إصدار منشور.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          test -n "$OFF" || { echo "FATAL: nova.versionCodeOffset missing in gradle.properties"; exit 1; }
-          RUN=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-native.yml/runs?branch=main&status=success&per_page=1" \
-            | python3 -c 'import json,sys; r=json.load(sys.stdin)["workflow_runs"]; print(r[0]["run_number"] if r else "")')
-          test -n "$RUN" || { echo "FATAL: no successful native build on main, so the bundle base is unknown. Refusing to publish one that would refuse itself."; exit 1; }
-          # base لازم يكون أكبر من versionCode المنشور: الشل بيرمي أي حزمة base بتاعها <= VC
-          # (drop('oldpage')), فحزمة base = VC بتاعة النسخة الحالية بترفض نفسها على طول.
-          python3 - "$((RUN + OFF + 1))" <<'PY'
-          import json, sys
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          tok = os.environ['GH_TOKEN']; repo = os.environ['GITHUB_REPOSITORY']
+          url = 'https://api.github.com/repos/%s/releases?per_page=20' % repo
+          req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok,
+              'Accept': 'application/vnd.github+json'})
+          rels = json.load(urllib.request.urlopen(req))
+          if not rels:
+              raise SystemExit('FATAL: مفيش ولا إصدار منشور، فمش عارف الحزمة تتبني على أي نسخة.')
+          rels.sort(key=lambda r: r.get('created_at') or '', reverse=True)
+          vc = None; tag = None; at = None
+          for r in rels:
+              m = re.search(r'nova-(\d+)', r.get('tag_name') or '')
+              if m:
+                  vc = int(m.group(1)); tag = r.get('tag_name'); at = r.get('created_at')
+                  break
+          if vc is None:
+              raise SystemExit('FATAL: آخر إصدار منشور مالوش رقم نسخة في اسمه، ومش هخمّن: '
+                               + str([r.get('tag_name') for r in rels[:5]]))
+          print('last published release: %s (%s) -> base %d' % (tag, at, vc))
           p = 'ota/ota.json'
           o = json.load(open(p))
-          o['base'] = int(sys.argv[1])
+          o['base'] = vc
           json.dump(o, open(p, 'w'))
           print('ota base ->', o['base'], 'minNative', o['minNative'])
           PY

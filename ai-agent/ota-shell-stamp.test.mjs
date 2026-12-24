@@ -46,10 +46,15 @@ test('a web bundle is stamped with the native build it came from', () => {
   assert.ok(web.includes("'<!--NOVA-BUILD vc=%d-->\\n' % base"), 'the bundle is not stamped with its base');
 });
 
-test('the bundle base is one above the published build, so the shipped app does not drop it', () => {
-  // The shell drops a stored page when `Number(bm[1]) <= VC`, i.e. when the bundle's base is not
-  // strictly greater than the app's versionCode. Deriving base as RUN+OFF gives exactly the
-  // versionCode that was just published, so every bundle made right after a release would refuse
-  // itself on the very app it was built for.
-  assert.ok(web.includes('RUN + OFF + 1'), 'the bundle base equals the published versionCode, so the shell drops it as oldpage');
+test('the bundle base is the versionCode of the last published release', () => {
+  // The shell drops a stored page when the bundle's stamp is below the installed versionCode
+  // (ota/nova-shell.html: `Number(bm[1])<VC`), so base has to be the versionCode of the APK the
+  // page was built for: a bundle stamped equal to the app is accepted.
+  // Deriving it from a run count (RUN + OFF + 1) is what went wrong on 24 December: the 1327 build
+  // ran on branch batch-one, the formula only saw the newest build on main (1325), it wrote base
+  // 1326, and the bundle was refused on the phone. The source is the release, not a run number.
+  assert.ok(web.includes('releases?per_page'), 'the workflow does not read the published releases');
+  assert.ok(web.includes("nova-(\\d+)"), 'the workflow does not read the version out of the release tag');
+  assert.ok(!web.includes('RUN + OFF + 1'), 'the base is still derived from a run number instead of the release');
+  assert.ok(web.includes('ومش هخمّن'), 'a release with no readable version does not stop the build');
 });
