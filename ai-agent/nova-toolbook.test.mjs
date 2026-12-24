@@ -1,4 +1,4 @@
-// فهرس الأدوات وسجل استخدامها، والاسترجاع قبل البناء. ٣٠ تست.
+// فهرس الأدوات وسجل استخدامها، والاسترجاع قبل البناء. ٣١ تست.
 //
 // التشغيل: node --test ai-agent/nova-toolbook.test.mjs
 //
@@ -532,6 +532,31 @@ test('لما كل السجلات عندها تنبيه، السقف بيشيل �
   assert.ok(log['tool_' + (n - 1)], 'أحدث سجل اتشال');
   assert.ok(ids.every((id) => log[id].alert), 'فيه سجل مالوش تنبيه اتحفظ');
   assert.ok(T.byteLength(store.get(T.LOG_KEY)) <= T.MAX_BYTES, 'الحجم بالبايتات زاد');
+});
+
+test('سقف البايتات لوحده: العدد تحت الحد والحجم عدّى، فبيشيل الأقدم اللي مالوش تنبيه', () => {
+  const many = [{ function_declarations: Array.from({ length: 6 }, (_, i) => ({ name: 'tool_' + i, parameters: {} })) }];
+  const { T, store } = load({ tools: many, gatekind: {} });
+
+  // سجل قديم كبير: عدد قليل بس حجمه عدّى السقف (زي سجل من نسخة قديمة بتخزّن نص).
+  const big = 'ط'.repeat(3000);
+  store.set(T.LOG_KEY, JSON.stringify({
+    tool_0: { at: 1, okAt: 0, out: 'fail', code: big, uses: 1, ok: 0, fails: 1, bad: 1, alert: false },
+    tool_1: { at: 2, okAt: 0, out: 'fail', code: big, uses: 1, ok: 0, fails: 3, bad: 3, alert: true },
+    tool_2: { at: 3, okAt: 0, out: 'fail', code: big, uses: 1, ok: 0, fails: 1, bad: 1, alert: false }
+  }));
+  assert.ok(T.byteLength(store.get(T.LOG_KEY)) > T.MAX_BYTES, 'التمهيد مش أكبر من السقف');
+  assert.ok(Object.keys(JSON.parse(store.get(T.LOG_KEY))).length < T.MAX_ENTRIES, 'العدد لازم يبقى تحت الحد');
+
+  T.record('tool_3', 'ok');
+
+  const raw = store.get(T.LOG_KEY);
+  const log = JSON.parse(raw);
+  assert.ok(T.byteLength(raw) <= T.MAX_BYTES, 'الحجم لسه أكبر من السقف: ' + T.byteLength(raw));
+  assert.ok(!log['tool_0'], 'الأقدم اللي مالوش تنبيه فضل');
+  assert.ok(log['tool_1'], 'التنبيه القايم اتشال بالسقف');
+  assert.ok(log['tool_3'], 'السجل الجديد اتشال في نفس الكتابة');
+  assert.ok(Object.keys(log).length >= 1);
 });
 
 /* ------------------------------------------------------------------ خزن بديل */
