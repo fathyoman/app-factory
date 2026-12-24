@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-24-28",
+  "surfaces": [
+    "user-databases",
+    "auth-config"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
+    "app/src/main/java/com/builder/htmlapp/access/Pairing.kt"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "31df36ff21b63bee44fd56df19f6ecb08779c216ea0a03a3d982c02747d846f9",
+    "app/src/main/java/com/builder/htmlapp/access/Pairing.kt": "3a3fd2dabd139cc3edffe0044b03930394064db9a7c3241be24d5e79a8af853a"
+  },
+  "reason": "بندان من الخمسة. (١) SecretScrubber على حدود المخزن: التنضيف كان في LocalMemory.add بس، والصفحة بتكتب على SqliteMemoryStore مباشرة عبر NovaRecall.add — يعني أي مفتاح في رسالة جاية من الصفحة كان بيتخزن خام. دلوقتي insert/putFact/putDay/putVec بينضفوا قبل الكتابة، ونفس النص المنضّف هو اللي بيروح لجدول البحث. (٢) GuideMode في Pairing.clickMatching: كان بيدوس ACTION_CLICK من غير حارس وضع التعليم/المعاينة، بعكس NovaAccessibilityService:242. دلوقتي بيقرأ نفس المفتاح من نفس الـprefs وبيرجع false (مابيدوسش) في وضعي guide/preview. صفر تغيير في المخطط، صفر حذف، وصفر تغيير في سلوك الوضع العادي (EXECUTE زي ما هو).",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "تعليم الأب (٢٤ ديسمبر ١٧:٠٣): «نفّذ: NovaMemorySearch (محلي → سحابة → FTS) + جدول vec + بوابة الـAPK + الخمسة بنود native» — والبند الرابع في قايمة الأب (١٧:٠١) «SecretScrubber على حدود المخزن · GuideMode في Pairing.kt».",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر ١٧:٠١): «الخمسة بنود native (clearBrain · واجهة/مسح حقائق SQLite · SecretScrubber على حدود المخزن · GuideMode في Pairing.kt · بوابة الـAPK)»",
+    "parent (٢٤ ديسمبر ١٧:٠٣): «ابدأ التنفيذ دلوقتي على طول... نفّذ ... + الخمسة بنود native»"
+  ],
+  "approved_at": "2026-12-24T17:10:00+02:00",
+  "expires_at": "2027-01-24T17:10:00+02:00",
+  "guard": false
+}

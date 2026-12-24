@@ -112,7 +112,7 @@ class SqliteMemoryStore(context: Context) :
                 }
             }
             val v = ContentValues()
-            v.put("id", f.id); v.put("kind", f.kind); v.put("key", f.key); v.put("value", f.value)
+            v.put("id", f.id); v.put("kind", f.kind); v.put("key", f.key); v.put("value", SecretScrubber.scrub(f.value))
             v.put("status", Facts.ACTIVE); v.putNull("superseded_by"); v.put("importance", f.importance)
             v.put("first_seen", f.firstSeen); v.put("last_seen", f.lastSeen)
             /* نفس الحقيقة بالحرف: مفيش صف تاني، بس آخر ظهور بيتحدّث. */
@@ -175,8 +175,11 @@ class SqliteMemoryStore(context: Context) :
     } catch (t: Throwable) { -1 }
 
     override fun insert(convId: String, msgId: String?, hash: String, role: String, content: String, ts: Long): Boolean {
+        /* التنضيف على حدود المخزن نفسه، مش في طبقة فوقه: الصفحة بتكتب هنا على طول (NovaRecall.add)،
+           ولو التنضيف فضل في LocalMemory بس، الرسايل اللي بتيجي من الصفحة بتتخزن خام. */
+        val clean = SecretScrubber.scrub(content)
         val v = ContentValues()
-        v.put("conv", convId); v.put("hash", hash); v.put("role", role); v.put("content", content); v.put("ts", ts)
+        v.put("conv", convId); v.put("hash", hash); v.put("role", role); v.put("content", clean); v.put("ts", ts)
         val id = writableDatabase.insertWithOnConflict("messages", null, v, SQLiteDatabase.CONFLICT_IGNORE)
         if (id == -1L) { return false }
         /* نفس الرسالة في فهرس البحث. لو الفهرس مش موجود، الرسالة نفسها اتكتبت وخلاص. */
@@ -184,7 +187,7 @@ class SqliteMemoryStore(context: Context) :
             try {
                 writableDatabase.execSQL(
                     "INSERT INTO messages_fts(rowid, content, conv, role, ts) VALUES (?,?,?,?,?)",
-                    arrayOf<Any>(id, content, convId, role, ts)
+                    arrayOf<Any>(id, clean, convId, role, ts)
                 )
             } catch (t: Throwable) { }
         }
@@ -251,7 +254,7 @@ class SqliteMemoryStore(context: Context) :
     /** ملخص يوم واحد. الكتابة بتستبدل ملخص نفس اليوم، مش بتضيف سطر جديد. */
     fun putDay(day: String, summary: String, updated: Long): Boolean {
         val v = ContentValues()
-        v.put("day", day); v.put("summary", summary); v.put("updated", updated)
+        v.put("day", day); v.put("summary", SecretScrubber.scrub(summary)); v.put("updated", updated)
         return writableDatabase.insertWithOnConflict("days", null, v, SQLiteDatabase.CONFLICT_REPLACE) != -1L
     }
 
@@ -272,7 +275,7 @@ class SqliteMemoryStore(context: Context) :
     /** نص مفهرس وفيكتوره. نفس الـref بيتحدّث، والصفوف التانية مابتتمسحش. */
     fun putVec(ref: String, text: String, model: String, v: FloatArray): Boolean = try {
         val vv = ContentValues()
-        vv.put("ref", ref); vv.put("text", text); vv.put("model", model)
+        vv.put("ref", ref); vv.put("text", SecretScrubber.scrub(text)); vv.put("model", model)
         vv.put("dims", v.size); vv.put("v", floatsToBytes(v)); vv.put("ts", System.currentTimeMillis())
         writableDatabase.insertWithOnConflict("vec", null, vv, SQLiteDatabase.CONFLICT_REPLACE) != -1L
     } catch (t: Throwable) { false }

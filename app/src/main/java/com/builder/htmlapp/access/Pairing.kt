@@ -179,6 +179,15 @@ internal object Pairing {
 
     private fun clickMatching(node: AccessibilityNodeInfo?): Boolean {
         if (node == null) return false
+        /* وضع التعليم/المعاينة بيحترم هنا كمان: نفس الحارس اللي على الخدمة، مش نسخة تانية منه.
+           في الوضعين دول نوفا بتعلّم مكان الزرار ومش بتدوس، فالإقران بيقف بدل ما يدوس من وراه. */
+        val svc = com.builder.htmlapp.NovaAccessibilityService.instance
+        if (svc != null) {
+            val mode = com.builder.htmlapp.engine.GuideMode.from(
+                svc.getSharedPreferences(com.builder.htmlapp.engine.GuideMode.KEY, 0).getString("mode", "")
+            )
+            if (!com.builder.htmlapp.engine.GuideMode.presses(mode)) return false
+        }
         val label = ((node.text?.toString() ?: "") + " " + (node.contentDescription?.toString() ?: "")).lowercase()
         if (label.contains("pair device with pairing code") || label.contains("إقران جهاز باستخدام رمز") ||
             label.contains("إقران جهاز باستخدام رمز الإقران") || label.contains("pair using pairing code")) {
