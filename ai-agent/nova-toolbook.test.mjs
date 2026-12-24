@@ -1,16 +1,16 @@
-// فهرس الأدوات وسجل استخدامها، والاسترجاع قبل البناء. ٢٨ تست.
+// فهرس الأدوات وسجل استخدامها، والاسترجاع قبل البناء. ٣٠ تست.
 //
 // التشغيل: node --test ai-agent/nova-toolbook.test.mjs
 //
 // اللي التست بيقفله:
 //   ١) الفهرس بيتقرا من السجلات الحقيقية (TOOLS وGATEKIND وNovaForge وNovaCompose) — مفيش
 //      نسخة تانية من التعريفات جوه الملف.
-//   ٢) السجل ما بيحفظش نص خطأ خام ولا باراميترات ولا كلام مستخدم، والمعرّفات المسجّلة بس،
-//      ومصدر ناقص بيتسجل بعلامة verified:false بدل ما يدّعي التحقق.
+//   ٢) السجل ما بيحفظش نص خطأ خام ولا باراميترات ولا كلام مستخدم، والمعرّفات المسجّلة بس؛
+//      معرّف مش موجود (ومصدر ناقص) = صفر كتابة.
 //   ٣) الرفض وانتظار الإذن والإلغاء والانقطاع حالات محايدة: ما بتزوّدش وما بتصفّرش، و٣
 //      إخفاقات متتالية بتنبه، ومفيش تعطيل تلقائي، والسقف ما بيشيلش تنبيه قايم.
 //   ٤) البحث قراءة بس: ما بينفّذش أداة، وما بيغيّرش مخزن ولا سجل أدوات ولا حالة؛ والمكرر
-//      بيتعلّم على تطابق مؤكد بس، والتشابه بيتعرض للمستخدم يختار.
+//      بيتعلّم على بصمة متطابقة بس، والتشابه بيتعرض للمستخدم يختار.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -170,7 +170,7 @@ test('مفيش محتوى حساس بيتحفظ: لا نص خطأ، لا بار�
     assert.ok(!raw.includes(secret), 'السجل فيه محتوى ممنوع: ' + secret);
   }
   const keys = Object.keys(JSON.parse(raw)['send_telegram']).sort();
-  assert.deepEqual(keys, ['alert', 'at', 'bad', 'code', 'fails', 'ok', 'okAt', 'out', 'uses', 'verified']);
+  assert.deepEqual(keys, ['alert', 'at', 'bad', 'code', 'fails', 'ok', 'okAt', 'out', 'uses']);
 });
 
 test('معرّف مش معرّف (نص حر) بيترفض بدل ما يتخزن', () => {
@@ -359,20 +359,37 @@ test('قبل البناء: تطابق مؤكد = duplicate، تشابه = simila
   const made = F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
   C.define(GOOD_DEF);
 
-  // نفس القالب ونفس الاسم = نسخة مطابقة.
-  const sameForge = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة' });
+  // نفس القالب ونفس الاسم ونفس الخانات = نسخة مطابقة.
+  const sameForge = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة',
+    slots: made.tool.slots });
   assert.equal(sameForge.verdict, 'duplicate');
   assert.equal(sameForge.exact.id, F.declName(made.tool));
+
+  // نفس القالب والاسم من غير خانات: ما نقدرش نجزم، فقريب مش مكرر.
+  const noSlots = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة' });
+  assert.equal(noSlots.verdict, 'similar');
+
+  // نفس القالب ونفس الاسم بخانات مختلفة = قريب، مش نسخة مطابقة.
+  const otherSlots = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة',
+    slots: { name: 'عداد القهوة', unit: 'كوباية', initial: 5 } });
+  assert.notEqual(otherSlots.verdict, 'duplicate', 'خانات مختلفة اتعلّمت مكرر');
 
   // نفس القالب باسم مختلف = قريب، مش نسخة مطابقة.
   const otherName = T.beforeBuild({ kind: 'forge', template: 'counter', name: 'عداد القهوة التانية' });
   assert.equal(otherName.verdict, 'similar');
   assert.equal(otherName.exact, null);
 
-  // نفس التعريف بالظبط (نفس الاسم) = نسخة مطابقة.
+  // نفس التعريف بالظبط (بصمة متطابقة) = نسخة مطابقة.
   const identical = T.beforeBuild({ kind: 'compose', def: GOOD_DEF });
   assert.equal(identical.verdict, 'duplicate');
   assert.equal(identical.exact.id, 'comp_wird_chain');
+
+  // نفس الاسم ببصمة مختلفة = قريب، مش مكرر.
+  const sameName = JSON.parse(JSON.stringify(GOOD_DEF));
+  sameName.steps = [{ op: 'return', value: { lit: 'حاجة تانية' } }];
+  const byName = T.beforeBuild({ kind: 'compose', def: sameName });
+  assert.equal(byName.verdict, 'similar', 'نفس الاسم ببصمة مختلفة اتعلّم مكرر');
+  assert.equal(byName.exact, null);
 
   // نفس المنطق باسم ووصف جديدين = قريب بيتعرض للمستخدم، مش «مكرر».
   const clone = JSON.parse(JSON.stringify(GOOD_DEF));
@@ -396,8 +413,11 @@ test('قبل البناء: تطابق مؤكد = duplicate، تشابه = simila
   assert.equal(T.beforeBuild({ kind: 'cloud', name: 'search_web' }).verdict, 'duplicate');
   assert.equal(T.beforeBuild({ kind: 'cloud', name: 'never_heard_of_it' }).verdict, 'none');
 
-  // نص حر.
-  assert.equal(T.beforeBuild({ text: 'عداد القهوة' }).verdict, 'duplicate');
+  // نص حر: عرض بس، ما يقدرش يجزم إن دي نفس الأداة.
+  const byText = T.beforeBuild({ text: 'عداد القهوة' });
+  assert.equal(byText.verdict, 'similar');
+  assert.equal(byText.exact, null);
+  assert.ok(Array.from(byText.similar).some((e) => e.label === 'عداد القهوة'));
 });
 
 test('البحث ما بينفّذش أداة، وما بيغيّرش سجل أدوات ولا حالة ولا يكتب أي حاجة', () => {
@@ -441,21 +461,28 @@ test('الاسترجاع مابيديش إذن ومابيلمسش حالة ال�
   assert.ok(!decl.includes(' '));
 });
 
-test('verified: المصادر كاملة والأداة مسجّلة = true، ومصدر ناقص = false', () => {
-  const { T, F, ctx } = load();
+test('مصدر ناقص ومعرّف مش موجود = صفر كتابة، وverified معلومة قراءة بس', () => {
+  const { T, F, ctx, store } = load();
   const made = F.create({ template: 'counter', description: 'عداد القهوة', slots: { name: 'عداد القهوة' } });
   const id = F.declName(made.tool);
 
-  const ok = T.record(id, 'ok');
-  assert.equal(ok.verified, true);
-  assert.equal(T.entry(id).verified, true);
+  // قراءة كاملة: معرّف موجود → بيتسجل، والفهرس بيقول إنه متحقق.
+  assert.equal(T.record(id, 'ok').ok, true);
+  assert.equal(T.index().find((e) => e.id === id).verified, true);
 
-  // سجل الأدوات السحابية مش موجود → قراءة ناقصة → بنسجّل بس بعلامة verified:false.
+  // سجل الأدوات السحابية مش موجود → قراءة ناقصة.
   delete ctx.TOOLS;
-  const partial = T.record(id, 'ok');
-  assert.equal(partial.ok, true);
-  assert.equal(partial.verified, false, 'ادّعى التحقق مع إن مصدر ناقص');
-  assert.equal(T.entry(id).verified, false);
+  assert.equal(T.index().find((e) => e.id === id).verified, false);
+
+  // معرّف مجهول مع قراءة ناقصة: مفيش كتابة خالص.
+  const before = store.get(T.LOG_KEY);
+  const r = T.record('unknown_tool_x', 'ok');
+  assert.equal(r.ok, false);
+  assert.equal(r.why, 'index_incomplete');
+  assert.equal(store.get(T.LOG_KEY), before, 'اتكتب سجل مع قراءة ناقصة');
+
+  // وverified مش حقل في سجل الاستخدام.
+  assert.ok(!('verified' in T.entry(id)), 'verified اتخزن في السجل');
 });
 
 test('آخر محاولة وآخر تشغيل ناجح حقلين منفصلين', () => {
@@ -471,6 +498,13 @@ test('آخر محاولة وآخر تشغيل ناجح حقلين منفصلين
   assert.equal(e.out, 'denied');
 });
 
+test('الحجم بالسايتات مش بالحروف', () => {
+  const { T } = load();
+  assert.equal(T.byteLength('abc'), 3);
+  assert.equal(T.byteLength('عربي'), 8, 'العربي لازم يتحسب بايتين للحرف');
+  assert.equal(T.byteLength('aعb'), 4);
+});
+
 test('سقف التخزين ما بيشيلش تنبيه قايم قبل ما يشيل سجلات من غير تنبيه', () => {
   const many = [{ function_declarations: Array.from({ length: 200 }, (_, i) => ({ name: 'tool_' + i, parameters: {} })) }];
   const { T, store } = load({ tools: many, gatekind: {} });
@@ -482,6 +516,22 @@ test('سقف التخزين ما بيشيلش تنبيه قايم قبل ما ي
   assert.ok(log['tool_0'], 'التنبيه اتشال بالسقف');
   assert.equal(log['tool_0'].alert, true);
   assert.ok(Object.keys(log).length <= T.MAX_ENTRIES);
+});
+
+test('لما كل السجلات عندها تنبيه، السقف بيشيل الأقدم منهم ومابيكسرش', () => {
+  const many = [{ function_declarations: Array.from({ length: 200 }, (_, i) => ({ name: 'tool_' + i, parameters: {} })) }];
+  const { T, store } = load({ tools: many, gatekind: {} });
+  const n = T.MAX_ENTRIES + 20;
+  for (let i = 0; i < n; i += 1) {
+    for (let k = 0; k < 3; k += 1) { T.record('tool_' + i, 'fail', 'timeout'); }
+  }
+  const log = JSON.parse(store.get(T.LOG_KEY));
+  const ids = Object.keys(log);
+  assert.ok(ids.length <= T.MAX_ENTRIES, 'العدد زاد: ' + ids.length);
+  assert.ok(!log['tool_0'], 'أقدم تنبيه فضل');
+  assert.ok(log['tool_' + (n - 1)], 'أحدث سجل اتشال');
+  assert.ok(ids.every((id) => log[id].alert), 'فيه سجل مالوش تنبيه اتحفظ');
+  assert.ok(T.byteLength(store.get(T.LOG_KEY)) <= T.MAX_BYTES, 'الحجم بالبايتات زاد');
 });
 
 /* ------------------------------------------------------------------ خزن بديل */
