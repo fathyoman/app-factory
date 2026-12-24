@@ -14,6 +14,7 @@
   'use strict';
 
   var NOTES = 'nova.develop.notes.v1';
+  var REQ = 'nova.develop.requests.v1';
   var SUGG = 'nova.develop.suggest.v1';
   var MAX_NOTES = 200;
   var MAX_SUGG = 100;
@@ -60,6 +61,69 @@
     list.push(item);
     while (list.length > MAX_NOTES) { list.shift(); }
     return write(NOTES, list) ? item : null;
+  }
+
+  /* ---------- طلب تطوير منظم: الملف + التغيير + إزاي نتحقق ---------- */
+  /* ٢٤ ديسمبر (فتحي): «ملهاش لزمة». الملاحظة لوحدها مالهاش قيمة؛ اللي ليها قيمة إنها تتحول
+     لطلب محدد: إيه الملف، إيه التغيير، وإزاي نعرف إنه اشتغل. الخريطة دي بتوصل المنطقة اللي
+     في الملاحظة بالملف الحقيقي في المشروع — والتحقق دايمًا حاجة المستخدم يقدر يعملها بنفسه. */
+  var AREAS = [
+    { k: ['صوت', 'مايك', 'ميكروفون', 'نطق', 'كلام', 'سمع'],
+      file: 'ai-agent/index.html + native-tts/',
+      change: 'مسارات الصوت: إذن المايك، ترتيب المايك مع «شوف معايا»، والصوت المصري (NativeArz).',
+      verify: 'سجّل صوت واحد بالمايك وواحد بالكتابة، وقارن الردين — لازم الاتنين يشتغلوا من غير رسالة إذن.' },
+    { k: ['بطء', 'بطيء', 'تقطيع', 'هنج', 'بيهن', 'بطيئة'],
+      file: 'ai-agent/index.html (مسار send) + app/src/main/java/.../localbrain/',
+      change: 'تقليل الشغل قبل أول رد: تحميل الموديل مرة واحدة، وتقصير السياق في المسار السريع.',
+      verify: 'ابعت «السلام» ٣ مرات وقيس كل رد بساعة الموبايل — لازم يبقى أسرع من المرة اللي قبلها.' },
+    { k: ['تحديث', 'نسخة', 'حزمة', 'ابديت', 'أب ديت'],
+      file: 'ai-agent/index.html (nvUpInstall) + ota/ota.json',
+      change: 'التحديث من الشات من غير إعدادات: قراءة الحزمة، التحقق من الأساس، والتطبيق بضغطة.',
+      verify: 'لما تنزل حزمة جديدة، لازم تلاقي زرار «حدّث» في الشات وتطبّق من غير ما تفتح الإعدادات.' },
+    { k: ['بحث', 'مكتبة', 'كتب', 'قاعدة', 'سلمى'],
+      file: 'app/src/main/java/.../knowledge/ArabicText.kt + KnowledgeBridge.kt',
+      change: 'البحث على سكيما القاعدة الحقيقية، وتطبيع الكلمات الوظيفية قبل الاستعلام.',
+      verify: 'دوّر على كلمة معروفة جوه كتاب — لازم ترجّع نتيجة، مش «مفيش».' },
+    { k: ['ذاكرة', 'بيفتكر', 'نسي', 'بينسى', 'وعد'],
+      file: 'app/src/main/java/.../engine/PromiseLedger.kt + index.html (الذاكرة)',
+      change: 'حفظ الذكرى والوعد على الجهاز واسترجاعهم بعد القفل.',
+      verify: 'قول «افتكر إن …»، اقفل التطبيق وافتحه، واسأل — لازم يفتكر.' },
+    { k: ['أداة', 'اداة', 'أدوات', 'ادوات'],
+      file: 'ai-agent/nova-forge.js + ai-agent/index.html (openTool)',
+      change: 'تثبيت الأداة بعد موافقة، وفتح أدوات define_tool من «أدواتي».',
+      verify: 'اطلب أداة بسيطة: لازم يطلب موافقة، وتفضل بعد القفل، وتتفتح من «أدواتي».' },
+    { k: ['إعدادات', 'اعدادات'],
+      file: 'ai-agent/index.html (الإعدادات والشات)',
+      change: 'نقل الإعداد لمساره في الشات بدل ما المستخدم يفتح الإعدادات.',
+      verify: 'اطلب نفس الحاجة من الشات — لازم تتعمل من غير ما تفتح الإعدادات.' }
+  ];
+  function requestOf(note) {
+    var t = String(note || '').toLowerCase();
+    var hit = null;
+    for (var i = 0; i < AREAS.length; i += 1) {
+      for (var j = 0; j < AREAS[i].k.length; j += 1) {
+        if (t.indexOf(AREAS[i].k[j]) >= 0) { hit = AREAS[i]; break; }
+      }
+      if (hit) { break; }
+    }
+    return {
+      note: String(note || ''),
+      file: hit ? hit.file : 'لسه محتاج تحديد',
+      change: hit ? hit.change : 'محتاج تفصيل أكتر منك: إيه اللي بيحصل وإيه اللي المفروض يحصل.',
+      verify: hit ? hit.verify : 'هنكتب خطوة واحدة تتأكد إن التغيير اشتغل قبل أي تنفيذ.',
+      status: 'مستني تنفيذ',
+      at: now()
+    };
+  }
+  function requestText(r) {
+    return 'الطلب:\n• الملف: ' + r.file + '\n• التغيير: ' + r.change + '\n• التحقق: ' + r.verify;
+  }
+  function requests() { return read(REQ, []); }
+  function addRequest(r) {
+    var list = requests();
+    list.push(r);
+    while (list.length > MAX_NOTES) { list.shift(); }
+    return write(REQ, list);
   }
 
   /* ---------- الاقتراح ---------- */
@@ -179,8 +243,30 @@
     if (ta) { ta.value = ''; }
     var s = suggest(notes());
     addSuggestion(s);
+    /* ٢٤ ديسمبر (فتحي): الملاحظة لوحدها مالهاش لزمة. بتتحول لطلب محدد، والطلب مايتسجلش
+       غير بموافقة. الكارت بيوري الملف والتغيير والتحقق قبل أي حاجة. */
+    var req = requestOf(item.text);
+    logLine('طلب التطوير:');
+    String(requestText(req)).split('\n').forEach(function (ln) { if (ln) { logLine(ln); } });
+    var card = (typeof window !== 'undefined' && typeof window.confirmCard === 'function') ? window.confirmCard : null;
+    if (!card) {
+      addRequest(req);
+      logLine('اتسجل الطلب محليًا (مفيش كارت في النسخة دي).');
+      renderLog();
+      return true;
+    }
+    card('طلب تطوير', requestText(req)
+      + '\n\nالطلب هيتسجل على جهازك بحالة «مستني تنفيذ». مفيش تعديل بيحصل لوحده، ومفيش حاجة بتطلع من الجهاز.',
+      'سجّل الطلب').then(function (ok) {
+      if (ok) {
+        addRequest(req);
+        logLine('اتسجل الطلب بحالة «مستني تنفيذ».');
+      } else {
+        logLine('ملغيت الطلب — مش هيتسجل.');
+      }
+      renderLog();
+    });
     renderLog();
-    logLine('اتحفظت على الجهاز: ' + item.text.slice(0, 60) + ' — واقتراح واحد جاهز فوق.');
     return true;
   }
 
@@ -223,6 +309,9 @@
     body.appendChild(logCard);
 
     body.appendChild(el('div', 'sub', 'كل حاجة هنا محلية: مفيش مكالمة سحابية، ومفيش تعديل ذاتي. الاقتراح بيتسجل والقرار لك.'));
+    /* ٢٤ ديسمبر: الحدود بتتقال في الصفحة نفسها بدل ما ندّعي إن التطبيق بيعدّل نفسه. */
+    body.appendChild(el('div', 'sub', 'اللي بيحصل هنا: ملاحظتك بتتحول لطلب محدد (الملف + التغيير + إزاي نتحقق) وبيتسجل بعد موافقتك. '
+      + 'اللي مابيحصلش هنا: التطبيق مايعدّلش نفسه ومايبنيش حزمة لوحده — التعديل بيتم في المشروع ويرجعلك حزمة، وأي تغيير Kotlin محتاج نسخة كاملة.'));
 
     page.appendChild(body);
     document.body.appendChild(page);
