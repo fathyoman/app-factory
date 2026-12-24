@@ -313,21 +313,19 @@ public class NovaCommands {
             public String invoke() { return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()); }
         }));
         skills.add(new com.builder.htmlapp.engine.WebFetchTool(new kotlin.jvm.functions.Function1<String, String>() {
-            public String invoke(String u) {
-                try {
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(20000);
-                    java.io.InputStream in = c.getInputStream();
-                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
-                    in.close();
-                    return bo.toString("UTF-8");
-                } catch (Exception e) {
-                    return "خطأ في الجلب: " + e.getClass().getSimpleName();
-                }
+            public String invoke(final String u) {
+                /* الجلب فعل برّه الجهاز: بيعدي على البوابة بمُعرِّف WEB_FETCH، ولو البوابة مش
+                   متركّبة بيرفض — بدل ما الموديل يختار رابط ويتنفّذ على طول. */
+                String refusal = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.refuseReason(
+                        u, com.builder.htmlapp.engine.NovaGate.installed());
+                if (refusal != null) return refusal;
+                final String host = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.host(u);
+                return com.builder.htmlapp.engine.NovaGate.gatedText(
+                        com.builder.htmlapp.engine.NovaCatalog.WEB_FETCH,
+                        com.builder.htmlapp.engine.NovaGate.args("host", host),
+                        new com.builder.htmlapp.engine.TextBody() {
+                            public String run() { return fetchNow(u); }
+                        });
             }
         }));
         com.builder.htmlapp.engine.ToolLoop loop = new com.builder.htmlapp.engine.ToolLoop(client, skills,
@@ -335,6 +333,24 @@ public class NovaCommands {
                     public Boolean invoke(String s) { return Boolean.FALSE; }
                 }, actionLog(ctx), 8);
         return loop.run(task);
+    }
+
+    /** الجلب نفسه، من جوه البوابة بس. */
+    private static String fetchNow(String u) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
+            in.close();
+            return bo.toString("UTF-8");
+        } catch (Exception e) {
+            return "خطأ في الجلب: " + e.getClass().getSimpleName();
+        }
     }
 
     public static boolean allowed(String verb) {
