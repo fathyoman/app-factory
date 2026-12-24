@@ -142,4 +142,34 @@ class SeeWithMeTest {
         val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
         org.junit.Assert.assertTrue("السكوت لما مفيش كلام لسه موجود", src.contains("مسمعتكش"))
     }
+
+    /** كل سبب لعدم السماع ليه جملة: إذن، موديل، مايك ماسكه غيرنا، مسجّل ما فتحش — وبعدهم بس «مسمعتكش». */
+    @Test fun theMicSaysWhyItCannotHear() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        org.junit.Assert.assertTrue("مفيش فحص إذن المايك", src.contains("RECORD_AUDIO"))
+        org.junit.Assert.assertTrue("مفيش فحص جاهزية الموديل", src.contains("NovaAsr.ready()"))
+        org.junit.Assert.assertTrue("فشل فتح المسجّل بيتبلع", src.contains("if (!session.start())"))
+        org.junit.Assert.assertTrue("المايك المشغول مش بيتقال", src.contains("المايك مشغول"))
+        val at = src.indexOf("private fun startAudio()")
+        val body = src.substring(at, src.indexOf("\n    }\n", at))
+        val perm = body.indexOf("RECORD_AUDIO")
+        val model = body.indexOf("NovaAsr.ready()")
+        val acquire = body.indexOf("MicOwner.acquire")
+        org.junit.Assert.assertTrue("الترتيب غلط: الإذن الأول وبعده الموديل وبعده المايك", perm in 1 until model && model < acquire)
+    }
+
+    /** الصوت المصري الأول والنظامي احتياطي، والدوسة على الزرار العايم مش بتضيع برعشة. */
+    @Test fun egyptianVoiceFirstAndTheBubbleTapSurvivesAShake() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val svc = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        org.junit.Assert.assertTrue("الصوت المصري مش بيتجرب الأول", svc.contains("speakEgyptian"))
+        val sayAt = svc.indexOf("private fun say(")
+        val sayBody = svc.substring(sayAt, svc.indexOf("\n    }\n", sayAt))
+        org.junit.Assert.assertTrue("النظامي بيتكلم قبل المصري", sayBody.indexOf("speakEgyptian") in 1 until sayBody.indexOf("speakSystem"))
+        val fl = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/FloatingShareService.kt").readText()
+        org.junit.Assert.assertTrue("الرعشة لسه بتقرأ سحب", fl.contains("16 * resources.displayMetrics.density"))
+    }
 }

@@ -205,7 +205,8 @@ class FloatingShareService : Service() {
     }
 
     private fun attachGestures(view: View) {
-        val slop = (8 * resources.displayMetrics.density).toInt()
+        /* ١٦dp مش ٨: الدوسة العادية فيها رعشة بسيطة، وكانت بتتحسب سحب فالزرار «مش شغال». */
+        val slop = (16 * resources.displayMetrics.density).toInt()
         var downX = 0f
         var downY = 0f
         var startX = 0
@@ -287,6 +288,7 @@ class FloatingShareService : Service() {
         if (see.isOn(this)) {
             stopService(Intent(this, see::class.java))
             toast("«شوف معايا» قفلت")
+            paintBubble()
             handler.postDelayed({ paintBubble() }, 200)
             return
         }
@@ -305,11 +307,18 @@ class FloatingShareService : Service() {
         val i = Intent(this, see::class.java)
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
-            toast("«شوف معايا» شغالة — اتكلم عادي")
         } catch (_: Throwable) {
-            toast("مقدرتش أشغّل «شوف معايا»")
+            toast("مقدرتش أشغّل «شوف معايا» — الخدمة ما بدأتش")
+            paintBubble()
+            return
         }
-        handler.postDelayed({ paintBubble() }, 400)
+        /* التوست بيقول الحالة الحقيقية بعد ما الخدمة تبدأ، مش وعد قبلها. */
+        handler.postDelayed({
+            val on = try { see.isOn(this) } catch (_: Throwable) { false }
+            toast(if (on) "«شوف معايا» شغالة — اتكلم عادي" else "الخدمة ما اشتغلتش، شوف الإشعار")
+            paintBubble()
+        }, 600)
+        paintBubble()
     }
 
     private val TOGGLE_TOKEN = Any()

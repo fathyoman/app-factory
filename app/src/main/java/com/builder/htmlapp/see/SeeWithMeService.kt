@@ -118,18 +118,59 @@ class SeeWithMeService : Service() {
     /* ---------- المايك ---------- */
 
     private fun startAudio() {
+        /* ١) الإذن: من غيره مفيش تسجيل خالص، والرسالة لازم تقول كده مش «مسمعتكش». */
+        if (Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            say("مفيش إذن مايك للتطبيق. افتح نوفا ووافق على المايك مرة واحدة، وبعدها «شوف معايا» هتسمع.")
+            note("مفيش إذن مايك")
+            return
+        }
+        /* ٢) الموديل: transcribe بترجّع null وهو مش جاهز، وكانت بتتقال «مسمعتكش» وهو السبب. */
+        if (!NovaAsr.ready()) {
+            val st = try { NovaAsr.state() } catch (_: Throwable) { null }
+            note("موديل التعرّف مش جاهز (" + (st?.state?.name ?: "?") + ")")
+            say("موديل التعرّف مش متنزّل، فمش هقدر أفهم كلامك. بنزّله دلوقتي، ولما يخلص هسمع.")
+            try {
+                NovaAsr.ensureModel({ pct -> note("بنزّل موديل التعرّف " + pct + "٪") }, { done ->
+                    handler.post {
+                        if (stopped) return@post
+                        if (done.state == com.builder.htmlapp.engine.asr.AsrState.READY) {
+                            say("موديل التعرّف جاهز، هسمعك دلوقتي.")
+                            startAudio()
+                        } else {
+                            say("موديل التعرّف مش نزل. نزّله من الإعدادات ← الصوت ← التفريغ، وبعدها شغّلني تاني.")
+                        }
+                    }
+                })
+            } catch (_: Throwable) { }
+            return
+        }
+        /* ٣) المايك نفسه: لو ماسكه حد، بنقول مين ومبنكملش كأننا شغالين. */
         if (!MicOwner.acquire(TOKEN, MicOwner.State.COMMAND_CAPTURE, null, 1500)) {
             val held = MicOwner.snapshot()
-            say("المايك مشغول ($held). اقفل اللي ماسكه الأول.")
+            note("المايك مشغول ($held)")
+            say("المايك مشغول ($held)، فمش سامعة. اقفل اللي ماسكه وأعد تشغيلي.")
             return
         }
         val dir = File(filesDir, "see").apply { mkdirs() }
-        audio = AudioSession(
+        val session = AudioSession(
             this,
             dir,
             { file, _, pcm -> onVoice(file, pcm) },
             { msg -> note(msg) }
-        ).also { it.start() }
+        )
+        audio = session
+        /* ٤) فتح المسجّل ممكن يفشل (الجهاز رافض، أو المايك محجوز على مستوى النظام). النتيجة
+           كانت بتتبلع — دلوقتي بتتقال. */
+        if (!session.start()) {
+            audio = null
+            MicOwner.release(TOKEN, "see-recorder-failed")
+            note("المسجّل ما فتحش")
+            say("مش قادرة أفتح المايك على الجهاز ده. اقفل أي تطبيق تاني بيستخدمه، وشغّلني تاني.")
+            return
+        }
     }
 
     /** قطعة كلام واحدة: تتفهم على خيط لوحده، والملف بيتشال (مفيش تسجيل بيسيب أثر). */
@@ -255,12 +296,40 @@ class SeeWithMeService : Service() {
     }
 
     /** الرد بالصوت، والميك بيسكت وقته (الصدى مش أمر). */
+    /**
+     * الصوت المصري بتاع نوفا من جوّه خدمة. المحرك بيتنسخ وقت البناء (native-tts/) ومش في الريبو،
+     * والمثال اللي في MainActivity بيبنيه بـ(Activity, WebView) — والخدمة ماعندهاش الاتنين.
+     * فبندوّر على دالة ساكنة تقبل نص بس. لو مفيش، بنرجع false والنظامي بيتكلم.
+     */
+    private fun speakEgyptian(text: String): Boolean {
+        return try {
+            val cls = Class.forName("com.builder.htmlapp.NativeTts")
+            val m = cls.methods.firstOrNull {
+                it.name == "speak" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                    it.parameterTypes.isNotEmpty() && it.parameterTypes[0] == String::class.java
+            } ?: return false
+            val args = arrayOfNulls<Any?>(m.parameterTypes.size)
+            args[0] = text
+            for (i in 1 until m.parameterTypes.size) {
+                args[i] = if (m.parameterTypes[i] == String::class.java) "" else null
+            }
+            m.invoke(null, *args)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun say(text: String) {
         if (text.isBlank()) return
         note(text)
         MicOwner.moveTo(TOKEN, MicOwner.State.TTS_PLAYBACK)
         speakingUntil = System.currentTimeMillis() + 1_500L + text.length * 65L
-        try { speech.speakSystem(text) } catch (_: Throwable) { }
+        /* الصوت المصري الأول، والنظامي احتياطي. المحرك (native-tts) مش في الريبو وبيتسجل
+           بالانعكاس في MainActivity، فبندوّر عليه بالاسم — ومفيش اختراع: لو مش موجود، النظامي. */
+        if (!speakEgyptian(text)) {
+            try { speech.speakSystem(text) } catch (_: Throwable) { }
+        }
         handler.postDelayed({
             if (!stopped) MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
         }, 1_600L + text.length * 65L)
