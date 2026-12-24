@@ -1,46 +1,91 @@
 package com.builder.htmlapp
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 /**
- * The release writes the bundle's base where it makes the tag.
+ * The bundle's base belongs to the bundle build, and to nothing else.
  *
- * The build that produces the APK sets the base in its own working tree to judge it with
- * OtaVersionTest, but that copy is never committed, so the repository still carries the base of the
- * previous release. publish-release.yml is the place that has the APK in hand, so it is the place
- * that must bring the base to the versionCode it is about to publish, and then check that the
- * commit landed. Without this the tag's check compares an old base with a new APK and stops the
- * release, or worse, the bundle ships a base that refuses itself on every phone.
+ * This file used to guard the opposite design: build-native.yml wrote the base from its own run
+ * number, publish-release.yml moved it again to the versionCode of the APK it was publishing, and
+ * build-nova-web.yml computed a third number for the bundle. Three jobs writing one number is how the
+ * manifest ended up pointing at a page the shell throws away (base 1327 against a bundle stamped
+ * 1326, 24 December). Now the bundle build is the only writer, and these checks fail if that ever
+ * comes back: nothing outside build-nova-web.yml may assign `base`, the release may only judge the
+ * pointer, and the pointer has to match the bundle that is actually in the repository.
  */
 class ReleaseWorkflowTest {
 
-    private fun workflow(): String {
+    private fun root(): File {
         var d = File("").absoluteFile
-        while (d.parentFile != null && !File(d, "gradle.properties").exists()) d = d.parentFile
-        val f = File(d, ".github/workflows/publish-release.yml")
-        assertTrue("publish-release.yml is missing", f.exists())
+        while (d.parentFile != null && !File(d, "gradle.properties").exists()) d = d.parentFile!!
+        return d
+    }
+
+    private fun workflow(name: String = "publish-release.yml"): String {
+        val f = File(root(), ".github/workflows/" + name)
+        assertTrue(name + " is missing", f.exists())
         return f.readText()
     }
 
     @Test
-    fun theBaseIsMovedToTheApkBeforeTheTagIsMade() {
+    fun theReleaseJudgesThePointerInsteadOfMovingIt() {
         val text = workflow()
-        val move = text.indexOf("The base follows the release, where the tag is made")
-        val check = text.indexOf("The published APK and ota/ota.json must agree")
+        val check = text.indexOf("The base belongs to the bundle, and must agree with it")
         val publish = text.indexOf("Hash and publish release")
-        assertTrue("the step that moves the base is gone", move > 0)
-        assertTrue("the check on the base is gone", check > 0)
-        assertTrue("the release is created before the base is moved", publish > 0)
-        assertTrue("the base is moved after the check it must satisfy", move < check)
-        assertTrue("the tag is made before the base is moved", move < publish)
-        /* The move has to read the number off the APK itself, and commit what it wrote. */
-        val step = text.substring(move, check)
-        assertTrue("the step does not read the APK's versionCode", step.contains("dump badging"))
-        assertTrue("the step does not write ota/ota.json", step.contains("ota/ota.json"))
-        assertTrue("the step does not commit the new base", step.contains("git commit"))
-        assertTrue("the step does not push the new base", step.contains("git push"))
+        assertTrue("the step that judges the pointer is gone", check > 0)
+        assertTrue("the release is created before the pointer is judged", publish > check)
+        /* The judgement reads the stamp out of the bundle path the manifest carries, and stops the
+           release when the two disagree. It writes nothing: no commit, no push. */
+        val step = text.substring(check, publish)
+        assertTrue("the step does not read the bundle path", step.contains("bundle"))
+        assertTrue("the step does not compare the base with the bundle stamp", step.contains("stamp") && step.contains("FATAL"))
+        assertTrue("the step still writes ota/ota.json", !Regex("""\[\s*['"]base['"]\s*\]\s*=""").containsMatchIn(step))
+        assertTrue("the step still commits the base", !step.contains("git commit"))
+        assertTrue("the step still pushes the base", !step.contains("git push"))
+    }
+
+    @Test
+    fun onlyTheBundleBuildWritesTheBase() {
+        /* The fault of 24 December in one sentence: three workflows computed base and each wrote its
+           own. This refuses any workflow other than the bundle build that assigns it. A workflow may
+           read base (the release prints it, the APK build logs it); writing it is the line. */
+        val dir = File(root(), ".github/workflows")
+        val files = dir.listFiles()?.filter { it.name.endsWith(".yml") || it.name.endsWith(".yaml") } ?: emptyList()
+        assertTrue("no workflows found in " + dir, files.isNotEmpty())
+        val write = Regex("""\[\s*['"]base['"]\s*\]\s*=""")
+        val writers = files.filter { write.containsMatchIn(it.readText()) }.map { it.name }.sorted()
+        assertEquals(
+            "base may only be written by the bundle build; these workflows write it too: " + writers,
+            listOf("build-nova-web.yml"), writers
+        )
+    }
+
+    @Test
+    fun theManifestPointsAtABundleThatExistsAndCarriesItsStamp() {
+        val json = File(root(), "ota/ota.json").readText()
+        val base = Regex("\"base\"\\s*:\\s*(\\d+)").find(json)?.groupValues?.get(1)?.toInt()
+        val path = Regex("\"path\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
+        val size = Regex("\"size\"\\s*:\\s*(\\d+)").find(json)?.groupValues?.get(1)?.toLong()
+        val sha = Regex("\"sha256\"\\s*:\\s*\"([0-9a-f]{64})\"").find(json)?.groupValues?.get(1)
+        assertTrue("ota/ota.json has no base", base != null)
+        assertTrue("ota/ota.json points at no bundle", path != null)
+        assertTrue("ota/ota.json has no bundle size", size != null)
+        assertTrue("ota/ota.json has no bundle sha256", sha != null)
+        val zip = File(root(), path!!)
+        assertTrue("the bundle ota/ota.json points at is missing: " + path, zip.exists())
+        assertEquals("the published size and the file disagree", size!!.toLong(), zip.length())
+        val digest = MessageDigest.getInstance("SHA-256").digest(zip.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        assertEquals("the published sha256 and the file disagree", sha, digest)
+        val stamp = Regex("-b(\\d+)\\.zip$").find(path)?.groupValues?.get(1)?.toInt()
+        assertTrue("the bundle path carries no -b<stamp>: " + path, stamp != null)
+        assertEquals(
+            "base " + base + " is not the stamp " + stamp + " of the bundle it points at (" + path + ")",
+            stamp, base
+        )
     }
 
     @Test
@@ -62,8 +107,8 @@ class ReleaseWorkflowTest {
            read a file that was not there and the release stopped on FileNotFoundError. */
         val text = workflow()
         val checkout = text.indexOf("actions/checkout@v4")
-        val base = text.indexOf("The base follows the release")
+        val base = text.indexOf("The base belongs to the bundle")
         assertTrue("the publish job never checks the repository out", checkout > 0)
-        assertTrue("the base is read before the repository is checked out", checkout < base)
+        assertTrue("the base is read before the repository is checked out", base > 0 && checkout < base)
     }
 }
