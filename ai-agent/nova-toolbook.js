@@ -15,9 +15,9 @@
  *     وما بيدي إذن. أي تشغيل بيمر بالبوابة زي ما هو.
  *   - السجل ما بيحفظش نص خطأ خام ولا باراميترات ولا كلام مستخدم. اللي بيتحفظ: معرّف الأداة
  *     (اللي جاي من الفهرس)، نتيجة من قايمة مقفولة، كود فشل من قايمة مقفولة، وأرقام ووقت.
- *   - المعرّفات المسجّلة بس: المعرّف لازم يكون في الفهرس. ولو مصدر منهم ما اتقريش، ما نقدرش
- *     ننفي وجود الأداة، فبتتسجل بعلامة verified:false بدل ما ندّعي إننا اتأكدنا. المصادر
- *     كاملة والأداة موجودة = verified:true.
+ *   - المعرّفات المسجّلة بس: المعرّف لازم يكون موجود في الفهرس. مش موجود → مفيش كتابة خالص،
+ *     ولو المصادر نفسها ناقصة برضه مفيش كتابة — تضييع إشارة أهون من مفتاح من المنادي.
+ *     وverified معلومة في الفهرس (قراءة) بس، مش حقل في السجل.
  *   - المهلة (timeout) فشل حقيقي، بس الموديول ما بيفرّقش لوحده بين مهلة تنفيذ ومهلة انتظار
  *     إذن: المنادي هو اللي يبعت الكود الصح. التمييز ده عند الربط، مش هنا، وممنوع نخمّنه.
  *   - الرفض وانتظار الإذن والإلغاء والانقطاع مش فشل: بيتسجلوا بحالتهم وبس، وما بيزودوش
@@ -106,6 +106,7 @@
         var slots = rec && rec.slots ? rec.slots : {};
         return { name: String(f.declName(rec)), source: 'forge', label: String(slots.name || ''),
           key: String(slots.name || ''), template: String(rec.template || ''),
+          sig: sigOf({ template: String(rec.template || ''), slots: slots }),
           madeAt: Number(rec.madeAt) || 0 };
       }) };
     }
@@ -120,6 +121,16 @@
           key: String(def.name || ''), fp: String(rec.fp || ''), logic: logicOf(def),
           madeAt: Number(rec.madeAt) || 0 };
       }) };
+    }
+    /* بصمة مستقرة لكائن بسيط (مفاتيح مرتّبة) — بتتقارن بين الطلب والسجل. */
+    function sigOf(o) {
+      var v = o && typeof o === 'object' ? o : {};
+      var keys = Object.keys(v).sort();
+      var parts = keys.map(function (k) {
+        var x = v[k];
+        return k + ':' + (x && typeof x === 'object' ? sigOf(x) : JSON.stringify(x));
+      });
+      return '{' + parts.join(',') + '}';
     }
     function readSources() {
       var complete = true, out = [];
@@ -145,9 +156,11 @@
         seen[d.name] = 1;
         out.push({ id: d.name, source: d.source, kind: kindOf(d.name, d.source),
           label: d.label || '', key: d.key || '', template: d.template || '',
-          fp: d.fp || '', logic: d.logic || '',
+          fp: d.fp || '', logic: d.logic || '', sig: d.sig || '',
           /* وقت بناء الأداة زي ما هو في التعريف الأصلي. مش وقت آخر استخدام. */
-          madeAt: Number(d.madeAt) || 0 });
+          madeAt: Number(d.madeAt) || 0,
+          /* قراءة بس: السجل ده اتقرا في قراءة كاملة لكل المصادر. مش حقل في سجل الاستخدام. */
+          verified: src.complete });
       });
       return out;
     }
@@ -165,17 +178,37 @@
     function writeLog(o) {
       try { kv().setItem(LOG_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
     }
+    /* طول النص بالبايتات UTF-8، مش بعدد الحروف: العربي بياخد بايتين للحرف، فالسقف
+       بعدد الحروف كان بيسمح بضعف الحجم الحقيقي. */
+    function byteLength(str) {
+      var t = String(str == null ? '' : str);
+      try { if (typeof TextEncoder !== 'undefined') { return new TextEncoder().encode(t).length; } } catch (e) {}
+      var n = 0;
+      for (var i = 0; i < t.length; i += 1) {
+        var c = t.charCodeAt(i);
+        if (c < 0x80) { n += 1; }
+        else if (c < 0x800) { n += 2; }
+        else if (c >= 0xd800 && c <= 0xdbff) { n += 4; i += 1; }
+        else { n += 3; }
+      }
+      return n;
+    }
     /* الحد: عدد مدخلات، وبايتات. اللي مالوش تنبيه بيتشال الأول، وبعديه الأقدم استخدامًا.
        التنبيه القايم ما بيتشالش بالسقف إلا لو مفيش أي سجل تاني يتشال — التحذير من أداة
        بايظة أهم من سجل أداة سليمة. */
-    function bound(o) {
-      var order = Object.keys(o).map(function (id) {
-        return { id: id, at: Number(o[id].at) || 0, alert: o[id].alert ? 1 : 0 };
-      }).sort(function (a, b) { return (a.alert - b.alert) || (a.at - b.at); });
+    function bound(o, keep) {
+      /* اللي لسه اتكتب ما بيتشالش في نفس الكتابة: السجل الجديد مالوش تنبيه بعد،
+         وكان هيقع أول واحد ويضيع قبل ما حد يشوفه. */
+      var order = Object.keys(o).map(function (id, i) {
+        return { id: id, at: Number(o[id].at) || 0, alert: o[id].alert ? 1 : 0, i: i };
+      }).filter(function (x) { return x.id !== keep; })
+        .sort(function (a, b) { return (a.alert - b.alert) || (a.at - b.at) || (a.i - b.i); });
       var i = 0;
       while (Object.keys(o).length > MAX_ENTRIES && i < order.length) { delete o[order[i].id]; i += 1; }
       var str = JSON.stringify(o);
-      while (str.length > MAX_BYTES && i < order.length) { delete o[order[i].id]; i += 1; str = JSON.stringify(o); }
+      while (byteLength(str) > MAX_BYTES && i < order.length) {
+        delete o[order[i].id]; i += 1; str = JSON.stringify(o);
+      }
       return o;
     }
     /* at = آخر محاولة (أي نتيجة، حتى المحايدة). okAt = آخر تشغيل ناجح. حقلين منفصلين
@@ -183,8 +216,7 @@
     function copy(e) {
       return { at: Number(e.at) || 0, okAt: Number(e.okAt) || 0, out: String(e.out || ''),
         code: String(e.code || ''), uses: Number(e.uses) || 0, ok: Number(e.ok) || 0,
-        fails: Number(e.fails) || 0, bad: Number(e.bad) || 0, alert: !!e.alert,
-        verified: !!e.verified };
+        fails: Number(e.fails) || 0, bad: Number(e.bad) || 0, alert: !!e.alert };
     }
 
     /* تسجيل نتيجة استخدام. مفيش نص خام، ومفيش باراميترات، ومفيش كلام مستخدم. */
@@ -196,21 +228,19 @@
       var c = String(code == null ? '' : code).toLowerCase();
       c = out === 'fail' ? (CODES.indexOf(c) >= 0 ? c : 'unknown') : '';
 
-      /* المعرّفات المسجلة بس. المعرّف اللي شكله سليم ومش في الفهرس بيترفض قبل أي كتابة،
-         عشان السجل ما يبقاش مكان يتخزن فيه نص جاي من المنادي.
-         ولو مصدر منهم ما اتقريش، ما نقدرش ننفي وجود الأداة: بنسجّل بس بعلامة verified:false،
-         ما بنقولش إننا اتأكدنا. التحقق الحقيقي = كل المصادر اتقرت والأداة موجودة. */
+      /* المعرّفات المسجلة بس، ومفيش كتابة من غير إثبات وجودها. المعرّف اللي شكله سليم
+         ومش في الفهرس بيترفض قبل أي كتابة، عشان السجل ما يبقاش مكان يتخزن فيه مفتاح
+         جاي من المنادي. ولو المصادر نفسها ناقصة وما لقيناش المعرّف، مفيش كتابة كمان:
+         تضييع إشارة أداة مش متأكدين منها أهون من تخزين مفتاح مجهول. */
       var src = readSources();
       var known = buildIndex(src).some(function (e) { return e.id === key; });
-      if (!known && src.complete) { return { ok: false, why: 'not_indexed' }; }
-      var verified = known && src.complete;
+      if (!known) { return { ok: false, why: src.complete ? 'not_indexed' : 'index_incomplete' }; }
 
       var log = readLog();
       var prev = log[key] && typeof log[key] === 'object' ? copy(log[key]) : null;
       var next = prev || { at: 0, okAt: 0, out: '', code: '', uses: 0, ok: 0, fails: 0, bad: 0,
-        alert: false, verified: false };
+        alert: false };
       next.at = Date.now();
-      next.verified = verified;
       next.out = out;
       next.code = c;
       next.uses += 1;
@@ -225,10 +255,9 @@
          عدّاد الإخفاقات وما بتصفّرش السلسلة، والتنبيه اللي اتعمل قبلها بيفضل شغال.
          النجاح الحقيقي بس هو اللي بيصفّر السلسلة ويشيل التنبيه. */
       log[key] = next;
-      bound(log);
+      bound(log, key);
       var saved = writeLog(log);
-      return { ok: true, saved: saved, entry: copy(next), alert: next.alert, firstAlert: firstAlert,
-        verified: next.verified };
+      return { ok: true, saved: saved, entry: copy(next), alert: next.alert, firstAlert: firstAlert };
     }
 
     function entry(id) {
@@ -357,8 +386,8 @@
         var fp = fpOf(r.def), logic = logicOf(r.def), nm = normText(r.def.name);
         idx.forEach(function (e) {
           if (e.source !== 'compose') { return; }
-          /* مكرر = نفس التعريف بالظبط (بصمة كاملة على نفس المدخلات) أو نفس الاسم. */
-          if ((fp && e.fp && e.fp === fp) || (nm && normText(e.key) === nm)) { exact = e; }
+          /* مكرر = بصمة متطابقة بس. نفس الاسم ببصمة مختلفة = قريب، مش مكرر. */
+          if (fp && e.fp && e.fp === fp) { exact = e; }
         });
         query = defText(r.def);
         pool = idx.filter(function (e) { return e.source === 'compose'; });
@@ -366,9 +395,14 @@
         boost = function (e) { return logic && e.logic === logic ? 5 : 0; };
       } else if (kind === 'forge') {
         var tpl = String(r.template || ''), want = normText(r.name || '');
+        var fsig = r.slots && typeof r.slots === 'object'
+          ? sigOf({ template: tpl, slots: r.slots }) : '';
         idx.forEach(function (e) {
           if (e.source !== 'forge') { return; }
-          if (tpl && e.template === tpl && want && normText(e.key) === want) { exact = e; }
+          /* مكرر = نفس القالب ونفس الاسم ونفس الخانات. من غير الخانات ما نقدرش نجزم. */
+          if (tpl && e.template === tpl && want && normText(e.key) === want && fsig && e.sig === fsig) {
+            exact = e;
+          }
         });
         query = want || normText(r.text || '');
         pool = idx.filter(function (e) { return e.source === 'forge'; });
@@ -382,9 +416,10 @@
       } else {
         var q = normText(r.text || r.name || '');
         if (q) {
+          /* بحث نصي بس: ما ينفعش يعلّم «مكرر» — مفيش تعريف نقارن بيه. عرض للمستخدم. */
           var hit = recall(q);
-          return { verdict: hit.match ? 'duplicate' : (hit.similar.length ? 'similar' : 'none'),
-            exact: hit.match, similar: hit.similar };
+          var sim = hit.match ? [hit.match].concat(hit.similar) : hit.similar;
+          return { verdict: sim.length ? 'similar' : 'none', exact: null, similar: sim.slice(0, MAX_SIMILAR) };
         }
       }
 
@@ -402,6 +437,7 @@
       CODES: CODES.slice(),
       OUTCOMES: OUTCOMES.slice(),
       index: index,
+      byteLength: byteLength,
       record: record,
       entry: entry,
       entries: entries,
