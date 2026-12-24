@@ -8,7 +8,7 @@
     "ai-agent/index.html"
   ],
   "accept": {
-    "ai-agent/index.html": "b5c6aae182c31ae6ed9138b9430de9ff52396c9358dbca449a49b1f28282e222"
+    "ai-agent/index.html": "4859e6008b0a526c1ceda5a7f569946a08cbdc7e2d35cd86c03c1554a16cca89"
   },
   "reason": "بنود الإصدار 1326 الحقيقية في NOVA_NOTES، وnvAppsAsk رجعت غلاف على nvAppsIntent (الحزمة كانت بتترفض على جهاز 1325 بسبب شيلها)، والإصدار بيتعرض «نسخة 65» بدل base.seq.",
   "approved_by": "Fathy Mohamed",

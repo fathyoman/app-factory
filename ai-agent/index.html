@@ -3060,7 +3060,7 @@ function nvOtaMsg(t){var e=document.getElementById('otaNote');if(e){e.textConten
 function nvOtaPrev(){try{var j=JSON.parse(localStorage.getItem('nvOtaPrev')||'null');return (j&&j.ver)?j:null;}catch(e){return null;}}
 function nvOtaRollbackState(){
   var p=nvOtaPrev();
-  if(p){return {can:true,label:'الرجوع للنسخة السابقة ('+fmtVer(window.__nvVC,p.seq||1)+')'};}
+  if(p){return {can:true,label:'الرجوع للنسخة السابقة ('+nvVerLabel(p)+')'};}
   if(localStorage.getItem('nvOtaArt')){return {can:true,label:'الرجوع لنسخة التطبيق الأصلية ('+String(window.__nvVC||'?')+')',apk:true};}
   return {can:false,label:'مفيش نسخة سابقة محفوظة'};
 }

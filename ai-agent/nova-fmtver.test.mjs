@@ -61,11 +61,15 @@ test('الرقم الداخلي صحيح: مفيش fmtVer في NOVA-BUILD ولا
   assert.ok(Number.isInteger(ota.base), 'base بقى مش صحيح');
 });
 
-test('العرض بيمر من نفس الدالة: كل مكان بيوري رقم نسخة بيستخدم fmtVer', () => {
+test('العرض بيمر من نفس الدالة: كل مكان بيوري رقم نسخة بيستخدم nvVerLabel', () => {
   assert.ok(/function notesBlock/.test(page));
-  /* الشحنة الصغيرة بس هي اللي بتاخد .seq — رقم الـAPK نفسه بيفضل زي ما هو. */
-  assert.ok(/fmtVer\(VC,info\.seq\|\|1\)/.test(page), 'عرض شحنة الـOTA مش مروّح من fmtVer');
-  assert.ok(/fmtVer\(window\.__nvVC,p\.seq\|\|1\)/.test(page), 'رسالة الرجوع لسه خام');
+  /* فتحي (٢٤ ديسمبر): «1325.50» نص إصدار وحش. رقم الحزمة بيتعرض «نسخة 65» من دالة واحدة،
+     والرقم الداخلي (versionCode، اسم الحزمة، ota.json) بيفضل صحيح زي ما هو. */
+  assert.ok(/function nvVerLabel\(info\)/.test(page), 'دالة عرض إصدار الحزمة مش موجودة');
+  assert.ok(/nvVerLabel\(info\)/.test(page), 'عرض شحنة الـOTA مش مروّح من nvVerLabel');
+  assert.ok(/nvVerLabel\(p\)/.test(page), 'رسالة الرجوع لسه بتطبع base.seq');
+  assert.ok(!/fmtVer\(VC,info\.seq/.test(page), 'لسه فيه مكان بيطبع base.seq كإصدار');
+  assert.ok(!/fmtVer\(window\.__nvVC,p\.seq/.test(page), 'لسه فيه مكان بيطبع base.seq كإصدار');
   assert.ok(/'إيه الجديد في النسخة '\+vc\+/.test(page), '«إيه الجديد» بقى بيتحوّل لصيغة الشحنة وهو رقم APK');
 });
 

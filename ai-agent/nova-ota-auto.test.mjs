@@ -89,6 +89,7 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     setTimeout,
     nvOtaMsg: (t) => seen.msgs.push(String(t)),
     fmtVer: (vc, seq) => String(vc) + '.' + String(seq),
+    nvVerLabel: (info) => 'نسخة ' + Number(info && info.ver),
     nvOtaRawUrl: (p) => 'https://raw.example/' + p,
     netWhy: (e) => 'شبكة: ' + ((e && e.message) || e),
     nvOtaApply: () => { seen.applied++; },
