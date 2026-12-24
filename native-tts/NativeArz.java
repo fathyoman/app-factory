@@ -35,7 +35,7 @@ public final class NativeArz {
     private static final String DATA_ZIP = "arz-esp.zip";
     private static final String DATA_DIR = "tts/arz/espeak-ng-data";
 
-    private final Activity act;
+    private final android.content.Context act;
     private final WebView web;
 
     private volatile TinyVocaEngine engine = null;
@@ -51,8 +51,49 @@ public final class NativeArz {
     private final com.builder.htmlapp.engine.JobGate speakGate = new com.builder.htmlapp.engine.JobGate("arz-speak");
 
     public NativeArz(Activity a, WebView w) {
-        this.act = a;
+        this((android.content.Context) a, w);
+    }
+
+    /* ٢٤ ديسمبر: «شوف معايا» خدمة، ماعندهاش Activity ولا WebView. المارّة دي بتاخد Context
+       عشان الخدمة تنطق بالصوت المصري اللي فتحي اختاره (tiny-voca)، مش Piper. */
+    public NativeArz(android.content.Context c, WebView w) {
+        this.act = c;
         this.web = w;
+    }
+
+    private static volatile NativeArz shared = null;
+
+    public static NativeArz forService(android.content.Context c) {
+        NativeArz t = shared;
+        if (t == null) {
+            synchronized (NativeArz.class) {
+                t = shared;
+                if (t == null) { t = new NativeArz(c.getApplicationContext(), null); shared = t; }
+            }
+        }
+        return t;
+    }
+
+    /** جاهز ينطق بالمصري دلوقتي؟ (الموديل والبيانات موجودين والمحرك اتحمّل) */
+    public boolean isReady() {
+        try {
+            TtsPins.TtsModel m = TtsPins.INSTANCE.current();
+            return dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m) && engine != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * نقطة الدخول الساكنة للخدمة. بترجّع false لو المصري مش جاهز — والخدمة ساعتها
+     * بتقول الحقيقة وترجع لصوت تاني، مش بتدّعي إنها بتتكلم مصري.
+     */
+    public static boolean speakText(android.content.Context c, String text) {
+        if (c == null || text == null || text.trim().isEmpty()) { return false; }
+        NativeArz t = forService(c);
+        if (!t.isReady()) { return false; }
+        t.speak(text, "");
+        return true;
     }
 
     private File baseDir() { return act.getFilesDir(); }

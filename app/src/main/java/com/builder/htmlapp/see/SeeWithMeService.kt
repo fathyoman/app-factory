@@ -316,21 +316,38 @@ class SeeWithMeService : Service() {
      * والمثال اللي في MainActivity بيبنيه بـ(Activity, WebView) — والخدمة ماعندهاش الاتنين.
      * فبندوّر على دالة ساكنة تقبل نص بس. لو مفيش، بنرجع false والنظامي بيتكلم.
      */
+    /**
+     * الصوت في «شوف معايا» (٢٤ ديسمبر).
+     *
+     * الترتيب: **المصري tiny-voca** (NativeArz — اللي فتحي اختاره) → نبرة نيتف Piper
+     * (NativeTts) → صوت النظام. والكلام للمستخدم بيقول اللي بيحصل فعلًا: مابنسمّيش
+     * Piper «مصري» وهو مش مصري.
+     *
+     * ليه الانعكاس: المحركين بيتنسخوا وقت البناء ومش في مسار كومبايل الخدمة.
+     */
     private fun speakEgyptian(text: String): Boolean {
+        val arz = callStatic("com.builder.htmlapp.NativeArz", text)
+        if (arz) return true
+        val piper = callStatic("com.builder.htmlapp.NativeTts", text)
+        if (piper) {
+            note("المصري مش جاهز — بنطق بنبرة نيتف (Piper)")
+            return true
+        }
+        note("مفيش محرك نيتف جاهز — بنطق بصوت النظام")
+        return false
+    }
+
+    /** بينادي static speakText(Context, String) لو موجودة. false معناها مش متاحة أو مش جاهزة. */
+    private fun callStatic(className: String, text: String): Boolean {
         return try {
-            val cls = Class.forName("com.builder.htmlapp.NativeTts")
-            /* ٢٤ ديسمبر: كان بيدوّر على static speak(String) — مش موجودة. الدالة الوحيدة كانت
-               instance محتاجة Activity و WebView، والخدمة ماعندهاش الاتنين، فكان بيرجع للنظامي
-               دايماً. النقطة الساكنة NativeTts.speakText(Context, String) بتغطي الحالة دي. */
+            val cls = Class.forName(className)
             val m = cls.methods.firstOrNull {
                 it.name == "speakText" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
                     it.parameterTypes.size == 2 &&
                     android.content.Context::class.java.isAssignableFrom(it.parameterTypes[0]) &&
                     it.parameterTypes[1] == String::class.java
             } ?: return false
-            val ok = m.invoke(null, this, text)
-            if (ok != true) note("الصوت المصري مش جاهز دلوقتي — بنطق بالنظامي")
-            ok == true
+            m.invoke(null, this, text) == true
         } catch (_: Throwable) {
             false
         }
