@@ -3128,6 +3128,16 @@ function nvOtaApply(){location.replace(location.pathname.replace(/app\.html$/,'i
 /* رقم النسخة للمستخدم بعلامة عشرية: 1310 → 13.10 و1309 → 13.09.
    الرقم الداخلي (versionCode، NOVA-BUILD vc، اسم الحزمة، ota.json) بيفضل صحيح — أندرويد
    وبروتوكول الـOTA بيعتمدوا على الصحيح، فالدالة دي للعرض بس. */
+/* إصدار الحزمة للمستخدم: «نسخة 65». الرقم العشري القديم (1325.50) كان بيخلط رقم الصفحة
+   بالـseq ويبان كأنه إصدار تالت مش موجود. الرقم الداخلي (versionCode، ota.json، اسم الحزمة)
+   زي ما هو. */
+function nvVerLabel(info){
+  var v=Number(info&&info.ver);
+  if(isFinite(v)&&v>0){return 'نسخة '+v;}
+  var a=Number(localStorage.getItem('nvOtaArt'));
+  if(isFinite(a)&&a>0){return 'نسخة '+a;}
+  return 'نسخة '+String(window.__nvVC||'?');
+}
 function fmtVer(vc,seq){
   var v=Number(vc),q=Number(seq);
   if(!isFinite(v)||v<=0){return String(vc==null?'?':vc);}
@@ -3175,7 +3185,7 @@ async function nvOtaShow(){
  }
  /* الرقم = نسخة الـAPK اللي على الجهاز + تسلسل الشحنة فوقها (1309.1 و1309.2). مش base،
      لأن base أداة بروتوكول (بنتقدّم عليه رقم عشان الشِل يقبل الحزمة). */
- var shown=fmtVer(VC,info.seq||1);
+ var shown=nvVerLabel(info);
  var kb=Math.max(1,Math.round((info.size||0)/1024));
  if(String(info.sha)===String(localStorage.getItem('nvOtaSha')||'')){
    nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل عندك بالفعل والبصمة مطابقة.');
@@ -3661,7 +3671,7 @@ async function nvOtaDownload(info){
  try{
   if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
   if(info.size>4000000){throw new Error('الملف أكبر من المتوقع');}
-  var shown=fmtVer(window.__nvVC,info.seq||1);
+  var shown=nvVerLabel(info);
   nvOtaMsg('بنزّل التحديث '+shown+' ('+Math.max(1,Math.round(info.size/1024))+' كيلو)…');
   /* من raw من غير توكن: الريبو عام، والحزمة ملف عادي جواه. التنزيل بيتقرا بشرائح، وفيه
      زرار إيقاف بيلغي الطلب فعلًا، ومابيسيبش حزمة نص-نازلة تتخزن على إنها تحديث. */
@@ -3795,7 +3805,7 @@ async function nvOtaDownload(info){
    localStorage.setItem('nvOtaTry','0');localStorage.removeItem('nvOtaWhy');
    /* طلب فتحي (٢٣ ديسمبر، رسالة 235290954): الفحص عدّى → التطبيق لوحده، من غير دوسة.
       القرار اليدوي بقى لحالة الرفض بس (شاشة التلات أزرار). */
-   var _ver=fmtVer(window.__nvVC,info.seq||1);
+   var _ver=nvVerLabel(info);
    var _kb=Math.max(1,Math.round((info.size||0)/1024));
    var _sum='حزمة '+_ver+' — '+_kb+' كيلو.';
    if(meta&&meta.note){_sum+='\nالوصف: '+String(meta.note).slice(0,180);}
@@ -3833,7 +3843,7 @@ async function nvAutoOta(force){
     var VC=Number(window.__nvVC||0);
     if(VC&&(Number(info.min||0)>VC||Number(info.base||0)<VC)){return;}
     NV_AUTOOTA_AT=now;
-    try{addMsg('bot','لقيت نسخة جديدة '+fmtVer(VC,info.seq||1)+' — بنزّلها وبفحصها. لو الفحص عدّى هطبّقها لوحدي وأقولك.');}catch(e){}
+    try{addMsg('bot','لقيت نسخة جديدة '+nvVerLabel(info)+' — بنزّلها وبفحصها. لو الفحص عدّى هطبّقها لوحدي وأقولك.');}catch(e){}
     try{nvLog('ota','auto check found v'+String(info.ver)+' seq '+String(info.seq));}catch(e){}
     await nvOtaDownload(info);
   }catch(e){}
@@ -9898,6 +9908,11 @@ function nvAppsIntent(txt,lastBot){
    الفتح reversible ومنخفض الخطورة (فتحي ٢٤ ديسمبر)، فالمسار ده بيفتح على طول —
    بس على مطابقة واضحة من الجسر بس؛ لو مفيش تطبيق قريب بنقول الأقرب مش بنخمّن.
    الشاشات والأشياء اللي جوه التطبيق نفسه مستثناة، عشان «افتح الرابط» تفضل للموديل. */
+/* الاسم القديم nvAppsAsk (بيرجّع boolean) فضل موجود: الصفحة اللي على الأجهزة بتناديه،
+   وبوابة التحديث بترفض أي حزمة بتشيل دالة موجودة في الشغالة (حصل فعلًا مع v65: الحزمة
+   اترفضت على جهاز فيه 1325 بسبب الدالة دي). السلوك بقى من nvAppsIntent، والغلاف بيرجّع
+   نفس المعنى القديم بالظبط. */
+function nvAppsAsk(txt){ return nvAppsIntent(txt)==='list'; }
 function nvAppName(txt){
   var t=String(txt||'').trim();
   /* صياغة حرة: «ممكن تفتح يوتيوب؟» و«افتح يوتيوب» الاتنين. */

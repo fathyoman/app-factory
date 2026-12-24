@@ -1,11 +1,16 @@
 {
   "id": "AUTH-2026-12-24-09",
-  "surfaces": ["voice-engine", "navigation"],
-  "files": ["ai-agent/index.html"],
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
   "accept": {
-    "ai-agent/index.html": "49597901a1603fd05e4daf148fff6282c31e1119f48670e89610eacf8c452eac"
+    "ai-agent/index.html": "b5c6aae182c31ae6ed9138b9430de9ff52396c9358dbca449a49b1f28282e222"
   },
-  "reason": "بنود الإصدار 1326 الحقيقية اتضافت لـNOVA_NOTES (الحزمة الأقدم تتجاهل بهدوء، رد التطبيقات بالقايمة، النية من الكلام العادي، سؤال توضيحي واحد، فتح التطبيق بالاسم الحر). العيب كان إن «إيه الجديد» بيرجع «مش متأكد» على الحزمة المشحونة.",
+  "reason": "بنود الإصدار 1326 الحقيقية في NOVA_NOTES، وnvAppsAsk رجعت غلاف على nvAppsIntent (الحزمة كانت بتترفض على جهاز 1325 بسبب شيلها)، والإصدار بيتعرض «نسخة 65» بدل base.seq.",
   "approved_by": "Fathy Mohamed",
   "user_evidence": [
     "parent (٢٤ ديسمبر): بنود النسخة في v65 لسه لحد 1325 … ضيف بنود 1326 الحقيقية من اللي اتنشر فعلًا",

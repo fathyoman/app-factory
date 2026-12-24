@@ -80,5 +80,20 @@ check(/nvLog\('ota','gate v'/.test(page), 'النتيجة والسبب بيتس�
   check(!/nvRejectChoice|confirmCard/.test(seg), 'الـstale بيفتح شاشة أزرار');
 }
 
+/* عطل حصل فعلًا (٢٤ ديسمبر): حزمة v65 اترفضت على جهاز فيه 1325 لأن إعادة تصميم نية التطبيقات
+   شالت الدالة nvAppsAsk من الصفحة، والبوابة بتقارن بالصفحة الشغالة. الدالة رجعت غلاف،
+   والتست ده بيمنع رجوعها تختفي تاني. */
+{
+  check(/function nvAppsAsk\s*\(/.test(page), 'nvAppsAsk لازم تفضل موجودة: بوابة التحديث بترفض حزمة بتشيلها');
+  check(/function nvAppsAsk\(txt\)\{ return nvAppsIntent\(txt\)==='list'; \}/.test(page), 'nvAppsAsk لازم تفضل غلاف على nvAppsIntent مش نسخة تانية من المنطق');
+}
+
+/* عطل تاني (٢٤ ديسمبر): الإصدار كان بيظهر «1325.50» (رقم الصفحة + seq). المطلوب «نسخة 65». */
+{
+  check(/function nvVerLabel\(info\)/.test(page), 'لازم يكون فيه nvVerLabel للإصدار');
+  check(/لقيت نسخة جديدة '\+nvVerLabel\(info\)/.test(page), 'رسالة «لقيت نسخة جديدة» لازم تستخدم nvVerLabel مش fmtVer(VC,seq)');
+  check(!/fmtVer\(VC,info\.seq/.test(page), 'مفيش مكان لسه بيطبع base.seq كإصدار');
+}
+
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);
