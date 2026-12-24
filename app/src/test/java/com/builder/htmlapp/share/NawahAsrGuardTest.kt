@@ -17,11 +17,14 @@ class NawahAsrGuardTest {
 
     private val max = NawahAsr.MAX_SYMBOLS
 
-    @Test fun aZeroDurationTokenAlwaysMovesTheFrame() {
-        /* لو المدة صفر، لازم t يتقدّم برضه — وإلا الحلقة تقف مكانها. */
-        val (t, e) = NawahAsr.advanceFrame(5, 0, 0, blank = false)
-        assertTrue("t مابقاش يتقدّم", t > 5)
-        assertEquals(1, e)
+    @Test fun aZeroDurationTokenCannotHoldTheFrameForever() {
+        /* المدة صفر مسموحة توكن أو اتنين على نفس الإطار (ده سلوك TDT الطبيعي)،
+           بس مش مسموحة تمنع التقدّم للأبد: بعد سقف التوكنات الإطار بيتقدّم إجباريًا. */
+        val first = NawahAsr.advanceFrame(5, 0, 0, blank = false)
+        assertEquals("أول توكن مدة صفر: نفس الإطار والعدّاد +1", Pair(5, 1), first)
+        val atCeiling = NawahAsr.advanceFrame(5, 0, max - 1, blank = false)
+        assertTrue("سقف التوكنات ماجبرش تقدّم", atCeiling.first > 5)
+        assertEquals(0, atCeiling.second)
     }
 
     @Test fun theNormalCaseIsUnchanged() {
