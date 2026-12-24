@@ -42,30 +42,33 @@ public class NovaCommands {
     /**
      * نفس [dispatch] لكن والتطبيق مقفول (مفيش WebView).
      *
-     * الأوامر اللي جسمها أصلي بتعدي على البوابة ([com.builder.htmlapp.engine.NativeCommands.GATED])
-     * وبتتنفّذ؛ وأي أمر جسمه في الصفحة بيرد بصراحة «محتاج التطبيق مفتوح» — مفيش تعليق ومفيش
-     * ادعاء إنه اشتغل. القرار في [com.builder.htmlapp.engine.NativeCommands] عشان يتستى في JVM.
+     * القرار في [com.builder.htmlapp.engine.NativeCommands]: أداة جسمها في الصفحة بترد بصراحة
+     * «محتاج التطبيق مفتوح» (مفيش تعليق ومفيش ادعاء تنفيذ)؛ وأداة أصلية ليها مُعرِّف بوابة
+     * بتتنفّذ من [com.builder.htmlapp.engine.NovaGate.gatedText]؛ والباقي أصلي بيتنفّذ من غير WebView.
      */
     public static String dispatchOffline(final Context ctx, String raw) {
         String text = raw == null ? "" : raw.trim();
-        if (text.startsWith("/")) text = text.substring(1);
-        String verb = text;
-        String arg = "";
-        int sp = text.indexOf(' ');
-        if (sp > 0) { verb = text.substring(0, sp).trim(); arg = text.substring(sp + 1).trim(); }
-        String v = verb.toLowerCase(java.util.Locale.US);
-        if (!com.builder.htmlapp.engine.NativeCommands.INSTANCE.isNative(v)) {
-            return com.builder.htmlapp.engine.NativeCommands.INSTANCE.needsApp(verb);
+        String probe = text.startsWith("/") ? text.substring(1) : text;
+        int sp = probe.indexOf(' ');
+        final String verb = (sp > 0 ? probe.substring(0, sp) : probe).trim();
+        final String arg = sp > 0 ? probe.substring(sp + 1).trim() : "";
+        final String v = verb.toLowerCase(java.util.Locale.US);
+        if (com.builder.htmlapp.engine.NativeCommands.INSTANCE.isPageBody(v)) {
+            String refusal = com.builder.htmlapp.engine.NativeCommands.INSTANCE.needsApp(verb);
+            audit(ctx, raw, refusal);
+            return refusal;
         }
         final String id = com.builder.htmlapp.engine.NativeCommands.INSTANCE.gateId(v);
-        final String a = arg;
+        if (id == null) {
+            /* جسمه أصلي: نفس المسار العادي، من غير WebView. */
+            return dispatch(ctx, null, raw);
+        }
         java.util.Map<String, String> args = new java.util.LinkedHashMap<>();
-        args.put("pkg", a);
-        args.put("arg", a);
-        /* التنفيذ نفسه: نفس دالة الفتح اللي بيسخدمها المسار العادي، من جوه البوابة. */
+        args.put("pkg", arg);
+        args.put("arg", arg);
         return com.builder.htmlapp.engine.NovaGate.gatedText(id, args, new com.builder.htmlapp.engine.TextBody() {
             public String run() {
-                return openApp(ctx, a);
+                return openApp(ctx, arg);
             }
         });
     }
