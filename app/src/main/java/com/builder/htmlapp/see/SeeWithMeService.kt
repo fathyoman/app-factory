@@ -172,8 +172,9 @@ class SeeWithMeService : Service() {
         val pkg = svc.foregroundPackage()
         if (order.cmd == SeeWithMe.Cmd.STOP) { say("قفلت."); stopSelf(); return }
         if (order.cmd == SeeWithMe.Cmd.WAIT) { say("مستنية."); return }
+        /* الكلام العادي مش أمر شاشة: الوضع بيسكت، والصفحة بترد عليه عادي. الرد هنا كان
+           بيخلي كل رسالة تتقاطع مع كتلة تعليمات. */
         if (order.cmd == SeeWithMe.Cmd.NONE) {
-            say("مش فاهمة الطلب ده في الوضع ده.")
             return
         }
         val screen = svc.screenText()

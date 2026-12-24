@@ -14,7 +14,7 @@
     "ota/nova-shell.html"
   ],
   "accept": {
-    "ai-agent/index.html": "c191d72649d773cecb29d50774f9ae455420a781b521110febbc72c9f0bcca53",
+    "ai-agent/index.html": "d600d658050705ce4cf47a99948a11ab67338a12c6a46d554336f4649fbcb7ab",
     "app/src/main/java/com/builder/htmlapp/MainActivity.java": "5c0dcf1a53596bf5d2ae8e61604e4ce88143fa4c7057805bb662c2d8fa46798e",
     "app/src/main/AndroidManifest.xml": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5",
     "ota/nova-shell.html": "dc6a57451b8a5b03d06c4fbc2f3472b9994337fe9c693cfb60186f806758590b"

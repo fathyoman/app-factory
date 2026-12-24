@@ -9389,19 +9389,22 @@ function nvSeeStop(txt){
   var t=String(txt||'').trim();
   if(!/^(اقفلي|اقفلى|قفلي|ايقاف|إيقاف|بطلي|خلصنا|كفايه|كفاية)[.!؟]?$/.test(t)){return false;}
   try{if(window.Android&&Android.seeWithMe){Android.seeWithMe(false);}}catch(e){}
-  SEE.on=false;seePaint();
+  SEE.on=false;SEE.said=false;seePaint();
   addMsg('me',t);addMsg('bot','قفلت «شوف معايا».');
   var i=document.getElementById('input');if(i){i.value='';}
   return true;
 }
 function seeTog(){
   if(!window.Android||!Android.seeWithMe){addMsg('bot','وضع «شوف معايا» بيشتغل من التطبيق بس.');return;}
-  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
+  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;SEE.said=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
   var r='';try{r=String(Android.seeWithMe(true)||'');}catch(e){r='';}
   /* مفيش تعليمات إعدادات: لو الخدمة مقفولة، التطبيق بيفتح شاشتها بنفسه بضغطة واحدة. */
   if(r==='no-a11y'){addMsg('bot','فاضل حاجة واحدة من عند أندرويد نفسه: فعّل خدمة نوفا في الشاشة اللي فتحتها، وهترجع هنا لوحدها. بعد كده مفيش إعدادات تاني.');return;}
   if(r!=='ok'){addMsg('bot','مش عارف أشغّل «شوف معايا» دلوقتي. جرّب تاني، ولو كررت هبعتلك السبب.');return;}
   SEE.on=true;seePaint();
+  /* كتلة التعليمات مرة واحدة عند التشغيل بس. */
+  if(SEE.said){return;}
+  SEE.said=true;
   addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «روح على واتساب وابعت…»، وقول «اقفلي» لما تخلص. الشاشات اللي فيها بنك أو باسورد مش هقراها.');
 }
 try{seeSync();}catch(e){}
