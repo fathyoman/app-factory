@@ -31,6 +31,21 @@ import kotlin.math.ln
  */
 class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer {
 
+    /**
+     * تقدّم إطار في حلقة TDT، وهو المكان الوحيد اللي بيقرر ازاي t و emitted بيتغيّروا.
+     *
+     * ليه دالة لوحدها: عشان تتقاس في تست JVM من غير محرك onnx. القاعدة:
+     *  - إطار فاضي (blank): t بيتقدّم بـmax(dur,1) والعدّاد يرجع صفر.
+     *  - توكن: t بيتقدّم بـdur، والعدّاد بيزيد. لو المدة صفر **و** وصلنا سقف التوكنات،
+     *    بنجبر تقدّم إطار واحد — من غير كده الحلقة تقدر تلف للأبد.
+     */
+    internal fun advanceFrame(t: Int, dur: Int, emitted: Int, blank: Boolean, maxSymbols: Int = MAX_SYMBOLS): Pair<Int, Int> {
+        if (blank) return Pair(t + maxOf(dur, 1), 0)
+        val e = emitted + 1
+        if (e >= maxSymbols) return Pair(t + maxOf(dur, 1), 0)
+        return Pair(t + dur, e)
+    }
+
     companion object {
         const val MODEL_ID = "nawah-asr-60m-int8"
         const val ENCODER = "encoder.int8.onnx"
@@ -190,21 +205,6 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         // no text at all answers empty, so silence still answers nothing.
         val out = AsrWindowResult.of(sb.toString(), probSum, emitted) ?: return Piece("", 0.0, 0)
         return Piece(out.text, out.confidence, out.tokens)
-    }
-
-    /**
-     * تقدّم إطار في حلقة TDT، وهو المكان الوحيد اللي بيقرر ازاي t و emitted بيتغيّروا.
-     *
-     * ليه دالة لوحدها: عشان تتقاس في تست JVM من غير محرك onnx. القاعدة:
-     *  - إطار فاضي (blank): t بيتقدّم بـmax(dur,1) والعدّاد يرجع صفر.
-     *  - توكن: t بيتقدّم بـdur، والعدّاد بيزيد. لو المدة صفر **و** وصلنا سقف التوكنات،
-     *    بنجبر تقدّم إطار واحد — من غير كده الحلقة تقدر تلف للأبد.
-     */
-    internal fun advanceFrame(t: Int, dur: Int, emitted: Int, blank: Boolean, maxSymbols: Int = MAX_SYMBOLS): Pair<Int, Int> {
-        if (blank) return Pair(t + maxOf(dur, 1), 0)
-        val e = emitted + 1
-        if (e >= maxSymbols) return Pair(t + maxOf(dur, 1), 0)
-        return Pair(t + dur, e)
     }
 
     private class Step(val pred: FloatArray, val h: FloatArray, val c: FloatArray)
