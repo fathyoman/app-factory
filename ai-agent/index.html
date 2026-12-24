@@ -695,6 +695,10 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="memPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeMemory()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الذاكرة</b></div>
 <div class="sbody"><div class="card"><div class="row" onclick="memPauseTap()"><div class="rt"><div class="t">وقف الذاكرة مؤقتا</div><div class="s">لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك القديمة</div></div><span class="sw" id="memSw"></span></div></div>
 <div class="sech">مواضيع بتفتكرها Nova عنك</div><div class="card" id="memList"></div>
+<div class="sech">الذاكرة الدلالية (فهرس + بحث)</div><div class="card" id="memLayer"><div class="s" id="memLayerLine">بقرا الحالة…</div>
+<div class="row" style="gap:8px;flex-wrap:wrap"><button onclick="nvMemLayerInstall()">نزّل الموديل</button><button onclick="nvMemLayerSelfTest()">فحص ذاتي</button><button onclick="nvMemLayerClear()">امسح الذاكرة</button></div>
+<div class="s" id="memLayerMsg"></div></div>
+<div class="sech">حقائق محفوظة</div><div class="card" id="memFacts"><div class="s">لسه مفيش حقائق.</div></div>
 <div class="card" style="margin-top:12px"><div class="fld"><label>موضوع جديد</label><input id="memNew" placeholder="مثال: بشتغل مهندس وبحب القهوة مرة"><button onclick="memAdd()">أضف</button></div></div>
 <div style="height:90px"></div></div>
 <textarea id="profile" style="display:none"></textarea></div>
@@ -2724,6 +2728,73 @@ var memTopics=[];
 function memIsPaused(){return localStorage.getItem('aiMemPause')==='1';}
 function memRenderSw(){var e=document.getElementById('memSw');if(e){e.classList.toggle('on',memIsPaused());}}
 function memPauseTap(){localStorage.setItem('aiMemPause',memIsPaused()?'0':'1');memRenderSw();}
+/* ===== طبقة الذاكرة المستقلة: الحالة، الموديل، الفحص الذاتي، المسح ===== */
+/* الحالة بتقرا من الجسر نفسه: مين اللي بيرد دلوقتي (محلي/سحابة/نص)، والموديل، وعدد الصفوف.
+   مفيش تخمين: لو الجسر مش موجود، السطر بيقول كده. */
+function nvMemLayerLine(){
+  var el=document.getElementById('memLayerLine');
+  if(!el){return;}
+  if(!(window.NovaMemory&&NovaMemory.status)){el.textContent='طبقة الذاكرة مش موجودة في النسخة دي (الـAPK أقدم من الصفحة).';return;}
+  var st=null;
+  try{st=JSON.parse(NovaMemory.status()||'{}');}catch(e){st=null;}
+  if(!st||!st.backend){el.textContent='مقدرتش أقرا حالة الذاكرة.';return;}
+  var back=st.backend==='local'?'محلي':(st.backend==='cloud'?'سحابة':'نص');
+  var emb=st.embed||{};
+  var line='بيرد دلوقتي: '+back+(st.model?(' — '+st.model):'')+' · فكتورات: '+(st.vecs||0)+' · صفوف: '+(st.rows||0);
+  if(st.why){line+=' · السبب: '+st.why;}
+  if(emb&&emb.ready===false){line+=' · الموديل مش منزّل';}
+  el.textContent=line;
+}
+function nvMemLayerFacts(){
+  var el=document.getElementById('memFacts');
+  if(!el){return;}
+  if(!(window.NovaRecall&&NovaRecall.factActive)){return;}
+  var arr=[];
+  try{arr=JSON.parse(NovaRecall.factActive(50)||'[]');}catch(e){arr=[];}
+  if(!arr.length){el.innerHTML='<div class="s">لسه مفيش حقائق.</div>';return;}
+  el.innerHTML='';
+  arr.forEach(function(f){
+    var d=document.createElement('div');d.className='s';
+    d.textContent=String(f.k||'')+': '+String(f.v||'');
+    el.appendChild(d);
+  });
+}
+function nvMemLayerRender(){nvMemLayerLine();nvMemLayerFacts();}
+function nvMemMsg(t){var el=document.getElementById('memLayerMsg');if(el){el.textContent=t;}}
+function nvMemLayerInstall(){
+  if(!(window.NovaMemory&&NovaMemory.embedInstall)){nvMemMsg('الجسر مش موجود في النسخة دي.');return;}
+  var started=false;
+  try{started=!!NovaMemory.embedInstall();}catch(e){started=false;}
+  if(!started){nvMemMsg('مقدرتش أبدأ التنزيل.');return;}
+  nvMemMsg('بنزّل الموديل (≈135 ميجا) — سيب التطبيق مفتوح.');
+  var n=0;
+  var t=setInterval(function(){
+    n++;
+    var p=0;
+    try{p=Number(NovaMemory.embedProgress())||0;}catch(e){p=0;}
+    nvMemMsg('التنزيل: '+p+'%');
+    if(p>=100||n>360){clearInterval(t);nvMemLayerLine();nvMemMsg(p>=100?'الموديل جاهز.':'التنزيل لسه ماخلصش — شوف الحالة تحت.');}
+  },2000);
+}
+function nvMemLayerSelfTest(){
+  if(!(window.NovaMemory&&NovaMemory.selfTest)){nvMemMsg('الجسر مش موجود في النسخة دي.');return;}
+  var r=null;
+  try{r=JSON.parse(NovaMemory.selfTest()||'{}');}catch(e){r=null;}
+  if(!r||Number(r.top1)<0){nvMemMsg('الفحص مش ممكن من غير الموديل — نزّله الأول.');return;}
+  nvMemMsg('الفحص الذاتي: الأول صح '+r.top1+'/'+r.n+' · الصحيح في أول ٣: '+r.recall3+'/'+r.n+
+    ((r.misses&&r.misses.length)?(' · اللي غلط: '+r.misses.join('، ')):''));
+  nvMemLayerLine();
+}
+async function nvMemLayerClear(){
+  if(!(window.NovaMemory&&NovaMemory.clearBrain)){nvMemMsg('الجسر مش موجود في النسخة دي.');return;}
+  var ok=false;
+  try{ok=await confirmCard('مسح الذاكرة','همسح الرسايل المحفوظة في قاعدة الذاكرة والفهرس. الرسايل في الشاشة مش بتتمسح من هنا. متأكد؟','امسح','لأ');}catch(e){ok=false;}
+  if(!ok){nvMemMsg('ممسحتش حاجة.');return;}
+  var done=false;
+  try{done=!!NovaMemory.clearBrain();}catch(e){done=false;}
+  nvMemMsg(done?'الذاكرة اتمسحت.':'المسح مافيش نجح.');
+  nvMemLayerRender();
+}
 function memRender(){
   var c=document.getElementById('memList');c.innerHTML='';
   if(!memTopics.length){c.innerHTML='<div id="memEmpty">\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u0645\u0648\u0627\u0636\u064a\u0639. \u0623\u0636\u0641 \u0623\u0648\u0644 \u0648\u0627\u062d\u062f \u0645\u0646 \u062a\u062d\u062a.</div>';return;}
@@ -2750,6 +2821,7 @@ async function openMemory(){
   var pr=(await DB.getMeta('profile'))||'';
   memTopics=pr.split('\n').map(function(x){return x.trim();}).filter(function(x){return x;});
   memRender();memRenderSw();
+  try{nvMemLayerRender();}catch(e){}
   document.getElementById('memPage').classList.add('open');navOpen('m');
 }
 function closeMemory(){var mp=document.getElementById('memPage');if(mp.classList.contains('open')){mp.classList.remove('open');navClose();}}

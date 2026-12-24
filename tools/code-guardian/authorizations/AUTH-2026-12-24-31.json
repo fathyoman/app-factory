@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-24-31",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "0bb47fc782d1c8fd37433a8d6aa06f1bf76e27161924685b063d2bba076280b7"
+  },
+  "reason": "واجهة طبقة الذاكرة في صفحة «الذاكرة» (البند ٢ من قايمة الأب: «واجهة/مسح حقائق SQLite»). سطر حالة بيقرا من NovaMemory.status (مين بيرد: محلي/سحابة/نص، الموديل، عدد الفكتورات، السبب)، وقايمة الحقائق من NovaRecall.factActive (مفتاح: قيمة)، وثلاث أزرار: «نزّل الموديل» (embedInstall + تقدم من embedProgress)، «فحص ذاتي» (selfTest بأرقام top1/recall3 وأسماء اللي غلط)، «امسح الذاكرة» (confirmCard الأول وبعدين clearBrain — النداء الوحيد في الصفحة كلها). النداء بيحصل في openMemory. صفر حذف تلقائي، وصفر تغيير في الشكل العام (بلوك واحد جوه نفس الكارت).",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "تعليم الأب (٢٤ ديسمبر ١٧:٠١): «الخمسة بنود native (clearBrain · واجهة/مسح حقائق SQLite · SecretScrubber على حدود المخزن · GuideMode في Pairing.kt · بوابة الـAPK)» — البندان clearBrain وواجهة الحقائق هنا. وقاعدة فتحي: «الرسايل ما تتحذفش إلا لما أنا أحذفها» — المسح بس بدوسة صريحة بعد تأكيد.",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر ١٧:٠١): «الخمسة بنود native (clearBrain · واجهة/مسح حقائق SQLite · ...)»",
+    "parent (٢٤ ديسمبر، قاعدة فتحي المنقولة): «الرسايل ما تتحذفش إلا لما أنا أحذفها»"
+  ],
+  "approved_at": "2026-12-24T17:30:00+02:00",
+  "expires_at": "2027-01-24T17:30:00+02:00",
+  "guard": false
+}
