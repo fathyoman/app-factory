@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "c1d64db77cf116cfc5ec3515b929bbbd1d1b5603ba9ba4e8e593cfaaaceee4d2",
+  "self_pin": "bc8eb20a8450f5ad39e4d6ae1f4d597e952beacd184f7ece78252e3c4bd7864a",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "48d08ae1629c847c8a2fa43fc44012ca39bee70b79b9d7dbffe0c2677a9ec9bf",
-      "bytes": 1554699,
-      "lines": 18593
+      "sha256": "0bb47fc782d1c8fd37433a8d6aa06f1bf76e27161924685b063d2bba076280b7",
+      "bytes": 1566366,
+      "lines": 18776
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "b1691c7ad3bc332d384228bc59f63d868d82187a8c2d620cf19dc8338254fee0",
-      "bytes": 275317,
-      "lines": 4413
+      "sha256": "b4372864d66d36d5e323af98189a116df13be610f4471a5d541599de038bac36",
+      "bytes": 276139,
+      "lines": 4419
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -119,9 +119,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/Pairing.kt",
-      "sha256": "241e6516ea47d90f0b70cb5cd1ddbcd385d41020c15701f7892a833fc9e8bd11",
-      "bytes": 12495,
-      "lines": 267
+      "sha256": "3a3fd2dabd139cc3edffe0044b03930394064db9a7c3241be24d5e79a8af853a",
+      "bytes": 13205,
+      "lines": 276
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/PairingCodeWatcher.kt",
@@ -335,9 +335,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt",
-      "sha256": "0cd9ac76a0a431e873c8fe9158c79d62b7520f22ae89214e3a1a2eb83a401c89",
-      "bytes": 15493,
-      "lines": 280
+      "sha256": "31df36ff21b63bee44fd56df19f6ecb08779c216ea0a03a3d982c02747d846f9",
+      "bytes": 18826,
+      "lines": 338
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/net/NovaNet.kt",
@@ -886,6 +886,12 @@
       "lines": 2303
     },
     {
+      "path": "ota/bundles/Nova-web-v83-b1337.zip",
+      "sha256": "d8e8f4d935c0d57071598386489f64bc0522f1ca7f333cc58ebe1f1c8234a4ff",
+      "bytes": 617261,
+      "lines": 2289
+    },
+    {
       "path": "ota/bundles/Nova-web-v9-b1311.zip",
       "sha256": "246fcbe746687e690609daec640edb9e0d1daa91b0f1e0f3be30c323733d2424",
       "bytes": 390284,
@@ -899,7 +905,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "ddb890fdde97bcf1cfb8168c217cadc4cf8e3fa9b6e55186fa6a5082ec700401",
+      "sha256": "10b40576a1f1e95696dfa71a4bb06744002c6355b61e61878624a31ca3689997",
       "bytes": 238,
       "lines": 11
     },
@@ -948,5 +954,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "c28e6c220868520ffe3298fd115130ff61af13d56dda4c1d7bbc2ed690d317eb"
+  "registry_sha256": "2d6467648056d2bf05f16c9a595d506b9103451fda578b8357acdd810be0bf4e"
 }
