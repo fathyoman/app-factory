@@ -60,12 +60,12 @@ function fnSource(name) {
 }
 /* nvOtaDownload بينده nvVc() — الدالة لازم تكون في نفس السياق، وإلا الاختبار بيقع على
    ReferenceError بدل ما يقيس السلوك. بنستخرجهم من الصفحة نفسها، مش بنعملهم نسخة هنا. */
-const dlSrc = fnSource('nvVcStamp') + '\n' + fnSource('nvVc') + '\n' + fnSource('nvOtaDownload');
+const dlSrc = fnSource('nvVcStamp') + '\n' + fnSource('nvVc') + '\n' + fnSource('nvOtaBaseOk') + '\n' + fnSource('nvStampOk') + '\n' + fnSource('nvOtaDownload');
 
 /* The marker sits at the very end of the bundle, after </html>, exactly as the build writes it. */
 /* الختم اللي الشِل بيقارن بيه: الحزمة الحقيقية بتيجي مختومة بأحدث من التطبيق. */
-const OTA_HTML = '<!--NOVA-BUILD vc=1313-->\n<!doctype html><html><body>' + 'x'.repeat(60000) +
-  '</body></html>\n<!--NOVA-OTA {"base":1313,"minNative":0,"ver":19}-->';
+const OTA_HTML = '<!--NOVA-BUILD vc=1312-->\n<!doctype html><html><body>' + 'x'.repeat(60000) +
+  '</body></html>\n<!--NOVA-OTA {"base":1312,"minNative":0,"ver":19}-->';
 
 function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = false, userSays = true, gateOk = true, rejectChoice = 'keep' } = {}) {
   const seen = { msgs: [], applied: 0, stored: {} };

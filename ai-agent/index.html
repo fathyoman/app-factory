@@ -3088,6 +3088,17 @@ function nvVcStamp(){
   }catch(e){}
   return 0;
 }
+/* قرار «الحزمة دي تنفع للتطبيق ده؟» في دالة واحدة، عشان يتقاس بالكود مش بالنص.
+   مفيش نسخة معروفة = مفيش قرار. الحزمة اللي أساسها أحدث من التطبيق = مرفوضة (محتاجة تطبيق أحدث).
+   الحزمة اللي أساسها أقدم أو مساوي = مقبولة. */
+function nvOtaBaseOk(base,minNative,vc){
+  var V=Number(vc)||0;if(!V){return false;}
+  if(Number(minNative)>V){return false;}
+  if(Number(base)>V){return false;}
+  return true;
+}
+/* ختم NOVA-BUILD: المساوي مقبول، والأقدم مرفوض. */
+function nvStampOk(stampVc,vc){var V=Number(vc)||0;return Number(stampVc)>=V;}
 function nvVc(){
   try{if(window.__nvVC){return Number(window.__nvVC)||0;}}catch(e){}
   try{if(window.Android&&Android.appVersion){var v=Number(Android.appVersion())||0;if(v){window.__nvVC=v;return v;}}}catch(e){}
@@ -3857,7 +3868,9 @@ async function nvOtaDownload(info){
   /* مش عارفين نسختنا؟ مفيش قرار: الحزمة ما تتخزنش وما تتفحصش وما تتقالش. */
   if(!VC){nvOtaMsg('مش قادر أتأكد من نسخة التطبيق اللي عندك، فمش هنزّل تحديث دلوقتي. جرّب تفتح التطبيق تاني.');return;}
   /* أقدم من اللي شغّال = تتساب في حالها بهدوء: صفر كارت، صفر كلام، صفر لوج. */
-  if(Number(meta.minNative)>VC||Number(meta.base)<VC){return;}
+  /* ٢٤ ديسمبر: الحزمة اللي أساسها **أقدم** من التطبيق بتشتغل عادي — الرفض للجديد بس.
+     قبل كده الشرط كان معكوس (base < VC يرفض)، فأي جهاز على ١٣٢٨+ مكانش بينزّل حزمة خالص. */
+  if(!nvOtaBaseOk(meta.base,meta.minNative,VC)){return;}
   /* بوابة الفحص: قبل أي تخزين أو تطبيق. الفشل بيرجّع هنا، فالحزمة ما بتتخزنش أصلًا. */
   /* المقارنة بمصدر مشحون، مش بالـDOM الحيّ: عناصر وقت التشغيل ما تتحسبش «اتشالت». */
   var _curHtml='';
@@ -3952,7 +3965,8 @@ async function nvOtaDownload(info){
       الحزمة كانت بتتحسب مطبقة وهي مش مخزنة (حصل مع v66: الإعدادات قالت مطبّق والصفحة فضلت 1325). */
    var _back=await new Promise(function(res){try{nvIdbGetKey('html',function(b){res(String(b||''));});}catch(e){res('');}});
    var _bm=_back.match(/<!--NOVA-BUILD vc=(\d+)-->/);
-   var _good=!!_back&&_back.length>50000&&_back.indexOf('</html>')>=0&&_bm&&Number(_bm[1])>(Number(window.__nvVC)||0);
+   /* ٢٤ ديسمبر: الختم المساوي لرقم التطبيق مقبول (حزمة أساسها نفس نسخة التطبيق)؛ الأقدم بس مرفوض. */
+   var _good=!!_back&&_back.length>50000&&_back.indexOf('</html>')>=0&&_bm&&nvStampOk(_bm[1],window.__nvVC);
    if(!_good){
      nvOtaMsg('الحزمة اتنزلت بس ماتخزنتش صح على الموبايل (اللي اتقرا '+(_back?_back.length:0)+' حرف)، فمش هعتبرها مطبقة. هعيد المحاولة لوحدها.');
      try{nvLog('ota','store verify failed len='+String(_back?_back.length:0));}catch(e){}

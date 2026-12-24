@@ -45,7 +45,8 @@ check(/function nvVc\(\)\{/.test(page), 'مفيش دالة واحدة للنسخ
 check(/Android\.appVersion/.test(page) && /NOVA-BUILD vc=/.test(page), 'nvVc مش بتجرّب الجسر والختم');
 check(/var meta=JSON\.parse\(m\[1\]\),VC=nvVc\(\);/.test(page), 'مسار التنزيل مش بيستخدم nvVc');
 check(!/throw new Error\('التحديث مش مناسب/.test(page), 'لسه بيرمي استثناء على حزمة أقدم بدل ما يتجاهلها');
-check(/if\(Number\(meta\.minNative\)>VC\|\|Number\(meta\.base\)<VC\)\{return;\}/.test(page), 'الحزمة الأقدم مش بتتجاهل بصمت');
+/* ٢٤ ديسمبر: القرار اتصلّح — الأقدم من التطبيق بتشتغل، والأحدث بس اللي بتتجاهل بصمت. */
+check(/if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{return;\}/.test(page), 'قرار التوافق مش من دالة nvOtaBaseOk');
 check(/var VC=nvVc\(\);\s*\n\s*if\(!VC\)\{return;\}/.test(page), 'الفحص التلقائي مش بيتأكد إن النسخة معروفة');
 
 /* ٧) كارت واحد لكل نسخة، بعدد المحاولات. */
