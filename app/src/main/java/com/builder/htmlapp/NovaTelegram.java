@@ -20,6 +20,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import com.builder.htmlapp.engine.JobQueue;
 
 /**
  * Nova Telegram bridge.
