@@ -1,9 +1,18 @@
 {
   "id": "AUTH-2026-12-24-08",
-  "surfaces": ["voice-engine", "navigation", "gemini", "auth-config"],
-  "files": ["ai-agent/index.html", "app/src/main/java/com/builder/htmlapp/MainActivity.java", "app/src/main/AndroidManifest.xml"],
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini",
+    "auth-config"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/AndroidManifest.xml"
+  ],
   "accept": {
-    "ai-agent/index.html": "c2aca47b14e33aafa113c5e11f88346b573fb6311155522b08ae0c260b997ece",
+    "ai-agent/index.html": "86be118529a104110d7972a8009bdc7276b3fe90b27db79e64de1c02be4d627b",
     "app/src/main/java/com/builder/htmlapp/MainActivity.java": "05bc0ba003152336f3ebad3f01466e217122084a6be583dc89e31ffdf384410e",
     "app/src/main/AndroidManifest.xml": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5"
   },
