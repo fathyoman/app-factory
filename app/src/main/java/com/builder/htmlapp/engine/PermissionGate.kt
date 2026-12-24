@@ -28,7 +28,10 @@ enum class GateCategory(val ar: String) {
     COMMANDS("أوامر"),
     WEB("ويب"),
     APPS("تطبيقات"),
-    COMPUTERS("كمبيوترات")
+    COMPUTERS("كمبيوترات"),
+    /* إنشاء أداة/مهارة جديدة. دي كانت الثغرة (٢٤ ديسمبر): make_tool بتنشئ أداة من غير كارت إذن،
+       والأداة بعد كده بتشتغل لوحدها — فالبوابة لازم تسأل قبل الإنشاء نفسه. */
+    TOOLS("أدوات")
 }
 
 /** حالة التصنيف، ونتيجة القاعدة. تلات حالات بس، زي ما الاتفاق. */
@@ -160,6 +163,8 @@ class PermissionGate(
             GateCategory.COMMANDS -> GateState.ASK
             GateCategory.WEB -> GateState.ALLOWED
             GateCategory.APPS -> GateState.ALLOWED
+            /* الإنشاء بيسأل دايماً: الأداة بتفضل تشتغل بعد كده من غير سؤال، فالسؤال مكانه هنا. */
+            GateCategory.TOOLS -> GateState.ASK
         }
     }
 
@@ -188,6 +193,11 @@ class PermissionGate(
         val fp = fingerprint(args)
         if (category == GateCategory.MONEY) {
             return GateDecision(GateState.BLOCKED, -1, "الفلوس خط أحمر: مفيش قاعدة بتسمح بيها")
+        }
+        /* إنشاء أداة بيسأل مهما كانت القواعد: قاعدة «دايماً» على TOOLS تبقى باب خلفي ينشئ أدوات
+           من غير كارت. السؤال بيتخطى بس لما المستخدم نفسه يدوس «ثبّت». */
+        if (category == GateCategory.TOOLS) {
+            return GateDecision(GateState.ASK, -1, "إنشاء أداة بيسأل دايماً: الأداة بتشتغل بعد كده من غيرك")
         }
         val secretRead = category == GateCategory.FILES && effect == GateEffect.READ && SecretFiles.isSecret(r)
         var base: GateDecision? = null
@@ -265,7 +275,7 @@ class PermissionGate(
             val f = l.split('\t')
             if (f.size < 3) continue
             val category = GateCategory.values().firstOrNull { it.name == f[0] } ?: continue
-            if (category == GateCategory.MONEY) continue
+            if (category == GateCategory.MONEY || category == GateCategory.TOOLS) continue
             val state = GateState.values().firstOrNull { it.name == f[1] } ?: continue
             val resource = f[2].trim()
             if (resource.isEmpty()) continue

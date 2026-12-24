@@ -102,6 +102,10 @@ public class NovaCommands {
                 result = runSubAgent(ctx, arg);
             } else if (verb.equals("memory")) {
                 result = NovaMemory.handle(ctx, arg);
+            } else if (verb.equals("promise")) {
+                result = com.builder.htmlapp.engine.PromiseLedger.Companion.handle(
+                        new java.io.File(ctx.getFilesDir(), "promises.json"), arg,
+                        System.currentTimeMillis());
             } else if (verb.equals("log")) {
                 result = com.builder.htmlapp.engine.ActionLog.Companion.handle(arg, actionLog(ctx));
             } else if (verb.equals("tool")) {
