@@ -371,7 +371,9 @@ public final class NativeArz {
 
     private void done() {
         if (web == null) { return; }
-        act.runOnUiThread(new Runnable() { public void run() {
+        /* act بقى Context (٢٤ ديسمبر) عشان الخدمة تقدر تنطق؛ Context ماعندهاش
+           runOnUiThread، فبنبعت على الـlooper الرئيسي مباشرة — نفس النتيجة. */
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
             try { web.evaluateJavascript("window.__onArzDone&&window.__onArzDone()", null); }
             catch (Throwable ignored) { }
         } });
