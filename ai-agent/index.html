@@ -3045,6 +3045,82 @@ async function nvUnzipFirst(ab){var dv=new DataView(ab),u8=new Uint8Array(ab),e=
  if(method!==8||typeof DecompressionStream==='undefined'){throw new Error('الموبايل مش بيدعم فك الضغط');}
  var out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return {name:name,bytes:new Uint8Array(out)};}
 function nvB64(u8){var s='',ch=0x8000;for(var i=0;i<u8.length;i+=ch){s+=String.fromCharCode.apply(null,u8.subarray(i,i+ch));}return btoa(s);}
+/* ===== بوابة الـAPK: فحص الملف قبل التسطيب ===== */
+/* التطبيق نفسه هو اللي بيقرا الملف (توقيع + نسخة + الصفحة اللي جواه) لأن الصفحة مابتعرفش تفتح
+   zip ولا تقرا شهادة. الفحص الميكانيكي هنا بيقارن الصفحة الجديدة باللي شغالة دلوقتي.
+   أي حاجة مش قادرة تتأكد = رفض، مش قبول. */
+function nvApkCard(title, body){
+  return new Promise(function(res){
+    var d=document.createElement('div');d.id='apkgate';
+    d.innerHTML='<div class="box"><h3></h3><p></p><div class="bt"><button class="later"></button><button class="rep"></button><button class="ok"></button></div></div>';
+    d.querySelector('h3').textContent=title;
+    d.querySelector('p').textContent=body;
+    d.querySelector('.ok').textContent='أطبّق';
+    d.querySelector('.later').textContent='مش دلوقتي';
+    d.querySelector('.rep').textContent='تقرير كامل';
+    d.querySelector('.ok').onclick=function(){d.remove();res('apply');};
+    d.querySelector('.later').onclick=function(){d.remove();res('later');};
+    d.querySelector('.rep').onclick=function(){d.remove();res('report');};
+    document.body.appendChild(d);
+  });
+}
+function nvApkReport(lines){
+  var txt='تقرير فحص نسخة Nova قبل التسطيب\n'+lines.join('\n');
+  var sent=false;
+  try{
+    if(window.NovaTg&&NovaTg.send){var r=JSON.parse(NovaTg.send(txt)||'{}');sent=!!(r&&r.ok);}
+  }catch(e){sent=false;}
+  if(!sent){
+    try{
+      var d=document.createElement('div');d.id='apkrep';
+      d.innerHTML='<div class="box"><h3>التقرير</h3><p></p><textarea readonly></textarea><div class="bt"><button class="ok">تمام</button></div></div>';
+      d.querySelector('p').textContent='الإرسال لتليجرام مش ناجح — انسخ التقرير وابعته بنفسك.';
+      d.querySelector('textarea').value=txt;
+      d.querySelector('.ok').onclick=function(){d.remove();};
+      document.body.appendChild(d);
+    }catch(e){}
+  }
+  return sent;
+}
+async function nvApkGate(ab){
+  var why=[],lines=[];
+  if(!(window.NovaApk&&NovaApk.stage&&NovaApk.stagedPage)){
+    return {ok:false,why:['جسر الفحص مش موجود في النسخة دي، ومش هثبت حاجة من غير فحص'],lines:['جسر NovaApk: مش موجود']};
+  }
+  var st=null;
+  try{st=JSON.parse(NovaApk.stage(nvB64(new Uint8Array(ab)))||'{}');}catch(e){st=null;}
+  if(!st||st.error){
+    return {ok:false,why:['مقدرتش أقرا الملف ('+String((st&&st.error)||'؟')+')'],lines:['قراية الملف: فشل']};
+  }
+  lines.push('الحزمة: '+(st.package||'؟')+' — نسخة '+st.versionCode+' ('+(st.versionName||'')+')');
+  lines.push('الحجم: '+Math.round(Number(st.sizeBytes||0)/1048576)+' ميجا');
+  var sigs=(st.signers||[]).map(function(x){return String(x);});
+  lines.push('التوقيع: '+(sigs.length?sigs[0].slice(0,16)+'…':'مفيش'));
+  var mine=[];
+  try{mine=(JSON.parse((NovaApk.currentSigner&&NovaApk.currentSigner())||'[]')||[]).map(function(x){return String(x);});}catch(e){mine=[];}
+  if(!sigs.length){why.push('الملف من غير توقيع');}
+  else if(!mine.length){why.push('مقدرتش أقرا توقيع النسخة الشغالة');}
+  else if(sigs.indexOf(mine[0])<0){why.push('التوقيع مختلف عن النسخة اللي عندك');}
+  var cur=0;
+  try{cur=Number(nvVc())||0;}catch(e){cur=0;}
+  lines.push('النسخة اللي عندك: '+(cur||'؟'));
+  if(!cur){why.push('مش عارف رقم النسخة اللي عندك');}
+  else if(!(Number(st.versionCode)>cur)){why.push('النسخة الجديدة مش أحدث ('+st.versionCode+' ≤ '+cur+')');}
+  var pg='';
+  try{pg=NovaApk.stagedPage()||'';}catch(e){pg='';}
+  if(!pg){why.push('مفيش صفحة جوه الملف — مش هثبت APK من غير ما أشوف اللي جواه');}
+  else{
+    var curHtml='';
+    try{curHtml=document.documentElement?document.documentElement.outerHTML:'';}catch(e){curHtml='';}
+    var chk=nvBundleCheck(pg,curHtml);
+    if(chk&&chk.bad&&chk.bad.length){why=why.concat(chk.bad);}
+    else if(!chk||!Array.isArray(chk.bad)){why.push('الفحص الميكانيكي مرجّعش نتيجة مفهومة');}
+    lines.push('الفحص الميكانيكي: '+((chk&&chk.bad&&!chk.bad.length)?'مطابق':'رفض'));
+  }
+  lines.push('النتيجة: '+(why.length?'مرفوضة':'مطابقة'));
+  if(why.length){lines.push('السبب: '+why.join(' · '));}
+  return {ok:why.length===0,why:why,lines:lines};
+}
 async function nvUpInstall(){
  if(!(window.Android&&(Android.installApk||Android.updateApkNative))){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم "افتح التحميل".');return;}
  var stage='بدور على آخر نسخة Nova';
@@ -3052,7 +3128,9 @@ async function nvUpInstall(){
   nvUpMsg(stage+'...');
   var f=await nvUpFind();
   var mb=Math.max(1,Math.round(f.size/1048576));
-  if(Android.updateApkNative){
+  /* المسار اللي بيحمّل ويطبّق من غير ما الصفحة تشوف الملف مابيتستخدمش لما بوابة الفحص موجودة:
+     الفحص لازم يبقى قبل التسطيب، مش بعده. */
+  if(Android.updateApkNative&&!(window.NovaApk&&NovaApk.stage)){
    window.__upProgress=function(p,st){nvUpMsg(st+' ('+p+'%)');};
    window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.tag);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
    window.__upError=function(m){
@@ -3096,6 +3174,25 @@ async function nvUpInstall(){
     nvUpMsg('الملف مطابق للنسخة المنشورة ('+got.slice(0,12)+'...)، بفتح شاشة التثبيت...');
   }else{
     nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
+    return;
+  }
+  /* بوابة الفحص: التطبيق بيقرا الملف، والصفحة بتحكم. مفيش تسطيب قبل ما الفحص يقول مطابق
+     وفتحي يدوس «أطبّق». */
+  stage='بفحص الملف قبل التسطيب';
+  nvUpMsg(stage+'...');
+  var g=null;
+  try{g=await nvApkGate(ab);}catch(e){g={ok:false,why:['الفحص نفسه وقع: '+((e&&e.message)||e)],lines:['الفحص: استثناء']};}
+  if(!g||!g.ok){
+    nvUpMsg('الفحص رفض النسخة: '+((g&&g.why&&g.why.length)?g.why.slice(0,3).join(' · '):'سبب غير معروف')+'. مش هثبتها.');
+    try{nvApkReport((g&&g.lines)||['الفحص: فشل']);}catch(e){}
+    return;
+  }
+  var pick='apply';
+  try{pick=await nvApkCard('نسخة '+f.vc+' جاهزة','الفحص مطابق: نفس التوقيع، والنسخة أحدث، ومفيش دالة اتشالت.');}catch(e){pick='apply';}
+  if(pick==='report'){try{nvApkReport(g.lines);}catch(e){}return;}
+  if(pick!=='apply'){
+    try{if(window.NovaApk&&NovaApk.clearStaged){NovaApk.clearStaged();}}catch(e){}
+    nvUpMsg('مش هطبق حاجة. النسخة اللي عندك زي ما هي.');
     return;
   }
   stage='بفتح شاشة التثبيت';
