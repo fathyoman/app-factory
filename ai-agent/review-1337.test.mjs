@@ -73,3 +73,11 @@ test('نوفا بتعرف نسختها وحزمتها من حقائق محقون
   const around = PAGE.slice(Math.max(0, inj - 400), inj + 200);
   assert.match(around, /NV_FACTS\.push/, 'حقائق النسخة مش داخلة في NV_FACTS');
 });
+
+test('مفيش كود بيمسح رسايله القديمة تلقائي (فتحي: الذاكرة تكبر)', () => {
+  assert.ok(PAGE.indexOf('DB.trim') < 0, 'لسه فيه تقليم تلقائي لمخزن الصفحة');
+  assert.ok(!/trim:function/.test(PAGE), 'دالة التقليم لسه موجودة');
+  const at = PAGE.indexOf('add:function(role,text,extra)');
+  const body = PAGE.slice(at, at + 400);
+  assert.ok(!/removeItem|delete\(|clear\(/.test(body), 'الإضافة بتمسح حاجة');
+});

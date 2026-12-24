@@ -1414,28 +1414,13 @@ var DB={db:null,
   t.oncomplete=function(){res(out&&out.result!==undefined?out.result:out);};
   t.onerror=function(e){rej(e);};
  });},
- add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(r){
-    /* ٢٤ ديسمبر: مخزن الشاشة كان بيكبر بلا سقف. نفس حدود الذاكرة (٥٠٠ رسالة) بتتطبق هنا كمان. */
-    try{DB.trim(500);}catch(e){}
-    return r;
-  }).then(function(){if(role==='user'){chatAutoName(text);}if(!(extra&&extra.compose)){nvRecallAdd(cid,role,text,ts);}return ts;});},
+ add:function(role,text,extra){var ts=Date.now();var cid=CUR;var rec={role:role,text:text,ts:ts,cid:cid};if(extra&&typeof extra==='object'){for(var k in extra){if(k!=='role'&&k!=='text'&&k!=='ts'&&k!=='cid'&&extra[k]!==undefined){rec[k]=extra[k];}}}return DB.tx('messages','readwrite',function(s){s.add(rec);}).then(function(){if(role==='user'){chatAutoName(text);}if(!(extra&&extra.compose)){nvRecallAdd(cid,role,text,ts);}return ts;});},
  cur:function(){return DB.all().then(function(a){return a.filter(function(m){return (m.cid||'c0')===CUR;});});},
  all:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').getAll();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
  count:function(){return new Promise(function(res,rej){var r=DB.db.transaction('messages').objectStore('messages').count();r.onsuccess=function(){res(r.result);};r.onerror=rej;});},
  clearAll:function(){return DB.tx('messages','readwrite',function(s){s.clear();});},
  /* أقدم من السقف بيتشال. الترتيب بالمفتاح (autoIncrement) = ترتيب الإضافة. */
- trim:function(max){try{var M=Number(max)||500;return DB.count().then(function(n){
-   if(!(n>M)){return 0;}
-   var over=n-M;var cut=[];
-   return new Promise(function(res){
-     var r=DB.db.transaction('messages').objectStore('messages').openCursor();var seen=0;
-     r.onsuccess=function(e){var c=e.target.result;if(!c){res(cut);return;}seen+=1;if(seen<=over){cut.push(c.primaryKey);}c.continue();};
-     r.onerror=function(){res(cut);};
-   }).then(function(keys){
-     if(!keys.length){return 0;}
-     return DB.tx('messages','readwrite',function(s){keys.forEach(function(k){s.delete(k);});}).then(function(){return keys.length;});
-   });
- });}catch(e){return 0;}},
+
  setMeta:function(k,v){return DB.tx('meta','readwrite',function(s){s.put({k:k,v:v});});},
  getMeta:function(k){return new Promise(function(res,rej){var r=DB.db.transaction('meta').objectStore('meta').get(k);r.onsuccess=function(){res(r.result?r.result.v:null);};r.onerror=rej;});}
 };
