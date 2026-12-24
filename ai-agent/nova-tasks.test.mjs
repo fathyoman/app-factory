@@ -176,7 +176,12 @@ test('الطبقة موصولة بمسار الرد فعلًا، ومكمّلة 
   assert.match(PAGE, /<script src="nova-tasks\.js"><\/script>/, 'الملف مش محمّل في الصفحة');
   const sendAt = PAGE.indexOf('async function send(source){');
   assert.ok(sendAt > 0);
-  const seg = PAGE.slice(sendAt, sendAt + 4000);
+  /* ٢٤ ديسمبر: الحد الأربعتلاف كان رقم اعتباطي — أول ما دخل بلوك جديد في send، الطبقة خرجت
+     بره النافذة والتست وقع من غير ما يكون فيه عيب. الأدق: نشوف جسم send نفسه. */
+  const sendEnd = PAGE.indexOf('\n}\n', sendAt);
+  assert.ok(sendEnd > sendAt, 'مش لاقي آخر دالة send');
+  const seg = PAGE.slice(sendAt, sendEnd);
+  assert.ok(seg.length > 4000, 'جسم send قصير بشكل مش متوقع — التست محتاج مراجعة');
   assert.match(seg, /NovaTasks\.turn\(/, 'مسار الرد مش بينادي الطبقة');
   assert.ok(PAGE.indexOf('NovaTasks.turn(') < PAGE.indexOf('nvAskProvider(', sendAt), 'الطبقة بتتنادى بعد السحابة');
   assert.match(PAGE, /NovaTasks\.paint\(/, 'مفيش رسم لخطوات المهمة في الشات');

@@ -674,6 +674,50 @@
   function pendingSet(v) { return writeJSON(PENDING_KEY, v); }
   function pendingClear() { try { kv().removeItem(PENDING_KEY); } catch (e) { writeJSON(PENDING_KEY, null); } }
 
+  /* ---------- التركيب المحلي: مفيش تشغيل أول مرة من غير موافقة صريحة ---------- */
+  /* الأداة بتتصمّم أول (draft) وبتتحفظ في مكانها بس لما المستخدم يوافق على الكارت.
+     قبل الموافقة مفيش أداة في السجل، فمفيش تعريف للموديل ومفيش تشغيل. */
+  var INSTALL_KEY = 'nova.forge.install.v1';
+  function installGet() { var d = readJSON(INSTALL_KEY, null); return d && d.template && BY_ID[d.template] ? d : null; }
+  function installClear() { try { kv().removeItem(INSTALL_KEY); } catch (e) { writeJSON(INSTALL_KEY, null); } }
+  function cardFor(draft) {
+    var t = BY_ID[draft.template];
+    var s = draft.slots || {};
+    return 'أداة «' + s.name + '» — ' + t.name + '.\n' + t.blurb +
+      '\nمحلية بالكامل: مفيش نت، مفيش ملفات، مفيش إرسال. بتفضل بعد ما تقفل التطبيق، وبتتقفل من «أدواتي» وقت ما تحب.';
+  }
+  function approveInstall() {
+    var d = installGet();
+    if (!d) { return { ok: false, reason: 'no_draft' }; }
+    installClear();
+    return create({ template: d.template, description: d.description || '', slots: d.slots, now: Date.now() });
+  }
+  function rejectInstall() { installClear(); return { ok: true }; }
+
+  /* ---------- الحدود: أي حاجة بره التطبيق بتترفض وبنتقول السبب ---------- */
+  /* الكلمة بعد ما تشيل «ال» التعريف، لأن «النت» و«الملفات» هما نفس الطلب. */
+  var OUTSIDE = [
+    { why: 'شبكة', words: ['نت', 'انترنت', 'شبكه', 'رابط', 'لينك', 'موقع', 'مواقع', 'يوتيوب', 'جوجل', 'بحث', 'تحميل'] },
+    { why: 'ملفات أو كاميرا أو ميكروفون', words: ['ملف', 'ملفات', 'فولدر', 'فولدرات', 'صوره', 'صور', 'فيديو', 'كاميرا', 'ميكروفون', 'تسجيل'] },
+    { why: 'إرسال أو اتصال', words: ['ابعت', 'ارسل', 'ارسال', 'ايميل', 'ميل', 'واتساب', 'تليجرام', 'رساله', 'رسايل', 'اتصال', 'تليفون', 'اتصل'] }
+  ];
+  function outsideAsk(text) {
+    var toks = norm(text).split(/\s+/);
+    for (var i = 0; i < toks.length; i += 1) {
+      var w = toks[i].replace(/^ال/, '');
+      if (!w) { continue; }
+      for (var j = 0; j < OUTSIDE.length; j += 1) {
+        if (OUTSIDE[j].words.indexOf(w) >= 0) { return OUTSIDE[j].why; }
+      }
+    }
+    return '';
+  }
+  function refuseReply(why) {
+    return 'مش هعمل الأداة دي. اللي طلبته محتاج ' + why + '، والأدوات اللي بصنعها محلية بالكامل: '
+      + 'بتشتغل جوه التطبيق بس، من غير نت ومن غير ملفات ومن غير إرسال — ومفيش استثناءات. '
+      + 'لو عايز حاجة تعدّ أو تذكّر أو تحسب أو تتابع رقم، قوللي وأنا أعملها.';
+  }
+
   function createdReply(rec) {
     var s = rec.slots;
     return 'عملتها. أداة «' + s.name + '» ' + (s.icon || '') + ' بقت جوه أدواتك، وبتفضل موجودة بعد ما تقفل التطبيق. '
@@ -723,14 +767,17 @@
       if (!chosen.id && /(?:^| )(?:التاني|تاني|2)(?= |$)/.test(n)) { chosen = { id: (pend.options || [])[1] || '' }; }
       if (chosen.id) {
         pendingClear();
-        var made = create({ template: chosen.id, description: pend.text, now: t });
-        if (made.ok) { return { reply: createdReply(made.tool), action: 'create', tool: made.tool }; }
-        return { reply: 'مقدرتش أحفظ الأداة: ' + (made.reason || 'مشكلة في التخزين') + '.', action: 'error' };
+        var draft2 = { template: chosen.id, description: pend.text, slots: slotsFor(chosen.id, pend.text, null), at: t };
+        if (!draft2.slots) { return { reply: 'مش عارف أجهّز الأداة دي. قوللي عايزها تعدّ إيه أو تذكّر إيه.', action: 'error' }; }
+        if (!writeJSON(INSTALL_KEY, draft2)) { return { reply: 'مقدرتش أحفظ التصميم: مشكلة في التخزين.', action: 'error' }; }
+        return { reply: 'جهّزت أداة «' + draft2.slots.name + '». محتاجة موافقتك قبل ما تتثبّت.', action: 'install-ask', draft: draft2 };
       }
       /* كلام تاني مالوش علاقة: السؤال بيتشال والطلب يروح للموديل عادي. */
       pendingClear();
     }
     if (!isCreateAsk(raw)) { return null; }
+    var outside = outsideAsk(raw);
+    if (outside) { return { reply: refuseReply(outside), action: 'refused', why: outside }; }
     var p = pick(raw);
     if (!p.id) {
       var opts = (p.options || []).filter(Boolean);
@@ -743,12 +790,13 @@
       pendingSet({ text: raw, options: opts, at: t });
       return { reply: q, action: 'ask', options: opts };
     }
-    var res = create({ template: p.id, description: raw, now: t });
-    if (!res.ok) {
-      if (res.reason === 'too_many') { return { reply: 'عندك ' + MAX_TOOLS + ' أداة بالفعل، وهو الحد. امسح واحدة الأول وأنا أعمل الجديدة.', action: 'error' }; }
-      return { reply: 'مقدرتش أحفظ الأداة: ' + (res.reason || 'مشكلة في التخزين') + '.', action: 'error' };
+    if (all().length >= MAX_TOOLS) {
+      return { reply: 'عندك ' + MAX_TOOLS + ' أداة بالفعل، وهو الحد. امسح واحدة الأول وأنا أعمل الجديدة.', action: 'error' };
     }
-    return { reply: createdReply(res.tool), action: 'create', tool: res.tool };
+    var draft = { template: p.id, description: raw, slots: slotsFor(p.id, raw, null), at: t };
+    if (!draft.slots) { return { reply: 'مش عارف أجهّز الأداة دي. قوللي عايزها تعدّ إيه أو تذكّر إيه.', action: 'error' }; }
+    if (!writeJSON(INSTALL_KEY, draft)) { return { reply: 'مقدرتش أحفظ التصميم: مشكلة في التخزين.', action: 'error' }; }
+    return { reply: 'جهّزت أداة «' + draft.slots.name + '». محتاجة موافقتك قبل ما تتثبّت.', action: 'install-ask', draft: draft };
   }
 
   /* ---------- للموديل والتوجيه والخريطة ---------- */
@@ -839,6 +887,12 @@
     selfAnswer: selfAnswer,
     madeLabel: madeLabel,
     pending: pendingGet,
-    pendingClear: pendingClear
+    pendingClear: pendingClear,
+    INSTALL_KEY: INSTALL_KEY,
+    cardFor: cardFor,
+    approveInstall: approveInstall,
+    rejectInstall: rejectInstall,
+    installGet: installGet,
+    outsideAsk: outsideAsk
   });
 })(typeof window !== 'undefined' ? window : globalThis);

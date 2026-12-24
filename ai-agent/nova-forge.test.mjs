@@ -195,10 +195,15 @@ test('الطلب الغامض: سؤال واحد بس، وبعد الجواب ب
   assert.ok(F.pending(), 'the pending question was not stored');
   assert.equal(F.list().length, 0, 'something was created before the answer');
 
-  const made = F.turn('متتبع');
-  assert.ok(made && made.action === 'create', 'the answer did not create a tool');
-  assert.equal(made.tool.template, 'tracker');
+  /* ٢٤ ديسمبر: الجواب مابيثبّتش الأداة، بيجهّزها ويسأل الكارت. التركيب بعد الموافقة بس. */
+  const staged = F.turn('متتبع');
+  assert.ok(staged && staged.action === 'install-ask', 'the answer did not stage a tool');
+  assert.equal(staged.draft.template, 'tracker');
   assert.equal(F.pending(), null, 'the pending question was not cleared');
+  assert.equal(F.list().length, 0, 'the tool was installed before approval');
+  const made = F.approveInstall();
+  assert.ok(made && made.ok, 'approval did not install the tool');
+  assert.equal(F.list().length, 1);
 });
 
 test('سؤال واحد، وكلام مالوش علاقة بيشيل السؤال وما بيعملش أداة', () => {
@@ -212,10 +217,14 @@ test('سؤال واحد، وكلام مالوش علاقة بيشيل السؤا
 test('الجملة العادية بتصنع أداة، والرد بيقول إنها محفوظة', () => {
   const { F } = fresh();
   const r = F.turn('عايز حاجة أعدّ بيها القهوة اللي بشربها', 5000);
-  assert.ok(r && r.action === 'create');
-  assert.equal(r.tool.template, 'counter');
-  assert.match(r.reply, /عدّاد/);
-  assert.match(r.reply, /بتفضل موجودة/);
+  assert.ok(r && r.action === 'install-ask');
+  assert.equal(r.draft.template, 'counter');
+  assert.match(r.reply, /محتاجة موافقتك/);
+  assert.equal(F.list().length, 0, 'the tool was installed before approval');
+  assert.match(F.cardFor(r.draft), /بتفضل بعد ما تقفل التطبيق/);
+  const made = F.approveInstall();
+  assert.ok(made && made.ok);
+  assert.equal(made.tool.template, 'counter');
   assert.equal(F.list().length, 1);
 });
 
@@ -228,8 +237,8 @@ test('طلب التذكير الحقيقي ما بيتحولش لأداة', () =
 
 test('عرض الأدوات ومسحها بالكلام', () => {
   const { F } = fresh();
-  F.turn('اعملي عدّاد للقهوة');
-  F.turn('اعملي قايمة مشتريات');
+  F.turn('اعملي عدّاد للقهوة'); F.approveInstall();
+  F.turn('اعملي قايمة مشتريات'); F.approveInstall();
   const list = F.turn('أدواتي ايه؟');
   assert.ok(list && list.action === 'list');
   assert.match(list.reply, /عدّاد/);
@@ -244,7 +253,7 @@ test('عرض الأدوات ومسحها بالكلام', () => {
 
 test('الأداة عارفة إنها هي اللي صنعتها، والتوجيه بيلقطها', () => {
   const { F } = fresh();
-  F.turn('اعملي عدّاد للقهوة');
+  F.turn('اعملي عدّاد للقهوة'); F.approveInstall();
   const self = F.selfAnswer('عندك أداة القهوة؟');
   assert.match(self, /عدّاد القهوة/);
   assert.match(self, /صنعتها بنفسي/);
