@@ -3059,6 +3059,24 @@ function nvUpOpen(){if(!window.__upUrl){nvUpMsg('اضغط تشيك الأول.')
 if(!window.__nvVC){window.__nvVC=Number((location.search.match(/[?&]vc=(\d+)/)||[])[1])||0;}
 /* الشِل بيبعت الرقم في اللينك. لو الصفحة اتفتحت من غيره، الرقم الحقيقي هو اللي في الـAPK. */
 if(!window.__nvVC){try{if(window.Android&&Android.appVersion){window.__nvVC=Android.appVersion()||0;}}catch(e){}}
+/* النسخة اللي إحنا عليها، من أول مصدر يجاوب. صفر معناها «مش عارف» — وساعتها مفيش تنزيل خالص،
+   لأن الحكم على حزمة (أقدم؟ أحدث؟) من غير ما نعرف نسختنا بيبقى تخمين. عيب ٢٤ ديسمبر: كان في
+   مكانين الشرط `if(VC&&...)` فلو VC صفر بيتخطى، فحزمة أقدم من النسخة اتفحصت واترفضت كأنها مكسورة. */
+function nvVcStamp(){
+  try{
+    var n=document.firstChild;
+    for(var i=0;n&&i<4;i++,n=n.nextSibling){
+      if(n.nodeType===8){var m=String(n.nodeValue||'').match(/NOVA-BUILD vc=(\d+)/);if(m){return Number(m[1])||0;}}
+    }
+  }catch(e){}
+  return 0;
+}
+function nvVc(){
+  try{if(window.__nvVC){return Number(window.__nvVC)||0;}}catch(e){}
+  try{if(window.Android&&Android.appVersion){var v=Number(Android.appVersion())||0;if(v){window.__nvVC=v;return v;}}}catch(e){}
+  try{var w=nvVcStamp();if(w){window.__nvVC=w;return w;}}catch(e){}
+  return 0;
+}
 function nvDb(cb){try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onsuccess=function(){cb(q.result);};q.onerror=function(){cb(null);};}catch(e){cb(null);}}
 function nvIdbPut(html,cb){nvDb(function(d){if(!d){cb(false);return;}try{var t=d.transaction('b','readwrite');t.objectStore('b').put(html,'html');t.oncomplete=function(){cb(true);};t.onerror=function(){cb(false);};t.onabort=function(){cb(false);};}catch(e){cb(false);}});}
 function nvIdbGetKey(key,cb){nvDb(function(d){if(!d){cb(null);return;}try{var r=d.transaction('b','readonly').objectStore('b').get(key);r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};}catch(e){cb(null);}});}
@@ -3196,7 +3214,7 @@ async function nvOtaFind(H){
 async function nvOtaShow(){
  var box=document.getElementById('otaBtns');if(!box){return;}box.textContent='';
  try{nvOtaPaintRollback();}catch(e){}
- var VC=window.__nvVC||0,info=null,err='';
+ var VC=nvVc(),info=null,err='';
  try{info=await nvOtaRemote();}catch(e){err=netWhy(e);}
  function btn(l,fn){var b=document.createElement('button');b.textContent=l;b.onclick=fn;box.appendChild(b);}
  btn('تنزيل النسخة بالكاملة',nvUpInstall);
@@ -3328,7 +3346,7 @@ function nvBundleCheck(html,currentHtml){
     - مفيش شيل صامت: أي شاشة أو زرار موجود في الشغالة ومش موجود في الجديدة لازم يتعلن في
       NOVA-OTA كـ"removed"، وإلا يترفض.
     - المقارنة بالنسخة اللي شغالة دلوقتي (currentHtml)، مش بقايمة مكتوبة بإيد. */
-var NV_FULL={minHtml:50000,maxHtml:8*1024*1024,probeMs:9000,maxList:6,maxScreens:60,probeWait:2500};
+var NV_FULL={minHtml:50000,maxHtml:8*1024*1024,probeMs:15000,maxList:6,maxScreens:60,probeWait:2500};
 /* أسماء مش محتاجة تعريف في الصفحة: بيلت-إن المتصفح وكلمات مفتاحية بتظهر جوه معالجات on*. */
 var NV_FULL_BUILTINS={'event':1,'this':1,'location':1,'history':1,'window':1,'document':1,'console':1,'alert':1,'confirm':1,'prompt':1,'print':1,'open':1,'close':1,'setTimeout':1,'setInterval':1,'clearTimeout':1,'clearInterval':1,'encodeURIComponent':1,'decodeURIComponent':1,'parseInt':1,'parseFloat':1,'isNaN':1,'String':1,'Number':1,'Boolean':1,'Array':1,'Object':1,'JSON':1,'Math':1,'Date':1,'RegExp':1,'Error':1,'Promise':1,'fetch':1,'if':1,'for':1,'while':1,'switch':1,'return':1,'typeof':1,'void':1,'new':1,'delete':1,'try':1,'catch':1,'function':1};
 
@@ -3609,7 +3627,8 @@ function nvFullProbe(html,plan){
       };
       window.addEventListener('message',onMsg);
       timer=setTimeout(function(){
-        finish({ran:true,ok:false,bad:['النسخة ما خلصتش فحص التشغيل في '+Math.round(NV_FULL.probeMs/1000)+' ثانية'],errors:[],screens:[]});
+        /* انتهاء الوقت مش دليل على عيب: الحزمة ما تتطبقش، بس مش بنقول عليها مكسورة. */
+        finish({ran:true,ok:false,timeout:true,bad:['الفحص ما خلصش في الوقت ('+Math.round(NV_FULL.probeMs/1000)+' ثانية)'],errors:[],screens:[]});
       },NV_FULL.probeMs);
       frame.srcdoc=nvFullProbeHtml(html,plan);
       document.body.appendChild(frame);
@@ -3722,6 +3741,14 @@ function nvRejectReport(d){
 function nvRejectChoice(title,body,d){
   return new Promise(function(res){
     var host=document.getElementById('otaNote');
+    /* كارت واحد لكل نسخة: الكارت القديم بيتشال قبل الجديد، وعدد المحاولات بيتكتب في نفس الكارت.
+       قبل كده كل محاولة كانت بتضيف كارت، فالإعدادات بقت مليانة نفس السبب عشرات المرات. */
+    var old=document.getElementById('rejectCard');
+    if(old&&old.parentNode){old.parentNode.removeChild(old);}
+    var verKey=String((d&&d.info&&d.info.ver)||(d&&d.seq)||'x');
+    var tries=0;
+    try{tries=(Number(localStorage.getItem('nvRejectTries_'+verKey))||0)+1;localStorage.setItem('nvRejectTries_'+verKey,String(tries));}catch(e){tries=1;}
+    if(tries>1){body=body+'\n(المحاولة رقم '+tries+' على نفس النسخة)';}
     var card=document.createElement('div');
     card.className='card';
     card.id='rejectCard';
@@ -3809,8 +3836,11 @@ async function nvOtaDownload(info){
   var html=new TextDecoder('utf-8').decode(fl.bytes);
   var m=html.match(/<!--NOVA-OTA (\{[^}]*\})-->\s*$/);
   if(!m||html.indexOf('</html>')<0||html.length<50000){throw new Error('ملف التحديث مش سليم');}
-  var meta=JSON.parse(m[1]),VC=window.__nvVC||0;
-  if(VC&&(Number(meta.minNative)>VC||Number(meta.base)<VC)){throw new Error('التحديث مش مناسب للنسخة المثبّتة');}
+  var meta=JSON.parse(m[1]),VC=nvVc();
+  /* مش عارفين نسختنا؟ مفيش قرار: الحزمة ما تتخزنش وما تتفحصش وما تتقالش. */
+  if(!VC){nvOtaMsg('مش قادر أتأكد من نسخة التطبيق اللي عندك، فمش هنزّل تحديث دلوقتي. جرّب تفتح التطبيق تاني.');return;}
+  /* أقدم من اللي شغّال = تتساب في حالها بهدوء: صفر كارت، صفر كلام، صفر لوج. */
+  if(Number(meta.minNative)>VC||Number(meta.base)<VC){return;}
   /* بوابة الفحص: قبل أي تخزين أو تطبيق. الفشل بيرجّع هنا، فالحزمة ما بتتخزنش أصلًا. */
   /* المقارنة بمصدر مشحون، مش بالـDOM الحيّ: عناصر وقت التشغيل ما تتحسبش «اتشالت». */
   var _curHtml='';
@@ -3858,6 +3888,12 @@ async function nvOtaDownload(info){
     nvLog('ota','full gate v'+String(info.ver||'?')+' ok='+_full.ok+' screens '+String((_full.counts||{}).screens||0)+' buttons '+String((_full.counts||{}).buttons||0)+(_full.bad&&_full.bad.length?(' | '+_full.bad.slice(0,4).join(' | ')):''));
     if(_full.warn&&_full.warn.length){nvLog('ota','full gate warn: '+_full.warn.slice(0,6).join(' | '));}
   }catch(e){}
+  if(!_full.ok&&_full.timeout){
+    /* ما خلصش في الوقت: مفيش تطبيق، ومفيش كارت عيب، ومفيش سطر شات يقول مكسورة. */
+    nvOtaMsg('الفحص ما خلصش في الوقت، فمش هطبّق النسخة دي دلوقتي. النسخة الشغالة زي ما هي.');
+    try{nvLog('ota','full gate timeout v'+String(info.ver||'?'));}catch(e){}
+    return;
+  }
   if(!_full.ok){
     var _fwhy='النسخة دي فيها حاجة مكسورة: '+_full.bad.slice(0,3).join(' · ');
     nvOtaMsg(_fwhy+' — مش هتطبق. هتفضل على النسخة الشغالة.');
@@ -3937,22 +3973,34 @@ async function nvOtaDownload(info){
    بتشتغل عند الفتح وعند الرجوع للمقدمة، بتروح على ota.json، ولو فيه أحدث بتنزّل وبتفحص
    وبتطبّق لو الفحص عدّى (قراره) — وبتقول في الشات. مفيش سؤال منه، ومفيش تطبيق لو الفحص رفض:
    ساعتها الرسالة بتقول السبب وشاشة الرفض بتظهر بأزرارها. */
-var NV_AUTOOTA_BUSY=false, NV_AUTOOTA_AT=0;
+var NV_AUTOOTA_BUSY=false;
+/* وقت آخر فحص في التخزين مش في الذاكرة: المتغيّر كان بيرجع صفر مع كل فتح، فـ«كل ٦ ساعات» كانت
+   فعليًا «مع كل فتح» — وده اللي خلّى الفحص والتنزيل والكارت يتكرروا عشرات المرات. */
+function nvAutoOtaAt(){try{return Number(localStorage.getItem('nvAutoAt')||0)||0;}catch(e){return 0;}}
+function nvAutoOtaMark(t){try{localStorage.setItem('nvAutoAt',String(t));}catch(e){}}
 async function nvAutoOta(force){
   if(NV_AUTOOTA_BUSY||!navigator||navigator.onLine===false){return;}
   var now=Date.now();
   /* كل ٦ ساعات كفاية؛ الرجوع للمقدمة مش معناه فحص كل مرة. */
-  if(!force&&now-NV_AUTOOTA_AT<6*3600*1000){return;}
+  if(!force&&now-nvAutoOtaAt()<6*3600*1000){return;}
   NV_AUTOOTA_BUSY=true;
   try{
     var info=null;
     try{info=await nvOtaRemote();}catch(e){info=null;}
     if(!info||!info.path){return;}
     if(Number(info.ver||0)<=Number(localStorage.getItem('nvOtaArt')||0)){return;}
-    var VC=Number(window.__nvVC||0);
-    if(VC&&(Number(info.min||0)>VC||Number(info.base||0)<VC)){return;}
-    NV_AUTOOTA_AT=now;
-    try{addMsg('bot','لقيت نسخة جديدة '+nvVerLabel(info)+' — بنزّلها وبفحصها. لو الفحص عدّى هطبّقها لوحدي وأقولك.');}catch(e){}
+    var VC=nvVc();
+    if(!VC){return;}
+    if(Number(info.min||0)>VC||Number(info.base||0)<VC){return;}
+    nvAutoOtaMark(now);
+    /* السطر ده مرة واحدة لكل نسخة: كان بيتكتب مع كل فحص، فالشات بيتملي نفس الكلام. */
+    try{
+      var _said=String(localStorage.getItem('nvAutoSaid')||'');
+      if(_said!==String(info.ver||'')){
+        localStorage.setItem('nvAutoSaid',String(info.ver||''));
+        addMsg('bot','لقيت نسخة جديدة '+nvVerLabel(info)+' — بنزّلها وبفحصها. لو الفحص عدّى هطبّقها لوحدي وأقولك.');
+      }
+    }catch(e){}
     try{nvLog('ota','auto check found v'+String(info.ver)+' seq '+String(info.seq));}catch(e){}
     await nvOtaDownload(info);
   }catch(e){}

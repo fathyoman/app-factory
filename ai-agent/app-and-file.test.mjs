@@ -227,7 +227,14 @@ if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيو
   const start = PAGE.indexOf('var NV_AUTOOTA_BUSY');
   const end = PAGE.indexOf('async function nvUpCheck(){');
   if (start < 0 || end < start) { bad('بلوك الفحص الذاتي مش في الصفحة'); }
-  const src = PAGE.slice(start, end).replace(/try\{\s*setTimeout[\s\S]*$/, '');
+  /* nvVc() بتنادي من nvAutoOta؛ بنضم مصدرها الحقيقي بدل ما نعمل stub. */
+  const fnSrc = (name) => {
+    const at = PAGE.indexOf('function ' + name + '(');
+    const e = PAGE.indexOf('\n}\n', at);
+    return PAGE.slice(at, e + 2);
+  };
+  const src = fnSrc('nvVcStamp') + '\n' + fnSrc('nvVc') + '\n'
+    + PAGE.slice(start, end).replace(/try\{\s*setTimeout[\s\S]*$/, '');
   const make = (remoteVer, installed) => {
     const store = { nvOtaArt: installed ? String(installed) : null };
     const said = [];

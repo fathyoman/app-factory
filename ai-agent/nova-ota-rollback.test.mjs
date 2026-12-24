@@ -202,7 +202,9 @@ function netWorld(opts) {
   vm.createContext(ctx);
   vm.runInContext(
     'window.__nvVC=1309;\nvar NV_OTA_RAW=' + JSON.stringify((page.match(/var NV_OTA_RAW='([^']+)'/) || [, ''])[1]) + ';\n'
-      + sliceFn('fmtVer') + '\n' + sliceFn('nvOtaRawUrl') + '\n' + sliceFn('nvOtaRemote') + '\n' + sliceFn('nvOtaShow'),
+      + sliceFn('fmtVer') + '\n' + sliceFn('nvOtaRawUrl') + '\n' + sliceFn('nvOtaRemote') + '\n'
+      /* nvOtaShow بينده nvVc() — مصدرها الحقيقي لازم يكون في نفس السياق. */
+      + sliceFn('nvVcStamp') + '\n' + sliceFn('nvVc') + '\n' + sliceFn('nvOtaShow'),
     ctx
   );
   return { ctx, said, store, run: (c) => vm.runInContext(c, ctx) };

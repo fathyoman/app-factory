@@ -58,7 +58,9 @@ function fnSource(name) {
   if (end < 0) { throw new Error('no end for ' + name); }
   return page.slice(at, end + 2);
 }
-const dlSrc = fnSource('nvOtaDownload');
+/* nvOtaDownload بينده nvVc() — الدالة لازم تكون في نفس السياق، وإلا الاختبار بيقع على
+   ReferenceError بدل ما يقيس السلوك. بنستخرجهم من الصفحة نفسها، مش بنعملهم نسخة هنا. */
+const dlSrc = fnSource('nvVcStamp') + '\n' + fnSource('nvVc') + '\n' + fnSource('nvOtaDownload');
 
 /* The marker sits at the very end of the bundle, after </html>, exactly as the build writes it. */
 /* الختم اللي الشِل بيقارن بيه: الحزمة الحقيقية بتيجي مختومة بأحدث من التطبيق. */

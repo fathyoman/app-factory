@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 171 زرار · 15 جسر · 29 صلاحية · 128 إعداد · 3 موديل · 3 حد
+## الأعداد: 16 شاشة · 171 زرار · 15 جسر · 29 صلاحية · 131 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (16)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -41,9 +41,9 @@
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:2655
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:9930
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:9978
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:11953
+- **الشاشة الحية** (live) — ai-agent/index.html:12001
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
@@ -287,7 +287,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (128)
+## الإعدادات (localStorage) (131)
 | id |
 |---|
 | aiAdhkar |
@@ -390,6 +390,8 @@
 | novaOffline |
 | novaPublicConsent |
 | nvAppsAskPending |
+| nvAutoAt |
+| nvAutoSaid |
 | nvAvLight |
 | nvAvModel |
 | nvAvOn |
@@ -409,6 +411,7 @@
 | nvOtaTry |
 | nvOtaVer |
 | nvOtaWhy |
+| nvRejectTries_ |
 | nvRepairLast |
 | nvSpeakUp |
 | nvTgHint |

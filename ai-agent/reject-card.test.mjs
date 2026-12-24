@@ -39,5 +39,30 @@ check(/setInterval\(/.test(page) && /12\*60\*1000/.test(page), 'مفيش فحص 
 check(/if\(document\.hidden\)return;/.test(page), 'الفحص الدوري بيشتغل والشاشة مقفولة');
 check(!/wakeLock/.test(page), 'فيه wake lock في الفحص');
 
+/* ٦) النسخة معروفة من مكان واحد، والأقدم بتتجاهل بهدوء (٢٤ ديسمبر: VC صفر كان بيتخطى الشرط،
+      فحزمة أقدم من النسخة اتفحصت واترفضت كأنها مكسورة، وكل محاولة كانت تضيف كارت). */
+check(/function nvVc\(\)\{/.test(page), 'مفيش دالة واحدة للنسخة');
+check(/Android\.appVersion/.test(page) && /NOVA-BUILD vc=/.test(page), 'nvVc مش بتجرّب الجسر والختم');
+check(/var meta=JSON\.parse\(m\[1\]\),VC=nvVc\(\);/.test(page), 'مسار التنزيل مش بيستخدم nvVc');
+check(!/throw new Error\('التحديث مش مناسب/.test(page), 'لسه بيرمي استثناء على حزمة أقدم بدل ما يتجاهلها');
+check(/if\(Number\(meta\.minNative\)>VC\|\|Number\(meta\.base\)<VC\)\{return;\}/.test(page), 'الحزمة الأقدم مش بتتجاهل بصمت');
+check(/var VC=nvVc\(\);\s*\n\s*if\(!VC\)\{return;\}/.test(page), 'الفحص التلقائي مش بيتأكد إن النسخة معروفة');
+
+/* ٧) كارت واحد لكل نسخة، بعدد المحاولات. */
+check(/var old=document\.getElementById\('rejectCard'\);/.test(page), 'الكارت القديم مش بيتشال');
+check(/المحاولة رقم/.test(page), 'عدد المحاولات مش مكتوب');
+
+/* ٨) انتهاء الوقت مش «مكسورة»: ١٥ ثانية، ورسالة الوقت مش رسالة عيب. */
+check(/probeMs:15000/.test(page), 'مهلة الفحص مش ١٥ ثانية');
+check(/timeout:true/.test(page), 'انتهاء الوقت مش معلَّم كحالة لوحده');
+check(/if\(!_full\.ok&&_full\.timeout\)\{/.test(page), 'مسار انتهاء الوقت مش منفصل عن مسار العيب');
+check(!/النسخة ما خلصتش فحص التشغيل في/.test(page), 'لسه بيقول «ما خلصتش» بصيغة العيب');
+
+/* ٩) خانة الست ساعات في التخزين، وسطر «لقيت نسخة جديدة» مرة لكل نسخة، والمسار اليدوي بيستخدم nvVc. */
+check(/function nvAutoOtaAt\(\)/.test(page) && /localStorage\.getItem\('nvAutoAt'\)/.test(page), 'وقت آخر فحص لسه في الذاكرة');
+check(!/NV_AUTOOTA_AT/.test(page), 'لسه فيه متغيّر ذاكرة للخانة');
+check(/nvAutoSaid/.test(page), 'سطر «لقيت نسخة جديدة» مش مقيّد بنسخة');
+check(/var VC=nvVc\(\),info=null/.test(page), 'المسار اليدوي (nvOtaShow) لسه بيقرا __nvVC مباشرة');
+
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);
