@@ -731,6 +731,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
 <script src="nova-compose.js"></script>
+<script src="nova-toolbook.js"></script>
 <script src="nova-tasks.js"></script>
 <script src="nova-models.js"></script>
 <script src="nova-tiers.js"></script>
@@ -5695,9 +5696,97 @@ nvToolRoute=function(text,prev){
   }catch(e){}
   return r;
 };
+/* ===== مكتبة الأدوات: سطر «آخر تشغيل ناجح» والاقتراح قبل البناء =====
+   كل اللي هنا قراءة من NovaToolbook. الاقتراح ما بينفّذش أداة، وما بيبنيش، وما بيغيّرش
+   حالة ولا برومبت، وما بيدي إذن. اللي بيتسجل: معرّف الأداة + الحالة + كود محدود بس. */
+function nvToolbookWhen(ms){
+  var n=Number(ms)||0;
+  if(!n){return '';}
+  var d=new Date(n);
+  if(!isFinite(d.getTime())){return '';}
+  var p=function(x){return (x<10?'0':'')+x;};
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function nvToolbookLastOk(declId){
+  try{
+    if(!window.NovaToolbook||!NovaToolbook.entry){return 'غير متاح';}
+    var e=NovaToolbook.entry(String(declId||''));
+    if(!e||!e.okAt){return 'غير متاح';}
+    return nvToolbookWhen(e.okAt)||'غير متاح';
+  }catch(e){return 'غير متاح';}
+}
+/* نتيجة الأداة صريحة، مش «مفيش exception = نجاح»: الصفحة بترجّع {ok:false,code} للفشل
+   الحقيقي (زي alarm_not_armed)، و{ok:true} أو نص للنجاح، وundefined يعني الأداة مش موجودة.
+   أي كائن تاني بيتسجل محايد (aborted): لا نجاح ولا فشل. */
+function nvToolOutcomeOf(out){
+  if(out===undefined||out===null){return {outcome:'fail',code:'not_found'};}
+  if(typeof out==='object'){
+    if(out.ok===false){return {outcome:'fail',code:String(out.code||'tool_error').toLowerCase()};}
+    if(out.ok===true){return {outcome:'ok',code:''};}
+    return {outcome:'aborted',code:''};
+  }
+  return {outcome:'ok',code:''};
+}
+/* تسجيل النتيجة. فشل التسجيل نفسه ما بيتشفطش: بيتسجل إشارة داخلية محدودة (كود الفشل بس،
+   من غير محتوى)، وما بيكسرش الأداة اللي اشتغلت. */
+function nvToolbookNote(name,out,code){
+  try{
+    if(!window.NovaToolbook||!NovaToolbook.record){return;}
+    var r=NovaToolbook.record(String(name||''),String(out||''),String(code||''));
+    if(r&&r.ok===false){try{nvLog('warn','toolbook record: '+String(r.why||'refused'));}catch(e){}}
+  }catch(e){try{nvLog('warn','toolbook record threw');}catch(e2){}}
+}
+function nvToolbookSourceAr(src){
+  if(src==='forge'){return 'صنعتها نوفا';}
+  if(src==='compose'){return 'أداة منطق محلية';}
+  return 'أداة مدمجة';
+}
+/* الاقتراح قبل البناء: قراءة بس. بيرجّع {duplicate:true,text} للتطابق المؤكد (يمنع النسخة
+   المطابقة)، أو {duplicate:false,text} للتشابه (يتعرض ويعدّي بتأكيد)، أو null لو مفيش حاجة.
+   ما بينفّذش، ما بيبنيش، ما بيغيّرش حالة ولا برومبت ولا إذن. */
+function nvToolbookSuggest(req){
+  try{
+    if(!window.NovaToolbook||!NovaToolbook.beforeBuild){return null;}
+    var pre=NovaToolbook.beforeBuild(req||{});
+    if(!pre||pre.verdict==='none'){return null;}
+    var line=function(e){
+      var made=nvToolbookWhen(e.madeAt);
+      return '«'+String(e.label||e.id)+'» — '+nvToolbookSourceAr(e.source)+' — '+(made?('بُنيت '+made):'تاريخ البناء غير متاح');
+    };
+    if(pre.verdict==='duplicate'&&pre.exact){
+      return {duplicate:true,text:'عندك أداة تعمل كده: '+line(pre.exact)+'. استخدمها بدل ما أعمل نسخة تانية.'};
+    }
+    var sim=(pre.similar||[]).slice(0,3);
+    if(!sim.length){return null;}
+    return {duplicate:false,text:'قبل ما أبني: عندك أدوات قريبة من اللي طلبته — '+sim.map(line).join(' · ')+'.'};
+  }catch(e){return null;}
+}
 /* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
-function nvForgeMake(a){
+async function nvForgeMake(a){
   if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  /* قبل البناء: في أداة موجودة تعمل كده؟ العرض قراءة بس — مفيش بناء ولا تنفيذ هنا.
+     الخانات بتتحسب بنفس دوال فورج (pick/slotsFor) قبل المقارنة: السجل بيحفظ خانات
+     مكمّلة بالقيم الافتراضية، فمقارنة الخانات الخام ما كانتش هتلاقي التطابق أبدًا.
+     التطابق المؤكد بيمنع نسخة مطابقة. التشابه بيتعرض وبيعدّي بتأكيد صريح من فتحي:
+     التأكيد ده بيتجاوز الاقتراح بس — مش موافقة البناء ولا التنفيذ ولا الأمان. */
+  try{
+    var _tpl=String(a.template||'').trim();
+    if(!_tpl&&NovaForge.pick){var _pk=NovaForge.pick(a.description||'');if(_pk&&_pk.id){_tpl=String(_pk.id);}}
+    var _slots=null;
+    if(_tpl&&NovaForge.slotsFor){
+      _slots=NovaForge.slotsFor(_tpl,a.description||'',{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color})||null;
+    }
+    var _pre=nvToolbookSuggest({kind:'forge',template:_tpl,text:a.description||'',
+      name:(_slots&&_slots.name)||a.name,slots:_slots||{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color}});
+    if(_pre){
+      if(!_pre.duplicate){
+        var _go=await confirmCard('فيه أدوات قريبة',_pre.text+'\n\nعايز أبنيها برضه؟','ابنيها');
+        if(!_go){return _pre.text+' مفيش حاجة اتبنت.';}
+      }else{
+        return _pre.text;
+      }
+    }
+  }catch(e){}
   var r=NovaForge.create({template:a.template||'',description:a.description||'',slots:{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color}});
   if(!r.ok){
     if(r.reason==='template_unclear'){return 'الوصف مش واضح كفاية. اسأله سؤال واحد: عايزها عدّاد ولا قايمة ولا مؤقت؟ وبعد ما يرد نادي make_tool تاني ومعاه القالب.';}
@@ -5741,6 +5830,14 @@ async function nvDefineToolLocal(a){
     return 'تعريف الأداة اترفض: مش JSON سليم ('+e.message+'). صلّح وابعت define_tool تاني.';}
   var v=NovaCompose.validate(def);
   if(!v.ok){return 'تعريف الأداة اترفض: '+v.why+'. صلّح وابعت define_tool تاني.';}
+  /* قبل البناء: نفس التعريف موجود؟ العرض قراءة بس — مفيش تعريف ولا تنفيذ هنا.
+     التطابق المؤكد بيمنع، والتشابه بيتعرض وبيعدّي بتأكيد صريح (يتجاوز الاقتراح بس). */
+  var _pre2=nvToolbookSuggest({kind:'compose',def:def});
+  if(_pre2){
+    if(_pre2.duplicate){return _pre2.text;}
+    var _go2=await confirmCard('فيه أدوات قريبة',_pre2.text+'\n\nعايز أعرّفها برضه؟','عرّفها');
+    if(!_go2){return _pre2.text+' مفيش حاجة اتعرفت.';}
+  }
   /* تجربة في الصندوق قبل ما الكارت يتعرض: نفس الخطوات على نسخة من الحالة،
      من غير أي أثر حقيقي — مفيش كتابة ملف، مفيش شبكة، مفيش تنفيذ فعلي.
      التوقّع (expect) بييجي من اللي بينادي، مش حقل جوه التعريف. */
@@ -5855,7 +5952,10 @@ function forgeRow(r){
   var rt=document.createElement('div');rt.className='rt';
   var tt=document.createElement('div');tt.className='t';tt.textContent=r.slots.name;
   var ss=document.createElement('div');ss.className='s';ss.textContent=NovaForge.madeLabel(r)+' · '+t.name;
-  rt.appendChild(tt);rt.appendChild(ss);d.appendChild(ic);d.appendChild(rt);
+  /* #9aa0a6 على خلفية الكارت #1e1f20 = تباين 6.25:1 (الحد للنص العادي 4.5:1). */
+  var lo=document.createElement('div');lo.className='s';lo.style.color='#9aa0a6';
+  lo.textContent='آخر تشغيل ناجح: '+nvToolbookLastOk(NovaForge.declName(r));
+  rt.appendChild(tt);rt.appendChild(ss);rt.appendChild(lo);d.appendChild(ic);d.appendChild(rt);
   d.onclick=function(){openTool(r.id);};
   return d;
 }
@@ -5880,6 +5980,9 @@ function renderForge(){
         var row=document.createElement('div');row.style.cssText='padding:10px 16px;border-top:1px solid rgba(148,163,184,.25)';
         var ti=document.createElement('div');ti.style.cssText='color:#e2e8f0;font-size:14px';ti.textContent=String((t.def&&t.def.title_ar)||t.decl||'أداة');
         var ds=document.createElement('div');ds.style.cssText='color:#9aa0a6;font-size:12px;margin-top:2px';ds.textContent=String((t.def&&t.def.desc_ar)||'');
+        /* #9aa0a6 على #1e1f20 = 6.25:1 (نفس السطر في صفوف الأدوات المحلية). */
+        var lo2=document.createElement('div');lo2.style.cssText='color:#9aa0a6;font-size:12px;margin-top:2px';
+        lo2.textContent='آخر تشغيل ناجح: '+nvToolbookLastOk(t.decl);
         var del=document.createElement('button');del.type='button';del.textContent='امسح';del.style.cssText='margin-top:8px;background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:6px 12px;font-size:13px';
         del.onclick=async function(){
           var hasState=false;try{hasState=!!(NovaCompose.stateOf&&NovaCompose.stateOf(t.decl)&&Object.keys(NovaCompose.stateOf(t.decl)).length);}catch(e){}
@@ -5889,12 +5992,27 @@ function renderForge(){
           try{NovaCompose.remove(t.decl);}catch(e){}
           renderForge();
         };
-        row.appendChild(ti);row.appendChild(ds);row.appendChild(del);box.appendChild(row);
+        row.appendChild(ti);row.appendChild(ds);row.appendChild(lo2);row.appendChild(del);box.appendChild(row);
       });
     }
   }catch(e){}
   var s=document.getElementById('fgSum');
-  if(s){s.textContent=list.length?('عندك '+list.length+' أداة صنعتها بنفسي، وكلها محفوظة على الموبايل.'):'';}
+  if(s){
+    var _sum=list.length?('عندك '+list.length+' أداة صنعتها بنفسي، وكلها محفوظة على الموبايل.'):'';
+    try{
+      if(window.NovaToolbook&&NovaToolbook.entries){
+        var _es=NovaToolbook.entries().filter(function(x){return x.entry&&x.entry.okAt;});
+        if(_es.length){
+          _es.sort(function(a,b){return (Number(b.entry.okAt)||0)-(Number(a.entry.okAt)||0);});
+          var _last=_es[0],_nm=String(_last.id);
+          try{list.forEach(function(r){if(NovaForge.declName(r)===_last.id){_nm=r.slots.name;}});}catch(e){}
+          try{(window.NovaCompose&&NovaCompose.list?NovaCompose.list():[]).forEach(function(t){if(t.decl===_last.id){_nm=String((t.def&&t.def.title_ar)||t.decl);}});}catch(e){}
+          _sum=(_sum?_sum+' ':'')+'آخر تشغيل ناجح: «'+_nm+'» — '+nvToolbookWhen(_last.entry.okAt)+'.';
+        }
+      }
+    }catch(e){}
+    s.textContent=_sum;
+  }
 }
 function openForge(){closeDrawer();renderForge();document.getElementById('forgePage').classList.add('open');navOpen('f');}
 function closeForge(){var p=document.getElementById('forgePage');if(p.classList.contains('open')){p.classList.remove('open');navClose();}}
@@ -6859,7 +6977,7 @@ async function runToolCore(name,args,opts){
   if(kind!=='read'){
     var chk=GATECHECK[name];
     if(chk){var bad='';try{bad=chk(args||{})||'';}catch(e){bad='الفحص رمى: '+((e&&e.message)||e);}
-      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});return bad;}}
+      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});nvToolbookNote(name,'denied');return bad;}}
     snap=gateSnap();
   }
   var out;
@@ -6868,6 +6986,7 @@ async function runToolCore(name,args,opts){
     var back=snap?gateRestore(snap):false;
     gateNote(name,kind,false,'رمى: '+((e&&e.message)||e)+(back?' · اترجّع':' · مفيش رجوع'),Date.now()-t0);
     nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e),startedAt:t0});
+    nvToolbookNote(name,'fail','tool_error');
     try{e.__nvRecorded=true;}catch(_){}
     throw e;
   }
@@ -6877,11 +6996,16 @@ async function runToolCore(name,args,opts){
       var rb=gateRestore(snap);
       gateNote(name,kind,false,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),Date.now()-t0);
       nvRecord(name,args,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),{threw:true,error:'broken state: '+broke+(rb?' (rolled back)':' (rollback failed)'),startedAt:t0});
+      nvToolbookNote(name,'fail','conflict');
       return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
     }
     gateNote(name,kind,true,'',Date.now()-t0);
     TASKLEDGER[_lk]=true;
   }
+  /* مكتبة الأدوات: النتيجة صريحة من شكل الخارج، مش من غياب exception.
+     معرّف + حالة + كود محدود بس: مفيش نتيجة ولا باراميترات ولا نص. */
+  var _vo=nvToolOutcomeOf(out);
+  nvToolbookNote(name,_vo.outcome,_vo.code);
   /* عقد نتيجة الأداة (المرحلة أ). مقفول افتراضيا: لو NVContract مش موجود أو الفلاج مقفول،
      السلوك زي ما هو بالحرف. لما يشتغل: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق بيقول يعني إيه. */
   if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0,kind:kind});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
@@ -6925,7 +7049,7 @@ async function runToolInner(name,args){
   if(name==='backup_data'){return await nvBackupData();}
   if(name==='restore_data'){return await nvRestoreData();}
   if(name==='self_check'){return nvReport();}
-  if(name==='make_tool'){return nvForgeMake(args||{});}
+  if(name==='make_tool'){return await nvForgeMake(args||{});}
   if(name==='my_tools'){return nvForgeMyTools(args||{});}
   if(window.NovaForge){var _fx=NovaForge.run(name,args||{});if(_fx!==undefined){return _fx;}}
   /* القدرة ١ محلية بالكامل: التعريف والنداء والنتيجة بيمروا من مسار الموديل المحلي بس.

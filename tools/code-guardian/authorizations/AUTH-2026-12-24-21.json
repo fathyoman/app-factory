@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-24-21",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "0ed138ea21aff452c800149f27c1ce539dbd3b420ad9bd6d11a5f426df7287fd"
+  },
+  "reason": "APPROVAL IS RELAYED, NOT MEASURED: the owner’s go-ahead reached this agent through main’s message; no timestamp of the owner’s own reply exists here, so approved_at is this record’s creation time. Toolbook wiring only: load nova-toolbook.js after nova-compose.js; a \"last successful run\" line in the forge rows, the local-tool rows and the forge summary (okAt, \"not available\" when none, #9aa0a6 = 6.25:1 on #1e1f20); one bounded record at each runToolCore exit driven by an explicit result shape ({ok:false} = failure), never args/raw/error text/user words; and a read-only beforeBuild suggestion that blocks only an exact duplicate and lets a similar match through on an explicit confirmation. Nothing existing removed, make_tool confirmation untouched.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-24T06:40:21+02:00",
+  "expires_at": "2027-01-24T07:10:00+02:00",
+  "guard": false,
+  "created_at": "2026-12-24T07:04:13+02:00",
+  "approval_source": "رد فا نفسه: ingressevent-01MAK5K8JN75CSPNTH9YMSGRM0 («ماشى»، 2026-12-24 06:40:21 +02:00)، ردًا على السؤال chatevent-01MAK4RG420000000000000000.",
+  "scope_note": "النطاق اللي فا شافه وقت الموافقة: «٢٠–٢٦ سطر». الفرق الفعلي في index.html: ٧٤ سطر كود (54 إضافة و19 حذف في التعديل الأول + تعديلات المراجعة). فا اتبلغ بالفرق 2026-12-24 07:01."
+}
