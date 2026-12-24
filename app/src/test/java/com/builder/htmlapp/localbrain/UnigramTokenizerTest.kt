@@ -44,9 +44,12 @@ class UnigramTokenizerTest {
 
     @Test
     fun unknownCharactersBecomeOneUnknownTokenEach() {
+        /* «▁» مقطوع معروف، و«ز» مش في القاموس فبيبقى توكن واحد <unk> — مش بيتشال. */
         val ids = tok().encode("ز")
-        assertEquals(3, ids.size)
-        assertEquals(3, ids[1])
+        assertEquals(4, ids.size)
+        assertEquals(4, ids[1])
+        assertEquals(3, ids[2])
+        assertEquals(2, ids[3])
     }
 
     @Test

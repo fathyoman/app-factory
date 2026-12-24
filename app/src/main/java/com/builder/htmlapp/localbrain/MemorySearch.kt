@@ -173,9 +173,14 @@ class NovaMemorySearch(
     fun index(ref: String, text: String): Boolean {
         val clean = text.trim()
         if (ref.isEmpty() || clean.isEmpty()) return false
-        val e = local ?: cloud
-        val v = try { e?.embed(clean) } catch (t: Throwable) { null }
-        val model = if (v != null) e?.name ?: "" else ""
+        /* أول موديل بيرد هو اللي بيتكتب اسمه. لو المحلي مش جاهز بنكمل للسحابة بدل ما الصف
+           يتخزّن من غير فيكتور ويبقى مش موجود في البحث من غير ما حد يعرف. */
+        var v: FloatArray? = null
+        var model = ""
+        for (e in listOfNotNull(local, cloud)) {
+            val got = try { e.embed(clean) } catch (t: Throwable) { null }
+            if (got != null && got.isNotEmpty()) { v = got; model = e.name; break }
+        }
         return try { vecs.put(ref, clean, model, v ?: FloatArray(0)) } catch (t: Throwable) { false }
     }
 
