@@ -11542,9 +11542,23 @@ async function nvOtaChatFetch(remote){
   var gate=nvBundleCheck(html,cur);
   /* ٢٤ ديسمبر (مراجعة): الدورة في الشات كانت بتقول «الفحص سليم» وهي شغّلت الفحص الخفيف بس.
      بقى بيشغّل الفحص الكامل كمان، وبيقارن الختم والأساس/minNative زي المسار التلقائي. */
+  /* ٢٤ ديسمبر (الأب): فحص بيرمي استثناء = رفض، مش قبول. قبل كده الـcatch كان بيحط null والدورة
+     بتكمل وتخزّن وتعرض الحزمة — يعني فشل الفحص نفسه كان بيتحوّل لقبول صامت. مسار الإعدادات كان
+     بيعمل الصح؛ ده بقى زيه. */
+  if(typeof nvFullCheck!=='function'){
+    nvOtaPendingSet(null);
+    return {ok:false,rejected:true,msg:'الفحص الكامل مش موجود في النسخة دي، ومش هطبق حزمة من غير فحص. هفضل على النسخة الشغالة.'};
+  }
   var _full=null;
-  try{if(typeof nvFullCheck==='function'){_full=await nvFullCheck(html,cur);}}catch(e){_full=null;}
-  if(_full&&_full.bad&&_full.bad.length){
+  try{_full=await nvFullCheck(html,cur);}catch(e){
+    nvOtaPendingSet(null);
+    return {ok:false,rejected:true,msg:'الفحص نفسه وقع ('+String((e&&e.message)||e||'؟').slice(0,80)+') — مش هطبق الحزمة من غير فحص. هفضل على النسخة الشغالة.'};
+  }
+  if(!_full||!Array.isArray(_full.bad)){
+    nvOtaPendingSet(null);
+    return {ok:false,rejected:true,msg:'الفحص رجّع نتيجة مش مفهومة — مفيش تأكيد إن الحزمة سليمة، فمش هطبقها.'};
+  }
+  if(_full.bad.length){
     nvOtaPendingSet(null);
     return {ok:false,rejected:true,msg:'فيه حزمة v'+b.ver+' بس الفحص الكامل رفضها: '+_full.bad.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.'};
   }
@@ -11560,7 +11574,7 @@ async function nvOtaChatFetch(remote){
     if(_stamp&&_vc&&_stamp<_vc){nvOtaPendingSet(null);return {ok:false,rejected:true,msg:'الحزمة مبنية على نسخة تطبيق أقدم من اللي عندك (الختم '+_stamp+' < '+_vc+'). مش هطبقها.'};}
     if(_meta&&_vc&&(Number(_meta.minNative)>_vc||Number(_meta.base)>_vc)){nvOtaPendingSet(null);return {ok:false,rejected:true,msg:'الحزمة محتاجة نسخة تطبيق أحدث (minNative '+_meta.minNative+' / base '+_meta.base+'، وإنت على '+_vc+'). مش هطبقها.'};}
   }catch(e){}
-  try{nvLog('ota','chat cycle v'+String(b.ver)+' ok='+gate.ok+' full='+(_full?(_full.bad.length?'bad':'ok'):'skipped')+(gate.why&&gate.why.length?(' | '+gate.why.slice(0,3).join(' | ')):''));}catch(e){}
+  try{nvLog('ota','chat cycle v'+String(b.ver)+' ok='+gate.ok+' full='+(_full.bad.length?'bad':'ok')+(gate.why&&gate.why.length?(' | '+gate.why.slice(0,3).join(' | ')):''));}catch(e){}
   if(!gate.ok){
     nvOtaPendingSet(null);
     return {ok:false,rejected:true,msg:'فيه حزمة v'+b.ver+' بس الفحص رفضها: '+gate.why.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.'};
@@ -11573,7 +11587,7 @@ async function nvOtaChatFetch(remote){
   }catch(e){}
   nvOtaPendingSet({ver:b.ver,seq:remote.seq||0,sha:b.sha256,size:b.size,at:Date.now()});
   var kb=Math.max(1,Math.round((b.size||0)/1024));
-  var _checked='الفحص الخفيف (صياغة + الدوال الأساسية) + الفحص الكامل' + (_full?'':' — الفحص الكامل مش متاح في النسخة دي');
+  var _checked='الفحص الخفيف (صياغة + الدوال الأساسية) + الفحص الكامل (مطابق)';
   return {ok:true,msg:'فيه حزمة v'+b.ver+' — '+kb+' كيلو — اللي اتفحص: '+_checked+'. ومفيش دالة اتشالت. أطبّق؟'};
 }
 /* قرار فتحي بكلمة: أطبّق / احذف. */

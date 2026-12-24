@@ -43,6 +43,8 @@ const sb2 = {
   nvUnzipFirst: async () => ({ bytes: new TextEncoder().encode(html) }),
   nvIdbPut: (h, cb) => cb(true),
   nvBundleCheck: (h, cur) => ({ ok: true, why: [] }),
+  /* الفحص الكامل بقى شرط: غيابه = رفض، فالحزمة السليمة هنا لازم تلاقيه موجود. */
+  nvFullCheck: async () => ({ bad: [], warn: [], counts: {} }),
 };
 sb2.window = sb2;
 vm.createContext(sb2);
