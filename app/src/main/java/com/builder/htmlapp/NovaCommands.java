@@ -241,7 +241,8 @@ public class NovaCommands {
     private static com.builder.htmlapp.engine.ActionLog actionLogInstance;
 
     /** سجل الأفعال المشترك. صفحة الشات بتضيف عليه من غير ما تفتح كاتب تاني على نفس الملف. */
-    static synchronized com.builder.htmlapp.engine.ActionLog actionLog(Context ctx) {
+    /** The one action log every path writes to (commands, the page loop, and «شوف معايا»). */
+    public static synchronized com.builder.htmlapp.engine.ActionLog actionLog(Context ctx) {
         if (actionLogInstance == null) {
             actionLogInstance = new com.builder.htmlapp.engine.ActionLog(new File(ctx.getFilesDir(), "nova-actions.jsonl"), 200);
         }

@@ -683,6 +683,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="inputRow">
 <button id="nvModelPill" type="button" onclick="try{NovaPin.sheet()}catch(e){}" aria-label="اختار الموديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span id="nvModelPillT">تلقائي</span></button>
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
+<button id="seeBtn" onclick="seeTog()" title="شوف معايا" aria-label="شوف معايا" style="color:#94a3b8">👁</button>
 <input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')nvPress('typed')">
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
@@ -699,6 +700,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
 <script src="nova-notes.js"></script>
+<script src="nova-repair.js"></script>
 <script src="nova-knowledge.js"></script>
 <script src="nova-self.js"></script>
 <script src="nova-forge.js"></script>
@@ -3124,7 +3126,25 @@ function nvOtaPaintRollback(){
   if(st.can){b.onclick=nvOtaRollback;}
   box.appendChild(b);
 }
-function nvOtaApply(){location.replace(location.pathname.replace(/app\.html$/,'index.html'));}
+/* تبديل الصفحة في مكانها بعد التطبيق: ده اللي بيخلي اللي قدام فتحي هو النسخة الجديدة.
+   العيب اللي حصل مع v66: الحزمة اتخزنت واتعلّمت «مطبّقة»، والـWebView فضل على الصفحة القديمة،
+   فالردود كانت من 1325 وهي بتقول «روح للإعدادات». */
+function nvOtaApply(){
+  try{
+    var here=String(location.pathname||'');
+    var next=here.replace(/app\.html$/,'index.html');
+    if(next!==here&&next!==''){
+      /* index.html هو الملف اللي بيتحمّل: لو إحنا على app.html نروح له. */
+      location.replace(next);
+      return true;
+    }
+    /* نفس المسار: إعادة تحميل حقيقية من الملف اللي اتكتب عليه. */
+    location.reload();
+    return true;
+  }catch(e){
+    try{location.href=location.href;return true;}catch(_){return false;}
+  }
+}
 /* رقم النسخة للمستخدم بعلامة عشرية: 1310 → 13.10 و1309 → 13.09.
    الرقم الداخلي (versionCode، NOVA-BUILD vc، اسم الحزمة، ota.json) بيفضل صحيح — أندرويد
    وبروتوكول الـOTA بيعتمدوا على الصحيح، فالدالة دي للعرض بس. */
@@ -3157,7 +3177,7 @@ async function nvOtaRemote(){
           ver:Number(j.bundle.ver)||0,path:String(j.bundle.path),
           size:Number(j.bundle.size)||0,sha:String(j.bundle.sha256)};
 }
-function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.getItem('nvOtaWhy');return (a?('واجهة محدّثة لنسخة '+fmtVer(window.__nvVC,localStorage.getItem('nvOtaSeq')||1)+' متنزّلة. '):'')+(w?('(آخر رجوع للنسخة الأصلية: '+w+') '):'');}
+function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.getItem('nvOtaWhy');return (a?('واجهة محدّثة لـ'+nvVerLabel({ver:Number(localStorage.getItem('nvOtaArt')||0)})+' متنزّلة. '):'')+(w?('(آخر رجوع للنسخة الأصلية: '+w+') '):'');}
 async function nvOtaFind(H){
  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?per_page=40',{headers:H});
  if(!r.ok){throw new Error('GitHub رد '+r.status);}
@@ -3191,7 +3211,7 @@ async function nvOtaShow(){
    nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل عندك بالفعل والبصمة مطابقة.');
    /* لو إحنا اللي طبقناه أوتوماتيك قبل كده، مفيش ريلود تاني: اللوب هنا بيقفل التطبيق على نفسه. */
    if(String(localStorage.getItem('nvOtaAuto')||'')===String(info.ver||'')){
-     nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل ومطبّق. لو الشاشة لسه قديمة، اقفل التطبيق وافتحه.');
+     nvOtaMsg(nvOtaInfo()+'تحديث '+shown+' ('+kb+' كيلو) متنزّل ومطبّق. الشاشة بتتحدّث لوحدها؛ مفيش حاجة تعملها.');
      return;
    }
    btn('طبّق دلوقتي',nvOtaApply);
@@ -3816,7 +3836,7 @@ async function nvOtaDownload(info){
      nvOtaMsg(_sum+'\nبطبّقها دلوقتي.');
      try{addMsg('bot','الفحص عدّى — نزّلت النسخة '+_ver+' وطبّقتها لوحدي.');}catch(e){}
      try{nvOtaApply();localStorage.setItem('nvOtaAuto',String(info.ver||0));try{nvLog('ota','auto-applied bundle v'+String(info.ver||'?'));}catch(e){}}
-     catch(e){nvOtaMsg('الحزمة سليمة، بس التطبيق مافتحش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه وهو هيشتغل.');}
+     catch(e){nvOtaMsg('الحزمة سليمة، بس الواجهة مفتحتش: '+((e&&e.message)||e)+'. هعيد المحاولة لوحدي، ولو كررت هبعتلك السبب.');}
    }else{
      nvOtaMsg(_sum);
    }
@@ -5162,7 +5182,7 @@ var NOVA_NOTES={
  1316:[
   {t:'الميك بيفرّغ عربي على الموبايل من غير نت، ومش مربوط بزرار «الوضع بدون نت»',try:'افتح بدون نت، دوس الميك وقول «اهلا» — لازم يكتب اللي قلته من غير ما يبعت صوتك لأي حد.'},
   {t:'لو موديل التفريغ منزّل بس مش شغال، الكارت بيقول السبب ومابيقولش «نزّله» تاني',try:'الإعدادات ← التفريغ على الموبايل: لو الملف موجود، لازم تقرا «نزّل خلاص بس مش شغال دلوقتي» وسبب، مش زرار تنزيل.'},
-  {t:'فتح الإعدادات مابقاش يشنّج، وبقى يقول وقته بنفسه',try:'اقفل التطبيق وافتحه، وبعدين افتح الإعدادات: لازم تفتح على طول، وفي أول الشاشة سطر «الأقسام اللي رسمت … · الوقت: N مللي».'},
+  {t:'فتح الإعدادات مابقاش يشنّج، وبقى يقول وقته بنفسه',try:'افتح الإعدادات: لازم تفتح على طول، وفي أول الشاشة سطر «الأقسام اللي رسمت … · الوقت: N مللي».'},
   {t:'التفريغ على الجهاز هو الافتراضي، والسحابة بس لو فتحتها بنفسك',try:'الإعدادات ← الصوت ← «التفريغ الصوتي (الميك)»: الافتراضي «التفريغ على الجهاز دايمًا». لو دوست «السماح بتفريغ جوجل» بس هو اللي بيروح للسحابة.'}
  ],
 1314:[
@@ -5191,7 +5211,7 @@ var NOVA_NOTES={
   {t:'التحديث الصغير بقى من غير توكن، ورقمه بيتقري 1310.1',try:'افتح الإعدادات ← تحديث Nova. لازم يقول فيه تحديث صغير وحجمه بالكيلو، من غير ما تلزق أي توكن. ورقم الشحنة بيتقري 1310.1 (رقم النسخة + تسلسل الشحنة).'}
  ],
  1309:[
-  {t:'«كمّلي مشروعنا» بقت تعرف مشروعك ومهمتها وخطواتها اللي اتعملت، من غير ما تسأل موديل',try:'سجّل مشروع بمهمة، واقفل التطبيق وافتحه، واكتب «كملي مشروعنا». لازم ترد باسم المشروع والمهمة المفتوحة والخطوات اللي خلصت — والرد ده مش بيتكلف نت ولا أداة.'},
+  {t:'«كمّلي مشروعنا» بقت تعرف مشروعك ومهمتها وخطواتها اللي اتعملت، من غير ما تسأل موديل',try:'سجّل مشروع بمهمة، واكتب «كملي مشروعنا». لازم ترد باسم المشروع والمهمة المفتوحة والخطوات اللي خلصت — والرد ده مش بيتكلف نت ولا أداة.'},
   {t:'نوفا بقت تبدأ الكلام لوحدها بسبب حقيقي، وبسقف ومفتاح إيقاف',try:'لو عندك مشروع واقف ٣ أيام، افتح التطبيق واستنى ٥ ثواني. لو مش عايزها: اكتب «اقفل البدايات». ولو قالت حاجة مش في وقتها: «مش دلوقتي» بتأجلها ٣ أيام.'},
   {t:'بتتعلم من تصحيحك: السؤال اللي تصححه مابترجعش تسأله',try:'صححلها في حاجة، وبعدين افتح التطبيق تاني — مش هتلاقيها رجعت تسأل نفس السؤال.'},
   {t:'بتعرف كل الموديلات، وتبدّلها بأمر، وتنزّل الناقص لوحدها — والسؤال بس على داتا الموبايل في الملف الكبير',try:'اكتب «ايه الموديلات المتاحة»، وبعدها «استخدم جيميناي» أو «رجّع الموبايل». «نزّل الصوت» بيمشي على الطول على أي نت؛ و«نزّل دماغ نوفا» بينزل على الطول على الواي فاي، وعلى الداتا بتقولك حجمه وتسألك الأول («نزّله» أو «مش دلوقتي»).'},
@@ -5242,7 +5262,7 @@ var NOVA_NOTES={
   {t:'شاشة التشخيص بتعدّ الاسترجاع والحقائق والوصلات',try:'افتح سجل التشخيص: لازم تشوف عدد استعلامات الاسترجاع، والحقائق، والوصلات.'}
  ],
  1301:[
-  {t:'أول سؤال بعد ما تفتح التطبيق بقى يستنى تحميل الموديل',try:'اقفل التطبيق وافتحه واسأل على طول من غير نت: لازم يستنى التحميل (حوالي دقيقة أول مرة) وبعدها يرد، بدل ما يقول إنه أخد وقت أطول.'},
+  {t:'أول سؤال بعد ما تفتح التطبيق بقى يستنى تحميل الموديل',try:'اسأل على طول من غير نت: لازم يستنى التحميل (حوالي دقيقة أول مرة) وبعدها يرد، بدل ما يقول إنه أخد وقت أطول.'},
   {t:'الرد المحلي مابقاش يجمّد الشاشة',try:'اسأل سؤال بدون نت والرد بيتأخر: الصفحة تفضل بتترسم، والكتابة والنزول شغالين، بدل ما تتجمّد لحد ما الرد يخلص.'},
   {t:'زرار «جرّب دماغ نوفا» مابقاش يجمّد الإعدادات',try:'الإعدادات ← دماغ نوفا ← «جرّب دماغ نوفا»: الزرار يقول «بسألها…» والصفحة تفضل شغالة، وبعدها يعرض الرد ووقته.'},
   {t:'سجل التشخيص بيسأل أسئلته من غير تجميد',try:'افتح سجل التشخيص وشغّل الفحص: النقط بتتحدّث سؤال ورا سؤال بدل ما الصفحة تتجمّد.'}
@@ -9178,6 +9198,109 @@ window.__onVoiceError=function(code){mqRestore();
 };
 window.__onSpeakDone=function(){/* A reply spoken by the phone engine or by Piper has no audio clock to
   measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;var _vs=voicePlayed(window.__nvVoiceT0,Date.now());if(_vs>0){TAILR.voiceSec=_vs;TAILR.voiceAt=Date.now();}window.__nvVoiceT0=0;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+/* ===== الإصلاح الذاتي: الوصفات اللي في nova-repair.js مربوطة بالصفحة =====
+   الأدلة من حالة حقيقية (تنزيل وقف، إعداد غلط)، والتنفيذ بيمر على بريدج الطبقة الأصلية
+   (قياس/نقل/حجر) — مش على مسار حر. التحقق بالقياس، وفشل التحقق مش نجاح. */
+function nvRepairLastWrite(o){try{localStorage.setItem('nvRepairLast',JSON.stringify(o));}catch(e){}}
+function nvRepairLastRead(){try{return JSON.parse(localStorage.getItem('nvRepairLast')||'null');}catch(e){return null;}}
+function nvRepairObs(){
+  var out=[],r=nvRepairLastRead();
+  if(r&&r.kind==='download'&&r.state==='stopped'&&Number(r.got)>0&&Number(r.want)>Number(r.got)&&r.path&&r.sha256){out.push(r);}
+  return out;
+}
+function nvRepairTrusted(){
+  return {
+    measure:async function(path){
+      if(!window.Android||!Android.repairMeasure){throw new Error('مفيش قياس ملف من الطبقة الأصلية');}
+      var r={};try{r=JSON.parse(Android.repairMeasure(String(path))||'{}');}catch(e){r={};}
+      if(!r.ok){throw new Error('القياس فشل: '+(r.why||'?'));}
+      return {size:Number(r.size),sha256:String(r.sha256)};
+    },
+    readFlag:async function(k){return String(localStorage.getItem(k)||'');},
+    activate:async function(a){
+      if(!window.Android||!Android.repairMove){throw new Error('مفيش تفعيل من الطبقة الأصلية');}
+      var r={};try{r=JSON.parse(Android.repairMove(String(a.path),String(a.target))||'{}');}catch(e){r={};}
+      if(!r.ok){throw new Error('التفعيل فشل: '+(r.why||'?'));}
+      return true;
+    }
+  };
+}
+function nvRepairHost(info){
+  return {
+    do:async function(op,args){
+      args=args||{};
+      if(op==='retry_download'){ if(!info){throw new Error('مفيش حزمة أعيد تنزيلها');} await nvOtaDownload(info); return true; }
+      if(op==='abort_download'){ try{if(window.__nvOtaAbort){window.__nvOtaAbort.abort();}}catch(e){} return true; }
+      if(op==='discard_download'){ nvRepairLastWrite(null); return true; }
+      if(op==='set_flag'){ if(!args.key){throw new Error('مفيش مفتاح');} localStorage.setItem(String(args.key),String(args.value)); return true; }
+      if(op==='quarantine'){
+        if(!window.Android||!Android.repairQuarantine){throw new Error('مفيش حجر من الطبقة الأصلية');}
+        var r={};try{r=JSON.parse(Android.repairQuarantine(String(args.path||''),String(args.id||''))||'{}');}catch(e){r={};}
+        if(!r.ok){throw new Error('الحجر فشل: '+(r.why||'?'));}
+        return true;
+      }
+      if(op==='ask_owner'){return true;}
+      throw new Error('عملية مش معروفة: '+op);
+    }
+  };
+}
+function nvRepairIntent(txt){
+  var t=nvArNorm(String(txt||''));
+  if(!t){return false;}
+  if(/^(صلح نفسك|صلّح نفسك|اصلح نفسك|أصلح نفسك)$/.test(t)){return true;}
+  if(/^(فيه حاجه باظت|فيه حاجة باظت|حاجه باظت|حاجة باظت|فيه عطل)$/.test(t)){return true;}
+  return /(صلح|صلّح|اصلح|أصلح)/.test(t)&&/(نفسك|روحك|التطبيق ده|نوفا)/.test(t);
+}
+async function nvSelfRepair(){
+  if(!window.NovaRepair){addMsg('bot','وحدة الإصلاح مش محمّلة في الصفحة دي.');return false;}
+  var obs=nvRepairObs();
+  if(!obs.length){addMsg('bot','فحصت، ومفيش مشكلة معروفة عندي دلوقتي. لو فيه حاجة باظت قوللي هي إيه بالظبط.');return false;}
+  var findings=NovaRepair.detect(obs);
+  var done=false;
+  for(var i=0;i<findings.length;i++){
+    var f=findings[i];
+    var p=NovaRepair.propose(f);
+    if(!p||!p.ok){addMsg('bot','لقيت مشكلة ('+f.title_ar+') بس مفيش وصفة آمنة ليها: '+(p&&p.why?p.why:'مفيش دليل كافي'));continue;}
+    var steps=(p.recipe.steps||[]).map(function(x){return x.op;}).join(' ← ');
+    var ok=await confirmCard('إصلاح: '+p.recipe.title_ar,
+      'السبب: '+f.why_ar+'\nالخطوات: '+steps+'\nهتحصل مرة واحدة بس، وبعدها بقيس النتيجة وأقولك.',
+      'أصلحها');
+    if(!ok){addMsg('bot','سبتها زي ما هي.');continue;}
+    var e=f.evidence||{};
+    var info={path:e.path,size:Number(e.want||0),sha:String(e.sha256||''),ver:Number(localStorage.getItem('nvOtaArt')||0)+1};
+    var res=await NovaRepair.apply(p.recipe,nvRepairHost(info),{confirm:true,trusted:nvRepairTrusted()});
+    if(res&&res.ok&&res.verified){addMsg('bot','اتصلحت وتحققت: '+p.recipe.title_ar+'.');done=true;}
+    else{addMsg('bot','الإصلاح ما اتحققش: '+((res&&res.why)||'القياس مش مطابق')+'. النسخة اللي عندك زي ما هي.');}
+  }
+  return done;
+}
+window.nvSelfRepair=nvSelfRepair;
+
+/* ===== «شوف معايا»: وضع يدوي، فتحي بيشغّله بإيده ويقفله بإيده ===== */
+var SEE={on:false};
+function seePaint(){
+  var b=document.getElementById('seeBtn');if(!b){return;}
+  b.style.color=SEE.on?'#ff8a80':'#94a3b8';
+  b.style.background=SEE.on?'rgba(255,82,82,.18)':'transparent';
+  b.title=SEE.on?'شوف معايا شغالة — دوس تقفل':'شوف معايا';
+}
+function seeSync(){
+  try{if(!window.Android||!Android.seeWithMeState){return;}
+    var s=JSON.parse(Android.seeWithMeState()||'{}');SEE.on=!!s.on;seePaint();}catch(e){}
+}
+function seeTog(){
+  if(!window.Android||!Android.seeWithMe){addMsg('bot','وضع «شوف معايا» بيشتغل من التطبيق بس.');return;}
+  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
+  var r='';try{r=String(Android.seeWithMe(true)||'');}catch(e){r='';}
+  /* مفيش تعليمات إعدادات: لو الخدمة مقفولة، التطبيق بيفتح شاشتها بنفسه بضغطة واحدة. */
+  if(r==='no-a11y'){addMsg('bot','فاضل حاجة واحدة من عند أندرويد نفسه: فعّل خدمة نوفا في الشاشة اللي فتحتها، وهترجع هنا لوحدها. بعد كده مفيش إعدادات تاني.');return;}
+  if(r!=='ok'){addMsg('bot','مش عارف أشغّل «شوف معايا» دلوقتي. جرّب تاني، ولو كررت هبعتلك السبب.');return;}
+  SEE.on=true;seePaint();
+  addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «روح على واتساب وابعت…»، وقول «اقفلي» لما تخلص. الشاشات اللي فيها بنك أو باسورد مش هقراها.');
+}
+try{seeSync();}catch(e){}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){try{seeSync();}catch(e){}}});
+
 renderWake();
 if(wakeOn){setTimeout(function(){if(wakeOn)startListening();},1000);}
 
@@ -10567,6 +10690,14 @@ async function send(source){
     thinkReset();
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
+    try{
+      if(_t&&nvRepairIntent(_t)){
+        var _rp=await nvSelfRepair();
+        if(_i){_i.value='';}
+        return;
+      }
+    }catch(e){try{nvLog('err','self-repair: '+((e&&e.message)||e));}catch(_){} }
     /* أدوات مركّبة: محلية بس. طلب إنشاء منطق أو نداء أداة مركّبة بيروح للموديل المحلي قبل أي
        مزوّد، ولو المحلي مش جاهز بيترفض بصراحة — مفيش بديل سحابي للتعريف ولا للتنفيذ ولا للنتيجة. */
     if(_t&&!pendingAttach&&window.NovaCompose){
@@ -10812,7 +10943,7 @@ function nvOtaDecision(txt){
       var _dm='';
       if(_dec==='apply'){
         try{nvOtaApply();localStorage.setItem('nvOtaAuto',String((nvOtaPendingGet()||{}).ver||0));_dm='بطبّق الحزمة دلوقتي.';try{nvLog('ota','chat decision: apply');}catch(e){}}
-        catch(e){_dm='حاولت أطبقها بس مافتحتش: '+((e&&e.message)||e)+'. اقفل التطبيق وافتحه.';}
+        catch(e){_dm='حاولت أطبقها بس مافتحتش: '+((e&&e.message)||e)+'. هرجع للنسخة الشغالة وأحاول تاني لوحدي.';}
       }else{
         try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');localStorage.removeItem('nvOtaVer');}catch(e){}
         try{if(typeof nvIdbDelKey==='function'){nvIdbDelKey('html',function(){});}}catch(e){}
@@ -10838,11 +10969,22 @@ function nvOtaStored(cb){
     nvIdbGetKey('html',function(html){cb({ver:ver,seq:seq,html:!!(html&&html.length>50000)});});
   }catch(e){cb(null);}
 }
+/* الإصدار اللي شغال دلوقتي فعلًا: اللي الصفحة اتطبّقت منه. */
+function nvRunningLabel(){
+  var v=Number(localStorage.getItem('nvOtaArt')||0);
+  if(isFinite(v)&&v>0){return 'نسخة '+v;}
+  var vc=Number(window.__nvVC||0);
+  return vc>0?('نسخة التطبيق '+vc):'نسخة مش معروفة';
+}
 async function nvOtaAnswer(){
   var out=[];
+  /* الأول: إنت على إيه. الرد اللي قال «مافيش» لوحده كان مضلّل وهو لسه مطبّق حاجة. */
+  out.push('إنت على '+nvRunningLabel()+' شغالة.');
   var stored=await new Promise(function(res){nvOtaStored(res);});
   if(stored&&stored.ver){
-    out.push('فيه حزمة v'+stored.ver+' في التخزين على الموبايل'+(stored.html?' (نزلت كاملة)':' (ناقصة)')+'، لسه ما اطبقتش.');
+    var applied=Number(localStorage.getItem('nvOtaArt')||0);
+    var same=Number(stored.ver)===applied;
+    if(!same){out.push('وفي حزمة '+nvVerLabel({ver:stored.ver})+' في التخزين على الموبايل'+(stored.html?' (نزلت كاملة)':' (ناقصة)')+'.');}
   }
   var remote=null;
   try{
@@ -10857,7 +10999,6 @@ async function nvOtaAnswer(){
     out.push('ومش قادرة أقرا حالة السيرفر دلوقتي (شبكة)، فمش هأكد مفيش تحديث.');
   }
   if(!out.length){return 'مش عارفة حالة الحزم دلوقتي.';}
-  out.push('النسخة اللي شغالة عندك: '+(window.__nvVC||'؟')+'.');
   return out.join(' ');
 }
     /* «هل فيه حزمة جديدة؟»: من الحالة الحقيقية. ممنوع تنفي وجود حزمة وهي موجودة. */

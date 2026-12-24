@@ -2392,6 +2392,124 @@ public class MainActivity extends Activity {
                 try { return svc.tapByText(query); } catch (Throwable t) { return "{\"ok\":false,\"why\":\"failed\"}"; }
             }
 
+            /**
+             * «شوف معايا»: وضع بيشغّله فتحي بإيده (زرار أو أمر)، وبيقفل بزرار أو أمر.
+             * التشغيل من هنا بيروح لخدمة أمامية عشان الوضع يفضل شغال وهو في تطبيق تاني.
+             */
+            /**
+             * «شوف معايا»: بيرجع "ok" أو "no-a11y" أو "fail".
+             * لو خدمة الوصول مقفولة، شاشة الصلاحية بتتفتح من هنا بنفسها: فتحي بيدوس مرة واحدة بس.
+             */
+            @JavascriptInterface public String seeWithMe(boolean on) {
+                if (!isTrustedCaller()) { return "untrusted"; }
+                try {
+                    if (!on) {
+                        stopService(new android.content.Intent(MainActivity.this, com.builder.htmlapp.see.SeeWithMeService.class));
+                        return "ok";
+                    }
+                    if (com.builder.htmlapp.NovaAccessibilityService.instance == null) {
+                        try {
+                            startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Throwable ignored) { }
+                        return "no-a11y";
+                    }
+                    android.content.Intent i = new android.content.Intent(MainActivity.this, com.builder.htmlapp.see.SeeWithMeService.class);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                    return "ok";
+                } catch (Throwable t) {
+                    return "fail";
+                }
+            }
+
+            /* ---------- الإصلاح الذاتي: قياس ونقل وحجر، على ملفات التطبيق بس ---------- */
+            private String repairRoot(String path) {
+                if (path == null) { return null; }
+                String t = path.trim();
+                if (t.isEmpty() || t.contains("..")) { return null; }
+                java.io.File f = new java.io.File(t);
+                if (!f.isAbsolute()) { return null; }
+                try {
+                    String canon = f.getCanonicalPath();
+                    String[] roots = new String[] { getFilesDir().getCanonicalPath(), getCacheDir().getCanonicalPath() };
+                    for (String r : roots) {
+                        if (canon.equals(r) || canon.startsWith(r + java.io.File.separator)) { return canon; }
+                    }
+                } catch (Throwable ignored) { }
+                return null;
+            }
+
+            /** الحجم والبصمة المقيسين على الملف نفسه. */
+            @JavascriptInterface public String repairMeasure(String path) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"untrusted\"}"; }
+                String p = repairRoot(path);
+                if (p == null) { return "{\"ok\":false,\"why\":\"path\"}"; }
+                java.io.File f = new java.io.File(p);
+                if (!f.isFile()) { return "{\"ok\":false,\"why\":\"missing\"}"; }
+                java.io.InputStream in = null;
+                try {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    in = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long size = 0;
+                    while ((n = in.read(buf)) > 0) { md.update(buf, 0, n); size += n; }
+                    StringBuilder sb = new StringBuilder(64);
+                    for (byte b : md.digest()) { sb.append(String.format("%02x", b)); }
+                    return "{\"ok\":true,\"size\":" + size + ",\"sha256\":\"" + sb + "\"}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"read\"}";
+                } finally {
+                    if (in != null) { try { in.close(); } catch (Throwable ignored) { } }
+                }
+            }
+
+            /** نقلة واحدة. الهدف ميتكتبش فوقه، والاتنين جوه مجلدات التطبيق. */
+            @JavascriptInterface public String repairMove(String from, String to) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"untrusted\"}"; }
+                String a = repairRoot(from), b = repairRoot(to);
+                if (a == null || b == null) { return "{\"ok\":false,\"why\":\"path\"}"; }
+                java.io.File src = new java.io.File(a), dst = new java.io.File(b);
+                if (!src.isFile()) { return "{\"ok\":false,\"why\":\"missing\"}"; }
+                if (dst.exists()) { return "{\"ok\":false,\"why\":\"exists\"}"; }
+                try {
+                    java.io.File parent = dst.getParentFile();
+                    if (parent != null && !parent.isDirectory() && !parent.mkdirs()) { return "{\"ok\":false,\"why\":\"mkdir\"}"; }
+                    if (!src.renameTo(dst)) { return "{\"ok\":false,\"why\":\"rename\"}"; }
+                    return "{\"ok\":true,\"to\":\"" + b.replace("\"", "") + "\"}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"rename\"}";
+                }
+            }
+
+            /** الحجر: الملف التالف بيتزح لمكان مالوش رجوع لمسار التشغيل. */
+            @JavascriptInterface public String repairQuarantine(String path, String id) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"untrusted\"}"; }
+                String a = repairRoot(path);
+                if (a == null) { return "{\"ok\":false,\"why\":\"path\"}"; }
+                java.io.File src = new java.io.File(a);
+                if (!src.isFile()) { return "{\"ok\":false,\"why\":\"missing\"}"; }
+                String tag = (id == null || id.trim().isEmpty()) ? "unknown" : id.trim().replaceAll("[^A-Za-z0-9_.-]", "_");
+                java.io.File dir = new java.io.File(getFilesDir(), "repair/quarantine");
+                if (!dir.isDirectory() && !dir.mkdirs()) { return "{\"ok\":false,\"why\":\"mkdir\"}"; }
+                java.io.File dst = new java.io.File(dir, System.currentTimeMillis() + "-" + tag + "-" + src.getName());
+                try {
+                    if (!src.renameTo(dst)) { return "{\"ok\":false,\"why\":\"rename\"}"; }
+                    return "{\"ok\":true,\"to\":\"" + dst.getAbsolutePath().replace("\"", "") + "\"}";
+                } catch (Throwable t) {
+                    return "{\"ok\":false,\"why\":\"rename\"}";
+                }
+            }
+
+            /** حالة الوضع ومين ماسك المايك، بنص واحد للصفحة. */
+            @JavascriptInterface public String seeWithMeState() {
+                if (!isTrustedCaller()) { return "{\"on\":false}"; }
+                boolean on = com.builder.htmlapp.see.SeeWithMeService.isOn(MainActivity.this);
+                String mic = "";
+                try { mic = com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.snapshot().replace("\"", ""); } catch (Throwable ignored) {}
+                return "{\"on\":" + on + ",\"mic\":\"" + mic + "\"}";
+            }
+
             @JavascriptInterface public void toast(String message) {
                 if (!isTrustedCaller()) { return; }
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();

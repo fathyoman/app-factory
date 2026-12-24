@@ -29,7 +29,8 @@ async function askWith(store, remote) {
   };
   sb.window.window = sb.window;
   vm.createContext(sb);
-  for (const f of ['nvOtaStored', 'nvOtaAnswer']) { const src = fnSource(f); if (src) { vm.runInContext(src, sb); } }
+  sb.nvVerLabel = (i) => 'نسخة ' + Number(i && i.ver);
+  for (const f of ['nvOtaStored', 'nvRunningLabel', 'nvOtaAnswer']) { const src = fnSource(f); if (src) { vm.runInContext(src, sb); } }
   return await vm.runInContext('nvOtaAnswer()', sb);
 }
 
@@ -38,9 +39,11 @@ const a = await askWith(
   { nvOtaArt: '54', nvOtaSeq: '41', __html: 'x'.repeat(60000) },
   { seq: 42, bundle: { ver: 55, size: 550324 } }
 );
-check(/فيه حزمة v54/.test(a), 'بتقول فيه حزمة في التخزين: ' + a.slice(0, 60));
+/* فتحي (٢٤ ديسمبر): الرد يبدأ بالنسخة اللي هو عليها، وممنوع «مافيش» لوحدها.
+   والحزمة المطبّقة (54 = اللي شغالة) ما تتقالش «لسه ما اطبقتش». */
+check(/^إنت على نسخة 54/.test(a), 'الرد مش بيبدأ بالنسخة الشغالة: ' + a.slice(0, 60));
 check(/v55/.test(a), 'وبتقول فيه تحديث على السيرفر');
-check(/النسخة اللي شغالة/.test(a), 'وبتقول النسخة الشغالة');
+check(!/لسه ما اطبقتش/.test(a), 'بتقول «لسه ما اطبقتش» والحزمة هي الشغالة');
 
 /* ٢) مفيش حزمة في التخزين، بس فيه تحديث على السيرفر */
 const b = await askWith({}, { seq: 42, bundle: { ver: 55, size: 550324 } });

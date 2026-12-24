@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-24-10",
+  "surfaces": ["voice-engine", "navigation", "gemini", "auth-config"],
+  "files": ["ai-agent/index.html", "app/src/main/java/com/builder/htmlapp/MainActivity.java", "app/src/main/AndroidManifest.xml"],
+  "accept": {
+    "ai-agent/index.html": "0af46264ba3d0d106d2ba96efbea6164f4b48e1217e1519d98a5f88864f91d97",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "5c0dcf1a53596bf5d2ae8e61604e4ce88143fa4c7057805bb662c2d8fa46798e",
+    "app/src/main/AndroidManifest.xml": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5"
+  },
+  "reason": "دفعة واحدة: الإصلاح الذاتي مربوط (nova-repair.js محمّل + مسار تلقائي + كارت + أمر «صلّح نفسك» + بريدج قياس/نقل/حجر محصور في مجلدات التطبيق)، والتطبيق بيعمل reload للصفحة بعد الحزمة عشان اللي قدام فتحي يبقى النسخة الجديدة، ورد سؤال التحديث بقى يبدأ بالنسخة الشغالة، وشيل «اقفل التطبيق وافتحه» من مسارات التحديث، وإصدار الحزمة «نسخة N» بدل base.seq، وزرار «شوف معايا» + تسجيل خدمته.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر): كمّل النصين. دفعة واحدة، APK واحد — وسم nova-repair.js، كارت الإصلاح، أمر «صلّح نفسك»، والبريدج الأصلي",
+    "parent (٢٤ ديسمبر): بعد ما الحزمة تتطبق، الصفحة تتبدل في مكانها من غير ما المستخدم يقفل التطبيق — ده أساسي",
+    "parent (٢٤ ديسمبر): أي سؤال عن التحديث يرد بالنسخة الحالية الأول وممنوع «مافيش» لوحدها، و«اقفل وافتح» تتشال",
+    "parent (٢٤ ديسمبر): «مش عايز أخش على الإعدادات وأعمل كل حاجة، خليها هي اللي تعمل كل حاجة»"
+  ],
+  "approved_at": "2026-12-24T02:30:00+02:00",
+  "expires_at": "2027-01-24T02:30:00+02:00",
+  "guard": false
+}
