@@ -243,6 +243,47 @@ class KnowledgeBridge @JvmOverloads constructor(
     }
 
     /**
+     * شكل القاعدة الشغالة: جداول وأعمدة وعدد صفوف. (٢٤ ديسمبر)
+     *
+     * ليه: قاعدة سلمى ممكن يكون اسمها ومخططها مختلف عن اللي الكود بيفترضه. بدل التخمين،
+     * الصفحة بتطلب الشكل ده مرة واحدة، وبيبان بالحرف إيه الموجود — وبعدها التحويل يبقى
+     * على حقائق مش على افتراض. مقفول على أول ٤٠ جدول عشان الرد يفضل صغير.
+     */
+    @JavascriptInterface fun schema(): String {
+        if (!trusted.ok()) return "{}"
+        if (!dbFile.isFile) return JSONObject().put("present", false).toString()
+        return try {
+            android.database.sqlite.SQLiteDatabase.openDatabase(
+                dbFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+            ).use { d ->
+                val arr = org.json.JSONArray()
+                d.rawQuery("select name from sqlite_master where type='table' order by name", null).use { c ->
+                    var n = 0
+                    while (c.moveToNext() && n < 40) {
+                        val name = c.getString(0) ?: continue
+                        if (name.startsWith("sqlite_") || name.startsWith("passages_fts_")) continue
+                        n++
+                        val cols = org.json.JSONArray()
+                        d.rawQuery("pragma table_info('" + name.replace("'", "") + "')", null).use { tc ->
+                            while (tc.moveToNext()) cols.put(tc.getString(1) ?: "")
+                        }
+                        var rows = -1L
+                        try {
+                            d.rawQuery("select count(*) from \"" + name.replace("\"", "") + "\"", null).use { rc ->
+                                if (rc.moveToFirst()) rows = rc.getLong(0)
+                            }
+                        } catch (t: Throwable) { }
+                        arr.put(JSONObject().put("t", name).put("cols", cols).put("rows", rows))
+                    }
+                }
+                JSONObject().put("present", true).put("bytes", dbFile.length()).put("tables", arr).toString()
+            }
+        } catch (t: Throwable) {
+            JSONObject().put("present", true).put("error", (t.message ?: t.javaClass.simpleName).take(120)).toString()
+        }
+    }
+
+    /**
      * بيقرا شكل القاعدة المرشّحة قبل ما تاخد مكان الشغالة.
      * بيرجّع null لو سليمة، أو سبب بالعربي.
      *

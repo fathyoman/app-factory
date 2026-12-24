@@ -248,7 +248,7 @@
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
-- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove
+- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, schema
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled

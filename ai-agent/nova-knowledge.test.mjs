@@ -69,6 +69,14 @@ test('قاعدة مش منزّلة تفرّق عن مفيش نتيجة', () => {
   assert.match(k.format(r).text, /مش منزّلة/);
 });
 
+test('قاعدة موجودة ومكسورة تفرّق عن مش منزّلة', () => {
+  fakeBridge({ status: { ready: false, state: 'broken', lastError: 'ناقصة جداول: passages' } });
+  const r = k.search('الرقية الشرعية');
+  assert.equal(r.state, 'broken');
+  assert.match(k.format(r).text, /مش سليمة/);
+  assert.match(k.format(r).text, /ما اتمسحش/, 'لازم يطمنه إن الملف ما اتمسحش');
+});
+
 test('سؤال من غير كلمات: مفيش تخمين', () => {
   fakeBridge({ status: { ready: true } });
   const r = k.search('ايه');

@@ -130,7 +130,10 @@
     var b = bridge();
     if (!b) { return { state: 'no_bridge', query: query, hits: [] }; }
     var st = nvkStatus();
-    if (!st.ready) { return { state: 'not_downloaded', query: query, hits: [], status: st }; }
+    /* ٢٤ ديسمبر: القاعدة اللي موجودة ومكسورة كانت بتتقري «مش منزّلة». الحالتين مختلفين. */
+    if (!st.ready) {
+      return { state: st.state === 'broken' ? 'broken' : 'not_downloaded', query: query, hits: [], status: st };
+    }
     var req = JSON.stringify({
       q: query, groups: groups, limit: opts.limit || 3,
       disc: opts.disc || null, threshold: opts.threshold || THRESHOLD
@@ -186,6 +189,7 @@
   var STATE_TEXT = {
     no_bridge: 'قاعدة الكتب مش في النسخة دي من التطبيق. مش عطل — النسخة دي أقدم من الإضافة.',
     not_downloaded: 'قاعدة الكتب مش منزّلة على الموبايل لسه. أنزّلها الأول (٢.٤ جيجا) وبعدها أدوّر فيها.',
+    broken: 'قاعدة الكتب موجودة على الموبايل بس مش سليمة (مش قادرة أفتحها أو مخططها ناقص). محتاجة تتحط تاني — والملف القديم ما اتمسحش، فمفيش حاجة ضاعت.',
     no_terms: 'مفيش كلمة في السؤال أدور بيها. قولّي بتدور على إيه بالظبط.',
     no_match: 'مفيش عندي في القاعدة حاجة عن ده.',
     weak: 'مفيش عندي حاجة أكيدة عن ده في القاعدة. فيه مقاطع قريبة، بس مش إجابة — مش هألّف.'
@@ -232,7 +236,7 @@
     var b = bridge();
     if (!b || typeof b.canned !== 'function') { return { state: 'no_bridge' }; }
     var st = nvkStatus();
-    if (!st.ready) { return { state: 'not_downloaded' }; }
+    if (!st.ready) { return { state: st.state === 'broken' ? 'broken' : 'not_downloaded', status: st }; }
     var r = parse(b.canned(String(question || '')));
     if (!r || !r.state) { return { state: 'none' }; }
     if (r.state === 'canned' && r.source && r.source.title) {
@@ -255,7 +259,7 @@
   function nvkAnswer(question, opts) {
     var c = nvkCanned(question);
     if (c.state === 'canned') { return { via: 'canned', state: 'ok', text: c.text, source: c.source, reply: c.reply }; }
-    if (c.state === 'no_bridge' || c.state === 'not_downloaded') {
+    if (c.state === 'no_bridge' || c.state === 'not_downloaded' || c.state === 'broken') {
       return { via: 'model', state: c.state, reason: c.state };
     }
     var r = nvkSearch(question, opts || {});
