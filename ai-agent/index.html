@@ -3672,19 +3672,76 @@ function nvRejectResolve(choice,ctx){
   if(act.deleted){ try{if(ctx&&typeof ctx.del==='function'){ctx.del();}}catch(e){} }
   return act;
 }
-function nvRejectChoice(title,body){
+/* كارت القرار: كارت حقيقي في مسار الصفحة (نفس كلاس الكروت)، فوق مربع التحديث، مش سطر وأزرار
+   تحته. أربع أزرار: احذف / سيبها / ثبّت على كل حال / تقرير. «تقرير» بينسخ تقرير كامل عشان
+   يتبعت زي ما هو، والكارت بيفضل مفتوح بعدها. */
+function nvRejectReport(d){
+  d=d||{};
+  var b=d.info||{}, g=d.gate||{}, meta=d.meta||{};
+  var L=[];
+  L.push('تقرير رفض حزمة — Nova');
+  L.push('الوقت: '+new Date().toLocaleString('ar-EG'));
+  L.push('');
+  L.push('[الحزمة المرفوضة]');
+  L.push('ver: '+String(b.ver||'?')+' | seq: '+String(b.seq||d.seq||'?'));
+  L.push('base: '+String(meta.base||'?')+' | minNative: '+String(meta.minNative||'?'));
+  L.push('size: '+String(b.size||'?')+' بايت');
+  L.push('sha256: '+String(b.sha256||'?'));
+  L.push('path: '+String(b.path||'?'));
+  L.push('');
+  L.push('[الصفحة الشغالة]');
+  L.push('versionCode: '+String(window.__nvVC||'?'));
+  L.push('bundle ver: '+String(localStorage.getItem('nvOtaArt')||'—'));
+  L.push('base/minNative المحفوظين: '+String(localStorage.getItem('nvOtaBase')||'—')+' / '+String(localStorage.getItem('nvOtaMin')||'—'));
+  L.push('');
+  L.push('[سبب الرفض بالحرف]');
+  var why=(g.why||[]);
+  if(!why.length){why=[String(d.why||'')];}
+  why.forEach(function(w,i){L.push((i+1)+'. '+String(w));});
+  if(d.missing&&d.missing.length){L.push('الدوال الناقصة كاملة ('+d.missing.length+'): '+d.missing.join(', '));}
+  L.push('');
+  L.push('[نتيجة الفحوصات]');
+  L.push('parse + الرموز الأساسية + الانحدار + السطح + الحجم/البصمة: '+(g.ok?'عدّت':'فشلت'));
+  L.push('الطريقة: مقارنة نص الصفحة الجديدة بالصفحة الشغالة (دوال، ids، شاشات) + فحص صياغة + فحص حجم/بصمة الحزمة.');
+  L.push('');
+  L.push('[التطبيق]');
+  L.push('versionCode: '+String(window.__nvVC||'?'));
+  L.push('إصدار التطبيق من الجسر: '+String((function(){try{return Android.appVersion();}catch(e){return '—';}})()));
+  return L.join('\n');
+}
+function nvRejectChoice(title,body,d){
   return new Promise(function(res){
-    var d=document.createElement('div');d.id='cfm3';
-    d.innerHTML='<div class="box"><h3></h3><p></p><div class="bt">'+
-      '<button class="no"></button><button class="keep"></button><button class="ok"></button></div></div>';
-    d.querySelector('h3').textContent=title;d.querySelector('p').textContent=body;
-    d.querySelector('.no').textContent='احذف';
-    d.querySelector('.keep').textContent='سيبها';
-    d.querySelector('.ok').textContent='ثبّت على كل حال';
-    d.querySelector('.no').onclick=function(){d.remove();res('delete');};
-    d.querySelector('.keep').onclick=function(){d.remove();res('keep');};
-    d.querySelector('.ok').onclick=function(){d.remove();res('force');};
-    document.body.appendChild(d);
+    var host=document.getElementById('otaNote');
+    var card=document.createElement('div');
+    card.className='card';
+    card.id='rejectCard';
+    card.style.margin='10px 0';
+    var h=document.createElement('div');
+    h.style.cssText='font-weight:700;font-size:15px;margin:2px 0 6px';
+    h.textContent=title;
+    var pEl=document.createElement('div');
+    pEl.style.cssText='font-size:13px;line-height:1.7;color:#cbd5e1;white-space:pre-wrap';
+    pEl.textContent=body;
+    var row=document.createElement('div');
+    row.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+    function mk(label,bg,fn){var b2=document.createElement('button');b2.type='button';b2.textContent=label;
+      b2.style.cssText='background:'+bg+';color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:13px';
+      b2.onclick=fn;row.appendChild(b2);return b2;}
+    mk('احذف','#b91c1c',function(){card.remove();res('delete');});
+    mk('سيبها','#334155',function(){card.remove();res('keep');});
+    mk('ثبّت على كل حال','#0e7490',function(){card.remove();res('force');});
+    mk('تقرير','#1f2937',function(){
+      var txt=nvRejectReport(d);
+      var done=function(ok){pEl.textContent=(ok?'اتنسخ التقرير — الصقه في تليجرام زي ما هو.':txt);};
+      try{
+        if(window.Android&&Android.copyText){Android.copyText(txt);done(true);}
+        else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){done(true);},function(){done(false);});}
+        else{done(false);}
+      }catch(e){done(false);}
+    });
+    card.appendChild(h);card.appendChild(pEl);card.appendChild(row);
+    if(host&&host.parentNode){host.parentNode.insertBefore(card,host);}
+    else{document.body.appendChild(card);}
   });
 }
 async function nvOtaDownload(info){
@@ -3692,6 +3749,16 @@ async function nvOtaDownload(info){
   if(!info||!info.path){throw new Error('مفيش مسار للحزمة في ota.json');}
   if(info.size>4000000){throw new Error('الملف أكبر من المتوقع');}
   var shown=nvVerLabel(info);
+  /* مفيش بايت على داتا الموبايل: بنقول الحجم ونستنى واي فاي. */
+  try{
+    var _c=navigator.connection||navigator.mozConnection||navigator.webkitConnection||null;
+    var _ty=_c&&_c.type?_c.type:'';
+    if(_ty&&_ty!=='wifi'&&_ty!=='ethernet'&&_ty!=='unknown'){
+      nvOtaMsg('التحديث '+shown+' حجمه '+Math.max(1,Math.round(info.size/1024))+' كيلو، وإنت مش على واي فاي. مش هنزّل على الداتا؛ وصّل واي فاي وهو هيكمّل لوحده.');
+      nvRepairLastWrite({kind:'download',state:'stopped',got:0,want:Number(info.size||0),path:info.path,sha256:String(info.sha||''),target:'',reason:'mobile-data'});
+      return;
+    }
+  }catch(e){}
   nvOtaMsg('بنزّل التحديث '+shown+' ('+Math.max(1,Math.round(info.size/1024))+' كيلو)…');
   /* من raw من غير توكن: الريبو عام، والحزمة ملف عادي جواه. التنزيل بيتقرا بشرائح، وفيه
      زرار إيقاف بيلغي الطلب فعلًا، ومابيسيبش حزمة نص-نازلة تتخزن على إنها تحديث. */
@@ -3755,7 +3822,7 @@ async function nvOtaDownload(info){
     try{nvLog('ota','gate rejected v'+String(info.ver||'?')+' | '+_gate.why.join(' | '));}catch(e){}
     var _lforce=false;
     try{
-      var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why);
+      var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why,{info:info,gate:_gate,meta:meta,seq:info.seq,why:_why});
       var _lact=nvRejectResolve(_ldec,{del:function(){try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}}});
       if(_lact.deleted){
         nvOtaMsg('الحزمة المرفوضة اتشالت. النسخة الشغالة زي ما هي.');
@@ -9309,6 +9376,18 @@ function seeTog(){
   addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «روح على واتساب وابعت…»، وقول «اقفلي» لما تخلص. الشاشات اللي فيها بنك أو باسورد مش هقراها.');
 }
 try{seeSync();}catch(e){}
+/* فحص دوري خفيف وهي مفتوحة: طلب المانيفست بس، ومن غير wake lock، وبيتخطى لما الشاشة مقفولة. */
+(function(){
+  if(window.__nvPeriodic)return;window.__nvPeriodic=1;
+  setInterval(function(){
+    try{
+      if(document.hidden)return;
+      if(!window.nvAutoOta)return;
+      if(navigator.onLine===false)return;
+      nvAutoOta(true);
+    }catch(e){}
+  },12*60*1000);
+})();
 document.addEventListener('visibilitychange',function(){if(!document.hidden){try{seeSync();}catch(e){}}});
 
 renderWake();
