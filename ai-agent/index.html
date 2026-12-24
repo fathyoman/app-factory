@@ -9449,13 +9449,32 @@ window.nvSelfRepair=nvSelfRepair;
 var SEE={on:false};
 function seePaint(){
   var b=document.getElementById('seeBtn');if(!b){return;}
-  b.style.color=SEE.on?'#ff8a80':'#94a3b8';
+  /* الحالة تبان قبل الدوس: أحمر = شغالة، أصفر = الخدمة مش مفعّلة، رمادي = جاهزة. */
+  b.style.color=SEE.on?'#ff8a80':(SEE.a11y===false?'#fbbf24':'#94a3b8');
   b.style.background=SEE.on?'rgba(255,82,82,.18)':'transparent';
-  b.title=SEE.on?'شوف معايا شغالة — دوس تقفل':'شوف معايا';
+  b.title=SEE.on?'شوف معايا شغالة — دوس تقفل':(SEE.a11y===false?'شوف معايا: محتاجة تفعيل خدمة نوفا من إعدادات تسهيل الاستخدام':'شوف معايا');
+}
+/* الخدمة مفعّلة ولا لأ — قراءة بس، من غير أي تنقّل. */
+function nvSeeA11y(){
+  try{
+    if(window.Android&&Android.seeWithMeState){
+      var s=JSON.parse(Android.seeWithMeState()||'{}');
+      if(typeof s.a11y==='boolean'){SEE.a11y=s.a11y;return s.a11y;}
+    }
+  }catch(e){}
+  return null;
 }
 function seeSync(){
   try{if(!window.Android||!Android.seeWithMeState){return;}
-    var s=JSON.parse(Android.seeWithMeState()||'{}');SEE.on=!!s.on;seePaint();}catch(e){}
+    var s=JSON.parse(Android.seeWithMeState()||'{}');SEE.on=!!s.on;
+    if(typeof s.a11y==='boolean'){SEE.a11y=s.a11y;}
+    seePaint();
+    /* رجع من صفحة الإعدادات: لو الخدمة اتفعّلت نكمّل على طول، ولو لسه نقولها له. */
+    if(SEE.pending){
+      if(SEE.a11y){SEE.pending=false;seeStart();}
+      else if(!SEE.waitSaid){SEE.waitSaid=true;addMsg('bot','لسه خدمة نوفا مش مفعّلة. من إعدادات «تسهيل الاستخدام» فعّل «نوفا»، وبعدها دوس على العين تاني.');}
+    }
+  }catch(e){}
 }
 /* «اقفلي» في الشات بيقفل «شوف معايا» فعلًا: الشريط يختفي، ومفيش كتلة تعليمات بعدها. */
 function nvSeeStop(txt){
@@ -9468,18 +9487,33 @@ function nvSeeStop(txt){
   var i=document.getElementById('input');if(i){i.value='';}
   return true;
 }
+function seeStart(){
+  var r='';try{r=String(Android.seeWithMe(true)||'');}catch(e){r='';}
+  if(r!=='ok'){
+    /* مفيش تنقّل من هنا: بنقول الحقيقة بس. */
+    addMsg('bot',r==='no-a11y'?'خدمة نوفا لسه مش مفعّلة، فمش هقدر أشوف الشاشة. فعّلها من إعدادات «تسهيل الاستخدام» الأول.':'مش عارف أشغّل «شوف معايا» دلوقتي. جرّب تاني، ولو كررت هبعتلك السبب.');
+    SEE.pending=(r==='no-a11y');
+    return false;
+  }
+  SEE.on=true;SEE.a11y=true;SEE.pending=false;seePaint();
+  /* كتلة التعليمات مرة واحدة عند التشغيل بس — مش مع كل رسالة. */
+  if(SEE.said){return true;}
+  SEE.said=true;
+  addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «روح على واتساب وابعت…»، وقول «اقفلي» لما تخلص. الشاشة بتتقري بس وأنت بتسأل.');
+  return true;
+}
 function seeTog(){
   if(!window.Android||!Android.seeWithMe){addMsg('bot','وضع «شوف معايا» بيشتغل من التطبيق بس.');return;}
-  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;SEE.said=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
-  var r='';try{r=String(Android.seeWithMe(true)||'');}catch(e){r='';}
-  /* مفيش تعليمات إعدادات: لو الخدمة مقفولة، التطبيق بيفتح شاشتها بنفسه بضغطة واحدة. */
-  if(r==='no-a11y'){addMsg('bot','فاضل حاجة واحدة من عند أندرويد نفسه: فعّل خدمة نوفا في الشاشة اللي فتحتها، وهترجع هنا لوحدها. بعد كده مفيش إعدادات تاني.');return;}
-  if(r!=='ok'){addMsg('bot','مش عارف أشغّل «شوف معايا» دلوقتي. جرّب تاني، ولو كررت هبعتلك السبب.');return;}
-  SEE.on=true;seePaint();
-  /* كتلة التعليمات مرة واحدة عند التشغيل بس. */
-  if(SEE.said){return;}
-  SEE.said=true;
-  addMsg('bot','«شوف معايا» شغالة. اسألني «إنت شايفة إيه؟» أو قول «دوس على …» أو «روح على واتساب وابعت…»، وقول «اقفلي» لما تخلص. الشاشات اللي فيها بنك أو باسورد مش هقراها.');
+  if(SEE.on){try{Android.seeWithMe(false);}catch(e){}SEE.on=false;SEE.said=false;SEE.pending=false;seePaint();addMsg('bot','قفلت «شوف معايا».');return;}
+  /* الكلام قبل التحويل: الخدمة مقفولة = الشرح الأول، وبعدين الصفحة تتفتح بضغطة منه. */
+  var a11y=nvSeeA11y();
+  if(a11y===false){
+    addMsg('bot','«شوف معايا» محتاجة تفعيل خدمة نوفا مرة واحدة من إعدادات «تسهيل الاستخدام»، وبعدها هشتغل لوحدي من غير ما تفتحها تاني. هفتحلك الصفحة دلوقتي — فعّل «نوفا» وارجع، وهكمّل أنا.');
+    SEE.pending=true;SEE.waitSaid=false;seePaint();
+    try{if(Android.seeWithMeOpenSettings){Android.seeWithMeOpenSettings();}}catch(e){}
+    return;
+  }
+  seeStart();
 }
 try{seeSync();}catch(e){}
 /* فحص دوري خفيف وهي مفتوحة: طلب المانيفست بس، ومن غير wake lock، وبيتخطى لما الشاشة مقفولة. */

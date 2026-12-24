@@ -64,5 +64,18 @@ check(!/NV_AUTOOTA_AT/.test(page), 'لسه فيه متغيّر ذاكرة للخ
 check(/nvAutoSaid/.test(page), 'سطر «لقيت نسخة جديدة» مش مقيّد بنسخة');
 check(/var VC=nvVc\(\),info=null/.test(page), 'المسار اليدوي (nvOtaShow) لسه بيقرا __nvVC مباشرة');
 
+/* ١٠) زرار العين: مفيش تنقّل من غير كلام، والحالة بتبان قبل الدوس. */
+const seeAt = page.indexOf('function seeTog(){');
+const seeEnd = page.indexOf('try{seeSync();}catch(e){}', seeAt);
+const seeBlock = seeAt > 0 && seeEnd > seeAt ? page.slice(seeAt, seeEnd) : '';
+check(seeBlock.length > 0, 'بلوك seeTog مش موجود');
+check(/nvSeeA11y\(\)/.test(seeBlock), 'seeTog مش بتقرا حالة الخدمة قبل ما تدوس');
+check(seeBlock.indexOf('محتاجة تفعيل خدمة نوفا') > 0 && seeBlock.indexOf('محتاجة تفعيل خدمة نوفا') < seeBlock.indexOf('seeWithMeOpenSettings'),
+  'الكلام مش قبل فتح صفحة الإعدادات');
+check(!/location\.|location\.href|open\(/.test(seeBlock), 'فيه تنقّل من الصفحة نفسها');
+check(/a11y===false/.test(page) && /SEE\.a11y/.test(page), 'حالة الخدمة مش بتترسم على الزرار');
+check(/s\.a11y/.test(page), 'الصفحة مش بتقرا a11y من الجسر');
+check(/if\(SEE\.pending\)/.test(page), 'مفيش متابعة بعد الرجوع من الإعدادات');
+
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);

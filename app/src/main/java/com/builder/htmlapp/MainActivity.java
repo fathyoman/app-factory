@@ -2407,11 +2407,10 @@ public class MainActivity extends Activity {
                         stopService(new android.content.Intent(MainActivity.this, com.builder.htmlapp.see.SeeWithMeService.class));
                         return "ok";
                     }
+                    /* الخدمة مش مفعّلة: مفيش تنقّل من هنا. فتحي ٢٤ ديسمبر: «اتكت عليه حولتني لصفحة» —
+                       القفزة دي كانت من السطر ده. الصفحة بقت تقول الكلام الأول، وبتنادي
+                       seeWithMeOpenSettings لما هو يوافق، فالصفحة بتتفتح بضغطة منه مش لوحدها. */
                     if (com.builder.htmlapp.NovaAccessibilityService.instance == null) {
-                        try {
-                            startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-                        } catch (Throwable ignored) { }
                         return "no-a11y";
                     }
                     android.content.Intent i = new android.content.Intent(MainActivity.this, com.builder.htmlapp.see.SeeWithMeService.class);
@@ -2502,12 +2501,26 @@ public class MainActivity extends Activity {
             }
 
             /** حالة الوضع ومين ماسك المايك، بنص واحد للصفحة. */
+            /** بتفتح صفحة «تسهيل الاستخدام» لما الصفحة تقول إنها قالت الكلام لفتحي. مفيش تنقّل من غيرها. */
+            @JavascriptInterface public boolean seeWithMeOpenSettings() {
+                if (!isTrustedCaller()) { return false; }
+                try {
+                    startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
+            }
             @JavascriptInterface public String seeWithMeState() {
                 if (!isTrustedCaller()) { return "{\"on\":false}"; }
                 boolean on = com.builder.htmlapp.see.SeeWithMeService.isOn(MainActivity.this);
+                /* a11y: هل خدمة نوفا مفعّلة دلوقتي؟ الصفحة محتاجاها قبل ما تدوس، عشان الزرار يوضّح
+                   الحالة قبل الضغط، والكلام يتقال قبل أي انتقال لصفحة الإعدادات. */
+                boolean a11y = com.builder.htmlapp.NovaAccessibilityService.instance != null;
                 String mic = "";
                 try { mic = com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.snapshot().replace("\"", ""); } catch (Throwable ignored) {}
-                return "{\"on\":" + on + ",\"mic\":\"" + mic + "\"}";
+                return "{\"on\":" + on + ",\"a11y\":" + a11y + ",\"mic\":\"" + mic + "\"}";
             }
 
             @JavascriptInterface public void toast(String message) {

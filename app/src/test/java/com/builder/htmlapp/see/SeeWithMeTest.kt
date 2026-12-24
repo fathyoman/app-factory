@@ -90,4 +90,28 @@ class SeeWithMeTest {
         assertEquals(true, out.length > SeeWithMe.MAX_READ)
         assertEquals(true, out.endsWith("والباقي كتير."))
     }
+
+    /**
+     * «اتكت عليه حولتني لصفحة» (فتحي ٢٤ ديسمبر): زرار العين كان بيفتح إعدادات تسهيل الاستخدام من
+     * غير كلام. التنقّل بقى في دالة لوحدها، والصفحة بتناديها بعد ما تقول لفتحي. الاختبار ده بيقرا
+     * مصدر MainActivity وبيتأكد إن seeWithMe نفسه مابيفتحش أي صفحة.
+     */
+    private fun mainActivitySource(): String {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val f = java.io.File(d, "app/src/main/java/com/builder/htmlapp/MainActivity.java")
+        org.junit.Assert.assertTrue("MainActivity.java مش موجود", f.exists())
+        return f.readText()
+    }
+
+    @Test fun seeWithMeDoesNotNavigateOnItsOwn() {
+        val src = mainActivitySource()
+        val at = src.indexOf("public String seeWithMe(boolean on)")
+        org.junit.Assert.assertTrue("seeWithMe مش موجودة", at > 0)
+        val end = src.indexOf("@JavascriptInterface", at + 10)
+        val body = src.substring(at, if (end > at) end else src.length)
+        org.junit.Assert.assertTrue("seeWithMe لسه بتفتح صفحة الإعدادات", !body.contains("ACTION_ACCESSIBILITY_SETTINGS"))
+        org.junit.Assert.assertTrue("التنقّل مبقاش في دالة مستقلة", src.contains("seeWithMeOpenSettings"))
+        org.junit.Assert.assertTrue("الحالة مش بتقول إن الخدمة مفعّلة ولا لأ", src.contains("\"a11y\":"))
+    }
 }
