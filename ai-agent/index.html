@@ -5874,7 +5874,9 @@ function nvForgeMyTools(a){
 /* ===== أدوات مركّبة: محلية بس، تعريف وتنفيذ ونتيجة على الموبايل =====
    مفيش تسجيل في TOOLS ومفيش composeSync: TOOLS هي جدول السحابة.
    السجل المحلي هو NovaCompose نفسه، والموديل المحلي بس هو اللي يشوفه. */
-var NV_COMPOSE_GRAMMAR='أدوات منطق محلية: لو فتحي طلب أداة تحسب أو تسجل بقاعدة، عرّفها بـJSON بس: {"tool":"define_tool","args":{"definition":"<JSON string>"}}. التعريف: {"v":1,"name":"snake_case","title_ar":"اسم عربي","desc_ar":"بيعمل ايه","keywords_ar":["كلمة"],"params":[{"name":"action","type":"enum","values":["log","status"],"default":"log"}],"steps":[…]}. خطوات بس: {"op":"today","as":"t"} {"op":"state_get","key":"last","as":"last","default":{"lit":""}} {"op":"state_set","key":"last","value":EXPR} {"op":"let","as":"x","value":EXPR} {"op":"if","cond":EXPR,"then":[…],"else":[…]} {"op":"call","tool":"schedule_reminder","args":{"title":EXPR,"seconds":EXPR},"as":"r"} {"op":"return","value":EXPR}. EXPR شجرة: {"lit":1} {"var":"x"} {"op":"+","a":EXPR,"b":EXPR} عمليات + - * / % == != < <= > >= and or not؛ {"fn":"days_between","args":[EXPR,EXPR]} دوال min max round abs len days_between؛ {"get":{"var":"t"},"key":"date"}؛ {"tpl":"النتيجة {x}"}. call بس من: now calc list_tasks list_reminders schedule_reminder notify save_note add_task card_add tasbeeh wird_log. ممنوع كتب ونت وملفات وإرسال وكود. لو التعريف اترفض، صلّح السبب وابعت define_tool مرة كمان. بعد التعريف نادي الأداة باسم comp_ في نفس الدور. كل أثر هيتسأل عنه فتحي قبل تنفيذه كل مرة، فمتوعدش إن حاجة اتنفذت قبل ما النتيجة ترجع.';
+/* ٢٤ ديسمبر (فتحي): الأدوات تقدر تقرا وتضيف تذكيرات (list_reminders/schedule_reminder في
+   البدائيات). الحد الصريح: المنبه نفسه مش بيشغّل أداة — ده محتاج نسخة كاملة. */
+var NV_COMPOSE_GRAMMAR='أدوات منطق محلية (تقدر تقرا التذكيرات وتضيف تذكير — والمنبه نفسه مش هيشغّل أداة): لو فتحي طلب أداة تحسب أو تسجل بقاعدة، عرّفها بـJSON بس: {"tool":"define_tool","args":{"definition":"<JSON string>"}}. التعريف: {"v":1,"name":"snake_case","title_ar":"اسم عربي","desc_ar":"بيعمل ايه","keywords_ar":["كلمة"],"params":[{"name":"action","type":"enum","values":["log","status"],"default":"log"}],"steps":[…]}. خطوات بس: {"op":"today","as":"t"} {"op":"state_get","key":"last","as":"last","default":{"lit":""}} {"op":"state_set","key":"last","value":EXPR} {"op":"let","as":"x","value":EXPR} {"op":"if","cond":EXPR,"then":[…],"else":[…]} {"op":"call","tool":"schedule_reminder","args":{"title":EXPR,"seconds":EXPR},"as":"r"} {"op":"return","value":EXPR}. EXPR شجرة: {"lit":1} {"var":"x"} {"op":"+","a":EXPR,"b":EXPR} عمليات + - * / % == != < <= > >= and or not؛ {"fn":"days_between","args":[EXPR,EXPR]} دوال min max round abs len days_between؛ {"get":{"var":"t"},"key":"date"}؛ {"tpl":"النتيجة {x}"}. call بس من: now calc list_tasks list_reminders schedule_reminder notify save_note add_task card_add tasbeeh wird_log. ممنوع كتب ونت وملفات وإرسال وكود. لو التعريف اترفض، صلّح السبب وابعت define_tool مرة كمان. بعد التعريف نادي الأداة باسم comp_ في نفس الدور. كل أثر هيتسأل عنه فتحي قبل تنفيذه كل مرة، فمتوعدش إن حاجة اتنفذت قبل ما النتيجة ترجع.';
 var NV_PRIM_AR={schedule_reminder:'يعمل تذكير',notify:'يبعت إشعار',save_note:'يحفظ ملاحظة',
   add_task:'يضيف مهمة',card_add:'يضيف كارت مراجعة',tasbeeh:'يعدّل عدّاد التسبيح',wird_log:'يسجل في الورد'};
 function nvComposeLocalNames(){
@@ -9810,6 +9812,32 @@ try{seeSync();}catch(e){}
       if(!window.nvAutoOta)return;
       if(navigator.onLine===false)return;
       nvAutoOta(true);
+      /* ٢٤ ديسمبر (فتحي): «طورني» التلقائية + تحليل الروتين — عند فتح التطبيق بس.
+         اقتراح واحد في كارت، والموافقة قبل أي تسجيل. مفيش تنفيذ محلي: البناء بره الجهاز. */
+      try{
+        setTimeout(function(){
+          try{
+            if(!window.NovaDevelop||typeof NovaDevelop.autoPropose!=='function'){return;}
+            var _p=NovaDevelop.autoPropose();
+            if(!_p||!_p.request){return;}
+            var _key='nvDevAutoSaid';
+            var _sig=String(_p.request.file)+'|'+String(_p.request.note).slice(0,40);
+            try{if(localStorage.getItem(_key)===_sig){return;}localStorage.setItem(_key,_sig);}catch(e){}
+            var _facts='';
+            try{_facts=NovaDevelop.routineFacts().join('\n');}catch(e){}
+            confirmCard('اقتراح تطوير من «طورني»',
+              NovaDevelop.requestText(_p.request)
+              +'\n\n'+(_facts?('تحليل روتينك (من بيانات الجهاز):\n'+_facts+'\n\n'):'')
+              +'لو وافقت، هتسجّل الطلب بحالة «مستني تنفيذ». مفيش تعديل بيحصل على الجهاز، ومفيش تعديل ذاتي: '
+              +'التنفيذ والبناء بره الجهاز ويرجعلك حزمة.',
+              'سجّل الطلب').then(function(ok){
+                if(!ok){return;}
+                try{NovaDevelop.addRequest(_p.request);}catch(e){}
+                addMsg('bot','سجّلت طلب التطوير. مش هيتنفذ على الجهاز — التنفيذ والبناء بره الجهاز ويرجعلك حزمة.');
+              });
+          }catch(e){}
+        },4000);
+      }catch(e){}
     }catch(e){}
   },12*60*1000);
 })();

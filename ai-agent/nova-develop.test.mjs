@@ -150,3 +150,22 @@ test('المهلة بتعمل محاولة تانية لوحدها، والتا�
   assert.ok(r > 0, 'رسالة الفشل النهائية مش بتقول إنها بعد محاولتين');
   assert.ok(page.indexOf('الرد اتأخر — ابعت تاني.') < 0, 'لسه رسالة المهلة القديمة اللي بتستنى ضغطة');
 });
+
+/* ٢٤ ديسمبر (فتحي): «طورني» التلقائية + تحليل الروتين — بكارت موافقة، وباسم صريح. */
+test('الفحص عند الفتح بيقترح في كارت، وبيقول إن التنفيذ بره الجهاز', () => {
+  const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const dev = readFileSync(new URL('./nova-develop.js', import.meta.url), 'utf8');
+  assert.match(dev, /function autoPropose\(/, 'مفيش فحص تلقائي');
+  assert.match(dev, /function routineFacts\(/, 'مفيش تحليل روتين');
+  assert.match(dev, /مفيش تحليل وهو مقفول/, 'الحد مش مذكور في تحليل الروتين');
+  const at = page.indexOf('NovaDevelop.autoPropose()');
+  assert.ok(at > 0, 'الصفحة مش بتنادي الفحص التلقائي');
+  const block = page.slice(at, at + 1200);
+  assert.match(block, /confirmCard\(/, 'الاقتراح مش في كارت موافقة');
+  assert.match(block, /addRequest\(/, 'الموافقة مش بتسجل الطلب');
+  assert.match(block, /التنفيذ والبناء بره الجهاز/, 'الصفحة مش بتقول إن التنفيذ بره الجهاز');
+  assert.match(block, /nvDevAutoSaid/, 'مفيش منع تكرار نفس الاقتراح كل فتحة');
+  /* اسم صريح: مفيش «مساعد استباقي». */
+  assert.ok(page.indexOf('المساعد الاستباقي') < 0, 'لسه فيه اسم بيوعد بأكتر من الواقع');
+  assert.match(page, /المنبه نفسه مش هيشغّل أداة/, 'حد التذكيرات مش مذكور');
+});

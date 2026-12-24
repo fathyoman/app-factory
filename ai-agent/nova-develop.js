@@ -330,9 +330,45 @@
     if (p) { p.classList.remove('open'); }
   }
 
+  /* ---------- ٢٤ ديسمبر: الفحص عند الفتح + تحليل الروتين ---------- */
+  /* «طورني» التلقائية: بتفحص الملاحظات والطلبات لما التطبيق يتفتح، وتطلع اقتراح واحد محدد
+     (ملف/تغيير/تحقق) في كارت. مفيش تنفيذ من غير موافقة، ومفيش تنفيذ محلي أصلًا —
+     البناء بره الجهاز (build-nova-web.yml)، وده بيتقال صريح. */
+  function autoPropose() {
+    var reqs = requests();
+    var nts = notes();
+    if (!nts.length) { return null; }
+    var last = reqs.length ? reqs[reqs.length - 1] : null;
+    if (last && last.status === 'مستني تنفيذ') { return null; }
+    var note = nts[nts.length - 1];
+    var r = requestOf(note.text);
+    return { request: r, noteAt: note.at };
+  }
+  /* تحليل الروتين: أرقام من بيانات محفوظة على الجهاز بس. الاسم باللي هي بتعمله. */
+  function routineFacts() {
+    var out = [];
+    var nts = notes(), reqs = requests(), sg = suggestions();
+    out.push('• ملاحظات «طورني»: ' + nts.length + ' · طلبات مسجلة: ' + reqs.length + ' · اقتراحات: ' + sg.length);
+    var areas = {};
+    nts.forEach(function (n) {
+      var r = requestOf(n.text);
+      var k = String(r.file || '').split(' ')[0];
+      if (k && k !== 'لسه') { areas[k] = (areas[k] || 0) + 1; }
+    });
+    var keys = Object.keys(areas).sort(function (a, b) { return areas[b] - areas[a]; });
+    if (keys.length) {
+      out.push('• أكتر حاجة بتتكرر في ملاحظاتك: ' + keys.slice(0, 3).map(function (k) { return k + ' (' + areas[k] + ')'; }).join(' · '));
+    } else {
+      out.push('• أكتر حاجة بتتكرر: مش مقيس (لسه مفيش ملاحظات كفاية)');
+    }
+    out.push('• ده بيشتغل والتطبيق مفتوح بس. مفيش تحليل وهو مقفول — ده محتاج شغل native.');
+    return out;
+  }
   window.NovaDevelop = {
     open: open, close: close, save: save,
-    notes: notes, suggestions: suggestions, suggest: suggest, addNote: addNote
+    notes: notes, suggestions: suggestions, suggest: suggest, addNote: addNote,
+    requests: requests, addRequest: addRequest, requestOf: requestOf, requestText: requestText,
+    autoPropose: autoPropose, routineFacts: routineFacts
   };
   window.nvDevOpen = open;
 })();
