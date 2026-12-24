@@ -57,11 +57,13 @@ class EmbedInstall(private val ctx: Context) {
         var doneBefore = if (modelReady(ctx)) EmbedFiles.MODEL_BYTES else 0L
         if (tokenizerReady(ctx)) doneBefore += EmbedFiles.TOKENIZER_BYTES
 
+        /* الرابط بيتبني من مسار الملف جوه المستودع، والملف بيتخزن باسمه المحلي. الخلط بينهم
+           كان عيب 1338: طلب 404 والتقدم فضل صفر من غير رسالة. */
         val jobs = listOf(
-            Triple(EmbedFiles.MODEL_NAME, EmbedFiles.model(ctx), EmbedFiles.MODEL_BYTES to EmbedFiles.MODEL_SHA256),
-            Triple(EmbedFiles.TOKENIZER_NAME, EmbedFiles.tokenizer(ctx), EmbedFiles.TOKENIZER_BYTES to EmbedFiles.TOKENIZER_SHA256)
+            Triple(EmbedFiles.modelUrl(), EmbedFiles.model(ctx), EmbedFiles.MODEL_BYTES to EmbedFiles.MODEL_SHA256),
+            Triple(EmbedFiles.tokenizerUrl(), EmbedFiles.tokenizer(ctx), EmbedFiles.TOKENIZER_BYTES to EmbedFiles.TOKENIZER_SHA256)
         )
-        for ((name, dest, pin) in jobs) {
+        for ((url, dest, pin) in jobs) {
             val (bytes, sha) = pin
             if (matches(dest, bytes, sha)) continue
             val part = File(dest.absolutePath + ".part")
@@ -71,7 +73,7 @@ class EmbedInstall(private val ctx: Context) {
                 open = { url -> openRange(url, 0L) },
                 openAt = { url, from -> openRange(url, from) },
                 freeBytes = { EmbedFiles.dir(ctx).usableSpace },
-                url = EmbedFiles.url(name),
+                url = url,
                 size = bytes,
                 sha256 = sha,
                 onProgress = { written ->

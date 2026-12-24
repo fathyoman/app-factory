@@ -15,8 +15,18 @@ object EmbedFiles {
     const val REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
     const val HOST = "huggingface.co"
 
-    /** Measured 24 December 2026 on the quantised file itself, not estimated. */
+    /**
+     * اسم الملف على الجهاز، ومساره جوه المستودع — الاتنين مش حاجة واحدة.
+     *
+     * العيب (٢٤ ديسمبر، 1338): كان فيه مسار واحد بس، فالاتنين كانوا «model_quantized.onnx»،
+     * والرابط بقى `.../resolve/<rev>/model_quantized.onnx` وده **404** لأن الملف جوه مجلد `onnx/`.
+     * النتيجة عند فتحي: الزرار بيقول «بنزّل» والتقدم واقف على ٠ للأبد، ومن غير أي رسالة.
+     * اتأكد بالدليل: نفس المسار بـ`onnx/` بيرد 302، ومن غيره 404.
+     */
     const val MODEL_NAME = "model_quantized.onnx"
+
+    /** المسار الحقيقي جوه المستودع. بيتبني منه الرابط بس؛ الملف بيتخزن باسم [MODEL_NAME]. */
+    const val MODEL_PATH = "onnx/model_quantized.onnx"
     const val MODEL_BYTES = 118_308_185L
     const val MODEL_SHA256 = "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
 
@@ -31,5 +41,9 @@ object EmbedFiles {
 
     fun tokenizer(ctx: android.content.Context): File = File(dir(ctx), TOKENIZER_NAME)
 
-    fun url(name: String): String = "https://$HOST/$REPO/resolve/$REVISION/$name"
+    /** رابط الموديل من مساره في المستودع، مش من اسم الملف على الجهاز. */
+    fun modelUrl(): String = "https://$HOST/$REPO/resolve/$REVISION/$MODEL_PATH"
+
+    /** التوكنيزر في جذر المستودع. */
+    fun tokenizerUrl(): String = "https://$HOST/$REPO/resolve/$REVISION/$TOKENIZER_NAME"
 }

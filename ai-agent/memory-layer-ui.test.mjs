@@ -58,3 +58,12 @@ test('the memory page draws the layer when it opens', () => {
   const open = page.slice(page.indexOf('async function openMemory('), page.indexOf('function closeMemory('));
   assert.ok(open.includes('nvMemLayerRender()'), 'الشاشة مابترسمش الطبقة لما تفتح');
 });
+
+test('a failed download is shown with its reason, not as a stuck 0%', () => {
+  const fn = body('nvMemLayerInstall', 'nvMemLayerSelfTest');
+  assert.ok(fn.includes('embedState'), 'الصفحة مابتقراش حالة التنزيل');
+  assert.ok(fn.includes('st.error'), 'خطأ التنزيل مش بيتقرا');
+  assert.ok(fn.includes('التنزيل وقف'), 'مفيش رسالة فشل');
+  const line = body('nvMemLayerLine', 'nvMemLayerFacts');
+  assert.ok(line.includes('emb.error'), 'سطر الحالة مابيقولش آخر خطأ');
+});

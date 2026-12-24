@@ -2743,6 +2743,9 @@ function nvMemLayerLine(){
   var line='بيرد دلوقتي: '+back+(st.model?(' — '+st.model):'')+' · فكتورات: '+(st.vecs||0)+' · صفوف: '+(st.rows||0);
   if(st.why){line+=' · السبب: '+st.why;}
   if(emb&&emb.ready===false){line+=' · الموديل مش منزّل';}
+  /* الخطأ اللي الجسر حافظه لازم يتقال. عيب 1338: التنزيل فشل (404) والصفحة ما قرتش الخطأ،
+     ففتحي شاف «٠٪» وبس، من غير أي سبب. */
+  if(emb&&emb.error){line+=' · آخر محاولة: '+emb.error;}
   el.textContent=line;
 }
 function nvMemLayerFacts(){
@@ -2768,11 +2771,22 @@ function nvMemLayerInstall(){
   if(!started){nvMemMsg('مقدرتش أبدأ التنزيل.');return;}
   nvMemMsg('بنزّل الموديل (≈135 ميجا) — سيب التطبيق مفتوح.');
   var n=0;
+  var lastP=0;
   var t=setInterval(function(){
     n++;
     var p=0;
+    var st=null;
     try{p=Number(NovaMemory.embedProgress())||0;}catch(e){p=0;}
-    nvMemMsg('التنزيل: '+p+'%');
+    try{st=JSON.parse(NovaMemory.embedState()||'{}');}catch(e){st=null;}
+    /* فشل التنزيل بيظهر في الحالة، ومش بيتخمّن من الرقم. لو ظهر خطأ، بنوقف وبنقوله. */
+    if(st&&st.error){
+      clearInterval(t);
+      nvMemMsg('التنزيل وقف: '+st.error);
+      nvMemLayerLine();
+      return;
+    }
+    if(p>lastP){lastP=p;}
+    nvMemMsg('التنزيل: '+p+'%'+(n>15&&p===0?' — لسه مفيش حركة، هقولك لو وقف':''));
     if(p>=100||n>360){clearInterval(t);nvMemLayerLine();nvMemMsg(p>=100?'الموديل جاهز.':'التنزيل لسه ماخلصش — شوف الحالة تحت.');}
   },2000);
 }
