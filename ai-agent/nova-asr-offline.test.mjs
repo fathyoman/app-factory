@@ -88,7 +88,9 @@ test('the fallback path (no mic layer) follows the same rule', () => {
   const body = page.slice(at, at + 1400);
   assert.ok(body.indexOf('nvMicEnginePick') > 0, 'mqStart does not consult the pick at all');
   const gated = body.indexOf("if(nvMicEnginePick(_rd,nvAsrCloudOk())==='none')");
-  const cloud = body.indexOf('Android.startVoiceInput()');
+  /* ٢٤ ديسمبر (مراجعة سلمى، بند أ): النداء بقى عبر بوابة واحدة nvStartVoiceInput()،
+     والبوابة نفسها بتفحص الموافقة. الشرط زي ما هو: الرفض قبل النداء. */
+  const cloud = body.indexOf('nvStartVoiceInput(');
   assert.ok(gated > 0, 'mqStart has no refusal branch');
   assert.ok(gated < cloud, 'the cloud call comes before the refusal branch');
 });

@@ -94,7 +94,10 @@ const OPEN_SCREEN_LABELS = { settings: 'الإعدادات', live: 'الشاشة
 const openScreens = (() => {
   const out = [];
   for (const m of page.matchAll(/function (open[A-Z][A-Za-z]*)\(/g)) {
-    const body = page.slice(m.index, m.index + 400);
+    /* ٢٤ ديسمبر: كان ٤٠٠ حرف. أول ما اتضافت بوابة موافقة في openLive، أول getElementById
+       طلع بره النافذة فالشاشة الحية اختفت من الخريطة. النافذة بقت ٧٠٠ عشان أي حارس صغير
+       ميشيلش شاشة من الخريطة. */
+    const body = page.slice(m.index, m.index + 700);
     const idMatch = body.match(/getElementById\(['"]([\w-]+)['"]\)/);
     if (!idMatch) continue;
     out.push({

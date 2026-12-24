@@ -3906,7 +3906,7 @@ async function nvOtaDownload(info){
     var _lforce=false;
     try{
       var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why,{info:info,gate:_gate,meta:meta,seq:info.seq,why:_why});
-      var _lact=nvRejectResolve(_ldec,{del:function(){try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}}});
+      var _lact=nvRejectResolve(_ldec,{del:function(){try{localStorage.removeItem('nvOtaWhy');}catch(e){}}});
       if(_lact.deleted){
         nvOtaMsg('الحزمة المرفوضة اتشالت. النسخة الشغالة زي ما هي.');
         try{nvLog('ota','rejected bundle deleted by user');}catch(e){}
@@ -3943,7 +3943,7 @@ async function nvOtaDownload(info){
     var _fforce=false;
     try{
       var _fdec=await nvRejectChoice('النسخة مرفوضة',_fwhy);
-      var _fact=nvRejectResolve(_fdec,{del:function(){try{localStorage.removeItem('nvOtaArt');localStorage.removeItem('nvOtaSha');}catch(e){}}});
+      var _fact=nvRejectResolve(_fdec,{del:function(){try{localStorage.removeItem('nvOtaWhy');}catch(e){}}});
       if(_fact.deleted){
         nvOtaMsg('النسخة المرفوضة اتشالت. الشغالة زي ما هي.');
         try{nvLog('ota','rejected full copy deleted by user');}catch(e){}
@@ -4033,7 +4033,14 @@ async function nvAutoOta(force){
     if(Number(info.ver||0)<=Number(localStorage.getItem('nvOtaArt')||0)){return;}
     var VC=nvVc();
     if(!VC){return;}
-    if(Number(info.min||0)>VC||Number(info.base||0)<VC){return;}
+    /* ٢٤ ديسمبر (مراجعة سلمى، بند ب): كان بيرجع بصمت لما base<VC، والصفحة بتقبل الأساس الأقدم
+       (nvOtaBaseOk). بقى نفس القاعدة، واللي بيتخطى بيتسجل في التشخيص بدل الصمت. */
+    var _baseOk=(typeof nvOtaBaseOk==='function')?nvOtaBaseOk(info.base,info.min,VC)
+      :(Number(info.min||0)<=VC&&Number(info.base||0)<=VC);
+    if(!_baseOk){
+      try{nvLog('ota','auto skip v'+String(info.ver||'?')+' base '+String(info.base||'?')+' min '+String(info.min||'?')+' vc '+VC);}catch(e){}
+      return;
+    }
     nvAutoOtaMark(now);
     /* السطر ده مرة واحدة لكل نسخة: كان بيتكتب مع كل فحص، فالشات بيتملي نفس الكلام. */
     try{
@@ -9284,6 +9291,14 @@ window.__micHandlers=null;
 /* التفريغ على الجهاز دايمًا، نت أو مفيش نت، ومش مربوط بزرار الوضع بدون نت (طلب فتحي ٢٣ ديسمبر).
    الافتراضي: مفيش سحابة. اللي عايز جوجل بيشغّلها من الإعدادات (aiAsrCloud='1'). */
 function nvAsrCloudOk(){try{return localStorage.getItem('aiAsrCloud')==='1';}catch(e){return false;}}
+/* ٢٤ ديسمبر (مراجعة سلمى، بند أ — قاعدة واحدة): مفيش صوت بيروح لجوجل من غير موافقة.
+   كل مسار بينادي nvStartVoiceInput()، والفحص والرسالة هنا مرة واحدة. أي مسار صوتي جديد
+   لازم يعدّي من هنا كمان — مش نسخة تانية من الشرط. */
+function nvVoiceInputAllowed(){return nvAsrCloudOk();}
+function nvVoiceRefuseText(){return 'التفريغ بصوت جوجل بيبعت صوتك لجوجل، والموافقة دي مقفولة. شغّلها من الإعدادات → «التفريغ الصوتي»، أو نزّل المحدّد السمعي عشان يشتغل محلي. مش هبعت صوتك من غير موافقتك.';}
+function nvStartVoiceInput(){try{if(!nvVoiceInputAllowed()){return {ok:false,why:nvVoiceRefuseText()};}}catch(e){return {ok:false,why:'مش قادر أتأكد من الموافقة، فمش هبعت صوت.'};}
+  try{if(window.Android&&Android.startVoiceInput){Android.startVoiceInput();return {ok:true};}}catch(e){return {ok:false,why:String((e&&e.message)||e)};}
+  return {ok:false,why:'الجسر مش موجود في النسخة دي.'};}
 function nvAsrCloudSet(on){try{localStorage.setItem('aiAsrCloud',on?'1':'0');}catch(e){}nvAsrCloudRender();return nvAsrCloudOk();}
 /* القرار في دالة واحدة عشان يتقاس: الجهاز لو جاهز، والسحابة بس لو مسموح بيها صريح. */
 function nvMicEnginePick(ready,cloudOk){
@@ -9353,7 +9368,7 @@ function mqStart(){if(window.Mic){return micOpen(null);}try{if(window.MicQuiet&&
     try{addStep('التفريغ على الجهاز محتاج المحدّد السمعي، وهو مش نزّل. مش هبعت صوتك للسحابة من غير ما تسمح.');}catch(e){}
     return;
   }
-  try{Android.startVoiceInput();}catch(e){}}
+  var _vi2=nvStartVoiceInput();if(_vi2&&_vi2.ok===false){try{addStep(_vi2.why);}catch(e){}}}
 /* ===== on-device Arabic dictation (NovaVoice bridge, NawahAsr) ===== */
 window.__nvRec=false;
 function nvAsrSt(){try{return JSON.parse(NovaVoice.asrStatus());}catch(e){return {state:'ERROR',percent:0,total:0,ready:false,reason:''};}}
@@ -9436,7 +9451,8 @@ function nvDictationCard(note,sticky){
     g.style.cssText='margin-top:10px;margin-left:8px;padding:10px 16px;border:1px solid #334155;border-radius:12px;background:transparent;color:#94a3b8;font-size:14px';
     g.onclick=function(){
       try{d.parentNode.removeChild(d);}catch(e){}
-      try{Android.startVoiceInput();}catch(e){addStep('\u062c\u0648\u062c\u0644 \u0645\u0634 \u0645\u062a\u0627\u062d \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');}
+      var _vi=nvStartVoiceInput();if(_vi&&_vi.ok===false){try{addStep(_vi.why);}catch(e){}return;}
+      try{}catch(e){addStep('\u062c\u0648\u062c\u0644 \u0645\u0634 \u0645\u062a\u0627\u062d \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629 \u062f\u064a.');}
     };
     d.appendChild(g);
     var gn=document.createElement('div');
@@ -9532,7 +9548,9 @@ window.__onAsrText=function(r){
 })();
 function mqRestore(){try{if(window.MicQuiet){MicQuiet.restore();}}catch(e){}}
 window.mqStart=mqStart;window.mqRestore=mqRestore;
-function startListening(){if(window.Android&&Android.startVoiceInput&&!listening){mqStart();if(wakeOn){listening=true;var b=document.getElementById('micBtn');if(b&&!b.classList.contains('on')){setMic(true);}}else{setMic(true);}}}
+function startListening(){if(window.Android&&Android.startVoiceInput&&!listening){
+  /* بند (أ): وضع النداء كمان بيبعت الصوت — نفس البوابة الواحدة. */
+  var _vi3=nvStartVoiceInput();if(_vi3&&_vi3.ok===false){try{addStep(_vi3.why);}catch(e){}return;}mqStart();if(wakeOn){listening=true;var b=document.getElementById('micBtn');if(b&&!b.classList.contains('on')){setMic(true);}}else{setMic(true);}}}
 function toggleWake(){
   wakeOn=false;return;
   if(liveOn){addStep('اقفل المحادثة الصوتية الأول عشان تشغل وضع النداء.');return;}
@@ -12368,6 +12386,7 @@ function orbLoop(ts){
 }
 function openLive(){
   if(!window.Android||!Android.startVoiceInput){addMsg('bot','المحادثة الصوتية محتاجة تحديث التطبيق.');return;}
+  var _vi4=nvStartVoiceInput();if(!_vi4.ok){addMsg('bot',_vi4.why);return;}
   if(liveOn){return;}
   if(wakeOn){toggleWake();}
   if(listening&&Android.stopVoiceInput){Android.stopVoiceInput();setMic(false);}
@@ -18062,6 +18081,7 @@ function dgExport(){
 function nvDevFacts(){
   var out=[];
   function n(x){return (typeof x==='number'&&isFinite(x))?x:0;}
+  function unmeasured(what){return '• '+what+': مش مقيس';}
   try{
     var forge=0,compose=0;
     try{forge=(window.NovaForge&&NovaForge.list)?NovaForge.list().length:0;}catch(e){forge=0;}
@@ -18078,11 +18098,17 @@ function nvDevFacts(){
     var b=null;try{b=JSON.parse(localStorage.getItem('novaOtaBundle')||'null');}catch(e){b=null;}
     var vc='';try{vc=String((window.NV_VC||(document.documentElement.getAttribute('data-vc'))||'')).slice(0,8);}catch(e){}
     out.push('• الحزمة: '+(b&&b.ver?('v'+b.ver+' أساس '+(b.base||'؟')+' (seq '+(b.seq||'؟')+')'):'مفيش حزمة محفوظة على الجهاز — بيشتغل على صفحة النسخة.'));
+  }catch(e){ out.push(unmeasured('الحزمة')); }
+  try{
   }catch(e){}
   try{
     var used=0;try{for(var k in localStorage){if(Object.prototype.hasOwnProperty.call(localStorage,k)){used+=String(localStorage.getItem(k)||'').length+k.length;}}}catch(e){}
     out.push('• التخزين المحلي: '+(Math.round(used/1024))+' كيلوبايت في '+Object.keys(localStorage).length+' مفتاح.');
   }catch(e){}
+  if(!out.length){out.push(unmeasured('حالة الجهاز'));}
+  /* ٢٤ ديسمبر (فتحي): التقرير المخترع أسوأ من مفيش تقرير. القاعدة دي بتتحقن مع الأرقام. */
+  out.push('قاعدة إلزامية: اكتب «الموجود حاليًا» من الأرقام اللي فوق دي بس. أي حاجة مش مذكورة فوق = اكتب «مش مقيس». '
+    +'ممنوع تذكر أسماء ملفات أو أدوات أو ميزات مش موجودة في الأرقام. لو رقم ناقص، قول إنه مش مقيس بدل ما تخمّن.');
   return out;
 }
 
