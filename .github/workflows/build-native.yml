@@ -21,6 +21,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # الحارس بيقارن بآخر إصدار، فمحتاج تاريخ مش كوميت واحد
+      # الحارس (٢٤ ديسمبر): فتحي زهق من نسخة APK كاملة على كل تغيير في الصفحة.
+      # القاعدة: تغيير ويب بس → حزمة OTA، ومفيش APK. APK بس لما فيه كود أصلي، والملفات بتتطبع.
+      - name: Refuse an APK build when nothing native changed
+        run: |
+          set -e
+          git fetch --tags --force origin >/dev/null 2>&1 || true
+          BASE=$(git describe --tags --abbrev=0 --match 'nova-*' 2>/dev/null || true)
+          if [ -z "$BASE" ]; then
+            echo "مفيش إصدار سابق — هقارن بآخر كوميت."
+            BASE=$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)
+          fi
+          echo "المقارنة: $BASE..HEAD"
+          node scripts/release-kind.mjs --from "$BASE" --to HEAD --require-native
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
