@@ -63,3 +63,11 @@ test('the path that installs without the page seeing the file is skipped when th
   assert.ok(install.includes('Android.updateApkNative&&!(window.NovaApk&&NovaApk.stage)'),
     'المسار اللي بيتسطّب من غير فحص لسه شغال');
 });
+
+test('a card that throws refuses instead of proceeding', () => {
+  const at = install.indexOf('nvApkCard(');
+  assert.ok(at > 0, 'الكارت مش موجود');
+  const tail = install.slice(at);
+  assert.ok(/catch\s*\(e\)\s*\{[\s\S]{0,200}pick\s*=\s*'later'/.test(tail), 'الاستثناء بيرجع للتطبيق');
+  assert.ok(!/catch\s*\(e\)\s*\{\s*pick\s*=\s*'apply'/.test(tail), 'لسه فيه مسار بيكمّل بعد فشل الكارت');
+});

@@ -3273,8 +3273,13 @@ async function nvUpInstall(){
     try{nvApkReport((g&&g.lines)||['الفحص: فشل']);}catch(e){}
     return;
   }
-  var pick='apply';
-  try{pick=await nvApkCard('نسخة '+f.vc+' جاهزة','الفحص مطابق: نفس التوقيع، والنسخة أحدث، ومفيش دالة اتشالت.');}catch(e){pick='apply';}
+  /* كارت التأكيد لو رمى استثناء، الافتراضي رفض مش تطبيق: عرض الكارت اللي فشل مش إذن. */
+  var pick='later';
+  try{pick=await nvApkCard('نسخة '+f.vc+' جاهزة','الفحص مطابق: نفس التوقيع، والنسخة أحدث، ومفيش دالة اتشالت.');}
+  catch(e){
+    pick='later';
+    try{nvUpMsg('كارت التأكيد مش اشتغل ('+String((e&&e.message)||e).slice(0,60)+')، فمش هثبت من غير موافقة واضحة.');}catch(_){}
+  }
   if(pick==='report'){try{nvApkReport(g.lines);}catch(e){}return;}
   if(pick!=='apply'){
     try{if(window.NovaApk&&NovaApk.clearStaged){NovaApk.clearStaged();}}catch(e){}
