@@ -69,6 +69,33 @@ public class NovaAliveService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    /**
+     * البوابة بتتركّب هنا كمان، مش في النشاط بس.
+     *
+     * السبب (تحذير سلمى، ٢٤ ديسمبر): `NovaGate.install` كان بيتنادى من `MainActivity` بس، فلو
+     * الأمر وصل من تليجرام والتطبيق مقفول، `NovaGate.installed()` بيرجع false وكل نداء بيترفض
+     * «البوابة مش متركّبة». التركيب هنا بنفس القواعد ونفس السجل، و`installIfAbsent` بيخلّي أول
+     * تركيب هو اللي بيفوز — يعني مفيش استبدال لحالة شغالة، ومفيش تنفيذ من غير بوابة.
+     */
+    @Override public void onCreate() {
+        super.onCreate();
+        try {
+            com.builder.htmlapp.engine.NovaGate.installIfAbsent(
+                new com.builder.htmlapp.engine.GateLoad() {
+                    public String read() { return getSharedPreferences("nova_gate", 0).getString("rules", ""); }
+                },
+                new com.builder.htmlapp.engine.GateSave() {
+                    public void write(String text) {
+                        getSharedPreferences("nova_gate", 0).edit().putString("rules", text).apply();
+                    }
+                },
+                new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-gate.jsonl"), 200)
+            );
+        } catch (Throwable ignored) {
+            /* لو التركيب فشل، البوابة تفضل غير مركّبة وكل فعل بيترفض — الفشل مقفول، مش مفتوح. */
+        }
+    }
+
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", true).apply();
         try { startForeground(NOTIF_ID, notif()); } catch (Throwable ignored) {}

@@ -382,6 +382,20 @@ object NovaGate {
     @JvmStatic
     fun installed(): Boolean = actions != null
 
+    /**
+     * نفس [install] بس أول تركيب هو اللي بيفوز.
+     *
+     * الخدمة بتركّب البوابة لما التطبيق يكون مقفول، والنشاط بتركّبها لما يتفتح. الاتنين بنفس
+     * القواعد ونفس السجل، فتركيب تاني مابيغيّرش حاجة — بس مايصحّاش إن تركيب متأخر يستبدل
+     * حالة شغالة تحت إيد نداء جاري.
+     */
+    @JvmStatic
+    @Synchronized
+    fun installIfAbsent(from: GateLoad, to: GateSave, log: ActionLog? = null) {
+        if (actions != null) return
+        install(from, to, log)
+    }
+
     /** بوابة القواعد، للعرض والتعديل من الواجهة. null لو ما اتركّبتش. */
     @JvmStatic
     fun gate(): PermissionGate? = gate
