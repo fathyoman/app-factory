@@ -199,15 +199,30 @@ class KnowledgeBridge @JvmOverloads constructor(
                     partFile.delete()
                     return out.put("ok", false).put("why", "الملف صغير أوي (" + total + " بايت) — مش قاعدة كاملة")
                 }
+                /* ٢٤ ديسمبر: فحص المخطط قبل أي استبدال. قبل كده كان بيتحقق من ١٦ بايت وحجم
+                   بس، فملف فيه الهيدر وباقيه أي كلام كان بيمسح القاعدة الشغالة وياخد مكانها. */
+                val schemaWhy = verifySchema(partFile)
+                if (schemaWhy != null) {
+                    partFile.delete()
+                    lastError = schemaWhy
+                    return out.put("ok", false).put("why", schemaWhy).put("schema", false)
+                }
+                /* الاستبدال ذرّي: القديمة بتتحوّل .bak الأول، ولو أي خطوة فشلت بترجع مكانها. */
                 store.close()
-                if (dbFile.exists() && !dbFile.delete()) {
+                val bak = File(dir, "$DB_NAME.bak")
+                if (bak.exists()) bak.delete()
+                if (dbFile.exists() && !dbFile.renameTo(bak)) {
                     partFile.delete()
                     return out.put("ok", false).put("why", "مش قادر أستبدل القاعدة القديمة")
                 }
                 if (!partFile.renameTo(dbFile)) {
+                    /* رجوع: القاعدة القديمة بترجع زي ما كانت، والملف الجديد بيتشال. */
+                    if (bak.exists()) bak.renameTo(dbFile)
                     partFile.delete()
-                    return out.put("ok", false).put("why", "مش قادر أحط الملف في مساحة التطبيق")
+                    lastError = "الملف الجديد ماتحطش مكان القديم، والقديمة رجعت زي ما كانت"
+                    return out.put("ok", false).put("why", lastError)
                 }
+                if (bak.exists()) bak.delete()
                 /* علامة محلية: القاعدة دي جت من استيراد، فمفيش تنزيل بعدها. ملف منفصل عن
                    manifest.json عشان مسار التنزيل ما يتلخبطش. */
                 importedFile.writeText(JSONObject()
@@ -225,6 +240,63 @@ class KnowledgeBridge @JvmOverloads constructor(
             }
         }
         return out.put("ok", false).put("why", "فيه عملية على القاعدة شغالة دلوقتي، استنى لما تخلص")
+    }
+
+    /**
+     * بيقرا شكل القاعدة المرشّحة قبل ما تاخد مكان الشغالة.
+     * بيرجّع null لو سليمة، أو سبب بالعربي.
+     *
+     * اللي بيتقاس: الجداول اللي الكود بيستعلم منها، مفاتيح meta اللي بيقراها، وجدول بحث
+     * لكل علم بعدد صفوف مطابق. `meta.schema` مش مطلوب — مش الكود اللي بيقراه.
+     */
+    private fun verifySchema(f: File): String? = try {
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            f.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+        ).use { d ->
+            val tables = ArrayList<String>()
+            d.rawQuery("select name from sqlite_master where type='table'", null).use { c ->
+                while (c.moveToNext()) { tables.add(c.getString(0) ?: "") }
+            }
+            val meta = HashMap<String, String>()
+            try {
+                d.rawQuery("select k,v from meta", null).use { c ->
+                    while (c.moveToNext()) { meta[c.getString(0) ?: ""] = c.getString(1) ?: "" }
+                }
+            } catch (t: Throwable) {
+                /* مفيش جدول meta خالص: القرار هيقول كده من قايمة الجداول. */
+            }
+            val slugs = ArrayList<String>()
+            if (tables.any { it.equals("disciplines", true) }) {
+                try {
+                    d.rawQuery("select slug from disciplines", null).use { c ->
+                        while (c.moveToNext()) { slugs.add(c.getString(0) ?: "") }
+                    }
+                } catch (t: Throwable) { }
+            }
+            val have = tables.map { it.lowercase() }.toSet()
+            val missingFts = ArrayList<String>()
+            val mismatch = ArrayList<String>()
+            for (slug in slugs) {
+                if (slug.isBlank()) continue
+                val fts = "passages_fts_" + slug
+                if (!have.contains(fts.lowercase())) { missingFts.add(slug); continue }
+                try {
+                    /* التطابق بالـrowid: نفس الوصلة اللي KnowledgeStore:148 بيستخدمها،
+                       فمفيش أعمدة مخترعة هنا. لو الـjoin رجّع أقل من عدد صفوف الجدول،
+                       يبقى الـrowid مش متطابق. */
+                    var ftsRows = -1L
+                    d.rawQuery("select count(*) from $fts", null).use { c -> if (c.moveToFirst()) ftsRows = c.getLong(0) }
+                    var joined = -1L
+                    d.rawQuery("select count(*) from $fts f join passages p on p.id=f.rowid", null).use { c ->
+                        if (c.moveToFirst()) joined = c.getLong(0)
+                    }
+                    if (ftsRows >= 0 && joined >= 0 && ftsRows != joined) mismatch.add(slug)
+                } catch (t: Throwable) { mismatch.add(slug) }
+            }
+            KnowledgeSchema.verdict(tables, meta, missingFts, mismatch)
+        }
+    } catch (t: Throwable) {
+        "الملف مش قاعدة SQLite سليمة (" + (t.message ?: t.javaClass.simpleName).take(80) + ")"
     }
 
     private fun sha256(f: File): String {

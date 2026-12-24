@@ -1,0 +1,61 @@
+package com.builder.htmlapp.knowledge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * شكل قاعدة الكتب قبل الاستبدال (٢٤ ديسمبر).
+ *
+ * العيب اللي اتصلّح: الاستيراد كان بيتحقق من هيدر ١٦ بايت وحجم ٤٠٩٦ بس، وبعدين بيحذف
+ * القاعدة الشغالة. فملف فيه الهيدر وباقيه أي كلام كان بياخد مكانها، وقاعدة بمخطط غلط
+ * كانت بتترفض بصمت وترجع نتايج فاضية.
+ *
+ * اللي بيتقاس: قرار الشكل نفسه على مدخلات مصطنعة.
+ * اللي مابيتقاسش: قراية ملف SQLite حقيقي — دي في الجسر ومحتاجة جهاز.
+ */
+class KnowledgeSchemaTest {
+
+    private val fullTables = KnowledgeSchema.REQUIRED_TABLES
+    private val fullMeta = mapOf(
+        "items" to "120000", "passages" to "3400000",
+        "built_at" to "2026-12-01", "norm_version" to "3", "chunk" to "700"
+    )
+
+    @Test fun aCompleteSchemaPasses() {
+        assertNull(KnowledgeSchema.verdict(fullTables, fullMeta, emptyList(), emptyList()))
+    }
+
+    @Test fun metaSchemaIsNotRequired() {
+        /* المفتاح schema مش من ضمن اللي الكود بيقراه — وجوده أو غيابه مايفرقش. */
+        assertNull(KnowledgeSchema.verdict(fullTables, fullMeta + ("schema" to "9"), emptyList(), emptyList()))
+        assertNull(KnowledgeSchema.verdict(fullTables, fullMeta - "items" + ("items" to "1"), emptyList(), emptyList()))
+    }
+
+    @Test fun aMissingTableIsNamed() {
+        val why = KnowledgeSchema.verdict(fullTables - "passages", fullMeta, emptyList(), emptyList())
+        assertTrue("مفيش سبب", why != null)
+        assertTrue("السبب مش بيسمّي الجدول: $why", why!!.contains("passages"))
+    }
+
+    @Test fun missingMetaIsNamed() {
+        val why = KnowledgeSchema.verdict(fullTables, fullMeta - "norm_version", emptyList(), emptyList())
+        assertTrue(why != null && why!!.contains("norm_version"), "السبب: $why")
+    }
+
+    @Test fun aDisciplineWithoutItsSearchTableIsRejected() {
+        val why = KnowledgeSchema.verdict(fullTables, fullMeta, listOf("sufism", "medicine"), emptyList())
+        assertTrue(why != null && why!!.contains("sufism"), "السبب: $why")
+    }
+
+    @Test fun aSearchTableWhoseRowidsDoNotMatchIsRejected() {
+        val why = KnowledgeSchema.verdict(fullTables, fullMeta, emptyList(), listOf("fiqh"))
+        assertTrue(why != null && why!!.contains("fiqh"), "السبب: $why")
+    }
+
+    @Test fun theSixTablesTheCodeQueriesAreTheRequiredOnes() {
+        assertEquals(listOf("meta", "disciplines", "items", "item_text", "passages", "df"), KnowledgeSchema.REQUIRED_TABLES)
+        assertEquals(listOf("items", "passages", "built_at", "norm_version", "chunk"), KnowledgeSchema.META_KEYS)
+    }
+}
