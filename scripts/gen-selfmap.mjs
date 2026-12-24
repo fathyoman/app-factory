@@ -412,6 +412,8 @@ const EGY_KEYS = [
   { kind: 'permissions', id: /FOREGROUND_SERVICE/, keys: ['خدمة', 'شغالة'] },
   { kind: 'permissions', id: /POST_NOTIFICATIONS/, keys: ['تنبيه', 'اشعار'] },
   { kind: 'bridges', id: /NovaRecall/, keys: ['ذاكرة', 'بتخزني', 'بتفتكري', 'كلامي', 'افتكر', 'حفظ'] },
+  /* طبقة الذاكرة المستقلة: الفهرس الدلالي. كلماتها غير كلمات جسر النسخة النصية. */
+  { kind: 'bridges', id: /^NovaMemory$/, keys: ['ذاكرة', 'بتفتكري', 'فاكر', 'نسيان', 'فيكتور', 'دلالي'] },
   { kind: 'bridges', id: /NovaBrain/, keys: ['موديل', 'دماغ', 'عقل', 'رد', 'اوفلاين', 'بدون نت'] },
   { kind: 'bridges', id: /^NovaVoice$/, keys: ['صوت', 'كلام', 'تتكلمي', 'سمع', 'مصري'] },
   { kind: 'bridges', id: /^NativeTts$/, keys: ['صوت', 'كلام', 'الجهاز'] },

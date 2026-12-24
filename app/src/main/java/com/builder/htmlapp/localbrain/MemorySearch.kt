@@ -27,7 +27,15 @@ interface VecStore {
 /** Turns text into a unit vector. A null answer means this backend cannot serve right now. */
 interface Embedder {
     val name: String
+
+    /** The stored side of a pair. */
     fun embed(text: String): FloatArray?
+
+    /**
+     * The question side. e5 is trained with "query: " on one side and "passage: " on the other, so
+     * a model that cares overrides this; one that does not gets the same call it always had.
+     */
+    fun embedQuery(text: String): FloatArray? = embed(text)
 }
 
 /** The text search that already exists on the device (FTS5 in SQLite, LIKE when it is missing). */
@@ -198,7 +206,7 @@ class NovaMemorySearch(
         val rows = try { vecs.all(MAX_ROWS) } catch (t: Throwable) { emptyList() }
 
         for (e in listOfNotNull(local, cloud)) {
-            val qv = try { e.embed(q) } catch (t: Throwable) { null }
+            val qv = try { e.embedQuery(q) } catch (t: Throwable) { null }
             if (qv == null || qv.isEmpty()) continue
             val scored = ArrayList<MemoryHit>()
             for (row in rows) {

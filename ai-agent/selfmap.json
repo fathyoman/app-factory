@@ -24,7 +24,7 @@
   "counts": {
     "screens": 16,
     "buttons": 172,
-    "bridges": 15,
+    "bridges": 16,
     "permissions": 29,
     "settings": 135,
     "models": 3,
@@ -2738,11 +2738,39 @@
     },
     {
       "kind": "bridge",
+      "id": "NovaMemory",
+      "label": "NovaMemory",
+      "java": "com.builder.htmlapp.localbrain.MemoryBridge",
+      "line": 571,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:571",
+      "methods": [
+        "index",
+        "indexBatch",
+        "search",
+        "status",
+        "embedState",
+        "embedProgress",
+        "embedInstall",
+        "selfTest",
+        "clearBrain"
+      ],
+      "keys": [
+        "جسر",
+        "ذاكرة",
+        "بتفتكري",
+        "فاكر",
+        "نسيان",
+        "فيكتور",
+        "دلالي"
+      ]
+    },
+    {
+      "kind": "bridge",
       "id": "NovaVision",
       "label": "NovaVision",
       "java": "com.builder.htmlapp.ocr.NovaVision",
-      "line": 571,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:571",
+      "line": 574,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:574",
       "methods": [
         "statusJson",
         "readStart",
@@ -2763,8 +2791,8 @@
       "id": "NovaKnowledge",
       "label": "NovaKnowledge",
       "java": "com.builder.htmlapp.knowledge.KnowledgeBridge",
-      "line": 576,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:576",
+      "line": 579,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:579",
       "methods": [
         "status",
         "canned",
@@ -2789,8 +2817,8 @@
       "id": "NovaSelfLog",
       "label": "NovaSelfLog",
       "java": "com.builder.htmlapp.SelfLog",
-      "line": 580,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:580",
+      "line": 583,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:583",
       "methods": [
         "line"
       ],
@@ -2806,8 +2834,8 @@
       "id": "NovaBand",
       "label": "NovaBand",
       "java": "com.builder.htmlapp.band.NovaBandBridge",
-      "line": 581,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:581",
+      "line": 584,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
       "methods": [
         "state",
         "start",
@@ -2826,8 +2854,8 @@
       "id": "NovaContract",
       "label": "NovaContract",
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
-      "line": 584,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
+      "line": 587,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:587",
       "methods": [
         "enabled",
         "accept",
@@ -2847,8 +2875,8 @@
       "id": "NovaBridge",
       "label": "NovaBridge",
       "java": "com.builder.htmlapp.access.AccessApi",
-      "line": 604,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:604",
+      "line": 607,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:607",
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -2897,8 +2925,8 @@
       "id": "NovaLifecycleNative",
       "label": "NovaLifecycleNative",
       "java": "LifecycleBridge",
-      "line": 605,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:605",
+      "line": 608,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:608",
       "methods": [],
       "keys": [
         "جسر",
@@ -2912,8 +2940,8 @@
       "id": "NativeTts",
       "label": "NativeTts",
       "java": "Object",
-      "line": 615,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:615",
+      "line": 618,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:618",
       "methods": [],
       "keys": [
         "جسر",

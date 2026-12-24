@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 7), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 8), MemoryStore {
 
     /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
     @Volatile var ftsReady: Boolean = false
@@ -28,6 +28,8 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(FACTS_SQL)
         db.execSQL(FACTS_INDEX_SQL)
         db.execSQL(LINKS_SQL)
+        /* فكتورات الذاكرة: صف لكل نص مفهرس. مفيش حذف ومفيش سقف — الجدول بيكبر بقرار فتحي. */
+        db.execSQL(VEC_SQL)
         /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
            بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
         try {
@@ -70,6 +72,8 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(RECALL_LOG_SQL)
         /* 6 -> 7: الوصلات بين الحقائق. جدول جديد لوحده. */
         db.execSQL(LINKS_SQL)
+        /* 7 -> 8: فكتورات الذاكرة الدلالية. جدول جديد لوحده، ومابيلمسش أي صف موجود. */
+        db.execSQL(VEC_SQL)
     }
 
     /** سجل الاسترجاع: استعلام، ونتايجه بدرجاتها، وليه، وهل الرد استخدمه. */
@@ -263,7 +267,58 @@ class SqliteMemoryStore(context: Context) :
     fun countAll(): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
+    /* ---------- فكتورات الذاكرة الدلالية ---------- */
+
+    /** نص مفهرس وفيكتوره. نفس الـref بيتحدّث، والصفوف التانية مابتتمسحش. */
+    fun putVec(ref: String, text: String, model: String, v: FloatArray): Boolean = try {
+        val vv = ContentValues()
+        vv.put("ref", ref); vv.put("text", text); vv.put("model", model)
+        vv.put("dims", v.size); vv.put("v", floatsToBytes(v)); vv.put("ts", System.currentTimeMillis())
+        writableDatabase.insertWithOnConflict("vec", null, vv, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    } catch (t: Throwable) { false }
+
+    /** كل الفكتورات، الأقدم الأول، بحد أقصى [limit]. مفيش حذف: الحد بيتحكم في اللي بيتقرا بس. */
+    fun allVecs(limit: Int): List<VecRow> {
+        val out = ArrayList<VecRow>()
+        val n = if (limit in 1..200_000) limit else 20_000
+        try {
+            readableDatabase.rawQuery(
+                "SELECT ref, text, model, v FROM vec ORDER BY rowid ASC LIMIT ?", arrayOf(n.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out.add(VecRow(c.getString(0), c.getString(1), c.getString(2), bytesToFloats(c.getBlob(3))))
+                }
+            }
+        } catch (t: Throwable) { }
+        return out
+    }
+
+    fun vecCount(): Int = try {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM vec", null).use { c -> if (c.moveToFirst()) c.getInt(0) else -1 }
+    } catch (t: Throwable) { -1 }
+
+    /** مسح الفكتورات — بينده بس الأمر الصريح من فتحي، ومش بيتنادى من أي مسار تلقائي. */
+    fun clearVec(): Int = try {
+        writableDatabase.execSQL("DELETE FROM vec")
+        vecCount()
+    } catch (t: Throwable) { -1 }
+
+    private fun floatsToBytes(v: FloatArray): ByteArray {
+        val b = java.nio.ByteBuffer.allocate(v.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (x in v) b.putFloat(x)
+        return b.array()
+    }
+
+    private fun bytesToFloats(b: ByteArray?): FloatArray {
+        if (b == null || b.size < 4) return FloatArray(0)
+        val buf = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        return FloatArray(b.size / 4) { buf.getFloat() }
+    }
+
     private companion object {
+        const val VEC_SQL =
+            "CREATE TABLE IF NOT EXISTS vec (ref TEXT PRIMARY KEY, text TEXT NOT NULL, model TEXT NOT NULL, " +
+                "dims INTEGER NOT NULL, v BLOB NOT NULL, ts INTEGER NOT NULL)"
         const val FACTS_SQL =
             "CREATE TABLE IF NOT EXISTS facts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, key TEXT NOT NULL, " +
                 "value TEXT NOT NULL, status TEXT NOT NULL, superseded_by TEXT, importance INTEGER NOT NULL DEFAULT 0, " +

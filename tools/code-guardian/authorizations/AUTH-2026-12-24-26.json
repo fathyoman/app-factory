@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-24-26",
+  "surfaces": [
+    "user-databases",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "17b405a97ad49abf1068714c58722ad7dd8aff918adcbe2955e43564eacc7c5a",
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "4de8171d50d8fc1d0415d4b1eecfca74c87d9af4fdb702f3d21686793e691059"
+  },
+  "reason": "طبقة الذاكرة المستقلة (البناء الكبير، البند ١). SqliteMemoryStore: جدول `vec` جديد لوحده (ref/text/model/dims/v/ts) + أربع دوال (putVec/allVecs/vecCount/clearVec) + رفع إصدار القاعدة من ٧ لـ٨ بـCREATE TABLE IF NOT EXISTS في onCreate وonUpgrade. صفر تغيير في جدول messages وجدول days وجدول facts، وصفر حذف: مفيش trim ولا سقف ولا عمر، وclearVec بينده بس الأمر الصريح من فتحي. MainActivity: سطر واحد بيربط جسر `NovaMemory` (com.builder.htmlapp.localbrain.MemoryBridge) جنب NovaRecall، تحت isTrustedCaller. باقي الطبقة (MemorySearch/OnnxEmbedder/UnigramTokenizer/EmbedInstall/SqliteVecStore/MemorySelfTest/MemoryBridge) ملفات جديدة مش محمية. مفيش أي تغيير في الشكل ولا إزالة وظيفة.",
+  "approved_by": "الوكيل (main) — نفّذ بتصريح الأب المنقول، مش توقيع المالك على التعديل",
+  "owner_authorization": "تعليم الأب (٢٤ ديسمبر ١٧:٠٣): «ابدأ التنفيذ دلوقتي على طول. مفيش استئذان تاني — فتحي وافق على النسخة الكاملة وعلى التصميم. الترتيب: ١) قيس الأول ... ٢) نفّذ: NovaMemorySearch (محلي → سحابة → FTS) + جدول vec + بوابة الـAPK + الخمسة بنود native. ٣) حط wake لنفسك كل ٢٠-٢٥ دقيقة.» — وده تصريح الأب بنطاق البناء الكبير، مش رد فتحي المباشر على التعديل ده.",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر ١٧:٠١): «إنت واقف — مفيش wake عندك... ابدأ دلوقتي، بالترتيب ده: ١) التصميم المكتوب للبناء الكبير: طبقة الذاكرة المستقلة (NovaMemorySearch بواجهة index/search/status، ومحلي→سحابة→FTS) ... ٢) الحجم المتوقع للـAPK ... ٣) ابعتلي التصميم والأرقام قبل أي كود.»",
+    "parent (٢٤ ديسمبر ١٧:٠٣): «ابدأ التنفيذ دلوقتي على طول. مفيش استئذان تاني — فتحي وافق على النسخة الكاملة وعلى التصميم.»"
+  ],
+  "approved_at": "2026-12-24T16:55:00+02:00",
+  "expires_at": "2027-01-24T17:08:00+02:00",
+  "guard": false
+}

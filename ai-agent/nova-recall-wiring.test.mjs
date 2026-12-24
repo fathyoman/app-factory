@@ -93,10 +93,14 @@ test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
   /* Version 4 carries the recall log. The test names the number on purpose: a bump that forgets
      the upgrade is exactly the bug this line exists to catch. */
-  assert.ok(store.includes('nova_local_brain.db", null, 7'), 'the database version did not move to 7, so the tables never appear');
+  /* 7 -> 8: فكتورات الذاكرة الدلالية. الرقم مكتوب بالاسم زي ما كان: ترقية بتنسى الجدول
+     الجديد هي بالظبط الباج اللي السطر ده موجود عشانه. */
+  assert.ok(store.includes('nova_local_brain.db", null, 8'), 'the database version did not move to 8, so the tables never appear');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
   assert.ok(up.includes('RECALL_LOG_SQL'), 'the upgrade does not create the recall log');
+  assert.ok(up.includes('VEC_SQL'), 'the upgrade does not create the vector table');
+  assert.ok(store.includes('CREATE TABLE IF NOT EXISTS vec'), 'there is no vector table at all');
   /* الاستثناء الوحيد: سجل الاسترجاع، لأنه كان بيخزّن نص السؤال الخام وبيتبني من جديد من غيره.
      الرسايل واليوميات والحقائق ممنوع يتلمسوا. */
   const drops = [...up.matchAll(/DROP TABLE (?:IF EXISTS )?([A-Za-z_]+)/g)].map((m) => m[1]);

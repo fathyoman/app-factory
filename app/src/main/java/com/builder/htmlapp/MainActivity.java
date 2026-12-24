@@ -566,6 +566,9 @@ public class MainActivity extends Activity {
         // ذاكرة محلية للبحث: نسخة من الرسايل في SQLite جانب IndexedDB. القراءة والكتابة من الصفحة،
         // والفشل هنا معناه النسخة ناقصة بس — المحادثة نفسها في مكانها.
         w.addJavascriptInterface(new com.builder.htmlapp.localbrain.NovaRecall(MainActivity.this, this::isTrustedCaller), "NovaRecall");
+        // طبقة الذاكرة المستقلة: index/search/status. الترتيب محلي ← سحابة ← نص، والـstatus بيقول
+        // مين اللي رد. موديل التضمين مش في الـAPK: بينزّل مرة على الجهاز ومتحقّق بالبصمة.
+        w.addJavascriptInterface(new com.builder.htmlapp.localbrain.MemoryBridge(MainActivity.this, this::isTrustedCaller), "NovaMemory");
         // «نوفا يشوف»: قراءة صورة على الموبايل من غير نت ومن غير مفتاح. الموديل في الـassets،
         // والصفحة بتسأل، والمهمة بتشتغل على خيط لوحده عشان الصفحة تفضل بترسم وهي مستنية.
         w.addJavascriptInterface(new com.builder.htmlapp.ocr.NovaVision(MainActivity.this, this::isTrustedCaller), "NovaVision");
