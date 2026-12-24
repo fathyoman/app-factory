@@ -37,13 +37,13 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1563
+- **الإعدادات** (settings) — ai-agent/index.html:1580
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2685
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2716
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10398
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10429
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:12465
+- **الشاشة الحية** (live) — ai-agent/index.html:12517
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
@@ -206,7 +206,7 @@
 | (بلا id) | مكالمة صوتية مباشرة (تجريبي) | rowTap('glBtn') | محادثة صوتية مباشرة. بتبعت صوتك لجوجل، والنسخة المجانية ممكن |
 | (بلا id) | جسر الصلاحيات | brOpen() | إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد،  |
 | (بلا id) | مكتبة الكتب | closeSettings();setTimeout(function(){openBooks();},380) | اقرا كتب التصوف، ودوّر جوه الكتاب كلمة كلمة |
-| (بلا id) | مواضيع الذاكرة | closeSettings();setTimeout(openMemory,380) | شوف وعدّل وامسح اللي Nova فاكره عنك |
+| (بلا id) | مواضيع الذاكرة | closeSettings();setTimeout(openMemory,380) | مواضيع البروفايل اللي Nova بتستخدمها في الردود (تُعدّل وتُمس |
 | (بلا id) | تحكم نوفا | try{Android.openControl()}catch(e){} | الصلاحيات وبيئات العمل وموديل Ollama |
 | (بلا id) | مكتبة المهارات | closeSettings();setTimeout(openSkills,380) | مكتبة المهارات |
 | (بلا id) | الحارس | rowTap('guardBtn') | فحص كل نص ساعة للتطبيقات الجديدة والصلاحيات الخطيرة |
