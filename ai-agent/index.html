@@ -11468,6 +11468,20 @@ function nvPress(source){
 /* حارس الدور: دور واحد بس في نفس الوقت. التفكيك مضمون بطريقتين مستقلتين:
    (أ) finally — بينجح ويفشل ويرمي استثناء؛ (ب) مؤقت بيفكّه بعد المهلة حتى لو الدور اتعلق ومابقاش يرد.
    مفيش مسار بيرجع من enter قبل ما يتأكد إن المؤقت اشتغل: لو ماشتغلش، الدور بيترفض. */
+/* الرد اللي وصل قبل أي قطع بيتحفظ بدل ما يضيع. من غير كده، «الرد ما وصلش» كانت بتضيّع اللي
+   الموديل قاله فعلًا، والسياق يفضل ناقص — وده اللي خلّى نوفا تسأل «إيه آخر سؤال». */
+async function nvKeepPartialReply(why){
+  var t='';
+  try{t=String(window.__nvPartialReply||'').trim();}catch(e){t='';}
+  if(!t){return false;}
+  var last=(HIST&&HIST.length)?HIST[HIST.length-1]:null;
+  if(last&&last.role==='model'&&String(last.text||'').trim()===t){return false;}
+  try{await DB.add('model',t);}catch(e){}
+  try{HIST.push({role:'model',text:t,ts:Date.now()});}catch(e){}
+  try{nvLog('t','kept partial reply ('+why+'): '+t.length+' chars');}catch(e){}
+  window.__nvPartialReply='';
+  return true;
+}
 function nvTurnGuard(ms){
   var busy=false,timer=null;
   function release(why){
@@ -11498,8 +11512,15 @@ var NV_TURN_GUARD=nvTurnGuard(90000);
 function nvTurnAborted(){return !!window.__nvTurnAborted;}
 
 async function send(source){
-  /* دوسة تانية والدور شغال: مفيش دور تاني. */
-  if(!NV_TURN_GUARD.enter()){try{nvLog('t','turn refused: another turn is running');}catch(e){}return;}
+  /* رسالة جديدة والرد لسه في الطريق: الرد اللي وصل بيتحفظ، والدور القديم بيتقفل، والرسالة الجديدة
+     تتبني على اللي وصل. قبل كده كان الدور الجديد بيترفض، والقديم بيتقطع بالمهلة، فالسياق بيضيع
+     (فتحي، ٢٤ ديسمبر: «بيقولي جرّب تاني، ولما يرجع بيقولي إيه آخر حاجة كانت»). */
+  if(!NV_TURN_GUARD.enter()){
+    try{await nvKeepPartialReply('new message mid-reply');}catch(e){}
+    try{CHATGEN++;}catch(e){}
+    try{NV_TURN_GUARD.leave();}catch(e){}
+    if(!NV_TURN_GUARD.enter()){try{nvLog('t','turn refused after handoff');}catch(e){}return;}
+  }
   try{
   var turnGen=CHATGEN;
   try{
@@ -12277,6 +12298,9 @@ function nvTurnPrompt(p){
     window.__nvTurnDone=0;
     window.__nvTurnAborted=0;
     window.__nvTurnFirst=0;
+    window.__nvTurnStartAt=Date.now();
+    window.__nvLastByteAt=0;
+    window.__nvPartialReply='';
     /* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». أول ما المهلة تضرب، التطبيق
        بيدي الطلب نافذة تانية بنفس المدة ويقول إنه بيعيد المحاولة — بدل ما يقف ويستنى ضغطة.
        المحاولة التانية هي الأخيرة: لو ضربت كمان، الرسالة بتقول السبب الحقيقي والزرار يبقى احتياط. */
@@ -12284,6 +12308,14 @@ function nvTurnPrompt(p){
     var nvDeadlineFire=function(second){
       try{
         if(window.__nvTurnDone){return;}
+        /* المهلة بقت على السكون مش على الطول: طول ما فيه نص بيوصل، الرد شغال ومفيش قطع.
+           قبل كده كانت ٤٠ ثانية من أول الطلب، فحتى الرد اللي بيستمر في الكلام كان بيتقطع. */
+        var _last=Number(window.__nvLastByteAt||0);
+        var _idle=_last?(Date.now()-_last):(Date.now()-Number(window.__nvTurnStartAt||Date.now()));
+        if(_idle<NV_TURN_MAX_MS){
+          window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(second);},Math.max(400,NV_TURN_MAX_MS-_idle));
+          return;
+        }
         if(!second){
           window.__nvRetried=1;
           try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.');}catch(e){}
@@ -12302,7 +12334,7 @@ function nvTurnPrompt(p){
       if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
       window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(0);},NV_TURN_MAX_MS);
     }catch(e){}
-    window.__nvStream=function(tx){if(!tx){return;}if(!tmText){tmText=Date.now();
+    window.__nvStream=function(tx){if(!tx){return;}window.__nvLastByteAt=Date.now();window.__nvPartialReply=String(tx);if(!tmText){tmText=Date.now();
       /* أول نص وصل: مهلة الـ٥ ثواني بتتشال، والرد بيكمل من غير قطع. */
       if(window.__nvFirstTimer){try{clearTimeout(window.__nvFirstTimer);}catch(e){}window.__nvFirstTimer=null;}}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';var srcModel='';
@@ -12511,11 +12543,15 @@ function nvTurnPrompt(p){
     /* المهلة ضربت: رسالة واحدة، والدور بيقفل. أي محاولة تانية بعد كده بتخلي الواحد يستنى دقيقة
        زيادة بعد ما الطلب اتلغى أصلًا. */
     if(nvTurnAborted()&&reply===null){
+      /* اللي وصل قبل القطع بيتحفظ في السياق قبل أي كلام عن الفشل. */
+      var _kept=false;
+      try{_kept=await nvKeepPartialReply('deadline abort');}catch(e){_kept=false;}
       /* المحاولة التانية ضربت كمان: السبب الحقيقي اللي اتسجل، مش «ابعت تاني» وبس. */
       var _why='';
       try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
       reply='الرد ما وصلش بعد محاولتين ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية لكل واحدة). '
         +(_why?('السبب اللي اتسجل: '+_why):('السبب اللي اتسجل: '+String(lastErr||'مفيش تفاصيل من المزود')+'.'))
+        +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'')
         +' لو حابب، ابعت تاني — بس ده احتياط مش الطريق الأساسي.';
       lastErr='__nvDeadline';srcTag='';
     }

@@ -15,7 +15,9 @@ check(/var NV_TURN_GUARD=nvTurnGuard\(90000\);/.test(page), 'وحارس الدو
 check(/function nvTurnAborted\(\)\{return !!window\.__nvTurnAborted;\}/.test(page), 'فيه فحص للمهلة');
 
 /* ٢) المؤقت بيحط العلم قبل ما يلغي */
-const wd = page.slice(page.indexOf('window.__nvTurnTimer=setTimeout'), page.indexOf('window.__nvTurnTimer=setTimeout') + 700);
+/* ٢٤ ديسمبر: المهلة بقت على السكون، فبين المؤقت والقطع فيه فحص __nvLastByteAt وإعادة تسليح. */
+const wdStart = page.indexOf('var nvDeadlineFire=function(second){');
+const wd = page.slice(wdStart, page.indexOf('window.__nvStream=', wdStart));
 check(/window\.__nvTurnAborted=1;/.test(wd), 'المؤقت بيحط علم الإلغاء');
 check(/__nvCtl\.abort\(\)/.test(wd), 'وبيلغي الطلب فعلًا');
 
@@ -38,7 +40,9 @@ check(/window\.__nvTurnDone=0;\s*\n\s*window\.__nvTurnAborted=0;/.test(page), '�
 
 /* ٦) الدوسة اللي بتتبلع بتتسجل */
 check(/press dropped: second tap inside 500ms/.test(page), 'الدوسة المبلوعة بتتسجل في التشخيص');
-check(/turn refused: another turn is running/.test(page), 'والدور المرفوض كمان');
+/* الرسالة القديمة اتشالت مع التسليم (٢٤ ديسمبر): بقى فيه سطر «turn refused after handoff» لما
+   التسليم نفسه ما ينجحش، وهو الحالة اللي لسه بتترفض فعلًا. */
+check(/turn refused after handoff/.test(page), 'والدور المرفوض كمان');
 
 /* ٧) تنفيذ: الحارس بيمنع دورين، وبيفك لوحده */
 const gsrc = page.slice(page.indexOf('function nvTurnGuard(ms){'), page.indexOf('var NV_TURN_GUARD=nvTurnGuard('));

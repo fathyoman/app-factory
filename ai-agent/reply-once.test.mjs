@@ -25,8 +25,12 @@ g.leave();
 
 /* مربوط في الصفحة بالحرف: أول سطر في send، وfinally في آخرها */
 const sendAt = page.indexOf('async function send(source){');
-const sendHead = page.slice(sendAt, sendAt + 260);
+const sendHead = page.slice(sendAt, sendAt + 1400); /* ٢٤ ديسمبر: التسليم زوّد الكتلة */
+/* ٢٤ ديسمبر (فتحي): الدور المرفوض بقى بيتسلّم بدل ما يترفض — الرد اللي وصل بيتحفظ والدور الجديد
+   يبني عليه. الحارس نفسه زي ما هو (بيمنع دورين في نفس الوقت)؛ اللي اتغيّر رد send عليه. */
 check(sendHead.indexOf('if(!NV_TURN_GUARD.enter()){') > 0, 'send بيبدأ بالحارس');
+check(sendHead.indexOf('nvKeepPartialReply(') > 0, 'الرد اللي وصل بيتحفظ قبل التسليم');
+check(sendHead.indexOf('NV_TURN_GUARD.leave()') > 0, 'التسليم بيفك الحارس');
 check(page.indexOf('}finally{NV_TURN_GUARD.leave();}') > 0, 'والتفكيك في finally');
 check(page.indexOf('var NV_TURN_GUARD=nvTurnGuard(90000);') > 0, 'والحارس ٩٠ ثانية (أطول من أقصى دور)');
 
