@@ -106,6 +106,10 @@ public class NovaCommands {
                 result = com.builder.htmlapp.engine.PromiseLedger.Companion.handle(
                         new java.io.File(ctx.getFilesDir(), "promises.json"), arg,
                         System.currentTimeMillis());
+                /* المنبه بيتظبّط بعد أي أمر: تسجيل وعد، إغلاق، إلغاء، أو فتح. */
+                try {
+                    com.builder.htmlapp.engine.PromiseAlarm.INSTANCE.armAll(ctx, System.currentTimeMillis());
+                } catch (Throwable ignored) { }
             } else if (verb.equals("log")) {
                 result = com.builder.htmlapp.engine.ActionLog.Companion.handle(arg, actionLog(ctx));
             } else if (verb.equals("tool")) {

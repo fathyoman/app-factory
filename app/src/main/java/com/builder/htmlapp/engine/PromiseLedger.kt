@@ -161,6 +161,28 @@ class PromiseLedger(
     @Synchronized
     fun cancel(id: Int): Boolean = mark(id, State.CANCELED)
 
+    /** الوعود اللي لسه مستنية — دول بس اللي بيتعمّلهم منبه. */
+    fun pending(): List<Promise> = items.filter { it.state == State.PENDING }
+
+    /**
+     * اللي وقته عدّى ومحدش أكّده بيتحوّل MISSED بعد فترة سماح.
+     * ليه سماح؟ عشان الوعد اللي ضرب دلوقتي لسه المستخدم ماشافهوش؛ من غير السماح
+     * كان أي فتح للتطبيق بعد دقيقة هيحوّله «فايت» قبل ما حد يشوفه.
+     */
+    @Synchronized
+    fun sweepMissed(at: Long = now(), grace: Long = 15 * 60_000L): Int {
+        var n = 0
+        for (i in items.indices) {
+            val p = items[i]
+            if (p.state == State.PENDING && at > p.dueAt + grace) {
+                items[i] = p.copy(state = State.MISSED)
+                n++
+            }
+        }
+        if (n > 0) save()
+        return n
+    }
+
     /* ---------------------------------------------------------------- الملف */
 
     private fun load() {

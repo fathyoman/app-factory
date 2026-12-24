@@ -137,4 +137,35 @@ class PromiseLedgerTest {
         assertTrue(PromiseLedger.handle(d, "done abc", 1_700_000_000_000L).contains("رقم"))
         assertTrue(PromiseLedger.handle(d, "done 99", 1_700_000_000_000L).contains("مفيش وعد"))
     }
+
+    @Test fun onlyPendingPromisesGetAnAlarm() {
+        val d = dir()
+        val l = PromiseLedger(d) { 0L }
+        val a = l.add(PromiseLedger.Due("هبعتلك أ بعد ساعة", 3_600_000L), 0L)!!
+        l.add(PromiseLedger.Due("هبعتلك ب بعد ساعة", 3_600_000L), 0L)
+        assertEquals(2, l.pending().size)
+        l.mark(a.id, PromiseLedger.State.DONE)
+        assertEquals("الوعد اللي اتعمل مش بياخد منبه", 1, l.pending().size)
+    }
+
+    @Test fun missedIsRecordedOnlyAfterTheGrace() {
+        val d = dir()
+        val l = PromiseLedger(d) { 0L }
+        val p = l.add(PromiseLedger.Due("هبعتلك الملف بعد ساعة", 3_600_000L), 0L)!!
+        assertEquals("جوّه فترة السماح مفيش MISSED", 0, l.sweepMissed(p.dueAt + 5 * 60_000L))
+        assertEquals(PromiseLedger.State.PENDING, l.all()[0].state)
+        assertEquals("بعد السماح بيتسجّل فايت", 1, l.sweepMissed(p.dueAt + 20 * 60_000L))
+        assertEquals(PromiseLedger.State.MISSED, l.all()[0].state)
+        assertEquals("مابيتسجّلش مرتين", 0, l.sweepMissed(p.dueAt + 60 * 60_000L))
+    }
+
+    @Test fun whatWasMarkedMissedStaysMissedAfterRestart() {
+        val d = dir()
+        val l = PromiseLedger(d) { 0L }
+        val p = l.add(PromiseLedger.Due("هكلمك بعد ساعتين", 7_200_000L), 0L)!!
+        l.sweepMissed(p.dueAt + 3_600_000L)
+        val after = PromiseLedger(d) { 0L }
+        assertEquals(PromiseLedger.State.MISSED, after.all()[0].state)
+        assertTrue("الوعد الفايت مش هيتعمّله منبه", after.pending().isEmpty())
+    }
 }
