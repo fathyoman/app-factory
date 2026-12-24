@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "a6f755fdf741f21caa89bd88cf3e2fc5c72ffa61d602452f1b7cf7af30850ccb",
+  "self_pin": "85f0b6b0bbec5f4d2b3fca51616819590b368a3bf3c9962fa8d18efa193ee082",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -11,15 +11,15 @@
     },
     {
       "path": ".github/workflows/publish-release.yml",
-      "sha256": "9318dd18bc04293a75b7f1e212fa6924c5f0329c20df312f8b16a56db3517002",
-      "bytes": 6863,
+      "sha256": "2e2d33eb91a58917ec4c6864cfdd149755bc69881dbd60a78b5ef8f71a8c902f",
+      "bytes": 7265,
       "lines": 124
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "4859e6008b0a526c1ceda5a7f569946a08cbdc7e2d35cd86c03c1554a16cca89",
-      "bytes": 1475046,
-      "lines": 17556
+      "sha256": "d600d658050705ce4cf47a99948a11ab67338a12c6a46d554336f4649fbcb7ab",
+      "bytes": 1493159,
+      "lines": 17821
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -35,9 +35,9 @@
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "sha256": "69e9998cfee8ba3a422e0b5bb014c8d3c7c3be08ec7dedc46994d80c1f9af3e2",
-      "bytes": 7429,
-      "lines": 96
+      "sha256": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5",
+      "bytes": 7553,
+      "lines": 97
     },
     {
       "path": "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "ff08f04e9c17fe4966837b604fbc060039388034d1cecf93bb5837d2b36b5b8b",
-      "bytes": 266272,
-      "lines": 4278
+      "sha256": "5c0dcf1a53596bf5d2ae8e61604e4ce88143fa4c7057805bb662c2d8fa46798e",
+      "bytes": 273653,
+      "lines": 4396
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -820,6 +820,12 @@
       "lines": 2062
     },
     {
+      "path": "ota/bundles/Nova-web-v68-b1326.zip",
+      "sha256": "bfead32c01d083120d49c0eedee09aabf9b7d8604758bea4add0c01e928f51cd",
+      "bytes": 581689,
+      "lines": 2167
+    },
+    {
       "path": "ota/bundles/Nova-web-v7-b1311.zip",
       "sha256": "98eeb88995256c21d79bfb346a2d6d663a921123de32eccd2ea37aba44ba1979",
       "bytes": 388433,
@@ -839,13 +845,13 @@
     },
     {
       "path": "ota/nova-shell.html",
-      "sha256": "bdccf7e446492863b03eb02e8762dbdd6dc0b8e218708c7aa0bddc8debf1434e",
-      "bytes": 2834,
-      "lines": 46
+      "sha256": "dc6a57451b8a5b03d06c4fbc2f3472b9994337fe9c693cfb60186f806758590b",
+      "bytes": 4311,
+      "lines": 57
     },
     {
       "path": "ota/ota.json",
-      "sha256": "bbb3f6bdfe83d850e12ebd8fb2b9c4f5be899062241bcc467ef7b79304a8a1de",
+      "sha256": "7c9fc44e4a5c4fa9ec20191d437ba367fbea4cd8418124093197e6f488378eb4",
       "bytes": 238,
       "lines": 11
     },
@@ -894,5 +900,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "f6511019231d7abf2bdd49e2b2171af8f72c096b3c8faabce8a206bdb329bada"
+  "registry_sha256": "6d5f0eba88a659833af74ff49f0d3db6439026ebd2a3a744916c200e0a9e27b6"
 }
