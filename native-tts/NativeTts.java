@@ -57,7 +57,7 @@ public class NativeTts {
     private static final String ESP_STAGING = ".esp-staging";
     private static final String ESP_MARKER = ".complete";
 
-    private final Activity act;
+    private final android.content.Context act;
     private final WebView web;
     private final File dir;
     private volatile boolean downloading = false;
@@ -97,13 +97,48 @@ public class NativeTts {
     private volatile int epoch = 0;
 
     public NativeTts(Activity a, WebView w) {
-        this.act = a;
-        this.web = w;
-        this.dir = new File(a.getFilesDir(), "dii18");
-        if (!dir.exists()) { dir.mkdirs(); }
+        this((android.content.Context) a, w);
         /* The engine is freed when this screen is destroyed. Without this the sherpa model, its threads
            and the activity itself outlived every reopen, because nothing ever told them to let go. */
         try { a.getApplication().registerActivityLifecycleCallbacks(lifecycle); } catch (Throwable ignored) { }
+    }
+
+    /* ٢٤ ديسمبر: «شوف معايا» خدمة، وماعندهاش Activity ولا WebView. كانت بتدوّر بالانعكاس على
+       دالة ساكنة مش موجودة، فترجع للصوت النظامي في كل مرة. المارّة دي بتاخد Context وبس. */
+    public NativeTts(android.content.Context c, WebView w) {
+        this.act = c;
+        this.web = w;
+        this.dir = new File(c.getFilesDir(), "dii18");
+        if (!dir.exists()) { dir.mkdirs(); }
+    }
+
+    private static volatile NativeTts shared = null;
+
+    /** نسخة واحدة للخدمات، عشان المحرك ما يتحمّلش كل مرة. */
+    public static NativeTts forService(android.content.Context c) {
+        NativeTts t = shared;
+        if (t == null) {
+            synchronized (NativeTts.class) {
+                t = shared;
+                if (t == null) { t = new NativeTts(c.getApplicationContext(), null); shared = t; }
+            }
+        }
+        return t;
+    }
+
+    /** هل المحرك جاهز ينطق؟ */
+    public boolean isReady() { return ready; }
+
+    /**
+     * نقطة الدخول الساكنة للخدمات: بتحمّل المحرك لو مش جاهز وبترجّع false، وبعدين تنطق.
+     * false معناها «مش جاهز دلوقتي» — الخدمة بتحوّل للنظامي، ومش بتعد باللي ماحصلش.
+     */
+    public static boolean speakText(android.content.Context c, String text) {
+        if (c == null || text == null || text.trim().isEmpty()) { return false; }
+        NativeTts t = forService(c);
+        if (!t.isReady()) { t.ensure(); return false; }
+        t.speak(text, 1.0f);
+        return true;
     }
 
     private final android.app.Application.ActivityLifecycleCallbacks lifecycle =
@@ -115,8 +150,10 @@ public class NativeTts {
             public void onActivityStopped(Activity a) { }
             public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) { }
             public void onActivityDestroyed(Activity a) {
-                if (a != act) { return; }
-                try { act.getApplication().unregisterActivityLifecycleCallbacks(this); } catch (Throwable ignored) { }
+                if (act instanceof Activity) {
+                    if (a != act) { return; }
+                    try { ((Activity) act).getApplication().unregisterActivityLifecycleCallbacks(this); } catch (Throwable ignored) { }
+                }
                 release();
             }
         };

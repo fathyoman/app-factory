@@ -319,17 +319,18 @@ class SeeWithMeService : Service() {
     private fun speakEgyptian(text: String): Boolean {
         return try {
             val cls = Class.forName("com.builder.htmlapp.NativeTts")
+            /* ٢٤ ديسمبر: كان بيدوّر على static speak(String) — مش موجودة. الدالة الوحيدة كانت
+               instance محتاجة Activity و WebView، والخدمة ماعندهاش الاتنين، فكان بيرجع للنظامي
+               دايماً. النقطة الساكنة NativeTts.speakText(Context, String) بتغطي الحالة دي. */
             val m = cls.methods.firstOrNull {
-                it.name == "speak" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
-                    it.parameterTypes.isNotEmpty() && it.parameterTypes[0] == String::class.java
+                it.name == "speakText" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                    it.parameterTypes.size == 2 &&
+                    android.content.Context::class.java.isAssignableFrom(it.parameterTypes[0]) &&
+                    it.parameterTypes[1] == String::class.java
             } ?: return false
-            val args = arrayOfNulls<Any?>(m.parameterTypes.size)
-            args[0] = text
-            for (i in 1 until m.parameterTypes.size) {
-                args[i] = if (m.parameterTypes[i] == String::class.java) "" else null
-            }
-            m.invoke(null, *args)
-            true
+            val ok = m.invoke(null, this, text)
+            if (ok != true) note("الصوت المصري مش جاهز دلوقتي — بنطق بالنظامي")
+            ok == true
         } catch (_: Throwable) {
             false
         }

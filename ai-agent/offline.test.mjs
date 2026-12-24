@@ -70,7 +70,9 @@ const tests = {
     globalThis.Android = { setOffline() {} };
     (0, eval)(cut('function offSet(on,silent){', 'function offRender(){'));
     offSet(true);
-    if (!msgs.some(m => /نزّل/.test(m[1]) && /نيتف/.test(m[1]))) return fail('no instruction when nothing offline can speak: ' + JSON.stringify(msgs));
+    /* ٢٤ ديسمبر: مابقاش يبعته للإعدادات. لو التنزيل ماقدرش يبدأ، بيقول الحاجة اللي يقولها. */
+    if (!msgs.some(m => /نزّل الصوت/.test(m[1]))) return fail('no instruction when nothing offline can speak: ' + JSON.stringify(msgs));
+    if (msgs.some(m => /من الإعدادات/.test(m[1]))) return fail('still sends the user to settings: ' + JSON.stringify(msgs));
     pass('turning offline on with no offline voice names the one thing to do');`,
 
   t3_ready_voice_is_silent_about_it: `

@@ -810,7 +810,12 @@ function offSet(on,silent){
     try{
       var _n2=(window.NativeTts?nnSt():null),_haveNb=(typeof NB!=='undefined'&&NB&&NB.have);
       if((!_n2||!_n2.ready)&&!_haveNb){
-        addMsg('bot','الوضع بدون نت شغال، بس مفيش صوت بيتكلم من غير شبكة على الموبايل ده. من الإعدادات > الصوت دوس «نزّل» جنب «فصحى سريعة (نيتف)» — ١٩ ميجا مرة واحدة وبعدها الكلام شغال والتطبيق مقفول عن النت.');
+        /* ٢٤ ديسمبر: مابقاش يبعته للإعدادات — بنزّله من هنا، والتنزيل بيكمل لوحده. */
+        var _dlStarted=false;
+        try{if(window.NativeTts&&typeof NativeTts.download==='function'){NativeTts.download();_dlStarted=true;}}catch(e){_dlStarted=false;}
+        addMsg('bot',_dlStarted
+          ?'الوضع بدون نت شغال. مفيش صوت على الموبايل ده لسه، فبنزّل موديل الصوت دلوقتي (١٩ ميجا مرة واحدة) — بيكمل لوحده، ولو النت قطع بيكمّل من نفس المكان.'
+          :'الوضع بدون نت شغال، بس مفيش صوت بيتكلم من غير شبكة على الموبايل ده، والتنزيل مابدأش دلوقتي. قولّي «نزّل الصوت» وأنا أحاول تاني.');
       }
     }catch(e){}
   }
@@ -2998,8 +3003,13 @@ async function nvUpQuiet(){
   if(!(my&&f.vc>my)){return;}
   if(localStorage.getItem('nvNotifiedVc')===String(f.vc)){return;}
   localStorage.setItem('nvNotifiedVc',String(f.vc));
-  var body='فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. افتح الإعدادات ← التحديث.';
+  var body='فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. اضغط «حدّث» هنا.';
   if(window.Android&&typeof Android.notify==='function'){Android.notify('نسخة جديدة من Nova',body);}
+  /* ٢٤ ديسمبر: مابقاش يبعته للإعدادات — زرار واحد هنا بينفّذ نفس مسار التحديث الموجود. */
+  try{
+    confirmCard('نسخة جديدة','فيه نسخة أحدث ('+f.vc+')، وإنت على '+my+'. أحدّثها دلوقتي؟','حدّث','بعدين')
+      .then(function(ok){if(ok){try{nvUpInstall();}catch(e){}}});
+  }catch(e){}
  }catch(e){}finally{nvUpQuietBusy=false;}
 }
 setTimeout(function(){try{nvUpQuiet();}catch(e){}},8000);
