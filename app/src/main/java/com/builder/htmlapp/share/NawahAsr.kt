@@ -31,6 +31,7 @@ import kotlin.math.ln
  */
 class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer {
 
+    companion object {
     /**
      * تقدّم إطار في حلقة TDT، وهو المكان الوحيد اللي بيقرر ازاي t و emitted بيتغيّروا.
      *
@@ -46,7 +47,6 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         return Pair(t + dur, e)
     }
 
-    companion object {
         const val MODEL_ID = "nawah-asr-60m-int8"
         const val ENCODER = "encoder.int8.onnx"
         const val DECODER = "decoder.onnx"
