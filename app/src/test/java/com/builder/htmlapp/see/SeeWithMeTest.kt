@@ -112,7 +112,9 @@ class SeeWithMeTest {
         val body = src.substring(at, if (end > at) end else src.length)
         org.junit.Assert.assertTrue("seeWithMe لسه بتفتح صفحة الإعدادات", !body.contains("ACTION_ACCESSIBILITY_SETTINGS"))
         org.junit.Assert.assertTrue("التنقّل مبقاش في دالة مستقلة", src.contains("seeWithMeOpenSettings"))
-        org.junit.Assert.assertTrue("الحالة مش بتقول إن الخدمة مفعّلة ولا لأ", src.contains("\"a11y\":"))
+        /* المصدر فيه الحقل جوه سترينج جافا (\"a11y\":)، فبندوّر على الاسم والحساب نفسه. */
+        org.junit.Assert.assertTrue("الحالة مش بتقول إن الخدمة مفعّلة ولا لأ",
+            src.contains("a11y") && src.contains("NovaAccessibilityService.instance != null"))
     }
 
     /**
