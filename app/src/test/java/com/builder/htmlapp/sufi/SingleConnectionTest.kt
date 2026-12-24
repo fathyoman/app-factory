@@ -41,7 +41,7 @@ class SingleConnectionTest {
         assertNotNull(second)
         assertTrue("لازم يفتح واحد جديد", second !== first)
         assertEquals(2, opens)
-        assertEquals(1, second.query())
+        assertEquals(1, second!!.query())
     }
 
     @Test
