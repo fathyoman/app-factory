@@ -69,8 +69,27 @@ class PromiseLedger(
         return before == 'ه' || before == ' ' || before == 'و'
     }
 
+    /** الأرقام العربي (٠-٩ والفارسي ۰-۹) بتتحوّل لاتيني، عشان الكلام العادي بيتكتب بالاتنين. */
+    private fun digits(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (c in s) sb.append(
+            when (c) {
+                in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+                in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+                else -> c
+            }
+        )
+        return sb.toString()
+    }
+
     /** الوقت من الكلام. بيرجّع null لو مش مفهوم — ومفيش تخمين. */
-    private fun dueFrom(t: String, at: Long): Long? {
+    private fun dueFrom(raw: String, at: Long): Long? {
+        val t = digits(raw)
+        /* ساعة/ساعتين/نص ساعة من غير رقم: لازم قبل الرقم العادي «بعد ساعة». */
+        if (Regex("بعد\\s+ساعة\\s+ونص").containsMatchIn(t)) return at + 90 * 60_000L
+        if (Regex("بعد\\s+ساعتين").containsMatchIn(t)) return at + 2 * 3_600_000L
+        if (Regex("بعد\\s+ساعة(?!\\s*ونص)").containsMatchIn(t)) return at + 3_600_000L
+        if (Regex("بعد\\s+دقيقة(?!\\s)").containsMatchIn(t)) return at + 60_000L
         Regex("بعد\\s+(\\d{1,3})\\s*(دقيقة|دقايق|دقائق)").find(t)?.let {
             return at + it.groupValues[1].toLong() * 60_000L
         }
