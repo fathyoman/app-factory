@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-24-11",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml",
+    "ota/ota.json"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "2e2d33eb91a58917ec4c6864cfdd149755bc69881dbd60a78b5ef8f71a8c902f",
+    "ota/ota.json": "01c41ef4c7de2825c1c363b1f90469c1b11b29e7ab52440d1e1c0531a4e667c3"
+  },
+  "reason": "الملكية: بناء الحزمة هو الوحيد اللي بيكتب ota/ota.json. بناء الـAPK كان بيكتب base من رقم التشغيل، وpublish-release كان بيكتبه من versionCode الـAPK، وبناء الحزمة بيحسبه لوحده — تلات جهات بتحسب نفس الرقم فبيتباعدوا: المانيفست بقى يشاور على حزمة الشل بيرفضها (base 1327 والحزمة مختومة 1326). التغيير: (١) build-native.yml بقى يقرا ota/ota.json للّوج بس ومش بيكتبه، (٢) publish-release.yml بقى يفحص إن base = ختم الحزمة اللي المانيفست بيشاور عليها بدل ما يكتب base من الـAPK، (٣) OtaVersionTest بقى يحكم على الزوج (base مقابل ختم اسم الحزمة) في كل بناء بدل ما يفرض base >= versionCode، (٤) ota/ota.json رجع للزوج المتسق اللي موجود فعلًا على السيرفر: base 1326 = ختم الحزمة v66-b1326. مفيش ترخيص لتست ومفيش تجاوز بوابة.",
+  "approved_by": "Fathy Mohamed",
+  "user_evidence": [
+    "parent (٢٤ ديسمبر): مترخّصش أي مدخل skip_ci_gate. الحل هو إصلاح السبب مش تجاوز البوابة. بناء الـAPK ما يلمسش ota.json خالص، وبناء الحزمة هو الوحيد اللي يكتب ota.json، والتست يفضل صارم",
+    "parent (٢٤ ديسمبر): اختيار (أ) — شيل كتابة base من build-native، غيّر تحقق OtaVersionTest لإن base = ختم الحزمة اللي المانيفست بيشاور عليها، رجّع ota.json متسق في نفس الكوميت، وشيل الكتابة من publish-release"
+  ],
+  "approved_at": "2026-12-24T04:01:30+02:00",
+  "expires_at": "2027-01-24T04:01:30+02:00",
+  "guard": false
+}

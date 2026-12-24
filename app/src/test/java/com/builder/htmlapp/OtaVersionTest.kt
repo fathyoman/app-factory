@@ -46,29 +46,29 @@ class OtaVersionTest {
     }
 
     /**
-     * The check that keeps the OTA honest, and the only one of these that is about a real release.
+     * The check that keeps the OTA honest.
      *
-     * It judges a release build only: `-Dnova.releaseBuild=true` is passed by build-native.yml, the
-     * workflow that produces the APK, and that same run writes the base into ota/ota.json before the
-     * build. On a development run (a push, a pull request) there is no release and no base to judge,
-     * so the test skips and says so. It is skipped, not passed: a log that says "passed" when nothing
-     * was judged is the kind of green that hides a broken release.
-     *
-     * The other half of the guard is in publish-release.yml, where the tag is made: it compares the
-     * base in ota/ota.json with the versionCode of the APK it is about to publish, and refuses to
-     * publish a release whose bundle would refuse itself.
+     * The base in ota/ota.json is the versionCode the served bundle belongs to, so the only number it
+     * has to agree with is the stamp of the bundle the manifest points at: the bundle's file name
+     * carries it (Nova-web-v66-b1326.zip) and the page inside carries the same stamp. The two used to
+     * be written by different jobs - the APK build wrote base from its own run number while the
+     * bundle build wrote the zip - so a release could leave the manifest pointing at a page the
+     * shell would throw away. Now the bundle build is the only writer, and this judges the pair it
+     * left behind. It runs in every build, release or not, because the manifest is in the repository:
+     * a check that only runs on a release is a check that is not running most of the time.
      */
     @Test
-    fun bundleBaseCoversTheVersionCodeBeingBuilt() {
-        val current = System.getProperty("nova.currentVersionCode")?.toIntOrNull()
-        assumeTrue("not a release build: no versionCode was supplied, so there is no base to judge", current != null)
-        assumeTrue(
-            "not a release build: -Dnova.releaseBuild=true is passed only where an APK is produced",
-            System.getProperty("nova.releaseBuild") == "true"
-        )
-        assertTrue(
-            "ota base " + bundleBase() + " is below the versionCode " + current + " being built, so the bundle would refuse itself",
-            bundleBase() >= current!!
+    fun bundleBaseIsTheStampOfTheBundleItPointsAt() {
+        val json = File(root(), "ota/ota.json").readText()
+        val path = Regex("\"path\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
+        assertTrue("ota/ota.json points at no bundle path", path != null)
+        val file = File(root(), path!!)
+        assertTrue("the bundle ota/ota.json points at is missing: " + path, file.exists())
+        val stamp = Regex("-b(\\d+)\\.zip$").find(path)?.groupValues?.get(1)?.toInt()
+        assertTrue("the bundle path carries no -b<stamp>: " + path, stamp != null)
+        assertEquals(
+            "ota base " + bundleBase() + " is not the stamp " + stamp + " of the bundle it points at (" + path + ")",
+            stamp, bundleBase()
         )
     }
 }

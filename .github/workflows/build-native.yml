@@ -216,16 +216,11 @@ jobs:
         run: |
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           VC=$((GITHUB_RUN_NUMBER + OFF))
-          python3 - "$VC" <<'PY'
-          import json, sys
-          p = 'ota/ota.json'
-          o = json.load(open(p))
-          o['base'] = int(sys.argv[1])
-          json.dump(o, open(p, 'w'))
-          print('ota base ->', o['base'], 'minNative', o['minNative'])
-          PY
-          # -Dnova.releaseBuild=true is what makes OtaVersionTest judge the base at all; on a push it
-          # skips with a reason instead of passing without judging anything.
+          # فتحي ٢٤ ديسمبر: بناء الـAPK مبيلمسش ota/ota.json خالص. المانيفست بيكتبه بناء الحزمة وحده،
+          # فـ base يفضل هو ختم الحزمة اللي المانيفست بيشاور عليها. هنا بنقرا القيمة للّوج بس.
+          python3 -c "import json; o=json.load(open('ota/ota.json')); print('ota base (read only) =', o['base'], '| minNative', o['minNative'], '| bundle', o['bundle']['path'])"
+          # OtaVersionTest بيفحص المانيفست ضد الحزمة اللي بيشاور عليها في كل بناء، إصدار أو لأ،
+          # فمحتاجش رقم من بناء الـAPK.
           gradle --no-daemon -Dnova.currentVersionCode=$VC -Dnova.releaseBuild=true assembleRelease bundleRelease testDebugUnitTest --tests "*OtaVersionTest*"
       - name: Sign and verify APK
         env:
