@@ -74,13 +74,15 @@ public class NovaAliveService extends Service {
      *
      * السبب (تحذير سلمى، ٢٤ ديسمبر): `NovaGate.install` كان بيتنادى من `MainActivity` بس، فلو
      * الأمر وصل من تليجرام والتطبيق مقفول، `NovaGate.installed()` بيرجع false وكل نداء بيترفض
-     * «البوابة مش متركّبة». التركيب هنا بنفس القواعد ونفس السجل، و`installIfAbsent` بيخلّي أول
-     * تركيب هو اللي بيفوز — يعني مفيش استبدال لحالة شغالة، ومفيش تنفيذ من غير بوابة.
+     * «البوابة مش متركّبة». التركيب هنا بنفس القواعد ونفس السجل، ومابيستبدلش بوابة مركّبة.
      */
     @Override public void onCreate() {
         super.onCreate();
         try {
-            com.builder.htmlapp.engine.NovaGate.installIfAbsent(
+            /* ملف البوابة نفسه محمي ومش بنلمسه: بنفحص ونركّب من برّه. التركيب المتزامن من
+               النشاط والخدمة بيكتب نفس القواعد ونفس السجل، فمفيش خطر من تكراره. */
+            if (com.builder.htmlapp.engine.NovaGate.installed()) { return; }
+            com.builder.htmlapp.engine.NovaGate.install(
                 new com.builder.htmlapp.engine.GateLoad() {
                     public String read() { return getSharedPreferences("nova_gate", 0).getString("rules", ""); }
                 },

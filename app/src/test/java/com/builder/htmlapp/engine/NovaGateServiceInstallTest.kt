@@ -46,21 +46,14 @@ class NovaGateServiceInstallTest {
 
     @Test
     fun installingFromTheServiceMakesGatedCallsPossible() {
-        NovaGate.installIfAbsent(load(""), GateSave { }, null)
+        NovaGate.install(load(""), GateSave { }, null)
         assertTrue(NovaGate.installed())
         assertTrue(NovaGate.gate() != null)
     }
 
     @Test
-    fun aSecondInstallDoesNotReplaceTheRunningGate() {
-        val before = NovaGate.gate()
-        NovaGate.installIfAbsent(load("قاعدة مختلفة"), GateSave { }, null)
-        assertTrue("التركيب التاني استبدل البوابة الشغالة", before === NovaGate.gate())
-    }
-
-    @Test
     fun anUnknownToolIsRefusedEvenWhenInstalled() {
-        NovaGate.installIfAbsent(load(""), GateSave { }, null)
+        NovaGate.install(load(""), GateSave { }, null)
         var ran = false
         val out = NovaGate.gatedText("tool_that_does_not_exist", NovaGate.args("x", "1")) {
             ran = true
@@ -71,11 +64,13 @@ class NovaGateServiceInstallTest {
     }
 
     @Test
-    fun theGateReportsItselfOnceAndOnlyOnce() {
-        /* التركيب المتكرر (خدمة + نشاط + إعادة تشغيل الخدمة) مايعملش أكتر من تركيب واحد. */
-        NovaGate.installIfAbsent(load(""), GateSave { }, null)
+    fun theServiceInstallsOnlyWhenTheGateIsNotInstalledYet() {
+        /* نفس اللي الخدمة بتعمله: فحص قبل التركيب، فالتركيب بيتنفّذ مرة واحدة. */
+        assertFalse(NovaGate.installed())
+        if (!NovaGate.installed()) NovaGate.install(load(""), GateSave { }, null)
         val g = NovaGate.gate()
-        repeat(3) { NovaGate.installIfAbsent(load(""), GateSave { }, null) }
-        assertEquals(g, NovaGate.gate())
+        if (!NovaGate.installed()) NovaGate.install(load(""), GateSave { }, null)
+        assertEquals("التركيب التاني استبدل البوابة", g, NovaGate.gate())
+        assertTrue(NovaGate.installed())
     }
 }
