@@ -98,4 +98,23 @@ class SingleConnectionTest {
         assertFalse(b.closed)
         assertEquals(2, opens)
     }
+
+    @Test
+    fun aCloseFromAnotherThreadNeverPullsTheConnectionOutFromUnderABorrow() {
+        /* ضغط، مش برهان: بنلف آلاف المرات وبندخل قفل من خيط تاني في نفس الوقت. قبل الإصلاح كان
+           الفراغ بين get وusers++ بيسمح للقفل يعدي، فالاستعارة تقرأ من اتصال مقفول. */
+        var opens = 0
+        val link = SingleConnection<Fake>({ f -> !f.closed }, { opens++; Fake() })
+        var bad = 0
+        val closer = Thread {
+            repeat(4000) { try { link.close() } catch (t: Throwable) { } }
+        }
+        closer.start()
+        repeat(4000) {
+            try { link.borrow("a") { it.query() } } catch (t: Throwable) { bad++ }
+        }
+        closer.join()
+        assertEquals("استعارة قرأت من اتصال مقفول", 0, bad)
+        assertEquals("الاستعارة سابت عدّاد مفتوح", 0, link.users())
+    }
 }
