@@ -87,6 +87,48 @@ public class ApkUpdateService extends Service {
         try { MainActivity.reportUpdateProgress(pct, stage); } catch (Throwable ignored) {}
     }
 
+    /**
+     * مدخلات البوابة من الملف اللي نزل ومن النسخة الشغالة. أي حاجة مش قادرة تتقرأ بترجع فاضية،
+     * والبوابة بترفضها — الفشل هنا معناه «مش متأكد»، ومش متأكد = مايثبتش.
+     */
+    private com.builder.htmlapp.apk.ApkGate.Verdict gateVerdict(java.io.File apk, int newVc, int myVc) {
+        PackageManager pm = getPackageManager();
+        int flag = Build.VERSION.SDK_INT >= 28
+            ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        java.util.List<String> newSig = signers(pm.getPackageArchiveInfo(apk.getAbsolutePath(), flag));
+        java.util.List<String> curSig = signers(pm.getPackageInfo(getPackageName(), flag));
+        String newPage = com.builder.htmlapp.apk.ApkGate.pageOf(apk);
+        String curPage = com.builder.htmlapp.apk.ApkGate.pageOf(new java.io.File(getApplicationInfo().sourceDir));
+        PackageInfo ai = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        String pkg = ai == null ? null : ai.packageName;
+        return com.builder.htmlapp.apk.ApkGate.check(pkg, getPackageName(), newVc, myVc, newSig, curSig, newPage, curPage);
+    }
+
+    /** بصمات sha256 لكل شهادة توقيع في حزمة، أو قايمة فاضية لو مش قادر يقرا. */
+    private static java.util.List<String> signers(PackageInfo info) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (info == null) return out;
+        try {
+            android.content.pm.Signature[] arr;
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.SigningInfo si = info.signingInfo;
+                arr = si == null ? null
+                    : (si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory());
+            } else {
+                arr = info.signatures;
+            }
+            if (arr == null) return out;
+            for (android.content.pm.Signature sg : arr) {
+                java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256");
+                byte[] h = d.digest(sg.toByteArray());
+                StringBuilder b = new StringBuilder();
+                for (byte x : h) b.append(String.format("%02x", x));
+                out.add(b.toString());
+            }
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
     private void fail(String msg) {
         try { MainActivity.reportUpdateError(msg); } catch (Throwable ignored) {}
         try {
@@ -291,6 +333,20 @@ public class ApkUpdateService extends Service {
         } catch (Throwable t) { myVc = 0; }
         if (newVc < myVc) { fail("النسخة اللي نزّلتها أقدم من اللي عندك (" + newVc + " أصغر من " + myVc + ")، فمش هينفع تركّبها فوقها"); return; }
         if (newVc == myVc) { fail("إنت على أحدث نسخة (" + myVc + "). مفيش بيلد أحدث على main دلوقتي."); return; }
+
+        /* بوابة الفحص قبل التسطيب: نفس شهادة التوقيع، صفحة كاملة جوه الملف، ومفيش دالة كانت في
+           الصفحة الشغالة واختفت. أي بند مش قادر يتأكد = رفض، مش قبول. (البند اللي طلبه الأب
+           ٢٤ ديسمبر: التنزيل في الخلفية زي الأول، والفحص قبل المثبّت.) */
+        com.builder.htmlapp.apk.ApkGate.Verdict gate;
+        try { gate = gateVerdict(apk, newVc, myVc); }
+        catch (Throwable t) {
+            fail("الفحص نفسه وقع (" + t.getClass().getSimpleName() + ")، ومش هثبت نسخة من غير فحص.");
+            return;
+        }
+        if (!gate.ok) {
+            fail("الفحص رفض النسخة: " + gate.reason());
+            return;
+        }
 
         progress(100, "بفتح شاشة التثبيت");
         String safe = (name == null || name.length() == 0) ? "app.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");
