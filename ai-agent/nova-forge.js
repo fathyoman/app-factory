@@ -781,14 +781,16 @@
     var p = pick(raw);
     if (!p.id) {
       var opts = (p.options || []).filter(Boolean);
-      var q;
+      /* ٢٤ ديسمبر (فتحي): «ما تحطلهاش حد معين خلي العمليه مفتوحه». القوالب السبعة نقطة بداية
+         اختيارية بس — مش قايمة مسموحة. لو الطلب مش واضح بين قالبين، بنسأل سؤال توضيح بكلمتين
+         من القوالب كأمثلة؛ ولو مالوش قالب خالص، مابنقفلش الباب: بنسيب الطلب للموديل يجهّز
+         تصميم حر من الصفر، ويمشي على نفس مسار الموافقة (تصميم → كارت → موافقة → تثبيت). */
       if (opts.length >= 2) {
-        q = 'عايزها ' + BY_ID[opts[0]].name + ' ولا ' + BY_ID[opts[1]].name + '؟ قوللي كلمة واحدة وأنا أصنعها.';
-      } else {
-        q = 'أداة إيه بالظبط؟ عندي عدّاد، قايمة، مؤقت، حاسبة، لوحة ملاحظات، متتبّع، وتذكير متكرر. قوللي واحدة.';
+        var q = 'عايزها ' + BY_ID[opts[0]].name + ' ولا ' + BY_ID[opts[1]].name + '؟ قوللي كلمة واحدة وأنا أصنعها.';
+        pendingSet({ text: raw, options: opts, at: t });
+        return { reply: q, action: 'ask', options: opts };
       }
-      pendingSet({ text: raw, options: opts, at: t });
-      return { reply: q, action: 'ask', options: opts };
+      return null;
     }
     if (all().length >= MAX_TOOLS) {
       return { reply: 'عندك ' + MAX_TOOLS + ' أداة بالفعل، وهو الحد. امسح واحدة الأول وأنا أعمل الجديدة.', action: 'error' };
