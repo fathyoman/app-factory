@@ -234,7 +234,8 @@ if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيو
     const box = {
       window: { __nvVC: 1324 }, navigator: { onLine: true }, Date, JSON, Number, String, Array, Math,
       localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-      addMsg: (who, t) => said.push(t), fmtVer: (vc, seq) => vc + '.' + seq, nvLog: () => {},
+      addMsg: (who, t) => said.push(t), fmtVer: (vc, seq) => vc + '.' + seq,
+      nvVerLabel: (info) => 'نسخة ' + Number(info && info.ver), nvLog: () => {},
       nvOtaRemote: async () => ({ ver: remoteVer, seq: 9, path: 'x.zip', size: 1, sha: 'a', base: 1324, min: 1321 }),
       nvOtaDownload: async () => { said.push('__download__'); },
     };
@@ -246,6 +247,9 @@ if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيو
   await newer.box.nvAutoOta(true);
   if (!newer.said.includes('__download__')) { bad('مفيش حزمة أحدث والفحص الذاتي ما نزّلش'); }
   if (!newer.said.some(t => /لقيت نسخة جديدة/.test(t))) { bad('الفحص الذاتي ما قالش في الشات إن فيه نسخة جديدة'); }
+  /* الإصدار اللي بيتقال للمستخدم: «نسخة 65» مش «1324.9» (فتحي ٢٤ ديسمبر). */
+  if (!newer.said.some(t => /نسخة 65/.test(t))) { bad('الفحص الذاتي مبيقولش «نسخة 65»'); }
+  if (newer.said.some(t => /1324\.9/.test(t))) { bad('الفحص الذاتي لسه بيطبع base.seq كإصدار'); }
   const same = make(64, 64);
   await same.box.nvAutoOta(true);
   if (same.said.includes('__download__')) { bad('الفحص الذاتي نزّل حزمة هي هي اللي عنده'); }
