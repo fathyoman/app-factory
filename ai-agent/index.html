@@ -10447,7 +10447,7 @@ window.NovaInit={decide:nvInitDecide,mark:nvInitMark,snooze:nvInitSnooze,mute:nv
  * ولو النت واقف بتقول كده قبل ما تبدأ. اللي مش قادرة تتأكد منه (واي فاي/مساحة) بتقوله صريح،
  * مش بتدّعي إنها فحصته.
  */
-var NV_DL_BIG=50*1024*1024;
+var NV_DL_BIG=100*1024*1024;   /* فتحي ٢٤ ديسمبر: الحد ١٠٠ ميجا. أكبر منه = واي فاي بس؛ ١٠٠ ميجا أو أقل = أي شبكة. */
 /* الإذن بالتنزيل دائم: فتحي قال «ادي نوفا صلاحية انها تنزلها». السؤال اللي فاضل مش إذن،
    هو حماية فلوس النت: على داتا الموبايل والملف كبير بنقول الحجم ونسأل؛ على واي فاي بننزّل على الطول.
    ولو نوع الاتصال مش معروف، مش بنسأل — الأصل إن الإذن موجود. */
@@ -10460,6 +10460,27 @@ function nvOnMobile(){
   }catch(e){return false;}
 }
 function nvMb(b){var n=Number(b)||0;return (n>=1073741824?((n/1073741824).toFixed(1)+' جيجا'):(Math.round(n/1048576)+' ميجا'));}
+/* تنزيل كبير اترفض على الداتا: بنسجّل إنه مستني، وبنكمّله لوحده أول ما الواي فاي يرجع.
+   مفيش مؤقت جديد: بنسمع حدث online، والفحص الدوري اللي شغال أصلًا بينده نفس الدالة. */
+function nvDlWaitForWifi(target){
+  try{localStorage.setItem('aiDlWifi',JSON.stringify({target:String(target||''),at:Date.now()}));}catch(e){}
+  return true;
+}
+function nvDlWifiPending(){
+  try{var p=JSON.parse(localStorage.getItem('aiDlWifi')||'null');return (p&&p.target)?p:null;}catch(e){return null;}
+}
+function nvDlResumeOnWifi(){
+  var p=nvDlWifiPending();
+  if(!p){return false;}
+  if(nvOnMobile()){return false;}
+  var tg=nvDlTargets()[p.target];
+  try{localStorage.removeItem('aiDlWifi');}catch(e){}
+  if(!tg){return false;}
+  var ok=false;try{ok=tg.run();}catch(e){ok=false;}
+  if(ok&&typeof nvOtaMsg==='function'){try{nvOtaMsg('وصل واي فاي، بنزّل '+tg.label+' اللي كان مستني.');}catch(e){}}
+  return ok;
+}
+try{if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',function(){try{nvDlResumeOnWifi();}catch(e){}});}}catch(e){}
 /* ===== الموديلات التلاتة على الموبايل =====
  * الحقيقة كلها من الجسر (statusJson). مفيش رقم مكتوب هنا: الحجم اللي بيتسأل عليه قبل الداتا
  * لازم يكون حجم الملف اللي هينزل فعلًا. لو الجسر مش في النسخة، بترجع فاضية والسطر بيقول كده.
@@ -10659,9 +10680,11 @@ function nvDlCmd(txt){
   }
   var big=tg.bytes>NV_DL_BIG||tg.bytes===0;
   if(big&&nvOnMobile()){
+    /* أكبر من ١٠٠ ميجا على الداتا: مفيش سؤال ومفيش تنزيل — بيستنى واي فاي ويكمّل لوحده لما يرجع. */
     var sizeLine=tg.bytes?('حجمه '+(tg.sizeText||nvMb(tg.bytes))):'حجمه مش متسجّل عندي بالظبط';
-    return {action:'ask',target:want,bytes:tg.bytes,
-      reply:'تنزيل '+tg.label+'، '+sizeLine+'. إنت على داتا موبايل وده كبير، فمش عايزة آكل من رصيدك من غير ما تعرف: أنزّله؟ (قول «نزّله» أو «مش دلوقتي»)'};
+    nvDlWaitForWifi(want);
+    return {action:'wait-wifi',target:want,bytes:tg.bytes,
+      reply:'تنزيل '+tg.label+'، '+sizeLine+'. ده أكبر من ١٠٠ ميجا، فمش هينزل على داتا الموبايل. أول ما توصل واي فاي هيكمّل لوحده — مش محتاج تعمل حاجة.'};
   }
   var started=false;
   try{started=tg.run();}catch(e){started=false;}
@@ -10688,6 +10711,7 @@ function nvDlConfirm(txt){
   return null;
 }
 window.NovaModelCmd={model:nvModelCmd,download:nvDlCmd,confirm:nvDlConfirm,catalog:nvModelCatalog,alias:nvModelAlias,mb:nvMb,big:NV_DL_BIG,targets:nvDlTargets,
+  wifiPending:nvDlWifiPending,resumeOnWifi:nvDlResumeOnWifi,
   brainTiers:nvBrainTiers,brainTierOf:nvBrainTierOf,brainTierLine:nvBrainTierLine,brainWhy:nvBrainWhy,brainPending:nvBrainPending};
 /* ===== نهاية «الموديلات والتنزيل بأمر عادي» ===== */
 

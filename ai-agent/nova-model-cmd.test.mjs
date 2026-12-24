@@ -1,7 +1,8 @@
 // البند الرابع: نوفا تعرف الموديلات، تبدّلها بأمر، وتنزّل اللي ناقص بسؤال قبل الكبير.
 //
-// اللي بيتقاس: التبديل بالمصري والفصحى، الموديل اللي مش موجود مايتخترعش، التنزيل الكبير بيسأل
-// بحجمه، «مش دلوقتي» مابيبدأش، التنزيل الصغير بيبدأ ويقول، والنت الواقف بيوقف التنزيل بكلام.
+// اللي بيتقاس: التبديل بالمصري والفصحى، الموديل اللي مش موجود مايتخترعش، التنزيل الأكبر من ١٠٠
+// ميجا على الداتا بيستنى واي فاي ويكمّل لوحده لما يرجع، التنزيل ١٠٠ ميجا أو أقل بيبدأ ويقول،
+// والنت الواقف بيوقف التنزيل بكلام.
 // اللي مابيتقاسش: التنزيل الحقيقي على الشبكة (محتاج جهاز/جسر).
 //
 // التشغيل: node --test ai-agent/nova-model-cmd.test.mjs
@@ -111,32 +112,36 @@ test('قايمة الموديلات: بتعرض المتاح والمثبت', ()
   assert.match(r.reply, /groq/);
 });
 
-test('تنزيل كبير: سؤال بالحجم قبل ما يبدأ', () => {
+test('تنزيل أكبر من ١٠٠ ميجا على الداتا: مابيبدأش وبيستنى واي فاي', () => {
   const w = world({}, { mobile: true });
   const r = w.M.download('نزّل دماغ نوفا');
-  assert.equal(r.action, 'ask');
+  assert.equal(r.action, 'wait-wifi');
   assert.match(r.reply, /378 ميجا|396|ميجا/);
-  assert.match(r.reply, /أنزّله/);
-  assert.equal(w.ran.length, 0, 'بدأ التنزيل قبل الموافقة');
+  assert.match(r.reply, /١٠٠ ميجا/);
+  assert.doesNotMatch(r.reply, /أنزّله/, 'لسه بيسأل بدل ما يستنى واي فاي');
+  assert.equal(w.ran.length, 0, 'بدأ التنزيل على الداتا');
+  const pend = w.M.wifiPending();
+  assert.ok(pend && pend.target, 'مفيش تسجيل إن التنزيل مستني واي فاي');
 });
 
-test('«مش دلوقتي» بعد السؤال: مابيبدأش', () => {
+test('لما الواي فاي يرجع: بيكمّل التنزيل اللي كان مستني لوحده', () => {
   const w = world({}, { mobile: true });
-  const ask = w.M.download('نزّل دماغ نوفا');
-  w.data.aiDlPending = JSON.stringify({ target: ask.target, bytes: ask.bytes, at: 1 });
-  const r = w.M.confirm('مش دلوقتي');
-  assert.equal(r.action, 'declined');
-  assert.equal(w.ran.length, 0, 'بدأ تنزيل بعد «مش دلوقتي»');
-  assert.equal(w.data.aiDlPending, undefined, 'السؤال فضل معلّق');
-});
-
-test('«نزّله» بعد السؤال: بيبدأ', () => {
-  const w = world({}, { mobile: true });
-  const ask = w.M.download('نزّل دماغ نوفا');
-  w.data.aiDlPending = JSON.stringify({ target: ask.target, bytes: ask.bytes, at: 1 });
-  const r = w.M.confirm('نزّله');
-  assert.equal(r.action, 'start');
+  const r = w.M.download('نزّل دماغ نوفا');
+  assert.equal(r.action, 'wait-wifi');
+  /* نفس الصفحة، والشبكة اتغيّرت لواي فاي: الدالة بترجع تكمل من غير أي تدخل من المستخدم. */
+  w.ctx.navigator.connection = { type: 'wifi' };
+  const done = w.M.resumeOnWifi();
+  assert.equal(done, true, 'ماكمّلش التنزيل بعد رجوع الواي فاي');
   assert.deepEqual(w.ran, ['brain']);
+  assert.equal(w.M.wifiPending(), null, 'التنزيل فضل مسجّل كأنه مستني');
+});
+
+test('على الداتا: ١٠٠ ميجا أو أقل بينزل من غير سؤال', () => {
+  const w = world({}, { mobile: true });
+  const r = w.M.download('نزّل الصوت');
+  assert.equal(r.action, 'start');
+  assert.deepEqual(w.ran, ['voice']);
+  assert.equal(w.M.wifiPending(), null, 'اتسجّل كأنه مستني واي فاي وهو صغير');
 });
 
 test('تنزيل صغير: بيبدأ من غير سؤال وبيقول حجمه', () => {
@@ -164,12 +169,13 @@ test('على الداتا: الصغير بينزل على الطول من غير
   assert.doesNotMatch(r.reply, /أنزّله/);
 });
 
-test('على الداتا: السؤال بيقول إن السبب داتا الموبايل', () => {
+test('على الداتا: سبب الانتظار داتا الموبايل، والرقم ١٠٠ ميجا', () => {
   const w = world({}, { mobile: true });
   const r = w.M.download('نزّل دماغ نوفا');
-  assert.equal(r.action, 'ask');
+  assert.equal(r.action, 'wait-wifi');
   assert.match(r.reply, /داتا/);
-  assert.match(r.reply, /مش دلوقتي/);
+  assert.match(r.reply, /١٠٠ ميجا/);
+  assert.equal(w.M.big, 100 * 1024 * 1024, 'الحد مش ١٠٠ ميجا');
 });
 
 test('النت واقف: بتقول قبل ما تبدأ', () => {
@@ -222,10 +228,10 @@ test('«نزّل القوي» على واي فاي: بيختار الحجم ال
   assert.match(r.reply, /رام/);
 });
 
-test('«نزّل القوي» على داتا موبايل: بيسأل بحجمه الحقيقي مش بحجم الأصغر', () => {
+test('«نزّل القوي» على داتا موبايل: بيستنى واي فاي بحجمه الحقيقي مش بحجم الأصغر', () => {
   const w = world({}, { brain: brain(), mobile: true });
   const r = w.M.download('نزّل القوي');
-  assert.equal(r.action, 'ask');
+  assert.equal(r.action, 'wait-wifi');
   assert.equal(r.target, 'brain:4b');
   assert.equal(r.bytes, 2497281120);
   assert.match(r.reply, /2\.50 جيجا/);

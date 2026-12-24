@@ -32,7 +32,7 @@ check(/اتنسخ التقرير/.test(page), 'مفيش تأكيد «اتنسخ�
 check(/nvOnMobile\(\)/.test(page) && /navigator\.connection/.test(page), 'مفيش قراءة لنوع الشبكة');
 check(/info\.size>NV_DL_BIG&&nvOnMobile\(\)/.test(page), 'شرط التحديث مش مربوط بالحجم');
 check(!/مش هنزّل على الداتا/.test(page), 'لسه بيقول للمستخدم إنه مش بينزّل على الداتا');
-check(/var NV_DL_BIG=50\*1024\*1024/.test(page), 'مفيش رقم واحد واضح للحد');
+check(/var NV_DL_BIG=100\*1024\*1024/.test(page), 'مفيش رقم واحد واضح للحد (١٠٠ ميجا)');
 
 /* ٥) الفحص الدوري خفيف وبيتخطى والشاشة مقفولة. */
 check(/setInterval\(/.test(page) && /12\*60\*1000/.test(page), 'مفيش فحص دوري كل ١٢ دقيقة');
