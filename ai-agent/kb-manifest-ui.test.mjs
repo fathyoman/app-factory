@@ -47,3 +47,36 @@ test('a refused manifest says why', () => {
   assert.ok(page.includes('الملف مرفوض: '), 'مفيش رسالة رفض');
   assert.ok(page.includes('v.why'), 'السبب مش بيتعرض');
 });
+
+test('a manifest for another library asks before replacing', () => {
+  assert.ok(page.includes('مانيفست لمكتبة تانية'), 'مفيش سؤال للمكتبة التانية');
+  assert.ok(page.includes('NovaKnowledge.setPartsManifestForced(text)'), 'مفيش مسار بعد التأكيد');
+  assert.ok(page.includes('confirmCard('), 'مفيش كارت تأكيد');
+  const body = bridge.slice(bridge.indexOf('private fun acceptManifest('), bridge.indexOf('private fun runParts()'));
+  assert.ok(body.includes('put("other", true)'), 'الجسر مش بيرجّع علامة مكتبة تانية');
+  assert.ok(body.includes('put("older", true)'), 'الجسر مش بيرفض النسخة الأقدم');
+  /* القرار نفسه في KnowledgeParts.accept، والتأكيد بيوصلها كـforce. */
+  assert.ok(body.includes('KnowledgeParts.accept('), 'الجسر مش بيستخدم القرار النقي');
+  assert.ok(body.includes('force'), 'التأكيد مش بيوصل للقرار');
+  const parts = readFileSync(
+    new URL('../app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeParts.kt', import.meta.url),
+    'utf8',
+  );
+  assert.ok(parts.includes('fun accept(') && parts.includes('PartsManifest,'), 'مفيش قرار نقي');
+  assert.ok(parts.includes('if (force) return Accept.Ok'), 'التأكيد مش بيتعامل معاه');
+  assert.ok(parts.includes('Accept.Same'), 'حالة نفس الأرشيف مش موجودة');
+});
+
+test('the unpacked database is checked before it replaces the working one', () => {
+  const run = bridge.slice(bridge.indexOf('private fun runParts()'), bridge.indexOf('private fun onWifi()'));
+  assert.ok(run.includes('verifyDb = {'), 'مفيش فحص للقاعدة المفكوكة');
+  assert.ok(run.includes('KnowledgeParts.unpackedVerdict('), 'مفيش قرار موحّد للفحص');
+  assert.ok(run.includes('verifySchema(f)'), 'مفيش فحص مخطط');
+  const dl = readFileSync(
+    new URL('../app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeDownloader.kt', import.meta.url),
+    'utf8',
+  );
+  assert.ok(dl.includes('verifyDb(tmp)'), 'المنزّل مش بينادي الفحص قبل التبديل');
+  assert.ok(dl.indexOf('verifyDb(tmp)') < dl.indexOf('val bak ='), 'الفحص بعد التبديل');
+  assert.ok(dl.includes('staleParts(m).forEach'), 'مفيش تنضيف للأجزاء القديمة');
+});

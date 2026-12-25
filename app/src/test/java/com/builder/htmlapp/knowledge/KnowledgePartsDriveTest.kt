@@ -66,6 +66,7 @@ class KnowledgePartsDriveTest {
             dir = tmp.newFolder(),
             freeBytes = { 10L * 1024 * 1024 * 1024 },
             onWifi = { true },
+            verifyDb = { null },
             fetchPart = { url, _, f -> seen.add(url); body(f); true },
             lastContentType = { contentTypes[minOf(i++, contentTypes.size - 1)] },
             gunzip = { _, _ -> true },
@@ -202,5 +203,129 @@ class KnowledgePartsDriveTest {
     @Test
     fun `an empty file is refused`() {
         assertFalse(JSONObject(PartsManifest.describe("")).getBoolean("ok"))
+    }
+
+    /* ---- حدود المانيفست وصيغة البصمة ---- */
+
+    @Test
+    fun `a manifest with too many parts is refused`() {
+        val many = (0 until 1001).map { it to 1L }
+        assertNull(PartsManifest.parse(driveManifest(many)))
+    }
+
+    @Test
+    fun `a signature that is not lowercase hex is refused`() {
+        val notHex = "z".repeat(64)
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        o.getJSONArray("parts").getJSONObject(0).put("sha256", notHex)
+        assertNull(PartsManifest.parse(o.toString()))
+        assertTrue(PartsManifest.isSha256(sha('a')))
+        assertFalse(PartsManifest.isSha256(notHex))
+        assertFalse(KnowledgeParts.shaMatches(notHex, sha('a')))
+    }
+
+    @Test
+    fun `an oversized manifest text is refused`() {
+        val big = "{\"x\":\"" + "a".repeat(PartsManifest.MAX_MANIFEST_BYTES) + "\"}"
+        assertNull(PartsManifest.parse(big))
+    }
+
+    @Test
+    fun `the library id is kept so a different library can be refused`() {
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        o.put("library_id", "salma-main")
+        o.put("version", 3)
+        val m = PartsManifest.parse(o.toString())
+        assertNotNull(m)
+        assertEquals("salma-main", m!!.libraryId)
+        assertEquals(3, m.version)
+    }
+
+    /* ---- قرار الملف المفكوك قبل الاستبدال ---- */
+
+    @Test
+    fun `a wrong unpacked size is refused`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, 2_000L, true, null)
+        assertTrue(why != null && why.contains("مش مطابق"))
+    }
+
+    @Test
+    fun `bytes that are not sqlite are refused`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, false, null)
+        assertTrue(why != null && why.contains("SQLite"))
+    }
+
+    @Test
+    fun `a broken schema is refused with its own reason`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, true, "ناقصة جداول: passages")
+        assertEquals("ناقصة جداول: passages", why)
+    }
+
+    @Test
+    fun `a clean database passes`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        assertNull(KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, true, null))
+    }
+
+    /* القاعدة اللي حددها فتحي: مانيفست من غير library_id لازم يبقى مقبول، ولو رفضناه الزرار بيقف. */
+    private fun manifestWith(libraryId: String, version: Int): PartsManifest {
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        if (libraryId.isNotEmpty()) o.put("library_id", libraryId)
+        if (version > 0) o.put("version", version)
+        return PartsManifest.parse(o.toString())!!
+    }
+
+    @Test
+    fun `a manifest without a library id is accepted when nothing is installed`() {
+        val m = manifestWith("", 0)
+        assertEquals("", m.libraryId)
+        assertTrue(KnowledgeParts.accept(m, "", 0, "", false) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `a manifest with the same library id is accepted`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 3), "salma-main", 2, "", false) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `a manifest for another library needs a confirmation`() {
+        val d = KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, sha('d'), false)
+        assertTrue(d is KnowledgeParts.Accept.Other)
+        assertTrue((d as KnowledgeParts.Accept.Other).why.contains("مكتبة تانية"))
+        /* وبعد التأكيد بيمشي. */
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, sha('d'), true) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `an older version is refused`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 3, sha('d'), false) is KnowledgeParts.Accept.Older)
+    }
+
+    @Test
+    fun `a manifest without a version is not judged as older`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 0), "salma-main", 9, sha('d'), false) is KnowledgeParts.Accept.Ok)
+    }
+
+    /* الترتيب اللي اتفق عليه: نفس الأرشيف → مفيش سؤال؛ مختلف وبدون تعريف → سؤال. */
+    @Test
+    fun `the same archive is recognised without asking`() {
+        val m = manifestWith("", 0)
+        assertTrue(KnowledgeParts.accept(m, "salma-main", 3, sha('a'), false) is KnowledgeParts.Accept.Same)
+    }
+
+    @Test
+    fun `a different archive without a library id asks before replacing`() {
+        val d = KnowledgeParts.accept(manifestWith("", 0), "salma-main", 0, sha('d'), false)
+        assertTrue(d is KnowledgeParts.Accept.Other)
+        assertTrue((d as KnowledgeParts.Accept.Other).why.contains("مفيهوش تعريف مكتبة"))
+    }
+
+    @Test
+    fun `a different archive with a matching library id goes ahead`() {
+        val d = KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 1, sha('d'), false)
+        assertTrue(d is KnowledgeParts.Accept.Ok)
     }
 }

@@ -27,6 +27,11 @@ class KnowledgeDownloader(
     private val lastContentType: () -> String? = { null },
     /** سبب فشل آخر نقل من الشبكة — عشان الرسالة تقول الحقيقة مش «مقطوع» بس. */
     private val fetchWhy: () -> String = { "" },
+    /**
+     * فحص الملف المفكوك قبل الاستبدال: أول ١٦ بايت SQLite + المخطط والجداول.
+     * إلزامي (مفيش default) عشان محدش ينسى يوصّله — من غيره البصمة لوحدها بتقبل قاعدة تالفة.
+     */
+    private val verifyDb: (File) -> String?,
     private val gunzip: (File, File) -> Boolean,
     private val sha256: (File) -> String = ::sha256Of,
     /** النقلة نفسها — قابلة للحقن عشان تتست حالات الفشل. */
@@ -101,6 +106,14 @@ class KnowledgeDownloader(
             return Result(false, "فك الضغط فشل: ${t.message ?: t.javaClass.simpleName}")
         }
         if (!tmp.exists() || tmp.length() <= 0L) { all.delete(); tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
+        /* البصمة بتحكم على الأرشيف، والفحص ده بيحكم على اللي جواه. الاتنين قبل أي تبديل. */
+        val dbWhy = try { verifyDb(tmp) } catch (t: Throwable) {
+            "مقدرتش أفحص القاعدة المفكوكة: " + (t.message ?: t.javaClass.simpleName)
+        }
+        if (dbWhy != null) {
+            all.delete(); tmp.delete()
+            return Result(false, "القاعدة المفكوكة مرفوضة: $dbWhy")
+        }
         /* التبديل من غير ما نمسح القاعدة الشغالة: القديمة بتتحرك لاسم احتياطي، والجديدة بتاخد
            مكانها، وأي فشل بيرجّع القديمة زي ما كانت. قبل كده كان `target.delete()` قبل النقلة —
            لو النقلة فشلت، القاعدة القديمة كانت بتضيع (بوابة الجودة، ٢٥ ديسمبر). */
@@ -121,8 +134,24 @@ class KnowledgeDownloader(
         if (movedOld) bak.delete()
         all.delete()
         for (p in m.parts) partFile(p.n).delete()
+        /* مانيفست جديد بعدد أجزاء أقل: الأجزاء القديمة الزيادة بتتشال، مش تفضل تاكل مساحة. */
+        staleParts(m).forEach { it.delete() }
         log("done: ${target.absolutePath} (${target.length()} بايت)")
         return Result(true, "نزلت وتركبت: ${m.parts.size} جزء")
+    }
+
+    /** ملفات أجزاء على القرص مش موجودة في المانيفست الحالي. */
+    fun staleParts(m: PartsManifest): List<File> {
+        val keep = m.parts.map { it.n }.toSet()
+        val out = ArrayList<File>()
+        val all = dir.listFiles() ?: return out
+        for (f in all) {
+            val name = f.name
+            if (!name.startsWith("part-") || !name.endsWith(".gz")) continue
+            val n = name.removePrefix("part-").removeSuffix(".gz").toIntOrNull() ?: continue
+            if (n !in keep) out.add(f)
+        }
+        return out
     }
 
     companion object {

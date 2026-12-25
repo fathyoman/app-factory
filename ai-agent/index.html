@@ -13557,7 +13557,29 @@ function kbBigOnFile(ev){
     try{res=String(NovaKnowledge.setPartsManifest(text)||'');}catch(e){res='';}
     var v=null;try{v=JSON.parse(res);}catch(e){v=null;}
     if(!v){kbBigPaintManifest('مقدرتش أقرا رد الجسر على المانيفست','');return;}
-    if(!v.ok){kbBigPaintManifest('الملف مرفوض: '+(v.why||'مش مانيفست أجزاء سليم'),dateTxt);return;}
+    if(v.ok&&v.same){
+      /* نفس الأرشيف المركّب: مفيش تنزيل ومفيش سؤال. */
+      kbBigPaintManifest('دي نفس المكتبة اللي عندك ('+v.parts+' جزء) — مش محتاجة تنزيل',dateTxt);
+      kbBigPaint();
+      return;
+    }
+    if(!v.ok){
+      if(v.other){
+        /* مكتبة تانية: مش استبدال صامت — بنسأل فتحي بالاسم. */
+        confirmCard('مانيفست لمكتبة تانية','المانيفست ده لمكتبة «'+String(v.library||'؟')+'» والمركّبة دلوقتي «'+String(v.current||'؟')+'». أستبدلها؟','أستبدل','لأ')
+          .then(function(yes){
+            if(!yes){kbBigPaintManifest('مفيش استبدال — سبت المكتبة الحالية زي ما هي',dateTxt);return;}
+            var r2='';try{r2=String(NovaKnowledge.setPartsManifestForced(text)||'');}catch(e){r2='';}
+            var v2=null;try{v2=JSON.parse(r2);}catch(e){v2=null;}
+            if(!v2||!v2.ok){kbBigPaintManifest('الاستبدال مرفوض: '+((v2&&v2.why)||'مش عارف السبب'),dateTxt);return;}
+            var mb2=Math.round(Number(v2.bytes||0)/1048576);
+            kbBigPaintManifest('المانيفست اتحفظ: '+v2.parts+' جزء · '+mb2+' ميجا مضغوط',dateTxt);
+            kbBigPaint();
+          });
+        return;
+      }
+      kbBigPaintManifest('الملف مرفوض: '+(v.why||'مش مانيفست أجزاء سليم'),dateTxt);return;
+    }
     var mb=Math.round(Number(v.bytes||0)/1048576);
     var umb=Math.round(Number(v.unpacked||0)/1048576);
     kbBigPaintManifest('المانيفست اتحفظ: '+v.parts+' جزء · '+mb+' ميجا مضغوط · '+umb+' ميجا بعد الفك',dateTxt);
