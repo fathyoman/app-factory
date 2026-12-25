@@ -90,7 +90,18 @@ class SelfImageTest {
         )
         val t = SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), biggest)
         assertTrue("الملف عدّى السقف: " + t.length, t.length <= SelfImage.MAX_CHARS)
-        assertEquals(1200, SelfImage.MAX_CHARS)
+        assertEquals(2900, SelfImage.MAX_CHARS)
+        assertTrue(SelfImage.MAX_GENERATED_CHARS == 900)
+    }
+
+    @Test
+    fun hisWordsAreNeverCutEvenAtTheFullOwnerCap() {
+        val mine = "ا".repeat(SelfImage.MAX_OWNER_CHARS)
+        val t = SelfImage.render(mine, facts())
+        assertTrue("كلامه اتقص", t.contains(mine))
+        assertTrue("الملف عدّى السقف: " + t.length, t.length <= SelfImage.MAX_CHARS)
+        /* الجزء المولّد لسه موجود بعد كلامه. */
+        assertTrue(t.contains("الممنوع عليّ"))
     }
 
     @Test

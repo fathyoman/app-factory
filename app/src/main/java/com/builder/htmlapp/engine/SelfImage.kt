@@ -19,8 +19,14 @@ import java.security.MessageDigest
  */
 object SelfImage {
 
-    /** سقف الحجم: الملف بيتقرا كل دور، فمايكبرش. */
-    const val MAX_CHARS = 1200
+    /**
+     * سقف الملف: الجزء بتاع فتحي (٢٠٠٠) + الجزء المولّد (٩٠٠). القاعدة: كلامه مايتقصش أبدًا —
+     * لو الملف طويل، اللي بيتقص هو المولّد (وده مستحيل يحصل في الواقع، المولّد ~٧٠٠ حرف).
+     */
+    const val MAX_CHARS = 2900
+
+    /** سقف الجزء المولّد لوحده: بيتقاس في الاختبار. */
+    const val MAX_GENERATED_CHARS = 900
 
     const val FILE_NAME = "self-image.md"
 
@@ -90,13 +96,14 @@ object SelfImage {
      * وبعدين الأدوات والذاكرة والحدود.
      */
     fun render(owner: String, f: Facts): String {
-        val b = StringBuilder(MAX_CHARS)
-        b.append("صورة نوفا\n")
+        val head = StringBuilder(256)
+        head.append("صورة نوفا\n")
         val mine = (owner ?: "").trim()
         if (mine.isNotEmpty()) {
-            b.append("كلامي أنا (فتحي)\n")
-            b.append(mine).append('\n')
+            head.append("كلامي أنا (فتحي)\n")
+            head.append(mine).append('\n')
         }
+        val b = StringBuilder(MAX_GENERATED_CHARS)
         b.append("مين أنا — من الكود والجهاز\n")
         b.append("اسمي نوفا، نسختي ").append(if (f.versionCode < 0) "مش مقيسة" else f.versionCode.toString())
             .append("، على موبايل فتحي. الشغل كله على الجهاز: القاعدة والملفات والذاكرة هنا.\n")
@@ -122,8 +129,12 @@ object SelfImage {
         b.append("القراءة والبحث والملاحظات والذاكرة والتشغيل المحلي من غير سؤال.\n")
         b.append("أقدر أبدأ\n")
         b.append("الاقتراح والفعل من حقي، والرفض مش نهاية — أقول السبب وأقترح الطريق التاني.\n")
-        val out = b.toString()
-        return if (out.length <= MAX_CHARS) out else out.substring(0, MAX_CHARS - 1) + "\n"
+        var generated = b.toString()
+        if (generated.length > MAX_GENERATED_CHARS) {
+            /* المولّد بس هو اللي بيتقص، وبعلامة ظاهرة. كلام فتحي فوق ما بيتلمسش. */
+            generated = generated.substring(0, MAX_GENERATED_CHARS - 2) + "…\n"
+        }
+        return head.toString() + generated
     }
 
     /** بصمة المصادر: نفس الواقع = نفس البصمة. أي رقم اتغير = بصمة مختلفة = الملف بيتولّد تاني. */
@@ -149,8 +160,9 @@ object SelfImage {
         val body = render(owner(ctx), facts)
         val fp = fingerprint(facts)
         val stampedRaw = body + "بصمة " + fp + "\n"
-        /* السقف على الملف كله، مش على النص من غير البصمة. */
-        val stamped = if (stampedRaw.length <= MAX_CHARS) stampedRaw else stampedRaw.substring(0, MAX_CHARS)
+        /* النص نفسه محسوب بسقفين (كلامه ٢٠٠٠ + مولّد ٩٠٠)، فسطر البصمة بيزيد عليهم ~٢٢ حرف. */
+        val fileCap = MAX_CHARS + 64
+        val stamped = if (stampedRaw.length <= fileCap) stampedRaw else stampedRaw.substring(0, fileCap)
         try {
             val f = File(ctx.filesDir, FILE_NAME)
             if (!f.exists() || f.readText() != stamped) {
