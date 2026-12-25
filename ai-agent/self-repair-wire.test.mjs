@@ -20,11 +20,11 @@ check(/function nvSelfRepair\s*\(/.test(page), 'مفيش دالة إصلاح ف�
 check(/window\.nvSelfRepair=nvSelfRepair/.test(page), 'دالة الإصلاح مش متاحة');
 check(/function nvRepairHost\s*\(/.test(page), 'مفيش host للعمليات');
 check(/function nvRepairTrusted\s*\(/.test(page), 'مفيش trusted للقياس والتفعيل');
-check(/nvSelfRepair\(\);\s*\n\s*if\(_i\)\{_i\.value='';\}\s*\n\s*return;/.test(page), 'أمر «صلّح نفسك» مش موصول قبل الموديل');
+check(/addMsg\('me',_t\);\s*\n\s*if\(_i\)\{_i\.value='';\}\s*\n\s*var _rp=await nvSelfRepair\(\);\s*\n\s*return;/.test(page), 'أمر «صلّح نفسك» مش موصول قبل الموديل، أو الرسالة مش متسجلة قبل تفريغ المربع');
 
 /* ٣) الأمر من الكلام العادي: ٥ صياغات على الأقل. */
 {
-  const src = page.slice(page.indexOf('function nvRepairIntent(txt){'), page.indexOf('async function nvSelfRepair(){'));
+  const src = page.slice(page.indexOf('var NV_REPAIR_MAX_CHARS='), page.indexOf('async function nvSelfRepair(){'));
   const box = { nvArNorm: (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[؟?،,.]/g, '').trim() };
   vm.createContext(box);
   vm.runInContext(src + '\nthis.f=nvRepairIntent;', box);
