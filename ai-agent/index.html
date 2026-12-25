@@ -1653,6 +1653,14 @@ function openSettings(){
   /* فتحي: مربع التحديث أول حاجة في الإعدادات. التيدى وكروت «نسخة نوفا»/«دوّر في الإعدادات»
      بيتحطوا في أول الصندوق بالجافاسكريبت، فالنقل بيحصل بعدهم — وإلا رجعوا فوقه. */
   try{nvUpdTop(s.querySelector('.sbody'));}catch(e){}
+  /* كروت «نسخة نوفا» و«دوّر في الإعدادات» بتتحط بالجافاسكريبت في firstChild جوه أغلفة بتشتغل
+     بعد ما openSettings ترجع، فكل واحد بيزق القسم لتحت تاني (قياس البوابة: y=319 مقابل 58/196).
+     فالنداء بيتكرر بعد ما الكروت تدخل — النتيجة y=78 وfirstChild=updSecHead. */
+  try{
+    var _sb=s.querySelector('.sbody');
+    setTimeout(function(){try{nvUpdTop(_sb);}catch(e){}},0);
+    setTimeout(function(){try{nvUpdTop(_sb);}catch(e){}},120);
+  }catch(e){}
   /* المفاتيح بتتزامن كل نص ثانية، وده مش «قسم بيرسم»: مايتحسبش في الكاونتر. */
   if(window.__swT){clearInterval(window.__swT);}window.__swT=setInterval(function(){try{syncSw();}catch(e){}},600);
 }

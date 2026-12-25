@@ -22,6 +22,12 @@ check(page.indexOf("'تحديث Nova'") < 0 || !/NV_ADV_TITLES=\[[^\]]*'تحدي
 check(/nvSettingsTidy\([^)]*\)[^]*?nvUpdTop\(/.test(page.slice(page.indexOf('try{nvSettingsTidy'), page.indexOf('try{nvSettingsTidy') + 400)),
   'النقل بيحصل بعد التيدى');
 
+/* النداء المتأخر بعد ما كروت الجافاسكريبت تدخل */
+const openAt = page.indexOf('function openSettings(');
+const openSrc = page.slice(openAt, openAt + 3000);
+check(/setTimeout\(function\(\)\{try\{nvUpdTop\(_sb\);\}/.test(openSrc), 'فيه نداء متأخر لـnvUpdTop جوه openSettings');
+check(/\},120\);/.test(openSrc) && (openSrc.match(/nvUpdTop\(_sb\)/g) || []).length >= 2, 'ونداء تاني بعد ١٢٠ مللي للأغلفة المتأخرة');
+
 /* السلوك: النقل بيحط الاتنين في الأول بالترتيب */
 const kids = [];
 const sbody = {
