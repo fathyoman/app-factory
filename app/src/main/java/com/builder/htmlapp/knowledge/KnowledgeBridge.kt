@@ -58,6 +58,8 @@ class KnowledgeBridge @JvmOverloads constructor(
     private val partsMeta = File(dir, "parts-manifest.json")
     private val partsRunning = AtomicBoolean(false)
     @Volatile private var partsWhy: String = ""
+    /* نوع محتوى آخر نقل. درايف بيرجّع 200 وصفحة HTML لو الملف مش مشارَك، فالفحص محتاج يشوفه. */
+    @Volatile private var lastCt: String? = null
 
     @JavascriptInterface fun status(): String {
         if (!trusted.ok()) return "{\"ready\":false,\"state\":\"denied\"}"
@@ -209,10 +211,27 @@ class KnowledgeBridge @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * مصدر مانيفست الأجزاء: ملف على الجهاز لو موجود، وإلا اللي جاي من الإعداد.
+     * المانيفست ومعرّفات درايف مش في الريبو ولا في الحزمة (الريبو عام) — بيتقرأوا وقت التشغيل.
+     */
+    private fun partsSourceUrl(): String = try {
+        val f = File(dir, "parts-source.txt")
+        if (f.isFile) f.readText().trim().ifEmpty { partsManifestUrl } else partsManifestUrl
+    } catch (t: Throwable) { partsManifestUrl }
+
+    /** تغيير مصدر المانيفست من غير بناء ولا نسخة جديدة. https بس. */
+    @JavascriptInterface fun setPartsSource(url: String): Boolean {
+        if (!trusted.ok()) return false
+        val u = url.trim()
+        if (!u.startsWith("https://") || u.length > 500) return false
+        return try { File(dir, "parts-source.txt").writeText(u); true } catch (t: Throwable) { false }
+    }
+
     private fun runParts() {
         partsWhy = ""
         val raw = try {
-            val conn = (URL(partsManifestUrl).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(partsSourceUrl()).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 20000
             }
             conn.inputStream.bufferedReader().use { it.readText() }.also { partsMeta.writeText(it) }
@@ -227,6 +246,7 @@ class KnowledgeBridge @JvmOverloads constructor(
             freeBytes = { dir.usableSpace },
             onWifi = { onWifi() },
             fetchPart = { url, from, target -> fetchPartTo(url, from, target) },
+            lastContentType = { lastCt },
             gunzip = { a, b -> KnowledgeDownloader.gunzipTo(a, b) },
             log = { }
         )
@@ -267,6 +287,16 @@ class KnowledgeBridge @JvmOverloads constructor(
                 target.delete()
             }
             if (conn.responseCode >= 400) return false
+            lastCt = conn.contentType
+            /* صفحة تسجيل دخول جوجل بتيجي 200 ومحتواها HTML. ده مش جزء نازل، ومش مشكلة شبكة:
+               الملفات على درايف محتاجة حساب. بنرفض قبل ما نكتب بايت في ملف الجزء. */
+            val ct = (conn.contentType ?: "").lowercase()
+            if (ct.contains("text/html") || ct.contains("application/json")) {
+                try { target.delete() } catch (t: Throwable) { }
+                partsWhy = "الملفات على درايف محتاجة حساب — مش مشكلة شبكة"
+                try { conn.disconnect() } catch (t: Throwable) { }
+                return false
+            }
             conn.inputStream.use { input ->
                 FileOutputStream(target, start > 0L).use { out ->
                     val buf = ByteArray(256 * 1024)

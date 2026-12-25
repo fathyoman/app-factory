@@ -23,6 +23,8 @@ class KnowledgeDownloader(
     private val freeBytes: () -> Long,
     private val onWifi: () -> Boolean,
     private val fetchPart: (url: String, fromOffset: Long, target: File) -> Boolean,
+    /** نوع المحتوى اللي رجع في آخر نقل — الشبكة بتحقنه، والفحص هنا. */
+    private val lastContentType: () -> String? = { null },
     private val gunzip: (File, File) -> Boolean,
     private val sha256: (File) -> String = ::sha256Of,
     private val log: (String) -> Unit = {}
@@ -52,7 +54,12 @@ class KnowledgeDownloader(
                 if (!fetchPart(p.url, have, f)) return Result(false, "الجزء ${p.n} مقطوع")
                 have = if (f.exists()) f.length() else 0L
             }
-            if (have != p.bytes) return Result(false, "الجزء ${p.n}: الحجم ${have} مش ${p.bytes}")
+            /* مش أي رد 200 = جزء نازل: صفحة HTML أو بايتات مش gzip أو حجم غلط = رفض بالسبب. */
+            val bad = KnowledgeParts.rejectReason(lastContentType(), headOf(f), p.bytes, have)
+            if (bad.isNotEmpty()) {
+                f.delete()
+                return Result(false, "الجزء ${p.n}: $bad")
+            }
             val got = sha256(f)
             if (!KnowledgeParts.shaMatches(p.sha256, got)) {
                 f.delete()
@@ -100,6 +107,15 @@ class KnowledgeDownloader(
     }
 
     companion object {
+        /** أول بايتين من الملف — كفاية تعرف gzip ولا لأ. */
+        fun headOf(f: File): ByteArray? = try {
+            if (!f.exists()) null else f.inputStream().use { ins ->
+                val b = ByteArray(2)
+                val n = ins.read(b)
+                if (n <= 0) null else b.copyOf(n)
+            }
+        } catch (t: Throwable) { null }
+
         fun sha256Of(f: File): String {
             if (!f.exists()) return ""
             return try {
