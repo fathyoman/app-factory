@@ -69,6 +69,82 @@ class KnowledgeDownloaderTest {
         assertFalse("ملفات الأجزاء لازم تتشال بعد النجاح", File(dir, "part-1.gz").exists())
     }
 
+    /* ٢٥ ديسمبر: الأرشيف الحقيقي استريم gzip واحد مقسوم ٨٨ جزء. ترويسة gzip في الجزء 0 بس،
+       وأي فحص بيرفض الجزء 1..87 كان بيمنع التنزيل كله. التست ده بيبني نفس الشكل بالظبط. */
+    @Test
+    fun `a split gzip archive passes when only the first part carries the header`() {
+        val dir = tmp.newFolder("k")
+        val plain = ByteArray(4096) { i -> (i % 251).toByte() }
+        val gz = java.io.ByteArrayOutputStream().also { bos ->
+            java.util.zip.GZIPOutputStream(bos).use { it.write(plain) }
+        }.toByteArray()
+        assertTrue("الأرشيف لازم يبدأ بترويسة gzip", gz[0] == 0x1f.toByte() && gz[1] == 0x8b.toByte())
+        val cut = gz.size / 3
+        val p0 = gz.copyOfRange(0, cut)
+        val p1 = gz.copyOfRange(cut, cut * 2)
+        val p2 = gz.copyOfRange(cut * 2, gz.size)
+        assertFalse("الجزء 1 مش المفروض يبدأ بترويسة", p1[0] == 0x1f.toByte() && p1[1] == 0x8b.toByte())
+        val m = manifestOf(listOf(0 to p0, 1 to p1, 2 to p2), gz, unpacked = plain.size.toLong())
+        val target = File(dir, "salma.db")
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
+            fetchPart = { url, from, f ->
+                val n = url.substringAfterLast('p').substringBefore('.').toInt()
+                val content = when (n) { 0 -> p0; 1 -> p1; else -> p2 }
+                f.appendBytes(content.copyOfRange(from.toInt(), content.size)); true
+            },
+            gunzip = { src, dst -> KnowledgeDownloader.gunzipTo(src, dst) }
+        )
+        val r = d.run(m, target)
+        assertTrue(r.why, r.ok)
+        assertEquals("المفكوك لازم يطابق الأصل", plain.toList(), target.readBytes().toList())
+    }
+
+    /* رد صفحة على جزء: محاولة تانية واحدة، ومش بيتحسب نازل. */
+    @Test
+    fun `a part that answers with an html page is retried once and then succeeds`() {
+        val dir = tmp.newFolder("k")
+        val p0 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(0 to p0), p0)
+        val target = File(dir, "salma.db")
+        var calls = 0
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
+            lastContentType = { "application/octet-stream" },
+            fetchPart = { _, _, f ->
+                calls += 1
+                if (calls == 1) { f.writeText("<!DOCTYPE html><html>confirm</html>"); true }
+                else { f.appendBytes(p0); true }
+            },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertTrue(r.why, r.ok)
+        assertEquals("محاولة واحدة زيادة بس", 2, calls)
+    }
+
+    @Test
+    fun `a page on a later part fails with the part number and is not counted`() {
+        val dir = tmp.newFolder("k")
+        val p0 = bytesOf(10, 'a'); val p1 = bytesOf(20, 'b')
+        val m = manifestOf(listOf(0 to p0, 1 to p1), p0 + p1)
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
+            lastContentType = { "application/octet-stream" },
+            fetchPart = { url, from, f ->
+                val n = url.substringAfterLast('p').substringBefore('.').toInt()
+                if (n == 1) { f.writeText("<html>Sign in</html>"); true }
+                else { f.appendBytes(p0.copyOfRange(from.toInt(), p0.size)); true }
+            },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertFalse(r.ok)
+        assertTrue("الرسالة لازم تقول الجزء: " + r.why, r.why.contains("الجزء 1"))
+        assertTrue("ولازم تقول إنها صفحة: " + r.why, r.why.contains("صفحة"))
+        assertFalse("الجزء البايظ مايفضلش على القرص", File(dir, "part-1.gz").exists())
+    }
+
     @Test
     fun `no wifi stops before a part and leaves the library alone`() {
         val dir = tmp.newFolder("k")

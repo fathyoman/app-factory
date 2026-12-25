@@ -116,10 +116,30 @@ class KnowledgePartsDriveTest {
     @Test
     fun `an html login page instead of bytes is a failure that names the account, not the network`() {
         val why = KnowledgeParts.rejectReason("text/html; charset=utf-8", "<!DO".toByteArray(), 100L, 42L)
-        assertEquals("الملفات على درايف محتاجة حساب — مش مشكلة شبكة", why)
+        assertEquals("درايف رجّع صفحة بدل بايتات — محتاج تأكيد أو حساب، مش مشكلة شبكة", why)
         /* حتى لو الحجم طابق بالصدفة، النوع بيحكم الأول. */
         val same = KnowledgeParts.rejectReason("TEXT/HTML", "<!DO".toByteArray(), 42L, 42L)
-        assertTrue(same.contains("محتاجة حساب"))
+        assertTrue(same.contains("حساب"))
+    }
+
+    /* ٢٥ ديسمبر — السبب الجذري لوقوف فتحي على الجزء 1: الترويسة في أول جزء بس. */
+    @Test
+    fun `parts after the first have no gzip header and that is not a failure`() {
+        val second = byteArrayOf(0x99.toByte(), 0xd0.toByte(), 0x31, 0x0f)
+        assertEquals("", KnowledgeParts.rejectReason("application/octet-stream", second, 25_165_824L, 25_165_824L, requireGzipHead = false))
+        /* ونفس البايتات لو اتفحصت كأول جزء لازم تترفض — الفحص مش اتشال، اتحدّد مكانه. */
+        assertTrue(KnowledgeParts.rejectReason("application/octet-stream", second, 25_165_824L, 25_165_824L)
+            .contains("ترويسة gzip"))
+    }
+
+    @Test
+    fun `a page whose content type lies is still caught by the first byte`() {
+        assertTrue(KnowledgeParts.looksLikePage("<!DOCTYPE html>".toByteArray()))
+        assertTrue(KnowledgeParts.looksLikePage("{\"error\":1}".toByteArray()))
+        assertFalse(KnowledgeParts.looksLikePage(byteArrayOf(0x1f, 0x8b.toByte())))
+        assertFalse(KnowledgeParts.looksLikePage(null))
+        val why = KnowledgeParts.rejectReason("application/octet-stream", "<html>".toByteArray(), 100L, 100L)
+        assertTrue(why, why.contains("صفحة HTML"))
     }
 
     @Test

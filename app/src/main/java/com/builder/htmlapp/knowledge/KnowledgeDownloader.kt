@@ -55,6 +55,8 @@ class KnowledgeDownloader(
         }
         val sizes = HashMap<Int, Long>()
         val shas = HashMap<Int, String>()
+        /* أول جزء في الترتيب هو اللي شايل ترويسة gzip — مش كل جزء. */
+        val firstN = m.parts.first().n
         for (p in m.parts) {
             if (!onWifi()) {
                 val why = netWhy().trim()
@@ -63,18 +65,29 @@ class KnowledgeDownloader(
             val f = partFile(p.n)
             var have = if (f.exists()) f.length() else 0L
             if (have > p.bytes) { f.delete(); have = 0L }
-            if (have < p.bytes) {
-                log("part ${p.n}: من $have لـ ${p.bytes}")
-                if (!fetchPart(p.url, have, f)) {
-                    val why = fetchWhy().trim()
-                    return Result(false, if (why.isEmpty()) "الجزء ${p.n} مقطوع" else "الجزء ${p.n}: $why")
+            var pageRetry = false
+            while (true) {
+                if (have < p.bytes) {
+                    log("part ${p.n}: من $have لـ ${p.bytes}")
+                    if (!fetchPart(p.url, have, f)) {
+                        val why = fetchWhy().trim()
+                        return Result(false, if (why.isEmpty()) "الجزء ${p.n} مقطوع" else "الجزء ${p.n}: $why")
+                    }
+                    have = if (f.exists()) f.length() else 0L
                 }
-                have = if (f.exists()) f.length() else 0L
-            }
-            /* مش أي رد 200 = جزء نازل: صفحة HTML أو بايتات مش gzip أو حجم غلط = رفض بالسبب. */
-            val bad = KnowledgeParts.rejectReason(lastContentType(), headOf(f), p.bytes, have)
-            if (bad.isNotEmpty()) {
+                /* مش أي رد 200 = جزء نازل: صفحة HTML أو بايتات مش gzip أو حجم غلط = رفض بالسبب. */
+                val head = headOf(f)
+                val bad = KnowledgeParts.rejectReason(
+                    lastContentType(), head, p.bytes, have, requireGzipHead = p.n == firstN
+                )
+                if (bad.isEmpty()) break
                 f.delete()
+                /* رد صفحة = محاولة تانية واحدة بمسار التأكيد، مش تخزين ومش عدّ نجاح. */
+                if (!pageRetry && KnowledgeParts.looksLikePage(head)) {
+                    pageRetry = true
+                    have = 0L
+                    continue
+                }
                 return Result(false, "الجزء ${p.n}: $bad")
             }
             val got = sha256(f)
@@ -100,6 +113,11 @@ class KnowledgeDownloader(
         if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
             all.delete()
             return Result(false, "بصمة الملف المجمّع مش مطابقة — مفيش تركيب")
+        }
+        /* ترويسة gzip بتتحقق هنا كمان مرة واحدة على الأرشيف المجمّع — الحكم النهائي. */
+        if (!KnowledgeParts.headIsGzip(headOf(all))) {
+            all.delete()
+            return Result(false, "الأرشيف المجمّع مش gzip — الأجزاء اتجمّعت غلط، مفيش تركيب")
         }
         /* فك gzip لملف جنب القاعدة، وبعدها نقلة واحدة. القاعدة الشغالة ما بتتلمسش قبل كده. */
         val tmp = File(dir, "knowledge-new.db")

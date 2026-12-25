@@ -262,18 +262,37 @@ object KnowledgeParts {
      * دخول HTML. يعني «نجح الطلب» مش معناه «نزل الجزء» — والحالة دي مش مشكلة شبكة، الملفات
      * محتاجة حساب. الرسالة لازم تقول ده بالنص عشان فتحي ما يعيدش المحاولة على الفاضي.
      */
-    fun rejectReason(contentType: String?, head: ByteArray?, expected: Long, got: Long): String {
+    fun rejectReason(
+        contentType: String?,
+        head: ByteArray?,
+        expected: Long,
+        got: Long,
+        /** فحص ترويسة gzip للأول بس. الأجزاء 1..n بتكمّل استريم، فمفيهاش ترويسة خالص. */
+        requireGzipHead: Boolean = true
+    ): String {
         val ct = (contentType ?: "").lowercase()
         if (ct.contains("text/html") || ct.contains("application/json")) {
-            return "الملفات على درايف محتاجة حساب — مش مشكلة شبكة"
+            return "درايف رجّع صفحة بدل بايتات — محتاج تأكيد أو حساب، مش مشكلة شبكة"
         }
-        if (got > 0 && !headIsGzip(head)) {
-            return "اللي وصل مش أرشيف gzip — مش بايتات المكتبة"
+        if (got > 0 && looksLikePage(head)) {
+            return "اللي وصل صفحة HTML مش بايتات — بيتشال وهيتنزّل تاني بمسار التأكيد"
+        }
+        /* ٢٥ ديسمبر: الفحص ده كان بيتعمل على كل جزء، فكان بيرفض ٨٧ جزء من ٨٨.
+           الأرشيف المقسوم استريم واحد: ترويسة gzip في أول جزء بس. */
+        if (requireGzipHead && got > 0 && !headIsGzip(head)) {
+            return "أول جزء لازم يبدأ بترويسة gzip — اللي وصل مش أرشيف"
         }
         if (expected > 0 && got != expected) {
             return "الحجم مش مطابق: المتوقع $expected واللي وصل $got"
         }
         return ""
+    }
+
+    /** أول بايت في الملف `<` أو `{`: صفحة ويب أو JSON، مش بايتات ملف. */
+    fun looksLikePage(head: ByteArray?): Boolean {
+        if (head == null || head.isEmpty()) return false
+        val c = head[0]
+        return c == '<'.code.toByte() || c == '{'.code.toByte()
     }
 
     /** نص الحالة اللي بيتعرض لفتحي: كام جزء، كام ميجا، وواقف ليه. */

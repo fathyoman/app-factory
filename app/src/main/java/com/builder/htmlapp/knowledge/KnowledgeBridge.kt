@@ -506,11 +506,47 @@ class KnowledgeBridge @JvmOverloads constructor(
                     start = 0L
                     target.delete()
                 }
-                conn.inputStream.use { input ->
+                /* ٢٥ ديسمبر: درايف بيرجّع صفحة HTML و`content-type` بيقول octet-stream. القياس على
+                   أول بايتين قبل أي كتابة: `<` أو `{` = صفحة، مش جزء — تروح لمسار التأكيد ومش تتخزن. */
+                var pageBody: String? = null
+                val input = java.io.BufferedInputStream(conn.inputStream, 64 * 1024)
+                if (start == 0L) {
+                    input.mark(4)
+                    val b0 = input.read()
+                    val b1 = input.read()
+                    input.reset()
+                    if (b0 == '<'.code || b0 == '{'.code) {
+                        pageBody = try { input.bufferedReader().use { it.readText() } } catch (t: Throwable) { "" }
+                    }
+                }
+                if (pageBody != null) {
+                    val ctNow = conn.contentType
+                    try { input.close() } catch (t: Throwable) { }
+                    try { conn.disconnect() } catch (t: Throwable) { }
+                    when (val d = DriveConfirm.decide(ctNow, null, pageBody, confirms)) {
+                        is DriveConfirm.Decision.Confirm -> {
+                            current = d.url
+                            confirms += 1
+                            wantFrom = 0L
+                            try { target.delete() } catch (t: Throwable) { }
+                            continue
+                        }
+                        is DriveConfirm.Decision.Reject -> {
+                            partsWhy = d.why
+                            try { target.delete() } catch (t: Throwable) { }
+                            return false
+                        }
+                        DriveConfirm.Decision.Download -> {
+                            partsWhy = "درايف رجّع صفحة بدل بايتات الجزء"
+                            return false
+                        }
+                    }
+                }
+                input.use { ins ->
                     FileOutputStream(target, start > 0L).use { out ->
                         val buf = ByteArray(256 * 1024)
                         while (partsRunning.get()) {
-                            val n = input.read(buf)
+                            val n = ins.read(buf)
                             if (n <= 0) break
                             out.write(buf, 0, n)
                         }
