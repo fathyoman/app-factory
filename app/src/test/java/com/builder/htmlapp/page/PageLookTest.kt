@@ -74,9 +74,11 @@ class PageLookTest {
         assertTrue("it must be a big button: " + tag.take(200), tag.contains("font-size:18px"))
         assertTrue("it must be a big button: " + tag.take(200), tag.contains("padding:20px"))
         assertTrue("it must be full width: " + tag.take(200), tag.contains("width:100%"))
+        /* ٢٥ ديسمبر: قسم «تحديث Nova» بقى أول قسم في الإعدادات، فالكارت الأول مش «عام» تاني.
+           المطلوب اللي بيتحرس عليه: الزرار جوه كارت «عام» (nvQuick) وتحت سويتش الوضع بدون نت. */
         val firstCard = page.indexOf("<div class=\"card nvQuick\">")
-        val secondSection = page.indexOf("<div class=\"sech\"", page.indexOf("<div class=\"sech\"") + 1)
-        assertTrue("the button must be inside the first settings card", at in (firstCard + 1) until secondSection)
+        val afterCard = page.indexOf("<div class=\"sech\"", firstCard)
+        assertTrue("the button must be inside the quick settings card", at in (firstCard + 1) until afterCard)
         assertTrue("the offline switch it sits under must still be above it",
             page.indexOf("id=\"offSetBtn\"") in (firstCard + 1) until at)
     }
