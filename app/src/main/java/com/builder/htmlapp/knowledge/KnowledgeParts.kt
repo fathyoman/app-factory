@@ -166,7 +166,7 @@ object KnowledgeParts {
     fun shaMatches(want: String, got: String): Boolean {
         val w = want.trim().lowercase()
         val g = got.trim().lowercase()
-        return isSha256(w) && isSha256(g) && w == g
+        return PartsManifest.isSha256(w) && PartsManifest.isSha256(g) && w == g
     }
 
     /**
