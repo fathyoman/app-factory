@@ -11999,9 +11999,24 @@ function nvOtaPendingGet(){
 function nvOtaPendingSet(j){
   try{ if(j){localStorage.setItem('nvOtaPending',JSON.stringify(j));}else{localStorage.removeItem('nvOtaPending');} }catch(e){}
 }
+/* سطر رفض ثابت في الشات: السبب بيتقال من الكود، مش من الموديل.
+   فتحي (٢٥ ديسمبر): «أي حزمة تتفحص قبل ما تتطبق، ولو مرفوضة تقول السبب في الشات مش تسكت.»
+   المعلومة كانت بتتحقن للموديل بس، ولو الموديل ماردّش بيها فتحي مش بيشوف حاجة. ده سطر مباشر.
+   مرة واحدة لكل نسخة: الفحص بيتندّه أكتر من مرة في نفس الجلسة، ومش عايزين عشر سطور. */
+function nvOtaRejectSay(ver,why){
+  var v=String(ver||0);
+  var key='nvRejSaid_'+v;
+  try{if(localStorage.getItem(key)==='1'){return;}}catch(e){}
+  try{localStorage.setItem(key,'1');}catch(e){}
+  var line='حزمة v'+(v==='0'?'?':v)+' مرفوضة ومش هتتطبق: '+String(why||'الفحص رفضها')+'. النسخة الشغالة زي ما هي.';
+  try{addMsg('bot',line);}catch(e){}
+  try{nvOtaMsg(line);}catch(e){}
+}
 /* تنزيل + فحص + تخزين، من غير أي تطبيق. بترجّع {ok,msg}. */
 async function nvOtaChatFetch(remote){
   var b=(remote&&remote.bundle)||null;
+  /* كل رفض من هنا: بيتشال الـpending، وبيتقال سطر ثابت في الشات، وبيرجع السبب للموديل كمان. */
+  function _rej(m){nvOtaPendingSet(null);nvOtaRejectSay(b&&b.ver,m);return {ok:false,rejected:true,msg:m};}
   if(!b||!b.path){return {ok:false,msg:'مفيش بيانات حزمة على السيرفر.'};}
   var info={path:b.path,size:b.size,sha:b.sha256,ver:b.ver,seq:remote.seq||0};
   var rz=null;
@@ -12009,11 +12024,11 @@ async function nvOtaChatFetch(remote){
   if(!rz||!rz.ok){return {ok:false,msg:'مش قادرة أنزّل الحزمة (السيرفر رد '+((rz&&rz.status)||'؟')+').'};}
   var buf=null;
   try{buf=await rz.arrayBuffer();}catch(e){return {ok:false,msg:'التنزيل قطع في النص.'};}
-  if(Number(b.size)&&buf.byteLength!==Number(b.size)){return {ok:false,msg:'الحجم مش مطابق للمنشور.'};}
+  if(Number(b.size)&&buf.byteLength!==Number(b.size)){return _rej('الحجم مش مطابق للمنشور.');}
   var got='';try{got=await nvShaHex(buf);}catch(e){got='';}
-  if(!nvShaMatch(b.sha256,got)){return {ok:false,msg:'البصمة مش مطابقة — الحزمة مرفوضة.'};}
+  if(!nvShaMatch(b.sha256,got)){return _rej('البصمة مش مطابقة — الحزمة مرفوضة.');}
   var html='';
-  try{var fl=await nvUnzipFirst(buf);html=new TextDecoder('utf-8').decode(fl.bytes);}catch(e){return {ok:false,msg:'الملف مش سليم.'};}
+  try{var fl=await nvUnzipFirst(buf);html=new TextDecoder('utf-8').decode(fl.bytes);}catch(e){return _rej('الملف مش سليم.');}
   var cur='';try{cur=document.documentElement?document.documentElement.outerHTML:'';}catch(e){cur='';}
   var gate=nvBundleCheck(html,cur);
   /* ٢٤ ديسمبر (مراجعة): الدورة في الشات كانت بتقول «الفحص سليم» وهي شغّلت الفحص الخفيف بس.
@@ -12022,21 +12037,17 @@ async function nvOtaChatFetch(remote){
      بتكمل وتخزّن وتعرض الحزمة — يعني فشل الفحص نفسه كان بيتحوّل لقبول صامت. مسار الإعدادات كان
      بيعمل الصح؛ ده بقى زيه. */
   if(typeof nvFullCheck!=='function'){
-    nvOtaPendingSet(null);
-    return {ok:false,rejected:true,msg:'الفحص الكامل مش موجود في النسخة دي، ومش هطبق حزمة من غير فحص. هفضل على النسخة الشغالة.'};
+    return _rej('الفحص الكامل مش موجود في النسخة دي، ومش هطبق حزمة من غير فحص. هفضل على النسخة الشغالة.');
   }
   var _full=null;
   try{_full=await nvFullCheck(html,cur);}catch(e){
-    nvOtaPendingSet(null);
-    return {ok:false,rejected:true,msg:'الفحص نفسه وقع ('+String((e&&e.message)||e||'؟').slice(0,80)+') — مش هطبق الحزمة من غير فحص. هفضل على النسخة الشغالة.'};
+    return _rej('الفحص نفسه وقع ('+String((e&&e.message)||e||'؟').slice(0,80)+') — مش هطبق الحزمة من غير فحص. هفضل على النسخة الشغالة.');
   }
   if(!_full||!Array.isArray(_full.bad)){
-    nvOtaPendingSet(null);
-    return {ok:false,rejected:true,msg:'الفحص رجّع نتيجة مش مفهومة — مفيش تأكيد إن الحزمة سليمة، فمش هطبقها.'};
+    return _rej('الفحص رجّع نتيجة مش مفهومة — مفيش تأكيد إن الحزمة سليمة، فمش هطبقها.');
   }
   if(_full.bad.length){
-    nvOtaPendingSet(null);
-    return {ok:false,rejected:true,msg:'فيه حزمة v'+b.ver+' بس الفحص الكامل رفضها: '+_full.bad.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.'};
+    return _rej('فيه حزمة v'+b.ver+' بس الفحص الكامل رفضها: '+_full.bad.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.');
   }
   try{
     var _h=String(html);
@@ -12047,13 +12058,12 @@ async function nvOtaChatFetch(remote){
     var _oi=_h.indexOf('NOVA-OTA ');
     if(_oi>=0){var _b1=_h.indexOf('{',_oi),_b2=_h.indexOf('}',_b1);if(_b1>0&&_b2>_b1){try{_meta=JSON.parse(_h.slice(_b1,_b2+1));}catch(e){_meta=null;}}}
     var _vc=(typeof nvVc==='function')?(Number(nvVc())||0):0;
-    if(_stamp&&_vc&&_stamp<_vc){nvOtaPendingSet(null);return {ok:false,rejected:true,msg:'الحزمة مبنية على نسخة تطبيق أقدم من اللي عندك (الختم '+_stamp+' < '+_vc+'). مش هطبقها.'};}
-    if(_meta&&_vc&&(Number(_meta.minNative)>_vc||Number(_meta.base)>_vc)){nvOtaPendingSet(null);return {ok:false,rejected:true,msg:'الحزمة محتاجة نسخة تطبيق أحدث (minNative '+_meta.minNative+' / base '+_meta.base+'، وإنت على '+_vc+'). مش هطبقها.'};}
+    if(_stamp&&_vc&&_stamp<_vc){return _rej('الحزمة مبنية على نسخة تطبيق أقدم من اللي عندك (الختم '+_stamp+' < '+_vc+'). مش هطبقها.');}
+    if(_meta&&_vc&&(Number(_meta.minNative)>_vc||Number(_meta.base)>_vc)){return _rej('الحزمة محتاجة نسخة تطبيق أحدث (minNative '+_meta.minNative+' / base '+_meta.base+'، وإنت على '+_vc+'). مش هطبقها.');}
   }catch(e){}
   try{nvLog('ota','chat cycle v'+String(b.ver)+' ok='+gate.ok+' full='+(_full.bad.length?'bad':'ok')+(gate.why&&gate.why.length?(' | '+gate.why.slice(0,3).join(' | ')):''));}catch(e){}
   if(!gate.ok){
-    nvOtaPendingSet(null);
-    return {ok:false,rejected:true,msg:'فيه حزمة v'+b.ver+' بس الفحص رفضها: '+gate.why.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.'};
+    return _rej('فيه حزمة v'+b.ver+' بس الفحص رفضها: '+gate.why.slice(0,3).join(' · ')+'. مش هطبقها، وهفضل على النسخة الشغالة.');
   }
   var stored=await new Promise(function(res){nvIdbPut(html,res);});
   if(!stored){return {ok:false,msg:'الحزمة سليمة بس مش قادرة أخزّنها على الموبايل.'};}

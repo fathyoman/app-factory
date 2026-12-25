@@ -30,15 +30,42 @@ const fn = grabAsync('nvOtaChatFetch');
 test('a missing full check is a refusal, not a skip', () => {
   assert.ok(fn.includes("typeof nvFullCheck!=='function'"), 'مفيش رفض لما الفحص الكامل مش موجود');
   const missing = fn.slice(fn.indexOf("typeof nvFullCheck!=='function'"));
-  assert.ok(missing.indexOf('rejected:true') >= 0, 'الغياب مش بيرجّع rejected');
-  assert.ok(missing.indexOf('rejected:true') < missing.indexOf('nvIdbPut'), 'الرفض بعد التخزين');
+  assert.ok(missing.indexOf('_rej(') >= 0, 'الغياب مش بيرجّع رفض');
+  assert.ok(missing.indexOf('_rej(') < missing.indexOf('nvIdbPut'), 'الرفض بعد التخزين');
+});
+
+test('every rejection goes through the one helper that clears the pending bundle', () => {
+  /* الرفض بقى له مسار واحد: بينضّف الحزمة المعلّقة، وبيقول السبب في الشات، وبيرجّع rejected. */
+  const at = fn.indexOf('function _rej(');
+  assert.ok(at > 0, 'مفيش مسار رفض موحّد');
+  const seg = fn.slice(at, at + 240);
+  assert.ok(seg.includes('nvOtaPendingSet(null)'), 'الرفض مابينضّفش الحزمة المعلّقة');
+  assert.ok(seg.includes('rejected:true'), 'الرفض مش بيرجّع rejected');
+  assert.ok(seg.includes('nvOtaRejectSay('), 'الرفض مابيقولش السبب في الشات');
+  /* مفيش رفض قديم فضل بره المسار ده. */
+  assert.ok(!/nvOtaPendingSet\(null\);\s*return \{ok:false,rejected:true/.test(fn),
+    'فيه رفض لسه بيكتب نفسه بدل ما يمر على المسار الموحّد');
+});
+
+test('the rejection line is fixed text in the chat, once per version', () => {
+  const i = page.indexOf('function nvOtaRejectSay(');
+  assert.ok(i > 0, 'مفيش سطر رفض ثابت');
+  let depth = 0, end = -1;
+  for (let k = page.indexOf('{', i); k < page.length; k++) {
+    if (page[k] === '{') depth++;
+    else if (page[k] === '}') { depth--; if (depth === 0) { end = k; break; } }
+  }
+  const body = page.slice(i, end + 1);
+  assert.ok(body.includes("addMsg('bot'"), 'السطر مابيتكتبش في الشات');
+  assert.ok(body.includes('nvRejSaid_'), 'مفيش منع تكرار لنفس النسخة');
+  assert.ok(body.includes('مرفوضة'), 'السطر مابيقولش إنها مرفوضة');
 });
 
 test('a full check that throws is a refusal with the reason', () => {
   assert.ok(!/catch\(e\)\{_full=null;\}/.test(fn), 'الفحص لسه بياكل استثنائه وبيحوّله null');
   assert.ok(fn.includes('الفحص نفسه وقع'), 'الرسالة مش بتقول إن الفحص نفسه وقع');
   const at = fn.indexOf('الفحص نفسه وقع');
-  assert.ok(fn.slice(at).includes('rejected:true'), 'الاستثناء مش بيرجّع rejected');
+  assert.ok(fn.slice(at).includes('_rej('), 'الاستثناء مش بيرجّع رفض');
   assert.ok(fn.indexOf('الفحص نفسه وقع') < fn.indexOf('nvIdbPut'), 'الرفض بعد التخزين');
 });
 

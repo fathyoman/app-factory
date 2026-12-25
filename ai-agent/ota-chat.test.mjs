@@ -45,11 +45,15 @@ const sb2 = {
   nvBundleCheck: (h, cur) => ({ ok: true, why: [] }),
   /* الفحص الكامل بقى شرط: غيابه = رفض، فالحزمة السليمة هنا لازم تلاقيه موجود. */
   nvFullCheck: async () => ({ bad: [], warn: [], counts: {} }),
+  /* سطر الرفض الثابت في الشات (٢٥ ديسمبر): الرفض بينده عليه، فالساندبوكس لازم يعرفه. */
+  addMsg: (who, text) => { (sb2._said = sb2._said || []).push(text); },
+  nvOtaMsg: () => {},
 };
 sb2.window = sb2;
 vm.createContext(sb2);
 vm.runInContext(fnSource('nvOtaPendingGet'), sb2);
 vm.runInContext(fnSource('nvOtaPendingSet'), sb2);
+vm.runInContext(fnSource('nvOtaRejectSay'), sb2);
 vm.runInContext(fnSource('nvOtaChatFetch'), sb2);
 sb2.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(60000) });
 const res = await vm.runInContext("nvOtaChatFetch({seq:9,bundle:{path:'ota/bundles/x.zip',size:60000,sha256:'goodhash',ver:60}})", sb2);
@@ -62,16 +66,24 @@ check(!/nvOtaApply/.test(fnSource('nvOtaChatFetch')), 'ومفيش تطبيق ت�
 /* ٣) فحص فاشل: مفيش تخزين ومفيش سؤال تطبيق */
 const sb3 = Object.assign({}, sb2);
 sb3.nvBundleCheck = () => ({ ok: false, why: ['سكربت التطبيق فيه خطأ صياغة'] });
+sb3.addMsg = (who, text) => { (sb3._said = sb3._said || []).push(text); };
+sb3.nvOtaMsg = () => {};
 const store3 = {}; sb3.localStorage = { getItem: (k) => (k in store3 ? store3[k] : null), setItem: (k, v) => { store3[k] = String(v); }, removeItem: (k) => { delete store3[k]; } };
 sb3.window = sb3; vm.createContext(sb3);
 vm.runInContext(fnSource('nvOtaPendingGet'), sb3);
 vm.runInContext(fnSource('nvOtaPendingSet'), sb3);
+vm.runInContext(fnSource('nvOtaRejectSay'), sb3);
 vm.runInContext(fnSource('nvOtaChatFetch'), sb3);
 sb3.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(60000) });
 const bad = await vm.runInContext("nvOtaChatFetch({seq:9,bundle:{path:'x',size:60000,sha256:'goodhash',ver:61}})", sb3);
 check(bad.ok === false && bad.rejected === true, 'الحزمة المكسورة بتترفض');
 check(/الفحص رفضها/.test(bad.msg) && !/أطبّق؟/.test(bad.msg), 'والرسالة فيها السبب ومفيش سؤال تطبيق');
 check(!store3.nvOtaArt, 'ومش بتتخزن');
+/* ٢٥ ديسمبر (فتحي): السبب بيتقال في الشات بسطر ثابت، مش مستني الموديل يمرره. */
+const said = (sb3._said || []).join(' | ');
+check(/مرفوضة/.test(said) && /الفحص رفضها/.test(said), 'والسبب بيتقال في الشات بسطر ثابت: ' + said.slice(0, 80));
+await vm.runInContext("nvOtaChatFetch({seq:9,bundle:{path:'x',size:60000,sha256:'goodhash',ver:61}})", sb3);
+check((sb3._said || []).length === 1, 'السطر مابيتكررش لنفس النسخة: ' + (sb3._said || []).length);
 
 /* ٤) الربط في send */
 check(/nvOtaDecision\(_t\)/.test(page), 'قرار الشات مربوط');
