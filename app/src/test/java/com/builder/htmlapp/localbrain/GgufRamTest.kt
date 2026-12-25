@@ -66,12 +66,24 @@ class GgufRamTest {
 
     @Test
     fun `a header without the attention fields gives no estimate`() {
+        /* عدد الطبقات موجود، وعدد الرؤوس مش موجود: الرأس بيتقرا، والتقدير بيرفض — مش صفر. */
+        val o = ByteArrayOutputStream()
+        o.write("GGUF".toByteArray(Charsets.US_ASCII)); putU32(o, 3); putU64(o, 0); putU64(o, 2)
+        putStr(o, "general.architecture"); putU32(o, 8); putStr(o, "llama")
+        putStr(o, "llama.block_count"); putU32(o, 4); putU32(o, 28)
+        val m = GgufMeta.read(fileWith(o.toByteArray()))
+        assertNotNull("الرأس ماتقراش", m)
+        assertNull("رأس ناقص ماعملش تقدير", GgufRam.estimate(m!!))
+        assertTrue("السطر لازم يقول إنه مش قادر: " + GgufRam.line(null), GgufRam.line(null).contains("مش قادر"))
+    }
+
+    @Test
+    fun `a header without block count is not read at all`() {
+        /* من غير عدد طبقات مفيش أي تقدير ممكن، فبنجيب null بدل كائن نصه فاضي. */
         val o = ByteArrayOutputStream()
         o.write("GGUF".toByteArray(Charsets.US_ASCII)); putU32(o, 3); putU64(o, 0); putU64(o, 1)
         putStr(o, "general.architecture"); putU32(o, 8); putStr(o, "llama")
-        val m = GgufMeta.read(fileWith(o.toByteArray()))
-        assertNotNull(m)
-        assertNull("رأس ناقص ماعملش تقدير", GgufRam.estimate(m!!))
+        assertNull(GgufMeta.read(fileWith(o.toByteArray())))
     }
 
     @Test
