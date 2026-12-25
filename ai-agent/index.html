@@ -4115,13 +4115,18 @@ async function nvOtaBaseSource(){
     }
   }catch(e){}
   try{if(typeof window!=='undefined'&&window.__nvSelfSrc&&String(window.__nvSelfSrc).length>50000){return String(window.__nvSelfSrc);}}catch(e){}
-  try{return document.documentElement?document.documentElement.outerHTML:'';}catch(e){return '';}
+  /* ممنوع صورة DOM كأساس للمقارنة: الـDOM الحيّ فيه ماركب بيتعمل بالجافاسكريبت، والحزمة
+     الساكنة ماقدرش تحتويه، فالمقارنة كانت بتخترع «أزرار اختفت» (فتحي، ٢٥ ديسمبر).
+     مفيش أساس حقيقي = ''، والفحص بيقول إنه مش قادر يقارن بدل ما يخترع. */
+  return '';
 }
 async function nvFullCheck(html,currentHtml){
   var rep={ok:false,bad:[],warn:[],counts:{},probe:null};
   try{
     var st=nvFullStatic(html,currentHtml);
     rep.bad=st.bad.slice();rep.warn=st.warn.slice();rep.counts=st.counts||{};
+    /* مفيش صفحة شغالة أقارن بيها = مفيش مقارنة انحدار. بتتقال، ومش بتتحول لرفض مخترع. */
+    if(!currentHtml){rep.warn.push('مفيش صفحة شغالة متخزنة أقارن بيها — الفحص اتم على الحزمة نفسها (مفيش مقارنة انحدار).');}
     rep.gone=st.gone||{screens:[],buttons:[]};
     if(!rep.bad.length){
       var plan=nvFullPlan(currentHtml||html);
@@ -4170,9 +4175,32 @@ function nvRejectResolve(choice,ctx){
 /* كارت القرار: كارت حقيقي في مسار الصفحة (نفس كلاس الكروت)، فوق مربع التحديث، مش سطر وأزرار
    تحته. أربع أزرار: احذف / سيبها / ثبّت على كل حال / تقرير. «تقرير» بينسخ تقرير كامل عشان
    يتبعت زي ما هو، والكارت بيفضل مفتوح بعدها. */
+/* رأس الحزمة من الملف نفسه. التقرير كان بياخد الحقول من المتخزن، فطلع «؟» لكل حاجة
+   لما المتخزن فاضي (فتحي، ٢٥ ديسمبر) — والحزمة كانت سليمة ومقروءة. */
+function nvOtaHeadOf(html){
+  var s=String(html||'');
+  /* بحث بمواضع مش بتعبير نمطي: التعبير اللي فيه أقواس مربعة معقوفة بيلخبط أي قارئ بيعدّ
+     الأقواس (زي أدوات التست والخريطة)، والرأس ده بسيط أصلاً. */
+  var at=s.indexOf('<!--NOVA-OTA');
+  if(at<0){return null;}
+  var end=s.indexOf('-->',at);
+  if(end<0){return null;}
+  var raw=s.slice(at+13,end).trim();
+  if(!raw){return null;}
+  try{return JSON.parse(raw);}catch(e){return null;}
+}
 function nvRejectReport(d){
   d=d||{};
   var b=d.info||{}, g=d.gate||{}, meta=d.meta||{};
+  /* الحقول الناقصة بتتقرا من رأس الصفحة اللي افحصت، مش بتتساب «؟». */
+  if(d.html&&(!b.ver||!meta.base)){
+    var _h=nvOtaHeadOf(d.html);
+    if(_h){
+      b=Object.assign({},b,{ver:_h.ver,base:_h.base,minNative:_h.minNative});
+      meta=Object.assign({},meta,{base:_h.base,minNative:_h.minNative});
+    }
+  }
+  if(d.html&&!b.size){b.size=String(d.html).length;}
   var L=[];
   L.push('تقرير رفض حزمة — Nova');
   L.push('الوقت: '+new Date().toLocaleString('ar-EG'));
@@ -4332,7 +4360,7 @@ async function nvOtaDownload(info){
     try{nvLog('ota','gate rejected v'+String(info.ver||'?')+' | '+_gate.why.join(' | '));}catch(e){}
     var _lforce=false;
     try{
-      var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why,{info:info,gate:_gate,meta:meta,seq:info.seq,why:_why});
+      var _ldec=await nvRejectChoice('الحزمة مرفوضة',_why,{info:info,gate:_gate,meta:meta,seq:info.seq,why:_why,html:html});
       var _lact=nvRejectResolve(_ldec,{del:function(){try{localStorage.removeItem('nvOtaWhy');}catch(e){}}});
       if(_lact.deleted){
         nvOtaMsg('الحزمة المرفوضة اتشالت. النسخة الشغالة زي ما هي.');
