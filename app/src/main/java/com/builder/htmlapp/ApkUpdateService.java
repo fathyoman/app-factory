@@ -95,8 +95,8 @@ public class ApkUpdateService extends Service {
         PackageManager pm = getPackageManager();
         int flag = Build.VERSION.SDK_INT >= 28
             ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        java.util.List<String> newSig = signers(pm.getPackageArchiveInfo(apk.getAbsolutePath(), flag));
-        java.util.List<String> curSig = signers(pm.getPackageInfo(getPackageName(), flag));
+        java.util.List<String> newSig = com.builder.htmlapp.apk.ApkInstallGate.signers(pm.getPackageArchiveInfo(apk.getAbsolutePath(), flag));
+        java.util.List<String> curSig = com.builder.htmlapp.apk.ApkInstallGate.signers(pm.getPackageInfo(getPackageName(), flag));
         String newPage = com.builder.htmlapp.apk.ApkGate.pageOf(apk);
         String curPage = com.builder.htmlapp.apk.ApkGate.pageOf(new java.io.File(getApplicationInfo().sourceDir));
         PackageInfo ai = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);

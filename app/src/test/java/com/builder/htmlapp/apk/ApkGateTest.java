@@ -149,4 +149,13 @@ public class ApkGateTest {
         Assert.assertTrue(all.contains("1338"));
         Assert.assertTrue(all.contains("التوقيع"));
     }
+
+    /** المسارات اللي مابتوصلش لـcheck أصلًا (ملف مش مقروء / مش APK) لازم ترفض بسبب واضح. */
+    @Test
+    public void anUnreadableFileIsRefusedWithAReason() {
+        ApkGate.Verdict v = ApkGate.reject("الملف مش APK سليم — مش هثبته");
+        Assert.assertFalse(v.ok);
+        Assert.assertTrue(v.reason().contains("مش APK سليم"));
+        Assert.assertTrue(v.report().contains("مرفوضة"));
+    }
 }
