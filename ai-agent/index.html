@@ -4722,7 +4722,13 @@ function addMsg(cls,text,opts){
   if(cls==='me'){lastUserAsk=String(text||'');}
   var _k=cls+'\u0001'+String(text||'');
   var _now=Date.now();
-  if(_k===_lastMsg.t&&_now-_lastMsg.at<3000){try{DG.add('ui','dropped a duplicate '+cls+' bubble');}catch(e){}return null;}
+  /* التكرار مايمنعش العرض، ورسالة المستخدم بتظهر دايمًا.
+     قبل كده كان بيرجّع null ويسكت خالص، فالفشل كان بيبقى صامت (فتحي، ٢٥ ديسمبر). */
+  if(cls!=='me'&&_k===_lastMsg.t&&_now-_lastMsg.at<3000&&_lastMsg.el&&_lastMsg.el.parentNode){
+    try{DG.add('ui','repeat '+cls+' bubble: still on screen, not duplicated');}catch(e){}
+    try{nvLog('ui','repeat '+cls+' bubble kept visible: '+String(text||'').slice(0,60));}catch(e){}
+    return _lastMsg.el;
+  }
   _lastMsg={t:_k,at:_now};
   var w0=document.getElementById('welcome');if(w0){w0.remove();}
   var d=document.createElement('div');d.className='msg '+cls;
@@ -4730,7 +4736,7 @@ function addMsg(cls,text,opts){
   if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk,!!(opts&&opts.compose));}catch(e){}}
   if(cls==='me'){try{nvPageOnUserText(String(text||''));}catch(e){}}
   if(cls==='bot'){try{nvPagePromiseNote(String(text||''));}catch(e){}}
-  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;_lastMsg.el=d;return d;
 }
 /* نسخ الرد، أو إعادة السؤال، أو رد أطول. التلاتة بيقولوا اللي حصل بدل ما يسكتوا. */
 function msgCopy(text,anchor){
@@ -9924,12 +9930,17 @@ function nvRepairHost(info){
     }
   };
 }
+/* أمر إصلاح صريح وقصير بس. قبل كده أي نص فيه «صلح» و«نوفا» في أي مكان كان بيتمسك،
+   فرسالة عادية طويلة كانت بتتمسح من المربع وماتظهرش في الشات خالص (فتحي، ٢٥ ديسمبر). */
+var NV_REPAIR_MAX_CHARS=40;
 function nvRepairIntent(txt){
   var t=nvArNorm(String(txt||''));
   if(!t){return false;}
+  /* أي نص أطول من أمر قصير بيروح للموديل — حتى لو فيه «صلح» و«نوفا». */
+  if(t.length>NV_REPAIR_MAX_CHARS){return false;}
   if(/^(صلح نفسك|صلّح نفسك|اصلح نفسك|أصلح نفسك)$/.test(t)){return true;}
   if(/^(فيه حاجه باظت|فيه حاجة باظت|حاجه باظت|حاجة باظت|فيه عطل)$/.test(t)){return true;}
-  return /(صلح|صلّح|اصلح|أصلح)/.test(t)&&/(نفسك|روحك|التطبيق ده|نوفا)/.test(t);
+  return /^(صلح|صلّح|اصلح|أصلح)/.test(t)&&/(نفسك|روحك|التطبيق ده|نوفا)/.test(t);
 }
 async function nvSelfRepair(){
   if(!window.NovaRepair){addMsg('bot','وحدة الإصلاح مش محمّلة في الصفحة دي.');return false;}
@@ -11557,8 +11568,11 @@ async function send(source){
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
       if(_t&&nvRepairIntent(_t)){
-        var _rp=await nvSelfRepair();
+        /* الرسالة بتتسجل في الشات الأول، وبعدها المربع بيفضى، وبعدها الإصلاح بيشتغل.
+           قبل كده كان المربع بيفضى والرسالة مابتظهرش خالص (فتحي، ٢٥ ديسمبر). */
+        addMsg('me',_t);
         if(_i){_i.value='';}
+        var _rp=await nvSelfRepair();
         return;
       }
     }catch(e){try{nvLog('err','self-repair: '+((e&&e.message)||e));}catch(_){} }
@@ -12110,8 +12124,8 @@ async function nvOtaAnswer(){
   var _pt=source==='typed'?String(_t||''):'';
   var _pre=corePreflight(source,voiceOn,liveOn,_pt,!!pendingAttach);
   if(_pre){
-    var _pin=document.getElementById('input');if(_pin){_pin.value='';}
     addMsg('me',_pt);
+    var _pin=document.getElementById('input');if(_pin){_pin.value='';}
     addMsg('bot',_pre.question);
     try{await DB.add('user',_pt);HIST.push({role:'user',text:_pt,ts:Date.now()});await DB.add('model',_pre.question);HIST.push({role:'model',text:_pre.question,ts:Date.now()});}catch(e){}
     return;
@@ -12182,7 +12196,6 @@ async function nvOtaAnswer(){
       try{DG.add('vision','read failed: '+((_vr&&(_vr.reason||_vr.kind))||'unknown'));}catch(_){}
     }
   }
-  inp.value='';
   var shown=text;
   if(att){
     if(!text){text='لخصلي المرفق ده باختصار';}
@@ -12202,6 +12215,8 @@ async function nvOtaAnswer(){
       addMsg('bot',greet);
     }
   }
+  /* المربع بيفضى في اللحطة اللي الرسالة بتدخل فيها الشات — مفيش فراغ بينهم (فتحي، ٢٥ ديسمبر). */
+  inp.value='';
   addMsg('me',shown);
   if(visionFieldsTxt){addMsg('bot','🔎 '+visionFieldsTxt);}
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');
