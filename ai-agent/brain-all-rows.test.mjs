@@ -89,6 +89,16 @@ sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'ABSENT' }) });
 liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
 check(!/بينزّل/.test(liveHtml), 'ومفيش «بينزّل» من غير تنزيل شغال');
 
+/* اللون من اللياقة على الجهاز، والحكم المكتوب بيفضل */
+const cGreen = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/border-right:4px solid #059669/.test(cGreen), 'اللي ينفع = أخضر');
+const cOrange = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row({ verdictKind: 'needs-ram' }) }));
+check(/#b45309/.test(cOrange), 'اللي على الحد = برتقالي');
+const cRed = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row({ verdictKind: 'never' }) }));
+check(/#b91c1c/.test(cRed), 'اللي مش هيشتغل = أحمر');
+const cBlue = vm.runInContext('brainAllRow(__r,true)', Object.assign(sb, { __r: row() }));
+check(/#2563eb/.test(cBlue), 'الأضعف = أزرق');
+
 /* بعد التنزيل الناجح بيكمّل ويشغّل */
 check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), page.indexOf('window.__onBrainDone') + 900)),
   'نهاية التنزيل بتشغّل الموديل اللي كان مستني');

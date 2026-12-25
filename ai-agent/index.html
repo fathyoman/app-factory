@@ -2074,7 +2074,10 @@ function catDelete(id){
 /* صف موديل الكتالوج بنفس شكل صف التلاتة المثبتين بالظبط: نفس .row ونفس .sw، ونفس سطور
    الحجم والرام والمساحة والحكم، و«شغال دلوقتي» على الشغال (فتحي، ٢٥ ديسمبر).
    المفتاح واحد: شغّل ده. موديل واحد شغال في نفس الوقت، وتشغيل واحد بيفصل اللي قبله. */
-function brainAllRow(r){
+function brainAllRow(r,isWeakest){
+  /* لون الصف حسب اللياقة على الجهاز ده (فتحي، ٢٥ ديسمبر): أزرق الأضعف، أخضر اللي ينفع،
+     برتقالي على الحد، أحمر مش هيشتغل. الحكم المكتوب بيفضل زي ما هو — اللون مش بديل عن الكلام. */
+  var color=isWeakest?'#2563eb':(r.verdictKind==='fits'?'#059669':(r.verdictKind==='needs-ram'?'#b45309':'#b91c1c'));
   var st=catState(r.id);
   var chosen=!!(st&&st.ok&&st.chosen);
   var installed=!!(st&&st.ok&&st.installed);
@@ -2090,7 +2093,7 @@ function brainAllRow(r){
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';
   var click=' onclick="brainAllPick(\''+r.id+'\')"';
-  var style=(chosen?'border:1px solid #3b5bdb;':'')+(locked?'opacity:.6;':'');
+  var style='border-right:4px solid '+color+';background:'+color+'14;'+(chosen?'border-top:1px solid #3b5bdb;border-bottom:1px solid #3b5bdb;border-left:1px solid #3b5bdb;':'')+(locked?'opacity:.6;':'');
   /* حالة التنزيل الحقيقية للصف: من الجسر، ومفيش «بينزّل» من غير تنزيل شغال. */
   var live='';
   if(chosen){
@@ -2130,9 +2133,12 @@ function brainAllRender(){
     return;
   }
   var dev=N.device(catStatus()||{});
-  var rows=N.rowsByStrength(dev);
+  /* فتحي ١٠:٢٣م: الترتيب انعكس — الأضعف فوق والأقوى تحت. */
+  var rows=N.rowsByStrength(dev).slice().reverse();
   if(head){head.textContent='كل موديلات الكتالوج ('+rows.length+') — من الأقوى للأضعف';}
-  box.innerHTML=rows.map(function(r){return brainAllRow(r);}).join('');
+  /* الأضعف خالص = آخر صف بعد العكس (أقل بارامترات) — بيتلوّن أزرق. */
+  var _last=rows.length?rows[rows.length-1].id:'';
+  box.innerHTML=rows.map(function(r){return brainAllRow(r,r.id===_last);}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
 }
 function catRefresh(){
@@ -12627,6 +12633,25 @@ async function nvOtaAnswer(){
           nvDlOfferSet(_dlf.items);
         }else{
           NV_FACTS.push('مفيش حاجة متاحة للتنزيل على الجهاز ده دلوقتي (الحالة الحقيقية من الجهاز). لو المستخدم طلب تنزيل، قول له كده بالسبب اللي عندك، ومتخترعش حاجة.');
+        }
+      }catch(e){}
+    }
+    /* تنزيل شغال أو فاشل: الحالة بتتحقن في السياق عشان نوفا تقدر تجاوب «وصلت فين» بأرقام
+       حقيقية بدل «مفيش عندي أداة» (فتحي، ٢٥ ديسمبر). */
+    if(_t&&!pendingAttach){
+      try{
+        var _bj=null;
+        try{_bj=JSON.parse(brainB().statusJson());}catch(e){_bj=null;}
+        if(_bj&&(_bj.state==='DOWNLOADING'||_bj.state==='PARTIAL'||_bj.state==='FAILED')){
+          var _bt='تنزيل الموديل دلوقتي: الحالة '+String(_bj.state)+
+            (_bj.state==='FAILED'?(' · فشل: '+String(_bj.reason||_bj.lastError||'السبب مش مسجل')):
+              (' · '+String(_bj.percent||0)+'٪ · '+(Number(_bj.fileBytes||0)>0?(Math.round(Number(_bj.fileBytes)/1048576)+' ميجا نزلت'):'لسه مفيش بايتات مسجلة')));
+          try{
+            var _kp={};try{_kp=JSON.parse(NovaKnowledge.status()||'null').parts||{};}catch(e){_kp={};}
+            if(_kp.running){_bt+=' | المكتبة الكبيرة: '+(Number(_kp.done)||0)+' من '+(Number(_kp.total)||0)+' جزء.';}
+            else if(_kp.why){_bt+=' | المكتبة الكبيرة واقفة: '+String(_kp.why);}
+          }catch(e){}
+          NV_FACTS.push('حالة التنزيل الحقيقية من الجهاز (استخدمها بالنص لو سأل عن التنزيل): '+_bt);
         }
       }catch(e){}
     }
