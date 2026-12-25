@@ -15,13 +15,13 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 17 شاشة · 180 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 182 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigStart، kbBigCancel، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، تمام، إلغاء، الصلاحيات، حدّث الحالة، نفّذ، قفل
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigCancel، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، تمام، إلغاء، الصلاحيات، حدّث الحالة، نفّذ، قفل
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -49,7 +49,7 @@
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
-## كل الأزرار (180)
+## كل الأزرار (182)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -127,8 +127,10 @@
 | (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
 | (بلا id) | اختار ملف قاعدة الكتب | nvKbImport() | اختار ملف قاعدة الكتب |
 | (بلا id) | حدّث الحالة | nvKbStatus() | حدّث الحالة |
+| kbBigPick | اختار ملف المانيفست | kbBigPick() | اختار ملف المانيفست |
 | kbBigStart | نزّل المكتبة الكبيرة | kbBigStart() | نزّل المكتبة الكبيرة |
 | kbBigCancel | إلغاء | kbBigCancel() | إلغاء |
+| (بلا id) | حفظ اللينك | kbBigSaveLink() | حفظ اللينك |
 | asrBtn | نزّل موديل التفريغ | nvAsrDownload() | نزّل موديل التفريغ |
 | orbMiniBtn | الكرة فوق الشات شغالة | orbMiniTog() | الكرة فوق الشات شغالة |
 | avBtn | نزّل الأفاتار | avDownload() | نزّل الأفاتار |
@@ -262,7 +264,7 @@
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
 - **NovaApk** (app/src/main/java/com/builder/htmlapp/apk/NovaApk.kt): inspect, extractPage, stage, stagedPage, clearStaged, currentSigner
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
-- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, downloadParts, cancelParts, setPartsSource, schema
+- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, downloadParts, cancelParts, setPartsManifest, setPartsSource, schema
 - **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled

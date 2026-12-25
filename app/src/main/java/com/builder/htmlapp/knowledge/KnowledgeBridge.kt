@@ -220,6 +220,24 @@ class KnowledgeBridge @JvmOverloads constructor(
         if (f.isFile) f.readText().trim().ifEmpty { partsManifestUrl } else partsManifestUrl
     } catch (t: Throwable) { partsManifestUrl }
 
+    /**
+     * مانيفست أجزاء من ملف على الجهاز: بيتحقق بالقارئ نفسه (PartsManifest.parse) وبعدها بيتحفظ
+     * في parts-manifest.json، والتنزيل بيقراه من هناك قبل أي شبكة. بيرجّع JSON بالنتيجة للصفحة.
+     */
+    @JavascriptInterface fun setPartsManifest(json: String): String {
+        if (!trusted.ok()) return "{\"ok\":false,\"why\":\"مش مسموح\"}"
+        val text = json.trim()
+        val verdict = PartsManifest.describe(text)
+        val ok = try { JSONObject(verdict).optBoolean("ok", false) } catch (t: Throwable) { false }
+        if (!ok) return verdict
+        return try {
+            partsMeta.writeText(text)
+            verdict
+        } catch (t: Throwable) {
+            "{\"ok\":false,\"why\":\"مقدرتش أحفظ المانيفست على الجهاز\"}"
+        }
+    }
+
     /** تغيير مصدر المانيفست من غير بناء ولا نسخة جديدة. https بس. */
     @JavascriptInterface fun setPartsSource(url: String): Boolean {
         if (!trusted.ok()) return false
@@ -230,13 +248,20 @@ class KnowledgeBridge @JvmOverloads constructor(
 
     private fun runParts() {
         partsWhy = ""
-        val raw = try {
+        /* المانيفست المختار من الجهاز الأول: مفيش داعي نت ولا لينك. لو مفيش، بيتنزّل من المصدر. */
+        val raw = if (partsMeta.isFile) {
+            try { partsMeta.readText() } catch (t: Throwable) { "" }
+        } else try {
             val conn = (URL(partsSourceUrl()).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 20000
             }
             conn.inputStream.bufferedReader().use { it.readText() }.also { partsMeta.writeText(it) }
         } catch (t: Throwable) {
             partsWhy = "المانيفست مش وصل: " + (t.message ?: t.javaClass.simpleName).take(120)
+            return
+        }
+        if (raw.isBlank()) {
+            partsWhy = "مفيش مانيفست أجزاء متسجل — اختار ملف المانيفست الأول"
             return
         }
         val m = PartsManifest.parse(raw)

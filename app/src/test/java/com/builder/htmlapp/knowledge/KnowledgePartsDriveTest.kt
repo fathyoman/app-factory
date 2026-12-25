@@ -174,4 +174,33 @@ class KnowledgePartsDriveTest {
         assertFalse(r.ok)
         assertTrue(r.why.contains("الحجم مش مطابق"))
     }
+
+    /* الصفحة بتعرض حكم البريدج: نفس القارئ هو اللي بيقول سليم ولا لأ، والصفحة مش بتعيد التحقق. */
+    @Test
+    fun `a good manifest is described with parts and sizes`() {
+        val o = JSONObject(PartsManifest.describe(driveManifest(listOf(0 to 100L, 1 to 200L))))
+        assertTrue(o.getBoolean("ok"))
+        assertEquals(2, o.getInt("parts"))
+        assertEquals(300L, o.getLong("bytes"))
+        assertEquals(2_785_636_352L, o.getLong("unpacked"))
+    }
+
+    @Test
+    fun `a file that is not json is refused with a reason the page can show`() {
+        val o = JSONObject(PartsManifest.describe("اسم الكتاب: كذا\nمفيش JSON هنا"))
+        assertFalse(o.getBoolean("ok"))
+        assertTrue(o.getString("why").contains("مش JSON"))
+    }
+
+    @Test
+    fun `a manifest with a missing part is refused`() {
+        val o = JSONObject(PartsManifest.describe(driveManifest(listOf(0 to 100L, 2 to 200L))))
+        assertFalse(o.getBoolean("ok"))
+        assertTrue(o.getString("why").isNotEmpty())
+    }
+
+    @Test
+    fun `an empty file is refused`() {
+        assertFalse(JSONObject(PartsManifest.describe("")).getBoolean("ok"))
+    }
 }

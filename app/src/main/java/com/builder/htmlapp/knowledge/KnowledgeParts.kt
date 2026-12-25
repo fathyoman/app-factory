@@ -82,6 +82,33 @@ data class PartsManifest(
             }
         }
 
+        /**
+         * وصف مانيفست لصفحة الإعدادات بعد ما فتحي يختار ملف: نفس القارئ اللي المنزّل بيستخدمه،
+         * مش تحقق تاني في الجافاسكربت. بيرجّع JSON: {ok, parts, bytes, unpacked, why}.
+         * سبب الرفض بالنص عشان الصفحة تقوله زي ما هو.
+         */
+        fun describe(raw: String?): String {
+            val m = parse(raw)
+            val o = JSONObject()
+            if (m == null) {
+                val why = when {
+                    raw.isNullOrBlank() -> "الملف فاضي"
+                    !raw.trimStart().startsWith("{") -> "الملف مش JSON — مش مانيفست أجزاء"
+                    else -> "المانيفست ناقص أو فيه جزء مش سليم (رقم/حجم/بصمة/معرّف)"
+                }
+                o.put("ok", false)
+                o.put("why", why)
+                return o.toString()
+            }
+            o.put("ok", true)
+            o.put("parts", m.parts.size)
+            o.put("bytes", m.totalBytes)
+            o.put("unpacked", m.unpackedBytes)
+            o.put("first", m.parts.first().n)
+            o.put("last", m.parts.last().n)
+            return o.toString()
+        }
+
         /** معرّف ملف درايف: حروف وأرقام و`-` و`_`، بطول معقول. أي حاجة تانية مش معرّف. */
         fun isDriveId(id: String): Boolean =
             id.length in 10..200 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
