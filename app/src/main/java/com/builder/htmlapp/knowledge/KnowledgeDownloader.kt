@@ -25,6 +25,8 @@ class KnowledgeDownloader(
     private val fetchPart: (url: String, fromOffset: Long, target: File) -> Boolean,
     /** نوع المحتوى اللي رجع في آخر نقل — الشبكة بتحقنه، والفحص هنا. */
     private val lastContentType: () -> String? = { null },
+    /** سبب فشل آخر نقل من الشبكة — عشان الرسالة تقول الحقيقة مش «مقطوع» بس. */
+    private val fetchWhy: () -> String = { "" },
     private val gunzip: (File, File) -> Boolean,
     private val sha256: (File) -> String = ::sha256Of,
     private val log: (String) -> Unit = {}
@@ -51,7 +53,10 @@ class KnowledgeDownloader(
             if (have > p.bytes) { f.delete(); have = 0L }
             if (have < p.bytes) {
                 log("part ${p.n}: من $have لـ ${p.bytes}")
-                if (!fetchPart(p.url, have, f)) return Result(false, "الجزء ${p.n} مقطوع")
+                if (!fetchPart(p.url, have, f)) {
+                    val why = fetchWhy().trim()
+                    return Result(false, if (why.isEmpty()) "الجزء ${p.n} مقطوع" else "الجزء ${p.n}: $why")
+                }
                 have = if (f.exists()) f.length() else 0L
             }
             /* مش أي رد 200 = جزء نازل: صفحة HTML أو بايتات مش gzip أو حجم غلط = رفض بالسبب. */

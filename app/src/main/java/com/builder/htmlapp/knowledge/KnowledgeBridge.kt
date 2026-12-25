@@ -247,6 +247,7 @@ class KnowledgeBridge @JvmOverloads constructor(
             onWifi = { onWifi() },
             fetchPart = { url, from, target -> fetchPartTo(url, from, target) },
             lastContentType = { lastCt },
+            fetchWhy = { partsWhy },
             gunzip = { a, b -> KnowledgeDownloader.gunzipTo(a, b) },
             log = { }
         )
@@ -272,47 +273,78 @@ class KnowledgeBridge @JvmOverloads constructor(
         } catch (t: Throwable) { false }
     }
 
-    /** جزء واحد: استكمال من from بـRange، وإضافة على الملف. بيرجّع false لو النقل قطع. */
+    /**
+     * جزء واحد: استكمال من from بـRange، وإضافة على الملف. بيرجّع false لو النقل قطع.
+     *
+     * درايف مش بيدي الملف على طول: بيرجّع صفحة تأكيد HTML فيها فورم، والفورم ده هو اللي
+     * بيرجّع البايتات. فالمسار: طلب → لو HTML اقرا الفورم وابعت طلب تاني **مرة واحدة** →
+     * بعدها لازم تيجي بايتات gzip. أي حاجة تالتة = رفض بالسبب الحقيقي في [partsWhy].
+     */
     private fun fetchPartTo(url: String, from: Long, target: File): Boolean {
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20000; readTimeout = 30000
-                if (from > 0L) setRequestProperty("Range", "bytes=$from-")
-            }
-            var start = from
-            if (from > 0L && conn.responseCode == HttpURLConnection.HTTP_OK) {
-                /* السيرفر مابيدعمش Range: بنبدأ من الأول بدل ما نلزق جزء في جزء غلط. */
-                start = 0L
-                target.delete()
-            }
-            if (conn.responseCode >= 400) return false
-            lastCt = conn.contentType
-            /* صفحة تسجيل دخول جوجل بتيجي 200 ومحتواها HTML. ده مش جزء نازل، ومش مشكلة شبكة:
-               الملفات على درايف محتاجة حساب. بنرفض قبل ما نكتب بايت في ملف الجزء. */
-            val ct = (conn.contentType ?: "").lowercase()
-            if (ct.contains("text/html") || ct.contains("application/json")) {
-                try { target.delete() } catch (t: Throwable) { }
-                partsWhy = "الملفات على درايف محتاجة حساب — مش مشكلة شبكة"
+        var confirms = 0
+        var current = url
+        var wantFrom = from
+        while (true) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20000; readTimeout = 30000
+                    if (wantFrom > 0L) setRequestProperty("Range", "bytes=$wantFrom-")
+                }
+                if (conn.responseCode >= 400) {
+                    lastCt = conn.contentType
+                    partsWhy = "درايف رجّع ${conn.responseCode}"
+                    return false
+                }
+                lastCt = conn.contentType
+                val ct = (conn.contentType ?: "").lowercase()
+                if (ct.contains("text/html") || ct.contains("application/json")) {
+                    val body = try { conn.inputStream.bufferedReader().use { it.readText() } } catch (t: Throwable) { "" }
+                    val ctNow = conn.contentType
+                    try { conn.disconnect() } catch (t: Throwable) { }
+                    when (val d = DriveConfirm.decide(ctNow, null, body, confirms)) {
+                        is DriveConfirm.Decision.Confirm -> {
+                            /* خطوة تأكيد واحدة بس: الطلب التاني بياخد الملف من أوله. */
+                            current = d.url
+                            confirms += 1
+                            wantFrom = 0L
+                            try { target.delete() } catch (t: Throwable) { }
+                            continue
+                        }
+                        is DriveConfirm.Decision.Reject -> {
+                            partsWhy = d.why
+                            try { target.delete() } catch (t: Throwable) { }
+                            return false
+                        }
+                        DriveConfirm.Decision.Download -> {
+                            partsWhy = "رد غير متوقع من درايف"
+                            return false
+                        }
+                    }
+                }
+                var start = wantFrom
+                if (wantFrom > 0L && conn.responseCode == HttpURLConnection.HTTP_OK) {
+                    /* السيرفر مابيدعمش Range: بنبدأ من الأول بدل ما نلزق جزء في جزء غلط. */
+                    start = 0L
+                    target.delete()
+                }
+                conn.inputStream.use { input ->
+                    FileOutputStream(target, start > 0L).use { out ->
+                        val buf = ByteArray(256 * 1024)
+                        while (partsRunning.get()) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                        }
+                        out.flush()
+                    }
+                }
                 try { conn.disconnect() } catch (t: Throwable) { }
+                return partsRunning.get()
+            } catch (t: Throwable) {
+                partsWhy = "النقل قطع: " + (t.message ?: t.javaClass.simpleName).take(120)
                 return false
             }
-            conn.inputStream.use { input ->
-                FileOutputStream(target, start > 0L).use { out ->
-                    val buf = ByteArray(256 * 1024)
-                    while (partsRunning.get()) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        out.write(buf, 0, n)
-                    }
-                    out.flush()
-                }
-            }
-            try { conn.disconnect() } catch (t: Throwable) { }
-            partsRunning.get()
-        } catch (t: Throwable) {
-            partsWhy = "النقل قطع: " + (t.message ?: t.javaClass.simpleName).take(120)
-            false
         }
     }
 
