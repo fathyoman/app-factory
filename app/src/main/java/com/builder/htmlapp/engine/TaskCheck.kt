@@ -64,7 +64,7 @@ object TaskCheck {
 
     /** أهم كلمة في الطلب. فاضي لو مفيش كلمة معنى (ساعتها مفيش دليل هدف، والتحقق بيفضل زي ما هو). */
     fun goalWord(task: String): String {
-        val words = task.split(Regex("[^\p{L}\p{N}]+"))
+        val words = task.split(Regex("""[^\p{L}\p{N}]+"""))
             .map { it.trim() }
             .filter { it.length >= 4 && it.lowercase() !in stopWords }
         return words.maxByOrNull { it.length } ?: ""
