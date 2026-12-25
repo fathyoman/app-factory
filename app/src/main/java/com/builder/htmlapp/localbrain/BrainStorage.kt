@@ -11,21 +11,26 @@ import java.io.File
  * the model file itself, so the two can no longer disagree.
  */
 object BrainStorage {
+    /** The directory holding [modelFile]; its own parent when the path has one. */
+    fun dirFor(modelFile: File): File =
+        modelFile.absoluteFile.parentFile ?: modelFile.absoluteFile
+
     /**
-     * The directory holding [modelFile]; its own parent when the path has one.
+     * Free bytes where [modelFile] will live. -1 when it cannot be read.
      *
-     * بيمشي لفوق لحد أول مجلد موجود: مجلد موديل جديد (كتالوج) مابيكونش موجود قبل التنزيل،
-     * و`usableSpace` على مسار مش موجود بترجع صفر — يعني رفض «مساحة مش كفاية» على تليفون فاضي.
+     * مجلد موديل كتالوج جديد مابيكونش موجود قبل التنزيل، و`usableSpace` على مسار مش موجود بترجع
+     * صفر — يعني «مساحة مش كفاية» على تليفون فاضي. فبنتأكد إن المجلد موجود قبل القياس (ده مكان
+     * الملف نفسه، فالتنزيل كان هيعمله على أي حال)، ولو ماقدرناش، بنقيس على أقرب مجلد موجود.
      */
-    fun dirFor(modelFile: File): File {
-        var d = modelFile.absoluteFile.parentFile ?: modelFile.absoluteFile
+    fun freeBytesFor(modelFile: File): Long {
+        var d = dirFor(modelFile)
+        if (!d.exists()) {
+            try { d.mkdirs() } catch (_: Throwable) {}
+        }
         var guard = 0
         while (!d.exists() && d.parentFile != null && guard++ < 8) {
             d = d.parentFile!!
         }
-        return d
+        return AndroidProbes.freeBytes(d)
     }
-
-    /** Free bytes where [modelFile] will live. -1 when it cannot be read. */
-    fun freeBytesFor(modelFile: File): Long = AndroidProbes.freeBytes(dirFor(modelFile))
 }

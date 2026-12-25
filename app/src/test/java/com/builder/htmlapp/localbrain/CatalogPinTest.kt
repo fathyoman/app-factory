@@ -134,14 +134,6 @@ class CatalogPinTest {
     }
 
     @Test
-    fun `a per model folder that does not exist yet still reads free space`() {
-        /* usableSpace على مسار مش موجود بترجع صفر — يعني رفض «مساحة مش كفاية» على تليفون فاضي. */
-        val root = java.nio.file.Files.createTempDirectory("storage").toFile()
-        val nested = java.io.File(java.io.File(java.io.File(root, "cat"), "aaa"), "m.gguf")
-        assertEquals(root.absolutePath, BrainStorage.dirFor(nested).absolutePath)
-    }
-
-    @Test
     fun `a catalog choice is a pin the picker can find`() {
         val pin = ok(json())
         val pins = listOf(pin) + BrainPins.ALL
