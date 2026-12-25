@@ -1,6 +1,8 @@
 package com.builder.htmlapp.knowledge
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.webkit.JavascriptInterface
 import com.builder.htmlapp.access.TrustedCaller
 import org.json.JSONObject
@@ -29,11 +31,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 class KnowledgeBridge @JvmOverloads constructor(
     private val context: Context,
     private val trusted: TrustedCaller,
-    private val manifestUrl: String = DEFAULT_MANIFEST
+    private val manifestUrl: String = DEFAULT_MANIFEST,
+    private val partsManifestUrl: String = DEFAULT_PARTS_MANIFEST
 ) {
     companion object {
         /** ملف صغير على الشبكة: {version, bytes, sha256, url}. القاعدة نفسها مش هنا. */
         const val DEFAULT_MANIFEST = "https://example.invalid/salma/manifest.json"
+        /** مانيفست المكتبة الكبيرة: ٨٨ جزء بحجم وبصمة كل جزء. */
+        const val DEFAULT_PARTS_MANIFEST = "https://example.invalid/salma/parts.json"
         const val DB_NAME = "salma.db"
     }
 
@@ -49,6 +54,11 @@ class KnowledgeBridge @JvmOverloads constructor(
 
     @Volatile private var lastError: String = ""
 
+    /* المكتبة الكبيرة: مانيفست الأجزاء، وحالة التشغيل، وسبب الوقوف. */
+    private val partsMeta = File(dir, "parts-manifest.json")
+    private val partsRunning = AtomicBoolean(false)
+    @Volatile private var partsWhy: String = ""
+
     @JavascriptInterface fun status(): String {
         if (!trusted.ok()) return "{\"ready\":false,\"state\":\"denied\"}"
         val s = store.status()
@@ -57,6 +67,9 @@ class KnowledgeBridge @JvmOverloads constructor(
         s.put("partial", partFile.length())
         s.put("downloading", running.get())
         if (lastError.isNotEmpty()) s.put("lastError", lastError)
+        /* المكتبة الكبيرة: الحالة بتتحسب من الملفات اللي على القرص، مش من عدّاد في الرام —
+           لو التطبيق اتقفل في النص، الحالة بتفضل صادقة بعد ما يفتح. */
+        s.put("parts", partsStatusJson())
         return s.toString()
     }
 
@@ -148,6 +161,129 @@ class KnowledgeBridge @JvmOverloads constructor(
         if (dbFile.exists()) dbFile.delete()
         if (!partFile.renameTo(dbFile)) { lastError = "مش قادر أحط الملف"; return }
         lastError = ""
+    }
+
+    /* ===== المكتبة الكبيرة: أجزاء ===== */
+
+    /** حالة الأجزاء: كام جزء من كام، كام بايت، وواقف ليه. بتتقرا من القرص كل مرة. */
+    private fun partsStatusJson(): JSONObject {
+        val o = JSONObject()
+        val raw = if (partsMeta.isFile) try { partsMeta.readText() } catch (t: Throwable) { "" } else ""
+        val m = PartsManifest.parse(raw)
+        o.put("running", partsRunning.get())
+        if (partsWhy.isNotEmpty()) o.put("why", partsWhy)
+        if (m == null) { o.put("known", false); return o }
+        val have = HashMap<Int, Long>()
+        for (p in m.parts) {
+            val f = File(dir, "part-${p.n}.gz")
+            have[p.n] = if (f.isFile) f.length() else 0L
+        }
+        o.put("known", true)
+        o.put("total", m.parts.size)
+        o.put("done", KnowledgeParts.doneParts(m, have))
+        o.put("bytes", KnowledgeParts.doneBytes(m, have))
+        o.put("allBytes", m.totalBytes)
+        o.put("unpacked", m.unpackedBytes)
+        o.put("line", KnowledgeParts.describe(m, have, partsRunning.get(), partsWhy))
+        o.put("installed", dbFile.isFile && dbFile.length() > 0L && !partsRunning.get())
+        return o
+    }
+
+    /** يبدأ تنزيل المكتبة الكبيرة. بيرجع فورًا؛ التقدم من status().parts. */
+    @JavascriptInterface fun downloadParts(): Boolean {
+        if (!trusted.ok()) return false
+        if (!partsRunning.compareAndSet(false, true)) return false
+        partsWhy = ""
+        io.execute {
+            try { runParts() } catch (t: Throwable) { partsWhy = (t.message ?: t.javaClass.simpleName).take(200) }
+            finally { partsRunning.set(false) }
+        }
+        return true
+    }
+
+    /** إلغاء: بيوقف الحلقة. ملفات الأجزاء الكاملة بتفضل للاستكمال، والناقص بيتشال. */
+    @JavascriptInterface fun cancelParts(): Boolean {
+        if (!trusted.ok()) return false
+        partsRunning.set(false)
+        partsWhy = "اتلغى"
+        return true
+    }
+
+    private fun runParts() {
+        partsWhy = ""
+        val raw = try {
+            val conn = (URL(partsManifestUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000; readTimeout = 20000
+            }
+            conn.inputStream.bufferedReader().use { it.readText() }.also { partsMeta.writeText(it) }
+        } catch (t: Throwable) {
+            partsWhy = "المانيفست مش وصل: " + (t.message ?: t.javaClass.simpleName).take(120)
+            return
+        }
+        val m = PartsManifest.parse(raw)
+        if (m == null) { partsWhy = "المانيفست مش سليم — مش هبدأ"; return }
+        val d = KnowledgeDownloader(
+            dir = dir,
+            freeBytes = { dir.usableSpace },
+            onWifi = { onWifi() },
+            fetchPart = { url, from, target -> fetchPartTo(url, from, target) },
+            gunzip = { a, b -> KnowledgeDownloader.gunzipTo(a, b) },
+            log = { }
+        )
+        store.close()
+        val r = d.run(m, dbFile)
+        partsWhy = if (r.ok) "" else r.why
+        if (!r.ok) {
+            /* فشل = رفض كامل: الناقص بيتشال، والكامل بيفضل للاستكمال، والقاعدة القديمة زي ما هي. */
+            for (p in m.parts) {
+                val f = File(dir, "part-${p.n}.gz")
+                if (f.isFile && f.length() > p.bytes) f.delete()
+            }
+        }
+    }
+
+    /** واي فاي بس. مفيش رجوع لبيانات الموبايل: لو الشبكة مش واي فاي، التنزيل بيقف. */
+    private fun onWifi(): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val n = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(n) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (t: Throwable) { false }
+    }
+
+    /** جزء واحد: استكمال من from بـRange، وإضافة على الملف. بيرجّع false لو النقل قطع. */
+    private fun fetchPartTo(url: String, from: Long, target: File): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000; readTimeout = 30000
+                if (from > 0L) setRequestProperty("Range", "bytes=$from-")
+            }
+            var start = from
+            if (from > 0L && conn.responseCode == HttpURLConnection.HTTP_OK) {
+                /* السيرفر مابيدعمش Range: بنبدأ من الأول بدل ما نلزق جزء في جزء غلط. */
+                start = 0L
+                target.delete()
+            }
+            if (conn.responseCode >= 400) return false
+            conn.inputStream.use { input ->
+                FileOutputStream(target, start > 0L).use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    while (partsRunning.get()) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                    }
+                    out.flush()
+                }
+            }
+            try { conn.disconnect() } catch (t: Throwable) { }
+            partsRunning.get()
+        } catch (t: Throwable) {
+            partsWhy = "النقل قطع: " + (t.message ?: t.javaClass.simpleName).take(120)
+            false
+        }
     }
 
     private fun fetchManifest(): JSONObject {
