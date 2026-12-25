@@ -1,0 +1,120 @@
+package com.builder.htmlapp.localbrain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/**
+ * تقدير الرام من رأس الـGGUF: بيتقرا من الملف، والحساب بيتقاس بالأرقام.
+ *
+ * اللي بيتقاس: الحقول اللي بتتقرا من رأس مكتوب بإيد (طبقات/رؤوس/طول متجه/سياق)، والفورمولا،
+ * والحالة اللي الرأس ناقص فيها (مفيش تقدير، مش صفر).
+ * اللي مابيتقاسش: مطابقة التقدير لاستهلاك حقيقي على موبايل — ده قياس على الجهاز.
+ */
+class GgufRamTest {
+
+    private fun putU32(o: ByteArrayOutputStream, v: Long) { for (i in 0 until 4) o.write(((v shr (8 * i)) and 0xff).toInt()) }
+    private fun putU64(o: ByteArrayOutputStream, v: Long) { for (i in 0 until 8) o.write(((v shr (8 * i)) and 0xff).toInt()) }
+    private fun putStr(o: ByteArrayOutputStream, s: String) {
+        val b = s.toByteArray(Charsets.UTF_8); putU64(o, b.size.toLong()); o.write(b)
+    }
+
+    /** رأس GGUF v3 بحقول الانتباه، من غير تنسورات. */
+    private fun header(
+        arch: String = "qwen3",
+        blocks: Long = 28,
+        heads: Long = 16,
+        headsKv: Long = 8,
+        emb: Long = 2048,
+        ctx: Long = 32768
+    ): ByteArray {
+        val o = ByteArrayOutputStream()
+        o.write("GGUF".toByteArray(Charsets.US_ASCII))
+        putU32(o, 3); putU64(o, 0) // version, tensors
+        putU64(o, 6)                // kv count
+        putStr(o, "general.architecture"); putU32(o, 8); putStr(o, arch)
+        putStr(o, "$arch.block_count"); putU32(o, 4); putU32(o, blocks)
+        putStr(o, "$arch.attention.head_count"); putU32(o, 4); putU32(o, heads)
+        putStr(o, "$arch.attention.head_count_kv"); putU32(o, 4); putU32(o, headsKv)
+        putStr(o, "$arch.embedding_length"); putU32(o, 4); putU32(o, emb)
+        putStr(o, "$arch.context_length"); putU32(o, 4); putU32(o, ctx)
+        return o.toByteArray()
+    }
+
+    private fun fileWith(bytes: ByteArray, pad: Int = 4096): File {
+        val f = File.createTempFile("gguf", ".gguf")
+        f.writeBytes(bytes + ByteArray(pad))
+        return f
+    }
+
+    @Test
+    fun `the header fields are read from the file itself`() {
+        val m = GgufMeta.read(fileWith(header()))
+        assertNotNull("الرأس ماتقراش", m)
+        assertEquals("qwen3", m!!.arch)
+        assertEquals(28, m.blocks)
+        assertEquals(16, m.heads)
+        assertEquals(8, m.headsKv)
+        assertEquals(2048, m.embedding)
+        assertEquals(32768, m.contextTrain)
+        assertEquals(2048 / 16, GgufRam.headDim(m))
+    }
+
+    @Test
+    fun `a header without the attention fields gives no estimate`() {
+        val o = ByteArrayOutputStream()
+        o.write("GGUF".toByteArray(Charsets.US_ASCII)); putU32(o, 3); putU64(o, 0); putU64(o, 1)
+        putStr(o, "general.architecture"); putU32(o, 8); putStr(o, "llama")
+        val m = GgufMeta.read(fileWith(o.toByteArray()))
+        assertNotNull(m)
+        assertNull("رأس ناقص ماعملش تقدير", GgufRam.estimate(m!!))
+    }
+
+    @Test
+    fun `not a gguf is not read as one`() {
+        val f = File.createTempFile("notgguf", ".bin")
+        f.writeBytes(ByteArray(2048) { 7 })
+        assertNull(GgufMeta.read(f))
+    }
+
+    @Test
+    fun `the estimate adds weights kv and buffer`() {
+        val m = GgufMeta.read(fileWith(header()))!!
+        val e = GgufRam.estimate(m)!!
+        val weights = (m.fileBytes * GgufRam.WEIGHT_MARGIN).toLong()
+        val kv = 28L * 8L * 128L * 2L * GgufRam.RUN_CONTEXT * GgufRam.KV_BYTES_PER_ELEMENT
+        assertEquals(weights, e.weightsBytes)
+        assertEquals(kv, e.kvBytes)
+        assertEquals(weights + kv + GgufRam.COMPUTE_BUFFER, e.totalBytes)
+        assertEquals(GgufRam.RUN_CONTEXT, e.contextTokens)
+    }
+
+    @Test
+    fun `a small context in the file wins over the run context`() {
+        val m = GgufMeta.read(fileWith(header(ctx = 1024)))!!
+        val e = GgufRam.estimate(m)!!
+        assertEquals(1024, e.contextTokens)
+    }
+
+    @Test
+    fun `the verdict says fits short or never from the device numbers`() {
+        val m = GgufMeta.read(fileWith(header()))!!
+        val total = GgufRam.estimate(m)!!.totalBytes
+        assertEquals(BrainPins.RAM_FITS, GgufRam.estimate(m, freeRamBytes = total * 2, totalRamBytes = total * 4)!!.verdict)
+        assertEquals(BrainPins.RAM_SHORT, GgufRam.estimate(m, freeRamBytes = total / 2, totalRamBytes = total * 4)!!.verdict)
+        assertEquals(BrainPins.RAM_NEVER, GgufRam.estimate(m, freeRamBytes = total / 2, totalRamBytes = total - 1)!!.verdict)
+    }
+
+    @Test
+    fun `the line says it is an estimate from the file`() {
+        val m = GgufMeta.read(fileWith(header()))!!
+        val line = GgufRam.line(GgufRam.estimate(m))
+        assertTrue(line, line.contains("رام"))
+        assertTrue(line, line.contains("رأس الملف"))
+        assertTrue("لازم يقول إنه تقدير: " + line, line.contains("محسوبة"))
+    }
+}
