@@ -1,0 +1,224 @@
+// كتالوج الموديلات: الترتيب، وقرار «ينفع على الجهاز ده»، والتوصية.
+//
+// اللي بيتقاس هنا: إن الأحجام والبصمات جاية من المصدر مش من كتالوج سلمى، وإن الترتيب من الأضعف
+// للأقوى، وإن «مش هينفع على جهازك» بتتقال على رام الجهاز الكلي بس — رام فاضية قليلة معناها
+// «ينفع بس اقفل تطبيقات»، وإن مفيش موديل بيتقال عنه شغال قبل تجربة على الجهاز.
+//
+// اللي مابيتقاسش: الرندر الحقيقي في الويب فيو (محتاج جهاز).
+//
+// التشغيل: node --test ai-agent/nova-catalog.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const DATA = new URL('./nova-catalog-data.js', import.meta.url);
+const MOD = new URL('./nova-catalog.js', import.meta.url);
+
+function world() {
+  const ctx = { console: { log() {} }, JSON, String, Number, Math, RegExp, Object, Array };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(DATA, 'utf8'), ctx);
+  vm.runInContext(readFileSync(MOD, 'utf8'), ctx);
+  return ctx.NovaCatalog;
+}
+
+const N = world();
+
+/* جهاز فتحي كما قاسه التشخيص في ٢٤ ديسمبر ٢٠٢٦. */
+const HIS_PHONE = N.device({ model: '25078PC3EG', totalMemMb: 7665, availRamMb: 2187, freeDiskMb: 10466 });
+
+function byName(list, name) {
+  const m = list.filter((x) => x.name === name);
+  assert.equal(m.length, 1, 'الموديل مش موجود مرة واحدة: ' + name);
+  return m[0];
+}
+
+test('الكتالوج ٥٧ موديل، وكل واحد له اسم وشركة وبارامترات', () => {
+  const all = N.catalog();
+  assert.equal(all.length, 57);
+  const ids = new Set();
+  for (const m of all) {
+    assert.ok(m.name && m.name.trim(), 'موديل من غير اسم');
+    assert.ok(m.vendor && m.vendor.trim(), 'موديل من غير شركة: ' + m.name);
+    assert.match(m.params, /\d/, 'بارامترات مش رقم: ' + m.name);
+    assert.ok(!ids.has(m.id), 'معرّف مكرر: ' + m.id);
+    ids.add(m.id);
+  }
+});
+
+test('٥٦ موديل لينكهم متحقق، وواحد بس من غير ملف Q4', () => {
+  const all = N.catalog();
+  const pinned = all.filter((m) => N.linkOf(m));
+  assert.equal(pinned.length, 56, 'عدد اللينكات المتحققة اتغير');
+  for (const m of pinned) {
+    const l = N.linkOf(m);
+    assert.match(l.url, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/[^/]+$/,
+      'لينك مش مثبّت على كوميت: ' + m.name);
+    assert.match(l.sha256, /^[0-9a-f]{64}$/, 'بصمة مش كاملة: ' + m.name);
+    assert.ok(l.bytes > 100 * 1000 * 1000, 'حجم صغير مش معقول: ' + m.name);
+  }
+  const missing = all.filter((m) => !N.linkOf(m)).map((m) => m.name);
+  assert.equal(JSON.stringify(missing), JSON.stringify(['Loyal 6GB']), 'الموديل من غير لينك اتغير');
+});
+
+test('الأحجام المعروضة من المصدر مش من الكتالوج', () => {
+  const q = byName(N.catalog(), 'Qwen3.5 4B');
+  assert.equal(q.download.bytes, 2740937888, 'حجم ملف Qwen3.5 4B مش اللي على المصدر');
+  assert.equal(q.download.totalBytes, 2740937888 + q.download.mmproj.bytes, 'حجم الصور مش محسوب');
+  assert.equal(q.catalogSizeGb, 2.55, 'رقم الكتالوج اتحرك — التست ده بيقارن بيه');
+  assert.notEqual(q.download.sizeGb, q.catalogSizeGb, 'الشاشة لسه بتاخد رقم الكتالوج');
+  const r = N.row(q, HIS_PHONE);
+  assert.ok(r.sizeLabel.includes('جيجا'), 'حجم الصف مش مقروء');
+  assert.equal(r.needDiskLabel, N.sizeLabel(q.download.needFreeDiskBytes));
+});
+
+test('الترتيب من الأضعف للأقوى برام الموديل', () => {
+  const list = N.sorted();
+  for (let i = 1; i < list.length; i++) {
+    assert.ok((list[i - 1].ramBytes || 0) <= (list[i].ramBytes || 0),
+      'ترتيب مقلوب بين ' + list[i - 1].name + ' و' + list[i].name);
+  }
+  assert.equal(list[0].name, 'Gemma 3 270M', 'الأضعف مش في الأول');
+  assert.ok(['Nemotron 3 Nano 30B-A3B', 'Qwen3 30B-A3B'].includes(list[list.length - 1].name),
+    'الأقوى مش في الآخر: ' + list[list.length - 1].name);
+});
+
+test('الأقسام بتتحسب من الرام، ومجموعها ٥٧', () => {
+  const counts = {};
+  for (const m of N.catalog()) {
+    const t = N.tierOf(m);
+    counts[t] = (counts[t] || 0) + 1;
+  }
+  assert.equal(JSON.stringify(counts), JSON.stringify({ '8gb': 28, '12gb': 14, '16plus': 10, edge: 5 }),
+    'توزيع الأقسام اتغير — الكتالوج بيقول ١٢/١٦/٩/٥ والواقع ٢٨/١٤/١٠/٥');
+  assert.equal(N.tierLabel('8gb'), 'يشتغل على ٨ جيجا');
+});
+
+test('جهاز فتحي: Qwen3.5 4B «ينفع بس يفضّي رام» — مش «مش هينفع»', () => {
+  const q = byName(N.catalog(), 'Qwen3.5 4B');
+  const v = N.verdict(q, HIS_PHONE);
+  assert.equal(v.kind, 'needs-ram', 'الرفض اتحسب على الرام الفاضية لحظة القياس');
+  assert.ok(v.label.includes('تفضّي رام'));
+  assert.ok(v.why.includes('2.19'), 'السبب مش بيقول الرام الفاضية: ' + v.why);
+});
+
+test('موديل أكبر من رام الجهاز كله = مش هينفع، والسبب مكتوب', () => {
+  const big = byName(N.catalog(), 'Qwen3 30B-A3B');
+  const v = N.verdict(big, HIS_PHONE);
+  assert.equal(v.kind, 'never');
+  assert.ok(v.label.includes('مش هينفع'));
+  assert.ok(v.why.includes('رام'), 'السبب مش مكتوب');
+});
+
+test('المساحة: موديل رامه ماشي ومساحته مش ماشية', () => {
+  const tight = N.device({ model: 'x', totalMemMb: 20000, availRamMb: 15000, freeDiskMb: 1000 });
+  const q = byName(N.catalog(), 'Qwen3.5 4B');
+  assert.equal(N.verdict(q, tight).kind, 'no-disk');
+});
+
+test('مفيش موديل بيتقال عنه شغال قبل تجربة على الجهاز', () => {
+  for (const r of N.rows(HIS_PHONE)) {
+    assert.notEqual(r.stateLabel, 'منزّل ومتجرّب');
+    assert.ok(r.stateLabel !== 'شغال', 'حالة «شغال» من غير تجربة: ' + r.name);
+  }
+  const dev = N.device({ totalMemMb: 7665, availRamMb: 4000, freeDiskMb: 10466,
+    installed: { 'qwen3-5-4b': true } });
+  const r = N.row(byName(N.catalog(), 'Qwen3.5 4B'), dev);
+  assert.equal(r.stateLabel, 'منزّل — لسه ما اتجرّبش');
+  const dev2 = N.device({ totalMemMb: 7665, availRamMb: 4000, freeDiskMb: 10466,
+    installed: { 'qwen3-5-4b': true }, tested: { 'qwen3-5-4b': true } });
+  assert.equal(N.row(byName(N.catalog(), 'Qwen3.5 4B'), dev2).stateLabel, 'منزّل ومتجرّب');
+});
+
+test('التوصية: أنسب موديل للجهاز، واللي يشتغل دلوقتي، والفرق بينهم مكتوب', () => {
+  const p = N.pick(HIS_PHONE);
+  assert.equal(p.best.name, 'Qwen3.5 4B');
+  assert.equal(p.best.verdictKind, 'needs-ram');
+  assert.equal(p.now.name, 'LFM3-1.7B');
+  assert.ok(p.note.includes('Qwen3.5 4B') && p.note.includes('LFM3-1.7B'), 'السطر مش بيشرح الفرق');
+});
+
+test('موديلات «على الحافة» مش بترشّح كأنسب موديل طول ما فيه بديل', () => {
+  const p = N.pick(N.device({ totalMemMb: 16000, availRamMb: 12000, freeDiskMb: 60000 }));
+  assert.notEqual(N.tierOf(byName(N.catalog(), p.best.name)), 'edge', 'رشّح موديل على الحافة');
+});
+
+test('الرخص متسمّاة، واللي شروطها مختلفة باينة', () => {
+  const gemma = N.row(byName(N.catalog(), 'Gemma 3 4B'), HIS_PHONE);
+  assert.ok(gemma.licenseLabel.includes('شروط'), 'رخصة Gemma مش موضّحة');
+  const apache = N.row(byName(N.catalog(), 'Qwen3.5 4B'), HIS_PHONE);
+  assert.ok(apache.licenseLabel.includes('Apache'));
+  const prop = N.row(byName(N.catalog(), 'LFM2.5 2.6B'), HIS_PHONE);
+  assert.ok(prop.licenseLabel.includes('خاصة'), 'الرخصة الخاصة مش موضّحة');
+});
+
+test('موديل من غير لينك بيتعرض كمعلومة، ومش بيتعرض كـ«متاح»', () => {
+  const l = byName(N.catalog(), 'Loyal 6GB');
+  const v = N.verdict(l, HIS_PHONE);
+  assert.equal(v.kind, 'no-link');
+  assert.ok(v.label.includes('مش جاهز'));
+  assert.equal(N.row(l, HIS_PHONE).sizeLabel, '—');
+});
+
+test('موديلات الصور: اللي ليه mmproj بس هو اللي صوره شغالة', () => {
+  const vision = N.catalog().filter((m) => /صور/.test(m.caps || ''));
+  assert.ok(vision.length >= 17, 'موديلات الصور قلت');
+  const withMm = vision.filter((m) => N.linkOf(m) && N.linkOf(m).mmproj);
+  assert.equal(withMm.length, 17, 'عدد موديلات الصور اللي ليها mmproj اتغير');
+  const g3n = N.row(byName(N.catalog(), 'Gemma 3n E4B'), HIS_PHONE);
+  assert.equal(g3n.hasVision, true);
+  assert.equal(g3n.mmproj, false, 'Gemma 3n E4B مالوش mmproj — لازم يبان كده');
+});
+
+test('من غير أرقام جهاز مفيش قرار', () => {
+  const v = N.verdict(byName(N.catalog(), 'Qwen3.5 4B'), N.device({}));
+  assert.equal(v.kind, 'no-device');
+  assert.ok(N.pick(N.device({})).note.includes('الجهاز'));
+});
+
+/* ===== الشاشة: المقطع نفسه موجود، وبيقول الحقيقة ===== */
+const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+function pageWorld() {
+  const ctx = { console: { log() {} }, JSON, String, Number, Math, RegExp, Object, Array, document: null };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(DATA, 'utf8'), ctx);
+  vm.runInContext(readFileSync(MOD, 'utf8'), ctx);
+  const a = PAGE.indexOf('/* ===== كتالوج الموديلات: القياس والتوصية =====');
+  const b = PAGE.indexOf('/* ===== نهاية كتالوج الموديلات ===== */');
+  assert.ok(a > 0 && b > a, 'مقطع كتالوج الموديلات مش موجود في الصفحة');
+  vm.runInContext(PAGE.slice(a, b), ctx);
+  return ctx;
+}
+
+test('الصفحة فيها الملفين والمقطع والقايمة', () => {
+  assert.ok(PAGE.includes('<script src="nova-catalog-data.js"></script>'), 'ملف البيانات مش مربوط');
+  assert.ok(PAGE.includes('<script src="nova-catalog.js"></script>'), 'ملف القرار مش مربوط');
+  for (const id of ['catDev', 'catBest', 'catList']) {
+    assert.ok(PAGE.includes('id="' + id + '"'), 'العنصر مش موجود: ' + id);
+  }
+  assert.ok(PAGE.includes('function catRefresh('), 'دالة القياس مش موجودة');
+});
+
+test('الصف المرسوم بيقول «محتاج تفضّي رام» مش «مش هينفع»', () => {
+  const ctx = pageWorld();
+  const dev = ctx.NovaCatalog.device({ model: '25078PC3EG', totalMemMb: 7665, availRamMb: 2187, freeDiskMb: 10466 });
+  const r = ctx.NovaCatalog.row(byName(ctx.NovaCatalog.catalog(), 'Qwen3.5 4B'), dev);
+  const html = ctx.catRowHtml(r);
+  assert.ok(html.includes('محتاج تفضّي رام'), 'الصف مش بيقول الحالة الصح');
+  assert.ok(!html.includes('مش هينفع'), 'الصف بيرفض موديل جهازه يشيله');
+  assert.ok(ctx.catColor('needs-ram') !== ctx.catColor('never'), 'الحالتين بنفس اللون');
+});
+
+test('رخصة الريبو المختلفة بتتعرض، مش بتختفي', () => {
+  const phi = N.row(byName(N.catalog(), 'Phi-4 14B'), HIS_PHONE);
+  assert.equal(phi.licenseMismatch, true);
+  assert.ok(phi.licenseLabel.includes('MIT') && phi.licenseLabel.includes('Apache'), phi.licenseLabel);
+  const q = N.row(byName(N.catalog(), 'Qwen3.5 4B'), HIS_PHONE);
+  assert.equal(q.licenseMismatch, false);
+});
