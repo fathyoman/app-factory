@@ -2954,6 +2954,7 @@
         "remove",
         "downloadParts",
         "cancelParts",
+        "setPartsSource",
         "schema"
       ],
       "keys": [

@@ -12,7 +12,11 @@ import org.json.JSONObject
  *
  * اللي مش هنا: التنزيل نفسه، والواي فاي، وفك gzip. دول في KnowledgeDownloader.
  */
-data class PartSpec(val n: Int, val bytes: Long, val sha256: String, val url: String)
+/**
+ * جزء واحد. [url] هي اللي بيتنزّل منها فعلًا، و[driveId] موجودة لما المصدر يكون درايف
+ * (المانيفست الحقيقي فيه `drive_file_id` بس، مفيش رابط جاهز — فبنتحسب الرابط من المعرّف).
+ */
+data class PartSpec(val n: Int, val bytes: Long, val sha256: String, val url: String, val driveId: String = "")
 
 data class PartsManifest(
     val version: Int,
@@ -36,30 +40,59 @@ data class PartsManifest(
                 val parts = ArrayList<PartSpec>(arr.length())
                 for (i in 0 until arr.length()) {
                     val p = arr.optJSONObject(i) ?: return null
-                    val n = p.optInt("n", 0)
+                    /* المانيفست الحقيقي بيسمّي الرقم `order`، والاصطناعي `n` — بنقبل الاتنين. */
+                    val n = p.optInt("n", p.optInt("order", 0))
                     val bytes = p.optLong("bytes", 0)
                     val sha = p.optString("sha256", "").trim().lowercase()
-                    val url = p.optString("url", "").trim()
-                    if (n <= 0 || bytes <= 0 || sha.length != 64 || url.isEmpty()) return null
+                    val drive = p.optString("drive_file_id", "").trim()
+                    val url = p.optString("url", "").trim().ifEmpty { driveUrl(drive) }
+                    /* 0 رقم صحيح: المانيفست الحقيقي بيبدأ من order = 0. */
+                    if (n < 0 || bytes <= 0 || sha.length != 64) return null
                     if (!url.startsWith("https://")) return null
-                    parts.add(PartSpec(n, bytes, sha, url))
+                    if (drive.isNotEmpty() && !isDriveId(drive)) return null
+                    parts.add(PartSpec(n, bytes, sha, url, drive))
                 }
                 val sorted = parts.sortedBy { it.n }
+                /* المانيفست الحقيقي بيبدأ من 0 (`order`: 0..87)، والاصطناعي من 1. الشرط
+                   الحقيقي هو الاستمرارية: كل جزء بعده بواحد، من غير فجوة ولا تكرار. */
+                val first = sorted.first().n
+                if (first < 0) return null
                 for ((idx, p) in sorted.withIndex()) {
-                    if (p.n != idx + 1) return null
+                    if (p.n != first + idx) return null
                 }
                 val total = sorted.sumOf { it.bytes }
-                val declared = o.optLong("totalBytes", 0)
+                val archive = o.optJSONObject("archive")
+                val declared = o.optLong("totalBytes", 0).let { if (it > 0) it else archive?.optLong("bytes", 0) ?: 0L }
                 if (declared > 0 && declared != total) return null
+                /* بصمة الأرشيف: `sha256` في الاصطناعي، و`archive.sha256` في الحقيقي. */
                 val sha = o.optString("sha256", "").trim().lowercase()
+                    .ifEmpty { archive?.optString("sha256", "")?.trim()?.lowercase() ?: "" }
                 if (sha.length != 64) return null
-                val unpacked = o.optLong("unpackedBytes", 0)
+                /* المفكوك: `unpackedBytes` أو `archive.unzipped.bytes` (الشكل الحقيقي)
+                   أو `unzipped.bytes` لو جاي في المستوى الأول. */
+                val unpacked = o.optLong("unpackedBytes", 0).let { v ->
+                    if (v > 0) v
+                    else archive?.optJSONObject("unzipped")?.optLong("bytes", 0)
+                        ?: o.optJSONObject("unzipped")?.optLong("bytes", 0) ?: 0L
+                }
                 if (unpacked <= 0) return null
                 PartsManifest(o.optInt("version", 0), total, sha, unpacked, sorted)
             } catch (t: Throwable) {
                 null
             }
         }
+
+        /** معرّف ملف درايف: حروف وأرقام و`-` و`_`، بطول معقول. أي حاجة تانية مش معرّف. */
+        fun isDriveId(id: String): Boolean =
+            id.length in 10..200 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+        /**
+         * رابط التنزيل المباشر من درايف. المانيفست مفيهوش رابط، فبنبنيه من المعرّف.
+         * ملاحظة مقيسة (٢٥ ديسمبر): لو الملف مش مشارَك للعموم، درايف بيرجّع 200 بصفحة
+         * تسجيل دخول HTML بدل البايتات — والفحص اللي بيكشف ده في [rejectReason].
+         */
+        fun driveUrl(id: String): String =
+            if (!isDriveId(id)) "" else "https://drive.google.com/uc?export=download&id=$id"
     }
 }
 
@@ -101,6 +134,31 @@ object KnowledgeParts {
      */
     fun verified(m: PartsManifest, sizes: Map<Int, Long>, shas: Map<Int, String>): Boolean =
         m.parts.all { p -> (sizes[p.n] ?: -1L) == p.bytes && shaMatches(p.sha256, shas[p.n] ?: "") }
+
+    /** أول بايتين في الملف. gzip بيبدأ بـ1f 8b — أي حاجة تانية مش أرشيف. */
+    fun headIsGzip(head: ByteArray?): Boolean =
+        head != null && head.size >= 2 && head[0] == 0x1f.toByte() && head[1] == 0x8b.toByte()
+
+    /**
+     * هل اللي وصل بايتات أرشيف فعلًا؟ بيرجّع سبب الرفض، أو نص فاضي لو سليم.
+     *
+     * اللي اتقاس (٢٥ ديسمبر): لينكات درايف لملف مش مشارَك بترجّع 200 ومحتواها صفحة تسجيل
+     * دخول HTML. يعني «نجح الطلب» مش معناه «نزل الجزء» — والحالة دي مش مشكلة شبكة، الملفات
+     * محتاجة حساب. الرسالة لازم تقول ده بالنص عشان فتحي ما يعيدش المحاولة على الفاضي.
+     */
+    fun rejectReason(contentType: String?, head: ByteArray?, expected: Long, got: Long): String {
+        val ct = (contentType ?: "").lowercase()
+        if (ct.contains("text/html") || ct.contains("application/json")) {
+            return "الملفات على درايف محتاجة حساب — مش مشكلة شبكة"
+        }
+        if (got > 0 && !headIsGzip(head)) {
+            return "اللي وصل مش أرشيف gzip — مش بايتات المكتبة"
+        }
+        if (expected > 0 && got != expected) {
+            return "الحجم مش مطابق: المتوقع $expected واللي وصل $got"
+        }
+        return ""
+    }
 
     /** نص الحالة اللي بيتعرض لفتحي: كام جزء، كام ميجا، وواقف ليه. */
     fun describe(m: PartsManifest, have: Map<Int, Long>, running: Boolean, why: String): String {

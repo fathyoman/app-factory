@@ -17,7 +17,9 @@ class KnowledgeDownloaderTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun bytesOf(n: Int, seed: Char): ByteArray = ByteArray(n) { i -> (seed.code + (i % 7)).toByte() }
+    /** بايتات فيها رأس gzip حقيقي (1f 8b): المنزّل بيرفض أي حاجة مش أرشيف قبل ما يحسبها جزء. */
+    private fun bytesOf(n: Int, seed: Char): ByteArray =
+        byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(n - 2) { i -> (seed.code + (i % 7)).toByte() }
 
     /** بتبني ملف فيه نفس محتوى الجزء وترجّع بصمته — عشان المانيفست يبقى حقيقي. */
     private fun shaFor(content: ByteArray): String {
@@ -110,7 +112,10 @@ class KnowledgeDownloaderTest {
         val target = File(dir, "salma.db")
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
-            fetchPart = { _, _, f -> f.writeBytes(if (f.name.contains("1")) p1 else ByteArray(p1.size) { 0 }); true },
+            fetchPart = { _, _, f ->
+                val bad = byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(p1.size - 2) { 0 }
+                f.writeBytes(if (f.name.contains("1")) p1 else bad); true
+            },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
         val r = d.run(m, target)
