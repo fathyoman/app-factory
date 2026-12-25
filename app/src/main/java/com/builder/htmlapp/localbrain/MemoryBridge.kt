@@ -160,6 +160,18 @@ class MemoryBridge(private val activity: Activity, private val trusted: TrustedC
     }
 
     /** The self-check: real numbers from this phone, not a promise. */
+    /**
+     * صورة الذات: ملف واحد بيتولّد من الكود والجهاز وبيتقرا قبل كل دور.
+     *
+     * الجسر بيرجّع النص جاهز: الصفحة ما بتحسبش أرقام ولا بتخمّن، والمصدر الواحد هو SelfImage.
+     * النداء رخيص لما مفيش تغيير (قراءة ملف) وبعيد التوليد لو الواقع اتغير.
+     */
+    @JavascriptInterface fun selfImage(): String = try {
+        if (!trusted.ok()) "" else com.builder.htmlapp.engine.SelfImage.text(ctx)
+    } catch (t: Throwable) {
+        ""
+    }
+
     @JavascriptInterface fun selfTest(): String {
         if (!trusted.ok()) return "{}"
         val e = local() ?: return "{\"top1\":-1,\"recall3\":-1,\"n\":0,\"misses\":[\"no-model\"]}"
