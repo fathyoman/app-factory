@@ -691,6 +691,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div class="card"><div class="fld"><label>المصدر</label><select id="skSrc"><option value="anthropics/skills">anthropics/skills (Apache-2.0)</option><option value="obra/superpowers">obra/superpowers (MIT)</option><option value="custom">مستودع تاني (owner/repo)</option></select><input id="skRepo" placeholder="owner/repo" style="display:none"><div class="btnr"><button onclick="skBrowse()">اعرض المهارات</button></div><div class="s" id="skMsg" style="font-size:12.5px;color:#9aa0a6"></div></div><div id="skLib"></div></div>
 <div class="sech">مهارات مش هتشتغل على الموبايل (بصراحة)</div>
 <div class="card"><div class="nt">المهارات هنا تعليمات مكتوبة لـNova مش برامج. ده اللي مش ممكن في تطبيق موبايل بالشكل ده:<br>1) أي مهارة محتاجة تشغيل أكواد أو سكربتات (Python وNode وbash) أو أدوات ملفات زي معالجة docx وpdf وxlsx. المهارات اللي بتتثبت من المكتبة ممكن تيجي بسكربتات، وNova بيقرا التعليمات بس ومش هينفذ السكربت.<br>2) التحكم في الشاشة أو في تطبيقات تانية، ده مش متاح لتطبيق ويب.<br>3) شغل في الخلفية والتطبيق مقفول (مراقبة، جدولة معقدة). التذكيرات المجدولة بس هي اللي بتوصل والتطبيق مقفول.<br>4) التحكم في أجهزة البيت الذكي مباشرة.<br>5) المهارات الكبيرة اتقصت لأول 2500 حرف عشان متبطّأش الرد. اغلب مهارات المكتبة بالإنجليزي وNova بيرد بالعربي برضه.<br>بيتثبت من المكتبة نص التعليمات بس، وكل مهارة بيتعرض ترخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق.</div></div>
+<div class="sech">صورة الذات (كلامك أنت)</div><div class="card"><div class="s">الجزء ده بتاعك: بيتقرا قبل كل رد، والنص بيتخزن زي ما كتبته من غير تصحيح. الجزء التاني — النسخة والأدوات والذاكرة والمكتبة والممنوع — بيتولّد من الكود ومش بيتعدل من هنا. أول مرة هتلاقي فيه كلامك اللي قلته، وعدّله براحتك.</div><textarea id="selfOwnerBox" dir="auto" spellcheck="false" style="width:100%;min-height:190px;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;line-height:1.7"></textarea><div class="s" id="selfOwnerMsg" style="margin-top:6px"></div><button onclick="nvSelfOwnerSave()" style="margin-top:10px;padding:12px 18px;border:0;border-radius:14px;font-size:16px;font-weight:700;background:#4f8cff;color:#fff">حفظ</button></div>
 <div style="height:90px"></div></div></div>
 <div id="memPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeMemory()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الذاكرة</b></div>
 <div class="sbody"><div class="card"><div class="row" onclick="memPauseTap()"><div class="rt"><div class="t">وقف الذاكرة مؤقتا</div><div class="s">لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك القديمة</div></div><span class="sw" id="memSw"></span></div></div>
@@ -1567,6 +1568,7 @@ function nvSettingsTidy(sbody){
   return moved;
 }
 function openSettings(){
+  try{nvSelfOwnerLoad();}catch(e){}
   if(setOpen||Date.now()<setLock){return;}
   setOpen=true;setLock=Date.now()+380;navOpen('s');
   var s=document.getElementById('settings');s.classList.add('open');
@@ -5086,6 +5088,22 @@ function selfKernel(){
 }
 /* صورة الذات: ملف واحد بيتولّد من الكود والجهاز وبيتقرا قبل كل دور.
    النص جاي جاهز من الجسر (SelfImage في الطبقة الأصلية) — الصفحة ما بتحسبش أرقام ولا بتخمّن. */
+function nvSelfOwnerLoad(){
+  var b=document.getElementById('selfOwnerBox');
+  if(!b){return;}
+  try{if(window.NovaMemory&&NovaMemory.selfImageOwner){b.value=String(NovaMemory.selfImageOwner()||'');}}catch(e){}
+}
+/* الحفظ من غير أي تصحيح: النص بيتخزن زي ما هو، والسقف بيترد برسالة مش بقص. */
+function nvSelfOwnerSave(){
+  var b=document.getElementById('selfOwnerBox'),m=document.getElementById('selfOwnerMsg');
+  if(!b){return;}
+  var t=String(b.value||'');
+  var r='';
+  try{
+    r=(window.NovaMemory&&NovaMemory.selfImageSave)?String(NovaMemory.selfImageSave(t)):'جسر صورة الذات مش موجود في النسخة دي.';
+  }catch(e){r='مقدرتش أحفظ: '+((e&&e.message)||e);}
+  if(m){m.textContent=(r==='ok')?'اتحفظ. النص ده بيدخل في صورة الذات قبل كل رد.':r;}
+}
 function selfImageBlock(){
   try{if(window.NovaMemory&&NovaMemory.selfImage){return String(NovaMemory.selfImage()||'');}}catch(e){}
   return '';

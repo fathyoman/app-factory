@@ -24,6 +24,12 @@ object SelfImage {
 
     const val FILE_NAME = "self-image.md"
 
+    /** سقف الجزء بتاع فتحي: عدّى السقف = رسالة واضحة، مش قص صامت. */
+    const val MAX_OWNER_CHARS = 2000
+
+    private const val PREFS = "nova_self"
+    private const val OWNER_KEY = "owner"
+
     /**
      * سطور الهوية بكلام فتحي (٢٥ ديسمبر ٤:٠٠ص) — بالحرف.
      * كتب «عليا ء البدء» واتقرت «عليّ البدء»؛ النص المنفَّذ هو اللي تحت.
@@ -57,12 +63,41 @@ object SelfImage {
 
     private fun n(v: Int): String = if (v < 0) "مش مقيس" else v.toString()
 
-    /** النص النهائي. الترتيب مقصود: «مين أنا» الأول، وبعدين الأدوات، بعدين الذاكرة، بعدين الحدود. */
-    fun render(f: Facts): String {
+    /**
+     * الجزء بتاع فتحي: اللي كتبه بإيده في الإعدادات. أول مرة بس بيبدأ بسطور الهوية، وبعدها هو حر
+     * يعدّل. النص بيتخزن زي ما هو: مفيش تصحيح ولا إعادة تنسيق ولا قص.
+     */
+    fun owner(ctx: Context): String {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.contains(OWNER_KEY)) return p.getString(OWNER_KEY, "") ?: ""
+        val initial = IDENTITY.joinToString("\n")
+        p.edit().putString(OWNER_KEY, initial).apply()
+        return initial
+    }
+
+    /** بيحفظ الجزء بتاعه. بيرجّع "ok" أو رسالة واضحة — النص الطويل بيترفض، مش بيتقص. */
+    fun saveOwner(ctx: Context, text: String): String {
+        val t = text ?: ""
+        if (t.length > MAX_OWNER_CHARS) {
+            return "النص طويل: " + t.length + " حرف، والسقف " + MAX_OWNER_CHARS + " حرف. اختصر شوية وحاول تاني."
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(OWNER_KEY, t).apply()
+        return "ok"
+    }
+
+    /**
+     * النص النهائي. الترتيب مقصود: الجزء بتاعه الأول (هو صاحبه)، وبعدين «مين أنا» المتولّد،
+     * وبعدين الأدوات والذاكرة والحدود.
+     */
+    fun render(owner: String, f: Facts): String {
         val b = StringBuilder(MAX_CHARS)
-        b.append("صورة نوفا — من الكود والجهاز\n")
-        b.append("مين أنا\n")
-        for (line in IDENTITY) b.append(line).append('\n')
+        b.append("صورة نوفا\n")
+        val mine = (owner ?: "").trim()
+        if (mine.isNotEmpty()) {
+            b.append("كلامي أنا (فتحي)\n")
+            b.append(mine).append('\n')
+        }
+        b.append("مين أنا — من الكود والجهاز\n")
         b.append("اسمي نوفا، نسختي ").append(if (f.versionCode < 0) "مش مقيسة" else f.versionCode.toString())
             .append("، على موبايل فتحي. الشغل كله على الجهاز: القاعدة والملفات والذاكرة هنا.\n")
         b.append("أدواتي\n")
@@ -111,7 +146,7 @@ object SelfImage {
     /** النص الجاهز للقراءة: بيتولّد لو اتغير الواقع، ومكتوب على القرص عشان يفضل ملف واحد. */
     fun text(ctx: Context): String {
         val facts = collect(ctx)
-        val body = render(facts)
+        val body = render(owner(ctx), facts)
         val fp = fingerprint(facts)
         val stampedRaw = body + "بصمة " + fp + "\n"
         /* السقف على الملف كله، مش على النص من غير البصمة. */

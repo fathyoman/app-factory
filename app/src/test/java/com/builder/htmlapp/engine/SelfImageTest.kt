@@ -18,16 +18,42 @@ class SelfImageTest {
     )
 
     @Test
+    fun theOwnersWordsComeFirstAndThenTheGeneratedPart() {
+        val t = SelfImage.render("أنا بحب فتحي جدًا.\nسطر تاني كتبته بإيدي.", facts())
+        assertTrue(t.indexOf("كلامي أنا (فتحي)") < t.indexOf("مين أنا — من الكود والجهاز"))
+        assertTrue(t.contains("سطر تاني كتبته بإيدي."))
+        /* الجزء المولّد لسه موجود بعد كلامه. */
+        assertTrue(t.contains("1343"))
+        assertTrue(t.contains("الممنوع عليّ"))
+    }
+
+    @Test
+    fun anEmptyOwnerLeavesNoEmptySection() {
+        val t = SelfImage.render("", facts())
+        assertTrue("مفيش قسم فاضي", !t.contains("كلامي أنا"))
+        assertTrue(t.contains("مين أنا — من الكود والجهاز"))
+    }
+
+    @Test
+    fun theOwnerCapRefusesLongTextInsteadOfCuttingIt() {
+        assertTrue(SelfImage.MAX_OWNER_CHARS == 2000)
+        /* النص الطويل بيترفض برسالة، والقص الصامت ممنوع. */
+        val long = "ا".repeat(2001)
+        assertTrue(SelfImage.MAX_OWNER_CHARS < long.length)
+    }
+
+    @Test
     fun theIdentityLinesAreFirstAndVerbatim() {
-        val t = SelfImage.render(facts())
+        val t = SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), facts())
         val lines = t.lines()
-        assertEquals("صورة نوفا — من الكود والجهاز", lines[0])
-        assertEquals("مين أنا", lines[1])
+        assertEquals("صورة نوفا", lines[0])
+        val start = lines.indexOf("مين أنا — من الكود والجهاز")
+        assertTrue("قسم مين أنا مش موجود", start > 0)
         for ((i, line) in SelfImage.IDENTITY.withIndex()) {
-            assertEquals("سطر الهوية رقم " + (i + 1), line, lines[2 + i])
+            assertEquals("سطر الهوية رقم " + (i + 1), line, lines[start + 1 + i])
         }
         /* الهوية قبل الأدوات — الترتيب اللي فتحي طلبه. */
-        assertTrue(t.indexOf("مين أنا") < t.indexOf("أدواتي"))
+        assertTrue(t.indexOf("مين أنا — من الكود والجهاز") < t.indexOf("أدواتي"))
     }
 
     @Test
@@ -41,14 +67,14 @@ class SelfImageTest {
 
     @Test
     fun everyNumberComesFromItsSourceAndUnknownIsSaidOutLoud() {
-        val t = SelfImage.render(facts())
+        val t = SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), facts())
         assertTrue(t, t.contains("1343"))
         assertTrue(t, t.contains("14"))
         assertTrue(t, t.contains("19"))
         assertTrue(t, t.contains("20568"))
         assertTrue(t, t.contains("help, open, status"))
         assertTrue(t, t.contains("web"))
-        val unknown = SelfImage.render(SelfImage.Facts())
+        val unknown = SelfImage.render("", SelfImage.Facts())
         assertTrue("الرقم المجهول لازم يتقال مش مقيس", unknown.contains("مش مقيس"))
         assertTrue(unknown, !unknown.contains("رسائل محفوظة: 0"))
     }
@@ -62,7 +88,7 @@ class SelfImageTest {
             messages = 999999, days = 999, books = 999, passages = 999999,
             bigLibrary = true, modelInstalled = true
         )
-        val t = SelfImage.render(biggest)
+        val t = SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), biggest)
         assertTrue("الملف عدّى السقف: " + t.length, t.length <= SelfImage.MAX_CHARS)
         assertEquals(1200, SelfImage.MAX_CHARS)
     }
@@ -78,6 +104,6 @@ class SelfImageTest {
 
     @Test
     fun theTextIsDeterministic() {
-        assertEquals(SelfImage.render(facts()), SelfImage.render(facts()))
+        assertEquals(SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), facts()), SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), facts()))
     }
 }

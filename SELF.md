@@ -15,9 +15,9 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 16 شاشة · 176 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 177 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
-## الشاشات وأزرارها (16)
+## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
@@ -26,7 +26,8 @@
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
   - أزرار: فعّل الأساسية، اقفل الكل، اعرض المهارات
-- **memPage** (memPage) — رخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق. <svg viewBox="0 0 24 24" width=
+- **selfOwnerBox** (selfOwnerBox) — لمكتبة والممنوع — بيتولّد من الكود ومش بيتعدل من هنا. أول مرة هتلاقي فيه كلامك اللي قلته، 
+- **memPage** (memPage) — 16px;font-weight:700;background:#4f8cff;color:#fff">حفظ <svg viewBox="0 0 24 24" width="24
   - أزرار: نزّل الموديل، فحص ذاتي، امسح الذاكرة، أضف
 - **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
@@ -37,18 +38,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1569
+- **الإعدادات** (settings) — ai-agent/index.html:1570
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2705
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2707
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10608
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10626
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:12757
+- **الشاشة الحية** (live) — ai-agent/index.html:12775
   - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، إلغاء، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
+  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
-## كل الأزرار (176)
+## كل الأزرار (177)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -141,6 +142,7 @@
 | (بلا id) | فعّل الأساسية | skStarter() | فعّل الأساسية |
 | (بلا id) | اقفل الكل | skAllOff() | اقفل الكل |
 | (بلا id) | اعرض المهارات | skBrowse() | اعرض المهارات |
+| (بلا id) | حفظ | nvSelfOwnerSave() | حفظ |
 | (بلا id) | back | closeMemory() | back |
 | (بلا id) | نزّل الموديل | nvMemLayerInstall() | نزّل الموديل |
 | (بلا id) | فحص ذاتي | nvMemLayerSelfTest() | فحص ذاتي |
@@ -254,7 +256,7 @@
 - **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, statusJson, download, booksProbe, downloadProbe, deleteModel, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
-- **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImage, selfTest, clearBrain
+- **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
 - **NovaApk** (app/src/main/java/com/builder/htmlapp/apk/NovaApk.kt): inspect, extractPage, stage, stagedPage, clearStaged, currentSigner
 - **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
 - **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, schema

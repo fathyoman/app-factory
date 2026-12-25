@@ -166,6 +166,20 @@ class MemoryBridge(private val activity: Activity, private val trusted: TrustedC
      * الجسر بيرجّع النص جاهز: الصفحة ما بتحسبش أرقام ولا بتخمّن، والمصدر الواحد هو SelfImage.
      * النداء رخيص لما مفيش تغيير (قراءة ملف) وبعيد التوليد لو الواقع اتغير.
      */
+    /** الجزء بتاع فتحي من صورة الذات (أول مرة: سطور الهوية). */
+    @JavascriptInterface fun selfImageOwner(): String = try {
+        if (!trusted.ok()) "" else com.builder.htmlapp.engine.SelfImage.owner(ctx)
+    } catch (t: Throwable) {
+        ""
+    }
+
+    /** حفظ الجزء بتاعه: "ok" أو رسالة واضحة (سقف ٢٠٠٠ حرف، مفيش قص صامت). */
+    @JavascriptInterface fun selfImageSave(text: String?): String = try {
+        if (!trusted.ok()) "مرفوض: مش نداء موثوق" else com.builder.htmlapp.engine.SelfImage.saveOwner(ctx, text ?: "")
+    } catch (t: Throwable) {
+        "مقدرتش أحفظ: " + t.javaClass.simpleName
+    }
+
     @JavascriptInterface fun selfImage(): String = try {
         if (!trusted.ok()) "" else com.builder.htmlapp.engine.SelfImage.text(ctx)
     } catch (t: Throwable) {
