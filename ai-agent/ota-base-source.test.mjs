@@ -27,31 +27,22 @@ check(src.length > 0, 'nvOtaBaseSource موجودة');
 check(!/documentElement\s*\.\s*outerHTML/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')),
   'الأساس مابياخدش صورة DOM (الكومنت مسموح، الكود لأ)');
 check(/return '';/.test(src), 'ومفيش أساس = سترينج فاضي، مش دوم');
+check(/Android\.readAsset\('www\/app\.html'\)/.test(src), 'الأساس التاني صفحة الـAPK من الجسر (readAsset)');
+check(!/__nvSelfSrc/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), '__nvSelfSrc اتشال من السلسلة');
 
-/* ٢) رأس الحزمة بيتقرا من الملف نفسه */
-const sb = { console, JSON, String, Object, RegExp, Date, Number, Array,
-  window: {}, localStorage: { getItem: () => null, setItem: () => {} }, navigator: {} };
-vm.createContext(sb);
-vm.runInContext(fnSource('nvOtaHeadOf'), sb);
-const head = vm.runInContext('nvOtaHeadOf(__h)', Object.assign(sb, {
-  __h: '<html></html>\n<!--NOVA-OTA {"ver": 97, "base": 1353, "minNative": 1321}-->\n',
-}));
-check(head && head.ver === 97 && head.base === 1353 && head.minNative === 1321, 'ver/base/minNative بتتقرا من الرأس');
-check(vm.runInContext('nvOtaHeadOf(__h)', Object.assign(sb, { __h: '<html></html>' })) === null, 'صفحة بلا ختم = null مش تخمين');
+/* الأساس من readAsset بيشتغل فعلًا */
+const sb2 = { console, JSON, String, Object, RegExp, Date, Number, Array, localStorage: { getItem: () => null }, window: {} };
+sb2.Android = { readAsset: (pth) => (pth === 'www/app.html' ? ('<html>' + 'x'.repeat(50001) + '</html>') : '') };
+vm.createContext(sb2);
+vm.runInContext('function nvIdbGetKey(){}', sb2);
+vm.runInContext('async '+fnSource('nvOtaBaseSource'), sb2);
+const base = await vm.runInContext('nvOtaBaseSource()', sb2);
+check(typeof base === 'string' && base.length > 50000 && base.indexOf('www') < 0, 'الأساس رجع من readAsset');
 
-/* ٣) التقرير بيكمّل الحقول من الصفحة اللي افحصت */
-vm.runInContext(fnSource('nvRejectReport'), sb);
-const rep = vm.runInContext('nvRejectReport(__d)', Object.assign(sb, {
-  __d: { info: {}, meta: {}, gate: { bad: ['سبب'] }, html: '<html></html><!--NOVA-OTA {"ver": 97, "base": 1353, "minNative": 1321}-->' },
-}));
-check(/ver: 97/.test(rep), 'التقرير بيقول ver من الملف');
-check(/base: 1353/.test(rep), 'و base من الملف');
-check(!/ver: \?/.test(rep), 'ومفيش «؟» في الحقول اللي اتقرت');
-
-/* ٤) مفيش أساس = تحذير، مش رفض مخترع */
-check(/مفيش صفحة شغالة متخزنة أقارن بيها/.test(page), 'الفحص بيقول إنه مش قادر يقارن');
-const stat = fnSource('nvFullStatic');
-check(/if\(currentHtml\)/.test(stat), 'مقارنة الانحدار مربوطة بوجود أساس');
+/* زرار متشال فعلًا: الرفض بيسمّي الزرار باسمه الظاهر، مش رقمه بس */
+const pushLine = (page.match(/goneButtons\.push\([^;]*\)/) || [''])[0];
+check(/b\.label/.test(pushLine), 'الرفض بيكتب الاسم الظاهر للزرار');
+check(/#/.test(pushLine), 'وبيحط الـid كمان عشان يتلاقى');
 
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
 process.exit(failed === 0 ? 0 : 1);

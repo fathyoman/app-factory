@@ -10,7 +10,6 @@ window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now()
 /* صورة الصفحة الأصلية وقت الفتح: بتتاخد قبل ما أي كود يعمل عناصر وقت التشغيل.
    البوابة بتقارن بيها بدل الـDOM الحيّ (اللي فيه بحث الإعدادات وزرار barge وصفوف بتتعمل
    وقت التشغيل، فكانت بتطلع «شاشات اختفت» وهي موجودة في كل نسخة). */
-try{document.addEventListener('DOMContentLoaded',function(){try{if(!window.__nvSelfSrc){window.__nvSelfSrc=document.documentElement.outerHTML;}}catch(e){}});}catch(e){}
 /* ارتفاع الصفحة من الفيوبورت المرئي، مش من رقم اتقرا مرة واحدة.
    فتحي (٢٥ ديسمبر): «نص الشاشة يعلق» — الكومبوزر بيقف في نص الشاشة وتحته فراغ أسود.
    السبب: body كان بارتفاع 100dvh. الـWebView على أندرويد بيغيّر ارتفاعه مع لوحة المفاتيح،
@@ -3991,7 +3990,8 @@ function nvFullStatic(html,currentHtml){
       var b=curButtons[i];
       if(!b.key){continue;}
       if(newKeys[b.key]||removed[b.key]||removed[b.id]||removed[b.label]){continue;}
-      goneButtons.push(b.id?('#'+b.id):b.label||b.key);
+      /* الاسم الظاهر معاه: «#id» لوحده مش مفهوم لفتحي. */
+      goneButtons.push(b.id?(('#'+b.id)+(b.label?(' «'+b.label+'»'):'')):(b.label||b.key));
     }
   }
   if(goneScreens.length){ bad.push('شاشات اختفت من النسخة: '+goneScreens.slice(0,NV_FULL.maxList).join(', ')); }
@@ -4114,10 +4114,17 @@ async function nvOtaBaseSource(){
       if(stored&&String(stored).length>50000){return String(stored);}
     }
   }catch(e){}
-  try{if(typeof window!=='undefined'&&window.__nvSelfSrc&&String(window.__nvSelfSrc).length>50000){return String(window.__nvSelfSrc);}}catch(e){}
-  /* ممنوع صورة DOM كأساس للمقارنة: الـDOM الحيّ فيه ماركب بيتعمل بالجافاسكريبت، والحزمة
-     الساكنة ماقدرش تحتويه، فالمقارنة كانت بتخترع «أزرار اختفت» (فتحي، ٢٥ ديسمبر).
-     مفيش أساس حقيقي = ''، والفحص بيقول إنه مش قادر يقارن بدل ما يخترع. */
+  /* الأساس الحقيقي التاني: صفحة الـAPK الشغالة نفسها، من الـasset عن طريق الجسر.
+     __nvSelfSrc وصورة الـDOM اتشالوا من السلسلة خالص: الاتنين DOM مش مصدر، والـDOM الحيّ
+     فيه ماركب بيتعمل بالجافاسكريبت فالحزمة الساكنة ماقدرش تحتويه — وده اللي خلى v97 تترفض
+     بـ«أزرار اختفت» وهي سليمة (فتحي، ٢٥ ديسمبر). */
+  try{
+    if(typeof Android!=='undefined'&&Android&&Android.readAsset){
+      var src=String(Android.readAsset('www/app.html')||'');
+      if(src.length>50000){return src;}
+    }
+  }catch(e){}
+  /* مفيش أساس حقيقي = ''، والفحص بيقول إنه مش قادر يقارن بدل ما يخترع. */
   return '';
 }
 async function nvFullCheck(html,currentHtml){

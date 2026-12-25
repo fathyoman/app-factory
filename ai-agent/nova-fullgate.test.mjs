@@ -335,7 +335,9 @@ test('عنصر ثابت اتشال فعلًا من الحزمة → بيترفض
   const r = await G.nvFullCheck(shipped, running);
   assert.equal(r.ok, false, 'شاشة وزرار اتشالوا والبواية عدّتهم');
   assert.ok(r.gone.screens.includes('zzSettingsBox'), 'الشاشة الثابتة ما اتحسبتش: ' + badText(r));
-  assert.ok(r.gone.buttons.includes('#zzOnlyBtn'), 'الزرار الثابت ما اتحسبش: ' + badText(r));
+  /* الرفض بقى بيكتب الاسم الظاهر جنب الـid: «#zzOnlyBtn «زرار»». */
+  assert.ok(r.gone.buttons.some((x) => String(x).indexOf('#zzOnlyBtn') === 0), 'الزرار الثابت ما اتحسبش: ' + badText(r));
+  assert.ok(r.gone.buttons.some((x) => String(x).indexOf('زرار') > 0), 'الرفض ما سمّاش الزرار باسمه: ' + badText(r));
 });
 
 /* ---------- ٦) الزرار التالت في شاشة الرفض: «ثبّت على كل حال» ---------- */
