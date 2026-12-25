@@ -2075,6 +2075,8 @@ function catDelete(id){
    الحجم والرام والمساحة والحكم، و«شغال دلوقتي» على الشغال (فتحي، ٢٥ ديسمبر).
    المفتاح واحد: شغّل ده. موديل واحد شغال في نفس الوقت، وتشغيل واحد بيفصل اللي قبله. */
 function brainAllRow(r,isWeakest){
+  /* الأزرق شيب أخضر وحكمه «ينفع»، فالكلام هو اللي يفسّر اللون. */
+  var weakNote=isWeakest?' · ينفع بس أضعف من اللي جهازك يقدر عليه':'';
   /* لون الصف حسب اللياقة على الجهاز ده (فتحي، ٢٥ ديسمبر): أزرق الأضعف، أخضر اللي ينفع،
      برتقالي على الحد، أحمر مش هيشتغل. الحكم المكتوب بيفضل زي ما هو — اللون مش بديل عن الكلام. */
   var color=isWeakest?'#2563eb':(r.verdictKind==='fits'?'#059669':(r.verdictKind==='needs-ram'?'#b45309':'#b91c1c'));
@@ -2106,7 +2108,7 @@ function brainAllRow(r,isWeakest){
   }
   return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+runLine+live+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2136,9 +2138,20 @@ function brainAllRender(){
   /* فتحي ١٠:٢٣م: الترتيب انعكس — الأضعف فوق والأقوى تحت. */
   var rows=N.rowsByStrength(dev).slice().reverse();
   if(head){head.textContent='كل موديلات الكتالوج ('+rows.length+') — من الأضعف للأقوى';}
-  /* الأضعف خالص = آخر صف بعد العكس (أقل بارامترات) — بيتلوّن أزرق. */
-  var _last=rows.length?rows[rows.length-1].id:'';
-  box.innerHTML=rows.map(function(r){return brainAllRow(r,r.id===_last);}).join('');
+  /* أزرق = كل موديل ينفع على الجهاز بس أضعف بكتير من اللي الجهاز يقدر عليه (نص القوي اللي ينفع
+     أو أقل) — مش صف واحد. البوابة رفضت v101 لأن الأزرق كان على أقوى موديل بعد العكس. */
+  var _fitMax=0;
+  rows.forEach(function(r){
+    if(r.verdictKind!=='fits'){return;}
+    var q=parseFloat(String(r.params||'').replace(',','.'))||0;
+    if(q>_fitMax){_fitMax=q;}
+  });
+  function _weak(r){
+    if(r.verdictKind!=='fits'||_fitMax<=0){return false;}
+    var q=parseFloat(String(r.params||'').replace(',','.'))||0;
+    return q>0&&q<_fitMax*0.5;
+  }
+  box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r));}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
 }
 function catRefresh(){

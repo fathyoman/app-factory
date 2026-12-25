@@ -99,6 +99,13 @@ check(/#b91c1c/.test(cRed), 'اللي مش هيشتغل = أحمر');
 const cBlue = vm.runInContext('brainAllRow(__r,true)', Object.assign(sb, { __r: row() }));
 check(/#2563eb/.test(cBlue), 'الأضعف = أزرق');
 
+/* الأزرق: مجموعة، مش صف واحد — والسبب مكتوب بالكلام */
+check(/ينفع بس أضعف من اللي جهازك يقدر عليه/.test(cBlue), 'الصف الأزرق بيقول سببه بالكلام');
+const notWeak = vm.runInContext('brainAllRow(__r,false)', Object.assign(sb, { __r: row() }));
+check(!/أضعف من اللي جهازك/.test(notWeak), 'والصف العادي مافيهوش السطر ده');
+check(/بعد العكس|_fitMax/.test(page.slice(page.indexOf('function brainAllRender'), page.indexOf('function brainAllRender') + 900)),
+  'الأزرق بيتحسب من أعلى موديل ينفع، مش من ترتيب الصفوف');
+
 /* بعد التنزيل الناجح بيكمّل ويشغّل */
 check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), page.indexOf('window.__onBrainDone') + 900)),
   'نهاية التنزيل بتشغّل الموديل اللي كان مستني');
