@@ -145,7 +145,9 @@ class KnowledgePartsDriveTest {
     @Test
     fun `bytes that are not gzip are refused`() {
         val why = KnowledgeParts.rejectReason("application/octet-stream", byteArrayOf(0x50, 0x4b), 100L, 100L)
-        assertTrue(why.contains("مش أرشيف gzip"))
+        assertTrue(why, why.contains("gzip"))
+        /* الرسالة بتقول إن ده أول جزء — عشان مايتفهمش إن كل جزء محتاج ترويسة. */
+        assertTrue(why, why.contains("أول جزء"))
         assertTrue(KnowledgeParts.headIsGzip(byteArrayOf(0x1f, 0x8b.toByte())))
         assertFalse(KnowledgeParts.headIsGzip(byteArrayOf(0x1f)))
         assertFalse(KnowledgeParts.headIsGzip(null))
@@ -172,7 +174,8 @@ class KnowledgePartsDriveTest {
         val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
         val r = d.run(m, File(tmp.root, "salma.db"))
         assertFalse(r.ok)
-        assertTrue("السبب لازم يقول حساب مش شبكة: " + r.why, r.why.contains("محتاجة حساب"))
+        assertTrue("السبب لازم يقول حساب/تأكيد مش شبكة: " + r.why, r.why.contains("حساب"))
+        assertTrue("ولازم ينفي إنها مشكلة شبكة: " + r.why, r.why.contains("مش مشكلة شبكة"))
         /* والرابط اللي اتحاول كان مبني من drive_file_id */
         assertEquals("https://drive.google.com/uc?export=download&id=" + m.parts[0].driveId, seen[0])
         assertFalse("القاعدة مااتلمستش", File(tmp.root, "salma.db").exists())
