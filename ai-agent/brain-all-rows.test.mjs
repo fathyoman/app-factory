@@ -1,0 +1,80 @@
+/* صفوف الـ٥٧ موديل: نفس شكل صفوف التلاتة المثبتين، والمفتاح بيشغّل مش بيرمي رسالة.
+ *   node ai-agent/brain-all-rows.test.mjs
+ */
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+let failed = 0;
+const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++; console.log('FAIL: ' + m); } };
+
+function fnSource(name) {
+  const at = page.indexOf('function ' + name + '(');
+  if (at < 0) { return ''; }
+  let i = page.indexOf('{', at), d = 0;
+  for (; i < page.length; i++) { if (page[i] === '{') { d++; } else if (page[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  return page.slice(at, i);
+}
+
+const state = { installed: false, chosen: false };
+const calls = [];
+const sb = {
+  console, JSON, String, Number, Object, RegExp, Date, window: {},
+  catState: () => ({ ok: true, installed: state.installed, chosen: state.chosen }),
+  catRaw: (id) => ({ id, name: 'M ' + id, vendor: 'V', download: {} }),
+  catRun: (id) => calls.push('run:' + id),
+  catDownload: (id) => calls.push('dl:' + id),
+  catMsg: (id, m) => calls.push('msg:' + id + ':' + m.slice(0, 20)),
+};
+vm.createContext(sb);
+for (const f of ['brainAllRow', 'brainAllPick']) {
+  const src = fnSource(f);
+  check(src.length > 0, 'الدالة ' + f + ' موجودة');
+  vm.runInContext(src, sb);
+}
+
+const row = (over) => Object.assign({
+  id: 'gemma-3-270m', name: 'Gemma 3 270M', vendor: 'Google', sizeLabel: '241 ميجا',
+  ramLabel: '1.1 جيجا', needDiskLabel: '290 ميجا', verdictKind: 'fits', verdictLabel: 'ينفع على جهازك دلوقتي',
+  verdictWhy: 'الرام والمساحة كفاية دلوقتي.', installed: false, hasVision: false, mmproj: false,
+}, over || {});
+
+/* نفس شكل صف التلاتة: .row + .rt + .sw */
+let html = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/class="row"/.test(html), 'الصف بنفس كلاس صف التلاتة (.row)');
+check(/<div class="rt">/.test(html), 'ونفس الحاوية (.rt)');
+check(/<span class="sw/.test(html), 'وفيه مفتاح (.sw) زي التلاتة');
+check(/onclick="brainAllPick\('gemma-3-270m'\)"/.test(html), 'والمفتاح بيشغّل الموديل ده');
+check(/241 ميجا/.test(html) && /1\.1 جيجا/.test(html) && /290 ميجا/.test(html), 'وفيه الحجم والرام والمساحة');
+
+/* «شغال دلوقتي» على الشغال بس */
+state.installed = true; state.chosen = true;
+html = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/شغال دلوقتي/.test(html), 'المختار الشغال مكتوب عليه «شغال دلوقتي»');
+check(/sw on/.test(html), 'والمفتاح مولّع');
+state.chosen = false;
+html = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(!/شغال دلوقتي/.test(html), 'وغير الشغال مافيهوش «شغال دلوقتي»');
+
+/* السلوك: متزل → تنزيل، متزل → تشغيل، صور → سبب */
+state.installed = false; state.chosen = false; calls.length = 0;
+vm.runInContext('brainAllPick("x1")', sb);
+check(calls[0] === 'dl:x1', 'متزل: المفتاح بينزّل');
+check(vm.runInContext('window.__nvRunAfterDl', sb) === 'x1', 'وبيسجّل إنه يشغّله بعد التنزيل');
+
+state.installed = true; calls.length = 0;
+vm.runInContext('brainAllPick("x2")', sb);
+check(calls[0] === 'run:x2', 'متزل: المفتاح بيشغّل على طول');
+
+calls.length = 0;
+sb.catRaw = (id) => ({ id, name: 'M', vendor: 'V', download: { mmproj: { bytes: 1 } } });
+vm.runInContext(fnSource('brainAllPick'), sb);
+vm.runInContext('brainAllPick("vis")', sb);
+check(/^msg:vis:/.test(calls[0] || ''), 'موديل الصور: بيقول السبب ومش بينزّل نص شغل');
+
+/* بعد التنزيل الناجح بيكمّل ويشغّل */
+check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), page.indexOf('window.__onBrainDone') + 900)),
+  'نهاية التنزيل بتشغّل الموديل اللي كان مستني');
+
+console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
+process.exit(failed === 0 ? 0 : 1);

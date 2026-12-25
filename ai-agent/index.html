@@ -2069,6 +2069,42 @@ function catDelete(id){
 /* القايمة الكاملة جوه «حجم الموديل»: كل موديلات الكتالوج (٥٧) تحت التلاتة المثبتين، من الأقوى
    للأضعف. الترتيب من params في nova-catalog.js (موديلات MoE بالإجمالي)، والشاشة بترسم بس.
    كل صف هو نفس صف الكتالوج، فزرايره (نزّل / شغّل ده / احذف) وسطر رام رأس الملف شغالين هنا كمان. */
+/* صف موديل الكتالوج بنفس شكل صف التلاتة المثبتين بالظبط: نفس .row ونفس .sw، ونفس سطور
+   الحجم والرام والمساحة والحكم، و«شغال دلوقتي» على الشغال (فتحي، ٢٥ ديسمبر).
+   المفتاح واحد: شغّل ده. موديل واحد شغال في نفس الوقت، وتشغيل واحد بيفصل اللي قبله. */
+function brainAllRow(r){
+  var st=catState(r.id);
+  var chosen=!!(st&&st.ok&&st.chosen);
+  var installed=!!(st&&st.ok&&st.installed);
+  var locked=!!r.mmproj; /* موديلات الصور مقفولة بسببها — نفس قاعدة catBtns */
+  var chip=(r.verdictKind==='fits')?'<span class="bdg ok">ينفع</span>':
+    (r.verdictKind==='never'?'<span class="bdg wr">مش هيتشغّل على الجهاز ده</span>':
+     (r.verdictKind==='needs-ram'?'<span class="bdg wr">مش هيتشغّل دلوقتي</span>':
+      '<span class="bdg wr">'+(r.verdictLabel||'')+'</span>'));
+  var disk=(r.verdictKind==='no-disk')?'<span class="bdg wr">مساحة مش كفاية</span>':'<span class="bdg ok">مساحة كفاية</span>';
+  var inst='<span class="bdg '+(installed?'ok':'wr')+'">'+(installed?'منزّل':'مش منزّل')+'</span>';
+  var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> (مش نازل)'):'';
+  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
+  var click=locked?'':' onclick="brainAllPick(\''+r.id+'\')"';
+  var style=(chosen?'border:1px solid #3b5bdb;':'')+(locked?'opacity:.6;':'');
+  return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
+    '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
+    chip+' · '+disk+' · '+inst+why+runLine+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
+}
+/* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
+function brainAllPick(id){
+  var m=catRaw(id);
+  if(!m){return;}
+  if(m.download&&m.download.mmproj){catMsg(id,'موديل الصور ده محتاج ملف صور (mmproj) والمحرك لسه مش موصول بيه — مش هينزل نص شغل.');return;}
+  var st=catState(id);
+  if(st&&st.ok&&st.installed){
+    window.__nvRunAfterDl=null;
+    catRun(id);
+    return;
+  }
+  window.__nvRunAfterDl=id;
+  catDownload(id);
+}
 function brainAllRender(){
   var box=document.getElementById('brainAllModels');
   if(!box){return;}
@@ -2082,7 +2118,7 @@ function brainAllRender(){
   var dev=N.device(catStatus()||{});
   var rows=N.rowsByStrength(dev);
   if(head){head.textContent='كل موديلات الكتالوج ('+rows.length+') — من الأقوى للأضعف';}
-  box.innerHTML=rows.map(function(r){return catRowHtml(r);}).join('');
+  box.innerHTML=rows.map(function(r){return brainAllRow(r);}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
 }
 function catRefresh(){
@@ -2363,6 +2399,11 @@ window.__onBrainDone=function(ok,note){
   var _bb=document.getElementById('brainDlBtn');
   if(ok){nvSay('الموديل خلص تنزيله. دوس «جرّبها» وأنا أرد عليك من الموبايل من غير نت.',_bb);}
   else{nvSay('تنزيل الموديل مكملش: '+((note&&String(note).slice(0,160))||'حاول تاني'),_bb);}
+  /* من شاشة الموديلات: المفتاح اللي نزّل بيكمّل ويشغّل على طول — مفيش دوسة تانية على المستخدم. */
+  try{
+    var _pend=window.__nvRunAfterDl;
+    if(_pend){window.__nvRunAfterDl=null;if(ok){catRun(_pend);}}
+  }catch(e){}
 };
 /* The page owns the switch; the app is told before anything else can call out. */
 try{offLoad();if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);}offRender();}catch(e){}
