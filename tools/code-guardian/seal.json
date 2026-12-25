@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "c0096b80e95120bab0d97b9b8e389a07518848a73662540ffe31660f9210350d",
+  "self_pin": "ce886d285ba1d393db81ab6a654a16d504f9a47c1b091d18ea9ee7cc454f8b0c",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "da0a3b78fb3a4c300d9a8c861b6c8f7ecbe938bef990ff6040859d6699d5f8fd",
-      "bytes": 1567150,
-      "lines": 18790
+      "sha256": "18ee79310f5f0b610a5fd59692a53db4f8d0b33992b98c835b972c1befcec3e1",
+      "bytes": 1570811,
+      "lines": 18812
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -317,8 +317,8 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/localbrain/BrainSetupActivity.kt",
-      "sha256": "7053b41fa550335bc7566c22c22849455a0efa354db6dd79b45ffaf4a0e7b4e9",
-      "bytes": 5836,
+      "sha256": "4b557daa91fe7e00a8b540d26a42285cd5e27d4f68d4cc73c3c4cd5a435c09f4",
+      "bytes": 5833,
       "lines": 133
     },
     {
@@ -892,6 +892,12 @@
       "lines": 2289
     },
     {
+      "path": "ota/bundles/Nova-web-v84-b1345.zip",
+      "sha256": "48905b7c35ee69f9b22a655f95cf50c1979a00a2dcc4f28d077c3be83fc4de91",
+      "bytes": 619325,
+      "lines": 2263
+    },
+    {
       "path": "ota/bundles/Nova-web-v9-b1311.zip",
       "sha256": "246fcbe746687e690609daec640edb9e0d1daa91b0f1e0f3be30c323733d2424",
       "bytes": 390284,
@@ -905,7 +911,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "10b40576a1f1e95696dfa71a4bb06744002c6355b61e61878624a31ca3689997",
+      "sha256": "9e32176ebffa2d9b41fe9afbec906aa3a161f85d553fc7a6e54c25c7d92dff18",
       "bytes": 238,
       "lines": 11
     },
@@ -954,5 +960,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "e2af929c0ea7a730ebcf4442c7289247bf6c2ff9f53630cf3923b2dfd00ec466"
+  "registry_sha256": "3fa4613795a058915d997b6511b8cd2058a11ffbde94f580ac99ddf644b39b7c"
 }
