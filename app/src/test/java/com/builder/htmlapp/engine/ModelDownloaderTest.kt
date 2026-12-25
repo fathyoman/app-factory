@@ -59,6 +59,18 @@ class ModelDownloaderTest {
     )
 
     @Test
+    fun `no space refuses before the first byte`() {
+        /* فتحي (٢٥ ديسمبر): شرط رفض التنزيل قبل أول بايت. الاختبار بيقيس النداء مش الكلام:
+           لو الشبكة اتفتحت قبل فحص المساحة، onOpen هيتسجّل — والرفض بيبقى بعد ما اتبهدلت باقة. */
+        var opened = false
+        val dest = File(dir(), "model.gguf")
+        val r = run(dest, body(1024), free = 0L, onOpen = { opened = true })
+        assertTrue("لازم يرفض: " + r, r is ModelDownloader.Result.Refused)
+        assertFalse("اتصل بالشبكة قبل ما يفحص المساحة", opened)
+        assertFalse("كتب ملف من غير مساحة", dest.exists())
+    }
+
+    @Test
     fun twoTapsLeaveExactlyOneWriter() {
         val d = dir()
         val dest = File(d, "model.bin")
