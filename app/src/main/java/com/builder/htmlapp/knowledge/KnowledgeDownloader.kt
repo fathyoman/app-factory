@@ -1,0 +1,125 @@
+package com.builder.htmlapp.knowledge
+
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+
+/**
+ * تنزيل المكتبة الكبيرة على أجزاء، بالترتيب، مع استكمال بعد القطع.
+ *
+ * القواعد اللي الكود ده بيمشي عليها:
+ *  - واي فاي بس. لو الشبكة اتغيرت، بيقف ويرجع سبب — مفيش رجوع لبيانات الموبايل.
+ *  - المساحة بتتفحص قبل أول بايت: المضغوط كامل + المفكوك + هامش. الفشل في النص بيسيب
+ *    المستخدم بلا مكتبة وبلا مساحة.
+ *  - كل جزء بيتحقق بالحجم والبصمة قبل ما يتحسب نازل. جزء بايظ = يتشال ويتنزّل تاني.
+ *  - أي فشل = رفض كامل. مفيش تركيب نصّي، ومفيش لمسة للمكتبة الشغالة.
+ *  - الملف النهائي بيتحقق ببصمته، وبعدها بيتنقل مكان القاعدة بنقلة واحدة (rename).
+ *
+ * كل الأثر الخارجي (الشبكة، المساحة، الواي فاي، البصمة، فك gzip) بيتحقن من برّه، فالتست
+ * بيشتغل على أجزاء تجريبية من غير شبكة ومن غير أندرويد.
+ */
+class KnowledgeDownloader(
+    private val dir: File,
+    private val freeBytes: () -> Long,
+    private val onWifi: () -> Boolean,
+    private val fetchPart: (url: String, fromOffset: Long, target: File) -> Boolean,
+    private val gunzip: (File, File) -> Boolean,
+    private val sha256: (File) -> String = ::sha256Of,
+    private val log: (String) -> Unit = {}
+) {
+    data class Result(val ok: Boolean, val why: String)
+
+    private fun partFile(n: Int) = File(dir, "part-$n.gz")
+
+    /** الأجزاء اللي على القرص بحجمها الحالي — بيتبني مرة قبل ما نبدأ. */
+    fun haveMap(m: PartsManifest): Map<Int, Long> =
+        m.parts.associate { it.n to (if (partFile(it.n).exists()) partFile(it.n).length() else 0L) }
+
+    fun run(m: PartsManifest, target: File): Result {
+        if (!KnowledgeParts.canStart(freeBytes(), m)) {
+            val need = KnowledgeParts.neededBytes(m) / (1024L * 1024L)
+            return Result(false, "مفيش مساحة كفاية: محتاج $need ميجا فاضية قبل ما أبدأ")
+        }
+        val sizes = HashMap<Int, Long>()
+        val shas = HashMap<Int, String>()
+        for (p in m.parts) {
+            if (!onWifi()) return Result(false, "الواي فاي مش متاح — واقف ومش بنزّل من بيانات الموبايل")
+            val f = partFile(p.n)
+            var have = if (f.exists()) f.length() else 0L
+            if (have > p.bytes) { f.delete(); have = 0L }
+            if (have < p.bytes) {
+                log("part ${p.n}: من $have لـ ${p.bytes}")
+                if (!fetchPart(p.url, have, f)) return Result(false, "الجزء ${p.n} مقطوع")
+                have = if (f.exists()) f.length() else 0L
+            }
+            if (have != p.bytes) return Result(false, "الجزء ${p.n}: الحجم ${have} مش ${p.bytes}")
+            val got = sha256(f)
+            if (!KnowledgeParts.shaMatches(p.sha256, got)) {
+                f.delete()
+                return Result(false, "الجزء ${p.n}: البصمة مش مطابقة — اتمسح وهيتنزّل تاني")
+            }
+            sizes[p.n] = have
+            shas[p.n] = got
+        }
+        if (!KnowledgeParts.verified(m, sizes, shas)) return Result(false, "فيه جزء ناقص أو بايظ")
+        /* تجميع: الملف المضغوط الكامل، وبصمته لازم تطابق اللي في المانيفست. */
+        val all = File(dir, "knowledge-all.gz")
+        try {
+            all.delete()
+            all.outputStream().use { out ->
+                for (p in m.parts) partFile(p.n).inputStream().use { it.copyTo(out) }
+            }
+        } catch (t: Throwable) {
+            return Result(false, "التجميع فشل: ${t.message ?: t.javaClass.simpleName}")
+        }
+        val wholeSha = sha256(all)
+        if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
+            all.delete()
+            return Result(false, "بصمة الملف المجمّع مش مطابقة — مفيش تركيب")
+        }
+        /* فك gzip لملف جنب القاعدة، وبعدها نقلة واحدة. القاعدة الشغالة ما بتتلمسش قبل كده. */
+        val tmp = File(dir, "knowledge-new.db")
+        try {
+            tmp.delete()
+            if (!gunzip(all, tmp)) { all.delete(); tmp.delete(); return Result(false, "فك الضغط فشل") }
+        } catch (t: Throwable) {
+            all.delete(); tmp.delete()
+            return Result(false, "فك الضغط فشل: ${t.message ?: t.javaClass.simpleName}")
+        }
+        if (!tmp.exists() || tmp.length() <= 0L) { all.delete(); tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
+        if (target.exists()) target.delete()
+        if (!tmp.renameTo(target)) {
+            /* نسخة احتياطية بالمتدفق لو الـrename رفض (نفس القرص عادةً بينجح). */
+            try { tmp.copyTo(target, overwrite = true); tmp.delete() }
+            catch (t: Throwable) { all.delete(); return Result(false, "نقل القاعدة فشل: ${t.message ?: t.javaClass.simpleName}") }
+        }
+        all.delete()
+        for (p in m.parts) partFile(p.n).delete()
+        log("done: ${target.absolutePath} (${target.length()} بايت)")
+        return Result(true, "نزلت وتركبت: ${m.parts.size} جزء")
+    }
+
+    companion object {
+        fun sha256Of(f: File): String {
+            if (!f.exists()) return ""
+            return try {
+                val md = MessageDigest.getInstance("SHA-256")
+                f.inputStream().use { ins ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n <= 0) break
+                        md.update(buf, 0, n)
+                    }
+                }
+                md.digest().joinToString("") { "%02x".format(it) }
+            } catch (t: Throwable) { "" }
+        }
+
+        /** فك gzip من ملف لملف. بيرجّع false لو الملف مش gzip سليم. */
+        fun gunzipTo(src: File, dst: File): Boolean = try {
+            GZIPInputStream(src.inputStream()).use { gz -> dst.outputStream().use { gz.copyTo(it) } }
+            true
+        } catch (t: Throwable) { false }
+    }
+}
