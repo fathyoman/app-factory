@@ -203,4 +203,69 @@ class KnowledgePartsDriveTest {
     fun `an empty file is refused`() {
         assertFalse(JSONObject(PartsManifest.describe("")).getBoolean("ok"))
     }
+
+    /* ---- حدود المانيفست وصيغة البصمة ---- */
+
+    @Test
+    fun `a manifest with too many parts is refused`() {
+        val many = (0 until 1001).map { it to 1L }
+        assertNull(PartsManifest.parse(driveManifest(many)))
+    }
+
+    @Test
+    fun `a signature that is not lowercase hex is refused`() {
+        val notHex = "z".repeat(64)
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        o.getJSONArray("parts").getJSONObject(0).put("sha256", notHex)
+        assertNull(PartsManifest.parse(o.toString()))
+        assertTrue(PartsManifest.isSha256(sha('a')))
+        assertFalse(PartsManifest.isSha256(notHex))
+        assertFalse(KnowledgeParts.shaMatches(notHex, sha('a')))
+    }
+
+    @Test
+    fun `an oversized manifest text is refused`() {
+        val big = "{\"x\":\"" + "a".repeat(PartsManifest.MAX_MANIFEST_BYTES) + "\"}"
+        assertNull(PartsManifest.parse(big))
+    }
+
+    @Test
+    fun `the library id is kept so a different library can be refused`() {
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        o.put("library_id", "salma-main")
+        o.put("version", 3)
+        val m = PartsManifest.parse(o.toString())
+        assertNotNull(m)
+        assertEquals("salma-main", m!!.libraryId)
+        assertEquals(3, m.version)
+    }
+
+    /* ---- قرار الملف المفكوك قبل الاستبدال ---- */
+
+    @Test
+    fun `a wrong unpacked size is refused`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, 2_000L, true, null)
+        assertTrue(why != null && why.contains("مش مطابق"))
+    }
+
+    @Test
+    fun `bytes that are not sqlite are refused`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, false, null)
+        assertTrue(why != null && why.contains("SQLite"))
+    }
+
+    @Test
+    fun `a broken schema is refused with its own reason`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        val why = KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, true, "ناقصة جداول: passages")
+        assertEquals("ناقصة جداول: passages", why)
+    }
+
+    @Test
+    fun `a clean database passes`() {
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
+        assertNull(KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, true, null))
+    }
 }

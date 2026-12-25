@@ -23,7 +23,9 @@ data class PartsManifest(
     val totalBytes: Long,
     val sha256: String,
     val unpackedBytes: Long,
-    val parts: List<PartSpec>
+    val parts: List<PartSpec>,
+    /** مين المكتبة دي. فاضي = مانيفست قديم من غير تعريف، وبيتعامل معاملة «مش معروف». */
+    val libraryId: String = ""
 ) {
     companion object {
         /**
@@ -31,12 +33,22 @@ data class PartsManifest(
          * الشروط: أجزاء ١..N بالظبط من غير فجوة ولا تكرار، كل جزء بحجم موجب وبصمة ٦٤ حرف
          * ورابط، ومجموع الأحجام لازم يساوي totalBytes لو مكتوب، والبصمة النهائية ٦٤ حرف.
          */
+        /** أقصى حجم لنص المانيفست: المانيفست الحقيقي ٢٠ كيلو، و٢ ميجا سقف واسع وآمن. */
+        const val MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+        /** أقصى عدد أجزاء: ٨٨ في الحقيقي؛ ١٠٠٠ سقف يمنع مانيفست يعلّق الجهاز. */
+        const val MAX_PARTS = 1000
+        /** بصمة sha256 لازم تكون ٦٤ حرف hex صغير — أي حاجة تانية مرفوضة من الأول. */
+        fun isSha256(v: String): Boolean =
+            v.length == 64 && v.all { (it in '0'..'9') || (it in 'a'..'f') }
+
         fun parse(raw: String?): PartsManifest? {
             if (raw.isNullOrBlank()) return null
+            if (raw.length > MAX_MANIFEST_BYTES) return null
             return try {
                 val o = JSONObject(raw)
                 val arr = o.optJSONArray("parts") ?: return null
                 if (arr.length() == 0) return null
+                if (arr.length() > MAX_PARTS) return null
                 val parts = ArrayList<PartSpec>(arr.length())
                 for (i in 0 until arr.length()) {
                     val p = arr.optJSONObject(i) ?: return null
@@ -47,7 +59,7 @@ data class PartsManifest(
                     val drive = p.optString("drive_file_id", "").trim()
                     val url = p.optString("url", "").trim().ifEmpty { driveUrl(drive) }
                     /* 0 رقم صحيح: المانيفست الحقيقي بيبدأ من order = 0. */
-                    if (n < 0 || bytes <= 0 || sha.length != 64) return null
+                    if (n < 0 || bytes <= 0 || !isSha256(sha)) return null
                     if (!url.startsWith("https://")) return null
                     if (drive.isNotEmpty() && !isDriveId(drive)) return null
                     parts.add(PartSpec(n, bytes, sha, url, drive))
@@ -67,7 +79,7 @@ data class PartsManifest(
                 /* بصمة الأرشيف: `sha256` في الاصطناعي، و`archive.sha256` في الحقيقي. */
                 val sha = o.optString("sha256", "").trim().lowercase()
                     .ifEmpty { archive?.optString("sha256", "")?.trim()?.lowercase() ?: "" }
-                if (sha.length != 64) return null
+                if (!isSha256(sha)) return null
                 /* المفكوك: `unpackedBytes` أو `archive.unzipped.bytes` (الشكل الحقيقي)
                    أو `unzipped.bytes` لو جاي في المستوى الأول. */
                 val unpacked = o.optLong("unpackedBytes", 0).let { v ->
@@ -76,7 +88,9 @@ data class PartsManifest(
                         ?: o.optJSONObject("unzipped")?.optLong("bytes", 0) ?: 0L
                 }
                 if (unpacked <= 0) return null
-                PartsManifest(o.optInt("version", 0), total, sha, unpacked, sorted)
+                val lib = o.optString("library_id", "").trim()
+                if (lib.length > 120) return null
+                PartsManifest(o.optInt("version", 0), total, sha, unpacked, sorted, lib)
             } catch (t: Throwable) {
                 null
             }
@@ -152,7 +166,7 @@ object KnowledgeParts {
     fun shaMatches(want: String, got: String): Boolean {
         val w = want.trim().lowercase()
         val g = got.trim().lowercase()
-        return w.length == 64 && g.length == 64 && w == g
+        return isSha256(w) && isSha256(g) && w == g
     }
 
     /**
@@ -161,6 +175,30 @@ object KnowledgeParts {
      */
     fun verified(m: PartsManifest, sizes: Map<Int, Long>, shas: Map<Int, String>): Boolean =
         m.parts.all { p -> (sizes[p.n] ?: -1L) == p.bytes && shaMatches(p.sha256, shas[p.n] ?: "") }
+
+    /**
+     * الملف المفكوك قبل ما ياخد مكان المكتبة الشغالة.
+     *
+     * البصمة بتضمن إن الأرشيف هو اللي اتبنى، **مش** إن اللي جواه قاعدة سليمة. فقبل أي تبديل
+     * بنفحص: أول ١٦ بايت SQLite، الحد الأدنى للحجم، إن الحجم المفكوك هو اللي المانيفست قاله،
+     * وبعدها المخطط والجداول (KnowledgeSchema) — نفس اللي مسار الاستيراد بيعمله.
+     *
+     * بيرجّع سبب الرفض، أو null لو سليم.
+     */
+    fun unpackedVerdict(
+        m: PartsManifest,
+        sizeBytes: Long,
+        sqliteHead: Boolean,
+        schemaWhy: String?
+    ): String? {
+        if (sizeBytes <= 0) return "الملف المفكوك فاضي"
+        if (m.unpackedBytes > 0 && sizeBytes != m.unpackedBytes) {
+            return "حجم القاعدة بعد الفك مش مطابق: المتوقع ${m.unpackedBytes} واللي طلع $sizeBytes"
+        }
+        if (!sqliteHead) return "الملف المفكوك مش قاعدة SQLite"
+        if (schemaWhy != null) return schemaWhy
+        return null
+    }
 
     /** أول بايتين في الملف. gzip بيبدأ بـ1f 8b — أي حاجة تانية مش أرشيف. */
     fun headIsGzip(head: ByteArray?): Boolean =

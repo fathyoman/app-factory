@@ -224,12 +224,45 @@ class KnowledgeBridge @JvmOverloads constructor(
      * مانيفست أجزاء من ملف على الجهاز: بيتحقق بالقارئ نفسه (PartsManifest.parse) وبعدها بيتحفظ
      * في parts-manifest.json، والتنزيل بيقراه من هناك قبل أي شبكة. بيرجّع JSON بالنتيجة للصفحة.
      */
-    @JavascriptInterface fun setPartsManifest(json: String): String {
+    @JavascriptInterface fun setPartsManifest(json: String): String = acceptManifest(json, false)
+
+    /**
+     * نفس القبول بس بعد ما فتحي يأكد إنه عايز يستبدل مكتبة بمكتبة تانية.
+     * الصفحة بتسأله الأول («ده مانيفست لمكتبة تانية، أستبدل؟») وبتنادي دي لو قال أه.
+     */
+    @JavascriptInterface fun setPartsManifestForced(json: String): String = acceptManifest(json, true)
+
+    /** آخر مكتبة اتركبت: {library, version, parts}. */
+    private fun storedLib(): JSONObject = try {
+        val f = File(dir, "parts-lib.json")
+        if (f.isFile) JSONObject(f.readText()) else JSONObject()
+    } catch (t: Throwable) { JSONObject() }
+
+    private fun acceptManifest(json: String, force: Boolean): String {
         if (!trusted.ok()) return "{\"ok\":false,\"why\":\"مش مسموح\"}"
         val text = json.trim()
         val verdict = PartsManifest.describe(text)
         val ok = try { JSONObject(verdict).optBoolean("ok", false) } catch (t: Throwable) { false }
         if (!ok) return verdict
+        val m = PartsManifest.parse(text) ?: return verdict
+        if (!force) {
+            val lib = storedLib()
+            val have = lib.optString("library", "").trim()
+            val hadVersion = lib.optInt("version", 0)
+            /* مكتبة تانية: مش استبدال صامت — لازم تأكيد من فتحي. */
+            if (m.libraryId.isNotEmpty() && have.isNotEmpty() && m.libraryId != have) {
+                return JSONObject().put("ok", false).put("other", true)
+                    .put("library", m.libraryId).put("current", have)
+                    .put("why", "ده مانيفست لمكتبة تانية («" + m.libraryId + "») — اللي مركّبة «" + have + "»")
+                    .toString()
+            }
+            /* نسخة أقدم من اللي مركّبة: رفض. الرجوع مش بالغلط. */
+            if (hadVersion > 0 && m.version > 0 && m.version < hadVersion) {
+                return JSONObject().put("ok", false).put("older", true)
+                    .put("why", "المانيفست ده أقدم (نسخة " + m.version + ") من المركّبة (نسخة " + hadVersion + ")")
+                    .toString()
+            }
+        }
         return try {
             partsMeta.writeText(text)
             verdict
@@ -273,12 +306,26 @@ class KnowledgeBridge @JvmOverloads constructor(
             fetchPart = { url, from, target -> fetchPartTo(url, from, target) },
             lastContentType = { lastCt },
             fetchWhy = { partsWhy },
+            verifyDb = { f ->
+                val head = ByteArray(16)
+                val read = try { java.io.FileInputStream(f).use { it.read(head) } } catch (t: Throwable) { 0 }
+                val isSqlite = read == 16 && KnowledgeImport.looksLikeSqlite(head)
+                KnowledgeParts.unpackedVerdict(m, f.length(), isSqlite, verifySchema(f))
+            },
             gunzip = { a, b -> KnowledgeDownloader.gunzipTo(a, b) },
             log = { }
         )
         store.close()
         val r = d.run(m, dbFile)
         partsWhy = if (r.ok) "" else r.why
+        if (r.ok) {
+            /* القاعدة بقت من التنزيل مش من استيراد: العلامة القديمة بتتشال عشان الحالة ما تكدبش. */
+            try { importedFile.delete() } catch (t: Throwable) { }
+            try {
+                File(dir, "parts-lib.json").writeText(org.json.JSONObject()
+                    .put("library", m.libraryId).put("version", m.version).put("parts", m.parts.size).toString())
+            } catch (t: Throwable) { }
+        }
         if (!r.ok) {
             /* فشل = رفض كامل: الناقص بيتشال، والكامل بيفضل للاستكمال، والقاعدة القديمة زي ما هي. */
             for (p in m.parts) {

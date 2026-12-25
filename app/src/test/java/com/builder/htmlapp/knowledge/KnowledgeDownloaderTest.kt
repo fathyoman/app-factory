@@ -53,7 +53,7 @@ class KnowledgeDownloaderTest {
         val order = ArrayList<Int>()
         val target = File(dir, "salma.db")
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { url, from, f ->
                 val n = url.substringAfterLast('p').substringBefore('.').toInt()
                 order.add(n)
@@ -95,7 +95,7 @@ class KnowledgeDownloaderTest {
         File(dir, "part-1.gz").writeBytes(p1.copyOfRange(0, 40))
         var fromSeen = -1L
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, from, f -> fromSeen = from; f.appendBytes(p1.copyOfRange(from.toInt(), p1.size)); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
@@ -111,7 +111,7 @@ class KnowledgeDownloaderTest {
         val m = manifestOf(listOf(1 to p1, 2 to p1), p1 + p1)
         val target = File(dir, "salma.db")
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f ->
                 val bad = byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(p1.size - 2) { 0 }
                 f.writeBytes(if (f.name.contains("1")) p1 else bad); true
@@ -132,7 +132,7 @@ class KnowledgeDownloaderTest {
         val m = manifestOf(listOf(1 to p1), p1, unpacked = 5000L)
         var fetched = false
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { 100L }, onWifi = { true },
+            dir = dir, freeBytes = { 100L }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> fetched = true; f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
@@ -151,7 +151,7 @@ class KnowledgeDownloaderTest {
         val lying = PartsManifest(m.version, m.totalBytes, shaFor(bytesOf(99, 'q')), m.unpackedBytes, m.parts)
         val target = File(dir, "salma.db")
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
@@ -168,7 +168,7 @@ class KnowledgeDownloaderTest {
         val m = manifestOf(listOf(1 to p1), p1)
         val target = File(dir, "salma.db")
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { _, _ -> false }
         )
@@ -190,7 +190,7 @@ class KnowledgeDownloaderTest {
         val target = File(dir, "salma.db")
         target.writeBytes("OLD".toByteArray())
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true },
             rename = { a, b -> if (a.name == "knowledge-new.db") false else a.renameTo(b) }
@@ -210,7 +210,7 @@ class KnowledgeDownloaderTest {
         val target = File(dir, "salma.db")
         target.writeBytes("OLD".toByteArray())
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
         )
@@ -218,5 +218,42 @@ class KnowledgeDownloaderTest {
         assertTrue(r.why, r.ok)
         assertEquals("NEW", String(target.readBytes()))
         assertFalse(File(dir, "knowledge-old.db").exists())
+    }
+
+    /* مانيفست سليم بالبصمة وفاكّ لملف مش قاعدة: لازم يترفض قبل الاستبدال (بوابة الجودة، ٢٥ ديسمبر). */
+    @Test
+    fun `an archive that unpacks to something that is not a database is refused`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db")
+        target.writeBytes("OLD".toByteArray())
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { "الملف المفكوك مش قاعدة SQLite" },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { _, dst -> dst.writeBytes("NOT A DB".toByteArray()); true }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue(r.why, r.why.contains("مش قاعدة SQLite"))
+        assertEquals("OLD", String(target.readBytes()))
+    }
+
+    @Test
+    fun `stale parts from an older manifest are removed after a good run`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        File(dir, "part-9.gz").writeBytes(p1)
+        File(dir, "part-1.gz").writeBytes(p1)
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
+            fetchPart = { _, _, f -> if (f.length() == 0L) f.writeBytes(p1); true },
+            gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertTrue(r.why, r.ok)
+        assertFalse("الجزء الزيادة لازم يتشال", File(dir, "part-9.gz").exists())
+        assertFalse("أجزاء المانيفست الحالي بتتشال بعد التركيب", File(dir, "part-1.gz").exists())
     }
 }
