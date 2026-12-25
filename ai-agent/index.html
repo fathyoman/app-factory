@@ -1917,8 +1917,29 @@ function catState(id){
   var js=catDescJson(m);if(!js){return null;}
   try{return JSON.parse(A.catalogCheck(js)||'null');}catch(e){return null;}
 }
+/* تقدير الرام للموديل المنزّل: بيتقرا من رأس الملف نفسه على الجهاز (GgufMeta/GgufRam في الجسر)،
+   مش من رقم الجدول. الموديل اللي لسه مش منزّل بيقول إن رقمه تقديري — ومابيدّعيش إنه محسوب. */
+function catRam(id){
+  var A=null;try{A=window.Android||null;}catch(e){}
+  var m=catRaw(id);var js=catDescJson(m);
+  if(!A||!A.catalogRam||!js){return null;}
+  try{var o=JSON.parse(A.catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
+}
+function catRamLine(id,installed,ramLabel){
+  if(!installed){
+    return '<div class="s">رام الموديل '+ramLabel+' — رقم تقديري من الجدول. بعد التنزيل بيتحسب من رأس الملف نفسه.</div>';
+  }
+  var e=catRam(id);
+  if(!e||!e.line){
+    return '<div class="s">مش قادر أحسب الرام من رأس الملف — الرقم التقديري في الجدول هو اللي متاح.</div>';
+  }
+  var color=(e.verdict==='fits')?'#0f766e':((e.verdict==='never')?'#b91c1c':'#b45309');
+  return '<div class="s" style="color:'+color+'">'+e.line+'</div>';
+}
 function catRowHtml(r){
   /* «مش منزّل» مش بتتقال من غير دليل من الجسر. */
+  var _st=catState(r.id);
+  var _installed=!!(_st&&_st.ok&&_st.installed);
   var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
   if(r.tested){chips.push('متجرّب');}
   if(r.hasVision){chips.push(r.mmproj?'صور':'صور من غير ملف');}
@@ -1929,6 +1950,7 @@ function catRowHtml(r){
     '<div class="s">'+r.licenseLabel+'</div>'+
     '<div class="s" style="color:'+catColor(r.verdictKind)+'">'+r.verdictLabel+' — '+r.verdictWhy+'</div>'+
     '<div class="s">'+chips.join(' · ')+'</div>'+
+    catRamLine(r.id,_installed,r.ramLabel)+
     catBtns(r)+
     '</div></div>';
 }

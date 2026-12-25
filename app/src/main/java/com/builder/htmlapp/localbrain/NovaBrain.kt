@@ -650,6 +650,55 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     /**
+     * تقدير الرام لموديل كتالوجي **من رأس ملفه على الجهاز**.
+     *
+     * الكتالوج بيدّي رقم تقديري من الجدول. ده بيقرا الملف اللي نزل فعلًا ويحسب من حقوله:
+     * طبقات، رؤوس، طول متجه، وطول سياق. الرد بيقول إنه تقدير من الملف، ومابيدّعيش إنه قياس
+     * على الجهاز. لو الملف مش موجود: `ok:false` بالسبب — الشاشة بتفضل على رقم الجدول.
+     */
+    @JavascriptInterface
+    fun catalogRam(json: String): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        try {
+            val pin = when (val r = CatalogPin.parse(json)) {
+                is CatalogPin.Parsed.Bad -> {
+                    out.put("ok", false).put("why", r.why)
+                    return out.toString()
+                }
+                is CatalogPin.Parsed.Ok -> r.pin
+            }
+            val f = GgufBrain.modelFile(app, pin)
+            if (!f.isFile || f.length() != pin.bytes) {
+                out.put("ok", false).put("why", "الملف مش على الجهاز كامل")
+                return out.toString()
+            }
+            val meta = GgufMeta.read(f)
+            val est = meta?.let {
+                GgufRam.estimate(it, AndroidProbes.availRamBytes(app), AndroidProbes.totalRamBytes(app))
+            }
+            if (est == null) {
+                out.put("ok", false).put("why", "مش قادر أقرا حقول الرام من رأس الملف")
+                return out.toString()
+            }
+            out.put("ok", true)
+            out.put("why", "")
+            out.put("arch", meta!!.arch)
+            out.put("blocks", meta.blocks)
+            out.put("contextTokens", est.contextTokens)
+            out.put("weightsBytes", est.weightsBytes)
+            out.put("kvBytes", est.kvBytes)
+            out.put("totalBytes", est.totalBytes)
+            out.put("verdict", est.verdict)
+            out.put("line", GgufRam.line(est))
+            out.put("fromHeader", true)
+        } catch (t: Throwable) {
+            try { out.put("ok", false).put("why", t.javaClass.simpleName) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    /**
      * حذف موديل الكتالوج المختار.
      *
      * لو كان هو الشغال، الاختيار بيتشال والمحرك بيرجع لتاني واحد متاح على الجهاز، والرد بيقول

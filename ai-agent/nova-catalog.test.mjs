@@ -224,6 +224,7 @@ function fakeBridge(answers = {}) {
   const calls = [];
   const android = {
     catalogCheck: (js) => { calls.push(['check', js]); return JSON.stringify(answers.check || { ok: true, installed: false, chosen: false }); },
+    catalogRam: (js) => { calls.push(['ram', js]); return JSON.stringify(answers.ram || { ok: false, why: 'الملف مش على الجهاز كامل' }); },
     catalogSelect: (js) => { calls.push(['select', js]); return JSON.stringify(answers.select || { ok: true, id: 'qwen3-5-4b' }); },
     catalogDelete: () => { calls.push(['delete']); return JSON.stringify(answers.del || { ok: true, next: 'خفيف' }); }
   };
@@ -259,6 +260,22 @@ test('سطر الجهاز بيقول نفس رقم شاشة الدماغ', () =>
   assert.ok(line.includes('2187'), 'الرام الفاضية في الكارت مش زي الدماغ: ' + line);
   assert.ok(line.includes('10466'), 'المساحة في الكارت مش زي الدماغ: ' + line);
   assert.ok(!line.includes('8037'), 'الكارت لسه بيحسب بمليون بدل ١٠٢٤²: ' + line);
+});
+
+test('الرام للموديل المنزّل من رأس الملف، ومش منزّل بيقول تقديري', () => {
+  const ram = { ok: true, line: 'محتاج حوالي 2.4 جيجا رام على الموبايل (منهم 240 ميجا ذاكرة سياق 2048 توكن) — محسوبة من رأس الملف نفسه، مش من الجدول.', verdict: 'fits', contextTokens: 2048 };
+  const on = fakeBridge({ check: { ok: true, installed: true, chosen: true }, ram });
+  const ctxOn = pageWorld({ Android: on.android });
+  const m = ctxOn.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
+  const htmlOn = ctxOn.catRowHtml(ctxOn.NovaCatalog.row(m, HIS_PHONE));
+  assert.ok(htmlOn.includes('رأس الملف'), 'سطر الرام مش من رأس الملف: ' + htmlOn.slice(-300));
+  assert.ok(htmlOn.includes('محسوبة'), 'السطر مش بيقول إنها محسوبة');
+
+  const off = fakeBridge({ check: { ok: true, installed: false, chosen: false } });
+  const ctxOff = pageWorld({ Android: off.android });
+  const htmlOff = ctxOff.catRowHtml(ctxOff.NovaCatalog.row(m, HIS_PHONE));
+  assert.ok(htmlOff.includes('تقديري من الجدول'), 'الموديل مش منزّل ومش بيقول إن الرقم تقديري');
+  assert.ok(!off.calls.some((c) => c[0] === 'ram'), 'بيسأل عن رام ملف مش موجود');
 });
 
 test('موديل بملف صور بيتقفل بزراير بسبب مكتوب', () => {
