@@ -80,3 +80,23 @@ test('the unpacked database is checked before it replaces the working one', () =
   assert.ok(dl.indexOf('verifyDb(tmp)') < dl.indexOf('val bak ='), 'الفحص بعد التبديل');
   assert.ok(dl.includes('staleParts(m).forEach'), 'مفيش تنضيف للأجزاء القديمة');
 });
+
+test('mobile data is a saved option that warns with the real size first', () => {
+  assert.ok(page.includes('kbBigMobileTog()'), 'مفيش زرار للخيار');
+  assert.ok(page.includes('اسمح بالتنزيل على بيانات الموبايل'), 'الخيار مش مكتوب');
+  assert.ok(page.includes('NovaKnowledge.setAllowMobile('), 'الخيار مش بيتحفظ في الجسر');
+  assert.ok(page.includes('NovaKnowledge.allowMobile()'), 'الحالة مش بتقرا الخيار');
+  assert.ok(page.includes('هتستهلك من باقتك'), 'مفيش تحذير باقة');
+  assert.ok(page.includes("Number(st.totalBytes)/1048576"), 'الحجم مش من المانيفست');
+  assert.ok(page.includes('كمّل على البيانات'), 'مفيش زرار «كمّل على البيانات»');
+  assert.ok(bridge.includes('fun setAllowMobile(on: Boolean)'), 'الجسر مش بيحفظ الخيار');
+  assert.ok(bridge.includes('NetKind.CELLULAR -> allowMobile()'), 'البيانات مش مربوطة بالخيار');
+  assert.ok(bridge.includes('getSharedPreferences("nova_parts"'), 'الخيار مش متحفظ');
+});
+
+test('the bridge refuses a wrong replacement even if the page is bypassed', () => {
+  const run = bridge.slice(bridge.indexOf('private fun runParts()'), bridge.indexOf('private fun onWifi()'));
+  assert.ok(run.includes('KnowledgeParts.accept('), 'الجسر مش بيعيد فحص القبول');
+  assert.ok(run.includes('Accept.Same'), 'حالة نفس المكتبة مش معالجة في الجسر');
+  assert.ok(run.indexOf('KnowledgeParts.accept(') < run.indexOf('KnowledgeDownloader('), 'الفحص بعد بدء التنزيل');
+});

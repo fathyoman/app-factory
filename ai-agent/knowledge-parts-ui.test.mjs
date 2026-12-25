@@ -19,10 +19,17 @@ test('the bridge exposes start, cancel and a parts status', () => {
 test('the bridge downloads only on wifi and checks space before the first byte', () => {
   const run = bridge.slice(bridge.indexOf('private fun runParts()'), bridge.indexOf('private fun onWifi()'));
   assert.ok(run.includes('KnowledgeDownloader('), 'التنزيل مش مستخدم');
-  assert.ok(run.includes('onWifi = { onWifi() }'), 'شرط الواي فاي مش موصول');
-  const dl = bridge.slice(bridge.indexOf('private fun onWifi()'), bridge.indexOf('private fun fetchPartTo'));
-  assert.ok(dl.includes('TRANSPORT_WIFI'), 'الواي فاي مش بيتفحص من الشبكة');
+  assert.ok(run.includes('onWifi = { canDownload() }'), 'شرط الشبكة مش موصول بالتنزيل');
+  assert.ok(run.includes('netWhy = { netWhy() }'), 'سبب الوقوف مش موصول بالتنزيل');
   assert.ok(run.includes('freeBytes = { dir.usableSpace }'), 'المساحة مش موصولة بالتنزيل');
+  // سياسة الشبكة: الواي فاي دايمًا، والبيانات بس لما الخيار مفتوح، ومفيش شبكة = وقوف
+  const pol = bridge.slice(bridge.indexOf('private fun netKind()'), bridge.indexOf('private fun netWhy()'));
+  assert.ok(pol.includes('TRANSPORT_WIFI'), 'الواي فاي مش بيتفحص من الشبكة');
+  assert.ok(pol.includes('TRANSPORT_CELLULAR'), 'البيانات مش بتتفحص من الشبكة');
+  assert.ok(/NetKind\.WIFI -> true/.test(pol), 'الواي فاي مش مسموح');
+  assert.ok(/NetKind\.CELLULAR -> allowMobile\(\)/.test(pol), 'البيانات مش مربوطة بالخيار');
+  assert.ok(/NetKind\.NONE -> false/.test(pol), 'مفيش شبكة مش واقف');
+  assert.ok(bridge.includes('getBoolean("allowMobile", false)'), 'الخيار مش مقفول افتراضيًا');
 });
 
 test('a cancelled or failed run never installs over the working library', () => {

@@ -67,6 +67,7 @@ class KnowledgeBridge @JvmOverloads constructor(
         s.put("bytesOnDisk", dbFile.length())
         if (importedFile.isFile) { s.put("imported", true) }
         s.put("partial", partFile.length())
+        s.put("allowMobile", allowMobile())
         s.put("downloading", running.get())
         if (lastError.isNotEmpty()) s.put("lastError", lastError)
         /* المكتبة الكبيرة: الحالة بتتحسب من الملفات اللي على القرص، مش من عدّاد في الرام —
@@ -303,10 +304,22 @@ class KnowledgeBridge @JvmOverloads constructor(
         }
         val m = PartsManifest.parse(raw)
         if (m == null) { partsWhy = "المانيفست مش سليم — مش هبدأ"; return }
+        /* نفس قرار القبول اللي في الصفحة، بس هنا في الجسر كمان: الحماية مش في الواجهة بس. */
+        val libNow = storedLib()
+        when (val gate = KnowledgeParts.accept(
+            m, libNow.optString("library", ""), libNow.optInt("version", 0),
+            libNow.optString("sha", ""), false
+        )) {
+            is KnowledgeParts.Accept.Same -> { partsWhy = "دي نفس المكتبة اللي عندك — مش محتاجة تنزيل"; return }
+            is KnowledgeParts.Accept.Other -> { partsWhy = gate.why; return }
+            is KnowledgeParts.Accept.Older -> { partsWhy = gate.why; return }
+            KnowledgeParts.Accept.Ok -> { }
+        }
         val d = KnowledgeDownloader(
             dir = dir,
             freeBytes = { dir.usableSpace },
-            onWifi = { onWifi() },
+            onWifi = { canDownload() },
+            netWhy = { netWhy() },
             fetchPart = { url, from, target -> fetchPartTo(url, from, target) },
             lastContentType = { lastCt },
             fetchWhy = { partsWhy },
@@ -340,13 +353,48 @@ class KnowledgeBridge @JvmOverloads constructor(
         }
     }
 
-    /** واي فاي بس. مفيش رجوع لبيانات الموبايل: لو الشبكة مش واي فاي، التنزيل بيقف. */
-    private fun onWifi(): Boolean {
+    /** واي فاي بس افتراضيًا: لو الشبكة مش واي فاي، التنزيل بيقف. البيانات تحتاج إذن صريح. */
+    private fun onWifi(): Boolean = netKind() == NetKind.WIFI
+
+    private enum class NetKind { NONE, WIFI, CELLULAR }
+
+    private fun netKind(): NetKind {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val n = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(n) ?: return false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val n = cm.activeNetwork ?: return NetKind.NONE
+            val caps = cm.getNetworkCapabilities(n) ?: return NetKind.NONE
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return NetKind.NONE
+            when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetKind.WIFI
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetKind.CELLULAR
+                else -> NetKind.NONE
+            }
+        } catch (t: Throwable) { NetKind.NONE }
+    }
+
+    /** هل الشبكة الحالية تسمح بالتنزيل؟ الواي فاي دايمًا، والبيانات بس لو فتحي فتح الخيار. */
+    private fun canDownload(): Boolean = when (netKind()) {
+        NetKind.WIFI -> true
+        NetKind.CELLULAR -> allowMobile()
+        NetKind.NONE -> false
+    }
+
+    /** سبب الوقوف بالنص اللي بيتعرض لفتحي، أو فاضي لو الشبكة تسمح. */
+    private fun netWhy(): String = when (netKind()) {
+        NetKind.WIFI -> ""
+        NetKind.CELLULAR -> if (allowMobile()) "" else "واقف: مستني واي فاي — تقدر تكمّل على بيانات الموبايل من الزرار"
+        NetKind.NONE -> "واقف: مفيش شبكة"
+    }
+
+    /** خيار «اسمح بالتنزيل على بيانات الموبايل» — مقفول افتراضيًا وبيتحفظ. */
+    @JavascriptInterface fun allowMobile(): Boolean =
+        context.getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
+
+    @JavascriptInterface fun setAllowMobile(on: Boolean): Boolean {
+        if (!trusted.ok()) return false
+        return try {
+            context.getSharedPreferences("nova_parts", Context.MODE_PRIVATE).edit()
+                .putBoolean("allowMobile", on).commit()
         } catch (t: Throwable) { false }
     }
 

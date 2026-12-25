@@ -78,12 +78,31 @@ class KnowledgeDownloaderTest {
         var calls = 0
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { calls++ == 0 }, verifyDb = { null },
+            /* سبب الوقوف بقى جاي من الجسر (واي فاي / بيانات مقفولة / الباقة خلصت) — بيتقال زي ما هو. */
+            netWhy = { "واقف: مستني واي فاي" },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
-        assertTrue(r.why.contains("واي فاي"))
+        assertTrue("السبب لازم يبان زي ما الجسر قاله: ${r.why}", r.why.contains("واي فاي"))
+        assertEquals("القاعدة الشغالة ما اتلمستش", 5, target.length().toInt())
+    }
+
+    @Test
+    fun `a stop with no reason from the bridge still says the network is out`() {
+        val dir = tmp.newFolder("k2")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db").apply { writeBytes(bytesOf(5, 'z')) }
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { false }, verifyDb = { null },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue("لازم يقول إن الشبكة مش متاحة: ${r.why}", r.why.contains("الشبكة"))
         assertEquals("القاعدة الشغالة ما اتلمستش", 5, target.length().toInt())
     }
 
@@ -255,5 +274,60 @@ class KnowledgeDownloaderTest {
         assertTrue(r.why, r.ok)
         assertFalse("الجزء الزيادة لازم يتشال", File(dir, "part-9.gz").exists())
         assertFalse("أجزاء المانيفست الحالي بتتشال بعد التركيب", File(dir, "part-1.gz").exists())
+    }
+
+    /* خيار بيانات الموبايل (٢٥ ديسمبر): واقف افتراضيًا، بيكمّل لو مفتوح، وبيوقف لو الشبكة اتغيرت. */
+    @Test
+    fun `cellular data is refused when the option is off, before any byte`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        var fetched = false
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { false }, verifyDb = { null },
+            netWhy = { "واقف: مستني واي فاي — تقدر تكمّل على بيانات الموبايل من الزرار" },
+            fetchPart = { _, _, f -> fetched = true; f.writeBytes(p1); true },
+            gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertFalse(r.ok)
+        assertTrue(r.why, r.why.contains("مستني واي فاي"))
+        assertFalse("مفيش تنزيل على البيانات", fetched)
+    }
+
+    @Test
+    fun `the same download runs when the person allowed mobile data`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
+            netWhy = { "" },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertTrue(r.why, r.ok)
+    }
+
+    @Test
+    fun `losing the allowed network mid download stops and keeps what is done`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val p2 = smallGz()
+        val m = manifestOf(listOf(1 to p1, 2 to p2), p1 + p2)
+        var calls = 0
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE },
+            onWifi = { calls == 0 }, verifyDb = { null },
+            netWhy = { "واقف: مستني واي فاي — تقدر تكمّل على بيانات الموبايل من الزرار" },
+            fetchPart = { _, _, f -> calls++; f.writeBytes(if (calls == 1) p1 else p2); true },
+            gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertFalse(r.ok)
+        assertTrue(r.why, r.why.contains("مستني واي فاي"))
+        assertTrue("الجزء اللي خلص بيفضل للاستكمال", File(dir, "part-1.gz").exists())
+        assertFalse("مفيش تركيب نصّي", File(dir, "salma.db").exists())
     }
 }
