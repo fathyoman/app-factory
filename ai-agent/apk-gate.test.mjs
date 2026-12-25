@@ -24,13 +24,14 @@ function grabAsync(name) {
 const install = grabAsync('nvUpInstall');
 const gate = grabAsync('nvApkGate');
 
-test('the gate runs before the install, and a refusal returns', () => {
-  const gateAt = install.indexOf('nvApkGate(ab)');
-  const installAt = install.indexOf('Android.installApk(');
-  assert.ok(gateAt > 0 && installAt > gateAt, 'الفحص مش قبل التسطيب');
-  const between = install.slice(gateAt, installAt);
-  assert.ok(between.includes('!g||!g.ok'), 'مفيش رفض بعد الفحص');
-  assert.ok(between.includes('return;'), 'الرفض مابيرجعش قبل التسطيب');
+/* ٢٥ ديسمبر: المسار اتغير بالقصد. الصفحة مابقاش لها أي دور في تنزيل الـAPK ولا في تسطيبه:
+   التنزيل والفحص والتسطيب في ApkUpdateService، لأن fetch من file:// على رابط ريل بيمر بـ302
+   لـrelease-assets.githubusercontent.com ويرجع TypeError («Failed to fetch») قبل أي بايت.
+   التستات اللي تحت بتحرس الترتيب الجديد، وبتحرس إن المسار القديم مايرجعش. */
+test('the page hands the download to the native layer and never installs what it fetched', () => {
+  assert.ok(install.includes('updateApkNative'), 'الصفحة مابتنادي المسار الأصلي');
+  assert.ok(!install.includes('Android.installApk('), 'الصفحة لسه بتسطّب بايتات حمّلتها بنفسها');
+  assert.ok(!/fetch\s*\(\s*f\.apk/.test(install), 'الصفحة لسه بتنزّل الـAPK بـfetch');
 });
 
 test('the gate itself refuses when the bridge is missing or the file is unreadable', () => {
@@ -42,15 +43,13 @@ test('the gate itself refuses when the bridge is missing or the file is unreadab
   assert.ok(gate.includes('nvBundleCheck('), 'مفيش فحص ميكانيكي للصفحة');
 });
 
-test('the card has the three buttons, and report never installs', () => {
+test('the confirmation card keeps its three buttons', () => {
   const card = page.slice(page.indexOf('function nvApkCard('), page.indexOf('async function nvApkGate('));
   for (const b of ['أطبّق', 'مش دلوقتي', 'تقرير كامل']) {
     assert.ok(card.includes(b), 'الزرار مش موجود: ' + b);
   }
-  const after = install.slice(install.indexOf('nvApkCard('));
-  assert.ok(after.includes("pick==='report'") && after.indexOf("pick==='report'") < after.indexOf('Android.installApk('),
-    'زرار التقرير ممكن يوصّل للتسطيب');
-  assert.ok(after.includes("pick!=='apply'"), '«مش دلوقتي» مش بيمنع التسطيب');
+  /* والمربع اللي بيثبت من غير تأكيد مايتناداش من مسار التحديث. */
+  assert.ok(!install.includes('nvApkCard('), 'مسار التحديث لسه بيفتح كارت الصفحة');
 });
 
 test('the report goes to Telegram, and falls back to a copy box', () => {
@@ -59,15 +58,22 @@ test('the report goes to Telegram, and falls back to a copy box', () => {
   assert.ok(rep.includes('انسخ التقرير'), 'مفيش بديل لما الإرسال يفشل');
 });
 
-test('the path that installs without the page seeing the file is skipped when the gate exists', () => {
-  assert.ok(install.includes('Android.updateApkNative&&!(window.NovaApk&&NovaApk.stage)'),
-    'المسار اللي بيتسطّب من غير فحص لسه شغال');
+test('the native service verifies the downloaded file before it opens the installer', () => {
+  const src = readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/ApkUpdateService.java', import.meta.url), 'utf8');
+  const shaAt = src.indexOf('sha256Of(zip)');
+  const gateAt = src.indexOf('gate = gateVerdict(');
+  const installAt = src.indexOf('application/vnd.android.package-archive');
+  assert.ok(shaAt > 0, 'مفيش فحص بصمة على الملف اللي نزل');
+  assert.ok(gateAt > shaAt, 'البوابة مش بعد فحص البصمة');
+  assert.ok(installAt > gateAt, 'التسطيب مش بعد البوابة');
+  assert.ok(src.indexOf('Intent.ACTION_VIEW') > gateAt, 'الانتنت مش بعد البوابة');
+  assert.ok(src.includes('مش هثبته'), 'البصمة الغلط مابتوقفش التسطيب');
+  assert.ok(src.includes('getPackageArchiveInfo'), 'مفيش فحص للنسخة/الحزمة');
 });
 
-test('a card that throws refuses instead of proceeding', () => {
-  const at = install.indexOf('nvApkCard(');
-  assert.ok(at > 0, 'الكارت مش موجود');
-  const tail = install.slice(at);
-  assert.ok(/catch\s*\(e\)\s*\{[\s\S]{0,200}pick\s*=\s*'later'/.test(tail), 'الاستثناء بيرجع للتطبيق');
-  assert.ok(!/catch\s*\(e\)\s*\{\s*pick\s*=\s*'apply'/.test(tail), 'لسه فيه مسار بيكمّل بعد فشل الكارت');
+test('any failure leaves the app as it is, never a silent install', () => {
+  assert.ok(!/catch[\s\S]{0,200}installApk\(/.test(install), 'مسار استثناء بيوصل للتسطيب');
+  /* والاحتياطي بيفتح التنزيل في المتصفح من التطبيق، مش بيقول للمستخدم يعمله. */
+  assert.ok(install.includes('openInBrowser'), 'مفيش مسار احتياطي من التطبيق نفسه');
+  assert.ok(!install.includes('افتح التحميل'), 'لسه بتقول للمستخدم يعمل حاجة التطبيق يعملها');
 });

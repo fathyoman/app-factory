@@ -3210,89 +3210,38 @@ async function nvApkGate(ab){
   return {ok:why.length===0,why:why,lines:lines};
 }
 async function nvUpInstall(){
- if(!(window.Android&&(Android.installApk||Android.updateApkNative))){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم "افتح التحميل".');return;}
+ /* التنزيل بيتعمل في الطبقة الأصلية (ApkUpdateService) — DownloadManager مش fetch.
+    السبب (عيب مفتوح من 1340 لـ1345، فتحي ٢٥ ديسمبر): الصفحة بتتحمّل من file:// وبتنادي
+    fetch على رابط الريل، وGitHub بيحوّل 302 لـrelease-assets.githubusercontent.com اللي
+    مابيرجّعش Access-Control-Allow-Origin للأصل ده، فـfetch بيرمي TypeError («Failed to fetch»)
+    قبل ما أي بايت يوصل. وكمان 64 ميجا مايصحّش يعدّوا في ذاكرة الـJS.
+    الفحص بقى على الملف اللي نزل: البصمة والنسخة والتوقيع في ApkUpdateService قبل التسطيب. */
  var stage='بدور على آخر نسخة Nova';
  try{
   nvUpMsg(stage+'...');
   var f=await nvUpFind();
   var mb=Math.max(1,Math.round(f.size/1048576));
-  /* المسار اللي بيحمّل ويطبّق من غير ما الصفحة تشوف الملف مابيتستخدمش لما بوابة الفحص موجودة:
-     الفحص لازم يبقى قبل التسطيب، مش بعده. */
-  if(Android.updateApkNative&&!(window.NovaApk&&NovaApk.stage)){
+  var wantHex=nvShaParse(f.digest);
+  if(!wantHex&&f.sha){try{var rsh=await fetch(f.sha);if(rsh.ok){wantHex=nvShaParse(await rsh.text());}}catch(e){}}
+  if(!wantHex){nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا.');return;}
+  var sent=false;
+  if(window.Android&&Android.updateApkNative){
    window.__upProgress=function(p,st){nvUpMsg(st+' ('+p+'%)');};
    window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.tag);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
    window.__upError=function(m){
-     m=String(m==null?'':m);
-     /* مش فشل: اللي عندك هو أحدث نسخة منشورة بالفعل. */
-     if(m.indexOf('أحدث نسخة')>=0){nvUpMsg(m);return;}
-     nvUpMsg('وقف التنزيل: '+m);
+    m=String(m==null?'':m);
+    /* مش فشل: اللي عندك هو أحدث نسخة منشورة بالفعل. */
+    if(m.indexOf('أحدث نسخة')>=0){nvUpMsg(m);return;}
+    nvUpMsg('وقف التنزيل: '+m);
    };
    stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+mb+' ميجا) في الخلفية...');
-   /* التوكن فاضي بقصد: الأصل المنشور مش محتاج تصريح، والخدمة بتبعت الهيدر بس لو التوكن مش فاضي.
-      البصمة بتتبعت مع الطلب: الخدمة بتحسبها على الملف اللي نزل وترفض التثبيت لو مش مطابقة. */
-   var wantHex=nvShaParse(f.digest);
-   if(!wantHex&&f.sha){try{var rsh=await fetch(f.sha);if(rsh.ok){wantHex=nvShaParse(await rsh.text());}}catch(e){}}
-   if(!wantHex){
-     nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
-     return;
-   }
-   var sent=false;
-   try{sent=Android.updateApkNative(f.apk,'','Nova-'+f.vc+'.apk',wantHex);}
-   catch(e){
-     /* صفحة أحدث من الـAPK المثبّت: الجسر القديم ما بيعرفش البصمة، فما ننزّلش من غيرها. */
-     nvUpMsg('التطبيق المثبّت أقدم من الصفحة دي فمش بيعرف يتأكد من البصمة. نزّل النسخة الكاملة من "افتح التحميل".');
-     return;
-   }
-   if(sent){return;}
+   try{sent=Android.updateApkNative(f.apk,'','Nova-'+f.vc+'.apk',wantHex);}catch(e){sent=false;}
   }
-  stage='بنزّل Nova نسخة '+f.vc;nvUpMsg(stage+' ('+mb+' ميجا)...');
-  var rz=await fetch(f.apk);if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
-  var ab=await rz.arrayBuffer();
-  stage='بتأكد إن الملف اللي نزل هو اللي اتبنى';
-  nvUpMsg(stage+'...');
-  if(f.digest||f.sha){
-    var want=nvShaParse(f.digest);
-    if(!want){try{var rs=await fetch(f.sha);if(rs.ok){want=nvShaParse(await rs.text());}}catch(e){}}
-    if(!want){throw new Error('مقدرتش أقرا بصمة النسخة المنشورة، مش هثبت ملف مش متأكد منه');}
-    var got=await nvShaHex(ab);
-    if(!nvShaMatch(want,got)){
-      nvUpMsg('الملف اللي نزل مش مطابق للنسخة المنشورة (المتوقع '+want.slice(0,12)+'... واللي نزل '+String(got).slice(0,12)+'...). مش هثبته. جرب تنزيل تاني.');
-      return;
-    }
-    nvUpMsg('الملف مطابق للنسخة المنشورة ('+got.slice(0,12)+'...)، بفتح شاشة التثبيت...');
-  }else{
-    nvUpMsg('النسخة دي مش منشور معاها بصمة، فمش هثبتها من هنا. استخدم "افتح التحميل".');
-    return;
-  }
-  /* بوابة الفحص: التطبيق بيقرا الملف، والصفحة بتحكم. مفيش تسطيب قبل ما الفحص يقول مطابق
-     وفتحي يدوس «أطبّق». */
-  stage='بفحص الملف قبل التسطيب';
-  nvUpMsg(stage+'...');
-  var g=null;
-  try{g=await nvApkGate(ab);}catch(e){g={ok:false,why:['الفحص نفسه وقع: '+((e&&e.message)||e)],lines:['الفحص: استثناء']};}
-  if(!g||!g.ok){
-    nvUpMsg('الفحص رفض النسخة: '+((g&&g.why&&g.why.length)?g.why.slice(0,3).join(' · '):'سبب غير معروف')+'. مش هثبتها.');
-    try{nvApkReport((g&&g.lines)||['الفحص: فشل']);}catch(e){}
-    return;
-  }
-  /* كارت التأكيد لو رمى استثناء، الافتراضي رفض مش تطبيق: عرض الكارت اللي فشل مش إذن. */
-  var pick='later';
-  try{pick=await nvApkCard('نسخة '+f.vc+' جاهزة','الفحص مطابق: نفس التوقيع، والنسخة أحدث، ومفيش دالة اتشالت.');}
-  catch(e){
-    pick='later';
-    try{nvUpMsg('كارت التأكيد مش اشتغل ('+String((e&&e.message)||e).slice(0,60)+')، فمش هثبت من غير موافقة واضحة.');}catch(_){}
-  }
-  if(pick==='report'){try{nvApkReport(g.lines);}catch(e){}return;}
-  if(pick!=='apply'){
-    try{if(window.NovaApk&&NovaApk.clearStaged){NovaApk.clearStaged();}}catch(e){}
-    nvUpMsg('مش هطبق حاجة. النسخة اللي عندك زي ما هي.');
-    return;
-  }
-  stage='بفتح شاشة التثبيت';
-  localStorage.setItem('aiBuildSeen',f.tag);
-  Android.installApk(nvB64(new Uint8Array(ab)),'Nova-'+f.vc+'.apk');
-  nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء.');
- }catch(e){var m=(e&&e.message)||String(e);if(e instanceof TypeError){m+=' (غالبا المتصفح منع التنزيل المباشر، استخدم "افتح التحميل")';}nvUpMsg('وقف عند "'+stage+'": '+m);}
+  if(sent){return;}
+  /* نسخة التطبيق أقدم من الجسر ده: التطبيق نفسه يفتح التنزيل بدل ما يقول للمستخدم يعمله. */
+  nvUpMsg('التطبيق المثبّت أقدم من إنه ينزّل التحديث لوحده، ففتحت التنزيل في المتصفح.');
+  try{Android.openInBrowser(f.apk);}catch(e){try{window.open(f.apk,'_blank');}catch(_e){}}
+ }catch(e){var m=(e&&e.message)||String(e);nvUpMsg('وقف عند "'+stage+'": '+m);}
 }
 function nvUpOpen(){if(!window.__upUrl){nvUpMsg('اضغط تشيك الأول.');return;}localStorage.setItem('aiBuildSeen',window.__upId||'');if(window.Android&&Android.openInBrowser){Android.openInBrowser(window.__upUrl);}else{window.open(window.__upUrl,'_blank');}}
 
