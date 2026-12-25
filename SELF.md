@@ -21,7 +21,7 @@
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، kbBigCancel، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، تمام، إلغاء، الصلاحيات، حدّث الحالة، نفّذ
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، kbBigCancel، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، تمام، إلغاء، الصلاحيات، حدّث الحالة، نفّذ
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -39,7 +39,7 @@
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1613
-  - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
+  - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:3045
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:11000
@@ -57,6 +57,10 @@
 | voiceBtn | زرار toggleVoice | toggleVoice() | بدون نت |
 | gear | زرار toggleSettings | toggleSettings() | بدون نت |
 | (بلا id) | back | toggleSettings() | back |
+| (بلا id) | حفظ التوكن | nvUpSaveTok() | حفظ التوكن |
+| (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
+| (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
+| (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
 | offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | الوضع بدون نت: مقفول |
 | diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
 | rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | فلتر الهدير (تحت 20 هرتز): شغال |
@@ -122,10 +126,6 @@
 | (بلا id) | جهز طلب التعديل | nvSendReq() | جهز طلب التعديل |
 | (بلا id) | امسح السجل | localStorage.removeItem('aiNvLog');nvCheckUI() | امسح السجل |
 | dryBtn | وضع التجربة: ... | dryTog() | وضع التجربة: ... |
-| (بلا id) | حفظ التوكن | nvUpSaveTok() | حفظ التوكن |
-| (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
-| (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
-| (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
 | (بلا id) | اختار ملف قاعدة الكتب | nvKbImport() | اختار ملف قاعدة الكتب |
 | (بلا id) | حدّث الحالة | nvKbStatus() | حدّث الحالة |
 | kbBigPick | اختار ملف المانيفست | kbBigPick() | اختار ملف المانيفست |

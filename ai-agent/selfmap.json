@@ -100,10 +100,6 @@
         "جهز طلب التعديل",
         "امسح السجل",
         "dryBtn",
-        "حفظ التوكن",
-        "تشيك على آخر نسخة",
-        "حمّل وثبّت مباشرة",
-        "افتح التحميل",
         "اختار ملف قاعدة الكتب",
         "حدّث الحالة",
         "kbBigPick",
@@ -297,6 +293,10 @@
       "opensWith": "openSettings",
       "line": 1613,
       "buttons": [
+        "حفظ التوكن",
+        "تشيك على آخر نسخة",
+        "حمّل وثبّت مباشرة",
+        "افتح التحميل",
         "offSetBtn",
         "diagBigBtn",
         "rumbleBtn",
@@ -507,6 +507,54 @@
       "label": "back",
       "handler": "toggleSettings()",
       "where": "back",
+      "line": 688,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "حفظ التوكن",
+      "handler": "nvUpSaveTok()",
+      "where": "حفظ التوكن",
+      "line": 688,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "تشيك على آخر نسخة",
+      "handler": "nvUpCheck()",
+      "where": "تشيك على آخر نسخة",
+      "line": 688,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "حمّل وثبّت مباشرة",
+      "handler": "nvUpInstall()",
+      "where": "حمّل وثبّت مباشرة",
+      "line": 688,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "افتح التحميل",
+      "handler": "nvUpOpen()",
+      "where": "افتح التحميل",
       "line": 688,
       "keys": [
         "زرار",
@@ -1337,54 +1385,6 @@
       "label": "وضع التجربة: ...",
       "handler": "dryTog()",
       "where": "وضع التجربة: ...",
-      "line": 700,
-      "keys": [
-        "زرار",
-        "زر"
-      ]
-    },
-    {
-      "kind": "button",
-      "id": "(بلا id)",
-      "label": "حفظ التوكن",
-      "handler": "nvUpSaveTok()",
-      "where": "حفظ التوكن",
-      "line": 700,
-      "keys": [
-        "زرار",
-        "زر"
-      ]
-    },
-    {
-      "kind": "button",
-      "id": "(بلا id)",
-      "label": "تشيك على آخر نسخة",
-      "handler": "nvUpCheck()",
-      "where": "تشيك على آخر نسخة",
-      "line": 700,
-      "keys": [
-        "زرار",
-        "زر"
-      ]
-    },
-    {
-      "kind": "button",
-      "id": "(بلا id)",
-      "label": "حمّل وثبّت مباشرة",
-      "handler": "nvUpInstall()",
-      "where": "حمّل وثبّت مباشرة",
-      "line": 700,
-      "keys": [
-        "زرار",
-        "زر"
-      ]
-    },
-    {
-      "kind": "button",
-      "id": "(بلا id)",
-      "label": "افتح التحميل",
-      "handler": "nvUpOpen()",
-      "where": "افتح التحميل",
       "line": 700,
       "keys": [
         "زرار",
