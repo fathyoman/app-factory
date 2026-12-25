@@ -137,7 +137,13 @@ class AgentLoopRobustnessTest {
             if (tapped) "{\"action\":\"done\",\"why\":\"فتحت الكاميرا\"}"
             else { tapped = true; "{\"action\":\"tap\",\"index\":0}" }
         }
-        val r = loop(m, Ui()).run("افتح الكاميرا") { }
+        /* دليل الإنجاز بقى: الشاشة اتغيرت *و* كلمة الهدف ظهرت بعد الفعل.
+           الشاشة اللي اتغيرت لوحدها مش دليل — الحالة دي متغطية في AgentLoopGoalProofTest. */
+        val ui = object : Ui() {
+            override fun screenText(): String =
+                if (tapped) "[0] Text \"الكاميرا\"" else "[0] Button \"الرئيسية\""
+        }
+        val r = loop(m, ui).run("افتح الكاميرا") { }
         assertEquals("خلصت: فتحت الكاميرا", r)
     }
 }

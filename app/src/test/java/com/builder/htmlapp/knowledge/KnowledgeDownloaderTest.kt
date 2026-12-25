@@ -78,12 +78,31 @@ class KnowledgeDownloaderTest {
         var calls = 0
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { calls++ == 0 }, verifyDb = { null },
+            /* سبب الوقوف بقى جاي من الجسر (واي فاي / بيانات مقفولة / الباقة خلصت) — بيتقال زي ما هو. */
+            netWhy = { "واقف: مستني واي فاي" },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
-        assertTrue(r.why.contains("واي فاي"))
+        assertTrue("السبب لازم يبان زي ما الجسر قاله: ${r.why}", r.why.contains("واي فاي"))
+        assertEquals("القاعدة الشغالة ما اتلمستش", 5, target.length().toInt())
+    }
+
+    @Test
+    fun `a stop with no reason from the bridge still says the network is out`() {
+        val dir = tmp.newFolder("k2")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db").apply { writeBytes(bytesOf(5, 'z')) }
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { false }, verifyDb = { null },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue("لازم يقول إن الشبكة مش متاحة: ${r.why}", r.why.contains("الشبكة"))
         assertEquals("القاعدة الشغالة ما اتلمستش", 5, target.length().toInt())
     }
 
