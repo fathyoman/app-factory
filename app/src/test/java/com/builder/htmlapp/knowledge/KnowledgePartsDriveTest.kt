@@ -66,6 +66,7 @@ class KnowledgePartsDriveTest {
             dir = tmp.newFolder(),
             freeBytes = { 10L * 1024 * 1024 * 1024 },
             onWifi = { true },
+            verifyDb = { null },
             fetchPart = { url, _, f -> seen.add(url); body(f); true },
             lastContentType = { contentTypes[minOf(i++, contentTypes.size - 1)] },
             gunzip = { _, _ -> true },

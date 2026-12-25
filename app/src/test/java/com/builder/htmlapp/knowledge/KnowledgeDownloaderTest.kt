@@ -77,7 +77,7 @@ class KnowledgeDownloaderTest {
         val target = File(dir, "salma.db").apply { writeBytes(bytesOf(5, 'z')) }
         var calls = 0
         val d = KnowledgeDownloader(
-            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { calls++ == 0 },
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { calls++ == 0 }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
             gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
         )
