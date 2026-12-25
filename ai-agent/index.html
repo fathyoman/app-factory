@@ -12030,29 +12030,36 @@ async function send(source){
         /* مفيش اقتراحات خالص = غالبًا مش طلب تطبيق (زي «افتح الرابط») → نكمّل عادي. */
       }
     }
-    /* ===== أمر «نزّل المكتبة» من الشات (فتحي، ٢٥ ديسمبر) =====
-     * «ما تنزل لي حزمة لينوفا هي اللي تتولى موضوع التنزيل… اقول لها نزلي المكتبه تفحص نفسها
-     * وتنزل، وخلي بالك برده ساعتها عندها ساعات ردود جاهزه على بعض الكلمات».
-     * عشان كده البلوك ده **قبل** بنك الردود، والتنفيذ على نفس مسار الإعدادات
-     * (NovaKnowledge.downloadParts) — مفيش مسار تنزيل جديد، ومفيش تنزيل بيتقال إنه بدأ وهو مابدأش.
+    /* ===== التنزيل من الكلام: البوابة بتحقن حقائق، والموديل هو اللي بيرد =====
+     * فتحي (٢٥ ديسمبر): «لما اقول لها كلمه في حاجه عايزه تتنزل، لوحدها تفحص نفسها وتشوف ايه
+     * الحاجات اللي ممكن تتنزل، وتقول لي في كذا وكذا وكذا، اقول لها نزلي كذا. كلام مفهوم مش
+     * رد جاهز». وبعدها: «مش عايز ردود جاهزه عايز اتفكر في الكلام».
+     * فالقاعدة هنا زي ١٣٣٧: البوابة بتقرا الحالة الحقيقية (مكتبة + موديل + كتالوج) وبتتحقن في
+     * السياق، والموديل هو اللي بيصيغ الرد ويسأل. البوابة عمرها ما بترد جملة محفوظة.
+     * التنفيذ بعد الاختيار بس: بيشتغل على نفس المسارات الموجودة (downloadParts / download)،
+     * وكلامه مبني على الأرقام الحية مش على نص ثابت.
      */
     if(_t&&!pendingAttach){
-      var _lc=null;
-      try{_lc=nvLibCmd(_t);}catch(e){_lc=null;}
-      if(_lc&&_lc.reply){
-        var _lrep=_lc.reply;
-        if(_lc.check){try{_lrep=(await _lc.check())||_lrep;}catch(e){}}
-        addMsg('me',_t);
-        _i.value='';
-        addMsg('bot',_lrep);
-        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_lrep);HIST.push({role:'model',text:_lrep,ts:Date.now()});}catch(e){}
-        try{if((voiceOn||liveOn)&&window.Android){speakReply(_lrep);}}catch(e){}
-        if(_lc.action==='started'){try{nvLibWatch();}catch(e){}}
-        return;
+      var _dp=null;
+      try{_dp=nvDlPick(_t);}catch(e){_dp=null;}
+      if(_dp){
+        var _dr=null;
+        try{_dr=nvDlRun(_dp);}catch(e){_dr=null;}
+        if(_dr&&_dr.reply){
+          var _drep=_dr.reply;
+          if(_dr.check){try{_drep=(await _dr.check())||_drep;}catch(e){}}
+          addMsg('me',_t);
+          _i.value='';
+          addMsg('bot',_drep);
+          try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_drep);HIST.push({role:'model',text:_drep,ts:Date.now()});}catch(e){}
+          try{if((voiceOn||liveOn)&&window.Android){speakReply(_drep);}}catch(e){}
+          if(_dr.action==='started'){try{nvDlWatch();}catch(e){}}
+          return;
+        }
       }
     }
-/* ===== أدوات أمر المكتبة ===== */
-function nvLibNorm(x){
+/* ===== أدوات مسار التنزيل من الكلام ===== */
+function nvDlNorm(x){
   return String(x==null?'':x)
     .replace(/[\u064B-\u0652\u0640\u0670]/g,'')
     .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
@@ -12060,91 +12067,173 @@ function nvLibNorm(x){
     .replace(/[؟?!.،,]+$/,'')
     .replace(/\s+/g,' ').trim().toLowerCase();
 }
-function nvLibMb(b){var n=Number(b)||0;return Math.round(n/1048576);}
-/* الأمر: فعل + «المكتبة» (وبعدها «الكبيرة» اختياري)، ومسموح «لي/لنا» و«يا نوفا» و«من فضلك».
-   الرسالة الطويلة بتترفض من الأول: الكلمة لوحدها في نص كلام مش أمر. */
-function nvLibIntent(txt){
-  var s=nvLibNorm(txt);
-  if(!s||s.length>48){return null;}
-  s=s.replace(/^(يا )?نوفا /,'').replace(/^من فضلك /,'').replace(/^لو سمحت /,'').replace(/^ممكن /,'');
-  var verb='(نزل|نزلي|نزلها|نزلوا|حمل|حملي|حملها|ابدا|ابدئي|شغل|شغلي)';
-  var obj='(المكتبه|مكتبه)( الكبيره)?';
-  var re=new RegExp('^'+verb+' (لي |لنا |لى )?(تنزيل |تحميل )?'+obj+'( من جديد)?$');
-  var m=s.match(re);
-  if(m){return {kind:'download',again:!!m[m.length-1]};}
-  if(/^(وصلت|وصل|فين|خلصت|نزلت|كملت|اخبار)/.test(s)&&/المكتبه|مكتبه/.test(s)){return {kind:'status'};}
+function nvDlMb(b){var n=Number(b)||0;return Math.round(n/1048576);}
+/* البوابة: بتقرر بس «الحقائق دي لها لازمة في الرسالة دي؟» — مفيش رد هنا.
+   الرسالة الطويلة بتترفض زي nvCommandish في v80: الكلمة وسط كلام مش طلب. */
+function nvDlAsk(txt){
+  var t=String(txt||'');
+  if(!t||t.length>160){return false;}
+  var words=t.trim().split(/\s+/).length;
+  if(words>14){return false;}
+  if(!/نزل|نزّل|تنزيل|تحميل|حمّل|حمل|يتنزل|تنزلها|المتاح|متاح|ينفع يتنزل|عايز انزل|عايز أنزل|عايز احمل/i.test(t)){return false;}
+  return true;
+}
+/* الحقائق: كل رقم هنا من الجسور. مفيش رقم مكتوب في الصفحة. */
+function nvDlFacts(){
+  var items=[],lines=[];
+  var K=null;try{K=window.NovaKnowledge||null;}catch(e){K=null;}
+  if(K&&K.status){
+    var p={};try{p=(JSON.parse(K.status()||'null')||{}).parts||{};}catch(e){p={};}
+    var total=Number(p.total)||0,done=Number(p.done)||0,mb=nvDlMb(p.allBytes);
+    if(p.known){
+      var state=p.running?'بتنزل دلوقتي':(p.installed?'منزّلة ومركّبة':'متاحة مش منزّلة');
+      items.push({key:'library',label:'المكتبة الكبيرة',words:'المكتبة مكتبة library',state:state,
+        sizeLabel:mb+' ميجا',total:total,done:done,why:p.why||''});
+      lines.push('- المكتبة الكبيرة: '+total+' جزء، '+mb+' ميجا مضغوطة · '+state+
+        (p.running?(' · وصلت '+done+' من '+total+' جزء'):'')+(p.why?(' · واقفة: '+p.why):''));
+    }else{
+      lines.push('- المكتبة الكبيرة: مفيش مانيفست مكتبة في النسخة دي، فمش متاحة.');
+    }
+  }
+  try{
+    var b=(typeof brainB==='function')?brainB():null;
+    if(b&&b.statusJson){
+      var j={};try{j=JSON.parse(b.statusJson());}catch(e){j={};}
+      if(j.tierModel){
+        var bstate=j.ready?'جاهز على الموبايل':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.reason||'مش منزّل')));
+        items.push({key:'brain',label:String(j.tierModel),words:'الموديل موديل model '+String(j.tierModel),state:bstate,
+          sizeLabel:String(j.sizeLabel||''),why:String(j.reason||'')});
+        lines.push('- موديل الدماغ الحالي ('+String(j.tierModel)+' · '+String(j.sizeLabel||'')+'): '+bstate);
+      }
+    }
+  }catch(e){}
+  try{
+    var N=(typeof catB==='function')?catB():null;
+    if(N&&N.rows){
+      var dev=N.device((typeof catStatus==='function'?catStatus():null)||{});
+      var rows=N.rows(dev)||[];
+      var shown=0;
+      for(var i=0;i<rows.length&&shown<6;i++){
+        var r=rows[i];
+        if(r.verdictKind!=='fits'&&r.verdictKind!=='needs-ram'){continue;}
+        shown++;
+        items.push({key:'cat:'+r.id,label:r.name,words:String(r.id)+' '+String(r.name),state:r.installed?'منزّل':'متاح',
+          sizeLabel:r.sizeLabel,why:r.verdictKind==='needs-ram'?r.verdictWhy:''});
+        lines.push('- '+r.name+' ('+r.sizeLabel+'): '+(r.installed?'منزّل':'متاح للتنزيل')+' · '+r.verdictLabel+
+          (r.verdictKind==='needs-ram'?(' · '+r.verdictWhy):''));
+      }
+      if(!shown){lines.push('- كتالوج الموديلات: مفيش موديل ينفع على الجهاز ده بالقياس الحالي.');}
+    }
+  }catch(e){}
+  return {items:items,lines:lines};
+}
+/* الاختيار بيفضل مفتوح ١٠ دقايق بعد ما القايمة تتعرض، وبيتطابق مع اللي اتعرض فعلًا. */
+var nvDlOffer=null;
+function nvDlOfferSet(items){nvDlOffer={at:Date.now(),items:items||[]};}
+function nvDlOfferGet(){
+  if(!nvDlOffer){return null;}
+  if(Date.now()-nvDlOffer.at>600000){nvDlOffer=null;return null;}
+  return nvDlOffer;
+}
+function nvDlPick(txt){
+  var o=nvDlOfferGet();
+  if(!o||!o.items||!o.items.length){return null;}
+  var s=nvDlNorm(txt);
+  if(!s||s.length>80){return null;}
+  for(var i=0;i<o.items.length;i++){
+    var w=String(o.items[i].words||'').split(' ').filter(Boolean);
+    for(var j=0;j<w.length;j++){
+      var nw=nvDlNorm(w[j]);
+      if(nw&&nw.length>2&&s.indexOf(nw)>=0){return o.items[i];}
+    }
+  }
+  var ord=['الاول','التاني','التانى','التالت','الرابع','الخامس','السادس'];
+  for(var k=0;k<ord.length&&k<o.items.length;k++){
+    if(s.indexOf(ord[k])>=0){return o.items[k];}
+  }
   return null;
 }
-/* الحالة بتيجي من الجسر بس: مفيش تخمين ولا «تمام» من غير تنفيذ. */
-function nvLibState(K){
-  var st=null;
-  try{st=JSON.parse(K.status()||'null');}catch(e){st=null;}
-  return (st&&st.parts)||{};
-}
-function nvLibCmd(txt,K){
-  var it=nvLibIntent(txt);
-  if(!it){return null;}
-  K=K||(function(){try{return window.NovaKnowledge||null;}catch(e){return null;}})();
-  if(!K||!K.status){return {reply:'تنزيل المكتبة محتاج نسخة أحدث من التطبيق — جسر المكتبة مش موجود في النسخة دي.',action:'none'};}
-  var p=nvLibState(K);
-  var total=Number(p.total)||0, done=Number(p.done)||0;
-  var progress=done+' من '+total+' جزء ('+nvLibMb(p.bytes)+' من '+nvLibMb(p.allBytes)+' ميجا)';
-  if(it.kind==='status'){
-    if(p.running){return {reply:'شغالة دلوقتي: '+progress+'.',action:'status'};}
-    if(p.installed){return {reply:'المكتبة منزّلة ومركّبة: '+total+' جزء، '+nvLibMb(p.allBytes)+' ميجا مضغوطة.',action:'status'};}
-    if(p.why){return {reply:'واقفة: '+p.why,action:'status'};}
-    return {reply:'لسه مابدأتش. قول «نزّل المكتبة» وأنا أبدأ.',action:'status'};
-  }
-  if(p.running){return {reply:'التنزيل شغال خلاص — وصل '+progress+'. مش هبدأ واحد تاني.',action:'running'};}
-  if(p.installed&&!it.again){return {reply:'المكتبة منزّلة ومركّبة خلاص ('+total+' جزء). لو عايز تنزّلها من جديد قول «نزّل المكتبة من جديد».',action:'installed'};}
-  if(!p.known){return {reply:'مفيش مانيفست مكتبة في النسخة دي، فمفيش حاجة أبدأها.',action:'none'};}
-  var ok=false;
-  try{ok=!!K.downloadParts();}catch(e){ok=false;}
-  if(!ok){
-    var p2=nvLibState(K);
-    return {reply:(p2.why?('مبدأتش: '+p2.why):'مبدأتش — والسبب مش مكتوب في النسخة دي. جرّب من الإعدادات.'),action:'refused'};
-  }
-  var gb=Math.round((Number(p.allBytes)||0)/1e8)/10;
-  var first='بدأت — '+total+' جزء، '+gb+' جيجا. هقولك كل ما توصل مرحلة، ولما تخلص.';
-  return {
-    reply:first,
-    action:'started',
-    /* بعد ثانيتين: لو الجسر وقف (واي فاي/مساحة) بنقول السبب بدل «بدأت» الكدّابة. */
-    check:function(){
-      return new Promise(function(res){
-        setTimeout(function(){
-          var p3=nvLibState(K);
-          if(p3.running){res(first);return;}
-          if(p3.why){res('مبدأتش: '+p3.why);return;}
-          if(p3.installed){res('المكتبة كانت منزّلة خلاص ('+(Number(p3.total)||0)+' جزء).');return;}
-          res(first);
-        },1800);
-      });
+/* التنفيذ: نفس المسارات الموجودة، والكلام من الأرقام الحية. */
+function nvDlRun(it){
+  var K=null;try{K=window.NovaKnowledge||null;}catch(e){K=null;}
+  var total=Number(it.total)||0,done=Number(it.done)||0;
+  if(it.key==='library'){
+    if(!K||!K.downloadParts){return {reply:'تنزيل المكتبة محتاج نسخة أحدث من التطبيق — جسر المكتبة مش موجود في النسخة دي.',action:'none'};}
+    /* الحالة الحية مش لقطة القايمة: القايمة ممكن تكون اتعرضت من دقيقة. */
+    var live={};try{live=(JSON.parse(K.status()||'null')||{}).parts||{};}catch(e){live={};}
+    if(live.running){
+      return {reply:'المكتبة بتنزل خلاص — وصلت '+(Number(live.done)||0)+' من '+(Number(live.total)||total)+' جزء. مش هبدأ واحد تاني.',action:'running'};
     }
-  };
+    var ok=false;try{ok=!!K.downloadParts();}catch(e){ok=false;}
+    if(!ok){
+      var p2={};try{p2=(JSON.parse(K.status()||'null')||{}).parts||{};}catch(e){p2={};}
+      return {reply:(p2.why?('مبدأتش: '+p2.why):'مبدأتش — والسبب مش مكتوب في النسخة دي. جرّب من الإعدادات.'),action:'refused'};
+    }
+    return {reply:'بدأت تنزيل المكتبة — '+total+' جزء'+(it.sizeLabel?('، '+it.sizeLabel):'')+'. هقولك كل ما توصل مرحلة، ولما تخلص.',action:'started',
+      check:function(){
+        return new Promise(function(res){
+          setTimeout(function(){
+            var p3={};try{p3=(JSON.parse(K.status()||'null')||{}).parts||{};}catch(e){p3={};}
+            if(p3.running){res('بدأت تنزيل المكتبة — '+total+' جزء، '+(nvDlMb(p3.allBytes))+' ميجا. هقولك كل ما توصل مرحلة، ولما تخلص.');return;}
+            if(p3.why){res('مبدأتش: '+p3.why);return;}
+            if(p3.installed){res('المكتبة كانت منزّلة خلاص ('+(Number(p3.total)||0)+' جزء).');return;}
+            res('بدأت تنزيل المكتبة — '+total+' جزء'+(it.sizeLabel?('، '+it.sizeLabel):'')+'.');
+          },1800);
+        });
+      }};
+  }
+  if(it.key==='brain'){
+    var b=null;try{b=brainB();}catch(e){b=null;}
+    if(!b||!b.download){return {reply:'تنزيل الموديل مش موجود في النسخة دي.',action:'none'};}
+    if(it.state&&it.state.indexOf('بينزل')===0){return {reply:'الموديل '+it.label+' بينزل خلاص ('+it.state+'). مش هبدأ تاني.',action:'running'};}
+    try{b.download();}catch(e){return {reply:'التنزيل مابدا: '+((e&&e.message)||e),action:'refused'};}
+    return {reply:'بدأت تنزيل '+it.label+(it.sizeLabel?(' ('+it.sizeLabel+')'):'')+'. هقولك لما يخلص.',action:'started',
+      check:function(){
+        return new Promise(function(res){
+          setTimeout(function(){
+            var j={};try{j=JSON.parse(b.statusJson());}catch(e){j={};}
+            if(j.state==='DOWNLOADING'||j.state==='PARTIAL'){res('بدأت تنزيل '+it.label+' — '+it.state+''+'.');return;}
+            if(j.reason){res('مبدأتش: '+j.reason);return;}
+            res('بدأت تنزيل '+it.label+'.');
+          },1800);
+        });
+      }};
+  }
+  var id=String(it.key||'').replace(/^cat:/,'');
+  var A=null;try{A=window.Android||null;}catch(e){A=null;}
+  var m=(typeof catRaw==='function')?catRaw(id):null;
+  var js=(typeof catDescJson==='function')?catDescJson(m):'';
+  if(!js){return {reply:'الموديل ده مش جاهز للتنزيل.',action:'none'};}
+  if(!A||!A.catalogSelect){return {reply:'الكتالوج مش موجود في النسخة دي — التطبيق محتاج تحديث.',action:'none'};}
+  var sel=null;try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  if(!sel||!sel.ok){return {reply:'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'),action:'refused'};}
+  var bb=null;try{bb=brainB();}catch(e){bb=null;}
+  if(!bb||!bb.download){return {reply:'زرار التنزيل مش موجود في النسخة دي.',action:'none'};}
+  try{bb.download();}catch(e){return {reply:'التنزيل مابدا: '+((e&&e.message)||e),action:'refused'};}
+  return {reply:'بدأت تنزيل '+it.label+(it.sizeLabel?(' ('+it.sizeLabel+')'):'')+'. هقولك لما يخلص.',action:'started'};
 }
-/* متابعة حقيقية: كل ٣٠ ثانية من حالة الجسر نفسها، ورسالة واحدة عند الخلاص أو الوقوف. */
-var nvLibWatchTimer=null,nvLibWatchMarks={};
-function nvLibWatch(){
-  if(nvLibWatchTimer){return;}
+/* متابعة حقيقية: من حالة الجسر نفسها، ورسالة واحدة عند الخلاص أو الوقوف. */
+var nvDlWatchTimer=null,nvDlWatchMarks={};
+function nvDlWatch(){
+  if(nvDlWatchTimer){return;}
   var K=null;try{K=window.NovaKnowledge||null;}catch(e){K=null;}
   if(!K||!K.status){return;}
-  nvLibWatchMarks={};
-  nvLibWatchTimer=setInterval(function(){
-    var p=nvLibState(K);
+  nvDlWatchMarks={};
+  nvDlWatchTimer=setInterval(function(){
+    var p={};try{p=(JSON.parse(K.status()||'null')||{}).parts||{};}catch(e){p={};}
     if(p.running){
-      var total=Number(p.total)||0, done=Number(p.done)||0;
+      var total=Number(p.total)||0,done=Number(p.done)||0;
       var pc=total?Math.floor(100*done/total):0;
       var mark=pc>=75?75:(pc>=50?50:(pc>=25?25:0));
-      if(mark&&!nvLibWatchMarks[mark]){
-        nvLibWatchMarks[mark]=1;
-        try{addMsg('bot','المكتبة: '+done+' من '+total+' جزء ('+pc+'٪ · '+nvLibMb(p.bytes)+' من '+nvLibMb(p.allBytes)+' ميجا).');}catch(e){}
+      if(mark&&!nvDlWatchMarks[mark]){
+        nvDlWatchMarks[mark]=1;
+        try{addMsg('bot','المكتبة: '+done+' من '+total+' جزء ('+pc+'٪ · '+nvDlMb(p.bytes)+' من '+nvDlMb(p.allBytes)+' ميجا).');}catch(e){}
       }
       return;
     }
-    clearInterval(nvLibWatchTimer);nvLibWatchTimer=null;
+    clearInterval(nvDlWatchTimer);nvDlWatchTimer=null;
     try{
-      if(p.installed){addMsg('bot','خلصت المكتبة واتركبت: '+(Number(p.total)||0)+' جزء، '+nvLibMb(p.allBytes)+' ميجا مضغوطة.');}
+      if(p.installed){addMsg('bot','خلصت المكتبة واتركبت: '+(Number(p.total)||0)+' جزء، '+nvDlMb(p.allBytes)+' ميجا مضغوطة.');}
       else if(p.why){addMsg('bot','تنزيل المكتبة وقف: '+p.why);}
       else{addMsg('bot','تنزيل المكتبة وقف من غير سبب مكتوب — الحالة في الإعدادات.');}
     }catch(e){}
@@ -12397,6 +12486,20 @@ async function nvOtaAnswer(){
         var _gfact='';
         try{_gfact=nvGateReply();}catch(e){_gfact='';}
         if(_gfact){NV_FACTS.push('قدرة فحص الحزمة: '+_gfact);}
+      }catch(e){}
+    }
+    /* التنزيل: البوابة بتفتح لو الموضوع تنزيل، وبتتحقن الحالة الحقيقية — والرد للموديل.
+       (فتحي، ٢٥ ديسمبر: «لوحدها تفحص نفسها وتشوف ايه الحاجات اللي ممكن تتنزل… كلام مفهوم مش
+       رد جاهز»). مفيش جملة محفوظة هنا: البوابة بتضيف حقائق وبس. */
+    if(_t&&!pendingAttach&&nvDlAsk(_t)){
+      try{
+        var _dlf=nvDlFacts();
+        if(_dlf.items.length){
+          NV_FACTS.push('حاجات ينفع تتنزّل على الجهاز ده دلوقتي — دي حالة حقيقية من الجهاز، استخدمها بالنص ومتقولش حاجة مش فيها. لو المستخدم عايز ينزّل، اعرض اللي ينفعه بالاسم والحجم وحالته واسأله يختار، ولو الطلب مش واضح اسأله سؤال توضيحي واحد:\n'+_dlf.lines.join('\n'));
+          nvDlOfferSet(_dlf.items);
+        }else{
+          NV_FACTS.push('مفيش حاجة متاحة للتنزيل على الجهاز ده دلوقتي (الحالة الحقيقية من الجهاز). لو المستخدم طلب تنزيل، قول له كده بالسبب اللي عندك، ومتخترعش حاجة.');
+        }
       }catch(e){}
     }
     /* سؤال إجابته مع الموبايل نفسه (الساعة، التاريخ، اليوم): بيترد عليه هنا قبل أي موديل وقبل
