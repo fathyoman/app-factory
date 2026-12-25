@@ -196,8 +196,17 @@ test('من غير أرقام جهاز مفيش قرار', () => {
 /* ===== الشاشة: المقطع نفسه موجود، وبيقول الحقيقة ===== */
 const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
-function pageWorld() {
-  const ctx = { console: { log() {} }, JSON, String, Number, Math, RegExp, Object, Array, document: null };
+function pageWorld(extra = {}) {
+  /* الصفحة في التست مالهاش DOM ولا جسر ولا شاشة دماغ — بنحط بدالهم الحد الأدنى اللي المقطع
+     بينده، عشان نختبر القرار والكلام مش الرسم. */
+  const ctx = {
+    console: { log() {} }, JSON, String, Number, Math, RegExp, Object, Array,
+    document: { getElementById() { return null; } },
+    nvSay() {},
+    brainRefresh() {},
+    setTimeout() {},
+    ...extra
+  };
   ctx.window = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -208,6 +217,18 @@ function pageWorld() {
   assert.ok(a > 0 && b > a, 'مقطع كتالوج الموديلات مش موجود في الصفحة');
   vm.runInContext(PAGE.slice(a, b), ctx);
   return ctx;
+}
+
+/* جسر مزيّف: بيسجّل كل نداء ويرجّع اللي التست عايزه. */
+function fakeBridge(answers = {}) {
+  const calls = [];
+  const android = {
+    catalogCheck: (js) => { calls.push(['check', js]); return JSON.stringify(answers.check || { ok: true, installed: false, chosen: false }); },
+    catalogSelect: (js) => { calls.push(['select', js]); return JSON.stringify(answers.select || { ok: true, id: 'qwen3-5-4b' }); },
+    catalogDelete: () => { calls.push(['delete']); return JSON.stringify(answers.del || { ok: true, next: 'خفيف' }); }
+  };
+  const brain = { download: () => { calls.push(['download']); } };
+  return { android, brain, calls };
 }
 
 test('الصفحة فيها الملفين والمقطع والقايمة', () => {
@@ -238,6 +259,55 @@ test('سطر الجهاز بيقول نفس رقم شاشة الدماغ', () =>
   assert.ok(line.includes('2187'), 'الرام الفاضية في الكارت مش زي الدماغ: ' + line);
   assert.ok(line.includes('10466'), 'المساحة في الكارت مش زي الدماغ: ' + line);
   assert.ok(!line.includes('8037'), 'الكارت لسه بيحسب بمليون بدل ١٠٢٤²: ' + line);
+});
+
+test('موديل بملف صور بيتقفل بزراير بسبب مكتوب', () => {
+  const ctx = pageWorld();
+  const vision = ctx.NovaCatalog.catalog().filter((m) => m.download && m.download.mmproj)[0];
+  const r = ctx.NovaCatalog.row(vision, HIS_PHONE);
+  const html = ctx.catBtns(r);
+  assert.ok(!html.includes('catDownload('), 'موديل الصور ليه زرار تنزيل: ' + html);
+  assert.ok(html.includes('محتاج ملفين'), 'السبب مش مكتوب: ' + html);
+});
+
+test('موديل منزّل بيوري «شغّل ده» و«احذف»، ومش منزّل بيوري «نزّل»', () => {
+  const on = fakeBridge({ check: { ok: true, installed: true, chosen: false } });
+  const ctxOn = pageWorld({ Android: on.android });
+  const m = ctxOn.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
+  const htmlOn = ctxOn.catBtns(ctxOn.NovaCatalog.row(m, HIS_PHONE));
+  assert.ok(htmlOn.includes('catRun('), 'مفيش زرار تشغيل لموديل منزّل');
+  assert.ok(htmlOn.includes('catDelete('), 'مفيش زرار حذف لموديل منزّل');
+  assert.ok(!htmlOn.includes('catDownload('), 'موديل منزّل لسه بيعرض تنزيل');
+
+  const off = fakeBridge({ check: { ok: true, installed: false, chosen: false } });
+  const ctxOff = pageWorld({ Android: off.android });
+  const htmlOff = ctxOff.catBtns(ctxOff.NovaCatalog.row(m, HIS_PHONE));
+  assert.ok(htmlOff.includes('catDownload('), 'موديل مش منزّل مفيش زرار تنزيل');
+  assert.ok(!htmlOff.includes('catRun('), 'موديل مش منزّل بيعرض تشغيل');
+});
+
+test('التنزيل: اختيار الأول، ورفض الجسر بيتقال ومفيش تنزيل بعده', () => {
+  const bad = fakeBridge({ select: { ok: false, why: 'المساحة مش كفاية' } });
+  const ctx = pageWorld({ Android: bad.android, brainB: () => bad.brain });
+  const m = ctx.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
+  ctx.catDownload(m.id);
+  const kinds = bad.calls.map((c) => c[0]);
+  assert.equal(JSON.stringify(kinds), JSON.stringify(['select']), 'الجسر اتنادى غلط: ' + kinds.join(','));
+  assert.ok(!kinds.includes('download'), 'نزّل بعد ما الاختيار اترفض');
+
+  const good = fakeBridge();
+  const ctx2 = pageWorld({ Android: good.android, brainB: () => good.brain });
+  ctx2.catDownload(m.id);
+  const kinds2 = good.calls.map((c) => c[0]);
+  assert.equal(JSON.stringify(kinds2), JSON.stringify(['select', 'download']), 'الترتيب غلط: ' + kinds2.join(','));
+});
+
+test('الحذف بيرجّع اسم اللي هيشتغل مكان الموديل', () => {
+  const br = fakeBridge({ del: { ok: true, next: 'Qwen3-0.6B' } });
+  const ctx = pageWorld({ Android: br.android, brainB: () => br.brain });
+  const m = ctx.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
+  ctx.catDelete(m.id);
+  assert.ok(br.calls.map((c) => c[0]).includes('delete'), 'الحذف ماتنداش');
 });
 
 test('رخصة الريبو المختلفة بتتعرض، مش بتختفي', () => {

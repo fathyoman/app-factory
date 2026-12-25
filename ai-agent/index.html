@@ -1894,6 +1894,29 @@ function catColor(kind){
   if(kind==='no-link'||kind==='no-device'){return '#64748b';}
   return '#b91c1c';
 }
+/* الموديل الخام من الكتالوج (repo/revision/file/bytes/sha) لصف معيّن — الشاشة بتبعت منه للجسر. */
+function catRaw(id){
+  var N=catB();if(!N){return null;}
+  var list=N.catalog()||[];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].id===id){return list[i];}}
+  return null;
+}
+/* البيانات اللي الجسر بياخدها: نفس اللي في الملف المولّد، من غير أي حساب هنا. */
+function catDesc(m){
+  if(!m||!m.download){return null;}
+  var d=m.download;
+  if(d.state!=='pinned'||!d.repo||!d.revision||!d.file||!d.bytes||!d.sha256){return null;}
+  return {id:m.id,label:m.name,repo:d.repo,revision:d.revision,file:d.file,bytes:d.bytes,
+    sha256:d.sha256,needFreeRamBytes:(m.ramBytes||0),needFreeDiskBytes:d.needFreeDiskBytes};
+}
+function catDescJson(m){var d=catDesc(m);return d?JSON.stringify(d):'';}
+/* الحالة الحقيقية لكل موديل من الجسر: منزّل ولا لأ، ومختار ولا لأ. مفيش تخمين من الصفحة. */
+function catState(id){
+  var A=null;try{A=window.Android||null;}catch(e){}
+  var m=catRaw(id);if(!m||!A||!A.catalogCheck){return null;}
+  var js=catDescJson(m);if(!js){return null;}
+  try{return JSON.parse(A.catalogCheck(js)||'null');}catch(e){return null;}
+}
 function catRowHtml(r){
   /* «مش منزّل» مش بتتقال من غير دليل من الجسر. */
   var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
@@ -1906,7 +1929,81 @@ function catRowHtml(r){
     '<div class="s">'+r.licenseLabel+'</div>'+
     '<div class="s" style="color:'+catColor(r.verdictKind)+'">'+r.verdictLabel+' — '+r.verdictWhy+'</div>'+
     '<div class="s">'+chips.join(' · ')+'</div>'+
+    catBtns(r)+
     '</div></div>';
+}
+/* ===== أزرار الموديل: تنزيل، حذف، وتشغيل =====
+ * كل زرار بينتهي بحاجة واحدة من اتنين: فعل حصل، أو سطر بيقول ليه ماحصلش. مفيش زرار بيسكت.
+ * الأزرار مابتتنزّلش من الصفحة: الصفحة بتقول للجسر، والجسر هو اللي بيتحقق وينزّل ويحذف.
+ */
+function catModelById(id){return catRaw(id);}
+function catBtns(r){
+  var m=catRaw(r.id);var d=catDesc(m);
+  if(!d){return '<div class="s">التحميل مش جاهز — مفيش ملف متحقق منه على المصدر.</div>';}
+  if(m&&m.download&&m.download.mmproj){
+    /* موديلات الصور: ملفين، والمحرك لسه مش موصول بملف الصور. مفيش زرار بيعمل نص شغل. */
+    return '<div class="s" style="color:#b45309">محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة.</div>';
+  }
+  var st=catState(r.id);
+  var installed=!!(st&&st.ok&&st.installed);
+  var chosen=!!(st&&st.ok&&st.chosen);
+  var out='<div class="btns" style="margin-top:6px">';
+  if(installed){
+    out+='<button onclick="catRun(\''+r.id+'\')" style="background:'+(chosen?'#059669':'#0e7490')+';color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px">'+(chosen?'شغال — ده المختار':'شغّل ده')+'</button>';
+    out+='<button onclick="catDelete(\''+r.id+'\')" style="background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-right:6px">احذف</button>';
+  }else{
+    out+='<button onclick="catDownload(\''+r.id+'\')" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px">نزّل '+r.sizeLabel+'</button>';
+  }
+  out+='</div><div class="s" id="catMsg-'+r.id+'" style="color:#b91c1c"></div>';
+  return out;
+}
+function catMsg(id,txt){
+  var el=document.getElementById('catMsg-'+id);
+  if(el){el.textContent=txt||'';}
+  if(txt){try{nvSay(txt,document.getElementById('catList'));}catch(e){}}
+}
+/* التنزيل: بنختار الموديل الأول (ده اللي بيحدد pinForJob)، وبعدها الجسر بينزّل ويتحقق من البصمة.
+   الرفض (مساحة/بصمة/شبكة) بييجي من الجسر بالكلام، والصفحة بتقوله زي ما هو. */
+function catDownload(id){
+  var A=null;try{A=window.Android||null;}catch(e){}
+  var b=catB();var m=catModelById(id);var js=catDescJson(m);
+  if(!js){catMsg(id,'الموديل ده مش جاهز للتنزيل.');return;}
+  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  var sel=null;
+  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  if(!sel||!sel.ok){catMsg(id,'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
+  var brain=brainB();
+  if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
+  catMsg(id,'');
+  try{brain.download();}catch(e){catMsg(id,'التنزيل مابدا: '+((e&&e.message)||e));return;}
+  setTimeout(function(){try{catRefresh();}catch(e){}},1200);
+}
+/* «شغّل ده»: الموديل اللي على الجهاز بيتشغّل من غير ما ينزل تاني — الاختيار بس. */
+function catRun(id){
+  var A=null;try{A=window.Android||null;}catch(e){}
+  var m=catModelById(id);var js=catDescJson(m);
+  if(!js){catMsg(id,'الموديل ده مش جاهز.');return;}
+  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  var st=catState(id);
+  if(!st||!st.ok||!st.installed){catMsg(id,'مش منزّل — نزّله الأول.');return;}
+  var sel=null;
+  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  if(!sel||!sel.ok){catMsg(id,'مش هيتشغّل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
+  catMsg(id,'');
+  setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
+}
+/* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
+function catDelete(id){
+  var A=null;try{A=window.Android||null;}catch(e){}
+  var m=catModelById(id);var js=catDescJson(m);
+  if(!js){catMsg(id,'الموديل ده مش معروف.');return;}
+  if(!A||!A.catalogSelect||!A.catalogDelete){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  try{A.catalogSelect(js);}catch(e){}
+  var res=null;
+  try{res=JSON.parse(A.catalogDelete()||'null');}catch(e){res=null;}
+  if(!res||!res.ok){catMsg(id,'ماحصلش حذف: '+((res&&res.why)||'الجسر ماردّش'));return;}
+  catMsg(id,'اتمسح. اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
+  setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 function catRefresh(){
   var N=catB(),box=document.getElementById('catList'),devEl=document.getElementById('catDev'),bestEl=document.getElementById('catBest');

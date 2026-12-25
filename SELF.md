@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 17 شاشة · 185 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 188 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -40,16 +40,16 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1580
   - أزرار: offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:2804
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:2901
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10713
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:10810
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:12923
-  - أزرار: جرّب تاني، ألغي، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
+- **الشاشة الحية** (live) — ai-agent/index.html:13020
+  - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back
 
-## كل الأزرار (185)
+## كل الأزرار (188)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -174,6 +174,9 @@
 | liveMute | mute |  | mute |
 | (بلا id) | جرّب تاني | obRetry('+r.id+') | جرّب تاني |
 | (بلا id) | ألغي | obCancel('+r.id+') | ألغي |
+| (بلا id) | '+(chosen?'شغال — ده المختار':'شغّل ده')+' | catRun(\''+r.id+'\') | '+(chosen?'شغال — ده المختار':'شغّل ده')+' |
+| (بلا id) | احذف | catDelete(\''+r.id+'\') | احذف |
+| (بلا id) | نزّل '+r.sizeLabel+' | catDownload(\''+r.id+'\') | نزّل '+r.sizeLabel+' |
 | (بلا id) | '+(v===1?'مقفولة (1.0)':String(v))+' | brainGenSet('+v+','+(lastN==null?64:lastN)+') | '+(v===1?'مقفولة (1.0)':String(v))+' |
 | (بلا id) | آخر '+n+' توكن | brainGenSet('+(pen==null?1.3:pen)+','+n+') | آخر '+n+' توكن |
 | (بلا id) | تمام |  | تمام |
