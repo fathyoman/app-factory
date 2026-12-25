@@ -1882,8 +1882,11 @@ function catB(){try{return window.NovaCatalog||null}catch(e){return null}}
 function catStatus(){var b=brainB();if(!b||!b.statusJson){return null;}try{return JSON.parse(b.statusJson());}catch(e){return null;}}
 function catDevLine(d){
   if(!d||!d.totalRamBytes){return 'مفيش أرقام من الموبايل لسه.';}
-  return 'الموبايل '+(d.model||'?')+' · رام '+Math.round(d.totalRamBytes/1000000)+' ميجا (فاضي دلوقتي '+
-    Math.round(d.availRamBytes/1000000)+' ميجا) · مساحة فاضية '+Math.round(d.freeDiskBytes/1000000)+' ميجا';
+  /* MiB ÷ ١٠٢٤² زي شاشة الدماغ بالظبط. كان بيقسم على مليون، فالكارت كان يقول ٨٠٣٧ ميجا
+     والدماغ تقول ٧٦٦٥ لنفس الجهاز — رقمين لنفس الحاجة، والبوابة رفضت عشان كده. */
+  var M=1048576;
+  return 'الموبايل '+(d.model||'?')+' · رام '+Math.round(d.totalRamBytes/M)+' ميجا (فاضي دلوقتي '+
+    Math.round(d.availRamBytes/M)+' ميجا) · مساحة فاضية '+Math.round(d.freeDiskBytes/M)+' ميجا';
 }
 function catColor(kind){
   if(kind==='fits'){return '#059669';}

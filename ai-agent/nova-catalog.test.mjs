@@ -229,6 +229,17 @@ test('الصف المرسوم بيقول «محتاج تفضّي رام» مش �
   assert.ok(ctx.catColor('needs-ram') !== ctx.catColor('never'), 'الحالتين بنفس اللون');
 });
 
+test('سطر الجهاز بيقول نفس رقم شاشة الدماغ', () => {
+  const ctx = pageWorld();
+  const dev = ctx.NovaCatalog.device({ model: '25078PC3EG', totalMemMb: 7665, availRamMb: 2187, freeDiskMb: 10466 });
+  const line = ctx.catDevLine(dev);
+  /* الدماغ بتعرض MiB زي ما الجسر بيبعتها: 7665 / 2187 / 10466. الكارت لازم يقول نفس الأرقام. */
+  assert.ok(line.includes('7665'), 'رام الجهاز في الكارت مش زي الدماغ: ' + line);
+  assert.ok(line.includes('2187'), 'الرام الفاضية في الكارت مش زي الدماغ: ' + line);
+  assert.ok(line.includes('10466'), 'المساحة في الكارت مش زي الدماغ: ' + line);
+  assert.ok(!line.includes('8037'), 'الكارت لسه بيحسب بمليون بدل ١٠٢٤²: ' + line);
+});
+
 test('رخصة الريبو المختلفة بتتعرض، مش بتختفي', () => {
   const phi = N.row(byName(N.catalog(), 'Phi-4 14B'), HIS_PHONE);
   assert.equal(phi.licenseMismatch, true);
