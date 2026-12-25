@@ -119,6 +119,15 @@ public final class ApkGate {
         return new Verdict(why.isEmpty(), why, lines);
     }
 
+    /** رفض صريح بسبب واحد — للمسارات اللي مابتوصلش لـ[check] أصلًا (ملف مش مقروء، نسخة مش معروفة). */
+    public static Verdict reject(String reason) {
+        List<String> why = new ArrayList<String>();
+        List<String> lines = new ArrayList<String>();
+        why.add(reason);
+        lines.add("الفحص الميكانيكي: رفض — " + reason);
+        return new Verdict(false, why, lines);
+    }
+
     /** أسماء الدوال اللي في [cur] ومش في [next]، مرتبة، ومن غير تكرار. */
     public static List<String> missingFunctions(String cur, String next) {
         Set<String> a = functions(cur);

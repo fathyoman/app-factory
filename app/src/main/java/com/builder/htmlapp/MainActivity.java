@@ -1515,6 +1515,24 @@ public class MainActivity extends Activity {
                     byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
                     String safe = (name == null || name.length() == 0) ? "app.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");
                     if (Build.VERSION.SDK_INT < 29) { showToast("Install needs Android 10+"); return; }
+                    /* بوابة جافا: الملف بيتفحص هنا، جوه الميثود، مش في الصفحة. نفس الحزمة، نفس
+                       شهادة التوقيع، نسخة أحدث، صفحة كاملة، ومفيش دالة اختفت. أي بند مش متأكد = رفض. */
+                    java.io.File probe = new java.io.File(getCacheDir(), "install-probe-" + System.currentTimeMillis() + ".apk");
+                    try {
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(probe);
+                        fo.write(data); fo.flush(); fo.close();
+                        com.builder.htmlapp.apk.ApkGate.Verdict v = com.builder.htmlapp.apk.ApkInstallGate.verify(MainActivity.this, probe);
+                        if (!v.ok) {
+                            showToast(v.reason());
+                            try { probe.delete(); } catch (Throwable ignored) { }
+                            return;
+                        }
+                        try { probe.delete(); } catch (Throwable ignored) { }
+                    } catch (Throwable t) {
+                        try { probe.delete(); } catch (Throwable ignored) { }
+                        showToast("مقدرتش أفحص الملف — مش هثبته");
+                        return;
+                    }
                     android.content.ContentValues v = new android.content.ContentValues();
                     v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safe);
                     v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");

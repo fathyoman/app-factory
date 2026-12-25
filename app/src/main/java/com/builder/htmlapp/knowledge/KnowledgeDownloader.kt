@@ -29,6 +29,8 @@ class KnowledgeDownloader(
     private val fetchWhy: () -> String = { "" },
     private val gunzip: (File, File) -> Boolean,
     private val sha256: (File) -> String = ::sha256Of,
+    /** النقلة نفسها — قابلة للحقن عشان تتست حالات الفشل. */
+    private val rename: (File, File) -> Boolean = { a, b -> a.renameTo(b) },
     private val log: (String) -> Unit = {}
 ) {
     data class Result(val ok: Boolean, val why: String)
@@ -99,12 +101,24 @@ class KnowledgeDownloader(
             return Result(false, "فك الضغط فشل: ${t.message ?: t.javaClass.simpleName}")
         }
         if (!tmp.exists() || tmp.length() <= 0L) { all.delete(); tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
-        if (target.exists()) target.delete()
-        if (!tmp.renameTo(target)) {
-            /* نسخة احتياطية بالمتدفق لو الـrename رفض (نفس القرص عادةً بينجح). */
-            try { tmp.copyTo(target, overwrite = true); tmp.delete() }
-            catch (t: Throwable) { all.delete(); return Result(false, "نقل القاعدة فشل: ${t.message ?: t.javaClass.simpleName}") }
+        /* التبديل من غير ما نمسح القاعدة الشغالة: القديمة بتتحرك لاسم احتياطي، والجديدة بتاخد
+           مكانها، وأي فشل بيرجّع القديمة زي ما كانت. قبل كده كان `target.delete()` قبل النقلة —
+           لو النقلة فشلت، القاعدة القديمة كانت بتضيع (بوابة الجودة، ٢٥ ديسمبر). */
+        val bak = File(dir, "knowledge-old.db")
+        bak.delete()
+        var movedOld = false
+        if (target.exists()) {
+            if (!rename(target, bak)) {
+                return Result(false, "مش قادر أحرّك القاعدة القديمة — مفيش تبديل، والقديمة زي ما هي")
+            }
+            movedOld = true
         }
+        if (!rename(tmp, target)) {
+            val back = movedOld && rename(bak, target)
+            return Result(false, if (back || !movedOld) "التبديل فشل — القاعدة القديمة زي ما كانت"
+                else "التبديل فشل والقديمة محفوظة في ${bak.name} — محتاجة رجوع يدوي")
+        }
+        if (movedOld) bak.delete()
         all.delete()
         for (p in m.parts) partFile(p.n).delete()
         log("done: ${target.absolutePath} (${target.length()} بايت)")

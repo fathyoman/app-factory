@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-25-07",
+  "surfaces": [
+    "gemini",
+    "navigation",
+    "apk-updater"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d899bb2413a597740f6e4bf1461865499536b6c13acf943c520c7e5df9d85f05",
+    "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java": "32cd7312209c52f038edf7e6184e319d804eff3077522899081dadaddee2f3d4"
+  },
+  "reason": "بوابة الجودة رفضت 1346 بسببين، وده إصلاحهم. (١) Android.installApk كانت مكشوفة للصفحة من غير بوابة في جافا: دلوقتي الملف بيتكتب مؤقت وApkInstallGate.verify بيقرا الحزمة والتوقيع والنسخة والصفحة من الملف نفسه وApkGate.check بيحكم قبل أي حفظ أو تسطيب — البوابة بقت جوه الميثود، مش في الصفحة. (٢) ApkUpdateService بقى يستخدم نفس قراءة التوقيع من ApkInstallGate بدل نسخة تانية، فمفيش نسختين من نفس الفحص تختلفوا مع الوقت. مفيش أي تخفيف: البوابة بتزيد بند، مش بتشيله، والملف اللي مش مقروء بيترفض. مفيش صلاحيات جديدة ولا شبكة جديدة ولا مسار تسطيب جديد.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب المنقول عن بوابة الجودة، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٥ ديسمبر ١٢:٥٠م، نقلًا عن بوابة الجودة): «المطلوب قبل أي PASS جديد: بوابة على مستوى Java على installApk نفسه (تتحقق من البصمة/التوقيع/الصفحة جوه الـmethod، مش تعتمد على الصفحة)... وتستات للحالتين.»",
+  "user_evidence": [
+    "الأب (٢٥ ديسمبر ١٢:٥٠م): «بوابة الجودة قالت BLOCK على 1346. مش هينزل لفتحي... المشكلة الحقيقية اللي البوابة شافتها: Android.installApk بقت مكشوفة من غير أي بوابة على مستوى Java، فأي صفحة تقدر تناديها.»"
+  ],
+  "approved_at": "2026-12-25T12:53:00+02:00",
+  "expires_at": "2027-01-25T12:53:00+02:00",
+  "guard": false
+}

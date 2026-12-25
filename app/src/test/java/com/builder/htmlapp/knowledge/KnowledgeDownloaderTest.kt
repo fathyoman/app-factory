@@ -177,4 +177,46 @@ class KnowledgeDownloaderTest {
         assertTrue(r.why.contains("فك الضغط"))
         assertFalse(target.exists())
     }
+
+    /* بوابة الجودة (٢٥ ديسمبر): كان `target.delete()` قبل النقلة — لو النقلة فشلت، القاعدة
+       الشغالة بتضيع. التبديل بقى: القديمة تتحرك لاسم احتياطي، والجديدة تاخد مكانها، والفشل يرجّع. */
+    private fun smallGz(): ByteArray = byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(30) { 9 }
+
+    @Test
+    fun `a failed swap keeps the old database exactly as it was`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db")
+        target.writeBytes("OLD".toByteArray())
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true },
+            rename = { a, b -> if (a.name == "knowledge-new.db") false else a.renameTo(b) }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue(r.why, r.why.contains("التبديل فشل"))
+        assertEquals("OLD", String(target.readBytes()))
+        assertFalse("مفيش نسخة احتياطية سايبة", File(dir, "knowledge-old.db").exists())
+    }
+
+    @Test
+    fun `a good swap replaces the database and leaves no backup behind`() {
+        val dir = tmp.newFolder("k")
+        val p1 = smallGz()
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db")
+        target.writeBytes("OLD".toByteArray())
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { _, dst -> dst.writeBytes("NEW".toByteArray()); true }
+        )
+        val r = d.run(m, target)
+        assertTrue(r.why, r.ok)
+        assertEquals("NEW", String(target.readBytes()))
+        assertFalse(File(dir, "knowledge-old.db").exists())
+    }
 }
