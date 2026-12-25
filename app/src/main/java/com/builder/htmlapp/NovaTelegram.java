@@ -102,6 +102,8 @@ public class NovaTelegram implements Runnable {
             o.put("running", running);
             o.put("hasToken", !token().isEmpty());
             o.put("chatId", chatId());
+            o.put("bot", botUser());
+            o.put("botError", botError());
             o.put("lastError", lastError);
             o.put("lastPollAt", lastPollAt);
             return o.toString();
@@ -117,6 +119,9 @@ public class NovaTelegram implements Runnable {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         p.edit().putString("token", token == null ? "" : token.trim())
                 .putString("chat", allowedChatId == null ? "" : allowedChatId.trim()).apply();
+        /* الاسم بيتسأل مرة واحدة بعد الحفظ: من غيره فتحي مابيلاقيش البوت في تليجرام أصلًا.
+           النداء على ثريد مستقل عشان الحفظ مايتعلّقش على الشبكة. */
+        fetchBotLater();
         startPolling();
         return status();
     }
@@ -145,6 +150,57 @@ public class NovaTelegram implements Runnable {
         if (chat.isEmpty()) return "{\"ok\":false,\"error\":\"no chat id\"}";
         return call("sendMessage", "chat_id=" + enc(chat) + "&text=" + enc(text == null ? "" : text)
                 + "&reply_to_message_id=" + enc(messageId));
+    }
+
+    private String botUser() {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("botUser", "");
+    }
+
+    private String botError() {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("botError", "");
+    }
+
+    /** يسأل تليجرام «أنا مين» ويحفظ @username. الاسم هو اللي بيفتح لفتحي محادثة البوت. */
+    private void fetchBot() {
+        String t = token();
+        if (t.isEmpty()) { return; }
+        String raw = "";
+        try { raw = call("getMe", ""); } catch (Throwable e) { raw = ""; }
+        String user = "", why = "";
+        try {
+            JSONObject o = new JSONObject(raw == null || raw.isEmpty() ? "{}" : raw);
+            if (o.optBoolean("ok")) {
+                JSONObject r = o.optJSONObject("result");
+                if (r != null) { user = r.optString("username", ""); }
+            } else {
+                why = o.optString("description", "");
+            }
+        } catch (Exception e) {
+            why = "رد مش مفهوم من تليجرام";
+        }
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!user.isEmpty()) {
+            p.edit().putString("botUser", user).putString("botError", "").apply();
+        } else {
+            p.edit().putString("botUser", "")
+                    .putString("botError", why.isEmpty() ? "التوكن مش صالح" : why).apply();
+        }
+    }
+
+    private void fetchBotLater() {
+        try {
+            Thread t = new Thread(new Runnable() { public void run() { fetchBot(); } }, "nova-tg-getme");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable e) { }
+    }
+
+    /** من الصفحة: لو الاسم مش متخزن، تسأل تاني. بترجع الحالة الحالية على طول والاسم بيوصل بعد لحظة. */
+    @JavascriptInterface
+    public String whoAmI() {
+        if (!trusted.ok()) return "{\"ok\":false,\"error\":\"untrusted caller\"}";
+        if (botUser().isEmpty()) { fetchBotLater(); }
+        return status();
     }
 
     private String token() {
