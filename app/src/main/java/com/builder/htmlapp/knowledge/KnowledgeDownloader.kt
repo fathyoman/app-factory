@@ -25,6 +25,8 @@ class KnowledgeDownloader(
     private val fetchPart: (url: String, fromOffset: Long, target: File) -> Boolean,
     /** نوع المحتوى اللي رجع في آخر نقل — الشبكة بتحقنه، والفحص هنا. */
     private val lastContentType: () -> String? = { null },
+    /** سبب وقوف الشبكة (واي فاي مقفول / بيانات مسموحة / الباقة خلصت) — بيتقال زي ما هو. */
+    private val netWhy: () -> String = { "" },
     /** سبب فشل آخر نقل من الشبكة — عشان الرسالة تقول الحقيقة مش «مقطوع» بس. */
     private val fetchWhy: () -> String = { "" },
     /**
@@ -54,7 +56,10 @@ class KnowledgeDownloader(
         val sizes = HashMap<Int, Long>()
         val shas = HashMap<Int, String>()
         for (p in m.parts) {
-            if (!onWifi()) return Result(false, "الواي فاي مش متاح — واقف ومش بنزّل من بيانات الموبايل")
+            if (!onWifi()) {
+                val why = netWhy().trim()
+                return Result(false, if (why.isEmpty()) "الشبكة مش متاحة — واقف ومش بنزّل" else why)
+            }
             val f = partFile(p.n)
             var have = if (f.exists()) f.length() else 0L
             if (have > p.bytes) { f.delete(); have = 0L }
