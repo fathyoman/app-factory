@@ -32,6 +32,12 @@
     return isFinite(x) ? x : 0;
   }
 
+  /* البارامترات الكلية من الكتالوج: لموديل MoE الرقم الكلي (params) هو اللي بيتقارن، مش الفعّال. */
+  function paramsTotalNum(m) {
+    var x = parseFloat(String((m && m.params) || ''));
+    return isFinite(x) ? x : 0;
+  }
+
   function linkOf(m) {
     var d = (m && m.download) || null;
     return d && d.state === 'pinned' && d.url && d.bytes && d.sha256 ? d : null;
@@ -206,6 +212,27 @@
     return sorted().map(function (m) { return row(m, dev); });
   }
 
+  /* من الأقوى للأضعف بالبارامترات الكلية، مش بالرام ومش بقايمة مكتوبة بالإيد.
+     التعادل: الأصغر ملفًا الأول، وبعده الـid عشان الترتيب يبقى ثابت في كل مرة. */
+  function byStrength(list) {
+    var src = list || catalog();
+    return src.slice().sort(function (a, b) {
+      var pa = paramsTotalNum(a);
+      var pb = paramsTotalNum(b);
+      if (pa !== pb) { return pb - pa; }
+      var sa = (linkOf(a) && linkOf(a).totalBytes) || 0;
+      var sb = (linkOf(b) && linkOf(b).totalBytes) || 0;
+      if (sa !== sb) { return sa - sb; }
+      var ia = String(a.id || ''), ib = String(b.id || '');
+      return ia < ib ? -1 : (ia > ib ? 1 : 0);
+    });
+  }
+
+  /* كل الموديلات من الأقوى للأضعف، وكل واحد بحالته على الجهاز ده. */
+  function rowsByStrength(dev) {
+    return byStrength().map(function (m) { return row(m, dev); });
+  }
+
   /* أقوى موديل بين مجموعة، وبعده الأصغر ملفًا لو الاتنين بنفس القوة. */
   function strongest(list) {
     var best = null;
@@ -265,6 +292,9 @@
     licenseLabel: licenseLabel,
     row: row,
     rows: rows,
+    paramsTotalNum: paramsTotalNum,
+    byStrength: byStrength,
+    rowsByStrength: rowsByStrength,
     pick: pick,
     linkOf: linkOf
   };
