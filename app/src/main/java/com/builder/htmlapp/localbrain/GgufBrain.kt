@@ -153,7 +153,24 @@ object GgufBrain {
     fun jobHeld(): Boolean = jobPin.isHeld()
 
     fun modelFile(ctx: Context, pin: GgufPin): File =
-        File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)
+        pathFor(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin)
+
+    /**
+     * مسار ملف الموديل جوه مجلد الموديلات.
+     *
+     * التلاتة المثبتين فضلوا في جذر `models/` زي ما كانوا بالحرف — نقلهم كان هيسيب موديل
+     * منزّل عند فتحي من غير ما التطبيق يلاقيه.
+     *
+     * موديل الكتالوج بياخد **مجلد باسمه**، مش اسم الملف لوحده: الكتالوج فيه موديلات من مستودعات
+     * مختلفة بنفس اسم الملف (‎Q4_K_M.gguf‎ مثلاً)، ولو اتخزنوا في مكان واحد، تنزيل موديل بيدوس على
+     * موديل تاني — عيب صامت: الشاشة تقول منزّل واللي شغال موديل مختلف.
+     */
+    fun pathFor(modelsRoot: File, pin: GgufPin): File {
+        val name = pin.file.replace("\\", "/").substringAfterLast('/')
+        if (!pin.tier.startsWith(CatalogPin.TIER_PREFIX)) return File(modelsRoot, name)
+        val id = CatalogPin.idOf(pin).replace(Regex("[^a-z0-9._-]"), "_")
+        return File(File(modelsRoot, "cat"), if (id.isEmpty()) "_" else id).let { File(it, name) }
+    }
 
     /**
      * The tier that will actually run, and the one the screen must name.

@@ -2,6 +2,7 @@ package com.builder.htmlapp.localbrain
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -106,6 +107,38 @@ class CatalogPinTest {
         assertTrue(why("").contains("مفيش بيانات"))
         assertTrue(why("not json").contains("مش مقروءة"))
         assertNull(CatalogPin.parse(null).let { (it as? CatalogPin.Parsed.Ok)?.pin })
+    }
+
+    @Test
+    fun `two models with the same file name never share a place`() {
+        /* الكتالوج فيه موديلات من مستودعات مختلفة بنفس اسم الملف. لو اتخزنوا في مكان واحد،
+           تنزيل واحد بيدوس على التاني، والشاشة تقول منزّل واللي شغال موديل مختلف. */
+        val root = java.nio.file.Files.createTempDirectory("models").toFile()
+        val a = ok(json(id = "aaa", repo = "x/A", file = "model-Q4_K_M.gguf"))
+        val b = ok(json(id = "bbb", repo = "y/B", file = "model-Q4_K_M.gguf"))
+        val pa = GgufBrain.pathFor(root, a)
+        val pb = GgufBrain.pathFor(root, b)
+        assertNotEquals(pa.absolutePath, pb.absolutePath)
+        assertEquals("model-Q4_K_M.gguf", pa.name)
+        assertTrue("مجلد لكل موديل: " + pa.path, pa.absolutePath.contains("/cat/aaa/"))
+        assertTrue("مجلد لكل موديل: " + pb.path, pb.absolutePath.contains("/cat/bbb/"))
+    }
+
+    @Test
+    fun `the three fixed tiers keep the path they already had`() {
+        /* نقلهم كان هيسيب موديل منزّل عند فتحي من غير ما التطبيق يلاقيه. */
+        val root = java.io.File("/data/models")
+        for (pin in BrainPins.ALL) {
+            assertEquals(java.io.File(root, pin.file).path, GgufBrain.pathFor(root, pin).path)
+        }
+    }
+
+    @Test
+    fun `a per model folder that does not exist yet still reads free space`() {
+        /* usableSpace على مسار مش موجود بترجع صفر — يعني رفض «مساحة مش كفاية» على تليفون فاضي. */
+        val root = java.nio.file.Files.createTempDirectory("storage").toFile()
+        val nested = java.io.File(java.io.File(java.io.File(root, "cat"), "aaa"), "m.gguf")
+        assertEquals(root.absolutePath, BrainStorage.dirFor(nested).absolutePath)
     }
 
     @Test
