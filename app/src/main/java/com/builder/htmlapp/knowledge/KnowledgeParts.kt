@@ -46,7 +46,8 @@ data class PartsManifest(
                     val sha = p.optString("sha256", "").trim().lowercase()
                     val drive = p.optString("drive_file_id", "").trim()
                     val url = p.optString("url", "").trim().ifEmpty { driveUrl(drive) }
-                    if (n <= 0 || bytes <= 0 || sha.length != 64) return null
+                    /* 0 رقم صحيح: المانيفست الحقيقي بيبدأ من order = 0. */
+                    if (n < 0 || bytes <= 0 || sha.length != 64) return null
                     if (!url.startsWith("https://")) return null
                     if (drive.isNotEmpty() && !isDriveId(drive)) return null
                     parts.add(PartSpec(n, bytes, sha, url, drive))
