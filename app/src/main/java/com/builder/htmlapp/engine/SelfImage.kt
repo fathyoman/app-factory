@@ -200,7 +200,7 @@ object SelfImage {
         var bigLibrary = false
         try { bigLibrary = File(ctx.filesDir, "salma.db").length() > 0L } catch (t: Throwable) { }
         var model = false
-        try { model = com.builder.htmlapp.engine.ModelFetch.destFor(ctx).length() > 0L } catch (t: Throwable) { }
+        try { model = com.builder.htmlapp.engine.ModelDownloadController.destFor(ctx).length() > 0L } catch (t: Throwable) { }
         return Facts(
             versionCode = vc,
             gateActions = NovaCatalog.all.size,
