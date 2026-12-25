@@ -282,30 +282,50 @@ class KnowledgePartsDriveTest {
     fun `a manifest without a library id is accepted when nothing is installed`() {
         val m = manifestWith("", 0)
         assertEquals("", m.libraryId)
-        assertTrue(KnowledgeParts.accept(m, "", 0, false) is KnowledgeParts.Accept.Ok)
+        assertTrue(KnowledgeParts.accept(m, "", 0, "", false) is KnowledgeParts.Accept.Ok)
     }
 
     @Test
     fun `a manifest with the same library id is accepted`() {
-        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 3), "salma-main", 2, false) is KnowledgeParts.Accept.Ok)
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 3), "salma-main", 2, "", false) is KnowledgeParts.Accept.Ok)
     }
 
     @Test
     fun `a manifest for another library needs a confirmation`() {
-        val d = KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, false)
+        val d = KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, sha('d'), false)
         assertTrue(d is KnowledgeParts.Accept.Other)
         assertTrue((d as KnowledgeParts.Accept.Other).why.contains("مكتبة تانية"))
         /* وبعد التأكيد بيمشي. */
-        assertTrue(KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, true) is KnowledgeParts.Accept.Ok)
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, sha('d'), true) is KnowledgeParts.Accept.Ok)
     }
 
     @Test
     fun `an older version is refused`() {
-        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 3, false) is KnowledgeParts.Accept.Older)
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 3, sha('d'), false) is KnowledgeParts.Accept.Older)
     }
 
     @Test
     fun `a manifest without a version is not judged as older`() {
-        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 0), "salma-main", 9, false) is KnowledgeParts.Accept.Ok)
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 0), "salma-main", 9, sha('d'), false) is KnowledgeParts.Accept.Ok)
+    }
+
+    /* الترتيب اللي اتفق عليه: نفس الأرشيف → مفيش سؤال؛ مختلف وبدون تعريف → سؤال. */
+    @Test
+    fun `the same archive is recognised without asking`() {
+        val m = manifestWith("", 0)
+        assertTrue(KnowledgeParts.accept(m, "salma-main", 3, sha('a'), false) is KnowledgeParts.Accept.Same)
+    }
+
+    @Test
+    fun `a different archive without a library id asks before replacing`() {
+        val d = KnowledgeParts.accept(manifestWith("", 0), "salma-main", 0, sha('d'), false)
+        assertTrue(d is KnowledgeParts.Accept.Other)
+        assertTrue((d as KnowledgeParts.Accept.Other).why.contains("مفيهوش تعريف مكتبة"))
+    }
+
+    @Test
+    fun `a different archive with a matching library id goes ahead`() {
+        val d = KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 1, sha('d'), false)
+        assertTrue(d is KnowledgeParts.Accept.Ok)
     }
 }

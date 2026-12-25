@@ -204,6 +204,8 @@ object KnowledgeParts {
     sealed class Accept {
         /** مقبول: بيتحفظ ويبقى هو المصدر. */
         object Ok : Accept()
+        /** نفس الأرشيف المركّب بالبصمة: مفيش تنزيل ومفيش سؤال. */
+        object Same : Accept()
         /** مكتبة تانية (أو غير معروفة): لازم تأكيد صريح من فتحي. */
         data class Other(val why: String) : Accept()
         /** نسخة أقدم من المركّبة: رفض. */
@@ -213,20 +215,38 @@ object KnowledgeParts {
     /**
      * هل نقبل المانيفست ده؟
      *
-     * القاعدة اللي حددها فتحي: **مانيفست من غير `library_id` لازم يبقى مقبول** — ده شكل الملف
-     * اللي في إيده دلوقت، ولو رفضناه الزرار بيقف. الرفض بس لو المانيفست **فيه** تعريف مكتبة
-     * **ومختلف** عن المركّبة. [haveLibrary] فاضي = مفيش مكتبة مركّبة (أول تنزيل).
+     * الترتيب اللي اتفق عليه (فتحي، ٢٥ ديسمبر):
+     *  ١. نفس `archive.sha256` المركّب → «دي نفس المكتبة اللي عندك»، مفيش تنزيل ومفيش سؤال.
+     *  ٢. أقدم من المركّبة → رفض، ومفيش تنزيل.
+     *  ٣. مختلف و`library_id` مطابق → كمّل.
+     *  ٤. مختلف و`library_id` مفقود أو مختلف → سؤال قبل أي استبدال.
+     *
+     * [haveLibrary] و[haveSha] فاضيين = مفيش مكتبة مركّبة (أول تنزيل) → مقبول على طول.
      */
-    fun accept(m: PartsManifest, haveLibrary: String, haveVersion: Int, force: Boolean): Accept {
-        if (force) return Accept.Ok
+    fun accept(
+        m: PartsManifest,
+        haveLibrary: String,
+        haveVersion: Int,
+        haveSha: String,
+        force: Boolean
+    ): Accept {
         val have = haveLibrary.trim()
+        val sha = haveSha.trim().lowercase()
+        val installed = have.isNotEmpty() || sha.isNotEmpty()
+        if (installed && sha.isNotEmpty() && shaMatches(m.sha256, sha)) return Accept.Same
+        if (force) return Accept.Ok
+        if (haveVersion > 0 && m.version > 0 && m.version < haveVersion) {
+            return Accept.Older("المانيفست ده أقدم (نسخة " + m.version + ") من المركّبة (نسخة " + haveVersion + ")")
+        }
+        if (!installed) return Accept.Ok
         if (m.libraryId.isNotEmpty() && have.isNotEmpty() && m.libraryId != have) {
             return Accept.Other(
                 "ده مانيفست لمكتبة تانية («" + m.libraryId + "») — اللي مركّبة «" + have + "»"
             )
         }
-        if (haveVersion > 0 && m.version > 0 && m.version < haveVersion) {
-            return Accept.Older("المانيفست ده أقدم (نسخة " + m.version + ") من المركّبة (نسخة " + haveVersion + ")")
+        if (m.libraryId.isEmpty()) {
+            val cur = if (have.isEmpty()) "مش معروفة" else have
+            return Accept.Other("المانيفست ده مفيهوش تعريف مكتبة، والمركّبة «" + cur + "» — ده هيستبدل مكتبتك الحالية")
         }
         return Accept.Ok
     }

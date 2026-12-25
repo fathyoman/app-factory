@@ -62,8 +62,9 @@ test('a manifest for another library asks before replacing', () => {
     new URL('../app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeParts.kt', import.meta.url),
     'utf8',
   );
-  assert.ok(parts.includes('fun accept(m: PartsManifest'), 'مفيش قرار نقي');
+  assert.ok(parts.includes('fun accept(') && parts.includes('PartsManifest,'), 'مفيش قرار نقي');
   assert.ok(parts.includes('if (force) return Accept.Ok'), 'التأكيد مش بيتعامل معاه');
+  assert.ok(parts.includes('Accept.Same'), 'حالة نفس الأرشيف مش موجودة');
 });
 
 test('the unpacked database is checked before it replaces the working one', () => {

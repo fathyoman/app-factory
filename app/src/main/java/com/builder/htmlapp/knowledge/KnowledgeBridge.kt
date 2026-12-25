@@ -251,6 +251,7 @@ class KnowledgeBridge @JvmOverloads constructor(
             m,
             lib.optString("library", ""),
             lib.optInt("version", 0),
+            lib.optString("sha", ""),
             force
         )) {
             is KnowledgeParts.Accept.Other -> return JSONObject().put("ok", false).put("other", true)
@@ -258,6 +259,12 @@ class KnowledgeBridge @JvmOverloads constructor(
                 .put("why", verdict2.why).toString()
             is KnowledgeParts.Accept.Older -> return JSONObject().put("ok", false).put("older", true)
                 .put("why", verdict2.why).toString()
+            /* نفس الأرشيف المركّب: مفيش تنزيل ولا سؤال. */
+            KnowledgeParts.Accept.Same -> {
+                try { partsMeta.writeText(text) } catch (t: Throwable) { }
+                return JSONObject(verdict).put("same", true)
+                    .put("note", "دي نفس المكتبة اللي عندك").toString()
+            }
             KnowledgeParts.Accept.Ok -> { }
         }
         return try {
@@ -320,7 +327,8 @@ class KnowledgeBridge @JvmOverloads constructor(
             try { importedFile.delete() } catch (t: Throwable) { }
             try {
                 File(dir, "parts-lib.json").writeText(org.json.JSONObject()
-                    .put("library", m.libraryId).put("version", m.version).put("parts", m.parts.size).toString())
+                    .put("library", m.libraryId).put("version", m.version)
+                    .put("parts", m.parts.size).put("sha", m.sha256).toString())
             } catch (t: Throwable) { }
         }
         if (!r.ok) {

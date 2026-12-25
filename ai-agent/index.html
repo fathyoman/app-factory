@@ -13557,6 +13557,12 @@ function kbBigOnFile(ev){
     try{res=String(NovaKnowledge.setPartsManifest(text)||'');}catch(e){res='';}
     var v=null;try{v=JSON.parse(res);}catch(e){v=null;}
     if(!v){kbBigPaintManifest('مقدرتش أقرا رد الجسر على المانيفست','');return;}
+    if(v.ok&&v.same){
+      /* نفس الأرشيف المركّب: مفيش تنزيل ومفيش سؤال. */
+      kbBigPaintManifest('دي نفس المكتبة اللي عندك ('+v.parts+' جزء) — مش محتاجة تنزيل',dateTxt);
+      kbBigPaint();
+      return;
+    }
     if(!v.ok){
       if(v.other){
         /* مكتبة تانية: مش استبدال صامت — بنسأل فتحي بالاسم. */
