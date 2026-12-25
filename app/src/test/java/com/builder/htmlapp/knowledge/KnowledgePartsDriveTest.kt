@@ -23,14 +23,25 @@ class KnowledgePartsDriveTest {
 
     private fun sha(c: Char) = c.toString().repeat(64)
 
-    /** مانيفست بشكل الملف الحقيقي: بمعرّفات درايف، من غير `url`، وبـ`order`/`name`. */
+    /**
+     * مانيفست بنفس شكل الملف الحقيقي بالحرف: `archive{name,bytes,sha256,unzipped{name,bytes,sha256}}`،
+     * و`parts[]` بـ`order` من الصفر + `name` + `bytes` + `sha256` + `drive_file_id`، ومن غير
+     * `url` ومن غير `totalBytes`. الأرقام والمعرّفات هنا اصطناعية — مش من الملف الحقيقي.
+     */
     private fun driveManifest(parts: List<Pair<Int, Long>>, withIds: Boolean = true): String {
+        val total = parts.sumOf { it.second }
         val o = JSONObject()
-        o.put("version", 4)
-        o.put("totalBytes", parts.sumOf { it.second })
-        val archive = JSONObject().put("sha256", sha('a')).put("bytes", parts.sumOf { it.second })
+        o.put("dataset", "اصطناعي للاختبار")
+        o.put("format", "gzip-compressed SQLite archive split into fixed-size parts")
+        val archive = JSONObject()
+            .put("name", "knowledge_nova.db.gz")
+            .put("bytes", total)
+            .put("sha256", sha('a'))
+            .put("unzipped", JSONObject()
+                .put("name", "knowledge_nova.db")
+                .put("bytes", 2_785_636_352L)
+                .put("sha256", sha('c')))
         o.put("archive", archive)
-        o.put("unzipped", JSONObject().put("name", "knowledge_nova.db").put("bytes", 2_785_636_352L))
         val arr = JSONArray()
         for ((order, bytes) in parts) {
             val p = JSONObject()
@@ -64,21 +75,41 @@ class KnowledgePartsDriveTest {
 
     @Test
     fun `the real manifest shape parses and builds the drive link from the file id`() {
-        val m = PartsManifest.parse(driveManifest(listOf(1 to 100L, 2 to 200L)))
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L, 1 to 200L)))
         assertNotNull(m)
         assertEquals(2, m!!.parts.size)
-        assertEquals(listOf(1, 2), m.parts.map { it.n })
+        assertEquals(listOf(0, 1), m.parts.map { it.n })
         assertEquals(300L, m.totalBytes)
         assertEquals(sha('a'), m.sha256)
         assertEquals(2_785_636_352L, m.unpackedBytes)
         val first = m.parts[0]
-        assertEquals("1AbCdEfGhIjKlMnOpQrStUvWxYz0123451", first.driveId)
+        assertEquals("1AbCdEfGhIjKlMnOpQrStUvWxYz0123450", first.driveId)
         assertEquals("https://drive.google.com/uc?export=download&id=" + first.driveId, first.url)
     }
 
     @Test
+    fun `the real layout with 88 parts numbered from zero parses`() {
+        val parts = (0 until 88).map { it to if (it == 87) 12_615_248L else 25_165_824L }
+        val m = PartsManifest.parse(driveManifest(parts))
+        assertNotNull(m)
+        assertEquals(88, m!!.parts.size)
+        assertEquals(0, m.parts.first().n)
+        assertEquals(87, m.parts.last().n)
+        assertEquals(2_202_041_936L, m.totalBytes)
+        assertEquals(2_785_636_352L, m.unpackedBytes)
+        assertEquals(sha('a'), m.sha256)
+        assertTrue(m.parts.all { it.url.startsWith("https://drive.google.com/uc?export=download&id=") })
+    }
+
+    @Test
+    fun `a gap in a zero based manifest is still refused`() {
+        assertNull(PartsManifest.parse(driveManifest(listOf(0 to 100L, 2 to 100L))))
+        assertNull(PartsManifest.parse(driveManifest(listOf(1 to 100L, 3 to 100L))))
+    }
+
+    @Test
     fun `a manifest without a link and without an id is refused`() {
-        assertNull(PartsManifest.parse(driveManifest(listOf(1 to 100L), withIds = false)))
+        assertNull(PartsManifest.parse(driveManifest(listOf(0 to 100L), withIds = false)))
     }
 
     @Test
@@ -117,7 +148,7 @@ class KnowledgePartsDriveTest {
     fun `an html body written to the part file is rejected by the downloader, not counted`() {
         val seen = mutableListOf<String>()
         val d = downloader(contentTypes = listOf("text/html; charset=utf-8"), body = { f -> f.writeText("<html>Sign in</html>") }, seen = seen)
-        val m = PartsManifest.parse(driveManifest(listOf(1 to 100L)))!!
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
         val r = d.run(m, File(tmp.root, "salma.db"))
         assertFalse(r.ok)
         assertTrue("السبب لازم يقول حساب مش شبكة: " + r.why, r.why.contains("محتاجة حساب"))
@@ -129,7 +160,7 @@ class KnowledgePartsDriveTest {
     @Test
     fun `non gzip bytes are rejected by the downloader`() {
         val d = downloader(body = { f -> f.writeBytes(ByteArray(100) { 7 }) })
-        val m = PartsManifest.parse(driveManifest(listOf(1 to 100L)))!!
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
         val r = d.run(m, File(tmp.root, "salma.db"))
         assertFalse(r.ok)
         assertTrue(r.why.contains("gzip"))
@@ -138,7 +169,7 @@ class KnowledgePartsDriveTest {
     @Test
     fun `a size mismatch is rejected by the downloader`() {
         val d = downloader(body = { f -> f.writeBytes(byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(10)) })
-        val m = PartsManifest.parse(driveManifest(listOf(1 to 100L)))!!
+        val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
         val r = d.run(m, File(tmp.root, "salma.db"))
         assertFalse(r.ok)
         assertTrue(r.why.contains("الحجم مش مطابق"))

@@ -52,19 +52,28 @@ data class PartsManifest(
                     parts.add(PartSpec(n, bytes, sha, url, drive))
                 }
                 val sorted = parts.sortedBy { it.n }
+                /* المانيفست الحقيقي بيبدأ من 0 (`order`: 0..87)، والاصطناعي من 1. الشرط
+                   الحقيقي هو الاستمرارية: كل جزء بعده بواحد، من غير فجوة ولا تكرار. */
+                val first = sorted.first().n
+                if (first < 0) return null
                 for ((idx, p) in sorted.withIndex()) {
-                    if (p.n != idx + 1) return null
+                    if (p.n != first + idx) return null
                 }
                 val total = sorted.sumOf { it.bytes }
-                val declared = o.optLong("totalBytes", 0)
+                val archive = o.optJSONObject("archive")
+                val declared = o.optLong("totalBytes", 0).let { if (it > 0) it else archive?.optLong("bytes", 0) ?: 0L }
                 if (declared > 0 && declared != total) return null
                 /* بصمة الأرشيف: `sha256` في الاصطناعي، و`archive.sha256` في الحقيقي. */
                 val sha = o.optString("sha256", "").trim().lowercase()
-                    .ifEmpty { o.optJSONObject("archive")?.optString("sha256", "")?.trim()?.lowercase() ?: "" }
+                    .ifEmpty { archive?.optString("sha256", "")?.trim()?.lowercase() ?: "" }
                 if (sha.length != 64) return null
-                /* المفكوك: `unpackedBytes` أو `unzipped.bytes`. */
-                val unpacked = o.optLong("unpackedBytes", 0)
-                    .let { if (it > 0) it else o.optJSONObject("unzipped")?.optLong("bytes", 0) ?: 0L }
+                /* المفكوك: `unpackedBytes` أو `archive.unzipped.bytes` (الشكل الحقيقي)
+                   أو `unzipped.bytes` لو جاي في المستوى الأول. */
+                val unpacked = o.optLong("unpackedBytes", 0).let { v ->
+                    if (v > 0) v
+                    else archive?.optJSONObject("unzipped")?.optLong("bytes", 0)
+                        ?: o.optJSONObject("unzipped")?.optLong("bytes", 0) ?: 0L
+                }
                 if (unpacked <= 0) return null
                 PartsManifest(o.optInt("version", 0), total, sha, unpacked, sorted)
             } catch (t: Throwable) {
