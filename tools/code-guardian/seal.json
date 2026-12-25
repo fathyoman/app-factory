@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "979738efe69bc2b2d0040bf1ebc23e7e018e6ba4ed16e364542ec84b623dc51a",
+  "self_pin": "e2cf722181846ac752b6db18dc34349cba57e00873ec908b46a7f107add22b5c",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -954,5 +954,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "dc123b2c95ab58306c88b7e6a3921a483fbf5e9e753ea18a2d24872cbabe925c"
+  "registry_sha256": "82575d9bf0d0d3f68b3d13ed906bb0c405610cb3fd4f4f666f17e81bd1232099"
 }
