@@ -21,7 +21,7 @@ check(gate(1600) === false, 'وبعدها القفل بيرجع يشتغل');
 
 /* مربوط بالزرار وEnter، مش بدالة تانية */
 check(page.indexOf('onclick="nvPress(\'typed\')"') > 0, 'زرار الإرسال بيمر على البوابة');
-check(page.indexOf("onkeydown=\"if(event.key==='Enter')nvPress('typed')\"") > 0, 'وEnter كمان');
+check(page.indexOf("onkeydown=\"if(event.key==='Enter'&&!event.shiftKey)") > 0, 'وEnter كمان (وShift+Enter سطر جديد)');
 check(page.indexOf('function nvPress(source){') > 0, 'والبوابة بتنادي send نفسها');
 
 /* ومع الحارس: دوسة مزدوجة عدّت البوابة مرة واحدة => دور واحد بس */
