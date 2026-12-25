@@ -42,6 +42,13 @@ public class NovaUiController implements AgentLoop.UiController {
 
     @Override public boolean home() { NovaAccessibilityService s = svc(); return s != null && s.home(); }
 
+    /** اسم التطبيق اللي على الشاشة: بيتقال في رسالة «مش مسموح» بدل ما الرسالة تبقى مبهمة. */
+    @Override public String foregroundPackage() {
+        NovaAccessibilityService s = svc();
+        if (s == null) return "";
+        try { String p = s.foregroundPackage(); return p == null ? "" : p; } catch (Throwable t) { return ""; }
+    }
+
     @Override public boolean openApp(String name) {
         /* كل فتح تطبيق بيعدي من البوابة الواحدة: القايمة المسموحة والممنوع المالي. */
         return com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.launchByName(ctx, name == null ? "" : name) != null;

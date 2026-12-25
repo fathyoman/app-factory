@@ -228,6 +228,23 @@ class AgentLoop @JvmOverloads constructor(
     @Volatile private var lastScreen: String = ""
     /** كل فعل اتنفذ في الجولة، بدليله: اللي يسمح بـPASS قدام TaskCheck. */
     private val evidence = ArrayList<TaskCheck.ActionEvidence>()
+    /** أهم كلمة في الطلب — لازم تبان على الشاشة **بعد** فعل، مش قبله. */
+    private var goalWord: String = ""
+    /** عدد الأفعال اللي اتنفذت فعلًا في الجولة. */
+    private var actionsRan: Int = 0
+    /** هل كلمة الهدف ظهرت على شاشة اتقرأت بعد فعل؟ */
+    private var goalAfterAction: Boolean = false
+
+    /**
+     * الشاشة اللي بتقول «التطبيق ده مش مسموح» مش محتوى للموديل: دي بوابة اتقفلت. قبل كده كانت
+     * بتتبعت للموديل كنص، فممكن يقول «خلصت» على شاشة ممنوعة (بوابة الجودة، ٢٥ ديسمبر).
+     */
+    private fun policyStop(screen: String): String? {
+        if (!screen.contains("مش مسموح")) return null
+        val pkg = try { ui.foregroundPackage() } catch (t: Throwable) { "" }
+        val who = if (pkg.isNullOrBlank()) "التطبيق اللي على الشاشة" else "التطبيق «" + pkg + "»"
+        return "وقفت: " + who + " مش مسموح لنوفا. فعّله من «تحكم نوفا» وبعدها أعد المهمة."
+    }
 
     /** وقوف عند نقطة تفتيش: الشاشة بتطلب حاجة من صاحب التلفون نفسه. */
     private fun checkpointStop(screen: String, log: (String) -> Unit): String? {
@@ -256,6 +273,8 @@ class AgentLoop @JvmOverloads constructor(
         fun back(): Boolean
         fun home(): Boolean
         fun openApp(name: String): Boolean
+        /** اسم حزمة التطبيق اللي على الشاشة دلوقتي — بيستخدم في رسالة «مش مسموح». */
+        fun foregroundPackage(): String = ""
     }
 
     /** أي خطأ من النموذج أو الشاشة بيرجّع رسالة واضحة بدل ما الخيط يموت ساكت. */
@@ -273,7 +292,7 @@ class AgentLoop @JvmOverloads constructor(
      * أو الملخص فاضي، أو الحلقة وقفت — الكلام بيتقال زي ما هو، والحكم بيتكتب في السجل وبيوصل للمستخدم.
      */
     private fun verify(task: String, out: String, log: (String) -> Unit): String {
-        val v = TaskCheck.judge(task, out, lastScreen, evidence)
+        val v = TaskCheck.judge(task, out, lastScreen, evidence, goalWord, goalAfterAction)
         audit?.record("task_check", task, when (v.outcome) {
             TaskCheck.Outcome.PASS -> ActionLog.Outcome.OK
             TaskCheck.Outcome.FAIL -> ActionLog.Outcome.FAILED
@@ -290,6 +309,9 @@ class AgentLoop @JvmOverloads constructor(
     private fun runLoop(task: String, log: (String) -> Unit): String {
         evidence.clear()
         if (RiskGate.classify(task) == Risk.MONEY) return RiskGate.MONEY_REFUSAL
+        goalWord = TaskCheck.goalWord(task)
+        actionsRan = 0
+        goalAfterAction = false
         val history = StringBuilder()
         val reflection = ReflectionStep()
         val stagnation = Stagnation()
@@ -299,8 +321,12 @@ class AgentLoop @JvmOverloads constructor(
             if (cancelled) return CANCELLED
             val screen = ui.screenText().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
             lastScreen = screen
+            /* «ظهرت بعد الفعل»: لو الكلمة كانت على الشاشة من أول قراءة، مش دليل. لازم تكون
+               على شاشة اتقرأت بعد ما فعل اتنفذ. */
+            if (actionsRan > 0 && TaskCheck.hasGoal(screen, goalWord)) goalAfterAction = true
             /* A screen waiting for the person is not the loop's to press through, whatever the
                model decides next. */
+            policyStop(screen)?.let { return it }
             checkpointStop(screen, log)?.let { return it }
             /* The numbers in the screen text belong to this read. The press says so, so a screen that
                was read again in between cannot turn the same number into a different control. */
@@ -383,6 +409,9 @@ class AgentLoop @JvmOverloads constructor(
                             )
                         )
                         lastScreen = after
+                        actionsRan++
+                        if (TaskCheck.hasGoal(after, goalWord)) goalAfterAction = true
+                        policyStop(after)?.let { return it }
                         checkpointStop(after, log)?.let { return it }
                         when (reflection.judge(screen, after)) {
                             ReflectionStep.Verdict.RETRY -> history.append("  (الشاشة ما اتغيرتش بعد الفعل ده، جرّب طريقة تانية)\n")

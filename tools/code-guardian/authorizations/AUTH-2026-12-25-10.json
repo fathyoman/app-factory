@@ -1,0 +1,28 @@
+{
+  "id": "AUTH-2026-12-25-10",
+  "surfaces": [
+    "riskgate",
+    "android-tools",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+    "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt": "55387b5d2386b16cd2e03633d6dbd8f9d2f46ee4bb6d0b2407de0891b244e0a7",
+    "app/src/main/java/com/builder/htmlapp/NovaUiController.java": "358055a068bb2f6ed68f97ffff2cbdd1c51fc177b288b685f09a067eae27a5a9",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "1e82d5492c2951dbfcd0120ffac20492495415bffb99441e3ad7546439f52148"
+  },
+  "reason": "تلات حاجات في مهمة الموبايل، وكلها بتزوّد تشديد مش بتخفف: (١) الشاشة اللي بتقول «التطبيق ده مش مسموح» بقت وقف حتمي في الحلقة برسالة فيها اسم التطبيق، ومش بتتبعت للموديل كنص — قبل كده كان ممكن يقول «خلصت» على شاشة ممنوعة. (٢) TaskCheck قبل PASS بيطلب إن أهم كلمة في الطلب تبان على شاشة اتقرأت **بعد** فعل، مش قبلها، فالكلمة اللي كانت ظاهرة من الأول مش دليل. (٣) خطوات مهمة الموبايل من ١٢ لـ٢٤. NovaUiController بيوفّر اسم الحزمة للرسالة بس. مفيش تخفيف في أي بوابة: RiskGate وCommitmentGate وAppPolicy وAppLaunchGate زي ما هم، ومفيش صلاحية جديدة ولا شبكة جديدة.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٥ ديسمبر ٢:٣٢م): «وافق على التلاتة: ١. الشاشة الممنوعة = وقف حتمي برسالة فيها اسم التطبيق، ومتوصلش للموديل كنص. ٢. TaskCheck: قبل PASS لازم كلمة الهدف الأساسية تبان على آخر شاشة، مش بس فعل اتنفذ. ٣. ١٢ → ٢٤ خطوة. ٤. التست الحتمي اللي وصفته.»",
+  "user_evidence": [
+    "الأب (٢٥ ديسمبر ٢:٣٢م): «وفي التقرير قوللي بالحرف: إزاي هنتأكد إن «كلمة الهدف ظهرت» مش هتطلع PASS كاذب لو الكلمة كانت موجودة على الشاشة من الأول (يعني لازم تبان بعد الفعل، مش قبلها).»"
+  ],
+  "approved_at": "2026-12-25T14:33:00+02:00",
+  "expires_at": "2027-01-25T14:33:00+02:00",
+  "guard": false
+}

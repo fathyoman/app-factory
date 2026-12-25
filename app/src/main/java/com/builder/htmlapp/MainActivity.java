@@ -1630,7 +1630,7 @@ public class MainActivity extends Activity {
                                         return svc == null ? null : svc.foregroundPackage();
                                     }
                                 }, llamaClient),
-                        new NovaUiController(MainActivity.this), 12);
+                        new NovaUiController(MainActivity.this), 24);
                 /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
                    بيلغوا قص بعض. */
                 loop.setAudit(NovaCommands.actionLog(MainActivity.this));

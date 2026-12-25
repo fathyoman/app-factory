@@ -51,7 +51,45 @@ object TaskCheck {
      * [result] is what the loop is about to return, [lastScreen] the last screen it read (empty when
      * it never read one).
      */
-    fun judge(task: String, result: String, lastScreen: String, evidence: List<ActionEvidence> = emptyList()): Verdict {
+    /**
+     * كلمات مابتحددش هدف: أوامر ووصلات وأسماء عامة. الهدف الحقيقي هو أطول كلمة معنى في الطلب.
+     * مثال: «افتح يوتيوب وابحث عن القاهرة» → «القاهرة».
+     */
+    private val stopWords = setOf(
+        "افتح", "اقفل", "ابحث", "ابعت", "اكتب", "اضغط", "دوس", "روح", "ادخل", "اختار", "اعمل",
+        "المهمة", "التطبيق", "تطبيق", "الشاشة", "وبعدين", "بعدين", "وبعد", "على", "إلى", "الى",
+        "من", "في", "عن", "مع", "ثم", "أو", "او", "ده", "دي", "اللي", "عايز", "عاوز",
+        "open", "app", "then", "the", "and", "search", "type", "tap", "press", "for", "with"
+    )
+
+    /** أهم كلمة في الطلب. فاضي لو مفيش كلمة معنى (ساعتها مفيش دليل هدف، والتحقق بيفضل زي ما هو). */
+    fun goalWord(task: String): String {
+        val words = task.split(Regex("[^\p{L}\p{N}]+"))
+            .map { it.trim() }
+            .filter { it.length >= 4 && it.lowercase() !in stopWords }
+        return words.maxByOrNull { it.length } ?: ""
+    }
+
+    /** هل الكلمة موجودة على الشاشة؟ بلا تشكيل وبلا فروق في الهمزة/الياء/التاء المربوطة. */
+    fun hasGoal(screen: String, goal: String): Boolean {
+        if (goal.isEmpty() || screen.isEmpty()) return false
+        return norm(screen).contains(norm(goal))
+    }
+
+    private fun norm(x: String): String = x
+        .replace(Regex("[\u064B-\u0652\u0670]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+        .replace('ى', 'ي').replace('ة', 'ه')
+        .lowercase()
+
+    fun judge(
+        task: String,
+        result: String,
+        lastScreen: String,
+        evidence: List<ActionEvidence> = emptyList(),
+        goalWord: String = "",
+        goalAfterAction: Boolean = false
+    ): Verdict {
         val r = result.trim()
         if (r.startsWith("خلصت")) {
             val summary = r.substringAfter(':', "").trim()
@@ -72,6 +110,11 @@ object TaskCheck {
                 val why = if (ran == 0) "قال خلص من غير ما ينفذ أي فعل"
                 else "$ran فعل اتنفذ ومفيش ولا واحد اتأكد إن الشاشة اتغيرت بعده"
                 return Verdict(Outcome.INCONCLUSIVE, why)
+            }
+            /* «كلمة الهدف ظهرت» مش دليل لو كانت على الشاشة من الأول: لازم تكون على شاشة
+               اتقرأت **بعد** فعل. غير كده الحكم INCONCLUSIVE مش PASS. */
+            if (goalWord.isNotEmpty() && !goalAfterAction) {
+                return Verdict(Outcome.INCONCLUSIVE, "كلمة الهدف «$goalWord» ماظهرتش على الشاشة بعد أي فعل")
             }
             return Verdict(Outcome.PASS, "قال خلص، و${proven.size} فعل اتنفذ واتأكد: " + proven.joinToString("، ") { it.action })
         }
