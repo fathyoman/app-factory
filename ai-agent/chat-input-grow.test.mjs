@@ -55,3 +55,19 @@ test('chat messages wrap and stack, they do not run in one horizontal line', () 
   assert.ok(/max-width:min\(85%,42rem\)!important/.test(page), 'الفقاعة مش محدودة العرض');
   assert.ok(!/\.msg\{[^}]*white-space:nowrap/.test(page), 'في ستايل بيمنع اللف على الفقاعة');
 });
+
+/* فتحي ٢٥ ديسمبر: «حطيت رسالة كبيرة، ظهرت، ولما دوست إرسال اختفت في صمت».
+   القاعدة اللي التست بيحرسها: المربع مايفضاشش قبل ما الرسالة تتدخل الشات، وأي فشل بيرجّع النص. */
+test('the box is cleared only after the message is added to the chat', () => {
+  assert.ok(!/_i\.value='';\s*\n\s*addMsg\('me',_t\);/.test(page),
+    'فيه مسار بيفضي المربع قبل ما الرسالة تتدخل الشات');
+  assert.ok(page.includes('function nvRestoreInput('), 'مفيش مسار بيرجّع النص للمربع');
+  assert.ok(/catch\(e\)\{_nvSendFailed\(e\);\}/.test(page), 'الاستثناء المتزامن مش بيرجّع النص');
+  assert.ok(/_pr\.catch\(_nvSendFailed\)/.test(page), 'رفض send غير المتزامن مش بيرجّع النص');
+});
+
+test('the prompt asks for detailed answers, with the simple-question exception', () => {
+  assert.ok(page.includes('الرد الافتراضي مفصّل'), 'قاعدة التفصيل مش موجودة');
+  assert.ok(page.includes('الاختصار المخل ممنوع'), 'منع الاختصار المخل مش موجود');
+  assert.ok(page.includes('سؤال بسيط جدًا'), 'استثناء السؤال البسيط مش موجود');
+});
