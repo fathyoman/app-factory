@@ -88,11 +88,13 @@ class SingleConnection<T : Closeable>(
         try {
             return block(c)
         } finally {
-            val doClose = synchronized(this) {
+            /* القفل والتنفيذ في نفس البلوك: قبل كده كان `users--` جوه القفل و`closeQuietly()` بره،
+               فاستعارة جديدة تقدر تاخد نفس الاتصال في الفراغ ده ويتقفل تحتها. ده اللي التست
+               التزامني لقطه (٢٥ ديسمبر). */
+            synchronized(this) {
                 users--
-                if (users <= 0 && closeWhenIdle) { closeWhenIdle = false; true } else false
+                if (users <= 0 && closeWhenIdle) { closeWhenIdle = false; closeQuietly() }
             }
-            if (doClose) closeQuietly()
         }
     }
 
@@ -102,10 +104,10 @@ class SingleConnection<T : Closeable>(
 
     /** الذاكرة قلت: بنقفل من غير ما نكسر حاجة، والنداء الجاي بيفتح تاني. */
     fun close() {
-        val doClose = synchronized(this) {
-            if (users > 0) { closeWhenIdle = true; false } else true
+        /* نفس القاعدة: القرار والقفل في نفس البلوك، وإلا استعارة تدخل بينهم وتقرا من اتصال مقفول. */
+        synchronized(this) {
+            if (users > 0) { closeWhenIdle = true } else closeQuietly()
         }
-        if (doClose) closeQuietly()
     }
 
     @Synchronized

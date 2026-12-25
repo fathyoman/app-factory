@@ -47,11 +47,13 @@ class SelfImageTest {
         val t = SelfImage.render(SelfImage.IDENTITY.joinToString("\n"), facts())
         val lines = t.lines()
         assertEquals("صورة نوفا", lines[0])
-        val start = lines.indexOf("مين أنا — من الكود والجهاز")
-        assertTrue("قسم مين أنا مش موجود", start > 0)
+        /* سطوره في قسمه هو (الجزء المفتوح)، بالحرف، قبل الجزء المولّد. */
+        assertEquals("كلامي أنا (فتحي)", lines[1])
         for ((i, line) in SelfImage.IDENTITY.withIndex()) {
-            assertEquals("سطر الهوية رقم " + (i + 1), line, lines[start + 1 + i])
+            assertEquals("سطر الهوية رقم " + (i + 1), line, lines[2 + i])
         }
+        val start = lines.indexOf("مين أنا — من الكود والجهاز")
+        assertTrue("قسم مين أنا مش موجود", start > SelfImage.IDENTITY.size)
         /* الهوية قبل الأدوات — الترتيب اللي فتحي طلبه. */
         assertTrue(t.indexOf("مين أنا — من الكود والجهاز") < t.indexOf("أدواتي"))
     }
