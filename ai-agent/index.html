@@ -12030,6 +12030,126 @@ async function send(source){
         /* مفيش اقتراحات خالص = غالبًا مش طلب تطبيق (زي «افتح الرابط») → نكمّل عادي. */
       }
     }
+    /* ===== أمر «نزّل المكتبة» من الشات (فتحي، ٢٥ ديسمبر) =====
+     * «ما تنزل لي حزمة لينوفا هي اللي تتولى موضوع التنزيل… اقول لها نزلي المكتبه تفحص نفسها
+     * وتنزل، وخلي بالك برده ساعتها عندها ساعات ردود جاهزه على بعض الكلمات».
+     * عشان كده البلوك ده **قبل** بنك الردود، والتنفيذ على نفس مسار الإعدادات
+     * (NovaKnowledge.downloadParts) — مفيش مسار تنزيل جديد، ومفيش تنزيل بيتقال إنه بدأ وهو مابدأش.
+     */
+    if(_t&&!pendingAttach){
+      var _lc=null;
+      try{_lc=nvLibCmd(_t);}catch(e){_lc=null;}
+      if(_lc&&_lc.reply){
+        var _lrep=_lc.reply;
+        if(_lc.check){try{_lrep=(await _lc.check())||_lrep;}catch(e){}}
+        addMsg('me',_t);
+        _i.value='';
+        addMsg('bot',_lrep);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_lrep);HIST.push({role:'model',text:_lrep,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_lrep);}}catch(e){}
+        if(_lc.action==='started'){try{nvLibWatch();}catch(e){}}
+        return;
+      }
+    }
+/* ===== أدوات أمر المكتبة ===== */
+function nvLibNorm(x){
+  return String(x==null?'':x)
+    .replace(/[\u064B-\u0652\u0640\u0670]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-0x0660);})
+    .replace(/[؟?!.،,]+$/,'')
+    .replace(/\s+/g,' ').trim().toLowerCase();
+}
+function nvLibMb(b){var n=Number(b)||0;return Math.round(n/1048576);}
+/* الأمر: فعل + «المكتبة» (وبعدها «الكبيرة» اختياري)، ومسموح «لي/لنا» و«يا نوفا» و«من فضلك».
+   الرسالة الطويلة بتترفض من الأول: الكلمة لوحدها في نص كلام مش أمر. */
+function nvLibIntent(txt){
+  var s=nvLibNorm(txt);
+  if(!s||s.length>48){return null;}
+  s=s.replace(/^(يا )?نوفا /,'').replace(/^من فضلك /,'').replace(/^لو سمحت /,'').replace(/^ممكن /,'');
+  var verb='(نزل|نزلي|نزلها|نزلوا|حمل|حملي|حملها|ابدا|ابدئي|شغل|شغلي)';
+  var obj='(المكتبه|مكتبه)( الكبيره)?';
+  var re=new RegExp('^'+verb+' (لي |لنا |لى )?(تنزيل |تحميل )?'+obj+'( من جديد)?$');
+  var m=s.match(re);
+  if(m){return {kind:'download',again:!!m[m.length-1]};}
+  if(/^(وصلت|وصل|فين|خلصت|نزلت|كملت|اخبار)/.test(s)&&/المكتبه|مكتبه/.test(s)){return {kind:'status'};}
+  return null;
+}
+/* الحالة بتيجي من الجسر بس: مفيش تخمين ولا «تمام» من غير تنفيذ. */
+function nvLibState(K){
+  var st=null;
+  try{st=JSON.parse(K.status()||'null');}catch(e){st=null;}
+  return (st&&st.parts)||{};
+}
+function nvLibCmd(txt,K){
+  var it=nvLibIntent(txt);
+  if(!it){return null;}
+  K=K||(function(){try{return window.NovaKnowledge||null;}catch(e){return null;}})();
+  if(!K||!K.status){return {reply:'تنزيل المكتبة محتاج نسخة أحدث من التطبيق — جسر المكتبة مش موجود في النسخة دي.',action:'none'};}
+  var p=nvLibState(K);
+  var total=Number(p.total)||0, done=Number(p.done)||0;
+  var progress=done+' من '+total+' جزء ('+nvLibMb(p.bytes)+' من '+nvLibMb(p.allBytes)+' ميجا)';
+  if(it.kind==='status'){
+    if(p.running){return {reply:'شغالة دلوقتي: '+progress+'.',action:'status'};}
+    if(p.installed){return {reply:'المكتبة منزّلة ومركّبة: '+total+' جزء، '+nvLibMb(p.allBytes)+' ميجا مضغوطة.',action:'status'};}
+    if(p.why){return {reply:'واقفة: '+p.why,action:'status'};}
+    return {reply:'لسه مابدأتش. قول «نزّل المكتبة» وأنا أبدأ.',action:'status'};
+  }
+  if(p.running){return {reply:'التنزيل شغال خلاص — وصل '+progress+'. مش هبدأ واحد تاني.',action:'running'};}
+  if(p.installed&&!it.again){return {reply:'المكتبة منزّلة ومركّبة خلاص ('+total+' جزء). لو عايز تنزّلها من جديد قول «نزّل المكتبة من جديد».',action:'installed'};}
+  if(!p.known){return {reply:'مفيش مانيفست مكتبة في النسخة دي، فمفيش حاجة أبدأها.',action:'none'};}
+  var ok=false;
+  try{ok=!!K.downloadParts();}catch(e){ok=false;}
+  if(!ok){
+    var p2=nvLibState(K);
+    return {reply:(p2.why?('مبدأتش: '+p2.why):'مبدأتش — والسبب مش مكتوب في النسخة دي. جرّب من الإعدادات.'),action:'refused'};
+  }
+  var gb=Math.round((Number(p.allBytes)||0)/1e8)/10;
+  var first='بدأت — '+total+' جزء، '+gb+' جيجا. هقولك كل ما توصل مرحلة، ولما تخلص.';
+  return {
+    reply:first,
+    action:'started',
+    /* بعد ثانيتين: لو الجسر وقف (واي فاي/مساحة) بنقول السبب بدل «بدأت» الكدّابة. */
+    check:function(){
+      return new Promise(function(res){
+        setTimeout(function(){
+          var p3=nvLibState(K);
+          if(p3.running){res(first);return;}
+          if(p3.why){res('مبدأتش: '+p3.why);return;}
+          if(p3.installed){res('المكتبة كانت منزّلة خلاص ('+(Number(p3.total)||0)+' جزء).');return;}
+          res(first);
+        },1800);
+      });
+    }
+  };
+}
+/* متابعة حقيقية: كل ٣٠ ثانية من حالة الجسر نفسها، ورسالة واحدة عند الخلاص أو الوقوف. */
+var nvLibWatchTimer=null,nvLibWatchMarks={};
+function nvLibWatch(){
+  if(nvLibWatchTimer){return;}
+  var K=null;try{K=window.NovaKnowledge||null;}catch(e){K=null;}
+  if(!K||!K.status){return;}
+  nvLibWatchMarks={};
+  nvLibWatchTimer=setInterval(function(){
+    var p=nvLibState(K);
+    if(p.running){
+      var total=Number(p.total)||0, done=Number(p.done)||0;
+      var pc=total?Math.floor(100*done/total):0;
+      var mark=pc>=75?75:(pc>=50?50:(pc>=25?25:0));
+      if(mark&&!nvLibWatchMarks[mark]){
+        nvLibWatchMarks[mark]=1;
+        try{addMsg('bot','المكتبة: '+done+' من '+total+' جزء ('+pc+'٪ · '+nvLibMb(p.bytes)+' من '+nvLibMb(p.allBytes)+' ميجا).');}catch(e){}
+      }
+      return;
+    }
+    clearInterval(nvLibWatchTimer);nvLibWatchTimer=null;
+    try{
+      if(p.installed){addMsg('bot','خلصت المكتبة واتركبت: '+(Number(p.total)||0)+' جزء، '+nvLibMb(p.allBytes)+' ميجا مضغوطة.');}
+      else if(p.why){addMsg('bot','تنزيل المكتبة وقف: '+p.why);}
+      else{addMsg('bot','تنزيل المكتبة وقف من غير سبب مكتوب — الحالة في الإعدادات.');}
+    }catch(e){}
+  },30000);
+}
     /* قاعدة سلمى: الأولوية بنك الردود ← بحث الكتب ← الموديل.
        البنك بيرد على الأسئلة الثابتة بس (بيرفض الشخصي والمتغير: ميعاد، سعر، حالة
        جهاز). البحث بيرد باقتباس من الكتاب مع اسمه ورقم المقطع. لو الاتنين مالهمش
