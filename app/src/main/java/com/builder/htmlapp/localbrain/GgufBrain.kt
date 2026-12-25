@@ -118,8 +118,9 @@ object GgufBrain {
             tierOverride(app),
             AndroidProbes.availRamBytes(app),
             AndroidProbes.freeBytes(dir),
-            pins(app)
-        ) { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok }
+            isInstalled = { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok },
+            pins = pins(app)
+        )
     }
 
     fun pin(ctx: Context): GgufPin = pick(ctx).pin

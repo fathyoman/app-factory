@@ -224,8 +224,9 @@ object BrainPins {
         override: String?,
         freeRamBytes: Long,
         freeDiskBytes: Long,
-        pins: List<GgufPin> = ALL,
-        isInstalled: (GgufPin) -> Boolean = { true }
+        /* آخر البراميترين عشان أي نداء قديم بـlambda فضل يشتغل زي ما هو. */
+        isInstalled: (GgufPin) -> Boolean = { true },
+        pins: List<GgufPin> = ALL
     ): TierChoice {
         /* The owner's own choice is his, but a choice cannot outrank the phone it runs on: a tier
            whose file is not here, or one this phone cannot hold in memory, must not be pinned and then

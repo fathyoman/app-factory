@@ -116,7 +116,7 @@ class CatalogPinTest {
         /* الموديل المختار بيتنزّل هو، مش التلاتة المثبتين. */
         assertEquals(pin.tier, BrainPins.downloadTarget(pin.tier, BrainPins.SMALL, pins).tier)
         /* والاختيار بيسبق التلقائي طول ما ملفه موجود ورامه ماشية. */
-        val pick = BrainPins.pick(pin.tier, 8_000_000_000L, 50_000_000_000L, pins) { it.tier == pin.tier }
+        val pick = BrainPins.pick(pin.tier, 8_000_000_000L, 50_000_000_000L, { it.tier == pin.tier }, pins)
         assertEquals(pin.tier, pick.pin.tier)
         assertEquals(BrainPins.REASON_PINNED, pick.reason)
         assertTrue(pick.installed)
@@ -127,7 +127,7 @@ class CatalogPinTest {
         val pin = ok(json(ram = 9_000_000_000L))
         val pins = listOf(pin) + BrainPins.ALL
         /* رام ٢ جيجا فاضية: الموديل الكتالوجي مش هيلاقي مكان، واللي بيشتغل خفيف — والاختيار يفضل مذكور. */
-        val pick = BrainPins.pick(pin.tier, 2_000_000_000L, 50_000_000_000L, pins) { true }
+        val pick = BrainPins.pick(pin.tier, 2_000_000_000L, 50_000_000_000L, { true }, pins)
         assertEquals(BrainPins.TIER_SMALL, pick.pin.tier)
         assertEquals(pin.tier, pick.wanted?.tier)
         assertFalse(pick.reason == BrainPins.REASON_PINNED)
@@ -137,7 +137,7 @@ class CatalogPinTest {
     fun `nothing installed still offers the catalog model as the thing to download`() {
         val pin = ok(json())
         val pins = listOf(pin) + BrainPins.ALL
-        val pick = BrainPins.pick(pin.tier, 8_000_000_000L, 50_000_000_000L, pins) { false }
+        val pick = BrainPins.pick(pin.tier, 8_000_000_000L, 50_000_000_000L, { false }, pins)
         assertEquals(pin.tier, pick.pin.tier)
         assertEquals(BrainPins.REASON_NOTHING_INSTALLED, pick.reason)
         assertFalse(pick.installed)
