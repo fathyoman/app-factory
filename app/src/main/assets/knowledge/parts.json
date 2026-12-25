@@ -1,0 +1,686 @@
+{
+ "dataset": "قاعدة المعارف الكبرى — مخطط نوفا",
+ "format": "gzip-compressed SQLite archive split into fixed-size parts; concatenate in order then gunzip",
+ "sqlite_version": "3.37.2",
+ "norm_version": "ar-norm-2",
+ "archive": {
+  "name": "knowledge_nova.db.gz",
+  "bytes": 2202041936,
+  "sha256": "5320c1ddf605ae3c031cf2d178e32e9ef1ca444ddaae0c78fb1fd00daa5c279c",
+  "unzipped": {
+   "name": "knowledge_nova.db",
+   "bytes": 2785636352,
+   "sha256": "17b759fde4644a5c329ad2b6480fc7dcde8bbd249fe3f467e12afc2a1e433f97"
+  }
+ },
+ "counts": {
+  "items": 3175,
+  "passages": 570930,
+  "paths": 106,
+  "df_rows": 11046747,
+  "fts_rows_sum": 570930
+ },
+ "disciplines": [
+  {
+   "slug": "sufism",
+   "name_ar": "التصوف",
+   "items": 554,
+   "passages": 92472
+  },
+  {
+   "slug": "spiritual",
+   "name_ar": "العلوم الروحانية",
+   "items": 931,
+   "passages": 147629
+  },
+  {
+   "slug": "dreams",
+   "name_ar": "تفسير الأحلام",
+   "items": 323,
+   "passages": 42799
+  },
+  {
+   "slug": "yoga",
+   "name_ar": "اليوجا",
+   "items": 410,
+   "passages": 71930
+  },
+  {
+   "slug": "medicine",
+   "name_ar": "الطب",
+   "items": 332,
+   "passages": 78385
+  },
+  {
+   "slug": "engineering",
+   "name_ar": "الهندسة",
+   "items": 254,
+   "passages": 101774
+  },
+  {
+   "slug": "other",
+   "name_ar": "أخرى",
+   "items": 371,
+   "passages": 35941
+  }
+ ],
+ "reassemble": "cat nova.gz.part-* > knowledge_nova.db.gz && sha256sum knowledge_nova.db.gz && gunzip -c knowledge_nova.db.gz > knowledge_nova.db && sha256sum knowledge_nova.db",
+ "parts": [
+  {
+   "order": 0,
+   "name": "nova.gz.part-00",
+   "bytes": 25165824,
+   "sha256": "17ea9aa81427e75674b8ee333ebd68138e354048c9c31aa51a767ffd4ae53dca",
+   "drive_file_id": "1kMuS2sWJo8dPdss4lLELYup71FgVI5bM"
+  },
+  {
+   "order": 1,
+   "name": "nova.gz.part-01",
+   "bytes": 25165824,
+   "sha256": "e98d12e170511788d88ddcd0c6733f0641062ffdefcd1e9561e8f29539f8ccbb",
+   "drive_file_id": "1J0zRei9zfssVf1Qtj-Ah-3vjKoo0qK-o"
+  },
+  {
+   "order": 2,
+   "name": "nova.gz.part-02",
+   "bytes": 25165824,
+   "sha256": "464d1ee9e46dbad5ceb1bcb83bad99c978475a824c809350bbe3df096d5205f6",
+   "drive_file_id": "1JalwYoj0qH61KOMRQlRdLD4AbxJ7ATaa"
+  },
+  {
+   "order": 3,
+   "name": "nova.gz.part-03",
+   "bytes": 25165824,
+   "sha256": "5ff62c8bc05056044a48f88f106550cc0b01c6d5e6c50f1914233aef8e6223ce",
+   "drive_file_id": "1ecFzumIy7mr-_XtLkPMfixmkYJagN9eb"
+  },
+  {
+   "order": 4,
+   "name": "nova.gz.part-04",
+   "bytes": 25165824,
+   "sha256": "346e9a25675a3d5d5366829a501ecf6c0bfb69e42152edfc724b416fc17b9147",
+   "drive_file_id": "1fEUUY1Mf01oejdnAGTviM90n8M4Aza7O"
+  },
+  {
+   "order": 5,
+   "name": "nova.gz.part-05",
+   "bytes": 25165824,
+   "sha256": "5c42ea07ddcad03ebf5c22da6979fec0e1007710963ff0119b6dd267745d9428",
+   "drive_file_id": "15P_xBJioUC3kW_1C-RnsYjT3NFk515uA"
+  },
+  {
+   "order": 6,
+   "name": "nova.gz.part-06",
+   "bytes": 25165824,
+   "sha256": "4cdd6139e98d7b53576954f630801cb23e1fb59d21cb6843a141de58405718a5",
+   "drive_file_id": "1JZABWN233WMImUsI3JXBWXldDxVQY3W0"
+  },
+  {
+   "order": 7,
+   "name": "nova.gz.part-07",
+   "bytes": 25165824,
+   "sha256": "f7dade86c8c6520a54aa2272abcb45ea6cb860e950603f5785e0a53d6b55f5ac",
+   "drive_file_id": "1jH9HzPC3PqCDcXQokKIaG5kpxj1U_xqX"
+  },
+  {
+   "order": 8,
+   "name": "nova.gz.part-08",
+   "bytes": 25165824,
+   "sha256": "d615a75ee2df92232a390d85ad9accf22769e5c50110bb0945dc08eff260bbbb",
+   "drive_file_id": "1Y_xFQetmizG1E3R9U2dOFKO56Zo0ovfb"
+  },
+  {
+   "order": 9,
+   "name": "nova.gz.part-09",
+   "bytes": 25165824,
+   "sha256": "3cc57ec860679fd039dfa6fd9ff09811f9f8700f353ccf14a8d38ad9773a0374",
+   "drive_file_id": "1RBfk8HwU_YQilzon8ts1Hw8zwAhLCXu9"
+  },
+  {
+   "order": 10,
+   "name": "nova.gz.part-10",
+   "bytes": 25165824,
+   "sha256": "0f3544eca8e3787ff19ed96ddcbfa295fec593bd498ed4d78dfbab3355f77ab8",
+   "drive_file_id": "1sUbzA_gfqvnznHIQwH0TaP6Qp8X5-5Gd"
+  },
+  {
+   "order": 11,
+   "name": "nova.gz.part-11",
+   "bytes": 25165824,
+   "sha256": "5569effd37c3ebe480769830dca774fe36df09c307b0d99598c16e138e28b6f4",
+   "drive_file_id": "1SuNBEQRuwwVv5BTwD9iPdy-gNh5n4P9M"
+  },
+  {
+   "order": 12,
+   "name": "nova.gz.part-12",
+   "bytes": 25165824,
+   "sha256": "e44e4ab3a7b53fab6f48218eab20229117137493c404ba2cb5574fef6c4dad77",
+   "drive_file_id": "10iQ0J00_j79ris9Kxl_4IB7JNMcJ36gg"
+  },
+  {
+   "order": 13,
+   "name": "nova.gz.part-13",
+   "bytes": 25165824,
+   "sha256": "97fc9ef00ea7b73cee8787afad3728b747a228caf95790f12f75a415d5d12eea",
+   "drive_file_id": "1hvYi5U-rEKE4OBt98lYQgqyybzmBxQ1Q"
+  },
+  {
+   "order": 14,
+   "name": "nova.gz.part-14",
+   "bytes": 25165824,
+   "sha256": "53123192cfc129198262b42bebcc1ccf7c6e42b336fc8b2b993053d79afd66fa",
+   "drive_file_id": "1emgUS6-vyee_N9rEkvy8sQGsotnbbtHc"
+  },
+  {
+   "order": 15,
+   "name": "nova.gz.part-15",
+   "bytes": 25165824,
+   "sha256": "d88044d813df7333a935d25382a849b8dd4a6e1badb875523c8172a3a8941f0f",
+   "drive_file_id": "1mNf7hbiq3parA-DawCv1AAjUEhf6bRaL"
+  },
+  {
+   "order": 16,
+   "name": "nova.gz.part-16",
+   "bytes": 25165824,
+   "sha256": "247068dd80f68e91175ff3bd461fbdfc45d5254d2849c80eea04b7f01f8d4fc7",
+   "drive_file_id": "1jJIYyzESn94gPOdfS6CpoqDrX_qwERdi"
+  },
+  {
+   "order": 17,
+   "name": "nova.gz.part-17",
+   "bytes": 25165824,
+   "sha256": "ccdbce33d0a11fd579893046c45ea02c3b6bdf0f3438cdeead2fcd8dd632de3d",
+   "drive_file_id": "1yDTYMjfycfljTtdblrBspLcyopp3jLLv"
+  },
+  {
+   "order": 18,
+   "name": "nova.gz.part-18",
+   "bytes": 25165824,
+   "sha256": "95ef21c4f5bd4e5d5aedbfdc717911bc10eed87ab480820aa2334c2dc2ed8527",
+   "drive_file_id": "1nN0e1YI8frDYfh51c43nrhdTV10gZo4N"
+  },
+  {
+   "order": 19,
+   "name": "nova.gz.part-19",
+   "bytes": 25165824,
+   "sha256": "a378a0e76c0efc89d7041d6054f26af182a0f065bb8fbaec5940e521a15ab7be",
+   "drive_file_id": "1oCR3DGHbiS8I2rU3yPG3gSzd4gUUPJKA"
+  },
+  {
+   "order": 20,
+   "name": "nova.gz.part-20",
+   "bytes": 25165824,
+   "sha256": "1bb1abacda3b41da281bcfa094b413ebe2f75fec44dde71103d3fe512c30ec45",
+   "drive_file_id": "1liVoT7c82Cq0n3YQ7Bns02Hbby8RzWmF"
+  },
+  {
+   "order": 21,
+   "name": "nova.gz.part-21",
+   "bytes": 25165824,
+   "sha256": "5c8cea7d3b1209b654f34a452fc5d031aab33331adafb185a1156ee782c6f9db",
+   "drive_file_id": "1lfKGckkU2E1ah843lcv15vP0BVFF7_HI"
+  },
+  {
+   "order": 22,
+   "name": "nova.gz.part-22",
+   "bytes": 25165824,
+   "sha256": "3df15f6feabd3180c031448343589fcc2249450f108ba89293e915a61ad79bc2",
+   "drive_file_id": "1wx36h2QPbtTEnvLsEs5kxY20MCKQVOgn"
+  },
+  {
+   "order": 23,
+   "name": "nova.gz.part-23",
+   "bytes": 25165824,
+   "sha256": "c63d9b5b03d9057bcf5234532b3bdecebc313b5e7d2c0e6bcf953e00f02a17be",
+   "drive_file_id": "1cdlvSGrp463gaU4TAbROtbynHEXmSlpl"
+  },
+  {
+   "order": 24,
+   "name": "nova.gz.part-24",
+   "bytes": 25165824,
+   "sha256": "093fab1b098f88dabea1a528b243b637a2d7e01475500a29633475f579344d5c",
+   "drive_file_id": "1KhPyNN6U4LQXzwCKyfoGvj6k2HqAmYGs"
+  },
+  {
+   "order": 25,
+   "name": "nova.gz.part-25",
+   "bytes": 25165824,
+   "sha256": "ad22d38c6c9acfab79adbd3ed3f012dab11ecce87d2307d316acfdebeb2ac1c9",
+   "drive_file_id": "1Ws9H41zt4xAcFE1-FBJtrwPlqNCA7AFN"
+  },
+  {
+   "order": 26,
+   "name": "nova.gz.part-26",
+   "bytes": 25165824,
+   "sha256": "c01a4e64a790901f64aba37696ed53f4342c908ce0ade77cac14996536128824",
+   "drive_file_id": "1q9y-4a6i8PCXr1BuCw84HBji1dy1UImg"
+  },
+  {
+   "order": 27,
+   "name": "nova.gz.part-27",
+   "bytes": 25165824,
+   "sha256": "d55851f01431c7674983a3e1e5f050a8593b0fa192f637d380801749611f7138",
+   "drive_file_id": "1912ACgTZfCzjfqHjTBde6u0Ay409m5tk"
+  },
+  {
+   "order": 28,
+   "name": "nova.gz.part-28",
+   "bytes": 25165824,
+   "sha256": "0b36d059559be634e04f4f7bab74ffaf49ca8207eb86c6675275366c905a061d",
+   "drive_file_id": "1EFB4T7JOMgtfAsgq4-Tv1sm4TPgtkpAQ"
+  },
+  {
+   "order": 29,
+   "name": "nova.gz.part-29",
+   "bytes": 25165824,
+   "sha256": "746ddd93997e3441ed264e5230f37e0fe700bd31651a7bdca7fffc4403bc01e7",
+   "drive_file_id": "1wk-5MrVOy_CqK34Gq82W8riy2PNBRKgW"
+  },
+  {
+   "order": 30,
+   "name": "nova.gz.part-30",
+   "bytes": 25165824,
+   "sha256": "78758f0b5ebb8f408688a1bc98f7319fbc63a515a9ec44c1bcb6c48534fe2501",
+   "drive_file_id": "1ztShTebr3UQ-mTX7DNbeaH-6yGPnNFnU"
+  },
+  {
+   "order": 31,
+   "name": "nova.gz.part-31",
+   "bytes": 25165824,
+   "sha256": "ef853c592fef101e626a132cbf57f6a106f1893998df75f6171a712c7ada5814",
+   "drive_file_id": "1X9WjstXAwyKFckgJGf8IhzRwK6vy4qWN"
+  },
+  {
+   "order": 32,
+   "name": "nova.gz.part-32",
+   "bytes": 25165824,
+   "sha256": "de3baa7f15540f260a9f802c7b6902c5b19f4dfa51823492acde46ef29cecd38",
+   "drive_file_id": "1E5SeR1nxxyN0wJAyooRJHZP3ynI79hKd"
+  },
+  {
+   "order": 33,
+   "name": "nova.gz.part-33",
+   "bytes": 25165824,
+   "sha256": "70e56504db506e2c52a53e6359b067d625eb10fb25929610e150defd6fc10c46",
+   "drive_file_id": "1GXrolXFO3Q3-MLDnTyZ6F9HvB425eKyb"
+  },
+  {
+   "order": 34,
+   "name": "nova.gz.part-34",
+   "bytes": 25165824,
+   "sha256": "6272a7a7110486a8b765dfc03be782da7691a9c85e41aa37d05c28e8348f6406",
+   "drive_file_id": "1ZrxybcqwPFbDujZ-WaOE0xYoyddyM2iq"
+  },
+  {
+   "order": 35,
+   "name": "nova.gz.part-35",
+   "bytes": 25165824,
+   "sha256": "f194260a0feb733e2aeeef07d2ff6a1ee94e72f51fb9795531a929dbbb90f8a7",
+   "drive_file_id": "1pExATuROYbYA0lHWus11iWtZmw6do2_C"
+  },
+  {
+   "order": 36,
+   "name": "nova.gz.part-36",
+   "bytes": 25165824,
+   "sha256": "2a63a967ae35baa3bb42878ee0ce6f59e1c77521f9875d42a4903c9787386577",
+   "drive_file_id": "1xXGw_QK7RqoI3jk1ycK8kd9OVGErHN0g"
+  },
+  {
+   "order": 37,
+   "name": "nova.gz.part-37",
+   "bytes": 25165824,
+   "sha256": "7ff35e81192e26308ad4fbfce6edabecfedd4b503c36e70805d209ace0d685a8",
+   "drive_file_id": "1IAJBR6kIteT9Mi4m1rY_MVe5dgF256X3"
+  },
+  {
+   "order": 38,
+   "name": "nova.gz.part-38",
+   "bytes": 25165824,
+   "sha256": "818e2ef744c74ab30b0095909f19900bf9fbca490f64ebc39a4922b481c35362",
+   "drive_file_id": "1HZu41WP1bMemotsmAOjG8Tnqzyv07xQU"
+  },
+  {
+   "order": 39,
+   "name": "nova.gz.part-39",
+   "bytes": 25165824,
+   "sha256": "c99184c2fb08ed1d551f83c5f9beccc5ff35f0e600f4ef4490eeeb54842ab802",
+   "drive_file_id": "1tRGyTlRNRin401dVXbuB3vDBrNXA1MAZ"
+  },
+  {
+   "order": 40,
+   "name": "nova.gz.part-40",
+   "bytes": 25165824,
+   "sha256": "5c26b50107a56ca2c4e63d492edd5b00f895bcd9381aa3d4f85ea7b73198a7bd",
+   "drive_file_id": "1cx9TIJUWpp0s8sQGUah3aJaWpUQ_oa0d"
+  },
+  {
+   "order": 41,
+   "name": "nova.gz.part-41",
+   "bytes": 25165824,
+   "sha256": "5a33f8d0c6ace451dee8a590a759d0d8ab09f767520542f3a437e18661328e7d",
+   "drive_file_id": "1UkMiIIcNia6SdqPEsSTg-acmzNSdCUQ4"
+  },
+  {
+   "order": 42,
+   "name": "nova.gz.part-42",
+   "bytes": 25165824,
+   "sha256": "e845c3d1f7abcce72c48d7358d5a0edbf372b79dc194b886944c4db1161e5f28",
+   "drive_file_id": "1CL-xThPAPyOt99Bv6rylRvwxOF3wIKSd"
+  },
+  {
+   "order": 43,
+   "name": "nova.gz.part-43",
+   "bytes": 25165824,
+   "sha256": "d9a5686f7fe61cfe765096a5db43a0813cab3d8b739c3d63a68c551915f40bee",
+   "drive_file_id": "1hyDDBXMSwwyvOxjcU5bFPF7auyhG_BuA"
+  },
+  {
+   "order": 44,
+   "name": "nova.gz.part-44",
+   "bytes": 25165824,
+   "sha256": "6fccd4a97d9749f1a2eab0365375a307dd0cdf62f2015d0e07f7f9ce06e806ec",
+   "drive_file_id": "1XsKxi1D9vZqq0Fn5Q4xuaiBjxq8My6w9"
+  },
+  {
+   "order": 45,
+   "name": "nova.gz.part-45",
+   "bytes": 25165824,
+   "sha256": "a29806234276f5ffb4b2bc9c89b890c9448afef19061cf5960c5c4ee27050acf",
+   "drive_file_id": "1DZidgRGgd-ofxnKHS5mIVMznclMTCfzS"
+  },
+  {
+   "order": 46,
+   "name": "nova.gz.part-46",
+   "bytes": 25165824,
+   "sha256": "21c0abcff2603b5b3c22ef3a9570f08c78fe841f14313a9cb93bfd1fc4864242",
+   "drive_file_id": "1bKw15Cy9ebbrhCtBmT1_JkETEjklUg22"
+  },
+  {
+   "order": 47,
+   "name": "nova.gz.part-47",
+   "bytes": 25165824,
+   "sha256": "f08b915a7395796a2e88866de1789a18c82a9e75bdcb499b82c55d670ed36fd8",
+   "drive_file_id": "1EmknyNxda99mP4jPTWHqTyqlNywdkNQ8"
+  },
+  {
+   "order": 48,
+   "name": "nova.gz.part-48",
+   "bytes": 25165824,
+   "sha256": "22694b52955af4416444743221e5bf8549c863d7d98502752ed82e6b6e5beaeb",
+   "drive_file_id": "1Ler_poWJIqo742jhttOPdXKjVfqti1sp"
+  },
+  {
+   "order": 49,
+   "name": "nova.gz.part-49",
+   "bytes": 25165824,
+   "sha256": "6dd420327ba3a017ce0ab16dd02a8eb7e3516a7d2a3273e6a445af1bb8ef918c",
+   "drive_file_id": "11X_edmGxtsGArexk6zErgmb66rTHW39u"
+  },
+  {
+   "order": 50,
+   "name": "nova.gz.part-50",
+   "bytes": 25165824,
+   "sha256": "41c7839775fa4db8f145cc4a33dbbe51e1c72f9be4b6e591a2e2088dc7dd83c1",
+   "drive_file_id": "1103NcDrH_h5d058Jhqi7_hwwAeU_KAd1"
+  },
+  {
+   "order": 51,
+   "name": "nova.gz.part-51",
+   "bytes": 25165824,
+   "sha256": "ae4ac3c5b090cfd5354271a20e945ff51fb0686a5775cba81d093bf2b86910c8",
+   "drive_file_id": "1nZGOE9EFxIuEVMgGbFP23DESdSDEzVBX"
+  },
+  {
+   "order": 52,
+   "name": "nova.gz.part-52",
+   "bytes": 25165824,
+   "sha256": "3eb2d763344e2cc8ab8f010482c5269aeb344a4dfa3d493ccfc84c0e06f00f28",
+   "drive_file_id": "1EXriGr4BAxWKXVDyX4M7N_sh2SZsE6w4"
+  },
+  {
+   "order": 53,
+   "name": "nova.gz.part-53",
+   "bytes": 25165824,
+   "sha256": "238514412d709b9a3ffe12740536a8322285677c3fde9b47cfef9d3790d26f1b",
+   "drive_file_id": "1qQdOTqxMdW4jItoDqtd2zBpQ0JfAzQXM"
+  },
+  {
+   "order": 54,
+   "name": "nova.gz.part-54",
+   "bytes": 25165824,
+   "sha256": "587881b709bc5746d2577a2a2bc090efe4001cf65083f622362b3648c441e2f5",
+   "drive_file_id": "1Sivv773OG3uHqHPOyTvsMQtEJqQVEQCd"
+  },
+  {
+   "order": 55,
+   "name": "nova.gz.part-55",
+   "bytes": 25165824,
+   "sha256": "15e0f51e961706b43c833bafe2fbe460f6be0eda879a82b17e29393aa6451b5b",
+   "drive_file_id": "1-LqKATn9Px9_lYYUPoB8wfFo3PjcZbrD"
+  },
+  {
+   "order": 56,
+   "name": "nova.gz.part-56",
+   "bytes": 25165824,
+   "sha256": "e7cbaa68dcb15866619974b452af9ac00dbee7c6985b874a25e696203c0da872",
+   "drive_file_id": "13yXw1wIue7dE3_1cQSYB5S9X2j_fhCu7"
+  },
+  {
+   "order": 57,
+   "name": "nova.gz.part-57",
+   "bytes": 25165824,
+   "sha256": "7f201447584b9d78af18bae3be2bc90c6824d1fe488c9dca7d7cba074b5fdd79",
+   "drive_file_id": "1O0PzqOGZoSyjkgGk4HZvTGOzceRF_-ik"
+  },
+  {
+   "order": 58,
+   "name": "nova.gz.part-58",
+   "bytes": 25165824,
+   "sha256": "35dc145de18ba16355069a3f059c8b4a0795f73f9dd3a33bf54403f94b49538f",
+   "drive_file_id": "1ZTtFcTlSchDS8mmj3KYE3lmLfsTWiXAy"
+  },
+  {
+   "order": 59,
+   "name": "nova.gz.part-59",
+   "bytes": 25165824,
+   "sha256": "e5557eee42528d55dcffc9f1365855730566dbdf1fbbbb779ec8f270057d380b",
+   "drive_file_id": "1Pmg6OZC8IaJGzCa5cAbyX2WZa4KYh0u8"
+  },
+  {
+   "order": 60,
+   "name": "nova.gz.part-60",
+   "bytes": 25165824,
+   "sha256": "95cb1cdf69aa5ce5d4cacd0ea77004573df7a1ebf93cc2c24ccf5eb28d5024d7",
+   "drive_file_id": "1tDWTGMlm_L__bHAatGR6s61577EIlgu9"
+  },
+  {
+   "order": 61,
+   "name": "nova.gz.part-61",
+   "bytes": 25165824,
+   "sha256": "0b75900b77fb27ae921a62e946519c246604dc8c0284a6da74527e233f97ce0a",
+   "drive_file_id": "1x84eqVvftu0oZpMfmpp8OhIDDCijcTpu"
+  },
+  {
+   "order": 62,
+   "name": "nova.gz.part-62",
+   "bytes": 25165824,
+   "sha256": "055aadec250a874d1cbf67e04e59329058096b41ad84a90a726e4b4916099266",
+   "drive_file_id": "1Wh3zZqjFOFXHaRc54B6ysQ4AX44EB2cn"
+  },
+  {
+   "order": 63,
+   "name": "nova.gz.part-63",
+   "bytes": 25165824,
+   "sha256": "404ddc53b2d8e3ef8d995ee1f8a0e99f1d56bdf728eb9047b2caabde6c5d6dd3",
+   "drive_file_id": "1Apybm1P8QwOeZvxjTW_40pLfNWyUGmJw"
+  },
+  {
+   "order": 64,
+   "name": "nova.gz.part-64",
+   "bytes": 25165824,
+   "sha256": "be2a08953b190fce13d1d8e0ce75c48cca2bfb86261ac7452c0f925b7e6b9d02",
+   "drive_file_id": "1PuIVY3qdQysZycP8WoQTyMVSmvTFevUO"
+  },
+  {
+   "order": 65,
+   "name": "nova.gz.part-65",
+   "bytes": 25165824,
+   "sha256": "c7e4f80a236e478f2d701083450373352654578a6eb0891a56e430d54560aa27",
+   "drive_file_id": "1tbwybKucDM81YY1oNrbpkHf_ovDs3Y-d"
+  },
+  {
+   "order": 66,
+   "name": "nova.gz.part-66",
+   "bytes": 25165824,
+   "sha256": "0ca57de85bc5a9a9df72b510624743cb4358f0ff5aabf56369cbcca104ef4e04",
+   "drive_file_id": "14HQYEA_RK4FQ2x919Z63bXXYKbR8Nbjy"
+  },
+  {
+   "order": 67,
+   "name": "nova.gz.part-67",
+   "bytes": 25165824,
+   "sha256": "6890e581a5d62ecf658b695e2f9d573d9cf26755bed629e907b283e0e430634b",
+   "drive_file_id": "1zdcJcYPxppI2p4dNs90-iO0oV7dIlDqf"
+  },
+  {
+   "order": 68,
+   "name": "nova.gz.part-68",
+   "bytes": 25165824,
+   "sha256": "e841c34f102a6e4f3f7c58eb74b8c3a7e51604c32362de4e3e895bbd4cec4dde",
+   "drive_file_id": "1VjGRAo3MDvJn6tmuj7vjZwePcVuPgkYy"
+  },
+  {
+   "order": 69,
+   "name": "nova.gz.part-69",
+   "bytes": 25165824,
+   "sha256": "d05e86a56c2647d43280f50a7723c081ca91d981aa2a541e383bd6e1c33a0f33",
+   "drive_file_id": "1ndmGX3Gtz4VTIUvcfFFho2Hvc49ByNm1"
+  },
+  {
+   "order": 70,
+   "name": "nova.gz.part-70",
+   "bytes": 25165824,
+   "sha256": "eeb6cb8702ab2c332c11e5f4636d72f814ee4387f550b77886c1be393afee179",
+   "drive_file_id": "1-DDziaJCR8xuvT9Dj44zT9ljCJFlMxAs"
+  },
+  {
+   "order": 71,
+   "name": "nova.gz.part-71",
+   "bytes": 25165824,
+   "sha256": "fb607fc662e4ca2c88f591bd3e6bdcd52f2df1587456aaa3a5819232602f51d8",
+   "drive_file_id": "1t3o2Swl-7kv4_JT5lyOvjLPNb5G1ji9m"
+  },
+  {
+   "order": 72,
+   "name": "nova.gz.part-72",
+   "bytes": 25165824,
+   "sha256": "8d0780d703860f476d38a0f3b9a423cf08cd47f073b08a074cfe83adb50baf46",
+   "drive_file_id": "19bsRho0KTj4bK9xAnN1whxXx1qOz47iQ"
+  },
+  {
+   "order": 73,
+   "name": "nova.gz.part-73",
+   "bytes": 25165824,
+   "sha256": "d5b3a7e3390b03c52a2f5123841b153123d4ed8733332d8e2ff374e431aada4c",
+   "drive_file_id": "1GF5QOipxVBk0_uRdqVBS2wSplNiFIyW9"
+  },
+  {
+   "order": 74,
+   "name": "nova.gz.part-74",
+   "bytes": 25165824,
+   "sha256": "e9a4541b908adfd453736a74c236272b9b449f7e274265abea8fb5e14eac2a2f",
+   "drive_file_id": "1A0aNvFQR0KnTWSe_0Q4iuQE6NnxNPD3w"
+  },
+  {
+   "order": 75,
+   "name": "nova.gz.part-75",
+   "bytes": 25165824,
+   "sha256": "bc835022d99c4fee5937fb94fb169b3a0a156dac7fbb026900d4778c7c93c6a5",
+   "drive_file_id": "1Rgjrrx9dynWzyUBMh5b9VnkyxQkuFZRm"
+  },
+  {
+   "order": 76,
+   "name": "nova.gz.part-76",
+   "bytes": 25165824,
+   "sha256": "6aa6b40dc0197d373ebe1606830d3bb06a2bdaee3f7d5e5f6de00699b908434e",
+   "drive_file_id": "1JKW7WUE_6mdmUk620xLYRKo1LEbbm4WY"
+  },
+  {
+   "order": 77,
+   "name": "nova.gz.part-77",
+   "bytes": 25165824,
+   "sha256": "dc615b68264ce97b3a343fadd8f2fda236bdf7f092fd6ddc2d30af651427a1fe",
+   "drive_file_id": "1_0bdG544VVPfcTCcwjUy4bzYa_Lz45Cj"
+  },
+  {
+   "order": 78,
+   "name": "nova.gz.part-78",
+   "bytes": 25165824,
+   "sha256": "3ffccda058f9300a6442b64d0d15c202601498ad1ab9ef5f5ed127edce93b920",
+   "drive_file_id": "1gkaGIgf_O7pcyuiA4HmiT9VbJGimsEwJ"
+  },
+  {
+   "order": 79,
+   "name": "nova.gz.part-79",
+   "bytes": 25165824,
+   "sha256": "eed195d294a18b926d157513f97edce6a9881e49ad8e4238906d57eb0c45f247",
+   "drive_file_id": "10zVQtMio85ZJMfH3sseuGLipgybosNVT"
+  },
+  {
+   "order": 80,
+   "name": "nova.gz.part-80",
+   "bytes": 25165824,
+   "sha256": "80c54f66a954aa0e02b2ab9fcd1e13bb8ab1f443fe89911cdd082dcbf00e14dc",
+   "drive_file_id": "1aisZseF8K7DXOD86DNFP3qWvHL2X0JjW"
+  },
+  {
+   "order": 81,
+   "name": "nova.gz.part-81",
+   "bytes": 25165824,
+   "sha256": "559170bd29d42ba7dc57186972aae7de091c64ef499bd6e059b7d5c6263a447f",
+   "drive_file_id": "1pYuBq9_LeTH0SdWgorOu0DM57S1nHSTw"
+  },
+  {
+   "order": 82,
+   "name": "nova.gz.part-82",
+   "bytes": 25165824,
+   "sha256": "b2b3cd3e97083c414300d2e4674e0407fdb9fcf2e9859b2a39327d8271e692ca",
+   "drive_file_id": "1JP_qSm07SJr4Ii5UEOu3P2p1XTWwVqvb"
+  },
+  {
+   "order": 83,
+   "name": "nova.gz.part-83",
+   "bytes": 25165824,
+   "sha256": "089230538fb9faecbe4ea0a5de2b60a225ada460f3532773847851ec6cf5650b",
+   "drive_file_id": "1m7UkbxXSQB_-Nbwna99HLcZxBW_McOpB"
+  },
+  {
+   "order": 84,
+   "name": "nova.gz.part-84",
+   "bytes": 25165824,
+   "sha256": "7072e034104c4ed7890795476f0b16818419cf02acc2a76d948fcda8dc0426c6",
+   "drive_file_id": "1DoUey1N-jOpv3zk--0LWu0OTMT67kD7a"
+  },
+  {
+   "order": 85,
+   "name": "nova.gz.part-85",
+   "bytes": 25165824,
+   "sha256": "c50467b69df9a611c3298508871b02a581577da8b0572531cda546e317b051d1",
+   "drive_file_id": "1pNQ86LnRZDro8U3WQLNURkma6JyNGUnd"
+  },
+  {
+   "order": 86,
+   "name": "nova.gz.part-86",
+   "bytes": 25165824,
+   "sha256": "131e45b444415a6c86bfde0c12613d8280253a9765a19f0b4869758bb7fdc759",
+   "drive_file_id": "1to2IB41KiJMbF2nynMluMdvb9OVdhQqh"
+  },
+  {
+   "order": 87,
+   "name": "nova.gz.part-87",
+   "bytes": 12615248,
+   "sha256": "622274da020418df137b5d1834f565b58f0e720f9515e7cb5588acb4fad27900",
+   "drive_file_id": "1U1uwL7jUfV5jxUiAzrJrff7Zxu-oBtnD"
+  }
+ ]
+}

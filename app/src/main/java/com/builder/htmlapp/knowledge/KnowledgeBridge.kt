@@ -35,10 +35,16 @@ class KnowledgeBridge @JvmOverloads constructor(
     private val partsManifestUrl: String = DEFAULT_PARTS_MANIFEST
 ) {
     companion object {
-        /** ملف صغير على الشبكة: {version, bytes, sha256, url}. القاعدة نفسها مش هنا. */
-        const val DEFAULT_MANIFEST = "https://example.invalid/salma/manifest.json"
-        /** مانيفست المكتبة الكبيرة: ٨٨ جزء بحجم وبصمة كل جزء. */
-        const val DEFAULT_PARTS_MANIFEST = "https://example.invalid/salma/parts.json"
+        /**
+         * مفيش رابط افتراضي. كان `example.invalid` — دومين مش موجود — فالزرار كان بيفشل دايمًا
+         * وبيوهم المستخدم إنه بيحاول. مانيفست المكتبة الكبيرة بقى **مشحون جوه الـAPK**
+         * ([SHIPPED_PARTS])، والرابط بقى للحالة الوحيدة اللي المستخدم بيديه بنفسه.
+         */
+        const val DEFAULT_MANIFEST = ""
+        const val DEFAULT_PARTS_MANIFEST = ""
+
+        /** مانيفست الأجزاء المشحون مع التطبيق: ٨٨ جزء، ترتيبهم ٠..٨٧، وبصمة كل جزء. */
+        const val SHIPPED_PARTS = "knowledge/parts.json"
         const val DB_NAME = "salma.db"
     }
 
@@ -171,7 +177,11 @@ class KnowledgeBridge @JvmOverloads constructor(
     /** حالة الأجزاء: كام جزء من كام، كام بايت، وواقف ليه. بتتقرا من القرص كل مرة. */
     private fun partsStatusJson(): JSONObject {
         val o = JSONObject()
-        val raw = if (partsMeta.isFile) try { partsMeta.readText() } catch (t: Throwable) { "" } else ""
+        /* المشحون مع التطبيق بيعدّ «متسجل» من أول لحظة: المستخدم مش مطالب يختار ملف قبل ما الزرار
+           يشتغل. الحالة بتقول مصدره بصراحة. */
+        val shipped = if (partsMeta.isFile) null else shippedManifest()
+        val raw = if (partsMeta.isFile) try { partsMeta.readText() } catch (t: Throwable) { "" } else (shipped ?: "")
+        o.put("source", if (partsMeta.isFile) "file" else if (shipped != null) "shipped" else "none")
         val m = PartsManifest.parse(raw)
         o.put("running", partsRunning.get())
         if (partsWhy.isNotEmpty()) o.put("why", partsWhy)
@@ -189,6 +199,10 @@ class KnowledgeBridge @JvmOverloads constructor(
         o.put("unpacked", m.unpackedBytes)
         o.put("line", KnowledgeParts.describe(m, have, partsRunning.get(), partsWhy))
         o.put("installed", dbFile.isFile && dbFile.length() > 0L && !partsRunning.get())
+        if (!partsMeta.isFile && shipped != null) {
+            /* مفيش سطر «مفيش مانيفست» هنا: المانيفست جوه النسخة، والزرار هيقراه ويبدأ. */
+            o.put("note", "مانيفست المكتبة جوه النسخة — مفيش خطوة يدوية، والزرار بيبدأ التنزيل على طول.")
+        }
         return o
     }
 
@@ -210,6 +224,39 @@ class KnowledgeBridge @JvmOverloads constructor(
         partsRunning.set(false)
         partsWhy = "اتلغى"
         return true
+    }
+
+    /** المانيفست المشحون جوه الـAPK. مش بيحتاج نت ولا خطوة يدوية. */
+    private fun shippedManifest(): String? = try {
+        context.assets.open(SHIPPED_PARTS).use { it.readBytes().toString(Charsets.UTF_8) }
+    } catch (t: Throwable) { null }
+
+    /** هوية الأرشيف: بصمة الملف المجمّع. أجزاء أرشيفين مختلفين مايتخلطوش. */
+    private fun archiveId(raw: String): String = try {
+        JSONObject(raw).optJSONObject("archive")?.optString("sha256", "").orEmpty()
+    } catch (t: Throwable) { "" }
+
+    /**
+     * يتبنّى المانيفست المشحون، ويضمن إن الأجزاء اللي على الجهاز من نفس الأرشيف.
+     *
+     * لو بصمة الأرشيف اتغيّرت (نسخة جديدة من التطبيق ومعاها مكتبة تانية)، الأجزاء القديمة بتتشال
+     * قبل ما التنزيل يبدأ: من غير كده أجزاء من أرشيفين تتجمع في ملف واحد، والبصمة النهائية تفشل
+     * بعد ٢.٢ جيجا تحميل.
+     */
+    private fun adoptShipped(raw: String) {
+        val id = archiveId(raw)
+        val stamp = File(dir, "parts-archive.txt")
+        val old = try { if (stamp.isFile) stamp.readText().trim() else "" } catch (t: Throwable) { "" }
+        if (id.isNotEmpty() && old.isNotEmpty() && old != id) {
+            try {
+                dir.listFiles()?.forEach { f ->
+                    if (f.name.startsWith(DB_NAME + ".part") || Regex("^part-[0-9]+\\.gz$").matches(f.name)) f.delete()
+                }
+                partsWhy = "المكتبة اتغيّرت في النسخة دي، فالأجزاء القديمة اتشالت والتنزيل هيبدأ من الأول."
+            } catch (t: Throwable) { }
+        }
+        try { if (id.isNotEmpty()) stamp.writeText(id) } catch (t: Throwable) { }
+        try { partsMeta.writeText(raw) } catch (t: Throwable) { }
     }
 
     /**
@@ -289,8 +336,14 @@ class KnowledgeBridge @JvmOverloads constructor(
         /* المانيفست المختار من الجهاز الأول: مفيش داعي نت ولا لينك. لو مفيش، بيتنزّل من المصدر. */
         val raw = if (partsMeta.isFile) {
             try { partsMeta.readText() } catch (t: Throwable) { "" }
-        } else try {
-            val conn = (URL(partsSourceUrl()).openConnection() as HttpURLConnection).apply {
+        } else shippedManifest()?.also { adoptShipped(it) } ?: try {
+            /* مفيش رابط مظبوط = رفض بالسبب، مش محاولة على دومين وهمي. */
+            val src = partsSourceUrl()
+            if (!src.startsWith("https://")) {
+                partsWhy = "مفيش مانيفست متسجل ولا مصدر متظبط — والمكتبة المشحونة مش موجودة في النسخة دي."
+                return
+            }
+            val conn = (URL(src).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 20000
             }
             conn.inputStream.bufferedReader().use { it.readText() }.also { partsMeta.writeText(it) }

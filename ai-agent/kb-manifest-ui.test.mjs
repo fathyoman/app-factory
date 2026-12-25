@@ -27,13 +27,22 @@ test('the picked file is validated by the bridge, not by the page', () => {
   assert.ok(body.includes('partsMeta.writeText(text)'), 'المانيفست مش بيتحفظ');
 });
 
-test('the download reads the saved manifest before any network', () => {
+test('the download reads the saved manifest, then the shipped one, before any network', () => {
+  /* ٢٥ ديسمبر: المشحون مع التطبيق بقى قبل الشبكة. الترتيب: ملف المستخدم ← المشحون ← الشبكة.
+     من غير كده تطبيق نظيف كان بيروح على مصدر فاضي ويفشل بلا سبب مفهوم. */
   const run = bridge.slice(bridge.indexOf('private fun runParts()'), bridge.indexOf('private fun onWifi()'));
   const local = run.indexOf('if (partsMeta.isFile)');
-  const net = run.indexOf('URL(partsSourceUrl())');
+  const shipped = run.indexOf('shippedManifest()');
+  const net = run.indexOf('URL(src)');
   assert.ok(local > 0, 'مفيش قراءة للمانيفست المحفوظ');
-  assert.ok(net > local, 'الشبكة بتيجي قبل الملف المحفوظ');
-  assert.ok(run.includes('مفيش مانيفست أجزاء متسجل'), 'مفيش رسالة واضحة لما مفيش مانيفست');
+  assert.ok(shipped > local, 'المشحون مش بعد المحفوظ');
+  assert.ok(net > shipped, 'الشبكة بتيجي قبل المشحون');
+  assert.ok(run.includes('مفيش مانيفست متسجل'), 'مفيش رسالة واضحة لما مفيش مانيفست ولا مصدر');
+});
+
+test('no code path pretends to try a domain that does not exist', () => {
+  /* الذكر في تعليق مش مشكلة؛ الرابط الحيّ هو المشكلة. */
+  assert.ok(!/https:\/\/example\.invalid/.test(bridge), 'لسه فيه رابط على دومين وهمي في الجسر');
 });
 
 test('the status line shows parts, sizes and the file date', () => {
@@ -99,4 +108,11 @@ test('the bridge refuses a wrong replacement even if the page is bypassed', () =
   assert.ok(run.includes('KnowledgeParts.accept('), 'الجسر مش بيعيد فحص القبول');
   assert.ok(run.includes('Accept.Same'), 'حالة نفس المكتبة مش معالجة في الجسر');
   assert.ok(run.indexOf('KnowledgeParts.accept(') < run.indexOf('KnowledgeDownloader('), 'الفحص بعد بدء التنزيل');
+});
+
+/* ٢٥ ديسمبر: المانيفست بقى مشحون جوه الـAPK. السطر القديم «مفيش مانيفست أجزاء متسجل لسه —
+   دوس نزّل المكتبة الكبيرة وأنا أقراه من السيرفر» بقى كذب: مفيش خطوة يدوية ولا سيرفر. */
+test('the page does not ask for a manifest the app already carries', () => {
+  assert.ok(!page.includes('مفيش مانيفست أجزاء متسجل لسه'), 'الصفحة لسه بتقول مفيش مانيفست');
+  assert.ok(page.includes('النسخة دي مفيهاش مانيفست المكتبة'), 'مفيش سطر للحالة الحقيقية');
 });

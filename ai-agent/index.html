@@ -13763,7 +13763,8 @@ function kbBigPaint(){
   try{kbBigMobilePaint();}catch(e){}
   var el=document.getElementById('kbBigLine');if(!el){return;}
   var p=kbBigState();
-  if(!p||!p.known){el.textContent='مفيش مانيفست أجزاء متسجل لسه — دوس «نزّل المكتبة الكبيرة» وأنا أقراه من السيرفر.';return;}
+  /* المشحون مع التطبيق بيبقى معروف من أول لحظة، فالسطر ده بيبان بس لو النسخة فعلًا مفيهاش مانيفست. */
+  if(!p||!p.known){el.textContent='النسخة دي مفيهاش مانيفست المكتبة، ومفيش ملف متسجل. لو عندك الملف اختاره من «اختار ملف المانيفست».';return;}
   var line=String(p.line||'');
   if(p.installed&&!p.running&&!p.why){line+=' — والمكتبة شغالة.';}
   el.textContent=line;
