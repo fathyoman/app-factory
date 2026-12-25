@@ -685,7 +685,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
+<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
 <button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
@@ -2410,6 +2410,54 @@ function brainGenSet(pen,lastN){
   brainGenRender();
 }
 
+/* فحص المحرك الأوفلاين: ملف + حجم + حالة + أول رد، من غير أي شبكة (فتحي، ٢٦ ديسمبر).
+   بيرجّع {ok, lines[], verdict} — والكلام من الجسر، مفيش جملة محفوظة عن نجاح مش مقاس. */
+async function nvOffCheck(){
+  var out={ok:false,lines:[],verdict:''};
+  var b=null;try{b=brainB();}catch(e){b=null;}
+  if(!b||!b.statusJson){out.verdict='فشل: دماغ نوفا مش موجودة في النسخة دي.';out.lines.push(out.verdict);return out;}
+  var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}
+  var fileBytes=Number(j.fileBytes)||0;
+  var expected=Number(j.expectedBytes)||Number(j.sizeBytes)||0;
+  out.lines.push('الملف: '+(fileBytes>0?('موجود ('+Math.round(fileBytes/1048576)+' ميجا)'):'مش موجود'));
+  if(expected>0){out.lines.push('الحجم: '+(fileBytes===expected?'مطابق ('+expected+' بايت)':('مش مطابق — المتوقع '+expected+' والموجود '+fileBytes)));}
+  out.lines.push('المحرك: '+String(j.engine||'مش معروف'));
+  if(fileBytes<=0){out.verdict='فشل: الموديل مش منزّل على الموبايل.';out.lines.push(out.verdict);return out;}
+  if(expected>0&&fileBytes!==expected){out.verdict='فشل: حجم الملف مش مطابق — الملف ناقص.';out.lines.push(out.verdict);return out;}
+  var r=null,t0=Date.now();
+  try{
+    r=await offlineJob('ask','أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};
+  }catch(e){r={ok:false,reason:((e&&e.message)||e)};
+  }
+  var ms=Date.now()-t0;
+  if(r&&r.ok&&r.text){
+    out.ok=true;
+    out.verdict='شغال — رد من الموبايل من غير نت ('+ms+' مللي).';
+    out.lines.push('أول رد: '+String(r.text).slice(0,200));
+  }else{
+    out.verdict='فشل: '+(String((r&&(r.reason||r.kind))||'المحرك ماردّش')||'المحرك ماردّش');
+  }
+  out.lines.push(out.verdict);
+  return out;
+}
+/* زرار الفحص في الإعدادات: نفس القاعدة — مفيش زرار بيسكت. */
+async function nvOffCheckUi(){
+  var note=document.getElementById('offChkNote'),btn=document.getElementById('offChkBtn');
+  if(note){note.style.display='block';note.textContent='بفحص الموديل المحلي من غير نت…';}
+  if(btn){btn.disabled=true;}
+  var r={ok:false,lines:['الفحص مابدا'],verdict:''};
+  try{r=await nvOffCheck();}catch(e){r.verdict='فشل: '+((e&&e.message)||e);r.lines.push(r.verdict);}
+  if(btn){btn.disabled=false;}
+  if(note){note.textContent=r.lines.join('\n');note.style.color=r.ok?'#059669':'#b91c1c';}
+  return r;
+}
+/* الشات: «الموديل شغال؟» — البوابة بتشغّل الفحص وبتتحقن نتيجته، والرد للموديل. */
+function nvOffAsk(txt){
+  var t=String(txt||'');
+  if(!t||t.length>80){return false;}
+  if(!/الموديل|المحرك|الدماغ|دماغ نوفا|اوفلاين|أوفلاين|من غير نت/i.test(t)){return false;}
+  return /شغال|بيشتغل|يشتغل|فاحص|افحص|اختبر|جرّب|مقفول|واقف|فيه مشكلة/i.test(t);
+}
 async function brainProve(){
   var _pb=document.getElementById('brainProveBtn');
   var b=brainB();if(!b||!b.jobStart||!b.jobPoll){nvSay('دماغ نوفا مش موجودة في النسخة دي.',_pb);return;}
@@ -12669,6 +12717,13 @@ async function nvOtaAnswer(){
         }else{
           NV_FACTS.push('مفيش حاجة متاحة للتنزيل على الجهاز ده دلوقتي (الحالة الحقيقية من الجهاز). لو المستخدم طلب تنزيل، قول له كده بالسبب اللي عندك، ومتخترعش حاجة.');
         }
+      }catch(e){}
+    }
+    /* «الموديل شغال؟»: الفحص بيتشغّل فعلًا، ونتيجته بتتحقن — والرد للموديل. */
+    if(_t&&!pendingAttach&&nvOffAsk(_t)){
+      try{
+        var _off=await nvOffCheck();
+        NV_FACTS.push('فحص المحرك الأوفلاين اللي لسه اتعمل على الجهاز (استخدمه بالنص):\n'+_off.lines.join('\n'));
       }catch(e){}
     }
     /* تنزيل شغال أو فاشل: الحالة بتتحقن في السياق عشان نوفا تقدر تجاوب «وصلت فين» بأرقام

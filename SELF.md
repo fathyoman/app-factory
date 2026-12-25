@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 17 شاشة · 188 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 189 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -39,17 +39,17 @@
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، ابعت التقرير، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1624
-  - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3080
+  - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير، مسح
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3128
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11035
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11083
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:13497
+- **الشاشة الحية** (live) — ai-agent/index.html:13552
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، قفل
 
-## كل الأزرار (188)
+## كل الأزرار (189)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -61,6 +61,7 @@
 | (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
 | (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
 | (بلا id) | افتح التحميل | nvUpOpen() | افتح التحميل |
+| offChkBtn | افحص المحرك الأوفلاين | nvOffCheckUi() | افحص المحرك الأوفلاين |
 | offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | الوضع بدون نت: مقفول |
 | diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
 | rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | فلتر الهدير (تحت 20 هرتز): شغال |
