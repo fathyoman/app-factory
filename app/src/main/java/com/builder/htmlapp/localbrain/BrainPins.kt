@@ -147,7 +147,8 @@ object BrainPins {
      * Using it as the download target meant choosing the 4B and downloading the 0.6B again, so the
      * choice could never be installed. Nothing chosen means the automatic pick stands.
      */
-    fun downloadTarget(override: String?, automatic: GgufPin): GgufPin = byTier(override) ?: automatic
+    fun downloadTarget(override: String?, automatic: GgufPin, pins: List<GgufPin> = ALL): GgufPin =
+        byTier(override, pins) ?: automatic
 
     /** Fits the free RAM it needs right now. */
     const val RAM_FITS = "fits"
@@ -172,10 +173,18 @@ object BrainPins {
         else -> RAM_SHORT
     }
 
-    fun byTier(tier: String?): GgufPin? {
+    /**
+     * The pin with this tier id.
+     *
+     * [pins] carries the three fixed tiers plus a model the owner picked from the catalog, which is a
+     * pin like any other: the engine, the download and the check all take a [GgufPin] and never ask
+     * where it came from. Without the list here, a catalog choice could be saved and then not found,
+     * and the screen would say the tap did nothing.
+     */
+    fun byTier(tier: String?, pins: List<GgufPin> = ALL): GgufPin? {
         val t = tier?.trim()?.lowercase().orEmpty()
         if (t.isEmpty()) return null
-        return ALL.firstOrNull { it.tier == t }
+        return pins.firstOrNull { it.tier == t }
     }
 
     /**
@@ -215,17 +224,18 @@ object BrainPins {
         override: String?,
         freeRamBytes: Long,
         freeDiskBytes: Long,
+        pins: List<GgufPin> = ALL,
         isInstalled: (GgufPin) -> Boolean = { true }
     ): TierChoice {
         /* The owner's own choice is his, but a choice cannot outrank the phone it runs on: a tier
            whose file is not here, or one this phone cannot hold in memory, must not be pinned and then
            fail at the first question. It runs the best tier that is here and fits, and the choice it
            did not run is carried in [TierChoice.wanted] so the screen can say so in words. */
-        byTier(override)?.let { chosen ->
+        byTier(override, pins)?.let { chosen ->
             if (isInstalled(chosen) && ramFits(chosen, freeRamBytes)) {
                 return TierChoice(chosen, REASON_PINNED, null, true)
             }
-            val here = ALL.filter(isInstalled)
+            val here = pins.filter(isInstalled)
             val usable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
                 ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
                 ?: here.firstOrNull()
@@ -240,10 +250,10 @@ object BrainPins {
             /* Nothing installed at all: the wanted tier is offered, not pinned as if it were here. */
             return TierChoice(chosen, REASON_NOTHING_INSTALLED, chosen, false)
         }
-        val wanted = ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+        val wanted = pins.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
             ?: ALL.firstOrNull { diskFits(it, freeDiskBytes) }
-            ?: SMALL
-        val here = ALL.filter(isInstalled)
+            ?: pins.lastOrNull() ?: SMALL
+        val here = pins.filter(isInstalled)
         if (here.isEmpty()) return TierChoice(wanted, REASON_NOTHING_INSTALLED, null, false)
         val runnable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
             ?: here.firstOrNull { diskFits(it, freeDiskBytes) }

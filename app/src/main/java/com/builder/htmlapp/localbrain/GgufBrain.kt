@@ -40,6 +40,54 @@ object GgufBrain {
 
     fun tierOverride(ctx: Context): String? = prefs(ctx).getString("tier", null)?.takeIf { it.isNotBlank() }
 
+    /** الموديل اللي فتحي اختاره من الكتالوج، لو فيه. محفوظ في نفس الـprefs اللي فيها الاختيار. */
+    fun catalogPin(ctx: Context): GgufPin? = CatalogPin.load(prefs(ctx))
+
+    /**
+     * كل الـpins اللي المحرك ممكن يشغّلها: موديل الكتالوج (لو مختار) وفوقه التلاتة المثبتين.
+     *
+     * الكتالوجي بييجي الأول عشان `pick` بترجّع آخر واحد كأقل حل لما مفيش حاجة منزّلة — ولازم
+     * تفضل «خفيف» زي ما كانت، مش موديل الكتالوج.
+     */
+    fun pins(ctx: Context): List<GgufPin> = listOfNotNull(catalogPin(ctx)) + BrainPins.ALL
+
+    /**
+     * يختار موديل الكتالوج ويحفظه، ويرجّع سبب الرفض لو البيانات مش مقبولة.
+     *
+     * الاختيار بيتحفظ قبل أي unload، زي setTierOverride: الصفحة بتقرا الاختيار بعد ٢٥٠ مللي،
+     * فلو الحفظ اتأخر كانت الشاشة ترجع للاختيار القديم وتحس إن الدوسة ماحصلتش.
+     */
+    fun selectCatalog(ctx: Context, json: String?): String {
+        val app = ctx.applicationContext
+        return when (val r = CatalogPin.parse(json)) {
+            is CatalogPin.Parsed.Bad -> r.why
+            is CatalogPin.Parsed.Ok -> {
+                CatalogPin.store(prefs(app), r.pin)
+                setTierOverride(app, r.pin.tier)
+                ""
+            }
+        }
+    }
+
+    /**
+     * حذف موديل الكتالوج من الجهاز.
+     *
+     * لو هو اللي شغال: الاختيار بيتشال، والمحرك بيرجع يختار من التلاتة المثبتين اللي على الجهاز.
+     * الاختيار مايفضلش ماسك مسار مش موجود — ده اللي بيخلّي أول سؤال بعده يفشل بلا سبب مفهوم.
+     */
+    fun deleteCatalog(ctx: Context): Pair<Boolean, String> {
+        val app = ctx.applicationContext
+        val cp = catalogPin(app) ?: return false to "مفيش موديل كتالوج مختار."
+        unload()
+        val f = modelFile(app, cp)
+        val gone = !f.exists() || f.delete()
+        val wasChosen = tierOverride(app) == cp.tier
+        if (wasChosen) setTierOverride(app, null)
+        CatalogPin.clear(prefs(app))
+        val next = if (wasChosen) pin(app) else chosen(app)
+        return gone to next.label
+    }
+
     fun setTierOverride(ctx: Context, tier: String?) {
         val e = prefs(ctx).edit()
         if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
@@ -69,7 +117,8 @@ object GgufBrain {
         return BrainPins.pick(
             tierOverride(app),
             AndroidProbes.availRamBytes(app),
-            AndroidProbes.freeBytes(dir)
+            AndroidProbes.freeBytes(dir),
+            pins(app)
         ) { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok }
     }
 
@@ -89,7 +138,7 @@ object GgufBrain {
     fun pinForJob(ctx: Context): GgufPin = jobPin.get {
         /* Download what the owner selected, not the smaller installed fallback that may answer
            meanwhile: pin(ctx) is the tier that RUNS, and that is not the same question. */
-        BrainPins.downloadTarget(tierOverride(ctx), pin(ctx))
+        BrainPins.downloadTarget(tierOverride(ctx), pin(ctx), pins(ctx))
     }
 
     /** Called when the install finishes, when it is abandoned or fails, and when the owner picks. */

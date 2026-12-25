@@ -415,6 +415,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             out.put("tiers", tiers)
             out.put("tierAuto", GgufBrain.tierOverride(app) == null)
+            /* الموديل الكتالوجي، لو فيه: الشاشة بتعرف بيه اللي شغال واللي منزّل من غير ما تسأل ٥٧ مرة. */
+            GgufBrain.catalogPin(app)?.let { cp ->
+                out.put("catalog", JSONObject()
+                    .put("id", CatalogPin.idOf(cp))
+                    .put("label", cp.label)
+                    .put("tier", cp.tier)
+                    .put("installed", GgufBrain.isInstalled(app, cp))
+                    .put("chosen", GgufBrain.tierOverride(app) == cp.tier)
+                    .put("bytes", cp.bytes)
+                    .put("needDiskLabel", cp.diskLabel())
+                    .put("sizeLabel", cp.sizeLabel()))
+            }
             out.put("fileName", pin.file)
             out.put("expectedBytes", pin.bytes)
             out.put("sizeLabel", pin.sizeLabel())
@@ -581,6 +593,83 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }.start()
     }
 
+    /**
+     * اختيار موديل من الكتالوج. البيانات جاية من الصفحة (id/label/repo/revision/file/bytes/sha256/ram/disk)،
+     * والتحقق كله في [CatalogPin]: نسخة كوميت كامل، بصمة كاملة، وملف gguf في جذر المستودع.
+     *
+     * الرد JSON فيه `ok` و`why`، والشاشة بتعرض السبب زي ما هو — مفيش رفض ساكت.
+     */
+    @JavascriptInterface
+    fun catalogSelect(json: String): String {
+        if (!trusted.ok()) return "{\"ok\":false,\"why\":\"الجسر مش متوثّق\"}"
+        val why = GgufBrain.selectCatalog(app, json)
+        val out = JSONObject()
+        try {
+            out.put("ok", why.isEmpty())
+            out.put("why", why)
+            val pin = GgufBrain.catalogPin(app)
+            if (pin != null) out.put("id", CatalogPin.idOf(pin)).put("tier", pin.tier)
+        } catch (_: Throwable) {}
+        if (why.isEmpty()) {
+            /* الاختيار بيغيّر اللي بيشتغل، فالمحرك القديم بيتقفل — على خيط لوحده عشان الدوسة
+               ماتستناش تحميل موديل شغّال. */
+            Thread({ GgufBrain.unload() }, "nova-catalog-select").apply { isDaemon = true }.start()
+        }
+        return out.toString()
+    }
+
+    /**
+     * حالة موديل واحد من الكتالوج على الجهاز: منزّل ولا لأ، وبكام بايت.
+     *
+     * المقارنة بالحجم المثبّت، مش بالبصمة: ده بيتندّه لكل صف في القايمة، والبصمة بتتقري مرة واحدة
+     * بعد التنزيل. صف بيقول «منزّل» على ملف ناقص أسوأ من صف بيقول «مش منزّل».
+     */
+    @JavascriptInterface
+    fun catalogCheck(json: String): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        try {
+            when (val r = CatalogPin.parse(json)) {
+                is CatalogPin.Parsed.Bad -> out.put("ok", false).put("why", r.why)
+                is CatalogPin.Parsed.Ok -> {
+                    val f = GgufBrain.modelFile(app, r.pin)
+                    val onDisk = if (f.isFile) f.length() else 0L
+                    out.put("ok", true)
+                    out.put("why", "")
+                    out.put("id", CatalogPin.idOf(r.pin))
+                    out.put("file", r.pin.file)
+                    out.put("bytesOnDisk", onDisk)
+                    out.put("installed", onDisk == r.pin.bytes)
+                    out.put("chosen", GgufBrain.tierOverride(app) == r.pin.tier)
+                }
+            }
+        } catch (t: Throwable) {
+            try { out.put("ok", false).put("why", t.javaClass.simpleName) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    /**
+     * حذف موديل الكتالوج المختار.
+     *
+     * لو كان هو الشغال، الاختيار بيتشال والمحرك بيرجع لتاني واحد متاح على الجهاز، والرد بيقول
+     * اسمه — عشان فتحي يعرف إيه اللي هيشتغل بدل اللي مسحه.
+     */
+    @JavascriptInterface
+    fun catalogDelete(): String {
+        if (!trusted.ok()) return "{\"ok\":false,\"why\":\"الجسر مش متوثّق\"}"
+        val out = JSONObject()
+        try {
+            val (gone, next) = GgufBrain.deleteCatalog(app)
+            out.put("ok", gone)
+            out.put("next", next)
+            out.put("why", if (gone) "" else "الملف ماقاتلش يتمسح")
+        } catch (t: Throwable) {
+            try { out.put("ok", false).put("why", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
     /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
     @JavascriptInterface
     fun setTier(tier: String) {
@@ -589,7 +678,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            it must not be able to wait behind a generation. It queued behind a stuck job once, and the
            owner's choice then never reached the engine for the life of the process. */
         val selected = if (tier == "auto") null else tier.trim().lowercase()
-        if (selected != null && BrainPins.byTier(selected) == null) return
+        if (selected != null && BrainPins.byTier(selected, GgufBrain.pins(app)) == null) return
         /* The choice is saved BEFORE the slower unload starts. The page refreshes the row 250 ms
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
