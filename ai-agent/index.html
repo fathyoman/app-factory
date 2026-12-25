@@ -2835,11 +2835,26 @@ function nvMemLayerSelfTest(){
 async function nvMemLayerClear(){
   if(!(window.NovaMemory&&NovaMemory.clearBrain)){nvMemMsg('الجسر مش موجود في النسخة دي.');return;}
   var ok=false;
-  try{ok=await confirmCard('مسح الذاكرة','همسح الرسايل المحفوظة في قاعدة الذاكرة والفهرس. الرسايل في الشاشة مش بتتمسح من هنا. متأكد؟','امسح','لأ');}catch(e){ok=false;}
+  try{ok=await confirmCard('مسح الذاكرة','همسح قاعدة الذاكرة والفهرس، والذاكرة الشخصية المشفّرة كمان (اللي بتتقرا في أول كل رسالة). الرسايل في الشاشة مش بتتمسح من هنا. متأكد؟','امسح','لأ');}catch(e){ok=false;}
   if(!ok){nvMemMsg('ممسحتش حاجة.');return;}
-  var done=false;
-  try{done=!!NovaMemory.clearBrain();}catch(e){done=false;}
-  nvMemMsg(done?'الذاكرة اتمسحت.':'المسح مافيش نجح.');
+  /* المسح لازم يلمس الاتنين: قاعدة الذاكرة والفيكتورز (clearBrain)، والذاكرة الشخصية المشفّرة
+     (nova-memory.enc) اللي بتغذّي البرومبت من memoryContext. التاني كان بيفضل ورا (فتحي، ٢٥ ديسمبر).
+     النجاح بيتقال بس لو الاتنين رجعوا نجاح. */
+  var brainOk=false;
+  try{brainOk=!!NovaMemory.clearBrain();}catch(e){brainOk=false;}
+  var personalOk=false,personalWhy='';
+  try{
+    if(window.Android&&Android.memoryCommand){
+      var _pm=String(Android.memoryCommand('clear yes')||'');
+      personalOk=!/مفيش مفتاح|تالف|مختلف|مش متاح/.test(_pm);
+      if(!personalOk){personalWhy=_pm.slice(0,120);}
+      try{nvLog('mem','personal memory clear: '+_pm.slice(0,60));}catch(_e){}
+    }else{personalWhy='جسر الذاكرة الشخصية مش في النسخة دي';}
+  }catch(e){personalOk=false;personalWhy=String((e&&e.message)||e).slice(0,120);}
+  if(brainOk&&personalOk){nvMemMsg('الذاكرة اتمسحت: القاعدة والفهرس والذاكرة الشخصية المشفّرة.');}
+  else if(brainOk){nvMemMsg('اتمسح من القاعدة والفهرس، لكن الذاكرة الشخصية المشفّرة لسه موجودة'+(personalWhy?(': '+personalWhy):'')+'.');}
+  else if(personalOk){nvMemMsg('الذاكرة الشخصية المشفّرة اتمسحت، لكن قاعدة الذاكرة أو الفهرس مااتمسحوش.');}
+  else{nvMemMsg('المسح مافيش نجح — لا القاعدة ولا الذاكرة الشخصية.');}
   nvMemLayerRender();
 }
 function memRender(){
@@ -11620,7 +11635,9 @@ async function send(source){
     }catch(e){try{nvLog('err','self-repair: '+((e&&e.message)||e));}catch(_){} }
     /* أدوات مركّبة: محلية بس. طلب إنشاء منطق أو نداء أداة مركّبة بيروح للموديل المحلي قبل أي
        مزوّد، ولو المحلي مش جاهز بيترفض بصراحة — مفيش بديل سحابي للتعريف ولا للتنفيذ ولا للنتيجة. */
-    if(_t&&!pendingAttach&&window.NovaCompose){
+    if(_t&&!pendingAttach&&String(_t||'').length<=200&&window.NovaCompose){
+      /* سقف ٢٠٠ حرف: طلب إنشاء/نداء أداة طلب قصير بطبيعته. الرسالة الطويلة الملصوقة بتروح للموديل
+         بنصها عشان كلمة جواها ما تحوّلش مسارها. */
       var _compCreate=/(?:اعملي|اعمل|اصنع|عرّف|عرف|أنشئ|انشئ)[^.!؟]{0,30}(?:أداة|اداة)/.test(_t)&&
         /(?:منطق|مركبة|تحسب|احسب|سلسلة|قاعدة|شرط|تقسيم|متتالية|هدف|تنبهني|تذكرني لما|تسجل[^.!؟]{0,20}تحسب)/.test(_t);
       var _compHits=NovaCompose.localRouteHits(_t);
@@ -12083,16 +12100,15 @@ async function nvOtaAnswer(){
     }
     /* «كمّلي مشروعنا»: حتمي، وبيرد من السجل قبل أي مزوّد وقبل أي أداة. */
     if(_t&&!pendingAttach&&nvResumeCue(_t)){
-      var _rs=null;
-      try{_rs=nvResumeReply(L('aiProjects'),_t);}catch(e){_rs=null;}
-      if(_rs&&_rs.reply){
-        addMsg('me',_t);
-        _i.value='';
-        addMsg('bot',_rs.reply);
-        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_rs.reply);HIST.push({role:'model',text:_rs.reply,ts:Date.now()});}catch(e){}
-        try{if((voiceOn||liveOn)&&window.Android){speakReply(_rs.reply);}}catch(e){}
-        return;
-      }
+      /* كان بيمسك أي رسالة فيها لفظ من ألفاظ الاستئناف ويرد رد جاهز من السجل قبل الموديل.
+         بقى يحط حالة المشاريع في السياق ويسيب الرسالة تروح للموديل بنصها — مفيش رد ثابت على كلمة
+         (فتحي، ٢٤ ديسمبر)، ومفيش تغيير لنصه. */
+      try{
+        var _rs=null;
+        try{_rs=nvResumeReply(L('aiProjects'),_t);}catch(e){_rs=null;}
+        if(_rs&&_rs.reply){NV_FACTS.push('حالة المشاريع من السجل (لو السؤال عنها): '+String(_rs.reply).slice(0,800));}
+        try{nvLog('t','resume cue: facts only, text verbatim');}catch(_e){}
+      }catch(e){}
     }
     /* تشخيص لنفسها: قراءة بس، وبيتنفذ هنا قبل أي موديل عشان ما يكلفش نت ولا وقت. */
     if(_t&&!pendingAttach&&selfFixAsk(_t)){
@@ -12213,13 +12229,15 @@ async function nvOtaAnswer(){
   var att=pendingAttach;
   if(!text&&!att){return;}
   var userSaid=text,visionFieldsTxt='';
-  /* «كمّل» بعد رد اتقطع: اللي بيتبعت للموديل هو آخر جزء وصل + طلب يكمّل منه، مش السؤال الأصلي
-     تاني — عشان ما يعيدش الرد من أوله. اللي المستخدم شافه في الشات بيفضل زي ما هو. */
+  /* «كمّل» بعد رد اتقطع: نص فتحي بيفضل زي ما هو حرف بحرف، واللي اتقطع بيتحط في سياق الدور (حقائق)
+     كمعونة للموديل — مش بدل رسالته. ممنوع أي حاجة تكتب مكان كلامه قبل الموديل (فتحي، ٢٥ ديسمبر). */
   var _contTurn=false;
   try{
     if(nvIsContinue(text)&&window.__nvLastCut&&(Date.now()-window.__nvLastCut.at<1800000)){
-      text=nvContinueAsk(window.__nvLastCut.text);
       _contTurn=true;
+      var _cutTail=String(window.__nvLastCut.text||'').slice(-700);
+      try{NV_FACTS.push('الرد اللي قبله اتقطع قبل آخره. آخر اللي وصل (متكررش اللي اتقال):\n…'+_cutTail);}catch(_e){}
+      try{nvLog('t','continue cue: text kept verbatim ('+String(text||'').length+' chars)');}catch(_e){}
     }
   }catch(e){}
   /* «نوفا يشوف»: لو فيه صورة ومحرك القراءة موجود في النسخة دي، الموبايل بيقراها الأول، من غير نت
