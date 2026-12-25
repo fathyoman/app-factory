@@ -2,7 +2,7 @@
   "schema": 1,
   "guardian_version": "1.0.0",
   "product_baseline": "HEAD",
-  "generated_at": "2026-12-25T19:57:31.138Z",
+  "generated_at": "2026-12-25T20:21:12.283Z",
   "surfaces": [
     {
       "id": "voice-engine",
@@ -179,6 +179,7 @@
         ".github/workflows/publish-release.yml",
         "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
         "ota/bundles/Nova-web-v10-b1311.zip",
+        "ota/bundles/Nova-web-v100-b1353.zip",
         "ota/bundles/Nova-web-v11-b1312.zip",
         "ota/bundles/Nova-web-v12-b1312.zip",
         "ota/bundles/Nova-web-v13-b1312.zip",
