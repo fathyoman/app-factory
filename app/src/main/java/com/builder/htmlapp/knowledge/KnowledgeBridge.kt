@@ -226,7 +226,7 @@ class KnowledgeBridge @JvmOverloads constructor(
      */
     @JavascriptInterface fun setPartsManifest(json: String): String {
         if (!trusted.ok()) return "{\"ok\":false,\"why\":\"مش مسموح\"}"
-        val text = json == null ? "" : json.trim()
+        val text = json.trim()
         val verdict = PartsManifest.describe(text)
         val ok = try { JSONObject(verdict).optBoolean("ok", false) } catch (t: Throwable) { false }
         if (!ok) return verdict
