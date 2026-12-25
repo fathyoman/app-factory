@@ -11,10 +11,44 @@ window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now()
    البوابة بتقارن بيها بدل الـDOM الحيّ (اللي فيه بحث الإعدادات وزرار barge وصفوف بتتعمل
    وقت التشغيل، فكانت بتطلع «شاشات اختفت» وهي موجودة في كل نسخة). */
 try{document.addEventListener('DOMContentLoaded',function(){try{if(!window.__nvSelfSrc){window.__nvSelfSrc=document.documentElement.outerHTML;}}catch(e){}});}catch(e){}
+/* ارتفاع الصفحة من الفيوبورت المرئي، مش من رقم اتقرا مرة واحدة.
+   فتحي (٢٥ ديسمبر): «نص الشاشة يعلق» — الكومبوزر بيقف في نص الشاشة وتحته فراغ أسود.
+   السبب: body كان بارتفاع 100dvh. الـWebView على أندرويد بيغيّر ارتفاعه مع لوحة المفاتيح،
+   والـdvh بيتقري في لحظة، فلو الصفحة اترسمت والكيبورد مفتوح (أو المقاس اتأخر) الارتفاع بيفضل
+   ناقص بعد ما الكيبورد يقفل — والحاوية كلها بتقف عند نص الشاشة. الحل: المتغيّر بيتقاس من
+   visualViewport، وبيتعاد على resize وorientationchange وfocus/blur وحتى الرجوع للتطبيق. */
+(function(){
+  var root=document.documentElement;
+  function measure(){
+    try{
+      var vv=window.visualViewport;
+      var h=(vv&&vv.height)?vv.height:window.innerHeight;
+      if(h>0){root.style.setProperty('--nv-vh',Math.round(h)+'px');}
+    }catch(e){}
+  }
+  measure();
+  try{window.addEventListener('resize',measure,{passive:true});}catch(e){window.addEventListener('resize',measure,false);}
+  try{window.addEventListener('orientationchange',measure,{passive:true});}catch(e){}
+  try{
+    if(window.visualViewport){
+      window.visualViewport.addEventListener('resize',measure,{passive:true});
+      window.visualViewport.addEventListener('scroll',measure,{passive:true});
+    }
+  }catch(e){}
+  try{document.addEventListener('visibilitychange',function(){if(!document.hidden){measure();}},{passive:true});}catch(e){}
+  /* الكيبورد بيفتح ويقفل من غير حدث resize على بعض الأجهزة: بنقيس تاني بعده بشوية. */
+  try{
+    document.addEventListener('focusin',function(e){
+      if(e&&e.target&&e.target.id==='input'){setTimeout(measure,120);setTimeout(measure,450);}
+    },true);
+    document.addEventListener('focusout',function(){setTimeout(measure,120);setTimeout(measure,450);},true);
+  }catch(e){}
+  window.__nvMeasureVH=measure;
+})();
 </script>
 <style>
 html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none}
-body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;position:fixed;inset:0;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;height:var(--nv-vh,100dvh);position:fixed;inset:0;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;min-width:0}
 header{padding:12px 16px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
 header b{font-size:17px}
