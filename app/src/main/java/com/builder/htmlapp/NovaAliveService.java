@@ -69,11 +69,51 @@ public class NovaAliveService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    /**
+     * البوابة بتتركّب هنا كمان، مش في النشاط بس.
+     *
+     * السبب (تحذير سلمى، ٢٤ ديسمبر): `NovaGate.install` كان بيتنادى من `MainActivity` بس، فلو
+     * الأمر وصل من تليجرام والتطبيق مقفول، `NovaGate.installed()` بيرجع false وكل نداء بيترفض
+     * «البوابة مش متركّبة». التركيب هنا بنفس القواعد ونفس السجل، ومابيستبدلش بوابة مركّبة.
+     */
+    @Override public void onCreate() {
+        super.onCreate();
+        try {
+            /* ملف البوابة نفسه محمي ومش بنلمسه: بنفحص ونركّب من برّه. التركيب المتزامن من
+               النشاط والخدمة بيكتب نفس القواعد ونفس السجل، فمفيش خطر من تكراره. */
+            if (com.builder.htmlapp.engine.NovaGate.installed()) { return; }
+            com.builder.htmlapp.engine.NovaGate.install(
+                new com.builder.htmlapp.engine.GateLoad() {
+                    public String read() { return getSharedPreferences("nova_gate", 0).getString("rules", ""); }
+                },
+                new com.builder.htmlapp.engine.GateSave() {
+                    public void write(String text) {
+                        getSharedPreferences("nova_gate", 0).edit().putString("rules", text).apply();
+                    }
+                },
+                new com.builder.htmlapp.engine.ActionLog(new java.io.File(getFilesDir(), "nova-gate.jsonl"), 200)
+            );
+        } catch (Throwable ignored) {
+            /* لو التركيب فشل، البوابة تفضل غير مركّبة وكل فعل بيترفض — الفشل مقفول، مش مفتوح. */
+        }
+    }
+
+    /** إجراء زر الإيقاف في الإشعار: بيوقف الأمر اللي جاي قبل ما يبدأ. */
+    public static final String ACTION_STOP = "nova.alive.STOP";
+
     @Override public int onStartCommand(Intent i, int flags, int startId) {
+        if (i != null && ACTION_STOP.equals(i.getAction())) {
+            /* طلب الإيقاف عملية في الذاكرة بس: بيرجع في أقل من ثانية، والأمر اللي جاي بيرد
+               «اتوقفت قبل التنفيذ» بدل ما يتنفّذ. */
+            NovaTelegram.requestStop();
+            return START_STICKY;
+        }
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", true).apply();
         try { startForeground(NOTIF_ID, notif()); } catch (Throwable ignored) {}
         refreshSchedules();
         applyTg();
+        /* أوامر كانت في الطابور لما العملية اتقتلت: اللي ما بدأش بيتنفّذ، واللي انقطع بيتبلّغ. */
+        try { NovaCommands.replayPending(this); } catch (Throwable ignored) {}
         return START_STICKY;
     }
 
@@ -117,11 +157,14 @@ public class NovaAliveService extends Service {
         }
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent stopIt = new Intent(this, NovaAliveService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stopIt, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setContentTitle("نوفا شغالة في الخلفية")
                 .setContentText("المنبهات والأذان بيتجدولوا لوحدهم والتطبيق مقفول. تقفلها من الإعدادات.")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(pi)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stopPi)
                 .setOngoing(true);
         return b.build();
     }

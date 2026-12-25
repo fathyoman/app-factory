@@ -39,6 +39,40 @@ public class NovaCommands {
     private static TextToSpeech tts;
     private static String ttsState = "not started";
 
+    /**
+     * نفس [dispatch] لكن والتطبيق مقفول (مفيش WebView).
+     *
+     * القرار في [com.builder.htmlapp.engine.NativeCommands]: أداة جسمها في الصفحة بترد بصراحة
+     * «محتاج التطبيق مفتوح» (مفيش تعليق ومفيش ادعاء تنفيذ)؛ وأداة أصلية ليها مُعرِّف بوابة
+     * بتتنفّذ من [com.builder.htmlapp.engine.NovaGate.gatedText]؛ والباقي أصلي بيتنفّذ من غير WebView.
+     */
+    public static String dispatchOffline(final Context ctx, String raw) {
+        String text = raw == null ? "" : raw.trim();
+        String probe = text.startsWith("/") ? text.substring(1) : text;
+        int sp = probe.indexOf(' ');
+        final String verb = (sp > 0 ? probe.substring(0, sp) : probe).trim();
+        final String arg = sp > 0 ? probe.substring(sp + 1).trim() : "";
+        final String v = verb.toLowerCase(java.util.Locale.US);
+        if (com.builder.htmlapp.engine.NativeCommands.INSTANCE.isPageBody(v)) {
+            String refusal = com.builder.htmlapp.engine.NativeCommands.INSTANCE.needsApp(verb);
+            audit(ctx, raw, refusal);
+            return refusal;
+        }
+        final String id = com.builder.htmlapp.engine.NativeCommands.INSTANCE.gateId(v);
+        if (id == null) {
+            /* جسمه أصلي: نفس المسار العادي، من غير WebView. */
+            return dispatch(ctx, null, raw);
+        }
+        java.util.Map<String, String> args = new java.util.LinkedHashMap<>();
+        args.put("pkg", arg);
+        args.put("arg", arg);
+        return com.builder.htmlapp.engine.NovaGate.gatedText(id, args, new com.builder.htmlapp.engine.TextBody() {
+            public String run() {
+                return openApp(ctx, arg);
+            }
+        });
+    }
+
     public static String dispatch(Context ctx, WebView web, String raw) {
         String text = raw == null ? "" : raw.trim();
         if (text.startsWith("/")) text = text.substring(1);
@@ -279,21 +313,19 @@ public class NovaCommands {
             public String invoke() { return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()); }
         }));
         skills.add(new com.builder.htmlapp.engine.WebFetchTool(new kotlin.jvm.functions.Function1<String, String>() {
-            public String invoke(String u) {
-                try {
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(20000);
-                    java.io.InputStream in = c.getInputStream();
-                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
-                    in.close();
-                    return bo.toString("UTF-8");
-                } catch (Exception e) {
-                    return "خطأ في الجلب: " + e.getClass().getSimpleName();
-                }
+            public String invoke(final String u) {
+                /* الجلب فعل برّه الجهاز: بيعدي على البوابة بمُعرِّف WEB_FETCH، ولو البوابة مش
+                   متركّبة بيرفض — بدل ما الموديل يختار رابط ويتنفّذ على طول. */
+                String refusal = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.refuseReason(
+                        u, com.builder.htmlapp.engine.NovaGate.installed());
+                if (refusal != null) return refusal;
+                final String host = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.host(u);
+                return com.builder.htmlapp.engine.NovaGate.gatedText(
+                        com.builder.htmlapp.engine.NovaCatalog.WEB_FETCH,
+                        com.builder.htmlapp.engine.NovaGate.args("host", host),
+                        new com.builder.htmlapp.engine.TextBody() {
+                            public String run() { return fetchNow(u); }
+                        });
             }
         }));
         com.builder.htmlapp.engine.ToolLoop loop = new com.builder.htmlapp.engine.ToolLoop(client, skills,
@@ -301,6 +333,55 @@ public class NovaCommands {
                     public Boolean invoke(String s) { return Boolean.FALSE; }
                 }, actionLog(ctx), 8);
         return loop.run(task);
+    }
+
+    /**
+     * الأوامر اللي كانت في الطابور لما العملية اتقتلت.
+     *
+     * اللي لسه ما بدأش بيتنفّذ دلوقتي (ده اللي معناه «صفر مهمة ضاعت»). واللي كان شغال وقت القتل
+     * بيتحوّل لـ«انقطع» وبيتبلّغ عنه — مش بيتنفّذ تاني: تنفيذ فعل مرتين أخطر من بلاغ إنه انقطع.
+     * الجواب بيرجع لفتحي في تليجرام لو البوت شغال، والحالة بتتكتب في نفس الطابور.
+     */
+    public static void replayPending(Context ctx) {
+        final com.builder.htmlapp.engine.JobQueue q =
+                new com.builder.htmlapp.engine.JobQueue(new java.io.File(ctx.getFilesDir(), "nova-jobs.jsonl"));
+        for (com.builder.htmlapp.engine.JobQueue.Job job : q.pending()) {
+            String answer;
+            String state;
+            try {
+                if (com.builder.htmlapp.engine.JobQueue.RUNNING.equals(job.state)) {
+                    answer = "الأمر ده انقطع قبل ما يخلص (التطبيق اتقفل في نصه): " + job.raw;
+                    state = com.builder.htmlapp.engine.JobQueue.INTERRUPTED;
+                } else {
+                    answer = dispatchOffline(ctx, job.raw);
+                    if (answer == null || answer.trim().isEmpty()) answer = "الأمر اتنفّذ من الطابور بس مفيش رد نصي منه. شوف /log.";
+                    state = com.builder.htmlapp.engine.JobQueue.DONE;
+                }
+            } catch (Throwable t) {
+                answer = "فشل تنفيذ أمر كان في الطابور: " + t.getClass().getSimpleName();
+                state = com.builder.htmlapp.engine.JobQueue.FAILED;
+            }
+            try { q.finish(job.id, System.currentTimeMillis(), job.raw, answer, state); } catch (Throwable ignored) { }
+            try { NovaTelegram.get(ctx).send("من الطابور:\n" + answer); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** الجلب نفسه، من جوه البوابة بس. */
+    private static String fetchNow(String u) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
+            in.close();
+            return bo.toString("UTF-8");
+        } catch (Exception e) {
+            return "خطأ في الجلب: " + e.getClass().getSimpleName();
+        }
     }
 
     public static boolean allowed(String verb) {

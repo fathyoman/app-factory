@@ -68,17 +68,33 @@ class SingleConnection<T : Closeable>(
     @Synchronized
     fun users(): Int = users
 
-    fun <R> borrow(target: String, block: (T) -> R): R? {
+    /**
+     * الفتح وزيادة العدّاد في نفس القفل.
+     *
+     * السبب (٢٤ ديسمبر، مراجعة سلمى، بند ٢): [borrow] كان بينادي [get] في قفل، وبعدين `users++` في
+     * قفل تاني. في الفراغ بينهم خيط تاني كان يقدر ينادي [close]، يشوف `users==0`، فيقفل الاتصال
+     * اللي المستعير لسه ماسكه — نفس عَرَض «attempt to re-open an already-closed object» اللي العدّاد
+     * اتعمل عشانه. دلوقتي مفيش فراغ: القفل واحد، و[get] نفسه `@Synchronized` فإعادة الدخول آمنة.
+     */
+    @Synchronized
+    private fun acquire(target: String): T? {
         val c = get(target) ?: return null
-        synchronized(this) { users++ }
+        users++
+        return c
+    }
+
+    fun <R> borrow(target: String, block: (T) -> R): R? {
+        val c = acquire(target) ?: return null
         try {
             return block(c)
         } finally {
-            val doClose = synchronized(this) {
+            /* القفل والتنفيذ في نفس البلوك: قبل كده كان `users--` جوه القفل و`closeQuietly()` بره،
+               فاستعارة جديدة تقدر تاخد نفس الاتصال في الفراغ ده ويتقفل تحتها. ده اللي التست
+               التزامني لقطه (٢٥ ديسمبر). */
+            synchronized(this) {
                 users--
-                if (users <= 0 && closeWhenIdle) { closeWhenIdle = false; true } else false
+                if (users <= 0 && closeWhenIdle) { closeWhenIdle = false; closeQuietly() }
             }
-            if (doClose) closeQuietly()
         }
     }
 
@@ -88,10 +104,10 @@ class SingleConnection<T : Closeable>(
 
     /** الذاكرة قلت: بنقفل من غير ما نكسر حاجة، والنداء الجاي بيفتح تاني. */
     fun close() {
-        val doClose = synchronized(this) {
-            if (users > 0) { closeWhenIdle = true; false } else true
+        /* نفس القاعدة: القرار والقفل في نفس البلوك، وإلا استعارة تدخل بينهم وتقرا من اتصال مقفول. */
+        synchronized(this) {
+            if (users > 0) { closeWhenIdle = true } else closeQuietly()
         }
-        if (doClose) closeQuietly()
     }
 
     @Synchronized

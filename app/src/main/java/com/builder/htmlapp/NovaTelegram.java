@@ -20,6 +20,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import com.builder.htmlapp.engine.JobQueue;
 
 /**
  * Nova Telegram bridge.
@@ -53,6 +54,25 @@ public class NovaTelegram implements Runnable {
     private volatile String lastError = "";
     private volatile long lastPollAt = 0;
     private long offset = 0;
+
+    /**
+     * زر الإيقاف: طلب واحد بيوقف الأمر اللي جاي قبل ما يبدأ.
+     *
+     * ده مش تعطيل للمهلة ولا للبوابة: الفلاج بيقرأ قبل التنفيذ بس، ولو اتقرأ بيترد على فتحي بنص
+     * واضح إنه اتوقف. رفعه وتنزيله عمليتين في الذاكرة، فالإيقاف بيرجع في أقل من ثانية.
+     */
+    private static volatile boolean stopRequested = false;
+
+    public static void requestStop() { stopRequested = true; }
+
+    public static void clearStop() { stopRequested = false; }
+
+    public static boolean stopped() { return stopRequested; }
+
+    /** طابور الأوامر على القرص: الأمر بيتكتب قبل ما يتنفّذ. */
+    public JobQueue jobs() {
+        return new JobQueue(new java.io.File(ctx.getFilesDir(), "nova-jobs.jsonl"));
+    }
 
     private NovaTelegram(Context c) {
         this.ctx = c.getApplicationContext();
@@ -200,11 +220,39 @@ public class NovaTelegram implements Runnable {
             out.put("chatId", from);
             out.put("date", msg.optLong("date"));
             final String payload = out.toString();
-            // Run the command through the allowlist + audit gate, then answer in the chat.
-            String answer = NovaCommands.dispatch(ctx, web, text);
-            if (answer != null && !answer.isEmpty()) {
-                reply(String.valueOf(msg.optLong("id")), answer);
+            /* الأمر بيتسجل على القرص قبل التنفيذ: لو العملية اتقتلت في النص، الأمر ما يضيعش
+               من غير أثر — الطابور بيلاقيه بعد إعادة التشغيل. */
+            final String jobId = "job-" + System.currentTimeMillis() + "-" + Math.abs(text.hashCode());
+            final long now = System.currentTimeMillis();
+            JobQueue q = jobs();
+            String state = JobQueue.DONE;
+            String answer;
+            try {
+                q.append(text, now, jobId);
+                if (stopped()) {
+                    /* الإيقاف اللي اتطلب قبل ما الأمر يبدأ بيلغيه، والفلاج بيتنزّل عشان الأمر
+                       اللي بعده يمشي عادي. */
+                    answer = "اتوقفت قبل التنفيذ (طلبك الإيقاف).";
+                    state = JobQueue.INTERRUPTED;
+                    clearStop();
+                } else {
+                    q.markRunning(jobId, System.currentTimeMillis(), text);
+                    /* التطبيق مقفول (مفيش WebView): الأوامر اللي جسمها أصلي بتتنفّذ من جوه البوابة،
+                       والباقي بيرد بصراحة إنه محتاج التطبيق مفتوح. */
+                    answer = (web == null)
+                        ? NovaCommands.dispatchOffline(ctx, text)
+                        : NovaCommands.dispatch(ctx, web, text);
+                    /* الرد الفاضي مش رد: لو المسار رجّع فاضي، فتحي لازم يشوف كلام واضح. */
+                    if (answer == null || answer.trim().isEmpty()) {
+                        answer = "الأمر اتنفّذ بس مفيش رد نصي منه. شوف /log.";
+                    }
+                }
+            } catch (Throwable t) {
+                answer = "فشل تنفيذ الأمر: " + t.getClass().getSimpleName();
+                state = JobQueue.FAILED;
             }
+            try { q.finish(jobId, System.currentTimeMillis(), text, answer, state); } catch (Throwable ignored) { }
+            reply(String.valueOf(msg.optLong("id")), answer);
             Handler h = new Handler(Looper.getMainLooper());
             h.post(new Runnable() {
                 @Override

@@ -214,11 +214,45 @@
   }
 
   /** الأداة اللي الموديل بيناديها: نص واحد جاهز، ومفيش طريق تاني. */
+  /**
+   * المسار المشحون: مكتبة التصوف اللي جوه الـAPK (١٩ كتاب).
+   *
+   * ليه: المكتبة الكبيرة (`salma.db`) مش موجودة ومستحيل تنزل (المانيفست `example.invalid`)،
+   * فالأداة كانت بترد «مش منزّلة» على سؤال فيه كتاب، وفيه ١٩ كتاب على التليفون فعلًا. الرد هنا
+   * بيقول مصدره بصراحة: «مكتبة التصوف المشحونة»، مش المكتبة الكبيرة.
+   * بيرجع نص جاهز أو null لو المسار ده مش موجود في النسخة دي.
+   */
+  function nvkShipped(query) {
+    try {
+      if (!(typeof window !== 'undefined' && window.NovaBrain && window.NovaBrain.askBooks)) { return null; }
+      var raw = window.NovaBrain.askBooks(String(query || ''));
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { return null; } }
+      if (!raw || raw.ok === false || raw.inBooks === false) { return null; }
+      var hits = raw.hits || raw.passages || [];
+      if (!hits.length) { return null; }
+      var lines = [];
+      for (var i = 0; i < hits.length && i < 2; i++) {
+        var h = hits[i] || {};
+        var title = String(h.book || h.title || 'بدون عنوان');
+        var ord = (h.ord == null ? null : Number(h.ord));
+        var body = String(h.text || h.passage || h.quote || '').slice(0, 400);
+        lines.push('«' + body + '»\n📖 ' + title + (ord == null ? '' : ' (مقطع ' + (ord + 1) + ')'));
+      }
+      if (!lines.length) { return null; }
+      return 'من مكتبة التصوف المشحونة (١٩ كتاب جوه التطبيق، مش المكتبة الكبيرة):\n\n' + lines.join('\n\n');
+    } catch (e) { return null; }
+  }
+
   function nvkTool(args) {
     var qq = String((args && (args.query || args.q)) || '').trim();
     if (!qq) { return STATE_TEXT.no_terms; }
     var res = nvkSearch(qq, { limit: (args && args.limit) || 3, disc: args && args.disc });
     var f = nvkFormat(res, { limit: (args && args.limit) || 2 });
+    /* المكتبة الكبيرة مش موجودة؟ المسار المشحون بياخد الدور، والرد بيقول مصدره. */
+    if (!f.ok && (res.state === 'not_downloaded' || res.state === 'no_bridge' || res.state === 'broken')) {
+      var shipped = nvkShipped(qq);
+      if (shipped) { return shipped; }
+    }
     if (!f.ok) { return f.text; }
     var head = 'لقيت ' + res.hits.length + ' مقطع في القاعدة:';
     if (res.hits.length === 1) { head = 'لقيت مقطع واحد في القاعدة:'; }
