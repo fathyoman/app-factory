@@ -47,3 +47,11 @@ test('the prompt says: the last message is the topic, and the old one is dropped
   assert.ok(page.includes('لو الموضوع اتغيّر، اتبع الجديد واقطع القديم'), 'مفيش قطع للموضوع القديم');
   assert.ok(page.includes('مترجعش للموضوع القديم إلا لو هو نفسه طلب الرجوع'), 'الرجوع مش مضبوط');
 });
+
+/* الرسائل نفسها: النص بيلف وينزل تحت بعضه زي تلجرام، مش سطر أفقي ما بيخلصش. */
+test('chat messages wrap and stack, they do not run in one horizontal line', () => {
+  assert.ok(/\.msg,\.msg \*\{white-space:pre-wrap!important/.test(page), 'قاعدة اللف مش موجودة');
+  assert.ok(page.includes('overflow-wrap:anywhere!important'), 'مفيش كسر للكلمات الطويلة');
+  assert.ok(/max-width:min\(85%,42rem\)!important/.test(page), 'الفقاعة مش محدودة العرض');
+  assert.ok(!/\.msg\{[^}]*white-space:nowrap/.test(page), 'في ستايل بيمنع اللف على الفقاعة');
+});
