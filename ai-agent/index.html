@@ -1892,7 +1892,8 @@ function catColor(kind){
   return '#b91c1c';
 }
 function catRowHtml(r){
-  var chips=[r.installed?'منزّل':'مش منزّل'];
+  /* «مش منزّل» مش بتتقال من غير دليل من الجسر. */
+  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
   if(r.tested){chips.push('متجرّب');}
   if(r.hasVision){chips.push(r.mmproj?'صور':'صور من غير ملف');}
   if(r.caps){chips.push(r.caps);}
@@ -7857,7 +7858,8 @@ async function selfDiagRun(){
    فتحي طلب إنها تقرا كودها هي بدل ما تقول «ماليش صلاحية». القراءة من جسر readAsset (قراءة بس)،
    والملفات دي هي اللي جوه التطبيق فعلًا. التعديل ممنوع من هنا: الاقتراح بيتكتب في الشات. */
 var SELF_FILES=['www/index.html','www/nova-tiers.js','www/nova-identity.js','www/nova-notes.js',
-  'persona.json','skills/index.tsv','www/nova-quick.js','www/voice-layer.js'];
+  'persona.json','skills/index.tsv','www/nova-quick.js','www/voice-layer.js',
+  'www/nova-catalog.js','www/nova-catalog-data.js'];
 function selfReadAsset(path){
   try{if(window.Android&&Android.readAsset){return String(Android.readAsset(path)||'');}}catch(e){}
   return '';

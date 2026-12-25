@@ -75,16 +75,20 @@
   }
 
   /* الجهاز من جسر نوفا (NovaBrain.statusJson). أي رقم ناقص بيفضل صفر، والقرار بيقول إنه ناقص
-     بدل ما يفترض جهاز قوي. */
+     بدل ما يفترض جهاز قوي.
+     الجسر بيبعت الميجا بمعنى MiB (بايت ÷ ١٠٢٤²)، فبنرجّعها بايت بالضرب في ١٠٢٤² مش في مليون:
+     الفرق ٤.٦٪، وكان بيخلي موبايل ٨ جيجا يبان ٧.٦٧ ويرفض موديل جهازه يشيله.
+     installed وtested بيفضلوا null لو الجسر مابلّغش عنهم — «مفيش دليل» غير «مفيش حاجة منزّلة». */
   function device(status) {
     var j = status || {};
+    var MiB = 1024 * 1024;
     return {
       model: j.model || '',
-      totalRamBytes: (Number(j.totalMemMb) || 0) * 1000 * 1000,
-      availRamBytes: (Number(j.availRamMb) || 0) * 1000 * 1000,
-      freeDiskBytes: (Number(j.freeDiskMb) || 0) * 1000 * 1000,
-      installed: j.installed || {},
-      tested: j.tested || {}
+      totalRamBytes: (Number(j.totalMemMb) || 0) * MiB,
+      availRamBytes: (Number(j.availRamMb) || 0) * MiB,
+      freeDiskBytes: (Number(j.freeDiskMb) || 0) * MiB,
+      installed: (j.installed && typeof j.installed === 'object') ? j.installed : null,
+      tested: (j.tested && typeof j.tested === 'object') ? j.tested : null
     };
   }
 
@@ -153,8 +157,10 @@
     var link = linkOf(m);
     var v = verdict(m, dev);
     var d = dev || {};
-    var isInstalled = !!(link && d.installed && d.installed[m.id]);
-    var isTested = !!(link && d.tested && d.tested[m.id]);
+    /* الدليل من الجسر بس: لو الجسر مابلّغش عن المنزّل، الحالة بتقول «مفيش دليل» بدل «مش منزّل». */
+    var installKnown = !!(d.installed && typeof d.installed === 'object');
+    var isInstalled = !!(installKnown && d.installed[m.id]);
+    var isTested = !!(installKnown && d.tested && d.tested[m.id]);
     return {
       id: m.id,
       name: m.name,
@@ -182,8 +188,11 @@
       mmproj: !!(link && link.mmproj),
       installed: isInstalled,
       tested: isTested,
-      /* الحالة اللي بتتعرض: «شغال» مش بتتقال غير بعد تجربة على الجهاز. */
+      installKnown: installKnown,
+      /* الحالة اللي بتتعرض: «شغال» مش بتتقال غير بعد تجربة على الجهاز، و«مش منزّل» مش بتتقال
+         غير لما الجسر يقول إنه عارف. */
       stateLabel: !link ? 'التحميل مش جاهز بعد'
+        : !installKnown ? 'مفيش دليل من الجسر عن التنزيل'
         : (isInstalled && isTested) ? 'منزّل ومتجرّب'
         : isInstalled ? 'منزّل — لسه ما اتجرّبش'
         : 'مش منزّل',

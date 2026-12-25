@@ -102,7 +102,10 @@ test('جهاز فتحي: Qwen3.5 4B «ينفع بس يفضّي رام» — مش
   const v = N.verdict(q, HIS_PHONE);
   assert.equal(v.kind, 'needs-ram', 'الرفض اتحسب على الرام الفاضية لحظة القياس');
   assert.ok(v.label.includes('تفضّي رام'));
-  assert.ok(v.why.includes('2.19'), 'السبب مش بيقول الرام الفاضية: ' + v.why);
+  /* الجسر بيبعت MiB: 2187 ميجا = 2.29 جيجا فاضية، و7665 ميجا = 8.04 جيجا كله،
+     وبعد حجز النظام 5.04 جيجا. الأرقام القديمة (2.19 و4.67) كانت بتحسب الميجا مليون بايت. */
+  assert.ok(v.why.includes('2.29'), 'السبب مش بيقول الرام الفاضية: ' + v.why);
+  assert.ok(v.why.includes('5.04'), 'السبب مش بيقول سقف الجهاز صح: ' + v.why);
 });
 
 test('موديل أكبر من رام الجهاز كله = مش هينفع، والسبب مكتوب', () => {
@@ -133,12 +136,23 @@ test('مفيش موديل بيتقال عنه شغال قبل تجربة على 
   assert.equal(N.row(byName(N.catalog(), 'Qwen3.5 4B'), dev2).stateLabel, 'منزّل ومتجرّب');
 });
 
+test('من غير دليل من الجسر مابيقولش «مش منزّل»', () => {
+  const r = N.row(byName(N.catalog(), 'Qwen3.5 4B'), HIS_PHONE);
+  assert.equal(r.installKnown, false, 'الجسر مابلّغش عن المنزّل، وبرضه اتقال إنه عارف');
+  assert.equal(r.stateLabel, 'مفيش دليل من الجسر عن التنزيل');
+  const withMap = N.device({ totalMemMb: 7665, availRamMb: 4000, freeDiskMb: 10466, installed: {} });
+  assert.equal(N.row(byName(N.catalog(), 'Qwen3.5 4B'), withMap).stateLabel, 'مش منزّل',
+    'لما الجسر يقول مفيش حاجة منزّلة، لازم تتقال');
+});
+
 test('التوصية: أنسب موديل للجهاز، واللي يشتغل دلوقتي، والفرق بينهم مكتوب', () => {
   const p = N.pick(HIS_PHONE);
   assert.equal(p.best.name, 'Qwen3.5 4B');
   assert.equal(p.best.verdictKind, 'needs-ram');
-  assert.equal(p.now.name, 'LFM3-1.7B');
-  assert.ok(p.note.includes('Qwen3.5 4B') && p.note.includes('LFM3-1.7B'), 'السطر مش بيشرح الفرق');
+  /* بعد تصحيح MiB، الفاضي بقى 2.29 جيجا فـQwen3.5 2B (2.2) بيشتغل دلوقتي — قبل التصحيح
+     كان الفاضي 2.19 فكان بينزل لـLFM3-1.7B. يعني التصحيح غيّر التوصية لموديل أقوى. */
+  assert.equal(p.now.name, 'Qwen3.5 2B');
+  assert.ok(p.note.includes('Qwen3.5 4B') && p.note.includes('Qwen3.5 2B'), 'السطر مش بيشرح الفرق');
 });
 
 test('موديلات «على الحافة» مش بترشّح كأنسب موديل طول ما فيه بديل', () => {
