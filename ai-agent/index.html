@@ -2036,6 +2036,8 @@ function catDownload(id){
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
   catMsg(id,'');
+  /* تنزيل جديد بيلغي انتظار اللي قبله: مينفعش تنزيل قديم معلّق يشغّل موديل مش بتاعه. */
+  try{if(window.__nvRunAfterDl&&window.__nvRunAfterDl!==id){window.__nvRunAfterDl=null;}}catch(e){}
   try{brain.download();}catch(e){catMsg(id,'التنزيل مابدا: '+((e&&e.message)||e));return;}
   setTimeout(function(){try{catRefresh();}catch(e){}},1200);
 }
@@ -2085,11 +2087,23 @@ function brainAllRow(r){
   var inst='<span class="bdg '+(installed?'ok':'wr')+'">'+(installed?'منزّل':'مش منزّل')+'</span>';
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> (مش نازل)'):'';
   var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
-  var click=locked?'':' onclick="brainAllPick(\''+r.id+'\')"';
+  /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
+  var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';
+  var click=' onclick="brainAllPick(\''+r.id+'\')"';
   var style=(chosen?'border:1px solid #3b5bdb;':'')+(locked?'opacity:.6;':'');
+  /* حالة التنزيل الحقيقية للصف: من الجسر، ومفيش «بينزّل» من غير تنزيل شغال. */
+  var live='';
+  if(chosen){
+    try{
+      var bj={};try{bj=JSON.parse(brainB().statusJson());}catch(e){bj={};}
+      if(bj.state==='DOWNLOADING'){live=' · <b>بينزّل '+(Number(bj.percent)||0)+'٪</b>';}
+      else if(bj.state==='PARTIAL'){live=' · <b>بينزّل '+(Number(bj.percent)||0)+'٪</b> (ينفع يكمّل)';}
+      else if(bj.state==='FAILED'){live=' · <b>فشل: '+String(bj.reason||bj.lastError||'السبب مش مسجل')+'</b>';}
+    }catch(e){}
+  }
   return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+runLine+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+why+whyLocked+runLine+live+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){

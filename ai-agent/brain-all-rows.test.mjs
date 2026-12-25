@@ -72,6 +72,23 @@ vm.runInContext(fnSource('brainAllPick'), sb);
 vm.runInContext('brainAllPick("vis")', sb);
 check(/^msg:vis:/.test(calls[0] || ''), 'موديل الصور: بيقول السبب ومش بينزّل نص شغل');
 
+/* صف مقفول (موديل صور): بيقول السبب، والدوسة بتوصل للسبب مش بتسكت */
+const lockedHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row({ mmproj: { bytes: 1 }, hasVision: true }) }));
+check(/ملف الصور/.test(lockedHtml), 'صف موديل الصور بيقول السبب على السطر');
+check(/onclick="brainAllPick/.test(lockedHtml), 'والصف المقفول لسه بينادي brainAllPick عشان يقول السبب');
+
+/* حالة التنزيل الحقيقية: «بينزّل» من الجسر بس، والفشل بيقول سببه */
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', percent: 42 }) });
+state.installed = false; state.chosen = true;
+let liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/بينزّل 42٪/.test(liveHtml), 'الصف بيوري تقدّم حقيقي من الجسر');
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'FAILED', reason: 'الحجم مش مطابق' }) });
+liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/فشل: الحجم مش مطابق/.test(liveHtml), 'ولما يفشل بيقول السبب');
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'ABSENT' }) });
+liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(!/بينزّل/.test(liveHtml), 'ومفيش «بينزّل» من غير تنزيل شغال');
+
 /* بعد التنزيل الناجح بيكمّل ويشغّل */
 check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), page.indexOf('window.__onBrainDone') + 900)),
   'نهاية التنزيل بتشغّل الموديل اللي كان مستني');
