@@ -1,0 +1,175 @@
+package com.builder.htmlapp.knowledge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * تستات حتمية للتنزيل بالقطع: مفيش شبكة، مفيش أندرويد، مفيش حساب درايف.
+ * كل حاجة محقونة: الدالة اللي بتحاكي fetch بتكتب بايتات معروفة على القرص.
+ */
+class KnowledgeDownloaderTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun bytesOf(n: Int, seed: Char): ByteArray = ByteArray(n) { i -> (seed.code + (i % 7)).toByte() }
+
+    /** بتبني ملف فيه نفس محتوى الجزء وترجّع بصمته — عشان المانيفست يبقى حقيقي. */
+    private fun shaFor(content: ByteArray): String {
+        val f = tmp.newFile("sha-${System.nanoTime()}")
+        f.writeBytes(content)
+        return KnowledgeDownloader.sha256Of(f)
+    }
+
+    private fun manifestOf(parts: List<Pair<Int, ByteArray>>, whole: ByteArray, unpacked: Long = 1000L): PartsManifest {
+        val json = StringBuilder()
+        json.append("{\"version\":1,\"totalBytes\":")
+        json.append(parts.sumOf { it.second.size.toLong() })
+        json.append(",\"sha256\":\"").append(shaFor(whole)).append("\"")
+        json.append(",\"unpackedBytes\":").append(unpacked)
+        json.append(",\"parts\":[")
+        parts.forEachIndexed { i, (n, content) ->
+            if (i > 0) json.append(',')
+            json.append("{\"n\":").append(n).append(",\"bytes\":").append(content.size)
+                .append(",\"sha256\":\"").append(shaFor(content))
+                .append("\",\"url\":\"https://example.invalid/p").append(n).append(".gz\"}")
+        }
+        json.append("]}")
+        return PartsManifest.parse(json.toString())!!
+    }
+
+    @Test
+    fun `all parts download in order and land in the target`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(10, 'a'); val p2 = bytesOf(20, 'b'); val p3 = bytesOf(30, 'c')
+        val m = manifestOf(listOf(1 to p1, 2 to p2, 3 to p3), p1 + p2 + p3)
+        val order = ArrayList<Int>()
+        val target = File(dir, "salma.db")
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { url, from, f ->
+                val n = url.substringAfterLast('p').substringBefore('.').toInt()
+                order.add(n)
+                val content = when (n) { 1 -> p1; 2 -> p2; else -> p3 }
+                f.appendBytes(content.copyOfRange(from.toInt(), content.size)); true
+            },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertTrue(r.why, r.ok)
+        assertEquals(listOf(1, 2, 3), order)
+        assertEquals((p1 + p2 + p3).size, target.length().toInt())
+        assertFalse("ملفات الأجزاء لازم تتشال بعد النجاح", File(dir, "part-1.gz").exists())
+    }
+
+    @Test
+    fun `no wifi stops before a part and leaves the library alone`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1, 2 to p1), p1 + p1)
+        val target = File(dir, "salma.db").apply { writeBytes(bytesOf(5, 'z')) }
+        var calls = 0
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { calls++ == 0 },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue(r.why.contains("واي فاي"))
+        assertEquals("القاعدة الشغالة ما اتلمستش", 5, target.length().toInt())
+    }
+
+    @Test
+    fun `a resumed part continues from what is already on disk`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(100, 'a')
+        val m = manifestOf(listOf(1 to p1), p1)
+        File(dir, "part-1.gz").writeBytes(p1.copyOfRange(0, 40))
+        var fromSeen = -1L
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, from, f -> fromSeen = from; f.appendBytes(p1.copyOfRange(from.toInt(), p1.size)); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertTrue(r.why, r.ok)
+        assertEquals(40L, fromSeen)
+    }
+
+    @Test
+    fun `a bad part hash rejects everything and deletes that part`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1, 2 to p1), p1 + p1)
+        val target = File(dir, "salma.db")
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, _, f -> f.writeBytes(if (f.name.contains("1")) p1 else ByteArray(p1.size) { 0 }); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue(r.why.contains("البصمة"))
+        assertFalse("الجزء البايظ لازم يتشال", File(dir, "part-2.gz").exists())
+        assertFalse("مفيش تركيب", target.exists())
+    }
+
+    @Test
+    fun `not enough space is refused before the first byte`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(1000, 'a')
+        val m = manifestOf(listOf(1 to p1), p1, unpacked = 5000L)
+        var fetched = false
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { 100L }, onWifi = { true },
+            fetchPart = { _, _, f -> fetched = true; f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(m, File(dir, "salma.db"))
+        assertFalse(r.ok)
+        assertTrue(r.why.contains("مساحة"))
+        assertFalse("مفيش تنزيل قبل فحص المساحة", fetched)
+    }
+
+    @Test
+    fun `a whole file hash mismatch means no install`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1), p1)
+        // المانيفست بيعلن بصمة الملف الكامل؛ لو الأجزاء اتجمعت لحاجة تانية → رفض
+        val lying = PartsManifest(m.version, m.totalBytes, shaFor(bytesOf(99, 'q')), m.unpackedBytes, m.parts)
+        val target = File(dir, "salma.db")
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { src, dst -> dst.writeBytes(src.readBytes()); true }
+        )
+        val r = d.run(lying, target)
+        assertFalse(r.ok)
+        assertTrue(r.why.contains("المجمّع"))
+        assertFalse(target.exists())
+    }
+
+    @Test
+    fun `a failed unpack means no install`() {
+        val dir = tmp.newFolder("k")
+        val p1 = bytesOf(10, 'a')
+        val m = manifestOf(listOf(1 to p1), p1)
+        val target = File(dir, "salma.db")
+        val d = KnowledgeDownloader(
+            dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true },
+            fetchPart = { _, _, f -> f.writeBytes(p1); true },
+            gunzip = { _, _ -> false }
+        )
+        val r = d.run(m, target)
+        assertFalse(r.ok)
+        assertTrue(r.why.contains("فك الضغط"))
+        assertFalse(target.exists())
+    }
+}
