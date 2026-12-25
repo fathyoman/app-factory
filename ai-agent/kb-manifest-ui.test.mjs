@@ -55,7 +55,15 @@ test('a manifest for another library asks before replacing', () => {
   const body = bridge.slice(bridge.indexOf('private fun acceptManifest('), bridge.indexOf('private fun runParts()'));
   assert.ok(body.includes('put("other", true)'), 'الجسر مش بيرجّع علامة مكتبة تانية');
   assert.ok(body.includes('put("older", true)'), 'الجسر مش بيرفض النسخة الأقدم');
-  assert.ok(body.includes('if (!force)'), 'التأكيد مش بيغيّر القرار');
+  /* القرار نفسه في KnowledgeParts.accept، والتأكيد بيوصلها كـforce. */
+  assert.ok(body.includes('KnowledgeParts.accept('), 'الجسر مش بيستخدم القرار النقي');
+  assert.ok(body.includes('force'), 'التأكيد مش بيوصل للقرار');
+  const parts = readFileSync(
+    new URL('../app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeParts.kt', import.meta.url),
+    'utf8',
+  );
+  assert.ok(parts.includes('fun accept(m: PartsManifest'), 'مفيش قرار نقي');
+  assert.ok(parts.includes('if (force) return Accept.Ok'), 'التأكيد مش بيتعامل معاه');
 });
 
 test('the unpacked database is checked before it replaces the working one', () => {

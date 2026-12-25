@@ -269,4 +269,43 @@ class KnowledgePartsDriveTest {
         val m = PartsManifest.parse(driveManifest(listOf(0 to 100L)))!!
         assertNull(KnowledgeParts.unpackedVerdict(m, m.unpackedBytes, true, null))
     }
+
+    /* القاعدة اللي حددها فتحي: مانيفست من غير library_id لازم يبقى مقبول، ولو رفضناه الزرار بيقف. */
+    private fun manifestWith(libraryId: String, version: Int): PartsManifest {
+        val o = JSONObject(driveManifest(listOf(0 to 100L)))
+        if (libraryId.isNotEmpty()) o.put("library_id", libraryId)
+        if (version > 0) o.put("version", version)
+        return PartsManifest.parse(o.toString())!!
+    }
+
+    @Test
+    fun `a manifest without a library id is accepted when nothing is installed`() {
+        val m = manifestWith("", 0)
+        assertEquals("", m.libraryId)
+        assertTrue(KnowledgeParts.accept(m, "", 0, false) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `a manifest with the same library id is accepted`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 3), "salma-main", 2, false) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `a manifest for another library needs a confirmation`() {
+        val d = KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, false)
+        assertTrue(d is KnowledgeParts.Accept.Other)
+        assertTrue((d as KnowledgeParts.Accept.Other).why.contains("مكتبة تانية"))
+        /* وبعد التأكيد بيمشي. */
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-2", 1), "salma-main", 1, true) is KnowledgeParts.Accept.Ok)
+    }
+
+    @Test
+    fun `an older version is refused`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 2), "salma-main", 3, false) is KnowledgeParts.Accept.Older)
+    }
+
+    @Test
+    fun `a manifest without a version is not judged as older`() {
+        assertTrue(KnowledgeParts.accept(manifestWith("salma-main", 0), "salma-main", 9, false) is KnowledgeParts.Accept.Ok)
+    }
 }

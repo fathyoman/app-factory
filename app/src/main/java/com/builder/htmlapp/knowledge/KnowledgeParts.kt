@@ -200,6 +200,37 @@ object KnowledgeParts {
         return null
     }
 
+    /** نتيجة قبول مانيفست جديد. */
+    sealed class Accept {
+        /** مقبول: بيتحفظ ويبقى هو المصدر. */
+        object Ok : Accept()
+        /** مكتبة تانية (أو غير معروفة): لازم تأكيد صريح من فتحي. */
+        data class Other(val why: String) : Accept()
+        /** نسخة أقدم من المركّبة: رفض. */
+        data class Older(val why: String) : Accept()
+    }
+
+    /**
+     * هل نقبل المانيفست ده؟
+     *
+     * القاعدة اللي حددها فتحي: **مانيفست من غير `library_id` لازم يبقى مقبول** — ده شكل الملف
+     * اللي في إيده دلوقت، ولو رفضناه الزرار بيقف. الرفض بس لو المانيفست **فيه** تعريف مكتبة
+     * **ومختلف** عن المركّبة. [haveLibrary] فاضي = مفيش مكتبة مركّبة (أول تنزيل).
+     */
+    fun accept(m: PartsManifest, haveLibrary: String, haveVersion: Int, force: Boolean): Accept {
+        if (force) return Accept.Ok
+        val have = haveLibrary.trim()
+        if (m.libraryId.isNotEmpty() && have.isNotEmpty() && m.libraryId != have) {
+            return Accept.Other(
+                "ده مانيفست لمكتبة تانية («" + m.libraryId + "») — اللي مركّبة «" + have + "»"
+            )
+        }
+        if (haveVersion > 0 && m.version > 0 && m.version < haveVersion) {
+            return Accept.Older("المانيفست ده أقدم (نسخة " + m.version + ") من المركّبة (نسخة " + haveVersion + ")")
+        }
+        return Accept.Ok
+    }
+
     /** أول بايتين في الملف. gzip بيبدأ بـ1f 8b — أي حاجة تانية مش أرشيف. */
     fun headIsGzip(head: ByteArray?): Boolean =
         head != null && head.size >= 2 && head[0] == 0x1f.toByte() && head[1] == 0x8b.toByte()

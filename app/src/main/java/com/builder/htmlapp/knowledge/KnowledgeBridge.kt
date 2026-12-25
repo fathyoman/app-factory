@@ -245,23 +245,20 @@ class KnowledgeBridge @JvmOverloads constructor(
         val ok = try { JSONObject(verdict).optBoolean("ok", false) } catch (t: Throwable) { false }
         if (!ok) return verdict
         val m = PartsManifest.parse(text) ?: return verdict
-        if (!force) {
-            val lib = storedLib()
-            val have = lib.optString("library", "").trim()
-            val hadVersion = lib.optInt("version", 0)
-            /* مكتبة تانية: مش استبدال صامت — لازم تأكيد من فتحي. */
-            if (m.libraryId.isNotEmpty() && have.isNotEmpty() && m.libraryId != have) {
-                return JSONObject().put("ok", false).put("other", true)
-                    .put("library", m.libraryId).put("current", have)
-                    .put("why", "ده مانيفست لمكتبة تانية («" + m.libraryId + "») — اللي مركّبة «" + have + "»")
-                    .toString()
-            }
-            /* نسخة أقدم من اللي مركّبة: رفض. الرجوع مش بالغلط. */
-            if (hadVersion > 0 && m.version > 0 && m.version < hadVersion) {
-                return JSONObject().put("ok", false).put("older", true)
-                    .put("why", "المانيفست ده أقدم (نسخة " + m.version + ") من المركّبة (نسخة " + hadVersion + ")")
-                    .toString()
-            }
+        /* القرار في KnowledgeParts.accept (نقي وبيتست على الـJVM). */
+        val lib = storedLib()
+        when (val verdict2 = KnowledgeParts.accept(
+            m,
+            lib.optString("library", ""),
+            lib.optInt("version", 0),
+            force
+        )) {
+            is KnowledgeParts.Accept.Other -> return JSONObject().put("ok", false).put("other", true)
+                .put("library", m.libraryId).put("current", lib.optString("library", ""))
+                .put("why", verdict2.why).toString()
+            is KnowledgeParts.Accept.Older -> return JSONObject().put("ok", false).put("older", true)
+                .put("why", verdict2.why).toString()
+            KnowledgeParts.Accept.Ok -> { }
         }
         return try {
             partsMeta.writeText(text)
