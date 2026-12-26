@@ -115,6 +115,27 @@ class KnowledgePartsTest {
         assertTrue(KnowledgeParts.canStart(need, m))
     }
 
+    /**
+     * ٢٦ ديسمبر: تليفون فيه الـ٨٨ جزء كلهم مايتطلبش مساحة المضغوط تاني. الحساب القديم كان بيطلب
+     * ٥ جيجا فاضية عشان يعمل حاجة مش محتاجة ولا بايت جديد — والنتيجة إن التركيب بيقف على المساحة
+     * والمكتبة موجودة أصلًا.
+     */
+    @Test
+    fun `parts already on disk are not asked for twice`() {
+        val total = 2_202_041_936L
+        val unpacked = 2_785_636_352L
+        val m = PartsManifest.parse(manifest(listOf(1 to total), unpacked = unpacked))!!
+        val allOnDisk = KnowledgeParts.neededBytes(m, total)
+        assertTrue("المطلوب لازم يبقى المفكوك بس + الهامش: $allOnDisk", allOnDisk < unpacked * 2)
+        assertTrue("مش المفكوك + المضغوط", allOnDisk > unpacked)
+        /* ٢.٢ جيجا فاضية كانت كفاية زمان ولا لأ، ودلوقتي لازم تبقى كفاية. */
+        assertFalse(KnowledgeParts.canStart(2_202_041_936L, m))
+        assertTrue(KnowledgeParts.canStart(2_202_041_936L, m, total))
+        /* جزء ناقص: بيتحسب بس هو. */
+        val half = KnowledgeParts.neededBytes(m, total / 2)
+        assertTrue("الناقص لازم يتحسب", half > allOnDisk)
+    }
+
     @Test
     fun `one bad part rejects the whole set`() {
         val m = PartsManifest.parse(manifest(listOf(1 to 100L, 2 to 200L)))!!

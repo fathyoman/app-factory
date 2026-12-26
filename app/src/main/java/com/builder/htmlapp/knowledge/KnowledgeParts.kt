@@ -158,10 +158,18 @@ object KnowledgeParts {
      * المساحة المطلوبة: المضغوط كامل + المفكوك + هامش. بنطلبها قبل أول بايت لأن الفك محتاج
      * مكان الملف الكامل جنب المضغوط، والفشل في النص بيسيب المستخدم بلا مكتبة وبلا مساحة.
      */
-    fun neededBytes(m: PartsManifest): Long =
-        ((m.totalBytes + m.unpackedBytes) * MARGIN).toLong()
+    /**
+     * المساحة المطلوبة (٢٦ ديسمبر). الحساب القديم كان بيطلب المضغوط كامل + المفكوك حتى لو
+     * الأجزاء كلها على القرص أصلًا: على تليفون فيه الـ٨٨ جزء، (٢.٥ + ٢.١) × ١.١ ≈ ٥ جيجا فاضية
+     * — طلب مستحيل عشان يعمل حاجة مش محتاجة مساحة. اللي بيتطلب هو الناقص من الأجزاء + المفكوك.
+     */
+    fun neededBytes(m: PartsManifest, haveOnDisk: Long = 0L): Long {
+        val missing = (m.totalBytes - haveOnDisk).coerceAtLeast(0L)
+        return ((missing + m.unpackedBytes) * MARGIN).toLong()
+    }
 
-    fun canStart(free: Long, m: PartsManifest): Boolean = free >= neededBytes(m)
+    fun canStart(free: Long, m: PartsManifest, haveOnDisk: Long = 0L): Boolean =
+        free >= neededBytes(m, haveOnDisk)
 
     fun shaMatches(want: String, got: String): Boolean {
         val w = want.trim().lowercase()

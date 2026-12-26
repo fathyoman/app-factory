@@ -49,8 +49,10 @@ class KnowledgeDownloader(
         m.parts.associate { it.n to (if (partFile(it.n).exists()) partFile(it.n).length() else 0L) }
 
     fun run(m: PartsManifest, target: File): Result {
-        if (!KnowledgeParts.canStart(freeBytes(), m)) {
-            val need = KnowledgeParts.neededBytes(m) / (1024L * 1024L)
+        /* الأجزاء اللي على القرص بتتحسب قبل ما نطلب مساحة: الناقص بس + المفكوك. */
+        val onDisk = m.parts.sumOf { p -> if (partFile(p.n).exists()) partFile(p.n).length() else 0L }
+        if (!KnowledgeParts.canStart(freeBytes(), m, onDisk)) {
+            val need = KnowledgeParts.neededBytes(m, onDisk) / (1024L * 1024L)
             return Result(false, "مفيش مساحة كفاية: محتاج $need ميجا فاضية قبل ما أبدأ")
         }
         val sizes = HashMap<Int, Long>()
