@@ -10131,6 +10131,9 @@ function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftMod
    بيتأخر أكتر من ٤.٥ بكتير، واللي بعدها بتاخد اللي فاضل من مهلة الدور — فالمجموع مايزيدش عن
    NV_TURN_MAX_MS. الرقم اللي بيتقال لفتحي في الرسالة بيتحسب من نفس الدالة دي، مش رقم مكتوب. */
 var NV_FIRST_TRY_MS=14000;
+/* المكالمة المباشرة: أول بايت. كان ٦ ثواني ثابتة، فموديل اتأخر ٧ ثواني في المكالمة كان بيتلغي
+   ومحاولة تانية مش بتتعمل. بقى ١٢ ثانية، ومش أقل من ٦، ومش أكتر من الباقي من الدور. */
+var NV_LIVE_FIRST_BYTE_MS=12000;
 function nvTurnLeftMs(){return NV_TURN_MAX_MS-(Date.now()-__nvB.t0);}
 function nvTryWindowMs(mi){
   var left=Math.min(nvBudgetLeftModel(),nvTurnLeftMs());
@@ -10165,6 +10168,10 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   var reply='',tries429=0;
   try{
   nvBudgetInit();
+  /* ٢٦ ديسمبر (بوابة v152): نافذة أول محاولة بتتحفظ وقت البدء، والرسالة بتطبع المحفوظ. إعادة
+     الحساب وقت العرض بترجع الباقي من الدور (قرب الصفر) فتطلع «١ ثانية» بدل ال١٤ اللي اشتغلت.
+     وكمان بنعدّ المحاولات والموديلات فعلًا، عشان الرسالة تقول العدد الحقيقي مش «مرتين». */
+  window.__nvWin0=nvTryWindowMs(0);window.__nvTryN=0;window.__nvTryModels=[];
   for(var round=0;round<5;round++){
     var r=null,tx='',sres=null;
     for(var mi=0;mi<GMODELS.length;mi++){
@@ -10172,10 +10179,12 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
          الحقيقة بعدين، بدل ما نرمي فشل وفيه موديلات ما اتجربتش. */
       if(!nvBudgetCanTry(mi)){break;}
       try{
+        window.__nvTryN=(Number(window.__nvTryN)||0)+1;
+        try{if(window.__nvTryModels.indexOf(GMODELS[gmIdx])<0){window.__nvTryModels.push(GMODELS[gmIdx]);}}catch(e){}
         var ac9=new AbortController();var __a0=Date.now();
         if(sig){if(sig.aborted){return {ok:false,err:'__nvAbort'};}try{sig.addEventListener('abort',function(){try{ac9.abort();}catch(e){}});}catch(e){}}
         /* ٢٦ ديسمبر: كان ٤٥٠٠/٩٠٠٠ ثابتة. بقى من nvTryWindowMs — نفس الرقم اللي الرسالة بتقوله. */
-        var __cap=liveOn?6000:nvTryWindowMs(mi);
+        var __cap=liveOn?Math.min(NV_LIVE_FIRST_BYTE_MS,Math.max(6000,nvTurnLeftMs())):nvTryWindowMs(mi);
         window.__nvTmo=setTimeout(function(){ac9.abort();},Math.max(1200,Math.min(__cap,nvBudgetLeftModel())));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:nvToolDecls(msgs)),generationConfig:nvGC(GMODELS[gmIdx])})
@@ -12883,12 +12892,24 @@ function nvTurnStep(s){
 }
 
 /* رسالة الفشل: السبب الحقيقي بكلام مفهوم، ومن غير أي طلب إنه يبعت تاني. */
+/* سطر المحاولات: العدد الحقيقي اللي حصل، والنافذة اللي اشتغلت فعلًا (محفوظة وقت البدء). */
+function nvTrySummary(maxMs){
+  var total=Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000);
+  var win0=Math.round((Number(window.__nvWin0)||nvTryWindowMs(0))/1000);
+  var tries=Number(window.__nvTryN)||0;
+  var models=(window.__nvTryModels&&window.__nvTryModels.length)||0;
+  if(!tries){return 'ماوصلش رد في '+total+' ثانية. ';}
+  var mTxt=models===1?'موديل واحد':(models===2?'موديلين':(models+' موديلات'));
+  var tTxt=tries===1?'محاولة واحدة':(tries===2?'محاولتين':(tries+' محاولات'));
+  return 'حاولت على '+mTxt+' ('+tTxt+'، أول محاولة لحد '+win0+' ثانية، والباقي من '+total+' ثانية) وماوصلش رد. ';
+}
+
 function nvTurnFailText(why,maxMs,kept){
   var w=String(why==null?'':why).trim();
   try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
   if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
   /* الرقم المعروض = المدة المفروضة فعلًا (nvTryWindowMs(0))، مش رقم مكتوب في النص. */
-  return 'حاولت مرتين على كل مزود (أول محاولة لحد '+Math.round(nvTryWindowMs(0)/1000)+' ثانية، والباقي من '+Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000)+' ثانية) وماوصلش رد. '
+  return nvTrySummary(maxMs)
     +'اللي منعها: '+w+'.'
     +(kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
 }
@@ -14291,7 +14312,7 @@ function nvTurnPrompt(p){
       var _why='';
       try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
       var _whyH=nvWhyHuman(_why||lastErr);
-      reply='حاولت مرتين على كل مزود (أول محاولة لحد '+Math.round(nvTryWindowMs(0)/1000)+' ثانية، والباقي من '+Math.round(NV_TURN_MAX_MS/1000)+' ثانية) وماوصلش رد. '
+      reply=nvTrySummary(NV_TURN_MAX_MS)
         +'اللي منعها: '+_whyH+'.'
         +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
       lastErr='__nvDeadline';srcTag='';

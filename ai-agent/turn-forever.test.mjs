@@ -64,6 +64,7 @@ function logicSandbox() {
       return s.slice(0, 160);
     },
   };
+  sb.window = sb;
   vm.createContext(sb);
   /* ٢٦ ديسمبر: رسالة الفشل بقت بتاخد الرقم من nvTryWindowMs (الرقم المعروض = المفروض)،
      فالساندبوكس لازم يعرّفها مع ميزانية الدور. ده مش تغيير في اللي بيتقاس. */
@@ -71,7 +72,7 @@ function logicSandbox() {
   const b = PAGE.indexOf('async function chatGeminiInner(');
   vm.runInContext(String(PAGE).slice(a, b), sb);
   vm.runInContext('nvBudgetInit();', sb);
-  vm.runInContext(fnSource('nvTurnStep') + '\n' + fnSource('nvTurnFailText') + '\n' + fnSource('nvTurnWatchdog'), sb);
+  vm.runInContext(fnSource('nvTrySummary') + '\n' + fnSource('nvTurnStep') + '\n' + fnSource('nvTurnFailText') + '\n' + fnSource('nvTurnWatchdog'), sb);
   return sb;
 }
 
@@ -182,7 +183,7 @@ test('the real close code empties «بيفكر» and writes the reason', () => {
 test('the failure message states the reason and never asks him to send again', () => {
   const sb = logicSandbox();
   const t1 = sb.nvTurnFailText('__nvAbort__ مهلة الشبكة خلصت', NV_TURN_MAX_MS, true);
-  assert.match(t1, /حاولت مرتين على كل مزود/);
+  assert.match(t1, /حاولت على |ماوصلش رد في/);
   assert.match(t1, /مهلة الشبكة خلصت/);
   assert.doesNotMatch(t1, /ابعت تاني|حاول تاني|جرّب تاني/, 'الرسالة بتطلب منه يعيد: ' + t1);
   const t2 = sb.nvTurnFailText('', NV_TURN_MAX_MS, false);

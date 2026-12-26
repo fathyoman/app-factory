@@ -86,19 +86,69 @@ test('المحاولة التانية مابتاخدش أكتر من الباق�
   assert.ok(second > 1200);
 });
 
-test('الرقم اللي في الرسالة هو نفس المدة المفروضة', () => {
-  const { w } = world();
-  w.nvBudgetInit();
-  const enforced = Math.round(w.nvTryWindowMs(0) / 1000);
-  const box = { console: { log() {} }, Math, Number, String, JSON };
-  box.window = box; box.globalThis = box;
-  vm.createContext(box);
+/* الساندبوكس اللي فيه بلوك الميزانية + سطر المحاولات، بساعة تحت إيدنا. */
+function msgWorld() {
+  const clock = { t: 1_000_000 };
+  const ctx = { console: { log() {} }, Math, Number, String, JSON, Date: { now: () => clock.t } };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
   const a = html.indexOf('var NV_REQ_BUDGET_MS=');
   const b = html.indexOf('async function chatGeminiInner(');
-  vm.runInContext(html.slice(a, b) + '\n' + grab('nvTurnFailText') + '\n;nvBudgetInit();\n;globalThis.__t=nvTurnFailText;', box);
-  const txt = box.__t('__nvDeadline', 40000, false);
-  assert.ok(txt.includes(String(enforced)), 'الرسالة بتقول رقم غير المفروض (' + enforced + '): ' + txt);
-  assert.ok(!/كل محاولة لحد 40/.test(txt), 'الرسالة لسه بتقول ٤٠ لكل محاولة: ' + txt);
+  vm.runInContext(html.slice(a, b) + '\n' + grab('nvTrySummary') + '\n' + grab('nvTurnFailText'), ctx);
+  return { s: ctx, clock, ctx };
+}
+
+/* ٢٦ ديسمبر (بوابة v152): الرقم كان بيتحسب وقت العرض — والميزانية ساعتها خلصت فـnvTurnLeftMs≈صفر،
+ * فالرسالة كانت تقول «أول محاولة لحد ١ ثانية» بدل ١٤ اللي اشتغلت فعلًا. النافذة بتتحفظ وقت البدء. */
+test('الرقم المعروض هو النافذة اللي اشتغلت فعلًا حتى لو الميزانية خلصت', () => {
+  const { s: w, clock } = msgWorld();
+  w.nvBudgetInit();
+  const started = w.nvTryWindowMs(0);            /* ١٤ ثانية */
+  w.__nvWin0 = started;                           /* اللي بيتحفظ وقت البدء */
+  w.__nvTryN = 2; w.__nvTryModels = ['a', 'b'];   /* محاولتين حصلوا فعلًا */
+  clock.t += w.NV_TURN_MAX_MS;                    /* الدور كله عدّى */
+  w.nvBudgetSpend(w.NV_TURN_MAX_MS);
+  assert.ok(w.nvTurnLeftMs() <= 0, 'المفروض الميزانية خلصت');
+  const txt = w.nvTurnFailText('__nvDeadline', 40000, false);
+  assert.ok(txt.includes(String(Math.round(started / 1000))), 'الرسالة مش بتقول النافذة اللي اشتغلت (' + Math.round(started / 1000) + '): ' + txt);
+  assert.ok(!/لحد 1 ثانية/.test(txt), 'الرسالة بتحسب وقت العرض: ' + txt);
+});
+
+test('الرسالة بتقول عدد المحاولات والموديلات الحقيقي', () => {
+  const { s: w } = msgWorld();
+  w.nvBudgetInit();
+  w.__nvWin0 = w.nvTryWindowMs(0);
+  w.__nvTryN = 4;
+  w.__nvTryModels = ['a', 'b', 'c'];
+  const txt = w.nvTurnFailText('__nvDeadline', 40000, false);
+  assert.ok(txt.includes('3 موديلات'), 'العدد مش حقيقي: ' + txt);
+  assert.ok(txt.includes('4 محاولات'), 'عدد المحاولات مش حقيقي: ' + txt);
+  assert.ok(!/مرتين على كل مزود/.test(txt), 'الرسالة لسه بتقول «مرتين على كل مزود»: ' + txt);
+});
+
+test('محاولة واحدة وموديل واحد بيتقالوا صح', () => {
+  const { s: w } = msgWorld();
+  w.nvBudgetInit();
+  w.__nvWin0 = w.nvTryWindowMs(0);
+  w.__nvTryN = 1; w.__nvTryModels = ['only'];
+  const txt = w.nvTurnFailText('__nvDeadline', 40000, false);
+  assert.ok(txt.includes('موديل واحد'), txt);
+  assert.ok(txt.includes('محاولة واحدة'), txt);
+});
+
+test('مكالمة اللايف: أول بايت ١٢ ثانية مش ٦، ومش أقل من ٦ في آخر الدور', () => {
+  const { s: w, clock } = msgWorld();
+  w.nvBudgetInit();
+  assert.equal(w.NV_LIVE_FIRST_BYTE_MS, 12000);
+  const fresh = Math.min(w.NV_LIVE_FIRST_BYTE_MS, Math.max(6000, w.nvTurnLeftMs()));
+  assert.equal(fresh, 12000, 'نافذة اللايف لسه ٦: ' + fresh);
+  clock.t += w.NV_TURN_MAX_MS;
+  const late = Math.min(w.NV_LIVE_FIRST_BYTE_MS, Math.max(6000, w.nvTurnLeftMs()));
+  assert.equal(late, 6000, 'في آخر الدور لازم تفضل ٦ على الأقل: ' + late);
+  const i = html.indexOf('var __cap=');
+  const line = html.slice(i, html.indexOf('\n', i));
+  assert.ok(/NV_LIVE_FIRST_BYTE_MS/.test(line), 'سطر اللايف لسه على ٦٠٠٠ ثابتة: ' + line);
 });
 
 test('مؤقت المحاولة بيمر على nvTryWindowMs مش رقم مكتوب', () => {
