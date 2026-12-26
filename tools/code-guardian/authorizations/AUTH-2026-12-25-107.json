@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-107",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6435c4b2c5c4c4d205f7cc935add24b61f733f24513c93d04f8cd0cc07502d64"
+  },
+  "reason": "التلاتة الفاضلة: (١) خريطة الحزمة بتتقرا فعلًا — الحاجز بقى على «الخريطة من الحزمة؟» وإعادة محاولة بعد DOMContentLoaded (nvSelfMapBoot) · (٢) brainHuman مابيسيبش نص تقني إنجليزي أو JSON خام يوصل للمستخدم (mmap/model file/bridge dead/أي نص من غير عربي) · (٣) أزرار الفقاعة ماتظهرش على فقاعة «بيفكر»، وأسماء الأزرار بالعربي.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٧ ديسمبر ١٢:٠٨ص): «بعد الدمج، التلاتة الفاضلة: كارت الموديل بيسرّب نص تقني ⇒ أي نص تقني يمرّ على brainHuman · فقاعة بيفكر عليها أزرار ⇒ الأزرار ماتظهرش غير على فقاعة فيها رد فعلي · خريطة الحزمة لسه apk ⇒ حمّلها بعد DOMContentLoaded أو أعد المحاولة».",
+  "user_evidence": [
+    "بوابة v166 قاست: __nvSelfMapSrc = apk مع إن العنصر موجود (٨٦٬٣٢١ بايت)؛ وكارت الموديل بيعرض «engine load failed: cannot mmap model file»."
+  ],
+  "approved_at": "2026-12-27T00:10:00+02:00",
+  "expires_at": "2027-01-27T00:10:00+02:00",
+  "guard": false
+}

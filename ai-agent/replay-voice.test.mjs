@@ -77,14 +77,14 @@ test('كل رسالة ليها زرار سماع جنب النسخ', () => {
   w.ctx.addActs(host, 'الرد اللي فتحي عايز يسمعه تاني', true);
   const acts = host.children[0];
   const labels = acts.children.map((c) => c.attrs['aria-label']);
-  assert.deepEqual(labels.slice(0, 2), ['copy', 'listen'], 'الزرار مش جنب النسخ: ' + JSON.stringify(labels));
+  assert.deepEqual(labels.slice(0, 2), ['انسخ الرد', 'اسمع الرد'], 'الزرار مش جنب النسخ: ' + JSON.stringify(labels));
 });
 
 test('ضغط الزرار بيشغّل نفس نص الرد، ومبيبعتش أي حاجة', () => {
   const w = world();
   const host = el('div');
   w.ctx.addActs(host, 'تم التغيير لمحرك tiny-voca الخفيف. وأنا جاهز.', false);
-  const listen = host.children[0].children.filter((c) => c.attrs['aria-label'] === 'listen')[0];
+  const listen = host.children[0].children.filter((c) => c.attrs['aria-label'] === 'اسمع الرد')[0];
   assert.ok(listen, 'مفيش زرار سماع');
   listen.onclick();
   assert.deepEqual(w.spoken, ['تم التغيير لمحرك tiny-voca الخفيف. وأنا جاهز.']);
@@ -95,7 +95,7 @@ test('الضغط بيوقف الصوت الشغال الأول، ما بيشغّ
   const w = world();
   const host = el('div');
   w.ctx.addActs(host, 'نص الرسالة', false);
-  host.children[0].children.filter((c) => c.attrs['aria-label'] === 'listen')[0].onclick();
+  host.children[0].children.filter((c) => c.attrs['aria-label'] === 'اسمع الرد')[0].onclick();
   assert.equal(w.ctx.stopped, 1, 'الصوت القديم مااتوقفش قبل الجديد');
   assert.equal(w.spoken.length, 1);
 });
