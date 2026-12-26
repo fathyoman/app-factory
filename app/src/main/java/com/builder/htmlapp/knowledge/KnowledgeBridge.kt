@@ -58,19 +58,6 @@ class KnowledgeBridge @JvmOverloads constructor(
         fun fts5Available(): Boolean? = fts5
         fun indexDiagnosis(): String = indexWhy
 
-        /** probe حقيقي: نحاول نعمل جدول fts5 مؤقت. لو الموديول غايب بيرمي، وده الجواب. */
-        fun probeFts5(d: android.database.sqlite.SQLiteDatabase): Pair<Boolean, String> {
-            return try {
-                d.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS temp.fts_probe USING fts5(x)")
-                try { d.execSQL("DROP TABLE IF EXISTS temp.fts_probe") } catch (_: Throwable) {}
-                true to ""
-            } catch (t: Throwable) {
-                val why = (t.message ?: t.javaClass.simpleName).take(120)
-                /* اتصال للقراءة بس: الخطأ مش دليل إن الموديول غايب، فبنقول "مش عارف" مش "غايب". */
-                if (why.contains("readonly", true) || why.contains("read-only", true)) true to ""
-                else false to why
-            }
-        }
     }
 
     private val dir = File(context.filesDir, "knowledge").apply { mkdirs() }
@@ -691,34 +678,30 @@ class KnowledgeBridge @JvmOverloads constructor(
     @JavascriptInterface fun schema(): String {
         if (!trusted.ok()) return "{}"
         if (!dbFile.isFile) return JSONObject().put("present", false).toString()
+        val s = Sql.open(dbFile.absolutePath)
+            ?: return JSONObject().put("present", true)
+                .put("error", "مش قادر أفتح القاعدة").toString()
         return try {
-            android.database.sqlite.SQLiteDatabase.openDatabase(
-                dbFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
-            ).use { d ->
-                val arr = org.json.JSONArray()
-                d.rawQuery("select name from sqlite_master where type='table' order by name", null).use { c ->
-                    var n = 0
-                    while (c.moveToNext() && n < 40) {
-                        val name = c.getString(0) ?: continue
-                        if (name.startsWith("sqlite_") || name.startsWith("passages_fts_")) continue
-                        n++
-                        val cols = org.json.JSONArray()
-                        d.rawQuery("pragma table_info('" + name.replace("'", "") + "')", null).use { tc ->
-                            while (tc.moveToNext()) cols.put(tc.getString(1) ?: "")
-                        }
-                        var rows = -1L
-                        try {
-                            d.rawQuery("select count(*) from \"" + name.replace("\"", "") + "\"", null).use { rc ->
-                                if (rc.moveToFirst()) rows = rc.getLong(0)
-                            }
-                        } catch (t: Throwable) { }
-                        arr.put(JSONObject().put("t", name).put("cols", cols).put("rows", rows))
-                    }
-                }
-                JSONObject().put("present", true).put("bytes", dbFile.length()).put("tables", arr).toString()
+            val arr = org.json.JSONArray()
+            var n = 0
+            for (r in s.all("select name from sqlite_master where type='table' order by name")) {
+                if (n >= 40) break
+                val name = r.text(0)
+                if (name.startsWith("sqlite_") || name.startsWith("passages_fts_")) continue
+                n++
+                val cols = org.json.JSONArray()
+                for (tc in s.all("pragma table_info('" + name.replace("'", "") + "')")) cols.put(tc.text(1))
+                var rows = -1L
+                try {
+                    rows = s.one("select count(*) from \"" + name.replace("\"", "") + "\"")?.long(0) ?: -1L
+                } catch (t: Throwable) { }
+                arr.put(JSONObject().put("t", name).put("cols", cols).put("rows", rows))
             }
+            JSONObject().put("present", true).put("bytes", dbFile.length()).put("tables", arr).toString()
         } catch (t: Throwable) {
             JSONObject().put("present", true).put("error", (t.message ?: t.javaClass.simpleName).take(120)).toString()
+        } finally {
+            s.close()
         }
     }
 
@@ -729,29 +712,22 @@ class KnowledgeBridge @JvmOverloads constructor(
      * اللي بيتقاس: الجداول اللي الكود بيستعلم منها، مفاتيح meta اللي بيقراها، وجدول بحث
      * لكل علم بعدد صفوف مطابق. `meta.schema` مش مطلوب — مش الكود اللي بيقراه.
      */
-    private fun verifySchema(f: File): String? = try {
-        android.database.sqlite.SQLiteDatabase.openDatabase(
-            f.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
-        ).use { d ->
-            val tables = ArrayList<String>()
-            d.rawQuery("select name from sqlite_master where type='table'", null).use { c ->
-                while (c.moveToNext()) { tables.add(c.getString(0) ?: "") }
-            }
+    private fun verifySchema(f: File): String? {
+        /* الفتح بقى بالمحرّك المضمّن (androidx.sqlite): SQLite بتاع أندرويد مبني من غير FTS5،
+           وقاعدة سلمى فهرستها FTS5 (٢٦ ديسمبر). */
+        val s = Sql.open(f.absolutePath)
+            ?: return "الملف مش قاعدة SQLite سليمة (مش قادر أفتحه)"
+        try {
+            val tables = s.all("select name from sqlite_master where type='table'").map { it.text(0) }
             val meta = HashMap<String, String>()
             try {
-                d.rawQuery("select k,v from meta", null).use { c ->
-                    while (c.moveToNext()) { meta[c.getString(0) ?: ""] = c.getString(1) ?: "" }
-                }
+                for (r in s.all("select k,v from meta")) meta[r.text(0)] = r.text(1)
             } catch (t: Throwable) {
                 /* مفيش جدول meta خالص: القرار هيقول كده من قايمة الجداول. */
             }
             val slugs = ArrayList<String>()
             if (tables.any { it.equals("disciplines", true) }) {
-                try {
-                    d.rawQuery("select slug from disciplines", null).use { c ->
-                        while (c.moveToNext()) { slugs.add(c.getString(0) ?: "") }
-                    }
-                } catch (t: Throwable) { }
+                try { for (r in s.all("select slug from disciplines")) slugs.add(r.text(0)) } catch (_: Throwable) {}
             }
             val have = tables.map { it.lowercase() }.toSet()
             val missingFts = ArrayList<String>()
@@ -761,32 +737,28 @@ class KnowledgeBridge @JvmOverloads constructor(
                 val fts = "passages_fts_" + slug
                 if (!have.contains(fts.lowercase())) { missingFts.add(slug); continue }
                 try {
-                    /* التطابق بالـrowid: نفس الوصلة اللي KnowledgeStore:148 بيستخدمها،
-                       فمفيش أعمدة مخترعة هنا. لو الـjoin رجّع أقل من عدد صفوف الجدول،
-                       يبقى الـrowid مش متطابق. */
-                    var ftsRows = -1L
-                    d.rawQuery("select count(*) from $fts", null).use { c -> if (c.moveToFirst()) ftsRows = c.getLong(0) }
-                    var joined = -1L
-                    d.rawQuery("select count(*) from $fts f join passages p on p.id=f.rowid", null).use { c ->
-                        if (c.moveToFirst()) joined = c.getLong(0)
-                    }
+                    /* التطابق بالـrowid: نفس الوصلة اللي KnowledgeStore بيستخدمها. لو الـjoin
+                       رجّع أقل من عدد صفوف الجدول، يبقى الـrowid مش متطابق. */
+                    val ftsRows = s.one("select count(*) from $fts")?.long(0) ?: -1L
+                    val joined = s.one("select count(*) from $fts f join passages p on p.id=f.rowid")?.long(0) ?: -1L
                     if (ftsRows >= 0 && joined >= 0 && ftsRows != joined) mismatch.add(slug)
                 } catch (t: Throwable) {
                     /* أي استثناء بيتسجل بنصه — مش بيتحوّل لـ«مش مطابق» بصمت (٢٦ ديسمبر). */
                     mismatch.add(slug + ": " + (t.message ?: t.javaClass.simpleName).take(60))
-                    android.util.Log.i("NovaKnowledge", "fts " + slug + ": " + (t.message ?: ""))
+                    try { android.util.Log.i("NovaKnowledge", "fts " + slug + ": " + (t.message ?: "")) } catch (_: Throwable) {}
                 }
             }
-            /* الفهرس تشخيص مش بوابة (٢٦ ديسمبر): بنقيس FTS5 بprobe حقيقي، وبنسجل السبب.
-               القاعدة بتتقبل لو الجداول والميتا سليمة، والبصمة مطابقة للمانيفست. */
-            val (probeOk, probeWhy) = probeFts5(d)
+            /* الفهرس تشخيص مش بوابة: القاعدة بتتقبل لو الجداول والميتا سليمة والبصمة مطابقة. */
+            val (probeOk, probeWhy) = Sql.probeFts5(s)
             fts5 = probeOk
             indexWhy = KnowledgeSchema.diagnosis(missingFts, mismatch, probeOk, probeWhy)
-            if (indexWhy.isNotEmpty()) android.util.Log.i("NovaKnowledge", "index: " + indexWhy)
-            KnowledgeSchema.verdict(tables, meta, missingFts, mismatch)
+            if (indexWhy.isNotEmpty()) try { android.util.Log.i("NovaKnowledge", "index: " + indexWhy) } catch (_: Throwable) {}
+            return KnowledgeSchema.verdict(tables, meta, missingFts, mismatch)
+        } catch (t: Throwable) {
+            return "الملف مش قاعدة SQLite سليمة (" + (t.message ?: t.javaClass.simpleName).take(80) + ")"
+        } finally {
+            s.close()
         }
-    } catch (t: Throwable) {
-        "الملف مش قاعدة SQLite سليمة (" + (t.message ?: t.javaClass.simpleName).take(80) + ")"
     }
 
     private fun sha256(f: File): String {

@@ -82,6 +82,10 @@ dependencies {
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
     // FileProvider for the diagnostics report file.
     implementation 'androidx.core:core:1.12.0'
+    // SQLite المضمّن (٢٦ ديسمبر): SQLite اللي جوه أندرويد مبني من غير SQLITE_ENABLE_FTS5، وقاعدة
+    // سلمى فهرستها FTS5، ففتحها بمكتبة النظام بيرمي "no such module: fts5". النسخة دي بتبني SQLite
+    // بـFTS5، فنفس الملف اللي على الجهاز بيشتغل من غير تنزيل ولا إعادة بناء. Apache-2.0.
+    implementation 'androidx.sqlite:sqlite-bundled:2.4.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     // JVM tests read the real books pack (assets/sufi/sufi_corpus.db.gz) with a plain SQLite engine,

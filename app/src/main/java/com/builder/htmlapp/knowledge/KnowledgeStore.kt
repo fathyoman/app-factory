@@ -1,6 +1,5 @@
 package com.builder.htmlapp.knowledge
 
-import android.database.sqlite.SQLiteDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,7 +19,7 @@ import java.util.zip.Inflater
  */
 class KnowledgeStore(private val path: String) {
 
-    @Volatile private var db: SQLiteDatabase? = null
+    @Volatile private var db: Sql? = null
     private val bodies = object : LinkedHashMap<Long, String>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, String>?) = size > 24
     }
@@ -39,15 +38,17 @@ class KnowledgeStore(private val path: String) {
         const val THRESHOLD = 0.62
     }
 
-    fun open(): SQLiteDatabase? {
-        db?.let { if (it.isOpen) return it }
+    /**
+     * الفتح بقى بالمحرّك المضمّن (androidx.sqlite)، مش SQLite بتاع أندرويد: ده اللي عنده FTS5،
+     * والقاعدة اللي على الجهاز فهرستها FTS5.
+     */
+    fun open(): Sql? {
+        db?.let { return it }
         val f = File(path)
         if (!f.isFile || f.length() < 1024) return null
-        return try {
-            SQLiteDatabase.openDatabase(f.absolutePath, null, SQLiteDatabase.OPEN_READONLY).also { db = it }
-        } catch (t: Throwable) {
-            null
-        }
+        val s = Sql.open(f.absolutePath) ?: return null
+        db = s
+        return s
     }
 
     fun close() {
@@ -66,17 +67,15 @@ class KnowledgeStore(private val path: String) {
         return try {
             o.put("ready", true); o.put("state", "ready")
             o.put("bytes", File(path).length())
-            o.put("items", scalar(d, "select v from meta where k='items'"))
-            o.put("passages", scalar(d, "select v from meta where k='passages'"))
-            o.put("built_at", scalar(d, "select v from meta where k='built_at'"))
-            o.put("norm_version", scalar(d, "select v from meta where k='norm_version'"))
-            o.put("chunk", scalar(d, "select v from meta where k='chunk'"))
+            o.put("items", d.scalar("select v from meta where k='items'"))
+            o.put("passages", d.scalar("select v from meta where k='passages'"))
+            o.put("built_at", d.scalar("select v from meta where k='built_at'"))
+            o.put("norm_version", d.scalar("select v from meta where k='norm_version'"))
+            o.put("chunk", d.scalar("select v from meta where k='chunk'"))
             val arr = JSONArray()
-            d.rawQuery("select slug,name_ar,items,passages from disciplines order by passages desc", null).use { c ->
-                while (c.moveToNext()) {
-                    arr.put(JSONObject().put("slug", c.getString(0)).put("name", c.getString(1))
-                        .put("items", c.getInt(2)).put("passages", c.getInt(3)))
-                }
+            for (r in d.all("select slug,name_ar,items,passages from disciplines order by passages desc")) {
+                arr.put(JSONObject().put("slug", r.text(0)).put("name", r.text(1))
+                    .put("items", r.int(2)).put("passages", r.int(3)))
             }
             o.put("disciplines", arr)
             o
@@ -86,20 +85,17 @@ class KnowledgeStore(private val path: String) {
         }
     }
 
-    private fun scalar(d: SQLiteDatabase, sql: String): String =
-        try { d.rawQuery(sql, null).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" } } catch (t: Throwable) { "" }
+    private fun scalar(d: Sql, sql: String): String = d.scalar(sql)
 
     private fun passagesTotal(): Int {
         val d = open() ?: return 1
-        return scalar(d, "select v from meta where k='passages'").toIntOrNull() ?: 1
+        return d.scalar("select v from meta where k='passages'").toIntOrNull() ?: 1
     }
 
     private fun df(term: String): Int {
         dfCache[term]?.let { return it }
         val d = open() ?: return 1
-        val n = try {
-            d.rawQuery("select df from df where term=?", arrayOf(term)).use { c -> if (c.moveToFirst()) c.getInt(0) else 1 }
-        } catch (t: Throwable) { 1 }
+        val n = try { d.one("select df from df where term=?", term)?.int(0) ?: 1 } catch (t: Throwable) { 1 }
         if (dfCache.size > 4096) dfCache.clear()
         dfCache[term] = n
         return n
@@ -111,9 +107,8 @@ class KnowledgeStore(private val path: String) {
         bodies[itemId]?.let { return it }
         val d = open() ?: return ""
         val text = try {
-            d.rawQuery("select body from item_text where item_id=?", arrayOf(itemId.toString())).use { c ->
-                if (!c.moveToFirst()) "" else inflate(c.getBlob(0))
-            }
+            val b = d.one("select body from item_text where item_id=?", itemId.toString())?.blob(0)
+            if (b == null) "" else inflate(b)
         } catch (t: Throwable) { "" }
         bodies[itemId] = text
         return text
@@ -144,11 +139,11 @@ class KnowledgeStore(private val path: String) {
         supportCache[key]?.let { return it }
         val d = open() ?: return 0
         val n = try {
-            d.rawQuery(
+            d.one(
                 "select count(*) from passages_fts_$disc f join passages p on p.id=f.rowid " +
                     "where passages_fts_$disc match ? and p.item_id=?",
-                arrayOf("\"" + term + "\"", itemId.toString())
-            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+                "\"" + term + "\"", itemId.toString()
+            )?.int(0) ?: 0
         } catch (t: Throwable) { 0 }
         if (supportCache.size > 512) supportCache.clear()
         supportCache[key] = n
@@ -161,7 +156,7 @@ class KnowledgeStore(private val path: String) {
     @Volatile var indexWhy: String = ""
         private set
 
-    private fun candidates(d: SQLiteDatabase, groups: List<List<String>>, disc: String?): List<Cand> {
+    private fun candidates(d: Sql, groups: List<List<String>>, disc: String?): List<Cand> {
         val tables = if (disc != null) listOf(disc) else disciplines(d)
         val out = ArrayList<Cand>()
         for (and in booleanArrayOf(true, false)) {
@@ -169,11 +164,10 @@ class KnowledgeStore(private val path: String) {
             if (expr.isEmpty()) return out
             for (slug in tables) {
                 try {
-                    d.rawQuery(
+                    for (r in d.all(
                         "select f.rowid from passages_fts_$slug f where passages_fts_$slug match ? " +
-                            "order by bm25(passages_fts_$slug) limit $CANDIDATES",
-                        arrayOf(expr)
-                    ).use { c -> while (c.moveToNext()) out.add(Cand(c.getLong(0), slug, if (and) "and" else "or")) }
+                            "order by bm25(passages_fts_$slug) limit $CANDIDATES", expr
+                    )) out.add(Cand(r.long(0), slug, if (and) "and" else "or"))
                 } catch (t: Throwable) {
                     /* مش بنسكت: السبب بيتسجل، ولو ده معناه إن الفهرس مش متاح على الجهاز
                        فالبحث بيرجع سبب صريح بدل نتيجة فاضية (٢٦ ديسمبر). */
@@ -188,12 +182,8 @@ class KnowledgeStore(private val path: String) {
         return out
     }
 
-    private fun disciplines(d: SQLiteDatabase): List<String> = try {
-        val l = ArrayList<String>()
-        d.rawQuery("select slug from disciplines order by passages desc", null).use { c ->
-            while (c.moveToNext()) l.add(c.getString(0))
-        }
-        l
+    private fun disciplines(d: Sql): List<String> = try {
+        d.all("select slug from disciplines order by passages desc").map { it.text(0) }
     } catch (t: Throwable) { emptyList() }
 
     /**
@@ -230,20 +220,19 @@ class KnowledgeStore(private val path: String) {
         for (c in cands) {
             if (!seen.add(c.pid)) continue
             val row = try {
-                d.rawQuery(
+                d.one(
                     "select p.item_id,p.ord,p.start,p.stop,p.disc,i.title,i.author,i.category " +
                         "from passages p join items i on i.id=p.item_id where p.id=?",
-                    arrayOf(c.pid.toString())
-                ).use { cu -> if (cu.moveToFirst()) arrayOf(cu.getLong(0), cu.getLong(1), cu.getInt(2), cu.getInt(3),
-                    cu.getString(4), cu.getString(5) ?: "", cu.getString(6) ?: "", cu.getString(7) ?: "") else null }
+                    c.pid.toString()
+                )
             } catch (t: Throwable) { null } ?: continue
-            val itemId = row[0] as Long
-            val ord = (row[1] as Long).toInt()
-            val start = row[2] as Int
-            val stop = row[3] as Int
-            val rowDisc = row[4] as String
-            val title = row[5] as String
-            val author = row[6] as String
+            val itemId = row.long(0)
+            val ord = row.int(1)
+            val start = row.int(2)
+            val stop = row.int(3)
+            val rowDisc = row.text(4)
+            val title = row.text(5)
+            val author = row.text(6)
             val text = body(itemId).let { if (stop <= it.length) it.substring(start, stop) else "" }
             if (text.isEmpty()) continue
             val norm = ArabicText.normalize(title + "\n\n" + text)
@@ -318,16 +307,17 @@ class KnowledgeStore(private val path: String) {
     fun source(itemId: Long, ord: Int?): JSONObject? {
         val d = open() ?: return null
         return try {
-            val title = d.rawQuery("select title,author from items where id=?", arrayOf(itemId.toString()))
-                .use { c -> if (c.moveToFirst()) arrayOf(c.getString(0) ?: "", c.getString(1) ?: "") else null }
+            val title = d.one("select title,author from items where id=?", itemId.toString())
                 ?: return null
-            val row = d.rawQuery(
+            val row = d.one(
                 "select start,stop from passages where item_id=? and ord=? limit 1",
-                arrayOf(itemId.toString(), (ord ?: 0).toString())
-            ).use { c -> if (c.moveToFirst()) intArrayOf(c.getInt(0), c.getInt(1)) else null } ?: return null
+                itemId.toString(), (ord ?: 0).toString()
+            ) ?: return null
             val text = body(itemId)
-            val quote = if (row[1] <= text.length) text.substring(row[0], row[1]).take(420) else ""
-            JSONObject().put("item_id", itemId).put("title", title[0]).put("author", title[1])
+            val a = row.int(0)
+            val b = row.int(1)
+            val quote = if (b <= text.length && a <= b) text.substring(a, b).take(420) else ""
+            JSONObject().put("item_id", itemId).put("title", title.text(0)).put("author", title.text(1))
                 .put("ord", ord ?: 0).put("quote", quote)
         } catch (t: Throwable) { null }
     }
