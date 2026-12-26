@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "8402989b24da3d25d094fb7b18d2e2f0c5f7f6be29a9ecfd1aed9d8bc54d21e8",
+  "self_pin": "43b8589f7247ef655a0fbe2c8755a80d7942b45898e60e44a5c7810d9b5b9ac2",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "780cb8426a3cd77c1a38d417678a38ef379a12e7b265120fe603cc642ff819b5",
-      "bytes": 1781457,
-      "lines": 21400
+      "sha256": "03132f441d81744e031e8bf05250f7e552ac58abd977b3b0b7c109e3a57e00a1",
+      "bytes": 1782269,
+      "lines": 21406
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -71,9 +71,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
-      "sha256": "fc7fb19b596d33fb1f5b035314efdc0e75365ca62e1eb2e5146c3d7232e0d6e4",
-      "bytes": 17026,
-      "lines": 325
+      "sha256": "8f0913dc6de40fdbb87229345f5fe67a694e5158c5ab156b6050722cb11f5f8f",
+      "bytes": 17270,
+      "lines": 327
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
@@ -155,9 +155,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
-      "sha256": "799dbd248f1b523946bce111ae1380b7f6208e970284702734fb029cd4b119f9",
-      "bytes": 30534,
-      "lines": 528
+      "sha256": "8b67db99c3742521a4528c00709d576e36b33c13b99a2f81cd023e13925072ec",
+      "bytes": 32549,
+      "lines": 548
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/CommitmentGate.kt",
@@ -1374,5 +1374,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "3c2a127389e7023305277c42c613397e7db1c26add385f596346f9628b7096fe"
+  "registry_sha256": "a2b14a173fec7a2d31f9c2b9dcbac525f4488c38a6c017b2dfd39dfdb8e9c843"
 }
