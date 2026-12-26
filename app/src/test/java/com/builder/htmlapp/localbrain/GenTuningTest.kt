@@ -59,6 +59,38 @@ class GenTuningTest {
         assertEquals(0, s.repeatLastN)
     }
 
+    /* ===== سحبة اللف (٢٦ ديسمبر) =====
+     * التوليد العادي ما اتغيّرش: ١.٣ على ٦٤ زي ما هو. اللي بيتغيّر هو السحبة التانية لما الرد يلف. */
+
+    @Test fun a_looping_reply_is_retried_with_a_higher_penalty() {
+        GenTuning.reset()
+        val first = GenParams.tuned()
+        assertEquals(1.3, first.repeatPenalty!!, 0.0001)
+        /* سحبة اللف: عقوبة المستخدم + ٠.١٥، وعلى ٦٤ توكن على الأقل. */
+        assertEquals(1.45, GenTuning.retryPenalty(first.repeatPenalty), 0.0001)
+        assertEquals(64, GenTuning.retryLastN(first.repeatLastN))
+        /* والتوليد العادي لسه ١.٣ — السحبة التانية مابتعيّرش الإعداد. */
+        assertEquals(1.3, GenTuning.penalty, 0.0001)
+        assertEquals(1.3, GenParams.tuned().repeatPenalty!!, 0.0001)
+    }
+
+    @Test fun when_the_owner_turned_the_penalty_off_the_looping_draw_still_gets_one() {
+        assertTrue(GenTuning.apply(1.0, 0))
+        assertEquals(1.0, GenParams.tuned().repeatPenalty!!, 0.0001) /* التوليد العادي مقفول زي ما هو */
+        assertEquals(1.15, GenTuning.retryPenalty(1.0), 0.0001)     /* لكن رد بيلف بياخد ١.١٥ */
+        assertEquals(64, GenTuning.retryLastN(0))
+        /* القيمة الغايبة (معامل مش متحدد) بتاخد ١.١٥ كمان. */
+        assertEquals(1.15, GenTuning.retryPenalty(null), 0.0001)
+        assertEquals(64, GenTuning.retryLastN(null))
+    }
+
+    @Test fun the_looping_draw_never_goes_past_the_ceiling_and_keeps_a_wider_window() {
+        assertEquals(2.0, GenTuning.retryPenalty(1.95), 0.0001)
+        assertEquals(2.0, GenTuning.retryPenalty(2.0), 0.0001)
+        assertEquals(128, GenTuning.retryLastN(128))
+        assertEquals(256, GenTuning.retryLastN(256))
+    }
+
     @Test fun going_back_to_the_default_is_one_call() {
         assertTrue(GenTuning.apply(1.5, 128))
         GenTuning.reset()

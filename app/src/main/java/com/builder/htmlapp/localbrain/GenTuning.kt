@@ -25,6 +25,35 @@ object GenTuning {
     /** 0 = مقفولة. فوق 256 مفيش معنى عملي على نافذة الموبايل. */
     const val MAX_LAST_N = 256
 
+    /* ===== السحبة التانية لما الرد بيلف =====
+     * فتحي (٢٣ ديسمبر): «بتلف وتكرر نفس الكلام». التوليد العادي بيشتغل بعقوبة ١.٣ على آخر ٦٤ توكن
+     * (الافتراضي المقاس)، وده مش بيتغيّر هنا. اللي بيتغيّر هو **السحبة التانية بس**: لما
+     * RepeatGuard يمسك لف، السحبة اللي بعدها بتيجي بعقوبة أعلى وبزرع تاني، عشان تكسر اللف.
+     * لو المستخدم قافل العقوبة (١.٠) التوليد العادي بيفضل مقفول زي ما هو — لكن سحبة اللف
+     * بتبقى ١.١٥ (طلب فتحي: «لو ١.٠ طبّق ١.١٥»)، لأن رد بيلف مش رد. */
+
+    /** أقل عقوبة لسحبة اللف. */
+    const val RETRY_PENALTY = 1.15
+
+    /** الزيادة فوق عقوبة المستخدم في سحبة اللف. */
+    const val RETRY_BUMP = 0.15
+
+    /** آخر كام توكن في سحبة اللف: ٦٤ على الأقل. */
+    const val RETRY_LAST_N = 64
+
+    /** عقوبة سحبة اللف: ١.١٥ لو مقفولة، وإلا عقوبة المستخدم + ٠.١٥، وبسقف ٢.٠. */
+    fun retryPenalty(current: Double?): Double {
+        val c = current ?: 0.0
+        val base = if (c <= MIN_PENALTY) RETRY_PENALTY else c + RETRY_BUMP
+        return if (base > MAX_PENALTY) MAX_PENALTY else base
+    }
+
+    /** آخر كام توكن في سحبة اللف: ٦٤ على الأقل، ومش أقل من اختيار المستخدم لو أوسع. */
+    fun retryLastN(current: Int?): Int {
+        val c = current ?: 0
+        return if (c > RETRY_LAST_N) c else RETRY_LAST_N
+    }
+
     @Volatile var penalty: Double = DEFAULT_PENALTY
         private set
 

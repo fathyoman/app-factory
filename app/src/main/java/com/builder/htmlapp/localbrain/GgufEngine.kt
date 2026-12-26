@@ -367,7 +367,14 @@ class GgufEngine(
             if (!retried && lastSamplingHonoured && (p.temperature ?: 0.0) > 0.0) {
                 retried = true
                 lastRepeatRetried = true
-                p = p.withSeed((p.seed ?: GenParams.DEFAULT_SEED) + 1)
+                /* السحبة التانية بتكسر اللف بعقوبة أعلى، مش بزرع تاني بس: نفس النص بيرجع مع
+                   نفس التوزيع لو العقوبة زي ما هي. التوليد العادي (السحبة الأولى) ما اتغيّرش. */
+                p = p.withSeed((p.seed ?: GenParams.DEFAULT_SEED) + 1).copy(
+                    repeatPenalty = GenTuning.retryPenalty(p.repeatPenalty),
+                    repeatLastN = GenTuning.retryLastN(p.repeatLastN)
+                )
+                log("repetition retry: repeat_penalty " + p.repeatPenalty + " on the last " +
+                    p.repeatLastN + " tokens, seed " + p.seed)
                 continue
             }
             /* Still repeating and there is no second draw to make: the reply goes back as it is and
