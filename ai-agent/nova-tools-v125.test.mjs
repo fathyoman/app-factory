@@ -76,3 +76,38 @@ test('كتالوج الأدوات تحت سلك الإنذار ٣٢٠٠٠ (JSON 
   console.log('  الكتالوج: ' + arr.length + ' أداة · ' + size + ' حرف JSON');
   assert.ok(size < 32000, 'الكتالوج عدّى ٣٢٠٠٠: ' + size);
 });
+
+test('«نزّل» لوحدها بتنفّذ الطلب المستني — الكلمة اللي الأداة بتمليها لازم تشتغل', () => {
+  const i = page.indexOf('function nvDlConfirm(txt){');
+  assert.ok(i > 0, 'nvDlConfirm مش موجودة');
+  const src = page.slice(i, page.indexOf('\n}', i) + 2);
+  const store = { aiDlPending: JSON.stringify({ target: 'brain:small' }) };
+  let ran = 0;
+  const norm = (s) => String(s || '').replace(/[\u064B-\u0652\u0670]/g, '').replace(/[أإآ]/g, 'ا').trim();
+  const mb = (n) => (Number(n) || 0) + ' ميجا';
+  const confirm = new Function('nvProjNorm', 'nvDlTargets', 'localStorage', 'nvMb',
+    src + '\nreturn nvDlConfirm;')(
+    norm,
+    () => ({ 'brain:small': { label: 'الدماغ الصغير', bytes: 1000, run: () => { ran++; return true; } } }),
+    { getItem: (k) => (k in store ? store[k] : null), removeItem: (k) => { delete store[k]; }, setItem: () => {} },
+    mb
+  );
+  const r = confirm('نزّل');
+  assert.equal(ran, 1, '«نزّل» لوحدها مانفّذتش الطلب المستني');
+  assert.equal(r && r.action, 'start', 'الرد مش بداية تنزيل');
+  /* نفس الكلمة من غير طلب مستني: مفيش تنفيذ ومفيش التباس */
+  const confirm2 = new Function('nvProjNorm', 'nvDlTargets', 'localStorage', 'nvMb',
+    src + '\nreturn nvDlConfirm;')(
+    norm, () => ({}), { getItem: () => null, removeItem: () => {}, setItem: () => {} }, mb
+  );
+  assert.equal(confirm2('نزّل'), null, '«نزّل» من غير طلب مستني اتنفذت');
+  /* رسالة فيها الكلمة وسط كلام تاني مش بتاخد الطلب المستني */
+  const store2 = { aiDlPending: JSON.stringify({ target: 'brain:small' }) };
+  const confirm3 = new Function('nvProjNorm', 'nvDlTargets', 'localStorage', 'nvMb',
+    src + '\nreturn nvDlConfirm;')(
+    norm, () => ({ 'brain:small': { label: 'x', bytes: 1, run: () => true } }),
+    { getItem: (k) => (k in store2 ? store2[k] : null), removeItem: () => {}, setItem: () => {} },
+    mb
+  );
+  assert.equal(confirm3('نزّل الموديل القوي'), null, 'جملة طويلة فيها «نزّل» خدت الطلب المستني');
+});

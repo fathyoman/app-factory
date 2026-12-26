@@ -12110,7 +12110,11 @@ function nvDlConfirm(txt){
   var pending=null;
   try{pending=JSON.parse(localStorage.getItem('aiDlPending')||'null');}catch(e){pending=null;}
   if(!pending||!pending.target){return null;}
-  if(/^نزله|^نزلو|^ايوة نزل|^تمام نزل/.test(t)){
+  /* «نزّل» لوحدها هي الكلمة اللي أداة download_model بتمليها لفتحي، فلازم هي اللي تنفّذ.
+     مربوطة بالرسالة كلها (^…$) عن قصد: «نزّل الموديل القوي» مش معناها نفّذ الطلب المستني —
+     دي بتتفسّر من أولها في nvDlCmd. والشرط اللي فوق (مفيش pending = null) هو اللي بيمنع
+     إن الكلمة الواحدة تحرف أي رسالة تانية. */
+  if(/^(نزله|نزلو|نزل|نزّل|ايوة نزل|تمام نزل)$/.test(t)){
     var tg=nvDlTargets()[pending.target];
     if(!tg){try{localStorage.removeItem('aiDlPending');}catch(e){}return null;}
     var ok=false;try{ok=tg.run();}catch(e){ok=false;}
