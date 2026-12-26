@@ -48,7 +48,7 @@ function varFnSource(name) {
 }
 
 const NV_TURN_MAX_MS = Number(/var NV_TURN_MAX_MS=(\d+);/.exec(page)[1]);
-const NV_TURN_HARD_MS = Number(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*2\+(\d+);/.exec(page)[1]) + NV_TURN_MAX_MS * 2;
+const NV_TURN_HARD_MS = Number(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*4\+(\d+);/.exec(page)[1]) + NV_TURN_MAX_MS * 4;
 
 /* المنطق الحقيقي من الصفحة: nvTurnStep + nvTurnWatchdog + nvTurnFailText. */
 function logicSandbox() {
@@ -187,6 +187,15 @@ test('send() is wired to the watchdog and cannot leave «بيفكر» open on an
   assert.match(fin, /__nvWatch\.stop\(\)/, 'المراقب مش بيتوقف في نهاية الدور');
   assert.match(fin, /classList\.contains\('think'\)/, 'مفيش ضمانة أخيرة تقفل «بيفكر» على طريق خروج غريب');
   assert.match(fin, /nvTurnFailText\(/, 'الضمانة الأخيرة مابتكتبش السبب');
+});
+
+test('a local model that keeps writing tokens is not cut by the idle deadline', () => {
+  /* الموديل المحلي بيرسم توكن ورا توكن من غير ما ينادي __nvStream. من غير تصفير السكون هنا،
+     الدور كان بيتقطع وهو شغال فعلًا. */
+  const at = page.indexOf('function offlineJob(');
+  assert.ok(at > 0, 'offlineJob مش موجودة');
+  const body = page.slice(at, at + 3000);
+  assert.match(body, /if\(_tk>0\)\{window\.__nvLastByteAt=Date\.now\(\);\}/, 'التوكنز مابتصفّرش السكون');
 });
 
 test('the books walk never runs through the blocking bridge call', () => {

@@ -35,7 +35,7 @@ check(/if\(nvTurnAborted\(\)&&reply===null\)\{/.test(page), 'فيه مسار ل�
 check(/حاولت مرتين على كل مزود/.test(page), 'رسالة الفشل النهائي مش بتقول إنها حاولت مرتين');
 check(!/ابعت تاني/.test(page), 'رسالة الفشل مابتطلبش من المستخدم يبعت تاني');
 check(/function nvTurnWatchdog\(o\)\{/.test(page) && /onRetry:function\(\)\{/.test(page), 'فيه إعادة محاولة تلقائية (المراقب)');
-check(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*2\+10000;/.test(page), 'وفيه سقف مطلق للدور كله');
+check(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*4\+20000;/.test(page), 'وفيه سقف مطلق للدور كله');
 check(!/الرد اتأخر — ابعت تاني\./.test(page), 'لسه رسالة المهلة القديمة');
 
 /* ٤) مفيش نداء تاني بعد المهلة */
