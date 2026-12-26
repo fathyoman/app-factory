@@ -12069,8 +12069,8 @@ function nvFlushPend(){
   var ci=document.getElementById('input');
   /* لو الخانة فيها كلام مختلف، بنبعت المؤجل من غير ما نلمس الخانة — كلامه ما يتمسحش. */
   var draft=ci?String(ci.value||'').trim():'';
-  if(ci&&(!draft||draft===String(p.text))){ci.value=String(p.text);}
-  else{window.__nvSendText=String(p.text);}
+  if(ci&&(!draft||draft===String(p.text))){ci.value=String(p.text);window.__nvSentFromPend=0;}
+  else{window.__nvSendText=String(p.text);window.__nvSentFromPend=1;}
   setTimeout(function(){
     try{ send('typed'); }
     catch(e){ try{nvSay('الرسالة المؤجلة مابعتتش: '+((e&&e.message)||e));}catch(_){} }
@@ -13015,8 +13015,11 @@ async function nvOtaAnswer(){
       addMsg('bot',greet);
     }
   }
-  /* المربع بيفضى في اللحطة اللي الرسالة بتدخل فيها الشات — مفيش فراغ بينهم (فتحي، ٢٥ ديسمبر). */
-  inp.value='';
+  /* المربع بيفضى في اللحطة اللي الرسالة بتدخل فيها الشات — مفيش فراغ بينهم (فتحي، ٢٥ ديسمبر).
+     استثناء واحد: نص مؤجل اتبعت من غير ما يلمس الخانة، والخانة فيها مسودة تانية — مسودة فتحي
+     ماتتمسحش (بوابة الجودة، ٢٦ ديسمبر). */
+  if(!window.__nvSentFromPend||String(inp.value||'').trim()===String(shown||'').trim()){inp.value='';}
+  window.__nvSentFromPend=0;
   addMsg('me',shown);
   if(visionFieldsTxt){addMsg('bot','🔎 '+visionFieldsTxt);}
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');

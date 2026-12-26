@@ -54,5 +54,11 @@ vm.runInContext('nvFlushPend()', sb2);
 check(ci2.value === 'كلام جديد بكتبه', 'مسودة المستخدم ماتتمسحش');
 check(win2.__nvSendText === 'الرسالة المؤجلة', 'والمؤجل بيتبعت بالاوفّر رايد من غير ما يلمس الخانة');
 
+/* ٤) send() نفسها بتحمي المسودة: التفريغ مش بيحصل لو النص جه من الطابور والخانة فيها كلام تاني */
+check(/if\(!window\.__nvSentFromPend\|\|String\(inp\.value\|\|''\)\.trim\(\)===String\(shown\|\|''\)\.trim\(\)\)\{inp\.value='';\}/.test(page),
+  'تفريغ الخانة في send() بقى مشروط بالمصدر والمسودة');
+check(/window\.__nvSentFromPend=0;/.test(page), 'والعلم بيتشال بعد الاستخدام');
+check(/window\.__nvSentFromPend=1;/.test(page), 'وبيتعلّم في nvFlushPend');
+
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
 process.exit(failed === 0 ? 0 : 1);
