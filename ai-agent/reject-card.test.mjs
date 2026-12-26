@@ -53,10 +53,13 @@ check(/var VC=nvVc\(\);\s*\n\s*if\(!VC\)\{return;\}/.test(page), 'الفحص ا�
 check(/var old=document\.getElementById\('rejectCard'\);/.test(page), 'الكارت القديم مش بيتشال');
 check(/المحاولة رقم/.test(page), 'عدد المحاولات مش مكتوب');
 
-/* ٨) انتهاء الوقت مش «مكسورة»: ١٥ ثانية، ورسالة الوقت مش رسالة عيب. */
-check(/probeMs:15000/.test(page), 'مهلة الفحص مش ١٥ ثانية');
+/* ٨) انتهاء الوقت مش «مكسورة» — التفاصيل تحت. */
+/* ٢٦ ديسمبر: الميزانية بقت ٦٠ ثانية + إعادة ١٢٠، والمسار بقى عبر nvFullGate (حالة timeout)
+   بدل شرط inline كان معتمد على علم بيضيع. */
+check(/probeMs:60000/.test(page) && /probeRetryMs:120000/.test(page), 'ميزانية الفحص مش ٦٠ + إعادة ١٢٠');
 check(/timeout:true/.test(page), 'انتهاء الوقت مش معلَّم كحالة لوحده');
-check(/if\(!_full\.ok&&_full\.timeout\)\{/.test(page), 'مسار انتهاء الوقت مش منفصل عن مسار العيب');
+check(/function nvFullGate\(rep\)/.test(page) && /if\(nvFullGate\(_full\)==='timeout'\)\{/.test(page), 'مسار انتهاء الوقت مش منفصل عن مسار العيب');
+check(/rep\.timeout=true/.test(page), 'العلم timeout مش بينتقل لنتيجة الفحص');
 check(!/النسخة ما خلصتش فحص التشغيل في/.test(page), 'لسه بيقول «ما خلصتش» بصيغة العيب');
 
 /* ٩) خانة الست ساعات في التخزين، وسطر «لقيت نسخة جديدة» مرة لكل نسخة، والمسار اليدوي بيستخدم nvVc. */

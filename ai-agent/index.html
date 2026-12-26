@@ -4420,7 +4420,9 @@ function nvBundleCheck(html,currentHtml){
     - مفيش شيل صامت: أي شاشة أو زرار موجود في الشغالة ومش موجود في الجديدة لازم يتعلن في
       NOVA-OTA كـ"removed"، وإلا يترفض.
     - المقارنة بالنسخة اللي شغالة دلوقتي (currentHtml)، مش بقايمة مكتوبة بإيد. */
-var NV_FULL={minHtml:50000,maxHtml:8*1024*1024,probeMs:15000,maxList:6,maxScreens:60,probeWait:2500};
+/* ٢٦ ديسمبر (فتحي): الفحص الكامل كان ١٥ ثانية، وعلى تليفونه مايخلصش، فكل حزمة كانت بتترفض.
+   بقى ٦٠ ثانية، ولو ما خلصش بيعيد مرة واحدة بـ١٢٠. انتهاء الوقت مش دليل على عيب. */
+var NV_FULL={minHtml:50000,maxHtml:8*1024*1024,probeMs:60000,probeRetryMs:120000,maxList:6,maxScreens:60,probeWait:2500};
 /* أسماء مش محتاجة تعريف في الصفحة: بيلت-إن المتصفح وكلمات مفتاحية بتظهر جوه معالجات on*. */
 var NV_FULL_BUILTINS={'event':1,'this':1,'location':1,'history':1,'window':1,'document':1,'console':1,'alert':1,'confirm':1,'prompt':1,'print':1,'open':1,'close':1,'setTimeout':1,'setInterval':1,'clearTimeout':1,'clearInterval':1,'encodeURIComponent':1,'decodeURIComponent':1,'parseInt':1,'parseFloat':1,'isNaN':1,'String':1,'Number':1,'Boolean':1,'Array':1,'Object':1,'JSON':1,'Math':1,'Date':1,'RegExp':1,'Error':1,'Promise':1,'fetch':1,'if':1,'for':1,'while':1,'switch':1,'return':1,'typeof':1,'void':1,'new':1,'delete':1,'try':1,'catch':1,'function':1};
 
@@ -4671,7 +4673,7 @@ function nvFullProbeHtml(html,plan){
   return probe+page;
 }
 /* تشغيل النسخة في إطار معزول. بيرجع دايمًا — الفشل في التشغيل نفسه رفض، مش تعدية. */
-function nvFullProbe(html,plan){
+function nvFullProbe(html,plan,opt){opt=opt||{};
   return new Promise(function(resolve){
     var done=false,timer=null,frame=null,onMsg=null;
     function finish(r){
@@ -4704,7 +4706,7 @@ function nvFullProbe(html,plan){
       timer=setTimeout(function(){
         /* انتهاء الوقت مش دليل على عيب: الحزمة ما تتطبقش، بس مش بنقول عليها مكسورة. */
         finish({ran:true,ok:false,timeout:true,bad:['الفحص ما خلصش في الوقت ('+Math.round(NV_FULL.probeMs/1000)+' ثانية)'],errors:[],screens:[]});
-      },NV_FULL.probeMs);
+      },(opt&&Number(opt.probeMs))||NV_FULL.probeMs);
       frame.srcdoc=nvFullProbeHtml(html,plan);
       document.body.appendChild(frame);
     }catch(e){
@@ -4736,6 +4738,13 @@ async function nvOtaBaseSource(){
   /* مفيش أساس حقيقي = ''، والفحص بيقول إنه مش قادر يقارن بدل ما يخترع. */
   return '';
 }
+/* قرار البوابة من نتيجة الفحص: نجاح / ما خلصش في الوقت / مرفوض. دالة صافية عشان تتقاس. */
+function nvFullGate(rep){
+  if(!rep||!Array.isArray(rep.bad)){return 'unclear';}
+  if(rep.ok){return 'apply';}
+  if(rep.timeout){return 'timeout';}
+  return 'reject';
+}
 async function nvFullCheck(html,currentHtml){
   var rep={ok:false,bad:[],warn:[],counts:{},probe:null};
   try{
@@ -4747,6 +4756,8 @@ async function nvFullCheck(html,currentHtml){
     if(!rep.bad.length){
       var plan=nvFullPlan(currentHtml||html);
       var pr=await nvFullProbe(html,plan);
+      if(pr&&pr.timeout){try{nvLog('ota','full probe timeout at '+NV_FULL.probeMs+'ms — retry at '+NV_FULL.probeRetryMs+'ms');}catch(e){}
+        pr=await nvFullProbe(html,plan,{probeMs:NV_FULL.probeRetryMs});}
       rep.probe=pr;
       if(pr&&pr.bad&&pr.bad.length){ for(var i=0;i<pr.bad.length;i++){ rep.bad.push(pr.bad[i]); } }
       if(pr&&pr.screens){
@@ -4759,6 +4770,10 @@ async function nvFullCheck(html,currentHtml){
       }
       if(pr&&!pr.ran){ rep.warn.push('التشغيل الفعلي ما اشتغلش هنا، فالفحص اتم على الساكن بس'); }
       if(pr&&pr.screens){ rep.counts.probeScreens=pr.screens.length; }
+      /* العلم ده كان بيضيع هنا: pr.timeout كان بيتحسب في nvFullProbe وبعدين مايتنقلش للـrep،
+         فالمستدعي ماكانش بيفرّق بين «الفحص ما خلصش» و«الحزمة مكسورة» — وفتحي شاف كارت
+         «النسخة مرفوضة: فيها حاجة مكسورة: الفحص ما خلصش في الوقت». (٢٦ ديسمبر) */
+      if(pr&&pr.timeout){rep.timeout=true;}
     }
     rep.ok=!rep.bad.length;
   }catch(e){
@@ -5000,9 +5015,9 @@ async function nvOtaDownload(info){
     nvLog('ota','full gate v'+String(info.ver||'?')+' ok='+_full.ok+' screens '+String((_full.counts||{}).screens||0)+' buttons '+String((_full.counts||{}).buttons||0)+(_full.bad&&_full.bad.length?(' | '+_full.bad.slice(0,4).join(' | ')):''));
     if(_full.warn&&_full.warn.length){nvLog('ota','full gate warn: '+_full.warn.slice(0,6).join(' | '));}
   }catch(e){}
-  if(!_full.ok&&_full.timeout){
+  if(nvFullGate(_full)==='timeout'){
     /* ما خلصش في الوقت: مفيش تطبيق، ومفيش كارت عيب، ومفيش سطر شات يقول مكسورة. */
-    nvOtaMsg('الفحص ما خلصش في الوقت، فمش هطبّق النسخة دي دلوقتي. النسخة الشغالة زي ما هي.');
+    nvOtaMsg('الفحص ما خلصش في الوقت ('+Math.round((NV_FULL.probeRetryMs||NV_FULL.probeMs)/1000)+' ثانية) — ده مش دليل على عيب في الحزمة. مش هطبّقها لوحدي؛ النسخة الشغالة زي ما هي، وتقدر تثبتها من الإعدادات لو عايز.');
     try{nvLog('ota','full gate timeout v'+String(info.ver||'?'));}catch(e){}
     return;
   }
@@ -11395,6 +11410,11 @@ function nvReplyInvalid(reply,userText){
 var NV_TOOLDEF_HEAD=/^\s*(?:[-•*–—]+\s*)?(?:name|اسم|الأداة|tool)\s*[:：]/i;
 var NV_TOOLDEF_DESC=/^\s*(?:[-•*–—]+\s*)?(?:description|وصف|الوصف)\s*[:：]/i;
 var NV_TOOLDEF_RULE=/^\s*(?:[-•*–—]+\s*)?(?:[0-9٠-٩]{1,2}\s*[.)\-–—]|[-•*–—]\s+)/;
+/* سطر فاصل لوحده (شرطات أو نجوم أو =) جزء من البلوك: البلوك اللي فتحي شافه كان مفتوح ومقفول
+   بسطر شرطات، وكان بيقفل البلوك قبل القواعد فتسيب القواعد في الشات. (بوابة v153) */
+/* {1,} مش {2,}: فتحي كتب شرطة واحدة (—) على السطر، والـ{2,} كان بيطلب اتنين فالسطر مايتطابقش،
+   والبلوك بيقفل عند الشرطة الواحدة فتسيب القواعد في الشات. (بوابة v154) */
+var NV_TOOLDEF_SEP=/^\s*[-•*–—_=~]+\s*$/;
 /* أرقام السطور اللي بتتشال: من سطر name: لحد آخر سطر في البلوك (وصف أو قاعدة أو سطر فاضي). */
 function nvToolDefLines(text){
   var rows=String(text==null?'':text).replace(/\r/g,'').split('\n');
@@ -11406,11 +11426,20 @@ function nvToolDefLines(text){
       var l=rows[j];
       if(NV_TOOLDEF_DESC.test(l)){seenDesc=true;j++;continue;}
       if(NV_TOOLDEF_HEAD.test(l)){j++;continue;}
+      if(NV_TOOLDEF_SEP.test(l)){j++;continue;}
       if(l.trim()&&NV_TOOLDEF_RULE.test(l)){j++;continue;}
       if(!l.trim()){j++;continue;}
       break;
     }
-    if(seenDesc||(j-i)>=2){for(var k=i;k<j;k++){drop.push(k);}i=j;}else{i++;}
+    if(seenDesc||(j-i)>=2){
+      var from=i;
+      /* سطر الفاصل اللي قبل name: كمان جزء من البلوك */
+      while(from>0&&NV_TOOLDEF_SEP.test(rows[from-1])){from--;}
+      /* وسطر الفاصل اللي بيقفل البلوك بعد آخر قاعدة */
+      while(j<rows.length&&NV_TOOLDEF_SEP.test(rows[j])){j++;}
+      for(var k=from;k<j;k++){drop.push(k);}
+      i=j;
+    }else{i++;}
   }
   return drop;
 }
