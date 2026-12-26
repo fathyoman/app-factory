@@ -26,7 +26,7 @@ const sb = { console, String, Object, Number, Array, RegExp, SELFMAP: MAP, selfM
 sb.window = sb; sb.globalThis = sb;
 vm.createContext(sb);
 const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP)=/.test(l)).join('\n');
-vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer') + '\nglobalThis.__g=nvSelfGapAnswer;', sb);
+vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfAbout') + '\n' + grab('nvSelfSay') + '\n' + grab('nvSelfGapAnswer') + '\nglobalThis.__g=nvSelfGapAnswer;', sb);
 const answer = sb.__g;
 
 /* الصيغ اللي لازم تفتح المسار — كلها أسئلة عن نفسها. */

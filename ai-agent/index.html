@@ -6027,7 +6027,7 @@ function nvSelfBody(){
   var m=SELFMAP,c=m.counts||{};
   var screens=(m.screens||[]).slice(0,24).map(function(x){return String(x.label||x.id||'').slice(0,40);}).filter(Boolean);
   var models=(m.models||[]).map(function(x){return String(x.label||x.id||'').slice(0,60);}).filter(Boolean);
-  var bounds=(m.boundaries||[]).map(function(b){return String(b.label||b.short||b.id||'').slice(0,80);}).filter(Boolean);
+  var bounds=(m.boundaries||[]).map(function(b){return nvSelfSay(b.short||'')||nvSelfSay(b.label||'');}).filter(Boolean);
   var tools=(m.customTools||[]).length;
   var L=[];
   L.push('الخريطة المولّدة من كود التطبيق نفسه (مش مكتوبة بإيد): '+c.screens+' شاشة، '+c.buttons+' زرار، '
@@ -6076,6 +6076,7 @@ function nvSelf(){
 function nvSelfDirectAnswer(t){
   var q=String(t||'').trim();
   if(!q){return null;}
+  if(!nvSelfAbout(q)){return null;}
   /* النمط لازم يمسك الرسالة **كلها** (تعليم البوابة، ٢٦ ديسمبر): «ايه اللي تعرفه عن القاهرة»
      و«ايه اللي عندك في المطبخ» أسئلة موضوع مش أسئلة عن نفسها، وكانت بتتخطف برد الخريطة —
      نفس عيب الردود الجاهزة بس من الخريطة. بعد التنضيف بنقبل الأشكال دي بالكامل وبس. */
@@ -6104,7 +6105,7 @@ function nvSelfDirectAnswer(t){
 function selfKernel(){
   if(!selfMapReady()){return '';}
   var m=SELFMAP,c=m.counts||{},id=m.identity||{};
-  var bounds=(m.boundaries||[]).map(function(b){return b.short||b.id;}).slice(0,4).join(' · ');
+  var bounds=(m.boundaries||[]).map(function(b){return b.short||'';}).filter(Boolean).slice(0,4).join(' · ');
   return [
     'إنت '+id.name+': '+id.who+' اتعملت لفتحي.',
     'واجبك: '+(id.duty||[]).join(' · '),
@@ -6139,7 +6140,56 @@ function selfImageBlock(){
    لو مفيش مطابق واحد بس فيه كلام مشترك، بترجّع أقرب ٣ وتقول إنها أقرب حاجة — لأن «مش موجودة»
    على حاجة موجودة أسوأ من إجابة قريبة المستخدم يصلّحها. ولو مفيش أي كلام مشترك: «مش في الخريطة».
    الدوال مساعدة جوه الدالة نفسها: مفيش أسماء جديدة بتتسرّب للصفحة كلها. */
+/* حاجز «السؤال عن نفسها» — تعليم الأب (٢٦ ديسمبر ٢٠٢٦): مسار الخريطة مايشتغلش إلا لو موضوع
+   الرسالة عن نوفا أو عن التطبيق نفسه. شرطين مع بعض: (أ) إشارة لنوفا/التطبيق، (ب) مفيش مؤشر
+   موضوع خارجي. وأي شك ⇒ موديل: جواب جاهز بيخطف سؤال حقيقي أسوأ من جواب موديل عادي.
+   السبب المقيس: على main «تقدر تقولي أسعار الدولار» و«تعرف تطبخ كشري» كانوا بيرجعوا جرد الخريطة. */
+function nvSelfAbout(t){
+  /* كل القوايم جوه الدالة: أي تست بيستخرجها لوحدها بيلاقيها كاملة.
+     القاعدة (تعليم الأب ٢٦ ديسمبر): موضوع الرسالة لازم يكون نوفا أو التطبيق. شرطين:
+     (أ) إشارة ليها أو للتطبيق، (ب) مفيش مؤشر موضوع خارجي. وأي شك ⇒ موديل.
+     الشرط (ب) هو اللي بيمنع «تعرف تطبخ كشري؟» و«تقدر تقولي أسعار الدولار؟». */
+  var OUT=/(?:^|\s)(?:دولار|أسعار|اسعار|سعر|فلوس|أكل|اكل|كشري|طقس|سي في|سيفي|وظيفة|سفر|تذكرة|تذكره|مباراة|مباراه|دواء|مشروع|اقتصاد|اقتصادي|مية|مايه|ساعة|ساعه|شقة|عربية|وقت|صبر|شغل|فيلم|أغنية|اغنيه|لعبة|لعبه)(?:\s|$)/;
+  var PLACE=/(?:^|\s)(?:مصر|القاهرة|القاهره|الإسكندرية|اسكندرية|طنطا|السعودية|الرياض|دبي|أمريكا|امريكا|لندن|باريس|ألمانيا|المانيا)(?:\s|$)/;
+  var APP=/شاشة|شاشات|شاشه|زرار|ازرار|أزرار|جسر|جسور|صلاحية|صلاحيات|إعداد|اعداد|أداة|اداة|أدوات|ادوات|كاميرا|صوت|ذاكرة|موديل|نسخة|خريطة|تطبيق|برنامج|صفحة|صفحه|قدرة|قدرات|إمكانيات|امكانيات|مهارة|مهارات|نواقص|ويدجت|قائمة|قائمه|أفاتار|افاتار|تليجرام|إشعارات|اشعارات/;
+  var SIG=/نوفا|إنتي|انتي|(?:^|\s)إنت(?:\s|$)|(?:^|\s)انت(?:\s|$)|نفسك|ليكي|ليك|التطبيق|البرنامج|شاشاتك|أزرارك|ازرارك|جسورك|صلاحياتك|أدواتك|ادواتك|نسختك|خريطتك|قدراتك|إمكانياتك|امكانياتك|مهاراتك|نواقصك|صوتك|عملك|عملها|اتعملت|مين عملك|بتعرفي|بتعرفى|بتعرف|تعرف|تقدر|تقدرى|بتقدر|بتقدري|تقدري|عندك|عندكم|بتعملي|بتعمل|بتشتغلي|بتشتغل|بتفتكري|بتفكريني|فاكرة|فاكره|وايفاي|واي فاي|بتنبهيني|بتقري|تقرأي|بتتكلمي|بتفهمى|بتفهمي|بتخزني|بتصوري|بتفتحي|ناقصك|ناقصاك|مش عندك|مش موجود عندك|اللي مش موجود عندك|إيه اللي تعرفه|ايه اللي تعرفه|الجديد|اتغير|اتضاف|التحديث|اصدار|إصدار/;
+  var s=String(t==null?'':t).replace(/[\s\u00a0]+/g,' ').replace(/[؟?!.,،;:…]+$/,'').trim();
+  if(!s||s.length>200){return false;}
+  /* «الدولار» و«الكشري» و«السي في»: بنشيل «ال» من أول الكلمات عشان المؤشر يمسكهم. */
+  var flat=s.replace(/(^|\s)ال/g,'$1')
+           .replace(/(^|\s)(?:و|ف|ب|ل|ك)(?=\S)/g,'$1');
+  if(OUT.test(flat)||PLACE.test(flat)||OUT.test(s)||PLACE.test(s)){return false;}
+  if(SIG.test(s)){return true;}
+  /* «من غير نت؟» سؤال عن شغلها هي، مش عن الدنيا. */
+  if(/(?:^|\s)من غير\s+(?:نت|وايفاي|واي فاي|إنترنت|انترنت)/.test(s)){return true;}
+  /* سؤال عن عنصر من التطبيق: «إيه الشاشة الحية؟» · «فين الصلاحيات؟» */
+  if(APP.test(s)&&/(?:^|\s)(?:إيه|ايه|فين|كام|إزاي|ازاي)(?:\s|$)/.test(s)){return true;}
+  return false;
+}
+/* أي نص بيتقال للمستخدم: ممنوع فيه مسار ملف أو رقم سطر أو HTML أو معرّف إنجليزي.
+   اللي مش ليه اسم عربي مفهوم مايتقالش. */
+function nvSelfSay(s){
+  var x=String(s==null?'':s).replace(/\s+/g,' ').trim();
+  if(!x){return '';}
+  /* أقواس فيها كود إنجليزي (زي اسم أكشن أندرويد) بتتشال، والكلام العربي بيفضل. */
+  x=x.replace(/\([^)]*[A-Za-z_]{3,}[^)]*\)/g,'').replace(/\s+/g,' ').trim();
+  if(!x){return '';}
+  if(/[<>]/.test(x)){return '';}
+  if(/[\w./-]+\.(?:html|js|mjs|kt|java|xml|json|onnx|css)(?::\d+)?/.test(x)){return '';}
+  if(/^\S+:\d+$/.test(x)){return '';}
+  if(/^[A-Za-z][A-Za-z0-9_.]*$/.test(x)){return '';}
+  if(/^[\w./-]+:/.test(x)&&!/[\u0600-\u06FF]/.test(x)){return '';}
+  /* أي معرّف إنجليزي فاضل (اسم كلاس أو دالة أو ثابت) مش للمستخدم: بنقطع عندها. أسماء المنتجات
+     العادية زي Gemini بتفضل — دي مش معرّف كود. */
+  var m=x.match(/(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Z]{2,}[A-Z0-9_]*|[A-Za-z]+_[A-Za-z0-9_]+|[A-Za-z0-9]+\.[A-Za-z0-9.]+)/);
+  if(m&&m.index>0){x=x.slice(0,m.index).replace(/[\s:،,.\-]+$/,'').trim();}
+  if(m&&m.index===0){return '';}
+  return x;
+}
 function selfLookup(q){
+  /* ملحوظة: الحاجز مش هنا. selfLookup هي كمان أداة «selfmap» اللي الموديل بيناديها باستعلام
+     («sendBtn»، «طيران»)، والحاجز على مسار رسايل المستخدم (selfPreRoute / nvSelfGapAnswer /
+     nvSelfDirectAnswer). لو حطيناه هنا، الأداة نفسها بتتعطّل. */
   if(!selfMapReady()){return 'الخريطة مش متاحة في النسخة دي، فمش هخمّن.';}
   var m=SELFMAP,raw=String(q||'').trim();
   if(!raw){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
@@ -6172,7 +6222,12 @@ function selfLookup(q){
     return out;
   }
   function lineOf(kind,it){
-    return kind+': '+(it.label||it.id)+' — '+(it.where||'')+(it.because?(' — '+it.because):'');
+    /* تعليم الأب (٢٦ ديسمبر): الجواب نص للمستخدم، فممنوع فيه مسار ملف أو رقم سطر أو HTML أو
+       معرّف إنجليزي. الاسم العربي من الخريطة (ar)، ولو مفيش اسم مفهوم السطر بيتشال. */
+    var nm=nvSelfSay(it.ar||it.label||it.id);
+    if(!nm){return '';}
+    var ex=nvSelfSay(it.because||'');
+    return kind+': '+nm+(ex?(' — '+ex):'');
   }
   function itemWords(it){
     var parts=[it.id,it.label,it.handler,it.java,it.because,(it.keys||[]).join(' ')],out=[],seen={};
@@ -6181,6 +6236,35 @@ function selfLookup(q){
       for(var k=0;k<w.length;k++){if(!seen[w[k]]){seen[w[k]]=1;out.push(w[k]);}}
     }
     return out;
+  }
+  /* سؤال عدد عن التطبيق: «كام شاشة عندك؟» — الأرقام من الخريطة زي ما هي، ومفيش تفاصيل بناء.
+     و«كام ساعة» مش سؤال عنها، فالحاجز فوق بيمنعه أصلًا. */
+  var _cw=norm(raw);
+  var _cnt=_cw.match(/كام\s+(شاشة|شاشه|زرار|ازرار|أزرار|ادوات|أداة|اداة|جسر|جسور|صلاحية|صلاحيات|موديل|اعداد|إعداد)/);
+  if(_cnt){
+    var _key=({'شاشة':'screens','شاشه':'screens','زرار':'buttons','ازرار':'buttons','أزرار':'buttons','ادوات':'tools','أداة':'tools','اداة':'tools','جسر':'bridges','جسور':'bridges','صلاحية':'permissions','صلاحيات':'permissions','موديل':'models','اعداد':'settings','إعداد':'settings'})[_cnt[1]];
+    var _c=(m.counts||{})[_key];
+    if(_key&&_c!=null){
+      var _one={'screens':'شاشة','buttons':'زرار','bridges':'جسر','permissions':'صلاحية','models':'موديل','settings':'إعداد','tools':'أداة'}[_key];
+      return 'عندي '+_c+' '+_one+'، من خريطتي.';
+    }
+  }
+  /* سؤال مكان جوه التطبيق: «فين شاشة الأصوات؟» — الاسم العربي بس، مفيش معرّف ولا مسار. */
+  if(/(?:^|\s)(?:فين|إزاي|ازاي)\s/.test(' '+_cw+' ')){
+    var _skip={'فين':1,'ازاي':1,'إزاي':1,'اوصل':1,'أوصل':1,'شاشة':1,'شاشه':1,'صفحة':1,'صفحه':1,'زرار':1,'اعداد':1,'إعداد':1,'يا':1,'هو':1,'هي':1};
+    var _qw=words(raw).filter(function(w){return w&&!_skip[w];}).map(function(w){return w.replace(/^ال/,'');});
+    if(_qw.length){
+      var _screens=m.screens||[],_best=null,_bestN=0;
+      for(var _i=0;_i<_screens.length;_i++){
+        var _sc=_screens[_i],_nm=_sc.ar||'';
+        if(!_nm){continue;}
+        var _sw=words(_nm).map(function(w){return w.replace(/^ال/,'');}),_n=0;
+        for(var _j=0;_j<_qw.length;_j++){if(_sw.indexOf(_qw[_j])>=0){_n++;}}
+        if(_n>_bestN){_bestN=_n;_best=_sc;}
+      }
+      if(_best&&_bestN>0){return 'شاشة: '+_best.ar;}
+    }
+    /* مالقيناش شاشة بالاسم: نكمّل للبحث العادي (صلاحية/إعداد/جسر) بدل ما نرجّع فاضي. */
   }
   var id=m.identity||{},n=' '+norm(raw)+' ';
   var said=function(re){return re.test(n);};
@@ -6198,7 +6282,13 @@ function selfLookup(q){
     return 'واجبي: '+(duties.length?duties.join('، و'):'أساعد فتحي وأقول مش عارفة لما مكنش عارفة')+'.';
   }
   if(said(/مش بتعرف|مش عارف|بعرفش|مش عندي|مش موجود|مفيش عندي|ناقص/)){
-    var bd=(m.boundaries||[]).map(function(b){return '• '+(b.short||b.id)+': '+(b.label||'')+(b.because?(' — السبب: '+b.because):'');});
+    /* نص للمستخدم: الاسم العربي المختصر، وأي سبب فيه اسم بناء إنجليزي بيتشال (nvSelfSay). */
+    var bd=(m.boundaries||[]).map(function(b){
+      var nm=nvSelfSay(b.short||'')||'حد';
+      var why=nvSelfSay(b.label||'');
+      var bec=nvSelfSay(b.because||'');
+      return '• '+nm+(why?(': '+why):'')+(bec?(' — السبب: '+bec):'');
+    }).filter(function(x){return x&&x.length>3;});
     return 'الحاجات اللي مش عندي، وبسببها:\n'+bd.join('\n');
   }
   /* ٢ب) موضوعات: سؤال فتحي بييجي بموضوع («بتعرفي تبعتي واتساب؟»، «من غير وايفاي؟») مش باسم عنصر.
@@ -6209,7 +6299,7 @@ function selfLookup(q){
     var list=m[kind]||[],out=[];
     for(var i=0;i<list.length;i++){
       var l=lineOf(kindLabel(kind),list[i]);
-      if(pick(list[i])&&out.indexOf(l)<0){out.push(l);}
+      if(l&&pick(list[i])&&out.indexOf(l)<0){out.push(l);}
       if(out.length>=(limit||3)){break;}
     }
     if(!out.length){return '';}
@@ -6301,7 +6391,7 @@ function selfLookup(q){
     if(said(TOPICS[t][0])){var ans=TOPICS[t][1]();if(ans){return ans.replace(/\n+$/,'');}}
   }
   if(said(/بتعرفي تعمل|بتعملي ايه|تعملي ايه|قدراتك|بتقدري تعمل/)){
-    var c=m.counts||{},bs=(m.boundaries||[]).map(function(b){return (b.short||b.id);}).join(' · ');
+    var c=m.counts||{},bs=(m.boundaries||[]).map(function(b){return b.short||'';}).filter(Boolean).join(' · ');
     return 'أعرف أعمل اللي في الخريطة: '+c.screens+' شاشة، '+c.buttons+' زرار، '+c.bridges+' جسر، '+c.permissions+' صلاحية، '+c.models+' موديل.\nاللي مش عندي: '+bs+'.\nأي حاجة تانية: اسألني باسمها أو بمرادفها وأنا أدوّر في الخريطة، ولو مش موجودة أقول مش عندي.';
   }
   /* ٣) البحث بالاسم والمرادف. الحدود الأول: سؤال «بتعرفي تقري صور؟» جوابه الحد بنصه. */
@@ -6374,6 +6464,8 @@ function nvSelfServices(){
 function nvSelfGapAnswer(text){
   var t=String(text==null?'':text).trim();
   if(!t||t.length>200){return '';}
+  /* الحاجز: مسار الخريطة مايشتغلش على سؤال دنيا. أي شك ⇒ موديل. */
+  if(!nvSelfAbout(t)){return '';}
   /* علامات الترقيم في الآخر كانت بتكسر المطابقة: «عندك؟» مش «عندك ». */
   var mt=t.replace(/[؟?!.,،;:…\s]+$/g,'');
   var isCap=NV_SELF_CAP.test(mt);
@@ -6390,7 +6482,7 @@ function nvSelfGapAnswer(text){
   if(!selfMapReady()){return 'خريطتي مش متاحة في النسخة دي، فمش هخترع: مش عارفة.';}
   var m=SELFMAP,c=m.counts||{},lines=[];
   var ar=function(n){return String(n==null?'':n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});};
-  lines.push('من خريطتي الفعلية (selfmap.json، مش من تخمين): عندي '+ar(c.screens)+' شاشة، '+ar(c.buttons)+' زرار، '+ar(c.bridges)+' جسر، '+ar(c.permissions)+' صلاحية، و'+ar(c.tools)+' أداة.');
+  lines.push('من خريطتي الفعلية (متولّدة من الكود نفسه، مش من تخمين): عندي '+ar(c.screens)+' شاشة، '+ar(c.buttons)+' زرار، '+ar(c.bridges)+' جسر، '+ar(c.permissions)+' صلاحية، و'+ar(c.tools)+' أداة.');
   var svc=nvSelfServices(),i;
   for(i=0;i<svc.length;i++){lines.push('- '+svc[i].name+': '+svc[i].note+'.');}
   var b=(m.boundaries||[]);
@@ -6403,6 +6495,8 @@ function nvSelfGapAnswer(text){
 function selfPreRoute(text){
   var t=String(text==null?'':text).trim();
   if(!t||t.length>160){return '';}
+  /* نفس الحاجز: أي سؤال مش عن نوفا/التطبيق بيروح للموديل زي ما هو. */
+  if(!nvSelfAbout(t)){return '';}
   /* الأمر بيبدأ بفعل ومابينتهيش بعلامة سؤال. «سجل تشخيص؟» سؤال، و«افتح الكاميرا وصور» أمر. */
   if(/^(افتح|صور|صوري|ابعت|ابعتي|نزّل|نزل|شغّل|شغل|اقفل|اقفلي|سجّل|سجل|امسح|احذف|ضيف|اعمل)/.test(t)&&!/[؟?]$/.test(t)){return '';}
   if(!(/[؟?]/.test(t)||/^(مين|ايه|إيه|فين|هل|عندك|عندكِ|بتعرفي|بتعرفى|بتقدري|بتقدرى|إنتي|انتي|هو انتي|هو انتى)/.test(t))){return '';}
@@ -6956,11 +7050,11 @@ function notesBlock(){
      وقت البناء (nova-notes.js) عشان ما تطلعش نسخة بلا كلام. */
   var items=NOVA_NOTES[vc]||NOVA_NOTES[NOVA_NOTES_ALIAS[vc]]||((window.NOVA_NOTES_AUTO||{})[vc]);
   if(!items||!items.length){
-    return 'ملاحظات النسخة: النسخة اللي شغالة ('+vc+') مش مسجلة في قايمة الملاحظات، فلو سألك «إيه الجديد» قول إنك مش متأكد ومتخترعش بنود.';
+    return 'النسخة اللي شغالة عندك ('+vc+') مش مسجلة في قايمة الملاحظات، فمش هخترع بنود.';
   }
-  var out=['إيه الجديد في النسخة '+vc+' (بنود حقيقية، قولها لو سألك، وقوله يجرّبها):'];
-  for(var i=0;i<items.length;i++){out.push('• '+items[i].t+' — يجرّبها كده: '+items[i].try);}
-  out.push('لو سألك «إيه الجديد» أو «إيه اللي اتضاف»: اذكر البنود دي بس، بلغة بسيطة، وقوله يجرّب إيه بالظبط.');
+  /* نص للمستخدم، مش تعليمات للموديل (تعليم الأب ٢٦ ديسمبر): مفيش أي صيغة بتكلّم الموديل. */
+  var out=['إيه الجديد في النسخة '+vc+':'];
+  for(var i=0;i<items.length;i++){out.push('• '+items[i].t+' — جرّبها كده: '+items[i].try);}
   return out.join('\n');
 }
 /* قواعد الصدق: نفس الحالة اللي خلت فتحي يطلبها — نوفا قالت «مافيش فرق» عن شاشة الصلاحيات وهي غلط.
@@ -14174,7 +14268,9 @@ async function nvOtaAnswer(){
         var _ms=Math.round((performance.now()-_p0)*10)/10;
         addMsg('me',_t);
         nvBoxClear();
-        addMsg('bot',_r.reply+'\n('+_ms+' ms)');
+        /* تعليم الأب (٢٦ ديسمبر): رقم المللي مش حاجة المستخدم يشوفها في نص الرد. */
+        try{if(window.console&&console.debug){console.debug('nvRouter ms',_ms);}}catch(e){}
+        addMsg('bot',_r.reply);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_r.reply);HIST.push({role:'model',text:_r.reply,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_r.reply);}}catch(e){}
         return;

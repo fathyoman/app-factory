@@ -35,7 +35,7 @@ const MAP = {
     { id: 'main', label: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: ['sendBtn', 'menu'] },
   ],
   buttons: [{ id: 'sendBtn', label: '➤', handler: "send('typed')", where: 'ai-agent/index.html:458' }],
-  bridges: [{ id: 'NovaBand', java: 'com.builder.htmlapp.band.NovaBandBridge', where: 'x:1', methods: ['start', 'step', 'end'] }],
+  bridges: [{ id: 'NovaBand', ar: 'الشريط الحيّ', java: 'com.builder.htmlapp.band.NovaBandBridge', where: 'x:1', methods: ['start', 'step', 'end'] }],
   permissions: [{ id: 'CAMERA', label: 'android.permission.CAMERA', where: 'm:1' }],
   settings: [{ id: 'aiProvider' }],
   models: [{ id: 'arz-esp.zip', label: 'صوت مصري' }],
@@ -44,7 +44,7 @@ const MAP = {
 
 function load(map) {
   const src = 'var SELFMAP=' + JSON.stringify(map) + ';\n' + fnSource('selfMapReady') + '\n' +
-    fnSource('selfKernel') + '\n' + fnSource('selfLookup') + '\nreturn {selfKernel, selfLookup, selfMapReady};';
+    fnSource('selfKernel') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\nreturn {selfKernel, selfLookup, selfMapReady};';
   return new Function(src)();
 }
 
@@ -70,15 +70,17 @@ test('the kernel stays short enough for a small local model', () => {
   assert.ok(k.length <= 600, 'kernel grew to ' + k.length + ' characters');
 });
 
-test('a thing that exists is found with its place in the code', () => {
+test('a thing that exists is found and named in Arabic, without code paths', () => {
+  /* تعليم الأب (٢٦ ديسمبر): الجواب نص للمستخدم — ممنوع مسار ملف أو رقم سطر. */
   const out = load(MAP).selfLookup('sendBtn');
   assert.match(out, /زرار: /);
-  assert.match(out, /index\.html:458/);
+  assert.doesNotMatch(out, /index\.html|:\d+/);
 });
 
-test('a bridge is found and its methods are listed', () => {
+test('a bridge is found and named in Arabic', () => {
   const out = load(MAP).selfLookup('NovaBand');
-  assert.match(out, /جسر: NovaBand/);
+  assert.match(out, /جسر: الشريط الحيّ/);
+  assert.doesNotMatch(out, /NovaBand/);
 });
 
 test('a thing that does not exist says so instead of guessing', () => {

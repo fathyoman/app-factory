@@ -39,6 +39,7 @@
       "label": "vsPanel",
       "where": "of\" class=\"note\" style=\"white-space:pre-wrap;display:none\"> حالة الأصوات <div class=\"",
       "line": 727,
+      "ar": "حالة الأصوات",
       "buttons": [
         "فحص الأصوات",
         "انسخ التقرير",
@@ -56,6 +57,7 @@
       "label": "vlPanel",
       "where": "ck\">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده ",
       "line": 727,
+      "ar": "قايمة الأصوات",
       "buttons": [
         "natFbBtn",
         "wakeBtn",
@@ -109,6 +111,7 @@
       "label": "nvStBox",
       "where": "class=\"rt\"> المساحة بنشك على المساحة… <button onclick=\"nvStorageRefresh()\" style=\"b",
       "line": 732,
+      "ar": "المساحة والتخزين",
       "buttons": [
         "حدّث",
         "nvStClean",
@@ -151,6 +154,7 @@
       "label": "forgePage",
       "where": ".1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z\"/> <sv",
       "line": 748,
+      "ar": "صناعة الأدوات",
       "buttons": [],
       "keys": [
         "شاشة",
@@ -164,6 +168,7 @@
       "label": "toolPage",
       "where": ". بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox=\"0 0 24 24\" ",
       "line": 753,
+      "ar": "صفحة الأداة",
       "buttons": [],
       "keys": [
         "شاشة",
@@ -177,6 +182,7 @@
       "label": "skPage",
       "where": "ox=\"allow-scripts\" referrerpolicy=\"no-referrer\" title=\"أداة\"> <svg viewBox=\"0 0 24 24\" wid",
       "line": 757,
+      "ar": "المهارات",
       "buttons": [
         "فعّل الأساسية",
         "اقفل الكل",
@@ -194,6 +200,7 @@
       "label": "selfOwnerBox",
       "where": "لمكتبة والممنوع — بيتولّد من الكود ومش بيتعدل من هنا. أول مرة هتلاقي فيه كلامك اللي قلته، ",
       "line": 767,
+      "ar": "المكتبة والممنوع",
       "buttons": [],
       "keys": [
         "شاشة",
@@ -207,6 +214,7 @@
       "label": "memPage",
       "where": "16px;font-weight:700;background:#4f8cff;color:#fff\">حفظ <svg viewBox=\"0 0 24 24\" width=\"24",
       "line": 769,
+      "ar": "الذاكرة",
       "buttons": [
         "نزّل الموديل",
         "فحص ذاتي",
@@ -225,6 +233,7 @@
       "label": "camBox",
       "where": "i\" aria-label=\"Nova\"> <div id=\"camBox\" style=\"display:none;position:fixed;inset:0;backgrou",
       "line": 781,
+      "ar": "الكاميرا",
       "buttons": [],
       "keys": [
         "شاشة",
@@ -237,7 +246,8 @@
       "id": "brPage",
       "label": "brPage",
       "where": "border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-",
-      "line": 18975,
+      "line": 19071,
+      "ar": "جسر الأجهزة",
       "buttons": [
         "افتح التصحيح اللاسلكي",
         "شاشة المطورين",
@@ -254,7 +264,8 @@
       "id": "brAdvBox",
       "label": "brAdvBox",
       "where": "\"brAdv();return false;\" style=\"color:#7dd3fc;font-size:12px\">الإقران والاتصال اليدوي (لو ا",
-      "line": 19025,
+      "line": 19121,
+      "ar": "الإقران والاتصال اليدوي",
       "buttons": [
         "إقران يدوي",
         "اتصل على البورت ده",
@@ -277,7 +288,8 @@
       "id": "bkPage",
       "label": "bkPage",
       "where": "g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-",
-      "line": 19287,
+      "line": 19383,
+      "ar": "الموافقات",
       "buttons": [
         "كمّل القراءة"
       ],
@@ -292,7 +304,8 @@
       "id": "dgBox",
       "label": "dgBox",
       "where": ".6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'",
-      "line": 19477,
+      "line": 19573,
+      "ar": "ملخص اليوم",
       "buttons": [
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
         "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
@@ -312,6 +325,7 @@
       "where": "ai-agent/index.html:1693",
       "opensWith": "openSettings",
       "line": 1693,
+      "ar": "الإعدادات",
       "buttons": [
         "حفظ التوكن",
         "تشيك على آخر نسخة",
@@ -358,6 +372,7 @@
       "where": "ai-agent/index.html:3562",
       "opensWith": "openDrawer",
       "line": 3562,
+      "ar": "القائمة الجانبية",
       "buttons": [
         "إغلاق",
         "+ محادثة جديدة",
@@ -377,9 +392,10 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:12270",
+      "where": "ai-agent/index.html:12364",
       "opensWith": "openCamera",
-      "line": 12270,
+      "line": 12364,
+      "ar": "شاشة الكاميرا",
       "buttons": [
         "صوّر",
         "dockMute",
@@ -403,9 +419,10 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:15011",
+      "where": "ai-agent/index.html:15107",
       "opensWith": "openLive",
-      "line": 15011,
+      "line": 15107,
+      "ar": "الشاشة الحية",
       "buttons": [
         "جرّب تاني",
         "ألغي",
@@ -436,6 +453,7 @@
       "kind": "screen",
       "id": "main",
       "label": "الشاشة الرئيسية",
+      "ar": "الشاشة الرئيسية",
       "where": "أول الصفحة",
       "buttons": [
         "menu",
@@ -2180,7 +2198,7 @@
       "label": "شغّل",
       "handler": "",
       "where": "شغّل",
-      "line": 7534,
+      "line": 7628,
       "keys": [
         "زرار",
         "زر"
@@ -2192,7 +2210,7 @@
       "label": "\\u0644\\u0623",
       "handler": "",
       "where": "\\u0644\\u0623",
-      "line": 8174,
+      "line": 8268,
       "keys": [
         "زرار",
         "زر"
@@ -2204,7 +2222,7 @@
       "label": "إلغاء",
       "handler": "rmCancel('+r.id+')",
       "where": "إلغاء",
-      "line": 12176,
+      "line": 12270,
       "keys": [
         "زرار",
         "زر"
@@ -2216,7 +2234,7 @@
       "label": "back",
       "handler": "brClose()",
       "where": "back",
-      "line": 18975,
+      "line": 19071,
       "keys": [
         "زرار",
         "زر"
@@ -2228,7 +2246,7 @@
       "label": "افتح التصحيح اللاسلكي",
       "handler": "brWireless()",
       "where": "افتح التصحيح اللاسلكي",
-      "line": 19012,
+      "line": 19108,
       "keys": [
         "زرار",
         "زر"
@@ -2240,7 +2258,7 @@
       "label": "خيارات المطور",
       "handler": "brDev()",
       "where": "خيارات المطور",
-      "line": 19012,
+      "line": 19108,
       "keys": [
         "زرار",
         "زر"
@@ -2252,7 +2270,7 @@
       "label": "وصّل نوفا بالموبايل",
       "handler": "brPairOneTap()",
       "where": "وصّل نوفا بالموبايل",
-      "line": 19020,
+      "line": 19116,
       "keys": [
         "زرار",
         "زر"
@@ -2264,7 +2282,7 @@
       "label": "الإشعارات",
       "handler": "brNotifPerm()",
       "where": "الإشعارات",
-      "line": 19020,
+      "line": 19116,
       "keys": [
         "زرار",
         "زر"
@@ -2276,7 +2294,7 @@
       "label": "اتصل",
       "handler": "brConnectAuto()",
       "where": "اتصل",
-      "line": 19020,
+      "line": 19116,
       "keys": [
         "زرار",
         "زر"
@@ -2288,7 +2306,7 @@
       "label": "شاشة المطورين",
       "handler": "brDev()",
       "where": "شاشة المطورين",
-      "line": 19020,
+      "line": 19116,
       "keys": [
         "زرار",
         "زر"
@@ -2300,7 +2318,7 @@
       "label": "إلغاء الربط",
       "handler": "brForget()",
       "where": "إلغاء الربط",
-      "line": 19020,
+      "line": 19116,
       "keys": [
         "زرار",
         "زر"
@@ -2312,7 +2330,7 @@
       "label": "إقران يدوي",
       "handler": "brPairManual()",
       "where": "إقران يدوي",
-      "line": 19028,
+      "line": 19124,
       "keys": [
         "زرار",
         "زر"
@@ -2324,7 +2342,7 @@
       "label": "اتصل على البورت ده",
       "handler": "brConnectPort()",
       "where": "اتصل على البورت ده",
-      "line": 19032,
+      "line": 19128,
       "keys": [
         "زرار",
         "زر"
@@ -2336,7 +2354,7 @@
       "label": "الصلاحيات",
       "handler": "brGo(\\'perms\\')",
       "where": "الصلاحيات",
-      "line": 19036,
+      "line": 19132,
       "keys": [
         "زرار",
         "زر"
@@ -2348,7 +2366,7 @@
       "label": "الأدوات",
       "handler": "brGo(\\'labs\\')",
       "where": "الأدوات",
-      "line": 19036,
+      "line": 19132,
       "keys": [
         "زرار",
         "زر"
@@ -2360,7 +2378,7 @@
       "label": "القدرات",
       "handler": "brGo(\\'caps\\')",
       "where": "القدرات",
-      "line": 19036,
+      "line": 19132,
       "keys": [
         "زرار",
         "زر"
@@ -2372,7 +2390,7 @@
       "label": "رجوع للقايمة",
       "handler": "brCur=null;brPerms()",
       "where": "رجوع للقايمة",
-      "line": 19130,
+      "line": 19226,
       "keys": [
         "زرار",
         "زر"
@@ -2384,7 +2402,7 @@
       "label": "ادّي كل الصلاحيات",
       "handler": "brGrant()",
       "where": "ادّي كل الصلاحيات",
-      "line": 19132,
+      "line": 19228,
       "keys": [
         "زرار",
         "زر"
@@ -2396,7 +2414,7 @@
       "label": "اشيل",
       "handler": "brRevoke(\\''+brEsc(r.perm)+'\\')",
       "where": "اشيل",
-      "line": 19135,
+      "line": 19231,
       "keys": [
         "زرار",
         "زر"
@@ -2408,7 +2426,7 @@
       "label": "اقرا الصلاحيات تاني",
       "handler": "brApp(\\''+brEsc(pkg)+'\\')",
       "where": "اقرا الصلاحيات تاني",
-      "line": 19170,
+      "line": 19266,
       "keys": [
         "زرار",
         "زر"
@@ -2420,7 +2438,7 @@
       "label": "حدّث الحالة",
       "handler": "brCapsData=null;brCaps()",
       "where": "حدّث الحالة",
-      "line": 19192,
+      "line": 19288,
       "keys": [
         "زرار",
         "زر"
@@ -2432,7 +2450,7 @@
       "label": "قواعد البوابة",
       "handler": "brGateRules()",
       "where": "قواعد البوابة",
-      "line": 19206,
+      "line": 19302,
       "keys": [
         "زرار",
         "زر"
@@ -2444,7 +2462,7 @@
       "label": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
       "handler": "brLab(\\''+brEsc(t.id)+'\\')",
       "where": "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
-      "line": 19208,
+      "line": 19304,
       "keys": [
         "زرار",
         "زر"
@@ -2456,7 +2474,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 19216,
+      "line": 19312,
       "keys": [
         "زرار",
         "زر"
@@ -2468,7 +2486,7 @@
       "label": "نفّذ",
       "handler": "brRun(\\''+brEsc(t.id)+'\\')",
       "where": "نفّذ",
-      "line": 19220,
+      "line": 19316,
       "keys": [
         "زرار",
         "زر"
@@ -2480,7 +2498,7 @@
       "label": "رجّع",
       "handler": "brUndo(\\''+brEsc(t.id)+'\\')",
       "where": "رجّع",
-      "line": 19220,
+      "line": 19316,
       "keys": [
         "زرار",
         "زر"
@@ -2492,7 +2510,7 @@
       "label": "رجوع للأدوات",
       "handler": "brLabs()",
       "where": "رجوع للأدوات",
-      "line": 19229,
+      "line": 19325,
       "keys": [
         "زرار",
         "زر"
@@ -2504,7 +2522,7 @@
       "label": "امسح",
       "handler": "brGateRevoke('+r.i+')",
       "where": "امسح",
-      "line": 19233,
+      "line": 19329,
       "keys": [
         "زرار",
         "زر"
@@ -2516,7 +2534,7 @@
       "label": "back",
       "handler": "bkBack()",
       "where": "back",
-      "line": 19287,
+      "line": 19383,
       "keys": [
         "زرار",
         "زر"
@@ -2528,7 +2546,7 @@
       "label": "كمّل القراءة",
       "handler": "bkMore()",
       "where": "كمّل القراءة",
-      "line": 19416,
+      "line": 19512,
       "keys": [
         "زرار",
         "زر"
@@ -2540,7 +2558,7 @@
       "label": "ابعت التقرير",
       "handler": "dgSend()",
       "where": "ابعت التقرير",
-      "line": 19480,
+      "line": 19576,
       "keys": [
         "زرار",
         "زر"
@@ -2552,7 +2570,7 @@
       "label": "تصدير",
       "handler": "dgExport()",
       "where": "تصدير",
-      "line": 19480,
+      "line": 19576,
       "keys": [
         "زرار",
         "زر"
@@ -2564,7 +2582,7 @@
       "label": "افحص الصوت",
       "handler": "audioProbeRun()",
       "where": "افحص الصوت",
-      "line": 19481,
+      "line": 19577,
       "keys": [
         "زرار",
         "زر",
@@ -2579,7 +2597,7 @@
       "label": "مسح",
       "handler": "dgClear()",
       "where": "مسح",
-      "line": 19481,
+      "line": 19577,
       "keys": [
         "زرار",
         "زر"
@@ -2591,7 +2609,7 @@
       "label": "قفل",
       "handler": "dgClose()",
       "where": "قفل",
-      "line": 19482,
+      "line": 19578,
       "keys": [
         "زرار",
         "زر"
@@ -2603,7 +2621,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 20262,
+      "line": 20358,
       "keys": [
         "زرار",
         "زر",
@@ -2620,7 +2638,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 20300,
+      "line": 20396,
       "keys": [
         "زرار",
         "زر"
@@ -2632,7 +2650,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 21100,
+      "line": 21196,
       "keys": [
         "زرار",
         "زر"
@@ -2644,7 +2662,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 21295,
+      "line": 21391,
       "keys": [
         "زرار",
         "زر"
@@ -2953,6 +2971,7 @@
       "java": "Object",
       "line": 545,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:545",
+      "ar": "الصوت والكلام",
       "methods": [],
       "keys": [
         "جسر",
@@ -2970,6 +2989,7 @@
       "java": "Object",
       "line": 564,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:564",
+      "ar": "الأفاتار",
       "methods": [],
       "keys": [
         "جسر",
@@ -2984,6 +3004,7 @@
       "java": "com.builder.htmlapp.NovaTelegram",
       "line": 565,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:565",
+      "ar": "تيليجرام",
       "methods": [
         "status",
         "start",
@@ -3005,6 +3026,7 @@
       "java": "com.builder.htmlapp.theme.NovaThemeBridge",
       "line": 568,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:568",
+      "ar": "المظهر",
       "methods": [
         "current",
         "ids",
@@ -3026,6 +3048,7 @@
       "java": "com.builder.htmlapp.localbrain.NovaBrain",
       "line": 573,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
+      "ar": "الدماغ اللي على الموبايل",
       "methods": [
         "jobStart",
         "jobPoll",
@@ -3073,6 +3096,7 @@
       "java": "com.builder.htmlapp.desktop.NovaDesktopBridge",
       "line": 578,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:578",
+      "ar": "الكمبيوتر",
       "methods": [
         "status",
         "pair",
@@ -3095,6 +3119,7 @@
       "java": "com.builder.htmlapp.localbrain.NovaRecall",
       "line": 581,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:581",
+      "ar": "الاسترجاع من الكلام",
       "methods": [
         "add",
         "addBatch",
@@ -3124,6 +3149,7 @@
       "java": "com.builder.htmlapp.localbrain.MemoryBridge",
       "line": 584,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
+      "ar": "الذاكرة",
       "methods": [
         "index",
         "indexBatch",
@@ -3155,6 +3181,7 @@
       "java": "com.builder.htmlapp.apk.NovaApk",
       "line": 587,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:587",
+      "ar": "تسطيب الحزم",
       "methods": [
         "inspect",
         "extractPage",
@@ -3179,6 +3206,7 @@
       "java": "com.builder.htmlapp.ocr.NovaVision",
       "line": 590,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:590",
+      "ar": "الرؤية",
       "methods": [
         "statusJson",
         "readStart",
@@ -3201,6 +3229,7 @@
       "java": "com.builder.htmlapp.knowledge.KnowledgeBridge",
       "line": 595,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:595",
+      "ar": "المعرفة",
       "methods": [
         "status",
         "canned",
@@ -3234,6 +3263,7 @@
       "java": "com.builder.htmlapp.SelfLog",
       "line": 599,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:599",
+      "ar": "سجل النفس",
       "methods": [
         "line"
       ],
@@ -3251,6 +3281,7 @@
       "java": "com.builder.htmlapp.band.NovaBandBridge",
       "line": 600,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:600",
+      "ar": "الشريط الحيّ (التقدّم)",
       "methods": [
         "state",
         "start",
@@ -3271,6 +3302,7 @@
       "java": "com.builder.htmlapp.engine.contract.NovaContractBridge",
       "line": 603,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:603",
+      "ar": "العقود والاتفاقات",
       "methods": [
         "enabled",
         "accept",
@@ -3292,6 +3324,7 @@
       "java": "com.builder.htmlapp.access.AccessApi",
       "line": 623,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:623",
+      "ar": "الجسر العام",
       "methods": [
         "statusJson",
         "shizukuPermission",
@@ -3342,6 +3375,7 @@
       "java": "LifecycleBridge",
       "line": 624,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:624",
+      "ar": "دورة حياة التطبيق",
       "methods": [],
       "keys": [
         "جسر",
@@ -3357,6 +3391,7 @@
       "java": "com.builder.htmlapp.voice.VoiceBridge",
       "line": 626,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:626",
+      "ar": "وضع السماع",
       "methods": [
         "start",
         "stop",
@@ -3379,6 +3414,7 @@
       "java": "Object",
       "line": 636,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:636",
+      "ar": "النطق",
       "methods": [],
       "keys": [
         "جسر",
@@ -3395,6 +3431,7 @@
       "label": "android.permission.INTERNET",
       "where": "app/src/main/AndroidManifest.xml:3",
       "line": 3,
+      "ar": "الإنترنت",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3410,6 +3447,7 @@
       "label": "android.permission.REQUEST_INSTALL_PACKAGES",
       "where": "app/src/main/AndroidManifest.xml:4",
       "line": 4,
+      "ar": "تسطيب الحزم",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3422,6 +3460,7 @@
       "label": "android.permission.ACCESS_NETWORK_STATE",
       "where": "app/src/main/AndroidManifest.xml:5",
       "line": 5,
+      "ar": "حالة الشبكة",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3434,6 +3473,7 @@
       "label": "android.permission.POST_NOTIFICATIONS",
       "where": "app/src/main/AndroidManifest.xml:6",
       "line": 6,
+      "ar": "الإشعارات",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3448,6 +3488,7 @@
       "label": "android.permission.VIBRATE",
       "where": "app/src/main/AndroidManifest.xml:7",
       "line": 7,
+      "ar": "الاهتزاز",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3460,6 +3501,7 @@
       "label": "com.android.alarm.permission.SET_ALARM",
       "where": "app/src/main/AndroidManifest.xml:8",
       "line": 8,
+      "ar": "ضبط المنبه",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3472,6 +3514,7 @@
       "label": "android.permission.USE_BIOMETRIC",
       "where": "app/src/main/AndroidManifest.xml:9",
       "line": 9,
+      "ar": "البصمة",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3484,6 +3527,7 @@
       "label": "android.permission.SCHEDULE_EXACT_ALARM",
       "where": "app/src/main/AndroidManifest.xml:10",
       "line": 10,
+      "ar": "المنبه الدقيق",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3496,6 +3540,7 @@
       "label": "android.permission.CAMERA",
       "where": "app/src/main/AndroidManifest.xml:11",
       "line": 11,
+      "ar": "الكاميرا",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3513,6 +3558,7 @@
       "label": "android.permission.RECORD_AUDIO",
       "where": "app/src/main/AndroidManifest.xml:12",
       "line": 12,
+      "ar": "تسجيل الصوت",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3530,6 +3576,7 @@
       "label": "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
       "where": "app/src/main/AndroidManifest.xml:13",
       "line": 13,
+      "ar": "تصوير الشاشة في الخلفية",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3544,6 +3591,7 @@
       "label": "android.permission.FOREGROUND_SERVICE_MICROPHONE",
       "where": "app/src/main/AndroidManifest.xml:14",
       "line": 14,
+      "ar": "الميك في الخلفية",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3558,6 +3606,7 @@
       "label": "android.permission.RECEIVE_BOOT_COMPLETED",
       "where": "app/src/main/AndroidManifest.xml:15",
       "line": 15,
+      "ar": "التشغيل مع البوت",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3570,6 +3619,7 @@
       "label": "android.permission.READ_MEDIA_AUDIO",
       "where": "app/src/main/AndroidManifest.xml:16",
       "line": 16,
+      "ar": "قراية الصوتيات",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3585,6 +3635,7 @@
       "label": "android.permission.ACCESS_FINE_LOCATION",
       "where": "app/src/main/AndroidManifest.xml:17",
       "line": 17,
+      "ar": "الموقع الدقيق",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3600,6 +3651,7 @@
       "label": "android.permission.ACCESS_COARSE_LOCATION",
       "where": "app/src/main/AndroidManifest.xml:18",
       "line": 18,
+      "ar": "الموقع التقريبي",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3615,6 +3667,7 @@
       "label": "android.permission.WRITE_EXTERNAL_STORAGE",
       "where": "app/src/main/AndroidManifest.xml:19",
       "line": 19,
+      "ar": "الكتابة على التخزين",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3630,6 +3683,7 @@
       "label": "android.permission.QUERY_ALL_PACKAGES",
       "where": "app/src/main/AndroidManifest.xml:20",
       "line": 20,
+      "ar": "شوف التطبيقات المتسطبة",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3642,6 +3696,7 @@
       "label": "android.permission.WAKE_LOCK",
       "where": "app/src/main/AndroidManifest.xml:21",
       "line": 21,
+      "ar": "منع النوم",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3654,6 +3709,7 @@
       "label": "android.permission.FOREGROUND_SERVICE",
       "where": "app/src/main/AndroidManifest.xml:22",
       "line": 22,
+      "ar": "خدمة في الخلفية",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3668,6 +3724,7 @@
       "label": "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
       "where": "app/src/main/AndroidManifest.xml:23",
       "line": 23,
+      "ar": "مزامنة في الخلفية",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3682,6 +3739,7 @@
       "label": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
       "where": "app/src/main/AndroidManifest.xml:24",
       "line": 24,
+      "ar": "خدمة خاصة في الخلفية",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3696,6 +3754,7 @@
       "label": "android.permission.SYSTEM_ALERT_WINDOW",
       "where": "app/src/main/AndroidManifest.xml:25",
       "line": 25,
+      "ar": "الرسم فوق التطبيقات",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3710,6 +3769,7 @@
       "label": "android.permission.READ_CONTACTS",
       "where": "app/src/main/AndroidManifest.xml:26",
       "line": 26,
+      "ar": "قراية جهات الاتصال",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3725,6 +3785,7 @@
       "label": "android.permission.READ_CALENDAR",
       "where": "app/src/main/AndroidManifest.xml:27",
       "line": 27,
+      "ar": "قراية التقويم",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3740,6 +3801,7 @@
       "label": "android.permission.READ_MEDIA_IMAGES",
       "where": "app/src/main/AndroidManifest.xml:28",
       "line": 28,
+      "ar": "قراية الصور",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3755,6 +3817,7 @@
       "label": "android.permission.READ_MEDIA_VIDEO",
       "where": "app/src/main/AndroidManifest.xml:29",
       "line": 29,
+      "ar": "قراية الفيديو",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3770,6 +3833,7 @@
       "label": "android.permission.MANAGE_EXTERNAL_STORAGE",
       "where": "app/src/main/AndroidManifest.xml:30",
       "line": 30,
+      "ar": "إدارة كل الملفات",
       "keys": [
         "صلاحية",
         "إذن",
@@ -3785,6 +3849,7 @@
       "label": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
       "where": "app/src/main/AndroidManifest.xml:31",
       "line": 31,
+      "ar": "استثناء من توفير البطارية",
       "keys": [
         "صلاحية",
         "إذن",

@@ -87,7 +87,7 @@ function realMatcher() {
   sb.window = sb; sb.globalThis = sb;
   vm.createContext(sb);
   const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP)=/.test(l)).join('\n');
-  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer') + '\nglobalThis.__g=nvSelfGapAnswer;', sb);
+  vm.runInContext(vars + '\n' + grab('nvSelfAbout') + '\n' + grab('nvSelfSay') + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer') + '\nglobalThis.__g=nvSelfGapAnswer;', sb);
   return sb.__g;
 }
 

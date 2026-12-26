@@ -43,7 +43,7 @@ function world(a11y, exact) {
   sb.globalThis = sb;
   vm.createContext(sb);
   const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP)=/.test(l)).join('\n');
-  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer')
+  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfAbout') + '\n' + grab('nvSelfSay') + '\n' + grab('nvSelfGapAnswer')
     + '\nglobalThis.__x={gap:nvSelfGapAnswer,svc:nvSelfServices};', sb);
   return sb.__x;
 }
