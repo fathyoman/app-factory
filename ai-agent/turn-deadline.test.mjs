@@ -16,10 +16,16 @@ check(/function nvTurnAborted\(\)\{return !!window\.__nvTurnAborted;\}/.test(pag
 
 /* ٢) المؤقت بيحط العلم قبل ما يلغي */
 /* ٢٤ ديسمبر: المهلة بقت على السكون، فبين المؤقت والقطع فيه فحص __nvLastByteAt وإعادة تسليح. */
-const wdStart = page.indexOf('var nvDeadlineFire=function(second){');
+/* ٢٦ ديسمبر: الإغلاق نفسه بقى دالة nvTurnClose بيناديها المراقب (nvTurnWatchdog) — مش مستني
+   الوعد بتاع المزوّد يفتح، عشان مزوّد مابيحترمش الإلغاء مايسيبش «بيفكر» مفتوح للأبد. */
+const wdStart = page.indexOf('var nvTurnClose=function(reason,kept){');
+check(wdStart > 0, 'دالة إغلاق الدور مش موجودة');
 const wd = page.slice(wdStart, page.indexOf('window.__nvStream=', wdStart));
 check(/window\.__nvTurnAborted=1;/.test(wd), 'المؤقت بيحط علم الإلغاء');
 check(/__nvCtl\.abort\(\)/.test(wd), 'وبيلغي الطلب فعلًا');
+check(/thinking\.classList\.remove\('think'\)/.test(wd), 'وبيقفل «بيفكر» بنفسه');
+check(/nvTurnFailText\(reason/.test(wd), 'وبيكتب رسالة الفشل بالسبب');
+check(/novaSetBusy\(false\)/.test(wd), 'وبيفك الانشغال');
 
 /* ٣) بعد النداء: رسالة واحدة والدور بيقفل */
 /* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». المهلة مابقاش ليها رسالة واحدة
@@ -28,7 +34,8 @@ check(/if\(nvTurnAborted\(\)&&reply===null\)\{/.test(page), 'فيه مسار ل�
 /* ٢٦ ديسمبر: الرسالة بقت «حاولت مرتين على كل مزود» بدل «الرد ما وصلش بعد محاولتين»، ومفيش طلب إعادة. */
 check(/حاولت مرتين على كل مزود/.test(page), 'رسالة الفشل النهائي مش بتقول إنها حاولت مرتين');
 check(!/ابعت تاني/.test(page), 'رسالة الفشل مابتطلبش من المستخدم يبعت تاني');
-check(/nvDeadlineFire=function\(second\)\{/.test(page), 'مفيش إعادة محاولة تلقائية');
+check(/function nvTurnWatchdog\(o\)\{/.test(page) && /onRetry:function\(\)\{/.test(page), 'فيه إعادة محاولة تلقائية (المراقب)');
+check(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*2\+10000;/.test(page), 'وفيه سقف مطلق للدور كله');
 check(!/الرد اتأخر — ابعت تاني\./.test(page), 'لسه رسالة المهلة القديمة');
 
 /* ٤) مفيش نداء تاني بعد المهلة */

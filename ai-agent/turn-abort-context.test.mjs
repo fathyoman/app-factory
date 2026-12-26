@@ -24,12 +24,15 @@ function grab(name) {
 }
 
 test('the turn deadline is idle-based, not total', () => {
-  const at = page.indexOf('var nvDeadlineFire=function(second){');
-  assert.ok(at > 0, 'nvDeadlineFire مش موجودة');
-  const body = page.slice(at, page.indexOf('window.__nvStream=', at));
-  assert.ok(body.includes('__nvLastByteAt'), 'المهلة مابتقراش آخر بايت');
-  assert.ok(/if\(_idle<NV_TURN_MAX_MS\)/.test(body), 'مفيش إعادة تسليح بدل القطع');
-  assert.ok(body.indexOf('__nvLastByteAt') < body.indexOf('__nvCtl.abort()'), 'القطع بيحصل قبل فحص السكون');
+  /* ٢٦ ديسمبر: القرار اتنقل لـnvTurnStep والتنفيذ لـnvTurnWatchdog (عشان يتقاسوا بالتشغيل)،
+     والسقف المطلق (NV_TURN_HARD_MS) اتضاف فوق السكون. */
+  const step = grab('nvTurnStep');
+  assert.ok(/idle<max\)\{return 'wait';\}/.test(step), 'مفيش إعادة تسليح بدل القطع');
+  const wd = grab('nvTurnWatchdog');
+  assert.ok(wd.includes('nvTurnStep'), 'المراقب مش بيستخدم قرار السكون');
+  assert.ok(wd.indexOf('nvTurnStep') < wd.indexOf('onHard'), 'القطع بيحصل قبل فحص السكون');
+  const idle = page.slice(page.indexOf('idleFor:function(){'), page.indexOf('idleFor:function(){') + 220);
+  assert.ok(idle.includes('__nvLastByteAt'), 'المهلة مابتقراش آخر بايت');
 });
 
 test('every streamed chunk refreshes the idle clock and keeps the partial text', () => {
@@ -41,7 +44,7 @@ test('every streamed chunk refreshes the idle clock and keeps the partial text',
 
 test('the abort path keeps what arrived before it says it failed', () => {
   const keep = page.indexOf("_kept=await nvKeepPartialReply('deadline abort')");
-  const msg = page.indexOf('حاولت مرتين على كل مزود');
+  const msg = page.indexOf("reply='حاولت مرتين على كل مزود");
   assert.ok(keep > 0 && msg > keep, 'رسالة الفشل بتسبق حفظ اللي وصل');
   assert.ok(page.includes('اللي وصل من الرد قبل القطع محفوظ'), 'المستخدم مش عارف إن اللي وصل اتحفظ');
 });

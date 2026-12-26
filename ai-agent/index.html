@@ -12109,6 +12109,63 @@ function nvFlushPend(){
   },60);
   return true;
 }
+/* ===== مهلة الدور: القرار والإغلاق كدوال تتقاس بالتشغيل =====
+ * «بيفكر» بيفضل للأبد (فتحي، ٢٣ ديسمبر): الشاشة تتعلّق ومفيش رد ولا رسالة فشل. السبب إن الإغلاق
+ * كان مستني الوعد بتاع المزوّد يفتح — ولو المزوّد مابيحترمش الإلغاء، الوعد ده مايفتحش خالص،
+ * فالرسالة اللي مكتوبة بعد الحلقة عمرها ما بتوصل. القرار هنا منفصل عن الإغلاق عشان يتقاس
+ * بالتشغيل: nvTurnStep بترجع wait/retry/hard، وnvTurnWatchdog بتنفّذها، وonHard بيقفل «بيفكر». */
+var NV_TURN_HARD_MS=NV_TURN_MAX_MS*2+10000;
+
+/* سقف الدور كله: أطول من المحاولتين، وبيقطع حتى لو نص فضل يوصل (السقف مش سكون). */
+function nvTurnStep(s){
+  s=s||{};
+  var idle=Number(s.idle)||0,max=Number(s.idleMs)||NV_TURN_MAX_MS;
+  var elapsed=Number(s.elapsed)||0,hard=Number(s.hardMs)||NV_TURN_HARD_MS;
+  var fired=Number(s.fired)||0;
+  if(elapsed>=hard){return 'hard';}
+  if(idle<max){return 'wait';}
+  return fired>=1?'hard':'retry';
+}
+
+/* رسالة الفشل: السبب الحقيقي بكلام مفهوم، ومن غير أي طلب إنه يبعت تاني. */
+function nvTurnFailText(why,maxMs,kept){
+  var w=String(why==null?'':why).trim();
+  try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
+  if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
+  return 'حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000)+' ثانية) وماوصلش رد. '
+    +'اللي منعها: '+w+'.'
+    +(kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
+}
+
+function nvTurnWatchdog(o){
+  o=o||{};
+  var fired=0,timer=null,stopped=false;
+  var setT=o.setT||setTimeout,clearT=o.clearT||clearTimeout;
+  function now(){return o.now?o.now():Date.now();}
+  function idleFor(){return o.idleFor?o.idleFor():0;}
+  function fire(){
+    if(stopped||(o.isDone&&o.isDone())){return 'done';}
+    var st=nvTurnStep({idle:idleFor(),idleMs:o.idleMs,elapsed:now()-Number(o.startAt==null?now():o.startAt),hardMs:o.hardMs,fired:fired});
+    if(st==='wait'){
+      /* بننام أقل حاجة: باقي السكون أو باقي السقف المطلق — عشان السقف يتضرب في وقته بالظبط
+         حتى لو نص فضل يوصل على طول. */
+      var hardLeft=Math.max(400,(Number(o.hardMs)||NV_TURN_HARD_MS)-(now()-Number(o.startAt==null?now():o.startAt)));
+      var idleLeft=Math.max(400,(Number(o.idleMs)||NV_TURN_MAX_MS)-idleFor());
+      timer=setT(fire,Math.min(idleLeft,hardLeft));
+      return st;
+    }
+    if(st==='retry'){fired=1;try{if(o.onRetry){o.onRetry();}}catch(e){}timer=setT(fire,Number(o.idleMs)||NV_TURN_MAX_MS);return st;}
+    fired=2;stopped=true;
+    try{if(o.onHard){o.onHard();}}catch(e){}
+    return st;
+  }
+  return {
+    start:function(){timer=setT(fire,Number(o.idleMs)||NV_TURN_MAX_MS);return timer;},
+    stop:function(){stopped=true;if(timer){try{clearT(timer);}catch(e){}}timer=null;},
+    fireNow:fire
+  };
+}
+
 async function send(source){
   /* رسالة جديدة والرد لسه في الطريق: الرد اللي وصل بيتحفظ، والدور القديم بيتقفل، والرسالة الجديدة
      تتبني على اللي وصل. قبل كده كان الدور الجديد بيترفض، والقديم بيتقطع بالمهلة، فالسياق بيضيع
@@ -13186,35 +13243,47 @@ function nvTurnPrompt(p){
        بيدي الطلب نافذة تانية بنفس المدة ويقول إنه بيعيد المحاولة — بدل ما يقف ويستنى ضغطة.
        المحاولة التانية هي الأخيرة: لو ضربت كمان، الرسالة بتقول السبب الحقيقي والزرار يبقى احتياط. */
     window.__nvRetried=0;
-    var nvDeadlineFire=function(second){
+    /* الإغلاق بيتنادى من المراقب نفسه، مش من كود الرد: لو مزوّد مابيحترمش الإلغاء، الوعد
+       مايفتحش خالص والرسالة اللي بعد الحلقة عمرها ما بتوصل — وده بالظبط «بيفكر للأبد». */
+    window.__nvTurnClosed=0;
+    var nvTurnClose=function(reason,kept){
       try{
-        if(window.__nvTurnDone){return;}
-        /* المهلة بقت على السكون مش على الطول: طول ما فيه نص بيوصل، الرد شغال ومفيش قطع.
-           قبل كده كانت ٤٠ ثانية من أول الطلب، فحتى الرد اللي بيستمر في الكلام كان بيتقطع. */
-        var _last=Number(window.__nvLastByteAt||0);
-        var _idle=_last?(Date.now()-_last):(Date.now()-Number(window.__nvTurnStartAt||Date.now()));
-        if(_idle<NV_TURN_MAX_MS){
-          window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(second);},Math.max(400,NV_TURN_MAX_MS-_idle));
-          return;
-        }
-        if(!second){
-          window.__nvRetried=1;
-          try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.');}catch(e){}
-          try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: automatic retry');}catch(e){}
-          window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(1);},NV_TURN_MAX_MS);
-          return;
-        }
+        if(window.__nvTurnClosed){return;}
+        window.__nvTurnClosed=1;
         window.__nvTurnDone=1;
-        /* العلم ده بيقفل الدور كله: مفيش repair ولا محلي ولا أي نداء تاني بعد المحاولتين. */
         window.__nvTurnAborted=1;
         if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
-        try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms x2: request aborted');}catch(e){}
+        try{if(window.__nvFirstTimer){clearTimeout(window.__nvFirstTimer);}window.__nvFirstTimer=null;}catch(e){}
+        try{clearInterval(tint);}catch(e){}
+        try{thinking.classList.remove('think');}catch(e){}
+        try{thinking.textContent=nvTurnFailText(reason,NV_TURN_MAX_MS,!!kept);}catch(e){}
+        try{novaSetBusy(false);}catch(e){}
+        try{nvLog('t','turn closed by watchdog: '+String(reason||''));}catch(e){}
       }catch(e){}
     };
-    try{
-      if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}
-      window.__nvTurnTimer=setTimeout(function(){nvDeadlineFire(0);},NV_TURN_MAX_MS);
-    }catch(e){}
+    var __nvWatch=nvTurnWatchdog({
+      idleMs:NV_TURN_MAX_MS,
+      hardMs:NV_TURN_HARD_MS,
+      startAt:window.__nvTurnStartAt,
+      isDone:function(){return !!window.__nvTurnDone;},
+      idleFor:function(){
+        var l=Number(window.__nvLastByteAt||0);
+        return l?(Date.now()-l):(Date.now()-Number(window.__nvTurnStartAt||Date.now()));
+      },
+      onRetry:function(){
+        window.__nvRetried=1;
+        try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.');}catch(e){}
+        try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: automatic retry');}catch(e){}
+      },
+      onHard:function(){
+        var why='';
+        try{why=String(window.__nvLastErrText||window.__nvLastFailed||lastErr||'').slice(0,160);}catch(e){why='';}
+        try{if(window.__nvPartialReply&&typeof nvKeepPartialReply==='function'){nvKeepPartialReply('watchdog');}}catch(e){}
+        nvTurnClose(why,!!window.__nvPartialReply);
+      }
+    });
+    try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
+    window.__nvTurnTimer=__nvWatch.start();
     window.__nvStream=function(tx){if(!tx){return;}window.__nvLastByteAt=Date.now();window.__nvPartialReply=String(tx);if(!tmText){tmText=Date.now();
       /* أول نص وصل: مهلة الـ٥ ثواني بتتشال، والرد بيكمل من غير قطع. */
       if(window.__nvFirstTimer){try{clearTimeout(window.__nvFirstTimer);}catch(e){}window.__nvFirstTimer=null;}}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
@@ -13223,11 +13292,14 @@ function nvTurnPrompt(p){
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
        the app says so and stops, with no model text after a refusal, from any provider. A message
        that does not name the books never touches the index. */
-    if(!att&&bookAsked&&window.NovaBrain&&(NovaBrain.askBooks||NovaBrain.jobStart)){
+    if(!att&&bookAsked&&window.NovaBrain&&NovaBrain.jobStart&&NovaBrain.jobPoll){
       try{
         /* The walk runs as a job only for the ordinary offline text route. Live and online keep the
            shipped synchronous call, unchanged. */
-        var bj=(offlineTextTurn()&&offlineTextReady())?await offlineJob('books','',text,BRAIN_WALK_MS):(NovaBrain.askBooks?NovaBrain.askBooks(text):null);
+        /* المشي بقى job دايمًا: askBooks بتستنى جوّه الجسر لحد ما تخلص، والصفحة كلها بتتجمد
+           معاها (مفيش مؤقت ولا مهلة ولا رسم) — ده كان «بيفكر للأبد» بعينه. جسر قديم مفيهوش
+           job: بنتخطى الكتب ونكمّل بالموديل بدل ما نعلّق الصفحة. */
+        var bj=await offlineJob('books','',text,BRAIN_WALK_MS);
         if(offlineTextTurn()&&offlineTextReady()&&turnGen!==CHATGEN){
           try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
           novaSetBusy(false);return;
@@ -13575,7 +13647,7 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
-  }finally{try{window.__nvSentFromPend=0;}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
+  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();

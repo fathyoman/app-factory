@@ -17,7 +17,8 @@ function fnSource(name) {
 /* الوعد والتنفيذ */
 check(/__nvPend=\{text:_ptxt/.test(page), 'النص بيتخزن في __nvPend');
 check(/nvFlushPend\(\)/.test(page), 'فيه دالة بتبعت المؤجل');
-check(/finally\{[\s\S]{0,120}NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page), 'وبتتنادى بعد ما الدور يخلص');
+/* ٢٦ ديسمبر: finally بقى فيه وقف المراقب وضمانة قفل «بيفكر» قبل leave — النافذة اتوسّعت. */
+check(/finally\{[\s\S]{0,900}NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page), 'وبتتنادى بعد ما الدور يخلص');
 check(/هبعت رسالتك أول ما أخلص/.test(page), 'والرسالة الأولى بتقول إنها هتبعت لوحدها');
 check(!/محفوظ، وهكمّل عليه/.test(page), 'والوعد القديم اللي مش متنفّذ اتشال');
 

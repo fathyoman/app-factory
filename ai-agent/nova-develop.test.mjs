@@ -140,12 +140,15 @@ test('تقرير التطوير بيقيس من الجهاز والزرار بي
 test('المهلة بتعمل محاولة تانية لوحدها، والتانية بتقول السبب', () => {
   const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   assert.ok(/var NV_TURN_MAX_MS=(\d+)/.test(page), 'مفيش مهلة معروفة');
-  assert.match(page, /nvDeadlineFire/, 'مفيش إعادة محاولة تلقائية');
-  const at = page.indexOf('nvDeadlineFire=function');
-  const block = page.slice(at, at + 1200);
+  /* ٢٦ ديسمبر: الإعادة بقت في nvTurnWatchdog (onRetry) والقرار في nvTurnStep. */
+  assert.match(page, /function nvTurnWatchdog\(o\)\{/, 'مفيش إعادة محاولة تلقائية');
+  const at = page.indexOf('onRetry:function(){');
+  assert.ok(at > 0, 'مفيش تسجيل للمحاولة التانية');
+  const block = page.slice(at, at + 600);
   assert.match(block, /__nvRetried=1/, 'مفيش تسجيل إن المحاولة اتعملت');
-  assert.match(block, /setTimeout\(function\(\)\{nvDeadlineFire\(1\);\},NV_TURN_MAX_MS\)/, 'مفيش مهلة تانية');
-  assert.match(block, /__nvTurnAborted=1/, 'المحاولة التانية مش بتقفل الدور');
+  const step = page.slice(page.indexOf('function nvTurnStep(s){'), page.indexOf('function nvTurnStep(s){') + 600);
+  assert.match(step, /return fired>=1\?'hard':'retry';/, 'مفيش قرار إن المحاولة التانية هي الأخيرة');
+  assert.match(page, /window\.__nvTurnAborted=1;/, 'الإغلاق مش بيقفل الدور');
   /* ٢٦ ديسمبر: النص بقى «حاولت مرتين على كل مزود… اللي منعها: <السبب>»، ومفيش طلب إعادة. */
   const r = page.indexOf('حاولت مرتين على كل مزود');
   assert.ok(r > 0, 'رسالة الفشل النهائية مش بتقول إنها حاولت مرتين');

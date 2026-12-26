@@ -34,7 +34,7 @@ check(sendHead.indexOf('NV_TURN_GUARD.leave()') > 0, 'التسليم بيفك ا
 /* ٢٦ ديسمبر: بعد leave بقى فيه nvFlushPend (إرسال المؤجل). التفكيك نفسه لسه في finally. */
 /* ٢٦ ديسمبر: finally بقى بيصفّر __nvSentFromPend الأول (الإرسال المؤجل) قبل leave.
    التفكيك نفسه لسه جوّه finally، وnvFlushPend بعده. */
-check(/\}finally\{[\s\S]{0,120}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page), 'والتفكيك في finally');
+check(/\}finally\{[\s\S]{0,900}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page), 'والتفكيك في finally');
 check(page.indexOf('var NV_TURN_GUARD=nvTurnGuard(90000);') > 0, 'والحارس ٩٠ ثانية (أطول من أقصى دور)');
 
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
