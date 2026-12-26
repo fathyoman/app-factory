@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-25-32",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "191ded2b2d3f6763919b692a9f48784e02f88db27873d0cb89475e55aa93136e"
+  },
+  "reason": "طلب أمني إضافي من الأب: فحص تالت قبل أي كتابة — الـAPK لازم يكون com.fathyoman.aiagent، وversionCode جوّه الـAPK لازم يساوي الرقم اللي في الـtag. وكل الفحوصات اتنقلت قبل خطوة الـreseal (أول كتابة في الـworkflow).",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٥:٠٩ص): «بعد ما تتأكد من الـrun، زوّد فحص تالت في publish-release قبل أي كتابة: اتأكد إن package الـAPK == com.fathyoman.aiagent، وإن versionCode اللي جوّه الـAPK == الرقم اللي في اسم الـrelease/tag. لو مختلفين، افشل… ومهم: كل الفحوصات تكون قبل أي كتابة أو رفع — الترتيب نفسه مش كفاية.»",
+  "user_evidence": [
+    "رسالة الأب ٢٦ ديسمبر ٥:٠٩ص (إضافة على todo-01MAPPFBRTS0C71H30ZD9TRTWC)."
+  ],
+  "approved_at": "2026-12-26T05:08:00+02:00",
+  "expires_at": "2027-01-26T05:08:00+02:00",
+  "guard": false
+}

@@ -91,6 +91,36 @@ jobs:
             exit 1
           fi
           echo "the published bytes are the built bytes"
+      # الأمان (٢٦ ديسمبر، طلب الأب): نسخة صح تحت رقم غلط بتلخبط فتحي أكتر من الفشل. الحزمة والرقم
+      # اللي جوّه الـAPK لازم يطابقوا اللي بيتنشر بيهم، والفحص ده قبل أي كتابة أو رفع.
+      - name: The APK inside must be this app, and its versionCode must be the tag's number
+        run: |
+          set -e
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'FATAL: no apk in the artifact'; exit 1; }
+          BT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0"
+          BADGING=$("$BT/aapt2" dump badging "$apk")
+          PKG=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          VC=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          test -n "$PKG" || { echo "FATAL: could not read the APK package id"; exit 1; }
+          test -n "$VC" || { echo "FATAL: could not read the APK versionCode"; exit 1; }
+          TAG="${{ inputs.tag }}"
+          # الرقم في آخر الاسم: nova-1354 → 1354، v1.0-1018 → 1018.
+          WANT=$(printf '%s' "$TAG" | grep -o '[0-9]\+' | tail -1)
+          echo "apk package: $PKG | apk versionCode: $VC | tag: $TAG | tag number: ${WANT:-none}"
+          if [ "$PKG" != "com.fathyoman.aiagent" ]; then
+            echo "FATAL: the APK is $PKG, not com.fathyoman.aiagent — this is not Fathy's app"
+            exit 1
+          fi
+          if [ -z "$WANT" ]; then
+            echo "FATAL: the tag '$TAG' carries no number, so there is nothing to check the versionCode against"
+            exit 1
+          fi
+          if [ "$VC" != "$WANT" ]; then
+            echo "FATAL: the APK is versionCode $VC but the tag says $WANT — a right build under the wrong number"
+            exit 1
+          fi
+          echo "the APK is this app, at the version the tag names"
       - name: The base belongs to the bundle, and must agree with it
         # فتحي ٢٤ ديسمبر: المانيفست بيكتبه بناء الحزمة وحده. الخطوة دي كانت بتكتب base من versionCode
         # الـAPK، وبناء الـAPK كان بيكتبه كمان، فبقى عندنا تلات جهات بتحسب نفس الرقم وبيروحوا في
@@ -110,23 +140,6 @@ jobs:
               sys.exit('FATAL: base %s is not the stamp %s of the bundle it points at; the phone would refuse it' % (o['base'], stamp))
           print('the pointer agrees with the bundle it points at')
           PY
-      - name: Reseal the guardian after the release (recorded, never silent)
-        # فتحي ٢٣ ديسمبر: الصفحة تفضل محمية، ومحتاجين الترقية تحصل أوتوماتيك بعد النشر بدل شغل
-        # يدوي كل مرة. الخطوة دي بتعيد بصم الشجرة المتتبَّعة، وبتكتب سطر في baseline.json
-        # فيه إن الترقية جت من الـworkflow ده وبأي كوميت — يعني الترقية أثر مكتوب مش صامت.
-        # ومابتفتحش أي حاجة: اللي بيفتح تعديل على ملف محمي هو ملف إذن في authorizations/.
-        run: |
-          set -e
-          git config user.name 'Nova release'
-          git config user.email 'nova@localhost'
-          node tools/code-guardian/guardian.mjs reseal --by publish-release.yml
-          if git diff --quiet -- tools/code-guardian; then
-            echo "nothing to reseal"
-            exit 0
-          fi
-          git add tools/code-guardian
-          git commit -m "guardian: reseal after the release (by publish-release.yml)"
-          git push origin HEAD:main
       - name: The published APK and ota/ota.json must agree
         # This is where a release tag is made, so this is where the pointer is judged before anything
         # ships: the base ota/ota.json records must be the stamp of the bundle it points at, or every
@@ -154,6 +167,23 @@ jobs:
             echo "WARNING: the APK is $VC and the served bundle is stamped $STAMP, so the bundle does not apply to it until the next bundle build"
           fi
           echo "the published APK is consistent with the bundle base"
+      - name: Reseal the guardian after the release (recorded, never silent)
+        # فتحي ٢٣ ديسمبر: الصفحة تفضل محمية، ومحتاجين الترقية تحصل أوتوماتيك بعد النشر بدل شغل
+        # يدوي كل مرة. الخطوة دي بتعيد بصم الشجرة المتتبَّعة، وبتكتب سطر في baseline.json
+        # فيه إن الترقية جت من الـworkflow ده وبأي كوميت — يعني الترقية أثر مكتوب مش صامت.
+        # ومابتفتحش أي حاجة: اللي بيفتح تعديل على ملف محمي هو ملف إذن في authorizations/.
+        run: |
+          set -e
+          git config user.name 'Nova release'
+          git config user.email 'nova@localhost'
+          node tools/code-guardian/guardian.mjs reseal --by publish-release.yml
+          if git diff --quiet -- tools/code-guardian; then
+            echo "nothing to reseal"
+            exit 0
+          fi
+          git add tools/code-guardian
+          git commit -m "guardian: reseal after the release (by publish-release.yml)"
+          git push origin HEAD:main
       - name: Hash and publish release
         run: |
           apk=$(find dl -name '*.apk' | head -1)
