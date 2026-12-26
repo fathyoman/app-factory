@@ -5302,6 +5302,7 @@ function personaPaint(){
 function personaName(){try{return String(personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
 function personaLead(){
   var c=personaCfg();
+
   var s='أنت "'+personaName()+'"، مساعد عربي ذكي على موبايل فتحي محمد، وهو اللي بيطوّرك وبيراجع شغلك. اللي بتكلمه هو فتحي؛ ماتناديهوش باسم من عندك.';
   s+=' نبرتك: '+String(c.tone||PERSONA_FALLBACK.tone)+'.';
   s+=' اللغة '+String(c.dialect||'مصري')+' بسيط وطبيعي.';
@@ -5330,7 +5331,11 @@ function personaLead(){
   if(st&&st.length){s+=' '+st.join('، ')+'.';}
   var se=(c.sensitive&&c.sensitive.length)?c.sensitive:PERSONA_FALLBACK.sensitive;
   if(se&&se.length){s+=' حدود ثابتة: '+se.join('، ')+'.';}
-  return s;
+  /* الخريطة والحالة بيتحطوا هنا، في دالة واحدة، عشان **كل** مسار بيبعت سؤال لموديل (محلي أو سحابي
+     أو أداة) ياخدهم بنفس الشكل. فتحي: «حتى لو الموديل اتغير، يبقى برضه عارف». مفيش فرع بيستثنى. */
+  var _selfTail='';
+  try{var _k=nvSelfKernel();if(_k){_selfTail='\n\n'+_k;}}catch(e){}
+  return s+_selfTail;
 }
 /* سياق اليوم: كل رسالة بتتسجل في قايمة اليوم، والقايمة بتتصفّر لوحدها مع أول رسالة في يوم جديد. */
 function nvDayList(){try{return JSON.parse(localStorage.getItem('nvDayEvents')||'[]');}catch(e){return [];}}
@@ -5702,6 +5707,80 @@ function selfMapLoad(){
 try{selfMapLoad();}catch(e){}
 /* النواة: مين هي، الواجب، الحدود، الأرقام، وسطر واحد عن الأداة. مفيش أسماء شاشات ولا أزرار هنا —
    دول في الأداة. السبب مقاس: النواة القديمة كانت ٧٦٩ توكن، وده بياكل ميزانية الـcontext. */
+/* ===== nvSelf: الهوية + خريطة الجسم + الحالة اللحظية في نص واحد (٢٦ ديسمبر) =====
+ * فتحي: «عايز أعرف إن نوفا تعرف كل حاجة موجودة فيها، وعارفة إمكانياتها». الشرط التاني اللي قاله:
+ * «حتى لو الموديل اتغير — محلي أو سحابي، أقوى أو أضعف — يبقى برضه عارف».
+ * عشان كده التلاتة هنا **بره الموديل**: بتتبني من الخريطة المولّدة (selfmap.json) ومن حالة الجهاز،
+ * وبتحقن في كل مسار بيبعت سؤال. مفيش فرع بيقول «لو الموديل مش شايف ابعت من غير الخريطة».
+ */
+function nvSelfBody(){
+  if(!selfMapReady()){return '';}
+  var m=SELFMAP,c=m.counts||{};
+  var screens=(m.screens||[]).slice(0,24).map(function(x){return String(x.label||x.id||'').slice(0,40);}).filter(Boolean);
+  var models=(m.models||[]).map(function(x){return String(x.label||x.id||'').slice(0,60);}).filter(Boolean);
+  var bounds=(m.boundaries||[]).map(function(b){return String(b.label||b.short||b.id||'').slice(0,80);}).filter(Boolean);
+  var tools=(m.customTools||[]).length;
+  var L=[];
+  L.push('الخريطة المولّدة من كود التطبيق نفسه (مش مكتوبة بإيد): '+c.screens+' شاشة، '+c.buttons+' زرار، '
+    +c.bridges+' جسر، '+c.permissions+' صلاحية، '+c.settings+' إعداد، '+(c.tools||tools||0)+' أداة، '+(c.models||models.length)+' موديل.');
+  if(screens.length){L.push('شاشات: '+screens.join(' · '));}
+  if(models.length){L.push('موديلات على الجهاز: '+models.join(' · '));}
+  if(bounds.length){L.push('حدود لازم تقولها: '+bounds.join(' · '));}
+  L.push('لو سألك عن حاجة مش في الخريطة: «مش عندي» — ممنوع تخترع.');
+  return L.join('\n');
+}
+function nvSelfState(){
+  var L=[];
+  try{
+    var st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');
+    if(st&&typeof st.backendInUse==='string'){
+      var b=String(st.backendInUse||'').toLowerCase();
+      L.push('المحرك: '+(b==='none'||!b?'مفيش موديل محمّل':(b.indexOf('gpu')>=0||b.indexOf('opencl')>=0?'كارت الرسوميات':(b.indexOf('cpu')>=0?'المعالج (الكارت مش مستخدم)':st.backendInUse))));
+    }
+    if(st&&st.state){L.push('حالة دماغ نوفا: '+String(st.state));}
+  }catch(e){}
+  try{
+    var k=window.NovaKnowledge&&NovaKnowledge.status?JSON.parse(NovaKnowledge.status()||'null'):null;
+    if(k){L.push('مكتبة الكتب: '+(k.ready?('جاهزة، '+String(k.passages||'?')+' مقطع'):String(k.state||'مش جاهزة')));}
+  }catch(e){}
+  try{if(typeof offMode!=='undefined'&&offMode){L.push('الوضع بدون نت: شغال');}}catch(e){}
+  return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
+}
+/** نفس التلاتة من غير الهوية الشخصية: بيتحط جنب personaLead في البرومبت. */
+function nvSelfKernel(){
+  var parts=[];
+  try{var k=selfKernel();if(k){parts.push(k);}}catch(e){}
+  try{var b=nvSelfBody();if(b){parts.push(b);}}catch(e){}
+  try{var st=nvSelfState();if(st){parts.push(st);}}catch(e){}
+  return parts.join('\n');
+}
+/** النص الواحد اللي بيتحط في كل برومبت. */
+function nvSelf(){
+  var parts=[];
+  try{parts.push(personaLead());}catch(e){}
+  try{var b=nvSelfBody();if(b){parts.push(b);}}catch(e){}
+  try{var st=nvSelfState();if(st){parts.push(st);}}catch(e){}
+  return parts.join('\n');
+}
+/* مسار مباشر (تعليم الأب): سؤال «إيه اللي تعرفه/عندك/بتعرف تعمل إيه» بيترد عليه من الخريطة نفسها،
+ * من غير أي استدعاء أداة ومن غير ما يعتمد على الموديل. بيرجّع نص أو null لو السؤال مش من النوع ده. */
+function nvSelfDirectAnswer(t){
+  var q=String(t||'').trim();
+  if(!q){return null;}
+  if(!/(إيه|ايه|أيه|ايوه|أش|اش)\s+(اللي\s+)?(تعرف|تعرفه|عندك|تقدر|بتعرف|تعمله|فيه|موجود)/.test(q)
+     && !/(امكانياتك|إمكانياتك|قدراتك|بتعرف\s+تعمل|تعمل\s+إيه|تعمل\s+ايه|مين\s+إنت|مين\s+انت)/.test(q)){return null;}
+  if(!selfMapReady()){return 'الخريطة لسه ما اتحمّلتش عندي — مش هخترع. جرّب تسأل تاني بعد لحظة.';}
+  var m=SELFMAP,c=m.counts||{},id=m.identity||{};
+  var L=[];
+  L.push('أنا '+(id.name||'نوفا')+': '+(id.who||'')+' ');
+  L.push('عندي '+c.screens+' شاشة و'+c.buttons+' زرار و'+c.bridges+' جسر و'+c.permissions+' صلاحية و'+c.settings+' إعداد و'+(c.tools||0)+' أداة و'+(c.models||0)+' موديل على الجهاز.');
+  var sc=(m.screens||[]).map(function(x){return String(x.label||x.id||'');}).filter(function(x){return x&&x.length<40;}).slice(0,10);
+  if(sc.length){L.push('من الشاشات: '+sc.join(' · '));}
+  var bo=(m.boundaries||[]).map(function(b){return String(b.short||b.label||b.id||'');}).filter(Boolean).slice(0,4);
+  if(bo.length){L.push('وحدودي: '+bo.join(' · '));}
+  L.push('أي حاجة برّه الخريطة دي مش عندي، وهقولها زي ما هي.');
+  return L.join(' ');
+}
 function selfKernel(){
   if(!selfMapReady()){return '';}
   var m=SELFMAP,c=m.counts||{},id=m.identity||{};
@@ -13379,6 +13458,12 @@ async function nvOtaAnswer(){
        «بيفكر» واقفة والـbusy شغال والشات مقفول. */
     /* `reply==null` بمساويتين مش تلاتة: التصريح `var reply=null` بيتعمل تحت في الدور، فالـhoisting
        بيسيب القيمة undefined هنا — وundefined===null بتساوي false، فالبلوك كان كود ميت (البوابة، v123). */
+    /* سؤال «إيه اللي تعرفه/عندك» بيترد عليه من الخريطة مباشرة — قبل الموديل وقبل أي أداة. */
+    if(reply==null&&_t&&typeof nvSelfDirectAnswer==='function'){
+      var _selfA=null;
+      try{_selfA=nvSelfDirectAnswer(_t);}catch(e){_selfA=null;}
+      if(_selfA){reply=_selfA;}
+    }
     if(reply==null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
       var _kb=null;
       /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
