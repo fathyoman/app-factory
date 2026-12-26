@@ -8,7 +8,7 @@
     "ai-agent/index.html"
   ],
   "accept": {
-    "ai-agent/index.html": "f27cb3dae1cf32121fad427a0e58e9ca636e99d870260c6ebe61978a1a6e4e24"
+    "ai-agent/index.html": "ea198d812f741232e6c3bd0d37e02c40d968df6ddf7dfc95f1978a2ca66c65f2"
   },
   "reason": "G-02 (تقرير الموثوقية P1): الأداة المش موجودة أو الناقصة جسرها كانت بترجع نص، وnvToolOutcomeOf كان بيحسب أي نص نجاح — فسجل مكتبة الأدوات يقول «نجحت» على أداة عمرها ما اشتغلت. النصين بقوا فشل بكودين (not_found · missing_bridge) من غير ما شكل الخرج يتغيّر.",
   "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
