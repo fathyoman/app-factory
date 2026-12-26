@@ -2069,7 +2069,11 @@ function catBtns(r){
   out+='</div><div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c"></div>';
   return out;
 }
+/* كل رسالة بتتخزن مع الحالة كمان، مش في الـDOM بس: brainAllRender بيعيد بناء الصفوف
+   بـinnerHTML، فأي نص مكتوب في الصندوق بيتمسح في أول تحديث (بوابة الجودة، v131). */
+var __catMsgStore={};
 function catMsg(id,txt){
+  try{__catMsgStore[id]=String(txt||'');}catch(e){}
   /* نفس الصف بيتعرض في مكانين (كتالوج الموديلات وشاشة حجم الموديل)، والid لازم يبقى واحد
      لكل نسخة عشان الرسالة توصل للصف اللي اتلمس. الـdata-catmsg بيمسك النسختين. */
   try{
@@ -2167,11 +2171,19 @@ function brainAllRow(r,isWeakest){
       var stt=String(bj.state||'');
       if(stt==='DOWNLOADING'||stt==='PARTIAL'){
         var have=Number(bj.haveBytes)||0,exp=Number(bj.expectedBytes)||0;
+        var hasHave=(bj.haveBytes!==undefined&&bj.haveBytes!==null);
         var line='بينزّل';
-        if(exp>0){
+        if(hasHave&&exp>0){
+          /* nvMb بترجّع الوحدة جوّاها («320 ميجا» / «1.1 جيجا»)، فمفيش «ميجا» زيادة هنا. */
           var pct=Math.max(0,Math.min(100,Math.round(have*100/exp)));
-          line+=' '+nvMb(have)+' من '+nvMb(exp)+' ميجا · فاضل '+nvMb(Math.max(0,exp-have))+' ('+pct+'٪)';
+          line+=' '+nvMb(have)+' من '+nvMb(exp)+' · فاضل '+nvMb(Math.max(0,exp-have))+' ('+pct+'٪)';
           bar='<div style="height:6px;border-radius:3px;background:#1e293b;margin-top:6px;overflow:hidden"><div style="height:6px;background:#0e7490;width:'+pct+'%"></div></div>';
+        }else if(exp>0&&bj.percent!==undefined&&bj.percent!==null){
+          /* نسخة ١٣٥٤ مش بتبعت البايتات — بنعرض نسبة الجسر نفسه ونقول إن البايتات مش متاحة.
+             مفيش رقم بايتات مخترع، ومفيش شريط بيوعد بحاجة النسخة دي مش بتقيسها. */
+          var pct2=Math.max(0,Math.min(100,Math.round(Number(bj.percent)||0)));
+          line+=' '+pct2+'٪ من '+nvMb(exp)+' (النسبة من الجسر — النسخة دي مش بتبعت البايتات)';
+          bar='<div style="height:6px;border-radius:3px;background:#1e293b;margin-top:6px;overflow:hidden"><div style="height:6px;background:#0e7490;width:'+pct2+'%"></div></div>';
         }else{
           line+=' — حجمه المتوقع مش معروف، فمفيش نسبة';
         }
@@ -2183,7 +2195,9 @@ function brainAllRow(r,isWeakest){
   }
   /* مكان الرسالة: قبل كده الصف الجديد كان من غير [data-catmsg]، فكل رفض من catDownload/catRun
      (مساحة/بصمة/جسر/موديل مش جاهز) كان بيتكتب في العدم — والزرار يبان كأنه ماداسش. (٢٦ ديسمبر) */
-  var msgBox='<div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c"></div>';
+  var _cm='';try{_cm=String(__catMsgStore[r.id]||'');}catch(e){_cm='';}
+  _cm=_cm.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  var msgBox='<div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c">'+_cm+'</div>';
   return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
     chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div><span class="sw'+(chosen?' on':'')+'"></span></div>';

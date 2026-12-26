@@ -128,11 +128,23 @@ check(/id="catMsg-gemma-3-270m"/.test(h), 'والصف فيه #catMsg-<id>');
 
 state.chosen = true;
 sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', haveBytes: 320 * 1048576, expectedBytes: 1100 * 1048576, percent: 12 }) });
-sb.nvMb = (n) => Math.round(Number(n || 0) / 1048576);
+sb.nvMb = (b) => { const n = Number(b) || 0; return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' جيجا' : Math.round(n / 1048576) + ' ميجا'; };
 h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
-check(/بينزّل 320 من 1100 ميجا/.test(h), 'الشريط بيقول نزّل كام من كام');
-check(/فاضل 780/.test(h), 'والشريط بيقول فاضل كام');
+check(/بينزّل 320 ميجا من 1\.1 جيجا/.test(h), 'الشريط بيقول نزّل كام من كام بوحدة واحدة');
+check(!/جيجا ميجا/.test(h), 'فيه وحدة مكررة في النص');
+check(/فاضل 780 ميجا/.test(h), 'والشريط بيقول فاضل كام');
 check(/width:29%/.test(h), 'وعرض الشريط محسوب من الأرقام (٢٩٪)');
+/* نسخة ١٣٥٤ مش بتبعت البايتات: نسبة الجسر نفسه، ومفيش رقم بايتات مخترع */
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', percent: 29, expectedBytes: 1153433600 }) });
+h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/29٪ من 1\.1 جيجا/.test(h), 'من غير بايتات: بيعرض نسبة الجسر مع الحجم المتوقع');
+check(/النسبة من الجسر/.test(h), 'وبيقول إن النسبة من الجسر مش مقاسة بايتات');
+check(!/فاضل/.test(h), 'ومابيدّعيش إنه عارف فاضل كام');
+
+/* الرسالة بتفضل بعد إعادة الرسم: بتترسم من الحالة مش من الـDOM */
+sb.__catMsgStore = { 'gemma-3-270m': 'شغال: تمام يا فتحي' };
+h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/شغال: تمام يا فتحي/.test(h), 'نتيجة الاختبار بتترسم من الحالة بعد catRefresh');
 
 sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', haveBytes: 5 * 1048576, expectedBytes: 0 }) });
 h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
