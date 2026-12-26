@@ -2499,6 +2499,7 @@ function nvWhyHuman(e){
   if(s.indexOf('__nvAbort')>=0||s==='__nvAbort__'){return 'الطلب اتقطع قبل ما يوصل رد (مهلة أو انقطاع)';}
   if(/__nvConsent/.test(s)){return 'مشاركة الذاكرة مقفولة';}
   if(/__nvEcho/.test(s)){return 'الموديل رجّع نص رسالتك زي ما هو بدل ما يرد';}
+  if(/__nvToolDef/.test(s)){return 'الموديل طبع تعريف أداة بدل ما يرد';}
   if(/__nvEmpty/.test(s)){return 'الموديل رجّع رد فاضي';}
   if(/timeout|مهلة|deadline/i.test(s)){return 'مهلة الشبكة خلصت قبل الرد';}
   if(/failed to fetch|networkerror|network error|انقطاع|offline/i.test(s)){return 'الشبكة قطعت في نص الطلب';}
@@ -11387,17 +11388,57 @@ function nvReplyInvalid(reply,userText){
   if(nvSameText(r,userText)){return {why:'echo-of-this-message'};}
   return null;
 }
+/* ===== حارس على الرد النهائي: تعريف أداة مطبوع جوه الرد =====
+ * فتحي (٢٦ ديسمبر): الموديل (gemini-3.1-flash-lite-preview) طبع تعريف أداة في الرد نفسه —
+ * «name: … / description: …» وبعده قواعد مرقّمة — بدل ما يستخدمها. نفس فكرة __nvEcho: الرد
+ * بيتنضّف قبل ما يوصل الشات، ولو مافضلش فيه حاجة يبقى مفيش رد ويتعاد على موديل تاني. */
+var NV_TOOLDEF_HEAD=/^\s*(?:[-•*–—]+\s*)?(?:name|اسم|الأداة|tool)\s*[:：]/i;
+var NV_TOOLDEF_DESC=/^\s*(?:[-•*–—]+\s*)?(?:description|وصف|الوصف)\s*[:：]/i;
+var NV_TOOLDEF_RULE=/^\s*(?:[-•*–—]+\s*)?(?:[0-9٠-٩]{1,2}\s*[.)\-–—]|[-•*–—]\s+)/;
+/* أرقام السطور اللي بتتشال: من سطر name: لحد آخر سطر في البلوك (وصف أو قاعدة أو سطر فاضي). */
+function nvToolDefLines(text){
+  var rows=String(text==null?'':text).replace(/\r/g,'').split('\n');
+  var drop=[],i=0;
+  while(i<rows.length){
+    if(!NV_TOOLDEF_HEAD.test(rows[i])){i++;continue;}
+    var j=i,seenDesc=false;
+    while(j<rows.length){
+      var l=rows[j];
+      if(NV_TOOLDEF_DESC.test(l)){seenDesc=true;j++;continue;}
+      if(NV_TOOLDEF_HEAD.test(l)){j++;continue;}
+      if(l.trim()&&NV_TOOLDEF_RULE.test(l)){j++;continue;}
+      if(!l.trim()){j++;continue;}
+      break;
+    }
+    if(seenDesc||(j-i)>=2){for(var k=i;k<j;k++){drop.push(k);}i=j;}else{i++;}
+  }
+  return drop;
+}
+function nvStripToolDef(text){
+  var raw=String(text==null?'':text);
+  var drop=nvToolDefLines(raw);
+  if(!drop.length){return raw;}
+  var rows=raw.replace(/\r/g,'').split('\n'),set={},i;
+  for(i=0;i<drop.length;i++){set[drop[i]]=1;}
+  var keep=[];
+  for(i=0;i<rows.length;i++){if(!set[i]){keep.push(rows[i]);}}
+  return keep.join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\s+|\s+$/g,'');
+}
 /* القرار كامل: صالح، ولا محاولة تانية لوحده، ولا فشل بسبب. مستقل عشان يتقاس بالتشغيل. */
 async function nvReplyDecide(o){
   o=o||{};
-  var inv=nvReplyInvalid(o.reply,o.userText);
-  if(!inv){return {ok:true,reply:String(o.reply==null?'':o.reply).trim(),why:'',retried:false};}
-  var why=inv.why==='empty'?'__nvEmpty':'__nvEcho';
+  var raw=String(o.reply==null?'':o.reply);
+  var clean=nvStripToolDef(raw);
+  var hadDef=clean!==raw;
+  var inv=nvReplyInvalid(clean,o.userText);
+  if(!inv){return {ok:true,reply:String(clean).trim(),why:'',retried:false};}
+  var why=inv.why==='empty'?(hadDef?'__nvToolDef':'__nvEmpty'):'__nvEcho';
   if(o.off||o.aborted||typeof o.retry!=='function'){return {ok:false,reply:null,why:why,retried:false};}
   var r=null;
   try{r=await o.retry();}catch(e){r=null;}
-  if(r&&r.text&&!nvReplyInvalid(r.text,o.userText)){
-    return {ok:true,reply:String(r.text).trim(),why:why,retried:true,model:r.model||''};
+  if(r&&r.text){
+    var c2=nvStripToolDef(r.text);
+    if(!nvReplyInvalid(c2,o.userText)){return {ok:true,reply:String(c2).trim(),why:why,retried:true,model:r.model||''};}
   }
   return {ok:false,reply:null,why:why,retried:true};
 }
