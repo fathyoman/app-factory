@@ -12,7 +12,9 @@ import java.security.MessageDigest
  */
 object ModelFileCheck {
     /** Size of the pinned model on Hugging Face (BrainModelPin.BYTES), for display only. */
-    const val KNOWN_MODEL_BYTES = 977_184_032L
+    /* من البصمة نفسها، مش رقم مكتوب تاني: أول ما الموديل المثبّت يتغيّر، الحجم بيتغيّر معاه
+       ومفيش رقم قديم يفضل يتأكد غلط. */
+    const val KNOWN_MODEL_BYTES = BrainModelPin.BYTES
     const val MIN_BYTES = 50L * 1024 * 1024
     const val MAX_BYTES = 4L * 1024 * 1024 * 1024
     private val MAGIC = "LITERTLM".toByteArray(Charsets.US_ASCII)
