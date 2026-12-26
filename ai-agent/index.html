@@ -18,11 +18,34 @@ window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now()
    visualViewport، وبيتعاد على resize وorientationchange وfocus/blur وحتى الرجوع للتطبيق. */
 (function(){
   var root=document.documentElement;
+  var applied=0;
+  function layoutH(){
+    try{
+      var dh=(document.documentElement&&document.documentElement.clientHeight)||0;
+      var ih=window.innerHeight||0;
+      return Math.max(dh,ih)||0;
+    }catch(e){return 0;}
+  }
+  function typing(){
+    try{
+      var ae=document.activeElement;
+      if(!ae||ae===document.body){return false;}
+      var tn=String(ae.tagName||'').toUpperCase();
+      return tn==='INPUT'||tn==='TEXTAREA'||ae.isContentEditable===true;
+    }catch(e){return false;}
+  }
   function measure(){
     try{
       var vv=window.visualViewport;
-      var h=(vv&&vv.height)?vv.height:window.innerHeight;
-      if(h>0){root.style.setProperty('--nv-vh',Math.round(h)+'px');}
+      var vh=(vv&&vv.height)?Math.round(vv.height):0;
+      var lh=Math.round(layoutH());
+      var h;
+      if(vh>0&&lh>0){
+        /* كيبورد فوق الصفحة = الفيوبورت المرئي أقصر من نافذة الويب بفرق كبير، وفيه حقل نص متظبّط.
+           لو مفيش حقل متظبّط، الفرق ده رقم قديم مش كيبورد — بناخد مقاس النافذة الحقيقي. */
+        h=(lh-vh>150&&typing())?vh:Math.max(vh,lh);
+      }else{h=vh||lh;}
+      if(h>0&&h!==applied){applied=h;root.style.setProperty('--nv-vh',h+'px');}
     }catch(e){}
   }
   measure();
@@ -42,6 +65,12 @@ window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now()
     },true);
     document.addEventListener('focusout',function(){setTimeout(measure,120);setTimeout(measure,450);},true);
   }catch(e){}
+  /* لمسة على الشاشة = المستخدم رجع للتطبيق: قياس قبل أي حاجة تانية. */
+  try{document.addEventListener('pointerdown',measure,{passive:true,capture:true});}catch(e){}
+  /* الحارس ضد «نص الشاشة يعلق»: الحدث ممكن يضيع (الكيبورد بيتقفل من كود أندرويد، أو من غير
+     resize على أجهزة معينة)، والقيمة القديمة بتفضل معلّقة فيبقى الكومبوزر في نص الشاشة.
+     المسح كل ثانية بيرجّع الطول الصح من غير ما نستنى حدث — العيب مايقدرش يفضل أكتر من ثانية. */
+  try{setInterval(measure,1000);}catch(e){}
   window.__nvMeasureVH=measure;
 })();
 </script>
@@ -12098,6 +12127,11 @@ async function send(source){
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
     /* نص مؤجل: بيتبعت من غير ما نلمس الخانة (فتحي ممكن يكون بيكتب حاجة جديدة). */
     if(window.__nvSendText){_t=String(window.__nvSendText);}
+    /* تفريغ الخانة في أي فرع بيرجع بدري (إصلاح ذاتي، التطبيقات، بنك الردود/الكتب، أدوات التركيب):
+       نفس شرط المسار الرئيسي — لو النص المؤجل هو اللي بيتبعت والخانة فيها مسودة تانية، مسودة فتحي
+       بتفضل مكانها (بوابة الجودة، ٢٦ ديسمبر). والعلم بيتشال هنا كمان لأن الفروع دي بترجع قبل المسح
+       اللي تحت، فالنص المؤجل مايفضلش مسلّح ويتكرر في الرسالة اللي بعدها. */
+    var nvBoxClear=function(){try{if(!window.__nvSentFromPend||String(_i.value||'').trim()===String(_t||'').trim()){_i.value='';}window.__nvSendText=null;}catch(e){}};
     if(nvSeeStop(_t)){return;}
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
@@ -12105,7 +12139,7 @@ async function send(source){
         /* الرسالة بتتسجل في الشات الأول، وبعدها المربع بيفضى، وبعدها الإصلاح بيشتغل.
            قبل كده كان المربع بيفضى والرسالة مابتظهرش خالص (فتحي، ٢٥ ديسمبر). */
         addMsg('me',_t);
-        if(_i){_i.value='';}
+        if(_i){nvBoxClear();}
         var _rp=await nvSelfRepair();
         return;
       }
@@ -12122,7 +12156,7 @@ async function send(source){
         /(?:خلصت|سجّل|سجل|شغّل|شغل|كام|حالة|اعرض|وريني)/.test(_t);
       if(_compCreate||_compInvoke){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         var _compReply='';
         if(!offlineTextReady()||!(window.NovaBrain&&NovaBrain.ready&&NovaBrain.ready())){
           _compReply='الأدوات اللي بصنعها بتتعمل وتشتغل على الموبايل بس، والموديل المحلي مش جاهز دلوقتي، فمش هعملها على سيرفر. نزّل الموديل من الإعدادات وجرّب تاني.';
@@ -12152,7 +12186,7 @@ async function send(source){
       try{_fg=NovaForge.turn(_t,Date.now());}catch(e){_fg=null;}
       if(_fg&&_fg.reply){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_fg.reply);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_fg.reply);HIST.push({role:'model',text:_fg.reply,ts:Date.now()});}catch(e){}
         /* التركيب المحلي: مفيش تثبيت من غير كارت موافقة واحد فيه اسم الأداة وإيه اللي هتعمله. */
@@ -12180,7 +12214,7 @@ async function send(source){
       try{_tk=await NovaTasks.turn(_t,Date.now());}catch(e){_tk=null;}
       if(_tk&&_tk.handled&&_tk.task){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         var _mb=addMsg('bot',_tk.reply||'المهمة خلصت.');
         try{if(_mb&&NovaTasks.paint){NovaTasks.paint(_mb,_tk.task);}}catch(e){}
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_tk.reply||'');HIST.push({role:'model',text:_tk.reply||'',ts:Date.now()});}catch(e){}
@@ -12193,7 +12227,7 @@ async function send(source){
     var _appIntent=(_t&&!pendingAttach)?nvAppsIntent(_t,(HIST&&HIST.length?((HIST[HIST.length-1]||{}).text||''):'')):'';
     if(_appIntent==='ask'){
       addMsg('me',_t);
-      _i.value='';
+      nvBoxClear();
       var _aq='تحب أعرضلك التطبيقات اللي على الموبايل؟';
       addMsg('bot',_aq);
       try{localStorage.setItem('nvAppsAskPending','1');}catch(e){}
@@ -12203,7 +12237,7 @@ async function send(source){
     if(_t&&!pendingAttach&&(_appIntent==='list'||localStorage.getItem('nvAppsAskPending'))&&window.Android){
       try{localStorage.removeItem('nvAppsAskPending');}catch(e){}
       addMsg('me',_t);
-      _i.value='';
+      nvBoxClear();
       var _lmsg='';
       var _llist=nvAppsList();
       if(_llist===null){
@@ -12232,7 +12266,7 @@ async function send(source){
           var _m=nvMatchApp(_apn,_full);
           if(_m.ok&&_m.app&&_m.app.pkg){
             addMsg('me',_t);
-            _i.value='';
+            nvBoxClear();
             var _ms='بفتح «'+String(_m.app.label||_apn)+'».';
             try{Android.openApp(_m.app.pkg);}catch(e){_ms='حاولت أفتح «'+String(_m.app.label||_apn)+'» بس الطلب فشل: '+((e&&e.message)||e);}
             addMsg('bot',_ms);
@@ -12243,7 +12277,7 @@ async function send(source){
           }
           if(_m.top&&_m.top.length){
             addMsg('me',_t);
-            _i.value='';
+            nvBoxClear();
             var _tops=_m.top.slice(0,5).map(function(a){return a.label+' ('+a.pkg+')';}).join(' · ');
             var _nf='مفيش تطبيق عندك اسمه قريب من «'+_apn+'» من '+_full.length+' تطبيق.\nأقرب اللي عندك: '+_tops+'\nقول الاسم بالظبط وأنا أفتحه — مش هخمّن.';
             addMsg('bot',_nf);
@@ -12257,7 +12291,7 @@ async function send(source){
         try{_afr=JSON.parse(String(Android.findApp(_apn)||''));}catch(e){_afr=null;}
         if(_afr&&_afr.ok&&_afr.pkg){
           addMsg('me',_t);
-          _i.value='';
+          nvBoxClear();
           var _amsg='بفتح «'+String(_afr.label||_apn)+'».';
           try{Android.openApp(_afr.pkg);}catch(e){_amsg='حاولت أفتح «'+String(_afr.label||_apn)+'» بس الطلب فشل: '+((e&&e.message)||e);}
           addMsg('bot',_amsg);
@@ -12268,7 +12302,7 @@ async function send(source){
         }
         if(_afr&&_afr.suggestions&&_afr.suggestions.length){
           addMsg('me',_t);
-          _i.value='';
+          nvBoxClear();
           var _alist=_afr.suggestions.slice(0,5).join(' · ');
           var _anf='مفيش تطبيق متسطب اسمه قريب من «'+_apn+'»'+(Number(_afr.installed)>0?(' (عندك '+_afr.installed+' تطبيق متسطب)'):'')+'.\nأقرب اللي عندك: '+_alist+'\nقول الاسم بالظبط وأنا أفتحه — مش هخمّن.';
           addMsg('bot',_anf);
@@ -12299,7 +12333,7 @@ async function send(source){
           var _drep=_dr.reply;
           if(_dr.check){try{_drep=(await _dr.check())||_drep;}catch(e){}}
           addMsg('me',_t);
-          _i.value='';
+          nvBoxClear();
           addMsg('bot',_drep);
           try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_drep);HIST.push({role:'model',text:_drep,ts:Date.now()});}catch(e){}
           try{if((voiceOn||liveOn)&&window.Android){speakReply(_drep);}}catch(e){}
@@ -12498,7 +12532,7 @@ function nvDlWatch(){
       try{_kb=NovaKnowledgePage.answer(_t,{limit:2});}catch(e){_kb=null;}
       if(_kb&&(_kb.via==='canned'||_kb.via==='search')&&_kb.text){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_kb.text);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
@@ -12606,7 +12640,7 @@ function nvOtaDecision(txt){
     if(_t&&!pendingAttach&&!nvOtaPendingGet()&&nvOtaDecision(_t)){
       var _orph=nvOtaDecision(_t);
       addMsg('me',_t);
-      _i.value='';
+      nvBoxClear();
       var _om=_orph==='apply'
         ? 'مفيش حزمة مستنية أطبّقها. اطلب التحديث الأول («فيه تحديث على السيرفر»)، وأنا أنزّلها وأفحصها وأقولك النتيجة — وبعدها «طبق».'
         : 'مفيش حزمة مستنية أحذفها.';
@@ -12621,7 +12655,7 @@ function nvOtaDecision(txt){
     if(_t&&!pendingAttach&&nvOtaPendingGet()&&nvOtaDecision(_t)){
       var _dec=nvOtaDecision(_t);
       addMsg('me',_t);
-      _i.value='';
+      nvBoxClear();
       var _dm='';
       if(_dec==='apply'){
         try{nvOtaApply();localStorage.setItem('nvOtaAuto',String((nvOtaPendingGet()||{}).ver||0));_dm='بطبّق الحزمة دلوقتي.';try{nvLog('ota','chat decision: apply');}catch(e){}}
@@ -12800,7 +12834,7 @@ async function nvOtaAnswer(){
       }
       if(_q&&_q.answer){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_q.answer);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_q.answer);HIST.push({role:'model',text:_q.answer,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_q.answer);}}catch(e){}
@@ -12814,7 +12848,7 @@ async function nvOtaAnswer(){
       if(_mc&&_mc.reply){
         try{if(_mc.action==='ask'){localStorage.setItem('aiDlPending',JSON.stringify({target:_mc.target,bytes:_mc.bytes,at:Date.now()}));}}catch(e){}
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_mc.reply);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_mc.reply);HIST.push({role:'model',text:_mc.reply,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_mc.reply);}}catch(e){}
@@ -12828,7 +12862,7 @@ async function nvOtaAnswer(){
       if(_ic&&_ic.reply){
         try{if(_ic.action==='snooze'){nvInitSnooze(Date.now(),'');}else if(_ic.action==='mute'){nvInitMute(true);}else if(_ic.action==='unmute'){nvInitMute(false);}}catch(e){}
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_ic.reply);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ic.reply);HIST.push({role:'model',text:_ic.reply,ts:Date.now()});}catch(e){}
         return;
@@ -12887,7 +12921,7 @@ async function nvOtaAnswer(){
       if(_r&&_r.matched){
         var _ms=Math.round((performance.now()-_p0)*10)/10;
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_r.reply+'\n('+_ms+' ms)');
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_r.reply);HIST.push({role:'model',text:_r.reply,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_r.reply);}}catch(e){}
@@ -12901,7 +12935,7 @@ async function nvOtaAnswer(){
       try{_ma=nvMemAnswer(_t,nvMemSearch);}catch(e){_ma=null;}
       if(_ma&&_ma.text){
         addMsg('me',_t);
-        _i.value='';
+        nvBoxClear();
         addMsg('bot',_ma.text);
         try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ma.text);HIST.push({role:'model',text:_ma.text,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_ma.text);}}catch(e){}

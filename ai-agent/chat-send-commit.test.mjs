@@ -60,7 +60,10 @@ test('every box clear inside send() sits next to the user bubble', () => {
   const offenders = [];
   let sites = 0;
   for (let ln = start; ln <= end; ln++) {
-    if (!/\.value\s*=\s*''/.test(lines[ln])) continue;
+    /* ٢٦ ديسمبر: التفريغ بقى بنداء nvBoxClear() (شرط المسودة) بدل الكتابة المباشرة. */
+    /* سطر تعريف الدالة نفسه مش موضع تفريغ. */
+    if (/var\s+nvBoxClear\s*=/.test(lines[ln])) continue;
+    if (!/\.value\s*=\s*''/.test(lines[ln]) && !/nvBoxClear\(\)/.test(lines[ln])) continue;
     sites++;
     const here = lines[ln].trim();
     const before = walk(ln, -1, 3, start, end);
@@ -79,7 +82,7 @@ test('the self-repair path shows the message before it clears the box', () => {
   assert.ok(i > 0, 'مسار الإصلاح الذاتي مش موجود');
   const branch = page.slice(i, page.indexOf('return;', i));
   const add = branch.indexOf("addMsg('me',_t)");
-  const clear = branch.indexOf("_i.value=''");
+  const clear = branch.indexOf('nvBoxClear()');
   assert.ok(add >= 0, 'مسار الإصلاح الذاتي مابيضيفش فقاعة الرسالة');
   assert.ok(clear >= 0, 'مسار الإصلاح الذاتي مش بيفضّي المربع (اتغيّر الشكل)');
   assert.ok(add < clear, 'المربع بيفضى قبل ما الرسالة تدخل الشات');

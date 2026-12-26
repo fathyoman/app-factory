@@ -60,5 +60,36 @@ check(/if\(!window\.__nvSentFromPend\|\|String\(inp\.value\|\|''\)\.trim\(\)===S
 check(/window\.__nvSentFromPend=0;/.test(page), 'والعلم بيتشال بعد الاستخدام');
 check(/window\.__nvSentFromPend=1;/.test(page), 'وبيتعلّم في nvFlushPend');
 
+/* ٥) الفروع اللي بترجع بدري في send() (إصلاح ذاتي، التطبيقات، بنك الردود/الكتب، أدوات التركيب):
+   كانت بتفضّي الخانة من غير شرط، فلو الرسالة المؤجلة خدت واحد منهم مسودة فتحي تتمسح. */
+const sendAt = page.indexOf('async function send(source){');
+const sendEnd = page.indexOf('function nvTurnPrompt(p){', sendAt);
+const sendBody = page.slice(sendAt, sendEnd);
+const bare = sendBody.split('\n').filter((l) => l.includes("_i.value='';") && !/var\s+nvBoxClear\s*=/.test(l));
+check(bare.length === 0, 'مفيش تفريغ غير مشروط للخانة جوه send(): ' + JSON.stringify(bare.slice(0, 3)));
+check((sendBody.match(/nvBoxClear\(\)/g) || []).length >= 15, 'الفروع بترجع بدري لسه بتفضّي الخانة بالطريقة القديمة');
+check(/var nvBoxClear=function\(\)\{try\{if\(!window\.__nvSentFromPend\|\|String\(_i\.value\|\|''\)\.trim\(\)===String\(_t\|\|''\)\.trim\(\)\)\{_i\.value='';\}window\.__nvSendText=null;\}catch\(e\)\{\}\};/.test(sendBody),
+  'الدالة المشتركة للتفريغ مش شرطية زي المسار الرئيسي');
+
+/* السلوك: نفس الدالة، والحالة مؤجلة والخانة فيها مسودة تانية */
+const helperLine = sendBody.split('\n').find((l) => /var\s+nvBoxClear\s*=/.test(l));
+function runClear(box, deferred, pendText) {
+  const ci = { value: box };
+  const w = pendText === undefined ? {} : { __nvSendText: pendText };
+  if (deferred) { w.__nvSentFromPend = 1; }
+  const sb = { console, String, window: w };
+  vm.createContext(sb);
+  vm.runInContext('var _i=' + JSON.stringify(null) + ';', sb);
+  vm.runInContext('var _i={value:' + JSON.stringify(box) + '}; var _t=' + JSON.stringify('النص المؤجل') + ';' + helperLine + ';nvBoxClear();', sb);
+  return { box: sb._i.value, win: w };
+}
+const kept = runClear('كلام جديد بكتبه', true);
+check(kept.box === 'كلام جديد بكتبه', 'الفرع اللي بيرجع بدري بيمسح مسودة فتحي');
+check(kept.win.__nvSendText === null, 'والنص المؤجل فضل مسلّح بعد فرع بيرجع بدري (هيتكرر في الرسالة اللي بعدها)');
+const cleared = runClear('النص المؤجل', true);
+check(cleared.box === '', 'والخانة اللي فيها نفس النص المؤجل مابتتفضاشش');
+const normal = runClear('رسالة عادية', false);
+check(normal.box === '', 'الإرسال العادي مابقاش بيفضّي الخانة');
+
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
 process.exit(failed === 0 ? 0 : 1);

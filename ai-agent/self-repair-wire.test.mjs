@@ -20,7 +20,8 @@ check(/function nvSelfRepair\s*\(/.test(page), 'مفيش دالة إصلاح ف�
 check(/window\.nvSelfRepair=nvSelfRepair/.test(page), 'دالة الإصلاح مش متاحة');
 check(/function nvRepairHost\s*\(/.test(page), 'مفيش host للعمليات');
 check(/function nvRepairTrusted\s*\(/.test(page), 'مفيش trusted للقياس والتفعيل');
-check(/addMsg\('me',_t\);\s*\n\s*if\(_i\)\{_i\.value='';\}\s*\n\s*var _rp=await nvSelfRepair\(\);\s*\n\s*return;/.test(page), 'أمر «صلّح نفسك» مش موصول قبل الموديل، أو الرسالة مش متسجلة قبل تفريغ المربع');
+/* ٢٦ ديسمبر: التفريغ بقى nvBoxClear() (شرط المسودة) بدل _i.value='' المباشر. */
+check(/addMsg\('me',_t\);\s*\n\s*if\(_i\)\{nvBoxClear\(\);\}\s*\n\s*var _rp=await nvSelfRepair\(\);\s*\n\s*return;/.test(page), 'أمر «صلّح نفسك» مش موصول قبل الموديل، أو الرسالة مش متسجلة قبل تفريغ المربع');
 
 /* ٣) الأمر من الكلام العادي: ٥ صياغات على الأقل. */
 {
