@@ -25,6 +25,8 @@ const sb = {
   catRun: (id) => calls.push('run:' + id),
   catDownload: (id) => calls.push('dl:' + id),
   catMsg: (id, m) => calls.push('msg:' + id + ':' + m.slice(0, 20)),
+  setTimeout: (f) => { f(); },
+  nvCatProve: (id) => calls.push('prove:' + id),
 };
 vm.createContext(sb);
 for (const f of ['brainAllRow', 'brainAllPick']) {
@@ -65,6 +67,8 @@ check(vm.runInContext('window.__nvRunAfterDl', sb) === 'x1', 'وبيسجّل إ�
 state.installed = true; calls.length = 0;
 vm.runInContext('brainAllPick("x2")', sb);
 check(calls[0] === 'run:x2', 'متزل: المفتاح بيشغّل على طول');
+/* «منزّل» مش دليل إنه شغال: بعد التثبيت لازم يجربه بسؤال قصير ويعرض الرد أو سبب الفشل */
+check(calls.indexOf('prove:x2') > 0, 'المفتاح مابيجرّبش الموديل بعد التثبيت');
 
 calls.length = 0;
 sb.catRaw = (id) => ({ id, name: 'M', vendor: 'V', download: { mmproj: { bytes: 1 } } });

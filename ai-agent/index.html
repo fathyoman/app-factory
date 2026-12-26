@@ -2138,15 +2138,19 @@ function brainAllRow(r,isWeakest){
      برتقالي على الحد، أحمر مش هيشتغل. الحكم المكتوب بيفضل زي ما هو — اللون مش بديل عن الكلام. */
   var color=isWeakest?'#2563eb':(r.verdictKind==='fits'?'#059669':(r.verdictKind==='needs-ram'?'#b45309':'#b91c1c'));
   var st=catState(r.id);
-  var chosen=!!(st&&st.ok&&st.chosen);
-  var installed=!!(st&&st.ok&&st.installed);
+  /* الحالة التالتة: الجسر مابلّغش. «مش منزّل» ادّعاء مفيش دليل عليه — catRowHtml بتقول
+     «مش معروف من الجسر» في الحالة دي، والصفوف هنا لازم تقول نفس الكلام (بوابة الجودة، ٢٦ ديسمبر). */
+  var known=!!(st&&st.ok);
+  var chosen=known&&!!st.chosen;
+  var installed=known&&!!st.installed;
   var locked=!!r.mmproj; /* موديلات الصور مقفولة بسببها — نفس قاعدة catBtns */
   var chip=(r.verdictKind==='fits')?'<span class="bdg ok">ينفع</span>':
     (r.verdictKind==='never'?'<span class="bdg wr">مش هيتشغّل على الجهاز ده</span>':
      (r.verdictKind==='needs-ram'?'<span class="bdg wr">مش هيتشغّل دلوقتي</span>':
       '<span class="bdg wr">'+(r.verdictLabel||'')+'</span>'));
   var disk=(r.verdictKind==='no-disk')?'<span class="bdg wr">مساحة مش كفاية</span>':'<span class="bdg ok">مساحة كفاية</span>';
-  var inst='<span class="bdg '+(installed?'ok':'wr')+'">'+(installed?'منزّل':'مش منزّل')+'</span>';
+  var inst=known?'<span class="bdg '+(installed?'ok':'wr')+'">'+(installed?'منزّل':'مش منزّل')+'</span>'
+    :'<span class="bdg">مش معروف من الجسر</span>';
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> (مش نازل)'):'';
   var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
@@ -2193,6 +2197,10 @@ function brainAllPick(id){
   if(st&&st.ok&&st.installed){
     window.__nvRunAfterDl=null;
     catRun(id);
+    /* «منزّل» مش دليل إنه شغال: بنثبّته، ونسأله سؤال قصير، ونعرض ردّه أو سبب فشله.
+       قبل كده الزرار كان بيثبّت وخلاص — والمستخدم مايعرفش إذا كان بيرد أصلًا. */
+    catMsg(id,'بجرّب الموديل ده بسؤال قصير…');
+    setTimeout(function(){try{nvCatProve(id);}catch(e){catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));}},400);
     return;
   }
   window.__nvRunAfterDl=id;
@@ -2200,6 +2208,19 @@ function brainAllPick(id){
   /* الحالة بتتقرا من الجسر بعد الاختيار على طول: قبل كده كان فيه استنى ١٢٠٠ مللي، فالصف يبان
      مفتحش لحد ما الشاشة تعيد رسم نفسها. الجسر بيحفظ الاختيار قبل ما يرجع، فالقراءة هنا بتشوفه. */
   try{catRefresh();}catch(e){}
+}
+/* دليل التشغيل: سؤال واحد قصير للموديل المثبّت، والرد أو سبب الفشل على الصف نفسه. */
+function nvCatProve(id){
+  var b=brainB();
+  if(!b||!b.jobStart||!b.jobPoll){catMsg(id,'منزّل، بس مفيش جسر مهام في النسخة دي عشان أجرّبه.');return;}
+  var p=null;
+  try{p=offlineJob('ask','أنت نوفا على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
+  catch(e){catMsg(id,'الاختبار مابدا: '+((e&&e.message)||e));return;}
+  Promise.resolve(p).then(function(r){
+    if(r&&r.ok&&r.text){catMsg(id,'شغال: '+String(r.text).replace(/\s+/g,' ').slice(0,140));}
+    else{catMsg(id,'منزّل بس مش بيرد: '+String((r&&(r.reason||r.kind))||'سبب غير معروف'));}
+    try{catRefresh();}catch(e){}
+  },function(e){catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));});
 }
 function brainAllRender(){
   var box=document.getElementById('brainAllModels');
@@ -2230,6 +2251,19 @@ function brainAllRender(){
   }
   box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r));}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
+  catPoll();
+}
+/* الصف بيتحدّث لوحده وهو بينزّل: كل ثانية، وبس لما يكون فيه تنزيل شغال. مفيش تحديث على الفاضي. */
+var __catPollT=null;
+function catPoll(){
+  try{
+    if(__catPollT){clearTimeout(__catPollT);__catPollT=null;}
+    var bj={};try{bj=JSON.parse(brainB().statusJson());}catch(e){bj={};}
+    var stt=String(bj.state||'');
+    if(stt==='DOWNLOADING'||stt==='PARTIAL'){
+      __catPollT=setTimeout(function(){try{brainAllRender();}catch(e){}catPoll();},1000);
+    }
+  }catch(e){}
 }
 function catRefresh(){
   try{brainAllRender();}catch(e){}
