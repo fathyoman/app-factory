@@ -37,10 +37,12 @@ test('الخطيرة بتسأل ومش بتنفّذ من جوه الأداة', (
   assert.match(bodyOf('apply_update'), /nvOtaPendingGet\(/, 'apply_update مش بيقرا الحزمة المستنية');
   assert.doesNotMatch(bodyOf('self_repair'), /nvSelfRepair\(/, 'self_repair بيصلّح من غير تأكيد');
   assert.doesNotMatch(bodyOf('download_library'), /nvDlRun\(|downloadParts\(/, 'download_library بينزّل من غير تأكيد');
-  /* الموديل: الكبير بيسأل، والصغير بيمشي زي الكود */
+  /* التنزيل: الأداة بتحضّر وتسأل بس. nvDlCmd هي اللي بتنفّذ (tg.run)، فنداءها = تنزيل قبل السؤال. */
   const dm = bodyOf('download_model');
-  assert.match(dm, /NV_DL_BIG/, 'download_model مابيفرقش بين كبير وصغير');
+  assert.doesNotMatch(dm, /nvDlCmd\(/, 'download_model بينادي nvDlCmd اللي بتنزّل فعلًا');
+  assert.doesNotMatch(dm, /\.run\(/, 'download_model بينادي run بنفسه');
   assert.match(dm, /aiDlPending/, 'download_model مابيسجّلش طلب مستني');
+  assert.match(dm, /أبدأ/, 'download_model مابيسألش قبل التنزيل');
 });
 
 test('قراءة بس: list_apps وcheck_engine وsee_toggle', () => {
@@ -57,4 +59,20 @@ test('التعريفات بتتحقن بالتوجيه، مش كلها في كل
     assert.ok(!general.includes("'" + n + "'"), 'الأداة بقت في القايمة العامة (بتتحقن دايمًا): ' + n);
   }
   assert.match(page, /NV_ROUTE_CAP=15/, 'سقف الأدوات اتغير');
+});
+
+test('«شوف معايا» بتوجّه لمجموعة control، فالأداة بتظهر في الجملة دي', () => {
+  const control = /\{id:'control',tools:\[[^\]]*\][\s\S]*?w:\{([^}]*)\}/.exec(page);
+  assert.ok(control, 'مجموعة control مش موجودة');
+  assert.ok(control[1].includes("'شوف':"), 'مفيش وزن لكلمة «شوف» في control');
+  assert.ok(control[0].includes("'see_toggle'"), 'see_toggle مش في control');
+});
+
+test('كتالوج الأدوات تحت سلك الإنذار (JSON زي ما البوابة بتقيسه)', () => {
+  const a = page.indexOf('var TOOLS=[{function_declarations:[') + 'var TOOLS=[{function_declarations:['.length;
+  const d = page.indexOf(']}];', a);
+  const arr = eval('[' + page.slice(a, d) + ']');
+  const size = JSON.stringify(arr).length;
+  console.log('  الكتالوج: ' + arr.length + ' أداة · ' + size + ' حرف JSON');
+  assert.ok(size < 30000, 'الكتالوج عدّى ٣٠٠٠٠: ' + size);
 });

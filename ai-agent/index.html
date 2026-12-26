@@ -5429,13 +5429,13 @@ var TOOLS=[{function_declarations:[
  {name:'open_link',description:'Open a web link in the device browser',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
  {name:'share_text',description:'Open the share sheet to share text with other apps',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
  {name:'copy_text',description:'Copy text to the clipboard',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
- {name:'apply_update',description:'Apply the update bundle waiting for his decision. Asks first; applying happens on his «أطبّق».',parameters:{type:'OBJECT',properties:{}}},
- {name:'download_model',description:'Download one on-device brain model. which = size label or model id. Big ones wait for his yes.',parameters:{type:'OBJECT',properties:{which:{type:'STRING'}},required:['which']}},
- {name:'download_library',description:'Download the big book library (gigabytes). Asks first; starts on his yes.',parameters:{type:'OBJECT',properties:{}}},
- {name:'list_apps',description:'List the apps installed on this phone, read from the app bridge.',parameters:{type:'OBJECT',properties:{}}},
- {name:'see_toggle',description:'Read «شوف معايا» state; pass on=true/false to switch it.',parameters:{type:'OBJECT',properties:{on:{type:'BOOLEAN'}}}},
- {name:'self_repair',description:'Nova self-repair. Asks first; runs on his «صلّح نفسك».',parameters:{type:'OBJECT',properties:{}}},
- {name:'check_engine',description:'Report the on-device engine: tier, installed, RAM, verdict.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'apply_update',description:'Apply the waiting update. Asks first.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'download_model',description:'Download a brain model. Asks first.',parameters:{type:'OBJECT',properties:{which:{type:'STRING'}},required:['which']}},
+ {name:'download_library',description:'Download the book library. Asks first.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'list_apps',description:'List installed apps.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'see_toggle',description:'Read/set «شوف معايا».',parameters:{type:'OBJECT',properties:{on:{type:'BOOLEAN'}}}},
+ {name:'self_repair',description:'Self-repair. Asks first.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'check_engine',description:'Engine: tier, RAM, verdict.',parameters:{type:'OBJECT',properties:{}}},
  {name:'calc',description:'Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of mental math',parameters:{type:'OBJECT',properties:{expression:{type:'STRING'}},required:['expression']}},
  {name:'now',description:'Get the current date, weekday and time in Cairo',parameters:{type:'OBJECT',properties:{}}},
  {name:'device_info',description:'Get phone model and Android version',parameters:{type:'OBJECT',properties:{}}},
@@ -5895,7 +5895,7 @@ var NV_ROUTE_GROUPS=[
  {id:'voice',tools:['speak','voice_note','play_music','stop_music','set_volume'],
   w:{'صوت':2,'اغنيه':3,'موسيقي':3,'=غني':2,'فويس':3,'=نوت':3,'اسمع':2}},
  {id:'control',tools:['connect_phone','phone_control','capabilities','device_info','phone_task','open_app','see_toggle'],
-  w:{'وصّل':3,'وصل':2,'اربط':3,'اقرن':3,'قرن':2,'التصحيح':3,'تصحيح':2,'لاسلكي':3,'شيزوكو':3,'شيزوكو':3,'قدرات':2,'القدرات':3,'تحكم':2,'التحكم':3,'موبايل':1}},
+  w:{'شوف':3,'معايا':2,'وصّل':3,'وصل':2,'اربط':3,'اقرن':3,'قرن':2,'التصحيح':3,'تصحيح':2,'لاسلكي':3,'شيزوكو':3,'شيزوكو':3,'قدرات':2,'القدرات':3,'تحكم':2,'التحكم':3,'موبايل':1}},
  {id:'app',tools:['connect_phone','phone_control','open_app','phone_task','inspect_screen','fill_form','device_info','now','list_apps'],
   w:{'يوتيوب':3,'واتساب':3,'تلجرام':3,'تليجرام':3,'فيسبوك':3,'فيس':2,'انستجرام':3,'انستا':3,'تيك':3,
      'تويتر':2,'خرائط':3,'خرايط':3,'جيميل':3,'تطبيق':2,'برنامج':2,'ابليكيشن':2,'افتح':1,'شغل':1,'اقفل':1,'ادخل':1}},
@@ -8018,15 +8018,31 @@ async function runToolInner(name,args){
   }
   if(name==='download_model'){
     var _dm=String((args&&(args.which||args.model))||'').trim();
-    if(!_dm){return 'أنهي موديل أنزّل؟ '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ');}
-    var _dr=null;try{_dr=nvDlCmd('نزّل '+_dm);}catch(e){_dr=null;}
-    if(!_dr){return 'الحجم ده مش في النسخة اللي على الموبايل. المتاح: '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ')+'.';}
-    if(_dr.action==='start'&&Number(_dr.bytes||0)>=NV_DL_BIG){
-      /* ٢ جيجا مش بتتنزّل من غير كلمة منه: بنسأل، والتنزيل بيبدأ على «نزّل» (nvDlConfirm). */
-      try{localStorage.setItem('aiDlPending',JSON.stringify({target:_dr.target,bytes:_dr.bytes,at:Date.now()}));}catch(e){}
-      return 'هنزّل '+_dr.target+' ('+nvMb(_dr.bytes)+'). أبدأ؟';
+    var _tg=nvDlTargets(),_want=null;
+    var _tier=null;try{_tier=nvBrainTierByName(_dm);}catch(e){_tier=null;}
+    if(_tier&&_tg['brain:'+_tier]){_want='brain:'+_tier;}
+    if(!_want&&/صوت|tiny|فوكال/.test(_dm)&&_tg.voice){_want='voice';}
+    if(!_want&&/تفريغ|asr/.test(_dm)&&_tg.asr){_want='asr';}
+    if(!_want){
+      var _ts=nvBrainTiers()||[];
+      for(var _ti=0;_ti<_ts.length;_ti++){if(_dm&&(_dm.indexOf(_ts[_ti].label)>=0||_dm.indexOf(_ts[_ti].model)>=0)){_want='brain:'+_ts[_ti].tier;break;}}
     }
-    return _dr.reply||'مش قادر أبدأ التنزيل دلوقتي.';
+    var _avail='الحجم ده مش في النسخة اللي على الموبايل. المتاح: '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ')+'.';
+    if(!_want){return _avail;}
+    var _t2=_tg[_want];
+    if(!_t2){return _avail;}
+    var _info=_t2.tier?nvBrainTierOf(_t2.tier):null;
+    var _st=nvBrainSt()||{};
+    if(_info&&_info.ramVerdict==='never'){
+      return 'مش هنزّل '+_t2.label+': محتاج '+_info.ramLabel+' رام، والموبايل كله '+((_st.totalMemMb||0)?(_st.totalMemMb+' ميجا'):'مش مقروء')+'.';
+    }
+    var _online=(typeof navigator!=='undefined'&&typeof navigator.onLine==='boolean')?navigator.onLine:true;
+    if(!_online){return 'النت واقف دلوقتي، فمش هبدأ تنزيل '+_t2.label+'.';}
+    /* الأداة بتحضّر بس: بتسجّل الطلب المستني وترجّع السؤال. التنزيل بيبدأ على «نزّل» (nvDlConfirm).
+       nvDlCmd مش بتتنادى هنا أبدًا — هي اللي بتنفّذ (tg.run)، والنداء ليها معناه تنزيل قبل السؤال. */
+    try{localStorage.setItem('aiDlPending',JSON.stringify({target:_want,bytes:_t2.bytes,at:Date.now()}));}catch(e){}
+    var _extra=(_info&&_info.ramVerdict==='short')?(' محتاج '+_info.ramLabel+' رام فاضية وفاضل '+(_st.availRamMb||0)+' ميجا، يعني ممكن ينزل ومش يشتغل.'):'';
+    return 'هنزّل '+_t2.label+' ('+(_t2.sizeText||nvMb(_t2.bytes))+').'+_extra+' أبدأ؟ قول «نزّل» وأنا أمشي.';
   }
   if(name==='download_library'){
     var _K=null;try{_K=window.NovaKnowledge||null;}catch(e){_K=null;}

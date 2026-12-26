@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-40",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "f7ec5a82d7cbd90eb6dc919362c3da03832b0a85a2d1bfb0d77f69a1d7b1a8d3"
+  },
+  "reason": "v126 بأمر الأب: download_model مابقاش بينادي nvDlCmd (اللي بتنزّل فعلًا) — بيحضّر الهدف ويسجّل aiDlPending ويسأل بس. والتعريفات اتقصّرت (الكتالوج JSON ٢٩٩٥١)، و«شوف معايا» خدت وزن في مجموعة control.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٧:٥٦ص): «الأداة تحضّر الهدف بس… متستدعيش nvDlCmd خالص» + «قصّر التعريفات… الهدف أقل من ٢٩٥٠٠… لو مش هينفع قوللي» + «ضيف وزن لـ«شوف معايا» في مجموعة control». v126، بوابة قبلها.",
+  "user_evidence": [
+    "فتحي عبر الأب: ٢٦ ديسمبر ٧:٥٦ص."
+  ],
+  "approved_at": "2026-12-26T07:56:00+02:00",
+  "expires_at": "2027-01-26T07:56:00+02:00",
+  "guard": false
+}
