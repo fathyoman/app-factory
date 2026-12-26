@@ -2,7 +2,7 @@
   "schema": 1,
   "guardian_version": "1.0.0",
   "product_baseline": "HEAD",
-  "generated_at": "2026-12-26T10:36:28.991Z",
+  "generated_at": "2026-12-26T10:52:06.904Z",
   "surfaces": [
     {
       "id": "voice-engine",
@@ -216,6 +216,7 @@
         "ota/bundles/Nova-web-v132-b1354.zip",
         "ota/bundles/Nova-web-v134-b1359.zip",
         "ota/bundles/Nova-web-v135-b1359.zip",
+        "ota/bundles/Nova-web-v136-b1359.zip",
         "ota/bundles/Nova-web-v14-b1312.zip",
         "ota/bundles/Nova-web-v16-b1312.zip",
         "ota/bundles/Nova-web-v17-b1312.zip",
