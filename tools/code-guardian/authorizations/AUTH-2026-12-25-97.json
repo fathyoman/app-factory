@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-97",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "39d811f5fca44c0cbcd1d47dc9aa4d69048dc0b0c800147d2caf8a72d8e175f3"
+  },
+  "reason": "v161 (بوابة v160): النداء اللي اتساب بالمهلة كان بيكمّل ويكتب TASKLEDGER/gateNote/toolbook، فالمحاولة التانية بنفس الأداة كانت تترفض بـ«اتعمل خلاص» — وده أسوأ لو الأداة كتابة. بقى في توكين __nvCall.abandoned، والكتابة التلاتة مربوطة بيه.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٩:١٣م): «v160 BLOCKED على بند واحد… لما المهلة تكسب علّم النداء إنه متروك، وتيل runToolCoreBody مايكتبش الليدجر ولا gateNote ولا toolbook… v161 على طول».",
+  "user_evidence": [
+    "بوابة v160: أداة بسقف ٦٠٠ms ووعدها خلص بعد ١٥٠٠ — التيل كتب TASKLEDGER والمحاولة التانية اتقالها «اتعمل خلاص»."
+  ],
+  "approved_at": "2026-12-26T21:16:00+02:00",
+  "expires_at": "2027-01-26T21:16:00+02:00",
+  "guard": false
+}

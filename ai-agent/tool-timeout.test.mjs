@@ -86,3 +86,34 @@ test('رسالة المهلة بالعربي وفيها الرقم ومن غير
   assert.match(t, /research/, 'اسم الأداة مش في الرسالة');
   assert.doesNotMatch(t, /اتعملت بنجاح/, 'الرسالة بتقول نجحت');
 });
+
+/* ===== بوابة v160: التسليم مش الإلغاء =====
+ * القياس اللي كشف العيب: أداة بسقف ٦٠٠ms ووعدها خلص بعد ١٥٠٠ — الموديل استلم «اتقفلت»، وبعدها
+ * الوعد الأصلي كتب TASKLEDGER، فالمحاولة التانية بنفس الأداة اتقالها «اتعمل خلاص» (طريق مسدود). */
+test('الوعد المتروك مايكتبش «اتعمل»: الجسم بيشوف علامة التسليم', async () => {
+  sb.__nvToolBusy = 0;
+  setCap(40);
+  let sawAbandoned = null;
+  let ledgerWrites = 0;
+  body(async (name, args, opts) => {
+    await new Promise((r) => setTimeout(r, 120));
+    const ab = !!(opts && opts.__nvCall && opts.__nvCall.abandoned);
+    sawAbandoned = ab;
+    if (!ab) { ledgerWrites++; }
+    return 'خلصت متأخر';
+  });
+  const out = await X.runToolCore('toast', {}, {});
+  assert.match(String(out), /فاتقفلت/, 'المهلة ماضربتش: ' + out);
+  await new Promise((r) => setTimeout(r, 220));
+  assert.equal(sawAbandoned, true, 'الجسم المتروك ماعرفش إنه اتساب — هيكتب «اتعمل» على حاجة ماتعملتش');
+  assert.equal(ledgerWrites, 0, 'الجسم المتروك كتب الليدجر');
+});
+
+test('كتابة الليدجر وgateNote وtoolbook مربوطة بعلامة التسليم في الكود', () => {
+  assert.match(page, /if\(!nvAbandoned\(\)\)\{gateNote\(name,kind,true,'',Date\.now\(\)-t0\);TASKLEDGER\[_lk\]=true;\}/,
+    'ليدجر المهمة بيتكتب من النداء المتروك');
+  assert.match(page, /if\(!nvAbandoned\(\)\)\{var _vo=nvToolOutcomeOf\(out\);nvToolbookNote\(name,_vo\.outcome,_vo\.code\);\}/,
+    'toolbook بيتكتب من النداء المتروك');
+  assert.match(page, /try\{__call\.abandoned=true;\}/, 'مفيش علامة تسليم وقت المهلة');
+  assert.match(page, /function nvAbandoned\(\)/, 'nvAbandoned مش موجودة');
+});
