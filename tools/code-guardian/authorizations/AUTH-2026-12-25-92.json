@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-92",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "92b0a0c23baaf97a4e8136e0e7a856c46768e5bddc88a20826d142728648a3a4"
+  },
+  "reason": "v156 بأساس 1368: (١) خطأ JavaScript غير معروف في الإطار المعزول بقى رفض (قايمة استثناء NV_PROBE_ERR_OK لـStorageManager)، (٢) بنود NOVA_NOTES[1368] للنسخة المنشورة. الاتنين لازمين قبل أي حزمة أساسها 1368.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٧:١٥م): «v156 تبقى فيها حاجة واحدة: أي خطأ JS غير معروف = رفض… عايز تست»؛ و٧:٥٦م: «باقي عندك v156 بأساس 1368».",
+  "user_evidence": [
+    "بوابة v155: حزمة فيها خطأ JS بتتطبق."
+  ],
+  "approved_at": "2026-12-26T19:58:00+02:00",
+  "expires_at": "2027-01-26T19:58:00+02:00",
+  "guard": false
+}
