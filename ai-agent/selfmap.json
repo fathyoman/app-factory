@@ -4968,7 +4968,7 @@
     {
       "kind": "tool",
       "id": "apply_update",
-      "label": "Apply the waiting update. Asks first.",
+      "label": "Apply the update bundle that is already downloaded and waiting for his decision. Use when he asks about the new version ",
       "line": 5432,
       "where": "ai-agent/index.html:5432",
       "keys": []
@@ -4976,7 +4976,7 @@
     {
       "kind": "tool",
       "id": "download_model",
-      "label": "Download a brain model. Asks first.",
+      "label": "Download one of the on-device brain models (خفيف / متوسط / قوي, or a model id). Use whenever he asks to download or inst",
       "line": 5433,
       "where": "ai-agent/index.html:5433",
       "keys": []
@@ -4984,7 +4984,7 @@
     {
       "kind": "tool",
       "id": "download_library",
-      "label": "Download the book library. Asks first.",
+      "label": "Download the big book library that the knowledge search reads from. Use when he asks to download the library. It is giga",
       "line": 5434,
       "where": "ai-agent/index.html:5434",
       "keys": []
@@ -4992,7 +4992,7 @@
     {
       "kind": "tool",
       "id": "list_apps",
-      "label": "List installed apps.",
+      "label": "List the apps actually installed on this phone, read live from the app bridge. Use whenever he asks which apps he has or",
       "line": 5435,
       "where": "ai-agent/index.html:5435",
       "keys": []
@@ -5000,7 +5000,7 @@
     {
       "kind": "tool",
       "id": "see_toggle",
-      "label": "Read/set «شوف معايا».",
+      "label": "Read the «شوف معايا» screen-watch state, or set it with on=true/false. Use when he asks whether it is on, or asks to tur",
       "line": 5436,
       "where": "ai-agent/index.html:5436",
       "keys": []
@@ -5008,7 +5008,7 @@
     {
       "kind": "tool",
       "id": "self_repair",
-      "label": "Self-repair. Asks first.",
+      "label": "Nova self-repair: check her own recent errors and fix what she can. Use when he says something is broken or asks her to ",
       "line": 5437,
       "where": "ai-agent/index.html:5437",
       "keys": []
@@ -5016,7 +5016,7 @@
     {
       "kind": "tool",
       "id": "check_engine",
-      "label": "Engine: tier, RAM, verdict.",
+      "label": "Report the on-device engine in numbers: the selected tier, whether its model file is installed, the RAM it needs and the",
       "line": 5438,
       "where": "ai-agent/index.html:5438",
       "keys": []

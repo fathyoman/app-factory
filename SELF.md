@@ -470,13 +470,13 @@
 | open_link | Open a web link in the device browser |  |
 | share_text | Open the share sheet to share text with other apps |  |
 | copy_text | Copy text to the clipboard |  |
-| apply_update | Apply the waiting update. Asks first. |  |
-| download_model | Download a brain model. Asks first. |  |
-| download_library | Download the book library. Asks first. |  |
-| list_apps | List installed apps. |  |
-| see_toggle | Read/set «شوف معايا». |  |
-| self_repair | Self-repair. Asks first. |  |
-| check_engine | Engine: tier, RAM, verdict. |  |
+| apply_update | Apply the update bundle that is already downloaded and waiting for his decision. Use when he asks about the new version  |  |
+| download_model | Download one of the on-device brain models (خفيف / متوسط / قوي, or a model id). Use whenever he asks to download or inst |  |
+| download_library | Download the big book library that the knowledge search reads from. Use when he asks to download the library. It is giga |  |
+| list_apps | List the apps actually installed on this phone, read live from the app bridge. Use whenever he asks which apps he has or |  |
+| see_toggle | Read the «شوف معايا» screen-watch state, or set it with on=true/false. Use when he asks whether it is on, or asks to tur |  |
+| self_repair | Nova self-repair: check her own recent errors and fix what she can. Use when he says something is broken or asks her to  |  |
+| check_engine | Report the on-device engine in numbers: the selected tier, whether its model file is installed, the RAM it needs and the |  |
 | calc | Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men |  |
 | now | Get the current date, weekday and time in Cairo |  |
 | device_info | Get phone model and Android version |  |

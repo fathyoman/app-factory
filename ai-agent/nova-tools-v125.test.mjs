@@ -68,13 +68,13 @@ test('«شوف معايا» بتوجّه لمجموعة control، فالأداة
   assert.ok(control[0].includes("'see_toggle'"), 'see_toggle مش في control');
 });
 
-test('كتالوج الأدوات تحت سلك الإنذار ٣٢٠٠٠ (JSON زي ما البوابة بتقيسه)', () => {
+test('كتالوج الأدوات تحت ٣١٥٠٠ (JSON زي ما البوابة بتقيسه)', () => {
   const a = page.indexOf('var TOOLS=[{function_declarations:[') + 'var TOOLS=[{function_declarations:['.length;
   const d = page.indexOf(']}];', a);
   const arr = eval('[' + page.slice(a, d) + ']');
   const size = JSON.stringify(arr).length;
   console.log('  الكتالوج: ' + arr.length + ' أداة · ' + size + ' حرف JSON');
-  assert.ok(size < 32000, 'الكتالوج عدّى ٣٢٠٠٠: ' + size);
+  assert.ok(size < 31500, 'الكتالوج عدّى ٣١٥٠٠: ' + size);
 });
 
 test('«نزّل» لوحدها بتنفّذ الطلب المستني — الكلمة اللي الأداة بتمليها لازم تشتغل', () => {
@@ -118,4 +118,23 @@ test('v128: فرع قايمة التطبيقات اتشال، والأداة ه�
   assert.match(page, /name==='list_apps'/, 'أداة list_apps مش موجودة');
   /* الدالة نفسها بتفضل: بوابة المشي على الكتب بتستخدمها كشرط «دي مش نية تطبيقات» */
   assert.match(page, /function nvAppsIntent\(/, 'nvAppsIntent اتشالت وهي مستخدمة في بوابة الكتب');
+});
+
+test('أوصاف السبعة كاملة: إيه هي، وإمتى تستخدمها، وإن الخطيرة بتسأل', () => {
+  const a = page.indexOf('var TOOLS=[{function_declarations:[') + 'var TOOLS=[{function_declarations:['.length;
+  const d = page.indexOf(']}];', a);
+  const arr = eval('[' + page.slice(a, d) + ']');
+  const by = Object.fromEntries(arr.map((t) => [t.name, String(t.description || '')]));
+  for (const n of NEW) {
+    assert.ok((by[n] || '').length >= 100, 'وصف قصير أوي: ' + n + ' (' + (by[n] || '').length + ' حرف)');
+    assert.match(by[n], /\bUse\b/, 'الوصف مابيقولش إمتى تستخدمها: ' + n);
+  }
+  /* الخطيرة: الوصف نفسه بيقول للموديل إنها بتسأل */
+  for (const n of ['apply_update', 'download_model', 'download_library', 'self_repair']) {
+    assert.match(by[n], /asks first|only when he|only on his|only started after/i, 'الوصف مابيقولش إنها بتسأل: ' + n);
+  }
+  /* اللي الموديل ممكن يجاوب عنها من دماغه: الوصف بيمنعه صريح */
+  for (const n of ['list_apps', 'download_model', 'check_engine']) {
+    assert.match(by[n], /never .*your own knowledge/i, 'الوصف مابيمنعش الجواب من الدماغ: ' + n);
+  }
 });
