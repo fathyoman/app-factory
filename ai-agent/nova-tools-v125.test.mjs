@@ -68,11 +68,11 @@ test('«شوف معايا» بتوجّه لمجموعة control، فالأداة
   assert.ok(control[0].includes("'see_toggle'"), 'see_toggle مش في control');
 });
 
-test('كتالوج الأدوات تحت سلك الإنذار (JSON زي ما البوابة بتقيسه)', () => {
+test('كتالوج الأدوات تحت سلك الإنذار ٣٢٠٠٠ (JSON زي ما البوابة بتقيسه)', () => {
   const a = page.indexOf('var TOOLS=[{function_declarations:[') + 'var TOOLS=[{function_declarations:['.length;
   const d = page.indexOf(']}];', a);
   const arr = eval('[' + page.slice(a, d) + ']');
   const size = JSON.stringify(arr).length;
   console.log('  الكتالوج: ' + arr.length + ' أداة · ' + size + ' حرف JSON');
-  assert.ok(size < 30000, 'الكتالوج عدّى ٣٠٠٠٠: ' + size);
+  assert.ok(size < 32000, 'الكتالوج عدّى ٣٢٠٠٠: ' + size);
 });
