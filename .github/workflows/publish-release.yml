@@ -70,6 +70,50 @@ jobs:
           echo "the run is a successful main build of this exact commit"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # الأمان (٢٦ ديسمبر): run بناء ناجح مش معناه إن الكوميت أخضر. nova-1356 اتنشر من af9efe22
+      # وci-test كان فاشل على نفس الكوميت: الوركفلو ده كان بيسأل «الـartifact جه من الكوميت ده؟»
+      # وعمره ما سأل «الكوميت ده أخضر؟». القاعدة دلوقتي fail-closed: مفيش أي كتابة إلا ومعانا
+      # ci-test success على نفس الـSHA، ومفيش ولا check-run فاشل عليه. و«مفيش ci-test خالص»
+      # ترفض كمان — الغياب مش دليل نجاح.
+      - name: The commit itself must be green (ci-test on this exact SHA, nothing failing)
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          REPO="${{ github.repository }}"
+          echo "commit under test: $SHA"
+
+          # ١) ci-test على نفس الكوميت. الغياب = رفض، والفشل = رفض، والنجاح لازم يكون موجود.
+          # أحدث تشغيل لـci-test على الكوميت ده: الغياب "none"، والفشل بيتقال بنصه.
+          CI=$(gh api "repos/$REPO/actions/workflows/ci-test.yml/runs?head_sha=$SHA&per_page=20" \
+            --jq '[.workflow_runs[] | .conclusion] | .[0] // "none"')
+          echo "newest ci-test on $SHA: $CI"
+          if [ "$CI" = "none" ]; then
+            echo "FATAL: no ci-test run exists on $SHA — nothing proves this commit was tested; refusing to publish"
+            exit 1
+          fi
+          if [ "$CI" != "success" ]; then
+            echo "FATAL: the newest ci-test on $SHA concluded '$CI' — refusing to publish a commit that is not green"
+            exit 1
+          fi
+
+          # ٢) ولا check-run فاشل على نفس الكوميت، بأي اسم. الرسالة بتقول اسم الفحص الفاشل.
+          gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" > /tmp/checks.json
+          TOTAL=$(jq -r '.total_count' /tmp/checks.json)
+          echo "check-runs on $SHA: $TOTAL"
+          if [ "$TOTAL" = "0" ]; then
+            echo "FATAL: no check-runs at all on $SHA — nothing proves this commit was tested; refusing to publish"
+            exit 1
+          fi
+          jq -r '.check_runs[] | select(.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped") | .name + " => " + (.conclusion // .status)' \
+            /tmp/checks.json > /tmp/bad-checks.txt || true
+          if [ -s /tmp/bad-checks.txt ]; then
+            echo "FATAL: checks on $SHA are not green — refusing to publish:"
+            cat /tmp/bad-checks.txt
+            exit 1
+          fi
+          echo "every check on $SHA is green, and ci-test succeeded on it"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # الأمان (٢٦ ديسمبر): البصمة بتتكتب وقت البناء (build-native) وبتتقارن هنا. من غير كده الهاش
       # المنشور كان بيتحسب وقت النشر، يعني بيقول «دي البايتات اللي بعتناها» مش «دي اللي اتجربت».
       - name: The bytes published must be the bytes this run built

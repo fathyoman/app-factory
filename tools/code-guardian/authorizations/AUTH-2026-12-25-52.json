@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-25-52",
+  "surfaces": ["apk-updater"],
+  "files": [".github/workflows/publish-release.yml"],
+  "accept": {
+    ".github/workflows/publish-release.yml": "ddebc478aa681d79103659293b27c4193952731f4a86bf0af43738583068a998"
+  },
+  "reason": "بوابة النشر بقت fail-closed على نفس الـSHA: خطوة جديدة قبل أي كتابة بتقرا أحدث ci-test على head_sha (غياب = رفض، غير success = رفض) وكل check-runs على الكوميت (أي واحدة مش success/neutral/skipped = رفض باسمها). السبب: nova-1356 اتنشر من af9efe22 وci-test فاشل عليه.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "فتحي وافق مباشرة (260816920): «اوفق» — نقلاً عن الأب ٢٦ ديسمبر ١٠:٢٥ص، مع شروط: ci-test success على نفس الـSHA، مفيش check-run فاشل، و«مفيش ci-test خالص» ترفض كمان.",
+  "user_evidence": ["فتحي عبر الأب: ٢٦ ديسمبر ١٠:٢٥ص — «اوفق» على تعديل publish-release.yml."],
+  "approved_at": "2026-12-26T10:25:00+02:00",
+  "expires_at": "2027-01-26T10:25:00+02:00",
+  "guard": false
+}
