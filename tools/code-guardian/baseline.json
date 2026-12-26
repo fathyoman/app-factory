@@ -2,13 +2,5 @@
   "renewed_at": "2026-12-23",
   "renewed_because": "خط الأساس اتجدّد على main بعد ما الـ25 مخالفة القديمة اتغطّت بالبصمة الجديدة (surfaces اتشالت منها files محذوفة، والبصمة اتبنت من جديد). مفيش مخالفة مسجّلة دلوقتي، وأي واحدة جديدة بتفشل البوابة.",
   "previous_count": 25,
-  "entries": [
-    {
-      "code": "RESEAL",
-      "path": "tools/code-guardian/seal.json",
-      "since": "ad1a15b",
-      "by": "build-nova-web.yml",
-      "at": "2026-12-26T13:37:09.444Z"
-    }
-  ]
+  "entries": []
 }
