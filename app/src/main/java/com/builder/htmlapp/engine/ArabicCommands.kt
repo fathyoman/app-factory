@@ -49,6 +49,8 @@ object ArabicParser {
     private val volUp = set("ارفع", "علي", "عالي", "زود", "زوّد", "كبر", "اعلي", "up")
     private val volDown = set("وطي", "وطّي", "اخفض", "نزل", "قلل", "صغر", "down")
     private val muteWords = set("اكتم", "كتم", "صامت", "ساكت", "mute")
+    /* أفعال ضبط الصوت: «خلي الصوت ٤٠» أمر واضح زي «ارفع الصوت». */
+    private val setVerbs = set("خلي", "خلى", "حط", "خليه", "خليها")
     private val volWords = set("الصوت", "صوت", "volume", "الرنه", "الميديا")
     private val callVerbs = set("اتصل", "اتصلي", "كلم", "كلمني", "كلملي", "رن", "رنلي", "call", "dial")
     private val smsVerbs = set("ابعت", "ابعتلي", "ارسل", "ارسلي", "بعت", "send", "text")
@@ -383,12 +385,23 @@ object ArabicParser {
             if (clk != null) p = Parsed(Cmd.SetAlarm(clk.first, clk.second), false)
         }
         // flashlight
-        if (p == null && toks.any { it in flashWords }) {
-            val off = toks.any { it in offWords }
+        /* كان `toks.any` على الرسالة كلها: «الضوء ده بيوجع عيني» كان بيولّع الكشاف. دلوقتي لازم
+           فعل أمر في أول الرسالة + كلمة الكشاف في أول كلمتين. أي شك ⇒ موديل. */
+        val flashAt = toks.indexOfFirst { it in flashWords }
+        val flashCmd = flashAt in 0..1 && toks.isNotEmpty() &&
+            (toks[0] in offWords || toks[0] in onWords)
+        if (p == null && flashCmd) {
+            val off = toks[0] in offWords
             p = Parsed(Cmd.Flash(!off), false)
         }
         // volume
-        if (p == null && toks.any { it in volWords } && !toks.any { it in settingsWords }) {
+        /* نفس العيب: «سمعت صوت ٣ مرات» كان بيحط الصوت ٣٪. دلوقتي فعل أمر في الأول + «الصوت» في
+           أول كلمتين، أو «الصوت <رقم>» في رسالة قصيرة. */
+        val volAt = toks.indexOfFirst { it in volWords }
+        val volCmd = toks.isNotEmpty() && !toks.any { it in settingsWords } && volAt >= 0 && (
+            ((toks[0] in volUp || toks[0] in volDown || toks[0] in muteWords || toks[0] in setVerbs) && volAt <= 1) ||
+                (volAt == 0 && toks.size <= 3))
+        if (p == null && volCmd) {
             val lvl = toks.mapNotNull { if (it.all { c -> c.isDigit() } ) it.toIntOrNull() else null }.firstOrNull()
             p = when {
                 toks.any { it in muteWords } -> Parsed(Cmd.Volume("mute", 0), false)
@@ -427,7 +440,14 @@ object ArabicParser {
             }
         }
         // search
-        if (p == null && first in searchVerbs) {
+        /* تعليم الأب (٢٦ ديسمبر): «دور» و«جوجل» كانوا في searchVerbs، فأي رسالة تبدأ بيهم كانت بتفتح
+           جوجل وترد «بدور على <النص المطبّع>» — حتى «دور» لوحدها في كلام عادي. الأفعال دي بقت
+           محتاجة صيغة أمر واضحة (دور على / دور لي / ابحث عن)، وأي شك ⇒ موديل. */
+        val searchNeedsPrep = first == n("دور") || first == n("دورلي") || first == n("جوجل") ||
+            first == n("جوجلي") || first == "google"
+        val searchHasPrep = toks.size > 1 && (toks[1] == n("على") || toks[1] == n("علي") ||
+            toks[1] == n("عن") || toks[1] == n("لي") || toks[1] == n("لى") || toks[1] == n("في"))
+        if (p == null && first in searchVerbs && (!searchNeedsPrep || searchHasPrep)) {
             var rest = toks.drop(1)
             var site = ""
             if (rest.size >= 2 && (rest[0] == "في" || rest[0] == "علي" || rest[0] == "علي")) {
