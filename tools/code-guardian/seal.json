@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "208e71148a4b7c3646a8fd65ccdb6b61ed5e590724ed388314b468f6fa88974c",
+  "self_pin": "33596f8c2238466812eeb7f50825328718d30c23830d89e18226cc8ffb9950e7",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "df032ae9b4661cd4aceac1a1bcc4251a12b2eb40f45aae1c520922dca46863ff",
-      "bytes": 1741037,
-      "lines": 20890
+      "sha256": "98a0bf75ad7cb140914dc15be0ae262394017a451a3d024756ba2199c188a273",
+      "bytes": 1742130,
+      "lines": 20896
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -35,9 +35,9 @@
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "sha256": "ab39039770d511fbc218ec04d1fd008857eadbdeb5de52e040323fd6a0b05bf5",
-      "bytes": 8466,
-      "lines": 104
+      "sha256": "13fabe5f28c533ea5e50150d08b7da261c413ac4199b31699a9106df9b536d4f",
+      "bytes": 9024,
+      "lines": 108
     },
     {
       "path": "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
@@ -71,21 +71,21 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
-      "sha256": "2d15ce32671421a60d68ffcbab4631f7b18f57aadfb44d911e6c46a3962672a3",
-      "bytes": 16867,
-      "lines": 324
+      "sha256": "fc7fb19b596d33fb1f5b035314efdc0e75365ca62e1eb2e5146c3d7232e0d6e4",
+      "bytes": 17026,
+      "lines": 325
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "b320f6d329d9dfa64083d33a9c9f19dab66dea42486b0ae138be7401a0dbaf75",
-      "bytes": 278755,
-      "lines": 4450
+      "sha256": "5cdf4be3a3567aeb283e6555b093780b11da9f352ce840c4d0e3e05b4dfb8753",
+      "bytes": 279021,
+      "lines": 4452
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
-      "sha256": "0aa3f6499fd4c4e89efedff6389e3ec12d8b3d74a0b60a403580b095ed9d46e9",
-      "bytes": 11706,
-      "lines": 227
+      "sha256": "2edc3511b79b9c28d500c02f35cc9164688c04f015b07fd0124202fd52d596b5",
+      "bytes": 13645,
+      "lines": 252
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaMemory.java",
@@ -239,9 +239,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt",
-      "sha256": "04fc517b014abbc93a5ab4eced601dcc5a48da057ee248e3bfd735ae2685f986",
-      "bytes": 9215,
-      "lines": 187
+      "sha256": "516873a0d966480e8c01b6d36564dc61d65ac47ab081580179d041e764919f5f",
+      "bytes": 11277,
+      "lines": 219
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/TypedTextGate.kt",
@@ -377,9 +377,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt",
-      "sha256": "82ae970717b192da41cbc0d39fe9c53ab55b9f0640e6e34a57952f145c89c060",
-      "bytes": 12998,
-      "lines": 295
+      "sha256": "5f987a2e0e7535fec3e9783c92a0787f6603db2eaa26d23e7546b2cf949d9692",
+      "bytes": 15077,
+      "lines": 318
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/share/OutboxStore.kt",
@@ -1320,5 +1320,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "dacd542dff33b36a9e57cd0a0aca6171b92e019baeb038a4759ed002583503aa"
+  "registry_sha256": "87ff9e06a7fd50008326a23187eb6516c739a784d59b69eecc5ee8629d295342"
 }
