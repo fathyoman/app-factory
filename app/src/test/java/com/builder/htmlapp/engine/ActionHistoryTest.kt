@@ -13,7 +13,12 @@ class ActionHistoryTest {
         override fun decide(system: String, user: String): String { users += user; return replies[minOf(users.size - 1, replies.size - 1)] }
     }
 
-    private class Ui(var tapOk: Boolean = true, var openOk: Boolean = true) : AgentLoop.UiController {
+    private class Ui(
+        var tapOk: Boolean = true,
+        var openOk: Boolean = true,
+        /** حزمة التطبيق المطلوب لو هو متثبت على الموبايل (فاضية = مش متثبت). */
+        var installed: String = "com.cam"
+    ) : AgentLoop.UiController {
         var n = 0
         override fun screenText(): String { n++; return "[0] Button \"s$n\"" }
         override fun tap(index: Int) = tapOk
@@ -22,6 +27,7 @@ class ActionHistoryTest {
         override fun back() = true
         override fun home() = true
         override fun openApp(name: String) = openOk
+        override fun packageOf(name: String) = installed
     }
 
     private val tap = "{\"action\":\"tap\",\"index\":0,\"text\":null,\"why\":\"x\"}"
@@ -38,10 +44,23 @@ class ActionHistoryTest {
         assertFalse(m.users[1], h.contains("تم"))
     }
 
-    @Test fun failedOpenAppIsRecordedAsFailed() {
-        val m = Model(listOf(open, done))
-        AgentLoop(m, Ui(openOk = false), 3, 0L).run("افتح الكاميرا") { }
-        assertTrue(m.users[1], history(m.users[1]).contains("- open_app ← فشل"))
+    /**
+     * ٢٦ ديسمبر: فتح تطبيق فشل بقى يوقف المهمة برسالة واضحة بدل ما تلفّ وتتهم تطبيق تاني
+     * (فتحي: «كلرنوت» وقفت على «com.fathyoman.aiagent مش مسموح»). الرسالة بتقول اسم اللي طلبه.
+     */
+    @Test fun failedOpenAppStopsWithTheAskedNameNotAnotherPackage() {
+        val out = AgentLoop(Model(listOf(open, done)), Ui(openOk = false, installed = "com.cam"), 3, 0L)
+            .run("افتح الكاميرا") { }
+        assertTrue(out, out.contains("Camera"))
+        assertTrue(out, out.contains("مش مسموح"))
+        assertFalse(out, out.contains("com.fathyoman.aiagent"))
+    }
+
+    @Test fun openAppThatIsNotInstalledSaysItWasNotFound() {
+        val out = AgentLoop(Model(listOf(open, done)), Ui(openOk = false, installed = ""), 3, 0L)
+            .run("افتح الكاميرا") { }
+        assertTrue(out, out.contains("مالقيتش تطبيق اسمه «Camera»"))
+        assertFalse(out, out.contains("مش مسموح"))
     }
 
     @Test fun successfulTapIsRecordedAsDone() {
