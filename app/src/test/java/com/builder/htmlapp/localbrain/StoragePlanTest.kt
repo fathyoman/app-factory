@@ -42,6 +42,31 @@ class StoragePlanTest {
         assertFalse(StoragePlan.temps(models, null, null, null, null, downloading = true, dbAssembled = false).contains(part))
     }
 
+    @Test fun the_old_copy_the_lock_and_the_catalog_part_are_all_temps() {
+        val models = tmp.newFolder("models2")
+        /* .old: الملف اللي ModelDownloader بيزحه قبل ما يحط الجديد مكانه.
+           .lock: قفل التنزيل. الاتنين بيفضلوا لو التنزيل اتقتل في نصه. */
+        val old = write(File(models, "tier.gguf.old"), 500)
+        val lock = write(File(models, "tier.gguf.lock"), 20)
+        /* موديل الكتالوج بيتنزّل في models/cat/<id>/ والـ.part بتاعه كان بيقعد هناك للأبد. */
+        val catDir = File(File(models, "cat"), "qwen3-4b")
+        catDir.mkdirs()
+        val catPart = write(File(catDir, "Qwen3-4B.gguf.part"), 300)
+        val catDone = write(File(catDir, "Qwen3-4B.gguf"), 900)
+
+        val idle = StoragePlan.temps(models, null, null, null, null, downloading = false, dbAssembled = false)
+        assertTrue("‎.old مش في المؤقتات", idle.contains(old))
+        assertTrue("‎.lock مش في المؤقتات", idle.contains(lock))
+        assertTrue("‎part جوه cat مش في المؤقتات", idle.contains(catPart))
+        assertFalse("الملف الكامل لموديل الكتالوج مش مؤقت", idle.contains(catDone))
+
+        /* تنزيل شغال: مفيش حاجة من دول بتتمسح — الـ.part بيكمّل منه، والـ.lock مقفول عليه. */
+        val busy = StoragePlan.temps(models, null, null, null, null, downloading = true, dbAssembled = false)
+        assertFalse("تنزيل شغال: مفيش .part بيتمسح", busy.contains(catPart))
+        assertFalse("ولا .lock", busy.contains(lock))
+        assertFalse("ولا .old", busy.contains(old))
+    }
+
     @Test fun library_parts_go_only_after_the_database_exists() {
         val knowledge = tmp.newFolder("knowledge")
         val p1 = write(File(knowledge, "part-1.gz"), 300)

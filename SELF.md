@@ -44,9 +44,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:3572
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:12381
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:12407
   - أزرار: صوّر، dockMute، dockEnd، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:15126
+- **الشاشة الحية** (live) — ai-agent/index.html:15166
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -288,7 +288,7 @@
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
 - **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, promiseCommand, memoryCommand, gateDecide, gateRevoke
-- **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): start, stop, isOn, status
+- **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): command, start, stop, requestMic, isOn, status
 
 ## الصلاحيات (29)
 | id | label | where |

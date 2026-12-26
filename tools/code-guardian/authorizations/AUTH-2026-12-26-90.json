@@ -1,0 +1,31 @@
+{
+  "id": "AUTH-2026-12-26-90",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "egyptian-voice"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt"
+  ],
+  "accept": {
+    "ai-agent/index.html": "f154ad22ece64c31c9c72668cc34a3436e8aa92f937327a71434a9f741ce828e",
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt": "6cf5213ccecc6c7fc80e15b911061149a7c0ba00788dea475b42f3387eb404ee"
+  },
+  "reason": "حزمة نوفا المجمّعة: توصيل أمر السماع بالشات في الصفحة (VoiceCommand/VoiceBridge + start()/stop() قبل أي موديل)، وهوك أوامر الموديل في الراوتر (ModelSelf.reply قبل الموزّع) عشان «نزّلي موديل» ما يروحش لتنزيل تطبيق. التعديلين توصيل بس.",
+  "per_file_reason": {
+    "ai-agent/index.html": "صفحة الشات — هوك أوامر الموديل + توصيل أمر السماع (start/stop والرد في الشات).",
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt": "الراوتر — هوك ModelSelf.reply قبل الموزّع العادي، أربع سطور."
+  },
+  "approved_by": "فا (المالك)",
+  "owner_authorization": "فا وافق بنفسه في الشات على كتابة الإذن على الملفين المحميين وتسليم الحزمة لبيان: «انا موافق» (١٠:١١:٤٨ م) ثم «اه ابعت» (١٠:١١:٥٢ م).",
+  "user_evidence": [
+    "رسالة فا: «انا موافق» — ٢٦ ديسمبر ٢٠٢٦، ١٠:١١:٤٨ م القاهرة (app chat chatevent-01MASZNMXH0000000000000000).",
+    "رسالة فا بعدها: «اه ابعت» — ٢٦ ديسمبر ٢٠٢٦، ١٠:١١:٥٢ م القاهرة (app chat chatevent-01MASZP94W0000000000000000).",
+    "سياق أول: فا كان رد «انا موافق» الساعة ١٠:٠٢ م (chatevent-01MASZ3G1W0000000000000000) على سؤال الأب: أفتح إذن باسم فا على الملفين المحميين وأسلّم لبيان، ولا نسيبها لبيان؟ والتأكيد الصريح بعدها هو اللي السجل بيمشي عليه."
+  ],
+  "approved_at": "2026-12-26T22:11:48+02:00",
+  "expires_at": "2027-01-26T22:11:48+02:00",
+  "guard": false
+}

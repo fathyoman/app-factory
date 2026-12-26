@@ -105,6 +105,13 @@ object ArabicRouter {
                     pending = null
                 }
             }
+            /* الموديلات: «ظبطي الموديل» / «إيه أحسن موديل عندي» / «نزّلي أحسن موديل» / «حالة الموديل».
+               الهوك هنا قبل الموزّع العادي، لأن «نزّلي موديل» كان بيتقري «تنزيل تطبيق» من بلاي ستور.
+               أي جملة من غير كلمة «موديل» بترجع null، فباقي الأوامر زي ما هي. */
+            val modelReply = com.builder.htmlapp.localbrain.ModelSelf.reply(ctx, text)
+            if (modelReply != null) {
+                return done(j, true, modelReply, (System.nanoTime() - t0) / 1e6, 0.0, "model")
+            }
             val parsed = ArabicParser.parse(text, appList(ctx))
             val t1 = System.nanoTime()
             if (parsed == null) {

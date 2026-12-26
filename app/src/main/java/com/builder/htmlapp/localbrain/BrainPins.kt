@@ -167,10 +167,18 @@ object BrainPins {
      * tiers are separated by the number itself, and the screen can say "not on this phone" instead of
      * promising a slower answer that never comes.
      */
-    fun ramVerdict(pin: GgufPin, freeRamBytes: Long, totalRamBytes: Long): String = when {
-        freeRamBytes >= pin.needFreeRamBytes -> RAM_FITS
-        totalRamBytes > 0L && pin.needFreeRamBytes >= totalRamBytes -> RAM_NEVER
-        else -> RAM_SHORT
+    fun ramVerdict(
+        pin: GgufPin,
+        freeRamBytes: Long,
+        totalRamBytes: Long,
+        file: java.io.File? = null
+    ): String {
+        val need = needBytes(pin, file)
+        return when {
+            freeRamBytes >= need -> RAM_FITS
+            totalRamBytes > 0L && need >= totalRamBytes -> RAM_NEVER
+            else -> RAM_SHORT
+        }
     }
 
     /**
@@ -226,18 +234,20 @@ object BrainPins {
         freeDiskBytes: Long,
         /* آخر البراميترين عشان أي نداء قديم بـlambda فضل يشتغل زي ما هو. */
         isInstalled: (GgufPin) -> Boolean = { true },
-        pins: List<GgufPin> = ALL
+        pins: List<GgufPin> = ALL,
+        /* ما يحتاجه التير من رام. التطبيق بيقراه من رأس الملف؛ الافتراضي رقم الجدول. */
+        needFor: (GgufPin) -> Long = { it.needFreeRamBytes }
     ): TierChoice {
         /* The owner's own choice is his, but a choice cannot outrank the phone it runs on: a tier
            whose file is not here, or one this phone cannot hold in memory, must not be pinned and then
            fail at the first question. It runs the best tier that is here and fits, and the choice it
            did not run is carried in [TierChoice.wanted] so the screen can say so in words. */
         byTier(override, pins)?.let { chosen ->
-            if (isInstalled(chosen) && ramFits(chosen, freeRamBytes)) {
+            if (isInstalled(chosen) && freeRamBytes >= needFor(chosen)) {
                 return TierChoice(chosen, REASON_PINNED, null, true)
             }
             val here = pins.filter(isInstalled)
-            val usable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+            val usable = here.firstOrNull { freeRamBytes >= needFor(it) && diskFits(it, freeDiskBytes) }
                 ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
                 ?: here.firstOrNull()
             if (usable != null) {
@@ -251,16 +261,16 @@ object BrainPins {
             /* Nothing installed at all: the wanted tier is offered, not pinned as if it were here. */
             return TierChoice(chosen, REASON_NOTHING_INSTALLED, chosen, false)
         }
-        val wanted = pins.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+        val wanted = pins.firstOrNull { freeRamBytes >= needFor(it) && diskFits(it, freeDiskBytes) }
             ?: ALL.firstOrNull { diskFits(it, freeDiskBytes) }
             ?: pins.lastOrNull() ?: SMALL
         val here = pins.filter(isInstalled)
         if (here.isEmpty()) return TierChoice(wanted, REASON_NOTHING_INSTALLED, null, false)
-        val runnable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+        val runnable = here.firstOrNull { freeRamBytes >= needFor(it) && diskFits(it, freeDiskBytes) }
             ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
             ?: here.first()
         val reason = when {
-            !ramFits(runnable, freeRamBytes) -> REASON_INSTALLED_SLOW
+            freeRamBytes < needFor(runnable) -> REASON_INSTALLED_SLOW
             runnable.tier != wanted.tier -> REASON_INSTALLED_FALLBACK
             else -> REASON_INSTALLED
         }
@@ -271,7 +281,59 @@ object BrainPins {
     fun slowOnThisPhone(pin: GgufPin, freeRamBytes: Long, freeDiskBytes: Long): Boolean =
         diskFits(pin, freeDiskBytes) && !ramFits(pin, freeRamBytes)
 
-    fun ramFits(pin: GgufPin, freeRamBytes: Long): Boolean = freeRamBytes >= pin.needFreeRamBytes
+    /**
+     * The context the engine actually opens for this tier: the light tier runs a longer context
+     * ([GgufEngine.LIGHT_CTX]) than the two bigger ones, and the KV cache it costs is part of the RAM
+     * the tier needs. Reading the table number alone missed that, so the light tier was quoted low.
+     */
+    fun engineContext(pin: GgufPin): Int =
+        if (pin.tier == TIER_SMALL) GgufEngine.LIGHT_CTX else GgufEngine.N_CTX
+
+    /** A header read is a few kilobytes, but the status line asks for it several times a second. */
+    private data class CachedMeta(val length: Long, val modified: Long, val meta: GgufRam.Meta?)
+    private val metaCache = java.util.concurrent.ConcurrentHashMap<String, CachedMeta>()
+
+    private fun metaOf(file: java.io.File?): GgufRam.Meta? {
+        if (file == null || !file.isFile) return null
+        return try {
+            val length = file.length()
+            val modified = file.lastModified()
+            val hit = metaCache[file.absolutePath]
+            if (hit != null && hit.length == length && hit.modified == modified) return hit.meta
+            val meta = GgufMeta.read(file)
+            metaCache[file.absolutePath] = CachedMeta(length, modified, meta)
+            meta
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Free RAM this tier needs, read from the file's own header; the table number only when the file
+     * is not on the phone. The header carries the layer count, the KV head count and the embedding
+     * width, so the number describes the file that will actually load instead of a number typed once
+     * by hand — the three table numbers were all wrong, and the 4B one (6 GB) kept the strongest tier
+     * off an 8 GB phone it runs on.
+     */
+    fun needBytes(pin: GgufPin, file: java.io.File? = null): Long {
+        val meta = metaOf(file) ?: return pin.needFreeRamBytes
+        val est = GgufRam.estimate(meta) ?: return pin.needFreeRamBytes
+        val want = engineContext(pin)
+        val ctx = if (meta.contextTrain > 0 && meta.contextTrain < want) meta.contextTrain else want
+        val kv = GgufRam.kvBytes(meta, ctx)
+        /* No KV to count (a header without the fields): the estimate's own total is the answer. */
+        return if (kv <= 0L) est.totalBytes else est.weightsBytes + kv + GgufRam.COMPUTE_BUFFER
+    }
+
+    /**
+     * هل رقم الرام للتير ده متحسوب من راس ملفه فعلًا (مش رقم الجدول المكتوب بإيد)؟
+     * [metaOf] فيها كاش، فالسؤال ده رخيص حتى لو الشاشة بتسأله كذا مرة في الثانية.
+     */
+    fun ramFromFile(pin: GgufPin, file: java.io.File? = null): Boolean = metaOf(file) != null
+
+    /** Fits the free RAM it needs right now, measured from the file when there is one. */
+    fun ramFits(pin: GgufPin, freeRamBytes: Long, file: java.io.File? = null): Boolean =
+        freeRamBytes >= needBytes(pin, file)
 
     fun diskFits(pin: GgufPin, freeDiskBytes: Long): Boolean = freeDiskBytes >= pin.needDiskBytes()
 

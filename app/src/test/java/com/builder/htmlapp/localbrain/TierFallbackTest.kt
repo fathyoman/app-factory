@@ -2,6 +2,7 @@ package com.builder.htmlapp.localbrain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import java.io.File
 import org.junit.Test
@@ -21,7 +22,7 @@ class TierFallbackTest {
     @Test
     fun the_held_pin_with_its_file_on_disk_is_the_answer_and_nothing_else_runs() {
         val r = resolve(held = BrainPins.MEDIUM, onDisk = all)
-        assertEquals(BrainPins.TIER_MEDIUM, r.pin.tier)
+        assertEquals(BrainPins.TIER_MEDIUM, r.pin!!.tier)
         assertEquals(TierFallback.Step.END_JOB, r.step)
         assertTrue("the first answer worked, so the log is empty", r.log.isEmpty())
         assertFalse(r.changed(BrainPins.MEDIUM))
@@ -36,7 +37,7 @@ class TierFallbackTest {
             exists = { it.tier in all },
             certain = { it.tier == BrainPins.TIER_SMALL }
         )
-        assertEquals(BrainPins.TIER_SMALL, r.pin.tier)
+        assertEquals(BrainPins.TIER_SMALL, r.pin!!.tier)
         assertEquals(TierFallback.Step.READ_FROM_DISK, r.step)
         assertTrue(r.log.first().contains("not complete"))
         assertTrue(r.changed(BrainPins.MEDIUM))
@@ -45,7 +46,7 @@ class TierFallbackTest {
     @Test
     fun a_held_number_with_no_file_behind_it_gives_way_to_the_file_on_disk() {
         val r = resolve(held = BrainPins.MEDIUM, onDisk = setOf(BrainPins.TIER_SMALL))
-        assertEquals(BrainPins.TIER_SMALL, r.pin.tier)
+        assertEquals(BrainPins.TIER_SMALL, r.pin!!.tier)
         assertEquals(TierFallback.Step.READ_FROM_DISK, r.step)
         assertTrue(r.changed(BrainPins.MEDIUM))
         assertEquals(
@@ -62,7 +63,7 @@ class TierFallbackTest {
             onDisk = setOf(BrainPins.TIER_POWER, BrainPins.TIER_MEDIUM),
             certain = setOf(BrainPins.TIER_MEDIUM)
         )
-        assertEquals("a half-downloaded 4b is not a tier", BrainPins.TIER_MEDIUM, r.pin.tier)
+        assertEquals("a half-downloaded 4b is not a tier", BrainPins.TIER_MEDIUM, r.pin!!.tier)
         assertEquals(TierFallback.Step.READ_FROM_DISK, r.step)
     }
 
@@ -71,7 +72,7 @@ class TierFallbackTest {
         /* The held tier is the medium one and its file is gone; a 4b file and a 0.6b file are there
            and neither is complete, so the smallest of the two is the answer. */
         val r = resolve(held = BrainPins.MEDIUM, onDisk = setOf(BrainPins.TIER_POWER, BrainPins.TIER_SMALL), certain = emptySet())
-        assertEquals("the light tier is the one most likely to load", BrainPins.TIER_SMALL, r.pin.tier)
+        assertEquals("the light tier is the one most likely to load", BrainPins.TIER_SMALL, r.pin!!.tier)
         assertEquals(TierFallback.Step.SMALLEST_PRESENT, r.step)
         assertEquals(
             listOf(
@@ -95,12 +96,57 @@ class TierFallbackTest {
     }
 
     @Test
-    fun with_nothing_on_disk_it_keeps_the_held_pin_and_says_so_instead_of_looping() {
+    fun with_nothing_on_disk_there_is_no_tier_and_the_refusal_says_so() {
+        /* كان بيرجّع الـpin الماسك زي ما هو، فالمحرك بيحاول يفتح ملف مش موجود. دلوقتي مفيش تير،
+           والرفض بكلام. */
         val r = resolve(held = BrainPins.MEDIUM)
-        assertEquals(BrainPins.TIER_MEDIUM, r.pin.tier)
+        assertNull(r.pin)
         assertEquals(TierFallback.Step.SMALLEST_PRESENT, r.step)
         assertEquals(3, r.log.size)
-        assertEquals("smallest-present failed: no model file on disk", r.log.last())
+        assertEquals("مفيش ملف موديل على الجهاز", r.refusal)
+        assertFalse(r.changed(BrainPins.MEDIUM))
+    }
+
+    @Test
+    fun a_complete_file_runs_even_when_free_ram_is_short() {
+        /* الملف الكامل بيفتح mmap من القرص فبيشتغل أبطأ مش بيقف. اللي اتمنع قبل كده كان رقم غلط
+           (٦ جيجا للـ4B)، والغلط ده اتصلّح من راس الملف — مش بمنع أي تير فوق الرام الفاضية. */
+        val r = TierFallback.resolve(
+            held = BrainPins.POWER,
+            exists = { it.tier == BrainPins.TIER_POWER },
+            certain = { it.tier == BrainPins.TIER_POWER },
+            ramKnown = { true },
+            freeRamBytes = 900_000_000L
+        )
+        assertEquals("الأقوى الكامل هو اللي بيشتغل", BrainPins.TIER_POWER, r.pin!!.tier)
+        assertEquals(TierFallback.Step.END_JOB, r.step)
+    }
+
+    @Test
+    fun a_tier_whose_ram_was_never_measured_is_refused_in_arabic() {
+        /* رقمه مش مقروء من ملفه: مابنوعدش بيه، والرفض بكلام عربي فيه الأرقام. */
+        val r = TierFallback.resolve(
+            held = BrainPins.POWER,
+            exists = { it.tier == BrainPins.TIER_POWER },
+            certain = { it.tier == BrainPins.TIER_POWER },
+            ramKnown = { false },
+            freeRamBytes = 900_000_000L
+        )
+        assertNull("تير من غير رقم مقروء مايتشغّلش", r.pin)
+        assertEquals(TierFallback.Step.SMALLEST_PRESENT, r.step)
+        assertTrue("الرفض عربي: " + r.refusal, r.refusal.contains("مفيش موديل رقم رامه معروف"))
+        assertTrue("وفيه الرقم: " + r.refusal, r.refusal.contains("900 ميجا"))
+    }
+
+    @Test
+    fun an_incomplete_file_never_becomes_the_answer() {
+        val r = TierFallback.resolve(
+            BrainPins.MEDIUM,
+            exists = { it.tier == BrainPins.TIER_MEDIUM || it.tier == BrainPins.TIER_SMALL },
+            certain = { false },
+            ramKnown = { it.tier == BrainPins.TIER_SMALL }
+        )
+        assertEquals("الملف الصغير اللي رقمه معروف هو اللي بيشتغل", BrainPins.TIER_SMALL, r.pin!!.tier)
     }
 
     private fun source(rel: String): String? {

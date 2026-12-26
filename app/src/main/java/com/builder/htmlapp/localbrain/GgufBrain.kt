@@ -119,7 +119,9 @@ object GgufBrain {
             AndroidProbes.availRamBytes(app),
             AndroidProbes.freeBytes(dir),
             isInstalled = { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok },
-            pins = pins(app)
+            pins = pins(app),
+            /* الرام المطلوبة من رأس الملف اللي على الجهاز، مش رقم مكتوب في الجدول. */
+            needFor = { candidate -> BrainPins.needBytes(candidate, modelFile(app, candidate)) }
         )
     }
 
@@ -188,11 +190,14 @@ object GgufBrain {
             held,
             exists = { File(modelFile(app, it).path).isFile },
             certain = { isComplete(app, it) },
-            fits = { BrainPins.ramFits(it, freeRam) }
+            ramKnown = { BrainPins.ramFromFile(it, modelFile(app, it)) },
+            freeRamBytes = freeRam,
+            needOf = { BrainPins.needBytes(it, modelFile(app, it)) }
         )
         /* Once per change, not once per read: the status line asks for this several times a second. */
         if (r.step != TierFallback.Step.END_JOB) {
-            val line = "tier held=" + held.tier + " running=" + r.pin.tier + " step=" + r.step.label + " | " + r.log.joinToString("; ")
+            val line = "tier held=" + held.tier + " running=" + (r.pin?.tier ?: "none") +
+                " step=" + r.step.label + " | " + r.log.joinToString("; ")
             if (line != lastTierLine) {
                 lastTierLine = line
                 android.util.Log.i(TAG_TIER, line)
@@ -200,7 +205,26 @@ object GgufBrain {
         } else if (lastTierLine.isNotEmpty()) {
             lastTierLine = ""
         }
-        return r.pin
+        /* Nothing fits: the held pin is only a name for the screen, and [tierRefusal] carries the
+           sentence. manager() refuses to open it, so a tier above the phone's memory is never loaded. */
+        return r.pin ?: held
+    }
+
+    /**
+     * Why no tier can run on this phone right now, in words with the numbers; empty when one can.
+     * Read on the same pass as [chosen] so the two cannot describe different states.
+     */
+    fun tierRefusal(ctx: Context): String {
+        val app = ctx.applicationContext
+        val freeRam = AndroidProbes.availRamBytes(app)
+        return TierFallback.resolve(
+            pinForJob(app),
+            exists = { modelFile(app, it).isFile },
+            certain = { isComplete(app, it) },
+            ramKnown = { BrainPins.ramFromFile(it, modelFile(app, it)) },
+            freeRamBytes = freeRam,
+            needOf = { BrainPins.needBytes(it, modelFile(app, it)) }
+        ).refusal
     }
 
     fun manager(ctx: Context): LocalBrainManager {
@@ -216,8 +240,11 @@ object GgufBrain {
             /* The epoch this manager belongs to: a tier change or an unload moves it, and the engine
                then refuses to open the model again for a wish the owner has already withdrawn. */
             val at = epoch
+            val refusal = tierRefusal(app)
             val fresh = LocalBrainManager(
                 engineFactory = {
+                    /* مفيش تير يشتغل على رام التليفون: الرفض بكلام ورقم، مش محاولة تحميل بتقع بـOOM. */
+                    if (refusal.isNotEmpty()) throw java.io.IOException(refusal)
                     /* The phone's memory is read at the moment the engine is used, not once at start:
                        the context ceiling is computed from it, because growing the context on a phone
                        eats the same RAM the model sits in. */
@@ -264,6 +291,9 @@ class GgufBrainInstall(
 ) {
 
     companion object {
+        /** Whether this process has already judged the stored download flag. */
+        @Volatile private var staleChecked = false
+
         /**
          * Which hosts a redirect may land on. The download starts on the pinned host, but Hugging Face
          * answers /resolve/ with a 302 to its own CDN (us.aws.cdn.hf.co), so a single-host check kills
@@ -285,12 +315,26 @@ class GgufBrainInstall(
         val part = part()
         val check = if (final.isFile) GgufCheck.check(final, pin) else null
         val p = GgufBrain.prefs(ctx)
+        /* A process killed mid-download leaves the flag true, and the screen then says "downloading
+           42%" for ever. On the first read in a new process the flag is believed only when the
+           service that writes it is actually running; after that it is trusted, because a download
+           can start later in this process. */
+        val firstRead = !staleChecked
+        staleChecked = true
+        val downloading = DownloadFlags.stored(
+            p.getBoolean("downloading", false),
+            ModelDownloadService.isRunning(),
+            firstRead
+        )
+        if (!downloading && p.getBoolean("downloading", false)) {
+            try { p.edit().putBoolean("downloading", false).apply() } catch (_: Throwable) {}
+        }
         return BrainInstaller.inspect(
             configured = true,
             finalBytes = if (final.isFile) final.length() else 0L,
             partialBytes = if (part.isFile) part.length() else 0L,
             check = check,
-            downloading = p.getBoolean("downloading", false),
+            downloading = downloading,
             lastError = p.getString("error", "") ?: "",
             expectedBytes = pin.bytes,
             fileName = pin.file

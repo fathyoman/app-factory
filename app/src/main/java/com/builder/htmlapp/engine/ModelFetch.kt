@@ -169,7 +169,17 @@ object ModelDownloadController {
     @JvmStatic fun command(ctx: android.content.Context, arg: String?): String {
         val a = (arg ?: "").trim().lowercase()
         val d = destFor(ctx)
-        if (a == "download" || a == "تنزيل") return start(d)
+        if (a == "download" || a == "تنزيل") {
+            /* الحجم والبصمة بتوع التير المختار، مش بتوع الـ٠.٦B: كان بينزّل ملف ٠.٦B ويسميه باسم
+               التير التاني، يقول «اتحقق»، والشاشة تقول «مش منزّل» — وده كان بيحصل مع 4b مختار. */
+            val pin = target(ctx)
+            return start(
+                d,
+                size = pin.bytes,
+                sha256 = pin.sha256,
+                freeBytes = { com.builder.htmlapp.localbrain.BrainStorage.freeBytesFor(d) }
+            )
+        }
         if (a == "cancel") return cancel()
         val pin = target(ctx)
         return status(d) + "\nللتنزيل: /model download (" + pin.model + " · " + pin.sizeLabel() +

@@ -12,6 +12,30 @@ package com.builder.htmlapp.localbrain
  * - ناقص والنت موجود: كمّل من [partBytes] (Range)، مش من الصفر.
  * - ناقص والنت مقطوع: استنى — الشبكة هي اللي هتصحّي الخدمة لما ترجع.
  */
+/**
+ * The stored "downloading" flags, read as one answer.
+ *
+ * There are two download paths with two prefs files (`nova_gguf_brain` for the GGUF tier,
+ * `nova_brain_model` for LiteRT-LM), and the cleanup read only the second one. A GGUF download in
+ * flight therefore looked like nothing was running and its `.part` was deleted underneath it.
+ */
+object DownloadFlags {
+    fun running(service: Boolean, ggufFlag: Boolean, litertlmFlag: Boolean): Boolean =
+        service || ggufFlag || litertlmFlag
+
+    /**
+     * Whether a stored flag may be believed. A flag written by a process that was killed mid-download
+     * stays true forever, and the screen then says "downloading 42%" with nothing downloading. On the
+     * first read in a new process the flag is believed only if the service is actually running.
+     */
+    fun stored(stored: Boolean, serviceRunning: Boolean, firstReadInProcess: Boolean): Boolean =
+        when {
+            !stored -> false
+            firstReadInProcess && !serviceRunning -> false
+            else -> true
+        }
+}
+
 object ModelDownloadRule {
 
     /** هل نبدأ (أو نكمّل) تنزيل دلوقتي؟ */

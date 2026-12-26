@@ -11511,6 +11511,32 @@ function seeSync(){
     }
   }catch(e){}
 }
+/* «شغّلي السماع» و«اقفلي السماع» من الشات.
+   التصنيف مش هنا: الجسر بيسأل VoiceCommand في الكوتلن (وقواعده بتتفحص على الـJVM)، والصفحة
+   بتنادي start()/stop() بس. اللي بيرجع نص واحد: {action, say} — والـsay هو اللي بيتقال في الشات.
+   لو الجسر مش موجود (نسخة قديمة من الـAPK مع صفحة أحدث من الـOTA) بترجع null والرسالة بتكمل
+   مسارها للموديل زي الأول — مفيش رسالة بتتبلع. */
+function nvVoiceCommand(text){
+  if(!window.VoiceMode||typeof VoiceMode.command!=='function'){return null;}
+  var a='none';
+  try{a=String(VoiceMode.command(String(text||''))||'none');}catch(e){a='none';}
+  if(a!=='start'&&a!=='stop'){return null;}
+  if(a==='stop'){
+    try{VoiceMode.stop();}catch(e){}
+    return {action:'stop',say:'السماع وقف'};
+  }
+  var ok=false;
+  try{ok=!!VoiceMode.start();}catch(e){ok=false;}
+  if(ok){return {action:'start',say:'السماع شغال'};}
+  /* مابدأش: يا إذن المايك ناقص يا الخدمة اترفضت. بنفرّق بالحالة، وبنطلب الإذن بدل ما نسكت. */
+  var perm=false;
+  try{perm=!!JSON.parse(String(VoiceMode.status()||'{}')||'{}').permission;}catch(e){perm=false;}
+  if(!perm){
+    try{if(VoiceMode.requestMic){VoiceMode.requestMic();}}catch(e){}
+    return {action:'start',say:'محتاجة إذن المايك. وافق على الطلب اللي ظهر، وبعدين قولي «شغّلي السماع» تاني.',needPermission:true};
+  }
+  return {action:'start',say:'السماع مابدأش. جرّب تاني، ولو كرر افتح «تحكم نوفا» ← السماع الدايم.'};
+}
 /* «اقفلي» في الشات بيقفل «شوف معايا» فعلًا: الشريط يختفي، ومفيش كتلة تعليمات بعدها. */
 function nvSeeStop(txt){
   if(!SEE.on){return false;}
@@ -13536,6 +13562,20 @@ async function send(source){
        اللي تحت، فالنص المؤجل مايفضلش مسلّح ويتكرر في الرسالة اللي بعدها. */
     var nvBoxClear=function(){try{if(!window.__nvSentFromPend||String(_i.value||'').trim()===String(_t||'').trim()){_i.value='';}window.__nvSendText=null;}catch(e){}};
     if(nvSeeStop(_t)){return;}
+    /* «شغّلي السماع» / «اقفلي السماع»: أمر حتمي من الشات قبل أي موديل — زي «شوف معايا».
+       الرد بيتقال في الشات بس، مش بالصوت: السماع لسه بيفتح، وصوت نوفا نفسه بيتسمع. */
+    if(_t&&!pendingAttach){
+      var _vc=null;
+      try{_vc=nvVoiceCommand(_t);}catch(e){_vc=null;}
+      if(_vc){
+        addMsg('me',_t);
+        nvBoxClear();
+        addMsg('bot',_vc.say);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_vc.say);HIST.push({role:'model',text:_vc.say,ts:Date.now()});}catch(e){}
+        try{nvDayRemember('model',_vc.say);}catch(e){}
+        return;
+      }
+    }
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
       if(_t&&nvRepairIntent(_t)){
