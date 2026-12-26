@@ -2002,7 +2002,11 @@ function catDesc(m){
 function catDescJson(m){var d=catDesc(m);return d?JSON.stringify(d):'';}
 /* الحالة الحقيقية لكل موديل من الجسر: منزّل ولا لأ، ومختار ولا لأ. مفيش تخمين من الصفحة. */
 function catState(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
+     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
+     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
+     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){}
   var m=catRaw(id);if(!m||!A||!A.catalogCheck){return null;}
   var js=catDescJson(m);if(!js){return null;}
   try{return JSON.parse(A.catalogCheck(js)||'null');}catch(e){return null;}
@@ -2010,7 +2014,11 @@ function catState(id){
 /* تقدير الرام للموديل المنزّل: بيتقرا من رأس الملف نفسه على الجهاز (GgufMeta/GgufRam في الجسر)،
    مش من رقم الجدول. الموديل اللي لسه مش منزّل بيقول إن رقمه تقديري — ومابيدّعيش إنه محسوب. */
 function catRam(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
+     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
+     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
+     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){}
   var m=catRaw(id);var js=catDescJson(m);
   if(!A||!A.catalogRam||!js){return null;}
   try{var o=JSON.parse(A.catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
@@ -2121,7 +2129,11 @@ function catMsg(id,txt){
 /* التنزيل: بنختار الموديل الأول (ده اللي بيحدد pinForJob)، وبعدها الجسر بينزّل ويتحقق من البصمة.
    الرفض (مساحة/بصمة/شبكة) بييجي من الجسر بالكلام، والصفحة بتقوله زي ما هو. */
 function catDownload(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
+     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
+     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
+     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){}
   var b=catB();var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز للتنزيل.');return;}
   if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
@@ -2138,7 +2150,11 @@ function catDownload(id){
 }
 /* «شغّل ده»: الموديل اللي على الجهاز بيتشغّل من غير ما ينزل تاني — الاختيار بس. */
 function catRun(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
+     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
+     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
+     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){}
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز.');return;}
   if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
@@ -2152,7 +2168,11 @@ function catRun(id){
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
 function catDelete(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
+     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
+     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
+     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){}
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش معروف.');return;}
   if(!A||!A.catalogSelect||!A.catalogDelete){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
