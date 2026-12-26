@@ -284,7 +284,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val out = JSONObject()
         return try {
             val pin = GgufBrain.pinForJob(app)
-            val mgr = GgufBrain.manager(app)
+            val mgr = engineManager()
             val running = GgufBrain.chosen(app)
             val freeRam = AndroidProbes.availRamBytes(app)
             out.put("tier", pin.tier)
@@ -359,6 +359,19 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
     }
 
+    /** المحرك المختار للرد المحلي: gguf (llama.cpp) أو litertlm (LiteRT-LM). */
+    @JavascriptInterface
+    fun engineKind(): String {
+        if (!trusted.ok()) return ""
+        return EngineChoice.get(app).id
+    }
+
+    @JavascriptInterface
+    fun setEngineKind(id: String): Boolean {
+        if (!trusted.ok()) return false
+        return EngineChoice.set(app, EngineKind.of(id))
+    }
+
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
     @JavascriptInterface
     fun netKind(): String = if (!trusted.ok()) "" else netKindName()
@@ -409,7 +422,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                a tier that changed under the owner instead of hiding it. */
             val choice = GgufBrain.pick(app)
             val install = GgufBrainInstall(app, pin).state()
-            val mgr = GgufBrain.manager(app)
+            val mgr = engineManager()
             val file = GgufBrain.modelFile(app, pin)
             out.put("model", Build.MODEL ?: "")
             out.put("sdk", Build.VERSION.SDK_INT)
@@ -483,6 +496,22 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
+            /* المحرك المختار نفسه — الشاشة لازم تقول أي محرك بيخدم، مش بس حالته. */
+            val chosenEngine = EngineChoice.get(app)
+            out.put("engineKind", chosenEngine.id)
+            out.put("engineKindLabel", chosenEngine.label)
+            /* الملف اللي المحرك المختار بيقراه — مش ملف المحرك التاني. الشاشة كانت بتقرا حالة
+               ملف GGUF وهي بتتكلم عن محرك ممكن يكون LiteRT-LM. */
+            if (chosenEngine == EngineKind.LITERTLM) {
+                val lf = LocalBrain.modelFile(app)
+                out.put("engineFile", lf.name)
+                out.put("engineFileBytes", if (lf.isFile) lf.length() else 0L)
+                out.put("engineExpectedBytes", BrainModelPin.BYTES)
+            } else {
+                out.put("engineFile", pin.file)
+                out.put("engineFileBytes", if (file.isFile) file.length() else 0L)
+                out.put("engineExpectedBytes", pin.bytes)
+            }
             /* الـbackend اللي بيشتغل فعلًا دلوقتي، من المحرك نفسه مش من إعداد. "none" معناها
                مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
             out.put("backendInUse", mgr.backendInUse())
@@ -793,12 +822,20 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) "" else awaitJob("ask", system, user, GEN_DEADLINE_MS)
 
     /** The generation itself. Runs on the bridge thread, never on the page's thread. */
+    /**
+     * المحرك اللي بيخدم الرد دلوقتي: اللي فتحي اختاره، والافتراضي llama.cpp.
+     * الاتنين بيرجّعوا [LocalBrainManager]، فالمسار اللي فوق ما بيفرقش — الفرق في المصنع.
+     */
+    private fun engineManager(): LocalBrainManager =
+        if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.manager(app)
+        else GgufBrain.manager(app)
+
     private fun askNow(system: String, user: String): String {
         val out = JSONObject()
         val started = System.currentTimeMillis()
         try {
             val pin = GgufBrain.chosen(app)
-            val mgr = GgufBrain.manager(app)
+            val mgr = engineManager()
             when (val r = mgr.generate(system.ifBlank { null }, user)) {
                 is GenResult.Ok -> {
                     lastGen = r.metrics
@@ -874,7 +911,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             ctx = app,
             question = question,
             generate = { system, user ->
-                when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
+                when (val r = engineManager().generate(system.ifBlank { null }, user)) {
                     is GenResult.Ok -> { lastGen = r.metrics; r.text }
                     is GenResult.Failed -> throw IllegalStateException(r.reason)
                 }
@@ -907,7 +944,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun facts(): String = if (trusted.ok()) try {
         val pin = GgufBrain.chosen(app)
-        val mgr = GgufBrain.manager(app)
+        val mgr = engineManager()
         val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
         val availRam = AndroidProbes.availRamBytes(app)
         "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M" +
@@ -946,6 +983,72 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val t = text.trim()
         if (t.length < 3) return true
         return UNSURE.any { t.startsWith(it) }
+    }
+
+    /* ===== المساحة: أرقام حقيقية من الملفات نفسها، وتنضيف المؤقت (٢٦ ديسمبر) =====
+     *
+     * فتحي: «التطبيق ٦ جيجا — الستة دول بتوع إيه». الشاشة بقت تاخد الأرقام من هنا: كل مجلد
+     * وحجمه من `File.length()`، والفاضي من `StatFs`. والتنضيف بيمسح المؤقت بس، وبعد ما يحسب
+     * اللي هيتحرر ويقوله قبل ما يدوس. */
+
+    private fun modelsDir(): File = File(app.getExternalFilesDir(null) ?: app.filesDir, StoragePlan.MODELS)
+    private fun knowledgeDir(): File = File(app.filesDir, StoragePlan.KNOWLEDGE)
+    private fun embedDir(): File = File(app.filesDir, StoragePlan.EMBED)
+    private fun avatarDir(): File = File(app.filesDir, StoragePlan.AVATAR)
+    private fun stagedApk(): File = File(File(app.cacheDir, "apk-gate"), "staged.apk")
+
+    /** فيه تنزيل موديل شغال دلوقت؟ ساعتها `.part` بتاعه مابيتلمسش. */
+    private fun modelDownloading(): Boolean = try {
+        BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+    } catch (_: Throwable) { false }
+
+    /** الأجزاء بتتمسح بس لما القاعدة تكون اتجمّعت فعلًا (`salma.db` موجودة). */
+    private fun storageTemps(downloading: Boolean): List<File> = StoragePlan.temps(
+        models = modelsDir(),
+        knowledge = knowledgeDir(),
+        cache = app.cacheDir,
+        files = app.filesDir,
+        stagedApk = stagedApk(),
+        downloading = downloading,
+        dbAssembled = File(knowledgeDir(), "salma.db").isFile
+    )
+
+    @JavascriptInterface
+    fun storageJson(): String {
+        if (!trusted.ok()) return ""
+        return try {
+            val downloading = modelDownloading()
+            val sizes = StoragePlan.sizes(
+                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), app.cacheDir,
+                File(app.cacheDir, "apk-gate"), app.filesDir
+            )
+            val temps = storageTemps(downloading)
+            val free = AndroidProbes.freeBytes(modelsDir())
+            val extra = JSONObject()
+                .put("downloading", downloading)
+                .put("freeMb", if (free < 0L) -1L else free / (1024 * 1024))
+                .put("tempBytes", StoragePlan.tempBytes(temps))
+                .put("tempCount", temps.size)
+            StoragePlan.json(sizes, extra).toString()
+        } catch (t: Throwable) {
+            "{\"error\":" + jsQuote(t.message ?: "فشل قراءة المساحة") + "}"
+        }
+    }
+
+    @JavascriptInterface
+    fun storageClean(): String {
+        if (!trusted.ok()) return ""
+        return try {
+            val temps = storageTemps(modelDownloading())
+            val (freed, kept) = StoragePlan.clean(temps)
+            JSONObject()
+                .put("ok", true)
+                .put("freed", freed)
+                .put("kept", org.json.JSONArray(kept))
+                .toString()
+        } catch (t: Throwable) {
+            "{\"ok\":false,\"why\":" + jsQuote(t.message ?: "فشل التنضيف") + "}"
+        }
     }
 
     companion object {

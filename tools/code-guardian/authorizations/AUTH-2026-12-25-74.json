@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-74",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "fb302e8ad0546955cea67311c8ce851c42cb9eaef12eb6184ca66c3c1a8d2a43"
+  },
+  "reason": "شاشة المساحة في الإعدادات (٢٦ ديسمبر): صف بيعرض حجم كل مجلد من جسر NovaBrain.storageJson() — أرقام من File.length() وStatFs — وزرار «نضّف المؤقت» بيعرض اللي هيتحرر قبل ما يدوس، وبيستخدم nvB('storageClean').",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٣:٢٩م): «الافتراضي llama.cpp… الاختيار يتخزن ويفضل… لو المحرك المختار مش محمّل التقرير يقول كده صريح ومابيرجعش لـllama.cpp من غير ما يقول… الكتالوج يفلتر على المحرك المختار».",
+  "user_evidence": [
+    "الأب: ٢٦ ديسمبر ٣:٢٩م (شروط EngineKind)."
+  ],
+  "approved_at": "2026-12-26T16:22:00+02:00",
+  "expires_at": "2027-01-26T16:22:00+02:00",
+  "guard": false
+}
