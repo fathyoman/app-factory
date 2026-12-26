@@ -12377,9 +12377,49 @@ function nvModelAlias(txt){
   return null;
 }
 function nvCurrentPin(){try{return String(localStorage.getItem('aiModelPin')||'');}catch(e){return '';}}
+/* أحسن موديل ينفع على التليفون ده — من أرقام الجسر، مش من تخمين.
+   العتبة اللي فتحي حدّدها (٢٤ ديسمبر): فوق ١٠٠ ميجا على الداتا = يستنى الواي فاي؛ لحد العتبة = ينزل عادي.
+   ولو نوع الشبكة مش معروف، مش بننزّل: «مش عارف» مش إذن. */
+var NV_MOBILE_LIMIT=100*1024*1024;
+function nvBestModelPlan(j){
+  j=j||{};
+  var tiers=(j.tiers||[]).slice(),fit=[],i;
+  for(i=0;i<tiers.length;i++){var t=tiers[i];if(t&&t.ramFits&&t.diskFits){fit.push(t);}}
+  var best=null;
+  for(i=0;i<fit.length;i++){if(!best||Number(fit[i].bytes)>Number(best.bytes)){best=fit[i];}}
+  var lines=[];
+  lines.push('التليفون: '+String(j.model||'مش معروف')+' · رام فاضية '+(Number(j.availRamMb)||0)+' ميجا من '+(Number(j.totalMemMb)||0));
+  lines.push('مساحة فاضية: '+(Number(j.freeDiskMb)||0)+' ميجا');
+  if(!best){lines.push('مفيش موديل ينفع على الجهاز ده بأرقامه الحالية.');return {ok:false,best:null,lines:lines,blocked:'مفيش موديل ينفع'};}
+  lines.push('أحسن موديل ينفع: '+String(best.label||'')+' ('+String(best.model||'')+' · '+String(best.sizeLabel||'')+')');
+  if(best.installed){lines.push('ونازل خلاص على الموبايل — مش محتاج تنزيل.');return {ok:true,best:best,lines:lines,blocked:''};}
+  var kind=String(j.netKind||'unknown'),bytes=Number(best.bytes)||0;
+  var allowed=(kind==='wifi')||(kind==='mobile'&&(!!j.allowMobile||(bytes>0&&bytes<=NV_MOBILE_LIMIT)));
+  if(!allowed){
+    var why=kind==='none'?'مفيش شبكة':(kind==='unknown'?'مش عارف نوع الشبكة':'مستني الواي فاي');
+    lines.push(why+' — حجمه '+(Number(best.bytes)?Math.round(Number(best.bytes)/1048576):0)+' ميجا، ومش هبدأ على بياناتك.');
+    return {ok:false,best:best,lines:lines,blocked:why};
+  }
+  lines.push('هبدأ التنزيل دلوقتي على '+(kind==='wifi'?'الواي فاي':'بيانات الموبايل')+'.');
+  return {ok:true,best:best,lines:lines,blocked:''};
+}
 function nvModelCmd(txt){
   var t=nvProjNorm(txt);
   if(!t){return null;}
+  /* أمر واحد: يفحص إمكانات التليفون، يختار أحسن موديل بيقدر عليه، وينزّله — بس لو الشبكة مسموحة
+     بالعتبة. على الداتا وحجمه فوق ١٠٠ ميجا بيقول «مستني الواي فاي» ومايبدأش. */
+  if(/(افحص|افحصلي|قيس).*(امكانيات|إمكانيات|الجهاز|التليفون|الموبايل)|(نزل|نزّل).*(احسن|أحسن) موديل|(احسن|أحسن) موديل ينفع/.test(t)){
+    var _bb=brainB();
+    if(!_bb||!_bb.statusJson){return {action:'unknown',reply:'مش قادر أقرا حالة الموبايل: جسر الدماغ مش في النسخة دي.'};}
+    var _j={};try{_j=JSON.parse(_bb.statusJson()||'{}');}catch(e){_j={};}
+    var _pl=nvBestModelPlan(_j);
+    if(_pl.ok&&_pl.best&&!_pl.best.installed){
+      try{if(_bb.setTier){_bb.setTier(_pl.best.tier);}}catch(e){}
+      try{if(_bb.download){_bb.download();}else{_pl.lines.push('التنزيل مش موجود في النسخة دي — محتاج تحديث التطبيق.');}}
+      catch(e){_pl.lines.push('التنزيل مابدا: '+((e&&e.message)||e));}
+    }
+    return {action:'best',reply:_pl.lines.join('\n')};
+  }
   if(/ايه الموديلات|الموديلات المتاحه|ايه المتاح|قايمه الموديلات/.test(t)){
     var list=nvModelCatalog();
     var cur=nvCurrentPin()||'مفيش مثبت';
@@ -13939,6 +13979,21 @@ function nvTurnPrompt(p){
       window.__nvLastBrain=_bj||{};
       try{var _wv=nvTierVerdict(_bj);if(_wv){nvThinkNote(thinking,_wv);}}catch(e){}
       var _tj=null;
+      /* الموديل منزّل ومش محمّل؟ بنحمّله هنا فعلًا قبل السؤال (بحد أقصى ٢٠ ثانية، والعدّاد ظاهر في
+         الشريط). من غير كده الرد بيرجع «مش محمّل» وده كان بيبان كأن الموديل مش شغال. */
+      try{
+        var _bst={};try{_bst=JSON.parse(brainB().statusJson()||'{}');}catch(e){_bst={};}
+        if((Number(_bst.fileBytes)||0)>0&&!_bst.engineReady&&typeof brainB().loadTest==='function'){
+          bandStep('بحمّل الموديل…',0,0);
+          try{brainB().loadTest();}catch(e){}
+          for(var _li=0;_li<40;_li++){
+            await new Promise(function(z){setTimeout(z,500);});
+            var _bj3={};try{_bj3=JSON.parse(brainB().statusJson()||'{}');}catch(e){_bj3={};}
+            if(_bj3.engineReady){break;}
+            if(_bj3.engine&&String(_bj3.engine).indexOf('ERROR')>=0){break;}
+          }
+        }
+      }catch(e){}
       try{_tj=await offlineJob('ask',_lsys,text,localBudget());}catch(e){_tj=null;}
       if(turnGen!==CHATGEN){
         try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
