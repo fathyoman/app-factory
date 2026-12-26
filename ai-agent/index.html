@@ -12097,7 +12097,7 @@ async function send(source){
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
     /* نص مؤجل: بيتبعت من غير ما نلمس الخانة (فتحي ممكن يكون بيكتب حاجة جديدة). */
-    if(window.__nvSendText){_t=String(window.__nvSendText);window.__nvSendText=null;}
+    if(window.__nvSendText){_t=String(window.__nvSendText);}
     if(nvSeeStop(_t)){return;}
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
@@ -12966,6 +12966,9 @@ async function nvOtaAnswer(){
   try{if(window.NovaPin){NovaPin.paint();}}catch(e){}
   var inp=document.getElementById('input');
   var text=inp.value.trim();
+  /* نص مؤجل: هو اللي بيتبعت، والمسودة اللي في الخانة بتفضل مكانها. المقروض هنا لأن المسار
+     اللي بيبني الرسالة بياخد الخانة من جديد (بوابة الجودة، ٢٦ ديسمبر). */
+  if(window.__nvSendText){text=String(window.__nvSendText);window.__nvSendText=null;}
   var att=pendingAttach;
   if(!text&&!att){return;}
   var userSaid=text,visionFieldsTxt='';
@@ -13019,7 +13022,6 @@ async function nvOtaAnswer(){
      استثناء واحد: نص مؤجل اتبعت من غير ما يلمس الخانة، والخانة فيها مسودة تانية — مسودة فتحي
      ماتتمسحش (بوابة الجودة، ٢٦ ديسمبر). */
   if(!window.__nvSentFromPend||String(inp.value||'').trim()===String(shown||'').trim()){inp.value='';}
-  window.__nvSentFromPend=0;
   addMsg('me',shown);
   if(visionFieldsTxt){addMsg('bot','🔎 '+visionFieldsTxt);}
   var thinking=addMsg('bot','بيفكر');thinking.classList.add('think');
@@ -13536,7 +13538,7 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
-  }finally{NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
+  }finally{try{window.__nvSentFromPend=0;}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();

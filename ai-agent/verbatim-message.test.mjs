@@ -28,9 +28,21 @@ test('no gate writes over the typed text: the only rewrites are attachment text'
       w.includes("text='لخصلي المرفق ده باختصار'") ||
       w.includes("text='علق على الصورة دي") ||
       w.includes('[الصورة "') ||
-      w.includes('[محتوى الملف المرفق'),
+      w.includes('[محتوى الملف المرفق') ||
+      /* ٢٦ ديسمبر (الإرسال المؤجل): النص المؤجل هو كلام فتحي نفسه اللي اتخزن لما كان التطبيق مشغول،
+         مش بوابة بتحرّف رسالة جديدة. الخانة بتفضل فيها مسودته — التفريغ بقى مشروط تحت. */
+      w.includes('window.__nvSendText'),
   );
   assert.deepEqual(writes, allowed, 'فيه بوابة بتكتب مكان نص المستخدم: ' + JSON.stringify(writes.filter((w) => !allowed.includes(w))));
+  /* الشرط اللي بيحمي المسودة: الخانة مابتتفضاشش لو النص المؤجل هو اللي اتبعت والخانة فيها كلام تاني. */
+  assert.ok(
+    page.includes("if(!window.__nvSentFromPend||String(inp.value||'').trim()===String(shown||'').trim()){inp.value='';}"),
+    'تفريغ الخانة مش مشروط بمسودة المستخدم',
+  );
+  assert.ok(
+    /\}finally\{try\{window\.__nvSentFromPend=0;\}catch\(e\)\{\}NV_TURN_GUARD\.leave\(\);/.test(page),
+    '__nvSentFromPend مش بيتصفّر في finally بتاع send()',
+  );
 });
 
 test('«كمّل» is passed verbatim; the cut reply goes to the context, not into his message', () => {
