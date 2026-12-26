@@ -251,7 +251,8 @@ class KnowledgeDownloaderTest {
         )
         val r = d.run(lying, target)
         assertFalse(r.ok)
-        assertTrue("السبب لازم يقول إن البصمة مش مطابقة: " + r.why, r.why.contains("البصمة"))
+        /* الكود الثابت، مش نص الرسالة: الصياغة بتتغير والسلوك لأ. */
+        assertEquals("archive_sha", r.code)
         assertFalse(target.exists())
     }
 
@@ -268,7 +269,7 @@ class KnowledgeDownloaderTest {
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
-        assertTrue(r.why.contains("فك الضغط"))
+        assertEquals("unpack", r.code)
         assertFalse(target.exists())
     }
 

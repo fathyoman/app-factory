@@ -46,7 +46,11 @@ class KnowledgeDownloader(
     private val rename: (File, File) -> Boolean = { a, b -> a.renameTo(b) },
     private val log: (String) -> Unit = {}
 ) {
-    data class Result(val ok: Boolean, val why: String)
+    /**
+     * [code] ثابت ومش بيتغير مع الصياغة: التستات بتقيسه هو، والنص العربي بيتغير براحته
+     * (تعليم الأب، ٢٦ ديسمبر). القيم: space / part / parts_bad / unpack / archive_sha / db.
+     */
+    data class Result(val ok: Boolean, val why: String, val code: String = "")
 
     private fun partFile(n: Int) = File(dir, "part-$n.gz")
 
@@ -59,7 +63,7 @@ class KnowledgeDownloader(
         val onDisk = m.parts.sumOf { p -> if (partFile(p.n).exists()) partFile(p.n).length() else 0L }
         if (!KnowledgeParts.canStart(freeBytes(), m, onDisk)) {
             val need = KnowledgeParts.neededBytes(m, onDisk) / (1024L * 1024L)
-            return Result(false, "مفيش مساحة كفاية: محتاج $need ميجا فاضية قبل ما أبدأ")
+            return Result(false, "مفيش مساحة كفاية: محتاج $need ميجا فاضية قبل ما أبدأ", "space")
         }
         val sizes = HashMap<Int, Long>()
         val shas = HashMap<Int, String>()
@@ -114,11 +118,11 @@ class KnowledgeDownloader(
         val wholeSha = try { unpack(parts, tmp) } catch (t: Throwable) { null }
         if (wholeSha == null) {
             tmp.delete()
-            return Result(false, "فك الضغط فشل — مفيش تركيب، والأجزاء زي ما هي")
+            return Result(false, "فك الضغط فشل — مفيش تركيب، والأجزاء زي ما هي", "unpack")
         }
         if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
             tmp.delete()
-            return Result(false, "بصمة الأرشيف مش مطابقة — مفيش تركيب")
+            return Result(false, "بصمة الأرشيف مش مطابقة — مفيش تركيب", "archive_sha")
         }
         if (!tmp.exists() || tmp.length() <= 0L) { tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
         /* البصمة بتحكم على الأرشيف، والفحص ده بيحكم على اللي جواه. الاتنين قبل أي تبديل. */
