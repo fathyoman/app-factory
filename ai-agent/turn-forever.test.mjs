@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
+const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
 function fnSource(name) {
@@ -63,6 +65,12 @@ function logicSandbox() {
     },
   };
   vm.createContext(sb);
+  /* ٢٦ ديسمبر: رسالة الفشل بقت بتاخد الرقم من nvTryWindowMs (الرقم المعروض = المفروض)،
+     فالساندبوكس لازم يعرّفها مع ميزانية الدور. ده مش تغيير في اللي بيتقاس. */
+  const a = PAGE.indexOf('var NV_REQ_BUDGET_MS=');
+  const b = PAGE.indexOf('async function chatGeminiInner(');
+  vm.runInContext(String(PAGE).slice(a, b), sb);
+  vm.runInContext('nvBudgetInit();', sb);
   vm.runInContext(fnSource('nvTurnStep') + '\n' + fnSource('nvTurnFailText') + '\n' + fnSource('nvTurnWatchdog'), sb);
   return sb;
 }

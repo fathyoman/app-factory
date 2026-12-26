@@ -10117,13 +10117,26 @@ var NV_FIRST_TOKEN_MS=10000;
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
-var NV_MODEL_WAIT_MS=20000;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
+/* ٢٦ ديسمبر (فتحي، v151): الرسالة كانت بتقول «كل محاولة لحد ٤٠ ثانية» والقطع الفعلي ٤.٥ ثانية،
+   والمجموع المسموح للموديلات ٢٠ ثانية. على نت الموبايل ده كان بيقطع كل المزودين وينزل على
+   المحلي. الميزانية بقت هي مهلة الدور نفسها (٤٠ = رقم فتحي)، ونافذة المحاولة بتتشتق منها. */
+var NV_MODEL_WAIT_MS=NV_TURN_MAX_MS;
 var __nvB={t0:0,wait:0};
 function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
 function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
+/* نافذة المحاولة الواحدة: أول محاولة بتاخد نافذة حقيقية (١٤ ثانية) لأن أول توكن على نت الموبايل
+   بيتأخر أكتر من ٤.٥ بكتير، واللي بعدها بتاخد اللي فاضل من مهلة الدور — فالمجموع مايزيدش عن
+   NV_TURN_MAX_MS. الرقم اللي بيتقال لفتحي في الرسالة بيتحسب من نفس الدالة دي، مش رقم مكتوب. */
+var NV_FIRST_TRY_MS=14000;
+function nvTurnLeftMs(){return NV_TURN_MAX_MS-(Date.now()-__nvB.t0);}
+function nvTryWindowMs(mi){
+  var left=Math.min(nvBudgetLeftModel(),nvTurnLeftMs());
+  if(Number(mi)===0){return Math.max(1200,Math.min(NV_FIRST_TRY_MS,left));}
+  return Math.max(1200,left);
+}
 /* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
 function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
@@ -10161,7 +10174,8 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
       try{
         var ac9=new AbortController();var __a0=Date.now();
         if(sig){if(sig.aborted){return {ok:false,err:'__nvAbort'};}try{sig.addEventListener('abort',function(){try{ac9.abort();}catch(e){}});}catch(e){}}
-        var __cap=liveOn?6000:(window.__nvQuick?4000:(mi<2?4500:9000));
+        /* ٢٦ ديسمبر: كان ٤٥٠٠/٩٠٠٠ ثابتة. بقى من nvTryWindowMs — نفس الرقم اللي الرسالة بتقوله. */
+        var __cap=liveOn?6000:nvTryWindowMs(mi);
         window.__nvTmo=setTimeout(function(){ac9.abort();},Math.max(1200,Math.min(__cap,nvBudgetLeftModel())));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:nvToolDecls(msgs)),generationConfig:nvGC(GMODELS[gmIdx])})
@@ -12873,7 +12887,8 @@ function nvTurnFailText(why,maxMs,kept){
   var w=String(why==null?'':why).trim();
   try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
   if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
-  return 'حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000)+' ثانية) وماوصلش رد. '
+  /* الرقم المعروض = المدة المفروضة فعلًا (nvTryWindowMs(0))، مش رقم مكتوب في النص. */
+  return 'حاولت مرتين على كل مزود (أول محاولة لحد '+Math.round(nvTryWindowMs(0)/1000)+' ثانية، والباقي من '+Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000)+' ثانية) وماوصلش رد. '
     +'اللي منعها: '+w+'.'
     +(kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
 }
@@ -14276,7 +14291,7 @@ function nvTurnPrompt(p){
       var _why='';
       try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
       var _whyH=nvWhyHuman(_why||lastErr);
-      reply='حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round(NV_TURN_MAX_MS/1000)+' ثانية) وماوصلش رد. '
+      reply='حاولت مرتين على كل مزود (أول محاولة لحد '+Math.round(nvTryWindowMs(0)/1000)+' ثانية، والباقي من '+Math.round(NV_TURN_MAX_MS/1000)+' ثانية) وماوصلش رد. '
         +'اللي منعها: '+_whyH+'.'
         +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
       lastErr='__nvDeadline';srcTag='';
