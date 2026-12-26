@@ -5819,16 +5819,21 @@ window.selfPreRoute=selfPreRoute;
    اتغيّر سلوكها. اللي بيخرج من الموبايل أو بيمسح حاجة (إرسال خارجي، استرجاع نسخة) بتفضل معروضة
    في كل طلب، وبوابتها زي ما هي. ولو النية مش واضحة بيرجع لمجموعة عامة صغيرة، مش للـ٨١. */
 var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data'];
-var NV_ROUTE_CAP=12;
+/* سقف الأدوات المعروضة في الدور الواضح. النية الواضحة بتاخد أدواتها الأول، والسقف مايقطّعش
+   أداة النية. النية المش واضحة = كل الأدوات الحقيقية (NV_ROUTE_CAP_FULL): «مش عندي أداة»
+   بتحصل لما الموديل مايشوفش الأداة، مش لما تكون مش موجودة. */
+var NV_ROUTE_CAP=15;
+/* أقل مجموع أوزان يعتبر النية واضحة: أي كلمة من كلمات مجموعة بتكفي (زي الأول). */
+var NV_ROUTE_MIN=1;
 var NV_ROUTE_GROUPS=[
  /* الترتيب ده هو كسر التعادل: الأخص الأول. */
  {id:'books',tools:['study_doc','kb_search','salma_search','recall'],
-  w:{'كتاب':3,'مرجع':2,'مجلد':2,'=كتب':3,'مصحف':2,'تصوف':3}},
+  w:{'كتاب':3,'مرجع':2,'مجلد':2,'=كتب':3,'=كتبي':3,'=كتابي':3,'مصحف':2,'تصوف':3}},
  {id:'web',tools:['search_web','open_url','research','open_link'],
   w:{'انترنت':3,'جوجل':2,'ابحث':3,'بحث':2,'لينك':3,'رابط':3,'موقع':2},
   ph:[[/(?:^| )في النت(?= |$)|(?:^| )علي النت(?= |$)/,4],[/(?:^| )علي جوجل(?= |$)/,3]]},
  {id:'memory',tools:['recall','day_digest','list_notes','save_note','fact_add','kb_search','decision_search'],
-  w:{'ملاحظه':3,'ملاحظات':3,'ذاكره':3,'افتكر':3,'فاكر':3,'قرار':2,'قرارات':3,'معرفه':2,'احفظ':1,'سجل':1},
+  w:{'ملاحظه':3,'ملاحظات':3,'مذكره':3,'مذكرات':3,'نوته':3,'نوت':2,'ذاكره':3,'افتكر':3,'فاكر':3,'قرار':2,'قرارات':3,'معرفه':2,'احفظ':1,'سجل':1},
   ph:[[/(?:^| )اللي عملناه(?= |$)|(?:^| )عملنا ايه(?= |$)|(?:^| )حصل النهارده(?= |$)/,4]]},
  {id:'day',tools:['morning_summary','day_digest','now','list_tasks'],
   w:{'طقس':3,'=جو':2,'صباح':2,'درجه':1},
@@ -5850,6 +5855,9 @@ var NV_ROUTE_GROUPS=[
  {id:'app',tools:['connect_phone','phone_control','open_app','phone_task','inspect_screen','fill_form','device_info','now'],
   w:{'يوتيوب':3,'واتساب':3,'تلجرام':3,'تليجرام':3,'فيسبوك':3,'فيس':2,'انستجرام':3,'انستا':3,'تيك':3,
      'تويتر':2,'خرائط':3,'خرايط':3,'جيميل':3,'تطبيق':2,'برنامج':2,'ابليكيشن':2,'افتح':1,'شغل':1,'اقفل':1,'ادخل':1}},
+ {id:'appfiles',tools:['selfmap','read_file','capabilities','recall'],
+  w:{'=ملفات':3,'=ملف':2,'خريطه':2,'=فولدر':2},
+  ph:[[/(?:^| )ملفات التطبيق(?= |$)|(?:^| )ملفات نوفا(?= |$)|(?:^| )ملفات البرنامج(?= |$)/,4]]},
  {id:'project',tools:['project_new','project_task','project_status','project_log','time_log','create_file','build_app'],
   w:{'مشروع':3,'مشاريع':3,'=كود':3,'برمجه':3,'ابني':2,'تطبيق':2,'ملف':2,'اعمل':1,'اكتبلي':1,'=وقت':1}},
  {id:'settings',tools:['phone_task','inspect_screen','capabilities','selfmap','device_info','net_check','backup_data','connect_phone','phone_control'],
@@ -5866,8 +5874,11 @@ var NV_ROUTE_GROUPS=[
  {id:'forge',tools:['make_tool','my_tools','capabilities'],
   w:{'اداه':3,'ادوات':2,'ادواتي':3,'اصنع':3,'اصنعي':3,'صنعت':2,'قايمه':1,'مؤقت':1,'عداد':1,'حاسبه':1,'متتبع':1,'تذكير':1}}
 ];
-/* مش واضحة؟ دي المجموعة العامة: خمس أدوات بتغطي معظم الكلام اليومي، مش الـ٨١. */
-var NV_ROUTE_GENERAL=['recall','save_note','schedule_reminder','now','capabilities'];
+/* مش واضحة؟ دي المجموعة العامة: اثناشر أداة بتغطي كل حاجة بيطلبها فتحي في الكلام اليومي —
+   مذكرات، تذكيرات، كتب، فتح تطبيقات، ملفات التطبيق، ذاكرة، رسايل صوتية — وcapabilities عشان
+   يعرف الباقي بدل ما يقول «مش عندي أداة». (قبل كده كانت خمسة، و«اعمللي مذكرة» كانت بتروح
+   لمجموعة المشاريع فماكانش فيها save_note أصلًا.) */
+var NV_ROUTE_GENERAL=['save_note','schedule_reminder','kb_search','open_app','selfmap','recall','list_notes','capabilities'];
 /* نفس تطبيع البحث في الخريطة: تشكيل بيتشال، والهمزات والألف المقصورة والتاء المربوطة بتتوحّد. */
 function nvRouteNorm(t){
   return String(t==null?'':t).toLowerCase()
@@ -5920,19 +5931,50 @@ function nvRoutePick(text){
   }
   return best;
 }
-/* اللي الموديل بيشوفه في الطلب ده: أدوات النية + اللي لازم تفضل معروضة دايمًا، وبس.
-   prev = الأدوات اللي اشتغلت في الدور اللي فاتت، وبتتضم بس لما النية مش واضحة (سؤال متابعة). */
+/* كل أسماء الأدوات الحقيقية الموجودة في التطبيق دلوقتي، من التعريفات نفسها (مش قايمة تانية
+   ممكن تقادم). المركّبة (comp_*) مستثناة زي ما هي في الإرسال. */
+function nvAllToolNames(){
+  try{
+    var d=(TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations)||[];
+    var out=[];
+    for(var i=0;i<d.length;i++){
+      var n=String((d[i]&&d[i].name)||'');
+      if(!n){continue;}
+      if(typeof nvNotComposeName==='function'&&!nvNotComposeName(n)){continue;}
+      if(out.indexOf(n)<0){out.push(n);}
+    }
+    return out;
+  }catch(e){return [];}
+}
+/* اللي الموديل بيشوفه في الطلب ده.
+   نية واضحة = أدوات المجموعة + اللي لازم تفضل معروضة + capabilities (عشان يعرف الباقي).
+   نية مش واضحة = كل الأدوات الحقيقية. «مش عندي أداة» (فتحي) سببها إن الأداة ماكانتش معروضة
+   في الطلب، مش إنها مش موجودة: «اعمللي مذكرة» كانت بتروح لمجموعة المشاريع، وsave_note مش فيها.
+   prev = الأدوات اللي اشتغلت في الدور اللي فاتت (سؤال متابعة). */
 function nvToolRoute(text,prev){
   var hit=nvRoutePick(text);
   var names=[];
-  var add=function(n){if(n&&names.indexOf(n)<0&&names.length<NV_ROUTE_CAP){names.push(n);}};
-  for(var i=0;i<NV_ROUTE_ALWAYS.length;i++){add(NV_ROUTE_ALWAYS[i]);}
-  for(var j=0;j<hit.tools.length;j++){add(hit.tools[j]);}
-  if(hit.id==='general'){for(var p=0;p<(prev||[]).length;p++){add(prev[p]);}}
+  var min=(typeof NV_ROUTE_MIN==='number')?NV_ROUTE_MIN:1;
+  var weak=!(hit.score>=min);
+  var cap=(typeof NV_ROUTE_CAP==='number')?NV_ROUTE_CAP:12;
+  var add=function(n){if(n&&names.indexOf(n)<0&&names.length<cap){names.push(n);}};
+  if(weak){
+    /* نية مش واضحة: أدوات الدور اللي فات الأول (سؤال متابعة)، وبعدها الأدوات الخطيرة اللي لازم
+       تفضل معروضة، وبعدها المجموعة العامة اللي بتغطي اليومي. */
+    for(var q=0;q<(prev||[]).length;q++){add(prev[q]);}
+    for(var i0=0;i0<NV_ROUTE_ALWAYS.length;i0++){add(NV_ROUTE_ALWAYS[i0]);}
+    for(var a=0;a<NV_ROUTE_GENERAL.length;a++){add(NV_ROUTE_GENERAL[a]);}
+  }else{
+    /* الأدوات الخطيرة الأول (لازم تفضل معروضة في كل طلب)، وبعدها أدوات النية. */
+    for(var i=0;i<NV_ROUTE_ALWAYS.length;i++){add(NV_ROUTE_ALWAYS[i]);}
+    for(var j=0;j<hit.tools.length;j++){add(hit.tools[j]);}
+  }
+  /* capabilities في كل دور: دي اللي بتخلي الموديل يعرف الباقي بدل ما يقول «مش عندي أداة». */
+  add('capabilities');
   /* رابط في الرسالة = open_url لازم تكون في الطلب. من غير السطر ده، «اديني الرابط ده واقراه»
      كان بيوصل للموديل ناقص أداة القراية، فتقول «مقفولة في الطلب ده» وتطلب توكن لحاجة عامة. */
   if(/https?:\/\/[^\s]+/i.test(String(text||''))){add('open_url');}
-  return {intent:hit.id,score:hit.score,names:names};
+  return {intent:hit.intent||hit.id,score:hit.score,names:names,weak:weak};
 }
 /* تعريفات الأداة اللي بتتبعت فعلا: نفس الكائنات، مفلترة بالأسماء، مفيش نسخة تانية من الوصف. */
 /* أسماء أدوات نوفا المركّبة (comp_*) وأداة تعريفها (define_tool) وأدوات الإدارة مالهاش

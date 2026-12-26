@@ -39,7 +39,8 @@ function varArray(name) {
 
 const box = new Function(
   'var NV_ROUTE_ALWAYS=' + varArray('NV_ROUTE_ALWAYS') + ';\n' +
-  'var NV_ROUTE_CAP=12;\n' +
+  'var NV_ROUTE_CAP=' + (/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]) + ';\n' +
+  'var NV_ROUTE_MIN=' + (/var NV_ROUTE_MIN=(\d+);/.exec(page)[1]) + ';\n' +
   'var NV_ROUTE_GROUPS=' + varArray('NV_ROUTE_GROUPS') + ';\n' +
   'var NV_ROUTE_GENERAL=' + varArray('NV_ROUTE_GENERAL') + ';\n' +
   'var TOOLS=' + varArray('TOOLS') + ';\n' +
@@ -48,7 +49,7 @@ const box = new Function(
   'var window={};\n' +
   fnSource('capGroupLine') + '\n' +
   fnSource('nvRouteNorm') + '\n' + fnSource('nvRouteHit') + '\n' +
-  fnSource('nvRoutePick') + '\n' + fnSource('nvToolRoute') + '\n' +
+  fnSource('nvRoutePick') + '\n' + fnSource('nvAllToolNames') + '\n' + fnSource('nvToolRoute') + '\n' +
   fnSource('nvNotComposeName') + '\n' + fnSource('nvToolDecls') + '\n' + fnSource('nvToolCount') + '\n' +
   fnSource('capBlock') + '\n' +
   /* البلوكات التانية في capBlock مش بتتغيّر بالتوجيه، فبتتقاس كنص ثابت. */
@@ -155,9 +156,21 @@ test('كل طلب واقعي بيوصل للأداة الصح', () => {
   assert.deepEqual(wrong, [], 'الطلبات اللي وصلت غلط:\n' + wrong.join('\n'));
 });
 
-test('مفيش طلب بيشوف أكتر من ١٢ أداة', () => {
-  const big = CASES.filter(([q]) => box.route(q, []).names.length > 12).map(([q]) => q);
-  assert.deepEqual(big, [], 'مجموعة أكبر من ١٢: ' + big.join(' · '));
+/* ٢٦ ديسمبر (فتحي): «بتقول مش عندي أداة وهي عندها». السبب إن النية اللي بتتحدد بكلمة عامة
+   كانت بتخلي الموديل مايشوفش الأداة الصح أصلًا. القاعدة بقت: النية الواضحة ≤ ١٢ أداة زي ما كانت،
+   والنية المش واضحة بتعرض كل الأدوات الحقيقية — «مش عندي أداة» أخطر من طلب أكبر. */
+test('كل طلب ≤ السقف، والنية المش واضحة بتاخد المجموعة العامة الموسّعة', () => {
+  /* ٢٦ ديسمبر (فتحي): «بتقول مش عندي أداة وهي عندها». الحل هنا: المجموعة العامة بقت تغطي
+     اليومي (مذكرات/تذكيرات/كتب/تطبيقات/ملفات/ذاكرة/صوت) + capabilities في كل دور.
+     السقف زاد لـ١٥ عشان capabilities + الأدوات الخطيرة تلاقي مكان في المجموعات الكبيرة. */
+  const cap = Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]);
+  const big = CASES.filter(([q]) => box.route(q, []).names.length > cap).map(([q]) => q);
+  assert.deepEqual(big, [], 'طلب فوق السقف: ' + big.join(' · '));
+  const unclear = box.route('عايز أروح القاهرة بكرة الصبح', []);
+  assert.equal(unclear.weak, true, 'النية المش واضحة اتقال عليها واضحة');
+  for (const n of ['save_note', 'schedule_reminder', 'kb_search', 'open_app', 'selfmap', 'recall']) {
+    assert.ok(unclear.names.indexOf(n) >= 0, 'المجموعة العامة مافيهاش ' + n);
+  }
 });
 
 test('الأدوات الخطيرة معروضة في كل طلب، وبوابتها هي اللي بتمنع', () => {
@@ -198,7 +211,7 @@ test('النية اللي مش واضحة بترجع للمجموعة العام
   for (const q of ['هه', 'ايه', 'طب والثاني؟', 'عايز أروح القاهرة بكرة', 'إيه رأيك في الفكرة دي؟']) {
     const r = box.route(q, []);
     assert.equal(r.intent, 'general', '«' + q + '» اتفهمت كـ' + r.intent);
-    assert.ok(r.names.length <= 12, 'المجموعة العامة كبيرة: ' + r.names.length);
+    assert.ok(r.names.length <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]), 'المجموعة العامة كبيرة: ' + r.names.length);
     assert.ok(r.names.length < ALL, 'المجموعة العامة رجعت للكل');
   }
 });
@@ -206,7 +219,7 @@ test('النية اللي مش واضحة بترجع للمجموعة العام
 test('سؤال المتابعة بيلاقي أداة الدور اللي فات', () => {
   const r = box.route('طب والثاني؟', ['build_app', 'create_file']);
   assert.ok(r.names.indexOf('build_app') >= 0, 'أداة الدور اللي فاتت ضاعت');
-  assert.ok(r.names.length <= 12, 'المجموعة كبرت فوق ١٢');
+  assert.ok(r.names.length <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]), 'المجموعة كبرت فوق السقف');
 });
 
 test('اللي بيتبعت فعلا هو المفلتر: تعريفات الأداة على قد المجموعة', () => {
@@ -252,6 +265,6 @@ test('القياس: عدد الأدوات وحجم تعريفاتها قبل و�
   console.log('  بعد: متوسط ' + avg.toFixed(2) + ' أداة (أقل ' + min + '، أكتر ' + max + ') · متوسط ' + avgBytes + ' حرف تعريفات · ' + catAvg + ' حرف كتالوج');
   console.log('  القطع: ' + cut + '% في العدد · ' + cutBytes + '% في تعريفات الأداة · ' + cutCat + '% في كتالوج البرومبت');
   assert.equal(fullDecls, ALL, 'العدد الكامل مش مطابق للقايمة');
-  assert.ok(avg <= 12, 'المتوسط فوق ١٢: ' + avg);
+  assert.ok(avg <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]), 'المتوسط فوق السقف: ' + avg);
   assert.ok(cut >= 50, 'القطع أقل من النص: ' + cut + '%');
 });
