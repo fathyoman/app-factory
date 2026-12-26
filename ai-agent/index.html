@@ -2864,6 +2864,24 @@ function nvCloudKeyReady(){
    word. No classifier and no guess at intent. "اكتب" (write) is not "كتب" (books), and كتابة
    (writing) is not كتاب, so neither one opens the index. */
 var BOOKS_WORD=/كتاب(?![\u0629\u0647])|^(?:و|ف|ل|ك|ال|وال|فال|بال|كال|لل)*(?:كتب|كتبك|كتبي|كتبه)$|^(?:book|books|library)$/;
+/* المشي على الكتب المشحونة مسموح بس لو الرسالة سؤال كتب فعلًا، ومش أمر.
+   من غير الشرط ده المشي كان بيشتغل على كل رسالة: أي رسالة كلماتها موجودة في الـ١٩ كتاب
+   كانت هتترد عليها بمقتبس قبل الموديل وقبل مسار الأدوات — وده «كلمة بتحرف الرسالة» بعينه.
+   الأمر (تذكير، تنزيل، فتح تطبيق، بدايات، قرار حزمة، إصلاح) مابيمشيش على الكتب أبدًا. */
+function nvBooksWalkAllowed(t){
+  var s=String(t||'').trim();
+  if(!s){return false;}
+  if(typeof booksAsked!=='function'||!booksAsked(s)){return false;}
+  try{
+    if(typeof nvMemIntent==='function'&&nvMemIntent(s)){return false;}
+    if(typeof nvDlCmd==='function'&&nvDlCmd(s)){return false;}
+    if(typeof nvAppsIntent==='function'&&nvAppsIntent(s)){return false;}
+    if(typeof nvInitCommand==='function'&&nvInitCommand(s)){return false;}
+    if(typeof nvOtaDecision==='function'&&nvOtaDecision(s)){return false;}
+    if(typeof nvRepairIntent==='function'&&nvRepairIntent(s)){return false;}
+  }catch(e){return false;}
+  return true;
+}
 function booksAsked(t){
   var s=String(t||'').toLowerCase();
   if(!s){return false;}
@@ -12683,10 +12701,10 @@ function nvDlWatch(){
          مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
          بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
       try{
-        /* سؤال الكتب ليه مساره هو تحت (جسر المهام + المقاطع بمصادرها)، فمابنشغّلش المشي
-           مرتين على نفس السؤال. أي سؤال تاني بياخد البحث المشحون هنا. */
-        var _bookRoute=typeof booksAsked==='function'&&booksAsked(_t);
-        if(NovaKnowledgePage.answerAsync&&!_bookRoute){
+        /* المشحونة بتشتغل بس على سؤال كتب حقيقي، ومش على أمر: غير كده الرسالة تروح للموديل
+           أو للأداة على طول من غير أي مشي. */
+        var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
+        if(NovaKnowledgePage.answerAsync&&_bookRoute){
           _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
             return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
           });

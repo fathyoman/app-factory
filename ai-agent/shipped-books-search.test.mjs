@@ -100,3 +100,49 @@ test('الذاكرة: «مالقيتش» مابيتحطش في سياق المو
   assert.doesNotMatch(page, /مفيش موديل اشتغل على السؤال ده/, 'جملة «مفيش موديل اشتغل» لسه موجودة');
   assert.match(page, /function nvMemMiss\(q\)\{\s*return 'مالقيتش حاجة في كلامك المحفوظ/, 'nvMemMiss لسه بيرجّع نص');
 });
+
+/* ---- الشرط: المشي على الكتب بس لسؤال كتب، ومش على أمر ---- */
+function fnOf(src, name) {
+  const start = src.indexOf('function ' + name + '(');
+  if (start < 0) { return null; }
+  const end = src.indexOf('\n}', start);
+  return end < 0 ? null : src.slice(start, end + 2);
+}
+const booksWord = /var BOOKS_WORD=[^;]*;/.exec(page);
+const booksAskedSrc = fnOf(page, 'booksAsked');
+const allowedSrc = fnOf(page, 'nvBooksWalkAllowed');
+
+test('الأوامر ماتروحش للكتب: «فكرني بكرة الصبح» و«نزّل المكتبة» و«افتح التطبيق الفلاني»', () => {
+  assert.ok(booksWord && booksAskedSrc && allowedSrc, 'دوال الشرط مش موجودة');
+  const asked = new Function(booksWord[0] + '\n' + booksAskedSrc + '\nreturn booksAsked;')();
+  for (const q of ['فكرني بكرة الصبح', 'نزّل المكتبة', 'افتح التطبيق الفلاني']) {
+    assert.equal(asked(q), false, 'السؤال اتقرا سؤال كتب: ' + q);
+  }
+  assert.equal(asked('الكتاب بيقول ايه في الصبر'), true, 'سؤال الكتب نفسه مااتقراش');
+});
+
+test('الشرط بيقفل على الأمر حتى لو فيه كلمة كتاب', () => {
+  assert.ok(allowedSrc, 'nvBooksWalkAllowed مش موجودة');
+  const allowed = new Function(
+    'booksAsked', 'nvMemIntent', 'nvDlCmd', 'nvAppsIntent', 'nvInitCommand', 'nvOtaDecision', 'nvRepairIntent',
+    allowedSrc + '\nreturn nvBooksWalkAllowed;'
+  )(
+    () => true,            // الرسالة سؤال كتب
+    () => false, () => true, // بس فيها «نزّل» → أمر
+    () => false, () => false, () => null, () => false
+  );
+  assert.equal(allowed('نزّل كتاب الصبر'), false, 'أمر تنزيل عدّى على الكتب');
+  const clean = new Function(
+    'booksAsked', 'nvMemIntent', 'nvDlCmd', 'nvAppsIntent', 'nvInitCommand', 'nvOtaDecision', 'nvRepairIntent',
+    allowedSrc + '\nreturn nvBooksWalkAllowed;'
+  )(() => true, () => false, () => false, () => false, () => null, () => null, () => false);
+  assert.equal(clean('الكتاب بيقول ايه في الصبر'), true, 'سؤال الكتب اتقفل');
+});
+
+test('الصفحة: مسار المشحونة مش بيتنفّذ على كل رسالة', () => {
+  assert.match(page, /var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed\(_t\);/, 'الشرط مش على المسار');
+  assert.match(page, /NovaKnowledgePage\.answerAsync&&_bookRoute/, 'المشي لسه بيتنادى من غير شرط');
+  assert.match(page, /if\(typeof nvMemIntent==='function'&&nvMemIntent\(s\)\)\{return false;\}/, 'شرط التذكير مش في القايمة');
+  assert.match(page, /nvDlCmd\(s\)\)\{return false;\}/, 'شرط التنزيل مش في القايمة');
+  assert.match(page, /nvAppsIntent\(s\)\)\{return false;\}/, 'شرط فتح التطبيق مش في القايمة');
+});
