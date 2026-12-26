@@ -172,7 +172,9 @@ object ArabicRouter {
             is Cmd.SetAlarm -> alarm(ctx, cmd)
             is Cmd.SetTimer -> timer(ctx, cmd)
             is Cmd.Url -> if (start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(cmd.url)))) "فتحت " + cmd.url else "معرفتش أفتح اللينك"
-            is Cmd.Search -> if (start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(cmd.url)))) "بدور على " + cmd.query else "معرفتش أفتح البحث"
+            /* تعليم الأب (٢٦ ديسمبر): النص اللي في cmd.query مطبّع (ة→ه، أ→ا) فكان بيرجع مكسور.
+               بنقول إن البحث فتح من غير ما نعيد نص المستخدم. */
+            is Cmd.Search -> if (start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(cmd.url)))) "فتحت البحث" else "معرفتش أفتح البحث"
             is Cmd.Folder -> folder(ctx, cmd)
             is Cmd.Install -> install(ctx, cmd)
             is Cmd.TellTime -> SimpleDateFormat("hh:mm a", Locale("ar")).format(Date())

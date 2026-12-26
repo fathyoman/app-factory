@@ -1553,13 +1553,19 @@ async function chatsInit(){
 }
 function chatsSave(){return DB.setMeta('chats',CHATS);}
 function chatAutoName(t){var c=CHATS.filter(function(x){return x.id===CUR;})[0];if(c&&c.name===DEFNAME){c.name=String(t).replace(/\s+/g,' ').trim().slice(0,28)||DEFNAME;chatsSave();}}
+/* تعليم الأب (٢٦ ديسمبر): الزرار كان بيسكت وقت الرد (`if(busy){return;}`) — المستخدم بيدوس
+   ومفيش أي رد فعل. دلوقتي الدوسة بتوقف الرد الشغال وتفتح المحادثة الجديدة، والرد المتأخر
+   مايرجعش للمحادثة الجديدة: nvStopTurn بيرفع CHATGEN، وsend() بيقارن turnGen بـCHATGEN قبل
+   أي كتابة في الشات. */
 async function chatNew(){
-  if(busy){return;}
+  var _stopped=false;
+  if(busy){try{nvStopTurn();_stopped=true;}catch(e){}try{await new Promise(function(r){setTimeout(r,60);});}catch(e){}}
   var id='c'+Date.now();CHATS.push({id:id,name:DEFNAME,ts:Date.now()});await chatsSave();
   await chatSwitch(id);
+  if(_stopped){try{nvSay('وقفت الرد اللي كان شغال، وفتحتلك محادثة جديدة.');}catch(e){}}
 }
 async function chatSwitch(id){
-  if(busy){return;}
+  if(busy){try{nvStopTurn();}catch(e){}try{await new Promise(function(r){setTimeout(r,60);});}catch(e){}}
   CHATGEN++;
   nvCoreCtx=null;
   CUR=id;await DB.setMeta('curChat',id);

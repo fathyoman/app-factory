@@ -178,4 +178,31 @@ class ArabicCommandsTest {
         // router would feel slow, while leaving room for a slow machine's tail.
         assertTrue("p95 " + p95 + " ms", p95 < 250.0)
     }
+
+    /* تعليم الأب (٢٦ ديسمبر): الكلام العادي مايعملش فعل على الجهاز.
+       «الضوء ده بيوجع عيني» كان بيولّع الكشاف، و«سمعت صوت ٣ مرات» كان بيحط الصوت ٣٪،
+       وأي «دور» في أول الرسالة كان بيفتح جوجل. */
+    @Test fun ordinaryTalkDoesNothing() {
+        for (t in listOf("الضوء ده بيوجع عيني", "سمعت صوت ٣ مرات", "الراجل ده نور")) {
+            val r = p(t)
+            assertTrue(t + " عمل فعل على الجهاز: " + (r?.cmd ?: ""), r == null || (r.cmd !is Cmd.Flash && r.cmd !is Cmd.Volume))
+        }
+    }
+
+    @Test fun searchNeedsACommandForm() {
+        assertTrue(p("دور")?.cmd !is Cmd.Search)
+        assertTrue(p("دور عليه")?.cmd !is Cmd.Search)
+        assertTrue((p("دور على أسعار الدولار")!!.cmd as Cmd.Search).url.contains("google.com/search"))
+        assertTrue((p("ابحث عن القاهرة")!!.cmd as Cmd.Search).url.contains("google.com/search"))
+    }
+
+    @Test fun flashlightNeedsAVerbFirst() {
+        assertTrue((p("ولع الكشاف")!!.cmd as Cmd.Flash).on)
+        assertNull(p("الضوء ده بيوجع عيني"))
+    }
+
+    @Test fun volumeNeedsAVerbFirst() {
+        assertEquals("set", (p("خلي الصوت 40")!!.cmd as Cmd.Volume).mode)
+        assertNull(p("سمعت صوت ٣ مرات"))
+    }
 }

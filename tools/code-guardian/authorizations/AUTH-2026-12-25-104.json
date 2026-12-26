@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-25-104",
+  "surfaces": [
+    "egyptian-voice"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
+    "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt": "8f0913dc6de40fdbb87229345f5fe67a694e5158c5ab156b6050722cb11f5f8f",
+    "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt": "8b67db99c3742521a4528c00709d576e36b33c13b99a2f81cd023e13925072ec"
+  },
+  "reason": "الراوتر النيتف: أفعال البحث بقت محتاجة صيغة أمر («دور على/دور لي/ابحث عن») مش أي «دور» · الكشاف والصوت بيتطابقوا على أول الرسالة بفعل أمر مش على أي كلمة في الرسالة · الرد على البحث مابقاش يعيد النص المطبّع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ١٠:٢٣م و١١:١٧م): «أفعال البحث تتحقق في أول الرسالة بس… ورد «بدور على X» مايرجعش النص المطبّع… flashWords وvolume أول الرسالة بس وبصيغة أمر، أي شك ⇒ موديل» + «نفّذ إصلاح الراوتر النيتف على طول».",
+  "user_evidence": [
+    "فتحي شاف بنفسه: أي رسالة تبدأ بـ«دور» بتفتح جوجل وترد بنص مكسور؛ و«الضوء ده بيوجع عيني» ولّع الكشاف."
+  ],
+  "approved_at": "2026-12-26T23:12:00+02:00",
+  "expires_at": "2027-01-26T23:12:00+02:00",
+  "guard": false
+}
