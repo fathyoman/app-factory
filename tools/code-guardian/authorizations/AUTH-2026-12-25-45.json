@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-45",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "644eed117d1826be24cf7c43a91e90d708c06220b22d4e48b1b363524bcfb476"
+  },
+  "reason": "v131 بأمر الأب: صف شاشة الموديلات (brainAllRow) بقى فيه مكان رسالة data-catmsg/catMsg-<id> عشان رفض catDownload/catRun يبان بدل ما يتبلع، والتحديث بعد الاختيار بقى فوري فورًا (نداء مباشر) بدل ١٢٠٠.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٩:١٨ص): «إصلاح ١+٢: عنصر رسالة في صف brainAllRow بنفس data-catmsg عشان الرفض يبان، وتحديث الحالة فورًا بعد الاختيار بدل ١٢٠٠ مللي… v131 = v130 + الكوميت بتاع التعليق، مع إصلاحات الموديلات فوقه.»",
+  "user_evidence": [
+    "فتحي عبر الأب: ٢٦ ديسمبر ٩:١٨ص."
+  ],
+  "approved_at": "2026-12-26T09:18:00+02:00",
+  "expires_at": "2027-01-26T09:18:00+02:00",
+  "guard": false
+}

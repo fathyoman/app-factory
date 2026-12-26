@@ -2163,9 +2163,12 @@ function brainAllRow(r,isWeakest){
       else if(bj.state==='FAILED'){live=' · <b>فشل: '+String(bj.reason||bj.lastError||'السبب مش مسجل')+'</b>';}
     }catch(e){}
   }
+  /* مكان الرسالة: قبل كده الصف الجديد كان من غير [data-catmsg]، فكل رفض من catDownload/catRun
+     (مساحة/بصمة/جسر/موديل مش جاهز) كان بيتكتب في العدم — والزرار يبان كأنه ماداسش. (٢٦ ديسمبر) */
+  var msgBox='<div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c"></div>';
   return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div></div><span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+msgBox+'</div><span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2180,6 +2183,9 @@ function brainAllPick(id){
   }
   window.__nvRunAfterDl=id;
   catDownload(id);
+  /* الحالة بتتقرا من الجسر بعد الاختيار على طول: قبل كده كان فيه استنى ١٢٠٠ مللي، فالصف يبان
+     مفتحش لحد ما الشاشة تعيد رسم نفسها. الجسر بيحفظ الاختيار قبل ما يرجع، فالقراءة هنا بتشوفه. */
+  try{catRefresh();}catch(e){}
 }
 function brainAllRender(){
   var box=document.getElementById('brainAllModels');
