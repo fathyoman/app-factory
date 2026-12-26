@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "76facdd2b59d5b4427afcd7232d4547f1c504360814b7a3aefb09733f8b3eaec",
+  "self_pin": "a8c5a9916aeda07b7e95ff107ee014bd765d6e98b2515e6eb776b1f3d2dda844",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "39a6c4dbc42b329b2f334a4c07e21dda040c788c5a4c172b22ed3cbd936712da",
-      "bytes": 1715009,
-      "lines": 20596
+      "sha256": "d8ceae27ba3bc2b189b53c2eb1373195ab276ba92b86913dd99ca13f18db0323",
+      "bytes": 1727944,
+      "lines": 20740
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "762be3a5e2634b0b9fb934108cc516062b616d2009560816cfa1e4714cbd5ced",
-      "bytes": 277695,
-      "lines": 4439
+      "sha256": "b320f6d329d9dfa64083d33a9c9f19dab66dea42486b0ae138be7401a0dbaf75",
+      "bytes": 278755,
+      "lines": 4450
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -95,9 +95,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaUiController.java",
-      "sha256": "358055a068bb2f6ed68f97ffff2cbdd1c51fc177b288b685f09a067eae27a5a9",
-      "bytes": 2482,
-      "lines": 56
+      "sha256": "6e93ca8c086e0416550b51bbec60766267805312cc42177a4a9b590f48192498",
+      "bytes": 3174,
+      "lines": 69
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/Access.kt",
@@ -149,9 +149,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
-      "sha256": "55387b5d2386b16cd2e03633d6dbd8f9d2f46ee4bb6d0b2407de0891b244e0a7",
-      "bytes": 23661,
-      "lines": 471
+      "sha256": "10cc688d0445f31bfce76a0625b3ee0dc588f3e96a5b67f48e0b361f702c10e8",
+      "bytes": 26282,
+      "lines": 505
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
@@ -1284,5 +1284,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "33b03dbb2e860d18a676c48d1689399d4d7b366cf64586927d1b34b1e847fba8"
+  "registry_sha256": "f6540f844b39165a6b277e85349caf955c33dfdae9dee5710356f68080f29531"
 }
