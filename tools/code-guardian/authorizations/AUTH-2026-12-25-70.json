@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-70",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "ac83b223e2576a58543f773f01754fcda65b04d6a4aaad674a4ea9ced0d9cb3a"
+  },
+  "reason": "دوال الكتالوج موجودة على NovaBrain ومش على Android: الصفحة كانت بتقرا A=window.Android في catState/catRam/catDownload/catRun/catDelete، والـAndroid object فيه ١٩٤ دالة مفيش فيهم catalog*. النتيجة: رسالة «الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث» على كل جهاز والتنزيل مابيبدأش. الخمس مواضع بقت window.NovaBrain.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٣:١٤م): «عايز منك بالظبط، من الكود مش من دماغك: إيه الرسالة دي بالحرف… النداء ده موجود في APK 1360 ولا لأ… إيه المطلوب بالظبط عشان التنزيل يشتغل».",
+  "user_evidence": [
+    "فتحي (سكرين شوت ٢٦ ديسمبر عبر الأب): رسالة حمرا تحت قايمة الموديلات."
+  ],
+  "approved_at": "2026-12-26T15:14:00+02:00",
+  "expires_at": "2027-01-26T15:14:00+02:00",
+  "guard": false
+}

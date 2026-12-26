@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-72",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "39a6c4dbc42b329b2f334a4c07e21dda040c788c5a4c172b22ed3cbd936712da"
+  },
+  "reason": "بوابة الأب لقت ١٢ نداء جسر بدوال مش موجودة على الجسر اللي بيتندى. الستة بتاعة الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على NovaBrain، و٧ دوال (appsJson/capabilitiesJson/labsRun/labsUndo/memoryCommand/openDevSettings/openNotifAccess) على AccessApi = جسر NovaBridge، وstatusJson على NovaBrain. الصفحة كانت بتاخد الجسر في متغيّر A=window.Android، فالنداء بيمرّ عبر متغيّر والفحص السطحي مابيشوفهوش. الحل: nvB('اسم الدالة') بترجّع الجسر اللي فيه الدالة فعلًا، وكل النداءات بقت بالنص ده، وhas() في التشخيص بقت تفحص التلات جسور، وتست جديد بيحل المتغيّر للجسر ويطلع الدوال من @JavascriptInterface في الكود النيتف (مسك ٨ نداءات على الملف القديم).",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٣:٣٥م): «اعمل حزمة دلوقت بإصلاح الكتالوج لوحده… ابنيها على فرع، مرّرها على بوابة الجودة، وبعد PASS ادمج وانشر» — والإصلاح المطلوب هو نفس الرسالة اللي فتحي شافها، فأي موضع لسه بيقرا الجسر الغلط داخل نفس الإصلاح.",
+  "user_evidence": [
+    "فتحي (سكرين شوت ٢٦ ديسمبر عبر الأب): رسالة حمرا تحت قايمة الموديلات."
+  ],
+  "approved_at": "2026-12-26T15:50:00+02:00",
+  "expires_at": "2027-01-26T15:50:00+02:00",
+  "guard": false
+}

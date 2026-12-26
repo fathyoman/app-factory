@@ -95,7 +95,9 @@ test('«امسح الذاكرة» clears the brain and the encrypted personal me
   assert.ok(start > 0, 'الدالة مش موجودة');
   const body = page.slice(start, page.indexOf('function memRender(){', start));
   assert.ok(body.includes('NovaMemory.clearBrain()'), 'قاعدة الذاكرة مش بتتمسح');
-  assert.ok(body.includes("Android.memoryCommand('clear yes')"), 'الذاكرة الشخصية المشفّرة مش بتتمسح');
+  /* memoryCommand على AccessApi (جسر NovaBridge) مش Android — والنداء عبر nvB بالاسم. */
+  assert.ok(body.includes("nvB('memoryCommand').memoryCommand('clear yes')"), 'الذاكرة الشخصية المشفّرة مش بتتمسح');
+  assert.ok(!body.includes("Android.memoryCommand"), 'لسه بينادي Android.memoryCommand — الشكل الغلط');
   assert.ok(!/done\?'الذاكرة اتمسحت/.test(body), 'لسه بتقول نجاح على نداء واحد');
   const okBranch = body.slice(body.indexOf('if(brainOk&&personalOk)'), body.indexOf('else if(brainOk)'));
   assert.ok(okBranch.includes('اتمسحت'), 'فرع النجاح مش بيتقال');

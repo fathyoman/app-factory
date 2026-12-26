@@ -217,6 +217,11 @@ function pageWorld(extra = {}) {
   const a = PAGE.indexOf('/* ===== كتالوج الموديلات: القياس والتوصية =====');
   const b = PAGE.indexOf('/* ===== نهاية كتالوج الموديلات ===== */');
   assert.ok(a > 0 && b > a, 'مقطع كتالوج الموديلات مش موجود في الصفحة');
+  /* دوال الكتالوج بتاخد الجسر عبر nvB('اسم الدالة') — لازم تكون في الساندبوكس. */
+  const nvA = PAGE.indexOf('function nvB(');
+  const nvBEnd = PAGE.indexOf('function brB(');
+  assert.ok(nvA > 0 && nvBEnd > nvA, 'nvB مش موجودة في الصفحة');
+  vm.runInContext(PAGE.slice(nvA, nvBEnd), ctx);
   vm.runInContext(PAGE.slice(a, b), ctx);
   return ctx;
 }
@@ -267,14 +272,14 @@ test('سطر الجهاز بيقول نفس رقم شاشة الدماغ', () =>
 test('الرام للموديل المنزّل من رأس الملف، ومش منزّل بيقول تقديري', () => {
   const ram = { ok: true, line: 'محتاج حوالي 2.4 جيجا رام على الموبايل (منهم 240 ميجا ذاكرة سياق 2048 توكن) — محسوبة من رأس الملف نفسه، مش من الجدول.', verdict: 'fits', contextTokens: 2048 };
   const on = fakeBridge({ check: { ok: true, installed: true, chosen: true }, ram });
-  const ctxOn = pageWorld({ Android: on.android });
+  const ctxOn = pageWorld({ Android: on.android, NovaBrain: on.android });
   const m = ctxOn.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
   const htmlOn = ctxOn.catRowHtml(ctxOn.NovaCatalog.row(m, HIS_PHONE));
   assert.ok(htmlOn.includes('رأس الملف'), 'سطر الرام مش من رأس الملف: ' + htmlOn.slice(-300));
   assert.ok(htmlOn.includes('محسوبة'), 'السطر مش بيقول إنها محسوبة');
 
   const off = fakeBridge({ check: { ok: true, installed: false, chosen: false } });
-  const ctxOff = pageWorld({ Android: off.android });
+  const ctxOff = pageWorld({ Android: off.android, NovaBrain: off.android });
   const htmlOff = ctxOff.catRowHtml(ctxOff.NovaCatalog.row(m, HIS_PHONE));
   assert.ok(htmlOff.includes('تقديري من الجدول'), 'الموديل مش منزّل ومش بيقول إن الرقم تقديري');
   assert.ok(!off.calls.some((c) => c[0] === 'ram'), 'بيسأل عن رام ملف مش موجود');
@@ -291,7 +296,7 @@ test('موديل بملف صور بيتقفل بزراير بسبب مكتوب',
 
 test('موديل منزّل بيوري «شغّل ده» و«احذف»، ومش منزّل بيوري «نزّل»', () => {
   const on = fakeBridge({ check: { ok: true, installed: true, chosen: false } });
-  const ctxOn = pageWorld({ Android: on.android });
+  const ctxOn = pageWorld({ Android: on.android, NovaBrain: on.android });
   const m = ctxOn.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
   const htmlOn = ctxOn.catBtns(ctxOn.NovaCatalog.row(m, HIS_PHONE));
   assert.ok(htmlOn.includes('catRun('), 'مفيش زرار تشغيل لموديل منزّل');
@@ -299,7 +304,7 @@ test('موديل منزّل بيوري «شغّل ده» و«احذف»، ومش
   assert.ok(!htmlOn.includes('catDownload('), 'موديل منزّل لسه بيعرض تنزيل');
 
   const off = fakeBridge({ check: { ok: true, installed: false, chosen: false } });
-  const ctxOff = pageWorld({ Android: off.android });
+  const ctxOff = pageWorld({ Android: off.android, NovaBrain: off.android });
   const htmlOff = ctxOff.catBtns(ctxOff.NovaCatalog.row(m, HIS_PHONE));
   assert.ok(htmlOff.includes('catDownload('), 'موديل مش منزّل مفيش زرار تنزيل');
   assert.ok(!htmlOff.includes('catRun('), 'موديل مش منزّل بيعرض تشغيل');
@@ -307,7 +312,7 @@ test('موديل منزّل بيوري «شغّل ده» و«احذف»، ومش
 
 test('التنزيل: اختيار الأول، ورفض الجسر بيتقال ومفيش تنزيل بعده', () => {
   const bad = fakeBridge({ select: { ok: false, why: 'المساحة مش كفاية' } });
-  const ctx = pageWorld({ Android: bad.android, brainB: () => bad.brain });
+  const ctx = pageWorld({ Android: bad.android, brainB: () => bad.brain, NovaBrain: bad.android, brainB: () => bad.brain });
   const m = ctx.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
   ctx.catDownload(m.id);
   const kinds = bad.calls.map((c) => c[0]);
@@ -315,7 +320,7 @@ test('التنزيل: اختيار الأول، ورفض الجسر بيتقال
   assert.ok(!kinds.includes('download'), 'نزّل بعد ما الاختيار اترفض');
 
   const good = fakeBridge();
-  const ctx2 = pageWorld({ Android: good.android, brainB: () => good.brain });
+  const ctx2 = pageWorld({ Android: good.android, brainB: () => good.brain, NovaBrain: good.android, brainB: () => good.brain });
   ctx2.catDownload(m.id);
   const kinds2 = good.calls.map((c) => c[0]);
   assert.equal(JSON.stringify(kinds2), JSON.stringify(['select', 'download']), 'الترتيب غلط: ' + kinds2.join(','));
@@ -323,7 +328,7 @@ test('التنزيل: اختيار الأول، ورفض الجسر بيتقال
 
 test('الحذف بيرجّع اسم اللي هيشتغل مكان الموديل', () => {
   const br = fakeBridge({ del: { ok: true, next: 'Qwen3-0.6B' } });
-  const ctx = pageWorld({ Android: br.android, brainB: () => br.brain });
+  const ctx = pageWorld({ Android: br.android, brainB: () => br.brain, NovaBrain: br.android, brainB: () => br.brain });
   const m = ctx.NovaCatalog.catalog().filter((x) => x.download && !x.download.mmproj)[0];
   ctx.catDelete(m.id);
   assert.ok(br.calls.map((c) => c[0]).includes('delete'), 'الحذف ماتنداش');

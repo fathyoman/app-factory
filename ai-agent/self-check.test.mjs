@@ -7,6 +7,8 @@ import vm from 'node:vm';
 const PAGE = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const src = PAGE.slice(PAGE.indexOf('async function nvSelfCheck('));
 const fnSrc = src.slice(0, src.indexOf('\n/* ===== تقرير التطوير'));
+/* الصفحة بتستخدم nvB() (بتدوّر على الدالة في التلات جسور)، فالساندبوكس لازم يضمّها. */
+const nvBSrc = PAGE.slice(PAGE.indexOf('function nvB('), PAGE.indexOf('function brB('));
 
 function run(stubs) {
   const ctx = vm.createContext(Object.assign({
@@ -16,7 +18,7 @@ function run(stubs) {
     localStorage: { getItem: () => null },
   }, stubs));
   ctx.window = ctx;
-  vm.runInContext(fnSrc + '\n;globalThis.__c=nvSelfCheck;', ctx);
+  vm.runInContext(nvBSrc + fnSrc + '\n;globalThis.__c=nvSelfCheck;', ctx);
   return ctx.__c();
 }
 

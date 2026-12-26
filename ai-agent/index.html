@@ -2002,18 +2002,18 @@ function catDesc(m){
 function catDescJson(m){var d=catDesc(m);return d?JSON.stringify(d):'';}
 /* الحالة الحقيقية لكل موديل من الجسر: منزّل ولا لأ، ومختار ولا لأ. مفيش تخمين من الصفحة. */
 function catState(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
-  var m=catRaw(id);if(!m||!A||!A.catalogCheck){return null;}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
+  var m=catRaw(id);if(!m||!nvB('catalogCheck')){return null;}
   var js=catDescJson(m);if(!js){return null;}
-  try{return JSON.parse(A.catalogCheck(js)||'null');}catch(e){return null;}
+  try{return JSON.parse(nvB('catalogCheck').catalogCheck(js)||'null');}catch(e){return null;}
 }
 /* تقدير الرام للموديل المنزّل: بيتقرا من رأس الملف نفسه على الجهاز (GgufMeta/GgufRam في الجسر)،
    مش من رقم الجدول. الموديل اللي لسه مش منزّل بيقول إن رقمه تقديري — ومابيدّعيش إنه محسوب. */
 function catRam(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catRaw(id);var js=catDescJson(m);
-  if(!A||!A.catalogRam||!js){return null;}
-  try{var o=JSON.parse(A.catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
+  if(!nvB('catalogRam')||!js){return null;}
+  try{var o=JSON.parse(nvB('catalogRam').catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
 }
 function catRamLine(id,installed,ramLabel){
   if(!installed){
@@ -2121,12 +2121,12 @@ function catMsg(id,txt){
 /* التنزيل: بنختار الموديل الأول (ده اللي بيحدد pinForJob)، وبعدها الجسر بينزّل ويتحقق من البصمة.
    الرفض (مساحة/بصمة/شبكة) بييجي من الجسر بالكلام، والصفحة بتقوله زي ما هو. */
 function catDownload(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var b=catB();var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز للتنزيل.');return;}
-  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  if(!nvB('catalogSelect')){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
   var sel=null;
-  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
@@ -2138,27 +2138,27 @@ function catDownload(id){
 }
 /* «شغّل ده»: الموديل اللي على الجهاز بيتشغّل من غير ما ينزل تاني — الاختيار بس. */
 function catRun(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز.');return;}
-  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  if(!nvB('catalogSelect')){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
   var st=catState(id);
   if(!st||!st.ok||!st.installed){catMsg(id,'مش منزّل — نزّله الأول.');return;}
   var sel=null;
-  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هيتشغّل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   catMsg(id,'');
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
 function catDelete(id){
-  var A=null;try{A=window.Android||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش معروف.');return;}
-  if(!A||!A.catalogSelect||!A.catalogDelete){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
-  try{A.catalogSelect(js);}catch(e){}
+  if(!nvB('catalogSelect')||!nvB('catalogDelete')){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  try{nvB('catalogSelect').catalogSelect(js);}catch(e){}
   var res=null;
-  try{res=JSON.parse(A.catalogDelete()||'null');}catch(e){res=null;}
+  try{res=JSON.parse(nvB('catalogDelete').catalogDelete()||'null');}catch(e){res=null;}
   if(!res||!res.ok){catMsg(id,'ماحصلش حذف: '+((res&&res.why)||'الجسر ماردّش'));return;}
   catMsg(id,'اتمسح. اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
@@ -3325,8 +3325,8 @@ async function updateStats(){
     var n=await DB.count();
     var mem='';
     try{
-      if(window.Android&&Android.memoryCommand){
-        var st=String(Android.memoryCommand('list')||'');
+      if(nvB('memoryCommand')){
+        var st=String((nvB('memoryCommand')?nvB('memoryCommand').memoryCommand('list'):'')||'');
         var c=(st.match(/^\s*[-•]/gm)||[]).length;
         mem=' · ذاكرة شخصية: '+(c?c+' بند':'فاضية');
       }else{mem=' · ذاكرة شخصية: مش مقيسة (الجسر مش موجود)';}
@@ -3343,7 +3343,7 @@ async function clearChat(){
      ولا قاعدة الدماغ. بقى يمسح الذاكرة الشخصية كمان (memoryCommand موجود في الجسر)،
      ويقول الحقيقة عن اللي لسه على الجهاز. */
   var _memCleared=false;
-  try{if(window.Android&&Android.memoryCommand){var _mc=String(Android.memoryCommand('clear yes')||'');_memCleared=true;try{nvLog('mem','personal memory cleared: '+_mc.slice(0,60));}catch(e){}}}catch(e){_memCleared=false;}
+  try{if(nvB('memoryCommand')){var _mc=String(nvB('memoryCommand').memoryCommand('clear yes')||'');_memCleared=true;try{nvLog('mem','personal memory cleared: '+_mc.slice(0,60));}catch(e){}}}catch(e){_memCleared=false;}
   addMsg('bot','اتمسح: المحادثة والملخص' + (_memCleared?' والذاكرة الشخصية':'') + '. '
     + 'لسه قاعدة الدماغ على الجهاز (الرسائل والوقائع اللي اتحفظت للبحث المحلي) — مسحها محتاج نسخة كاملة. '
     + (_memCleared?'':'الذاكرة الشخصية ممسحتش: الجسر مش موجود في النسخة دي.'));
@@ -3586,8 +3586,8 @@ async function nvMemLayerClear(){
   try{brainOk=!!NovaMemory.clearBrain();}catch(e){brainOk=false;}
   var personalOk=false,personalWhy='';
   try{
-    if(window.Android&&Android.memoryCommand){
-      var _pm=String(Android.memoryCommand('clear yes')||'');
+    if(nvB('memoryCommand')){
+      var _pm=String((nvB('memoryCommand')?nvB('memoryCommand').memoryCommand('clear yes'):'')||'');
       personalOk=!/مفيش مفتاح|تالف|مختلف|مش متاح/.test(_pm);
       if(!personalOk){personalWhy=_pm.slice(0,120);}
       try{nvLog('mem','personal memory clear: '+_pm.slice(0,60));}catch(_e){}
@@ -6869,7 +6869,7 @@ function capRegistry(force){
   if(!force&&__capRegCache.data&&(now-__capRegCache.ts)<60000){return __capRegCache.data;}
   try{
     if(!window.Android||!Android.capabilitiesJson){return null;}
-    var raw=Android.capabilitiesJson();
+    var raw=(nvB('capabilitiesJson')?nvB('capabilitiesJson').capabilitiesJson():'{}');
     if(!raw){return null;}
     var d=JSON.parse(raw);
     if(!d||!d.capabilities){return null;}
@@ -8134,10 +8134,10 @@ function novaX(name,a){
   if(name==='phone_control'){
     var act=String((a&&a.action)||'');
     if(!window.Android){return 'الجسر مش في النسخة دي، فمفيش حاجة أتنفّذ من الشات.';}
-    if(act==='open_dev'){try{if(Android.openDevSettings){Android.openDevSettings();return 'فتحت خيارات المطور. شغّل «التصحيح اللاسلكي» من هناك، وبعدها قوللي «وصّل نوفا» وأنا أكمل.';}}catch(e){}return 'مقدرتش أفتح خيارات المطور في النسخة دي.';}
-    if(act==='open_notif'){try{if(Android.openNotifAccess){Android.openNotifAccess();return 'فتحت شاشة الوصول للإشعارات — ده اللي بيخلي الكود يوصلني من غير كتابة.';}}catch(e){}return 'شاشة الوصول للإشعارات مش متاحة في النسخة دي.';}
-    if(act==='lab'){var lid=String((a&&a.id)||'');if(!lid){return 'قوللي اسم الأداة (id).';}try{if(Android.labsRun){return String(Android.labsRun(lid,String((a&&a.arg)||'')));}}catch(e){return 'الأداة دي مشتغلتش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
-    if(act==='undo'){var uid=String((a&&a.id)||'');if(!uid){return 'قوللي اسم الأداة اللي ترجّعها.';}try{if(Android.labsUndo){return String(Android.labsUndo(uid,String((a&&a.arg)||'')));}}catch(e){return 'الرجوع مشتغلش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
+    if(act==='open_dev'){try{if(nvB('openDevSettings')){nvB('openDevSettings').openDevSettings();return 'فتحت خيارات المطور. شغّل «التصحيح اللاسلكي» من هناك، وبعدها قوللي «وصّل نوفا» وأنا أكمل.';}}catch(e){}return 'مقدرتش أفتح خيارات المطور في النسخة دي.';}
+    if(act==='open_notif'){try{if(nvB('openNotifAccess')){nvB('openNotifAccess').openNotifAccess();return 'فتحت شاشة الوصول للإشعارات — ده اللي بيخلي الكود يوصلني من غير كتابة.';}}catch(e){}return 'شاشة الوصول للإشعارات مش متاحة في النسخة دي.';}
+    if(act==='lab'){var lid=String((a&&a.id)||'');if(!lid){return 'قوللي اسم الأداة (id).';}try{if(nvB('labsRun')){return String(nvB('labsRun').labsRun(lid,String((a&&a.arg)||'')));}}catch(e){return 'الأداة دي مشتغلتش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
+    if(act==='undo'){var uid=String((a&&a.id)||'');if(!uid){return 'قوللي اسم الأداة اللي ترجّعها.';}try{if(nvB('labsUndo')){return String(nvB('labsUndo').labsUndo(uid,String((a&&a.arg)||'')));}}catch(e){return 'الرجوع مشتغلش: '+((e&&e.message)||e);}return 'أدوات الموبايل مش في النسخة دي.';}
     if(act==='caps'){return capStatus();}
     return 'عملية مش معروفة: '+act;
   }
@@ -13154,12 +13154,12 @@ function nvDlRun(it){
       }};
   }
   var id=String(it.key||'').replace(/^cat:/,'');
-  var A=null;try{A=window.Android||null;}catch(e){A=null;}
+  /* نفس السبب: catalogSelect على جسر NovaBrain مش Android (المسار الصوتي/الأوامر) */
   var m=(typeof catRaw==='function')?catRaw(id):null;
   var js=(typeof catDescJson==='function')?catDescJson(m):'';
   if(!js){return {reply:'الموديل ده مش جاهز للتنزيل.',action:'none'};}
-  if(!A||!A.catalogSelect){return {reply:'الكتالوج مش موجود في النسخة دي — التطبيق محتاج تحديث.',action:'none'};}
-  var sel=null;try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  if(!nvB('catalogSelect')){return {reply:'الكتالوج مش موجود في النسخة دي — التطبيق محتاج تحديث.',action:'none'};}
+  var sel=null;try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){return {reply:'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'),action:'refused'};}
   var bb=null;try{bb=brainB();}catch(e){bb=null;}
   if(!bb||!bb.download){return {reply:'زرار التنزيل مش موجود في النسخة دي.',action:'none'};}
@@ -18317,6 +18317,14 @@ sw.className='sw'+(on?' on':'');if(on){box.className='on';setTimeout(function(){
 /* ===== الجسر: الإقران، مدير الصلاحيات، أدوات المختبر ===== */
 var brTab='perms', brApps=null, brTools=null, brCur=null, brBusy=false;
 function brEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+/* الجسر اللي فيه الدالة فعلًا: في أكتر من جسر (Android في MainActivity، NovaBridge = AccessApi،
+   NovaBrain). النداء على الجسر الغلط بيرجع «مش موجود في النسخة دي» وهو موجود. nvB بيدوّر في التلاتة. */
+function nvB(fn){
+  try{if(typeof Android!=='undefined'&&Android&&Android[fn]){return Android;}}catch(e){}
+  try{if(typeof NovaBridge!=='undefined'&&NovaBridge&&NovaBridge[fn]){return NovaBridge;}}catch(e){}
+  try{if(typeof NovaBrain!=='undefined'&&NovaBrain&&NovaBrain[fn]){return NovaBrain;}}catch(e){}
+  return null;
+}
 function brB(){return window.NovaBridge||null;}
 var brAutoOnce=false;
 function brOpen(){try{closeDrawer();}catch(e){}document.getElementById('brPage').classList.add('open');brRender();brAutoStart();}
@@ -20201,7 +20209,7 @@ function dgExport(){
 async function nvSelfCheck(){
   var rows=[];
   function add(name,status,evidence){rows.push({name:name,status:status,evidence:String(evidence||'')});}
-  function has(fn){try{return !!(window.Android&&Android[fn]);}catch(e){return false;}}
+  function has(fn){return !!nvB(fn);}
   /* ١) الجسر والنسخة */
   try{
     if(has('appVersion')){var v=Android.appVersion();add('الجسر والنسخة',Number(v)>0?'شغالة':'مش شغالة','appVersion='+v);}
@@ -20210,7 +20218,7 @@ async function nvSelfCheck(){
   /* ٢) قدرات الموبايل من الجسر */
   try{
     if(has('capabilitiesJson')){
-      var cj=JSON.parse(String(Android.capabilitiesJson()||'{}'));
+      var cj=JSON.parse(String(nvB('capabilitiesJson').capabilitiesJson()||'{}'));
       var caps=cj.capabilities||[];var sm=cj.summary||{};
       var ready=0,notReady=0;
       caps.forEach(function(c){if(String(c.state)==='ready'||String(c.state)==='granted'){ready+=1;}else{notReady+=1;}});
@@ -20236,7 +20244,7 @@ async function nvSelfCheck(){
   try{
     var n=await DB.count();
     var memN='مش مقيسة';
-    if(has('memoryCommand')){var ml=String(Android.memoryCommand('list')||'');memN=(ml.match(/^\s*[-•]/gm)||[]).length;}
+    if(has('memoryCommand')){var ml=String(nvB('memoryCommand').memoryCommand('list')||'');memN=(ml.match(/^\s*[-•]/gm)||[]).length;}
     /* daysCount على NovaRecall مش على Android — الاسم اتصلّح بعد ما تست الربط مسك النداء الغلط. */
     var dbN='مش مقيسة';
     try{if(window.NovaRecall&&NovaRecall.daysCount){dbN=String(NovaRecall.daysCount());}}catch(e2){}
@@ -20244,7 +20252,7 @@ async function nvSelfCheck(){
   }catch(e){add('الذاكرة','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
   /* ٨) قايمة التطبيقات */
   try{
-    if(has('appsJson')){var aj=JSON.parse(String(Android.appsJson()||'[]'));add('قايمة التطبيقات',(aj&&aj.length)?'شغالة':'مش شغالة','تطبيقات: '+((aj&&aj.length)||0));}
+    if(has('appsJson')){var aj=JSON.parse(String(nvB('appsJson').appsJson()||'[]'));add('قايمة التطبيقات',(aj&&aj.length)?'شغالة':'مش شغالة','تطبيقات: '+((aj&&aj.length)||0));}
     else{add('قايمة التطبيقات','مش مقيسة','مفيش Android.appsJson.');}
   }catch(e){add('قايمة التطبيقات','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
   /* ٩) فتح تطبيق */
@@ -20262,13 +20270,13 @@ async function nvSelfCheck(){
   /* ١٢) التحكم في الموبايل */
   try{
     var on='مش مقيسة';
-    if(has('capabilitiesJson')){var cj2=JSON.parse(String(Android.capabilitiesJson()||'{}'));var s2=cj2.summary||{};on=JSON.stringify(s2).slice(0,140);}
+    if(has('capabilitiesJson')){var cj2=JSON.parse(String(nvB('capabilitiesJson').capabilitiesJson()||'{}'));var s2=cj2.summary||{};on=JSON.stringify(s2).slice(0,140);}
     add('التحكم في الموبايل',(on==='مش مقيسة')?'مش مقيسة':'مقيسة','ملخص القدرات: '+on);
   }catch(e){add('التحكم في الموبايل','مش مقيسة','النداء وقع.');}
   /* ١٣) الموديلات */
   try{
     var mm=[];
-    try{if(has('statusJson')){mm.push('brain: '+String(Android.statusJson()).slice(0,80));}}catch(e3){}
+    try{if(has('statusJson')){mm.push('brain: '+String(nvB('statusJson').statusJson()).slice(0,80));}}catch(e3){}
     try{mm.push('asr: '+String((window.NovaVoice&&NovaVoice.asrStatus)?NovaVoice.asrStatus():'').slice(0,80));}catch(e4){}
     add('الموديلات',mm.length?'مقيسة':'مش مقيسة',mm.join(' · ')||'مفيش نداء متاح');
   }catch(e){add('الموديلات','مش مقيسة','النداء وقع.');}

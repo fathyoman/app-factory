@@ -31,7 +31,7 @@ function sliceFn(name) {
 }
 
 function run(registry) {
-  const code = ['var __capRegCache={ts:0,data:null};', sliceFn('capRegistry'), sliceFn('capRegistryLine')].join('\n');
+  const code = ['var __capRegCache={ts:0,data:null};', sliceFn('nvB'), sliceFn('capRegistry'), sliceFn('capRegistryLine')].join('\n');
   const android = registry === null ? {} : { capabilitiesJson: () => JSON.stringify(registry) };
   const box = { window: { Android: android }, Android: android, console, Date };
   vm.createContext(box);
