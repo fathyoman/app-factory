@@ -1,0 +1,171 @@
+package com.builder.htmlapp.localbrain
+
+import java.io.File
+import org.json.JSONObject
+
+/**
+ * Where the phone's space actually goes, and what is safe to delete.
+ *
+ * ٢٦ ديسمبر ٢٠٢٦ (فتحي): «التطبيق ٦ جيجا — الستة دول بتوع إيه». الحساب هنا من أحجام الملفات
+ * نفسها (`File.length()`)، مش من تقديرات: كل مجلد بيقول كم بايت وكم ملف.
+ *
+ * والقاعدة الحاكمة في التنضيف: **ممنوع يتمسح حاجة شغالة**. يعني:
+ *  - `.part` بتاع موديل بيتنزّل دلوقت مابيتلمسش (التنزيل بيكمّل منه).
+ *  - أجزاء المكتبة (`part-N.gz`) مابتتمسحش غير لما `salma.db` تكون موجودة (اتجمّعت).
+ *  - الموديل المثبّت، `salma.db`، وموديل التفريغ والأفاتار مابيتلمسوش أبدًا — دول الشغل نفسه.
+ *
+ * الدوال هنا بتاخد `File` صريح (مش `Context`) عشان تتست من غير تليفون.
+ */
+object StoragePlan {
+
+    /** اسم مجلد الموديلات جوه مساحة التطبيق الخارجية. */
+    const val MODELS = "models"
+    const val KNOWLEDGE = "knowledge"
+    const val EMBED = "embed"
+    const val AVATAR = "avatar"
+
+    private fun dirBytes(dir: File?): Pair<Long, Int> {
+        if (dir == null || !dir.isDirectory) { return 0L to 0 }
+        var bytes = 0L
+        var files = 0
+        val stack = ArrayDeque<File>()
+        stack.addLast(dir)
+        while (stack.isNotEmpty()) {
+            val f = stack.removeLast()
+            val kids = try { f.listFiles() } catch (_: Throwable) { null } ?: continue
+            for (k in kids) {
+                if (k.isDirectory) { stack.addLast(k) } else {
+                    bytes += try { k.length() } catch (_: Throwable) { 0L }
+                    files++
+                }
+            }
+        }
+        return bytes to files
+    }
+
+    /** حجم مجلد أو ملف واحد، بالبايت وعدد الملفات. */
+    fun sizeOf(f: File?): Pair<Long, Int> =
+        if (f != null && f.isFile) (try { f.length() } catch (_: Throwable) { 0L }) to 1 else dirBytes(f)
+
+    /**
+     * خريطة «اسم المكان → (بايت، ملفات)» زي ما الشاشة بتعرضها.
+     * الترتيب ثابت عشان الشاشة والتست يتفقوا.
+     */
+    fun sizes(
+        models: File?,
+        knowledge: File?,
+        embed: File?,
+        avatar: File?,
+        cache: File?,
+        apkGate: File?,
+        files: File?
+    ): LinkedHashMap<String, Pair<Long, Int>> {
+        val out = LinkedHashMap<String, Pair<Long, Int>>()
+        out["models"] = sizeOf(models)
+        out["knowledge"] = sizeOf(knowledge)
+        out["embed"] = sizeOf(embed)
+        out["avatar"] = sizeOf(avatar)
+        out["cache"] = sizeOf(cache)
+        out["apkGate"] = sizeOf(apkGate)
+        out["logs"] = logBytes(files)
+        out["files"] = sizeOf(files)
+        return out
+    }
+
+    /** أسماء اللوجات اللي التطبيق بيكتبها في `filesDir` (كيلوبايتات، بس بتتراكم). */
+    val LOG_NAMES = listOf("nova-jobs.jsonl", "nova-audit.jsonl", "nova-bridge-audit.jsonl")
+
+    fun logs(files: File?): List<File> {
+        if (files == null) { return emptyList() }
+        val out = ArrayList<File>()
+        for (n in LOG_NAMES) {
+            val f = File(files, n)
+            if (f.isFile) { out.add(f) }
+        }
+        return out
+    }
+
+    fun logBytes(files: File?): Pair<Long, Int> {
+        val ls = logs(files)
+        return ls.fold(0L) { a, f -> a + sizeOf(f).first } to ls.size
+    }
+
+    /** لوج قديم: أقدم من أسبوع. اللوج الحديث بيتسيب عشان التشخيص يفضل شغال. */
+    const val LOG_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
+
+    /** ملف APK جاهز للتثبيت وعدّى عليه ٦ ساعات = تثبيت ماحصلش، مش محتاجينه. */
+    const val STAGED_MAX_AGE_MS = 6L * 60 * 60 * 1000
+
+    /**
+     * الملفات المؤقتة اللي ينفع تتمسح دلوقت.
+     *
+     * @param downloading فيه تنزيل موديل شغال — ساعتها `.part` بتاعه بيتمسك.
+     * @param dbAssembled `salma.db` موجودة — ساعتها أجزاء المكتبة بقت زيادة.
+     */
+    fun temps(
+        models: File?,
+        knowledge: File?,
+        cache: File?,
+        files: File?,
+        stagedApk: File?,
+        downloading: Boolean,
+        dbAssembled: Boolean,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<File> {
+        val out = ArrayList<File>()
+        if (!downloading) {
+            models?.listFiles()?.forEach { f ->
+                if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.tmp"))) { out.add(f) }
+            }
+        }
+        if (dbAssembled) {
+            knowledge?.listFiles()?.forEach { f ->
+                if (f.isFile && (Regex("^part-[0-9]+\\.gz$").matches(f.name) || f.name == "salma.db.part")) {
+                    out.add(f)
+                }
+            }
+        }
+        /* كاش المحرك: بيتولّد تاني لوحده، مفيش فيه حاجة مستخدم بتحتاجه بعد الإغلاق. */
+        cache?.listFiles()?.forEach { f ->
+            if (f.isDirectory && (f.name == "gguf" || f.name == "litertlm")) { out.add(f) }
+        }
+        /* لوج قديم بس — اللوج الجديد هو اللي التشخيص بيقرا منه. */
+        logs(files).forEach { f ->
+            if (nowMs - f.lastModified() > LOG_MAX_AGE_MS) { out.add(f) }
+        }
+        /* APK جاهز للتثبيت وعدّى عليه وقت طويل: التثبيت اللي كان مستنيه ماحصلش. */
+        if (stagedApk != null && stagedApk.isFile && nowMs - stagedApk.lastModified() > STAGED_MAX_AGE_MS) {
+            out.add(stagedApk)
+        }
+        return out
+    }
+
+    /** حجم اللي هيطلع لو التنضيف اتنفّذ — بيتقال لفتحي قبل ما يدوس. */
+    fun tempBytes(temps: List<File>): Long = temps.fold(0L) { acc, f -> acc + sizeOf(f).first }
+
+    /**
+     * ينفّذ التنضيف ويرجّع (اللي اتحرر، اللي فشل).
+     * مابيرميش استثناء: ملف مقفول بيتسجّل في `kept` والتاني بيكمّل.
+     */
+    fun clean(temps: List<File>): Pair<Long, List<String>> {
+        var freed = 0L
+        val kept = ArrayList<String>()
+        for (f in temps) {
+            val bytes = sizeOf(f).first
+            val ok = try {
+                if (f.isDirectory) f.deleteRecursively() else f.delete()
+            } catch (_: Throwable) { false }
+            if (ok) freed += bytes else kept.add(f.name)
+        }
+        return freed to kept
+    }
+
+    fun json(map: LinkedHashMap<String, Pair<Long, Int>>, extra: JSONObject? = null): JSONObject {
+        val o = JSONObject()
+        for ((k, v) in map) {
+            o.put(k, JSONObject().put("bytes", v.first).put("files", v.second))
+        }
+        extra?.let { for (key in it.keys()) { o.put(key, it.get(key)) } }
+        return o
+    }
+}

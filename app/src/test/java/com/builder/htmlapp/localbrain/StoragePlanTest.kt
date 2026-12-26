@@ -1,0 +1,134 @@
+package com.builder.htmlapp.localbrain
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * المساحة والتنضيف: الأرقام من الملفات، والمسح مابيلمسش الشغل.
+ * (٢٦ ديسمبر: فتحي سأل الستة جيجا بتوع إيه.)
+ */
+class StoragePlanTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun write(f: File, bytes: Int): File {
+        f.parentFile?.mkdirs()
+        f.writeBytes(ByteArray(bytes))
+        return f
+    }
+
+    @Test fun sizes_are_the_sum_of_the_files_not_a_guess() {
+        val models = tmp.newFolder("models")
+        write(File(models, "gemma-4-E2B-it-gpu.litertlm"), 1000)
+        write(File(models, "Qwen3-1.7B.litertlm"), 500)
+        val knowledge = tmp.newFolder("knowledge")
+        write(File(knowledge, "salma.db"), 2000)
+        val map = StoragePlan.sizes(models, knowledge, null, null, null, null, null)
+        assertEquals(1500L, map["models"]!!.first)
+        assertEquals(2, map["models"]!!.second)
+        assertEquals(2000L, map["knowledge"]!!.first)
+        assertEquals(0L, map["embed"]!!.first)
+    }
+
+    @Test fun a_running_download_part_is_never_a_temp() {
+        val models = tmp.newFolder("models")
+        val part = write(File(models, "gemma.part"), 700)
+        assertTrue(StoragePlan.temps(models, null, null, null, null, downloading = false, dbAssembled = false).contains(part))
+        assertFalse(StoragePlan.temps(models, null, null, null, null, downloading = true, dbAssembled = false).contains(part))
+    }
+
+    @Test fun library_parts_go_only_after_the_database_exists() {
+        val knowledge = tmp.newFolder("knowledge")
+        val p1 = write(File(knowledge, "part-1.gz"), 300)
+        val p2 = write(File(knowledge, "part-2.gz"), 300)
+        val dbPart = write(File(knowledge, "salma.db.part"), 100)
+        val before = StoragePlan.temps(null, knowledge, null, null, null, downloading = false, dbAssembled = false)
+        assertFalse(before.contains(p1))
+        assertFalse(before.contains(dbPart))
+        val after = StoragePlan.temps(null, knowledge, null, null, null, downloading = false, dbAssembled = true)
+        assertTrue(after.contains(p1))
+        assertTrue(after.contains(p2))
+        assertTrue(after.contains(dbPart))
+    }
+
+    @Test fun the_installed_model_and_the_database_are_never_temps() {
+        val models = tmp.newFolder("models")
+        val model = write(File(models, "gemma-4-E2B-it-gpu.litertlm"), 900)
+        val knowledge = tmp.newFolder("knowledge")
+        val db = write(File(knowledge, "salma.db"), 400)
+        val temps = StoragePlan.temps(models, knowledge, null, null, null, downloading = false, dbAssembled = true)
+        assertFalse(temps.contains(model))
+        assertFalse(temps.contains(db))
+    }
+
+    @Test fun temp_bytes_says_what_will_be_freed_before_the_tap() {
+        val models = tmp.newFolder("models")
+        write(File(models, "a.part"), 100)
+        write(File(models, "b.part"), 250)
+        val temps = StoragePlan.temps(models, null, null, null, null, downloading = false, dbAssembled = false)
+        assertEquals(350L, StoragePlan.tempBytes(temps))
+    }
+
+    @Test fun clean_frees_the_temps_and_keeps_the_working_files() {
+        val models = tmp.newFolder("models")
+        val part = write(File(models, "x.part"), 400)
+        val model = write(File(models, "x.litertlm"), 800)
+        val temps = StoragePlan.temps(models, null, null, null, null, downloading = false, dbAssembled = false)
+        val (freed, kept) = StoragePlan.clean(temps)
+        assertEquals(400L, freed)
+        assertTrue(kept.isEmpty())
+        assertFalse(part.exists())
+        assertTrue(model.exists())
+    }
+
+    @Test fun the_engine_cache_is_a_temp_and_the_staged_apk_is_not() {
+        val cache = tmp.newFolder("cache")
+        val gguf = tmp.newFolder("cache", "gguf")
+        write(File(gguf, "k.bin"), 64)
+        val litert = tmp.newFolder("cache", "litertlm")
+        write(File(litert, "k.bin"), 32)
+        val staged = write(File(cache, "apk-gate/staged.apk"), 500)
+        val temps = StoragePlan.temps(null, null, cache, null, null, downloading = false, dbAssembled = false)
+        assertTrue(temps.contains(gguf))
+        assertTrue(temps.contains(litert))
+        assertFalse(temps.contains(staged))
+    }
+
+    @Test fun an_old_log_is_a_temp_and_a_fresh_one_is_not() {
+        val files = tmp.newFolder("files")
+        val old = write(File(files, "nova-audit.jsonl"), 200)
+        val fresh = write(File(files, "nova-jobs.jsonl"), 300)
+        val now = System.currentTimeMillis()
+        old.setLastModified(now - 8L * 24 * 60 * 60 * 1000)
+        fresh.setLastModified(now - 60_000)
+        val temps = StoragePlan.temps(null, null, null, files, null, downloading = false, dbAssembled = false, nowMs = now)
+        assertTrue(temps.contains(old))
+        assertFalse(temps.contains(fresh))
+    }
+
+    @Test fun a_staged_apk_is_a_temp_only_when_it_is_old() {
+        val cache = tmp.newFolder("cache")
+        val gate = File(cache, "apk-gate").apply { mkdirs() }
+        val staged = write(File(gate, "staged.apk"), 500)
+        val now = System.currentTimeMillis()
+        staged.setLastModified(now - 7L * 60 * 60 * 1000)
+        assertTrue(StoragePlan.temps(null, null, cache, null, staged, downloading = false, dbAssembled = false, nowMs = now).contains(staged))
+        staged.setLastModified(now - 60_000)
+        assertFalse(StoragePlan.temps(null, null, cache, null, staged, downloading = false, dbAssembled = false, nowMs = now).contains(staged))
+    }
+
+    @Test fun logs_are_counted_in_their_own_row() {
+        val files = tmp.newFolder("files")
+        write(File(files, "nova-audit.jsonl"), 120)
+        write(File(files, "nova-notes.txt"), 900)
+        val map = StoragePlan.sizes(null, null, null, null, null, null, files)
+        assertEquals(120L, map["logs"]!!.first)
+        assertEquals(1, map["logs"]!!.second)
+        assertEquals(1020L, map["files"]!!.first)
+    }
+}

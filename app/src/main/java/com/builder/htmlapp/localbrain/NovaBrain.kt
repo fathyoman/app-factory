@@ -985,6 +985,72 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         return UNSURE.any { t.startsWith(it) }
     }
 
+    /* ===== المساحة: أرقام حقيقية من الملفات نفسها، وتنضيف المؤقت (٢٦ ديسمبر) =====
+     *
+     * فتحي: «التطبيق ٦ جيجا — الستة دول بتوع إيه». الشاشة بقت تاخد الأرقام من هنا: كل مجلد
+     * وحجمه من `File.length()`، والفاضي من `StatFs`. والتنضيف بيمسح المؤقت بس، وبعد ما يحسب
+     * اللي هيتحرر ويقوله قبل ما يدوس. */
+
+    private fun modelsDir(): File = File(app.getExternalFilesDir(null) ?: app.filesDir, StoragePlan.MODELS)
+    private fun knowledgeDir(): File = File(app.filesDir, StoragePlan.KNOWLEDGE)
+    private fun embedDir(): File = File(app.filesDir, StoragePlan.EMBED)
+    private fun avatarDir(): File = File(app.filesDir, StoragePlan.AVATAR)
+    private fun stagedApk(): File = File(File(app.cacheDir, "apk-gate"), "staged.apk")
+
+    /** فيه تنزيل موديل شغال دلوقت؟ ساعتها `.part` بتاعه مابيتلمسش. */
+    private fun modelDownloading(): Boolean = try {
+        BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+    } catch (_: Throwable) { false }
+
+    /** الأجزاء بتتمسح بس لما القاعدة تكون اتجمّعت فعلًا (`salma.db` موجودة). */
+    private fun storageTemps(downloading: Boolean): List<File> = StoragePlan.temps(
+        models = modelsDir(),
+        knowledge = knowledgeDir(),
+        cache = app.cacheDir,
+        files = app.filesDir,
+        stagedApk = stagedApk(),
+        downloading = downloading,
+        dbAssembled = File(knowledgeDir(), "salma.db").isFile
+    )
+
+    @JavascriptInterface
+    fun storageJson(): String {
+        if (!trusted.ok()) return ""
+        return try {
+            val downloading = modelDownloading()
+            val sizes = StoragePlan.sizes(
+                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), app.cacheDir,
+                File(app.cacheDir, "apk-gate"), app.filesDir
+            )
+            val temps = storageTemps(downloading)
+            val free = AndroidProbes.freeBytes(modelsDir())
+            val extra = JSONObject()
+                .put("downloading", downloading)
+                .put("freeMb", if (free < 0L) -1L else free / (1024 * 1024))
+                .put("tempBytes", StoragePlan.tempBytes(temps))
+                .put("tempCount", temps.size)
+            StoragePlan.json(sizes, extra).toString()
+        } catch (t: Throwable) {
+            "{\"error\":" + jsQuote(t.message ?: "فشل قراءة المساحة") + "}"
+        }
+    }
+
+    @JavascriptInterface
+    fun storageClean(): String {
+        if (!trusted.ok()) return ""
+        return try {
+            val temps = storageTemps(modelDownloading())
+            val (freed, kept) = StoragePlan.clean(temps)
+            JSONObject()
+                .put("ok", true)
+                .put("freed", freed)
+                .put("kept", org.json.JSONArray(kept))
+                .toString()
+        } catch (t: Throwable) {
+            "{\"ok\":false,\"why\":" + jsQuote(t.message ?: "فشل التنضيف") + "}"
+        }
+    }
+
     companion object {
         /**
          * الـWebView الحالية، عشان خدمة التنزيل تبلّغ الصفحة وهي مش جوه الـActivity. مرجع ضعيف

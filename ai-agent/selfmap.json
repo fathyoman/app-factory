@@ -22,8 +22,8 @@
     ]
   },
   "counts": {
-    "screens": 17,
-    "buttons": 194,
+    "screens": 18,
+    "buttons": 197,
     "bridges": 17,
     "permissions": 29,
     "settings": 134,
@@ -92,6 +92,26 @@
         "prayBtn",
         "batBtn",
         "lockBtn",
+        "تمام",
+        "الصلاحيات",
+        "نفّذ",
+        "ابعت التقرير"
+      ],
+      "keys": [
+        "شاشة",
+        "صفحة",
+        "واجهة"
+      ]
+    },
+    {
+      "kind": "screen",
+      "id": "nvStBox",
+      "label": "nvStBox",
+      "where": "class=\"rt\"> المساحة بنشك على المساحة… <button onclick=\"nvStorageRefresh()\" style=\"b",
+      "line": 732,
+      "buttons": [
+        "حدّث",
+        "nvStClean",
         "حفظ المهارة",
         "نموذج",
         "فتح ملف",
@@ -116,12 +136,8 @@
         "avBtn",
         "nvRetry",
         "nvLight",
-        "تمام",
         "إلغاء",
-        "الصلاحيات",
-        "حدّث الحالة",
-        "نفّذ",
-        "ابعت التقرير"
+        "حدّث الحالة"
       ],
       "keys": [
         "شاشة",
@@ -1300,6 +1316,30 @@
       "label": "قفل نوفا: مقفول",
       "handler": "lockTog()",
       "where": "قفل نوفا: مقفول",
+      "line": 732,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "حدّث",
+      "handler": "nvStorageRefresh()",
+      "where": "حدّث",
+      "line": 732,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "nvStClean",
+      "label": "نضّف المؤقت",
+      "handler": "nvStorageClean()",
+      "where": "نضّف المؤقت",
       "line": 732,
       "keys": [
         "زرار",
@@ -2592,7 +2632,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 20442,
+      "line": 20484,
       "keys": [
         "زرار",
         "زر"
@@ -2604,7 +2644,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 20637,
+      "line": 20679,
       "keys": [
         "زرار",
         "زر"
@@ -2844,6 +2884,18 @@
     {
       "kind": "button",
       "id": "(بلا id)",
+      "label": "المساحة",
+      "handler": "nvStorageOpen()",
+      "where": "المساحة",
+      "line": 732,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
       "label": "اسمح بالتنزيل على بيانات الموبايل",
       "handler": "kbBigMobileTog()",
       "where": "اسمح بالتنزيل على بيانات الموبايل",
@@ -3000,7 +3052,9 @@
         "ask",
         "askBooks",
         "askBooksModel",
-        "facts"
+        "facts",
+        "storageJson",
+        "storageClean"
       ],
       "keys": [
         "جسر",
