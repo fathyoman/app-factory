@@ -24,17 +24,19 @@ function grab(name) {
   return html.slice(i, j);
 }
 
+const NEWFNS = ['nvSpillNorm','nvSpillWords','nvSpillShingles','nvSpillIndex','nvSpillCover','nvSpillStripPrompt','nvToolNameList','nvStripSpecBlock','nvSpillCorpus','nvStripSpill','nvSpillExempt','nvOnlyQuestion','nvAllModelsBad'].map(grab).join('\n');
 const ctx = { console: { log() {} }, Math, Number, String, JSON, Object, Date, Promise, HIST: [] };
 ctx.window = ctx;
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-const defs = html.split('\n').filter((l) => /^var NV_TOOLDEF_(HEAD|DESC|RULE|SEP)=/.test(l)).join('\n');
+const defs = html.split('\n').filter((l) => /^var NV_(TOOLDEF_(HEAD|DESC|RULE|SEP)|ECHO_|SPEC_|MIN_|SPILL_)/.test(l)).join('\n');
 assert.ok(/NV_TOOLDEF_HEAD/.test(defs) && /NV_TOOLDEF_RULE/.test(defs) && /NV_TOOLDEF_SEP/.test(defs), 'تعريفات البلوك مش موجودة');
 /* nvReplyDecide async، والسكربت مش موديول: بنلفّها في async IIFE والتصدير بيحصل قبل أي await. */
 vm.runInContext(
   '(async function(){'
   + defs
   + ';' + grab('nvNormText') + '\n' + grab('nvSameText') + '\n' + grab('nvToolDefLines') + '\n' + grab('nvStripToolDef') + '\n'
+  + NEWFNS + '\n'
   + grab('nvReplyInvalid') + '\n' + grab('nvReplyDecide').replace(/^function /, 'async function ') + '\n'
   + ';globalThis.__x={strip:nvStripToolDef,lines:nvToolDefLines,decide:nvReplyDecide,invalid:nvReplyInvalid,sep:NV_TOOLDEF_SEP};'
   + '})();', ctx);

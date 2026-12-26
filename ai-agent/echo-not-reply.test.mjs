@@ -30,13 +30,17 @@ function grab(name) {
   throw new Error(name + ' مش مقفولة');
 }
 
+const NEWFNS = ['nvSpillNorm','nvSpillWords','nvSpillShingles','nvSpillIndex','nvSpillCover','nvSpillStripPrompt','nvToolNameList','nvStripSpecBlock','nvSpillCorpus','nvStripSpill','nvSpillExempt','nvOnlyQuestion','nvAllModelsBad'].map(grab).join('\n');
+
 const sb = { console, Math, String, Object };
 vm.createContext(sb);
 vm.runInContext(
   /* ٢٦ ديسمبر: القرار بقى بينضّف تعريف الأداة الأول، فالساندبوكس لازم يعرّف الدالة دي. */
   grab('nvNormText') + '\n' + grab('nvSameText') + '\n'
-  + page.split('\n').filter((l) => /^var NV_TOOLDEF_(HEAD|DESC|RULE|SEP)=/.test(l)).join('\n') + '\n'
+  + page.split('\n').filter((l) => /^var NV_(TOOLDEF_(HEAD|DESC|RULE|SEP)|ECHO_|SPEC_|MIN_|SPILL_)/.test(l)).join('\n') + '\n'
   + grab('nvToolDefLines') + '\n' + grab('nvStripToolDef') + '\n'
+  /* ٢٦ ديسمبر (v157): الحارس بقى بينضّف بلوك مواصفات ونسخة البرومبت كمان، فالساندبوكس بيعرّفهم. */
+  + NEWFNS + '\n'
   + grab('nvReplyInvalid') + '\n' + grab('nvReplyDecide').replace(/^function /, 'async function '),
   sb,
 );
