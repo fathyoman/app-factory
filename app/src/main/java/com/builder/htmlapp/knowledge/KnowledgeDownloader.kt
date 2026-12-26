@@ -111,18 +111,30 @@ class KnowledgeDownloader(
             shas[p.n] = got
         }
         if (!KnowledgeParts.verified(m, sizes, shas)) return Result(false, "فيه جزء ناقص أو بايظ")
-        /* تركيب على استريم واحد: مفيش ملف مضغوط وسيط، والأجزاء ما تتمسحش غير بعد التبديل. */
+        /* تركيب على استريم واحد: مفيش ملف مضغوط وسيط، والأجزاء ما تتمسحش غير بعد التبديل.
+           المفكوك من محاولة سابقة بيتستخدم لو بصمته مطابقة: فتحي مش هيفك ٢.١ جيجا كل مرة
+           عشان فحص بعد كده يرفض (تعليم الأب، ٢٦ ديسمبر). */
         val tmp = File(dir, "knowledge-new.db")
-        tmp.delete()
-        val parts = m.parts.map { partFile(it.n) }
-        val wholeSha = try { unpack(parts, tmp) } catch (t: Throwable) { null }
-        if (wholeSha == null) {
+        val mark = File(dir, "knowledge-new.sha")
+        val reusable = tmp.isFile && tmp.length() > 0L && mark.isFile &&
+            mark.readText().trim().equals(m.sha256.trim(), ignoreCase = true)
+        if (reusable) {
+            log("المفكوك موجود من محاولة سابقة ومطابق للأرشيف — بنستخدمه")
+        } else {
             tmp.delete()
-            return Result(false, "فك الضغط فشل — مفيش تركيب، والأجزاء زي ما هي", "unpack")
-        }
-        if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
-            tmp.delete()
-            return Result(false, "بصمة الأرشيف مش مطابقة — مفيش تركيب", "archive_sha")
+            mark.delete()
+            val parts = m.parts.map { partFile(it.n) }
+            val wholeSha = try { unpack(parts, tmp) } catch (t: Throwable) { null }
+            if (wholeSha == null) {
+                /* مفيش حذف للأجزاء: المحاولة الجاية تكمل من نفس اللي نزل. */
+                return Result(false, "فك الضغط فشل — الأجزاء زي ما هي", "unpack")
+            }
+            if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
+                /* بايتات مش مطابقة = ملف مينفعش، بيتشال. الأجزاء بتفضل. */
+                tmp.delete()
+                return Result(false, "بصمة الأرشيف مش مطابقة — الأجزاء زي ما هي", "archive_sha")
+            }
+            try { mark.writeText(m.sha256.trim()) } catch (_: Throwable) {}
         }
         if (!tmp.exists() || tmp.length() <= 0L) { tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
         /* البصمة بتحكم على الأرشيف، والفحص ده بيحكم على اللي جواه. الاتنين قبل أي تبديل. */
@@ -130,8 +142,9 @@ class KnowledgeDownloader(
             "مقدرتش أفحص القاعدة المفكوكة: " + (t.message ?: t.javaClass.simpleName)
         }
         if (dbWhy != null) {
-            tmp.delete()
-            return Result(false, "القاعدة المفكوكة مرفوضة: $dbWhy")
+            /* المفكوك بيتفضل: الرفض في الفحص مش سبب لرمي ٢.١ جيجا شغل، والمحاولة الجاية
+               بتستخدمه من غير ما تفك تاني. */
+            return Result(false, "القاعدة المفكوكة مرفوضة: $dbWhy", "db")
         }
         /* التبديل من غير ما نمسح القاعدة الشغالة: القديمة بتتحرك لاسم احتياطي، والجديدة بتاخد
            مكانها، وأي فشل بيرجّع القديمة زي ما كانت. قبل كده كان `target.delete()` قبل النقلة —
@@ -151,6 +164,7 @@ class KnowledgeDownloader(
                 else "التبديل فشل والقديمة محفوظة في ${bak.name} — محتاجة رجوع يدوي")
         }
         if (movedOld) bak.delete()
+        try { mark.delete() } catch (_: Throwable) {}
         for (p in m.parts) partFile(p.n).delete()
         /* مانيفست جديد بعدد أجزاء أقل: الأجزاء القديمة الزيادة بتتشال، مش تفضل تاكل مساحة. */
         staleParts(m).forEach { it.delete() }

@@ -771,16 +771,17 @@ class KnowledgeBridge @JvmOverloads constructor(
                         if (c.moveToFirst()) joined = c.getLong(0)
                     }
                     if (ftsRows >= 0 && joined >= 0 && ftsRows != joined) mismatch.add(slug)
-                } catch (t: Throwable) { mismatch.add(slug) }
+                } catch (t: Throwable) {
+                    /* أي استثناء بيتسجل بنصه — مش بيتحوّل لـ«مش مطابق» بصمت (٢٦ ديسمبر). */
+                    mismatch.add(slug + ": " + (t.message ?: t.javaClass.simpleName).take(60))
+                    android.util.Log.i("NovaKnowledge", "fts " + slug + ": " + (t.message ?: ""))
+                }
             }
             /* الفهرس تشخيص مش بوابة (٢٦ ديسمبر): بنقيس FTS5 بprobe حقيقي، وبنسجل السبب.
                القاعدة بتتقبل لو الجداول والميتا سليمة، والبصمة مطابقة للمانيفست. */
             val (probeOk, probeWhy) = probeFts5(d)
             fts5 = probeOk
-            indexWhy = if (probeOk) KnowledgeSchema.diagnosis(missingFts, mismatch, true)
-            else (if (probeWhy.isNotEmpty()) "FTS5 مش متاح: $probeWhy" else "FTS5 مش متاح") +
-                (if (missingFts.isNotEmpty() || mismatch.isNotEmpty())
-                    " · " + KnowledgeSchema.diagnosis(missingFts, mismatch, false) else "")
+            indexWhy = KnowledgeSchema.diagnosis(missingFts, mismatch, probeOk, probeWhy)
             if (indexWhy.isNotEmpty()) android.util.Log.i("NovaKnowledge", "index: " + indexWhy)
             KnowledgeSchema.verdict(tables, meta, missingFts, mismatch)
         }

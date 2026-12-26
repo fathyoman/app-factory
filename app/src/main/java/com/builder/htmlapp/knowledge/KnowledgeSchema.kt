@@ -61,10 +61,19 @@ object KnowledgeSchema {
     fun diagnosis(
         slugsMissingFts: List<String>,
         ftsCountMismatch: List<String>,
-        ftsProbeOk: Boolean
+        ftsProbeOk: Boolean,
+        probeWhy: String = ""
     ): String {
         val bits = ArrayList<String>()
-        if (!ftsProbeOk) bits.add("FTS5 مش متاح على الجهاز")
+        /* السبب الحقيقي (٢٦ ديسمبر): الفهرس محتاج FTS5، وSQLite اللي جوه أندرويد مبني من غيره
+           (platform_external_sqlite/Android.bp: FTS3/FTS4 موجودين، FTS5 لأ). فالمستخدم لازم
+           يقرا ده، مش «الفهرس مش مطابق». */
+        if (!ftsProbeOk) {
+            bits.add(
+                "الفهرس محتاج FTS5 وSQLite اللي في أندرويد مش مبني بيه" +
+                    (if (probeWhy.isNotBlank()) " (" + probeWhy + ")" else "")
+            )
+        }
         if (slugsMissingFts.isNotEmpty()) bits.add("مفيش جدول بحث لـ: " + slugsMissingFts.take(5).joinToString("، "))
         if (ftsCountMismatch.isNotEmpty()) bits.add("جدول البحث مش مطابق في: " + ftsCountMismatch.take(5).joinToString("، "))
         if (bits.isEmpty()) return ""
