@@ -114,12 +114,24 @@ test('a stale visual viewport number is not taken as a keyboard', () => {
   assert.equal(f.applied(), '1280px', 'رقم قديم اتحسب كيبورد والصفحة فضلت قصيرة');
 });
 
-test('the sweep does not rewrite the height when nothing changed', () => {
-  const f = screen({ vh: 1280 });
-  assert.equal(f.sets.length, 1, 'أول قياس مش مرة واحدة');
+test('the sweep rewrites the height every time, so an outside overwrite cannot stick', () => {
+  /* بوابة الجودة (٢٦ ديسمبر): حطّت --nv-vh: 380 واستنت، والمسح شاف الرقم الصح ومانكتبش
+     لأنه كان مساوي لآخر رقم الدالة نفسها كتبته — فالطول فضل ٣٨٠ للأبد. */
+  const f = screen({ vh: 726, ih: 726, dh: 726 });
+  assert.equal(f.applied(), '726px', 'أول قياس');
+  const writes = f.sets.length;
   f.intervals[0][0]();
+  assert.equal(f.sets.length, writes + 1, 'المسح مابيكتبش لو الرقم مساوي لآخره هو');
+  assert.equal(f.applied(), '726px');
+});
+
+test('a stale height with no event at all is back within one sweep', () => {
+  /* السيناريو اللي طلبته البوابة بالحرف: ٣٨٠ من غير حدث → بعد ثانية يبقى ٧٢٦. */
+  const f = screen({ vh: 726, ih: 726, dh: 726 });
+  assert.equal(f.applied(), '726px');
+  f.doc.documentElement.style.current = '380px'; /* حد تاني كتب الرقم الغلط */
   f.intervals[0][0]();
-  assert.equal(f.sets.length, 1, 'المسح بيكتب كل ثانية من غير داعي');
+  assert.equal(f.applied(), '726px', 'الطول فضل ٣٨٠ بعد المسح');
 });
 
 test('the sweep runs about once a second', () => {

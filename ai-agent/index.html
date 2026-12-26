@@ -45,7 +45,10 @@ window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now()
            لو مفيش حقل متظبّط، الفرق ده رقم قديم مش كيبورد — بناخد مقاس النافذة الحقيقي. */
         h=(lh-vh>150&&typing())?vh:Math.max(vh,lh);
       }else{h=vh||lh;}
-      if(h>0&&h!==applied){applied=h;root.style.setProperty('--nv-vh',h+'px');}
+      /* بنكتب كل مرة، حتى لو الرقم نفسه: الشرط h!==applied كان بيقارن الرقم اللي الدالة كتبته
+         هي نفسها، فلو حد تاني غيّر --nv-vh المسح يشوف الصح ويسيبه من غير ما يكتب — والطول يفضل
+         غلط للأبد (بوابة الجودة، ٢٦ ديسمبر). الكتابة كل ثانية مش تكلفة، وهي اللي تخلي المسح حارس. */
+      if(h>0){applied=h;root.style.setProperty('--nv-vh',h+'px');}
     }catch(e){}
   }
   measure();
