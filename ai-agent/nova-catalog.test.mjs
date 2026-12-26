@@ -217,6 +217,11 @@ function pageWorld(extra = {}) {
   const a = PAGE.indexOf('/* ===== كتالوج الموديلات: القياس والتوصية =====');
   const b = PAGE.indexOf('/* ===== نهاية كتالوج الموديلات ===== */');
   assert.ok(a > 0 && b > a, 'مقطع كتالوج الموديلات مش موجود في الصفحة');
+  /* دوال الكتالوج بتاخد الجسر عبر nvB('اسم الدالة') — لازم تكون في الساندبوكس. */
+  const nvA = PAGE.indexOf('function nvB(');
+  const nvBEnd = PAGE.indexOf('function brB(');
+  assert.ok(nvA > 0 && nvBEnd > nvA, 'nvB مش موجودة في الصفحة');
+  vm.runInContext(PAGE.slice(nvA, nvBEnd), ctx);
   vm.runInContext(PAGE.slice(a, b), ctx);
   return ctx;
 }

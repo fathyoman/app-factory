@@ -8,9 +8,9 @@
     "ai-agent/index.html"
   ],
   "accept": {
-    "ai-agent/index.html": "ae2ae71f4a8c4c59bdf6c1526f1b0eef7659ac47edb9b7d92b99650ffea470e4"
+    "ai-agent/index.html": "39a6c4dbc42b329b2f334a4c07e21dda040c788c5a4c172b22ed3cbd936712da"
   },
-  "reason": "بوابة الأب لقت ١٢ نداء جسر بدوال مش موجودة على الجسر اللي بيتندى. ٧ دوال (appsJson/capabilitiesJson/labsRun/labsUndo/memoryCommand/openDevSettings/openNotifAccess) على AccessApi = جسر NovaBridge، وstatusJson على NovaBrain، والصفحة كانت بتنديهم على Android. اتضاف nvB() اللي بيدوّر في التلات جسور، و١٤ نداء اتحوّلوا عليه، وhas() بقت تفحص التلاتة، وتست جديد بيمنع أي Android.NAME( مش متصرّحة في MainActivity.",
+  "reason": "بوابة الأب لقت ١٢ نداء جسر بدوال مش موجودة على الجسر اللي بيتندى. الستة بتاعة الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على NovaBrain، و٧ دوال (appsJson/capabilitiesJson/labsRun/labsUndo/memoryCommand/openDevSettings/openNotifAccess) على AccessApi = جسر NovaBridge، وstatusJson على NovaBrain. الصفحة كانت بتاخد الجسر في متغيّر A=window.Android، فالنداء بيمرّ عبر متغيّر والفحص السطحي مابيشوفهوش. الحل: nvB('اسم الدالة') بترجّع الجسر اللي فيه الدالة فعلًا، وكل النداءات بقت بالنص ده، وhas() في التشخيص بقت تفحص التلات جسور، وتست جديد بيحل المتغيّر للجسر ويطلع الدوال من @JavascriptInterface في الكود النيتف (مسك ٨ نداءات على الملف القديم).",
   "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
   "owner_authorization": "الأب (٢٦ ديسمبر ٣:٣٥م): «اعمل حزمة دلوقت بإصلاح الكتالوج لوحده… ابنيها على فرع، مرّرها على بوابة الجودة، وبعد PASS ادمج وانشر» — والإصلاح المطلوب هو نفس الرسالة اللي فتحي شافها، فأي موضع لسه بيقرا الجسر الغلط داخل نفس الإصلاح.",
   "user_evidence": [

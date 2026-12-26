@@ -28,11 +28,13 @@ function fnBody(name) {
 
 const CATALOG_FNS = ['catState', 'catRam', 'catDownload', 'catRun', 'catDelete'];
 
-test('دوال الكتالوج بتاخد الجسر من NovaBrain', () => {
+test('دوال الكتالوج بتاخد الجسر بالاسم من nvB (NovaBrain) مش من Android', () => {
+  const need = { catState: 'catalogCheck', catRam: 'catalogRam', catDownload: 'catalogSelect', catRun: 'catalogSelect', catDelete: 'catalogDelete' };
   for (const name of CATALOG_FNS) {
     const body = fnBody(name);
-    assert.match(body, /window\.NovaBrain/, name + ' مش بيقرا NovaBrain');
+    assert.ok(body.includes("nvB('" + need[name] + "')"), name + ' مش بينادي nvB(' + need[name] + ')');
     assert.ok(!/window\.Android/.test(body), name + ' لسه بيقرا Android');
+    assert.ok(!/\bA\.catalog/.test(body), name + ' لسه بينادي على متغيّر A');
   }
 });
 

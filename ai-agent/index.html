@@ -2002,26 +2002,18 @@ function catDesc(m){
 function catDescJson(m){var d=catDesc(m);return d?JSON.stringify(d):'';}
 /* الحالة الحقيقية لكل موديل من الجسر: منزّل ولا لأ، ومختار ولا لأ. مفيش تخمين من الصفحة. */
 function catState(id){
-  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
-     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
-     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
-     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){}
-  var m=catRaw(id);if(!m||!A||!A.catalogCheck){return null;}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
+  var m=catRaw(id);if(!m||!nvB('catalogCheck')){return null;}
   var js=catDescJson(m);if(!js){return null;}
-  try{return JSON.parse(A.catalogCheck(js)||'null');}catch(e){return null;}
+  try{return JSON.parse(nvB('catalogCheck').catalogCheck(js)||'null');}catch(e){return null;}
 }
 /* تقدير الرام للموديل المنزّل: بيتقرا من رأس الملف نفسه على الجهاز (GgufMeta/GgufRam في الجسر)،
    مش من رقم الجدول. الموديل اللي لسه مش منزّل بيقول إن رقمه تقديري — ومابيدّعيش إنه محسوب. */
 function catRam(id){
-  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
-     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
-     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
-     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catRaw(id);var js=catDescJson(m);
-  if(!A||!A.catalogRam||!js){return null;}
-  try{var o=JSON.parse(A.catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
+  if(!nvB('catalogRam')||!js){return null;}
+  try{var o=JSON.parse(nvB('catalogRam').catalogRam(js)||'null');return (o&&o.ok)?o:null;}catch(e){return null;}
 }
 function catRamLine(id,installed,ramLabel){
   if(!installed){
@@ -2129,16 +2121,12 @@ function catMsg(id,txt){
 /* التنزيل: بنختار الموديل الأول (ده اللي بيحدد pinForJob)، وبعدها الجسر بينزّل ويتحقق من البصمة.
    الرفض (مساحة/بصمة/شبكة) بييجي من الجسر بالكلام، والصفحة بتقوله زي ما هو. */
 function catDownload(id){
-  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
-     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
-     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
-     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var b=catB();var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز للتنزيل.');return;}
-  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  if(!nvB('catalogSelect')){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
   var sel=null;
-  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
@@ -2150,35 +2138,27 @@ function catDownload(id){
 }
 /* «شغّل ده»: الموديل اللي على الجهاز بيتشغّل من غير ما ينزل تاني — الاختيار بس. */
 function catRun(id){
-  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
-     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
-     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
-     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش جاهز.');return;}
-  if(!A||!A.catalogSelect){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  if(!nvB('catalogSelect')){catMsg(id,'الجزء المسؤول عن الموديلات مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
   var st=catState(id);
   if(!st||!st.ok||!st.installed){catMsg(id,'مش منزّل — نزّله الأول.');return;}
   var sel=null;
-  try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هيتشغّل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   catMsg(id,'');
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
 function catDelete(id){
-  /* دوال الكتالوج (catalogCheck/catalogRam/catalogSelect/catalogDelete) على جسر NovaBrain،
-     مش على جسر Android. الصفحة كانت بتسأل Android، والـ194 دالة اللي فيه مفيش فيهم ولا واحدة
-     catalog* — فالشاشة كانت تقول «الجزء المسؤول عن الموديلات مش موجود في النسخة دي» على كل
-     تليفون، حتى 1360، والتنزيل من القايمة مابيبدأش أبدًا. (٢٦ ديسمبر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){}
+  /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش معروف.');return;}
-  if(!A||!A.catalogSelect||!A.catalogDelete){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
-  try{A.catalogSelect(js);}catch(e){}
+  if(!nvB('catalogSelect')||!nvB('catalogDelete')){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  try{nvB('catalogSelect').catalogSelect(js);}catch(e){}
   var res=null;
-  try{res=JSON.parse(A.catalogDelete()||'null');}catch(e){res=null;}
+  try{res=JSON.parse(nvB('catalogDelete').catalogDelete()||'null');}catch(e){res=null;}
   if(!res||!res.ok){catMsg(id,'ماحصلش حذف: '+((res&&res.why)||'الجسر ماردّش'));return;}
   catMsg(id,'اتمسح. اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
@@ -3345,7 +3325,7 @@ async function updateStats(){
     var n=await DB.count();
     var mem='';
     try{
-      if(window.Android&&Android.memoryCommand){
+      if(nvB('memoryCommand')){
         var st=String((nvB('memoryCommand')?nvB('memoryCommand').memoryCommand('list'):'')||'');
         var c=(st.match(/^\s*[-•]/gm)||[]).length;
         mem=' · ذاكرة شخصية: '+(c?c+' بند':'فاضية');
@@ -3606,7 +3586,7 @@ async function nvMemLayerClear(){
   try{brainOk=!!NovaMemory.clearBrain();}catch(e){brainOk=false;}
   var personalOk=false,personalWhy='';
   try{
-    if(window.Android&&Android.memoryCommand){
+    if(nvB('memoryCommand')){
       var _pm=String((nvB('memoryCommand')?nvB('memoryCommand').memoryCommand('clear yes'):'')||'');
       personalOk=!/مفيش مفتاح|تالف|مختلف|مش متاح/.test(_pm);
       if(!personalOk){personalWhy=_pm.slice(0,120);}
@@ -13175,12 +13155,11 @@ function nvDlRun(it){
   }
   var id=String(it.key||'').replace(/^cat:/,'');
   /* نفس السبب: catalogSelect على جسر NovaBrain مش Android (المسار الصوتي/الأوامر) */
-  var A=null;try{A=window.NovaBrain||null;}catch(e){A=null;}
   var m=(typeof catRaw==='function')?catRaw(id):null;
   var js=(typeof catDescJson==='function')?catDescJson(m):'';
   if(!js){return {reply:'الموديل ده مش جاهز للتنزيل.',action:'none'};}
-  if(!A||!A.catalogSelect){return {reply:'الكتالوج مش موجود في النسخة دي — التطبيق محتاج تحديث.',action:'none'};}
-  var sel=null;try{sel=JSON.parse(A.catalogSelect(js)||'null');}catch(e){sel=null;}
+  if(!nvB('catalogSelect')){return {reply:'الكتالوج مش موجود في النسخة دي — التطبيق محتاج تحديث.',action:'none'};}
+  var sel=null;try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){return {reply:'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'),action:'refused'};}
   var bb=null;try{bb=brainB();}catch(e){bb=null;}
   if(!bb||!bb.download){return {reply:'زرار التنزيل مش موجود في النسخة دي.',action:'none'};}
