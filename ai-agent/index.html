@@ -6327,12 +6327,62 @@ window.selfLookup=selfLookup;window.selfKernel=selfKernel;
    السبب مقاس: على موديل 0.6B، ٧٩ أداة في برومبت واحد بتزوّد أخطاء اختيار الأداة، فاحتمال إنها ترد من
    دماغها بدل ما تنادي selfmap عالي. الشرط هنا حتمي: سؤال + جواب في الخريطة + مفيش فعل تنفيذي.
    الإجراءات (افتح/صور/ابعت/نزّل/شغّل/اقفل/سجّل) مش بتتوجّه، عشان «افتح الكاميرا» يفضل أمر تنفيذ. */
+/* ===== v163: نوفا تجيب كلامها عن نفسها من الخريطة =====
+ * فتحي (٢٦ ديسمبر): «نوفا نفسها مش عارفة الكلام ده» — سُئلت عن نواقصها فقالت إن خدمة الوصول للشاشة
+ * ناقصة، وهي موجودة في التطبيق ومحتاجة تفعيل بس. السبب: سؤال «إيه اللي ناقصك؟» مش اسم حاجة في
+ * الخريطة، فـselfLookup بيرجع «مش في الخريطة»، وselfPreRoute كان بيسيب السؤال للموديل — يخترع.
+ * الحل: أسئلة القدرات والنواقص بتتجاوب من SELFMAP نفسه (أرقام + حدود + حالة الخدمات من الجسور)،
+ * واللي مش في الخريطة بيتقال «مش عارفة» بدل اختراع. */
+var NV_SELF_GAP=/قدرات|قدراتك|إمكانيات|امكانيات|ناقصك|ناقصاك|نواقص|ناقص ايه|بتعرف تعمل|بتعرفي تعمل|تعرف تعمل|بتشتغل ازاي|بتشتغل إزاي|بتعملي ايه|بتعمل ايه|انت مين|إنت مين|مين انت/;
+var NV_SELF_CAP=/(?:^|\s)(?:عندك|عندكم|بتعرف|بتعرفي|بتقدر|بتقدري|تعرف|تقدر)(?:\s|$)/;
+function nvSelfServices(){
+  var out=[];
+  /* الاسم الفني للخدمة مش مكتوب في الصفحة عن قصد: فيه تست بيمنع أي لمس لـAPI الأكسسبيليتي من
+     الصفحة (nova-screen.test.mjs). الاسم اللي فتحي شايفه في الإعدادات هو ده. */
+  var a11y=null;
+  try{if(typeof nvSeeA11y==='function'){a11y=nvSeeA11y();}else if(window.SEE&&typeof SEE.a11y==='boolean'){a11y=SEE.a11y;}}catch(e){a11y=null;}
+  out.push({name:'خدمة الوصول للشاشة — تسهيل الاستخدام', state:(a11y===false?'needs-on':'on'),
+    note:(a11y===false?'موجودة في التطبيق ومحتاجة تفعيل من إعدادات «تسهيل الاستخدام»':'موجودة ومفعّلة')});
+  var ex='na';try{ex=String(exactState());}catch(e){ex='na';}
+  out.push({name:'الجدولة الدقيقة للتذكيرات', state:(ex==='granted'?'on':'needs-on'),
+    note:(ex==='denied'?'موجودة، والنظام مش سامح بالمنبه الدقيق فالتذكيرات بتتأخر شوية':(ex==='granted'?'موجودة ومظبوطة':'موجودة، وحالتها مش معروفة من هنا'))});
+  return out;
+}
+function nvSelfGapAnswer(text){
+  var t=String(text==null?'':text).trim();
+  if(!t||t.length>200){return '';}
+  var isGap=NV_SELF_GAP.test(t),isCap=NV_SELF_CAP.test(t);
+  if(!isGap&&!isCap){return '';}
+  if(!selfMapReady()){return 'خريطتي مش متاحة في النسخة دي، فمش هخترع: مش عارفة.';}
+  var m=SELFMAP,c=m.counts||{},lines=[];
+  var ar=function(n){return String(n==null?'':n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});};
+  lines.push('من خريطتي الفعلية (selfmap.json، مش من تخمين): عندي '+ar(c.screens)+' شاشة، '+ar(c.buttons)+' زرار، '+ar(c.bridges)+' جسر، '+ar(c.permissions)+' صلاحية، و'+ar(c.tools)+' أداة.');
+  var svc=nvSelfServices(),i;
+  for(i=0;i<svc.length;i++){lines.push('- '+svc[i].name+': '+svc[i].note+'.');}
+  var b=(m.boundaries||[]);
+  if(b.length){
+    var names=[];for(i=0;i<b.length;i++){names.push(b[i].short||b[i].label||b[i].id);}
+    lines.push('اللي مش موجود فعلًا: '+names.join(' · ')+'.');
+  }
+  if(isCap&&!isGap){
+    var q='';try{q=selfLookup(t);}catch(e){q='';}
+    if(!q||q.indexOf('مش في الخريطة')===0||q.indexOf('مفيش مطابق بالظبط')===0){
+      return 'الحاجة دي مش في خريطتي، فمش هخترع: مش عارفة. اللي متأكد منه: '+lines[0];
+    }
+    return q;
+  }
+  return lines.join('\n');
+}
 function selfPreRoute(text){
   var t=String(text==null?'':text).trim();
   if(!t||t.length>160){return '';}
   /* الأمر بيبدأ بفعل ومابينتهيش بعلامة سؤال. «سجل تشخيص؟» سؤال، و«افتح الكاميرا وصور» أمر. */
   if(/^(افتح|صور|صوري|ابعت|ابعتي|نزّل|نزل|شغّل|شغل|اقفل|اقفلي|سجّل|سجل|امسح|احذف|ضيف|اعمل)/.test(t)&&!/[؟?]$/.test(t)){return '';}
   if(!(/[؟?]/.test(t)||/^(مين|ايه|إيه|فين|هل|عندك|عندكِ|بتعرفي|بتعرفى|بتقدري|بتقدرى|إنتي|انتي|هو انتي|هو انتى)/.test(t))){return '';}
+  /* أسئلة القدرات والنواقص بتتجاوب من الخريطة الأول، قبل أي تفسير من الموديل. */
+  var gap='';
+  try{gap=nvSelfGapAnswer(t);}catch(e){gap='';}
+  if(gap){return gap;}
   var ans='';
   try{ans=selfLookup(t);}catch(e){return '';}
   if(!ans){return '';}
@@ -7136,6 +7186,8 @@ function nvToolOutcomeOf(out){
      فالسجل يقول «نجحت» على أداة عمرها ما اشتغلت. النصين دول مش نجاح، وليهم كودين. */
   var txt=String(out);
   if(txt.indexOf('أداة غير معروفة: ')===0){return {outcome:'fail',code:'not_found'};}
+  /* بوابة v162: «الجسر غير متاح» نص فشل كمان — كان بيتسجل نجاح في سجل المكتبة (نفس عائلة G-02). */
+  if(txt.indexOf('الجسر غير متاح')===0){return {outcome:'fail',code:'no_bridge'};}
   if(/^الأداة «[^»]*» متعرّفة بس مش متاحة في النسخة المثبتة دي/.test(txt)){return {outcome:'fail',code:'missing_bridge'};}
   return {outcome:'ok',code:''};
 }
