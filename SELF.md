@@ -42,9 +42,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:3319
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11515
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11526
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:14115
+- **الشاشة الحية** (live) — ai-agent/index.html:14126
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
@@ -247,7 +247,7 @@
 |---|---|---|
 | NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:534 |
 | NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
-| NovaTg | NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:554 |
+| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:554 |
 | NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:557 |
 | NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:562 |
 | NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
@@ -264,6 +264,7 @@
 | NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:623 |
 
 ### طرق الجسور
+- **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
 - **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, statusJson, download, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call

@@ -34,6 +34,7 @@ function cut(a, b) {
   return PAGE.slice(i, j);
 }
 globalThis.personaName = () => 'نوفا';
+globalThis.personaLead = () => 'أنت نوفا.';
 globalThis.brainRefresh = () => {};
 const fn = (a, b) => (0, eval)('(' + cut(a, b).trim() + ')');
 /* The real budget and the real job route, so a test that says "it asked once" is counting the calls
@@ -93,6 +94,7 @@ const tests = {
   t4_brain_proves_itself: `
     const asked = [];
     globalThis.personaName = () => 'نوفا';
+globalThis.personaLead = () => 'أنت نوفا.';
     globalThis.brainRefresh = () => {};
     globalThis.brainB = () => ({
       statusJson() { return JSON.stringify({ engineReady: true }); },

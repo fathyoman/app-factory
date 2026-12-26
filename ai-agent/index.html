@@ -2580,7 +2580,7 @@ async function nvOffCheck(){
   if(expected>0&&fileBytes!==expected){out.verdict='فشل: حجم الملف مش مطابق — الملف ناقص.';out.lines.push(out.verdict);return out;}
   var r=null,t0=Date.now();
   try{
-    r=await offlineJob('ask','أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};
+    r=await offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};
   }catch(e){r={ok:false,reason:((e&&e.message)||e)};
   }
   var ms=Date.now()-t0;
@@ -2620,7 +2620,7 @@ async function brainProve(){
   var r={};
   /* The job route here too: this button is the one pressed to find out whether the model works, and a
      button that freezes the settings page for its whole deadline answers the wrong question. */
-  try{r=await offlineJob('ask','أنت '+personaName()+' على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};}
+  try{r=await offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};}
   catch(e){nvSay('الاختبار فشل: '+((e&&e.message)||e),_pb);return;}
   var ms=Date.now()-t0;
   if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');nvSay('دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300),_pb);}
@@ -5767,8 +5767,19 @@ function nvSelf(){
 function nvSelfDirectAnswer(t){
   var q=String(t||'').trim();
   if(!q){return null;}
-  if(!/(إيه|ايه|أيه|ايوه|أش|اش)\s+(اللي\s+)?(تعرف|تعرفه|عندك|تقدر|بتعرف|تعمله|فيه|موجود)/.test(q)
-     && !/(امكانياتك|إمكانياتك|قدراتك|بتعرف\s+تعمل|تعمل\s+إيه|تعمل\s+ايه|مين\s+إنت|مين\s+انت)/.test(q)){return null;}
+  /* النمط لازم يمسك الرسالة **كلها** (تعليم البوابة، ٢٦ ديسمبر): «ايه اللي تعرفه عن القاهرة»
+     و«ايه اللي عندك في المطبخ» أسئلة موضوع مش أسئلة عن نفسها، وكانت بتتخطف برد الخريطة —
+     نفس عيب الردود الجاهزة بس من الخريطة. بعد التنضيف بنقبل الأشكال دي بالكامل وبس. */
+  var _q=q.replace(/[\s\u00a0]+/g,' ').replace(/[?؟!.٫،]+$/,'').trim();
+  var _self=(
+    /^(إيه|ايه|أيه|إيش|ايش)\s+(اللي\s+)?(تعرفه|تعرفها|عندك|بتعرف|تقدر|تعمل|تعمله|فيه|موجود|موجودة)(\s+عن\s+نفسك)?$/i.test(_q)
+    || /^(إيه|ايه|أيه)?\s*(اللي\s+)?بتعرف\s+تعمل(ه)?(\s+بس)?$/i.test(_q)
+    || /^(إيه|ايه)\s+(اللي\s+)?تعمل(ه)?\s+(إيه|ايه)$/i.test(_q)
+    || /^(بتعرف|تعرف)\s+تعمل(ه)?\s+(إيه|ايه)$/i.test(_q)
+    || /^(إيه|ايه)\s+(اللي\s+)?عندك\s+(تعمله|تعمله\s+لي|تقدر\s+تعمله)$/i.test(_q)
+    || /^(إمكانياتك|امكانياتك|قدراتك|إيه\s+إمكانياتك|مين\s+إنت|مين\s+انت|عرفني\s+بنفسك)(\s+إيه)?$/i.test(_q)
+  );
+  if(!_self){return null;}
   if(!selfMapReady()){return 'الخريطة لسه ما اتحمّلتش عندي — مش هخترع. جرّب تسأل تاني بعد لحظة.';}
   var m=SELFMAP,c=m.counts||{},id=m.identity||{};
   var L=[];
@@ -19149,7 +19160,7 @@ async function dgProbes(){
         /* The job route, so the panel keeps painting while a question is being answered: the blocking
            call froze the page for its whole deadline, once per question in this loop. */
         var tq=Date.now();
-        var o=await offlineJob('ask','أنت '+personaName()+'، مساعد على الموبايل.',e.q,localBudget())||{};
+        var o=await offlineJob('ask',personaLead(),e.q,localBudget())||{};
         if(!o.ms){o.ms=Date.now()-tq;}
         var raw=JSON.stringify(o);
         if(o&&o.harness){dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
@@ -19579,7 +19590,7 @@ async function dgSelfTest(){
     var raw='';
     /* Same route as the chat. This is the longest wait in the panel, and freezing the page for it is
        what made a slow engine look like a broken one. */
-    try{var _ld=await offlineJob('ask','أنت '+personaName()+'، مساعد على الموبايل. جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget());raw=_ld?JSON.stringify(_ld):'';}
+    try{var _ld=await offlineJob('ask',personaLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget());raw=_ld?JSON.stringify(_ld):'';}
     catch(e){return {ok:false,why:'التحميل رمى: '+((e&&e.message)||e)};}
     var o={};try{o=JSON.parse(raw);}catch(e){o={ok:false,reason:'رد مش JSON: '+raw.slice(0,140)};}
     /* A cold engine is unloaded again so opening the panel twice does not eat his memory. */

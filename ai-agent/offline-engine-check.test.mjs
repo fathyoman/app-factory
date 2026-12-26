@@ -26,6 +26,9 @@ function run(status, answer) {
   const sb = { console, JSON, String, Number, Object, Date, Math,
     brainB: () => ({ statusJson: () => JSON.stringify(status) }),
     personaName: () => 'نوفا', localBudget: () => ({}),
+    /* البرومبت الحقيقي بييجي من personaLead (اللي بتحقن الخريطة). الهارنس ده بيقيس مسار
+       الفحص نفسه، فبنديله نص ثابت — وجود الخريطة في البرومبت مقيس في nv-self.test.mjs. */
+    personaLead: () => 'أنت نوفا.',
     offlineJob: async () => answer,
   };
   vm.createContext(sb);

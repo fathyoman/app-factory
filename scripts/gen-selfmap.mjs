@@ -9,7 +9,7 @@
 //
 // التشغيل: node scripts/gen-selfmap.mjs [--check]
 //   --check  يقارن الملفين المولّدين باللي في الريبو ويفشل لو مختلفين (بيتنده في البناء).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -254,20 +254,48 @@ function callArgs(text, openParen) {
   return '';
 }
 
+/* الاسم الكامل للصنف: الخريطة اللي بتسمّي جسر باسم ناقص بتضلّل اللي بيقراها بعدين.
+   بنبني فهرس اسم-ملف → اسم كامل مرة واحدة من شجرة المصدر (سطر package في الملف نفسه). */
+const _fqnIndex = (() => {
+  const idx = new Map();
+  const stack = ['app/src/main/java'];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries = [];
+    try { entries = readdirSync(join(root, dir), { withFileTypes: true }); } catch (_) { continue; }
+    for (const e of entries) {
+      const rel = dir + '/' + e.name;
+      if (e.isDirectory()) { stack.push(rel); continue; }
+      const m = e.name.match(/^([A-Za-z_$][\w$]*)\.(kt|java)$/);
+      if (!m) continue;
+      try {
+        const src = readFileSync(join(root, rel), 'utf8');
+        const pm = src.match(/^\s*package\s+([\w.]+)/m);
+        if (pm) idx.set(m[1], pm[1] + '.' + m[1]);
+      } catch (_) {}
+    }
+  }
+  return idx;
+})();
+function fqn(simple) {
+  if (!simple || simple.indexOf('.') >= 0 || simple.startsWith('(')) return simple;
+  return _fqnIndex.get(simple) || simple;
+}
+
 function bridgeClass(activityText, expr) {
   const e = expr.trim();
   const direct = e.match(/^new\s+([\w.]+)\s*\(/);
-  if (direct) return direct[1] === 'Object' ? '(كائن داخلي)' : direct[1];
+  if (direct) return direct[1] === 'Object' ? '(كائن داخلي)' : fqn(direct[1]);
   if (!/^[A-Za-z_$][\w$]*$/.test(e)) return '';
   const decl = activityText.match(new RegExp('([A-Za-z_$][\\w$.]*)\\s+' + e + '\\s*[=;]'));
   if (decl) {
     const t = decl[1];
-    if (t !== 'final' && t !== 'return' && t !== 'new') return t;
+    if (t !== 'final' && t !== 'return' && t !== 'new') return fqn(t);
   }
   const assign = activityText.match(new RegExp(e + '\\s*=\\s*new\\s+([\\w.]+)\\('));
-  if (assign) return assign[1] === 'Object' ? '(كائن داخلي)' : assign[1];
+  if (assign) return assign[1] === 'Object' ? '(كائن داخلي)' : fqn(assign[1]);
   const factory = activityText.match(new RegExp(e + '\\s*=\\s*([A-Z][\\w.]*)\\.'));
-  if (factory) return factory[1];
+  if (factory) return fqn(factory[1]);
   const reflect = activityText.match(new RegExp('Class\\.forName\\("([\\w.$]+)"\\)[\\s\\S]{0,500}?' + e));
   if (reflect) return reflect[1];
   return '';
