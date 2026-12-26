@@ -157,6 +157,10 @@ class KnowledgeStore(private val path: String) {
 
     private class Cand(val pid: Long, val disc: String, val mode: String)
 
+    /** آخر سبب فشل للفهرس — بيتقال للمستخدم بدل نتيجة فاضية من غير تفسير. */
+    @Volatile var indexWhy: String = ""
+        private set
+
     private fun candidates(d: SQLiteDatabase, groups: List<List<String>>, disc: String?): List<Cand> {
         val tables = if (disc != null) listOf(disc) else disciplines(d)
         val out = ArrayList<Cand>()
@@ -170,7 +174,14 @@ class KnowledgeStore(private val path: String) {
                             "order by bm25(passages_fts_$slug) limit $CANDIDATES",
                         arrayOf(expr)
                     ).use { c -> while (c.moveToNext()) out.add(Cand(c.getLong(0), slug, if (and) "and" else "or")) }
-                } catch (t: Throwable) { /* جدول علم مش موجود: بنكمل بالباقي */ }
+                } catch (t: Throwable) {
+                    /* مش بنسكت: السبب بيتسجل، ولو ده معناه إن الفهرس مش متاح على الجهاز
+                       فالبحث بيرجع سبب صريح بدل نتيجة فاضية (٢٦ ديسمبر). */
+                    val m = (t.message ?: "").lowercase()
+                    if (m.contains("no such module") || m.contains("no such table") || m.contains("fts")) {
+                        indexWhy = "الفهرس مش متاح على الجهاز ده (" + (t.message ?: t.javaClass.simpleName).take(80) + ")"
+                    }
+                }
             }
             if (out.isNotEmpty()) break
         }
@@ -205,6 +216,12 @@ class KnowledgeStore(private val path: String) {
         }
         val cands = candidates(d, groups, disc)
         out.put("candidates", cands.size)
+        /* نتيجة فاضية من غير سبب هي أسوأ من الرفض: لو الفهرس مش متاح، السبب بيتقال. */
+        if (cands.isEmpty() && indexWhy.isNotEmpty()) {
+            out.put("ok", false)
+            out.put("error", "index_unavailable")
+            out.put("why", indexWhy)
+        }
         out.put("mode", cands.firstOrNull()?.mode ?: "")
         val phrase = ArabicText.normalize(q).split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
         val weightSum = groups.sumOf { g -> g.maxOf { idf(it) } }

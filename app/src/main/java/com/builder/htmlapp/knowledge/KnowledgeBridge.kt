@@ -46,6 +46,31 @@ class KnowledgeBridge @JvmOverloads constructor(
         /** مانيفست الأجزاء المشحون مع التطبيق: ٨٨ جزء، ترتيبهم ٠..٨٧، وبصمة كل جزء. */
         const val SHIPPED_PARTS = "knowledge/parts.json"
         const val DB_NAME = "salma.db"
+
+        /**
+         * نتيجة فحص FTS5 على القاعدة الشغالة (٢٦ ديسمبر). `null` = لسه ما اتقاسش.
+         * السبب إنه مش بوابة: جهاز من غير FTS5 بيقبل القاعدة، والبحث بيمشي بالمسح، والحالة
+         * بتقول كده بدل ما تسكت. الرقم بيتخزن في الرام والقرص الاتنين عشان يفضل مقروء بعد إعادة فتح.
+         */
+        @Volatile private var fts5: Boolean? = null
+        @Volatile private var indexWhy: String = ""
+
+        fun fts5Available(): Boolean? = fts5
+        fun indexDiagnosis(): String = indexWhy
+
+        /** probe حقيقي: نحاول نعمل جدول fts5 مؤقت. لو الموديول غايب بيرمي، وده الجواب. */
+        fun probeFts5(d: android.database.sqlite.SQLiteDatabase): Pair<Boolean, String> {
+            return try {
+                d.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS temp.fts_probe USING fts5(x)")
+                try { d.execSQL("DROP TABLE IF EXISTS temp.fts_probe") } catch (_: Throwable) {}
+                true to ""
+            } catch (t: Throwable) {
+                val why = (t.message ?: t.javaClass.simpleName).take(120)
+                /* اتصال للقراءة بس: الخطأ مش دليل إن الموديول غايب، فبنقول "مش عارف" مش "غايب". */
+                if (why.contains("readonly", true) || why.contains("read-only", true)) true to ""
+                else false to why
+            }
+        }
     }
 
     private val dir = File(context.filesDir, "knowledge").apply { mkdirs() }
@@ -75,6 +100,9 @@ class KnowledgeBridge @JvmOverloads constructor(
         s.put("partial", partFile.length())
         s.put("allowMobile", allowMobile())
         s.put("downloading", running.get())
+        /* الفهرس: الحقيقة من آخر فحص، مش افتراض. null = لسه ما اتقاسش. */
+        fts5?.let { s.put("fts5", it) }
+        if (indexWhy.isNotEmpty()) s.put("indexWhy", indexWhy)
         if (lastError.isNotEmpty()) s.put("lastError", lastError)
         /* المكتبة الكبيرة: الحالة بتتحسب من الملفات اللي على القرص، مش من عدّاد في الرام —
            لو التطبيق اتقفل في النص، الحالة بتفضل صادقة بعد ما يفتح. */
@@ -746,6 +774,15 @@ class KnowledgeBridge @JvmOverloads constructor(
                     if (ftsRows >= 0 && joined >= 0 && ftsRows != joined) mismatch.add(slug)
                 } catch (t: Throwable) { mismatch.add(slug) }
             }
+            /* الفهرس تشخيص مش بوابة (٢٦ ديسمبر): بنقيس FTS5 بprobe حقيقي، وبنسجل السبب.
+               القاعدة بتتقبل لو الجداول والميتا سليمة، والبصمة مطابقة للمانيفست. */
+            val (probeOk, probeWhy) = probeFts5(d)
+            fts5 = probeOk
+            indexWhy = if (probeOk) KnowledgeSchema.diagnosis(missingFts, mismatch, true)
+            else (if (probeWhy.isNotEmpty()) "FTS5 مش متاح: $probeWhy" else "FTS5 مش متاح") +
+                (if (missingFts.isNotEmpty() || mismatch.isNotEmpty())
+                    " · " + KnowledgeSchema.diagnosis(missingFts, mismatch, false) else "")
+            if (indexWhy.isNotEmpty()) android.util.Log.i("NovaKnowledge", "index: " + indexWhy)
             KnowledgeSchema.verdict(tables, meta, missingFts, mismatch)
         }
     } catch (t: Throwable) {

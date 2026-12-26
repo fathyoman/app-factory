@@ -44,14 +44,33 @@ class KnowledgeSchemaTest {
         assertTrue("السبب: $why", why != null && why!!.contains("norm_version"))
     }
 
-    @Test fun aDisciplineWithoutItsSearchTableIsRejected() {
+    /**
+     * ٢٦ ديسمبر: القاعدة اللي فهرسها مش شغال **بتتقبل**. جهاز فتحي مش عنده FTS5، فقاعدة سليمة
+     * بصمتها مطابقة للمانيفست كانت بتترفض هناك، و٨٨ جزء اتمسحوا. الفهرس وسيلة، والدليل على
+     * المحتوى هو بصمة الأرشيف — مش جدول بحث.
+     */
+    @Test fun aDatabaseWhoseSearchTablesAreMissingIsAcceptedAndDiagnosed() {
         val why = KnowledgeSchema.verdict(fullTables, fullMeta, listOf("sufism", "medicine"), emptyList())
-        assertTrue("السبب: $why", why != null && why!!.contains("sufism"))
+        assertNull("قاعدة سليمة من غير فهرس لازم تتقبل، مش تترفض: $why", why)
+        val diag = KnowledgeSchema.diagnosis(listOf("sufism", "medicine"), emptyList(), true)
+        assertTrue("التشخيص مش بيسمّي العلم: $diag", diag.contains("sufism"))
+        assertTrue("التشخيص مش بيقول إن البحث بالمسح: $diag", diag.contains("المسح"))
     }
 
-    @Test fun aSearchTableWhoseRowidsDoNotMatchIsRejected() {
+    @Test fun rowidMismatchIsDiagnosedNotRejected() {
         val why = KnowledgeSchema.verdict(fullTables, fullMeta, emptyList(), listOf("fiqh"))
-        assertTrue("السبب: $why", why != null && why!!.contains("fiqh"))
+        assertNull("اختلاف rowid تشخيص مش رفض: $why", why)
+        assertTrue(KnowledgeSchema.diagnosis(emptyList(), listOf("fiqh"), true).contains("fiqh"))
+    }
+
+    @Test fun aMissingFtsModuleIsSaidInPlainWords() {
+        val diag = KnowledgeSchema.diagnosis(emptyList(), emptyList(), false)
+        assertTrue("التشخيص: $diag", diag.contains("FTS5"))
+        assertTrue("لازم يقول البحث بيمشي بالمسح: $diag", diag.contains("المسح"))
+    }
+
+    @Test fun aHealthyIndexHasNothingToSay() {
+        assertEquals("", KnowledgeSchema.diagnosis(emptyList(), emptyList(), true))
     }
 
     @Test fun theSixTablesTheCodeQueriesAreTheRequiredOnes() {
