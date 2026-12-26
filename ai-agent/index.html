@@ -955,6 +955,10 @@ function offRender(){
       if(OFF.on){return Promise.reject(offlineErr(offWhat(u)));}
       return _fetch.apply(window,arguments);
     };
+    /* العلامة على الغلاف النهائي (٢٦ ديسمبر، بوابة v150): الغلاف التاني كان بيحل محل الأول من غير
+       __nvGuarded، فالقياس window.fetch.__nvGuarded كان undefined وأي حارس بيعتمد عليها كان
+       هيلفّ الغلاف تاني. الغلافين بقوا معلّمين. */
+    window.fetch.__nvGuarded=true;
   }
   var _open=XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open=function(m,u){
@@ -6523,6 +6527,15 @@ window.__novaSelfQuestions=async function(){
    يسأل «إيه الجديد» يروح للبنود المتولّدة من الكوميتات، ولو مش موجودة يقول «مش متأكد». */
 var NOVA_NOTES_ALIAS={1308:1307, /* 1311 مش بيلد موبايل: ده رقم الشحنة اللي بيسافر عليها التحديث الصغير اللي جوّه 1310 (1310.1)، فبنوده هي بنود 1310 نفسها. الرقم بيكبر عن النسخة المثبتة عشان الشل ميرفضش الشحنة. */1311:1310,/* 1315 مش بيلد موبايل: ده base الشحنة v24 اللي اتبنت فوق 1314 (1314.11)، فبنوده هي بنود 1314 نفسها. */1315:1314};
 var NOVA_NOTES={
+  /* 1365: شاشة المساحة والتنضيف + الوضع بدون نت بيحجب السحابة فعلًا + اسم التطبيق في رسالة المهمة (٢٦ ديسمبر) */
+  1365:[
+   {t:'«الستة جيجا بتوع إيه» — شاشة المساحة بقت تقول',try:'الإعدادات ← المساحة: كل مجلد وحجمه وعدد ملفاته، والفاضي، ومؤقت ينفع يتمسح (بالحجم قبل ما تدوس).'},
+   {t:'«نضّف المؤقت» بيمسح اللي مالوش لازمة بس',try:'دوس «نضّف المؤقت». الموديل المثبّت وقاعدة الكتب وملفات التفريغ مابيتلمسوش، ولو فيه تنزيل شغال بيتمسك.'},
+   {t:'«بدون نت» بقى يمنع السحابة فعلًا',try:'اقفل النت من التطبيق واسأل سؤال. الرد مابيرجعش من Gemini خالص، ولو الموديل المحلي مش قادر بتقولك كده صراحة.'},
+   {t:'المهمة بتقول اسم التطبيق اللي طلبته',try:'اطلب مهمة في تطبيق مش متثبت: «مالقيتش تطبيق اسمه كذا». ومش بتقول «مش مسموح» على تطبيق تاني.'},
+   {t:'لو الاسم قريب من اتنين، بتسأل قبل ما تفتح',try:'قول «افتح كلرنوت» وعندك ColorNote وColorNotes: بتسأل «تقصد أنهي واحد؟» ومابتفتحش لوحدها.'},
+   {t:'تقرير فحص الكود مابقاش يطلع في الشات لوحده',try:'اتكلم عادي. التقرير بيطلع بس لما تطلب «افحص الكود» أو «إيه المشكلة في السجل»، وبيتكتب في سجل التشخيص.'},
+  ],
   /* 1360: نوع الشبكة + الانتظار والاستكمال + «افحص ونزّل أحسن موديل» + تحميل الموديل عند الطلب (٢٦ ديسمبر) */
   1360:[
    {t:'التنزيل بيسأل الشبكة قبل ما يبدأ',try:'من غير واي فاي، اطلب موديل أكبر من ١٠٠ ميجا: نوفا بتقول «مستني الواي فاي» وما بتبدأش على بياناتك. أول ما تدخل واي فاي بيكمّل لوحده من المكان اللي وقف فيه.'},
@@ -14667,6 +14680,9 @@ window.nnSpeak=nnSpeak;window.nnSt=nnSt;
 window.nvArzActive=nvArzActive;window.nvVoiceStart=nvVoiceStart;window.vsEngine=vsEngine;
 window.vlList=vlList;window.voicePlayed=voicePlayed;window.arzSpeedPaint=arzSpeedPaint;
 window.glEnabled=glEnabled;window.glClose=glClose;window.endLiveUI=endLiveUI;
+/* glGetMic كانت معرّفة جوّه الحاجز وبتتنادى من dgSelfTest (بلوك ٢٣، برّه الحاجز) — يعني
+   ReferenceError مستني هناك. ظهرت لما الفهرس بقى يقرا `async function` (٢٦ ديسمبر). */
+window.glGetMic=glGetMic;
 window.micWhy=micWhy;window.restore=restore;
 const VOCAB                         = {
   ";": 1,
@@ -16655,18 +16671,23 @@ var NovaCode=(function(){
       bl.iife=iifeOf(bl.text);
       var rows=bl.text.split('\n');
       for(var r=0;r<rows.length;r++){
-        var m=/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(rows[r]);
+        /* `async function` كمان (٢٦ ديسمبر، بوابة v150): كانت مش بتتفهرس، فـ«فين دالة send» ردّ
+           بـallowsCloudSend — والدالة send موجودة في الصفحة باسم async. */
+        var m=/^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(rows[r]);
         if(!m){continue;}
         var name=m[1];
         var line=bl.from+2+r+LO;
         /* التعريف على مستوى البلوك بيبدأ من أول السطر: كل دوال الصفحة المكتوبة على المستوى
            الأعلى عند العمود صفر، واللي جوّه دالة تانية متباعد بمسافة. (مسح الأقواس كان بيغلط
            في الحالتين: قوس في نص أو تعبير نمطي بيبوّظه، وحدود الدالة بتتقفل غلط.) */
-        var _pl=/^\s*function\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)/.exec(rows[r]);
+        var _pl=/^\s*(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)/.exec(rows[r]);
         var _pars={};
         if(_pl){String(_pl[1]).split(',').forEach(function(x){x=x.trim().replace(/\s*=.*$/,'');if(/^[A-Za-z_$][\w$]*$/.test(x)){_pars[x]=1;}});}
         var e={name:name,line:line,block:bl.n,iife:!!bl.iife,exported:false,calls:[],size:0,params:_pars,endLine:line};
-        e.start=offs[line-1]+rows[r].indexOf('function');
+        /* البداية على الكلمة الأولى للتعريف: مع `async function` لازم تشمل async، وإلا slice
+           بيرجّع نص من غير async والنص مش هو اللي في الصفحة. */
+        var _fi=rows[r].indexOf('function'),_ai=rows[r].search(/\basync\s+function\b/);
+        e.start=offs[line-1]+((_ai>=0&&_ai<_fi)?_ai:_fi);
         fns.push(e);
         if(!byName[name]){byName[name]=[];}
         byName[name].push(e);
@@ -16959,13 +16980,29 @@ var NovaCode=(function(){
     logErrors:logErrors,reportLog:reportLog,stats:stats,index:build};
 })();
 /* أمر عادي في الشات: «إيه المشكلة في السجل؟» بيجاوب من الفحص الحتمي، قبل أي مزوّد. */
+/* تقرير الكود مايطلعش في الشات (فتحي، ٢٦ ديسمبر): التقرير كامل بيتكتب في سجل التشخيص،
+   والشات بياخد سطر واحد قصير بس. أي فحص جديد لازم يعدّي من هنا، عشان مايرجعش يرمي
+   بلوكات وسطور وسط المحادثة. */
+function nvCodeLine(full){
+  var s=String(full==null?'':full);
+  try{DG.add('code',s.slice(0,400));}catch(e){}
+  var first=s.split('\n')[0].replace(/\s+$/,'');
+  if(first.length>110){first=first.slice(0,110)+'…';}
+  return first?('كتبت تقرير الكود في سجل التشخيص: '+first):'كتبت تقرير الكود في سجل التشخيص.';
+}
 function nvCodeCmd(txt){
   var t=nvProjNorm(txt);
   if(!t){return null;}
-  if(/المشكله في السجل|مشكله في السجل|افحص السجل|الاخطاء|اخر خطا|في مشكله في الكود|افحص الكود|ايه الغلط/.test(t)){
+  /* ٢٦ ديسمبر (فتحي: «الرسالة دي عمالة تطلع لي ليه»): الفحص الحتمي كان بيتشغّل على أي جملة
+     فيها «الاخطاء» أو «اخر خطا» أو «ايه الغلط» — كلام عادي وسط الشات، فيطلع تقرير كود
+     (بلوكات/سطور/أسماء معزولة) في وشه. دلوقتي بيشتغل على طلب **صريح عن الكود أو السجل** بس،
+     والتقرير بيتكتب في سجل التشخيص، والشات بياخد سطر واحد قصير (nvCodeLine) — مفيش تقرير كود
+     في المحادثة على أي مسار. */
+  var _askCode=/افحص (الكود|السجل)|المشكله في السجل|مشكله في السجل|في مشكله في الكود|راجع (الكود|السجل)/.test(t);
+  if(_askCode){
     var rep='';
     try{rep=NovaCode.reportLog();}catch(e){rep='الفحص رمى: '+((e&&e.message)||e);}
-    return {action:'log',reply:rep};
+    return {action:'log',reply:nvCodeLine(rep)};
   }
   /* النص الخام فيه «دالة» بالهاء المربوطة، فالنمط بيقبل الشكلين.
      الاسم لازم يكون في نفس البديل: البديل اللي من غير مجموعة كان بيسبق فيرجّع m[1] فاضي. */
@@ -16975,7 +17012,14 @@ function nvCodeCmd(txt){
   if(m&&m[1]){
     var hits=NovaCode.find(m[1]);
     if(!hits.length){return {action:'find',reply:'مفيش دالة بالاسم ده في الصفحة: '+m[1]};}
-    var h=hits[0];
+    /* المطابق بالحرف هو الجواب. لو مفيش مطابق بالحرف، القريب مايتقدّمش كأنه هو (٢٦ ديسمبر،
+       بوابة v150: «فين دالة send» ردّ بـallowsCloudSend). */
+    var h=null;
+    for(var _hi=0;_hi<hits.length;_hi++){if(hits[_hi].name===m[1]){h=hits[_hi];break;}}
+    if(!h){
+      var _near=hits.slice(0,3).map(function(x){return x.name;});
+      return {action:'find',reply:'مفيش دالة بالاسم ده — أقرب حاجة: '+_near.join('، ')};
+    }
     var head='دالة '+h.name+': سطر '+h.line+'، البلوك '+h.block+(h.iife?' (ملفوف)':'')+(h.exported?'، منشورة على window':'');
     var body=NovaCode.slice(h.name,{maxLines:24,maxChars:700});
     /* الاسم المتكرّر لازم يوصف بحالته الحقيقية: معزول ولا متعارض، ومين شغال دلوقتي. */
@@ -16992,16 +17036,16 @@ function nvCodeCmd(txt){
         }
       }
     }catch(e){}
-    return {action:'find',reply:head+extra+'\n'+body+'\n(أرقام السطور من الصفحة الشغالة، وممكن تفرق سطر عن الملف)'};
+    return {action:'find',reply:nvCodeLine(head+extra+'\n'+body+'\n(أرقام السطور من الصفحة الشغالة، وممكن تفرق سطر عن الملف)')};
   }
   if(/الاسماء المتكرره|الأسماء المتكررة|جرد الاسماء|قايمة الاسماء/.test(t)){
     var drep='';
     try{drep=NovaCode.dupReport(20);}catch(e){drep='الفحص رمى: '+((e&&e.message)||e);}
-    return {action:'dups',reply:(drep||'مفيش أسماء متكرّرة في الصفحة.')};
+    return {action:'dups',reply:nvCodeLine(drep||'مفيش أسماء متكرّرة في الصفحة.')};
   }
   if(/كام داله|احصائيات الكود|الفهرس/.test(t)){
     var st=NovaCode.stats();
-    return {action:'stats',reply:'الصفحة '+st.chars+' حرف · '+st.blocks+' بلوك · '+st.functions+' دالة ('+st.editable+' من برّه، '+st.inIife+' جوه IIFE) · '+st.exported+' منشورة على window · '+st.holes+' اسم في شكل نطاق مكسور.'};
+    return {action:'stats',reply:nvCodeLine('الصفحة '+st.chars+' حرف · '+st.blocks+' بلوك · '+st.functions+' دالة ('+st.editable+' من برّه، '+st.inIife+' جوه IIFE) · '+st.exported+' منشورة على window · '+st.holes+' اسم في شكل نطاق مكسور.')};
   }
   return null;
 }

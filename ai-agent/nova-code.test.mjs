@@ -45,7 +45,9 @@ function world(text, store) {
       setItem(k, v) { this._d[k] = String(v); },
       removeItem(k) { delete this._d[k]; }
     },
-    nvProjNorm: norm
+    nvProjNorm: norm,
+    /* سجل التشخيص: تقرير فحص الكود بيتكتب هنا، والشات بياخد سطر واحد. */
+    DG: { buf: [], add(k, m) { this.buf.push({ k, m: String(m) }); } }
   };
   ctx.window = ctx;
   ctx.globalThis = ctx;
@@ -186,32 +188,36 @@ test('الصفحة الحالية: مفيش ثقب مؤكد، والمشتبه �
   if (holes.length) { assert.match(rep, /مش مؤكد/); }
 });
 
-test('سطر الشات: «إيه المشكلة في السجل؟» بيجاوب بالاسم والسطرين', () => {
+test('«إيه المشكلة في السجل؟»: الاسم والسطرين في السجل، والشات سطر واحد', () => {
   const log = JSON.stringify([{ t: Date.now(), k: 'err', m: 'ReferenceError: nvGhost is not defined' }]);
   const w = world(twoBlocks('nvGhost', 'nvGhost'), { aiNvLog: log });
   const r = w.ctx.nvCodeCmd('إيه المشكلة في السجل؟');
   assert.ok(r, 'الأمر ماتعرفش');
   assert.equal(r.action, 'log');
-  assert.match(r.reply, /nvGhost/);
-  assert.match(r.reply, /سطر 8/);
-  assert.match(r.reply, /سطر 4/);
+  const logged = w.ctx.DG.buf.map((x) => x.m).join('\n');
+  assert.match(logged, /nvGhost/);
+  assert.match(logged, /سطر 8/);
+  assert.match(logged, /سطر 4/);
+  assert.ok(!r.reply.includes('\n'), 'التقرير رجع في الشات: ' + r.reply);
 });
 
-test('سطر الشات: سجل فاضي بيقول فاضي مش بيسكت', () => {
+test('سجل فاضي: بيقول فاضي مش بيسكت (في السجل وفي سطر الشات)', () => {
   const w = real();
   const r = w.ctx.nvCodeCmd('افحص السجل');
   assert.equal(r.action, 'log');
   assert.match(r.reply, /مفيش أخطاء مسجّلة/);
+  assert.match(w.ctx.DG.buf.map((x) => x.m).join('\n'), /مفيش أخطاء مسجّلة/);
 });
 
-test('سطر الشات: «فين دالة X» بيرجّع السطر ونص الدالة', () => {
+test('«فين دالة X»: السطر ونص الدالة في السجل، والشات سطر واحد', () => {
   const w = real();
   const r = w.ctx.nvCodeCmd('فين دالة nvTurnPrompt');
   assert.ok(r);
   assert.equal(r.action, 'find');
   assert.match(r.reply, /nvTurnPrompt/);
   assert.match(r.reply, /سطر \d+/);
-  assert.match(r.reply, /function nvTurnPrompt\(/);
+  assert.ok(!r.reply.includes('\n'), 'نص الدالة رجع في الشات');
+  assert.match(w.ctx.DG.buf.map((x) => x.m).join('\n'), /function nvTurnPrompt\(/);
 });
 
 test('سطر الشات: كلام عادي مابيتخطّفش من الراوتر', () => {
@@ -332,7 +338,7 @@ test('تقرير السجل بيقول «مفيش تعارض مؤكد» بدل �
   assert.doesNotMatch(rep, /بلوك مفتوح\)[^\n]*مفيش نسخة على window/);
 });
 
-test('سطر الشات بيوصف الاسم المتكرّر بحالته مش بإلغاء', () => {
+test('الاسم المتكرّر بيتوصف بحالته في السجل مش بإلغاء', () => {
   const w = world(pageOf([
     '<script>',
     '/* تعليق */',
@@ -348,9 +354,10 @@ test('سطر الشات بيوصف الاسم المتكرّر بحالته مش
   ]));
   const r = w.ctx.nvCodeCmd('فين دالة paint');
   assert.equal(r.action, 'find');
-  assert.match(r.reply, /متعرّف 2 مرات/);
-  assert.match(r.reply, /مفيش تعارض/);
-  assert.doesNotMatch(r.reply, /بيشتغل سطر/);
+  const logged = w.ctx.DG.buf.map((x) => x.m).join('\n');
+  assert.match(logged, /متعرّف 2 مرات/);
+  assert.match(logged, /مفيش تعارض/);
+  assert.doesNotMatch(logged, /بيشتغل سطر/);
 });
 
 test('تعارض في نفس النطاق: بيتقال في سطر المتكرّرين، والرد يفضل سطرين', () => {
@@ -388,11 +395,33 @@ test('لما فيه عطل حقيقي (اسم بيتنادى من برّه بل�
   assert.match(rep, /أرقام السطور من الصفحة الشغالة/);
 });
 
-test('سؤال «الأسماء المتكررة» بيعرض الجرد كامل لوحده', () => {
+test('سؤال «الأسماء المتكررة»: الجرد كامل في السجل، والشات سطر واحد', () => {
   const w = real();
   const r = w.ctx.nvCodeCmd('الأسماء المتكررة');
   assert.ok(r, 'السؤال ماتعرفش');
   assert.equal(r.action, 'dups');
-  assert.match(r.reply, /أسماء متكرّرة في الصفحة/);
-  assert.match(r.reply, /build/);
+  const logged = w.ctx.DG.buf.map((x) => x.m).join('\n');
+  assert.match(logged, /أسماء متكرّرة في الصفحة/);
+  assert.match(logged, /build/);
+  assert.ok(!r.reply.includes('\n'), 'الجرد رجع في الشات');
+});
+
+/* ٢٦ ديسمبر (بوابة v150): «فين دالة send» ردّ «دالة allowsCloudSend» — والدالة send موجودة،
+   بس الفهرس ماكانش بيقرا `async function`. المطابق بالحرف هو الجواب. */
+test('«فين دالة send»: المطابق بالحرف هو الجواب مش أقرب اسم جزئي', () => {
+  const w = real();
+  const r = w.ctx.nvCodeCmd('فين دالة send');
+  assert.ok(r);
+  assert.equal(r.action, 'find');
+  assert.match(r.reply, /دالة send: سطر \d+/);
+  assert.doesNotMatch(r.reply, /allowsCloudSend/);
+});
+
+test('اسم مالوش مطابق بالحرف: الرد يقول مفيش مطابق ويسمّي القريب', () => {
+  const w = real();
+  const r = w.ctx.nvCodeCmd('فين دالة CloudSend');
+  assert.ok(r);
+  assert.equal(r.action, 'find');
+  assert.match(r.reply, /مفيش دالة بالاسم ده — أقرب حاجة/);
+  assert.doesNotMatch(r.reply, /دالة CloudSend: سطر/);
 });
