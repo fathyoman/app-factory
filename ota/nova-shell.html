@@ -21,7 +21,10 @@ function getHtml(cb){try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=funct
 try{
  if(!LS||!LS.getItem('nvOtaArt')||LS.getItem('nvOtaOff')==='1'){app();return;}
  var base=Number(LS.getItem('nvOtaBase'))||0,minN=Number(LS.getItem('nvOtaMin'))||0;
- if(VC&&(base<VC||VC<minN)){drop('stale');app();return;}
+ /* قاعدة واحدة مع الصفحة (ai-agent/index.html · nvOtaBaseOk): minNative بس.
+    الشرط القديم كان بيمسك base<VC كمان، فحزمة أساسها 1368 كانت بتتنزّل على تطبيق 1369
+    وتترمي هنا (والجهاز يقول «أنت على أحدث نسخة»). base خبر مش شرط. */
+ if(VC&&VC<minN){drop('stale');app();return;}
  var tries=Number(LS.getItem('nvOtaTry'))||0;
  /* جهاز بطيء مش عيب في الحزمة: المحاولات بقت ٤، والعدّاد بيتصفر أول ما الصفحة تفتح. */
  if(tries>=4){drop('failed');app();return;}
@@ -34,7 +37,9 @@ try{
   /* الحزمة اللي بنفس نسخة التطبيق مقبولة: البناء بيختمها بـbase، والـbase هو versionCode
      الـAPK اللي اتبنت منه الحزمة. الشرط القديم (<=) كان بيرفض كل حزمة بنفس النسخة — يعني
      كل حزمة من بعد تركيب الـAPK كانت بتتحفظ وتترفض في الصمت، والصفحة تفضل صفحة الـAPK. */
-  if(!bm||!(Number(bm[1])>0)||Number(bm[1])<VC){drop('oldpage');app();return;}
+  /* وجود الختم وسلامته بس — مش مقارنة بنسخة التطبيق. الحزمة اللي أساسها أقدم من التطبيق
+     مسموحة طالما minNative مسموح، ودي نفس القاعدة اللي الصفحة بتحكم بيها. */
+  if(!bm||!(Number(bm[1])>0)){drop('oldpage');app();return;}
   /* A page can also be too new for this app: it may call bridges this APK does not have.
      The bundle states the oldest native it needs, and that is the only say allowed. */
   var om=String(html).match(/<!--NOVA-OTA (\{[^}]*\})-->/);

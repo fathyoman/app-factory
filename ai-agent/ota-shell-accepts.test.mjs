@@ -1,15 +1,18 @@
 // Does the OTA shell actually accept the bundle we are about to ship, and still refuse an old one?
 //
-// The shell is the only thing standing between a stored web bundle and the screen, so its two
-// version rules are checked here by running its own script, not by looking for strings in it:
+// The shell is the only thing standing between a stored web bundle and the screen, so its version
+// rule is checked here by running its own script, not by looking for strings in it:
 //
-//   * a stored bundle whose NOVA-BUILD stamp is not newer than the app is dropped as 'oldpage';
-//   * a stored bundle whose base is below the app is dropped as 'stale'.
+//   * one rule decides: the bundle runs on any app whose versionCode is >= the bundle's minNative;
+//   * a stored page with no NOVA-BUILD stamp (or a stamp of 0) is dropped as 'oldpage'.
 //
 // Why this file exists (23 December, from Fathy's phone): ota/ota.json pointed at a bundle stamped
 // vc=1313 while the installed APK was 1314, so a 1314 phone downloaded it, stored it, and the shell
-// threw it away on the next boot. The bundle has to be stamped with a version strictly above the
-// installed one, which is why build-nova-web.yml derives its base as RUN+OFF+1.
+// threw it away on the next boot.
+//
+// 27 December (the parent measured it on base=1368): the old pair of rules disagreed with the page
+// (index.html accepted base<=VC, the shell demanded base>=VC), so a bundle either never downloaded
+// or downloaded and got thrown away. Both sides now use minNative only; base is information.
 //
 //   node --test ai-agent/ota-shell-accepts.test.mjs
 import test from 'node:test';
@@ -108,13 +111,20 @@ test('a bundle stamped one above the installed app is accepted', () => {
   assert.ok(r.written && r.written.includes('NOVA-BUILD vc=1315'), 'the bundle was not the page that ran');
 });
 
-test('the bundle ota/ota.json points at today (stamp 1313) is refused on a 1314 app', () => {
-  // This is the fault found on the phone: base in ota.json is 1314, so the base rule passes, but the
-  // page inside the zip is stamped 1313 and the shell will not run a page older than the app.
-  const html = bundle({ stampVc: 1313, base: 1313, ver: 23 });
+test('a bundle stamped below the app runs, because minNative is what decides', () => {
+  /* ٢٧ ديسمبر: كان ده مرفوض بـ'oldpage' وده اللي كان بيخلّي حزمة أساسها 1368 تتنزّل على
+     تطبيق 1369 وتترمي. الختم بقى وجوده وسلامته بس؛ الحكم لـminNative. */
+  const html = bundle({ stampVc: 1313, base: 1313, minNative: 1012, ver: 23 });
+  const r = runShell({ vc: 1314, stored: storedBundle(1313), html });
+  assert.equal(r.why, null, 'حزمة أساسها أقدم من التطبيق اترفضت: ' + r.why);
+  assert.equal(r.fellBack, false);
+  assert.ok(r.written && r.written.includes('NOVA-BUILD vc=1313'), 'the bundle was not the page that ran');
+});
+
+test('a stored page with no NOVA-BUILD stamp is still refused as oldpage', () => {
+  const html = bundle({ stampVc: 1314, base: 1314 }).replace(/<!--NOVA-BUILD vc=\d+-->\n/, '');
   const r = runShell({ vc: 1314, stored: storedBundle(1314), html });
-  assert.equal(r.why, 'oldpage', 'a page stamped 1313 was accepted on 1314');
-  assert.equal(r.fellBack, true);
+  assert.equal(r.why, 'oldpage');
   assert.equal(r.written, null);
 });
 
@@ -127,11 +137,12 @@ test('a bundle stamped with the installed versionCode itself is accepted', () =>
   assert.ok(r.written, 'الصفحة ماتكتبتش');
 });
 
-test('a bundle whose base is below the app is still refused as stale', () => {
-  const html = bundle({ stampVc: 1320, base: 1313 });
+test('a bundle whose base is below the app is accepted (the case that used to be stale)', () => {
+  /* القياس بتاع الأب: base=1368 · VC=1369 — قبل كده الشل كان بيرميها 'stale'. */
+  const html = bundle({ stampVc: 1320, base: 1313, minNative: 1012 });
   const r = runShell({ vc: 1314, stored: storedBundle(1313), html });
-  assert.equal(r.why, 'stale');
-  assert.equal(r.written, null);
+  assert.equal(r.why, null, 'لسه بتترفض: ' + r.why);
+  assert.ok(r.written, 'الصفحة ماتكتبتش');
 });
 
 test('a bundle that needs a newer app than this one is still refused as newpage', () => {
