@@ -7,9 +7,9 @@
     "app/src/main/AndroidManifest.xml"
   ],
   "accept": {
-    "app/src/main/AndroidManifest.xml": "e582b88d917d7f2651ecad3fc38cb93e6ae4c3421e93cc33906bfbe45aa52101"
+    "app/src/main/AndroidManifest.xml": "a0e1d88019cd7bd563efd9089091e04fe02fa6c45f99d21599f5f53a2f57a97d"
   },
-  "reason": "v132 (بند LiteRT): uses-native-library لـlibvndksupport.so وlibOpenCL.so بـrequired=false — من غيرهم LiteRT بيرجع CPU في صمت (سبايك ٢٦ ديسمبر).",
+  "reason": "v132 (بند LiteRT): uses-native-library لـlibvndksupport.so وlibOpenCL.so بـrequired=false — من غيرهم LiteRT بيرجع CPU في صمت (سبايك ٢٦ ديسمبر). (التصحيح: العنصر مكانه جوه <application> مش تحت <manifest> — AAPT رفض الأول: unexpected element in <manifest>.)",
   "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
   "owner_authorization": "الأب (٢٦ ديسمبر ٩:٣٨ص): «المانيفست: ضيف uses-native-library لـ libvndksupport.so و libOpenCL.so بـ required=\"false\". ده اللي بيخلي LiteRT يشوف الكارت أصلًا؛ من غيره بيرجع CPU في صمت.»",
   "user_evidence": [
