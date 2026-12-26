@@ -6356,7 +6356,7 @@ window.selfLookup=selfLookup;window.selfKernel=selfKernel;
    سؤال عادي زي «مش عندك فلوس؟». كل عبارة هنا متغطية بتست في self-map-answers.test.mjs. */
 /* الصيغ اللي بتفتح مسار «الجواب من الخريطة». عبارات مش كلمة واحدة، عشان ما تخطفش سؤال
    عادي زي «مش عندك فلوس؟». كل عبارة متغطية بتست في self-gap-phrasings.test.mjs. */
-var NV_SELF_GAP=/قدرات|قدراتك|إمكانيات|إمكانياتك|امكانيات|ناقصك|ناقصاك|ناقصك ايه|ناقصك إيه|نواقص|نواقصك|ناقص ايه|ناقص إيه|اللي ناقص|اللي ناقصاك|مش عندك ايه|مش عندك إيه|اللي مش عندك|مش موجود عندك|اللي مش موجود عندك|بتعرف تعمل|بتعرفي تعمل|تعرف تعمل|بتعرفي تعملي|بتقدري تعملي|بتقدر تعمل|مش قادر تعمل|مش قادرة تعمل|بتشتغل ازاي|بتشتغل إزاي|بتعملي ايه|بتعمل ايه|بتعرفي ايه|بتعرفي إيه|مهاراتك|انت مين|إنت مين|مين انت|مين إنت/;
+var NV_SELF_GAP=/قدرات|قدراتك|إمكانيات|إمكانياتك|امكانيات|ناقصك|ناقصاك|ناقصك ايه|ناقصك إيه|نواقص|نواقصك|ناقص ايه|ناقص إيه|اللي ناقص|اللي ناقصاك|مش عندك ايه|مش عندك إيه|مش عندك|اللي مش عندك|مش موجود عندك|اللي مش موجود عندك|بتعرف تعمل|بتعرفي تعمل|تعرف تعمل|بتعرفي تعملي|بتقدري تعملي|بتقدر تعمل|مش قادر تعمل|مش قادرة تعمل|بتشتغل ازاي|بتشتغل إزاي|بتعملي ايه|بتعمل ايه|بتعرفي ايه|بتعرفي إيه|مهاراتك|انت مين|إنت مين|مين انت|مين إنت/;
 var NV_SELF_CAP=/(?:^|\s)(?:عندك|عندكم|بتعرف|بتعرفي|بتقدر|بتقدري|تعرف|تقدر)(?:\s|$)/;
 function nvSelfServices(){
   var out=[];
@@ -6374,8 +6374,14 @@ function nvSelfServices(){
 function nvSelfGapAnswer(text){
   var t=String(text==null?'':text).trim();
   if(!t||t.length>200){return '';}
-  var isGap=NV_SELF_GAP.test(t),isCap=NV_SELF_CAP.test(t);
-  if(!isGap&&!isCap){return '';}
+  /* علامات الترقيم في الآخر كانت بتكسر المطابقة: «عندك؟» مش «عندك ». */
+  var mt=t.replace(/[؟?!.,،;:…\s]+$/g,'');
+  var isGap=NV_SELF_GAP.test(mt),isCap=NV_SELF_CAP.test(mt);
+  /* «مش عندك فلوس؟» سؤال عن الدنيا مش عني: الاستثناء ده بيمنع الخطف. */
+  if(/مش عندك/.test(mt)&&/فلوس|عربية|شقة|وقت|صبر|شغل|وظيفة|أكل|اكل|فلوسك/.test(mt)){return '';}
+  /* المسار ده لأسئلة «عن نفسها» بس. «عندك مية؟» أو «بتعرف تطبخ كشري؟» أسئلة عن الدنيا،
+     فبتروح للموديل — الرد «مش في خريطتي» عليها أسوأ من جواب عادي. */
+  if(!isGap){return '';}
   if(!selfMapReady()){return 'خريطتي مش متاحة في النسخة دي، فمش هخترع: مش عارفة.';}
   var m=SELFMAP,c=m.counts||{},lines=[];
   var ar=function(n){return String(n==null?'':n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});};
@@ -6386,13 +6392,6 @@ function nvSelfGapAnswer(text){
   if(b.length){
     var names=[];for(i=0;i<b.length;i++){names.push(b[i].short||b[i].label||b[i].id);}
     lines.push('اللي مش موجود فعلًا: '+names.join(' · ')+'.');
-  }
-  if(isCap&&!isGap){
-    var q='';try{q=selfLookup(t);}catch(e){q='';}
-    if(!q||q.indexOf('مش في الخريطة')===0||q.indexOf('مفيش مطابق بالظبط')===0){
-      return 'الحاجة دي مش في خريطتي، فمش هخترع: مش عارفة. اللي متأكد منه: '+lines[0];
-    }
-    return q;
   }
   return lines.join('\n');
 }
@@ -14417,6 +14416,23 @@ async function nvOtaAnswer(){
     var bookAsked=booksAsked(text);
     var sufi=bookAsked?nvSufiRecall(shown):{route:'off',hits:[],block:''};
     var _pre=selfPreRoute(text);
+    /* v166 (بوابة v165): _pre كان بيتحط في البرومبت كتلميح بس، والموديل بيتجاهله ويكتب من دماغه —
+       وده اللي فتحي شافه في جواب «إيه اللي ناقصك». سؤال عن نفسها = الجواب من الخريطة هنا،
+       ومفيش أي نداء موديل خالص. */
+    if(_pre){
+      var _selfQ=false;
+      try{_selfQ=!!nvSelfGapAnswer(text);}catch(e){_selfQ=false;}
+      if(_selfQ){
+        try{nvLog('t','self answer from map, no model call');}catch(e){}
+        try{clearInterval(tint);}catch(e){}
+        try{if(thinking&&thinking.classList){thinking.classList.remove('think');thinking.textContent='';}}catch(e){}
+        addMsg('bot',_pre);
+        try{await DB.add('user',shown);HIST.push({role:'user',text:shown,ts:Date.now()});await DB.add('model',_pre);HIST.push({role:'model',text:_pre,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_pre);}}catch(e){}
+        try{novaSetBusy(false);}catch(e){}
+        return;
+      }
+    }
     var _nvRt=nvToolRoute(text,window.__nvPrevTools||[]);
 /* بناء برومبت الدور كدالة نقية: بتاخد القطع جاهزة وبترجّع النص، ومابتعتمدش على DOM ولا راوتر
    ولا capability. السبب: send() بقت طويلة ومن غير شقّ مفيش تست يقدر يقيس البرومبت اللي بيتحسب
