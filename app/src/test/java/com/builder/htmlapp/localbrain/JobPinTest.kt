@@ -50,9 +50,15 @@ class JobPinTest {
         assertTrue("NovaBrain.kt was not found from " + System.getProperty("user.dir"), brain != null)
         assertTrue("GgufBrain.kt was not found from " + System.getProperty("user.dir"), gguf != null)
 
+        /* التنزيل نفسه بقى في خدمة أمامية (v133)، فالبداية في NovaBrain والنهاية في الخدمة:
+           الخدمة هي اللي بتعرف امتى خلص أو فشل، وهي اللي بتمسح الدبوس. */
+        val service = source("app/src/main/java/com/builder/htmlapp/localbrain/ModelDownloadService.kt")
+        assertTrue("ModelDownloadService.kt was not found from " + System.getProperty("user.dir"), service != null)
         val download = brain!!.substringAfter("fun download()").substringBefore("fun booksProbe")
-        assertTrue("a finished or failed download must end the job pin: " + download.take(120),
-            download.contains("GgufBrain.endJob()"))
+        assertTrue("the download must run in the foreground service: " + download.take(160),
+            download.contains("ModelDownloadService.start("))
+        assertTrue("a finished or failed download must end the job pin: " + service!!.take(120),
+            service.contains("GgufBrain.endJob()"))
 
         val delete = brain.substringAfter("fun deleteModel()").substringBefore("fun setTier")
         assertTrue("deleting a model ends that job too", delete.contains("GgufBrain.endJob()"))
