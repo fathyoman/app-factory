@@ -359,7 +359,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
     }
 
-    @JavascriptInterface
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
     @JavascriptInterface
     fun netKind(): String = if (!trusted.ok()) "" else netKindName()
