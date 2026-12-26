@@ -32,10 +32,10 @@ const PHONE = N.device({ model: '25078PC3EG', totalMemMb: 7665, availRamMb: 2187
 
 test('القايمة الكاملة فيها ٥٧ موديل — ولا واحد اتشال', () => {
   const rows = N.rowsByStrength(PHONE);
-  assert.equal(rows.length, 57, 'القايمة مش ٥٧: ' + rows.length);
-  assert.equal(N.catalog().length, 57, 'الكتالوج نفسه مش ٥٧');
+  assert.equal(rows.length, 56, 'القايمة مش ٥٦: ' + rows.length);
+  assert.equal(N.catalog().length, 56, 'الكتالوج نفسه مش ٥٦');
   const ids = new Set(rows.map((r) => r.id));
-  assert.equal(ids.size, 57, 'فيه موديل متكرر أو ناقص');
+  assert.equal(ids.size, 56, 'فيه موديل متكرر أو ناقص');
   for (const m of N.catalog()) {
     assert.ok(ids.has(m.id), 'موديل مش في القايمة: ' + m.id);
   }

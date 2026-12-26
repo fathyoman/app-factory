@@ -78,10 +78,13 @@ check(/ملف الصور/.test(lockedHtml), 'صف موديل الصور بيقو
 check(/onclick="brainAllPick/.test(lockedHtml), 'والصف المقفول لسه بينادي brainAllPick عشان يقول السبب');
 
 /* حالة التنزيل الحقيقية: «بينزّل» من الجسر بس، والفشل بيقول سببه */
+/* ٢٦ ديسمبر: النسبة لوحدها مابقاش بيتعرض — الأرقام من haveBytes/expectedBytes.
+   اللي بيبعت percent بس (جسر قديم) بياخد «بيتنزّل» من غير نسبة وهمية. */
 sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', percent: 42 }) });
 state.installed = false; state.chosen = true;
 let liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
-check(/بينزّل 42٪/.test(liveHtml), 'الصف بيوري تقدّم حقيقي من الجسر');
+check(/بينزّل/.test(liveHtml), 'الصف بيقول إنه بينزّل');
+check(!/42٪/.test(liveHtml), 'ومابيعرضش نسبة من غير أرقام بايت');
 sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'FAILED', reason: 'الحجم مش مطابق' }) });
 liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
 check(/فشل: الحجم مش مطابق/.test(liveHtml), 'ولما يفشل بيقول السبب');
@@ -112,3 +115,25 @@ check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), pag
 
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
 process.exit(failed === 0 ? 0 : 1);
+
+/* ---- ٢٦ ديسمبر: مكان الرسالة + شريط التقدّم بأرقام حقيقية ---- */
+state.installed = false; state.chosen = false;
+let h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/data-catmsg="gemma-3-270m"/.test(h), 'الصف فيه [data-catmsg] — الرفض بيبان مش بيتبلع');
+check(/id="catMsg-gemma-3-270m"/.test(h), 'والصف فيه #catMsg-<id>');
+
+state.chosen = true;
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', haveBytes: 320 * 1048576, expectedBytes: 1100 * 1048576, percent: 12 }) });
+sb.nvMb = (n) => Math.round(Number(n || 0) / 1048576);
+h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/بينزّل 320 من 1100 ميجا/.test(h), 'الشريط بيقول نزّل كام من كام');
+check(/فاضل 780/.test(h), 'والشريط بيقول فاضل كام');
+check(/width:29%/.test(h), 'وعرض الشريط محسوب من الأرقام (٢٩٪)');
+
+sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', haveBytes: 5 * 1048576, expectedBytes: 0 }) });
+h = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
+check(/حجمه المتوقع مش معروف/.test(h), 'من غير حجم متوقع: بيقول كده صريح');
+check(!/width:\d+%/.test(h), 'ومن غير حجم متوقع مفيش نسبة وهمية');
+
+if (failed) { console.log('FAILURES: ' + failed); process.exit(1); }
+console.log('كل التستات نجحت');

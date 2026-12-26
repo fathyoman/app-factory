@@ -38,7 +38,7 @@ function byName(list, name) {
 
 test('الكتالوج ٥٧ موديل، وكل واحد له اسم وشركة وبارامترات', () => {
   const all = N.catalog();
-  assert.equal(all.length, 57);
+  assert.equal(all.length, 56);
   const ids = new Set();
   for (const m of all) {
     assert.ok(m.name && m.name.trim(), 'موديل من غير اسم');
@@ -49,7 +49,7 @@ test('الكتالوج ٥٧ موديل، وكل واحد له اسم وشركة 
   }
 });
 
-test('٥٦ موديل لينكهم متحقق، وواحد بس من غير ملف Q4', () => {
+test('٥٦ موديل كلهم لينكهم متحقق — مفيش صف من غير ملف', () => {
   const all = N.catalog();
   const pinned = all.filter((m) => N.linkOf(m));
   assert.equal(pinned.length, 56, 'عدد اللينكات المتحققة اتغير');
@@ -60,8 +60,10 @@ test('٥٦ موديل لينكهم متحقق، وواحد بس من غير مل
     assert.match(l.sha256, /^[0-9a-f]{64}$/, 'بصمة مش كاملة: ' + m.name);
     assert.ok(l.bytes > 100 * 1000 * 1000, 'حجم صغير مش معقول: ' + m.name);
   }
+  /* ٢٦ ديسمبر (قرار الأب): `Loyal 6GB` اتشال — ملفه PTQ1_0 والمحرك مش بيدعمها. السبب مكتوب
+     في scripts/gen-nova-catalog.mjs. فالمتوقع دلوقتي: مفيش أي صف من غير لينك متحقق. */
   const missing = all.filter((m) => !N.linkOf(m)).map((m) => m.name);
-  assert.equal(JSON.stringify(missing), JSON.stringify(['Loyal 6GB']), 'الموديل من غير لينك اتغير');
+  assert.equal(JSON.stringify(missing), JSON.stringify([]), 'رجعت موديلات من غير لينك: ' + missing.join(', '));
 });
 
 test('الأحجام المعروضة من المصدر مش من الكتالوج', () => {
@@ -86,13 +88,13 @@ test('الترتيب من الأضعف للأقوى برام الموديل', ()
     'الأقوى مش في الآخر: ' + list[list.length - 1].name);
 });
 
-test('الأقسام بتتحسب من الرام، ومجموعها ٥٧', () => {
+test('الأقسام بتتحسب من الرام، ومجموعها ٥٦', () => {
   const counts = {};
   for (const m of N.catalog()) {
     const t = N.tierOf(m);
     counts[t] = (counts[t] || 0) + 1;
   }
-  assert.equal(JSON.stringify(counts), JSON.stringify({ '8gb': 28, '12gb': 14, '16plus': 10, edge: 5 }),
+  assert.equal(JSON.stringify(counts), JSON.stringify({ '8gb': 28, '12gb': 13, '16plus': 10, edge: 5 }),
     'توزيع الأقسام اتغير — الكتالوج بيقول ١٢/١٦/٩/٥ والواقع ٢٨/١٤/١٠/٥');
   assert.equal(N.tierLabel('8gb'), 'يشتغل على ٨ جيجا');
 });
@@ -169,12 +171,12 @@ test('الرخص متسمّاة، واللي شروطها مختلفة باين�
   assert.ok(prop.licenseLabel.includes('خاصة'), 'الرخصة الخاصة مش موضّحة');
 });
 
-test('موديل من غير لينك بيتعرض كمعلومة، ومش بيتعرض كـ«متاح»', () => {
-  const l = byName(N.catalog(), 'Loyal 6GB');
-  const v = N.verdict(l, HIS_PHONE);
-  assert.equal(v.kind, 'no-link');
-  assert.ok(v.label.includes('مش جاهز'));
-  assert.equal(N.row(l, HIS_PHONE).sizeLabel, '—');
+test('مفيش صف من غير لينك، والصف اللي كان كده اتشال من الكتالوج', () => {
+  /* كان فيه صف `Loyal 6GB` بحالة no-link بيتعرض كمعلومة. اتشال بقرار الأب (٢٦ ديسمبر) لأن
+     صيغته PTQ1_0 مش مدعومة في المحرك: تنزيل ٦.٣٥ جيجا ينتهي بموديل مايشتغلش. */
+  assert.equal(N.catalog().filter((m) => m.name === 'Loyal 6GB').length, 0, 'الصف رجع للكتالوج');
+  const noLink = N.catalog().filter((m) => !N.linkOf(m));
+  assert.equal(noLink.length, 0, 'فيه صف من غير لينك: ' + noLink.map((m) => m.name).join(', '));
 });
 
 test('موديلات الصور: اللي ليه mmproj بس هو اللي صوره شغالة', () => {

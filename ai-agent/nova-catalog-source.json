@@ -1505,34 +1505,7 @@
     }
    }
   },
-  {
-   "id": "loyal-6gb",
-   "name": "Loyal 6GB",
-   "vendor": "Loyal AI",
-   "params": "27B",
-   "params_active": null,
-   "tier": "12gb",
-   "size_gb_catalog": 6.16,
-   "size_estimated_catalog": false,
-   "mem_gb_catalog": 7.2,
-   "license_catalog": "apache-2.0",
-   "context": "262K",
-   "caps": "أدوات + تفكير",
-   "arabic": "متوسط",
-   "runtime_app": "مllama.cpp في Termux (أو نسخة )معدّلة",
-   "speed": "ن —",
-   "strength": "27B في ملف ٢.٦ جيجا",
-   "sources": [
-    "B"
-   ],
-   "download": {
-    "state": "no_q4_file",
-    "repo": "DogukanUrker/loyal-6gb-PTQ1_0-GGUF",
-    "files": [
-     "loyal-6gb-PTQ1_0.gguf"
-    ]
-   }
-  },
+  
   {
    "id": "qwen3-vl-8b",
    "name": "Qwen3 VL 8B",

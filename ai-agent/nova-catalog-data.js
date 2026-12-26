@@ -1221,30 +1221,6 @@
      }
     },
     {
-     "id": "loyal-6gb",
-     "name": "Loyal 6GB",
-     "vendor": "Loyal AI",
-     "params": "27B",
-     "paramsActive": null,
-     "caps": "أدوات + تفكير",
-     "arabic": "متوسط",
-     "context": "262K",
-     "license": "apache-2.0",
-     "licenseRepo": "unknown",
-     "strength": "27B في ملف ٢.٦ جيجا",
-     "ramBytes": 7200000000,
-     "ramEstimated": true,
-     "catalogSizeGb": 6.16,
-     "catalogSection": "12gb",
-     "download": {
-      "state": "no_link",
-      "repo": "DogukanUrker/loyal-6gb-PTQ1_0-GGUF",
-      "files": [
-       "loyal-6gb-PTQ1_0.gguf"
-      ]
-     }
-    },
-    {
      "id": "qwen3-vl-8b",
      "name": "Qwen3 VL 8B",
      "vendor": "Qwen",
