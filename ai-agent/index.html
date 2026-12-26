@@ -11923,7 +11923,7 @@ function nvProjWords(x){
    فالعربي مقابل اللاتيني بيدّي صفر. هنا بنطبّع العربي وبنطلّع سواكن لاتينية (كلر نوت → klrnt)
    وبنقارنها بسواكن اسم التطبيق أو الباكدج. الأسماء المشهورة ليها مرادف مباشر (NV_APP_ALIAS)
    عشان تبقى مضبوطة مش تقريبية. */
-var NV_APP_ALIAS={'كلر نوت':'colornote','كولر نوت':'colornote','يوتيوب':'youtube','واتس':'whatsapp','واتساب':'whatsapp',
+var NV_APP_ALIAS={'كلر نوت':'colornote','كولر نوت':'colornote','كلرنوت':'colornote','كولرنوت':'colornote','كولورنوت':'colornote','يوتيوب':'youtube','واتس':'whatsapp','واتساب':'whatsapp',
  'انستجرام':'instagram','انستقرام':'instagram','فيسبوك':'facebook','فيس بوك':'facebook','تليجرام':'telegram',
  'تليكرام':'telegram','جيميل':'gmail','خرايط':'maps','خرائط':'maps','سبوتيفاي':'spotify',
  'نتفليكس':'netflix','تيك توك':'tiktok','تيكتوك':'tiktok','سناب':'snapchat','سناب شات':'snapchat','تويتر':'twitter',
@@ -11953,24 +11953,40 @@ function nvLev(a,b){
 }
 function nvSim(a,b){var m=Math.max(a.length,b.length);return m?1-nvLev(a,b)/m:0;}
 /* أحسن تطبيق للاسم اللي فتحي قاله، من القايمة الكاملة اللي جاية من الجسر. */
-function nvMatchApp(spoken,apps){
+/* عتبة القبول + هامش الوضوح (٢٦ ديسمبر، قرار الأب):
+   - أفضل تطابق فوق العتبة وبسابق واضح على اللي بعده → افتحه وقول اسمه.
+   - اتنين قريبين من بعض → اسأل «تقصد ده ولا ده؟» وماتفتحش حاجة.
+   - مفيش حاجة قريبة → «مالقيتش تطبيق اسمه كذا».
+   ممنوع الاختيار الصامت: كل فتح لازم اسم التطبيق يتقال في الرد. */
+var NV_APP_MATCH_MIN=0.62;   /* كان 0.80: «كلرنوت» ضد ColorNote = 0.800 بالظبط، فكان على الحد */
+var NV_APP_MATCH_MARGIN=0.12; /* الفرق اللي يخلي التطابق «واضح» مش تعادل */
+function nvAppScore(spoken,app){
   var q=nvArNorm(spoken),sk=nvLatSkel(spoken);
   var alias=NV_APP_ALIAS[q]||NV_APP_ALIAS[q.replace(/^ال/,'')]||'';
-  var best=null,bs=0;
-  for(var i=0;i<(apps||[]).length;i++){
-    var a=apps[i]||{},lab=nvArNorm(a.label||''),pkg=String(a.pkg||'').toLowerCase();
-    var lsk=nvLatSkel(a.label||''),psk=nvLatSkel(pkg.split('.').pop()||'');
-    var sc=0;
-    if(lab===q||lab===q.replace(/^ال/,'')){sc=1;}
-    else if(alias&&(lsk===alias||psk===alias||pkg.indexOf(alias)>=0)){sc=0.98;}
-    else if(sk&&lsk&&lsk===sk){sc=0.95;}
-    else if(sk&&psk&&psk===sk){sc=0.93;}
-    else if(sk&&lsk&&Math.min(sk.length,lsk.length)>=3&&(lsk.indexOf(sk)===0||sk.indexOf(lsk)===0)){sc=0.85;}
-    else{sc=Math.max(nvSim(sk,lsk),nvSim(sk,psk));}
-    if(sc>bs){bs=sc;best=a;}
+  var a=app||{},lab=nvArNorm(a.label||''),pkg=String(a.pkg||'').toLowerCase();
+  var lsk=nvLatSkel(a.label||''),psk=nvLatSkel(pkg.split('.').pop()||'');
+  if(lab===q||lab===q.replace(/^ال/,'')){return 1;}
+  if(alias&&(lsk===alias||psk===alias||pkg.indexOf(alias)>=0)){return 0.98;}
+  if(sk&&lsk&&lsk===sk){return 0.95;}
+  if(sk&&psk&&psk===sk){return 0.93;}
+  if(sk&&lsk&&Math.min(sk.length,lsk.length)>=3&&(lsk.indexOf(sk)===0||sk.indexOf(lsk)===0)){return 0.85;}
+  return Math.max(nvSim(sk,lsk),nvSim(sk,psk));
+}
+function nvMatchApp(spoken,apps){
+  var scored=(apps||[]).map(function(a){return {app:a,score:nvAppScore(spoken,a)};})
+    .sort(function(x,y){return y.score-x.score;});
+  var best=scored[0]||null, second=scored[1]||null;
+  var bs=best?best.score:0, ss=second?second.score:0;
+  if(best&&bs>=NV_APP_MATCH_MIN){
+    if(!second||(bs-ss)>=NV_APP_MATCH_MARGIN){
+      return {ok:true,app:best.app,score:bs,second:ss,said:String(best.app&&best.app.label||'')};
+    }
+    /* قريبين من بعض: نسأل بدل ما نختار لوحدنا. */
+    return {ok:false,ambiguous:true,score:bs,second:ss,
+      options:[best.app,second.app].filter(function(a){return a&&a.label;}),
+      top:nvAppTop(spoken,apps,5)};
   }
-  if(best&&bs>=0.8){return {ok:true,app:best,score:bs};}
-  return {ok:false,score:bs,top:nvAppTop(spoken,apps,5)};
+  return {ok:false,notFound:true,score:bs,top:nvAppTop(spoken,apps,5)};
 }
 function nvAppTop(spoken,apps,limit){
   var q=nvArNorm(spoken),sk=nvLatSkel(spoken),out=[];
@@ -13018,6 +13034,17 @@ async function send(source){
             try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ms);HIST.push({role:'model',text:_ms,ts:Date.now()});}catch(e){}
             try{nvLog('app','open '+_m.app.pkg+' ('+String(_m.score).slice(0,4)+')');}catch(e){}
             try{if((voiceOn||liveOn)&&window.Android){speakReply(_ms);}}catch(e){}
+            return;
+          }
+          if(_m.ambiguous&&_m.options&&_m.options.length>=2){
+            addMsg('me',_t);
+            nvBoxClear();
+            var _o=_m.options.slice(0,2).map(function(a){return '«'+String(a.label||'')+'»';}).join(' ولا ');
+            var _amb='فيه أكتر من تطبيق قريب من «'+_apn+'»: '+_o+'. تقصد أنهي واحد؟ مش هفتح حاجة لحد ما تقول.';
+            addMsg('bot',_amb);
+            try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_amb);HIST.push({role:'model',text:_amb,ts:Date.now()});}catch(e){}
+            try{nvLog('app','ambiguous '+_apn+' '+String(_m.score).slice(0,4)+'/'+String(_m.second).slice(0,4));}catch(e){}
+            try{if((voiceOn||liveOn)&&window.Android){speakReply(_amb);}}catch(e){}
             return;
           }
           if(_m.top&&_m.top.length){

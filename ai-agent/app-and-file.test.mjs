@@ -155,7 +155,9 @@ if (appName('فيه تحديث على السيرفر') !== '') { bad('جملة �
   if (blk < 0) { bad('بلوك «افتح تطبيق» مش في الصفحة'); }
   else {
     if (!(blk < model)) { bad('بلوك «افتح تطبيق» بعد الموديل'); }
-    const body = PAGE.slice(blk, blk + 2600);
+    /* النافذة اتوسّعت ٢٦ ديسمبر: بلوك التطبيق بقى أطول بعد ما اتضاف فرع «تقصد أنهي واحد؟».
+       التأكيدات نفسها ماتغيّرتش. */
+    const body = PAGE.slice(blk, blk + 3800);
     if (!/Android\.findApp\(_apn\)/.test(body)) { bad('البلوك مش بيسأل الجسر عن الاسم'); }
     if (!/Android\.openApp\(_afr\.pkg\)/.test(body)) { bad('البلوك مش بيفتح التطبيق'); }
     if (!/suggestions/.test(body)) { bad('البلوك مش بيعرض الأقرب'); }
