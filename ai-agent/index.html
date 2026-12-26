@@ -11395,6 +11395,9 @@ function nvReplyInvalid(reply,userText){
 var NV_TOOLDEF_HEAD=/^\s*(?:[-•*–—]+\s*)?(?:name|اسم|الأداة|tool)\s*[:：]/i;
 var NV_TOOLDEF_DESC=/^\s*(?:[-•*–—]+\s*)?(?:description|وصف|الوصف)\s*[:：]/i;
 var NV_TOOLDEF_RULE=/^\s*(?:[-•*–—]+\s*)?(?:[0-9٠-٩]{1,2}\s*[.)\-–—]|[-•*–—]\s+)/;
+/* سطر فاصل لوحده (شرطات أو نجوم أو =) جزء من البلوك: البلوك اللي فتحي شافه كان مفتوح ومقفول
+   بسطر شرطات، وكان بيقفل البلوك قبل القواعد فتسيب القواعد في الشات. (بوابة v153) */
+var NV_TOOLDEF_SEP=/^\s*[-•*–—_=~]{2,}\s*$/;
 /* أرقام السطور اللي بتتشال: من سطر name: لحد آخر سطر في البلوك (وصف أو قاعدة أو سطر فاضي). */
 function nvToolDefLines(text){
   var rows=String(text==null?'':text).replace(/\r/g,'').split('\n');
@@ -11406,11 +11409,20 @@ function nvToolDefLines(text){
       var l=rows[j];
       if(NV_TOOLDEF_DESC.test(l)){seenDesc=true;j++;continue;}
       if(NV_TOOLDEF_HEAD.test(l)){j++;continue;}
+      if(NV_TOOLDEF_SEP.test(l)){j++;continue;}
       if(l.trim()&&NV_TOOLDEF_RULE.test(l)){j++;continue;}
       if(!l.trim()){j++;continue;}
       break;
     }
-    if(seenDesc||(j-i)>=2){for(var k=i;k<j;k++){drop.push(k);}i=j;}else{i++;}
+    if(seenDesc||(j-i)>=2){
+      var from=i;
+      /* سطر الفاصل اللي قبل name: كمان جزء من البلوك */
+      while(from>0&&NV_TOOLDEF_SEP.test(rows[from-1])){from--;}
+      /* وسطر الفاصل اللي بيقفل البلوك بعد آخر قاعدة */
+      while(j<rows.length&&NV_TOOLDEF_SEP.test(rows[j])){j++;}
+      for(var k=from;k<j;k++){drop.push(k);}
+      i=j;
+    }else{i++;}
   }
   return drop;
 }

@@ -28,8 +28,8 @@ const ctx = { console: { log() {} }, Math, Number, String, JSON, Object, Date, P
 ctx.window = ctx;
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-const defs = html.split('\n').filter((l) => /^var NV_TOOLDEF_(HEAD|DESC|RULE)=/.test(l)).join('\n');
-assert.ok(/NV_TOOLDEF_HEAD/.test(defs) && /NV_TOOLDEF_RULE/.test(defs), 'تعريفات البلوك مش موجودة');
+const defs = html.split('\n').filter((l) => /^var NV_TOOLDEF_(HEAD|DESC|RULE|SEP)=/.test(l)).join('\n');
+assert.ok(/NV_TOOLDEF_HEAD/.test(defs) && /NV_TOOLDEF_RULE/.test(defs) && /NV_TOOLDEF_SEP/.test(defs), 'تعريفات البلوك مش موجودة');
 /* nvReplyDecide async، والسكربت مش موديول: بنلفّها في async IIFE والتصدير بيحصل قبل أي await. */
 vm.runInContext(
   '(async function(){'
@@ -41,27 +41,34 @@ vm.runInContext(
 const X = ctx.__x;
 
 const SPILL = [
-  '- name: فاهم فتحي',
-  '  description: اعرف فتحي وافتكر اللي يهمه',
-  '  1. احفظ بـ save_note في سطر يبدأ بـ «عن فتحي:»',
-  '  2. راجع list_notes قبل أي اقتراح',
-  '  3. اسأل سؤال واحد بس',
-  '  4. اعتمد الأحدث',
-  '  5. متفحصش كلمات سر أو مفاتيح',
-  '  6. السلام رد عليه من غير أدوات',
+  '---',
+  'name: فاهم فتحي',
+  'description: اعرف فتحي وافتكر اللي يهمه',
+  '---',
+  '1. احفظ بـ save_note في سطر يبدأ بـ «عن فتحي:»',
+  '2. راجع list_notes قبل أي اقتراح',
+  '3. اسأل سؤال واحد بس',
+  '4. اعتمد الأحدث',
+  '5. متفحصش كلمات سر أو مفاتيح',
+  '6. السلام رد عليه من غير أدوات',
   '',
   'أربعت أو أتصل بمين بالتحديد؟'
 ].join('\n');
+/* البلوك لوحده: نفس الشكل من غير الرد اللي بعده. */
+const SPILL_ALONE = SPILL.split('\n').slice(0, 10).join('\n');
 
 test('بلوك تعريف أداة + رد عادي: اللي بيوصل هو الرد العادي بس', async () => {
   const d = await X.decide({ reply: SPILL, userText: 'عايز أتواصل مع مين؟', off: false, aborted: false, retry: () => ({ text: 'x' }) });
   assert.equal(d.ok, true, 'الرد اترفض كله: ' + d.why);
   assert.equal(d.reply, 'أربعت أو أتصل بمين بالتحديد؟', 'الرد اللي وصل: ' + JSON.stringify(d.reply));
   assert.doesNotMatch(d.reply, /name:|description:|save_note/);
+  /* البلوك بالشكل الحقيقي: سطر شرطات فوق وتحت، والست قواعد. ممنوع يفضل أي حاجة منهم. */
+  assert.doesNotMatch(d.reply, /---/, 'سطر الشرطات فضل في الشات: ' + JSON.stringify(d.reply));
+  assert.doesNotMatch(d.reply, /اعتمد الأحدث|متفحصش كلمات سر|list_notes/, 'قواعد التعريف فضلت: ' + JSON.stringify(d.reply));
 });
 
 test('تعريف أداة لوحده = مفيش رد، وبيتعاد على موديل تاني', async () => {
-  const alone = SPILL.split('\n').slice(0, 8).join('\n');
+  const alone = SPILL_ALONE;
   let tried = 0;
   const d = await X.decide({ reply: alone, userText: 'إيه الأخبار؟', off: false, aborted: false, retry: () => { tried++; return { text: '' }; } });
   assert.equal(d.ok, false, 'تعريف لوحده عدّي كرد');
@@ -70,13 +77,13 @@ test('تعريف أداة لوحده = مفيش رد، وبيتعاد على م�
 });
 
 test('لو إعادة المحاولة رجّعت تعريف كمان، يبقى مفيش رد', async () => {
-  const alone = SPILL.split('\n').slice(0, 8).join('\n');
+  const alone = SPILL_ALONE;
   const d = await X.decide({ reply: alone, userText: 'إيه الأخبار؟', off: false, aborted: false, retry: () => ({ text: alone }) });
   assert.equal(d.ok, false);
 });
 
 test('لو إعادة المحاولة رجّعت رد عادي، ده اللي بيوصل', async () => {
-  const alone = SPILL.split('\n').slice(0, 8).join('\n');
+  const alone = SPILL_ALONE;
   const d = await X.decide({ reply: alone, userText: 'إيه الأخبار؟', off: false, aborted: false, retry: () => ({ text: 'الدنيا ماشية، وإنت عامل إيه؟' }) });
   assert.equal(d.ok, true);
   assert.equal(d.reply, 'الدنيا ماشية، وإنت عامل إيه؟');
@@ -93,4 +100,14 @@ test('رد عادي بيتسيب زي ما هو', async () => {
 test('رد فيه كلمة description في نص عادي مايتشالش', () => {
   const t = 'الوصف اللي في الصفحة مش واضح، تحب أقراه تاني؟';
   assert.equal(X.strip(t), t);
+});
+
+test('خط فاصل في رد عادي من غير تعريف مايتشالش', () => {
+  const t = 'خلاص كده\n---\nلو عايز نكمل قوللي';
+  assert.equal(X.strip(t), t);
+});
+
+test('سطر الفاصل لوحده جزء من البلوك (عيب بوابة v153)', () => {
+  const rows = ['---', 'name: x', 'description: y', '---', '1. قاعدة'].join('\n');
+  assert.equal(X.strip(rows), '', 'البلوك بالشرطات ماتشالش كله: ' + JSON.stringify(X.strip(rows)));
 });
