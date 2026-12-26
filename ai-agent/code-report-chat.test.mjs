@@ -25,7 +25,7 @@ function grab(name) {
 }
 const box = { DG: { add() {} }, console };
 vm.createContext(box);
-vm.runInContext(grab('nvProjNorm') + '\n' + grab('nvCodeCmd') +
+vm.runInContext(grab('nvProjNorm') + '\n' + grab('nvCodeLine') + '\n' + grab('nvCodeCmd') +
   '\n;globalThis.__c=nvCodeCmd;' +
   '\n;globalThis.NovaCode={reportLog:function(){return "تقرير";},find:function(){return [];}};', box);
 const cmd = box.__c;
@@ -43,7 +43,9 @@ test('الطلب الصريح عن الكود أو السجل بيشغّله', (
   }
 });
 
+/* التقرير كله بقى في السجل: nvCodeCmd بيعدّي على nvCodeLine، وهي اللي بتسجّل في السجل
+ * وترجّع سطر واحد قصير للشات. (التست القديم كان بيدوّر على DG.add جوّه nvCodeCmd نفسها.) */
 test('التقرير بيتكتب في سجل التشخيص كل مرة', () => {
-  const body = grab('nvCodeCmd');
-  assert.ok(body.includes("DG.add('code'"), 'التقرير مش بيتسجّل في السجل');
+  assert.ok(grab('nvCodeCmd').includes('nvCodeLine('), 'nvCodeCmd مش بيمرّر على nvCodeLine');
+  assert.ok(grab('nvCodeLine').includes("DG.add('code'"), 'التقرير مش بيتسجّل في السجل');
 });
