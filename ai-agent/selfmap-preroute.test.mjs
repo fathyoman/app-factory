@@ -36,8 +36,8 @@ const box = new Function(
   'var SELFMAP=' + JSON.stringify(map) + ';\n' +
   'var NOVA_NOTES=' + varObject('NOVA_NOTES') + ';\n' +
   'var Android={appVersion:function(){return 1305;}};var window={Android:Android};\n' +
-  fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('notesBlock') + '\n' +
-  fnSource('selfLookup') + '\n' + fnSource('selfPreRoute') + '\nreturn {selfLookup:selfLookup,selfPreRoute:selfPreRoute};'
+  fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('notesBlock') + '\n' +
+  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfPreRoute') + '\nreturn {selfLookup:selfLookup,selfPreRoute:selfPreRoute};'
 )();
 
 const route = (q) => box.selfPreRoute(q);

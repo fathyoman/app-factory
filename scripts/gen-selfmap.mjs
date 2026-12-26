@@ -84,6 +84,43 @@ const rows = collect(page, /<div class="row"[^>]*?onclick="([^"]+)"[^>]*>/g, (m)
 });
 
 // الشاشات: أي عنصر id بيستخدمه كود الفتح/الإظهار (dgOpen, openSettings, renderX) أو overlay/panel.
+
+/* الأسماء العربية (تعليم الأب ٢٦ ديسمبر ٢٠٢٦): الجواب بيقول اسم عربي مفهوم، مش معرّف DOM ولا
+   مسار ملف. الخريطة بتحتفظ بالـid للكود والبحث، و`ar` هو اللي بيتقال للمستخدم. اللي مش ليه
+   اسم عربي مفهوم بيتشال من الجواب بدل ما يتقال. */
+const AR_SCREEN = {
+  main: 'الشاشة الرئيسية', settings: 'الإعدادات', drawer: 'القائمة الجانبية',
+  vsPanel: 'حالة الأصوات', vlPanel: 'قايمة الأصوات', nvStBox: 'المساحة والتخزين',
+  forgePage: 'صناعة الأدوات', toolPage: 'صفحة الأداة', skPage: 'المهارات',
+  selfOwnerBox: 'المكتبة والممنوع', memPage: 'الذاكرة', camBox: 'الكاميرا',
+  brPage: 'جسر الأجهزة', brAdvBox: 'الإقران والاتصال اليدوي', bkPage: 'الموافقات',
+  dgBox: 'ملخص اليوم', camVid: 'شاشة الكاميرا', live: 'الشاشة الحية',
+};
+const AR_BRIDGE = {
+  NovaVoice: 'الصوت والكلام', NovaAvatar: 'الأفاتار', NovaTg: 'تيليجرام',
+  NovaTheme: 'المظهر', NovaBrain: 'الدماغ اللي على الموبايل', NovaDesktop: 'الكمبيوتر',
+  NovaRecall: 'الاسترجاع من الكلام', NovaMemory: 'الذاكرة', NovaApk: 'تسطيب الحزم',
+  NovaVision: 'الرؤية', NovaKnowledge: 'المعرفة', NovaSelfLog: 'سجل النفس',
+  NovaContract: 'العقود والاتفاقات', NovaBridge: 'الجسر العام', NovaBand: 'الشريط الحيّ (التقدّم)',
+  NovaLifecycleNative: 'دورة حياة التطبيق', VoiceMode: 'وضع السماع', NativeTts: 'النطق',
+};
+
+/* أسماء الصلاحيات بالعربي: الجواب مايقولش android.permission.CAMERA ولا CAMERA. */
+const AR_PERMISSION = {
+  INTERNET: 'الإنترنت', REQUEST_INSTALL_PACKAGES: 'تسطيب الحزم', ACCESS_NETWORK_STATE: 'حالة الشبكة',
+  POST_NOTIFICATIONS: 'الإشعارات', VIBRATE: 'الاهتزاز', SET_ALARM: 'ضبط المنبه',
+  USE_BIOMETRIC: 'البصمة', SCHEDULE_EXACT_ALARM: 'المنبه الدقيق', CAMERA: 'الكاميرا',
+  RECORD_AUDIO: 'تسجيل الصوت', FOREGROUND_SERVICE_MEDIA_PROJECTION: 'تصوير الشاشة في الخلفية',
+  FOREGROUND_SERVICE_MICROPHONE: 'الميك في الخلفية', RECEIVE_BOOT_COMPLETED: 'التشغيل مع البوت',
+  READ_MEDIA_AUDIO: 'قراية الصوتيات', ACCESS_FINE_LOCATION: 'الموقع الدقيق',
+  ACCESS_COARSE_LOCATION: 'الموقع التقريبي', WRITE_EXTERNAL_STORAGE: 'الكتابة على التخزين',
+  QUERY_ALL_PACKAGES: 'شوف التطبيقات المتسطبة', WAKE_LOCK: 'منع النوم',
+  FOREGROUND_SERVICE: 'خدمة في الخلفية', FOREGROUND_SERVICE_DATA_SYNC: 'مزامنة في الخلفية',
+  FOREGROUND_SERVICE_SPECIAL_USE: 'خدمة خاصة في الخلفية', SYSTEM_ALERT_WINDOW: 'الرسم فوق التطبيقات',
+  READ_CONTACTS: 'قراية جهات الاتصال', READ_CALENDAR: 'قراية التقويم', READ_MEDIA_IMAGES: 'قراية الصور',
+  READ_MEDIA_VIDEO: 'قراية الفيديو', MANAGE_EXTERNAL_STORAGE: 'إدارة كل الملفات',
+  REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: 'استثناء من توفير البطارية',
+};
 const screens = collect(page, /id="([A-Za-z][A-Za-z0-9_-]*(?:Box|Panel|Sheet|Screen|Overlay|Modal|Menu|Dialog|Page))"/g,
   (m) => ({ kind: 'screen', id: m[1], label: m[1], where: nearKey(page, m.index, m[0].length) }));
 
@@ -121,6 +158,11 @@ const allScreens = (() => {
 })();
 
 // كل زرار بيتحط تحت أقرب شاشة قبله في الملف؛ اللي قبل أي شاشة → الشاشة الرئيسية.
+/* الاسم العربي على كل شاشة (بيتقال للمستخدم)، والـid بيفضل للكود والبحث. */
+for (const sc of allScreens) {
+  if (AR_SCREEN[sc.id]) sc.ar = AR_SCREEN[sc.id];
+}
+
 const screensWithButtons = (() => {
   const marks = [];
   for (const sc of allScreens) {
@@ -129,7 +171,7 @@ const screensWithButtons = (() => {
   }
   marks.sort((a, b) => a.at - b.at);
   const byId = new Map(allScreens.map((sc) => [sc.id, { ...sc, buttons: [] }]));
-  const main = { kind: 'screen', id: 'main', label: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: [] };
+  const main = { kind: 'screen', id: 'main', label: 'الشاشة الرئيسية', ar: 'الشاشة الرئيسية', where: 'أول الصفحة', buttons: [] };
   for (const b of buttons) {
     const at = page.indexOf(b.where.slice(0, 30));
     let owner = main;
@@ -328,6 +370,8 @@ const bridges = (() => {
 // طرق كل جسر: من ملف الصنف اللي فيه @JavascriptInterface
 const bridgeMethods = {};
 for (const b of bridges) {
+  if (AR_BRIDGE[b.id]) b.ar = AR_BRIDGE[b.id];
+
   const file = 'app/src/main/java/' + b.java.replace(/\./g, '/') + '.kt';
   const javaFile = 'app/src/main/java/' + b.java.replace(/\./g, '/') + '.java';
   const path = existsSync(join(root, file)) ? file : existsSync(join(root, javaFile)) ? javaFile : null;
@@ -345,6 +389,9 @@ const permissions = collect(manifest, /<uses-permission[^>]*android:name="([^"]+
   label: m[1],
   where: `${manifestPath}:{line}`,
 }));
+for (const pm of permissions) {
+  if (AR_PERMISSION[pm.id]) pm.ar = AR_PERMISSION[pm.id];
+}
 
 // ---- الموديلات: أصول بيحمّلها الكود أو البناء ----
 const modelFiles = [

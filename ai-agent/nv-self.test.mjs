@@ -42,7 +42,7 @@ function makeSandbox() {
     NovaKnowledge: { status: () => JSON.stringify({ ready: true, passages: 570930 }) },
     console
   };
-  const src = ['nvSelfBody', 'nvSelfState', 'nvSelfKernel', 'nvSelf', 'nvSelfDirectAnswer'].map(fn).join('\n');
+  const src = ['nvSelfAbout', 'nvSelfSay', 'nvSelfBody', 'nvSelfState', 'nvSelfKernel', 'nvSelf', 'nvSelfDirectAnswer'].map(fn).join('\n');
   const run = new Function('g', 'with(g){' + src + '\nreturn {nvSelf:nvSelf,nvSelfKernel:nvSelfKernel,nvSelfBody:nvSelfBody,nvSelfState:nvSelfState,nvSelfDirectAnswer:nvSelfDirectAnswer};}');
   g.window = g;
   return run(g);

@@ -43,7 +43,7 @@ function world(a11y, exact) {
   sb.globalThis = sb;
   vm.createContext(sb);
   const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP)=/.test(l)).join('\n');
-  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer')
+  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfAbout') + '\n' + grab('nvSelfSay') + '\n' + grab('nvSelfGapAnswer')
     + '\nglobalThis.__x={gap:nvSelfGapAnswer,svc:nvSelfServices};', sb);
   return sb.__x;
 }
@@ -77,10 +77,14 @@ test('الأرقام من الخريطة نفسها', () => {
   assert.match(a, /٩٦ أداة/, a);
 });
 
-test('حاجة مش في الخريطة ⇒ «مش عارفة» مش اختراع', () => {
+test('سؤال قدرات عن حاجة مش في الخريطة ⇒ جواب من الخريطة، مش اختراع', () => {
   const X = world(true, 'granted');
-  const a = X.gap('عندك طيران؟');
-  assert.match(a, /مش عارفة/, 'مفيش اعتراف بالجهل: ' + a);
+  /* «عندك طيران؟» سؤال عن الدنيا فبيروح للموديل (اتغيّر في v166). اللي بيفضل هنا: سؤال عن
+     نواقصها، وجوابه من الخريطة مش من دماغ الموديل. */
+  assert.equal(X.gap('عندك طيران؟'), '', 'سؤال عن الدنيا اتخطف');
+  const a = X.gap('إيه اللي ناقصك في الطيران؟');
+  assert.match(a, /١٨ شاشة/, 'الجواب مش من الخريطة: ' + a);
+  assert.doesNotMatch(a, /أقدر أحجز طيران|عندي طيران/, 'اخترعت قدرة: ' + a);
 });
 
 test('سؤال مش عن نفسها مايتدخلش فيه', () => {

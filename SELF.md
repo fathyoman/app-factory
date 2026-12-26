@@ -31,7 +31,7 @@
 - **selfOwnerBox** (selfOwnerBox) — لمكتبة والممنوع — بيتولّد من الكود ومش بيتعدل من هنا. أول مرة هتلاقي فيه كلامك اللي قلته، 
 - **memPage** (memPage) — 16px;font-weight:700;background:#4f8cff;color:#fff">حفظ <svg viewBox="0 0 24 24" width="24
   - أزرار: نزّل الموديل، فحص ذاتي، امسح الذاكرة، أضف
-- **camBox** (camBox) — i" aria-label="Nova"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
+- **camBox** (camBox) — i" aria-label="نوفا"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
   - أزرار: افتح التصحيح اللاسلكي، شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
@@ -42,14 +42,14 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1693
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3562
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3566
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:12235
-  - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:14959
-  - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:12368
+  - أزرار: صوّر، dockMute، dockEnd، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:15113
+  - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
+  - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
 ## كل الأزرار (197)
 | id | label | handler | where |
@@ -58,7 +58,7 @@
 | offChip | بدون نت — دوس للسجل | dgOpen() | بدون نت — دوس للسجل |
 | voiceBtn | زرار toggleVoice | toggleVoice() | بدون نت |
 | gear | زرار toggleSettings | toggleSettings() | بدون نت |
-| (بلا id) | back | toggleSettings() | back |
+| (بلا id) | رجوع | toggleSettings() | رجوع |
 | (بلا id) | حفظ التوكن | nvUpSaveTok() | حفظ التوكن |
 | (بلا id) | تشيك على آخر نسخة | nvUpCheck() | تشيك على آخر نسخة |
 | (بلا id) | حمّل وثبّت مباشرة | nvUpInstall() | حمّل وثبّت مباشرة |
@@ -151,36 +151,36 @@
 | (بلا id) | إغلاق | closeDrawer() | إغلاق |
 | (بلا id) | + محادثة جديدة | chatNew();closeDrawer() | + محادثة جديدة |
 | (بلا id) | الإعدادات | closeDrawer();setTimeout(openSettings,60) | الإعدادات |
-| (بلا id) | back | closeForge() | back |
-| (بلا id) | back | closeTool() | back |
+| (بلا id) | رجوع | closeForge() | رجوع |
+| (بلا id) | رجوع | closeTool() | رجوع |
 | toolDel | امسح | toolDeleteCurrent() | امسح |
-| (بلا id) | back | closeSkills() | back |
+| (بلا id) | رجوع | closeSkills() | رجوع |
 | (بلا id) | فعّل الأساسية | skStarter() | فعّل الأساسية |
 | (بلا id) | اقفل الكل | skAllOff() | اقفل الكل |
 | (بلا id) | اعرض المهارات | skBrowse() | اعرض المهارات |
 | (بلا id) | حفظ | nvSelfOwnerSave() | حفظ |
-| (بلا id) | back | closeMemory() | back |
+| (بلا id) | رجوع | closeMemory() | رجوع |
 | (بلا id) | نزّل الموديل | nvMemLayerInstall() | نزّل الموديل |
 | (بلا id) | فحص ذاتي | nvMemLayerSelfTest() | فحص ذاتي |
 | (بلا id) | امسح الذاكرة | nvMemLayerClear() | امسح الذاكرة |
 | (بلا id) | أضف | memAdd() | أضف |
 | (بلا id) | صوّر | snapCam() | صوّر |
 | (بلا id) | إغلاق | closeCam() | إغلاق |
-| dockMute | mute |  | mute |
-| dockEnd | end |  | end |
+| dockMute | كتم الصوت |  | كتم الصوت |
+| dockEnd | إنهاء |  | إنهاء |
 | modeChip | زرار cycleMode | cycleMode() | إغلاق |
 | nvModelPill | اختار الموديل | try{NovaPin.sheet()}catch(e){} | اختار الموديل |
 | offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
 | seeBtn | شوف معايا | seeTog() | شوف معايا |
-| attachBtn | attachBtn | document.getElementById('attachFile').click() | attachBtn |
-| camBtn | camBtn | openCamera() | camBtn |
-| studyBtn | studyBtn | toggleStudy() | studyBtn |
-| micBtn | micBtn | toggleMic() | micBtn |
+| attachBtn | إرفاق ملف | document.getElementById('attachFile').click() | إرفاق ملف |
+| camBtn | الكاميرا | openCamera() | الكاميرا |
+| studyBtn | وضع المذاكرة | toggleStudy() | وضع المذاكرة |
+| micBtn | الميكروفون | toggleMic() | الميكروفون |
 | sendBtn | زرار nvPress | nvPress('typed') | nvPress('typed') |
-| liveSet | settings |  | settings |
-| liveTr | chat |  | chat |
-| liveEnd | end |  | end |
-| liveMute | mute |  | mute |
+| liveSet | الإعدادات |  | الإعدادات |
+| liveTr | المحادثة |  | المحادثة |
+| liveEnd | إنهاء |  | إنهاء |
+| liveMute | كتم الصوت |  | كتم الصوت |
 | (بلا id) | جرّب تاني | obRetry('+r.id+') | جرّب تاني |
 | (بلا id) | ألغي | obCancel('+r.id+') | ألغي |
 | (بلا id) | '+(chosen?'شغال — ده المختار':'شغّل ده')+' | catRun(\''+r.id+'\') | '+(chosen?'شغال — ده المختار':'شغّل ده')+' |
@@ -192,7 +192,7 @@
 | go | شغّل |  | شغّل |
 | (بلا id) | \u0644\u0623 |  | \u0644\u0623 |
 | (بلا id) | إلغاء | rmCancel('+r.id+') | إلغاء |
-| (بلا id) | back | brClose() | back |
+| (بلا id) | رجوع | brClose() | رجوع |
 | (بلا id) | افتح التصحيح اللاسلكي | brWireless() | افتح التصحيح اللاسلكي |
 | (بلا id) | خيارات المطور | brDev() | خيارات المطور |
 | (بلا id) | وصّل نوفا بالموبايل | brPairOneTap() | وصّل نوفا بالموبايل |
@@ -217,7 +217,7 @@
 | (بلا id) | رجّع | brUndo(\''+brEsc(t.id)+'\') | رجّع |
 | (بلا id) | رجوع للأدوات | brLabs() | رجوع للأدوات |
 | (بلا id) | امسح | brGateRevoke('+r.i+') | امسح |
-| (بلا id) | back | bkBack() | back |
+| (بلا id) | رجوع | bkBack() | رجوع |
 | (بلا id) | كمّل القراءة | bkMore() | كمّل القراءة |
 | (بلا id) | ابعت التقرير | dgSend() | ابعت التقرير |
 | (بلا id) | تصدير | dgExport() | تصدير |

@@ -33,8 +33,8 @@ const box = new Function(
   'var SELFMAP=' + JSON.stringify(map) + ';\n' +
   'var NOVA_NOTES=' + varObject('NOVA_NOTES') + ';\n' +
   'var Android={appVersion:function(){return 1305;}};var window={Android:Android};\n' +
-  fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('notesBlock') + '\n' +
-  fnSource('selfLookup') + '\nreturn {selfLookup:selfLookup};'
+  fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('notesBlock') + '\n' +
+  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\nreturn {selfLookup:selfLookup};'
 )();
 
 const ask = (q) => box.selfLookup(q);
@@ -78,7 +78,10 @@ test('«إيه اللي مش بتعرفيه؟» بتقول الحد وسببه',
   assert.match(out, /مش عندي/);
   for (const b of map.boundaries) {
     assert.ok(out.includes(b.short || b.id), 'a boundary is missing: ' + b.id);
-    assert.ok(out.includes(b.because), 'the reason is missing for: ' + b.id);
+    /* تعليم الأب (٢٦ ديسمبر): تفاصيل البناء (اسم workflow أو ملف) ممنوعة في جواب المستخدم. */
+    if (!/[A-Za-z_]{3,}/.test(b.because)) {
+      assert.ok(out.includes(b.because), 'the reason is missing for: ' + b.id);
+    }
   }
 });
 
