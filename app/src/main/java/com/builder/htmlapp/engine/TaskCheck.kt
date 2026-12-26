@@ -71,9 +71,17 @@ object TaskCheck {
     }
 
     /** هل الكلمة موجودة على الشاشة؟ بلا تشكيل وبلا فروق في الهمزة/الياء/التاء المربوطة. */
-    fun hasGoal(screen: String, goal: String): Boolean {
-        if (goal.isEmpty() || screen.isEmpty()) return false
-        return norm(screen).contains(norm(goal))
+    fun hasGoal(screen: String, goal: String): Boolean = containsNormalized(screen, goal)
+
+    /**
+     * G-03: «القاهرة» و«القاهره» و«القاهرةِ» و«إعدادات»/«اعدادات» حاجة واحدة.
+     *
+     * المقارنة الحرفية كانت بترجّع FAIL («الطلب فيه … ومش موجود») على شغل سليم لمجرد اختلاف
+     * تشكيل أو همزة أو تاء مربوطة. FAIL ادعاء قوي، فمايتقالش على اختلاف في الرسم.
+     */
+    fun containsNormalized(text: String, target: String): Boolean {
+        if (target.isBlank() || text.isBlank()) return false
+        return norm(text).contains(norm(target))
     }
 
     private fun norm(x: String): String = x
@@ -94,7 +102,7 @@ object TaskCheck {
         if (r.startsWith("خلصت")) {
             val summary = r.substringAfter(':', "").trim()
             val target = quoted.find(task)?.groupValues?.get(1)?.trim()?.ifBlank { null }
-            if (target != null && !summary.contains(target) && !lastScreen.contains(target)) {
+            if (target != null && !containsNormalized(summary, target) && !containsNormalized(lastScreen, target)) {
                 return Verdict(Outcome.FAIL, "الطلب فيه «$target» ومش موجود في النتيجة ولا في الشاشة")
             }
             if (summary.length < 3) {
