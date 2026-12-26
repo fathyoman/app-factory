@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-61",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "c58a1da6d426b62ca0ec8fa8bf53dbc12348bea51f860a4b7da32ee6a7f680d0"
+  },
+  "reason": "رفض البوابة على v138: nvPlanUI (زرار «اقترح إصلاحات») كان بينادي nvAsk ببرومبت حرفي ٣١٥ حرف. nvAsk بيبعت contents بس — مفيش system خالص — فالهوية والخريطة والحالة لازم يكونوا في نفس النص. بقى nvAsk(personaLead()+'\\n'+'…'). وتست persona-paths اتوسّع: بيفحص كل نداء nvAsk كمان، وبيفشل لو nvPlanUI مش بيبعت personaLead.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ١:٢١م): «nvPlanUI سطر 13783–13784 … الإصلاح: nvAsk(personaLead()+'\\n'+'ده تقرير فحص ذاتي…')». و«جرد البوابة الكامل — ٢٢ موقع».",
+  "user_evidence": [
+    "الأب: ٢٦ ديسمبر ١:٢١م (رفض بوابة v138 + الإصلاح المحدد)."
+  ],
+  "approved_at": "2026-12-26T13:22:00+02:00",
+  "expires_at": "2027-01-26T13:22:00+02:00",
+  "guard": false
+}

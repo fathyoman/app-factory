@@ -66,6 +66,11 @@ function sites() {
   while ((m = re2.exec(html))) {
     out.push({ line: html.slice(0, m.index).split('\n').length, idx: m.index + m[0].length, kind: 'ask', arg: argAt(m.index + m[0].length), before: html.slice(Math.max(0, m.index - 220), m.index) });
   }
+  /* nvAsk بيبعت contents بس — مفيش system خالص، فالهوية لازم تكون في نفس النص (nvPlanUI، v138). */
+  const re3 = /(?<!function )nvAsk\(\s*/g;  /* تعريف الدالة نفسه مش نداء */
+  while ((m = re3.exec(html))) {
+    out.push({ line: html.slice(0, m.index).split('\n').length, idx: m.index + m[0].length, kind: 'ask', arg: argAt(m.index + m[0].length), before: html.slice(Math.max(0, m.index - 220), m.index) });
+  }
   return out;
 }
 
@@ -87,6 +92,13 @@ test('كل نداء كتب معلّم بسطر يوضّح إنه محرك JSON',
   assert.ok(books.length >= 4, 'عدد مسارات الكتب قل: ' + books.length);
   const missing = books.filter((s) => !s.before.includes(BOOKS_MARK)).map((s) => s.line);
   assert.deepEqual(missing, [], 'مسارات كتب من غير علامة: ' + JSON.stringify(missing));
+});
+
+test('nvPlanUI بيبعت personaLead مع التقرير (اتكشف في v138)', () => {
+  const i = html.indexOf('async function nvPlanUI(');
+  assert.ok(i > 0, 'nvPlanUI مش موجود');
+  const body = html.slice(i, i + 1200);
+  assert.ok(body.includes("nvAsk(personaLead()"), 'nvPlanUI بيروح للموديل من غير هوية');
 });
 
 test('المسارين اللي اتكشفوا (nvCatProve وnvBrainProbe) على personaLead', () => {
