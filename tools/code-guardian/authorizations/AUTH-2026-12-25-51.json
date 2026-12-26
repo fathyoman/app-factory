@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-25-51",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "fdf3ee433b8a23209b5717e04dcc4d6d60895d7ceef192c2d209a3851c58cb26"
+  },
+  "reason": "فحص التحديث (nvUpFind) بقى بيتخطى الـprerelease كمان، مش الـdraft بس: 1356 اتنشر prerelease وتست فاشل على نفس الكوميت وكان بيتعرض كتحديث لأن قايمة /releases بترجّعه. معاه تست جديد ai-agent/updater-prerelease.test.mjs بيفشل من غير الإصلاح.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ١٠:٢٣ص): «فلتر الـprerelease في التطبيق: نفّذه على طول، مش محتاج موافقة… لازم يتخطى prerelease كمان».",
+  "user_evidence": ["الأب: ٢٦ ديسمبر ١٠:٢٣ص (تعليم تنفيذ مباشر)."],
+  "approved_at": "2026-12-26T10:23:00+02:00",
+  "expires_at": "2027-01-26T10:23:00+02:00",
+  "guard": false
+}

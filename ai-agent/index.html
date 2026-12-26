@@ -3651,7 +3651,10 @@ async function nvUpFind(){
   var rels=(await r.json())||[],best=null;
   for(var i=0;i<rels.length;i++){
     var rel=rels[i];
-    if(!rel||rel.draft||!rel.tag_name){continue;}
+    /* الـprerelease مش نسخة للناس: 1356 اتنشر prerelease وتست فاشل على نفس الكوميت، وقايمة
+       /releases بترجّعه، فالفلتر لازم يبقى هنا مش في مكان تاني. لو مفيش نسخة كاملة، الصفحة
+       بتقول «مفيش نسخة منشورة» بدل ما تعرض نسخة تجريبية كأنها تحديث. */
+    if(!rel||rel.draft||rel.prerelease||!rel.tag_name){continue;}
     var m=/^nova-(\d+)$/.exec(rel.tag_name);
     if(!m){continue;}
     var vc=Number(m[1]),apk=null,sha=null,as=rel.assets||[];
