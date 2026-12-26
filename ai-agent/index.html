@@ -4318,10 +4318,9 @@ async function nvOtaShow(){
    nvOtaMsg(nvOtaInfo()+'مش قادر أفحص التحديث الصغير دلوقتي ('+err+'). جرّب تاني لما النت يرجع؛ لو النت شغال والرسالة فضلت، قولي وأنا أراجع المصدر.');
    return;
  }
- if(info.base&&VC&&info.base<VC){
-   nvOtaMsg(nvOtaInfo()+'آخر تحديث صغير متاح اتبنى على نسخة أقدم من اللي عندك، فمش هينفع يتركب. نزّل النسخة الكاملة.');
-   return;
- }
+ /* ٢٧ ديسمبر: الأساس الأقدم مبقاش عيب. الحزمة اللي أساسها 1368 بتشتغل على 1369 و1370؛
+    الشرط الوحيد هو minNative اللي تحت. الرسالة القديمة («نزّل النسخة الكاملة») كانت هي اللي
+    فتحي شافها على جهازه. */
  if(info.min&&VC&&info.min>VC){
    nvOtaMsg(nvOtaInfo()+'التحديث الصغير المتاح محتاج نسخة تطبيق أحدث من اللي عندك. نزّل النسخة الكاملة.');
    return;
@@ -5162,7 +5161,7 @@ async function nvAutoOta(force){
     /* ٢٤ ديسمبر (مراجعة سلمى، بند ب): كان بيرجع بصمت لما base<VC، والصفحة بتقبل الأساس الأقدم
        (nvOtaBaseOk). بقى نفس القاعدة، واللي بيتخطى بيتسجل في التشخيص بدل الصمت. */
     var _baseOk=(typeof nvOtaBaseOk==='function')?nvOtaBaseOk(info.base,info.min,VC)
-      :(Number(info.min||0)<=VC&&Number(info.base||0)<=VC);
+      :(Number(info.min||0)<=VC);
     if(!_baseOk){
       try{nvLog('ota','auto skip v'+String(info.ver||'?')+' base '+String(info.base||'?')+' min '+String(info.min||'?')+' vc '+VC);}catch(e){}
       return;
@@ -14054,8 +14053,8 @@ async function nvOtaChatFetch(remote){
     var _oi=_h.indexOf('NOVA-OTA ');
     if(_oi>=0){var _b1=_h.indexOf('{',_oi),_b2=_h.indexOf('}',_b1);if(_b1>0&&_b2>_b1){try{_meta=JSON.parse(_h.slice(_b1,_b2+1));}catch(e){_meta=null;}}}
     var _vc=(typeof nvVc==='function')?(Number(nvVc())||0):0;
-    if(_stamp&&_vc&&_stamp<_vc){return _rej('الحزمة مبنية على نسخة تطبيق أقدم من اللي عندك (الختم '+_stamp+' < '+_vc+'). مش هطبقها.');}
-    if(_meta&&_vc&&(Number(_meta.minNative)>_vc||Number(_meta.base)>_vc)){return _rej('الحزمة محتاجة نسخة تطبيق أحدث (minNative '+_meta.minNative+' / base '+_meta.base+'، وإنت على '+_vc+'). مش هطبقها.');}
+    /* ٢٧ ديسمبر: الختم الأقدم من التطبيق مش سبب رفض — الحكم لـminNative في السطر اللي بعده. */
+    if(_meta&&_vc&&(Number(_meta.minNative)>_vc)){return _rej('الحزمة محتاجة نسخة تطبيق أحدث (minNative '+_meta.minNative+' / base '+_meta.base+'، وإنت على '+_vc+'). مش هطبقها.');}
   }catch(e){}
   try{nvLog('ota','chat cycle v'+String(b.ver)+' ok='+gate.ok+' full='+(_full.bad.length?'bad':'ok')+(gate.why&&gate.why.length?(' | '+gate.why.slice(0,3).join(' | ')):''));}catch(e){}
   if(!gate.ok){

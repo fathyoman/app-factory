@@ -71,3 +71,14 @@ test('الصفحة بتستخدم الدالتين مش شرط مكتوب في �
   assert.match(page, /if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{return;\}/);
   assert.match(page, /nvStampOk\(_bm\[1\],window\.__nvVC\)/);
 });
+
+test('مفيش مكان في الصفحة بيرفض حزمة أساسها أقدم من التطبيق (٢٧ ديسمبر)', () => {
+  /* القاعدة القديمة كانت في أربع أماكن: nvOtaBaseOk، التشيك اليدوي (info.base<VC)،
+     مسار التطبيق التلقائي (الاحتياطي)، ومسار المراجعة/التطبيق (الختم < VC). أي واحد فيهم
+     راجع = الجهاز يقول «أنت على أحدث نسخة» أو «نزّل النسخة الكاملة» والحزمة مش بتشتغل. */
+  assert.ok(!/info\.base&&VC&&info\.base<VC/.test(page), 'التشيك اليدوي لسه بيرفض الأساس الأقدم');
+  assert.ok(!/_stamp&&_vc&&_stamp<_vc/.test(page), 'مسار التطبيق لسه بيرفض الختم الأقدم');
+  assert.ok(!/Number\(info\.base\|\|0\)<=VC/.test(page), 'الاحتياطي لسه بيقارن base');
+  assert.ok(!/Number\(_meta\.base\)>_vc/.test(page), 'مسار المراجعة لسه بيرفض base أحدث');
+  assert.ok(/Number\(_meta\.minNative\)>_vc/.test(page), 'minNative مش بيتفحص في مسار المراجعة');
+});
