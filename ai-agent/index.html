@@ -13208,6 +13208,37 @@ async function nvOtaAnswer(){
       addMsg('bot',greet);
     }
   }
+    /* بحث المكتبة — بعد كل الأوامر وبعد مسار الكتب الحقيقي، وقبل ما الواجهة تبدأ الدور.
+       ٢٦ ديسمبر (الأب): الكتب كانت أول مسار في دالة الإرسال، فأي أمر كلماته موجودة في كتاب
+       كان بيترد عليه بمقتبس والتنزيل مابيبدأش خالص. ودلوقتي كمان: البلوك ده بيرجع من الدور،
+       فمكانه قبل addMsg('me') وقبل فقاعة «بيفكر» وقبل novaSetBusy — لو رجع بعدهم بيسيب
+       «بيفكر» واقفة والـbusy شغال والشات مقفول. */
+    if(reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
+      var _kb=null;
+      /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
+         مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
+         بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
+      try{
+        /* المشحونة بتشتغل بس على سؤال كتب حقيقي، ومش على أمر: غير كده الرسالة تروح للموديل
+           أو للأداة على طول من غير أي مشي. */
+        var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
+        if(NovaKnowledgePage.answerAsync&&_bookRoute){
+          _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
+            return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
+          });
+        }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
+      }catch(e){_kb=null;}
+      /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
+         بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
+      if(_kb&&_kb.via==='search'&&_kb.text){
+        addMsg('me',_t);
+        nvBoxClear();
+        addMsg('bot',_kb.text);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
+        return;
+      }
+    }
   /* المربع بيفضى في اللحطة اللي الرسالة بتدخل فيها الشات — مفيش فراغ بينهم (فتحي، ٢٥ ديسمبر).
      استثناء واحد: نص مؤجل اتبعت من غير ما يلمس الخانة، والخانة فيها مسودة تانية — مسودة فتحي
      ماتتمسحش (بوابة الجودة، ٢٦ ديسمبر). */
@@ -13426,36 +13457,6 @@ function nvTurnPrompt(p){
           }
         }
       }catch(e){bookNote='';dbgBrain='books-err:'+((e&&e.message)||e);}
-    }
-    /* بحث المكتبة — آخر مسار قبل الموديل، بعد كل الأوامر وبعد مسار الكتب الحقيقي.
-       ٢٦ ديسمبر (الأب): الكتب كانت أول مسار في دالة الإرسال، فأي أمر كلماته موجودة في كتاب
-       كان بيترد عليه بمقتبس والتنزيل مابيبدأش خالص. دلوقتي: الأمر بياخد طريقه الأول، ومسار
-       الكتب الحقيقي بياخد سؤاله، واللي يفضل بس هو اللي بيوصل هنا. */
-    if(reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
-      var _kb=null;
-      /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
-         مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
-         بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
-      try{
-        /* المشحونة بتشتغل بس على سؤال كتب حقيقي، ومش على أمر: غير كده الرسالة تروح للموديل
-           أو للأداة على طول من غير أي مشي. */
-        var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
-        if(NovaKnowledgePage.answerAsync&&_bookRoute){
-          _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
-            return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
-          });
-        }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
-      }catch(e){_kb=null;}
-      /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
-         بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
-      if(_kb&&_kb.via==='search'&&_kb.text){
-        addMsg('me',_t);
-        nvBoxClear();
-        addMsg('bot',_kb.text);
-        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
-        try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
-        return;
-      }
     }
     /* Known only now: drop the book block from the outside prompt, and forbid it from borrowing
        the books' authority. An outside answer stands on its own or it does not go out. */

@@ -175,14 +175,24 @@ test('nvOtaDecision في الـglobal scope، مش جوه دالة الإرسا�
   assert.doesNotMatch(page, /^    function nvOtaDecision\(/m, 'نسخة متداخلة لسه موجودة');
 });
 
-test('ترتيب المسارات: الكتب آخر مسار قبل الموديل', () => {
+test('ترتيب المسارات: بعد الأوامر، وقبل ما الواجهة تبدأ الدور', () => {
   const iDl = page.indexOf('nvDlConfirm(_t)||nvModelCmd(_t)');
-  const iBooks = page.indexOf("offlineJob('books','',text,BRAIN_WALK_MS)");
+  const iBusy = page.indexOf('if(busy||!ready){');
   const iKb = page.indexOf('reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
+  const iMe = page.indexOf("addMsg('me',shown);");
+  const iThink = page.indexOf("addMsg('bot','بيفكر')");
+  const iBusySet = page.indexOf('novaSetBusy(true)');
   const iModel = page.indexOf("offlineJob('ask',_lsys,text,localBudget())");
-  assert.ok(iDl > 0 && iBooks > 0 && iKb > 0 && iModel > 0, 'مسار مش موجود');
-  assert.ok(iDl < iKb, 'مسار الأوامر بعد الكتب');
-  assert.ok(iBooks < iKb, 'مسار الكتب الحقيقي بعد مسار المكتبة');
+  assert.ok(iDl > 0 && iBusy > 0 && iKb > 0 && iMe > 0 && iThink > 0 && iBusySet > 0 && iModel > 0, 'مسار مش موجود');
+  assert.ok(iDl < iKb, 'مسار الأوامر بعد المكتبة');
+  assert.ok(iBusy < iKb, 'المكتبة قبل بوابة الانشغال');
+  assert.ok(iKb < iMe, 'المكتبة بعد ما رسالة فتحي اتضافت — هتتضاف مرتين');
+  assert.ok(iKb < iThink, 'المكتبة بعد فقاعة «بيفكر» — هتفضل واقفة لو رجعت');
+  assert.ok(iKb < iBusySet, 'المكتبة بعد novaSetBusy — الشات هيفضل مقفول');
   assert.ok(iKb < iModel, 'مسار المكتبة بعد الموديل');
   assert.match(page, /if\(reply===null&&_t&&!pendingAttach/, 'المكتبة مش محكومة بـreply');
+  /* البلوك بيرجع من الدور: ممنوع يعمل busy أو فقاعة انتظار جوه نفسه. */
+  const blk = page.slice(iKb, page.indexOf('addMsg(\'me\',shown);', iKb));
+  assert.doesNotMatch(blk, /novaSetBusy/, 'البلوك بيلمس busy');
+  assert.doesNotMatch(blk, /addMsg\('bot','بيفكر'\)/, 'البلوك بيعمل فقاعة انتظار');
 });
