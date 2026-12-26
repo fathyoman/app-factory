@@ -2955,6 +2955,8 @@
         "jobBusy",
         "loadTest",
         "setGen",
+        "engineKind",
+        "setEngineKind",
         "netKind",
         "allowMobileDownload",
         "setAllowMobileDownload",
