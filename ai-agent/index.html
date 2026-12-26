@@ -2448,9 +2448,10 @@ function brainRefresh(){
   try{brainGenRender();}catch(e){}
   var b=brainB();
   if(!b||!b.statusJson){brainStuck('الجزء ده من دماغ نوفا مش موجود في النسخة دي. التطبيق محتاج تحديث.');return;}
-  var j={};try{j=JSON.parse(b.statusJson());}catch(e){brainStuck('مش قادر أقرا حالة الموديل: '+((e&&e.message)||e));return;}
+  /* المسار ده كان بيطلّع نص الجسر الخام («bridge dead») — أي نص تقني بيمرّ على brainHuman. */
+  var j={};try{j=JSON.parse(b.statusJson());}catch(e){brainStuck('مش قادر أقرا حالة الموديل: '+brainHuman((e&&e.message)||e));return;}
   /* A status that came back half-built says why instead of drawing a list with no tier in it. */
-  if(!j.tier&&j.error){brainStuck('حالة الموديل رجعت ناقصة: '+j.error);return;}
+  if(!j.tier&&j.error){brainStuck('حالة الموديل رجعت ناقصة: '+brainHuman(j.error));return;}
   try{nvEnginePaint();}catch(e){}
   var sum=document.getElementById('brainSum'),st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn'),del=document.getElementById('brainDelBtn'),sel=document.getElementById('brainTier'),prove=document.getElementById('brainProveBtn');
   /* The download flag alone can lie: the tier is picked from live RAM, so the pin this call resolved
@@ -5223,34 +5224,30 @@ function replayVoice(text){
 }
 window.replayVoice=replayVoice;
 function addActs(el,text,canRegen,compose){
-  if(!el||el.querySelector('.acts')||!text){return;}
   /* تعليم الأب (٢٦ ديسمبر): الأزرار ماتظهرش غير على فقاعة فيها رد فعلي — مش على فقاعة «بيفكر». */
+  if(!el||el.querySelector('.acts')||!text){return;}
   try{if(el.classList&&el.classList.contains('think')){return;}}catch(e){}
   try{if(/^\s*(?:بيفكر|\.\.\.|…)\s*$/.test(String(text))){return;}}catch(e){}
-  var a=document.createElement('div');a.className='acts';
-  var b1=document.createElement('button');b1.setAttribute('aria-label','انسخ الرد');
-  b1.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
-  b1.onclick=function(){copyTxt(text);var o=b1.innerHTML;b1.textContent='\u0627\u062a\u0646\u0633\u062e';setTimeout(function(){b1.innerHTML=o;},1200);};
-  a.appendChild(b1);
+  /* نفس شكل أزرار الردود العادية (`.mact`) — قبل كده كانت الفقاعة دي بأيقونات والردود بنص،
+     فالشكل كان متضارب في نفس الشاشة. */
+  var a=document.createElement('div');a.className='acts mact';
+  function mk(label,title,onclick){
+    var b=document.createElement('button');b.type='button';b.textContent=label;
+    if(title){b.title=title;}b.setAttribute('aria-label',title||label);
+    b.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}onclick();};
+    a.appendChild(b);return b;
+  }
+  mk('نسخ','انسخ الرد',function(){try{copyTxt(text);}catch(e){}});
   if(compose){el.appendChild(a);return;}
-  /* جنب النسخ: سماع الرد تاني. نفس شكل الزرار، ومن غير ما يتبعت أي حاجة للسيرفر. */
-  var bL=document.createElement('button');bL.setAttribute('aria-label','اسمع الرد');
-  bL.title='\u0627\u0633\u0645\u0639 \u0627\u0644\u0631\u062f \u062a\u0627\u0646\u064a';
-  bL.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/></svg>';
-  bL.onclick=function(){replayVoice(text);};
-  a.appendChild(bL);
-  /* مشاركة نص الرد جنب السماعة: نفس زرار المشاركة اللي تحت الردود. */
-  var bS=document.createElement('button');bS.setAttribute('aria-label','شارك الرد');
-  bS.title='مشاركة';
-  bS.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V3.5"/><path d="M8 7.5l4-4 4 4"/><path d="M5 13.5v5a2.5 2.5 0 002.5 2.5h9a2.5 2.5 0 002.5-2.5v-5"/></svg>';
-  bS.onclick=function(){try{if(window.nvShare){window.nvShare(text,bS);}else{copyTxt(text);}}catch(e){}};
-  a.appendChild(bS);
-  if(canRegen){var b2=document.createElement('button');b2.setAttribute('aria-label','جرّب تاني');
-    b2.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/></svg>';
-    b2.onclick=function(){if(busy){return;}document.getElementById('input').value='\u0627\u0639\u064a\u062f \u0627\u0644\u0631\u062f \u0639\u0644\u0649 \u0622\u062e\u0631 \u0633\u0624\u0627\u0644 \u0628\u0637\u0631\u064a\u0642\u0629 \u062a\u0627\u0646\u064a\u0629';send();};
-    a.appendChild(b2);}
+  mk('اسمّع','اسمع الرد',function(){try{replayVoice(text);}catch(e){}});
+  mk('مشاركة','شارك الرد',function(){try{if(window.nvShare){window.nvShare(text);}else{copyTxt(text);}}catch(e){}});
+  if(canRegen){mk('جرّب تاني','جرّب تاني',function(){
+    if(busy){return;}
+    document.getElementById('input').value='اعيد الرد على آخر سؤال بطريقة تانية';send();
+  });}
   el.appendChild(a);
 }
+
 function refreshActs(){var l=chat.querySelectorAll('.acts');for(var i=0;i<l.length;i++){var r=l[i].querySelector('[aria-label=regenerate]');if(r&&i<l.length-1){r.remove();}}}
 var MODES=[['auto','\u062a\u0644\u0642\u0627\u0626\u064a'],['fast','\u0633\u0631\u064a\u0639'],['think','\u062a\u0641\u0643\u064a\u0631 \u0639\u0645\u064a\u0642']];
 function getMode(){return localStorage.getItem('aiMode')||'auto';}

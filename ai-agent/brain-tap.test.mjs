@@ -61,7 +61,7 @@ function harness(bridge, opts = {}) {
     brainLast: null
   };
   /* brainOrder و brainNowLine اتضافوا للصفحة مع إصلاح السويتش، فالهارنس بياخدهم زي الباقي. */
-  const code = [src('brainB'), src('brainSelTier'), src('brainOrder'), src('brainNowLine'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
+  const code = [src('brainB'), src('brainClean'), src('brainHuman'), src('brainSelTier'), src('brainOrder'), src('brainNowLine'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
   vm.createContext(ctx);
   ctx.window = ctx;
   ctx.globalThis = ctx;
@@ -141,9 +141,12 @@ test('the engine ignores the pick: the switch keeps the choice and the line says
 });
 
 test('a half-built status says why instead of drawing a list with no tier', () => {
+  /* تعليم الأب (٢٦ ديسمبر): الشاشة بتقول السبب بالعربي — مش اسم الاستثناء الخام. */
   const h = harness({ statusJson: () => JSON.stringify({ error: 'IllegalStateException: no pin' }) });
   const stat = h.els['brainStat'];
-  assert.ok(stat && /no pin/.test(stat.textContent), 'the screen did not say why: ' + (stat && stat.textContent));
+  const txt = (stat && stat.textContent) || '';
+  assert.match(txt, /حالة الموديل رجعت ناقصة/, 'الشاشة مش بتقول إن الحالة ناقصة: ' + txt);
+  assert.doesNotMatch(txt, /IllegalStateException|no pin/, 'الشاشة لسه بتعرض نص تقني خام: ' + txt);
 });
 
 test('every tap ends in a download or a line: no third state', () => {
