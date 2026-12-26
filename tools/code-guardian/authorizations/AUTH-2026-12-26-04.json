@@ -1,0 +1,13 @@
+{
+  "id": "AUTH-2026-12-26-04",
+  "surfaces": ["android-tools"],
+  "files": ["app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt"],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt": "516873a0d966480e8c01b6d36564dc61d65ac47ab081580179d041e764919f5f"
+  },
+  "reason": "G-01 (إعادة على main 8ce33548): نجاح بنتيجة فاضية بقى INCONCLUSIVE والموديل بيتبلّه يتحقق. الثابت جوه الـcompanion الموجود. WebFetchTool بترجّع نص الصفحة زي ما كان (الباتش السابق كان بيرجّع فاضي وكسر webFetchHttpsOnlyAndStripsScripts).",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-26T18:09:00+02:00",
+  "expires_at": "2026-12-27T18:09:00+02:00",
+  "guard": false
+}
