@@ -340,11 +340,20 @@ jobs:
         run: |
           jarsigner -keystore "$RUNNER_TEMP/keystore.jks" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
           jarsigner -verify -certs app/build/outputs/bundle/release/app-release.aab
+      - name: Write the APK hash next to it (the publisher compares this one)
+        # الأمان (٢٦ ديسمبر): البصمة بتتكتب هنا وقت البناء، مش وقت النشر — عشان اللي بيتنشر
+        # يتقارن باللي اتبنى، مش يتاخد على كلامه.
+        run: |
+          set -e
+          sha256sum "$RUNNER_TEMP/signed.apk" > "$RUNNER_TEMP/apk.sha256"
+          cat "$RUNNER_TEMP/apk.sha256"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event.inputs.app_name || 'app' }}-apk
-          path: ${{ runner.temp }}/signed.apk
+          path: |
+            ${{ runner.temp }}/signed.apk
+            ${{ runner.temp }}/apk.sha256
       - name: Upload AAB
         uses: actions/upload-artifact@v4
         with:

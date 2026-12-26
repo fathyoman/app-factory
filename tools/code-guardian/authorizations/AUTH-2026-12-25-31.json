@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-25-31",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "32281ead9b8c1a1a0e17882a96cf00fde47338013b668a4d59055047eaba87f8"
+  },
+  "reason": "طلب أمني من الأب (٢٦ ديسمبر): النشر بقى يتحقق إن الـrun اللي بيتنشر منه نجح، واتبنى من main، وكوميته هو نفس الكوميت اللي الشغل شايفه — قبل أي ريلز. وكمان بصمة الـAPK بقت بتتكتب وقت البناء (build-native: sha256sum signed.apk > apk.sha256 في نفس الـartifact، مش ملف محمي) وبتتقارن قبل النشر. مفيش تغيير في طريقة النشر نفسها ولا في الصلاحيات ولا في التوقيع. بصمة build-native.yml بعد التعديل: 8d85fc2463acd0fe2b9e829d6de0dc7717e09d1163fa0f1fd5cd9271cf272957",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٥:٠٩ص): «التحليل واضح والثغرة حقيقية. نفّذ الإصلاحين الأول والتاني… ١) في publish-release بعد سطر 39: اسأل GitHub API عن الـrun واتأكد من تلات حاجات قبل أي نشر — conclusion == success، head_branch == main، head_sha == git rev-parse HEAD. ٢) في build-native: sha256sum signed.apk > apk.sha256 يترفع في نفس الـartifact، وفي publish-release نقارن ونفشل لو اختلفوا… الإذن بتاع الحارس: اكتبه زي المرة اللي فاتت… واذكر إن ده طلب أمني مني.»",
+  "user_evidence": [
+    "طلب أمني موثّق من الأب في رسالة ٢٦ ديسمبر ٥:٠٩ص (todo-01MAPPFBRTS0C71H30ZD9TRTWC)."
+  ],
+  "approved_at": "2026-12-26T05:05:00+02:00",
+  "expires_at": "2027-01-26T05:05:00+02:00",
+  "guard": false
+}

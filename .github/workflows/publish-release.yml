@@ -40,6 +40,57 @@ jobs:
           find dl -type f -exec ls -la {} \;
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # الأمان (٢٦ ديسمبر، طلب الأب): الـrun_id رقم بيدخّله إنسان. قبل كده كان أي run من أي فرع وبأي
+      # نتيجة بيتنشر بنفس السهولة. التلات شروط دول بيربطوا الملف المنشور بالبناء اللي على main:
+      # نجح، واتبنى من main، والكوميت اللي اتبنى منه هو نفس الكوميت اللي الشغل شايفه دلوقتي.
+      - name: The run must be a successful main build of this exact commit
+        run: |
+          set -e
+          RUN_ID="${{ inputs.run_id }}"
+          INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID" \
+            --jq '.conclusion + "|" + .head_branch + "|" + .head_sha')
+          CONC=$(printf '%s' "$INFO" | cut -d'|' -f1)
+          BRANCH=$(printf '%s' "$INFO" | cut -d'|' -f2)
+          SHA=$(printf '%s' "$INFO" | cut -d'|' -f3)
+          HERE=$(git rev-parse HEAD)
+          echo "run $RUN_ID: conclusion=$CONC branch=$BRANCH sha=$SHA"
+          echo "checked out main: $HERE"
+          if [ "$CONC" != "success" ]; then
+            echo "FATAL: run $RUN_ID did not succeed (conclusion=$CONC) — its artifact is not a tested build"
+            exit 1
+          fi
+          if [ "$BRANCH" != "main" ]; then
+            echo "FATAL: run $RUN_ID was built from '$BRANCH', not main — a build from any other branch must never be published"
+            exit 1
+          fi
+          if [ "$SHA" != "$HERE" ]; then
+            echo "FATAL: run $RUN_ID was built from $SHA but main is now $HERE — main moved after that build; rebuild on the current commit"
+            exit 1
+          fi
+          echo "the run is a successful main build of this exact commit"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # الأمان (٢٦ ديسمبر): البصمة بتتكتب وقت البناء (build-native) وبتتقارن هنا. من غير كده الهاش
+      # المنشور كان بيتحسب وقت النشر، يعني بيقول «دي البايتات اللي بعتناها» مش «دي اللي اتجربت».
+      - name: The bytes published must be the bytes this run built
+        run: |
+          set -e
+          apk=$(find dl -name '*.apk' | head -1)
+          test -n "$apk" || { echo 'FATAL: no apk in the artifact'; exit 1; }
+          recorded=$(find dl -name 'apk.sha256' | head -1)
+          if [ -z "$recorded" ]; then
+            echo "FATAL: the artifact carries no apk.sha256 — it predates the build-time hash; rebuild it"
+            exit 1
+          fi
+          want=$(cut -d' ' -f1 "$recorded")
+          got=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "built:      $want"
+          echo "downloaded: $got"
+          if [ "$want" != "$got" ]; then
+            echo "FATAL: the downloaded APK is not the one this run built"
+            exit 1
+          fi
+          echo "the published bytes are the built bytes"
       - name: The base belongs to the bundle, and must agree with it
         # فتحي ٢٤ ديسمبر: المانيفست بيكتبه بناء الحزمة وحده. الخطوة دي كانت بتكتب base من versionCode
         # الـAPK، وبناء الـAPK كان بيكتبه كمان، فبقى عندنا تلات جهات بتحسب نفس الرقم وبيروحوا في
