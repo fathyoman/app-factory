@@ -68,9 +68,11 @@ test('send() بيرد من الخريطة ويرجع قبل أي نداء مود
   const pre = page.indexOf('var _pre=selfPreRoute(text);');
   assert.ok(pre > 0, 'نداء selfPreRoute مش موجود');
   const after = page.slice(pre, pre + 1400);
-  assert.ok(/if\(_pre\)\{/.test(after), 'مفيش فرع بيرد بـ_pre');
-  assert.ok(/nvSelfGapAnswer\(text\)/.test(after), 'الفرع مش مربوط بسؤال القدرات');
-  assert.ok(/addMsg\('bot',_pre\)/.test(after), 'مفيش رد مباشر من _pre');
+  /* الشرط على الحاجز نفسه: «فين شاشة الأصوات؟» و«عندك كاميرا؟» لازم يردّوا من الخريطة كمان
+     (بوابة v164: كانوا بيروحوا للموديل لأن الشرط كان nvSelfGapAnswer بس). */
+  assert.ok(/if\(_pre&&nvSelfAbout\(text\)\)\{/.test(after), 'الفرع مش مربوط بالحاجز');
+  /* الجواب بيحل محل فقاعة «بيفكر» نفسها (فقاعة واحدة، مش فقاعة فاضية + فقاعة جواب). */
+  assert.ok(/thinking\.textContent=_pre/.test(after), 'الجواب مش بيتحط في فقاعة الرد');
   const ret = after.indexOf('return;');
   assert.ok(ret > 0, 'مفيش رجوع بدري');
   /* الرجوع لازم يكون قبل أي حاجة بتنده موديل جوه نفس الفرع. */

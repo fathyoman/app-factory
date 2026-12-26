@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, mkdirSync, cpSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,4 +61,36 @@ test('بناء الحزمة بيحط selfmap.json جوه الصفحة', () => {
   const built = readFileSync(out, 'utf8');
   assert.match(built, /id="nvSelfMapData"/, 'الخريطة مش جوه الحزمة');
   assert.match(built, /"screens":19/, 'أرقام الخريطة مش جوه الحزمة');
+});
+
+/* عيب v164 (بوابة): الخريطة اندست جوه سترينج في nova-forge.js (أول `</body>` كان جوه كود JS)،
+   فالوسم مااتعملش والـJSON قفل السترينج ⇒ بلوك ٩٤ كيلو مش بيتحلل والصفحة بترمي خطأ عند الفتح.
+   التست ده بيبني حزمة حقيقية من الصفحة الفعلية وبيتأكد من الحاجتين اللي البوابة قاستهم. */
+test('الحزمة الحقيقية: كل بلوك سكريبت بيتحلل، والخريطة عنصر حقيقي بره أي بلوك', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nvreal-'));
+  const src = join(dir, 'ai-agent');
+  mkdirSync(src, { recursive: true });
+  /* الصفحة الحقيقية + ملفاتها الجانبية زي ما البناء بيشوفها. */
+  cpSync(HERE, src, { recursive: true });
+  const out = join(dir, 'nova-web.html');
+  execFileSync(process.execPath, [join(HERE, '..', 'scripts', 'inline-js.mjs'), join(src, 'index.html'), out], { stdio: 'pipe' });
+  const built = readFileSync(out, 'utf8');
+
+  /* ١) كل بلوك JS لازم يتفرسم. */
+  const blocks = [...built.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+  const broken = [];
+  for (const b of blocks) {
+    if (/type="application\/json"/.test(b[1])) continue;
+    if (!b[2] || b[2].trim().length < 20) continue;
+    try { new vm.Script(b[2]); } catch (e) { broken.push(b[2].length + ' بايت: ' + e.message); }
+  }
+  assert.deepEqual(broken, [], 'بلوكات مش بتتحلل: ' + broken.join(' · '));
+
+  /* ٢) الخريطة عنصر حقيقي: آخر ذكر للـid بعد آخر `</script>` قبل الوسم. */
+  const tagAt = built.lastIndexOf('<script id="nvSelfMapData"');
+  assert.ok(tagAt > 0, 'وسم الخريطة مش موجود');
+  const beforeTag = built.slice(0, tagAt);
+  assert.ok(tagAt > beforeTag.toLowerCase().lastIndexOf('</script>'), 'الخريطة جوه بلوك سكريبت');
+  const map = JSON.parse(built.slice(built.indexOf('>', tagAt) + 1, built.indexOf('</script>', tagAt)));
+  assert.ok(map.screens.length > 0, 'خريطة الحزمة فاضية');
 });

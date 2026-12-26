@@ -55,8 +55,17 @@ try {
     const json = JSON.parse(raw);            /* ملف مكسور = فشل بناء، مش حزمة بخريطة فاضية */
     const tag = '<script id="nvSelfMapData" type="application/json">'
       + JSON.stringify(json).replace(/<\//g, '<\\/') + '</script>';
-    if (finalOut.indexOf('</body>') > 0) { finalOut = finalOut.replace('</body>', tag + '\n</body>'); }
-    else { finalOut += '\n' + tag; }
+    /* لازم آخر `</body>` في الملف، مش أول واحد: nova-forge.js بيبني صفحة الأداة كنص جوه
+       سترينج فيها `</body>`، فأول واحد كان بيقع جوه كود JS — الخريطة كانت بتندس جوه سترينج
+       فالوسم مايتعملش أصلًا والـJSON بيقفل السترينج (بوابة v164: ٩٤ كيلو بلوك مش بيتحلل). */
+    const bodyAt = finalOut.lastIndexOf('</body>');
+    /* آخر `</script>` قبل الإدخال — مش بعده، وإلا الوسم نفسه بيتحسب. */
+    const lastScriptEnd = finalOut.toLowerCase().lastIndexOf('</script>');
+    if (bodyAt <= 0 || bodyAt < lastScriptEnd) {
+      console.error('FATAL: مكان خريطة الحزمة جوه بلوك سكريبت أو مش موجود (bodyAt=' + bodyAt + ', lastScriptEnd=' + lastScriptEnd + ')');
+      process.exit(1);
+    }
+    finalOut = finalOut.slice(0, bodyAt) + tag + '\n' + finalOut.slice(bodyAt);
     console.log('selfmap embedded: ' + raw.length + ' bytes');
   } else {
     console.log('selfmap.json مش جانب الصفحة — الحزمة هتستخدم خريطة الـAPK');
@@ -64,6 +73,26 @@ try {
 } catch (e) {
   console.error('FATAL: selfmap.json مش صالح: ' + ((e && e.message) || e));
   process.exit(1);
+}
+
+/* حارس: أي بلوك سكريبت مش بيتحلل = بناء فاشل. عيب v164 (٩٤ كيلو بلوك مكسور) عدّى البناء
+   والصفحة طلعت بترمي خطأ عند الفتح. الفحص ده بيمنع الصنف كله من إنه يتكرر. */
+{
+  const vm = await import('node:vm');
+  const blocks = [...finalOut.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+  let broken = 0;
+  for (const b of blocks) {
+    if (/type="application\/json"/.test(b[1])) continue;
+    const code = b[2];
+    if (!code || code.trim().length < 20) continue;
+    try { new vm.Script(code); } catch (e) {
+      broken++;
+      console.error('FATAL: بلوك سكريبت مش بيتحلل (' + code.length + ' بايت): ' + e.message);
+      console.error('  أوله: ' + JSON.stringify(code.slice(0, 80)));
+    }
+  }
+  if (broken) process.exit(1);
+  console.log('script blocks parse: ' + blocks.length + ' checked');
 }
 
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });

@@ -717,7 +717,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
+<div id="settings"><div class="sbar"><button class="back" aria-label="رجوع" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
 <button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
@@ -745,16 +745,16 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div class="dlink" onclick="closeDrawer();setTimeout(openSettings,60)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>الإعدادات</span></div>
 <div class="dfoot"><button class="dfnew" onclick="chatNew();closeDrawer()">+ محادثة جديدة</button><button class="dfic" onclick="closeDrawer();setTimeout(openSettings,60)" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div>
 </div>
-<div id="forgePage"><div class="sbar"><button class="back" aria-label="back" onclick="closeForge()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>أدواتي</b></div>
+<div id="forgePage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="closeForge()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>أدواتي</b></div>
 <div class="sbody"><div id="fgSum" style="padding:10px 8px;font-size:13px;color:#9aa0a6;min-height:20px"></div>
 <div class="card" id="fgList"></div>
 <div style="padding:12px 8px;font-size:12px;color:#8b93a1;line-height:1.7">الأدوات دي نوفا صنعتها من كلامك. كل أداة قالب جاهز جوه التطبيق، ومفيش كود بيتكتب ولا بيتنفذ من الموديل. بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق.</div>
 <div style="height:90px"></div></div></div>
-<div id="toolPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeTool()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="toolTitle">أداة</b><button id="toolDel" onclick="toolDeleteCurrent()" style="margin-right:auto;background:#7f1d1d;color:#fff;border:0;border-radius:14px;padding:9px 14px;font-size:13px">امسح</button></div>
+<div id="toolPage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="closeTool()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="toolTitle">أداة</b><button id="toolDel" onclick="toolDeleteCurrent()" style="margin-right:auto;background:#7f1d1d;color:#fff;border:0;border-radius:14px;padding:9px 14px;font-size:13px">امسح</button></div>
 <div class="sbody"><div id="toolMeta" style="padding:6px 8px 10px;font-size:12px;color:#9aa0a6;min-height:18px"></div>
 <iframe id="toolFrame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="أداة"></iframe>
 <div style="height:80px"></div></div></div>
-<div id="skPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeSkills()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>المهارات</b></div>
+<div id="skPage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="closeSkills()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>المهارات</b></div>
 <div class="sbody"><div class="s pad" id="skSum2" style="padding:4px 8px 6px;font-size:13px;color:#9aa0a6"></div>
 <div class="fld" style="padding:4px 0"><input id="skQ" placeholder="دور على مهارة" oninput="renderSkills()"></div>
 <div class="chips" id="skChips"></div>
@@ -766,7 +766,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div class="card"><div class="nt">المهارات هنا تعليمات مكتوبة لـNova مش برامج. ده اللي مش ممكن في تطبيق موبايل بالشكل ده:<br>1) أي مهارة محتاجة تشغيل أكواد أو سكربتات (Python وNode وbash) أو أدوات ملفات زي معالجة docx وpdf وxlsx. المهارات اللي بتتثبت من المكتبة ممكن تيجي بسكربتات، وNova بيقرا التعليمات بس ومش هينفذ السكربت.<br>2) التحكم في الشاشة أو في تطبيقات تانية، ده مش متاح لتطبيق ويب.<br>3) شغل في الخلفية والتطبيق مقفول (مراقبة، جدولة معقدة). التذكيرات المجدولة بس هي اللي بتوصل والتطبيق مقفول.<br>4) التحكم في أجهزة البيت الذكي مباشرة.<br>5) المهارات الكبيرة اتقصت لأول 2500 حرف عشان متبطّأش الرد. اغلب مهارات المكتبة بالإنجليزي وNova بيرد بالعربي برضه.<br>بيتثبت من المكتبة نص التعليمات بس، وكل مهارة بيتعرض ترخيصها قبل التثبيت. اقرا الترخيص لو هتستخدمها بره التطبيق.</div></div>
 <div class="sech">صورة الذات (كلامك أنت)</div><div class="card"><div class="s">الجزء ده بتاعك: بيتقرا قبل كل رد، والنص بيتخزن زي ما كتبته من غير تصحيح. الجزء التاني — النسخة والأدوات والذاكرة والمكتبة والممنوع — بيتولّد من الكود ومش بيتعدل من هنا. أول مرة هتلاقي فيه كلامك اللي قلته، وعدّله براحتك.</div><textarea id="selfOwnerBox" dir="auto" spellcheck="false" style="width:100%;min-height:190px;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;line-height:1.7"></textarea><div class="s" id="selfOwnerMsg" style="margin-top:6px"></div><button onclick="nvSelfOwnerSave()" style="margin-top:10px;padding:12px 18px;border:0;border-radius:14px;font-size:16px;font-weight:700;background:#4f8cff;color:#fff">حفظ</button></div>
 <div style="height:90px"></div></div></div>
-<div id="memPage"><div class="sbar"><button class="back" aria-label="back" onclick="closeMemory()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الذاكرة</b></div>
+<div id="memPage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="closeMemory()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الذاكرة</b></div>
 <div class="sbody"><div class="card"><div class="row" onclick="memPauseTap()"><div class="rt"><div class="t">وقف الذاكرة مؤقتا</div><div class="s">لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك القديمة</div></div><span class="sw" id="memSw"></span></div></div>
 <div class="sech">مواضيع بتفتكرها Nova عنك</div><div class="card" id="memList"></div>
 <div class="sech">الذاكرة الدلالية (فهرس + بحث)</div><div class="card" id="memLayer"><div class="s" id="memLayerLine">بقرا الحالة…</div>
@@ -776,12 +776,12 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div class="card" style="margin-top:12px"><div class="fld"><label>موضوع جديد</label><input id="memNew" placeholder="مثال: بشتغل مهندس وبحب القهوة مرة"><button onclick="memAdd()">أضف</button></div></div>
 <div style="height:90px"></div></div>
 <textarea id="profile" style="display:none"></textarea></div>
-<div id="orbMini" aria-label="Nova"></div><div id="nvAv"></div><div id="glBadge"><i></i><span></span></div>
+<div id="orbMini" aria-label="نوفا"></div><div id="nvAv"></div><div id="glBadge"><i></i><span></span></div>
 <div id="chat"></div>
 <div id="camBox" style="display:none;position:fixed;inset:0;background:#000;z-index:50;flex-direction:column;align-items:center;justify-content:center"><video id="camVid" autoplay playsinline muted style="max-width:100%;max-height:75%"></video><div style="margin-top:12px"><button onclick="snapCam()" style="background:#059669;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:16px">صوّر</button> <button onclick="closeCam()" style="background:#dc2626;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:16px">إغلاق</button></div></div>
 <div id="attachChip" style="display:none;padding:6px 12px;background:#1e293b;color:#94a3b8;font-size:13px"></div>
 <div id="dbg" hidden style="display:none"></div>
-<div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="mute"></button><button class="rb2 endd" id="dockEnd" aria-label="end"></button></div>
+<div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="كتم الصوت"></button><button class="rb2 endd" id="dockEnd" aria-label="إنهاء"></button></div>
 <button id="modeChip" onclick="cycleMode()"></button>
 <div id="nvDest"></div>
 <div id="inputRow">
@@ -789,17 +789,17 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
 <button id="seeBtn" onclick="seeTog()" title="شوف معايا" aria-label="شوف معايا" style="color:#94a3b8">👁</button>
 <textarea id="input" rows="1" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();nvPress('typed');}" oninput="nvGrowInput()"></textarea>
-<button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="attachBtn"></button>
+<button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="إرفاق ملف"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
-<button id="camBtn" onclick="openCamera()" aria-label="camBtn"></button>
-<button id="studyBtn" onclick="toggleStudy()" aria-label="studyBtn"></button>
-<button id="micBtn" onclick="toggleMic()" aria-label="micBtn"></button>
+<button id="camBtn" onclick="openCamera()" aria-label="الكاميرا"></button>
+<button id="studyBtn" onclick="toggleStudy()" aria-label="وضع المذاكرة"></button>
+<button id="micBtn" onclick="toggleMic()" aria-label="الميكروفون"></button>
 <button id="sendBtn" onclick="nvPress('typed')">&#10148;</button>
 </div>
 <div id="live">
-<div class="top"><button class="rb" id="liveSet" aria-label="settings"></button><button class="rb" id="liveTr" aria-label="chat"></button></div>
+<div class="top"><button class="rb" id="liveSet" aria-label="الإعدادات"></button><button class="rb" id="liveTr" aria-label="المحادثة"></button></div>
 <div id="orbWrap"><div id="liveCap"></div><div id="orb"></div><div id="liveState"></div></div>
-<div class="bot"><button class="endb" id="liveEnd" aria-label="end"></button><button class="rb" id="liveMute" aria-label="mute"></button><div id="livePill">اكتب رسالتك...</div></div>
+<div class="bot"><button class="endb" id="liveEnd" aria-label="إنهاء"></button><button class="rb" id="liveMute" aria-label="كتم الصوت"></button><div id="livePill">اكتب رسالتك...</div></div>
 </div>
 <script src="voice-layer.js"></script>
 <script src="nova-trace.js"></script>
@@ -2087,9 +2087,10 @@ function catEngineLine(){
   if(!st||typeof st.backendInUse!=='string'){return ' · المحرك: مش معروف من الجسر';}
   var b=String(st.backendInUse||'').toLowerCase();
   if(b==='none'||!b){return ' · المحرك: مفيش موديل محمّل';}
-  if(b.indexOf('gpu')>=0||b.indexOf('opencl')>=0){return ' · المحرك: كارت الرسوميات ('+st.backendInUse+')';}
-  if(b.indexOf('cpu')>=0){return ' · المحرك: المعالج ('+st.backendInUse+') — الكارت مش مستخدم';}
-  return ' · المحرك: '+st.backendInUse;
+  /* تعليم الأب (٢٦ ديسمبر): ممنوع النص التقني الخام في الكارت («cpu/llama.cpp»). */
+  if(b.indexOf('gpu')>=0||b.indexOf('opencl')>=0){return ' · المحرك: كارت الرسوميات';}
+  if(b.indexOf('cpu')>=0){return ' · المحرك: المعالج — الكارت مش مستخدم';}
+  return ' · المحرك: شغال';
 }
 function catLiteRender(){
   var box=document.getElementById('catLite');if(!box){return;}
@@ -2509,6 +2510,9 @@ function nvWhyHuman(e){
   if(/429|rate.?limit|quota/i.test(s)){return 'حد الطلبات عند المزود';}
   if(/50[0-9]|502|503|504/.test(s)){return 'مشكلة مؤقتة عند المزود';}
   if(/401|403|api.?key|unauthor/i.test(s)){return 'المفتاح مرفوض أو مش مفعّل';}
+  /* تعليم الأب (٢٦ ديسمبر): رسالة الفشل عربي مفهوم — مش JSON خام ولا إنجليزي من المزود. */
+  /* (مكتوبة بـcharAt عشان أقواس الـregex متكسّرش عدّ الأقواس في تستات بتستخرج الدالة) */
+  if(/^[\x7b\x5b]/.test(s)||!/[\u0600-\u06FF]/.test(s)){return 'المزود رفض الطلب أو رجّع خطأ مش مفهوم';}
   return s.slice(0,160);
 }
 function brainHuman(t){
@@ -14517,17 +14521,19 @@ async function nvOtaAnswer(){
     var bookAsked=booksAsked(text);
     var sufi=bookAsked?nvSufiRecall(shown):{route:'off',hits:[],block:''};
     var _pre=selfPreRoute(text);
-    /* v166 (بوابة v165): _pre كان بيتحط في البرومبت كتلميح بس، والموديل بيتجاهله ويكتب من دماغه —
-       وده اللي فتحي شافه في جواب «إيه اللي ناقصك». سؤال عن نفسها = الجواب من الخريطة هنا،
-       ومفيش أي نداء موديل خالص. */
-    if(_pre){
-      var _selfQ=false;
-      try{_selfQ=!!nvSelfGapAnswer(text);}catch(e){_selfQ=false;}
-      if(_selfQ){
+    /* v166: _pre كان بيتحط في البرومبت كتلميح بس، والموديل بيتجاهله ويكتب من دماغه — وده اللي
+       فتحي شافه في جواب «إيه اللي ناقصك». دلوقتي أي سؤال عن نفسها بيرجع من هنا، ومفيش نداء موديل.
+       الشرط بقى على الحاجز نفسه مش على نطاق النواقص: «فين شاشة الأصوات؟» و«عندك كاميرا؟» كانوا
+       بيعدّوا الحاجز وselfPreRoute بيرجّع لهم جواب، وبعدين الشرط التاني كان بيرفضهم فيروحوا للموديل
+       (بوابة v164). */
+    if(_pre&&nvSelfAbout(text)){
+      {
         try{nvLog('t','self answer from map, no model call');}catch(e){}
         try{clearInterval(tint);}catch(e){}
-        try{if(thinking&&thinking.classList){thinking.classList.remove('think');thinking.textContent='';}}catch(e){}
-        addMsg('bot',_pre);
+        /* نفس نمط فرع الهوية: فقاعة واحدة بتحمل الجواب ومعاها أزرارها. قبل كده كانت فقاعة
+           «بيفكر» بتفضل فاضية فوق الجواب (بوابة v164). */
+        try{thinking.classList.remove('think');thinking.textContent=_pre;}catch(e){}
+        try{addActs(thinking,_pre,true);refreshActs();}catch(e){}
         try{await DB.add('user',shown);HIST.push({role:'user',text:shown,ts:Date.now()});await DB.add('model',_pre);HIST.push({role:'model',text:_pre,ts:Date.now()});}catch(e){}
         try{if((voiceOn||liveOn)&&window.Android){speakReply(_pre);}}catch(e){}
         try{novaSetBusy(false);}catch(e){}
@@ -19068,7 +19074,7 @@ sw.className='sw'+(on?' on':'');if(on){box.className='on';setTimeout(function(){
 .brpill.off{background:#7f1d1d;color:#fecaca}
 .brin{flex:1;min-width:80px;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-family:inherit}
 </style>
-<div id="brPage"><div class="sbar"><button class="back" aria-label="back" onclick="brClose()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الجسر</b></div><div id="brBody"></div></div>
+<div id="brPage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="brClose()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الجسر</b></div><div id="brBody"></div></div>
 <script>
 /* ===== الجسر: الإقران، مدير الصلاحيات، أدوات المختبر ===== */
 var brTab='perms', brApps=null, brTools=null, brCur=null, brBusy=false;
@@ -19380,7 +19386,7 @@ function brUndo(id){var arg=brArgVal();var t=brTool(id);if(!brConfirm(t,arg,true
 .nvt-awaiting-approval .nvt-k{color:#fcd34d}
 .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-space:pre-wrap}
 </style>
-<div id="bkPage"><div class="sbar"><button class="back" aria-label="back" onclick="bkBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="bkTitle">المكتبة</b></div><div id="bkHead"></div><div id="bkBody"></div></div>
+<div id="bkPage"><div class="sbar"><button class="back" aria-label="رجوع" onclick="bkBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b id="bkTitle">المكتبة</b></div><div id="bkHead"></div><div id="bkBody"></div></div>
 <script>
 /* ===== قارئ كتب التصوف: قايمة، صفحة من كتاب، وبحث جوه الكتاب ===== */
 var bkAll=null, bkCur=null, bkNext=null, bkBusy=false, bkQ='', bkHitOrd=null;
