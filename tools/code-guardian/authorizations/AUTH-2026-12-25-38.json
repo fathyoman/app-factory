@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-38",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "d540bc93189bdbb22f12aef40457060fe38d01e8ab4307642ca8169d557bdc4b"
+  },
+  "reason": "v124 بأمر الأب: شرط بلوك المكتبة بقى reply==null (مساويتين) بدل ===null — التصريح var reply=null بيتعمل بعد البلوك، فالـhoisting بيسيب undefined وundefined===null=false، فكان البلوك كود ميت.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٧:٣٣ص): «الإصلاح سطر واحد: خلّي 23253 reply==null بمساويتين (بتمسك null وundefined)… v124، بوابة قبلها.»",
+  "user_evidence": [
+    "فتحي عبر الأب: ٢٦ ديسمبر ٧:٣٣ص."
+  ],
+  "approved_at": "2026-12-26T07:33:00+02:00",
+  "expires_at": "2027-01-26T07:33:00+02:00",
+  "guard": false
+}

@@ -13213,7 +13213,9 @@ async function nvOtaAnswer(){
        كان بيترد عليه بمقتبس والتنزيل مابيبدأش خالص. ودلوقتي كمان: البلوك ده بيرجع من الدور،
        فمكانه قبل addMsg('me') وقبل فقاعة «بيفكر» وقبل novaSetBusy — لو رجع بعدهم بيسيب
        «بيفكر» واقفة والـbusy شغال والشات مقفول. */
-    if(reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
+    /* `reply==null` بمساويتين مش تلاتة: التصريح `var reply=null` بيتعمل تحت في الدور، فالـhoisting
+       بيسيب القيمة undefined هنا — وundefined===null بتساوي false، فالبلوك كان كود ميت (البوابة، v123). */
+    if(reply==null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
       var _kb=null;
       /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
          مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن

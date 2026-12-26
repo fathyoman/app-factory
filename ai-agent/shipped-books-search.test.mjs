@@ -178,7 +178,7 @@ test('nvOtaDecision في الـglobal scope، مش جوه دالة الإرسا�
 test('ترتيب المسارات: بعد الأوامر، وقبل ما الواجهة تبدأ الدور', () => {
   const iDl = page.indexOf('nvDlConfirm(_t)||nvModelCmd(_t)');
   const iBusy = page.indexOf('if(busy||!ready){');
-  const iKb = page.indexOf('reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
+  const iKb = page.indexOf('reply==null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
   const iMe = page.indexOf("addMsg('me',shown);");
   const iThink = page.indexOf("addMsg('bot','بيفكر')");
   const iBusySet = page.indexOf('novaSetBusy(true)');
@@ -190,9 +190,35 @@ test('ترتيب المسارات: بعد الأوامر، وقبل ما الو�
   assert.ok(iKb < iThink, 'المكتبة بعد فقاعة «بيفكر» — هتفضل واقفة لو رجعت');
   assert.ok(iKb < iBusySet, 'المكتبة بعد novaSetBusy — الشات هيفضل مقفول');
   assert.ok(iKb < iModel, 'مسار المكتبة بعد الموديل');
-  assert.match(page, /if\(reply===null&&_t&&!pendingAttach/, 'المكتبة مش محكومة بـreply');
+  assert.match(page, /if\(reply==null&&_t&&!pendingAttach/, 'المكتبة مش محكومة بـreply');
   /* البلوك بيرجع من الدور: ممنوع يعمل busy أو فقاعة انتظار جوه نفسه. */
   const blk = page.slice(iKb, page.indexOf('addMsg(\'me\',shown);', iKb));
   assert.doesNotMatch(blk, /novaSetBusy/, 'البلوك بيلمس busy');
   assert.doesNotMatch(blk, /addMsg\('bot','بيفكر'\)/, 'البلوك بيعمل فقاعة انتظار');
+});
+
+test('شرط المكتبة بيمسك undefined كمان (reply بيتصرّح بعد البلوك)', () => {
+  const iDecl = page.indexOf('var reply=null,lastErr=');
+  const iKb = page.indexOf('reply==null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
+  assert.ok(iDecl > 0 && iKb > 0, 'سطر مش موجود');
+  assert.ok(iKb < iDecl, 'البلوك بقى بعد تصريح reply — الشرط مش محتاج المسامحة');
+  assert.match(page, /if\(reply==null&&_t/, 'الشرط لازم يكون == مش ===');
+  assert.doesNotMatch(page.slice(iKb - 200, iKb + 120), /reply===null/, 'لسه فيه ===null');
+});
+
+test('تشغيل حقيقي: الشرط بيفتح و reply لسه undefined (زي وقت النداء)', () => {
+  const i = page.indexOf('if(reply==null&&_t&&!pendingAttach');
+  assert.ok(i > 0, 'سطر الشرط مش موجود');
+  const lineEnd = page.indexOf('\n', i);
+  const line = page.slice(i, lineEnd);
+  const expr = line.slice(line.indexOf('if(') + 3, line.lastIndexOf('){'));
+  const kb = { answerAsync: () => {} };
+  const run = (src, replyVal) => new Function('reply', '_t', 'pendingAttach', 'window', 'NovaKnowledgePage', 'return !!(' + src + ');')(
+    replyVal, 'الكتاب بيقول ايه في الصبر', false, { NovaKnowledgePage: kb }, kb
+  );
+  assert.equal(run(expr, undefined), true, 'البلوك لسه مش بيتنفّذ وreply undefined');
+  assert.equal(run(expr, null), true, 'الشرط ما بيفتحش مع null');
+  assert.equal(run(expr, 'رد جاهز'), false, 'الشرط بيفتح بعد ما الدور اتحسم');
+  assert.equal(run('reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage', undefined), false,
+    'الصيغة القديمة بقت شغالة؟ يبقى الشرط اتغيّر تاني');
 });
