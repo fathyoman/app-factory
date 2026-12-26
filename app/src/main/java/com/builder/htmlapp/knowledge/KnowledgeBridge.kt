@@ -410,7 +410,6 @@ class KnowledgeBridge @JvmOverloads constructor(
                 val isSqlite = read == 16 && KnowledgeImport.looksLikeSqlite(head)
                 KnowledgeParts.unpackedVerdict(m, f.length(), isSqlite, verifySchema(f))
             },
-            gunzip = { a, b -> KnowledgeDownloader.gunzipTo(a, b) },
             log = { }
         )
         store.close()
