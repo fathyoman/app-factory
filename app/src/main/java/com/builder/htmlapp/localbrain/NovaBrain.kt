@@ -501,7 +501,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 install.percent,
                 install.ready,
                 install.state == BrainModelState.DOWNLOADING,
-                if (install.state == BrainModelState.FAILED) install.reason else ""
+                if (install.state == BrainModelState.FAILED) install.reason else "",
+                install.expectedBytes
             ))
             out.put("engineReady", mgr.isReady)
             val eng = mgr.lastReplyMetrics

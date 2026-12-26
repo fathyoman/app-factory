@@ -131,7 +131,9 @@ class ModelDownloadService : Service() {
            الإشعار بدل ما التنزيل يقف من غير كلمة. الوصول للواي فاي بيبلّغ [watchNetwork] فبيكمّل
            لوحده من الـ.part اللي على القرص — مفيش دوسة من فتحي. */
         val kind = netKind()
-        if (!BrainNetLine.mayDownload(kind, allowMobile())) {
+        /* العتبة: فوق ١٠٠ ميجا على الداتا = يستنى الواي فاي؛ لحد العتبة = ينزل عادي (فتحي، ٢٤ ديسمبر). */
+        val sizeForRule = try { install.state().expectedBytes } catch (_: Throwable) { 0L }
+        if (!BrainNetLine.mayDownload(kind, allowMobile(), sizeForRule)) {
             goForeground(-1, if (kind == BrainNetLine.NONE) BrainNetLine.NO_NET else BrainNetLine.WAIT_WIFI)
             return
         }

@@ -12,8 +12,18 @@ class BrainNetLineTest {
         assertEquals(BrainNetLine.READY, BrainNetLine.line(BrainNetLine.WIFI, false, 0, false, false, ""))
     }
 
-    @Test fun mobileWaitsForWifiByDefault() {
-        assertEquals(BrainNetLine.WAIT_WIFI, BrainNetLine.line(BrainNetLine.MOBILE, false, 42, false, true, ""))
+    @Test fun bigModelOnMobileWaitsForWifi() {
+        val big = BrainNetLine.MOBILE_LIMIT_BYTES + 1
+        assertEquals(BrainNetLine.WAIT_WIFI, BrainNetLine.line(BrainNetLine.MOBILE, false, 42, false, true, "", big))
+    }
+
+    @Test fun smallModelOnMobileDownloadsWithoutWaiting() {
+        val small = BrainNetLine.MOBILE_LIMIT_BYTES
+        assertEquals("بيكمّل من 42%", BrainNetLine.line(BrainNetLine.MOBILE, false, 42, false, true, "", small))
+    }
+
+    @Test fun thresholdIsOneHundredMebibytes() {
+        assertEquals(104_857_600L, BrainNetLine.MOBILE_LIMIT_BYTES)
     }
 
     @Test fun mobileWithOwnerPermissionDownloads() {
@@ -47,7 +57,9 @@ class BrainNetLineTest {
     @Test fun mayDownloadMatrix() {
         assertTrue(BrainNetLine.mayDownload(BrainNetLine.WIFI, false))
         assertTrue(BrainNetLine.mayDownload(BrainNetLine.MOBILE, true))
-        assertFalse(BrainNetLine.mayDownload(BrainNetLine.MOBILE, false))
+        assertFalse(BrainNetLine.mayDownload(BrainNetLine.MOBILE, false, 500L * 1024 * 1024))
+        assertTrue(BrainNetLine.mayDownload(BrainNetLine.MOBILE, false, BrainNetLine.MOBILE_LIMIT_BYTES))
+        assertFalse(BrainNetLine.mayDownload(BrainNetLine.MOBILE, false, BrainNetLine.MOBILE_LIMIT_BYTES + 1))
         assertFalse(BrainNetLine.mayDownload(BrainNetLine.NONE, true))
     }
 }
