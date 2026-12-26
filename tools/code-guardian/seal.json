@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "5f6dc397fa578a665dcadfbdff5bc90bf5dfeee192a6af7147d7b913d4b626a8",
+  "self_pin": "697adc8a00d57e349406e1722bc8a05a23b3bde0bf7651e26477e686297550ad",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "ef8c9b628dcd876035f5264bf83fb59ce06c4f025caf7c927a07405b6000c76d",
-      "bytes": 1676045,
-      "lines": 20121
+      "sha256": "ab6622ae46adeac1e631620eba8d19c821fc6604c780d816485220953de23c5a",
+      "bytes": 1680148,
+      "lines": 20175
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -29,15 +29,15 @@
     },
     {
       "path": "ai-agent/voice-layer.js",
-      "sha256": "26a32843ce3b040b2915049b08f47b42d6a84df4aab0c97008ec1c59ff6f2fd9",
-      "bytes": 15943,
-      "lines": 370
+      "sha256": "555aef14d52b34cec2f817348888caec6d9aada36102ef782d544a5bfd5998e3",
+      "bytes": 15996,
+      "lines": 371
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "sha256": "2e21d4030cfb4245989d46db369d897924d0c8fdee0fcf8411a59387b87466e5",
-      "bytes": 7553,
-      "lines": 97
+      "sha256": "a0e1d88019cd7bd563efd9089091e04fe02fa6c45f99d21599f5f53a2f57a97d",
+      "bytes": 8040,
+      "lines": 101
     },
     {
       "path": "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
@@ -700,6 +700,12 @@
       "lines": 2623
     },
     {
+      "path": "ota/bundles/Nova-web-v131-b1354.zip",
+      "sha256": "63918b548b7bd84b62b50b088247828990d87970a51faa629cf7789650985d1c",
+      "bytes": 668090,
+      "lines": 2593
+    },
+    {
       "path": "ota/bundles/Nova-web-v14-b1312.zip",
       "sha256": "564127ef2744a59dcf4786d008ff630c273bbb250d162b549f3154f95979c742",
       "bytes": 401431,
@@ -1163,7 +1169,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "4d719ca5cd2c93f1591705f0b69dec512827c47d8c34c931e7331e699642e306",
+      "sha256": "4d21772446a472695716f12f17661447b812e636d543d17e9f60dbd5b7fa948a",
       "bytes": 241,
       "lines": 11
     },
@@ -1212,5 +1218,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "da0dc322553bfa70a3f9b694c06b3d499d0136108b8e6b092c4ff27b2d30c147"
+  "registry_sha256": "fff29cb7ba6772149cd1e8ca14d0cbe826c4c2ab0ac1bab85520a3da8c585d0b"
 }
