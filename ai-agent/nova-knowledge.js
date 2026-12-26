@@ -139,7 +139,12 @@
       disc: opts.disc || null, threshold: opts.threshold || THRESHOLD
     });
     var res = parse(b.search(req));
-    if (!res || res.ok === false) { return { state: 'no_match', query: query, hits: [], error: res && res.error }; }
+    /* الفهرس مش متاح حالة مستقلة، مش «مفيش في القاعدة» (٢٦ ديسمبر): جهاز من غير FTS5 بيقول
+       الحقيقة بدل ما يقول إن الكتاب مافيهوش الحاجة. */
+    if (!res || res.ok === false) {
+      var _st = (res && res.error === 'index_unavailable') ? 'index_unavailable' : 'no_match';
+      return { state: _st, query: query, hits: [], error: res && res.error, why: (res && res.why) || '' };
+    }
     res.query = query;
     res.groups = groups;
     if (!res.hits || !res.hits.length) { res.state = res.why === 'no_terms' ? 'no_terms' : 'no_match'; }
@@ -192,6 +197,7 @@
     broken: 'قاعدة الكتب موجودة على الموبايل بس مش سليمة (مش قادرة أفتحها أو مخططها ناقص). محتاجة تتحط تاني — والملف القديم ما اتمسحش، فمفيش حاجة ضاعت.',
     no_terms: 'مفيش كلمة في السؤال أدور بيها. قولّي بتدور على إيه بالظبط.',
     no_match: 'مفيش عندي في القاعدة حاجة عن ده.',
+    index_unavailable: 'الفهرس مش متاح على الجهاز ده، فالبحث جوه القاعدة مش شغال. القاعدة نفسها موجودة.', 
     weak: 'مفيش عندي حاجة أكيدة عن ده في القاعدة. فيه مقاطع قريبة، بس مش إجابة — مش هألّف.'
   };
 
@@ -202,7 +208,10 @@
   function nvkFormat(res, opts) {
     opts = opts || {};
     if (!res || res.state !== 'ok') {
-      return { ok: false, state: res ? res.state : 'no_match', text: STATE_TEXT[res && res.state] || STATE_TEXT.no_match, hits: [] };
+      var _txt = (res && res.state === 'index_unavailable' && res.why)
+        ? ('الفهرس مش متاح على الجهاز ده، فالبحث جوه القاعدة مش شغال. القاعدة نفسها موجودة. (' + res.why + ')')
+        : (STATE_TEXT[res && res.state] || STATE_TEXT.no_match);
+      return { ok: false, state: res ? res.state : 'no_match', text: _txt, hits: [] };
     }
     var lines = [];
     res.hits.slice(0, opts.limit || 2).forEach(function (h) {

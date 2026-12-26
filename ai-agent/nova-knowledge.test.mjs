@@ -183,3 +183,15 @@ test('الأولوية: بحث ثم موديل (مفيش بنك)', () => {
   clearBridge();
   assert.equal(k.answer(q).via, 'model');
 });
+
+/* ٢٦ ديسمبر: جهاز من غير FTS5 مش معناه «مفيش في القاعدة». الحالة لازم تبقى مستقلة وبتقول
+   السبب، عشان الشاشة ما تدّعيش إن الكتاب مافيهوش الحاجة. */
+test('فهرس مش متاح مش «مفيش في القاعدة»', async () => {
+  fakeBridge({ search: { ok: false, error: 'index_unavailable', why: 'FTS5 مش متاح: no such module: fts5' } });
+  const r = await k.answer('حاجة أي كلام');
+  assert.equal(r.state, 'index_unavailable', 'الحالة لازم تتفرّق عن no_match');
+  const f = k.format(r);
+  assert.ok(f.text.includes('الفهرس مش متاح'), 'النص لازم يقول السبب: ' + f.text);
+  assert.ok(!f.text.includes('مفيش عندي في القاعدة'), 'مايقولش إن القاعدة مافيهاش: ' + f.text);
+  clearBridge();
+});
