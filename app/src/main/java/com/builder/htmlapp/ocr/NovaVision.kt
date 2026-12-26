@@ -20,6 +20,12 @@ import java.util.concurrent.atomic.AtomicInteger
 class NovaVision(private val activity: Activity, private val trusted: TrustedCaller) {
 
     private val ocr by lazy { NanoOcr(activity.applicationContext) }
+
+    /**
+     * قارئ الورقة: بيكشف السطور ويقرا كل سطر لوحده، وده اللي بيفرق على صفحة كتاب كاملة.
+     * لو ما اشتغلش (الموديل مش في الـAPK، أو رجّع فاضي) بننزل لـ[NanoOcr].
+     */
+    private val waraqa by lazy { WaraqaOcr(activity.applicationContext) }
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "nova-vision").apply { isDaemon = true } }
     private val ids = AtomicInteger(0)
     private val lock = Any()
@@ -32,12 +38,18 @@ class NovaVision(private val activity: Activity, private val trusted: TrustedCal
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
-        val ready = try { ocr.ready() } catch (t: Throwable) { false }
+        val waraqaReady = try { waraqa.ready() } catch (t: Throwable) { false }
+        val nanoReady = try { ocr.ready() } catch (t: Throwable) { false }
+        val ready = waraqaReady || nanoReady
         return JSONObject().apply {
             put("ready", ready)
-            put("engine", NanoOcr.ENGINE)
-            put("model", NanoOcr.MODEL)
-            put("why", if (ready) "" else try { ocr.why() } catch (t: Throwable) { t.message ?: "not loaded" })
+            put("engine", if (waraqaReady) WaraqaOcr.ENGINE else NanoOcr.ENGINE)
+            put("model", if (waraqaReady) WaraqaOcr.MODEL else NanoOcr.MODEL)
+            put("waraqa", waraqaReady)
+            put("nano", nanoReady)
+            put("why", if (ready) "" else try {
+                (waraqa.why() + " / " + ocr.why()).trim()
+            } catch (t: Throwable) { t.message ?: "not loaded" })
         }.toString()
     }
 
@@ -58,19 +70,37 @@ class NovaVision(private val activity: Activity, private val trusted: TrustedCal
         try {
             worker.execute {
                 val out = try {
-                    val r = ocr.readBase64(base64)
-                    if (r == null) {
-                        JSONObject().put("ok", false)
-                            .put("reason", ocr.why().ifEmpty { "the image could not be decoded" }).toString()
-                    } else {
+                    /* ورقة الأول: بتقرا صفحة كاملة سطر سطر. لو ما اشتغلتش أو رجّعت فاضي،
+                       NanoOcr هي اللي بتقرا — الفشل هنا مش نهاية الطريق. */
+                    val page = try {
+                        waraqa.readBase64(base64)
+                    } catch (t: Throwable) {
+                        null
+                    }
+                    if (page != null) {
                         JSONObject().put("ok", true)
-                            .put("text", r.text)
-                            .put("lines", r.lines)
-                            .put("ms", r.ms)
+                            .put("text", page.text)
+                            .put("lines", page.lines)
+                            .put("ms", page.ms)
+                            .put("confidence", Math.round(page.confidence * 1000) / 1000.0)
+                            .put("scale", Math.round(page.scale * 100) / 100.0)
+                            .put("engine", page.engine).toString()
+                    } else {
+                        val r = ocr.readBase64(base64)
+                        if (r == null) {
+                            val why = (waraqa.why() + " / " + ocr.why()).trim().trim('/').trim()
+                            JSONObject().put("ok", false)
+                                .put("reason", why.ifEmpty { "the image could not be decoded" }).toString()
+                        } else {
+                            JSONObject().put("ok", true)
+                                .put("text", r.text)
+                                .put("lines", r.lines)
+                                .put("ms", r.ms)
                             /* بنقول للصفحة إذا الصورة اتصلّحت (اتصغّرت) قبل القراية وبكام، عشان
                                رقم على صورة كبيرة يبقى مفهوم بدل ما يبان قراية وحشة من غير سبب. */
-                            .put("scale", Math.round(r.scale * 100) / 100.0)
-                            .put("engine", r.engine).toString()
+                                .put("scale", Math.round(r.scale * 100) / 100.0)
+                                .put("engine", r.engine).toString()
+                        }
                     }
                 } catch (t: Throwable) {
                     JSONObject().put("ok", false)

@@ -55,6 +55,10 @@
         <service android:name=".NovaAliveService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="personal assistant: keeps the owner's scheduled alerts and his own chat bridge alive between app launches"/>
         </service>
+        <!-- نوفا سامعاك: ميك مفتوح من غير كلمة تنبيه، ورد صوتي وتأكيد قبل التنفيذ. النوع
+             microphone لأن ده اللي الخدمة بتعمله فعلاً؛ أندرويد ١٤ بيطلب النوع صريح وبيسمح
+             بالبدء من التطبيق وهو مفتوح بس (الإشعار بيغطي حالة إعادة التشغيل). -->
+        <service android:name=".voice.VoiceService" android:exported="false" android:foregroundServiceType="microphone"/>
         <service android:name=".share.FloatingShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
         <service android:name=".see.SeeWithMeService" android:exported="false" android:foregroundServiceType="microphone"/>
         <activity android:name=".share.ShareConsentActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>

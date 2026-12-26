@@ -12,6 +12,7 @@ the APK today** from **what the Egyptian voice adds**.
 | sherpa-onnx (v1.12.14) | Android shared libraries in `jniLibs/` | Apache-2.0 |
 | ONNX Runtime (1.20.0) | `com.microsoft.onnxruntime:onnxruntime-android` | MIT |
 | Piper Arabic voice `ar_JO-SA_dii-high` (int8) | downloaded on demand into the app's private storage (Jordanian voice, the third choice: after the cloud voice and after KemeTone) | **CC BY-NC-SA 4.0** — non-commercial, and the licence must travel with any redistribution of the model. Stated by the model itself: https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8 |
+| **waraqa** reader + line finder (`v1-int8.onnx` 14,430,201 bytes, `lines.onnx` 4,826,590 bytes) | downloaded at build time by `scripts/fetch-waraqa-model.sh` (pinned SHA-256) into `app/src/main/assets/waraqa/`, then shipped inside the APK | **Apache-2.0** — https://huggingface.co/ieasybooks-org/waraqa |
 | llama.cpp / ggml, LiteRT-LM, Tesseract4Android, Conscrypt, Bouncy Castle, libadb-android, spake2-android | as listed in `app/build.gradle` | see each project |
 
 **Two of these are not permissive.** espeak-ng is GPL-3.0-or-later, and the Jordanian voice is

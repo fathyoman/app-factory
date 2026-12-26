@@ -41,3 +41,11 @@ app/src/main/assets/arz-esp.zip
 # الوحيد في الريبو هو المجلد ده. من غير السطرين دول الملفين بيتجاهلوا والريبو بيفقدهم.
 !packs/*.gz
 tools/salma/__pycache__/
+
+# Waraqa's reader and line finder: fetched by scripts/fetch-waraqa-model.sh, 19 MB, not committed
+app/src/main/assets/waraqa/*.onnx
+
+# qa/waraqa downloads its own jars and compiles into .cache/
+qa/waraqa/.cache/
+qa/waraqa/page-12mp.jpg
+qa/waraqa/page-12mp-scaled.png

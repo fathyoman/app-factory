@@ -63,6 +63,9 @@ jobs:
           node ai-agent/nova-self.gen.mjs
           cat ai-agent/nova-notes.js | head -5
           scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))" "$CONTENT_DIR"
+          # موديلات ورقة (قارئ السطور) مش في جت: بتتنزّل ببصمة مثبتة قبل البناء، وإلا الـAPK
+          # بيتحمل من غير القارئ وكل شغل ورقة يبقى ميت في الإصدار.
+          bash scripts/fetch-waraqa-model.sh
           sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
           grep -n versionCode app/build.gradle
       - name: Add native TTS (trial copy, runner only)
