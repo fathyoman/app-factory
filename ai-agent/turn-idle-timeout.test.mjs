@@ -32,9 +32,9 @@ sb.window = sb;
 sb.globalThis = sb;
 vm.createContext(sb);
 
-const VARS = page.split('\n').filter((l) => /^var (NV_TURN_MAX_MS|NV_TURN_HARD_MS|NV_MODEL_WAIT_MS|NV_FIRST_TRY_MS|NV_FIRST_TOKEN_MS|NV_STREAM_CAP_MS|NV_REQ_BUDGET_MS|NV_LIVE_FIRST_BYTE_MS|__nvB|__nvAct)=/.test(l)).join('\n');
+const VARS = page.split('\n').filter((l) => /^var (NV_TOOL_MAX_MS|NV_TOOL_SLOW|NV_TURN_MAX_MS|NV_TURN_HARD_MS|NV_MODEL_WAIT_MS|NV_FIRST_TRY_MS|NV_FIRST_TOKEN_MS|NV_STREAM_CAP_MS|NV_REQ_BUDGET_MS|NV_LIVE_FIRST_BYTE_MS|__nvB|__nvAct)=/.test(l)).join('\n');
 assert.ok(/NV_TURN_HARD_MS=300000;/.test(VARS), 'السقف مش ٥ دقايق');
-const FNS = ['nvActivity', 'nvIdleFor', 'nvToolBusyCount', 'nvBudgetInit', 'nvBudgetLeftReq', 'nvBudgetLeftModel', 'nvBudgetSpend', 'nvTurnLeftMs', 'nvTryWindowMs', 'nvTurnStep', 'nvTrySummary', 'nvTurnFailText', 'runToolCore'].map(grab).join('\n');
+const FNS = ['nvActivity', 'nvIdleFor', 'nvToolBusyCount', 'nvBudgetInit', 'nvBudgetLeftReq', 'nvBudgetLeftModel', 'nvBudgetSpend', 'nvTurnLeftMs', 'nvTryWindowMs', 'nvTurnStep', 'nvTrySummary', 'nvTurnFailText', 'nvToolCapMs', 'nvToolTimeoutText', 'runToolCore'].map(grab).join('\n');
 vm.runInContext(VARS + '\n' + FNS + '\n'
   + 'globalThis.__x={nvActivity:nvActivity,nvIdleFor:nvIdleFor,nvToolBusyCount:nvToolBusyCount,nvBudgetInit:nvBudgetInit,'
   + 'nvTurnLeftMs:nvTurnLeftMs,nvTryWindowMs:nvTryWindowMs,nvTurnStep:nvTurnStep,nvTurnFailText:nvTurnFailText,'

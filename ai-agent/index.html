@@ -8441,12 +8441,48 @@ async function runTool(name,args,opts){
     throw e;
   }
 }
+/* ===== v160: مهلة الأداة نفسها =====
+ * ٢٦ ديسمبر (بوابة v159): «أداة معلّقة تقدر تعدّي الـ٥ دقايق لأن الدور بيستنى الأداة». صح: الدور
+ * بقى مايقطعش وأداة شغالة، فلو الأداة نفسها علّقت مفيش حاجة تقفلها. السقف هنا للأداة الواحدة:
+ * بعديه بترجع فشل واضح والدور بيكمّل بدل ما يعلّق.
+ * ملاحظة صريحة: ده «تسليم» مش إلغاء — الوعد الأصلي بيفضل شغال في الخلفية ونتيجته بتترمي. */
+var NV_TOOL_MAX_MS=90000;
+/* أدوات معروفة إنها بطيئة بطبعها (بحث/قراءة صفحة/بناء تطبيق) ليها سقف أطول. */
+var NV_TOOL_SLOW={research:180000,search_web:120000,open_url:120000,build_app:180000,phone_control:120000,self_check:120000};
+function nvToolCapMs(name){
+  var k=String(name==null?'':name);
+  var v=NV_TOOL_SLOW[k];
+  return Number(v)||NV_TOOL_MAX_MS;
+}
+function nvToolTimeoutText(name,cap){
+  var sec=String(Math.round(Number(cap||NV_TOOL_MAX_MS)/1000)).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});
+  return 'الأداة «'+String(name==null?'':name)+'» خدت أكتر من '+sec+' ثانية من غير نتيجة، فاتقفلت. '
+    +'متقولش إنها نجحت ولا إن الحاجة اتعملت — جرّب طريقة تانية، أو قول لفتحي إن الأداة دي واقفة.';
+}
 async function runToolCore(name,args,opts){
   /* أداة شغالة = الدور مايتقطعش: بنعلّم النشاط قبلها وبعدها، والعدّاد بيمنع القطع في نصها. */
   try{window.__nvToolBusy=(Number(window.__nvToolBusy)||0)+1;}catch(e){}
   try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
-  try{return await runToolCoreBody(name,args,opts);}
-  finally{
+  /* أسماء المتغيّرات هنا مش __cap: تستات المهلة بتقرا سطر الـ__cap بتاع نداء الموديل بالاسم. */
+  var __tcap=90000;
+  try{__tcap=(typeof nvToolCapMs==='function')?nvToolCapMs(name):90000;}catch(e){__tcap=90000;}
+  var __ttmr=null;
+  try{
+    var __body=Promise.resolve(runToolCoreBody(name,args,opts));
+    /* رفض الوعد الأصلي بيتغطى هنا عشان ما يبقاش unhandled بعد ما نسلّم بالمهلة. */
+    try{__body.catch(function(){});}catch(e){}
+    var __to=new Promise(function(res){
+      __ttmr=setTimeout(function(){
+        try{nvLog('warn','tool timeout '+name+' '+__tcap+'ms');}catch(e){}
+        try{addStep('⏱ '+name+' وقفت على المهلة');}catch(e){}
+        var txt='';
+        try{txt=(typeof nvToolTimeoutText==='function')?nvToolTimeoutText(name,__tcap):'';}catch(e){txt='';}
+        res(txt||('الأداة «'+String(name==null?'':name)+'» خدت وقت طويل من غير نتيجة، فاتقفلت. متقولش إنها نجحت — جرّب طريقة تانية أو قول لفتحي إن الأداة دي واقفة.'));
+      },__tcap);
+    });
+    return await Promise.race([__body,__to]);
+  } finally{
+    if(__ttmr){try{clearTimeout(__ttmr);}catch(e){}}
     try{window.__nvToolBusy=Math.max(0,(Number(window.__nvToolBusy)||1)-1);}catch(e){}
     try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
   }
