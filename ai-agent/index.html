@@ -5731,6 +5731,14 @@ function msgActions(d,text,userText,compose){
      سماع ولا مشاركة (الصوت ممكن يكون سحابي، والمشاركة بتسلّم نص النتيجة لتطبيق تاني). */
   if(compose){return bar;}
   bar.appendChild(b2);bar.appendChild(b3);
+  /* تحذير التذكير التقريبي معاه زرار الإذن، في نفس الرسالة اللي بيقراها. */
+  try{
+    if(String(text||'').indexOf('إذن المنبه الدقيق')>=0&&exactState()==='denied'){
+      var bx=document.createElement('button');bx.type='button';bx.textContent='اسمح بالمنبه الدقيق';
+      bx.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}try{exactAsk();}catch(e){}};
+      bar.appendChild(bx);
+    }
+  }catch(e){}
   /* صف الأيقونات تحت الصف النصي: سمّع الرد بصوت + مشاركة النص. نفس الصف القديم بالظبط، وزوّدنا المشاركة. */
   var ir=document.createElement('div');ir.className='mact nvIr';
   var sp=document.createElement('button');sp.type='button';sp.className='nvi';sp.title='اسمّع الرد';sp.setAttribute('aria-label','اسمّع الرد');
@@ -5978,6 +5986,17 @@ var SELFMAP=null;
 function selfMapReady(){return !!(SELFMAP&&SELFMAP.identity);}
 function selfMapLoad(){
   if(SELFMAP){return;}
+  /* v164 (بوابة v163): خريطة الحزمة الأول. صفحة الحزمة لازم تقرا خريطتها هي — مش خريطة الـAPK
+     القديمة — وإلا الأرقام تبقى صح بس لنسخة مش اللي شغالة. لو الحزمة مفيهاش خريطة، بنرجع
+     لملف الـAPK زي الأول. */
+  try{
+    var _bm=document.getElementById('nvSelfMapData');
+    if(_bm&&_bm.textContent){
+      var _bj=JSON.parse(_bm.textContent);
+      if(_bj&&_bj.identity){SELFMAP=_bj;window.__nvSelfMapSrc='bundle';return;}
+    }
+  }catch(e){}
+  window.__nvSelfMapSrc='apk';
   /* الخريطة ملف جانب الصفحة، والصفحة بتتحمّل من file:// جوه التطبيق — fetch على file:// ممكن يرفض.
      فبنجرب XHR متزامن الأول (بيشتغل على file:// في الـWebView)، وبعدين fetch لو فشل. */
   /* متزامن؟ لأ. النداء المتزامن ده كان بيقفل خيط الصفحة وقت التحميل والسبلاش لسه على الشاشة.
@@ -8810,7 +8829,7 @@ async function runToolInner(name,args){
     if(name==='toast'&&Android.toast){Android.toast(args.text||'');return 'اتبعت طلب التوست على الشاشة (مش تأكيد إنه ظهر).';}
     if(name==='schedule_reminder'){
       var rid=rmSchedule(args.title,args.body,args.seconds||60);
-      if(rid){return 'اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid;}
+      if(rid){return 'اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid+nvExactWarnLine();}
       /* فشل حقيقي مش نص: التطبيق رفض يظبط المنبه، أو النسخة دي مفيهاش تذكيرات. */
       return {ok:false,code:'alarm_not_armed',why:'مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب تاني أو راجع إذن الإشعارات.'};
     }
@@ -9249,6 +9268,14 @@ function toggleAliveTg(){
 }
 /* إذن المنبه الدقيق: من غيره المنبهات بتتأخر، فالحالة بتتقال صريحة بدل وعد مش مضمون. */
 function exactState(){try{return (window.Android&&Android.exactAlarmState)?String(Android.exactAlarmState()):'na';}catch(e){return 'na';}}
+/* v164 (فتحي ٢٦ ديسمبر): من غير إذن المنبه الدقيق، الوعد بميعاد مظبوط كذب. السطر ده بيتحط مع أي
+   تذكير بيتحجز، وبيبان معاه زرار واحد يفتح شاشة الإذن. الحالة ما تتخبّاش. */
+function nvExactWarnLine(){
+  var st='na';try{st=String(exactState());}catch(e){st='na';}
+  if(st!=='denied'){return '';}
+  return ' بس خد بالك: إذن المنبه الدقيق مقفول على الموبايل ده، فالتذكير ده تقريبي وممكن يتأخر دقايق. '
+    +'دوس «اسمح بالمنبه الدقيق» تحت، أو من الإعدادات > إذن المنبه الدقيق.';
+}
 function exactAsk(){
   var st=exactState();
   if(st==='granted'){return;}

@@ -45,6 +45,27 @@ if (missing.length) {
   process.exit(1);
 }
 
+/* الخريطة كمان جوه الحزمة: صفحة الحزمة لازم تقرا خريطتها هي، مش خريطة الـAPK القديمة.
+   (بوابة v163: على 1368 + حزمة، نوفا كانت بتقول أرقام خريطة 1368.) */
+let finalOut = out;
+try {
+  const mapPath = path.join(path.dirname(path.resolve(input)), 'selfmap.json');
+  if (fs.existsSync(mapPath)) {
+    const raw = fs.readFileSync(mapPath, 'utf8');
+    const json = JSON.parse(raw);            /* ملف مكسور = فشل بناء، مش حزمة بخريطة فاضية */
+    const tag = '<script id="nvSelfMapData" type="application/json">'
+      + JSON.stringify(json).replace(/<\//g, '<\\/') + '</script>';
+    if (finalOut.indexOf('</body>') > 0) { finalOut = finalOut.replace('</body>', tag + '\n</body>'); }
+    else { finalOut += '\n' + tag; }
+    console.log('selfmap embedded: ' + raw.length + ' bytes');
+  } else {
+    console.log('selfmap.json مش جانب الصفحة — الحزمة هتستخدم خريطة الـAPK');
+  }
+} catch (e) {
+  console.error('FATAL: selfmap.json مش صالح: ' + ((e && e.message) || e));
+  process.exit(1);
+}
+
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
-fs.writeFileSync(output, out);
+fs.writeFileSync(output, finalOut);
 console.log('inlined ' + inlined + ' scripts (' + bytes + ' bytes) into ' + output);
