@@ -50,7 +50,8 @@ function varFnSource(name) {
 }
 
 const NV_TURN_MAX_MS = Number(/var NV_TURN_MAX_MS=(\d+);/.exec(page)[1]);
-const NV_TURN_HARD_MS = Number(/var NV_TURN_HARD_MS=NV_TURN_MAX_MS\*4\+(\d+);/.exec(page)[1]) + NV_TURN_MAX_MS * 4;
+/* v159: السقف بقى رقمًا صريحًا (٣٠٠٠٠٠ = ٥ دقايق)، مش مضاعف لمهلة الدور. */
+const NV_TURN_HARD_MS = Number(/var NV_TURN_HARD_MS=(\d+);/.exec(page)[1]);
 
 /* المنطق الحقيقي من الصفحة: nvTurnStep + nvTurnWatchdog + nvTurnFailText. */
 function logicSandbox() {
