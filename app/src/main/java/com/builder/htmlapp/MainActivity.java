@@ -560,6 +560,8 @@ public class MainActivity extends Activity {
         final com.builder.htmlapp.localbrain.NovaBrain novaBrain =
                 new com.builder.htmlapp.localbrain.NovaBrain(MainActivity.this, w, this::isTrustedCaller);
         w.addJavascriptInterface(novaBrain, "NovaBrain");
+        // خدمة التنزيل بتشتغل خارج الـActivity، فلازم تلاقي الـWebView عشان تبلّغ الصفحة.
+        com.builder.htmlapp.localbrain.NovaBrain.attachWeb(w);
         // «الكمبيوتر»: برنامج على نفس شبكة الواي فاي، إقران بكود، وكل طلب موقّع بـHMAC.
         // أي عملية ليها أثر بترجع pending، والموافقة قرار المستخدم على الموبايل مش قرار الجسر.
         w.addJavascriptInterface(new com.builder.htmlapp.desktop.NovaDesktopBridge(MainActivity.this, this::isTrustedCaller), "NovaDesktop");

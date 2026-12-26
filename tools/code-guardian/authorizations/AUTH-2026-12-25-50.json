@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-25-50",
+  "surfaces": ["auth-config", "gemini", "navigation"],
+  "files": [
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/AndroidManifest.xml": "ab39039770d511fbc218ec04d1fd008857eadbdeb5de52e040323fd6a0b05bf5",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "762be3a5e2634b0b9fb934108cc516062b616d2009560816cfa1e4714cbd5ced"
+  },
+  "reason": "v133: التنزيل بقى في خدمة أمامية (ModelDownloadService) بدل ثريد جوه الـActivity، فبيكمّل والشاشة مقفولة أو التطبيق مقفول، وبيرجع لوحده لما الشبكة ترجع، والاستكمال من الـ.part بـRange. المانيفست: تسجيل الخدمة بـforegroundServiceType=dataSync. MainActivity: سطر واحد بيربط الـWebView بالخدمة عشان الصفحة تتبلّغ.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر، بعد v132): «APK v133 دلوقت، قبل شاشة المحركات» + شروط: التنزيل في الخلفية والاستكمال التلقائي، وسطور المانيفست تاخد مفعول، وتقرا backendInUse وتقول بصراحة لو لسه CPU.",
+  "user_evidence": [
+    "فتحي عبر الأب: ٢٦ ديسمبر (قرار v133)."
+  ],
+  "approved_at": "2026-12-26T10:00:00+02:00",
+  "expires_at": "2027-01-26T10:00:00+02:00",
+  "guard": false
+}

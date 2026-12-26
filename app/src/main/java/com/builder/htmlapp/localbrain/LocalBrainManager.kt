@@ -78,6 +78,16 @@ class LocalBrainManager(
 
     val isReady: Boolean get() = state == BrainState.READY
 
+    /**
+     * الـbackend اللي المحرك شغّال عليه فعلًا. "none" لما مفيش محرك محمّل — ودي حالة مختلفة عن
+     * "CPU"، والشاشة لازم تفرّق بينهم بدل ما تفترض إن الكارت شغّال.
+     */
+    fun backendInUse(): String = when (val e = engine) {
+        is LiteRtLmEngine -> e.backendInUse
+        is GgufEngine -> e.backendInUse
+        else -> "none"
+    }
+
     fun load(): LoadResult {
         synchronized(lock) {
             if (state == BrainState.READY && engine != null) return LoadResult.AlreadyLoaded()

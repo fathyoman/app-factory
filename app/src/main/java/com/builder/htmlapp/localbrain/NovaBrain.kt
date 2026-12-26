@@ -438,6 +438,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
+            /* الـbackend اللي بيشتغل فعلًا دلوقتي، من المحرك نفسه مش من إعداد. "none" معناها
+               مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
+            out.put("backendInUse", mgr.backendInUse())
             out.put("lastError", mgr.lastError ?: "")
             /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
             out.put("genPenalty", GenTuning.penalty)
@@ -498,34 +501,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun download() {
         if (!trusted.ok()) return
-        Thread {
-            try {
-                /* The download is the job: it fetches the tier the job was planned with, whose file
-                   is by definition not on disk yet, so this path keeps the job pin. */
-                val pin = GgufBrain.pinForJob(app)
-                val installer = GgufBrainInstall(app, pin)
-                try {
-                    installer.download(
-                        onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
-                        onDone = { state ->
-                            val ok = state.ready
-                            post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
-                        }
-                    )
-                } finally {
-                    /* The job is over either way, so the next question is planned from the numbers of
-                       that moment and not from the ones this download started with. */
-                    GgufBrain.endJob()
-                }
-                return@Thread
-            } catch (t: Throwable) {
-                val why = "فشل قبل التنزيل: " + t.javaClass.simpleName + (t.message?.let { ": " + it } ?: "")
-                try {
-                    GgufBrain.prefs(app).edit().putBoolean("downloading", false).putString("error", why).apply()
-                } catch (_: Throwable) {}
-                post("window.__onBrainDone&&window.__onBrainDone(false,${jsQuote(why)})")
-            }
-        }.start()
+        /* التنزيل بقى في خدمة أمامية، مش ثريد جوه الـActivity: الثريد كان بيموت مع الشاشة
+           المقفولة أو خروج التطبيق، فيقف التنزيل في نصه من غير ما حد يقول. الخدمة بتكمّل من
+           الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
+        ModelDownloadService.start(app)
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
@@ -910,6 +889,29 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     companion object {
+        /**
+         * الـWebView الحالية، عشان خدمة التنزيل تبلّغ الصفحة وهي مش جوه الـActivity. مرجع ضعيف
+         * بطبيعته: لما الصفحة تروح، النداء بيبقى لا شيء بدل ما يمسك Activity ميتة.
+         */
+        @Volatile
+        private var liveWeb: java.lang.ref.WeakReference<WebView>? = null
+
+        @JvmStatic
+        fun attachWeb(w: WebView?) {
+            liveWeb = if (w == null) null else java.lang.ref.WeakReference(w)
+        }
+
+        @JvmStatic
+        fun postGlobal(js: String) {
+            try {
+                val w = liveWeb?.get() ?: return
+                w.post { try { w.evaluateJavascript(js, null) } catch (_: Throwable) {} }
+            } catch (_: Throwable) {}
+        }
+
+        @JvmStatic
+        fun jsQuoteForService(s: String): String = jsQuote(s)
+
         /** Shared across activity recreation because LocalBrain's native engine is process-wide. */
         private val processNativeWorkSlot = LocalJobSlot()
 

@@ -72,6 +72,9 @@
         </service>
         <receiver android:name=".access.PairingReplyReceiver" android:exported="false"/>
         <service android:name=".ApkUpdateService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <!-- تنزيل الموديل في الخلفية: الشاشة مقفولة أو التطبيق مقفول والتنزيل بيكمّل، والاستكمال
+             من الـ.part بـRange. النوع dataSync لأنه نقل ملف، مش وسائط ولا موقع. -->
+        <service android:name=".localbrain.ModelDownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
