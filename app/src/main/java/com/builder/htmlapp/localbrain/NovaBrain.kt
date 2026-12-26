@@ -365,7 +365,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** نفس القاعدة اللي مسار التنزيل التاني في التطبيق بيمشي عليها (nova_parts/allowMobile). */
     @JavascriptInterface
-    fun allowMobileDownload(): Boolean = allowMobileForDownload()
+    fun allowMobileDownload(): Boolean {
+        if (!trusted.ok()) return false
+        return allowMobileForDownload()
+    }
 
     @JavascriptInterface
     fun setAllowMobileDownload(on: Boolean): Boolean {
