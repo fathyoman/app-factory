@@ -253,7 +253,9 @@ jobs:
           assert int(b['size']) == len(raw), 'pointer size %d != bundle %d' % (int(b['size']), len(raw))
           print('pointer ok: ver', b['ver'], 'seq', o.get('seq'), sha[:12], len(raw))
           PY
-          git push
+          # الفرع اللي اتشغّل عليه البناء، مش main: الحزمة بتتبني وتتفحص على فرع، وmain
+          # بيتغيّرش غير بعد PASS — لأن الـmerge هو لحظة النشر (تعليم الأب، ٢٦ ديسمبر ١:١١م).
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Start CI on the bundle commit too
         if: env.NV_NOCHANGE != '1'
         # كوميت الحزمة بيتعمل بـGITHUB_TOKEN، والـGitHub مابيشغّلش workflows من أحداثه.
@@ -266,6 +268,6 @@ jobs:
           code=$(curl -s -o /tmp/dispatch.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
             "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci-test.yml/dispatches" \
-            -d '{"ref":"main"}')
+            -d '{"ref":"'"${GITHUB_REF_NAME}"'"}')
           test "$code" = "204" || { echo "FATAL: مش قادر أشغّل الـCI على كوميت الحزمة (HTTP $code)"; cat /tmp/dispatch.json; exit 1; }
-          echo 'CI اتشغّل على main بعد كوميت الحزمة'
+          echo "CI اتشغّل على ${GITHUB_REF_NAME} بعد كوميت الحزمة"

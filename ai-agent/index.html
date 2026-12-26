@@ -2262,7 +2262,9 @@ function nvCatProve(id){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){catMsg(id,'منزّل، بس مفيش جسر مهام في النسخة دي عشان أجرّبه.');return;}
   var p=null;
-  try{p=offlineJob('ask','أنت نوفا على موبايل فتحي. رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
+  /* كان برومبت حرفي: «أنت نوفا على موبايل فتحي» — من غير هوية ولا خريطة ولا حالة. ده كان المسار
+     الوحيد اللي فضل بعد تصليح v136، لأن التصليح كان بيستبدل personaName() والمسار ده ماكانش بيناديه. */
+  try{p=offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
   catch(e){catMsg(id,'الاختبار مابدا: '+((e&&e.message)||e));return;}
   Promise.resolve(p).then(function(r){
     if(r&&r.ok&&r.text){catMsg(id,'شغال: '+String(r.text).replace(/\s+/g,' ').slice(0,140));}
@@ -2775,7 +2777,8 @@ async function nvBrainProbe(){
     out('   تحميل المحرك: '+String(ld||'مفيش نتيجة').slice(0,300));
   }
   if(!b.jobStart||!b.jobPoll){out('مفيش جسر مهمة في النسخة دي.');return;}
-  var st=null;try{st=JSON.parse(b.jobStart('ask','أنت مساعد على الموبايل. رد بكلمة واحدة.','اكتب كلمة: تمام')||'{}');}catch(e){st=null;}
+  /* كان «أنت مساعد على الموبايل» — برومبت حرفي من غير هوية ولا خريطة ولا حالة (اتكشف ٢٦ ديسمبر). */
+  var st=null;try{st=JSON.parse(b.jobStart('ask',personaLead()+' رد بكلمة واحدة.','اكتب كلمة: تمام')||'{}');}catch(e){st=null;}
   if(!st||!st.id){out('الجسر رفض يبدأ المهمة: '+String(JSON.stringify(st||{})).slice(0,200));return;}
   var got=false,t0=Date.now(),after=null;
   while(Date.now()-t0<60000){
@@ -13486,6 +13489,7 @@ async function nvOtaAnswer(){
         var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
         if(NovaKnowledgePage.answerAsync&&_bookRoute){
           _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
+            /* books: محرك JSON للكتب مش محادثة — سايب عمدًا من غير personaLead */
             return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
           });
         }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
@@ -13688,6 +13692,7 @@ function nvTurnPrompt(p){
         /* المشي بقى job دايمًا: askBooks بتستنى جوّه الجسر لحد ما تخلص، والصفحة كلها بتتجمد
            معاها (مفيش مؤقت ولا مهلة ولا رسم) — ده كان «بيفكر للأبد» بعينه. جسر قديم مفيهوش
            job: بنتخطى الكتب ونكمّل بالموديل بدل ما نعلّق الصفحة. */
+        /* books: محرك JSON للكتب مش محادثة — سايب عمدًا من غير personaLead */
         var bj=await offlineJob('books','',text,BRAIN_WALK_MS);
         if(offlineTextTurn()&&offlineTextReady()&&turnGen!==CHATGEN){
           try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
@@ -19179,6 +19184,7 @@ async function dgProbes(){
         }
       }else{
         var j={},tq=Date.now();
+        /* books: محرك JSON للكتب مش محادثة — سايب عمدًا من غير personaLead */
         try{j=await offlineJob('books','',e.q,BRAIN_WALK_MS)||{};}catch(x){j={ok:false,reason:'رد مش JSON'};}
         e.ms=Date.now()-tq;
         /* A bridge that refuses to answer is not a wrong answer. */
@@ -19531,6 +19537,7 @@ async function dgSelfTest(){
     if(!b||!b.jobStart){return {ok:false,why:'مفيش جسر الإجابة'};}
     if(!DGOPT.heavy){return {ok:false,cannot:true,needs:'optin',why:'اتخطّى في المرور السريع: الإجابة بتوصل للموديل. دوس "جرّب الموديل" عشان تتقاس'};}
     /* The job route here too: one blocking question in this panel held the page for its whole deadline. */
+    /* books: محرك JSON للكتب مش محادثة — سايب عمدًا من غير personaLead */
     var j={};try{j=await offlineJob('books','','ما هو التصوف',BRAIN_WALK_MS)||{};}catch(e){return {ok:false,why:'الرد مش JSON'};}
     if(j.harness||j.engine==='none'){return {ok:false,cannot:true,why:'الإجابة محتاجة موديل، ومفيش موديل على الجهاز ده — الاسترجاع اتجرّب لوحده فوق'};}
     var ans=String(j.answer||'');
