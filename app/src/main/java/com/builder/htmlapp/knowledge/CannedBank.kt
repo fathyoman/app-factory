@@ -1,6 +1,5 @@
 package com.builder.htmlapp.knowledge
 
-import android.database.sqlite.SQLiteDatabase
 import org.json.JSONObject
 
 /**
@@ -41,22 +40,20 @@ class CannedBank(private val store: KnowledgeStore) {
     private fun entries(): List<Entry> {
         val d = store.open() ?: return emptyList()
         val n = try {
-            d.rawQuery("select count(*) from canned where kind='fixed'", null).use { c ->
-                if (c.moveToFirst()) c.getInt(0) else 0
-            }
+            d.one("select count(*) from canned where kind='fixed'")?.int(0) ?: 0
         } catch (t: Throwable) { 0 }
         cache?.let { if (cacheSize == n) return it }
         val out = ArrayList<Entry>()
         try {
-            d.rawQuery(
+            for (r in d.all(
                 "select normalized_question,reply,source_item_id,source_passage_ord from canned " +
-                    "where kind='fixed' limit $MAX_ENTRIES", null
-            ).use { c ->
-                while (c.moveToNext()) {
-                    out.add(Entry(c.getString(0) ?: "", c.getString(1) ?: "",
-                        if (c.isNull(2)) null else c.getLong(2),
-                        if (c.isNull(3)) null else c.getInt(3)))
-                }
+                    "where kind='fixed' limit $MAX_ENTRIES"
+            )) {
+                /* الأعمدة الاختيارية: القيمة الفاضية في SQLite بتيجي نص فاضي بعد القراية،
+                   فبنعتبرها null زي ما Cursor.isNull كانت بتقول. */
+                val itemId = if (r.text(2).isBlank()) null else r.long(2)
+                val ord = if (r.text(3).isBlank()) null else r.int(3)
+                out.add(Entry(r.text(0), r.text(1), itemId, ord))
             }
         } catch (t: Throwable) { }
         cache = out

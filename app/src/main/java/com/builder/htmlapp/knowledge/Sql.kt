@@ -1,6 +1,5 @@
 package com.builder.htmlapp.knowledge
 
-import androidx.sqlite.SQLiteColumnType
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -78,16 +77,16 @@ class Sql private constructor(private val conn: SQLiteConnection) {
     fun scalar(sql: String, vararg args: String): String =
         try { one(sql, *args)?.text(0) ?: "" } catch (t: Throwable) { "" }
 
-    private fun read(st: SQLiteStatement, i: Int): Any? = try {
-        when (st.getColumnType(i)) {
-            SQLiteColumnType.INTEGER -> st.getLong(i)
-            SQLiteColumnType.REAL -> st.getDouble(i)
-            SQLiteColumnType.BLOB -> st.getBlob(i)
-            SQLiteColumnType.NULL -> null
-            else -> st.getText(i)
-        }
-    } catch (t: Throwable) {
-        try { st.getText(i) } catch (e: Throwable) { null }
+    /**
+     * قراية عمود من غير معرفة نوعه مقدمًا: بنجرّب النص، وبعدها الرقم، وبعدها الـblob.
+     * الترتيب مقصود: أغلب الأعمدة نص، والاستثناء هنا رخيص (صف واحد للمقطع، ٤٠ مرشح).
+     * الـAPI في النسخة المثبّتة (2.5.0-alpha08) مش فيه getColumnType، فمفيش طريقة أنضف.
+     */
+    private fun read(st: SQLiteStatement, i: Int): Any? {
+        try { return st.getText(i) } catch (_: Throwable) {}
+        try { return st.getLong(i) } catch (_: Throwable) {}
+        try { return st.getBlob(i) } catch (_: Throwable) {}
+        return null
     }
 }
 
