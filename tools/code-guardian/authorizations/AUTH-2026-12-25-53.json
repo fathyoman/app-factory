@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-25-53",
+  "surfaces": ["apk-updater"],
+  "files": [".github/workflows/publish-release.yml"],
+  "accept": {
+    ".github/workflows/publish-release.yml": "a43b9ca3aa247f26ab19db450e40af3060d09c6e8b6271d5609ad5b5dbf11ee7"
+  },
+  "reason": "بوابة النشر كانت بتمنع نفسها: تشغيل النشر بيعمل check-run بحالته in_progress على نفس الكوميت، والفحص كان بيعدّه فشل. بقى يستثني check-run التشغيل الحالي بالـrun id، ويحاسب على الفشل فقط (failure/timeout/cancelled/action_required)؛ وci-test success على نفس الـSHA يفضل شرط صريح.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "فتحي وافق (260816920: «اوفق») على بوابة النشر fail-closed؛ وده تصحيح لعيب في تنفيذها (البوابة كانت بتمنع نفسها) مش تخفيف للشرط.",
+  "user_evidence": ["فتحي عبر الأب: ٢٦ ديسمبر — «اوفق» على تعديل publish-release.yml."],
+  "approved_at": "2026-12-26T11:20:00+02:00",
+  "expires_at": "2027-01-26T11:20:00+02:00",
+  "guard": false
+}

@@ -104,8 +104,14 @@ jobs:
             echo "FATAL: no check-runs at all on $SHA — nothing proves this commit was tested; refusing to publish"
             exit 1
           fi
-          jq -r '.check_runs[] | select(.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped") | .name + " => " + (.conclusion // .status)' \
-            /tmp/checks.json > /tmp/bad-checks.txt || true
+          # تشغيل النشر نفسه بيحط check-run بحالته "in_progress" على نفس الكوميت، فالفحص كان
+          # بيوقف نفسه (٢٦ ديسمبر). بنستثني الـcheck-run بتاع التشغيل الحالي بالـrun id،
+          # وبنحاسب على **الفشل** بس: النجاح والتحييد والتخطي، وأي حاجة لسه شغالة مش فشل.
+          jq -r --arg me "$GITHUB_RUN_ID" '
+            .check_runs[]
+            | select((.details_url // "") | contains("/actions/runs/" + $me + "/") | not)
+            | select(.conclusion != null and .conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped")
+            | .name + " => " + .conclusion' /tmp/checks.json > /tmp/bad-checks.txt || true
           if [ -s /tmp/bad-checks.txt ]; then
             echo "FATAL: checks on $SHA are not green — refusing to publish:"
             cat /tmp/bad-checks.txt
