@@ -56,6 +56,25 @@ object AppLaunchGate {
     }
 
     /** يفتح بالاسم اللي المستخدم قاله. بيرجع الباكدج اللي اتفتح، أو null. */
+    /**
+     * التطبيق موجود على الموبايل؟ (من غير ما نسأل هل مسموح).
+     * ٢٦ ديسمبر: «كلرنوت» — الرسالة كانت بتقول «مش مسموح» على تطبيق تاني، ولازم نفرّق بين
+     * «مش موجود» و«موجود بس مقفول» قبل ما نتكلم.
+     */
+    fun installedPackage(ctx: Context, name: String): String? {
+        val pm = ctx.packageManager
+        val main = Intent(Intent.ACTION_MAIN, null)
+        main.addCategory(Intent.CATEGORY_LAUNCHER)
+        val cands = try {
+            pm.queryIntentActivities(main, 0).map {
+                Cand(it.activityInfo.packageName, it.loadLabel(pm)?.toString() ?: "")
+            }
+        } catch (t: Throwable) {
+            return null
+        }
+        return pick(cands, name, cands.map { it.pkg }.toSet())
+    }
+
     fun launchByName(ctx: Context, name: String): String? {
         val pm = ctx.packageManager
         val main = Intent(Intent.ACTION_MAIN, null)

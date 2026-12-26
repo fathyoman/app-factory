@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-25-76",
+  "surfaces": [
+    "riskgate",
+    "android-tools",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+    "app/src/main/java/com/builder/htmlapp/NovaUiController.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt": "10cc688d0445f31bfce76a0625b3ee0dc588f3e96a5b67f48e0b361f702c10e8",
+    "app/src/main/java/com/builder/htmlapp/NovaUiController.java": "6e93ca8c086e0416550b51bbec60766267805312cc42177a4a9b590f48192498"
+  },
+  "reason": "٢٦ ديسمبر (فتحي، «كلرنوت»): المهمة وقفت وقالت «التطبيق com.fathyoman.aiagent مش مسموح لنوفا» — يعني اتهمت نوفا نفسها. policyStop كانت بتاخد foregroundPackage() وقت الوقوف، مش التطبيق اللي المستخدم طلبه، وماكانتش بتستثني شاشة نوفا. الإصلاح: targetApp/targetPkg بيتسجلوا وقت open_app، وpolicyStop بتستثني selfPackage، و«مش موجود» (notInstalledStop) اتفصلت عن «موجود بس مقفول» (notAllowedStop) عبر AppLaunchGate.installedPackage اللي بتحل الاسم من غير فلتر المسموح.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٤:٣٥م): «لازم تقول اسم اللي هو طلبه، وتقول إنها مالقيتوش — مش تقول مش مسموح على تطبيق تاني».",
+  "user_evidence": [
+    "فتحي (٢٦ ديسمبر عبر الأب): مهمة على «كلرنوت» وقفت برسالة عن باكدج نوفا."
+  ],
+  "approved_at": "2026-12-26T16:35:00+02:00",
+  "expires_at": "2027-01-26T16:35:00+02:00",
+  "guard": false
+}

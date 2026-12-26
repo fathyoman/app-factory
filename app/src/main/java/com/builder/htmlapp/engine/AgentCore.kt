@@ -234,6 +234,9 @@ class AgentLoop @JvmOverloads constructor(
     private var actionsRan: Int = 0
     /** هل كلمة الهدف ظهرت على شاشة اتقرأت بعد فعل؟ */
     private var goalAfterAction: Boolean = false
+    /** اسم التطبيق اللي المستخدم طلبه، وحزمته لو اتلقى — الرسالة بتقول اللي هو طلبه مش اللي وقعت عليه. */
+    private var targetApp: String = ""
+    private var targetPkg: String = ""
 
     /**
      * الشاشة اللي بتقول «التطبيق ده مش مسموح» مش محتوى للموديل: دي بوابة اتقفلت. قبل كده كانت
@@ -242,9 +245,28 @@ class AgentLoop @JvmOverloads constructor(
     private fun policyStop(screen: String): String? {
         if (!screen.contains("مش مسموح")) return null
         val pkg = try { ui.foregroundPackage() } catch (t: Throwable) { "" }
-        val who = if (pkg.isNullOrBlank()) "التطبيق اللي على الشاشة" else "التطبيق «" + pkg + "»"
+        val self = try { ui.selfPackage() } catch (t: Throwable) { "" }
+        /* ٢٦ ديسمبر (فتحي، «كلرنوت»): الشاشة اللي عليها نوفا نفسها كانت بتوقف المهمة وتقول
+           «التطبيق com.fathyoman.aiagent مش مسموح» — يعني بتتهم نوفا بدل التطبيق اللي طلبه.
+           شاشة نوفا مش دليل على إن تطبيق المستخدم ممنوع، فمابنوقفش عليها. */
+        if (pkg.isNotBlank() && self.isNotBlank() && pkg == self) return null
+        val asked = targetApp.trim()
+        val who = when {
+            asked.isNotEmpty() -> "تطبيق «" + asked + "»"
+            pkg.isBlank() -> "التطبيق اللي على الشاشة"
+            else -> "التطبيق «" + pkg + "»"
+        }
         return "وقفت: " + who + " مش مسموح لنوفا. فعّله من «تحكم نوفا» وبعدها أعد المهمة."
     }
+
+    /** التطبيق موجود بس مقفول في «تحكم نوفا»: الرسالة بتقول الاسم اللي طلبه. */
+    private fun notAllowedStop(name: String): String =
+        "وقفت: تطبيق «" + name.trim() + "» مش مسموح لنوفا. فعّله من «تحكم نوفا» وبعدها أعد المهمة."
+
+    /** التطبيق مش على الموبايل خالص: الرسالة بتقول الاسم اللي طلبه، مش باكدج وقعت عليه. */
+    private fun notInstalledStop(name: String): String =
+        "وقفت: مالقيتش تطبيق اسمه «" + name.trim() + "» على الموبايل. قوللي اسمه زي ما هو مكتوب في القايمة، وأنا أجرّب تاني."
+
 
     /** وقوف عند نقطة تفتيش: الشاشة بتطلب حاجة من صاحب التلفون نفسه. */
     private fun checkpointStop(screen: String, log: (String) -> Unit): String? {
@@ -275,6 +297,10 @@ class AgentLoop @JvmOverloads constructor(
         fun openApp(name: String): Boolean
         /** اسم حزمة التطبيق اللي على الشاشة دلوقتي — بيستخدم في رسالة «مش مسموح». */
         fun foregroundPackage(): String = ""
+        /** حزمة نوفا نفسها: الشاشة اللي عليها نوفا مش دليل على إن تطبيق المستخدم ممنوع. */
+        fun selfPackage(): String = ""
+        /** حزمة التطبيق اللي اسمه ده على الموبايل، أو "" لو مش موجود. */
+        fun packageOf(name: String): String = ""
     }
 
     /** أي خطأ من النموذج أو الشاشة بيرجّع رسالة واضحة بدل ما الخيط يموت ساكت. */
@@ -395,6 +421,10 @@ class AgentLoop @JvmOverloads constructor(
                     }
                     val ok = execute(action, screenVer)
                     history.append("- ${action.type} ← ${if (ok) "تم" else "فشل"}\n")
+                    /* فتح تطبيق فشل ومش على الموبايل: نقول الاسم اللي المستخدم قاله، مش نتوه. */
+                    if (!ok && action.type == "open_app" && targetApp.isNotBlank()) {
+                        return if (targetPkg.isBlank()) notInstalledStop(targetApp) else notAllowedStop(targetApp)
+                    }
                     if (ok) {
                         if (settleMs > 0) Thread.sleep(settleMs)
                         val after = ui.screenText()
@@ -461,7 +491,11 @@ class AgentLoop @JvmOverloads constructor(
         "scroll" -> ui.scroll()
         "back" -> ui.back()
         "home" -> ui.home()
-        "open_app" -> action.text?.let { ui.openApp(it) } ?: false
+        "open_app" -> action.text?.let { name ->
+            targetApp = name
+            targetPkg = try { ui.packageOf(name) } catch (t: Throwable) { "" }
+            ui.openApp(name)
+        } ?: false
         else -> false
     }
 }

@@ -49,6 +49,19 @@ public class NovaUiController implements AgentLoop.UiController {
         try { String p = s.foregroundPackage(); return p == null ? "" : p; } catch (Throwable t) { return ""; }
     }
 
+    /** حزمة نوفا نفسها — شاشتها مش دليل على إن تطبيق المستخدم ممنوع. */
+    @Override public String selfPackage() {
+        try { return ctx.getPackageName(); } catch (Throwable t) { return ""; }
+    }
+
+    /** حزمة التطبيق اللي اسمه ده، من غير فلتر «مسموح»: عشان نفرّق «مش موجود» من «مقفول». */
+    @Override public String packageOf(String name) {
+        try {
+            String p = com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.installedPackage(ctx, name == null ? "" : name);
+            return p == null ? "" : p;
+        } catch (Throwable t) { return ""; }
+    }
+
     @Override public boolean openApp(String name) {
         /* كل فتح تطبيق بيعدي من البوابة الواحدة: القايمة المسموحة والممنوع المالي. */
         return com.builder.htmlapp.engine.AppLaunchGate.INSTANCE.launchByName(ctx, name == null ? "" : name) != null;
