@@ -251,7 +251,7 @@ class KnowledgeDownloaderTest {
         )
         val r = d.run(lying, target)
         assertFalse(r.ok)
-        assertTrue(r.why.contains("المجمّع"))
+        assertTrue("السبب لازم يقول إن البصمة مش مطابقة: " + r.why, r.why.contains("البصمة"))
         assertFalse(target.exists())
     }
 
