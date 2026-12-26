@@ -40,13 +40,13 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1659
+- **الإعدادات** (settings) — ai-agent/index.html:1689
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3524
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3554
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11758
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11789
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:14426
+- **الشاشة الحية** (live) — ai-agent/index.html:14457
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
@@ -255,23 +255,23 @@
 ## الجسور (17)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:534 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:553 |
-| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:554 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:557 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:562 |
-| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:570 |
-| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:573 |
-| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:576 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:579 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:588 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:589 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:592 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:612 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:613 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:623 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:545 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:564 |
+| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:565 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:568 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:573 |
+| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:578 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:581 |
+| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
+| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:587 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:590 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:595 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:599 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:600 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:603 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:623 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:624 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:634 |
 
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI

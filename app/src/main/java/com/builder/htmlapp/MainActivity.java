@@ -323,6 +323,17 @@ public class MainActivity extends Activity {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String rs = request.getUrl().getScheme() == null ? "" : request.getUrl().getScheme();
                 if (!rs.equals("http") && !rs.equals("https")) { return null; }
+                /* الوضع بدون نت (٢٦ ديسمبر): الحجب الحقيقي. زرار «بدون نت» في الصفحة كان بيحفظ
+                   بوليان في SharedPreferences وخلاص، والنداءات السحابية عدّت من جنبه — فتحي داس
+                   عليه والرد رجع من Gemini. الحارس في الصفحة موجود كمان، وده الحزام اللي بيمنع
+                   أي مسار نُسي: وهو مقفول، مفيش طلب http(s) بيخرج خالص. */
+                try {
+                    if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
+                        return new android.webkit.WebResourceResponse("text/plain", "utf-8", 403,
+                            "Offline", java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"),
+                            new java.io.ByteArrayInputStream("offline mode: network blocked".getBytes()));
+                    }
+                } catch (Throwable ignored) {}
                 /* الصفحة بتشتغل بكل جسور الموبايل، فمش كل مضيف يستاهل. القايمة دي بيانات وواجهات
                    بس: أي مضيف بيوصل كود جافاسكريبت بيتنفذ في الصفحة ما يتسمحش — الكود ده لازم
                    يبقى جوه الـAPK. أي حاجة بره القايمة بتترفض وتتسجل. */

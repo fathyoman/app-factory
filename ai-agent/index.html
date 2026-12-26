@@ -864,10 +864,37 @@ var DG={buf:[]};
   };
 })();
 /* ==== offline mode: one switch, honoured here and in the app ====
-   The app blocks the WebView's own network at the same time, so a path nobody remembered to guard
-   still cannot reach out. These wrappers exist so the failure is a sentence in Arabic, not an
-   opaque TypeError. */
+   حقيقتين لازم يفضلوا صح (٢٦ ديسمبر):
+   ١) كل نداء سحابي في الصفحة بيمرّ من `fetchT`/`nvFetch` — والاتنين بيرفضوا بـ`offlineErr` وقت
+      ما `OFF.on` شغال. قبل كده `fetchT` كانت مجرد fetch بتايم أوت، فـ٨ نداءات Gemini و٧ تانية
+      عدّوا من غير أي فحص، والرد رجع من السحابة والزرار مقفول.
+   ٢) الكوتلن بيحجب شبكة الـWebView فعلًا وقت الـoffline (`shouldInterceptRequest` بيرجّع 403)،
+      فمسار نُسي مايقدرش يخرج. التعليق القديم كان بيدّعي الحجب ده وهو مش موجود — الحجب بقى في
+      الكود، والتعليق بيوصف اللي موجود. */
 var OFF={on:false};
+/* حارس واحد على كل fetch في الصفحة (٢٦ ديسمبر): أي نداء سحابي — موجود أو جديد — بيمرّ من هنا،
+   فمسار نُسي مايقدرش يخرج. ومعاه حجب في الكوتلن (shouldInterceptRequest) بيمنع حتى الطلبات
+   اللي مش من fetch. الغلاف بيتثبت هنا، قبل أي كود في الصفحة بيقدر ينادي الشبكة. */
+(function(){
+  try{
+    var _f=window.fetch;
+    if(typeof _f==='function'&&!_f.__nvGuarded){
+      var g=function(u,o){
+        if(OFF.on){
+          var host='';
+          try{host=String(u||'').replace(/^https?:\/\//,'').split('/')[0];}catch(e){host='';}
+          var err=new Error('«'+(host||'النت')+'» محتاج نت. الوضع بدون نت شغال.');
+          err.offline=true;
+          try{DG.add('offline','refused: '+(host||'النت'));}catch(e){}
+          return Promise.reject(err);
+        }
+        return _f.call(window,u,o);
+      };
+      g.__nvGuarded=true;
+      window.fetch=g;
+    }
+  }catch(e){}
+})();
 function offlineErr(what){
   var e=new Error('«'+what+'» محتاج نت. الوضع بدون نت شغال.');
   e.offline=true;
@@ -1138,7 +1165,10 @@ async function testKey(){
   GMODELS=r.list;gmIdx=0;localStorage.setItem('aiGModels2',JSON.stringify(r.list));modelsChecked=true;
   out.textContent='المفتاح شغال. هستخدم: '+r.list.slice(0,3).join('، ')+(r.tts?' | صوت: '+r.tts:'')+' (عدد الموديلات: '+r.total+')';
 }
-function fetchT(url,opts,ms,outer){var ac=new AbortController();var t=setTimeout(function(){ac.abort();},ms);opts=opts||{};opts.signal=ac.signal;if(outer){if(outer.aborted){clearTimeout(t);return Promise.reject(Object.assign(new Error('aborted'),{name:'AbortError'}));}try{outer.addEventListener('abort',function(){try{ac.abort();}catch(e){}});}catch(e){}}return fetch(url,opts).finally(function(){clearTimeout(t);});}
+/* حارس الوضع بدون نت: كل نداء سحابي لازم يمرّ من هنا (٢٦ ديسمبر). */
+function nvNetHost(u){try{return String(u||'').replace(/^https?:\/\//,'').split('/')[0]||'النت';}catch(e){return 'النت';}}
+function fetchT(url,opts,ms,outer){
+  if(typeof OFF!=='undefined'&&OFF&&OFF.on){return Promise.reject(offlineErr(nvNetHost(url)));}var ac=new AbortController();var t=setTimeout(function(){ac.abort();},ms);opts=opts||{};opts.signal=ac.signal;if(outer){if(outer.aborted){clearTimeout(t);return Promise.reject(Object.assign(new Error('aborted'),{name:'AbortError'}));}try{outer.addEventListener('abort',function(){try{ac.abort();}catch(e){}});}catch(e){}}return fetch(url,opts).finally(function(){clearTimeout(t);});}
 var chat=document.getElementById('chat');
 document.getElementById('key').value=gkey();
 document.getElementById('skills').value=localStorage.getItem('aiSkills')||'';
@@ -3826,7 +3856,7 @@ function nvReport(){
  return r;
 }
 function nvCheckUI(){document.getElementById('nvRep').textContent=nvReport();}
-async function nvAsk(p){var key=gkey();if(!key){throw new Error('مفيش مفتاح Gemini');}var m=GMODELS[gmIdx]||GMODELS[0];var r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cleanKey(key)},body:JSON.stringify({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{maxOutputTokens:900}})},20000);var tx=await r.text();if(!r.ok){throw new Error(gerr(r.status,tx));}var j=JSON.parse(tx);return ((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(function(x){return x.text||'';}).join('');}
+async function nvAsk(p){if(typeof OFF!=='undefined'&&OFF&&OFF.on){throw offlineErr('الرد من السحابة');}var key=gkey();if(!key){throw new Error('مفيش مفتاح Gemini');}var m=GMODELS[gmIdx]||GMODELS[0];var r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cleanKey(key)},body:JSON.stringify({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{maxOutputTokens:900}})},20000);var tx=await r.text();if(!r.ok){throw new Error(gerr(r.status,tx));}var j=JSON.parse(tx);return ((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(function(x){return x.text||'';}).join('');}
 /* الترميم الذاتي: سلسلة الموديلات خلصت، فقبل أي رسالة فشل بنعيد الطلب كله مرة واحدة بموديل
    مختلف. محاولة واحدة بس — مش حلقة لا نهائية — وبعدها اللي بعدها (الموديل المحلي أو رسالة الفشل).
    gmIdx بيرجع مكانه مهما حصل، عشان الاختيار اللي فتحي ظابطه ما يتغيّرش من تحت إيده. */
@@ -10084,6 +10114,7 @@ function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftMod
 /* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
 function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
+  if(typeof OFF!=='undefined'&&OFF&&OFF.on){throw offlineErr('الرد من السحابة');}
   /* البوابة عند الإرسال: طلب شايل حاجة محفوظة والموافقة مقفولة معناها مفيش شبكة أصلًا. */
   if(!nvCloudSendAllowed(nvSendCarriesMemory)){return {ok:false,err:'__nvConsent'};}
   /* «اتنين مع بعض»: اللي خسر بيتلغى. الإلغاء بيوصل هنا عشان الطلب اللي في السكة يتقفل فعلًا. */

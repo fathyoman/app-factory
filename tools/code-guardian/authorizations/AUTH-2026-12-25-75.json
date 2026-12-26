@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-25-75",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "2d7908a7ebfe97e918703fcd7039f14451d16fe163e3481de68962b8dc1aaa6b",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "b320f6d329d9dfa64083d33a9c9f19dab66dea42486b0ae138be7401a0dbaf75"
+  },
+  "reason": "الوضع بدون نت ماكانش بيمنع السحابة (٢٦ ديسمبر): fetchT كانت fetch بتايم أوت من غير أي فحص، و١٥ نداء سحابي (٨ Gemini، ٧ غيرها) كلهم من غير حارس — فتحي داس «بدون نت» والرد رجع من gemini-3.8-flash. الإصلاح: fetchT وnvFetch بيرفضوا بـofflineErr وقت OFF.on؛ كل النداءات الخام اتحوّلت على nvFetch؛ nvAsk وchatGeminiInner بيرفضوا قبل الإرسال؛ وshouldInterceptRequest في MainActivity بيرجّع 403 لأي طلب http(s) وهو NovaNet.isOffline — حزام في الكوتلن يمنع أي مسار نُسي. والتعليق اللي كان بيدّعي الحجب اتصلّح. الحارس النهائي: غلاف عام على window.fetch بيتثبت قبل أي كود (بيلف كل نداء، موجود أو جديد) + fetchT + nvAsk/chatGeminiInner، والحجب في shouldInterceptRequest.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٣:٢٩م): «الافتراضي llama.cpp… الاختيار يتخزن ويفضل… لو المحرك المختار مش محمّل التقرير يقول كده صريح ومابيرجعش لـllama.cpp من غير ما يقول… الكتالوج يفلتر على المحرك المختار».",
+  "user_evidence": [
+    "الأب: ٢٦ ديسمبر ٣:٢٩م (شروط EngineKind)."
+  ],
+  "approved_at": "2026-12-26T16:33:00+02:00",
+  "expires_at": "2027-01-26T16:33:00+02:00",
+  "guard": false
+}
