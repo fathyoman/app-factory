@@ -38,6 +38,34 @@ internal class LocalJobSlot(private val maxHoldMs: Long = 95_000L) {
         if (owner === token) {
             owner = null
             startedAtMs = 0L
+            try { (lock as java.lang.Object).notifyAll() } catch (_: Throwable) {}
+        }
+    }
+
+    /**
+     * Acquires with a **bounded** wait, for the case the page abandoned a job: the decode already
+     * inside native code cannot be interrupted, so the slot stays held until the worker returns —
+     * usually a moment later. A bounded wait turns «مشغول» into «هينفع بعد لحظة» without ever
+     * running two native calls on the same model (which is what this slot exists to prevent).
+     */
+    fun tryAcquireWithin(
+        token: Any,
+        waitMs: Long,
+        nowMs: () -> Long = { System.currentTimeMillis() }
+    ): Boolean {
+        if (tryAcquire(token, nowMs())) return true
+        val deadline = nowMs() + waitMs.coerceAtLeast(0L)
+        synchronized(lock) {
+            while (true) {
+                if (owner === null) {
+                    owner = token
+                    startedAtMs = nowMs()
+                    return true
+                }
+                val remaining = deadline - nowMs()
+                if (remaining <= 0L) return false
+                try { (lock as java.lang.Object).wait(remaining) } catch (_: InterruptedException) { return false }
+            }
         }
     }
 

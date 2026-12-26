@@ -131,7 +131,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         else "the previous answer never finished"
                     ) + "}"
             }
-            if (!processNativeWorkSlot.tryAcquire(claim)) {
+            /* المهمة اللي الصفحة سابتها: بنستنى لحظة قصيرة بدل ما نرفض على طول. التوليد اللي جوّه
+               النيتف مابيتقطعش، بس بينتهي عادة في لحظة — فالسؤال اللي بعده بيبدأ تقريبًا فورًا
+               بدل ما يتزنق لحد ٩٥ ثانية. لو ماخلصش، الرفض بيقول السبب الحقيقي زي ما هو. */
+            val gotSlot = if (jobAbandoned) processNativeWorkSlot.tryAcquireWithin(claim, 1500L)
+                          else processNativeWorkSlot.tryAcquire(claim)
+            if (!gotSlot) {
                 val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
                     ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS || (age >= FIRST_TOKEN_MS && LocalProgress.tokens() == 0)) +
