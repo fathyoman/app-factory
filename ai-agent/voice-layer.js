@@ -99,7 +99,12 @@
     var g = new Float32Array(pcm.length);
     g.set(pcm);
     var fi = Math.min(g.length >> 1, Math.round(FADE_IN * rate));
-    var fo = Math.min(g.length >> 1, Math.round((isLast ? 0 : FADE_OUT) * rate));
+    /* آخر مقطع بيتلاشى زيه زي اللي في النص (٢٦ ديسمبر). قبل كده كان `isLast ? 0 : FADE_OUT`،
+       فالصوت كان بيخلص على عيّنة كاملة الارتفاع وبعدها سكوت مفاجئ — discontinuity بتتسمع
+       «وش»/طقة في آخر الرد بالظبط. اللي في النص كان متلاشي، فكان الوش في الآخر بس.
+       التلاشي ٨ مللي (١٩٢ عيّنة على ٢٤ كيلو) على آخر عيّنات الصوت، والصمت ١٢٠ مللي بعده
+       زي ما هو — الكلمة الأخيرة مابتتقطعش. */
+    var fo = Math.min(g.length >> 1, Math.round(FADE_OUT * rate));
     fade(g, fi, fo);
     var pad = isLast ? Math.round(TAIL * rate) : 0;
     var b = ctx.createBuffer(1, g.length + pad, rate);

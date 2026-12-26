@@ -8,7 +8,8 @@
  * This runs the real voice layer against a fake audio context whose clock the test moves, and checks:
  *   1) the last part carries a tail of true silence (>= 100ms) inside its buffer;
  *   2) the finish does not fire before the clock's end plus a floor of 150ms;
- *   3) the last part is not faded out (only the parts in the middle of an utterance are).
+ *   3) the last part fades out too, into the silence: the abrupt cut at full amplitude was the «وش»
+ *      at the end of the reply (26 Dec). The fade is 8 ms of the audio; the tail silence follows it.
  *
  *   node ai-agent/nova-voice-tail.test.mjs
  */
@@ -82,7 +83,10 @@ function world(timing) {
   check(pad >= Math.round(0.1 * rate), 'آخر مقطع وراه صمت ١٠٠ مللي على الأقل (الموجود ' + Math.round(pad / rate * 1000) + ' مللي)');
   const data = src.buffer._data;
   check(data[data.length - 1] === 0, 'والصمت ده فعلًا ساكت');
-  check(data[pcm.length - 1] === 0.5, 'وآخر عيّنة كلام مش متلاشية (مفيش fade-out على آخر مقطع)');
+  /* ٢٦ ديسمبر: آخر مقطع بقى بيتلاشى كمان. القطع المفاجئ على عيّنة كاملة الارتفاع هو اللي كان
+     بيتسمع «وش» في آخر الرد. التلاشي ٨ مللي بس، والكلام قبله زي ما هو. */
+  check(data[pcm.length - 1] < 0.05, 'وآخر عيّنة كلام بتتلاشى (مفيش قطع مفاجئ)');
+  check(data[pcm.length - 200] > 0.3, 'والكلام اللي قبل التلاشي زي ما هو (مفيش كلمة اتقطعت)');
   const mid = w.made.length;
   w.box.Voice.begin('test2');
   w.box.Voice.schedule(pcm, rate, false);
