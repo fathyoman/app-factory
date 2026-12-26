@@ -2421,7 +2421,7 @@ function brainRefresh(){
     note.textContent=nt;
   }
   if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+j.lastError);}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
   if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
   if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
   if(del){del.style.display=ready?'inline-block':'none';}
@@ -2875,7 +2875,15 @@ function nvModelCheckMatch(t){
 }
 async function nvModelCheckCmd(t){
   if(!nvModelCheckMatch(t)){return null;}
-  var r=await nvModelCheck();
+  /* كلام فتحي بيظهر فورًا وتحته «بفحص الموديل المحلي…»، والسطر ده بيتشال لما التقرير يبقى جاهز.
+     الفحص ممكن ياخد لحد دقيقة لو المحرك مش محمّل، والشات مايفضلش فاضي في الوقت ده (البوابة، ٢٦ ديسمبر). */
+  var ph=null;
+  try{ph=addMsg('bot','بفحص الموديل المحلي…');}catch(e){ph=null;}
+  var r=null;
+  try{r=await nvModelCheck();}
+  catch(e){r={ok:false,verdict:'وقعت',lines:['الفحص نفسه وقع: '+String((e&&e.message)||e)],share:''};}
+  NV_LAST_CHECK=r;
+  if(ph&&ph.parentNode){try{ph.parentNode.removeChild(ph);}catch(e){}}
   return (r.lines||[]).join('\n');
 }
 
@@ -3016,6 +3024,9 @@ function bandPaint(t,d,n){
     if(br){br.style.width=(n>0?Math.round(100*Math.min(d,n)/n):30)+'%';}
   }catch(e){}
 }
+/* مهمة الجسر المحلية الشغالة دلوقتي. من غير الرقم ده، «قطع الدور» مش قادر يبلّغ الجسر،
+   فالمهمة تفضل ماسكة المكان والسؤال اللي بعده يتزنق وراها (عيب nvAbort_، ٢٦ ديسمبر). */
+var NV_JOB_ID=0;
 function offlineJob(kind,system,user,ms){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){return Promise.resolve({ok:false,kind:'NOJOB'});}
@@ -3026,12 +3037,13 @@ function offlineJob(kind,system,user,ms){
      every wait this page has is a different fact from a job that just started. */
   if(st.busy){return Promise.resolve({ok:false,kind:'BUSY',wedged:!!st.wedged,age:st.age||0,reason:String(st.reason||'')});}
   var id=st.id,t0=Date.now();
+  NV_JOB_ID=id;
   /* الشريط الحي بيمشي مع المهمة: بيبدأ معاها، وبياخد مرحلتها لو قالته، وبيتشال في كل طريق خروج
      (نجاح، مهلة، جسر وقع) — مفيش طريق بيرجع من غير ما يقفله. */
   bandStart('بفكر…');
   var bandSec=0;
   return new Promise(function(res){
-    function finish(v){bandEnd();res(v);}
+    function finish(v){if(NV_JOB_ID===id){NV_JOB_ID=0;}bandEnd();res(v);}
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
@@ -3062,6 +3074,23 @@ function offlineJob(kind,system,user,ms){
    somebody wants and the next question is queued instead of refused behind it. */
 function abandonJob(id){
   try{var b=brainB();if(b&&b.jobAbandon){b.jobAbandon(id);}}catch(e){}
+}
+/* أي قطع للدور بيمرّ من هنا: بيبلّغ الجسر إن الصفحة مابقتش مستنية الرد، فيفضّي المكان
+   للسؤال اللي بعده على طول. الجسر نفسه مابيقدرش يوقف التوليد (النيتف مش بيسمح بده، وده مكتوب
+   في NovaBrain.kt)، فالتوليد بيكمّل في الخلفية من غير ما يعطّل حد — وده اللي بيبان لفتحي:
+   السؤال اللي بعده مابيتزنقش ورا المهمة القديمة. */
+function nvAbortTurn(){
+  var id=NV_JOB_ID;
+  if(id){abandonJob(id);NV_JOB_ID=0;}
+  return id;
+}
+/* زرار الإيقاف: بيقفل الدور من غير ما يستنى المهلة. */
+function nvStopTurn(){
+  var id=nvAbortTurn();
+  try{CHATGEN++;}catch(e){}
+  try{novaSetBusy(false);}catch(e){}
+  try{nvSay(id?'وقفت. مهمة الموبايل اتفضّت، والسؤال اللي بعده مش هيتزنق وراها.':'مفيش مهمة شغالة دلوقتي أقفها.');}catch(e){}
+  return id;
 }
 /* A bridge that can run a job, or none: there is no second way in, because the synchronous call
    blocks the page and it can run a tool the model asked for. */
@@ -5185,7 +5214,7 @@ function nvSufiRecall(text){
   try{
     if(!window.Android||typeof Android.sufiSearch!=='function'){return out;}
     var rdy=false;try{rdy=!!Android.sufiReady();}catch(e){rdy=false;}
-    if(!rdy){out.route='notready';return out;}
+    if(!rdy){out.route='notready';out.note='قاعدة الكتب مش مفتوحة دلوقتي';return out;}
     var ts=nvSufiTerms(text);
     if(!ts.length){out.route='skip';return out;}
     /* النسخة الجديدة: نداء واحد يفتح القاعدة مرة واحدة، وبتبني OR بنفسها وتفلتر التغطية */
@@ -5249,11 +5278,22 @@ function nvSufiRecall(text){
     }
     out.route='none';
     return out;
-  }catch(e){out.route='none';return out;}
+  }catch(e){/* مش بنسكت: القاعدة اللي مقفولة بتتقال مرة، والرد بيكمّل من غيرها. */
+    out.route='none';out.note='قاعدة الكتب مش مفتوحة دلوقتي';return out;}
 }
 function nvSufiBadge(el,rec){
   try{
-    if(!el||!rec||!rec.route||rec.route==='off'||rec.route==='skip'||rec.route==='notready'){return;}
+    if(!el||!rec||!rec.route||rec.route==='off'||rec.route==='skip'){return;}
+    /* مقفولة؟ سطر واحد مرة واحدة، والرد معلّم إنه مش من الكتب. */
+    if(rec.route==='notready'){
+      if(rec.note&&!window.__nvSufiNoteShown){
+        window.__nvSufiNoteShown=1;
+        try{var dn=document.createElement('div');dn.className='nvroute';
+          dn.textContent='📚 '+rec.note+' — الرد ده من معرفة الموديل، مش من الكتب';
+          if(el.parentNode){el.parentNode.insertBefore(dn,el.nextSibling);}}catch(e){}
+      }
+      return;
+    }
     var d=document.createElement('div');d.className='nvroute';
     if(rec.route==='none'){
       d.textContent='🌐 مش موجود في الكتب — الرد ده من معرفة الموديل';
@@ -9797,8 +9837,14 @@ window.speakReport=function(played,total){
     if(!(total>0.2)){return;}
     var s=function(x){return (Math.round(x*10)/10).toFixed(1);};
     var txt;
-    if(played>=total-0.08){txt='\u0627\u062a\u0634\u063a\u0644 '+s(played)+' \u0645\u0646 '+s(total)+' \u062b\u0627\u0646\u064a\u0629';}
+    /* played قرابة الصفر مش «اتقطع عند صفر» — ده مطلعش صوت خالص، والفرق بينهم مهم: الأول عيب
+       تشغيل والتاني عيب قطع (البوابة، ٢٦ ديسمبر). */
+    if(!(played>0.05)){txt='مطلعش صوت خالص (صفر من '+s(total)+' ثانية)';}
+    else if(played>=total-0.08){txt='\u0627\u062a\u0634\u063a\u0644 '+s(played)+' \u0645\u0646 '+s(total)+' \u062b\u0627\u0646\u064a\u0629';}
     else{txt='\u0627\u0642\u062a\u0637\u0639 \u0639\u0646\u062f '+s(played)+' \u0645\u0646 '+s(total)+' \u062b\u0627\u0646\u064a\u0629';}
+    /* وقت تجهيز المحرك من الجسر نفسه (NativeTts.status)، مش من عدّ الصفحة. */
+    try{var _ns=JSON.parse((window.NativeTts&&NativeTts.status)?NativeTts.status():'{}');
+      if(_ns&&_ns.initMs!=null&&Number(_ns.initMs)>=0){txt+=' · المحرك جهّز في '+Number(_ns.initMs)+' مللي';}}catch(e){}
     addStep(txt);
   }catch(e){}
 };
@@ -11723,7 +11769,9 @@ var novaLifecycle=window.NovaLifecycle?NovaLifecycle.create({
     el.setAttribute('aria-label',s.label+' — '+s.source);
   }
 }):null;
-function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(busy);}}
+function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(busy);}
+  /* زرار الإيقاف ظاهر طول ما فيه دور شغال، ومخفي في أي وقت تاني. */
+  try{var _sb=document.getElementById('nvStopTurnBtn');if(_sb){_sb.style.display=busy?'block':'none';}}catch(e){}}
 /* Which chat a turn belongs to. Switch, new chat, clear and restore move it, so a turn still waiting
    can tell its chat is gone and drop its answer instead of writing it there. */
 var CHATGEN=0;
@@ -12272,10 +12320,10 @@ function nvBrainWhy(){
   var st=nvBrainSt();
   if(!st){return 'الجسر مش في النسخة دي';}
   var w=String(st.storedError||st.reason||'');
-  if(!w&&st.engine==='ERROR'&&st.lastError){w=String(st.lastError);}
+  if(!w&&st.engine==='ERROR'&&st.lastError){w=nvWhyHuman(st.lastError);}
   if(!w&&st.state==='ABSENT'){w='الملف مش منزّل';}
   if(!w&&st.state==='NOT_LOADED'){w='الملف مش موجود، أو المحرك ما اتحمّلش لسه';}
-  if(!w&&st.lastError){w=String(st.lastError);}
+  if(!w&&st.lastError){w=nvWhyHuman(st.lastError);}
   return w||'مفيش سبب مسجّل';
 }
 function nvBrainPending(){
@@ -12598,6 +12646,8 @@ function nvTurnGuard(ms){
   function release(why){
     busy=false;
     if(timer){try{clearTimeout(timer);}catch(e){}timer=null;}
+    /* الحارس قطع الدور: لازم يبلّغ الجسر كمان، وإلا المهمة المحلية تفضل ماسكة المكان. */
+    if(String(why||'').indexOf('timeout')===0){try{nvAbortTurn();}catch(e){}}
     try{nvLog('t','turn guard released: '+why);}catch(e){}
   }
   return {
@@ -13344,7 +13394,7 @@ async function nvOtaAnswer(){
         try{_bj=JSON.parse(brainB().statusJson());}catch(e){_bj=null;}
         if(_bj&&(_bj.state==='DOWNLOADING'||_bj.state==='PARTIAL'||_bj.state==='FAILED')){
           var _bt='تنزيل الموديل دلوقتي: الحالة '+String(_bj.state)+
-            (_bj.state==='FAILED'?(' · فشل: '+String(_bj.reason||_bj.lastError||'السبب مش مسجل')):
+            (_bj.state==='FAILED'?(' · فشل: '+nvWhyHuman(_bj.reason||_bj.lastError||'السبب مش مسجل')):
               (' · '+String(_bj.percent||0)+'٪ · '+(Number(_bj.fileBytes||0)>0?(Math.round(Number(_bj.fileBytes)/1048576)+' ميجا نزلت'):'لسه مفيش بايتات مسجلة')));
           try{
             var _kp={};try{_kp=JSON.parse(NovaKnowledge.status()||'null').parts||{};}catch(e){_kp={};}
@@ -20464,6 +20514,7 @@ setTimeout(async function(){
 },2500);
 </script>
 
+<button id="nvStopTurnBtn" onclick="nvStopTurn()" style="display:none;position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:70;background:#7f1d1d;color:#fff;border:1px solid #b91c1c;border-radius:20px;padding:8px 18px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.45)">إيقاف</button>
 </body>
 </html>
 

@@ -106,8 +106,12 @@ test('ending twice leaves nothing behind', () => {
 test('every way out of a job closes the band', () => {
   const job = fnSource('offlineJob');
   assert.match(job, /bandStart\(/, 'the job never starts the band');
-  assert.match(job, /function finish\(v\)\{bandEnd\(\);res\(v\);\}/,
+  /* الشكل اتغيّر في v141: finish بيفضّي رقم المهمة الأول (عيب nvAbort_). الشرط اللي بيهم:
+     bandEnd قبل res، ومفيش res تاني في offlineJob. */
+  assert.match(job, /function finish\(v\)\{[\s\S]*?bandEnd\(\);res\(v\);\}/,
     'the job resolves without closing the band');
+  assert.match(job, /if\(NV_JOB_ID===id\)\{NV_JOB_ID=0;\}/,
+    'the running job id stays set after the job ends');
   const resolves = job.match(/res\(/g) || [];
   assert.equal(resolves.length, 1, 'a resolve that skips bandEnd is still in offlineJob');
 });

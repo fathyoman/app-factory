@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 17 شاشة · 191 زرار · 17 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 192 زرار · 17 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -40,16 +40,16 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1659
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3445
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3474
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11655
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11701
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:14264
-  - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
+- **الشاشة الحية** (live) — ai-agent/index.html:14314
+  - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
 
-## كل الأزرار (191)
+## كل الأزرار (192)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -221,6 +221,7 @@
 | (بلا id) | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' |
 | (بلا id) | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' |
 | nvCloudMemoryButton | زرار nvCloudMemoryToggle | nvCloudMemoryToggle() | خصوصية الذاكرة |
+| nvStopTurnBtn | إيقاف | nvStopTurn() | إيقاف |
 | (بلا id) | الصوت الناعم | rowTap('naturalBtn') | صوت Gemini الطبيعي، وبيرجع لصوت الموبايل لو الحصة خلصت |
 | (بلا id) | مكالمة صوتية مباشرة (تجريبي) | rowTap('glBtn') | محادثة صوتية مباشرة. بتبعت صوتك لجوجل، والنسخة المجانية ممكن |
 | (بلا id) | جسر الصلاحيات | brOpen() | إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد،  |
