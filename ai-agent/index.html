@@ -13174,7 +13174,8 @@ function nvDlRun(it){
       }};
   }
   var id=String(it.key||'').replace(/^cat:/,'');
-  var A=null;try{A=window.Android||null;}catch(e){A=null;}
+  /* نفس السبب: catalogSelect على جسر NovaBrain مش Android (المسار الصوتي/الأوامر) */
+  var A=null;try{A=window.NovaBrain||null;}catch(e){A=null;}
   var m=(typeof catRaw==='function')?catRaw(id):null;
   var js=(typeof catDescJson==='function')?catDescJson(m):'';
   if(!js){return {reply:'الموديل ده مش جاهز للتنزيل.',action:'none'};}

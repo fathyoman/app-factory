@@ -49,3 +49,11 @@ test('دوال الكتالوج موجودة على NovaBrain', () => {
     assert.ok(kt.includes('fun ' + m + '('), m + ' مش موجودة في NovaBrain');
   }
 });
+
+/* حارس شامل: أي دالة في الصفحة بتقرا جسر Android وبتنادي catalog* هي نفس العطل بالظبط.
+   النهاردة لقينا موضع سادس (مسار الأوامر/الصوت) لسه بيقرا Android — التست ده بيمنع تكراره. */
+test('مفيش دالة في الصفحة بتقرا جسر Android وتنادي catalog*', () => {
+  const chunks = html.split(/\n\s*function /);
+  const bad = chunks.filter((c) => /window\.Android/.test(c) && /\.catalog(Select|Check|Ram|Delete)/.test(c));
+  assert.equal(bad.length, 0, 'دوال بتنادي catalog* من Android: ' + bad.map((c) => c.slice(0, 70)).join(' | '));
+});
