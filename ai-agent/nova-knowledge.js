@@ -213,15 +213,63 @@
     return { ok: true, state: 'ok', text: lines.join('\n\n'), hits: res.hits, conf: res.hits[0].conf };
   }
 
-  /** الأداة اللي الموديل بيناديها: نص واحد جاهز، ومفيش طريق تاني. */
+  /* ---- المكتبة المشحونة: ١٩ كتاب جوه الـAPK ---- */
+
   /**
-   * المسار المشحون: مكتبة التصوف اللي جوه الـAPK (١٩ كتاب).
+   * البحث في المكتبة المشحونة (`BrainAnswer`/`BrainWalk` في التطبيق).
    *
-   * ليه: المكتبة الكبيرة (`salma.db`) مش موجودة ومستحيل تنزل (المانيفست `example.invalid`)،
-   * فالأداة كانت بترد «مش منزّلة» على سؤال فيه كتاب، وفيه ١٩ كتاب على التليفون فعلًا. الرد هنا
-   * بيقول مصدره بصراحة: «مكتبة التصوف المشحونة»، مش المكتبة الكبيرة.
-   * بيرجع نص جاهز أو null لو المسار ده مش موجود في النسخة دي.
+   * ده بحث حقيقي، مش رد جاهز: المشي بيرجّع مقطع بنصه واسم كتابه وعنوانه، والنص بيتعرض
+   * باقتباس ومصدره. لو المشي مالقاش حاجة (`inBooks:false`) بيرجع null — مفيش جملة مكتوبة
+   * مسبقًا بتتعرض مكان الكتاب، والصفحة بتكمّل للموديل.
+   *
+   * النداء المتزامن (`NovaBrain.askBooks`) بيستنى جوّه الجسر لحد ما المشي يخلص وبيجمّد
+   * الصفحة معاه، فالصفحة بتبعث `walker` بينادي على جسر المهام (jobStart/jobPoll) ويرجّع
+   * نفس JSON المشي.
    */
+  var SHIPPED_HEAD = 'من مكتبة التصوف المشحونة (١٩ كتاب جوه التطبيق، مش المكتبة الكبيرة):';
+
+  /** بيرجّع مقاطع [{title,heading,quote,conf}] أو null لو المشي مالقاش حاجة. */
+  function nvkShippedHits(raw) {
+    var r = parse(raw);
+    if (!r || r.ok === false || r.inBooks === false) { return null; }
+    var cites = r.citations || r.hits || r.passages || [];
+    var out = [];
+    for (var i = 0; i < cites.length && out.length < 3; i++) {
+      var c = cites[i] || {};
+      var quote = String(c.text || c.quote || c.passage || '').replace(/\s+/g, ' ').trim();
+      if (!quote) { continue; }
+      out.push({
+        title: String(c.book || c.title || 'بدون عنوان').trim(),
+        heading: String(c.heading || '').trim(),
+        quote: quote.length > 400 ? quote.slice(0, 400).trim() + '…' : quote,
+        conf: typeof c.coverage === 'number' ? c.coverage : 1
+      });
+    }
+    return out.length ? out : null;
+  }
+
+  function nvkShippedText(hits, limit) {
+    var lines = [];
+    hits.slice(0, limit || 2).forEach(function (h) {
+      lines.push('«' + h.quote + '»\n📖 ' + h.title + (h.heading ? ' — ' + h.heading : ''));
+    });
+    return SHIPPED_HEAD + '\n\n' + lines.join('\n\n');
+  }
+
+  /** بيرجّع وعد بـ{via:'search', source:'shipped', hits, text} أو null. */
+  function nvkShippedAnswer(question, walker) {
+    var q = String(question || '').trim();
+    if (!q || typeof walker !== 'function') { return Promise.resolve(null); }
+    var p;
+    try { p = walker(q); } catch (e) { return Promise.resolve(null); }
+    return Promise.resolve(p).then(function (raw) {
+      var hits = nvkShippedHits(raw);
+      if (!hits) { return null; }
+      return { via: 'search', state: 'ok', source: 'shipped', hits: hits, text: nvkShippedText(hits, 2) };
+    }, function () { return null; });
+  }
+
+  /** الأداة اللي الموديل بيناديها: نص واحد جاهز، ومفيش طريق تاني. */
 function nvkTool(args) {
     var qq = String((args && (args.query || args.q)) || '').trim();
     if (!qq) { return STATE_TEXT.no_terms; }
@@ -250,11 +298,24 @@ function nvkTool(args) {
     return { via: 'model', state: r.state, text: f.text, why: r.why };
   }
 
+  /**
+   * نفس `nvkAnswer` بس بالبحث المشحون: لو المكتبة الكبيرة مش في النسخة دي (أو مش منزّلة)،
+   * المشحونة بتاخد الدور ببحث حقيقي. لو مالقيتش مقطع، النتيجة «model» زي ما هي.
+   */
+  function nvkAnswerAsync(question, opts, walker) {
+    var first = nvkAnswer(question, opts);
+    if (first.via === 'search') { return Promise.resolve(first); }
+    var st = first.state;
+    if (st !== 'no_bridge' && st !== 'not_downloaded' && st !== 'broken') { return Promise.resolve(first); }
+    return nvkShippedAnswer(question, walker).then(function (s) { return s || first; });
+  }
+
   var api = {
     VERSION: VERSION, THRESHOLD: THRESHOLD,
     normalize: nvkNormalize, tokens: nvkTokens, groups: nvkGroups, expression: nvkExpression,
     status: nvkStatus, search: nvkSearch, verify: nvkVerify, format: nvkFormat,
-    tool: nvkTool, answer: nvkAnswer, STATE_TEXT: STATE_TEXT
+    tool: nvkTool, answer: nvkAnswer, answerAsync: nvkAnswerAsync,
+    shippedAnswer: nvkShippedAnswer, shippedHits: nvkShippedHits, STATE_TEXT: STATE_TEXT
   };
   if (typeof window !== 'undefined') { window.NovaKnowledgePage = api; }
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

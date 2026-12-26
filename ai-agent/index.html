@@ -1441,8 +1441,11 @@ function nvMemCompose(picked){
   }
   return 'من اللي محفوظ في كلامك على الموبايل:\n'+lines.join('\n')+'\n\n(ده نص منقول زي ما هو، مش استنتاج مني.)';
 }
+/* الذاكرة مالقيتش: النص ده مابيتحطش في السياق (miss:true)، والموديل هو اللي يرد.
+   الجملة القديمة كانت بتقول إن مفيش موديل اشتغل على السؤال — وده كذب: الموديل بيشتغل
+   بعدها فعلًا. وكانت بتتحط في سياق الموديل نفسه فيقراها كأنها معلومة. اتشالت. */
 function nvMemMiss(q){
-  return 'مالقيتش حاجة في كلامك المحفوظ عن «'+String(q||'').trim()+'».\nمفيش موديل اشتغل على السؤال ده، ومش هخترع إجابة.';
+  return 'مالقيتش حاجة في كلامك المحفوظ عن «'+String(q||'').trim()+'».';
 }
 /* بيرجع {text,miss,found} لو المسار مسؤول عن الرد، أو null لو السؤال يتساب للموديل. */
 function nvMemAnswer(q,search){
@@ -12674,9 +12677,21 @@ function nvDlWatch(){
        البنك بيرد على الأسئلة الثابتة بس (بيرفض الشخصي والمتغير: ميعاد، سعر، حالة
        جهاز). البحث بيرد باقتباس من الكتاب مع اسمه ورقم المقطع. لو الاتنين مالهمش
        نتيجة واثقة، بيكمل للموديل زي ما هو — من غير أي فرق في المسار. */
-    if(_t&&!pendingAttach&&window.NovaKnowledgePage&&NovaKnowledgePage.answer){
+    if(_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
       var _kb=null;
-      try{_kb=NovaKnowledgePage.answer(_t,{limit:2});}catch(e){_kb=null;}
+      /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
+         مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
+         بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
+      try{
+        /* سؤال الكتب ليه مساره هو تحت (جسر المهام + المقاطع بمصادرها)، فمابنشغّلش المشي
+           مرتين على نفس السؤال. أي سؤال تاني بياخد البحث المشحون هنا. */
+        var _bookRoute=typeof booksAsked==='function'&&booksAsked(_t);
+        if(NovaKnowledgePage.answerAsync&&!_bookRoute){
+          _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
+            return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
+          });
+        }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
+      }catch(e){_kb=null;}
       /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
          بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
       if(_kb&&_kb.via==='search'&&_kb.text){
@@ -13083,7 +13098,9 @@ async function nvOtaAnswer(){
     if(_t&&!pendingAttach&&typeof nvMemAnswer==='function'){
       var _ma=null;
       try{_ma=nvMemAnswer(_t,nvMemSearch);}catch(e){_ma=null;}
-      if(_ma&&_ma.text){NV_FACTS.push('اللي في ذاكرة فتحي عن الموضوع ده (من رسايله هو — استخدمه لو له لازمة، وصيغه بكلامك):\n'+String(_ma.text).slice(0,1200));}
+      /* miss معناها الذاكرة مالقيتش حاجة: مفيش نص يتحط في السياق، والموديل يرد بنفسه.
+         قبل كده كان نص «مالقيتش» بيتحط كأنه معلومة، والموديل يقراه ويصدّقه. */
+      if(_ma&&_ma.text&&!_ma.miss){NV_FACTS.push('اللي في ذاكرة فتحي عن الموضوع ده (من رسايله هو — استخدمه لو له لازمة، وصيغه بكلامك):\n'+String(_ma.text).slice(0,1200));}
     }
   }catch(e){}
   if(busy||!ready){

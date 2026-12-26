@@ -60,7 +60,9 @@ test('a real passage from the books still answers, with its source', () => {
 });
 
 test('the reply bank is gone from the knowledge module, not just skipped', () => {
-  assert.equal((knowledgeSrc.match(/nvkCanned|nvkShipped|canned:/g) || []).length, 0, 'لسه فيه كود بنك ردود في الموديول');
+  /* البنك = رد مكتوب مسبقًا على سؤال. البحث المشحون مش بنك: بيرجّع مقطع من كتاب بمصدره
+     (v119 رجّعه بأمر الأب)، فالممنوع هنا هو البنك نفسه بس. */
+  assert.equal((knowledgeSrc.match(/nvkCanned|canned:/g) || []).length, 0, 'لسه فيه كود بنك ردود في الموديول');
   assert.doesNotMatch(knowledgeSrc, /b\.canned\(/, 'لسه بينادي البنك');
 });
 
@@ -70,7 +72,7 @@ test('the chat turn never displays a canned reply', () => {
 });
 
 test('the memory answer feeds the context instead of replying', () => {
-  assert.match(page, /if\(_ma&&_ma\.text\)\{NV_FACTS\.push\(/, 'الذاكرة مش بتحقن حقائق');
+  assert.match(page, /if\(_ma&&_ma\.text&&!_ma\.miss\)\{NV_FACTS\.push\(/, 'الذاكرة مش بتحقن حقائق');
   assert.doesNotMatch(page, /addMsg\('bot',_ma\.text\)/, 'الذاكرة لسه بترد بنص جاهز');
 });
 
