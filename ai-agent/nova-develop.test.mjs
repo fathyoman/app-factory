@@ -149,9 +149,10 @@ test('المهلة بتعمل محاولة تانية لوحدها، والتا�
   const step = page.slice(page.indexOf('function nvTurnStep(s){'), page.indexOf('function nvTurnStep(s){') + 600);
   assert.match(step, /return fired>=1\?'hard':'retry';/, 'مفيش قرار إن المحاولة التانية هي الأخيرة');
   assert.match(page, /window\.__nvTurnAborted=1;/, 'الإغلاق مش بيقفل الدور');
-  /* ٢٦ ديسمبر: النص بقى «حاولت مرتين على كل مزود… اللي منعها: <السبب>»، ومفيش طلب إعادة. */
-  const r = page.indexOf('حاولت مرتين على كل مزود');
-  assert.ok(r > 0, 'رسالة الفشل النهائية مش بتقول إنها حاولت مرتين');
+  /* ٢٦ ديسمبر: النص بقى من nvTrySummary (العدد الحقيقي) + «اللي منعها: <السبب>»، ومفيش طلب إعادة. */
+  const r = page.indexOf('nvTrySummary(');
+  assert.ok(r > 0, 'رسالة الفشل النهائية مش بتحسب عدد المحاولات');
+  assert.ok(page.indexOf('اللي منعها: ') > r, 'الرسالة مابتقولش السبب');
   assert.ok(page.indexOf('ابعت تاني') < 0, 'لسه فيه طلب من المستخدم يبعت تاني');
   assert.ok(page.indexOf('الرد اتأخر — ابعت تاني.') < 0, 'لسه رسالة المهلة القديمة اللي بتستنى ضغطة');
 });

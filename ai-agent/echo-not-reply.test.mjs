@@ -33,7 +33,11 @@ function grab(name) {
 const sb = { console, Math, String, Object };
 vm.createContext(sb);
 vm.runInContext(
-  grab('nvNormText') + '\n' + grab('nvSameText') + '\n' + grab('nvReplyInvalid') + '\n' + grab('nvReplyDecide'),
+  /* ٢٦ ديسمبر: القرار بقى بينضّف تعريف الأداة الأول، فالساندبوكس لازم يعرّف الدالة دي. */
+  grab('nvNormText') + '\n' + grab('nvSameText') + '\n'
+  + page.split('\n').filter((l) => /^var NV_TOOLDEF_(HEAD|DESC|RULE)=/.test(l)).join('\n') + '\n'
+  + grab('nvToolDefLines') + '\n' + grab('nvStripToolDef') + '\n'
+  + grab('nvReplyInvalid') + '\n' + grab('nvReplyDecide').replace(/^function /, 'async function '),
   sb,
 );
 

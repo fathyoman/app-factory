@@ -28,15 +28,18 @@ globalThis.window = globalThis;
 check(typeof globalThis.nvBudgetInit === 'function', 'the budget helpers exist');
 globalThis.nvBudgetInit();
 eq(globalThis.NV_REQ_BUDGET_MS, 60000, 'the whole request has one declared budget');
-eq(globalThis.NV_MODEL_WAIT_MS, 20000, 'and the time spent waiting on models has its own');
+/* ٢٦ ديسمبر: الميزانية دي كانت ٢٠ ثانية لوحدها، وأول محاولة كانت بتاخد ٤.٥ ثانية — فالدور كان
+   بيقطع كل المزودين قبل ما أي واحد يرجّع أول توكن على نت الموبايل. الميزانية بقت مهلة الدور
+   نفسها (٤٠ = رقم فتحي)، ونافذة المحاولة بتتشتق منها في nvTryWindowMs. */
+eq(globalThis.NV_MODEL_WAIT_MS, globalThis.NV_TURN_MAX_MS, 'the model budget is the turn deadline, not a smaller cap');
 check(globalThis.nvBudgetCanTry(0), 'the first model is always tried while the request has time');
 check(globalThis.nvBudgetCanTry(1), 'and a second one too while the model budget is untouched');
-globalThis.nvBudgetSpend(19000);
+globalThis.nvBudgetSpend(globalThis.NV_MODEL_WAIT_MS - 1000);
 check(!globalThis.nvBudgetCanTry(1), 'once the model budget is spent, no more models are tried');
 check(globalThis.nvBudgetCanTry(0), 'but the first attempt is still allowed inside the request budget');
 check(globalThis.nvBudgetLeftModel() < 1500, 'the remaining model time is what the next attempt gets');
 globalThis.nvBudgetInit();
-eq(globalThis.nvBudgetLeftModel(), 20000, 'a new request starts with the full model budget');
+eq(globalThis.nvBudgetLeftModel(), globalThis.NV_TURN_MAX_MS, 'a new request starts with the full model budget');
 
 /* the old mid-round cut is gone */
 check(PAGE.indexOf("if(mi>0&&Date.now()-__t0>8000)") < 0, 'the 8-second mid-round cut is gone');

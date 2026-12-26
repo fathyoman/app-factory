@@ -2499,6 +2499,7 @@ function nvWhyHuman(e){
   if(s.indexOf('__nvAbort')>=0||s==='__nvAbort__'){return 'الطلب اتقطع قبل ما يوصل رد (مهلة أو انقطاع)';}
   if(/__nvConsent/.test(s)){return 'مشاركة الذاكرة مقفولة';}
   if(/__nvEcho/.test(s)){return 'الموديل رجّع نص رسالتك زي ما هو بدل ما يرد';}
+  if(/__nvToolDef/.test(s)){return 'الموديل طبع تعريف أداة بدل ما يرد';}
   if(/__nvEmpty/.test(s)){return 'الموديل رجّع رد فاضي';}
   if(/timeout|مهلة|deadline/i.test(s)){return 'مهلة الشبكة خلصت قبل الرد';}
   if(/failed to fetch|networkerror|network error|انقطاع|offline/i.test(s)){return 'الشبكة قطعت في نص الطلب';}
@@ -10117,13 +10118,29 @@ var NV_FIRST_TOKEN_MS=10000;
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
-var NV_MODEL_WAIT_MS=20000;    /* مجموع الوقت المستني على الموديلات في الطلب ده */
+/* ٢٦ ديسمبر (فتحي، v151): الرسالة كانت بتقول «كل محاولة لحد ٤٠ ثانية» والقطع الفعلي ٤.٥ ثانية،
+   والمجموع المسموح للموديلات ٢٠ ثانية. على نت الموبايل ده كان بيقطع كل المزودين وينزل على
+   المحلي. الميزانية بقت هي مهلة الدور نفسها (٤٠ = رقم فتحي)، ونافذة المحاولة بتتشتق منها. */
+var NV_MODEL_WAIT_MS=NV_TURN_MAX_MS;
 var __nvB={t0:0,wait:0};
 function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
 function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
 function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftModel()>1200;}
+/* نافذة المحاولة الواحدة: أول محاولة بتاخد نافذة حقيقية (١٤ ثانية) لأن أول توكن على نت الموبايل
+   بيتأخر أكتر من ٤.٥ بكتير، واللي بعدها بتاخد اللي فاضل من مهلة الدور — فالمجموع مايزيدش عن
+   NV_TURN_MAX_MS. الرقم اللي بيتقال لفتحي في الرسالة بيتحسب من نفس الدالة دي، مش رقم مكتوب. */
+var NV_FIRST_TRY_MS=14000;
+/* المكالمة المباشرة: أول بايت. كان ٦ ثواني ثابتة، فموديل اتأخر ٧ ثواني في المكالمة كان بيتلغي
+   ومحاولة تانية مش بتتعمل. بقى ١٢ ثانية، ومش أقل من ٦، ومش أكتر من الباقي من الدور. */
+var NV_LIVE_FIRST_BYTE_MS=12000;
+function nvTurnLeftMs(){return NV_TURN_MAX_MS-(Date.now()-__nvB.t0);}
+function nvTryWindowMs(mi){
+  var left=Math.min(nvBudgetLeftModel(),nvTurnLeftMs());
+  if(Number(mi)===0){return Math.max(1200,Math.min(NV_FIRST_TRY_MS,left));}
+  return Math.max(1200,left);
+}
 /* 429 مش عطل: الحد خلص. محاولة زيادة بعد انتظار متزايد، مرتين بس، وبعدها رسالة صريحة. */
 function nv429Wait(tries){var t=Number(tries)||0;return t>=2?0:(t===0?2000:4000);}
 async function chatGeminiInner(sys,msgs,key,pinModel,sig){
@@ -10152,6 +10169,10 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   var reply='',tries429=0;
   try{
   nvBudgetInit();
+  /* ٢٦ ديسمبر (بوابة v152): نافذة أول محاولة بتتحفظ وقت البدء، والرسالة بتطبع المحفوظ. إعادة
+     الحساب وقت العرض بترجع الباقي من الدور (قرب الصفر) فتطلع «١ ثانية» بدل ال١٤ اللي اشتغلت.
+     وكمان بنعدّ المحاولات والموديلات فعلًا، عشان الرسالة تقول العدد الحقيقي مش «مرتين». */
+  window.__nvWin0=nvTryWindowMs(0);window.__nvTryN=0;window.__nvTryModels=[];
   for(var round=0;round<5;round++){
     var r=null,tx='',sres=null;
     for(var mi=0;mi<GMODELS.length;mi++){
@@ -10159,9 +10180,12 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
          الحقيقة بعدين، بدل ما نرمي فشل وفيه موديلات ما اتجربتش. */
       if(!nvBudgetCanTry(mi)){break;}
       try{
+        window.__nvTryN=(Number(window.__nvTryN)||0)+1;
+        try{if(window.__nvTryModels.indexOf(GMODELS[gmIdx])<0){window.__nvTryModels.push(GMODELS[gmIdx]);}}catch(e){}
         var ac9=new AbortController();var __a0=Date.now();
         if(sig){if(sig.aborted){return {ok:false,err:'__nvAbort'};}try{sig.addEventListener('abort',function(){try{ac9.abort();}catch(e){}});}catch(e){}}
-        var __cap=liveOn?6000:(window.__nvQuick?4000:(mi<2?4500:9000));
+        /* ٢٦ ديسمبر: كان ٤٥٠٠/٩٠٠٠ ثابتة. بقى من nvTryWindowMs — نفس الرقم اللي الرسالة بتقوله. */
+        var __cap=liveOn?Math.min(NV_LIVE_FIRST_BYTE_MS,Math.max(6000,nvTurnLeftMs())):nvTryWindowMs(mi);
         window.__nvTmo=setTimeout(function(){ac9.abort();},Math.max(1200,Math.min(__cap,nvBudgetLeftModel())));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:nvToolDecls(msgs)),generationConfig:nvGC(GMODELS[gmIdx])})
@@ -11364,17 +11388,57 @@ function nvReplyInvalid(reply,userText){
   if(nvSameText(r,userText)){return {why:'echo-of-this-message'};}
   return null;
 }
+/* ===== حارس على الرد النهائي: تعريف أداة مطبوع جوه الرد =====
+ * فتحي (٢٦ ديسمبر): الموديل (gemini-3.1-flash-lite-preview) طبع تعريف أداة في الرد نفسه —
+ * «name: … / description: …» وبعده قواعد مرقّمة — بدل ما يستخدمها. نفس فكرة __nvEcho: الرد
+ * بيتنضّف قبل ما يوصل الشات، ولو مافضلش فيه حاجة يبقى مفيش رد ويتعاد على موديل تاني. */
+var NV_TOOLDEF_HEAD=/^\s*(?:[-•*–—]+\s*)?(?:name|اسم|الأداة|tool)\s*[:：]/i;
+var NV_TOOLDEF_DESC=/^\s*(?:[-•*–—]+\s*)?(?:description|وصف|الوصف)\s*[:：]/i;
+var NV_TOOLDEF_RULE=/^\s*(?:[-•*–—]+\s*)?(?:[0-9٠-٩]{1,2}\s*[.)\-–—]|[-•*–—]\s+)/;
+/* أرقام السطور اللي بتتشال: من سطر name: لحد آخر سطر في البلوك (وصف أو قاعدة أو سطر فاضي). */
+function nvToolDefLines(text){
+  var rows=String(text==null?'':text).replace(/\r/g,'').split('\n');
+  var drop=[],i=0;
+  while(i<rows.length){
+    if(!NV_TOOLDEF_HEAD.test(rows[i])){i++;continue;}
+    var j=i,seenDesc=false;
+    while(j<rows.length){
+      var l=rows[j];
+      if(NV_TOOLDEF_DESC.test(l)){seenDesc=true;j++;continue;}
+      if(NV_TOOLDEF_HEAD.test(l)){j++;continue;}
+      if(l.trim()&&NV_TOOLDEF_RULE.test(l)){j++;continue;}
+      if(!l.trim()){j++;continue;}
+      break;
+    }
+    if(seenDesc||(j-i)>=2){for(var k=i;k<j;k++){drop.push(k);}i=j;}else{i++;}
+  }
+  return drop;
+}
+function nvStripToolDef(text){
+  var raw=String(text==null?'':text);
+  var drop=nvToolDefLines(raw);
+  if(!drop.length){return raw;}
+  var rows=raw.replace(/\r/g,'').split('\n'),set={},i;
+  for(i=0;i<drop.length;i++){set[drop[i]]=1;}
+  var keep=[];
+  for(i=0;i<rows.length;i++){if(!set[i]){keep.push(rows[i]);}}
+  return keep.join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\s+|\s+$/g,'');
+}
 /* القرار كامل: صالح، ولا محاولة تانية لوحده، ولا فشل بسبب. مستقل عشان يتقاس بالتشغيل. */
 async function nvReplyDecide(o){
   o=o||{};
-  var inv=nvReplyInvalid(o.reply,o.userText);
-  if(!inv){return {ok:true,reply:String(o.reply==null?'':o.reply).trim(),why:'',retried:false};}
-  var why=inv.why==='empty'?'__nvEmpty':'__nvEcho';
+  var raw=String(o.reply==null?'':o.reply);
+  var clean=nvStripToolDef(raw);
+  var hadDef=clean!==raw;
+  var inv=nvReplyInvalid(clean,o.userText);
+  if(!inv){return {ok:true,reply:String(clean).trim(),why:'',retried:false};}
+  var why=inv.why==='empty'?(hadDef?'__nvToolDef':'__nvEmpty'):'__nvEcho';
   if(o.off||o.aborted||typeof o.retry!=='function'){return {ok:false,reply:null,why:why,retried:false};}
   var r=null;
   try{r=await o.retry();}catch(e){r=null;}
-  if(r&&r.text&&!nvReplyInvalid(r.text,o.userText)){
-    return {ok:true,reply:String(r.text).trim(),why:why,retried:true,model:r.model||''};
+  if(r&&r.text){
+    var c2=nvStripToolDef(r.text);
+    if(!nvReplyInvalid(c2,o.userText)){return {ok:true,reply:String(c2).trim(),why:why,retried:true,model:r.model||''};}
   }
   return {ok:false,reply:null,why:why,retried:true};
 }
@@ -12869,11 +12933,24 @@ function nvTurnStep(s){
 }
 
 /* رسالة الفشل: السبب الحقيقي بكلام مفهوم، ومن غير أي طلب إنه يبعت تاني. */
+/* سطر المحاولات: العدد الحقيقي اللي حصل، والنافذة اللي اشتغلت فعلًا (محفوظة وقت البدء). */
+function nvTrySummary(maxMs){
+  var total=Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000);
+  var win0=Math.round((Number(window.__nvWin0)||nvTryWindowMs(0))/1000);
+  var tries=Number(window.__nvTryN)||0;
+  var models=(window.__nvTryModels&&window.__nvTryModels.length)||0;
+  if(!tries){return 'ماوصلش رد في '+total+' ثانية. ';}
+  var mTxt=models===1?'موديل واحد':(models===2?'موديلين':(models+' موديلات'));
+  var tTxt=tries===1?'محاولة واحدة':(tries===2?'محاولتين':(tries+' محاولات'));
+  return 'حاولت على '+mTxt+' ('+tTxt+'، أول محاولة لحد '+win0+' ثانية، والباقي من '+total+' ثانية) وماوصلش رد. ';
+}
+
 function nvTurnFailText(why,maxMs,kept){
   var w=String(why==null?'':why).trim();
   try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
   if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
-  return 'حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round((Number(maxMs)||NV_TURN_MAX_MS)/1000)+' ثانية) وماوصلش رد. '
+  /* الرقم المعروض = المدة المفروضة فعلًا (nvTryWindowMs(0))، مش رقم مكتوب في النص. */
+  return nvTrySummary(maxMs)
     +'اللي منعها: '+w+'.'
     +(kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
 }
@@ -14276,7 +14353,7 @@ function nvTurnPrompt(p){
       var _why='';
       try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
       var _whyH=nvWhyHuman(_why||lastErr);
-      reply='حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round(NV_TURN_MAX_MS/1000)+' ثانية) وماوصلش رد. '
+      reply=nvTrySummary(NV_TURN_MAX_MS)
         +'اللي منعها: '+_whyH+'.'
         +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
       lastErr='__nvDeadline';srcTag='';

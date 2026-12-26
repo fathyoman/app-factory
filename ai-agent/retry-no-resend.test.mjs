@@ -36,7 +36,9 @@ check(why('').indexOf('مفيش تفاصيل') >= 0, 'الفاضي بيقول م
 const body = page.slice(page.indexOf('for(var pi=0;pi<nvPlan.length;pi++)'), page.indexOf('for(var pi=0;pi<nvPlan.length;pi++)') + 6000);
 check(/retry pass|محاولة تانية لوحدها/.test(body), 'فيه محاولة تانية بتشتغل لوحدها');
 check(/setTimeout\(r,2000\)/.test(body), 'وبفاصل قبلها');
-check(/حاولت مرتين على كل مزود/.test(page), 'الرسالة الأخيرة بتقول حاولت كام مرة');
+/* ٢٦ ديسمبر: الرسالة بقت تقول العدد الحقيقي من nvTrySummary بدل «مرتين على كل مزود». */
+check(/nvTrySummary\(/.test(page), 'الرسالة الأخيرة بتتحسب من nvTrySummary (العدد الحقيقي)');
+check(!/حاولت مرتين على كل مزود/.test(page), 'ومفيش رقم ثابت «مرتين» في الرسالة');
 check(!/ابعت تاني/.test(page), 'ومابتطلبش من المستخدم يبعت تاني');
 
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
