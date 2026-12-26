@@ -269,7 +269,7 @@
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, statusJson, download, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain

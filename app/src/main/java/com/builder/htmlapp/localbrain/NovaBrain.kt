@@ -1,6 +1,9 @@
 package com.builder.htmlapp.localbrain
 
 import android.app.Activity
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -352,6 +355,41 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     @JavascriptInterface
+    /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
+    @JavascriptInterface
+    fun netKind(): String = if (!trusted.ok()) "" else netKindName()
+
+    /** نفس القاعدة اللي مسار التنزيل التاني في التطبيق بيمشي عليها (nova_parts/allowMobile). */
+    @JavascriptInterface
+    fun allowMobileDownload(): Boolean = allowMobileForDownload()
+
+    @JavascriptInterface
+    fun setAllowMobileDownload(on: Boolean): Boolean {
+        if (!trusted.ok()) return false
+        return try {
+            app.getSharedPreferences("nova_parts", Context.MODE_PRIVATE).edit()
+                .putBoolean("allowMobile", on).commit()
+        } catch (t: Throwable) { false }
+    }
+
+    private fun allowMobileForDownload(): Boolean = try {
+        app.getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
+    } catch (t: Throwable) { false }
+
+    private fun netKindName(): String {
+        return try {
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val n = cm.activeNetwork ?: return BrainNetLine.NONE
+            val caps = cm.getNetworkCapabilities(n) ?: return BrainNetLine.NONE
+            BrainNetLine.kind(
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            )
+        } catch (t: Throwable) { BrainNetLine.UNKNOWN }
+    }
+
+    @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
         val out = JSONObject()
@@ -446,6 +484,20 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("genPenalty", GenTuning.penalty)
             out.put("genLastN", GenTuning.lastN)
             out.put("ready", install.ready)
+            /* نوع الشبكة والسطر الصريح: قبل كده الصفحة مكانتش شايفة النوع خالص، فمكانتش قادرة
+               تقول «مستني الواي فاي» ولا «بيكمّل من ٤٢٪». (شرط بوابة الأب، ٢٦ ديسمبر) */
+            val netKindNow = netKindName()
+            val allowMobileNow = allowMobileForDownload()
+            out.put("netKind", netKindNow)
+            out.put("allowMobile", allowMobileNow)
+            out.put("netLine", BrainNetLine.line(
+                netKindNow,
+                allowMobileNow,
+                install.percent,
+                install.ready,
+                install.state == BrainModelState.DOWNLOADING,
+                if (install.state == BrainModelState.FAILED) install.reason else ""
+            ))
             out.put("engineReady", mgr.isReady)
             val eng = mgr.lastReplyMetrics
             if (eng != null) {

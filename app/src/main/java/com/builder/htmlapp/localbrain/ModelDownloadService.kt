@@ -84,6 +84,25 @@ class ModelDownloadService : Service() {
         }
     }
 
+    /** نوع الشبكة دلوقتي بنفس منطق الجسر: wifi / mobile / none / unknown. */
+    private fun netKind(): String {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return BrainNetLine.NONE
+            val caps = cm.getNetworkCapabilities(net) ?: return BrainNetLine.NONE
+            BrainNetLine.kind(
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            )
+        } catch (_: Throwable) { BrainNetLine.UNKNOWN }
+    }
+
+    /** نفس خيار المالك اللي مسار التنزيل التاني بيستخدمه — قاعدة واحدة في التطبيق كله. */
+    private fun allowMobile(): Boolean = try {
+        getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
+    } catch (_: Throwable) { false }
+
     /** الشبكة موجودة فعلًا؟ القراءة الفاشلة بترجع "متصل" — نحاول، وأي فشل بيبقى رسالة في الإشعار. */
     private fun online(): Boolean {
         return try {
@@ -106,6 +125,14 @@ class ModelDownloadService : Service() {
         val st = try { install.state() } catch (_: Throwable) { null }
         if (st != null && st.ready) {
             finish(true, "")
+            return
+        }
+        /* نوع الشبكة: على الموبايل بنستنى الواي فاي (إلا لو المالك سمح)، وبنقولها صريحة في
+           الإشعار بدل ما التنزيل يقف من غير كلمة. الوصول للواي فاي بيبلّغ [watchNetwork] فبيكمّل
+           لوحده من الـ.part اللي على القرص — مفيش دوسة من فتحي. */
+        val kind = netKind()
+        if (!BrainNetLine.mayDownload(kind, allowMobile())) {
+            goForeground(-1, if (kind == BrainNetLine.NONE) BrainNetLine.NO_NET else BrainNetLine.WAIT_WIFI)
             return
         }
         val partBytes = try { install.part().length() } catch (_: Throwable) { 0L }
