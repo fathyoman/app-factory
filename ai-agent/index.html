@@ -7352,6 +7352,50 @@ function nvToolbookLastOk(declId){
 /* نتيجة الأداة صريحة، مش «مفيش exception = نجاح»: الصفحة بترجّع {ok:false,code} للفشل
    الحقيقي (زي alarm_not_armed)، و{ok:true} أو نص للنجاح، وundefined يعني الأداة مش موجودة.
    أي كائن تاني بيتسجل محايد (aborted): لا نجاح ولا فشل. */
+/* جدول تصنيف نصوص فشل الأدوات (٢٧ ديسمبر). مبني على لفة على كل return في runToolInner:
+   [بادئة النص, الكود, outcome]. اللي مش في الجدول = نجاح. */
+var NV_TOOL_FAIL=[
+ ['تنزيل المكتبة محتاج نسخة أحدث','missing_bridge','fail'],
+ ['مش قادر أقرا قايمة التطبيقات','tool_error','fail'],
+ ['مقدرتش أبدّل','tool_error','fail'],
+ ['إنشاء الملفات متاح من التطبيق بس','missing_bridge','fail'],
+ ['خطأ في حفظ الملف','tool_error','fail'],
+ ['النت واقف دلوقتي','tool_error','fail'],
+ ['رقم غير صحيح','bad_args','fail'],
+ ['الوقت لازم يكون بصيغة','bad_args','fail'],
+ ['محتاج قايمة خانات وقيم','bad_args','fail'],
+ ['محتاج كلمة أبحث عنها','bad_args','fail'],
+ ['محتاج إذن الوصول للأغاني','permission','fail'],
+ ['إرسال تليجرام مش موجود','missing_bridge','fail'],
+ ['مفيش محادثة تليجرام متظبطة','not_configured','fail'],
+ ['توكن البوت مرفوض','not_configured','fail'],
+ ['تليجرام مردّش بتأكيد الإرسال','tool_error','fail'],
+ ['مش هينفع أعرض إشعار','permission','fail'],
+ ['اتبعت طلب الإشعار، بس الجسر مارجّعش تأكيد','unconfirmed','aborted'],
+ ['اتبعت طلب التوست على الشاشة','unconfirmed','aborted'],
+ ['تعبير حسابي غير صالح','bad_args','fail'],
+ ['الذاكرة المحلية مش في النسخة دي','missing_bridge','fail'],
+ ['ما اتحفظتش','tool_error','fail'],
+ ['ميزة تلخيص واتساب اتشالت','missing_bridge','fail'],
+ ['مفيش تطبيق: النسخة دي مش بتدوّر','missing_bridge','fail'],
+ ['مفيش تطبيق: اكتب اسم التطبيق','bad_args','fail'],
+ ['مفيش تطبيق:','not_found','fail'],
+ ['المستخدم رفض البناء','refused','aborted'],
+ /* نفس العيلة في المسار التاني (novaX): الفلاش والصوت والمكتبة والجسور. */
+ ['الفلاش مش متاح','missing_bridge','fail'],
+ ['الصوت مش متاح','missing_bridge','fail'],
+ ['قاعدة الكتب مش في النسخة دي','missing_bridge','fail'],
+ ['الجسر مش في النسخة دي','missing_bridge','fail'],
+ ['أدوات الموبايل مش في النسخة دي','missing_bridge','fail'],
+ ['شاشة الوصول للإشعارات مش متاحة','missing_bridge','fail'],
+ ['اكتب نسبة من 0','bad_args','fail'],
+ ['قوللي اسم الأداة','bad_args','fail'],
+ ['مقدرتش أفتح خيارات المطور','tool_error','fail'],
+ ['الأداة دي مشتغلتش','tool_error','fail'],
+ ['الرجوع مشتغلش','tool_error','fail'],
+ ['مفيش مشروع بالاسم ده','not_found','fail'],
+ ['عملية مش معروفة','not_found','fail']
+];
 function nvToolOutcomeOf(out){
   if(out===undefined||out===null){return {outcome:'fail',code:'not_found'};}
   if(typeof out==='object'){
@@ -7368,7 +7412,14 @@ function nvToolOutcomeOf(out){
   if(/^الأداة «[^»]*» متعرّفة بس مش متاحة في النسخة المثبتة دي/.test(txt)){return {outcome:'fail',code:'missing_bridge'};}
   /* ٢٧ ديسمبر: `خطأ: …` هي الرسالة اللي بترجع لما جسر موجود يرمي. كانت بتتصنّف نجاح
      (مفيش بادئة مطابقة)، فالسجل يقول «نجحت» على أداة وقعت — نفس عائلة G-02. */
-  if(txt.indexOf('خطأ: ')===0){return {outcome:'fail',code:'tool_error'};}
+  if(txt.indexOf('خطأ')===0){return {outcome:'fail',code:'tool_error'};}
+  /* نفس العائلة، بس النصوص اللي الأدوات بترجّعها بنفسها (مراجعة الأب ٢٧ ديسمبر: «الفلاش مش
+     متاح في النسخة دي» كانت بتتصنّف نجاح). الجدول ده اتولد من لفة على **كل** return في
+     runToolInner: كل نص بيقول «مش متاح / مش شغال / مش هينفع / محتاج / غلط» وليه كود.
+     الترتيب مهم: الأخص قبل الأعم. النصوص اللي مش هنا (زي «مفيش مهام مفتوحة») إجابة سليمة، مش فشل. */
+  for(var i=0;i<NV_TOOL_FAIL.length;i++){
+    if(txt.indexOf(NV_TOOL_FAIL[i][0])===0){return {outcome:NV_TOOL_FAIL[i][2],code:NV_TOOL_FAIL[i][1]};}
+  }
   return {outcome:'ok',code:''};
 }
 /* تسجيل النتيجة. فشل التسجيل نفسه ما بيتشفطش: بيتسجل إشارة داخلية محدودة (كود الفشل بس،

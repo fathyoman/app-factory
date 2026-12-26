@@ -68,7 +68,8 @@ test('الختم: وجوده وسلامته بس — مش مقارنة بنسخ�
 });
 
 test('الصفحة بتستخدم الدالتين مش شرط مكتوب في مكانها', () => {
-  assert.match(page, /if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{/);
+  /* الحارس الستاتيكي بيثبت إن الفرع بيقف (return;) قبل ما يكمل — الرسالة بتتغطى في التست اللي تحت. */
+  assert.match(page, /if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{[\s\S]{0,600}?return;\s*\}/);
   assert.match(page, /nvStampOk\(_bm\[1\],window\.__nvVC\)/);
 });
 

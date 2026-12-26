@@ -24,7 +24,10 @@ function grab(name) {
 
 const sb = { console, String, Object, Number };
 vm.createContext(sb);
-vm.runInContext(grab('nvToolOutcomeOf') + '\nglobalThis.__x={f:nvToolOutcomeOf};', sb);
+/* جدول تصنيف نصوص الأدوات (NV_TOOL_FAIL) لازم يتحمّل مع الدالة، وإلا الدالة بتقع. */
+const _ti = page.indexOf('var NV_TOOL_FAIL=');
+assert.ok(_ti > 0, 'جدول تصنيف نصوص الأدوات مش موجود');
+vm.runInContext(page.slice(_ti, page.indexOf('];', _ti) + 2) + '\n' + grab('nvToolOutcomeOf') + '\nglobalThis.__x={f:nvToolOutcomeOf};', sb);
 const outcome = sb.__x.f;
 
 test('أداة غير معروفة = فشل بكود not_found، مش نجاح', () => {
