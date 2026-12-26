@@ -6,7 +6,7 @@
   "baseline_commit": "c371667fb80cd068fe7f531de15ff4c40d50060d",
   "baseline_note": "main HEAD وقت التدقيق (كوميت الباني 16:41 بتوقيت القاهرة). آخر نسخة مؤكدة خضراء هي last_safe_commit لأن CI على baseline_commit كان شغال وقت الفحص.",
   "last_safe_commit": "67c6e46d15abc284e4c5900beea5839257f64d80",
-  "phase": "phase-0",
+  "phase": "phase-p1-fixes",
   "phase_tasks": {
     "done": [
       "فحص الفرع والكوميت وسجل التغييرات والتغييرات غير المحفوظة",
@@ -14,16 +14,25 @@
       "قراءة README · SELF · NOVA_TEST_STRATEGY · docs/MAIN-LINE · docs/SHIPPING · docs/engineers · ملفات Code Guardian",
       "فحص التستات وسكربتات البناء والنشر",
       "فحص الحالة الأساسية قبل أي تعديل (تفاصيله في BASELINE-AUDIT.md)",
-      "نظام الاستمرارية: ACTIVE.json + WORKLOG.md + tools/agent-work/resume.mjs + 21 تست صناعي"
+      "نظام الاستمرارية: ACTIVE.json + WORKLOG.md + tools/agent-work/resume.mjs + 21 تست صناعي",
+      "المرحلة الأولى: خريطة معمارية موثقة بمسارات النداء (docs/ARCHITECTURE-MAP.md)",
+      "P1 قراءة: موثوقية التنفيذ + الإجابة على ١٢ سؤال بدليل + ٨ فجوات مرقمة (docs/audit/RELIABILITY-P1.md)",
+      "G-03 منفّذ: تطبيع مقارنة الهدف المذكور بين تنصيص (كوميت cc9c32d6 على fix/p1-reliability) + 6 تست"
     ],
-    "running": [],
+    "running": [
+      "G-01: الباتش جاهز، مستني مراجعة بوابة الجودة قبل الكوميت"
+    ],
     "pending": [
-      "المرحلة الأولى: جرد المجلدات وخريطة معمارية لكل وحدة",
-      "المرحلة P2: مصفوفة الشاشات والأزرار (docs/audit/SCREEN-BUTTON-MATRIX.md)"
+      "G-01 تنفيذ بعد PASS من بوابة الجودة (ToolLoop.kt محمي — AUTH جاهز)",
+      "G-02: patch لـai-agent/index.html (سطحان) — محتاج تحديد مسار «أداة مش موجودة» في runToolInner الأول",
+      "G-04..G-08 مسجلة ومش هتتصلح دلوقت",
+      "P2 مصفوفة الشاشات والأزرار · P3 العقل والذاكرة · P4 الاختبارات · P5 تجربة المستخدم · P6 التوثيق"
     ]
   },
   "changed_files": [
     "BASELINE-AUDIT.md",
+    "docs/ARCHITECTURE-MAP.md",
+    "docs/audit/RELIABILITY-P1.md",
     "docs/agent-work/ACTIVE.json",
     "docs/agent-work/README.md",
     "docs/agent-work/WORKLOG.md",
@@ -51,15 +60,20 @@
     ]
   },
   "last_error": null,
-  "stop_reason": "نهاية الجلسة بعد ما المرحلة صفر خلصت؛ مفيش شغل جاري في نصه.",
-  "next_step": "المرحلة الأولى: جرد ai-agent · app/src/main/java (engine · localbrain · see) · app/src/test · native-tts · ota · factory-client · .github/workflows · scripts · qa · tools · docs · skills، وخريطة معمارية لكل وحدة.",
-  "updated_at": "2026-12-26T16:52:00+02:00",
+  "stop_reason": "نهاية جلسة عند حد التشغيل؛ G-01 مستني مراجعة، G-02 محتاج تتبع مسار الأداة غير المعروفة.",
+  "next_step": "استنى حكم بوابة الجودة على G-01؛ وبعدها طبق الباتش وتأكد من بصمة 17edc310…0702 قبل الكوميت.",
+  "updated_at": "2026-12-26T16:57:00+02:00",
   "state": "paused",
-  "last_confirmed_effect_id": "74b7a738cae1ac5e87a2a691bb4ce30a745855f9",
+  "last_confirmed_effect_id": "cc9c32d6",
   "pending_effect": null,
   "notes": {
     "builder_in_flight": "الباني شغال على main: تشغيلات 265 (Build APK) و1088/1089 (CI) كانت in_progress على c371667 وقت الفحص. مفيش دمج ولا نشر من هنا.",
     "no_secrets": "الملفات دي مافيهاش مفاتيح ولا نصوص محادثات خاصة.",
-    "baseline_commit_local": "74b7a738cae1ac5e87a2a691bb4ce30a745855f9 على فرع العمل (الملفات دي). لسه مش مدفوع للمستودع."
+    "baseline_commit_local": "74b7a738cae1ac5e87a2a691bb4ce30a745855f9 على فرع العمل (الملفات دي). لسه مش مدفوع للمستودع.",
+    "p1_gaps": "G-01 نتيجة فاضية من أداة بتتسجل نجاح · G-02 أداة مش موجودة في الصفحة · G-03 فحص الهدف كلمة واحدة · G-04 عقد إثر الأثر مطفي · G-05 ToolLoop بلا منع تكرار · G-06 توجيه مزدوج · G-07 تغطية غير محققة · G-08 مفيش replan"
+  },
+  "branches": {
+    "work/baseline-audit-2026-12-26": "توثيق ونظام الاستمرارية (مدفوع عند 874c46c1 + كوميتات فوقه)",
+    "fix/p1-reliability": "الإصلاحات، متفرع من main عند c371667f — فيه cc9c32d6 (G-03)"
   }
 }
