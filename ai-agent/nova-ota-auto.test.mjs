@@ -123,6 +123,8 @@ function harness({ shaOk = true, shaMissing = false, storeOk = true, abort = fal
     nvBundleCheck: () => ({ ok: true, why: [] }),
     /* بوابة النسخة الكاملة ليها تستها لوحدها (nova-fullgate.test.mjs) — بتتعزل هنا بنفس سبب
        nvBundleCheck: التست ده عن مسار التنزيل والتطبيق، والحزمة الوهمية مش صفحة حقيقية. */
+    /* ٢٦ ديسمبر: المستدعي بقى ياخد القرار من nvFullGate. */
+    nvFullGate: (rep) => (!rep || !Array.isArray(rep.bad) ? 'unclear' : (rep.ok ? 'apply' : (rep.timeout ? 'timeout' : 'reject'))),
     nvFullCheck: async () => (gateOk
       ? { ok: true, bad: [], warn: [], counts: { screens: 16, buttons: 170 } }
       : { ok: false, bad: ['شاشة اتشالت من النسخة'], warn: [], counts: {} }),
