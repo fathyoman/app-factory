@@ -219,7 +219,8 @@ object ArabicRouter {
         }
     }
 
-    private fun findContact(ctx: Context, name: String): Pair<String, String>? {
+    /* internal عشان الطبقة الصوتية تستخدم نفس البحث في جهات الاتصال بدل ما تبقى فيه نسختين. */
+    internal fun findContact(ctx: Context, name: String): Pair<String, String>? {
         if (ctx.checkSelfPermission("android.permission.READ_CONTACTS") != PackageManager.PERMISSION_GRANTED) return null
         val want = IntentRouter.normalize(name)
         var best: Pair<String, String>? = null

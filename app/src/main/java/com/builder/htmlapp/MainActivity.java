@@ -622,6 +622,8 @@ public class MainActivity extends Activity {
         // and writes what it did to the audit log.
         w.addJavascriptInterface(new com.builder.htmlapp.access.AccessApi(MainActivity.this, this::isTrustedCaller), "NovaBridge");
         w.addJavascriptInterface(new LifecycleBridge(), "NovaLifecycleNative");
+        /* نوفا سامعاك من الصفحة: مفتاح تشغيل وحالة. الشغل كله في الخدمة، والجسر مجرد باب. */
+        w.addJavascriptInterface(new com.builder.htmlapp.voice.VoiceBridge(MainActivity.this), "VoiceMode");
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
         /* NativeTts is an optional build-time class: native-tts/ is copied into the tree by the

@@ -17,6 +17,8 @@ public class BootReceiver extends BroadcastReceiver {
             if (c.getSharedPreferences("nova_alive", 0).getBoolean("on", false)) {
                 NovaAliveService.start(c);
             }
+            /* خدمة الميك ما تبدأش من البوت (أندرويد ١٤+)، فبنحط دوسة واحدة بدلها. */
+            com.builder.htmlapp.voice.VoiceService.onBoot(c);
             // مواقيت الصلاة: بعد إعادة التشغيل، الطبقة الأصلية بتجيب اليوم وتضرب من جديد - من الإحداثيات
             // المحفوظة بموافقتها أو من الموقع الافتراضي المعلن، مش من أي إحداثيات قديمة اتمسحت.
             MainActivity.rearmPrayerFromState(c);

@@ -62,6 +62,31 @@ public class NovaControlActivity extends Activity {
         root.addView(settingsButton("الوصول لكل الملفات", Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:" + getPackageName()));
         root.addView(settingsButton("تجاهل توفير البطارية", Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null));
 
+        /* نوفا سامعاك: مفتاح واحد. الخدمة بتشتغل والميك مفتوح، وبترد بالصوت وتسأل قبل ما تنفّذ.
+           أندرويد ١٤ بيسمح بالبدء من هنا والتطبيق مفتوح بس، فالمفتاح ده هو الباب. */
+        root.addView(title("السماع الدايم"));
+        root.addView(note("من غير «يا نوفا»: قول «اتصل بماما» وهي تسألك وتنفّذ. الميك بيفضل مفتوح، وده بياكل بطارية — اقفله لما مش محتاجه. لازم إذن المايك، والخدمة بتفضل شغالة بعد ما تقفل التطبيق."));
+        final Switch voiceSw = new Switch(this);
+        voiceSw.setText("نوفا سامعاك");
+        voiceSw.setChecked(com.builder.htmlapp.voice.VoiceService.isOn(this));
+        voiceSw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton c, boolean on) {
+                if (on) {
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        requestRuntime();
+                        Toast.makeText(NovaControlActivity.this, "وافق على المايك الأول وبعدين شغّل السماع", Toast.LENGTH_LONG).show();
+                        voiceSw.setChecked(false);
+                        return;
+                    }
+                    com.builder.htmlapp.voice.VoiceService.start(NovaControlActivity.this);
+                    Toast.makeText(NovaControlActivity.this, "سامعاك. قول أمرك من غير يا نوفا", Toast.LENGTH_SHORT).show();
+                } else {
+                    com.builder.htmlapp.voice.VoiceService.stop(NovaControlActivity.this);
+                }
+            }
+        });
+        root.addView(voiceSw);
+
         // ---- floating share button (share module) ----
         root.addView(title("زرار المشاركة العائم"));
         root.addView(note("زرار بيظهر فوق التطبيقات. دوسة واحدة تاخد لينك البوست أو صورة الشاشة وتبعتها على تليجرام، ودوسة مزدوجة تبدأ جلسة شاشة وصوت. الأبلكيشنز اللي فيها فلوس أو باسورد مش بتتصور خالص."));

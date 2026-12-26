@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-25-88",
+  "surfaces": [
+    "auth-config",
+    "egyptian-voice",
+    "gemini",
+    "navigation",
+    "voice-engine"
+  ],
+  "files": [
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
+    "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt"
+  ],
+  "accept": {
+    "app/src/main/AndroidManifest.xml": "13fabe5f28c533ea5e50150d08b7da261c413ac4199b31699a9106df9b536d4f",
+    "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt": "fc7fb19b596d33fb1f5b035314efdc0e75365ca62e1eb2e5146c3d7232e0d6e4",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "5cdf4be3a3567aeb283e6555b093780b11da9f352ce840c4d0e3e05b4dfb8753",
+    "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java": "2edc3511b79b9c28d500c02f35cc9164688c04f015b07fd0124202fd52d596b5",
+    "app/src/main/java/com/builder/htmlapp/share/NawahAsr.kt": "5f987a2e0e7535fec3e9783c92a0787f6603db2eaa26d23e7546b2cf949d9692"
+  },
+  "reason": "حزمة سلمى (nova-voice-waraqa) مطبّقة على main 55a41fa3 للمراجعة: خدمة الصوت VoiceService في المانيفست (exported=false, foregroundServiceType=microphone) + جسر VoiceMode في MainActivity + مفتاح «نوفا سامعاك» في NovaControlActivity + findContact بقى internal في ArabicRouter + إصلاحات NawahAsr (مدة/تفريغ/ثقة). الحزمة مالمستهاش؛ الأذونات دي سجل الحارس.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٧:٠٩م): «ادفع فرع المراجعة على الريموت وشغّل build-native عليه… AUTH للحارس على الخمس ملفات المحمية: اعملهم كسجل عندنا… ومتحاولش تلتف على الحارس». وإذن فتحي بالدمج ٦:٤٣م («ادمج» + «علطول»).",
+  "user_evidence": [
+    "فتحي (٢٦ ديسمبر ٦:٤٣م): «ادمج» + «علطول» على حزمة سلمى."
+  ],
+  "approved_at": "2026-12-26T19:09:00+02:00",
+  "expires_at": "2027-01-26T19:09:00+02:00",
+  "guard": false
+}

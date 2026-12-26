@@ -64,6 +64,9 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
          */
         @Volatile var lastTokenCount: Int = 0
         @Volatile var lastRawText: String = ""
+
+        /** آخر فشل حقيقي في التفريغ، عشان يظهر بدل ما يتشال في صمت. */
+        @Volatile var lastError: String? = null
         val DURATIONS = intArrayOf(0, 1, 2, 3, 4)
 
         /**
@@ -110,10 +113,12 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         val text = AsrChunker.stitch(parts).trim()
         lastTokenCount = probCount
         lastRawText = parts.joinToString(" ")
-        if (text.isBlank() || probCount == 0) return null
+        /* النص الموجود هو الدليل، مش العدّاد. العدّاد صفر معناها إن آخر إطار سكوت، مش إن
+           الجملة مش موجودة. */
+        if (text.isBlank()) return null
         return Transcript(
             text = text,
-            confidence = probSum / probCount,
+            confidence = if (probCount > 0) probSum / probCount else 0.0,
             modelId = MODEL_ID,
             tookMs = System.currentTimeMillis() - started,
             parts = parts
@@ -139,6 +144,7 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
             vocab = readVocab(File(d, TOKENIZER))
             true
         } catch (t: Throwable) {
+            lastError = "sessions: " + t.javaClass.simpleName + ": " + (t.message ?: "")
             encoder = null; decoder = null; joiner = null
             false
         }
@@ -175,6 +181,11 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         val sb = StringBuilder()
         var probSum = 0.0
         var emitted = 0
+        /* عدد التوكنات في الشباك كله، مش العدّاد اللي بيتصفّر عند كل إطار فاضي. التاني كان
+           بيوصل صفر لو الشباك خلص على سكوت، و[AsrWindowResult.of] بيرجّعه كعدد توكنات،
+           و[transcribe] كان بيرمي النص لما العدد صفر — يعني كل جملة حقيقية كانت بتختفي
+           لأن آخر إطار فيها سكوت. */
+        var tokensTotal = 0
         var t = 0
         // The joiner returns 1024 token logits followed by 5 duration logits, and decoding takes
         // both argmaxes: on blank advance by max(duration, 1), on a token emit it, step the
@@ -187,11 +198,16 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
             if (++guard > guardMax) break
             val logits = join(e, joi, encoded[t], pred) ?: return null
             val tok = argmax(logits, 0, VOCAB)
-            val dur = DURATIONS[argmax(logits, VOCAB, logits.size)]
+            /* argmax بيرجع الفهرس المطلق في المصفوفة (١٠٢٤..١٠٢٨ لمدة)، فطرح VOCAB هو اللي
+               يحوّله لرقم مدة. من غير الطرح ده كل جملة كانت بتقع بـArrayIndexOutOfBounds
+               (١٠٢٥ في مصفوفة طولها ٥) والاستثناء كان بيتبلع فوق فترجع null — يعني نوفا
+               كانت بتسمع وما بتفهمش أبدًا، والسبب هنا مش في الموديل. */
+            val dur = DURATIONS[argmax(logits, VOCAB, logits.size) - VOCAB]
             val blank = tok == 0
             if (!blank) {
                 sb.append(vocab.getOrElse(tok) { "" })
-                probSum += ln(softmax(logits, tok))
+                probSum += ln(softmax(logits, tok, VOCAB))
+                tokensTotal++
                 val next = decoderStep(e, dec, tok.toLong(), h, c) ?: return null
                 pred = next.pred; h = next.h; c = next.c
             }
@@ -203,7 +219,7 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         // A blank last frame puts the counter back to zero. That is not a reason to drop the
         // window's text: it only means the window ended on silence. Only a window that decoded
         // no text at all answers empty, so silence still answers nothing.
-        val out = AsrWindowResult.of(sb.toString(), probSum, emitted) ?: return Piece("", 0.0, 0)
+        val out = AsrWindowResult.of(sb.toString(), probSum, tokensTotal) ?: return Piece("", 0.0, 0)
         return Piece(out.text, out.confidence, out.tokens)
     }
 
@@ -226,6 +242,7 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
             }
         }
     } catch (t: Throwable) {
+        lastError = "decoder: " + t.javaClass.simpleName + ": " + (t.message ?: "")
         null
     }
 
@@ -239,6 +256,7 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
             }
         }
     } catch (t: Throwable) {
+        lastError = "joiner: " + t.javaClass.simpleName + ": " + (t.message ?: "")
         null
     }
 
@@ -255,11 +273,16 @@ class NawahAsr(private val ctx: Context, private val dir: File?) : AsrRecognizer
         return best
     }
 
-    private fun softmax(a: FloatArray, at: Int): Double {
+    /**
+     * Probability of [at] within the first [to] logits (the tokens, not the durations). The
+     * duration logits are a different distribution; including them in the normalisation made every
+     * confidence read near zero, and the gate then treated every real sentence as a weak guess.
+     */
+    private fun softmax(a: FloatArray, at: Int, to: Int = a.size): Double {
         var max = a[0]
-        for (v in a) if (v > max) max = v
+        for (i in 0 until to) if (a[i] > max) max = a[i]
         var sum = 0.0
-        for (v in a) sum += exp((v - max).toDouble())
+        for (i in 0 until to) sum += exp((a[i] - max).toDouble())
         return exp((a[at] - max).toDouble()) / sum
     }
 
