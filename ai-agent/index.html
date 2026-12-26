@@ -7132,6 +7132,11 @@ function nvToolOutcomeOf(out){
     if(out.ok===true){return {outcome:'ok',code:''};}
     return {outcome:'aborted',code:''};
   }
+  /* G-02 (تقرير الموثوقية P1): الأداة المش موجودة كانت بترجع نص، والنص كان بيتحسب نجاح —
+     فالسجل يقول «نجحت» على أداة عمرها ما اشتغلت. النصين دول مش نجاح، وليهم كودين. */
+  var txt=String(out);
+  if(txt.indexOf('أداة غير معروفة: ')===0){return {outcome:'fail',code:'not_found'};}
+  if(/^الأداة «[^»]*» متعرّفة بس مش متاحة في النسخة المثبتة دي/.test(txt)){return {outcome:'fail',code:'missing_bridge'};}
   return {outcome:'ok',code:''};
 }
 /* تسجيل النتيجة. فشل التسجيل نفسه ما بيتشفطش: بيتسجل إشارة داخلية محدودة (كود الفشل بس،

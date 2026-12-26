@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-25-96",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "ea198d812f741232e6c3bd0d37e02c40d968df6ddf7dfc95f1978a2ca66c65f2"
+  },
+  "reason": "G-02 (تقرير الموثوقية P1): الأداة المش موجودة أو الناقصة جسرها كانت بترجع نص، وnvToolOutcomeOf كان بيحسب أي نص نجاح — فسجل مكتبة الأدوات يقول «نجحت» على أداة عمرها ما اشتغلت. النصين بقوا فشل بكودين (not_found · missing_bridge) من غير ما شكل الخرج يتغيّر.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٨:٥٦م): «وحاجتين عايزهم بعد كده، بالترتيب: ١) مهلة على مستوى الأداة… ٢) بعدها G-02 وG-03».",
+  "user_evidence": [
+    "docs/audit/RELIABILITY-P1.md (فرع work/baseline-audit-2026-12-26): G-02 «أداة مش موجودة في الصفحة: سلوك runToolCore مع اسم غير معروف مااتأكدش»."
+  ],
+  "approved_at": "2026-12-26T21:11:00+02:00",
+  "expires_at": "2027-01-26T21:11:00+02:00",
+  "guard": false
+}
