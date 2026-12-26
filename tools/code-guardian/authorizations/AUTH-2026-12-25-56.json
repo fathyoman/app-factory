@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-25-56",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "3d2436996de5a1f3f7d86e8d1d42ec2645664cb7b1ab4ab3d57c4665a54fbf38"
+  },
+  "reason": "رفض البوابة على v134: catEngineLine كانت بتنادي NovaBrain.status() والجسر في APK 1359 مالوش غير statusJson(). اتصلحت، واتضاف تست cat-engine-line.test.mjs بيثبت إن الصفحة بتنادي الاسم الموجود فعلًا، وإن GPU/CPU/مفيش موديل محمّل تلات حالات مختلفة.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ١٢:٢٢م): «الإصلاح: JSON.parse(NovaBrain.statusJson()) بدل NovaBrain.status()… صلّح السطر وابعت v135 للبوابة».",
+  "user_evidence": ["الأب: ٢٦ ديسمبر ١٢:٢٢م (إصلاح مطلوب بعد رفض البوابة)."],
+  "approved_at": "2026-12-26T12:22:00+02:00",
+  "expires_at": "2027-01-26T12:22:00+02:00",
+  "guard": false
+}

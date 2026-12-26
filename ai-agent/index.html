@@ -2032,7 +2032,9 @@ function catRamLine(id,installed,ramLabel){
    "none" = مفيش موديل محمّل، وده مش "المعالج" — الفرق بينهم بيتقال. */
 function catEngineLine(){
   var st=null;
-  try{st=JSON.parse((window.NovaBrain&&NovaBrain.status)?NovaBrain.status():'null');}catch(e){st=null;}
+  /* الاسم بالظبط زي ما هو في الـAPK اللي على جهازه (1359): NovaBrain.statusJson().
+     مفيش status() في الجسر — ولو نادينا دالة مش موجودة، الكارت بيقول «مش معروف» وكأن مفيش معلومة. */
+  try{st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');}catch(e){st=null;}
   if(!st||typeof st.backendInUse!=='string'){return ' · المحرك: مش معروف من الجسر';}
   var b=String(st.backendInUse||'').toLowerCase();
   if(b==='none'||!b){return ' · المحرك: مفيش موديل محمّل';}
