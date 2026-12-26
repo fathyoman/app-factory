@@ -34,7 +34,13 @@ class KnowledgeDownloader(
      * إلزامي (مفيش default) عشان محدش ينسى يوصّله — من غيره البصمة لوحدها بتقبل قاعدة تالفة.
      */
     private val verifyDb: (File) -> String?,
-    private val gunzip: (File, File) -> Boolean,
+    /**
+     * التركيب: الأجزاء بالترتيب على استريم واحد → gzip → الملف المفكوك، وبترجّع بصمة المضغوط
+     * اللي عدّى فعلًا (أو null لو فشل). البصمة بتتحسب في نفس القراية عشان الملف المضغوط الكامل
+     * مايتعملش أصلًا (٢٦ ديسمبر): قبل كده كان بيتعمل knowledge-all.gz بحجم ٢.٥ جيجا جنب المفكوك،
+     * وده على تليفون فيه ٨٨ جزء معناه مساحة مش موجودة.
+     */
+    private val unpack: (List<File>, File) -> String? = { parts, dst -> KnowledgeDownloader.unpackStream(parts, dst) },
     private val sha256: (File) -> String = ::sha256Of,
     /** النقلة نفسها — قابلة للحقن عشان تتست حالات الفشل. */
     private val rename: (File, File) -> Boolean = { a, b -> a.renameTo(b) },
@@ -101,42 +107,26 @@ class KnowledgeDownloader(
             shas[p.n] = got
         }
         if (!KnowledgeParts.verified(m, sizes, shas)) return Result(false, "فيه جزء ناقص أو بايظ")
-        /* تجميع: الملف المضغوط الكامل، وبصمته لازم تطابق اللي في المانيفست. */
-        val all = File(dir, "knowledge-all.gz")
-        try {
-            all.delete()
-            all.outputStream().use { out ->
-                for (p in m.parts) partFile(p.n).inputStream().use { it.copyTo(out) }
-            }
-        } catch (t: Throwable) {
-            return Result(false, "التجميع فشل: ${t.message ?: t.javaClass.simpleName}")
-        }
-        val wholeSha = sha256(all)
-        if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
-            all.delete()
-            return Result(false, "بصمة الملف المجمّع مش مطابقة — مفيش تركيب")
-        }
-        /* ترويسة gzip بتتحقق هنا كمان مرة واحدة على الأرشيف المجمّع — الحكم النهائي. */
-        if (!KnowledgeParts.headIsGzip(headOf(all))) {
-            all.delete()
-            return Result(false, "الأرشيف المجمّع مش gzip — الأجزاء اتجمّعت غلط، مفيش تركيب")
-        }
-        /* فك gzip لملف جنب القاعدة، وبعدها نقلة واحدة. القاعدة الشغالة ما بتتلمسش قبل كده. */
+        /* تركيب على استريم واحد: مفيش ملف مضغوط وسيط، والأجزاء ما تتمسحش غير بعد التبديل. */
         val tmp = File(dir, "knowledge-new.db")
-        try {
+        tmp.delete()
+        val parts = m.parts.map { partFile(it.n) }
+        val wholeSha = try { unpack(parts, tmp) } catch (t: Throwable) { null }
+        if (wholeSha == null) {
             tmp.delete()
-            if (!gunzip(all, tmp)) { all.delete(); tmp.delete(); return Result(false, "فك الضغط فشل") }
-        } catch (t: Throwable) {
-            all.delete(); tmp.delete()
-            return Result(false, "فك الضغط فشل: ${t.message ?: t.javaClass.simpleName}")
+            return Result(false, "فك الضغط فشل — مفيش تركيب، والأجزاء زي ما هي")
         }
-        if (!tmp.exists() || tmp.length() <= 0L) { all.delete(); tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
+        if (!KnowledgeParts.shaMatches(m.sha256, wholeSha)) {
+            tmp.delete()
+            return Result(false, "بصمة الأرشيف مش مطابقة — مفيش تركيب")
+        }
+        if (!tmp.exists() || tmp.length() <= 0L) { tmp.delete(); return Result(false, "الملف المفكوك فاضي") }
         /* البصمة بتحكم على الأرشيف، والفحص ده بيحكم على اللي جواه. الاتنين قبل أي تبديل. */
         val dbWhy = try { verifyDb(tmp) } catch (t: Throwable) {
             "مقدرتش أفحص القاعدة المفكوكة: " + (t.message ?: t.javaClass.simpleName)
         }
         if (dbWhy != null) {
-            all.delete(); tmp.delete()
+            tmp.delete()
             return Result(false, "القاعدة المفكوكة مرفوضة: $dbWhy")
         }
         /* التبديل من غير ما نمسح القاعدة الشغالة: القديمة بتتحرك لاسم احتياطي، والجديدة بتاخد
@@ -157,7 +147,6 @@ class KnowledgeDownloader(
                 else "التبديل فشل والقديمة محفوظة في ${bak.name} — محتاجة رجوع يدوي")
         }
         if (movedOld) bak.delete()
-        all.delete()
         for (p in m.parts) partFile(p.n).delete()
         /* مانيفست جديد بعدد أجزاء أقل: الأجزاء القديمة الزيادة بتتشال، مش تفضل تاكل مساحة. */
         staleParts(m).forEach { it.delete() }
@@ -204,6 +193,64 @@ class KnowledgeDownloader(
                 md.digest().joinToString("") { "%02x".format(it) }
             } catch (t: Throwable) { "" }
         }
+
+        /** استريم على ملفات متتالية — التركيب من غير ملف مجمّع وسيط. */
+        private class ConcatStream(private val files: List<File>) : java.io.InputStream() {
+            private var i = 0
+            private var cur: java.io.InputStream? = null
+            private fun next(): Boolean {
+                while (i < files.size) {
+                    val f = files[i++]
+                    if (f.isFile && f.length() > 0) { cur = f.inputStream(); return true }
+                }
+                cur = null
+                return false
+            }
+            override fun read(): Int {
+                while (true) {
+                    val c = cur
+                    if (c == null) { if (!next()) return -1; continue }
+                    val b = c.read()
+                    if (b >= 0) return b
+                    try { c.close() } catch (_: Throwable) {}
+                    cur = null
+                }
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                while (true) {
+                    val c = cur
+                    if (c == null) { if (!next()) return -1; continue }
+                    val n = c.read(b, off, len)
+                    if (n > 0) return n
+                    try { c.close() } catch (_: Throwable) {}
+                    cur = null
+                }
+            }
+            override fun close() {
+                try { cur?.close() } catch (_: Throwable) {}
+                cur = null
+            }
+        }
+
+        /**
+         * التركيب: الأجزاء بالترتيب → gzip → [dst]، وبصمة الأرشيف المضغوط بتتحسب في نفس القراية.
+         * بترجّع البصمة، أو null لو أي خطوة فشلت (ملف بايظ، مش gzip، مساحة خلصت).
+         */
+        fun unpackStream(parts: List<File>, dst: File): String? = try {
+            val BUF = 256 * 1024
+            val md = MessageDigest.getInstance("SHA-256")
+            val cat = ConcatStream(parts)
+            val din = java.security.DigestInputStream(java.io.BufferedInputStream(cat, BUF), md)
+            val gz = GZIPInputStream(din, BUF)
+            dst.outputStream().use { out -> gz.copyTo(out, BUF) }
+            /* أي بايتات مضغوطة ما استهلكهاش فك الضغط (نهاية عضو gzip) بتتحسب برضه،
+               عشان البصمة تبقى على الأرشيف كله زي ما المانيفست بيقول. */
+            val buf = ByteArray(BUF)
+            while (true) { val n = din.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
+            try { gz.close() } catch (_: Throwable) {}
+            try { din.close() } catch (_: Throwable) {}
+            md.digest().joinToString("") { "%02x".format(it) }
+        } catch (t: Throwable) { null }
 
         /** فك gzip من ملف لملف. بيرجّع false لو الملف مش gzip سليم. */
         fun gunzipTo(src: File, dst: File): Boolean = try {
