@@ -222,37 +222,13 @@
    * بيقول مصدره بصراحة: «مكتبة التصوف المشحونة»، مش المكتبة الكبيرة.
    * بيرجع نص جاهز أو null لو المسار ده مش موجود في النسخة دي.
    */
-  function nvkShipped(query) {
-    try {
-      if (!(typeof window !== 'undefined' && window.NovaBrain && window.NovaBrain.askBooks)) { return null; }
-      var raw = window.NovaBrain.askBooks(String(query || ''));
-      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { return null; } }
-      if (!raw || raw.ok === false || raw.inBooks === false) { return null; }
-      var hits = raw.hits || raw.passages || [];
-      if (!hits.length) { return null; }
-      var lines = [];
-      for (var i = 0; i < hits.length && i < 2; i++) {
-        var h = hits[i] || {};
-        var title = String(h.book || h.title || 'بدون عنوان');
-        var ord = (h.ord == null ? null : Number(h.ord));
-        var body = String(h.text || h.passage || h.quote || '').slice(0, 400);
-        lines.push('«' + body + '»\n📖 ' + title + (ord == null ? '' : ' (مقطع ' + (ord + 1) + ')'));
-      }
-      if (!lines.length) { return null; }
-      return 'من مكتبة التصوف المشحونة (١٩ كتاب جوه التطبيق، مش المكتبة الكبيرة):\n\n' + lines.join('\n\n');
-    } catch (e) { return null; }
-  }
-
-  function nvkTool(args) {
+function nvkTool(args) {
     var qq = String((args && (args.query || args.q)) || '').trim();
     if (!qq) { return STATE_TEXT.no_terms; }
     var res = nvkSearch(qq, { limit: (args && args.limit) || 3, disc: args && args.disc });
     var f = nvkFormat(res, { limit: (args && args.limit) || 2 });
-    /* المكتبة الكبيرة مش موجودة؟ المسار المشحون بياخد الدور، والرد بيقول مصدره. */
-    if (!f.ok && (res.state === 'not_downloaded' || res.state === 'no_bridge' || res.state === 'broken')) {
-      var shipped = nvkShipped(qq);
-      if (shipped) { return shipped; }
-    }
+    /* ٢٦ ديسمبر (فتحي): مفيش نص جاهز مشحون يرد بدل المكتبة. لو المكتبة مش موجودة، الأداة بتقول
+       حالتها الحقيقية (f.text) — رسالة نظام، مش رد جاهز على سؤال. */
     if (!f.ok) { return f.text; }
     var head = 'لقيت ' + res.hits.length + ' مقطع في القاعدة:';
     if (res.hits.length === 1) { head = 'لقيت مقطع واحد في القاعدة:'; }
@@ -260,42 +236,14 @@
   }
 
 
-  /* ---- بنك الردود الجاهزة: قبل البحث وقبل أي موديل ---- */
-
   /**
-   * بيرجع {state:'canned', reply, source} أو {state:'personal'|'none'|'no_bridge'}.
-   * الرد الجاهز مصري وقصير، ومصدره (لو موجود) بيتقرا من الكتاب نفسه وقت العرض.
-   */
-  function nvkCanned(question) {
-    var b = bridge();
-    if (!b || typeof b.canned !== 'function') { return { state: 'no_bridge' }; }
-    var st = nvkStatus();
-    if (!st.ready) { return { state: st.state === 'broken' ? 'broken' : 'not_downloaded', status: st }; }
-    var r = parse(b.canned(String(question || '')));
-    if (!r || !r.state) { return { state: 'none' }; }
-    if (r.state === 'canned' && r.source && r.source.title) {
-      r.text = r.reply + '\n\n«' + String(r.source.quote || '').slice(0, 320) + '»\n📖 ' +
-        r.source.title + (r.source.author ? ' — ' + r.source.author : '') +
-        ' (مقطع ' + ((r.source.ord || 0) + 1) + ')';
-    } else if (r.state === 'canned') {
-      /* رد بلا مصدر: بيتعرض زي ما هو، وممنوع نلزق له كتاب. */
-      r.text = r.reply;
-      r.source = null;
-    }
-    return r;
-  }
-
-  /**
-   * الأولوية: بنك الردود ← بحث الكتب ← الموديل.
-   * بيرجع {via:'canned'|'search'|'model', ...}. `model` معناها الصفحة تكمل
-   * بالمسار العادي زي ما هو.
+   * الأولوية: بحث الكتب ← الموديل. مفيش بنك ردود جاهزة خلاص.
+   * بيرجع {via:'search'|'model', ...}. `model` معناها الصفحة تكمل بالمسار العادي زي ما هو.
    */
   function nvkAnswer(question, opts) {
-    var c = nvkCanned(question);
-    if (c.state === 'canned') { return { via: 'canned', state: 'ok', text: c.text, source: c.source, reply: c.reply }; }
-    if (c.state === 'no_bridge' || c.state === 'not_downloaded' || c.state === 'broken') {
-      return { via: 'model', state: c.state, reason: c.state };
-    }
+    /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه… لازم الموديل هو اللي يفكر». بنك الردود كان بيرد
+       قبل البحث وقبل الموديل، فاتشال من هنا خالص — أي سؤال بيروح للبحث في الكتب، ولو مالوش
+       نتيجة واثقة بيكمل للموديل. */
     var r = nvkSearch(question, opts || {});
     var f = nvkFormat(r, { limit: (opts && opts.limit) || 2 });
     if (f.ok) { return { via: 'search', state: 'ok', text: f.text, hits: r.hits }; }
@@ -306,7 +254,7 @@
     VERSION: VERSION, THRESHOLD: THRESHOLD,
     normalize: nvkNormalize, tokens: nvkTokens, groups: nvkGroups, expression: nvkExpression,
     status: nvkStatus, search: nvkSearch, verify: nvkVerify, format: nvkFormat,
-    tool: nvkTool, canned: nvkCanned, answer: nvkAnswer, STATE_TEXT: STATE_TEXT
+    tool: nvkTool, answer: nvkAnswer, STATE_TEXT: STATE_TEXT
   };
   if (typeof window !== 'undefined') { window.NovaKnowledgePage = api; }
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

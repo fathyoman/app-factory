@@ -1,53 +1,94 @@
-/* مفيش رد جاهز على كلمة (٢٤ ديسمبر).
- * فتحي: «لما كلمتها في رسالة تانية لقيتها فاهمة السياق… بس الوحش لما تكون في موضوع
- * وتلاقي كلمة مثبتة عليها، ترد رد جاهز وتخرجني بره الموضوع. عايز كل رسالة تفكر فيها».
- * الحل: البوابات الأربع بقت تحقن الحالة الحقيقية في السياق، والموديل يرد. */
-import test from 'node:test';
+// «مش عايز ردود جاهزه… لازم الموديل هو اللي يفكر» — القاعدة دي محروسة هنا.
+//
+// فتحي قالها مرتين بنفسه: «مش عايز ردود جاهزه عايز اتفكر في الكلام» و«اي كلمات مفتاحيه شيلها»
+// و«لازما الموديل هو اللي يفكر في الحاجه لما ياخد». الرد الجاهز اللي كان بيفتح على كلمة اتشال:
+// بنك الردود في القاعدة، والنص المشحون اللي كان بيرد بدل المكتبة، ورد الذاكرة الجاهز.
+//
+// اللي بيفضل (بأمره): البحث في الكتب بمقاطعه ومصادره (نص حقيقي مش قالب)، ورسائل النظام
+// (فشل/نجاح/حالة) — دي حالة نظام مش رد على كلامه.
+//
+// التشغيل: node --test ai-agent/no-canned-replies.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import test from 'node:test';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const knowledgeSrc = readFileSync(new URL('./nova-knowledge.js', import.meta.url), 'utf8');
 
-test('بوابة الحزم مابتردش رد جاهز — بتحقن الحالة', () => {
-  const at = page.indexOf("if(_t&&!pendingAttach&&nvOtaAsk(_t)){");
-  assert.ok(at > 0, 'البوابة مش موجودة');
-  const seg = page.slice(at, at + 1200);
-  assert.ok(!/addMsg\('bot',_oa\)/.test(seg), 'لسه بيرد رد جاهز');
-  assert.match(seg, /NV_FACTS\.push\('حالة الحزم/, 'مش بيحقن الحالة');
+function loadKnowledge(bridge) {
+  const sb = {
+    window: { NovaBrain: bridge, NovaKnowledge: bridge },
+    console, JSON, String, Number, Object, Array, Math, Date,
+    setTimeout, clearTimeout,
+    localStorage: { getItem: () => null, setItem: () => {} },
+  };
+  sb.window.window = sb.window;
+  vm.createContext(sb);
+  vm.runInContext(knowledgeSrc, sb);
+  return sb.window.NovaKnowledgePage;
+}
+
+const CANNED = {
+  state: 'canned', score: 1,
+  reply: 'أيوه، الرقية الشرعية هي القرآن والأدعية. بص على المقتبس.',
+  source: { item_id: 23, title: 'كتاب قديم', author: 'مؤلف', ord: 9, quote: 'اقتباس' },
+};
+
+test('a message that used to open a canned reply goes to the model instead', () => {
+  /* نفس السؤال اللي كان بيطابق صف في البنك: مفيش بحث واثق → الموديل. */
+  const api = loadKnowledge({
+    status: () => JSON.stringify({ ready: true }),
+    canned: () => JSON.stringify(CANNED),
+    search: () => JSON.stringify({ ok: true, hits: [] }),
+  });
+  const a = api.answer('ايه هي الرقية الشرعية');
+  assert.notEqual(a.via, 'canned', 'الرد لسه جاي من البنك');
+  assert.equal(a.via, 'model', 'السؤال مش رايح للموديل');
 });
 
-test('بوابة الفحص والإصلاح والتشخيص كمان بتحقن', () => {
-  assert.match(page, /NV_FACTS\.push\('قدرة فحص الحزمة/);
-  assert.match(page, /NV_FACTS\.push\('حالة الإصلاح/);
-  assert.match(page, /NV_FACTS\.push\('نتيجة التشخيص/);
-  assert.ok(!/addMsg\('bot',_grep\)/.test(page), 'رد فحص جاهز لسه موجود');
-  assert.ok(!/addMsg\('bot',_fx\)/.test(page), 'رد إصلاح جاهز لسه موجود');
-  assert.ok(!/addMsg\('bot',_sd\)/.test(page), 'رد تشخيص جاهز لسه موجود');
+test('a real passage from the books still answers, with its source', () => {
+  /* البحث مش قالب: مقاطع حقيقية بمصادرها — دي مسموحة ومطلوبة. */
+  const api = loadKnowledge({
+    status: () => JSON.stringify({ ready: true }),
+    canned: () => JSON.stringify(CANNED),
+    search: () => JSON.stringify({ ok: true, hits: [{ conf: 0.72, title: 'كتاب تاني', ord: 1, quote: 'نص من كتاب تاني' }] }),
+  });
+  const a = api.answer('الكتاب بيقول ايه في الصبر');
+  assert.equal(a.via, 'search', 'البحث مش واخد الدور');
+  assert.match(String(a.text), /كتاب تاني/, 'المصدر مش في الرد');
 });
 
-test('الحقائق بتتحقن في السياق اللي الموديل بيشوفه', () => {
-  assert.match(page, /if\(NV_FACTS\.length\)\{sys\+='\\n\\nحالة حقيقية من الجهاز/);
-  assert.match(page, /متسيبش الموضوع اللي المستخدم فيه عشانها/);
+test('the reply bank is gone from the knowledge module, not just skipped', () => {
+  assert.equal((knowledgeSrc.match(/nvkCanned|nvkShipped|canned:/g) || []).length, 0, 'لسه فيه كود بنك ردود في الموديول');
+  assert.doesNotMatch(knowledgeSrc, /b\.canned\(/, 'لسه بينادي البنك');
 });
 
-test('البوابات مابتمنعش الدور: مفيش return جواها', () => {
-  for (const marker of [
-    "if(_t&&!pendingAttach&&nvOtaAsk(_t)){",
-    "if(_t&&!pendingAttach&&nvGateAsk(_t)){",
-    "if(_t&&!pendingAttach&&selfFixAsk(_t)){",
-    "if(_t&&!pendingAttach&&selfDiagAsk(_t)){",
+test('the chat turn never displays a canned reply', () => {
+  assert.doesNotMatch(page, /_kb\.via==='canned'/, 'الصفحة لسه بتعرض رد جاهز');
+  assert.match(page, /_kb&&_kb\.via==='search'&&_kb\.text/, 'مسار الكتب مش مضبوط');
+});
+
+test('the memory answer feeds the context instead of replying', () => {
+  assert.match(page, /if\(_ma&&_ma\.text\)\{NV_FACTS\.push\(/, 'الذاكرة مش بتحقن حقائق');
+  assert.doesNotMatch(page, /addMsg\('bot',_ma\.text\)/, 'الذاكرة لسه بترد بنص جاهز');
+});
+
+test('system messages are still allowed — they are not replies to what he said', () => {
+  /* دي حالة نظام مش رد على كلام فتحي: رسالة الفشل، استرجاع النص للخانة، شارة المصدر. */
+  assert.match(page, /function nvTurnFailText\(/, 'رسالة الفشل اتشالت');
+  assert.match(page, /nvComposerKeep\(/, 'استرجاع النص للخانة اتشال');
+});
+
+test('the command routers that still reply are listed for the next step (v119/v120)', () => {
+  /* دول مش ردود جاهزة على كلام: دول أوامر بتنفّذ شغل، وسيبتهم بأمر الأب لحد ما الأدوات تتعمل. */
+  for (const [name, re] of [
+    ['NovaForge.turn', /NovaForge\.turn\(_t/],
+    ['NovaTasks.turn', /NovaTasks\.turn\(_t/],
+    ['nvModelCmd/nvDlCmd', /nvDlConfirm\(_t\)\|\|nvModelCmd\(_t\)/],
+    ['nvOtaDecision', /nvOtaDecision\(_t\)/],
+    ['nvRepairIntent', /nvRepairIntent\(_t\)/],
   ]) {
-    const at = page.indexOf(marker);
-    assert.ok(at > 0, 'مش لاقي ' + marker);
-    let depth = 0, i = at, end = -1;
-    for (; i < page.length; i++) {
-      if (page[i] === '{') depth++;
-      else if (page[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
-    }
-    const body = page.slice(at, end);
-    assert.ok(!/\breturn\b/.test(body), 'فيه return جوه ' + marker + ' — الدور بيتقطع');
+    assert.match(page, re, name + ' اتشال — ده كان المفروض يستنى v119/v120');
   }
 });

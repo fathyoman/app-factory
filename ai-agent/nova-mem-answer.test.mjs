@@ -99,7 +99,10 @@ const sendIdx = page.indexOf('async function send(source)');
 const hookIdx = page.indexOf('nvMemAnswer(_t,nvMemSearch)', sendIdx);
 const providerIdx = page.indexOf('nvWithRecall', sendIdx);
 check(hookIdx > sendIdx && hookIdx < providerIdx, 'المسار بيتجرب قبل أي نداء للموديل');
-check(/if\(_ma&&_ma\.text\)/.test(page), 'الرد من الذاكرة بيطلع كرسالة عادية');
+/* ٢٦ ديسمبر (فتحي): «لازم الموديل هو اللي يفكر». الذاكرة مابقاش بترد بنص جاهز — اللي فيها
+   بيتحط في السياق، والموديل هو اللي يصيغ الرد. */
+check(/if\(_ma&&_ma\.text\)\{NV_FACTS\.push\(/.test(page), 'الذاكرة بتحقن حقائق بدل ما ترد بنص جاهز');
+check(!/addMsg\('bot',_ma\.text\)/.test(page), 'لسه فيه رد جاهز من الذاكرة');
 
 console.log(failures ? `FAILURES: ${failures}` : 'ALL OK');
 process.exit(failures ? 1 : 0);

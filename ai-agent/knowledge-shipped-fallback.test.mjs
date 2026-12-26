@@ -33,7 +33,9 @@ function load(opts) {
   return sb;
 }
 
-test('the shipped path is tried when the big library is not downloaded', () => {
+/* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». النص المشحون مابقاش بيرد بدل المكتبة: الأداة بتقول
+   حالتها الحقيقية (المكتبة مش منزّلة)، والنص المشحون مابيتعرضش كرد. */
+test('no shipped canned text answers in place of the library', () => {
   const asked = [];
   const sb = load({
     window: {
@@ -46,11 +48,9 @@ test('the shipped path is tried when the big library is not downloaded', () => {
     },
   });
   const out = sb.window.NovaKnowledgePage.tool({ query: 'الكتاب بيقول إيه في الذكر' });
-  assert.equal(asked.length, 1, 'المسار المشحون ماتندهش');
-  assert.ok(out.includes('الفتوحات المكية'), 'اسم الكتاب مش في الرد');
-  assert.ok(out.includes('مكتبة التصوف المشحونة'), 'الرد مش بيقول مصدره');
-  assert.ok(out.includes('مش المكتبة الكبيرة'), 'الرد مش بيفرّق بين المكتبتين');
-  assert.ok(!/not_downloaded|مش منزّلة/.test(out), 'لسه بيرد إنها مش منزّلة');
+  assert.equal(asked.length, 0, 'لسه بينادي المسار المشحون');
+  assert.ok(!out.includes('الفتوحات المكية'), 'نص جاهز مشحون ظهر كرد');
+  assert.ok(!out.includes('مكتبة التصوف المشحونة'), 'لسه بيقول مصدره المشحون');
 });
 
 test('an empty shipped answer falls back to the honest state text', () => {

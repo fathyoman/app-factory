@@ -143,22 +143,21 @@ const CANNED_HIT = {
 };
 const SEARCH_HIT = { conf: 0.71, title: 'كتاب تاني', ord: 1, quote: 'نص من كتاب تاني' };
 
-test('بنك: رد جاهز بمصدره - رد مصري + اقتباس + اسم الكتاب + رقم المقطع', () => {
+/* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه… لازم الموديل هو اللي يفكر». بنك الردود مابقاش بيرد
+   خلاص: لو البنك رجّع رد جاهز، الصفحة بتتجاهله وتمشي على البحث/الموديل. */
+test('بنك: الرد الجاهز مابقاش بيعرض — البحث هو اللي بيرد', () => {
   fakeBridge({ status: { ready: true }, canned: CANNED_HIT, search: { ok: true, hits: [SEARCH_HIT] } });
   const a = k.answer('ايه هي الرقية الشرعية');
-  assert.equal(a.via, 'canned', 'البنك بيسبق البحث');
-  assert.match(a.text, /بص على المقتبس/);
-  assert.match(a.text, /الرحمة في الطب والحكمة لمحة/);
-  assert.match(a.text, /مقطع 10/);
-  assert.match(a.text, /العلاج بالقرآن/);
+  assert.notEqual(a.via, 'canned', 'البنك لسه بيرد على كلام المستخدم');
+  assert.equal(a.via, 'search', 'البحث مش واخد الدور');
+  assert.doesNotMatch(String(a.text || ''), /بص على المقتبس/, 'نص البنك لسه بيظهر');
 });
 
-test('بنك: رد بلا مصدر - مفيش كتاب ملزوق', () => {
-  fakeBridge({ status: { ready: true }, canned: { state: 'canned', reply: 'أنا نوفا، مساعدك.', source: null } });
+test('بنك: رد جاهز من غير بحث = الموديل، مش نص ثابت', () => {
+  fakeBridge({ status: { ready: true }, canned: { state: 'canned', reply: 'أنا نوفا، مساعدك.', source: null }, search: { ok: true, hits: [] } });
   const a = k.answer('مين انت');
-  assert.equal(a.via, 'canned');
-  assert.equal(a.source, null);
-  assert.ok(a.text.indexOf('\u{1F4D6}') < 0, 'مفيش سطر مصدر');
+  assert.notEqual(a.via, 'canned', 'البنك لسه بيرد');
+  assert.equal(a.via, 'model');
 });
 
 test('بنك: سؤال شخصي/متغير بيروح للبحث مش للبنك', () => {
@@ -173,10 +172,10 @@ test('بنك: مفيش مطابقة والبحث ضعيف - بيروح للمو�
   assert.equal(a.via, 'model');
 });
 
-test('الأولوية: بنك ثم بحث ثم موديل', () => {
+test('الأولوية: بحث ثم موديل (مفيش بنك)', () => {
   fakeBridge({ status: { ready: true }, canned: CANNED_HIT, search: { ok: true, hits: [SEARCH_HIT] } });
   const q = 'الرقية الشرعية';
-  assert.equal(k.answer(q).via, 'canned');
+  assert.equal(k.answer(q).via, 'search');
   fakeBridge({ status: { ready: true }, canned: { state: 'none' }, search: { ok: true, hits: [SEARCH_HIT] } });
   assert.equal(k.answer(q).via, 'search');
   fakeBridge({ status: { ready: true }, canned: { state: 'none' }, search: { ok: true, hits: [] } });

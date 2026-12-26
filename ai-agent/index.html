@@ -12677,7 +12677,9 @@ function nvDlWatch(){
     if(_t&&!pendingAttach&&window.NovaKnowledgePage&&NovaKnowledgePage.answer){
       var _kb=null;
       try{_kb=NovaKnowledgePage.answer(_t,{limit:2});}catch(e){_kb=null;}
-      if(_kb&&(_kb.via==='canned'||_kb.via==='search')&&_kb.text){
+      /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
+         بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
+      if(_kb&&_kb.via==='search'&&_kb.text){
         addMsg('me',_t);
         nvBoxClear();
         addMsg('bot',_kb.text);
@@ -13075,19 +13077,13 @@ async function nvOtaAnswer(){
         return;
       }
     }
-    /* سؤال عن حاجة قديمة: الذاكرة المحلية بتجاوب من نصها من غير موديل، أو بتقول «مالقيتش».
-       المسار ده بيشتغل حتى لو مفيش مزود مضبوط، لأنه أصلًا مش محتاج موديل. */
+    /* سؤال عن حاجة قديمة: اللي في الذاكرة بيتحط في السياق، والموديل هو اللي يصيغ الرد.
+       ٢٦ ديسمبر (فتحي): «لازم الموديل هو اللي يفكر». قبل كده كانت الذاكرة بترد بنص جاهز
+       على كلمة («فاكر/قلتلي/آخر مرة») وتقطع الدور — ده بالظبط اللي اتشال. */
     if(_t&&!pendingAttach&&typeof nvMemAnswer==='function'){
       var _ma=null;
       try{_ma=nvMemAnswer(_t,nvMemSearch);}catch(e){_ma=null;}
-      if(_ma&&_ma.text){
-        addMsg('me',_t);
-        nvBoxClear();
-        addMsg('bot',_ma.text);
-        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_ma.text);HIST.push({role:'model',text:_ma.text,ts:Date.now()});}catch(e){}
-        try{if((voiceOn||liveOn)&&window.Android){speakReply(_ma.text);}}catch(e){}
-        return;
-      }
+      if(_ma&&_ma.text){NV_FACTS.push('اللي في ذاكرة فتحي عن الموضوع ده (من رسايله هو — استخدمه لو له لازمة، وصيغه بكلامك):\n'+String(_ma.text).slice(0,1200));}
     }
   }catch(e){}
   if(busy||!ready){
