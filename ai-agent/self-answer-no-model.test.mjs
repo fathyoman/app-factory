@@ -67,3 +67,54 @@ test('سؤال مش عن نفسها: الفرع مابيتدخلش (المودي
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(calls.msgs, [], 'رد من الخريطة على سؤال مش عن نفسها');
 });
+
+/* التست اللي فوق بيحط جواب جاهز مكان nvSelfGapAnswer. ده بيسأل السؤال الأهم:
+   هل المطابقة الحقيقية بتفتح المسار للسؤالين اللي الأب سمّاهم؟ فبنجيب nvSelfGapAnswer
+   نفسها من الصفحة، ونشغّل نفس الفرع، ونفس الموديل الوهمي اللي بيرمي. */
+function realMatcher() {
+  function grab(n) {
+    const i = page.indexOf('function ' + n + '(');
+    assert.ok(i > 0, n + ' مش موجودة');
+    let d = 0;
+    for (let j = page.indexOf('{', i); j < page.length; j++) {
+      if (page[j] === '{') d++;
+      else if (page[j] === '}') { d--; if (!d) return page.slice(i, j + 1); }
+    }
+    return '';
+  }
+  const MAP = { counts: { screens: 18, buttons: 197, bridges: 18, permissions: 29, tools: 96 }, boundaries: [{ id: 'x', short: 'قراية الصور' }] };
+  const sb = { console, String, Object, Number, Array, RegExp, SELFMAP: MAP, selfMapReady: () => true, nvSeeA11y: () => true, exactState: () => 'granted', window: null };
+  sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP)=/.test(l)).join('\n');
+  vm.runInContext(vars + '\n' + grab('nvSelfServices') + '\n' + grab('nvSelfGapAnswer') + '\nglobalThis.__g=nvSelfGapAnswer;', sb);
+  return sb.__g;
+}
+
+for (const q of ['إنتي بتعرفي تعملي ايه على الموبايل', 'عندك أدوات على الموبايل؟', 'إيه اللي ناقصك؟']) {
+  test('مطابقة حقيقية + فرع حقيقي: «' + q + '» ⇒ صفر نداء موديل', async () => {
+    const real = realMatcher();
+    const answer = real(q);
+    assert.ok(answer, 'المطابقة الحقيقية مافتحتش المسار للسؤال: ' + q);
+    const calls = { provider: 0, msgs: [], busy: 0 };
+    const sb = {
+      console, String, Object, Number, JSON, Date,
+      text: q, shown: q, tint: null, thinking: { classList: { remove() {} }, textContent: '' },
+      HIST: [], DB: { add: async () => {} }, voiceOn: false, liveOn: false, window: null,
+      _pre: answer, nvSelfGapAnswer: real,
+      addMsg: (cls, txt) => { calls.msgs.push([cls, txt]); },
+      nvLog: () => {}, novaSetBusy: () => { calls.busy++; }, clearInterval: () => {}, speakReply: () => {},
+      nvAsk: () => { calls.provider++; throw new Error('MODEL CALLED'); },
+      nvAskProvider: () => { calls.provider++; throw new Error('MODEL CALLED'); },
+      chatGeminiInner: () => { calls.provider++; throw new Error('MODEL CALLED'); },
+      repairAsk: () => { calls.provider++; throw new Error('MODEL CALLED'); },
+    };
+    sb.window = sb; sb.globalThis = sb;
+    vm.createContext(sb);
+    vm.runInContext('(async function(){\n' + branch() + '\n})()', sb);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(calls.provider, 0, 'الموديل اتندى في: ' + q);
+    assert.deepEqual(calls.msgs, [['bot', answer]], 'الرد مامشيش: ' + JSON.stringify(calls.msgs));
+    assert.ok(calls.busy >= 1, 'حالة الانتظار ماقفلتش');
+  });
+}
