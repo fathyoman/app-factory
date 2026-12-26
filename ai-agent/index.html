@@ -8381,6 +8381,21 @@ async function runTool(name,args,opts){
 }
 async function runToolCore(name,args,opts){
   var kind=gateKind(name),t0=Date.now(),snap=null;
+  /* G-02: اسم مش في قايمة الأدوات مش فعل. قبل كده كان بيرجع نص عادي، و`nvToolOutcomeOf` بتحسب
+     أي نص غير فاضي «نجاح»، و`TASKLEDGER` بيسجّله «اتعمل خلاص» — يعني أداة مش موجودة كانت
+     بتتسجل ناجحة وتمنع المحاولة التانية بعد تصحيح الاسم. دلوقتي: تسجيل صريح، وبره الليدجر. */
+  var _knownTool=true;
+  try{_knownTool=(window.TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations||[]).some(function(f){return !!f&&f.name===name;});}
+  catch(e){_knownTool=true;}
+  if(!_knownTool){
+    var _miss='أداة غير معروفة: '+name+' — مش في قايمة أدوات النسخة دي، ومش هحاول أنفذها. اختار أداة من القايمة، أو قول لفتحي إنها ناقصة.';
+    /* نفس اللي المسار العادي بيعمله (8352): الأداة المرفوضة بتظهر في سطر «الخطوات دي فشلت». */
+    try{THINK.fail++;THINK.failed=(THINK.failed?THINK.failed+'، ':'')+String(name);}catch(e){}
+    try{nvRecord(name,args,_miss,{state:'refused',code:'unknown_tool',startedAt:t0});}catch(e){}
+    try{nvToolbookNote(name,'fail','unknown_tool');}catch(e){}
+    try{gateNote(name,'read',false,'أداة غير معروفة',Date.now()-t0);}catch(e){}
+    return _miss;
+  }
   /* أثر من أداة مركّبة بياخد مفتاح فريد لكل تنفيذ: السؤال مرتين والموافقة مرتين لازم يتنفذوا
      مرتين. الدمج بالتكرار في نفس المهمة مالوش دعوة بقرار فتحي على الأثر ده. */
   var _lk=(opts&&opts.composeEffect)?('compose:'+opts.composeEffect):ledgerKey(name,args);
@@ -8840,6 +8855,9 @@ async function selfDiagRun(){
   var works=0,fails=0,off=0;
   for(var k=0;k<SELF_TOOLS.length;k++){
     var nm=SELF_TOOLS[k],res='';
+    /* G-02: نداء مباشر لـrunToolInner من الفحص الذاتي — بيعدّي من غير فحص الاسم في runToolCore.
+       ده مقبول هنا لأن SELF_TOOLS قايمة ثابتة كلها متصرّحة في TOOLS. أي نداء مباشر جديد لازم
+       يكون بنفس الشرط، وإلا أداة مش موجودة هتتنفذ وتتسجل نجاح. */
     try{res=await runToolInner(nm,{});}
     catch(e){res='خطأ: '+((e&&e.message)||e);}
     var verdict=selfDiagToolVerdict(nm,res);

@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2026-12-26-02",
+  "surfaces": [
+    "navigation",
+    "voice-engine"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "0148a7ec915805fd38a68d162d0257cbc47d77ea9068a78c00d6427f68cb5f8c"
+  },
+  "reason": "G-02: أداة مش موجودة كانت بتتسجل نجاح (nvToolOutcomeOf بتحسب أي نص ok) وبتتحط في ليدجر المهمة «اتعملت خلاص»، فتمنع إعادة المحاولة بعد تصحيح الاسم. بقت unknown_tool وبره الليدجر وبتظهر في THINK.failed. مراجعة مستقلة من بوابة الجودة: PASS (9 فشل من 13 قبل، 13/13 بعد).",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-26T17:01:00+02:00",
+  "expires_at": "2026-12-27T17:01:00+02:00",
+  "guard": false
+}
