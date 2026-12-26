@@ -1,0 +1,13 @@
+{
+  "id": "AUTH-2026-12-26-03",
+  "surfaces": ["android-tools"],
+  "files": ["app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt"],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt": "40bc52083b1996d7886be97f4cec6d881c910fd6164ec3eacb9a180e36134c4b"
+  },
+  "reason": "G-01 (إعادة بناء على main 629f9c91): نجاح بنتيجة فاضية كان بيتسجل OK — بما فيه WebFetchTool اللي كانت بترجّع «(فاضي)». بقى INCONCLUSIVE والموديل بيتبلّه يتحقق. الثابت الجديد جوه الـcompanion object الموجود، مفيش companion تاني. مراجعة مستقلة من بوابة الجودة: PASS.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-26T17:22:00+02:00",
+  "expires_at": "2026-12-27T17:22:00+02:00",
+  "guard": false
+}
