@@ -5429,6 +5429,13 @@ var TOOLS=[{function_declarations:[
  {name:'open_link',description:'Open a web link in the device browser',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
  {name:'share_text',description:'Open the share sheet to share text with other apps',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
  {name:'copy_text',description:'Copy text to the clipboard',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
+ {name:'apply_update',description:'Apply the update bundle waiting for his decision. Asks first; applying happens on his «أطبّق».',parameters:{type:'OBJECT',properties:{}}},
+ {name:'download_model',description:'Download one on-device brain model. which = size label or model id. Big ones wait for his yes.',parameters:{type:'OBJECT',properties:{which:{type:'STRING'}},required:['which']}},
+ {name:'download_library',description:'Download the big book library (gigabytes). Asks first; starts on his yes.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'list_apps',description:'List the apps installed on this phone, read from the app bridge.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'see_toggle',description:'Read «شوف معايا» state; pass on=true/false to switch it.',parameters:{type:'OBJECT',properties:{on:{type:'BOOLEAN'}}}},
+ {name:'self_repair',description:'Nova self-repair. Asks first; runs on his «صلّح نفسك».',parameters:{type:'OBJECT',properties:{}}},
+ {name:'check_engine',description:'Report the on-device engine: tier, installed, RAM, verdict.',parameters:{type:'OBJECT',properties:{}}},
  {name:'calc',description:'Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of mental math',parameters:{type:'OBJECT',properties:{expression:{type:'STRING'}},required:['expression']}},
  {name:'now',description:'Get the current date, weekday and time in Cairo',parameters:{type:'OBJECT',properties:{}}},
  {name:'device_info',description:'Get phone model and Android version',parameters:{type:'OBJECT',properties:{}}},
@@ -5514,13 +5521,13 @@ var TOOLS=[{function_declarations:[
    هو مين، وبيعمل ايه، وكل حاجة مقفولة ومحتاجة ايه. ممنوع يتكتب فيه وعد بحاجة مش موجودة.
    الاختبار: ai-agent/capabilities.test.mjs بيفشل لو الخريطة والأدوات اختلفوا. */
 var CAP_GROUPS=[
- {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest','selfmap'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
+ {t:'نفسك وقدراتك',tools:['capabilities','self_check','day_digest','selfmap','self_repair','check_engine','apply_update'],u:'تسأل نفسك انت بتقدر تعمل ايه دلوقتي، أو تفحص أخطاءك الأخيرة، أو تفتكر اللي حصل النهاردة، أو تعمل تشخيص كامل لنفسها: عندها ايه ومش عندها ايه وكل حاجة شغالة ولا لأ وليه (لو فتحي قال «اعملي تشخيص لنفسك»)'},
  {t:'الملاحظات والمعرفة',tools:['save_note','fact_add','list_notes','recall','inspect_screen','kb_add','kb_search','decision_add','decision_search'],u:'تحفظ ملاحظة وتقراها، تدوّر في مكتبة المعارف الشخصية وفي القرارات القديمة'},
  {t:'التذكيرات والمهام',tools:['schedule_reminder','list_reminders','cancel_reminder','add_task','list_tasks','complete_task'],u:'تذكير بعد وقت، وقايمة مهام بأولويات',n:'محتاجة إذن الإشعارات؛ ولو المنبه الدقيق مقفول التذكير ممكن يتأخر'},
  {t:'الروتين اليومي',tools:['add_routine','list_routines','remove_routine'],u:'روتين بميعاد وكلام بيتنفذ لما يفتح التطبيق بعد الميعاد'},
  {t:'الكتب والمراجع',tools:['study_doc','salma_search'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تحفظ خطوات نجحت كمهارة يعيد استخدامها'},
- {t:'الموبايل',tools:['connect_phone','phone_control','send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
+ {t:'الموبايل',tools:['download_model','download_library','list_apps','see_toggle','connect_phone','phone_control','send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
  {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراءة صفحة، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت'},
@@ -5887,9 +5894,9 @@ var NV_ROUTE_GROUPS=[
   w:{'كاميرا':2,'كميرا':2,'صوره':2,'صور':2,'سيلفي':3,'فوتو':2,'=التقط':2}},
  {id:'voice',tools:['speak','voice_note','play_music','stop_music','set_volume'],
   w:{'صوت':2,'اغنيه':3,'موسيقي':3,'=غني':2,'فويس':3,'=نوت':3,'اسمع':2}},
- {id:'control',tools:['connect_phone','phone_control','capabilities','device_info','phone_task','open_app'],
+ {id:'control',tools:['connect_phone','phone_control','capabilities','device_info','phone_task','open_app','see_toggle'],
   w:{'وصّل':3,'وصل':2,'اربط':3,'اقرن':3,'قرن':2,'التصحيح':3,'تصحيح':2,'لاسلكي':3,'شيزوكو':3,'شيزوكو':3,'قدرات':2,'القدرات':3,'تحكم':2,'التحكم':3,'موبايل':1}},
- {id:'app',tools:['connect_phone','phone_control','open_app','phone_task','inspect_screen','fill_form','device_info','now'],
+ {id:'app',tools:['connect_phone','phone_control','open_app','phone_task','inspect_screen','fill_form','device_info','now','list_apps'],
   w:{'يوتيوب':3,'واتساب':3,'تلجرام':3,'تليجرام':3,'فيسبوك':3,'فيس':2,'انستجرام':3,'انستا':3,'تيك':3,
      'تويتر':2,'خرائط':3,'خرايط':3,'جيميل':3,'تطبيق':2,'برنامج':2,'ابليكيشن':2,'افتح':1,'شغل':1,'اقفل':1,'ادخل':1}},
  {id:'appfiles',tools:['selfmap','read_file','capabilities','recall'],
@@ -5897,10 +5904,12 @@ var NV_ROUTE_GROUPS=[
   ph:[[/(?:^| )ملفات التطبيق(?= |$)|(?:^| )ملفات نوفا(?= |$)|(?:^| )ملفات البرنامج(?= |$)/,4]]},
  {id:'project',tools:['project_new','project_task','project_status','project_log','time_log','create_file','build_app'],
   w:{'مشروع':3,'مشاريع':3,'=كود':3,'برمجه':3,'ابني':2,'تطبيق':2,'ملف':2,'اعمل':1,'اكتبلي':1,'=وقت':1}},
- {id:'settings',tools:['phone_task','inspect_screen','capabilities','selfmap','device_info','net_check','backup_data','connect_phone','phone_control'],
+ {id:'model',tools:['download_model','check_engine','apply_update','device_info','capabilities'],
+  w:{'موديل':3,'موديلات':3,'دماغ':3,'=محرك':3,'محرك':3,'رام':2,'حجم':2,'=تنزيل':2,'نزّل':2,'نزل':2,'تنزيل':2,'تحديث':2,'=اصدار':2}},
+ {id:'settings',tools:['phone_task','inspect_screen','capabilities','selfmap','device_info','net_check','backup_data','connect_phone','phone_control','download_library'],
   w:{'اعدادات':3,'اعداد':2,'ظبط':2,'ضبط':2,'مفتاح':2,'مفاتيح':2,'نسخه':2,'احتياطيه':2,'شبكه':3,'واي':3,'فاي':3,
      'داتا':2,'=نت':3,'مساحه':2,'تخزين':2,'اصدار':2,'تحديث':2,'اندرويد':2,'=الجهاز':2,'موبايل':1}},
- {id:'self',tools:['selfmap','capabilities','self_check','day_digest','net_check'],
+ {id:'self',tools:['selfmap','capabilities','self_check','day_digest','net_check','self_repair'],
   w:{'=عندك':3,'بتعرفي':3,'بتقدري':3,'قدراتك':3,'نفسك':3,'انتي':3,'بتخزني':3,'خريطه':2,'=بتشتغلي':2,'=عندها':2,'=انت':2,'=مين':1,'=فين':2}},
  {id:'din',tools:['adhan','tasbeeh','wird_log','hifz_log','muhasaba'],
   w:{'اذان':3,'صلاه':3,'مواقيت':3,'فجر':2,'مغرب':2,'تسبيح':3,'سبح':2,'=ورد':3,'قران':3,'محاسبه':3,'اذكار':3}},
@@ -8000,6 +8009,56 @@ async function runToolInner(name,args){
     return _dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.';
   }
   if(name==='capabilities'){return capText()+'\n\nالحالة دلوقتي:\n'+capStatus();}
+  /* ---- سبع أدوات بتنادي نفس الكود الموجود، مش نسخة تانية منه ---- */
+  if(name==='apply_update'){
+    var _otp=null;try{_otp=nvOtaPendingGet();}catch(e){_otp=null;}
+    if(!_otp){return 'مفيش حزمة مستنية دلوقتي. لو فيه تحديث نزل، بيوصلك في الشات وأنا بسألك قبل ما أطبّق.';}
+    /* مش بنطبّق: بنسأل نفس السؤال، والتطبيق بيحصل على «أطبّق» من فتحي (nvOtaDecision). */
+    return 'حزمة v'+_otp.ver+' نزلت وجاهزة. أطبّقها ولا أمسحها؟';
+  }
+  if(name==='download_model'){
+    var _dm=String((args&&(args.which||args.model))||'').trim();
+    if(!_dm){return 'أنهي موديل أنزّل؟ '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ');}
+    var _dr=null;try{_dr=nvDlCmd('نزّل '+_dm);}catch(e){_dr=null;}
+    if(!_dr){return 'الحجم ده مش في النسخة اللي على الموبايل. المتاح: '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ')+'.';}
+    if(_dr.action==='start'&&Number(_dr.bytes||0)>=NV_DL_BIG){
+      /* ٢ جيجا مش بتتنزّل من غير كلمة منه: بنسأل، والتنزيل بيبدأ على «نزّل» (nvDlConfirm). */
+      try{localStorage.setItem('aiDlPending',JSON.stringify({target:_dr.target,bytes:_dr.bytes,at:Date.now()}));}catch(e){}
+      return 'هنزّل '+_dr.target+' ('+nvMb(_dr.bytes)+'). أبدأ؟';
+    }
+    return _dr.reply||'مش قادر أبدأ التنزيل دلوقتي.';
+  }
+  if(name==='download_library'){
+    var _K=null;try{_K=window.NovaKnowledge||null;}catch(e){_K=null;}
+    if(!_K||!_K.downloadParts){return 'تنزيل المكتبة محتاج نسخة أحدث من التطبيق — جسر المكتبة مش موجود في النسخة دي.';}
+    /* جيجابايت: بنسأل الأول، والتنزيل بيمشي على مساره الموجود لما يقول «نزّل المكتبة». */
+    return 'المكتبة الكبيرة تنزيلها كبير. أبدأ أنزّلها؟ قول «نزّل المكتبة» وأنا أمشي وأقولك كل مرحلة.';
+  }
+  if(name==='list_apps'){
+    var _ap=nvAppsList();
+    if(!_ap||!_ap.length){return 'مش قادر أقرا قايمة التطبيقات من الموبايل دلوقتي — الجسر مش بيرد.';}
+    return 'التطبيقات على الموبايل ('+_ap.length+'):\n'+_ap.map(function(x){return '- '+String((x&&(x.label||x.name||x.pkg))||x);}).join('\n');
+  }
+  if(name==='see_toggle'){
+    var _so=(args&&typeof args.on==='boolean')?args.on:null;
+    if(_so===null){try{nvSeeA11y();}catch(e){}return 'شوف معايا: '+(SEE.on?'شغالة':'مقفولة')+(SEE.a11y===false?' — وخدمة نوفا مش مفعّلة في إعدادات تسهيل الاستخدام.':'.');}
+    if(_so!==!!SEE.on){try{seeTog();}catch(e){return 'مقدرتش أبدّل «شوف معايا»: '+((e&&e.message)||e);}}
+    return 'شوف معايا بقت '+(SEE.on?'شغالة':'مقفولة')+'.';
+  }
+  if(name==='self_repair'){
+    /* الإصلاح بيغيّر حاجات على الجهاز: بيسأل الأول، والتنفيذ على «صلّح نفسك» (nvRepairIntent). */
+    return 'أصلّح نفسي؟ هفحص الأخطاء اللي حصلت وأصلّح اللي أقدر عليه وأقولك اللي ماقدرتش. قول «صلّح نفسك» وأنا أبدأ.';
+  }
+  if(name==='check_engine'){
+    var _es=nvBrainSt()||{},_et=nvBrainTiers()||[];
+    var _ev='';try{_ev=nvTierVerdict(_es)||'';}catch(e){_ev='';}
+    var _lines=['حالة المحرك: '+(String(_es.state||'')||'مش مقروءة')];
+    if(_es.percent!=null&&Number(_es.percent)>0&&String(_es.state||'')!=='READY'){_lines.push('نزّل '+_es.percent+'٪');}
+    if(_es.totalMemMb){_lines.push('رام الموبايل: '+_es.totalMemMb+' ميجا، الفاضي '+(_es.availRamMb||0)+' ميجا');}
+    _lines.push('الأحجام: '+(_et.length?_et.map(function(x){return x.label+' ('+x.model+' '+x.sizeLabel+')'+(x.installed?' منزّل':' مش منزّل');}).join(' · '):'الجسر مش بيرد'));
+    if(_ev){_lines.push(_ev);}
+    return _lines.join('\n');
+  }
   if(name==='research'){return await nvResearch(args.question||args.q||'');}
   if(name==='voice_note'){return await nvVoiceNote(args.text||'');}
   if(name==='read_file'){return await nvReadFile(args.path||args.file||'');}

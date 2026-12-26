@@ -1,0 +1,60 @@
+/* الأدوات السبعة اللي الموديل بيناديها (v125).
+ *
+ * اللي بيتأكد منه: كل أداة ليها تعريف في TOOLS، وليها منفّذ في runToolInner بينادي نفس الكود
+ * الموجود (مش نسخة تانية)، والأدوات الخطيرة بتسأل الأول ومش بتنفّذ من جوه الأداة، والتعريفات
+ * بتتحقن في السياق بالتوجيه مش كلها في كل دور.
+ *
+ * اللي مابيتأكدش منه: إن الموديل بيناديها فعلًا على الجهاز — ده بيتقاس على التليفون.
+ * التشغيل: node --test ai-agent/nova-tools-v125.test.mjs */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+const NEW = ['apply_update', 'download_model', 'download_library', 'list_apps', 'see_toggle', 'self_repair', 'check_engine'];
+
+function bodyOf(name) {
+  const i = page.indexOf("if(name==='" + name + "'){");
+  assert.ok(i > 0, 'منفّذ الأداة مش موجود: ' + name);
+  return page.slice(i, page.indexOf("\n  if(name==='", i + 10) > 0 ? page.indexOf("\n  if(name==='", i + 10) : i + 3000);
+}
+
+test('كل أداة ليها تعريف في TOOLS', () => {
+  for (const n of NEW) {
+    assert.match(page, new RegExp("\\{name:'" + n + "',description:"), 'التعريف مش موجود: ' + n);
+  }
+});
+
+test('كل أداة ليها منفّذ في runToolInner', () => {
+  for (const n of NEW) { bodyOf(n); }
+});
+
+test('الخطيرة بتسأل ومش بتنفّذ من جوه الأداة', () => {
+  assert.doesNotMatch(bodyOf('apply_update'), /nvOtaApply\(/, 'apply_update بيطبّق بنفسه');
+  assert.match(bodyOf('apply_update'), /nvOtaPendingGet\(/, 'apply_update مش بيقرا الحزمة المستنية');
+  assert.doesNotMatch(bodyOf('self_repair'), /nvSelfRepair\(/, 'self_repair بيصلّح من غير تأكيد');
+  assert.doesNotMatch(bodyOf('download_library'), /nvDlRun\(|downloadParts\(/, 'download_library بينزّل من غير تأكيد');
+  /* الموديل: الكبير بيسأل، والصغير بيمشي زي الكود */
+  const dm = bodyOf('download_model');
+  assert.match(dm, /NV_DL_BIG/, 'download_model مابيفرقش بين كبير وصغير');
+  assert.match(dm, /aiDlPending/, 'download_model مابيسجّلش طلب مستني');
+});
+
+test('قراءة بس: list_apps وcheck_engine وsee_toggle', () => {
+  assert.match(bodyOf('list_apps'), /nvAppsList\(/, 'list_apps مش بيقرا من الجسر');
+  assert.match(bodyOf('check_engine'), /nvBrainSt\(\)/, 'check_engine مش بيقرا حالة المحرك');
+  assert.match(bodyOf('see_toggle'), /seeTog\(/, 'see_toggle مش بيبدّل الحالة');
+});
+
+test('التعريفات بتتحقن بالتوجيه، مش كلها في كل دور', () => {
+  const groups = /var NV_ROUTE_GROUPS=\[[\s\S]*?\n\];/.exec(page)[0];
+  const general = /var NV_ROUTE_GENERAL=\[[^\]]*\];/.exec(page)[0];
+  for (const n of ['download_model', 'check_engine', 'apply_update', 'list_apps', 'see_toggle', 'self_repair', 'download_library']) {
+    assert.ok(groups.includes("'" + n + "'"), 'الأداة مش في أي مجموعة توجيه: ' + n);
+    assert.ok(!general.includes("'" + n + "'"), 'الأداة بقت في القايمة العامة (بتتحقن دايمًا): ' + n);
+  }
+  assert.match(page, /NV_ROUTE_CAP=15/, 'سقف الأدوات اتغير');
+});

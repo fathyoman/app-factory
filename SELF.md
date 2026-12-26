@@ -42,9 +42,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:3216
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11249
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:11308
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:13866
+- **الشاشة الحية** (live) — ai-agent/index.html:13925
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
@@ -456,7 +456,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (89)
+## الأدوات (96)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -471,6 +471,13 @@
 | open_link | Open a web link in the device browser |  |
 | share_text | Open the share sheet to share text with other apps |  |
 | copy_text | Copy text to the clipboard |  |
+| apply_update | Apply the update bundle waiting for his decision. Asks first; applying happens on his «أطبّق». |  |
+| download_model | Download one on-device brain model. which = size label or model id. Big ones wait for his yes. |  |
+| download_library | Download the big book library (gigabytes). Asks first; starts on his yes. |  |
+| list_apps | List the apps installed on this phone, read from the app bridge. |  |
+| see_toggle | Read «شوف معايا» state; pass on=true/false to switch it. |  |
+| self_repair | Nova self-repair. Asks first; runs on his «صلّح نفسك». |  |
+| check_engine | Report the on-device engine: tier, installed, RAM, verdict. |  |
 | calc | Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men |  |
 | now | Get the current date, weekday and time in Cairo |  |
 | device_info | Get phone model and Android version |  |

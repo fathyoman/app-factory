@@ -33,6 +33,14 @@
   /* Per tool: state, evidence checker, verdict, what checked it, handle prefix, capability.
      Only what the code can back is claimed; the rest is left to the default. */
   var C = {
+    /* ---- v125: أدوات الموديل الجديدة. الخطيرة بتسأل الأول، فالأثر الحقيقي بيحصل على تأكيده. ---- */
+    list_apps:         { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
+    check_engine:      { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
+    see_toggle:        { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
+    apply_update:      { s: 'D', h: 'pkg', ck: 'pkg', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    download_model:    { s: 'D', h: 'installer', ck: 'job', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    download_library:  { s: 'D', h: 'installer', ck: 'job', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
+    self_repair:       { s: 'D', h: 'agent', ck: 'agent_state', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     /* ---- phone ---- */
     open_app:          { s: 'D', h: 'pkg', ck: 'foreground', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     /* الاتصال: شاشة الاتصال بتتفتح بالرقم جاهز، والمكالمة نفسها مش بتخرج من هنا — هو اللي يدوس. */
