@@ -41,7 +41,7 @@ test('every streamed chunk refreshes the idle clock and keeps the partial text',
 
 test('the abort path keeps what arrived before it says it failed', () => {
   const keep = page.indexOf("_kept=await nvKeepPartialReply('deadline abort')");
-  const msg = page.indexOf('الرد ما وصلش بعد محاولتين');
+  const msg = page.indexOf('حاولت مرتين على كل مزود');
   assert.ok(keep > 0 && msg > keep, 'رسالة الفشل بتسبق حفظ اللي وصل');
   assert.ok(page.includes('اللي وصل من الرد قبل القطع محفوظ'), 'المستخدم مش عارف إن اللي وصل اتحفظ');
 });

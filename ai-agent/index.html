@@ -2301,6 +2301,20 @@ function brainClean(t){
   s=s.replace(/\s*\[manager#[^\]]*\]/g,'').replace(/^generation failed:\s*[A-Za-z.]*\s*:?\s*/,'').trim();
   return s;
 }
+/* سبب الفشل بكلام بشري. __nvAbort__ وأمثاله أكواد داخلية، مش سبب يفهمه فتحي
+   (٢٦ ديسمبر: «__nvAbort__ مش سبب»). */
+function nvWhyHuman(e){
+  var s=String(e==null?'':e).trim();
+  if(!s){return 'مفيش تفاصيل من المزود';}
+  if(s.indexOf('__nvAbort')>=0||s==='__nvAbort__'){return 'الطلب اتقطع قبل ما يوصل رد (مهلة أو انقطاع)';}
+  if(/__nvConsent/.test(s)){return 'مشاركة الذاكرة مقفولة';}
+  if(/timeout|مهلة|deadline/i.test(s)){return 'مهلة الشبكة خلصت قبل الرد';}
+  if(/failed to fetch|networkerror|network error|انقطاع|offline/i.test(s)){return 'الشبكة قطعت في نص الطلب';}
+  if(/429|rate.?limit|quota/i.test(s)){return 'حد الطلبات عند المزود';}
+  if(/50[0-9]|502|503|504/.test(s)){return 'مشكلة مؤقتة عند المزود';}
+  if(/401|403|api.?key|unauthor/i.test(s)){return 'المفتاح مرفوض أو مش مفعّل';}
+  return s.slice(0,160);
+}
 function brainHuman(t){
   var s=brainClean(t);
   if(!s){return '';}
@@ -12880,7 +12894,7 @@ async function nvOtaAnswer(){
     /* الدوسة كانت بتضيع في صمت: الرسالة ما بتتبعتش، والنص بيفضل واقف، والرد القديم بيوصل —
        فيبان كأن الرسالة اتبعتت واترد عليها. بنقولها، وبنرجّع النص مكانه. */
     var _ci=document.getElementById('input');
-    return nvComposerKeep(_ci?_ci.value:'',busy?'\u23f3 لسه برد على الرسالة اللي قبلها — النص بتاعك في الخانة، ابعت تاني لما أخلص.':'\u23f3 التطبيق لسه بيجهّز — النص بتاعك في الخانة.');
+    return nvComposerKeep(_ci?_ci.value:'',busy?'\u23f3 لسه برد على الرسالة اللي قبلها — النص بتاعك في الخانة ومحفوظ، وهكمّل عليه أول ما أخلص.':'\u23f3 التطبيق لسه بيجهّز — النص بتاعك في الخانة.');
   }
   var _pt=source==='typed'?String(_t||''):'';
   var _pre=corePreflight(source,voiceOn,liveOn,_pt,!!pendingAttach);
@@ -13341,6 +13355,19 @@ function nvTurnPrompt(p){
       if(pi<nvPlan.length-1){addStep('🔁 '+String(res.err||res.name+' فشل').slice(0,190)+' | بجرب '+provCfg(nvPlan[pi+1]).name);}
     }
     }
+    /* محاولة تانية لوحدها: فاصل متزايد، ومفيش طلب من المستخدم يبعت تاني (فتحي، ٢٦ ديسمبر). */
+    if(reply===null&&!nvTurnAborted()){
+      try{
+        await new Promise(function(r){setTimeout(r,2000);});
+        for(var pj=0;pj<nvPlan.length&&reply===null;pj++){
+          if(!nvCloudSendAllowed(nvSendCarriesMemory)){break;}
+          var res2=await nvAskProvider(nvPlan[pj],__nvCtl);
+          try{nvLog('t','retry '+nvPlan[pj]+' ok='+!!(res2&&res2.ok));}catch(e){}
+          if(res2&&res2.ok){reply=res2.reply;srcModel=res2.model||'';srcTag='بعد إعادة محاولة';break;}
+          if(res2&&res2.err){lastErr=res2.err;}
+        }
+      }catch(e){try{nvLog('err','retry pass: '+((e&&e.message)||e));}catch(_){}}
+    }
     window.__nvStream=null;window.__nvSpeakStream=false;window.__nvGroupTurn=false;
     /* المهلة ضربت: رسالة واحدة، والدور بيقفل. أي محاولة تانية بعد كده بتخلي الواحد يستنى دقيقة
        زيادة بعد ما الطلب اتلغى أصلًا. */
@@ -13348,13 +13375,13 @@ function nvTurnPrompt(p){
       /* اللي وصل قبل القطع بيتحفظ في السياق قبل أي كلام عن الفشل. */
       var _kept=false;
       try{_kept=await nvKeepPartialReply('deadline abort');}catch(e){_kept=false;}
-      /* المحاولة التانية ضربت كمان: السبب الحقيقي اللي اتسجل، مش «ابعت تاني» وبس. */
+      /* المحاولة التانية ضربت كمان: السبب الحقيقي اللي اتسجل، ومفيش طلب من المستخدم يعيد. */
       var _why='';
       try{_why=String(window.__nvLastErrText||'').slice(0,160);}catch(e){_why='';}
-      reply='الرد ما وصلش بعد محاولتين ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية لكل واحدة). '
-        +(_why?('السبب اللي اتسجل: '+_why):('السبب اللي اتسجل: '+String(lastErr||'مفيش تفاصيل من المزود')+'.'))
-        +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'')
-        +' لو حابب، ابعت تاني — بس ده احتياط مش الطريق الأساسي.';
+      var _whyH=nvWhyHuman(_why||lastErr);
+      reply='حاولت مرتين على كل مزود (كل محاولة لحد '+Math.round(NV_TURN_MAX_MS/1000)+' ثانية) وماوصلش رد. '
+        +'اللي منعها: '+_whyH+'.'
+        +(_kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
       lastErr='__nvDeadline';srcTag='';
     }
     if(reply===null&&lastErr==='__nvConsent'){
@@ -13409,7 +13436,7 @@ function nvTurnPrompt(p){
     /* الرد الفاضي بعد فشل مزوّد بيتقال صريح، مش بيتغطى بجملة «خلصت». */
     if(!reply&&window.__nvLastFailed){try{addStep('الموديل ما رجّعش رد: '+String(window.__nvLastFailed).slice(0,180));}catch(e){}}
     /* الرد ما وصلش: الكلام اللي المستخدم كتبه بيرجع في الخانة بدل ما يضيع. */
-    if(!reply){try{nvComposerKeep(userSaid||'','\u26a0\ufe0f الرد ما وصلش — النص رجع في الخانة، ابعت تاني.');}catch(e){}}
+    if(!reply){try{nvComposerKeep(userSaid||'','\u26a0\ufe0f الرد ما وصلش بعد كل المحاولات. السبب: '+nvWhyHuman(lastErr)+'. النص رجع في الخانة عشان ما يتضيعش.');}catch(e){}}
     /* رد مطابق للي قبله بالحرف على سؤال جديد: بنقول إننا مش فاهمين، مش بنعرض نفس الكلام تاني. */
     try{
       var _ec=reply?nvReplyEchoes(reply):null;
