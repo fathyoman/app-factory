@@ -36,15 +36,15 @@ vm.runInContext(
   + defs
   + ';' + grab('nvNormText') + '\n' + grab('nvSameText') + '\n' + grab('nvToolDefLines') + '\n' + grab('nvStripToolDef') + '\n'
   + grab('nvReplyInvalid') + '\n' + grab('nvReplyDecide').replace(/^function /, 'async function ') + '\n'
-  + ';globalThis.__x={strip:nvStripToolDef,lines:nvToolDefLines,decide:nvReplyDecide,invalid:nvReplyInvalid};'
+  + ';globalThis.__x={strip:nvStripToolDef,lines:nvToolDefLines,decide:nvReplyDecide,invalid:nvReplyInvalid,sep:NV_TOOLDEF_SEP};'
   + '})();', ctx);
 const X = ctx.__x;
 
 const SPILL = [
-  '---',
+  '—',
   'name: فاهم فتحي',
   'description: اعرف فتحي وافتكر اللي يهمه',
-  '---',
+  '—',
   '1. احفظ بـ save_note في سطر يبدأ بـ «عن فتحي:»',
   '2. راجع list_notes قبل أي اقتراح',
   '3. اسأل سؤال واحد بس',
@@ -63,7 +63,7 @@ test('بلوك تعريف أداة + رد عادي: اللي بيوصل هو ا�
   assert.equal(d.reply, 'أربعت أو أتصل بمين بالتحديد؟', 'الرد اللي وصل: ' + JSON.stringify(d.reply));
   assert.doesNotMatch(d.reply, /name:|description:|save_note/);
   /* البلوك بالشكل الحقيقي: سطر شرطات فوق وتحت، والست قواعد. ممنوع يفضل أي حاجة منهم. */
-  assert.doesNotMatch(d.reply, /---/, 'سطر الشرطات فضل في الشات: ' + JSON.stringify(d.reply));
+  assert.doesNotMatch(d.reply, /—|--/, 'سطر الفاصل فضل في الشات: ' + JSON.stringify(d.reply));
   assert.doesNotMatch(d.reply, /اعتمد الأحدث|متفحصش كلمات سر|list_notes/, 'قواعد التعريف فضلت: ' + JSON.stringify(d.reply));
 });
 
@@ -89,6 +89,16 @@ test('لو إعادة المحاولة رجّعت رد عادي، ده اللي 
   assert.equal(d.reply, 'الدنيا ماشية، وإنت عامل إيه؟');
 });
 
+test('الشرطة الواحدة سطر فاصل: NV_TOOLDEF_SEP بتطابقها', () => {
+  const sep = X.sep;
+  for (const t of ['—', '-', '---', '——', ' *** ', '=']) {
+    assert.equal(sep.test(t), true, 'الفاصل مش متطابق: ' + JSON.stringify(t));
+  }
+  for (const t of ['— نص', 'كلام']) {
+    assert.equal(sep.test(t), false, 'ده مش فاصل واتحسب فاصل: ' + JSON.stringify(t));
+  }
+});
+
 test('رد عادي بيتسيب زي ما هو', async () => {
   const t = 'أهلاً يا فتحي، تحب نبدأ بإيه النهاردة؟';
   assert.equal(X.strip(t), t);
@@ -103,11 +113,11 @@ test('رد فيه كلمة description في نص عادي مايتشالش', () 
 });
 
 test('خط فاصل في رد عادي من غير تعريف مايتشالش', () => {
-  const t = 'خلاص كده\n---\nلو عايز نكمل قوللي';
+  const t = 'خلاص كده\n—\nلو عايز نكمل قوللي';
   assert.equal(X.strip(t), t);
 });
 
-test('سطر الفاصل لوحده جزء من البلوك (عيب بوابة v153)', () => {
-  const rows = ['---', 'name: x', 'description: y', '---', '1. قاعدة'].join('\n');
+test('سطر الفاصل لوحده جزء من البلوك (شرطة واحدة، زي اللي فتحي كتبه)', () => {
+  const rows = ['—', 'name: x', 'description: y', '—', '1. قاعدة'].join('\n');
   assert.equal(X.strip(rows), '', 'البلوك بالشرطات ماتشالش كله: ' + JSON.stringify(X.strip(rows)));
 });
