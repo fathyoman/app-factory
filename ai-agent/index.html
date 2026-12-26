@@ -11604,13 +11604,21 @@ function nvSpillCorpus(){
   try{out+='\n'+selfImageBlock();}catch(e){}
   return out;
 }
-/* استثناء واحد: لو فتحي نفسه بيسأل عن القواعد أو التعليمات أو القدرات، فالرد اللي فيه قواعد
-   أو تعريف أداة هو الجواب الصح مش بلوك مسرّب. (نفس فكرة «المحتوى المفيد ما يتشالش».) */
-var NV_SPILL_ASK=/قواعد|قاعده|تعليمات|سياسه|سياسة|قدرات|بتشتغل ازاي|بتشتغل إزاي|ازاي بتشتغل|إزاي بتشتغل|شروطك|مبادئك/;
+/* استثناء واحد، مضيّق: لو آخر رسالة من فتحي هي **سؤال مباشر** عن القواعد/التعليمات/طريقة الشغل،
+   فالرد اللي فيه قواعد هو الجواب الصح مش بلوك مسرّب. لو الرسالة فيها فعل شغل (راجع/طوّر/ابحث…)
+   يبقى دي مش سؤال عن القواعد، والتنضيف بيكسب — الحادثة نفسها كانت «راجع قدراتك وطوّر». */
+var NV_SPILL_ASK_TOPIC=/قواعد|قاعده|تعليمات|سياسه|سياسة|قدرات|مبادئك|شروطك|بتشتغل|بتعمل ايه/;
+var NV_SPILL_ASK_FORM=/(?:^|\s)(?:ايه|إيه|قولي|عرفني|اشرحلي|وضحلي|ازاي|إزاي|ليه|امتى|فين)(?:\s|$)/;
+var NV_SPILL_DO=/(?:راجع|طوّر|طور|اعمل|نفّذ|ابحث|دور|شوف|سجّل|سجل|جهّز|جهز|عدّل|عدل|صلّح|صلح|ابن|ابني|ضيف|اختبر|جرّب)/;
 function nvSpillExempt(userText){
-  var t=String(userText==null?'':userText);
+  var raw=String(userText==null?'':userText);
+  if(!raw.trim()){return false;}
+  var t=nvSpillNorm(raw);
   if(!t){return false;}
-  return NV_SPILL_ASK.test(nvSpillNorm(t));
+  if(NV_SPILL_DO.test(t)){return false;}
+  if(!NV_SPILL_ASK_TOPIC.test(t)){return false;}
+  if(/[؟?]/.test(raw)){return true;}
+  return NV_SPILL_ASK_FORM.test(t);
 }
 function nvStripSpill(text,promptText,names){
   var raw=String(text==null?'':text);

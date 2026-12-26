@@ -179,3 +179,17 @@ test('لو فتحي سأل عن القواعد بنفسه: البلوك هو ا�
   assert.equal(d.ok, true, 'رد على سؤال عن القواعد اترفض: ' + d.why);
   assert.equal(d.reply, SHOT_BLOCK, 'رد القواعد اتغيّر: ' + JSON.stringify(d.reply));
 });
+
+test('«راجع قدراتك وطوّر» + بلوك مواصفات ⇒ بيتشال (مش سؤال عن القواعد)', async () => {
+  X.reset();
+  const d = await X.decide({ reply: SHOT_BLOCK + '\n\n' + SELF_ASK, userText: 'راجع قدراتك وطوّر نفسك', prompt: '', model: 'm-a', off: false, aborted: false, retry: () => ({ text: '', model: 'm-b' }) });
+  assert.equal(d.ok, false, 'بلوك عدّى في رسالة شغل: ' + JSON.stringify(d.reply));
+  assert.equal(d.why, '__nvToolDef', 'السبب مش واضح: ' + d.why);
+});
+
+test('«ايه القواعد اللي بتمشي عليها؟» + نفس البلوك ⇒ مايتشالش', async () => {
+  X.reset();
+  const d = await X.decide({ reply: SHOT_BLOCK, userText: 'ايه القواعد اللي بتمشي عليها؟', prompt: '', model: 'm-a', off: false, aborted: false, retry: () => ({ text: 'x' }) });
+  assert.equal(d.ok, true, 'سؤال مباشر عن القواعد اترفض: ' + d.why);
+  assert.equal(d.reply, SHOT_BLOCK, 'الرد اتغيّر: ' + JSON.stringify(d.reply));
+});
