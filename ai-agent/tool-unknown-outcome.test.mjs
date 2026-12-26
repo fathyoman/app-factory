@@ -54,3 +54,27 @@ test('الفشل الصريح وundefined زي ما كانوا', () => {
   assert.equal(pair(outcome(undefined)), 'fail/not_found');
   assert.equal(pair(outcome({ ok: true })), 'ok/');
 });
+
+test('«خطأ: …» (جسر موجود ورمى) مش نجاح — ٢٧ ديسمبر', () => {
+  /* كانت بتتصنّف نجاح لأن مفيش بادئة مطابقة، فالسجل يقول «نجحت» على أداة وقعت (نفس عائلة G-02). */
+  const o = outcome('خطأ: no such method');
+  assert.equal(o.outcome, 'fail');
+  assert.equal(o.code, 'tool_error');
+});
+
+test('كل نداء جسر جوه دالة الأدوات محمي بفحص وجود (حزمة أحدث على APK أقدم)', () => {
+  /* ٢٧ ديسمبر: قاعدة الـOTA بقت تقبل حزمة أساسها 1370 على تطبيق 1321. السؤال: لو الحزمة
+     طلبت أداة جسرها مش في الـAPK القديم، بتفشل بأمان (missing_bridge) ولا بتكسر الصفحة؟
+     الإجابة بتتقاس هنا: كل نداء Android.X لازم يكون جوه فرع بيتأكد من وجود X الأول. */
+  const start = page.indexOf('async function runToolInner(');
+  assert.ok(start > 0, 'دالة الأدوات مش موجودة');
+  const end = page.indexOf('\nasync function ', start + 10);
+  const fn = page.slice(start, end > 0 ? end : page.length);
+  const calls = new Set([...fn.matchAll(/Android\.([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1]));
+  assert.ok(calls.size > 0, 'مفيش نداءات جسر خالص');
+  const unguarded = [...calls].filter((m) => {
+    const guard = new RegExp('(?:&&\\s*(?:window\\.)?Android\\.' + m + '\\b|!\\s*(?:window\\.)?Android\\.' + m + '\\b|Android\\s*&&\\s*Android\\.' + m + '\\b)');
+    return !guard.test(fn);
+  });
+  assert.deepEqual(unguarded, [], 'نداءات جسر من غير فحص وجود: ' + unguarded.join(', '));
+});

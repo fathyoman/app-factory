@@ -68,7 +68,7 @@ test('الختم: وجوده وسلامته بس — مش مقارنة بنسخ�
 });
 
 test('الصفحة بتستخدم الدالتين مش شرط مكتوب في مكانها', () => {
-  assert.match(page, /if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{return;\}/);
+  assert.match(page, /if\(!nvOtaBaseOk\(meta\.base,meta\.minNative,VC\)\)\{/);
   assert.match(page, /nvStampOk\(_bm\[1\],window\.__nvVC\)/);
 });
 
@@ -81,4 +81,15 @@ test('مفيش مكان في الصفحة بيرفض حزمة أساسها أق�
   assert.ok(!/Number\(info\.base\|\|0\)<=VC/.test(page), 'الاحتياطي لسه بيقارن base');
   assert.ok(!/Number\(_meta\.base\)>_vc/.test(page), 'مسار المراجعة لسه بيرفض base أحدث');
   assert.ok(/Number\(_meta\.minNative\)>_vc/.test(page), 'minNative مش بيتفحص في مسار المراجعة');
+});
+
+test('التنزيل اليدوي بيقول للمستخدم ليه الحزمة مش هتتركب (٢٧ ديسمبر)', () => {
+  /* كان بيرجع من غير أي رسالة لما minNative أعلى من نسخة التطبيق: فتحي بيدوس «تنزيل»
+     ومش شايف حاجة. لازم رسالة بالعربي فيها السبب. */
+  const i = page.indexOf('if(!nvOtaBaseOk(meta.base,meta.minNative,VC)){');
+  assert.ok(i > 0, 'مكان الفحص مش موجود');
+  const block = page.slice(i, i + 600);
+  assert.match(block, /nvOtaMsg\(/, 'مفيش رسالة للمستخدم');
+  assert.match(block, /minNative/, 'الرسالة مش بتقول السبب');
+  assert.match(block, /نزّل النسخة الكاملة/, 'مفيش خطوة واضحة للمستخدم');
 });
