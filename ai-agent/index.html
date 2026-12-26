@@ -12060,6 +12060,21 @@ var NV_TURN_GUARD=nvTurnGuard(90000);
 /* المهلة ضربت؟ الدور بيقفل على طول: مفيش نداء تاني ولا محاولة تانية. */
 function nvTurnAborted(){return !!window.__nvTurnAborted;}
 
+/* الإرسال المؤجل: لو الرسالة وصلت والدور مشغول، بتتبعت لوحدها أول ما يخلص.
+   مفيش طلب من المستخدم يبعت تاني، ولو الإرسال المؤجل نفسه فشل بيقول السبب الحقيقي. */
+function nvFlushPend(){
+  var p=null;try{p=window.__nvPend;}catch(e){p=null;}
+  if(!p||!p.text){return false;}
+  window.__nvPend=null;
+  var ci=document.getElementById('input');
+  if(!ci){return false;}
+  ci.value=String(p.text);
+  setTimeout(function(){
+    try{ send('typed'); }
+    catch(e){ try{nvSay('الرسالة المؤجلة مابعتتش: '+((e&&e.message)||e));}catch(_){} }
+  },60);
+  return true;
+}
 async function send(source){
   /* رسالة جديدة والرد لسه في الطريق: الرد اللي وصل بيتحفظ، والدور القديم بيتقفل، والرسالة الجديدة
      تتبني على اللي وصل. قبل كده كان الدور الجديد بيترفض، والقديم بيتقطع بالمهلة، فالسياق بيضيع
@@ -12894,7 +12909,11 @@ async function nvOtaAnswer(){
     /* الدوسة كانت بتضيع في صمت: الرسالة ما بتتبعتش، والنص بيفضل واقف، والرد القديم بيوصل —
        فيبان كأن الرسالة اتبعتت واترد عليها. بنقولها، وبنرجّع النص مكانه. */
     var _ci=document.getElementById('input');
-    return nvComposerKeep(_ci?_ci.value:'',busy?'\u23f3 لسه برد على الرسالة اللي قبلها — النص بتاعك في الخانة ومحفوظ، وهكمّل عليه أول ما أخلص.':'\u23f3 التطبيق لسه بيجهّز — النص بتاعك في الخانة.');
+    /* الوعد لازم يتنفّذ: النص بيتخزن، وبعد ما الدور يخلص بيتبعت لوحده (فتحي، ٢٦ ديسمبر).
+       ولو الدور مشغول، الرسالة بتقول الحقيقة — مش «محفوظ» وكفى. */
+    var _ptxt=String(_t||'').trim()||String((_ci&&_ci.value)||'').trim();
+    if(busy&&_ptxt){window.__nvPend={text:_ptxt,at:Date.now()};}
+    return nvComposerKeep(_ci?_ci.value:'',busy?'\u23f3 مشغولة بالرد اللي قبله — هبعت رسالتك أول ما أخلص.':('\u23f3 التطبيق لسه بيجهّز'+( _ptxt?' — ورسالتك محفوظة وهتتبعت لوحدها.':' — النص بتاعك في الخانة.')));
   }
   var _pt=source==='typed'?String(_t||''):'';
   var _pre=corePreflight(source,voiceOn,liveOn,_pt,!!pendingAttach);
@@ -13510,7 +13529,7 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
-  }finally{NV_TURN_GUARD.leave();}
+  }finally{NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();

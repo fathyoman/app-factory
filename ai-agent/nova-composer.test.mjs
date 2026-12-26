@@ -62,7 +62,8 @@ const send = fn('send');
 check(send !== null, 'send موجودة');
 const busyAt = send.indexOf('if(busy||!ready){');
 check(busyAt > 0, 'فيها بوابة busy');
-check(send.slice(busyAt, busyAt + 420).indexOf('nvComposerKeep') > 0, 'والبوابة بتقول وترجّع النص بدل ما تبلع الدوسة');
+/* ٢٦ ديسمبر: البوابة بقى فيها تخزين المؤجل قبل الإرجاع، فالهامش اتوسّع. */
+check(send.slice(busyAt, busyAt + 900).indexOf('nvComposerKeep') > 0, 'والبوابة بتقول وترجّع النص بدل ما تبلع الدوسة');
 check(/الرد ما وصلش/.test(send) && /nvComposerKeep\(userSaid/.test(send), 'والرد اللي ما وصلش بيرجّع النص كمان');
 const clearAt = send.indexOf("inp.value=''");
 check(clearAt > 0, 'وفيها تفريغ للخانة');
