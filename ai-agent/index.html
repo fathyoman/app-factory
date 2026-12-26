@@ -2499,7 +2499,10 @@ function nvWhyHuman(e){
   if(s.indexOf('__nvAbort')>=0||s==='__nvAbort__'){return 'الطلب اتقطع قبل ما يوصل رد (مهلة أو انقطاع)';}
   if(/__nvConsent/.test(s)){return 'مشاركة الذاكرة مقفولة';}
   if(/__nvEcho/.test(s)){return 'الموديل رجّع نص رسالتك زي ما هو بدل ما يرد';}
-  if(/__nvToolDef/.test(s)){return 'الموديل طبع تعريف أداة بدل ما يرد';}
+  if(/__nvToolDef/.test(s)){
+    if(nvAllModelsBad()){return 'الموديلات اللي عندي بترجع كلام مش رد، جرب تاني أو غيّر الموديل';}
+    return 'الموديل طبع تعريف أداة بدل ما يرد';
+  }
   if(/__nvEmpty/.test(s)){return 'الموديل رجّع رد فاضي';}
   if(/timeout|مهلة|deadline/i.test(s)){return 'مهلة الشبكة خلصت قبل الرد';}
   if(/failed to fetch|networkerror|network error|انقطاع|offline/i.test(s)){return 'الشبكة قطعت في نص الطلب';}
@@ -3874,6 +3877,7 @@ async function repairAsk(text){
   var start=((gmIdx||0)+1)%order.length;
   for(var i=0;i<order.length;i++){
     var idx=(start+i)%order.length, prev=gmIdx;
+    try{if(GBAD[order[idx]]&&(Date.now()-GBAD[order[idx]])<NV_BAD_TTL_MS){continue;}}catch(e){}
     gmIdx=idx;
     try{
       var out=await nvAsk(personaLead()+'\nالرسالة دي طلب من فتحي، مش مسودة: نفّذها في سطرين بالعربي، ومتعيدش صياغة كلامه.\n'+String(text||''));
@@ -11482,21 +11486,195 @@ function nvStripToolDef(text){
   for(i=0;i<rows.length;i++){if(!set[i]){keep.push(rows[i]);}}
   return keep.join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\s+|\s+$/g,'');
 }
+/* ===== حارس v157: بلوك مواصفات، أو نص من البرومبت نفسه =====
+ * ٢٦ ديسمبر (فتحي، سكرين 1368): الموديل طبع بلوك «قواعد» مرقّم بأقسام «التعلم:» و«الأمان:»
+ * من غير أي سطر name:/description: — فحارس v155 اللي ماسك على name: عدّاه.
+ * الدرس: الشكل بيتغيّر، المحتوى لأ. فالحارس بقى على حاجتين مضمونين مش على شكل تالت مخمّن:
+ *  (أ) مطابقة محتوى مع البرومبت اللي اتبعت فعلًا في نفس الدور (أوصاف الأدوات · القواعد · صورة
+ *      الذات). أي سطر في الرد بيطابق نص البرومبت بنسبة عالية بيتشال — أي شكل مستقبلي مغطى.
+ *  (ب) بلوك مرقّم متصل (٣ بنود أو أكتر) فيه اسم أداة حقيقي من TOOLS. ده مش نصنا: الموديل
+ *      بيختلق سياسة بأسماء أدواتنا، فمفيش حاجة في البرومبت تتطابق معاها.
+ * وبعد التنضيف: فاضي، أو أقصر من حد معقول، أو مجرد سؤال بعد ما شال بلوك ⇒ مفيش رد
+ * (__nvToolDef) وإعادة على موديل تاني، والموديل اللي طلّعه بيتعلّم bad عشان التدوير يتعدّاه
+ * باقي الجلسة (نفس فكرة التايم أوت). */
+var NV_ECHO_SHINGLE=5;
+var NV_ECHO_LINE_RATIO=0.8;
+var NV_ECHO_REPLY_RATIO=0.4;
+var NV_MIN_REPLY_WORDS=8;
+var NV_SPEC_ITEM=/^\s*(?:[-•*–—]+\s*)?(?:[0-9٠-٩]{1,2}\s*[.)\-–—]|[-•*–—]\s+)/;
+var NV_SPEC_HEAD=/^\s*[^\n]{1,24}[:：]\s*$/;
+function nvSpillNorm(s){
+  return String(s==null?'':s).toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/[^\u0621-\u064Aa-z0-9 ]+/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+function nvSpillWords(s){var n=nvSpillNorm(s);return n?n.split(' '):[];}
+function nvSpillShingles(words,n){
+  var out=[],i;
+  if(!words||!words.length){return out;}
+  if(words.length<n){return [words.join(' ')];}
+  for(i=0;i+n<=words.length;i++){out.push(words.slice(i,i+n).join(' '));}
+  return out;
+}
+function nvSpillIndex(promptText){
+  var lines={},sh={},i,j;
+  var rows=String(promptText==null?'':promptText).split('\n');
+  for(i=0;i<rows.length;i++){
+    var w=nvSpillWords(rows[i]);
+    if(!w.length){continue;}
+    lines[w.join(' ')]=1;
+    var s=nvSpillShingles(w,NV_ECHO_SHINGLE);
+    for(j=0;j<s.length;j++){sh[s[j]]=1;}
+  }
+  return {lines:lines,sh:sh};
+}
+function nvSpillCover(line,idx){
+  if(!idx){return 0;}
+  var w=nvSpillWords(line);
+  if(!w.length){return 0;}
+  if(w.length<NV_ECHO_SHINGLE){return idx.lines[w.join(' ')]?1:0;}
+  var s=nvSpillShingles(w,NV_ECHO_SHINGLE),hit=0,i;
+  for(i=0;i<s.length;i++){if(idx.sh[s[i]]){hit++;}}
+  return s.length?hit/s.length:0;
+}
+function nvSpillStripPrompt(text,idx){
+  var raw=String(text==null?'':text);
+  if(!idx){return {text:raw,dropped:0};}
+  var rows=raw.replace(/\r/g,'').split('\n');
+  var all=[],i,j;
+  for(i=0;i<rows.length;i++){var w=nvSpillWords(rows[i]);for(j=0;j<w.length;j++){all.push(w[j]);}}
+  var allSh=nvSpillShingles(all,NV_ECHO_SHINGLE),hitAll=0;
+  for(i=0;i<allSh.length;i++){if(idx.sh[allSh[i]]){hitAll++;}}
+  var ratio=allSh.length?hitAll/allSh.length:0;
+  if(ratio<NV_ECHO_REPLY_RATIO){return {text:raw,dropped:0};}
+  var keep=[],dropped=0;
+  for(i=0;i<rows.length;i++){
+    if(rows[i].trim()&&nvSpillCover(rows[i],idx)>=NV_ECHO_LINE_RATIO){dropped++;continue;}
+    keep.push(rows[i]);
+  }
+  return {text:keep.join('\n'),dropped:dropped};
+}
+function nvToolNameList(){
+  var out=[];
+  try{((window.TOOLS&&window.TOOLS[0]&&window.TOOLS[0].function_declarations)||[]).forEach(function(d){if(d&&d.name){out.push(String(d.name));}});}catch(e){}
+  return out;
+}
+function nvStripSpecBlock(text,names){
+  var raw=String(text==null?'':text);
+  var rows=raw.replace(/\r/g,'').split('\n');
+  var names2=(names&&names.length)?names:nvToolNameList();
+  var drop={},i,j,k;
+  var i2=0;
+  while(i2<rows.length){
+    if(!NV_SPEC_ITEM.test(rows[i2])){i2++;continue;}
+    j=i2;var items=0,heads=0;
+    while(j<rows.length){
+      if(NV_SPEC_ITEM.test(rows[j])){items++;}
+      else if(!rows[j].trim()){}
+      else if(NV_SPEC_HEAD.test(rows[j])){heads++;}
+      else{break;}
+      j++;
+    }
+    var chunk=rows.slice(i2,j).join(' '),tools=0;
+    for(k=0;k<names2.length;k++){
+      var nm=String(names2[k]||'').replace(/[^A-Za-z0-9_]/g,'');
+      if(!nm){continue;}
+      try{if(new RegExp('(^|[^A-Za-z0-9_])'+nm+'([^A-Za-z0-9_]|$)').test(chunk)){tools++;}}catch(e){}
+    }
+    /* الشرط: ٣ بنود + اسم أداة حقيقي، وكمان إشارة تانية إنه بلوك مواصفات مش إجابة:
+       يا هيدر قسم («التعلم:»)، يا اسمين أدوات. كده إجابة فيها خطوات مرقّمة وأداة واحدة متتلمسش. */
+    if(items>=3&&(tools>=2||(tools>=1&&heads>=1))){
+      var from=i2;
+      while(from>0&&(!rows[from-1].trim()||NV_SPEC_HEAD.test(rows[from-1]))){from--;}
+      for(k=from;k<j;k++){drop[k]=1;}
+      i2=j;
+    }else{i2=j;}
+  }
+  var keep=[];
+  for(i=0;i<rows.length;i++){if(!drop[i]){keep.push(rows[i]);}}
+  return keep.join('\n');
+}
+function nvSpillCorpus(){
+  var out='';
+  try{var f=(window.TOOLS&&window.TOOLS[0]&&window.TOOLS[0].function_declarations)||[];for(var i=0;i<f.length;i++){out+='\n'+String(f[i].name||'')+' '+String(f[i].description||'');}}catch(e){}
+  try{out+='\n'+capRules();}catch(e){}
+  try{out+='\n'+selfKernel();}catch(e){}
+  try{out+='\n'+selfImageBlock();}catch(e){}
+  return out;
+}
+/* استثناء واحد: لو فتحي نفسه بيسأل عن القواعد أو التعليمات أو القدرات، فالرد اللي فيه قواعد
+   أو تعريف أداة هو الجواب الصح مش بلوك مسرّب. (نفس فكرة «المحتوى المفيد ما يتشالش».) */
+var NV_SPILL_ASK=/قواعد|قاعده|تعليمات|سياسه|سياسة|قدرات|بتشتغل ازاي|بتشتغل إزاي|ازاي بتشتغل|إزاي بتشتغل|شروطك|مبادئك/;
+function nvSpillExempt(userText){
+  var t=String(userText==null?'':userText);
+  if(!t){return false;}
+  return NV_SPILL_ASK.test(nvSpillNorm(t));
+}
+function nvStripSpill(text,promptText,names){
+  var raw=String(text==null?'':text);
+  var a=nvStripToolDef(raw);
+  var hadHead=(a!==raw);
+  var corpus=String(promptText==null?'':promptText)||nvSpillCorpus();
+  var idx=corpus?nvSpillIndex(corpus):null;
+  var e=nvSpillStripPrompt(a,idx);
+  var hadEcho=(e.dropped>0);
+  var b=nvStripSpecBlock(e.text,names);
+  var hadSpec=(b!==e.text);
+  var out=b.replace(/\n{3,}/g,'\n\n').replace(/^\s+|\s+$/g,'');
+  return {text:out,spilled:(hadHead||hadEcho||hadSpec),head:hadHead,echo:hadEcho,spec:hadSpec};
+}
+function nvOnlyQuestion(t){
+  var s=String(t==null?'':t).trim();
+  if(!s){return false;}
+  var parts=s.split(/[.!؟?\n]+/).filter(function(x){return String(x).trim();});
+  return parts.length<=1&&/[؟?]\s*$/.test(s);
+}
+function nvAllModelsBad(){
+  try{
+    var list=(typeof GMODELS!=='undefined'&&GMODELS&&GMODELS.length)?GMODELS:[];
+    if(!list.length){return false;}
+    for(var i=0;i<list.length;i++){
+      var at=GBAD[list[i]];
+      if(!(at&&(Date.now()-at)<NV_BAD_TTL_MS)){return false;}
+    }
+    return true;
+  }catch(e){return false;}
+}
+
 /* القرار كامل: صالح، ولا محاولة تانية لوحده، ولا فشل بسبب. مستقل عشان يتقاس بالتشغيل. */
 async function nvReplyDecide(o){
   o=o||{};
   var raw=String(o.reply==null?'':o.reply);
-  var clean=nvStripToolDef(raw);
-  var hadDef=clean!==raw;
+  var s1=nvSpillExempt(o.userText)?{text:raw,spilled:false}:nvStripSpill(raw,o.prompt,o.names);
+  var clean=s1.text,hadDef=s1.spilled;
   var inv=nvReplyInvalid(clean,o.userText);
+  /* بلوك اتشال وفاضل منه سطر قصير أو سؤال لوحده: ده مش رد، ده موديل بيهلوس سياسة. */
+  /* الحد الأدنى بيتطبّق على بلوك المواصفات ونسخة البرومبت بس. بلوك v155 (name:/description:)
+     الموديل بيعقبه برد قصير عادي (سؤال توضيحي مثلًا)، وده مش سبب رفض — التست القديم بيقيسه. */
+  if(!inv&&hadDef&&(s1.spec||s1.echo)){
+    var w=nvSpillWords(clean);
+    if(w.length<NV_MIN_REPLY_WORDS||nvOnlyQuestion(clean)){inv={why:'spill-left-nothing'};}
+  }
   if(!inv){return {ok:true,reply:String(clean).trim(),why:'',retried:false};}
-  var why=inv.why==='empty'?(hadDef?'__nvToolDef':'__nvEmpty'):'__nvEcho';
+  var why='__nvEcho';
+  if(inv.why==='empty'){why=hadDef?'__nvToolDef':'__nvEmpty';}
+  else if(inv.why==='spill-left-nothing'){why='__nvToolDef';}
+  /* الموديل اللي طلّع البلوك بيتعلّم bad: التدوير يتعدّاه باقي الجلسة بدل ما نمسح نفس البلوك كل دور. */
+  if(hadDef){try{if(o.model&&typeof gbadMark==='function'){gbadMark(o.model);}}catch(e){}}
   if(o.off||o.aborted||typeof o.retry!=='function'){return {ok:false,reply:null,why:why,retried:false};}
   var r=null;
   try{r=await o.retry();}catch(e){r=null;}
   if(r&&r.text){
-    var c2=nvStripToolDef(r.text);
-    if(!nvReplyInvalid(c2,o.userText)){return {ok:true,reply:String(c2).trim(),why:why,retried:true,model:r.model||''};}
+    var s2=nvSpillExempt(o.userText)?{text:String(r.text),spilled:false}:nvStripSpill(r.text,o.prompt,o.names);
+    var ok2=!nvReplyInvalid(s2.text,o.userText);
+    if(ok2&&s2.spilled&&(s2.spec||s2.echo)){
+      var w2=nvSpillWords(s2.text);
+      if(w2.length<NV_MIN_REPLY_WORDS||nvOnlyQuestion(s2.text)){ok2=false;}
+    }
+    if(ok2){return {ok:true,reply:String(s2.text).trim(),why:why,retried:true,model:r.model||''};}
+    if(s2.spilled){try{if(r.model&&typeof gbadMark==='function'){gbadMark(r.model);}}catch(e){}}
   }
   return {ok:false,reply:null,why:why,retried:true};
 }
@@ -14471,6 +14649,8 @@ function nvTurnPrompt(p){
       var _dec=await nvReplyDecide({
         reply:reply,
         userText:userSaid||text,
+        prompt:(typeof sys==='string'?sys:''),
+        model:(GMODELS[gmIdx]||''),
         off:!!OFF.on,
         aborted:nvTurnAborted(),
         retry:function(){return repairAsk(_t);}
