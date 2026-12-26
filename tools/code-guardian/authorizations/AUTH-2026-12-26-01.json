@@ -1,0 +1,13 @@
+{
+  "id": "AUTH-2026-12-26-01",
+  "surfaces": ["android-tools"],
+  "files": ["app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt"],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/ToolLoop.kt": "3a6e0b0d3f06f4ed0d4416e78864b4d109c02093a8b2e919b429520e2b74001e"
+  },
+  "reason": "G-01: نجاح بنتيجة فاضية كان بيتسجل OK — بما فيه WebFetchTool اللي كانت بترجّع «(فاضي)» بدل نص فاضي. بقى INCONCLUSIVE والموديل بيتبلّه يتحقق قبل ما يقول خلصت. مراجعة مستقلة من بوابة الجودة: PASS.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-26T16:56:00+02:00",
+  "expires_at": "2026-12-27T16:56:00+02:00",
+  "guard": false
+}

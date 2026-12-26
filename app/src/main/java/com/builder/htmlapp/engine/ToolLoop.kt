@@ -8,6 +8,14 @@ interface ToolSkill {
     val description: String
     fun risk(args: Map<String, String>): Risk = Risk.SAFE
     fun execute(args: Map<String, String>): Pair<Boolean, String>
+    /**
+     * True when the action itself is the whole result and there is nothing to say back.
+     *
+     * A success with an empty text is not evidence that anything happened, so it is recorded as
+     * INCONCLUSIVE by default. A tool that genuinely has nothing to return says so here, and its
+     * success keeps the plain OK.
+     */
+    val silent: Boolean get() = false
 }
 
 /**
@@ -28,6 +36,17 @@ class ToolLoop(
     private val log: ActionLog,
     private val maxSteps: Int = 8
 ) {
+    companion object {
+        /**
+         * ما بيتقال للموديل لما أداة تعلن نجاح وترجّع فاضي.
+         * «اتحقق» قبل «أعد»: إعادة فعل مش مثبت إنه ماحصلش أخطر من سؤال.
+         */
+        const val EMPTY_RESULT_NOTE =
+            "الأداة قالت إنها نجحت ورجّعت نتيجة فاضية: ده مش دليل إن الفعل حصل. " +
+                "اتحقق بنفسك (اقرا الشاشة أو اطلب تأكيد) قبل ما تقول خلصت، " +
+                "وما تعيدش نفس الفعل من غير دليل إنه ما حصلش."
+    }
+
     private val skillMap = skills.associateBy { it.id }
 
     fun run(task: String): String {
@@ -65,8 +84,21 @@ class ToolLoop(
                 return@repeat
             }
             val (ok, out) = try { skill.execute(args) } catch (e: Exception) { false to e.javaClass.simpleName }
-            log.record(tool, shown, if (ok) ActionLog.Outcome.OK else ActionLog.Outcome.FAILED, out)
-            turns.add(Transcript.Turn(tool, out))
+            /* نجاح بنص فاضي مش دليل على إن حاجة حصلت: بيتسجل INCONCLUSIVE، والموديل بيتبلّه
+               يتحقق بنفسه، بدل ما يقرا OK ويقول «خلصت». الأداة اللي فعلها هو كل نتيجتها بتعلن
+               [ToolSkill.silent] وبتحتفظ بـOK. */
+            val blank = out.isBlank()
+            val unproven = ok && blank && !skill.silent
+            log.record(
+                tool, shown,
+                when {
+                    !ok -> ActionLog.Outcome.FAILED
+                    unproven -> ActionLog.Outcome.INCONCLUSIVE
+                    else -> ActionLog.Outcome.OK
+                },
+                if (unproven) "نتيجة فاضية: مفيش دليل إن الفعل حصل" else out
+            )
+            turns.add(Transcript.Turn(tool, if (unproven) EMPTY_RESULT_NOTE else out))
         }
         return "وصلت للحد الأقصى ($maxSteps خطوات). وضّح الطلب."
     }
@@ -175,7 +207,9 @@ class WebFetchTool(private val fetch: (String) -> String) : ToolSkill {
             .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(4000)
-        return true to text.ifBlank { "(فاضي)" }
+        /* فاضي، مش "(فاضي)": نص بديل كان بيخلّي الصفحة اللي مطلعش منها حاجة تعدّي OK،
+           والموديل يقول «خلصت». الفاضي بقى INCONCLUSIVE زي أي نجاح من غير دليل. */
+        return true to ""
     }
 }
 
