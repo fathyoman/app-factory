@@ -146,3 +146,43 @@ test('الصفحة: مسار المشحونة مش بيتنفّذ على كل ر
   assert.match(page, /nvDlCmd\(s\)\)\{return false;\}/, 'شرط التنزيل مش في القايمة');
   assert.match(page, /nvAppsIntent\(s\)\)\{return false;\}/, 'شرط فتح التطبيق مش في القايمة');
 });
+
+/* ---- v122: فعل الأمر بيقفل الباب، والكتب آخر مسار مش أوله ---- */
+test('أفعال الأمر بتقفل مسار الكتب: نزّل/حمّل/افتح/شغّل', () => {
+  const word = /var BOOKS_WORD=[^;]*;/.exec(page)[0];
+  const asked = fnOf(page, 'booksAsked');
+  const guard = fnOf(page, 'nvBooksWalkAllowed');
+  const norm = 'function nvProjNorm(s){return String(s||"").replace(/[\\u064B-\\u0652\\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");}';
+  /* booksAsked لازم يكون الحقيقي، وnvProjNorm الحقيقي كمان */
+  const real = new Function(
+    'booksAsked', 'nvProjNorm', 'nvMemIntent', 'nvDlCmd', 'nvAppsIntent', 'nvInitCommand', 'nvOtaDecision', 'nvRepairIntent',
+    guard + '\nreturn nvBooksWalkAllowed;'
+  );
+  const normFn = new Function(norm + '\nreturn nvProjNorm;')();
+  const askedFn = new Function(word + '\n' + asked + '\nreturn booksAsked;')();
+  const g = real(askedFn, normFn, () => false, () => false, () => false, () => false, () => null, () => false);
+  for (const q of ['نزّل كتاب الصبر', 'نزّل لي كتاب عن الصبر', 'حمّل كتاب الصبر', 'افتح كتاب الصبر', 'شغّل كتاب']) {
+    assert.equal(g(q), false, 'أمر عدّى على الكتب: ' + q);
+  }
+  assert.equal(g('الكتاب بيقول ايه في الصبر'), true, 'سؤال الكتب نفسه اتقفل');
+  /* قرار حزمة مستنية: بيتنادى فعلًا مش كود ميت */
+  const g2 = real(askedFn, normFn, () => false, () => false, () => false, () => false, () => 'apply', () => false);
+  assert.equal(g2('الكتاب بيقول ايه'), false, 'قرار الحزمة مش بيمنع المشي');
+});
+
+test('nvOtaDecision في الـglobal scope، مش جوه دالة الإرسال', () => {
+  assert.match(page, /^function nvOtaDecision\(txt\)\{/m, 'nvOtaDecision لسه جوه دالة الإرسال');
+  assert.doesNotMatch(page, /^    function nvOtaDecision\(/m, 'نسخة متداخلة لسه موجودة');
+});
+
+test('ترتيب المسارات: الكتب آخر مسار قبل الموديل', () => {
+  const iDl = page.indexOf('nvDlConfirm(_t)||nvModelCmd(_t)');
+  const iBooks = page.indexOf("offlineJob('books','',text,BRAIN_WALK_MS)");
+  const iKb = page.indexOf('reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
+  const iModel = page.indexOf("offlineJob('ask',_lsys,text,localBudget())");
+  assert.ok(iDl > 0 && iBooks > 0 && iKb > 0 && iModel > 0, 'مسار مش موجود');
+  assert.ok(iDl < iKb, 'مسار الأوامر بعد الكتب');
+  assert.ok(iBooks < iKb, 'مسار الكتب الحقيقي بعد مسار المكتبة');
+  assert.ok(iKb < iModel, 'مسار المكتبة بعد الموديل');
+  assert.match(page, /if\(reply===null&&_t&&!pendingAttach/, 'المكتبة مش محكومة بـreply');
+});

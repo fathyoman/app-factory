@@ -2864,6 +2864,17 @@ function nvCloudKeyReady(){
    word. No classifier and no guess at intent. "اكتب" (write) is not "كتب" (books), and كتابة
    (writing) is not كتاب, so neither one opens the index. */
 var BOOKS_WORD=/كتاب(?![\u0629\u0647])|^(?:و|ف|ل|ك|ال|وال|فال|بال|كال|لل)*(?:كتب|كتبك|كتبي|كتبه)$|^(?:book|books|library)$/;
+/* قرار الحزمة المستنية. كانت معرّفة جوه دالة الإرسال، فبوابة الكتب كانت بتفحصها وبتلاقيها
+   undefined — فحص ميت. اتنقلت هنا عشان تبقى في الـglobal scope وبتتنادى فعلًا. */
+function nvOtaDecision(txt){
+  /* التشكيل بيتشال: «أطبّق» و«اطبق» نفس القرار. */
+  var t=nvProjNorm(txt).replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآ]/g,'ا');
+  if(!t){return null;}
+  if(/^(اطبق|طبق|طبقها|ايوه|أيوه|نعم|تمام طبق|يلا طبق|موافق)$/.test(t)){return 'apply';}
+  if(/^(احذف|امسح|الغي|ألغي|لا|لأ|مش دلوقتي|سيبها)$/.test(t)){return 'delete';}
+  return null;
+}
+
 /* المشي على الكتب المشحونة مسموح بس لو الرسالة سؤال كتب فعلًا، ومش أمر.
    من غير الشرط ده المشي كان بيشتغل على كل رسالة: أي رسالة كلماتها موجودة في الـ١٩ كتاب
    كانت هتترد عليها بمقتبس قبل الموديل وقبل مسار الأدوات — وده «كلمة بتحرف الرسالة» بعينه.
@@ -2872,6 +2883,11 @@ function nvBooksWalkAllowed(t){
   var s=String(t||'').trim();
   if(!s){return false;}
   if(typeof booksAsked!=='function'||!booksAsked(s)){return false;}
+  /* فعل أمر = مش سؤال كتب، مهما كانت كلماته. nvDlCmd تحت بيعرف أوامر موديلات نوفا بس
+     («نزّل الموديل»)، فـ«نزّل كتاب الصبر» كان بيعدي منه — الفعل نفسه هو اللي بيقفل الباب. */
+  var v=typeof nvProjNorm==='function'?nvProjNorm(s):s;
+  v=String(v).replace(/[\u064B-\u0652\u0670]/g,'');
+  if(/(^|\s)(نزل|نزّل|حمل|حمّل|تنزيل|افتح|شغل|شغّل|فتح)(\s|$)/.test(v)){return false;}
   try{
     if(typeof nvMemIntent==='function'&&nvMemIntent(s)){return false;}
     if(typeof nvDlCmd==='function'&&nvDlCmd(s)){return false;}
@@ -12691,36 +12707,6 @@ function nvDlWatch(){
     }catch(e){}
   },30000);
 }
-    /* قاعدة سلمى: الأولوية بنك الردود ← بحث الكتب ← الموديل.
-       البنك بيرد على الأسئلة الثابتة بس (بيرفض الشخصي والمتغير: ميعاد، سعر، حالة
-       جهاز). البحث بيرد باقتباس من الكتاب مع اسمه ورقم المقطع. لو الاتنين مالهمش
-       نتيجة واثقة، بيكمل للموديل زي ما هو — من غير أي فرق في المسار. */
-    if(_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
-      var _kb=null;
-      /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
-         مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
-         بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
-      try{
-        /* المشحونة بتشتغل بس على سؤال كتب حقيقي، ومش على أمر: غير كده الرسالة تروح للموديل
-           أو للأداة على طول من غير أي مشي. */
-        var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
-        if(NovaKnowledgePage.answerAsync&&_bookRoute){
-          _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
-            return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
-          });
-        }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
-      }catch(e){_kb=null;}
-      /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
-         بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
-      if(_kb&&_kb.via==='search'&&_kb.text){
-        addMsg('me',_t);
-        nvBoxClear();
-        addMsg('bot',_kb.text);
-        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
-        try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
-        return;
-      }
-    }
     /* ===== دورة الحزمة من جوه الشات =====
    تقرا الحالة الحقيقية (المانيفست + التخزين)، تنزّل، تفحص، وتقول رسالة واحدة في الشات،
    والقرار بكلمة من فتحي: «أطبّق» أو «احذف». الكارت في الإعدادات يفضل طريق تاني. */
@@ -12808,14 +12794,6 @@ async function nvOtaChatFetch(remote){
   return {ok:true,msg:'فيه حزمة v'+b.ver+' — '+kb+' كيلو — اللي اتفحص: '+_checked+'. ومفيش دالة اتشالت. أطبّق؟'};
 }
 /* قرار فتحي بكلمة: أطبّق / احذف. */
-function nvOtaDecision(txt){
-  /* التشكيل بيتشال: «أطبّق» و«اطبق» نفس القرار. */
-  var t=nvProjNorm(txt).replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآ]/g,'ا');
-  if(!t){return null;}
-  if(/^(اطبق|طبق|طبقها|ايوه|أيوه|نعم|تمام طبق|يلا طبق|موافق)$/.test(t)){return 'apply';}
-  if(/^(احذف|امسح|الغي|ألغي|لا|لأ|مش دلوقتي|سيبها)$/.test(t)){return 'delete';}
-  return null;
-}
     /* «طبق»/«احذف» من غير حزمة مستنية: رد واضح بدل ما الرسالة تروح للموديل.
        فتحي (٢٣ ديسمبر): قال «طبق» بعد ما نزّلت الحزمة، والموديل هو اللي ردّ —
        يعني الـpending كان ضايع والسكوت خلّى الرد يوهمه إن مفيش حاجة تحصل. */
@@ -13448,6 +13426,36 @@ function nvTurnPrompt(p){
           }
         }
       }catch(e){bookNote='';dbgBrain='books-err:'+((e&&e.message)||e);}
+    }
+    /* بحث المكتبة — آخر مسار قبل الموديل، بعد كل الأوامر وبعد مسار الكتب الحقيقي.
+       ٢٦ ديسمبر (الأب): الكتب كانت أول مسار في دالة الإرسال، فأي أمر كلماته موجودة في كتاب
+       كان بيترد عليه بمقتبس والتنزيل مابيبدأش خالص. دلوقتي: الأمر بياخد طريقه الأول، ومسار
+       الكتب الحقيقي بياخد سؤاله، واللي يفضل بس هو اللي بيوصل هنا. */
+    if(reply===null&&_t&&!pendingAttach&&window.NovaKnowledgePage&&(NovaKnowledgePage.answerAsync||NovaKnowledgePage.answer)){
+      var _kb=null;
+      /* ٢٦ ديسمبر (الأب): المكتبة المشحونة (١٩ كتاب) رجعت للطريق — ببحث حقيقي بمقاطعه ومصادره،
+         مش نص جاهز. بتتنادى عن طريق جسر المهام (jobStart/jobPoll)، لأن askBooks المتزامن
+         بيستنى جوّه الجسر وبيجمّد الصفحة. المهلة قصيرة: البحث قبل الموديل ما يعطّلش الدور. */
+      try{
+        /* المشحونة بتشتغل بس على سؤال كتب حقيقي، ومش على أمر: غير كده الرسالة تروح للموديل
+           أو للأداة على طول من غير أي مشي. */
+        var _bookRoute=typeof nvBooksWalkAllowed==='function'&&nvBooksWalkAllowed(_t);
+        if(NovaKnowledgePage.answerAsync&&_bookRoute){
+          _kb=await NovaKnowledgePage.answerAsync(_t,{limit:2},function(q){
+            return offlineJob('books','',q,Math.min(BRAIN_WALK_MS||8000,8000));
+          });
+        }else{_kb=NovaKnowledgePage.answer(_t,{limit:2});}
+      }catch(e){_kb=null;}
+      /* ٢٦ ديسمبر (فتحي): «مش عايز ردود جاهزه». البنك مابقاش بيرد؛ اللي بيفضل هو البحث في الكتب
+         بمقاطعها ومصادرها. أي سؤال تاني بيكمل للموديل. */
+      if(_kb&&_kb.via==='search'&&_kb.text){
+        addMsg('me',_t);
+        nvBoxClear();
+        addMsg('bot',_kb.text);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_kb.text);HIST.push({role:'model',text:_kb.text,ts:Date.now()});}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_kb.text);}}catch(e){}
+        return;
+      }
     }
     /* Known only now: drop the book block from the outside prompt, and forbid it from borrowing
        the books' authority. An outside answer stands on its own or it does not go out. */
