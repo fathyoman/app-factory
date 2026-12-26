@@ -84,8 +84,12 @@ dependencies {
     implementation 'androidx.core:core:1.12.0'
     // SQLite المضمّن (٢٦ ديسمبر): SQLite اللي جوه أندرويد مبني من غير SQLITE_ENABLE_FTS5، وقاعدة
     // سلمى فهرستها FTS5، ففتحها بمكتبة النظام بيرمي "no such module: fts5". النسخة دي بتبني SQLite
-    // بـFTS5، فنفس الملف اللي على الجهاز بيشتغل من غير تنزيل ولا إعادة بناء. Apache-2.0.
-    implementation 'androidx.sqlite:sqlite-bundled:2.4.0'
+    // بـFTS5 (اتأكدت من `strings libsqliteJni.so`: fts5 موجودة)، فنفس الملف اللي على الجهاز بيشتغل
+    // من غير تنزيل ولا إعادة بناء. Apache-2.0.
+    // النسخة: 2.5.0-alpha08 بالتحديد. 2.4.0 مش موجودة أصلًا (الـartifact بيبدأ من 2.5.0-alpha01)،
+    // و2.5.0-beta01 وطالع مبنيين بـKotlin 2.1.10 والمشروع على Kotlin 1.9.22 (مش هيقرا الـmetadata).
+    // alpha08 مبني بـKotlin 1.8.22، minCompileSdk=34، وfيه arm64-v8a.
+    implementation 'androidx.sqlite:sqlite-bundled:2.5.0-alpha08'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     // JVM tests read the real books pack (assets/sufi/sufi_corpus.db.gz) with a plain SQLite engine,
