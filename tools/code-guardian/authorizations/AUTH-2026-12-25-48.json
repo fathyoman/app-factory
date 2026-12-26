@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-25-48",
+  "surfaces": [
+    "auth-config"
+  ],
+  "files": [
+    "app/src/main/AndroidManifest.xml"
+  ],
+  "accept": {
+    "app/src/main/AndroidManifest.xml": "e582b88d917d7f2651ecad3fc38cb93e6ae4c3421e93cc33906bfbe45aa52101"
+  },
+  "reason": "v132 (بند LiteRT): uses-native-library لـlibvndksupport.so وlibOpenCL.so بـrequired=false — من غيرهم LiteRT بيرجع CPU في صمت (سبايك ٢٦ ديسمبر).",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٩:٣٨ص): «المانيفست: ضيف uses-native-library لـ libvndksupport.so و libOpenCL.so بـ required=\"false\". ده اللي بيخلي LiteRT يشوف الكارت أصلًا؛ من غيره بيرجع CPU في صمت.»",
+  "user_evidence": [
+    "فتحي عبر الأب: ٢٦ ديسمبر ٩:٣٨ص."
+  ],
+  "approved_at": "2026-12-26T09:38:00+02:00",
+  "expires_at": "2027-01-26T09:38:00+02:00",
+  "guard": false
+}
