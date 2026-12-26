@@ -38,5 +38,21 @@ check(sent.length === 1 && sent[0] === 'typed', 'والإرسال اتنفّذ �
 check(win.__nvPend === null, 'والطابور اتفضّى (مفيش إرسال مكرر)');
 check(vm.runInContext('nvFlushPend()', sb) === false, 'نداء تاني مابيبعتش حاجة');
 
+/* ٢) الفرع التاني (التطبيق لسه بيجهّز) بيخزّن كمان، والفلاش بيحصل لما ready */
+check(/\(busy\|\|!ready\)&&_ptxt/.test(page), 'التخزين بيحصل كمان والتطبيق لسه بيجهّز');
+check(/ready=true;[\s\S]{0,200}nvFlushPend\(\)/.test(page), 'والفلاش بيحصل بعد ما ready يبقى true');
+
+/* ٣) مسودة المستخدم ماتتمسحش */
+const ci2 = { value: 'كلام جديد بكتبه' };
+const win2 = {};
+const sb2 = { console, String, Number, Object, setTimeout: (f) => f(), window: win2,
+  document: { getElementById: () => ci2 }, send: () => {} };
+vm.createContext(sb2);
+vm.runInContext(fnSource('nvFlushPend'), sb2);
+win2.__nvPend = { text: 'الرسالة المؤجلة', at: 1 };
+vm.runInContext('nvFlushPend()', sb2);
+check(ci2.value === 'كلام جديد بكتبه', 'مسودة المستخدم ماتتمسحش');
+check(win2.__nvSendText === 'الرسالة المؤجلة', 'والمؤجل بيتبعت بالاوفّر رايد من غير ما يلمس الخانة');
+
 console.log(failed === 0 ? 'PASS: كل التستات عدّت' : 'FAIL: ' + failed + ' تست فشل');
 process.exit(failed === 0 ? 0 : 1);

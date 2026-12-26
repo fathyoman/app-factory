@@ -12067,8 +12067,10 @@ function nvFlushPend(){
   if(!p||!p.text){return false;}
   window.__nvPend=null;
   var ci=document.getElementById('input');
-  if(!ci){return false;}
-  ci.value=String(p.text);
+  /* لو الخانة فيها كلام مختلف، بنبعت المؤجل من غير ما نلمس الخانة — كلامه ما يتمسحش. */
+  var draft=ci?String(ci.value||'').trim():'';
+  if(ci&&(!draft||draft===String(p.text))){ci.value=String(p.text);}
+  else{window.__nvSendText=String(p.text);}
   setTimeout(function(){
     try{ send('typed'); }
     catch(e){ try{nvSay('الرسالة المؤجلة مابعتتش: '+((e&&e.message)||e));}catch(_){} }
@@ -12094,6 +12096,8 @@ async function send(source){
     thinkReset();
     window.__nvRepairTried=0;
     var _i=document.getElementById('input');var _t=_i?_i.value.trim():'';
+    /* نص مؤجل: بيتبعت من غير ما نلمس الخانة (فتحي ممكن يكون بيكتب حاجة جديدة). */
+    if(window.__nvSendText){_t=String(window.__nvSendText);window.__nvSendText=null;}
     if(nvSeeStop(_t)){return;}
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
@@ -12912,7 +12916,7 @@ async function nvOtaAnswer(){
     /* الوعد لازم يتنفّذ: النص بيتخزن، وبعد ما الدور يخلص بيتبعت لوحده (فتحي، ٢٦ ديسمبر).
        ولو الدور مشغول، الرسالة بتقول الحقيقة — مش «محفوظ» وكفى. */
     var _ptxt=String(_t||'').trim()||String((_ci&&_ci.value)||'').trim();
-    if(busy&&_ptxt){window.__nvPend={text:_ptxt,at:Date.now()};}
+    if((busy||!ready)&&_ptxt){window.__nvPend={text:_ptxt,at:Date.now()};}
     return nvComposerKeep(_ci?_ci.value:'',busy?'\u23f3 مشغولة بالرد اللي قبله — هبعت رسالتك أول ما أخلص.':('\u23f3 التطبيق لسه بيجهّز'+( _ptxt?' — ورسالتك محفوظة وهتتبعت لوحدها.':' — النص بتاعك في الخانة.')));
   }
   var _pt=source==='typed'?String(_t||''):'';
@@ -13555,6 +13559,8 @@ try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted
     await loadRecent();
     ready=true;
     if(novaLifecycle){novaLifecycle.ready();}
+    /* رسالة وصلت والتطبيق لسه بيجهّز: بتتبعت لوحدها دلوقت. */
+    try{nvFlushPend();}catch(e){}
     if(!HIST.length){
       /* أول فتحة: اللي شغال من غير مفتاح، مش طلب مفتاح. */
       var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
