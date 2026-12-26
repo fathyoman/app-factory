@@ -105,13 +105,24 @@ test('قاعدة الكتب المقفولة بتتقال مرة واحدة', ()
   assert.match(badge, /مش من الكتب/);
 });
 
-test('أمر الفحص بيعرض سطر «بفحص» قبل ما يستنى', () => {
+test('أمر الفحص بيعرض حالة قبل ما يستنى ويقفلها بعده', () => {
   const i = html.indexOf('async function nvModelCheckCmd(');
   assert.ok(i > 0);
-  const body = html.slice(i, i + 900);
-  const ph = body.indexOf("addMsg('bot','بفحص الموديل المحلي…')");
+  const body = html.slice(i, i + 1200);
+  const band = body.indexOf("bandStart('بفحص الموديل المحلي…')");
+  const busy = body.indexOf('novaSetBusy(true)');
   const wait = body.indexOf('await nvModelCheck()');
-  assert.ok(ph > 0, 'مفيش سطر مؤقت');
-  assert.ok(wait > ph, 'السطر المؤقت مش قبل الانتظار');
-  assert.match(body, /removeChild\(ph\)/, 'السطر المؤقت مايتشالش بعد التقرير');
+  assert.ok(band > 0, 'مفيش شريط حالة أثناء الفحص');
+  assert.ok(busy > 0, 'الدور مش بيبقى مشغول — يعني زرار الإيقاف مش بيظهر');
+  assert.ok(wait > band && wait > busy, 'الحالة لازم تبدأ قبل الانتظار');
+  assert.match(body, /bandEnd\(\)/, 'شريط الحالة مابيتقفلش');
+  assert.match(body, /novaSetBusy\(false\)/, 'الدور مابيتقفلش بعد الفحص');
+  assert.ok(body.indexOf("addMsg('bot','بفحص") < 0, 'سطر الشات المؤقت رجع تاني');
+});
+
+test('الفحص المتقطع بيقول إنه اتوقف مش «مش بيرد»', () => {
+  const i = html.indexOf('function nvModelCheckLines(');
+  const body = html.slice(i, i + 2600);
+  assert.match(body, /ABANDONED/, 'مفيش تمييز للمهمة المتروكة');
+  assert.match(body, /الفحص اتوقف/);
 });

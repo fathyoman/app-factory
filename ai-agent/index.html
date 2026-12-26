@@ -2811,8 +2811,10 @@ function nvModelCheckLines(j,ask,loadMs,extra){
     L.push('٨) السرعة: مش مقيسة — مفيش عدّاد توكنات من المحرك في الرد ده');
   }
   var verdict='شغال',ok=true;
+  var wasAborted=!!(ask&&String(ask.kind||'')==='ABANDONED');
   if(fileBytes<=0){verdict='مش منزّل';ok=false;}
   else if(exp>0&&fileBytes!==exp){verdict='الملف ناقص';ok=false;}
+  else if(wasAborted){verdict='الفحص اتوقف بطلب منك';ok=false;}
   else if(!reply){verdict='منزّل بس مش بيرد: '+String((ask&&(ask.reason||ask.kind))||'سبب غير معروف');ok=false;}
   else if(j.engineReady===false){verdict='منزّل بس المحرك مش محمّل';ok=false;}
   L.push('الحكم: '+verdict);
@@ -2875,15 +2877,19 @@ function nvModelCheckMatch(t){
 }
 async function nvModelCheckCmd(t){
   if(!nvModelCheckMatch(t)){return null;}
-  /* كلام فتحي بيظهر فورًا وتحته «بفحص الموديل المحلي…»، والسطر ده بيتشال لما التقرير يبقى جاهز.
-     الفحص ممكن ياخد لحد دقيقة لو المحرك مش محمّل، والشات مايفضلش فاضي في الوقت ده (البوابة، ٢٦ ديسمبر). */
-  var ph=null;
-  try{ph=addMsg('bot','بفحص الموديل المحلي…');}catch(e){ph=null;}
+  /* ملاحظة البوابة (٢٦ ديسمبر): السطر في الشات كان بيظهر قبل كلام فتحي، والزرار ماكانش بيظهر
+     أثناء الفحص. الحل: شريط الحالة + «مشغول» بدل سطر في الشات — كلامه بياخد مكانه الطبيعي،
+     والفحص بيبان فوق، والزرار «إيقاف» بيظهر ويقدر يقطعه. */
+  try{bandStart('بفحص الموديل المحلي…');}catch(e){}
+  try{novaSetBusy(true);}catch(e){}
   var r=null;
   try{r=await nvModelCheck();}
   catch(e){r={ok:false,verdict:'وقعت',lines:['الفحص نفسه وقع: '+String((e&&e.message)||e)],share:''};}
+  finally{
+    try{bandEnd();}catch(e){}
+    try{novaSetBusy(false);}catch(e){}
+  }
   NV_LAST_CHECK=r;
-  if(ph&&ph.parentNode){try{ph.parentNode.removeChild(ph);}catch(e){}}
   return (r.lines||[]).join('\n');
 }
 

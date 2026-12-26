@@ -181,7 +181,9 @@ test('ترتيب المسارات: بعد الأوامر، وقبل ما الو�
   const iKb = page.indexOf('reply==null&&_t&&!pendingAttach&&window.NovaKnowledgePage');
   const iMe = page.indexOf("addMsg('me',shown);");
   const iThink = page.indexOf("addMsg('bot','بيفكر')");
-  const iBusySet = page.indexOf('novaSetBusy(true)');
+  /* أول novaSetBusy(true) **بعد** بلوك المكتبة: ده اللي بيقفل الشات في الدور. (كان بياخد أول
+     واحدة في الملف كله، وأمر فحص الموديل بقى فيه novaSetBusy(true) جوّه دالته — v1360.) */
+  const iBusySet = page.indexOf('novaSetBusy(true)', iKb);
   const iModel = page.indexOf("offlineJob('ask',_lsys,text,localBudget())");
   assert.ok(iDl > 0 && iBusy > 0 && iKb > 0 && iMe > 0 && iThink > 0 && iBusySet > 0 && iModel > 0, 'مسار مش موجود');
   assert.ok(iDl < iKb, 'مسار الأوامر بعد المكتبة');
