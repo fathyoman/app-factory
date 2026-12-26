@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "43b8589f7247ef655a0fbe2c8755a80d7942b45898e60e44a5c7810d9b5b9ac2",
+  "self_pin": "bbf628f2403c72601affb7367e0383a3180cf64a1bb994d6a77a810c923999a1",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "03132f441d81744e031e8bf05250f7e552ac58abd977b3b0b7c109e3a57e00a1",
-      "bytes": 1782269,
-      "lines": 21406
+      "sha256": "2d7f933040adaac33f55d05fc9f194bee7512f12261bf72173e6ed90a5ecfd67",
+      "bytes": 1786041,
+      "lines": 21453
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -71,9 +71,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
-      "sha256": "8f0913dc6de40fdbb87229345f5fe67a694e5158c5ab156b6050722cb11f5f8f",
-      "bytes": 17270,
-      "lines": 327
+      "sha256": "dab985edee604b557cec3ff4e8237f63c09a2a6ec3eea7c8bf6eab12292f3645",
+      "bytes": 17978,
+      "lines": 334
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
@@ -874,6 +874,12 @@
       "lines": 2702
     },
     {
+      "path": "ota/bundles/Nova-web-v166-b1370.zip",
+      "sha256": "cd3f3a454529a12137fca55a41b4117407dac885f46d916f3eb708d7aebc83f3",
+      "bytes": 719720,
+      "lines": 2749
+    },
+    {
       "path": "ota/bundles/Nova-web-v17-b1312.zip",
       "sha256": "77eb49491f3281b9492d184b66567d0979c6faddf7636bfd420f7b8897582209",
       "bytes": 402435,
@@ -1325,7 +1331,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "b45dee54522a992da5f5ffb6a908fc4a501c97983a087eb2212eda36f5fc081c",
+      "sha256": "6aa03b5c56e629b7a5222998c2b3dbb32dd338a66978465a931286e2b1575cb8",
       "bytes": 241,
       "lines": 11
     },
@@ -1374,5 +1380,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "a2b14a173fec7a2d31f9c2b9dcbac525f4488c38a6c017b2dfd39dfdb8e9c843"
+  "registry_sha256": "2420fe605ecfb75b8771a9adaf3a1996583b96cbdf32f9b0e56d8108df5ed454"
 }
