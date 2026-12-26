@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-25-91",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "fbedd01c0c3040f981f52c06aabaec74d8d992d58be94e53e65f24edaff45e63"
+  },
+  "reason": "بوابة النشر: (١) استثناء كل تشغيلات publish-release من فحص الـcheck-runs (مش التشغيل الحالي بس) — محاولة نشر فاشلة كانت بتقفل الكوميت للأبد. (٢) الـinput tag بقى إجباري من غير default مضلّل (كان v1.0-1018)، والعنوان بيرجع للتاج لو فاضي. تست: ai-agent/publish-gate.test.mjs.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ٧:٤٢م): «الـworkflow: استثني كل تشغيلات publish-release على الكوميت من فحص الـcheck-runs… والـinput الافتراضي v1.0-1018 غلط ومضلّل. يا يتشال، يا يتكتب من versionCode تلقائي، يا يترفض لو مش متسق. وكل واحد فيهم محتاج تست يمنع رجوعه».",
+  "user_evidence": [
+    "محاولة النشر ٧٦ فشلت بالتاج الافتراضي، والمحاولة ٧٧ اترفضت بسبب فشل ٧٦ على نفس الكوميت."
+  ],
+  "approved_at": "2026-12-26T19:56:00+02:00",
+  "expires_at": "2027-01-26T19:56:00+02:00",
+  "guard": false
+}
