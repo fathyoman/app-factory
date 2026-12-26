@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "1df22cb48a27c48feaeeb1b715f3552d918ac9a00cd7d27a485a6bbadebb2b10",
+  "self_pin": "5f6dc397fa578a665dcadfbdff5bc90bf5dfeee192a6af7147d7b913d4b626a8",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -29,9 +29,9 @@
     },
     {
       "path": "ai-agent/voice-layer.js",
-      "sha256": "56d5e59c568189963fc5be1625c2554c4f9af9015a528942cd375e06a9236bb6",
-      "bytes": 15296,
-      "lines": 365
+      "sha256": "26a32843ce3b040b2915049b08f47b42d6a84df4aab0c97008ec1c59ff6f2fd9",
+      "bytes": 15943,
+      "lines": 370
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
@@ -694,6 +694,12 @@
       "lines": 1578
     },
     {
+      "path": "ota/bundles/Nova-web-v130-b1354.zip",
+      "sha256": "6b3481edfbc7e3803aadd903908af1d331ffba1360dd819018945819052a0c04",
+      "bytes": 667098,
+      "lines": 2623
+    },
+    {
       "path": "ota/bundles/Nova-web-v14-b1312.zip",
       "sha256": "564127ef2744a59dcf4786d008ff630c273bbb250d162b549f3154f95979c742",
       "bytes": 401431,
@@ -1157,7 +1163,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "50868a5f8e75556094fcedd58ab4086faabd5a57fc877227ea403a322658677c",
+      "sha256": "4d719ca5cd2c93f1591705f0b69dec512827c47d8c34c931e7331e699642e306",
       "bytes": 241,
       "lines": 11
     },
@@ -1206,5 +1212,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "fe1c171a0eb0f665160cbf9121d783e8cb279730b34b926b80ce3426a0ad4741"
+  "registry_sha256": "da0dc322553bfa70a3f9b694c06b3d499d0136108b8e6b092c4ff27b2d30c147"
 }
