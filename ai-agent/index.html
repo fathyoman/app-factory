@@ -8442,6 +8442,16 @@ async function runTool(name,args,opts){
   }
 }
 async function runToolCore(name,args,opts){
+  /* أداة شغالة = الدور مايتقطعش: بنعلّم النشاط قبلها وبعدها، والعدّاد بيمنع القطع في نصها. */
+  try{window.__nvToolBusy=(Number(window.__nvToolBusy)||0)+1;}catch(e){}
+  try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
+  try{return await runToolCoreBody(name,args,opts);}
+  finally{
+    try{window.__nvToolBusy=Math.max(0,(Number(window.__nvToolBusy)||1)-1);}catch(e){}
+    try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
+  }
+}
+async function runToolCoreBody(name,args,opts){
   var kind=gateKind(name),t0=Date.now(),snap=null;
   /* أثر من أداة مركّبة بياخد مفتاح فريد لكل تنفيذ: السؤال مرتين والموافقة مرتين لازم يتنفذوا
      مرتين. الدمج بالتكرار في نفس المهمة مالوش دعوة بقرار فتحي على الأثر ده. */
@@ -10049,6 +10059,7 @@ async function readSSE(r){
   try{
     for(;;){
       var x=await rd.read();if(x.done){break;}
+      try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
       buf+=dec.decode(x.value,{stream:true});
       var idx;
       while((idx=buf.indexOf('\n'))>=0){
@@ -10115,7 +10126,7 @@ async function readSSE2(r){
   /* الرقم من السقف المعلن، ولو الدالة اتقرت لوحدها (زي التستات) بترجع لـ٧٥ ثانية. */
   var __capMs=Number(window.NV_STREAM_CAP_MS)||75000;
   var __hardT=setTimeout(function(){window.__nvHardCut=1;try{rd.cancel();}catch(e){}},__capMs);
-  try{for(;;){var x=await rd.read();if(x.done){endedClean=true;break;}clearTimeout(window.__nvTmo);buf+=dec.decode(x.value,{stream:true});var idx;
+  try{for(;;){var x=await rd.read();if(x.done){endedClean=true;break;}clearTimeout(window.__nvTmo);try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}buf+=dec.decode(x.value,{stream:true});var idx;
     while((idx=buf.indexOf('\n'))>=0){var line=buf.slice(0,idx).trim();buf=buf.slice(idx+1);if(line.indexOf('data:')!==0){continue;}var js=line.slice(5).trim();if(!js||js==='[DONE]'){continue;}var ev;try{ev=JSON.parse(js);}catch(e){continue;}
       var cand=ev.candidates&&ev.candidates[0];if(cand&&cand.finishReason){fr=cand.finishReason;}
       /* جوجل بتبعت usageMetadata في آخر جزء لما الرد يخلص. ده علامة نهاية تانية غير finishReason،
@@ -10171,7 +10182,20 @@ var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e
    المحلي. الميزانية بقت هي مهلة الدور نفسها (٤٠ = رقم فتحي)، ونافذة المحاولة بتتشتق منها. */
 var NV_MODEL_WAIT_MS=NV_TURN_MAX_MS;
 var __nvB={t0:0,wait:0};
-function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;return __nvB;}
+/* v159 (فتحي ٢٦ ديسمبر): «طول ما الموديل شغال بيراجع قدرات ويدور على النت شغال — المفروض ميقطعوش».
+   العدّاد هنا بيتصفّر بأي تقدّم: توكن بيوصل، أداة بتبدأ، أداة بتخلص. مش بالوقت الكلي للدور.
+   الأدوات بتتنفذ جوه الدور، وكانت بتاكل ميزانية الـ٤٠ ثانية، فالنداء اللي بعدها بياخد ١٢٠٠ms ويتقطع. */
+var __nvAct={last:0};
+function nvActivity(){
+  var now=Date.now();
+  __nvAct.last=now;
+  __nvB.t0=now;__nvB.wait=0;
+  try{window.__nvLastByteAt=now;}catch(e){}
+  return now;
+}
+function nvIdleFor(){return __nvAct.last?(Date.now()-__nvAct.last):0;}
+function nvToolBusyCount(){try{return Number(window.__nvToolBusy)||0;}catch(e){return 0;}}
+function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;__nvAct.last=__nvB.t0;return __nvB;}
 function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
@@ -10183,7 +10207,7 @@ var NV_FIRST_TRY_MS=14000;
 /* المكالمة المباشرة: أول بايت. كان ٦ ثواني ثابتة، فموديل اتأخر ٧ ثواني في المكالمة كان بيتلغي
    ومحاولة تانية مش بتتعمل. بقى ١٢ ثانية، ومش أقل من ٦، ومش أكتر من الباقي من الدور. */
 var NV_LIVE_FIRST_BYTE_MS=12000;
-function nvTurnLeftMs(){return NV_TURN_MAX_MS-(Date.now()-__nvB.t0);}
+function nvTurnLeftMs(){return NV_TURN_MAX_MS-nvIdleFor();}
 function nvTryWindowMs(mi){
   var left=Math.min(nvBudgetLeftModel(),nvTurnLeftMs());
   if(Number(mi)===0){return Math.max(1200,Math.min(NV_FIRST_TRY_MS,left));}
@@ -13159,15 +13183,17 @@ function nvFlushPend(){
  * كان مستني الوعد بتاع المزوّد يفتح — ولو المزوّد مابيحترمش الإلغاء، الوعد ده مايفتحش خالص،
  * فالرسالة اللي مكتوبة بعد الحلقة عمرها ما بتوصل. القرار هنا منفصل عن الإغلاق عشان يتقاس
  * بالتشغيل: nvTurnStep بترجع wait/retry/hard، وnvTurnWatchdog بتنفّذها، وonHard بيقفل «بيفكر». */
-/* السقف المطلق للدور: ٣ دقايق. مش ٩٠ ثانية، لأن الموديل المحلي بيرسم توكن ورا توكن وممكن
-   ياخد أكتر من دقيقتين على موديل كبير — وده شغل حقيقي مش تعليق. اللي بيمنع التعليق هو سكون
-   الـ٤٠ ثانية (المحاولة التانية) وسكون الـ٤٠ اللي بعدها (الإغلاق): موديل واقف بيقفل في ٨٠ ثانية،
-   وموديل بيكتب بيفضل لحد السقف وبس. */
-var NV_TURN_HARD_MS=NV_TURN_MAX_MS*4+20000;
+/* v159 (فتحي): السقف المطلق للدور بقى ٥ دقايق، والأدوار اللي فيها أدوات بتبان كتقدّم («بيدور في
+   النت…»، «بيفحص…») والإيقاف بيد فتحي من الزرار. اللي بيمنع التعليق هو سكون الـ٤٠ ثانية،
+   والأدوار اللي مافيهاش أدوات زي ما هي: ٤٠ ثانية سكون = قطع. */
+var NV_TURN_HARD_MS=300000;
 
 /* سقف الدور كله: أطول من المحاولتين، وبيقطع حتى لو نص فضل يوصل (السقف مش سكون). */
 function nvTurnStep(s){
   s=s||{};
+  /* ممنوع قطع وأداة شغالة: نتيجتها بتضيع والشغل بيتكرر. الأداة ليها مهلتها هي. */
+  var busy=(Number(s.toolBusy)||0)||((typeof nvToolBusyCount==='function')?nvToolBusyCount():0);
+  if(busy>0){return 'wait';}
   var idle=Number(s.idle)||0,max=Number(s.idleMs)||NV_TURN_MAX_MS;
   var elapsed=Number(s.elapsed)||0,hard=Number(s.hardMs)||NV_TURN_HARD_MS;
   var fired=Number(s.fired)||0;
@@ -13191,6 +13217,14 @@ function nvTrySummary(maxMs){
 
 function nvTurnFailText(why,maxMs,kept){
   var w=String(why==null?'':why).trim();
+  /* «وقفت بعد ٥ دقايق ولسه بيدور» حاجة تانية خالص عن «ماوصلش رد». */
+  if(w==='__nvCap'){
+    var did='';
+    try{var ran=window.__nvToolsRan||[];if(ran.length){did=' اللي اتعمل: '+ran.slice(-4).join(' · ')+'.';}}catch(e){}
+    var mins=String(Math.round(NV_TURN_HARD_MS/60000)).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});
+    return 'وقفت بعد '+mins+' دقايق ولسه بيدور — ده مش «مفيش رد»، الشغل كان طويل.'
+      +did+' اللي وصل محفوظ في المحادثة، وتقدر تكمّل عليه أو تدوس إيقاف في أي وقت.';
+  }
   try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
   if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
   /* الرقم المعروض = المدة المفروضة فعلًا (nvTryWindowMs(0))، مش رقم مكتوب في النص. */
@@ -14332,6 +14366,8 @@ function nvTurnPrompt(p){
       startAt:window.__nvTurnStartAt,
       isDone:function(){return !!window.__nvTurnDone;},
       idleFor:function(){
+        /* أداة شغالة = نشاط، مش سكون: الدور مايتقطعش وهي بتنفّذ. */
+        if((typeof nvToolBusyCount==='function')&&nvToolBusyCount()>0){return 0;}
         var l=Number(window.__nvLastByteAt||0);
         return l?(Date.now()-l):(Date.now()-Number(window.__nvTurnStartAt||Date.now()));
       },
@@ -14343,6 +14379,8 @@ function nvTurnPrompt(p){
       onHard:function(){
         var why='';
         try{why=String(window.__nvLastErrText||window.__nvLastFailed||lastErr||'').slice(0,160);}catch(e){why='';}
+        /* السقف الكلي مش «مفيش رد»: الشغل كان ماشي ووقف عند السقف — الرسالة لازم تفرّق. */
+        try{if((Date.now()-Number(window.__nvTurnStartAt||Date.now()))>=NV_TURN_HARD_MS){why='__nvCap';}}catch(e){}
         try{if(window.__nvPartialReply&&typeof nvKeepPartialReply==='function'){nvKeepPartialReply('watchdog');}}catch(e){}
         nvTurnClose(why,!!window.__nvPartialReply);
       }
