@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "task_id": "nova-phase0-baseline-2026-12-26",
+  "goal": "المرحلة صفر: تدقيق نقطة البداية، فرع عمل مستقل، نظام استمرارية بين الجلسات، وتقرير BASELINE-AUDIT.md — من غير أي إصلاح كبير قبل ما المرحلة دي تخلص.",
+  "branch": "work/baseline-audit-2026-12-26",
+  "baseline_commit": "c371667fb80cd068fe7f531de15ff4c40d50060d",
+  "baseline_note": "main HEAD وقت التدقيق (كوميت الباني 16:41 بتوقيت القاهرة). آخر نسخة مؤكدة خضراء هي last_safe_commit لأن CI على baseline_commit كان شغال وقت الفحص.",
+  "last_safe_commit": "67c6e46d15abc284e4c5900beea5839257f64d80",
+  "phase": "phase-0",
+  "phase_tasks": {
+    "done": [
+      "فحص الفرع والكوميت وسجل التغييرات والتغييرات غير المحفوظة",
+      "فرع عمل مستقل من main HEAD وتسجيل SHA نقطة البداية",
+      "قراءة README · SELF · NOVA_TEST_STRATEGY · docs/MAIN-LINE · docs/SHIPPING · docs/engineers · ملفات Code Guardian",
+      "فحص التستات وسكربتات البناء والنشر",
+      "فحص الحالة الأساسية قبل أي تعديل (تفاصيله في BASELINE-AUDIT.md)",
+      "نظام الاستمرارية: ACTIVE.json + WORKLOG.md + tools/agent-work/resume.mjs + 21 تست صناعي"
+    ],
+    "running": [],
+    "pending": [
+      "المرحلة الأولى: جرد المجلدات وخريطة معمارية لكل وحدة",
+      "المرحلة P2: مصفوفة الشاشات والأزرار (docs/audit/SCREEN-BUTTON-MATRIX.md)"
+    ]
+  },
+  "changed_files": [
+    "BASELINE-AUDIT.md",
+    "docs/agent-work/ACTIVE.json",
+    "docs/agent-work/README.md",
+    "docs/agent-work/WORKLOG.md",
+    "tools/agent-work/resume.mjs",
+    "tools/agent-work/resume.test.mjs"
+  ],
+  "tests": {
+    "passing": [
+      "node --test ai-agent/*.test.mjs (بدون diag-states): 293 ملف · 1714 تست · 0 فشل · 0 متخطى",
+      "tools/code-guardian/guardian.test.mjs: 32 تست",
+      "tools/code-guardian/gate.test.mjs",
+      "node scripts/gen-selfmap.mjs --check: 18 شاشة · 197 زرار · 17 جسر · 29 صلاحية",
+      "node tools/code-guardian/guardian.mjs gate: 0 مخالفة",
+      "python3 qa/recall-migration/run.py",
+      "node qa/recall-bench/run.mjs: 24/30 (80%) · 0 رد على سؤال مالوش إجابة",
+      "node ai-agent/diag-states.test.mjs (Chrome موجود)",
+      "node ai-agent/voice-scope.test.mjs",
+      "node tools/agent-work/resume.test.mjs: 21 تست"
+    ],
+    "failing": [],
+    "not_verified": [
+      "gradle :app:testDebugUnitTest (1792 @Test) — مفيش JDK 17 ولا Android SDK في بيئة الشغل، فالتحقق منها في CI بس",
+      "qa/kemetone-g2p · kemetone-numbers · kemetone-download — محتاجة javac، مش موجودة محليًا",
+      "بناء APK — بيتم في GitHub Actions بس، ومفيش بناء محلي"
+    ]
+  },
+  "last_error": null,
+  "stop_reason": "نهاية الجلسة بعد ما المرحلة صفر خلصت؛ مفيش شغل جاري في نصه.",
+  "next_step": "المرحلة الأولى: جرد ai-agent · app/src/main/java (engine · localbrain · see) · app/src/test · native-tts · ota · factory-client · .github/workflows · scripts · qa · tools · docs · skills، وخريطة معمارية لكل وحدة.",
+  "updated_at": "2026-12-26T16:52:00+02:00",
+  "state": "paused",
+  "last_confirmed_effect_id": "74b7a738cae1ac5e87a2a691bb4ce30a745855f9",
+  "pending_effect": null,
+  "notes": {
+    "builder_in_flight": "الباني شغال على main: تشغيلات 265 (Build APK) و1088/1089 (CI) كانت in_progress على c371667 وقت الفحص. مفيش دمج ولا نشر من هنا.",
+    "no_secrets": "الملفات دي مافيهاش مفاتيح ولا نصوص محادثات خاصة.",
+    "baseline_commit_local": "74b7a738cae1ac5e87a2a691bb4ce30a745855f9 على فرع العمل (الملفات دي). لسه مش مدفوع للمستودع."
+  }
+}
