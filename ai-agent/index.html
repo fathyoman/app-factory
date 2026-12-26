@@ -8441,18 +8441,64 @@ async function runTool(name,args,opts){
     throw e;
   }
 }
+/* ===== v160: مهلة الأداة نفسها =====
+ * ٢٦ ديسمبر (بوابة v159): «أداة معلّقة تقدر تعدّي الـ٥ دقايق لأن الدور بيستنى الأداة». صح: الدور
+ * بقى مايقطعش وأداة شغالة، فلو الأداة نفسها علّقت مفيش حاجة تقفلها. السقف هنا للأداة الواحدة:
+ * بعديه بترجع فشل واضح والدور بيكمّل بدل ما يعلّق.
+ * ملاحظة صريحة: ده «تسليم» مش إلغاء — الوعد الأصلي بيفضل شغال في الخلفية ونتيجته بتترمي. */
+var NV_TOOL_MAX_MS=90000;
+/* أدوات معروفة إنها بطيئة بطبعها (بحث/قراءة صفحة/بناء تطبيق) ليها سقف أطول. */
+var NV_TOOL_SLOW={research:180000,search_web:120000,open_url:120000,build_app:180000,phone_control:120000,self_check:120000};
+function nvToolCapMs(name){
+  var k=String(name==null?'':name);
+  var v=NV_TOOL_SLOW[k];
+  return Number(v)||NV_TOOL_MAX_MS;
+}
+function nvToolTimeoutText(name,cap){
+  var sec=String(Math.round(Number(cap||NV_TOOL_MAX_MS)/1000)).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});
+  return 'الأداة «'+String(name==null?'':name)+'» خدت أكتر من '+sec+' ثانية من غير نتيجة، فاتقفلت. '
+    +'متقولش إنها نجحت ولا إن الحاجة اتعملت — جرّب طريقة تانية، أو قول لفتحي إن الأداة دي واقفة.';
+}
 async function runToolCore(name,args,opts){
   /* أداة شغالة = الدور مايتقطعش: بنعلّم النشاط قبلها وبعدها، والعدّاد بيمنع القطع في نصها. */
   try{window.__nvToolBusy=(Number(window.__nvToolBusy)||0)+1;}catch(e){}
   try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
-  try{return await runToolCoreBody(name,args,opts);}
-  finally{
+  /* أسماء المتغيّرات هنا مش __cap: تستات المهلة بتقرا سطر الـ__cap بتاع نداء الموديل بالاسم. */
+  var __tcap=90000;
+  try{__tcap=(typeof nvToolCapMs==='function')?nvToolCapMs(name):90000;}catch(e){__tcap=90000;}
+  var __ttmr=null;
+  /* توكين للنداء: لو المهلة كسبت، الجسم المتروك مايكتبش «اتعمل» على حاجة ماتعملتش. */
+  var __call={abandoned:false};
+  var __opts={};
+  try{for(var __k in (opts||{})){if(Object.prototype.hasOwnProperty.call(opts,__k)){__opts[__k]=opts[__k];}}}catch(e){__opts={};}
+  __opts.__nvCall=__call;
+  try{
+    var __body=Promise.resolve(runToolCoreBody(name,args,__opts));
+    /* رفض الوعد الأصلي بيتغطى هنا عشان ما يبقاش unhandled بعد ما نسلّم بالمهلة. */
+    try{__body.catch(function(){});}catch(e){}
+    var __to=new Promise(function(res){
+      __ttmr=setTimeout(function(){
+        /* النداء اتساب: الجسم الأصلي لسه شغال، فمسموحلهوش يكتب ليدجر ولا نتيجة (بوابة v160). */
+        try{__call.abandoned=true;}catch(e){}
+        try{nvLog('warn','tool timeout '+name+' '+__tcap+'ms');}catch(e){}
+        try{addStep('⏱ '+name+' وقفت على المهلة');}catch(e){}
+        var txt='';
+        try{txt=(typeof nvToolTimeoutText==='function')?nvToolTimeoutText(name,__tcap):'';}catch(e){txt='';}
+        res(txt||('الأداة «'+String(name==null?'':name)+'» خدت وقت طويل من غير نتيجة، فاتقفلت. متقولش إنها نجحت — جرّب طريقة تانية أو قول لفتحي إن الأداة دي واقفة.'));
+      },__tcap);
+    });
+    return await Promise.race([__body,__to]);
+  } finally{
+    if(__ttmr){try{clearTimeout(__ttmr);}catch(e){}}
     try{window.__nvToolBusy=Math.max(0,(Number(window.__nvToolBusy)||1)-1);}catch(e){}
     try{if(typeof nvActivity==='function'){nvActivity();}}catch(e){}
   }
 }
 async function runToolCoreBody(name,args,opts){
   var kind=gateKind(name),t0=Date.now(),snap=null;
+  /* النداء اللي اتساب (المهلة كسبت) مايكتبش ليدجر ولا gateNote ولا toolbook: الكتابة على فعل
+     مااتعملش أخطر من إننا مانسجّلش. (بوابة v160: المحاولة التانية كانت بترفض بـ«اتعمل خلاص».) */
+  function nvAbandoned(){try{return !!(opts&&opts.__nvCall&&opts.__nvCall.abandoned);}catch(e){return false;}}
   /* أثر من أداة مركّبة بياخد مفتاح فريد لكل تنفيذ: السؤال مرتين والموافقة مرتين لازم يتنفذوا
      مرتين. الدمج بالتكرار في نفس المهمة مالوش دعوة بقرار فتحي على الأثر ده. */
   var _lk=(opts&&opts.composeEffect)?('compose:'+opts.composeEffect):ledgerKey(name,args);
@@ -8496,13 +8542,11 @@ async function runToolCoreBody(name,args,opts){
       nvToolbookNote(name,'fail','conflict');
       return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
     }
-    gateNote(name,kind,true,'',Date.now()-t0);
-    TASKLEDGER[_lk]=true;
+    if(!nvAbandoned()){gateNote(name,kind,true,'',Date.now()-t0);TASKLEDGER[_lk]=true;}
   }
   /* مكتبة الأدوات: النتيجة صريحة من شكل الخارج، مش من غياب exception.
      معرّف + حالة + كود محدود بس: مفيش نتيجة ولا باراميترات ولا نص. */
-  var _vo=nvToolOutcomeOf(out);
-  nvToolbookNote(name,_vo.outcome,_vo.code);
+  if(!nvAbandoned()){var _vo=nvToolOutcomeOf(out);nvToolbookNote(name,_vo.outcome,_vo.code);}
   /* عقد نتيجة الأداة (المرحلة أ). مقفول افتراضيا: لو NVContract مش موجود أو الفلاج مقفول،
      السلوك زي ما هو بالحرف. لما يشتغل: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق بيقول يعني إيه. */
   if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0,kind:kind});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
