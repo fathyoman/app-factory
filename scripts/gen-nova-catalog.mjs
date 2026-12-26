@@ -60,6 +60,9 @@ const models = src.models.map((m) => {
     /* الرخصة اللي الريبو مكتوب عليها، لو مختلفة: بتتعرض جنب رخصة الكتالوج بدل ما تختفي. */
     licenseRepo: repoLicId((m.download || {}).license_repo),
     strength: m.strength || '',
+    /* المحرك: كتالوج التحميل كله llama.cpp (gguf). موديلات LiteRT-LM قايمة منفصلة تحت،
+       لأن قاعدة فتحي «مفيش صف من غير لينك متحقق» لسه قايمة على كتالوج التحميل. */
+    engine: 'gguf',
     /* الرام تقديرية من الكتالوج: بتتحسب من حجم الملف + السياق + الرانتيم، مش قياس. */
     ramBytes: Math.round((m.mem_gb_catalog || 0) * 1e9),
     ramEstimated: true,
@@ -97,13 +100,31 @@ const doc = {
   models
 };
 
+/* موديلات محرك LiteRT-LM: بيانات للعرض بس (٢٦ ديسمبر). مفيش لينك متحقق ولا بصمة لسه، فمش
+   داخلة كتالوج التحميل: قاعدة «مفيش صف من غير لينك متحقق» بتفضل شغالة على الكتالوج. */
+const litertlm = (src.litertlm_models || []).map((m) => ({
+  id: m.id,
+  name: m.name,
+  vendor: m.vendor,
+  params: m.params,
+  sizeGb: m.size_gb_catalog == null ? null : m.size_gb_catalog,
+  sizeMeasured: m.size_estimated_catalog === false,
+  ramBytes: Math.round((m.mem_gb_catalog || 0) * 1e9),
+  arabic: m.arabic || null,
+  strength: m.strength || '',
+  note: (m.download || {}).note || '',
+  engine: 'litertlm'
+}));
+
 const js = '/* بيانات كتالوج الموديلات — مولّد من nova-catalog-source.json بـscripts/gen-nova-catalog.mjs.\n' +
   ' * كل حجم وبصمة هنا من Hugging Face API (٢٥ ديسمبر ٢٠٢٦)، مش من كتالوج سلمى.\n' +
   ' * الرام تقديرية ومكتوب عليها كده في الشاشة. الملف بيتولّد، ماعدّلوش بإيد.\n' +
   ' */\n(function (root) {\n  \'use strict\';\n  root.NOVA_CATALOG = ' +
   JSON.stringify(doc, null, 1).replace(/\n/g, '\n  ') +
+  ';\n  root.NOVA_LITERTLM_MODELS = ' +
+  JSON.stringify(litertlm, null, 1).replace(/\n/g, '\n  ') +
   ';\n})(typeof window !== \'undefined\' ? window : globalThis);\n';
 
 fs.writeFileSync(OUT, js);
 console.log('models:', models.length, 'pinned:', models.filter((m) => m.download.state === 'pinned').length,
-  'with mmproj:', models.filter((m) => m.download.mmproj).length, 'bytes:', js.length);
+  'with mmproj:', models.filter((m) => m.download.mmproj).length, 'litertlm:', litertlm.length, 'bytes:', js.length);

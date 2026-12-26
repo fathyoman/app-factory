@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "source": "Salma catalog 2026-12-25 sha 4a822f5b…34e9 + Hugging Face API verification 2026-12-25",
- "count": 57,
+ "count": 56,
  "models": [
   {
    "id": "gemma-3-270m",
@@ -1505,7 +1505,6 @@
     }
    }
   },
-  
   {
    "id": "qwen3-vl-8b",
    "name": "Qwen3 VL 8B",
@@ -2165,6 +2164,92 @@
     "need_free_ram_bytes": 20000000000,
     "ram_estimated": true,
     "mmproj": null
+   }
+  }
+ ],
+ "litertlm_models": [
+  {
+   "id": "gemma-4-e2b-litertlm",
+   "name": "Gemma 4 E2B (LiteRT-LM)",
+   "vendor": "Google",
+   "params": "2B",
+   "params_active": null,
+   "tier": "12gb",
+   "size_gb_catalog": 2.37,
+   "size_estimated_catalog": false,
+   "mem_gb_catalog": 3.2,
+   "license_catalog": "رخصة Gemma",
+   "context": null,
+   "caps": "نص",
+   "arabic": "ممتاز (اتقاس بالمصري في السبايك)",
+   "runtime_app": "LiteRT-LM",
+   "speed": null,
+   "strength": "أفضل عربي في السبايك — بيقوله فتحي بعد ما يقيسه على جهازه",
+   "sources": [
+    "سبايك ٢٦ ديسمبر"
+   ],
+   "engine": "litertlm",
+   "download": {
+    "state": "no_link",
+    "repo": "",
+    "files": [],
+    "note": "الحجم 2.37GB اتقاس في السبايك على الكمبيوتر؛ البصمة والرابط لسه مش مثبتين"
+   }
+  },
+  {
+   "id": "qwen3-1.7b-litertlm",
+   "name": "Qwen3 1.7B (LiteRT-LM)",
+   "vendor": "Alibaba",
+   "params": "1.7B",
+   "params_active": null,
+   "tier": "8gb",
+   "size_gb_catalog": 0.932,
+   "size_estimated_catalog": false,
+   "mem_gb_catalog": 2.0,
+   "license_catalog": "Apache-2.0",
+   "context": null,
+   "caps": "نص",
+   "arabic": "ضعيف — بيختلق أسماء في أسئلة المعلومات (سبايك)",
+   "runtime_app": "LiteRT-LM",
+   "speed": null,
+   "strength": "الموديل المثبّت حاليًا على الجهاز؛ السبايك قال إنه بيهلوس",
+   "sources": [
+    "سبايك ٢٦ ديسمبر"
+   ],
+   "engine": "litertlm",
+   "download": {
+    "state": "no_link",
+    "repo": "",
+    "files": [],
+    "note": "932MB من السبايك؛ الرابط والبصمة لسه مش مثبتين"
+   }
+  },
+  {
+   "id": "qwen3-0.6b-litertlm",
+   "name": "Qwen3 0.6B (LiteRT-LM)",
+   "vendor": "Alibaba",
+   "params": "0.6B",
+   "params_active": null,
+   "tier": "6gb",
+   "size_gb_catalog": 0.327,
+   "size_estimated_catalog": false,
+   "mem_gb_catalog": 1.2,
+   "license_catalog": "Apache-2.0",
+   "context": null,
+   "caps": "نص",
+   "arabic": "مش مقيس",
+   "runtime_app": "LiteRT-LM",
+   "speed": null,
+   "strength": "أصغر موديل LiteRT-LM اتجرب في السبايك",
+   "sources": [
+    "سبايك ٢٦ ديسمبر"
+   ],
+   "engine": "litertlm",
+   "download": {
+    "state": "no_link",
+    "repo": "",
+    "files": [],
+    "note": "327MB من السبايك؛ الرابط والبصمة لسه مش مثبتين"
    }
   }
  ]

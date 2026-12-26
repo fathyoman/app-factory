@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-25-54",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "838712ad9d6520d8d38a98aece88659ccab17a8434d0e9e00d1daa45f3bf6c61"
+  },
+  "reason": "حزمة شاشة المحركات: كارت الجهاز بيقرا backendInUse من المحرك نفسه ويقول GPU/CPU/مفيش موديل محمّل، وقايمة LiteRT-LM معروضة كبيانات بحالة «مش متاح في النسخة دي — محتاج تحديث» من غير زرار. اتضافت catEngineLine وcatLiteRender، والكتالوج (٥٦) ما اتلمسش.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم الأب، مش توقيع المالك على التعديل",
+  "owner_authorization": "الأب (٢٦ ديسمبر ١١:٥٨ص): «موافق على السكة: الحزمة الأول… الكارت من الجسور الموجودة، حقل engine، قايمة LiteRT-LM معروضة كبيانات، والفلتر ما يعرضش زرار ميت».",
+  "user_evidence": ["الأب: ٢٦ ديسمبر ١١:٥٨ص (موافقة على الحزمة)."],
+  "approved_at": "2026-12-26T11:58:00+02:00",
+  "expires_at": "2027-01-26T11:58:00+02:00",
+  "guard": false
+}
