@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 18 شاشة · 197 زرار · 17 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 18 شاشة · 197 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (18)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -252,7 +252,7 @@
 | (بلا id) | وقف الذاكرة مؤقتا | memPauseTap() | لما تكون موقوفة Nova ما بيقراش المواضيع دي ولا ملخص محادثاتك |
 | (بلا id) | '+t.label+' · '+t.model+' | brainPick(\''+t.tier+'\') | '+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي |
 
-## الجسور (17)
+## الجسور (18)
 | id | java | where |
 |---|---|---|
 | NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:545 |
@@ -271,7 +271,8 @@
 | NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:603 |
 | NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:623 |
 | NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:624 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:634 |
+| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:626 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:636 |
 
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
@@ -287,6 +288,7 @@
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
 - **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, promiseCommand, memoryCommand, gateDecide, gateRevoke
+- **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): start, stop, isOn, status
 
 ## الصلاحيات (29)
 | id | label | where |

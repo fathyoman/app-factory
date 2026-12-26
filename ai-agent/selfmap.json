@@ -24,7 +24,7 @@
   "counts": {
     "screens": 18,
     "buttons": 197,
-    "bridges": 17,
+    "bridges": 18,
     "permissions": 29,
     "settings": 134,
     "models": 3,
@@ -3352,11 +3352,28 @@
     },
     {
       "kind": "bridge",
+      "id": "VoiceMode",
+      "label": "VoiceMode",
+      "java": "com.builder.htmlapp.voice.VoiceBridge",
+      "line": 626,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:626",
+      "methods": [
+        "start",
+        "stop",
+        "isOn",
+        "status"
+      ],
+      "keys": [
+        "جسر"
+      ]
+    },
+    {
+      "kind": "bridge",
       "id": "NativeTts",
       "label": "NativeTts",
       "java": "Object",
-      "line": 634,
-      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:634",
+      "line": 636,
+      "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:636",
       "methods": [],
       "keys": [
         "جسر",
