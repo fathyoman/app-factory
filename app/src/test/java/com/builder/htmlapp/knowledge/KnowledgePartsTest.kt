@@ -128,12 +128,15 @@ class KnowledgePartsTest {
         val allOnDisk = KnowledgeParts.neededBytes(m, total)
         assertTrue("المطلوب لازم يبقى المفكوك بس + الهامش: $allOnDisk", allOnDisk < unpacked * 2)
         assertTrue("مش المفكوك + المضغوط", allOnDisk > unpacked)
-        /* ٢.٢ جيجا فاضية كانت كفاية زمان ولا لأ، ودلوقتي لازم تبقى كفاية. */
-        assertFalse(KnowledgeParts.canStart(2_202_041_936L, m))
-        assertTrue(KnowledgeParts.canStart(2_202_041_936L, m, total))
+        /* القديم كان بيطلب المضغوط + المفكوك مع بعض؛ الجديد المفكوك بس. */
+        val withNothingOnDisk = KnowledgeParts.neededBytes(m)
+        assertTrue("لازم يبقى أقل من القديم: $allOnDisk vs $withNothingOnDisk", allOnDisk < withNothingOnDisk)
+        assertTrue(KnowledgeParts.canStart(allOnDisk, m, total))
+        assertFalse("تحت المطلوب لازم يترفض", KnowledgeParts.canStart(allOnDisk - 1, m, total))
         /* جزء ناقص: بيتحسب بس هو. */
         val half = KnowledgeParts.neededBytes(m, total / 2)
         assertTrue("الناقص لازم يتحسب", half > allOnDisk)
+        assertTrue(half < withNothingOnDisk)
     }
 
     @Test
