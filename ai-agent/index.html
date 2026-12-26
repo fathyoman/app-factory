@@ -12486,37 +12486,10 @@ async function send(source){
         return;
       }
     }
-    /* «إيه التطبيقات اللي عندي» / «اعرض التطبيقات»: القايمة من الجسر، من غير «مقدرش». */
-    var _appIntent=(_t&&!pendingAttach)?nvAppsIntent(_t,(HIST&&HIST.length?((HIST[HIST.length-1]||{}).text||''):'')):'';
-    if(_appIntent==='ask'){
-      addMsg('me',_t);
-      nvBoxClear();
-      var _aq='تحب أعرضلك التطبيقات اللي على الموبايل؟';
-      addMsg('bot',_aq);
-      try{localStorage.setItem('nvAppsAskPending','1');}catch(e){}
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_aq);HIST.push({role:'model',text:_aq,ts:Date.now()});}catch(e){}
-      return;
-    }
-    if(_t&&!pendingAttach&&(_appIntent==='list'||localStorage.getItem('nvAppsAskPending'))&&window.Android){
-      try{localStorage.removeItem('nvAppsAskPending');}catch(e){}
-      addMsg('me',_t);
-      nvBoxClear();
-      var _lmsg='';
-      var _llist=nvAppsList();
-      if(_llist===null){
-        _lmsg=(Android.listApps? 'مش قادرة أقرا قايمة التطبيقات من الجسر دلوقتي — القراءة نفسها فشلت. جرّب تاني، ولو فضلت قوللي.' : 'النسخة المثبتة عندك لسه مش بتعرض القايمة — محتاجة تحديث التطبيق نفسه (APK)، مش تحديث واجهة.');
-      }else if(!_llist.length){
-        _lmsg='الجسر رجع قايمة فاضية — مفيش تطبيقات متسطة اتقريت.';
-      }else{
-        var _lshow=_llist.slice(0,50).map(function(a){return '• '+a.label+' ('+a.pkg+')';});
-        _lmsg='عندك '+_llist.length+' تطبيق متسطب:\n'+_lshow.join('\n')+(_llist.length>50?('\n…وفيه '+(_llist.length-50)+' كمان. قول «اعرض الباقي» وأنا أكمل.'):'');
-      }
-      addMsg('bot',_lmsg);
-      try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_lmsg);HIST.push({role:'model',text:_lmsg,ts:Date.now()});}catch(e){}
-      try{nvLog('app','list apps '+( _llist?_llist.length:'failed'));}catch(e){}
-      try{if((voiceOn||liveOn)&&window.Android){speakReply(_lmsg);}}catch(e){}
-      return;
-    }
+    /* قايمة التطبيقات مابقاش ليها فرع هنا (v128). الفرع ده كان بياخد الرسالة على شكل كلمة
+       («اعرض التطبيقات») ويرد بقايمة من الكود قبل الموديل — يعني رد على كلمة. بقى بداله أداة
+       list_apps: الموديل هو اللي يقرر إن السؤال عن التطبيقات ويناديها، وهي بترجّع نفس القايمة
+       من الجسر (nvAppsList) بنفس الحالات. مسار فتح التطبيقات تحت ماتلمسش. */
     /* «افتح <تطبيق>»: قرار حتمي من الكود قبل الموديل — مش عدد أدوات ولا سؤال.
        المطابقة من الجسر (Android.findApp) بالاسم العربي أو الإنجليزي. */
     if(_t&&!pendingAttach&&window.Android&&Android.findApp){

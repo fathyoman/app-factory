@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 17 شاشة · 189 زرار · 17 جسر · 29 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 17 شاشة · 189 زرار · 17 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (17)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -44,7 +44,7 @@
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:11324
   - أزرار: صوّر، dockMute، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، sendBtn، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:13945
+- **الشاشة الحية** (live) — ai-agent/index.html:13918
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، back، proBtn، حفظ، الإعدادات، back، back، back، حفظ، back، dockEnd، micBtn، liveSet، liveTr، liveEnd، back، الأدوات، رجّع، back، مسح، قفل
@@ -310,7 +310,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
 
-## الإعدادات (localStorage) (135)
+## الإعدادات (localStorage) (134)
 | id |
 |---|
 | aiAdhkar |
@@ -415,7 +415,6 @@
 | novaOffline |
 | novaOtaBundle |
 | novaPublicConsent |
-| nvAppsAskPending |
 | nvAutoAt |
 | nvAutoSaid |
 | nvAvLight |

@@ -210,10 +210,10 @@ if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيو
 
 /* الترتيب: عرض القايمة وفتح التطبيق قبل الموديل، والقايمة الكاملة بتتقرا من الجسر. */
 {
-  const listAsk = PAGE.indexOf('nvAppsIntent(_t');
-  const model = PAGE.indexOf('res=await chatGemini(');
-  if (listAsk < 0) { bad('مفيش مسار عرض التطبيقات'); }
-  else if (!(listAsk < model)) { bad('عرض التطبيقات بعد الموديل'); }
+  /* v128 (أمر الأب): فرع «اعرض التطبيقات» اللي كان بياخد الكلمة ويرد من الكود اتشال.
+     بديله أداة list_apps — الموديل يناديها، وهي بترجّع نفس القايمة من الجسر. */
+  if (PAGE.indexOf("_appIntent==='list'") >= 0) { bad('فرع عرض التطبيقات لسه موجود'); }
+  if (!/name==='list_apps'/.test(PAGE)) { bad('أداة list_apps مش موجودة'); }
   if (!/Android\.listApps/.test(PAGE)) { bad('الصفحة مش بتقرا listApps من الجسر'); }
   const openBlk = PAGE.indexOf('var _full=nvAppsList();');
   if (openBlk < 0) { bad('مسار «افتح» مش بيجرّب القايمة الكاملة الأول'); }

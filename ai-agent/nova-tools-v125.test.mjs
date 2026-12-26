@@ -111,3 +111,11 @@ test('«نزّل» لوحدها بتنفّذ الطلب المستني — ال�
   );
   assert.equal(confirm3('نزّل الموديل القوي'), null, 'جملة طويلة فيها «نزّل» خدت الطلب المستني');
 });
+
+test('v128: فرع قايمة التطبيقات اتشال، والأداة هي الطريق', () => {
+  assert.ok(page.indexOf("_appIntent==='list'") < 0, 'فرع عرض التطبيقات لسه في الكود');
+  assert.ok(page.indexOf('nvAppsAskPending') < 0, 'حالة «أسأل وأعرض» لسه موجودة');
+  assert.match(page, /name==='list_apps'/, 'أداة list_apps مش موجودة');
+  /* الدالة نفسها بتفضل: بوابة المشي على الكتب بتستخدمها كشرط «دي مش نية تطبيقات» */
+  assert.match(page, /function nvAppsIntent\(/, 'nvAppsIntent اتشالت وهي مستخدمة في بوابة الكتب');
+});
