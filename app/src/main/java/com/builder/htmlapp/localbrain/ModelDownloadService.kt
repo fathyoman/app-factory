@@ -115,7 +115,14 @@ class ModelDownloadService : Service() {
         }
     }
 
+    /**
+     * Start (or resume) the download. Called from onStartCommand and from the network callback, which
+     * are two threads: the check for a live worker and the reservation of a new one happen inside one
+     * lock, so two calls cannot open two downloads onto the same `.part`.
+     */
+    @Synchronized
     private fun maybeStart() {
+        if (worker?.isAlive == true) return
         val install = try {
             GgufBrainInstall(this, GgufBrain.pinForJob(this))
         } catch (_: Throwable) {

@@ -76,6 +76,29 @@ class VoiceService : Service() {
         @JvmStatic
         fun isOn(c: Context): Boolean = prefs(c).getBoolean(KEY_ON, false)
 
+        /**
+         * إشارة «الخدمة بقت شغالة»، بدل ما اللي بينادي ينام ويعدّ نص ثانية.
+         *
+         * [arm] بتتصفّر قبل [start]، و[onStartCommand] بيرفعها لما الخدمة تبقى شغالة فعلًا.
+         * اللي مستني بيتعلّق على الإشارة دي (أو على مهلته) مش على `Thread.sleep` في حلقة.
+         */
+        @Volatile private var onLatch = java.util.concurrent.CountDownLatch(1)
+
+        @JvmStatic
+        fun arm() { onLatch = java.util.concurrent.CountDownLatch(1) }
+
+        @JvmStatic
+        fun signalOn() { onLatch.countDown() }
+
+        /** true لو الخدمة رفعت الإشارة في الوقت ده. */
+        @JvmStatic
+        fun awaitOn(ms: Long): Boolean = try {
+            onLatch.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (t: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+
         /** تشغيل. لازم يتنادى والتطبيق في المقدمة (قاعدة أندرويد ١٤ على خدمة الميك). */
         @JvmStatic
         fun start(c: Context) {
@@ -204,6 +227,8 @@ class VoiceService : Service() {
             return START_NOT_STICKY
         }
         startLoop()
+        /* الإشارة بعد ما الخدمة بقت شغالة فعلًا، مش بعد ما النداء رجع. */
+        signalOn()
         return START_STICKY
     }
 

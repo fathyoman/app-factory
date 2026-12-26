@@ -3,6 +3,7 @@ package com.builder.htmlapp.engine
 import com.builder.htmlapp.localbrain.BrainPins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -45,6 +46,21 @@ class ModelFetchTierWiringTest {
         /* The doc comment is allowed to name the old constant; a line of code is not. */
         val code = src.lines().filter { it.contains("BrainPins.SMALL") && !it.trim().startsWith("*") && !it.trim().startsWith("//") }
         assertTrue("the download path is back to a fixed tier: " + code, code.isEmpty())
+    }
+
+    @Test
+    fun the_command_downloads_the_bytes_of_the_tier_it_names() {
+        /* العيب: `command` كان بينادي `start(d)` بالافتراضيات (حجم وبصمة الـ٠.٦B) والمسار بتاع
+           التير المختار، فبينزّل ملف ٠.٦B ويسميه باسم التير التاني، يقول «اتحقق»، والشاشة تقول
+           «مش منزّل». الحجم والبصمة لازم يبقوا بتوع نفس الـpin اللي المسار بتاعه. */
+        val src = read("app/src/main/java/com/builder/htmlapp/engine/ModelFetch.kt")
+        val at = src.indexOf("if (a == \"download\"")
+        assertTrue("فرع التنزيل اختفى", at > 0)
+        val branch = src.substring(at, minOf(src.length, at + 500))
+        assertTrue("لازم ياخد الـpin المختار: " + branch.take(200), branch.contains("val pin = target(ctx)"))
+        assertTrue("الحجم من نفس الـpin", branch.contains("size = pin.bytes"))
+        assertTrue("والبصمة من نفس الـpin", branch.contains("sha256 = pin.sha256"))
+        assertFalse("مايرجعش للافتراضي", branch.contains("return start(d)\n"))
     }
 
     @Test

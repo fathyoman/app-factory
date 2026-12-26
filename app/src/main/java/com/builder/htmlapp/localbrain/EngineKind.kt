@@ -23,6 +23,35 @@ enum class EngineKind(val id: String, val label: String) {
     }
 }
 
+/**
+ * The order a switch follows: stop what is running, then save the choice.
+ *
+ * Saving first left the running engine and its heavy-model slot in place, so the local replies died
+ * after a switch until the app was restarted: the new choice was stored, the old manager kept the
+ * slot, and nothing ever opened the other engine.
+ */
+object EngineSwitch {
+    fun apply(kind: EngineKind, stop: () -> Unit, save: (EngineKind) -> Boolean): Boolean {
+        /* The stop runs even when the save fails: an engine that is no longer the choice must not keep
+           answering, and a failed save leaves the old value in the prefs, which is the one to reload. */
+        try { stop() } catch (_: Throwable) { }
+        return save(kind)
+    }
+}
+
+object EngineReady {
+    /**
+     * Whether the chosen engine's own file is on the phone. The old check read the GGUF file whatever
+     * engine was chosen, so with LiteRT-LM chosen and a Gemma file on disk the screen said "not
+     * downloaded" and the local path was closed for a file that was there.
+     */
+    fun forKind(kind: EngineKind, ggufReady: () -> Boolean, litertlmReady: () -> Boolean): Boolean =
+        when (kind) {
+            EngineKind.GGUF -> ggufReady()
+            EngineKind.LITERTLM -> litertlmReady()
+        }
+}
+
 object EngineChoice {
     const val PREFS = "nova_parts"
     const val KEY = "engineKind"

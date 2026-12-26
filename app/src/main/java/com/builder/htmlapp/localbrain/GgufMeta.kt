@@ -35,6 +35,18 @@ object GgufMeta {
         }
     }
 
+    /**
+     * نفس القراية من أي ستريم، مش من ملف على القرص.
+     *
+     * راس موديل لسه مش منزّل بيتقرا بـRange من أول الملف: أول ٥١٢ كيلو بس، والقراية بتقف لما
+     * الحقول توصل. الفرق الوحيد إن الستريم ده ممكن ينقطع، فالفشل بيرجع null مش استثناء.
+     */
+    fun readStream(ins: InputStream, totalBytes: Long): GgufRam.Meta? = try {
+        parse(ins, totalBytes)
+    } catch (t: Throwable) {
+        null
+    }
+
     private fun parse(ins: InputStream, totalBytes: Long): GgufRam.Meta? {
         val r = R(ins)
         val magic = ByteArray(4)

@@ -24,6 +24,13 @@ object StoragePlan {
     const val EMBED = "embed"
     const val AVATAR = "avatar"
 
+    /**
+     * ما ينفعش يتمسح: لواحق الملفات المؤقتة اللي التنزيل بيسيبها. `.old` هو الملف اللي
+     * [com.builder.htmlapp.engine.ModelDownloader] بيزحه قبل ما يحط الجديد مكانه، و`.lock` قفل
+     * التنزيل. الاتنين بيبقوا لو التنزيل اتقتل في نصه.
+     */
+    val TEMP_SUFFIXES = listOf(".part", ".part.tmp", ".old", ".lock")
+
     private fun dirBytes(dir: File?): Pair<Long, Int> {
         if (dir == null || !dir.isDirectory) { return 0L to 0 }
         var bytes = 0L
@@ -115,7 +122,14 @@ object StoragePlan {
         val out = ArrayList<File>()
         if (!downloading) {
             models?.listFiles()?.forEach { f ->
-                if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.tmp"))) { out.add(f) }
+                if (f.isFile && (TEMP_SUFFIXES.any { f.name.endsWith(it) })) { out.add(f) }
+            }
+            /* موديل الكتالوج بيتنزّل في `models/cat/<id>/`، والـ.part بتاعه كان بيتسيب هناك للأبد. */
+            File(models, "cat").listFiles()?.forEach { id ->
+                if (!id.isDirectory) return@forEach
+                id.listFiles()?.forEach { f ->
+                    if (f.isFile && TEMP_SUFFIXES.any { f.name.endsWith(it) }) { out.add(f) }
+                }
             }
         }
         if (dbAssembled) {

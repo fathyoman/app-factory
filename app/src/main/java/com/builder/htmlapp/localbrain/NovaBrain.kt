@@ -290,9 +290,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("tier", pin.tier)
             out.put("runTier", running.tier)
             out.put("runTierLabel", running.label)
-            out.put("needRamMb", pin.needFreeRamBytes / (1024 * 1024))
+            out.put("needRamMb", BrainPins.needBytes(pin, GgufBrain.modelFile(app, pin)) / (1024 * 1024))
             out.put("availRamMb", freeRam / (1024 * 1024))
-            out.put("ramFits", BrainPins.ramFits(pin, freeRam))
+            out.put("ramFits", BrainPins.ramFits(pin, freeRam, GgufBrain.modelFile(app, pin)))
             out.put("state", mgr.state.name)
             /* الحالة الأول: محرك شغال أو بيحمّل = مفيش load() خالص. النداء في الحالة دي هو اللي كان
                بيرجع «فيه موديل شغال» ويرمي استثناء في وش اللي بيدوس، بدل ما يقول الحقيقة. */
@@ -366,10 +366,23 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         return EngineChoice.get(app).id
     }
 
+    /**
+     * Switches the engine. The running engine is stopped and its slot released BEFORE the new choice
+     * is saved: saving first left the old manager holding the heavy-model slot, so the local replies
+     * stopped until the app was restarted.
+     */
     @JavascriptInterface
     fun setEngineKind(id: String): Boolean {
         if (!trusted.ok()) return false
-        return EngineChoice.set(app, EngineKind.of(id))
+        val kind = EngineKind.of(id)
+        return EngineSwitch.apply(
+            kind,
+            stop = {
+                try { GgufBrain.unload() } catch (_: Throwable) {}
+                try { LocalBrain.unload() } catch (_: Throwable) {}
+            },
+            save = { EngineChoice.set(app, it) }
+        )
     }
 
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
@@ -449,10 +462,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("needDiskMb", pin.needDiskBytes() / (1024 * 1024))
             out.put("needDiskLabel", pin.diskLabel())
             out.put("needRamLabel", pin.ramLabel())
-            out.put("ramFits", BrainPins.ramFits(pin, freeRam))
+            out.put("ramFits", BrainPins.ramFits(pin, freeRam, GgufBrain.modelFile(app, pin)))
             out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
             out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
-            out.put("ramVerdict", BrainPins.ramVerdict(pin, freeRam, totalRam))
+            out.put("ramVerdict", BrainPins.ramVerdict(pin, freeRam, totalRam, GgufBrain.modelFile(app, pin)))
             val tiers = org.json.JSONArray()
             for (t in BrainPins.ALL) {
                 tiers.put(
@@ -464,10 +477,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         .put("ramLabel", t.ramLabel())
                         .put("diskLabel", t.diskLabel())
                         .put("bytes", t.bytes)
-                        .put("ramFits", BrainPins.ramFits(t, freeRam))
+                        .put("ramFits", BrainPins.ramFits(t, freeRam, GgufBrain.modelFile(app, t)))
                         .put("diskFits", BrainPins.diskFits(t, freeDisk))
                         .put("slow", BrainPins.slowOnThisPhone(t, freeRam, freeDisk))
-                        .put("ramVerdict", BrainPins.ramVerdict(t, freeRam, totalRam))
+                        .put("ramVerdict", BrainPins.ramVerdict(t, freeRam, totalRam, GgufBrain.modelFile(app, t)))
                         .put("installed", GgufBrain.isInstalled(app, t))
                 )
             }
@@ -575,7 +588,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * showed state READY, ready false, a perfect file and an empty error - that deadlock.
      */
     fun ready(): Boolean = if (trusted.ok()) try {
-        GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
+        /* الملف اللي بيتقرا هو ملف المحرك المختار: قراية GGUF مهما كان المحرك كانت بتقول «مش منزّل»
+           على ملف Gemma موجود، والمسار المحلي بيتقفل بلا سبب. */
+        EngineReady.forKind(
+            EngineChoice.get(app),
+            ggufReady = { GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready },
+            litertlmReady = { BrainModelInstall(app).state().ready }
+        )
     } catch (t: Throwable) {
         false
     } else false
@@ -999,7 +1018,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** فيه تنزيل موديل شغال دلوقت؟ ساعتها `.part` بتاعه مابيتلمسش. */
     private fun modelDownloading(): Boolean = try {
-        BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+        /* العلم اللي بينزّل فعلًا هو بتاع GGUF في `nova_gguf_brain`؛ قراية `nova_brain_model` لوحدها
+           كانت بتخلي التنضيف يمسح `.part` لتنزيل شغال. */
+        DownloadFlags.running(
+            ModelDownloadService.isRunning(),
+            GgufBrain.prefs(app).getBoolean("downloading", false),
+            BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+        )
     } catch (_: Throwable) { false }
 
     /** الأجزاء بتتمسح بس لما القاعدة تكون اتجمّعت فعلًا (`salma.db` موجودة). */

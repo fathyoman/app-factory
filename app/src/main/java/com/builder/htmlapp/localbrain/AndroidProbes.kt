@@ -50,6 +50,14 @@ object LocalBrain {
     fun modelFile(ctx: Context): java.io.File =
         java.io.File(java.io.File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), MODEL_NAME)
 
+    /** Stops the LiteRT-LM engine and drops its manager, so a switch can start clean. */
+    fun unload() {
+        synchronized(this) {
+            try { mgr?.unload() } catch (_: Throwable) {}
+            mgr = null
+        }
+    }
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         return mgr ?: synchronized(this) {
