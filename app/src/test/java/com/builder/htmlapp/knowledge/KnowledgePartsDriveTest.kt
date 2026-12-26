@@ -69,7 +69,7 @@ class KnowledgePartsDriveTest {
             verifyDb = { null },
             fetchPart = { url, _, f -> seen.add(url); body(f); true },
             lastContentType = { contentTypes[minOf(i++, contentTypes.size - 1)] },
-            gunzip = { _, _ -> true },
+            unpack = { _, _ -> sha('b') },
             sha256 = { sha('b') }
         )
     }

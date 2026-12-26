@@ -60,7 +60,7 @@ class KnowledgeDownloaderTest {
                 val content = when (n) { 1 -> p1; 2 -> p2; else -> p3 }
                 f.appendBytes(content.copyOfRange(from.toInt(), content.size)); true
             },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, target)
         assertTrue(r.why, r.ok)
@@ -115,7 +115,7 @@ class KnowledgeDownloaderTest {
                 if (calls == 1) { f.writeText("<!DOCTYPE html><html>confirm</html>"); true }
                 else { f.appendBytes(p0); true }
             },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, target)
         assertTrue(r.why, r.ok)
@@ -135,7 +135,7 @@ class KnowledgeDownloaderTest {
                 if (n == 1) { f.writeText("<html>Sign in</html>"); true }
                 else { f.appendBytes(p0.copyOfRange(from.toInt(), p0.size)); true }
             },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, File(dir, "salma.db"))
         assertFalse(r.ok)
@@ -156,7 +156,7 @@ class KnowledgeDownloaderTest {
             /* سبب الوقوف بقى جاي من الجسر (واي فاي / بيانات مقفولة / الباقة خلصت) — بيتقال زي ما هو. */
             netWhy = { "واقف: مستني واي فاي" },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
@@ -173,7 +173,7 @@ class KnowledgeDownloaderTest {
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { false }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
@@ -191,7 +191,7 @@ class KnowledgeDownloaderTest {
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, from, f -> fromSeen = from; f.appendBytes(p1.copyOfRange(from.toInt(), p1.size)); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, File(dir, "salma.db"))
         assertTrue(r.why, r.ok)
@@ -210,7 +210,7 @@ class KnowledgeDownloaderTest {
                 val bad = byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(p1.size - 2) { 0 }
                 f.writeBytes(if (f.name.contains("1")) p1 else bad); true
             },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, target)
         assertFalse(r.ok)
@@ -228,7 +228,7 @@ class KnowledgeDownloaderTest {
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { 100L }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> fetched = true; f.writeBytes(p1); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(m, File(dir, "salma.db"))
         assertFalse(r.ok)
@@ -247,7 +247,7 @@ class KnowledgeDownloaderTest {
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) }
         )
         val r = d.run(lying, target)
         assertFalse(r.ok)
@@ -286,7 +286,7 @@ class KnowledgeDownloaderTest {
         val d = KnowledgeDownloader(
             dir = dir, freeBytes = { Long.MAX_VALUE }, onWifi = { true }, verifyDb = { null },
             fetchPart = { _, _, f -> f.writeBytes(p1); true },
-            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes() }.toByteArray(); dst.writeBytes(all); shaFor(all) },
+            unpack = { parts, dst -> val all = parts.flatMap { it.readBytes().toList() }.toByteArray(); dst.writeBytes(all); shaFor(all) },
             rename = { a, b -> if (a.name == "knowledge-new.db") false else a.renameTo(b) }
         )
         val r = d.run(m, target)
