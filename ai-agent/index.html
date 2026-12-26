@@ -5699,10 +5699,22 @@ function addMsg(cls,text,opts){
   var w0=document.getElementById('welcome');if(w0){w0.remove();}
   var d=document.createElement('div');d.className='msg '+cls;
   if(cls==='bot'&&window.nvShapeRender){window.nvShapeRender(d,text);}else{d.textContent=text;}
-  if(cls==='bot'){try{msgActions(d,String(text||''),lastUserAsk,!!(opts&&opts.compose));}catch(e){}}
+  /* تعليم الأب (٢٦ ديسمبر): فقاعة الترحيب (أول رسالة قبل أي كلام من فتحي) كانت بتاخد أزرار
+     نسخ/إعادة/أطول + أيقونات — ستايل تالت في نفس الشاشة، ومفيش معنى لـ«إعادة/أطول» على تحية. */
+  if(cls==='bot'){try{if(lastUserAsk){msgActions(d,String(text||''),lastUserAsk,!!(opts&&opts.compose));}}catch(e){}}
   if(cls==='me'){try{nvPageOnUserText(String(text||''));}catch(e){}}
   if(cls==='bot'){try{nvPagePromiseNote(String(text||''));}catch(e){}}
-  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;_lastMsg.el=d;return d;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;_lastMsg.el=d;
+  try{nvOrbSync();}catch(e){}
+  return d;
+}
+/* الكرة الصغيرة (orbMini) بتطفو فوق الشات وبتغطي سطر من الرد وزرار «جرّب تاني» (بوابة v168).
+   بقت تختفي أول ما الشات يبقى فيه أي رسالة، وترجع في محادثة فاضية. الزرار نفسه في الإعدادات. */
+function nvOrbSync(){
+  var el=document.getElementById('orbMini');if(!el){return;}
+  var busy=false;
+  try{busy=!!(chat&&chat.querySelector&&chat.querySelector('.msg'));}catch(e){busy=false;}
+  if(busy){el.classList.add('off');}else{el.classList.remove('off');}
 }
 /* نسخ الرد، أو إعادة السؤال، أو رد أطول. التلاتة بيقولوا اللي حصل بدل ما يسكتوا. */
 function msgCopy(text,anchor){
