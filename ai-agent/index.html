@@ -2037,7 +2037,7 @@ function brainTierRow(t,sel,run){
   /* «شغال دلوقتي» مش معناها «ده المختار»: لما المحرك يبقى على حجم والاختيار على غيره،
      السطر بيقول كده بالحرف — عشان مايبانش إن فيه اختيارين. */
   var runLine=running?(on?' · <b>شغال دلوقتي</b>':' · المحرك شغّال على ده دلوقتي، بس مش هو المختار'):(on?(t.installed===false?' · <b>مختار</b> (مش نازل)':' · <b>مختار</b> (مش شغال)'):'');
-  return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+runLine+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
+  return '<div class="row" data-tier="'+t.tier+'" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+runLine+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 /* The tier row is a switch, and a switch that goes back on its own is the worst answer there is:
    it looks like the tap was not seen. A tap here ends in one of two things and nothing else: the
@@ -2239,7 +2239,7 @@ function catDownload(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_dw.why||'')+'). رجعت لـ'+nvBrainSelName(_dw.prev)+'.');
     return;
   }
-  try{nvBrainPaint();}catch(e){}
+  try{nvBrainTapPaint('cat:'+id);}catch(e){}
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
   catMsg(id,'');
@@ -2273,8 +2273,8 @@ function catRun(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). رجعت لـ'+nvBrainSelName(_w.prev)+' — جرّب تفضّي مساحة.');
     return;
   }
-  /* الشاشة تتحدّث فورًا بعد الكتابة — الـ600 مللي بعدها لإعادة قراءة الجسر بس. */
-  try{nvBrainPaint();}catch(e){}
+  /* اللمسة تبان في نفس اللحظة (قلب المفتاحين)، والرسم الكامل في أول إطار. */
+  try{nvBrainTapPaint('cat:'+id);}catch(e){}
   setTimeout(function(){
     try{brainRefresh();catRefresh();}catch(e){}
     /* setTier بيرفض بصمت لو الـpin مش موجود (NovaBrain.kt:823) — فبنسأل المحرك عن اللي
@@ -2381,9 +2381,14 @@ function brainAllRow(r,isWeakest,sel){
   var _cm='';try{_cm=String(__catMsgStore[r.id]||'');}catch(e){_cm='';}
   _cm=_cm.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   var msgBox='<div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c">'+_cm+'</div>';
-  return '<div class="row"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
+  /* المختار اللي لسه مش نازل: زرار تنزيل ظاهر على طول — قبل كده كان لازم تدوس الصف كله
+     وتستنى، وفتحي سأل «الموديل اللي مش نازل ده فين زرار تنزيله» (٢٧ ديسمبر ١١:٠١). */
+  var dlBtn=(chosen&&!installed)
+    ?'<button onclick="event.stopPropagation();catDownload(\''+r.id+'\')" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-left:8px">نزّل '+r.sizeLabel+'</button>'
+    :'';
+  return '<div class="row" data-cat="'+r.id+'"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div><span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2514,6 +2519,7 @@ function brainPick(t){
     nvSay('مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). جرّب تفضّي مساحة أو تقفل التطبيقات التانية، وبعدها دوس تاني. الاختيار فضل زي ما هو: '+nvBrainSelName(prev)+'.',row);
     return;
   }
+  try{nvBrainTapPaint(t);}catch(e2){}
   try{b.setTier(t);}
   catch(e){
     /* الجسر رفض يشغّله: مفتاح ON على حاجة ماشتغلتش هو نفس العيب اللي فتحي شافه.
@@ -2555,6 +2561,36 @@ function brainPick(t){
     nvSay('اختيارك اتحفظ: '+t+'. بس مش هيشتغل دلوقتي'+(why?(': '+why):'')+'. اللي بيرد فعلاً: '+_rl+
       (_sf2?('. أصغر حجم يشتغل عندك: '+_sf2.label+' · '+_sf2.model):'')+'.',row);
   },250);
+}
+/* ===== اللمسة تبان قبل أي إعادة رسم =====
+ * فتحي (٢٧ ديسمبر ١١:٠١): «حلو بس تقيل في التغيير». السبب: كل دوسة كانت بتعمل innerHTML
+ * للقايمتين (٦٩ صف كتالوج + التلاتة)، فالمفتاح بيتحرك بعد ما المتصفح يعيد بناء كل حاجة.
+ * الحل: أول حاجة بنقلب مفتاحين بس (المختار القديم والجديد) على العناصر الموجودة، في نفس
+ * الـtick؛ وبعدها في requestAnimationFrame بنعمل الرسم الكامل (النصوص والعدّاد).
+ */
+function nvBrainMark(sel){
+  var v=String(sel||nvBrainSel());
+  try{
+    var rows=document.querySelectorAll('#brainTiers .row[data-tier],#brainAllModels .row[data-cat]');
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i];
+      var t=r.getAttribute('data-tier');
+      var c=r.getAttribute('data-cat');
+      var on=t?(String(t)===v):(('cat:'+c)===v);
+      var sw=r.querySelector?r.querySelector('.sw'):null;
+      if(sw&&sw.classList){sw.classList.toggle('on',on);}
+    }
+  }catch(e){}
+  return v;
+}
+/* قلب فوري، وبعدها رسم كامل في أول إطار — مفيش innerHTML في نفس اللمسة. */
+function nvBrainTapPaint(sel){
+  var v=nvBrainMark(sel);
+  try{
+    if(window.requestAnimationFrame){requestAnimationFrame(function(){try{nvBrainPaint(v);}catch(e){}});}
+    else{setTimeout(function(){try{nvBrainPaint(v);}catch(e){}},0);}
+  }catch(e){}
+  return v;
 }
 /* ===== رسم واحد لكل قوايم الموديل =====
  * السبب (فتحي، ٢٧ ديسمبر ١٠:١٨): مفتاحين ON في نفس الصفحة — 0.6B وGemma. مش قيمة اتغيّرت،
@@ -2605,17 +2641,44 @@ function brainRefresh(){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
     var _sf=brainSmallestFit(j);
-    var nt=brainNowLine(j,brainSelTier(j))+'\nالرام الفاضية دلوقتي '+(j.availRamMb||0)+' ميجا من إجمالي '+(j.totalMemMb||0)+' ميجا على الموبايل (مش حصة التطبيق)، والمساحة الفاضية '+(j.freeDiskMb||0)+' ميجا. التلقائي بياخد أقوى حجم يمسك على المساحة.';
-    if(j.ramVerdict==='never'){
-      nt+='\nالحجم المختار ('+(j.needRamLabel||'')+' رام) أكبر من رام الموبايل كله، فمش هيتشغّل على الجهاز ده. الاختيار بيتحفظ وبيفضل ظاهر، واللي هيرد فعلاً هو '+(j.runTierLabel||'الأصغر')+'.'+(_sf?(' أصغر حجم يشتغل عندك: '+_sf.label+' · '+_sf.model+' (محتاج '+_sf.ramLabel+' رام فاضية).'):'');
-    }else if(j.ramVerdict==='short'){
-      nt+='\nالحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية، وفاضل '+(j.availRamMb||0)+'، فمش هيتشغّل دلوقتي واللي هيرد هو '+(j.runTierLabel||'الأصغر')+'.'+(_sf?(' أصغر حجم يشتغل عندك: '+_sf.label+' · '+_sf.model+' (محتاج '+_sf.ramLabel+' رام فاضية).'):'')+' لو قفلت تطبيقات وفضّيت رام كفاية ممكن يشتغل.';
-    }
+    /* سطر واحد قصير: المختار واللي بيرد فعلًا. الأرقام التفصيلية اتنقلت لبلوك الحالة تحت
+       (فتحي، ٢٧ ديسمبر ١١:٠٥: السطر كان طويل جدًا). */
+    var nt=brainNowLine(j,brainSelTier(j));
+    /* نفس الحكم اللي على الصف، بكلامه — مختصر في نفس السطر. */
+    if(j.ramVerdict==='never'){nt+=' · المختار مش هيتشغّل على الجهاز ده، واللي بيرد: '+(j.runTierLabel||'الأصغر');}
+    else if(j.ramVerdict==='short'){nt+=' · المختار مش هيتشغّل دلوقتي، واللي بيرد: '+(j.runTierLabel||'الأصغر');}
     note.style.whiteSpace='pre-line';
     note.textContent=nt;
+    /* زرار تنزيل في سطر الحالة كمان لما المختار مش نازل — مش في الصف بس. */
+    try{
+      var _csel=brainSelTier(j),_cmiss=false,_cact=null,_clabel='الحجم';
+      if(String(_csel).indexOf('cat:')===0){
+        /* موديل كتالوج: حالته من الجسر، والتنزيل بيمر على catDownload عشان يختاره الأول. */
+        var _cid=String(_csel).slice(4),_cst=catState(_cid);
+        _cmiss=!!(_cst&&_cst.ok&&!_cst.installed);
+        _cact=function(){try{catDownload(_cid);}catch(e){}};
+        var _cm=catModelById(_cid);_clabel=(_cm&&_cm.sizeLabel)||_clabel;
+      }else{
+        var _cinfo=brainTierInfo(_csel);
+        _cmiss=!!(_cinfo&&_cinfo.installed===false);
+        _cact=function(){try{brainDl();}catch(e){}};
+        _clabel=(_cinfo&&_cinfo.sizeLabel)||_clabel;
+      }
+      if(_cmiss){
+        var _b=document.createElement('button');
+        _b.textContent='نزّل '+_clabel;
+        _b.setAttribute('style','background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-top:8px;display:block');
+        _b.onclick=_cact;
+        note.appendChild(_b);
+      }
+    }catch(e){}
   }
   if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
+    /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
+    L.push('الرام الفاضية '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
+    if(j.ramVerdict==='never'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام — أكبر من رام الموبايل كله'+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}
+    else if(j.ramVerdict==='short'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية وفاضل '+(j.availRamMb||0)+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
   if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
   if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
   if(del){del.style.display=ready?'inline-block':'none';}
