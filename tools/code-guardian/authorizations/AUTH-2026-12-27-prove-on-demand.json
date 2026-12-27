@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-27-prove-on-demand",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6c2cfde63b716fe02a88ecea5c65694dfd2d8b244af496fb3f46a204e45c17b6"
+  },
+  "reason": "الدوسة على صف موديل منزّل كانت بتشغّل استدلال حقيقي بعد ٤٠٠ مللي (nvCatProve → offlineJob)، وده اللي خلّى التبديل تقيل على التليفون. اتشال من brainAllPick، والتجربة بقت زرار «جرّب» صريح على الصف المختار المنزّل، وnvCatProve بقى فيها حارس واحد يرفض لو فيه مهمة شغالة.",
+  "approved_by": "الوكيل (main) بموجب تشخيص الأب — مش موافقة على ملف بعينه.",
+  "approval_ref": "main 11:43pm",
+  "approval_quote": "شيل الـsetTimeout(nvCatProve) من brainAllPick والاختبار يبقى فعل صريح",
+  "approval_author": "agent",
+  "owner_authorization": "فتحي على تليفونه: «جميل بس مش سريع»؛ والأب حدّد السبب في الكود وأمر بالإصلاح قبل أي merge/publish.",
+  "user_evidence": [
+    "الأب ٢٧ ديسمبر ١١:٤٣ — «nvCatProve بينادي offlineJob … كل دوسة = تحميل محرك + توليد كامل»",
+    "الأب ٢٧ ديسمبر ١١:٤٣ — «الاختبار يبقى فعل صريح: زرار جرّب … وميتشغّلش غير لما يدوسه هو»"
+  ],
+  "approved_at": "2026-12-27T23:43:00+02:00",
+  "expires_at": "2027-01-27T23:43:00+02:00",
+  "guard": false
+}
