@@ -9,38 +9,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import vm from 'node:vm';
+import { here, page, sliceFn, sliceLine, sliceSpan } from './page-test-harness.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
 const consent = readFileSync(join(here, 'skill-consent.js'), 'utf8');
 const skillsMod = readFileSync(join(here, 'nova-skills.js'), 'utf8');
-
-function sliceFn(name) {
-  const at = page.indexOf('function ' + name + '(');
-  assert.ok(at >= 0, 'no function ' + name);
-  let i = page.indexOf('{', at);
-  let depth = 0;
-  for (; i < page.length; i++) {
-    if (page[i] === '{') { depth++; }
-    else if (page[i] === '}') { depth--; if (depth === 0) { i++; break; } }
-  }
-  return page.slice(at, i);
-}
-function sliceLine(prefix) {
-  const at = page.indexOf(prefix);
-  assert.ok(at >= 0, 'no line ' + prefix);
-  return page.slice(at, page.indexOf('\n', at));
-}
-function sliceSpan(start, endMarker) {
-  const at = page.indexOf(start);
-  assert.ok(at >= 0, 'no span ' + start);
-  const to = page.indexOf(endMarker, at);
-  assert.ok(to > at, 'span not closed: ' + start);
-  return page.slice(at, to + endMarker.length);
-}
 
 const CODE = [
   'function nvToolFail(code,text){return {ok:false,code:code,text:text};}',
