@@ -8318,7 +8318,7 @@ function nvPickedFile(ms){
   });
 }
 function nvFileText(o){
-  if(!o||!o.ok){return 'مفيش قراءة ملف: '+((o&&o.why)||'سبب غير معروف')+((o&&o.hint)?(' — '+o.hint):'')+'.';}
+  if(!o||!o.ok){return nvToolFail('tool_error','مفيش قراءة ملف: '+((o&&o.why)||'سبب غير معروف')+((o&&o.hint)?(' — '+o.hint):'')+'.');}
   var t=String(o.text||'');
   return 'ملف: '+String(o.name||'')+(o.chars?(' ('+o.chars+' حرف'+(o.cut?'، واتقص':'')+')'):'')+'\n'+t;
 }
