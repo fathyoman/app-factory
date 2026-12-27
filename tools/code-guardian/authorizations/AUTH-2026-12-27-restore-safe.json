@@ -1,0 +1,17 @@
+{
+  "id": "AUTH-2026-12-27-restore-safe",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "002834a2f240a2f2f66b1dcd8a3d0befe8e6955d40584165a557feea3e2fedc6"
+  },
+  "reason": "زرار «استرجاع نسخة» في الإعدادات كان بينادي هاندلر importFile اللي بينفّذ DB.clearAll() قبل أي كتابة وبلا تأكيد وبلا نسخة أمان — ملف مش صالح = «الملف مش صالح» بعد ما المحادثات راحت. التغيير بيوصّل الزرار بمسار nvRestoreData الآمن اللي موجود أصلًا على main (تأكيد + نسخة أمان + تحقق من العدد + رجوع)، وبيشيل الهاندلر القديم والـinput المخفي. مفيش أي تغيير في نطاق الاسترجاع ولا في مسار النسخة الاحتياطية ولا في نصوص الإعلان عن النجاح، ولا لمس لـ nvRestoreData نفسها.",
+  "approved_by": "وكيل فتحي (Instinct task agent) — نفّذ بأمر المالك، مش توقيع المالك",
+  "owner_authorization": "أمر الأب المنقول (٢٧ ديسمبر ٥:١٦م): cherry-pick لكوميت سلمى 276b7e91 (nvRestoreTap + شيل importFile + حارس busy + restore-safe.test.mjs) على main الحالي، CI أخضر على الفرع، وبعدها merge على main؛ وممنوع publish ولمس nova-1370/nova-1372 وأي تعديل على restore_data الآمن.",
+  "user_evidence": [
+    "بلاغ سلمى (٢٧ ديسمبر ٥:١٢م) على النسخة المشحونة v185/b1372، منقول في أمر الأب: الاسترجاع بيمسح قبل التحقق، والقياس ٥ محادثات → فضلوا ٢"
+  ],
+  "approved_at": "2026-12-27T17:20:00+02:00",
+  "expires_at": "2027-01-27T17:20:00+02:00",
+  "guard": false
+}
