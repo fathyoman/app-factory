@@ -7411,7 +7411,7 @@ function nvNeedArg(a,key,label){
    اللي نتيجته الفاضية نجاح (زي «مفيش مهام») بيتلفّ ok صريح، واللي بيطلب مدخل بيتلفّ bad_args.
    من غير ده الغلاف بيصنّفها raw_text = لا نجاح ولا فشل، والموديل مايعرفش يقرر. */
 var NV_RAW_OK={capabilities:1,self_check:1,see_toggle:1,self_repair:1,now:1,inspect_screen:1,card_add:1,card_next:1,tasbeeh:1,wird_log:1,compare_text:1,decision_add:1,decision_search:1,weekly_report:1,my_tools:1,list_reminders:1};
-var NV_RAW_ARGS={selfmap:1,phone_task:1,salma_search:1,stats_summary:1,make_tool:1,decision_matrix:1,redact_text:1,link_check:1,
+var NV_RAW_ARGS={phone_task:1,stats_summary:1,make_tool:1,decision_matrix:1,redact_text:1,link_check:1,
   speak:1,schedule_reminder:1,open_link:1,share_text:1,play_music:1,take_photo:1,stop_music:1};
 function nvToolClassify(name,res){
   /* النص ممكن يوصل خام، أو يكون اتلفّ قبل كده بالكود raw_text (الغلاف الافتراضي) — الاتنين
