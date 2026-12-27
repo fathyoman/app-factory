@@ -1,0 +1,24 @@
+{
+  "id": "AUTH-g02-unknown-tool-f1ec6b15",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "f1ec6b156f80f13fc6af976dba27aaa551411e19b6c8211c826d83b9f9dbcc6b"
+  },
+  "reason": "G-02: أداة غير معروفة بقت unknown_tool وبره ليدجر المهمة — بند من حملة الـ95 عيب اللي فتحي وافق عليها بكلمة «اعمل»",
+  "approved_by": "+201552229503 (فتحي محمد)",
+  "approved_at": "2026-12-27T01:54:04+02:00",
+  "expires_at": "2026-12-28T01:54:04+02:00",
+  "guard": false,
+  "approval_message_id": "269664029",
+  "approval_channel": "telegram",
+  "approval_author": "+201552229503",
+  "approval_message_ts": "2026-12-27T01:54:04+02:00",
+  "user_evidence": "رسالة فتحي 269664029 على تليجرام من +201552229503 الساعة 2026-12-27T01:54:04+02:00: «اعمل» — رد مباشر على رسالة الخطة المرتبة 269661855 (01:53:44) اللي فيها اللي ناقص والترتيب. الموافقة على حملة الـ95 عيب، وG-02 بند منها.",
+  "index_sha256": "f1ec6b156f80f13fc6af976dba27aaa551411e19b6c8211c826d83b9f9dbcc6b"
+}
