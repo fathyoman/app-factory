@@ -26,6 +26,16 @@ class PageReadPolicyTest {
         return File(root, "app/src/main/java/com/builder/htmlapp/MainActivity.java").readText()
     }
 
+    /**
+     * الكود من غير تعليقات.
+     *
+     * السبب: تست «fetchUrl ما اتوسّعش» كان بيقرا منطقة فيها تعليق بيشرح الجسر الجديد وبيسمّي
+     * `read_page` جواه، فكان بيفشل على شرح مش على كود. الشرط الصح إننا نمنع نداء حقيقي، والتعليق
+     * مش نداء. وبنشيلهم هنا في التست مش من الملف المحمي — الملف المحمي ما يتلمسش عشان تعليق.
+     */
+    private fun stripComments(text: String): String =
+        text.replace(Regex("/\\*[\\s\\S]*?\\*/"), " ").replace(Regex("//[^\\n]*"), " ")
+
     private fun readPage(): String {
         val text = source()
         val start = text.indexOf("public int readPage(")
@@ -51,10 +61,11 @@ class PageReadPolicyTest {
 
     @Test
     fun theOldFetchBridgeKeepsItsOwnList() {
-        val text = source()
-        val start = text.indexOf("public int fetchUrl(")
-        val end = text.indexOf("public int readPage(", start)
-        val region = text.substring(start, end)
+        val code = stripComments(source())
+        val start = code.indexOf("public int fetchUrl(")
+        val end = code.indexOf("public int readPage(", start)
+        assertTrue("fetchUrl is missing", start > 0)
+        val region = code.substring(start, if (end > start) end else minOf(code.length, start + 4000))
         assertTrue("fetchUrl lost its allowlist", region.contains("remoteAllowed(hostOf(url))"))
         assertFalse("fetchUrl was widened to any host", region.contains("read_page"))
     }
