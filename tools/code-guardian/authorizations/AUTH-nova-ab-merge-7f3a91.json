@@ -10,7 +10,7 @@
     "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt"
   ],
   "accept": {
-    "ai-agent/index.html": "41c869c0610a6188f91f9c20ae2d65f2091220ca30739cf8f353f9a3d0e5a816",
+    "ai-agent/index.html": "c5ccaf7857347d0b2a92aadb7978cc82cf36f5a959971cf9db6dad8706f7d6d0",
     "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "c886db26ea0cb27434522ab45d361a2462fce664ac48e43b73b4f9ea9803d2e3"
   },
   "reason": "حزم سلمى A+B على main: مسح واسترجاع المحادثة من مسار آمن (اللينك باقي، والهاندلر القديم اللي كان بيمسح قبل أي كتابة اتشال)، ومسح فهرس messages_fts مع المسح وإعادة بنائه بعد المسح الجزئي وتعبئته مرة واحدة جوه حارس الترقية، وصدق نتائج NovaTg ومراقب التنزيل.",

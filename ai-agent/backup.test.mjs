@@ -92,6 +92,9 @@ globalThis.Android = {
   (0, eval)(PAGE.slice(ci, end));
 }
 (0, eval)(PAGE.slice(i, j));
+/* حالة الرد في الصفحة متغيّر عام بره الشريحة اللي بنفكّها — التست بيعرّفه عشان يطبّع الكود،
+   مش العكس. (ودي كمان الحالة الطبيعية: مفيش رد شغال.) */
+globalThis.busy = false;
 
 /* ---------- 1) the backup file the restore can read back ---------- */
 {
