@@ -93,6 +93,19 @@ export function resolveToken(explicit) {
   } catch { return ''; }
 }
 
+/* الريبو: من العلَم، أو GITHUB_REPOSITORY، أو عنوان origin — عشان الـhook المحلي
+   (اللي مالوش GITHUB_REPOSITORY) يقدر يتحقق بدل ما يفشل على شرط شكلي. */
+export function resolveRepo(explicit) {
+  if (explicit) return explicit;
+  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+  try {
+    const url = execFileSync('git', ['remote', 'get-url', 'origin'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const m = /github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url);
+    return m ? m[1] + '/' + m[2] : '';
+  } catch { return ''; }
+}
+
 async function checkMerge(sha, token, repo) {
   const message = git(['log', '-1', '--format=%B', sha]);
   const runId = parseCiRunId(message);
@@ -105,7 +118,7 @@ async function checkMerge(sha, token, repo) {
       'الحل: ارفع الفرع وسيب الدمج يتم من الـCI، أو ظبّط GITHUB_TOKEN (أو اعمل gh auth login).',
       'متستعملش --no-verify: ده بيلغي الحاجز كله.']);
   }
-  if (!repo) fail(['(٣) مفيش اسم ريبو (GITHUB_REPOSITORY) — مش قادر أتحقق من الـrun ' + runId + '.']);
+  if (!repo) fail(['(٣) مفيش اسم ريبو — مش قادر أتحقق من الـrun ' + runId + '. ظبّط GITHUB_REPOSITORY أو origin.']);
   const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}`, {
     headers: { Authorization: `token ${token}`, Accept: 'application/vnd.github+json' },
   });
@@ -139,7 +152,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     checkRange(before, after);
   } else if (mode === 'merge') {
     const sha = arg('sha') || process.env.AFTER;
-    checkMerge(sha, resolveToken(arg('token')), arg('repo') || process.env.GITHUB_REPOSITORY);
+    checkMerge(sha, resolveToken(arg('token')), resolveRepo(arg('repo')));
   } else {
     fail(['الاستخدام: range --before <sha> --after <sha> | merge --sha <sha> --token <t> --repo <o/n>']);
   }
