@@ -145,7 +145,10 @@ function fnSource(name) {
     .map((l, i) => ({ n: i + 1, l }))
     .filter((x) => /setItem\('aiBrainTier'/.test(x.l))
     .map((x) => x.n);
-  check(writers.length === 3, 'مفيش كاتب رابع لـaiBrainTier (لقينا ' + writers.length + ')');
+  /* ٢٧ ديسمبر: الكاتب الرابع مقصود — صف الكتالوج بقى اختيار حقيقي بيكتب aiBrainTier='cat:<id>'.
+     قبله كان الاختيار بيتكتب في الجسر بس وبيتمسح من التخزين في أول إعادة تحميل. */
+  check(writers.length === 4, 'عدد كتاب aiBrainTier اتغيّر من غير ما حد يقول (لقينا ' + writers.length + ')');
+  check(page.split('\n').some((l) => /setItem\('aiBrainTier','cat:'\+id\)/.test(l)), 'كاتب الكتالوج مش موجود');
   const pickAt = page.indexOf('function brainPick(');
   check(writers.some((n) => page.slice(0, page.indexOf('\n', page.split('\n').slice(0, n).join('\n').length)).length > pickAt),
     'brainPick واحد من الكتاب (اختيار المستخدم نفسه)');
