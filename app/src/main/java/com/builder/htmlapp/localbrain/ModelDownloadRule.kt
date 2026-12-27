@@ -38,13 +38,58 @@ object DownloadFlags {
 
 object ModelDownloadRule {
 
-    /** هل نبدأ (أو نكمّل) تنزيل دلوقتي؟ */
-    fun shouldStart(partBytes: Long, expectedBytes: Long, workerAlive: Boolean, online: Boolean): Boolean {
+    /**
+     * هل نبدأ (أو نكمّل) تنزيل دلوقتي؟
+     *
+     * [ramVerdict] إجباري: `BrainPins.RAM_NEVER` = الجهاز عمره ما هيشيل الموديل → ممنوع.
+     * `short` و`unknown` **مش منع** (التنزيل مش محتاج رام الموديل، التشغيل هو) — بس لازم
+     * المستخدم يشوف كلمة قبل ما يبدأ، والقرار ده في الخدمة.
+     */
+    fun shouldStart(
+        partBytes: Long,
+        expectedBytes: Long,
+        workerAlive: Boolean,
+        online: Boolean,
+        ramVerdict: String
+    ): Boolean {
         if (workerAlive) return false
         if (!online) return false
         if (expectedBytes <= 0L) return false
+        if (ramVerdict == BrainPins.RAM_NEVER) return false
         return partBytes < expectedBytes
     }
+
+    /**
+     * قرار الخدمة عند كل نداء واحد — نفس الدالة اللي الخدمة بتنادي عليها، عشان التست يدوس على
+     * نفس المسار بدل ما يختبر منطق موازي.
+     *
+     * [intentTap] الدوسة اللي جاية من الـintent. لما النظام يرجّع الخدمة بـSTART_STICKY الـintent
+     * بيبقى null (يعني false)، ونداء رجوع الشبكة كمان من غير دوسة. التنزيل المؤكَّد لازم يعدّي
+     * في الحالتين؛ الطلب الجديد والموديل التاني لأ.
+     *
+     * [store] اللي يتكتب بعد القرار (null = ما يتغيّرش حاجة).
+     */
+    fun serviceStart(
+        intentTap: Boolean,
+        partBytes: Long,
+        expectedBytes: Long,
+        stored: String,
+        modelId: String,
+        ramVerdict: String
+    ): StartCall {
+        if (ramVerdict == BrainPins.RAM_NEVER) return StartCall(false, null)
+        val request = RamConfirm.Request(
+            modelId = modelId,
+            kind = if (partBytes > 0L) "resume" else "start",
+            expectedBytes = expectedBytes,
+            partBytes = partBytes
+        )
+        val d = RamConfirm.decide(request, stored, intentTap)
+        return StartCall(d.allowed, d.store)
+    }
+
+    /** نكمّل؟ وإيه اللي يتخزن بعد القرار (null = ما يتغيّرش). */
+    data class StartCall(val go: Boolean, val store: String?)
 
     /** من فين نبدأ: نفس رقم الـ.part، عشان الاستكمال يبقى Range مش من الأول. */
     fun startFrom(partBytes: Long): Long = if (partBytes > 0L) partBytes else 0L

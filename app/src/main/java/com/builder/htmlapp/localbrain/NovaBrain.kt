@@ -612,7 +612,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         /* التنزيل بقى في خدمة أمامية، مش ثريد جوه الـActivity: الثريد كان بيموت مع الشاشة
            المقفولة أو خروج التطبيق، فيقف التنزيل في نصه من غير ما حد يقول. الخدمة بتكمّل من
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
-        ModelDownloadService.start(app)
+        /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
+        ModelDownloadService.start(app, userTap = true)
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */

@@ -159,6 +159,9 @@ object BrainPins {
     /** Above the phone's whole RAM: it cannot run on this phone at all, whatever is freed. */
     const val RAM_NEVER = "never"
 
+    /** الرام مش مقاسة (موديل من غير رقم مقاس، أو قراءة فاشلة): تحذير وسماح، مش منع. */
+    const val RAM_UNKNOWN = "unknown"
+
     /**
      * What to tell the owner about a tier on this phone, in three cases that are not one case.
      *

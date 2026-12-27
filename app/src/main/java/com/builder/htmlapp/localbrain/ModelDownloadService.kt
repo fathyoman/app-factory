@@ -30,6 +30,7 @@ class ModelDownloadService : Service() {
 
     companion object {
         private const val CHANNEL = "nova-model-dl"
+        private const val EXTRA_USER_TAP = "userTap"
         private const val NOTIF_ID = 4711
 
         @Volatile
@@ -38,8 +39,13 @@ class ModelDownloadService : Service() {
         fun isRunning(): Boolean = running
 
         /** من الصفحة أو من أي مكان: ابدأ (أو كمّل) التنزيل. */
-        fun start(ctx: Context) {
+        /**
+         * [userTap] يعني الدوسة جاية من زرار المستخدم (الصفحة). أي مسار تاني — رجوع الشبكة،
+         * إعادة تشغيل الخدمة، بدء تلقائي — بيبقى false، ومش بيقدر يأكد تأكيد الرام.
+         */
+        internal fun start(ctx: Context, userTap: Boolean = false) {
             val i = Intent(ctx, ModelDownloadService::class.java)
+            i.putExtra(EXTRA_USER_TAP, userTap)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (_: Throwable) {}
@@ -47,12 +53,15 @@ class ModelDownloadService : Service() {
     }
 
     private var worker: Thread? = null
+    /** آخر نداء جه من زرار المستخدم ولا من مسار تلقائي. */
+    @Volatile private var lastCallWasUserTap = false
     private var netCallback: ConnectivityManager.NetworkCallback? = null
     private var lastPercent = -1
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastCallWasUserTap = intent?.getBooleanExtra(EXTRA_USER_TAP, false) == true
         if (!running) {
             running = true
             goForeground(0, "بنجهّز التنزيل")
@@ -103,6 +112,50 @@ class ModelDownloadService : Service() {
         getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
     } catch (_: Throwable) { false }
 
+    /* التأكيد الصريح: مربوط بالموديل والطلب (RamConfirm)، مش فلاج عام. */
+    private fun ramStored(): String = try {
+        GgufBrain.prefs(this).getString("ramConfirm", "") ?: ""
+    } catch (_: Throwable) { "" }
+
+    private fun ramStore(value: String?) {
+        try {
+            val e = GgufBrain.prefs(this).edit()
+            if (value == null) e.remove("ramConfirm") else e.putString("ramConfirm", value)
+            e.apply()
+        } catch (_: Throwable) {}
+    }
+
+    /** الرسالة + اقتراح الموديل الأصغر بالحساب (مش باسم مخمّن). */
+    /** كلام الرام بالأرقام — مش «حصل خطأ». */
+    private fun ramText(verdict: String, need: Long, free: Long, total: Long): String {
+        val mb = 1_048_576L
+        return when (verdict) {
+            BrainPins.RAM_NEVER ->
+                "الموديل ده محتاج ${need / mb} ميجا رام، والجهاز كله ${total / mb} ميجا — " +
+                    "مش هينفع على الجهاز ده، ومش هينزّل. نزّل موديل أصغر"
+            BrainPins.RAM_SHORT ->
+                "الرام المطلوبة ${need / mb} ميجا والمتاحة دلوقت ${free / mb} ميجا. " +
+                    "الملف ينزل عادي، بس مش هيشتغل قبل ما الرام تفضى. لو عايز تنزّله برضه دوس «نزّل» تاني، " +
+                    "أو نزّل موديل أصغر"
+            BrainPins.RAM_UNKNOWN ->
+                "احتياج الرام للموديل ده مش مقاس (تقدير مش قياس) — مقدرناش نتأكد إن الرام هتكفي، " +
+                    "جرّب وشوف. التنزيل هيكمّل"
+            else -> ""
+        }
+    }
+
+    private fun ramWords(verdict: String, need: Long, free: Long, total: Long): String {
+        val base = ramText(verdict, need, free, total)
+        val pick = try {
+            val cands = BrainPins.ALL.map { p ->
+                val f = GgufBrain.modelFile(this, p)
+                SmallerModel.Candidate(p.tier, p.label, p.bytes, if (f.isFile) BrainPins.needBytes(p, f) else null)
+            }
+            SmallerModel.line(SmallerModel.pick(free, cands))
+        } catch (_: Throwable) { "" }
+        return if (pick.isEmpty()) base else base + " · " + pick
+    }
+
     /** الشبكة موجودة فعلًا؟ القراءة الفاشلة بترجع "متصل" — نحاول، وأي فشل بيبقى رسالة في الإشعار. */
     private fun online(): Boolean {
         return try {
@@ -146,11 +199,57 @@ class ModelDownloadService : Service() {
         }
         val partBytes = try { install.part().length() } catch (_: Throwable) { 0L }
         val expected = st?.expectedBytes ?: 0L
-        if (!ModelDownloadRule.shouldStart(partBytes, expected, worker?.isAlive == true, online())) {
-            if (!online()) {
-                goForeground(-1, "مستني النت يرجع")
+        /* بوابة الرام هنا، في الخدمة: الصفحة كانت بتقول «مش هينفع على الجهاز» والتنزيل بيمشي.
+           الحكم من نفس مصدر الصفحة (BrainPins.ramVerdict) عشان ما يختلفوش. */
+        val ramPin = try { GgufBrain.pinForJob(this) } catch (_: Throwable) { null }
+        val ramFree = try { AndroidProbes.availRamBytes(this) } catch (_: Throwable) { 0L }
+        val ramTotal = try { AndroidProbes.totalRamBytes(this) } catch (_: Throwable) { 0L }
+        val ramNeed = try {
+            ramPin?.let { BrainPins.needBytes(it, GgufBrain.modelFile(this, it)) } ?: 0L
+        } catch (_: Throwable) { 0L }
+        val ram = if (ramPin == null) BrainPins.RAM_UNKNOWN else try {
+            BrainPins.ramVerdict(ramPin, ramFree, ramTotal, GgufBrain.modelFile(this, ramPin))
+        } catch (_: Throwable) { BrainPins.RAM_UNKNOWN }
+        /* never بتمنع دايمًا. short بتحتاج تأكيد مربوط بالموديل والطلب من فعل مستخدم. */
+        if (ram == BrainPins.RAM_NEVER) {
+            finish(false, ramWords(ram, ramNeed, ramFree, ramTotal))
+            return
+        }
+        if (ram == BrainPins.RAM_SHORT) {
+            val modelId = (ramPin?.tier ?: "unknown") + ":" + (ramPin?.model ?: "")
+            /* القرار في ModelDownloadRule.serviceStart: نفس الدالة اللي التست بيدوس عليها،
+               وفيها الفرق بين طلب جديد واستكمال مؤكَّد قبل كده. */
+            val call = ModelDownloadRule.serviceStart(
+                intentTap = lastCallWasUserTap,
+                partBytes = partBytes,
+                expectedBytes = expected,
+                stored = ramStored(),
+                modelId = modelId,
+                ramVerdict = ram
+            )
+            call.store?.let { ramStore(it) }
+            if (!call.go) {
+                finish(false, ramWords(ram, ramNeed, ramFree, ramTotal))
                 return
             }
+        }
+        if (!ModelDownloadRule.shouldStart(partBytes, expected, worker?.isAlive == true, online(), ram)) {
+            /* الرفض بيوقف فعلًا: كان بيكمّل لما النت شغال، فالعامل أو اكتمال الملف أو حكم الرام
+               ماكانوش بيمنعوا حاجة. */
+            if (!online()) {
+                goForeground(-1, "مستني النت يرجع")
+            } else {
+                finish(false, "التنزيل مش هيبدأ دلوقتي: " + when {
+                    worker?.isAlive == true -> "فيه تنزيل شغال"
+                    expected <= 0L -> "حجم الملف مش معروف"
+                    ram == BrainPins.RAM_NEVER -> ramText(ram, ramNeed, ramFree, ramTotal)
+                    else -> "الملف نازل خلاص"
+                })
+            }
+            return
+        }
+        if (ram == BrainPins.RAM_SHORT || ram == BrainPins.RAM_UNKNOWN) {
+            goForeground(-1, ramText(ram, ramNeed, ramFree, ramTotal))
         }
         run(install)
     }

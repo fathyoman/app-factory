@@ -53,6 +53,11 @@ jobs:
         run: |
           node tools/code-guardian/guardian.test.mjs
           node tools/code-guardian/gate.test.mjs
+      - name: الفحص الثابت — اسم بلا تعريف · وسائط غلط · ملف بلا مستدعي
+        # أربع مرات في يوم واحد طلعت شجرة مابتكومپايالش أو كود مش موصول، وكل مرة الـCI هو اللي
+        # مسكها. الخطوة دي بتشوف اللي kotlinc المحلي مش شايفه قبل الدفع. متأكد إنها بتعض:
+        # على b990de51 بتطلع «RamGate بلا تعريف» و«shouldStart معرّفة بـ4 وبتتنادى بـ5» وبتفشل.
+        run: node scripts/static-check.mjs .
       - name: Web logic and privacy tests (every test file)
         # كل ملف اختبار في ai-agent بينفذ هنا. القايمة المكتوبة بالاسم كانت بتسيب ٢٦ ملف بره الـCI
         # (منهم tool-result وcapabilities وdiag-states) فأعطال حقيقية كانت بتعدي.
