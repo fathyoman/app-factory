@@ -103,6 +103,26 @@ const tests = {
     if (src.indexOf('var _final=nvTruthFirst(reply);') < 0) return fail('the UI still shows a bare (تم)');
     if (!/taskReset\\(\\);\\s*\\n\\s*thinkReset\\(\\);/.test(src)) return fail('the per-message reset is missing');
     pass('Gemini and OpenAI paths both plan, both verify, and one reset per message');`,
+
+  /* ٢٧ ديسمبر (الأب): القاعدة في الفقاعة لازم تتقرا من العلم اللي المُركّب حطه، مش من صياغة النص.
+     الاختبار بيكسرها: نص فيه «مش تم» من غير علم لازم ياخد «خطأ: »، وصياغة جديدة مع علم ماتخدهاش. */
+  t7_bubble_reads_the_flag_not_the_wording: `
+    const plain = nvErrLine('حاجة غلط حصلت');
+    if (plain.indexOf('خطأ: ') !== 0) return fail('a plain error lost its prefix: ' + plain);
+    const lookalike = nvErrLine('مش تم: أداة — سبب.');
+    if (lookalike.indexOf('خطأ: ') !== 0) return fail('the prefix is decided by matching text: ' + lookalike);
+    const composed = { __nvHadTruth: true, message: 'ما اتعملش: أداة — سبب.' };
+    if (nvErrLine(composed) !== 'ما اتعملش: أداة — سبب.') return fail('a composed truth line was rewritten: ' + nvErrLine(composed));
+    const imageFail = { ok: false, err: 'مفيش اتصال' };
+    if (nvErrLine(imageFail).indexOf('خطأ: ') !== 0) return fail('an image failure lost its prefix: ' + nvErrLine(imageFail));
+    thinkReset();
+    const e2 = nvErrWithTruth('أي كلام');
+    if (e2.__nvHadTruth) return fail('an error was flagged with no truth line');
+    failCap('search_web', nvToolFail('tool_error', 'فشل الاتصال'));
+    const e1 = nvErrWithTruth('أي كلام');
+    if (!e1.__nvHadTruth) return fail('the composer did not flag the error it composed');
+    if (nvErrLine(e1).indexOf('خطأ: ') === 0) return fail('the flag was ignored and the prefix came back: ' + nvErrLine(e1));
+    pass('the bubble reads the flag, not the wording');`,
 };
 
 let bad = 0;
