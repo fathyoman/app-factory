@@ -9,31 +9,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import vm from 'node:vm';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const page = readFileSync(join(here, 'index.html'), 'utf8');
-
-function sliceFn(name) {
-  const at = page.indexOf('function ' + name + '(');
-  assert.ok(at >= 0, 'no function ' + name);
-  let i = page.indexOf('{', at);
-  let depth = 0;
-  for (; i < page.length; i++) {
-    if (page[i] === '{') { depth++; }
-    else if (page[i] === '}') { depth--; if (depth === 0) { i++; break; } }
-  }
-  return page.slice(at, i);
-}
-function sliceLine(prefix) {
-  const at = page.indexOf(prefix);
-  assert.ok(at >= 0, 'no line ' + prefix);
-  const end = page.indexOf('\n', at);
-  return page.slice(at, end);
-}
+import { page, sliceFn, sliceLine } from './page-test-harness.mjs';
 
 const HELPERS = [
   sliceFn('nvPageFail'),
