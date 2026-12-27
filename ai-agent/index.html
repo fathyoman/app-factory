@@ -8688,43 +8688,6 @@ function planFor(calls){
   }catch(e){return '';}
 }
 /* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
-async function nvForgeMake(a){
-  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
-  var _nvGate=true;
-  try{if(typeof nvPageGateAsk==='function'){_nvGate=await nvPageGateAsk('make_tool',a||{});}}catch(e){_nvGate=true;}
-  if(!_nvGate){return 'المستخدم رفض إنشاء الأداة. متحاولش تاني في الدور ده.';}
-  /* قبل البناء: في أداة موجودة تعمل كده؟ العرض قراءة بس — مفيش بناء ولا تنفيذ هنا.
-     الخانات بتتحسب بنفس دوال فورج (pick/slotsFor) قبل المقارنة: السجل بيحفظ خانات
-     مكمّلة بالقيم الافتراضية، فمقارنة الخانات الخام ما كانتش هتلاقي التطابق أبدًا.
-     التطابق المؤكد بيمنع نسخة مطابقة. التشابه بيتعرض وبيعدّي بتأكيد صريح من فتحي:
-     التأكيد ده بيتجاوز الاقتراح بس — مش موافقة البناء ولا التنفيذ ولا الأمان. */
-  try{
-    var _tpl=String(a.template||'').trim();
-    if(!_tpl&&NovaForge.pick){var _pk=NovaForge.pick(a.description||'');if(_pk&&_pk.id){_tpl=String(_pk.id);}}
-    var _slots=null;
-    if(_tpl&&NovaForge.slotsFor){
-      _slots=NovaForge.slotsFor(_tpl,a.description||'',{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color})||null;
-    }
-    var _pre=nvToolbookSuggest({kind:'forge',template:_tpl,text:a.description||'',
-      name:(_slots&&_slots.name)||a.name,slots:_slots||{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color}});
-    if(_pre){
-      if(!_pre.duplicate){
-        var _go=await confirmCard('فيه أدوات قريبة',_pre.text+'\n\nعايز أبنيها برضه؟','ابنيها');
-        if(!_go){return nvToolFail('denied',_pre.text+' مفيش حاجة اتبنت.');}
-      }else{
-        return _pre.text;
-      }
-    }
-  }catch(e){}
-  var r=NovaForge.create({template:a.template||'',description:a.description||'',slots:{name:a.name,unit:a.unit,initial:a.initial,icon:a.icon,color:a.color}});
-  if(!r.ok){
-    if(r.reason==='template_unclear'){return 'الوصف مش واضح كفاية. اسأله سؤال واحد: عايزها عدّاد ولا قايمة ولا مؤقت؟ وبعد ما يرد نادي make_tool تاني ومعاه القالب.';}
-    if(r.reason==='too_many'){return 'الحد '+NovaForge.MAX_TOOLS+' أداة. لازم يمسح واحدة الأول، ومش همسح حاجة من غير ما يقول.';}
-    return 'مقدرتش أصنع الأداة: '+r.reason;
-  }
-  try{forgeSync();renderForge();}catch(e){}
-  return 'اتصنعت أداة «'+r.tool.slots.name+'» ('+NovaForge.template(r.tool.template).name+') وبقت في «أدواتي» وفي أدواتك. قولله كده في سطر واحد.';
-}
 
 /* ===== أدوات مركّبة: محلية بس، تعريف وتنفيذ ونتيجة على الموبايل =====
    مفيش تسجيل في TOOLS ومفيش composeSync: TOOLS هي جدول السحابة.
