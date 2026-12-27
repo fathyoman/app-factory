@@ -7407,6 +7407,21 @@ function nvNeedArg(a,key,label){
   if(v==null||String(v).trim()===''){return nvToolFail('bad_args','محتاج '+label+' عشان أنفّذ الطلب — النداء جه من غير '+label+'.');}
   return null;
 }
+/* ٢٧ ديسمبر (البوابة): قايمة الأدوات اللي بترجّع نص خام **عن قصد** — التصنيف بالاسم مش بالنص.
+   اللي نتيجته الفاضية نجاح (زي «مفيش مهام») بيتلفّ ok صريح، واللي بيطلب مدخل بيتلفّ bad_args.
+   من غير ده الغلاف بيصنّفها raw_text = لا نجاح ولا فشل، والموديل مايعرفش يقرر. */
+var NV_RAW_OK={capabilities:1,self_check:1,see_toggle:1,self_repair:1,now:1,inspect_screen:1,card_add:1,card_next:1,tasbeeh:1,wird_log:1,compare_text:1,decision_add:1,decision_search:1,weekly_report:1,my_tools:1};
+var NV_RAW_ARGS={selfmap:1,phone_task:1,salma_search:1,stats_summary:1,make_tool:1,decision_matrix:1,redact_text:1,link_check:1};
+function nvToolClassify(name,res){
+  /* النص ممكن يوصل خام، أو يكون اتلفّ قبل كده بالكود raw_text (الغلاف الافتراضي) — الاتنين
+     لازم يتصنّفوا بالاسم، وإلا الأداة تفضل «لا نجاح ولا فشل» للأبد. */
+  var isRaw=(typeof res==='string')||(res&&typeof res==='object'&&res.code==='raw_text');
+  if(!isRaw){return res;}
+  var text=(typeof res==='string')?res:String((res&&res.text!=null)?res.text:'');
+  if(NV_RAW_OK[name]){return nvToolOk(text);}
+  if(NV_RAW_ARGS[name]){return nvToolFail('bad_args',text);}
+  return res;
+}
 /* النص اللي بيروح للموديل من الغلاف. الغلاف بيفضل للتحكم، والنص بيتقري. */
 function nvToolWire(v){
   if(typeof v==='string'){return String(v);}
@@ -8392,6 +8407,7 @@ async function novaY(name,a){
   var sd=function(v){var m=mean(v);return Math.sqrt(v.reduce(function(s,x){return s+(x-m)*(x-m);},0)/Math.max(1,v.length-1));};
   var r2=function(x){return Math.round(x*100)/100;};
   if(name==='decision_matrix'){
+    if(!String((a&&a.options)||'').trim()){return nvToolFail('bad_args','محتاج الخيارات اللي أقارنها (options) — النداء جه من غيرها.');}
     var opts=String(a.options||'').split(/[,\u060c]/).map(function(x){return x.trim();}).filter(function(x){return x;}),cr={},sc={};
     String(a.criteria||'').split(/[,\u060c]/).forEach(function(p){var q=p.split(':');if(q[0].trim()){cr[q[0].trim()]=Number(q[1])||1;}});
     try{sc=typeof a.scores==='string'?JSON.parse(a.scores):(a.scores||{});}catch(e){return 'الدرجات لازم تكون JSON صحيح';}
@@ -8415,6 +8431,7 @@ async function novaY(name,a){
     return 'بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs));
   }
   if(name==='redact_text'){
+    if(!String((a&&a.text)||'').trim()){return nvToolFail('bad_args','محتاج النص اللي أخفي منه الإيميلات والمفاتيح — النداء جه من غير نص.');}
     var t=String(a.text||'');
     t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'[بريد]').replace(/\b(?:AIza[\w-]{20,}|ghp_\w{20,}|github_pat_\w{20,}|gsk_\w{20,}|sk-[\w-]{20,}|AKIA\w{12,})/g,'[مفتاح]').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,'[IBAN]').replace(/\b(?:\d[ -]?){13,19}\b/g,'[بطاقة]').replace(/\b\d{14}\b/g,'[رقم قومي]').replace(/(\+?\d[\d ()-]{8,}\d)/g,'[تليفون]');
     return t;
@@ -8460,9 +8477,9 @@ async function novaY(name,a){
     return a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n');
   }
   if(name==='net_check'){
-    var c=navigator.connection||{},t0=Date.now(),ok=true;
+    var c=navigator.connection||{},t0=Date.now(),ok=true,_nt='';
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
+    _nt=('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));return ok?nvToolOk(_nt):nvToolDegraded(_nt,'الطلب الفعلي فشل — الشبكة مش مضمونة');
   }
   return undefined;
 }
@@ -8556,7 +8573,12 @@ function novaX(name,a){
   if(name==='connect_phone'){
     /* ممنوع await هنا: novaX مش async، وawait جوه دالة عادية خطأ صياغة بيوقف السكربت كله.
        الوعد بيرجع زي ما هو، واللي بينادي runToolInner بيستناه. */
-    return phoneConnectFromChat();
+    /* البوابة: النص الخام هنا معناه «الجسر مش موجود»، وده missing_bridge مش نجاح ولا فشل غامض.
+       ولمّا الجسر يكون موجود، اللي بيرجع نتيجة قرن فعلية = ok. */
+    return Promise.resolve(phoneConnectFromChat()).then(function(_t){
+      var _b=null;try{_b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){_b=null;}
+      return _b?nvToolOk(_t):nvToolFail('missing_bridge',_t);
+    });
   }
   if(name==='phone_control'){
     var act=String((a&&a.action)||'');
@@ -9253,6 +9275,7 @@ async function novaY(name,a){
   var sd=function(v){var m=mean(v);return Math.sqrt(v.reduce(function(s,x){return s+(x-m)*(x-m);},0)/Math.max(1,v.length-1));};
   var r2=function(x){return Math.round(x*100)/100;};
   if(name==='decision_matrix'){
+    if(!String((a&&a.options)||'').trim()){return nvToolFail('bad_args','محتاج الخيارات اللي أقارنها (options) — النداء جه من غيرها.');}
     var opts=String(a.options||'').split(/[,\u060c]/).map(function(x){return x.trim();}).filter(function(x){return x;}),cr={},sc={};
     String(a.criteria||'').split(/[,\u060c]/).forEach(function(p){var q=p.split(':');if(q[0].trim()){cr[q[0].trim()]=Number(q[1])||1;}});
     try{sc=typeof a.scores==='string'?JSON.parse(a.scores):(a.scores||{});}catch(e){return 'الدرجات لازم تكون JSON صحيح';}
@@ -9276,6 +9299,7 @@ async function novaY(name,a){
     return 'بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs));
   }
   if(name==='redact_text'){
+    if(!String((a&&a.text)||'').trim()){return nvToolFail('bad_args','محتاج النص اللي أخفي منه الإيميلات والمفاتيح — النداء جه من غير نص.');}
     var t=String(a.text||'');
     t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'[بريد]').replace(/\b(?:AIza[\w-]{20,}|ghp_\w{20,}|github_pat_\w{20,}|gsk_\w{20,}|sk-[\w-]{20,}|AKIA\w{12,})/g,'[مفتاح]').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,'[IBAN]').replace(/\b(?:\d[ -]?){13,19}\b/g,'[بطاقة]').replace(/\b\d{14}\b/g,'[رقم قومي]').replace(/(\+?\d[\d ()-]{8,}\d)/g,'[تليفون]');
     return t;
@@ -9321,9 +9345,9 @@ async function novaY(name,a){
     return a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n');
   }
   if(name==='net_check'){
-    var c=navigator.connection||{},t0=Date.now(),ok=true;
+    var c=navigator.connection||{},t0=Date.now(),ok=true,_nt='';
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
+    _nt=('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));return ok?nvToolOk(_nt):nvToolDegraded(_nt,'الطلب الفعلي فشل — الشبكة مش مضمونة');
   }
   return undefined;
 }
@@ -9596,7 +9620,8 @@ async function runTool(name,args,opts){
       throw e;
     }
   }
-  return nvToolNorm(_r);
+  /* التصنيف بالاسم بيغطّي المسارات اللي بترجّع من runToolInner قبل novaX/novaY كمان. */
+  return nvToolNorm(nvToolClassify(name,_r));
 }
 /* ===== v160: مهلة الأداة نفسها =====
  * ٢٦ ديسمبر (بوابة v159): «أداة معلّقة تقدر تعدّي الـ٥ دقايق لأن الدور بيستنى الأداة». صح: الدور
@@ -9835,8 +9860,8 @@ async function runToolInner(name,args){
   if(name==='take_photo'){return await nvTakePhoto(args||{});}
   if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
   /* ٢٧ ديسمبر (بوابة): الغلاف كان بيتحسب على Promise فبيطلع "{}" — نستنى الأول. */
-  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(await nvx);}
-  var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
+  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(nvToolClassify(name,await nvx));}
+  var nvy=await novaY(name,args);if(nvy!==undefined){return nvToolClassify(name,nvy);}
   if(name==='search_web'){var _sw=await searchWeb(args.query||'');if(_sw&&_sw.error){return nvToolFail('tool_error',String(_sw.error)+(_sw.detail?(' — '+_sw.detail):''));}return nvToolOk(wrapExt(_sw));}
   if(name==='open_url'){var _ou=await openUrl(args.url||'');if(_ou&&_ou.error){return nvToolFail('tool_error',String(_ou.error)+(_ou.detail?(' — '+_ou.detail):''));}return nvToolOk(wrapExt(_ou));}
   if(name==='build_app'){var okb=await confirmCard('\u0628\u0646\u0627\u0621 \u062a\u0637\u0628\u064a\u0642 \u062c\u062f\u064a\u062f','Nova \u0639\u0627\u064a\u0632 \u064a\u0628\u0646\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0647: '+(args.name||'')+' ('+(args.slug||'')+'). \u0647\u064a\u0631\u0641\u0639 \u0643\u0648\u062f \u0639\u0644\u0649 \u062d\u0633\u0627\u0628 GitHub \u0628\u062a\u0627\u0639\u0643 \u0648\u064a\u0634\u063a\u0644 \u0628\u0646\u0627\u0621.','\u0645\u0648\u0627\u0641\u0642 \u0627\u0628\u0646\u064a');if(!okb){return '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0631\u0641\u0636 \u0627\u0644\u0628\u0646\u0627\u0621. \u0645\u0627 \u062a\u0628\u0646\u064a\u0634.';}return await buildApp(args);}

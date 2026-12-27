@@ -329,7 +329,9 @@ test('runTool: مخرج واحد بس — كل أداة بتعدّي على nvTo
   const body = grab(page, 'runTool');
   const rets = body.match(/\breturn\b/g) || [];
   assert.equal(rets.length, 1, 'runTool فيه أكتر من return: ' + rets.length);
-  assert.ok(/return nvToolNorm\(_r\)/.test(body), 'المخرج مش مغلّف بـnvToolNorm');
+  /* ٢٧ ديسمبر: الحكم إن المخرج بيمرّ على nvToolNorm — مش إن الوسيط اسمه _r حرفيًا.
+     (اتغيّر لـnvToolNorm(nvToolClassify(name,_r)) عشان تصنيف الأدوات بالاسم، والغلاف لسه هو المخرج الوحيد.) */
+  assert.ok(/return nvToolNorm\(/.test(body), 'المخرج مش مغلّف بـnvToolNorm');
 });
 
 test('الغلاف بيفضل غلاف بعد JSON.stringify', () => {
