@@ -40,6 +40,10 @@ function between(a, b) {
 }
 const HELPERS = between(H0, H1);
 const CORE = between(C0, C1);
+/* ٢٧ ديسمبر: الأداة بترجّع غلاف، فالصندوق محتاج الغلاف الحقيقي من الصفحة. */
+/* النص اللي المستخدم بيشوفه: من الغلاف لو رجّع غلاف، وإلا النص نفسه. */
+const tx = (v) => (v && typeof v === 'object' && typeof v.text === 'string') ? v.text : String(v);
+const ENVSRC = PAGE.slice(PAGE.indexOf('var NV_TOOL_CODES='), PAGE.indexOf('function nvToolNorm('));
 const FORGE_MAKE = between(F0, F1);
 const DEFINE_LOCAL = between(D0, D1);
 
@@ -262,7 +266,7 @@ function forgePage(opts) {
   c.__confirm = o.confirm === undefined ? false : o.confirm;
   c.__asked = 0;
   c.confirmCard = async () => { c.__asked += 1; return c.__confirm; };
-  vm.runInContext(FORGE_MAKE + '\n;globalThis.nvForgeMake=nvForgeMake;', c);
+  vm.runInContext(ENVSRC + '\n' + FORGE_MAKE + '\n;globalThis.nvForgeMake=nvForgeMake;', c);
   return c;
 }
 
@@ -271,7 +275,7 @@ test('قبل البناء: تطابق مؤكد يعرض «عندك أداة تع
   const tool = { id: 'r1abc123', template: 'counter', slots, madeAt: 1766500000000 };
   const c = forgePage({ tools: [tool] });
   const before = JSON.stringify(c.localStorage.dump());
-  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد', unit: 'مرة', description: 'عداد' });
+  const out = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد', unit: 'مرة', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.match(out, /عندك أداة تعمل كده/);
   assert.match(out, /عداد/, 'الاسم في العرض');
   assert.equal(c.created.length, 0, 'ما بناش حاجة');
@@ -284,7 +288,7 @@ test('قبل البناء: تشابه يعرض لحد ٣ اقتراحات بال
   const tools = [mk('r1abc111', 'عداد مية', 1766500000000), mk('r1abc222', 'عداد تسبيح', 1766400000000),
     mk('r1abc333', 'عداد ورد', 1766300000000), mk('r1abc444', 'عداد صيام', 1766200000000)];
   const c = forgePage({ tools });
-  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد جديد', description: 'عداد' });
+  const out = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد جديد', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.match(out, /قبل ما أبني/);
   assert.equal(c.created.length, 0, 'من غير تأكيد ما بناش حاجة');
   assert.equal(c.__asked, 1, 'التشابه بيسأل مرة واحدة');
@@ -296,7 +300,7 @@ test('قبل البناء: تشابه يعرض لحد ٣ اقتراحات بال
 
 test('قبل البناء: مفيش اقتراح = البناء بيكمل عادي', async () => {
   const c = forgePage({ tools: [] });
-  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد', description: 'عداد' });
+  const out = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.equal(c.created.length, 1, 'بنى لما مفيش اقتراح');
   assert.match(out, /اتصنعت أداة/);
 });
@@ -315,8 +319,8 @@ test('قبل البناء في الأداة المحلية: نفس التعري�
     }
   });
   c.confirmCard = async () => { throw new Error('ما المفروضش نسأل على إنشاء'); };
-  vm.runInContext(DEFINE_LOCAL + '\n;globalThis.nvDefineToolLocal=nvDefineToolLocal;', c);
-  const out = await c.nvDefineToolLocal({ definition: JSON.stringify(def) });
+  vm.runInContext(ENVSRC + '\n' + DEFINE_LOCAL + '\n;globalThis.nvDefineToolLocal=nvDefineToolLocal;', c);
+  const out = tx(await c.nvDefineToolLocal({ definition: JSON.stringify(def) })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.match(out, /عندك أداة تعمل كده/);
   assert.equal(defined, 0, 'ما عرّفش حاجة');
 });
@@ -337,8 +341,8 @@ test('قبل البناء في الأداة المحلية: تشابه بيعر�
     }
   });
   c.confirmCard = async () => false;
-  vm.runInContext(DEFINE_LOCAL + '\n;globalThis.nvDefineToolLocal=nvDefineToolLocal;', c);
-  const out = await c.nvDefineToolLocal({ definition: JSON.stringify(wanted) });
+  vm.runInContext(ENVSRC + '\n' + DEFINE_LOCAL + '\n;globalThis.nvDefineToolLocal=nvDefineToolLocal;', c);
+  const out = tx(await c.nvDefineToolLocal({ definition: JSON.stringify(wanted) })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.match(out, /قبل ما أبني/);
   assert.match(out, /سجل ماء/);
   assert.equal(defined, 0);
@@ -349,7 +353,7 @@ test('التشابه ما بيقفلش الطريق: بالتأكيد الصري
   const mk = (id, name, madeAt) => ({ id, template: 'counter', madeAt,
     slots: { name, icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 } });
   const c = forgePage({ tools: [mk('r1abc111', 'عداد مية', 1766500000000)], confirm: true });
-  const out = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
+  const out = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.equal(c.__asked, 1, 'سأل مرة واحدة');
   assert.equal(c.created.length, 1, 'بالتأكيد بنى');
   assert.match(out, /اتصنعت أداة/);
@@ -359,8 +363,8 @@ test('الرفض ما بيبنيش، وتكرار الطلب من غير تأك�
   const mk = (id, name, madeAt) => ({ id, template: 'counter', madeAt,
     slots: { name, icon: '🔢', color: '#123456', unit: 'مرة', initial: 0, step: 1 } });
   const c = forgePage({ tools: [mk('r1abc111', 'عداد مية', 1766500000000)], confirm: false });
-  const a = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
-  const b = await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' });
+  const a = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
+  const b = tx(await c.nvForgeMake({ template: 'counter', name: 'عداد ماء', description: 'عداد' })); /* نص الغلاف: التست بيقيس النص، وعدم البناء بيتقاس بـcreated/localStorage */
   assert.equal(c.created.length, 0, 'ولا مرة بنى من غير تأكيد');
   assert.equal(c.__asked, 2, 'كل طلب بيسأل من جديد');
   assert.match(a, /مفيش حاجة اتبنت/);

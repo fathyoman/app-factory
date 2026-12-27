@@ -3854,13 +3854,16 @@ proShow();
 function nvReport(){
  var a=[];try{a=JSON.parse(localStorage.getItem('aiNvLog')||'[]');}catch(e){}
  if(!a.length){return 'السجل فاضي لسه، مفيش بيانات كفاية. استخدم Nova شوية وارجع افحص.';}
- var lat=[],first=[],speech=[],cnt={err:0,tool:0,slow:0,warn:0,gap:0},errs={},gaps=[],tools={};
+ var lat=[],first=[],speech=[],cnt={err:0,tool:0,slow:0,warn:0,gap:0},errs={},gaps=[],tools={},toolok=[],toolfail=[],toolneutral=[],_tn=0;
  a.forEach(function(x){
    /* سطور الأدوات المركّبة مابتتحطش في التقرير القابل للنسخ ولا في تحليل السحابة — التقرير ده
       بيتنسخ ويتبعت، والقدرة دي محلية بالكامل. */
    if(x.k==='compose'){return;}
    if(x.k==='lat'){try{var j=JSON.parse(x.m);lat.push(j.total);if(j.first!=null){first.push(j.first);}}catch(e){}}
    else if(x.k==='speech_timeline'){try{speech.push(JSON.parse(x.m));}catch(e){}}
+   else if(x.k==='toolok'){toolok.push(String(x.m));}
+   else if(x.k==='toolfail'){toolfail.push(String(x.m));}
+   else if(x.k==='toolneutral'){toolneutral.push(String(x.m));}
    else{cnt[x.k]=(cnt[x.k]||0)+1;var key=String(x.m).slice(0,70);if(x.k==='err'||x.k==='warn'){errs[key]=(errs[key]||0)+1;}if(x.k==='tool'){tools[key]=(tools[key]||0)+1;}if(x.k==='gap'&&gaps.indexOf(x.m)<0){gaps.push(x.m);}}
  });
  function med(v){if(!v.length){return null;}v=v.filter(function(n){return typeof n==='number'&&isFinite(n);}).sort(function(p,q){return p-q;});return v.length?v[Math.floor(v.length/2)]:null;}
@@ -3873,8 +3876,19 @@ function nvReport(){
  if(Object.keys(errs).length){r+='\nأكتر مشاكل اتكررت:\n'+top(errs)+'\n';}
  if(Object.keys(tools).length){r+='\nأدوات بتفشل:\n'+top(tools)+'\n';}
  if(gaps.length){r+='\nطلبات Nova قال إنه مش قادر عليها:\n'+gaps.slice(-5).map(function(g){return '- '+g;}).join('\n')+'\n';}
+ /* ٢٧ ديسمبر: نتائج الأدوات بكودها من السجل — ده اللي بيخلي الشاشة تقدر تقول أداة فشلت،
+    بدل ما تعدّ السجل وتقول «مفيش أخطاء» وهي مش شايفة ولا نتيجة أداة. */
+ _tn=toolok.length+toolfail.length+toolneutral.length;
+ if(_tn){
+   r+='\nالأدوات في السجل ده: '+_tn+' نداء — نجح '+(toolok.length+toolneutral.length)+'، فشل '+toolfail.length+'.\n';
+   if(toolfail.length){r+='أدوات فشلت (بالكود):\n'+toolfail.slice(-8).map(function(x){return '- '+x;}).join('\n')+'\n';}
+   if(toolneutral.length){r+='أدوات محايدة (مش نجاح ولا فشل): '+toolneutral.slice(-4).join(' · ')+'.\n';}
+   _tn=toolok.length+toolfail.length+toolneutral.length;
+ }else{
+   r+='\nمفيش أداة اتندت في السجل ده، فمفيش حكم على الأدوات من النداء.\n';
+ }
  if(med(lat)>8000){r+='\nملاحظة: الرد الكامل بطيء. جرّب الشبكة، أو وضع أسرع.\n';}
- if(!cnt.err&&!cnt.tool&&!gaps.length){r+='\nمفيش أخطاء ولا نواقص مسجلة. تمام لحد دلوقتي.';}
+ if(!cnt.err&&!cnt.tool&&!gaps.length&&!toolfail.length&&_tn){r+='\nمفيش أخطاء ولا أدوات فشلت ولا نواقص مسجلة.';}
  return r;
 }
 function nvCheckUI(){document.getElementById('nvRep').textContent=nvReport();}
@@ -6464,7 +6478,7 @@ function selfLookup(q){
       if(score>0){scored.push({s:score,k:KINDS[i][0],line:lineOf(kind,it)});}
     }
   }
-  if(!scored.length){return 'مش في الخريطة: «'+raw+'» مش موجودة عندي.';}
+  if(!scored.length){return nvToolFail('not_found','مش في الخريطة: «'+raw+'» مش موجودة عندي.');}
   scored.sort(function(a,b){
     if(a.k!==b.k){if(a.k==='boundaries'){return -1;}if(b.k==='boundaries'){return 1;}}
     return b.s-a.s;
@@ -6478,7 +6492,7 @@ function selfLookup(q){
     if(out.length>=3){break;}
   }
   if(best>=2){return out.join('\n');}
-  return 'مفيش مطابق بالظبط. أقرب حاجة عندي:\n'+out.join('\n');
+  return nvToolOk('مفيش مطابق بالظبط. أقرب حاجة عندي:\n'+out.join('\n'));
 }
 window.selfLookup=selfLookup;window.selfKernel=selfKernel;
 /* توجيه قبل اختيار الأدوات: سؤال عن نفسها بيتجاوب من الخريطة على طول، مش بالاختيار بين ٧٩ أداة.
@@ -7355,11 +7369,14 @@ function nvToolbookLastOk(declId){
 /* ===== غلاف نتيجة الأداة (٢٧ ديسمبر) =====
    كل أداة وكل دالة مساعدة بترجّع للمستخدم بترجّع {ok, code, text}: ok:true بس هو النجاح،
    وcode من مجموعة ثابتة. مصدر الحكم الوحيد هو code — مفيش أي جدول بادئات نصية. */
-var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1};
+var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1};
 function nvToolRes(code,text){
   var t=String(text==null?'':text);
   var s=new String(t);
   s.ok=(code==='ok');s.code=NV_TOOL_CODES[code]?code:'tool_error';s.text=t;
+  /* الغلاف بيفضل غلاف لو حد عمل JSON.stringify عليه: من غير ده أي تسجيل أو بوابة بتشوف
+     النص لوحده وتقراه نجاح. */
+  try{Object.defineProperty(s,'toJSON',{value:function(){return {ok:s.ok,code:s.code,text:s.text};},enumerable:false});}catch(e){}
   return s;
 }
 function nvToolOk(text){return nvToolRes('ok',text);}
@@ -7377,8 +7394,15 @@ function nvToolNorm(v){
   }
   if(v instanceof Error){return nvToolFail('tool_error','مش قادر أكمّل الطلب ده: '+String(v.message||v));}
   if(v===undefined||v===null){return nvToolFail('not_found','الأداة دي مارجّعتش نتيجة.');}
-  if(typeof v==='object'){return nvToolNeutral(String(v&&v.text!=null?v.text:v));}
+  /* كائن عادي من أداة: النص بتاعه هو JSON بتاعه، مش «[object Object]». */
+  if(typeof v==='object'){var _j='';try{_j=JSON.stringify(v);}catch(e){_j='';}return nvToolNeutral(_j||String(v&&v.text!=null?v.text:v));}
   return nvToolOk(v);
+}
+/* النص اللي بيروح للموديل من الغلاف. الغلاف بيفضل للتحكم، والنص بيتقري. */
+function nvToolWire(v){
+  if(typeof v==='string'){return String(v);}
+  var o=nvToolNorm(v);
+  return String(o&&o.text!=null?o.text:'');
 }
 function nvToolOutcomeOf(out){
   /* الحكم من الغلاف بس: مفيش مطابقة نص، ومفيش تفكيك JSON. */
@@ -7445,7 +7469,7 @@ async function nvForgeMake(a){
     if(_pre){
       if(!_pre.duplicate){
         var _go=await confirmCard('فيه أدوات قريبة',_pre.text+'\n\nعايز أبنيها برضه؟','ابنيها');
-        if(!_go){return _pre.text+' مفيش حاجة اتبنت.';}
+        if(!_go){return nvToolFail('denied',_pre.text+' مفيش حاجة اتبنت.');}
       }else{
         return _pre.text;
       }
@@ -7502,7 +7526,7 @@ async function nvDefineToolLocal(a){
   if(_pre2){
     if(_pre2.duplicate){return _pre2.text;}
     var _go2=await confirmCard('فيه أدوات قريبة',_pre2.text+'\n\nعايز أعرّفها برضه؟','عرّفها');
-    if(!_go2){return _pre2.text+' مفيش حاجة اتعرفت.';}
+    if(!_go2){return nvToolFail('denied',_pre2.text+' مفيش حاجة اتعرفت.');}
   }
   /* تجربة في الصندوق قبل ما الكارت يتعرض: نفس الخطوات على نسخة من الحالة،
      من غير أي أثر حقيقي — مفيش كتابة ملف، مفيش شبكة، مفيش تنفيذ فعلي.
@@ -7600,9 +7624,9 @@ async function nvComposeRunLocal(name,args){
       var done=(e.done||[]).filter(function(d){return d.kind==='primitive';})
         .map(function(d){return NV_PRIM_AR[d.tool]||d.tool;});
       try{nvLog('compose','run '+name+' declined '+(e.effect?e.effect.kind:'?'));}catch(_){}
-      return 'فتحي رفض أثر من أداة «'+rec.def.title_ar+'»، فوقف التنفيذ.'+
+      return nvToolFail('denied','فتحي رفض أثر من أداة «'+rec.def.title_ar+'»، فوقف التنفيذ.'+
         (done.length?' اللي اتنفذ قبل الرفض ومش هيتراجع: '+done.join('، ')+'.':' مفيش أثر اتنفذ.')+
-        ' حالة الأداة ما اتحفظتش من التشغيل ده.';
+        ' حالة الأداة ما اتحفظتش من التشغيل ده.');
     }
     try{nvLog('compose','run '+name+' fail');}catch(_){}
     return 'أداة «'+rec.def.title_ar+'» وقفت: '+((e&&e.message)||e);
@@ -8374,7 +8398,7 @@ async function novaY(name,a){
   }
   if(name==='monte_carlo'){
     var lo=Number(a.min),ml=Number(a.likely),hi=Number(a.max),N=Math.min(50000,Math.max(1000,Number(a.runs)||10000));
-    if(!(lo<=ml&&ml<=hi)){return 'لازم أقل <= الأرجح <= أكبر';}
+    if(!(lo<=ml&&ml<=hi)){return nvToolFail('bad_args','لازم أقل <= الأرجح <= أكبر');}
     var xs=[],fc=(ml-lo)/((hi-lo)||1);
     for(var i=0;i<N;i++){var u=Math.random();xs.push(u<fc?lo+Math.sqrt(u*(hi-lo)*(ml-lo)):hi-Math.sqrt((1-u)*(hi-lo)*(hi-ml)));}
     xs.sort(function(x,y){return x-y;});var p=function(q){return r2(xs[Math.floor(q*(N-1))]);};
@@ -8388,7 +8412,7 @@ async function novaY(name,a){
   if(name==='secret_scan'){
     var tx=String(a.text||''),pats=[['Google API key',/AIza[\w-]{30,}/g],['GitHub token',/(ghp_\w{20,}|github_pat_\w{20,})/g],['Groq key',/gsk_\w{20,}/g],['OpenAI-style key',/sk-[\w-]{20,}/g],['AWS key id',/AKIA\w{12,}/g],['Private key',/-----BEGIN [A-Z ]*PRIVATE KEY-----/g],['Password assignment',/(password|passwd|pwd|secret|token)\s*[:=]\s*['"]?[^\s'"]{6,}/gi]],found=[];
     pats.forEach(function(p){var m;p[1].lastIndex=0;while((m=p[1].exec(tx))){var s=m[0];found.push(p[0]+' عند '+m.index+': '+s.slice(0,4)+'***'+s.slice(-2));if(found.length>30){break;}}});
-    return found.length?'لقيت '+found.length+':\n'+found.join('\n'):'مفيش أسرار واضحة (الفحص تقريبي)';
+    return nvToolOk(found.length?'لقيت '+found.length+':\n'+found.join('\n'):'مفيش أسرار واضحة (الفحص تقريبي)');
   }
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
@@ -8404,17 +8428,17 @@ async function novaY(name,a){
       br.forEach(function(b){if(h.indexOf(b)>=0&&!new RegExp('(^|\\.)'+b+'\\.(com|net|org|eg|com\\.eg)$').test(h)){flags.push('بيقلد اسم '+b+' والدومين مش الرسمي');}});
       if(/(login|verify|secure|update|account|confirm)/.test(uu.pathname+uu.search)){flags.push('كلمات تحفيز على إدخال بيانات');}
     }catch(e){return 'اللينك مش صالح';}
-    return 'الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.');
+    return nvToolOk('الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.'));
   }
   if(name==='health_log'){
     var hl=L('aiHealth');
     if(a.entry){hl.push({ts:Date.now(),k:a.kind||'habit',e:a.entry});S('aiHealth',hl);return 'اتسجل (ملاحظة: ده تسجيل بس مش تشخيص)';}
     var sel=hl.filter(function(x){return !a.kind||x.k===a.kind;}).slice(-15);
-    return sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل';
+    return nvToolOk(sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل');
   }
   if(name==='asset_add'){var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
   if(name==='asset_list'){
-    var al=L('aiAssets');if(!al.length){return 'مفيش أصول مسجلة';}
+    var al=L('aiAssets');if(!al.length){return nvToolOk('مفيش أصول مسجلة');}
     var td=new Date(day()),dl=function(s){return s?Math.round((new Date(s)-td)/86400000):null;};
     return al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n');
   }
@@ -8427,14 +8451,14 @@ async function novaY(name,a){
   if(name==='net_check'){
     var c=navigator.connection||{},t0=Date.now(),ok=true;
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return 'النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ');
+    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
   }
   return undefined;
 }
 function novaX(name,a){
   a=a||{};
-  if(name==='flashlight'){if(!window.Android||!Android.flashlight){return nvToolFail('missing_bridge','الفلاش مش متاح في النسخة دي.');}var fR=Android.flashlight(!!a.on);return fR==='ok'?(a.on?'الفلاش شغال':'الفلاش اتطفي'):(fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
-  if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return nvToolFail('tool_error','اكتب نسبة من 0 لـ 100');}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return nvToolFail('missing_bridge','الصوت مش متاح في النسخة دي.');}var vR=Android.setVolume(vP);return vR==='ok'?('الصوت بقى '+vP+'%'):'مقدرتش أظبط الصوت';}
+  if(name==='flashlight'){if(!window.Android||!Android.flashlight){return nvToolFail('missing_bridge','الفلاش مش متاح في النسخة دي.');}var fR=Android.flashlight(!!a.on);return fR==='ok'?nvToolOk(a.on?'الفلاش شغال':'الفلاش اتطفي'):nvToolFail('tool_error',fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
+  if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return nvToolFail('tool_error','اكتب نسبة من 0 لـ 100');}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return nvToolFail('missing_bridge','الصوت مش متاح في النسخة دي.');}var vR=Android.setVolume(vP);return vR==='ok'?nvToolOk('الصوت بقى '+vP+'%'):nvToolFail('tool_error','مقدرتش أظبط الصوت');}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
   var day=nvDayKey;
   var mstart=function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();};
@@ -8443,7 +8467,7 @@ function novaX(name,a){
     var cs=L('aiCards');
     if(a.prev_id!==undefined&&a.grade!==undefined){var p=cs.filter(function(x){return x.id===Number(a.prev_id);})[0];if(p){var g=Number(a.grade);p.iv=g<=0?0:Math.max(1,Math.round((p.iv||0.5)*(g===1?1.2:g===2?2.2:3.2)));p.due=Date.now()+(g<=0?10*60000:p.iv*86400000);S('aiCards',cs);}}
     var due=cs.filter(function(x){return x.due<=Date.now()&&(!a.deck||x.deck===a.deck);}).sort(function(x,y){return x.due-y.due;});
-    if(!due.length){return 'مفيش بطاقات مستحقة دلوقتي';}
+    if(!due.length){return nvToolOk('مفيش بطاقات مستحقة دلوقتي');}
     return 'بطاقة رقم '+due[0].id+' (باقي '+due.length+'): '+due[0].front+'\nالإجابة (اطلبها بعد ما يجاوب): '+due[0].back;
   }
   if(name==='tasbeeh'){
@@ -8464,19 +8488,19 @@ function novaX(name,a){
   if(name==='hifz_log'){
     var h=L('aiHifz');
     if(a.entry){h.push({ts:Date.now(),d:day(),kind:a.kind||'حفظ',e:a.entry});S('aiHifz',h);return 'اتسجل';}
-    if(!h.length){return 'مفيش سجل حفظ لسه';}return h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n');
+    if(!h.length){return nvToolOk('مفيش سجل حفظ لسه');}return h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n');
   }
   if(name==='muhasaba'){
     var mh=L('aiMuh');
     if(a.score){mh.push({d:day(),s:Math.min(10,Math.max(1,Number(a.score))),g:a.good||'',i:a.improve||''});S('aiMuh',mh);return 'اتسجلت محاسبة النهارده: '+a.score+'/10';}
-    var l7=mh.slice(-7);if(!l7.length){return 'مفيش محاسبات لسه';}
+    var l7=mh.slice(-7);if(!l7.length){return nvToolOk('مفيش محاسبات لسه');}
     var av=l7.reduce(function(s,x){return s+x.s;},0)/l7.length;
     return 'آخر '+l7.length+' أيام، المتوسط '+av.toFixed(1)+'/10\n'+l7.map(function(x){return x.d+': '+x.s+(x.i?' | أحسّن: '+x.i:'');}).join('\n');
   }
   if(name==='project_new'){var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return 'المشروع موجود';}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return 'اتعمل مشروع '+a.name;}
   if(name==='project_task'||name==='project_status'||name==='project_log'){
     var ps=L('aiProjects');
-    if(name==='project_status'&&!a.name){return ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع';}
+    if(name==='project_status'&&!a.name){return nvToolOk(ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع');}
     var p2=ps.filter(function(x){return x.name===a.name;})[0];if(!p2){return nvToolFail('not_found','مفيش مشروع بالاسم ده');}
     if(name==='project_task'){
       if(a.task){nvProjAddTask(p2,a.task,'أمر المستخدم');}
@@ -8486,11 +8510,11 @@ function novaX(name,a){
     if(name==='project_log'&&a.entry){p2.log.push({d:day(),e:a.entry});S('aiProjects',ps);}
     var dn=p2.tasks.filter(function(t){return t.done;}).length,pc=p2.tasks.length?Math.round(dn/p2.tasks.length*100):0;
     if(name==='project_log'&&a.final){return 'تقرير نهائي: '+p2.name+'\nالهدف: '+(p2.goal||'-')+'\nالإنجاز: '+pc+'% ('+dn+' من '+p2.tasks.length+')\nالمهام:\n'+p2.tasks.map(function(t){return (t.done?'[x] ':'[ ] ')+t.t;}).join('\n')+'\nالسجل:\n'+p2.log.map(function(x){return x.d+' '+x.e;}).join('\n');}
-    if(name==='project_log'){return a.entry?'اتسجل':'مفيش مدخل';}
-    return p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | ');
+    if(name==='project_log'){return a.entry?nvToolOk('اتسجل'):nvToolFail('bad_args','مفيش مدخل');}
+    return nvToolOk(p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | '));
   }
   if(name==='time_log'){var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return 'اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity;}
-  if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل';}
+  if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return nvToolOk(ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل');}
   if(name==='compare_text'){
     var x1=String(a.a||'').split('\n'),y1=String(a.b||'').split('\n'),sx={},sy={};x1.forEach(function(l){sx[l]=1;});y1.forEach(function(l){sy[l]=1;});
     var rm=x1.filter(function(l){return l.trim()&&!sy[l];}),ad=y1.filter(function(l){return l.trim()&&!sx[l];});
@@ -8506,7 +8530,7 @@ function novaX(name,a){
   if(name==='kb_search'||name==='decision_search'){
     var isk=name==='kb_search',arr=L(isk?'aiKb':'aiDec'),q=String(a.query||'').toLowerCase().split(/\s+/).filter(function(w){return w;});
     var hit=arr.filter(function(r){var s=(isk?r.t+' '+r.x+' '+r.g:r.d+' '+r.r+' '+r.p).toLowerCase();return q.every(function(w){return s.indexOf(w)>=0;});}).slice(-8);
-    if(!hit.length){return 'مفيش نتايج';}
+    if(!hit.length){return nvToolOk('مفيش نتايج');}
     return hit.map(function(r){return isk?('• '+r.t+': '+r.x.slice(0,300)):('• '+day(r.ts)+': '+r.d+(r.r?' (السبب: '+r.r+')':'')+(r.p?' ['+r.p+']':''));}).join('\n');
   }
   if(name==='decision_add'){var dc=L('aiDec');dc.push({ts:Date.now(),d:a.decision||'',r:a.reason||'',p:a.project||''});S('aiDec',dc);return 'اتسجل القرار';}
@@ -8683,7 +8707,7 @@ async function nvForgeMake(a){
     if(_pre){
       if(!_pre.duplicate){
         var _go=await confirmCard('فيه أدوات قريبة',_pre.text+'\n\nعايز أبنيها برضه؟','ابنيها');
-        if(!_go){return _pre.text+' مفيش حاجة اتبنت.';}
+        if(!_go){return nvToolFail('denied',_pre.text+' مفيش حاجة اتبنت.');}
       }else{
         return _pre.text;
       }
@@ -8740,7 +8764,7 @@ async function nvDefineToolLocal(a){
   if(_pre2){
     if(_pre2.duplicate){return _pre2.text;}
     var _go2=await confirmCard('فيه أدوات قريبة',_pre2.text+'\n\nعايز أعرّفها برضه؟','عرّفها');
-    if(!_go2){return _pre2.text+' مفيش حاجة اتعرفت.';}
+    if(!_go2){return nvToolFail('denied',_pre2.text+' مفيش حاجة اتعرفت.');}
   }
   /* تجربة في الصندوق قبل ما الكارت يتعرض: نفس الخطوات على نسخة من الحالة،
      من غير أي أثر حقيقي — مفيش كتابة ملف، مفيش شبكة، مفيش تنفيذ فعلي.
@@ -8838,9 +8862,9 @@ async function nvComposeRunLocal(name,args){
       var done=(e.done||[]).filter(function(d){return d.kind==='primitive';})
         .map(function(d){return NV_PRIM_AR[d.tool]||d.tool;});
       try{nvLog('compose','run '+name+' declined '+(e.effect?e.effect.kind:'?'));}catch(_){}
-      return 'فتحي رفض أثر من أداة «'+rec.def.title_ar+'»، فوقف التنفيذ.'+
+      return nvToolFail('denied','فتحي رفض أثر من أداة «'+rec.def.title_ar+'»، فوقف التنفيذ.'+
         (done.length?' اللي اتنفذ قبل الرفض ومش هيتراجع: '+done.join('، ')+'.':' مفيش أثر اتنفذ.')+
-        ' حالة الأداة ما اتحفظتش من التشغيل ده.';
+        ' حالة الأداة ما اتحفظتش من التشغيل ده.');
     }
     try{nvLog('compose','run '+name+' fail');}catch(_){}
     return 'أداة «'+rec.def.title_ar+'» وقفت: '+((e&&e.message)||e);
@@ -9612,7 +9636,7 @@ async function novaY(name,a){
   }
   if(name==='monte_carlo'){
     var lo=Number(a.min),ml=Number(a.likely),hi=Number(a.max),N=Math.min(50000,Math.max(1000,Number(a.runs)||10000));
-    if(!(lo<=ml&&ml<=hi)){return 'لازم أقل <= الأرجح <= أكبر';}
+    if(!(lo<=ml&&ml<=hi)){return nvToolFail('bad_args','لازم أقل <= الأرجح <= أكبر');}
     var xs=[],fc=(ml-lo)/((hi-lo)||1);
     for(var i=0;i<N;i++){var u=Math.random();xs.push(u<fc?lo+Math.sqrt(u*(hi-lo)*(ml-lo)):hi-Math.sqrt((1-u)*(hi-lo)*(hi-ml)));}
     xs.sort(function(x,y){return x-y;});var p=function(q){return r2(xs[Math.floor(q*(N-1))]);};
@@ -9626,7 +9650,7 @@ async function novaY(name,a){
   if(name==='secret_scan'){
     var tx=String(a.text||''),pats=[['Google API key',/AIza[\w-]{30,}/g],['GitHub token',/(ghp_\w{20,}|github_pat_\w{20,})/g],['Groq key',/gsk_\w{20,}/g],['OpenAI-style key',/sk-[\w-]{20,}/g],['AWS key id',/AKIA\w{12,}/g],['Private key',/-----BEGIN [A-Z ]*PRIVATE KEY-----/g],['Password assignment',/(password|passwd|pwd|secret|token)\s*[:=]\s*['"]?[^\s'"]{6,}/gi]],found=[];
     pats.forEach(function(p){var m;p[1].lastIndex=0;while((m=p[1].exec(tx))){var s=m[0];found.push(p[0]+' عند '+m.index+': '+s.slice(0,4)+'***'+s.slice(-2));if(found.length>30){break;}}});
-    return found.length?'لقيت '+found.length+':\n'+found.join('\n'):'مفيش أسرار واضحة (الفحص تقريبي)';
+    return nvToolOk(found.length?'لقيت '+found.length+':\n'+found.join('\n'):'مفيش أسرار واضحة (الفحص تقريبي)');
   }
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
@@ -9642,17 +9666,17 @@ async function novaY(name,a){
       br.forEach(function(b){if(h.indexOf(b)>=0&&!new RegExp('(^|\\.)'+b+'\\.(com|net|org|eg|com\\.eg)$').test(h)){flags.push('بيقلد اسم '+b+' والدومين مش الرسمي');}});
       if(/(login|verify|secure|update|account|confirm)/.test(uu.pathname+uu.search)){flags.push('كلمات تحفيز على إدخال بيانات');}
     }catch(e){return 'اللينك مش صالح';}
-    return 'الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.');
+    return nvToolOk('الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.'));
   }
   if(name==='health_log'){
     var hl=L('aiHealth');
     if(a.entry){hl.push({ts:Date.now(),k:a.kind||'habit',e:a.entry});S('aiHealth',hl);return 'اتسجل (ملاحظة: ده تسجيل بس مش تشخيص)';}
     var sel=hl.filter(function(x){return !a.kind||x.k===a.kind;}).slice(-15);
-    return sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل';
+    return nvToolOk(sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل');
   }
   if(name==='asset_add'){var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
   if(name==='asset_list'){
-    var al=L('aiAssets');if(!al.length){return 'مفيش أصول مسجلة';}
+    var al=L('aiAssets');if(!al.length){return nvToolOk('مفيش أصول مسجلة');}
     var td=new Date(day()),dl=function(s){return s?Math.round((new Date(s)-td)/86400000):null;};
     return al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n');
   }
@@ -9665,14 +9689,14 @@ async function novaY(name,a){
   if(name==='net_check'){
     var c=navigator.connection||{},t0=Date.now(),ok=true;
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return 'النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ');
+    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
   }
   return undefined;
 }
 function novaX(name,a){
   a=a||{};
-  if(name==='flashlight'){if(!window.Android||!Android.flashlight){return 'الفلاش مش متاح في النسخة دي.';}var fR=Android.flashlight(!!a.on);return fR==='ok'?(a.on?'الفلاش شغال':'الفلاش اتطفي'):(fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
-  if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return 'اكتب نسبة من 0 لـ 100';}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return 'الصوت مش متاح في النسخة دي.';}var vR=Android.setVolume(vP);return vR==='ok'?('الصوت بقى '+vP+'%'):'مقدرتش أظبط الصوت';}
+  if(name==='flashlight'){if(!window.Android||!Android.flashlight){return 'الفلاش مش متاح في النسخة دي.';}var fR=Android.flashlight(!!a.on);return fR==='ok'?nvToolOk(a.on?'الفلاش شغال':'الفلاش اتطفي'):nvToolFail('tool_error',fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
+  if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return 'اكتب نسبة من 0 لـ 100';}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return 'الصوت مش متاح في النسخة دي.';}var vR=Android.setVolume(vP);return vR==='ok'?nvToolOk('الصوت بقى '+vP+'%'):nvToolFail('tool_error','مقدرتش أظبط الصوت');}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
   var day=nvDayKey;
   var mstart=function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();};
@@ -9681,7 +9705,7 @@ function novaX(name,a){
     var cs=L('aiCards');
     if(a.prev_id!==undefined&&a.grade!==undefined){var p=cs.filter(function(x){return x.id===Number(a.prev_id);})[0];if(p){var g=Number(a.grade);p.iv=g<=0?0:Math.max(1,Math.round((p.iv||0.5)*(g===1?1.2:g===2?2.2:3.2)));p.due=Date.now()+(g<=0?10*60000:p.iv*86400000);S('aiCards',cs);}}
     var due=cs.filter(function(x){return x.due<=Date.now()&&(!a.deck||x.deck===a.deck);}).sort(function(x,y){return x.due-y.due;});
-    if(!due.length){return 'مفيش بطاقات مستحقة دلوقتي';}
+    if(!due.length){return nvToolOk('مفيش بطاقات مستحقة دلوقتي');}
     return 'بطاقة رقم '+due[0].id+' (باقي '+due.length+'): '+due[0].front+'\nالإجابة (اطلبها بعد ما يجاوب): '+due[0].back;
   }
   if(name==='tasbeeh'){
@@ -9702,19 +9726,19 @@ function novaX(name,a){
   if(name==='hifz_log'){
     var h=L('aiHifz');
     if(a.entry){h.push({ts:Date.now(),d:day(),kind:a.kind||'حفظ',e:a.entry});S('aiHifz',h);return 'اتسجل';}
-    if(!h.length){return 'مفيش سجل حفظ لسه';}return h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n');
+    if(!h.length){return nvToolOk('مفيش سجل حفظ لسه');}return h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n');
   }
   if(name==='muhasaba'){
     var mh=L('aiMuh');
     if(a.score){mh.push({d:day(),s:Math.min(10,Math.max(1,Number(a.score))),g:a.good||'',i:a.improve||''});S('aiMuh',mh);return 'اتسجلت محاسبة النهارده: '+a.score+'/10';}
-    var l7=mh.slice(-7);if(!l7.length){return 'مفيش محاسبات لسه';}
+    var l7=mh.slice(-7);if(!l7.length){return nvToolOk('مفيش محاسبات لسه');}
     var av=l7.reduce(function(s,x){return s+x.s;},0)/l7.length;
     return 'آخر '+l7.length+' أيام، المتوسط '+av.toFixed(1)+'/10\n'+l7.map(function(x){return x.d+': '+x.s+(x.i?' | أحسّن: '+x.i:'');}).join('\n');
   }
   if(name==='project_new'){var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return 'المشروع موجود';}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return 'اتعمل مشروع '+a.name;}
   if(name==='project_task'||name==='project_status'||name==='project_log'){
     var ps=L('aiProjects');
-    if(name==='project_status'&&!a.name){return ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع';}
+    if(name==='project_status'&&!a.name){return nvToolOk(ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع');}
     var p2=ps.filter(function(x){return x.name===a.name;})[0];if(!p2){return 'مفيش مشروع بالاسم ده';}
     if(name==='project_task'){
       if(a.task){nvProjAddTask(p2,a.task,'أمر المستخدم');}
@@ -9724,11 +9748,11 @@ function novaX(name,a){
     if(name==='project_log'&&a.entry){p2.log.push({d:day(),e:a.entry});S('aiProjects',ps);}
     var dn=p2.tasks.filter(function(t){return t.done;}).length,pc=p2.tasks.length?Math.round(dn/p2.tasks.length*100):0;
     if(name==='project_log'&&a.final){return 'تقرير نهائي: '+p2.name+'\nالهدف: '+(p2.goal||'-')+'\nالإنجاز: '+pc+'% ('+dn+' من '+p2.tasks.length+')\nالمهام:\n'+p2.tasks.map(function(t){return (t.done?'[x] ':'[ ] ')+t.t;}).join('\n')+'\nالسجل:\n'+p2.log.map(function(x){return x.d+' '+x.e;}).join('\n');}
-    if(name==='project_log'){return a.entry?'اتسجل':'مفيش مدخل';}
-    return p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | ');
+    if(name==='project_log'){return a.entry?nvToolOk('اتسجل'):nvToolFail('bad_args','مفيش مدخل');}
+    return nvToolOk(p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | '));
   }
   if(name==='time_log'){var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return 'اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity;}
-  if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل';}
+  if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return nvToolOk(ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل');}
   if(name==='compare_text'){
     var x1=String(a.a||'').split('\n'),y1=String(a.b||'').split('\n'),sx={},sy={};x1.forEach(function(l){sx[l]=1;});y1.forEach(function(l){sy[l]=1;});
     var rm=x1.filter(function(l){return l.trim()&&!sy[l];}),ad=y1.filter(function(l){return l.trim()&&!sx[l];});
@@ -9744,7 +9768,7 @@ function novaX(name,a){
   if(name==='kb_search'||name==='decision_search'){
     var isk=name==='kb_search',arr=L(isk?'aiKb':'aiDec'),q=String(a.query||'').toLowerCase().split(/\s+/).filter(function(w){return w;});
     var hit=arr.filter(function(r){var s=(isk?r.t+' '+r.x+' '+r.g:r.d+' '+r.r+' '+r.p).toLowerCase();return q.every(function(w){return s.indexOf(w)>=0;});}).slice(-8);
-    if(!hit.length){return 'مفيش نتايج';}
+    if(!hit.length){return nvToolOk('مفيش نتايج');}
     return hit.map(function(r){return isk?('• '+r.t+': '+r.x.slice(0,300)):('• '+day(r.ts)+': '+r.d+(r.r?' (السبب: '+r.r+')':'')+(r.p?' ['+r.p+']':''));}).join('\n');
   }
   if(name==='decision_add'){var dc=L('aiDec');dc.push({ts:Date.now(),d:a.decision||'',r:a.reason||'',p:a.project||''});S('aiDec',dc);return 'اتسجل القرار';}
@@ -9999,16 +10023,22 @@ function nvClaimFree(txt){
    من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
 async function runTool(name,args,opts){
+  /* الحدّ الوحيد: كل أداة بتخرج من هنا بغلاف {ok,code,text} — مفيش مسار بيرجّع نص خام.
+     المنع والحارس والمهلة والجسم كلهم بيمرّوا على nvToolNorm في آخر السطر. */
+  var _r;
   /* منع صريح من فتحي: الأداة ماتتنفذش ولا تسأل. */
-  try{if(nvPermIsBlocked(name)){return NV_PERM_BLOCKED(name);}}catch(e){}
+  try{if(nvPermIsBlocked(name)){_r=nvToolFail('denied',NV_PERM_BLOCKED(name));try{nvLog('toolfail',String(name)+' · denied');}catch(e){}}}catch(e){}
   /* الناقص بيتقال قبل المحاولة: أداة محتاجة نت أو سماعة أو ميك ومش موجودين بترجع الجملة الصادقة
      بدل ما تتنفذ وتفشل. */
-  try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){var _nvB=NovaState.blocker(name,nvStateFacts());if(_nvB){return _nvB;}}}catch(e){}
-  try{var _nvOut=await runToolCore(name,args,opts);try{if(window.__nvToolsRan){window.__nvToolsRan.push(name);}}catch(e){}try{if(window.__nvTurnTools){window.__nvTurnTools.push(name);}}catch(e){}return _nvOut;}
-  catch(e){
-    if(!e||!e.__nvRecorded){nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e)});}
-    throw e;
+  if(_r===undefined){try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){var _nvB=NovaState.blocker(name,nvStateFacts());if(_nvB){_r=nvToolFail('missing_bridge',_nvB);}}}catch(e){}}
+  if(_r===undefined){
+    try{_r=await runToolCore(name,args,opts);try{if(window.__nvToolsRan){window.__nvToolsRan.push(name);}}catch(e){}try{if(window.__nvTurnTools){window.__nvTurnTools.push(name);}}catch(e){}}
+    catch(e){
+      if(!e||!e.__nvRecorded){nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e)});}
+      throw e;
+    }
   }
+  return nvToolNorm(_r);
 }
 /* ===== v160: مهلة الأداة نفسها =====
  * ٢٦ ديسمبر (بوابة v159): «أداة معلّقة تقدر تعدّي الـ٥ دقايق لأن الدور بيستنى الأداة». صح: الدور
@@ -10050,10 +10080,11 @@ async function runToolCore(name,args,opts){
         /* النداء اتساب: الجسم الأصلي لسه شغال، فمسموحلهوش يكتب ليدجر ولا نتيجة (بوابة v160). */
         try{__call.abandoned=true;}catch(e){}
         try{nvLog('warn','tool timeout '+name+' '+__tcap+'ms');}catch(e){}
+        try{nvLog('toolfail',String(name)+' · timeout');}catch(e){}
         try{addStep('⏱ '+name+' وقفت على المهلة');}catch(e){}
         var txt='';
         try{txt=(typeof nvToolTimeoutText==='function')?nvToolTimeoutText(name,__tcap):'';}catch(e){txt='';}
-        res(txt||('الأداة «'+String(name==null?'':name)+'» خدت وقت طويل من غير نتيجة، فاتقفلت. متقولش إنها نجحت — جرّب طريقة تانية أو قول لفتحي إن الأداة دي واقفة.'));
+        res(nvToolFail('timeout',txt||('الأداة «'+String(name==null?'':name)+'» خدت وقت طويل من غير نتيجة، فاتقفلت. متقولش إنها نجحت — جرّب طريقة تانية أو قول لفتحي إن الأداة دي واقفة.')));
       },__tcap);
     });
     return await Promise.race([__body,__to]);
@@ -10089,7 +10120,7 @@ async function runToolCoreBody(name,args,opts){
   if(kind!=='read'){
     var chk=GATECHECK[name];
     if(chk){var bad='';try{bad=chk(args||{})||'';}catch(e){bad='الفحص رمى: '+((e&&e.message)||e);}
-      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});nvToolbookNote(name,'denied');return bad;}}
+      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});nvToolbookNote(name,'denied');try{nvLog('toolfail',String(name)+' · denied');}catch(e){}return nvToolFail('denied',bad);}}
     snap=gateSnap();
   }
   var out;
@@ -10098,7 +10129,7 @@ async function runToolCoreBody(name,args,opts){
     var back=snap?gateRestore(snap):false;
     gateNote(name,kind,false,'رمى: '+((e&&e.message)||e)+(back?' · اترجّع':' · مفيش رجوع'),Date.now()-t0);
     nvRecord(name,args,(e&&e.message)||String(e),{threw:true,error:(e&&e.message)||String(e),startedAt:t0});
-    nvToolbookNote(name,'fail','tool_error');
+    nvToolbookNote(name,'fail','tool_error');try{nvLog('toolfail',String(name)+' · tool_error');}catch(_){}
     try{e.__nvRecorded=true;}catch(_){}
     throw e;
   }
@@ -10108,14 +10139,16 @@ async function runToolCoreBody(name,args,opts){
       var rb=gateRestore(snap);
       gateNote(name,kind,false,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),Date.now()-t0);
       nvRecord(name,args,'حالة مكسورة في '+broke+(rb?' · اترجّع':' · الرجوع فشل'),{threw:true,error:'broken state: '+broke+(rb?' (rolled back)':' (rollback failed)'),startedAt:t0});
-      nvToolbookNote(name,'fail','conflict');
-      return 'مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.';
+      nvToolbookNote(name,'fail','conflict');try{nvLog('toolfail',String(name)+' · tool_error');}catch(e){}
+      return nvToolFail('tool_error','مش هسيبها نص-نص: '+broke+' اتكسر، و'+(rb?'رجّعت الحالة زي ما كانت':'الرجوع نفسه فشل — قوللي')+'.');
     }
     if(!nvAbandoned()){gateNote(name,kind,true,'',Date.now()-t0);TASKLEDGER[_lk]=true;}
   }
   /* مكتبة الأدوات: النتيجة صريحة من شكل الخارج، مش من غياب exception.
      معرّف + حالة + كود محدود بس: مفيش نتيجة ولا باراميترات ولا نص. */
-  if(!nvAbandoned()){var _vo=nvToolOutcomeOf(out);nvToolbookNote(name,_vo.outcome,_vo.code);}
+  if(!nvAbandoned()){var _vo=nvToolOutcomeOf(out);nvToolbookNote(name,_vo.outcome,_vo.code);
+    /* نتيجة كل أداة في السجل بنوعها وكودها: self_check بيقرا من هنا، مش من نص. */
+    try{nvLog(_vo.outcome==='ok'?'toolok':(_vo.outcome==='fail'?'toolfail':'toolneutral'),String(name)+(_vo.code?(' · '+_vo.code):''));}catch(e){}}
   /* عقد نتيجة الأداة (المرحلة أ). مقفول افتراضيا: لو NVContract مش موجود أو الفلاج مقفول،
      السلوك زي ما هو بالحرف. لما يشتغل: الصفحة بتقول الأداة رجّعت إيه، والمتحقّق بيقول يعني إيه. */
   if(window.NVContract&&NVContract.enabled()){try{var _cr=NVContract.result(name,args,out,{startedAt:t0,kind:kind});if(_cr&&NVContract.validate(_cr).ok&&window.NovaContract&&NovaContract.accept){NovaContract.accept(JSON.stringify(_cr));}}catch(e){}}
@@ -10149,13 +10182,13 @@ async function runToolInner(name,args){
   if(dryOn()&&DRYSIDE[name]&&!DRYREAD[name]){var ds='[وضع التجربة] مش هنفذ فعلا. كنت هعمل: '+name+' '+JSON.stringify(args||{}).slice(0,300);if(!window.__dgQuiet){try{addMsg('bot','تجربة: '+name);}catch(e){}}return ds;}
   if(name==='day_digest'){
     var _dd=(window.nvDayDigest?nvDayDigest():'');
-    return _dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.';
+    return nvToolOk(_dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.');
   }
   if(name==='capabilities'){return capText()+'\n\nالحالة دلوقتي:\n'+capStatus();}
   /* ---- سبع أدوات بتنادي نفس الكود الموجود، مش نسخة تانية منه ---- */
   if(name==='apply_update'){
     var _otp=null;try{_otp=nvOtaPendingGet();}catch(e){_otp=null;}
-    if(!_otp){return 'مفيش حزمة مستنية دلوقتي. لو فيه تحديث نزل، بيوصلك في الشات وأنا بسألك قبل ما أطبّق.';}
+    if(!_otp){return nvToolOk('مفيش حزمة مستنية دلوقتي. لو فيه تحديث نزل، بيوصلك في الشات وأنا بسألك قبل ما أطبّق.');}
     /* مش بنطبّق: بنسأل نفس السؤال، والتطبيق بيحصل على «أطبّق» من فتحي (nvOtaDecision). */
     return 'حزمة v'+_otp.ver+' نزلت وجاهزة. أطبّقها ولا أمسحها؟';
   }
@@ -10177,7 +10210,7 @@ async function runToolInner(name,args){
     var _info=_t2.tier?nvBrainTierOf(_t2.tier):null;
     var _st=nvBrainSt()||{};
     if(_info&&_info.ramVerdict==='never'){
-      return 'مش هنزّل '+_t2.label+': محتاج '+_info.ramLabel+' رام، والموبايل كله '+((_st.totalMemMb||0)?(_st.totalMemMb+' ميجا'):'مش مقروء')+'.';
+      return nvToolFail('tool_error','مش هنزّل '+_t2.label+': محتاج '+_info.ramLabel+' رام، والموبايل كله '+((_st.totalMemMb||0)?(_st.totalMemMb+' ميجا'):'مش مقروء')+'.');
     }
     var _online=(typeof navigator!=='undefined'&&typeof navigator.onLine==='boolean')?navigator.onLine:true;
     if(!_online){return nvToolFail('tool_error','النت واقف دلوقتي، فمش هبدأ تنزيل '+_t2.label+'.');}
@@ -10240,8 +10273,8 @@ async function runToolInner(name,args){
   if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
   var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(nvx);}
   var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
-  if(name==='search_web'){return wrapExt(await searchWeb(args.query||''));}
-  if(name==='open_url'){return wrapExt(await openUrl(args.url||''));}
+  if(name==='search_web'){var _sw=await searchWeb(args.query||'');if(_sw&&_sw.error){return nvToolFail('tool_error',String(_sw.error)+(_sw.detail?(' — '+_sw.detail):''));}return nvToolOk(wrapExt(_sw));}
+  if(name==='open_url'){var _ou=await openUrl(args.url||'');if(_ou&&_ou.error){return nvToolFail('tool_error',String(_ou.error)+(_ou.detail?(' — '+_ou.detail):''));}return nvToolOk(wrapExt(_ou));}
   if(name==='build_app'){var okb=await confirmCard('\u0628\u0646\u0627\u0621 \u062a\u0637\u0628\u064a\u0642 \u062c\u062f\u064a\u062f','Nova \u0639\u0627\u064a\u0632 \u064a\u0628\u0646\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0647: '+(args.name||'')+' ('+(args.slug||'')+'). \u0647\u064a\u0631\u0641\u0639 \u0643\u0648\u062f \u0639\u0644\u0649 \u062d\u0633\u0627\u0628 GitHub \u0628\u062a\u0627\u0639\u0643 \u0648\u064a\u0634\u063a\u0644 \u0628\u0646\u0627\u0621.','\u0645\u0648\u0627\u0641\u0642 \u0627\u0628\u0646\u064a');if(!okb){return '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0631\u0641\u0636 \u0627\u0644\u0628\u0646\u0627\u0621. \u0645\u0627 \u062a\u0628\u0646\u064a\u0634.';}return await buildApp(args);}
   if(name==='create_file'){
     if(!window.Android||!Android.saveBlob){return nvToolFail('missing_bridge','إنشاء الملفات متاح من التطبيق بس');}
@@ -10252,15 +10285,15 @@ async function runToolInner(name,args){
     catch(e){return nvToolFail('tool_error','خطأ في حفظ الملف: '+e.message);}
   }
   if(name==='add_task'){var ts=lsGet('aiTasks');ts.push({title:args.title||'',p:Math.min(3,Math.max(1,Number(args.priority)||2)),due:args.due||'',done:false});lsSet('aiTasks',ts);return 'اتضافت المهمة';}
-  if(name==='list_tasks'){var tl=openTasks();if(!tl.length){return 'مفيش مهام مفتوحة';}return tl.map(function(t,i){return (i+1)+'. ['+['','عالية','متوسطة','منخفضة'][t.p]+'] '+t.title+(t.due?' (لحد '+t.due+')':'');}).join('\n');}
+  if(name==='list_tasks'){var tl=openTasks();if(!tl.length){return nvToolOk('مفيش مهام مفتوحة');}return tl.map(function(t,i){return (i+1)+'. ['+['','عالية','متوسطة','منخفضة'][t.p]+'] '+t.title+(t.due?' (لحد '+t.due+')':'');}).join('\n');}
   if(name==='complete_task'){var tl2=openTasks();var tk=tl2[(Number(args.index)||0)-1];if(!tk){return nvToolFail('tool_error','رقم غير صحيح');}tk.done=true;lsSet('aiTasks',lsGet('aiTasks').map(function(t){return (t.title===tk.title&&!t.done)?tk:t;}));return 'اتقفلت: '+tk.title;}
   if(name==='add_routine'){var rt=lsGet('aiRoutines');if(!/^\d{1,2}:\d{2}$/.test(args.time||'')){return nvToolFail('tool_error','الوقت لازم يكون بصيغة HH:MM');}rt.push({time:args.time,prompt:args.prompt||'',done:''});lsSet('aiRoutines',rt);scheduleRoutineAlarms();return 'اتضاف الروتين الساعة '+args.time+'. بيتنفذ لما تفتح نوفا بعد الميعاد، وبييجيلك إشعار في الميعاد.';}
-  if(name==='list_reminders'){var up=rmUpcoming();if(!up.length){return 'مفيش تذكيرات جاية';}return up.map(function(r){return r.id+': '+r.title+' ('+rmWhen(r.at)+')';}).join('\n');}
-  if(name==='cancel_reminder'){return rmCancel(Number(args.id))?'اتلغى التذكير':'مفيش تذكير بالرقم ده';}
-  if(name==='list_routines'){var rl=lsGet('aiRoutines');if(!rl.length){return 'مفيش روتين';}return rl.map(function(r,i){return (i+1)+'. '+r.time+' : '+r.prompt;}).join('\n');}
+  if(name==='list_reminders'){var up=rmUpcoming();if(!up.length){return nvToolOk('مفيش تذكيرات جاية');}return up.map(function(r){return r.id+': '+r.title+' ('+rmWhen(r.at)+')';}).join('\n');}
+  if(name==='cancel_reminder'){return rmCancel(Number(args.id))?nvToolOk('اتلغى التذكير'):nvToolFail('not_found','مفيش تذكير بالرقم ده');}
+  if(name==='list_routines'){var rl=lsGet('aiRoutines');if(!rl.length){return nvToolOk('مفيش روتين');}return rl.map(function(r,i){return (i+1)+'. '+r.time+' : '+r.prompt;}).join('\n');}
   if(name==='remove_routine'){var rl2=lsGet('aiRoutines');var ri=(Number(args.index)||0)-1;if(!rl2[ri]){return nvToolFail('tool_error','رقم غير صحيح');}cancelRoutineAlarms();rl2.splice(ri,1);lsSet('aiRoutines',rl2);scheduleRoutineAlarms();return 'اتمسح';}
   if(name==='add_place_alert'){return await addPlaceAlert(args.place||'',args.message||'');}
-  if(name==='study_doc'){var dl=lsGet('aiDocs');if(!args.name){return dl.length?('المراجع المحفوظة: '+dl.map(function(d){return d.name;}).join(' | ')):'مفيش مراجع محفوظة. فعّل 📚 وارفق ملف.';}var dd=dl.filter(function(d){return d.name.indexOf(args.name)>=0;})[0];return dd?wrapExt({name:dd.name,text:dd.text.slice(0,24000)}):'المرجع ده مش موجود';}
+  if(name==='study_doc'){var dl=lsGet('aiDocs');if(!args.name){return nvToolOk(dl.length?('المراجع المحفوظة: '+dl.map(function(d){return d.name;}).join(' | ')):'مفيش مراجع محفوظة. فعّل 📚 وارفق ملف.');}var dd=dl.filter(function(d){return d.name.indexOf(args.name)>=0;})[0];return dd?nvToolOk(wrapExt({name:dd.name,text:dd.text.slice(0,24000)})):nvToolFail('not_found','المرجع ده مش موجود');}
   if(name==='morning_summary'){return await morningInfo();}
     if(name==='inspect_screen'){
       var area=String(args.area||'current');
@@ -10270,7 +10303,7 @@ async function runToolInner(name,args){
       if(!root){root=document.body;}
       var mx=Math.max(10,Math.min(200,Number(args.max)||120));
       var nodes=nvScreenNodes(root,mx);
-      if(!nodes.length){return 'مفيش عناصر ظاهرة في '+area;}
+      if(!nodes.length){return nvToolFail('not_found','مفيش عناصر ظاهرة في '+area);}
       return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
     }
     if(name==='fill_form'){
@@ -10291,7 +10324,7 @@ async function runToolInner(name,args){
         var low=q.toLowerCase();
         nt=nt.filter(function(n){return String(n.text||'').toLowerCase().indexOf(low)>=0;}).slice(-lim);
         if(nt.length){return nt.map(function(n){return 'ملاحظة ('+new Date(n.ts).toLocaleDateString('ar-EG')+'): '+n.text;}).join('\n');}
-        return 'مفيش حاجة في ذاكرتك عن «'+q+'»';
+        return nvToolOk('مفيش حاجة في ذاكرتك عن «'+q+'»');
       }
       return hits.map(function(h){
         var when='';try{when=new Date(h.ts).toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo'});}catch(e){}
@@ -10332,12 +10365,12 @@ async function runToolInner(name,args){
     if(name==='share_text'&&Android.share){Android.share(args.text||'');return 'اتفتح شيت المشاركة بالنص؛ فتحي هو اللي يختار التطبيق ويبعت.';}
     if(name==='copy_text'&&Android.copyText){
       var cs=String(Android.copyText(args.text||'')||'');
-      return cs==='copied'?'اتنسخ النص في الحافظة.':'مقدرتش أنسخ: الحافظة مش متاحة في النسخة دي.';
+      return cs==='copied'?nvToolOk('اتنسخ النص في الحافظة.'):nvToolFail('tool_error','مقدرتش أنسخ: الحافظة مش متاحة في النسخة دي.');
     }
     if(name==='calc'){
       var ex=String(args.expression||'').replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-1632);}).replace(/\^/g,'**').replace(/[x\u00d7]/g,'*').replace(/\u00f7/g,'/').replace(/,/g,'');
       if(!/^[0-9+\-*\/%().\s*]+$/.test(ex)||ex.length>200){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
-      try{var cv=Function('"use strict";return ('+ex+')')();return isFinite(cv)?String(Math.round(cv*1e9)/1e9):'مش رقم صالح';}catch(ce){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
+      try{var cv=Function('"use strict";return ('+ex+')')();return isFinite(cv)?nvToolOk(String(Math.round(cv*1e9)/1e9)):nvToolFail('bad_args','مش رقم صالح');}catch(ce){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
     }
     if(name==='now'){return new Date().toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});}
     if(name==='device_info'&&Android.deviceInfo){return Android.deviceInfo();}
@@ -10365,7 +10398,7 @@ async function runToolInner(name,args){
     if(name==='selfmap'){return selfLookup(args&&args.about);}
     if(name==='list_notes'){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
-      if(!notes.length){return 'مفيش ملاحظات محفوظة';}
+      if(!notes.length){return nvToolOk('مفيش ملاحظات محفوظة');}
       return notes.slice(-20).map(function(n,i){return (i+1)+'. '+n.text;}).join('\n');
     }
     if(name==='whatsapp_summary'){return nvToolFail('missing_bridge','ميزة تلخيص واتساب اتشالت من النسخة دي لأن جوجل بلاي بروتكت بيمنع تثبيت أي تطبيق بيطلب قراءة الإشعارات. قول لفتحي إنها اتقفلت.');}
@@ -10444,14 +10477,21 @@ var SELF_BRIDGES=[
    التشخيص مش طلب تنفيذ. */
 var SELF_TOOLS=['capabilities','self_check','day_digest','now','device_info','net_check',
   'list_notes','list_tasks','list_reminders','list_routines','asset_list','time_report','weekly_report','stats_summary'];
+/* ٢٧ ديسمبر: الحكم من غلاف الأداة (code)، مش من بادئة النص. الجدول النصي القديم كان بيصنّف
+   «مفيش …» و«مش هنزّل …» نجاح، وكان self_check بينادي runToolInner مباشرة فمايشوفش الغلاف أصلًا. */
 function selfDiagToolVerdict(name,res){
-  var s=String(res==null?'':res);
-  if(/^خطأ:/.test(s)){return 'بايظة — '+s.slice(0,120);}
-  if(/ممنوعة من عندك/.test(s)){return 'مقفولة من عندك، مش عطل';}
-  if(/مش متاحة في النسخة/.test(s)){return 'ناقصة في النسخة دي — الجسر بتاعها مش موجود';}
-  if(/أداة غير معروفة/.test(s)){return 'معلنة في القايمة وبلا تنفيذ في النسخة دي';}
-  if(/وضع التجربة/.test(s)){return 'اتخطت — وضع التجربة شغال';}
-  if(!s.trim()){return 'بايظة — ردّت فاضي';}
+  var raw=String(res==null?'':res).trim();
+  var v=nvVerdictOf(res);
+  if(v.state==='degraded'){return 'شغالة جزئيًا — '+String(v.why||'').slice(0,120);}
+  if(v.state==='fail'){
+    if(v.code==='denied'){return 'مقفولة من عندك، مش عطل';}
+    if(v.code==='missing_bridge'||v.code==='no_bridge'){return 'ناقصة في النسخة دي — الجسر بتاعها مش موجود';}
+    if(v.code==='not_found'){return 'معلنة في القايمة وبلا تنفيذ في النسخة دي';}
+    if(v.code==='bad_args'){return 'شغالة — محتاجة مدخلات، والفحص بيناديها فاضية';}
+    if(v.code==='timeout'){return 'واقفة — خدت وقت طويل من غير نتيجة';}
+    return 'بايظة — '+String(v.why||'').slice(0,120);
+  }
+  if(!raw){return 'بايظة — ردّت فاضي';}
   return 'شغالة — نديت عليها في الفحص ده ورجّعت رد';
 }
 /* كل فحص بيتحفظ فوق اللي قبله، عشان تعرف تقول «الوظيفة دي كانت بايظة وبقت شغالة» أو العكس.
@@ -10527,8 +10567,9 @@ async function selfDiagRun(){
   var works=0,fails=0,off=0;
   for(var k=0;k<SELF_TOOLS.length;k++){
     var nm=SELF_TOOLS[k],res='';
-    try{res=await runToolInner(nm,{});}
-    catch(e){res=(nvTruthPrefix()?nvTruthPrefix()+'\n':'')+'خطأ: '+((e&&e.message)||e);}
+    /* من الحدّ مش من الجسم: كل أداة في الفحص بتعدّي على نفس الغلاف اللي بيعدّي عليه الشات. */
+    try{res=await runTool(nm,{});}
+    catch(e){res=nvToolFail('tool_error','خطأ: '+((e&&e.message)||e));}
     var verdict=selfDiagToolVerdict(nm,res);
     seen[nm]=verdict.split(' —')[0].split('،')[0];
     if(/^شغالة/.test(verdict)){works++;}
@@ -10830,7 +10871,7 @@ async function runPhoneTask(a){
   try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.\nلو التطبيق اللي هتشتغل عليه مش مسموح في «تحكم نوفا»، المهمة هتوقف عند أول خطوة جواه.','ابدأ');}catch(e){ok=false;}
   if(!ok){AG.on=false;return 'اتلغت.';}
   agentCfgPush();
-  try{Android.agentRun(goal);}catch(e){AG.on=false;return 'مش عرفت أبدأ: '+((e&&e.message)||e);}
+  try{Android.agentRun(goal);}catch(e){AG.on=false;return nvToolFail('tool_error','مش عرفت أبدأ: '+((e&&e.message)||e));}
   return 'بدأت على الموبايل. هبعتلك كل خطوة والنتيجة هنا.';
 }
 window.__onAgentStep=function(j){
@@ -10954,7 +10995,7 @@ async function buildApp(args){
   try{
     var b64=btoa(unescape(encodeURIComponent(html)));
     var put=await ghApi('/contents/'+dir+'/index.html','PUT',{message:'Add '+slug+' app from mosaadi',content:b64},pat);
-    if(put.status!==201&&put.status!==200){return 'فشل رفع الملف لجيت هب: '+put.status+' '+(put.json&&put.json.message||'');}
+    if(put.status!==201&&put.status!==200){return nvToolFail('tool_error','فشل رفع الملف لجيت هب: '+put.status+' '+(put.json&&put.json.message||''));}
     await new Promise(function(r){setTimeout(r,3000);});
     var pkg='com.fathyoman.'+slug;
     var disp=await ghApi('/actions/workflows/build.yml/dispatches','POST',{ref:'main',inputs:{app_name:name,package_name:pkg,content_dir:dir}},pat);
@@ -11928,20 +11969,22 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
     if(!calls.length){return {ok:true,reply:reply};}
     var resps=[];
     async function runOne(fc0){var fc=fc0.functionCall;var lbl=(STEP_LABELS[fc.name]||function(){return '\u2699\ufe0f '+fc.name;})(fc.args||{});var st=addStep(lbl);var result,t1=Date.now();
-      try{result=await nvToolExec(fc.name,fc.args||{},function(){return runTool(fc.name,fc.args||{});});}catch(te){result='\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0623\u062f\u0627\u0629: '+te.message;nvLog('tool',fc.name+': '+te.message);}
-      if(typeof result==='string'&&/^\u062e\u0637\u0623|\u0645\u0634 \u0645\u062a\u0627\u062d|\u0641\u0634\u0644/.test(result)){nvLog('tool',fc.name+': '+result.slice(0,80));}
+      try{result=await nvToolExec(fc.name,fc.args||{},function(){return runTool(fc.name,fc.args||{});});}catch(te){result=nvToolFail('tool_error','خطأ في الأداة: '+((te&&te.message)||te));nvLog('tool',fc.name+': '+((te&&te.message)||te));}
+      /* الحكم من الغلاف، والنص للموديل: مفيش JSON.stringify على نتيجة الأداة هنا. */
+      var _env=nvToolNorm(result);
       var dt=Date.now()-t1;if(dt>4000){nvLog('slow',fc.name+' '+dt+'ms');}
-      st.textContent+=' \u2713';return {functionResponse:{name:fc.name,response:{result:typeof result==='string'?result:JSON.stringify(result)}}};}
+      st.textContent+=(_env&&_env.ok)?' \u2713':' \u26a0';return {functionResponse:{name:fc.name,response:{result:nvToolWire(result)}},__env:_env};}
     var allRO=calls.every(function(c){return NV_RO[c.functionCall.name];});
     planFor(calls);
     if(allRO&&calls.length>1){resps=await Promise.all(calls.map(runOne));}else{
       var _stopG=null;
       for(var ci=0;ci<calls.length;ci++){
         resps.push(await runOne(calls[ci]));
-        _stopG=failCap(calls[ci].functionCall.name,resps[resps.length-1].functionResponse.response.result);
+        _stopG=failCap(calls[ci].functionCall.name,resps[resps.length-1].__env);
         if(_stopG){resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});break;}
       }
     }
+    resps.forEach(function(x){try{delete x.__env;}catch(e){}});
     conv.push({role:'user',parts:resps});
   }
   return {ok:true,reply:nvTruthFirst(reply)};
@@ -11982,10 +12025,11 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
       var lbl=(STEP_LABELS[tc.function.name]||function(){return '⚙️ '+tc.function.name;})(args);
       var st=addStep(lbl);
       var result;
-      try{result=await nvToolExec(tc.function.name,args,function(){return runTool(tc.function.name,args);});}catch(te){result='خطأ في الأداة: '+te.message;}
-      st.textContent+=' ✓';
-      convo.push({role:'tool',tool_call_id:tc.id,content:typeof result==='string'?result:JSON.stringify(result)});
-      var _stopO=failCap(tc.function.name,typeof result==='string'?result:JSON.stringify(result));
+      try{result=await nvToolExec(tc.function.name,args,function(){return runTool(tc.function.name,args);});}catch(te){result=nvToolFail('tool_error','خطأ في الأداة: '+((te&&te.message)||te));}
+      var _envO=nvToolNorm(result);
+      st.textContent+=(_envO&&_envO.ok)?' ✓':' ⚠';
+      convo.push({role:'tool',tool_call_id:tc.id,content:nvToolWire(result)});
+      var _stopO=failCap(tc.function.name,_envO);
       if(_stopO){convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});break;}
     }
   }
@@ -13755,7 +13799,7 @@ function distM(a,b,c,d){var R=6371000,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180;va
 async function addPlaceAlert(place,msg){
   var r=await nativeFetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(place));
   var j=null;try{j=JSON.parse(r.body);}catch(e){}
-  if(!j||!j.length){return 'معرفتش ألاقي المكان ده على الخريطة. جرب اسم أوضح.';}
+  if(!j||!j.length){return nvToolFail('not_found','معرفتش ألاقي المكان ده على الخريطة. جرب اسم أوضح.');}
   var pl=lsGet('aiPlaces');pl.push({name:place,lat:parseFloat(j[0].lat),lon:parseFloat(j[0].lon),msg:msg,done:false});lsSet('aiPlaces',pl);
   startPlaceWatch();
   return 'اتسجل التنبيه عند '+place+' ('+j[0].display_name.slice(0,60)+'). بيشتغل بس وإنت فاتح نوفا على الشاشة، ومرة واحدة.';
