@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-25-150",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "tools/code-guardian/baseline.json",
+    "tools/code-guardian/registry.json",
+    "tools/code-guardian/seal.json"
+  ],
+  "accept": {
+    "tools/code-guardian/baseline.json": "fbceaea95426f57156de8f8c9b830c3af7c50629a2f48e37a522c014cfe23a17",
+    "tools/code-guardian/registry.json": "9c3278f724f75d401d5537c32b2b449b615b424cf080b185df602eb80df0a106",
+    "tools/code-guardian/seal.json": "b55240c2b8485d965cbd20d43c1708e816bbc86479f831f2171e079f870c4d41"
+  },
+  "reason": "ترقية خط الأساس بعد دمج G-02 (06f74d91) — البصمة اتظبطت على المحتوى المقبول. مفيش تغيير في أي ملف محمي في الكوميت ده: التغيير في حالة الحارس بس (seal/registry/baseline)، ومدخل RESEAL القديم اتشال من baseline بعد ما بقى بلا مخالفة (الحارس نفسه بيقول امسحها).",
+  "approved_by": "الوكيل (main) بموجب أمر فتحي بتنفيذ حملة الـ٩٥ عيب — مش موافقة على ملف بعينه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب ٨:٤٣ص: كوميت ترقية الختم لوحده، بإذن guard:true، والـreason يقول الحقيقة.",
+  "user_evidence": [
+    "الأب ٨:٤٣ص: «seal.json لسه على 6ff19e9f… والملف الفعلي d80ef329…، والحارس بيطبع RESEAL كل مرة. اعمله كوميت لوحده، بإذن guard:true»"
+  ],
+  "approved_at": "2026-12-27T05:30:00+02:00",
+  "expires_at": "2027-01-27T05:30:00+02:00",
+  "guard": true
+}
