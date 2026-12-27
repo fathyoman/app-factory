@@ -63,7 +63,9 @@ function world(opts) {
   vm.runInContext(
     'var brainLast=null;\n'
       + sliceFn('brainB') + '\n' + sliceFn('brainSelTier') + '\n' + sliceFn('brainSmallestFit') + '\n'
-      + sliceFn('brainTierRow') + '\n' + sliceFn('brainTierInfo') + '\n' + sliceFn('brainPick'),
+      + sliceFn('brainTierRow') + '\n' + sliceFn('brainTierInfo') + '\n'
+      + sliceFn('nvBrainSel') + '\n' + sliceFn('nvBrainSetSel') + '\n' + sliceFn('nvBrainRevert') + '\n'
+      + sliceFn('nvBrainSelName') + '\n' + sliceFn('nvCatSelName') + '\n' + sliceFn('brainPick'),
     ctx
   );
   ctx.brainRefresh = () => { ctx.brainLast = JSON.parse(bridge.statusJson()); };
@@ -82,19 +84,24 @@ test('صف المختار مفتوح حتى لو المحرك شغّال حاج�
   const row = w.run('brainTierRow(' + JSON.stringify(TIERS[0]) + ',"4b","0.6b")');
   assert.match(row, /class="sw on"/, 'المفتاح مش مفتوح على الاختيار');
   assert.match(row, /مختار/);
+  /* ٢٧ ديسمبر: الصف اللي المحرك شغّال عليه ومش مختار مابقاش يقول «شغال دلوقتي» بإطلاق —
+     بيقول إنه شغّال بس مش هو المختار، عشان مايبانش إن فيه اختيارين. */
   const run = w.run('brainTierRow(' + JSON.stringify(TIERS[2]) + ',"4b","0.6b")');
-  assert.match(run, /شغال دلوقتي/);
+  assert.match(run, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/);
+  assert.ok(!/class="sw on"/.test(run), 'صف مش مختار مفتاحه ولّع');
 });
 
-test('رفض التشغيل مابيرجّعش المفتاح: الاختيار بيفضل بعد إعادة الفتح', async () => {
+/* ٢٧ ديسمبر (بعد سكرين شوت المفتاحين): القاعدة اتغيّرت. الحجم اللي مش قادر يشتغل على
+   الجهاز ده (رام/مساحة) مابيسيبش مفتاح ON — الاختيار بيرجع للحالة اللي قبله، والرسالة
+   بتقول السبب في سطر. ده بيحل محل السلوك القديم «الاختيار بيفضل حتى لو التشغيل رفض». */
+test('رفض التشغيل بيرجّع الاختيار السابق (مفيش مفتاح ON على حاجة ماشتغلتش)', async () => {
   const w = world({ store: {} });
   w.run('brainPick("4b")');
   await new Promise((r) => setTimeout(r, 400)); /* brainPick بيسأل المحرك بعد 250 مللي */
-  assert.equal(w.store.aiBrainTier, '4b', 'الاختيار ماحصلش');
-  assert.ok(w.said.some((t) => /اختيارك اتحفظ: 4b/.test(t)), 'الرسالة مابتقولش إن الاختيار اتحفظ');
-  assert.ok(!w.said.some((t) => /ماتغيّرش/.test(t)), 'لسه بيقول «الموديل ماتغيّرش» كأن اللمسة ضاعت');
-  /* بعد «إعادة الفتح»: نفس الستور، الشاشة بتبني من جديد */
-  assert.equal(w.run('brainSelTier(brainLast||{})'), '4b');
+  assert.notEqual(w.store.aiBrainTier, '4b', 'المفتاح فضل على حجم مش قادر يشتغل');
+  assert.equal(w.run('brainSelTier(brainLast||{})'), 'auto', 'الرجوع مش للحالة اللي قبل الدوسة');
+  assert.ok(w.said.some((t) => /رجعت لـ/.test(t)), 'الرسالة مابتقولش رجع لإيه');
+  assert.ok(w.said.some((t) => /الرام مش كفاية/.test(t) || /مش قادر أشغّل/.test(t)), 'الرسالة مابتقولش السبب');
 });
 
 test('الرسالة بتقول البديل اللي يشتغل فعلًا', async () => {

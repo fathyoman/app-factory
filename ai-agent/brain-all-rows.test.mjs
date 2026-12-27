@@ -27,9 +27,12 @@ const sb = {
   catMsg: (id, m) => calls.push('msg:' + id + ':' + m.slice(0, 20)),
   setTimeout: (f) => { f(); },
   nvCatProve: (id) => calls.push('prove:' + id),
+  /* ٢٧ ديسمبر: «المختار» بقى aiBrainTier (قيمة واحدة) مش catalogCheck.chosen من الجسر. */
+  localStorage: { _v: {}, getItem(k) { return this._v[k] === undefined ? null : this._v[k]; }, setItem(k, v) { this._v[k] = String(v); }, removeItem(k) { delete this._v[k]; } },
 };
 vm.createContext(sb);
-for (const f of ['brainAllRow', 'brainAllPick']) {
+/* ٢٧ ديسمبر: «المختار» بقى من aiBrainTier (nvBrainCatOn)، فالهيلبرز لازم في الساندبوكس. */
+for (const f of ['nvBrainSel', 'nvBrainCatOn', 'brainAllRow', 'brainAllPick']) {
   const src = fnSource(f);
   check(src.length > 0, 'الدالة ' + f + ' موجودة');
   vm.runInContext(src, sb);
@@ -51,10 +54,13 @@ check(/241 ميجا/.test(html) && /1\.1 جيجا/.test(html) && /290 ميجا/.
 
 /* «شغال دلوقتي» على الشغال بس */
 state.installed = true; state.chosen = true;
+sb.localStorage._v.aiBrainTier = 'cat:gemma-3-270m';
 html = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
 check(/شغال دلوقتي/.test(html), 'المختار الشغال مكتوب عليه «شغال دلوقتي»');
 check(/sw on/.test(html), 'والمفتاح مولّع');
+/* الجسر لسه بيقول chosen — الشاشة مش بتصدّقه، والمفتاح بيقفل مع إن الاختيار اتشال. */
 state.chosen = false;
+sb.localStorage._v.aiBrainTier = '4b';
 html = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
 check(!/شغال دلوقتي/.test(html), 'وغير الشغال مافيهوش «شغال دلوقتي»');
 
@@ -86,6 +92,7 @@ check(/onclick="brainAllPick/.test(lockedHtml), 'والصف المقفول لس�
    اللي بيبعت percent بس (جسر قديم) بياخد «بيتنزّل» من غير نسبة وهمية. */
 sb.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', percent: 42 }) });
 state.installed = false; state.chosen = true;
+sb.localStorage._v.aiBrainTier = 'cat:gemma-3-270m'; /* المختار من التخزين مش من الجسر */
 let liveHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row() }));
 check(/بينزّل/.test(liveHtml), 'الصف بيقول إنه بينزّل');
 check(!/42٪/.test(liveHtml), 'ومابيعرضش نسبة من غير أرقام بايت');

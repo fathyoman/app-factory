@@ -1933,6 +1933,42 @@ function brainSelTier(j){
     return 'auto';
   }catch(e){return 'auto';}
 }
+/* ===== اختيار واحد بس: aiBrainTier هو المصدر الوحيد =====
+ * العيب اللي فتحي شافه بعد v187 (٢٧ ديسمبر): مفتاحين ON في نفس الوقت — سويتش «قوي» (4b)
+ * وصف كتالوج Gemma. السبب إن الشاشة كانت بتقرا «المختار» من مصدرين: السويتشات من
+ * aiBrainTier، وصفوف الكتالوج من الجسر (catalogCheck.chosen) — والجسر بيختار موديل
+ * الكتالوج قبل التنزيل، فالمصدرين بيبقوا صح في نفس اللحظة والمفتاحين بيولعوا.
+ * القاعدة دلوقتي: aiBrainTier بيحمل قيمة واحدة (auto | 0.6b | 1.7b | 4b | cat:<id>)،
+ * وكل مفتاح في الشاشة بيتحسب منها هي بس — مفيش مصدر تاني للاختيار.
+ */
+function nvBrainSel(){try{var s=localStorage.getItem('aiBrainTier');return s?String(s):'auto';}catch(e){return 'auto';}}
+function nvBrainCatOn(id){return nvBrainSel()==='cat:'+id;}
+/* اسم الاختيار بالعربي — للرسائل اللي بتقول «رجعت لإيه». */
+function nvBrainSelName(sel){
+  var v=String(sel||'auto');
+  if(v.indexOf('cat:')===0){return nvCatSelName(v);}
+  if(v==='auto'){return 'التلقائي';}
+  return v;
+}
+/* بيكتب الاختيار ويرجّع اللي قبله: أي فشل في الحفظ بيرجّع الحالة زي ما كانت. */
+function nvBrainSetSel(sel){
+  var prev=nvBrainSel();
+  try{localStorage.setItem('aiBrainTier',sel);return {ok:true,prev:prev,sel:String(sel)};}
+  catch(e){return {ok:false,prev:prev,why:((e&&e.message)||e)};}
+}
+function nvBrainRevert(prev){
+  try{if(!prev||prev==='auto'){localStorage.removeItem('aiBrainTier');}else{localStorage.setItem('aiBrainTier',prev);}return true;}
+  catch(e){return false;}
+}
+/* رجوع الجسر نفسه للاختيار القديم: لو الصفحة رجعت والجسر فضل على الجديد، المفتاحين يرجعوا يختلفوا. */
+function nvCatSelectBack(prev){
+  var b=brainB();
+  var v=String(prev||'auto');
+  if(v.indexOf('cat:')!==0){try{if(b&&b.setTier){b.setTier(v);}}catch(e){}return;}
+  var id=v.slice(4);var m=catModelById(id);var js=catDescJson(m);
+  if(!js){return;}
+  try{var c=nvB('catalogSelect');if(c&&c.catalogSelect){c.catalogSelect(js);}}catch(e){}
+}
 /* ترتيب الصفوف: زي ما الجسر بيبعته بالحرف. مفيش ترتيب بالاختيار ومفيش ترتيب باللي شغال،
    عشان الصفوف ما تتحركش تحت إيد اللي بيدوس. */
 function brainOrder(tiers){
@@ -1998,7 +2034,9 @@ function brainTierRow(t,sel,run){
     fit=' · محتاج '+t.ramLabel+' رام فاضية، فمش هيتشغّل دلوقتي — اللي هيشتغل دلوقتي: الأصغر. لو فضّيت رام كفاية ممكن يشتغل';
   }
   /* المختار بيفضل مختار حتى لو مش نازل: السويتش ما بيرجعش لحجم تاني، والسطر بيقول الحالة. */
-  var runLine=running?' · <b>شغال دلوقتي</b>':(on?(t.installed===false?' · <b>مختار</b> (مش نازل)':' · <b>مختار</b> (مش شغال)'):'');
+  /* «شغال دلوقتي» مش معناها «ده المختار»: لما المحرك يبقى على حجم والاختيار على غيره،
+     السطر بيقول كده بالحرف — عشان مايبانش إن فيه اختيارين. */
+  var runLine=running?(on?' · <b>شغال دلوقتي</b>':' · المحرك شغّال على ده دلوقتي، بس مش هو المختار'):(on?(t.installed===false?' · <b>مختار</b> (مش نازل)':' · <b>مختار</b> (مش شغال)'):'');
   return '<div class="row" onclick="brainPick(\''+t.tier+'\')" style="'+(on?'border:1px solid #3b5bdb;':'')+'"><div class="rt"><div class="t">'+t.label+' · '+t.model+'</div><div class="s">'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضية · '+t.diskLabel+' مساحة فاضية للتنزيل · '+chip+' · '+disk+fit+runLine+'</div></div><span class="sw'+(on?' on':'')+'"></span></div>';
 }
 /* The tier row is a switch, and a switch that goes back on its own is the worst answer there is:
@@ -2154,7 +2192,9 @@ function catBtns(r){
   }
   var st=catState(r.id);
   var installed=!!(st&&st.ok&&st.installed);
-  var chosen=!!(st&&st.ok&&st.chosen);
+  /* المختار من aiBrainTier مش من الجسر: الجسر بيختار موديل الكتالوج قبل التنزيل،
+     فلو الشاشة قرأت منه كان المفتاحين بيولعوا مع بعض. */
+  var chosen=nvBrainCatOn(r.id);
   var out='<div class="btns" style="margin-top:6px">';
   if(installed){
     out+='<button onclick="catRun(\''+r.id+'\')" style="background:'+(chosen?'#059669':'#0e7490')+';color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px">'+(chosen?'شغال — ده المختار':'شغّل ده')+'</button>';
@@ -2190,6 +2230,15 @@ function catDownload(id){
   var sel=null;
   try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
+  /* الجسر بقى مختار الموديل ده، فلازم الشاشة تقرا نفس الاختيار: قيمة واحدة في aiBrainTier.
+     من غير كده الصف بيبان «شغال — ده المختار» من الجسر والسويتش بيفضل على المستوى القديم. */
+  var _dw=nvBrainSetSel('cat:'+id);
+  if(!_dw.ok){
+    try{nvCatSelectBack(_dw.prev);}catch(e){}
+    try{brainRefresh();catRefresh();}catch(e){}
+    catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_dw.why||'')+'). رجعت لـ'+nvBrainSelName(_dw.prev)+'.');
+    return;
+  }
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
   catMsg(id,'');
@@ -2212,8 +2261,15 @@ function catRun(id){
   catMsg(id,'');
   /* الاختيار الحقيقي بيتكتب في aiBrainTier كمان، مش في الجسر بس: الشاشة والسويتشات بتقرا
      aiBrainTier، وهو اللي بيعيش بعد إعادة التحميل. قبل كده كان الجسر بيتغيّر والقفل يبان واقف. */
-  try{localStorage.setItem('aiBrainTier','cat:'+id);}
-  catch(e){catMsg(id,'الموديل اتشغّل في المحرك، بس مش قادر أحفظ اختياره على الموبايل: '+((e&&e.message)||e)+'. اختار تاني بعد ما تفضّي مساحة.');}
+  /* الاختيار الوحيد: لو الحفظ فشل، الجسر كمان بيرجع للموديل اللي كان مختار قبل كده —
+     عشان مايفضلش مفتاح ON في المحرك ومفتاح تاني في الشاشة. */
+  var _w=nvBrainSetSel('cat:'+id);
+  if(!_w.ok){
+    try{nvCatSelectBack(_w.prev);}catch(e){}
+    try{brainRefresh();catRefresh();}catch(e){}
+    catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). رجعت لـ'+nvBrainSelName(_w.prev)+' — جرّب تفضّي مساحة.');
+    return;
+  }
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
@@ -2245,7 +2301,7 @@ function brainAllRow(r,isWeakest){
   /* الحالة التالتة: الجسر مابلّغش. «مش منزّل» ادّعاء مفيش دليل عليه — catRowHtml بتقول
      «مش معروف من الجسر» في الحالة دي، والصفوف هنا لازم تقول نفس الكلام (بوابة الجودة، ٢٦ ديسمبر). */
   var known=!!(st&&st.ok);
-  var chosen=known&&!!st.chosen;
+  var chosen=nvBrainCatOn(r.id);
   var installed=known&&!!st.installed;
   var locked=!!r.mmproj; /* موديلات الصور مقفولة بسببها — نفس قاعدة catBtns */
   var chip=(r.verdictKind==='fits')?'<span class="bdg ok">ينفع</span>':
@@ -2421,17 +2477,21 @@ function brainPick(t){
   }
   var info=brainTierInfo(t);
   /* setItem بيرمي لو التخزين مليان أو مقفول. قبل كده كان صامت، والدوسة تضيع من غير كلمة. */
-  try{localStorage.setItem('aiBrainTier',t);}
-  catch(e){
-    nvSay('مش قادر أحفظ الاختيار على الموبايل ('+((e&&e.message)||e)+'). جرّب تفضّي مساحة أو تقفل التطبيقات التانية، وبعدها دوس تاني.',row);
+  var _w=nvBrainSetSel(t);
+  var prev=_w.prev;
+  if(!_w.ok){
+    try{brainRefresh();catRefresh();}catch(e2){}
+    nvSay('مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). جرّب تفضّي مساحة أو تقفل التطبيقات التانية، وبعدها دوس تاني. الاختيار فضل زي ما هو: '+nvBrainSelName(prev)+'.',row);
     return;
   }
   try{b.setTier(t);}
   catch(e){
-    /* الاختيار محفوظ فوق، فاللي فشل هو التشغيل مش الاختيار. الشاشة لازم تقول كده، والسويتش
-       يفضل على اختياره: brainRefresh بيرسم من brainSelTier (اللي بيقرا aiBrainTier). */
-    try{brainRefresh();}catch(e2){}
-    nvSay('اختيارك اتحفظ: '+t+'. بس التطبيق رفض يشغّله: '+((e&&e.message)||e)+'.',row);
+    /* الجسر رفض يشغّله: مفتاح ON على حاجة ماشتغلتش هو نفس العيب اللي فتحي شافه.
+       نرجّع الاختيار للحالة اللي قبله، والرسالة تقول السبب في سطر. */
+    nvBrainRevert(prev);
+    try{b.setTier(prev);}catch(e2){}
+    try{brainRefresh();catRefresh();}catch(e2){}
+    nvSay('مش قادر أشغّل '+t+': '+((e&&e.message)||e)+'. رجعت لـ'+nvBrainSelName(prev)+'.',row);
     return;
   }
   /* The engine's own answer, not the tap, decides what the screen shows. If the choice did not
@@ -2449,6 +2509,19 @@ function brainPick(t){
     var why=(brainLast&&(brainLast.error||brainLast.storedError||brainLast.reason))||'';
     var _sf2=brainSmallestFit(brainLast||{});
     var _rl=(brainLast&&brainLast.runTierLabel)||'الأصغر';
+    /* حجم مش قادر يشتغل على الجهاز ده (رام أو مساحة): الرجوع أحسن من مفتاح ON على المستحيل. */
+    /* الحالة بتتقرا تاني هنا: ساعة الدوسة ممكن brainLast ميبقاش اتقري لسه، والقرار
+       «مستحيل على الجهاز ده» لازم يبان من بيانات الحجم مش من غيابها. */
+    var info2=brainTierInfo(t)||info;
+    var cant=!!(info2&&((info2.diskFits===false)||(info2.ramVerdict&&info2.ramVerdict!=='fits')));
+    if(cant){
+      nvBrainRevert(prev);
+      try{b.setTier(prev);}catch(e2){}
+      try{brainRefresh();catRefresh();}catch(e2){}
+      nvSay('مش قادر أشغّل '+t+(why?(': '+why):'')+'. رجعت لـ'+nvBrainSelName(prev)+'.'+
+        (_sf2?(' أصغر حجم يشتغل عندك: '+_sf2.label+' · '+_sf2.model):''),row);
+      return;
+    }
     nvSay('اختيارك اتحفظ: '+t+'. بس مش هيشتغل دلوقتي'+(why?(': '+why):'')+'. اللي بيرد فعلاً: '+_rl+
       (_sf2?('. أصغر حجم يشتغل عندك: '+_sf2.label+' · '+_sf2.model):'')+'.',row);
   },250);

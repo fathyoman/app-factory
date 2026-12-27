@@ -1,0 +1,150 @@
+/* قفل الموديل: اختيار واحد بس — مش اختيارين ON في نفس الوقت.
+ *
+ * ٢٧ ديسمبر (فتحي، بعد v187): سكرين شوت فيه مفتاحين ON مع بعض — سويتش «قوي» (4b)
+ * وصف كتالوج Gemma. السبب إن الشاشة كانت بتقرا «المختار» من مصدرين: السويتشات من
+ * aiBrainTier، وصفوف الكتالوج من الجسر (catalogCheck.chosen) — والجسر بيختار موديل
+ * الكتالوج قبل التنزيل، فالمصدرين صح في نفس اللحظة.
+ *
+ * القاعدة اللي بيتحقق منها الملف ده: aiBrainTier قيمة واحدة، وكل مفتاح في الشاشة
+ * بيتحسب منها هي بس. فمهما دُست، ولو حتى الجسر لسه بيقول حاجة تانية، الـON واحد.
+ *
+ * Run: node --test ai-agent/nova-model-single.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { page, sliceFn } from './page-test-harness.mjs';
+
+const TIERS = [
+  { tier: '4b', label: 'قوي', model: 'Qwen3-4B', sizeLabel: '2.3 جيجا', ramLabel: '2.5 جيجا', diskLabel: '2.4 جيجا', diskFits: true, ramVerdict: 'fits', installed: true },
+  { tier: '1.7b', label: 'متوسط', model: 'Qwen3-1.7B', sizeLabel: '1.1 جيجا', ramLabel: '1.2 جيجا', diskLabel: '1.2 جيجا', diskFits: true, ramVerdict: 'fits', installed: true },
+  { tier: '0.6b', label: 'خفيف', model: 'Qwen3-0.6B', sizeLabel: '378 ميجا', ramLabel: '600 ميجا', diskLabel: '400 ميجا', diskFits: true, ramVerdict: 'fits', installed: true },
+];
+
+function catRow(id, name) {
+  return {
+    id, name, vendor: 'Google', sizeLabel: '200 ميجا', ramLabel: '500 ميجا', needDiskLabel: '250 ميجا',
+    verdictKind: 'fits', verdictLabel: 'ينفع على جهازك', verdictWhy: 'رام كفاية', params: '0.27',
+    licenseLabel: 'Apache-2.0', installKnown: true, installed: true, tested: true, hasVision: false, caps: '',
+  };
+}
+const CATS = [catRow('gemma-3-270m', 'Gemma 3 270M'), catRow('qwen3-4b-cat', 'Qwen3 4B كتالوج')];
+
+/* بيئة الشاشة: localStorage حقيقي (Map)، وجسر مزيّف، ودوال الصفحة نفسها من index.html. */
+function screen(store, opts = {}) {
+  const fail = opts.failWrite === true;
+  const ctx = {
+    console: { log() {} },
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { if (fail) { throw new Error('QuotaExceededError'); } store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
+    document: { getElementById: () => null, querySelectorAll: () => [] },
+    setTimeout: () => 0,
+    __catMsgStore: {},
+    __bridgeChosen: opts.bridgeChosen || null,
+    catModelById: (id) => (id ? { id, name: id } : null),
+    catDescJson: () => ({ id: 'x' }),
+    nvMb: (n) => String(n),
+    nvSay: () => {},
+    nvB: () => null,
+    /* الجسر بيقول «ده المختار» لموديل تاني — وده بالظبط اللي كان بيولّع مفتاحين. */
+    catState: (id) => ({ ok: true, installed: true, chosen: id === ctx.__bridgeChosen }),
+    catB: () => ({ catalog: () => [] }),
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const fn of ['nvBrainSel', 'nvBrainCatOn', 'nvBrainSelName', 'nvBrainSetSel', 'nvBrainRevert',
+    'nvCatSelName', 'brainSelTier', 'brainOrder', 'brainTierRow', 'brainAllRow']) {
+    vm.runInContext(sliceFn(fn) + '\n;globalThis.' + fn + '=' + fn + ';', ctx);
+  }
+  ctx.render = () => {
+    const sel = ctx.brainSelTier({ tiers: TIERS });
+    const rows = TIERS.map((t) => ctx.brainTierRow(t, sel, opts.runTier || ''))
+      .concat(CATS.map((r) => ctx.brainAllRow(r, false)));
+    return rows;
+  };
+  return ctx;
+}
+const onCount = (rows) => rows.join('').split('class="sw on"').length - 1;
+/* أي صف بالظبط اللي مفتاحه ON — من نص الصف اللي فيه الاسم. */
+function onNames(rows) {
+  const out = [];
+  for (const h of rows) {
+    if (!h.includes('class="sw on"')) { continue; }
+    const m = h.match(/<div class="t">([^<]+)<\/div>/);
+    if (m) { out.push(m[1].trim()); }
+  }
+  return out;
+}
+
+/* --- ١) اختيار كتالوج بعد مستوى: المستوى يتقفل، صف الكتالوج يولّع --- */
+test('اختيار كتالوج بعد مستوى: مفتاح واحد بس — صف الكتالوج', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' });
+  const rows = c.render();
+  assert.equal(onCount(rows), 1, 'المفروض مفتاح واحد ON، لقينا ' + onCount(rows) + ': ' + onNames(rows).join(' | '));
+  assert.match(onNames(rows)[0] || '', /^Gemma 3 270M/, 'اللي ON مش صف الكتالوج المختار');
+});
+
+/* --- ٢) مستوى بعد كتالوج: صف الكتالوج يتقفل، المستوى يولّع --- */
+test('مستوى بعد كتالوج: مفتاح واحد بس — المستوى', () => {
+  const c = screen({ aiBrainTier: '4b' });
+  const rows = c.render();
+  assert.equal(onCount(rows), 1, 'المفروض مفتاح واحد ON، لقينا ' + onCount(rows) + ': ' + onNames(rows).join(' | '));
+  assert.match(onNames(rows)[0] || '', /قوي/, 'اللي ON مش مستوى «قوي»');
+});
+
+/* --- ٣) الجسر لسه بيقول «المختار» لموديل تاني: الشاشة مش بتصدّقه --- */
+test('الجسر بيقول مختار تاني — المفتاح بيفضل واحد (الشاشة بتقرا التخزين)', () => {
+  const c = screen({ aiBrainTier: '4b' }, { bridgeChosen: 'gemma-3-270m' });
+  const rows = c.render();
+  assert.equal(onCount(rows), 1, 'مفتاحين ولّعوا لأن الشاشة قرأت من الجسر: ' + onNames(rows).join(' | '));
+  assert.doesNotMatch(rows.join(''), /Gemma 3 270M<\/div>[\s\S]*?class="sw on"/, 'صف الكتالوج ولّع من الجسر');
+});
+
+/* --- ٤) إعادة تحميل بعد كل اختيار: لسه واحد ON بالظبط --- */
+test('بعد إعادة التحميل: واحد ON بالظبط في الحالتين', () => {
+  for (const [sel, want] of [['cat:gemma-3-270m', 'Gemma 3 270M'], ['4b', 'قوي']]) {
+    const store = { aiBrainTier: sel };
+    const first = screen(store).render();
+    const reloaded = screen(store).render(); /* نفس التخزين، سياق جديد = إعادة تحميل */
+    assert.equal(onCount(first), 1, 'قبل إعادة التحميل: ' + onCount(first) + ' (' + sel + ')');
+    assert.equal(onCount(reloaded), 1, 'بعد إعادة التحميل: ' + onCount(reloaded) + ' (' + sel + ')');
+    assert.match(onNames(reloaded)[0] || '', new RegExp(want), 'بعد إعادة التحميل الـON اتحرك (' + sel + ')');
+  }
+});
+
+/* --- ٥) فشل الحفظ: الحالة السابقة ترجع، ومفتاح واحد يفضل ON --- */
+test('فشل الحفظ: الاختيار القديم يرجع ومفتاح واحد يفضل ON', () => {
+  const store = { aiBrainTier: '1.7b' };
+  const c = screen(store, { failWrite: true });
+  const w = c.nvBrainSetSel('cat:gemma-3-270m');
+  assert.equal(w.ok, false, 'الحفظ «نجح» والذاكرة بترمي');
+  assert.equal(w.prev, '1.7b', 'مش عارف الاختيار اللي قبله');
+  assert.equal(store.aiBrainTier, '1.7b', 'التخزين اتغيّر رغم إن الحفظ فشل');
+  const rows = c.render();
+  assert.equal(onCount(rows), 1, 'بعد الفشل: ' + onCount(rows) + ' ON');
+  assert.match(onNames(rows)[0] || '', /متوسط/, 'الرجوع مش للمستوى القديم');
+});
+
+/* --- ٦) مسارات الفشل في الكود بترجّع الحالة (مش بتسيب ON على حاجة ماشتغلتش) --- */
+test('catRun وcatDownload وbrainPick بيرجّعوا الحالة لو الاختيار مش اتحفظ', () => {
+  const run = sliceFn('catRun');
+  assert.match(run, /nvBrainSetSel\('cat:'\+id\)/, 'catRun مابيكتبش الاختيار من مصدر واحد');
+  assert.match(run, /nvCatSelectBack\(_w\.prev\)/, 'catRun مش بيرجّع الجسر للاختيار القديم');
+  assert.match(run, /nvBrainSelName\(_w\.prev\)/, 'catRun مش بيقول رجع لإيه');
+  const dl = sliceFn('catDownload');
+  assert.match(dl, /nvBrainSetSel\('cat:'\+id\)/, 'catDownload مابيوحّدش الاختيار');
+  assert.match(dl, /nvCatSelectBack\(_dw\.prev\)/, 'catDownload مش بيرجّع الجسر');
+  const pick = sliceFn('brainPick');
+  assert.match(pick, /nvBrainRevert\(prev\)/, 'brainPick مابيرجّعش الاختيار لما التشغيل يفشل');
+  assert.match(pick, /var cant=/, 'brainPick مابيفرّقش بين حجم مستحيل وحجم بيرفض مؤقتًا');
+});
+
+/* --- ٧) سطر «شغال دلوقتي» مش بيبان كأنه اختيار تاني --- */
+test('المحرك على حجم والاختيار على غيره: السطر بيقول كده بالحرف', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { runTier: '4b' });
+  const html = c.render().join('');
+  assert.match(html, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/, 'الفرق بين الشغال والمختار مش مكتوب');
+});
