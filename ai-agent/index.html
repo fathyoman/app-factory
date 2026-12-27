@@ -8776,6 +8776,11 @@ function nvTruthLines(){
 /* الفقاعة النهائية: سطور الحقيقة الأول (دايمًا)، وبعدها نص الموديل لو فيه حاجة مفيدة.
    الأب (٢٧ ديسمبر): «سطر حقيقة زيادة على رد صادق ثمنه ضوضاء؛ سطر ناقص على رد بيكدب ثمنه
    إن فتحي يبني على معلومة غلط». فالتصحيح بيسبق الادّعاء. */
+/* بادئة الحقيقة: سطور الفشل من THINK (اللي بيتغذى من code). فاضية = مفيش فشل. */
+function nvTruthPrefix(){
+  var lines=nvTruthLines();
+  return lines.length?lines.join('\n'):'';
+}
 function nvTruthFirst(reply){
   var r=String(reply==null?'':reply).trim();
   var lines=nvTruthLines();
@@ -8794,7 +8799,8 @@ function doneLine(reply){
   var partial=String(THINK.partial||'').trim();
   if(!failed&&!partial){return r||'خلصت الخطوات.';}
   var line=nvTruthTail();
-  if(r&&failed&&/فشل|مقدرت|معرفت|مش قادر|مش متاح/.test(r)){return r;}
+  /* ٢٧ ديسمبر (الأب): الـregex اللي كان بيقرا كلام الموديل اتشال بالكامل — رد الموديل
+     مش هو اللي بيقرر إذا كانت الحقيقة تظهر. الحقيقة بتظهر من code الأداة وبس. */
   if(!r){return line;}
   /* الأب (٢٧ ديسمبر): «الأفضل إن الفقاعة نفسها ماتقولش «تم» أصلًا لو فيه فشل».
      فسطر الحقيقة بييجي الأول، والجُمل اللي بتدّعي النجاح بتتشال من رد الموديل. */
@@ -9223,7 +9229,7 @@ async function runToolInner(name,args){
     return known
       ? 'الأداة «'+name+'» متعرّفة بس مش متاحة في النسخة المثبتة دي (جسرها مش موجود). حدّث التطبيق، أو استخدم أداة تانية.'
       : 'أداة غير معروفة: '+name;
-  }catch(e){return 'خطأ: '+e.message;}
+  }catch(e){return nvTruthPrefix()?nvTruthPrefix()+'\nخطأ: '+e.message:'خطأ: '+e.message;}
 }
 
 /* ===== تشخيص ذاتي كامل =====
@@ -9344,7 +9350,7 @@ async function selfDiagRun(){
   for(var k=0;k<SELF_TOOLS.length;k++){
     var nm=SELF_TOOLS[k],res='';
     try{res=await runToolInner(nm,{});}
-    catch(e){res='خطأ: '+((e&&e.message)||e);}
+    catch(e){res=(nvTruthPrefix()?nvTruthPrefix()+'\n':'')+'خطأ: '+((e&&e.message)||e);}
     var verdict=selfDiagToolVerdict(nm,res);
     seen[nm]=verdict.split(' —')[0].split('،')[0];
     if(/^شغالة/.test(verdict)){works++;}
@@ -12681,17 +12687,18 @@ function novaSetBusy(value){busy=!!value;if(novaLifecycle){novaLifecycle.active(
 var CHATGEN=0;
 function humanErr(s){
   s=String(s||'');
-  if(s.indexOf('جوجل زحمة')===0){return s;}
-  if(/402|FREE_LIMIT|free limit/i.test(s)){return 'المزود المجاني بدون مفتاح وصل للحد المسموح دلوقتي. الأحسن تحط مفتاح Gemini المجاني من ⚙️ (بياخد دقيقة) وبعدها نوفا هتشتغل بسرعة وثبات.';}
-  if(/limit429/.test(s)){return 'حد الاستخدام على مفتاح Gemini خلص (429). استنى شوية، أو غيّر المفتاح من ⚙️، أو جرّب موديل تاني.';}
-  if(/429|quota|rate/i.test(s)){return 'المزود زحمة أو وصلت لحد الاستخدام. استنى شوية وجرب تاني، أو غيّر المزود من ⚙️.';}
-  if(/401|403|API key|invalid|permission/i.test(s)){return 'المفتاح مش مقبول. تأكد إنك لصقت المفتاح الصح في ⚙️ وضغطت حفظ.';}
-  if(/failed to fetch|network|offline|انتهت/i.test(s)){return 'مفيش اتصال بالنت دلوقتي. تأكد من الإنترنت وجرب تاني.';}
-  /* ٢٧ ديسمبر: الرسالة دي بتحل محل رد الموديل. لو فيه أداة فشلت في الجولة، لازم تتقال. */
-  var _tail=(typeof nvTruthTail==='function')?nvTruthTail():'';
-  var cm0=s.match(/\b([45]\d\d)\b/);
-  if(_tail){return _tail+' الرد نفسه مكمّلش'+(cm0?' (كود '+cm0[1]+')':'')+'. جرّب تاني، أو قوللي أجرّب طريقة تانية.';}
-  var cm=s.match(/\b([45]\d\d)\b/);return 'حصلت مشكلة في الرد'+(cm?' (كود '+cm[1]+')':'')+'. '+(cm&&/^(404|503|500)$/.test(cm[1])?'موديل Gemini مش متاح دلوقتي، جربت البدائل وكلها مشغولة. ':'')+'جرب تاني بعد شوية، أو غيّر المزود من ⚙️.';
+  /* ٢٧ ديسمبر: كل مسار خروج من الرسالة دي بيبدأ بسطر الحقيقة — الستة فروع تحت (زحمة/402/
+     الحد-429/429/401-403/شبكة) بترجع قبل الحارس، فكانت بتخبّي اللي فشل. */
+  var _pre=nvTruthPrefix();
+  function _w(t){return _pre?(_pre+'\n'+t):t;}
+  if(s.indexOf('جوجل زحمة')===0){return _w(s);}
+  if(/402|FREE_LIMIT|free limit/i.test(s)){return _w('المزود المجاني بدون مفتاح وصل للحد المسموح دلوقتي. الأحسن تحط مفتاح Gemini المجاني من ⚙️ (بياخد دقيقة) وبعدها نوفا هتشتغل بسرعة وثبات.');}
+  if(/limit429/.test(s)){return _w('حد الاستخدام على مفتاح Gemini خلص (429). استنى شوية، أو غيّر المفتاح من ⚙️، أو جرّب موديل تاني.');}
+  if(/429|quota|rate/i.test(s)){return _w('المزود زحمة أو وصلت لحد الاستخدام. استنى شوية وجرب تاني، أو غيّر المزود من ⚙️.');}
+  if(/401|403|API key|invalid|permission/i.test(s)){return _w('المفتاح مش مقبول. تأكد إنك لصقت المفتاح الصح في ⚙️ وضغطت حفظ.');}
+  if(/failed to fetch|network|offline|انتهت/i.test(s)){return _w('مفيش اتصال بالنت دلوقتي. تأكد من الإنترنت وجرب تاني.');}
+  /* سطر الحقيقة بقى بيتحط في _w على كل فرع، فمش محتاج فرع خاص بيه هنا. */
+  var cm=s.match(/\b([45]\d\d)\b/);return _w('حصلت مشكلة في الرد'+(cm?' (كود '+cm[1]+')':'')+'. '+(cm&&/^(404|503|500)$/.test(cm[1])?'موديل Gemini مش متاح دلوقتي، جربت البدائل وكلها مشغولة. ':'')+'جرب تاني بعد شوية، أو غيّر المزود من ⚙️.');
 }
 var nvCoreCtx=null;
 /* Typed-only preflight. When the request is missing a parameter, or two routes fit equally well,

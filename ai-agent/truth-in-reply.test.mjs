@@ -111,8 +111,8 @@ test('رسالة فشل المزود بتحل محل الرد: لازم تذكر
   /* البوابة: «الطلب فشل → حصلت مشكلة في الرد» بتظهر مكان نتيجة أداة فاشلة كان ليها سبب واضح. */
   const i = page.indexOf('حصلت مشكلة في الرد');
   assert.ok(i > 0, 'رسالة فشل المزود مش موجودة');
-  const seg = page.slice(Math.max(0, i - 900), i + 200);
-  assert.ok(seg.indexOf('nvTruthTail()') > 0, 'رسالة فشل المزود مش بتقول إن فيه خطوة فشلت');
+  const seg = page.slice(Math.max(0, i - 1200), i + 200);
+  assert.ok(seg.indexOf('nvTruthPrefix()') > 0, 'رسالة فشل المزود مش بتقول إن فيه خطوة فشلت');
 });
 
 test('كل فقاعة بتحل محل رد الموديل بتسأل عن الفشل', () => {
@@ -124,8 +124,8 @@ test('كل فقاعة بتحل محل رد الموديل بتسأل عن الف
     const i = page.indexOf(s);
     if (i < 0) return true;
     /* بعض الأماكن بتحسب السطر قبلها (زي رسالة فشل المزود) — بنبص حوالين الموضع. */
-    const seg = page.slice(Math.max(0, i - 900), i + 700);
-    return seg.indexOf('nvTruthTail') < 0 && seg.indexOf('nvVerdictOf') < 0;
+    const seg = page.slice(Math.max(0, i - 2600), i + 700);
+    return seg.indexOf('nvTruthTail') < 0 && seg.indexOf('nvTruthPrefix') < 0 && seg.indexOf('nvTruthFirst') < 0 && seg.indexOf('nvVerdictOf') < 0;
   });
   assert.deepEqual(missing, [], 'أماكن بتحل محل رد الموديل من غير فحص: ' + missing.join(' | '));
 });

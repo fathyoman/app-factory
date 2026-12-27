@@ -31,6 +31,8 @@ function run(bridges, toolResult, extra = {}) {
     localStorage: store,
     navigator: { onLine: true },
     runToolInner: async (name) => toolResult(name),
+    /* ٢٧ ديسمبر: humanErr بقت تبدأ بسطر الحقيقة، فالدالة لازم تكون موجودة في الساندبوكس. */
+    nvTruthPrefix: () => '',
     ...extra
   };
   ctx.window = ctx;
