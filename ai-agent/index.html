@@ -8821,6 +8821,8 @@ function nvErrLine(m){
   else{t=String(m==null?'':m);}
   return hadTruth?t:('خطأ: '+t);
 }
+/* فقاعة الرد المرفوض/الفاضي: بتقول اللي حصل، مش نجاح. */
+function nvEmptyReplyLine(){return 'مفيش رد على السؤال ده — مفيش خطوات اتنفذت.';}
 function nvTruthFirst(reply){
   var r=String(reply==null?'':reply).trim();
   var lines=nvTruthLines();
@@ -12426,7 +12428,8 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
           addMsg('bot','مقدرتش أقرا الصورة دي (طلعت فاضية). جرّب سكرين شوت تاني أو صورة تانية.');
           clearAttach();return;
         }
-        pendingAttach={name:f.name||'image',image:data,mime:_mime};attRemember(pendingAttach.name);
+        var _am2=nvAttachMeta(f.name,_mime);
+        pendingAttach={name:_am2.name,image:data,mime:_am2.mime};attRemember(pendingAttach.name);
         c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال للتلخيص)';c.style.display='block';
       }finally{try{URL.revokeObjectURL(url);}catch(e){}}
     };
@@ -12597,6 +12600,17 @@ renderQT();
 window.__quickTalk=function(){if(!listening){try{toggleMic();}catch(e){}}};
 /* اللي اتشارك من تطبيق تاني (واتساب، تليجرام، متصفح): نوفا بتفتح وهي واخداها جاهزة. النص بيدخل
    الخانة زي ما هو كتبه، والصورة بتبقى مرفق جاهز للقراءة على الموبايل. قراءة واحدة، وبتتمسح بعدها. */
+/* اسم المرفق ونوعه من اللي أندرويد أو المنتقي بعته — مصدر واحد للمسارين.
+   سلمى (٢٧ ديسمبر): مسار «مشاركة» كان بيرمي الـmime اللي أندرويد بيبعته (MainActivity بيحطه في o.mime)
+   وبيسمّي أي صورة shared.jpg، فسكرين شوت PNG كان بيتسمّى jpeg. البايتات ما كانتش بتتغير — الاسم بس. */
+function nvAttachMeta(name,mime){
+  var m=String(mime||'').toLowerCase();
+  var n=String(name||'');
+  var ext=m.indexOf('png')>=0?'.png':'.jpg';
+  if(!n){n='shared'+ext;}
+  else if(m&&n.indexOf('.')<0){n=n+ext;}
+  return {name:n,mime:m};
+}
 function novaSharedApply(){
   var raw='';
   try{if(window.Android&&Android.consumeShare){raw=Android.consumeShare()||'';}}catch(e){return false;}
@@ -12608,7 +12622,8 @@ function novaSharedApply(){
   }
   if(o.image){
     if(o.demoOnce){if(window.__novaDemoSent){return false;}window.__novaDemoSent=true;}
-    pendingAttach={name:o.name||'shared.jpg',image:o.image};
+    var _am=nvAttachMeta(o.name,o.mime);
+    pendingAttach={name:_am.name,image:o.image,mime:_am.mime};
     try{attRemember(pendingAttach.name);}catch(e){}
     var c=document.getElementById('attachChip');
     if(c){c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال)';c.style.display='block';}
@@ -15503,8 +15518,12 @@ function nvTurnPrompt(p){
     try{nvLog('t','turn '+(Date.now()-t0)+'ms model='+(dbgAnswered||'-'));}catch(e){}
     /* ٢٧ ديسمبر: الحارس على reply نفسه — مش على reply||doneLine(''). الرد غير الفاضي
        كان بيعدّي من غير ما يتحاكم، وده مسار الكدبة اللي فتحي شايفها. */
+    /* الرد المرفوض/الفاضي ما بياخدش فقاعة نجاح: «خلصت الخطوات.» معناها خطوات اتنفذت، وده كدب
+       لما مفيش رد ولا أداة اشتغلت. الفقاعة بتقول اللي حصل فعلًا. */
     var _final=nvTruthFirst(reply);
-    if(!_final){_final='خلصت الخطوات.';}
+    if(!_final){_final=nvEmptyReplyLine();}
+    /* الفحص قبل الرسم وقبل أي كتابة: الرد الملغي مايتعرضش ومايتحفظش. */
+    if(nvTurnStale(turnGen,CHATGEN)){novaSetBusy(false);return;}
     if(window.nvShapeRender){window.nvShapeRender(thinking,_final);}else{thinking.textContent=_final;}
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     /* لو الرد قال إنه عمل حاجة وما اشتغلتش أداة في الدور ده، ده ادّعاء فاضي — بيتسجل. */
@@ -15534,10 +15553,9 @@ function nvTurnPrompt(p){
     }
     if(reply){nvOtaGood();}
     if(reply){
-      await DB.add('model',reply);
-      /* The save is the last await of the turn: if the chat changed under it, the answer stays out of
-         the history and out of the screen rather than landing in a chat it does not belong to. */
+      /* الفحص قبل الحفظ كمان: `await` ممكن يتأخر والرد يبقى تبع محادثة تانية. */
       if(nvTurnStale(turnGen,CHATGEN)){novaSetBusy(false);return;}
+      await DB.add('model',reply);
       HIST.push({role:'model',text:reply,ts:Date.now()});
       if(!liveOn){addActs(thinking,reply,true);refreshActs();}
     }

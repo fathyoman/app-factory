@@ -41,7 +41,9 @@ test('the page puts shared text in the box and a shared image in the attachment'
   assert.ok(at > 0, 'the intake function is gone');
   const block = page.slice(at, at + 1200);
   assert.match(block, /Android\.consumeShare/, 'the page does not ask for the shared item');
-  assert.match(block, /pendingAttach=\{name:o\.name\|\|'shared\.jpg',image:o\.image\}/, 'a shared image does not become an attachment');
+  /* المرفق بيتكوّن من اللي أندرويد بعته، والنوع من o.mime — مش اسم ثابت ولا نوع مخمّن. */
+  assert.match(block, /pendingAttach=\{name:_am\.name,image:o\.image,mime:_am\.mime\}/, 'a shared image does not become an attachment');
+  assert.match(block, /nvAttachMeta\(o\.name,o\.mime\)/, 'the shared item\'s mime is thrown away');
   assert.match(block, /i\.value=o\.text/, 'shared text does not reach the input');
 });
 
@@ -58,7 +60,7 @@ test('the bridge self-test knows about consumeShare', () => {
 test('the shared image is only sent on its own when the caller asks for it', () => {
   const src = page.slice(page.indexOf('function novaSharedApply('));
   const body = src.slice(0, src.indexOf('window.__novaShared'));
-  assert.match(body, /pendingAttach=\{name:o\.name/, 'the shared image no longer becomes the attachment');
+  assert.match(body, /pendingAttach=\{name:_am\.name/, 'the shared image no longer becomes the attachment');
   assert.match(body, /if\(o\.sendAfterMs>0\)/, 'the auto-send is unconditional or gone');
   assert.match(body, /send\('typed'\)/, 'the auto-send does not go through the normal send');
 });
