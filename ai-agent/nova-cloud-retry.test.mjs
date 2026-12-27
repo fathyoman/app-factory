@@ -129,7 +129,9 @@ test('nvErrLine بيمرّر الرسالة على الحاجز: مفيش قوس
 test('زرار «جرّب تاني» موجود وبيعيد نفس الصورة بنفس النص', () => {
   const retry = slice('nvImgRetry');
   assert.match(retry, /pendingAttach=\{name:L\.name,image:L\.image,mime:L\.mime\}/, 'الزرار مش بيرجّع الصورة');
-  assert.match(retry, /NV_IMG_APPROVE=nvImgFp\(pendingAttach\)/, 'الزرار هيسأل تاني على نفس الصورة');
+  /* بعد فشل شبكي، الصورة نفسها اتوافق عليها خلاص: الزرار مابيسألش تاني.
+     أما لو الحالة جهزته عشان تسأل (رد بقايمة قدرات)، بيسأل — والعلم بيتصفّر بعدها. */
+  assert.match(retry, /NV_IMG_APPROVE=NV_IMG_ASK\?'':nvImgFp\(pendingAttach\)/, 'الزرار مش بيمرّر الموافقة');
   assert.match(retry, /window\.__nvSendText=L\.text/, 'الزرار مش بيرجّع السؤال');
   const bubble = slice('nvImgRetryBubble');
   assert.match(bubble, /جرّب تاني/);
