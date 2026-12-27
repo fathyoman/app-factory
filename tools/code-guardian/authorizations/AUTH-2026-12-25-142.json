@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2026-12-25-142",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "836163a14d0c7921276ed0ca4097937bce411a80a6a506c8b81801298bfd254a"
+  },
+  "reason": "link_check كانت بترجّع ok=true على نص مش لينك وبتخترع دومين ('not a url' → not%20a%20url، 'ftp://x.y' → ftp) لأن كروم بيقبل http://+النص بدل ما يرمي. اتضاف تحقق من شكل الدومين (نقطة + حروف سليمة) في الموضعين المتكررين (8451 و9318) → bad_args بنص «ده مش لينك». الأربع حالات الصح ما اتغيّرش فيها حاجة: example.com · google.com · paypal.com.secure-login.tk/verify · 192.168.1.5.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب (٦:٢٧ص) أمر بالإصلاح على نفس الفرع بعد ما البوابة أثبتت بالقياس إن مسار bad_args عمره ما بيوصل.",
+  "user_evidence": [
+    "البوابة: link_check على {url:'not a url'} → ok=true ونص «الدومين: not%20a%20url»",
+    "البوابة: link_check على {url:'ftp://x.y'} → ok=true ونص «الدومين: ftp»",
+    "الأب ٦:٢٧ص: «اعمله دلوقتي، على نفس الفرع» + «صلّح الاتنين»"
+  ],
+  "approved_at": "2026-12-27T04:20:00+02:00",
+  "expires_at": "2027-01-27T04:20:00+02:00",
+  "guard": false
+}

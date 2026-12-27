@@ -218,7 +218,6 @@ const ALLOW = [
   { fn: "nvToolbookLastOk", text: "غير متاح", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "nvAdhanTimes", text: "مقدرتش أجيب مواقيت اليوم (محتاج نت)", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
   { fn: "novaY", text: "مفيش", cat: "nested", why: "كلمة جوه إجابة ناجحة أطول، مش بداية جملة" },
-  { fn: "runToolInner", text: "مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب ت", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
   { fn: "searchWeb", text: "مفيش نتائج، جرّب صياغة تانية", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
   { fn: "nvServerUrlProblem", text: "مفيش عنوان للسيرفر", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "step", text: "مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش م", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
@@ -329,7 +328,9 @@ test('runTool: مخرج واحد بس — كل أداة بتعدّي على nvTo
   const body = grab(page, 'runTool');
   const rets = body.match(/\breturn\b/g) || [];
   assert.equal(rets.length, 1, 'runTool فيه أكتر من return: ' + rets.length);
-  assert.ok(/return nvToolNorm\(_r\)/.test(body), 'المخرج مش مغلّف بـnvToolNorm');
+  /* ٢٧ ديسمبر: الحكم إن المخرج بيمرّ على nvToolNorm — مش إن الوسيط اسمه _r حرفيًا.
+     (اتغيّر لـnvToolNorm(nvToolClassify(name,_r)) عشان تصنيف الأدوات بالاسم، والغلاف لسه هو المخرج الوحيد.) */
+  assert.ok(/return nvToolNorm\(/.test(body), 'المخرج مش مغلّف بـnvToolNorm');
 });
 
 test('الغلاف بيفضل غلاف بعد JSON.stringify', () => {

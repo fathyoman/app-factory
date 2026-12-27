@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-140",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "4af9ab27640f74f19b01d7281d925d9980bfdf219bbe043e99fb869c4337c367"
+  },
+  "reason": "my_tools كان بيرجّع ok ونصه «صناعة الأدوات مش محمّلة» — بقى missing_bridge. make_tool نفس الحكاية (كان bad_args). link_check: catch الفشل بقى bad_args صريح (اللينك اللي مش بيتقرا = مدخل غلط). و٧ أدوات بقت تعلن غلافها: capabilities · self_check · see_toggle · self_repair · card_add · compare_text · decision_add. القائمتين ٢١ → ١١ (RAW_OK ٧ · RAW_ARGS ٤). ٩٢٤ + ٩٥٢ خضرا.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ («شوف اللى ناقص وعمله» + «اعمل»، ٢٧ ديسمبر ١:٥٣ص) — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» (١:٥٣:٤٣ص) و269664029 «اعمل» (١:٥٤:٠٤ص). الأب (٢:١٧ص و٢:٢٣ص و٢:٢٤ص و٢:٢٦ص و٢:٢٩ص و٢:٤١ص و٢:٥١ص): الحكم على نتيجة الأداة مش على نص الموديل، أي أداة رجّعت فشل → الفقاعة تبدأ بسطر الحقيقة، الشيك الستاتيكي في الـCI، وself_check يعدّي على الحدّ.",
+  "user_evidence": [
+    "البوابة: my_tools بترجّع ok:true ونصها «صناعة الأدوات مش محمّلة في النسخة دي» في الوضعين",
+    "البوابة: make_tool «مش محمّلة» بكود bad_args — الحاجة مش موجودة مش مدخلات غلط"
+  ],
+  "approved_at": "2026-12-27T04:12:00+02:00",
+  "expires_at": "2027-01-27T04:12:00+02:00",
+  "guard": false
+}

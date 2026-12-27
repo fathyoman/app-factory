@@ -33,7 +33,9 @@ check(play.indexOf('window.__musicQ=') > 0, 'and what was played');
 const stop = PAGE.slice(PAGE.indexOf("if(name==='stop_music'&&Android.stopMusic){"),
   PAGE.indexOf('var known=false;'));
 check(stop.indexOf('wasOn=!!window.__musicOn') > 0, 'stopping reads that state');
-check(stop.indexOf('وقفت «') > 0, 'it says what it stopped when it knows');
+/* ٢٧ ديسمبر (الأب): «مفيش تأكيد = مفيش ادّعاء» — الجسر fire-and-forget فالنص بيقول «طلبت إيقاف»
+   وبيسمّي الأغنية، مش «وقفتها». */
+check(stop.indexOf('طلبت إيقاف «') > 0, 'it says what it stopped when it knows');
 check(stop.indexOf('مش متأكد') > 0, 'and says it is not sure when it does not');
 
 process.exit(failed ? 1 : 0);

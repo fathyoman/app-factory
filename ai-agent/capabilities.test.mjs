@@ -137,7 +137,8 @@ if (st.indexOf('مقفول') < 0) { bad('capStatus() did not report the closed e
 
 /* ---------- 6) the tool is declared, handled, read-only and labelled ---------- */
 if (declared.indexOf('capabilities') < 0) { bad('capabilities is not declared to the model'); } else { ok('capabilities is declared to the model'); }
-if (PAGE.indexOf("if(name==='capabilities'){return capText()") < 0) { bad('capabilities has no handler'); } else { ok('capabilities has a handler'); }
+/* ٢٧ ديسمبر: الهاندلر بقى بيرجّع غلاف صريح — الشرط إنه موجود، مش إن الـreturn عريان. */
+if (PAGE.indexOf("if(name==='capabilities'){return nvToolOk(capText()") < 0) { bad('capabilities has no handler'); } else { ok('capabilities has a handler'); }
 if (PAGE.indexOf('var NV_RO={capabilities:1,') < 0) { bad('capabilities is not marked read-only for parallel calls'); } else { ok('capabilities is read-only'); }
 if (PAGE.indexOf("capabilities:'read',") < 0) { bad('capabilities is not classified read in the commit gate'); } else { ok('capabilities is a read in the commit gate'); }
 if (PAGE.indexOf('capabilities:function(){') < 0) { bad('capabilities has no step label'); } else { ok('capabilities has a step label'); }

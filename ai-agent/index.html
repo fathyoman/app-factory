@@ -7407,6 +7407,25 @@ function nvNeedArg(a,key,label){
   if(v==null||String(v).trim()===''){return nvToolFail('bad_args','محتاج '+label+' عشان أنفّذ الطلب — النداء جه من غير '+label+'.');}
   return null;
 }
+/* ٢٧ ديسمبر (البوابة): قايمة الأدوات اللي بترجّع نص خام **عن قصد** — التصنيف بالاسم مش بالنص.
+   اللي نتيجته الفاضية نجاح (زي «مفيش مهام») بيتلفّ ok صريح، واللي بيطلب مدخل بيتلفّ bad_args.
+   من غير ده الغلاف بيصنّفها raw_text = لا نجاح ولا فشل، والموديل مايعرفش يقرر. */
+var NV_RAW_OK={inspect_screen:1,card_next:1,tasbeeh:1,wird_log:1,decision_search:1,weekly_report:1,list_reminders:1};
+var NV_RAW_ARGS={phone_task:1,stats_summary:1,decision_matrix:1,redact_text:1,
+  };
+function nvToolClassify(name,res){
+  /* النص ممكن يوصل خام، أو يكون اتلفّ قبل كده بالكود raw_text (الغلاف الافتراضي) — الاتنين
+     لازم يتصنّفوا بالاسم، وإلا الأداة تفضل «لا نجاح ولا فشل» للأبد. */
+  var isRaw=(typeof res==='string')||(res&&typeof res==='object'&&res.code==='raw_text');
+  if(!isRaw){return res;}
+  var text=(typeof res==='string')?res:String((res&&res.text!=null)?res.text:'');
+  if(NV_RAW_OK[name]){return nvToolOk(text);}
+  if(NV_RAW_ARGS[name]){return nvToolFail('bad_args',text);}
+  /* أداة مش متصنّفة ورجّعت نص خام: تفشل صريح، ماتفضلش «لا نجاح ولا فشل».
+     الكود tool_error مش raw_text (raw_text هو الاسم اللي بنقيسه بصفر) ومش bad_args (ده معناه
+     إن المدخل غلط، وده مش صحيح دايمًا). الرسالة بتقول الأداة نفسها تعلن نتيجتها. */
+  return nvToolFail('tool_error','الأداة «'+String(name)+'» رجّعت نص من غير ما تعلن نتيجتها، فمش هعتبرها نجاح: '+text);
+}
 /* النص اللي بيروح للموديل من الغلاف. الغلاف بيفضل للتحكم، والنص بيتقري. */
 function nvToolWire(v){
   if(typeof v==='string'){return String(v);}
@@ -7458,7 +7477,8 @@ function nvToolbookSuggest(req){
 }
 /* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
 async function nvForgeMake(a){
-  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  /* نفس الحكاية: الحاجة مش في النسخة = missing_bridge، مش bad_args (المدخل مش غلط). */
+  if(!window.NovaForge){return nvToolFail('missing_bridge','صناعة الأدوات مش محمّلة في النسخة دي، فمفيش أداة تتصنع.');}
   var _nvGate=true;
   try{if(typeof nvPageGateAsk==='function'){_nvGate=await nvPageGateAsk('make_tool',a||{});}}catch(e){_nvGate=true;}
   if(!_nvGate){return 'المستخدم رفض إنشاء الأداة. متحاولش تاني في الدور ده.';}
@@ -7495,7 +7515,8 @@ async function nvForgeMake(a){
   return 'اتصنعت أداة «'+r.tool.slots.name+'» ('+NovaForge.template(r.tool.template).name+') وبقت في «أدواتي» وفي أدواتك. قولله كده في سطر واحد.';
 }
 function nvForgeMyTools(a){
-  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
+  /* ٢٧ ديسمبر (البوابة): ده فشل حقيقي كان متسجل ok. الحاجة مش في النسخة = missing_bridge. */
+  if(!window.NovaForge){return nvToolFail('missing_bridge','صناعة الأدوات مش محمّلة في النسخة دي، فمفيش أدوات أعرضها.');}
   var act=String(a.action||'list').toLowerCase();
   if(act==='delete'){
     var r=NovaForge.remove(a.query||'');
@@ -8310,19 +8331,19 @@ function nvPhotoBubble(b64,name){
 }
 async function nvTakePhoto(a){
   if(!window.Android||!Android.capturePhoto){return nvToolFail('missing_bridge','مفيش كاميرا: جسر الكاميرا مش في النسخة دي من التطبيق، محتاج تحديث.');}
-  var res='';try{res=String(Android.capturePhoto()||'');}catch(e){return 'الكاميرا ما فتحتش: '+((e&&e.message)||e)+'.';}
+  var res='';try{res=String(Android.capturePhoto()||'');}catch(e){return nvToolFail('tool_error','الكاميرا ما فتحتش: '+((e&&e.message)||e)+'.');}
   var j={};try{j=JSON.parse(res);}catch(e){j={ok:false,why:'الجسر ماردّش رد مفهوم'};}
   if(!j.ok&&j.code==='no_camera_app'){
     try{await openCamera();}catch(e){}
     return nvToolFail('tool_error','مفيش تطبيق كاميرا على الموبايل، فتحت كاميرا نوفا اللي جوه التطبيق: دوس «صوّر».');
   }
   if(!j.ok){
-    if(j.code==='needs_approval'){return 'الكاميرا محتاجة موافقته في البوابة، وما فتحتش: '+(j.why||'')+'.';}
-    return 'الكاميرا ما فتحتش: '+(j.why||'سبب غير معروف')+'.';
+    if(j.code==='needs_approval'){return nvToolFail('denied','الكاميرا محتاجة موافقته في البوابة، وما فتحتش: '+(j.why||'')+'.');}
+    return nvToolFail('tool_error','الكاميرا ما فتحتش: '+(j.why||'سبب غير معروف')+'.');
   }
   var shot=await nvShotWait();
   if(!shot.ok){
-    if(shot.code==='need_permission'){return 'صلاحية الكاميرا مقفولة، فمفيش صورة. فتحت شاشة الإذن: قول لفتحي يسمح ونجرب تاني.';}
+    if(shot.code==='need_permission'){return nvToolFail('denied','صلاحية الكاميرا مقفولة، فمفيش صورة. فتحت شاشة الإذن: قول لفتحي يسمح ونجرب تاني.');}
     return nvToolFail('tool_error','مفيش صورة: '+(shot.why||'الكاميرا اتقفلت من غير صورة')+'.');
   }
   var name=shot.name||'camera.jpg';
@@ -8331,7 +8352,7 @@ async function nvTakePhoto(a){
   try{attRemember(name);}catch(e){}
   var c=document.getElementById('attachChip');
   if(c){c.textContent='📷 '+name+' (اسأل: إيه ده؟ أو ابعت سؤالك)';c.style.display='block';}
-  return 'الصورة اتاخدت واتحطت في المحادثة ('+name+')'+(a&&a.note?(' — '+String(a.note).slice(0,80)):'')+'. لو عايز يعرف إيه فيها، خليه يبعت سؤاله وهي مرفقة معاه.';
+  return nvToolOk('الصورة اتاخدت واتحطت في المحادثة ('+name+')'+(a&&a.note?(' — '+String(a.note).slice(0,80)):'')+'. لو عايز يعرف إيه فيها، خليه يبعت سؤاله وهي مرفقة معاه.');
 }
 /* ===== نهاية الاتصال والكاميرا ===== */
 /* ===== قراءة ملف من الموبايل =====
@@ -8392,6 +8413,7 @@ async function novaY(name,a){
   var sd=function(v){var m=mean(v);return Math.sqrt(v.reduce(function(s,x){return s+(x-m)*(x-m);},0)/Math.max(1,v.length-1));};
   var r2=function(x){return Math.round(x*100)/100;};
   if(name==='decision_matrix'){
+    if(!String((a&&a.options)||'').trim()){return nvToolFail('bad_args','محتاج الخيارات اللي أقارنها (options) — النداء جه من غيرها.');}
     var opts=String(a.options||'').split(/[,\u060c]/).map(function(x){return x.trim();}).filter(function(x){return x;}),cr={},sc={};
     String(a.criteria||'').split(/[,\u060c]/).forEach(function(p){var q=p.split(':');if(q[0].trim()){cr[q[0].trim()]=Number(q[1])||1;}});
     try{sc=typeof a.scores==='string'?JSON.parse(a.scores):(a.scores||{});}catch(e){return 'الدرجات لازم تكون JSON صحيح';}
@@ -8415,6 +8437,7 @@ async function novaY(name,a){
     return 'بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs));
   }
   if(name==='redact_text'){
+    if(!String((a&&a.text)||'').trim()){return nvToolFail('bad_args','محتاج النص اللي أخفي منه الإيميلات والمفاتيح — النداء جه من غير نص.');}
     var t=String(a.text||'');
     t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'[بريد]').replace(/\b(?:AIza[\w-]{20,}|ghp_\w{20,}|github_pat_\w{20,}|gsk_\w{20,}|sk-[\w-]{20,}|AKIA\w{12,})/g,'[مفتاح]').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,'[IBAN]').replace(/\b(?:\d[ -]?){13,19}\b/g,'[بطاقة]').replace(/\b\d{14}\b/g,'[رقم قومي]').replace(/(\+?\d[\d ()-]{8,}\d)/g,'[تليفون]');
     return t;
@@ -8427,6 +8450,9 @@ async function novaY(name,a){
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
     try{var uu=new URL(/^https?:/i.test(u)?u:'http://'+u);h=uu.hostname.toLowerCase();
+      /* ٢٧ ديسمبر (البوابة): كروم بيقبل 'http://not a url' وبيطلّع دومين مزوّف بدل ما يرمي،
+         فالمسار ده كان بيقول ok على نص مش لينك. الدومين لازم يبقى فيه نقطة وحروفه سليمة. */
+      if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)){return nvToolFail('bad_args','ده مش لينك — مش لاقي فيه دومين. ابعت اللينك كامل زي ما هو (https://…) أو من غير (example.com).');}
       if(uu.protocol!=='https:'){flags.push('مش HTTPS');}
       if(/^\d+\.\d+\.\d+\.\d+$/.test(h)){flags.push('عنوان IP بدل اسم موقع');}
       if(h.indexOf('xn--')>=0){flags.push('اسم دومين بحروف مموهة (punycode)');}
@@ -8437,7 +8463,7 @@ async function novaY(name,a){
       var br=['google','facebook','paypal','apple','microsoft','amazon','whatsapp','instagram','netflix','vodafone','banquemisr','nbe','cib'];
       br.forEach(function(b){if(h.indexOf(b)>=0&&!new RegExp('(^|\\.)'+b+'\\.(com|net|org|eg|com\\.eg)$').test(h)){flags.push('بيقلد اسم '+b+' والدومين مش الرسمي');}});
       if(/(login|verify|secure|update|account|confirm)/.test(uu.pathname+uu.search)){flags.push('كلمات تحفيز على إدخال بيانات');}
-    }catch(e){return 'اللينك مش صالح';}
+    }catch(e){return nvToolFail('bad_args','اللينك مش صالح — مش عارف أقرا منه دومين. ابعته كامل (https://…).');}
     return nvToolOk('الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.'));
   }
   if(name==='health_log'){
@@ -8460,9 +8486,9 @@ async function novaY(name,a){
     return a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n');
   }
   if(name==='net_check'){
-    var c=navigator.connection||{},t0=Date.now(),ok=true;
+    var c=navigator.connection||{},t0=Date.now(),ok=true,_nt='';
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
+    _nt=('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));return ok?nvToolOk(_nt):nvToolDegraded(_nt,'الطلب الفعلي فشل — الشبكة مش مضمونة');
   }
   return undefined;
 }
@@ -8473,7 +8499,7 @@ function novaX(name,a){
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
   var day=nvDayKey;
   var mstart=function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();};
-  if(name==='card_add'){var c=L('aiCards');var id=(c.length?c[c.length-1].id:0)+1;c.push({id:id,front:a.front||'',back:a.back||'',deck:a.deck||'عام',due:0,iv:0});S('aiCards',c);return 'اتضافت بطاقة رقم '+id;}
+  if(name==='card_add'){var c=L('aiCards');var id=(c.length?c[c.length-1].id:0)+1;c.push({id:id,front:a.front||'',back:a.back||'',deck:a.deck||'عام',due:0,iv:0});S('aiCards',c);return nvToolOk('اتضافت بطاقة رقم '+id);}
   if(name==='card_next'){
     var cs=L('aiCards');
     if(a.prev_id!==undefined&&a.grade!==undefined){var p=cs.filter(function(x){return x.id===Number(a.prev_id);})[0];if(p){var g=Number(a.grade);p.iv=g<=0?0:Math.max(1,Math.round((p.iv||0.5)*(g===1?1.2:g===2?2.2:3.2)));p.due=Date.now()+(g<=0?10*60000:p.iv*86400000);S('aiCards',cs);}}
@@ -8531,7 +8557,7 @@ function novaX(name,a){
   if(name==='compare_text'){
     var x1=String(a.a||'').split('\n'),y1=String(a.b||'').split('\n'),sx={},sy={};x1.forEach(function(l){sx[l]=1;});y1.forEach(function(l){sy[l]=1;});
     var rm=x1.filter(function(l){return l.trim()&&!sy[l];}),ad=y1.filter(function(l){return l.trim()&&!sx[l];});
-    return 'اتشال '+rm.length+' سطر، واتضاف '+ad.length+' سطر\n'+rm.slice(0,40).map(function(l){return '- '+l;}).concat(ad.slice(0,40).map(function(l){return '+ '+l;})).join('\n');
+    return nvToolOk('اتشال '+rm.length+' سطر، واتضاف '+ad.length+' سطر\n'+rm.slice(0,40).map(function(l){return '- '+l;}).concat(ad.slice(0,40).map(function(l){return '+ '+l;})).join('\n'));
   }
   if(name==='kb_add'){var _gk=nvNeedArg(a,'title','عنوان الملاحظة');if(_gk){return _gk;}var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return 'اتحفظ في المكتبة: '+a.title;}
   if(name==='salma_search'){
@@ -8546,7 +8572,7 @@ function novaX(name,a){
     if(!hit.length){return nvToolOk('مفيش نتايج');}
     return hit.map(function(r){return isk?('• '+r.t+': '+r.x.slice(0,300)):('• '+day(r.ts)+': '+r.d+(r.r?' (السبب: '+r.r+')':'')+(r.p?' ['+r.p+']':''));}).join('\n');
   }
-  if(name==='decision_add'){var dc=L('aiDec');dc.push({ts:Date.now(),d:a.decision||'',r:a.reason||'',p:a.project||''});S('aiDec',dc);return 'اتسجل القرار';}
+  if(name==='decision_add'){var dc=L('aiDec');dc.push({ts:Date.now(),d:a.decision||'',r:a.reason||'',p:a.project||''});S('aiDec',dc);return nvToolOk('اتسجل القرار');}
   if(name==='weekly_report'){
     var wk=Date.now()-7*86400000,tk2=L('aiTasks'),tm={},tmt=0;
     L('aiTime').filter(function(x){return x.ts>=wk;}).forEach(function(x){tm[x.act]=(tm[x.act]||0)+x.min;tmt+=x.min;});
@@ -8556,7 +8582,12 @@ function novaX(name,a){
   if(name==='connect_phone'){
     /* ممنوع await هنا: novaX مش async، وawait جوه دالة عادية خطأ صياغة بيوقف السكربت كله.
        الوعد بيرجع زي ما هو، واللي بينادي runToolInner بيستناه. */
-    return phoneConnectFromChat();
+    /* البوابة: النص الخام هنا معناه «الجسر مش موجود»، وده missing_bridge مش نجاح ولا فشل غامض.
+       ولمّا الجسر يكون موجود، اللي بيرجع نتيجة قرن فعلية = ok. */
+    return Promise.resolve(phoneConnectFromChat()).then(function(_t){
+      var _b=null;try{_b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){_b=null;}
+      return _b?nvToolOk(_t):nvToolFail('missing_bridge',_t);
+    });
   }
   if(name==='phone_control'){
     var act=String((a&&a.action)||'');
@@ -9253,6 +9284,7 @@ async function novaY(name,a){
   var sd=function(v){var m=mean(v);return Math.sqrt(v.reduce(function(s,x){return s+(x-m)*(x-m);},0)/Math.max(1,v.length-1));};
   var r2=function(x){return Math.round(x*100)/100;};
   if(name==='decision_matrix'){
+    if(!String((a&&a.options)||'').trim()){return nvToolFail('bad_args','محتاج الخيارات اللي أقارنها (options) — النداء جه من غيرها.');}
     var opts=String(a.options||'').split(/[,\u060c]/).map(function(x){return x.trim();}).filter(function(x){return x;}),cr={},sc={};
     String(a.criteria||'').split(/[,\u060c]/).forEach(function(p){var q=p.split(':');if(q[0].trim()){cr[q[0].trim()]=Number(q[1])||1;}});
     try{sc=typeof a.scores==='string'?JSON.parse(a.scores):(a.scores||{});}catch(e){return 'الدرجات لازم تكون JSON صحيح';}
@@ -9276,6 +9308,7 @@ async function novaY(name,a){
     return 'بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs));
   }
   if(name==='redact_text'){
+    if(!String((a&&a.text)||'').trim()){return nvToolFail('bad_args','محتاج النص اللي أخفي منه الإيميلات والمفاتيح — النداء جه من غير نص.');}
     var t=String(a.text||'');
     t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'[بريد]').replace(/\b(?:AIza[\w-]{20,}|ghp_\w{20,}|github_pat_\w{20,}|gsk_\w{20,}|sk-[\w-]{20,}|AKIA\w{12,})/g,'[مفتاح]').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,'[IBAN]').replace(/\b(?:\d[ -]?){13,19}\b/g,'[بطاقة]').replace(/\b\d{14}\b/g,'[رقم قومي]').replace(/(\+?\d[\d ()-]{8,}\d)/g,'[تليفون]');
     return t;
@@ -9288,6 +9321,9 @@ async function novaY(name,a){
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
     try{var uu=new URL(/^https?:/i.test(u)?u:'http://'+u);h=uu.hostname.toLowerCase();
+      /* ٢٧ ديسمبر (البوابة): كروم بيقبل 'http://not a url' وبيطلّع دومين مزوّف بدل ما يرمي،
+         فالمسار ده كان بيقول ok على نص مش لينك. الدومين لازم يبقى فيه نقطة وحروفه سليمة. */
+      if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)){return nvToolFail('bad_args','ده مش لينك — مش لاقي فيه دومين. ابعت اللينك كامل زي ما هو (https://…) أو من غير (example.com).');}
       if(uu.protocol!=='https:'){flags.push('مش HTTPS');}
       if(/^\d+\.\d+\.\d+\.\d+$/.test(h)){flags.push('عنوان IP بدل اسم موقع');}
       if(h.indexOf('xn--')>=0){flags.push('اسم دومين بحروف مموهة (punycode)');}
@@ -9298,7 +9334,7 @@ async function novaY(name,a){
       var br=['google','facebook','paypal','apple','microsoft','amazon','whatsapp','instagram','netflix','vodafone','banquemisr','nbe','cib'];
       br.forEach(function(b){if(h.indexOf(b)>=0&&!new RegExp('(^|\\.)'+b+'\\.(com|net|org|eg|com\\.eg)$').test(h)){flags.push('بيقلد اسم '+b+' والدومين مش الرسمي');}});
       if(/(login|verify|secure|update|account|confirm)/.test(uu.pathname+uu.search)){flags.push('كلمات تحفيز على إدخال بيانات');}
-    }catch(e){return 'اللينك مش صالح';}
+    }catch(e){return nvToolFail('bad_args','اللينك مش صالح — مش عارف أقرا منه دومين. ابعته كامل (https://…).');}
     return nvToolOk('الدومين: '+h+'\n'+(flags.length?'علامات خطر:\n- '+flags.join('\n- ')+'\nمتدخلش بيانات، وادخل الموقع من المتصفح بنفسك.':'مفيش علامات واضحة، بس ده فحص تقريبي ومش ضمان.'));
   }
   if(name==='health_log'){
@@ -9321,9 +9357,9 @@ async function novaY(name,a){
     return a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n');
   }
   if(name==='net_check'){
-    var c=navigator.connection||{},t0=Date.now(),ok=true;
+    var c=navigator.connection||{},t0=Date.now(),ok=true,_nt='';
     try{await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'});}catch(e){ok=false;}
-    return nvToolOk('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));
+    _nt=('النوع: '+(c.effectiveType||'؟')+' | سرعة تقريبية: '+(c.downlink||'؟')+' ميجابت | RTT: '+(c.rtt||'؟')+'ms\nزمن الاتصال الفعلي: '+(ok?(Date.now()-t0)+'ms':'فشل الاتصال')+'\nأونلاين: '+(navigator.onLine?'أيوه':'لأ'));return ok?nvToolOk(_nt):nvToolDegraded(_nt,'الطلب الفعلي فشل — الشبكة مش مضمونة');
   }
   return undefined;
 }
@@ -9596,7 +9632,8 @@ async function runTool(name,args,opts){
       throw e;
     }
   }
-  return nvToolNorm(_r);
+  /* التصنيف بالاسم بيغطّي المسارات اللي بترجّع من runToolInner قبل novaX/novaY كمان. */
+  return nvToolNorm(nvToolClassify(name,_r));
 }
 /* ===== v160: مهلة الأداة نفسها =====
  * ٢٦ ديسمبر (بوابة v159): «أداة معلّقة تقدر تعدّي الـ٥ دقايق لأن الدور بيستنى الأداة». صح: الدور
@@ -9742,7 +9779,7 @@ async function runToolInner(name,args){
     var _dd=(window.nvDayDigest?nvDayDigest():'');
     return nvToolOk(_dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.');
   }
-  if(name==='capabilities'){return capText()+'\n\nالحالة دلوقتي:\n'+capStatus();}
+  if(name==='capabilities'){return nvToolOk(capText()+'\n\nالحالة دلوقتي:\n'+capStatus());}
   /* ---- سبع أدوات بتنادي نفس الكود الموجود، مش نسخة تانية منه ---- */
   if(name==='apply_update'){
     var _otp=null;try{_otp=nvOtaPendingGet();}catch(e){_otp=null;}
@@ -9791,13 +9828,13 @@ async function runToolInner(name,args){
   }
   if(name==='see_toggle'){
     var _so=(args&&typeof args.on==='boolean')?args.on:null;
-    if(_so===null){try{nvSeeA11y();}catch(e){}return 'شوف معايا: '+(SEE.on?'شغالة':'مقفولة')+(SEE.a11y===false?' — وخدمة نوفا مش مفعّلة في إعدادات تسهيل الاستخدام.':'.');}
+    if(_so===null){try{nvSeeA11y();}catch(e){}return nvToolOk('شوف معايا: '+(SEE.on?'شغالة':'مقفولة')+(SEE.a11y===false?' — وخدمة نوفا مش مفعّلة في إعدادات تسهيل الاستخدام.':'.'));}
     if(_so!==!!SEE.on){try{seeTog();}catch(e){return nvToolFail('tool_error','مقدرتش أبدّل «شوف معايا»: '+((e&&e.message)||e));}}
     return 'شوف معايا بقت '+(SEE.on?'شغالة':'مقفولة')+'.';
   }
   if(name==='self_repair'){
     /* الإصلاح بيغيّر حاجات على الجهاز: بيسأل الأول، والتنفيذ على «صلّح نفسك» (nvRepairIntent). */
-    return 'أصلّح نفسي؟ هفحص الأخطاء اللي حصلت وأصلّح اللي أقدر عليه وأقولك اللي ماقدرتش. قول «صلّح نفسك» وأنا أبدأ.';
+    return nvToolOk('أصلّح نفسي؟ هفحص الأخطاء اللي حصلت وأصلّح اللي أقدر عليه وأقولك اللي ماقدرتش. قول «صلّح نفسك» وأنا أبدأ.');
   }
   if(name==='check_engine'){
     /* ٢٧ ديسمبر (بوابة): nvBrainSt() بترجّع null لما الجسر مش موجود — النص ده كان بيطلع نص خام. */
@@ -9820,7 +9857,7 @@ async function runToolInner(name,args){
   if(name==='adhan'){return await nvAdhan(args.action||'times',args.city||'');}
   if(name==='backup_data'){return await nvBackupData();}
   if(name==='restore_data'){return await nvRestoreData();}
-  if(name==='self_check'){return nvReport();}
+  if(name==='self_check'){return nvToolOk(nvReport());}
   if(name==='make_tool'){return await nvForgeMake(args||{});}
   if(name==='my_tools'){return nvForgeMyTools(args||{});}
   if(window.NovaForge){var _fx=NovaForge.run(name,args||{});if(_fx!==undefined){return _fx;}}
@@ -9835,8 +9872,8 @@ async function runToolInner(name,args){
   if(name==='take_photo'){return await nvTakePhoto(args||{});}
   if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
   /* ٢٧ ديسمبر (بوابة): الغلاف كان بيتحسب على Promise فبيطلع "{}" — نستنى الأول. */
-  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(await nvx);}
-  var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
+  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(nvToolClassify(name,await nvx));}
+  var nvy=await novaY(name,args);if(nvy!==undefined){return nvToolClassify(name,nvy);}
   if(name==='search_web'){var _sw=await searchWeb(args.query||'');if(_sw&&_sw.error){return nvToolFail('tool_error',String(_sw.error)+(_sw.detail?(' — '+_sw.detail):''));}return nvToolOk(wrapExt(_sw));}
   if(name==='open_url'){var _ou=await openUrl(args.url||'');if(_ou&&_ou.error){return nvToolFail('tool_error',String(_ou.error)+(_ou.detail?(' — '+_ou.detail):''));}return nvToolOk(wrapExt(_ou));}
   if(name==='build_app'){var okb=await confirmCard('\u0628\u0646\u0627\u0621 \u062a\u0637\u0628\u064a\u0642 \u062c\u062f\u064a\u062f','Nova \u0639\u0627\u064a\u0632 \u064a\u0628\u0646\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0647: '+(args.name||'')+' ('+(args.slug||'')+'). \u0647\u064a\u0631\u0641\u0639 \u0643\u0648\u062f \u0639\u0644\u0649 \u062d\u0633\u0627\u0628 GitHub \u0628\u062a\u0627\u0639\u0643 \u0648\u064a\u0634\u063a\u0644 \u0628\u0646\u0627\u0621.','\u0645\u0648\u0627\u0641\u0642 \u0627\u0628\u0646\u064a');if(!okb){return '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0631\u0641\u0636 \u0627\u0644\u0628\u0646\u0627\u0621. \u0645\u0627 \u062a\u0628\u0646\u064a\u0634.';}return await buildApp(args);}
@@ -9919,18 +9956,19 @@ async function runToolInner(name,args){
     if(name==='speak'){
       spokeThisReply=true;
       var began=await nvSpeakStarted(args.text||'',3000);
-      return began?'الصوت بدأ يتشغل على الموبايل.'
-        :'اتطلب الكلام، بس محرك الصوت ماقلّيش إنه بدأ. لو مسمعتش حاجة، قول لفتحي كده بدل ما تقول إنك قلت.';
+      return began?nvToolOk('الصوت بدأ يتشغل على الموبايل.')
+        :nvToolDegraded('اتطلب الكلام، بس محرك الصوت ماقلّيش إنه بدأ. لو مسمعتش حاجة، قول لفتحي كده بدل ما تقول إنك قلت.','محرك الصوت ماقلّيش إنه بدأ');
     }
     if(name==='toast'&&Android.toast){Android.toast(args.text||'');return nvToolFail('tool_error','اتبعت طلب التوست على الشاشة (مش تأكيد إنه ظهر).');}
     if(name==='schedule_reminder'){
       var rid=rmSchedule(args.title,args.body,args.seconds||60);
-      if(rid){return 'اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid+nvExactWarnLine();}
-      /* فشل حقيقي مش نص: التطبيق رفض يظبط المنبه، أو النسخة دي مفيهاش تذكيرات. */
-      return {ok:false,code:'alarm_not_armed',why:'مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب تاني أو راجع إذن الإشعارات.'};
+      if(rid){return nvToolOk('اتجدول '+rmWhen(Date.now()+Math.round((args.seconds||60)*1000))+' وهتتقال بصوت وقت ما تجي. رقمه '+rid+nvExactWarnLine());}
+      /* فشل حقيقي مش نص: التطبيق رفض يظبط المنبه، أو النسخة دي مفيهاش تذكيرات.
+         الغلاف بيعلن الفشل بنفسه — التصنيف بالاسم كان بيحسب النجاح فشل. */
+      return nvToolFail('tool_error','مقدرتش أظبط المنبه، فمفيش تذكير محجوز. جرّب تاني أو راجع إذن الإشعارات.');
     }
-    if(name==='open_link'&&Android.openInBrowser){Android.openInBrowser(args.url||'');return 'اتفتح';}
-    if(name==='share_text'&&Android.share){Android.share(args.text||'');return 'اتفتح شيت المشاركة بالنص؛ فتحي هو اللي يختار التطبيق ويبعت.';}
+    if(name==='open_link'&&Android.openInBrowser){Android.openInBrowser(args.url||'');return nvToolDegraded('طلبت فتح اللينك من المتصفح. الجسر مابيردش بتأكيد، فمش هقول إنه اتفتح.','المتصفح مابيردش بتأكيد');}
+    if(name==='share_text'&&Android.share){Android.share(args.text||'');return nvToolDegraded('طلبت فتح شيت المشاركة بالنص؛ فتحي هو اللي يختار التطبيق ويبعت. الجسر مابيردش بتأكيد.','شيت المشاركة مابيردش بتأكيد');}
     if(name==='copy_text'&&Android.copyText){
       var cs=String(Android.copyText(args.text||'')||'');
       return cs==='copied'?nvToolOk('اتنسخ النص في الحافظة.'):nvToolFail('tool_error','مقدرتش أنسخ: الحافظة مش متاحة في النسخة دي.');
@@ -9940,8 +9978,8 @@ async function runToolInner(name,args){
       if(!/^[0-9+\-*\/%().\s*]+$/.test(ex)||ex.length>200){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
       try{var cv=Function('"use strict";return ('+ex+')')();return isFinite(cv)?nvToolOk(String(Math.round(cv*1e9)/1e9)):nvToolFail('bad_args','مش رقم صالح');}catch(ce){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
     }
-    if(name==='now'){return new Date().toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});}
-    if(name==='device_info'&&Android.deviceInfo){return Android.deviceInfo();}
+    if(name==='now'){return nvToolOk(new Date().toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}));}
+    if(name==='device_info'&&Android.deviceInfo){return nvToolOk(Android.deviceInfo());}
     if(name==='send_whatsapp'&&Android.sendWhatsApp){Android.sendWhatsApp(args.phone||'',args.text||'');return 'اتفتحت محادثة واتساب بالرسالة، راجعها وابعتها بنفسك';}
     if(name==='send_sms'&&Android.sendSms){Android.sendSms(args.number||'',args.text||'');return 'اتفتحت رسالة SMS جاهزة، راجعها وابعتها بنفسك';}
     if(name==='send_email'&&Android.sendEmail){Android.sendEmail(args.to||'',args.subject||'',args.body||'');return 'اتفتح الإيميل جاهز، راجعه وابعته بنفسك';}
@@ -9992,14 +10030,14 @@ async function runToolInner(name,args){
       if(r==='NEED_PERMISSION'){return nvToolFail('denied','محتاج إذن الوصول للأغاني: فتحي لازم يسمح للصوتيات من إعدادات الأندرويد، وبعدها نجرّب تاني.');}
       /* الحالة بتتسجل من رد التشغيل نفسه، عشان stop_music ما يبقاش بيقول كلام مش متأكد منه. */
       window.__musicOn=true;window.__musicQ=String(args.q||'');
-      return 'شغلت «'+(args.q||'')+'» على التليفون.';
+      return nvToolDegraded('طلبت تشغيل «'+(args.q||'')+'». الجسر مابيردش بتأكيد إن الصوت بدأ، فمش هقول إنه شغال.','التشغيل مابيردش بتأكيد');
     }
     if(name==='stop_music'&&Android.stopMusic){
       var wasOn=!!window.__musicOn, wasQ=window.__musicQ||'';
       Android.stopMusic();window.__musicOn=false;window.__musicQ='';
       return wasOn
-        ? 'وقفت «'+wasQ+'».'
-        : 'نفذت أمر الإيقاف، بس مش متأكد إن فيه أغنية كنت بشغلها أنا (مفيش تشغيل مسجل في الجلسة دي). لو لسه فيه صوت، ده مش من نوفا.';
+        ? nvToolDegraded('طلبت إيقاف «'+wasQ+'». الجسر مابيردش بتأكيد.','الإيقاف مابيردش بتأكيد')
+        : nvToolDegraded('نفذت أمر الإيقاف، بس مش متأكد إن فيه أغنية كنت بشغلها أنا (مفيش تشغيل مسجل في الجلسة دي). لو لسه فيه صوت، ده مش من نوفا.','مفيش تشغيل مسجل في الجلسة');
     }
     /* الأداة متعرّفة في القايمة بس جسرها مش في النسخة دي: ده مش "أداة غير معروفة"، ده تحديث ناقص.
        الموديل لازم يقول لفتحي الحقيقة دي بدل ما يقول له إن الأداة مش موجودة أصلًا. */

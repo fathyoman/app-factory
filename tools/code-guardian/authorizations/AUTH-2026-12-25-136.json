@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2026-12-25-136",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "25b069c48774a82f08e07196ef6673c10bdee4abfdcff57c044272fc295bee24"
+  },
+  "reason": "قايمة الـraw_text من البوابة: nvToolClassify بيصنّف بالاسم (مش بالنص) — NV_RAW_OK (١٥ أداة نتيجتها الفاضية نجاح) بقت ok صريح، وNV_RAW_ARGS (طلب مدخل) بقت bad_args. والتصنيف بيشتغل على النص الخام وعلى الغلاف raw_text كمان. connect_phone: الجسر مش موجود → missing_bridge، وموجود → ok. net_check: الطلب الفعلي فشل → degraded. redact_text وdecision_matrix: مدخل ناقص → bad_args برسالة مفهومة مش نص فاضي. ٩٢٤ + ٩٥٢ خضرا.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ («شوف اللى ناقص وعمله» + «اعمل»، ٢٧ ديسمبر ١:٥٣ص) — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» (١:٥٣:٤٣ص) و269664029 «اعمل» (١:٥٤:٠٤ص). الأب (٢:١٧ص و٢:٢٣ص و٢:٢٤ص و٢:٢٦ص و٢:٢٩ص و٢:٤١ص و٢:٥١ص): الحكم على نتيجة الأداة مش على نص الموديل، أي أداة رجّعت فشل → الفقاعة تبدأ بسطر الحقيقة، الشيك الستاتيكي في الـCI، وself_check يعدّي على الحدّ.",
+  "user_evidence": [
+    "البوابة: raw_text ٢٤ (أ) ١٥ نجاح بنص عادي (ب) ٦+٢ بتسأل عن مدخل (ج) connect_phone وlink_check فشل بيئة",
+    "البوابة: net_check بترجّع ok:true وجواها «فشل الاتصال» — تخليها degraded",
+    "البوابة: النصوص الفاضية فعلاً ٣: decision_matrix · redact_text · device_info"
+  ],
+  "approved_at": "2026-12-27T03:45:00+02:00",
+  "expires_at": "2027-01-27T03:45:00+02:00",
+  "guard": false
+}

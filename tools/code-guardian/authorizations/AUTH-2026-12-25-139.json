@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-139",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "3f24c228edcffec0694e016a49bc92df2c7afb1e00c1fcff4b5fd1182a53bf33"
+  },
+  "reason": "الأدوات اللي ليها مسارين بقت ترجّع غلافها: schedule_reminder (نجاح ok / فشل tool_error) · speak (ok/degraded) · take_photo (ok/denied/tool_error) · play_music وstop_music (degraded لأن الجسر مابيردش بتأكيد) · open_link وshare_text (degraded بنص «طلبت» مش «اتفتح») · now وdevice_info (ok). القائمتين نزلوا من ٣١ لـ٢١ (NV_RAW_OK ١٥ · NV_RAW_ARGS ٦). ٩٢٤ + ٩٥٢ خضرا.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ («شوف اللى ناقص وعمله» + «اعمل»، ٢٧ ديسمبر ١:٥٣ص) — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» (١:٥٣:٤٣ص) و269664029 «اعمل» (١:٥٤:٠٤ص). الأب (٢:١٧ص و٢:٢٣ص و٢:٢٤ص و٢:٢٦ص و٢:٢٩ص و٢:٤١ص و٢:٥١ص): الحكم على نتيجة الأداة مش على نص الموديل، أي أداة رجّعت فشل → الفقاعة تبدأ بسطر الحقيقة، الشيك الستاتيكي في الـCI، وself_check يعدّي على الحدّ.",
+  "user_evidence": [
+    "البوابة: schedule_reminder نجاح متصنّف bad_args → الفقاعة تقول «مش تم» والتذكير اتعمل",
+    "البوابة: open_link · share_text · play_music · stop_music بيرجّعوا نجاح والجسر رد فاضي — «مفيش تأكيد = مفيش ادّعاء»"
+  ],
+  "approved_at": "2026-12-27T04:02:00+02:00",
+  "expires_at": "2027-01-27T04:02:00+02:00",
+  "guard": false
+}

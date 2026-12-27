@@ -38,7 +38,8 @@ check(branch('copy_text').indexOf('مقدرتش أنسخ') > 0, 'the copy tool h
 
 /* 3) toast and share say what they are: a request and a chooser */
 check(branch('toast').indexOf('مش تأكيد إنه ظهر') > 0, 'the toast tool says it is not confirmation');
-check(branch('share_text').indexOf('اتفتح شيت المشاركة') > 0, 'the share tool says the sheet opened, not that it sent');
+/* ٢٧ ديسمبر: «اتفتح شيت المشاركة» ادّعاء مش مثبت — الجسر مابيردش. النص بقى «طلبت فتح شيت المشاركة». */
+check(branch('share_text').indexOf('طلبت فتح شيت المشاركة') > 0, 'the share tool says the sheet opened, not that it sent');
 
 /* 4) recall speaks Arabic, not a database name */
 const recall = branch('recall');
