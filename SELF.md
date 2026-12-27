@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 18 شاشة · 197 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 18 شاشة · 198 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (18)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -40,18 +40,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1696
+- **الإعدادات** (settings) — ai-agent/index.html:1697
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3575
-  - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13343
-  - أزرار: صوّر، dockMute، dockEnd، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16172
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3609
+  - أزرار: إغلاق، + محادثة جديدة، إغلاق
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13392
+  - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:16221
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (197)
+## كل الأزرار (198)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -166,9 +166,10 @@
 | (بلا id) | أضف | memAdd() | أضف |
 | (بلا id) | صوّر | snapCam() | صوّر |
 | (بلا id) | إغلاق | closeCam() | إغلاق |
+| attachThumbX | شيل الصورة |  | شيل الصورة |
 | dockMute | كتم الصوت |  | كتم الصوت |
 | dockEnd | إنهاء |  | إنهاء |
-| modeChip | زرار cycleMode | cycleMode() | إغلاق |
+| modeChip | زرار cycleMode | cycleMode() | شيل الصورة |
 | nvModelPill | اختار الموديل | try{NovaPin.sheet()}catch(e){} | اختار الموديل |
 | offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
 | seeBtn | شوف معايا | seeTog() | شوف معايا |

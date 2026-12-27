@@ -779,6 +779,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 <div id="orbMini" aria-label="نوفا"></div><div id="nvAv"></div><div id="glBadge"><i></i><span></span></div>
 <div id="chat"></div>
 <div id="camBox" style="display:none;position:fixed;inset:0;background:#000;z-index:50;flex-direction:column;align-items:center;justify-content:center"><video id="camVid" autoplay playsinline muted style="max-width:100%;max-height:75%"></video><div style="margin-top:12px"><button onclick="snapCam()" style="background:#059669;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:16px">صوّر</button> <button onclick="closeCam()" style="background:#dc2626;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:16px">إغلاق</button></div></div>
+<div id="attachThumbRow" style="display:none;padding:6px 12px 0"><img id="attachThumb" alt="" style="max-height:96px;max-width:60%;border-radius:12px;border:1px solid #334155;display:block"><button id="attachThumbX" type="button" aria-label="شيل الصورة" style="margin-top:4px;background:#334155;color:#e2e8f0;border:0;border-radius:10px;padding:6px 12px;font-size:12px">شيل الصورة</button></div>
 <div id="attachChip" style="display:none;padding:6px 12px;background:#1e293b;color:#94a3b8;font-size:13px"></div>
 <div id="dbg" hidden style="display:none"></div>
 <div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="كتم الصوت"></button><button class="rb2 endd" id="dockEnd" aria-label="إنهاء"></button></div>
@@ -1939,6 +1940,12 @@ function brainOrder(tiers){
   for(var i=0;i<list.length;i++){if(list[i]&&list[i].tier){out.push(list[i]);}}
   return out;
 }
+/* اسم الموديل المختار من الكتالوج، من المعرّف «cat:<id>». */
+function nvCatSelName(sel){
+  var id=String(sel||'').slice(4);
+  try{var m=catModelById(id);if(m&&(m.name||m.model)){return String(m.name||m.model);}}catch(e){}
+  return id||'موديل كتالوج';
+}
 /* سطر واحد بيجاوب «أنا دلوقتي على أي موديل؟»: المختار، واللي بيرد فعلاً، وحالة ملف المختار. */
 function brainNowLine(j,sel){
   var list=brainOrder((j&&j.tiers)||[]);
@@ -1948,6 +1955,8 @@ function brainNowLine(j,sel){
   var runTier=(j&&j.runTier)||'';
   for(var k=0;k<list.length;k++){if(list[k].tier===runTier){run=list[k];}}
   var name=chosen?(chosen.label+' · '+chosen.model):(sel==='auto'?'تلقائي':String(sel||'تلقائي'));
+  /* اختيار من كتالوج الموديلات: بيتعرض باسم الموديل، مش بمعرّفه الخام. */
+  if(!chosen&&String(sel).indexOf('cat:')===0){name=nvCatSelName(sel)+' · من كتالوج الموديلات';}
   var s='المختار: '+name;
   if(chosen&&chosen.installed===false){s+=' (مش نازل)';}
   if(run&&run.tier===sel){s+=' · بيرد دلوقتي: نفسه';}
@@ -2201,6 +2210,10 @@ function catRun(id){
   try{sel=JSON.parse(nvB('catalogSelect').catalogSelect(js)||'null');}catch(e){sel=null;}
   if(!sel||!sel.ok){catMsg(id,'مش هيتشغّل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   catMsg(id,'');
+  /* الاختيار الحقيقي بيتكتب في aiBrainTier كمان، مش في الجسر بس: الشاشة والسويتشات بتقرا
+     aiBrainTier، وهو اللي بيعيش بعد إعادة التحميل. قبل كده كان الجسر بيتغيّر والقفل يبان واقف. */
+  try{localStorage.setItem('aiBrainTier','cat:'+id);}
+  catch(e){catMsg(id,'الموديل اتشغّل في المحرك، بس مش قادر أحفظ اختياره على الموبايل: '+((e&&e.message)||e)+'. اختار تاني بعد ما تفضّي مساحة.');}
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
@@ -2407,7 +2420,12 @@ function brainPick(t){
     return;
   }
   var info=brainTierInfo(t);
-  localStorage.setItem('aiBrainTier',t);
+  /* setItem بيرمي لو التخزين مليان أو مقفول. قبل كده كان صامت، والدوسة تضيع من غير كلمة. */
+  try{localStorage.setItem('aiBrainTier',t);}
+  catch(e){
+    nvSay('مش قادر أحفظ الاختيار على الموبايل ('+((e&&e.message)||e)+'). جرّب تفضّي مساحة أو تقفل التطبيقات التانية، وبعدها دوس تاني.',row);
+    return;
+  }
   try{b.setTier(t);}
   catch(e){
     /* الاختيار محفوظ فوق، فاللي فشل هو التشغيل مش الاختيار. الشاشة لازم تقول كده، والسويتش
@@ -2460,6 +2478,8 @@ function brainRefresh(){
   brainLast=j;
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
   if(box&&j.tiers){var _sel=brainSelTier(j),_run=j.runTier||'';var _tr=brainOrder(j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,_sel,_run);}).join('');}
+  /* الجسر بيرجع من غير tiers ساعات: الصفوف القديمة كانت بتفضل معروضة كأنها الحالة دلوقتي. */
+  else if(box&&!j.tiers){box.innerHTML='<div class="s">الجسر مابعتش قايمة الأحجام دلوقتي، فمش هعرض صفوف قديمة كأنها حالتك. دوس «فحص الموديل المحلي» أو حدّث التطبيق.</div>';}
   /* التلاتة المثبتين فوق كاختصار سريع، وتحيتهم كل موديلات الكتالوج. */
   try{brainAllRender();}catch(e){}
   if(note){
@@ -2705,7 +2725,21 @@ function brainDl(){
   setTimeout(function(){
     var j={};try{j=JSON.parse(b.statusJson());}catch(e){return;}
     if(j.ready||j.state==='DOWNLOADING'||j.state==='PARTIAL'){return;}
-    nvSay('التنزيل مابدا: '+((j.storedError||j.reason||j.state)||'مفيش سبب مسجّل'),dl);
+    var why=String(j.storedError||j.reason||j.state||'مفيش سبب مسجّل');
+    /* الرام المشغولة بتحتاج **دوسة تانية** (RamConfirm مربوط بالموديل والطلب). قبل كده كانت
+       الدوسة التانية دي مطلوبة ومحدش بيقول — فالتنزيل يبان إنه «مابدا» من غير سبب مفهوم. */
+    if(/رام|RAM|تأكيد|مش فاضية/i.test(why)){
+      var body='الرام مش فاضية كفاية للموديل ده. لو عايز تنزّله برضه، دوس «نزّل برضه» — والتنزيل بيكمّل عادي. ('+why+')';
+      try{
+        confirmCard('تنزّل برضه؟',body,'نزّل برضه','مش دلوقتي').then(function(go){
+          if(!go){nvSay('مش هنزّل دلوقتي.',dl);return;}
+          try{b.download();}catch(e){nvSay('التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
+          nvSay('التنزيل بدأ بعد التأكيد. هقولك لما يخلص.',dl);
+        });
+      }catch(e){nvSay('التنزيل مابدا: '+why,dl);}
+      return;
+    }
+    nvSay('التنزيل مابدا: '+why,dl);
     brainRefresh();
   },6000);
 }
@@ -8532,6 +8566,7 @@ async function nvTakePhoto(a){
   if(!nvImagePayload(shot.b64)){return nvToolFail('tool_error','الصورة اللي رجعت من الكاميرا فاضية، فما حطّيتهاش في المحادثة. جرّب تصوّر تاني.');}
   pendingAttach={name:name,image:shot.b64};
   try{attRemember(name);}catch(e){}
+  try{nvAttachThumb(pendingAttach);}catch(e){}
   var c=document.getElementById('attachChip');
   if(c){c.textContent='📷 '+name+' (اسأل: إيه ده؟ أو ابعت سؤالك)';c.style.display='block';}
   return nvToolOk('الصورة اتاخدت واتحطت في المحادثة ('+name+')'+(a&&a.note?(' — '+String(a.note).slice(0,80)):'')+'. لو عايز يعرف إيه فيها، خليه يبعت سؤاله وهي مرفقة معاه.');
@@ -12723,7 +12758,20 @@ function attBootCheck(){
   var c=document.getElementById('attachChip');if(!c){return;}
   c.textContent=line;c.style.display='block';
 }
-function clearAttach(){pendingAttach=null;attForget();var c=document.getElementById('attachChip');c.style.display='none';c.textContent='';document.getElementById('attachFile').value='';}
+/* الصورة المرفقة بتبان في مربع الكتابة نفسه قبل الإرسال، مش بعد ما تتبعت بس (فتحي، ٢٧ ديسمبر).
+   اللي بيتعرض هو نفس البايتات اللي هتتبعت — مفيش نسخة تانية. */
+function nvAttachThumb(att){
+  var row=document.getElementById('attachThumbRow'),img=document.getElementById('attachThumb');
+  if(!row||!img){return;}
+  var b64=att&&att.image?String(att.image):'';
+  if(!b64){row.style.display='none';img.removeAttribute('src');return;}
+  var mime=String((att&&att.mime)||'image/jpeg');
+  try{img.src='data:'+mime+';base64,'+b64;}catch(e){row.style.display='none';return;}
+  row.style.display='block';
+}
+function nvAttachThumbClear(){var row=document.getElementById('attachThumbRow'),img=document.getElementById('attachThumb');if(row){row.style.display='none';}if(img){img.removeAttribute('src');}}
+function clearAttach(){pendingAttach=null;attForget();var c=document.getElementById('attachChip');c.style.display='none';c.textContent='';try{nvAttachThumbClear();}catch(e){}document.getElementById('attachFile').value='';}
+try{var _thx=document.getElementById('attachThumbX');if(_thx){_thx.onclick=function(ev){if(ev&&ev.stopPropagation){ev.stopPropagation();}clearAttach();};}}catch(e){}
 setTimeout(attBootCheck,0);
 document.getElementById('attachFile').addEventListener('change',function(ev){
   var f=ev.target.files&&ev.target.files[0];if(!f){return;}
@@ -12749,7 +12797,7 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
           clearAttach();return;
         }
         var _am2=nvAttachMeta(f.name,_mime);
-        pendingAttach={name:_am2.name,image:data,mime:_am2.mime};attRemember(pendingAttach.name);
+        pendingAttach={name:_am2.name,image:data,mime:_am2.mime};attRemember(pendingAttach.name);try{nvAttachThumb(pendingAttach);}catch(e){}
         c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال للتلخيص)';c.style.display='block';
       }finally{try{URL.revokeObjectURL(url);}catch(e){}}
     };
@@ -13115,6 +13163,7 @@ function novaSharedApply(){
     var _am=nvAttachMeta(o.name,o.mime);
     pendingAttach={name:_am.name,image:o.image,mime:_am.mime};
     try{attRemember(pendingAttach.name);}catch(e){}
+    try{nvAttachThumb(pendingAttach);}catch(e){}
     var c=document.getElementById('attachChip');
     if(c){c.textContent='📎 صورة: '+pendingAttach.name+' (اكتب سؤالك أو دوس إرسال)';c.style.display='block';}
   }
@@ -13356,7 +13405,7 @@ function snapCam(){
   cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
   var _b64=String(cv.toDataURL('image/jpeg',0.85).split(',')[1]||'');
   if(!nvImageOk(cv.width,cv.height,_b64)){closeCam();addMsg('bot','مقدرتش أقرا الصورة — الكاميرا رجّعت صورة فاضية. جرّب تصوّر تاني.');return;}
-  pendingAttach={name:'camera.jpg',image:_b64};attRemember('camera.jpg');
+  pendingAttach={name:'camera.jpg',image:_b64};attRemember('camera.jpg');try{nvAttachThumb(pendingAttach);}catch(e){}
   closeCam();
   var c=document.getElementById('attachChip');c.textContent='📷 صورة من الكاميرا (اكتب سؤالك: إيه ده؟ أو دوس إرسال للشرح)';c.style.display='block';
 }
@@ -19550,7 +19599,9 @@ window.vvTest=vvTest;
       var pn=localStorage.getItem('aiModelPin');
       if(pn&&PIN.indexOf(String(pn).split(':')[0])<0){localStorage.removeItem('aiModelPin');fixed.push('pin '+pn+' -> none');}
       var t=localStorage.getItem('aiBrainTier');
-      if(t&&TIERS.indexOf(t)<0){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto');}
+      /* «cat:<id>» اختيار من كتالوج الموديلات، واختيار حقيقي زي التلاتة. كان بيتمسح هنا في أول
+         إعادة تحميل، وده اللي خلّى «قفل الموديل مش بيقل» (٢٧ ديسمبر). */
+      if(t&&TIERS.indexOf(t)<0&&String(t).indexOf('cat:')!==0){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto');}
     }catch(e){}
     window.__nvCleanFixes=fixed;
     if(fixed.length){log('اتصلح: '+fixed.join(' · '));}
