@@ -136,6 +136,18 @@ static jclass g_progress_cls = NULL;
 static jmethodID g_progress_mid = NULL;
 static int g_progress_checked = 0;
 
+/* يسأل الكوتلن: هل صاحب الطلب لغى؟ بيترجع 1 لو أيوه. الاستدعاء كل أربع توكنز، مش كل توكن. */
+static int nova_cancel_requested(JNIEnv *env) {
+    jclass cls = (*env)->FindClass(env, "com/builder/htmlapp/engine/LlamaNative");
+    if (cls == NULL) { (*env)->ExceptionClear(env); return 0; }
+    jmethodID mid = (*env)->GetStaticMethodID(env, cls, "cancelRequested", "()Z");
+    if (mid == NULL) { (*env)->ExceptionClear(env); (*env)->DeleteLocalRef(env, cls); return 0; }
+    jboolean yes = (*env)->CallStaticBooleanMethod(env, cls, mid);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); yes = JNI_FALSE; }
+    (*env)->DeleteLocalRef(env, cls);
+    return yes == JNI_TRUE ? 1 : 0;
+}
+
 static void nova_emit_progress(JNIEnv *env, const char *buf, size_t len, int tokens) {
     if (!g_progress_checked) {
         g_progress_checked = 1;
@@ -267,7 +279,12 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         produced++;
         /* كل أربع توكنز: نداء JNI لكل توكن بيضيف شغل على الخيط اللي بيولّد، وأربعة كفاية
            عشان الشات يحس إن فيه كتابة بتحصل. */
-        if ((produced & 3) == 0) nova_emit_progress(env, out, len, produced);
+        if ((produced & 3) == 0) {
+            nova_emit_progress(env, out, len, produced);
+            /* الإلغاء بيوصل هنا: المهلة على الكوتلن مالهاش سلطة على نداء JNI متزامن، فالحلقة
+               لازم تسأل بنفسها كل أربع توكنز وترجع. */
+            if (nova_cancel_requested(env)) break;
+        }
         /* A generated token is in the context too, so it is remembered with the prompt: the next
            call's shared prefix has to describe everything the context holds. */
         if (h->kv != NULL && h->n_past < h->kv_cap) h->kv[h->n_past++] = tok;

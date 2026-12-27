@@ -185,6 +185,21 @@ internal object LlamaNative {
      * الحالة بتتحط في LocalProgress، وNovaBrain.jobPoll بيرجّعها للشات، فالعدّاد وأول توكن
      * بيبقوا من قياس مش من تخمين. مفيش محتوى هنا بيروح للوج.
      */
+    /**
+     * إلغاء حقيقي للـnative: الحلقة في llama_jni.c بتفحص العلم ده كل أربع توكنز وترجع.
+     * قبل كده المهلة كانت على الكوتلن بس، والنداء المتزامن لـJNI مابيتقطعش — فالشاشة تفضل
+     * معلّقة لحد ما الـnative يخلص أو يوصل السقف.
+     */
+    @Volatile
+    private var cancelFlag = false
+
+    @JvmStatic
+    fun cancelRequested(): Boolean = cancelFlag
+
+    fun requestCancel() { cancelFlag = true }
+
+    fun clearCancel() { cancelFlag = false }
+
     @JvmStatic
     fun onToken(soFar: ByteArray?, tokens: Int) {
         com.builder.htmlapp.localbrain.LocalProgress.onToken(soFar, tokens, System.currentTimeMillis())

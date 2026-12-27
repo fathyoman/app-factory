@@ -35,7 +35,12 @@ object GgufBrain {
     fun epoch(): Int = epochBox.ticket()
 
     /** Called when the owner cancels or changes something the running model was planned around. */
-    fun cancelGeneration() { epochBox.cancel() }
+    fun cancelGeneration() {
+        epochBox.cancel()
+        /* العلم ده هو الوحيد اللي بيقطع نداء JNI متزامن: epochBox بيتفحص بين الخطوات على
+           الكوتلن، والحلقة في الـnative مابتشوفهاش. */
+        try { com.builder.htmlapp.engine.LlamaNative.requestCancel() } catch (_: Throwable) {}
+    }
 
     fun prefs(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
