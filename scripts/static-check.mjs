@@ -65,6 +65,10 @@ function topLevel(s) {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
+/* القايمة بصيغة {name, since, why} — أو نص قديم. بنقرا الاتنين، وبنطبع كل بند في كل run. */
+const allowEntries = (ALLOW.files || []).map((e) => (typeof e === 'string' ? { name: e, since: '', why: '' } : e));
+const allowNames = allowEntries.map((e) => e.name);
+
 const clean = sources.map(({ f, text }) => ({ f, text: strip(text) }));
 
 /* ١) كل اسم كبير مستخدم في localbrain لازم يكون معرّف في المشروع أو مستورد. */
@@ -152,7 +156,12 @@ for (const { f, text } of lbSources) {
     const re = new RegExp('(^|[^\\w])' + n + '\\b');
     return sources.some(({ f: g, text: t }) => g !== f && re.test(t));
   });
-  if (!referenced && !(ALLOW.files || []).includes(f.split('/').pop())) problems.push(`ملف بلا مستدعي: ${f.replace(ROOT + '/', '')} (${names[0]})`);
+  if (!referenced && !allowNames.includes(f.split('/').pop())) problems.push(`ملف بلا مستدعي: ${f.replace(ROOT + '/', '')} (${names[0]})`);
+}
+
+/* الاستثناء لازم يبان: سطر لكل بند مسموح، في كل run — مش مخفي في ملف. */
+for (const e of allowEntries) {
+  console.log('مسموح: ' + e.name + (e.since ? ' (منذ ' + e.since + ')' : '') + (e.why ? ' — ' + e.why : ''));
 }
 
 if (problems.length) {

@@ -122,17 +122,78 @@ class ModelDownloadRuleTest {
         assertFalse(RamConfirm.decide(a, "1", userTap = false).allowed)
     }
 
-    /* الحكم في BrainPins، والقرار هنا: never بتمنع، short بتطلب تأكيد، unknown تحذير وسماح. */
-    private fun allowsRam(v: String) = v != BrainPins.RAM_NEVER
-    private fun needsRamConfirm(v: String) = v == BrainPins.RAM_SHORT
-    private fun warnsRam(v: String) = v == BrainPins.RAM_SHORT || v == BrainPins.RAM_UNKNOWN
-    private fun ramReason(v: String, need: Long, free: Long, total: Long): String {
-        val mb = 1_048_576L
-        return when (v) {
-            BrainPins.RAM_NEVER -> "محتاج ${need / mb} ميجا والجهاز ${total / mb} ميجا — مش هينزّل. نزّل موديل أصغر"
-            BrainPins.RAM_SHORT -> "المطلوبة ${need / mb} والمتاحة ${free / mb} — مش هيشتغل قبل ما الرام تفضى. نزّل تاني أو موديل أصغر"
-            BrainPins.RAM_UNKNOWN -> "مش مقاس — جرّب وشوف"
-            else -> ""
-        }
+    /* سلمى (٢٧ ديسمبر): التأكيد بتاع طلب واحد، مش إذن دائم للموديل. */
+    @Test fun aNewRequestForTheSameModelAndSizeAfterSuccessWarnsAgain() {
+        /* بعد نجاح تنزيل: الإيصال متمسوح، فطلب جديد بنفس الموديل ونفس الحجم لازم يسأل تاني. */
+        val afterSuccess = RamConfirm.afterFinish(true, RamConfirm.remember(a))
+        val again = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 0L, expectedBytes = 2_000_000_000L,
+            stored = afterSuccess, modelId = "model-A", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse("طلب جديد بعد نجاح لازم يحذّر تاني", again.go)
+        /* وحتى لو الإيصال لسه موجود (طلب جديد من غير استكمال): برضه بيسأل. */
+        val startWithReceipt = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 0L, expectedBytes = 2_000_000_000L,
+            stored = RamConfirm.remember(a), modelId = "model-A", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse("«start» مش استكمال — بيتسأل دايمًا", startWithReceipt.go)
+    }
+
+    @Test fun aChangedModelOrSizeInvalidatesTheReceipt() {
+        val stored = RamConfirm.remember(a)
+        val otherModel = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 500_000_000L, expectedBytes = 2_000_000_000L,
+            stored = stored, modelId = "model-B", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse("موديل تاني = تأكيد جديد", otherModel.go)
+        val otherSize = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 500_000_000L, expectedBytes = 4_000_000_000L,
+            stored = stored, modelId = "model-A", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse("حجم تاني = تأكيد جديد", otherSize.go)
+    }
+
+    @Test fun aTemporaryFailureRetriesOnlyTheSameConfirmedRequest() {
+        /* فشل مؤقت بيسيب الإيصال: إعادة المحاولة لنفس التنزيل بتعدّي، ولأي طلب تاني لأ. */
+        val kept = RamConfirm.afterFinish(false, RamConfirm.remember(a))
+        assertTrue(
+            "نفس التنزيل المؤكَّد بيكمّل بعد فشل مؤقت",
+            RamConfirm.decide(RamConfirm.Request("model-A", "resume", 2_000_000_000L, 300_000_000L), kept, userTap = false).allowed
+        )
+        assertFalse(
+            "وموديل تاني ما بيعدّيش بنفس الإيصال",
+            RamConfirm.decide(RamConfirm.Request("model-B", "resume", 2_000_000_000L, 300_000_000L), kept, userTap = false).allowed
+        )
+        assertFalse(
+            "وطلب جديد ما بيعدّيش",
+            RamConfirm.decide(RamConfirm.Request("model-A", "start", 2_000_000_000L, 0L), kept, userTap = false).allowed
+        )
+    }
+
+    @Test fun aWarningAloneNeverBecomesAConfirmationAfterARestart() {
+        /* تحذير اتعرض ومفيش دوسة → مفيش إيصال. الخدمة اتعادت أو اتقتلت أو رجعت: ما يبدأش. */
+        val warned = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 0L, expectedBytes = 2_000_000_000L,
+            stored = "", modelId = "model-A", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse(warned.go)
+        assertNull("التحذير نفسه ما بيكتبش إيصال", warned.store)
+        val restarted = ModelDownloadRule.serviceStart(
+            intentTap = false, partBytes = 0L, expectedBytes = 2_000_000_000L,
+            stored = warned.store ?: "", modelId = "model-A", ramVerdict = BrainPins.RAM_SHORT
+        )
+        assertFalse("بعد إعادة التشغيل برضه ما يبدأش", restarted.go)
+    }
+
+    /* الإيصال: بيفضل طول التنزيل وبيتشال عند النجاح بس. */
+    @Test fun theReceiptIsKeptWhileDownloadingAndClearedOnlyOnSuccess() {
+        val stored = RamConfirm.remember(a)
+        assertEquals("الفشل بيسيب الإيصال عشان الاستكمال يعدّي", stored, RamConfirm.afterFinish(false, stored))
+        assertEquals("النجاح بيمسحه", "", RamConfirm.afterFinish(true, stored))
+        assertTrue(
+            "ولسه الاستكمال بيعدّي قبل ما التنزيل يخلص",
+            RamConfirm.decide(RamConfirm.Request("model-A", "resume", 2_000_000_000L, 700_000_000L), stored, userTap = false).allowed
+        )
+        assertFalse("وبعد المسح مفيش استكمال من غير دوسة جديدة", RamConfirm.decide(a, "", userTap = false).allowed)
     }
 }

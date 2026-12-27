@@ -289,6 +289,10 @@ class ModelDownloadService : Service() {
     }
 
     private fun finish(ok: Boolean, why: String) {
+        /* الإيصال بيتمسح عند النجاح بس (RamConfirm.afterFinish): لو اتمسح عند البداية، إعادة
+           تشغيل الخدمة أو رجوع الشبكة كانوا هيلاقوا مفيش إيصال فيقفلوا تنزيل مؤكَّد للأبد. */
+        val receiptAfter = RamConfirm.afterFinish(ok, ramStored())
+        if (receiptAfter.isEmpty()) ramStore(null)
         running = false
         worker = null
         NovaBrain.postGlobal(
