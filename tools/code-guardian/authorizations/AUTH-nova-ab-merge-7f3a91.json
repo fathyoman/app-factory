@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-nova-ab-merge-7f3a91",
+  "surfaces": ["voice-engine", "navigation", "user-databases"],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt"
+  ],
+  "accept": {
+    "ai-agent/index.html": "836217967997f55c015f858370aff29a902054c973c66d165c86ddb9fc7666ba",
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "c886db26ea0cb27434522ab45d361a2462fce664ac48e43b73b4f9ea9803d2e3"
+  },
+  "reason": "حزم سلمى A+B على main: مسح واسترجاع المحادثة من مسار آمن (اللينك باقي، والهاندلر القديم اللي كان بيمسح قبل أي كتابة اتشال)، ومسح فهرس messages_fts مع المسح وإعادة بنائه بعد المسح الجزئي وتعبئته مرة واحدة جوه حارس الترقية، وصدق نتائج NovaTg ومراقب التنزيل.",
+  "per_file_reason": {
+    "ai-agent/index.html": "nvRestoreTap بدل importFile (اللينك «استرجاع نسخة» باقي في مكانه)، حارس busy في clearChat، JSON.parse على NovaTg.status/send، وعلم known في nvDlWatch.",
+    "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "clearAll بتمسح messages_fts، clear/deleteOlderThan بيعيدوا بناء الفهرس، وتعبئة الفهرس جوه if (oldVersion < 3)."
+  },
+  "approved_by": "Fathy Mohamed",
+  "owner_authorization": "فتحي وافق بالاسم على تعديل الملفين المحميين وعلى اتجاه الحزمة في رسالته 271020736 على تليجرام، ٢٧ ديسمبر ٢٠٢٦ الساعة ٠٦:٥٤:٤٦ القاهرة: «صلح كله وخلى سلمى تصلح زاى حاجة اعتمد وراجع». واللينك «استرجاع نسخة» سابه الوكيل الرئيسي بطلب فتحي.",
+  "user_evidence": [
+    "رسالة فتحي 271020736 — ٢٧ ديسمبر ٢٠٢٦، ٠٦:٥٤:٤٦ القاهرة (تليجرام): «صلح كله وخلى سلمى تصلح زاى حاجة اعتمد وراجع»."
+  ],
+  "approved_at": "2026-12-27T06:54:46+02:00",
+  "expires_at": "2026-12-28T06:54:46+02:00",
+  "guard": false
+}

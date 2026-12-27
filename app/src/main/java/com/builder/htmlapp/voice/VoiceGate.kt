@@ -25,6 +25,22 @@ object VoiceGate {
 
     const val MIN_CHARS = 6
 
+    /** جواب «أيوه» بأشكاله. */
+    val YES_WORDS = setOf("ايوه", "أيوه", "ايوا", "أيوا", "نعم", "تمام", "ماشي", "آه", "اه", "اكيد", "أكيد", "طبعا", "yes", "ok", "okay")
+
+    /** جواب «لا» بأشكاله. */
+    val NO_WORDS = setOf("لا", "لأ", "لاء", "بلاش", "مش", "كلا", "الغاء", "إلغاء", "no", "cancel")
+
+    /** الجواب القصير على سؤال معلّق: "yes" / "no" / null. */
+    fun answer(text: String): String? {
+        val t = WakePhrase.normalize(text).trim()
+        if (t.isEmpty()) return null
+        val first = t.split(' ').firstOrNull() ?: return null
+        if (first in YES_WORDS) return "yes"
+        if (first in NO_WORDS) return "no"
+        return null
+    }
+
     /** أقل من كده مش كلام: حرفين دول قطع ضوضاء، مش جملة قصيرة. */
     const val MIN_NOISE_CHARS = 3
     const val MIN_CONFIDENCE = 0.45
@@ -56,11 +72,16 @@ object VoiceGate {
         nowMs: Long,
         lastActionAt: Long,
         lastSpoken: String,
-        lastSpokenAt: Long
+        lastSpokenAt: Long,
+        /** فيه سؤال تأكيد معلّق؟ ساعتها «أيوه»/«لا» جواب، مش جملة قصيرة. */
+        pendingConfirm: Boolean = false
     ): Decision {
         val t = text.trim()
         /* مش كلام: مفيش نص خالص، أو نص من حرفين (باب، همس، قطع في الميك). */
         if (t.isEmpty()) return Decision.Drop("مفيش كلام")
+        /* سؤال معلّق: الجواب القصير بيتعامل كجواب قبل أي قاعدة تانية. قبل كده «أيوه» كانت
+           بتاخد Ask فبتولّد سؤال جديد للأبد، و«لا» كانت بتتشال كضجة. */
+        if (pendingConfirm && answer(t) != null) return Decision.Heard(t)
         if (t.length < MIN_NOISE_CHARS) return Decision.Drop("حرفين مش كلام")
         if (utteranceMs < MIN_MS) return Decision.Drop("مدة قصيرة")
         /* جزء من نفس الجملة اللي اتنفّذت للتو، وصوت نوفا نفسها راجع في الميك: دول مش كلام

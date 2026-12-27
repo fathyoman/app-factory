@@ -39,7 +39,21 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 # 1. the offset that keeps every build's versionCode unique
 OFF="$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)"
 [ -n "$OFF" ] || fail "nova.versionCodeOffset is missing from gradle.properties"
-RUN_NUMBER="${NOVA_RUN_NUMBER:-$(date +%s)}"   # CI uses GITHUB_RUN_NUMBER; locally any increasing number
+# CI passes GITHUB_RUN_NUMBER. Locally the default is the last release tag plus one: `date +%s`
+# gave a versionCode in the billions, and every build after it was refused as a downgrade.
+if [ -n "${NOVA_RUN_NUMBER:-}" ]; then
+  RUN_NUMBER="$NOVA_RUN_NUMBER"
+else
+  LAST_TAG="$(git describe --tags --match 'nova-*' --abbrev=0 2>/dev/null || true)"
+  if [ -n "$LAST_TAG" ]; then
+    LAST_NUM="${LAST_TAG##*[!0-9]}"
+    RUN_NUMBER=$(( LAST_NUM + 1 ))
+    say "run number: $LAST_TAG -> $RUN_NUMBER (pass NOVA_RUN_NUMBER to choose it)"
+  else
+    RUN_NUMBER=1
+    say "run number: no nova-* tag, starting at 1"
+  fi
+fi
 VC=$((RUN_NUMBER + OFF))
 say "versionCode will be $VC (run number $RUN_NUMBER + offset $OFF)"
 

@@ -146,9 +146,12 @@ class ModelDownloadService : Service() {
         }
         val partBytes = try { install.part().length() } catch (_: Throwable) { 0L }
         val expected = st?.expectedBytes ?: 0L
+        /* القاعدة هي اللي بتقرر. قبل كده قرارها كان بيتحسب وبعدين بيتجاهل: التنزيل كان بيكمل
+           إلا لو مفيش نت خالص. */
         if (!ModelDownloadRule.shouldStart(partBytes, expected, worker?.isAlive == true, online())) {
-            if (!online()) {
-                goForeground(-1, "مستني النت يرجع")
+            val finished = expected > 0L && partBytes >= expected
+            if (!finished) {
+                goForeground(-1, if (!online()) "مستني النت يرجع" else "التنزيل مستني دوره")
                 return
             }
         }

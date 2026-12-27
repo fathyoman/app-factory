@@ -115,6 +115,19 @@ class BrainModelInstall(private val ctx: Context) {
             prefs().edit().putString(KEY_ERROR, "الحجم غلط: $size بدل ${BrainModelPin.BYTES}").apply()
             onDone(state()); return
         }
+        /* التحقق من الجزء **قبل** مسح الملف الشغال. قبل كده كان بيتمسح الأول، فأي عطل في الجزء
+           كان بيسيب الجهاز بلا موديل خالص. نفس ترتيب GgufBrain.finish. */
+        val partCheck = ModelFileCheck.check(part)
+        if (!partCheck.ok) {
+            prefs().edit().putString(KEY_ERROR, partCheck.reason).apply()
+            part.delete()
+            onDone(state()); return
+        }
+        if (!hashOk(part)) {
+            prefs().edit().putString(KEY_ERROR, "بصمة الجزء مش متطابقة").apply()
+            part.delete()
+            onDone(state()); return
+        }
         if (final.exists()) final.delete()
         if (!part.renameTo(final)) {
             prefs().edit().putString(KEY_ERROR, "مش قادر أنقل الملف لمكانه").apply()
@@ -158,6 +171,8 @@ class BrainModelInstall(private val ctx: Context) {
                 confirmed = true,
                 dest = target(ctx), // the downloader writes target + ".part" itself
                 open = { url -> openAuth(url, resumeFrom, t) },
+                /* الاستكمال: نفس مسار GGUF، وإلا التنزيل بيبدأ من الصفر كل مرة. */
+                openAt = { url, from -> openAuth(url, from, t) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = BrainModelPin.url(),
                 size = BrainModelPin.BYTES,

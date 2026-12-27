@@ -332,7 +332,10 @@ class VoiceService : Service() {
         }
         val ms = (pcm.size / 2) * 1000L / VoiceMic.RATE
         val now = System.currentTimeMillis()
-        val d = VoiceGate.decide(t.text, t.confidence, ms, now, lastActionAt, lastSpoken, lastSpokenAt)
+        val d = VoiceGate.decide(
+            t.text, t.confidence, ms, now, lastActionAt, lastSpoken, lastSpokenAt,
+            pendingConfirm = openConfirmId.isNotEmpty()
+        )
         when (d) {
             is VoiceGate.Decision.Drop -> return
             is VoiceGate.Decision.Ask -> {
@@ -386,6 +389,9 @@ class VoiceService : Service() {
     }
 
     /** كلام عدّى البوابة: واتساب، وإلا الموزّع. */
+    /** آخر سؤال تأكيد مفتوح، أو فاضي لما مفيش. */
+    @Volatile private var openConfirmId: String = ""
+
     private fun route(text: String) {
         /* قبل أي أمر: هو ده تصحيح للي فات؟ «لأ مش ده» مش أمر، و«قصدي كذا» هو الأمر الصح. */
         val recent = lastActionAt > 0 && System.currentTimeMillis() - lastActionAt < VoiceFollowUp.WINDOW_MS
@@ -409,7 +415,9 @@ class VoiceService : Service() {
             askAfter(q, CONFIRM_WA)
             return
         }
-        val j = JSONObject(ArabicRouter.handle(this, text, ""))
+        /* confirmId المعلّق بيتبعت زي ما هو: قبل كده كان بيتبعت فاضي، والراوتر كان بيلغي الأمر
+           المعلّق على أي جملة تانية. */
+        val j = JSONObject(ArabicRouter.handle(this, text, openConfirmId))
         if (!j.optBoolean("matched")) {
             /* الكلام عدّى البوابة بس الموزّع ما عرفوش. كان بيسكت، وده اللي فتحي شتم عليه:
                بنقول اللي سمعناه ونطلب إعادة. */
@@ -432,6 +440,7 @@ class VoiceService : Service() {
      * مع طول السؤال ([ASK_PER_CHAR_MS] للحرف)، عشان سؤال طويل ما يخلصش قبل ما فتحي يرد.
      */
     private fun askAfter(question: String, id: String) {
+        openConfirmId = id
         speak(question) {
             val timeout = VoiceDialog.TIMEOUT_MS + question.length * ASK_PER_CHAR_MS
             dialog.asked(question, id, System.currentTimeMillis(), timeout)

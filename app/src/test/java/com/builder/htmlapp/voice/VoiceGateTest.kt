@@ -17,8 +17,9 @@ class VoiceGateTest {
         ms: Long = 1200,
         lastActionAt: Long = 0,
         lastSpoken: String = "",
-        lastSpokenAt: Long = 0
-    ) = VoiceGate.decide(text, confidence, ms, now, lastActionAt, lastSpoken, lastSpokenAt)
+        lastSpokenAt: Long = 0,
+        pendingConfirm: Boolean = false
+    ) = VoiceGate.decide(text, confidence, ms, now, lastActionAt, lastSpoken, lastSpokenAt, pendingConfirm)
 
     @Test
     fun aPlainCommandPasses() {
@@ -84,5 +85,40 @@ class VoiceGateTest {
     fun overlapIsMeasuredOnWords() {
         assertEquals(1.0, VoiceGate.overlap("أتصل بماما", "يا فتحي أتصل بماما؟"), 0.001)
         assertEquals(0.0, VoiceGate.overlap("افتح يوتيوب", "ظبطت المنبه"), 0.001)
+    }
+
+    /* ---------- الجواب القصير على سؤال معلّق (٢٦ ديسمبر) ----------
+       «أيوه» كانت بتاخد Ask فبتولّد سؤال جديد للأبد، و«لا» كانت بتتشال كضجة. */
+    @Test
+    fun aShortYesAnswersTheOpenQuestion() {
+        for (t in listOf("أيوه", "ايوه", "نعم", "تمام", "ماشي", "آه")) {
+            val d = decide(text = t, pendingConfirm = true)
+            assertTrue(t + " لازم يكون جواب", d is VoiceGate.Decision.Heard)
+        }
+    }
+
+    @Test
+    fun aShortNoAnswersTheOpenQuestion() {
+        for (t in listOf("لا", "لأ", "بلاش", "مش")) {
+            val d = decide(text = t, pendingConfirm = true)
+            assertTrue(t + " لازم يكون جواب", d is VoiceGate.Decision.Heard)
+        }
+    }
+
+    @Test
+    fun withoutAnOpenQuestionAShortYesIsStillAsked() {
+        assertTrue(decide(text = "أيوه", pendingConfirm = false) is VoiceGate.Decision.Ask)
+    }
+
+    @Test
+    fun withoutAnOpenQuestionATwoLetterNoIsStillNoise() {
+        assertTrue(decide(text = "لا", pendingConfirm = false) is VoiceGate.Decision.Drop)
+    }
+
+    @Test
+    fun answerRecognisesYesAndNo() {
+        assertEquals("yes", VoiceGate.answer("أيوه"))
+        assertEquals("no", VoiceGate.answer("لأ"))
+        assertEquals(null, VoiceGate.answer("افتح يوتيوب"))
     }
 }

@@ -53,9 +53,13 @@ class SqliteMemoryStore(context: Context) :
                 "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
             )
             ftsReady = true
-            db.execSQL(
-                "INSERT INTO messages_fts(content, conv, role, ts) SELECT content, conv, role, ts FROM messages"
-            )
+            /* التعبئة مرة واحدة بس، لما الجدول بيتعمل: من غير الشرط ده كانت بتتكرر مع كل ترقية
+               (٣ → ٦ → ٩ صفوف لنفس الرسالة). */
+            if (oldVersion < 3) {
+                db.execSQL(
+                    "INSERT INTO messages_fts(content, conv, role, ts) SELECT content, conv, role, ts FROM messages"
+                )
+            }
         } catch (t: Throwable) {
             ftsReady = false
         }
@@ -244,9 +248,42 @@ class SqliteMemoryStore(context: Context) :
         )
     }
 
-    override fun deleteOlderThan(ts: Long) { writableDatabase.execSQL("DELETE FROM messages WHERE ts < ?", arrayOf<Any>(ts)) }
-    override fun clear(convId: String) { writableDatabase.execSQL("DELETE FROM messages WHERE conv=?", arrayOf<Any>(convId)) }
-    override fun clearAll() { writableDatabase.execSQL("DELETE FROM messages") }
+    override fun deleteOlderThan(ts: Long) {
+        writableDatabase.execSQL("DELETE FROM messages WHERE ts < ?", arrayOf<Any>(ts))
+        rebuildFts()
+    }
+
+    override fun clear(convId: String) {
+        writableDatabase.execSQL("DELETE FROM messages WHERE conv=?", arrayOf<Any>(convId))
+        rebuildFts()
+    }
+
+    /**
+     * المسح لازم يمسح الفهرس كمان.
+     *
+     * الفهرس جدول لوحده (`messages_fts`)، وكان بيفضل زي ما هو: الرسايل تتمسح والبحث يرجع نصها.
+     * «الذاكرة اتمسحت» كانت كلمة غير صحيحة.
+     */
+    override fun clearAll() {
+        writableDatabase.execSQL("DELETE FROM messages")
+        try {
+            writableDatabase.execSQL("DELETE FROM messages_fts")
+        } catch (t: Throwable) {
+            /* الفهرس مش موجود في قاعدة قديمة: مفيش حاجة تتمسح أصلاً. */
+        }
+    }
+
+    /** يعيد بناء الفهرس من الرسايل اللي فضلت. بيتنادى بعد أي مسح جزئي. */
+    private fun rebuildFts() {
+        try {
+            writableDatabase.execSQL("DELETE FROM messages_fts")
+            writableDatabase.execSQL(
+                "INSERT INTO messages_fts(content, conv, role, ts) SELECT content, conv, role, ts FROM messages"
+            )
+        } catch (t: Throwable) {
+            /* قاعدة قديمة بلا فهرس: البحث بيقرا من الرسايل نفسها. */
+        }
+    }
 
     override fun count(convId: String): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM messages WHERE conv=?", arrayOf(convId)).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
