@@ -2383,12 +2383,15 @@ function brainAllRow(r,isWeakest,sel){
   var msgBox='<div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c">'+_cm+'</div>';
   /* المختار اللي لسه مش نازل: زرار تنزيل ظاهر على طول — قبل كده كان لازم تدوس الصف كله
      وتستنى، وفتحي سأل «الموديل اللي مش نازل ده فين زرار تنزيله» (٢٧ ديسمبر ١١:٠١). */
+  var tryBtn=(chosen&&installed)
+    ?'<button onclick="event.stopPropagation();nvCatProve(\''+r.id+'\')" style="background:#334155;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-left:8px">جرّب</button>'
+    :'';
   var dlBtn=(chosen&&!installed)
     ?'<button onclick="event.stopPropagation();catDownload(\''+r.id+'\')" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-left:8px">نزّل '+r.sizeLabel+'</button>'
     :'';
   return '<div class="row" data-cat="'+r.id+'"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2399,10 +2402,10 @@ function brainAllPick(id){
   if(st&&st.ok&&st.installed){
     window.__nvRunAfterDl=null;
     catRun(id);
-    /* «منزّل» مش دليل إنه شغال: بنثبّته، ونسأله سؤال قصير، ونعرض ردّه أو سبب فشله.
-       قبل كده الزرار كان بيثبّت وخلاص — والمستخدم مايعرفش إذا كان بيرد أصلًا. */
-    catMsg(id,'بجرّب الموديل ده بسؤال قصير…');
-    setTimeout(function(){try{nvCatProve(id);}catch(e){catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));}},400);
+    /* ٢٧ ديسمبر ١١:٤٣ — الدوسة كانت بتشغّل استدلال حقيقي (nvCatProve → offlineJob) بعد ٤٠٠ مللي.
+       على تليفون ده ثواني CPU، فكل لمسة كانت «تقيلة». دلوقتي الدوسة بتختار وتحمّل المحرك وخلاص،
+       والتجربة بقت زرار صريح «جرّب» (catProveBtn) مابيتشغّلش غير لما يدوسه المستخدم. */
+    catMsg(id,'اتختار. جرّبه من زرار «جرّب» لو عايز تتأكد إنه بيرد.');
     return;
   }
   window.__nvRunAfterDl=id;
@@ -2415,16 +2418,28 @@ function brainAllPick(id){
 function nvCatProve(id){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){catMsg(id,'منزّل، بس مفيش جسر مهام في النسخة دي عشان أجرّبه.');return;}
+  /* حارس واحد: مفيش تجربتين ورا بعض. التجربة استدلال حقيقي على الجهاز، وطابور منهم بيسخّن
+     الموبايل من غير فايدة. */
+  try{
+    var _j={};try{_j=JSON.parse(b.statusJson?b.statusJson():'{}');}catch(e){_j={};}
+    var _st=String(_j.state||''),_busy=String(_j.job||'');
+    if(window.__nvProveOn||_busy==='running'||_st==='RUNNING'||_st==='DOWNLOADING'){
+      catMsg(id,'فيه حاجة شغالة على المحرك دلوقتي — استنى تخلص وبعدين جرّب.');
+      return;
+    }
+  }catch(e){}
+  window.__nvProveOn=1;
   var p=null;
   /* كان برومبت حرفي: «أنت نوفا على موبايل فتحي» — من غير هوية ولا خريطة ولا حالة. ده كان المسار
      الوحيد اللي فضل بعد تصليح v136، لأن التصليح كان بيستبدل personaName() والمسار ده ماكانش بيناديه. */
   try{p=offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
   catch(e){catMsg(id,'الاختبار مابدا: '+((e&&e.message)||e));return;}
   Promise.resolve(p).then(function(r){
+    window.__nvProveOn=0;
     if(r&&r.ok&&r.text){catMsg(id,'شغال: '+String(r.text).replace(/\s+/g,' ').slice(0,140));}
     else{catMsg(id,'منزّل بس مش بيرد: '+String((r&&(r.reason||r.kind))||'سبب غير معروف'));}
     try{catRefresh();}catch(e){}
-  },function(e){catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));});
+  },function(e){window.__nvProveOn=0;catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));});
 }
 function brainAllRender(sel){
   /* قيمة واحدة للرسم كله — نفس اللي brainRefresh حسبها لصفوف المستويات. */
