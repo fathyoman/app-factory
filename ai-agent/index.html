@@ -10377,24 +10377,41 @@ function nvAtBottom(){
    (ج) مسار الدور بيرجّع scrollTop لصفر لوحده (عنصر بيتشال وبيتضاف) → لازم ينزل.
    التفرقة: بنسجّل «المستخدم واقف تحت؟» من تمرير المستخدم بس، وبنستثني التمرير اللي بيحصل
    في نفس لحظة تغييرنا للـDOM (ده رسم عندنا مش سحب منه). */
+function nvUserDragging(){
+  /* «المستخدم بيسحب دلوقت؟» — دخل حقيقي في آخر ٦٠٠ مللي (حركة إصبع/مؤشر مضغوط/عجلة). */
+  return (Date.now()-(window.__nvUserInputAt||0))<600;
+}
 function nvScrollHook(){
   if(window.__nvScrollHooked){return;}
   window.__nvScrollHooked=1;
   if(window.__nvUserPinned===undefined){window.__nvUserPinned=true;}
   window.__nvMutateAt=window.__nvMutateAt||0;
+  window.__nvUserInputAt=window.__nvUserInputAt||0;
   window.__nvLastSH=0;
   try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
+  /* ٢٧ ديسمبر (البوابة): الفرق بين «إيده اتحركت» و«إحنا حرّكنا الشاشة» مايتعرفش من
+     scrollTop — الاتنين بيعملوا scroll. الحقيقة الوحيدة هي دخل حقيقي: حركة إصبع/مؤشر
+     مضغوط/عجلة. النقر على زرار مش سحب، فمايتسجلش. */
+  var nvMark=function(){window.__nvUserInputAt=Date.now();};
+  var nvDragEv=function(e){try{if(e&&e.type==='pointermove'&&!(e.buttons>0)){return;}nvMark();}catch(_){nvMark();}};
+  ['touchmove','wheel','pointermove'].forEach(function(t){
+    try{chat.addEventListener(t,nvDragEv,{passive:true});}catch(e){try{chat.addEventListener(t,nvDragEv,false);}catch(_){}}
+  });
   try{chat.addEventListener('scroll',function(){
-    /* ٢٧ ديسمبر (البوابة): الطابع بيتسجّل **أول سطر** وقبل أي return — لأنه معناه «إيد
-       المستخدم اتحركت دلوقت» ومش بيعتمد على حالة المحتوى. قبل كده كان بعد خروجين مبكرين
-       (تغيّر scrollHeight، أو سكرول جوه ١٥٠ مللي من تغييرنا)، فالسحبة المتزامنة مع وصول
-       سطر جديد كانت بتتبلع قبل ما تتسجّل، والحاجز ما كانش بيلاقي طابع أصلًا. */
-    window.__nvUserScrollAt=Date.now();
+    var now=Date.now();
+    var drag=nvUserDragging();
+    /* الطابع معناه «إيده بتسحب دلوقت» — أول سطر، وقبل أي return، ومش معتمد على المحتوى. */
+    if(drag){window.__nvUserScrollAt=now;}
     var sh=0;try{sh=chat.scrollHeight;}catch(e){return;}
-    /* المحتوى نفسه اتغيّر (عنصر اتضاف أو اتشال) = الرسم بتاعنا، مش سحب منه.
-       المستخدم بيسحب من غير ما scrollHeight يتغيّر — ده اللي بيحدّد إذا كان واقف تحت. */
+    if(drag){
+      /* سحب مستخدم: الحكم على الوقوف تحت من موضعه هو، مهما كنا غيّرنا المحتوى قبله. */
+      window.__nvLastSH=sh;
+      window.__nvUserPinned=nvAtBottom();
+      return;
+    }
+    /* من غير دخل مستخدم: تغيّر الارتفاع ده رسمنا إحنا، مش سحب منه. */
     if(sh!==window.__nvLastSH){window.__nvLastSH=sh;return;}
-    if(Date.now()-(window.__nvMutateAt||0)<150){return;}
+    if(now-(window.__nvMutateAt||0)<150){return;}
     window.__nvUserPinned=nvAtBottom();
   });}catch(e){}
 }
@@ -10419,6 +10436,7 @@ function addStep(text){
   chat.appendChild(d);
   /* ارتفاع المحتوى اتغيّر عندنا — بنسجّله فورًا عشان تمريرة المستخدم اللي بعدها تتحسب صح. */
   try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
+  if(nvUserDragging()){window.__nvUserPinned=nvAtBottom();}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
   return d;
 }
@@ -16206,6 +16224,7 @@ function nvTurnPrompt(p){
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
   /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
+  if(nvUserDragging()){window.__nvUserPinned=nvAtBottom();}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
   }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
