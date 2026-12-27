@@ -63,7 +63,7 @@ test('the year inside a date is not reported as a number', () => {
 test('an attached image is read on the phone before anything goes out', () => {
   const at = page.indexOf('if(att&&att.image&&visionReady()){');
   assert.ok(at > 0, 'the send path never asks the phone to read the image');
-  const block = page.slice(at, at + 900);
+  const block = page.slice(at, at + 1700);
   assert.match(block, /await visionRead\(att\.image\)/, 'the read is not awaited');
   assert.match(block, /att=\{name:att\.name,text:_vr\.text/, 'the attachment does not become the text, so the image would still be sent');
   assert.match(block, /visionFieldsLine\(visionFields\(_vr\.text\)\)/, 'the fields line is not built from the read text');
@@ -71,7 +71,7 @@ test('an attached image is read on the phone before anything goes out', () => {
 
 test('a failed read leaves the attachment as it was', () => {
   const at = page.indexOf('if(att&&att.image&&visionReady()){');
-  const block = page.slice(at, at + 900);
+  const block = page.slice(at, at + 1700);
   assert.match(block, /read failed/, 'a failed read is not written to the diagnosis log');
   assert.doesNotMatch(block, /att=null/, 'a failed read must not drop the attachment');
 });
