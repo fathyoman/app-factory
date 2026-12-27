@@ -10385,15 +10385,17 @@ function nvScrollHook(){
   window.__nvLastSH=0;
   try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
   try{chat.addEventListener('scroll',function(){
+    /* ٢٧ ديسمبر (البوابة): الطابع بيتسجّل **أول سطر** وقبل أي return — لأنه معناه «إيد
+       المستخدم اتحركت دلوقت» ومش بيعتمد على حالة المحتوى. قبل كده كان بعد خروجين مبكرين
+       (تغيّر scrollHeight، أو سكرول جوه ١٥٠ مللي من تغييرنا)، فالسحبة المتزامنة مع وصول
+       سطر جديد كانت بتتبلع قبل ما تتسجّل، والحاجز ما كانش بيلاقي طابع أصلًا. */
+    window.__nvUserScrollAt=Date.now();
     var sh=0;try{sh=chat.scrollHeight;}catch(e){return;}
     /* المحتوى نفسه اتغيّر (عنصر اتضاف أو اتشال) = الرسم بتاعنا، مش سحب منه.
        المستخدم بيسحب من غير ما scrollHeight يتغيّر — ده اللي بيحدّد إذا كان واقف تحت. */
     if(sh!==window.__nvLastSH){window.__nvLastSH=sh;return;}
     if(Date.now()-(window.__nvMutateAt||0)<150){return;}
     window.__nvUserPinned=nvAtBottom();
-    /* ٢٧ ديسمبر (البوابة): لمسة المستخدم بتتسجل بوقتها، والـrAF بتاعنا ما يثبّتش بعدها
-       في نفس التيك — وإلا الشاشة بتترعش وتنسحب من تحت إيده وهو بيقرا. */
-    window.__nvUserScrollAt=Date.now();
   });}catch(e){}
 }
 function nvPinBottom(force){

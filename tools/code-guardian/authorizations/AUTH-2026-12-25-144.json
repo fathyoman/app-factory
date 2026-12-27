@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-144",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "d3dab80b8372c20656d42ab0744e5dc6f6c143c83e5ab3a0df132ee62149f9fb"
+  },
+  "reason": "رفة السكرول: __nvUserScrollAt كان بيتسجّل بعد خروجين مبكرين في نفس listener السكرول (تغيّر scrollHeight، وسكرول جوه ١٥٠ مللي من تغييرنا)، فالسحبة المتزامنة مع وصول سطر جديد كانت بتتبلع قبل التسجيل والحاجز ١٢٠ مللي ما كانش بيلاقي طابع. النقل لأول سطر في الـlistener قبل أي return.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب (٦:٥٦ص): «سجّل __nvUserScrollAt في أول الـlistener، قبل أي return» + «اعمله، ادفع، جمّد».",
+  "user_evidence": [
+    "البوابة على d2115cf2: scrollTop نزل ٥٠٤ → ٠ وpinned فضل true و__nvUserScrollAt = 0",
+    "الأب ٦:٥٦ص: السبب هو الخروجين المبكرين قبل السطر، والإصلاح نقله لأول الـlistener"
+  ],
+  "approved_at": "2026-12-27T04:35:00+02:00",
+  "expires_at": "2027-01-27T04:35:00+02:00",
+  "guard": false
+}
