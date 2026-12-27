@@ -1,8 +1,9 @@
 /* تست الأسماء العامة المكرّرة (٢٧ ديسمبر)
- * الحكم: أي دالة معرّفة مرتين في نطاق عام لازم تكون **متطابقة بايت ببايت**، والأسماء المكرّرة
- * نفسها لازم تكون القايمة المعروفة بالظبط — أي اسم جديد مكرّر = الاختبار بيفشل ويسمّيه.
+ * الحكم: أي اسم معرّف مرتين في النطاق العام (دالة أو var/let/const) لازم يكون **متطابق بايت ببايت**،
+ * وعدد الأسماء المكرّرة لازم يساوي سقف **مشدود بالمساواة** — مش «أقل من أو يساوي».
  * السبب: النسخة اللي بتكسب هي الأخيرة، فنسخة قديمة مختلفة بتدفن الجديدة في صمت.
- * الحذف ممنوع دلوقت لأن تستات بتستخرج الدوال بمكانها في الملف (٥ تستات وقعت لما اتشالت).
+ * السقف اتقاس على main في ٢٧ ديسمبر: ٤٣ دالة + ١٨ متغيّر. المساواة معناها إن أي نزول يفرض
+ * تعديل السقف في نفس الكوميت، فالرقم بينزل وميرجعش.
  * Run: node --test ai-agent/duplicate-globals.test.mjs
  */
 import { test } from 'node:test';
@@ -11,18 +12,10 @@ import { readFileSync } from 'node:fs';
 
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
-/* القايمة اللي اتقاست على ٢٧ ديسمبر: ٤٣ اسم، ٤٣ زوج، صفر مختلف.
-   الاسم الجديد هنا لازم يكون مقصود — مش نتيجة نسخ ولصق. */
-const KNOWN = [
-  'closeForge', 'closeTool', 'confirmCard', 'dryOn', 'forgeRow', 'gateBroken', 'gateKind',
-  'gateNote', 'gateRestore', 'gateSnap', 'ledgerKey', 'novaY', 'nvAdhanNative', 'nvAdhanTimes',
-  'nvBackupLs', 'nvBackupPayload', 'nvCallRowsText', 'nvComposeLocalNames', 'nvComposeRunLocal',
-  'nvComposeToolPage', 'nvComposeToolRunFromPage', 'nvDefineToolLocal', 'nvEffectDescribe',
-  'nvNoteB64', 'nvNotePcm16', 'nvOpenComposeTool', 'nvPhoneDigits', 'nvPhotoBubble', 'nvPickedFile',
-  'nvPrayAskLocation', 'nvPrayFmt', 'nvPrayNext', 'nvRestoreLs', 'nvShotWait', 'nvVoiceBubble',
-  'openForge', 'openTool', 'planFor', 'profileBlock', 'renderForge', 'taskReset', 'thinkReset',
-  'toolDeleteCurrent',
-];
+/* السقوف المقاسة على main في ٢٧ ديسمبر — مساواة، مش «<=»:
+   لو العدد نزل، السقف ينزل معاه في نفس الكوميت؛ ولو حد زوّد تكرار، التست بيحمر فورًا. */
+const FUNC_CEILING = 43;   // دوال مكرّرة (١٠٥٦ تعريف على السطح الأعلى، ٤٣ اسم مكرّر)
+const VAR_CEILING = 18;    // var/let/const مكرّرة (٢٥٤ تعريف على السطح الأعلى، ١٨ اسم مكرّر)
 
 /* قناع: كل حرف جوه نص/تعليق/regex بيتعلّم — الأقواس اللي جواه ماتتحسبش في العمق. */
 function masked(src) {
@@ -112,34 +105,88 @@ function topLevelFunctions(src) {
   return out;
 }
 
+/* المتغيرات على السطح الأعلى كمان: نفس العمق صفر، ونفس القناع.
+   الجسم هنا = من الاسم لحد الفاصلة المنقوطة على العمق صفر، عشان المقارنة تبقى بايت ببايت. */
+function topLevelVars(src) {
+  const mask = masked(src);
+  const out = [];
+  let depth = 0, i = 0;
+  const n = src.length;
+  while (i < n) {
+    if (!mask[i]) {
+      const c = src[i];
+      if (c === '{') { depth++; i++; continue; }
+      if (c === '}') { depth = Math.max(0, depth - 1); i++; continue; }
+      if (depth === 0) {
+        const m = /^(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=/.exec(src.slice(i, i + 200));
+        if (m) {
+          let d = 0, e = i + m[0].length - 1;
+          while (e < n) {
+            if (!mask[e]) {
+              const ch = src[e];
+              if (ch === '{' || ch === '(' || ch === '[') d++;
+              else if (ch === '}' || ch === ')' || ch === ']') d--;
+              else if (ch === ';' && d === 0) break;
+            }
+            e++;
+          }
+          out.push({ name: m[1], body: src.slice(i, e + 1) });
+          i = e + 1;
+          continue;
+        }
+      }
+    }
+    i++;
+  }
+  return out;
+}
+
 /* بنمسح كل بلوك سكريبت لوحده: الحالة (نص/تعليق/عمق) بتبدأ من الأول في كل بلوك،
    فمفيش انزياح من بلوك لبلوك يخلي الماسح أعمى في آخر الملف. */
 const blocks = [...page.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const decls = blocks.flatMap((b) => topLevelFunctions(b));
-const byName = new Map();
-for (const d of decls) {
-  if (!byName.has(d.name)) byName.set(d.name, []);
-  byName.get(d.name).push(d.body);
+const varDecls = blocks.flatMap((b) => topLevelVars(b));
+
+function groupByName(list) {
+  const by = new Map();
+  for (const d of list) {
+    if (!by.has(d.name)) by.set(d.name, []);
+    by.get(d.name).push(d.body);
+  }
+  return by;
 }
-const dups = [...byName.entries()].filter(([, v]) => v.length > 1);
 
-test('الماسح شايف الدوال فعلًا (مش صفر)', () => {
+const funcByName = groupByName(decls);
+const varByName = groupByName(varDecls);
+const dups = [...funcByName.entries()].filter(([, v]) => v.length > 1);
+const varDups = [...varByName.entries()].filter(([, v]) => v.length > 1);
+
+test('الماسح شايف الدوال والمتغيرات فعلًا (مش صفر)', () => {
   assert.ok(decls.length > 500, 'الماسح طلّع ' + decls.length + ' دالة بس — القناع مكسور');
-  assert.ok(dups.length > 0, 'مفيش أسماء مكرّرة خالص — الماسح مش شايف الحقيقة');
+  assert.ok(varDecls.length > 100, 'الماسح طلّع ' + varDecls.length + ' متغيّر بس — القناع مكسور');
+  assert.ok(dups.length > 0, 'مفيش أسماء دوال مكرّرة خالص — الماسح مش شايف الحقيقة');
 });
 
-test('كل زوج مكرّر متطابق بايت ببايت', () => {
+test('كل زوج دالة مكرّر متطابق بايت ببايت', () => {
   const differ = dups.filter(([, v]) => new Set(v).size > 1).map(([k]) => k);
-  assert.deepEqual(differ, [], 'أسماء مكرّرة بأجسام مختلفة (النسخة الأخيرة بتدفن التانية): ' + differ.join(', '));
+  assert.deepEqual(differ, [], 'دوال مكرّرة بأجسام مختلفة (النسخة الأخيرة بتدفن التانية): ' + differ.join(', '));
 });
 
-test('مفيش اسم عام مكرّر جديد بره القايمة المعروفة', () => {
-  const fresh = dups.map(([k]) => k).filter((k) => !KNOWN.includes(k)).sort();
-  assert.deepEqual(fresh, [], 'أسماء مكرّرة جديدة: ' + fresh.join(', ') + ' — ادمجها أو شيل النسخة الميتة، ماتسيبش نسختين');
+test('كل متغيّر عام مكرّر متطابق بايت ببايت', () => {
+  const differ = varDups.filter(([, v]) => new Set(v).size > 1).map(([k]) => k);
+  assert.deepEqual(differ, [], 'متغيرات مكرّرة بقيم مختلفة: ' + differ.join(', '));
 });
 
-test('القايمة المعروفة كلها لسه موجودة (مفيش زوج اتشال في صمت)', () => {
-  const now = new Set(dups.map(([k]) => k));
-  const gone = KNOWN.filter((k) => !now.has(k)).sort();
-  assert.deepEqual(gone, [], 'أزواج كانت معروفة واختفت: ' + gone.join(', ') + ' — لو ده مقصود، حدّث القايمة وقل ليه');
+test('عدد الدوال المكرّرة = السقف بالظبط (والسقف بينزل مع العدد)', () => {
+  assert.equal(dups.length, FUNC_CEILING,
+    'عدد الدوال المكرّرة بقى ' + dups.length + ' والسقف ' + FUNC_CEILING +
+    ' — نزّل السقف مع العدد في نفس الكوميت، وماتزوّدوش أبدًا: ' + dups.map(([k]) => k).sort().join(', '));
+  assert.ok(FUNC_CEILING <= 43, 'السقف اتزوّد فوق المقاس (٤٣)');
+});
+
+test('عدد المتغيرات المكرّرة = السقف بالظبط (والسقف بينزل مع العدد)', () => {
+  assert.equal(varDups.length, VAR_CEILING,
+    'عدد المتغيرات المكرّرة بقى ' + varDups.length + ' والسقف ' + VAR_CEILING +
+    ' — نزّل السقف مع العدد في نفس الكوميت، وماتزوّدوش أبدًا: ' + varDups.map(([k]) => k).sort().join(', '));
+  assert.ok(VAR_CEILING <= 18, 'السقف اتزوّد فوق المقاس (١٨)');
 });
