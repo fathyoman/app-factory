@@ -29,15 +29,40 @@ test('الدوسة وقت الرد مابترجعش فاضية: بتوقف ال�
   assert.match(body, /chatSwitch\(id\)/, 'مفيش تحويل للمحادثة الجديدة');
 });
 
-test('لو وقف الرد: بيقول للمستخدم إنه وقف', () => {
+test('لو وقف الرد: النص بيقول إنه اتلغى وإن التوليد بيكمل', () => {
   assert.match(body, /nvSay\(/, 'مفيش أي كلام للمستخدم بعد الإيقاف');
-  assert.match(body, /وقفت/, 'الرسالة مش بتقول إن الرد اتوقف');
+  assert.match(body, /اتلغى/, 'الرسالة مش بتقول إن الرد اتلغى');
+  assert.match(body, /بيكمل في الخلفية/, 'الرسالة مش بتقول إن التوليد الجاري بيكمل في الخلفية');
+  assert.doesNotMatch(body, /وقفت/, 'لسه بتقول «وقفت» والتوليد بيكمّل — ده كلام بيكدب');
+});
+
+test('زرار الإيقاف نفسه بيقول الحقيقة: اتلغى، والتوليد بيكمل', () => {
+  const stop = grab('nvStopTurn');
+  assert.match(stop, /اتلغى/, 'نص الإيقاف مش بيقول إن الرد اتلغى');
+  assert.match(stop, /بيكمل في الخلفية/, 'نص الإيقاف مش بيقول إن التوليد بيكمل');
+  assert.doesNotMatch(stop, /وقفت/, 'نص الإيقاف لسه بيقول «وقفت»');
+  assert.doesNotMatch(stop, /مش هيتزنق/, 'لسه بيوعد إن السؤال اللي بعده مش هيتزنق — والديكود بيكمّل');
+});
+
+test('الرد الملغي: ميتعرضش، وميتحفظش في التاريخ، فميدخلش سياق اللي بعده', () => {
+  /* الدالة نقية، فبتتقاس بسلوكها مش بشكل الكود. */
+  const stale = new Function('return (' + grab('nvTurnStale') + ')')();
+  assert.equal(stale(3, 4), true, 'رد من جيل قديم لازم يتلغي');
+  assert.equal(stale(4, 4), false, 'رد من نفس الجيل لازم يعدّي');
+  const guards = [...page.matchAll(/nvTurnStale\(turnGen,CHATGEN\)/g)].length;
+  assert.ok(guards >= 2, 'حارس الرد الملغي مش في مسارات الرد: ' + guards);
+  const iSave = page.indexOf("HIST.push({role:'model',text:reply");
+  const iGuard = page.lastIndexOf('if(nvTurnStale(turnGen,CHATGEN)){novaSetBusy(false);return;}', iSave);
+  assert.ok(iSave > 0, 'مفيش حفظ للرد في التاريخ');
+  assert.ok(iGuard > 0 && iGuard < iSave, 'الحارس مش قبل الحفظ — الرد الملغي هيدخل تاريخ المحادثة');
+  const iDraw = page.indexOf('addActs(thinking,reply,true)', iSave);
+  assert.ok(iGuard < iDraw, 'الحارس مش قبل الرسم');
 });
 
 test('الرد المتأخر مايرجعش للمحادثة الجديدة (حارس الجيل موجود)', () => {
   /* nvStopTurn بيرفع CHATGEN، وsend() بيقارن turnGen قبل أي كتابة. */
   assert.match(grab('nvStopTurn'), /CHATGEN\+\+/, 'الإيقاف مش بيرفع الجيل');
-  const guards = [...page.matchAll(/turnGen!==CHATGEN/g)].length;
+  const guards = [...page.matchAll(/nvTurnStale\(turnGen,CHATGEN\)/g)].length;
   assert.ok(guards >= 2, 'حارس الجيل مش موجود في مسارات الرد: ' + guards);
 });
 

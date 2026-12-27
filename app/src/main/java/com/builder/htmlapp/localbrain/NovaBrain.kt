@@ -222,6 +222,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             else -> {
                 jobAbandoned = true
                 abandonedJobs.incrementAndGet()
+                /* «إيقاف» معناها إلغاء الطلب نفسه، مش بس وقف انتظار الصفحة: التذكرة بتتحرك،
+                   فالمحرك بيرفض يبدأ شغل جديد لصالح طلب اتسحب. اللي مش بيحصل: الديكود الجاري
+                   ما بيتقطعش — JniLlamaEngine.generate نداء JNI واحد بيرجع الرد كله، فالسؤال
+                   اللي بعده بيستنى سقف ١٥٠٠ مللي وبعدها بيرد busy بالسبب. */
+                try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
                 /* Same move as retiring a stale job: the bookkeeping frees the slot and the generation
                    counter drops whatever this job produces later. */
                 jobGen++

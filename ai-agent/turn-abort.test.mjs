@@ -89,7 +89,9 @@ test('nvStopTurn بيقفل الدور فورًا وبيبلّغ الجسر', as
   assert.deepEqual(s.abandoned, [7]);
   assert.equal(s.CHATGEN, before + 1, 'الدور ماقفلش (CHATGEN)');
   assert.equal(s.busy, false, 'الواجهة فضلت مشغولة');
-  assert.ok(s.said.some((t) => t.indexOf('وقفت') === 0), 'مفيش كلام يقول إنه وقف');
+  /* النص بقى بيقول الحقيقة: الرد اتلغى والتوليد بيكمل — مش «وقفت». */
+  assert.ok(s.said.some((t) => t.indexOf('اتلغى') === 0), 'مفيش كلام يقول إن الرد اتلغى');
+  assert.ok(s.said.every((t) => t.indexOf('وقفت') !== 0), 'لسه بيقول «وقفت» والتوليد بيكمّل');
   await p;
 });
 
@@ -98,7 +100,7 @@ test('قطع دور من غير مهمة شغالة: مفيش بلاغ كدب و
   assert.equal(s.api.nvAbortTurn(), 0);
   assert.deepEqual(s.abandoned, []);
   s.api.nvStopTurn();
-  assert.ok(s.said.some((t) => t.indexOf('مفيش مهمة') === 0));
+  assert.ok(s.said.some((t) => t.indexOf('مفيش رد') === 0));
 });
 
 test('حارس الدور بيبلّغ الجسر لما يضرب بالمهلة', () => {

@@ -322,9 +322,9 @@
       "kind": "screen",
       "id": "settings",
       "label": "الإعدادات",
-      "where": "ai-agent/index.html:1699",
+      "where": "ai-agent/index.html:1696",
       "opensWith": "openSettings",
-      "line": 1699,
+      "line": 1696,
       "ar": "الإعدادات",
       "buttons": [
         "حفظ التوكن",
@@ -2115,7 +2115,7 @@
       "label": "جرّب تاني",
       "handler": "obRetry('+r.id+')",
       "where": "جرّب تاني",
-      "line": 1775,
+      "line": 1772,
       "keys": [
         "زرار",
         "زر"
@@ -2127,7 +2127,7 @@
       "label": "ألغي",
       "handler": "obCancel('+r.id+')",
       "where": "ألغي",
-      "line": 1775,
+      "line": 1772,
       "keys": [
         "زرار",
         "زر"
@@ -2139,7 +2139,7 @@
       "label": "'+(chosen?'شغال — ده المختار':'شغّل ده')+'",
       "handler": "catRun(\\''+r.id+'\\')",
       "where": "'+(chosen?'شغال — ده المختار':'شغّل ده')+'",
-      "line": 2154,
+      "line": 2151,
       "keys": [
         "زرار",
         "زر"
@@ -2151,7 +2151,7 @@
       "label": "احذف",
       "handler": "catDelete(\\''+r.id+'\\')",
       "where": "احذف",
-      "line": 2155,
+      "line": 2152,
       "keys": [
         "زرار",
         "زر"
@@ -2163,7 +2163,7 @@
       "label": "نزّل '+r.sizeLabel+'",
       "handler": "catDownload(\\''+r.id+'\\')",
       "where": "نزّل '+r.sizeLabel+'",
-      "line": 2157,
+      "line": 2154,
       "keys": [
         "زرار",
         "زر"
@@ -2175,7 +2175,7 @@
       "label": "'+(v===1?'مقفولة (1.0)':String(v))+'",
       "handler": "brainGenSet('+v+','+(lastN==null?64:lastN)+')",
       "where": "'+(v===1?'مقفولة (1.0)':String(v))+'",
-      "line": 2614,
+      "line": 2611,
       "keys": [
         "زرار",
         "زر"
@@ -2187,7 +2187,7 @@
       "label": "آخر '+n+' توكن",
       "handler": "brainGenSet('+(pen==null?1.3:pen)+','+n+')",
       "where": "آخر '+n+' توكن",
-      "line": 2618,
+      "line": 2615,
       "keys": [
         "زرار",
         "زر"
@@ -2969,7 +2969,7 @@
       "label": "'+t.label+' · '+t.model+'",
       "handler": "brainPick(\\''+t.tier+'\\')",
       "where": "'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي",
-      "line": 1996,
+      "line": 1993,
       "keys": [
         "زرار",
         "زر"

@@ -1553,16 +1553,13 @@ async function chatsInit(){
 }
 function chatsSave(){return DB.setMeta('chats',CHATS);}
 function chatAutoName(t){var c=CHATS.filter(function(x){return x.id===CUR;})[0];if(c&&c.name===DEFNAME){c.name=String(t).replace(/\s+/g,' ').trim().slice(0,28)||DEFNAME;chatsSave();}}
-/* تعليم الأب (٢٦ ديسمبر): الزرار كان بيسكت وقت الرد (`if(busy){return;}`) — المستخدم بيدوس
-   ومفيش أي رد فعل. دلوقتي الدوسة بتوقف الرد الشغال وتفتح المحادثة الجديدة، والرد المتأخر
-   مايرجعش للمحادثة الجديدة: nvStopTurn بيرفع CHATGEN، وsend() بيقارن turnGen بـCHATGEN قبل
-   أي كتابة في الشات. */
+/* تعليم الأب (٢٦ ديسمبر): الزرار كان بيسكت وقت الرد — دلوقتي بيلغي الرد ويفتح محادثة جديدة، والرد المتأخر مايرجعش (nvStopTurn بيرفع CHATGEN وsend() بيقارنه قبل أي كتابة). */
 async function chatNew(){
   var _stopped=false;
   if(busy){try{nvStopTurn();_stopped=true;}catch(e){}try{await new Promise(function(r){setTimeout(r,60);});}catch(e){}}
   var id='c'+Date.now();CHATS.push({id:id,name:DEFNAME,ts:Date.now()});await chatsSave();
   await chatSwitch(id);
-  if(_stopped){try{nvSay('وقفت الرد اللي كان شغال، وفتحتلك محادثة جديدة.');}catch(e){}}
+  if(_stopped){try{nvSay('اتلغى الرد اللي كان شغال، وفتحتلك محادثة جديدة. التوليد الجاري بيكمل في الخلفية لحد ما يخلص.');}catch(e){}}
 }
 async function chatSwitch(id){
   if(busy){try{nvStopTurn();}catch(e){}try{await new Promise(function(r){setTimeout(r,60);});}catch(e){}}
@@ -3190,9 +3187,12 @@ function nvStopTurn(){
   var id=nvAbortTurn();
   try{CHATGEN++;}catch(e){}
   try{novaSetBusy(false);}catch(e){}
-  try{nvSay(id?'وقفت. مهمة الموبايل اتفضّت، والسؤال اللي بعده مش هيتزنق وراها.':'مفيش مهمة شغالة دلوقتي أقفها.');}catch(e){}
+  try{nvSay(id?'اتلغى الرد. التوليد الجاري بيكمل في الخلفية لحد ما يخلص، والرد بتاعه مش هيتعرض — ولو سألت على طول ممكن يستنى شوية ويرد إن الموبايل لسه بيفكر.':'مفيش رد شغال دلوقتي يتلغي.');}catch(e){}
   return id;
 }
+/* الرد اللي جاي بعد ما الطلب اتلغى (محادثة جديدة، تحويل، أو دوسة إيقاف): ميتعرضش، وميتحفظش في
+   تاريخ المحادثة، فميدخلش سياق السؤال اللي بعده. دالة نقية عشان تتقاس في تست من غير دوم. */
+function nvTurnStale(turnGen,chatGen){return turnGen!==chatGen;}
 /* A bridge that can run a job, or none: there is no second way in, because the synchronous call
    blocks the page and it can run a tool the model asked for. */
 function offlineTextReady(){
@@ -15234,7 +15234,7 @@ function nvTurnPrompt(p){
         }
       }catch(e){}
       try{_tj=await offlineJob('ask',_lsys,text,localBudget());}catch(e){_tj=null;}
-      if(turnGen!==CHATGEN){
+      if(nvTurnStale(turnGen,CHATGEN)){
         try{clearInterval(tint);thinking.classList.remove('think');if(thinking.parentNode){thinking.parentNode.removeChild(thinking);}}catch(e){}
         novaSetBusy(false);return;
       }
@@ -15537,7 +15537,7 @@ function nvTurnPrompt(p){
       await DB.add('model',reply);
       /* The save is the last await of the turn: if the chat changed under it, the answer stays out of
          the history and out of the screen rather than landing in a chat it does not belong to. */
-      if(turnGen!==CHATGEN){novaSetBusy(false);return;}
+      if(nvTurnStale(turnGen,CHATGEN)){novaSetBusy(false);return;}
       HIST.push({role:'model',text:reply,ts:Date.now()});
       if(!liveOn){addActs(thinking,reply,true);refreshActs();}
     }
