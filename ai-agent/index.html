@@ -9137,25 +9137,6 @@ function nvBackupPayload(all){
           notes:nvBackupLs('aiNotes'),tasks:nvBackupLs('aiTasks'),routines:nvBackupLs('aiRoutines'),
           skills:nvBackupLs('aiCustomSkills'),packs:nvBackupLs('aiPacks'),prefs:prefs};
 }
-async function nvBackupData(){
-  if(!window.Android||!Android.saveBackup){return 'مفيش نسخة احتياطية: الجسر مش موجود في النسخة دي من التطبيق.';}
-  var all=[];
-  try{all=await DB.all();}catch(e){return 'مفيش نسخة احتياطية: قراءة المحادثات فشلت ('+String((e&&e.message)||e).slice(0,60)+').';}
-  var payload=nvBackupPayload(all);
-  var data=JSON.stringify(payload);
-  var r={};
-  try{r=JSON.parse(String(Android.saveBackup(btoa(unescape(encodeURIComponent(data))))||''));}catch(e){}
-  if(!r||!r.ok){return 'مفيش نسخة احتياطية: '+((r&&r.why)||'الحفظ فشل من غير سبب واضح')+'.';}
-  /* الحجم اللي رجع هو اللي الملف بقى عليه فعلًا بعد ما اتقرا تاني، مش اللي طلبنا نكتبه. */
-  var wrote=Number(r.bytes||0);
-  if(!r.verified||wrote!==unescape(encodeURIComponent(data)).length){
-    return 'مفيش نسخة احتياطية مضمونة: الملف "'+String(r.name||'')+'" اتحفظ بس مش مطابق للحجم اللي كتبناه. جرّب تاني.';
-  }
-  return 'اتعملت نسخة احتياطية واتقرت بعد الحفظ وطابقت: '+all.length+' رسالة، '+payload.notes.length+
-    ' ملاحظة، '+payload.tasks.length+' مهمة، '+payload.routines.length+' روتين، '+payload.skills.length+
-    ' مهارة، '+Object.keys(payload.prefs).length+' إعداد. اسمها '+String(r.name||'')+' في التنزيلات ('+wrote+' بايت). '+
-    'مفاتيح المزودين وتوكن GitHub مش جواها.';
-}
 async function nvRestoreData(){
   if(!window.Android||!Android.restoreFile){return 'مفيش استرجاع: جسر الاسترجاع مش موجود في النسخة دي من التطبيق.';}
   var go=false;
