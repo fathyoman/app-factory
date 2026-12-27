@@ -32,7 +32,7 @@ const sb = {
 };
 vm.createContext(sb);
 /* ٢٧ ديسمبر: «المختار» بقى من aiBrainTier (nvBrainCatOn)، فالهيلبرز لازم في الساندبوكس. */
-for (const f of ['nvBrainSel', 'nvBrainCatOn', 'brainAllRow', 'brainAllPick']) {
+for (const f of ['nvBrainSel', 'nvBrainCatOn', 'nvCatCacheGet', 'nvCatCacheWarm', 'nvCatCanAsk', 'brainAllRow', 'brainAllPick']) {
   const src = fnSource(f);
   check(src.length > 0, 'الدالة ' + f + ' موجودة');
   vm.runInContext(src, sb);

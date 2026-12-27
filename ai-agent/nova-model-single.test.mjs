@@ -56,7 +56,8 @@ function screen(store, opts = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const fn of ['nvBrainSel', 'nvBrainCatOn', 'nvBrainSelName', 'nvBrainSetSel', 'nvBrainRevert',
-    'nvCatSelName', 'brainSelTier', 'brainOrder', 'brainTierRow', 'brainAllRow']) {
+    'nvCatSelName', 'nvCatCacheGet', 'nvCatCacheWarm', 'nvCatCacheMark', 'nvCatCanAsk',
+    'brainSelTier', 'brainOrder', 'brainTierRow', 'brainAllRow']) {
     vm.runInContext(sliceFn(fn) + '\n;globalThis.' + fn + '=' + fn + ';', ctx);
   }
   ctx.render = () => {
@@ -172,7 +173,7 @@ test('المختار مش نازل: مفتاحه أخضر والنص «مختا�
 
 /* --- ١٠) حذف المختار: الاختيار يتمسح معاه (عيب سلمى) --- */
 test('حذف المختار بيمسح cat:<id> من aiBrainTier (مفيش مفتاح على موديل مش موجود)', () => {
-  const del = sliceFn('catDelete');
+  const del = sliceFn('catDeleteNow');
   assert.match(del, /nvBrainCatOn\(id\)/, 'الحذف مابيسألش إذا ده المختار');
   assert.match(del, /nvBrainSetSel\('auto'\)/, 'الحذف مابيمسحش الاختيار');
   assert.match(del, /brainRefresh\(\);catRefresh\(\)/, 'الحذف مابيحدّثش الشاشة في نفس اللحظة');
