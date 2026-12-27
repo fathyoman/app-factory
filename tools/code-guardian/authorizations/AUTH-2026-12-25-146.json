@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-146",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6ff19e9fe7f029ce902f030fb5f2c756e40650d86f67e0b8294676768b6ca74d"
+  },
+  "reason": "P0 من تليفون فتحي: بلوك الخريطة كان <script type=\"application/json\">، والفاحص اللي على التليفون (nvBundleCheck) بينفّذ new Function على كل بلوك من غير ما يسأل نوعه، فبيرمي «سكربت 64 فيه خطأ صياغة: Unexpected token ':'» ويرفض الحزمة. الإصلاح: البلوك بقى var NV_SELFMAP = {...}; (جافاسكريبت سليمة) والقارئ بيقرا المتغير ويرجع لـJSON.parse للحزم القديمة، وnvScriptBlocks بيتخطى البلوكات اللي نوعها مش جافاسكريبت.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب (٧:٣٧ص و٧:٣٨ص): P0، الإصلاح لازم يخلّي البلوك نفسه جافاسكريبت صحيحة لأن الفاحص القديم على التليفون هو اللي بيحكم، ومعيار القبول nvBundleCheck(الجديدة,'') = ok:true وwhy فاضية بالفاحص من v179/v180.",
+  "user_evidence": [
+    "سكرين شوت من تليفون فتحي: «سكريت 64 فيه خطأ صياغة: Unexpected token»",
+    "قياسي: nvBundleCheck(v180,'') من صفحة v180 = ok:false، why «سكربت 64 فيه خطأ صياغة: Unexpected token ':'»؛ nvBundleCheck(الجديدة,'') = ok:true، why []"
+  ],
+  "approved_at": "2026-12-27T04:50:00+02:00",
+  "expires_at": "2027-01-27T04:50:00+02:00",
+  "guard": false
+}

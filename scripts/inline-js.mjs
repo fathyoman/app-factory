@@ -53,8 +53,14 @@ try {
   if (fs.existsSync(mapPath)) {
     const raw = fs.readFileSync(mapPath, 'utf8');
     const json = JSON.parse(raw);            /* ملف مكسور = فشل بناء، مش حزمة بخريطة فاضية */
-    const tag = '<script id="nvSelfMapData" type="application/json">'
-      + JSON.stringify(json).replace(/<\//g, '<\\/') + '</script>';
+    /* ٢٧ ديسمبر (P0): البلوك كان `type="application/json"`، والفاحص اللي على تليفون فتحي
+       بينفّذ `new Function` على كل بلوك من غير ما يسأل نوعه — فـJSON خام بيرمي
+       `Unexpected token` والحزمة تترفض. والحزمة الجديدة بتتفحص بالكود القديم اللي على
+       التليفون، فإصلاح الفاحص لوحده مش بينفع: البلوك نفسه لازم يبقى جافاسكريبت صحيحة.
+       فبقى `var NV_SELFMAP = {...};` — والفاحص القديم بيعدّيه. */
+    const tag = '<script id="nvSelfMapData">'
+      + 'var NV_SELFMAP = ' + JSON.stringify(json).replace(/<\//g, '<\\/') + ';'
+      + '</script>';
     /* لازم آخر `</body>` في الملف، مش أول واحد: nova-forge.js بيبني صفحة الأداة كنص جوه
        سترينج فيها `</body>`، فأول واحد كان بيقع جوه كود JS — الخريطة كانت بتندس جوه سترينج
        فالوسم مايتعملش أصلًا والـJSON بيقفل السترينج (بوابة v164: ٩٤ كيلو بلوك مش بيتحلل). */

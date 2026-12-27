@@ -91,6 +91,11 @@ test('الحزمة الحقيقية: كل بلوك سكريبت بيتحلل، �
   assert.ok(tagAt > 0, 'وسم الخريطة مش موجود');
   const beforeTag = built.slice(0, tagAt);
   assert.ok(tagAt > beforeTag.toLowerCase().lastIndexOf('</script>'), 'الخريطة جوه بلوك سكريبت');
-  const map = JSON.parse(built.slice(built.indexOf('>', tagAt) + 1, built.indexOf('</script>', tagAt)));
+  /* ٢٧ ديسمبر (P0): البلوك بقى جافاسكريبت (`var NV_SELFMAP = {...};`) بدل JSON خام، لأن الفاحص
+     اللي على تليفون فتحي بينفّذ new Function على كل بلوك. التست بيقبل الشكلين ويفضل يتأكد إن
+     البيانات نفسها بتتحلل. */
+  const blockBody = built.slice(built.indexOf('>', tagAt) + 1, built.indexOf('</script>', tagAt));
+  const jsonText = blockBody.replace(/^\s*var\s+NV_SELFMAP\s*=\s*/, '').replace(/;\s*$/, '');
+  const map = JSON.parse(jsonText);
   assert.ok(map.screens.length > 0, 'خريطة الحزمة فاضية');
 });

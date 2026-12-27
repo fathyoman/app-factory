@@ -4377,7 +4377,11 @@ function nvScriptBlocks(html){
   for(;;){
     OPEN.lastIndex=pos;var o=OPEN.exec(src);if(!o){break;}
     CLOSE.lastIndex=OPEN.lastIndex;var c=CLOSE.exec(src);if(!c){break;}
-    if(o[0].indexOf('src=')<0){out.push(src.slice(OPEN.lastIndex,c.index));}
+    /* ٢٧ ديسمبر (P0): البلوكات اللي نوعها مش جافاسكريبت (JSON، قوالب) مش بتتنفّذ ومش
+       بتتحلل — تخطّيها هنا بيمنع `Unexpected token` على بيانات مش كود. */
+    var _ty=(o[0].match(/type\s*=\s*["']([^"']*)["']/i)||[])[1]||'';
+    var _isJs=!_ty||/^(text|application)\/(java|ecma)script$/i.test(_ty)||/^module$/i.test(_ty);
+    if(o[0].indexOf('src=')<0&&_isJs){out.push(src.slice(OPEN.lastIndex,c.index));}
     pos=CLOSE.lastIndex;
   }
   return out;
@@ -6037,11 +6041,15 @@ function selfMapLoad(){
      القديمة — وإلا الأرقام تبقى صح بس لنسخة مش اللي شغالة. لو الحزمة مفيهاش خريطة، بنرجع
      لملف الـAPK زي الأول. */
   try{
-    var _bm=document.getElementById('nvSelfMapData');
-    if(_bm&&_bm.textContent){
-      var _bj=JSON.parse(_bm.textContent);
-      if(_bj&&_bj.identity){SELFMAP=_bj;window.__nvSelfMapSrc='bundle';return;}
+    /* ٢٧ ديسمبر (P0): بلوك الخريطة بقى جافاسكريبت (`var NV_SELFMAP = {...};`) بدل JSON،
+       عشان الفاحص القديم اللي على تليفون فتحي (`new Function` على كل بلوك) يعدّيه.
+       القارئ بيقرا المتغير الأول، وبيرجع لـJSON.parse للحزم القديمة اللي لسه عند حد. */
+    var _bv=(typeof NV_SELFMAP!=='undefined')?NV_SELFMAP:null;
+    if(!_bv){
+      var _bm=document.getElementById('nvSelfMapData');
+      if(_bm&&_bm.textContent){try{_bv=JSON.parse(_bm.textContent);}catch(e){_bv=null;}}
     }
+    if(_bv&&_bv.identity){SELFMAP=_bv;window.__nvSelfMapSrc='bundle';return;}
   }catch(e){}
   /* معانا خريطة الـAPK خلاص: مش هنعيد الجلب كل محاولة. */
   if(SELFMAP){window.__nvSelfMapSrc=window.__nvSelfMapSrc||'apk';return;}
