@@ -248,13 +248,38 @@ test('رسمة واحدة nvBrainPaint هي اللي بترسم القايمتي
 });
 
 /* --- ١٤ب) الرسم فوري بعد الكتابة، مش بعد ٦٠٠ مللي --- */
-test('بعد الدوسة الشاشة بتترسم فورًا من nvBrainPaint', () => {
+test('بعد الدوسة: قلب فوري للمفتاحين، والرسم الكامل بعده', () => {
+  /* ٢٧ ديسمبر ١١:٠١ — «حلو بس تقيل في التغيير»: اللمسة لازم تبان قبل أي إعادة رسم. */
   const run = sliceFn('catRun');
-  assert.match(run, /nvBrainPaint\(\)/, 'catRun مابيرسمش فورًا بعد الكتابة');
+  assert.match(run, /nvBrainTapPaint\('cat:'\+id\)/, 'catRun مابيقلبش المفتاح في نفس اللمسة');
   const dl = sliceFn('catDownload');
-  assert.match(dl, /nvBrainPaint\(\)/, 'catDownload مابيرسمش فورًا بعد الكتابة');
-  const del = sliceFn('catDelete');
-  assert.match(del, /nvBrainPaint\(\)|brainRefresh\(\)/, 'catDelete مابيرسمش بعد المسح');
+  assert.match(dl, /nvBrainTapPaint\('cat:'\+id\)/, 'catDownload مابيقلبش المفتاح في نفس اللمسة');
+  const pick = sliceFn('brainPick');
+  assert.match(pick, /nvBrainTapPaint\(t\)/, 'brainPick مابيقلبش المفتاح في نفس اللمسة');
+  const mark = sliceFn('nvBrainMark');
+  assert.match(mark, /classList\.toggle\('on',on\)/, 'القلب الفوري مش بيستخدم classList');
+  assert.doesNotMatch(mark, /innerHTML/, 'القلب الفوري بيعيد بناء القايمة');
+  const tap = sliceFn('nvBrainTapPaint');
+  assert.match(tap, /requestAnimationFrame/, 'الرسم الكامل مش مؤجّل لإطار');
+  assert.match(tap, /nvBrainMark\(sel\)/, 'اللمسة مابتدأش بالقلب الفوري');
+});
+
+/* --- ١٨) زرار تنزيل للمختار اللي لسه مش نازل: على الصف وفي سطر الحالة --- */
+test('المختار اللي مش نازل عنده زرار «نزّل» على صفه', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { installed: false });
+  const row = c.brainAllRow(CATS[0], false, 'cat:gemma-3-270m');
+  assert.match(row, /catDownload\('gemma-3-270m'\)/, 'مفيش زرار تنزيل على صف المختار');
+  assert.match(row, /نزّل/, 'الزرار مش مكتوب عليه نزّل');
+  assert.match(row, /event\.stopPropagation\(\)/, 'الزرار هيدوس الصف كمان');
+  const off = c.brainAllRow(CATS[1], false, 'cat:gemma-3-270m');
+  assert.doesNotMatch(off, /catDownload\(/, 'زرار تنزيل ظهر على صف مش مختار');
+});
+
+test('سطر الحالة فيه زرار تنزيل للمختار غير المنزّل', () => {
+  const ref = sliceFn('brainRefresh');
+  assert.match(ref, /_b\.textContent='نزّل '/, 'سطر الحالة مافيهوش زرار تنزيل');
+  assert.match(ref, /catDownload\(_cid\)/, 'زرار سطر الحالة مش بينزّل موديل الكتالوج');
+  assert.match(ref, /brainDl\(\)/, 'زرار سطر الحالة مش بينزّل حجم');
 });
 
 /* --- ١٥) التنزيل بيحدّث القايمتين (مش الكتالوج بس) --- */
