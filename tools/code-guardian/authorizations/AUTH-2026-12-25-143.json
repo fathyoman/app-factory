@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-143",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "3b2d48e64d95cc953f91d0da74954208e9ad462d58335f8a1026b26b324745da"
+  },
+  "reason": "rebase فرع السكرول على main: البصمة الناتجة اتحاد تعديل رفة السكرول (نافذة ١٢٠ مللي + __nvLastSH عند الإضافة) مع إصلاح link_check اللي دخل main في 1c884d9f. index.html اندمج من غير تعارض؛ التعارض كان في selfmap.json وSELF.md (ملفات مولّدة) واتولّدوا من جديد بـgen-selfmap. الحارس 0.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب (٦:٤٩ص): rebase على main + AUTH للبصمة الجديدة على الفرع نفسه قبل الدفع.",
+  "user_evidence": [
+    "الأب ٦:٤٩ص: «اعمل rebase لـv174-scroll على main» و«ضيف الـAUTH بتاعها على الفرع نفسه، قبل الدفع»",
+    "index.html اندمج من غير تعارض (تعديل السكرول في 10385-10409، وتعديل link_check في 8451/9318)"
+  ],
+  "approved_at": "2026-12-27T04:30:00+02:00",
+  "expires_at": "2027-01-27T04:30:00+02:00",
+  "guard": false
+}

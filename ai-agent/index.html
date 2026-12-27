@@ -10391,6 +10391,9 @@ function nvScrollHook(){
     if(sh!==window.__nvLastSH){window.__nvLastSH=sh;return;}
     if(Date.now()-(window.__nvMutateAt||0)<150){return;}
     window.__nvUserPinned=nvAtBottom();
+    /* ٢٧ ديسمبر (البوابة): لمسة المستخدم بتتسجل بوقتها، والـrAF بتاعنا ما يثبّتش بعدها
+       في نفس التيك — وإلا الشاشة بتترعش وتنسحب من تحت إيده وهو بيقرا. */
+    window.__nvUserScrollAt=Date.now();
   });}catch(e){}
 }
 function nvPinBottom(force){
@@ -10398,7 +10401,10 @@ function nvPinBottom(force){
     if(!force&&!nvAtBottom()){return;}
     window.__nvMutateAt=Date.now();
     chat.scrollTop=chat.scrollHeight;
-    try{requestAnimationFrame(function(){try{if(force||nvAtBottom()){window.__nvMutateAt=Date.now();chat.scrollTop=chat.scrollHeight;}}catch(e){}});}catch(e){}
+    try{requestAnimationFrame(function(){try{
+      if(Date.now()-(window.__nvUserScrollAt||0)<120){return;}
+      if(force||nvAtBottom()){window.__nvMutateAt=Date.now();chat.scrollTop=chat.scrollHeight;}
+    }catch(e){}});}catch(e){}
   }catch(e){}
 }
 function addStep(text){
@@ -10409,6 +10415,8 @@ function addStep(text){
   nvScrollHook();
   window.__nvMutateAt=Date.now();
   chat.appendChild(d);
+  /* ارتفاع المحتوى اتغيّر عندنا — بنسجّله فورًا عشان تمريرة المستخدم اللي بعدها تتحسب صح. */
+  try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
   return d;
 }
