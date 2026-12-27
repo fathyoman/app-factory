@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-25-137",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "8df428244512099303ae2b45d72dfd442b421f67882fdac2249baa773e1f853d"
+  },
+  "reason": "raw_text لصفر: NV_RAW_ARGS زوّد speak · schedule_reminder · open_link · share_text · play_music · take_photo · stop_music، وNV_RAW_OK زوّد list_reminders. وأي أداة مش متصنّفة بترجّع نص خام بقت تفشل صريح بكود tool_error برسالة «الأداة رجّعت نص من غير ما تعلن نتيجتها» — مش raw_text (ده الاسم اللي بنقيسه بصفر) ومش bad_args (المدخل مش غلط). ٩٢٤ + ٩٥٢ خضرا.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ («شوف اللى ناقص وعمله» + «اعمل»، ٢٧ ديسمبر ١:٥٣ص) — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» (١:٥٣:٤٣ص) و269664029 «اعمل» (١:٥٤:٠٤ص). الأب (٢:١٧ص و٢:٢٣ص و٢:٢٤ص و٢:٢٦ص و٢:٢٩ص و٢:٤١ص و٢:٥١ص): الحكم على نتيجة الأداة مش على نص الموديل، أي أداة رجّعت فشل → الفقاعة تبدأ بسطر الحقيقة، الشيك الستاتيكي في الـCI، وself_check يعدّي على الحدّ.",
+  "user_evidence": [
+    "البوابة: raw_text = ١ في «جسر مش موجود» (speak) و٩ في «جسر بيرد فاضي»: speak · schedule_reminder · open_link · share_text · device_info · play_music · stop_music · take_photo · list_reminders",
+    "الأب: «fallback في آخر nvToolClassify — أي أداة جديدة مش متصنّفة تفشل صريح بدل ما تبقى لا نجاح ولا فشل»"
+  ],
+  "approved_at": "2026-12-27T03:52:00+02:00",
+  "expires_at": "2027-01-27T03:52:00+02:00",
+  "guard": false
+}
