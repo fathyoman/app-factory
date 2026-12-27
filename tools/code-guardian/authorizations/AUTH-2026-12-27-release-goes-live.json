@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-27-release-goes-live",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "efb395398d5f04f3862114c276f26b9ef71af7260a806c7dc77c3bffd1f67973"
+  },
+  "reason": "قاعدة فتحي (٢٧ ديسمبر): أي نسخة تنزل تبقى هي الشغالة على طول. publish-release.yml: الافتراضي prerelease=false ومعاه --latest، والـprerelease بقى اختيار صريح. وكمان خطوة إعادة بصم الحارس بقت تتحمل main المحمي: لو الدفع المباشر اترفض (وكانت قبل النشر، يعني كانت هتمنع الإصدار نفسه) الترقية بتروح على فرع + PR بدل ما تسقّط النشر. السبب: nova-1372 اتنشرت prerelease والصفحة بترفض الـprerelease فما اتعرضش كتحديث. مع التغيير: ReleaseWorkflowTest.everyReleaseGoesLiveWhenItIsPublished و ai-agent/updater-prerelease.test.mjs (سيناريو: نسخة كاملة منشورة بتتعرض كتحديث على طول).",
+  "approved_by": "الوكيل (task) — بتعليم الأب المباشر، مش توقيع المالك على التعديل",
+  "owner_authorization": "فتحي، ٢٧ ديسمبر ٢٠٢٦ ١:٣٣م (تليجرام، رسالة 274024628): «انا نزلتها وثبتها بس عايزه تنزل حزمه على الحارس ده ان اي نسخه تنزل تطبق دلوقتي».",
+  "user_evidence": [
+    "فتحي — ٢٧ ديسمبر ٢٠٢٦، ١:٣٣م، تليجرام، رسالة 274024628."
+  ],
+  "approved_at": "2026-12-27T13:30:00+02:00",
+  "expires_at": "2027-01-27T13:40:00+02:00",
+  "guard": false
+}

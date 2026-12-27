@@ -16,11 +16,12 @@ on:
         description: 'Release title (defaults to the tag when empty)'
         required: true
       prerelease:
-        description: 'Mark it pre-release and keep it off the latest release (a build for a phone to try)'
+        description: 'Opt-in only, leave false: mark it pre-release and keep it off the latest release. The default is a live release.'
         required: true
-        default: 'true'
+        default: 'false'
 permissions:
   contents: write
+  pull-requests: write
   actions: read
 jobs:
   publish:
@@ -235,17 +236,38 @@ jobs:
           fi
           git add tools/code-guardian
           git commit -m "guardian: reseal after the release (by publish-release.yml)"
-          git push origin HEAD:main
+          # main محمي (٢٧ ديسمبر، طلب فتحي): الدفع المباشر مرفوض. والخطوة دي قبل النشر، ففشلها
+          # معناه مفيش نسخة تنزل خالص. عشان كده الرفض مابيسقّطش الشغل: الترقية بتروح على فرع
+          # وPR، ولو ده كمان مش قادر يتم بنكتب WARN بالنص بدل ما نسكت.
+          if git push origin HEAD:main; then
+            echo "reseal pushed to main"
+          else
+            BR="guardian/reseal-${{ inputs.tag }}"
+            if git push origin "HEAD:refs/heads/$BR"; then
+              gh pr create --base main --head "$BR" \
+                --title "guardian: reseal after ${{ inputs.tag }}" \
+                --body "إعادة بصم الحارس بعد نشر ${{ inputs.tag }} — تلقائي من publish-release.yml، لأن main محمي والدفع المباشر مرفوض." \
+                || echo "WARN: reseal branch $BR is pushed but the PR could not be opened; open it by hand"
+            else
+              echo "WARN: main is protected and the reseal branch could not be pushed; run guardian reseal in the next PR"
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Hash and publish release
         run: |
           apk=$(find dl -name '*.apk' | head -1)
           test -n "$apk" || { echo 'no apk found'; exit 1; }
           sha256sum "$apk" | tee apk.sha256
-          # A build someone is about to install and try is a pre-release: it is published so the APK
-          # can be downloaded without a GitHub login, and it stays off the latest release until
-          # whoever tested it says it is the one. --latest=false is what keeps /releases/latest on
-          # the previous build.
-          FLAGS=""
+          # القاعدة (٢٧ ديسمبر، طلب فتحي): أي نسخة تنزل تبقى هي الشغالة على طول.
+          # السبب: الصفحة بترفض أي prerelease (nvUpFind في ai-agent/index.html)، فنسخة تتنشر
+          # prerelease معناها نسخة موجودة ومحدش بيعرضها كتحديث — ده اللي حصل مع nova-1372:
+          # اتنشرت prerelease والتطبيق فضل يقول لفتحي «إنت على أحدث نسخة (1370)».
+          # فالافتراضي بقى نسخة كاملة و--latest صريح. الـprerelease لسه موجود، بس اختيار
+          # صريح بإيد واحدة (prerelease=true)، مش الافتراضي.
+          # Every release goes live the moment it is published: default is a full release with
+          # --latest. A pre-release is an explicit opt-in, never the default.
+          FLAGS="--latest"
           if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease --latest=false"; fi
           gh release create "${{ inputs.tag }}" "$apk" apk.sha256 -R "${{ github.repository }}" \
             --title "${{ inputs.title || inputs.tag }}" \

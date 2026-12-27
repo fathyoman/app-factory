@@ -4,6 +4,12 @@
 
 Nova is an Android assistant (Egyptian Arabic). It is a hybrid app: the UI and agent logic are a web page in a WebView, and phone control is a native Java/Kotlin layer.
 
+> **قواعد المصنع إلزامية:** [`.github/FACTORY-RULES.md`](.github/FACTORY-RULES.md) — اقراه قبل أي شغل.
+> الكتابة على `main` لفتحي وبيان وسلمى بس، وأي نسخة تنزل تبقى هي الشغالة على طول (مفيش prerelease مستني ترقية).
+>
+> **Factory rules are mandatory:** read `.github/FACTORY-RULES.md` before your first commit. Only Fathy,
+> Bayan and Salma may push to `main`, and every release goes live the moment it is published.
+
 ## الشكل العام / Layout
 
 | المسار | الدور |

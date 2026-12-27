@@ -92,16 +92,26 @@ class ReleaseWorkflowTest {
     }
 
     @Test
-    fun aBuildForAPhoneToTryIsPublishedAsAPreRelease() {
-        /* The APK has to be downloadable without a GitHub login (artifacts need one), and a build
-           nobody has installed yet must not become the latest release: 1284 stays latest until the
-           person testing 1287 says it is the one. */
+    fun everyReleaseGoesLiveWhenItIsPublished() {
+        /* القاعدة (٢٧ ديسمبر، طلب فتحي): أي نسخة تنزل تبقى هي الشغالة على طول.
+           nova-1372 اتنشرت prerelease، والصفحة بترفض أي prerelease، فالتطبيق قال لفتحي
+           «إنت على أحدث نسخة (1370)» و1372 منشورة وموجودة. الافتراضي بقى نسخة كاملة
+           ومعلّمة latest، والـprerelease بقى اختيار صريح مش الافتراضي. */
         val text = workflow()
         val publish = text.substring(text.indexOf("Hash and publish release"))
-        assertTrue("the release is created without --prerelease", publish.contains("--prerelease"))
-        assertTrue("the release would take over the latest tag", publish.contains("--latest=false"))
-        assertTrue("the flag is not driven by an input", text.contains("prerelease:"))
-        assertTrue("the pre-release default is not true", Regex("prerelease:[\\s\\S]{0,200}?default: 'true'").containsMatchIn(text))
+        assertTrue("the default publish path does not mark the release as latest", publish.contains("FLAGS=\"--latest\""))
+        assertTrue("the pre-release input is gone", text.contains("prerelease:"))
+        assertTrue(
+            "the pre-release default is still true: a published build would sit waiting for someone to promote it",
+            !Regex("prerelease:[\\s\\S]{0,400}?default: 'true'").containsMatchIn(text)
+        )
+        assertTrue(
+            "the pre-release default is not false",
+            Regex("prerelease:[\\s\\S]{0,400}?default: 'false'").containsMatchIn(text)
+        )
+        /* المسار الصريح لسه موجود: حد عايز نسخة تجريبية بإيده يقدر. بس مش الافتراضي. */
+        assertTrue("the explicit pre-release path is gone", publish.contains("--prerelease") && publish.contains("--latest=false"))
+        assertTrue("the pre-release flags are not gated on the input", publish.contains("inputs.prerelease"))
     }
 
     @Test
