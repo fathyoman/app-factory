@@ -1,0 +1,24 @@
+{
+  "id": "AUTH-g02-unknown-tool-d80ef329",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "d80ef3291ac25b2cc911112516dda26a2c37df6d4151f4951466edbf706e644d"
+  },
+  "reason": "G-02: أداة غير معروفة بقت unknown_tool وبره ليدجر المهمة — بند من حملة الـ95 عيب اللي فتحي وافق عليها بكلمة «اعمل»",
+  "approved_by": "+201552229503 (فتحي محمد) — أمر بتنفيذ الحملة، مش موافقة على ملف بعينه.",
+  "approved_at": "2026-12-27T01:54:04+02:00",
+  "expires_at": "2026-12-28T01:54:04+02:00",
+  "guard": false,
+  "approval_message_id": "269664029",
+  "approval_channel": "telegram",
+  "approval_author": "+201552229503",
+  "approval_message_ts": "2026-12-27T01:54:04+02:00",
+  "user_evidence": "أمر بتنفيذ حملة الـ٩٥ عيب — رسالة 269664029 بتاريخ ٢٧ ديسمبر ١:٥٤:٠٤ ص بتوقيت القاهرة، نصها «اعمل». (الرسالة أمر تنفيذ للإصلاحات المرتّبة، مش موافقة على ملف بعينه.)",
+  "index_sha256": "d80ef3291ac25b2cc911112516dda26a2c37df6d4151f4951466edbf706e644d"
+}
