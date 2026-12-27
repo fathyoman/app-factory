@@ -214,26 +214,32 @@ function findChrome() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function harnessPage(candidate, i) {
+function harnessPage(candidate, i, gateMode) {
   const payload = JSON.stringify(candidate).replace(/</g, '\\u003c');
+  /* وضعان على نفس الهيكل: الفحص الخام (nvFullProbe) للتستات اللي بتقيس الشاشات، والقرار
+     الحقيقي (nvFullCheck) للتستات اللي بتقيس APPLY/REJECT. الهيكل واحد عشان ما يبقاش
+     فيه نسختين من نفس السطور تتحرك لوحدها. */
+  const body = gateMode
+    ? 'nvFullCheck(cand,null).then(function(rep){back({ok:rep.ok,bad:rep.bad,warn:rep.warn,errors:(rep.probe&&rep.probe.errors)||[]});})'
+    : 'var plan=nvFullPlan(cand);plan.wait=2000;'
+      + 'nvFullProbe(cand,plan).then(back).catch(function(e){back({ran:false,ok:false,bad:["الفحص وقع: "+String(e&&e.message||e)],errors:[],screens:[]});});';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
     + '<script>' + src + '</script>'
     + '<script type="application/json" id="cand">' + payload + '</script>'
     + '<script>'
     + 'var cand=JSON.parse(document.getElementById("cand").textContent);'
     + 'function back(o){try{fetch("/r?i=' + i + '",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});}catch(e){}}'
-    + 'try{var plan=nvFullPlan(cand);plan.wait=2000;'
-    + 'nvFullProbe(cand,plan).then(back).catch(function(e){back({ran:false,ok:false,bad:["الفحص وقع: "+String(e&&e.message||e)],errors:[],screens:[]});});}'
+    + 'try{' + body + '}'
     + 'catch(e){back({ran:false,ok:false,bad:["الفحص وقع: "+String(e&&e.message||e)],errors:[],screens:[]});}'
     + '</script></body></html>';
 }
 
 /* نسخة واحدة من Chrome لكل حالة، بالترتيب: التابات المتعددة في headless ما كانتش بتحمّل
    كل الصفحات، والتحميل المتوازي كان بيأثر على تستات تانية. بيرجّع null لو مفيش Chrome. */
-async function probeOne(candidate) {
+async function probeOne(candidate, gateMode) {
   const bin = findChrome();
   if (!bin) return null;
-  const html = harnessPage(candidate, 0);
+  const html = harnessPage(candidate, 0, gateMode);
   let deliver = null;
   const got = new Promise((res) => { deliver = res; });
   const server = createServer((req, res) => {
@@ -307,6 +313,71 @@ test('التشغيل الفعلي: نسخة ما بتقلعش بترفض', async
   assert.ok(r, 'ما رجّعتش نتيجة');
   assert.equal(r.ok, false, 'نسخة ما بتقلعش عدّت التشغيل');
   assert.match(badText(r), /قلعتش|شاشات مش بتفتح/);
+});
+
+/* ---------- ٤ب) خطأ JavaScript وقت التشغيل = رفض، والمعروف بس هو اللي بيعدّي ----------
+ * عيب ٢٧ ديسمبر (v156): حزمة فيها throw بعد <head> اترفضت في التقرير واتطبقت في الواقع.
+ * اللي بيتقاس هنا بالظبط:
+ *  (١) throw في أول سكربت → رفض · (٢) throw في سكربت تاني (غير متزامن) → رفض
+ *  (٣) حزمة سليمة → تطبيق · (٤) persist لوحده (خطأ الساندبوكس المعروف) → مش رفض
+ *  (٥) خطأ حقيقي ورا ٤ تكرارات لـpersist → رفض (التكرار ما بيزوّقش اللي وراه)
+ * المسطرة والأرقام: /workspace/nova-qa/measure-gate.mjs (قياس على v179 وv183 في Chrome). */
+
+const PERSIST_MSG = "promise: Failed to execute 'persist' on 'StorageManager': The operation is not supported in this context.";
+const THROW_FIRST = shipped.replace(/<head[^>]*>/i, (m) => m + '<script>throw new Error("boom-first");</script>');
+/* بعد آخر سكربت في الصفحة: الصفحة مابتقفلش سكربتها عند </body>، فالحقن هناك بيكسر سكربت
+   قايم (اتقاس: SyntaxError بدل الخطأ المقصود). الإلحاق في آخر الملف بيدخل كسكربت لوحده. */
+const THROW_LATER = shipped + '<script>setTimeout(function(){throw new Error("boom-later");},50);</script>';
+const PERSIST_ONLY = shipped.replace(/<head[^>]*>/i, (m) => m + '<script>try{navigator.storage.persist();}catch(e){}</script>');
+
+/* الحكم من دالة الصفحة نفسها، بفحص تشغيل مُحاكى — عشان يبقى مقاسًا من غير Chrome. */
+async function decideWith(errors, bad) {
+  const saved = G.nvFullProbe;
+  G.nvFullProbe = async () => ({ ran: true, ok: true, bad: bad || [], errors, screens: [{ id: 'settings', ok: true }] });
+  try { return await G.nvFullCheck(shipped, shipped); }
+  finally { G.nvFullProbe = saved; }
+}
+
+test('خطأ الساندبوكس المعروف لوحده مش رفض', async () => {
+  const r = await decideWith([PERSIST_MSG]);
+  assert.equal(r.ok, true, 'persist لوحده رفض الحزمة: ' + badText(r));
+  assert.ok(r.warn.some((w) => /معروف/.test(w)), 'المعروف ما اتسجلش في الـwarn');
+});
+
+test('خطأ حقيقي ورا ٤ تكرارات لـpersist = رفض (التكرار ما بيزوّقش اللي وراه)', async () => {
+  const r = await decideWith([PERSIST_MSG, PERSIST_MSG, PERSIST_MSG, PERSIST_MSG, 'error: Uncaught Error: boom-hidden']);
+  assert.equal(r.ok, false, 'الخطأ الحقيقي اتخبّى ورا المعروف');
+  assert.match(badText(r), /boom-hidden/);
+});
+
+test('التشغيل الفعلي: throw في أول سكربت بترفض الحزمة', async (t) => {
+  assert.notEqual(THROW_FIRST, shipped, 'مفيش <head> أعدّل بعده');
+  const r = await probeOne(THROW_FIRST, true);
+  if (!r) { t.skip('مفيش Chrome على الجهاز'); return; }
+  assert.equal(r.ok, false, 'حزمة فيها throw في أول سكربت عدّت');
+  assert.match(JSON.stringify(r.errors), /boom-first/, 'الخطأ ما اتجمعش: ' + JSON.stringify(r.errors));
+});
+
+test('التشغيل الفعلي: throw في سكربت تاني بترفض الحزمة', async (t) => {
+  assert.notEqual(THROW_LATER, shipped, 'مفيش </body> أعدّل عنده');
+  const r = await probeOne(THROW_LATER, true);
+  if (!r) { t.skip('مفيش Chrome على الجهاز'); return; }
+  assert.equal(r.ok, false, 'حزمة فيها throw متأخر عدّت');
+  assert.match(JSON.stringify(r.errors), /boom-later/, 'الخطأ ما اتجمعش: ' + JSON.stringify(r.errors));
+});
+
+test('التشغيل الفعلي: الحزمة السليمة بتتطبق، وأخطاؤها كلها معروفة', async (t) => {
+  const r = await probeOne(shipped, true);
+  if (!r) { t.skip('مفيش Chrome على الجهاز'); return; }
+  assert.equal(r.ok, true, 'الحزمة السليمة اترفضت: ' + JSON.stringify(r.bad || r.errors));
+  const unknown = (r.errors || []).filter((e) => !G.nvProbeErrKnown(String(e)));
+  assert.deepEqual(unknown, [], 'خطأ مش معروف في حزمة سليمة (كان هيرفضها): ' + JSON.stringify(unknown));
+});
+
+test('التشغيل الفعلي: persist لوحده مش رفض', async (t) => {
+  const r = await probeOne(PERSIST_ONLY, true);
+  if (!r) { t.skip('مفيش Chrome على الجهاز'); return; }
+  assert.equal(r.ok, true, 'persist لوحده رفض الحزمة');
 });
 
 /* ---------- ٥) البوابة بتقارن بمصدر مشحون، وعناصر وقت التشغيل مش «اتشالت» ---------- */
