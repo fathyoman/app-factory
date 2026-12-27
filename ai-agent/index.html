@@ -7399,6 +7399,14 @@ function nvToolNorm(v){
      raw_text — لا نجاح ولا فشل — لحد ما تتلفّف في غلاف. */
   var _raw=nvToolRes('raw_text',v);_raw.ok=false;_raw.aborted=true;return _raw;
 }
+/* مدخل مطلوب ناقص = bad_args باسم المدخل، مش نص فيه «undefined».
+   البوابة شافت ٧ أدوات بتطبع «اتعمل مشروع undefined» و«اتسجل 0 دقيقة على undefined» —
+   السبب إن النداء جه من غير المدخل والأداة بنت النص على حاله. */
+function nvNeedArg(a,key,label){
+  var v=a?a[key]:undefined;
+  if(v==null||String(v).trim()===''){return nvToolFail('bad_args','محتاج '+label+' عشان أنفّذ الطلب — النداء جه من غير '+label+'.');}
+  return null;
+}
 /* النص اللي بيروح للموديل من الغلاف. الغلاف بيفضل للتحكم، والنص بيتقري. */
 function nvToolWire(v){
   if(typeof v==='string'){return String(v);}
@@ -8438,13 +8446,14 @@ async function novaY(name,a){
     var sel=hl.filter(function(x){return !a.kind||x.k===a.kind;}).slice(-15);
     return nvToolOk(sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل');
   }
-  if(name==='asset_add'){var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
+  if(name==='asset_add'){var _ga=nvNeedArg(a,'name','اسم الأصل');if(_ga){return _ga;}var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
   if(name==='asset_list'){
     var al=L('aiAssets');if(!al.length){return nvToolOk('مفيش أصول مسجلة');}
     var td=new Date(day()),dl=function(s){return s?Math.round((new Date(s)-td)/86400000):null;};
     return al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n');
   }
   if(name==='lab_log'){
+    var _gl=nvNeedArg(a,'experiment','اسم التجربة');if(_gl){return _gl;}
     var lb=L('aiLab');
     if(a.note||a.value!==undefined){lb.push({ts:Date.now(),x:a.experiment,n:a.note||'',v:a.value===undefined?null:Number(a.value),u:a.unit||''});S('aiLab',lb);}
     var es=lb.filter(function(x){return x.x===a.experiment;}),vs=es.filter(function(x){return x.v!==null;}).map(function(x){return x.v;});
@@ -8499,8 +8508,10 @@ function novaX(name,a){
     var av=l7.reduce(function(s,x){return s+x.s;},0)/l7.length;
     return 'آخر '+l7.length+' أيام، المتوسط '+av.toFixed(1)+'/10\n'+l7.map(function(x){return x.d+': '+x.s+(x.i?' | أحسّن: '+x.i:'');}).join('\n');
   }
-  if(name==='project_new'){var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return 'المشروع موجود';}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return 'اتعمل مشروع '+a.name;}
+  if(name==='project_new'){var _gp=nvNeedArg(a,'name','اسم المشروع');if(_gp){return _gp;}var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return 'المشروع موجود';}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return 'اتعمل مشروع '+a.name;}
   if(name==='project_task'||name==='project_status'||name==='project_log'){
+    /* project_status من غير اسم = يسرد كل المشاريع (مقبول). الباقي محتاج اسم. */
+    if(name!=='project_status'){var _gn=nvNeedArg(a,'name','اسم المشروع');if(_gn){return _gn;}}
     var ps=L('aiProjects');
     if(name==='project_status'&&!a.name){return nvToolOk(ps.length?ps.map(function(p){var d=p.tasks.filter(function(t){return t.done;}).length;return p.name+': '+(p.tasks.length?Math.round(d/p.tasks.length*100):0)+'%';}).join('\n'):'مفيش مشاريع');}
     var p2=ps.filter(function(x){return x.name===a.name;})[0];if(!p2){return nvToolFail('not_found','مفيش مشروع بالاسم ده');}
@@ -8515,14 +8526,14 @@ function novaX(name,a){
     if(name==='project_log'){return a.entry?nvToolOk('اتسجل'):nvToolFail('bad_args','مفيش مدخل');}
     return nvToolOk(p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | '));
   }
-  if(name==='time_log'){var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return 'اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity;}
+  if(name==='time_log'){var _gt=nvNeedArg(a,'activity','اسم النشاط');if(_gt){return _gt;}var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return 'اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity;}
   if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return nvToolOk(ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل');}
   if(name==='compare_text'){
     var x1=String(a.a||'').split('\n'),y1=String(a.b||'').split('\n'),sx={},sy={};x1.forEach(function(l){sx[l]=1;});y1.forEach(function(l){sy[l]=1;});
     var rm=x1.filter(function(l){return l.trim()&&!sy[l];}),ad=y1.filter(function(l){return l.trim()&&!sx[l];});
     return 'اتشال '+rm.length+' سطر، واتضاف '+ad.length+' سطر\n'+rm.slice(0,40).map(function(l){return '- '+l;}).concat(ad.slice(0,40).map(function(l){return '+ '+l;})).join('\n');
   }
-  if(name==='kb_add'){var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return 'اتحفظ في المكتبة: '+a.title;}
+  if(name==='kb_add'){var _gk=nvNeedArg(a,'title','عنوان الملاحظة');if(_gk){return _gk;}var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return 'اتحفظ في المكتبة: '+a.title;}
   if(name==='salma_search'){
     /* قاعدة الكتب: كل رد بيطلع من مقطع، ولو مفيش مقطع فوق العتبة بيرجع «مفيش» —
        مش الموديل بيكمّل من عنده. الحالات كلها في nova-knowledge.js. */
@@ -8669,7 +8680,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];}
+function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];THINK.notRun=[];}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -9296,13 +9307,14 @@ async function novaY(name,a){
     var sel=hl.filter(function(x){return !a.kind||x.k===a.kind;}).slice(-15);
     return nvToolOk(sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل');
   }
-  if(name==='asset_add'){var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
+  if(name==='asset_add'){var _ga=nvNeedArg(a,'name','اسم الأصل');if(_ga){return _ga;}var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
   if(name==='asset_list'){
     var al=L('aiAssets');if(!al.length){return nvToolOk('مفيش أصول مسجلة');}
     var td=new Date(day()),dl=function(s){return s?Math.round((new Date(s)-td)/86400000):null;};
     return al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n');
   }
   if(name==='lab_log'){
+    var _gl=nvNeedArg(a,'experiment','اسم التجربة');if(_gl){return _gl;}
     var lb=L('aiLab');
     if(a.note||a.value!==undefined){lb.push({ts:Date.now(),x:a.experiment,n:a.note||'',v:a.value===undefined?null:Number(a.value),u:a.unit||''});S('aiLab',lb);}
     var es=lb.filter(function(x){return x.x===a.experiment;}),vs=es.filter(function(x){return x.v!==null;}).map(function(x){return x.v;});
@@ -9425,7 +9437,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];}
+function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];THINK.notRun=[];}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -9495,6 +9507,11 @@ function nvTruthLines(){
     (THINK.degraded||[]).forEach(function(f){
       var why=String(f.why||'').replace(/\s+/g,' ').trim().slice(0,200).replace(/[\s.؟!،]+$/,'');
       out.push('ناقص: '+f.name+(why?(' — '+why):'')+'. الباقي تم.');
+    });
+    /* ٢٧ ديسمبر (الأب): الفقاعة لازم تعرض كل أداة ما عملتش شغلها — اللي وقفنا قبلها كمان،
+       وإلا «٣ أدوات فشلت» بيبان «سطرين» والثالث مختفي. */
+    (THINK.notRun||[]).forEach(function(n){
+      out.push('ماتنفّذش: '+String(n)+' — وقفت بعد فشلين عشان ما أفضلش ألف في حلقة.');
     });
   }catch(e){}
   return out;
@@ -10311,12 +10328,51 @@ async function openUrl(url){
   if(full.length>cap){out.note='الصفحة طويلة ('+full.length+' حرف)، قريت أول '+cap+' ولخصتهم.';}
   return out;
 }
+/* الشات بينزل لآخر المحتوى بنفسه. البوابة قاست scrollTop=0 وscrollHeight>clientHeight بعد
+   ما addStep حطّ آخر سطر: أي عنصر بيتشال وبيتضاف تاني (أزرار آخر رسالة) بيقصّر المحتوى لحظة،
+   وscrollTop بيتحدّد بـ0 ومايرجعش. فبنعيد التثبيت بعد الرسم، مش بنستنى إن حد يعمله. */
+function nvAtBottom(){
+  try{return (chat.scrollHeight-chat.scrollTop-chat.clientHeight)<60;}catch(e){return true;}
+}
+/* ٢٧ ديسمبر (البوابة): تلات حالات لازم تتفرّق —
+   (أ) المستخدم واقف تحت → ينزل مع كل سطر. (ب) بيقرا فوق → الشاشة ماتتحركش.
+   (ج) مسار الدور بيرجّع scrollTop لصفر لوحده (عنصر بيتشال وبيتضاف) → لازم ينزل.
+   التفرقة: بنسجّل «المستخدم واقف تحت؟» من تمرير المستخدم بس، وبنستثني التمرير اللي بيحصل
+   في نفس لحظة تغييرنا للـDOM (ده رسم عندنا مش سحب منه). */
+function nvScrollHook(){
+  if(window.__nvScrollHooked){return;}
+  window.__nvScrollHooked=1;
+  if(window.__nvUserPinned===undefined){window.__nvUserPinned=true;}
+  window.__nvMutateAt=window.__nvMutateAt||0;
+  window.__nvLastSH=0;
+  try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
+  try{chat.addEventListener('scroll',function(){
+    var sh=0;try{sh=chat.scrollHeight;}catch(e){return;}
+    /* المحتوى نفسه اتغيّر (عنصر اتضاف أو اتشال) = الرسم بتاعنا، مش سحب منه.
+       المستخدم بيسحب من غير ما scrollHeight يتغيّر — ده اللي بيحدّد إذا كان واقف تحت. */
+    if(sh!==window.__nvLastSH){window.__nvLastSH=sh;return;}
+    if(Date.now()-(window.__nvMutateAt||0)<150){return;}
+    window.__nvUserPinned=nvAtBottom();
+  });}catch(e){}
+}
+function nvPinBottom(force){
+  try{
+    if(!force&&!nvAtBottom()){return;}
+    window.__nvMutateAt=Date.now();
+    chat.scrollTop=chat.scrollHeight;
+    try{requestAnimationFrame(function(){try{if(force||nvAtBottom()){window.__nvMutateAt=Date.now();chat.scrollTop=chat.scrollHeight;}}catch(e){}});}catch(e){}
+  }catch(e){}
+}
 function addStep(text){
   text=String(text==null?'':text).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u2612\u2615-\u2712\u2715-\u27BF\u2B50\uFE0F]/gu,'').replace(/\s{2,}/g,' ').replace(/^\s+/,'');
   var d=document.createElement('div');
   d.style.cssText='color:#a9b4c8;font-size:13px;line-height:1.6;margin:3px 0 3px 16px';
   d.textContent='• '+text;
-  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+  nvScrollHook();
+  window.__nvMutateAt=Date.now();
+  chat.appendChild(d);
+  if(window.__nvUserPinned!==false){nvPinBottom(true);}
+  return d;
 }
 /* ===== مهمة على الموبايل من الشات =====
    الحلقة نفسها موجودة في الطبقة الأصلية من زمان (AgentLoop: تقرا الشاشة، الموديل يختار فعل
@@ -11529,12 +11585,20 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
       st.textContent+=(_env&&_env.ok)?' \u2713':' \u26a0';return {functionResponse:{name:fc.name,response:{result:nvToolWire(result)}},__env:_env};}
     var allRO=calls.every(function(c){return NV_RO[c.functionCall.name];});
     planFor(calls);
-    if(allRO&&calls.length>1){resps=await Promise.all(calls.map(runOne));}else{
+    if(allRO&&calls.length>1){
+      resps=await Promise.all(calls.map(runOne));
+      /* المسار المتوازي كان بيعدّي من غير failCap خالص: فشل أداة هنا ماكانش بيوصل لسطر الحقيقة. */
+      for(var pi=0;pi<resps.length;pi++){try{failCap(calls[pi].functionCall.name,resps[pi].__env);}catch(e){}}
+    }else{
       var _stopG=null;
       for(var ci=0;ci<calls.length;ci++){
         resps.push(await runOne(calls[ci]));
         _stopG=failCap(calls[ci].functionCall.name,resps[resps.length-1].__env);
-        if(_stopG){resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});break;}
+        if(_stopG){
+          resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});
+          for(var ri=ci+1;ri<calls.length;ri++){try{THINK.notRun.push(calls[ri].functionCall.name);}catch(e){}}
+          break;
+        }
       }
     }
     resps.forEach(function(x){try{delete x.__env;}catch(e){}});
@@ -11583,7 +11647,11 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
       st.textContent+=(_envO&&_envO.ok)?' ✓':' ⚠';
       convo.push({role:'tool',tool_call_id:tc.id,content:nvToolWire(result)});
       var _stopO=failCap(tc.function.name,_envO);
-      if(_stopO){convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});break;}
+      if(_stopO){
+        convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});
+        for(var oi=ci+1;oi<calls.length;oi++){try{THINK.notRun.push(calls[oi].function.name);}catch(e){}}
+        break;
+      }
     }
   }
   return {ok:true,reply:nvTruthFirst(reply)};
@@ -16089,6 +16157,8 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
+  /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
+  if(window.__nvUserPinned!==false){nvPinBottom(true);}
   }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 

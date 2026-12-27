@@ -138,6 +138,18 @@ const tests = {
     thinkReset();
     if (doneLine('كلام عادي') !== 'كلام عادي') return fail('a clean reply was dropped');
     pass('a failed tool leaves the truth line alone');`,
+
+  /* ٢٧ ديسمبر (الأب): «لو ٣ أدوات فشلت، لازم يكون فيه ٣ سطور». اللي وقفنا قبلها كمان بتاخد سطر. */
+  t9_every_tool_gets_a_line: `
+    thinkReset();
+    failCap('a_tool', nvToolFail('tool_error', 'فشل'));
+    failCap('b_tool', nvToolFail('tool_error', 'فشل'));
+    THINK.notRun.push('send_telegram');
+    const out = nvTruthFirst('');
+    const lines = out.split('\\n').filter(Boolean);
+    if (lines.length !== 3) return fail('three tools did not get three lines: ' + out);
+    if (!/ماتنفّذش: send_telegram/.test(out)) return fail('the tool that never ran is missing: ' + out);
+    pass('every tool that did not do its job has a line');`,
 };
 
 let bad = 0;
