@@ -55,11 +55,13 @@ test('كود بره المجموعة يتحول tool_error', () => {
   assert.equal(pair(outcome(nvFail('alarm_not_armed', 'نص'))), 'fail/tool_error');
 });
 
-test('نص من غير إعلان = نجاح (مفيش تخمين)', () => {
-  assert.equal(pair(outcome('اتحفظت ملاحظة: كذا')), 'ok/');
-  assert.equal(pair(outcome('الفلاش مش متاح في النسخة دي.')), 'ok/', 'لسه بيستنتج من النص');
-  assert.equal(pair(outcome('أداة غير معروفة: x')), 'ok/', 'لسه بيستنتج من النص');
-  assert.equal(pair(outcome('{"ok":false,"code":"tool_error"}')), 'ok/', 'لسه بيفك JSON نص');
+/* ٢٧ ديسمبر (بوابة): العقد اتغيّر. النص الخام بقى محايد بكود raw_text — لا نجاح ولا فشل —
+   لأن «نص = نجاح» كانت هي اللي بتخلي «مفيش قراءة ملف» تتسجل نجاح. ومفيش أي استنتاج من النص. */
+test('نص من غير إعلان = محايد بكود raw_text (مفيش تخمين)', () => {
+  assert.equal(pair(outcome('اتحفظت ملاحظة: كذا')), 'aborted/raw_text');
+  assert.equal(pair(outcome('الفلاش مش متاح في النسخة دي.')), 'aborted/raw_text', 'لسه بيستنتج من النص');
+  assert.equal(pair(outcome('أداة غير معروفة: x')), 'aborted/raw_text', 'لسه بيستنتج من النص');
+  assert.equal(pair(outcome('{"ok":false,"code":"tool_error"}')), 'aborted/raw_text', 'لسه بيفك JSON نص');
 });
 
 test('{ok:false} صريح = فشل بكوده، وundefined = not_found', () => {

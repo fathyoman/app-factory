@@ -347,13 +347,16 @@ test('الغلاف بيفضل غلاف بعد JSON.stringify', () => {
   assert.equal(JSON.parse(JSON.stringify(sb.__o('تمام'))).ok, true);
   assert.equal(sb.__n({ ok: false, code: 'timeout', text: 'خد وقت' }).code, 'timeout');
   assert.equal(sb.__n({ a: 1 }).text, '{"a":1}', 'كائن عادي لازم يتحوّل JSON مش [object Object]');
-  assert.equal(sb.__n('نص حر').ok, true, 'نص من غير إعلان = نجاح (بالتصميم)');
+  /* ٢٧ ديسمبر (بوابة): النص الخام مش نجاح — محايد بكود raw_text. */
+  const raw = sb.__n('نص حر');
+  assert.equal(raw.ok, false, 'النص الخام اتحوّل نجاح');
+  assert.equal(raw.code, 'raw_text', 'النص الخام مش بكود raw_text');
 });
 
 test('bad_args موجود في مجموعة الأكواد', () => {
   const at = page.indexOf('var NV_TOOL_CODES=');
   const line = page.slice(at, at + 300);
-  for (const c of ['ok', 'missing_bridge', 'no_bridge', 'tool_error', 'timeout', 'not_found', 'denied', 'degraded', 'bad_args']) {
+  for (const c of ['ok', 'missing_bridge', 'no_bridge', 'tool_error', 'timeout', 'not_found', 'denied', 'degraded', 'bad_args', 'raw_text']) {
     assert.ok(line.indexOf(c + ':1') > 0, 'الكود ' + c + ' مش موجود');
   }
 });

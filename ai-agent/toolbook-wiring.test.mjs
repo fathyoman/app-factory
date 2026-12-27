@@ -43,7 +43,7 @@ const CORE = between(C0, C1);
 /* ٢٧ ديسمبر: الأداة بترجّع غلاف، فالصندوق محتاج الغلاف الحقيقي من الصفحة. */
 /* النص اللي المستخدم بيشوفه: من الغلاف لو رجّع غلاف، وإلا النص نفسه. */
 const tx = (v) => (v && typeof v === 'object' && typeof v.text === 'string') ? v.text : String(v);
-const ENVSRC = PAGE.slice(PAGE.indexOf('var NV_TOOL_CODES='), PAGE.indexOf('function nvToolNorm('));
+const ENVSRC = PAGE.slice(PAGE.indexOf('var NV_TOOL_CODES='), PAGE.indexOf('function nvToolOutcomeOf('));
 const FORGE_MAKE = between(F0, F1);
 const DEFINE_LOCAL = between(D0, D1);
 
@@ -130,6 +130,16 @@ test('السطر مركّب في صفوف القوالب والمحلية وفي
 function corePage(opts) {
   const o = opts || {};
   const c = page(o);
+  /* ٢٧ ديسمبر: العقد بقى إن الأداة بترجّع غلاف. التستات دي بتقيس السلوك (سجل/رفض/فشل/نجاح)،
+     فبتغذّي غلاف — والافتراضي نجاح صريح مش نص خام. */
+  const inner = o.runToolInner || (async () => ({ ok: true, code: 'ok', text: 'تم' }));
+  c.runToolInner = async (n, a) => {
+    const r = await inner(n, a);
+    /* undefined/الدوال بتفضل زي ما هي: undefined معناها «مفيش أداة»، مش نص «undefined». */
+    if (r === undefined || r === null) return r;
+    if (typeof r === 'object') return r;
+    return c.nvToolOk(String(r));
+  };
   c.gateKind = o.gateKind || ((n) => (n === 'nv_demo' ? 'read' : 'write'));
   c.ledgerKey = (n, a) => n + ':' + JSON.stringify(a || {});
   c.TASKLEDGER = o.TASKLEDGER || {};
@@ -143,8 +153,7 @@ function corePage(opts) {
   c.gateSnap = () => null;
   c.gateRestore = () => true;
   c.gateBroken = () => '';
-  c.runToolInner = o.runToolInner || (async () => 'تم');
-  vm.runInContext(CORE + '\n;globalThis.runToolCore=runToolCore;', c);
+  vm.runInContext(ENVSRC + '\n' + CORE + '\n;globalThis.runToolCore=runToolCore;', c);
   return c;
 }
 
@@ -171,6 +180,19 @@ test('خروج runToolCore بيسجّل: نجاح، رفض، وفشل بكود �
   assert.equal(f.code, 'tool_error');
   assert.equal(f.fails, 1);
   assert.equal(f.okAt, 0, 'الفشل مش نجاح');
+});
+
+test('أداة رجّعت غلاف فشل ما بتعدّيش نجاح ولا بتسجّل «آخر تشغيل ناجح»', async () => {
+  /* ٢٧ ديسمبر (بوابة): ده اللي التست القديم كان بيحميه بالعكس — أداة فشلها صريح لازم تتسجل فشل. */
+  const c = corePage({});
+  c.runToolInner = async () => c.nvToolFail('missing_bridge', 'الجسر مش في النسخة دي من التطبيق.');
+  await c.runToolCore('nv_demo', {});
+  const e = c.NovaToolbook.entry('nv_demo');
+  assert.equal(e.out, 'fail', 'فشل الغلاف اتسجل نجاح');
+  /* مكتبة السجل ليها مجموعة أكوادها؛ اللي بيتقاس هنا إن الفشل ما بقاش نجاح ولا «آخر تشغيل ناجح». */
+  assert.ok(['missing_bridge', 'unknown'].includes(e.code), 'الكود ضاع: ' + e.code);
+  assert.equal(e.okAt, 0, 'اتسجل «آخر تشغيل ناجح» على فشل');
+  assert.equal(e.fails, 1);
 });
 
 test('السجل ما بيحملش أي بيانات: لا args ولا نص خطأ ولا كلام مستخدم', async () => {
@@ -371,7 +393,7 @@ test('الرفض ما بيبنيش، وتكرار الطلب من غير تأك�
   assert.match(b, /مفيش حاجة اتبنت/);
 });
 
-test('النتيجة صريحة: {ok:false} فشل بكوده، وundefined مش موجودة، والنص نجاح', async () => {
+test('النتيجة صريحة: {ok:false} فشل بكوده، undefined مش موجودة، والنص الخام محايد (raw_text)', async () => {
   const c = corePage({ runToolInner: async () => ({ ok: false, code: 'timeout', why: 'مقدرتش' }) });
   await c.runToolCore('nv_demo', {});
   let e = c.NovaToolbook.entry('nv_demo');
@@ -394,6 +416,14 @@ test('النتيجة صريحة: {ok:false} فشل بكوده، وundefined مش
   const c3 = corePage({ runToolInner: async () => ({ ok: true }) });
   await c3.runToolCore('nv_demo', {});
   assert.equal(c3.NovaToolbook.entry('nv_demo').out, 'ok');
+
+  /* ٢٧ ديسمبر (بوابة): النص الخام مش نجاح — محايد بكود raw_text. الحكم على الكود مش على الاسم. */
+  const raw = c3.nvToolNorm('مفيش قراءة ملف: الجسر مش موجود في النسخة دي.');
+  assert.equal(raw.ok, false, 'النص الخام اتحوّل نجاح');
+  assert.equal(raw.code, 'raw_text', 'النص الخام مش بكود raw_text');
+  const rawOut = c3.nvToolOutcomeOf(raw);
+  assert.equal(rawOut.outcome, 'aborted');
+  assert.equal(rawOut.code, 'raw_text');
 
   const c4 = corePage({ runToolInner: async () => ({ something: 1 }) });
   await c4.runToolCore('nv_demo', {});

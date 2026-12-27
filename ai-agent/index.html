@@ -7396,7 +7396,9 @@ function nvToolNorm(v){
   if(v===undefined||v===null){return nvToolFail('not_found','الأداة دي مارجّعتش نتيجة.');}
   /* كائن عادي من أداة: النص بتاعه هو JSON بتاعه، مش «[object Object]». */
   if(typeof v==='object'){var _j='';try{_j=JSON.stringify(v);}catch(e){_j='';}return nvToolNeutral(_j||String(v&&v.text!=null?v.text:v));}
-  return nvToolOk(v);
+  /* ٢٧ ديسمبر (بوابة): نص خام مش نجاح. الأداة اللي مابتعرفش إعلان نتيجتها بترجع محايدة بكود
+     raw_text — لا نجاح ولا فشل — لحد ما تتلفّف في غلاف. */
+  var _raw=nvToolRes('raw_text',v);_raw.ok=false;_raw.aborted=true;return _raw;
 }
 /* النص اللي بيروح للموديل من الغلاف. الغلاف بيفضل للتحكم، والنص بيتقري. */
 function nvToolWire(v){
