@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCiRunId, duplicatedAddedLines, resolveToken } from '../scripts/push-barrier.mjs';
+import { parseCiRunId, duplicatedAddedLines, resolveToken, resolveRepo } from '../scripts/push-barrier.mjs';
 
 test('رسالة دمج فيها CI: <run-id> بتتقري', () => {
   assert.equal(parseCiRunId('ادمج 396871f5\n\nCI: 52073007437'), '52073007437');
@@ -30,4 +30,13 @@ test('التوكن الممرّر بيكسب، ومفيش توكن بيرجع ف
   const t = resolveToken('');
   assert.ok(t === '' || typeof t === 'string', 'الرجوع لازم يبقى نص فاضي أو توكن من gh، مش استثناء');
   if (saved !== undefined) process.env.GITHUB_TOKEN = saved;
+});
+
+test('الريبو بيتعرف من origin لو الإعداد مش موجود (الـhook المحلي)', () => {
+  const saved = process.env.GITHUB_REPOSITORY;
+  delete process.env.GITHUB_REPOSITORY;
+  const r = resolveRepo('');
+  assert.match(r, /^[^/]+\/[^/]+$/, 'لازم يرجّع owner/name من origin: ' + r);
+  assert.ok(!/\.git$/.test(r), 'من غير .git في الآخر: ' + r);
+  if (saved !== undefined) process.env.GITHUB_REPOSITORY = saved;
 });

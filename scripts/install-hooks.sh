@@ -20,3 +20,7 @@ fi
 git config core.hooksPath .githooks
 echo "تمام: core.hooksPath = .githooks · الـhook جاهز ويشتغل قبل كل دفع."
 echo "التوكن: GITHUB_TOKEN، أو gh auth login — الـhook بيقرا gh لوحده."
+# البيئة ممكن تفرض -c core.hooksPath=/dev/null على سطر الأوامر، وأي -c بعده بيكسب.
+# السطر ده بيرجّع المسار الأمين من غير ما تلمس أي إعداد:
+echo "لو الـhook ماشتغلش (بيئة بتفرض core.hooksPath=/dev/null)، ادفع بالشكل ده:"
+echo "  git -c core.hooksPath=.githooks push origin HEAD"
