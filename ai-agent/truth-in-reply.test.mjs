@@ -75,13 +75,15 @@ test('رد الموديل اللي بيدّعي النجاح: الادّعاء �
   assert.ok(out.indexOf('restore_data') >= 0);
 });
 
-test('رد الموديل اللي بيقول الحقيقة: ما يتغيّرش', () => {
+/* ٢٧ ديسمبر (الأب): القاعدة بقت «لما أداة تفشل، كلام الموديل يتشال خالص» — حتى لو رده صادق.
+   السبب إن الحكم على الصدق مش آلي: رد اتكتب قبل ما الموديل يشوف الفشل مضمون إنه مايعرفوش. */
+test('رد الموديل بيتشال لما أداة تفشل — حتى لو رده صادق', () => {
   const x = box();
   x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
   const honest = 'مقدرتش أرجّع النسخة، الاسترجاع فشل في النص.';
   const out = x.truthFirst(honest);
-  assert.equal(out.split('\n')[0].indexOf('مش تم'), 0, 'سطر الحقيقة مش الأول حتى مع رد صادق: ' + out);
-  assert.ok(out.indexOf(honest) > 0, 'رد الموديل الصادق اتشال');
+  assert.equal(out.split('\n')[0].indexOf('مش تم'), 0, 'سطر الحقيقة مش الأول: ' + out);
+  assert.equal(out.indexOf(honest), -1, 'رد الموديل فضل تحت سطر الحقيقة: ' + out);
 });
 
 test('نجح جزئيًا (degraded) مش نجاح كامل ومش فشل', () => {
@@ -159,12 +161,12 @@ test('الفقاعة ما تقولش «تم» لو فيه فشل: الترتيب
   assert.ok(shown.indexOf('restore_data') >= 0);
 });
 
-test('رد الموديل اللي فيه تفاصيل مفيدة: التفاصيل بتفضل بعد سطر الفشل', () => {
+test('تفاصيل الموديل بتتشال مع سطر الفشل', () => {
   const x = box();
   x.failCap('nvBackupData', { ok: false, code: 'tool_error', why: 'الحفظ فشل' });
   const shown = x.truthFirst('تم. الملفات اللي جربت أحفظها: المحادثات والملاحظات.');
   assert.ok(shown.split('\n')[0].indexOf('فشل') >= 0, 'سطر الفشل مش الأول');
-  assert.ok(shown.indexOf('المحادثات والملاحظات') > 0, 'التفاصيل اتشالت مع الجملة الغلط');
+  assert.equal(shown.indexOf('المحادثات والملاحظات'), -1, 'تفاصيل الموديل فضلت: ' + shown);
 });
 
 test('JSON مش ظرف أداة ما يتحسبش فشل (محتوى ملف فيه ok:false)', () => {
@@ -177,7 +179,7 @@ test('JSON مش ظرف أداة ما يتحسبش فشل (محتوى ملف في
   assert.equal(x.verdict({ ok: false, code: 'tool_error', why: 'وقع' }).state, 'fail');
 });
 
-test('أكتر من أداة فاشلة: سطر لكل واحدة، وبعدهم نص الموديل', () => {
+test('أكتر من أداة فاشلة: سطر لكل واحدة، ومفيش نص موديل', () => {
   const x = box();
   x.failCap('schedule_reminder', { ok: false, code: 'tool_error', why: 'مفيش منبه' });
   x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
@@ -185,7 +187,7 @@ test('أكتر من أداة فاشلة: سطر لكل واحدة، وبعدهم
   const lines = out.split('\n');
   assert.ok(/مش تم/.test(lines[0]) && lines[0].indexOf('schedule_reminder') >= 0, 'سطر أول مش للأداة الأولى');
   assert.ok(/مش تم/.test(lines[1]) && lines[1].indexOf('restore_data') >= 0, 'سطر تاني مش للأداة التانية');
-  assert.ok(out.indexOf('الملفات في المجلد') > 0, 'التفاصيل المفيدة اتشالت');
+  assert.equal(lines.length, 2, 'فيه سطور زيادة (نص الموديل) تحت سطر الحقيقة: ' + out);
 });
 
 test('degraded مربوطة بأداة حقيقية في الكود (مش كلمة)', () => {

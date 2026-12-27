@@ -123,6 +123,21 @@ const tests = {
     if (!e1.__nvHadTruth) return fail('the composer did not flag the error it composed');
     if (nvErrLine(e1).indexOf('خطأ: ') === 0) return fail('the flag was ignored and the prefix came back: ' + nvErrLine(e1));
     pass('the bubble reads the flag, not the wording');`,
+
+  /* ٢٧ ديسمبر (الأب): تحت سطر الحقيقة مفيش كلام موديل. رده اتكتب قبل ما يشوف الفشل،
+     فوجوده معناه فقاعة بتناقض نفسها («مش تم» وبعدها «ظبطت المنبه»). */
+  t8_model_text_is_dropped_on_failure: `
+    thinkReset();
+    failCap('schedule_reminder', nvToolFail('tool_error', 'مقدرتش أظبط المنبه'));
+    const lying = doneLine('تمام يا فتحي، ظبطت المنبه وهيصحّيك ٩ الصبح.');
+    if (/ظبطت المنبه/.test(lying)) return fail('the model lie survived under the truth line: ' + lying);
+    if (!/^مش تم:/.test(lying)) return fail('the truth line is not first: ' + lying);
+    const ui = nvTruthFirst('المنبه اتظبط، بس ممكن يتأخر دقيقة.');
+    if (/اتظبط/.test(ui)) return fail('the UI kept the model text: ' + ui);
+    if (!/^مش تم:/.test(ui)) return fail('the UI lost the truth line: ' + ui);
+    thinkReset();
+    if (doneLine('كلام عادي') !== 'كلام عادي') return fail('a clean reply was dropped');
+    pass('a failed tool leaves the truth line alone');`,
 };
 
 let bad = 0;
