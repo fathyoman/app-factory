@@ -14,9 +14,12 @@ import { page, sliceFn } from './page-test-harness.mjs';
 /* --- ١) الدوسة على صف كتالوج بتكتب الاختيار مكان ما الشاشة بتقراه --- */
 test('الدوسة على صف كتالوج بتكتب aiBrainTier = cat:<id>', () => {
   const catRun = sliceFn('catRun');
-  assert.match(catRun, /localStorage\.setItem\('aiBrainTier','cat:'\+id\)/, 'الاختيار مش بيتحفظ في aiBrainTier');
+  /* ٢٧ ديسمبر: الكتابة بقت من مكان واحد (nvBrainSetSel) عشان الاختيار يبقى قيمة واحدة،
+     والفشل بيرجّع الحالة بدل ما يسيب المحرك على موديل والشاشة على غيره. */
+  assert.match(catRun, /nvBrainSetSel\('cat:'\+id\)/, 'الاختيار مش بيتحفظ في aiBrainTier من المصدر الواحد');
   assert.match(catRun, /catalogSelect/, 'الاختيار مش بيتبعت للجسر');
-  assert.match(catRun, /catch\(e\)\{catMsg\(id,'الموديل اتشغّل في المحرك، بس مش قادر أحفظ اختياره/, 'فشل الحفظ صامت');
+  assert.match(catRun, /nvCatSelectBack\(_w\.prev\)/, 'فشل الحفظ مابيرجّعش الجسر للاختيار القديم');
+  assert.match(catRun, /catMsg\(id,'مش قادر أحفظ الاختيار/, 'فشل الحفظ صامت');
 });
 
 test('السويتش بيعكس اختيار الكتالوج (مش بيفضل على التلاتة)', () => {
@@ -87,7 +90,8 @@ function pickWorld(store, throwOnSet) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(sliceFn('brainPick'), ctx);
+  vm.runInContext(['nvBrainSel', 'nvBrainSetSel', 'nvBrainRevert', 'nvBrainSelName', 'nvCatSelName']
+    .map((f) => sliceFn(f)).join('\n') + '\n' + sliceFn('brainPick'), ctx);
   return { ctx, said, store, run: (c) => vm.runInContext(c, ctx) };
 }
 

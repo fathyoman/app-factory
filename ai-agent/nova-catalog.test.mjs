@@ -207,6 +207,8 @@ function pageWorld(extra = {}) {
     nvSay() {},
     brainRefresh() {},
     setTimeout() {},
+    /* ٢٧ ديسمبر: اختيار الموديل بيتخزن في aiBrainTier — الساندبوكس لازم يبقى فيه تخزين. */
+    localStorage: { _v: {}, getItem(k) { return this._v[k] === undefined ? null : this._v[k]; }, setItem(k, v) { this._v[k] = String(v); }, removeItem(k) { delete this._v[k]; } },
     ...extra
   };
   ctx.window = ctx;
@@ -222,6 +224,11 @@ function pageWorld(extra = {}) {
   const nvBEnd = PAGE.indexOf('function brB(');
   assert.ok(nvA > 0 && nvBEnd > nvA, 'nvB مش موجودة في الصفحة');
   vm.runInContext(PAGE.slice(nvA, nvBEnd), ctx);
+  /* ٢٧ ديسمبر: «المختار» بقى من aiBrainTier مش من الجسر — الهيلبرز لازم قبل مقطع الكتالوج. */
+  const hA = PAGE.indexOf('function nvBrainSel(');
+  const hB = PAGE.indexOf('/* ترتيب الصفوف:');
+  assert.ok(hA > 0 && hB > hA, 'مقطع الاختيار الواحد مش موجود في الصفحة');
+  vm.runInContext(PAGE.slice(hA, hB), ctx);
   vm.runInContext(PAGE.slice(a, b), ctx);
   return ctx;
 }

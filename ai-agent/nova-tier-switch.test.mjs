@@ -108,12 +108,15 @@ function fnSource(name) {
     brainLast: { tier: '0.6b', runTier: '0.6b' },
   };
   vm.createContext(ctx);
-  vm.runInContext(fnSource('brainPick') + '\n;globalThis.__pick=brainPick;', ctx);
+  /* ٢٧ ديسمبر: القاعدة اتغيّرت بعد سكرين شوت المفتاحين — الجسر لما يرفض التشغيل، الاختيار
+     بيرجع للحالة اللي قبله، والرسالة بتقول السبب. مفيش مفتاح ON على حاجة ماشتغلتش. */
+  vm.runInContext(['nvBrainSel', 'nvBrainSetSel', 'nvBrainRevert', 'nvBrainSelName', 'nvCatSelName']
+    .map((f) => fnSource(f)).join('\n') + '\n' + fnSource('brainPick') + '\n;globalThis.__pick=brainPick;', ctx);
   ctx.__pick('1.7b');
-  check(store.aiBrainTier === '1.7b', 'الجسر رفض ← الاختيار لسه محفوظ في aiBrainTier');
-  check(refreshes >= 1, 'الجسر رفض ← الشاشة اتعاد رسمها عشان السويتش يوري الاختيار');
+  check(store.aiBrainTier !== '1.7b', 'الجسر رفض ← المفتاح لسه على الحجم اللي ماشتغلتش');
+  check(refreshes >= 1, 'الجسر رفض ← الشاشة اتعاد رسمها عشان المفتاح يرجع');
   const said = msgs.join(' | ');
-  check(/اختيارك اتحفظ/.test(said), 'الجسر رفض ← الرسالة بتقول إن الاختيار اتحفظ');
+  check(/رجعت لـ/.test(said), 'الجسر رفض ← الرسالة مابتقولش رجع لإيه');
   check(/الرام مش كفاية/.test(said), 'الجسر رفض ← الرسالة بتقول السبب اللي رجع من الجسر');
 }
 
@@ -145,10 +148,11 @@ function fnSource(name) {
     .map((l, i) => ({ n: i + 1, l }))
     .filter((x) => /setItem\('aiBrainTier'/.test(x.l))
     .map((x) => x.n);
-  /* ٢٧ ديسمبر: الكاتب الرابع مقصود — صف الكتالوج بقى اختيار حقيقي بيكتب aiBrainTier='cat:<id>'.
-     قبله كان الاختيار بيتكتب في الجسر بس وبيتمسح من التخزين في أول إعادة تحميل. */
+  /* ٢٧ ديسمبر: الكتابة بقت من مكان واحد (nvBrainSetSel) + رجوع الحالة (nvBrainRevert)،
+     فصف الكتالوج والمستوى بيكتبوا من نفس المصدر وبنفس القيمة الواحدة. */
   check(writers.length === 4, 'عدد كتاب aiBrainTier اتغيّر من غير ما حد يقول (لقينا ' + writers.length + ')');
-  check(page.split('\n').some((l) => /setItem\('aiBrainTier','cat:'\+id\)/.test(l)), 'كاتب الكتالوج مش موجود');
+  check(page.split('\n').some((l) => /localStorage\.setItem\('aiBrainTier',sel\)/.test(l)), 'كاتب المصدر الواحد مش موجود');
+  check(/nvBrainSetSel\('cat:'\+id\)/.test(page), 'صف الكتالوج مش بيكتب من المصدر الواحد');
   const pickAt = page.indexOf('function brainPick(');
   check(writers.some((n) => page.slice(0, page.indexOf('\n', page.split('\n').slice(0, n).join('\n').length)).length > pickAt),
     'brainPick واحد من الكتاب (اختيار المستخدم نفسه)');

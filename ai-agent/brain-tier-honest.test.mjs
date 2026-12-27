@@ -21,7 +21,8 @@ const bad = (m) => { failed++; console.log('FAIL: ' + m); };
    saying why, and a slice that stops short would fail for the wrong reason */
 const pickStart = PAGE.indexOf('function brainPick(');
 const pick = PAGE.slice(pickStart, PAGE.indexOf('\nfunction ', pickStart + 1));
-const saveAt = pick.indexOf("localStorage.setItem('aiBrainTier'");
+/* ٢٧ ديسمبر: الحفظ بقى من مكان واحد (nvBrainSetSel) — الشرط هو الترتيب مش اسم السطر. */
+const saveAt = pick.indexOf("nvBrainSetSel(t)");
 const callAt = pick.indexOf('b.setTier('); // the call itself: the guard above mentions the name too
 if (saveAt >= 0 && callAt > saveAt) ok('brainPick saves the choice before it calls setTier');
 else bad('brainPick calls setTier before saving the choice');
