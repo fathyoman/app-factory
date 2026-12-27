@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2026-12-25-133",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "9fefb85f3509becc26ba289e9065aa6453b30e023c0ce9e208b394b9b333740a"
+  },
+  "reason": "(١) الشات بينزل لآخر المحتوى: nvPinBottom + nvAtBottom، addStep بيثبّت بعد الإضافة ولو كان قريب من الآخر، وآخر الرد بيثبّت بالعافية — لأن إعادة رسم أزرار آخر رسالة بتقصّر المحتوى لحظة وscrollTop بيتحدّد بـ0. مقيس في كروم: ٣٠ سطر → scrollTop 330 = scrollHeight-clientHeight (gap 0). (٢) ٧ أدوات بتطبع «undefined»: nvNeedArg بترجّع bad_args باسم المدخل. مقيس في كروم: project_new/project_task/time_log/kb_add/asset_add/lab_log كلهم bad_args، وproject_status وtime_report بيرجّعوا ok لأن القايمة فاضية شرعيًا. ٩٢٤ + ٩٥٢ خضرا.",
+  "approved_by": "الوكيل (main) بموجب تفويض فتحي العام على قايمة الـ٩٥ («شوف اللى ناقص وعمله» + «اعمل»، ٢٧ ديسمبر ١:٥٣ص) — مش توقيع فتحي على التعديل نفسه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» (١:٥٣:٤٣ص) و269664029 «اعمل» (١:٥٤:٠٤ص). الأب (٢:١٧ص و٢:٢٣ص و٢:٢٤ص و٢:٢٦ص و٢:٢٩ص و٢:٤١ص و٢:٥١ص): الحكم على نتيجة الأداة مش على نص الموديل، أي أداة رجّعت فشل → الفقاعة تبدأ بسطر الحقيقة، الشيك الستاتيكي في الـCI، وself_check يعدّي على الحدّ.",
+  "user_evidence": [
+    "البوابة: scrollTop=0 وscrollHeight 565 > clientHeight 524 وآخر سطر مقطوع (ظاهر ٨ بكسل)",
+    "البوابة: ٧ أدوات بتطبع undefined (project_new · project_task · project_status · time_log · kb_add · asset_add · lab_log)",
+    "الأب: «دوّر على اللي بيصفّر scrollTop بعد addStep وصلّحه»"
+  ],
+  "approved_at": "2026-12-27T03:00:00+02:00",
+  "expires_at": "2027-01-27T03:00:00+02:00",
+  "guard": false
+}
