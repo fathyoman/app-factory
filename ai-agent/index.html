@@ -2270,7 +2270,17 @@ function catRun(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). رجعت لـ'+nvBrainSelName(_w.prev)+' — جرّب تفضّي مساحة.');
     return;
   }
-  setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
+  setTimeout(function(){
+    try{brainRefresh();catRefresh();}catch(e){}
+    /* setTier بيرفض بصمت لو الـpin مش موجود (NovaBrain.kt:823) — فبنسأل المحرك عن اللي
+       شغّال فعلًا، ولو مش هو المختار بنقول كده بالكلام بدل ما نسيب المفتاح لوحده. */
+    try{
+      var _j=brainLast||{};var _run=String(_j.runTier||_j.tier||'');
+      if(_run&&_run!=='cat:'+id&&String(_j.state||'')!=='DOWNLOADING'){
+        catMsg(id,'الاختيار اتحفظ، بس المحرك ماردّش على الموديل ده'+(id?(' ('+id+')'):'')+'. يمكن ملفه مش موجود على الموبايل — جرّب تنزّله تاني.');
+      }
+    }catch(e){}
+  },600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
 function catDelete(id){
@@ -2282,7 +2292,12 @@ function catDelete(id){
   var res=null;
   try{res=JSON.parse(nvB('catalogDelete').catalogDelete()||'null');}catch(e){res=null;}
   if(!res||!res.ok){catMsg(id,'ماحصلش حذف: '+((res&&res.why)||'الجسر ماردّش'));return;}
-  catMsg(id,'اتمسح. اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
+  /* لو اللي اتمسح هو المختار، الاختيار لازم يتمسح معاه: «cat:<id>» فاضل في التخزين بيعني
+     مفتاح أخضر على موديل مش موجود (عيب سلمى، ٢٧ ديسمبر). */
+  var _wasChosen=nvBrainCatOn(id);
+  if(_wasChosen){ nvBrainSetSel('auto'); }
+  catMsg(id,(_wasChosen?'اتمسح، واختياره اتشال — ':'اتمسح. ')+'اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
+  try{brainRefresh();catRefresh();}catch(e){}
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
 /* القايمة الكاملة جوه «حجم الموديل»: كل موديلات الكتالوج (٥٧) تحت التلاتة المثبتين، من الأقوى
@@ -19687,6 +19702,13 @@ window.vvTest=vvTest;
       /* «cat:<id>» اختيار من كتالوج الموديلات، واختيار حقيقي زي التلاتة. كان بيتمسح هنا في أول
          إعادة تحميل، وده اللي خلّى «قفل الموديل مش بيقل» (٢٧ ديسمبر). */
       if(t&&TIERS.indexOf(t)<0&&String(t).indexOf('cat:')!==0){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto');}
+      /* «cat:<id>» لموديل مش موجود في الكتالوج = مفتاح على حاجة مش موجودة. بنمسحه بس لو
+         الكتالوج متاح وعارفين إنه مش فيه — الجهل مش دليل. */
+      else if(t&&String(t).indexOf('cat:')===0){
+        var _cid=String(t).slice(4),_known=null;
+        try{var _N=window.NovaCatalog;if(_N&&_N.catalog){var _L=_N.catalog()||[];_known=false;for(var _i=0;_i<_L.length;_i++){if(_L[_i]&&_L[_i].id===_cid){_known=true;break;}}}}catch(e){_known=null;}
+        if(_known===false){localStorage.removeItem('aiBrainTier');fixed.push('tier '+t+' -> auto (الموديل مش في الكتالوج)');}
+      }
     }catch(e){}
     window.__nvCleanFixes=fixed;
     if(fixed.length){log('اتصلح: '+fixed.join(' · '));}
