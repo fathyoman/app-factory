@@ -147,13 +147,13 @@ function corePage(opts) {
 test('خروج runToolCore بيسجّل: نجاح، رفض، وفشل بكود محدود', async () => {
   const c = corePage({ GATECHECK: { nv_other: () => 'مش مسموح دلوقتي' } });
   const out = await c.runToolCore('nv_demo', { q: 'حاجة' });
-  assert.equal(out, 'تم');
+  assert.equal(String(out), 'تم');
   let e = c.NovaToolbook.entry('nv_demo');
   assert.equal(e.out, 'ok');
   assert.ok(e.okAt > 0 && e.fails === 0 && e.uses === 1);
 
   const refused = await c.runToolCore('nv_other', { q: 'حاجة' });
-  assert.equal(refused, 'مش مسموح دلوقتي');
+  assert.equal(String(refused), 'مش مسموح دلوقتي');
   e = c.NovaToolbook.entry('nv_other');
   assert.equal(e.out, 'denied');
   assert.equal(e.code, '');
@@ -222,7 +222,7 @@ test('٣ إخفاقات ورا بعض = تنبيه، والرفض ما بيصف�
   for (let i = 0; i < 3; i += 1) { await assert.rejects(() => c2.runToolCore('nv_demo', {})); }
   refuse = true;
   const refused = await c2.runToolCore('nv_demo', {});
-  assert.equal(refused, 'لأ، محتاج إذن');
+  assert.equal(String(refused), 'لأ، محتاج إذن');
   e = c2.NovaToolbook.entry('nv_demo');
   assert.equal(e.fails, 3, 'الرفض ما بيزوّدش وما بيصفّرش');
   assert.equal(e.alert, true, 'التنبيه بيفضل شغال');
@@ -377,7 +377,8 @@ test('النتيجة صريحة: {ok:false} فشل بكوده، وundefined مش
   /* كود برّه المجموعة المحدودة بيتحوّل unknown — الأكواد محدودة بالتصميم. */
   const c0 = corePage({ runToolInner: async () => ({ ok: false, code: 'alarm_not_armed' }) });
   await c0.runToolCore('nv_demo', {});
-  assert.equal(c0.NovaToolbook.entry('nv_demo').code, 'unknown');
+  /* ٢٧ ديسمبر: الأكواد بقت محدودة بالغلاف — كود بره المجموعة بقى tool_error. */
+  assert.equal(c0.NovaToolbook.entry('nv_demo').code, 'tool_error');
   assert.equal(e.okAt, 0, 'ما اتسجلش «آخر تشغيل ناجح»');
 
   const c2 = corePage({ runToolInner: async () => undefined });

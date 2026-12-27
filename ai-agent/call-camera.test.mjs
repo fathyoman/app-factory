@@ -20,6 +20,17 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const page = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+const __ENV = (() => {
+  const ci = page.indexOf('var NV_TOOL_CODES=');
+  const ni = page.indexOf('function nvToolNorm(');
+  let d = 0, end = -1;
+  for (let k = page.indexOf('{', ni); k < page.length; k++) {
+    if (page[k] === '{') d++;
+    else if (page[k] === '}') { d--; if (d === 0) { end = k + 1; break; } }
+  }
+  return page.slice(ci, end);
+})();
+(0, eval)(__ENV);
 const map = JSON.parse(fs.readFileSync(path.join(HERE, 'selfmap.json'), 'utf8'));
 const activity = fs.readFileSync(path.join(HERE, '..', 'app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
 const catalog = fs.readFileSync(path.join(HERE, '..', 'app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt'), 'utf8');
@@ -172,9 +183,11 @@ test('الأداة بتسأل لما يبقى فيه أكتر من واحد، و
       contactsFind: (q) => { calls.push(['find', q]); return JSON.stringify(findReply); },
       dial: (num, name, callNow) => { calls.push(['dial', num, name, callNow]); return JSON.stringify({ ok: true, mode: 'dial', number: num, name }); },
     };
+    /* ٢٧ ديسمبر: الدالة بقت ترجّع غلاف (nvToolFail) — الغلاف بيتحمّل في نفس الساندبوكس. */
     const ctx = vm.createContext({ window: { Android: fake }, Android: fake, console });
-    vm.runInContext(block + '\nglobalThis.__call = nvCallContact;', ctx);
-    const out = await ctx.__call({ name: 'ماما' });
+    vm.runInContext(__ENV + '\n' + block + '\nglobalThis.__call = nvCallContact;', ctx);
+    /* ٢٧ ديسمبر: الغلاف نص مغلّف — النص نفسه هو اللي بيتقارن. */
+    const out = String(await ctx.__call({ name: 'ماما' }));
     return { out, calls };
   };
 
@@ -271,3 +284,9 @@ test('الخريطة فيها الأداتين، ومرادفاتهم المصر
   assert.ok(boundary, 'the no-calls boundary disappeared');
   assert.ok(/ACTION_DIAL/.test(boundary.because), 'the boundary does not say the bridge opens the dialer');
 });
+
+/* ٢٧ ديسمبر: الغلاف ({ok,code,text}) لازم يكون محمّل قبل أي eval/Function لسlices من الصفحة. */
+
+/* الدوال بتتحط على globalThis كمان، لأن new Function بيلاقي الجلوبال بس. */
+globalThis.nvToolRes = nvToolRes; globalThis.nvToolOk = nvToolOk; globalThis.nvToolFail = nvToolFail;
+globalThis.nvToolDegraded = nvToolDegraded; globalThis.nvToolNeutral = nvToolNeutral; globalThis.nvToolNorm = nvToolNorm;

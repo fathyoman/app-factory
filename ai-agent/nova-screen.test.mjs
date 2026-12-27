@@ -73,7 +73,8 @@ test('the tool is offered, classified as a read, and answers from the page itsel
 });
 
 test('reading the screen does not wait for a phone bridge, and can run twice', () => {
-  const guard = page.indexOf("if(!window.Android){return 'الجسر غير متاح';}");
+  /* ٢٧ ديسمبر: الجسر بقى غلاف nvToolFail('no_bridge', …) بدل نص. */
+  const guard = page.indexOf("if(!window.Android){return nvToolFail('no_bridge','الجسر غير متاح');}");
   assert.ok(guard > 0, 'the bridge guard moved');
   const impl = page.indexOf("if(name==='inspect_screen')");
   const recall = page.indexOf("if(name==='recall')");

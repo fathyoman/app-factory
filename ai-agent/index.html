@@ -8660,14 +8660,6 @@ function planFor(calls){
     return THINK.plan;
   }catch(e){return '';}
 }
-/* ٢٧ ديسمبر: النسخة القديمة من nvVerdictOf (اللي كانت بتفك JSON وتقرا بادئات نص) اتشالت. */ct==='duplicate'&&pre.exact){
-      return {duplicate:true,text:'عندك أداة تعمل كده: '+line(pre.exact)+'. استخدمها بدل ما أعمل نسخة تانية.'};
-    }
-    var sim=(pre.similar||[]).slice(0,3);
-    if(!sim.length){return null;}
-    return {duplicate:false,text:'قبل ما أبني: عندك أدوات قريبة من اللي طلبته — '+sim.map(line).join(' · ')+'.'};
-  }catch(e){return null;}
-}
 /* الأداة اللي الموديل بيناديها: make_tool. الموديل بيختار القالب ويملا خانات — ما بيكتبش كود. */
 async function nvForgeMake(a){
   if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}

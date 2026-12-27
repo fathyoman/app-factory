@@ -80,6 +80,17 @@ globalThis.Android = {
   },
   restoreFile() { return JSON.stringify({ ok: true }); },
 };
+/* ٢٧ ديسمبر: الدالة بقت ترجّع غلاف (nvToolFail) — الغلاف لازم يكون محمّل قبل الـeval. */
+{
+  const ci = PAGE.indexOf('var NV_TOOL_CODES=');
+  const ni = PAGE.indexOf('function nvToolNorm(');
+  let d = 0, end = -1;
+  for (let k = PAGE.indexOf('{', ni); k < PAGE.length; k++) {
+    if (PAGE[k] === '{') d++;
+    else if (PAGE[k] === '}') { d--; if (d === 0) { end = k + 1; break; } }
+  }
+  (0, eval)(PAGE.slice(ci, end));
+}
 (0, eval)(PAGE.slice(i, j));
 
 /* ---------- 1) the backup file the restore can read back ---------- */

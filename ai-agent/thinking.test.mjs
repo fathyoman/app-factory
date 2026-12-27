@@ -18,10 +18,23 @@ const i = PAGE.indexOf(A), j = PAGE.indexOf(B, i);
 if (i < 0 || j < 0) { console.log('FAIL: the thinking block is not in the page'); process.exit(1); }
 const steps = [];
 globalThis.addStep = t => { steps.push(String(t)); return { textContent: '' }; };
+/* ٢٧ ديسمبر: الكتلة بقت أوسع شوية (الغلاف اتحط جواها)، فمحتاج ستامبات للـDOM. */
+globalThis.window.addEventListener = () => {};
+globalThis.window.removeEventListener = () => {};
+globalThis.document = { addEventListener: () => {}, hidden: false, getElementById: () => null };
 globalThis.STEP_LABELS = {
   search_web: a => 'بيدور في الإنترنت عن: ' + (a.query || ''),
   save_note: a => 'بيحفظ ملاحظة: ' + (a.text || ''),
 };
+/* ٢٧ ديسمبر: الغلاف ({ok,code,text}) لازم يكون محمّل — failCap بقت بتقرا code. */
+const __ci = PAGE.indexOf('var NV_TOOL_CODES=');
+const __ni = PAGE.indexOf('function nvToolNorm(');
+let __d = 0, __end = -1;
+for (let k = PAGE.indexOf('{', __ni); k < PAGE.length; k++) {
+  if (PAGE[k] === '{') __d++;
+  else if (PAGE[k] === '}') { __d--; if (__d === 0) { __end = k + 1; break; } }
+}
+(0, eval)(PAGE.slice(__ci, __end));
 (0, eval)(PAGE.slice(i, j));
 const pass = m => { console.log('PASS: ' + m); process.exit(0); };
 const fail = m => { console.log('FAIL: ' + m); process.exit(1); };
@@ -50,26 +63,26 @@ const tests = {
 
   t3_failure_tries_once_then_stops: `
     thinkReset();
-    const first = failCap('search_web', 'فشل الاتصال');
+    const first = failCap('search_web', nvToolFail('tool_error', 'فشل الاتصال'));
     if (first) return fail('stopped on the first failure');
     if (!steps.some(s => /بجرّب طريقة تانية/.test(s))) return fail('no alternative line: ' + JSON.stringify(steps));
-    const second = failCap('search_web', 'فشل الاتصال');
+    const second = failCap('search_web', nvToolFail('tool_error', 'فشل الاتصال'));
     if (!second) return fail('did not stop on the second failure');
     if (!/وقفت/.test(second)) return fail('the stop line is not honest: ' + second);
     pass('one alternative, then an honest stop instead of a loop');`,
 
   t4_success_clears_the_cap: `
     thinkReset();
-    failCap('search_web', 'فشل');
+    failCap('search_web', nvToolFail('tool_error', 'فشل'));
     failCap('search_web', 'النتيجة تمام');
-    const again = failCap('search_web', 'فشل');
+    const again = failCap('search_web', nvToolFail('tool_error', 'فشل'));
     if (again) return fail('the cap did not reset after a success');
     pass('a success resets the failure count');`,
 
   t5_done_is_not_claimed_on_failure: `
     thinkReset();
-    failCap('save_note', 'فشل');
-    failCap('save_note', 'فشل');
+    failCap('save_note', nvToolFail('tool_error', 'فشل'));
+    failCap('save_note', nvToolFail('tool_error', 'فشل'));
     const line = doneLine('');
     /* ٢٧ ديسمبر: سطر الحقيقة بقى «مش تم: الأداة — السبب»، والرد الفاضي مابيقولش «تم». */
     if (!/مش تم/.test(line)) return fail('an empty reply after failures claimed success: ' + line);
