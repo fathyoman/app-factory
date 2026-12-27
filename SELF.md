@@ -44,9 +44,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:3575
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، modeChip
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13063
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13343
   - أزرار: صوّر، dockMute، dockEnd، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:15888
+- **الشاشة الحية** (live) — ai-agent/index.html:16172
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -474,7 +474,7 @@
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
 | capabilities | List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked  |  |
 | self_check | Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص  |  |
-| save_skill | Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a sk |  |
+| save_skill | Write a skill he asked for as a text file in her library (when to use, steps, examples). Only when he asks; never invent |  |
 | notify | Show an Android notification to the user right now |  |
 | send_telegram | Send a text message to the user own Telegram chat through the bot he set up. Use when he asks to send something to Teleg |  |
 | speak | Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba |  |
@@ -500,7 +500,7 @@
 | read_file | Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path i |  |
 | voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  |
 | research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  |
-| open_url | Open a link he sent and read its content, then summarise it. Public GitHub repos are read through the public API with no |  |
+| open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (HTTP status, size, title); on error  |  |
 | create_file | Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use  |  |
 | send_whatsapp | Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t |  |
 | send_sms | Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself. |  |

@@ -15,7 +15,16 @@ class NovaAction(
     val effect: GateEffect = GateEffect.EXECUTE,
     val label: String = "",
     /** المورد اللي الفعل بيلمسه، من وسايط الفعل (مسار، حزمة، رقم، أداة). */
-    val resource: (Map<String, String>) -> String = { "*" }
+    val resource: (Map<String, String>) -> String = { "*" },
+    /**
+     * الفعل بيسأل أول مرة لكل مورد، حتى لو التصنيف حالته «مسموح».
+     *
+     * السبب: قراءة صفحة من أي موقع هي الحاجة اللي فتحي طلبها، وتصنيف الويب افتراضيًا مسموح
+     * (علشان جيميني وجيت هاب والموديلات ما يسألوش كل مرة). من غير العلم ده، أي صفحة في أي
+     * رسالة تفتح الباب من غير ما حد يشوف المضيف. القاعدة اللي بتتكتب من جواب «دايماً» بتفضل
+     * على المضيف نفسه بس، فالمرة الجاية ما بتسألش.
+     */
+    val askUnlessRule: Boolean = false
 )
 
 /**
@@ -186,6 +195,10 @@ class NovaActions(
             log?.record(id, resource, ActionLog.Outcome.REFUSED, decision.why)
             return NovaOutcome.Blocked(decision.why)
         }
+        /* فعل بيسأل أول مرة لكل مورد: مفيش قاعدة على المورد ده يعني سؤال، مهما كان التصنيف. */
+        if (action.askUnlessRule && decision.rule < 0) {
+            return ask(action, resource, commit, permitOnly, args, emptyList())
+        }
         if (decision.state == GateState.ASK) {
             return ask(action, resource, commit, permitOnly, args, emptyList())
         }
@@ -335,6 +348,8 @@ object NovaCatalog {
     /** فتح الكاميرا لصورة واحدة: مفيش ملف بيتحفظ برة مجلد الكاش بتاع التطبيق. */
     const val CAPTURE_PHOTO = "capture_photo"
     const val WEB_FETCH = "web_fetch"
+    /** قراءة صفحة من أي مضيف (مش قايمة المضيفين المسموحين): بتسأل أول مرة لكل مضيف. */
+    const val READ_PAGE = "read_page"
     /** الكتابة في خانة جوه تطبيق تاني: كل كتابة فعل لوحده، وبتسأل المستخدم كل مرة. */
     const val TYPE_INTO_FIELD = "type_into_field"
 
@@ -353,6 +368,8 @@ object NovaCatalog {
         NovaAction(PLACE_CALL, GateCategory.COMMANDS, GateEffect.EXECUTE, "مكالمة فعلية") { it["number"].orEmpty() },
         NovaAction(CAPTURE_PHOTO, GateCategory.APPS, GateEffect.EXECUTE, "فتح الكاميرا لصورة") { "camera" },
         NovaAction(WEB_FETCH, GateCategory.WEB, GateEffect.READ, "قراءة صفحة ويب") { it["host"].orEmpty() },
+        /* مضيف بره القايمة: أول مرة بيسأل، وجواب «دايماً» بيبقى قاعدة على المضيف ده وحده. */
+        NovaAction(READ_PAGE, GateCategory.WEB, GateEffect.READ, "قراءة صفحة من مضيف جديد", { it["host"].orEmpty() }, askUnlessRule = true),
         /* تصنيف «أوامر» معناه سؤال كل مرة (نفس افتراضي أوامر الشل)، فمفيش قاعدة دايمة بتخليها تعدي. */
         NovaAction(TYPE_INTO_FIELD, GateCategory.COMMANDS, GateEffect.WRITE, "كتابة في خانة جوه تطبيق تاني") { it["field"].orEmpty() }
     )

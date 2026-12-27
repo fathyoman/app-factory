@@ -60,6 +60,16 @@ class SkillCatalog(
     /** Every row the checks threw away, with the reason, for the diagnostics log. */
     fun droppedRows(): List<String> = dropped
 
+    /**
+     * بعد كتابة مهارة جديدة ([SkillWriter]) الفهرس اللي في الذاكرة بقى قديم. من غير السطر ده
+     * المهارة تتكتب وتتحفظ وتفضل مش موجودة في الاختيار لحد ما التطبيق يتقفل ويتفتح.
+     */
+    @Synchronized
+    fun invalidate() {
+        cached = null
+        dropped = emptyList()
+    }
+
     /** Reads both index files and every body. Cheap: ~100 rows and ~16 KB of text in total. */
     private fun load(): List<Row> {
         val out = LinkedHashMap<String, Row>()
