@@ -90,10 +90,12 @@ test('شاشة «حجم الموديل» فيها القايمة الكاملة 
   const tiers = PAGE.indexOf('id="brainTiers"');
   const all = PAGE.indexOf('id="brainAllModels"');
   assert.ok(tiers > 0 && all > tiers, 'القايمة الكاملة مش تحت التلاتة المثبتين');
-  /* الرسم بيتنادى من brainRefresh: القايمة بتتحدّث مع نفس قياس الدماغ. */
-  assert.ok(PAGE.includes('brainAllRender();'), 'القايمة مش بتترسم');
+  /* ٢٧ ديسمبر: الرسم كله بقى من مكان واحد — nvBrainPaint بترسم المستويات والكتالوج بنفس القيمة،
+     وbrainRefresh وcatRefresh بينادوها. مفيش رسم لقايمة لوحدها من التخزين. */
+  assert.ok(PAGE.includes('function nvBrainPaint('), 'دالة الرسم الواحدة مش موجودة');
+  assert.ok(PAGE.includes('brainAllRender(v)'), 'الرسمة الواحدة مش بترسم القايمة الكاملة');
   const refresh = PAGE.slice(PAGE.indexOf('function brainRefresh('), PAGE.indexOf('function brainRefresh(') + 8000);
-  assert.ok(refresh.includes('brainAllRender();'), 'brainRefresh مش بيرسم القايمة الكاملة');
+  assert.ok(refresh.includes('nvBrainPaint('), 'brainRefresh مش بيرسم القايمة الكاملة');
   assert.ok(PAGE.includes('rowsByStrength'), 'الترتيب مش جاي من الكتالوج');
 });
 

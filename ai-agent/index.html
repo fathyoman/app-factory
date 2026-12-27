@@ -2239,13 +2239,16 @@ function catDownload(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_dw.why||'')+'). رجعت لـ'+nvBrainSelName(_dw.prev)+'.');
     return;
   }
+  try{nvBrainPaint();}catch(e){}
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
   catMsg(id,'');
   /* تنزيل جديد بيلغي انتظار اللي قبله: مينفعش تنزيل قديم معلّق يشغّل موديل مش بتاعه. */
   try{if(window.__nvRunAfterDl&&window.__nvRunAfterDl!==id){window.__nvRunAfterDl=null;}}catch(e){}
   try{brain.download();}catch(e){catMsg(id,'التنزيل مابدا: '+((e&&e.message)||e));return;}
-  setTimeout(function(){try{catRefresh();}catch(e){}},1200);
+  /* بعد التنزيل لازم القايمتين يتحدّثوا: catRefresh بيرسم الكتالوج بس، فصفوف المستويات كانت
+     تفضل على الاختيار القديم — مفتاح ON فوق ومفتاح ON تحت (فتحي، ٢٧ ديسمبر ١٠:١٨). */
+  setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},1200);
 }
 /* «شغّل ده»: الموديل اللي على الجهاز بيتشغّل من غير ما ينزل تاني — الاختيار بس. */
 function catRun(id){
@@ -2270,6 +2273,8 @@ function catRun(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). رجعت لـ'+nvBrainSelName(_w.prev)+' — جرّب تفضّي مساحة.');
     return;
   }
+  /* الشاشة تتحدّث فورًا بعد الكتابة — الـ600 مللي بعدها لإعادة قراءة الجسر بس. */
+  try{nvBrainPaint();}catch(e){}
   setTimeout(function(){
     try{brainRefresh();catRefresh();}catch(e){}
     /* setTier بيرفض بصمت لو الـpin مش موجود (NovaBrain.kt:823) — فبنسأل المحرك عن اللي
@@ -2306,7 +2311,7 @@ function catDelete(id){
 /* صف موديل الكتالوج بنفس شكل صف التلاتة المثبتين بالظبط: نفس .row ونفس .sw، ونفس سطور
    الحجم والرام والمساحة والحكم، و«شغال دلوقتي» على الشغال (فتحي، ٢٥ ديسمبر).
    المفتاح واحد: شغّل ده. موديل واحد شغال في نفس الوقت، وتشغيل واحد بيفصل اللي قبله. */
-function brainAllRow(r,isWeakest){
+function brainAllRow(r,isWeakest,sel){
   /* الأزرق شيب أخضر وحكمه «ينفع»، فالكلام هو اللي يفسّر اللون. */
   var weakNote=isWeakest?' · ينفع بس أضعف من اللي جهازك يقدر عليه':'';
   /* لون الصف حسب اللياقة على الجهاز ده (فتحي، ٢٥ ديسمبر): أزرق الأضعف، أخضر اللي ينفع،
@@ -2316,7 +2321,10 @@ function brainAllRow(r,isWeakest){
   /* الحالة التالتة: الجسر مابلّغش. «مش منزّل» ادّعاء مفيش دليل عليه — catRowHtml بتقول
      «مش معروف من الجسر» في الحالة دي، والصفوف هنا لازم تقول نفس الكلام (بوابة الجودة، ٢٦ ديسمبر). */
   var known=!!(st&&st.ok);
-  var chosen=nvBrainCatOn(r.id);
+  /* الاختيار بييجي من brainRefresh كقيمة واحدة محسوبة مرة واحدة. لو ماوصلش، بنقرا التخزين.
+     السبب: القايمتين (المستويات والكتالوج) لازم يرتسموا من نفس القيمة — لو كل واحدة قرأت
+     التخزين لوحدها، أي كتابة بينهم بتخلي مفتاحين ON في نفس الشاشة (فتحي، ٢٧ ديسمبر ١٠:١٨). */
+  var chosen=String(sel||nvBrainSel())==='cat:'+r.id;
   var installed=known&&!!st.installed;
   var locked=!!r.mmproj; /* موديلات الصور مقفولة بسببها — نفس قاعدة catBtns */
   var chip=(r.verdictKind==='fits')?'<span class="bdg ok">ينفع</span>':
@@ -2413,7 +2421,9 @@ function nvCatProve(id){
     try{catRefresh();}catch(e){}
   },function(e){catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));});
 }
-function brainAllRender(){
+function brainAllRender(sel){
+  /* قيمة واحدة للرسم كله — نفس اللي brainRefresh حسبها لصفوف المستويات. */
+  var _sel=String(sel||nvBrainSel());
   var box=document.getElementById('brainAllModels');
   if(!box){return;}
   var head=document.getElementById('brainAllHead'),note=document.getElementById('brainAllNote');
@@ -2440,7 +2450,7 @@ function brainAllRender(){
     var q=parseFloat(String(r.params||'').replace(',','.'))||0;
     return q>0&&q<_fitMax*0.5;
   }
-  box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r));}).join('');
+  box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r),_sel);}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
   catPoll();
 }
@@ -2452,12 +2462,13 @@ function catPoll(){
     var bj={};try{bj=JSON.parse(brainB().statusJson());}catch(e){bj={};}
     var stt=String(bj.state||'');
     if(stt==='DOWNLOADING'||stt==='PARTIAL'){
-      __catPollT=setTimeout(function(){try{brainAllRender();}catch(e){}catPoll();},1000);
+      __catPollT=setTimeout(function(){try{nvBrainPaint();}catch(e){}catPoll();},1000);
     }
   }catch(e){}
 }
 function catRefresh(){
-  try{brainAllRender();}catch(e){}
+  /* قايمة الكتالوج مابترتسمش لوحدها: نفس الرسمة الواحدة بتاعت الشاشة كلها. */
+  try{nvBrainPaint();}catch(e){}
   try{catLiteRender();}catch(e){}
   var N=catB(),box=document.getElementById('catList'),devEl=document.getElementById('catDev'),bestEl=document.getElementById('catBest');
   if(!N||!box){return;}
@@ -2545,6 +2556,24 @@ function brainPick(t){
       (_sf2?('. أصغر حجم يشتغل عندك: '+_sf2.label+' · '+_sf2.model):'')+'.',row);
   },250);
 }
+/* ===== رسم واحد لكل قوايم الموديل =====
+ * السبب (فتحي، ٢٧ ديسمبر ١٠:١٨): مفتاحين ON في نفس الصفحة — 0.6B وGemma. مش قيمة اتغيّرت،
+ * لكن القايمتين كانوا بيرتسموا في وقتين مختلفين: brainRefresh بترسم صفوف المستويات، و
+ * catRefresh بترسم الكتالوج بس. فأي كتابة بينهم بتخلي الشاشة تعرض قيمتين.
+ * القاعدة: nvBrainPaint هي المكان الوحيد اللي بيرسم قوايم الموديل. بتقرا الاختيار مرة واحدة
+ * وبتوزّعه على المستويات والكتالوج في نفس النداء. مفيش رسم بيقرا التخزين لوحده.
+ */
+function nvBrainPaint(sel){
+  var v=String(sel||nvBrainSel());
+  var j=brainLast||{};
+  var box=document.getElementById('brainTiers');
+  if(box){
+    if(j.tiers){var _run=j.runTier||'';var _tr=brainOrder(j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,v,_run);}).join('');}
+    else{box.innerHTML='<div class="s">الجسر مابعتش قايمة الأحجام دلوقتي، فمش هعرض صفوف قديمة كأنها حالتك. دوس «فحص الموديل المحلي» أو حدّث التطبيق.</div>';}
+  }
+  try{brainAllRender(v);}catch(e){}
+  return v;
+}
 /* الحالة مابقتش تسكت: لو الجسر مش موجود أو الرد مش مقروء، الشاشة تقول كده بدل ما تفضل «بنتشك». */
 function brainStuck(msg){
   var st=document.getElementById('brainStat');if(st){st.textContent=msg;}
@@ -2569,11 +2598,9 @@ function brainRefresh(){
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
   brainLast=j;
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
-  if(box&&j.tiers){var _sel=brainSelTier(j),_run=j.runTier||'';var _tr=brainOrder(j.tiers);box.innerHTML=_tr.map(function(t){return brainTierRow(t,_sel,_run);}).join('');}
-  /* الجسر بيرجع من غير tiers ساعات: الصفوف القديمة كانت بتفضل معروضة كأنها الحالة دلوقتي. */
-  else if(box&&!j.tiers){box.innerHTML='<div class="s">الجسر مابعتش قايمة الأحجام دلوقتي، فمش هعرض صفوف قديمة كأنها حالتك. دوس «فحص الموديل المحلي» أو حدّث التطبيق.</div>';}
-  /* التلاتة المثبتين فوق كاختصار سريع، وتحيتهم كل موديلات الكتالوج. */
-  try{brainAllRender();}catch(e){}
+  /* رسمة واحدة للقايمتين: القيمة بتتحسب هنا مرة واحدة وتتوزّع على المستويات والكتالوج. */
+  var _sel=brainSelTier(j);
+  try{nvBrainPaint(_sel);}catch(e){}
   if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */

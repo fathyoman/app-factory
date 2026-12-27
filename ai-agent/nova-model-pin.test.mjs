@@ -111,7 +111,8 @@ test('setItem شغال → الاختيار بيتحفظ عادي', () => {
 
 /* --- ٤) الجسر من غير tiers بيتقال، مش صفوف قديمة --- */
 test('statusJson من غير tiers بيقول كده بدل ما يسيب الصفوف القديمة', () => {
-  assert.match(page, /else if\(box&&!j\.tiers\)\{box\.innerHTML='<div class="s">الجسر مابعتش قايمة الأحجام دلوقتي/,
+  /* ٢٧ ديسمبر: الرسم ده اتنقل لـnvBrainPaint (الرسمة الواحدة) بدل brainRefresh. */
+  assert.match(page, /else\{box\.innerHTML='<div class="s">الجسر مابعتش قايمة الأحجام دلوقتي/,
     'الحالة مش مذكورة في الكود');
 });
 
