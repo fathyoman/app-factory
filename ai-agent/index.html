@@ -10334,11 +10334,33 @@ async function openUrl(url){
 function nvAtBottom(){
   try{return (chat.scrollHeight-chat.scrollTop-chat.clientHeight)<60;}catch(e){return true;}
 }
+/* ٢٧ ديسمبر (البوابة): تلات حالات لازم تتفرّق —
+   (أ) المستخدم واقف تحت → ينزل مع كل سطر. (ب) بيقرا فوق → الشاشة ماتتحركش.
+   (ج) مسار الدور بيرجّع scrollTop لصفر لوحده (عنصر بيتشال وبيتضاف) → لازم ينزل.
+   التفرقة: بنسجّل «المستخدم واقف تحت؟» من تمرير المستخدم بس، وبنستثني التمرير اللي بيحصل
+   في نفس لحظة تغييرنا للـDOM (ده رسم عندنا مش سحب منه). */
+function nvScrollHook(){
+  if(window.__nvScrollHooked){return;}
+  window.__nvScrollHooked=1;
+  if(window.__nvUserPinned===undefined){window.__nvUserPinned=true;}
+  window.__nvMutateAt=window.__nvMutateAt||0;
+  window.__nvLastSH=0;
+  try{window.__nvLastSH=chat.scrollHeight;}catch(e){}
+  try{chat.addEventListener('scroll',function(){
+    var sh=0;try{sh=chat.scrollHeight;}catch(e){return;}
+    /* المحتوى نفسه اتغيّر (عنصر اتضاف أو اتشال) = الرسم بتاعنا، مش سحب منه.
+       المستخدم بيسحب من غير ما scrollHeight يتغيّر — ده اللي بيحدّد إذا كان واقف تحت. */
+    if(sh!==window.__nvLastSH){window.__nvLastSH=sh;return;}
+    if(Date.now()-(window.__nvMutateAt||0)<150){return;}
+    window.__nvUserPinned=nvAtBottom();
+  });}catch(e){}
+}
 function nvPinBottom(force){
   try{
     if(!force&&!nvAtBottom()){return;}
+    window.__nvMutateAt=Date.now();
     chat.scrollTop=chat.scrollHeight;
-    try{requestAnimationFrame(function(){try{if(force||nvAtBottom()){chat.scrollTop=chat.scrollHeight;}}catch(e){}});}catch(e){}
+    try{requestAnimationFrame(function(){try{if(force||nvAtBottom()){window.__nvMutateAt=Date.now();chat.scrollTop=chat.scrollHeight;}}catch(e){}});}catch(e){}
   }catch(e){}
 }
 function addStep(text){
@@ -10346,9 +10368,10 @@ function addStep(text){
   var d=document.createElement('div');
   d.style.cssText='color:#a9b4c8;font-size:13px;line-height:1.6;margin:3px 0 3px 16px';
   d.textContent='• '+text;
-  var _near=nvAtBottom();
+  nvScrollHook();
+  window.__nvMutateAt=Date.now();
   chat.appendChild(d);
-  if(_near){nvPinBottom(true);}
+  if(window.__nvUserPinned!==false){nvPinBottom(true);}
   return d;
 }
 /* ===== مهمة على الموبايل من الشات =====
@@ -16134,8 +16157,8 @@ function nvTurnPrompt(p){
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
-  /* آخر الرد: الشات بيرجع لآخر المحتوى — حتى لو إعادة رسم الأزرار صفّرت scrollTop. */
-  nvPinBottom(true);
+  /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
+  if(window.__nvUserPinned!==false){nvPinBottom(true);}
   }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 
