@@ -74,7 +74,10 @@ test('الأحجام المعروضة من المصدر مش من الكتالو
   assert.notEqual(q.download.sizeGb, q.catalogSizeGb, 'الشاشة لسه بتاخد رقم الكتالوج');
   const r = N.row(q, HIS_PHONE);
   assert.ok(r.sizeLabel.includes('جيجا'), 'حجم الصف مش مقروء');
-  assert.equal(r.needDiskLabel, N.sizeLabel(q.download.needFreeDiskBytes));
+  /* ٢٨ ديسمبر: الصف بيعرض الملف اللي هينزل فعلًا (bytes) والمساحة = الملف + ٢٠٪،
+     مش مجموع الملف وملف الصور (totalBytes) — الصف اللي فيه ملف صور مالوش زرار تنزيل أصلًا. */
+  assert.equal(r.sizeLabel, N.sizeLabel(q.download.bytes), 'حجم الصف مش حجم الملف اللي هينزل');
+  assert.equal(r.needDiskLabel, N.sizeLabel(Math.round(q.download.bytes * 1.2)), 'المساحة المطلوبة مش ١.٢× الملف');
 });
 
 test('الترتيب من الأضعف للأقوى برام الموديل', () => {

@@ -186,9 +186,12 @@
           ? ' · الريبو مكتوب عليه: ' + licenseLabel(m.licenseRepo) : ''),
       tier: tierOf(m),
       tierLabel: TIER_LABEL[tierOf(m)],
-      sizeBytes: link ? link.totalBytes : 0,
-      sizeLabel: link ? sizeLabel(link.totalBytes) : '—',
-      needDiskLabel: link ? sizeLabel(link.needFreeDiskBytes) : '—',
+      /* الحجم اللي هينزل فعلًا: link.bytes (الملف المثبّت). totalBytes بيجمع ملف الصور كمان،
+         والصف اللي فيه ملف صور مالوش زرار تنزيل أصلًا — فكان بيعرض حجم حاجة مش هتنزل. */
+      sizeBytes: link ? link.bytes : 0,
+      sizeLabel: link ? sizeLabel(link.bytes) : '—',
+      /* المساحة المطلوبة = الملف + ٢٠٪ (نفس هامش ModelDownloader: size + size/5). */
+      needDiskLabel: link ? sizeLabel(Math.round(link.bytes * 1.2)) : '—',
       ramLabel: sizeLabel(m.ramBytes) + ' (تقديري)',
       hasVision: /صور/.test(m.caps || ''),
       mmproj: !!(link && link.mmproj),

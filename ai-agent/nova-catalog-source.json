@@ -477,10 +477,10 @@
    "license_catalog": "apache-2.0",
    "context": null,
    "caps": "أدوات",
-   "arabic": ")ي ( جيد",
+   "arabic": "جيد",
    "runtime_app": "PocketPal",
-   "speed": "14.9 tok/s على Pixel 10 (CPU )",
-   "strength": "سريع في الستخدام اليومي",
+   "speed": "14.9 tok/s على Pixel 10 (CPU)",
+   "strength": "سريع في الاستخدام اليومي",
    "sources": [
     "B",
     "LM"
@@ -982,10 +982,10 @@
    "license_catalog": "رخصة NVIDIA",
    "context": "262K",
    "caps": "أدوات",
-   "arabic": "ضعيف )(إنجليزي",
+   "arabic": "ضعيف (إنجليزي)",
    "runtime_app": "ض أيوه · PocketPal",
    "speed": null,
-   "strength": "م سياق 262K في أقل من ٤ جيجا",
+   "strength": "سياق 262K في أقل من ٤ جيجا",
    "sources": [
     "H",
     "LM"
