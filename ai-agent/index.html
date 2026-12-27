@@ -9340,11 +9340,6 @@ function nvPickedFile(ms){
     setTimeout(function(){if(NV_PICK===res){NV_PICK=null;res({ok:false,why:'محدش اختار ملف خلال دقيقتين'});}},ms||NV_PICK_WAIT);
   });
 }
-function nvFileText(o){
-  if(!o||!o.ok){return 'مفيش قراءة ملف: '+((o&&o.why)||'سبب غير معروف')+((o&&o.hint)?(' — '+o.hint):'')+'.';}
-  var t=String(o.text||'');
-  return 'ملف: '+String(o.name||'')+(o.chars?(' ('+o.chars+' حرف'+(o.cut?'، واتقص':'')+')'):'')+'\n'+t;
-}
 /* ===== نهاية قراءة الملف ===== */
 function confirmCard(title,body,okTxt,noTxt){
   return new Promise(function(res){
