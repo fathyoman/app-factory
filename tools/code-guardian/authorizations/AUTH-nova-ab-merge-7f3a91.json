@@ -1,17 +1,21 @@
 {
   "id": "AUTH-nova-ab-merge-7f3a91",
-  "surfaces": ["voice-engine", "navigation", "user-databases"],
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "user-databases"
+  ],
   "files": [
     "ai-agent/index.html",
     "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt"
   ],
   "accept": {
-    "ai-agent/index.html": "836217967997f55c015f858370aff29a902054c973c66d165c86ddb9fc7666ba",
+    "ai-agent/index.html": "41c869c0610a6188f91f9c20ae2d65f2091220ca30739cf8f353f9a3d0e5a816",
     "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "c886db26ea0cb27434522ab45d361a2462fce664ac48e43b73b4f9ea9803d2e3"
   },
   "reason": "حزم سلمى A+B على main: مسح واسترجاع المحادثة من مسار آمن (اللينك باقي، والهاندلر القديم اللي كان بيمسح قبل أي كتابة اتشال)، ومسح فهرس messages_fts مع المسح وإعادة بنائه بعد المسح الجزئي وتعبئته مرة واحدة جوه حارس الترقية، وصدق نتائج NovaTg ومراقب التنزيل.",
   "per_file_reason": {
-    "ai-agent/index.html": "nvRestoreTap بدل importFile (اللينك «استرجاع نسخة» باقي في مكانه)، حارس busy في clearChat، JSON.parse على NovaTg.status/send، وعلم known في nvDlWatch.",
+    "ai-agent/index.html": "nvRestoreTap بدل importFile (اللينك «استرجاع نسخة» باقي في مكانه)، حارس busy في clearChat، JSON.parse على NovaTg.status/send، وعلم known في nvDlWatch. + حارس busy على مسار الاسترجاع (قبل أي مسح، وقبل المسح الفعلي بعد التأكيد) بعد ما البوابة أثبتت إن الاسترجاع كان بيعدّي وسط رد شغال.",
     "app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt": "clearAll بتمسح messages_fts، clear/deleteOlderThan بيعيدوا بناء الفهرس، وتعبئة الفهرس جوه if (oldVersion < 3)."
   },
   "approved_by": "Fathy Mohamed",

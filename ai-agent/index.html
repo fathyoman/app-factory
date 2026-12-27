@@ -8016,8 +8016,17 @@ async function nvBackupData(){
     ' مهارة، '+Object.keys(payload.prefs).length+' إعداد. اسمها '+String(r.name||'')+' في التنزيلات ('+wrote+' بايت). '+
     'مفاتيح المزودين وتوكن GitHub مش جواها.';
 }
+function nvBusyGuardRestore(){
+  /* ٢٧ ديسمبر (البوابة): حارس busy كان في clearChat بس، ومسار الاسترجاع كان بيعدّي وسط رد شغال
+     ويمسح كل المحادثات. نفس الحارس ونفس الرسالة هنا، وقبل أي مسح مش بعده. */
+  if(!(typeof busy!=='undefined'&&busy)){return true;}
+  var go=false;
+  try{go=confirm('فيه رد شغال دلوقتي. أمسح الشات وألغي الرد؟');}catch(e){go=false;}
+  return !!go;
+}
 async function nvRestoreData(){
   if(!window.Android||!Android.restoreFile){return nvToolFail('missing_bridge','مفيش استرجاع: جسر الاسترجاع مش موجود في النسخة دي من التطبيق.');}
+  if(!nvBusyGuardRestore()){return 'اتلغى الاسترجاع: فيه رد شغال دلوقتي، ومفيش حاجة اتغيرت.';}
   var go=false;
   try{go=await confirmCard('استرجاع نسخة احتياطية','هيتمسح كل المحادثات اللي على التطبيق دلوقتي وتتحل محلها اللي في الملف. هحفظ نسخة من اللي موجود الأول، بس الرجوع مش تلقائي.','استرجع');}catch(e){go=false;}
   if(!go){return 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';}
@@ -8038,6 +8047,8 @@ async function nvRestoreData(){
      في النص نقدر نرجّعها. قبل كده كان بيتمسح وبعدين يكتب، فالفشل في النص كان بيسيب نص-نص. */
   var oldAll=[],oldChats=CHATS,oldSummary=summary,oldSumCount=sumCount,oldCur=CUR;
   try{oldAll=await DB.all();}catch(e){return nvToolFail('tool_error','مفيش استرجاع: مقدرتش أقرا المحادثات الحالية، فمش هلمسها ('+String((e&&e.message)||e).slice(0,60)+').');}
+  /* لو رد بدأ بعد التأكيد، الحارس بيتقال تاني هنا — قبل المسح، والمحادثات لسه زي ما هي. */
+  if(!nvBusyGuardRestore()){return 'اتلغى الاسترجاع: فيه رد شغال دلوقتي، ومفيش حاجة اتغيرت.';}
   try{
     CHATGEN++;
     await DB.clearAll();
