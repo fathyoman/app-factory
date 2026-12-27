@@ -3,7 +3,9 @@
  * حاجز الدفع — الخمسة بنود اللي الأب طلبها (٢٧ ديسمبر ٩:٠١ص).
  *
  *  ١) CI على كل كوميت في المدى المدفوع (مش على آخر كوميت بس).
- *  ٢) كوميت واحد للدفعة — دفعة فيها أكتر من كوميت = فشل.
+ *  ٢) كوميت واحد للدفعة على خط main — دفعة فيها أكتر من كوميت على الخط ده = فشل.
+ *     كوميتات الفرع المدموج مش على خط main، وكل واحد منها عدّى الـCI لوحده، فمش بتتحسب
+ *     كوميتات للدفعة (٢٧ ديسمبر: فرع فيه ٢ كوميت قفل main لأن العدّاد كان بيعدّهم).
  *  ٣) رسالة الدمج لازم فيها `CI: <run-id>`، والـrun ده لازم يكون success على نفس الشجرة.
  *  ٤) (في تست duplicate-globals) — مش هنا.
  *  ٥) حاجز السطور المكرّرة: أي كوميت بيضيف أكتر من ٥٠ سطر موجودين حرفيًا في الشجرة = فشل.
@@ -75,6 +77,13 @@ function git(args, opts = {}) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts }).trim();
 }
 
+/** كوميتات الدفعة على خط main بس: `--first-parent` بيمشي على آباء الدمج الأولى، فكوميتات
+ *  الفرع المدموج (اللي عدّت الـCI لوحدها) مش بتتحسب كوميتات للدفعة. من غير `--no-merges`،
+ *  لأن كوميت الدمج نفسه هو «الكوميت الواحد» بتاع الدفعة. */
+export function batchCommits(before, after) {
+  return git(['rev-list', '--first-parent', `${before}..${after}`]).split('\n').filter(Boolean);
+}
+
 function fail(lines) {
   for (const l of lines) console.error(l);
   process.exit(1);
@@ -84,7 +93,7 @@ function checkRange(before, after) {
   const problems = [];
   let commits;
   try {
-    commits = git(['rev-list', '--no-merges', `${before}..${after}`]).split('\n').filter(Boolean);
+    commits = batchCommits(before, after);
   } catch (e) {
     fail(['مقدرتش أقرا المدى ' + before + '..' + after + ' — الحاجز مش قادر يتحقق، يعني فشل.', String(e.message || e)]);
   }

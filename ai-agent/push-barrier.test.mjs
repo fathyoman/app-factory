@@ -85,3 +85,92 @@ test('مخرجات البناء في out/ متولّدة مش كود', () => {
   const existing = ['<html lang="ar" dir="rtl">', '<meta charset="UTF-8">'];
   assert.deepEqual(duplicatedAddedLines(diff, existing, generatedPaths()), []);
 });
+
+/* ===== (٢) «كوميت واحد للدفعة» = كوميت واحد على خط main =====
+ * ٢٧ ديسمبر: فرع فيه ٢ كوميت مدموج قفل main — العدّاد كان بيعدّ كوميتات الفرع كمان.
+ * التستات دي بتشغّل الحاجز نفسه على مستودعات git حقيقية، وبتشوف كود الخروج مش الرسالة بس.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BARRIER = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'push-barrier.mjs');
+
+function newRepo() {
+  const d = mkdtempSync(join(tmpdir(), 'pb-'));
+  const g = (...a) => execFileSync('git', a, { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  g('init', '-q', '-b', 'main');
+  g('config', 'user.email', 't@t.invalid');
+  g('config', 'user.name', 't');
+  g('config', 'commit.gpgsign', 'false');
+  const commit = (name, body) => {
+    writeFileSync(join(d, name), body);
+    g('add', name);
+    g('commit', '-q', '-m', 'c ' + name);
+    return g('rev-parse', 'HEAD');
+  };
+  return { d, g, commit };
+}
+
+function runRange(dir, before, after) {
+  const r = spawnSync(process.execPath, [BARRIER, 'range', '--before', before, '--after', after], { cwd: dir, encoding: 'utf8' });
+  return { code: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
+}
+
+test('فرع فيه ٢ كوميت مدموج → الدفعة تعدّي (الحالة اللي وقعت النهاردة)', () => {
+  const { d, g, commit } = newRepo();
+  const base = commit('a.txt', 'السطر الأول في المستودع التجريبي\n');
+  g('checkout', '-q', '-b', 'feat');
+  commit('b.txt', 'كوميت أول في الفرع\n');
+  commit('c.txt', 'كوميت تاني في الفرع\n');
+  g('checkout', '-q', 'main');
+  g('merge', '-q', '--no-ff', 'feat', '-m', 'دمج فرع فيه كوميتين');
+  const merge = g('rev-parse', 'HEAD');
+  const r = runRange(d, base, merge);
+  assert.equal(r.code, 0, 'المفروض تعدّي: ' + r.out);
+});
+
+test('فرع فيه ٥ كوميتات مدموج → الدفعة تعدّي', () => {
+  const { d, g, commit } = newRepo();
+  const base = commit('a.txt', 'السطر الأول في المستودع التجريبي\n');
+  g('checkout', '-q', '-b', 'feat5');
+  for (let i = 1; i <= 5; i++) commit('f' + i + '.txt', 'كوميت رقم ' + i + ' في الفرع\n');
+  g('checkout', '-q', 'main');
+  g('merge', '-q', '--no-ff', 'feat5', '-m', 'دمج فرع فيه خمس كوميتات');
+  const merge = g('rev-parse', 'HEAD');
+  const r = runRange(d, base, merge);
+  assert.equal(r.code, 0, 'المفروض تعدّي: ' + r.out);
+});
+
+test('دفعة فيها ٢ كوميت على main نفسه → لسه تفشل', () => {
+  const { d, commit } = newRepo();
+  const base = commit('a.txt', 'السطر الأول في المستودع التجريبي\n');
+  commit('b.txt', 'كوميت مباشر أول على main\n');
+  const second = commit('c.txt', 'كوميت مباشر تاني على main\n');
+  const r = runRange(d, base, second);
+  assert.equal(r.code, 1, 'المفروض تفشل: ' + r.out);
+  assert.match(r.out, /\(٢\)/, 'السبب لازم يكون بند (٢): ' + r.out);
+});
+
+test('دفعة فيها كوميت واحد على main → تعدّي', () => {
+  const { d, commit } = newRepo();
+  const base = commit('a.txt', 'السطر الأول في المستودع التجريبي\n');
+  const one = commit('b.txt', 'كوميت واحد على main\n');
+  const r = runRange(d, base, one);
+  assert.equal(r.code, 0, 'المفروض تعدّي: ' + r.out);
+});
+
+test('التاريخ الحقيقي: 0e96f3ac..780dc60f (فرع الصور، كوميتين) يعدّي', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const has = (sha) => {
+    try { execFileSync('git', ['cat-file', '-e', sha + '^{commit}'], { cwd: root, stdio: 'ignore' }); return true; } catch { return false; }
+  };
+  if (!has('0e96f3ac') || !has('780dc60f')) {
+    console.log('skipped: الكوميتين مش في النسخة المحلية');
+    return;
+  }
+  const r = runRange(root, '0e96f3ac', '780dc60f');
+  assert.equal(r.code, 0, 'المفروض تعدّي: ' + r.out);
+});
