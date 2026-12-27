@@ -13,6 +13,22 @@ import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
 const PAGE = readFileSync(join(here, 'index.html'), 'utf8');
+/* ٢٧ ديسمبر: الغلاف ({ok,code,text}) لازم يكون محمّل قبل أي eval لslices من الصفحة. */
+const __ENV = (() => {
+  const src = PAGE;
+  const ci = src.indexOf('var NV_TOOL_CODES=');
+  const ni = src.indexOf('function nvToolNorm(');
+  let d = 0, end = -1;
+  for (let k = src.indexOf('{', ni); k < src.length; k++) {
+    if (src[k] === '{') d++;
+    else if (src[k] === '}') { d--; if (d === 0) { end = k + 1; break; } }
+  }
+  return src.slice(ci, end);
+})();
+(0, eval)(__ENV);
+globalThis.nvToolRes = nvToolRes; globalThis.nvToolOk = nvToolOk; globalThis.nvToolFail = nvToolFail;
+globalThis.nvToolDegraded = nvToolDegraded; globalThis.nvToolNeutral = nvToolNeutral; globalThis.nvToolNorm = nvToolNorm;
+
 const JAVA = readFileSync(join(repo, 'app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
 
 let failed = 0;

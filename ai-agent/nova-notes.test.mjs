@@ -95,12 +95,28 @@ check(/بيطلب موافقته وقت التنفيذ/.test(block), 'وبيقو
 check(/ومتقولش «مافيش فرق»/.test(block), 'وبيمنع صراحةً الرد الغلط اللي فتحي سمعه');
 check(/الممنوع منها: 0/.test(block), 'وبيقول عدد الممنوع دلوقتي من الحالة الحقيقية مش من التخمين');
 
-/* the message a blocked tool returns has to be the one the prompt describes */
-const blockedMsg = vm.runInContext('NV_PERM_BLOCKED("open_app")', box);
+/* ٢٧ ديسمبر: الحكم على السلوك، مش على نص الكود.
+   الممنوع ما بيتنفذش خالص، وبيرجع غلاف بكود denied، وجملته هي نفس الجملة اللي في البرومبت.
+   الاختبار بينادي runTool الحقيقية في صندوق فيه الجسم مرصود: لو الجسم اتنادى، الاختبار بيفشل. */
+const toolBox = { console, String, Object, JSON, Error, window: {} };
+toolBox.globalThis = toolBox;
+vm.createContext(toolBox);
+vm.runInContext(
+  page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolOutcomeOf(')) + '\n'
+  + sliceFn('NV_PERM_BLOCKED') + '\n' + 'async ' + sliceFn('runTool') + '\n'
+  + 'var __ranCount=0;var __blocks={open_app:true};\n'
+  + 'var nvPermIsBlocked=function(n){return !!__blocks[n];};var nvRecord=function(){};var nvLog=function(){};\n'
+  + 'var runToolCore=function(){__ranCount++;return "الجسم اتنادى";};\n'
+  + 'globalThis.__t=runTool;globalThis.__ran=function(){return __ranCount;};globalThis.__msg=NV_PERM_BLOCKED;',
+  toolBox);
+const blockedOut = await toolBox.__t('open_app', {});
+check(blockedOut && blockedOut.code === 'denied', 'الأداة الممنوعة بترجع غلاف بكود denied مش نص خام');
+check(blockedOut && blockedOut.ok === false, 'والغلاف بيقول ok:false مش نجاح');
+check(toolBox.__ran() === 0, 'والأداة الممنوعة ما اتنفذتش خالص — الجسم ما اتناداش');
 check(block.indexOf('ممنوعة من عندك') > 0, 'رسالة المنع موجودة في الوصف');
-check(page.indexOf("return NV_PERM_BLOCKED(name);") > 0,
-  'ونفس الدالة هي اللي بترجع الرسالة للأداة الممنوعة (مش نسخة تانية من الجملة)');
-check(block.indexOf(blockedMsg.replace('open_app', '<اسم الأداة>')) > 0,
+check(String(blockedOut) === toolBox.__msg('open_app'),
+  'والجملة اللي بترجعها الأداة هي نفس جملة NV_PERM_BLOCKED مش نسخة تانية');
+check(block.indexOf(String(blockedOut).replace('open_app', '<اسم الأداة>')) > 0,
   'والجملة اللي في الوصف هي نفس الجملة اللي بتوصل للموديل عن الأداة');
 
 /* ---- 1b) the audio path, described from the live list and not from memory --------------- */

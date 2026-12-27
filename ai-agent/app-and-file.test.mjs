@@ -34,7 +34,19 @@ for (let p = PAGE.indexOf('{', oStart); p < PAGE.length; p++) {
 }
 if (oEnd < 0) { bad('the open_app branch does not close'); process.exit(1); }
 const openCode = PAGE.slice(oStart, oEnd);
-const openWith = (Android, args) => new Function('name', 'args', 'Android', openCode + '\nreturn null;')('open_app', args, Android);
+/* ٢٧ ديسمبر: الغلاف ({ok,code,text}) لازم يكون محمّل قبل أي eval/Function لسlices من الصفحة. */
+const __ENV = (() => {
+  const ci = PAGE.indexOf('var NV_TOOL_CODES=');
+  const ni = PAGE.indexOf('function nvToolNorm(');
+  let d = 0, end = -1;
+  for (let k = PAGE.indexOf('{', ni); k < PAGE.length; k++) {
+    if (PAGE[k] === '{') d++;
+    else if (PAGE[k] === '}') { d--; if (d === 0) { end = k + 1; break; } }
+  }
+  return PAGE.slice(ci, end);
+})();
+(0, eval)(__ENV);
+const openWith = (Android, args) => new Function('name', 'args', 'Android', __ENV + '\n' + openCode + '\nreturn null;')('open_app', args, Android);
 
 {
   let opened = null;
@@ -73,6 +85,8 @@ const B = '/* ===== نهاية قراءة الملف ===== */';
 const i = PAGE.indexOf(A), j = PAGE.indexOf(B);
 if (i < 0 || j < 0) { bad('the read_file block is not in the page'); process.exit(1); }
 globalThis.window = globalThis;
+
+
 (0, eval)(PAGE.slice(i, j));
 
 {

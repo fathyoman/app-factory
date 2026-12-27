@@ -32,8 +32,8 @@ sb.window = sb; sb.globalThis = sb;
 vm.createContext(sb);
 const vars = page.split('\n').filter((l) => /^var NV_SELF_(GAP|CAP|APP|SIG|OUT|PLACE)=/.test(l)).join('\n');
 vm.runInContext(vars + '\n' + grab('nvSelfAbout') + '\n' + grab('nvSelfSay') + '\n' + grab('nvSelfServices') + '\n'
-  + grab('nvSelfGapAnswer') + '\n' + grab('selfLookup')
-  + '\nglobalThis.__about=nvSelfAbout;globalThis.__gap=nvSelfGapAnswer;globalThis.__look=selfLookup;', sb);
+  + grab('nvSelfGapAnswer') + '\n' + grab('selfLookup') + '\n' + page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('))
+  + '\nglobalThis.__about=nvSelfAbout;globalThis.__gap=nvSelfGapAnswer;globalThis.__look=function(){return String(selfLookup.apply(null,arguments));};', sb);
 const about = sb.__about, gap = sb.__gap, look = sb.__look;
 
 /* الأسئلة اللي لازم تروح للموديل — جمل الأب بالحرف. */

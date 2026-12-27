@@ -11,6 +11,7 @@ import test from 'node:test';
 
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
+const ENVSRC = page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('));
 function fnSource(name) {
   const at = page.indexOf('function ' + name + '(');
   assert.ok(at > 0, name + ' is gone from the page');
@@ -44,7 +45,7 @@ const MAP = {
 
 function load(map) {
   const src = 'var SELFMAP=' + JSON.stringify(map) + ';\n' + fnSource('selfMapReady') + '\n' +
-    fnSource('selfKernel') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\nreturn {selfKernel, selfLookup, selfMapReady};';
+    fnSource('selfKernel') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\n' + ENVSRC + '\nvar __sl=selfLookup;selfLookup=function(){return String(__sl.apply(null,arguments));};\nreturn {selfKernel, selfLookup, selfMapReady};';
   return new Function(src)();
 }
 

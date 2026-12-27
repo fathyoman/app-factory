@@ -20,6 +20,7 @@ function sliceBraces(from, openAt) {
   }
   assert.fail('no closing brace');
 }
+const ENVSRC = page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('));
 function fnSource(name) {
   const at = page.indexOf('function ' + name + '(');
   assert.ok(at > 0, name + ' is gone from the page');
@@ -37,7 +38,7 @@ const box = new Function(
   'var NOVA_NOTES=' + varObject('NOVA_NOTES') + ';\n' +
   'var Android={appVersion:function(){return 1305;}};var window={Android:Android};\n' +
   fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('notesBlock') + '\n' +
-  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfPreRoute') + '\nreturn {selfLookup:selfLookup,selfPreRoute:selfPreRoute};'
+  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfPreRoute') + '\n' + ENVSRC + '\nvar __sl=selfLookup;selfLookup=function(){return String(__sl.apply(null,arguments));};\nreturn {selfLookup:selfLookup,selfPreRoute:selfPreRoute};'
 )();
 
 const route = (q) => box.selfPreRoute(q);

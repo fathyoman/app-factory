@@ -50,6 +50,7 @@ function varArray(name) {
   assert.fail('the array has no closing bracket');
 }
 
+const ENVSRC = page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('));
 const box = new Function(
   'var SELFMAP=' + JSON.stringify(map) + ';\n' +
   'var NOVA_NOTES=' + varObject('NOVA_NOTES') + ';\n' +
@@ -57,7 +58,7 @@ const box = new Function(
   'var Android={appVersion:function(){return 1303;}};var window={Android:Android};\n' +
   fnSource('selfMapReady') + '\n' + fnSource('novaVersionCode') + '\n' + fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('notesBlock') + '\n' +
   fnSource('NV_PERM_BLOCKED') + '\n' + fnSource('capPermLine') + '\n' +
-  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\nreturn {selfLookup:selfLookup};'
+  fnSource('nvSelfAbout') + '\n' + fnSource('nvSelfSay') + '\n' + fnSource('selfLookup') + '\n' + ENVSRC + '\nvar __sl=selfLookup;selfLookup=function(){return String(__sl.apply(null,arguments));};\nreturn {selfLookup:selfLookup};'
 )();
 
 const ask = (q) => box.selfLookup(q);

@@ -132,7 +132,9 @@ test('the reasons reach the user in words, not as internal codes', () => {
 test('send() decides before it draws anything', () => {
   const at = page.indexOf("var _dec=await nvReplyDecide({");
   assert.ok(at > 0, 'send() مش بتستخدم قرار الرد');
-  const draw = page.indexOf('nvShapeRender(thinking,reply', at);
+  /* ٢٧ ديسمبر: الرسم بقى بيمر على الحارس (nvTruthFirst) فالوسيط اسمه _final مش reply —
+     الفحص بيدوّر على نداء الرسم نفسه بعد القرار، مش على اسم المتغيّر. */
+  const draw = page.indexOf('nvShapeRender(thinking,', at);
   assert.ok(draw > at, 'الرسم بيحصل قبل قرار الرد');
   const block = page.slice(at, at + 700);
   assert.match(block, /reply=null;lastErr=_dec\.why;/, 'الرد المرفوض مش بيتحول لفشل');

@@ -30,10 +30,11 @@ sb.window = sb;
 sb.globalThis = sb;
 vm.createContext(sb);
 
+const ENVSRC = page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('));
 const VARS = page.split('\n').filter((l) => /^var (NV_TOOL_MAX_MS|NV_TOOL_SLOW|NV_TURN_MAX_MS|NV_TURN_HARD_MS|__nvB|__nvAct)=/.test(l)).join('\n');
 assert.ok(/NV_TOOL_MAX_MS=\d+;/.test(VARS), 'مهلة الأداة مش موجودة');
 const FNS = ['nvActivity', 'nvIdleFor', 'nvToolBusyCount', 'nvToolCapMs', 'nvToolTimeoutText', 'nvTurnStep', 'runToolCore'].map(grab).join('\n');
-vm.runInContext(VARS + '\n' + FNS + '\n'
+vm.runInContext(VARS + '\n' + ENVSRC + '\n' + FNS + '\n'
   + 'globalThis.__x={runToolCore:runToolCore,nvToolCapMs:nvToolCapMs,nvToolTimeoutText:nvToolTimeoutText,'
   + 'nvToolBusyCount:nvToolBusyCount,nvTurnStep:nvTurnStep,nvIdleFor:nvIdleFor,NV_TOOL_MAX_MS:NV_TOOL_MAX_MS};', sb);
 const X = sb.__x;
@@ -112,8 +113,12 @@ test('الوعد المتروك مايكتبش «اتعمل»: الجسم بيش
 test('كتابة الليدجر وgateNote وtoolbook مربوطة بعلامة التسليم في الكود', () => {
   assert.match(page, /if\(!nvAbandoned\(\)\)\{gateNote\(name,kind,true,'',Date\.now\(\)-t0\);TASKLEDGER\[_lk\]=true;\}/,
     'ليدجر المهمة بيتكتب من النداء المتروك');
-  assert.match(page, /if\(!nvAbandoned\(\)\)\{var _vo=nvToolOutcomeOf\(out\);nvToolbookNote\(name,_vo\.outcome,_vo\.code\);\}/,
+  /* ٢٧ ديسمبر: جوّه نفس الحاجز بقى فيه كمان تسجيل نتيجة الأداة بكودها (toolok/toolfail) —
+     الشرط اللي بيتقاس هو إن الكتابة نفسها لسه جوه if(!nvAbandoned()). */
+  assert.match(page, /if\(!nvAbandoned\(\)\)\{var _vo=nvToolOutcomeOf\(out\);nvToolbookNote\(name,_vo\.outcome,_vo\.code\);/,
     'toolbook بيتكتب من النداء المتروك');
+  assert.match(page, /if\(!nvAbandoned\(\)\)\{[^}]*nvLog\(_vo\.outcome==='ok'\?'toolok'/,
+    'نتيجة الأداة بتتسجل برّه حاجز التسليم');
   assert.match(page, /try\{__call\.abandoned=true;\}/, 'مفيش علامة تسليم وقت المهلة');
   assert.match(page, /function nvAbandoned\(\)/, 'nvAbandoned مش موجودة');
 });

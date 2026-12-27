@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "36b0e119d74f9cc172dc7f04e783c031fb28ab3caab4867310490e0d47ce7612",
+  "self_pin": "7162741d75df1a2ea454561291eb04a423c717b9739c6555f029f5217d193f0c",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "79305ab3a3fa1b24e608bbaf7347a2a31d5adf8f502a2c55f3fb16c2116e37a2",
-      "bytes": 1793239,
-      "lines": 21546
+      "sha256": "e9aab686ad5a16561e40c55be84ecd3a72a6ec4a7b1c6e435a3d516425415377",
+      "bytes": 1864619,
+      "lines": 22448
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -922,6 +922,24 @@
       "lines": 2796
     },
     {
+      "path": "ota/bundles/Nova-web-v175-b1370.zip",
+      "sha256": "898601923ee96343ed5370ac48302d20aa23a2de6a86ff9de55e9cc2260359b2",
+      "bytes": 744305,
+      "lines": 2829
+    },
+    {
+      "path": "ota/bundles/Nova-web-v176-b1370.zip",
+      "sha256": "0f24b702e44f1206c1f2f323baccb0f7a2110b43d9a7b91a30b386cd4cdf5ec5",
+      "bytes": 744831,
+      "lines": 2757
+    },
+    {
+      "path": "ota/bundles/Nova-web-v177-b1370.zip",
+      "sha256": "bb6b030b9039992f8ffd1894275b920b2ee96623ba08a9cc0d572555f5373a44",
+      "bytes": 745074,
+      "lines": 2757
+    },
+    {
       "path": "ota/bundles/Nova-web-v18-b1313.zip",
       "sha256": "933d7d0461ff2cb18bc1a13cfcd7613baacd4adfcd5c10080776ae121ff71fe9",
       "bytes": 403146,
@@ -1367,7 +1385,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "26572889545c18ec95a0bb2d35ab3bd5282c9287aaf89f90a270f1e4f9dba710",
+      "sha256": "0efb9288bca4828477c1e08b73873a68044fc1c59decb69291f2fa17e859ab27",
       "bytes": 241,
       "lines": 11
     },
@@ -1416,5 +1434,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "585dcd9e703a53ee095acf62586c466012f31db02e9678c43b36a2104b638942"
+  "registry_sha256": "096b55fb58348984557d0fe419abca3fbd5670de5253bf759ada077e8c39e5ff"
 }

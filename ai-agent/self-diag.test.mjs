@@ -17,6 +17,15 @@ const code = page.slice(from, to)
 
 const LINES = (out) => String(out).split('\n');
 
+/* الغلاف الحقيقي من الصفحة نفسها (مش نسخة تانية): الأدوات بترجّع {ok,code,text}. */
+const E = (() => {
+  const box = { String, Object, JSON, Error };
+  vm.createContext(box);
+  vm.runInContext(page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolNorm('))
+    + '\nglobalThis.ok=nvToolOk;globalThis.fail=nvToolFail;', box);
+  return box;
+})();
+
 function run(bridges, toolResult, extra = {}) {
   const store = {
     aiDiagLog: null,
@@ -31,10 +40,17 @@ function run(bridges, toolResult, extra = {}) {
     localStorage: store,
     navigator: { onLine: true },
     runToolInner: async (name) => toolResult(name),
+    /* ٢٧ ديسمبر: self_check بقى بينادي runTool (الحدّ) مش runToolInner، والحكم من الغلاف. */
+    runTool: async (name) => toolResult(name),
+    /* ٢٧ ديسمبر: humanErr بقت تبدأ بسطر الحقيقة، فالدالة لازم تكون موجودة في الساندبوكس. */
+    nvTruthPrefix: () => '',
     ...extra
   };
   ctx.window = ctx;
   vm.createContext(ctx);
+  /* الغلاف وحكمه من الصفحة نفسها: الفحص بيقرا code، فلازم الدوال تكون في الصندوق. */
+  vm.runInContext(page.slice(page.indexOf('var NV_TOOL_CODES='), page.indexOf('function nvToolOutcomeOf('))
+    + '\n' + page.slice(page.indexOf('function nvVerdictOf('), page.indexOf('/* بيرجع نص وقوف')), ctx);
   vm.runInContext(code, ctx);
   Object.assign(ctx.window, bridges);
   return ctx;
@@ -80,12 +96,13 @@ test('a bridge that throws carries the error', async () => {
 });
 
 test('tools: each verdict is the real outcome of the call', async () => {
+  /* ٢٧ ديسمبر: الأدوات بترجّع غلاف — الاختبار بيغذّي غلاف، لأن ده اللي بيوصل للفحص في الإنتاج. */
   const res = (name) => {
-    if (name === 'capabilities') { return 'قدرات نوفا الحقيقية'; }
-    if (name === 'self_check') { return 'أداة غير معروفة: self_check'; }
-    if (name === 'day_digest') { return 'الأداة «day_digest» متعرّفة بس مش متاحة في النسخة المثبتة دي'; }
+    if (name === 'capabilities') { return E.ok('قدرات نوفا الحقيقية'); }
+    if (name === 'self_check') { return E.fail('not_found', 'أداة غير معروفة: self_check'); }
+    if (name === 'day_digest') { return E.fail('missing_bridge', 'الأداة «day_digest» متعرّفة بس مش متاحة في النسخة المثبتة دي'); }
     if (name === 'now') { throw new Error('boom'); }
-    return 'تم';
+    return E.ok('تم');
   };
   const ctx = run({}, res);
   const out = await ctx.selfDiagRun();
@@ -93,6 +110,36 @@ test('tools: each verdict is the real outcome of the call', async () => {
   assert.match(out, /self_check: معلنة في القايمة وبلا تنفيذ في النسخة دي/);
   assert.match(out, /day_digest: ناقصة في النسخة دي — الجسر بتاعها مش موجود/);
   assert.match(out, /now: بايظة — خطأ: boom/);
+});
+
+test('التقرير بيسمّي الأدوات اللي فشلت بكودها، ومابيقولش تمام وهو شايف فشل', () => {
+  /* ٢٧ ديسمبر (بوابة): الشاشة كانت بتعدّ أنواع السجل وبتقول «مفيش أخطاء» وهي مش شايفة نتيجة أداة.
+     دلوقتي كل نتيجة أداة بتتسجل بنوعها وكودها، والتقرير بيسمّيها. */
+  const store = { getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = String(v); } };
+  const sb = { localStorage: store, String, Object, JSON, Number, Math, Date, isFinite, console };
+  vm.createContext(sb);
+  vm.runInContext(page.slice(page.indexOf('function nvReport('), page.indexOf('function nvCheckUI(')), sb);
+  store.setItem('aiNvLog', JSON.stringify([
+    { t: 1, k: 'toolfail', m: 'read_file · tool_error' },
+    { t: 2, k: 'toolfail', m: 'create_file · missing_bridge' },
+    { t: 3, k: 'toolok', m: 'now · ok' }
+  ]));
+  const out = sb.nvReport();
+  assert.match(out, /read_file · tool_error/, 'التقرير مش بيسمّي الأداة الفاشلة بكودها');
+  assert.match(out, /create_file · missing_bridge/, 'التقرير مش بيسمّي الأداة التانية بكودها');
+  assert.match(out, /فشل 2/, 'التقرير مش بيعدّ الفشل');
+  assert.ok(!/مفيش أخطاء/.test(out), 'التقرير قال «مفيش أخطاء» وفيه أدوات فشلت');
+});
+
+test('تقرير من غير أي نداء أداة بيقول إنه مش شايف أدوات، مش «تمام»', () => {
+  const store = { getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = String(v); } };
+  const sb = { localStorage: store, String, Object, JSON, Number, Math, Date, isFinite, console };
+  vm.createContext(sb);
+  vm.runInContext(page.slice(page.indexOf('function nvReport('), page.indexOf('function nvCheckUI(')), sb);
+  store.setItem('aiNvLog', JSON.stringify([{ t: 1, k: 'lat', m: '{"total":1200}' }]));
+  const out = sb.nvReport();
+  assert.match(out, /مفيش أداة اتندت/, 'التقرير مابيقولش إنه مش شايف أدوات');
+  assert.ok(!/مفيش أخطاء/.test(out), 'التقرير ادّعى تمام من غير ما يشوف أداة');
 });
 
 test('the report is readable text, counts its findings, and separates measured from assumed', async () => {
