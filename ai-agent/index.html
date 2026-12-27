@@ -8680,7 +8680,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];}
+function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];THINK.notRun=[];}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -9437,7 +9437,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];}
+function thinkReset(){THINK.fail=0;THINK.consec=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];THINK.notRun=[];}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -9507,6 +9507,11 @@ function nvTruthLines(){
     (THINK.degraded||[]).forEach(function(f){
       var why=String(f.why||'').replace(/\s+/g,' ').trim().slice(0,200).replace(/[\s.؟!،]+$/,'');
       out.push('ناقص: '+f.name+(why?(' — '+why):'')+'. الباقي تم.');
+    });
+    /* ٢٧ ديسمبر (الأب): الفقاعة لازم تعرض كل أداة ما عملتش شغلها — اللي وقفنا قبلها كمان،
+       وإلا «٣ أدوات فشلت» بيبان «سطرين» والثالث مختفي. */
+    (THINK.notRun||[]).forEach(function(n){
+      out.push('ماتنفّذش: '+String(n)+' — وقفت بعد فشلين عشان ما أفضلش ألف في حلقة.');
     });
   }catch(e){}
   return out;
@@ -11557,12 +11562,20 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
       st.textContent+=(_env&&_env.ok)?' \u2713':' \u26a0';return {functionResponse:{name:fc.name,response:{result:nvToolWire(result)}},__env:_env};}
     var allRO=calls.every(function(c){return NV_RO[c.functionCall.name];});
     planFor(calls);
-    if(allRO&&calls.length>1){resps=await Promise.all(calls.map(runOne));}else{
+    if(allRO&&calls.length>1){
+      resps=await Promise.all(calls.map(runOne));
+      /* المسار المتوازي كان بيعدّي من غير failCap خالص: فشل أداة هنا ماكانش بيوصل لسطر الحقيقة. */
+      for(var pi=0;pi<resps.length;pi++){try{failCap(calls[pi].functionCall.name,resps[pi].__env);}catch(e){}}
+    }else{
       var _stopG=null;
       for(var ci=0;ci<calls.length;ci++){
         resps.push(await runOne(calls[ci]));
         _stopG=failCap(calls[ci].functionCall.name,resps[resps.length-1].__env);
-        if(_stopG){resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});break;}
+        if(_stopG){
+          resps.push({functionResponse:{name:calls[ci].functionCall.name,response:{result:_stopG}}});
+          for(var ri=ci+1;ri<calls.length;ri++){try{THINK.notRun.push(calls[ri].functionCall.name);}catch(e){}}
+          break;
+        }
       }
     }
     resps.forEach(function(x){try{delete x.__env;}catch(e){}});
@@ -11611,7 +11624,11 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
       st.textContent+=(_envO&&_envO.ok)?' ✓':' ⚠';
       convo.push({role:'tool',tool_call_id:tc.id,content:nvToolWire(result)});
       var _stopO=failCap(tc.function.name,_envO);
-      if(_stopO){convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});break;}
+      if(_stopO){
+        convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});
+        for(var oi=ci+1;oi<calls.length;oi++){try{THINK.notRun.push(calls[oi].function.name);}catch(e){}}
+        break;
+      }
     }
   }
   return {ok:true,reply:nvTruthFirst(reply)};
