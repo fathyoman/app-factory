@@ -8677,7 +8677,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.plan='';THINK.failed='';}
+function thinkReset(){THINK.fail=0;THINK.plan='';THINK.failed='';THINK.partial='';}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -8694,27 +8694,78 @@ function planFor(calls){
     return THINK.plan;
   }catch(e){return '';}
 }
+/* ===== الحكم على نتيجة الأداة (٢٧ ديسمبر) =====
+   الأب: «أي نتيجة كائن فيها ok:false = فشل، بالكود. النص مايبقاش هو الحكم».
+   الكود أولًا؛ والنص احتياطي مؤقت للنصوص لحد ما الغلاف يغطي كل أداة (كل أداة ترجّع {ok,code,text}).
+   حالة تالتة: ok:true + code:'degraded' = نجح جزء ووقع جزء، والسبب في why. */
+var NV_FAIL_TEXT=/^(خطأ|مش متاح|فشل|مش قادر|معرفت|مقدرت|الجسر)|^ERR/;
+function nvVerdictOf(result){
+  if(result&&typeof result==='object'){
+    var code=String(result.code||'');
+    if(result.ok===false){return {state:'fail',code:code||'tool_error',why:String(result.why||result.text||'')};}
+    if(code==='degraded'){return {state:'degraded',code:'degraded',why:String(result.why||result.text||'')};}
+    if(result.ok===true){return {state:'ok',code:'ok',why:''};}
+    return {state:'ok',code:'',why:''};
+  }
+  if(typeof result==='string'){
+    /* نداءات الأدوات بتحوّل الكائن لـJSON قبل failCap — فالحكم لازم يقرا الـJSON نفسه،
+       مش أول حرف منه. ده بالظبط اللي كان بيخلّي {ok:false} يعدّي كنجاح. */
+    var t=String(result).trim();
+    if(t.charAt(0)==='{'){
+      try{
+        var o=JSON.parse(t);
+        if(o&&typeof o==='object'&&typeof o.ok==='boolean'){
+          if(o.ok===false){return {state:'fail',code:String(o.code||'tool_error'),why:String(o.why||o.text||'')};}
+          if(String(o.code||'')==='degraded'){return {state:'degraded',code:'degraded',why:String(o.why||o.text||'')};}
+          return {state:'ok',code:'ok',why:''};
+        }
+      }catch(e){}
+    }
+    if(NV_FAIL_TEXT.test(t)){return {state:'fail',code:'tool_error',why:t};}
+  }
+  return {state:'ok',code:'',why:''};
+}
 /* بيرجع نص وقوف لو الخطوة فشلت مرتين ورا بعض، وإلا null. */
 function failCap(name,result){
-  var t=typeof result==='string'?result:'';
-  var bad=/^(خطأ|مش متاح|فشل)|^مش قادر|^معرفتش|^ERR/.test(t);
-  if(!bad){THINK.fail=0;return null;}
+  var v=nvVerdictOf(result);
+  if(v.state==='degraded'){
+    THINK.partial=(THINK.partial?THINK.partial+'، ':'')+String(name);
+    try{addStep('«'+String(name)+'» عملت جزء ووقعت في جزء.');}catch(e){}
+    return null;
+  }
+  if(v.state!=='fail'){THINK.fail=0;return null;}
   THINK.fail++;
   THINK.failed=(THINK.failed?THINK.failed+'، ':'')+String(name);
   if(THINK.fail>=2){
     addStep('«'+String(name)+'» فشلت مرتين، بوقف وبقول الحقيقة بدل ما ألف في حلقة.');
-    return 'وقفت: «'+String(name)+'» فشلت مرتين ورا بعض. '+t.slice(0,160);
+    return 'وقفت: «'+String(name)+'» فشلت مرتين ورا بعض. '+String(v.why||'').slice(0,160);
   }
   addStep('«'+String(name)+'» فشلت، بجرّب طريقة تانية.');
   return null;
 }
-/* قبل كلمة «تم»: لو فيه خطوة فشلت، الرد بيقول كده بدل ما يدّعي النجاح. */
-function doneLine(reply){
-  if(reply&&String(reply).trim()){return reply;}
-  if(THINK.failed){return 'خلصت اللي قدرت عليه، والخطوات دي فشلت: '+THINK.failed+'.';}
-  return 'خلصت الخطوات.';
+/* الرد النهائي: مفيش ادّعاء نجاح يعدي على خطوة فشلت. تلات حالات: نجح / نجح جزئيًا / فشل.
+   لو الرد فاضي: سطر الحقيقة. لو الرد موجود ومش ذاكر الفشل: سطر الحقيقة بيتحط معاه.
+   لو الرد نفسه بيقول إن فيه حاجة فشلت: بنسيبه زي ما هو. */
+/* سطر الحقيقة اللي بيتحط مع أي فقاعة بتحل محل رد الموديل. فاضي = مفيش فشل. */
+function nvTruthTail(){
+  var failed=String(THINK.failed||'').trim();
+  var partial=String(THINK.partial||'').trim();
+  if(!failed&&!partial){return '';}
+  var line='';
+  if(failed){line='الخطوات دي فشلت: '+failed+'.';}
+  if(partial){line+=(line?' ':'')+'واتعمل جزء من: '+partial+'.';}
+  return line;
 }
-/* كل مسار بيخرج من runToolCore بيسجّل: الاستثناء، الرفض، التجربة، التكرار، والرجوع الفاشل.
+function doneLine(reply){
+  var r=String(reply==null?'':reply).trim();
+  var failed=String(THINK.failed||'').trim();
+  var partial=String(THINK.partial||'').trim();
+  if(!failed&&!partial){return r||'خلصت الخطوات.';}
+  var line=nvTruthTail();
+  if(r&&failed&&/فشل|مقدرت|معرفت|مش قادر|مش متاح/.test(r)){return r;}
+  if(!r){return 'خلصت اللي قدرت عليه. '+line;}
+  return r+'\n'+line;
+}/* كل مسار بيخرج من runToolCore بيسجّل: الاستثناء، الرفض، التجربة، التكرار، والرجوع الفاشل.
    من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
 async function runTool(name,args,opts){
@@ -9568,10 +9619,16 @@ window.__onAgentDone=function(j){
   /* مهمة جديدة تبدأ بخطوة ممكن تكون نفس آخر خطوة في اللي فاتت؛ من غير التصفير ده كانت هتتشال
      كإنها تكرار. */
   window.__agLastStep='';
-  /* الطبقة الأصلية ممكن تبعت error بدل text (خدمة الوصول اتقفلت، أو خطأ في التشغيل). قبل كده
-     كنا بنقول «خلصت من غير رد.» — وده بيوهم المستخدم إن المهمة خلصت وهي ماعملتش حاجة. */
+  /* الطبقة الأصلية ممكن تبعت error بدل text (خدمة الوصول اتقفلت، أو خطأ في التشغيل).
+     التصليح القديم غطّى فرع الـerror بس وساب التاني بيقول «خلصت من غير رد.» — يعني التعليق
+     كان بيدّعي إصلاح مش موجود (البوابة، ٢٧ ديسمبر). الفرعين بقوا يقولوا الحقيقة:
+     مفيش نص = مش معروف إنها خلصت، ولو فيه خطوة فشلت بتتقال. */
   var t=String(o.text||'').trim();
-  if(!t){t=o.error?('المهمة وقفت: '+String(o.error)):'خلصت من غير رد.';}
+  if(!t){
+    var _tt=(typeof nvTruthTail==='function')?nvTruthTail():'';
+    t=o.error?('المهمة وقفت: '+String(o.error)+(_tt?(' '+_tt):''))
+             :('المهمة رجعت من غير نص، فمش معروف إنها خلصت.'+(_tt?(' '+_tt):''));
+  }
   try{addMsg('bot',t);}catch(e){}
   try{DB.add('model',t);HIST.push({role:'model',text:t,ts:Date.now()});}catch(e){}
   if(o.setup){try{addMsg('bot','من «تحكم نوفا»: فعّل خدمة إمكانية الوصول، وبعدين جرّب المهمة تاني.');}catch(e){}}
@@ -12582,6 +12639,10 @@ function humanErr(s){
   if(/429|quota|rate/i.test(s)){return 'المزود زحمة أو وصلت لحد الاستخدام. استنى شوية وجرب تاني، أو غيّر المزود من ⚙️.';}
   if(/401|403|API key|invalid|permission/i.test(s)){return 'المفتاح مش مقبول. تأكد إنك لصقت المفتاح الصح في ⚙️ وضغطت حفظ.';}
   if(/failed to fetch|network|offline|انتهت/i.test(s)){return 'مفيش اتصال بالنت دلوقتي. تأكد من الإنترنت وجرب تاني.';}
+  /* ٢٧ ديسمبر: الرسالة دي بتحل محل رد الموديل. لو فيه أداة فشلت في الجولة، لازم تتقال. */
+  var _tail=(typeof nvTruthTail==='function')?nvTruthTail():'';
+  var cm0=s.match(/\b([45]\d\d)\b/);
+  if(_tail){return _tail+' الرد نفسه مكمّلش'+(cm0?' (كود '+cm0[1]+')':'')+'. جرّب تاني، أو قوللي أجرّب طريقة تانية.';}
   var cm=s.match(/\b([45]\d\d)\b/);return 'حصلت مشكلة في الرد'+(cm?' (كود '+cm[1]+')':'')+'. '+(cm&&/^(404|503|500)$/.test(cm[1])?'موديل Gemini مش متاح دلوقتي، جربت البدائل وكلها مشغولة. ':'')+'جرب تاني بعد شوية، أو غيّر المزود من ⚙️.';
 }
 var nvCoreCtx=null;
@@ -13583,19 +13644,23 @@ function nvTrySummary(maxMs){
 
 function nvTurnFailText(why,maxMs,kept){
   var w=String(why==null?'':why).trim();
+  /* ٢٧ ديسمبر: النص ده بيبدّل رد الموديل، فلازم يقول كمان إذا كانت خطوة فشلت. */
+  var _tail=(typeof nvTruthTail==='function')?nvTruthTail():'';
   /* «وقفت بعد ٥ دقايق ولسه بيدور» حاجة تانية خالص عن «ماوصلش رد». */
   if(w==='__nvCap'){
     var did='';
     try{var ran=window.__nvToolsRan||[];if(ran.length){did=' اللي اتعمل: '+ran.slice(-4).join(' · ')+'.';}}catch(e){}
     var mins=String(Math.round(NV_TURN_HARD_MS/60000)).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[Number(d)];});
     return 'وقفت بعد '+mins+' دقايق ولسه بيدور — ده مش «مفيش رد»، الشغل كان طويل.'
-      +did+' اللي وصل محفوظ في المحادثة، وتقدر تكمّل عليه أو تدوس إيقاف في أي وقت.';
+      +did+' اللي وصل محفوظ في المحادثة، وتقدر تكمّل عليه أو تدوس إيقاف في أي وقت.'
+      +(_tail?(' '+_tail):'');
   }
   try{if(w&&typeof nvWhyHuman==='function'){w=nvWhyHuman(w);}}catch(e){}
   if(!w||w==='__nvDeadline'){w='مفيش رد وصل في الوقت المحدد';}
   /* الرقم المعروض = المدة المفروضة فعلًا (nvTryWindowMs(0))، مش رقم مكتوب في النص. */
   return nvTrySummary(maxMs)
     +'اللي منعها: '+w+'.'
+    +(_tail?(' '+_tail):'')
     +(kept?' اللي وصل من الرد قبل القطع محفوظ في المحادثة، فتقدر تكمّل عليه.':'');
 }
 
@@ -14774,7 +14839,7 @@ function nvTurnPrompt(p){
       },
       onRetry:function(){
         window.__nvRetried=1;
-        try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.');}catch(e){}
+        try{addMsg('bot','الرد اتأخر. بجرب تاني لوحدي مرة واحدة ('+Math.round(NV_TURN_MAX_MS/1000)+' ثانية كمان) — مفيش داعي تدوس حاجة.'+(nvTruthTail()?(' '+nvTruthTail()):''));}catch(e){}
         try{nvLog('t','deadline '+NV_TURN_MAX_MS+'ms: automatic retry');}catch(e){}
       },
       onHard:function(){
@@ -21533,7 +21598,8 @@ setTimeout(async function(){
     if(!window.NovaTasks||!NovaTasks.resume){return;}
     var r=await NovaTasks.resume();
     if(!r||!r.done||!r.task){return;}
-    var b=addMsg('bot',r.reply||'كمّلت المهمة اللي كانت واقفة.');
+    /* ٢٧ ديسمبر: الفقاعة دي بتحل محل رد الموديل — لو الخطوات اللي فشلت معروفة، بتتقال. */
+    var b=addMsg('bot',(r.reply||'كمّلت المهمة اللي كانت واقفة.')+((typeof nvTruthTail==='function'&&nvTruthTail())?(' '+nvTruthTail()):''));
     try{if(b&&NovaTasks.paint){NovaTasks.paint(b,r.task);}}catch(e){}
     try{nvDayRemember('model',r.reply||'');}catch(e){}
   }catch(e){}
