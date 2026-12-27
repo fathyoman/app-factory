@@ -50,7 +50,7 @@ function screen(store, opts = {}) {
     nvSay: () => {},
     nvB: () => null,
     /* الجسر بيقول «ده المختار» لموديل تاني — وده بالظبط اللي كان بيولّع مفتاحين. */
-    catState: (id) => ({ ok: true, installed: true, chosen: id === ctx.__bridgeChosen }),
+    catState: (id) => ({ ok: true, installed: opts.installed !== false, chosen: id === ctx.__bridgeChosen }),
     catB: () => ({ catalog: () => [] }),
   };
   ctx.window = ctx;
@@ -147,4 +147,82 @@ test('المحرك على حجم والاختيار على غيره: السطر 
   const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { runTier: '4b' });
   const html = c.render().join('');
   assert.match(html, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/, 'الفرق بين الشغال والمختار مش مكتوب');
+});
+
+/* --- ٨) الجسر شايف موديل مختار ومش هو المختار: مفتاحه رمادي وسطره بيقول كده --- */
+test('صف الجسر الشايفه مختار: مفتاح رمادي + سطر «مش هو المختار»', () => {
+  const c = screen({ aiBrainTier: '4b' }, { bridgeChosen: 'gemma-3-270m' });
+  const rows = c.render();
+  const gemma = rows.find((h) => h.includes('Gemma 3 270M'));
+  assert.ok(gemma, 'صف Gemma مش موجود');
+  assert.ok(!/class="sw on"/.test(gemma), 'مفتاح صف الجسر ولّع أخضر');
+  assert.match(gemma, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/, 'السطر مابيفرّقش بين الشغال والمختار');
+  assert.equal(onCount(rows), 1, 'أكتر من مفتاح ON: ' + onNames(rows).join(' | '));
+});
+
+/* --- ٩) المختار مش نازل: مفتاحه أخضر والنص بيقول «لسه مش نازل» --- */
+test('المختار مش نازل: مفتاحه أخضر والنص «مختار — لسه مش نازل»', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { installed: false });
+  const rows = c.render();
+  const gemma = rows.find((h) => h.includes('Gemma 3 270M'));
+  assert.match(gemma || '', /class="sw on"/, 'المختار مفتاحه مش أخضر');
+  assert.match(gemma || '', /مختار<\/b> — لسه مش نازل/, 'النص مابيقولش إنه لسه مش نازل');
+  assert.equal(onCount(rows), 1, 'أكتر من مفتاح ON');
+});
+
+/* --- ١٠) حذف المختار: الاختيار يتمسح معاه (عيب سلمى) --- */
+test('حذف المختار بيمسح cat:<id> من aiBrainTier (مفيش مفتاح على موديل مش موجود)', () => {
+  const del = sliceFn('catDelete');
+  assert.match(del, /nvBrainCatOn\(id\)/, 'الحذف مابيسألش إذا ده المختار');
+  assert.match(del, /nvBrainSetSel\('auto'\)/, 'الحذف مابيمسحش الاختيار');
+  assert.match(del, /brainRefresh\(\);catRefresh\(\)/, 'الحذف مابيحدّثش الشاشة في نفس اللحظة');
+  /* وبعد المسح: ولا مفتاح ON على الموديل المحذوف */
+  const c = screen({ aiBrainTier: 'auto' });
+  assert.equal(onCount(c.render()), 0, 'لسه فيه مفتاح ON بعد ما الاختيار اتمسح');
+});
+
+/* --- ١١) nvStateClean بيمسح cat: لموديل مش في الكتالوج --- */
+test('nvStateClean بيمسح cat:<id> لو الموديل مش موجود في الكتالوج', () => {
+  const a = page.indexOf('window.__nvClean=1;');
+  const b = page.indexOf('setTimeout(function(){try{run();}catch(e){}},1500);', a);
+  const open = page.lastIndexOf('(function(){', a);
+  const close = page.indexOf('})();', b);
+  assert.ok(open > 0 && close > b, 'حدود بلوك التنضيف مش موجودة');
+  const src = page.slice(open, close + '})();'.length);
+  function runWith(store, catalog) {
+    const ctx = {
+      console: { log() {} },
+      localStorage: { getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+      setTimeout: () => 0, window: { NovaCatalog: catalog },
+    };
+    ctx.window.window = ctx.window;
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    /* setTimeout في الساندبوكس مابيشغّلش حاجة — بننادي التنضيف بإيدنا. */
+    ctx.window.nvStateClean();
+    return store;
+  }
+  const gone = runWith({ aiBrainTier: 'cat:not-here' }, { catalog: () => [{ id: 'gemma-3-270m' }] });
+  assert.equal(gone.aiBrainTier, undefined, 'اختيار موديل مش موجود فضل في التخزين');
+  const kept = runWith({ aiBrainTier: 'cat:gemma-3-270m' }, { catalog: () => [{ id: 'gemma-3-270m' }] });
+  assert.equal(kept.aiBrainTier, 'cat:gemma-3-270m', 'اختيار موديل موجود اتمسح بالغلط');
+  const unknown = runWith({ aiBrainTier: 'cat:gemma-3-270m' }, undefined);
+  assert.equal(unknown.aiBrainTier, 'cat:gemma-3-270m', 'مسح الاختيار من غير ما يعرف الكتالوج');
+});
+
+/* --- ١٢) عدّاد التنزيل من أرقام الجسر، وفيه «فاضل» --- */
+test('عدّاد التنزيل من haveBytes/expectedBytes وفيه فاضل قد إيه', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { installed: false });
+  c.brainB = () => ({ statusJson: () => JSON.stringify({ state: 'DOWNLOADING', haveBytes: 52428800, expectedBytes: 209715200 }) });
+  const html = c.brainAllRow(CATS[0], false);
+  assert.match(html, /بينزّل/, 'العدّاد مش ظاهر');
+  assert.match(html, /فاضل/, 'مفيش «فاضل» في العدّاد');
+  assert.match(html, /width:\d+%/, 'مفيش شريط تقدّم بنسبة محسوبة');
+});
+
+/* --- ١٣) setTier بيرفض بصمت: catRun بيقول للمستخدم --- */
+test('لو المحرك ماردّش على الموديل المختار، catRun بيقول كده', () => {
+  const run = sliceFn('catRun');
+  assert.match(run, /المحرك ماردّش على الموديل ده/, 'مفيش رسالة لما المحرك يرفض بصمت');
 });
