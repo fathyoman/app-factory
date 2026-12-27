@@ -61,7 +61,7 @@ function harness(bridge, opts = {}) {
     brainLast: null
   };
   /* brainOrder و brainNowLine اتضافوا للصفحة مع إصلاح السويتش، فالهارنس بياخدهم زي الباقي. */
-  const code = [src('brainB'), src('brainClean'), src('brainHuman'), src('nvBrainSel'), src('nvBrainSetSel'), src('nvBrainRevert'), src('nvBrainSelName'), src('nvCatSelName'), src('brainSelTier'), src('brainOrder'), src('brainNowLine'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('brainRefresh'), src('brainDl')].join('\n');
+  const code = [src('brainB'), src('brainClean'), src('brainHuman'), src('nvBrainSel'), src('nvBrainSetSel'), src('nvBrainRevert'), src('nvBrainSelName'), src('nvCatSelName'), src('brainSelTier'), src('brainOrder'), src('brainNowLine'), src('brainSmallestFit'), src('brainTierInfo'), src('brainPick'), src('brainTierRow'), src('brainStuck'), src('nvBridgeChosen'), src('nvTierReconcile'), src('nvSelRollback'), src('brainRefresh'), src('brainDl')].join('\n');
   vm.createContext(ctx);
   ctx.window = ctx;
   ctx.globalThis = ctx;

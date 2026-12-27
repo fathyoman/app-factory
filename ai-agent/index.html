@@ -1995,11 +1995,47 @@ function brainNowLine(j,sel){
   if(!chosen&&String(sel).indexOf('cat:')===0){name=nvCatSelName(sel)+' · من كتالوج الموديلات';}
   var s='المختار: '+name;
   if(chosen&&chosen.installed===false){s+=' (مش نازل)';}
-  if(run&&run.tier===sel){s+=' · بيرد دلوقتي: نفسه';}
-  else if(run){s+=' · بيرد دلوقتي: '+run.label+' · '+run.model;}
-  else if(chosen&&chosen.installed!==false){s+=' · بيرد دلوقتي: نفسه';}
-  else {s+=' · بيرد دلوقتي: مفيش موديل نازل';}
+  /* سطرين منفصلين مش سطر واحد: «المختار» حاجة و«اللي بيرد» حاجة تانية،
+     ولو اختلفوا الشاشة لازم تقول كده بدل ما تدمجهم في كلمة «نفسه». */
+  if(run&&run.tier===sel){s+='\nبيرد دلوقتي: نفسه';}
+  else if(run){s+='\nبيرد دلوقتي: '+run.label+' · '+run.model;}
+  else if(chosen&&chosen.installed!==false){s+='\nبيرد دلوقتي: نفسه';}
+  else {s+='\nبيرد دلوقتي: مفيش موديل نازل';}
   return s;
+}
+/* الحقيقة من الجسر: إيه اللي التليفون شايفه مختار فعلًا.
+   الجسر بيقول tierAuto لما الاختيار تلقائي، وcatalog.chosen للموديل الكتالوجي،
+   وtierWanted للمستوى اللي المستخدم طلبه ومش قادر يشتغل، وrunTier للي بيرد فعلًا.
+   الصفحة كانت بتكتب aiBrainTier من نفسها ومابتصالحهوش مع الجسر، وأمر الشات
+   («نزّلي أحسن موديل») بيغيّر الاختيار في النيتف من غير ما يقول للصفحة — فالاثنين يختلفوا. */
+function nvBridgeChosen(j){
+  if(!j||typeof j!=='object'){return null;}
+  if(j.tierAuto===true){return 'auto';}
+  if(j.catalog&&j.catalog.chosen&&j.catalog.tier){return String(j.catalog.tier);}
+  if(j.tierWanted){return String(j.tierWanted);}
+  if(j.runTier){return String(j.runTier);}
+  return null;
+}
+/* رجوع الاختيار بعد رفض التنزيل: بنرجع للي كان قبل الدوسة، مش لـ«auto» ولا نسيبها معلّقة. */
+function nvSelRollback(ok){
+  var pb=window.__nvSelBeforeDl;
+  if(pb===undefined||pb===null){return null;}
+  window.__nvSelBeforeDl=null;
+  if(ok){return null;}
+  var w=nvBrainSetSel(pb);
+  try{brainRefresh();}catch(e){}
+  try{catRefresh();}catch(e){}
+  return w&&w.ok?pb:null;
+}
+/* المصالحة: الجسر هو الحقيقة، والتخزين بيتبعه. بترجّع اللي اتغيّر، أو null لو الاتنين متفقين. */
+function nvTierReconcile(j){
+  var want=nvBridgeChosen(j);
+  if(!want){return null;}
+  var had=nvBrainSel();
+  if(had===want){return null;}
+  var w=nvBrainSetSel(want);
+  if(!w||!w.ok){return null;}
+  return {from:had,to:want};
 }
 /* ===== نهاية اختيار الحجم ===== */
 /* أصغر حجم يشتغل على الجهاز ده دلوقتي — عشان الرسالة تقول البديل، مش بس الرفض. */
@@ -2233,6 +2269,8 @@ function catDownload(id){
   /* الجسر بقى مختار الموديل ده، فلازم الشاشة تقرا نفس الاختيار: قيمة واحدة في aiBrainTier.
      من غير كده الصف بيبان «شغال — ده المختار» من الجسر والسويتش بيفضل على المستوى القديم. */
   var _dw=nvBrainSetSel('cat:'+id);
+  /* اللي كان مختار قبل التنزيل: لو الخدمة رفضت (مساحة/أوفلاين) بنرجّع له. */
+  if(_dw.ok){try{window.__nvSelBeforeDl=_dw.prev;}catch(e){}}
   if(!_dw.ok){
     try{nvCatSelectBack(_dw.prev);}catch(e){}
     try{brainRefresh();catRefresh();}catch(e){}
@@ -2648,6 +2686,8 @@ function brainRefresh(){
   var ready=!!j.ready&&fileOk;
   var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
   brainLast=j;
+  /* أول ما الحالة تيجي من الجسر، التخزين بيتصالح معاها: قيمة واحدة للاختيار. */
+  var _rec=nvTierReconcile(j);
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
   /* رسمة واحدة للقايمتين: القيمة بتتحسب هنا مرة واحدة وتتوزّع على المستويات والكتالوج. */
   var _sel=brainSelTier(j);
@@ -2659,6 +2699,7 @@ function brainRefresh(){
     /* سطر واحد قصير: المختار واللي بيرد فعلًا. الأرقام التفصيلية اتنقلت لبلوك الحالة تحت
        (فتحي، ٢٧ ديسمبر ١١:٠٥: السطر كان طويل جدًا). */
     var nt=brainNowLine(j,brainSelTier(j));
+    if(_rec){nt='التليفون كان مختار '+nvBrainSelName(_rec.to)+'، والشاشة كانت على '+nvBrainSelName(_rec.from)+' — اتوحّدوا على اللي التليفون شايفه.\n'+nt;}
     /* نفس الحكم اللي على الصف، بكلامه — مختصر في نفس السطر. */
     if(j.ramVerdict==='never'){nt+=' · المختار مش هيتشغّل على الجهاز ده، واللي بيرد: '+(j.runTierLabel||'الأصغر');}
     else if(j.ramVerdict==='short'){nt+=' · المختار مش هيتشغّل دلوقتي، واللي بيرد: '+(j.runTierLabel||'الأصغر');}
@@ -2917,6 +2958,7 @@ function brainDl(){
   if(!b||!b.download){nvSay('التنزيل ده مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDlBtn'));return;}
   var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;dl.textContent='بينزل…';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
+  try{window.__nvSelBeforeDl=nvBrainSel();}catch(e){}
   try{b.download();}catch(e){if(dl){dl.disabled=false;}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
   /* لو مافيش أي تقدم بعد ٦ ثواني، السبب اللي التطبيق سجّله هو اللي بيتقال، مش زرار بيفضل ساكت. */
   setTimeout(function(){
@@ -2978,6 +3020,9 @@ window.__onBrainProgress=function(p){try{if(p%10===0){DG.add('dl','progress '+p+
 window.__onBrainDone=function(ok,note){
   try{DG.add('dl','done ok='+ok+' '+note);}catch(_){}
   brainRefresh();
+  /* التنزيل اترفض (مساحة/أوفلاين/رام) بعد ما الاختيار اتغيّر — الاختيار يرجع للي كان،
+     وإلا الشاشة تفضل على موديل مش هينزل ومفتاح ON على حاجة مش موجودة. */
+  try{nvSelRollback(ok);}catch(e){}
   /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
   var _bb=document.getElementById('brainDlBtn');
   if(ok){nvSay('الموديل خلص تنزيله. دوس «جرّبها» وأنا أرد عليك من الموبايل من غير نت.',_bb);}
