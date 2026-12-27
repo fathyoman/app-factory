@@ -26,15 +26,16 @@ object GgufBrain {
      * Counts the moments the owner's wish changed: a tier picked, a job ended, the brain unloaded.
      * A generation that started before one of those stops instead of opening the model again.
      */
-    @Volatile private var epoch: Int = 0
+    /* التذكرة في GenEpoch عشان الإلغاء يبقى سلوك مقاس، مش عدّاد مدفون في object. */
+    private val epochBox = GenEpoch()
 
     /** The last tier line that was logged, so the same line is not written on every read. */
     @Volatile private var lastTierLine: String = ""
 
-    fun epoch(): Int = epoch
+    fun epoch(): Int = epochBox.ticket()
 
     /** Called when the owner cancels or changes something the running model was planned around. */
-    fun cancelGeneration() { synchronized(this) { epoch++ } }
+    fun cancelGeneration() { epochBox.cancel() }
 
     fun prefs(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -239,7 +240,7 @@ object GgufBrain {
             again?.unload()
             /* The epoch this manager belongs to: a tier change or an unload moves it, and the engine
                then refuses to open the model again for a wish the owner has already withdrawn. */
-            val at = epoch
+            val at = epochBox.ticket()
             val refusal = tierRefusal(app)
             val fresh = LocalBrainManager(
                 engineFactory = {
@@ -248,7 +249,7 @@ object GgufBrain {
                     /* The phone's memory is read at the moment the engine is used, not once at start:
                        the context ceiling is computed from it, because growing the context on a phone
                        eats the same RAM the model sits in. */
-                    GgufEngine(pin, stillWanted = { epoch == at }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
+                    GgufEngine(pin, stillWanted = { epochBox.stillWanted(at) }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
                 },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
