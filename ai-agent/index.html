@@ -7369,7 +7369,7 @@ function nvToolbookLastOk(declId){
 /* ===== غلاف نتيجة الأداة (٢٧ ديسمبر) =====
    كل أداة وكل دالة مساعدة بترجّع للمستخدم بترجّع {ok, code, text}: ok:true بس هو النجاح،
    وcode من مجموعة ثابتة. مصدر الحكم الوحيد هو code — مفيش أي جدول بادئات نصية. */
-var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1};
+var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1,raw_text:1};
 function nvToolRes(code,text){
   var t=String(text==null?'':text);
   var s=new String(t);
@@ -7408,7 +7408,8 @@ function nvToolOutcomeOf(out){
   /* الحكم من الغلاف بس: مفيش مطابقة نص، ومفيش تفكيك JSON. */
   if(out===undefined||out===null){return {outcome:'fail',code:'not_found'};}
   var o=nvToolNorm(out);
-  if(o.aborted){return {outcome:'aborted',code:''};}
+  /* المحايد بيفضل محايد، بس كوده بيتسجل (raw_text) — «مفيش حكم» مش «مفيش معلومة». */
+  if(o.aborted){return {outcome:'aborted',code:String(o.code||'')};}
   if(o.ok===true){return {outcome:'ok',code:o.code==='degraded'?'degraded':''};}
   return {outcome:'fail',code:String(o.code||'tool_error')};
 }
@@ -8087,7 +8088,7 @@ function profileBlock(){
 var NV_RESEARCH_CAP=9000, NV_RESEARCH_PAGE=4200, NV_RESEARCH_DEADLINE=20000;
 async function nvResearch(question){
   var q=String(question||'').trim();
-  if(!q){return 'اكتب السؤال اللي عايز أجيبه من النت.';}
+  if(!q){return nvToolFail('bad_args','اكتب السؤال اللي عايز أجيبه من النت.');}
   var t0=Date.now(),tried=[],engine='',rows=[];
   var left=function(){return NV_RESEARCH_DEADLINE-(Date.now()-t0);};
   var clean=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim();};
@@ -9743,7 +9744,7 @@ async function runToolCoreBody(name,args,opts){
   if(kind!=='read'){
     var chk=GATECHECK[name];
     if(chk){var bad='';try{bad=chk(args||{})||'';}catch(e){bad='الفحص رمى: '+((e&&e.message)||e);}
-      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});nvToolbookNote(name,'denied');try{nvLog('toolfail',String(name)+' · denied');}catch(e){}return nvToolFail('denied',bad);}}
+      if(bad){gateNote(name,kind,false,bad,Date.now()-t0);nvRecord(name,args,bad,{state:'refused',code:'gate_refused',startedAt:t0});nvToolbookNote(name,'denied');try{nvLog('toolfail',String(name)+' · bad_args');}catch(e){}return nvToolFail('bad_args',bad);}}
     snap=gateSnap();
   }
   var out;
