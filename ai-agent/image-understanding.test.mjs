@@ -45,7 +45,9 @@ check(/إيه الغلط هنا؟/.test(withQ), 'وسؤاله مع الصورة 
 const desc = sliceFn('describeImage');
 /* ٢٧ ديسمبر: النوع بقى بييجي من نفس نداء الترميز (مش ثابت في مكانين)، فالشرط بقى على المتغير. */
 check(/inline_data:\{mime_type:_mime,data:b64\}/.test(desc), 'الصورة بتتبعت كـinline_data');
-check(/_mime=\(String\(durl\)\.match\(\/\^data:\(\[\^;\]\+\)\//.test(page), 'النوع بيتولّد من نفس نداء الترميز');
+/* ٢٧ ديسمبر: النوع بقى من دالة واحدة (nvMimeFromDataUrl) — سلوكها متقاس في image-encode.test.mjs. */
+check(/_mime=nvMimeFromDataUrl\(durl\)/.test(page), 'النوع بيتولّد من نفس نداء الترميز');
+check(/function nvMimeFromDataUrl\(u\)/.test(page), 'دالة استخراج النوع موجودة');
 check(/nvImageInstruction\(q\)/.test(desc), 'والتعليمات هي اللي بتتبعت معاها');
 check(/gmIdx/.test(desc) && /GMODELS/.test(desc), 'وبتستخدم الموديل المختار');
 check(/رد فاضي/.test(desc), 'ولو الموديل مش بيشوف، بتقول السبب مش بتسيب رد فاضي');

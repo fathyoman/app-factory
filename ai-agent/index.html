@@ -13181,10 +13181,9 @@ document.getElementById('attachFile').addEventListener('change',function(ev){
         _cx.drawImage(img,0,0,cv.width,cv.height);
         var durl=cv.toDataURL('image/jpeg',0.85);
         /* النوع من نفس النداء اللي عمل الترميز — مش ثابت في مكانين يختلفوا بعدين. */
-        var _mime=(String(durl).match(/^data:([^;]+)/)||[])[1]||'image/jpeg';
+        var _mime=nvMimeFromDataUrl(durl);
         var data=String(durl).split(',')[1]||'';
-        /* حاجز: كانفس فاشل بيرجّع 'data:,' — والسلسلة الفاضية كانت بتتبعت كصورة. */
-        if(!(cv.width>0&&cv.height>0&&data.length>100)){
+        if(!nvImageOk(cv.width,cv.height,data)){
           addMsg('bot','مقدرتش أقرا الصورة دي (طلعت فاضية). جرّب سكرين شوت تاني أو صورة تانية.');
           clearAttach();return;
         }
@@ -13235,6 +13234,16 @@ function nvImageInstruction(q){
     'اكتب بالعربي المصري، من غير مقدمات.';
   var extra=String(q||'').trim();
   return extra?(base+' سؤاله مع الصورة: '+extra):base;
+}
+/* النوع من الـdata URL نفسه — الحقيقة من نداء الترميز، مش ثابت مكتوب في مكانين. */
+function nvMimeFromDataUrl(u){
+  var m=String(u==null?'':u).match(/^data:([^;]+)/);
+  return m?String(m[1]):'image/jpeg';
+}
+/* حاجز الصورة: كانفس فاشل بيرجّع 'data:,' — سلسلة فاضية كانت بتتبعت كصورة. */
+function nvImageOk(w,h,b64){
+  var n=String(b64==null?'':b64).length;
+  return !!(Number(w)>0&&Number(h)>0&&n>100);
 }
 /* السؤال قبل إرسال صورة لمزوّد خارجي. بيرجّع true بس لو المستخدم قال آه.
    المزوّد واللي هيتبعت وليه بيتقالوا بالنص — مش «هبعت الوصف»، الصورة هي اللي بتروح. */
