@@ -91,14 +91,23 @@ test('المستوى المطلوب اللي مش قادر يشتغل هو ال�
   assert.equal(store.aiBrainTier, '4b', 'طلب المستخدم ضاع لصالح اللي بيرد');
 });
 
-test('المختار واللي بيرد سطرين منفصلين لما يختلفوا', () => {
+test('المختار واللي بيرد سطرين منفصلين لما يختلفوا، والاختلاف نقطة مش سطر', () => {
   const store = { aiBrainTier: '4b' };
   const h = screen(store, status({ tierAuto: false, tierWanted: '4b', runTier: '1.7b' }));
   const line = h.ctx.brainNowLine(status({ runTier: '1.7b' }), '4b');
   const parts = String(line).split('\n');
   assert.equal(parts.length, 2, 'السطرين اتدمجوا في سطر واحد');
   assert.match(parts[0], /^المختار: قوي/);
-  assert.match(parts[1], /^بيرد دلوقتي: متوسط/);
+  assert.match(parts[1], /^• بيرد دلوقتي: متوسط/, 'الاختلاف مالوش علامة على السطر');
+});
+
+test('لما المختار هو اللي بيرد: سطرين من غير أي علامة', () => {
+  const store = { aiBrainTier: '1.7b' };
+  const h = screen(store, status({ tierAuto: false, runTier: '1.7b' }));
+  const line = String(h.ctx.brainNowLine(status({ runTier: '1.7b' }), '1.7b'));
+  const parts = line.split('\n');
+  assert.equal(parts.length, 2, 'عدد السطور مش ٢');
+  assert.doesNotMatch(line, /•/, 'فيه علامة اختلاف والاتنين متفقين');
 });
 
 test('رفض التنزيل بيرجّع الاختيار للي كان قبل الدوسة', () => {
