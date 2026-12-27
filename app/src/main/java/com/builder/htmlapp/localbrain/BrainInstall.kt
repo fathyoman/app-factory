@@ -3,6 +3,9 @@ package com.builder.htmlapp.localbrain
 /** Same shape as the ASR install states, so the app shows one kind of progress, not two. */
 enum class BrainModelState { NOT_CONFIGURED, ABSENT, DOWNLOADING, PARTIAL, READY, FAILED, LEGACY }
 
+/** هوية الملف القديم: معروف بالبصمة، أو مش معروف، أو فشل متحقق. */
+enum class LegacyIdentity { NONE, KNOWN, UNKNOWN, FAILED }
+
 data class BrainInstall(
     val state: BrainModelState,
     val expectedBytes: Long = BrainModelPin.BYTES,
@@ -14,7 +17,9 @@ data class BrainInstall(
     /** Bytes of a model file from the previous pin, when one is on disk. 0 = none. */
     val legacyBytes: Long = 0L,
     /** هل الملف القديم اتحقق منه فعلًا (صيغة LITERTLM + بصمة sha256)؟ الاسم والحجم لوحدهم مش دليل. */
-    val legacyVerified: Boolean = false
+    val legacyVerified: Boolean = false,
+    /** تلات حالات للقديم: معروف (بصمة موثّقة) / مش معروف (هيدر سليم) / فشل متحقق. */
+    val legacyIdentity: LegacyIdentity = LegacyIdentity.NONE
 ) {
     val haveBytes: Long get() = maxOf(finalBytes, partialBytes)
 
@@ -39,12 +44,20 @@ data class BrainInstall(
             BrainModelState.READY -> "جاهز"
             /* مش «الملف مش موجود»: عنده موديل حقيقي، بس مش الموديل المثبّت. الرد لازم يقول
                اللي عنده واللي محتاجه، مش يطلب ٢.٣٩ جيجا كأن مفيش حاجة. */
-            /* الفرق اللي سلمى طلبته: «الملف موجود» مش «مثبت إنه بيحمّل». الموجود بيقول موجود
-               ومتحقق من صيغته وبصمته، ومش بيدّعي إنه بيشتغل على النسخة دي. والقديم ما بيتمسحش. */
-            BrainModelState.LEGACY ->
-                "عندك الموديل القديم ($legacyMb ميجا) — موجود ومتأكد إنه ملف موديل سليم " +
-                    "(صيغة LITERTLM وبصمة)، ومش متأكد إنه بيشتغل على النسخة دي. " +
-                    "مش بيتمسح، والجديد محتاج ${expectedBytes / (1024 * 1024)} ميجا"
+            /* تلات حالات مش اتنين (سلمى): معروف / مش معروف / فشل متحقق. الهيدر لوحده مش دليل على
+               إن الملف سليم بالكامل، و«مش معروف» مش «تالف». وفي التلاتة الملف بيفضل. */
+            BrainModelState.LEGACY -> when (legacyIdentity) {
+                LegacyIdentity.KNOWN ->
+                    "عندك الموديل القديم ($legacyMb ميجا) — معروف: بصمته مطابقة للبصمة الموثّقة " +
+                        "(فحص كامل للملف، أقوى من فحص الصيغة). " +
+                        "ده مش ضمان إنه بيشتغل على النسخة دي. مش بيتمسح، " +
+                        "والجديد محتاج ${expectedBytes / (1024 * 1024)} ميجا"
+                LegacyIdentity.UNKNOWN ->
+                    "عندك ملف موديل قديم ($legacyMb ميجا) — هيدره سليم، بس بصمته مش في القايمة " +
+                        "الموثّقة، فمش معروف مش تالف. مش بيتمسح، " +
+                        "والجديد محتاج ${expectedBytes / (1024 * 1024)} ميجا"
+                else -> "ملف موديل قديم ($legacyMb ميجا) فشل فحصه — مش بيتمسح، ومفيش تنزيل تلقائي"
+            }
             BrainModelState.FAILED -> if (reason.isBlank()) "فشل" else "فشل: $reason"
         }
 }
@@ -70,7 +83,8 @@ object BrainInstaller {
            العيب (٢٧ ديسمبر): isLegacy كان مستدعى من التست بس، فصاحب الموديل القديم كان بيتقال
            له «الملف مش موجود» ويتطلب منه ٢.٣٩ جيجا تاني والـ٩٧٧ ميجا بتاعته قاعدة. */
         legacyBytes: Long = 0L,
-        legacyVerified: Boolean = false
+        legacyVerified: Boolean = false,
+        legacyIdentity: LegacyIdentity = LegacyIdentity.NONE
     ): BrainInstall {
         val sizeOk = finalBytes == expectedBytes
         val state = when {
@@ -80,8 +94,9 @@ object BrainInstaller {
             /* التحميل الجاري والجزء النازل أولًا: لو نزّل جزء من الجديد، الشاشة تقول تقدّمه
                مش «عندك القديم». */
             partialBytes > 0L -> BrainModelState.PARTIAL
-            legacyBytes > 0L && legacyVerified -> BrainModelState.LEGACY
+            /* خطأ حقيقي في تنزيل الجديد بيبان قبل «عندك القديم» — الرسالة اللي فيها سبب أوضح. */
             lastError.isNotBlank() -> BrainModelState.FAILED
+            legacyBytes > 0L && legacyIdentity != LegacyIdentity.NONE -> BrainModelState.LEGACY
             finalBytes > 0L && (check?.ok != true || !sizeOk) -> BrainModelState.FAILED
             else -> BrainModelState.ABSENT
         }
@@ -91,6 +106,7 @@ object BrainInstaller {
             state == BrainModelState.FAILED -> "حجم الملف مش زي المتوقع ($finalBytes بدل $expectedBytes)"
             else -> ""
         }
-        return BrainInstall(state, expectedBytes, finalBytes, partialBytes, reason, fileName, legacyBytes, legacyVerified)
+        return BrainInstall(state, expectedBytes, finalBytes, partialBytes, reason, fileName,
+            legacyBytes, legacyVerified, legacyIdentity)
     }
 }

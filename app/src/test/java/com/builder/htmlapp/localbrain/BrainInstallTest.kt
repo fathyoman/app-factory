@@ -84,7 +84,7 @@ class BrainInstallTest {
     @Test fun aValidOldModelIsRecognisedNotReportedMissing() {
         val st = BrainInstaller.inspect(
             configured = true, finalBytes = 0L, partialBytes = 0L, check = null,
-            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true
+            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true, legacyIdentity = LegacyIdentity.KNOWN
         )
         assertEquals(BrainModelState.LEGACY, st.state)
         assertFalse(st.ready)
@@ -97,7 +97,7 @@ class BrainInstallTest {
         val st = BrainInstaller.inspect(
             configured = true, finalBytes = BrainModelPin.BYTES, partialBytes = 0L,
             check = ModelFileCheck.Result(true, ""), downloading = false,
-            legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true
+            legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true, legacyIdentity = LegacyIdentity.KNOWN
         )
         assertEquals(BrainModelState.READY, st.state)
     }
@@ -105,7 +105,7 @@ class BrainInstallTest {
     @Test fun aDownloadInProgressIsShownAsProgressNotAsTheOldModel() {
         val st = BrainInstaller.inspect(
             configured = true, finalBytes = 0L, partialBytes = 500_000_000L, check = null,
-            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true
+            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true, legacyIdentity = LegacyIdentity.KNOWN
         )
         assertEquals(BrainModelState.PARTIAL, st.state)
     }
@@ -126,7 +126,7 @@ class BrainInstallTest {
     @Test fun aFileWithTheRightNameAndSizeButAFailedCheckIsNotTheOldModel() {
         val st = BrainInstaller.inspect(
             configured = true, finalBytes = 0L, partialBytes = 0L, check = null,
-            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = false
+            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = false, legacyIdentity = LegacyIdentity.NONE
         )
         assertNotEquals(BrainModelState.LEGACY, st.state)
         assertFalse("ما يتقالش «عندك القديم» على ملف مش متحقق: ${st.label}", st.label.contains("القديم"))
@@ -136,11 +136,45 @@ class BrainInstallTest {
     @Test fun theOldModelLineSaysWhatIsProvenAndWhatIsNot() {
         val st = BrainInstaller.inspect(
             configured = true, finalBytes = 0L, partialBytes = 0L, check = null,
-            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true
+            downloading = false, legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = true, legacyIdentity = LegacyIdentity.KNOWN
         )
-        assertTrue(st.label.contains("صيغة"))
-        assertTrue(st.label.contains("بصمة"))
-        assertTrue(st.label.contains("مش متأكد إنه بيشتغل"))
+        /* المقاس إيه بالظبط: بصمة كاملة مطابقة — مش «صيغة سليمة». اللي بيتقال هو اللي اتحقق. */
+        assertTrue("الكلام لازم يقول إن اللي اتحقق بصمة: ${st.label}", st.label.contains("بصمة"))
+        assertTrue("ولازم يقول إنها مطابقة: ${st.label}", st.label.contains("مطابقة"))
+        assertTrue("الكلام لازم يقول إنه مش ضمان: ${st.label}", st.label.contains("مش ضمان إنه بيشتغل"))
         assertTrue("القديم ما بيتمسحش: ${st.label}", st.label.contains("مش بيتمسح"))
+    }
+
+    /* تلات حالات مش اتنين (سلمى): معروف / مش معروف / فشل متحقق — والملف بيفضل في التلاتة. */
+    private fun legacyState(id: LegacyIdentity) = BrainInstaller.inspect(
+        configured = true, finalBytes = 0L, partialBytes = 0L, check = null, downloading = false,
+        legacyBytes = BrainModelPin.LEGACY_BYTES, legacyVerified = id == LegacyIdentity.KNOWN, legacyIdentity = id
+    )
+
+    @Test fun aKnownLegacyFileIsSaidToBeKnownNotToWork() {
+        val st = legacyState(LegacyIdentity.KNOWN)
+        assertEquals(BrainModelState.LEGACY, st.state)
+        assertTrue(st.label.contains("معروف"))
+        assertTrue("مش ضمان إنه بيشتغل: ${st.label}", st.label.contains("مش ضمان إنه بيشتغل"))
+    }
+
+    @Test fun anUnrecognisedHashIsUnknownNotCorrupt() {
+        val st = legacyState(LegacyIdentity.UNKNOWN)
+        assertEquals(BrainModelState.LEGACY, st.state)
+        assertTrue(st.label.contains("مش معروف"))
+        assertTrue("لازم يقول مش تالف: ${st.label}", st.label.contains("مش تالف"))
+    }
+
+    @Test fun aFailedCheckIsAVerifiedFailureAndNothingDownloadsItself() {
+        val st = legacyState(LegacyIdentity.FAILED)
+        assertEquals(BrainModelState.LEGACY, st.state)
+        assertTrue(st.label.contains("فشل فحصه"))
+        assertTrue(st.label.contains("مفيش تنزيل تلقائي"))
+    }
+
+    @Test fun theFileIsKeptInAllThreeStates() {
+        for (id in listOf(LegacyIdentity.KNOWN, LegacyIdentity.UNKNOWN, LegacyIdentity.FAILED)) {
+            assertTrue("$id: الملف لازم يفضل", legacyState(id).label.contains("مش بيتمسح"))
+        }
     }
 }
