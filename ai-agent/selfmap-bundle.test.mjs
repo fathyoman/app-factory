@@ -94,6 +94,11 @@ test('الحزمة الحقيقية: كل بلوك سكريبت بيتحلل، �
   /* ٢٧ ديسمبر (P0): البلوك بقى جافاسكريبت (`var NV_SELFMAP = {...};`) بدل JSON خام، لأن الفاحص
      اللي على تليفون فتحي بينفّذ new Function على كل بلوك. التست بيقبل الشكلين ويفضل يتأكد إن
      البيانات نفسها بتتحلل. */
+  /* ٢٧ ديسمبر (P0): بلوك الخريطة لازم يبقى جافاسكريبت — الفاحص اللي على تليفون فتحي بينفّذ
+     `new Function` على كل بلوك، فـJSON خام بيترفض والحزمة كلها معاه. الحاجز ده بيمنع الرجوع
+     للشكل القديم. (اتأكدت إنه بيحمر لما رجّعت type="application/json" في المولّد.) */
+  assert.ok(!/type\s*=\s*["']application\/json["']/.test(built.slice(tagAt, built.indexOf('>', tagAt) + 1)),
+    'بلوك الخريطة رجع JSON — الفاحص القديم هيرفض الحزمة');
   const blockBody = built.slice(built.indexOf('>', tagAt) + 1, built.indexOf('</script>', tagAt));
   const jsonText = blockBody.replace(/^\s*var\s+NV_SELFMAP\s*=\s*/, '').replace(/;\s*$/, '');
   const map = JSON.parse(jsonText);
