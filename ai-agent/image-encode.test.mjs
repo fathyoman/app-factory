@@ -23,7 +23,8 @@ function grab(name) {
 }
 
 const ctx = vm.createContext({ String, Number });
-vm.runInContext([grab('nvMimeFromDataUrl'), grab('nvImageOk')].join('\n'), ctx);
+/* nvImageOk بقى بيسأل سؤال الحمولة من دالة واحدة (nvImagePayload) — بيتحمّل معاها. */
+vm.runInContext([grab('nvMimeFromDataUrl'), grab('nvImagePayload'), grab('nvImageOk')].join('\n'), ctx);
 const mime = (u) => vm.runInContext('nvMimeFromDataUrl(' + JSON.stringify(u) + ')', ctx);
 const ok = (w, h, b) => vm.runInContext('nvImageOk(' + w + ',' + h + ',' + JSON.stringify(b) + ')', ctx);
 
