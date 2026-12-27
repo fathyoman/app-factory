@@ -2017,6 +2017,11 @@ function nvBridgeChosen(j){
   if(j.runTier){return String(j.runTier);}
   return null;
 }
+/* إعادة رسم الشاشتين مع بعض — كانت بتتكتب سطرين في كل مكان، والحاجز عدّها تكرار. */
+function nvRepaintAll(){
+  try{brainRefresh();}catch(e){}
+  try{catRefresh();}catch(e){}
+}
 /* رجوع الاختيار بعد رفض التنزيل: بنرجع للي كان قبل الدوسة، مش لـ«auto» ولا نسيبها معلّقة. */
 function nvSelRollback(ok){
   var pb=window.__nvSelBeforeDl;
@@ -2024,8 +2029,7 @@ function nvSelRollback(ok){
   window.__nvSelBeforeDl=null;
   if(ok){return null;}
   var w=nvBrainSetSel(pb);
-  try{brainRefresh();}catch(e){}
-  try{catRefresh();}catch(e){}
+  nvRepaintAll();
   return w&&w.ok?pb:null;
 }
 /* المصالحة: الجسر هو الحقيقة، والتخزين بيتبعه. بترجّع اللي اتغيّر، أو null لو الاتنين متفقين. */
@@ -3084,8 +3088,7 @@ function nvEngineSet(id){
   if(!ok){nvSay('مش قادر أغيّر المحرك. السبب من التطبيق: '+netWhy(''),null);return;}
   try{nvSay('المحرك بقى '+(id==='litertlm'?'LiteRT-LM':'llama.cpp')+'. الردود الجاية هتجي منه — ولو موديله مش محمّل هقولك.',null);}catch(e){}
   nvEnginePaint();
-  try{brainRefresh();}catch(e){}
-  try{catRefresh();}catch(e){}
+  nvRepaintAll();
 }
 function nvEnginePaint(){
   var line=document.getElementById('nvEngineLine');

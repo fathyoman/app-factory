@@ -52,7 +52,7 @@ function screen(store, json) {
   ctx.globalThis = ctx;
   const code = ['brainB', 'brainClean', 'brainHuman', 'nvBrainSel', 'nvBrainSetSel', 'nvBrainRevert',
     'nvBrainSelName', 'nvCatSelName', 'brainSelTier', 'brainOrder', 'brainNowLine', 'brainSmallestFit',
-    'brainTierInfo', 'nvBridgeChosen', 'nvSelRollback', 'nvTierReconcile', 'brainStuck', 'brainRefresh']
+    'brainTierInfo', 'nvBridgeChosen', 'nvRepaintAll', 'nvSelRollback', 'nvTierReconcile', 'brainStuck', 'brainRefresh']
     .map((n) => sliceFn(n)).join('\n');
   vm.createContext(ctx);
   ctx.NovaBrain = { statusJson: () => JSON.stringify(json) };
