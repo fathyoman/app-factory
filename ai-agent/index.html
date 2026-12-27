@@ -4786,6 +4786,11 @@ function nvFullGate(rep){
    قبل كده كلها كانت تحذير، فحزمة فيها throw في أول سكربت كانت بتتطبق (بوابة v155، وعيب موجود
    في v154 كمان). الاستثناء الوحيد المعروف: StorageManager.persist مش مدعوم في الإطار المعزول
    وبيطلع في كل حزمة سليمة. (٢٦ ديسمبر) */
+/* أخطاء الساندبوكس المعروفة — بالقياس مش بالتخمين (٢٧ ديسمبر، /workspace/nova-qa/measure-gate.mjs):
+   حزمتين سليمتين منشورتين (v179 وv183) في Chrome، nvFullCheck الحقيقي: القرار APPLY، وأخطاء
+   التشغيل اللي اتجمعت = واحد بس، متكرر: «promise: Failed to execute 'persist' on 'StorageManager':
+   The operation is not supported in this context.» — يعني قايمة الاستثناء الحالية كفاية، وأي
+   خطأ تاني (throw في أول سكربت: Uncaught Error: boom-first) بيرجع رفض. */
 var NV_PROBE_ERR_OK=[
   /StorageManager/i,
   /persist.*(not supported|not implemented|is not a function)/i
@@ -4816,11 +4821,18 @@ async function nvFullCheck(html,currentHtml){
         }
       }
       if(pr&&pr.errors&&pr.errors.length){
-        for(var j=0;j<pr.errors.length&&j<4;j++){
+        /* ٢٧ ديسمبر: الأخطاء المعروفة كانت بتتاكل من نفس الميزانية (أول ٤ أخطاء بس)، فتكرار
+           «persist» كان ممكن يزوّق خطأ حقيقي ورا التالت. القياس على v179/v183: الحزمة السليمة
+           بتطلّع خطأ واحد معروف (StorageManager.persist) — مرة أو مرتين. فالمعروف بيتجمّع
+           كله (بدون تكرار) في الـwarn، والباقي كله رفض. */
+        var _known=[],_unknown=[];
+        for(var j=0;j<pr.errors.length;j++){
           var _em=String(pr.errors[j]==null?'':pr.errors[j]);
-          if(nvProbeErrKnown(_em)){ rep.warn.push('خطأ وقت التشغيل (معروف ومش من الحزمة): '+_em); }
-          else { rep.bad.push('خطأ JavaScript في الحزمة: '+_em.slice(0,160)); }
+          if(nvProbeErrKnown(_em)){ if(_known.indexOf(_em)<0){_known.push(_em);} }
+          else if(_unknown.indexOf(_em)<0){_unknown.push(_em);}
         }
+        for(var kw=0;kw<_known.length&&rep.warn.length<8;kw++){ rep.warn.push('خطأ وقت التشغيل (معروف ومش من الحزمة): '+_known[kw]); }
+        for(var uw=0;uw<_unknown.length&&uw<4;uw++){ rep.bad.push('خطأ JavaScript في الحزمة: '+_unknown[uw].slice(0,160)); }
       }
       if(pr&&!pr.ran){ rep.warn.push('التشغيل الفعلي ما اشتغلش هنا، فالفحص اتم على الساكن بس'); }
       if(pr&&pr.screens){ rep.counts.probeScreens=pr.screens.length; }
