@@ -21,6 +21,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: بوابة توافق الحزمة — إيجابي وسلبي (شرط للدمج)
+        # ٢٧ ديسمبر: الجيل اللي على أجهزة الناس هو اللي بيقبل الحزمة، مش كودنا. الخطوة دي
+        # بتتأكد إن أداة الفحص نفسها شغالة: بتقبل صفحة سليمة، وبترفض v180 (اللي اترفضت على
+        # تليفون فتحي). من غير الحالتين مع بعض، الأداة ممكن تبقى بتقول «تمام» وهي مش فاحصة حاجة.
+        run: |
+          set -e
+          mkdir -p /tmp/ci
+          node scripts/inline-js.mjs ai-agent/index.html /tmp/ci/cur.html > /dev/null
+          unzip -p ota/bundles/Nova-web-v161-b1368.zip nova-web.html > /tmp/ci/v161.html
+          unzip -p ota/bundles/Nova-web-v180-b1370.zip nova-web.html > /tmp/ci/v180.html
+          echo "— إيجابي: الصفحة الحالية لازم تعدّي"
+          node scripts/ota-compat-check.mjs --built /tmp/ci/cur.html --ref v161=/tmp/ci/v161.html --empty
+          echo "— سلبي: v180 لازم تترفض"
+          if node scripts/ota-compat-check.mjs --built /tmp/ci/v180.html --ref v161=/tmp/ci/v161.html --empty; then
+            echo "FATAL: v180 عدّت — الفحص مش بيمسك العيب، ومش هينفع كبوابة."
+            exit 1
+          fi
+          echo "الحالتين صح: سليمة بتعدّي، وv180 بتترفض."
       - name: Self-map matches the code (fails when a screen, button, bridge or permission is not in it)
         run: node scripts/gen-selfmap.mjs --check
       - name: Code guardian gate (a protected file changed without an authorization fails the build)

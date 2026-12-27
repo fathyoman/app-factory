@@ -121,21 +121,28 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/nvref && mkdir -p /tmp/nvref
+          # الأجيال دي **مطلوبة**: غياب أي واحد منهم = فشل البناء. قبل كده كان أي جيل ناقص
+          # بيتشال بصمت والفحص بيكمّل بحالات أقل ويقول «تمام» — نفس عيلة الفحص الكدّاب.
+          REQUIRED="161 160 164 179"
           args=""
-          for v in 161 160 164 179; do
+          missing=""
+          for v in $REQUIRED; do
             f=$(ls ota/bundles/Nova-web-v$v-*.zip 2>/dev/null | head -1 || true)
-            if [ -n "$f" ]; then
-              if unzip -p "$f" nova-web.html > /tmp/nvref/v$v.html 2>/dev/null && [ -s /tmp/nvref/v$v.html ]; then
-                args="$args --ref v$v=/tmp/nvref/v$v.html"
-                echo "أساس v$v: $f"
-              fi
+            if [ -z "$f" ]; then missing="$missing v$v(مفيش حزمة)"; continue; fi
+            if ! unzip -p "$f" nova-web.html > /tmp/nvref/v$v.html 2>/dev/null || [ ! -s /tmp/nvref/v$v.html ]; then
+              missing="$missing v$v(فك الضغط فشل)"; continue
             fi
+            args="$args --ref v$v=/tmp/nvref/v$v.html"
+            echo "أساس v$v: $f ($(wc -c < /tmp/nvref/v$v.html) بايت)"
           done
-          if [ -z "$args" ]; then
-            echo "FATAL: مفيش أي حزمة منشورة تصلح كأساس — مفيش فحص توافق، ومش هننشر من غير فحص."
+          if [ -n "$missing" ]; then
+            echo "FATAL: أجيال مطلوبة مش جاهزة كأساس:$missing"
             exit 1
           fi
+          n=$(echo $REQUIRED | wc -w)
           node scripts/ota-compat-check.mjs --built out/nova-web.html $args --empty
+          echo "فحص التوافق: $n جيل + أساس فاضي — كله عدّى"
+
       - name: Stop when the page did not change since the published bundle
         # حزمة فاضية بتتحمل على موبايل فتحي وبتخليه يستنى تحميل على الفاضي، وبتزحزح seq.
         # لو الصفحة بعد الضم مطابقة للمنشورة (بعد شيل سطور الختم)، مفيش نشر.
