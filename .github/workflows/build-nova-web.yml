@@ -12,32 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Refuse to publish when CI on this commit is not green
-        # الدرس (23 ديسمبر): الحزمة v58 اتنشرت من كوميت الـCI بتاعه أحمر (Code guardian gate)،
-        # لأن اللي اتقال «CI أخضر» كان تشغيل بناء الحزمة مش الـCI. البوابة دي بتقفل الباب:
-        # مفيش نشر من غير تشغيل CI مكتمل وناجح على نفس الـSHA.
+        # الدرس (23 ديسمبر): الحزمة v58 اتنشرت من كوميت الـCI بتاعه أحمر.
+        # الدرس (٢٧ ديسمبر): الفحص هنا كان بياخد **أي** run ناجح في القايمة، مش **أحدث** run —
+        # فوجود run قديم أخضر جنب أحدث run أحمر كان بيسمح بالنشر. الحكم بقى «الأحدث هو الحاكم»
+        # في سكربت واحد (scripts/ci-green-check.mjs) ومقيس بتست.
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
-        run: |
-          set -e
-          python3 - <<'PY'
-          import json, os, urllib.request
-          sha = os.environ['SHA']; tok = os.environ['GH_TOKEN']; repo = os.environ['GITHUB_REPOSITORY']
-          url = ('https://api.github.com/repos/%s/actions/workflows/ci-test.yml/runs'
-                 '?head_sha=%s&per_page=20' % (repo, sha))
-          req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok,
-              'Accept': 'application/vnd.github+json'})
-          runs = json.load(urllib.request.urlopen(req)).get('workflow_runs', [])
-          good = [r for r in runs if r.get('status') == 'completed' and r.get('conclusion') == 'success']
-          if not good:
-              print('FATAL: مفيش CI أخضر على ' + sha[:7] + ' — الحزمة مش هتتنشر.')
-              for r in runs:
-                  print('  run %s: %s/%s' % (r.get('run_number'), r.get('status'), r.get('conclusion')))
-              print('شغّل «CI unit tests» على نفس الكوميت، ولما يبقى أخضر ابعت بناء الحزمة تاني.')
-              raise SystemExit(1)
-          g = good[0]
-          print('CI green: run %s on %s — %s' % (g.get('run_number'), sha[:7], g.get('html_url')))
-          PY
+        run: node scripts/ci-green-check.mjs --sha "$SHA" --workflow ci-test.yml --repo "$GITHUB_REPOSITORY"
       - name: The base is the versionCode of the last published APK
         # فتحي ٢٤ ديسمبر: base معناها «أقل نسخة تطبيق الحزمة بتشتغل عليها»، والشل بيرفض أي حزمة
         # ختمها أقل من النسخة المثبتة (ota/nova-shell.html). فالرقم لازم يتقرا من الـAPK المنشور
