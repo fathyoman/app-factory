@@ -29,7 +29,7 @@ function slice(name) {
 
 const ctx = vm.createContext({ console, String, Number, isFinite, RegExp });
 vm.runInContext([
-  'var NV_OCR_MIN_CONF=0.55; var NV_OCR_MIN_REAL=2;',
+  'var NV_OCR_MIN_CONF=0.55; var NV_OCR_MIN_REAL=6; var NV_OCR_MIN_RATIO=0.6;',
   slice('nvOcrWordReal'), slice('nvOcrWords'), slice('nvOcrState'),
 ].join('\n'), ctx);
 const state = (r) => vm.runInContext('nvOcrState(' + JSON.stringify(r) + ')', ctx);
@@ -61,6 +61,20 @@ test('قراية بلور وضوضاء (ثقة ٠٫٣٠٩) بتفشل', () => {
   assert.equal(state({ ok: true, text: 'َ ٤ََّّ3ِ َهَ', confidence: 0.309 }), 'garbage');
 });
 
+test('الحالة اللي عدّت على تليفونه (٢٧ ديسمبر ٥:١٥): ثقة ٠٫٩٩٩ ونص بلا معنى → ترفض', () => {
+  /* القارئ على لقطة داكنة زي واجهة نوفا رجّع حرف واحد «.» بثقة ٠٫٩٩٩. */
+  assert.equal(state({ ok: true, text: '.', confidence: 0.999 }), 'garbage');
+  assert.equal(state({ ok: true, text: 'ـ', confidence: 0.783 }), 'garbage');
+  /* كلمتين حقيقيتين كانوا بيعدّوا الحد القديم (٢) بثقة ٠٫٩٩ — بقوا رفض. */
+  assert.equal(state({ ok: true, text: 'الإعدادات الرسائل', confidence: 0.99 }), 'garbage');
+  assert.equal(state({ ok: true, text: 'الرسائل والمشاركة', confidence: 0.99 }), 'garbage');
+});
+
+test('لقطة إعدادات فاتحة مقروءة فعلًا بتعدّي (٢٤ كلمة حقيقية، ثقة ٠٫٩٥٥)', () => {
+  const UI = 'الإعدادات\nالرسائل والمشاركة\nالإنترنت\nالورد والروحانيات\nالشغل والتنظيم\nالحساب والتفكير\nالأمان والنسخ الاحتياطي\nبناء التطبيقات وصنع الأدوات';
+  assert.equal(state({ ok: true, text: UI, confidence: 0.955 }), 'ok');
+});
+
 test('نص حقيقي بثقة عالية بيعدّي', () => {
   assert.equal(state({ ok: true, text: BOOK, confidence: 0.941 }), 'ok');
   assert.equal(state({ ok: true, text: BOOK, confidence: 0.943 }), 'ok');
@@ -76,8 +90,11 @@ test('من غير ثقة (مسار NanoOcr ما بيرجّعهاش): الحكم 
   assert.equal(state({ ok: true, text: GARBAGE }), 'garbage');
 });
 
-test('الحد مقاس ومكتوب بأرقامه في الصفحة', () => {
+test('الحدود التلاتة مقاسة ومكتوبة بأرقامها في الصفحة', () => {
   assert.equal(ctx.NV_OCR_MIN_CONF, 0.55);
+  assert.equal(ctx.NV_OCR_MIN_REAL, 6);
+  assert.equal(ctx.NV_OCR_MIN_RATIO, 0.6);
+  assert.match(page, /٠٫٩٩٩/, 'الحالة اللي عدّت (ثقة ٠٫٩٩٩ على نقطة) مش مكتوبة');
   assert.match(page, /٠٫٩٤١/, 'أرقام القياس مش مكتوبة جنب الحد');
   assert.match(page, /٠٫٣٠٩/);
 });
