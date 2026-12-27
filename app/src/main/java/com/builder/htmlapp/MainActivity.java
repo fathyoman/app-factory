@@ -1893,6 +1893,46 @@ public class MainActivity extends Activity {
                 }
                 return id;
             }
+            /**
+             * قراءة صفحة من أي مضيف — قراءة بس، بلا كتابة ولا إدخال.
+             *
+             * [fetchUrl] فوق ليه قايمة مضيفين مقفولة (واجهات وموديلات)، ودي كانت السبب إن
+             * «افتح الصفحة دي» ترد «مضيف ممنوع» على أي موقع عادي. البوابة هنا مختلفة:
+             *  · https بس، GET بس، من غير أي هيدر أو جسم من الصفحة، والتحويلات بتتمشي لوحدها.
+             *  · أول مرة لكل مضيف بتسأل فتحي (read_page)، وجواب «دايماً» بيبقى قاعدة على المضيف ده
+             *    وحده. مضيف في القايمة الأصلية بيمشي من غير سؤال زي الأول.
+             *  · بترجع نفس قناة __onFetch، ومعاها كود الحالة وعدد البايتات.
+             */
+            @JavascriptInterface public int readPage(final String url) {
+                if (!isTrustedCaller()) { return -1; }
+                final int id;
+                synchronized (this) { id = ++fetchSeq; }
+                if (com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)) {
+                    fetchCallback(id, false, com.builder.htmlapp.net.NovaNet.refuse("النت"), 0, 0);
+                    return id;
+                }
+                if (url == null || !url.startsWith("https://")) {
+                    fetchCallback(id, false, "القراءة بتبدأ بـ https:// بس", 0, 0);
+                    return id;
+                }
+                final String host = hostOf(url);
+                if (remoteAllowed(host)) { startFetch(id, url); return id; }
+                com.builder.htmlapp.engine.NovaOutcome out = com.builder.htmlapp.engine.NovaGate.invoke("read_page",
+                    com.builder.htmlapp.engine.NovaGate.args("host", host),
+                    new com.builder.htmlapp.engine.Commit() { public boolean run() { return startFetch(id, url); } });
+                gatePush(out);
+                if (!(out instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    /* «محتاج موافقة» مش فشل: الصفحة بتفضل مستنية، ولما فتحي يوافق الـcommit بيمشي
+                       ويرجع على نفس الـid. أي حاجة تانية (رفض/منع) فشل حقيقي. */
+                    String why = (out instanceof com.builder.htmlapp.engine.NovaOutcome.NeedsApproval)
+                        ? "محتاج موافقة على المضيف: " + host
+                        : (out instanceof com.builder.htmlapp.engine.NovaOutcome.Blocked
+                            ? "ممنوع: " + ((com.builder.htmlapp.engine.NovaOutcome.Blocked) out).getWhy()
+                            : "مرفوض: " + host);
+                    fetchCallback(id, false, why, 0, 0);
+                }
+                return id;
+            }
             @JavascriptInterface public void sendSms(final String number, final String text) {
                 if (!isTrustedCaller()) { return; }
                 gateSend("send_sms", number, text, "");
@@ -2387,6 +2427,41 @@ public class MainActivity extends Activity {
                     return "{\"none\":true}";
                 } catch (Throwable t) { return "{\"none\":true}"; }
             }
+            /**
+             * نوفا بتكتب مهارة فتحي في ملف، وتقراها تاني قبل ما تقول إنها اتعلمتها.
+             *
+             * الرد JSON فيه الدليل: `id` و`path` و`bytes` و`text` (اللي اتقرا من الملف بعد
+             * الكتابة). لو `ok` مش true، `why` بيقول السبب الحقيقي، والصفحة بتقوله لفتحي زي ما هو.
+             * بعد الكتابة الفهرس اللي في الذاكرة بيتصفّر، وإلا المهارة تتكتب وتفضل بره الاختيار.
+             */
+            @JavascriptInterface public String skillSave(String name, String whenLine, String text) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"\u0627\u0644\u0646\u062f\u0627\u0621 \u0645\u0646 \u0628\u0631\u0627 \u0627\u0644\u0635\u0641\u062d\u0629\"}"; }
+                try {
+                    com.builder.htmlapp.engine.skills.SkillWriter.Saved s = new com.builder.htmlapp.engine.skills.SkillWriter(
+                        new java.io.File(getFilesDir(), "skills")).save(name, whenLine, text);
+                    if (s.getOk()) { skills().invalidate(); }
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", s.getOk());
+                    o.put("id", s.getId());
+                    o.put("path", s.getPath());
+                    o.put("bytes", s.getBytes());
+                    o.put("why", s.getWhy());
+                    o.put("text", s.getText());
+                    org.json.JSONArray tools = new org.json.JSONArray();
+                    for (String t : s.getTools()) { tools.put(t); }
+                    o.put("tools", tools);
+                    return o.toString();
+                } catch (Throwable t) { return "{\"ok\":false,\"why\":\"\u0641\u0634\u0644 \u0627\u0644\u062d\u0641\u0638\"}"; }
+            }
+            /** نص مهارة من ملفها، أو فاضي لو مفيش مهارة بالمعرّف ده. */
+            @JavascriptInterface public String skillRead(String id) {
+                if (!isTrustedCaller()) { return ""; }
+                try {
+                    String t = new com.builder.htmlapp.engine.skills.SkillWriter(
+                        new java.io.File(getFilesDir(), "skills")).read(id == null ? "" : id.trim());
+                    return t == null ? "" : t;
+                } catch (Throwable t) { return ""; }
+            }
             /** جواب صاحب الجهاز على سؤال البوابة: once | always | reject. «دايماً» بتتحول لقاعدة دايمة. */
             /**
              * جواب صاحب الجهاز. لازم يجيب معاه الـtoken اللي السؤال اتبعت بيه: رقم لوحده كان كفاية
@@ -2770,8 +2845,19 @@ public class MainActivity extends Activity {
         } catch (Exception e) { showToast("Voice input failed"); }
     }
     private void fetchCallback(final int id, final boolean ok, final String body) {
+        fetchCallback(id, ok, body, 0, 0);
+    }
+    /**
+     * نفس النداء ومعاه دليل الجلب: كود الحالة وعدد البايتات اللي وصلت فعلًا.
+     *
+     * ليه: الصفحة كانت بتعرف «نجح/فشل» وبس، فمقدرتش تقول للموديل ولا لفتحي حاجة عن الجلب
+     * نفسه (HTTP كام، والصفحة كبيرة قد إيه). من غير الرقمين دول، أي جملة «فتحت الصفحة» تبقى
+     * ادعاء، والصفحة ماعندهاش دليل تعرضه.
+     */
+    private void fetchCallback(final int id, final boolean ok, final String body, final int status, final int bytes) {
         if (w == null) { return; }
-        final String f = "window.__onFetch && window.__onFetch(" + id + "," + (ok ? "true" : "false") + "," + jsQuoteBig(body) + ")";
+        final String f = "window.__onFetch && window.__onFetch(" + id + "," + (ok ? "true" : "false") + ","
+            + jsQuoteBig(body) + "," + status + "," + bytes + ")";
         w.post(new Runnable() { public void run() { w.evaluateJavascript(f, null); }});
     }
     private String jsQuoteBig(String s) {
@@ -3481,12 +3567,14 @@ public class MainActivity extends Activity {
         return ok;
     }
 
-    /** قراءة صفحة من النت للصفحة. البوابة بتناديها من مكان واحد بس (fetchUrl في الجسر). */
+    /** قراءة صفحة من النت للصفحة. البوابة بتناديها من مكان واحد بس (fetchUrl وreadPage في الجسر). */
     private boolean startFetch(final int id, final String url) {
         new Thread(new Runnable() { public void run() {
 
             boolean ok = false;
             String result;
+            int status = 0;
+            int bytes = 0;
             try {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                 c.setConnectTimeout(15000);
@@ -3495,6 +3583,7 @@ public class MainActivity extends Activity {
                 c.setInstanceFollowRedirects(true);
                 c.connect();
                 int code = c.getResponseCode();
+                status = code;
                 java.io.InputStream in = (code >= 200 && code < 400) ? c.getInputStream() : c.getErrorStream();
                 StringBuilder sb = new StringBuilder();
                 if (in != null) {
@@ -3505,13 +3594,14 @@ public class MainActivity extends Activity {
                     rd.close();
                 }
                 ok = code >= 200 && code < 300;
+                bytes = sb.length();
                 if (!ok && sb.length() == 0) { sb.append("HTTP ").append(code); }
                 result = sb.toString();
                 c.disconnect();
             } catch (Exception e) {
                 result = "Fetch failed: " + e.getClass().getSimpleName();
             }
-            fetchCallback(id, ok, result);
+            fetchCallback(id, ok, result, status, bytes);
         } }).start();
         return true;
     }
