@@ -2143,6 +2143,33 @@ function catState(id){
   var js=catDescJson(m);if(!js){return null;}
   try{return JSON.parse(nvB('catalogCheck').catalogCheck(js)||'null');}catch(e){return null;}
 }
+/* ===== كاش حالة الموديلات: مفيش نداء جسر لكل صف =====
+ * السبب (الأب، ٢٨ ديسمبر ١٢:٠٥ + فحص سلمى): brainAllRow وcatRowHtml وcatBtns بينادوا catState،
+ * وcatState بتنادي catalogCheck — نداء JS→نيتف متزامن لكل صف. الرسمة الكاملة كانت ١٥١ نداء.
+ * القاعدة: الكاش بيتملي مرة واحدة قبل الرسمة، والرسمة اللي بعدها مابتسألش الجسر خالص.
+ */
+function nvCatCacheReset(){try{window.__catStateCache=null;}catch(e){}}
+function nvCatCacheGet(id){
+  var c=window.__catStateCache;
+  if(!c){return catState(id);}          /* بره الرسمة: زي الأول */
+  if(Object.prototype.hasOwnProperty.call(c,id)){return c[id];}
+  var st=catState(id);c[id]=st;return st;
+}
+function nvCatCacheWarm(ids){
+  var c=window.__catStateCache||{};
+  window.__catStateCache=c;
+  for(var i=0;i<ids.length;i++){var id=ids[i];
+    if(!Object.prototype.hasOwnProperty.call(c,id)){c[id]=catState(id);}
+  }
+  return c;
+}
+/* بعد اختيار: بنحدّث «المختار» للصفوف اللي في الكاش من غير ما نسأل النيتف. */
+function nvCatCacheMark(chosenId){
+  var c=window.__catStateCache;if(!c){return;}
+  for(var k in c){if(!Object.prototype.hasOwnProperty.call(c,k)){continue;}
+    var st=c[k];if(st&&st.ok){st.chosen=(k===chosenId);}
+  }
+}
 /* تقدير الرام للموديل المنزّل: بيتقرا من رأس الملف نفسه على الجهاز (GgufMeta/GgufRam في الجسر)،
    مش من رقم الجدول. الموديل اللي لسه مش منزّل بيقول إن رقمه تقديري — ومابيدّعيش إنه محسوب. */
 function catRam(id){
@@ -2198,8 +2225,9 @@ function catLiteRender(){
   box.innerHTML=out.join('');
 }
 function catRowHtml(r){
-  /* «مش منزّل» مش بتتقال من غير دليل من الجسر. */
-  var _st=catState(r.id);
+  /* «مش منزّل» مش بتتقال من غير دليل من الجسر. والصف اللي مالوش ملف قابل للتنزيل
+     (موديلات الصور، أو ملف مش متحقق منه) مابيسألش الجسر أصلًا — مفيش حالة تتقال عنه. */
+  var _st=nvCatCanAsk(r.id)?nvCatCacheGet(r.id):null;
   var _installed=!!(_st&&_st.ok&&_st.installed);
   var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
   if(r.tested){chips.push('متجرّب');}
@@ -2227,7 +2255,7 @@ function catBtns(r){
     /* موديلات الصور: ملفين، والمحرك لسه مش موصول بملف الصور. مفيش زرار بيعمل نص شغل. */
     return '<div class="s" style="color:#b45309">محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة.</div>';
   }
-  var st=catState(r.id);
+  var st=nvCatCacheGet(r.id);
   var installed=!!(st&&st.ok&&st.installed);
   /* المختار من aiBrainTier مش من الجسر: الجسر بيختار موديل الكتالوج قبل التنزيل،
      فلو الشاشة قرأت منه كان المفتاحين بيولعوا مع بعض. */
@@ -2239,7 +2267,7 @@ function catBtns(r){
   }else{
     out+='<button onclick="catDownload(\''+r.id+'\')" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px">نزّل '+r.sizeLabel+'</button>';
   }
-  out+='</div><div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c"></div>';
+  out+='</div><div class="s" id="catProg-'+r.id+'" style="color:#0e7490"></div><div class="s" id="catMsg-'+r.id+'" data-catmsg="'+r.id+'" style="color:#b91c1c"></div>';
   return out;
 }
 /* كل رسالة بتتخزن مع الحالة كمان، مش في الـDOM بس: brainAllRender بيعيد بناء الصفوف
@@ -2269,6 +2297,7 @@ function catDownload(id){
   if(!sel||!sel.ok){catMsg(id,'مش هينزل: '+((sel&&sel.why)||'الجسر رفض الاختيار'));return;}
   /* الجسر بقى مختار الموديل ده، فلازم الشاشة تقرا نفس الاختيار: قيمة واحدة في aiBrainTier.
      من غير كده الصف بيبان «شغال — ده المختار» من الجسر والسويتش بيفضل على المستوى القديم. */
+  nvCatCacheMark(id);
   var _dw=nvBrainSetSel('cat:'+id);
   /* اللي كان مختار قبل التنزيل: لو الخدمة رفضت (مساحة/أوفلاين) بنرجّع له. */
   if(_dw.ok){try{window.__nvSelBeforeDl=_dw.prev;}catch(e){}}
@@ -2339,6 +2368,8 @@ function catDelete(id){
   /* لو اللي اتمسح هو المختار، الاختيار لازم يتمسح معاه: «cat:<id>» فاضل في التخزين بيعني
      مفتاح أخضر على موديل مش موجود (عيب سلمى، ٢٧ ديسمبر). */
   var _wasChosen=nvBrainCatOn(id);
+  nvCatCacheMark(null);
+  try{nvCatCacheReset();}catch(e){}
   if(_wasChosen){ nvBrainSetSel('auto'); }
   catMsg(id,(_wasChosen?'اتمسح، واختياره اتشال — ':'اتمسح. ')+'اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
   try{brainRefresh();catRefresh();}catch(e){}
@@ -2356,7 +2387,7 @@ function brainAllRow(r,isWeakest,sel){
   /* لون الصف حسب اللياقة على الجهاز ده (فتحي، ٢٥ ديسمبر): أزرق الأضعف، أخضر اللي ينفع،
      برتقالي على الحد، أحمر مش هيشتغل. الحكم المكتوب بيفضل زي ما هو — اللون مش بديل عن الكلام. */
   var color=isWeakest?'#2563eb':(r.verdictKind==='fits'?'#059669':(r.verdictKind==='needs-ram'?'#b45309':'#b91c1c'));
-  var st=catState(r.id);
+  var st=nvCatCanAsk(r.id)?nvCatCacheGet(r.id):null;
   /* الحالة التالتة: الجسر مابلّغش. «مش منزّل» ادّعاء مفيش دليل عليه — catRowHtml بتقول
      «مش معروف من الجسر» في الحالة دي، والصفوف هنا لازم تقول نفس الكلام (بوابة الجودة، ٢٦ ديسمبر). */
   var known=!!(st&&st.ok);
@@ -2509,6 +2540,8 @@ function brainAllRender(sel){
     var q=parseFloat(String(r.params||'').replace(',','.'))||0;
     return q>0&&q<_fitMax*0.5;
   }
+  /* تدفئة الكاش مرة واحدة قبل الحلقة: نداء لكل صف قابل للتنزيل، مش مع كل دوسة. */
+  nvCatCacheWarm(nvCatQueryIds(rows));
   box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r),_sel);}).join('');
   if(note){note.textContent='الترتيب من عدد البارامترات في الكتالوج (موديلات MoE بالإجمالي)، مش قايمة مكتوبة بالإيد. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';}
   catPoll();
@@ -2521,9 +2554,37 @@ function catPoll(){
     var bj={};try{bj=JSON.parse(brainB().statusJson());}catch(e){bj={};}
     var stt=String(bj.state||'');
     if(stt==='DOWNLOADING'||stt==='PARTIAL'){
-      __catPollT=setTimeout(function(){try{nvBrainPaint();}catch(e){}catPoll();},1000);
+      nvCatPollProgress(bj);
+      __catPollT=setTimeout(function(){try{catPoll();}catch(e){}},1000);
     }
   }catch(e){}
+}
+/* أثناء التنزيل: سطر التقدم في صف الموديل اللي بينزل بس.
+   قبل كده كانت بتعيد رسم القايمة كلها كل ثانية (nvBrainPaint)، وكل رسمة كانت بتسأل الجسر
+   عن كل صف — يعني ٥٦ نداء في الثانية طول التنزيل. دلوقتي: صفر نداء حالة. */
+function nvCatPollProgress(j){
+  try{
+    var sel=String(nvBrainSel());
+    if(sel.indexOf('cat:')!==0){return;}
+    var id=sel.slice(4);
+    var el=document.getElementById('catProg-'+id);
+    if(!el){return;}
+    var pct=Number(j&&j.percent);if(!isFinite(pct)||pct<0){pct=0;}
+    el.textContent='بينزل '+String(Math.round(pct))+'%';
+  }catch(e){}
+}
+/* الصف ده ليه حالة تتقال؟ لازم ملف متحقق منه، ومش محتاج ملفين (موديلات الصور مالهاش أزرار
+   ولا تشغيل، فسؤال الجسر عنها شغل مهدور — ١٧ صف من ٥٦). */
+function nvCatCanAsk(id){
+  try{
+    var m=catRaw(id);var d=catDesc(m);
+    return !!(d&&!(m&&m.download&&m.download.mmproj));
+  }catch(e){return true;}   /* بيئة مالهاش كتالوج (تست مصغّر): نسأل زي الأول بدل ما نخترع. */
+}
+function nvCatQueryIds(rows){
+  var out=[];
+  for(var i=0;i<rows.length;i++){if(nvCatCanAsk(rows[i].id)){out.push(rows[i].id);}}
+  return out;
 }
 function catRefresh(){
   /* قايمة الكتالوج مابترتسمش لوحدها: نفس الرسمة الواحدة بتاعت الشاشة كلها. */
@@ -2549,6 +2610,8 @@ function catRefresh(){
     bestEl.style.whiteSpace='pre-line';
   }
   var rows=N.rows(dev),last='',out=[];
+  /* نفس الكاش اللي brainAllRender دفّاه: الرسمة التانية في نفس التحديث مابتسألش الجسر تاني. */
+  try{nvCatCacheWarm(nvCatQueryIds(rows));}catch(e){}
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
     if(r.tier!==last){last=r.tier;out.push('<div class="s" style="margin:10px 0 4px;font-weight:bold">'+N.tierLabel(r.tier)+'</div>');}
@@ -3024,6 +3087,7 @@ window.__onBrainDone=function(ok,note){
   brainRefresh();
   /* التنزيل اترفض (مساحة/أوفلاين/رام) بعد ما الاختيار اتغيّر — الاختيار يرجع للي كان،
      وإلا الشاشة تفضل على موديل مش هينزل ومفتاح ON على حاجة مش موجودة. */
+  try{nvCatCacheReset();}catch(e){}
   try{nvSelRollback(ok);}catch(e){}
   /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
   var _bb=document.getElementById('brainDlBtn');

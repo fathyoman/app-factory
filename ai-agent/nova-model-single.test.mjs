@@ -56,7 +56,8 @@ function screen(store, opts = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const fn of ['nvBrainSel', 'nvBrainCatOn', 'nvBrainSelName', 'nvBrainSetSel', 'nvBrainRevert',
-    'nvCatSelName', 'brainSelTier', 'brainOrder', 'brainTierRow', 'brainAllRow']) {
+    'nvCatSelName', 'nvCatCacheGet', 'nvCatCacheWarm', 'nvCatCacheMark', 'nvCatCanAsk',
+    'brainSelTier', 'brainOrder', 'brainTierRow', 'brainAllRow']) {
     vm.runInContext(sliceFn(fn) + '\n;globalThis.' + fn + '=' + fn + ';', ctx);
   }
   ctx.render = () => {

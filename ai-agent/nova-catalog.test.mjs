@@ -225,6 +225,10 @@ function pageWorld(extra = {}) {
   assert.ok(nvA > 0 && nvBEnd > nvA, 'nvB مش موجودة في الصفحة');
   vm.runInContext(PAGE.slice(nvA, nvBEnd), ctx);
   /* ٢٧ ديسمبر: «المختار» بقى من aiBrainTier مش من الجسر — الهيلبرز لازم قبل مقطع الكتالوج. */
+  /* ٢٨ ديسمبر: brainAllRow بيقرا حالة الصف من كاش (nvCatCacheGet) بدل نداء جسر لكل صف. */
+  const cA = PAGE.indexOf('function nvCatCacheReset(');
+  const cB = PAGE.indexOf('/* تقدير الرام للموديل المنزّل');
+  if (cA > 0 && cB > cA) { vm.runInContext(PAGE.slice(cA, cB), ctx); }
   const hA = PAGE.indexOf('function nvBrainSel(');
   const hB = PAGE.indexOf('/* ترتيب الصفوف:');
   assert.ok(hA > 0 && hB > hA, 'مقطع الاختيار الواحد مش موجود في الصفحة');
