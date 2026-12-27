@@ -9439,32 +9439,6 @@ function nvVoiceBubble(b64,dur,text){
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
   return d;
 }
-async function nvVoiceNote(text){
-  var say=String(text||'').trim();
-  if(!say){return 'مفيش فويس نوت: مفيش كلام أسجله. اكتب النص اللي المفروض يتقال.';}
-  if(!window.Android||!Android.voiceNote){return 'مفيش فويس نوت: الجسر مش موجود في النسخة دي من التطبيق، محتاج تحديث.';}
-  var cut=false;
-  if(say.length>NV_NOTE_CHARS){say=say.slice(0,NV_NOTE_CHARS);cut=true;}
-  var pcm=null;
-  try{pcm=await gtFetch(say,cloudVoice());}
-  catch(e){return 'مفيش فويس نوت: مولّد الصوت مش متاح دلوقتي ('+String((e&&e.message)||e).slice(0,90)+'). قول لفتحي كده بصراحة، ولو مناسب ارد عليه بصوت عادي بأداة speak.';}
-  if(!pcm||!pcm.length){return 'مفيش فويس نوت: مولّد الصوت رجع فاضي، مفيش صوت أرمزه.';}
-  var i16=nvNotePcm16(pcm,NV_NOTE_RATE,NV_NOTE_SECS*NV_NOTE_RATE);
-  if(i16.length<NV_NOTE_RATE/4){return 'مفيش فويس نوت: الصوت اللي رجع أقصر من ربع ثانية.';}
-  var res='';
-  try{res=String(Android.voiceNote(nvNoteB64(i16),NV_NOTE_RATE,i16.length)||'');}
-  catch(e){return 'مفيش فويس نوت: الجسر رفض الطلب ('+((e&&e.message)||e)+').';}
-  var j={};try{j=JSON.parse(res);}catch(e){}
-  if(!j.ok){return 'مفيش فويس نوت: '+(j.why||'الترميز فشل من غير سبب واضح')+'.';}
-  var dur=Number(j.dur)||(i16.length/NV_NOTE_RATE);
-  var stored=(j.b64&&String(j.b64).length<=NV_NOTE_STORE)?String(j.b64):'';
-  try{await DB.add('model','[فويس نوت]',{audio:stored,dur:dur,say:say});}catch(e){}
-  try{HIST.push({role:'model',text:'[فويس نوت]',ts:Date.now(),audio:stored,dur:dur,say:say});}catch(e){}
-  try{nvVoiceBubble(stored||j.b64,dur,say);}catch(e){}
-  /* الرد ما يتقالش بصوت كمان: النوت هي الرد. */
-  try{spokeThisReply=true;}catch(e){}
-  return 'اتعمل فويس نوت ('+(Math.round(dur*10)/10)+' ثانية) واتحط في المحادثة كرسالة صوتية، واتحفظ في التطبيق على المسار '+j.path+'. ما تقراش نفس الكلام بصوت تاني، وما تناديش speak على نفس النص.'+(cut?' الكلام اتقص عند '+NV_NOTE_CHARS+' حرف.':'');
-}
 /* ===== نهاية فويس نوت ===== */
 
 /* ===== اتصال من جهات الاتصال =====
