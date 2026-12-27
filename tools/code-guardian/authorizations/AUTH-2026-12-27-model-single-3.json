@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-27-model-single-3",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "0c100526dfac29074d38299a1e5f12bc944d1144789ca79e863f15bf65b5815a"
+  },
+  "reason": "سبب مفتاحين ON على v189: القايمتين كانوا بيقروا الاختيار في وقتين مختلفين — brainRefresh بيحسب _sel مرة واحدة لصفوف المستويات ويسيب brainAllRender يقرا التخزين تاني (index.html:2572 و2576)، وcatDownload بعد الاختيار بينادي catRefresh() اللي بيرسم الكتالوج بس (2248) فصفوف المستويات تفضل على الاختيار القديم. الإصلاح: brainRefresh بيحسب القيمة مرة واحدة وبيبعتها لـbrainAllRender(sel) وbrainAllRow(r,isWeakest,sel)، وcatDownload بقى بينادي brainRefresh+catRefresh، وcatPoll بيمرر nvBrainSel(). + رسمة واحدة nvBrainPaint: brainRefresh وcatRefresh بينادوها، وهي بتقرا الاختيار مرة وترسم المستويات والكتالوج في نفس النداء، والرسم فوري بعد كل كتابة.",
+  "approved_by": "الوكيل (main) بموجب أمر فتحي — مش موافقة على ملف بعينه.",
+  "approval_ref": "main 10:19pm",
+  "approval_quote": "القايمتين يتقروا من قيمة واحدة محسوبة مرة واحدة في brainRefresh",
+  "approval_author": "agent",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر ١٠:١٨) سكرين شوت بمفتاحين على v189؛ والأب أمر بتحديد السبب وإصلاحه ورندر، وممنوع merge/publish.",
+  "user_evidence": [
+    "الأب ٢٧ ديسمبر ١٠:١٩ — «مفتاحين ON معناها إن القيمة اتغيرت بين رسم القايمتين»",
+    "الأب ٢٧ ديسمبر ١٠:١٩ — «القايمتين يتقروا من قيمة واحدة محسوبة مرة واحدة في brainRefresh»"
+  ],
+  "approved_at": "2026-12-27T22:19:00+02:00",
+  "expires_at": "2027-01-27T22:19:00+02:00",
+  "guard": false
+}

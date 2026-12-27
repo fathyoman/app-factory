@@ -226,3 +226,50 @@ test('لو المحرك ماردّش على الموديل المختار، catR
   const run = sliceFn('catRun');
   assert.match(run, /المحرك ماردّش على الموديل ده/, 'مفيش رسالة لما المحرك يرفض بصمت');
 });
+
+/* --- ١٤) القايمتين بترتسموا من قيمة واحدة محسوبة مرة واحدة (سباق ١٠:١٨) --- */
+test('رسمة واحدة nvBrainPaint هي اللي بترسم القايمتين من قيمة واحدة', () => {
+  const paint = sliceFn('nvBrainPaint');
+  assert.match(paint, /var v=String\(sel\|\|nvBrainSel\(\)\)/, 'الرسمة مابتقراش الاختيار مرة واحدة');
+  assert.match(paint, /brainTierRow\(t,v,_run\)/, 'صفوف المستويات مش بترسم من نفس القيمة');
+  assert.match(paint, /brainAllRender\(v\)/, 'الكتالوج مش بترسم من نفس القيمة');
+  const ref = sliceFn('brainRefresh');
+  assert.match(ref, /nvBrainPaint\(_sel\)/, 'brainRefresh مابيرسمش بالرسمة الواحدة');
+  assert.doesNotMatch(ref, /brainAllRender\(/, 'brainRefresh لسه بيرسم الكتالوج لوحده');
+  assert.doesNotMatch(ref, /box\.innerHTML/, 'brainRefresh لسه بيرسم صفوف المستويات لوحده');
+  const cat = sliceFn('catRefresh');
+  assert.match(cat, /nvBrainPaint\(\)/, 'catRefresh مابيرسمش بالرسمة الواحدة');
+  assert.doesNotMatch(cat, /brainAllRender\(/, 'catRefresh لسه بيرسم الكتالوج لوحده');
+  const all = sliceFn('brainAllRender');
+  assert.match(all, /function brainAllRender\(sel\)/, 'brainAllRender مابياخدش الاختيار');
+  assert.match(all, /brainAllRow\(r,_weak\(r\),_sel\)/, 'صفوف الكتالوج مش بترسم من نفس القيمة');
+  const row = sliceFn('brainAllRow');
+  assert.match(row, /function brainAllRow\(r,isWeakest,sel\)/, 'brainAllRow مابياخدش الاختيار');
+});
+
+/* --- ١٤ب) الرسم فوري بعد الكتابة، مش بعد ٦٠٠ مللي --- */
+test('بعد الدوسة الشاشة بتترسم فورًا من nvBrainPaint', () => {
+  const run = sliceFn('catRun');
+  assert.match(run, /nvBrainPaint\(\)/, 'catRun مابيرسمش فورًا بعد الكتابة');
+  const dl = sliceFn('catDownload');
+  assert.match(dl, /nvBrainPaint\(\)/, 'catDownload مابيرسمش فورًا بعد الكتابة');
+  const del = sliceFn('catDelete');
+  assert.match(del, /nvBrainPaint\(\)|brainRefresh\(\)/, 'catDelete مابيرسمش بعد المسح');
+});
+
+/* --- ١٥) التنزيل بيحدّث القايمتين (مش الكتالوج بس) --- */
+test('catDownload بيحدّث صفوف المستويات كمان بعد الاختيار', () => {
+  const dl = sliceFn('catDownload');
+  assert.match(dl, /brainRefresh\(\);catRefresh\(\)/, 'التنزيل بيرسم الكتالوج بس — المستويات بتفضل قديمة');
+});
+
+/* --- ١٦) نفس القيمة على القايمتين = مفتاح واحد، حتى لو التخزين اتغيّر في النص --- */
+test('لو التخزين اتغيّر بين الرسمتين، القيمة المحسوبة هي اللي تحكم — مفتاح واحد', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' });
+  /* صفوف المستويات اترسمت بـ'0.6b'، والتخزين بقى cat:gemma — الكتالوج لازم يرسم بـ'0.6b' كمان. */
+  const tiers = TIERS.map((t) => c.brainTierRow(t, '0.6b', '0.6b'));
+  const cats = CATS.map((r) => c.brainAllRow(r, false, '0.6b'));
+  const rows = tiers.concat(cats);
+  assert.equal(onCount(rows), 1, 'مفتاحين ON بسبب قراءتين مختلفتين: ' + onNames(rows).join(' | '));
+  assert.match(onNames(rows)[0] || '', /خفيف/, 'اللي ON مش المستوى المحسوب');
+});
