@@ -168,7 +168,12 @@ class SubAgentOrchestrator private constructor(
     private fun runSlot(rec: SubAgentRecord) {
         // re-check: the gate always wins, even if rules changed since registration
         if (gate.check(rec.spec.task) == GateVerdict.REFUSE) { rec.state = SubState.REFUSED; return }
-        rec.state = SubState.RUNNING
+        // ٢٧ ديسمبر: kill() بيحط KILLED على السجلات، ولازم مفيش حاجة ترجّعها RUNNING بعده.
+        // السطر ده كان بيتنفّذ بعد ما kill خلص، فالتست بيشوف RUNNING أو QUEUED لحظة ويفصل.
+        synchronized(this) {
+            if (killed.get()) { rec.state = SubState.KILLED; return }
+            rec.state = SubState.RUNNING
+        }
         try {
             rec.output = runner.run(SubAgentContext(rec.spec, gate, confirm, killed))
             rec.state = if (killed.get()) SubState.KILLED else SubState.DONE
@@ -180,7 +185,10 @@ class SubAgentOrchestrator private constructor(
         }
     }
 
-    /** Kill switch. */
+    /** Kill switch.
+     *  @Synchronized مع register(): من غيره سجل ممكن يتضاف بعد ما الـsweep عدّى، فالكويك-سويتش
+     *  يقول «وقفت» وفيه عنصر لسه QUEUED — نفس عيلة «بتقول وقفت وهي شغالة». */
+    @Synchronized
     fun kill() {
         killed.set(true)
         pool.shutdownNow()
