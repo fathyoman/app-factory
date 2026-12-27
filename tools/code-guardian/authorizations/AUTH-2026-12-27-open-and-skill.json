@@ -14,7 +14,7 @@
   "accept": {
     "ai-agent/index.html": "dc6f325fb3f21df79cbbc8f1da7dd6769e202ec63d698a123b2b61df5d38adc9",
     "app/src/main/java/com/builder/htmlapp/MainActivity.java": "ab20172cfcf4911c51fb82d0cb7fbe1bee9c5018923e62f70545db63cc0dd204",
-    "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt": "e6a1d26c5bc0798cf4a23536688629a09870b79aab9bfa95c320841ebaea3ecb"
+    "app/src/main/java/com/builder/htmlapp/engine/NovaActions.kt": "9db60952457cfe2e727175fee1e56923684d96d20133fc5d27d4b740d268cc60"
   },
   "reason": "بندين فتحي طلبهم ٢٧ ديسمبر ٥:٤٦م: (١) «افتح الصفحة دي واقراها» — قراية أي صفحة بجلب حقيقي بيرجع كود الحالة وحجم الرد والعنوان، وفشل بسبب حقيقي بدل ادعاء «فتحت نتيجة البحث»؛ (٢) «اتعلم مهارة» — نوفا تكتب المهارة في ملف نصي في مكتبتها، وتقراه تاني قبل ما تقول «اتعلمت»، والكود والأوامر ورفع الصلاحيات بيترفضوا ويتقال ليه. التغيير في الصفحة (جسر قراية بدليل + بوابة ادعاء + كتابة المهارة)، وفي MainActivity (جسر readPage اللي بيسأل فتحي أول مرة لكل مضيف، وجسرَي skillSave/skillRead، وكود الحالة وعدد البايتات على قناة __onFetch)، وفي NovaActions (فعل read_page بـaskUnlessRule عشان المضيف الجديد ما يتقراش من غير سؤال). قايمة المضيفين القديمة وfetchUrl ما اتلمسوش.",
   "approved_by": "وكيل فتحي (Instinct task agent) — نفّذ بأمر المالك، مش توقيع المالك",

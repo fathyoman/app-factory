@@ -14,8 +14,6 @@ class NovaAction(
     val category: GateCategory,
     val effect: GateEffect = GateEffect.EXECUTE,
     val label: String = "",
-    /** المورد اللي الفعل بيلمسه، من وسايط الفعل (مسار، حزمة، رقم، أداة). */
-    val resource: (Map<String, String>) -> String = { "*" },
     /**
      * الفعل بيسأل أول مرة لكل مورد، حتى لو التصنيف حالته «مسموح».
      *
@@ -24,7 +22,11 @@ class NovaAction(
      * رسالة تفتح الباب من غير ما حد يشوف المضيف. القاعدة اللي بتتكتب من جواب «دايماً» بتفضل
      * على المضيف نفسه بس، فالمرة الجاية ما بتسألش.
      */
-    val askUnlessRule: Boolean = false
+    val askUnlessRule: Boolean = false,
+    /* المورد آخر وسيط عن قصد: كل الفعالين الموجودين بيبعتوه لامدا في الآخر، ولو حطينا حاجة
+       بعده اللغو بيمسكها وكل نداء قديم بيتكسر. */
+    /** المورد اللي الفعل بيلمسه، من وسايط الفعل (مسار، حزمة، رقم، أداة). */
+    val resource: (Map<String, String>) -> String = { "*" }
 )
 
 /**
@@ -369,7 +371,7 @@ object NovaCatalog {
         NovaAction(CAPTURE_PHOTO, GateCategory.APPS, GateEffect.EXECUTE, "فتح الكاميرا لصورة") { "camera" },
         NovaAction(WEB_FETCH, GateCategory.WEB, GateEffect.READ, "قراءة صفحة ويب") { it["host"].orEmpty() },
         /* مضيف بره القايمة: أول مرة بيسأل، وجواب «دايماً» بيبقى قاعدة على المضيف ده وحده. */
-        NovaAction(READ_PAGE, GateCategory.WEB, GateEffect.READ, "قراءة صفحة من مضيف جديد", { it["host"].orEmpty() }, askUnlessRule = true),
+        NovaAction(READ_PAGE, GateCategory.WEB, GateEffect.READ, "قراءة صفحة من مضيف جديد", askUnlessRule = true) { it["host"].orEmpty() },
         /* تصنيف «أوامر» معناه سؤال كل مرة (نفس افتراضي أوامر الشل)، فمفيش قاعدة دايمة بتخليها تعدي. */
         NovaAction(TYPE_INTO_FIELD, GateCategory.COMMANDS, GateEffect.WRITE, "كتابة في خانة جوه تطبيق تاني") { it["field"].orEmpty() }
     )
