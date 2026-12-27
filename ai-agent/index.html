@@ -9584,21 +9584,6 @@ function nvFileText(o){
   var t=String(o.text||'');
   return 'ملف: '+String(o.name||'')+(o.chars?(' ('+o.chars+' حرف'+(o.cut?'، واتقص':'')+')'):'')+'\n'+t;
 }
-async function nvReadFile(path){
-  if(!window.Android||!Android.readFile){return 'مفيش قراءة ملف: الجسر مش موجود في النسخة دي من التطبيق.';}
-  var p=String(path||'').trim();
-  if(!p){
-    if(!Android.pickFile){return 'مفيش قراءة ملف: منتقي الملفات مش متاح في النسخة دي.';}
-    var st={};try{st=JSON.parse(String(Android.pickFile()||''));}catch(e){}
-    if(!st||!st.ok){return 'مفيش قراءة ملف: '+((st&&st.why)||'مقدرتش أفتح منتقي الملفات')+'.';}
-    var picked=await nvPickedFile();
-    return nvFileText(picked);
-  }
-  var res='';
-  try{res=String(Android.readFile(p)||'');}catch(e){return 'مفيش قراءة ملف: الجسر رفض القراءة ('+((e&&e.message)||e)+').';}
-  var o={};try{o=JSON.parse(res);}catch(e){return 'مفيش قراءة ملف: رد غير مفهوم من الجسر.';}
-  return nvFileText(o);
-}
 /* ===== نهاية قراءة الملف ===== */
 function confirmCard(title,body,okTxt,noTxt){
   return new Promise(function(res){
