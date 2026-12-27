@@ -9510,31 +9510,6 @@ function nvPhotoBubble(b64,name){
   chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
   return d;
 }
-async function nvTakePhoto(a){
-  if(!window.Android||!Android.capturePhoto){return 'مفيش كاميرا: جسر الكاميرا مش في النسخة دي من التطبيق، محتاج تحديث.';}
-  var res='';try{res=String(Android.capturePhoto()||'');}catch(e){return 'الكاميرا ما فتحتش: '+((e&&e.message)||e)+'.';}
-  var j={};try{j=JSON.parse(res);}catch(e){j={ok:false,why:'الجسر ماردّش رد مفهوم'};}
-  if(!j.ok&&j.code==='no_camera_app'){
-    try{await openCamera();}catch(e){}
-    return 'مفيش تطبيق كاميرا على الموبايل، فتحت كاميرا نوفا اللي جوه التطبيق: دوس «صوّر».';
-  }
-  if(!j.ok){
-    if(j.code==='needs_approval'){return 'الكاميرا محتاجة موافقته في البوابة، وما فتحتش: '+(j.why||'')+'.';}
-    return 'الكاميرا ما فتحتش: '+(j.why||'سبب غير معروف')+'.';
-  }
-  var shot=await nvShotWait();
-  if(!shot.ok){
-    if(shot.code==='need_permission'){return 'صلاحية الكاميرا مقفولة، فمفيش صورة. فتحت شاشة الإذن: قول لفتحي يسمح ونجرب تاني.';}
-    return 'مفيش صورة: '+(shot.why||'الكاميرا اتقفلت من غير صورة')+'.';
-  }
-  var name=shot.name||'camera.jpg';
-  nvPhotoBubble(shot.b64,name);
-  pendingAttach={name:name,image:shot.b64};
-  try{attRemember(name);}catch(e){}
-  var c=document.getElementById('attachChip');
-  if(c){c.textContent='📷 '+name+' (اسأل: إيه ده؟ أو ابعت سؤالك)';c.style.display='block';}
-  return 'الصورة اتاخدت واتحطت في المحادثة ('+name+')'+(a&&a.note?(' — '+String(a.note).slice(0,80)):'')+'. لو عايز يعرف إيه فيها، خليه يبعت سؤاله وهي مرفقة معاه.';
-}
 /* ===== نهاية الاتصال والكاميرا ===== */
 /* ===== قراءة ملف من الموبايل =====
    أندرويد مش بيدّي تطبيق يقرا أي ملف من غير إذن. اللي ممكن فعلا: (١) اختيار الملف بنفسه من
