@@ -418,7 +418,8 @@ object ModelSelf {
                 "وفاضل ${BrainPins.sizeLabel(ph.freeDisk)}."
         }
         GgufBrain.setTierOverride(ctx, pin.tier)
-        ModelDownloadService.start(ctx)
+        /* طلب المستخدم في الشات فعل صريح زي دوسة الزرار: أول طلب بيشرح، والتاني بيأكد. */
+        ModelDownloadService.start(ctx, userTap = true)
         return "بنزّل ${pin.model} (${BrainPins.sizeLabel(pin.bytes)}) — قول «حالة الموديل» تتابع."
     }
 }

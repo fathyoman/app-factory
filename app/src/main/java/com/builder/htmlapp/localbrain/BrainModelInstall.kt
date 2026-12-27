@@ -35,6 +35,9 @@ class BrainModelInstall(private val ctx: Context) {
 
         fun part(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.FILE + ".part")
 
+        /** The previous pin's file, where the previous version left it: same folder, its own name. */
+        fun legacy(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.LEGACY_FILE)
+
         fun dir(ctx: Context): File = target(ctx).parentFile.apply { mkdirs() }
     }
 
@@ -63,13 +66,25 @@ class BrainModelInstall(private val ctx: Context) {
         val final = target(ctx)
         val part = part(ctx)
         val check = if (final.isFile) ModelFileCheck.check(final) else null
+        /* الموديل القديم بيتعرف من اسمه وحجمه مع بعض (isLegacy)، مش من وجود أي ملف. */
+        val legacyFile = legacy(ctx)
+        val legacyBytes = if (legacyFile.isFile) legacyFile.length() else 0L
+        /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
+           وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
+        val legacyCheck = if (legacyFile.isFile) ModelFileCheck.check(legacyFile) else null
+        val legacyHere = legacyBytes > 0L &&
+            BrainModelPin.isLegacy(legacyBytes, legacyFile.name) &&
+            legacyCheck?.ok == true &&
+            hashOk(legacyFile)
         return BrainInstaller.inspect(
             configured = true,
             finalBytes = if (final.isFile) final.length() else 0L,
             partialBytes = if (part.isFile) part.length() else 0L,
             check = check,
             downloading = prefs().getBoolean(KEY_DOWNLOADING, false),
-            lastError = prefs().getString(KEY_ERROR, "") ?: ""
+            lastError = prefs().getString(KEY_ERROR, "") ?: "",
+            legacyBytes = if (legacyHere) legacyBytes else 0L,
+            legacyVerified = legacyHere
         )
     }
 
