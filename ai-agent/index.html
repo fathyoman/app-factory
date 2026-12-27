@@ -9457,34 +9457,6 @@ function nvCallRowsText(rows,asked){
   return 'في '+rows.length+' مطابق لـ«'+asked+'»، ومش هختار لوحدي. اسأله مين:\n'+lines.join('\n')
     +'\nلما يقول، نادي call_contact تاني بالرقم اللي جنب الاسم.';
 }
-async function nvCallContact(a){
-  if(!window.Android||!Android.dial){return 'مفيش اتصال: جسر الاتصال مش في النسخة دي من التطبيق، محتاج تحديث.';}
-  var num=nvPhoneDigits(a.number),asked=String(a.name||'').trim();
-  if(!num){
-    if(!asked){return 'محتاج اسم جهة اتصال أو رقم.';}
-    if(!Android.contactsFind){return 'مفيش قراءة جهات الاتصال في النسخة دي، فمحتاج الرقم نفسه.';}
-    var res='';
-    try{res=String(Android.contactsFind(asked)||'');}catch(e){return 'قراءة جهات الاتصال فشلت: '+((e&&e.message)||e)+'.';}
-    var j={};try{j=JSON.parse(res);}catch(e){j={ok:false,why:'الجسر ماردّش رد مفهوم'};}
-    if(!j.ok){
-      if(j.code==='need_permission'){return 'صلاحية قراءة جهات الاتصال مقفولة، فمش قادر أدوّر بالاسم. فتحت شاشة الصلاحية: قول لفتحي يسمح ونجرب تاني، أو يديني الرقم.';}
-      return 'مفيش قراءة جهات الاتصال: '+(j.why||'سبب غير معروف')+'.';
-    }
-    var rows=j.rows||[];
-    if(!rows.length){return 'مفيش جهة اتصال اسمها «'+asked+'». قول لفتحي كده واسأله الرقم، وما تخترعش رقم.';}
-    if(rows.length>1){return nvCallRowsText(rows,asked);}
-    num=nvPhoneDigits(rows[0].number);asked=rows[0].name||asked;
-    if(!num){return 'جهة الاتصال «'+asked+'» ملهاش رقم صالح.';}
-  }
-  var out='';try{out=String(Android.dial(num,asked,!!a.call_now)||'');}catch(e){return 'الاتصال ما اتنفذش: '+((e&&e.message)||e)+'.';}
-  var r={};try{r=JSON.parse(out);}catch(e){r={ok:false,why:'الجسر ماردّش رد مفهوم'};}
-  if(!r.ok){
-    if(r.code==='needs_approval'){return 'المكالمة الفعلية محتاجة موافقته في البوابة، ومحصلتش: '+(r.why||'')+'. لو مش موافق، نفتح شاشة الاتصال وهو يدوس.';}
-    return 'الاتصال ما اتنفذش: '+(r.why||'سبب غير معروف')+'.';
-  }
-  if(r.mode==='call'){return 'المكالمة بدأت على «'+(r.name||r.number)+'» ('+r.number+') بعد موافقته في البوابة.';}
-  return 'فتحت شاشة الاتصال بـ«'+(r.name||r.number)+'» ('+r.number+') والرقم جاهز، وهو اللي يدوس «اتصال» بنفسه. ما تقولش إن المكالمة حصلت.';
-}
 /* ===== كاميرا ===== */
 var NV_SHOT=null;
 window.__onPhoto=function(j){
