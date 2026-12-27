@@ -2311,7 +2311,11 @@ function brainAllRow(r,isWeakest){
   var disk=(r.verdictKind==='no-disk')?'<span class="bdg wr">مساحة مش كفاية</span>':'<span class="bdg ok">مساحة كفاية</span>';
   var inst=known?'<span class="bdg '+(installed?'ok':'wr')+'">'+(installed?'منزّل':'مش منزّل')+'</span>'
     :'<span class="bdg">مش معروف من الجسر</span>';
-  var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> (مش نازل)'):'';
+  /* المفتاح الأخضر = «ده المختار» بس. الصف اللي المحرك شغّال عليه ومش مختار بيقول كده
+     بالكلام، ومفتاحه يفضل رمادي — قبل كده كان بيتحسب من الجسر فيولّع مع المختار (فتحي، ٢٧ ديسمبر). */
+  var bridgeOn=known&&!!st.chosen&&!chosen;
+  var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> — لسه مش نازل'):'';
+  if(bridgeOn){runLine=' · المحرك شغّال على ده دلوقتي، بس مش هو المختار';}
   var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';

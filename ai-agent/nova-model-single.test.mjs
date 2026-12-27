@@ -50,7 +50,7 @@ function screen(store, opts = {}) {
     nvSay: () => {},
     nvB: () => null,
     /* الجسر بيقول «ده المختار» لموديل تاني — وده بالظبط اللي كان بيولّع مفتاحين. */
-    catState: (id) => ({ ok: true, installed: true, chosen: id === ctx.__bridgeChosen }),
+    catState: (id) => ({ ok: true, installed: opts.installed !== false, chosen: id === ctx.__bridgeChosen }),
     catB: () => ({ catalog: () => [] }),
   };
   ctx.window = ctx;
@@ -147,4 +147,25 @@ test('المحرك على حجم والاختيار على غيره: السطر 
   const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { runTier: '4b' });
   const html = c.render().join('');
   assert.match(html, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/, 'الفرق بين الشغال والمختار مش مكتوب');
+});
+
+/* --- ٨) الجسر شايف موديل مختار ومش هو المختار: مفتاحه رمادي وسطره بيقول كده --- */
+test('صف الجسر الشايفه مختار: مفتاح رمادي + سطر «مش هو المختار»', () => {
+  const c = screen({ aiBrainTier: '4b' }, { bridgeChosen: 'gemma-3-270m' });
+  const rows = c.render();
+  const gemma = rows.find((h) => h.includes('Gemma 3 270M'));
+  assert.ok(gemma, 'صف Gemma مش موجود');
+  assert.ok(!/class="sw on"/.test(gemma), 'مفتاح صف الجسر ولّع أخضر');
+  assert.match(gemma, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/, 'السطر مابيفرّقش بين الشغال والمختار');
+  assert.equal(onCount(rows), 1, 'أكتر من مفتاح ON: ' + onNames(rows).join(' | '));
+});
+
+/* --- ٩) المختار مش نازل: مفتاحه أخضر والنص بيقول «لسه مش نازل» --- */
+test('المختار مش نازل: مفتاحه أخضر والنص «مختار — لسه مش نازل»', () => {
+  const c = screen({ aiBrainTier: 'cat:gemma-3-270m' }, { installed: false });
+  const rows = c.render();
+  const gemma = rows.find((h) => h.includes('Gemma 3 270M'));
+  assert.match(gemma || '', /class="sw on"/, 'المختار مفتاحه مش أخضر');
+  assert.match(gemma || '', /مختار<\/b> — لسه مش نازل/, 'النص مابيقولش إنه لسه مش نازل');
+  assert.equal(onCount(rows), 1, 'أكتر من مفتاح ON');
 });
