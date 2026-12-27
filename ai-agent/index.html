@@ -6253,7 +6253,7 @@ function selfLookup(q){
   /* ملحوظة: الحاجز مش هنا. selfLookup هي كمان أداة «selfmap» اللي الموديل بيناديها باستعلام
      («sendBtn»، «طيران»)، والحاجز على مسار رسايل المستخدم (selfPreRoute / nvSelfGapAnswer /
      nvSelfDirectAnswer). لو حطيناه هنا، الأداة نفسها بتتعطّل. */
-  if(!selfMapReady()){return 'الخريطة مش متاحة في النسخة دي، فمش هخمّن.';}
+  if(!selfMapReady()){return nvToolFail('missing_bridge','الخريطة مش متاحة في النسخة دي، فمش هخمّن.');}
   var m=SELFMAP,raw=String(q||'').trim();
   if(!raw){return 'اسألني عن اسم شاشة أو زرار أو أداة أو صلاحية أو موديل.';}
   /* الأدوات اللي صنعتها بنفسها مش في الملف المتولّد (بتتولد وقت التشغيل)، فبتتقرا من سجلها. */
@@ -9725,9 +9725,9 @@ async function runToolInner(name,args){
       for(var _ti=0;_ti<_ts.length;_ti++){if(_dm&&(_dm.indexOf(_ts[_ti].label)>=0||_dm.indexOf(_ts[_ti].model)>=0)){_want='brain:'+_ts[_ti].tier;break;}}
     }
     var _avail='الحجم ده مش في النسخة اللي على الموبايل. المتاح: '+nvBrainTiers().map(function(x){return x.label+' ('+x.sizeLabel+')';}).join('، ')+'.';
-    if(!_want){return _avail;}
+    if(!_want){return nvToolFail('bad_args',_avail);}
     var _t2=_tg[_want];
-    if(!_t2){return _avail;}
+    if(!_t2){return nvToolFail('bad_args',_avail);}
     var _info=_t2.tier?nvBrainTierOf(_t2.tier):null;
     var _st=nvBrainSt()||{};
     if(_info&&_info.ramVerdict==='never'){
@@ -9792,7 +9792,8 @@ async function runToolInner(name,args){
   if(name==='call_contact'){return await nvCallContact(args||{});}
   if(name==='take_photo'){return await nvTakePhoto(args||{});}
   if(name==='save_skill'){var saved=await window.NovaSkillConsent.saveApproved(args.name,args.instructions,function(d){return confirmCard('مراجعة مهارة جديدة','راجع الاسم والتعليمات قبل الحفظ. هتُستخدم كنص للمهمة المناسبة فقط، ومش هتضيف صلاحيات؛ كل إجراء حساس يفضل محتاج موافقتك.\\n\\nالاسم: '+d.name+'\\n\\nالتعليمات:\\n'+d.instructions,'احفظ المهارة');},function(d){CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});CSK.push({id:'c_'+Date.now(),name:d.name,text:d.instructions});CSK=CSK.slice(-30);localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));enabledPacks[CSK[CSK.length-1].id]=true;localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));cskSync();cskRender();renderPacks();});if(!saved.ok){return saved.reason||'ما اتحفظتش المهارة.';}return 'اتحفظت مهارة '+saved.name+' بعد موافقتك. تقدر توقفها أو تمسحها من الإعدادات.';}
-  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(nvx);}
+  /* ٢٧ ديسمبر (بوابة): الغلاف كان بيتحسب على Promise فبيطلع "{}" — نستنى الأول. */
+  var nvx=novaX(name,args);if(nvx!==undefined){return nvToolNorm(await nvx);}
   var nvy=await novaY(name,args);if(nvy!==undefined){return nvy;}
   if(name==='search_web'){var _sw=await searchWeb(args.query||'');if(_sw&&_sw.error){return nvToolFail('tool_error',String(_sw.error)+(_sw.detail?(' — '+_sw.detail):''));}return nvToolOk(wrapExt(_sw));}
   if(name==='open_url'){var _ou=await openUrl(args.url||'');if(_ou&&_ou.error){return nvToolFail('tool_error',String(_ou.error)+(_ou.detail?(' — '+_ou.detail):''));}return nvToolOk(wrapExt(_ou));}
