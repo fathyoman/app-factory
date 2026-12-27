@@ -8450,6 +8450,9 @@ async function novaY(name,a){
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
     try{var uu=new URL(/^https?:/i.test(u)?u:'http://'+u);h=uu.hostname.toLowerCase();
+      /* ٢٧ ديسمبر (البوابة): كروم بيقبل 'http://not a url' وبيطلّع دومين مزوّف بدل ما يرمي،
+         فالمسار ده كان بيقول ok على نص مش لينك. الدومين لازم يبقى فيه نقطة وحروفه سليمة. */
+      if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)){return nvToolFail('bad_args','ده مش لينك — مش لاقي فيه دومين. ابعت اللينك كامل زي ما هو (https://…) أو من غير (example.com).');}
       if(uu.protocol!=='https:'){flags.push('مش HTTPS');}
       if(/^\d+\.\d+\.\d+\.\d+$/.test(h)){flags.push('عنوان IP بدل اسم موقع');}
       if(h.indexOf('xn--')>=0){flags.push('اسم دومين بحروف مموهة (punycode)');}
@@ -9318,6 +9321,9 @@ async function novaY(name,a){
   if(name==='link_check'){
     var u=String(a.url||'').trim(),flags=[],h='';
     try{var uu=new URL(/^https?:/i.test(u)?u:'http://'+u);h=uu.hostname.toLowerCase();
+      /* ٢٧ ديسمبر (البوابة): كروم بيقبل 'http://not a url' وبيطلّع دومين مزوّف بدل ما يرمي،
+         فالمسار ده كان بيقول ok على نص مش لينك. الدومين لازم يبقى فيه نقطة وحروفه سليمة. */
+      if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)){return nvToolFail('bad_args','ده مش لينك — مش لاقي فيه دومين. ابعت اللينك كامل زي ما هو (https://…) أو من غير (example.com).');}
       if(uu.protocol!=='https:'){flags.push('مش HTTPS');}
       if(/^\d+\.\d+\.\d+\.\d+$/.test(h)){flags.push('عنوان IP بدل اسم موقع');}
       if(h.indexOf('xn--')>=0){flags.push('اسم دومين بحروف مموهة (punycode)');}
