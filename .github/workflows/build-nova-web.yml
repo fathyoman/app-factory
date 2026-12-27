@@ -113,6 +113,29 @@ jobs:
           set -e
           mkdir -p out
           node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
+      - name: Refuse to publish when a device-generation checker rejects it
+        # ٢٧ ديسمبر (P0): الحزمة بتتفحص على تليفون فتحي بكود nvBundleCheck **بتاع النسخة اللي
+        # شغالة عنده**، مش بكودنا. ست حزم سليمة عندنا اترفضت عنده، وفحصنا الداخلي عدّاها لأن
+        # inline-js.mjs بيتخطى بلوك application/json بصمت. الفحص ده بيشغّل الفاحص بتاع كل جيل
+        # منشور على الصفحة الجديدة: أي جيل يرفض = البناء يرفض ينشر، مش تحذير.
+        run: |
+          set -e
+          rm -rf /tmp/nvref && mkdir -p /tmp/nvref
+          args=""
+          for v in 161 160 164 179; do
+            f=$(ls ota/bundles/Nova-web-v$v-*.zip 2>/dev/null | head -1 || true)
+            if [ -n "$f" ]; then
+              if unzip -p "$f" nova-web.html > /tmp/nvref/v$v.html 2>/dev/null && [ -s /tmp/nvref/v$v.html ]; then
+                args="$args --ref v$v=/tmp/nvref/v$v.html"
+                echo "أساس v$v: $f"
+              fi
+            fi
+          done
+          if [ -z "$args" ]; then
+            echo "FATAL: مفيش أي حزمة منشورة تصلح كأساس — مفيش فحص توافق، ومش هننشر من غير فحص."
+            exit 1
+          fi
+          node scripts/ota-compat-check.mjs --built out/nova-web.html $args --empty
       - name: Stop when the page did not change since the published bundle
         # حزمة فاضية بتتحمل على موبايل فتحي وبتخليه يستنى تحميل على الفاضي، وبتزحزح seq.
         # لو الصفحة بعد الضم مطابقة للمنشورة (بعد شيل سطور الختم)، مفيش نشر.

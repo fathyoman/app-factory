@@ -87,8 +87,16 @@ try {
   const vm = await import('node:vm');
   const blocks = [...finalOut.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
   let broken = 0;
+  const skipped = [];
   for (const b of blocks) {
-    if (/type="application\/json"/.test(b[1])) continue;
+    /* ٢٧ ديسمبر (P0): التخطي الصامت هو اللي خلّى بلوك JSON يعيش ست حزم. أي بلوك مش بيتحلل
+       بيتسجّل بالاسم والحجم — ولو نوعه مش جافاسكريبت، بيبان في تقرير البناء. */
+    const ty = (/type\s*=\s*["']([^"']*)["']/i.exec(b[1]) || [])[1] || '';
+    const id = (/id\s*=\s*["']([^"']*)["']/i.exec(b[1]) || [])[1] || '';
+    if (ty && !/^(text|application)\/(java|ecma)script$/i.test(ty) && !/^module$/i.test(ty)) {
+      skipped.push({ id, ty, size: b[2].length });
+      continue;
+    }
     const code = b[2];
     if (!code || code.trim().length < 20) continue;
     try { new vm.Script(code); } catch (e) {
@@ -98,7 +106,10 @@ try {
     }
   }
   if (broken) process.exit(1);
-  console.log('script blocks parse: ' + blocks.length + ' checked');
+  for (const sk of skipped) {
+    console.log('SKIPPED block: type="' + sk.ty + '"' + (sk.id ? ' id="' + sk.id + '"' : '') + ' — ' + sk.size + ' حرف (مش جافاسكريبت، مش بيتحلل)');
+  }
+  console.log('script blocks parse: ' + blocks.length + ' checked, ' + skipped.length + ' skipped (مسجّلة فوق)');
 }
 
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
