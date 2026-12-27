@@ -14,8 +14,12 @@ const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
 /* السقوف المقاسة على main في ٢٧ ديسمبر — مساواة، مش «<=»:
    لو العدد نزل، السقف ينزل معاه في نفس الكوميت؛ ولو حد زوّد تكرار، التست بيحمر فورًا. */
-const FUNC_CEILING = 43;   // دوال مكرّرة (١٠٥٦ تعريف على السطح الأعلى، ٤٣ اسم مكرّر)
-const VAR_CEILING = 18;    // var/let/const مكرّرة (٢٥٤ تعريف على السطح الأعلى، ١٨ اسم مكرّر)
+/* ٢٧ ديسمبر (بعد شيل البلوك المكرّر): الاتنين صفر. قبل التنضيف كانوا ٤٣ دالة + ٢٥ متغيّر.
+   الرقم ١٨ اللي كان مكتوب هنا كان غلط: الماسح كان بياخد أول اسم بس من إعلان فيه كذا اسم
+   (var A=1, B=2)، فسبع أسماء (NV_RESEARCH_PAGE/DEADLINE, NV_NOTE_SECS/RATE/STORE,
+   NV_PICK_WAIT, NV_PICK) ماكانوش بيتحسبوا. الماسح اتصلّح في نفس الكوميت. */
+const FUNC_CEILING = 0;
+const VAR_CEILING = 0;
 
 /* قناع: كل حرف جوه نص/تعليق/regex بيتعلّم — الأقواس اللي جواه ماتتحسبش في العمق. */
 function masked(src) {
@@ -105,6 +109,25 @@ function topLevelFunctions(src) {
   return out;
 }
 
+/* أسماء كل المُعرَّفات في إعلان var/let/const واحد — مش أول اسم بس. */
+function declaratorNames(src, mask, start, end) {
+  const kw = /^(?:var|let|const)\s+/.exec(src.slice(start, end));
+  const names = [];
+  let i = start + (kw ? kw[0].length : 0), depth = 0, cur = '';
+  const flush = () => { const m = /^\s*([A-Za-z_$][\w$]*)/.exec(cur); if (m) names.push(m[1]); cur = ''; };
+  for (; i < end; i++) {
+    const ch = src[i];
+    if (!mask[i]) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth--;
+      else if (ch === ',' && depth === 0) { flush(); continue; }
+    }
+    cur += ch;
+  }
+  flush();
+  return names;
+}
+
 /* المتغيرات على السطح الأعلى كمان: نفس العمق صفر، ونفس القناع.
    الجسم هنا = من الاسم لحد الفاصلة المنقوطة على العمق صفر، عشان المقارنة تبقى بايت ببايت. */
 function topLevelVars(src) {
@@ -118,9 +141,9 @@ function topLevelVars(src) {
       if (c === '{') { depth++; i++; continue; }
       if (c === '}') { depth = Math.max(0, depth - 1); i++; continue; }
       if (depth === 0) {
-        const m = /^(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=/.exec(src.slice(i, i + 200));
+        const m = /^(?:var|let|const)\s+/.exec(src.slice(i, i + 20));
         if (m) {
-          let d = 0, e = i + m[0].length - 1;
+          let d = 0, e = i + m[0].length;
           while (e < n) {
             if (!mask[e]) {
               const ch = src[e];
@@ -130,7 +153,9 @@ function topLevelVars(src) {
             }
             e++;
           }
-          out.push({ name: m[1], body: src.slice(i, e + 1) });
+          /* إعلان واحد ممكن يحمل كذا اسم (var A=1, B=2, C): كلهم أسماء عامة، وكلهم نفس الجسم. */
+          const body = src.slice(i, e + 1);
+          for (const name of declaratorNames(src, mask, i, e)) out.push({ name, body });
           i = e + 1;
           continue;
         }
@@ -164,7 +189,14 @@ const varDups = [...varByName.entries()].filter(([, v]) => v.length > 1);
 test('الماسح شايف الدوال والمتغيرات فعلًا (مش صفر)', () => {
   assert.ok(decls.length > 500, 'الماسح طلّع ' + decls.length + ' دالة بس — القناع مكسور');
   assert.ok(varDecls.length > 100, 'الماسح طلّع ' + varDecls.length + ' متغيّر بس — القناع مكسور');
-  assert.ok(dups.length > 0, 'مفيش أسماء دوال مكرّرة خالص — الماسح مش شايف الحقيقة');
+  /* بعد التنضيف مفيش تكرار، فالحارس لازم يثبت نفسه على حالة مزروعة — وإلا بيبقى أعمى وبيقعد أخضر. */
+  const probe = 'var a=1;\nvar b=2, c=3;\nfunction f(){}\nvar a=4;\nfunction f(){}\nvar d=5, b=6;\n';
+  const fns = topLevelFunctions(probe).map((d) => d.name);
+  const vs = topLevelVars(probe).map((d) => d.name);
+  const dupF = [...new Set(fns.filter((n, i) => fns.indexOf(n) !== i))].sort();
+  const dupV = [...new Set(vs.filter((n, i) => vs.indexOf(n) !== i))].sort();
+  assert.deepEqual(dupF, ['f'], 'ماسح الدوال ما شافش التكرار المزروع');
+  assert.deepEqual(dupV, ['a', 'b'], 'ماسح المتغيرات ما شافش التكرار المزروع (ولا اسم تاني في نفس الإعلان)');
 });
 
 test('كل زوج دالة مكرّر متطابق بايت ببايت', () => {
@@ -181,12 +213,12 @@ test('عدد الدوال المكرّرة = السقف بالظبط (والسق
   assert.equal(dups.length, FUNC_CEILING,
     'عدد الدوال المكرّرة بقى ' + dups.length + ' والسقف ' + FUNC_CEILING +
     ' — نزّل السقف مع العدد في نفس الكوميت، وماتزوّدوش أبدًا: ' + dups.map(([k]) => k).sort().join(', '));
-  assert.ok(FUNC_CEILING <= 43, 'السقف اتزوّد فوق المقاس (٤٣)');
+  assert.equal(FUNC_CEILING, 0, 'السقف مش صفر — التنضيف اترجع');
 });
 
 test('عدد المتغيرات المكرّرة = السقف بالظبط (والسقف بينزل مع العدد)', () => {
   assert.equal(varDups.length, VAR_CEILING,
     'عدد المتغيرات المكرّرة بقى ' + varDups.length + ' والسقف ' + VAR_CEILING +
     ' — نزّل السقف مع العدد في نفس الكوميت، وماتزوّدوش أبدًا: ' + varDups.map(([k]) => k).sort().join(', '));
-  assert.ok(VAR_CEILING <= 18, 'السقف اتزوّد فوق المقاس (١٨)');
+  assert.equal(VAR_CEILING, 0, 'السقف مش صفر — التنضيف اترجع');
 });
