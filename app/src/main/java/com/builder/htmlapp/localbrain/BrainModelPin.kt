@@ -39,4 +39,8 @@ object BrainModelPin {
     /** A file on disk that belongs to the previous pin: still a real model, just not the pinned one. */
     fun isLegacy(bytes: Long, name: String): Boolean =
         name == LEGACY_FILE && bytes == LEGACY_BYTES
+
+    /** هل البصمة دي هي بصمة الموديل القديم الموثّقة؟ (مش بصمة الجديد — دي كانت الغلطة). */
+    fun isLegacyHash(hex: String): Boolean =
+        LEGACY_SHA256.isNotEmpty() && hex.equals(LEGACY_SHA256, ignoreCase = true)
 }
