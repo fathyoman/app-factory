@@ -2819,17 +2819,16 @@ function nvTierVerdict(j){
    طلب فتحي (٢٣ ديسمبر): أي نداء محرك لازم يرجّع حالة واضحة — نجح/فشل/لسه — وسبب الفشل بالنص.
    الدالة دي بتقرا نفس الجسر اللي الشات بيستخدمه (statusJson / loadTest / jobStart+jobPoll)
    وبتطبع الأربع حاجات اللي هو طلبها: الملف، نتيجة التحميل، أول توكن، وحالة المحرك بعد ٢٠ ثانية. */
-function nvMb(n){n=Number(n||0);return (Math.round(n/104857.6)/10);}
 function nvProbeFileLine(j){
   j=j||{};
   var have=Number(j.fileBytes||0),want=Number(j.expectedBytes||0);
   var verdict='';
   if(!have){verdict='الملف مش موجود على القرص';}
   else if(want&&have===want){verdict='الحجم مطابق للمتوقع';}
-  else if(want&&have<want){verdict='الملف ناقص: ناقصه '+nvMb(want-have)+' ميجا';}
-  else if(want&&have>want){verdict='أكبر من المتوقع بـ'+nvMb(have-want)+' ميجا';}
+  else if(want&&have<want){verdict='الملف ناقص: ناقصه '+nvMb(want-have);}
+  else if(want&&have>want){verdict='أكبر من المتوقع بـ'+nvMb(have-want);}
   else{verdict='مفيش حجم متوقع أقارن بيه';}
-  return '١) الملف: '+(j.fileName||'؟')+' · على القرص '+nvMb(have)+' ميجا · المتوقع '+nvMb(want)+' ميجا · الحالة '+(j.state||'؟')+' · '+verdict;
+  return '١) الملف: '+(j.fileName||'؟')+' · على القرص '+nvMb(have)+' · المتوقع '+nvMb(want)+' · الحالة '+(j.state||'؟')+' · '+verdict;
 }
 function nvProbeEngineLine(j){
   j=j||{};
@@ -9763,14 +9762,19 @@ async function runToolInner(name,args){
     return 'أصلّح نفسي؟ هفحص الأخطاء اللي حصلت وأصلّح اللي أقدر عليه وأقولك اللي ماقدرتش. قول «صلّح نفسك» وأنا أبدأ.';
   }
   if(name==='check_engine'){
-    var _es=nvBrainSt()||{},_et=nvBrainTiers()||[];
+    /* ٢٧ ديسمبر (بوابة): nvBrainSt() بترجّع null لما الجسر مش موجود — النص ده كان بيطلع نص خام. */
+    var _st0=nvBrainSt(),_et=nvBrainTiers()||[];
+    if(!_st0||!_et.length){return nvToolFail('missing_bridge','فحص المحرك محتاج النسخة اللي فيها جسر الدماغ — الجسر مش موجود في النسخة دي، فمفيش أرقام أقولها.');}
+    var _es=_st0||{};
     var _ev='';try{_ev=nvTierVerdict(_es)||'';}catch(e){_ev='';}
     var _lines=['حالة المحرك: '+(String(_es.state||'')||'مش مقروءة')];
     if(_es.percent!=null&&Number(_es.percent)>0&&String(_es.state||'')!=='READY'){_lines.push('نزّل '+_es.percent+'٪');}
     if(_es.totalMemMb){_lines.push('رام الموبايل: '+_es.totalMemMb+' ميجا، الفاضي '+(_es.availRamMb||0)+' ميجا');}
     _lines.push('الأحجام: '+(_et.length?_et.map(function(x){return x.label+' ('+x.model+' '+x.sizeLabel+')'+(x.installed?' منزّل':' مش منزّل');}).join(' · '):'الجسر مش بيرد'));
     if(_ev){_lines.push(_ev);}
-    return _lines.join('\n');
+    var _txt=_lines.join('\n');
+    /* الحالة موجودة بس المحرك مش جاهز = تدهور جزئي: مش نجاح كامل ومش فشل. */
+    return (String(_es.state||'')==='READY')?nvToolOk(_txt):nvToolDegraded(_txt,'المحرك '+String(_es.state||'مش مقروءة'));
   }
   if(name==='research'){return await nvResearch(args.question||args.q||'');}
   if(name==='voice_note'){return await nvVoiceNote(args.text||'');}
@@ -9816,7 +9820,11 @@ async function runToolInner(name,args){
   if(name==='remove_routine'){var rl2=lsGet('aiRoutines');var ri=(Number(args.index)||0)-1;if(!rl2[ri]){return nvToolFail('tool_error','رقم غير صحيح');}cancelRoutineAlarms();rl2.splice(ri,1);lsSet('aiRoutines',rl2);scheduleRoutineAlarms();return 'اتمسح';}
   if(name==='add_place_alert'){return await addPlaceAlert(args.place||'',args.message||'');}
   if(name==='study_doc'){var dl=lsGet('aiDocs');if(!args.name){return nvToolOk(dl.length?('المراجع المحفوظة: '+dl.map(function(d){return d.name;}).join(' | ')):'مفيش مراجع محفوظة. فعّل 📚 وارفق ملف.');}var dd=dl.filter(function(d){return d.name.indexOf(args.name)>=0;})[0];return dd?nvToolOk(wrapExt({name:dd.name,text:dd.text.slice(0,24000)})):nvToolFail('not_found','المرجع ده مش موجود');}
-  if(name==='morning_summary'){return await morningInfo();}
+  if(name==='morning_summary'){
+    /* التاريخ والمهام والملاحظات بتنجح دايمًا؛ الطقس لوحده اللي ممكن يفشل → تدهور، مش فشل كامل. */
+    var _ms=await morningInfo();
+    return (window.__nvMorningWeatherOk===false)?nvToolDegraded(_ms,'الطقس مش متاح'):nvToolOk(_ms);
+  }
     if(name==='inspect_screen'){
       var area=String(args.area||'current');
       var root=null;
@@ -12084,16 +12092,15 @@ function mqStart(){if(window.Mic){return micOpen(null);}try{if(window.MicQuiet&&
 /* ===== on-device Arabic dictation (NovaVoice bridge, NawahAsr) ===== */
 window.__nvRec=false;
 function nvAsrSt(){try{return JSON.parse(NovaVoice.asrStatus());}catch(e){return {state:'ERROR',percent:0,total:0,ready:false,reason:''};}}
-function nvMb(b){return Math.round((b||0)/1048576);}
 function nvAsrDownload(){
   try{if(window.NovaVoice&&NovaVoice.asrMetered&&NovaVoice.asrMetered()){
-    addStep('\u0627\u0646\u062a \u0639\u0644\u0649 \u0646\u062a \u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u062a\u0646\u0632\u064a\u0644 '+nvMb(71830395)+' \u0645\u064a\u062c\u0627. \u0648\u0635\u0651\u0644 \u0648\u0627\u064a \u0641\u0627\u064a \u0648\u0627\u0636\u063a\u0637 \u062a\u0627\u0646\u064a.');return;}}catch(e){}
+    addStep('\u0627\u0646\u062a \u0639\u0644\u0649 \u0646\u062a \u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u062a\u0646\u0632\u064a\u0644 '+nvMb(71830395)+'. \u0648\u0635\u0651\u0644 \u0648\u0627\u064a \u0641\u0627\u064a \u0648\u0627\u0636\u063a\u0637 \u062a\u0627\u0646\u064a.');return;}}catch(e){}
   addStep('\u0628\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a\u2026');
   try{NovaVoice.asrDownload();}catch(e){addStep('\u0627\u0644\u062a\u0646\u0632\u064a\u0644 \u0645\u0634\u062a\u063a\u0644\u0634: '+(e&&e.message||e));}
 }
 window.__onAsrProgress=function(p,have,total){
   try{if(window.__nvAsrLast===p||p%10!==0){return;}window.__nvAsrLast=p;
-    addStep('\u0646\u0632\u0651\u0644 '+p+'\u066a \u0645\u0646 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+nvMb(have)+' \u0645\u0646 '+nvMb(total)+' \u0645\u064a\u062c\u0627)');
+    addStep('\u0646\u0632\u0651\u0644 '+p+'\u066a \u0645\u0646 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+nvMb(have)+' \u0645\u0646 '+nvMb(total)+')');
     try{nvAsrRow();}catch(e){}}catch(e){}
 };
 window.__onAsrDone=function(ok,note){
@@ -12113,8 +12120,8 @@ function nvAsrRow(){
   if(!nvAsrBridge()){n.textContent='موديل التفريغ مش موجود في النسخة دي. التطبيق محتاج تحديث.';b.style.display='none';return;}
   var st=nvAsrSt();
   if(st.ready){n.textContent='\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a \u062c\u0627\u0647\u0632 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644. \u0627\u0644\u0645\u064a\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a.';b.style.display='none';return;}
-  if(st.state==='DOWNLOADING'){n.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a \u0645\u0646 '+nvMb(st.total||71830395)+' \u0645\u064a\u062c\u0627\u2026';b.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a';b.style.display='inline-block';b.disabled=true;return;}
-  var mb=nvMb(st.total||71830395);
+  if(st.state==='DOWNLOADING'){n.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a \u0645\u0646 '+nvMb(st.total||71830395)+'\u2026';b.textContent='\u0628\u064a\u0646\u0632\u0651\u0644 '+st.percent+'\u066a';b.style.display='inline-block';b.disabled=true;return;}
+  var mb=Math.round((Number(st.total)||71830395)/1048576); /* رقم بس — الوحدة مكتوبة في النص تحته */
   n.textContent='\u0645\u062d\u062a\u0627\u062c \u062a\u0646\u0632\u064a\u0644 '+mb+' \u0645\u064a\u062c\u0627 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0639\u0634\u0627\u0646 \u0627\u0644\u0645\u064a\u0643 \u064a\u0641\u0647\u0645 \u0639\u0631\u0628\u064a \u0645\u0646 \u063a\u064a\u0631 \u0646\u062a. \u0628\u064a\u0646\u0632\u0644 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0648\u0628\u064a\u0643\u0645\u0644 \u0644\u0648 \u0627\u062a\u0642\u0637\u0639.';
   b.textContent='\u0646\u0632\u0651\u0644 \u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0631\u064a\u063a ('+mb+' \u0645\u064a\u062c\u0627)';
   b.style.display='inline-block';b.disabled=false;
@@ -13059,6 +13066,8 @@ function getPos(provider,purpose){
 var WCODE={0:'صافي',1:'صافي غالبا',2:'غيم متفرق',3:'غيم كتير',45:'ضباب',48:'ضباب',51:'رذاذ خفيف',53:'رذاذ',55:'رذاذ كتير',61:'مطر خفيف',63:'مطر',65:'مطر غزير',80:'زخات مطر',81:'زخات مطر',82:'زخات غزيرة',95:'عواصف رعدية',96:'عواصف رعدية',99:'عواصف رعدية'};
 async function morningInfo(){
   var d=new Date();
+  /* الطقس هو الحاجة الوحيدة في الملخص اللي بتعتمد على النت — بنعلّمها لو فشلت. */
+  window.__nvMorningWeatherOk=false;
   var out='التاريخ: '+d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.';
   var pos=await getPos('Open-Meteo','معرفة الطقس');var where=pos?'مكان الهاتف (أُرسل إلى Open-Meteo بموافقتك)':'طنطا (موقع افتراضي، وليس موقع الهاتف)';
   if(!pos){pos={lat:30.79,lon:31.0};}
@@ -13066,6 +13075,7 @@ async function morningInfo(){
     var r=await nativeFetch('https://api.open-meteo.com/v1/forecast?latitude='+pos.lat.toFixed(3)+'&longitude='+pos.lon.toFixed(3)+'&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=1');
     if(r.ok){
       var w=JSON.parse(r.body);
+      window.__nvMorningWeatherOk=true;
       out+=' الطقس في '+where+': دلوقتي '+Math.round(w.current.temperature_2m)+' درجة، النهاردة من '+Math.round(w.daily.temperature_2m_min[0])+' لـ '+Math.round(w.daily.temperature_2m_max[0])+' ('+(WCODE[w.daily.weather_code[0]]||'متغير')+')، احتمال مطر '+(w.daily.precipitation_probability_max[0]||0)+'%.';
     }else{out+=' الطقس مش متاح دلوقتي (مفيش نت).';}
   }catch(e){out+=' الطقس مش متاح دلوقتي.';}
