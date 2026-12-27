@@ -29,28 +29,35 @@ function box() {
   c.THINK = { fail: 0, plan: '', failed: '', partial: '', fails: [], degraded: [] };
   c.addStep = () => {};
   vm.createContext(c);
+  const _ci = page.indexOf('var NV_TOOL_CODES=');
+  const _ni = page.indexOf('function nvToolNorm(');
+  let _d = 0, _end = -1;
+  for (let k = page.indexOf('{', _ni); k < page.length; k++) {
+    if (page[k] === '{') _d++;
+    else if (page[k] === '}') { _d--; if (_d === 0) { _end = k + 1; break; } }
+  }
   const claimAt = page.indexOf('var NV_CLAIM_WORDS=');
-const claimVar = page.slice(claimAt, page.indexOf(';', claimAt) + 1);
-vm.runInContext('var NV_FAIL_TEXT=' + page.slice(page.indexOf('var NV_FAIL_TEXT=') + 'var NV_FAIL_TEXT='.length, page.indexOf(';', page.indexOf('var NV_FAIL_TEXT=')) + 1) + '\n' + claimVar
-    + '\n' + grab('nvVerdictOf') + '\n' + grab('failCap') + '\n' + grab('nvTruthLines') + '\n' + grab('nvTruthFirst')
-    + '\n' + grab('nvTruthTail') + '\n' + grab('nvClaimFree') + '\n' + grab('doneLine')
-    + '\nglobalThis.__x={failCap:failCap,doneLine:doneLine,truthFirst:nvTruthFirst,truthLines:nvTruthLines,verdict:nvVerdictOf,THINK:THINK};', c);
+  const claimVar = page.slice(claimAt, page.indexOf(';', claimAt) + 1);
+  vm.runInContext([page.slice(_ci, _end), claimVar, grab('nvVerdictOf'), grab('failCap'), grab('nvTruthLines'),
+    grab('nvTruthPrefix'), grab('nvTruthFirst'), grab('nvTruthTail'), grab('nvClaimFree'), grab('doneLine'),
+    'globalThis.__x={failCap:failCap,doneLine:doneLine,truthFirst:nvTruthFirst,truthLines:nvTruthLines,verdict:nvVerdictOf,THINK:THINK};'].join('\n'), c);
   return c.__x;
 }
 
 test('كائن ok:false = فشل، والكود هو اللي بيقول', () => {
   const x = box();
-  const v = x.verdict({ ok: false, code: 'alarm_not_armed', why: 'مقدرتش أظبط المنبه' });
+  const v = x.verdict({ ok: false, code: 'tool_error', why: 'مقدرتش أظبط المنبه' });
   assert.equal(v.state, 'fail');
-  assert.equal(v.code, 'alarm_not_armed');
-  x.failCap('schedule_reminder', { ok: false, code: 'alarm_not_armed', why: 'مقدرتش أظبط المنبه' });
+  assert.equal(v.code, 'tool_error');
+  x.failCap('schedule_reminder', { ok: false, code: 'tool_error', why: 'مقدرتش أظبط المنبه' });
   assert.equal(x.THINK.failed, 'schedule_reminder', 'الفشل ما اتسجّلش');
 });
 
 test('الكدبة اللي فتحي شافها: JSON فشل + رد «تم» = الفشل بيظهر', () => {
   const x = box();
   /* ده اللي كان بيحصل: نتيجة الأداة JSON بيبدأ بـ{ → failCap ما شافتهاش → «خلصت الخطوات.» */
-  x.failCap('schedule_reminder', JSON.stringify({ ok: false, code: 'alarm_not_armed', why: 'مقدرتش أظبط المنبه' }));
+  /* ٢٧ ديسمبر: بقى الغلاف نفسه (مش JSON نص) هو اللي بيمر — فك JSON اتشال بالكامل. */
+  x.failCap('schedule_reminder', { ok: false, code: 'tool_error', why: 'مقدرتش أظبط المنبه' });
   const out = x.truthFirst('');
   assert.ok(/مش تم/.test(out), 'الرد الفاضي لسه من غير سطر حقيقة: ' + out);
   assert.ok(out.indexOf('schedule_reminder') >= 0, 'اسم الخطوة الفاشلة مش ظاهر');
@@ -95,9 +102,12 @@ test('نجاح حقيقي: الرد زي ما هو، وفاضي = «خلصت ا�
   assert.equal(x.doneLine(''), 'خلصت الخطوات.');
 });
 
-test('نص فشل من أداة لسه بيتمسك (احتياطي مؤقت)', () => {
+test('نص فشل من أداة مش بيتمسك (الحكم من الغلاف بس)', () => {
+  /* ٢٧ ديسمبر: البادئات النصية اتشالت — أداة لازم تعلن الفشل بكود. */
   const x = box();
   x.failCap('nvReadFile', 'مقدرتش أقرا الملف ده');
+  assert.equal(x.THINK.failed, '', 'لسه فيه حكم نصي');
+  x.failCap('nvReadFile', { ok: false, code: 'tool_error', why: 'مقدرتش أقرا الملف ده' });
   assert.equal(x.THINK.failed, 'nvReadFile');
 });
 
@@ -132,7 +142,7 @@ test('كل فقاعة بتحل محل رد الموديل بتسأل عن الف
 
 test('موديل بيرد «تم» بعد ok:false — الفقاعة فيها الفشل (أهم تست)', () => {
   const x = box();
-  x.failCap('restore_data', JSON.stringify({ ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' }));
+  x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
   const shown = x.truthFirst('تم يا فتحي، كل حاجة رجعت.');
   assert.ok(/مش تم/.test(shown), 'الفقاعة لسه بتقول تم من غير سطر حقيقة: ' + shown);
   assert.ok(shown.indexOf('restore_data') >= 0, 'اسم الأداة الفاشلة مش في الفقاعة');
@@ -160,10 +170,11 @@ test('رد الموديل اللي فيه تفاصيل مفيدة: التفاص�
 test('JSON مش ظرف أداة ما يتحسبش فشل (محتوى ملف فيه ok:false)', () => {
   const x = box();
   /* محتوى ملف: مفاتيحه مش من مجموعة الظرف → مش نتيجة أداة */
+  /* ٢٧ ديسمبر: فك JSON اتشال بالكامل — أي نص = نجاح، والحكم من الغلاف. */
   const fileJson = JSON.stringify({ ok: false, items: [1, 2, 3], note: 'ده محتوى ملف' });
-  assert.equal(x.verdict(fileJson).state, 'ok', 'محتوى ملف اتحسب فشل');
-  /* نفس الشكل لكن ظرف أداة حقيقي */
-  assert.equal(x.verdict(JSON.stringify({ ok: false, code: 'tool_error', why: 'وقع' })).state, 'fail');
+  assert.equal(x.verdict(fileJson).state, 'ok', 'نص اتحسب فشل');
+  assert.equal(x.verdict(JSON.stringify({ ok: false, code: 'tool_error', why: 'وقع' })).state, 'ok', 'لسه بيفك JSON نص');
+  assert.equal(x.verdict({ ok: false, code: 'tool_error', why: 'وقع' }).state, 'fail');
 });
 
 test('أكتر من أداة فاشلة: سطر لكل واحدة، وبعدهم نص الموديل', () => {

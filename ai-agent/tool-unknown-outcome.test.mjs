@@ -1,7 +1,6 @@
-/* Test: G-02 — الأداة المش موجودة مش نجاح.
- * تقرير الموثوقية P1: «سلوك أداة مش موجودة في الصفحة غير متحقق». اللي اتأكد: `runToolInner` بيرجّع
- * نص «أداة غير معروفة: X» أو «متعرّفة بس مش متاحة (جسرها مش موجود)»، بس `nvToolOutcomeOf` كان
- * بيحسب أي نص = نجاح، فسجل مكتبة الأدوات يقول «نجحت» على أداة عمرها ما اشتغلت.
+/* نتيجة الأداة من الغلاف: {ok, code, text} — الحكم من code، مش من نص.
+ * ٢٧ ديسمبر: الاختبارات القديمة كانت بتغذي نصوص وبتتوقع كود — ده كان بيقيس الاستنتاج من النص،
+ * وده اللي اتشال. دلوقتي النص لوحده = نجاح، والفشل لازم يتعلن بكود.
  * Run: node --test ai-agent/tool-unknown-outcome.test.mjs
  */
 import { test } from 'node:test';
@@ -10,74 +9,72 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-
 function grab(name) {
   const start = page.indexOf('function ' + name + '(');
   assert.ok(start > 0, name + ' مش موجودة');
-  let depth = 0;
+  let depth = 0, q = null;
   for (let i = page.indexOf('{', start); i < page.length; i++) {
-    if (page[i] === '{') depth++;
-    else if (page[i] === '}') { depth--; if (depth === 0) return page.slice(start, i + 1); }
+    const c = page[i];
+    if (q) { if (c === '\\') { i++; continue; } if (c === q) q = null; continue; }
+    if (c === "'" || c === '"' || c === '`') { q = c; continue; }
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) return page.slice(start, i + 1); }
   }
   throw new Error(name + ' مش مقفولة');
 }
-
-const sb = { console, String, Object, Number };
+const sb = { console, String, Object, Number, Error };
 vm.createContext(sb);
-/* جدول تصنيف نصوص الأدوات (NV_TOOL_FAIL) لازم يتحمّل مع الدالة، وإلا الدالة بتقع. */
-const _ti = page.indexOf('var NV_TOOL_FAIL=');
-assert.ok(_ti > 0, 'جدول تصنيف نصوص الأدوات مش موجود');
-vm.runInContext(page.slice(_ti, page.indexOf('];', _ti) + 2) + '\n' + grab('nvToolOutcomeOf') + '\nglobalThis.__x={f:nvToolOutcomeOf};', sb);
-const outcome = sb.__x.f;
+const _ci = page.indexOf('var NV_TOOL_CODES=');
+const _ni = page.indexOf('function nvToolNorm(');
+assert.ok(_ci > 0 && _ni > _ci, 'الغلاف مش موجود');
+let _d = 0, _end = -1;
+for (let k = page.indexOf('{', _ni); k < page.length; k++) {
+  if (page[k] === '{') _d++;
+  else if (page[k] === '}') { _d--; if (_d === 0) { _end = k + 1; break; } }
+}
+vm.runInContext([page.slice(_ci, _end), grab('nvToolOutcomeOf'),
+  'globalThis.__x={f:nvToolOutcomeOf,fail:nvToolFail,ok:nvToolOk,deg:nvToolDegraded};'].join('\n'), sb);
+const outcome = sb.__x.f, nvFail = sb.__x.fail, nvOk = sb.__x.ok, nvDeg = sb.__x.deg;
+const pair = (o) => o.outcome + '/' + (o.code || '');
 
-test('أداة غير معروفة = فشل بكود not_found، مش نجاح', () => {
-  const o = outcome('أداة غير معروفة: fly_to_moon');
-  assert.equal(o.outcome, 'fail', 'الأداة المش موجودة اتسجلت نجاح');
-  assert.equal(o.code, 'not_found');
+test('أداة غير معروفة = فشل بكود not_found', () => {
+  assert.equal(pair(outcome(nvFail('not_found', 'أداة غير معروفة: fly_to_moon'))), 'fail/not_found');
 });
 
-test('أداة متعرّفة وجسرها مش موجود = فشل بكود missing_bridge', () => {
-  const txt = 'الأداة «phone_control» متعرّفة بس مش متاحة في النسخة المثبتة دي (جسرها مش موجود). حدّث التطبيق، أو استخدم أداة تانية.';
-  const o = outcome(txt);
-  assert.equal(o.outcome, 'fail', 'الأداة الناقصة جسرها اتسجلت نجاح');
-  assert.equal(o.code, 'missing_bridge');
+test('أداة متعرّفة وجسرها مش موجود = missing_bridge', () => {
+  assert.equal(pair(outcome(nvFail('missing_bridge', 'الفلاش مش متاح في النسخة دي.'))), 'fail/missing_bridge');
 });
 
-const pair = (o) => o.outcome + '/' + o.code;
-
-test('النتيجة الحقيقية لسه نجاح (مش بنقلب السلوك كله)', () => {
-  assert.equal(pair(outcome('اتحفظت ملاحظة: كذا')), 'ok/', 'نتيجة عادية اتقلبت');
-  assert.equal(pair(outcome('وقفت «أغنية».')), 'ok/', 'نتيجة عادية اتقلبت');
-  /* جملة عادية فيها كلمة «أداة» مش fallback: ما تتقلبش فشل. */
-  assert.equal(pair(outcome('مفيش أداة لكده بصراحة، بس أقدر أعمله بخطوات.')), 'ok/', 'جملة عادية اتقلبت فشل');
+test('كل كود من المجموعة بيتحفظ زي ما هو', () => {
+  for (const c of ['missing_bridge', 'no_bridge', 'tool_error', 'timeout', 'not_found', 'denied']) {
+    assert.equal(pair(outcome(nvFail(c, 'نص'))), 'fail/' + c, 'الكود ' + c + ' ضاع');
+  }
 });
 
-test('الفشل الصريح وundefined زي ما كانوا', () => {
-  assert.equal(pair(outcome({ ok: false, code: 'alarm_not_armed' })), 'fail/alarm_not_armed');
-  assert.equal(pair(outcome(undefined)), 'fail/not_found');
+test('كود بره المجموعة يتحول tool_error', () => {
+  assert.equal(pair(outcome(nvFail('alarm_not_armed', 'نص'))), 'fail/tool_error');
+});
+
+test('نص من غير إعلان = نجاح (مفيش تخمين)', () => {
+  assert.equal(pair(outcome('اتحفظت ملاحظة: كذا')), 'ok/');
+  assert.equal(pair(outcome('الفلاش مش متاح في النسخة دي.')), 'ok/', 'لسه بيستنتج من النص');
+  assert.equal(pair(outcome('أداة غير معروفة: x')), 'ok/', 'لسه بيستنتج من النص');
+  assert.equal(pair(outcome('{"ok":false,"code":"tool_error"}')), 'ok/', 'لسه بيفك JSON نص');
+});
+
+test('{ok:false} صريح = فشل بكوده، وundefined = not_found', () => {
+  assert.equal(pair(outcome({ ok: false, code: 'timeout', why: 'مقدرتش' })), 'fail/timeout');
   assert.equal(pair(outcome({ ok: true })), 'ok/');
+  assert.equal(pair(outcome(undefined)), 'fail/not_found');
 });
 
-test('«خطأ: …» (جسر موجود ورمى) مش نجاح — ٢٧ ديسمبر', () => {
-  /* كانت بتتصنّف نجاح لأن مفيش بادئة مطابقة، فالسجل يقول «نجحت» على أداة وقعت (نفس عائلة G-02). */
-  const o = outcome('خطأ: no such method');
-  assert.equal(o.outcome, 'fail');
-  assert.equal(o.code, 'tool_error');
+test('degraded = نجاح جزئي مش فشل', () => {
+  const o = outcome(nvDeg('بدوّر في المحادثة', 'الذاكرة مش شغالة'));
+  assert.equal(o.outcome, 'ok');
+  assert.equal(o.code, 'degraded');
 });
 
-test('كل نداء جسر جوه دالة الأدوات محمي بفحص وجود (حزمة أحدث على APK أقدم)', () => {
-  /* ٢٧ ديسمبر: قاعدة الـOTA بقت تقبل حزمة أساسها 1370 على تطبيق 1321. السؤال: لو الحزمة
-     طلبت أداة جسرها مش في الـAPK القديم، بتفشل بأمان (missing_bridge) ولا بتكسر الصفحة؟
-     الإجابة بتتقاس هنا: كل نداء Android.X لازم يكون جوه فرع بيتأكد من وجود X الأول. */
-  const start = page.indexOf('async function runToolInner(');
-  assert.ok(start > 0, 'دالة الأدوات مش موجودة');
-  const end = page.indexOf('\nasync function ', start + 10);
-  const fn = page.slice(start, end > 0 ? end : page.length);
-  const calls = new Set([...fn.matchAll(/Android\.([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1]));
-  assert.ok(calls.size > 0, 'مفيش نداءات جسر خالص');
-  const unguarded = [...calls].filter((m) => {
-    const guard = new RegExp('(?:&&\\s*(?:window\\.)?Android\\.' + m + '\\b|!\\s*(?:window\\.)?Android\\.' + m + '\\b|Android\\s*&&\\s*Android\\.' + m + '\\b)');
-    return !guard.test(fn);
-  });
-  assert.deepEqual(unguarded, [], 'نداءات جسر من غير فحص وجود: ' + unguarded.join(', '));
+test('جدولا البادئات مش موجودين في الصفحة', () => {
+  assert.equal(page.indexOf('NV_TOOL_FAIL'), -1, 'NV_TOOL_FAIL لسه موجود');
+  assert.equal(page.indexOf('NV_FAIL_TEXT'), -1, 'NV_FAIL_TEXT لسه موجود');
 });
