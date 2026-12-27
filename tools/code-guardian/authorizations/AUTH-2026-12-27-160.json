@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-27-160",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "tools/code-guardian/baseline.json",
+    "tools/code-guardian/registry.json",
+    "tools/code-guardian/seal.json"
+  ],
+  "accept": {
+    "tools/code-guardian/baseline.json": "fbceaea95426f57156de8f8c9b830c3af7c50629a2f48e37a522c014cfe23a17",
+    "tools/code-guardian/registry.json": "bef4a0953c7792c509245afc2e9cfa1f239c38534b9ce9ffce2f19aa086c3b55",
+    "tools/code-guardian/seal.json": "cdcee537c6894f165007caf994c92d2540c9818c728232dab1c735242e1553ca"
+  },
+  "reason": "ترقية خط الأساس بعد دمج التنضيف (00daa4fd): البصمة اتظبطت على المحتوى المقبول 74c0d172 (21911 سطر بدل 22672)، ومدخل RESEAL القديم اتشال من baseline بعد ما بقى بلا مخالفة. مفيش تغيير في أي ملف محمي في الكوميت ده — التغيير في حالة الحارس بس (seal/registry/baseline).",
+  "approved_by": "الوكيل (main) بموجب أمر فتحي بتنفيذ حملة الـ٩٥ عيب — مش موافقة على ملف بعينه.",
+  "approval_ref": "269664029",
+  "approval_quote": "اعمل",
+  "approval_author": "user",
+  "owner_authorization": "فتحي على قناته (٢٧ ديسمبر): 269661855 «شوف اللى ناقص وعمله» و269664029 «اعمل». والأب ١٠:١٢ص: «ترقية الختم — كوميت لوحده … guard: true، والـreason يقول الحقيقة … ومن غير أي تغيير في ملف محمي في نفس الكوميت».",
+  "user_evidence": [
+    "الأب ١٠:١٢ص: «seal.json على main لسه على 05e5c8d7… والملف الفعلي 74c0d172… والحارس 0 بس فيه 1 مسجّلة واتصلحت. اعمله كوميت لوحده، بإذن guard:true»"
+  ],
+  "approved_at": "2026-12-27T10:13:00+02:00",
+  "expires_at": "2027-01-27T10:13:00+02:00",
+  "guard": true
+}
