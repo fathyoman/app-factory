@@ -26,10 +26,10 @@ function fnBody(name) {
   return html.slice(i, j);
 }
 
-const CATALOG_FNS = ['catState', 'catRam', 'catDownload', 'catRun', 'catDelete'];
+const CATALOG_FNS = ['catState', 'catRam', 'catDownload', 'catRun', 'catDeleteNow'];
 
 test('دوال الكتالوج بتاخد الجسر بالاسم من nvB (NovaBrain) مش من Android', () => {
-  const need = { catState: 'catalogCheck', catRam: 'catalogRam', catDownload: 'catalogSelect', catRun: 'catalogSelect', catDelete: 'catalogDelete' };
+  const need = { catState: 'catalogCheck', catRam: 'catalogRam', catDownload: 'catalogSelect', catRun: 'catalogSelect', catDeleteNow: 'catalogDelete' };
   for (const name of CATALOG_FNS) {
     const body = fnBody(name);
     assert.ok(body.includes("nvB('" + need[name] + "')"), name + ' مش بينادي nvB(' + need[name] + ')');

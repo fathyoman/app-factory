@@ -173,7 +173,7 @@ test('المختار مش نازل: مفتاحه أخضر والنص «مختا�
 
 /* --- ١٠) حذف المختار: الاختيار يتمسح معاه (عيب سلمى) --- */
 test('حذف المختار بيمسح cat:<id> من aiBrainTier (مفيش مفتاح على موديل مش موجود)', () => {
-  const del = sliceFn('catDelete');
+  const del = sliceFn('catDeleteNow');
   assert.match(del, /nvBrainCatOn\(id\)/, 'الحذف مابيسألش إذا ده المختار');
   assert.match(del, /nvBrainSetSel\('auto'\)/, 'الحذف مابيمسحش الاختيار');
   assert.match(del, /brainRefresh\(\);catRefresh\(\)/, 'الحذف مابيحدّثش الشاشة في نفس اللحظة');

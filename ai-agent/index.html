@@ -2356,11 +2356,27 @@ function catRun(id){
   },600);
 }
 /* الحذف: بيختار الموديل الأول (الجسر بيحذف المختار)، وبيرجّع اسم اللي هيشتغل مكانه. */
+/* الحذف بيمسح ملف من الموبايل، ومفيش رجوع فيه غير تنزيل تاني — فبيسأل الأول.
+   قبل كده دوسة واحدة على «احذف» كانت بتمسح ٢+ جيجا من غير أي تأكيد. */
 function catDelete(id){
+  var m0=catModelById(id);
+  if(!m0){catMsg(id,'الموديل ده مش معروف.');return;}
+  var name=String(m0.name||id),sz=String(m0.sizeLabel||'');
+  var body='هيتشال من الموبايل: '+name+(sz?(' ('+sz+')'):'')+'. لو احتجته تاني هينزل من الأول.';
+  if(typeof confirmCard!=='function'){catDeleteNow(id);return;}
+  var pr=confirmCard('تحذف '+name+'؟',body,'احذف','مش دلوقتي');
+  if(!pr||typeof pr.then!=='function'){catDeleteNow(id);return;}
+  pr.then(function(go){ if(!go){catMsg(id,'مش هحذف — الملف زي ما هو.');return;} catDeleteNow(id); })
+    .catch(function(){catMsg(id,'مش هحذف — مفيش رد على التأكيد.');});
+}
+function catDeleteNow(id){
   /* دوال الكتالوج على جسر NovaBrain مش Android — والنداء عبر nvB('الاسم') عشان الفحص يشوف الجسر بالاسم. */
   var m=catModelById(id);var js=catDescJson(m);
   if(!js){catMsg(id,'الموديل ده مش معروف.');return;}
   if(!nvB('catalogSelect')||!nvB('catalogDelete')){catMsg(id,'الحذف مش موجود في النسخة دي — التطبيق محتاج تحديث.');return;}
+  /* الجسر بيحذف «المختار»، فبنختاره قبل الحذف — وده كان معناه إن حذف موديل جانبي بيسرق
+     اختيار المستخدم. بنحفظ اللي كان مختار ونرجّعه بعد الحذف. */
+  var prevSel=String(nvBrainSel());
   try{nvB('catalogSelect').catalogSelect(js);}catch(e){}
   var res=null;
   try{res=JSON.parse(nvB('catalogDelete').catalogDelete()||'null');}catch(e){res=null;}
@@ -2371,7 +2387,18 @@ function catDelete(id){
   nvCatCacheMark(null);
   try{nvCatCacheReset();}catch(e){}
   if(_wasChosen){ nvBrainSetSel('auto'); }
-  catMsg(id,(_wasChosen?'اتمسح، واختياره اتشال — ':'اتمسح. ')+'اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'));
+  /* مش اللي اتمسح؟ نرجّع اختياره اللي كان — حذف موديل جانبي مايغيّرش اللي شغّال. */
+  var _restored=null;
+  if(!_wasChosen&&prevSel&&prevSel.indexOf('cat:')===0&&prevSel!=='cat:'+id){
+    var pm=catModelById(prevSel.slice(4));
+    if(pm&&catDesc(pm)){
+      try{
+        var _r2=JSON.parse(nvB('catalogSelect').catalogSelect(catDescJson(pm))||'null');
+        if(_r2&&_r2.ok){nvBrainSetSel(prevSel);_restored=prevSel;}
+      }catch(e){}
+    }
+  }
+  catMsg(id,(_wasChosen?'اتمسح، واختياره اتشال — ':'اتمسح. ')+(_restored?('اختيارك فضل زي ما هو: '+nvBrainSelName(_restored)):('اللي هيشتغل دلوقتي: '+((res.next)||'محتاج تختار موديل'))));
   try{brainRefresh();catRefresh();}catch(e){}
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},600);
 }
