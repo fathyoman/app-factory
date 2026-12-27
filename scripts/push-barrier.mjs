@@ -16,6 +16,8 @@
  * لو الـAPI مش راضي يرد، البوابة بتحمر — بوابة بتعدّي لما مش قادرة تتحقق أسوأ من مفيش بوابة.
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const DUP_LINE_MIN = 20;      // أقصر سطر يستحق الحساب (سطر زي "}" مش تكرار)
 const DUP_LINE_LIMIT = 50;    // أكتر من كده = نسخ ولزق
@@ -25,12 +27,43 @@ export function parseCiRunId(message) {
   return m ? m[2] : null;
 }
 
-/** السطور المضافة اللي موجودة حرفيًا في الشجرة قبل الدفعة. */
-export function duplicatedAddedLines(diffText, existingLines) {
+/**
+ * الملفات المتولّدة اللي مش كود: بنقرا مساراتها من المولّد نفسه (`scripts/gen-selfmap.mjs`)،
+ * مش من قايمة مكتوبة بإيد بتتقادم. اللي بيتولّد بيتغيّر ترقيم سطوره فيبان شبه نفسه، وعدّه
+ * تكرار = رفض لحزمة سليمة (٢٧ ديسمبر: selfmap.json عمل ٢٢٧٨٨ سطر «مكرر» وقفل main).
+ */
+export function generatedPaths(root = '.') {
+  const out = new Set();
+  try {
+    const src = readFileSync(join(root, 'scripts/gen-selfmap.mjs'), 'utf8');
+    for (const m of src.matchAll(/join\(\s*root\s*,\s*['"]([^'"]+)['"]\s*\)/g)) out.add(m[1]);
+  } catch { /* مفيش مولّد: مفيش استثناء */ }
+  return out;
+}
+
+/** مجلدات مخرجات البناء: `out/` بيتكتب من `scripts/inline-js.mjs` وقت بناء الحزمة، مش كود مصدر. */
+export const GENERATED_DIRS = ['out/'];
+export function isGenerated(path, generated = new Set()) {
+  const p = String(path || '');
+  if (generated instanceof Set ? generated.has(p) : new Set(generated).has(p)) return true;
+  return GENERATED_DIRS.some((d) => p.startsWith(d));
+}
+
+/** السطور المضافة اللي موجودة حرفيًا في الشجرة قبل الدفعة — من غير الملفات المتولّدة. */
+export function duplicatedAddedLines(diffText, existingLines, generated = new Set()) {
   const existing = existingLines instanceof Set ? existingLines : new Set(existingLines);
+  const gen = generated instanceof Set ? generated : new Set(generated);
   const hits = [];
+  let skipFile = false;
   for (const raw of String(diffText).split('\n')) {
-    if (!raw.startsWith('+') || raw.startsWith('+++')) continue;
+    if (raw.startsWith('+++ ')) {
+      const path = raw.slice(4).replace(/^b\//, '').trim();
+      skipFile = isGenerated(path, gen);
+      continue;
+    }
+    if (raw.startsWith('--- ') || raw.startsWith('diff --git')) continue;
+    if (skipFile) continue;
+    if (!raw.startsWith('+')) continue;
     const line = raw.slice(1);
     if (line.trim().length < DUP_LINE_MIN) continue;
     if (existing.has(line)) hits.push(line);
@@ -74,7 +107,8 @@ function checkRange(before, after) {
       existing = new Set(git(['grep', '-h', '-I', '-e', '.', before, '--']).split('\n'));
     } catch { existing = new Set(); }
   }
-  const dups = existing.size ? duplicatedAddedLines(diff, existing) : [];
+  const generated = generatedPaths();
+  const dups = existing.size ? duplicatedAddedLines(diff, existing, generated) : [];
   if (dups.length > DUP_LINE_LIMIT) {
     problems.push(`(٥) الدفعة بتضيف ${dups.length} سطر موجود حرفيًا قبل كده (الحد ${DUP_LINE_LIMIT}). أول ٣: ` +
       dups.slice(0, 3).map((l) => JSON.stringify(l.slice(0, 70))).join(' · '));

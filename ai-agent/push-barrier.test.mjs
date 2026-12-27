@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCiRunId, duplicatedAddedLines, resolveToken, resolveRepo } from '../scripts/push-barrier.mjs';
+import { parseCiRunId, duplicatedAddedLines, generatedPaths, isGenerated, resolveToken, resolveRepo } from '../scripts/push-barrier.mjs';
 
 test('رسالة دمج فيها CI: <run-id> بتتقري', () => {
   assert.equal(parseCiRunId('ادمج 396871f5\n\nCI: 52073007437'), '52073007437');
@@ -39,4 +39,49 @@ test('الريبو بيتعرف من origin لو الإعداد مش موجود 
   assert.match(r, /^[^/]+\/[^/]+$/, 'لازم يرجّع owner/name من origin: ' + r);
   assert.ok(!/\.git$/.test(r), 'من غير .git في الآخر: ' + r);
   if (saved !== undefined) process.env.GITHUB_REPOSITORY = saved;
+});
+
+/* ٢٧ ديسمبر: main قفل لأن الحاجز عدّ ٢٢٧٨٨ «سطر مكرر» جايين من selfmap.json المتولّد (ترقيم
+   السطور اتغيّر فبقى شبه نفسه). ده ملف متولّد مش كود مكرر — والاستثناء بيتقرا من المولّد نفسه. */
+test('الملفات المتولّدة بتتقرا من المولّد مش من قايمة مكتوبة بإيد', () => {
+  const gen = generatedPaths();
+  assert.ok(gen.has('ai-agent/selfmap.json'), 'selfmap.json لازم يبقى متولّد: ' + [...gen].join(', '));
+  assert.ok(gen.has('SELF.md'), 'SELF.md لازم يبقى متولّد: ' + [...gen].join(', '));
+});
+
+test('ملف متولّد بسطور شبه متكررة: مش رفض', () => {
+  const diff = [
+    'diff --git a/ai-agent/selfmap.json b/ai-agent/selfmap.json', '--- a/ai-agent/selfmap.json', '+++ b/ai-agent/selfmap.json',
+    '+      "where": "ai-agent/index.html:5889",',
+    '+      "where": "ai-agent/index.html:5890",',
+  ].join('\n');
+  const existing = ['      "where": "ai-agent/index.html:5889",', '      "where": "ai-agent/index.html:5890",'];
+  assert.deepEqual(duplicatedAddedLines(diff, existing, generatedPaths()), [], 'ملف متولّد مايتحسبش تكرار');
+});
+
+test('كود حقيقي بنفس السطور المكررة: رفض', () => {
+  const diff = [
+    'diff --git a/app/src/main/java/X.kt b/app/src/main/java/X.kt', '+++ b/app/src/main/java/X.kt',
+    '+      "where": "ai-agent/index.html:5889",',
+    '+      "where": "ai-agent/index.html:5890",',
+  ].join('\n');
+  const existing = ['      "where": "ai-agent/index.html:5889",', '      "where": "ai-agent/index.html:5890",'];
+  assert.equal(duplicatedAddedLines(diff, existing, generatedPaths()).length, 2, 'الكود الحقيقي لسه بيتعدّ');
+});
+
+test('الحالة اللي وقعت النهاردة: ٢٢٧٨٨ سطر selfmap بتعدّي، ولو كانت في ملف كود بترفض', () => {
+  const lines = Array.from({ length: 22788 }, (_, i) => '      "where": "ai-agent/index.html:' + (5889 + i) + '",');
+  const existing = new Set(lines);
+  const genDiff = ['+++ b/ai-agent/selfmap.json', ...lines.map((l) => '+' + l)].join('\n');
+  assert.equal(duplicatedAddedLines(genDiff, existing, generatedPaths()).length, 0, 'selfmap مايتحسبش');
+  const codeDiff = ['+++ b/app/src/main/java/Big.kt', ...lines.map((l) => '+' + l)].join('\n');
+  assert.equal(duplicatedAddedLines(codeDiff, existing, generatedPaths()).length, 22788, 'نفس السطور في كود = رفض');
+});
+
+test('مخرجات البناء في out/ متولّدة مش كود', () => {
+  assert.ok(isGenerated('out/nova-web.html', generatedPaths()), 'out/nova-web.html مخرج بناء');
+  assert.ok(!isGenerated('app/src/main/java/X.kt', generatedPaths()), 'كود المصدر مش متولّد');
+  const diff = ['+++ b/out/nova-web.html', '+<html lang="ar" dir="rtl">', '+<meta charset="UTF-8">'].join('\n');
+  const existing = ['<html lang="ar" dir="rtl">', '<meta charset="UTF-8">'];
+  assert.deepEqual(duplicatedAddedLines(diff, existing, generatedPaths()), []);
 });
