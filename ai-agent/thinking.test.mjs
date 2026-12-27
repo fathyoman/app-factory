@@ -71,7 +71,9 @@ const tests = {
     failCap('save_note', 'فشل');
     failCap('save_note', 'فشل');
     const line = doneLine('');
-    if (!/فشلت/.test(line)) return fail('an empty reply after failures claimed success: ' + line);
+    /* ٢٧ ديسمبر: سطر الحقيقة بقى «مش تم: الأداة — السبب»، والرد الفاضي مابيقولش «تم». */
+    if (!/مش تم/.test(line)) return fail('an empty reply after failures claimed success: ' + line);
+    if ((line.match(/مش تم/g) || []).length !== 1) return fail('the same failing tool is repeated: ' + line);
     thinkReset();
     const ok = doneLine('');
     if (/فشلت/.test(ok)) return fail('a clean run reported a failure: ' + ok);
@@ -82,9 +84,10 @@ const tests = {
     const src = PAGE;
     const plans = (src.match(/planFor\\(calls\\);/g) || []).length;
     if (plans < 2) return fail('the plan is only wired in ' + plans + ' provider path(s)');
-    const dones = (src.match(/reply:doneLine\\(reply\\)/g) || []).length;
+    /* ٢٧ ديسمبر: الحارس بقى على reply نفسه (nvTruthFirst) في المسارين وفي الرسم. */
+    const dones = (src.match(/reply:nvTruthFirst\\(reply\\)/g) || []).length;
     if (dones < 2) return fail('the verified done-line is only in ' + dones + ' path(s)');
-    if (src.indexOf('thinking.textContent=reply||doneLine(') < 0) return fail('the UI still shows a bare (تم)');
+    if (src.indexOf('var _final=nvTruthFirst(reply);') < 0) return fail('the UI still shows a bare (تم)');
     if (!/taskReset\\(\\);\\s*\\n\\s*thinkReset\\(\\);/.test(src)) return fail('the per-message reset is missing');
     pass('Gemini and OpenAI paths both plan, both verify, and one reset per message');`,
 };

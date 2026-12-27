@@ -26,12 +26,15 @@ function grab(name) {
 function box() {
   const c = { console, String, Object, Number, RegExp };
   c.window = c;
-  c.THINK = { fail: 0, plan: '', failed: '', partial: '' };
+  c.THINK = { fail: 0, plan: '', failed: '', partial: '', fails: [], degraded: [] };
   c.addStep = () => {};
   vm.createContext(c);
-  vm.runInContext('var NV_FAIL_TEXT=' + page.slice(page.indexOf('var NV_FAIL_TEXT=') + 'var NV_FAIL_TEXT='.length, page.indexOf(';', page.indexOf('var NV_FAIL_TEXT=')) + 1)
-    + '\n' + grab('nvVerdictOf') + '\n' + grab('failCap') + '\n' + grab('nvTruthTail') + '\n' + grab('doneLine')
-    + '\nglobalThis.__x={failCap:failCap,doneLine:doneLine,verdict:nvVerdictOf,THINK:THINK};', c);
+  const claimAt = page.indexOf('var NV_CLAIM_WORDS=');
+const claimVar = page.slice(claimAt, page.indexOf(';', claimAt) + 1);
+vm.runInContext('var NV_FAIL_TEXT=' + page.slice(page.indexOf('var NV_FAIL_TEXT=') + 'var NV_FAIL_TEXT='.length, page.indexOf(';', page.indexOf('var NV_FAIL_TEXT=')) + 1) + '\n' + claimVar
+    + '\n' + grab('nvVerdictOf') + '\n' + grab('failCap') + '\n' + grab('nvTruthLines') + '\n' + grab('nvTruthFirst')
+    + '\n' + grab('nvTruthTail') + '\n' + grab('nvClaimFree') + '\n' + grab('doneLine')
+    + '\nglobalThis.__x={failCap:failCap,doneLine:doneLine,truthFirst:nvTruthFirst,truthLines:nvTruthLines,verdict:nvVerdictOf,THINK:THINK};', c);
   return c.__x;
 }
 
@@ -48,18 +51,20 @@ test('الكدبة اللي فتحي شافها: JSON فشل + رد «تم» = �
   const x = box();
   /* ده اللي كان بيحصل: نتيجة الأداة JSON بيبدأ بـ{ → failCap ما شافتهاش → «خلصت الخطوات.» */
   x.failCap('schedule_reminder', JSON.stringify({ ok: false, code: 'alarm_not_armed', why: 'مقدرتش أظبط المنبه' }));
-  const out = x.doneLine('');
-  assert.ok(out.indexOf('فشلت') >= 0 || out.indexOf('فشل') >= 0, 'الرد الفاضي لسه بيقول تم: ' + out);
+  const out = x.truthFirst('');
+  assert.ok(/مش تم/.test(out), 'الرد الفاضي لسه من غير سطر حقيقة: ' + out);
   assert.ok(out.indexOf('schedule_reminder') >= 0, 'اسم الخطوة الفاشلة مش ظاهر');
   assert.notEqual(out, 'خلصت الخطوات.', 'لسه بيقول «خلصت الخطوات»');
 });
 
-test('رد الموديل اللي بيدّعي النجاح: الحقيقة بتتحط معاه', () => {
+test('رد الموديل اللي بيدّعي النجاح: الادّعاء بيتشال والفشل بييجي الأول', () => {
+  /* ٢٧ ديسمبر (الأب): «الأفضل إن الفقاعة نفسها ماتقولش «تم» أصلًا لو فيه فشل».
+     قبل التعديل ده كان سطر الفشل بيتحط تحت «تم» — وده اللي اتغيّر. */
   const x = box();
   x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
-  const out = x.doneLine('تم يا فتحي، رجّعت كل حاجة.');
-  assert.ok(out.indexOf('تم يا فتحي') >= 0, 'الرد اتشال');
-  assert.ok(/فشلت|فشل/.test(out), 'ادّعاء النجاح عدّى من غير ما حد يقول إن فيه فشل');
+  const out = x.truthFirst('تم يا فتحي، رجّعت كل حاجة.');
+  assert.equal(out.indexOf('تم يا فتحي'), -1, 'الفقاعة لسه بتقول «تم»: ' + out);
+  assert.ok(/مش تم/.test(out.split('\n')[0]), 'سطر الفشل مش الأول: ' + out);
   assert.ok(out.indexOf('restore_data') >= 0);
 });
 
@@ -67,7 +72,9 @@ test('رد الموديل اللي بيقول الحقيقة: ما يتغيّر�
   const x = box();
   x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
   const honest = 'مقدرتش أرجّع النسخة، الاسترجاع فشل في النص.';
-  assert.equal(x.doneLine(honest), honest);
+  const out = x.truthFirst(honest);
+  assert.equal(out.split('\n')[0].indexOf('مش تم'), 0, 'سطر الحقيقة مش الأول حتى مع رد صادق: ' + out);
+  assert.ok(out.indexOf(honest) > 0, 'رد الموديل الصادق اتشال');
 });
 
 test('نجح جزئيًا (degraded) مش نجاح كامل ومش فشل', () => {
@@ -76,15 +83,15 @@ test('نجح جزئيًا (degraded) مش نجاح كامل ومش فشل', () =
   assert.equal(v.state, 'degraded');
   x.failCap('nvBackupData', { ok: true, code: 'degraded', why: 'الملفات اتحفظت بس الفهرس لأ' });
   assert.equal(x.THINK.failed, '', 'degraded مايتحسبش فشل كامل');
-  const out = x.doneLine('عملت الباكب.');
-  assert.ok(out.indexOf('جزء') >= 0, 'الحالة الجزئية مش ظاهرة: ' + out);
+  const out = x.truthFirst('عملت الباكب.');
+  assert.ok(out.indexOf('ناقص') >= 0 || out.indexOf('جزء') >= 0, 'الحالة الجزئية مش ظاهرة: ' + out);
   assert.ok(out.indexOf('nvBackupData') >= 0);
 });
 
 test('نجاح حقيقي: الرد زي ما هو، وفاضي = «خلصت الخطوات»', () => {
   const x = box();
   x.failCap('add_task', 'اتضافت المهمة');
-  assert.equal(x.doneLine('تم.'), 'تم.');
+  assert.equal(x.truthFirst('تم.'), 'تم.');
   assert.equal(x.doneLine(''), 'خلصت الخطوات.');
 });
 
@@ -126,8 +133,59 @@ test('كل فقاعة بتحل محل رد الموديل بتسأل عن الف
 test('موديل بيرد «تم» بعد ok:false — الفقاعة فيها الفشل (أهم تست)', () => {
   const x = box();
   x.failCap('restore_data', JSON.stringify({ ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' }));
-  const shown = x.doneLine('تم يا فتحي، كل حاجة رجعت.');
-  assert.ok(/فشل|فشلت/.test(shown), 'الفقاعة لسه بتقول تم من غير فشل: ' + shown);
+  const shown = x.truthFirst('تم يا فتحي، كل حاجة رجعت.');
+  assert.ok(/مش تم/.test(shown), 'الفقاعة لسه بتقول تم من غير سطر حقيقة: ' + shown);
   assert.ok(shown.indexOf('restore_data') >= 0, 'اسم الأداة الفاشلة مش في الفقاعة');
-  assert.ok(shown.indexOf('تم يا فتحي') >= 0, 'رد الموديل اتشال بدل ما الفشل يتضاف');
+  assert.equal(shown.indexOf('تم يا فتحي'), -1, 'الفقاعة لسه بتقول «تم»');
+});
+
+
+test('الفقاعة ما تقولش «تم» لو فيه فشل: الترتيب اتغيّر (سؤال الأب)', () => {
+  const x = box();
+  x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
+  const shown = x.truthFirst('تم يا فتحي، رجّعت كل حاجة.');
+  assert.ok(/مش تم|فشل/.test(shown.split('\n')[0]), 'سطر الفشل مش الأول: ' + JSON.stringify(shown));
+  assert.equal(shown.indexOf('تم يا فتحي'), -1, 'الفقاعة لسه بتقول «تم»: ' + shown);
+  assert.ok(shown.indexOf('restore_data') >= 0);
+});
+
+test('رد الموديل اللي فيه تفاصيل مفيدة: التفاصيل بتفضل بعد سطر الفشل', () => {
+  const x = box();
+  x.failCap('nvBackupData', { ok: false, code: 'tool_error', why: 'الحفظ فشل' });
+  const shown = x.truthFirst('تم. الملفات اللي جربت أحفظها: المحادثات والملاحظات.');
+  assert.ok(shown.split('\n')[0].indexOf('فشل') >= 0, 'سطر الفشل مش الأول');
+  assert.ok(shown.indexOf('المحادثات والملاحظات') > 0, 'التفاصيل اتشالت مع الجملة الغلط');
+});
+
+test('JSON مش ظرف أداة ما يتحسبش فشل (محتوى ملف فيه ok:false)', () => {
+  const x = box();
+  /* محتوى ملف: مفاتيحه مش من مجموعة الظرف → مش نتيجة أداة */
+  const fileJson = JSON.stringify({ ok: false, items: [1, 2, 3], note: 'ده محتوى ملف' });
+  assert.equal(x.verdict(fileJson).state, 'ok', 'محتوى ملف اتحسب فشل');
+  /* نفس الشكل لكن ظرف أداة حقيقي */
+  assert.equal(x.verdict(JSON.stringify({ ok: false, code: 'tool_error', why: 'وقع' })).state, 'fail');
+});
+
+test('أكتر من أداة فاشلة: سطر لكل واحدة، وبعدهم نص الموديل', () => {
+  const x = box();
+  x.failCap('schedule_reminder', { ok: false, code: 'tool_error', why: 'مفيش منبه' });
+  x.failCap('restore_data', { ok: false, code: 'tool_error', why: 'الاسترجاع مكمّلش' });
+  const out = x.truthFirst('عملت اللي طلبته، وفيه تفاصيل: الملفات في المجلد.');
+  const lines = out.split('\n');
+  assert.ok(/مش تم/.test(lines[0]) && lines[0].indexOf('schedule_reminder') >= 0, 'سطر أول مش للأداة الأولى');
+  assert.ok(/مش تم/.test(lines[1]) && lines[1].indexOf('restore_data') >= 0, 'سطر تاني مش للأداة التانية');
+  assert.ok(out.indexOf('الملفات في المجلد') > 0, 'التفاصيل المفيدة اتشالت');
+});
+
+test('degraded مربوطة بأداة حقيقية في الكود (مش كلمة)', () => {
+  const i = page.indexOf("return {ok:true,code:'degraded'");
+  assert.ok(i > 0, 'مفيش أداة واحدة بترجّع degraded');
+  const recallAt = page.lastIndexOf("name==='recall'", i);
+  assert.ok(recallAt > 0 && i - recallAt < 600, 'degraded مش في مسار أداة');
+});
+
+test('الحارس على reply نفسه، مش على reply||doneLine', () => {
+  /* المقارنة على الكود مش على التعليق: التعليق بيشرح التغيير وبيمرّ على الاسم القديم. */
+  assert.equal(/[^/*]reply\|\|doneLine\(''\)/.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'لسه فيه مسار بيعدّي الرد من غير حارس');
+  assert.ok(page.indexOf('var _final=nvTruthFirst(reply);') > 0, 'مسار الإرسال مش بيحاكم الرد');
 });

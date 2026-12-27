@@ -8677,7 +8677,7 @@ function ledgerKey(name,args){
    القاعدة واحدة في المسارين (Gemini والـOpenAI-compatible): أي مهمة أكتر من خطوة بتتخطط في سطر
    واحد قبل ما تنفذ، والفشل بياخد محاولة بديل واحدة وبعدها وقوف صريح بدل اللف في حلقة. */
 var THINK={fail:0,plan:'',failed:''};
-function thinkReset(){THINK.fail=0;THINK.plan='';THINK.failed='';THINK.partial='';}
+function thinkReset(){THINK.fail=0;THINK.plan='';THINK.failed='';THINK.partial='';THINK.fails=[];THINK.degraded=[];}
 function planFor(calls){
   try{
     if(!calls||calls.length<2){return '';}
@@ -8711,10 +8711,15 @@ function nvVerdictOf(result){
     /* نداءات الأدوات بتحوّل الكائن لـJSON قبل failCap — فالحكم لازم يقرا الـJSON نفسه،
        مش أول حرف منه. ده بالظبط اللي كان بيخلّي {ok:false} يعدّي كنجاح. */
     var t=String(result).trim();
-    if(t.charAt(0)==='{'){
+    /* ٢٧ ديسمبر (سؤال الأب): مش أي JSON. بس اللي شكله ظرف نتيجة أداة: كائن مفاتيحه من
+       {ok,code,why,text,data}، وفيه ok منطقي، وفيه code/why/text. محتوى ملف JSON عادي
+       مفيهوش الشكل ده، فمش هيتحسب فشل. */
+    if(t.charAt(0)==='{'&&t.length<4000){
       try{
         var o=JSON.parse(t);
-        if(o&&typeof o==='object'&&typeof o.ok==='boolean'){
+        var _keys=o&&typeof o==='object'?Object.keys(o):[];
+        var _env=_keys.length>0&&_keys.length<=5&&_keys.every(function(k){return ['ok','code','why','text','data'].indexOf(k)>=0;});
+        if(_env&&typeof o.ok==='boolean'&&(typeof o.code==='string'||typeof o.why==='string'||typeof o.text==='string')){
           if(o.ok===false){return {state:'fail',code:String(o.code||'tool_error'),why:String(o.why||o.text||'')};}
           if(String(o.code||'')==='degraded'){return {state:'degraded',code:'degraded',why:String(o.why||o.text||'')};}
           return {state:'ok',code:'ok',why:''};
@@ -8730,12 +8735,18 @@ function failCap(name,result){
   var v=nvVerdictOf(result);
   if(v.state==='degraded'){
     THINK.partial=(THINK.partial?THINK.partial+'، ':'')+String(name);
+    try{THINK.degraded.push({name:String(name),why:v.why||'',code:'degraded'});}catch(e){}
     try{addStep('«'+String(name)+'» عملت جزء ووقعت في جزء.');}catch(e){}
     return null;
   }
   if(v.state!=='fail'){THINK.fail=0;return null;}
   THINK.fail++;
   THINK.failed=(THINK.failed?THINK.failed+'، ':'')+String(name);
+  try{
+    /* نفس الأداة مرتين = سطر واحد، بأول سبب (التكرار مش معلومة جديدة للمستخدم). */
+    var _dup=false;THINK.fails.forEach(function(f){if(f.name===String(name)){_dup=true;}});
+    if(!_dup){THINK.fails.push({name:String(name),why:String(v.why||'').slice(0,300),code:v.code||'tool_error'});}
+  }catch(e){}
   if(THINK.fail>=2){
     addStep('«'+String(name)+'» فشلت مرتين، بوقف وبقول الحقيقة بدل ما ألف في حلقة.');
     return 'وقفت: «'+String(name)+'» فشلت مرتين ورا بعض. '+String(v.why||'').slice(0,160);
@@ -8746,15 +8757,36 @@ function failCap(name,result){
 /* الرد النهائي: مفيش ادّعاء نجاح يعدي على خطوة فشلت. تلات حالات: نجح / نجح جزئيًا / فشل.
    لو الرد فاضي: سطر الحقيقة. لو الرد موجود ومش ذاكر الفشل: سطر الحقيقة بيتحط معاه.
    لو الرد نفسه بيقول إن فيه حاجة فشلت: بنسيبه زي ما هو. */
+/* سطور الحقيقة: سطر لكل أداة فشلت (اسم + السبب)، وسطر للحالة الجزئية.
+   الحكم على نتيجة الأداة بس — مفيش أي استنتاج من نص الموديل. */
+function nvTruthLines(){
+  var out=[];
+  try{
+    (THINK.fails||[]).forEach(function(f){
+      var why=String(f.why||'').replace(/\s+/g,' ').trim().slice(0,200);
+      out.push('مش تم: '+f.name+(why?(' — '+why):'')+'.');
+    });
+    (THINK.degraded||[]).forEach(function(f){
+      var why=String(f.why||'').replace(/\s+/g,' ').trim().slice(0,200);
+      out.push('ناقص: '+f.name+(why?(' — '+why):'')+'. الباقي تم.');
+    });
+  }catch(e){}
+  return out;
+}
+/* الفقاعة النهائية: سطور الحقيقة الأول (دايمًا)، وبعدها نص الموديل لو فيه حاجة مفيدة.
+   الأب (٢٧ ديسمبر): «سطر حقيقة زيادة على رد صادق ثمنه ضوضاء؛ سطر ناقص على رد بيكدب ثمنه
+   إن فتحي يبني على معلومة غلط». فالتصحيح بيسبق الادّعاء. */
+function nvTruthFirst(reply){
+  var r=String(reply==null?'':reply).trim();
+  var lines=nvTruthLines();
+  if(!lines.length){return r;}
+  var clean=nvClaimFree(r);
+  return lines.join('\n')+(clean?('\n'+clean):'');
+}
 /* سطر الحقيقة اللي بيتحط مع أي فقاعة بتحل محل رد الموديل. فاضي = مفيش فشل. */
 function nvTruthTail(){
-  var failed=String(THINK.failed||'').trim();
-  var partial=String(THINK.partial||'').trim();
-  if(!failed&&!partial){return '';}
-  var line='';
-  if(failed){line='الخطوات دي فشلت: '+failed+'.';}
-  if(partial){line+=(line?' ':'')+'واتعمل جزء من: '+partial+'.';}
-  return line;
+  var lines=nvTruthLines();
+  return lines.join(' ');
 }
 function doneLine(reply){
   var r=String(reply==null?'':reply).trim();
@@ -8763,8 +8795,22 @@ function doneLine(reply){
   if(!failed&&!partial){return r||'خلصت الخطوات.';}
   var line=nvTruthTail();
   if(r&&failed&&/فشل|مقدرت|معرفت|مش قادر|مش متاح/.test(r)){return r;}
-  if(!r){return 'خلصت اللي قدرت عليه. '+line;}
-  return r+'\n'+line;
+  if(!r){return line;}
+  /* الأب (٢٧ ديسمبر): «الأفضل إن الفقاعة نفسها ماتقولش «تم» أصلًا لو فيه فشل».
+     فسطر الحقيقة بييجي الأول، والجُمل اللي بتدّعي النجاح بتتشال من رد الموديل. */
+  var clean=nvClaimFree(r);
+  return line+(clean?('\n'+clean):'');
+}
+/* بيشيل الجُمل اللي بتدّعي إن الحاجة تمّت. لو الرد كله ادّعاء، بيرجع فاضي. */
+/* رد الموديل بيتشال بس لو كان كله ادّعاء من غير أي معلومة: بنشيل أفعال الادّعاء والحشو،
+   ولو اللي فاضل أقل من ١٢ حرف يبقى مفيش حاجة مفيدة → سطر الحقيقة لوحده.
+   غير كده النص بيفضل زي ما هو تحت سطر الحقيقة — مفيش حكم على صدق النص، الحكم على نتيجة الأداة. */
+var NV_CLAIM_WORDS=/(تم|خلصت|اتعمل|اتعملت|عملت|رجّعت|اترجّع|اتنفذ|اتنفذت|جاهز|كله تمام|كل حاجة|اللي طلبته|يا فتحي|يا نوفا)/g;
+function nvClaimFree(txt){
+  var t=String(txt==null?'':txt).trim();
+  if(!t){return '';}
+  var rest=t.replace(NV_CLAIM_WORDS,' ').replace(/[\s.،,!؟:؛\-]+/g,' ').trim();
+  return rest.length<12?'':t;
 }/* كل مسار بيخرج من runToolCore بيسجّل: الاستثناء، الرفض، التجربة، التكرار، والرجوع الفاشل.
    من غير ده العقد بيغطي المسار السعيد بس، وده مش عقد. */
 function nvRecord(name,args,raw,ctx){try{if(!window.NVContract||!NVContract.enabled()||!window.NovaContract||!NovaContract.accept){return;}var r=NVContract.result(name,args,raw,Object.assign({kind:(typeof gateKind==='function'?gateKind(name):'')},ctx||{}));if(r&&NVContract.validate(r).ok){NovaContract.accept(JSON.stringify(r));}}catch(e){}}
@@ -9050,7 +9096,9 @@ async function runToolInner(name,args){
     }
     if(name==='recall'){
       var b=nvRecallBridge();
-      if(!b||typeof b.search!=='function'){return 'البحث في الذاكرة مش شغال في النسخة المثبتة دي، فبدوّر في المحادثة والملاحظات بس.';}
+      if(!b||typeof b.search!=='function'){/* ٢٧ ديسمبر: الحالة التالتة مربوطة بأداة حقيقية — البحث الدلالي مش شغال، بس الرد
+       بيحصل من المحادثة والملاحظات. ده نجاح جزئي (degraded) مش فشل. */
+      return {ok:true,code:'degraded',why:'البحث في الذاكرة مش شغال في النسخة دي، فبدوّر في المحادثة والملاحظات بس',text:'بدوّر في المحادثة والملاحظات.'};}
       var q=String(args.query||'').trim();if(!q){return 'محتاج كلمة أبحث عنها';}
       var lim=Math.max(1,Math.min(10,Number(args.limit)||5));
       var hits=[];try{hits=JSON.parse(b.search(q,lim)||'[]');}catch(e){hits=[];}
@@ -10712,7 +10760,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
     }
     conv.push({role:'user',parts:resps});
   }
-  return {ok:true,reply:doneLine(reply)};
+  return {ok:true,reply:nvTruthFirst(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
 async function chatOAI(p,sys,msgs,key,pinModel,sig){
@@ -10757,7 +10805,7 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
       if(_stopO){convo.push({role:'tool',tool_call_id:tc.id,content:_stopO});break;}
     }
   }
-  return {ok:true,reply:doneLine(reply)};
+  return {ok:true,reply:nvTruthFirst(reply)};
   }catch(e){return {ok:false,err:''+(e&&e.message||e)};}
 }
 
@@ -15209,7 +15257,11 @@ function nvTurnPrompt(p){
     window.__nvTurnDone=1;
     try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
     try{nvLog('t','turn '+(Date.now()-t0)+'ms model='+(dbgAnswered||'-'));}catch(e){}
-    if(window.nvShapeRender){window.nvShapeRender(thinking,reply||doneLine(''));}else{thinking.textContent=reply||doneLine('');}
+    /* ٢٧ ديسمبر: الحارس على reply نفسه — مش على reply||doneLine(''). الرد غير الفاضي
+       كان بيعدّي من غير ما يتحاكم، وده مسار الكدبة اللي فتحي شايفها. */
+    var _final=nvTruthFirst(reply);
+    if(!_final){_final='خلصت الخطوات.';}
+    if(window.nvShapeRender){window.nvShapeRender(thinking,_final);}else{thinking.textContent=_final;}
     try{if(reply){nvDayRemember('model',reply);}}catch(e){}
     /* لو الرد قال إنه عمل حاجة وما اشتغلتش أداة في الدور ده، ده ادّعاء فاضي — بيتسجل. */
     try{if(window.NovaIdentity&&reply){var _nvCl=NovaIdentity.claims(reply,window.__nvToolsRan||[]);if(_nvCl.unbacked){nvLog('warn','unbacked claim: '+_nvCl.action);}}}catch(e){}
