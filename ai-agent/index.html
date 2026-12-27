@@ -8722,22 +8722,6 @@ async function nvForgeMake(a){
   try{forgeSync();renderForge();}catch(e){}
   return 'اتصنعت أداة «'+r.tool.slots.name+'» ('+NovaForge.template(r.tool.template).name+') وبقت في «أدواتي» وفي أدواتك. قولله كده في سطر واحد.';
 }
-function nvForgeMyTools(a){
-  if(!window.NovaForge){return 'صناعة الأدوات مش محمّلة في النسخة دي.';}
-  var act=String(a.action||'list').toLowerCase();
-  if(act==='delete'){
-    var r=NovaForge.remove(a.query||'');
-    if(!r.ok){
-      var names=NovaForge.list().map(function(x){return x.slots.name;});
-      return 'مفيش أداة بالاسم ده. اللي عندي: '+(names.length?names.join('، '):'مفيش')+'.';
-    }
-    try{forgeSync();renderForge();}catch(e){}
-    return 'مسحت أداة «'+r.tool.slots.name+'» وبياناتها. مفيش أداة تانية اتلمست.';
-  }
-  var list=NovaForge.list();
-  if(!list.length){return 'مافيش أدوات صنعتها لسه.';}
-  return list.map(function(x){return NovaForge.status(x)+' ('+NovaForge.madeLabel(x)+')';}).join('\n');
-}
 
 /* ===== أدوات مركّبة: محلية بس، تعريف وتنفيذ ونتيجة على الموبايل =====
    مفيش تسجيل في TOOLS ومفيش composeSync: TOOLS هي جدول السحابة.
