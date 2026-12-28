@@ -307,7 +307,7 @@ class AgentLoop @JvmOverloads constructor(
         /** Wait for accessibility events and a stable screen; implementations may use a bounded fallback. */
         fun awaitSettle(timeoutMs: Long): Boolean = true
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
-        fun screenshotBase64(): String? = null
+        fun screenshotBase64(provider: String): String? = null
         fun tap(index: Int): Boolean
         /** Which read of the screen the last [screenText] came from; a press carries it back. */
         fun screenVersion(): Long = 0L
@@ -517,7 +517,7 @@ class AgentLoop @JvmOverloads constructor(
 
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
-        val image = ui.screenshotBase64()
+        val image = ui.screenshotBase64(vision?.providerLabel() ?: "unknown")
         val controlRules = """
             أوامر تحكم إضافية آمنة متاحة:
             - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
