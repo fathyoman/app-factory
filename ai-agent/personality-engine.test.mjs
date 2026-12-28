@@ -42,12 +42,14 @@ const toPlain = (value) => JSON.parse(JSON.stringify(value));
 
 for (const [name, phrase, tag] of [
   ['diacritics and idiom', 'أنا جِبْت آخري من كتر اللف', 'frustration'],
+  ['direct correction', 'لا، ده مش قصدي، انت فاهمني غلط', 'correction'],
   ['spelling and indirect confusion', 'مفهمتش مين بيحدد الترتيب هنا', 'confusion'],
   ['time pressure without an explicit demand', 'المعاد قرب والوقت بيجري', 'urgency'],
   ['confirmation without a thank you', 'فل كده، جابت نتيجة', 'satisfaction'],
   ['excitement with spelling variation', 'مش مصدقة، أخيرًا النتيجة ظهرت', 'excitement'],
   ['explicit colloquial humor', 'بهزر معاك، متاخدهاش جد', 'humor'],
   ['short and unrecognized', 'هات الساعة', 'neutral'],
+  ['reported correction stays neutral', 'صاحبي قال انت فاهمني غلط', 'neutral'],
   ['quoted speech', 'صاحبي قال لي «جبت آخري»، اشرح قصده', 'neutral'],
   ['reported speech without quotes', 'بيقول أنا زهقان من الموضوع', 'neutral'],
   ['code fragment', 'ممكن تشرح شرط `مش فاهم`؟', 'neutral'],
@@ -200,4 +202,11 @@ test('personality contract keeps the extended traits instead of silently truncat
   assert.ok(t.profile.adaptation.length >= 7);
   assert.ok(t.prompt.includes('صاحبة مبادرة محسوبة'));
   assert.ok(t.prompt.includes('تصحيح المتكرر'));
+});
+
+
+test('a correction changes Nova response behavior instead of defending or repeating the old answer', () => {
+  const t = engine.turn(asset, 'لا، ده مش قصدي، انت فاهمني غلط');
+  assert.equal(t.decision.mode, 'correction');
+  assert.ok(t.guidance.includes('عدّل تفسيرك فورًا'));
 });
