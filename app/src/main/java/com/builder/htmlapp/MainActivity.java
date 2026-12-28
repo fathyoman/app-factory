@@ -261,11 +261,11 @@ public class MainActivity extends Activity {
         try {
             view.evaluateJavascript("(window.__nvBooted===1)?String(window.__nvBootMs||0):'wait'", value -> {
                 if (novaChatReadyLogged || view != w) return;
-                if ("\\\"wait\\\"".equals(value) && attempt < 100) {
+                if ("\"wait\"".equals(value) && attempt < 100) {
                     view.postDelayed(() -> reportNovaChatReady(view, attempt + 1), 100L);
                     return;
                 }
-                if (value != null && !"\\\"wait\\\"".equals(value) && !"null".equals(value)) {
+                if (value != null && !"\"wait\"".equals(value) && !"null".equals(value)) {
                     novaChatReadyLogged = true;
                     long total = android.os.SystemClock.elapsedRealtime() - novaStartupT0;
                     android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " page_boot_ms=" + value + " polls=" + attempt);
