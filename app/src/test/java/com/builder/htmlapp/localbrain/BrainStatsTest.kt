@@ -130,6 +130,24 @@ class BrainStatsTest {
         assertTrue(m.log.all().none { it.contains("context trimmed") })
     }
 
+
+    @Test
+    fun a_free_storage_probe_failure_is_reported_instead_of_ignored() {
+        val m = LocalBrainManager(
+            engineFactory = { FakeEngine() },
+            modelFile = { TestModel.valid(tmp.root) },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { throw IllegalStateException("StatFs denied") },
+            slot = HeavyModelSlot()
+        )
+        val result = m.load()
+        assertTrue(result is LoadResult.Failed)
+        val reason = (result as LoadResult.Failed).reason
+        assertTrue(reason.contains("المساحة الفاضية"))
+        assertTrue(reason.contains("StatFs denied"))
+        assertEquals(BrainState.ERROR, m.state)
+    }
+
     @Test
     fun a_failed_generation_says_which_manager_answered_and_how_long_the_prompt_was() {
         /* The phone showed "llama generation failed" with no length and no budget, so a refused
