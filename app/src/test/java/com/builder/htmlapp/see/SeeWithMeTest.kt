@@ -172,4 +172,63 @@ class SeeWithMeTest {
         val fl = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/FloatingShareService.kt").readText()
         org.junit.Assert.assertTrue("الرعشة لسه بتقرأ سحب", fl.contains("16 * resources.displayMetrics.density"))
     }
+
+    @Test fun ordinaryQuestionInSeeModeGetsAnExplicitReplyInsteadOfSilence() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val at = src.indexOf("if (order.cmd == SeeWithMe.Cmd.NONE)")
+        org.junit.Assert.assertTrue("فرع NONE مش موجود", at >= 0)
+        val end = src.indexOf("\n        }", at)
+        val body = src.substring(at, if (end > at) end else src.length)
+        org.junit.Assert.assertTrue("السؤال العادي بيرجع بصمت", body.contains("say("))
+        org.junit.Assert.assertTrue("الرسالة مش بتوضح إن الوضع للأوامر بس", body.contains("للأوامر على الشاشة بس"))
+    }
+
+
+    @Test fun transcriptionFailureInSeeModeIsReportedToTheUser() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val at = src.indexOf("private fun onVoice(")
+        val end = src.indexOf("/* ---------- التنفيذ ---------- */", at)
+        val body = src.substring(at, end)
+        org.junit.Assert.assertTrue("استثناء التفريغ بيتبلع من غير رد", body.contains("مش قادر أفرّغ الكلام، جرّب تاني"))
+        org.junit.Assert.assertTrue("سبب الاستثناء مش بيتسجل", body.contains("note(\"فشل تفريغ الكلام:"))
+    }
+
+
+    @Test fun unavailableEchoCancellationProducesOneUserFacingWarning() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val service = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val audio = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt").readText()
+        org.junit.Assert.assertTrue("التحذير مش بيتقال للمستخدم",
+            service.contains("مش هسمعك وأنا بتكلم على الجهاز ده"))
+        org.junit.Assert.assertTrue("التحذير مش محمي من التكرار",
+            service.contains("echoWarningShown"))
+        org.junit.Assert.assertTrue("AEC لسه محصور في أندرويد 13+",
+            !audio.contains("Build.VERSION.SDK_INT >= 33"))
+    }
+
+
+    @Test fun microphoneReturnsOnActualSpeechCompletionNotTextLengthTimer() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val service = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val arz = java.io.File(d, "native-tts/NativeArz.java").readText()
+        val piper = java.io.File(d, "native-tts/NativeTts.java").readText()
+        val speech = java.io.File(d, "app/src/main/java/com/builder/htmlapp/speech/NovaSpeech.java").readText()
+        val at = service.indexOf("private fun say(text: String)")
+        val end = service.indexOf("\\n    }", at)
+        val body = service.substring(at, if (end > at) end else service.length)
+        org.junit.Assert.assertTrue("say لا ينتظر إشارة انتهاء المحرك", body.contains("onSpeechFinished"))
+        org.junit.Assert.assertFalse("رجوع المايك ما زال بمؤقت طول النص", body.contains("1_600L + text.length * 65L"))
+        org.junit.Assert.assertTrue(arz.contains("speakText(android.content.Context c, String text, Runnable onDone)"))
+        org.junit.Assert.assertTrue(piper.contains("speakText(android.content.Context c, String text, Runnable onDone)"))
+        org.junit.Assert.assertTrue(speech.contains("default void onSpeakDone()"))
+    }
+
 }
+
+

@@ -1,0 +1,14 @@
+{
+  "id": "AUTH-2026-12-28-01",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
+    "native-tts/NativeTts.java"
+  ],
+  "reason": "المستخدم طلب صراحة تنفيذ إصلاحات الصوت والمقاطعة والتنزيل على فرع مستقل، مع اختبارات وعدم الدمج قبل نجاحها.",
+  "approved_by": "User explicit request in this conversation",
+  "approved_at": "2026-12-28T05:22:00+02:00",
+  "expires_at": "2026-12-29T05:22:00+02:00",
+  "guard": false
+}

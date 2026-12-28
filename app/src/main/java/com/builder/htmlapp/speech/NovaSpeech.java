@@ -56,6 +56,8 @@ public final class NovaSpeech implements SpeechChain.Host {
         /** Duck the app's own music player while a reply speaks. */
         void duckMusic(boolean on);
         void toast(String msg);
+        /** Playback really finished: the owner may safely release the microphone. */
+        default void onSpeakDone() { }
     }
 
     private final Context ctx;
@@ -437,6 +439,7 @@ public final class NovaSpeech implements SpeechChain.Host {
                 noteEnd(why);
                 log("request_finished", requestId, -1, "ok=" + ok + " why=" + why);
                 sink.postJs("window.__onSpeakDone && window.__onSpeakDone()");
+                sink.onSpeakDone();
             }
         });
     }
@@ -801,6 +804,7 @@ public final class NovaSpeech implements SpeechChain.Host {
             else { chain.fallbackFailed(chain.activeRequest(), why); }
         } else {
             sink.postJs("window.__onSpeakDone && window.__onSpeakDone()");
+                sink.onSpeakDone();
         }
     }
 

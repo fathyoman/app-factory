@@ -15,15 +15,15 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 18 شاشة · 200 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 18 شاشة · 201 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (18)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، تمام، الصلاحيات، نفّذ، ابعت التقرير
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
 - **nvStBox** (nvStBox) — class="rt"> المساحة بنشك على المساحة… <button onclick="nvStorageRefresh()" style="b
-  - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، kbBigCancel، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، إلغاء، حدّث الحالة
+  - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، حدّث الحالة
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -42,16 +42,16 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1697
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3972
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3987
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13766
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13812
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16599
+- **الشاشة الحية** (live) — ai-agent/index.html:16645
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (200)
+## كل الأزرار (201)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -91,6 +91,7 @@
 | nbDel | مسح الصوت | nbDelete() | مسح الصوت |
 | (بلا id) | اختبار الصوت | testVoice() | اختبار الصوت |
 | brainDlBtn | تنزيل الموديل | brainDl() | تنزيل الموديل |
+| brainCancelBtn | إلغاء التنزيل | brainCancelDownload() | إلغاء التنزيل |
 | brainDelBtn | مسح الموديل | brainDel() | مسح الموديل |
 | brainProveBtn | جرّب دماغ نوفا | brainProve() | جرّب دماغ نوفا |
 | brainLoadBtn | جرّب تحميل المحرك | brainLoadTest() | جرّب تحميل المحرك |
@@ -280,7 +281,7 @@
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain

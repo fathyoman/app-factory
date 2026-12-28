@@ -44,6 +44,7 @@ public final class NativeArz {
     private volatile boolean stopWanted = false;
     private volatile String lastError = "";
     private volatile String lastInfo = "";
+    private volatile Runnable serviceDone = null;
     private volatile boolean unpacking = false;
     /** One download at a time: a second tap used to start a second writer on the same .part file. */
     private final com.builder.htmlapp.engine.JobGate downloadGate = new com.builder.htmlapp.engine.JobGate("arz-download");
@@ -92,6 +93,16 @@ public final class NativeArz {
         if (c == null || text == null || text.trim().isEmpty()) { return false; }
         NativeArz t = forService(c);
         if (!t.isReady()) { return false; }
+        t.speak(text, "");
+        return true;
+    }
+
+    /** Service entry with a completion callback after the AudioTrack has drained. */
+    public static boolean speakText(android.content.Context c, String text, Runnable onDone) {
+        if (c == null || text == null || text.trim().isEmpty()) { return false; }
+        NativeArz t = forService(c);
+        if (!t.isReady()) { return false; }
+        t.serviceDone = onDone;
         t.speak(text, "");
         return true;
     }
@@ -370,6 +381,9 @@ public final class NativeArz {
     }
 
     private void done() {
+        Runnable callback = serviceDone;
+        serviceDone = null;
+        if (callback != null) { try { callback.run(); } catch (Throwable ignored) { } }
         if (web == null) { return; }
         /* act بقى Context (٢٤ ديسمبر) عشان الخدمة تقدر تنطق؛ Context ماعندهاش
            runOnUiThread، فبنبعت على الـlooper الرئيسي مباشرة — نفس النتيجة. */

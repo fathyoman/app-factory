@@ -346,10 +346,10 @@ class AgentLoop @JvmOverloads constructor(
             verify(task, runLoop(task, log), log)
         } catch (e: InterruptedException) {
             CANCELLED
-        } catch (e: Exception) {
-            if (cancelled) CANCELLED else {
-                log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
-                "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+        } catch (t: Throwable) {
+            if (cancelled || t is InterruptedException) CANCELLED else {
+                try { log("خطأ غير متوقع: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}") } catch (_: Throwable) { }
+                "وقفت: حصل خطأ غير متوقع (${t.javaClass.simpleName})."
             }
         } finally {
             runnerThread = null
@@ -420,6 +420,10 @@ class AgentLoop @JvmOverloads constructor(
             if (reply.startsWith("خطأ من مزوّد النموذج") || reply.startsWith("فشل الاتصال بمزوّد النموذج")) {
                 log("مزوّد النموذج: ${reply.take(200)}")
                 return "وقفت: ${reply.take(160)}"
+            }
+            if (reply.trimStart().startsWith("[")) {
+                log("رد مصفوفة أفعال غير مدعوم؛ طلب فعل واحد في كل خطوة.")
+                return "وقفت: النموذج رجّع أكتر من فعل في رد واحد، وده مش مدعوم حاليًا. هطلب منه فعل واحد في المرة الجاية."
             }
             val action = parseAction(reply)
             if (action == null) {

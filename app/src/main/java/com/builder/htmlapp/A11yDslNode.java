@@ -22,6 +22,34 @@ public final class A11yDslNode implements DslNode {
     /** The wrapped node, for tap(index) after a render. */
     public AccessibilityNodeInfo node() { return node; }
 
+    /** True when this field sits inside a custom web/surface container. */
+    public boolean hasSensitiveSurfaceAncestor() {
+        AccessibilityNodeInfo parent = null;
+        try { parent = node.getParent(); } catch (Throwable ignored) { return false; }
+        while (parent != null) {
+            AccessibilityNodeInfo current = parent;
+            AccessibilityNodeInfo next = null;
+            boolean surface = false;
+            try {
+                CharSequence raw = current.getClassName();
+                String type = raw == null ? "" : raw.toString();
+                surface = type.contains("WebView") || type.contains("SurfaceView") || type.contains("TextureView");
+                next = current.getParent();
+            } catch (Throwable ignored) {
+                if (next != null) try { next.recycle(); } catch (Throwable ignoredAgain) { }
+                return false;
+            } finally {
+                try { current.recycle(); } catch (Throwable ignored) { }
+            }
+            if (surface) {
+                if (next != null) try { next.recycle(); } catch (Throwable ignored) { }
+                return true;
+            }
+            parent = next;
+        }
+        return false;
+    }
+
     @Override public String getPackageName() { CharSequence v = node.getPackageName(); return v == null ? null : v.toString(); }
     @Override public String getClassName() { CharSequence v = node.getClassName(); return v == null ? null : v.toString(); }
     @Override public String getText() { CharSequence v = node.getText(); return v == null ? null : v.toString(); }

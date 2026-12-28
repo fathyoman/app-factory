@@ -33,6 +33,8 @@ check(!!speak, 'speakReply موجودة');
 check(/NativeKemetone/.test(speak || ''), 'speakReply بتحاول الصوت المصري');
 check(/kemetoneOn\(\)/.test(speak || ''), 'والباب بيتفتح بالمفتاح مش بالصدفة');
 check(/NativeKemetone\.isReady\(\)/.test(speak || ''), 'ومابتستخدمهوش غير لما يكون جاهز فعلًا');
+const kWait = fn(page, 'nvKemetoneLoadThenSpeak');
+check(/NativeKemetone\.status\(\)/.test(kWait || '') && /الصوت المصري مش جاهز/.test(kWait || '') && /addStep/.test(kWait || '') && /nvKemetoneLoadThenSpeak/.test(speak || ''), 'عدم جاهزية KemeTone بيعرض stage/error للمستخدم قبل الـfallback');
 
 /* ---- order: Egyptian first, Jordanian right after as the fallback ---- */
 const kem = (speak || '').indexOf('NativeKemetone');
@@ -86,6 +88,9 @@ check(page.indexOf('ktPitch') < 0 && page.indexOf('kemetonePitch') < 0 && !/pitc
 
 /* ---- the bridge calls the JNI-backed shim, not a Python path ---- */
 check(/NativeKemetone\.speak\(/.test(speak || ''), 'النداء على الجسر الأصلي');
+check(/nvKemetoneLoadThenSpeak/.test(speak || '') && /NativeKemetone\.prepare\(\)/.test(fn(page, 'nvKemetoneLoadThenSpeak') || ''), 'أول نطق يجهّز KemeTone وينتظر تحميله قبل اختيار fallback');
+const stop = fn(page, 'stopSpeech');
+check(/NativeArz\.stop\(\)/.test(stop || '') && /NativeKemetone\.stop\(\)/.test(stop || ''), 'إيقاف الكلام بيوقف محركي الصوت المصري كمان');
 check(!/kemetone.*fetch\(/i.test(speak || ''), 'ومفيش أي نداء شبكة في مسار الكلام');
 
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }

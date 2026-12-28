@@ -75,6 +75,7 @@ class LocalBrainManager(
     @Volatile var failureCount: Int = 0
         private set
     @Volatile private var generating = false
+    @Volatile private var unloadPending = false
 
     val isReady: Boolean get() = state == BrainState.READY
 
@@ -91,6 +92,9 @@ class LocalBrainManager(
     fun load(): LoadResult {
         synchronized(lock) {
             if (state == BrainState.READY && engine != null) return LoadResult.AlreadyLoaded()
+            if (state == BrainState.ERROR && lastError.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم")) {
+                return LoadResult.Failed(lastError.orEmpty(), FailureKind.ENGINE)
+            }
             if (generating) return LoadResult.Failed("busy", FailureKind.BUSY)
             /* Before anything expensive: the second heavy model is what turns a slow phone into an
                OOM. The state stays NOT_LOADED (this manager never started), and the reason is a
@@ -187,18 +191,49 @@ class LocalBrainManager(
             /* The numbers a failure has to carry: how long the prompt was, the budget the engine
                was given, and which manager and state answered. Without them the only record of a
                refused prompt was the exception's name. */
-            val msg = "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
-                " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
-            synchronized(lock) { failureCount++; lastError = msg; log.add(msg) }
+            val templateUnsupported = t is IllegalStateException &&
+                t.message.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم")
+            val msg = if (templateUnsupported) {
+                t.message.orEmpty().take(240)
+            } else {
+                "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
+                    " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
+            }
+            synchronized(lock) {
+                failureCount++
+                lastError = msg
+                log.add(msg)
+                if (templateUnsupported) {
+                    closeQuietly(engine)
+                    engine = null
+                    state = BrainState.ERROR
+                    slot.release(slotKey)
+                }
+            }
             return GenResult.Failed(msg, FailureKind.ENGINE)
         } finally {
-            generating = false
+            synchronized(lock) {
+                generating = false
+                if (unloadPending) {
+                    unloadPending = false
+                    closeQuietly(engine)
+                    engine = null
+                    state = BrainState.NOT_LOADED
+                    slot.release(slotKey)
+                    log.add("unloaded after generation finished")
+                }
+            }
         }
     }
 
-    /** Releases the engine and its native memory. Safe to call any time; a later load() starts fresh. */
+    /** Releases the engine and its native memory. An active native generation owns it until it returns. */
     fun unload() {
         synchronized(lock) {
+            if (generating) {
+                unloadPending = true
+                log.add("unload deferred: generation is active")
+                return
+            }
             closeQuietly(engine)
             engine = null
             state = BrainState.NOT_LOADED

@@ -100,4 +100,16 @@ class ScreenDslTest {
         val r = ScreenDsl.render(root, 1080, 1920)
         assertTrue(r.text.contains("*!"))
     }
+
+    @Test fun screenTextSeparatesSecondaryWindowsWithRealNewlines() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/NovaAccessibilityService.java").readText()
+        assertTrue("الفاصل ما زال باك-سلاش n حرفيًا",
+            src.contains("activeText + \"\\\\n\\\\n\" + secondary") == false &&
+                src.contains("activeText + \"\\n\\n\" + secondary"))
+        assertTrue("نافذة split-screen ما زالت تستخدم باك-سلاش n حرفيًا",
+            src.contains("out.append(\"\\n\\n\")"))
+    }
+
 }

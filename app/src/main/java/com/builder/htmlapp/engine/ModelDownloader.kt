@@ -139,7 +139,7 @@ object ModelDownloader {
                         out.invoke(part, total > 0L).use { sink ->
                             val buf = ByteArray(1 shl 16)
                             while (true) {
-                                if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
+                                if (cancelled()) { return Result.Failed("اتلغى") }
                                 val n = input.read(buf)
                                 if (n < 0) break
                                 /* Written first, counted after: a write that dies halfway used to leave
@@ -161,7 +161,7 @@ object ModelDownloader {
                     attempt++
                     if (openAt == null || attempt > maxRetries) return Result.Failed("السيرفر مش بيدعم استكمال التنزيل")
                 } catch (e: Exception) {
-                    if (cancelled()) { part.delete(); return Result.Failed("اتلغى") }
+                    if (cancelled()) { return Result.Failed("اتلغى") }
                     /* The bytes on the disk are the only resume point. A write that died halfway
                        leaves fewer bytes than the counter counted, and asking the server for a later
                        offset would append past the gap and lose the middle of the file. */

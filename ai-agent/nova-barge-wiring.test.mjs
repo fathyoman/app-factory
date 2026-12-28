@@ -93,8 +93,8 @@ check((handle || '').indexOf('eff.stopTask') < (handle || '').indexOf('eff.say')
 /* ---- النافذة: قصيرة، أثناء الكلام بس، وبتقفل أول ما يخلص ---- */
 const win = fn(page, 'nvBargeWindowStart');
 check(!!win, 'nvBargeWindowStart موجودة');
-check(/__nvBargeTries>=40/.test(win || ''), 'في سقف صلب للنوافذ عشان مفيش مايك مالوش نهاية');
-check(/__nvBargeStart/.test(win || '') && /45000/.test(win || ''), 'وفيه ميزانية زمنية (٤٥ ثانية) للإجابة الطويلة');
+check(!/__nvBargeTries>=40/.test(win || ''), 'مفيش سقف ثابت لعدد نوافذ المقاطعة');
+check(!/45000/.test(win || ''), 'المقاطعة مش بتتقفل بعد ٤٥ ثانية');
 check(/window\.__nvBargeStart=Date\.now\(\)/.test(page), 'الميزانية بتبدأ أول ما الكلام يبدأ');
 const winSrc = fn(page, 'nvBargeWindowStart') || '';
 check(/__nvBargeMicFails/.test(winSrc) && /setTimeout\(nvBargeWindowStart,600\)/.test(winSrc),
@@ -130,6 +130,7 @@ check(/__nvBargeMicFails=0/.test(page) && /__nvBargeMicLogged=0/.test(page),
 }
 check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(winSrc || ''), 'لو الكلام خلص النافذة بتقفل');
 check(/2500/.test(winSrc || ''), 'النافذة قصيرة (٢.٥ ثانية)');
+check(winSrc.indexOf('__nvBargeTries>=40')<0 && winSrc.indexOf('45000')<0, 'نافذة المقاطعة تفضل شغالة طول ما نوفا بتتكلم، حتى بعد ٦٠ ثانية');
 check(/!liveOn\|\|liveMuted/.test(winSrc || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
 const stopFn = fn(page, 'nvBargeWindowStop');
 check(/Mic\.close\('barge-end'\)/.test(stopFn || ''), 'النافذة بتقفل المايك');

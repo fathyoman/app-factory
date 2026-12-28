@@ -3,7 +3,6 @@ package com.builder.htmlapp.share
 import android.content.Context
 import android.media.AudioFormat
 import android.media.audiofx.AcousticEchoCanceler
-import android.os.Build
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecList
@@ -206,7 +205,7 @@ class AudioSession(
         }
         var echoCanceler: AcousticEchoCanceler? = null
         var echoReady = false
-        if (Build.VERSION.SDK_INT >= 33 && AcousticEchoCanceler.isAvailable()) {
+        if (AcousticEchoCanceler.isAvailable()) {
             echoCanceler = try {
                 AcousticEchoCanceler.create(record.audioSessionId)?.also { effect ->
                     effect.enabled = true

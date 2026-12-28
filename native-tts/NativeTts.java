@@ -59,6 +59,7 @@ public class NativeTts {
 
     private final android.content.Context act;
     private final WebView web;
+    private volatile Runnable serviceDone;
     private final File dir;
     private volatile boolean downloading = false;
     private volatile long dlDone = 0;
@@ -137,6 +138,16 @@ public class NativeTts {
         if (c == null || text == null || text.trim().isEmpty()) { return false; }
         NativeTts t = forService(c);
         if (!t.isReady()) { t.ensure(); return false; }
+        t.speak(text, 1.0f);
+        return true;
+    }
+
+    /** Service entry with a completion callback after the native playback queue drains. */
+    public static boolean speakText(android.content.Context c, String text, Runnable onDone) {
+        if (c == null || text == null || text.trim().isEmpty()) { return false; }
+        NativeTts t = forService(c);
+        if (!t.isReady()) { t.ensure(); return false; }
+        t.serviceDone = onDone;
         t.speak(text, 1.0f);
         return true;
     }
@@ -651,6 +662,11 @@ public class NativeTts {
     }
 
     private void jsCb(final String name) {
+        if ("__onSpeakDone".equals(name)) {
+            Runnable callback = serviceDone;
+            serviceDone = null;
+            if (callback != null) { try { callback.run(); } catch (Throwable ignored) { } }
+        }
         if (web == null) { return; }
         web.post(new Runnable() { public void run() { web.evaluateJavascript("window." + name + " && window." + name + "()", null); }});
     }

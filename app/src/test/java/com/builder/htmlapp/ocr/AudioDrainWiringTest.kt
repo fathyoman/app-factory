@@ -49,4 +49,18 @@ class AudioDrainWiringTest {
             block.contains("return !stopWanted")
         )
     }
+
+    @Test
+    fun asrBridgeAttachesAndReleasesHardwareEchoCancellation() {
+        val src = repoFile("app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt")
+        assertTrue("AsrBridge does not import AcousticEchoCanceler",
+            src.contains("import android.media.audiofx.AcousticEchoCanceler"))
+        assertTrue("AsrBridge never creates the echo canceler",
+            src.contains("AcousticEchoCanceler.create(r.audioSessionId)"))
+        assertTrue("AsrBridge never enables the echo canceler",
+            src.contains("effect.enabled = true"))
+        assertTrue("AsrBridge never releases the echo canceler",
+            src.contains("echoCanceler?.release()"))
+    }
+
 }

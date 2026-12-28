@@ -10,8 +10,8 @@ class ScreenshotPrivacyTest {
         assertTrue(ScreenshotPrivacy.mustRedact(false, true, "Search"))
     }
 
-    @Test fun webAndSurfaceBackedRegionsAreRedacted() {
-        assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
+    @Test fun webContainerIsNotRedactedAsOneRegionButSurfaceBackedViewsAre() {
+        assertFalse(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
         assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.view.SurfaceView"))
     }
 
@@ -21,4 +21,19 @@ class ScreenshotPrivacyTest {
         assertFalse(ScreenshotPrivacy.mustRedact(false, false, "Settings"))
         assertFalse(ScreenshotPrivacy.mustRedact(false, false, null))
     }
+
+    @Test fun webviewContainerIsNotMaskedAsOneRectangleButItsSensitiveChildIs() {
+        assertFalse(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
+        assertTrue(ScreenshotPrivacy.mustRedact(false, true, "Search", "android.widget.EditText", true))
+        assertTrue(ScreenshotPrivacy.mustRedact(false, false, "OTP code", "android.widget.TextView", true))
+    }
+
+    @Test fun accessibilityWrapperWalksAncestorsForWebAndSurfaceContainers() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/A11yDslNode.java").readText()
+        assertTrue(src.contains("hasSensitiveSurfaceAncestor"))
+        assertTrue(src.contains("node.getParent()"))
+    }
+
 }

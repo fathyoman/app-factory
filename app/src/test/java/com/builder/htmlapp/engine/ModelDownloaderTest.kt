@@ -327,4 +327,34 @@ class ModelDownloaderTest {
         held!!.close()
         assertTrue("a second download after the first is allowed", run(dest, bytes) is ModelDownloader.Result.Done)
     }
+
+    @Test
+    fun cancellationKeepsThePartialFileForTheNextResume() {
+        val dest = File(dir(), "model.bin")
+        val bytes = body(8 * 1024)
+        val part = File(dest.absolutePath + ".part")
+        var cancelled = false
+        val input = object : InputStream() {
+            var sent = false
+            override fun read(): Int = -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (sent) return -1
+                sent = true
+                val n = minOf(1024, len)
+                System.arraycopy(bytes, 0, b, off, n)
+                cancelled = true
+                return n
+            }
+        }
+        val result = ModelDownloader.download(
+            confirmed = true, dest = dest, open = { input }, freeBytes = { Long.MAX_VALUE },
+            url = url, size = bytes.size.toLong(), onProgress = {}, cancelled = { cancelled },
+            verify = { it.isFile && it.length() == bytes.size.toLong() }
+        )
+        assertTrue("الإلغاء لازم يرجع فشل مفهوم", result is ModelDownloader.Result.Failed)
+        assertEquals("اتلغى", (result as ModelDownloader.Result.Failed).reason)
+        assertTrue("ملف .part اتمسح بدل ما يكمل منه", part.isFile)
+        assertEquals("الجزء اللي نزل لازم يفضل زي ما هو", 1024L, part.length())
+    }
+
 }

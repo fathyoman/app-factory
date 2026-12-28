@@ -45,6 +45,7 @@ import java.util.List;
 public class NovaAccessibilityService extends AccessibilityService {
     public static volatile NovaAccessibilityService instance;
     private static final String TAG = "NOVA_A11Y";
+    private static final int SCREEN_AUDIT_MAX_LINES = 500;
     private final List<AccessibilityNodeInfo> indexed = new ArrayList<AccessibilityNodeInfo>();
     /* What each indexed node was, recorded with the same screen read, so a press can look the thing
        up again instead of trusting a node that may be stale by then. */
@@ -191,8 +192,10 @@ public class NovaAccessibilityService extends AccessibilityService {
                 String raw = (node.getText() == null ? "" : node.getText()) + " " +
                         (node.getContentDescription() == null ? "" : node.getContentDescription()) + " " +
                         (node.getHint() == null ? "" : node.getHint());
+                boolean sensitiveAncestor = node instanceof A11yDslNode &&
+                        ((A11yDslNode) node).hasSensitiveSurfaceAncestor();
                 boolean redact = com.builder.htmlapp.engine.ScreenshotPrivacy.INSTANCE.mustRedact(
-                        node.isPassword(), node.getEditable(), raw, node.getClassName());
+                        node.isPassword(), node.getEditable(), raw, node.getClassName(), sensitiveAncestor);
                 if (redact) {
                     canvas.drawRect(l, t, rr, b, mask);
                 } else {
@@ -217,7 +220,23 @@ public class NovaAccessibilityService extends AccessibilityService {
             event.put("sha256", hash);
             event.put("masked_editable_and_sensitive_bounds", true);
             event.put("numbered_elements", captureNodes.size());
-            FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
+            java.io.File auditFile = new java.io.File(getFilesDir(), "screen-provider-audit.jsonl");
+            if (auditFile.isFile()) {
+                java.util.ArrayList<String> previous = new java.util.ArrayList<String>();
+                try {
+                    java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(auditFile));
+                    try { String line; while ((line = reader.readLine()) != null) previous.add(line); }
+                    finally { reader.close(); }
+                } catch (Throwable ignored) { previous.clear(); }
+                if (previous.size() >= SCREEN_AUDIT_MAX_LINES) {
+                    int from = Math.max(0, previous.size() - (SCREEN_AUDIT_MAX_LINES - 1));
+                    FileOutputStream rotated = new FileOutputStream(auditFile, false);
+                    try {
+                        for (int n = from; n < previous.size(); n++) rotated.write((previous.get(n) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    } finally { rotated.close(); }
+                }
+            }
+            FileOutputStream log = new FileOutputStream(auditFile, true);
             try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
             finally { log.close(); }
             return Base64.encodeToString(payload, Base64.NO_WRAP);
@@ -279,7 +298,7 @@ public class NovaAccessibilityService extends AccessibilityService {
         if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
         String activeText = renderLocked(root).getText();
         String secondary = secondaryWindowsText(root);
-        return secondary.isEmpty() ? activeText : activeText + "\\n\\n" + secondary;
+        return secondary.isEmpty() ? activeText : activeText + "\n\n" + secondary;
     }
 
     /**
@@ -311,7 +330,7 @@ public class NovaAccessibilityService extends AccessibilityService {
                     window.getBoundsInScreen(bounds);
                     String block = com.builder.htmlapp.engine.SplitWindowContext.INSTANCE.format(
                             window.getId(), pkg, bounds.toShortString(), rendered.getText());
-                    if (out.length() > 0) out.append("\\n\\n");
+                    if (out.length() > 0) out.append("\n\n");
                     out.append(block);
                     included++;
                 } catch (Throwable ignored) {

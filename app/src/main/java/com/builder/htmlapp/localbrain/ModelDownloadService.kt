@@ -3,6 +3,7 @@ package com.builder.htmlapp.localbrain
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,7 @@ import android.os.IBinder
 class ModelDownloadService : Service() {
 
     companion object {
+        const val ACTION_CANCEL = "nova.model.CANCEL"
         private const val CHANNEL = "nova-model-dl"
         private const val EXTRA_USER_TAP = "userTap"
         private const val NOTIF_ID = 4711
@@ -50,17 +52,29 @@ class ModelDownloadService : Service() {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (_: Throwable) {}
         }
+
+        internal fun cancel(ctx: Context) {
+            val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
+            try { ctx.startService(i) } catch (_: Throwable) {}
+        }
     }
 
     private var worker: Thread? = null
     /** آخر نداء جه من زرار المستخدم ولا من مسار تلقائي. */
     @Volatile private var lastCallWasUserTap = false
+    @Volatile private var cancelRequested = false
     private var netCallback: ConnectivityManager.NetworkCallback? = null
     private var lastPercent = -1
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) {
+            cancelRequested = true
+            worker?.interrupt()
+            if (worker?.isAlive != true) finish(false, "اتلغى")
+            return START_NOT_STICKY
+        }
         lastCallWasUserTap = intent?.getBooleanExtra(EXTRA_USER_TAP, false) == true
         if (!running) {
             running = true
@@ -255,6 +269,7 @@ class ModelDownloadService : Service() {
     }
 
     private fun run(install: GgufBrainInstall) {
+        cancelRequested = false
         val t = Thread({
             var ok = false
             var why = ""
@@ -264,7 +279,8 @@ class ModelDownloadService : Service() {
                     onDone = { state ->
                         ok = state.ready
                         if (!ok) why = state.label
-                    }
+                    },
+                    cancelled = { cancelRequested || Thread.currentThread().isInterrupted }
                 )
             } catch (th: Throwable) {
                 why = "فشل قبل التنزيل: " + th.javaClass.simpleName + (th.message?.let { ": " + it } ?: "")
@@ -320,6 +336,11 @@ class ModelDownloadService : Service() {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
             if (percent > 0) b.setProgress(100, percent, false) else b.setProgress(0, 0, true)
+            val cancelIntent = Intent(this, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
+            val cancelFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+            val cancelPending = PendingIntent.getService(this, NOTIF_ID + 2, cancelIntent, cancelFlags)
+            b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إلغاء", cancelPending)
             startForeground(NOTIF_ID, b.build())
         } catch (_: Throwable) {}
     }
