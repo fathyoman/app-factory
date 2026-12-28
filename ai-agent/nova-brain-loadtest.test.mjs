@@ -27,7 +27,10 @@ function world({ android, status }) {
   const ctx = {
     console: { log() {} },
     JSON, String, Number, Date,
-    document: { getElementById: (id) => (notes[id] = notes[id] || { id, textContent: '', style: {} }) },
+    document: {
+      body: { contains: (el) => !!el && !el.__closed },
+      getElementById: (id) => (notes[id] = notes[id] || { id, textContent: '', style: {}, offsetParent: {} })
+    },
     setInterval: (fn) => { timers.push(fn); return timers.length; },
     clearInterval: () => {},
     Android: android,
@@ -117,4 +120,16 @@ test('محرك مش محمّل: بينادي load() فعلًا (المسار ا�
   });
   w.ctx.brainLoadTest();
   assert.equal(loads, 1, 'المحرك مش محمّل والزرار مابدأش تحميل');
+});
+
+
+test('polling stops when the result panel is removed from the screen', () => {
+  const w = world({
+    android: { loadTest: () => JSON.stringify({ started: true, tier: '4b' }) },
+    status: () => JSON.stringify({ engine: 'LOADING', tier: '4b' })
+  });
+  w.ctx.brainLoadTest();
+  w.notes.brainLoadNote.__closed = true;
+  w.tick();
+  assert.equal(w.notes.brainLoadNote.textContent.includes('READY'), false);
 });
