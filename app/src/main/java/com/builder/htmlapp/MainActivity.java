@@ -1644,7 +1644,7 @@ public class MainActivity extends Activity {
                                         com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
                                         return svc == null ? null : svc.foregroundPackage();
                                     }
-                                }, llamaClient),
+                                }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)),
                         new NovaUiController(MainActivity.this), 24);
                 /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
                    بيلغوا قص بعض. */
