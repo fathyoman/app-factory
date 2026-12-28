@@ -47,6 +47,7 @@ function world(opts) {
     nbEn: () => false,
     nnSt: () => ({ ready: false, have: false }),
     gSpeak: () => Promise.resolve(),
+    voiceBudget: (text) => Math.max(15000, 3000 + String(text || '').length * 220),
     OFF: { on: false },
     Android: {
       speak(t) { calls.push('android:' + t); },
