@@ -63,6 +63,16 @@ const okBridge = () => ({
   appVersion: () => 1292
 });
 
+test('self_check has a real handler and is not called recursively by its own diagnostic', () => {
+  const start = page.indexOf('var SELF_TOOLS=');
+  const end = page.indexOf(';', start);
+  assert.ok(start > 0 && end > start, 'SELF_TOOLS is missing');
+  const names = page.slice(start, end);
+  assert.match(page, /if\(name==='self_check'\)\{[\s\S]{0,500}await selfDiagRun\(\)/, 'self_check has no real diagnostic handler');
+  assert.ok(!names.includes("'self_check'"), 'self_check calls itself from inside selfDiagRun');
+  assert.ok(names.includes("'net_check'"), 'net_check is not covered by the diagnostic');
+});
+
 test('a bridge that answers is called working, and the line says what was called', async () => {
   const ctx = run({ NovaBrain: okBridge(), NovaRecall: okBridge(), AccessApi: okBridge(), NovaContractBridge: okBridge(), Android: okBridge() }, () => 'تم');
   const out = await ctx.selfDiagRun();
@@ -99,7 +109,7 @@ test('tools: each verdict is the real outcome of the call', async () => {
   /* ٢٧ ديسمبر: الأدوات بترجّع غلاف — الاختبار بيغذّي غلاف، لأن ده اللي بيوصل للفحص في الإنتاج. */
   const res = (name) => {
     if (name === 'capabilities') { return E.ok('قدرات نوفا الحقيقية'); }
-    if (name === 'self_check') { return E.fail('not_found', 'أداة غير معروفة: self_check'); }
+    if (name === 'self_check') { return E.ok('تقرير تشخيص فعلي'); }
     if (name === 'day_digest') { return E.fail('missing_bridge', 'الأداة «day_digest» متعرّفة بس مش متاحة في النسخة المثبتة دي'); }
     if (name === 'now') { throw new Error('boom'); }
     return E.ok('تم');
@@ -107,7 +117,6 @@ test('tools: each verdict is the real outcome of the call', async () => {
   const ctx = run({}, res);
   const out = await ctx.selfDiagRun();
   assert.match(out, /capabilities: شغالة — نديت عليها في الفحص ده ورجّعت رد/);
-  assert.match(out, /self_check: معلنة في القايمة وبلا تنفيذ في النسخة دي/);
   assert.match(out, /day_digest: ناقصة في النسخة دي — الجسر بتاعها مش موجود/);
   assert.match(out, /now: بايظة — خطأ: boom/);
 });
