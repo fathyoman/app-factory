@@ -11797,6 +11797,10 @@ function speakReply(text){
         try{DG.add('tts','kemetone '+String(text||'').length+' حرف');}catch(e){}
         return;
       }
+      var ks={};try{ks=JSON.parse(NativeKemetone.status()||'{}');}catch(e){}
+      var kw=[ks.stage,ks.error].filter(function(v){return !!String(v||'').trim();}).join(' / ');
+      addStep('الصوت المصري مش جاهز'+(kw?' — '+kw:''));
+
     }catch(e){addStep('الصوت المصري فشل: '+((e&&e.message)||e));}
   }
   if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
