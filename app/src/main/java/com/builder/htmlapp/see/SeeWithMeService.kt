@@ -203,15 +203,13 @@ class SeeWithMeService : Service() {
             commandWorker.execute {
                 val result = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE) } catch (_: Throwable) { null }
                 val command = ImmediateVoiceCommands.parse(result?.text?.trim().orEmpty())
-                if (result != null && result.confidence >= 0.78 &&
-                    command.kind in setOf(ImmediateVoiceCommands.Kind.STOP, ImmediateVoiceCommands.Kind.WAIT, ImmediateVoiceCommands.Kind.SILENCE)
-                ) {
+                if (result != null && BargeInPolicy.accepts(result.confidence, command)) {
                     handler.post { if (!stopped) handleImmediate(command) }
                 }
             }
             return
         }
-        /* أثناء المهمة: التفريغ والتحكم על عامل مستقل، לא ينتظر انتهاء استدعاء الموديل. */
+        /* أثناء المهمة: التفريغ والتحكم على عامل مستقل، لا ينتظر انتهاء استدعاء الموديل. */
         if (busy) {
             commandWorker.execute {
                 val text = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
