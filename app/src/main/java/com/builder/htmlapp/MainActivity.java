@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private long splashStart;
     private boolean pageLoaded;
     private long novaStartupT0;
+    private long novaPageStartedAt;
     private boolean novaChatReadyLogged;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
@@ -268,7 +269,7 @@ public class MainActivity extends Activity {
                 if (value != null && !"\"wait\"".equals(value) && !"null".equals(value)) {
                     novaChatReadyLogged = true;
                     long total = android.os.SystemClock.elapsedRealtime() - novaStartupT0;
-                    android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " page_boot_ms=" + value + " polls=" + attempt);
+                    android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " webview_page_load_ms=" + (novaPageStartedAt > 0 ? (android.os.SystemClock.elapsedRealtime() - novaPageStartedAt) : -1) + " page_boot_ms=" + value + " polls=" + attempt);
                 } else if (attempt >= 100) {
                     android.util.Log.e("NOVA_STARTUP", "chat_ready_timeout after_ms=" + (android.os.SystemClock.elapsedRealtime() - novaStartupT0));
                 }
@@ -344,6 +345,7 @@ public class MainActivity extends Activity {
                 view.loadDataWithBaseURL("file:///android_asset/www/index.html", html, "text/html", "utf-8", null);
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (url != null && (url.contains("index.html") || url.contains("app.html"))) novaPageStartedAt = android.os.SystemClock.elapsedRealtime();
                 currentUrl = url;
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
