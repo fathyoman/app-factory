@@ -23105,7 +23105,7 @@ nvSkillPersist = async function(d,draft){
     e3.nvWhy=e3.message;throw e3;
   }
   NV_SKILL_LAST={via:'library',id:String(hit.id||''),path:'',bytes:String(d.text).length,text:String(hit.text||''),verified:true,tools:[]};
-}
+};
 nvSkillResult = function(saved,d){
   var L=NV_SKILL_LAST||{},lines=[];
   if(!L.verified){
@@ -23201,7 +23201,7 @@ nvRecallMigrate = async function(){
     }
   },1200);
   return 'queued';
-};;
+};
 </script>
 </body>
 </html>
