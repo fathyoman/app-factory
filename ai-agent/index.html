@@ -8060,8 +8060,8 @@ function nvNeedArg(a,key,label){
 var NV_RAW_OK={inspect_screen:1,card_next:1,tasbeeh:1,wird_log:1,decision_search:1,weekly_report:1,list_reminders:1,
   /* ٢٨ ديسمبر: أدوات نتيجتها الناجحة نص عادي (قايمة، جدول، عدّاد، سؤال قبل الفعل). الغلاف كان
      بيعتبرها «رجعت نص من غير ما تعلن نتيجتها» = فشل، والموديل يلف ويقف. النص هنا هو النتيجة. */
-  asset_list:1,lab_log:1,list_apps:1,list_notes:1,monte_carlo:1,muhasaba:1,see_toggle:1,save_note:1,
-  fact_add:1,fill_form:1,apply_update:1,download_model:1,download_library:1};
+  asset_list:1,lab_log:1,list_apps:1,list_notes:1,monte_carlo:1,muhasaba:1,see_toggle:1,
+  fill_form:1,apply_update:1,download_model:1,download_library:1};
 var NV_RAW_ARGS={phone_task:1,stats_summary:1,decision_matrix:1,redact_text:1,
   };
 function nvToolClassify(name,res){
@@ -9995,11 +9995,11 @@ async function runToolInner(name,args){
     if(name==='send_sms'&&Android.sendSms){Android.sendSms(args.number||'',args.text||'');return 'اتفتحت رسالة SMS جاهزة، راجعها وابعتها بنفسك';}
     if(name==='send_email'&&Android.sendEmail){Android.sendEmail(args.to||'',args.subject||'',args.body||'');return 'اتفتح الإيميل جاهز، راجعه وابعته بنفسك';}
     if(name==='save_note'){
-      var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
-      notes.push({ts:Date.now(),text:args.text||''});
-      localStorage.setItem('aiNotes',JSON.stringify(notes.slice(-200)));
-      return nvToolOk('اتحفظت الملاحظة رقم '+Math.min(notes.length,200));
-    }
+      var noteText=String((args&&(args.text||args.body||args.content))||'').trim();if(!noteText)return nvToolFail('bad_args','مفيش نص أحفظه.');
+      try{var raw=localStorage.getItem('aiNotes'),notes=raw===null?[]:JSON.parse(raw);if(!Array.isArray(notes)||!notes.every(function(n){return n&&typeof n.text==='string';}))return nvToolFail('tool_error','الملاحظات القديمة تالفة؛ ما غيرتش أي بيانات.');
+      var note={ts:Date.now(),text:noteText},next=notes.concat([note]).slice(-200),encoded=JSON.stringify(next);localStorage.setItem('aiNotes',encoded);
+      var check=localStorage.getItem('aiNotes'),verified=check===encoded&&JSON.parse(check).some(function(n){return n&&n.ts===note.ts&&n.text===note.text;});if(!verified)return nvToolFail('tool_error','التخزين ما أكدش حفظ الملاحظة؛ مش هاعتبرها اتحفظت.');return nvToolOk('اتحفظت الملاحظة رقم '+Math.min(next.length,200)+' وتم التحقق من وجودها.');
+      }catch(e){return nvToolFail('tool_error','ما اتحفظتش الملاحظة بسبب مشكلة في التخزين: '+String((e&&e.name)||'خطأ تخزين')+'.');}}
     if(name==='fact_add'){
       /* القاعدة: تتكتب لما فتحي يقولها. لو الذاكرة المحلية مش في النسخة، السطر بيقول كده
          بدل ما يدّعي إنها اتحفظت. */
@@ -10008,7 +10008,7 @@ async function runToolInner(name,args){
       var fr='';try{fr=String(fb.factAdd(JSON.stringify({kind:args.kind||'pref',key:args.key||'',value:args.value||'',importance:5}))||'');}catch(e){fr='err:'+((e&&e.message)||e);}
       if(fr.indexOf('ok:')===0){
         var sn=Number(fr.slice(3))||0;
-        return sn>0?('اتحفظت، و'+sn+' حقيقة قديمة اتعلّمت إنها اتغيّرت.'):'اتحفظت.';
+        return nvToolOk(sn>0?'اتحفظت، و'+sn+' حقيقة قديمة اتعلّمت إنها اتغيّرت.':'اتحفظت.');
       }
       return nvToolFail('tool_error','ما اتحفظتش: '+fr.replace('err:',''));
     }
