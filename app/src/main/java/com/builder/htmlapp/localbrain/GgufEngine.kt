@@ -120,12 +120,6 @@ class GgufEngine(
         return created
     }
     @Volatile private var maxTokens: Int = DEFAULT_MAX_TOKENS
-    /**
-     * The reply budget that last fitted this context. The first question may have to climb down from
-     * the configured budget; every question after it starts where the last one succeeded, instead of
-     * paying for the same discovery again.
-     */
-    @Volatile private var acceptedBudget: Int = 0
     @Volatile var backendInUse: String = "none"
         private set
 
@@ -268,7 +262,8 @@ class GgufEngine(
         try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
         val built = Qwen3Prompt.build(system, prompt)
         val configured = params.maxTokensOr(maxTokens)
-        val want = if (acceptedBudget in 1 until configured) acceptedBudget else configured
+        /* Reply budget is per request: a previous long prompt must not cap later short answers. */
+        val want = configured
         val failures = ArrayList<String>()
         /* Counted as they happen: the last attempt also writes the trim line, so the list alone cannot
            say whether every attempt came back empty. */
@@ -363,7 +358,6 @@ class GgufEngine(
             }
             val text = Qwen3Prompt.clean(raw)
             if (text.isEmpty()) throw EmptyReply()
-            acceptedBudget = tokens
             val verdict = RepeatGuard.inspect(question, text)
             if (!verdict.repeated) { lastRepeat = verdict; return text }
             log("repetition caught at " + verdict.stage.label + ": " + verdict.detail)
