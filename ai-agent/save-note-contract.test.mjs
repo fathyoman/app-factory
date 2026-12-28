@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 
@@ -51,18 +52,10 @@ function run(args, initialRaw, behavior = {}) {
     nvToolOk: text => ({ ok: true, code: 'ok', text }),
     nvToolFail: (code, text) => ({ ok: false, code, text }),
   };
-  const fn = (awaitless => awaitless); // keeps the test harness free of browser globals
-  void fn;
-  const vm = requireVm();
   const sandbox = vm.createContext(context);
   const execute = vm.runInContext('(function(args){var name="save_note";' + saveBranch + '})', sandbox);
   return { result: execute(args), store, writes };
 }
-
-function requireVm() {
-  return vmModule;
-}
-import vmModule from 'node:vm';
 
 test('empty input is rejected and storage is untouched', () => {
   const r = run({ text: '   ' });
