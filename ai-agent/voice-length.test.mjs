@@ -75,3 +75,13 @@ test('the startup watchdog uses the same official voiceBudget calculation', () =
   assert.equal(speak.includes('length*120'), false);
   assert.match(page, /function voiceBudget\(text\)[\s\S]*?3000\s*\+\s*n\s*\*\s*220/);
 });
+
+
+test('actual speech completion closes the speaking state and cancels its fallback timer', () => {
+  const at = page.indexOf('window.__onSpeakDone=function(){/* A reply spoken');
+  const end = page.indexOf('\n/* ===== الإصلاح الذاتي', at);
+  const done = page.slice(at, end);
+  assert.ok(at >= 0 && end > at, '__onSpeakDone exists');
+  assert.match(done, /ttsOn=false/);
+  assert.match(done, /clearTimeout\(ttsT\)/);
+});
