@@ -54,3 +54,21 @@ test('the page starts the clock where it asks the phone to speak', () => {
   assert.ok(page.includes('nvVoiceStart();Android.speakNatural'), 'speakNatural is called without starting the clock');
   assert.match(page, /TAILR\.voiceSec=_vs/, 'the done handler does not keep the measured seconds');
 });
+
+
+test('speakReply uses the text budget instead of a fixed 90-second speaking cutoff', () => {
+  const at = page.indexOf('function speakReply(');
+  const end = page.indexOf('\n}', at);
+  const speak = page.slice(at, end + 2);
+  assert.ok(at >= 0 && end > at, 'speakReply exists');
+  assert.doesNotMatch(speak, /90000/);
+  assert.match(speak, /voiceBudget\(text\)/);
+});
+
+test('the startup watchdog uses the same official voiceBudget calculation', () => {
+  const at = page.indexOf('function speakReply(');
+  const end = page.indexOf('\n}', at);
+  const speak = page.slice(at, end + 2);
+  assert.match(speak, /speakWatch\s*=\s*setTimeout\([\s\S]*?voiceBudget\(text\)/);
+  assert.match(page, /function voiceBudget\(text\)[\s\S]*?3000\s*\+\s*n\s*\*\s*220/);
+});
