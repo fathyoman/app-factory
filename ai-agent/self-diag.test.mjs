@@ -107,7 +107,7 @@ test('tools: each verdict is the real outcome of the call', async () => {
   const ctx = run({}, res);
   const out = await ctx.selfDiagRun();
   assert.match(out, /capabilities: شغالة — نديت عليها في الفحص ده ورجّعت رد/);
-  assert.match(out, /self_check: معلنة في القايمة وبلا تنفيذ في النسخة دي/);
+  assert.match(out, /self_check: شغالة — نديت عليها في الفحص ده ورجّعت رد/);
   assert.match(out, /day_digest: ناقصة في النسخة دي — الجسر بتاعها مش موجود/);
   assert.match(out, /now: بايظة — خطأ: boom/);
 });
