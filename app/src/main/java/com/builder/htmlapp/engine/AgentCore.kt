@@ -517,7 +517,7 @@ class AgentLoop @JvmOverloads constructor(
 
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
-        val image = ui.screenshotBase64(vision?.providerLabel() ?: "unknown")
+        val image = if (vision != null) ui.screenshotBase64(vision.providerLabel()) else null
         val controlRules = """
             أوامر تحكم إضافية آمنة متاحة:
             - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
@@ -527,7 +527,7 @@ class AgentLoop @JvmOverloads constructor(
         """.trimIndent()
         val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
-            vision.decideWithImage(system, prompt, image)
+            vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
         } else {
             client.decide(system, prompt)
         }
