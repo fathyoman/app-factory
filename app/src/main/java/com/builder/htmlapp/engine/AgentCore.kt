@@ -304,6 +304,8 @@ class AgentLoop @JvmOverloads constructor(
 
     interface UiController {
         fun screenText(): String
+        /** Wait for accessibility events and a stable screen; implementations may use a bounded fallback. */
+        fun awaitSettle(timeoutMs: Long): Boolean = true
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
         fun screenshotBase64(): String? = null
         fun tap(index: Int): Boolean
@@ -462,7 +464,9 @@ class AgentLoop @JvmOverloads constructor(
                         return if (targetPkg.isBlank()) notInstalledStop(targetApp) else notAllowedStop(targetApp)
                     }
                     if (ok) {
-                        if (settleMs > 0) Thread.sleep(settleMs)
+                        if (!ui.awaitSettle(maxOf(settleMs, Settle.MAX_WAIT_MS))) {
+                            log("الشاشة ما استقرتش قبل انتهاء مهلة الانتظار؛ هعيد القراءة بحذر.")
+                        }
                         val after = ui.screenText()
                         /* دليل الفعل: اتنفذ، والشاشة اتغيرت بعده ولا لأ. الدليل هو اللي يسمح بـPASS. */
                         evidence.add(
