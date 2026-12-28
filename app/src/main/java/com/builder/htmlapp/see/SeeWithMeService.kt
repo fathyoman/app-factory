@@ -232,7 +232,9 @@ class SeeWithMeService : Service() {
                 val immediate = ImmediateVoiceCommands.parse(text)
                 if (immediate.kind != ImmediateVoiceCommands.Kind.NONE) handleImmediate(immediate)
                 else act(SeeWithMe.parse(text))
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                note("فشل تفريغ الكلام: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+                say("مش قادر أفرّغ الكلام، جرّب تاني")
             } finally {
                 busy = false
             }
