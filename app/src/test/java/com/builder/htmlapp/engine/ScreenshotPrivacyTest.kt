@@ -10,8 +10,8 @@ class ScreenshotPrivacyTest {
         assertTrue(ScreenshotPrivacy.mustRedact(false, true, "Search"))
     }
 
-    @Test fun webAndSurfaceBackedRegionsAreRedacted() {
-        assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
+    @Test fun webContainerIsNotRedactedAsOneRegionButSurfaceBackedViewsAre() {
+        assertFalse(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
         assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.view.SurfaceView"))
     }
 
