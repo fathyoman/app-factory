@@ -249,7 +249,8 @@ public class NovaCommands {
                                 NovaAccessibilityService svc = NovaAccessibilityService.instance;
                                 return svc == null ? null : svc.foregroundPackage();
                             }
-                        }),
+                        }, com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx),
+                        com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
                 new NovaUiController(ctx), 12);
         loop.setAudit(actionLog(ctx));
         return loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -302,7 +303,8 @@ public class NovaCommands {
                 mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
                 new kotlin.jvm.functions.Function0<String>() {
                     public String invoke() { return null; }
-                });
+                }, com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx),
+                com.builder.htmlapp.net.NovaNet.isOffline(ctx));
         java.util.List<com.builder.htmlapp.engine.ToolSkill> skills = new ArrayList<>();
         skills.add(new com.builder.htmlapp.engine.ClockTool(new kotlin.jvm.functions.Function0<String>() {
             public String invoke() { return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()); }
