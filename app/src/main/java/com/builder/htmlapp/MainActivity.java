@@ -31,7 +31,9 @@ public class MainActivity extends Activity {
     private android.view.View lockOverlay;
     private android.view.View splashView;
     private long splashStart;
+    private long startupT0;
     private boolean pageLoaded;
+    private boolean splashFallbackScheduled;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -255,6 +257,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        startupT0 = android.os.SystemClock.elapsedRealtime();
+        logStartup("activity_created");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -265,6 +269,7 @@ public class MainActivity extends Activity {
         });
         // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
         try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
+        logStartup("persona_attached");
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         captureShare(getIntent());
         try {
@@ -315,6 +320,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && url.contains("index.html")) { logStartup("page_started"); }
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -399,11 +405,18 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
                 view.evaluateJavascript(META_JS, null);
-                if (splashView != null && !pageLoaded) {
-                    pageLoaded = true;
-                    long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
-                    view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
+                if (url != null && url.contains("index.html")) {
+                    logStartup("page_finished");
+                    if (splashView != null && !pageLoaded && !splashFallbackScheduled) {
+                        splashFallbackScheduled = true;
+                        view.postDelayed(new Runnable() { public void run() {
+                            if (!pageLoaded) {
+                                pageLoaded = true;
+                                logStartup("chat_ready_timeout");
+                                hideSplash();
+                            }
+                        }}, 8000);
+                    }
                 }
             }
         });
@@ -636,6 +649,17 @@ public class MainActivity extends Activity {
             w.addJavascriptInterface(inst, "NativeTts");
         } catch (Throwable ignored) {}
         w.addJavascriptInterface(new Object() {
+            /** Called by the page after its load event: end-to-end chat-ready timing, not guessed. */
+            @JavascriptInterface public void startupChatReady() {
+                if (!isTrustedCaller()) { return; }
+                runOnUiThread(new Runnable() { public void run() {
+                    if (!pageLoaded) {
+                        pageLoaded = true;
+                        logStartup("chat_ready");
+                        hideSplash();
+                    }
+                }});
+            }
             /**
              * What is actually installed, read from the package manager instead of from the page.
              *
@@ -2707,13 +2731,17 @@ public class MainActivity extends Activity {
             splashView = fl;
         }
         try { w.getSettings().setBlockNetworkLoads(com.builder.htmlapp.net.NovaNet.isOffline(this)); } catch (Exception ignored) {}
-        w.loadUrl("file:///android_asset/www/index.html");
+        // Attach the WebView and splash before navigation so first layout and first paint are not
+        // racing a load that began while the view was detached.
         setContentView(w);
+        addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
+        logStartup("webview_attached");
+        w.loadUrl("file:///android_asset/www/index.html");
+        logStartup("page_load_requested");
         // The Sufi corpus ships inside the APK as a gzip; unpack and verify it off the main thread so
         // the app stays usable. It is a no-op once the pack is verified, and single-flight besides.
         com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
         applyGateAnswer(getIntent());
-        addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
     /**
      * The one record of a failed microphone attempt, written after it failed. The answer for the step
@@ -3540,14 +3568,24 @@ public class MainActivity extends Activity {
     private void recoverOutboxOnce() {
         if (outboxRecovered) { return; }
         outboxRecovered = true;
-        try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
-        flushOutbox();
-        // صف فضل "بيتبعت" من عملية ماتت قبل أقل من دقيقة: بنستنى الدقيقة تخلص قبل ما نقول مش عارفين.
-        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
-            try {
-                if (outbox().recover() > 0) { flushOutbox(); }
-            } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
-        }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        // SQLite recovery used to run directly from WebView.onPageFinished (the UI thread).
+        // Move both recovery passes to a worker; flushOutbox posts only the dispatch step to UI.
+        Thread worker = new Thread(new Runnable() { public void run() {
+            try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
+            flushOutbox();
+            // A row left in-flight by a process death is reconsidered after the policy window.
+            new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
+                Thread retry = new Thread(new Runnable() { public void run() {
+                    try {
+                        if (outbox().recover() > 0) { flushOutbox(); }
+                    } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
+                }}, "nova-outbox-recovery-retry");
+                retry.setDaemon(true);
+                retry.start();
+            }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        }}, "nova-outbox-recovery");
+        worker.setDaemon(true);
+        worker.start();
     }
     private com.builder.htmlapp.outbox.Outbox outbox() {
         return com.builder.htmlapp.outbox.Outbox.Companion.get(this);
@@ -4275,6 +4313,10 @@ public class MainActivity extends Activity {
             ob.markRetry(row.getId(), msg + ": " + e.getClass().getSimpleName());
             showToast(msg);
         }
+    }
+    private void logStartup(String stage) {
+        long elapsed = startupT0 > 0L ? android.os.SystemClock.elapsedRealtime() - startupT0 : -1L;
+        android.util.Log.i("NOVA_STARTUP", "stage=" + stage + " elapsedMs=" + elapsed);
     }
     private void hideSplash() {
         if (splashView != null && splashView.getParent() != null) {
