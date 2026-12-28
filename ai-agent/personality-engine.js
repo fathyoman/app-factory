@@ -5,7 +5,7 @@
   function safeList(items) {
     return Array.isArray(items) ? items.filter(function (s) {
       return typeof s === 'string' && s.trim() && s.length <= 200;
-    }).slice(0, 8) : [];
+    }).slice(0, 16) : [];
   }
 
   function normalizeProfile(raw) {
@@ -126,6 +126,23 @@
     return null;
   }
 
+  function interactionIntent(text) {
+    // Explicit explanation/learning language wins over action verbs: "اشرح إزاي أفتح" is not an open-app command.
+    if (/(?:^| )(?:اشرح|فهمني|علمني|علّم(?:ني)?|ازاي|كيف|يعني ايه|ما معنى|وضح)(?= |[؟?!]|$)/.test(text)) return 'explain';
+    if (/(?:^| )(?:قارن|الفرق بين|انهي افضل|ايهما|مميزات وعيوب)(?= |[؟?!]|$)/.test(text)) return 'compare';
+    if (/(?:^| )(?:نفكر|خلينا نفكر|اقترح| brainstorm|افكار|رأيك في)(?= |[؟?!]|$)/.test(text)) return 'think_together';
+    if (/(?:^| )(?:اعمل|اعملي|نفذ|نفذي|افتح|افتحي|ابني|ابنيلي|صلح|صلحي|عالج|عالجها|كمل|كملي|دور|ابحث|نزّل|نزل|ثبت|ثبّت|احفظ|سجل)(?= |[؟?!]|$)/.test(text)) return 'execute';
+    return 'respond';
+  }
+
+  var INTENT_HINTS = Object.freeze({
+    execute: 'المقصود تنفيذ: ابدأ بالخطوة العملية المتاحة، ولا تكتفِ بوصف ما يمكن فعله. تحقق من النتيجة قبل إعلان النجاح.',
+    explain: 'المقصود فهم أو تعلّم: اشرح المعنى والطريقة بوضوح، ولا تنفذ فعلًا على الجهاز لمجرد ذكره في سؤال.',
+    compare: 'المقصود مقارنة: حدد المعايير والفروق المهمة ثم أعطِ خلاصة مبررة، ولا تختلق بيانات ناقصة.',
+    think_together: 'المقصود تفكير مشترك: ناقش الفكرة بصدق، اختبر الافتراضات، وقدّم رأيًا وبدائل عملية دون تحويلها تلقائيًا إلى تنفيذ.',
+    respond: ''
+  });
+
   function turn(raw, input) {
     var profile = normalizeProfile(raw);
     if (!profile) { return null; }
@@ -133,6 +150,7 @@
     var emotion = emotionalContext(text);
     var decision = behavior(emotion, text);
     var style = communicationStyle(text, decision);
+    var intent = interactionIntent(text);
     // Consistency monitor: use one immutable identity/policy snapshot for every backend on this
     // turn. Ignore unsupported or malformed profiles rather than changing the legacy prompt.
     var prompt = 'أنت "' + profile.name + '"، المساعدة الشخصية الرقمية على موبايل ' + profile.ownerReference + '. ' +
@@ -146,9 +164,10 @@
       (style.language === 'en' ? 'الإنجليزي حسب طلب صاحب الموبايل' : style.language === 'ar' ? 'العربية الفصحى حسب طلبه' : profile.dialect + ' بسيط وطبيعي') + '. ' +
       (style.length === 'detailed' ? 'اشرح بالتفصيل المطلوب.' : style.length === 'brief' ? 'خلي الرد مختصر.' : 'خلي طول الرد على قد السؤال.') +
       (decision.identity ? ' لو السؤال عن هويتك، التزم بالاسم والدور اللي في البداية؛ اسم مزود النموذج مش اسمك.' : '') +
-      (HINTS[decision.mode] ? ' ' + HINTS[decision.mode] : '');
-    return Object.freeze({ profile: profile, emotion: emotion, decision: decision, style: style, prompt: prompt, guidance: guidance });
+      (HINTS[decision.mode] ? ' ' + HINTS[decision.mode] : '') +
+      (INTENT_HINTS[intent] ? ' ' + INTENT_HINTS[intent] : '');
+    return Object.freeze({ profile: profile, emotion: emotion, decision: decision, style: style, intent: intent, prompt: prompt, guidance: guidance });
   }
 
-  root.NovaPersonality = Object.freeze({ normalizeProfile: normalizeProfile, turn: turn, identityReply: identityReply });
+  root.NovaPersonality = Object.freeze({ normalizeProfile: normalizeProfile, turn: turn, identityReply: identityReply, interactionIntent: interactionIntent });
 })(typeof window !== 'undefined' ? window : globalThis);
