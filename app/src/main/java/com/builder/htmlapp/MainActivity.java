@@ -3545,14 +3545,24 @@ public class MainActivity extends Activity {
     private void recoverOutboxOnce() {
         if (outboxRecovered) { return; }
         outboxRecovered = true;
-        try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
-        flushOutbox();
-        // صف فضل "بيتبعت" من عملية ماتت قبل أقل من دقيقة: بنستنى الدقيقة تخلص قبل ما نقول مش عارفين.
-        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
-            try {
-                if (outbox().recover() > 0) { flushOutbox(); }
-            } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
-        }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        // SQLite recovery used to run directly from WebView.onPageFinished (the UI thread).
+        // Move both recovery passes to a worker; flushOutbox posts only the dispatch step to UI.
+        Thread worker = new Thread(new Runnable() { public void run() {
+            try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
+            flushOutbox();
+            // A row left in-flight by a process death is reconsidered after the policy window.
+            new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
+                Thread retry = new Thread(new Runnable() { public void run() {
+                    try {
+                        if (outbox().recover() > 0) { flushOutbox(); }
+                    } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
+                }}, "nova-outbox-recovery-retry");
+                retry.setDaemon(true);
+                retry.start();
+            }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        }}, "nova-outbox-recovery");
+        worker.setDaemon(true);
+        worker.start();
     }
     private com.builder.htmlapp.outbox.Outbox outbox() {
         return com.builder.htmlapp.outbox.Outbox.Companion.get(this);
