@@ -2,6 +2,7 @@ name: CI unit tests
 
 # Free check for pull requests (public repo). It runs the JUnit tests only.
 # Runs on push to main and by hand: no signing secrets, no artifacts. Releases stay manual
+# Push Barrier removed; the remaining CI checks (including Code Guardian) stay enabled.
 # (docs/SHIPPING.md); this job only proves the tree compiles and the tests pass.
 on:
   pull_request:
