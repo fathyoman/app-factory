@@ -17508,6 +17508,8 @@ function stopSpeech(){
   try{if(window.Voice){Voice.stop('user');}}catch(e){}
   try{NB.gen++;NB.srcs.slice().forEach(function(s){try{s.stop();}catch(e){}});NB.srcs=[];NB.endT=0;}catch(e){}
   try{if(window.Android&&Android.stopSpeaking){Android.stopSpeaking();}}catch(e){}
+  try{if(window.NativeArz&&NativeArz.stop){NativeArz.stop();}}catch(e){}
+  try{if(window.NativeKemetone&&NativeKemetone.stop){NativeKemetone.stop();}}catch(e){}
   /* القفل اللي بيتحط عشان صوت الموبايل بيكلم بره ساعة الصفحة (engHold) لازم يتفك هنا كمان.
      من غيره، بعد «استنى» الحالة تفضل «بتتكلم» لحد مؤقت الـ١٥ ثانية، فالمقاطعة تفضل تفتح
      المايك على صوت مفيش، والنوفا مايرجعش يسمع. */
