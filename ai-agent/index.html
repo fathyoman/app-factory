@@ -6195,7 +6195,7 @@ function personaPaint(){
     host.appendChild(b);
   });
 }
-function personaName(){try{return String(personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
+function personaName(){try{var p=window.NovaPersonality&&NovaPersonality.normalizeProfile(readPersonalityProfile());return String((p&&p.name)||personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
 function personaLead(){
   var c=personaCfg(),userText=arguments.length?arguments[0]:'';
 
