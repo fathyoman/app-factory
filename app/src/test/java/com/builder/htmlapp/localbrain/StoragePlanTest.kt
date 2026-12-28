@@ -151,7 +151,7 @@ class StoragePlanTest {
         val files = tmp.newFolder("files")
         write(File(files, "nova-audit.jsonl"), 120)
         write(File(files, "nova-notes.txt"), 900)
-        val map = StoragePlan.sizes(null, null, null, null, null, null, files)
+        val map = StoragePlan.sizes(null, null, null, null, null, null, null, files)
         assertEquals(120L, map["logs"]!!.first)
         assertEquals(1, map["logs"]!!.second)
         assertEquals(900L, map["files"]!!.first)
