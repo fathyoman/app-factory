@@ -47,6 +47,8 @@ These are source-level observations, not proof of device behavior.
 - Acoustic echo cancellation depends on device audio hardware, route, and active audio session. API availability is not proof that speakerphone echo is cancelled.
 - Screenshot capture on Android 14+ still requires user-granted/OS-permitted capture access and privacy filtering. A screenshot must not be sent to a provider by default.
 
-## Current status
+## Current status (2026-12-28)
 
-Planning/audit only. No capability in this document is declared complete by virtue of being listed. Device-dependent items remain NOT DEVICE-VERIFIED until measured on the user's phone.
+Implemented on the draft branch: pure Arabic immediate-command parser; AgentLoop pause/resume checkpoints; cancellation wakes paused work and attempts transport cancellation for OpenAI-compatible HTTP requests; SeeWithMe routes control transcription through a separate executor while a task is active. JVM tests were added for command parsing, pause/resume, and cancellation.
+
+Not yet verified: CI has not reported any checks for the current draft head. No device-dependent capability has been measured on a physical phone. Live barge-in while Nova is speaking, visual screenshot payloads, provider screenshot audit/masking, split-screen, and the remaining capabilities are still incomplete. No capability is considered accepted until its tests and required device evidence are available.
