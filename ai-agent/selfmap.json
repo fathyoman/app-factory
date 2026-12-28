@@ -29,7 +29,7 @@
     "settings": 134,
     "models": 3,
     "boundaries": 3,
-    "tools": 96,
+    "tools": 98,
     "toolTemplates": 7
   },
   "screens": [
@@ -5958,6 +5958,22 @@
       "label": "List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem",
       "line": 6558,
       "where": "ai-agent/index.html:6558",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "nova_storage_scan",
+      "label": "فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التط",
+      "line": 6559,
+      "where": "ai-agent/index.html:6559",
+      "keys": []
+    },
+    {
+      "kind": "tool",
+      "id": "nova_storage_delete_candidate",
+      "label": "بعد عرض تقرير التخزين، امسح ملفًا مؤقتًا قديمًا واحدًا فقط من قائمة الملفات التي حددتها نوفا صراحة بأنه safeToDelete=tru",
+      "line": 6560,
+      "where": "ai-agent/index.html:6560",
       "keys": []
     }
   ]
