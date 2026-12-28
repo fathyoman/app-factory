@@ -61,3 +61,10 @@ Not yet verified: CI has not reported any checks for the current draft head. No 
 - If the effect is unavailable or cannot be enabled, the service explicitly reports that limitation and does not listen for barge-in while Nova is speaking.
 - When AEC is active, audio captured during TTS is transcribed on the separate command worker. Only high-confidence local STOP / WAIT / SILENCE commands are accepted; ordinary commands and model-directed actions are ignored during playback.
 - JVM tests cover the barge-in confidence and command allowlist. Actual acoustic performance, OEM DSP routing, and interruption latency still require a physical Android 13+ device test. AEC availability does not guarantee echo removal on every device.
+
+
+### Split-screen discovery (partial, not device-verified)
+- The accessibility service now enumerates Android application windows via `getWindows()` (the service already requests `flagRetrieveInteractiveWindows`).
+- Up to two additional, different-package application windows are included in the screen context only when each package independently passes Nova's allowlist policy.
+- Secondary window node numbers are namespaced as `[W<window-id>:<local-id>]` and explicitly marked read-only. The agent prompt forbids using them with `tap(index)`; taps remain bound to the active window's existing render version and TapGuard.
+- This is split-screen awareness, not yet cross-window action support. OEM split-screen layouts, two-app screenshot capture, and safe window activation still need physical-device validation.
