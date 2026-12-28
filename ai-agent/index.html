@@ -2936,7 +2936,7 @@ function brainLoadTest(){
   };
   if(draw()){return;}
   var timer=setInterval(function(){
-    if(!note||!document.body.contains(note)||note.offsetParent===null){clearInterval(timer);return;}
+    if(!note||(document.body&&typeof document.body.contains==='function'&&!document.body.contains(note))||note.offsetParent===null){clearInterval(timer);return;}
     elapsed++;
     if(draw()){clearInterval(timer);}
   },1000);
@@ -3051,7 +3051,7 @@ function brainDl(){
   var b=brainB();
   /* زرار مابيعملش حاجة أسوأ من زرار بيقول ليه. */
   if(!b||!b.download){nvSay('التنزيل ده مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDlBtn'));return;}
-  var dl=document.getElementById('brainDlBtn');window.__brainDlOriginal=dl?(dl.getAttribute('data-original-label')||dl.textContent||'تنزيل الموديل'):'تنزيل الموديل';if(dl){dl.disabled=true;dl.textContent='بينزل…';}var cancelBtn=document.getElementById('brainCancelBtn');if(cancelBtn){cancelBtn.style.display='inline-block';}
+  var dl=document.getElementById('brainDlBtn');window.__brainDlOriginal=dl?((typeof dl.getAttribute==='function'&&dl.getAttribute('data-original-label'))||dl.textContent||'تنزيل الموديل'):'تنزيل الموديل';if(dl){dl.disabled=true;dl.textContent='بينزل…';}var cancelBtn=document.getElementById('brainCancelBtn');if(cancelBtn){cancelBtn.style.display='inline-block';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
   try{window.__nvSelBeforeDl=nvBrainSel();}catch(e){}
   try{b.download();}catch(e){if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
@@ -3134,7 +3134,7 @@ window.__onBrainDone=function(ok,note){
   window.__nvDownloadCatId=null;
   /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
   var _bb=document.getElementById('brainDlBtn');
-  if(_bb){_bb.disabled=false;_bb.textContent=window.__brainDlOriginal||_bb.getAttribute('data-original-label')||'تنزيل الموديل';}
+  if(_bb){_bb.disabled=false;_bb.textContent=window.__brainDlOriginal||((typeof _bb.getAttribute==='function'&&_bb.getAttribute('data-original-label'))||_bb.textContent)||'تنزيل الموديل';}
   var _cancelBtn=document.getElementById('brainCancelBtn');if(_cancelBtn){_cancelBtn.style.display='none';}
   if(ok){nvSay('الموديل خلص تنزيله. دوس «جرّبها» وأنا أرد عليك من الموبايل من غير نت.',_bb);}
   else{nvSay('تنزيل الموديل مكملش: '+((note&&String(note).slice(0,160))||'حاول تاني'),_bb);}
@@ -12547,7 +12547,7 @@ window.__onVoiceError=function(code){mqRestore();
   else{setMic(false);addMsg('bot','مسمعتش كويس، حاول تاني.');}
 };
 window.__onSpeakDone=function(){/* A reply spoken by the phone engine or by Piper has no audio clock to
-  measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;var _vs=voicePlayed(window.__nvVoiceT0,Date.now());if(_vs>0){TAILR.voiceSec=_vs;TAILR.voiceAt=Date.now();}window.__nvVoiceT0=0;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;clearTimeout(ttsT);clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
+  measure, so it is counted as spoken and never as a number it did not produce. */try{if(!window.__nvTailSpoke){window.__nvTailSpoke=true;TAILR.voice++;var _vs=voicePlayed(window.__nvVoiceT0,Date.now());if(_vs>0){TAILR.voiceSec=_vs;TAILR.voiceAt=Date.now();}window.__nvVoiceT0=0;try{if(window.__tailNote){window.__tailNote(TAILR);}}catch(e){}}}catch(e){}ttsOn=false;if(typeof ttsT!=='undefined')clearTimeout(ttsT);clearTimeout(speakWatch);try{if(window.Voice&&Voice.release){Voice.release('engine');}}catch(e){}if(sqActive){sqSpeaking=false;if(sq.length){sqPump();return;}if(!sqDone){return;}sqActive=false;sqLogTimeline();}if(liveOn){if(liveState==='speaking'){setTimeout(function(){if(liveOn&&liveState==='speaking'){liveListen();}},1000);}return;}if(wakeOn){wakeResume(900);}};
 /* ===== الإصلاح الذاتي: الوصفات اللي في nova-repair.js مربوطة بالصفحة =====
    الأدلة من حالة حقيقية (تنزيل وقف، إعداد غلط)، والتنفيذ بيمر على بريدج الطبقة الأصلية
    (قياس/نقل/حجر) — مش على مسار حر. التحقق بالقياس، وفشل التحقق مش نجاح. */
