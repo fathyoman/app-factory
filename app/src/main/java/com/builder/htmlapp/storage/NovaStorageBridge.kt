@@ -1,0 +1,90 @@
+package com.builder.htmlapp.storage
+
+import android.app.Activity
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** App-private storage inventory. Never traverses shared storage or another app's data. */
+class NovaStorageBridge(private val activity: Activity, private val trusted: () -> Boolean) {
+    private data class Entry(val file: File, val kind: String, val bytes: Long, val modified: Long, val deletable: Boolean)
+    private val maxFiles = 5000
+    private val maxDepth = 12
+    private val oldMs = TimeUnit.DAYS.toMillis(7)
+
+    private fun roots(): List<Pair<File, String>> {
+        val c = activity.applicationContext
+        val out = linkedMapOf<String, Pair<File, String>>()
+        fun add(f: File?, label: String) { if (f != null) out[f.absoluteFile.normalize().path] = f to label }
+        add(c.filesDir, "بيانات التطبيق"); add(c.cacheDir, "الكاش")
+        add(c.codeCacheDir, "كاش الكود"); add(c.noBackupFilesDir, "ملفات التطبيق")
+        c.getExternalFilesDirs(null).forEachIndexed { i, f -> add(f, if (i == 0) "ملفات التطبيق الخارجية" else "تخزين خارجي إضافي") }
+        c.externalCacheDirs.forEachIndexed { i, f -> add(f, if (i == 0) "الكاش الخارجي" else "كاش خارجي إضافي") }
+        return out.values.toList()
+    }
+
+    private fun kind(file: File, label: String): String {
+        val p = file.absolutePath.lowercase(); val n = file.name.lowercase()
+        return when {
+            label.contains("كاش") || p.contains("/cache/") -> "cache"
+            n.endsWith(".part") || n.endsWith(".tmp") || n.endsWith(".temp") -> "temporary"
+            n.endsWith(".old") || n.endsWith(".bak") || n.endsWith(".backup") -> "old"
+            p.contains("/models/") || p.contains("/model/") || p.contains("/tts/") -> "models"
+            p.contains("/database") || n.endsWith(".db") || n.endsWith(".sqlite") -> "database"
+            p.contains("/diag/") || p.contains("/logs/") || n.endsWith(".log") || n.endsWith(".jsonl") -> "logs"
+            else -> "app_data"
+        }
+    }
+
+    private fun inventory(): List<Entry> {
+        val now = System.currentTimeMillis(); val result = ArrayList<Entry>(); var visited = 0
+        val roots = roots().mapNotNull { (root, label) -> try { root.canonicalFile to label } catch (_: Exception) { null } }
+        fun walk(f: File, root: File, label: String, depth: Int) {
+            if (visited >= maxFiles || depth > maxDepth) return
+            visited++
+            val canonical = try { f.canonicalFile } catch (_: Exception) { return }
+            if (canonical != root && !canonical.path.startsWith(root.path + File.separator)) return
+            if (f.isDirectory) {
+                (try { f.listFiles() } catch (_: Exception) { null } ?: return).forEach { walk(it, root, label, depth + 1) }
+            } else if (f.isFile) {
+                val k = kind(f, label); val modified = f.lastModified()
+                val safe = (k == "cache" || k == "temporary" || k == "old") && now - modified >= oldMs
+                result.add(Entry(f, k, f.length().coerceAtLeast(0), modified, safe))
+            }
+        }
+        roots.forEach { (root, label) -> if (root.exists()) walk(root, root, label, 0) }
+        return result
+    }
+
+    @JavascriptInterface fun scan(): String {
+        if (!trusted()) return JSONObject().put("ok", false).put("error", "غير مصرح").toString()
+        return try {
+            val rows = inventory(); val totals = JSONObject(); val counts = JSONObject()
+            rows.forEach { e -> totals.put(e.kind, totals.optLong(e.kind) + e.bytes); counts.put(e.kind, counts.optInt(e.kind) + 1) }
+            val files = JSONArray()
+            rows.sortedByDescending { it.bytes }.take(250).forEach { e ->
+                files.put(JSONObject().put("name", e.file.name).put("path", e.file.absolutePath)
+                    .put("kind", e.kind).put("bytes", e.bytes).put("modified", e.modified).put("safeToDelete", e.deletable))
+            }
+            JSONObject().put("ok", true).put("scannedFiles", rows.size).put("truncated", rows.size >= maxFiles)
+                .put("totals", totals).put("counts", counts).put("files", files).toString()
+        } catch (_: Throwable) { JSONObject().put("ok", false).put("error", "تعذر فحص مساحة نوفا").toString() }
+    }
+
+    /** Delete only a scanned old transient file; model, database and app data are never candidates. */
+    @JavascriptInterface fun deleteCandidate(path: String, confirmed: Boolean): String {
+        if (!trusted()) return "غير مصرح"
+        if (!confirmed) return "محتاج تأكيد قبل المسح"
+        if (path.isBlank() || path.length > 2048) return "مسار غير صالح"
+        return try {
+            val target = File(path).canonicalFile
+            val allowed = roots().mapNotNull { (f, _) -> try { f.canonicalFile } catch (_: Exception) { null } }
+            if (!allowed.any { target.path.startsWith(it.path + File.separator) } || !target.isFile) return "الملف مش موجود داخل مساحة نوفا"
+            val entry = inventory().firstOrNull { it.file.canonicalFile == target } ?: return "الملف مش ظاهر في تقرير الفحص الحالي"
+            if (!entry.deletable || System.currentTimeMillis() - entry.modified < oldMs) return "الحذف الآمن غير مسموح للملف ده"
+            if (target.delete()) "اتمسح الملف المؤقت، واتحررت " + entry.bytes + " بايت" else "أندرويد رفض مسح الملف"
+        } catch (_: Throwable) { "فشل المسح من غير تغيير ملفات تانية" }
+    }
+}
