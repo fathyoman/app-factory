@@ -198,10 +198,11 @@ public class NovaAccessibilityService extends AccessibilityService {
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, bytes)) return null;
             byte[] payload = bytes.toByteArray();
             String hash = hex(MessageDigest.getInstance("SHA-256").digest(payload));
+            lastPreparedScreenHash = hash;
             JSONObject event = new JSONObject();
             event.put("timestamp", System.currentTimeMillis());
             event.put("provider", provider == null ? "unknown" : provider);
-            event.put("purpose", "live_screen_understanding");
+            event.put("purpose", "screenshot_prepared_for_provider");
             event.put("foreground_package", capturePackage);
             event.put("capture_mode", "android_accessibility_screenshot_api34");
             event.put("sha256", hash);
@@ -224,6 +225,23 @@ public class NovaAccessibilityService extends AccessibilityService {
         StringBuilder out = new StringBuilder(data.length * 2);
         for (byte b : data) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
         return out.toString();
+    }
+
+    /** Append the provider outcome, correlated by the SHA-256 of the prepared image. */
+    public synchronized void recordScreenshotProviderResult(String provider, boolean success) {
+        try {
+            JSONObject event = new JSONObject();
+            event.put("timestamp", System.currentTimeMillis());
+            event.put("provider", provider == null ? "unknown" : provider);
+            event.put("purpose", "provider_request_result");
+            event.put("status", success ? "completed" : "failed");
+            event.put("sha256", lastPreparedScreenHash);
+            FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
+            try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
+            finally { log.close(); }
+        } catch (Throwable e) {
+            Log.e(TAG, "could not record vision provider result", e);
+        }
     }
 
     /** Metadata-only audit for a future in-app audit viewer; never contains image bytes or field text. */
@@ -266,6 +284,7 @@ public class NovaAccessibilityService extends AccessibilityService {
     /** Which read of the screen this is; bumped by every render. */
     private long renderVersion = 0;
     private long lastRenderEventMs = 0L;
+    private volatile String lastPreparedScreenHash = "";
     private String lastRenderedPackage = "";
     /* إمتى آخر حدث من النظام. الانتظار بيقيس عليه بدل ما يعيد قراءة الشجرة كل شوية. */
     private volatile long lastEventMs = 0L;
