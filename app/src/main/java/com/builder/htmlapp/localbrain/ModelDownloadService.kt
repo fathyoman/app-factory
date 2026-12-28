@@ -120,7 +120,9 @@ class ModelDownloadService : Service() {
                 override fun onAvailable(network: Network) {
                     try {
                         if (worker?.isAlive != true) maybeStart()
-                    } catch (_: Throwable) {}
+                    } catch (t: Throwable) {
+                        recordWarning(this@ModelDownloadService, failureMessage("استكمال التنزيل بعد رجوع الشبكة", t))
+                    }
                 }
             }
             cm.registerNetworkCallback(req, cb)
@@ -406,7 +408,9 @@ class ModelDownloadService : Service() {
                 .setOngoing(false)
                 .setAutoCancel(true)
             nm.notify(NOTIF_ID + 1, b.build())
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            android.util.Log.e("NOVA_MODEL_DOWNLOAD", failureMessage("إظهار نتيجة التنزيل", t), t)
+        }
     }
 
     override fun onDestroy() {
@@ -416,7 +420,9 @@ class ModelDownloadService : Service() {
                 val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 cm.unregisterNetworkCallback(it)
             }
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            android.util.Log.w("NOVA_MODEL_DOWNLOAD", failureMessage("إغلاق مراقب الشبكة", t), t)
+        }
         netCallback = null
         super.onDestroy()
     }
