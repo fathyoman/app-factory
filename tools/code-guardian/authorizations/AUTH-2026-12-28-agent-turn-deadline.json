@@ -1,14 +1,19 @@
 {
   "id": "AUTH-2026-12-28-agent-turn-deadline",
   "surfaces": [
-    "navigation"
+    "navigation",
+    "voice-engine"
   ],
   "files": [
     "ai-agent/index.html"
   ],
   "reason": "إذن المالك الصريح لاستكمال إصلاح مهلة الوكيل: يجب ألا يقطع حارس الدور العام مهمةً ما زالت ضمن السقف المطلق البالغ خمس دقائق، مع إبقاء إغلاق السقف النهائي كما هو.",
-  "approved_by": "Fathy Mohamed",
+  "approved_by": "المستخدم في المحادثة",
   "approved_at": "2026-12-28T02:10:00+02:00",
   "expires_at": "2026-12-29T02:10:00+02:00",
-  "guard": false
+  "guard": false,
+  "accept": {
+    "ai-agent/index.html": "3a76ff3fcbaf2ee5479aea61fb6d00056ab6a2f0fc900c46af925044f4417821"
+  },
+  "owner_authorization": "طلب مباشر من المالك: «كمل» بعد بدء إصلاحات موثقة في فرع منفصل، ويشمل ضبط مهلة الوكيل وحفظ الرد الجزئي دون نشر أو دمج."
 }
