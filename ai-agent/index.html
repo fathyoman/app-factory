@@ -9121,14 +9121,14 @@ function novaX(name,a){
   if(name==='nova_storage_delete_candidate'){
     var candidatePath=String(a.path||'');
     if(!candidatePath||!window.confirm('تمسح الملف المؤقت ده؟\n'+candidatePath+'\n\nالحذف نهائي، ومسموح فقط للملفات المؤقتة القديمة التي ظهرت كقابلة للمسح.')){return nvToolFail('denied','المسح اتلغى أو لم يتم تأكيده.');}
-    if(!window.NovaStorage||!NovaStorage.deleteCandidate){return nvToolFail('missing_bridge','زر المسح الآمن مش متاح في النسخة دي.');}
-    var deleted=String(NovaStorage.deleteCandidate(candidatePath,true)||'');
+    if(!window.NovaBrain||!NovaBrain.storageDeleteCandidate){return nvToolFail('missing_bridge','زر المسح الآمن مش متاح في النسخة دي.');}
+    var deleted=String(NovaBrain.storageDeleteCandidate(candidatePath,true)||'');
     return deleted.indexOf('اتمسح')===0?nvToolOk(deleted):nvToolFail('tool_error',deleted||'فشل المسح');
   }
   if(name==='nova_storage_scan'){
-    if(!window.NovaStorage||!NovaStorage.scan){return nvToolFail('missing_bridge','فحص التخزين مش متاح في النسخة دي.');}
+    if(!window.NovaBrain||!NovaBrain.storageScan){return nvToolFail('missing_bridge','فحص التخزين مش متاح في النسخة دي.');}
     try{
-      var report=JSON.parse(NovaStorage.scan()||'{}');
+      var report=JSON.parse(NovaBrain.storageScan()||'{}');
       if(!report.ok){return nvToolFail('tool_error',report.error||'فشل فحص مساحة نوفا.');}
       var labels={models:'النماذج والأصوات',database:'قواعد البيانات',logs:'السجلات',cache:'الكاش',temporary:'الملفات المؤقتة',old:'النسخ القديمة المؤقتة',app_data:'بيانات التطبيق الأخرى'};
       var lines=['تقرير مساحة نوفا — الملفات اللي اتفحصت: '+report.scannedFiles+(report.truncated?' (وصلنا حد الفحص، التقرير جزئي)':'')];
