@@ -114,6 +114,7 @@ object ModelDownloadController {
         freeBytes: () -> Long = { (dest.absoluteFile.parentFile ?: dest).let { d -> d.mkdirs(); d.usableSpace } },
         size: Long = LlamaModel.SIZE_BYTES,
         sha256: String = LlamaModel.SHA256,
+        url: String = LlamaSource.URL,
         sync: Boolean = false,
     ): String {
         if (running) return "فيه تنزيل شغال بالفعل."
@@ -124,7 +125,7 @@ object ModelDownloadController {
                 /* The first fetch uses the opener the caller gave (tests inject a stream); the length
                    check lives on the resume path, where a wrong body would corrupt the part file. */
                 val whole = open
-                val r = ModelDownloader.download(true, dest, whole, freeBytes, size = size, sha256 = sha256,
+                val r = ModelDownloader.download(true, dest, whole, freeBytes, url = url, size = size, sha256 = sha256,
                     onProgress = { bytes = it }, cancelled = { cancel }, openAt = ranged)
                 last = when (r) {
                     is ModelDownloader.Result.Done -> "تم. الموديل اتحقق منه."
@@ -177,6 +178,7 @@ object ModelDownloadController {
                 d,
                 size = pin.bytes,
                 sha256 = pin.sha256,
+                url = pin.url(),
                 freeBytes = { com.builder.htmlapp.localbrain.BrainStorage.freeBytesFor(d) }
             )
         }

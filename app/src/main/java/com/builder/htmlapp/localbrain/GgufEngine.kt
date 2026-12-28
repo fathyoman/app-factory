@@ -1,5 +1,6 @@
 package com.builder.htmlapp.localbrain
 
+import com.builder.htmlapp.engine.ChatTemplateFormatter
 import com.builder.htmlapp.engine.JniLlamaEngine
 import com.builder.htmlapp.engine.LlamaEngine
 import java.io.File
@@ -7,9 +8,9 @@ import java.io.File
 /**
  * The on-device brain on llama.cpp (MIT), through the JNI shim in app/src/main/cpp-llama/llama_jni.c.
  *
- * CPU only. Context 2048 to start, as decided. Thinking is off by default: the Qwen3 chat template
- * honours a "/no_think" line in the system turn, and any thinking block that still arrives is removed
- * before the reply is shown, so a short question gets a short answer.
+ * CPU only. Context 2048 to start, as decided. The engine applies the chat template embedded in each
+ * GGUF through llama.cpp; Qwen3 has a guarded Kotlin fallback with "/no_think". Unsupported templates
+ * are refused instead of silently receiving Qwen3 ChatML. Thinking blocks are removed before display.
  *
  * One honest limit: llama_decode cannot be interrupted from Java, so [timeoutMs] is advisory. The
  * caller runs this on its own thread and shows progress; when the native call returns, its text is
@@ -86,6 +87,11 @@ class GgufEngine(
             return want.coerceIn(N_CTX, maxOf(N_CTX, ceiling))
         }
 
+        /** A runtime window can be smaller than the phone ceiling, never larger than model training. */
+        fun contextWithinTraining(requested: Int, contextTrain: Int): Int =
+            if (contextTrain > 0) minOf(requested.coerceAtLeast(1), contextTrain)
+            else requested.coerceAtLeast(1)
+
         /**
          * How many cores the model gets: two fewer than the phone has, never more than six.
          *
@@ -120,12 +126,6 @@ class GgufEngine(
         return created
     }
     @Volatile private var maxTokens: Int = DEFAULT_MAX_TOKENS
-    /**
-     * The reply budget that last fitted this context. The first question may have to climb down from
-     * the configured budget; every question after it starts where the last one succeeded, instead of
-     * paying for the same discovery again.
-     */
-    @Volatile private var acceptedBudget: Int = 0
     @Volatile var backendInUse: String = "none"
         private set
 
@@ -238,7 +238,11 @@ class GgufEngine(
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, MAX_MAX_TOKENS)
         modelPathRef.set(modelPath)
         val file = File(modelPath)
-        val startCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
+        val requestedCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
+        /* RAM planning already reads context_length from the GGUF. Runtime must honor that same
+           training ceiling too; a larger phone/setting cannot make the model know longer context. */
+        val trainedCtx = GgufMeta.read(file)?.contextTrain ?: 0
+        val startCtx = contextWithinTraining(requestedCtx, trainedCtx)
         nCtxNow = startCtx
         log("opening with context " + startCtx + " (ceiling " + ceiling() + ", tier " + pin.tier + ")")
         val e = slotBound(create(file, startCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok })
@@ -266,9 +270,10 @@ class GgufEngine(
         if (engine == null) throw IllegalStateException("engine not loaded")
         /* كل توليد بيبدأ بعلم إلغاء نضيف: علم قديم من رد اتلغى كان بيقطع اللي بعده من أول توكن. */
         try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
-        val built = Qwen3Prompt.build(system, prompt)
+        val built = buildPrompt(system, prompt)
         val configured = params.maxTokensOr(maxTokens)
-        val want = if (acceptedBudget in 1 until configured) acceptedBudget else configured
+        /* Reply budget is per request: a previous long prompt must not cap later short answers. */
+        val want = configured
         val failures = ArrayList<String>()
         /* Counted as they happen: the last attempt also writes the trim line, so the list alone cannot
            say whether every attempt came back empty. */
@@ -363,7 +368,6 @@ class GgufEngine(
             }
             val text = Qwen3Prompt.clean(raw)
             if (text.isEmpty()) throw EmptyReply()
-            acceptedBudget = tokens
             val verdict = RepeatGuard.inspect(question, text)
             if (!verdict.repeated) { lastRepeat = verdict; return text }
             log("repetition caught at " + verdict.stage.label + ": " + verdict.detail)
@@ -402,7 +406,7 @@ class GgufEngine(
             return e.generate(prompt, tokens)
         }
         lastSamplingHonoured = true
-        return e.generate(prompt, tokens, params.sampling(Qwen3Prompt.STOP_TOKENS))
+        return e.generate(prompt, tokens, params.sampling(if (isQwen3Pin()) Qwen3Prompt.STOP_TOKENS else emptyList()))
     }
 
     private fun note(step: GenStep, t: Throwable): String {
@@ -417,6 +421,29 @@ class GgufEngine(
         if (!stillWanted()) {
             throw Cancelled("generation stopped: the tier changed or the job ended, so the model was not opened again")
         }
+    }
+
+    /**
+     * Prefer the chat template embedded in the GGUF. Qwen3 is the only family with a deliberate
+     * Kotlin fallback; a different model with an absent/unsupported template is refused rather than
+     * being silently fed Qwen3 ChatML (the old behavior that broke catalog models).
+     */
+    private fun isQwen3Pin(): Boolean =
+        pin.model.startsWith("Qwen3-", ignoreCase = true) ||
+            pin.repo.contains("/Qwen3-", ignoreCase = true)
+
+    private fun buildPrompt(system: String?, user: String): String {
+        val qwen3 = isQwen3Pin()
+        val safeSystem = Qwen3Prompt.neutralize(system.orEmpty()).trim()
+        val safeUser = Qwen3Prompt.neutralize(user).trim()
+        val templateSystem = if (!qwen3) safeSystem
+            else if (safeSystem.isEmpty()) "/no_think" else safeSystem + "\n/no_think"
+        val native = (engine as? ChatTemplateFormatter)?.formatChat(templateSystem, safeUser)
+        if (!native.isNullOrBlank()) return native
+        if (qwen3) return Qwen3Prompt.build(system, user)
+        throw IllegalStateException(
+            "قالب محادثة الموديل ده مش مدعوم في نسخة llama.cpp الحالية؛ رفضت استخدام قالب Qwen3 على موديل مختلف."
+        )
     }
 
     /**
@@ -465,8 +492,8 @@ class GgufEngine(
 }
 
 /**
- * The Qwen3 chat template, built here rather than in C so it is plain Kotlin that a unit test can
- * read: ChatML turns, and "/no_think" in the system turn to switch thinking off.
+ * Explicit fallback for the pinned Qwen3 family only. Other GGUFs must use the template embedded in
+ * their own model through llama.cpp; this builder must never be applied to an unrelated architecture.
  */
 object Qwen3Prompt {
     private const val IM_START = "<|im_start|>"
@@ -501,8 +528,9 @@ object Qwen3Prompt {
         /* الموديل اللي عدّى نهاية دوره بيبدأ يكتب الدور اللي بعده. اللي بعد أول علامة دور مش جزء
            من الرد ده، فبيتشال كله مش العلامة لوحدها. */
         val nextTurn = out.indexOf(IM_START)
-        if (nextTurn >= 0) out = out.substring(0, nextTurn)
-        out = out.replace(IM_END, "")
+        val endTurn = out.indexOf(IM_END)
+        val cutAt = listOf(nextTurn, endTurn).filter { it >= 0 }.minOrNull() ?: -1
+        if (cutAt >= 0) out = out.substring(0, cutAt)
         return out.trim()
     }
 }

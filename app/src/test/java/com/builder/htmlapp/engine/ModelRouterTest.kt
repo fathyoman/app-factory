@@ -23,6 +23,35 @@ class ModelRouterTest {
         override fun decide(system: String, user: String) = reply
     }
 
+    @Test fun offlineModeUsesOnlyTheOnDeviceModel() {
+        val device = Fake("device-only")
+        val client = ModelRouter.clientFor(
+            "لخص المهمة دي",
+            ModelSettings.DEFAULT,
+            "saved-gemini-key",
+            ModelRouter.GEMINI_MODEL,
+            llama = device,
+            offline = true
+        )
+        assertEquals("device-only", client.decide("s", "u"))
+    }
+
+    @Test fun offlineModeFailsExplicitlyInsteadOfTryingOllamaOrGemini() {
+        val client = ModelRouter.clientFor(
+            "لخص المهمة دي",
+            ModelSettings.DEFAULT,
+            "saved-gemini-key",
+            ModelRouter.GEMINI_MODEL,
+            offline = true
+        )
+        try {
+            client.decide("s", "u")
+            throw AssertionError("offline mode must not select a network fallback")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message.orEmpty().contains("بدون إنترنت"))
+        }
+    }
+
     @Test fun geminiFailureFallsBackToLocal() {
         val c = ModelRouter.FallbackClient(Fake("فشل الاتصال بمزوّد النموذج: x"), Fake("local ok"))
         assertEquals("local ok", c.decide("s", "u"))

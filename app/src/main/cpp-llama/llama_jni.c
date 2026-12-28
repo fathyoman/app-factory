@@ -96,6 +96,63 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     return (jlong)(intptr_t) h;
 }
 
+/*
+ * Format a system/user turn with the chat template stored in this GGUF. The native API applies
+ * llama.cpp's supported template set; a missing/unsupported template returns NULL so Kotlin can
+ * fall back only for a model family whose template is explicitly known (Qwen3).
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeApplyChatTemplate(JNIEnv *env, jclass clazz,
+        jlong ptr, jstring system, jstring user) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    if (h == NULL || user == NULL) return NULL;
+
+    const char *tmpl = llama_model_chat_template(h->model, NULL);
+    if (tmpl == NULL || tmpl[0] == '\0') return NULL;
+
+    const char *sys_text = system == NULL ? "" : (*env)->GetStringUTFChars(env, system, NULL);
+    if (system != NULL && sys_text == NULL) return NULL;
+    const char *user_text = (*env)->GetStringUTFChars(env, user, NULL);
+    if (user_text == NULL) {
+        if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
+        return NULL;
+    }
+
+    llama_chat_message messages[2];
+    messages[0].role = "system";
+    messages[0].content = sys_text;
+    messages[1].role = "user";
+    messages[1].content = user_text;
+
+    int32_t needed = llama_chat_apply_template(tmpl, messages, 2, true, NULL, 0);
+    if (needed <= 0 || needed > 1024 * 1024) {
+        (*env)->ReleaseStringUTFChars(env, user, user_text);
+        if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
+        return NULL;
+    }
+
+    char *formatted = (char *) malloc((size_t) needed + 1);
+    if (formatted == NULL) {
+        (*env)->ReleaseStringUTFChars(env, user, user_text);
+        if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
+        return NULL;
+    }
+    int32_t written = llama_chat_apply_template(tmpl, messages, 2, true, formatted, needed + 1);
+    (*env)->ReleaseStringUTFChars(env, user, user_text);
+    if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
+
+    if (written < 0 || written > needed) {
+        free(formatted);
+        return NULL;
+    }
+    jbyteArray result = (*env)->NewByteArray(env, (jsize) written);
+    if (result != NULL && written > 0) {
+        (*env)->SetByteArrayRegion(env, result, 0, (jsize) written, (const jbyte *) formatted);
+    }
+    free(formatted);
+    return result;
+}
+
 JNIEXPORT void JNICALL
 Java_com_builder_htmlapp_engine_LlamaNative_nativeFree(JNIEnv *env, jclass clazz, jlong ptr) {
     NovaLlama *h = (NovaLlama *)(intptr_t) ptr;

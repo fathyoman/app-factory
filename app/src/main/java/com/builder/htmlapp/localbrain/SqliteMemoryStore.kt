@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** SQLite-backed [MemoryStore]. Own database file; does not touch any existing storage. */
 class SqliteMemoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 8), MemoryStore {
+    SQLiteOpenHelper(context.applicationContext, "nova_local_brain.db", null, 9), MemoryStore {
 
     /** هل FTS5 موجود على الجهاز ده؟ لو لأ، البحث بيرجع لـLIKE والتشخيص بيقول كده. */
     @Volatile var ftsReady: Boolean = false
@@ -30,16 +30,7 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(LINKS_SQL)
         /* فكتورات الذاكرة: صف لكل نص مفهرس. مفيش حذف ومفيش سقف — الجدول بيكبر بقرار فتحي. */
         db.execSQL(VEC_SQL)
-        /* بحث نصي على الرسايل. لو الـSQLite على الجهاز مش فيه FTS5، الجدول مابيتعملش والبحث
-           بيرجع لـLIKE — والفحص بيتقال في التشخيص بدل ما الميزة تبان شغالة وهي مش شغالة. */
-        try {
-            db.execSQL(
-                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
-            )
-            ftsReady = true
-        } catch (t: Throwable) {
-            ftsReady = false
-        }
+        ensureFts(db, rebuild = true)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -47,18 +38,6 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, summary TEXT NOT NULL, updated INTEGER NOT NULL)"
         )
-        /* 2 -> 3: فهرس البحث، وبتبنيته من الرسايل اللي موجودة قبل كده. */
-        try {
-            db.execSQL(
-                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
-            )
-            ftsReady = true
-            db.execSQL(
-                "INSERT INTO messages_fts(content, conv, role, ts) SELECT content, conv, role, ts FROM messages"
-            )
-        } catch (t: Throwable) {
-            ftsReady = false
-        }
         /* 3 -> 4: سجل الاسترجاع. جدول جديد لوحده، مابيلمسش الرسايل ولا اليوميات. */
         db.execSQL(RECALL_LOG_SQL)
         /* 4 -> 5: الحقائق. جدول جديد لوحده برضه. */
@@ -74,6 +53,49 @@ class SqliteMemoryStore(context: Context) :
         db.execSQL(LINKS_SQL)
         /* 7 -> 8: فكتورات الذاكرة الدلالية. جدول جديد لوحده، ومابيلمسش أي صف موجود. */
         db.execSQL(VEC_SQL)
+        /* Version 9: repair old duplicate/stale FTS rows and install synchronization triggers. */
+        ensureFts(db, rebuild = true)
+    }
+
+    /**
+     * FTS is maintained by SQLite triggers, not by individual call sites. This keeps inserts,
+     * deletes, trims and updates in sync. Version 9 rebuilds once to remove historical duplicates
+     * and rows left behind by old delete paths; later opens only restore the readiness flag/triggers.
+     */
+    private fun ensureFts(db: SQLiteDatabase, rebuild: Boolean) {
+        try {
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(content, conv UNINDEXED, role UNINDEXED, ts UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS messages_fts_ai AFTER INSERT ON messages BEGIN " +
+                    "INSERT INTO messages_fts(rowid, content, conv, role, ts) VALUES (new.id, new.content, new.conv, new.role, new.ts); END"
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN " +
+                    "DELETE FROM messages_fts WHERE rowid=old.id; END"
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS messages_fts_au AFTER UPDATE ON messages BEGIN " +
+                    "DELETE FROM messages_fts WHERE rowid=old.id; " +
+                    "INSERT INTO messages_fts(rowid, content, conv, role, ts) VALUES (new.id, new.content, new.conv, new.role, new.ts); END"
+            )
+            if (rebuild) {
+                db.execSQL("DELETE FROM messages_fts")
+                db.execSQL(
+                    "INSERT INTO messages_fts(rowid, content, conv, role, ts) " +
+                        "SELECT id, content, conv, role, ts FROM messages"
+                )
+            }
+            ftsReady = true
+        } catch (t: Throwable) {
+            ftsReady = false
+        }
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        ensureFts(db, rebuild = false)
     }
 
     /** سجل الاسترجاع: استعلام، ونتايجه بدرجاتها، وليه، وهل الرد استخدمه. */
@@ -182,15 +204,6 @@ class SqliteMemoryStore(context: Context) :
         v.put("conv", convId); v.put("hash", hash); v.put("role", role); v.put("content", clean); v.put("ts", ts)
         val id = writableDatabase.insertWithOnConflict("messages", null, v, SQLiteDatabase.CONFLICT_IGNORE)
         if (id == -1L) { return false }
-        /* نفس الرسالة في فهرس البحث. لو الفهرس مش موجود، الرسالة نفسها اتكتبت وخلاص. */
-        if (ftsReady) {
-            try {
-                writableDatabase.execSQL(
-                    "INSERT INTO messages_fts(rowid, content, conv, role, ts) VALUES (?,?,?,?,?)",
-                    arrayOf<Any>(id, clean, convId, role, ts)
-                )
-            } catch (t: Throwable) { }
-        }
         return true
     }
 

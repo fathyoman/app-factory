@@ -1,5 +1,6 @@
 package com.builder.htmlapp.localbrain
 
+import com.builder.htmlapp.engine.ChatTemplateFormatter
 import com.builder.htmlapp.engine.LlamaEngine
 import java.io.File
 import java.io.RandomAccessFile
@@ -157,14 +158,67 @@ class GgufEngineTest {
     private class FakeNative(private val available: Boolean = true, private val reply: String = "  الجواب<|im_end|> ") : LlamaEngine {
         var prompt: String? = null
         var maxTokens = -1
+        val budgets = ArrayList<Int>()
         var closed = false
         override fun isAvailable() = available
         override fun generate(prompt: String, maxTokens: Int): String {
-            this.prompt = prompt; this.maxTokens = maxTokens; return reply
+            this.prompt = prompt; this.maxTokens = maxTokens; budgets.add(maxTokens); return reply
         }
     }
 
     private fun model(): File = File(tmp.root, "brain.gguf").also { it.writeBytes(ByteArray(16)) }
+
+    private class TemplateNative : LlamaEngine, ChatTemplateFormatter {
+        var prompt: String? = null
+        var system: String? = null
+        var user: String? = null
+        override fun isAvailable() = true
+        override fun formatChat(system: String?, user: String): String {
+            this.system = system
+            this.user = user
+            return "<MODEL_NATIVE_TEMPLATE>\\n" + (system ?: "") + "\\n" + user + "\\n<ASSISTANT>"
+        }
+        override fun generate(prompt: String, maxTokens: Int): String {
+            this.prompt = prompt
+            return "إجابة صحيحة"
+        }
+    }
+
+    @Test fun runtimeContextNeverExceedsTheContextTheModelWasTrainedFor() {
+        assertEquals(1024, GgufEngine.contextWithinTraining(4096, 1024))
+        assertEquals(512, GgufEngine.contextWithinTraining(2048, 512))
+        assertEquals(4096, GgufEngine.contextWithinTraining(4096, 0))
+    }
+
+    @Test fun aNonQwenModelUsesItsOwnNativeTemplateInsteadOfQwen3ChatMl() {
+        val pin = BrainPins.SMALL.copy(model = "Mistral-7B-Instruct", repo = "mistralai/Mistral-7B-Instruct")
+        val fake = TemplateNative()
+        val engine = GgufEngine(pin, create = { _, _, _, _ -> fake })
+        engine.load(model().absolutePath, tmp.root.absolutePath, 300)
+
+        val out = engine.generate("تعليمات النظام", "سؤال المستخدم", 5_000L) {}
+
+        assertEquals("إجابة صحيحة", out)
+        assertTrue(fake.prompt.orEmpty().startsWith("<MODEL_NATIVE_TEMPLATE>"))
+        assertEquals("تعليمات النظام", fake.system)
+        assertEquals("سؤال المستخدم", fake.user)
+        assertFalse(fake.system.orEmpty().contains("/no_think"))
+    }
+
+    @Test fun aNonQwenModelWithoutASupportedTemplateIsRefusedRatherThanGivenQwen3ChatMl() {
+        val pin = BrainPins.SMALL.copy(model = "Mistral-7B-Instruct", repo = "mistralai/Mistral-7B-Instruct")
+        val fake = FakeNative()
+        val engine = GgufEngine(pin, create = { _, _, _, _ -> fake })
+        engine.load(model().absolutePath, tmp.root.absolutePath, 300)
+
+        try {
+            engine.generate("تعليمات", "سؤال", 5_000L) {}
+            fail("unsupported model template must not silently use Qwen3")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message.orEmpty().contains("قالب محادثة"))
+            assertNull(fake.prompt)
+        }
+    }
 
     @Test fun thePromptIsQwen3ChatMlWithThinkingOff() {
         val p = Qwen3Prompt.build("انت نوفا", "السلام عليكم")
@@ -209,6 +263,16 @@ class GgufEngineTest {
         assertTrue(fake.prompt!!.contains("/no_think"))
         assertFalse(verified!!)
         assertEquals(listOf("الجواب"), chunks)
+    }
+
+    @Test fun aShortLaterPromptGetsItsOwnFullReplyBudget() {
+        val fake = FakeNative()
+        val engine = GgufEngine(BrainPins.SMALL, nCtx = 2048, create = { _, _, _, _ -> fake })
+        engine.load(model().absolutePath, tmp.root.absolutePath, 160)
+        engine.generate("انت نوفا", "س".repeat(4000), 5_000L) {}
+        engine.generate("انت نوفا", "سؤال قصير", 5_000L) {}
+        assertEquals(2, fake.budgets.size)
+        assertTrue("first long prompt should receive a reduced budget", fake.budgets[0] < fake.budgets[1])
     }
 
     @Test fun aMissingNativeLibraryIsARealFailureNotASilentEmptyReply() {

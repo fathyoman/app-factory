@@ -1,5 +1,6 @@
 package com.builder.htmlapp.engine
 
+import com.builder.htmlapp.localbrain.Qwen3Prompt
 import java.io.File
 import java.security.MessageDigest
 
@@ -37,6 +38,12 @@ interface LlamaEngine {
  */
 interface TrimReporting {
     fun lastTrimmedTokens(): Int
+}
+
+/** A native GGUF engine can format a system/user turn with the chat template stored in that model. */
+interface ChatTemplateFormatter {
+    /** Returns null only when the model has no template or llama.cpp cannot apply it. */
+    fun formatChat(system: String?, user: String): String?
 }
 
 /**
@@ -80,20 +87,16 @@ class LocalLlamaClient(private val engine: LlamaEngine, private val maxTokens: I
             val why = (engine as? GuardedLlamaEngine)?.problemText()
             throw IllegalStateException(why ?: "llama not available")
         }
-        val out = engine.generate(chatMl(system, user), maxTokens.coerceIn(16, 1024))
-        return out.substringBefore("<|im_end|>").trim()
+        val out = engine.generate(Qwen3Prompt.build(system, user), maxTokens.coerceIn(16, 1024))
+        return Qwen3Prompt.clean(out)
     }
 
     companion object {
-        /** Qwen2.5 ChatML prompt. */
-        fun chatMl(system: String, user: String): String =
-            "<|im_start|>system\n" + neutralize(system).trim() + "<|im_end|>\n" +
-                "<|im_start|>user\n" + neutralize(user).trim() + "<|im_end|>\n" +
-                "<|im_start|>assistant\n"
+        /** All shipped brain tiers are Qwen3: use its no-think ChatML template. */
+        fun chatMl(system: String, user: String): String = Qwen3Prompt.build(system, user)
 
-        /** Screen text must not forge ChatML turns: break both special tokens with a space after the bar. */
-        internal fun neutralize(text: String): String =
-            text.replace("<|im_start|>", "<| im_start|>").replace("<|im_end|>", "<| im_end|>")
+        /** Screen text must not forge ChatML turns. */
+        internal fun neutralize(text: String): String = Qwen3Prompt.neutralize(text)
     }
 }
 

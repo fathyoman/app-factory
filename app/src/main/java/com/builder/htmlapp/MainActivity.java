@@ -1629,12 +1629,9 @@ public class MainActivity extends Activity {
                         mp.getString("provider", null), mp.getString("baseUrl", null),
                         mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
                         mp.getString("apiKey", null));
-                final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(MainActivity.this);
-                final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
-                        new com.builder.htmlapp.engine.GuardedLlamaEngine(
-                                com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                                llamaFile, com.builder.htmlapp.engine.ModelDownloadController.sizeOf(MainActivity.this), com.builder.htmlapp.engine.ModelDownloadController.shaOf(MainActivity.this)),
-                        256);
+                /* The agent shares the same process-wide GGUF manager as local chat; never open a second JNI context. */
+                final com.builder.htmlapp.engine.ModelClient llamaClient =
+                        com.builder.htmlapp.engine.GgufBrainModelClient.forContext(MainActivity.this);
                 final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
                         com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms,
                                 mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null,
@@ -1644,7 +1641,7 @@ public class MainActivity extends Activity {
                                         com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
                                         return svc == null ? null : svc.foregroundPackage();
                                     }
-                                }, llamaClient),
+                                }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)),
                         new NovaUiController(MainActivity.this), 24);
                 /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
                    بيلغوا قص بعض. */

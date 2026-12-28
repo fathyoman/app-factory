@@ -21,10 +21,7 @@ import com.builder.htmlapp.NovaAccessibilityService
 import com.builder.htmlapp.NovaCommands
 import com.builder.htmlapp.NovaUiController
 import com.builder.htmlapp.engine.AgentLoop
-import com.builder.htmlapp.engine.GuardedLlamaEngine
-import com.builder.htmlapp.engine.JniLlamaEngine
-import com.builder.htmlapp.engine.LocalLlamaClient
-import com.builder.htmlapp.engine.ModelDownloadController
+import com.builder.htmlapp.engine.GgufBrainModelClient
 import com.builder.htmlapp.engine.ModelRouter
 import com.builder.htmlapp.engine.ModelSettings
 import com.builder.htmlapp.engine.asr.MicOwner
@@ -273,20 +270,15 @@ class SeeWithMeService : Service() {
                 mp.getString("profileModel", null) ?: mp.getString("model", null),
                 mp.getString("apiKey", null)
             )
-            val llamaFile = ModelDownloadController.destFor(this)
-            val llama = LocalLlamaClient(
-                GuardedLlamaEngine(
-                    JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                    llamaFile, ModelDownloadController.sizeOf(this), ModelDownloadController.shaOf(this)
-                ),
-                256
-            )
+            // Reuse the process-wide GGUF manager used by chat instead of opening a second JNI model.
+            val llama = GgufBrainModelClient.forContext(this)
             val client = ModelRouter.clientFor(
                 task, ms,
                 if (mp.getBoolean("allowGemini", true)) mp.getString("geminiKey", null) else null,
                 mp.getString("geminiModel", null),
                 { NovaAccessibilityService.instance?.foregroundPackage() },
-                llama
+                llama,
+                com.builder.htmlapp.net.NovaNet.isOffline(this)
             )
             val loop = AgentLoop(client, NovaUiController(this), 12)
             loop.audit = NovaCommands.actionLog(this)

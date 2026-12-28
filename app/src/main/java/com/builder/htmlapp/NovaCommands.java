@@ -191,14 +191,9 @@ public class NovaCommands {
                 mp.getString("provider", null), mp.getString("baseUrl", null),
                 mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
                 mp.getString("apiKey", null));
-        // On-device llama, wrapped so a missing or bad model file never reaches the native side.
-        // The 1.1 GB hash runs on first use, inside the agent thread below, never on this thread.
-        final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(ctx);
-        final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
-                new com.builder.htmlapp.engine.GuardedLlamaEngine(
-                        com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                        llamaFile, com.builder.htmlapp.engine.ModelDownloadController.sizeOf(ctx), com.builder.htmlapp.engine.ModelDownloadController.shaOf(ctx)),
-                256);
+        // Reuse the one process-wide brain manager; opening a second JNI context can collide with chat.
+        final com.builder.htmlapp.engine.ModelClient llamaClient =
+                com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx);
         final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
                 com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms, mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
                         new kotlin.jvm.functions.Function0<String>() {
@@ -206,7 +201,7 @@ public class NovaCommands {
                                 NovaAccessibilityService svc = NovaAccessibilityService.instance;
                                 return svc == null ? null : svc.foregroundPackage();
                             }
-                        }, llamaClient),
+                        }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
                 new NovaUiController(ctx), 12);
         // The verification of "done" is written to the same action log the tools write to.
         loop.setAudit(actionLog(ctx));
@@ -254,7 +249,8 @@ public class NovaCommands {
                                 NovaAccessibilityService svc = NovaAccessibilityService.instance;
                                 return svc == null ? null : svc.foregroundPackage();
                             }
-                        }),
+                        }, com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx),
+                        com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
                 new NovaUiController(ctx), 12);
         loop.setAudit(actionLog(ctx));
         return loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -307,7 +303,8 @@ public class NovaCommands {
                 mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
                 new kotlin.jvm.functions.Function0<String>() {
                     public String invoke() { return null; }
-                });
+                }, com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx),
+                com.builder.htmlapp.net.NovaNet.isOffline(ctx));
         java.util.List<com.builder.htmlapp.engine.ToolSkill> skills = new ArrayList<>();
         skills.add(new com.builder.htmlapp.engine.ClockTool(new kotlin.jvm.functions.Function0<String>() {
             public String invoke() { return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()); }
@@ -317,7 +314,8 @@ public class NovaCommands {
                 /* الجلب فعل برّه الجهاز: بيعدي على البوابة بمُعرِّف WEB_FETCH، ولو البوابة مش
                    متركّبة بيرفض — بدل ما الموديل يختار رابط ويتنفّذ على طول. */
                 String refusal = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.refuseReason(
-                        u, com.builder.htmlapp.engine.NovaGate.installed());
+                        u, com.builder.htmlapp.engine.NovaGate.installed(),
+                        com.builder.htmlapp.net.NovaNet.isOffline(ctx));
                 if (refusal != null) return refusal;
                 final String host = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.host(u);
                 return com.builder.htmlapp.engine.NovaGate.gatedText(
