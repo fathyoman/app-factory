@@ -143,6 +143,12 @@ interface ModelClient {
     fun decide(system: String, user: String): String
 }
 
+/** Optional visual capability. The label is included in the local screenshot audit. */
+interface ImageModelClient : ModelClient {
+    fun decideWithImage(system: String, user: String, imageBase64: String): String
+    fun providerLabel(): String = "OpenAI-compatible"
+}
+
 interface CancellableModelClient {
     fun cancelCurrentRequest()
 }
@@ -300,6 +306,13 @@ class AgentLoop @JvmOverloads constructor(
         (client as? CancellableModelClient)?.cancelCurrentRequest()
         synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() }
         runnerThread?.interrupt()
+    }
+
+    /** Wait at a safe checkpoint until resumed or cancelled. */
+    private fun awaitResumeOrCancel() {
+        synchronized(pauseMonitor) {
+            while (paused && !cancelled) pauseMonitor.wait(250L)
+        }
     }
 
     interface UiController {
@@ -555,13 +568,5 @@ class AgentLoop @JvmOverloads constructor(
         else -> false
     }
 }
-
-
-
-    private fun awaitResumeOrCancel() {
-        synchronized(pauseMonitor) {
-            while (paused && !cancelled) pauseMonitor.wait(250L)
-        }
-    }
 
 
