@@ -4,6 +4,14 @@ package com.builder.htmlapp;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
+import java.security.MessageDigest;
 import android.os.Build;
 import android.view.Display;
 import java.util.concurrent.CountDownLatch;
@@ -122,6 +130,107 @@ public class NovaAccessibilityService extends AccessibilityService {
         String t = ocr.read(shot[0]);
         if (t == null || t.trim().isEmpty()) return "مفيش نص واضح على الشاشة";
         return t.length() > 3000 ? t.substring(0, 3000) : t;
+    }
+
+    /**
+     * Android 14+ visual frame for a remote vision provider.
+     * All editable/password/secret-labelled bounds are blacked out before encoding.
+     * A durable metadata-only audit record is appended before bytes are returned.
+     */
+    @android.annotation.TargetApi(34)
+    public synchronized String screenshotForProvider(String provider) {
+        if (Build.VERSION.SDK_INT < 34) return null;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return null;
+        ScreenDsl.Rendered rendered = renderLocked(root);
+        final Bitmap[] shot = new Bitmap[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, new AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    try {
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(), result.getColorSpace());
+                        if (hw != null) shot[0] = hw.copy(Bitmap.Config.ARGB_8888, true);
+                        result.getHardwareBuffer().close();
+                    } catch (Throwable ignored) { }
+                    latch.countDown();
+                }
+                @Override public void onFailure(int errorCode) { latch.countDown(); }
+            });
+            if (!latch.await(5, TimeUnit.SECONDS) || shot[0] == null) return null;
+            Bitmap bitmap = shot[0];
+            Canvas canvas = new Canvas(bitmap);
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            float sx = bitmap.getWidth() / (float) Math.max(1, dm.widthPixels);
+            float sy = bitmap.getHeight() / (float) Math.max(1, dm.heightPixels);
+            Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mask.setColor(android.graphics.Color.BLACK);
+            Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
+            marker.setColor(0xFF1565C0);
+            Paint number = new Paint(Paint.ANTI_ALIAS_FLAG);
+            number.setColor(android.graphics.Color.WHITE);
+            number.setTextAlign(Paint.Align.CENTER);
+            number.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+            number.setTextSize(Math.max(18f, bitmap.getWidth() / 42f));
+
+            for (int i = 0; i < rendered.getNodes().size(); i++) {
+                DslNode node = rendered.getNodes().get(i);
+                float l = node.getLeft() * sx, t = node.getTop() * sy;
+                float rr = node.getRight() * sx, b = node.getBottom() * sy;
+                String raw = (node.getText() == null ? "" : node.getText()) + " " +
+                        (node.getContentDescription() == null ? "" : node.getContentDescription()) + " " +
+                        (node.getHint() == null ? "" : node.getHint());
+                boolean redact = node.isPassword() || node.getEditable() || ScreenDsl.INSTANCE.looksSensitive(raw);
+                if (redact) {
+                    canvas.drawRect(l, t, rr, b, mask);
+                } else {
+                    float radius = Math.max(16f, Math.min(rr-l, b-t) * 0.16f);
+                    float cx = Math.max(radius, Math.min(bitmap.getWidth()-radius, (l+rr)/2f));
+                    float cy = Math.max(radius, Math.min(bitmap.getHeight()-radius, (t+b)/2f));
+                    canvas.drawCircle(cx, cy, radius, marker);
+                    canvas.drawText(String.valueOf(i), cx, cy + number.getTextSize()*0.34f, number);
+                }
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, bytes)) return null;
+            byte[] payload = bytes.toByteArray();
+            String hash = hex(MessageDigest.getInstance("SHA-256").digest(payload));
+            JSONObject event = new JSONObject();
+            event.put("timestamp", System.currentTimeMillis());
+            event.put("provider", provider == null ? "unknown" : provider);
+            event.put("purpose", "live_screen_understanding");
+            event.put("foreground_package", rendered.getForegroundPackage());
+            event.put("capture_mode", "android_accessibility_screenshot_api34");
+            event.put("sha256", hash);
+            event.put("masked_editable_and_sensitive_bounds", true);
+            event.put("numbered_elements", rendered.getNodes().size());
+            FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
+            try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
+            finally { log.close(); }
+            return Base64.encodeToString(payload, Base64.NO_WRAP);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Throwable e) {
+            Log.w(TAG, "provider screenshot refused", e);
+            return null;
+        }
+    }
+
+    private static String hex(byte[] data) {
+        StringBuilder out = new StringBuilder(data.length * 2);
+        for (byte b : data) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    /** Metadata-only audit for a future in-app audit viewer; never contains image bytes or field text. */
+    public String readScreenProviderAudit() {
+        java.io.File file = new java.io.File(getFilesDir(), "screen-provider-audit.jsonl");
+        if (!file.isFile()) return "";
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
+            return new String(data, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable ignored) { return ""; }
     }
 
     private boolean allowedNow(AccessibilityNodeInfo root) {
