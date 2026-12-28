@@ -97,6 +97,7 @@ test('offline tier rejection is returned to the picker and shown to the user', (
   assert.match(pinSource, /تعذر تغيير الموديل/);
   assert.match(pinSource, /تعذر قراءة حالة الموديل/);
   assert.match(pinSource, /storedError/);
+  assert.match(pinSource, /j\.state !== 'ABSENT' && j\.reason/);
   assert.match(pinSource, /فشل: /);
 });
 
