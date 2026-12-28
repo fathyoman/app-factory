@@ -419,7 +419,8 @@ object ModelSelf {
         }
         GgufBrain.setTierOverride(ctx, pin.tier)
         /* طلب المستخدم في الشات فعل صريح زي دوسة الزرار: أول طلب بيشرح، والتاني بيأكد. */
-        ModelDownloadService.start(ctx, userTap = true)
+        val startFailure = ModelDownloadService.start(ctx, userTap = true)
+        if (startFailure != null) return startFailure
         return "بنزّل ${pin.model} (${BrainPins.sizeLabel(pin.bytes)}) — قول «حالة الموديل» تتابع."
     }
 }
