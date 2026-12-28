@@ -28,11 +28,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val storageBridge = com.builder.htmlapp.storage.NovaStorageBridge(activity) { trusted.ok() }
 
     @JavascriptInterface
-    fun storageScan(): String = storageBridge.scan()
+    fun storageScan(): String = if (!trusted.ok()) "" else storageBridge.scan()
 
     @JavascriptInterface
     fun storageDeleteCandidate(path: String, confirmed: Boolean): String =
-        storageBridge.deleteCandidate(path, confirmed)
+        if (!trusted.ok()) "غير مصرح" else storageBridge.deleteCandidate(path, confirmed)
 
     /* معاملات التكرار المختارة من الإعدادات: بتتحمّل مرة عند إنشاء الجسر، وبعدها [GenParams.tuned]
        بيقراها وقت كل توليد. لو التخزين اتقرا غلط أو القيمة القديمة بقت خارج المدى، بيفضل الافتراضي. */
@@ -1085,6 +1085,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private fun knowledgeDir(): File = File(app.filesDir, StoragePlan.KNOWLEDGE)
     private fun embedDir(): File = File(app.filesDir, StoragePlan.EMBED)
     private fun avatarDir(): File = File(app.filesDir, StoragePlan.AVATAR)
+    private fun sufiRoots(): List<File> = com.builder.htmlapp.sufi.SufiPackInstaller.roots(app)
     private fun stagedApk(): File = File(File(app.cacheDir, "apk-gate"), "staged.apk")
 
     /** فيه تنزيل موديل شغال دلوقت؟ ساعتها `.part` بتاعه مابيتلمسش. */
@@ -1106,7 +1107,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         files = app.filesDir,
         stagedApk = stagedApk(),
         downloading = downloading,
-        dbAssembled = File(knowledgeDir(), "salma.db").isFile
+        dbAssembled = File(knowledgeDir(), "salma.db").isFile,
+        sufiRoots = sufiRoots(),
+        sufiReady = try { com.builder.htmlapp.sufi.SufiPackInstaller.isReady(app) } catch (_: Throwable) { false },
+        sufiInstalling = try { com.builder.htmlapp.sufi.SufiPackInstaller.isInstalling() } catch (_: Throwable) { true }
     )
 
     @JavascriptInterface
@@ -1115,7 +1119,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         return try {
             val downloading = modelDownloading()
             val sizes = StoragePlan.sizes(
-                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), app.cacheDir,
+                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), sufiRoots(), app.cacheDir,
                 File(app.cacheDir, "apk-gate"), app.filesDir
             )
             val temps = storageTemps(downloading)
