@@ -34,11 +34,19 @@ public final class ScreenProviderAuditActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         TextView body = new TextView(this);
         body.setTextSize(14);
-        body.setText(readEntries());
+        body.setText("بيقرأ السجل المحلي…");
         body.setTextIsSelectable(true);
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String entries = readEntries();
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { body.setText(entries); }
+                });
+            }
+        }, "nova-screen-audit-read").start();
     }
 
     private String readEntries() {
