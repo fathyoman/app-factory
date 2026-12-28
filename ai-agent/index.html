@@ -22514,7 +22514,7 @@ async function dgSelfTest(){
 /* ===== المساحة: أرقام من الجسر مش تقديرات (٢٦ ديسمبر) =====
  * فتحي: «الستة جيجا بتوع إيه». كل رقم هنا من File.length() جوه التطبيق، والفاضي من StatFs.
  * وزرار التنضيف بيقول كام هيتحرر قبل ما يدوس، وبيعرض اللي اتحرر بعده. */
-var NV_ST_NAMES={models:'الموديلات',knowledge:'قاعدة الكتب',embed:'موديل التفريغ',avatar:'الأفاتار',cache:'الكاش',apkGate:'ملف تحديث جاهز',logs:'لوجات',files:'ملفات التطبيق'};
+var NV_ST_NAMES={models:'الموديلات',knowledge:'قاعدة الكتب',embed:'موديل التفريغ',avatar:'الأفاتار',sufi:'حزمة الكتب',cache:'الكاش',apkGate:'ملف تحديث جاهز',logs:'لوجات قديمة',files:'ملفات أخرى'};
 function nvStMb(b){var n=Number(b)||0;if(n<=0){return '0 ميجا';}var m=n/1048576;return (m>=1024?(m/1024).toFixed(2)+' جيجا':m.toFixed(1)+' ميجا');}
 function nvStorageOpen(){var box=document.getElementById('nvStBox');if(box){box.style.display='';}nvStorageRefresh();}
 async function nvStorageRefresh(){
@@ -22546,6 +22546,9 @@ async function nvStorageRefresh(){
 async function nvStorageClean(){
   var B=null;try{B=nvB('storageClean');}catch(e){B=null;}
   if(!B){return 'التنضيف مش في النسخة دي.';}
+  var estimate=0;try{var before=JSON.parse((nvB('storageJson')||{}).storageJson()||'null');estimate=Number(before&&before.tempBytes)||0;}catch(e){}
+  if(estimate<=0){return;}
+  if(typeof window.confirm==='function'&&!window.confirm('هامسح الملفات المؤقتة والنسخ الاحتياطية القديمة الآمنة فقط. هيتحرر تقريبًا '+nvStMb(estimate)+'. الموديل النشط وقاعدة الكتب الحالية مش هيتلمسوا. نكمل؟')){return;}
   var r=null;try{r=JSON.parse(B.storageClean()||'null');}catch(e){r=null;}
   var line=document.getElementById('nvStLine');
   if(!r||!r.ok){if(line){line.textContent='التنضيف ماحصلش: '+((r&&r.why)||'رد غير مفهوم');}return;}
