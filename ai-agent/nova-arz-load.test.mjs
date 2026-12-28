@@ -71,6 +71,7 @@ function harness(state, onEnsure) {
     natReady: () => false,
     cloudVoice: () => '',
     gSpeak: () => Promise.resolve(),
+    voiceBudget: (text) => Math.max(15000, 3000 + String(text || '').length * 220),
     Android: { speak: (t) => calls.phone.push(t), speakNatural: (t) => calls.phone.push(t) },
     NativeArz: {
       status: () => JSON.stringify(state.v),
