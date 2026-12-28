@@ -203,7 +203,7 @@ class SeeWithMeService : Service() {
             commandWorker.execute {
                 val result = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE) } catch (_: Throwable) { null }
                 val command = ImmediateVoiceCommands.parse(result?.text?.trim().orEmpty())
-                if (result != null && BargeInPolicy.accepts(result.confidence, command)) {
+                if (result != null && BargeInPolicy.accepts(result.confidence.toFloat(), command)) {
                     handler.post { if (!stopped) handleImmediate(command) }
                 }
             }
