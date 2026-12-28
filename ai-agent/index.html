@@ -3676,12 +3676,12 @@ function nvLocalSys(base){
   var out=String(base||'');
   try{
     var turns=[];
-    for(var i=HIST.length-1;i>=0&&turns.length<3;i--){
+    for(var i=HIST.length-1;i>=0&&turns.length<6;i--){
       var m=HIST[i];if(!m||!m.text){continue;}
       /* رد نوفا اللي هو نص واجهة مابيدخلش البرومبت: المستخدم شاف «الموبايل أخد وقت أطول…» من
          التطبيق، والموديل مش المفروض يفتكره كلام قاله. */
       if(m.role!=='user'&&nvIsUiText(m.text)){continue;}
-      turns.unshift((m.role==='user'?'فتحي':'نوفا')+': '+String(m.text).replace(/\s+/g,' ').slice(0,220));
+      turns.unshift((m.role==='user'?'فتحي':'نوفا')+': '+String(m.text).replace(/\s+/g,' ').slice(0,300));
     }
     if(turns.length){out+='\n\nآخر الكلام بينّا:\n'+turns.join('\n');}
   }catch(e){}
