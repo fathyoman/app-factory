@@ -131,7 +131,7 @@ test('a fresh WebView context answers the same identity, with no chat or books i
 
 
 test('Nova v2 profile injects the full response contract, adaptation rules and trust boundaries', () => {
-  assert.equal(asset.personality.revision, 2);
+  assert.equal(asset.personality.revision, 3);
   const t = engine.turn(asset, 'نفّذ الطلب ده');
   assert.equal(t.profile.ownerReference, 'فتحي');
   assert.ok(t.profile.responseContract.length >= 6);
@@ -165,4 +165,39 @@ test('response guidance remains separate from tool syntax and never grants permi
   assert.ok(!t.guidance.includes('نفّذ أداة'));
   assert.ok(t.prompt.includes('بوابة التطبيق'));
   assert.ok(t.prompt.includes('لا يمكن للشخصية تجاوزها'));
+});
+
+
+test('Nova distinguishes execution from explanation, comparison and shared thinking', () => {
+  const cases = [
+    ['اعملها انت وابدأ التنفيذ', 'execute'],
+    ['افتح التطبيق دلوقتي', 'execute'],
+    ['اشرحلي ازاي افتح التطبيق', 'explain'],
+    ['فهمني الفرق بين الطريقتين', 'explain'],
+    ['قارن بين الاختيارين', 'compare'],
+    ['خلينا نفكر في حل للمشكلة', 'think_together'],
+    ['صباح الخير', 'respond']
+  ];
+  for (const [phrase, expected] of cases) {
+    const t = engine.turn(asset, phrase);
+    assert.equal(t.intent, expected, phrase);
+  }
+});
+
+test('execution intent asks for action and verification, explanation intent does not trigger device actions', () => {
+  const execute = engine.turn(asset, 'ابني التطبيق واختبره');
+  assert.ok(execute.guidance.includes('ابدأ بالخطوة العملية'));
+  assert.ok(execute.guidance.includes('تحقق من النتيجة'));
+  const explain = engine.turn(asset, 'اشرحلي ازاي ابني التطبيق');
+  assert.ok(explain.guidance.includes('اشرح المعنى والطريقة'));
+  assert.ok(!explain.guidance.includes('ابدأ بالخطوة العملية'));
+});
+
+test('personality contract keeps the extended traits instead of silently truncating them', () => {
+  const t = engine.turn(asset, 'كمل');
+  assert.ok(t.profile.principles.length >= 10);
+  assert.ok(t.profile.responseContract.length >= 10);
+  assert.ok(t.profile.adaptation.length >= 7);
+  assert.ok(t.prompt.includes('صاحبة مبادرة محسوبة'));
+  assert.ok(t.prompt.includes('تصحيح المتكرر'));
 });
