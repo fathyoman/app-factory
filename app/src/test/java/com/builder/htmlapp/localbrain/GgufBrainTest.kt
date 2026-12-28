@@ -157,10 +157,11 @@ class GgufEngineTest {
     private class FakeNative(private val available: Boolean = true, private val reply: String = "  الجواب<|im_end|> ") : LlamaEngine {
         var prompt: String? = null
         var maxTokens = -1
+        val budgets = ArrayList<Int>()
         var closed = false
         override fun isAvailable() = available
         override fun generate(prompt: String, maxTokens: Int): String {
-            this.prompt = prompt; this.maxTokens = maxTokens; return reply
+            this.prompt = prompt; this.maxTokens = maxTokens; budgets.add(maxTokens); return reply
         }
     }
 
@@ -209,6 +210,16 @@ class GgufEngineTest {
         assertTrue(fake.prompt!!.contains("/no_think"))
         assertFalse(verified!!)
         assertEquals(listOf("الجواب"), chunks)
+    }
+
+    @Test fun aShortLaterPromptGetsItsOwnFullReplyBudget() {
+        val fake = FakeNative()
+        val engine = GgufEngine(BrainPins.SMALL, nCtx = 2048, create = { _, _, _, _ -> fake })
+        engine.load(model().absolutePath, tmp.root.absolutePath, 160)
+        engine.generate("انت نوفا", "س".repeat(4000), 5_000L) {}
+        engine.generate("انت نوفا", "سؤال قصير", 5_000L) {}
+        assertEquals(2, fake.budgets.size)
+        assertTrue("first long prompt should receive a reduced budget", fake.budgets[0] < fake.budgets[1])
     }
 
     @Test fun aMissingNativeLibraryIsARealFailureNotASilentEmptyReply() {
