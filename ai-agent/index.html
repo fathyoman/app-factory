@@ -14794,9 +14794,9 @@ function nvTurnGuard(ms){
   };
 }
 /* ٤٥ ثانية: أطول من أي رد شفناه (٧٣ ثانية كان دورين)، وأقصر من إن الشات يبان واقف. */
-/* ٩٠ ثانية: أطول من أقصى دور ممكن (٤٠ مهلة + أي شغل قبله)، عشان الحارس مايفتحش الباب لدورين
-   متزامنين. الدور نفسه بيقفل عند ٤٠. */
-var NV_TURN_GUARD=nvTurnGuard(90000);
+/* الحارس الخارجي لازم يعيش أطول من السقف المطلق (٥ دقائق) بهامش ٣٠ ثانية؛
+   وإلا يقطع مهمة أدوات سليمة بعد ٩٠ ثانية قبل ما مراقب الدور يوصل لسقفه المقصود. */
+var NV_TURN_GUARD=nvTurnGuard(330000);
 /* المهلة ضربت؟ الدور بيقفل على طول: مفيش نداء تاني ولا محاولة تانية. */
 function nvTurnAborted(){return !!window.__nvTurnAborted;}
 
@@ -16097,8 +16097,12 @@ function nvTurnPrompt(p){
         try{why=String(window.__nvLastErrText||window.__nvLastFailed||lastErr||'').slice(0,160);}catch(e){why='';}
         /* السقف الكلي مش «مفيش رد»: الشغل كان ماشي ووقف عند السقف — الرسالة لازم تفرّق. */
         try{if((Date.now()-Number(window.__nvTurnStartAt||Date.now()))>=NV_TURN_HARD_MS){why='__nvCap';}}catch(e){}
-        try{if(window.__nvPartialReply&&typeof nvKeepPartialReply==='function'){nvKeepPartialReply('watchdog');}}catch(e){}
-        nvTurnClose(why,!!window.__nvPartialReply);
+        /* احفظ النص الجزئي فعليًا قبل إغلاق الدور؛ لا تطلق وعد الحفظ ثم تغلق الشاشة قبله. */
+        (async function(){
+          var kept=false;
+          try{if(window.__nvPartialReply&&typeof nvKeepPartialReply==='function'){kept=await nvKeepPartialReply('watchdog');}}catch(e){}
+          nvTurnClose(why,kept);
+        })();
       }
     });
     try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
