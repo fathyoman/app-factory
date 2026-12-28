@@ -98,6 +98,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".NovaControlActivity" android:exported="false" android:label="تحكم نوفا"/>
+        <activity android:name=".ScreenProviderAuditActivity" android:exported="false" android:label="سجل إرسال صور الشاشة"/>
         <service android:name=".NovaAccessibilityService" android:exported="false" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService"/>
