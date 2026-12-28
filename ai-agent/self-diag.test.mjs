@@ -63,6 +63,16 @@ const okBridge = () => ({
   appVersion: () => 1292
 });
 
+test('self_check has a real handler and is not called recursively by its own diagnostic', () => {
+  const start = page.indexOf('var SELF_TOOLS=');
+  const end = page.indexOf(';', start);
+  assert.ok(start > 0 && end > start, 'SELF_TOOLS is missing');
+  const names = page.slice(start, end);
+  assert.match(page, /if\(name==='self_check'\)\{[\s\S]{0,500}await selfDiagRun\(\)/, 'self_check has no real diagnostic handler');
+  assert.ok(!names.includes("'self_check'"), 'self_check calls itself from inside selfDiagRun');
+  assert.ok(names.includes("'net_check'"), 'net_check is not covered by the diagnostic');
+});
+
 test('a bridge that answers is called working, and the line says what was called', async () => {
   const ctx = run({ NovaBrain: okBridge(), NovaRecall: okBridge(), AccessApi: okBridge(), NovaContractBridge: okBridge(), Android: okBridge() }, () => 'تم');
   const out = await ctx.selfDiagRun();
