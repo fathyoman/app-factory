@@ -51,12 +51,12 @@ test('الأساسيات في ALWAYS من غير ما تاكل سقف النية
   assert.ok(alwaysLine, 'NV_ROUTE_ALWAYS مش في الصفحة');
   const box = sandboxOf(alwaysLine + '\nthis.__a=NV_ROUTE_ALWAYS;');
   const always = box.__a;
-  for (const n of ['capabilities', 'send_whatsapp', 'send_email', 'self_check', 'net_check', 'save_note', 'open_app']) {
+  for (const n of ['capabilities', 'send_whatsapp', 'send_email', 'self_check', 'net_check', 'save_note', 'open_app', 'read_file']) {
     assert.ok(always.indexOf(n) >= 0, n + ' مش في NV_ROUTE_ALWAYS');
   }
   assert.ok(always.indexOf('list_notes') < 0, 'list_notes المفروض تتبع النية مش ALWAYS');
   assert.ok(always.indexOf('open_url') < 0, 'open_url المفروض تتضاف لما فيه رابط بس');
-  assert.ok(always.length <= 10, 'NV_ROUTE_ALWAYS كبرت لـ' + always.length);
+  assert.ok(always.length <= 12, 'NV_ROUTE_ALWAYS كبرت لـ' + always.length);
 });
 
 test('طلب فتح من غير اسم تطبيق بيتحوّل لسؤال', () => {

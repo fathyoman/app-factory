@@ -7200,11 +7200,11 @@ window.selfPreRoute=selfPreRoute;
    في كل طلب، وبوابتها زي ما هي. ولو النية مش واضحة بيرجع لمجموعة عامة صغيرة، مش للـ٨١. */
 /* ٢٨ ديسمبر: save_note وopen_app كانوا بيطيحوا من الدور لما النية تتصنّف غلط (فا شاف «مش متاحة
    في الطلب ده»). بقوا أساسيين، والسقف اتوسّع بنفس العدد عشان النية تاخد نفس المكان. */
-var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data','capabilities','self_check','net_check','save_note','open_app'];
+var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data','capabilities','self_check','net_check','save_note','open_app','read_file','create_file'];
 /* سقف الأدوات المعروضة في الدور الواضح. النية الواضحة بتاخد أدواتها الأول، والسقف مايقطّعش
    أداة النية. النية المش واضحة = كل الأدوات الحقيقية (NV_ROUTE_CAP_FULL): «مش عندي أداة»
    بتحصل لما الموديل مايشوفش الأداة، مش لما تكون مش موجودة. */
-var NV_ROUTE_CAP=17;
+var NV_ROUTE_CAP=19;
 /* أقل مجموع أوزان يعتبر النية واضحة: أي كلمة من كلمات مجموعة بتكفي (زي الأول). */
 var NV_ROUTE_MIN=1;
 var NV_ROUTE_GROUPS=[
@@ -7336,6 +7336,18 @@ function nvAllToolNames(){
    في الطلب، مش إنها مش موجودة: «اعمللي مذكرة» كانت بتروح لمجموعة المشاريع، وsave_note مش فيها.
    prev = الأدوات اللي اشتغلت في الدور اللي فاتت (سؤال متابعة). */
 function nvToolRoute(text,prev){
+  function hints(t){
+    var t=String(text||''), out=[];
+    if(/https?:\/\/[^\s]+/i.test(t)){out.push('open_url');}
+    var pathish=/(^|[\s"'«(])(?:~\/|\/|\.{1,2}\/)?[\w\u0600-\u06FF.\-]+\.(json|js|mjs|cjs|ts|tsx|kt|java|py|txt|md|csv|html|css|xml|yml|yaml|log|sql|db|zip|apk|gguf)\b/i.test(t);
+    if(pathish||/(اقرا|اقرأ|قراءة|افتح الملف|read\s+file)/i.test(t)){out.push('read_file');}
+    if(/(اكتب ملف|احفظ ملف|اعمل ملف|create\s+file|save\s+file)/i.test(t)){out.push('create_file');}
+    if(/(احفظ ملاحظة|سجل ملاحظة|احفظ نوتة|مذكرة جديدة)/.test(t)){out.push('save_note');}
+    if(/(ملاحظاتي|قايمة الملاحظات|الملاحظات اللي|list\s+notes)/i.test(t)){out.push('list_notes');}
+    if(/(افتكر|فاكر|ذكرني|اللي قلتلك|recall)/i.test(t)){out.push('recall');}
+    if(/(دوّر|ابحث|search)/i.test(t)){out.push('search_web');}
+    return out;
+  }
   var hit=nvRoutePick(text);
   var names=[];
   var min=(typeof NV_ROUTE_MIN==='number')?NV_ROUTE_MIN:1;
@@ -7347,10 +7359,12 @@ function nvToolRoute(text,prev){
        تفضل معروضة، وبعدها المجموعة العامة اللي بتغطي اليومي. */
     for(var q=0;q<(prev||[]).length;q++){add(prev[q]);}
     for(var i0=0;i0<NV_ROUTE_ALWAYS.length;i0++){add(NV_ROUTE_ALWAYS[i0]);}
+    var hw=hints(text);for(var hi0=0;hi0<hw.length;hi0++){add(hw[hi0]);}
     for(var a=0;a<NV_ROUTE_GENERAL.length;a++){add(NV_ROUTE_GENERAL[a]);}
   }else{
     /* الأدوات الخطيرة الأول (لازم تفضل معروضة في كل طلب)، وبعدها أدوات النية. */
     for(var i=0;i<NV_ROUTE_ALWAYS.length;i++){add(NV_ROUTE_ALWAYS[i]);}
+    var hs=hints(text);for(var hi1=0;hi1<hs.length;hi1++){add(hs[hi1]);}
     for(var j=0;j<hit.tools.length;j++){add(hit.tools[j]);}
   }
   /* capabilities في كل دور: دي اللي بتخلي الموديل يعرف الباقي بدل ما يقول «مش عندي أداة». */
@@ -22706,14 +22720,55 @@ async function nvStorageRefresh(){
     if(_b){var _sz=(typeof Blob!=='undefined')?(new Blob([_b]).size):(String(_b).length);
       sum+=_sz;rows.push('حزمة التطبيق: '+nvStMb(_sz)+' (1 ملف)');}
   }catch(e){}
+  /* الموديلات: كل ملف باسمه وحجمه، والنشط بيتعلّم. المسح يدوي بتأكيد، ومفيش أي مسح تلقائي. */
+  var modelsHtml='';
+  try{
+    var MB=nvB('storageModels');
+    if(MB&&MB.storageModels){
+      var mj=JSON.parse(MB.storageModels()||'null');
+      if(mj&&mj.ok&&mj.models&&mj.models.length){
+        modelsHtml='<br><b>الموديلات ('+nvStMb(mj.totalBytes)+'):</b>';
+        for(var mi=0;mi<mj.models.length;mi++){
+          var m=mj.models[mi];
+          var mp=String(m.path||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+          modelsHtml+='<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #1e293b;padding-bottom:4px">'+
+            '<span style="flex:1;word-break:break-all">'+String(m.name||'')+(m.catalog?' <span style="opacity:.7">· كتالوج</span>':'')+(m.active?' <b>(النشط)</b>':'')+'</span>'+
+            '<span style="white-space:nowrap">'+nvStMb(m.bytes)+'</span>'+
+            (m.active?'':'<button onclick="nvModelDelete(\''+mp+'\','+(Number(m.bytes)||0)+')" style="background:#9a3412;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12px">امسح</button>')+
+          '</div>';
+        }
+      }else if(mj&&!mj.ok){
+        modelsHtml='<br>جرد الموديلات مش متاح: '+String(mj.error||'');
+      }
+    }
+  }catch(e){}
+  /* بيانات الـWebView (الشات المحفوظ والحزمة) — عرض بس، مفيش مسح. */
+  var webHtml='';
+  try{
+    if(navigator.storage&&navigator.storage.estimate){
+      var es=await navigator.storage.estimate();
+      webHtml='<br>بيانات الويب (الشات والحزمة المحفوظة): <b>'+nvStMb(Number(es.usage)||0)+'</b>';
+    }
+  }catch(e){}
   var free=Number(j.freeMb);
   if(line){line.textContent=nvStMb(sum)+' مستخدمة'+(free>=0?(' · '+free+' ميجا فاضية'):'');}
   if(body){
-    body.innerHTML=(rows.length?rows.join('<br>'):'مفيش ملفات مقيسة.')+
+    body.innerHTML=(rows.length?rows.join('<br>'):'مفيش ملفات مقيسة.')+modelsHtml+webHtml+
       '<br><br>مؤقت ينفع يتمسح بأمان: <b>'+nvStMb(j.tempBytes)+'</b> ('+(Number(j.tempCount)||0)+' ملف)'+
       (j.downloading?'<br>فيه تنزيل موديل شغال — ملفه الناقص مابيتلمسش.':'');
   }
   if(btn){btn.textContent=(Number(j.tempBytes)>0?('نضّف المؤقت ('+nvStMb(j.tempBytes)+')'):'نضّف المؤقت');btn.disabled=!(Number(j.tempBytes)>0);}
+}
+/* مسح موديل واحد بطلب صريح: تأكيد على الشاشة، والنشط مالوش زرار أصلاً والجسر بيرفضه كمان. */
+async function nvModelDelete(path,bytes){
+  var B=nvB('storageDeleteModel');
+  if(!B||!B.storageDeleteModel){return 'مسح الموديلات مش في النسخة دي.';}
+  var q='هامسح الموديل ده نهائي ('+nvStMb(bytes)+'). لو احتجته تاني هيتنزّل من الأول. نكمل؟';
+  if(typeof window.confirm==='function'&&!window.confirm(q)){return '';}
+  var r='';try{r=String(B.storageDeleteModel(String(path||''),true)||'');}catch(e){r='فشل المسح: '+((e&&e.message)||e);}
+  var line=document.getElementById('nvStLine');if(line){line.textContent=r;}
+  nvStorageRefresh();
+  return r;
 }
 async function nvStorageClean(){
   var B=null;try{B=nvB('storageClean');}catch(e){B=null;}
