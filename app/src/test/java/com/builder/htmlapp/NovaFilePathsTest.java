@@ -108,4 +108,16 @@ public class NovaFilePathsTest {
         assertTrue(NovaFilePaths.listNames(new File(dir, "nope"), 10).isEmpty());
         assertTrue(NovaFilePaths.join(names, " · ").contains("a.txt"));
     }
+
+    /** ٢٨ ديسمبر: ملف جوه التطبيق (assets) مبيتطلبش صلاحية تخزين، والصلاحية للتخزين بس. */
+    @Test public void aFileInsideTheAppNeedsNoStoragePermission() {
+        assertFalse(NovaFilePaths.needsStoragePermission("www/nova-skills.js", false, false, true, false));
+        assertFalse(NovaFilePaths.needsStoragePermission("www/nova-core/intent-engine.js", false, false, true, false));
+        assertTrue(NovaFilePaths.needsStoragePermission("Download/notes.txt", false, false, false, false));
+        assertFalse(NovaFilePaths.needsStoragePermission("Download/notes.txt", false, false, false, true));
+        assertFalse(NovaFilePaths.needsStoragePermission("/data/user/0/com.builder.htmlapp/files/x.txt", false, true, false, false));
+        assertFalse(NovaFilePaths.needsStoragePermission("content://media/external/file/42", true, false, false, false));
+        assertFalse(NovaFilePaths.needsStoragePermission("", false, false, false, false));
+        assertFalse(NovaFilePaths.needsStoragePermission(null, false, false, false, false));
+    }
 }
