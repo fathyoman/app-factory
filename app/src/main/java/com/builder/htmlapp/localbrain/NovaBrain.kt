@@ -30,6 +30,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
        file/RAM/engine probes, so serialize and cache it briefly instead of repeating the same work
        several times during one render or a model-selection tap. */
     private val statusCacheLock = Any()
+    @Volatile private var loadTestError: String = ""
     @Volatile private var statusCacheJson: String? = null
     @Volatile private var statusCacheAt: Long = 0L
     private fun invalidateStatusCache() {
@@ -330,8 +331,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 return out.toString()
             }
             /* الرفض من غير سبب ظاهر كان بيخلّي الشاشة تقول «ما بدأش» للأبد. هنا بنقول السبب. */
+            loadTestError = ""
+            invalidateStatusCache()
             bridge.execute {
-                try { mgr.load() } catch (_: Throwable) {}
+                try {
+                    mgr.load()
+                } catch (t: Throwable) {
+                    loadTestError = t.javaClass.simpleName + ": " + (t.message?.take(240) ?: "سبب غير متاح")
+                    android.util.Log.e("NOVA_BRAIN", "loadTest failed: " + loadTestError, t)
+                } finally {
+                    invalidateStatusCache()
+                }
             }
             out.put("started", true)
             out.toString()
@@ -541,7 +551,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("reason", install.reason)
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
-            out.put("engine", mgr.state.name)
+            out.put("engine", if (loadTestError.isNotBlank() && !mgr.isReady) "ERROR" else mgr.state.name)
             /* المحرك المختار نفسه — الشاشة لازم تقول أي محرك بيخدم، مش بس حالته. */
             val chosenEngine = EngineChoice.get(app)
             out.put("engineKind", chosenEngine.id)
@@ -561,7 +571,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             /* الـbackend اللي بيشتغل فعلًا دلوقتي، من المحرك نفسه مش من إعداد. "none" معناها
                مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
             out.put("backendInUse", mgr.backendInUse())
-            out.put("lastError", mgr.lastError ?: "")
+            out.put("lastError", mgr.lastError ?: loadTestError)
             /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
             out.put("genPenalty", GenTuning.penalty)
             out.put("genLastN", GenTuning.lastN)

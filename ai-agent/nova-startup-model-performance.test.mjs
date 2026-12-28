@@ -76,6 +76,14 @@ test('native model status is briefly cached and invalidated after selection', ()
   assert.match(brain, /GgufBrain\.setTierOverride\(app, selected\)\s*invalidateStatusCache\(\)/);
 });
 
+
+test('unexpected offline model load exceptions become visible engine errors', () => {
+  assert.match(brain, /loadTest failed: /);
+  assert.match(brain, /loadTestError/);
+  assert.match(brain, /if \(loadTestError\.isNotBlank\(\) && !mgr\.isReady\) "ERROR"/);
+  assert.match(brain, /mgr\.lastError \?: loadTestError/);
+});
+
 test('the page keeps its JavaScript boot clock for webview-side timing', () => {
   assert.match(page, /window\.__nvT0\s*=/);
   assert.match(page, /window\.__nvBootMs\s*=/);

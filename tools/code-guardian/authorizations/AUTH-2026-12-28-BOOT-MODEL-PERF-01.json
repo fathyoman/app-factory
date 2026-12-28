@@ -1,0 +1,12 @@
+{
+  "id": "AUTH-2026-12-28-BOOT-MODEL-PERF-01",
+  "surfaces": ["gemini", "navigation"],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "reason": "المستخدم طلب صراحة إصلاح بطء إقلاع التطبيق وتهنيج اختيار الموديل، مع قياس واضح واختبارات ومنع الفشل الصامت.",
+  "approved_by": "User explicit request in this conversation",
+  "approved_at": "2026-12-28T08:25:00Z",
+  "expires_at": "2026-12-29T08:25:00Z",
+  "guard": false
+}
