@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const engineText = readFileSync(new URL('./personality-engine.js', import.meta.url), 'utf8');
 const asset = JSON.parse(readFileSync(new URL('../app/src/main/assets/persona.json', import.meta.url), 'utf8'));
-const start = html.indexOf('function personaLead(userText){');
+const start = html.indexOf('function personaLead(){');
 const end = html.indexOf('\n/* سياق اليوم:', start);
 assert.ok(start >= 0 && end > start, 'turn-aware personaLead boundaries missing');
 const helper = html.slice(start, end);
