@@ -1,9 +1,3 @@
-internal object ModelDownloadStartError {
-    fun message(action: String, failure: Throwable): String =
-        "تعذر $action: ${failure.javaClass.simpleName}" +
-            (failure.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
-}
-
 package com.builder.htmlapp.localbrain
 
 import android.app.Notification
@@ -19,6 +13,12 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
+
+internal object ModelDownloadStartError {
+    fun message(action: String, failure: Throwable): String =
+        "تعذر $action: ${failure.javaClass.simpleName}" +
+            (failure.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+}
 
 /**
  * تنزيل الموديل في الخلفية: خدمة أمامية بتملك التنزيل بدل ثريد جوه الـActivity.
