@@ -44,9 +44,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4019
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13929
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13952
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16762
+- **الشاشة الحية** (live) — ai-agent/index.html:16785
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -281,7 +281,7 @@
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): storageScan, storageDeleteCandidate, jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
@@ -473,7 +473,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (96)
+## الأدوات (98)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -505,7 +505,7 @@
 | read_file | Read a text file. With no path it opens the file picker; with a path it resolves it first (bare name to Downloads then t |  |
 | voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  |
 | research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  |
-| open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (HTTP status, size, title); on error  |  |
+| open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (status, size, title); on error say « |  |
 | create_file | Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use  |  |
 | send_whatsapp | Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t |  |
 | send_sms | Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself. |  |
@@ -515,13 +515,13 @@
 | fact_add | Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never f |  |
 | recall | Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something sai |  |
 | inspect_screen | Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagn |  |
-| fill_form | Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is "user" (he said it i |  |
+| fill_form | Fill fields in the app in front of you: a JSON array of {label, value, source}, source is "user" (said now) or "memory"  |  |
 | list_notes | List the saved quick notes |  |
 | selfmap | Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have |  |
 | play_music | Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th |  |
 | stop_music | Stop the currently playing music |  |
 | morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  |
-| phone_task | Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do |  |
+| phone_task | Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins |  |
 | connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  |
 | phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  |
 | call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال,اتصل,كلم,رن,تليفون,مكالمه,جهات الاتصال,ارقام |
@@ -555,7 +555,7 @@
 | compare_text | Compare two texts or file versions line by line and list what was added, removed. |  |
 | kb_add | Save a fact or snippet in the personal knowledge base with a title and tags. |  |
 | kb_search | Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo |  |
-| salma_search | Search the books library (the Salama knowledge base: sufism, spiritual sciences, dream interpretation, yoga, medicine, a |  |
+| salma_search | Search the on-device books library (sufism, spiritual sciences, dreams, yoga, medicine, architecture). Use it when he as |  |
 | decision_add | Record a decision with its reason, so it can be recalled later. |  |
 | decision_search | Search past recorded decisions (empty query lists the latest). |  |
 | weekly_report | Build a weekly report: tasks done and open, time spent, wird streak. |  |
@@ -572,6 +572,8 @@
 | net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
 | make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
 | my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
+| nova_storage_scan | فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا. |  |
+| nova_storage_delete_candidate | بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قو |  |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
