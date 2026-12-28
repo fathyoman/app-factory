@@ -223,6 +223,12 @@ class AgentLoop @JvmOverloads constructor(
 ) {
 
     @Volatile private var cancelled = false
+    @Volatile private var paused = false
+    private val pauseMonitor = java.lang.Object()
+
+    /** Pause only at safe checkpoints; an in-flight provider request is not force-killed. */
+    fun pause() { paused = true }
+    fun resume() { synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() } }
 
     /** آخر شاشة اتقرأت، عشان التحقق من الإنجاز بعد ما الحلقة تخلص. */
     @Volatile private var lastScreen: String = ""
@@ -279,7 +285,7 @@ class AgentLoop @JvmOverloads constructor(
     @Volatile var audit: ActionLog? = null
 
     /** بيوقف الحلقة قبل الخطوة الجاية (بيتنادى من برّه لما الوقت يخلص). */
-    fun cancel() { cancelled = true }
+    fun cancel() { cancelled = true; synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() } }
 
     interface UiController {
         fun screenText(): String
@@ -349,6 +355,7 @@ class AgentLoop @JvmOverloads constructor(
         var failStreak = 0
         val typedGate = TypedTextGate()
         for (step in 1..maxSteps) {
+            awaitResumeOrCancel()
             if (cancelled) return CANCELLED
             val screen = ui.screenText().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
             lastScreen = screen
@@ -375,6 +382,7 @@ class AgentLoop @JvmOverloads constructor(
             }
 
             val reply = decide(prompt)
+            awaitResumeOrCancel()
             if (cancelled) return CANCELLED
             if (reply.startsWith("خطأ من مزوّد النموذج") || reply.startsWith("فشل الاتصال بمزوّد النموذج")) {
                 log("مزوّد النموذج: ${reply.take(200)}")
@@ -518,5 +526,11 @@ class AgentLoop @JvmOverloads constructor(
 }
 
 
+
+    private fun awaitResumeOrCancel() {
+        synchronized(pauseMonitor) {
+            while (paused && !cancelled) pauseMonitor.wait(250L)
+        }
+    }
 
 
