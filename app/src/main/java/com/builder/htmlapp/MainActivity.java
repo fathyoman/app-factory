@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private android.view.View lockOverlay;
     private android.view.View splashView;
     private long splashStart;
+    private long appStartAt;
     private boolean pageLoaded;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
@@ -255,6 +256,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        appStartAt = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("NOVA_STARTUP", "activity_create");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -315,6 +318,9 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && url.startsWith("file:///android_asset/www/index.html")) {
+                    android.util.Log.i("NOVA_STARTUP", "chat_page_start_ms=" + (android.os.SystemClock.elapsedRealtime() - appStartAt));
+                }
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -347,6 +353,9 @@ public class MainActivity extends Activity {
                     new java.io.ByteArrayInputStream("blocked host: ".getBytes()));
             }
             @Override public void onPageFinished(WebView view, String url) {
+                if (url != null && url.startsWith("file:///android_asset/www/index.html")) {
+                    android.util.Log.i("NOVA_STARTUP", "chat_page_ready_ms=" + (android.os.SystemClock.elapsedRealtime() - appStartAt));
+                }
                 recoverOutboxOnce();
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
@@ -401,8 +410,9 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(META_JS, null);
                 if (splashView != null && !pageLoaded) {
                     pageLoaded = true;
-                    long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
+                    long elapsed = android.os.SystemClock.elapsedRealtime() - splashStart;
+                    android.util.Log.i("NOVA_STARTUP", "splash_visible_ms=" + elapsed);
+                    long wait = 0L; // لا نفرض انتظارًا اصطناعيًا بعد جاهزية صفحة الشات.
                     view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
                 }
             }
@@ -2693,7 +2703,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28) {
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, PERMISSION_REQUEST);
         }
-        splashStart = System.currentTimeMillis();
+        splashStart = android.os.SystemClock.elapsedRealtime();
         boolean hasSplash = false;
         try { getAssets().open("www/splash.html").close(); hasSplash = true; } catch (Exception ignored) {}
         if (hasSplash) {
