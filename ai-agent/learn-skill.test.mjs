@@ -31,8 +31,7 @@ const CODE = [
   sliceLine('var NV_SKILL_LAST='),
   sliceFn('nvBridge'),
   'async ' + sliceFn('nvSkillPersist'),
-  sliceFn('nvSkillResult'),
-  sliceSpan('/* NOVA_SKILL_VERIFIED_OVERRIDE', '</script>')
+  sliceFn('nvSkillResult')
 ].join('\n');
 
 const TOOLS = [
@@ -142,9 +141,9 @@ test('حفظ في ملف + قراية تانية: «اتعلمت» بتظهر ب
   assert.match(saved, /أعدت قراءة الملف/);
 });
 
-test('bridge echo is not proof: an empty second read must fail and never claim learning', async () => {
+test('an empty native read-back cannot be replaced by the write response echo', async () => {
   const android = {
-    skillSave: () => JSON.stringify({ ok: true, id: 'mine-empty', path: 'mine-empty.md', bytes: Buffer.byteLength(STEPS, 'utf8'), text: STEPS, tools: ['open_url', 'save_note'] }),
+    skillSave: () => JSON.stringify({ ok: true, id: 'mine-empty', path: 'mine-empty.md', bytes: Buffer.byteLength(STEPS, 'utf8'), text: STEPS }),
     skillRead: () => ''
   };
   const b = box(android);
@@ -154,7 +153,7 @@ test('bridge echo is not proof: an empty second read must fail and never claim l
   assert.equal(vm.runInContext('NV_SKILL_LAST', b), null);
 });
 
-test('missing skillRead bridge cannot be replaced by the echoed write payload', async () => {
+test('a missing native reader cannot count as an installed skill', async () => {
   const android = {
     skillSave: () => JSON.stringify({ ok: true, id: 'mine-no-reader', path: 'mine-no-reader.md', bytes: Buffer.byteLength(STEPS, 'utf8'), text: STEPS })
   };
@@ -174,7 +173,7 @@ test('الملف اتكتب ورجع مختلف: مفيش «اتعلمت» وم�
   b.__a = { name: 'مهارة', instructions: STEPS };
   const r = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);try{await nvSkillPersist({name:d.name,text:d.text},d);return "saved";}catch(e){return "threw:"+String(e.nvWhy||e.message);}})()', b);
   assert.match(r, /threw:/);
-  assert.match(r, /مش زي ما كتبناه/);
+  assert.match(r, /مختلف/);
 });
 
 test('الجسر رفض: السبب بيوصل زي ما هو، ومفيش ادعاء تعلّم', async () => {
