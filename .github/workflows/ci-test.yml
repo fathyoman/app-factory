@@ -25,6 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Install jq for publish-gate tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
       - name: بوابة توافق الحزمة — إيجابي وسلبي (شرط للدمج)
         # ٢٧ ديسمبر: الجيل اللي على أجهزة الناس هو اللي بيقبل الحزمة، مش كودنا. الخطوة دي
         # بتتأكد إن أداة الفحص نفسها شغالة: بتقبل صفحة سليمة، وبترفض v180 (اللي اترفضت على
