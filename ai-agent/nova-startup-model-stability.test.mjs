@@ -9,7 +9,7 @@ const manager = readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/l
 test('model selection refresh reads status without rebuilding both large model lists', () => {
   assert.match(html, /function brainRefresh\(skipModelPaint\)/);
   assert.match(html, /if\(!skipModelPaint\)\{try\{nvBrainPaint\(_sel\);\}/);
-  assert.match(html, /setTimeout\(function\(\)\{\s*\/\* Read back the native choice without rebuilding both 57-row model lists a second time\. \*\/\s*try\{brainRefresh\(true\);\}/);
+  assert.match(html, /setTimeout\(function\(\)\{\s*try\{brainRefresh\(true\);\}/);
 });
 
 test('unexpected asynchronous model load failures are retained and exposed to the screen', () => {
