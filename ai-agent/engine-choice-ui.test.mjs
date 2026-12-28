@@ -27,7 +27,7 @@ function fn(name) {
 function sandbox(statusJson) {
   const said = [];
   const g = { console, said, document: { getElementById: () => null }, nvSay: (t) => said.push(t), netWhy: () => '',
-    brainB: () => ({ statusJson: () => statusJson, setEngineKind: (v) => { g.setTo = v; return true; } }) };
+    brainB: () => ({ statusJson: () => statusJson, setEngineKind: (v) => { g.setTo = v; return true; }, engineSwitchStatus: () => JSON.stringify({ state: 'ready', target: g.setTo, error: '' }) }) };
   const src = ['nvRepaintAll', 'nvEnginePaint', 'nvEngineSet', 'nvLitertRowState'].map(fn).join('\n');
   const run = new Function('g', 'with(g){' + src + '\nreturn {nvEnginePaint:nvEnginePaint,nvEngineSet:nvEngineSet,nvLitertRowState:nvLitertRowState};}');
   return { api: run(g), g };
