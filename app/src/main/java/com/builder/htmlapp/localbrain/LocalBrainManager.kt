@@ -188,9 +188,25 @@ class LocalBrainManager(
             /* The numbers a failure has to carry: how long the prompt was, the budget the engine
                was given, and which manager and state answered. Without them the only record of a
                refused prompt was the exception's name. */
-            val msg = "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
-                " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
-            synchronized(lock) { failureCount++; lastError = msg; log.add(msg) }
+            val templateUnsupported = t is IllegalStateException &&
+                t.message.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم")
+            val msg = if (templateUnsupported) {
+                t.message.orEmpty().take(240)
+            } else {
+                "generation failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}" +
+                    " [manager#$id state=$state promptChars=${prompt.length} maxTokens=$maxTokens]"
+            }
+            synchronized(lock) {
+                failureCount++
+                lastError = msg
+                log.add(msg)
+                if (templateUnsupported) {
+                    closeQuietly(engine)
+                    engine = null
+                    state = BrainState.ERROR
+                    slot.release(slotKey)
+                }
+            }
             return GenResult.Failed(msg, FailureKind.ENGINE)
         } finally {
             synchronized(lock) {
