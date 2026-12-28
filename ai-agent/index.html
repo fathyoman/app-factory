@@ -6196,7 +6196,7 @@ function personaPaint(){
   });
 }
 function personaName(){try{return String(personaCfg().name||'نوفا');}catch(e){return 'نوفا';}}
-function personaLead(){
+function personaLead(userText){
   var c=personaCfg();
 
   var s='أنت "'+personaName()+'"، مساعد عربي ذكي على موبايل فتحي محمد، وهو اللي بيطوّرك وبيراجع شغلك. اللي بتكلمه هو فتحي؛ ماتناديهوش باسم من عندك.';
@@ -6231,6 +6231,11 @@ function personaLead(){
      أو أداة) ياخدهم بنفس الشكل. فتحي: «حتى لو الموديل اتغير، يبقى برضه عارف». مفيش فرع بيستثنى. */
   var _selfTail='';
   try{var _k=nvSelfKernel();if(_k){_selfTail='\n\n'+_k;}}catch(e){}
+  /* One turn-aware behavior layer for keyboard, dictation, voice and Live.
+     It adjusts conversational approach only; tool routing and permissions remain elsewhere. */
+  if(typeof userText==='string'&&userText.trim()&&window.NovaPersonality){
+    try{var _pt=NovaPersonality.turn(readPersonalityProfile(),userText);if(_pt&&_pt.guidance){s+=' '+_pt.guidance;}}catch(e){}
+  }
   return s+_selfTail;
 }
 /* سياق اليوم: كل رسالة بتتسجل في قايمة اليوم، والقايمة بتتصفّر لوحدها مع أول رسالة في يوم جديد. */
@@ -16058,7 +16063,7 @@ function nvTurnPrompt(p){
 }
 
     var _selfImg=selfImageBlock();
-    var sys=nvTurnPrompt({identityTurn:identityTurn, lead:personaLead(), kernel:selfKernel()+(_selfImg?'\n\n'+_selfImg:''), dry:dryOn(), identity:capIdentity(), tools:capBlock(_nvRt.names), rules:capRules(), profile:profileBlock(), skills:skillBlock+(localStorage.getItem('aiSkills')||''), pre:_pre});
+    var sys=nvTurnPrompt({identityTurn:identityTurn, lead:personaLead(text), kernel:selfKernel()+(_selfImg?'\n\n'+_selfImg:''), dry:dryOn(), identity:capIdentity(), tools:capBlock(_nvRt.names), rules:capRules(), profile:profileBlock(), skills:skillBlock+(localStorage.getItem('aiSkills')||''), pre:_pre});
     if(liveOn){sys+=' أنت دلوقتي في مكالمة صوتية مع فتحي وأنت صاحبه المقرب مش روبوت. اتكلم بالعامية المصرية الطبيعية زي صاحب بيرد في التليفون: جملة لـ3 جمل بالكتير، بدون قوائم ولا ترقيم ولا رموز ولا ماركداون ولا لينكات. افهم قصده حتى لو كلامه ناقص أو فيه أخطاء تفريغ صوت، ولو الطلب مش واضح اسأله سؤال واحد قصير، وممنوع تقفل الرد بسؤال ثابت أو بسؤال عن لو عايز حاجة تانية. لو قاطعك أو غيّر الموضوع اتبعه على طول. استخدم اللي تعرفه عنه من الملاحظات والذاكرة بشكل طبيعي. للحاجات الدقيقة (حساب، وقت، تذكير، ملاحظة) استخدم الأدوات وقول النتيجة بصوت بسيط.';}
     if(!identityTurn){sys+=' اتكلم بمصري بسيط وطبيعي زي ما الناس بتتكلم فعلا. ممنوع تخترع أمثال أو تعبيرات غريبة أو جمل مالهاش معنى، ولو مش متأكد من تعبير استخدم كلمة عادية. جاوب على اللي اتسأل عليه بالظبط وبشكل مباشر. لو رسالته قصيرة أو مش واضحة (زي كلمة واحدة) اسأله قصده إيه بجملة بسيطة.';}
     try{if(window.NovaGrounding){var _nvNow=Date.now();var _nvClock=NovaGrounding.format(NovaGrounding.localClock(_nvNow),_nvNow);if(_nvClock){sys+='\n\n'+_nvClock;}}}catch(e){}
