@@ -44,9 +44,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4019
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13929
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13952
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16762
+- **الشاشة الحية** (live) — ai-agent/index.html:16785
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -281,7 +281,7 @@
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): storageScan, storageDeleteCandidate, jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
@@ -473,7 +473,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (96)
+## الأدوات (98)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -572,6 +572,8 @@
 | net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
 | make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
 | my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
+| nova_storage_scan | فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التط |  |
+| nova_storage_delete_candidate | بعد عرض تقرير التخزين، امسح ملفًا مؤقتًا قديمًا واحدًا فقط من قائمة الملفات التي حددتها نوفا صراحة بأنه safeToDelete=tru |  |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
