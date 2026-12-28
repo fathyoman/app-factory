@@ -36,12 +36,13 @@ test('the copy never throws into the chat path', () => {
 });
 
 test('the one-time move does not delete the source', () => {
-  const fn = grab('nvRecallMigrate = async function(){', '</script>');
+  const fn = grab('nvRecallMigrate = async function(){', '/* ===== init (with v2 migration) ===== */');
   for (const bad of ['clearAll', 'deleteDatabase', 'DB.clear', 'removeItem(\'aiSqliteMig\'']) {
     assert.ok(!fn.includes(bad), 'the move touches the source: ' + bad);
   }
   assert.ok(fn.includes("localStorage.setItem('aiSqliteMig','1')"), 'the move never records that it finished');
-  assert.ok(fn.includes('DB.page(after,200)'), 'the move does not page through IndexedDB');
+  assert.ok(fn.includes('pageRows(after,200)'), 'the move does not page through IndexedDB');
+  assert.ok(fn.includes('openCursor('), 'the move still materializes all IndexedDB rows');
   assert.ok(fn.includes('addBatch(payload)'), 'the move does not send the batch to the native queue');
   assert.ok(fn.includes('polls<1200'), 'the move does not wait for native batch completion');
   assert.ok(!fn.includes('DB.all()'), 'the move materializes the entire chat history');
@@ -83,7 +84,7 @@ test('the native side is a guarded bridge with a batch entry', () => {
   assert.ok(batch.includes('io.execute'), 'batch insert still runs synchronously on the WebView thread');
   assert.ok(batch.includes('return -1'), 'the page has no pending state to poll');
   assert.ok(batch.includes('batchResult = -2'), 'batch failure is not surfaced to the page');
-  assert.ok(page.includes('DB.page = function'), 'the history migration still loads all rows at once');
+  assert.ok(fn.includes('openCursor('), 'the history migration still loads all rows at once');
   assert.ok(!bridge.includes('clearAll'), 'the bridge can delete the copy');
 });
 
