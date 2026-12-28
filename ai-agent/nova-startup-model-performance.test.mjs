@@ -82,6 +82,14 @@ test('native model status returns immediately and refreshes expensive probes on 
   assert.match(brain, /GgufBrain\.setTierOverride\(app, selected\)\s*invalidateStatusCache\(\)/);
 });
 
+test('ready checks reuse the asynchronous snapshot instead of scanning model files on WebView', () => {
+  const start = brain.indexOf('fun ready(): Boolean');
+  const end = brain.indexOf('/**', start);
+  const body = brain.slice(start, end);
+  assert.match(body, /JSONObject\(statusJson\(\)\)/);
+  assert.doesNotMatch(body, /GgufBrainInstall|BrainModelInstall|EngineReady/);
+});
+
 test('offline tier rejection is returned to the picker and shown to the user', () => {
   assert.match(brain, /fun setTier\(tier: String\): Boolean/);
   assert.match(brain, /tier selection refused/);
