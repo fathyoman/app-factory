@@ -8,9 +8,9 @@ import java.io.File
 /**
  * The on-device brain on llama.cpp (MIT), through the JNI shim in app/src/main/cpp-llama/llama_jni.c.
  *
- * CPU only. Context 2048 to start, as decided. Thinking is off by default: the Qwen3 chat template
- * honours a "/no_think" line in the system turn, and any thinking block that still arrives is removed
- * before the reply is shown, so a short question gets a short answer.
+ * CPU only. Context 2048 to start, as decided. The engine applies the chat template embedded in each
+ * GGUF through llama.cpp; Qwen3 has a guarded Kotlin fallback with "/no_think". Unsupported templates
+ * are refused instead of silently receiving Qwen3 ChatML. Thinking blocks are removed before display.
  *
  * One honest limit: llama_decode cannot be interrupted from Java, so [timeoutMs] is advisory. The
  * caller runs this on its own thread and shows progress; when the native call returns, its text is
@@ -483,8 +483,8 @@ class GgufEngine(
 }
 
 /**
- * The Qwen3 chat template, built here rather than in C so it is plain Kotlin that a unit test can
- * read: ChatML turns, and "/no_think" in the system turn to switch thinking off.
+ * Explicit fallback for the pinned Qwen3 family only. Other GGUFs must use the template embedded in
+ * their own model through llama.cpp; this builder must never be applied to an unrelated architecture.
  */
 object Qwen3Prompt {
     private const val IM_START = "<|im_start|>"
