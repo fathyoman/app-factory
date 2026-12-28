@@ -176,14 +176,15 @@ public class NovaAccessibilityService extends AccessibilityService {
             number.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
             number.setTextSize(Math.max(18f, bitmap.getWidth() / 42f));
 
-            for (int i = 0; i < rendered.getNodes().size(); i++) {
-                DslNode node = rendered.getNodes().get(i);
+            for (int i = 0; i < captureNodes.size(); i++) {
+                DslNode node = captureNodes.get(i);
                 float l = node.getLeft() * sx, t = node.getTop() * sy;
                 float rr = node.getRight() * sx, b = node.getBottom() * sy;
                 String raw = (node.getText() == null ? "" : node.getText()) + " " +
                         (node.getContentDescription() == null ? "" : node.getContentDescription()) + " " +
                         (node.getHint() == null ? "" : node.getHint());
-                boolean redact = com.builder.htmlapp.engine.ScreenshotPrivacy.INSTANCE.mustRedact(\n                        node.isPassword(), node.getEditable(), raw);
+                boolean redact = com.builder.htmlapp.engine.ScreenshotPrivacy.INSTANCE.mustRedact(
+                        node.isPassword(), node.getEditable(), raw);
                 if (redact) {
                     canvas.drawRect(l, t, rr, b, mask);
                 } else {
