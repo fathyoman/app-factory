@@ -865,15 +865,9 @@ public class MainActivity extends Activity {
                     return "{\"ok\":false,\"code\":\"bad_path\",\"why\":\"محتاج مسار الملف\","
                         + "\"hint\":\"نادِ read_file من غير مسار وأنا أفتح لك منتقي الملفات\"}";
                 }
-                /* The app's own folders and the files it ships inside itself need no permission;
-                   anything else does, and saying which permission is the difference between
-                   «مفيش ملف» and the truth. The asset check runs first: a page file the app carries
-                   must never be refused for a storage permission it does not need. */
-                final boolean assetPath = !com.builder.htmlapp.NovaFilePaths.isContentUri(p)
-                    && !p.startsWith("/") && readAssetText(p) != null;
-                if (com.builder.htmlapp.NovaFilePaths.needsStoragePermission(p,
-                        com.builder.htmlapp.NovaFilePaths.isContentUri(p), isInsideAppStorage(p),
-                        assetPath, canReadAllFiles())) {
+                /* The app's own folders need no permission; anything else does, and saying which
+                   permission is the difference between «مفيش ملف» and the truth. */
+                if (!com.builder.htmlapp.NovaFilePaths.isContentUri(p) && !isInsideAppStorage(p) && !canReadAllFiles()) {
                     return readFileNoPermission();
                 }
                 final String[] out = new String[] { "" };

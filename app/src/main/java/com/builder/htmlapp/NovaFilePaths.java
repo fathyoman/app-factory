@@ -120,27 +120,6 @@ public final class NovaFilePaths {
         return b.toString();
     }
 
-    /**
-     * هل المسار ده محتاج صلاحية «الوصول لكل الملفات» قبل ما نحاول نقراه؟
-     *
-     * <p>٢٨ ديسمبر: بوابة الصلاحية كانت بتتنفذ قبل محاولة الـassets، فمسار زي
-     * {@code www/nova-skills.js} — ملف جوه التطبيق نفسه — كان بيترد عليه «التطبيق مش عنده وصول
-     * لكل الملفات» وهو مش محتاج صلاحية أصلًا. الـassets بتتقرا بالـAssetManager، والصلاحية
-     * مالهاش دعوة بيها؛ الصلاحية للتخزين بس.
-     *
-     * @param path            المسار اللي الموديل كتبه
-     * @param contentUri      المسار content:// أو file://
-     * @param insideApp       المسار جوه مجلدات التطبيق
-     * @param assetExists     المسار موجود جوه الـAPK
-     * @param canReadAllFiles الصلاحية مفتوحة
-     */
-    public static boolean needsStoragePermission(String path, boolean contentUri, boolean insideApp,
-                                                 boolean assetExists, boolean canReadAllFiles) {
-        if (path == null || path.trim().isEmpty()) { return false; }
-        if (contentUri || insideApp || assetExists) { return false; }
-        return !canReadAllFiles;
-    }
-
     private static String trimSlash(String s) {
         String t = s == null ? "" : s.trim();
         while (t.length() > 1 && t.endsWith("/")) { t = t.substring(0, t.length() - 1); }
