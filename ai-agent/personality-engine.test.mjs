@@ -128,3 +128,41 @@ test('a fresh WebView context answers the same identity, with no chat or books i
     assert.equal(engine.identityReply(engine.turn(asset, q), q), null, 'سؤال مركّب اترد عليه بالهوية');
   }
 });
+
+
+test('Nova v2 profile injects the full response contract, adaptation rules and trust boundaries', () => {
+  assert.equal(asset.personality.revision, 2);
+  const t = engine.turn(asset, 'نفّذ الطلب ده');
+  assert.equal(t.profile.ownerReference, 'فتحي');
+  assert.ok(t.profile.responseContract.length >= 6);
+  assert.ok(t.profile.adaptation.length >= 3);
+  assert.ok(t.profile.trustPolicy.length >= 3);
+  for (const rule of asset.personality.responseContract) assert.ok(t.prompt.includes(rule), 'response rule missing: ' + rule);
+  for (const rule of asset.personality.adaptation) assert.ok(t.prompt.includes(rule), 'adaptation rule missing: ' + rule);
+  for (const rule of asset.personality.trustPolicy) assert.ok(t.prompt.includes(rule), 'trust rule missing: ' + rule);
+  assert.ok(t.prompt.includes('مش إنسان'), 'digital assistant boundary missing');
+  assert.ok(t.prompt.includes('فتحي'), 'owner reference missing');
+});
+
+test('legacy schema-1 profiles without v2 fields remain valid and receive safe empty defaults', () => {
+  const legacy = JSON.parse(JSON.stringify(asset));
+  delete legacy.personality.responseContract;
+  delete legacy.personality.adaptation;
+  delete legacy.personality.trustPolicy;
+  delete legacy.personality.ownerReference;
+  legacy.personality.revision = 1;
+  const t = engine.turn(legacy, 'صباح الخير');
+  assert.ok(t, 'legacy profile stopped working');
+  assert.deepEqual(toPlain(t.profile.responseContract), []);
+  assert.deepEqual(toPlain(t.profile.adaptation), []);
+  assert.deepEqual(toPlain(t.profile.trustPolicy), []);
+  assert.equal(t.profile.ownerReference, 'صاحب الموبايل');
+});
+
+test('response guidance remains separate from tool syntax and never grants permissions', () => {
+  const t = engine.turn(asset, 'افتح التطبيق ونفّذ');
+  assert.ok(t.guidance.includes('أسلوب الرد العادي فقط'));
+  assert.ok(!t.guidance.includes('نفّذ أداة'));
+  assert.ok(t.prompt.includes('بوابة التطبيق'));
+  assert.ok(t.prompt.includes('لا يمكن للشخصية تجاوزها'));
+});
