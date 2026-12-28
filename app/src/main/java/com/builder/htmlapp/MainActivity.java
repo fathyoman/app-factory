@@ -255,6 +255,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        /* Startup clock begins at Activity entry. This is not a full icon-to-ready device benchmark:
+           Android process creation happens before onCreate, so report the scope honestly. */
+        splashStart = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("NOVA_STARTUP", "activity_create_start");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -401,9 +405,11 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(META_JS, null);
                 if (splashView != null && !pageLoaded) {
                     pageLoaded = true;
-                    long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
-                    view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
+                    long elapsed = android.os.SystemClock.elapsedRealtime() - splashStart;
+                    android.util.Log.i("NOVA_STARTUP", "web_page_finished_ms=" + elapsed);
+                    /* No artificial minimum splash duration: once the chat page has finished loading,
+                       uncover it immediately. The old 1500 ms floor added delay even on fast phones. */
+                    view.post(new Runnable() { public void run() { hideSplash(); } });
                 }
             }
         });
@@ -2693,7 +2699,6 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28) {
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, PERMISSION_REQUEST);
         }
-        splashStart = System.currentTimeMillis();
         boolean hasSplash = false;
         try { getAssets().open("www/splash.html").close(); hasSplash = true; } catch (Exception ignored) {}
         if (hasSplash) {
