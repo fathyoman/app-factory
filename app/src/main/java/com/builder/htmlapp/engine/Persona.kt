@@ -94,7 +94,7 @@ object Persona {
         val out = ArrayList<String>()
         for (i in 0 until a.length()) {
             val v = a.optString(i).trim()
-            if (v.isNotEmpty() && v.length <= 240 && out.size < 8) { out.add(v) }
+            if (v.isNotEmpty() && v.length <= 240 && out.size < 16) { out.add(v) }
         }
         return out
     }
@@ -126,7 +126,7 @@ object Persona {
             b.append(" حدود الثقة والأمان: ").append((trust + sensitive).joinToString("، ")).append('.')
         }
         val relationship = personality?.optJSONObject("relationship")?.optString("guidance").orEmpty().trim()
-        if (relationship.isNotEmpty() && relationship.length <= 240) { b.append(' ').append(relationship) }
+        if (relationship.isNotEmpty() && relationship.length <= 480) { b.append(' ').append(relationship) }
         return b.toString()
     }
 
