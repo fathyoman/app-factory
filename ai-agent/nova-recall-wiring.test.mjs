@@ -56,6 +56,14 @@ test('a stopped move is retried, not marked done', () => {
   assert.ok(stopAt >= 0 && doneAt > stopAt, 'a failed move marks itself done before it stops');
 });
 
+test('the history migration is queued after first paint instead of blocking chat readiness', () => {
+  const fn = grab('async function nvRecallMigrate(', '</script>');
+  assert.ok(fn.includes("window.__nvRecallMigrationRunning=true"), 'no duplicate-run guard');
+  assert.ok(fn.includes("setTimeout(async function()"), 'the migration starts on the chat hot path');
+  assert.ok(fn.includes('},1200)'), 'the migration does not wait until the chat has rendered');
+  assert.ok(fn.includes("return 'queued'"), 'boot still waits for all history writes');
+});
+
 test('the move runs after the chat is ready, and its failure is contained', () => {
   const boot = grab('/* ===== init (with v2 migration) ===== */', 'await loadRecent();');
   assert.ok(boot.includes('await nvRecallMigrate()'), 'the move never runs');
