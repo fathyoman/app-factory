@@ -16726,8 +16726,8 @@ function nvBargeWindowStart(){
     if(!liveOn||liveMuted){return;}
     if(!nvBargeSpeaking()){nvBargeWindowStop();return;}
     if(window.__nvBargeWin){return;}
-    /* ميزانية زمنية مش عدد نوافذ: إجابة طويلة (دقيقة مثلًا) لازم تقدر تتقاطع في آخرها كمان،
-       وفي نفس الوقت مفيش فتح مايك مالوش نهاية. */
+    /* مفيش سقف زمني للكلام: نافذة المايك بتتقفل بعد ٢.٥ ثانية وتُفتح من جديد طالما الصوت شغال؛
+       أول ما liveState يخرج من speaking، nvBargeWindowStop بتقفلها. */
     if(!window.Mic){return;}
     if((window.__nvBargeMicFails||0)>3){return;}
     window.__nvBargeTries++;
