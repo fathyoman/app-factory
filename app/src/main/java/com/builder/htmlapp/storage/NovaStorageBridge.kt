@@ -17,7 +17,7 @@ class NovaStorageBridge(private val activity: Activity, private val trusted: () 
     private fun roots(): List<Pair<File, String>> {
         val c = activity.applicationContext
         val out = linkedMapOf<String, Pair<File, String>>()
-        fun add(f: File?, label: String) { if (f != null) out[f.absoluteFile.normalize().path] = f to label }
+        fun add(f: File?, label: String) { if (f != null) out[f.absoluteFile.path] = f to label }
         add(c.filesDir, "بيانات التطبيق"); add(c.cacheDir, "الكاش")
         add(c.codeCacheDir, "كاش الكود"); add(c.noBackupFilesDir, "ملفات التطبيق")
         c.getExternalFilesDirs(null).forEachIndexed { i, f -> add(f, if (i == 0) "ملفات التطبيق الخارجية" else "تخزين خارجي إضافي") }
