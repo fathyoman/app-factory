@@ -183,7 +183,7 @@ public class NovaAccessibilityService extends AccessibilityService {
                 String raw = (node.getText() == null ? "" : node.getText()) + " " +
                         (node.getContentDescription() == null ? "" : node.getContentDescription()) + " " +
                         (node.getHint() == null ? "" : node.getHint());
-                boolean redact = node.isPassword() || node.getEditable() || ScreenDsl.INSTANCE.looksSensitive(raw);
+                boolean redact = com.builder.htmlapp.engine.ScreenshotPrivacy.INSTANCE.mustRedact(\n                        node.isPassword(), node.getEditable(), raw);
                 if (redact) {
                     canvas.drawRect(l, t, rr, b, mask);
                 } else {
