@@ -34,7 +34,7 @@ object EngineSwitch {
     fun apply(kind: EngineKind, stop: () -> Unit, save: (EngineKind) -> Boolean): Boolean {
         /* The stop runs even when the save fails: an engine that is no longer the choice must not keep
            answering, and a failed save leaves the old value in the prefs, which is the one to reload. */
-        try { stop() } catch (_: Throwable) { }
+        stop()
         return save(kind)
     }
 }
