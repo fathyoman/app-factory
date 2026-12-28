@@ -58,12 +58,15 @@ class SeeWithMeService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    // Separate from the task worker: control speech must be transcribed while a model call is blocked.
+    private val commandWorker = Executors.newSingleThreadExecutor()
+    @Volatile private var activeLoop: AgentLoop? = null
     private lateinit var wm: WindowManager
     private lateinit var speech: NovaSpeech
     private var strip: LinearLayout? = null
     private var stripText: TextView? = null
     private var audio: AudioSession? = null
-    private var busy = false
+    @Volatile private var busy = false
     private var speakingUntil = 0L
     private var stopped = false
 
@@ -116,6 +119,8 @@ class SeeWithMeService : Service() {
         MicOwner.release(TOKEN, "see-with-me-stop")
         hideStrip()
         try { speech.cancelAll(); speech.shutdown() } catch (_: Throwable) { }
+        activeLoop?.cancel()
+        commandWorker.shutdownNow()
         worker.shutdownNow()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -190,11 +195,11 @@ class SeeWithMeService : Service() {
         file.delete()
         if (stopped) return
         if (System.currentTimeMillis() < speakingUntil) return
-        /* وهو بينفذ مهمة طويلة، الصوت مش بيتجاهل خالص: «اقفلي» لازم تشتغل في أي لحظة. */
+        /* أثناء المهمة: التفريغ والتحكم على عامل مستقل، لا ينتظر انتهاء استدعاء الموديل. */
         if (busy) {
-            worker.execute {
-                val t = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
-                if (SeeWithMe.parse(t).cmd == SeeWithMe.Cmd.STOP) { say("قفلت."); stopSelf() }
+            commandWorker.execute {
+                val text = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
+                if (text.isNotBlank()) handleImmediate(ImmediateVoiceCommands.parse(text))
             }
             return
         }
@@ -202,7 +207,7 @@ class SeeWithMeService : Service() {
         worker.execute {
             try {
                 val t = NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)
-                val text = t?.text?.trim().orEmpty()
+                val text = t?.text?.trim().orEmpty();
                 /* ممنوع السكوت: مفيش نص = بنقولها. السكوت كان أسوأ عيب في المسار. */
                 if (text.isEmpty()) { say("مسمعتكش، قولي تاني"); return@execute }
                 if (t != null && t.confidence > 0 && t.confidence < 0.45) {
@@ -210,7 +215,9 @@ class SeeWithMeService : Service() {
                     return@execute
                 }
                 note("سمعت: " + text)
-                act(SeeWithMe.parse(text))
+                val immediate = ImmediateVoiceCommands.parse(text)
+                if (immediate.kind != ImmediateVoiceCommands.Kind.NONE) handleImmediate(immediate)
+                else act(SeeWithMe.parse(text))
             } catch (_: Throwable) {
             } finally {
                 busy = false
@@ -281,14 +288,55 @@ class SeeWithMeService : Service() {
                 com.builder.htmlapp.net.NovaNet.isOffline(this)
             )
             val loop = AgentLoop(client, NovaUiController(this), 12)
+            activeLoop = loop
             loop.audit = NovaCommands.actionLog(this)
-            loop.run(task) { line -> note(line) }
+            try { loop.run(task) { line -> note(line) } } finally { if (activeLoop === loop) activeLoop = null }
         } catch (t: Throwable) {
             "وقفت: " + t.javaClass.simpleName
         }
         if (!stopped) {
             MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
             say(out)
+        }
+    }
+
+    /** Fast local controls: never call a model or wait behind the task executor. */
+    private fun handleImmediate(command: ImmediateVoiceCommands.Command) {
+        when (command.kind) {
+            ImmediateVoiceCommands.Kind.STOP -> {
+                activeLoop?.cancel()
+                say("وقفت المهمة فورًا.")
+            }
+            ImmediateVoiceCommands.Kind.WAIT -> {
+                activeLoop?.pause()
+                say("وقفت مؤقتًا. قولي كمّلي لما تحبي.")
+            }
+            ImmediateVoiceCommands.Kind.RESUME -> {
+                activeLoop?.resume()
+                say("كمّلت.")
+            }
+            ImmediateVoiceCommands.Kind.SILENCE -> {
+                try { speech.cancelAll() } catch (_: Throwable) { }
+                speakingUntil = 0L
+                note("أوقفت الكلام الصوتي")
+            }
+            ImmediateVoiceCommands.Kind.CLOSE_APP -> {
+                activeLoop?.cancel()
+                val ok = NovaAccessibilityService.instance?.home() == true
+                say(if (ok) "خرجت للشاشة الرئيسية. أندرويد مش بيسمحلي أفرض إغلاق تطبيق تاني." else "مش قادرة أخرج للتطبيق الرئيسي دلوقتي.")
+            }
+            ImmediateVoiceCommands.Kind.STOP_ALL -> {
+                activeLoop?.cancel()
+                say("هوقف وضع التحكم كله.")
+                handler.postDelayed({ stopSelf() }, 250L)
+            }
+            ImmediateVoiceCommands.Kind.STATUS -> {
+                say(if (busy) "أنا بنفذ مهمة. تقدري تقولي وقف في أي لحظة." else "أنا مستنية أمرك.")
+            }
+            ImmediateVoiceCommands.Kind.SPLIT_SCREEN -> {
+                say("قراءة التطبيقين في الشاشة المقسومة لسه مش متوصلة.")
+            }
+            ImmediateVoiceCommands.Kind.NONE -> Unit
         }
     }
 
