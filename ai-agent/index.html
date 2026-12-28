@@ -6460,6 +6460,7 @@ function showWelcome(){
 
 /* ===== tools ===== */
 var TOOLS=[{function_declarations:[
+ {name:'nova_storage_delete_candidate',description:'بعد عرض تقرير التخزين، امسح ملفًا مؤقتًا قديمًا واحدًا فقط من قائمة الملفات التي حددتها نوفا صراحة بأنه safeToDelete=true. لا تستخدمها للنماذج أو قواعد البيانات أو ملفات التطبيق. لازم تأكيد المستخدم على شاشة الهاتف.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'المسار الكامل للملف المؤقت الذي ظهر في تقرير الفحص'}},required:['path']}},
  {name:'nova_storage_scan',description:'فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التطبيق فقط. لا تحذف شيئًا أثناء الفحص.',parameters:{type:'OBJECT',properties:{}}},
  {name:'day_digest',description:'What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did today, what he asked earlier today, or to remember a thing from earlier in the day without making him repeat it.',parameters:{type:'OBJECT',properties:{}}},
  {name:'capabilities',description:'List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked by a permission or a setting, and the live switch states (app bridge, network, keys saved, exact alarm, book pack). Call this before telling the user that something is impossible or that no such tool exists.',parameters:{type:'OBJECT',properties:{}}},
@@ -9117,6 +9118,13 @@ async function novaY(name,a){
 }
 function novaX(name,a){
   a=a||{};
+  if(name==='nova_storage_delete_candidate'){
+    var candidatePath=String(a.path||'');
+    if(!candidatePath||!window.confirm('تمسح الملف المؤقت ده؟\n'+candidatePath+'\n\nالحذف نهائي، ومسموح فقط للملفات المؤقتة القديمة التي ظهرت كقابلة للمسح.')){return nvToolFail('denied','المسح اتلغى أو لم يتم تأكيده.');}
+    if(!window.NovaStorage||!NovaStorage.deleteCandidate){return nvToolFail('missing_bridge','زر المسح الآمن مش متاح في النسخة دي.');}
+    var deleted=String(NovaStorage.deleteCandidate(candidatePath,true)||'');
+    return deleted.indexOf('اتمسح')===0?nvToolOk(deleted):nvToolFail('tool_error',deleted||'فشل المسح');
+  }
   if(name==='nova_storage_scan'){
     if(!window.NovaStorage||!NovaStorage.scan){return nvToolFail('missing_bridge','فحص التخزين مش متاح في النسخة دي.');}
     try{
