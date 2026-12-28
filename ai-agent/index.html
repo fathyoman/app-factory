@@ -23123,6 +23123,25 @@ function nvSkillResult(saved,d){
   if(d.missing&&d.missing.length){lines.push('وفيها خطوة بأداة مش موجودة عندي ('+d.missing.join(', ')+') — الخطوة دي غير قابلة للتنفيذ حاليًا.');}
   return lines.join('\n');
 }
+
+/* Chat prompt hot path: do not synchronously open the large knowledge DB or stat all book parts
+   for every user message. The books screen still reads NovaKnowledge.status() on demand. */
+function nvSelfState(){
+  var L=[];
+  try{
+    var st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');
+    if(st&&typeof st.backendInUse==='string'){
+      var b=String(st.backendInUse||'').toLowerCase();
+      L.push('المحرك: '+(b==='none'||!b?'مفيش موديل محمّل':(b.indexOf('gpu')>=0||b.indexOf('opencl')>=0?'كارت الرسوميات':(b.indexOf('cpu')>=0?'المعالج (الكارت مش مستخدم)':st.backendInUse))));
+    }
+    if(st&&st.state){L.push('حالة دماغ نوفا: '+String(st.state));}
+  }catch(e){}
+  /* KnowledgeBridge.status() is deliberately omitted here: it opens SQLite and checks the
+     shipped/downloaded book-part files. That work belongs to the explicit library screen, not
+     every prompt build. */
+  try{if(typeof offMode!=='undefined'&&offMode){L.push('الوضع بدون نت: شغال');}}catch(e){}
+  return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
+}
 </script>
 </body>
 </html>
