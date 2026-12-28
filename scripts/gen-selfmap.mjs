@@ -242,11 +242,14 @@ const settings = [...new Set([...page.matchAll(/localStorage\.(?:getItem|setItem
    «مش في الخريطة» وهو موجود ومتركّب. سطره بيقول حالته بس — القاعدة إنه ما يعرضش كلام حد. */
 const widgetProvider = 'app/src/main/java/com/builder/htmlapp/NovaWidget.java';
 const widgetLayout = 'app/src/main/res/layout/nova_widget.xml';
+const quickTileProvider = 'app/src/main/java/com/builder/htmlapp/NovaQuickTalkTileService.java';
 read(widgetProvider);
 read(widgetLayout);
+read(quickTileProvider);
 const parts = [
   { kind: 'part', id: 'NovaWidget', label: 'الويدجت اللي على شاشة القفل — حالة بس (جاهزة / بتفكر + ثواني / خلصت)', where: widgetProvider },
   { kind: 'part', id: 'nova_widget', label: 'شكل الويدجت اللي بيتحط على الشاشة', where: widgetLayout },
+  { kind: 'part', id: 'NovaQuickTalkTileService', label: 'بلاطة نوفا في الإعدادات السريعة — تفتح الكلام السريع', where: quickTileProvider },
 ];
 
 // ---- الأدوات: من جدول الأدوات في الصفحة نفسه، مش من قايمة مكتوبة بإيد ----
