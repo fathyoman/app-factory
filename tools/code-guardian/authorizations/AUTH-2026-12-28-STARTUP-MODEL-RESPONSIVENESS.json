@@ -11,7 +11,7 @@
   ],
   "accept": {
     "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d2bfeaba04e30fda6c7cb7fb0e7f0fc5f6cd01af0f8e5f445880458950d38b0b",
-    "ai-agent/index.html": "df730e02690014d1d65d3759f617a3f412712602903d702efb52adbaa52588bd"
+    "ai-agent/index.html": "8e5e7586e25189c4370949730f8abe0c51650cfe6577625b3e22b683ca4630bb"
   },
   "reason": "إصلاح بطء فتح التطبيق وثقل اختيار الموديل المحلي بناءً على طلب المالك الصريح: إزالة انتظار شاشة البداية الاصطناعي، إضافة قياسات إقلاع، وتقليل إعادة رسم قوائم الموديلات المتزامنة. لا تغيير في صلاحيات أو توجيه البيانات.",
   "approved_by": "User explicit request in conversation",
