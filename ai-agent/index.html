@@ -3512,8 +3512,31 @@ function offlineJob(kind,system,user,ms){
      (نجاح، مهلة، جسر وقع) — مفيش طريق بيرجع من غير ما يقفله. */
   bandStart('بفكر…');
   var bandSec=0;
+  /* الفقاعة اللي بتكبر: الـnative بيبعت النص كل ٤ توكنز، فالمستخدم يشوف كتابة بتحصل بدل
+     «بفكر…» واقفة. وهي نفسها فقاعة الرد النهائي — مش فقاعة تانية تحتها. */
+  var liveEl=null;
+  function livePaint(txt){
+    try{
+      if(!txt){return;}
+      if(!liveEl){liveEl=addMsg('bot','');liveEl.classList.add('nv-live');}
+      liveEl.textContent=String(txt);
+      var _c=document.getElementById('chat');if(_c){_c.scrollTop=_c.scrollHeight;}
+    }catch(e){}
+  }
+  function liveDone(){if(liveEl&&liveEl.parentNode){liveEl.parentNode.removeChild(liveEl);}liveEl=null;}
+  function liveStop(){
+    /* الإلغاء: النص اللي اتكتب بيفضل، ووراه «اتوقف» — مش بيتشال كأنه ماحصلش. */
+    try{if(liveEl){liveEl.textContent=String(liveEl.textContent||'')+' · اتوقف';}}catch(e){}
+    liveEl=null;
+  }
   return new Promise(function(res){
-    function finish(v){if(NV_JOB_ID===id){NV_JOB_ID=0;}bandEnd();res(v);}
+    function finish(v){
+      if(NV_JOB_ID===id){NV_JOB_ID=0;}
+      var _k=String((v&&v.kind)||'');
+      if(v&&v.ok){liveDone();}
+      else if(_k==='TIMEOUT'||_k==='CANCELLED'){liveStop();}
+      else{liveDone();}
+      bandEnd();res(v);}
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
@@ -3531,6 +3554,8 @@ function offlineJob(kind,system,user,ms){
           var _line=_tk>0?('بكتب… '+_tk+' توكن · '+_sec+' ث'):('بفكر… '+_sec+' ث');
           if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
           bandStep(_line,0,0);
+          /* النص كامل في الفقاعة، وآخر ٤٠ حرف في الشريط — الشريط للمرحلة، والفقاعة للكلام. */
+          if(_tk>0&&_tx){livePaint(p.partial);}
         }
         if(Date.now()-t0>(ms||TEXTGEN_MS)){clearInterval(iv);abandonJob(id);finish({ok:false,kind:'TIMEOUT'});}
         return;

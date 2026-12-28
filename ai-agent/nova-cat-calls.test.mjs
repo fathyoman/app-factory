@@ -60,3 +60,15 @@ test('الصف اللي مالوش ملف قابل للتنزيل مابيسأل
   w.ctx.catRowHtml(vision);
   assert.equal(checks(w.calls), before, 'موديل الصور اتدفعله نداء حالة');
 });
+
+/* الهنج: النص بيظهر وهو بيتكتب في نفس فقاعة الرد، والفقاعة بتفضل هي الرد النهائي. */
+test('الرد بيتكتب في الفقاعة وهو جاي، ومابيتكررش', async () => {
+  const { PAGE: page2 } = await import('./catalog-test-world.mjs');
+  const at = page2.indexOf('function offlineJob(');
+  assert.ok(at > 0, 'offlineJob مش موجودة');
+  const body = page2.slice(at, page2.indexOf('function abandonJob(', at));
+  assert.match(body, /livePaint\(p\.partial\)/, 'النص الجزئي مابيوصلش للفقاعة');
+  assert.match(body, /addMsg\('bot',''\)/, 'الفقاعة الحيّة مابتتعملش');
+  assert.match(body, /liveDone\(\)/, 'الفقاعة الحيّة مابتتشالش بعد الرد النهائي');
+  assert.match(body, /اتوقف/, 'الإلغاء مابيسيبش أثر في الفقاعة');
+});

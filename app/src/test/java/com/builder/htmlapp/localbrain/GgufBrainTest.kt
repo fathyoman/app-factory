@@ -203,7 +203,9 @@ class GgufEngineTest {
         val out = engine.generate("انت نوفا", "عامل ايه", 5_000L) { chunks.add(it) }
         assertEquals("الجواب", out)
         assertEquals("cpu/llama.cpp", engine.backendInUse)
-        assertEquals(300, fake.maxTokens)
+        /* ٢٨ ديسمبر: سقف التوكنز بقى ٢٥٦ مطلقًا (كان ١٠٢٤)، فالطلب ٣٠٠ بيتقصّ على السقف.
+           ده مقصود: حلقة الـnative بتلف توكن واحد في المرة، و٣٠٠ توكن = دقايق والشاشة معلّقة. */
+        assertEquals(256, fake.maxTokens)
         assertTrue(fake.prompt!!.contains("/no_think"))
         assertFalse(verified!!)
         assertEquals(listOf("الجواب"), chunks)

@@ -44,7 +44,11 @@ class GgufEngine(
 
     companion object {
         const val N_CTX = 2048
-        const val DEFAULT_MAX_TOKENS = 512
+        /* موبايل: الرد القصير هو اللي ينفع. ٥١٢ كان بيخلّي الحلقة تلف دقايق على POCO C85،
+           والشاشة معلّقة على «بفكر…». القصير الأول، والطول بعد ما القصير يشتغل. */
+        const val DEFAULT_MAX_TOKENS = 160
+        /** سقف مطلق: مفيش طلب من الصفحة يعدّيه. */
+        const val MAX_MAX_TOKENS = 256
 
         /** How far a step raises the context in one go. */
         const val CTX_STEP = 1024
@@ -231,7 +235,7 @@ class GgufEngine(
     fun needCtxFor(prompt: String, budget: Int): Int = wantedCtxFor(prompt, budget).coerceIn(N_CTX, ceiling())
 
     override fun load(modelPath: String, cacheDir: String?, maxTokens: Int?) {
-        this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, 1024)
+        this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, MAX_MAX_TOKENS)
         modelPathRef.set(modelPath)
         val file = File(modelPath)
         val startCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
@@ -260,6 +264,8 @@ class GgufEngine(
         if (bad.isNotEmpty())
             throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
         if (engine == null) throw IllegalStateException("engine not loaded")
+        /* كل توليد بيبدأ بعلم إلغاء نضيف: علم قديم من رد اتلغى كان بيقطع اللي بعده من أول توكن. */
+        try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
         val built = Qwen3Prompt.build(system, prompt)
         val configured = params.maxTokensOr(maxTokens)
         val want = if (acceptedBudget in 1 until configured) acceptedBudget else configured
