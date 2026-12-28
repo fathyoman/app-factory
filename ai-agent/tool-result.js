@@ -100,6 +100,9 @@
     /* ---- files ---- */
     create_file:       { s: 'S', ck: 'file_stat', v: 'self', cb: 'tool', cap: 'cap.files' },
     read_file:         { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.files' },
+    /* Storage: the scan is a read; the delete is a write whose effect is checked by the file being gone. */
+    nova_storage_scan: { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.files' },
+    nova_storage_delete_candidate: { s: 'S', ck: 'file_stat', v: 'self', cb: 'tool', cap: 'cap.files' },
     voice_note:        { s: 'S', ck: 'file_stat', v: 'self', cb: 'tool', cap: 'cap.messaging' },
     backup_data:       { s: 'S', ck: 'file_stat', v: 'self', cb: 'tool', cap: 'cap.backup' },
     restore_data:      { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.backup' },
@@ -196,7 +199,7 @@
     cancel_reminder: 1, kb_add: 1, decision_add: 1, save_skill: 1, project_new: 1,
     project_task: 1, project_log: 1, time_log: 1, restore_data: 1, build_app: 1,
     create_file: 1, voice_note: 1, backup_data: 1, health_log: 1, asset_add: 1,
-    make_tool: 1, my_tools: 1
+    make_tool: 1, my_tools: 1, nova_storage_delete_candidate: 1
   };
 
   function classOf(name) {
