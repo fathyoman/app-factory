@@ -12,6 +12,8 @@ import java.io.File
  *
  * اللي بيتقاس: ترتيب النداء والنصوص في المصدر (الخدمة مش بتتنفّذ في تست JVM).
  * اللي مابيتقاسش: الصوت نفسه — ده على جهاز.
+ *
+ * النداء بقى بثلاث وسائط (النص + Runnable بيتنادى لما الصوت يخلص)، فالتست بيدوّر على الشكل ده.
  */
 class EgyptianVoiceOrderTest {
 
@@ -27,13 +29,13 @@ class EgyptianVoiceOrderTest {
     private fun at(s: String): Int = src.indexOf(s).also { assertTrue("مش لاقي: $s", it >= 0) }
 
     @Test fun theEgyptianEngineIsTriedFirst() {
-        val arz = at("callStatic(\"com.builder.htmlapp.NativeArz\", text)")
-        val piper = at("callStatic(\"com.builder.htmlapp.NativeTts\", text)")
+        val arz = at("callStatic(\"com.builder.htmlapp.NativeArz\", text, onDone)")
+        val piper = at("callStatic(\"com.builder.htmlapp.NativeTts\", text, onDone)")
         assertTrue("المصري مش قبل Piper ($arz vs $piper)", arz < piper)
     }
 
     @Test fun theSystemVoiceIsTheLastResort() {
-        val piper = at("callStatic(\"com.builder.htmlapp.NativeTts\", text)")
+        val piper = at("callStatic(\"com.builder.htmlapp.NativeTts\", text, onDone)")
         val sys = at("note(\"مفيش محرك نيتف جاهز — بنطق بصوت النظام\")")
         assertTrue("النظامي مش آخر واحد", piper < sys)
     }
