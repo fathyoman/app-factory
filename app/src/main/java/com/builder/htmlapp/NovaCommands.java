@@ -206,7 +206,7 @@ public class NovaCommands {
                                 NovaAccessibilityService svc = NovaAccessibilityService.instance;
                                 return svc == null ? null : svc.foregroundPackage();
                             }
-                        }, llamaClient),
+                        }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
                 new NovaUiController(ctx), 12);
         // The verification of "done" is written to the same action log the tools write to.
         loop.setAudit(actionLog(ctx));
