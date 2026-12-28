@@ -62,4 +62,25 @@ class AgentLoopPauseTest {
         assertEquals(0, calls.get())
         assertEquals(AgentLoop.CANCELLED, result)
     }
+    @Test fun cancelAbortsAnInFlightCancellableProvider() {
+        val started = CountDownLatch(1)
+        val cancelled = CountDownLatch(1)
+        val model = object : ModelClient, CancellableModelClient {
+            override fun decide(system: String, user: String): String {
+                started.countDown()
+                cancelled.await(5, TimeUnit.SECONDS)
+                return """{"action":"done","why":"تم"}"""
+            }
+            override fun cancelCurrentRequest() { cancelled.countDown() }
+        }
+        val loop = AgentLoop(model, Ui(), 2, 0)
+        var result = ""
+        val thread = Thread { result = loop.run("اعرض الشاشة") { } }
+        thread.start()
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        loop.cancel()
+        thread.join(2_000)
+        assertEquals(AgentLoop.CANCELLED, result)
+    }
+
 }
