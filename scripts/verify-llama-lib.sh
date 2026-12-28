@@ -17,7 +17,7 @@ SINCE=""
 ABI="arm64-v8a"
 PROVENANCE=1
 MIN_SIZE=${MIN_SIZE:-1000000}
-JNI_EXPORTS=${JNI_EXPORTS:-4}
+JNI_EXPORTS=${JNI_EXPORTS:-5}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 while [ $# -gt 0 ]; do
