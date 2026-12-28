@@ -24,15 +24,18 @@ class JniLlamaEngineTest {
         val engine = JniLlamaEngine(file, 2048, 2, ThrowingNative()) { true }
         engine.bindSlot(owner)
         try {
-            engine.preload()
-            throw AssertionError("preload should fail when native init throws")
-        } catch (expected: IllegalStateException) {
-            assertTrue(expected.message.orEmpty().contains("native allocation failed"))
+            try {
+                engine.preload()
+                throw AssertionError("preload should fail when native init throws")
+            } catch (expected: IllegalStateException) {
+                assertTrue(expected.message.orEmpty().contains("native allocation failed"))
+            }
+            /* Check before close(): close() is also a cleanup path and must not hide a leaked init reservation. */
+            assertTrue("slot should be free immediately after native init throws", HeavyModelSlot.process.tryReserve(verifier, "test"))
+            HeavyModelSlot.process.release(verifier)
         } finally {
             engine.close()
             file.delete()
         }
-        assertTrue("slot should be free after native init throws", HeavyModelSlot.process.tryReserve(verifier, "test"))
-        HeavyModelSlot.process.release(verifier)
     }
 }
