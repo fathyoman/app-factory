@@ -68,3 +68,11 @@ Not yet verified: CI has not reported any checks for the current draft head. No 
 - Up to two additional, different-package application windows are included in the screen context only when each package independently passes Nova's allowlist policy.
 - Secondary window node numbers are namespaced as `[W<window-id>:<local-id>]` and explicitly marked read-only. The agent prompt forbids using them with `tap(index)`; taps remain bound to the active window's existing render version and TapGuard.
 - This is split-screen awareness, not yet cross-window action support. OEM split-screen layouts, two-app screenshot capture, and safe window activation still need physical-device validation.
+
+
+### Quick Settings entry point (implemented on draft branch; not device-verified)
+- Added `NovaQuickTalkTileService`, a user-added Android Quick Settings tile labelled «نوفا».
+- Tapping it launches the existing `MainActivity` quick-talk handoff (`quicktalk=true`). It does not start microphone capture directly from the background and does not perform a phone action; the existing in-app flow owns permissions and session start.
+- The tile is registered with Android's `BIND_QUICK_SETTINGS_TILE` permission. The user must add it from the system tile editor; Android/OEM presentation and launch behavior still require a physical-device test.
+- The home-screen widget already existed before this change and continues to open the same quick-talk flow. The floating overlay/share control also already exists; its single/double-tap behavior is not being silently changed here.
+- Global volume-key interception remains unimplemented: Android reserves these keys for system/media behavior and does not provide a reliable general-purpose background hook. Do not claim it works without an explicit supported foreground/accessibility path and device test.
