@@ -346,10 +346,10 @@ class AgentLoop @JvmOverloads constructor(
             verify(task, runLoop(task, log), log)
         } catch (e: InterruptedException) {
             CANCELLED
-        } catch (e: Exception) {
-            if (cancelled) CANCELLED else {
-                log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
-                "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+        } catch (t: Throwable) {
+            if (cancelled || t is InterruptedException) CANCELLED else {
+                try { log("خطأ غير متوقع: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(200)}") } catch (_: Throwable) { }
+                "وقفت: حصل خطأ غير متوقع (${t.javaClass.simpleName})."
             }
         } finally {
             runnerThread = null
