@@ -11,7 +11,7 @@ const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++;
 
 /* ١) المهلة نفسها */
 check(/var NV_TURN_MAX_MS=40000;/.test(page), 'المهلة ٤٠ ثانية');
-check(/var NV_TURN_GUARD=nvTurnGuard\(90000\);/.test(page), 'وحارس الدور ٩٠ ثانية (أطول من أقصى دور)');
+check(/var NV_TURN_GUARD=nvTurnGuard\(330000\);/.test(page), 'الحارس الخارجي أطول من سقف الخمس دقائق بهامش ٣٠ ثانية');
 check(/function nvTurnAborted\(\)\{return !!window\.__nvTurnAborted;\}/.test(page), 'فيه فحص للمهلة');
 
 /* ٢) المؤقت بيحط العلم قبل ما يلغي */
@@ -25,6 +25,7 @@ check(/window\.__nvTurnAborted=1;/.test(wd), 'المؤقت بيحط علم ال�
 check(/__nvCtl\.abort\(\)/.test(wd), 'وبيلغي الطلب فعلًا');
 check(/thinking\.classList\.remove\('think'\)/.test(wd), 'وبيقفل «بيفكر» بنفسه');
 check(/nvTurnFailText\(reason/.test(wd), 'وبيكتب رسالة الفشل بالسبب');
+check(/await nvKeepPartialReply\('watchdog'\)/.test(wd), 'بيستنى حفظ الرد الجزئي قبل إغلاق الدور');
 check(/novaSetBusy\(false\)/.test(wd), 'وبيفك الانشغال');
 
 /* ٣) بعد النداء: رسالة واحدة والدور بيقفل */
