@@ -2242,8 +2242,7 @@ function catRowHtml(r){
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام · '+r.needDiskLabel+' فاضية للتنزيل</div>'+
     '<div class="s">'+r.licenseLabel+'</div>'+
     '<div class="s" style="color:'+catColor(r.verdictKind)+'">'+r.verdictLabel+' — '+r.verdictWhy+'</div>'+
-    '<div class="s">'+chips.join(' · ')+'</div>'+
-    (fileIssue?'<div class="s" style="color:#b91c1c">فحص الملف: '+fileIssue+'</div>':'')+
+    '<div class="s">'+chips.join(' · ')+'</div>'+(fileIssue?'<div class="s" style="color:#b91c1c">فحص الملف: '+fileIssue+'</div>':'')+
     catRamLine(r.id,_installed,r.ramLabel)+
     catBtns(r)+
     '</div></div>';
