@@ -23166,28 +23166,41 @@ DB.page = function(after, limit) {
 async function nvRecallMigrate(){
   var b=nvRecallBridge();if(!b){return 'no-bridge';}
   if(localStorage.getItem('aiSqliteMig')==='1'){return 'done';}
-  var after=0,sent=0;
-  while(true){
-    var rows;
-    try{rows=await DB.page(after,200);}catch(e){return 'no-read';}
-    if(!rows||!rows.length){break;}
-    var last=rows[rows.length-1],next=Number(last&&last.id)||0;
-    if(next<=after){return 'no-read';}
-    after=next;
-    var batch=rows.map(function(m){return {c:m.cid||'c0',r:m.role||'user',t:String(m.text||'').slice(0,4000),ts:m.ts||0};});
-    var payload=JSON.stringify(batch),n=NaN,polls=0;
+  if(window.__nvRecallMigrationRunning){return 'queued';}
+  window.__nvRecallMigrationRunning=true;
+  window.__nvRecallMigrationResult='queued';
+  setTimeout(async function(){
+    var after=0,sent=0,result='stopped:0';
     try{
-      n=Number(b.addBatch(payload));
-      while(n===-1&&polls<1200){
-        await new Promise(function(resolve){setTimeout(resolve,25);});
-        n=Number(b.addBatch(payload));polls++;
+      while(true){
+        var rows;
+        try{rows=await DB.page(after,200);}catch(e){result='no-read';return;}
+        if(!rows||!rows.length){break;}
+        var last=rows[rows.length-1],next=Number(last&&last.id)||0;
+        if(next<=after){result='no-read';return;}
+        after=next;
+        var batch=rows.map(function(m){return {c:m.cid||'c0',r:m.role||'user',t:String(m.text||'').slice(0,4000),ts:m.ts||0};});
+        var payload=JSON.stringify(batch),n=NaN,polls=0;
+        try{
+          n=Number(b.addBatch(payload));
+          while(n===-1&&polls<1200){
+            await new Promise(function(resolve){setTimeout(resolve,25);});
+            n=Number(b.addBatch(payload));polls++;
+          }
+        }catch(e){result='stopped:'+sent;return;}
+        if(!Number.isFinite(n)||n<0){result='stopped:'+sent;return;}
+        sent+=n;
       }
-    }catch(e){return 'stopped:'+sent;}
-    if(!Number.isFinite(n)||n<0){return 'stopped:'+sent;}
-    sent+=n;
-  }
-  localStorage.setItem('aiSqliteMig','1');
-  return 'moved:'+sent;
+      localStorage.setItem('aiSqliteMig','1');
+      result='moved:'+sent;
+    }catch(e){result='stopped:'+sent;}
+    finally{
+      window.__nvRecallMigrationResult=result;
+      window.__nvRecallMigrationRunning=false;
+      if(result.indexOf('moved:')===0){try{if(window.DG&&DG.add){DG.add('mem','نسخة البحث المحلي: '+result);}}catch(e){}}
+    }
+  },1200);
+  return 'queued';
 }
 </script>
 </body>
