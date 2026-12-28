@@ -65,10 +65,10 @@ test('الخريطة بتسمّي أرقامها الحقيقية مش رقم م
   assert.ok(txt.includes(String(map.counts.buttons) + ' زرار'));
 });
 
-test('chat prompt does not open the book database or scan book parts on every turn', () => {
+test('chat prompt state does not synchronously scan the book database on every turn', () => {
   const s = makeSandbox();
   s.nvSelfState();
-  assert.equal(s.knowledgeCalls.value, 0, 'NovaKnowledge.status is a synchronous SQLite and disk scan');
+  assert.equal(s.knowledgeCalls.value, 0, 'NovaKnowledge.status opens SQLite and checks book-part files');
 });
 
 test('الحالة بتقول المعالج لما الكارت مش مستخدم', () => {
