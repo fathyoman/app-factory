@@ -130,6 +130,7 @@ check(/__nvBargeMicFails=0/.test(page) && /__nvBargeMicLogged=0/.test(page),
 }
 check(/nvBargeSpeaking\(\)\)\{nvBargeWindowStop/.test(winSrc || ''), 'لو الكلام خلص النافذة بتقفل');
 check(/2500/.test(winSrc || ''), 'النافذة قصيرة (٢.٥ ثانية)');
+check(!/45000|__nvBargeTries\\s*>=\\s*40/.test(winSrc || ''), 'نافذة المقاطعة تفضل شغالة طول ما نوفا بتتكلم، حتى بعد ٦٠ ثانية');
 check(/!liveOn\|\|liveMuted/.test(winSrc || ''), 'مابتفتحش بره المحادثة ولا والمايك مكتوم');
 const stopFn = fn(page, 'nvBargeWindowStop');
 check(/Mic\.close\('barge-end'\)/.test(stopFn || ''), 'النافذة بتقفل المايك');
