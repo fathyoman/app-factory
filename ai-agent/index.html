@@ -8011,7 +8011,7 @@ function nvToolbookLastOk(declId){
 /* ===== غلاف نتيجة الأداة (٢٧ ديسمبر) =====
    كل أداة وكل دالة مساعدة بترجّع للمستخدم بترجّع {ok, code, text}: ok:true بس هو النجاح،
    وcode من مجموعة ثابتة. مصدر الحكم الوحيد هو code — مفيش أي جدول بادئات نصية. */
-var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1,raw_text:1};
+var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1,raw_text:1,needs_confirmation:1};
 function nvToolRes(code,text){
   var t=String(text==null?'':text);
   var s=new String(t);
@@ -8023,6 +8023,10 @@ function nvToolRes(code,text){
 }
 function nvToolOk(text){return nvToolRes('ok',text);}
 function nvToolFail(code,text){return nvToolRes(code||'tool_error',text);}
+/* سؤال قبل الفعل: الأداة ما عملتش حاجة لسه، فمش نجاح ومش فشل.
+   ٢٨ ديسمبر: download_model وdownload_library وapply_update بترجّع «أبدأ؟» — نص حر كان بيتقري
+   لا نجاح ولا فشل. ده إعلان صريح: محتاج قرار فتحي الأول. */
+function nvToolAsk(text){var r=nvToolRes('needs_confirmation',text);r.ok=false;return r;}
 function nvToolDegraded(text,why){var r=nvToolRes('degraded',text);r.ok=true;r.why=String(why||'');return r;}
 function nvToolNeutral(text){var r=nvToolRes('ok',text);r.ok=false;r.aborted=true;r.code='';return r;}
 /* الحدّ: أي قيمة راجعة من أداة بتتحول لغلاف مرة واحدة. نص من غير إعلان = نجاح (الافتراضي). */
@@ -9081,7 +9085,7 @@ async function novaY(name,a){
     String(a.criteria||'').split(/[,\u060c]/).forEach(function(p){var q=p.split(':');if(q[0].trim()){cr[q[0].trim()]=Number(q[1])||1;}});
     try{sc=typeof a.scores==='string'?JSON.parse(a.scores):(a.scores||{});}catch(e){return 'الدرجات لازم تكون JSON صحيح';}
     var res=opts.map(function(o){var t=0,w=0;Object.keys(cr).forEach(function(c){t+=(Number((sc[o]||{})[c])||0)*cr[c];w+=cr[c];});return {o:o,v:w?t/w:0};}).sort(function(x,y){return y.v-x.v;});
-    return res.map(function(x,i){return (i+1)+'. '+x.o+': '+r2(x.v)+'/10';}).join('\n');
+    return nvToolOk(res.map(function(x,i){return (i+1)+'. '+x.o+': '+r2(x.v)+'/10';}).join('\n'));
   }
   if(name==='stats_summary'){
     var v=nums(a.numbers);if(v.length<2){return 'محتاج رقمين على الأقل';}
@@ -9089,7 +9093,7 @@ async function novaY(name,a){
     var med=n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2,q1=s[Math.floor((n-1)*0.25)],q3=s[Math.floor((n-1)*0.75)],iq=q3-q1;
     var out=v.map(function(x,i){return [x,i+1];}).filter(function(p){return p[0]<q1-1.5*iq||p[0]>q3+1.5*iq||(d>0&&Math.abs(p[0]-m)/d>2.5);}).map(function(p){return p[0]+' (رقم '+p[1]+')';});
     var xm=(n+1)/2,num=0,den=0;v.forEach(function(y,i){num+=(i+1-xm)*(y-m);den+=(i+1-xm)*(i+1-xm);});
-    return 'عدد '+n+' | متوسط '+r2(m)+' | وسيط '+r2(med)+' | انحراف '+r2(d)+' | أقل '+s[0]+' | أكبر '+s[n-1]+'\nقيم شاذة: '+(out.join('، ')||'مفيش')+'\nالاتجاه: '+r2(num/den)+' لكل خطوة ('+(num/den>0?'صاعد':num/den<0?'نازل':'ثابت')+')';
+    return nvToolOk('عدد '+n+' | متوسط '+r2(m)+' | وسيط '+r2(med)+' | انحراف '+r2(d)+' | أقل '+s[0]+' | أكبر '+s[n-1]+'\nقيم شاذة: '+(out.join('، ')||'مفيش')+'\nالاتجاه: '+r2(num/den)+' لكل خطوة ('+(num/den>0?'صاعد':num/den<0?'نازل':'ثابت')+')');
   }
   if(name==='monte_carlo'){
     var lo=Number(a.min),ml=Number(a.likely),hi=Number(a.max),N=Math.min(50000,Math.max(1000,Number(a.runs)||10000));
@@ -9097,13 +9101,13 @@ async function novaY(name,a){
     var xs=[],fc=(ml-lo)/((hi-lo)||1);
     for(var i=0;i<N;i++){var u=Math.random();xs.push(u<fc?lo+Math.sqrt(u*(hi-lo)*(ml-lo)):hi-Math.sqrt((1-u)*(hi-lo)*(hi-ml)));}
     xs.sort(function(x,y){return x-y;});var p=function(q){return r2(xs[Math.floor(q*(N-1))]);};
-    return 'بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs));
+    return nvToolOk('بعد '+N+' محاولة: p10='+p(0.1)+' | p50='+p(0.5)+' | p90='+p(0.9)+' | المتوسط '+r2(mean(xs)));
   }
   if(name==='redact_text'){
     if(!String((a&&a.text)||'').trim()){return nvToolFail('bad_args','محتاج النص اللي أخفي منه الإيميلات والمفاتيح — النداء جه من غير نص.');}
     var t=String(a.text||'');
     t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'[بريد]').replace(/\b(?:AIza[\w-]{20,}|ghp_\w{20,}|github_pat_\w{20,}|gsk_\w{20,}|sk-[\w-]{20,}|AKIA\w{12,})/g,'[مفتاح]').replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,'[IBAN]').replace(/\b(?:\d[ -]?){13,19}\b/g,'[بطاقة]').replace(/\b\d{14}\b/g,'[رقم قومي]').replace(/(\+?\d[\d ()-]{8,}\d)/g,'[تليفون]');
-    return t;
+    return nvToolOk(t);
   }
   if(name==='secret_scan'){
     var tx=String(a.text||''),pats=[['Google API key',/AIza[\w-]{30,}/g],['GitHub token',/(ghp_\w{20,}|github_pat_\w{20,})/g],['Groq key',/gsk_\w{20,}/g],['OpenAI-style key',/sk-[\w-]{20,}/g],['AWS key id',/AKIA\w{12,}/g],['Private key',/-----BEGIN [A-Z ]*PRIVATE KEY-----/g],['Password assignment',/(password|passwd|pwd|secret|token)\s*[:=]\s*['"]?[^\s'"]{6,}/gi]],found=[];
@@ -9135,18 +9139,18 @@ async function novaY(name,a){
     var sel=hl.filter(function(x){return !a.kind||x.k===a.kind;}).slice(-15);
     return nvToolOk(sel.length?sel.map(function(x){return day(x.ts)+' ['+x.k+'] '+x.e;}).join('\n'):'مفيش سجل');
   }
-  if(name==='asset_add'){var _ga=nvNeedArg(a,'name','اسم الأصل');if(_ga){return _ga;}var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return 'اتسجل الأصل: '+a.name;}
+  if(name==='asset_add'){var _ga=nvNeedArg(a,'name','اسم الأصل');if(_ga){return _ga;}var as=L('aiAssets');as.push({n:a.name||'',w:a.warranty_end||'',m:a.maintenance||'',x:a.note||''});S('aiAssets',as);return nvToolOk('اتسجل الأصل: '+a.name);}
   if(name==='asset_list'){
     var al=L('aiAssets');if(!al.length){return nvToolOk('مفيش أصول مسجلة');}
     var td=new Date(day()),dl=function(s){return s?Math.round((new Date(s)-td)/86400000):null;};
-    return al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n');
+    return nvToolOk(al.map(function(x,i){var w=dl(x.w),m=dl(x.m);return (i+1)+'. '+x.n+(w!==null?' | الضمان '+(w<0?'خلص من '+(-w)+' يوم':w<=60?'بيخلص بعد '+w+' يوم':'سليم'):'')+(m!==null?' | الصيانة '+(m<=0?'مستحقة':m<=30?'بعد '+m+' يوم':x.m):'');}).join('\n'));
   }
   if(name==='lab_log'){
     var _gl=nvNeedArg(a,'experiment','اسم التجربة');if(_gl){return _gl;}
     var lb=L('aiLab');
     if(a.note||a.value!==undefined){lb.push({ts:Date.now(),x:a.experiment,n:a.note||'',v:a.value===undefined?null:Number(a.value),u:a.unit||''});S('aiLab',lb);}
     var es=lb.filter(function(x){return x.x===a.experiment;}),vs=es.filter(function(x){return x.v!==null;}).map(function(x){return x.v;});
-    return a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n');
+    return nvToolOk(a.experiment+': '+es.length+' مدخل'+(vs.length>1?' | متوسط '+r2(mean(vs))+' ± '+r2(sd(vs)/Math.sqrt(vs.length))+' (الخطأ المعياري) '+(es[0].u||''):'')+'\n'+es.slice(-5).map(function(x){return day(x.ts)+' '+(x.v!==null?x.v+' '+x.u+' ':'')+x.n;}).join('\n'));
   }
   if(name==='net_check'){
     var c=navigator.connection||{},t0=Date.now(),ok=true,_nt='';
@@ -9168,14 +9172,14 @@ function novaX(name,a){
     if(a.prev_id!==undefined&&a.grade!==undefined){var p=cs.filter(function(x){return x.id===Number(a.prev_id);})[0];if(p){var g=Number(a.grade);p.iv=g<=0?0:Math.max(1,Math.round((p.iv||0.5)*(g===1?1.2:g===2?2.2:3.2)));p.due=Date.now()+(g<=0?10*60000:p.iv*86400000);S('aiCards',cs);}}
     var due=cs.filter(function(x){return x.due<=Date.now()&&(!a.deck||x.deck===a.deck);}).sort(function(x,y){return x.due-y.due;});
     if(!due.length){return nvToolOk('مفيش بطاقات مستحقة دلوقتي');}
-    return 'بطاقة رقم '+due[0].id+' (باقي '+due.length+'): '+due[0].front+'\nالإجابة (اطلبها بعد ما يجاوب): '+due[0].back;
+    return nvToolOk('بطاقة رقم '+due[0].id+' (باقي '+due.length+'): '+due[0].front+'\nالإجابة (اطلبها بعد ما يجاوب): '+due[0].back);
   }
   if(name==='tasbeeh'){
     var tb={};try{tb=JSON.parse(localStorage.getItem('aiTasbeeh')||'{}');}catch(e){}var nm=(a.name||'تسبيح'),k=day()+'|'+nm;
     if(a.action==='reset'){delete tb[k];localStorage.setItem('aiTasbeeh',JSON.stringify(tb));return 'اتصفّر عداد '+nm;}
     if(a.action==='add'){tb[k]=(tb[k]||0)+(Number(a.n)||1);localStorage.setItem('aiTasbeeh',JSON.stringify(tb));}
     var tot=0;Object.keys(tb).forEach(function(x){if(x.split('|')[1]===nm){tot+=tb[x];}});
-    return nm+': النهارده '+(tb[k]||0)+' | الإجمالي '+tot;
+    return nvToolOk(nm+': النهارده '+(tb[k]||0)+' | الإجمالي '+tot);
   }
   if(name==='wird_log'){
     var w=L('aiWird');
@@ -9183,21 +9187,21 @@ function novaX(name,a){
     var ds={};w.forEach(function(x){ds[x.d]=1;});var st=0,cur=new Date();if(!ds[day(cur)]){cur=new Date(Date.now()-86400000);}
     while(ds[day(cur)]){st++;cur=new Date(cur.getTime()-86400000);}
     var today=w.filter(function(x){return x.d===day();}).map(function(x){return x.item+(x.amt?' ('+x.amt+')':'');});
-    return 'النهارده: '+(today.join('، ')||'لسه مفيش')+' | أيام متتالية: '+st;
+    return nvToolOk('النهارده: '+(today.join('، ')||'لسه مفيش')+' | أيام متتالية: '+st);
   }
   if(name==='hifz_log'){
     var h=L('aiHifz');
     if(a.entry){h.push({ts:Date.now(),d:day(),kind:a.kind||'حفظ',e:a.entry});S('aiHifz',h);return 'اتسجل';}
-    if(!h.length){return nvToolOk('مفيش سجل حفظ لسه');}return h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n');
+    if(!h.length){return nvToolOk('مفيش سجل حفظ لسه');}return nvToolOk(h.slice(-10).map(function(x){return x.d+' ['+x.kind+'] '+x.e;}).join('\n'));
   }
   if(name==='muhasaba'){
     var mh=L('aiMuh');
     if(a.score){mh.push({d:day(),s:Math.min(10,Math.max(1,Number(a.score))),g:a.good||'',i:a.improve||''});S('aiMuh',mh);return 'اتسجلت محاسبة النهارده: '+a.score+'/10';}
     var l7=mh.slice(-7);if(!l7.length){return nvToolOk('مفيش محاسبات لسه');}
     var av=l7.reduce(function(s,x){return s+x.s;},0)/l7.length;
-    return 'آخر '+l7.length+' أيام، المتوسط '+av.toFixed(1)+'/10\n'+l7.map(function(x){return x.d+': '+x.s+(x.i?' | أحسّن: '+x.i:'');}).join('\n');
+    return nvToolOk('آخر '+l7.length+' أيام، المتوسط '+av.toFixed(1)+'/10\n'+l7.map(function(x){return x.d+': '+x.s+(x.i?' | أحسّن: '+x.i:'');}).join('\n'));
   }
-  if(name==='project_new'){var _gp=nvNeedArg(a,'name','اسم المشروع');if(_gp){return _gp;}var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return 'المشروع موجود';}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return 'اتعمل مشروع '+a.name;}
+  if(name==='project_new'){var _gp=nvNeedArg(a,'name','اسم المشروع');if(_gp){return _gp;}var pj=L('aiProjects');if(pj.some(function(x){return x.name===a.name;})){return nvToolFail('tool_error','فيه مشروع بالاسم ده بالفعل، فمش هعمل واحد تاني بنفس الاسم. افتحه بـproject_status أو اختار اسم تاني.');}pj.push({name:a.name,goal:a.goal||'',tasks:[],log:[],created:Date.now()});S('aiProjects',pj);return nvToolOk('اتعمل مشروع '+a.name);}
   if(name==='project_task'||name==='project_status'||name==='project_log'){
     /* project_status من غير اسم = يسرد كل المشاريع (مقبول). الباقي محتاج اسم. */
     if(name!=='project_status'){var _gn=nvNeedArg(a,'name','اسم المشروع');if(_gn){return _gn;}}
@@ -9215,14 +9219,14 @@ function novaX(name,a){
     if(name==='project_log'){return a.entry?nvToolOk('اتسجل'):nvToolFail('bad_args','مفيش مدخل');}
     return nvToolOk(p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | '));
   }
-  if(name==='time_log'){var _gt=nvNeedArg(a,'activity','اسم النشاط');if(_gt){return _gt;}var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return 'اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity;}
+  if(name==='time_log'){var _gt=nvNeedArg(a,'activity','اسم النشاط');if(_gt){return _gt;}var tl=L('aiTime');tl.push({ts:Date.now(),act:a.activity||'',min:Number(a.minutes)||0});S('aiTime',tl);return nvToolOk('اتسجل '+(Number(a.minutes)||0)+' دقيقة على '+a.activity);}
   if(name==='time_report'){var dd=Number(a.days)||7,sn=Date.now()-dd*86400000,by2={},tt=0;L('aiTime').filter(function(x){return x.ts>=sn;}).forEach(function(x){by2[x.act]=(by2[x.act]||0)+x.min;tt+=x.min;});var ks=Object.keys(by2);return nvToolOk(ks.length?'آخر '+dd+' يوم: '+tt+' دقيقة | '+ks.map(function(k){return k+': '+by2[k];}).join(' | '):'مفيش وقت مسجل');}
   if(name==='compare_text'){
     var x1=String(a.a||'').split('\n'),y1=String(a.b||'').split('\n'),sx={},sy={};x1.forEach(function(l){sx[l]=1;});y1.forEach(function(l){sy[l]=1;});
     var rm=x1.filter(function(l){return l.trim()&&!sy[l];}),ad=y1.filter(function(l){return l.trim()&&!sx[l];});
     return nvToolOk('اتشال '+rm.length+' سطر، واتضاف '+ad.length+' سطر\n'+rm.slice(0,40).map(function(l){return '- '+l;}).concat(ad.slice(0,40).map(function(l){return '+ '+l;})).join('\n'));
   }
-  if(name==='kb_add'){var _gk=nvNeedArg(a,'title','عنوان الملاحظة');if(_gk){return _gk;}var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return 'اتحفظ في المكتبة: '+a.title;}
+  if(name==='kb_add'){var _gk=nvNeedArg(a,'title','عنوان الملاحظة');if(_gk){return _gk;}var kb=L('aiKb');kb.push({ts:Date.now(),t:a.title||'',x:a.text||'',g:a.tags||''});S('aiKb',kb);return nvToolOk('اتحفظ في المكتبة: '+a.title);}
   if(name==='salma_search'){
     /* قاعدة الكتب: كل رد بيطلع من مقطع، ولو مفيش مقطع فوق العتبة بيرجع «مفيش» —
        مش الموديل بيكمّل من عنده. الحالات كلها في nova-knowledge.js. */
@@ -9240,7 +9244,7 @@ function novaX(name,a){
     var wk=Date.now()-7*86400000,tk2=L('aiTasks'),tm={},tmt=0;
     L('aiTime').filter(function(x){return x.ts>=wk;}).forEach(function(x){tm[x.act]=(tm[x.act]||0)+x.min;tmt+=x.min;});
     var wd={};L('aiWird').filter(function(x){return x.ts>=wk;}).forEach(function(x){wd[x.d]=1;});
-    return 'تقرير الأسبوع\nمهام: خلصت '+tk2.filter(function(t){return t.done;}).length+' ومفتوحة '+tk2.filter(function(t){return !t.done;}).length+'\nوقت مسجل: '+tmt+' دقيقة\nأيام الورد: '+Object.keys(wd).length+' من 7';
+    return nvToolOk('تقرير الأسبوع\nمهام: خلصت '+tk2.filter(function(t){return t.done;}).length+' ومفتوحة '+tk2.filter(function(t){return !t.done;}).length+'\nوقت مسجل: '+tmt+' دقيقة\nأيام الورد: '+Object.keys(wd).length+' من 7');
   }
   if(name==='connect_phone'){
     /* ممنوع await هنا: novaX مش async، وawait جوه دالة عادية خطأ صياغة بيوقف السكربت كله.
@@ -9753,7 +9757,7 @@ async function runToolInner(name,args){
     var _otp=null;try{_otp=nvOtaPendingGet();}catch(e){_otp=null;}
     if(!_otp){return nvToolOk('مفيش حزمة مستنية دلوقتي. لو فيه تحديث نزل، بيوصلك في الشات وأنا بسألك قبل ما أطبّق.');}
     /* مش بنطبّق: بنسأل نفس السؤال، والتطبيق بيحصل على «أطبّق» من فتحي (nvOtaDecision). */
-    return 'حزمة v'+_otp.ver+' نزلت وجاهزة. أطبّقها ولا أمسحها؟';
+    return nvToolAsk('حزمة v'+_otp.ver+' نزلت وجاهزة. أطبّقها ولا أمسحها؟');
   }
   if(name==='download_model'){
     var _dm=String((args&&(args.which||args.model))||'').trim();
@@ -9781,24 +9785,24 @@ async function runToolInner(name,args){
        nvDlCmd مش بتتنادى هنا أبدًا — هي اللي بتنفّذ (tg.run)، والنداء ليها معناه تنزيل قبل السؤال. */
     try{localStorage.setItem('aiDlPending',JSON.stringify({target:_want,bytes:_t2.bytes,at:Date.now()}));}catch(e){}
     var _extra=(_info&&_info.ramVerdict==='short')?(' محتاج '+_info.ramLabel+' رام فاضية وفاضل '+(_st.availRamMb||0)+' ميجا، يعني ممكن ينزل ومش يشتغل.'):'';
-    return 'هنزّل '+_t2.label+' ('+(_t2.sizeText||nvMb(_t2.bytes))+').'+_extra+' أبدأ؟ قول «نزّل» وأنا أمشي.';
+    return nvToolAsk('هنزّل '+_t2.label+' ('+(_t2.sizeText||nvMb(_t2.bytes))+').'+_extra+' أبدأ؟ قول «نزّل» وأنا أمشي.');
   }
   if(name==='download_library'){
     var _K=null;try{_K=window.NovaKnowledge||null;}catch(e){_K=null;}
     if(!_K||!_K.downloadParts){return nvToolFail('missing_bridge','تنزيل المكتبة محتاج نسخة أحدث من التطبيق — جسر المكتبة مش موجود في النسخة دي.');}
     /* جيجابايت: بنسأل الأول، والتنزيل بيمشي على مساره الموجود لما يقول «نزّل المكتبة». */
-    return 'المكتبة الكبيرة تنزيلها كبير. أبدأ أنزّلها؟ قول «نزّل المكتبة» وأنا أمشي وأقولك كل مرحلة.';
+    return nvToolAsk('المكتبة الكبيرة تنزيلها كبير. أبدأ أنزّلها؟ قول «نزّل المكتبة» وأنا أمشي وأقولك كل مرحلة.');
   }
   if(name==='list_apps'){
     var _ap=nvAppsList();
     if(!_ap||!_ap.length){return nvToolFail('tool_error','مش قادر أقرا قايمة التطبيقات من الموبايل دلوقتي — الجسر مش بيرد.');}
-    return 'التطبيقات على الموبايل ('+_ap.length+'):\n'+_ap.map(function(x){return '- '+String((x&&(x.label||x.name||x.pkg))||x);}).join('\n');
+    return nvToolOk('التطبيقات على الموبايل ('+_ap.length+'):\n'+_ap.map(function(x){return '- '+String((x&&(x.label||x.name||x.pkg))||x);}).join('\n'));
   }
   if(name==='see_toggle'){
     var _so=(args&&typeof args.on==='boolean')?args.on:null;
     if(_so===null){try{nvSeeA11y();}catch(e){}return nvToolOk('شوف معايا: '+(SEE.on?'شغالة':'مقفولة')+(SEE.a11y===false?' — وخدمة نوفا مش مفعّلة في إعدادات تسهيل الاستخدام.':'.'));}
     if(_so!==!!SEE.on){try{seeTog();}catch(e){return nvToolFail('tool_error','مقدرتش أبدّل «شوف معايا»: '+((e&&e.message)||e));}}
-    return 'شوف معايا بقت '+(SEE.on?'شغالة':'مقفولة')+'.';
+    return nvToolOk('شوف معايا بقت '+(SEE.on?'شغالة':'مقفولة')+'.');
   }
   if(name==='self_repair'){
     /* الإصلاح بيغيّر حاجات على الجهاز: بيسأل الأول، والتنفيذ على «صلّح نفسك» (nvRepairIntent). */
@@ -9819,15 +9823,15 @@ async function runToolInner(name,args){
     /* الحالة موجودة بس المحرك مش جاهز = تدهور جزئي: مش نجاح كامل ومش فشل. */
     return (String(_es.state||'')==='READY')?nvToolOk(_txt):nvToolDegraded(_txt,'المحرك '+String(_es.state||'مش مقروءة'));
   }
-  if(name==='research'){return await nvResearch(args.question||args.q||'');}
-  if(name==='voice_note'){return await nvVoiceNote(args.text||'');}
-  if(name==='read_file'){return await nvReadFile(args.path||args.file||'');}
-  if(name==='adhan'){return await nvAdhan(args.action||'times',args.city||'');}
-  if(name==='backup_data'){return await nvBackupData();}
-  if(name==='restore_data'){return await nvRestoreData();}
+  if(name==='research'){return nvToolOk(await nvResearch(args.question||args.q||''));}
+  if(name==='voice_note'){return nvToolOk(await nvVoiceNote(args.text||''));}
+  if(name==='read_file'){return nvToolOk(await nvReadFile(args.path||args.file||''));}
+  if(name==='adhan'){return nvToolOk(await nvAdhan(args.action||'times',args.city||''));}
+  if(name==='backup_data'){return nvToolOk(await nvBackupData());}
+  if(name==='restore_data'){return nvToolOk(await nvRestoreData());}
   if(name==='self_check'){return nvToolOk(nvReport());}
-  if(name==='make_tool'){return await nvForgeMake(args||{});}
-  if(name==='my_tools'){return nvForgeMyTools(args||{});}
+  if(name==='make_tool'){return nvToolOk(await nvForgeMake(args||{}));}
+  if(name==='my_tools'){return nvToolOk(nvForgeMyTools(args||{}));}
   if(window.NovaForge){var _fx=NovaForge.run(name,args||{});if(_fx!==undefined){return _fx;}}
   /* القدرة ١ محلية بالكامل: التعريف والنداء والنتيجة بيمروا من مسار الموديل المحلي بس.
      أي نداء تاني (حلقة أدوات سحابية، Live، مجموعة، تليجرام، أو وكيل native) بيرجع رفض —
@@ -9835,9 +9839,9 @@ async function runToolInner(name,args){
   if(name==='define_tool'||name==='make_tool'||name==='my_tools'||String(name||'').indexOf('comp_')===0){
     return 'الأدوات اللي بصنعها محلية بس وبتشتغل من الموديل اللي على الموبايل، مش من هنا.';
   }
-  if(name==='phone_task'){return await runPhoneTask(args||{});}
-  if(name==='call_contact'){return await nvCallContact(args||{});}
-  if(name==='take_photo'){return await nvTakePhoto(args||{});}
+  if(name==='phone_task'){return nvToolOk(await runPhoneTask(args||{}));}
+  if(name==='call_contact'){return nvToolOk(await nvCallContact(args||{}));}
+  if(name==='take_photo'){return nvToolOk(await nvTakePhoto(args||{}));}
   if(name==='save_skill'){
     var _sd=nvSkillDraft(args||{});
     if(_sd.refused){return _sd.refused;}
@@ -9866,7 +9870,7 @@ async function runToolInner(name,args){
        عن الصفحة، ومايقولش «فتحت» من دماغه. */
     return nvToolOk(wrapExt(_ou)+'\n'+nvPageProofLine(_ou));
   }
-  if(name==='build_app'){var okb=await confirmCard('\u0628\u0646\u0627\u0621 \u062a\u0637\u0628\u064a\u0642 \u062c\u062f\u064a\u062f','Nova \u0639\u0627\u064a\u0632 \u064a\u0628\u0646\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0647: '+(args.name||'')+' ('+(args.slug||'')+'). \u0647\u064a\u0631\u0641\u0639 \u0643\u0648\u062f \u0639\u0644\u0649 \u062d\u0633\u0627\u0628 GitHub \u0628\u062a\u0627\u0639\u0643 \u0648\u064a\u0634\u063a\u0644 \u0628\u0646\u0627\u0621.','\u0645\u0648\u0627\u0641\u0642 \u0627\u0628\u0646\u064a');if(!okb){return '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0631\u0641\u0636 \u0627\u0644\u0628\u0646\u0627\u0621. \u0645\u0627 \u062a\u0628\u0646\u064a\u0634.';}return await buildApp(args);}
+  if(name==='build_app'){var okb=await confirmCard('\u0628\u0646\u0627\u0621 \u062a\u0637\u0628\u064a\u0642 \u062c\u062f\u064a\u062f','Nova \u0639\u0627\u064a\u0632 \u064a\u0628\u0646\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0647: '+(args.name||'')+' ('+(args.slug||'')+'). \u0647\u064a\u0631\u0641\u0639 \u0643\u0648\u062f \u0639\u0644\u0649 \u062d\u0633\u0627\u0628 GitHub \u0628\u062a\u0627\u0639\u0643 \u0648\u064a\u0634\u063a\u0644 \u0628\u0646\u0627\u0621.','\u0645\u0648\u0627\u0641\u0642 \u0627\u0628\u0646\u064a');if(!okb){return '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0631\u0641\u0636 \u0627\u0644\u0628\u0646\u0627\u0621. \u0645\u0627 \u062a\u0628\u0646\u064a\u0634.';}return nvToolOk(await buildApp(args));}
   if(name==='create_file'){
     var nm=(args.name||'document.txt').replace(/[\/:*?"<>|]/g,'_');
     var ext=(nm.split('.').pop()||'txt').toLowerCase();
@@ -9892,15 +9896,15 @@ async function runToolInner(name,args){
     return nvToolDegraded('اتحفظ الملف «'+nm+'» في التنزيلات، بس النسخة دي من التطبيق مش بترجّع المسار الكامل.',
       'الجسر القديم مابيرجّعش مسار الملف');
   }
-  if(name==='add_task'){var ts=lsGet('aiTasks');ts.push({title:args.title||'',p:Math.min(3,Math.max(1,Number(args.priority)||2)),due:args.due||'',done:false});lsSet('aiTasks',ts);return 'اتضافت المهمة';}
-  if(name==='list_tasks'){var tl=openTasks();if(!tl.length){return nvToolOk('مفيش مهام مفتوحة');}return tl.map(function(t,i){return (i+1)+'. ['+['','عالية','متوسطة','منخفضة'][t.p]+'] '+t.title+(t.due?' (لحد '+t.due+')':'');}).join('\n');}
-  if(name==='complete_task'){var tl2=openTasks();var tk=tl2[(Number(args.index)||0)-1];if(!tk){return nvToolFail('tool_error','رقم غير صحيح');}tk.done=true;lsSet('aiTasks',lsGet('aiTasks').map(function(t){return (t.title===tk.title&&!t.done)?tk:t;}));return 'اتقفلت: '+tk.title;}
-  if(name==='add_routine'){var rt=lsGet('aiRoutines');if(!/^\d{1,2}:\d{2}$/.test(args.time||'')){return nvToolFail('tool_error','الوقت لازم يكون بصيغة HH:MM');}rt.push({time:args.time,prompt:args.prompt||'',done:''});lsSet('aiRoutines',rt);scheduleRoutineAlarms();return 'اتضاف الروتين الساعة '+args.time+'. بيتنفذ لما تفتح نوفا بعد الميعاد، وبييجيلك إشعار في الميعاد.';}
-  if(name==='list_reminders'){var up=rmUpcoming();if(!up.length){return nvToolOk('مفيش تذكيرات جاية');}return up.map(function(r){return r.id+': '+r.title+' ('+rmWhen(r.at)+')';}).join('\n');}
+  if(name==='add_task'){var ts=lsGet('aiTasks');ts.push({title:args.title||'',p:Math.min(3,Math.max(1,Number(args.priority)||2)),due:args.due||'',done:false});lsSet('aiTasks',ts);return nvToolOk('اتضافت المهمة');}
+  if(name==='list_tasks'){var tl=openTasks();if(!tl.length){return nvToolOk('مفيش مهام مفتوحة');}return nvToolOk(tl.map(function(t,i){return (i+1)+'. ['+['','عالية','متوسطة','منخفضة'][t.p]+'] '+t.title+(t.due?' (لحد '+t.due+')':'');}).join('\n'));}
+  if(name==='complete_task'){var tl2=openTasks();var tk=tl2[(Number(args.index)||0)-1];if(!tk){return nvToolFail('tool_error','رقم غير صحيح');}tk.done=true;lsSet('aiTasks',lsGet('aiTasks').map(function(t){return (t.title===tk.title&&!t.done)?tk:t;}));return nvToolOk('اتقفلت: '+tk.title);}
+  if(name==='add_routine'){var rt=lsGet('aiRoutines');if(!/^\d{1,2}:\d{2}$/.test(args.time||'')){return nvToolFail('tool_error','الوقت لازم يكون بصيغة HH:MM');}rt.push({time:args.time,prompt:args.prompt||'',done:''});lsSet('aiRoutines',rt);scheduleRoutineAlarms();return nvToolOk('اتضاف الروتين الساعة '+args.time+'. بيتنفذ لما تفتح نوفا بعد الميعاد، وبييجيلك إشعار في الميعاد.');}
+  if(name==='list_reminders'){var up=rmUpcoming();if(!up.length){return nvToolOk('مفيش تذكيرات جاية');}return nvToolOk(up.map(function(r){return r.id+': '+r.title+' ('+rmWhen(r.at)+')';}).join('\n'));}
   if(name==='cancel_reminder'){return rmCancel(Number(args.id))?nvToolOk('اتلغى التذكير'):nvToolFail('not_found','مفيش تذكير بالرقم ده');}
-  if(name==='list_routines'){var rl=lsGet('aiRoutines');if(!rl.length){return nvToolOk('مفيش روتين');}return rl.map(function(r,i){return (i+1)+'. '+r.time+' : '+r.prompt;}).join('\n');}
-  if(name==='remove_routine'){var rl2=lsGet('aiRoutines');var ri=(Number(args.index)||0)-1;if(!rl2[ri]){return nvToolFail('tool_error','رقم غير صحيح');}cancelRoutineAlarms();rl2.splice(ri,1);lsSet('aiRoutines',rl2);scheduleRoutineAlarms();return 'اتمسح';}
-  if(name==='add_place_alert'){return await addPlaceAlert(args.place||'',args.message||'');}
+  if(name==='list_routines'){var rl=lsGet('aiRoutines');if(!rl.length){return nvToolOk('مفيش روتين');}return nvToolOk(rl.map(function(r,i){return (i+1)+'. '+r.time+' : '+r.prompt;}).join('\n'));}
+  if(name==='remove_routine'){var rl2=lsGet('aiRoutines');var ri=(Number(args.index)||0)-1;if(!rl2[ri]){return nvToolFail('tool_error','رقم غير صحيح');}cancelRoutineAlarms();rl2.splice(ri,1);lsSet('aiRoutines',rl2);scheduleRoutineAlarms();return nvToolOk('اتمسح');}
+  if(name==='add_place_alert'){return nvToolOk(await addPlaceAlert(args.place||'',args.message||''));}
   if(name==='study_doc'){var dl=lsGet('aiDocs');if(!args.name){return nvToolOk(dl.length?('المراجع المحفوظة: '+dl.map(function(d){return d.name;}).join(' | ')):'مفيش مراجع محفوظة. فعّل 📚 وارفق ملف.');}var dd=dl.filter(function(d){return d.name.indexOf(args.name)>=0;})[0];return dd?nvToolOk(wrapExt({name:dd.name,text:dd.text.slice(0,24000)})):nvToolFail('not_found','المرجع ده مش موجود');}
   if(name==='morning_summary'){
     /* التاريخ والمهام والملاحظات بتنجح دايمًا؛ الطقس لوحده اللي ممكن يفشل → تدهور، مش فشل كامل. */
@@ -9916,12 +9920,12 @@ async function runToolInner(name,args){
       var mx=Math.max(10,Math.min(200,Number(args.max)||120));
       var nodes=nvScreenNodes(root,mx);
       if(!nodes.length){return nvToolFail('not_found','مفيش عناصر ظاهرة في '+area);}
-      return 'شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes);
+      return nvToolOk('شاشة '+area+' ('+nodes.length+' عنصر):\n'+nvScreenFmt(nodes));
     }
     if(name==='fill_form'){
       var wants=[];try{wants=JSON.parse(String(args.fields||'[]'));}catch(e){wants=null;}
       if(!wants||!wants.length){return nvToolFail('tool_error','محتاج قايمة خانات وقيم.');}
-      return nvFillForm(wants).then(function(res){return nvFillFormText(res);});
+      return nvToolOk(nvFillForm(wants).then(function(res){return nvFillFormText(res);}));
     }
     if(name==='recall'){
       var b=nvRecallBridge();
@@ -9994,7 +9998,7 @@ async function runToolInner(name,args){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       notes.push({ts:Date.now(),text:args.text||''});
       localStorage.setItem('aiNotes',JSON.stringify(notes.slice(-200)));
-      return 'اتحفظت الملاحظة رقم '+Math.min(notes.length,200);
+      return nvToolOk('اتحفظت الملاحظة رقم '+Math.min(notes.length,200));
     }
     if(name==='fact_add'){
       /* القاعدة: تتكتب لما فتحي يقولها. لو الذاكرة المحلية مش في النسخة، السطر بيقول كده
@@ -10008,7 +10012,7 @@ async function runToolInner(name,args){
       }
       return nvToolFail('tool_error','ما اتحفظتش: '+fr.replace('err:',''));
     }
-    if(name==='selfmap'){return selfLookup(args&&args.about);}
+    if(name==='selfmap'){return nvToolOk(selfLookup(args&&args.about));}
     if(name==='list_notes'){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       if(!notes.length){return nvToolOk('مفيش ملاحظات محفوظة');}
