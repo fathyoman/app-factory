@@ -160,6 +160,9 @@ class GgufEngineTest {
         var maxTokens = -1
         val budgets = ArrayList<Int>()
         var closed = false
+        var preloads = 0
+        var preloadFailure: Throwable? = null
+        override fun preload() { preloads++; preloadFailure?.let { throw it } }
         override fun isAvailable() = available
         override fun generate(prompt: String, maxTokens: Int): String {
             this.prompt = prompt; this.maxTokens = maxTokens; budgets.add(maxTokens); return reply
@@ -253,6 +256,7 @@ class GgufEngineTest {
         var verified: Boolean? = null
         val engine = GgufEngine(BrainPins.SMALL, create = { _, _, _, verify -> verified = verify(model()); fake })
         engine.load(model().absolutePath, tmp.root.absolutePath, 300)
+        assertEquals("native model is opened during load, not the first user reply", 1, fake.preloads)
         val chunks = ArrayList<String>()
         val out = engine.generate("انت نوفا", "عامل ايه", 5_000L) { chunks.add(it) }
         assertEquals("الجواب", out)

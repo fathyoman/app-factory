@@ -251,6 +251,17 @@ class GgufEngine(
             val why = com.builder.htmlapp.engine.NativeLoad.lastError
             throw IllegalStateException("llama native lib not loaded (libnova_llama.so)" + (if (why.isNotEmpty()) ": " + why else " (the library is not in the APK)"))
         }
+        /* isAvailable only proves the .so and file exist. It did NOT open llama's native handle:
+           before this call the manager marked READY while the first chat request paid the entire
+           model-load cost inside formatChat(). Load it here on the worker so READY is truthful and
+           LocalProgress keeps reporting phase=load until the native weights are actually open. */
+        try {
+            e.preload()
+        } catch (t: Throwable) {
+            try { e.close() } catch (_: Throwable) {}
+            backendInUse = "none"
+            throw IllegalStateException("تعذر تحميل أوزان الموديل في الذاكرة: " + (t.message ?: t.javaClass.simpleName), t)
+        }
         engine = e
         backendInUse = "cpu/llama.cpp"
     }

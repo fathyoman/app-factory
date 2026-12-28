@@ -94,12 +94,25 @@ class JniLlamaEngine internal constructor(
         check(HeavyModelSlot.process.tryReserve(slotOwner, SLOT_LABEL)) {
             HeavyModelSlot.busyMessage(HeavyModelSlot.process.holderLabel() ?: "موديل تاني")
         }
-        handle = native.init(modelFile.absolutePath, nCtx, threads)
-        if (handle == 0L) {
-            /* Nothing was loaded, so the slot goes back before the failure is reported. */
+        val opened = try {
+            native.init(modelFile.absolutePath, nCtx, threads)
+        } catch (t: Throwable) {
+            /* init can throw before it returns a handle. Never strand the process-wide heavy slot. */
+            HeavyModelSlot.process.release(slotOwner)
+            throw t
+        }
+        if (opened == 0L) {
             HeavyModelSlot.process.release(slotOwner)
             error("llama model load failed")
         }
+        handle = opened
+    }
+
+    /** Fully opens the GGUF now, so READY means the weights are actually in native memory. */
+    @Synchronized
+    override fun preload() {
+        check(isAvailable()) { "llama not available" }
+        openIfNeeded()
     }
 
     @Synchronized

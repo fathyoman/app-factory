@@ -6,6 +6,8 @@ import java.security.MessageDigest
 
 /** The native side (llama.cpp through JNI). Production code supplies it later; tests use a fake. */
 interface LlamaEngine {
+    /** Opens the native model and reserves its memory on a worker thread. */
+    fun preload() {}
     fun isAvailable(): Boolean
     /** Runs the model on the phone. No network. Returns the generated text. */
     fun generate(prompt: String, maxTokens: Int): String
