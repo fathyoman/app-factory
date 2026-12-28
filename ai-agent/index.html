@@ -11766,7 +11766,7 @@ function speakReply(text){
   if(!window.Android){return;}
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
-  speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},15000+String(text||'').length*90);
+  speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}addStep('⚠️ الصوت ما اشتغلش. جرب زرار "اختبار الصوت" في ⚙️، وتأكد إن صوت الميديا مش مكتوم، أو اقفل الصوت الناعم من ⚙️ عشان يتكلم بصوت الموبايل.');},voiceBudget(text));
   /* الصوت المصري الجديد (tiny-voca): محرك جوّه التطبيق، بيسأل عن حاله قبل ما يتكلم ومابيسقطش على
      لهجة تانية في صمت. لو مش جاهز (مش منزّل أو الداتا مش متفككة) بيسيب الدور للي بعده. */
   if(window.NativeArz){
