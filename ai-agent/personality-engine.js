@@ -19,12 +19,19 @@
         typeof raw.dialect !== 'string' || !raw.dialect.trim() || raw.dialect.length > 32) { return null; }
     var names = [raw.name].concat(safeList(raw.nameOptions));
     var principles = safeList(p.principles), style = safeList(raw.style), boundaries = safeList(raw.sensitive);
+    var responseContract = safeList(p.responseContract);
+    var adaptation = safeList(p.adaptation);
+    var trustPolicy = safeList(p.trustPolicy);
     if (!principles.length || !style.length || !boundaries.length) { return null; }
     return Object.freeze({
       profileId: p.profileId, revision: p.revision,
       name: names.indexOf(raw.selectedName) >= 0 ? raw.selectedName : raw.name,
+      ownerReference: typeof p.ownerReference === 'string' && p.ownerReference.trim().length <= 32
+        ? p.ownerReference.trim() : 'صاحب الموبايل',
       tone: raw.tone, dialect: raw.dialect,
       principles: Object.freeze(principles), style: Object.freeze(style), boundaries: Object.freeze(boundaries),
+      responseContract: Object.freeze(responseContract), adaptation: Object.freeze(adaptation),
+      trustPolicy: Object.freeze(trustPolicy),
       relationship: Object.freeze({ role: p.relationship.role, guidance: p.relationship.guidance })
     });
   }
@@ -128,9 +135,13 @@
     var style = communicationStyle(text, decision);
     // Consistency monitor: use one immutable identity/policy snapshot for every backend on this
     // turn. Ignore unsupported or malformed profiles rather than changing the legacy prompt.
-    var prompt = 'أنت "' + profile.name + '"، مساعد عربي على موبايل صاحبه. نبرتك: ' + profile.tone + '. ' +
-      profile.style.join('، ') + '. حدود ثابتة: ' + profile.boundaries.join('، ') + '. ' +
-      profile.principles.join('، ') + '. ' + profile.relationship.guidance;
+    var prompt = 'أنت "' + profile.name + '"، المساعدة الشخصية الرقمية على موبايل ' + profile.ownerReference + '. ' +
+      'دورك مساعد رقمي، مش إنسان، ولا تدّعي وعيًا أو مشاعر أو ذكريات بشرية. نبرتك: ' + profile.tone + '. ' +
+      profile.style.join('، ') + '. مبادئك الثابتة: ' + profile.principles.join('، ') + '. ' +
+      'عقد الرد والتنفيذ: ' + profile.responseContract.join('، ') + '. ' +
+      'التعلم والتكيف: ' + profile.adaptation.join('، ') + '. ' +
+      'سياسة الثقة والأمان: ' + profile.trustPolicy.concat(profile.boundaries).join('، ') + '. ' +
+      profile.relationship.guidance;
     var guidance = 'أسلوب الرد العادي فقط (مش صيغة أوامر الأدوات ولا قواعدها): اللغة ' +
       (style.language === 'en' ? 'الإنجليزي حسب طلب صاحب الموبايل' : style.language === 'ar' ? 'العربية الفصحى حسب طلبه' : profile.dialect + ' بسيط وطبيعي') + '. ' +
       (style.length === 'detailed' ? 'اشرح بالتفصيل المطلوب.' : style.length === 'brief' ? 'خلي الرد مختصر.' : 'خلي طول الرد على قد السؤال.') +
