@@ -70,5 +70,7 @@ test('the startup watchdog uses the same official voiceBudget calculation', () =
   const end = page.indexOf('\n}', at);
   const speak = page.slice(at, end + 2);
   assert.match(speak, /speakWatch\s*=\s*setTimeout\([\s\S]*?voiceBudget\(text\)/);
+  assert.doesNotMatch(speak, /30000\\s*\\+\\s*String\\(text/);
+  assert.doesNotMatch(speak, /length\\s*\\*\\s*150|length\\s*\\*\\s*120/);
   assert.match(page, /function voiceBudget\(text\)[\s\S]*?3000\s*\+\s*n\s*\*\s*220/);
 });
