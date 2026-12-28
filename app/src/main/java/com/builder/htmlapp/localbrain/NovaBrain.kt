@@ -448,6 +448,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         } catch (t: Throwable) { BrainNetLine.UNKNOWN }
     }
 
+    private val statusRefreshQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val statusCheckingJson =
+        "{\"state\":\"CHECKING\",\"engine\":\"CHECKING\",\"ready\":false,\"checking\":true,\"reason\":\"جاري فحص حالة الموديل في الخلفية\"}"
+
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
@@ -455,16 +459,27 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         statusCacheJson?.let { cached ->
             if (now - statusCacheAt < 500L) return cached
         }
-        return synchronized(statusCacheLock) {
-            val secondNow = android.os.SystemClock.elapsedRealtime()
-            statusCacheJson?.let { cached ->
-                if (secondNow - statusCacheAt < 500L) return@synchronized cached
-            }
-            val fresh = buildStatusJson()
-            statusCacheJson = fresh
-            statusCacheAt = android.os.SystemClock.elapsedRealtime()
-            fresh
+        if (statusRefreshQueued.compareAndSet(false, true)) {
+            Thread({
+                try {
+                    statusCacheJson = buildStatusJson()
+                    statusCacheAt = android.os.SystemClock.elapsedRealtime()
+                } catch (t: Throwable) {
+                    statusCacheJson = JSONObject()
+                        .put("state", "ERROR")
+                        .put("engine", "ERROR")
+                        .put("ready", false)
+                        .put("checking", false)
+                        .put("reason", "فشل فحص حالة الموديل: " + t.javaClass.simpleName + ": " + (t.message ?: ""))
+                        .toString()
+                    statusCacheAt = android.os.SystemClock.elapsedRealtime()
+                    android.util.Log.e("NOVA_MODEL", "status refresh failed", t)
+                } finally {
+                    statusRefreshQueued.set(false)
+                }
+            }, "nova-model-status").apply { isDaemon = true }.start()
         }
+        return statusCacheJson ?: statusCheckingJson
     }
 
     private fun buildStatusJson(): String {
@@ -863,19 +878,23 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
     @JavascriptInterface
-    fun setTier(tier: String) {
-        if (!trusted.ok()) return
+    fun setTier(tier: String): Boolean {
+        if (!trusted.ok()) return false
         /* Its own thread, not the job queue: this is the one action that changes which model runs, and
            it must not be able to wait behind a generation. It queued behind a stuck job once, and the
            owner's choice then never reached the engine for the life of the process. */
         val selected = if (tier == "auto") null else tier.trim().lowercase()
-        if (selected != null && BrainPins.byTier(selected, GgufBrain.pins(app)) == null) return
+        if (selected != null && BrainPins.byTier(selected, GgufBrain.pins(app)) == null) {
+            android.util.Log.w("NOVA_MODEL", "tier selection refused: unknown tier=" + selected)
+            return false
+        }
         /* The choice is saved BEFORE the slower unload starts. The page refreshes the row 250 ms
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
         invalidateStatusCache()
         Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
+        return true
     }
 
     @JavascriptInterface
