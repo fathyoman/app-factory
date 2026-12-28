@@ -22960,6 +22960,20 @@ setTimeout(async function(){
 </script>
 
 <button id="nvStopTurnBtn" onclick="nvStopTurn()" style="display:none;position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:70;background:#7f1d1d;color:#fff;border:1px solid #b91c1c;border-radius:20px;padding:8px 18px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.45)">إيقاف</button>
+<script>
+/* The native splash is removed when the actual page load event fires, not after an arbitrary
+   minimum delay. The Android side records this as the chat-ready milestone. */
+(function(){
+  var sent=false;
+  function markReady(){
+    if(sent)return;
+    sent=true;
+    try{if(window.Android&&typeof Android.startupChatReady==='function'){Android.startupChatReady();}}catch(e){}
+  }
+  if(document.readyState==='complete'){setTimeout(markReady,0);}
+  else{window.addEventListener('load',markReady,{once:true});}
+})();
+</script>
 </body>
 </html>
 
