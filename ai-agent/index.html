@@ -6187,6 +6187,18 @@ function personaLead(){
   var s='أنت "'+personaName()+'"، مساعد عربي ذكي على موبايل فتحي محمد، وهو اللي بيطوّرك وبيراجع شغلك. اللي بتكلمه هو فتحي؛ ماتناديهوش باسم من عندك.';
   s+=' نبرتك: '+String(c.tone||PERSONA_FALLBACK.tone)+'.';
   s+=' اللغة '+String(c.dialect||'مصري')+' بسيط وطبيعي.';
+  /* نفس عقد الشخصية من persona.json يدخل كل مسارات الموديل، مش مسار الكتابة فقط.
+     المحرك هنا يقرأ نسخة موثوقة ومتحققًا منها؛ لو الملف أو المحرك غير متاحين، يظل المسار القديم كما هو. */
+  try{
+    var _rawPersona=readPersonalityProfile();
+    var _sharedPersona=window.NovaPersonality&&NovaPersonality.normalizeProfile(_rawPersona);
+    if(_sharedPersona){
+      s+=' مبادئ الشخصية: '+_sharedPersona.principles.join('، ')+'.';
+      if(_sharedPersona.responseContract.length){s+=' عقد الرد والتنفيذ: '+_sharedPersona.responseContract.join('، ')+'.';}
+      if(_sharedPersona.adaptation.length){s+=' قواعد التكيف: '+_sharedPersona.adaptation.join('، ')+'.';}
+      if(_sharedPersona.trustPolicy.length){s+=' سياسة الثقة: '+_sharedPersona.trustPolicy.join('، ')+'.';}
+    }
+  }catch(_personaError){}
   /* قاعدة ثابتة من فتحي (٢٣ ديسمبر): الفلوس ممنوعة، والشغل العادي بيتعمل من غير سؤال.
      القاعدة هنا مش في الكود بس: الموديل بيقراها في كل مرة، فلو اقترح أمر فيه فلوس بيترفض
      من غير ما يعتمد على إن حد صادفه في السكة. */
