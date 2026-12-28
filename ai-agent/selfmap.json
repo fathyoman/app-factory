@@ -3096,7 +3096,13 @@
       "line": 568,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:568",
       "ar": "المظهر",
-      "methods": [],
+      "methods": [
+        "current",
+        "ids",
+        "list",
+        "tokens",
+        "set"
+      ],
       "keys": [
         "جسر",
         "مظهر",
@@ -3112,7 +3118,37 @@
       "line": 573,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:573",
       "ar": "الدماغ اللي على الموبايل",
-      "methods": [],
+      "methods": [
+        "jobStart",
+        "jobPoll",
+        "jobAbandon",
+        "jobBusy",
+        "loadTest",
+        "setGen",
+        "engineKind",
+        "setEngineKind",
+        "netKind",
+        "allowMobileDownload",
+        "setAllowMobileDownload",
+        "statusJson",
+        "download",
+        "cancelDownload",
+        "booksProbe",
+        "downloadProbe",
+        "deleteModel",
+        "catalogSelect",
+        "catalogCheck",
+        "catalogRam",
+        "catalogDelete",
+        "setTier",
+        "unload",
+        "ask",
+        "askBooks",
+        "askBooksModel",
+        "facts",
+        "storageJson",
+        "storageClean"
+      ],
       "keys": [
         "جسر",
         "موديل",
@@ -3131,7 +3167,12 @@
       "line": 578,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:578",
       "ar": "الكمبيوتر",
-      "methods": [],
+      "methods": [
+        "status",
+        "pair",
+        "forget",
+        "call"
+      ],
       "keys": [
         "جسر",
         "كمبيوتر",
@@ -3149,7 +3190,18 @@
       "line": 581,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:581",
       "ar": "الاسترجاع من الكلام",
-      "methods": [],
+      "methods": [
+        "add",
+        "addBatch",
+        "count",
+        "day",
+        "daysCount",
+        "search",
+        "fts",
+        "factAdd",
+        "factActive",
+        "stats"
+      ],
       "keys": [
         "جسر",
         "ذاكرة",
@@ -3168,7 +3220,20 @@
       "line": 584,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:584",
       "ar": "الذاكرة",
-      "methods": [],
+      "methods": [
+        "index",
+        "indexBatch",
+        "search",
+        "status",
+        "embedState",
+        "embedProgress",
+        "embedInstall",
+        "selfImageOwner",
+        "selfImageSave",
+        "selfImage",
+        "selfTest",
+        "clearBrain"
+      ],
       "keys": [
         "جسر",
         "ذاكرة",
@@ -3187,7 +3252,14 @@
       "line": 587,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:587",
       "ar": "تسطيب الحزم",
-      "methods": [],
+      "methods": [
+        "inspect",
+        "extractPage",
+        "stage",
+        "stagedPage",
+        "clearStaged",
+        "currentSigner"
+      ],
       "keys": [
         "جسر",
         "apk",
@@ -3205,7 +3277,11 @@
       "line": 590,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:590",
       "ar": "الرؤية",
-      "methods": [],
+      "methods": [
+        "statusJson",
+        "readStart",
+        "readPoll"
+      ],
       "keys": [
         "جسر",
         "صور",
@@ -3224,7 +3300,22 @@
       "line": 595,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:595",
       "ar": "المعرفة",
-      "methods": [],
+      "methods": [
+        "status",
+        "canned",
+        "search",
+        "download",
+        "cancel",
+        "remove",
+        "downloadParts",
+        "cancelParts",
+        "setPartsManifest",
+        "setPartsManifestForced",
+        "setPartsSource",
+        "allowMobile",
+        "setAllowMobile",
+        "schema"
+      ],
       "keys": [
         "جسر",
         "كتب",
@@ -3243,7 +3334,9 @@
       "line": 599,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:599",
       "ar": "سجل النفس",
-      "methods": [],
+      "methods": [
+        "line"
+      ],
       "keys": [
         "جسر",
         "تشخيص",
@@ -3259,7 +3352,12 @@
       "line": 600,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:600",
       "ar": "الشريط الحيّ (التقدّم)",
-      "methods": [],
+      "methods": [
+        "state",
+        "start",
+        "step",
+        "end"
+      ],
       "keys": [
         "جسر",
         "شريط",
@@ -3275,7 +3373,14 @@
       "line": 603,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:603",
       "ar": "العقود والاتفاقات",
-      "methods": [],
+      "methods": [
+        "enabled",
+        "accept",
+        "evaluate",
+        "pending",
+        "export",
+        "setEnabled"
+      ],
       "keys": [
         "جسر",
         "عقد",
@@ -3290,7 +3395,41 @@
       "line": 623,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:623",
       "ar": "الجسر العام",
-      "methods": [],
+      "methods": [
+        "statusJson",
+        "shizukuPermission",
+        "doorJson",
+        "confirmLabs",
+        "capabilitiesJson",
+        "openDevSettings",
+        "openNotifAccess",
+        "connectPort",
+        "connectStart",
+        "connectPoll",
+        "pairWith",
+        "openWirelessDebugging",
+        "postPairNotification",
+        "pairOneTap",
+        "pairStatusJson",
+        "openAccessibilitySettings",
+        "pairAuto",
+        "connectNow",
+        "forget",
+        "appsJson",
+        "permsJson",
+        "permsPoll",
+        "grantAll",
+        "grantPoll",
+        "revoke",
+        "labsJson",
+        "labsRun",
+        "labsUndo",
+        "gateRules",
+        "promiseCommand",
+        "memoryCommand",
+        "gateDecide",
+        "gateRevoke"
+      ],
       "keys": [
         "جسر",
         "تحكم",
@@ -3323,7 +3462,14 @@
       "line": 626,
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:626",
       "ar": "وضع السماع",
-      "methods": [],
+      "methods": [
+        "command",
+        "start",
+        "stop",
+        "requestMic",
+        "isOn",
+        "status"
+      ],
       "keys": [
         "جسر",
         "سماع",
