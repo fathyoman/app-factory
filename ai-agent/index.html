@@ -6460,6 +6460,7 @@ function showWelcome(){
 
 /* ===== tools ===== */
 var TOOLS=[{function_declarations:[
+ {name:'nova_storage_scan',description:'فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التطبيق فقط. لا تحذف شيئًا أثناء الفحص.',parameters:{type:'OBJECT',properties:{}}},
  {name:'day_digest',description:'What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did today, what he asked earlier today, or to remember a thing from earlier in the day without making him repeat it.',parameters:{type:'OBJECT',properties:{}}},
  {name:'capabilities',description:'List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked by a permission or a setting, and the live switch states (app bridge, network, keys saved, exact alarm, book pack). Call this before telling the user that something is impossible or that no such tool exists.',parameters:{type:'OBJECT',properties:{}}},
  {name:'self_check',description:'Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص نفسك or asks what is broken or missing in Nova.',parameters:{type:'OBJECT',properties:{}}},
@@ -9116,6 +9117,20 @@ async function novaY(name,a){
 }
 function novaX(name,a){
   a=a||{};
+  if(name==='nova_storage_scan'){
+    if(!window.NovaStorage||!NovaStorage.scan){return nvToolFail('missing_bridge','فحص التخزين مش متاح في النسخة دي.');}
+    try{
+      var report=JSON.parse(NovaStorage.scan()||'{}');
+      if(!report.ok){return nvToolFail('tool_error',report.error||'فشل فحص مساحة نوفا.');}
+      var labels={models:'النماذج والأصوات',database:'قواعد البيانات',logs:'السجلات',cache:'الكاش',temporary:'الملفات المؤقتة',old:'النسخ القديمة المؤقتة',app_data:'بيانات التطبيق الأخرى'};
+      var lines=['تقرير مساحة نوفا — الملفات اللي اتفحصت: '+report.scannedFiles+(report.truncated?' (وصلنا حد الفحص، التقرير جزئي)':'')];
+      Object.keys(report.totals||{}).forEach(function(k){var b=Number(report.totals[k]||0);var mb=(b/1048576).toFixed(1);lines.push((labels[k]||k)+': '+mb+' ميجابايت');});
+      lines.push('أكبر الملفات:');
+      (report.files||[]).slice(0,12).forEach(function(f){lines.push(f.name+' — '+(Number(f.bytes)/1048576).toFixed(1)+' MB'+(f.safeToDelete?' — مؤقت قديم قابل للمراجعة':' — لا يُمسح تلقائيًا'));});
+      lines.push('مهم: التقرير يغطي مساحة نوفا الخاصة فقط، ولا يرى بيانات التطبيقات الأخرى أو ملفات أندرويد المحمية.');
+      return nvToolOk(lines.join('\\n'));
+    }catch(e){return nvToolFail('tool_error','حصل خطأ أثناء قراءة تقرير التخزين.');}
+  }
   if(name==='flashlight'){if(!window.Android||!Android.flashlight){return nvToolFail('missing_bridge','الفلاش مش متاح في النسخة دي.');}var fR=Android.flashlight(!!a.on);return fR==='ok'?nvToolOk(a.on?'الفلاش شغال':'الفلاش اتطفي'):nvToolFail('tool_error',fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
   if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return nvToolFail('tool_error','اكتب نسبة من 0 لـ 100');}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return nvToolFail('missing_bridge','الصوت مش متاح في النسخة دي.');}var vR=Android.setVolume(vP);return vR==='ok'?nvToolOk('الصوت بقى '+vP+'%'):nvToolFail('tool_error','مقدرتش أظبط الصوت');}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
