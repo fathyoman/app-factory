@@ -12,6 +12,12 @@ import org.junit.Test
 class ToolFetchPolicyTest {
 
     @Test
+    fun offlineModeBlocksAWebFetchEvenWhenTheGateWouldAllowIt() {
+        assertEquals(ToolFetchPolicy.OFFLINE, ToolFetchPolicy.refuseReason("https://example.com", true, offline = true))
+        assertEquals(ToolFetchPolicy.OFFLINE, ToolFetchPolicy.refuseReason("https://example.com", false, offline = true))
+    }
+
+    @Test
     fun theGateMustBeInstalledBeforeAnythingIsFetched() {
         assertEquals(ToolFetchPolicy.NO_GATE, ToolFetchPolicy.refuseReason("https://example.com", false))
         assertNull(ToolFetchPolicy.refuseReason("https://example.com", true))
