@@ -129,7 +129,8 @@
     var cur = (j && j.tier) || '';
     var tiers = ((j && j.tiers) || []).filter(function (t) { return t && t.tier && t.installed !== false; });
     if (!tiers.length) { tiers = [{ tier: cur || 'auto' }]; }
-    var localError = j && (j.lastError || j.storedError || (j.state === 'ERROR' ? j.reason : ''));
+    var localError = j && (j.lastError || j.storedError ||
+      ((j.state !== 'ABSENT' && j.reason) ? j.reason : ''));
     tiers.forEach(function (t) {
       out.push({
         key: 'local:' + t.tier,
