@@ -1,3 +1,9 @@
+internal object ModelDownloadStartError {
+    fun message(action: String, failure: Throwable): String =
+        "تعذر $action: ${failure.javaClass.simpleName}" +
+            (failure.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+}
+
 package com.builder.htmlapp.localbrain
 
 import android.app.Notification
@@ -45,17 +51,22 @@ class ModelDownloadService : Service() {
          * [userTap] يعني الدوسة جاية من زرار المستخدم (الصفحة). أي مسار تاني — رجوع الشبكة،
          * إعادة تشغيل الخدمة، بدء تلقائي — بيبقى false، ومش بيقدر يأكد تأكيد الرام.
          */
-        internal fun start(ctx: Context, userTap: Boolean = false) {
+        internal fun start(ctx: Context, userTap: Boolean = false): String? {
             val i = Intent(ctx, ModelDownloadService::class.java)
             i.putExtra(EXTRA_USER_TAP, userTap)
-            try {
+            return try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-            } catch (_: Throwable) {}
+                null
+            } catch (t: Throwable) {
+                ModelDownloadStartError.message("بدء خدمة تنزيل الموديل", t)
+            }
         }
 
-        internal fun cancel(ctx: Context) {
+        internal fun cancel(ctx: Context): String? {
             val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
-            try { ctx.startService(i) } catch (_: Throwable) {}
+            return try { ctx.startService(i); null } catch (t: Throwable) {
+                ModelDownloadStartError.message("إلغاء تنزيل الموديل", t)
+            }
         }
     }
 
