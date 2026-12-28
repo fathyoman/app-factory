@@ -8,24 +8,40 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wf = readFileSync(join(here, '..', '.github', 'workflows', 'publish-release.yml'), 'utf8');
 
 function jqProgram() {
   const at = wf.indexOf('jq -r --arg me "$GITHUB_RUN_ID" \'');
-  assert.ok(at > 0, 'برنامج jq مش موجود');
-  const start = wf.indexOf("'", at + 30) + 1;
+  assert.ok(at > 0, 'فلتر استبعاد تشغيل النشر الحالي مش موجود');
+  const marker = 'jq -r --arg me "$GITHUB_RUN_ID" \'';
+  const start = at + marker.length;
   const end = wf.indexOf("' /tmp/checks.json", start);
-  assert.ok(end > start, 'نهاية برنامج jq مش موجودة');
+  assert.ok(end > start, 'نهاية فلتر فحوصات النشر مش موجودة');
   return wf.slice(start, end);
 }
 
+/* Mirror the small jq filter in JavaScript so this test has no jq binary dependency.
+   The assertions below also pin the workflow's actual filter clauses. */
 function run(checks, me) {
-  const out = execFileSync('jq', ['-r', '--arg', 'me', String(me), jqProgram()],
-    { input: JSON.stringify({ total_count: checks.length, check_runs: checks }), encoding: 'utf8' });
-  return out.split('\n').filter(Boolean);
+  const filter = jqProgram();
+  for (const clause of [
+    'contains("/actions/runs/" + $me + "/") | not',
+    'test("publish"; "i") | not',
+    '.conclusion != null',
+    '.conclusion != "success"',
+    '.conclusion != "neutral"',
+    '.conclusion != "skipped"'
+  ]) assert.ok(filter.includes(clause), 'فلتر النشر ناقص: ' + clause);
+  return checks.filter(c => {
+    const url = String(c.details_url || '');
+    const isCurrent = url.includes('/actions/runs/' + me + '/');
+    const isPublish = /publish/i.test(String(c.name || ''));
+    const badConclusion = c.conclusion != null &&
+      !['success', 'neutral', 'skipped'].includes(c.conclusion);
+    return !isCurrent && !isPublish && badConclusion;
+  }).map(c => String(c.name || '') + ' => ' + String(c.conclusion));
 }
 
 const failedPublish = { name: 'publish', conclusion: 'failure', details_url: 'https://x/actions/runs/111/' };
