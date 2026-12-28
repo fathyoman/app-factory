@@ -11786,21 +11786,19 @@ function speakReply(text){
     }catch(e){addStep('الصوت المصري (tiny-voca) فشل: '+((e&&e.message)||e));}
   }
   /* الصوت المصري (KemeTone): محرك تاني بيتحمّل عند الطلب، واللي بعده (الأردني) بيفضل fallback. */
-  if(window.NativeKemetone&&kemetoneOn()){
+  if(window.NativeKemetone&&kemetoneOn()&&!window.__nvKemetoneSkip){
     try{
       if(NativeKemetone.isReady()){
         window.__eng='صوت مصري (KemeTone)';
         engHold();
         clearTimeout(speakWatch);
-        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},30000+String(text||'').length*150);
+        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},voiceBudget(text));
         NativeKemetone.speak(String(text||''));
         try{DG.add('tts','kemetone '+String(text||'').length+' حرف');}catch(e){}
         return;
       }
-      var ks={};try{ks=JSON.parse(NativeKemetone.status()||'{}');}catch(e){}
-      var kw=[ks.stage,ks.error].filter(function(v){return !!String(v||'').trim();}).join(' / ');
-      addStep('الصوت المصري مش جاهز'+(kw?' — '+kw:''));
-
+      nvKemetoneLoadThenSpeak(String(text||''));
+      return;
     }catch(e){addStep('الصوت المصري فشل: '+((e&&e.message)||e));}
   }
   if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
@@ -11975,6 +11973,35 @@ window.voicePathsProbe=voicePathsProbe;
 /* الصوت المصري هو الصوت الأوفلاين الافتراضي. المفتاح موجود عشان يقدر يقفله، والغياب معناه شغال:
    النموذج مش بينزل غير لما هو يطلب، والفرع مابيشتغلش غير لو isReady(). */
 function kemetoneOn(){try{var v=localStorage.getItem('aiKemetone');return v===null?true:v==='1';}catch(e){return true;}}
+/* تحميل KemeTone فعليًا قبل أول نطق، مع انتظار حالة الجسر بدل السقوط الصامت على صوت آخر. */
+window.__nvKemetoneWait=null;window.__nvKemetoneSkip=false;
+function nvKemetoneLoadThenSpeak(text){
+  if(window.__nvKemetoneWait&&window.__nvKemetoneWait.text===text){return true;}
+  var w={text:text,t0:Date.now(),timer:0};window.__nvKemetoneWait=w;
+  try{NativeKemetone.prepare();}catch(e){
+    window.__nvKemetoneWait=null;
+    addStep('الصوت المصري مش جاهز — '+((e&&e.message)||e));
+    window.__nvKemetoneSkip=true;try{speakReply(text);}finally{window.__nvKemetoneSkip=false;}
+    return true;
+  }
+  var tick=function(){
+    if(window.__nvKemetoneWait!==w){return;}
+    var st={};try{st=JSON.parse(NativeKemetone.status()||'{}');}catch(e){}
+    if(st.ready||NativeKemetone.isReady()){
+      window.__nvKemetoneWait=null;speakReply(text);return;
+    }
+    if(st.stage==='failed'||Date.now()-w.t0>180000){
+      window.__nvKemetoneWait=null;
+      var why=[st.stage,st.error].filter(function(v){return !!String(v||'').trim();}).join(' / ');
+      addStep('الصوت المصري مش جاهز'+(why?' — '+why:' — انتهت مهلة التحميل'));
+      window.__nvKemetoneSkip=true;try{speakReply(text);}finally{window.__nvKemetoneSkip=false;}
+      return;
+    }
+    w.timer=setTimeout(tick,500);
+  };
+  tick();return true;
+}
+
 /* نبرة الصوت المصري: نفس القيم اللي في KemetonePost، والجافا هي اللي بتطبقها. */
 /* The four settings the engine supports, with the same bounds KemetonePost.Settings enforces.
    A value outside them, a NaN, or text is not stored: the default stands and the field says so. */
@@ -17511,6 +17538,7 @@ function stopSpeech(){
   /* القفل اللي بيتحط عشان صوت الموبايل بيكلم بره ساعة الصفحة (engHold) لازم يتفك هنا كمان.
      من غيره، بعد «استنى» الحالة تفضل «بتتكلم» لحد مؤقت الـ١٥ ثانية، فالمقاطعة تفضل تفتح
      المايك على صوت مفيش، والنوفا مايرجعش يسمع. */
+  try{if(window.__nvKemetoneWait&&window.__nvKemetoneWait.timer){clearTimeout(window.__nvKemetoneWait.timer);}window.__nvKemetoneWait=null;}catch(e){}
   try{clearTimeout(speakWatch);}catch(e){}
   try{if(window.Voice&&Voice.release){Voice.release('stop');}}catch(e){}
 }
