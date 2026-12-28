@@ -15,7 +15,7 @@ const bridge = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder
 const activity = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
 
 function grab(start, end) {
-  const i = start === 'async function nvRecallMigrate(' ? page.lastIndexOf(start) : page.indexOf(start);
+  const i = start === 'nvRecallMigrate = async function(){' ? page.lastIndexOf(start) : page.indexOf(start);
   assert.ok(i >= 0, 'missing: ' + start);
   const j = start === 'async function nvRecallMigrate(' ? page.indexOf('</script>', i) : page.indexOf(end, i + start.length);
   assert.ok(j > i, 'unterminated: ' + start);
@@ -36,7 +36,7 @@ test('the copy never throws into the chat path', () => {
 });
 
 test('the one-time move does not delete the source', () => {
-  const fn = grab('async function nvRecallMigrate(', '/* ===== IndexedDB');
+  const fn = grab('nvRecallMigrate = async function(){', '</script>');
   for (const bad of ['clearAll', 'deleteDatabase', 'DB.clear', 'removeItem(\'aiSqliteMig\'']) {
     assert.ok(!fn.includes(bad), 'the move touches the source: ' + bad);
   }
