@@ -87,6 +87,8 @@ check(page.indexOf('ktPitch') < 0 && page.indexOf('kemetonePitch') < 0 && !/pitc
 
 /* ---- the bridge calls the JNI-backed shim, not a Python path ---- */
 check(/NativeKemetone\.speak\(/.test(speak || ''), 'النداء على الجسر الأصلي');
+const stop = fn(page, 'stopSpeech');
+check(/NativeArz\.stop\(\)/.test(stop || '') && /NativeKemetone\.stop\(\)/.test(stop || ''), 'إيقاف الكلام بيوقف محركي الصوت المصري كمان');
 check(!/kemetone.*fetch\(/i.test(speak || ''), 'ومفيش أي نداء شبكة في مسار الكلام');
 
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
