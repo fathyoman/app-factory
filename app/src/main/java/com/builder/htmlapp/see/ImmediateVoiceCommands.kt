@@ -27,7 +27,7 @@ object ImmediateVoiceCommands {
         val n = normalize(value)
         val kind = when {
             n.isEmpty() -> Kind.NONE
-            n in setOf("وقف", "اقف", "اقفي", "اقفلي", "وقف فوري", "الغاء", "إلغاء") ||
+            n in setOf("وقف", "وقفي", "اقف", "اقفي", "اقفلي", "وقف فوري", "الغاء", "إلغاء") ||
                 n.startsWith("وقف نوفا") || n.startsWith("اقفلي نوفا") -> Kind.STOP
             n in setOf("استنى", "استني", "انتظر", "انتظري", "وقف مؤقت", "استنى شويه") -> Kind.WAIT
             n in setOf("كمل", "كملي", "تابع", "تابعي", "استانف", "استانفي", "ارجع كمل") -> Kind.RESUME
