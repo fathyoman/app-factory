@@ -164,4 +164,39 @@ class LocalBrainManagerTest {
         assertEquals(BrainState.ERROR, second.state)
         assertNotNull(second.lastError)
     }
+
+    @Test fun unsupportedChatTemplateMovesManagerToError() {
+        val m = mgr({ FakeEngine(failGenerate = IllegalStateException("قالب محادثة الموديل ده مش مدعوم في نسخة llama.cpp الحالية")) })
+        assertTrue(m.generate(null, "hello") is GenResult.Failed)
+        assertEquals(BrainState.ERROR, m.state)
+        assertTrue(m.lastError.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم"))
+    }
+
+    @Test fun unloadDuringGenerationIsDeferredUntilTheEngineReturns() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val closes = java.util.concurrent.atomic.AtomicInteger(0)
+        val engine = object : LlmEngine {
+            override fun load(modelPath: String, cacheDir: String?, maxTokens: Int?) {}
+            override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String {
+                entered.countDown()
+                release.await()
+                return "done"
+            }
+            override fun close() { closes.incrementAndGet() }
+            override fun lastStats(): IntArray? = null
+        }
+        val m = mgr({ engine })
+        val thread = Thread { m.generate(null, "wait") }
+        thread.start()
+        assertTrue("التوليد ما بدأش", entered.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        m.unload()
+        assertEquals("المحرك اتقفل أثناء التوليد", 0, closes.get())
+        release.countDown()
+        thread.join(3000)
+        assertTrue("خيط التوليد لسه شغال", !thread.isAlive)
+        assertEquals(1, closes.get())
+        assertEquals(BrainState.NOT_LOADED, m.state)
+    }
+
 }
