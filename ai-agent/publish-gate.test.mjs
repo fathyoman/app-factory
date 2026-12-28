@@ -15,7 +15,8 @@ const wf = readFileSync(join(here, '..', '.github', 'workflows', 'publish-releas
 function jqProgram() {
   const at = wf.indexOf('jq -r --arg me "$GITHUB_RUN_ID" \'');
   assert.ok(at > 0, 'فلتر استبعاد تشغيل النشر الحالي مش موجود');
-  const start = wf.indexOf("'", at + 30) + 1;
+  const marker = 'jq -r --arg me "$GITHUB_RUN_ID" \'';
+  const start = at + marker.length;
   const end = wf.indexOf("' /tmp/bad-checks.txt", start);
   assert.ok(end > start, 'نهاية فلتر فحوصات النشر مش موجودة');
   return wf.slice(start, end);
