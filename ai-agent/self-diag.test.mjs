@@ -99,7 +99,7 @@ test('tools: each verdict is the real outcome of the call', async () => {
   /* ٢٧ ديسمبر: الأدوات بترجّع غلاف — الاختبار بيغذّي غلاف، لأن ده اللي بيوصل للفحص في الإنتاج. */
   const res = (name) => {
     if (name === 'capabilities') { return E.ok('قدرات نوفا الحقيقية'); }
-    if (name === 'self_check') { return E.fail('not_found', 'أداة غير معروفة: self_check'); }
+    if (name === 'self_check') { return E.ok('تقرير تشخيص فعلي'); }
     if (name === 'day_digest') { return E.fail('missing_bridge', 'الأداة «day_digest» متعرّفة بس مش متاحة في النسخة المثبتة دي'); }
     if (name === 'now') { throw new Error('boom'); }
     return E.ok('تم');
