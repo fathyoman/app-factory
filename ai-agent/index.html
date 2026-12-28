@@ -5787,15 +5787,18 @@ async function nvSkillPersist(d,draft){
       var why=(out&&out.why)?String(out.why):'الجسر مارجّعش نتيجة';
       var err=new Error(why);err.nvWhy=why;throw err;
     }
+    if(!out.id||!out.path||!nvBridge('skillRead')){
+      var missing=new Error('الكتابة رجعت نتيجة، لكن مفيش دليل كافي لإعادة قراءة ملف المهارة');
+      missing.nvWhy=missing.message;throw missing;
+    }
     var again='';
-    try{again=nvBridge('skillRead')?String(Android.skillRead(out.id)||''):'';}catch(e){again='';}
-    var wrote=String(out.text||''),back=again||wrote;
-    var norm=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim();};
-    if(!back||norm(back)!==norm(d.text)){
-      var e2=new Error('الملف اتكتب ومش زي ما كتبناه لما قريته تاني');
+    try{again=String(Android.skillRead(out.id)||'');}catch(e){again='';}
+    var norm=function(x){return String(x==null?'':x).replace(/\\s+/g,' ').trim();};
+    if(!again||norm(again)!==norm(d.text)){
+      var e2=new Error(again?'الملف اتكتب لكن محتواه بعد إعادة القراءة مختلف':'الملف اتكتب لكن إعادة قراءته فشلت أو رجعت نصًا فارغًا');
       e2.nvWhy=e2.message;throw e2;
     }
-    NV_SKILL_LAST={via:'file',id:String(out.id||''),path:String(out.path||''),bytes:Number(out.bytes||0),text:back,verified:!!again,tools:(out.tools||[])};
+    NV_SKILL_LAST={via:'file',id:String(out.id),path:String(out.path),bytes:Number(out.bytes||0),text:again,verified:true,tools:(out.tools||[])};
     return;
   }
   CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});
@@ -5814,16 +5817,20 @@ async function nvSkillPersist(d,draft){
 }
 function nvSkillResult(saved,d){
   var L=NV_SKILL_LAST||{},lines=[];
-  if(L.via==='file'){
-    lines.push('اتعلمت مهارة «'+d.name+'». الملف: skills/'+L.id+'.md · '+L.bytes+' بايت · قريته تاني بعد الكتابة وهو زي ما كتبته.');
-  }else{
-    lines.push('اتحفظت مهارة «'+d.name+'» في مكتبة التطبيق. النسخة دي مابتكتبش ملف على الجهاز لسه، فالحفظ جوه التطبيق.');
+  if(!L.verified){
+    return 'ماقدرش أؤكد حفظ تعليمات المهارة «'+d.name+'»؛ مفيش قراءة تانية مطابقة، فمش هقول إنها اتحفظت أو اتعلمتها.';
   }
+  if(L.via==='file'){
+    lines.push('حفظت تعليمات مهارة «'+d.name+'» في الملف skills/'+L.id+'.md · '+L.bytes+' بايت، وأعدت قراءة الملف وتأكدت إن محتواه مطابق.');
+  }else{
+    lines.push('حفظت تعليمات مهارة «'+d.name+'» في مكتبة التطبيق وتأكدت من مطابقة النص بعد الحفظ.');
+  }
+  lines.push('تنبيه: دي تعليمات سياقية بتساعدني أثناء الطلب المناسب، وليست برنامجًا جديدًا أو صلاحية أو أداة تنفيذية مستقلة.');
   lines.push('امتى تُستخدم: '+d.when);
-  lines.push('النص: '+d.text);
-  if(d.removed&&d.removed.length){lines.push('شلت '+d.removed.length+' سطر فيهم كود أو أوامر ('+nvSkillRemovedWhy(d)+') — المهارة عندي نص بس.');}
-  if(d.missing&&d.missing.length){lines.push('وفيها خطوة بأداة مش موجودة عندي ('+d.missing.join(', ')+') — المهارة اتحفظت زي ما هي، بس الخطوة دي مش هتشتغل.');}
-  return lines.join('\n');
+  lines.push('التعليمات: '+d.text);
+  if(d.removed&&d.removed.length){lines.push('شلت '+d.removed.length+' سطر فيهم كود أو أوامر ('+nvSkillRemovedWhy(d)+') — المهارة النصية لا تشغّل كودًا.');}
+  if(d.missing&&d.missing.length){lines.push('وفيها خطوة بأداة مش موجودة عندي ('+d.missing.join(', ')+') — الخطوة دي غير قابلة للتنفيذ حاليًا.');}
+  return lines.join('\\n');
 }
 
 /* ===== UI ===== */
