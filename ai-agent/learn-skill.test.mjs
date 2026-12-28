@@ -135,9 +135,10 @@ test('حفظ في ملف + قراية تانية: «اتعلمت» بتظهر ب
   b.__a = { name: 'تسعير الشحن', instructions: STEPS };
   const saved = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);await nvSkillPersist({name:d.name,text:d.text},d);return nvSkillResult({ok:true,name:d.name},d);})()', b);
   assert.ok(written, 'الملف لازم يكون اتكتب');
-  assert.match(saved, /حفظت تعليمات مهارة/);\n  assert.match(saved, /ليست برنامجًا جديدًا/);
+  assert.match(saved, /حفظت تعليمات مهارة/);
+  assert.match(saved, /ليست برنامجًا جديدًا/);
   assert.match(saved, /skills\/mine-shipping\.md/);
-  assert.match(saved, /قريته تاني/);
+  assert.match(saved, /أعدت قراءة الملف/);
 });
 
 test('bridge echo is not proof: an empty second read must fail and never claim learning', async () => {
