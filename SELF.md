@@ -42,11 +42,11 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1697
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3987
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4008
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13817
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13906
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16650
+- **الشاشة الحية** (live) — ai-agent/index.html:16739
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -502,7 +502,7 @@
 | backup_data | Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (pro |  |
 | restore_data | Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then repl |  |
 | adhan | Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in th |  |
-| read_file | Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path i |  |
+| read_file | Read a text file. With no path it opens the file picker; with a path it resolves it first (bare name to Downloads then t |  |
 | voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  |
 | research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  |
 | open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (HTTP status, size, title); on error  |  |

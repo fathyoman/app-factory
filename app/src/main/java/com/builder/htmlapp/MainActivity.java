@@ -67,6 +67,8 @@ public class MainActivity extends Activity {
     private static final int CAPTURE_REQUEST = 1008;
     private static final int CAPTURE_PERMISSION_REQUEST = 1009;
     private static final int CONTACTS_PERMISSION_REQUEST = 1010;
+    /** ٢٨ ديسمبر: قراءة الملفات على أندرويد ١٠ وأقل بإذن وقت التشغيل، مش بمفتاح «كل الملفات». */
+    private static final int READ_STORAGE_REQUEST = 1011;
     private boolean pendingCapture = false;
     private String capturePath = "";
     /** How much of a file the chat tool may hand to the model: enough for a document, not a book. */
@@ -756,8 +758,26 @@ public class MainActivity extends Activity {
                 gatePush(com.builder.htmlapp.engine.NovaGate.invoke("save_file",
                     com.builder.htmlapp.engine.NovaGate.args("mime", mimeType == null ? "" : mimeType),
                     new com.builder.htmlapp.engine.Commit() {
-                        public boolean run() { return saveBlobNow(base64, mimeType); }
+                        public boolean run() { return saveBlobNow(base64, mimeType, null) != null; }
                     }));
+            }
+            /**
+             * The same save, with the name he asked for, answering with the full path. create_file
+             * used to get nothing back: the file landed as «download-1699999999.txt» while the tool
+             * told him the name it asked for, and it could not read back what it just wrote.
+             */
+            @JavascriptInterface public String saveBlobNamed(final String base64, final String mimeType, final String fileName) {
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                final String[] out = new String[] { "" };
+                com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("save_file",
+                    com.builder.htmlapp.engine.NovaGate.args("mime", mimeType == null ? "" : mimeType),
+                    new com.builder.htmlapp.engine.Commit() {
+                        public boolean run() { out[0] = saveBlobNow(base64, mimeType, fileName); return out[0] != null; }
+                    });
+                if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
+                    return "{\"ok\":false,\"why\":\"البوابة منعت حفظ الملف\"}";
+                }
+                return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من الحفظ\"}" : out[0];
             }
             /**
              * A backup of everything the chat holds, written to Downloads with a dated name and the
@@ -834,16 +854,21 @@ public class MainActivity extends Activity {
             }
 
             /**
-             * Read a text file the app can actually reach. A path only works with All-files access;
-             * without it the answer names the switch instead of pretending the file is unreadable.
+             * Read a text file the app can actually reach. The path is resolved before anything is
+             * opened (a bare name, /sdcard, a folder), and the answer names which of the four things
+             * went wrong instead of calling all of them «مفيش ملف».
              */
             @JavascriptInterface public String readFile(final String path) {
-                if (!isTrustedCaller()) { return "{\"ok\":false,\"why\":\"المتصل مش موثوق\"}"; }
+                if (!isTrustedCaller()) { return "{\"ok\":false,\"code\":\"untrusted\",\"why\":\"المتصل مش موثوق\"}"; }
                 final String p = path == null ? "" : path.trim();
-                if (p.isEmpty()) { return "{\"ok\":false,\"why\":\"محتاج مسار الملف\"}"; }
-                if (!canReadAllFiles()) {
-                    return "{\"ok\":false,\"can\":false,\"why\":\"التطبيق مش عنده وصول لكل الملفات\","
-                        + "\"hint\":\"افتح إعدادات التطبيق > الصلاحيات > الملفات والوسائط واسمح «الوصول لكل الملفات»، أو نادِ read_file من غير مسار وأنا أفتح لك منتقي الملفات\"}";
+                if (p.isEmpty()) {
+                    return "{\"ok\":false,\"code\":\"bad_path\",\"why\":\"محتاج مسار الملف\","
+                        + "\"hint\":\"نادِ read_file من غير مسار وأنا أفتح لك منتقي الملفات\"}";
+                }
+                /* The app's own folders need no permission; anything else does, and saying which
+                   permission is the difference between «مفيش ملف» and the truth. */
+                if (!com.builder.htmlapp.NovaFilePaths.isContentUri(p) && !isInsideAppStorage(p) && !canReadAllFiles()) {
+                    return readFileNoPermission();
                 }
                 final String[] out = new String[] { "" };
                 com.builder.htmlapp.engine.NovaOutcome r = com.builder.htmlapp.engine.NovaGate.invoke("read_file",
@@ -852,9 +877,9 @@ public class MainActivity extends Activity {
                         public boolean run() { out[0] = readFileNow(p, null, null); return true; }
                     });
                 if (!(r instanceof com.builder.htmlapp.engine.NovaOutcome.Ran)) {
-                    return "{\"ok\":false,\"why\":\"البوابة منعت قراءة الملف\"}";
+                    return "{\"ok\":false,\"code\":\"denied\",\"why\":\"البوابة منعت قراءة الملف\"}";
                 }
-                return out[0] == null ? "{\"ok\":false,\"why\":\"مفيش نتيجة من القراءة\"}" : out[0];
+                return out[0] == null ? "{\"ok\":false,\"code\":\"tool_error\",\"why\":\"مفيش نتيجة من القراءة\"}" : out[0];
             }
 
             /**
@@ -4041,52 +4066,243 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** True when this app may read a path outside its own storage on its own. */
+    /**
+     * True when this app may read a path outside its own storage on its own.
+     *
+     * <p>٢٨ ديسمبر: كان بيرجع {@code true} لكل أندرويد ١٠ وأقل من غير ما يسأل عن
+     * READ_EXTERNAL_STORAGE، فالفحص كان بيكدب والقراءة تفشل بعديه وتقول «مفيش ملف». على
+     * أندرويد ١١ وفوق الحاكم هو «الوصول لكل الملفات»؛ وتحته الحاكم هو إذن التخزين وقت التشغيل.
+     */
     private boolean canReadAllFiles() {
-        try { return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager(); }
-        catch (Throwable t) { return false; }
+        try {
+            if (Build.VERSION.SDK_INT >= 30) { return Environment.isExternalStorageManager(); }
+            return checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) { return false; }
     }
 
-    /** Reads text from a path or a picked URI. Binary is refused by name, and the cut is reported. */
-    private String readFileNow(final String path, final Uri uri, final String name) {
-        java.io.InputStream in = null;
+    /** The app's own folders are always readable; a path outside them needs the storage permission. */
+    private boolean isInsideAppStorage(final String p) {
         try {
-            if (uri != null) {
-                in = getContentResolver().openInputStream(uri);
-            } else {
-                java.io.File f = new java.io.File(path);
-                if (!f.isFile()) { return "{\"ok\":false,\"why\":\"مفيش ملف على المسار ده\"}"; }
-                in = new java.io.FileInputStream(f);
+            java.io.File[] own = new java.io.File[] { getFilesDir(), getCacheDir(), getExternalFilesDir(null) };
+            for (int i = 0; i < own.length; i++) {
+                if (own[i] == null) { continue; }
+                String base = own[i].getAbsolutePath();
+                if (p.equals(base) || p.startsWith(base + "/")) { return true; }
             }
-            if (in == null) { return "{\"ok\":false,\"why\":\"مقدرتش أفتح الملف\"}"; }
-            byte[] buf = new byte[65536];
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            int n, total = 0, capBytes = 400000;
-            boolean cut = false;
-            while ((n = in.read(buf)) > 0) {
-                if (total + n > capBytes) {
-                    bos.write(buf, 0, Math.max(0, capBytes - total));
-                    cut = true;
-                    break;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** Where a bare file name is looked for first: the folder a person and a model both mean. */
+    private String downloadsDirPath() {
+        try { return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getAbsolutePath(); }
+        catch (Throwable t) { return ""; }
+    }
+
+    private String appFilesPath() {
+        try { return getFilesDir() == null ? "" : getFilesDir().getAbsolutePath(); }
+        catch (Throwable t) { return ""; }
+    }
+
+    /** The honest answer when the permission is what stands in the way, and the ask when it can be asked. */
+    private String readFileNoPermission() {
+        try {
+            if (Build.VERSION.SDK_INT <= 29
+                && checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] { "android.permission.READ_EXTERNAL_STORAGE" }, READ_STORAGE_REQUEST);
+                return "{\"ok\":false,\"code\":\"not_readable\",\"can\":false,"
+                    + "\"why\":\"محتاج إذن قراءة الملفات\","
+                    + "\"hint\":\"طلبت منك السماح دلوقتي — وافق على النافذة اللي ظهرت وبعدها اطلب الملف تاني\"}";
+            }
+        } catch (Throwable ignored) { }
+        return "{\"ok\":false,\"code\":\"not_readable\",\"can\":false,"
+            + "\"why\":\"التطبيق مش عنده وصول لكل الملفات\","
+            + "\"hint\":\"افتح إعدادات التطبيق > الصلاحيات > الملفات والوسائط واسمح «الوصول لكل الملفات»، أو نادِ read_file من غير مسار وأنا أفتح لك منتقي الملفات\"}";
+    }
+
+    /** One failure shape for every reason, so the page can tell them apart by code, not by wording. */
+    private String readFileFail(final String code, final String why, final String hint, final String path) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", false);
+            o.put("code", code == null || code.isEmpty() ? "tool_error" : code);
+            o.put("why", why == null ? "" : why);
+            if (hint != null && !hint.isEmpty()) { o.put("hint", hint); }
+            if (path != null && !path.isEmpty()) { o.put("path", path); }
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"code\":\"tool_error\",\"why\":\"القراءة فشلت\"}";
+        }
+    }
+
+    private String displayName(final String p) {
+        try {
+            int i = p == null ? -1 : p.lastIndexOf('/');
+            String n = i >= 0 ? p.substring(i + 1) : (p == null ? "" : p);
+            return n.isEmpty() ? "ملف" : n;
+        } catch (Throwable t) { return "ملف"; }
+    }
+
+    private boolean isPermissionProblem(final Throwable t) {
+        if (t == null) { return false; }
+        String m = String.valueOf(t.getMessage());
+        String cls = t.getClass().getSimpleName();
+        return m.contains("EACCES") || m.contains("EPERM") || cls.contains("SecurityException")
+            || m.toLowerCase(java.util.Locale.US).contains("permission denied");
+    }
+
+    /** Reads up to 400 KB. A longer file is cut, and the caller says so instead of pretending. */
+    private byte[] readCapped(final java.io.InputStream in, final boolean[] cut) throws Exception {
+        byte[] buf = new byte[65536];
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        int n, total = 0, capBytes = 400000;
+        while ((n = in.read(buf)) > 0) {
+            if (total + n > capBytes) {
+                bos.write(buf, 0, Math.max(0, capBytes - total));
+                cut[0] = true;
+                break;
+            }
+            bos.write(buf, 0, n);
+            total += n;
+        }
+        return bos.toByteArray();
+    }
+
+    /**
+     * A file that lives inside the APK (persona.json, the page itself) has no path on the storage:
+     * «persona.json» is in assets, and looking for it with java.io.File can only fail.
+     */
+    private String readAssetText(final String raw) {
+        String n = raw == null ? "" : raw.trim();
+        if (n.isEmpty() || n.length() > 200) { return null; }
+        while (n.startsWith("/")) { n = n.substring(1); }
+        if (n.contains("..")) { return null; }
+        String[] tries = new String[] { n, "assets/" + n, "www/" + n };
+        for (int i = 0; i < tries.length; i++) {
+            java.io.InputStream is = null;
+            try {
+                is = getAssets().open(tries[i]);
+                byte[] data = readCapped(is, new boolean[1]);
+                for (int k = 0; k < Math.min(data.length, 4096); k++) {
+                    if (data[k] == 0) { return null; }
                 }
-                bos.write(buf, 0, n);
-                total += n;
+                return new String(data, "UTF-8");
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (is != null) { is.close(); } } catch (Throwable ignored) { }
             }
-            byte[] data = bos.toByteArray();
-            for (int i = 0; i < Math.min(data.length, 4096); i++) {
-                if (data[i] == 0) { return "{\"ok\":false,\"why\":\"الملف ده مش نص (فيه بيانات ثنائية)\"}"; }
-            }
-            String text = new String(data, "UTF-8");
-            if (text.length() > READ_FILE_CHARS) { text = text.substring(0, READ_FILE_CHARS); cut = true; }
+        }
+        return null;
+    }
+
+    /** A folder is an answer, not a failure: say it is a folder and name what is in it. */
+    private String readFileDirJson(final java.io.File dir) {
+        try {
+            java.util.List<String> names = com.builder.htmlapp.NovaFilePaths.listNames(dir, 50);
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("ok", true);
-            o.put("name", name != null && !name.isEmpty() ? name : (path != null && !path.isEmpty() ? new java.io.File(path).getName() : "ملف"));
+            o.put("code", "is_directory");
+            o.put("path", dir.getAbsolutePath());
+            o.put("name", displayName(dir.getAbsolutePath()));
+            o.put("why", "ده مجلد مش ملف");
+            org.json.JSONArray arr = new org.json.JSONArray();
+            for (int i = 0; i < names.size(); i++) { arr.put(names.get(i)); }
+            o.put("entries", arr);
+            o.put("count", names.size());
+            o.put("text", "ده مجلد مش ملف: " + dir.getAbsolutePath()
+                + (names.isEmpty() ? "\nمفيش حاجة جواه." : "\nاللي جواه: " + com.builder.htmlapp.NovaFilePaths.join(names, " · ")));
+            return o.toString();
+        } catch (Throwable t) {
+            return readFileFail("tool_error", "المجلد موجود بس مقدرتش أقرا محتوياته", "", dir == null ? "" : dir.getAbsolutePath());
+        }
+    }
+
+    /**
+     * Reads text from a path or a picked URI. The path is resolved first (bare name → Downloads,
+     * then the app's own folder; /sdcard → the real storage; content:// → the resolver), a folder
+     * answers with its contents, and every failure names its own reason.
+     */
+    private String readFileNow(final String path, final Uri uri, final String name) {
+        java.io.InputStream in = null;
+        final String raw = path == null ? "" : path.trim();
+        try {
+            String source = "storage";
+            String shown = raw;
+            boolean[] cut = new boolean[] { false };
+            byte[] data;
+            if (uri != null) {
+                source = "picked";
+                in = getContentResolver().openInputStream(uri);
+                if (in == null) {
+                    return readFileFail("not_readable", "مقدرتش أفتح الملف المختار", "جرّب تختار الملف تاني من منتقي الملفات", raw);
+                }
+                data = readCapped(in, cut);
+            } else if (com.builder.htmlapp.NovaFilePaths.isContentUri(raw)) {
+                source = "uri";
+                try {
+                    in = getContentResolver().openInputStream(Uri.parse(raw));
+                } catch (Throwable t) {
+                    return readFileFail("not_readable", "مش قادر أفتح المسار ده: " + raw,
+                        "ده مسار جوه تطبيق تاني؛ اختار الملف من منتقي الملفات بدل ما تكتب مساره", raw);
+                }
+                if (in == null) {
+                    return readFileFail("not_readable", "مش قادر أفتح المسار ده: " + raw,
+                        "اختار الملف من منتقي الملفات", raw);
+                }
+                data = readCapped(in, cut);
+            } else {
+                String[] cands = com.builder.htmlapp.NovaFilePaths.candidates(raw, downloadsDirPath(), appFilesPath());
+                java.io.File f = com.builder.htmlapp.NovaFilePaths.firstExisting(cands);
+                if (f == null) {
+                    String asset = readAssetText(raw);
+                    if (asset == null) {
+                        return readFileFail("not_found", "مفيش ملف على المسار ده",
+                            "جرّبت: " + com.builder.htmlapp.NovaFilePaths.join(cands, " · "), raw);
+                    }
+                    source = "assets";
+                    data = asset.getBytes("UTF-8");
+                } else if (f.isDirectory()) {
+                    return readFileDirJson(f);
+                } else {
+                    shown = f.getAbsolutePath();
+                    try {
+                        in = new java.io.FileInputStream(f);
+                    } catch (Throwable t) {
+                        if (isPermissionProblem(t)) {
+                            return readFileFail("not_readable", "مش مسموح لي أقرا الملف ده",
+                                "سماح «الوصول لكل الملفات» للتطبيق، أو اختار الملف من منتقي الملفات", shown);
+                        }
+                        return readFileFail("tool_error", "القراءة فشلت: " + t.getClass().getSimpleName(), "", shown);
+                    }
+                    data = readCapped(in, cut);
+                }
+            }
+            for (int i = 0; i < Math.min(data.length, 4096); i++) {
+                if (data[i] == 0) {
+                    return readFileFail("binary", "الملف ده مش نص (فيه بيانات ثنائية)",
+                        "read_file بيقرا نص بس؛ الصور والملفات المضغوطة ليها أدوات تانية", shown);
+                }
+            }
+            String text = new String(data, "UTF-8");
+            if (text.length() > READ_FILE_CHARS) { text = text.substring(0, READ_FILE_CHARS); cut[0] = true; }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("code", "ok");
+            o.put("name", name != null && !name.isEmpty() ? name : displayName(shown));
+            o.put("path", shown);
+            o.put("source", source);
             o.put("chars", text.length());
-            o.put("cut", cut);
+            o.put("cut", cut[0]);
             o.put("text", text);
             return o.toString();
         } catch (Throwable t) {
-            return "{\"ok\":false,\"why\":\"القراءة فشلت: " + t.getClass().getSimpleName() + "\"}";
+            if (isPermissionProblem(t)) {
+                return readFileFail("not_readable", "مش مسموح لي أقرا الملف ده",
+                    "سماح «الوصول لكل الملفات» للتطبيق، أو اختار الملف من منتقي الملفات", raw);
+            }
+            return readFileFail("tool_error", "القراءة فشلت: " + t.getClass().getSimpleName(), "", raw);
         } finally {
             try { if (in != null) in.close(); } catch (Exception ignored) { }
         }
@@ -4190,11 +4406,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean saveBlobNow(final String base64, final String mimeType) {
+    private String saveBlobNow(final String base64, final String mimeType, final String fileName) {
         try {
             byte[] data = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
             String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
-            final String name = "download-" + System.currentTimeMillis() + (ext != null ? "." + ext : "");
+            final String name = safeFileName(fileName, ext);
+            String shown;
             if (Build.VERSION.SDK_INT >= 29) {
                 android.content.ContentValues v = new android.content.ContentValues();
                 v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
@@ -4204,22 +4421,40 @@ public class MainActivity extends Activity {
                 java.io.OutputStream os = getContentResolver().openOutputStream(uri);
                 os.write(data);
                 os.close();
+                shown = downloadsDirPath() + "/" + name;
             } else {
                 java.io.File f = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
                 java.io.FileOutputStream os = new java.io.FileOutputStream(f);
                 os.write(data);
                 os.close();
+                shown = f.getAbsolutePath();
             }
             w.post(new Runnable() { public void run() {
                 Toast.makeText(MainActivity.this, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show();
             }});
-            return true;
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("name", name);
+            o.put("path", shown);
+            o.put("bytes", data.length);
+            return o.toString();
         } catch (Exception e) {
             w.post(new Runnable() { public void run() {
                 Toast.makeText(MainActivity.this, "Save failed", Toast.LENGTH_LONG).show();
             }});
-            return false;
+            return "{\"ok\":false,\"why\":\"الحفظ فشل: " + e.getClass().getSimpleName() + "\"}";
         }
+    }
+
+    /** A name he gave, minus anything that would escape Downloads or break the write. */
+    private String safeFileName(final String wanted, final String ext) {
+        String n = wanted == null ? "" : wanted.trim();
+        if (n.isEmpty()) { return "download-" + System.currentTimeMillis() + (ext != null ? "." + ext : ""); }
+        n = n.replace('/', '_').replace('\\', '_').replace("..", "_");
+        n = n.replaceAll("[\\p{Cntrl}]", "_");
+        if (n.length() > 100) { n = n.substring(0, 100); }
+        if (n.indexOf('.') < 0 && ext != null) { n = n + "." + ext; }
+        return n;
     }
 
     private void queueSend(final String kind, final String target, final String payload) {
