@@ -645,17 +645,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
      * showed state READY, ready false, a perfect file and an empty error - that deadlock.
      */
-    fun ready(): Boolean = if (trusted.ok()) try {
-        /* الملف اللي بيتقرا هو ملف المحرك المختار: قراية GGUF مهما كان المحرك كانت بتقول «مش منزّل»
-           على ملف Gemma موجود، والمسار المحلي بيتقفل بلا سبب. */
-        EngineReady.forKind(
-            EngineChoice.get(app),
-            ggufReady = { GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready },
-            litertlmReady = { BrainModelInstall(app).state().ready }
-        )
-    } catch (t: Throwable) {
-        false
-    } else false
+    fun ready(): Boolean {
+        if (!trusted.ok()) return false
+        /* ready() is also a synchronous WebView bridge. Never re-scan GGUF metadata or model files
+           here; statusJson owns that probe on its worker and returns the latest snapshot immediately. */
+        return try { JSONObject(statusJson()).optBoolean("ready", false) }
+        catch (_: Throwable) { false }
+    }
 
     /**
      * The one tap. Downloads the pinned file, resuming a part file when there is one.
