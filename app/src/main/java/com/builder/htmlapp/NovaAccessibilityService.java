@@ -142,7 +142,10 @@ public class NovaAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < 34) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !allowedNow(root)) return null;
-        if (!root.getPackageName().toString().equals(lastRenderedPackage) || lastRenderEventMs != lastEventMs) return null;
+        if (root.getPackageName() == null ||
+                !root.getPackageName().toString().equals(lastRenderedPackage) ||
+                lastRenderEventMs != lastEventMs) return null;
+        final long captureEventMs = lastEventMs;
         List<DslNode> captureNodes = new ArrayList<DslNode>(indexed.size());
         for (AccessibilityNodeInfo node : indexed) captureNodes.add(new A11yDslNode(node));
         final String capturePackage = lastRenderedPackage;
@@ -161,6 +164,11 @@ public class NovaAccessibilityService extends AccessibilityService {
                 @Override public void onFailure(int errorCode) { latch.countDown(); }
             });
             if (!latch.await(5, TimeUnit.SECONDS) || shot[0] == null) return null;
+            AccessibilityNodeInfo afterCapture = getRootInActiveWindow();
+            if (lastEventMs != captureEventMs || afterCapture == null ||
+                    afterCapture.getPackageName() == null ||
+                    !capturePackage.equals(afterCapture.getPackageName().toString()) ||
+                    !allowedNow(afterCapture)) return null;
             Bitmap bitmap = shot[0];
             Canvas canvas = new Canvas(bitmap);
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
