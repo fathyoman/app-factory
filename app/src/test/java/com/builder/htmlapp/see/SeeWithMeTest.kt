@@ -211,6 +211,24 @@ class SeeWithMeTest {
             !audio.contains("Build.VERSION.SDK_INT >= 33"))
     }
 
+
+    @Test fun microphoneReturnsOnActualSpeechCompletionNotTextLengthTimer() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val service = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val arz = java.io.File(d, "native-tts/NativeArz.java").readText()
+        val piper = java.io.File(d, "native-tts/NativeTts.java").readText()
+        val speech = java.io.File(d, "app/src/main/java/com/builder/htmlapp/speech/NovaSpeech.java").readText()
+        val at = service.indexOf("private fun say(text: String)")
+        val end = service.indexOf("\\n    }", at)
+        val body = service.substring(at, if (end > at) end else service.length)
+        org.junit.Assert.assertTrue("say لا ينتظر إشارة انتهاء المحرك", body.contains("onSpeechFinished"))
+        org.junit.Assert.assertFalse("رجوع المايك ما زال بمؤقت طول النص", body.contains("1_600L + text.length * 65L"))
+        org.junit.Assert.assertTrue(arz.contains("speakText(android.content.Context c, String text, Runnable onDone)"))
+        org.junit.Assert.assertTrue(piper.contains("speakText(android.content.Context c, String text, Runnable onDone)"))
+        org.junit.Assert.assertTrue(speech.contains("default void onSpeakDone()"))
+    }
+
 }
 
 
