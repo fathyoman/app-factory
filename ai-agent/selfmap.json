@@ -3119,6 +3119,8 @@
       "where": "app/src/main/java/com/builder/htmlapp/MainActivity.java:597",
       "ar": "الدماغ اللي على الموبايل",
       "methods": [
+        "storageScan",
+        "storageDeleteCandidate",
         "jobStart",
         "jobPoll",
         "jobAbandon",
@@ -3148,9 +3150,7 @@
         "askBooksModel",
         "facts",
         "storageJson",
-        "storageClean",
-        "storageScan",
-        "storageDeleteCandidate"
+        "storageClean"
       ],
       "keys": [
         "جسر",
