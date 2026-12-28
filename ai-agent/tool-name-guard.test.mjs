@@ -109,7 +109,9 @@ function runLocal(asked, allowed) {
       : { ok: true, unknown: false, text: 'مش عارف، محتاج أداة تانية' };
   };
   vm.createContext(box);
-  const src = 'const offlineJob=this.offlineJob, brainB=this.brainB, localBudget=this.localBudget, runTool=this.runTool,' +
+  /* NV_LOCAL_ONLY_TOOLS معرّفة في الصفحة تحت localAnswer، والـvar بيتهوّس فبيشتغل في الصفحة.
+     هنا بنقطّع الدالة لوحدها، فلازم نعرّفها معاها وإلا الرفض بيرمي ReferenceError بدل ما يرد. */
+  const src = constLine + '\n' + 'const offlineJob=this.offlineJob, brainB=this.brainB, localBudget=this.localBudget, runTool=this.runTool,' +
     ' nvDefineToolLocal=this.nvDefineToolLocal, nvComposeRunLocal=this.nvComposeRunLocal, nvToolRoute=this.nvToolRoute,' +
     ' nvToolFail=this.nvToolFail, nvToolOk=this.nvToolOk;' +
     localSrc + '\nthis.__r=localAnswer;';
