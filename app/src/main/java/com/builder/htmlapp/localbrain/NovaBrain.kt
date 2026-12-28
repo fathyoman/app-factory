@@ -600,6 +600,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 out.put("firstMs", eng.firstChunkMs)
             }
             out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            out.put("lastModelLoadMs", mgr.lastLoadMetrics?.loadMs ?: 0L)
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
