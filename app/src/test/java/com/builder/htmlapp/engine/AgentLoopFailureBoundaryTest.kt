@@ -20,7 +20,7 @@ class AgentLoopFailureBoundaryTest {
             override fun decide(system: String, user: String) =
                 """[{"action":"back"},{"action":"home"}]"""
         }
-        val out = AgentLoop(client, ui(), maxSteps = 1).run("ارجع للشاشة الرئيسية") {}
+        val out = AgentLoop(client, ui(), maxSteps = 1).run("ارجع للشاشة الرئيسية") { _ -> }
         assertTrue("المصفوفة لازم تترفض برسالة واضحة: $out", out.contains("أكتر من فعل في رد واحد"))
     }
 
@@ -30,7 +30,7 @@ class AgentLoopFailureBoundaryTest {
                 throw AssertionError("synthetic model Error")
             }
         }
-        val out = AgentLoop(client, ui(), maxSteps = 1).run("افتح الإعدادات") {}
+        val out = AgentLoop(client, ui(), maxSteps = 1).run("افتح الإعدادات") { _ -> }
         assertTrue("النتيجة لازم تكون رسالة للمستخدم: $out", out.contains("خطأ غير متوقع"))
     }
 }
