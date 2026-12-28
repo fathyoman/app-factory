@@ -173,3 +173,16 @@ class SeeWithMeTest {
         org.junit.Assert.assertTrue("الرعشة لسه بتقرأ سحب", fl.contains("16 * resources.displayMetrics.density"))
     }
 }
+
+
+    @Test fun ordinaryQuestionInSeeModeGetsAnExplicitReplyInsteadOfSilence() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val at = src.indexOf("if (order.cmd == SeeWithMe.Cmd.NONE)")
+        org.junit.Assert.assertTrue("فرع NONE مش موجود", at >= 0)
+        val end = src.indexOf("\n        }", at)
+        val body = src.substring(at, if (end > at) end else src.length)
+        org.junit.Assert.assertTrue("السؤال العادي بيرجع بصمت", body.contains("say("))
+        org.junit.Assert.assertTrue("الرسالة مش بتوضح إن الوضع للأوامر بس", body.contains("للأوامر على الشاشة بس"))
+    }
