@@ -19,7 +19,7 @@ test('model download button is restored after refusal and completion', () => {
   const done = page.slice(page.indexOf('window.__onBrainDone=function'), page.indexOf('};', page.indexOf('window.__onBrainDone=function')) + 2);
   assert.match(start, /disabled=true/);
   assert.match(start, /disabled=false/);
-  assert.match(start, /original/);
+  assert.match(start, /Original/);
   assert.match(done, /disabled=false/);
   assert.match(done, /textContent/);
 });
