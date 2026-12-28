@@ -442,6 +442,11 @@ class SeeWithMeService : Service() {
         b.setOngoing(true)
         b.setContentIntent(open)
         b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stop)
+        val auditIntent = PendingIntent.getActivity(
+            this, 2, Intent(this, com.builder.htmlapp.ScreenProviderAuditActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        b.addAction(android.R.drawable.ic_menu_info_details, "سجل صور الشاشة", auditIntent)
         val n = b.build()
         /* نوع المايك بيتحط بس لو الإذن ممنوح؛ ولو النظام رفضه لأي سبب بنرجع لبدون نوع
            بدل ما العملية تموت. نفس اللي FloatingShareService بيعمله. */
