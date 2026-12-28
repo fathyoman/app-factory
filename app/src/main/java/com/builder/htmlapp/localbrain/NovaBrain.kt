@@ -850,18 +850,22 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
     @JavascriptInterface
-    fun setTier(tier: String) {
-        if (!trusted.ok()) return
+    fun setTier(tier: String): Boolean {
+        if (!trusted.ok()) return false
         /* Its own thread, not the job queue: this is the one action that changes which model runs, and
            it must not be able to wait behind a generation. It queued behind a stuck job once, and the
            owner's choice then never reached the engine for the life of the process. */
         val selected = if (tier == "auto") null else tier.trim().lowercase()
-        if (selected != null && BrainPins.byTier(selected, GgufBrain.pins(app)) == null) return
+        if (selected != null && BrainPins.byTier(selected, GgufBrain.pins(app)) == null) {
+            android.util.Log.w("NOVA_MODEL", "tier selection refused: unknown tier=" + selected)
+            return false
+        }
         /* The choice is saved BEFORE the slower unload starts. The page refreshes the row 250 ms
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
         Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
+        return true
     }
 
     @JavascriptInterface
