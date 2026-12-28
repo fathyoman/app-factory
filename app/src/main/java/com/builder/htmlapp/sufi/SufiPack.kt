@@ -400,8 +400,27 @@ class SufiPackInstaller(private val ctx: Context) {
         @JvmStatic
         fun ensureInBackground(ctx: Context) {
             val app = ctx.applicationContext
+            val startedAt = android.os.SystemClock.elapsedRealtime()
             Thread {
-                try { ensureInstalled(app) } catch (_: Throwable) { }
+                try {
+                    val result = ensureInstalled(app)
+                    android.util.Log.i(
+                        "NOVA_STARTUP",
+                        "sufi_pack_done_ms=" + (android.os.SystemClock.elapsedRealtime() - startedAt) +
+                            " state=" + result.state + " phase=" + result.phase +
+                            " reason=" + result.reason.take(160)
+                    )
+                } catch (t: Throwable) {
+                    val why = "تعذر تجهيز حزمة الكتب: " + t.javaClass.simpleName +
+                        (t.message?.take(160)?.let { ": " + it } ?: "")
+                    try { fail(app, why) }
+                    catch (persist: Throwable) { android.util.Log.e("NOVA_STARTUP", "could not persist book-pack failure", persist) }
+                    android.util.Log.e(
+                        "NOVA_STARTUP",
+                        "sufi_pack_failed_ms=" + (android.os.SystemClock.elapsedRealtime() - startedAt) + " reason=" + why,
+                        t
+                    )
+                }
             }.apply { isDaemon = true; name = "nova-sufi-pack" }.start()
         }
 
