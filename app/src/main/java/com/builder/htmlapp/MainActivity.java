@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
+    private long startupActivityCreatedAt;
+    private long startupPageStartedAt;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -255,6 +257,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        startupActivityCreatedAt = android.os.SystemClock.elapsedRealtime();
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -315,6 +318,9 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && (url.contains("index.html") || url.contains("app.html"))) {
+                    startupPageStartedAt = android.os.SystemClock.elapsedRealtime();
+                }
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -399,11 +405,18 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
                 view.evaluateJavascript(META_JS, null);
-                if (splashView != null && !pageLoaded) {
+                if (splashView != null && !pageLoaded && url != null && (url.contains("index.html") || url.contains("app.html"))) {
                     pageLoaded = true;
-                    long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
-                    view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
+                    final long readyAt = android.os.SystemClock.elapsedRealtime();
+                    final long activityMs = Math.max(0L, readyAt - startupActivityCreatedAt);
+                    final long pageMs = startupPageStartedAt > 0L ? Math.max(0L, readyAt - startupPageStartedAt) : -1L;
+                    android.util.Log.i("NOVA_STARTUP", "activity_to_chat_ready_ms=" + activityMs + " web_page_ms=" + pageMs);
+                    /* لا نضيف انتظارًا شكليًا بعد جاهزية الصفحة: الـ١٥٠٠ms القديمة كانت حدًا أدنى
+                       مفروضًا حتى لو الشات جاهز بالفعل. */
+                    view.post(new Runnable() { public void run() {
+                        hideSplash();
+                        try { if (Build.VERSION.SDK_INT >= 19) reportFullyDrawn(); } catch (Throwable ignored) {}
+                    }});
                 }
             }
         });
