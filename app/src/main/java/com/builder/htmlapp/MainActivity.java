@@ -405,6 +405,11 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(IMG_SHRINK_JS, null);
                 view.evaluateJavascript(PULL_REFRESH_JS, null);
                 view.evaluateJavascript(META_JS, null);
+                view.evaluateJavascript("(function(){return JSON.stringify({bootMs:window.__nvBootMs||-1,ready:document.readyState});})()", new android.webkit.ValueCallback<String>() {
+                    public void onReceiveValue(String value) {
+                        android.util.Log.i("NOVA_STARTUP", "web_boot=" + value);
+                    }
+                });
                 if (splashView != null && !pageLoaded && url != null && (url.contains("index.html") || url.contains("app.html"))) {
                     pageLoaded = true;
                     final long readyAt = android.os.SystemClock.elapsedRealtime();
