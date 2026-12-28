@@ -6237,7 +6237,7 @@ function personaLeadForTurn(userText){
   try{
     var raw=readPersonalityProfile();
     var turn=window.NovaPersonality&&NovaPersonality.turn(raw,userText);
-    if(turn&&turn.guidance){lead+='\\n'+turn.guidance;}
+    if(turn&&turn.guidance){lead+='\n'+turn.guidance;}
   }catch(_turnStyleError){}
   return lead;
 }
