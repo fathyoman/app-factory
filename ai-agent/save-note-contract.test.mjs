@@ -37,3 +37,5 @@ test('save_note only reports success after a verified read-back', () => {
   assert.ok(verified >= 0 && success > verified, 'success follows verification');
   assert.match(branch, /catch\(noteError\)\{\s*return nvToolFail\('tool_error'/);
 });
+
+// CI guard: keep this regression in the normal Node test sweep.
