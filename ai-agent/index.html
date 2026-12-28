@@ -3097,7 +3097,7 @@ function brainDl(){
   var dl=document.getElementById('brainDlBtn');window.__brainDlOriginal=dl?((typeof dl.getAttribute==='function'&&dl.getAttribute('data-original-label'))||dl.textContent||'تنزيل الموديل'):'تنزيل الموديل';if(dl){dl.disabled=true;dl.textContent='بينزل…';}var cancelBtn=document.getElementById('brainCancelBtn');if(cancelBtn){cancelBtn.style.display='inline-block';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
   try{window.__nvSelBeforeDl=nvBrainSel();}catch(e){}
-  try{b.download();}catch(e){if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
+  try{var _raw=b.download(),_res=null;if(typeof _raw==='string'&&_raw){try{_res=JSON.parse(_raw);}catch(_e){}}if(_res&&_res.ok===false){if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}if(cancelBtn){cancelBtn.style.display='none';}nvSay('التنزيل مابدا: '+String(_res.reason||'سبب غير معروف'),dl);brainRefresh();return;}}catch(e){if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
   /* لو مافيش أي تقدم بعد ٦ ثواني، السبب اللي التطبيق سجّله هو اللي بيتقال، مش زرار بيفضل ساكت. */
   setTimeout(function(){
     var j={};try{j=JSON.parse(b.statusJson());}catch(e){return;}
@@ -3110,7 +3110,7 @@ function brainDl(){
       try{
         confirmCard('تنزّل برضه؟',body,'نزّل برضه','مش دلوقتي').then(function(go){
           if(!go){nvSay('مش هنزّل دلوقتي.',dl);return;}
-          try{b.download();}catch(e){nvSay('التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
+          try{var _raw2=b.download(),_res2=null;if(typeof _raw2==='string'&&_raw2){try{_res2=JSON.parse(_raw2);}catch(_e){}}if(_res2&&_res2.ok===false){nvSay('التنزيل مابدا: '+String(_res2.reason||'سبب غير معروف'),dl);return;}}catch(e){nvSay('التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
           nvSay('التنزيل بدأ بعد التأكيد. هقولك لما يخلص.',dl);
         });
       }catch(e){nvSay('التنزيل مابدا: '+why,dl);}
@@ -3151,7 +3151,7 @@ function nvEnginePaint(){
 function brainCancelDownload(){
   var b=brainB();
   if(!b||!b.cancelDownload){nvSay('إلغاء التنزيل محتاج تحديث التطبيق: الجسر مش موجود.',document.getElementById('brainCancelBtn'));return;}
-  try{b.cancelDownload();nvSay('طلبت إلغاء التنزيل. الجزء اللي نزل محفوظ للاستكمال لاحقًا.',document.getElementById('brainCancelBtn'));}
+  try{var _cancelRaw=b.cancelDownload(),_cancelRes=null;if(typeof _cancelRaw==='string'&&_cancelRaw){try{_cancelRes=JSON.parse(_cancelRaw);}catch(_e){}}if(!_cancelRes||_cancelRes.ok===false){nvSay('مش قادر ألغي التنزيل: '+String((_cancelRes&&_cancelRes.reason)||'الجسر ما رجعش تأكيد'),document.getElementById('brainCancelBtn'));return;}nvSay('طلبت إلغاء التنزيل. الجزء اللي نزل محفوظ للاستكمال لاحقًا.',document.getElementById('brainCancelBtn'));}
   catch(e){nvSay('مش قادر ألغي التنزيل: '+((e&&e.message)||e),document.getElementById('brainCancelBtn'));}
 }
 function brainDel(){
