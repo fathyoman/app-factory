@@ -23143,6 +23143,53 @@ function nvSelfState(){
   return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
 }
 </script>
+<script>
+/* Bounded, asynchronous one-time migration of IndexedDB history.
+   Do not materialize the full chat history or insert SQLite rows on the WebView thread. */
+DB.page = function(after, limit) {
+  return new Promise(function(resolve, reject) {
+    var out = [];
+    var tx = DB.db.transaction('messages', 'readonly');
+    var store = tx.objectStore('messages');
+    var range = Number(after) > 0 ? IDBKeyRange.lowerBound(Number(after), true) : null;
+    var req = store.openCursor(range);
+    req.onsuccess = function(e) {
+      var cursor = e.target.result;
+      if (!cursor || out.length >= limit) { resolve(out); return; }
+      out.push(cursor.value);
+      cursor.continue();
+    };
+    req.onerror = function(e) { reject(e.target.error || e); };
+    tx.onabort = function(e) { reject(e.target.error || new Error('IndexedDB cursor aborted')); };
+  });
+};
+async function nvRecallMigrate(){
+  var b=nvRecallBridge();if(!b){return 'no-bridge';}
+  if(localStorage.getItem('aiSqliteMig')==='1'){return 'done';}
+  var after=0,sent=0;
+  while(true){
+    var rows;
+    try{rows=await DB.page(after,200);}catch(e){return 'no-read';}
+    if(!rows||!rows.length){break;}
+    var last=rows[rows.length-1],next=Number(last&&last.id)||0;
+    if(next<=after){return 'no-read';}
+    after=next;
+    var batch=rows.map(function(m){return {c:m.cid||'c0',r:m.role||'user',t:String(m.text||'').slice(0,4000),ts:m.ts||0};});
+    var payload=JSON.stringify(batch),n=NaN,polls=0;
+    try{
+      n=Number(b.addBatch(payload));
+      while(n===-1&&polls<1200){
+        await new Promise(function(resolve){setTimeout(resolve,25);});
+        n=Number(b.addBatch(payload));polls++;
+      }
+    }catch(e){return 'stopped:'+sent;}
+    if(!Number.isFinite(n)||n<0){return 'stopped:'+sent;}
+    sent+=n;
+  }
+  localStorage.setItem('aiSqliteMig','1');
+  return 'moved:'+sent;
+}
+</script>
 </body>
 </html>
 
