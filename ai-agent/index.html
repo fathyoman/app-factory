@@ -2936,7 +2936,7 @@ function brainLoadTest(){
   };
   if(draw()){return;}
   var timer=setInterval(function(){
-    if(!note||!document.body||typeof document.body.contains!=='function'||!document.body.contains(note)||note.offsetParent===null){clearInterval(timer);return;}
+    if(!note||!document.body||typeof document.body.contains!=='function'||!document.body.contains(note)||typeof note.offsetParent==='undefined'||(note.offsetParent===null&&typeof note.getClientRects==='function'&&note.getClientRects().length===0)){clearInterval(timer);return;}
     elapsed++;
     if(draw()){clearInterval(timer);}
   },1000);
