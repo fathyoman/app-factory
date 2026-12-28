@@ -197,6 +197,20 @@ class SeeWithMeTest {
         org.junit.Assert.assertTrue("سبب الاستثناء مش بيتسجل", body.contains("note(\"فشل تفريغ الكلام:"))
     }
 
+
+    @Test fun unavailableEchoCancellationProducesOneUserFacingWarning() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val service = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val audio = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt").readText()
+        org.junit.Assert.assertTrue("التحذير مش بيتقال للمستخدم",
+            service.contains("مش هسمعك وأنا بتكلم على الجهاز ده"))
+        org.junit.Assert.assertTrue("التحذير مش محمي من التكرار",
+            service.contains("echoWarningShown"))
+        org.junit.Assert.assertTrue("AEC لسه محصور في أندرويد 13+",
+            !audio.contains("Build.VERSION.SDK_INT >= 33"))
+    }
+
 }
 
 
