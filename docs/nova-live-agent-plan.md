@@ -1,0 +1,52 @@
+# Nova Live Voice + Visual Agent — implementation plan
+
+This branch implements a first-party Android interaction system. It does not copy PhoneDive source code.
+
+## Baseline discovered on main
+
+- Existing accessibility service can read a numbered accessibility tree and execute guarded actions.
+- Existing `SeeWithMeService` owns a microphone session, runs offline ASR, speaks responses, and can invoke the existing `AgentLoop`.
+- Existing `AgentLoop.cancel()` is a cancellation hook, but the live voice path currently only recognizes STOP while busy.
+- Existing screenshot/OCR path is offline and separate; `NovaUiController.screenshotBase64()` currently returns null.
+- Existing `SeeWithMe` parser has STOP and WAIT, but not the complete immediate-control vocabulary.
+- Existing widget and floating-share components exist; they are not yet a unified start/stop surface for this agent.
+
+These are source-level observations, not proof of device behavior.
+
+## Delivery rules
+
+1. One capability per commit; tests in the same commit whenever a JVM test is possible.
+2. If a capability requires Android hardware or OS behavior, add a documented device-test procedure and label it NOT DEVICE-VERIFIED until tested on a physical phone.
+3. No merge to main until all required CI checks pass and a separate review is completed.
+4. No screenshot is sent to a provider without a durable audit event containing timestamp, provider, purpose, foreground package, capture mode, and a content hash. Never log raw screenshot bytes or secret field values.
+5. Password-like and sensitive editable nodes are excluded from both text and image-provider payloads. For visual payloads, mask their bounds before transmission; if reliable masking is unavailable, do not send the image.
+6. Silence, timeout, ambiguity, or lost audio never count as consent. High-risk actions require a fresh explicit spoken or tapped confirmation.
+7. Stop is local, immediate, and higher priority than model work. Enforce a hard action/step ceiling and cancel in-flight work.
+
+## Capability plan and acceptance gates
+
+| ID | Capability | Implementation direction | Required verification |
+|---|---|---|---|
+| C01 | Live voice + live screen, barge-in | One session coordinator owns mic, screen snapshots, speech output, cancellation, and turn state. Duck/stop TTS on user speech; never run two mic owners. | JVM coordinator tests; physical-device barge-in and latency test |
+| C02 | Accessibility tree + numbered screenshot | Keep numbered tree as source of actionable node IDs. Add Android 14+ screenshot capture with Set-of-Mark labels; map each number to bounds and a stable screen version. | Node mapping tests; Android 14+ device test |
+| C03 | Split-screen understanding | Enumerate interactive windows, preserve per-window bounds/package/numbering, and avoid mixing app identities. | Multi-window unit tests; physical split-screen test |
+| C04 | Wait for UI stability | Replace fixed sleeps with event/version tracking plus bounded quiet-window detection; time out safely when no stable frame arrives. | Deterministic event-stream tests; device animation test |
+| C05 | Fast app launch | Resolve package/launch intent once, use measured launch path, report elapsed time; never claim sub-second on all devices. | Instrumented timing; per-device result |
+| C06 | Hardware echo cancellation | Probe AcousticEchoCanceler availability for the active audio session; enable only when supported and verify acoustic loopback. | API capability tests; Android 13+ device/room test |
+| C07 | Model-free commands | Local command recognizer handles stop, wait, resume, silence, close-app request, stop-all, status, and split-screen query before model routing. | Pure parser/state-machine tests; noisy speech device test |
+| C08 | Explicit sensitive-action approval | Typed confirmation token bound to exact action + target + expiry. No input/noise/timeout means reject. Money, purchase, send, delete, security actions are guarded. | Security tests including silence, stale token, changed target |
+| C09 | Provider adapters | Common streaming session interface; separate Gemini Live adapter, OpenAI-compatible realtime adapter where protocol supports it, and local streaming adapter. | Contract tests + mocked streams; provider integration tests |
+| C10 | Quick entry points | Shared coordinator exposed through floating control, volume-key integration where Android permits, Quick Settings tile, and app widget. | Component tests; device interaction tests |
+| C11 | Arabic RTL UI and speech | Arabic strings, RTL layouts, Arabic ASR/TTS selection, and accessibility labels for all controls. | Resource/layout lint and screenshot review on RTL device |
+
+## Important platform boundaries
+
+- Android does not provide a universal supported API to force-stop arbitrary other apps. “Close app” must be implemented as a safe, user-visible navigation action (for example Back/Home) unless a privileged, explicitly configured bridge is available. “Close all” cannot mean force-stopping every app.
+- Volume-key interception is constrained by Android and OEM behavior; it must be opt-in and tested per device. A Quick Settings tile and widget are reliable alternatives.
+- Gemini Live and OpenAI-compatible chat-completions are not interchangeable. The provider interface must distinguish streaming audio/realtime protocols from ordinary HTTP chat completions.
+- Acoustic echo cancellation depends on device audio hardware, route, and active audio session. API availability is not proof that speakerphone echo is cancelled.
+- Screenshot capture on Android 14+ still requires user-granted/OS-permitted capture access and privacy filtering. A screenshot must not be sent to a provider by default.
+
+## Current status
+
+Planning/audit only. No capability in this document is declared complete by virtue of being listed. Device-dependent items remain NOT DEVICE-VERIFIED until measured on the user's phone.
