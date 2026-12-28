@@ -70,10 +70,23 @@ test('startup does not hold the splash for an artificial 1500 ms minimum', () =>
   assert.match(main, /view\.post\(new Runnable\(\) \{ public void run\(\) \{ hideSplash\(\); \} \}\)/);
 });
 
-test('native model status is briefly cached and invalidated after selection', () => {
-  assert.match(brain, /statusCacheJson/);
-  assert.match(brain, /secondNow - statusCacheAt < 500L/);
+test('native model status returns immediately and refreshes expensive probes on a worker', () => {
+  const start = brain.indexOf('fun statusJson(): String');
+  const end = brain.indexOf('private fun buildStatusJson(): String', start);
+  assert.ok(start >= 0 && end > start);
+  const bridge = brain.slice(start, end);
+  assert.match(bridge, /statusRefreshQueued\.compareAndSet/);
+  assert.match(bridge, /Thread\(/);
+  assert.match(bridge, /statusCheckingJson/);
+  assert.doesNotMatch(bridge, /buildStatusJson\(\)\s*$/);
   assert.match(brain, /GgufBrain\.setTierOverride\(app, selected\)\s*invalidateStatusCache\(\)/);
+});
+
+test('offline tier rejection is returned to the picker and shown to the user', () => {
+  assert.match(brain, /fun setTier\(tier: String\): Boolean/);
+  assert.match(brain, /tier selection refused/);
+  assert.match(pinSource, /accepted === false/);
+  assert.match(pinSource, /تعذر تغيير الموديل/);
 });
 
 
