@@ -3052,10 +3052,10 @@ function brainDl(){
   var b=brainB();
   /* زرار مابيعملش حاجة أسوأ من زرار بيقول ليه. */
   if(!b||!b.download){nvSay('التنزيل ده مش موجود في النسخة دي. التطبيق محتاج تحديث.',document.getElementById('brainDlBtn'));return;}
-  var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;dl.textContent='بينزل…';}
+  var dl=document.getElementById('brainDlBtn');window.__brainDlOriginal=dl?(dl.getAttribute('data-original-label')||dl.textContent||'تنزيل الموديل'):'تنزيل الموديل';if(dl){dl.disabled=true;dl.textContent='بينزل…';}
   try{DG.add('dl','tap tier='+((brainLast&&brainLast.tier)||'?')+' model='+((brainLast&&brainLast.tierModel)||'?')+' freeMb='+((brainLast&&brainLast.freeDiskMb)||0)+' need='+((brainLast&&brainLast.needDiskLabel)||'?')+' diskFits='+((brainLast&&brainLast.diskFits)+''));}catch(_){}
   try{window.__nvSelBeforeDl=nvBrainSel();}catch(e){}
-  try{b.download();}catch(e){if(dl){dl.disabled=false;}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
+  try{b.download();}catch(e){if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}try{DG.add('dl','call failed '+((e&&e.message)||e));}catch(_){}nvSay('زرار التنزيل مابدا: '+((e&&e.message)||e),dl);return;}
   /* لو مافيش أي تقدم بعد ٦ ثواني، السبب اللي التطبيق سجّله هو اللي بيتقال، مش زرار بيفضل ساكت. */
   setTimeout(function(){
     var j={};try{j=JSON.parse(b.statusJson());}catch(e){return;}
@@ -3074,6 +3074,7 @@ function brainDl(){
       }catch(e){nvSay('التنزيل مابدا: '+why,dl);}
       return;
     }
+    if(dl){dl.disabled=false;dl.textContent=window.__brainDlOriginal||'تنزيل الموديل';}
     nvSay('التنزيل مابدا: '+why,dl);
     brainRefresh();
   },6000);
@@ -3121,6 +3122,7 @@ window.__onBrainDone=function(ok,note){
   try{nvSelRollback(ok);}catch(e){}
   /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
   var _bb=document.getElementById('brainDlBtn');
+  if(_bb){_bb.disabled=false;_bb.textContent=window.__brainDlOriginal||_bb.getAttribute('data-original-label')||'تنزيل الموديل';}
   if(ok){nvSay('الموديل خلص تنزيله. دوس «جرّبها» وأنا أرد عليك من الموبايل من غير نت.',_bb);}
   else{nvSay('تنزيل الموديل مكملش: '+((note&&String(note).slice(0,160))||'حاول تاني'),_bb);}
   /* من شاشة الموديلات: المفتاح اللي نزّل بيكمّل ويشغّل على طول — مفيش دوسة تانية على المستخدم. */
