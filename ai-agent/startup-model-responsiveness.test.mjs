@@ -44,6 +44,14 @@ test('catalog select and run do not force a full 57-row repaint on the tap frame
   }
 });
 
+test('selecting an installed offline model starts background preloading and reports READY or ERROR', () => {
+  const warm = fn(page, 'nvWarmSelectedModel');
+  assert.match(warm, /b\\.loadTest\\(\\)/);
+  assert.match(warm, /state==='READY'/);
+  assert.match(warm, /state==='ERROR'/);
+  assert.match(warm, /فشل تحميل الموديل/);
+});
+
 test('native model loading stays off the WebView bridge call thread', () => {
   const loadTest = bridge.slice(bridge.indexOf('fun loadTest()'), bridge.indexOf('fun setGen('));
   assert.match(loadTest, /bridge\.execute\s*\{/);
