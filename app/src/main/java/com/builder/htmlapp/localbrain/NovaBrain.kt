@@ -643,8 +643,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            المقفولة أو خروج التطبيق، فيقف التنزيل في نصه من غير ما حد يقول. الخدمة بتكمّل من
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
         /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
-        statusSnapshot.invalidate()
         ModelDownloadService.start(app, userTap = true)
+        statusSnapshot.invalidate()
     }
 
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
@@ -714,8 +714,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             val state = try {
                 GgufBrainInstall(app, pin).delete()
             } finally {
-                statusSnapshot.invalidate()
                 GgufBrain.endJob()
+                statusSnapshot.invalidate()
             }
             post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
         }.start()
@@ -742,7 +742,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (why.isEmpty()) {
             /* الاختيار بيغيّر اللي بيشتغل، فالمحرك القديم بيتقفل — على خيط لوحده عشان الدوسة
                ماتستناش تحميل موديل شغّال. */
-            Thread({ GgufBrain.unload() }, "nova-catalog-select").apply { isDaemon = true }.start()
+            Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-catalog-select").apply { isDaemon = true }.start()
         }
         return out.toString()
     }
@@ -862,7 +862,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
         statusSnapshot.invalidate()
-        Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
+        Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
@@ -870,7 +870,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return
         statusSnapshot.invalidate()
         /* Same reason as setTier: a control action is not a job and never queues behind one. */
-        Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
+        Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-brain-unload").apply { isDaemon = true }.start()
     }
 
     /** The timings of the last generation, so the panel can report first-token time and rate. */
