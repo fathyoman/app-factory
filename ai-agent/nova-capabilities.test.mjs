@@ -37,7 +37,7 @@ test('النداءات الأربعة موجودة في الصفحة', () => {
   assert.match(page, /if\(cls==='me'\)\{try\{nvPageOnUserText\(String\(text\|\|''\)\);\}catch\(e\)\{\}\}/, 'كلام المستخدم مش بيوصل');
   assert.match(page, /try\{nvPagePromiseDue\(\);\}catch\(e\)\{\}/, 'الوعود المستحقة مش بتتسأل عند الفتح');
   assert.match(page, /async function nvForgeMake\(a\)\{[\s\S]{0,400}await nvPageGateAsk\('make_tool'/, 'البوابة مش قبل بناء الأداة');
-  assert.ok(page.includes("if(name==='make_tool'){return await nvForgeMake(args||{});}"), 'مسار make_tool الأصلي اتغيّر');
+  assert.ok(page.includes("if(name==='make_tool'){return nvToolOk(await nvForgeMake(args||{}));}"), 'مسار make_tool الأصلي اتغيّر');
 });
 
 test('الوعد بيتبعت للجسر من غير ما الصفحة تحكم', () => {

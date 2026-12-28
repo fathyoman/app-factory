@@ -140,9 +140,9 @@ test('الخريطة المتولّدة فيها القوالب السبعة و�
 test('الصفحة موصّلة: الشات بينادي forge، والودجت مقفولة، ومفيش شبكة', () => {
   assert.ok(PAGE.includes('NovaForge.turn(_t,Date.now())'), 'the chat does not hand the turn to the forge');
   /* nvForgeMake بقت async (اقتراح قبل البناء بيسأل)، فالنداء لازم يستنى النتيجة. */
-  assert.ok(PAGE.includes("if(name==='make_tool'){return await nvForgeMake(args||{});}"), 'make_tool has no handler');
+  assert.ok(PAGE.includes("if(name==='make_tool'){return nvToolOk(await nvForgeMake(args||{}));}"), 'make_tool has no handler');
   assert.ok(PAGE.includes('async function nvForgeMake('), 'make_tool handler is not async');
-  assert.ok(PAGE.includes("if(name==='my_tools'){return nvForgeMyTools(args||{});}"), 'my_tools has no handler');
+  assert.ok(PAGE.includes("if(name==='my_tools'){return nvToolOk(nvForgeMyTools(args||{}));}"), 'my_tools has no handler');
   assert.ok(PAGE.includes('id="forgePage"') && PAGE.includes('id="toolPage"'), 'the tools screens are missing');
   assert.ok(PAGE.includes('sandbox="allow-scripts"'), 'the tool frame is not sandboxed');
   assert.ok(FORGE.includes("default-src 'none'"), 'the tool pages have no network-blocking CSP');

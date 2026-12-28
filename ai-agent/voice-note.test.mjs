@@ -141,7 +141,7 @@ globalThis.nvVoiceBubble = () => {};
 
 /* ---------- 6) the pieces are wired: declared, dispatched, gated, mapped ---------- */
 [['declared in TOOLS', "{name:'voice_note'"],
- ['dispatched', "if(name==='voice_note'){return await nvVoiceNote("],
+ ['dispatched', "if(name==='voice_note'){return nvToolOk(await nvVoiceNote("],
  ['in the commit gate', "voice_note:'compensatable'"],
  ['has a step label', "voice_note:function(a){"],
  ['in the capability map', "tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note']"],
