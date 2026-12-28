@@ -67,6 +67,7 @@ class SeeWithMeService : Service() {
     private var stripText: TextView? = null
     private var audio: AudioSession? = null
     @Volatile private var busy = false
+    @Volatile private var bargeInReady = false
     private var speakingUntil = 0L
     private var stopped = false
 
@@ -176,7 +177,8 @@ class SeeWithMeService : Service() {
             this,
             dir,
             { file, _, pcm -> onVoice(file, pcm) },
-            { msg -> note(msg) }
+            { msg -> note(msg) },
+            { enabled -> bargeInReady = enabled }
         )
         audio = session
         /* ٤) فتح المسجّل ممكن يفشل (الجهاز رافض، أو المايك محجوز على مستوى النظام). النتيجة
@@ -194,8 +196,22 @@ class SeeWithMeService : Service() {
     private fun onVoice(file: File, pcm: ShortArray) {
         file.delete()
         if (stopped) return
-        if (System.currentTimeMillis() < speakingUntil) return
-        /* أثناء المهمة: التفريغ والتحكم على عامل مستقل، لا ينتظر انتهاء استدعاء الموديل. */
+        if (System.currentTimeMillis() < speakingUntil) {
+            // Barge-in is enabled only when Android hardware AEC reports active.
+            // During playback, accept only high-confidence local stop/pause/silence commands.
+            if (!bargeInReady) return
+            commandWorker.execute {
+                val result = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE) } catch (_: Throwable) { null }
+                val command = ImmediateVoiceCommands.parse(result?.text?.trim().orEmpty())
+                if (result != null && result.confidence >= 0.78 &&
+                    command.kind in setOf(ImmediateVoiceCommands.Kind.STOP, ImmediateVoiceCommands.Kind.WAIT, ImmediateVoiceCommands.Kind.SILENCE)
+                ) {
+                    handler.post { if (!stopped) handleImmediate(command) }
+                }
+            }
+            return
+        }
+        /* أثناء المهمة: التفريغ والتحكم על عامل مستقل، לא ينتظر انتهاء استدعاء الموديل. */
         if (busy) {
             commandWorker.execute {
                 val text = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
