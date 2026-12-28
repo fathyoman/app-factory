@@ -45,17 +45,27 @@ class ModelDownloadService : Service() {
          * [userTap] يعني الدوسة جاية من زرار المستخدم (الصفحة). أي مسار تاني — رجوع الشبكة،
          * إعادة تشغيل الخدمة، بدء تلقائي — بيبقى false، ومش بيقدر يأكد تأكيد الرام.
          */
+        private fun reportBridgeFailure(ctx: Context, reason: String) {
+            try { GgufBrain.prefs(ctx).edit().putBoolean("downloading", false).putString("error", reason).apply() } catch (_: Throwable) {}
+            try { NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${org.json.JSONObject.quote(reason)})") } catch (_: Throwable) {}
+            try { android.widget.Toast.makeText(ctx.applicationContext, reason, android.widget.Toast.LENGTH_LONG).show() } catch (_: Throwable) {}
+        }
+
         internal fun start(ctx: Context, userTap: Boolean = false) {
             val i = Intent(ctx, ModelDownloadService::class.java)
             i.putExtra(EXTRA_USER_TAP, userTap)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-            } catch (_: Throwable) {}
+            } catch (t: Throwable) {
+                reportBridgeFailure(ctx, "تعذّر بدء خدمة تنزيل الموديل: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(180)}")
+            }
         }
 
         internal fun cancel(ctx: Context) {
             val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
-            try { ctx.startService(i) } catch (_: Throwable) {}
+            try { ctx.startService(i) } catch (t: Throwable) {
+                reportBridgeFailure(ctx, "تعذّر إرسال طلب إلغاء التنزيل: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(180)}")
+            }
         }
     }
 
@@ -102,8 +112,10 @@ class ModelDownloadService : Service() {
             }
             cm.registerNetworkCallback(req, cb)
             netCallback = cb
-        } catch (_: Throwable) {
-            /* مش قادر يراقب الشبكة: التنزيل بيكمّل على أي حال، بس من غير استكمال تلقائي. */
+        } catch (t: Throwable) {
+            val why = "تعذّر تفعيل متابعة رجوع الشبكة: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(120)}. لو التنزيل وقف، جرّب زر التنزيل مرة تانية."
+            try { GgufBrain.prefs(this).edit().putString("error", why).apply() } catch (_: Throwable) {}
+            NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${NovaBrain.jsQuoteForService(why)})")
         }
     }
 
