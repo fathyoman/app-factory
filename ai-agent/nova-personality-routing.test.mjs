@@ -47,7 +47,7 @@ test('an Egyptian correction changes the shared behavior without repeating the o
 
 test('legacy native bridges keep their selected persona when structured profile is unavailable', () => {
   ctx.personaCfg = () => ({ ...asset, name: asset.nameOptions[0] });
-  ctx.readPersonalityProfile = () => null;
+  ctx.readPersonalityProfile = () => ({});
   const lead = ctx.personaLead('اعملها انت');
   assert.ok(lead.startsWith('أنت "' + asset.nameOptions[0] + '"'));
   assert.ok(lead.includes('ابدأ بالخطوة العملية'));
