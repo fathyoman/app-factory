@@ -42,8 +42,9 @@ test('first local reply publishes model-load and request-to-first-token timings 
   assert.ok(metrics.includes('out["firstResponseMs"]'));
   assert.ok(metrics.includes("m.loadMs + m.firstChunkMs"));
   assert.match(brain, /lastModelLoadMs/);
+  assert.match(brain, /lastModelLoadMs.*\?: -1L/);
   const page = readFileSync('ai-agent/index.html', 'utf8');
-  assert.match(page, /تحميل الموديل —/);
+  assert.match(page, /آخر تحميل للموديل —/);
   assert.match(page, /أول توكن شامل التحميل —/);
 });
 
