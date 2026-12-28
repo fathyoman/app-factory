@@ -20,7 +20,7 @@ const html = readFileSync(join(here, 'index.html'), 'utf8');
 const map = JSON.parse(readFileSync(join(here, 'selfmap.json'), 'utf8'));
 
 function fn(name) {
-  const re = new RegExp('(?:^|\\n)function ' + name + '\\s*\\(', 'g');
+  const re = new RegExp('(?:^|\\n)(?:function ' + name + '\\s*\\(|' + name + '\\s*=\\s*function\\s*\\()', 'g');
   const matches = [...html.matchAll(re)];
   const m = matches[matches.length - 1];
   if (!m) { throw new Error('not found: ' + name); }
@@ -29,7 +29,7 @@ function fn(name) {
   for (; i < html.length; i++) {
     if (html[i] === '{') { depth++; } else if (html[i] === '}') { depth--; if (depth === 0) { i++; break; } }
   }
-  return html.slice(m.index, i);
+  return html.slice(m.index, i) + ';';
 }
 
 /* بيئة مصغّرة: الخريطة الحقيقية، وجسر دماغ شكله زي الحقيقي (statusJson). */
