@@ -18712,8 +18712,8 @@ function nvPageGateAsk(name,args){
 }
 try{window.nvPagePromiseNote=nvPagePromiseNote;window.nvPagePromiseDue=nvPagePromiseDue;window.nvPagePromiseAnswer=nvPagePromiseAnswer;window.nvPageMemoryMaybe=nvPageMemoryMaybe;window.nvPageOnUserText=nvPageOnUserText;window.nvPageGateAsk=nvPageGateAsk;}catch(e){}
 window.__nvBooted=1;
-try{nvPagePromiseDue();}catch(e){}
 try{window.__nvBootMs=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-(window.__nvT0||0));}catch(e){}
+try{setTimeout(function(){var _pd0=(window.performance&&performance.now)?performance.now():Date.now();try{nvPagePromiseDue();}catch(e){}finally{try{window.__nvPromiseDueMs=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-_pd0);}catch(e){}}},0);}catch(e){}
 
 /* ===== نوفا تقرا كودها: فهرس واستعلام وتشخيص (المرحلة أ) =====
  * التصميم: NOVA_SELF_EDIT_DESIGN §١. المرحلة دي مابتعدّلش حاجة: بتقرا، وبتلاقي، وبتقول.
