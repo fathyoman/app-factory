@@ -150,12 +150,18 @@ class ModelDownloadService : Service() {
     /** نفس خيار المالك اللي مسار التنزيل التاني بيستخدمه — قاعدة واحدة في التطبيق كله. */
     private fun allowMobile(): Boolean = try {
         getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
-    } catch (_: Throwable) { false }
+    } catch (t: Throwable) {
+        recordWarning(this, failureMessage("قراءة إعداد تنزيل بيانات الهاتف", t))
+        false
+    }
 
     /* التأكيد الصريح: مربوط بالموديل والطلب (RamConfirm)، مش فلاج عام. */
     private fun ramStored(): String = try {
         GgufBrain.prefs(this).getString("ramConfirm", "") ?: ""
-    } catch (_: Throwable) { "" }
+    } catch (t: Throwable) {
+        recordWarning(this, failureMessage("قراءة تأكيد الرام", t))
+        ""
+    }
 
     private fun ramStore(value: String?) {
         try {
@@ -254,15 +260,25 @@ class ModelDownloadService : Service() {
         val expected = st?.expectedBytes ?: 0L
         /* بوابة الرام هنا، في الخدمة: الصفحة كانت بتقول «مش هينفع على الجهاز» والتنزيل بيمشي.
            الحكم من نفس مصدر الصفحة (BrainPins.ramVerdict) عشان ما يختلفوش. */
-        val ramPin = try { GgufBrain.pinForJob(this) } catch (_: Throwable) { null }
-        val ramFree = try { AndroidProbes.availRamBytes(this) } catch (_: Throwable) { 0L }
-        val ramTotal = try { AndroidProbes.totalRamBytes(this) } catch (_: Throwable) { 0L }
+        val ramPin = try { GgufBrain.pinForJob(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("تحديد الموديل المطلوب", t)); null
+        }
+        val ramFree = try { AndroidProbes.availRamBytes(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("قياس الرام المتاحة", t)); 0L
+        }
+        val ramTotal = try { AndroidProbes.totalRamBytes(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("قياس إجمالي الرام", t)); 0L
+        }
         val ramNeed = try {
             ramPin?.let { BrainPins.needBytes(it, GgufBrain.modelFile(this, it)) } ?: 0L
-        } catch (_: Throwable) { 0L }
+        } catch (t: Throwable) {
+            recordWarning(this, failureMessage("حساب الرام المطلوبة للموديل", t)); 0L
+        }
         val ram = if (ramPin == null) BrainPins.RAM_UNKNOWN else try {
             BrainPins.ramVerdict(ramPin, ramFree, ramTotal, GgufBrain.modelFile(this, ramPin))
-        } catch (_: Throwable) { BrainPins.RAM_UNKNOWN }
+        } catch (t: Throwable) {
+            recordWarning(this, failureMessage("تقييم ملاءمة الرام", t)); BrainPins.RAM_UNKNOWN
+        }
         /* never بتمنع دايمًا. short بتحتاج تأكيد مربوط بالموديل والطلب من فعل مستخدم. */
         if (ram == BrainPins.RAM_NEVER) {
             finish(false, ramWords(ram, ramNeed, ramFree, ramTotal))
