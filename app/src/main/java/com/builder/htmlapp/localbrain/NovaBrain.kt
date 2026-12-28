@@ -612,20 +612,26 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * where the state line reads it and the page is told, so a failure always has words.
      */
     @JavascriptInterface
-    fun download() {
-        if (!trusted.ok()) return
+    fun download(): String {
+        if (!trusted.ok()) return ""
         /* التنزيل بقى في خدمة أمامية، مش ثريد جوه الـActivity: الثريد كان بيموت مع الشاشة
            المقفولة أو خروج التطبيق، فيقف التنزيل في نصه من غير ما حد يقول. الخدمة بتكمّل من
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
         /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
-        ModelDownloadService.start(app, userTap = true)
+        val failure = ModelDownloadService.start(app, userTap = true)
+        val out = JSONObject().put("ok", failure == null)
+        if (failure != null) out.put("reason", failure)
+        return out.toString()
     }
 
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
     @JavascriptInterface
-    fun cancelDownload() {
-        if (!trusted.ok()) return
-        ModelDownloadService.cancel(app)
+    fun cancelDownload(): String {
+        if (!trusted.ok()) return ""
+        val failure = ModelDownloadService.cancel(app)
+        val out = JSONObject().put("ok", failure == null)
+        if (failure != null) out.put("reason", failure)
+        return out.toString()
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
