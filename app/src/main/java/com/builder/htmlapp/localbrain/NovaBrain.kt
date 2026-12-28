@@ -621,6 +621,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         ModelDownloadService.start(app, userTap = true)
     }
 
+    /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
+    @JavascriptInterface
+    fun cancelDownload() {
+        if (!trusted.ok()) return
+        ModelDownloadService.cancel(app)
+    }
+
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
     @JavascriptInterface
     fun booksProbe(question: String): String = if (trusted.ok()) try {
