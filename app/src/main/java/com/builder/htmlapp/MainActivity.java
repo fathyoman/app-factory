@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
+    private long novaStartupT0;
+    private boolean novaChatReadyLogged;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -253,8 +255,33 @@ public class MainActivity extends Activity {
             nm.notify(7004, b.build());
         } catch (Exception ignored) {}
     }
+    /** Measures native activity creation through the page's explicit chat-ready marker. */
+    private void reportNovaChatReady(final WebView view, final int attempt) {
+        if (view == null || view != w || novaChatReadyLogged) return;
+        try {
+            view.evaluateJavascript("(window.__nvBooted===1)?String(window.__nvBootMs||0):'wait'", value -> {
+                if (novaChatReadyLogged || view != w) return;
+                if ("\\\"wait\\\"".equals(value) && attempt < 100) {
+                    view.postDelayed(() -> reportNovaChatReady(view, attempt + 1), 100L);
+                    return;
+                }
+                if (value != null && !"\\\"wait\\\"".equals(value) && !"null".equals(value)) {
+                    novaChatReadyLogged = true;
+                    long total = android.os.SystemClock.elapsedRealtime() - novaStartupT0;
+                    android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " page_boot_ms=" + value + " polls=" + attempt);
+                } else if (attempt >= 100) {
+                    android.util.Log.e("NOVA_STARTUP", "chat_ready_timeout after_ms=" + (android.os.SystemClock.elapsedRealtime() - novaStartupT0));
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.w("NOVA_STARTUP", "chat_ready_probe_failed", t);
+        }
+    }
+
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        novaStartupT0 = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("NOVA_STARTUP", "activity_create");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -264,7 +291,10 @@ public class MainActivity extends Activity {
             }
         });
         // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
-        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
+        long personaT0 = android.os.SystemClock.elapsedRealtime();
+        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); }
+        catch (Throwable t) { android.util.Log.w("NOVA_STARTUP", "persona_attach_failed", t); }
+        android.util.Log.i("NOVA_STARTUP", "persona_attach_ms=" + (android.os.SystemClock.elapsedRealtime() - personaT0));
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         captureShare(getIntent());
         try {
@@ -347,6 +377,7 @@ public class MainActivity extends Activity {
                     new java.io.ByteArrayInputStream("blocked host: ".getBytes()));
             }
             @Override public void onPageFinished(WebView view, String url) {
+                if (url != null && (url.contains("index.html") || url.contains("app.html"))) reportNovaChatReady(view, 0);
                 recoverOutboxOnce();
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
