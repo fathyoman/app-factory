@@ -10,6 +10,11 @@ class ScreenshotPrivacyTest {
         assertTrue(ScreenshotPrivacy.mustRedact(false, true, "Search"))
     }
 
+    @Test fun webAndSurfaceBackedRegionsAreRedacted() {
+        assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.webkit.WebView"))
+        assertTrue(ScreenshotPrivacy.mustRedact(false, false, null, "android.view.SurfaceView"))
+    }
+
     @Test fun sensitiveLabelsAreRedactedButOrdinaryLabelsRemainVisible() {
         assertTrue(ScreenshotPrivacy.mustRedact(false, false, "Enter OTP code"))
         assertTrue(ScreenshotPrivacy.mustRedact(false, false, "كلمة السر"))
