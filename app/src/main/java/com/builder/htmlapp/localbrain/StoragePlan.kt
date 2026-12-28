@@ -31,7 +31,7 @@ object StoragePlan {
      */
     val TEMP_SUFFIXES = listOf(".part", ".part.tmp", ".old", ".lock")
 
-    private fun dirBytes(dir: File?): Pair<Long, Int> {
+    private fun dirBytes(dir: File?, excludedTopLevel: Set<String> = emptySet()): Pair<Long, Int> {
         if (dir == null || !dir.isDirectory) { return 0L to 0 }
         var bytes = 0L
         var files = 0
@@ -41,6 +41,7 @@ object StoragePlan {
             val f = stack.removeLast()
             val kids = try { f.listFiles() } catch (_: Throwable) { null } ?: continue
             for (k in kids) {
+                if (f == dir && k.name in excludedTopLevel) continue
                 if (k.isDirectory) { stack.addLast(k) } else {
                     bytes += try { k.length() } catch (_: Throwable) { 0L }
                     files++
@@ -63,6 +64,7 @@ object StoragePlan {
         knowledge: File?,
         embed: File?,
         avatar: File?,
+        sufi: File?,
         cache: File?,
         apkGate: File?,
         files: File?
@@ -72,10 +74,13 @@ object StoragePlan {
         out["knowledge"] = sizeOf(knowledge)
         out["embed"] = sizeOf(embed)
         out["avatar"] = sizeOf(avatar)
+        out["sufi"] = sizeOf(sufi)
         out["cache"] = sizeOf(cache)
         out["apkGate"] = sizeOf(apkGate)
         out["logs"] = logBytes(files)
-        out["files"] = sizeOf(files)
+        // filesDir contains knowledge/embed/avatar/sufi. Count only its remaining contents here,
+        // otherwise the dashboard adds the same bytes twice (once by category and once as files).
+        out["files"] = dirBytes(files, setOf(KNOWLEDGE, EMBED, AVATAR, "sufi"))
         return out
     }
 
@@ -117,6 +122,8 @@ object StoragePlan {
         stagedApk: File?,
         downloading: Boolean,
         dbAssembled: Boolean,
+        sufiRoots: List<File> = emptyList(),
+        sufiReady: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ): List<File> {
         val out = ArrayList<File>()
@@ -146,6 +153,15 @@ object StoragePlan {
         /* لوج قديم بس — اللوج الجديد هو اللي التشخيص بيقرا منه. */
         logs(files).forEach { f ->
             if (nowMs - f.lastModified() > LOG_MAX_AGE_MS) { out.add(f) }
+        }
+        /* نسخة الكتب القديمة/المؤقتة لا تُمس إلا بعد وجود قاعدة سليمة قابلة للفتح. */
+        if (sufiReady) {
+            sufiRoots.forEach { root ->
+                listOf("sufi_corpus.db.old", "sufi_corpus.db.tmp").forEach { name ->
+                    val f = File(root, name)
+                    if (f.isFile) out.add(f)
+                }
+            }
         }
         /* APK جاهز للتثبيت وعدّى عليه وقت طويل: التثبيت اللي كان مستنيه ماحصلش. */
         if (stagedApk != null && stagedApk.isFile && nowMs - stagedApk.lastModified() > STAGED_MAX_AGE_MS) {
