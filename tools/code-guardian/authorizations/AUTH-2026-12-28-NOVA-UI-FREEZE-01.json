@@ -7,7 +7,7 @@
   "files": [
     "app/src/main/java/com/builder/htmlapp/MainActivity.java"
   ],
-  "reason": "Explicit owner request to diagnose and fix Nova hanging. Scope is limited to startup timing instrumentation and removing the artificial splash hold; no model routing, permissions, privacy or safety behavior is changed.",
+  "reason": "Explicit owner request to diagnose and fix Nova startup hangs. Scope includes monotonic stage timings, timing the persona asset read, removing the artificial splash floor, moving Outbox recovery off the WebView thread, and deferring the bundled book-pack unpack/hash until after the chat page is visible. No microphone, permission, privacy or model-routing behavior is changed.",
   "approved_by": "Fathy Mohamed",
   "approved_at": "2026-12-28T09:05:00Z",
   "expires_at": "2026-12-29T09:05:00Z",
