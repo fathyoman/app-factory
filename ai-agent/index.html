@@ -11762,7 +11762,7 @@ function speakReply(text){
     }
   }catch(e){}
   try{if(vpk().indexOf('gm:')===0&&window.nbReady){nbReady();}}catch(e){}
-  ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},90000);
+  ttsOn=true;clearTimeout(ttsT);ttsT=setTimeout(function(){ttsOn=false;},voiceBudget(text));
   if(!window.Android){return;}
   clearTimeout(speakWatch);
   if(liveOn){setLiveState('speaking');}
