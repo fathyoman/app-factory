@@ -11,10 +11,10 @@ test('WebView status bridge returns a snapshot without probing models on the cal
   const end = brain.indexOf('private fun buildStatusJson(): String', start);
   assert.ok(start >= 0 && end > start);
   const body = brain.slice(start, end);
-  assert.match(body, /statusSnapshot\\.get\\(\\)/);
-  assert.doesNotMatch(body, /GgufBrain\\.|AndroidProbes\\./);
+  assert.match(body, /statusSnapshot\.get\(\)/);
+  assert.doesNotMatch(body, /GgufBrain\.|AndroidProbes\./);
   assert.match(brain, /private val statusSnapshot = AsyncSnapshotCache/);
-  assert.match(cache, /executor\\.execute/);
+  assert.match(cache, /executor\.execute/);
 });
 
 test('catalog rows reject same-size files with a bad GGUF header and expose the reason', () => {
@@ -22,9 +22,9 @@ test('catalog rows reject same-size files with a bad GGUF header and expose the 
   const end = brain.indexOf('fun catalogRam(json: String): String', start);
   assert.ok(start >= 0 && end > start);
   const body = brain.slice(start, end);
-  assert.match(body, /GgufCheck\\.check\\(f, r\\.pin\\)/);
-  assert.match(body, /out\\.put\\("installed", fileCheck\\.ok\\)/);
-  assert.match(body, /out\\.put\\("why", if \\(fileCheck\\.ok\\)/);
+  assert.match(body, /GgufCheck\.check\(f, r\.pin\)/);
+  assert.match(body, /out\.put\("installed", fileCheck\.ok\)/);
+  assert.match(body, /out\.put\("why", if \(fileCheck\.ok\)/);
 });
 
 test('outbox recovery never runs SQLite recovery on the WebView UI callback', () => {
@@ -33,5 +33,5 @@ test('outbox recovery never runs SQLite recovery on the WebView UI callback', ()
   assert.ok(start >= 0 && end > start);
   const body = activity.slice(start, end);
   assert.match(body, /new Thread/);
-  assert.match(body, /outbox\\(\\)\\.recover\\(\\)/);
+  assert.match(body, /outbox\(\)\.recover\(\)/);
 });
