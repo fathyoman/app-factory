@@ -111,7 +111,15 @@ class LocalBrainManager(
             state = BrainState.LOADING
             lastError = null
             val file = modelFile()
-            val verdict = check(file)
+            val checkStarted = clock()
+            val verdict = try {
+                check(file)
+            } catch (t: Throwable) {
+                log.add("model file check threw after ${clock() - checkStarted} ms: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+                return fail("model file check failed: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}", FailureKind.MODEL_FILE)
+            }
+            val checkMs = clock() - checkStarted
+            log.add("model file check in ${checkMs} ms; bytes=${if (file.isFile) file.length() else 0L}; ok=${verdict.ok}")
             if (!verdict.ok) return fail("model file: ${verdict.reason}", FailureKind.MODEL_FILE)
             val free = try { freeSpaceBytes() } catch (e: Throwable) { -1L }
             if (free in 0 until minFreeBytes) {
@@ -127,8 +135,11 @@ class LocalBrainManager(
                    reserved under a name of its own would be refused by its own manager (23 December:
                    «فيه موديل تقيل شغال (دماغ نوفا)» على أول سؤال في الوضع بدون نت). */
                 (e as? SlotBound)?.bindSlot(slotKey)
+                val openStarted = clock()
                 e.load(file.absolutePath, cacheDir()?.absolutePath, maxTokens)
+                val engineOpenMs = clock() - openStarted
                 val ms = clock() - t0
+                log.add("engine open in ${engineOpenMs} ms; factory+open=${ms} ms")
                 engine = e
                 val m = LoadMetrics(ms, before, safeMemory())
                 lastLoadMetrics = m
