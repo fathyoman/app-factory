@@ -3084,12 +3084,23 @@ function nvEngineSet(id){
   var b=brainB();
   if(!b||!b.setEngineKind){nvSay('تغيير المحرك محتاج تحديث التطبيق: الجسر مش في النسخة دي.');return;}
   var ok=false;
-  try{ok=b.setEngineKind(String(id||'gguf'));}catch(e){ok=false;}
-  if(!ok){nvSay('مش قادر أغيّر المحرك. السبب من التطبيق: '+netWhy(''),null);return;}
-  try{nvSay('المحرك بقى '+(id==='litertlm'?'LiteRT-LM':'llama.cpp')+'. الردود الجاية هتجي منه — ولو موديله مش محمّل هقولك.',null);}catch(e){}
-  nvEnginePaint();
-  nvRepaintAll();
+  try{ok=b.setEngineKind(String(id||'gguf'));}catch(e){nvSay('فشل بدء تغيير المحرك: '+((e&&e.message)||e),null);return;}
+  if(!ok){
+    var st={};try{st=JSON.parse(b.engineSwitchStatus?b.engineSwitchStatus():'{}');}catch(e){}
+    nvSay(st.switching?'فيه تغيير محرك شغال بالفعل، استنى لحد ما يخلص.':'مش قادر أبدأ تغيير المحرك: '+String(st.error||'التطبيق رفض الطلب.'),null);
+    return;
+  }
+  nvSay('بغيّر المحرك في الخلفية. الشات هيفضل مستجيب، وهقولك أول ما التغيير يخلص.',null);
 }
+/* Native completion callback: success and failure are both visible; no optimistic success message. */
+window.__onNovaEngineSwitch=function(ok,reason){
+  if(ok){
+    nvSay('تم تغيير المحرك إلى '+(String((brainB()&&brainB().engineKind&&brainB().engineKind())||'gguf')==='litertlm'?'LiteRT-LM':'llama.cpp')+'.',null);
+  }else{
+    nvSay('فشل تغيير المحرك: '+String(reason||'سبب غير متاح من التطبيق.'),null);
+  }
+  try{nvRepaintAll();}catch(e){}
+};
 function nvEnginePaint(){
   var line=document.getElementById('nvEngineLine');
   var b=brainB();
