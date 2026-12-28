@@ -53,6 +53,7 @@ test('without a current user turn the shared persona remains stable', () => {
 
 test('the actual send path supplies its current text to the shared persona lead', () => {
   assert.ok(html.includes('lead:personaLead(userSaid)'), 'send() is not passing the original user text');
+  assert.ok(html.includes('var userSaid=text,visionFieldsTxt='), 'original user text is not captured before attachment enrichment');
   assert.ok(html.includes('var identityTurn=typedPersonality(source,voiceOn,liveOn,rawTyped)'),
     'typed identity route disappeared');
   assert.ok(!helper.includes('runTool(') && !helper.includes('executeTool(') && !helper.includes('requestPermissions(') && !helper.includes('Android.openApp('),
