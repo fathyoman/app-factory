@@ -11791,7 +11791,7 @@ function speakReply(text){
         window.__eng='مصري (tiny-voca)';
         engHold();
         clearTimeout(speakWatch);
-        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},30000+String(text||'').length*150);
+        speakWatch=setTimeout(function(){try{if(window.Voice&&Voice.release){Voice.release('engine-timeout');}}catch(e){}},voiceBudget(text));
         NativeArz.speak(String(text||''),'');
         try{DG.add('tts','arz '+String(text||'').length+' حرف');}catch(e){}
         return;
@@ -11819,7 +11819,7 @@ function speakReply(text){
   if(window.NativeTts&&vpk()==='nn'){try{var nsx=JSON.parse(NativeTts.status());if(nsx.ready){window.__eng='نبرة نيتف (Piper Dii)';engHold();
     /* The native path reports its own end through __onSpeakDone after the buffer drains, so the
        watchdog is cleared here and sized to the text, not left at a fixed 15 s. */
-    clearTimeout(speakWatch);speakWatch=setTimeout(function(){addStep('الصوت النيتف ما خلصش في وقته: '+String(text||'').length+' حرف');},30000+String(text||'').length*120);
+    clearTimeout(speakWatch);speakWatch=setTimeout(function(){addStep('الصوت النيتف ما خلصش في وقته: '+String(text||'').length+' حرف');},voiceBudget(text));
     nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
   if(!nbSkip&&window.nbEnabled&&nbEnabled()){nbSpeak(text).catch(function(e){addStep('الصوت بدون إنترنت وقف ('+(e&&e.message||e)+')، بحوّل لصوت Gemini');nbSkip=true;try{speakReply(text);}finally{nbSkip=false;}});return;}
   var gk=gkey();
