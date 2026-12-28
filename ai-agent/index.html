@@ -2441,7 +2441,7 @@ function brainAllRow(r,isWeakest,sel){
   var bridgeOn=known&&!!st.chosen&&!chosen;
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> — لسه مش نازل'):'';
   if(bridgeOn){runLine=' · المحرك شغّال على ده دلوقتي، بس مش هو المختار';}
-  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
+  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));var fileIssue=known&&!installed&&st&&st.why?String(st.why):'';
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';
   var click=' onclick="brainAllPick(\''+r.id+'\')"';
@@ -2493,7 +2493,7 @@ function brainAllRow(r,isWeakest,sel){
     :'';
   return '<div class="row" data-cat="'+r.id+'"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+(fileIssue?' · فحص الملف: '+fileIssue:'')+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
