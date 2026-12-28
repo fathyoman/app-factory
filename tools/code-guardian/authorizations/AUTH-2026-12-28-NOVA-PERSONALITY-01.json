@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-28-NOVA-PERSONALITY-01",
+  "surfaces": [
+    "egyptian-voice"
+  ],
+  "files": [
+    "app/src/main/assets/persona.json",
+    "app/src/main/java/com/builder/htmlapp/engine/Persona.kt"
+  ],
+  "reason": "Explicit owner instruction in chat to work directly in the factory and materially improve Nova's personality. Scope is limited to the identity asset and its shared native prompt builder; no voice engine or safety gate behavior is changed.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-28T07:06:00+00:00",
+  "expires_at": "2026-12-29T07:06:00+00:00",
+  "guard": false
+}
