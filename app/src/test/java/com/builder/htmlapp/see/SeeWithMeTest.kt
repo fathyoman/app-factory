@@ -185,6 +185,18 @@ class SeeWithMeTest {
         org.junit.Assert.assertTrue("الرسالة مش بتوضح إن الوضع للأوامر بس", body.contains("للأوامر على الشاشة بس"))
     }
 
+
+    @Test fun transcriptionFailureInSeeModeIsReportedToTheUser() {
+        var d = java.io.File("").absoluteFile
+        while (d.parentFile != null && !java.io.File(d, "gradle.properties").exists()) d = d.parentFile!!
+        val src = java.io.File(d, "app/src/main/java/com/builder/htmlapp/see/SeeWithMeService.kt").readText()
+        val at = src.indexOf("private fun onVoice(")
+        val end = src.indexOf("/* ---------- التنفيذ ---------- */", at)
+        val body = src.substring(at, end)
+        org.junit.Assert.assertTrue("استثناء التفريغ بيتبلع من غير رد", body.contains("مش قادر أفرّغ الكلام، جرّب تاني"))
+        org.junit.Assert.assertTrue("سبب الاستثناء مش بيتسجل", body.contains("note(\"فشل تفريغ الكلام:"))
+    }
+
 }
 
 
