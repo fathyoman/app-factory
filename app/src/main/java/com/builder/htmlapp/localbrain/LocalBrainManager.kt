@@ -75,6 +75,7 @@ class LocalBrainManager(
     @Volatile var failureCount: Int = 0
         private set
     @Volatile private var generating = false
+    @Volatile private var unloadPending = false
 
     val isReady: Boolean get() = state == BrainState.READY
 
@@ -192,13 +193,28 @@ class LocalBrainManager(
             synchronized(lock) { failureCount++; lastError = msg; log.add(msg) }
             return GenResult.Failed(msg, FailureKind.ENGINE)
         } finally {
-            generating = false
+            synchronized(lock) {
+                generating = false
+                if (unloadPending) {
+                    unloadPending = false
+                    closeQuietly(engine)
+                    engine = null
+                    state = BrainState.NOT_LOADED
+                    slot.release(slotKey)
+                    log.add("unloaded after generation finished")
+                }
+            }
         }
     }
 
-    /** Releases the engine and its native memory. Safe to call any time; a later load() starts fresh. */
+    /** Releases the engine and its native memory. An active native generation owns it until it returns. */
     fun unload() {
         synchronized(lock) {
+            if (generating) {
+                unloadPending = true
+                log.add("unload deferred: generation is active")
+                return
+            }
             closeQuietly(engine)
             engine = null
             state = BrainState.NOT_LOADED
