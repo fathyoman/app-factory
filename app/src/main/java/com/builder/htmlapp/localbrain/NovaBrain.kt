@@ -55,6 +55,26 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val bridge = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
+
+    /*
+     * statusJson is called synchronously by WebView JavaScript. Its old implementation walked the
+     * tier catalog, read GGUF metadata, probed RAM/storage, and built the manager on every call.
+     * Several UI render paths call it in one tap, freezing the renderer. Keep a recent snapshot and
+     * do all expensive probes on a dedicated worker, never the inference queue or WebView caller.
+     */
+    private val statusProbeWorker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-brain-status").apply { isDaemon = true }
+    }
+    private val statusSnapshot = AsyncSnapshotCache(
+        executor = statusProbeWorker,
+        ttlMillis = 1_000L,
+        initial = """{"state":"CHECKING","engine":"NOT_LOADED","ready":false,"tiers":[]}""",
+        clock = { System.currentTimeMillis() },
+        build = { buildStatusJson() },
+        onFailure = { t ->
+            JSONObject().put("error", t.javaClass.simpleName + ": " + (t.message ?: "status probe failed")).toString()
+        }
+    )
     private val jobIds = AtomicInteger(0)
     private val jobLock = Any()
     private var jobId = 0
@@ -430,6 +450,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
+        return statusSnapshot.get()
+    }
+
+    /** Expensive status work; called only by the dedicated status worker. */
+    private fun buildStatusJson(): String {
         val out = JSONObject()
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
@@ -618,6 +643,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            المقفولة أو خروج التطبيق، فيقف التنزيل في نصه من غير ما حد يقول. الخدمة بتكمّل من
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
         /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
+        statusSnapshot.invalidate()
         ModelDownloadService.start(app, userTap = true)
     }
 
@@ -626,6 +652,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun cancelDownload() {
         if (!trusted.ok()) return
         ModelDownloadService.cancel(app)
+        statusSnapshot.invalidate()
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
@@ -687,6 +714,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             val state = try {
                 GgufBrainInstall(app, pin).delete()
             } finally {
+                statusSnapshot.invalidate()
                 GgufBrain.endJob()
             }
             post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
@@ -703,6 +731,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun catalogSelect(json: String): String {
         if (!trusted.ok()) return "{\"ok\":false,\"why\":\"الجسر مش متوثّق\"}"
         val why = GgufBrain.selectCatalog(app, json)
+        if (why.isEmpty()) statusSnapshot.invalidate()
         val out = JSONObject()
         try {
             out.put("ok", why.isEmpty())
@@ -832,12 +861,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
+        statusSnapshot.invalidate()
         Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
+        statusSnapshot.invalidate()
         /* Same reason as setTier: a control action is not a job and never queues behind one. */
         Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
     }
