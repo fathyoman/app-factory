@@ -259,24 +259,24 @@
 ## الجسور (18)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:548 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
-| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:568 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:571 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:576 |
-| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:581 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
-| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:587 |
-| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:590 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:593 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:598 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:602 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:603 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:606 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:626 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:627 |
-| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:629 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:639 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:551 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:570 |
+| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:571 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:574 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:579 |
+| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:584 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:587 |
+| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:590 |
+| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:593 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:596 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:601 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:605 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:606 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:609 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:629 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:630 |
+| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:632 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:642 |
 
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
