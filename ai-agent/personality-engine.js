@@ -5,7 +5,7 @@
   function safeList(items) {
     return Array.isArray(items) ? items.filter(function (s) {
       return typeof s === 'string' && s.trim() && s.length <= 200;
-    }).slice(0, 8) : [];
+    }).slice(0, 16) : [];
   }
 
   function normalizeProfile(raw) {
@@ -13,18 +13,25 @@
     if (!p || p.schemaVersion !== 1 || p.profileId !== 'nova' ||
         !Number.isInteger(p.revision) || p.revision < 1 || !p.relationship ||
         p.relationship.role !== 'owner_assistant' || typeof p.relationship.guidance !== 'string' ||
-        !p.relationship.guidance.trim() || p.relationship.guidance.length > 240 ||
+        !p.relationship.guidance.trim() || p.relationship.guidance.length > 480 ||
         typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 32 ||
         typeof raw.tone !== 'string' || !raw.tone.trim() || raw.tone.length > 100 ||
         typeof raw.dialect !== 'string' || !raw.dialect.trim() || raw.dialect.length > 32) { return null; }
     var names = [raw.name].concat(safeList(raw.nameOptions));
     var principles = safeList(p.principles), style = safeList(raw.style), boundaries = safeList(raw.sensitive);
+    var responseContract = safeList(p.responseContract);
+    var adaptation = safeList(p.adaptation);
+    var trustPolicy = safeList(p.trustPolicy);
     if (!principles.length || !style.length || !boundaries.length) { return null; }
     return Object.freeze({
       profileId: p.profileId, revision: p.revision,
       name: names.indexOf(raw.selectedName) >= 0 ? raw.selectedName : raw.name,
+      ownerReference: typeof p.ownerReference === 'string' && p.ownerReference.trim().length <= 32
+        ? p.ownerReference.trim() : 'صاحب الموبايل',
       tone: raw.tone, dialect: raw.dialect,
       principles: Object.freeze(principles), style: Object.freeze(style), boundaries: Object.freeze(boundaries),
+      responseContract: Object.freeze(responseContract), adaptation: Object.freeze(adaptation),
+      trustPolicy: Object.freeze(trustPolicy),
       relationship: Object.freeze({ role: p.relationship.role, guidance: p.relationship.guidance })
     });
   }
@@ -43,7 +50,8 @@
   // normalized stems, pronouns and context; an unmatched or quoted phrase stays neutral.
   var EGYPTIAN = Object.freeze([
     ['urgency', /(?:^| )(?:مستعجل[هي]?|ضروري (?:دلوقتي|حالا)|حالا|بالسرعه دي|في اسرع وقت|و?الوقت (?:بيجري|ضيق)|قبل ما (?:الوقت يفوت|يفوت الاوان)|في ظرف دقايق)(?= |[؟?!]|$)/],
-    ['frustration', /(?:^| )(?:زهق(?:ت|ان(?:ه)?)|اتخنقت|طفشت|جبت اخري|جاب اخري|زهقتني|تعبت من كتر|كل شويه (?:بتعلق|بيعلق|بتعيد|بيعيد)|مش ناقص(?:ه)?)(?= |[؟?!]|$)/],
+    ['correction', /(?:^| )(?:مش ده (?:قصدي|اللي اقصده)|ده مش اللي (?:اقصده|عايزه)|انت فاهمني غلط|فهمتني غلط|لا انا قصدي|انا قصدي ان|مش كده اللي طلبته)(?= |[؟?!]|$)/],
+    ['frustration', /(?:^| )(?:زهق(?:ت|ان(?:ه)?)|اتخنقت|طفشت|جبت اخري|جاب اخري|زهقتني|تعبت من كتر|كل شويه (?:بتعلق|بيعلق|بتعيد|بيعيد)|بتلف وتدور|نفس الكلام تاني|مش ناقص(?:ه)?)(?= |[؟?!]|$)/],
     ['confusion', /(?:^| )(?:م(?:ش|اني) (?:فاهم(?:ه)?|مستوعب(?:ه)?|عارف(?:ه)? اقصد ايه)|تهت(?: منك)?|اتلخبط(?:ت)?|ما (?:فهمتش|استوعبتش)|مفهمتش|مش (?:داخله? دماغي|واضحه? معايا)|ازاي يعني)(?= |[؟?!]|$)/],
     ['satisfaction', /(?:^| )(?:تسلم(?: ايدك)?|تمام كده|ده (?:اللي|الي) كنت (?:عايزه|محتاجه)|ظبطت معايا|فل كده|اشتغل اخيرا|عاش عليك)(?= |[؟?!]|$)/],
     ['excitement', /(?:^| )(?:متحمس(?:ه)?|مش مصدق(?:ه)?|فرحان(?:ه)? اوي|يا سلام بجد|اخيرا ظبطت|مش قادر(?:ه)? استني)(?= |[؟?!]|$)/],
@@ -77,7 +85,7 @@
 
   function behavior(signals, text) {
     // Handle one need first; never change the request, tool policy, or permission.
-    var order = ['urgency', 'frustration', 'confusion', 'humor', 'excitement', 'satisfaction'];
+    var order = ['urgency', 'correction', 'frustration', 'confusion', 'humor', 'excitement', 'satisfaction'];
     var mode = order.filter(function (s) { return signals.indexOf(s) >= 0; })[0] || 'neutral';
     var identity = /(?:^| )(?:اسمك|مين انت|انت مين|اسمك الحقيقي|بتسمي نفسك|your name|who are you)(?= |[؟?!]|$)/.test(text);
     return Object.freeze({ mode: mode, identity: identity });
@@ -97,7 +105,7 @@
   }
 
   var HINTS = Object.freeze({
-    neutral: '', urgency: 'قدّم المطلوب أو الخطوة الأهم الأول، من غير استعجال يغيّر قواعد التنفيذ.',
+    neutral: '', correction: 'اعتبر الكلام تصحيحًا لفهمك: عدّل تفسيرك فورًا، وابدأ من المقصود الجديد من غير جدال أو إعادة الرد القديم.', urgency: 'قدّم المطلوب أو الخطوة الأهم الأول، من غير استعجال يغيّر قواعد التنفيذ.',
     frustration: 'لو فيه ضيق فعلا، رد بهدوء وادخل في الحل من غير لوم ولا كلام محفوظ.',
     confusion: 'بسّط النقطة المقصودة أو اسأل سؤال واحد لو المرجع مش واضح.',
     humor: 'لو دي هزار فعلًا ممكن ترد بخفة، من غير ما تفترض إن طلب جدي هزار.',
@@ -119,6 +127,23 @@
     return null;
   }
 
+  function interactionIntent(text) {
+    // Explicit explanation/learning language wins over action verbs: "اشرح إزاي أفتح" is not an open-app command.
+    if (/(?:^| )(?:اشرح|فهمني|علمني|علّم(?:ني)?|ازاي|كيف|يعني ايه|ما معنى|وضح)(?= |[؟?!]|$)/.test(text)) return 'explain';
+    if (/(?:^| )(?:قارن|الفرق بين|انهي افضل|ايهما|مميزات وعيوب)(?= |[؟?!]|$)/.test(text)) return 'compare';
+    if (/(?:^| )(?:نفكر|خلينا نفكر|اقترح| brainstorm|افكار|رأيك في)(?= |[؟?!]|$)/.test(text)) return 'think_together';
+    if (/(?:^| )(?:اعمل|نفذ|افتح|ابن|صلح|عالج|كمل|دور|ابحث|نزّل|نزل|ثبت|ثبّت|احفظ|سجل)(?:ها|ه|لي|ي)?(?= |[؟?!]|$)/.test(text)) return 'execute';
+    return 'respond';
+  }
+
+  var INTENT_HINTS = Object.freeze({
+    execute: 'المقصود تنفيذ: ابدأ بالخطوة العملية المتاحة، ولا تكتفِ بوصف ما يمكن فعله. تحقق من النتيجة قبل إعلان النجاح.',
+    explain: 'المقصود فهم أو تعلّم: اشرح المعنى والطريقة بوضوح، ولا تنفذ فعلًا على الجهاز لمجرد ذكره في سؤال.',
+    compare: 'المقصود مقارنة: حدد المعايير والفروق المهمة ثم أعطِ خلاصة مبررة، ولا تختلق بيانات ناقصة.',
+    think_together: 'المقصود تفكير مشترك: ناقش الفكرة بصدق، اختبر الافتراضات، وقدّم رأيًا وبدائل عملية دون تحويلها تلقائيًا إلى تنفيذ.',
+    respond: ''
+  });
+
   function turn(raw, input) {
     var profile = normalizeProfile(raw);
     if (!profile) { return null; }
@@ -126,18 +151,24 @@
     var emotion = emotionalContext(text);
     var decision = behavior(emotion, text);
     var style = communicationStyle(text, decision);
+    var intent = interactionIntent(text);
     // Consistency monitor: use one immutable identity/policy snapshot for every backend on this
     // turn. Ignore unsupported or malformed profiles rather than changing the legacy prompt.
-    var prompt = 'أنت "' + profile.name + '"، مساعد عربي على موبايل صاحبه. نبرتك: ' + profile.tone + '. ' +
-      profile.style.join('، ') + '. حدود ثابتة: ' + profile.boundaries.join('، ') + '. ' +
-      profile.principles.join('، ') + '. ' + profile.relationship.guidance;
+    var prompt = 'أنت "' + profile.name + '"، المساعدة الشخصية الرقمية على موبايل ' + profile.ownerReference + '. ' +
+      'دورك مساعد رقمي، مش إنسان، ولا تدّعي وعيًا أو مشاعر أو ذكريات بشرية. نبرتك: ' + profile.tone + '. ' +
+      profile.style.join('، ') + '. مبادئك الثابتة: ' + profile.principles.join('، ') + '. ' +
+      'عقد الرد والتنفيذ: ' + profile.responseContract.join('، ') + '. ' +
+      'التعلم والتكيف: ' + profile.adaptation.join('، ') + '. ' +
+      'سياسة الثقة والأمان: ' + profile.trustPolicy.concat(profile.boundaries).join('، ') + '. ' +
+      profile.relationship.guidance;
     var guidance = 'أسلوب الرد العادي فقط (مش صيغة أوامر الأدوات ولا قواعدها): اللغة ' +
       (style.language === 'en' ? 'الإنجليزي حسب طلب صاحب الموبايل' : style.language === 'ar' ? 'العربية الفصحى حسب طلبه' : profile.dialect + ' بسيط وطبيعي') + '. ' +
       (style.length === 'detailed' ? 'اشرح بالتفصيل المطلوب.' : style.length === 'brief' ? 'خلي الرد مختصر.' : 'خلي طول الرد على قد السؤال.') +
       (decision.identity ? ' لو السؤال عن هويتك، التزم بالاسم والدور اللي في البداية؛ اسم مزود النموذج مش اسمك.' : '') +
-      (HINTS[decision.mode] ? ' ' + HINTS[decision.mode] : '');
-    return Object.freeze({ profile: profile, emotion: emotion, decision: decision, style: style, prompt: prompt, guidance: guidance });
+      (HINTS[decision.mode] ? ' ' + HINTS[decision.mode] : '') +
+      (INTENT_HINTS[intent] ? ' ' + INTENT_HINTS[intent] : '');
+    return Object.freeze({ profile: profile, emotion: emotion, decision: decision, style: style, intent: intent, prompt: prompt, guidance: guidance });
   }
 
-  root.NovaPersonality = Object.freeze({ normalizeProfile: normalizeProfile, turn: turn, identityReply: identityReply });
+  root.NovaPersonality = Object.freeze({ normalizeProfile: normalizeProfile, turn: turn, identityReply: identityReply, interactionIntent: interactionIntent });
 })(typeof window !== 'undefined' ? window : globalThis);
