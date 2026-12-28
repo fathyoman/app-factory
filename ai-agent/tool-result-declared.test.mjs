@@ -45,12 +45,18 @@ vm.runInContext(PAGE.slice(wrapStart, wrapEnd) + '\nthis.__c=nvToolClassify;', s
 const classify = sandbox.__c;
 
 const shouldBeOk = ['list_notes', 'asset_list', 'list_apps', 'monte_carlo', 'muhasaba',
-  'see_toggle', 'save_note', 'fact_add', 'fill_form', 'apply_update', 'download_model', 'download_library'];
+  'see_toggle', 'fact_add', 'fill_form', 'apply_update', 'download_model', 'download_library'];
 for (const name of shouldBeOk) {
   const r = classify(name, 'نتيجة نص عادية');
   if (!r || r.ok !== true) { bad(name + ': النص الخام لسه مش نجاح معلن (' + (r && r.code) + ')'); }
 }
 if (!failed) ok(shouldBeOk.length + ' أداة نتيجتها نص → نجاح معلن');
+
+/* save_note writes persistent state: unverified plain text must never imply that it was saved. */
+const unverifiedSave = classify('save_note', 'اتحفظت الملاحظة رقم 17');
+if (!unverifiedSave || unverifiedSave.ok !== false || unverifiedSave.code !== 'tool_error') {
+  bad('save_note: النص الخام اتعامل كنجاح من غير تحقق');
+} else ok('save_note: النص الخام غير المتحقق → فشل معلن');
 
 /* أداة مش متصنّفة لسه بتفشل صريح، مش «لا نجاح ولا فشل» */
 const unk = classify('some_new_tool', 'نص');
