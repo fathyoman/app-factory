@@ -23,7 +23,10 @@ public class NovaUiController implements AgentLoop.UiController {
         return s == null ? "خدمة إمكانية الوصول مش شغالة" : s.screenText();
     }
 
-    @Override public String screenshotBase64() { return null; }
+    @Override public String screenshotBase64(String provider) {
+        NovaAccessibilityService s = svc();
+        return s == null ? null : s.screenshotForProvider(provider);
+    }
 
     @Override public boolean awaitSettle(long timeoutMs) {
         NovaAccessibilityService s = svc();
