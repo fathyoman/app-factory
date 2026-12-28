@@ -23,6 +23,19 @@ function branch(startMarker) {
 }
 
 const saveBranch = branch("if(name==='save_note'){");
+const listBranch = branch("if(name==='list_notes'){");
+
+function list(initialRaw) {
+  const context = {
+    localStorage: { getItem: () => initialRaw === undefined ? null : initialRaw },
+    JSON, String, Array,
+    nvToolOk: text => ({ ok: true, code: 'ok', text }),
+    nvToolFail: (code, text) => ({ ok: false, code, text }),
+  };
+  const sandbox = vm.createContext(context);
+  const execute = vm.runInContext('(function(){var name="list_notes";' + listBranch + '})', sandbox);
+  return execute();
+}
 
 function run(args, initialRaw, behavior = {}) {
   const store = {};
@@ -110,4 +123,22 @@ test('the 200-note cap is retained', () => {
   assert.equal(notes.length, 200);
   assert.equal(notes[0].text, 'old 1');
   assert.equal(notes[199].text, 'latest');
+});
+
+test('list_notes reports malformed storage instead of claiming it is empty', () => {
+  const r = list('{broken json');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'tool_error');
+});
+
+test('list_notes distinguishes a genuinely empty list from damaged storage', () => {
+  const r = list(null);
+  assert.equal(r.ok, true);
+  assert.match(r.text, /مفيش ملاحظات/);
+});
+
+test('list_notes returns existing notes from valid storage', () => {
+  const r = list(JSON.stringify([{ ts: 1, text: 'موعد الطبيب' }]));
+  assert.equal(r.ok, true);
+  assert.match(r.text, /موعد الطبيب/);
 });
