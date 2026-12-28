@@ -173,7 +173,7 @@ test('كل طلب ≤ السقف، والنية المش واضحة بتاخد �
   }
 });
 
-test('الأدوات الخطيرة معروضة في كل طلب، وبوابتها هي اللي بتمنع', () => {
+test('أدوات التشخيص للقراءة فقط متاحة حتى في الطلب غير الواضح', () => {\n  for (const q of ['حل', 'هه', 'ايه', 'طب والثاني؟']) {\n    const names = box.route(q, []).names;\n    for (const n of ['self_check', 'net_check']) assert.ok(names.includes(n), '«' + q + '» لا يعرض ' + n);\n  }\n});\n\ntest('الأدوات الخطيرة معروضة في كل طلب، وبوابتها هي اللي بتمنع', () => {
   const inputs = CASES.map(([q]) => q).concat(['', 'هه', 'ايه', 'طب والثاني؟', 'عايز أروح القاهرة بكرة']);
   const missing = [];
   for (const q of inputs) {
