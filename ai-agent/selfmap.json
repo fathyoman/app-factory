@@ -3127,6 +3127,7 @@
         "setGen",
         "engineKind",
         "setEngineKind",
+        "engineSwitchStatus",
         "netKind",
         "allowMobileDownload",
         "setAllowMobileDownload",
