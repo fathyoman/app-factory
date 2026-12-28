@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-28-STARTUP-MODEL-RESPONSIVENESS",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d2bfeaba04e30fda6c7cb7fb0e7f0fc5f6cd01af0f8e5f445880458950d38b0b",
+    "ai-agent/index.html": "df730e02690014d1d65d3759f617a3f412712602903d702efb52adbaa52588bd"
+  },
+  "reason": "إصلاح بطء فتح التطبيق وثقل اختيار الموديل المحلي بناءً على طلب المالك الصريح: إزالة انتظار شاشة البداية الاصطناعي، إضافة قياسات إقلاع، وتقليل إعادة رسم قوائم الموديلات المتزامنة. لا تغيير في صلاحيات أو توجيه البيانات.",
+  "approved_by": "User explicit request in conversation",
+  "approved_at": "2026-12-28T10:05:00+02:00",
+  "expires_at": "2026-12-29T10:05:00+02:00",
+  "guard": false,
+  "owner_authorization": "المستخدم طلب صراحة فحص بطء الإقلاع ومسار الموديلات الأوفلاين وإصلاح التهنيج مع اختبارات لكل إصلاح. الإذن يشمل الملفات المذكورة فقط؛ لا يشمل الدمج إلى main."
+}
