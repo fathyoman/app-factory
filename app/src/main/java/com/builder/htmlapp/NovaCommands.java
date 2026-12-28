@@ -314,7 +314,8 @@ public class NovaCommands {
                 /* الجلب فعل برّه الجهاز: بيعدي على البوابة بمُعرِّف WEB_FETCH، ولو البوابة مش
                    متركّبة بيرفض — بدل ما الموديل يختار رابط ويتنفّذ على طول. */
                 String refusal = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.refuseReason(
-                        u, com.builder.htmlapp.engine.NovaGate.installed());
+                        u, com.builder.htmlapp.engine.NovaGate.installed(),
+                        com.builder.htmlapp.net.NovaNet.isOffline(ctx));
                 if (refusal != null) return refusal;
                 final String host = com.builder.htmlapp.engine.ToolFetchPolicy.INSTANCE.host(u);
                 return com.builder.htmlapp.engine.NovaGate.gatedText(
