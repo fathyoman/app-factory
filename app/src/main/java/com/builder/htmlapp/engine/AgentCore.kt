@@ -292,6 +292,11 @@ class AgentLoop @JvmOverloads constructor(
         fun tap(index: Int, version: Long): Boolean = tap(index)
         fun type(text: String): Boolean
         fun scroll(): Boolean
+        /** Directional gesture based on the current screen; false when the app is not allowed. */
+        fun swipe(direction: String): Boolean = false
+        fun recents(): Boolean = false
+        fun notifications(): Boolean = false
+        fun quickSettings(): Boolean = false
         fun back(): Boolean
         fun home(): Boolean
         fun openApp(name: String): Boolean
@@ -478,10 +483,18 @@ class AgentLoop @JvmOverloads constructor(
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
         val image = ui.screenshotBase64()
+        val controlRules = """
+            أوامر تحكم إضافية آمنة متاحة:
+            - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
+            - recents لفتح التطبيقات الأخيرة، notifications لفتح الإشعارات، quick_settings لفتح الإعدادات السريعة.
+            استخدم swipe فقط عندما تكون الشاشة الحالية لتطبيق مسموح. لا تكرر السحبة إذا لم تتغير الشاشة؛ اقرأ الشاشة من جديد.
+            الأوامر دي لا تتجاوز بوابة المخاطر ولا تسمح بإرسال أو حذف أو دفع أو إدخال كلمات مرور.
+        """.trimIndent()
+        val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
-            vision.decideWithImage(Prompts.system, prompt, image)
+            vision.decideWithImage(system, prompt, image)
         } else {
-            client.decide(Prompts.system, prompt)
+            client.decide(system, prompt)
         }
     }
 
@@ -489,6 +502,10 @@ class AgentLoop @JvmOverloads constructor(
         "tap" -> action.index?.let { ui.tap(it, screenVer) } ?: false
         "type" -> action.text?.let { ui.type(it) } ?: false
         "scroll" -> ui.scroll()
+        "swipe" -> action.text?.let { ui.swipe(it) } ?: false
+        "recents" -> ui.recents()
+        "notifications" -> ui.notifications()
+        "quick_settings" -> ui.quickSettings()
         "back" -> ui.back()
         "home" -> ui.home()
         "open_app" -> action.text?.let { name ->

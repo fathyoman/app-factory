@@ -579,4 +579,56 @@ public class NovaAccessibilityService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) if (scrollFirst(n.getChild(i))) return true;
         return false;
     }
+
+    /**
+     * PhoneDive-inspired directional gesture, implemented on Nova's existing service.
+     * Coordinates stay inside the active app's central content area; no screen text or
+     * credentials are captured by this operation.
+     */
+    public synchronized boolean swipe(String direction) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root) || Build.VERSION.SDK_INT < 24) return false;
+        try {
+            android.app.KeyguardManager keyguard = getSystemService(android.app.KeyguardManager.class);
+            android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
+            if ((keyguard != null && keyguard.isKeyguardLocked()) ||
+                    (power != null && !power.isInteractive())) return false;
+
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            int w = dm.widthPixels;
+            int h = dm.heightPixels;
+            if (w < 2 || h < 2) return false;
+            float sx = w * 0.5f, sy = h * 0.68f, ex = sx, ey = h * 0.34f;
+            String d = direction == null ? "" : direction.trim().toLowerCase(java.util.Locale.ROOT);
+            switch (d) {
+                case "up": break;
+                case "down": sy = h * 0.34f; ey = h * 0.68f; break;
+                case "left": sx = w * 0.82f; ex = w * 0.18f; sy = ey = h * 0.48f; break;
+                case "right": sx = w * 0.18f; ex = w * 0.82f; sy = ey = h * 0.48f; break;
+                default: return false;
+            }
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(sx, sy);
+            path.lineTo(ex, ey);
+            android.accessibilityservice.GestureDescription gesture =
+                    new android.accessibilityservice.GestureDescription.Builder()
+                            .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 320))
+                            .build();
+            return dispatchGesture(gesture, null, null);
+        } catch (Throwable t) {
+            Log.w(TAG, "directional swipe failed: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private boolean allowedGlobalAction(int action) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        return root != null && allowedNow(root) && performGlobalAction(action);
+    }
+
+    public boolean recents() { return allowedGlobalAction(GLOBAL_ACTION_RECENTS); }
+
+    public boolean notifications() { return allowedGlobalAction(GLOBAL_ACTION_NOTIFICATIONS); }
+
+    public boolean quickSettings() { return allowedGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS); }
 }

@@ -1,0 +1,21 @@
+{
+  "id": "AUTH-2026-12-28-NOVADIVE-01",
+  "surfaces": [
+    "riskgate",
+    "android-tools",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
+    "app/src/main/java/com/builder/htmlapp/NovaUiController.java"
+  ],
+  "reason": "إضافة أوامر تحكم محلية محدودة مستوحاة من سلوك PhoneDive (تمرير الشاشة والتنقل إلى النوافذ النظامية) مع إبقاء بوابات المخاطر وسياسة التطبيقات كما هي، وربطها بخدمة الوصول الحالية في Nova.",
+  "approved_by": "المستخدم عبر موافقة صريحة في محادثة ChatGPT",
+  "owner_authorization": "المستخدم: «خلاص تمام ماشي زي ما انت قلت» بعد عرض تنفيذ الوظائف داخل Nova من الصفر دون نسخ كود PhoneDive.",
+  "user_evidence": [
+    "«خلاص تمام ماشي زي ما انت قلت» — موافقة على تنفيذ التكامل المقترح داخل Nova."
+  ],
+  "approved_at": "2026-12-28T02:00:00+02:00",
+  "expires_at": "2026-12-29T02:00:00+02:00",
+  "guard": false
+}
