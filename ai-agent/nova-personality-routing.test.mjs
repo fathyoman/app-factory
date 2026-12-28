@@ -51,6 +51,8 @@ test('legacy native bridges keep their selected persona when structured profile 
   const lead = ctx.personaLead('اعملها انت');
   assert.ok(lead.startsWith('أنت "' + asset.nameOptions[0] + '"'));
   assert.ok(lead.includes('ابدأ بالخطوة العملية'));
+  ctx.personaCfg = () => asset;
+  ctx.readPersonalityProfile = () => asset;
 });
 
 test('without a current user turn the shared persona remains stable', () => {
