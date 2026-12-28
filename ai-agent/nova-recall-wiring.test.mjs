@@ -93,9 +93,13 @@ test('the day table is added without touching the messages table', () => {
   const store = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/localbrain/SqliteMemoryStore.kt'), 'utf8');
   /* Version 4 carries the recall log. The test names the number on purpose: a bump that forgets
      the upgrade is exactly the bug this line exists to catch. */
-  /* 7 -> 8: فكتورات الذاكرة الدلالية. الرقم مكتوب بالاسم زي ما كان: ترقية بتنسى الجدول
-     الجديد هي بالظبط الباج اللي السطر ده موجود عشانه. */
-  assert.ok(store.includes('nova_local_brain.db", null, 8'), 'the database version did not move to 8, so the tables never appear');
+  /* 7 -> 8 added the recall/vector/day tables. Version 9 repairs FTS5 and installs
+     insert/delete/update triggers; this assertion must move with the real schema version. */
+  assert.ok(store.includes('nova_local_brain.db", null, 9'), 'the database version did not move to 9, so the FTS repair never runs');
+  assert.ok(store.includes('override fun onOpen(db: SQLiteDatabase)'), 'FTS readiness is not restored after reopening the database');
+  assert.ok(store.includes('messages_fts_ad AFTER DELETE ON messages'), 'deleting a message leaves a stale FTS row');
+  assert.ok(store.includes('messages_fts_au AFTER UPDATE ON messages'), 'updating a message leaves a stale FTS row');
+  assert.ok(store.includes('DELETE FROM messages_fts'), 'the one-time rebuild does not clear historical duplicates');
   const up = store.slice(store.indexOf('override fun onUpgrade'), store.indexOf('override fun insert'));
   assert.ok(up.includes('CREATE TABLE IF NOT EXISTS days'), 'the upgrade does not create the day table');
   assert.ok(up.includes('RECALL_LOG_SQL'), 'the upgrade does not create the recall log');
