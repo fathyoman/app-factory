@@ -61,6 +61,7 @@ test('the history migration is queued after first paint instead of blocking chat
   const fn = grab('async function nvRecallMigrate(', '</script>');
   assert.ok(fn.includes("window.__nvRecallMigrationRunning=true"), 'no duplicate-run guard');
   assert.ok(fn.includes("setTimeout(async function()"), 'the migration starts on the chat hot path');
+  assert.ok(fn.includes('if(!ready)'), 'the migration can start before the chat is ready');
   assert.ok(fn.includes('},1200)'), 'the migration does not wait until the chat has rendered');
   assert.ok(fn.includes("return 'queued'"), 'boot still waits for all history writes');
 });
