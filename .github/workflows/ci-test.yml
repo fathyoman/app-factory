@@ -42,27 +42,6 @@ jobs:
             exit 1
           fi
           echo "الحالتين صح: سليمة بتعدّي، وv180 بتترفض."
-      - name: Temporary self-map regeneration diff (diagnostic only)
-        run: |
-          cp ai-agent/selfmap.json /tmp/selfmap-old.json
-          cp SELF.md /tmp/SELF-old.md
-          node scripts/gen-selfmap.mjs
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const a=JSON.parse(fs.readFileSync('/tmp/selfmap-old.json','utf8'));
-          const b=JSON.parse(fs.readFileSync('ai-agent/selfmap.json','utf8'));
-          function walk(x,y,p='') {
-            if (JSON.stringify(x)===JSON.stringify(y)) return;
-            if (x && y && typeof x==='object' && typeof y==='object' && !Array.isArray(x) && !Array.isArray(y)) {
-              for (const k of new Set([...Object.keys(x),...Object.keys(y)])) walk(x[k],y[k],p+'.'+k);
-            } else if (Array.isArray(x) && Array.isArray(y)) {
-              if (x.length!==y.length) process.stdout.write(p+'.length '+x.length+' -> '+y.length+'\\n');
-              for(let i=0;i<Math.min(x.length,y.length);i++) walk(x[i],y[i],p+'['+i+']');
-            } else process.stdout.write(p+' OLD='+JSON.stringify(x)+' NEW='+JSON.stringify(y)+'\\n');
-          }
-          walk(a,b);
-          NODE
-          diff -u /tmp/SELF-old.md SELF.md | head -120 || true
       - name: Self-map matches the code (fails when a screen, button, bridge or permission is not in it)
         run: node scripts/gen-selfmap.mjs --check
       - name: Code guardian gate (a protected file changed without an authorization fails the build)
