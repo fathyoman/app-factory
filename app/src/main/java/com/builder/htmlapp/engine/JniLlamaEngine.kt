@@ -116,7 +116,14 @@ class JniLlamaEngine internal constructor(
     override fun formatChat(system: String?, user: String): String? {
         check(isAvailable()) { "llama not available" }
         openIfNeeded()
-        val bytes = native.applyChatTemplate(handle, system.orEmpty(), user) ?: return null
+        /* Older APKs may still carry a libnova_llama.so built before this JNI entry point existed.
+           Treat that as "native template unavailable": Qwen3 has a safe known fallback; other families
+           are refused by GgufEngine instead of crashing with UnsatisfiedLinkError. */
+        val bytes = try {
+            native.applyChatTemplate(handle, system.orEmpty(), user)
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } ?: return null
         return String(bytes, Charsets.UTF_8)
     }
 
