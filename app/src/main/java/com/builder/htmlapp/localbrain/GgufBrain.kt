@@ -233,6 +233,12 @@ object GgufBrain {
         ).refusal
     }
 
+    /** قراءة غير حاجبة لحالة المدير الموجود؛ لا تنشئ مديرًا ولا تنتظر قفل التحميل. */
+    fun peekManager(tier: String): LocalBrainManager? {
+        val current = manager ?: return null
+        return if (managerTier == tier) current else null
+    }
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         /* The same tier the screen names, so the report and the running model cannot disagree. */
