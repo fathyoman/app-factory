@@ -122,7 +122,6 @@ check(/بعد العكس|_fitMax/.test(page.slice(page.indexOf('function brainAl
   'الأزرق بيتحسب من أعلى موديل ينفع، مش من ترتيب الصفوف');
 
 /* بعد التنزيل الناجح بيكمّل ويشغّل */
-check(/__nvRunAfterDl/.test(page.slice(page.indexOf('window.__onBrainDone'), page.indexOf('window.__onBrainDone') + 900)),
 const _doneAt=page.indexOf('window.__onBrainDone');
 const _doneEnd=page.indexOf('};',_doneAt);
 check(/__nvRunAfterDl/.test(page.slice(_doneAt,_doneEnd)), 'نهاية التنزيل بتشغّل الموديل اللي كان مستني');
