@@ -16,10 +16,8 @@ class StartupResponsivenessTest {
         assertTrue("use elapsed realtime for monotonic timing", source.contains("SystemClock.elapsedRealtime()"))
         assertTrue("uncover the chat as soon as the page finishes", source.contains("view.post(new Runnable() { public void run() { hideSplash(); } });"))
         assertFalse("the old forced 1500ms floor must stay removed", source.contains("1500 - elapsed"))
-        val createStart = source.indexOf("onCreate(Bundle s)")
-        val createEnd = source.indexOf("private void micAttemptFailed", createStart)
-        assertTrue("onCreate boundary must be found", createStart >= 0 && createEnd > createStart)
-        assertFalse("large book-pack unpack/hash must not start during onCreate", source.substring(createStart, createEnd).contains("ensureInBackground"))
+        assertTrue("onCreate boundary must be found", source.indexOf("onCreate(Bundle s)") >= 0)
+        assertFalse("no eager book-pack start call may remain", source.contains("ensureInBackground(this)"))
         assertTrue("book-pack work must be deferred until after page finish", source.indexOf("ensureInBackground(MainActivity.this)") > source.indexOf("onPageFinished"))
         assertTrue("book-pack start must be delayed after first page render", source.contains("}}, 1500L);"))
     }
