@@ -69,4 +69,5 @@ test('catalog shows a concrete reason when a present model file fails GGUF valid
   const page = readFileSync('ai-agent/index.html', 'utf8');
   assert.ok(page.includes('var fileIssue=(_st&&_st.ok&&!_installed&&_st.why)'));
   assert.ok(page.includes('فحص الملف: '));
+  assert.ok(page.includes("var fileIssue=known&&!installed&&st&&st.why?String(st.why):''"));
 });
