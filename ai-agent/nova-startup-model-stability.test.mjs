@@ -31,7 +31,7 @@ test('startup records chat-ready before running the optional reminder database q
   const deferredReminder = html.indexOf('setTimeout(function(){var _pd0=', ready);
   assert.ok(ready >= 0 && bootMs > ready && deferredReminder > bootMs);
   assert.ok(html.includes('window.__nvPromiseDueMs='));
-  assert.ok(html.includes('فحص المواعيد بعد الفتح '+window.__nvPromiseDueMs+' مللي'));
+  assert.ok(html.includes("فحص المواعيد بعد الفتح '+window.__nvPromiseDueMs+' مللي"));
 });
 
 test('page boot timer starts in the head and ends at the chat-ready marker', () => {
