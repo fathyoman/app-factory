@@ -17,7 +17,7 @@ const activity = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/build
 function grab(start, end) {
   const i = start === 'async function nvRecallMigrate(' ? page.lastIndexOf(start) : page.indexOf(start);
   assert.ok(i >= 0, 'missing: ' + start);
-  const j = page.indexOf(end, i + start.length);
+  const j = start === 'async function nvRecallMigrate(' ? page.indexOf('</script>', i) : page.indexOf(end, i + start.length);
   assert.ok(j > i, 'unterminated: ' + start);
   return page.slice(i, j);
 }
