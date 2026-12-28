@@ -40,9 +40,17 @@ class ReflectionLoopEdgeTest {
         override fun decide(system: String, user: String): String { calls++; return reply }
     }
 
-    private class Ui(private val tapOk: Boolean = true, private val changing: Boolean = true) : AgentLoop.UiController {
+    private class Ui(
+        private val tapOk: Boolean = true,
+        private val changing: Boolean = true,
+        private val settleWait: Boolean = false
+    ) : AgentLoop.UiController {
         var n = 0
         override fun screenText(): String { n++; return if (changing) "[0] Button \"s$n\"" else "[0] Button \"same\"" }
+        override fun awaitSettle(timeoutMs: Long): Boolean {
+            if (settleWait) Thread.sleep(timeoutMs)
+            return true
+        }
         override fun tap(index: Int) = tapOk
         override fun type(text: String) = true
         override fun scroll() = true
@@ -70,7 +78,7 @@ class ReflectionLoopEdgeTest {
     @Test fun interruptDuringTheSettleWaitEndsAsCancelledQuickly() {
         val m = Model(tap)
         var result: String? = null
-        val t = Thread { result = AgentLoop(m, Ui(), 5, 10_000L).run("افتح الكاميرا") { } }
+        val t = Thread { result = AgentLoop(m, Ui(settleWait = true), 5, 10_000L).run("افتح الكاميرا") { } }
         t.start()
         Thread.sleep(300)
         t.interrupt()
