@@ -172,8 +172,6 @@ class SeeWithMeTest {
         val fl = java.io.File(d, "app/src/main/java/com/builder/htmlapp/share/FloatingShareService.kt").readText()
         org.junit.Assert.assertTrue("الرعشة لسه بتقرأ سحب", fl.contains("16 * resources.displayMetrics.density"))
     }
-}
-
 
     @Test fun ordinaryQuestionInSeeModeGetsAnExplicitReplyInsteadOfSilence() {
         var d = java.io.File("").absoluteFile
@@ -186,3 +184,7 @@ class SeeWithMeTest {
         org.junit.Assert.assertTrue("السؤال العادي بيرجع بصمت", body.contains("say("))
         org.junit.Assert.assertTrue("الرسالة مش بتوضح إن الوضع للأوامر بس", body.contains("للأوامر على الشاشة بس"))
     }
+
+}
+
+
