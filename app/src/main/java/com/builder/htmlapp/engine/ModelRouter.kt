@@ -52,6 +52,20 @@ object ModelRouter {
     }
 
     /**
+     * Offline mode is fail-closed: use only the on-device GGUF model. Never fall back to Ollama
+     * (which may be remote) or Gemini. A missing/failed local model stops the task explicitly.
+     */
+    class OfflineOnlyClient(private val local: ModelClient?) : ModelClient {
+        override fun decide(system: String, user: String): String {
+            val client = local ?: throw IllegalStateException("الوضع بدون إنترنت شغال، لكن مفيش موديل محلي متاح. لم يتم الاتصال بأي خدمة خارجية.")
+            return try { client.decide(system, user) }
+            catch (e: Exception) {
+                throw IllegalStateException("تعذر تشغيل الموديل المحلي. الوضع بدون إنترنت مستمر، ولم يتم الاتصال بأي خدمة خارجية.", e)
+            }
+        }
+    }
+
+    /**
      * Checked on every step: the agent can move between apps during one task. If the foreground
      * app is sensitive, or cannot be read (null), the local model answers. Fails closed.
      */
@@ -75,8 +89,10 @@ object ModelRouter {
         geminiKey: String?,
         geminiModel: String?,
         foreground: (() -> String?)? = null,
-        llama: ModelClient? = null
+        llama: ModelClient? = null,
+        offline: Boolean = false
     ): ModelClient {
+        if (offline) return OfflineOnlyClient(llama)
         val key = geminiKey?.trim().orEmpty()
         // On-device llama first when it is ready; otherwise the existing local backend (Ollama).
         val localClient = if (llama != null) LlamaFirstClient(llama, local.client()) else local.client()
