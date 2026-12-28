@@ -188,7 +188,8 @@ test('نسخة مفيهاش جسر: بتتحفظ في المكتبة، والك�
   const b = box(null);
   b.__a = { name: 'تسعير الشحن', instructions: STEPS };
   const r = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);await nvSkillPersist({name:d.name,text:d.text},d);return nvSkillResult({ok:true,name:d.name},d);})()', b);
-  assert.match(r, /مكتبة التطبيق/);\n  assert.match(r, /ليست برنامجًا جديدًا/);
+  assert.match(r, /مكتبة التطبيق/);
+  assert.match(r, /ليست برنامجًا جديدًا/);
   assert.doesNotMatch(r, /اتعلمت/, 'مفيش ملف اتكتب، فمفيش «اتعلمت»');
   const lib = JSON.parse(b.localStorage.getItem('aiCustomSkills'));
   assert.equal(lib.length, 1);
