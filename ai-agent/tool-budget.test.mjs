@@ -72,7 +72,7 @@ function routeBox() {
   };
   return new Function(
     'var NV_ROUTE_ALWAYS=' + varArray('NV_ROUTE_ALWAYS') + ';\n' +
-    'var NV_ROUTE_CAP=12;\n' +
+    'var NV_ROUTE_CAP=' + (/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]) + ';\n' +
     'var NV_ROUTE_GROUPS=' + varArray('NV_ROUTE_GROUPS') + ';\n' +
     'var NV_ROUTE_GENERAL=' + varArray('NV_ROUTE_GENERAL') + ';\n' +
     'var TOOLS=' + varArray('TOOLS') + ';\n' +

@@ -23,7 +23,7 @@ test('زر المسح يحتاج تأكيدًا صريحًا ويستدعي مر
 test('لا يمكن اعتبار النماذج أو قواعد البيانات أو بيانات التطبيق مرشحة للمسح', () => {
   assert.match(bridge, /p\.contains\("\/models\/"\).*"models"/);
   assert.match(bridge, /n\.endsWith\("\.db"\).*"database"/);
-  assert.match(bridge, /val safe = \(k == "cache" \|\| k == "temporary" \|\| k == "old"\)/);
+  assert.match(bridge, /val safe = k == "cache" \|\| \(\(k == "temporary" \|\| k == "old"\) && now - modified >= oldMs\)/, "الكاش لازم يبقى آمن على طول، والمؤقت بعد ٧ أيام");
   assert.match(bridge, /TimeUnit\.DAYS\.toMillis\(7\)/);
 });
 
