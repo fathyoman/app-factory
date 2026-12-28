@@ -58,12 +58,16 @@ class SeeWithMeService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    // Separate from the task worker: control speech must be transcribed while a model call is blocked.
+    private val commandWorker = Executors.newSingleThreadExecutor()
+    @Volatile private var activeLoop: AgentLoop? = null
     private lateinit var wm: WindowManager
     private lateinit var speech: NovaSpeech
     private var strip: LinearLayout? = null
     private var stripText: TextView? = null
     private var audio: AudioSession? = null
-    private var busy = false
+    @Volatile private var busy = false
+    @Volatile private var bargeInReady = false
     private var speakingUntil = 0L
     private var stopped = false
 
@@ -116,6 +120,8 @@ class SeeWithMeService : Service() {
         MicOwner.release(TOKEN, "see-with-me-stop")
         hideStrip()
         try { speech.cancelAll(); speech.shutdown() } catch (_: Throwable) { }
+        activeLoop?.cancel()
+        commandWorker.shutdownNow()
         worker.shutdownNow()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -171,7 +177,8 @@ class SeeWithMeService : Service() {
             this,
             dir,
             { file, _, pcm -> onVoice(file, pcm) },
-            { msg -> note(msg) }
+            { msg -> note(msg) },
+            { enabled -> bargeInReady = enabled }
         )
         audio = session
         /* ٤) فتح المسجّل ممكن يفشل (الجهاز رافض، أو المايك محجوز على مستوى النظام). النتيجة
@@ -189,12 +196,24 @@ class SeeWithMeService : Service() {
     private fun onVoice(file: File, pcm: ShortArray) {
         file.delete()
         if (stopped) return
-        if (System.currentTimeMillis() < speakingUntil) return
-        /* وهو بينفذ مهمة طويلة، الصوت مش بيتجاهل خالص: «اقفلي» لازم تشتغل في أي لحظة. */
+        if (System.currentTimeMillis() < speakingUntil) {
+            // Barge-in is enabled only when Android hardware AEC reports active.
+            // During playback, accept only high-confidence local stop/pause/silence commands.
+            if (!bargeInReady) return
+            commandWorker.execute {
+                val result = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE) } catch (_: Throwable) { null }
+                val command = ImmediateVoiceCommands.parse(result?.text?.trim().orEmpty())
+                if (result != null && BargeInPolicy.accepts(result.confidence.toFloat(), command)) {
+                    handler.post { if (!stopped) handleImmediate(command) }
+                }
+            }
+            return
+        }
+        /* أثناء المهمة: التفريغ والتحكم على عامل مستقل، لا ينتظر انتهاء استدعاء الموديل. */
         if (busy) {
-            worker.execute {
-                val t = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
-                if (SeeWithMe.parse(t).cmd == SeeWithMe.Cmd.STOP) { say("قفلت."); stopSelf() }
+            commandWorker.execute {
+                val text = try { NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)?.text?.trim().orEmpty() } catch (_: Throwable) { "" }
+                if (text.isNotBlank()) handleImmediate(ImmediateVoiceCommands.parse(text))
             }
             return
         }
@@ -202,7 +221,7 @@ class SeeWithMeService : Service() {
         worker.execute {
             try {
                 val t = NovaAsr.transcribe(pcm, AudioSession.SAMPLE_RATE)
-                val text = t?.text?.trim().orEmpty()
+                val text = t?.text?.trim().orEmpty();
                 /* ممنوع السكوت: مفيش نص = بنقولها. السكوت كان أسوأ عيب في المسار. */
                 if (text.isEmpty()) { say("مسمعتكش، قولي تاني"); return@execute }
                 if (t != null && t.confidence > 0 && t.confidence < 0.45) {
@@ -210,7 +229,9 @@ class SeeWithMeService : Service() {
                     return@execute
                 }
                 note("سمعت: " + text)
-                act(SeeWithMe.parse(text))
+                val immediate = ImmediateVoiceCommands.parse(text)
+                if (immediate.kind != ImmediateVoiceCommands.Kind.NONE) handleImmediate(immediate)
+                else act(SeeWithMe.parse(text))
             } catch (_: Throwable) {
             } finally {
                 busy = false
@@ -281,14 +302,55 @@ class SeeWithMeService : Service() {
                 com.builder.htmlapp.net.NovaNet.isOffline(this)
             )
             val loop = AgentLoop(client, NovaUiController(this), 12)
+            activeLoop = loop
             loop.audit = NovaCommands.actionLog(this)
-            loop.run(task) { line -> note(line) }
+            try { loop.run(task) { line -> note(line) } } finally { if (activeLoop === loop) activeLoop = null }
         } catch (t: Throwable) {
             "وقفت: " + t.javaClass.simpleName
         }
         if (!stopped) {
             MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
             say(out)
+        }
+    }
+
+    /** Fast local controls: never call a model or wait behind the task executor. */
+    private fun handleImmediate(command: ImmediateVoiceCommands.Command) {
+        when (command.kind) {
+            ImmediateVoiceCommands.Kind.STOP -> {
+                activeLoop?.cancel()
+                say("وقفت المهمة فورًا.")
+            }
+            ImmediateVoiceCommands.Kind.WAIT -> {
+                activeLoop?.pause()
+                say("وقفت مؤقتًا. قولي كمّلي لما تحبي.")
+            }
+            ImmediateVoiceCommands.Kind.RESUME -> {
+                activeLoop?.resume()
+                say("كمّلت.")
+            }
+            ImmediateVoiceCommands.Kind.SILENCE -> {
+                try { speech.cancelAll() } catch (_: Throwable) { }
+                speakingUntil = 0L
+                note("أوقفت الكلام الصوتي")
+            }
+            ImmediateVoiceCommands.Kind.CLOSE_APP -> {
+                activeLoop?.cancel()
+                val ok = NovaAccessibilityService.instance?.home() == true
+                say(if (ok) "خرجت للشاشة الرئيسية. أندرويد مش بيسمحلي أفرض إغلاق تطبيق تاني." else "مش قادرة أخرج للتطبيق الرئيسي دلوقتي.")
+            }
+            ImmediateVoiceCommands.Kind.STOP_ALL -> {
+                activeLoop?.cancel()
+                say("هوقف وضع التحكم كله.")
+                handler.postDelayed({ stopSelf() }, 250L)
+            }
+            ImmediateVoiceCommands.Kind.STATUS -> {
+                say(if (busy) "أنا بنفذ مهمة. تقدري تقولي وقف في أي لحظة." else "أنا مستنية أمرك.")
+            }
+            ImmediateVoiceCommands.Kind.SPLIT_SCREEN -> {
+                say("قراءة التطبيقين في الشاشة المقسومة لسه مش متوصلة.")
+            }
+            ImmediateVoiceCommands.Kind.NONE -> Unit
         }
     }
 
@@ -394,6 +456,11 @@ class SeeWithMeService : Service() {
         b.setOngoing(true)
         b.setContentIntent(open)
         b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", stop)
+        val auditIntent = PendingIntent.getActivity(
+            this, 2, Intent(this, com.builder.htmlapp.ScreenProviderAuditActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        b.addAction(android.R.drawable.ic_menu_info_details, "سجل صور الشاشة", auditIntent)
         val n = b.build()
         /* نوع المايك بيتحط بس لو الإذن ممنوح؛ ولو النظام رفضه لأي سبب بنرجع لبدون نوع
            بدل ما العملية تموت. نفس اللي FloatingShareService بيعمله. */

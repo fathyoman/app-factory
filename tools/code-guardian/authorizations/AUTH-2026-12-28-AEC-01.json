@@ -1,0 +1,14 @@
+{
+  "id": "AUTH-2026-12-28-AEC-01",
+  "surfaces": [
+    "voice-engine"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/share/AudioSession.kt"
+  ],
+  "reason": "إضافة محاولة إلغاء الصدى الصوتي عبر AcousticEchoCanceler على Android 13+، مع تحرير المؤثر عند إيقاف التسجيل.",
+  "approved_by": "Fathy — بناءً على طلب تنفيذ المقاطعة الصوتية وإلغاء الصدى",
+  "approved_at": "2026-12-28T02:06:00+02:00",
+  "expires_at": "2026-12-29T02:06:00+02:00",
+  "guard": false
+}

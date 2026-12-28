@@ -1,0 +1,19 @@
+{
+  "id": "AUTH-2026-12-28-QUICK-TILE-01",
+  "surfaces": [
+    "auth-config"
+  ],
+  "files": [
+    "app/src/main/AndroidManifest.xml"
+  ],
+  "reason": "إضافة مدخل Quick Settings رسمي يفتح جلسة الكلام السريع في Nova فقط، دون تشغيل الميكروفون تلقائيًا أو تنفيذ أفعال من البلاطة.",
+  "approved_by": "المستخدم عبر طلبه الصريح تنفيذ Quick Settings tile ضمن مداخل تشغيل وكيل Nova.",
+  "owner_authorization": "المستخدم طلب أن تشمل طرق تشغيل الوكيل: floating button، زر الصوت، Quick Settings tile، وwidget، ثم طلب مواصلة التنفيذ.",
+  "user_evidence": [
+    "«طرق تشغيل: floating button، زر الصوت، Quick Settings tile، widget»",
+    "«اكمل» — متابعة تنفيذ النطاق المتفق عليه."
+  ],
+  "approved_at": "2026-12-28T04:10:00+02:00",
+  "expires_at": "2026-12-29T04:10:00+02:00",
+  "guard": false
+}

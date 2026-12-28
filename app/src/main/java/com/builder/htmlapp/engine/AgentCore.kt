@@ -143,12 +143,19 @@ interface ModelClient {
     fun decide(system: String, user: String): String
 }
 
+interface CancellableModelClient {
+    fun cancelCurrentRequest()
+}
+
 /** أي مزوّد متوافق مع OpenAI، أو سيرفر محلي (llama.cpp / Ollama) على نفس الجهاز أو الشبكة. */
 open class OpenAiCompatibleClient(
     private val baseUrl: String,
     private val apiKey: String,
     protected val model: String
-) : ModelClient {
+ ) : ModelClient, CancellableModelClient {
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    override fun cancelCurrentRequest() { try { activeConnection?.disconnect() } catch (_: Throwable) { } }
 
     override fun decide(system: String, user: String): String =
         post(ChatPayload.build(model, system, user))
@@ -156,6 +163,7 @@ open class OpenAiCompatibleClient(
     protected fun post(payload: String): String {
         val url = URL(baseUrl.trimEnd('/') + "/chat/completions")
         val conn = url.openConnection() as HttpURLConnection
+        activeConnection = conn
         return try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 20_000
@@ -184,6 +192,7 @@ open class OpenAiCompatibleClient(
         } catch (e: Exception) {
             "فشل الاتصال بمزوّد النموذج: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}"
         } finally {
+            if (activeConnection === conn) activeConnection = null
             conn.disconnect()
         }
     }
@@ -223,6 +232,13 @@ class AgentLoop @JvmOverloads constructor(
 ) {
 
     @Volatile private var cancelled = false
+    @Volatile private var runnerThread: Thread? = null
+    @Volatile private var paused = false
+    private val pauseMonitor = java.lang.Object()
+
+    /** Pause only at safe checkpoints; an in-flight provider request is not force-killed. */
+    fun pause() { paused = true }
+    fun resume() { synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() } }
 
     /** آخر شاشة اتقرأت، عشان التحقق من الإنجاز بعد ما الحلقة تخلص. */
     @Volatile private var lastScreen: String = ""
@@ -279,12 +295,27 @@ class AgentLoop @JvmOverloads constructor(
     @Volatile var audit: ActionLog? = null
 
     /** بيوقف الحلقة قبل الخطوة الجاية (بيتنادى من برّه لما الوقت يخلص). */
-    fun cancel() { cancelled = true }
+    fun cancel() {
+        cancelled = true
+        (client as? CancellableModelClient)?.cancelCurrentRequest()
+        synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() }
+        runnerThread?.interrupt()
+    }
+
+    /** Wait at a safe checkpoint until resumed or cancelled. */
+    private fun awaitResumeOrCancel() {
+        synchronized(pauseMonitor) {
+            while (paused && !cancelled) pauseMonitor.wait(250L)
+        }
+    }
 
     interface UiController {
         fun screenText(): String
+        /** Wait for accessibility events and a stable screen; implementations may use a bounded fallback. */
+        fun awaitSettle(timeoutMs: Long): Boolean = true
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
-        fun screenshotBase64(): String? = null
+        fun screenshotBase64(provider: String): String? = null
+        fun recordScreenshotProviderResult(provider: String, success: Boolean) {}
         fun tap(index: Int): Boolean
         /** Which read of the screen the last [screenText] came from; a press carries it back. */
         fun screenVersion(): Long = 0L
@@ -309,13 +340,21 @@ class AgentLoop @JvmOverloads constructor(
     }
 
     /** أي خطأ من النموذج أو الشاشة بيرجّع رسالة واضحة بدل ما الخيط يموت ساكت. */
-    fun run(task: String, log: (String) -> Unit): String = try {
-        verify(task, runLoop(task, log), log)
-    } catch (e: InterruptedException) {
-        CANCELLED
-    } catch (e: Exception) {
-        log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
-        "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+    fun run(task: String, log: (String) -> Unit): String {
+        runnerThread = Thread.currentThread()
+        return try {
+            verify(task, runLoop(task, log), log)
+        } catch (e: InterruptedException) {
+            CANCELLED
+        } catch (e: Exception) {
+            if (cancelled) CANCELLED else {
+                log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
+                "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+            }
+        } finally {
+            runnerThread = null
+            Thread.interrupted()
+        }
     }
 
     /**
@@ -349,6 +388,7 @@ class AgentLoop @JvmOverloads constructor(
         var failStreak = 0
         val typedGate = TypedTextGate()
         for (step in 1..maxSteps) {
+            awaitResumeOrCancel()
             if (cancelled) return CANCELLED
             val screen = ui.screenText().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
             lastScreen = screen
@@ -375,6 +415,7 @@ class AgentLoop @JvmOverloads constructor(
             }
 
             val reply = decide(prompt)
+            awaitResumeOrCancel()
             if (cancelled) return CANCELLED
             if (reply.startsWith("خطأ من مزوّد النموذج") || reply.startsWith("فشل الاتصال بمزوّد النموذج")) {
                 log("مزوّد النموذج: ${reply.take(200)}")
@@ -431,7 +472,9 @@ class AgentLoop @JvmOverloads constructor(
                         return if (targetPkg.isBlank()) notInstalledStop(targetApp) else notAllowedStop(targetApp)
                     }
                     if (ok) {
-                        if (settleMs > 0) Thread.sleep(settleMs)
+                        if (!ui.awaitSettle(maxOf(settleMs, Settle.MAX_WAIT_MS))) {
+                            log("الشاشة ما استقرتش قبل انتهاء مهلة الانتظار؛ هعيد القراءة بحذر.")
+                        }
                         val after = ui.screenText()
                         /* دليل الفعل: اتنفذ، والشاشة اتغيرت بعده ولا لأ. الدليل هو اللي يسمح بـPASS. */
                         evidence.add(
@@ -482,17 +525,21 @@ class AgentLoop @JvmOverloads constructor(
 
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
-        val image = ui.screenshotBase64()
+        val image = if (vision != null) ui.screenshotBase64(vision.providerLabel()) else null
         val controlRules = """
             أوامر تحكم إضافية آمنة متاحة:
             - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
             - recents لفتح التطبيقات الأخيرة، notifications لفتح الإشعارات، quick_settings لفتح الإعدادات السريعة.
             استخدم swipe فقط عندما تكون الشاشة الحالية لتطبيق مسموح. لا تكرر السحبة إذا لم تتغير الشاشة؛ اقرأ الشاشة من جديد.
+            عند ظهور "نافذة ثانوية للقراءة فقط" في تقسيم الشاشة، افهم محتواها فقط. أرقام W<window>:<id> ليست أهداف tap مطلقًا؛ أوامر tap تخص النافذة النشطة وحدها. لا تحاول تنفيذ إجراء على نافذة ثانوية قبل أن تصبح هي النافذة النشطة وتُقرأ من جديد.
             الأوامر دي لا تتجاوز بوابة المخاطر ولا تسمح بإرسال أو حذف أو دفع أو إدخال كلمات مرور.
         """.trimIndent()
         val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
-            vision.decideWithImage(system, prompt, image)
+            val reply = vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
+            val success = !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
+            ui.recordScreenshotProviderResult(vision.providerLabel(), success)
+            reply
         } else {
             client.decide(system, prompt)
         }
@@ -516,7 +563,5 @@ class AgentLoop @JvmOverloads constructor(
         else -> false
     }
 }
-
-
 
 

@@ -2,6 +2,8 @@ package com.builder.htmlapp.share
 
 import android.content.Context
 import android.media.AudioFormat
+import android.media.audiofx.AcousticEchoCanceler
+import android.os.Build
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecList
@@ -23,7 +25,8 @@ class AudioSession(
     private val ctx: Context,
     private val outDir: File,
     private val onChunk: (File, Long, ShortArray) -> Unit,
-    private val onNotice: (String) -> Unit
+    private val onNotice: (String) -> Unit,
+    private val onEchoCancellation: (Boolean) -> Unit = {}
 ) {
 
     companion object {
@@ -201,6 +204,18 @@ class AudioSession(
             record.release()
             return
         }
+        var echoCanceler: AcousticEchoCanceler? = null
+        var echoReady = false
+        if (Build.VERSION.SDK_INT >= 33 && AcousticEchoCanceler.isAvailable()) {
+            echoCanceler = try {
+                AcousticEchoCanceler.create(record.audioSessionId)?.also { effect ->
+                    effect.enabled = true
+                    echoReady = effect.enabled
+                }
+            } catch (_: Throwable) { null }
+        }
+        onEchoCancellation(echoReady)
+        onNotice(if (echoReady) "إلغاء الصدى الصوتي مفعّل من مؤثر النظام." else "إلغاء الصدى الصوتي غير متاح على الجهاز؛ المقاطعة أثناء كلام نوفا متوقفة للحماية من الصدى.")
         record.startRecording()
         val frame = ShortArray(FRAME_SAMPLES)
         val chunk = ShortArray(FRAME_SAMPLES * CHUNK_FRAMES)
@@ -249,6 +264,9 @@ class AudioSession(
                 record.stop()
             } catch (_: Exception) {
             }
+            try { echoCanceler?.enabled = false } catch (_: Throwable) { }
+            try { echoCanceler?.release() } catch (_: Throwable) { }
+            onEchoCancellation(false)
             record.release()
         }
     }

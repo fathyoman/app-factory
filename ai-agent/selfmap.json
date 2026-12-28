@@ -5147,6 +5147,16 @@
         "ويدجت",
         "widget"
       ]
+    },
+    {
+      "kind": "part",
+      "id": "NovaQuickTalkTileService",
+      "label": "بلاطة نوفا في الإعدادات السريعة — تفتح الكلام السريع",
+      "where": "app/src/main/java/com/builder/htmlapp/NovaQuickTalkTileService.java",
+      "keys": [
+        "ويدجت",
+        "widget"
+      ]
     }
   ],
   "tools": [

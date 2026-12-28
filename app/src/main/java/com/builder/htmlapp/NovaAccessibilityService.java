@@ -4,6 +4,14 @@ package com.builder.htmlapp;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
+import java.security.MessageDigest;
 import android.os.Build;
 import android.view.Display;
 import java.util.concurrent.CountDownLatch;
@@ -124,6 +132,137 @@ public class NovaAccessibilityService extends AccessibilityService {
         return t.length() > 3000 ? t.substring(0, 3000) : t;
     }
 
+    /**
+     * Android 14+ visual frame for a remote vision provider.
+     * All editable/password/secret-labelled bounds are blacked out before encoding.
+     * A durable metadata-only audit record is appended before bytes are returned.
+     */
+    @android.annotation.TargetApi(34)
+    public synchronized String screenshotForProvider(String provider) {
+        if (Build.VERSION.SDK_INT < 34) return null;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return null;
+        if (root.getPackageName() == null ||
+                !root.getPackageName().toString().equals(lastRenderedPackage) ||
+                lastRenderEventMs != lastEventMs) return null;
+        final long captureEventMs = lastEventMs;
+        List<DslNode> captureNodes = new ArrayList<DslNode>(indexed.size());
+        for (AccessibilityNodeInfo node : indexed) captureNodes.add(new A11yDslNode(node));
+        final String capturePackage = lastRenderedPackage;
+        final Bitmap[] shot = new Bitmap[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, new AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    try {
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(), result.getColorSpace());
+                        if (hw != null) shot[0] = hw.copy(Bitmap.Config.ARGB_8888, true);
+                        result.getHardwareBuffer().close();
+                    } catch (Throwable ignored) { }
+                    latch.countDown();
+                }
+                @Override public void onFailure(int errorCode) { latch.countDown(); }
+            });
+            if (!latch.await(5, TimeUnit.SECONDS) || shot[0] == null) return null;
+            AccessibilityNodeInfo afterCapture = getRootInActiveWindow();
+            if (lastEventMs != captureEventMs || afterCapture == null ||
+                    afterCapture.getPackageName() == null ||
+                    !capturePackage.equals(afterCapture.getPackageName().toString()) ||
+                    !allowedNow(afterCapture)) return null;
+            Bitmap bitmap = shot[0];
+            Canvas canvas = new Canvas(bitmap);
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            float sx = bitmap.getWidth() / (float) Math.max(1, dm.widthPixels);
+            float sy = bitmap.getHeight() / (float) Math.max(1, dm.heightPixels);
+            Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mask.setColor(android.graphics.Color.BLACK);
+            Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
+            marker.setColor(0xFF1565C0);
+            Paint number = new Paint(Paint.ANTI_ALIAS_FLAG);
+            number.setColor(android.graphics.Color.WHITE);
+            number.setTextAlign(Paint.Align.CENTER);
+            number.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+            number.setTextSize(Math.max(18f, bitmap.getWidth() / 42f));
+
+            for (int i = 0; i < captureNodes.size(); i++) {
+                DslNode node = captureNodes.get(i);
+                float l = node.getLeft() * sx, t = node.getTop() * sy;
+                float rr = node.getRight() * sx, b = node.getBottom() * sy;
+                String raw = (node.getText() == null ? "" : node.getText()) + " " +
+                        (node.getContentDescription() == null ? "" : node.getContentDescription()) + " " +
+                        (node.getHint() == null ? "" : node.getHint());
+                boolean redact = com.builder.htmlapp.engine.ScreenshotPrivacy.INSTANCE.mustRedact(
+                        node.isPassword(), node.getEditable(), raw, node.getClassName());
+                if (redact) {
+                    canvas.drawRect(l, t, rr, b, mask);
+                } else {
+                    float radius = Math.max(16f, Math.min(rr-l, b-t) * 0.16f);
+                    float cx = Math.max(radius, Math.min(bitmap.getWidth()-radius, (l+rr)/2f));
+                    float cy = Math.max(radius, Math.min(bitmap.getHeight()-radius, (t+b)/2f));
+                    canvas.drawCircle(cx, cy, radius, marker);
+                    canvas.drawText(String.valueOf(i), cx, cy + number.getTextSize()*0.34f, number);
+                }
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, bytes)) return null;
+            byte[] payload = bytes.toByteArray();
+            String hash = hex(MessageDigest.getInstance("SHA-256").digest(payload));
+            lastPreparedScreenHash = hash;
+            JSONObject event = new JSONObject();
+            event.put("timestamp", System.currentTimeMillis());
+            event.put("provider", provider == null ? "unknown" : provider);
+            event.put("purpose", "screenshot_prepared_for_provider");
+            event.put("foreground_package", capturePackage);
+            event.put("capture_mode", "android_accessibility_screenshot_api34");
+            event.put("sha256", hash);
+            event.put("masked_editable_and_sensitive_bounds", true);
+            event.put("numbered_elements", captureNodes.size());
+            FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
+            try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
+            finally { log.close(); }
+            return Base64.encodeToString(payload, Base64.NO_WRAP);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Throwable e) {
+            Log.w(TAG, "provider screenshot refused", e);
+            return null;
+        }
+    }
+
+    private static String hex(byte[] data) {
+        StringBuilder out = new StringBuilder(data.length * 2);
+        for (byte b : data) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    /** Append the provider outcome, correlated by the SHA-256 of the prepared image. */
+    public synchronized void recordScreenshotProviderResult(String provider, boolean success) {
+        try {
+            JSONObject event = new JSONObject();
+            event.put("timestamp", System.currentTimeMillis());
+            event.put("provider", provider == null ? "unknown" : provider);
+            event.put("purpose", "provider_request_result");
+            event.put("status", success ? "completed" : "failed");
+            event.put("sha256", lastPreparedScreenHash);
+            FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
+            try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
+            finally { log.close(); }
+        } catch (Throwable e) {
+            Log.e(TAG, "could not record vision provider result", e);
+        }
+    }
+
+    /** Metadata-only audit for a future in-app audit viewer; never contains image bytes or field text. */
+    public String readScreenProviderAudit() {
+        java.io.File file = new java.io.File(getFilesDir(), "screen-provider-audit.jsonl");
+        if (!file.isFile()) return "";
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
+            return new String(data, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable ignored) { return ""; }
+    }
+
     private boolean allowedNow(AccessibilityNodeInfo root) {
         if (root == null || root.getPackageName() == null) return false;
         String saved = getSharedPreferences("nova_policy", Context.MODE_PRIVATE).getString("allowed", null);
@@ -138,7 +277,51 @@ public class NovaAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return "الشاشة مش متاحة";
         if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
-        return renderLocked(root).getText();
+        String activeText = renderLocked(root).getText();
+        String secondary = secondaryWindowsText(root);
+        return secondary.isEmpty() ? activeText : activeText + "\\n\\n" + secondary;
+    }
+
+    /**
+     * Secondary split-screen app windows are context only. Their element numbers are namespaced
+     * and explicitly read-only; tap(index) continues to target only the active window.
+     */
+    private String secondaryWindowsText(AccessibilityNodeInfo activeRoot) {
+        if (Build.VERSION.SDK_INT < 21) return "";
+        final String activePackage = activeRoot.getPackageName() == null
+                ? "" : activeRoot.getPackageName().toString();
+        final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        StringBuilder out = new StringBuilder();
+        int included = 0;
+        try {
+            List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
+            for (android.view.accessibility.AccessibilityWindowInfo window : windows) {
+                if (included >= 2) break;
+                if (window == null || window.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo other = null;
+                try {
+                    other = window.getRoot();
+                    if (other == null || other.getPackageName() == null) continue;
+                    String pkg = other.getPackageName().toString();
+                    if (pkg.equals(activePackage) || !allowedNow(other)) continue;
+                    ScreenDsl.Rendered rendered = ScreenDsl.INSTANCE.render(
+                            new A11yDslNode(other), dm.widthPixels, dm.heightPixels,
+                            ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
+                    android.graphics.Rect bounds = new android.graphics.Rect();
+                    window.getBoundsInScreen(bounds);
+                    String block = com.builder.htmlapp.engine.SplitWindowContext.INSTANCE.format(
+                            window.getId(), pkg, bounds.toShortString(), rendered.getText());
+                    if (out.length() > 0) out.append("\\n\\n");
+                    out.append(block);
+                    included++;
+                } catch (Throwable ignored) {
+                    // A disappearing or inaccessible secondary window is omitted, never guessed.
+                } finally {
+                    if (other != null) other.recycle();
+                }
+            }
+        } catch (Throwable ignored) { return ""; }
+        return out.toString();
     }
 
     /**
@@ -153,6 +336,9 @@ public class NovaAccessibilityService extends AccessibilityService {
 
     /** Which read of the screen this is; bumped by every render. */
     private long renderVersion = 0;
+    private long lastRenderEventMs = 0L;
+    private volatile String lastPreparedScreenHash = "";
+    private String lastRenderedPackage = "";
     /* إمتى آخر حدث من النظام. الانتظار بيقيس عليه بدل ما يعيد قراءة الشجرة كل شوية. */
     private volatile long lastEventMs = 0L;
 
@@ -163,6 +349,8 @@ public class NovaAccessibilityService extends AccessibilityService {
         ScreenDsl.Rendered r = ScreenDsl.INSTANCE.render(
                 new A11yDslNode(root), dm.widthPixels, dm.heightPixels,
                 ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
+        lastRenderEventMs = lastEventMs;
+        lastRenderedPackage = r.getForegroundPackage();
         indexed.clear();
         indexedIds.clear();
         for (DslNode d : r.getNodes()) {
