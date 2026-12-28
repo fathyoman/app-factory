@@ -8,7 +8,12 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** App-private storage inventory. Never traverses shared storage or another app's data. */
-class NovaStorageBridge(private val activity: Activity, private val trusted: () -> Boolean) {
+class NovaStorageBridge(
+    private val activity: Activity,
+    private val trusted: () -> Boolean,
+    /** مسار الموديل النشط دلوقت — بيتقارن بالملفات عشان النشط مايتعرضش للمسح. */
+    private val activeModel: () -> String = { "" }
+) {
     private data class Entry(val file: File, val kind: String, val bytes: Long, val modified: Long, val deletable: Boolean)
     private val maxFiles = 5000
     private val maxDepth = 12
@@ -50,7 +55,9 @@ class NovaStorageBridge(private val activity: Activity, private val trusted: () 
                 (try { f.listFiles() } catch (_: Exception) { null } ?: return).forEach { walk(it, root, label, depth + 1) }
             } else if (f.isFile) {
                 val k = kind(f, label); val modified = f.lastModified()
-                val safe = (k == "cache" || k == "temporary" || k == "old") && now - modified >= oldMs
+                /* الكاش مالوش لازمة أصلاً، فبيتعلّم آمن على طول. المؤقت والنسخ القديمة لسه
+                   محتاجة تعدّي ٧ أيام عشان ما نمسحش تنزيل شغال أو نسخة لسه بتتحرك. */
+                val safe = k == "cache" || ((k == "temporary" || k == "old") && now - modified >= oldMs)
                 result.add(Entry(f, k, f.length().coerceAtLeast(0), modified, safe))
             }
         }
@@ -85,6 +92,67 @@ class NovaStorageBridge(private val activity: Activity, private val trusted: () 
             val entry = inventory().firstOrNull { it.file.canonicalFile == target } ?: return "الملف مش ظاهر في تقرير الفحص الحالي"
             if (!entry.deletable || System.currentTimeMillis() - entry.modified < oldMs) return "الحذف الآمن غير مسموح للملف ده"
             if (target.delete()) "اتمسح الملف المؤقت، واتحررت " + entry.bytes + " بايت" else "أندرويد رفض مسح الملف"
+        } catch (_: Throwable) { "فشل المسح من غير تغيير ملفات تانية" }
+    }
+
+    /** مجلد الموديلات: الرئيسية على التخزين الخارجي، وموديلات الكتالوج جواه في `cat/`. */
+    private fun modelsRoot(): File {
+        val c = activity.applicationContext
+        return File(c.getExternalFilesDir(null) ?: c.filesDir, "models")
+    }
+
+    /** كل ملفات GGUF: (الملف، الحجم، هل هو موديل كتالوج). */
+    private fun modelFiles(): List<Triple<File, Long, Boolean>> {
+        val out = ArrayList<Triple<File, Long, Boolean>>()
+        val root = modelsRoot()
+        root.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.endsWith(".gguf", true)) out.add(Triple(f, try { f.length() } catch (_: Throwable) { 0L }, false))
+        }
+        File(root, "cat").listFiles()?.forEach { id ->
+            if (!id.isDirectory) return@forEach
+            id.listFiles()?.forEach { g ->
+                if (g.isFile && g.name.endsWith(".gguf", true)) out.add(Triple(g, try { g.length() } catch (_: Throwable) { 0L }, true))
+            }
+        }
+        return out.sortedByDescending { it.second }
+    }
+
+    /**
+     * جرد الموديلات للعرض والمسح اليدوي بس. مفيش أي مسح تلقائي: النشط بيتعلّم `active=true`
+     * والشاشة مابتورش له زرار مسح أصلاً، والحارس هنا كمان بيرفضه.
+     */
+    @JavascriptInterface fun models(): String {
+        if (!trusted()) return JSONObject().put("ok", false).put("error", "غير مصرح").toString()
+        return try {
+            val active = try { File(activeModel()).canonicalPath } catch (_: Throwable) { activeModel() }
+            var total = 0L
+            val arr = JSONArray()
+            modelFiles().forEach { (f, bytes, catalog) ->
+                val cp = try { f.canonicalPath } catch (_: Throwable) { f.absolutePath }
+                total += bytes
+                arr.put(JSONObject().put("name", f.name).put("path", f.absolutePath)
+                    .put("bytes", bytes).put("catalog", catalog).put("active", cp == active))
+            }
+            JSONObject().put("ok", true).put("totalBytes", total).put("activePath", active).put("models", arr).toString()
+        } catch (_: Throwable) { JSONObject().put("ok", false).put("error", "تعذر قراءة الموديلات").toString() }
+    }
+
+    /** مسح موديل واحد بطلب صريح من الشاشة. النشط وموديلات غيره مرفوضين. */
+    @JavascriptInterface fun deleteModel(path: String, confirmed: Boolean): String {
+        if (!trusted()) return "غير مصرح"
+        if (!confirmed) return "محتاج تأكيد قبل المسح"
+        if (path.isBlank() || path.length > 2048) return "مسار غير صالح"
+        return try {
+            val target = File(path).canonicalFile
+            val roots = listOf(modelsRoot(), File(modelsRoot(), "cat")).mapNotNull { r ->
+                try { r.canonicalFile } catch (_: Throwable) { null }
+            }
+            if (!roots.any { target.path.startsWith(it.path + File.separator) }) return "الملف مش جوه مجلد الموديلات"
+            if (!target.isFile || !target.name.endsWith(".gguf", true)) return "ده مش ملف موديل"
+            val active = try { File(activeModel()).canonicalPath } catch (_: Throwable) { activeModel() }
+            if (active.isNotBlank() && target.path == active) return "ده الموديل النشط — مش هيت مسح"
+            val bytes = try { target.length() } catch (_: Throwable) { 0L }
+            if (target.delete()) "اتمسح الموديل، واتحرر " + bytes + " بايت" else "أندرويد رفض مسح الملف"
         } catch (_: Throwable) { "فشل المسح من غير تغيير ملفات تانية" }
     }
 }
