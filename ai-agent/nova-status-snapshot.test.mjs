@@ -46,3 +46,12 @@ test('first local reply publishes model-load and request-to-first-token timings 
   assert.match(page, /تحميل الموديل:/);
   assert.match(page, /أول رد من بداية الطلب:/);
 });
+
+test('model download service start, network-watch and preflight failures are persisted with a reason', () => {
+  const service = readFileSync('app/src/main/java/com/builder/htmlapp/localbrain/ModelDownloadService.kt', 'utf8');
+  assert.ok(service.includes('recordFailure(ctx, failureMessage("بدء خدمة تنزيل الموديل", t))'));
+  assert.ok(service.includes('recordFailure(ctx, failureMessage("إلغاء تنزيل الموديل", t))'));
+  assert.ok(service.includes('recordWarning(this, failureMessage("مراقبة رجوع الشبكة تلقائيًا", t))'));
+  assert.ok(service.includes('failureMessage("فحص ملف الموديل قبل التنزيل", t)'));
+  assert.ok(service.includes('putString("error", message)'));
+});
