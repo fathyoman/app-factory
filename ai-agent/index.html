@@ -2233,7 +2233,7 @@ function catRowHtml(r){
      (موديلات الصور، أو ملف مش متحقق منه) مابيسألش الجسر أصلًا — مفيش حالة تتقال عنه. */
   var _st=nvCatCanAsk(r.id)?nvCatCacheGet(r.id):null;
   var _installed=!!(_st&&_st.ok&&_st.installed);
-  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
+  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];var fileIssue=(_st&&_st.ok&&!_installed&&_st.why)?String(_st.why):'';
   if(r.tested){chips.push('متجرّب');}
   if(r.hasVision){chips.push(r.mmproj?'صور':'صور من غير ملف');}
   if(r.caps){chips.push(r.caps);}
@@ -2243,6 +2243,7 @@ function catRowHtml(r){
     '<div class="s">'+r.licenseLabel+'</div>'+
     '<div class="s" style="color:'+catColor(r.verdictKind)+'">'+r.verdictLabel+' — '+r.verdictWhy+'</div>'+
     '<div class="s">'+chips.join(' · ')+'</div>'+
+    (fileIssue?'<div class="s" style="color:#b91c1c">فحص الملف: '+fileIssue+'</div>':'')+
     catRamLine(r.id,_installed,r.ramLabel)+
     catBtns(r)+
     '</div></div>';
