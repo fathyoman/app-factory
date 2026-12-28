@@ -2317,7 +2317,8 @@ function catDownload(id){
   catMsg(id,'');
   /* تنزيل جديد بيلغي انتظار اللي قبله: مينفعش تنزيل قديم معلّق يشغّل موديل مش بتاعه. */
   try{if(window.__nvRunAfterDl&&window.__nvRunAfterDl!==id){window.__nvRunAfterDl=null;}}catch(e){}
-  try{brain.download();}catch(e){catMsg(id,'التنزيل مابدا: '+((e&&e.message)||e));return;}
+  window.__nvDownloadCatId=id;
+  try{brain.download();}catch(e){window.__nvDownloadCatId=null;catMsg(id,'التنزيل مابدا: '+((e&&e.message)||e));return;}
   /* بعد التنزيل لازم القايمتين يتحدّثوا: catRefresh بيرسم الكتالوج بس، فصفوف المستويات كانت
      تفضل على الاختيار القديم — مفتاح ON فوق ومفتاح ON تحت (فتحي، ٢٧ ديسمبر ١٠:١٨). */
   setTimeout(function(){try{brainRefresh();catRefresh();}catch(e){}},1200);
@@ -3114,12 +3115,19 @@ function brainDel(){
 function brainTierSet(){var el=document.getElementById('brainTier');if(!el){return;}var v=el.value||'auto';localStorage.setItem('aiBrainTier',v);var b=brainB();if(b&&b.setTier){b.setTier(v);}setTimeout(brainRefresh,300);}
 window.__onBrainProgress=function(p){try{if(p%10===0){DG.add('dl','progress '+p+'%');}}catch(_){}var st=document.getElementById('brainStat'),dl=document.getElementById('brainDlBtn');if(dl){dl.textContent='بينزل '+p+'%';}if(st){st.textContent='بينزل '+p+'%';}};
 window.__onBrainDone=function(ok,note){
+  var _downloadCatId=String(window.__nvDownloadCatId||'');
   try{DG.add('dl','done ok='+ok+' '+note);}catch(_){}
   brainRefresh();
   /* التنزيل اترفض (مساحة/أوفلاين/رام) بعد ما الاختيار اتغيّر — الاختيار يرجع للي كان،
      وإلا الشاشة تفضل على موديل مش هينزل ومفتاح ON على حاجة مش موجودة. */
   try{nvCatCacheReset();}catch(e){}
   try{nvSelRollback(ok);}catch(e){}
+  if(_downloadCatId){
+    var _catProg=document.getElementById('catProg-'+_downloadCatId);
+    if(_catProg){_catProg.textContent='';}
+    catMsg(_downloadCatId,ok?'':('التنزيل مكملش: '+((note&&String(note).slice(0,180))||'حاول تاني')));
+  }
+  window.__nvDownloadCatId=null;
   /* اللي بينزّل واقف في الإعدادات، فالنهاية لازم تبان قصاده: نجحت ولا لأ. */
   var _bb=document.getElementById('brainDlBtn');
   if(_bb){_bb.disabled=false;_bb.textContent=window.__brainDlOriginal||_bb.getAttribute('data-original-label')||'تنزيل الموديل';}
