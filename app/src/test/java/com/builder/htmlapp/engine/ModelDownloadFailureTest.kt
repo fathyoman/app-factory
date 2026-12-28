@@ -71,7 +71,11 @@ class ModelDownloadFailureTest {
             assertTrue(run(dest, input, { cancel = true }, { cancel }) is ModelDownloader.Result.Failed)
             assertTrue(closed)
             assertEquals("old", dest.readText())
-            assertFalse(File(dir, "model.part").exists())
+            // A cancelled download keeps what it already wrote: the .part is the resume point
+            // for the next tap, so it is checked for, not against.
+            assertTrue(File(dir, "model.part").isFile)
+            assertEquals(5L, File(dir, "model.part").length())
+            assertEquals("hello", File(dir, "model.part").readText())
         } finally { dir.deleteRecursively() }
     }
 
