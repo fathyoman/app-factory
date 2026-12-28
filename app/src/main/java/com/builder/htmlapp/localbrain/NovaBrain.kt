@@ -484,15 +484,23 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     private fun buildStatusJson(): String {
         val out = JSONObject()
+        val statusStarted = android.os.SystemClock.elapsedRealtime()
+        var choiceProbeMs = 0L
+        var installCheckMs = 0L
+        var catalogCheckMs = 0L
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
                reported beside it, so the screen and the button can never disagree. */
+            val choiceStarted = android.os.SystemClock.elapsedRealtime()
             val pin = GgufBrain.pinForJob(app)
             val running = GgufBrain.chosen(app)
             /* The live pick, recomputed rather than read from the held job pin, so the line explains
                a tier that changed under the owner instead of hiding it. */
             val choice = GgufBrain.pick(app)
+            choiceProbeMs = android.os.SystemClock.elapsedRealtime() - choiceStarted
+            val installStarted = android.os.SystemClock.elapsedRealtime()
             val install = GgufBrainInstall(app, pin).state()
+            installCheckMs = android.os.SystemClock.elapsedRealtime() - installStarted
             val mgr = engineManager()
             val file = GgufBrain.modelFile(app, pin)
             out.put("model", Build.MODEL ?: "")
@@ -525,6 +533,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
             out.put("ramVerdict", BrainPins.ramVerdict(pin, freeRam, totalRam, GgufBrain.modelFile(app, pin)))
             val tiers = org.json.JSONArray()
+            val catalogStarted = android.os.SystemClock.elapsedRealtime()
             for (t in BrainPins.ALL) {
                 tiers.put(
                     JSONObject()
@@ -542,6 +551,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         .put("installed", GgufBrain.isInstalled(app, t))
                 )
             }
+            catalogCheckMs = android.os.SystemClock.elapsedRealtime() - catalogStarted
             out.put("tiers", tiers)
             out.put("tierAuto", GgufBrain.tierOverride(app) == null)
             /* الموديل الكتالوجي، لو فيه: الشاشة بتعرف بيه اللي شغال واللي منزّل من غير ما تسأل ٥٧ مرة. */
@@ -635,6 +645,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         } catch (t: Throwable) {
             try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
         }
+        val statusTotalMs = android.os.SystemClock.elapsedRealtime() - statusStarted
+        out.put("statusProbeMs", statusTotalMs)
+        out.put("modelChoiceMs", choiceProbeMs)
+        out.put("modelFileCheckMs", installCheckMs)
+        out.put("modelCatalogCheckMs", catalogCheckMs)
+        android.util.Log.i("NOVA_MODEL", "status_probe_ms=" + statusTotalMs
+            + " choice_ms=" + choiceProbeMs + " file_check_ms=" + installCheckMs
+            + " catalog_check_ms=" + catalogCheckMs)
         return out.toString()
     }
 
