@@ -1505,7 +1505,7 @@ function nvMemSearch(q,n){
 }
 function nvRecallStats(){var b=nvRecallBridge();if(!b){return null;}try{return JSON.parse(b.stats()||'{}');}catch(e){return null;}}
 /* مرة واحدة، بدفعات 200. الصفوف المكررة بتتجاهل بالمفتاح، فالقطع في النص مابيضرّش: بيكمل من الأول. */
-nvRecallMigrate = async function(){
+async function nvRecallMigrate(){
   var b=nvRecallBridge();if(!b){return 'no-bridge';}
   if(localStorage.getItem('aiSqliteMig')==='1'){return 'done';}
   var all;try{all=await DB.all();}catch(e){return 'no-read';}
@@ -5777,7 +5777,7 @@ function nvSkillReviewText(d,draft){
 var NV_SKILL_LAST=null;
 /* الحفظ نفسه: ملف على الجهاز لو الجسر موجود، والمكتبة لو النسخة قديمة. الشرط في الحالتين واحد:
    نقرا اللي اتكتب تاني، ولو مش زي ما كتبناه يبقى مفيش حفظ. */
-nvSkillPersist = async function(d,draft){
+async function nvSkillPersist(d,draft){
   NV_SKILL_LAST=null;
   var save=nvBridge('skillSave');
   if(save){
@@ -5812,7 +5812,7 @@ nvSkillPersist = async function(d,draft){
   }
   NV_SKILL_LAST={via:'library',id:String(hit.id||''),path:'',bytes:String(d.text).length,text:String(hit.text||''),verified:true,tools:[]};
 }
-nvSkillResult = function(saved,d){
+function nvSkillResult(saved,d){
   var L=NV_SKILL_LAST||{},lines=[];
   if(L.via==='file'){
     lines.push('اتعلمت مهارة «'+d.name+'». الملف: skills/'+L.id+'.md · '+L.bytes+' بايت · قريته تاني بعد الكتابة وهو زي ما كتبته.');
@@ -6715,7 +6715,7 @@ function nvSelfBody(){
   L.push('لو سألك عن حاجة مش في الخريطة: «مش عندي» — ممنوع تخترع.');
   return L.join('\n');
 }
-nvSelfState = function(){
+function nvSelfState(){
   var L=[];
   try{
     var st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');
@@ -23068,7 +23068,7 @@ setTimeout(async function(){
  * Keep this fix at the end of the page so generated self-map line references above stay stable.
  * A skill file is only saved when the native file can be read back and compared.
  */
-async function nvSkillPersist(d,draft){
+nvSkillPersist = async function(d,draft){
   NV_SKILL_LAST=null;
   var save=nvBridge('skillSave');
   if(save){
@@ -23106,7 +23106,7 @@ async function nvSkillPersist(d,draft){
   }
   NV_SKILL_LAST={via:'library',id:String(hit.id||''),path:'',bytes:String(d.text).length,text:String(hit.text||''),verified:true,tools:[]};
 }
-function nvSkillResult(saved,d){
+nvSkillResult = function(saved,d){
   var L=NV_SKILL_LAST||{},lines=[];
   if(!L.verified){
     return 'ماقدرش أؤكد حفظ تعليمات المهارة «'+d.name+'»؛ مفيش قراءة تانية مطابقة، فمش هقول إنها اتحفظت أو اتعلمتها.';
@@ -23126,7 +23126,7 @@ function nvSkillResult(saved,d){
 
 /* Chat prompt hot path: do not synchronously open the large knowledge DB or stat all book parts
    for every user message. The books screen still reads NovaKnowledge.status() on demand. */
-function nvSelfState(){
+nvSelfState = function(){
   var L=[];
   try{
     var st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');
@@ -23141,7 +23141,7 @@ function nvSelfState(){
      every prompt build. */
   try{if(typeof offMode!=='undefined'&&offMode){L.push('الوضع بدون نت: شغال');}}catch(e){}
   return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
-}
+};
 </script>
 <script>
 /* Bounded, asynchronous one-time migration of IndexedDB history.
@@ -23163,7 +23163,7 @@ DB.page = function(after, limit) {
     tx.onabort = function(e) { reject(e.target.error || new Error('IndexedDB cursor aborted')); };
   });
 };
-async function nvRecallMigrate(){
+nvRecallMigrate = async function(){
   var b=nvRecallBridge();if(!b){return 'no-bridge';}
   if(localStorage.getItem('aiSqliteMig')==='1'){return 'done';}
   if(window.__nvRecallMigrationRunning){return 'queued';}
@@ -23201,7 +23201,7 @@ async function nvRecallMigrate(){
     }
   },1200);
   return 'queued';
-};
+};;
 </script>
 </body>
 </html>
