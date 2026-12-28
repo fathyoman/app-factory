@@ -20,7 +20,10 @@ function body(src, signature) {
 test('engine switch never unloads a native model on the synchronous JavaScript bridge call', () => {
   const fn = body(native, 'fun setEngineKind(id: String)');
   assert.match(fn, /engineSwitchExecutor\.execute/);
-  assert.doesNotMatch(fn, /GgufBrain\.unload\(\)/, 'native unload is still on the bridge thread');
+  const executeAt = fn.indexOf('engineSwitchExecutor.execute');
+  const unloadAt = fn.indexOf('GgufBrain.unload()');
+  assert.ok(executeAt >= 0 && unloadAt > executeAt, 'native unload must happen only inside the background executor');
+  assert.doesNotMatch(fn.slice(0, executeAt), /unload\(/, 'native unload is still before the background executor');
   assert.match(native, /fun engineSwitchStatus\(\): String/);
   assert.match(native, /engineSwitchState = if \(ok\) "ready" else "error"/);
 });
