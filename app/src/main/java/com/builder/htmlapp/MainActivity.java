@@ -32,9 +32,7 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
-    private long novaStartupT0;
-    private long novaPageStartedAt;
-    private boolean novaChatReadyLogged;
+    private long novaStartupT0; private long novaPageStartedAt; private boolean novaChatReadyLogged;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -256,33 +254,9 @@ public class MainActivity extends Activity {
             nm.notify(7004, b.build());
         } catch (Exception ignored) {}
     }
-    /** Measures native activity creation through the page's explicit chat-ready marker. */
-    private void reportNovaChatReady(final WebView view, final int attempt) {
-        if (view == null || view != w || novaChatReadyLogged) return;
-        try {
-            view.evaluateJavascript("(window.__nvBooted===1)?String(window.__nvBootMs||0):'wait'", value -> {
-                if (novaChatReadyLogged || view != w) return;
-                if ("\"wait\"".equals(value) && attempt < 100) {
-                    view.postDelayed(() -> reportNovaChatReady(view, attempt + 1), 100L);
-                    return;
-                }
-                if (value != null && !"\"wait\"".equals(value) && !"null".equals(value)) {
-                    novaChatReadyLogged = true;
-                    long total = android.os.SystemClock.elapsedRealtime() - novaStartupT0;
-                    android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " webview_page_load_ms=" + (novaPageStartedAt > 0 ? (android.os.SystemClock.elapsedRealtime() - novaPageStartedAt) : -1) + " page_boot_ms=" + value + " polls=" + attempt);
-                } else if (attempt >= 100) {
-                    android.util.Log.e("NOVA_STARTUP", "chat_ready_timeout after_ms=" + (android.os.SystemClock.elapsedRealtime() - novaStartupT0));
-                }
-            });
-        } catch (Throwable t) {
-            android.util.Log.w("NOVA_STARTUP", "chat_ready_probe_failed", t);
-        }
-    }
-
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
-        novaStartupT0 = android.os.SystemClock.elapsedRealtime();
-        android.util.Log.i("NOVA_STARTUP", "activity_create");
+        novaStartupT0 = android.os.SystemClock.elapsedRealtime(); android.util.Log.i("NOVA_STARTUP", "activity_create");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -292,10 +266,7 @@ public class MainActivity extends Activity {
             }
         });
         // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
-        long personaT0 = android.os.SystemClock.elapsedRealtime();
-        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); }
-        catch (Throwable t) { android.util.Log.w("NOVA_STARTUP", "persona_attach_failed", t); }
-        android.util.Log.i("NOVA_STARTUP", "persona_attach_ms=" + (android.os.SystemClock.elapsedRealtime() - personaT0));
+        long personaT0 = android.os.SystemClock.elapsedRealtime(); try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable t) { android.util.Log.w("NOVA_STARTUP", "persona_attach_failed", t); } android.util.Log.i("NOVA_STARTUP", "persona_attach_ms=" + (android.os.SystemClock.elapsedRealtime() - personaT0));
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         captureShare(getIntent());
         try {
@@ -345,8 +316,7 @@ public class MainActivity extends Activity {
                 view.loadDataWithBaseURL("file:///android_asset/www/index.html", html, "text/html", "utf-8", null);
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (url != null && (url.contains("index.html") || url.contains("app.html"))) novaPageStartedAt = android.os.SystemClock.elapsedRealtime();
-                currentUrl = url;
+                if (url != null && (url.contains("index.html") || url.contains("app.html"))) novaPageStartedAt = android.os.SystemClock.elapsedRealtime(); currentUrl = url;
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -4567,6 +4537,28 @@ public class MainActivity extends Activity {
     private final class LifecycleBridge {
         @JavascriptInterface public boolean novaAliveEnabled() {
             return isTrustedCaller() && NovaAliveService.isOn(MainActivity.this);
+        }
+    }
+    /** Measures native activity creation through the page's explicit chat-ready marker. */
+    private void reportNovaChatReady(final WebView view, final int attempt) {
+        if (view == null || view != w || novaChatReadyLogged) return;
+        try {
+            view.evaluateJavascript("(window.__nvBooted===1)?String(window.__nvBootMs||0):'wait'", value -> {
+                if (novaChatReadyLogged || view != w) return;
+                if ("\"wait\"".equals(value) && attempt < 100) {
+                    view.postDelayed(() -> reportNovaChatReady(view, attempt + 1), 100L);
+                    return;
+                }
+                if (value != null && !"\"wait\"".equals(value) && !"null".equals(value)) {
+                    novaChatReadyLogged = true;
+                    long total = android.os.SystemClock.elapsedRealtime() - novaStartupT0;
+                    android.util.Log.i("NOVA_STARTUP", "chat_ready activity_to_ready_ms=" + total + " webview_page_load_ms=" + (novaPageStartedAt > 0 ? (android.os.SystemClock.elapsedRealtime() - novaPageStartedAt) : -1) + " page_boot_ms=" + value + " polls=" + attempt);
+                } else if (attempt >= 100) {
+                    android.util.Log.e("NOVA_STARTUP", "chat_ready_timeout after_ms=" + (android.os.SystemClock.elapsedRealtime() - novaStartupT0));
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.w("NOVA_STARTUP", "chat_ready_probe_failed", t);
         }
     }
 }
