@@ -277,7 +277,51 @@ public class NovaAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return "الشاشة مش متاحة";
         if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
-        return renderLocked(root).getText();
+        String activeText = renderLocked(root).getText();
+        String secondary = secondaryWindowsText(root);
+        return secondary.isEmpty() ? activeText : activeText + "\\n\\n" + secondary;
+    }
+
+    /**
+     * Secondary split-screen app windows are context only. Their element numbers are namespaced
+     * and explicitly read-only; tap(index) continues to target only the active window.
+     */
+    private String secondaryWindowsText(AccessibilityNodeInfo activeRoot) {
+        if (Build.VERSION.SDK_INT < 21) return "";
+        final String activePackage = activeRoot.getPackageName() == null
+                ? "" : activeRoot.getPackageName().toString();
+        final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        StringBuilder out = new StringBuilder();
+        int included = 0;
+        try {
+            List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
+            for (android.view.accessibility.AccessibilityWindowInfo window : windows) {
+                if (included >= 2) break;
+                if (window == null || window.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo other = null;
+                try {
+                    other = window.getRoot();
+                    if (other == null || other.getPackageName() == null) continue;
+                    String pkg = other.getPackageName().toString();
+                    if (pkg.equals(activePackage) || !allowedNow(other)) continue;
+                    ScreenDsl.Rendered rendered = ScreenDsl.INSTANCE.render(
+                            new A11yDslNode(other), dm.widthPixels, dm.heightPixels,
+                            ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
+                    android.graphics.Rect bounds = new android.graphics.Rect();
+                    window.getBoundsInScreen(bounds);
+                    String block = com.builder.htmlapp.engine.SplitWindowContext.INSTANCE.format(
+                            window.getId(), pkg, bounds.toShortString(), rendered.getText());
+                    if (out.length() > 0) out.append("\\n\\n");
+                    out.append(block);
+                    included++;
+                } catch (Throwable ignored) {
+                    // A disappearing or inaccessible secondary window is omitted, never guessed.
+                } finally {
+                    if (other != null) other.recycle();
+                }
+            }
+        } catch (Throwable ignored) { return ""; }
+        return out.toString();
     }
 
     /**
