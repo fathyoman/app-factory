@@ -486,7 +486,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                a tier that changed under the owner instead of hiding it. */
             val choice = GgufBrain.pick(app)
             val install = GgufBrainInstall(app, pin).state()
-            val mgr = engineManager()
+            /* الحالة للواجهة snapshot فقط: ممنوع إنشاء محرك أو انتظار unload/قفل JNI هنا.
+               brainRefresh بينادي الجسر تزامنيًا من صفحة الشات، وده كان يجمّد الصفحة وقت تبديل الحجم. */
+            val mgr = if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.peekManager()
+                      else GgufBrain.peekManager(running.tier)
             val file = GgufBrain.modelFile(app, pin)
             out.put("model", Build.MODEL ?: "")
             out.put("sdk", Build.VERSION.SDK_INT)
@@ -559,7 +562,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("reason", install.reason)
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
-            out.put("engine", mgr.state.name)
+            out.put("engine", mgr?.state?.name ?: BrainState.NOT_LOADED.name)
             /* المحرك المختار نفسه — الشاشة لازم تقول أي محرك بيخدم، مش بس حالته. */
             val chosenEngine = EngineChoice.get(app)
             out.put("engineKind", chosenEngine.id)
@@ -578,8 +581,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             /* الـbackend اللي بيشتغل فعلًا دلوقتي، من المحرك نفسه مش من إعداد. "none" معناها
                مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
-            out.put("backendInUse", mgr.backendInUse())
-            out.put("lastError", mgr.lastError ?: "")
+            out.put("backendInUse", mgr?.backendInUse() ?: "none")
+            out.put("lastError", mgr?.lastError ?: "")
             /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
             out.put("genPenalty", GenTuning.penalty)
             out.put("genLastN", GenTuning.lastN)
@@ -599,13 +602,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 if (install.state == BrainModelState.FAILED) install.reason else "",
                 install.expectedBytes
             ))
-            out.put("engineReady", mgr.isReady)
-            val eng = mgr.lastReplyMetrics
+            out.put("engineReady", mgr?.isReady ?: false)
+            val eng = mgr?.lastReplyMetrics
             if (eng != null) {
                 out.put("lastMs", eng.totalMs)
                 out.put("firstMs", eng.firstChunkMs)
             }
-            out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            out.put("pssMb", (mgr?.lastReplyMetrics?.memory?.pssKb ?: mgr?.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
@@ -615,7 +618,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (_: Throwable) { out.put("appProcesses", 0) }
             /* What the last reply cost, straight from the engine's own counters: the rate is
                evaluated tokens over the generation clock, and a trim shows up here as a number. */
-            for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)
+            for ((k, v) in BrainStatsFields.of(mgr?.lastReplyMetrics)) out.put(k, v)
             out.put("nCtx", GgufEngine.N_CTX)
             /* The context ceiling this phone allows right now, from its own available memory. When that
                reading fails the ceiling is the smallest one and the report says so, instead of showing
