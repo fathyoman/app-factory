@@ -99,6 +99,6 @@ test('with no map the answer is that there is no map, not an invention', () => {
 test('the page puts the kernel into the local prompt and registers the tool', () => {
   assert.match(page, /\+\(\(selfKernel\(\)\)\?'\\n\\n'\+selfKernel\(\):''\)/, 'the kernel is not in the local system prompt');
   assert.match(page, /name:'selfmap'/, 'the selfmap tool is not in the tool list');
-  assert.match(page, /if\(name==='selfmap'\)\{return selfLookup/, 'the selfmap tool has no implementation');
+  assert.match(page, /if\(name==='selfmap'\)\{return nvToolOk\(selfLookup/, 'the selfmap tool has no implementation');
   assert.match(page, /selfmap\.json/, 'the page never loads the generated map');
 });

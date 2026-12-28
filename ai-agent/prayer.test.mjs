@@ -135,7 +135,7 @@ globalThis.nativeFetch = async () => ({ ok: false, body: '' });
 
 /* ---------- 7) wiring ---------- */
 [['declared to the model', PAGE, "{name:'adhan'"],
- ['dispatched', PAGE, "if(name==='adhan'){return await nvAdhan("],
+ ['dispatched', PAGE, "if(name==='adhan'){return nvToolOk(await nvAdhan("],
  ['in the commit gate', PAGE, "adhan:'reversible'"],
  ['has a step label', PAGE, 'adhan:function(a){'],
  ['in the capability map', PAGE, "'muhasaba','adhan'"],

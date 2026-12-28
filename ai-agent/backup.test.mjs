@@ -286,8 +286,8 @@ globalThis.Android = {
   const decl = PAGE.slice(PAGE.indexOf('var TOOLS=[{function_declarations:['));
   eq(decl.indexOf("{name:'backup_data'") > 0, true, 'backup_data is declared to the model');
   eq(decl.indexOf("{name:'restore_data'") > 0, true, 'restore_data is declared to the model');
-  eq(PAGE.indexOf("if(name==='backup_data'){return await nvBackupData();}") > 0, true, 'backup_data is dispatched');
-  eq(PAGE.indexOf("if(name==='restore_data'){return await nvRestoreData();}") > 0, true, 'restore_data is dispatched');
+  eq(PAGE.indexOf("if(name==='backup_data'){return nvToolOk(await nvBackupData());}") > 0, true, 'backup_data is dispatched');
+  eq(PAGE.indexOf("if(name==='restore_data'){return nvToolOk(await nvRestoreData());}") > 0, true, 'restore_data is dispatched');
   eq(PAGE.indexOf("backup_data:'compensatable',restore_data:'irreversible'") > 0, true, 'restore is gated as irreversible, backup is not');
   eq(PAGE.indexOf("backup_data:function()") > 0, true, 'the step line exists for backup');
   eq(PAGE.indexOf("restore_data:function()") > 0, true, 'the step line exists for restore');

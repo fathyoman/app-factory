@@ -218,7 +218,6 @@ const ALLOW = [
   { fn: "nvToolbookLastOk", text: "غير متاح", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "nvToolbookLastOk", text: "غير متاح", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "nvAdhanTimes", text: "مقدرتش أجيب مواقيت اليوم (محتاج نت)", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
-  { fn: "novaY", text: "مفيش", cat: "nested", why: "كلمة جوه إجابة ناجحة أطول، مش بداية جملة" },
   { fn: "searchWeb", text: "مفيش نتائج، جرّب صياغة تانية", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
   { fn: "nvServerUrlProblem", text: "مفيش عنوان للسيرفر", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "step", text: "مفيش حقول ظاهرة في الشاشة دي. لو التطبيق مش م", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
