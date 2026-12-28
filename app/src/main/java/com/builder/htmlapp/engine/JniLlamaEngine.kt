@@ -19,7 +19,7 @@ class JniLlamaEngine internal constructor(
     private val threads: Int,
     private val native: NativeBridge,
     private val verifyModel: (File) -> Boolean
-) : SlotBound, LlamaEngine, TrimReporting {
+) : SlotBound, LlamaEngine, TrimReporting, ChatTemplateFormatter {
     @JvmOverloads
     constructor(
         modelFile: File,
@@ -62,6 +62,8 @@ class JniLlamaEngine internal constructor(
          */
         fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams): ByteArray? =
             generate(handle, prompt, maxTokens)
+        /** Null when this model has no supported native chat template. */
+        fun applyChatTemplate(handle: Long, system: String, user: String): ByteArray? = null
         fun stats(handle: Long): IntArray?
         fun free(handle: Long)
     }
@@ -106,6 +108,15 @@ class JniLlamaEngine internal constructor(
         openIfNeeded()
         val bytes = native.generate(handle, prompt, maxTokens)
         check(bytes != null) { "llama generation failed" }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** Apply the template embedded in this exact GGUF, rather than guessing from its filename. */
+    @Synchronized
+    override fun formatChat(system: String?, user: String): String? {
+        check(isAvailable()) { "llama not available" }
+        openIfNeeded()
+        val bytes = native.applyChatTemplate(handle, system.orEmpty(), user) ?: return null
         return String(bytes, Charsets.UTF_8)
     }
 
@@ -164,6 +175,8 @@ class JniLlamaEngine internal constructor(
             LlamaNative.generate(handle, prompt, maxTokens, SamplingParams.GREEDY)
         override fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams) =
             LlamaNative.generate(handle, prompt, maxTokens, sampling)
+        override fun applyChatTemplate(handle: Long, system: String, user: String) =
+            LlamaNative.nativeApplyChatTemplate(handle, system, user)
         override fun stats(handle: Long) = LlamaNative.nativeStats(handle)
         override fun free(handle: Long) = LlamaNative.nativeFree(handle)
     }
@@ -173,6 +186,7 @@ class JniLlamaEngine internal constructor(
 internal object LlamaNative {
     external fun nativeInit(modelPath: String, nCtx: Int, threads: Int): Long
     external fun nativeFree(ptr: Long)
+    external fun nativeApplyChatTemplate(ptr: Long, system: String, user: String): ByteArray?
     external fun nativeGenerate(
         ptr: Long, prompt: String, maxTokens: Int,
         temperature: Float, topP: Float, topK: Int,
