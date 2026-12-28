@@ -230,7 +230,7 @@ public class NovaAccessibilityService extends AccessibilityService {
                     int from = Math.max(0, previous.size() - (SCREEN_AUDIT_MAX_LINES - 1));
                     FileOutputStream rotated = new FileOutputStream(auditFile, false);
                     try {
-                        for (int n = from; n < previous.size(); n++) rotated.write((previous.get(n) + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        for (int n = from; n < previous.size(); n++) rotated.write((previous.get(n) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     } finally { rotated.close(); }
                 }
             }
