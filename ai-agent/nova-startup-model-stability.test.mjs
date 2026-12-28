@@ -25,6 +25,14 @@ test('model load reports file-check time separately from native engine-open time
   assert.ok(manager.includes('engine open in ${engineOpenMs} ms'));
 });
 
+test('startup records chat-ready before running the optional reminder database query', () => {
+  const ready = html.indexOf('window.__nvBooted=1;');
+  const bootMs = html.indexOf('window.__nvBootMs=', ready);
+  const deferredReminder = html.indexOf('setTimeout(function(){var _pd0=', ready);
+  assert.ok(ready >= 0 && bootMs > ready && deferredReminder > bootMs);
+  assert.ok(html.includes('window.__nvPromiseDueMs='));
+});
+
 test('page boot timer starts in the head and ends at the chat-ready marker', () => {
   const head = html.slice(0, html.indexOf('</head>'));
   assert.match(head, /window\.__nvT0\s*=/);
