@@ -1,0 +1,14 @@
+{
+  "id": "AUTH-2026-12-28-NOVA-STARTUP-MODEL-01",
+  "surfaces": ["gemini", "navigation", "voice-engine"],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "ai-agent/index.html"
+  ],
+  "reason": "The owner explicitly requested direct fixes for Nova startup slowness and offline-model selection freezes. Scope is limited to removing the artificial splash wait, recording startup timings, and keeping model-engine selection responsive with visible completion/failure feedback. No voice engine implementation or safety gates are changed.",
+  "approved_by": "Fathy Mohamed — explicit owner instruction in this conversation",
+  "owner_authorization": "User instruction: «عندي مشكلتين عايزك تفحصهم كويس وتصلحهم... وصلح بقصى قوتك».",
+  "approved_at": "2026-12-28T10:05:00+02:00",
+  "expires_at": "2026-12-29T10:05:00+02:00",
+  "guard": false
+}
