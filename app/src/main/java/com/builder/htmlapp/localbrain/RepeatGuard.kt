@@ -56,28 +56,35 @@ object RepeatGuard {
         if (text.contains("<|im_start|>") || text.contains("<|im_end|>"))
             return Verdict(Stage.TURN_MARKER, "the reply carries a chat turn marker, so it ran past its turn")
 
-        /* ٢. نفس الجملة مرتين. */
+        /* ٢. الجملة المتكررة مباشرة: التكرار المتباعد قد يكون لازمة شعرية/دينية مقصودة،
+           لذلك لا نرفض بيتًا عاد في مقطع لاحق لمجرد أنه مطابق حرفيًا. */
         val sentences = sentences(text)
-        if (sentences.size >= 2) {
-            val seen = HashSet<String>()
-            for (s in sentences) {
-                val key = EchoGuard.clean(s)
-                if (key.isEmpty() || key.split(" ").count { it.isNotEmpty() } < MIN_SENTENCE_WORDS) continue
-                if (!seen.add(key))
-                    return Verdict(Stage.SENTENCE, "the same sentence appears twice: " + s.take(60))
+        var previousSentence = ""
+        for (s in sentences) {
+            val key = EchoGuard.clean(s)
+            if (key.split(" ").count { it.isNotEmpty() } < MIN_SENTENCE_WORDS) {
+                previousSentence = key
+                continue
             }
+            if (key.isNotEmpty() && key == previousSentence)
+                return Verdict(Stage.SENTENCE, "the same sentence appears twice in succession: " + s.take(60))
+            previousSentence = key
         }
 
-        /* ٣. نفس المقطع (٨ كلمات) مرتين. ده بيمسك الحلقة اللي مش جملة كاملة. */
+        /* ٣. حلقة مقطع: نلتقط إعادة المقطع غير المتداخلة القريبة، لا اللازمة التي تعود بعد
+           بيت/مقطع آخر. التداخل وحده لا يُحسب تكرارًا لأنه قد يظهر طبيعيًا في الكلام. */
         val words = EchoGuard.clean(text).split(" ").filter { it.isNotEmpty() }
         if (words.size >= SEGMENT_WORDS * SEGMENT_REPEATS) {
-            val counts = HashMap<String, Int>()
+            val lastAt = HashMap<String, Int>()
             for (i in 0..words.size - SEGMENT_WORDS) {
                 val key = words.subList(i, i + SEGMENT_WORDS).joinToString(" ")
-                val seen = (counts[key] ?: 0) + 1
-                if (seen >= SEGMENT_REPEATS)
-                    return Verdict(Stage.SEGMENT, "a " + SEGMENT_WORDS + "-word segment repeats: " + key.take(60))
-                counts[key] = seen
+                val previous = lastAt[key]
+                if (previous != null) {
+                    val distance = i - previous
+                    if (distance >= SEGMENT_WORDS && distance <= SEGMENT_WORDS * 2)
+                        return Verdict(Stage.SEGMENT, "a nearby " + SEGMENT_WORDS + "-word segment repeats: " + key.take(60))
+                }
+                lastAt[key] = i
             }
         }
         return Verdict.CLEAN
