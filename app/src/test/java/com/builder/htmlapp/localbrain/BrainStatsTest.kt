@@ -113,12 +113,14 @@ class BrainStatsTest {
     @Test
     fun an_engine_with_no_counters_reports_no_rate_and_no_trim_line() {
         val e = FakeEngine()
+        var now = 0L
         val m = LocalBrainManager(
             engineFactory = { e },
             modelFile = { TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
             freeSpaceBytes = { 5_000_000_000L },
-            slot = HeavyModelSlot()
+            slot = HeavyModelSlot(),
+            clock = { now += 250; now }
         )
         val mt = (m.generate(null, "hi") as GenResult.Ok).metrics
         assertTrue("first request must measure load", mt.loadMs > 0)
