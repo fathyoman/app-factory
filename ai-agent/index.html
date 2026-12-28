@@ -2233,7 +2233,7 @@ function catRowHtml(r){
      (موديلات الصور، أو ملف مش متحقق منه) مابيسألش الجسر أصلًا — مفيش حالة تتقال عنه. */
   var _st=nvCatCanAsk(r.id)?nvCatCacheGet(r.id):null;
   var _installed=!!(_st&&_st.ok&&_st.installed);
-  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];var fileIssue=(_st&&_st.ok&&!_installed&&_st.why)?String(_st.why):'';
+  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];var fileIssue=(_st&&_st.why)?String(_st.why):'';
   if(r.tested){chips.push('متجرّب');}
   if(r.hasVision){chips.push(r.mmproj?'صور':'صور من غير ملف');}
   if(r.caps){chips.push(r.caps);}
@@ -2441,7 +2441,7 @@ function brainAllRow(r,isWeakest,sel){
   var bridgeOn=known&&!!st.chosen&&!chosen;
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> — لسه مش نازل'):'';
   if(bridgeOn){runLine=' · المحرك شغّال على ده دلوقتي، بس مش هو المختار';}
-  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));var fileIssue=known&&!installed&&st&&st.why?String(st.why):'';
+  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));var fileIssue=st&&st.why?String(st.why):'';
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';
   var click=' onclick="brainAllPick(\''+r.id+'\')"';
