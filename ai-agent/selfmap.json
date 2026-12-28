@@ -2719,7 +2719,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 22777,
+      "line": 22780,
       "keys": [
         "زرار",
         "زر"
@@ -2731,7 +2731,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 22973,
+      "line": 22976,
       "keys": [
         "زرار",
         "زر"
