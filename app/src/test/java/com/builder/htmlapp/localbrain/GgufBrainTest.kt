@@ -184,6 +184,12 @@ class GgufEngineTest {
         }
     }
 
+    @Test fun runtimeContextNeverExceedsTheContextTheModelWasTrainedFor() {
+        assertEquals(1024, GgufEngine.contextWithinTraining(4096, 1024))
+        assertEquals(512, GgufEngine.contextWithinTraining(2048, 512))
+        assertEquals(4096, GgufEngine.contextWithinTraining(4096, 0))
+    }
+
     @Test fun aNonQwenModelUsesItsOwnNativeTemplateInsteadOfQwen3ChatMl() {
         val pin = BrainPins.SMALL.copy(model = "Mistral-7B-Instruct", repo = "mistralai/Mistral-7B-Instruct")
         val fake = TemplateNative()
