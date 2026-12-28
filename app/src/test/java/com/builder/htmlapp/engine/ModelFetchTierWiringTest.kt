@@ -71,13 +71,16 @@ class ModelFetchTierWiringTest {
     }
 
     @Test
-    fun the_guard_after_the_download_checks_the_same_file() {
+    fun the_shared_brain_validates_the_same_pinned_file_it_loads() {
+        val brain = read("app/src/main/java/com/builder/htmlapp/localbrain/GgufBrain.kt")
+        val engine = read("app/src/main/java/com/builder/htmlapp/localbrain/GgufEngine.kt")
+        val adapter = read("app/src/main/java/com/builder/htmlapp/engine/GgufBrainModelClient.kt")
+        assertTrue("GgufBrain must resolve one file from its selected pin", brain.contains("modelFile(ctx, pin)"))
+        assertTrue("the engine must verify the exact pin before native load", engine.contains("GgufCheck.check(candidate, pin).ok"))
+        assertTrue("agent generation must reuse the same GgufBrain manager", adapter.contains("GgufBrain.manager(app).generate(system, user)"))
         val commands = read("app/src/main/java/com/builder/htmlapp/NovaCommands.java")
-        assertTrue("NovaCommands still checks the fixed pin", !commands.contains("LlamaModel.SIZE_BYTES"))
-        assertTrue("NovaCommands lost the size guard", commands.contains("ModelDownloadController.sizeOf(ctx)"))
-        assertTrue("NovaCommands lost the hash guard", commands.contains("ModelDownloadController.shaOf(ctx)"))
         val activity = read("app/src/main/java/com/builder/htmlapp/MainActivity.java")
-        assertTrue("MainActivity still checks the fixed pin", !activity.contains("LlamaModel.SIZE_BYTES"))
-        assertTrue("MainActivity lost the size guard", activity.contains("ModelDownloadController.sizeOf(MainActivity.this)"))
+        assertFalse("NovaCommands must not recreate a fixed-size JNI model", commands.contains("LlamaModel.SIZE_BYTES"))
+        assertFalse("MainActivity must not recreate a fixed-size JNI model", activity.contains("LlamaModel.SIZE_BYTES"))
     }
 }
