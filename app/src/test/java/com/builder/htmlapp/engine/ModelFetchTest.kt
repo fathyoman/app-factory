@@ -23,6 +23,12 @@ class ModelFetchTest {
         assertFalse(HttpModelOpener.urlAllowed("not a url"))
     }
 
+    @Test fun defaultDownloadUrlMatchesThePinnedQwen3Brain() {
+        assertEquals(com.builder.htmlapp.localbrain.BrainPins.SMALL.url(), com.builder.htmlapp.engine.LlamaSource.URL)
+        assertTrue(com.builder.htmlapp.engine.LlamaSource.URL.contains("/unsloth/Qwen3-0.6B-GGUF/resolve/"))
+        assertTrue(com.builder.htmlapp.engine.LlamaSource.URL.endsWith("Qwen3-0.6B-Q4_K_M.gguf"))
+    }
+
     @Test fun downloadsAndVerifiesWithSync() {
         val data = ByteArray(5000) { (it % 251).toByte() }
         val dest = tmp()
