@@ -35,3 +35,13 @@ test('outbox recovery never runs SQLite recovery on the WebView UI callback', ()
   assert.match(body, /new Thread/);
   assert.match(body, /outbox\(\)\.recover\(\)/);
 });
+
+test('first local reply publishes model-load and request-to-first-token timings separately', () => {
+  const metrics = readFileSync('app/src/main/java/com/builder/htmlapp/localbrain/BrainMetrics.kt', 'utf8');
+  assert.match(metrics, /val loadMs: Long = 0L/);
+  assert.match(metrics, /out\\["firstResponseMs"\\] = .*m\\.loadMs \\+ m\\.firstChunkMs/);
+  assert.match(brain, /lastModelLoadMs/);
+  const page = readFileSync('ai-agent/index.html', 'utf8');
+  assert.match(page, /تحميل الموديل:/);
+  assert.match(page, /أول رد من بداية الطلب:/);
+});
