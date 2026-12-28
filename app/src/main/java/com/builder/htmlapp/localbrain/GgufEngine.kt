@@ -519,8 +519,9 @@ object Qwen3Prompt {
         /* الموديل اللي عدّى نهاية دوره بيبدأ يكتب الدور اللي بعده. اللي بعد أول علامة دور مش جزء
            من الرد ده، فبيتشال كله مش العلامة لوحدها. */
         val nextTurn = out.indexOf(IM_START)
-        if (nextTurn >= 0) out = out.substring(0, nextTurn)
-        out = out.replace(IM_END, "")
+        val endTurn = out.indexOf(IM_END)
+        val cutAt = listOf(nextTurn, endTurn).filter { it >= 0 }.minOrNull() ?: -1
+        if (cutAt >= 0) out = out.substring(0, cutAt)
         return out.trim()
     }
 }
