@@ -19,6 +19,9 @@ object ToolFetchPolicy {
     /** الرفض لما الرابط مش ويب. */
     const val NOT_WEB = "مرفوض: الجلب للويب بس (http أو https)"
 
+    /** وضع الأوفلاين يمنع الجلب حتى لو البوابة سمحت بالمضيف. */
+    const val OFFLINE = "مرفوض: وضع بدون إنترنت شغال — لم يتم جلب الصفحة."
+
     /** الرفض لما الرابط مش مفهوم. */
     const val NO_HOST = "مرفوض: الرابط مش فيه host"
 
@@ -44,7 +47,8 @@ object ToolFetchPolicy {
     }
 
     /** سبب الرفض، أو null لو الجلب يعدي على البوابة. */
-    fun refuseReason(url: String?, gateInstalled: Boolean): String? = when {
+    fun refuseReason(url: String?, gateInstalled: Boolean, offline: Boolean = false): String? = when {
+        offline -> OFFLINE
         !gateInstalled -> NO_GATE
         !isWeb(url) -> NOT_WEB
         host(url).isEmpty() -> NO_HOST
