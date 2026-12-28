@@ -50,19 +50,35 @@
   function clear() { return save(null); }
 
   /* ===== اللي على الموبايل ===== */
-  function brainStatus() {
+  /* قراءة الحالة من جسر أندرويد مكلفة: statusJson يجمع حالة التنزيل والملفات والرام والمحرك.
+     من غير cache كانت entries/localReady/localLabel تستدعيه عدة مرات في نفس عملية الرسم،
+     والضغط على اختيار المحلي كان يعيد نفس الفحص على خيط WebView. لقطة واحدة تكفي نصف ثانية. */
+  var brainStatusAt = 0;
+  var brainStatusValue = null;
+  var BRAIN_STATUS_TTL_MS = 500;
+  function brainStatus(force) {
+    var now = Date.now();
+    if (!force && brainStatusValue && now - brainStatusAt < BRAIN_STATUS_TTL_MS) { return brainStatusValue; }
     var b = root.NovaBrain;
-    if (!b || !b.statusJson) { return null; }
-    try { return JSON.parse(b.statusJson() || '{}') || {}; } catch (e) { return null; }
+    if (!b || !b.statusJson) { brainStatusValue = null; brainStatusAt = now; return null; }
+    try {
+      brainStatusValue = JSON.parse(b.statusJson() || '{}') || {};
+      brainStatusAt = now;
+      return brainStatusValue;
+    } catch (e) {
+      brainStatusValue = null;
+      brainStatusAt = now;
+      return null;
+    }
   }
 
-  function localReady() {
-    var j = brainStatus();
+  function localReady(snapshot) {
+    var j = snapshot || brainStatus();
     return !!(j && j.ready && (j.fileBytes || 0) > 0 && j.state !== 'ABSENT');
   }
 
-  function localLabel(tier) {
-    var j = brainStatus() || {};
+  function localLabel(tier, snapshot) {
+    var j = snapshot || brainStatus() || {};
     var t = tier || j.tier || '';
     if (!t || t === 'auto') { t = (typeof localStorage !== 'undefined' && localStorage.getItem('aiBrainTier')) || 'auto'; }
     if (t === 'auto') { return 'Qwen3 (اللي يناسب الرام)'; }
@@ -102,14 +118,14 @@
   function entries() {
     var out = [];
     var j = brainStatus();
-    var ready = localReady();
+    var ready = localReady(j);
     var cur = (j && j.tier) || '';
     var tiers = ((j && j.tiers) || []).filter(function (t) { return t && t.tier && t.installed !== false; });
     if (!tiers.length) { tiers = [{ tier: cur || 'auto' }]; }
     tiers.forEach(function (t) {
       out.push({
         key: 'local:' + t.tier,
-        label: 'الموبايل — ' + localLabel(t.tier),
+        label: 'الموبايل — ' + localLabel(t.tier, j),
         sub: ready ? 'من غير نت، ومفيش حاجة بتطلع من التليفون' : 'مش منزّل',
         on: false
       });

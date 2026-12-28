@@ -26,6 +26,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     private val app get() = activity.applicationContext
 
+    /* statusJson is polled by the WebView while drawing the model picker. It aggregates several
+       file/RAM/engine probes, so serialize and cache it briefly instead of repeating the same work
+       several times during one render or a model-selection tap. */
+    private val statusCacheLock = Any()
+    @Volatile private var statusCacheJson: String? = null
+    @Volatile private var statusCacheAt: Long = 0L
+    private fun invalidateStatusCache() {
+        statusCacheJson = null
+        statusCacheAt = 0L
+    }
+
     /* معاملات التكرار المختارة من الإعدادات: بتتحمّل مرة عند إنشاء الجسر، وبعدها [GenParams.tuned]
        بيقراها وقت كل توليد. لو التخزين اتقرا غلط أو القيمة القديمة بقت خارج المدى، بيفضل الافتراضي. */
     private val genPrefs get() = app.getSharedPreferences("nova_gen", android.content.Context.MODE_PRIVATE)
@@ -430,6 +441,23 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
+        val now = android.os.SystemClock.elapsedRealtime()
+        statusCacheJson?.let { cached ->
+            if (now - statusCacheAt < 500L) return cached
+        }
+        return synchronized(statusCacheLock) {
+            val secondNow = android.os.SystemClock.elapsedRealtime()
+            statusCacheJson?.let { cached ->
+                if (secondNow - statusCacheAt < 500L) return@synchronized cached
+            }
+            val fresh = buildStatusJson()
+            statusCacheJson = fresh
+            statusCacheAt = android.os.SystemClock.elapsedRealtime()
+            fresh
+        }
+    }
+
+    private fun buildStatusJson(): String {
         val out = JSONObject()
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
@@ -619,6 +647,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
         /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
         ModelDownloadService.start(app, userTap = true)
+        invalidateStatusCache()
     }
 
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
@@ -626,6 +655,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun cancelDownload() {
         if (!trusted.ok()) return
         ModelDownloadService.cancel(app)
+        invalidateStatusCache()
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
@@ -681,6 +711,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun deleteModel() {
         if (!trusted.ok()) return
+        invalidateStatusCache()
         Thread {
             val pin = GgufBrain.pinForJob(app)
             GgufBrain.unload()
@@ -703,6 +734,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun catalogSelect(json: String): String {
         if (!trusted.ok()) return "{\"ok\":false,\"why\":\"الجسر مش متوثّق\"}"
         val why = GgufBrain.selectCatalog(app, json)
+        invalidateStatusCache()
         val out = JSONObject()
         try {
             out.put("ok", why.isEmpty())
@@ -832,6 +864,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
+        invalidateStatusCache()
         Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 

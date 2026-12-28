@@ -31,6 +31,8 @@ public class MainActivity extends Activity {
     private android.view.View lockOverlay;
     private android.view.View splashView;
     private long splashStart;
+    private long appStartElapsed;
+    private long pageStartElapsed;
     private boolean pageLoaded;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
@@ -255,6 +257,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        appStartElapsed = android.os.SystemClock.elapsedRealtime();
+        splashStart = System.currentTimeMillis();
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -315,6 +319,9 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && url.startsWith("file:///android_asset/www/index.html")) {
+                    pageStartElapsed = android.os.SystemClock.elapsedRealtime();
+                }
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -402,8 +409,13 @@ public class MainActivity extends Activity {
                 if (splashView != null && !pageLoaded) {
                     pageLoaded = true;
                     long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
-                    view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
+                    long readyAt = android.os.SystemClock.elapsedRealtime();
+                    long totalMs = appStartElapsed > 0 ? readyAt - appStartElapsed : -1L;
+                    long pageMs = pageStartElapsed > 0 ? readyAt - pageStartElapsed : -1L;
+                    android.util.Log.i("NOVA_BOOT", "chat_ready activity_to_page_ms=" + totalMs
+                        + " webview_page_ms=" + pageMs + " splash_elapsed_ms=" + elapsed);
+                    /* لا يوجد حد أدنى تجميلي: أول ما الصفحة الأساسية تخلص، الشات يظهر فورًا. */
+                    view.post(new Runnable() { public void run() { hideSplash(); } });
                 }
             }
         });
@@ -2693,7 +2705,6 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28) {
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, PERMISSION_REQUEST);
         }
-        splashStart = System.currentTimeMillis();
         boolean hasSplash = false;
         try { getAssets().open("www/splash.html").close(); hasSplash = true; } catch (Exception ignored) {}
         if (hasSplash) {
