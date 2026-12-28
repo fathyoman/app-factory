@@ -17,7 +17,7 @@ function jqProgram() {
   assert.ok(at > 0, 'فلتر استبعاد تشغيل النشر الحالي مش موجود');
   const marker = 'jq -r --arg me "$GITHUB_RUN_ID" \'';
   const start = at + marker.length;
-  const end = wf.indexOf("' /tmp/bad-checks.txt", start);
+  const end = wf.indexOf("' /tmp/checks.json", start);
   assert.ok(end > start, 'نهاية فلتر فحوصات النشر مش موجودة');
   return wf.slice(start, end);
 }

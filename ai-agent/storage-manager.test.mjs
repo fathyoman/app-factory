@@ -10,7 +10,7 @@ const bridge = readFileSync(new URL('app/src/main/java/com/builder/htmlapp/stora
 test('أداة فحص التخزين معلنة وبتستخدم الجسر الأصلي الموجود', () => {
   assert.match(page, /name:'nova_storage_scan'/);
   assert.match(page, /NovaBrain\.storageScan\(\)/);
-  assert.match(brain, /fun storageScan\(\): String = storageBridge\.scan\(\)/);
+  assert.match(brain, /fun storageScan\(\): String =\s*if \(!trusted\.ok\(\)\) "" else storageBridge\.scan\(\)/);
 });
 
 test('زر المسح يحتاج تأكيدًا صريحًا ويستدعي مرشح المسح الآمن فقط', () => {
