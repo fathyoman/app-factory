@@ -103,9 +103,9 @@ test('unexpected offline model load exceptions become visible engine errors', ()
 test('native GGUF loading happens before READY and native-init exceptions are surfaced', () => {
   const gguf = fs.readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/localbrain/GgufEngine.kt', import.meta.url), 'utf8');
   const jni = fs.readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/engine/JniLlamaEngine.kt', import.meta.url), 'utf8');
-  assert.match(gguf, /e\\.preload\\(\\)/);
-  assert.match(jni, /native\\.init\\(modelFile\\.absolutePath, nCtx, threads\\)/);
-  assert.match(jni, /catch \\(t: Throwable\\)[\\s\\S]*HeavyModelSlot\\.process\\.release\\(slotOwner\\)/);
+  assert.match(gguf, /e\.preload\(\)/);
+  assert.match(jni, /native\.init\(modelFile\.absolutePath, nCtx, threads\)/);
+  assert.match(jni, /catch \(t: Throwable\)[\s\S]*HeavyModelSlot\.process\.release\(slotOwner\)/);
 });
 
 test('the page keeps its JavaScript boot clock for webview-side timing', () => {
