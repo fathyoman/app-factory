@@ -58,7 +58,7 @@ test('التعريفات بتتحقن بالتوجيه، مش كلها في كل
     assert.ok(groups.includes("'" + n + "'"), 'الأداة مش في أي مجموعة توجيه: ' + n);
     assert.ok(!general.includes("'" + n + "'"), 'الأداة بقت في القايمة العامة (بتتحقن دايمًا): ' + n);
   }
-  assert.match(page, /NV_ROUTE_CAP=15/, 'سقف الأدوات اتغير');
+  assert.match(page, /NV_ROUTE_CAP=17/, 'سقف الأدوات اتغير (المتوقع ١٧ = ١٥ + save_note وopen_app)');
 });
 
 test('«شوف معايا» بتوجّه لمجموعة control، فالأداة بتظهر في الجملة دي', () => {
