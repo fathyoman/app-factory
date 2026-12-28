@@ -61,8 +61,10 @@ const opens = (jni.match(/native\.init\(/g) || []).length;
 check(opens === 1, 'مفيش فتح تاني للموديل بره openIfNeeded: ' + opens);
 check(/fun close\(\)[\s\S]{0,200}?HeavyModelSlot\.process\.release\(slotOwner\)/.test(jni),
   'close() بيفك المكان');
-check(/handle == 0L\)[\s\S]{0,300}?release\(slotOwner\)[\s\S]{0,80}?llama model load failed/.test(jni),
-  'لو الفتح فشل المكان بيترجع قبل الرسالة');
+check(/catch \(t: Throwable\)[\s\S]{0,220}?release\(slotOwner\)[\s\S]{0,100}?throw t/.test(jni),
+  'استثناء تهيئة JNI بيفك الحجز قبل ما يرجع الخطأ');
+check(/if \(opened == 0L\)[\s\S]{0,180}?release\(slotOwner\)[\s\S]{0,80}?llama model load failed/.test(jni),
+  'مقبض JNI الفاضي بيفك الحجز قبل رسالة الفشل');
 
 /* ---- محرك واحد لكل ملف موديل: المهمة التانية بتستخدم اللي في الذاكرة، مش بتحمل نسخة تانية ---- */
 check(/fun forModel\(/.test(jni), 'في محرك مشترك لكل ملف موديل (forModel)');
