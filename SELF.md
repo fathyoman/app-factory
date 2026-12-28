@@ -280,6 +280,19 @@
 
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
+- **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
+- **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
+- **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
+- **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
+- **NovaApk** (app/src/main/java/com/builder/htmlapp/apk/NovaApk.kt): inspect, extractPage, stage, stagedPage, clearStaged, currentSigner
+- **NovaVision** (app/src/main/java/com/builder/htmlapp/ocr/NovaVision.kt): statusJson, readStart, readPoll
+- **NovaKnowledge** (app/src/main/java/com/builder/htmlapp/knowledge/KnowledgeBridge.kt): status, canned, search, download, cancel, remove, downloadParts, cancelParts, setPartsManifest, setPartsManifestForced, setPartsSource, allowMobile, setAllowMobile, schema
+- **NovaSelfLog** (app/src/main/java/com/builder/htmlapp/SelfLog.java): line
+- **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
+- **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
+- **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, promiseCommand, memoryCommand, gateDecide, gateRevoke
+- **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): command, start, stop, requestMic, isOn, status
 
 ## الصلاحيات (29)
 | id | label | where |
