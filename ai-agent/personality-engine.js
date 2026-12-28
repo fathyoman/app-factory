@@ -13,7 +13,7 @@
     if (!p || p.schemaVersion !== 1 || p.profileId !== 'nova' ||
         !Number.isInteger(p.revision) || p.revision < 1 || !p.relationship ||
         p.relationship.role !== 'owner_assistant' || typeof p.relationship.guidance !== 'string' ||
-        !p.relationship.guidance.trim() || p.relationship.guidance.length > 240 ||
+        !p.relationship.guidance.trim() || p.relationship.guidance.length > 480 ||
         typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 32 ||
         typeof raw.tone !== 'string' || !raw.tone.trim() || raw.tone.length > 100 ||
         typeof raw.dialect !== 'string' || !raw.dialect.trim() || raw.dialect.length > 32) { return null; }
