@@ -2682,7 +2682,8 @@ function brainPick(t){
   /* The engine's own answer, not the tap, decides what the screen shows. If the choice did not
      land, say so here instead of letting the switch slide back in silence. */
   setTimeout(function(){
-    try{brainRefresh();}catch(e){}
+    /* Read back the native choice without rebuilding both 57-row model lists a second time. */
+    try{brainRefresh(true);}catch(e){}
     var now=(brainLast&&brainLast.tier)||'';
     if(now===t){
       /* Not on the phone yet: the tap that picks it also asks for it. */
@@ -2765,7 +2766,7 @@ function brainStuck(msg){
   var dl=document.getElementById('brainDlBtn');if(dl){dl.disabled=true;}
   var prove=document.getElementById('brainProveBtn');if(prove){prove.style.display='none';}
 }
-function brainRefresh(){
+function brainRefresh(skipModelPaint){
   try{brainGenRender();}catch(e){}
   var b=brainB();
   if(!b||!b.statusJson){brainStuck('الجزء ده من دماغ نوفا مش موجود في النسخة دي. التطبيق محتاج تحديث.');return;}
@@ -2787,7 +2788,7 @@ function brainRefresh(){
   /* الموديل الشغال الأول، وبعده اللي ملفه على الموبايل فعلاً، والباقي زي ما هو. */
   /* رسمة واحدة للقايمتين: القيمة بتتحسب هنا مرة واحدة وتتوزّع على المستويات والكتالوج. */
   var _sel=brainSelTier(j);
-  try{nvBrainPaint(_sel);}catch(e){}
+  if(!skipModelPaint){try{nvBrainPaint(_sel);}catch(e){}}
   if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
