@@ -17,6 +17,12 @@
      بناخد الوسط: رقم واحد مكتوب في مكان واحد، ومش بيتغير في الشاشة. */
   var SYSTEM_RESERVE_BYTES = 3000 * 1000 * 1000;
 
+  /* الستة اللي بتتعرض في الشاشة (٢٩ ديسمبر، قرار فتحي): اتنين من كل لون —
+     أخضر Qwen3.5 4B وMinistral 3 3B، برتقالي Jais-3-3.7B وGemma 3 4B،
+     أحمر Qwen3 14B وGemma 4 12B. الباقي فضل في الكتالوج والبيانات، بس مش بيتعرض كاختيار.
+     القايمة هنا مكان واحد، والشاشة بترسمها — مش قايمة مكتوبة بالإيد في HTML. */
+  var SHOWN_IDS = ['qwen3-5-4b', 'ministral-3-3b', 'jais-3-3-7b', 'gemma-3-4b', 'qwen3-14b', 'gemma-4-12b'];
+
   var GB = 1000 * 1000 * 1000;
 
   function catalog() {
@@ -236,6 +242,23 @@
     return byStrength().map(function (m) { return row(m, dev); });
   }
 
+  /* الستة المعروضين، بترتيب الكتالوج نفسه (من الأضعف للأقوى). */
+  function shown() {
+    var ids = SHOWN_IDS;
+    return sorted().filter(function (m) { return ids.indexOf(m.id) >= 0; });
+  }
+
+  /* اللي في القايمة ومش موجود في الكتالوج: بيتقال في الشاشة، مش بيتخبّى. */
+  function shownMissing() {
+    var have = {};
+    catalog().forEach(function (m) { have[m.id] = 1; });
+    return SHOWN_IDS.filter(function (id) { return !have[id]; });
+  }
+
+  function shownRows(dev) {
+    return shown().map(function (m) { return row(m, dev); });
+  }
+
   /* أقوى موديل بين مجموعة، وبعده الأصغر ملفًا لو الاتنين بنفس القوة. */
   function strongest(list) {
     var best = null;
@@ -256,7 +279,11 @@
   /* التوصية: «أنسب موديل لجهازك» (على رام الجهاز الكلي) و«اللي يشتغل دلوقتي» (على الفاضي دلوقتي).
      الفرق بينهم هو الفرق بين «الجهاز يشيله» و«مفيش رام كفاية دلوقتي». */
   function pick(dev) {
-    var list = catalog().filter(function (m) { return !!linkOf(m); });
+    /* التوصية من الستة المعروضين بس: القايمة المعروضة = القايمة اللي بيتوصّى منها.
+       كتالوج قديم من غير الستة بيرجع للكتالوج كله بدل توصية فاضية. */
+    var base = shown();
+    if (!base.length) { base = catalog(); }
+    var list = base.filter(function (m) { return !!linkOf(m); });
     var withDevice = list.map(function (m) { return { m: m, v: verdict(m, dev) }; });
     var runnable = withDevice.filter(function (x) { return x.v.kind === 'fits' || x.v.kind === 'needs-ram'; }).map(function (x) { return x.m; });
     /* لو مفيش حاجة رامها ماشي، الأقل سوءًا هو اللي مساحته ناقصة بس (ينفع بعد ما يفضّي). */
@@ -295,6 +322,10 @@
     licenseLabel: licenseLabel,
     row: row,
     rows: rows,
+    shownIds: function () { return SHOWN_IDS.slice(); },
+    shown: shown,
+    shownMissing: shownMissing,
+    shownRows: shownRows,
     paramsTotalNum: paramsTotalNum,
     byStrength: byStrength,
     rowsByStrength: rowsByStrength,

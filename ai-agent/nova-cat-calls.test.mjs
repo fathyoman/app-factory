@@ -21,10 +21,11 @@ const checks = (calls) => calls.filter((c) => c[0] === 'check').length;
 test('الرسمة الأولى: نداء واحد لكل صف قابل للتنزيل، مش ١٥١', () => {
   const w = world();
   w.ctx.brainAllRender('auto');
-  const all = w.ctx.catB().rowsByStrength(w.ctx.catB().device({}));
+  /* الستة المعروضين (٢٩ ديسمبر) — نفس القايمة اللي الشاشة بترسمها. */
+  const all = w.ctx.catB().shownRows(w.ctx.catB().device({}));
   const want = all.filter((r) => {
     const m = w.ctx.catRaw(r.id);
-    return w.ctx.catDesc(m) && !(m && m.download && m.download.mmproj);
+    return !!w.ctx.catDesc(m);
   }).length;
   const first = checks(w.calls);
   assert.ok(first > 0, 'الرسمة ماسألتش الجسر أصلًا');
@@ -49,16 +50,16 @@ test('أثناء التنزيل: صفر نداء، وسطر تقدم في الص
   assert.equal(checks(w.calls), before, 'الـpoll رجع يسأل الجسر عن الحالة');
 });
 
-test('الصف اللي مالوش ملف قابل للتنزيل مابيسألش الجسر', () => {
+test('موديل الصور بيسأل الجسر زي أي موديل، والحد مكتوب على الصف', () => {
+  /* ٢٩ ديسمبر: موديلات الصور بقت بتتنزّل، فحالتها من الجسر ليها معنى. الحد (الصور مش هتشتغل)
+     بيتقال على الصف بدل ما الصف يتقفل. */
   const w = world();
-  const vision = w.ctx.catB().rowsByStrength(w.ctx.catB().device({})).find((r) => {
-    const m = w.ctx.catRaw(r.id);
-    return m && m.download && m.download.mmproj;
-  });
-  assert.ok(vision, 'مفيش موديل صور في الكتالوج');
+  const vision = w.ctx.catB().shownRows(w.ctx.catB().device({})).find((r) => r.mmproj);
+  assert.ok(vision, 'مفيش موديل صور في الستة');
   const before = checks(w.calls);
-  w.ctx.catRowHtml(vision);
-  assert.equal(checks(w.calls), before, 'موديل الصور اتدفعله نداء حالة');
+  const html = w.ctx.catRowHtml(vision);
+  assert.ok(checks(w.calls) > before, 'موديل الصور مابيسألش الجسر عن حالته');
+  assert.match(html, /الصور مش هتشتغل/, 'الحد مش مكتوب على الصف');
 });
 
 /* الهنج: النص بيظهر وهو بيتكتب في نفس فقاعة الرد، والفقاعة بتفضل هي الرد النهائي. */

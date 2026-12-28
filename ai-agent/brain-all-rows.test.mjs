@@ -78,10 +78,15 @@ check(calls[0] === 'run:x2', 'متزل: المفتاح بيشغّل على طو�
 check(calls.indexOf('prove:x2') < 0, 'الدوسة لسه بتجرّب الموديل لوحدها (استدلال تلقائي)');
 
 calls.length = 0;
+/* منزّلش: الدوسة على موديل صور لازم تنزّل، مش تشغّل. */
+state.installed = false; state.chosen = false;
 sb.catRaw = (id) => ({ id, name: 'M', vendor: 'V', download: { mmproj: { bytes: 1 } } });
 vm.runInContext(fnSource('brainAllPick'), sb);
 vm.runInContext('brainAllPick("vis")', sb);
-check(/^msg:vis:/.test(calls[0] || ''), 'موديل الصور: بيقول السبب ومش بينزّل نص شغل');
+/* ٢٩ ديسمبر: موديل الصور بينزل ملفه النصي (المحرك بيشغّله)، وملف الصور مش مدعوم — الرسالة تقول الحد. */
+check(/^msg:vis:/.test(calls[0] || ''), 'موديل الصور: بيقول إن الصور مش هتشتغل');
+check(/الملف النصي/.test(calls[0] || ''), 'والرسالة بتقول إن اللي بينزل هو الملف النصي');
+check(calls.indexOf('dl:vis') >= 0, 'ومع كده بينزّل الملف النصي بدل ما يرفض');
 
 /* صف مقفول (موديل صور): بيقول السبب، والدوسة بتوصل للسبب مش بتسكت */
 const lockedHtml = vm.runInContext('brainAllRow(__r)', Object.assign(sb, { __r: row({ mmproj: { bytes: 1 }, hasVision: true }) }));
@@ -118,7 +123,7 @@ check(/#2563eb/.test(cBlue), 'الأضعف = أزرق');
 check(/ينفع بس أضعف من اللي جهازك يقدر عليه/.test(cBlue), 'الصف الأزرق بيقول سببه بالكلام');
 const notWeak = vm.runInContext('brainAllRow(__r,false)', Object.assign(sb, { __r: row() }));
 check(!/أضعف من اللي جهازك/.test(notWeak), 'والصف العادي مافيهوش السطر ده');
-check(/بعد العكس|_fitMax/.test(page.slice(page.indexOf('function brainAllRender'), page.indexOf('function brainAllRender') + 900)),
+check(/_fitMax/.test(page.slice(page.indexOf('function brainAllRender'), page.indexOf('function brainAllRender') + 1700)),
   'الأزرق بيتحسب من أعلى موديل ينفع، مش من ترتيب الصفوف');
 
 /* بعد التنزيل الناجح بيكمّل ويشغّل */

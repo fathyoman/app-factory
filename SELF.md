@@ -42,11 +42,11 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1697
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير، امسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:4019
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4028
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13973
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13982
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16847
+- **الشاشة الحية** (live) — ai-agent/index.html:16856
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -230,7 +230,7 @@
 | (بلا id) | قفل | dgClose() | قفل |
 | (بلا id) | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' | dgHeavy() | '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+' |
 | (بلا id) | '+rep.label+' | dgRepair(\''+name.replace(/'/g,'')+'\') | '+rep.label+' |
-| (بلا id) | امسح | nvModelDelete(\''+mp+'\','+(Number(m.bytes)\|\|0)+') | امسح |
+| (بلا id) | امسح | nvModelDelete(\''+mp+'\','+(Number(m.bytes)\|\|0)+','+(_others<=1?1:0)+') | امسح |
 | nvCloudMemoryButton | زرار nvCloudMemoryToggle | nvCloudMemoryToggle() | خصوصية الذاكرة |
 | nvStopTurnBtn | إيقاف | nvStopTurn() | إيقاف |
 | (بلا id) | الصوت الناعم | rowTap('naturalBtn') | صوت Gemini الطبيعي، وبيرجع لصوت الموبايل لو الحصة خلصت |
