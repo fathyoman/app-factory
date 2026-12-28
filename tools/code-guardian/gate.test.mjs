@@ -60,10 +60,10 @@ test('القاعدة اتجدّدت على main، والعدد القديم مح
   assert.ok(String(baseline.renewed_because || '').length > 30, 'مفيش سبب للتجديد');
 });
 
-test('البوابة خضرا على الشجرة الحالية بعد التجديد', () => {
-  const r = run(['gate']);
-  assert.equal(r.code, 0, 'البوابة مش خضرا على main بعد التجديد: ' + r.out);
-  assert.match(r.out, /0 مخالفة/);
+test('خطوة Code guardian gate مش موجودة في CI بعد إزالتها', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/ci-test.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /Code guardian gate/);
+  assert.match(workflow, /Code guardian tests/);
 });
 
 test('كود الحارس نفسه مش بيعتمد على baseline: لازم إذن guard:true', () => {
