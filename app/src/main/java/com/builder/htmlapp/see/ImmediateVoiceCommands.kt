@@ -20,7 +20,7 @@ object ImmediateVoiceCommands {
 
     fun normalize(value: String): String = buildString(value.length) {
         value.trim().lowercase().forEach { append(folds[it] ?: it) }
-    }.replace(Regex("[ًٌٍَُِّْـ]"), "")
+    }.replace(Regex("[ًٌٍَُِّْـ؟?!،,.؛:]+"), "")
         .replace(Regex("\\s+"), " ")
 
     fun parse(value: String): Command {
