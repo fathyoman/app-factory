@@ -402,10 +402,7 @@ public class MainActivity extends Activity {
                 if (splashView != null && !pageLoaded) {
                     pageLoaded = true;
                     long elapsed = System.currentTimeMillis() - splashStart;
-                    android.util.Log.i("NOVA_STARTUP", "web_page_ready_ms=" + elapsed
-                        + " webview_load_complete=true splash_minimum_delay_removed=true");
-                    /* The old 1.5 s minimum was an artificial delay after the page was already ready.
-                       Hide immediately; model loading remains lazy and is measured separately. */
+                    android.util.Log.i("NOVA_STARTUP", "web_page_ready_ms=" + elapsed + " splash_minimum_delay_removed=true");
                     view.post(new Runnable() { public void run() { hideSplash(); } });
                 }
             }
