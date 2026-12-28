@@ -135,6 +135,21 @@ test('الأداة بترجع نص واحد فيه المصدر، أو نص ال
   assert.match(k.tool({ query: 'طريقة عمل الكشري' }), /مفيش/);
 });
 
+
+test('ready library no_match and weak results try the shipped books before the model', async () => {
+  for (const search of [
+    { ok: true, hits: [], why: 'no_match' },
+    { ok: true, hits: [{ conf: 0.31, title: 'ضعيف', ord: 0, quote: 'نص ضعيف' }] }
+  ]) {
+    fakeBridge({ status: { ready: true, state: 'ready' }, search });
+    const result = await k.answerAsync('سؤال في كتاب', {}, () => ({
+      ok: true, inBooks: true, hits: [{ book: 'كتاب مشحون', text: 'مقطع موثّق من الكتاب' }]
+    }));
+    assert.equal(result.source, 'shipped');
+    assert.equal(result.via, 'search');
+  }
+});
+
 /* ---- بنك الردود الجاهزة: المطابقة قبل البحث وقبل الموديل ---- */
 
 const CANNED_HIT = {
