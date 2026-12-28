@@ -8011,7 +8011,7 @@ function nvToolbookLastOk(declId){
 /* ===== غلاف نتيجة الأداة (٢٧ ديسمبر) =====
    كل أداة وكل دالة مساعدة بترجّع للمستخدم بترجّع {ok, code, text}: ok:true بس هو النجاح،
    وcode من مجموعة ثابتة. مصدر الحكم الوحيد هو code — مفيش أي جدول بادئات نصية. */
-var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1,raw_text:1,needs_confirmation:1};
+var NV_TOOL_CODES={ok:1,missing_bridge:1,no_bridge:1,tool_error:1,timeout:1,not_found:1,denied:1,degraded:1,bad_args:1,raw_text:1,needs_confirmation:1,dispatched:1};
 function nvToolRes(code,text){
   var t=String(text==null?'':text);
   var s=new String(t);
@@ -8026,6 +8026,9 @@ function nvToolFail(code,text){return nvToolRes(code||'tool_error',text);}
 /* سؤال قبل الفعل: الأداة ما عملتش حاجة لسه، فمش نجاح ومش فشل.
    ٢٨ ديسمبر: download_model وdownload_library وapply_update بترجّع «أبدأ؟» — نص حر كان بيتقري
    لا نجاح ولا فشل. ده إعلان صريح: محتاج قرار فتحي الأول. */
+/* اتبعت للجهاز، ومش متأكد إنه اتنفذ: واتساب/SMS/إيميل بيتفتحوا والرسالة جاهزة، وفتح تطبيق
+   طلب. ٢٨ ديسمبر: النص الحر ده كان بيتقري «لا نجاح ولا فشل»، والنص نفسه بيقول إنه مش تأكيد. */
+function nvToolSent(text){return nvToolRes('dispatched',text);}
 function nvToolAsk(text){var r=nvToolRes('needs_confirmation',text);r.ok=false;return r;}
 function nvToolDegraded(text,why){var r=nvToolRes('degraded',text);r.ok=true;r.why=String(why||'');return r;}
 function nvToolNeutral(text){var r=nvToolRes('ok',text);r.ok=false;r.aborted=true;r.code='';return r;}
@@ -9215,7 +9218,7 @@ function novaX(name,a){
     }
     if(name==='project_log'&&a.entry){p2.log.push({d:day(),e:a.entry});S('aiProjects',ps);}
     var dn=p2.tasks.filter(function(t){return t.done;}).length,pc=p2.tasks.length?Math.round(dn/p2.tasks.length*100):0;
-    if(name==='project_log'&&a.final){return 'تقرير نهائي: '+p2.name+'\nالهدف: '+(p2.goal||'-')+'\nالإنجاز: '+pc+'% ('+dn+' من '+p2.tasks.length+')\nالمهام:\n'+p2.tasks.map(function(t){return (t.done?'[x] ':'[ ] ')+t.t;}).join('\n')+'\nالسجل:\n'+p2.log.map(function(x){return x.d+' '+x.e;}).join('\n');}
+    if(name==='project_log'&&a.final){return nvToolOk('تقرير نهائي: '+p2.name+'\nالهدف: '+(p2.goal||'-')+'\nالإنجاز: '+pc+'% ('+dn+' من '+p2.tasks.length+')\nالمهام:\n'+p2.tasks.map(function(t){return (t.done?'[x] ':'[ ] ')+t.t;}).join('\n')+'\nالسجل:\n'+p2.log.map(function(x){return x.d+' '+x.e;}).join('\n'));}
     if(name==='project_log'){return a.entry?nvToolOk('اتسجل'):nvToolFail('bad_args','مفيش مدخل');}
     return nvToolOk(p2.name+' ('+(p2.goal||'-')+'): '+pc+'%\n'+(p2.tasks.map(function(t,i){return (i+1)+'. '+(t.done?'✓ ':'')+t.t;}).join('\n')||'مفيش مهام')+'\nآخر السجل: '+p2.log.slice(-3).map(function(x){return x.d+' '+x.e;}).join(' | '));
   }
@@ -9237,7 +9240,7 @@ function novaX(name,a){
     var isk=name==='kb_search',arr=L(isk?'aiKb':'aiDec'),q=String(a.query||'').toLowerCase().split(/\s+/).filter(function(w){return w;});
     var hit=arr.filter(function(r){var s=(isk?r.t+' '+r.x+' '+r.g:r.d+' '+r.r+' '+r.p).toLowerCase();return q.every(function(w){return s.indexOf(w)>=0;});}).slice(-8);
     if(!hit.length){return nvToolOk('مفيش نتايج');}
-    return hit.map(function(r){return isk?('• '+r.t+': '+r.x.slice(0,300)):('• '+day(r.ts)+': '+r.d+(r.r?' (السبب: '+r.r+')':'')+(r.p?' ['+r.p+']':''));}).join('\n');
+    return nvToolOk(hit.map(function(r){return isk?('• '+r.t+': '+r.x.slice(0,300)):('• '+day(r.ts)+': '+r.d+(r.r?' (السبب: '+r.r+')':'')+(r.p?' ['+r.p+']':''));}).join('\n'));
   }
   if(name==='decision_add'){var dc=L('aiDec');dc.push({ts:Date.now(),d:a.decision||'',r:a.reason||'',p:a.project||''});S('aiDec',dc);return nvToolOk('اتسجل القرار');}
   if(name==='weekly_report'){
@@ -9837,7 +9840,7 @@ async function runToolInner(name,args){
      أي نداء تاني (حلقة أدوات سحابية، Live، مجموعة، تليجرام، أو وكيل native) بيرجع رفض —
      ومن غير نتيجة يرجّعها، فالموديل السحابي مايقدرش يعرّف ولا ينادي ولا يعرض ولا يمسح. */
   if(name==='define_tool'||name==='make_tool'||name==='my_tools'||String(name||'').indexOf('comp_')===0){
-    return 'الأدوات اللي بصنعها محلية بس وبتشتغل من الموديل اللي على الموبايل، مش من هنا.';
+    return nvToolFail('denied','الأدوات اللي بصنعها محلية بس وبتشتغل من الموديل اللي على الموبايل، مش من هنا.');
   }
   if(name==='phone_task'){return nvToolOk(await runPhoneTask(args||{}));}
   if(name==='call_contact'){return nvToolOk(await nvCallContact(args||{}));}
@@ -9991,9 +9994,9 @@ async function runToolInner(name,args){
     }
     if(name==='now'){return nvToolOk(new Date().toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}));}
     if(name==='device_info'&&Android.deviceInfo){return nvToolOk(Android.deviceInfo());}
-    if(name==='send_whatsapp'&&Android.sendWhatsApp){Android.sendWhatsApp(args.phone||'',args.text||'');return 'اتفتحت محادثة واتساب بالرسالة، راجعها وابعتها بنفسك';}
-    if(name==='send_sms'&&Android.sendSms){Android.sendSms(args.number||'',args.text||'');return 'اتفتحت رسالة SMS جاهزة، راجعها وابعتها بنفسك';}
-    if(name==='send_email'&&Android.sendEmail){Android.sendEmail(args.to||'',args.subject||'',args.body||'');return 'اتفتح الإيميل جاهز، راجعه وابعته بنفسك';}
+    if(name==='send_whatsapp'&&Android.sendWhatsApp){Android.sendWhatsApp(args.phone||'',args.text||'');return nvToolSent('اتفتحت محادثة واتساب والرسالة مكتوبة جواها — مش اتبعتت. راجعها وابعتها بنفسك');}
+    if(name==='send_sms'&&Android.sendSms){Android.sendSms(args.number||'',args.text||'');return nvToolSent('اتفتحت رسالة SMS والرسالة مكتوبة جواها — مش اتبعتت. راجعها وابعتها بنفسك');}
+    if(name==='send_email'&&Android.sendEmail){Android.sendEmail(args.to||'',args.subject||'',args.body||'');return nvToolSent('اتفتح تطبيق الإيميل برسالة جاهزة — مش اتبعتت. راجعها وابعتها بنفسك');}
     if(name==='save_note'){
       var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
       notes.push({ts:Date.now(),text:args.text||''});
@@ -10030,11 +10033,11 @@ async function runToolInner(name,args){
         }
         pkg=fr.pkg;
         Android.openApp(pkg);
-        return 'اتبعت طلب فتح «'+fr.label+'» ('+pkg+'). ده مش تأكيد إنه اتفتح؛ لو ما فتحش قول لفتحي كده.';
+        return nvToolSent('اتبعت طلب فتح «'+fr.label+'» ('+pkg+'). ده مش تأكيد إنه اتفتح؛ لو ما فتحش قول لفتحي كده.');
       }
       if(!pkg){return nvToolFail('tool_error','مفيش تطبيق: اكتب اسم التطبيق زي «واتساب»، أو الباكدج بالظبط.');}
       Android.openApp(pkg);
-      return 'اتبعت طلب فتح «'+pkg+'». ده مش تأكيد إنه اتفتح: لو الباكدج غلط أو التطبيق مش متسطب مش هيفتح. لو ما فتحش، اسأله اسم التطبيق.';
+      return nvToolSent('اتبعت طلب فتح «'+pkg+'». ده مش تأكيد إنه اتفتح: لو الباكدج غلط أو التطبيق مش متسطب مش هيفتح. لو ما فتحش، اسأله اسم التطبيق.');
     }
     if(name==='play_music'&&Android.playMusic){
       var r=Android.playMusic(args.q||'');

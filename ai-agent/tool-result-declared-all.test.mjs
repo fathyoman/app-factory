@@ -51,7 +51,7 @@ const MODULE_HANDLED = {
   decision_search: 'nova-knowledge.js',
 };
 
-const DECLARED = ['nvToolOk(', 'nvToolFail(', 'nvToolAsk(', 'nvToolDegraded(', 'nvToolNeutral(', 'nvToolRes('];
+const DECLARED = ['nvToolOk(', 'nvToolFail(', 'nvToolAsk(', 'nvToolSent(', 'nvToolDegraded(', 'nvToolNeutral(', 'nvToolRes('];
 
 function blockAfter(pos) {
   const b = PAGE.indexOf('{', pos);
@@ -101,15 +101,34 @@ function topReturns(block) {
 /* ---------- ١+٢: كل أداة إما ليها فرع بيعّلن، أو مكتوبة هنا بالاسم ---------- */
 const rawTools = [];
 const unknownTools = [];
+/* كل مكان بيتنفذ فيه اسم الأداة: الفرع المفرد، الفرع المركّب (a||b)، والفرع المشروط
+   (name==='notify'&&Android.notify). من غير ده ١٥ أداة كانت بتتحسب «مش موجودة» وهي موجودة. */
+function sitesFor(name) {
+  const out = [];
+  const re = /if\(\s*name===?'/g;
+  let m;
+  while ((m = re.exec(PAGE))) {
+    const condEnd = PAGE.indexOf(')', m.index);
+    const cond = PAGE.slice(m.index, condEnd < 0 ? m.index + 200 : condEnd);
+    const names = [...cond.matchAll(/name===?'([a-z0-9_]+)'/g)].map(x => x[1]);
+    if (names.includes(name)) out.push(m.index);
+  }
+  return out;
+}
+
 for (const name of tools) {
-  const m = PAGE.search(new RegExp("if\\(name===?'" + name + "'\\)"));
-  if (m < 0) {
+  const sites = sitesFor(name);
+  if (!sites.length) {
     if (!MODULE_HANDLED[name]) unknownTools.push(name);
     continue;
   }
-  const block = blockAfter(m);
-  const rets = topReturns(block);
-  const raw = rets.filter(r => !DECLARED.some(d => r.includes(d)));
+  const raw = [];
+  for (const pos of sites) {
+    const block = blockAfter(pos);
+    for (const r of topReturns(block)) {
+      if (!DECLARED.some(d => r.includes(d))) raw.push(r);
+    }
+  }
   if (raw.length) rawTools.push(name + ' → ' + raw[0].trim().slice(0, 70));
 }
 if (unknownTools.length) {
