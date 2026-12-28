@@ -143,12 +143,19 @@ interface ModelClient {
     fun decide(system: String, user: String): String
 }
 
+interface CancellableModelClient {
+    fun cancelCurrentRequest()
+}
+
 /** أي مزوّد متوافق مع OpenAI، أو سيرفر محلي (llama.cpp / Ollama) على نفس الجهاز أو الشبكة. */
 open class OpenAiCompatibleClient(
     private val baseUrl: String,
     private val apiKey: String,
     protected val model: String
-) : ModelClient {
+ ) : ModelClient, CancellableModelClient {
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    override fun cancelCurrentRequest() { try { activeConnection?.disconnect() } catch (_: Throwable) { } }
 
     override fun decide(system: String, user: String): String =
         post(ChatPayload.build(model, system, user))
@@ -156,6 +163,7 @@ open class OpenAiCompatibleClient(
     protected fun post(payload: String): String {
         val url = URL(baseUrl.trimEnd('/') + "/chat/completions")
         val conn = url.openConnection() as HttpURLConnection
+        activeConnection = conn
         return try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 20_000
@@ -184,6 +192,7 @@ open class OpenAiCompatibleClient(
         } catch (e: Exception) {
             "فشل الاتصال بمزوّد النموذج: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}"
         } finally {
+            if (activeConnection === conn) activeConnection = null
             conn.disconnect()
         }
     }
@@ -223,6 +232,7 @@ class AgentLoop @JvmOverloads constructor(
 ) {
 
     @Volatile private var cancelled = false
+    @Volatile private var runnerThread: Thread? = null
     @Volatile private var paused = false
     private val pauseMonitor = java.lang.Object()
 
@@ -285,7 +295,12 @@ class AgentLoop @JvmOverloads constructor(
     @Volatile var audit: ActionLog? = null
 
     /** بيوقف الحلقة قبل الخطوة الجاية (بيتنادى من برّه لما الوقت يخلص). */
-    fun cancel() { cancelled = true; synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() } }
+    fun cancel() {
+        cancelled = true
+        (client as? CancellableModelClient)?.cancelCurrentRequest()
+        synchronized(pauseMonitor) { paused = false; pauseMonitor.notifyAll() }
+        runnerThread?.interrupt()
+    }
 
     interface UiController {
         fun screenText(): String
@@ -315,13 +330,21 @@ class AgentLoop @JvmOverloads constructor(
     }
 
     /** أي خطأ من النموذج أو الشاشة بيرجّع رسالة واضحة بدل ما الخيط يموت ساكت. */
-    fun run(task: String, log: (String) -> Unit): String = try {
-        verify(task, runLoop(task, log), log)
-    } catch (e: InterruptedException) {
-        CANCELLED
-    } catch (e: Exception) {
-        log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
-        "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+    fun run(task: String, log: (String) -> Unit): String {
+        runnerThread = Thread.currentThread()
+        return try {
+            verify(task, runLoop(task, log), log)
+        } catch (e: InterruptedException) {
+            CANCELLED
+        } catch (e: Exception) {
+            if (cancelled) CANCELLED else {
+                log("خطأ غير متوقع: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}")
+                "وقفت: حصل خطأ غير متوقع (${e.javaClass.simpleName})."
+            }
+        } finally {
+            runnerThread = null
+            Thread.interrupted()
+        }
     }
 
     /**
