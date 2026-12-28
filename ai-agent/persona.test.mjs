@@ -84,7 +84,7 @@ const tests = {
   t5_engine_reads_the_same_file: `
     const kt = readFileSync(${JSON.stringify(personaKt)}, 'utf8');
     if (kt.indexOf('"persona.json"') < 0) return fail('Persona.kt does not open persona.json');
-    for (const k of ['name', 'tone', 'dialect', 'style', 'sensitive']) {
+    for (const k of ['name', 'tone', 'dialect', 'style', 'sensitive', 'principles', 'responseContract', 'adaptation', 'trustPolicy', 'relationship']) {
       if (kt.indexOf('"' + k + '"') < 0) return fail('Persona.kt ignores the ' + k + ' field');
     }
     if (kt.indexOf('agentSystem') < 0) return fail('Persona.kt does not build the agent prompt');
