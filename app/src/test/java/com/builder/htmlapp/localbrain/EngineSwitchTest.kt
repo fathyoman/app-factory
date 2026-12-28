@@ -39,15 +39,19 @@ class EngineSwitchTest {
     }
 
     @Test
-    fun `a stop that throws does not swallow the save`() {
-        var saved: EngineKind? = null
-        val ok = EngineSwitch.apply(
-            EngineKind.GGUF,
-            stop = { throw IllegalStateException("unload failed") },
-            save = { saved = it; true }
-        )
-        assertTrue(ok)
-        assertEquals(EngineKind.GGUF, saved)
+    fun `a stop failure is propagated and the new choice is not saved`() {
+        var saved = false
+        try {
+            EngineSwitch.apply(
+                EngineKind.GGUF,
+                stop = { throw IllegalStateException("unload failed") },
+                save = { saved = true; true }
+            )
+            throw AssertionError("unload failure was swallowed")
+        } catch (e: IllegalStateException) {
+            assertEquals("unload failed", e.message)
+        }
+        assertFalse("ماينفعش نحفظ اختيار جديد لو تحرير المحرك القديم فشل", saved)
     }
 
     @Test
@@ -72,10 +76,12 @@ class EngineSwitchTest {
         assertTrue("NovaBrain.kt مش موجود", src != null)
         val at = src!!.indexOf("fun setEngineKind")
         assertTrue(at > 0)
-        val body = src.substring(at, minOf(src.length, at + 700))
+        val body = src.substring(at, minOf(src.length, at + 1600))
         assertTrue("التبديل لازم يعدي على EngineSwitch: " + body.take(200), body.contains("EngineSwitch.apply"))
+        assertTrue("التبديل لازم يكون خارج نداء JS المتزامن", body.contains("engineSwitchExecutor.execute"))
         assertTrue("لازم يقفل GGUF", body.contains("GgufBrain.unload()"))
         assertTrue("ولازم يقفل LiteRT", body.contains("LocalBrain.unload()"))
+        assertTrue("لازم ينشر حالة التبديل", src.contains("fun engineSwitchStatus(): String"))
     }
 
     private fun source(rel: String): String? {
