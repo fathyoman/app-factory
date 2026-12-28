@@ -31,7 +31,8 @@ const CODE = [
   sliceLine('var NV_SKILL_LAST='),
   sliceFn('nvBridge'),
   'async ' + sliceFn('nvSkillPersist'),
-  sliceFn('nvSkillResult')
+  sliceFn('nvSkillResult'),
+  sliceSpan('/* NOVA_SKILL_VERIFIED_OVERRIDE */', '</script>')
 ].join('\n');
 
 const TOOLS = [
