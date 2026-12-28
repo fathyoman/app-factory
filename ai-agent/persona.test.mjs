@@ -84,7 +84,7 @@ const tests = {
   t5_engine_reads_the_same_file: `
     const kt = readFileSync(${JSON.stringify(personaKt)}, 'utf8');
     if (kt.indexOf('"persona.json"') < 0) return fail('Persona.kt does not open persona.json');
-    for (const k of ['name', 'tone', 'dialect', 'style', 'sensitive']) {
+    for (const k of ['name', 'tone', 'dialect', 'style', 'sensitive', 'principles', 'responseContract', 'adaptation', 'trustPolicy', 'relationship']) {
       if (kt.indexOf('"' + k + '"') < 0) return fail('Persona.kt ignores the ' + k + ' field');
     }
     if (kt.indexOf('agentSystem') < 0) return fail('Persona.kt does not build the agent prompt');
@@ -110,6 +110,18 @@ const tests = {
     if (globalThis.__picked !== cfg.nameOptions[0]) return fail('picking did not reach the native side: ' + globalThis.__picked);
     if (personaName() !== cfg.nameOptions[0]) return fail('the page kept the old name: ' + personaName());
     pass('the three options plus the current name are buttons, and a pick reaches the phone');`,
+
+  t9_selected_name_is_consistent_in_the_shared_prompt: `
+    const cfg = JSON.parse(readFileSync(${JSON.stringify(personaFile)}, 'utf8'));
+    const selected = { ...cfg, selectedName: cfg.nameOptions[0] };
+    globalThis.NovaPersonality = { normalizeProfile(raw) { return raw && raw.selectedName ? { name: raw.selectedName } : null; } };
+    globalThis.Android = {
+      persona() { return JSON.stringify(cfg); },
+      personalityProfile() { return JSON.stringify(selected); }
+    };
+    const lead = personaLead();
+    if (!lead.startsWith('أنت "' + cfg.nameOptions[0] + '"')) return fail('shared prompt kept the default name: ' + lead.slice(0, 100));
+    pass('the chosen persona name is the same in the base prompt and turn profile');`,
 
   t7_the_page_prompts_use_it: `
     const src = readFileSync(${JSON.stringify(page)}, 'utf8');

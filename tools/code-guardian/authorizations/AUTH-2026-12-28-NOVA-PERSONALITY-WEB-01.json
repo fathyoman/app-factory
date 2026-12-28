@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-28-NOVA-PERSONALITY-WEB-01",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "reason": "Explicit owner request to continue the Nova personality upgrade. This authorization is limited to the single shared prompt page; the change only injects validated persona rules and turn-level response-style guidance. It does not alter microphone capture, audio playback, navigation behavior, tools, or permissions.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-28T07:10:25.979Z",
+  "expires_at": "2026-12-29T07:10:25.979Z",
+  "guard": false
+}

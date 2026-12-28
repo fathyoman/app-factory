@@ -128,3 +128,43 @@ test('a fresh WebView context answers the same identity, with no chat or books i
     assert.equal(engine.identityReply(engine.turn(asset, q), q), null, 'سؤال مركّب اترد عليه بالهوية');
   }
 });
+
+
+test('Nova identifies execution, explanation, comparison and collaborative thinking separately', () => {
+  const cases = [
+    ['اعملها انت وابدأ التنفيذ', 'execute'],
+    ['افتح التطبيق دلوقتي', 'execute'],
+    ['اشرحلي ازاي افتح التطبيق', 'explain'],
+    ['فهمني الفرق بين الطريقتين', 'explain'],
+    ['قارن بين الاختيارين', 'compare'],
+    ['خلينا نفكر في حل للمشكلة', 'think_together'],
+    ['صباح الخير', 'respond']
+  ];
+  for (const [phrase, expected] of cases) assert.equal(engine.turn(asset, phrase).intent, expected, phrase);
+});
+
+test('a direct correction changes Nova behavior instead of defending the previous answer', () => {
+  const t = engine.turn(asset, 'لا، ده مش قصدي، انت فاهمني غلط');
+  assert.equal(t.decision.mode, 'correction');
+  assert.ok(t.guidance.includes('عدّل تفسيرك فورًا'));
+});
+
+test('execution guidance starts action and verification; explanation guidance stays explanatory', () => {
+  const execute = engine.turn(asset, 'ابني التطبيق واختبره');
+  assert.ok(execute.guidance.includes('ابدأ بالخطوة العملية'));
+  assert.ok(execute.guidance.includes('تحقق من النتيجة'));
+  const explain = engine.turn(asset, 'اشرحلي ازاي ابني التطبيق');
+  assert.ok(explain.guidance.includes('اشرح المعنى والطريقة'));
+  assert.ok(!explain.guidance.includes('ابدأ بالخطوة العملية'));
+});
+
+test('expanded personality contract is normalized and survives into the prompt', () => {
+  assert.equal(asset.personality.revision, 3);
+  const t = engine.turn(asset, 'كمل');
+  assert.ok(t.profile.principles.length >= 10);
+  assert.ok(t.profile.responseContract.length >= 10);
+  assert.ok(t.profile.adaptation.length >= 7);
+  assert.ok(t.profile.trustPolicy.length >= 3);
+  assert.ok(t.prompt.includes('صاحبة مبادرة محسوبة'));
+  assert.ok(t.prompt.includes('التصحيح المتكرر'));
+});
