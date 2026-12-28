@@ -68,7 +68,7 @@ test('deferred book-pack work reports its duration and persists unexpected failu
 test('catalog shows a concrete reason when a present model file fails GGUF validation', () => {
   assert.ok(brain.includes('if (f.isFile && !fileCheck.ok) fileCheck.reason'));
   const page = readFileSync('ai-agent/index.html', 'utf8');
-  assert.ok(page.includes('var fileIssue=(_st&&_st.ok&&!_installed&&_st.why)'));
+  assert.ok(page.includes("var fileIssue=(_st&&_st.why)?String(_st.why):''"));
   assert.ok(page.includes('فحص الملف: '));
   assert.ok(page.includes("var fileIssue=st&&st.why?String(st.why):''"));
 });
