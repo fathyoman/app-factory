@@ -10014,7 +10014,7 @@ async function runToolInner(name,args){
     }
     if(name==='selfmap'){return nvToolOk(selfLookup(args&&args.about));}
     if(name==='list_notes'){
-      var notes=[];try{notes=JSON.parse(localStorage.getItem('aiNotes')||'[]');}catch(e){}
+      var notes=[];try{var raw=localStorage.getItem('aiNotes');notes=raw===null?[]:JSON.parse(raw);if(!Array.isArray(notes)||!notes.every(function(n){return n&&typeof n.text==='string';}))return nvToolFail('tool_error','سجل الملاحظات غير سليم؛ ما اعتبرهوش فاضي.');}catch(e){return nvToolFail('tool_error','مش قادر أقرا سجل الملاحظات: '+String((e&&e.name)||'خطأ قراءة')+'.');}
       if(!notes.length){return nvToolOk('مفيش ملاحظات محفوظة');}
       return nvToolOk(notes.slice(-20).map(function(n,i){return (i+1)+'. '+n.text;}).join('\n'));
     }
