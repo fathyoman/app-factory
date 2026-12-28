@@ -427,9 +427,44 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         } catch (t: Throwable) { BrainNetLine.UNKNOWN }
     }
 
+    /*
+     * The status bridge is called synchronously by WebView while drawing the model picker.
+     * A full status build walks GGUF headers and probes RAM/storage; doing that on the bridge
+     * thread freezes chat input and makes model selection look like an app hang.
+     * Return the last snapshot immediately and refresh it on a worker. The first call returns
+     * an explicit CHECKING state instead of blocking the UI or pretending the model is absent.
+     */
+    @Volatile private var cachedStatusJson: String =
+        "{\"state\":\"CHECKING\",\"engine\":\"CHECKING\",\"ready\":false,\"checking\":true,\"reason\":\"جاري فحص حالة الموديل في الخلفية\"}"
+    @Volatile private var statusRefreshAt: Long = 0L
+    private val statusRefreshQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - statusRefreshAt >= 1000L && statusRefreshQueued.compareAndSet(false, true)) {
+            statusRefreshAt = now
+            Thread({
+                try {
+                    cachedStatusJson = buildStatusJson()
+                } catch (t: Throwable) {
+                    cachedStatusJson = JSONObject()
+                        .put("state", "ERROR")
+                        .put("engine", "ERROR")
+                        .put("ready", false)
+                        .put("checking", false)
+                        .put("reason", "فشل فحص حالة الموديل: " + t.javaClass.simpleName + ": " + (t.message ?: ""))
+                        .toString()
+                } finally {
+                    statusRefreshQueued.set(false)
+                }
+            }, "nova-model-status").apply { isDaemon = true }.start()
+        }
+        return cachedStatusJson
+    }
+
+    private fun buildStatusJson(): String {
         val out = JSONObject()
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
@@ -592,17 +627,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
      * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
      * showed state READY, ready false, a perfect file and an empty error - that deadlock.
      */
-    fun ready(): Boolean = if (trusted.ok()) try {
-        /* الملف اللي بيتقرا هو ملف المحرك المختار: قراية GGUF مهما كان المحرك كانت بتقول «مش منزّل»
-           على ملف Gemma موجود، والمسار المحلي بيتقفل بلا سبب. */
-        EngineReady.forKind(
-            EngineChoice.get(app),
-            ggufReady = { GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready },
-            litertlmReady = { BrainModelInstall(app).state().ready }
-        )
-    } catch (t: Throwable) {
-        false
-    } else false
+    fun ready(): Boolean {
+        if (!trusted.ok()) return false
+        return try { JSONObject(statusJson()).optBoolean("ready", false) }
+        catch (_: Throwable) { false }
+    }
 
     /**
      * The one tap. Downloads the pinned file, resuming a part file when there is one.
