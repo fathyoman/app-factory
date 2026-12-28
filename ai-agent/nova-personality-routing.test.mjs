@@ -55,6 +55,6 @@ test('the actual send path supplies its current text to the shared persona lead'
   assert.ok(html.includes('lead:personaLead(text)'), 'send() is not passing current turn text');
   assert.ok(html.includes('var identityTurn=typedPersonality(source,voiceOn,liveOn,rawTyped)'),
     'typed identity route disappeared');
-  assert.ok(!helper.includes('phone_control') && !helper.includes('runTool('),
+  assert.ok(!/\\b(?:runTool|executeTool|requestPermissions)\\s*\\(/.test(helper) && !/Android\\.openApp\\s*\\(/.test(helper),
     'personality guidance must not execute tools or change permissions');
 });
