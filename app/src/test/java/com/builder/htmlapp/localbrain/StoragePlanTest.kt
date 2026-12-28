@@ -154,7 +154,7 @@ class StoragePlanTest {
         val map = StoragePlan.sizes(null, null, null, null, null, null, files)
         assertEquals(120L, map["logs"]!!.first)
         assertEquals(1, map["logs"]!!.second)
-        assertEquals(1020L, map["files"]!!.first)
+        assertEquals(900L, map["files"]!!.first)
     }
 
     @Test fun files_row_excludes_the_named_subfolders_to_avoid_double_counting() {
