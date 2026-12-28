@@ -173,16 +173,22 @@
       /* المثبّت على الموبايل بيغيّر درجة الدماغ نفسها، وإلا كان التثبيت كلام على الشاشة بس. */
       if (p.provider === 'local') {
         var b = root.NovaBrain;
+        var oldTier = null;
+        try { oldTier = localStorage.getItem('aiBrainTier'); } catch (e) {}
         try {
           if (!b || typeof b.setTier !== 'function') {
             throw new Error('جسر الموديلات المحلية غير متاح في النسخة الحالية.');
           }
+          localStorage.setItem('aiBrainTier', p.model || 'auto');
           var accepted = b.setTier(p.model || 'auto');
           if (accepted === false) {
             throw new Error('نوفا رفضت اختيار الموديل. راجع قائمة الموديلات وحالة الملف ثم حاول تاني.');
           }
-          localStorage.setItem('aiBrainTier', p.model || 'auto');
         } catch (e) {
+          try {
+            if (oldTier === null) { localStorage.removeItem('aiBrainTier'); }
+            else { localStorage.setItem('aiBrainTier', oldTier); }
+          } catch (restoreError) {}
           var why = (e && e.message) ? e.message : String(e || 'سبب غير معروف');
           if (typeof addStep === 'function') { addStep('تعذر تغيير الموديل: ' + why); }
           if (root.nvSay) { nvSay('تعذر تغيير الموديل: ' + why); }
