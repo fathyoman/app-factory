@@ -57,6 +57,8 @@ public final class ScreenProviderAuditActivity extends Activity {
                         .append("المزود: ").append(e.optString("provider", "غير معروف")).append("\n")
                         .append("التطبيق: ").append(e.optString("foreground_package", "غير معروف")).append("\n")
                         .append("طريقة الالتقاط: ").append(e.optString("capture_mode", "غير معروف")).append("\n")
+                        .append("الحدث: ").append(e.optString("purpose", "غير معروف")).append("\n")
+                        .append("النتيجة: ").append(e.optString("status", "تم تجهيز الصورة")).append("\n")
                         .append("العناصر المرقمة: ").append(e.optInt("numbered_elements")).append("\n")
                         .append("إخفاء الحقول الحساسة: ").append(e.optBoolean("masked_editable_and_sensitive_bounds") ? "تم" : "غير مؤكد").append("\n")
                         .append("SHA-256: ").append(e.optString("sha256", "")).append("\n");
