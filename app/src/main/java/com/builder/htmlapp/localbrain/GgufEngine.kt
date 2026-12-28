@@ -87,6 +87,11 @@ class GgufEngine(
             return want.coerceIn(N_CTX, maxOf(N_CTX, ceiling))
         }
 
+        /** A runtime window can be smaller than the phone ceiling, never larger than model training. */
+        fun contextWithinTraining(requested: Int, contextTrain: Int): Int =
+            if (contextTrain > 0) minOf(requested.coerceAtLeast(1), contextTrain)
+            else requested.coerceAtLeast(1)
+
         /**
          * How many cores the model gets: two fewer than the phone has, never more than six.
          *
@@ -233,7 +238,11 @@ class GgufEngine(
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, MAX_MAX_TOKENS)
         modelPathRef.set(modelPath)
         val file = File(modelPath)
-        val startCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
+        val requestedCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
+        /* RAM planning already reads context_length from the GGUF. Runtime must honor that same
+           training ceiling too; a larger phone/setting cannot make the model know longer context. */
+        val trainedCtx = GgufMeta.read(file)?.contextTrain ?: 0
+        val startCtx = contextWithinTraining(requestedCtx, trainedCtx)
         nCtxNow = startCtx
         log("opening with context " + startCtx + " (ceiling " + ceiling() + ", tier " + pin.tier + ")")
         val e = slotBound(create(file, startCtx, threads) { candidate -> GgufCheck.check(candidate, pin).ok })
