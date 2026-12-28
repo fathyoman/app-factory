@@ -74,6 +74,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     /** How many jobs the page walked away from, and how many were superseded. Read by the report. */
     private val abandonedJobs = AtomicInteger(0)
     private val supersededJobs = AtomicInteger(0)
+    @Volatile private var loadWorkerError: String = ""
 
     /**
      * What the page is waiting on, if anything: for the diagnostic line and for the busy answer. The
@@ -319,8 +320,15 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 return out.toString()
             }
             /* الرفض من غير سبب ظاهر كان بيخلّي الشاشة تقول «ما بدأش» للأبد. هنا بنقول السبب. */
+            loadWorkerError = ""
             bridge.execute {
-                try { mgr.load() } catch (_: Throwable) {}
+                try {
+                    val result = mgr.load()
+                    if (result is LoadResult.Failed) loadWorkerError = result.reason
+                } catch (t: Throwable) {
+                    loadWorkerError = "تعذر بدء تحميل المحرك: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(180)}"
+                    android.util.Log.e("NovaBrain", loadWorkerError, t)
+                }
             }
             out.put("started", true)
             out.toString()
@@ -534,6 +542,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
             out.put("backendInUse", mgr.backendInUse())
             out.put("lastError", mgr.lastError ?: "")
+            out.put("loadWorkerError", loadWorkerError)
             /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
             out.put("genPenalty", GenTuning.penalty)
             out.put("genLastN", GenTuning.lastN)
