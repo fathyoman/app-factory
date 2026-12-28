@@ -78,3 +78,18 @@ test('the prompt lead names the owner too, so a reply does not start from a gues
   assert.ok(body.includes('فتحي محمد'), 'personaLead does not name the owner');
   assert.ok(body.includes('ماتناديهوش باسم من عندك'), 'personaLead does not forbid inventing a name');
 });
+
+
+test('the versioned personality contract reaches the shared prompt lead used by non-typed routes', () => {
+  const page = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const i = page.indexOf('function personaLead(){');
+  const end = page.indexOf('\nfunction ', i + 20);
+  assert.ok(i >= 0 && end > i, 'personaLead boundaries are missing');
+  const body = page.slice(i, end);
+  assert.ok(body.includes('readPersonalityProfile()'), 'shared prompt does not read the validated profile');
+  assert.ok(body.includes('NovaPersonality.normalizeProfile(_rawPersona)'), 'shared prompt does not validate the profile');
+  for (const key of ['principles', 'responseContract', 'adaptation', 'trustPolicy']) {
+    assert.ok(body.includes('_sharedPersona.' + key), 'shared prompt omits ' + key);
+  }
+  assert.ok(body.includes('if(_sharedPersona)'), 'invalid/missing profile could alter legacy prompt');
+});
