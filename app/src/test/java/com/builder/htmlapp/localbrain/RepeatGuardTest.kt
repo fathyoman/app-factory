@@ -35,6 +35,15 @@ class RepeatGuardTest {
         assertTrue(v.detail.contains("twice"))
     }
 
+    @Test fun a_refrain_returning_in_a_later_verse_is_not_mistaken_for_a_loop() {
+        val refrain = "يا رب صل على النبي واغفر لنا وارحمنا"
+        val answer = refrain + ". " +
+            "والقلب يرجو رحمة الرحمن في كل حين. " +
+            "نسأل الله سترًا وعفوًا ورضوانًا. " +
+            refrain + "."
+        assertEquals(RepeatGuard.Stage.NONE, RepeatGuard.inspect(question, answer).stage)
+    }
+
     @Test fun a_repeated_segment_that_is_not_a_whole_sentence_is_caught() {
         /* نفس الـ٨ كلمات مرتين جوّه جملة طويلة، من غير ما تتكرر جملة كاملة. */
         val segment = "ثم قال الشيخ في كتابه إن القلب يصفو بذكر الله وحده"
