@@ -55,6 +55,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val bridge = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
+    /* تبديل المحرك عملية تحرير ذاكرة native وقد تنتظر نهاية توليد قائم؛ لا تنفذ داخل نداء JS المتزامن. */
+    private val engineSwitchExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-engine-switch").apply { isDaemon = true }
+    }
+    private val engineSwitchLock = Any()
+    @Volatile private var engineSwitchState = "idle"
+    @Volatile private var engineSwitchTarget = ""
+    @Volatile private var engineSwitchError = ""
     private val jobIds = AtomicInteger(0)
     private val jobLock = Any()
     private var jobId = 0
@@ -380,14 +388,52 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun setEngineKind(id: String): Boolean {
         if (!trusted.ok()) return false
         val kind = EngineKind.of(id)
-        return EngineSwitch.apply(
-            kind,
-            stop = {
-                try { GgufBrain.unload() } catch (_: Throwable) {}
-                try { LocalBrain.unload() } catch (_: Throwable) {}
-            },
-            save = { EngineChoice.set(app, it) }
-        )
+        synchronized(engineSwitchLock) {
+            if (engineSwitchState == "switching") return engineSwitchTarget == kind.id
+            engineSwitchState = "switching"
+            engineSwitchTarget = kind.id
+            engineSwitchError = ""
+        }
+        return try {
+            engineSwitchExecutor.execute {
+                var ok = false
+                var why = ""
+                try {
+                    ok = EngineSwitch.apply(
+                        kind,
+                        stop = {
+                            GgufBrain.unload()
+                            LocalBrain.unload()
+                        },
+                        save = { EngineChoice.set(app, it) }
+                    )
+                    if (!ok) why = "تعذّر حفظ اختيار المحرك في إعدادات التطبيق."
+                } catch (t: Throwable) {
+                    why = t.javaClass.simpleName + ": " + t.message.orEmpty().take(180)
+                }
+                synchronized(engineSwitchLock) {
+                    engineSwitchState = if (ok) "ready" else "error"
+                    engineSwitchError = why
+                }
+            }
+            true
+        } catch (t: Throwable) {
+            synchronized(engineSwitchLock) {
+                engineSwitchState = "error"
+                engineSwitchError = "تعذّر بدء تبديل المحرك: " + t.javaClass.simpleName + ": " + t.message.orEmpty().take(160)
+            }
+            false
+        }
+    }
+
+    /** حالة تبديل المحرك؛ الصفحة تستعلم عنها بدل ما تحبس خيطها أثناء تحرير ذاكرة JNI. */
+    @JavascriptInterface
+    fun engineSwitchStatus(): String {
+        if (!trusted.ok()) return ""
+        synchronized(engineSwitchLock) {
+            return JSONObject().put("state", engineSwitchState)
+                .put("target", engineSwitchTarget).put("error", engineSwitchError).toString()
+        }
     }
 
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
