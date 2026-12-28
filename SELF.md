@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 18 شاشة · 201 زرار · 18 جسر · 29 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 18 شاشة · 201 زرار · 18 جسر · 30 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (18)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -42,11 +42,11 @@
   - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1697
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:3998
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:3987
   - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13828
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:13817
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:16661
+- **الشاشة الحية** (live) — ai-agent/index.html:16650
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -259,29 +259,29 @@
 ## الجسور (18)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:569 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:588 |
-| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:589 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:592 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:597 |
-| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:602 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:605 |
-| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:608 |
-| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:611 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:614 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:619 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:623 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:624 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:627 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:647 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:648 |
-| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:650 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:660 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:547 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:566 |
+| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:567 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:570 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:575 |
+| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:580 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:583 |
+| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:586 |
+| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:589 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:592 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:597 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:601 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:602 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:605 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:625 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:626 |
+| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:628 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:638 |
 
 ### طرق الجسور
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
-- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
+- **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean
 - **NovaDesktop** (app/src/main/java/com/builder/htmlapp/desktop/NovaDesktopBridge.kt): status, pair, forget, call
 - **NovaRecall** (app/src/main/java/com/builder/htmlapp/localbrain/NovaRecall.kt): add, addBatch, count, day, daysCount, search, fts, factAdd, factActive, stats
 - **NovaMemory** (app/src/main/java/com/builder/htmlapp/localbrain/MemoryBridge.kt): index, indexBatch, search, status, embedState, embedProgress, embedInstall, selfImageOwner, selfImageSave, selfImage, selfTest, clearBrain
@@ -294,7 +294,7 @@
 - **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, promiseCommand, memoryCommand, gateDecide, gateRevoke
 - **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): command, start, stop, requestMic, isOn, status
 
-## الصلاحيات (29)
+## الصلاحيات (30)
 | id | label | where |
 |---|---|---|
 | INTERNET | android.permission.INTERNET | app/src/main/AndroidManifest.xml:3 |
@@ -314,18 +314,19 @@
 | ACCESS_FINE_LOCATION | android.permission.ACCESS_FINE_LOCATION | app/src/main/AndroidManifest.xml:17 |
 | ACCESS_COARSE_LOCATION | android.permission.ACCESS_COARSE_LOCATION | app/src/main/AndroidManifest.xml:18 |
 | WRITE_EXTERNAL_STORAGE | android.permission.WRITE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:19 |
-| QUERY_ALL_PACKAGES | android.permission.QUERY_ALL_PACKAGES | app/src/main/AndroidManifest.xml:20 |
-| WAKE_LOCK | android.permission.WAKE_LOCK | app/src/main/AndroidManifest.xml:21 |
-| FOREGROUND_SERVICE | android.permission.FOREGROUND_SERVICE | app/src/main/AndroidManifest.xml:22 |
-| FOREGROUND_SERVICE_DATA_SYNC | android.permission.FOREGROUND_SERVICE_DATA_SYNC | app/src/main/AndroidManifest.xml:23 |
-| FOREGROUND_SERVICE_SPECIAL_USE | android.permission.FOREGROUND_SERVICE_SPECIAL_USE | app/src/main/AndroidManifest.xml:24 |
-| SYSTEM_ALERT_WINDOW | android.permission.SYSTEM_ALERT_WINDOW | app/src/main/AndroidManifest.xml:25 |
-| READ_CONTACTS | android.permission.READ_CONTACTS | app/src/main/AndroidManifest.xml:26 |
-| READ_CALENDAR | android.permission.READ_CALENDAR | app/src/main/AndroidManifest.xml:27 |
-| READ_MEDIA_IMAGES | android.permission.READ_MEDIA_IMAGES | app/src/main/AndroidManifest.xml:28 |
-| READ_MEDIA_VIDEO | android.permission.READ_MEDIA_VIDEO | app/src/main/AndroidManifest.xml:29 |
-| MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:30 |
-| REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:31 |
+| READ_EXTERNAL_STORAGE | android.permission.READ_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:22 |
+| QUERY_ALL_PACKAGES | android.permission.QUERY_ALL_PACKAGES | app/src/main/AndroidManifest.xml:23 |
+| WAKE_LOCK | android.permission.WAKE_LOCK | app/src/main/AndroidManifest.xml:24 |
+| FOREGROUND_SERVICE | android.permission.FOREGROUND_SERVICE | app/src/main/AndroidManifest.xml:25 |
+| FOREGROUND_SERVICE_DATA_SYNC | android.permission.FOREGROUND_SERVICE_DATA_SYNC | app/src/main/AndroidManifest.xml:26 |
+| FOREGROUND_SERVICE_SPECIAL_USE | android.permission.FOREGROUND_SERVICE_SPECIAL_USE | app/src/main/AndroidManifest.xml:27 |
+| SYSTEM_ALERT_WINDOW | android.permission.SYSTEM_ALERT_WINDOW | app/src/main/AndroidManifest.xml:28 |
+| READ_CONTACTS | android.permission.READ_CONTACTS | app/src/main/AndroidManifest.xml:29 |
+| READ_CALENDAR | android.permission.READ_CALENDAR | app/src/main/AndroidManifest.xml:30 |
+| READ_MEDIA_IMAGES | android.permission.READ_MEDIA_IMAGES | app/src/main/AndroidManifest.xml:31 |
+| READ_MEDIA_VIDEO | android.permission.READ_MEDIA_VIDEO | app/src/main/AndroidManifest.xml:32 |
+| MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
+| REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
 ## الإعدادات (localStorage) (134)
 | id |
