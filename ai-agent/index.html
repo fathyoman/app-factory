@@ -5793,7 +5793,7 @@ async function nvSkillPersist(d,draft){
     }
     var again='';
     try{again=String(Android.skillRead(out.id)||'');}catch(e){again='';}
-    var norm=function(x){return String(x==null?'':x).replace(/\\s+/g,' ').trim();};
+    var norm=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim();};
     if(!again||norm(again)!==norm(d.text)){
       var e2=new Error(again?'الملف اتكتب لكن محتواه بعد إعادة القراءة مختلف':'الملف اتكتب لكن إعادة قراءته فشلت أو رجعت نصًا فارغًا');
       e2.nvWhy=e2.message;throw e2;
@@ -5830,7 +5830,7 @@ function nvSkillResult(saved,d){
   lines.push('التعليمات: '+d.text);
   if(d.removed&&d.removed.length){lines.push('شلت '+d.removed.length+' سطر فيهم كود أو أوامر ('+nvSkillRemovedWhy(d)+') — المهارة النصية لا تشغّل كودًا.');}
   if(d.missing&&d.missing.length){lines.push('وفيها خطوة بأداة مش موجودة عندي ('+d.missing.join(', ')+') — الخطوة دي غير قابلة للتنفيذ حاليًا.');}
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 
 /* ===== UI ===== */
