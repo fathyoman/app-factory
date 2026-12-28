@@ -68,6 +68,7 @@ class SeeWithMeService : Service() {
     private var audio: AudioSession? = null
     @Volatile private var busy = false
     @Volatile private var bargeInReady = false
+    @Volatile private var echoWarningShown = false
     private var speakingUntil = 0L
     private var stopped = false
 
@@ -177,7 +178,13 @@ class SeeWithMeService : Service() {
             this,
             dir,
             { file, _, pcm -> onVoice(file, pcm) },
-            { msg -> note(msg) },
+            { msg ->
+                note(msg)
+                if (msg.contains("غير متاح") && !echoWarningShown) {
+                    echoWarningShown = true
+                    handler.post { if (!stopped) say("مش هسمعك وأنا بتكلم على الجهاز ده.") }
+                }
+            },
             { enabled -> bargeInReady = enabled }
         )
         audio = session
