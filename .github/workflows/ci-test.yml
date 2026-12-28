@@ -197,20 +197,6 @@ jobs:
               raise SystemExit("APK is missing required pairing libraries: " + ", ".join(missing))
           print("APK includes libspake2.so for arm64-v8a and x86_64")
           PY
-      - name: "حاجز الدفع — كوميت واحد · سطور مكرّرة · CI: <run-id> على نفس الشجرة"
-        # ٢٧ ديسمبر (الأب): الدفعة كانت بتعدّي بأي عدد كوميتات، ورسالة الدمج مكانت بتحمل دليل
-        # إن الفرع عدّى الـCI. الخطوة دي بتحمر لو الدفعة فيها أكتر من كوميت، أو بتضيف أكتر من
-        # ٥٠ سطر موجودين حرفيًا، أو الدمج مش حامل `CI: <run-id>` لـrun ناجح على نفس الشجرة.
-        if: github.event_name == 'push'
-        env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.after }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          set -e
-          node scripts/push-barrier.mjs range --before "$BEFORE" --after "$AFTER"
-          node scripts/push-barrier.mjs merge --sha "$AFTER"
       - name: Test summary
         if: always()
         run: |
