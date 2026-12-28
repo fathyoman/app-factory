@@ -156,11 +156,23 @@
       try { if (root.nvSetMode) { nvSetMode('single'); } } catch (e) {}
       /* المثبّت على الموبايل بيغيّر درجة الدماغ نفسها، وإلا كان التثبيت كلام على الشاشة بس. */
       if (p.provider === 'local') {
+        var b = root.NovaBrain;
         try {
+          if (!b || typeof b.setTier !== 'function') {
+            throw new Error('جسر الموديلات المحلية غير متاح في النسخة الحالية.');
+          }
+          var accepted = b.setTier(p.model || 'auto');
+          if (accepted === false) {
+            throw new Error('نوفا رفضت اختيار الموديل. راجع قائمة الموديلات وحالة الملف ثم حاول تاني.');
+          }
           localStorage.setItem('aiBrainTier', p.model || 'auto');
-          var b = root.NovaBrain;
-          if (b && b.setTier) { b.setTier(p.model || 'auto'); }
-        } catch (e) {}
+        } catch (e) {
+          var why = (e && e.message) ? e.message : String(e || 'سبب غير معروف');
+          if (typeof addStep === 'function') { addStep('تعذر تغيير الموديل: ' + why); }
+          if (root.nvSay) { nvSay('تعذر تغيير الموديل: ' + why); }
+          save(was ? parse(was) : null);
+          return;
+        }
       }
     } else {
       clear();
