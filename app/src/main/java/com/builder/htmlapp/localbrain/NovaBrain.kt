@@ -55,6 +55,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val bridge = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
+    /* Model close/unmap can take seconds on a phone. Never run it on the WebView's
+       synchronous JavascriptInterface thread. Keep this executor separate from inference jobs. */
+    private val engineSwitchWorker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-engine-switch").apply { isDaemon = true }
+    }
+    private val engineSwitchTask = EngineSwitchTask()
     private val jobIds = AtomicInteger(0)
     private val jobLock = Any()
     private var jobId = 0
@@ -372,22 +378,37 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     /**
-     * Switches the engine. The running engine is stopped and its slot released BEFORE the new choice
-     * is saved: saving first left the old manager holding the heavy-model slot, so the local replies
-     * stopped until the app was restarted.
+     * Starts a switch and returns immediately to JavaScript. Native model close/unmap is not a
+     * UI operation: doing it inline here blocks the WebView's only input/render thread.
      */
     @JavascriptInterface
     fun setEngineKind(id: String): Boolean {
         if (!trusted.ok()) return false
         val kind = EngineKind.of(id)
-        return EngineSwitch.apply(
-            kind,
+        return engineSwitchTask.start(
+            kind = kind,
+            executor = engineSwitchWorker,
             stop = {
-                try { GgufBrain.unload() } catch (_: Throwable) {}
-                try { LocalBrain.unload() } catch (_: Throwable) {}
+                GgufBrain.unload()
+                LocalBrain.unload()
             },
-            save = { EngineChoice.set(app, it) }
+            save = { EngineChoice.set(app, it) },
+            onComplete = { ok, reason ->
+                val message = JSONObject.quote(reason ?: "")
+                post("window.__onNovaEngineSwitch && window.__onNovaEngineSwitch(" + ok + "," + message + ");")
+            }
         )
+    }
+
+    /** Status for the UI while a native engine is being released and replaced. */
+    @JavascriptInterface
+    fun engineSwitchStatus(): String {
+        if (!trusted.ok()) return ""
+        return JSONObject()
+            .put("switching", engineSwitchTask.running)
+            .put("engineKind", EngineChoice.get(app).id)
+            .put("error", engineSwitchTask.lastError ?: "")
+            .toString()
     }
 
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
