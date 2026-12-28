@@ -14,7 +14,8 @@
   "expires_at": "2026-12-29T01:40:00+02:00",
   "guard": false,
   "accept": {
-    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "4beb438441f9230ab861a5407ebd74787d9f9bb93027d27c5b31b83ed0c428df"
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "4beb438441f9230ab861a5407ebd74787d9f9bb93027d27c5b31b83ed0c428df",
+    "app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt": "10992ccb309573c9efefa3c9499595fb008a8bca05106deaae4414c2d47aeb1b"
   },
   "owner_authorization": "طلب مباشر من المالك: «طب ما تخش على المصنع وظبط انت الاخطاء دي» ثم «كمل»؛ يشمل منع الشبكة في وضع الأوفلاين ومشاركة محرك GGUF نفسه بين الوكيل والشات لتجنب فتح محرك JNI ثانٍ. لا دمج ولا نشر دون مراجعة."
 }
