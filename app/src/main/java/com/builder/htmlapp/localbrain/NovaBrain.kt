@@ -786,7 +786,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     out.put("bytesOnDisk", onDisk)
                     val fileCheck = GgufCheck.check(f, r.pin)
                     out.put("installed", fileCheck.ok)
-                    out.put("why", if (fileCheck.ok) "" else fileCheck.reason)
+                    out.put("why", if (f.isFile && !fileCheck.ok) fileCheck.reason else "")
                     out.put("chosen", GgufBrain.tierOverride(app) == r.pin.tier)
                 }
             }
