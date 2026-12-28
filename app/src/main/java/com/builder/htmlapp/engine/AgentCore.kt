@@ -308,6 +308,7 @@ class AgentLoop @JvmOverloads constructor(
         fun awaitSettle(timeoutMs: Long): Boolean = true
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
         fun screenshotBase64(provider: String): String? = null
+        fun recordScreenshotProviderResult(provider: String, success: Boolean) {}
         fun tap(index: Int): Boolean
         /** Which read of the screen the last [screenText] came from; a press carries it back. */
         fun screenVersion(): Long = 0L
@@ -527,7 +528,10 @@ class AgentLoop @JvmOverloads constructor(
         """.trimIndent()
         val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
-            vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
+            val reply = vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
+            val success = !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
+            ui.recordScreenshotProviderResult(vision.providerLabel(), success)
+            reply
         } else {
             client.decide(system, prompt)
         }
