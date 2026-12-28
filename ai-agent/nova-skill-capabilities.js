@@ -6,7 +6,8 @@
 (function(root){
  'use strict';
  var SCHEMA=1,KEY='nova.skill.capabilities.v1',MAX_STEPS=20,MAX_BYTES=12000,NAME=/^[a-zA-Z][a-zA-Z0-9_-]{1,39}$/;
- function plain(o){if(!o||typeof o!=='object'||Array.isArray(o))return false;var p=Object.getPrototypeOf(o);return p===Object.prototype||p===null;}
+ function plain(o){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.prototype.toString.call(o)==='[object Object]';}
+ function jsonValue(v,depth){if(depth>12)return false;if(v===null||typeof v==='string'||typeof v==='boolean')return true;if(typeof v==='number')return isFinite(v);if(Array.isArray(v))return v.every(function(x){return jsonValue(x,depth+1);});if(!plain(v))return false;return Object.keys(v).every(function(k){return jsonValue(v[k],depth+1);});}
  function copy(v){try{return JSON.parse(JSON.stringify(v));}catch(e){return null;}}
  function size(s){return unescape(encodeURIComponent(String(s))).length;}
  function create(opts){
@@ -24,7 +25,7 @@
    if(!desc||desc.length>500)return {ok:false,code:'invalid_description'};
    if(!Array.isArray(s.steps)||!s.steps.length||s.steps.length>MAX_STEPS)return {ok:false,code:'invalid_steps'};
    var steps=[];
-   for(var i=0;i<s.steps.length;i++){var st=s.steps[i];if(!plain(st)||!NAME.test(String(st.tool||'')))return {ok:false,code:'invalid_step',index:i};var cap=inv.tools.find(function(t){return t.name===st.tool;});if(!cap||cap.status!=='executable')return {ok:false,code:'tool_not_executable',tool:String(st.tool||''),index:i};var args=st.args==null?{}:st.args;if(!plain(args))return {ok:false,code:'invalid_args',index:i};var a=copy(args);if(!a)return {ok:false,code:'invalid_args',index:i};steps.push({tool:st.tool,args:a});}
+   for(var i=0;i<s.steps.length;i++){var st=s.steps[i];if(!plain(st)||!NAME.test(String(st.tool||'')))return {ok:false,code:'invalid_step',index:i};var cap=inv.tools.find(function(t){return t.name===st.tool;});if(!cap||cap.status!=='executable')return {ok:false,code:'tool_not_executable',tool:String(st.tool||''),index:i};var args=st.args==null?{}:st.args;if(!plain(args)||!jsonValue(args,0))return {ok:false,code:'invalid_args',index:i};var a=copy(args);if(!a)return {ok:false,code:'invalid_args',index:i};steps.push({tool:st.tool,args:a});}
    var skill={schema:SCHEMA,id:'skill_'+name,name:name,description:desc,steps:steps,createdAt:Number(s.now)||Date.now()};if(size(JSON.stringify(skill))>MAX_BYTES)return {ok:false,code:'too_large'};return {ok:true,skill:skill};
   }
   async function testSkill(skill,adapter){
