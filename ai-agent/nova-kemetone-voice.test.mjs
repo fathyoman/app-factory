@@ -33,7 +33,8 @@ check(!!speak, 'speakReply موجودة');
 check(/NativeKemetone/.test(speak || ''), 'speakReply بتحاول الصوت المصري');
 check(/kemetoneOn\(\)/.test(speak || ''), 'والباب بيتفتح بالمفتاح مش بالصدفة');
 check(/NativeKemetone\.isReady\(\)/.test(speak || ''), 'ومابتستخدمهوش غير لما يكون جاهز فعلًا');
-check(/NativeKemetone\.status\(\)/.test(speak || '') && /الصوت المصري مش جاهز/.test(speak || '') && /addStep/.test(speak || ''), 'عدم جاهزية KemeTone بيعرض stage/error للمستخدم قبل الـfallback');
+const kWait = fn(page, 'nvKemetoneLoadThenSpeak');
+check(/NativeKemetone\.status\(\)/.test(kWait || '') && /الصوت المصري مش جاهز/.test(kWait || '') && /addStep/.test(kWait || '') && /nvKemetoneLoadThenSpeak/.test(speak || ''), 'عدم جاهزية KemeTone بيعرض stage/error للمستخدم قبل الـfallback');
 
 /* ---- order: Egyptian first, Jordanian right after as the fallback ---- */
 const kem = (speak || '').indexOf('NativeKemetone');
