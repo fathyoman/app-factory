@@ -15,8 +15,15 @@ class LocalLlamaClientTest {
     @Test fun buildsChatMlAndCutsAtEndToken() {
         val f = Fake(); val c = LocalLlamaClient(f)
         assertEquals("tap 3", c.decide("be brief", "what now"))
-        assertTrue(f.lastPrompt.startsWith("<|im_start|>system\nbe brief<|im_end|>"))
+        assertTrue(f.lastPrompt.contains("<|im_start|>system\nbe brief\n/no_think<|im_end|>"))
         assertTrue(f.lastPrompt.endsWith("<|im_start|>assistant\n"))
+    }
+
+    @Test fun qwen3ThinkingIsDisabledAndRemovedBeforeTheAgentParsesJson() {
+        val f = Fake(reply = "<think>reasoning that must stay hidden</think>{\"action\":\"done\"}<|im_end|>")
+        val answer = LocalLlamaClient(f).decide("انت نوفا", "خلص المهمة")
+        assertTrue(f.lastPrompt.contains("/no_think"))
+        assertEquals("{\"action\":\"done\"}", answer)
     }
 
     @Test fun missingEngineThrowsSoFallbackCanTakeOver() {
