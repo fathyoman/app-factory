@@ -143,12 +143,6 @@ interface ModelClient {
     fun decide(system: String, user: String): String
 }
 
-/** Optional visual capability. The label is included in the local screenshot audit. */
-interface ImageModelClient : ModelClient {
-    fun decideWithImage(system: String, user: String, imageBase64: String): String
-    fun providerLabel(): String = "OpenAI-compatible"
-}
-
 interface CancellableModelClient {
     fun cancelCurrentRequest()
 }
