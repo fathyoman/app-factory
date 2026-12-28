@@ -56,3 +56,10 @@ test('model download service start, network-watch and preflight failures are per
   assert.ok(service.includes('failureMessage("فحص ملف الموديل قبل التنزيل", t)'));
   assert.ok(service.includes('putString("error", message)'));
 });
+
+test('deferred book-pack work reports its duration and persists unexpected failures', () => {
+  const sufi = readFileSync('app/src/main/java/com/builder/htmlapp/sufi/SufiPack.kt', 'utf8');
+  assert.ok(sufi.includes('sufi_pack_done_ms='));
+  assert.ok(sufi.includes('sufi_pack_failed_ms='));
+  assert.ok(sufi.includes('fail(app, why)'));
+});
