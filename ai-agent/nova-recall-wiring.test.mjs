@@ -15,7 +15,7 @@ const bridge = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder
 const activity = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
 
 function grab(start, end) {
-  const i = page.indexOf(start);
+  const i = start === 'async function nvRecallMigrate(' ? page.lastIndexOf(start) : page.indexOf(start);
   assert.ok(i >= 0, 'missing: ' + start);
   const j = page.indexOf(end, i + start.length);
   assert.ok(j > i, 'unterminated: ' + start);
@@ -41,8 +41,11 @@ test('the one-time move does not delete the source', () => {
     assert.ok(!fn.includes(bad), 'the move touches the source: ' + bad);
   }
   assert.ok(fn.includes("localStorage.setItem('aiSqliteMig','1')"), 'the move never records that it finished');
-  assert.ok(fn.includes('i+=200'), 'the move is not batched');
-  assert.ok(fn.indexOf('DB.all()') < fn.indexOf("localStorage.setItem('aiSqliteMig','1')"), 'it marks done before reading');
+  assert.ok(fn.includes('DB.page(after,200)'), 'the move does not page through IndexedDB');
+  assert.ok(fn.includes('addBatch(payload)'), 'the move does not send the batch to the native queue');
+  assert.ok(fn.includes('polls<1200'), 'the move does not wait for native batch completion');
+  assert.ok(!fn.includes('DB.all()'), 'the move materializes the entire chat history');
+  assert.ok(fn.indexOf('DB.page(after,200)') < fn.indexOf("localStorage.setItem('aiSqliteMig','1')"), 'it marks done before reading');
 });
 
 test('a stopped move is retried, not marked done', () => {
@@ -67,7 +70,12 @@ test('the native side is a guarded bridge with a batch entry', () => {
   assert.ok(bridge.includes('@JavascriptInterface fun add('), 'no single-message entry');
   assert.ok(bridge.includes('@JavascriptInterface fun addBatch('), 'no batch entry for the move');
   assert.ok(bridge.includes('trusted.ok()'), 'the bridge does not check who is calling');
-  assert.ok(bridge.includes('io.execute'), 'the write runs on the page thread');
+  assert.ok(bridge.includes('io.execute'), 'the bridge has no background writer');
+  const batch = bridge.slice(bridge.indexOf('@JavascriptInterface fun addBatch('), bridge.indexOf('@JavascriptInterface fun count()'));
+  assert.ok(batch.includes('io.execute'), 'batch insert still runs synchronously on the WebView thread');
+  assert.ok(batch.includes('return -1'), 'the page has no pending state to poll');
+  assert.ok(batch.includes('batchResult = -2'), 'batch failure is not surfaced to the page');
+  assert.ok(page.includes('DB.page = function'), 'the history migration still loads all rows at once');
   assert.ok(!bridge.includes('clearAll'), 'the bridge can delete the copy');
 });
 
