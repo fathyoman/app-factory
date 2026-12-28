@@ -6230,6 +6230,17 @@ function personaLead(){
   try{var _k=nvSelfKernel();if(_k){_selfTail='\n\n'+_k;}}catch(e){}
   return s+_selfTail;
 }
+/* نفس التكيف السلوكي لكل وسيط: الكتابة والصوت وLive والمحلي والسحابي.
+   لا يغيّر اختيار الأداة أو صلاحياتها؛ يضيف إرشاد أسلوب فقط بناءً على نص الدور الحالي. */
+function personaLeadForTurn(userText){
+  var lead=personaLead();
+  try{
+    var raw=readPersonalityProfile();
+    var turn=window.NovaPersonality&&NovaPersonality.turn(raw,userText);
+    if(turn&&turn.guidance){lead+='\\n'+turn.guidance;}
+  }catch(_turnStyleError){}
+  return lead;
+}
 /* سياق اليوم: كل رسالة بتتسجل في قايمة اليوم، والقايمة بتتصفّر لوحدها مع أول رسالة في يوم جديد. */
 function nvDayList(){try{return JSON.parse(localStorage.getItem('nvDayEvents')||'[]');}catch(e){return [];}}
 function nvDayRemember(who,text){try{if(!window.NovaDay){return;}var l=NovaDay.remember(nvDayList(),{ts:Date.now(),who:who,text:text});localStorage.setItem('nvDayEvents',JSON.stringify(l));}catch(e){}}
@@ -16024,7 +16035,7 @@ function nvTurnPrompt(p){
 }
 
     var _selfImg=selfImageBlock();
-    var sys=nvTurnPrompt({identityTurn:identityTurn, lead:personaLead(), kernel:selfKernel()+(_selfImg?'\n\n'+_selfImg:''), dry:dryOn(), identity:capIdentity(), tools:capBlock(_nvRt.names), rules:capRules(), profile:profileBlock(), skills:skillBlock+(localStorage.getItem('aiSkills')||''), pre:_pre});
+    var sys=nvTurnPrompt({identityTurn:identityTurn, lead:personaLeadForTurn(_t), kernel:selfKernel()+(_selfImg?'\n\n'+_selfImg:''), dry:dryOn(), identity:capIdentity(), tools:capBlock(_nvRt.names), rules:capRules(), profile:profileBlock(), skills:skillBlock+(localStorage.getItem('aiSkills')||''), pre:_pre});
     if(liveOn){sys+=' أنت دلوقتي في مكالمة صوتية مع فتحي وأنت صاحبه المقرب مش روبوت. اتكلم بالعامية المصرية الطبيعية زي صاحب بيرد في التليفون: جملة لـ3 جمل بالكتير، بدون قوائم ولا ترقيم ولا رموز ولا ماركداون ولا لينكات. افهم قصده حتى لو كلامه ناقص أو فيه أخطاء تفريغ صوت، ولو الطلب مش واضح اسأله سؤال واحد قصير، وممنوع تقفل الرد بسؤال ثابت أو بسؤال عن لو عايز حاجة تانية. لو قاطعك أو غيّر الموضوع اتبعه على طول. استخدم اللي تعرفه عنه من الملاحظات والذاكرة بشكل طبيعي. للحاجات الدقيقة (حساب، وقت، تذكير، ملاحظة) استخدم الأدوات وقول النتيجة بصوت بسيط.';}
     if(!identityTurn){sys+=' اتكلم بمصري بسيط وطبيعي زي ما الناس بتتكلم فعلا. ممنوع تخترع أمثال أو تعبيرات غريبة أو جمل مالهاش معنى، ولو مش متأكد من تعبير استخدم كلمة عادية. جاوب على اللي اتسأل عليه بالظبط وبشكل مباشر. لو رسالته قصيرة أو مش واضحة (زي كلمة واحدة) اسأله قصده إيه بجملة بسيطة.';}
     try{if(window.NovaGrounding){var _nvNow=Date.now();var _nvClock=NovaGrounding.format(NovaGrounding.localClock(_nvNow),_nvNow);if(_nvClock){sys+='\n\n'+_nvClock;}}}catch(e){}
