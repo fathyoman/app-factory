@@ -250,6 +250,7 @@ class SeeWithMeService : Service() {
         /* الكلام العادي مش أمر شاشة: الوضع بيسكت، والصفحة بترد عليه عادي. الرد هنا كان
            بيخلي كل رسالة تتقاطع مع كتلة تعليمات. */
         if (order.cmd == SeeWithMe.Cmd.NONE) {
+            say("الوضع ده للأوامر على الشاشة بس. اسأليني في المحادثة العادية.")
             return
         }
         val screen = svc.screenText()
