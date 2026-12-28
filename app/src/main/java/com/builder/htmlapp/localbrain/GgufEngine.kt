@@ -1,5 +1,6 @@
 package com.builder.htmlapp.localbrain
 
+import com.builder.htmlapp.engine.ChatTemplateFormatter
 import com.builder.htmlapp.engine.JniLlamaEngine
 import com.builder.htmlapp.engine.LlamaEngine
 import java.io.File
@@ -260,7 +261,7 @@ class GgufEngine(
         if (engine == null) throw IllegalStateException("engine not loaded")
         /* كل توليد بيبدأ بعلم إلغاء نضيف: علم قديم من رد اتلغى كان بيقطع اللي بعده من أول توكن. */
         try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
-        val built = Qwen3Prompt.build(system, prompt)
+        val built = buildPrompt(system, prompt)
         val configured = params.maxTokensOr(maxTokens)
         /* Reply budget is per request: a previous long prompt must not cap later short answers. */
         val want = configured
@@ -396,7 +397,7 @@ class GgufEngine(
             return e.generate(prompt, tokens)
         }
         lastSamplingHonoured = true
-        return e.generate(prompt, tokens, params.sampling(Qwen3Prompt.STOP_TOKENS))
+        return e.generate(prompt, tokens, params.sampling(if (isQwen3Pin()) Qwen3Prompt.STOP_TOKENS else emptyList()))
     }
 
     private fun note(step: GenStep, t: Throwable): String {
@@ -411,6 +412,29 @@ class GgufEngine(
         if (!stillWanted()) {
             throw Cancelled("generation stopped: the tier changed or the job ended, so the model was not opened again")
         }
+    }
+
+    /**
+     * Prefer the chat template embedded in the GGUF. Qwen3 is the only family with a deliberate
+     * Kotlin fallback; a different model with an absent/unsupported template is refused rather than
+     * being silently fed Qwen3 ChatML (the old behavior that broke catalog models).
+     */
+    private fun isQwen3Pin(): Boolean =
+        pin.model.startsWith("Qwen3-", ignoreCase = true) ||
+            pin.repo.contains("/Qwen3-", ignoreCase = true)
+
+    private fun buildPrompt(system: String?, user: String): String {
+        val qwen3 = isQwen3Pin()
+        val safeSystem = Qwen3Prompt.neutralize(system.orEmpty()).trim()
+        val safeUser = Qwen3Prompt.neutralize(user).trim()
+        val templateSystem = if (!qwen3) safeSystem
+            else if (safeSystem.isEmpty()) "/no_think" else safeSystem + "\n/no_think"
+        val native = (engine as? ChatTemplateFormatter)?.formatChat(templateSystem, safeUser)
+        if (!native.isNullOrBlank()) return native
+        if (qwen3) return Qwen3Prompt.build(system, user)
+        throw IllegalStateException(
+            "قالب محادثة الموديل ده مش مدعوم في نسخة llama.cpp الحالية؛ رفضت استخدام قالب Qwen3 على موديل مختلف."
+        )
     }
 
     /**
