@@ -3148,7 +3148,9 @@
         "askBooksModel",
         "facts",
         "storageJson",
-        "storageClean"
+        "storageClean",
+        "storageScan",
+        "storageDeleteCandidate"
       ],
       "keys": [
         "جسر",
