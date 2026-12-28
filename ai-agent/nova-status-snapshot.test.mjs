@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const brain = readFileSync('app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt', 'utf8');
+const cache = readFileSync('app/src/main/java/com/builder/htmlapp/localbrain/AsyncSnapshotCache.kt', 'utf8');
+const activity = readFileSync('app/src/main/java/com/builder/htmlapp/MainActivity.java', 'utf8');
+
+test('WebView status bridge returns a snapshot without probing models on the caller thread', () => {
+  const start = brain.indexOf('fun statusJson(): String');
+  const end = brain.indexOf('private fun buildStatusJson(): String', start);
+  assert.ok(start >= 0 && end > start);
+  const body = brain.slice(start, end);
+  assert.match(body, /statusSnapshot\\.get\\(\\)/);
+  assert.doesNotMatch(body, /GgufBrain\\.|AndroidProbes\\./);
+  assert.match(brain, /private val statusSnapshot = AsyncSnapshotCache/);
+  assert.match(cache, /executor\\.execute/);
+});
+
+test('catalog rows reject same-size files with a bad GGUF header and expose the reason', () => {
+  const start = brain.indexOf('fun catalogCheck(json: String): String');
+  const end = brain.indexOf('fun catalogRam(json: String): String', start);
+  assert.ok(start >= 0 && end > start);
+  const body = brain.slice(start, end);
+  assert.match(body, /GgufCheck\\.check\\(f, r\\.pin\\)/);
+  assert.match(body, /out\\.put\\("installed", fileCheck\\.ok\\)/);
+  assert.match(body, /out\\.put\\("why", if \\(fileCheck\\.ok\\)/);
+});
+
+test('outbox recovery never runs SQLite recovery on the WebView UI callback', () => {
+  const start = activity.indexOf('private void recoverOutboxOnce()');
+  const end = activity.indexOf('private com.builder.htmlapp.outbox.Outbox outbox()', start);
+  assert.ok(start >= 0 && end > start);
+  const body = activity.slice(start, end);
+  assert.match(body, /new Thread/);
+  assert.match(body, /outbox\\(\\)\\.recover\\(\\)/);
+});
