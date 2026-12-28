@@ -571,6 +571,8 @@
 | net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
 | make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
 | my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
+| nova_storage_scan | فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التطبيق فقط. لا تحذف شيئًا أثناء الفحص. |  |
+| nova_storage_delete_candidate | بعد عرض تقرير التخزين، امسح ملفًا مؤقتًا قديمًا واحدًا فقط من قائمة الملفات التي حددتها نوفا صراحة بأنه safeToDelete=true. لا تستخدمها للنماذج أو قواعد البيانات أو ملفات التطبيق. لازم تأكيد المستخدم على شاشة الهاتف. |  |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
