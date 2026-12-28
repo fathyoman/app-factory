@@ -60,15 +60,22 @@
     var now = Date.now();
     if (!force && brainStatusValue && now - brainStatusAt < BRAIN_STATUS_TTL_MS) { return brainStatusValue; }
     var b = root.NovaBrain;
-    if (!b || !b.statusJson) { brainStatusValue = null; brainStatusAt = now; return null; }
+    if (!b || !b.statusJson) {
+      brainStatusValue = { state: 'ERROR', lastError: 'جسر الموديل المحلي غير متاح في النسخة الحالية.' };
+      brainStatusAt = now;
+      return brainStatusValue;
+    }
     try {
       brainStatusValue = JSON.parse(b.statusJson() || '{}') || {};
       brainStatusAt = now;
       return brainStatusValue;
     } catch (e) {
-      brainStatusValue = null;
+      brainStatusValue = {
+        state: 'ERROR',
+        lastError: 'تعذر قراءة حالة الموديل: ' + ((e && e.message) ? e.message : String(e || 'سبب غير معروف'))
+      };
       brainStatusAt = now;
-      return null;
+      return brainStatusValue;
     }
   }
 
@@ -122,11 +129,14 @@
     var cur = (j && j.tier) || '';
     var tiers = ((j && j.tiers) || []).filter(function (t) { return t && t.tier && t.installed !== false; });
     if (!tiers.length) { tiers = [{ tier: cur || 'auto' }]; }
+    var localError = j && (j.lastError || j.storedError || (j.state === 'ERROR' ? j.reason : ''));
     tiers.forEach(function (t) {
       out.push({
         key: 'local:' + t.tier,
         label: 'الموبايل — ' + localLabel(t.tier, j),
-        sub: ready ? 'من غير نت، ومفيش حاجة بتطلع من التليفون' : 'مش منزّل',
+        sub: localError ? ('فشل: ' + String(localError).slice(0, 120)) :
+          (j && j.checking ? 'جاري فحص الموديل...' :
+            (ready ? 'من غير نت، ومفيش حاجة بتطلع من التليفون' : 'مش منزّل')),
         on: false
       });
     });
