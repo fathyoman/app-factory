@@ -220,7 +220,7 @@ class ModelDownloadService : Service() {
             GgufBrainInstall(this, GgufBrain.pinForJob(this))
         } catch (t: Throwable) {
             val why = failureMessage("قراءة إعدادات الموديل", t)
-            recordFailure(this, why)
+            recordWarning(this, why)
             finish(false, why)
             return
         }
