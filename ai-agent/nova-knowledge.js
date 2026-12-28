@@ -313,7 +313,7 @@ function nvkTool(args) {
    */
   function nvkAnswerAsync(question, opts, walker) {
     var first = nvkAnswer(question, opts);
-    if (first.via === 'search') { return Promise.resolve(first); }
+    if (first.via === 'search' && first.state !== 'no_match' && first.state !== 'weak') { return Promise.resolve(first); }
     var st = first.state;
     if (st !== 'no_bridge' && st !== 'not_downloaded' && st !== 'broken' && st !== 'no_match' && st !== 'weak') { return Promise.resolve(first); }
     return nvkShippedAnswer(question, walker).then(function (s) { return s || first; });
