@@ -2311,7 +2311,8 @@ function catDownload(id){
     catMsg(id,'مش قادر أحفظ الاختيار على الموبايل ('+(_dw.why||'')+'). رجعت لـ'+nvBrainSelName(_dw.prev)+'.');
     return;
   }
-  try{nvBrainTapPaint('cat:'+id);}catch(e){}
+  /* اختيار فوري بلا إعادة رسم ٥٧ صفًا قبل تحديث الحالة. */
+  try{nvBrainMark('cat:'+id);}catch(e){}
   var brain=brainB();
   if(!brain||!brain.download){catMsg(id,'زرار التنزيل مش موجود في النسخة دي.');return;}
   catMsg(id,'');
@@ -2347,7 +2348,8 @@ function catRun(id){
     return;
   }
   /* اللمسة تبان في نفس اللحظة (قلب المفتاحين)، والرسم الكامل في أول إطار. */
-  try{nvBrainTapPaint('cat:'+id);}catch(e){}
+  /* اختيار فوري بلا إعادة رسم ٥٧ صفًا قبل تحديث الحالة. */
+  try{nvBrainMark('cat:'+id);}catch(e){}
   setTimeout(function(){
     try{brainRefresh();catRefresh();}catch(e){}
     /* setTier بيرفض بصمت لو الـpin مش موجود (NovaBrain.kt:823) — فبنسأل المحرك عن اللي
@@ -2668,7 +2670,8 @@ function brainPick(t){
     nvSay('مش قادر أحفظ الاختيار على الموبايل ('+(_w.why||'')+'). جرّب تفضّي مساحة أو تقفل التطبيقات التانية، وبعدها دوس تاني. الاختيار فضل زي ما هو: '+nvBrainSelName(prev)+'.',row);
     return;
   }
-  try{nvBrainTapPaint(t);}catch(e2){}
+  /* قلب المفتاحين فقط فورًا؛ الرسم الكامل يحصل مرة واحدة بعد قراءة حالة المحرك. */
+  try{nvBrainMark(t);}catch(e2){}
   try{b.setTier(t);}
   catch(e){
     /* الجسر رفض يشغّله: مفتاح ON على حاجة ماشتغلتش هو نفس العيب اللي فتحي شافه.
