@@ -191,14 +191,9 @@ public class NovaCommands {
                 mp.getString("provider", null), mp.getString("baseUrl", null),
                 mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
                 mp.getString("apiKey", null));
-        // On-device llama, wrapped so a missing or bad model file never reaches the native side.
-        // The 1.1 GB hash runs on first use, inside the agent thread below, never on this thread.
-        final java.io.File llamaFile = com.builder.htmlapp.engine.ModelDownloadController.destFor(ctx);
-        final com.builder.htmlapp.engine.ModelClient llamaClient = new com.builder.htmlapp.engine.LocalLlamaClient(
-                new com.builder.htmlapp.engine.GuardedLlamaEngine(
-                        com.builder.htmlapp.engine.JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                        llamaFile, com.builder.htmlapp.engine.ModelDownloadController.sizeOf(ctx), com.builder.htmlapp.engine.ModelDownloadController.shaOf(ctx)),
-                256);
+        // Reuse the one process-wide brain manager; opening a second JNI context can collide with chat.
+        final com.builder.htmlapp.engine.ModelClient llamaClient =
+                com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx);
         final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
                 com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms, mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
                         new kotlin.jvm.functions.Function0<String>() {
