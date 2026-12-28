@@ -25,6 +25,11 @@ public class NovaUiController implements AgentLoop.UiController {
 
     @Override public String screenshotBase64() { return null; }
 
+    @Override public boolean awaitSettle(long timeoutMs) {
+        NovaAccessibilityService s = svc();
+        return s == null || s.awaitSettle(timeoutMs);
+    }
+
     @Override public boolean tap(int index) { NovaAccessibilityService s = svc(); return s != null && s.tap(index); }
 
     @Override public long screenVersion() { NovaAccessibilityService s = svc(); return s == null ? 0L : s.screenVersion(); }
