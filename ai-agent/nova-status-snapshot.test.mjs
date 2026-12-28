@@ -43,8 +43,8 @@ test('first local reply publishes model-load and request-to-first-token timings 
   assert.ok(metrics.includes("m.loadMs + m.firstChunkMs"));
   assert.match(brain, /lastModelLoadMs/);
   const page = readFileSync('ai-agent/index.html', 'utf8');
-  assert.match(page, /تحميل الموديل:/);
-  assert.match(page, /أول رد من بداية الطلب:/);
+  assert.match(page, /تحميل الموديل —/);
+  assert.match(page, /أول رد من بداية الطلب —/);
 });
 
 test('model download service start, network-watch and preflight failures are persisted with a reason', () => {
