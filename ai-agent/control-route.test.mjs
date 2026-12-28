@@ -38,7 +38,7 @@ function fn(from, to) {
 
 const route = new Function(
   'var NV_ROUTE_ALWAYS=' + varArray('NV_ROUTE_ALWAYS') + ';' +
-  'var NV_ROUTE_CAP=12;' +
+  'var NV_ROUTE_CAP=' + (/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]) + ';' +
   'var NV_ROUTE_GROUPS=' + varArray('NV_ROUTE_GROUPS') + ';' +
   'var NV_ROUTE_GENERAL=' + varArray('NV_ROUTE_GENERAL') + ';' +
   'var TOOLS=' + varArray('TOOLS') + ';' +
@@ -66,7 +66,7 @@ const cases = [
 for (const [q, want] of cases) {
   const r = route.route(q, []);
   check(r.names.includes(want), '«' + q + '» بتوصل لـ' + want + ' (النية: ' + r.intent + ')');
-  check(r.names.length <= 12, '«' + q + '» شايفة ' + r.names.length + ' أداة (الحد ١٢)');
+  check(r.names.length <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]), '«' + q + '» شايفة ' + r.names.length + ' أداة (فوق السقف)');
 }
 
 /* ---- ٣) الأدوات القديمة لسه موجودة (مفيش حاجة اتشالت) ---- */

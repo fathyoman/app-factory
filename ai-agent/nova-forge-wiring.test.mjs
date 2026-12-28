@@ -78,7 +78,7 @@ test('الأداة بتدخل التوجيه بالنية، وحد الـ١٢ م
 
   const hit = ctx.nvToolRoute('هات أداة القهوة');
   assert.ok(hit.names.includes(decl), 'the tool is not routed for its own name: ' + hit.names.join(','));
-  assert.ok(hit.names.length <= 12, 'the routing cap was broken: ' + hit.names.length);
+  assert.ok(hit.names.length <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(PAGE)[1]), 'the routing cap was broken: ' + hit.names.length);
 
   const decls = ctx.nvToolDecls([{ text: 'هات أداة القهوة' }])[0].function_declarations.map((d) => d.name);
   assert.ok(decls.includes(decl), 'the declaration is not sent with the request');

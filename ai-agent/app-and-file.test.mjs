@@ -153,7 +153,8 @@ for (let p = PAGE.indexOf('{', nameStart); p < PAGE.length; p++) {
   if (PAGE[p] === '{') nd++;
   else if (PAGE[p] === '}') { nd--; if (nd === 0) { nameEnd = p + 1; break; } }
 }
-const appName = new Function('txt', PAGE.slice(nameStart, nameEnd) + '\nreturn nvAppName(txt);');
+const fillerLines = PAGE.split('\n').filter(l => l.indexOf('var NV_APN_FILLER=') === 0 || l.indexOf('var NV_APN_ADDR=') === 0).join('\n');
+const appName = new Function('txt', fillerLines + '\n' + PAGE.slice(nameStart, nameEnd) + '\nreturn nvAppName(txt);');
 
 if (appName('افتح يوتيوب') !== 'يوتيوب') { bad('«افتح يوتيوب» → ' + JSON.stringify(appName('افتح يوتيوب'))); }
 if (appName('يا نوفا افتح Runway') !== 'Runway') { bad('«يا نوفا افتح Runway» → ' + JSON.stringify(appName('يا نوفا افتح Runway'))); }
@@ -170,8 +171,9 @@ if (appName('فيه تحديث على السيرفر') !== '') { bad('جملة �
   else {
     if (!(blk < model)) { bad('بلوك «افتح تطبيق» بعد الموديل'); }
     /* النافذة اتوسّعت ٢٦ ديسمبر: بلوك التطبيق بقى أطول بعد ما اتضاف فرع «تقصد أنهي واحد؟».
+       ٢٨ ديسمبر: اتضاف فرع «تحب أفتح أنهي تطبيق؟» لما الطلب مفيهوش اسم تطبيق، فالنافذة بقت ٥٢٠٠.
        التأكيدات نفسها ماتغيّرتش. */
-    const body = PAGE.slice(blk, blk + 3800);
+    const body = PAGE.slice(blk, blk + 5200);
     if (!/Android\.findApp\(_apn\)/.test(body)) { bad('البلوك مش بيسأل الجسر عن الاسم'); }
     if (!/Android\.openApp\(_afr\.pkg\)/.test(body)) { bad('البلوك مش بيفتح التطبيق'); }
     if (!/suggestions/.test(body)) { bad('البلوك مش بيعرض الأقرب'); }

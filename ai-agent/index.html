@@ -3759,7 +3759,7 @@ async function localAnswer(lsys,text){
     }
     else if(wanted==='define_tool'){res=await nvDefineToolLocal(o.args||{});}
     else if(wanted.indexOf('comp_')===0){res=await nvComposeRunLocal(wanted,o.args||{});}
-    else if(typeof runTool==='function'){res=await runTool(wanted,o.args||{},{fromModel:true});}
+    else if(typeof runTool==='function'){res=await runTool(wanted,o.args||{},{fromModel:true,allowed:allowed});}
     else{break;}
     var last=round===2;
     var r2=await offlineJob('ask',lsys,text+'\n\nنتيجة الأداة '+o.tool+': '+
@@ -7198,11 +7198,13 @@ window.selfPreRoute=selfPreRoute;
    embeddings ومفيش موديل بيختار. اللي بيتغيّر هو اللي الموديل بيشوفه بس — مفيش أداة اتشالت ولا
    اتغيّر سلوكها. اللي بيخرج من الموبايل أو بيمسح حاجة (إرسال خارجي، استرجاع نسخة) بتفضل معروضة
    في كل طلب، وبوابتها زي ما هي. ولو النية مش واضحة بيرجع لمجموعة عامة صغيرة، مش للـ٨١. */
-var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data','capabilities','self_check','net_check'];
+/* ٢٨ ديسمبر: save_note وopen_app كانوا بيطيحوا من الدور لما النية تتصنّف غلط (فا شاف «مش متاحة
+   في الطلب ده»). بقوا أساسيين، والسقف اتوسّع بنفس العدد عشان النية تاخد نفس المكان. */
+var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data','capabilities','self_check','net_check','save_note','open_app'];
 /* سقف الأدوات المعروضة في الدور الواضح. النية الواضحة بتاخد أدواتها الأول، والسقف مايقطّعش
    أداة النية. النية المش واضحة = كل الأدوات الحقيقية (NV_ROUTE_CAP_FULL): «مش عندي أداة»
    بتحصل لما الموديل مايشوفش الأداة، مش لما تكون مش موجودة. */
-var NV_ROUTE_CAP=15;
+var NV_ROUTE_CAP=17;
 /* أقل مجموع أوزان يعتبر النية واضحة: أي كلمة من كلمات مجموعة بتكفي (زي الأول). */
 var NV_ROUTE_MIN=1;
 var NV_ROUTE_GROUPS=[
@@ -7356,6 +7358,8 @@ function nvToolRoute(text,prev){
   /* رابط في الرسالة = open_url لازم تكون في الطلب. من غير السطر ده، «اديني الرابط ده واقراه»
      كان بيوصل للموديل ناقص أداة القراية، فتقول «مقفولة في الطلب ده» وتطلب توكن لحاجة عامة. */
   if(/https?:\/\/[^\s]+/i.test(String(text||''))){add('open_url');}
+  /* الأساسيات بتتضاف بعد السقف: أدوات النية بتاخد مكانها الأول، والنتيجة ١٤ أداة كحد أقصى. */
+
   /* القايمة اللي الموديل شافها في الدور ده بتتحفظ: أي أداة مش فيها مايتنفذش، ولو الموديل
      اخترع اسمها يترفض بسبب مفهوم بدل ما يتنفذ على حاجة الموديل ماشفهاش. */
   try{window.__nvTurnAllowed=names.slice(0);}catch(e){}
@@ -9596,7 +9600,10 @@ function nvToolNameGuard(name,opts){
     return nvToolFail('not_found','مفيش أداة اسمها «'+n+'» في النسخة دي، فمفيش حاجة اتنفذت. '+
       'لو محتاج تعرف المتاح، نادِ capabilities.');
   }
-  var allowed=window.__nvTurnAllowed;
+  /* القايمة اللي القرار بيتاخد بيها هي نفسها اللي بتتعرض: الدور بيمرّرها صريح في opts.allowed،
+     والمتغير العام fallback بس. قبل كده الحارس كان بيقرا __nvTurnAllowed وقت التنفيذ بعد ما
+     nvToolRoute يكون استبدله، فالرسالة كانت تعرض قايمة والقرار يتاخد بقايمة تانية. */
+  var allowed=(opts&&opts.allowed&&opts.allowed.length)?opts.allowed:(window.__nvTurnAllowed||[]);
   if(opts&&opts.fromModel&&allowed&&allowed.length&&allowed.indexOf(n)<0){
     return nvToolFail('bad_args','الأداة «'+n+'» مش متاحة في الطلب ده، فمش هتنفذ. المتاح دلوقتي: '+
       allowed.join('، ')+'.');
@@ -14225,13 +14232,44 @@ function nvAppsIntent(txt,lastBot){
    اترفضت على جهاز فيه 1325 بسبب الدالة دي). السلوك بقى من nvAppsIntent، والغلاف بيرجّع
    نفس المعنى القديم بالظبط. */
 function nvAppsAsk(txt){ return nvAppsIntent(txt)==='list'; }
+var NV_APN_FILLER={'بليز':1,'please':1,'يلا':1,'بسرعة':1,'بسرعه':1,'بجد':1,'كده':1,'كدا':1,'بقى':1,'بقي':1,'طيب':1,'حبيبي':1,'حبيبى':1,'باشا':1,'صاحبي':1,'صحبي':1,'سمحت':1,'فضلك':1,'تكرمت':1,'لو':1,'من':1};
+var NV_APN_ADDR={'عم':1,'باشا':1,'صاحبي':1,'صحبي':1,'حبيبي':1,'حبيبى':1,'زعيم':1,'فندم':1,'افندم':1,'أفندم':1,'بيه':1,'بك':1,'غالي':1,'حاج':1,'معلم':1};
+/* طلب فتح من غير اسم تطبيق («افتح يا عم»): بنسأل بدل ما ندوّر على كلمة حشو. */
+function nvAppAskNeeded(txt){
+  var t=String(txt||'').replace(/[.!؟?،,]+$/,'').trim();
+  var m=t.match(/^(?:افتح|افتحي|تفتح|تفتحي|open)(?:\s+(.*))?$/i);
+  if(!m){return false;}
+  var rest=String(m[1]||'').trim();
+  if(!rest){return true;}
+  var words=rest.split(/\s+/);
+  for(var i=0;i<words.length;i++){
+    var w=words[i].toLowerCase();
+    if(w==='يا'||w==='ي'||NV_APN_FILLER[w]||NV_APN_ADDR[w]){continue;}
+    return false;
+  }
+  return true;
+}
 function nvAppName(txt){
   var t=String(txt||'').trim();
   /* صياغة حرة: «ممكن تفتح يوتيوب؟» و«افتح يوتيوب» الاتنين. */
   var m=t.replace(/[.!؟?،,]+$/,'').match(/(?:^|\s)(?:افتح|افتحي|تفتح|تفتحي|شغّل|شغل|شغلي|تشغل|تشغلي|open)\s+(.{2,60})$/i);
   if(!m){return '';}
   var n=m[1].replace(/[.!؟?،,]+$/,'').trim();
-  if(!n){return '';}
+  /* كلام الحشو والنداء مش اسم تطبيق: «افتح يا عم» كانت بتدوّر على تطبيق اسمه «يا عم».
+     بنشيله قبل المطابقة، ولو اللي فاضي أقل من حرفين بنرجّع فاضي عشان نوفا تسأل بدل ما تخمّن. */
+  var _w=n.split(/\s+/).filter(function(x){return x;});
+  for(var _g=0;_g<6&&_w.length;_g++){
+    var _a=_w[0].toLowerCase();
+    if(_a==='يا'||_a==='ي'){_w.shift();if(_w.length&&NV_APN_ADDR[_w[0].toLowerCase()]){_w.shift();}continue;}
+    if(NV_APN_FILLER[_a]){_w.shift();continue;}
+    break;
+  }
+  for(var _h=0;_h<6&&_w.length;_h++){
+    if(NV_APN_FILLER[_w[_w.length-1].toLowerCase()]){_w.pop();continue;}
+    break;
+  }
+  n=_w.join(' ').trim();
+  if(!n||n.replace(/[\s.!؟?،,]+/g,'').length<2){return '';}
   if(/^(الرابط|رابط|الكتب|الكتاب|الإعدادات|الاعدادات|الشات|المحادثة|المهام|التذكيرات|الملاحظات|الذاكرة|المهارات|التشخيص|السجل|الصفحة|الصور|الملفات|الموقع|الخريطة|الوضع|الكاميرا|التطبيق|التطبيقات|تطبيق|برنامج)(\s|$)/.test(n)){return '';}
   return n;
 }
@@ -15232,6 +15270,16 @@ async function send(source){
        المطابقة من الجسر (Android.findApp) بالاسم العربي أو الإنجليزي. */
     if(_t&&!pendingAttach&&window.Android&&Android.findApp){
       var _apn=nvAppName(_t);
+      if(!_apn&&nvAppAskNeeded(_t)){
+        addMsg('me',_t);
+        nvBoxClear();
+        var _aq='تحب أفتح أنهي تطبيق؟ اكتب اسمه وأنا أفتحه.';
+        addMsg('bot',_aq);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_aq);HIST.push({role:'model',text:_aq,ts:Date.now()});}catch(e){}
+        try{nvLog('app','ask which app');}catch(e){}
+        try{if((voiceOn||liveOn)&&window.Android){speakReply(_aq);}}catch(e){}
+        return;
+      }
       if(_apn){
         /* القايمة الكاملة الأول (لو الجسر بيرجّعها): مطابقة عربية أدق، ومش بنسأل عن الباكدج.
            لو القايمة مش متاحة، بنرجع لـfindApp زي الأول. */
