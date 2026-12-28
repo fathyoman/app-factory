@@ -49,6 +49,6 @@ These are source-level observations, not proof of device behavior.
 
 ## Current status (2026-12-28)
 
-Implemented on the draft branch: pure Arabic immediate-command parser; AgentLoop pause/resume checkpoints; cancellation wakes paused work and attempts transport cancellation for OpenAI-compatible HTTP requests; SeeWithMe routes control transcription through a separate executor while a task is active. JVM tests were added for command parsing, pause/resume, and cancellation.
+Implemented on the draft branch: pure Arabic immediate-command parser; AgentLoop pause/resume checkpoints; cancellation wakes paused work and attempts transport cancellation for OpenAI-compatible HTTP requests; SeeWithMe routes control transcription through a separate executor while a task is active; AgentLoop now calls the existing event-driven accessibility settle wait instead of its fixed post-action sleep. JVM tests were added for command parsing, pause/resume, cancellation, and the existing Settle algorithm.
 
 Not yet verified: CI has not reported any checks for the current draft head. No device-dependent capability has been measured on a physical phone. Live barge-in while Nova is speaking, visual screenshot payloads, provider screenshot audit/masking, split-screen, and the remaining capabilities are still incomplete. No capability is considered accepted until its tests and required device evidence are available.
