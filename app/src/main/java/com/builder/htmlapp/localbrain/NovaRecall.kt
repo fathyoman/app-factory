@@ -56,26 +56,26 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
      * batch carried, not how many were new: the page counts what it sent.
      */
     @JavascriptInterface fun addBatch(json: String): Int {
-        if (!trusted.ok()) { return 0 }
-        var n = 0
-        try {
-            val arr = JSONArray(json)
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val conv = o.optString("c", "c0").ifEmpty { "c0" }
-                val role = o.optString("r", "user")
-                val text = o.optString("t", "")
-                val ts = o.optLong("ts", 0L)
-                if (text.isEmpty()) { continue }
-                store.insert(conv, null, hashOf(conv, role, text, ts), role, text, ts)
-                n++
-            }
-            written += n
-        } catch (t: Throwable) {
-            failed++
-            lastError = (t.message ?: t.javaClass.simpleName).take(160)
+        if (!trusted.ok()) return -2; synchronized(batchLock) {
+            if (batchPending) return -1
+            if (batchPayload == json && batchResult >= 0) return batchResult
+            if (batchPayload == json && batchResult == -2 && !batchFailureReported) { batchFailureReported = true; return -2 }
+            batchPayload = json; batchPending = true; batchResult = -1; batchFailureReported = false
+            try { io.execute {
+                var count = 0; try {
+                    val arr = JSONArray(json)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val conv = o.optString("c", "c0").ifEmpty { "c0" }; val role = o.optString("r", "user")
+                        val text = o.optString("t", ""); val ts = o.optLong("ts", 0L)
+                        if (text.isEmpty()) continue
+                        store.insert(conv, null, hashOf(conv, role, text, ts), role, text, ts); count++
+                    }
+                    written += count; synchronized(batchLock) { batchResult = count; batchPending = false }
+                } catch (t: Throwable) { failed++; lastError = (t.message ?: t.javaClass.simpleName).take(160); synchronized(batchLock) { batchResult = -2; batchPending = false } }
+            } } catch (t: Throwable) { failed++; lastError = (t.message ?: t.javaClass.simpleName).take(160); batchResult = -2; batchPending = false }
+            return -1
         }
-        return n
     }
 
     @JavascriptInterface fun count(): Int = try { store.countAll() } catch (t: Throwable) { -1 }
@@ -171,4 +171,11 @@ class NovaRecall(private val activity: Activity, private val trusted: TrustedCal
         "{\"written\":" + written + ",\"failed\":" + failed + ",\"recalls\":" + recallCount() +
             ",\"facts\":" + factCount() + ",\"links\":" + linkCount() + ",\"last\":\"" +
             lastError.replace("\\", "\\\\").replace("\"", "'") + "\"}"
+    /* One asynchronous, idempotent batch at a time. -1 = pending, -2 = failed, >=0 = completed rows. */
+    private val batchLock = Any()
+    @Volatile private var batchPending = false
+    @Volatile private var batchPayload = ""
+    @Volatile private var batchResult = 0
+    @Volatile private var batchFailureReported = false
+
 }
