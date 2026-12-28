@@ -7,12 +7,23 @@ package com.builder.htmlapp.engine
  * not expose password semantics through AccessibilityNodeInfo.
  */
 object ScreenshotPrivacy {
-    fun mustRedact(isPassword: Boolean, isEditable: Boolean, visibleLabel: String?, className: String? = null): Boolean {
+    fun mustRedact(
+        isPassword: Boolean,
+        isEditable: Boolean,
+        visibleLabel: String?,
+        className: String? = null,
+        hasSensitiveSurfaceAncestor: Boolean = false
+    ): Boolean {
+        val sensitiveLabel = !visibleLabel.isNullOrBlank() && ScreenDsl.looksSensitive(visibleLabel)
         if (isPassword || isEditable) return true
+        if (hasSensitiveSurfaceAncestor && sensitiveLabel) return true
         val type = className.orEmpty()
-        if (type.contains("WebView", ignoreCase = true) ||
-            type.contains("SurfaceView", ignoreCase = true) ||
+        // A WebView is a container, not one giant secret field. Its editable/sensitive descendants
+        // are masked individually; blacking the container hides the entire page and still misses
+        // fields when the container is omitted from the accessibility tree.
+        if (type.contains("WebView", ignoreCase = true)) return false
+        if (type.contains("SurfaceView", ignoreCase = true) ||
             type.contains("TextureView", ignoreCase = true)) return true
-        return !visibleLabel.isNullOrBlank() && ScreenDsl.looksSensitive(visibleLabel)
+        return sensitiveLabel
     }
 }
