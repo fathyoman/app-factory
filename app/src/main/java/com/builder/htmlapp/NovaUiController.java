@@ -38,6 +38,14 @@ public class NovaUiController implements AgentLoop.UiController {
 
     @Override public boolean scroll() { NovaAccessibilityService s = svc(); return s != null && s.scroll(); }
 
+    @Override public boolean swipe(String direction) { NovaAccessibilityService s = svc(); return s != null && s.swipe(direction); }
+
+    @Override public boolean recents() { NovaAccessibilityService s = svc(); return s != null && s.recents(); }
+
+    @Override public boolean notifications() { NovaAccessibilityService s = svc(); return s != null && s.notifications(); }
+
+    @Override public boolean quickSettings() { NovaAccessibilityService s = svc(); return s != null && s.quickSettings(); }
+
     @Override public boolean back() { NovaAccessibilityService s = svc(); return s != null && s.back(); }
 
     @Override public boolean home() { NovaAccessibilityService s = svc(); return s != null && s.home(); }
