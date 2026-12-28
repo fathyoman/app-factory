@@ -177,4 +177,12 @@ class BrainInstallTest {
             assertTrue("$id: الملف لازم يفضل", legacyState(id).label.contains("مش بيتمسح"))
         }
     }
+    @Test
+    fun anOldOfflineRefusalDoesNotKeepAnOnlineMissingModelInFailedState() {
+        val refusal = "«تنزيل الموديل» محتاج نت. الوضع بدون نت شغال."
+        assertEquals("", BrainInstallError.current(refusal, offline = false, offlineRefusal = refusal))
+        assertEquals(refusal, BrainInstallError.current(refusal, offline = true, offlineRefusal = refusal))
+        assertEquals("فشل التحقق من البصمة", BrainInstallError.current("فشل التحقق من البصمة", offline = false, offlineRefusal = refusal))
+    }
+
 }

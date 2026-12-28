@@ -21989,7 +21989,7 @@ async function dgSkills(){
     else if(mode==='dry'){
       /* The guard firing is all this can prove. The skill itself never ran, so it is a simulation:
          named as one, counted as one, and never added to the working total. */
-      if(out.indexOf('[وضع التجربة]')===0){st='sim';grade='simulated';why='محاكاة: الحاجز منع التنفيذ، فالمهارة نفسها ماتجربتش';}
+      if(out.indexOf('[وضع التجربة]')>=0){st='sim';grade='simulated';why='محاكاة: الحاجز منع التنفيذ، فالمهارة نفسها ماتجربتش';}
       else{why='مشيت من غير وضع التجربة: '+out.slice(0,120);}
     }else{
       if(out.length>0&&!dgSkillBad(out)){st='pass';grade='right';why=out.slice(0,140);}
@@ -22408,13 +22408,13 @@ async function dgSelfTest(){
     return {ok:true,why:'كل أبواب الصلاحيات العالية مفتوحة'};
   });
 
-  await run('التنزيل',async function(){
-    if(!b||!b.downloadProbe){return {ok:false,why:'مفيش جسر التنزيل'};}
+  await run('اتصال التنزيل',async function(){
+    if(!b||!b.downloadProbe){return {ok:false,why:'مفيش جسر فحص الاتصال'};}
     var dj=JSON.parse(b.downloadProbe());
-    /* Offline mode refusing a network probe is the mode working, not the downloader failing.
-       It used to be red, and a red that means "I did not try" teaches him to ignore red. */
-    if(OFF.on&&!(dj&&dj.ok)){return {ok:false,cannot:true,needs:'net',why:'متوقف: محتاج نت. وضع بدون نت شغال، فالتنزيل ماتجربش'+(dj&&dj.reason?(' · '+dj.reason):'')};}
-    return {ok:!!(dj&&dj.ok&&(dj.status===200||dj.status===206)),q:(dj&&dj.status?('HTTP '+dj.status):''),why:JSON.stringify(dj)};
+    /* فحص بايت واحد: 206 يثبت رد الخادم فقط، مش تنزيل الموديل الكامل أو تثبيته. */
+    if(OFF.on&&!(dj&&dj.ok)){return {ok:false,cannot:true,needs:'net',why:'متوقف: محتاج نت. وضع بدون نت شغال، ففحص الاتصال ماتجربش'+(dj&&dj.reason?(' · '+dj.reason):'')};}
+    var reachable=!!(dj&&dj.ok&&(dj.status===200||dj.status===206));
+    return {ok:reachable,q:(dj&&dj.status?('اتصال فقط · HTTP '+dj.status):'الاتصال غير مؤكد'),why:JSON.stringify(dj)+(reachable?' · ده اختبار اتصال فقط، مش تنزيل الملف':'')};
   });
 
   await run('الذاكرة',async function(){

@@ -110,3 +110,10 @@ object BrainInstaller {
             legacyBytes, legacyVerified, legacyIdentity)
     }
 }
+
+
+/** An old offline refusal is not a current model failure after the owner turns networking back on. */
+object BrainInstallError {
+    fun current(lastError: String, offline: Boolean, offlineRefusal: String): String =
+        if (!offline && lastError == offlineRefusal) "" else lastError
+}
