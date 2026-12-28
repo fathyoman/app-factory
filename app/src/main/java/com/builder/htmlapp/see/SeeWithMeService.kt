@@ -286,7 +286,8 @@ class SeeWithMeService : Service() {
                 if (mp.getBoolean("allowGemini", true)) mp.getString("geminiKey", null) else null,
                 mp.getString("geminiModel", null),
                 { NovaAccessibilityService.instance?.foregroundPackage() },
-                llama
+                llama,
+                com.builder.htmlapp.net.NovaNet.isOffline(this)
             )
             val loop = AgentLoop(client, NovaUiController(this), 12)
             loop.audit = NovaCommands.actionLog(this)
