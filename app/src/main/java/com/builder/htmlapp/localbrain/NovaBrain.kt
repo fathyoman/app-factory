@@ -25,6 +25,14 @@ import org.json.JSONObject
 class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: TrustedCaller) {
 
     private val app get() = activity.applicationContext
+    private val storageBridge = com.builder.htmlapp.storage.NovaStorageBridge(activity) { trusted.ok() }
+
+    @JavascriptInterface
+    fun storageScan(): String = storageBridge.scan()
+
+    @JavascriptInterface
+    fun storageDeleteCandidate(path: String, confirmed: Boolean): String =
+        storageBridge.deleteCandidate(path, confirmed)
 
     /* معاملات التكرار المختارة من الإعدادات: بتتحمّل مرة عند إنشاء الجسر، وبعدها [GenParams.tuned]
        بيقراها وقت كل توليد. لو التخزين اتقرا غلط أو القيمة القديمة بقت خارج المدى، بيفضل الافتراضي. */
