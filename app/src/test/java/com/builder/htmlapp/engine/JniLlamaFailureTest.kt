@@ -17,6 +17,11 @@ class JniLlamaFailureTest {
         override fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray? { generates++; return reply }
         /** What nativeStats would answer. Null means the fake has no counters, like a failed call. */
         var stats: IntArray? = null
+        var missingTemplateEntry = false
+        override fun applyChatTemplate(handle: Long, system: String, user: String): ByteArray? {
+            if (missingTemplateEntry) throw UnsatisfiedLinkError("nativeApplyChatTemplate missing")
+            return "<model-template>".toByteArray()
+        }
         override fun stats(handle: Long) = stats
         override fun free(handle: Long) { frees++ }
     }
@@ -62,6 +67,18 @@ class JniLlamaFailureTest {
             fails("load failed") { engine.generate("fixture", 16) }
             engine.close()
             assertEquals(1, n.inits); assertEquals(0, n.generates); assertEquals(0, n.frees)
+        } finally { f.delete() }
+    }
+
+    @Test fun anOlderBundledLibraryWithoutTheTemplateEntryFallsBackWithoutCrashing() {
+        val f = file()
+        try {
+            val n = Native().apply { missingTemplateEntry = true }
+            val engine = JniLlamaEngine(f, 128, 1, n) { true }
+            assertNull(engine.formatChat("system", "user"))
+            assertEquals(1, n.inits)
+            engine.close()
+            assertEquals(1, n.frees)
         } finally { f.delete() }
     }
 
