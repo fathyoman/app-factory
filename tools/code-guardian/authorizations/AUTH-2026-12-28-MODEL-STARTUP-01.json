@@ -1,0 +1,17 @@
+{
+  "id": "AUTH-2026-12-28-MODEL-STARTUP-01",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt",
+    "ai-agent/nova-pin.js"
+  ],
+  "reason": "Explicit owner instruction in chat on 2026-12-28 to inspect and fix Nova cold-start slowness, offline model selection freezes, and silent model-selection failures. Scope is limited to removing an artificial splash wait, moving expensive status probes off the synchronous WebView bridge, and surfacing rejected tier selections. No model pins, download source, privacy routing, safety gate, or native inference code is changed.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-28T08:24:00+00:00",
+  "expires_at": "2026-12-29T08:24:00+00:00",
+  "guard": true
+}
