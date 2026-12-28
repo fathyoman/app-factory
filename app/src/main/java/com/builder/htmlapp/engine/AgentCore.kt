@@ -421,6 +421,10 @@ class AgentLoop @JvmOverloads constructor(
                 log("مزوّد النموذج: ${reply.take(200)}")
                 return "وقفت: ${reply.take(160)}"
             }
+            if (reply.trimStart().startsWith("[")) {
+                log("رد مصفوفة أفعال غير مدعوم؛ طلب فعل واحد في كل خطوة.")
+                return "وقفت: النموذج رجّع أكتر من فعل في رد واحد، وده مش مدعوم حاليًا. هطلب منه فعل واحد في المرة الجاية."
+            }
             val action = parseAction(reply)
             if (action == null) {
                 log("رد مش مفهوم: ${reply.take(200)}")
