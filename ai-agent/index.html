@@ -2358,7 +2358,7 @@ function catRun(id){
       var _j=brainLast||{};var _run=String(_j.runTier||_j.tier||'');
       if(_run&&_run!=='cat:'+id&&String(_j.state||'')!=='DOWNLOADING'){
         catMsg(id,'الاختيار اتحفظ، بس المحرك ماردّش على الموديل ده'+(id?(' ('+id+')'):'')+'. يمكن ملفه مش موجود على الموبايل — جرّب تنزّله تاني.');
-      }
+      }else if(_run==='cat:'+id){nvWarmSelectedModel((m&&m.name)||id);}
     }catch(e){}
   },600);
 }
@@ -2654,6 +2654,45 @@ function catRefresh(){
   box.innerHTML=out.join('');
 }
 /* ===== نهاية كتالوج الموديلات ===== */
+/* اختيار موديل مثبت = نبدأ تحميله في الخلفية فورًا، بدل ما أول سؤال يدفع تكلفة التحميل كاملة.
+   الجسر يرجع فورًا؛ والواجهة تعرض READY أو سبب ERROR من الحالة الحقيقية. */
+var __nvWarmSeq=0;
+function nvWarmSelectedModel(label){
+  var b=brainB(),row=document.getElementById('brainTiers');
+  if(!b||!b.loadTest){nvSay('الموديل اتحدد، لكن فحص التحميل مش موجود في نسخة التطبيق دي.',row);return;}
+  var r=null;
+  try{r=JSON.parse(b.loadTest()||'null');}catch(e){nvSay('مش قادر أبدأ تجهيز الموديل: '+((e&&e.message)||e),row);return;}
+  if(!r){nvSay('الجسر ما رجعش نتيجة مفهومة لتجهيز الموديل.',row);return;}
+  if(!r.started&&r.why!=='already_loading'){
+    if(r.message){nvSay(r.message,row);return;}
+    nvSay('مش قادر أجهز الموديل: '+brainHuman(r.why||'سبب غير معروف'),row);return;
+  }
+  var seq=++__nvWarmSeq;
+  nvSay(r.why==='already_loading'?'الموديل بيتحمّل بالفعل في الخلفية…':'تم اختيار '+(label||'الموديل')+' — بجهزه في الذاكرة دلوقتي…',row);
+  function poll(n){
+    if(seq!==__nvWarmSeq){return;}
+    var j=null;
+    try{j=JSON.parse(b.statusJson()||'null');}catch(e){}
+    if(!j){nvSay('فقدت قراءة حالة تحميل الموديل. افتح حالة الموديل لمعرفة السبب.',row);return;}
+    var state=String(j.engine||'');
+    if(state==='READY'){
+      nvSay('الموديل جاهز في الذاكرة — أول رد مش هيحتاج تحميله من الصفر.',row);
+      try{brainRefresh();}catch(e){}
+      return;
+    }
+    if(state==='ERROR'){
+      nvSay('فشل تحميل الموديل: '+brainHuman(j.lastError||j.error||j.reason||'المحرك رفض التحميل من غير سبب مسجل'),row);
+      try{brainRefresh();}catch(e){}
+      return;
+    }
+    if(state==='LOADING'&&n<60){
+      setTimeout(function(){poll(n+1);},1000);
+      return;
+    }
+    if(state==='LOADING'){nvSay('الموديل لسه بيحمّل في الخلفية. تقدر تسيب الشاشة مفتوحة؛ لو التحميل فشل هتلاقي السبب في حالة الموديل.',row);}
+  }
+  setTimeout(function(){poll(0);},700);
+}
 function brainPick(t){
   var b=brainB();
   var row=document.getElementById('brainTiers');
@@ -2690,6 +2729,7 @@ function brainPick(t){
     if(now===t){
       /* Not on the phone yet: the tap that picks it also asks for it. */
       if(info&&info.installed===false){brainDl();}
+      else{nvWarmSelectedModel(t);}
       return;
     }
     /* الاختيار اتحفظ فعلًا (فوق، في aiBrainTier وقبل أي unload). اللي ماحصلش هو التشغيل،
