@@ -40,7 +40,7 @@ check(/FailureKind\.BUSY/.test(loadBody), 'الرفض بيرجع FailureKind.BUS
 check(loadBody.indexOf('tryReserve') < loadBody.indexOf('engineFactory'),
   'الحجز بيحصل قبل ما المحرك يتحمل (مش بعده)');
 check(/private fun fail\([\s\S]{0,400}?slot\.release\(slotKey\)/.test(mgr), 'التحميل الفاشل بيفك المكان');
-check(/fun unload\(\)[\s\S]{0,300}?slot\.release\(slotKey\)/.test(mgr), 'الإغلاق بيفك المكان');
+check(/fun unload\(\)/.test(mgr) && /unloadPending/.test(mgr) && /unloaded after generation finished/.test(mgr) && /slot\.release\(slotKey\)/.test(mgr), 'الإغلاق بيأجل تحرير المكان لحد ما التوليد يخلص');
 check(/private val slot: HeavyModelSlot = HeavyModelSlot\.process/.test(mgr),
   'الافتراضي هو مكان العملية كله، مش مكان خاص بكل مدير');
 
