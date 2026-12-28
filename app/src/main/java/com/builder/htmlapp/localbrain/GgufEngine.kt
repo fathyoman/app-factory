@@ -235,13 +235,16 @@ class GgufEngine(
     fun needCtxFor(prompt: String, budget: Int): Int = wantedCtxFor(prompt, budget).coerceIn(N_CTX, ceiling())
 
     override fun load(modelPath: String, cacheDir: String?, maxTokens: Int?) {
+        val modelLoadStarted = android.os.SystemClock.elapsedRealtime()
         this.maxTokens = (maxTokens ?: DEFAULT_MAX_TOKENS).coerceIn(32, MAX_MAX_TOKENS)
         modelPathRef.set(modelPath)
         val file = File(modelPath)
         val requestedCtx = if (nCtx > 0) nCtx else initialCtxFor(pin, ceiling())
         /* RAM planning already reads context_length from the GGUF. Runtime must honor that same
            training ceiling too; a larger phone/setting cannot make the model know longer context. */
+        val metaReadStarted = android.os.SystemClock.elapsedRealtime()
         val trainedCtx = GgufMeta.read(file)?.contextTrain ?: 0
+        log("gguf_meta_read_ms=" + (android.os.SystemClock.elapsedRealtime() - metaReadStarted))
         val startCtx = contextWithinTraining(requestedCtx, trainedCtx)
         nCtxNow = startCtx
         log("opening with context " + startCtx + " (ceiling " + ceiling() + ", tier " + pin.tier + ")")
@@ -255,15 +258,20 @@ class GgufEngine(
            before this call the manager marked READY while the first chat request paid the entire
            model-load cost inside formatChat(). Load it here on the worker so READY is truthful and
            LocalProgress keeps reporting phase=load until the native weights are actually open. */
+        val preloadStarted = android.os.SystemClock.elapsedRealtime()
         try {
             e.preload()
+            log("native_preload_ms=" + (android.os.SystemClock.elapsedRealtime() - preloadStarted))
         } catch (t: Throwable) {
+            val failedMs = android.os.SystemClock.elapsedRealtime() - preloadStarted
+            log("native_preload_failed_ms=" + failedMs + " reason=" + (t.message ?: t.javaClass.simpleName))
             try { e.close() } catch (_: Throwable) {}
             backendInUse = "none"
             throw IllegalStateException("تعذر تحميل أوزان الموديل في الذاكرة: " + (t.message ?: t.javaClass.simpleName), t)
         }
         engine = e
         backendInUse = "cpu/llama.cpp"
+        log("model_load_total_ms=" + (android.os.SystemClock.elapsedRealtime() - modelLoadStarted))
     }
 
     override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String =
