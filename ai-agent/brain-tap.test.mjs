@@ -43,6 +43,7 @@ function harness(bridge, opts = {}) {
   };
   const timers = [];
   const ctx = {
+    nvWarmSelectedModel: () => {},
     document: { getElementById: (id) => el(id) },
     localStorage: { store: {}, setItem(k, v) { this.store[k] = String(v); }, getItem(k) { return this.store[k] ?? null; }, removeItem(k) { delete this.store[k]; } },
     window: {},
