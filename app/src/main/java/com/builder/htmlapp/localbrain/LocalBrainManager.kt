@@ -92,6 +92,9 @@ class LocalBrainManager(
     fun load(): LoadResult {
         synchronized(lock) {
             if (state == BrainState.READY && engine != null) return LoadResult.AlreadyLoaded()
+            if (state == BrainState.ERROR && lastError.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم")) {
+                return LoadResult.Failed(lastError.orEmpty(), FailureKind.ENGINE)
+            }
             if (generating) return LoadResult.Failed("busy", FailureKind.BUSY)
             /* Before anything expensive: the second heavy model is what turns a slow phone into an
                OOM. The state stays NOT_LOADED (this manager never started), and the reason is a
