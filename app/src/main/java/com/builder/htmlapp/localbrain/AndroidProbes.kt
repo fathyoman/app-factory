@@ -47,6 +47,9 @@ object LocalBrain {
     const val MODEL_NAME = BrainModelPin.FILE
     @Volatile private var mgr: LocalBrainManager? = null
 
+    /** Snapshot only: never constructs LiteRT-LM or waits for native teardown. */
+    fun peekManager(): LocalBrainManager? = mgr
+
     fun modelFile(ctx: Context): java.io.File =
         java.io.File(java.io.File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), MODEL_NAME)
 
