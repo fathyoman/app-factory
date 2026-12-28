@@ -13,7 +13,7 @@ class ScreenProviderAuditTest {
 
     @Test fun auditLogRotatesAtFiveHundredEntries() {
         val src = source("app/src/main/java/com/builder/htmlapp/NovaAccessibilityService.java")
-        assertTrue("السجل لا يحتفظ بآخر 500 سطر", src.contains("SCREEN_AUDIT_MAX_LINES") && src.contains("subList"))
+        assertTrue("السجل لا يحتفظ بآخر 500 سطر", src.contains("SCREEN_AUDIT_MAX_LINES") && src.contains("previous.size() - (SCREEN_AUDIT_MAX_LINES - 1)"))
     }
 
     @Test fun auditActivityReadsOffTheUiThread() {
