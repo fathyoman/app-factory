@@ -6576,7 +6576,9 @@ var TOOLS=[{function_declarations:[
  {name:'lab_log',description:'Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries and basic uncertainty.',parameters:{type:'OBJECT',properties:{experiment:{type:'STRING'},note:{type:'STRING'},value:{type:'NUMBER'},unit:{type:'STRING'}},required:['experiment']}},
  {name:'net_check',description:'Check the current network quality: connection type, estimated speed, and measured latency.',parameters:{type:'OBJECT',properties:{}}},
  {name:'make_tool',description:'Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tracker or reminder. You never write code: you pick the template and fill the slots. Use it when he asks for a thing to count with, a list, a timer, a tracker, or says «اعملي أداة». If the request is unclear, ask one short question first and then call this.',parameters:{type:'OBJECT',properties:{description:{type:'STRING',description:'His request in his own words'},template:{type:'STRING',description:'counter, checklist, timer, calc, notes, tracker or reminder'},name:{type:'STRING'},unit:{type:'STRING'},initial:{type:'NUMBER'},icon:{type:'STRING'},color:{type:'STRING'}},required:['description']}},
- {name:'my_tools',description:'List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. Built-in tools are never touched.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'list or delete'},query:{type:'STRING',description:'the tool name, for delete'}},required:['action']}}
+ {name:'my_tools',description:'List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. Built-in tools are never touched.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'list or delete'},query:{type:'STRING',description:'the tool name, for delete'}},required:['action']}},
+ {name:'nova_storage_scan',description:'فحص مساحة نوفا بالتفصيل: أحجام النماذج وقواعد البيانات والسجلات والكاش والملفات المؤقتة والملفات القديمة داخل مساحة التطبيق فقط. لا تحذف شيئًا أثناء الفحص.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'nova_storage_delete_candidate',description:'بعد عرض تقرير التخزين، امسح ملفًا مؤقتًا قديمًا واحدًا فقط من قائمة الملفات التي حددتها نوفا صراحة بأنه safeToDelete=true. لا تستخدمها للنماذج أو قواعد البيانات أو ملفات التطبيق. لازم تأكيد المستخدم على شاشة الهاتف.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'المسار الكامل للملف المؤقت الذي ظهر في تقرير الفحص'}},required:['path']}},
 ]}];
 /* ===== خريطة القدرات =====
    مصدر واحد للحقيقة: كل أداة في TOOLS ليها سطر هنا، ومفيش سطر هنا من غير أداة.
@@ -6592,7 +6594,7 @@ var CAP_GROUPS=[
  {t:'الكتب والمراجع',tools:['study_doc','salma_search'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تكتب المهارة اللي تطلبها هي في ملف نصي في مكتبتها (متى تُستخدم · خطوات · أمثلة · تحذيرات)، وتحمّلها وتستخدمها لما الموقف يناسبها — والنص بس، مفيش كود بيتنفذ'},
  {t:'الموبايل',tools:['download_model','download_library','list_apps','see_toggle','connect_phone','phone_control','send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
- {t:'الملفات',tools:['create_file','read_file'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
+ {t:'الملفات',tools:['create_file','read_file','nova_storage_scan','nova_storage_delete_candidate'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراية صفحة بمصدرها: بترجع دليل الجلب (كود الحالة وحجم الرد والعنوان) ولو فشلت بتقول ليه، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت. ومابتقراش: الصفحات اللي محتاجة تسجيل دخول، ولا اللي بتبني نفسها بالجافاسكريبت، ولا ملفات PDF — وبتقول السبب بدل ما تخمّن. وأول قراية من موقع جديد بتسأل فتحي مرة واحدة'},
  {t:'الشغل والتنظيم',tools:['project_new','project_task','project_status','project_log','time_log','time_report','weekly_report'],u:'مشاريع ومهامها وسجلها، وتسجيل وقت وتقرير أسبوعي'},
@@ -9169,6 +9171,27 @@ async function novaY(name,a){
 }
 function novaX(name,a){
   a=a||{};
+  if(name==='nova_storage_delete_candidate'){
+    var candidatePath=String(a.path||'');
+    if(!candidatePath||!window.confirm('تمسح الملف المؤقت ده؟\n'+candidatePath+'\n\nالحذف نهائي، ومسموح فقط للملفات المؤقتة القديمة التي ظهرت كقابلة للمسح.')){return nvToolFail('denied','المسح اتلغى أو لم يتم تأكيده.');}
+    if(!window.NovaBrain||!NovaBrain.storageDeleteCandidate){return nvToolFail('missing_bridge','زر المسح الآمن مش متاح في النسخة دي.');}
+    var deleted=String(NovaBrain.storageDeleteCandidate(candidatePath,true)||'');
+    return deleted.indexOf('اتمسح')===0?nvToolOk(deleted):nvToolFail('tool_error',deleted||'فشل المسح');
+  }
+  if(name==='nova_storage_scan'){
+    if(!window.NovaBrain||!NovaBrain.storageScan){return nvToolFail('missing_bridge','فحص التخزين مش متاح في النسخة دي.');}
+    try{
+      var report=JSON.parse(NovaBrain.storageScan()||'{}');
+      if(!report.ok){return nvToolFail('tool_error',report.error||'فشل فحص مساحة نوفا.');}
+      var labels={models:'النماذج والأصوات',database:'قواعد البيانات',logs:'السجلات',cache:'الكاش',temporary:'الملفات المؤقتة',old:'النسخ القديمة المؤقتة',app_data:'بيانات التطبيق الأخرى'};
+      var lines=['تقرير مساحة نوفا — الملفات اللي اتفحصت: '+report.scannedFiles+(report.truncated?' (وصلنا حد الفحص، التقرير جزئي)':'')];
+      Object.keys(report.totals||{}).forEach(function(k){var b=Number(report.totals[k]||0);var mb=(b/1048576).toFixed(1);lines.push((labels[k]||k)+': '+mb+' ميجابايت');});
+      lines.push('أكبر الملفات:');
+      (report.files||[]).slice(0,12).forEach(function(f){lines.push(f.name+' — '+(Number(f.bytes)/1048576).toFixed(1)+' MB'+(f.safeToDelete?' — مؤقت قديم قابل للمراجعة':' — لا يُمسح تلقائيًا'));});
+      lines.push('مهم: التقرير يغطي مساحة نوفا الخاصة فقط، ولا يرى بيانات التطبيقات الأخرى أو ملفات أندرويد المحمية.');
+      return nvToolOk(lines.join('\\n'));
+    }catch(e){return nvToolFail('tool_error','حصل خطأ أثناء قراءة تقرير التخزين.');}
+  }
   if(name==='flashlight'){if(!window.Android||!Android.flashlight){return nvToolFail('missing_bridge','الفلاش مش متاح في النسخة دي.');}var fR=Android.flashlight(!!a.on);return fR==='ok'?nvToolOk(a.on?'الفلاش شغال':'الفلاش اتطفي'):nvToolFail('tool_error',fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
   if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return nvToolFail('tool_error','اكتب نسبة من 0 لـ 100');}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return nvToolFail('missing_bridge','الصوت مش متاح في النسخة دي.');}var vR=Android.setVolume(vP);return vR==='ok'?nvToolOk('الصوت بقى '+vP+'%'):nvToolFail('tool_error','مقدرتش أظبط الصوت');}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
@@ -9292,7 +9315,7 @@ var GATEKIND={
   /* ما بيغيّرش حاجة */
   /* كتابة في تطبيق تاني: تتشال بالتعديل، لكن البوابة الأصلية بتسأل كل مرة برضه. */
   fill_form:'reversible',
-  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
+  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',nova_storage_scan:'read',nova_storage_delete_candidate:'write',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   connect_phone:'change',phone_control:'change',
   kb_search:'read',salma_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
