@@ -335,13 +335,23 @@ class GgufBrainInstall(
         if (!downloading && p.getBoolean("downloading", false)) {
             try { p.edit().putBoolean("downloading", false).apply() } catch (_: Throwable) {}
         }
+        val storedError = p.getString("error", "") ?: ""
+        val currentError = BrainInstallError.current(
+            storedError,
+            com.builder.htmlapp.net.NovaNet.isOffline(ctx),
+            com.builder.htmlapp.net.NovaNet.refuse("تنزيل الموديل")
+        )
+        /* A refusal from an earlier offline session must not keep an online, absent model in FAILED. */
+        if (storedError.isNotBlank() && currentError.isBlank()) {
+            try { p.edit().remove("error").apply() } catch (_: Throwable) {}
+        }
         return BrainInstaller.inspect(
             configured = true,
             finalBytes = if (final.isFile) final.length() else 0L,
             partialBytes = if (part.isFile) part.length() else 0L,
             check = check,
             downloading = downloading,
-            lastError = p.getString("error", "") ?: "",
+            lastError = currentError,
             expectedBytes = pin.bytes,
             fileName = pin.file
         )
