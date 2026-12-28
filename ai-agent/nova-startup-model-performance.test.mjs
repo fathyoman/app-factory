@@ -114,6 +114,17 @@ test('native GGUF loading happens before READY and native-init exceptions are su
   assert.match(gguf, /e\.preload\(\)/);
   assert.match(jni, /native\.init\(modelFile\.absolutePath, nCtx, threads\)/);
   assert.match(jni, /catch \(t: Throwable\)[\s\S]*HeavyModelSlot\.process\.release\(slotOwner\)/);
+  assert.match(gguf, /gguf_meta_read_ms=/);
+  assert.match(gguf, /native_preload_ms=/);
+  assert.match(gguf, /model_load_total_ms=/);
+});
+
+test('model status reports file verification and catalog scan timings', () => {
+  assert.match(brain, /statusProbeMs/);
+  assert.match(brain, /modelChoiceMs/);
+  assert.match(brain, /modelFileCheckMs/);
+  assert.match(brain, /modelCatalogCheckMs/);
+  assert.match(brain, /status_probe_ms=/);
 });
 
 test('the page keeps its JavaScript boot clock for webview-side timing', () => {
