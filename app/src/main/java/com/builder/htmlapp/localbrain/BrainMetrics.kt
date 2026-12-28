@@ -39,7 +39,9 @@ data class ReplyMetrics(
     val chars: Int,
     val memory: MemorySnapshot?,
     val genMs: Long = -1L,
-    val tokens: TokenCounts? = null
+    val tokens: TokenCounts? = null,
+    /** Time spent opening the model for this request; zero when it was already loaded. */
+    val loadMs: Long = 0L
 ) {
     val charsPerSec: Double? get() = if (totalMs > 0) chars * 1000.0 / totalMs else null
     val tokensPerSec: Double? get() = if (tokens != null && genMs > 0) tokens.evaluated * 1000.0 / genMs else null
@@ -61,6 +63,8 @@ object BrainStatsFields {
         out["tokensInContext"] = t?.inContext ?: 0
         out["nCtxReal"] = t?.nCtx ?: 0
         out["genMs"] = if (m != null && m.genMs > 0) m.genMs else 0L
+        out["loadMs"] = m?.loadMs ?: 0L
+        out["firstResponseMs"] = if (m != null) m.loadMs + m.firstChunkMs else 0L
         out["trimmed"] = (t?.trimmed ?: 0) > 0
         return out
     }

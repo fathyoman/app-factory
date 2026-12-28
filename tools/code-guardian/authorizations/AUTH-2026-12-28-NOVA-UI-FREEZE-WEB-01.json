@@ -1,0 +1,15 @@
+{
+  "id": "AUTH-2026-12-28-NOVA-UI-FREEZE-WEB-01",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "reason": "Explicit owner request to diagnose and fix Nova hanging and offline model response timing. Scope includes asynchronous native engine-switch completion, visible switch errors, and showing measured model-load/first-token timings. Microphone capture, audio playback, permissions and tools are not changed.",
+  "approved_by": "Fathy Mohamed",
+  "approved_at": "2026-12-28T09:05:00Z",
+  "expires_at": "2026-12-29T09:05:00Z",
+  "guard": false
+}

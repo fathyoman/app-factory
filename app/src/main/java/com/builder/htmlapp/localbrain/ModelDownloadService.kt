@@ -50,12 +50,38 @@ class ModelDownloadService : Service() {
             i.putExtra(EXTRA_USER_TAP, userTap)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-            } catch (_: Throwable) {}
+            } catch (t: Throwable) {
+                recordFailure(ctx, failureMessage("بدء خدمة تنزيل الموديل", t))
+            }
         }
 
         internal fun cancel(ctx: Context) {
             val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
-            try { ctx.startService(i) } catch (_: Throwable) {}
+            try { ctx.startService(i) } catch (t: Throwable) {
+                val message = failureMessage("إلغاء تنزيل الموديل", t)
+                recordWarning(ctx, message)
+                try { NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${NovaBrain.jsQuoteForService(message)})") }
+                catch (notify: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not report cancel failure", notify) }
+            }
+        }
+
+        /** Keep service-start failures readable to the owner instead of swallowing the exception. */
+        internal fun failureMessage(action: String, error: Throwable): String {
+            val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+            return "تعذر $action: $detail"
+        }
+
+        private fun recordFailure(ctx: Context, message: String) {
+            try { GgufBrain.prefs(ctx).edit().putBoolean("downloading", false).putString("error", message).apply() }
+            catch (t: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not persist failure: $message", t) }
+            try { NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${NovaBrain.jsQuoteForService(message)})") }
+            catch (t: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not notify page: $message", t) }
+        }
+
+        private fun recordWarning(ctx: Context, message: String) {
+            try { GgufBrain.prefs(ctx).edit().putString("error", message).apply() }
+            catch (t: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not persist warning: $message", t) }
+            android.util.Log.w("NOVA_MODEL_DOWNLOAD", message)
         }
     }
 
@@ -97,13 +123,16 @@ class ModelDownloadService : Service() {
                 override fun onAvailable(network: Network) {
                     try {
                         if (worker?.isAlive != true) maybeStart()
-                    } catch (_: Throwable) {}
+                    } catch (t: Throwable) {
+                        recordWarning(this@ModelDownloadService, failureMessage("استكمال التنزيل بعد رجوع الشبكة", t))
+                    }
                 }
             }
             cm.registerNetworkCallback(req, cb)
             netCallback = cb
-        } catch (_: Throwable) {
-            /* مش قادر يراقب الشبكة: التنزيل بيكمّل على أي حال، بس من غير استكمال تلقائي. */
+        } catch (t: Throwable) {
+            /* التنزيل الحالي ممكن يكمل، لكن استكماله عند رجوع الشبكة لن يعمل؛ أظهر السبب في الحالة. */
+            recordWarning(this, failureMessage("مراقبة رجوع الشبكة تلقائيًا", t))
         }
     }
 
@@ -124,12 +153,18 @@ class ModelDownloadService : Service() {
     /** نفس خيار المالك اللي مسار التنزيل التاني بيستخدمه — قاعدة واحدة في التطبيق كله. */
     private fun allowMobile(): Boolean = try {
         getSharedPreferences("nova_parts", Context.MODE_PRIVATE).getBoolean("allowMobile", false)
-    } catch (_: Throwable) { false }
+    } catch (t: Throwable) {
+        recordWarning(this, failureMessage("قراءة إعداد تنزيل بيانات الهاتف", t))
+        false
+    }
 
     /* التأكيد الصريح: مربوط بالموديل والطلب (RamConfirm)، مش فلاج عام. */
     private fun ramStored(): String = try {
         GgufBrain.prefs(this).getString("ramConfirm", "") ?: ""
-    } catch (_: Throwable) { "" }
+    } catch (t: Throwable) {
+        recordWarning(this, failureMessage("قراءة تأكيد الرام", t))
+        ""
+    }
 
     private fun ramStore(value: String?) {
         try {
@@ -192,11 +227,18 @@ class ModelDownloadService : Service() {
         if (worker?.isAlive == true) return
         val install = try {
             GgufBrainInstall(this, GgufBrain.pinForJob(this))
-        } catch (_: Throwable) {
-            finish(false, "مش قادر أقرا إعدادات الموديل")
+        } catch (t: Throwable) {
+            val why = failureMessage("قراءة إعدادات الموديل", t)
+            recordWarning(this, why)
+            finish(false, why)
             return
         }
-        val st = try { install.state() } catch (_: Throwable) { null }
+        val st = try { install.state() } catch (t: Throwable) {
+            val why = failureMessage("فحص ملف الموديل قبل التنزيل", t)
+            recordFailure(this, why)
+            finish(false, why)
+            return
+        }
         if (st != null && st.ready) {
             finish(true, "")
             return
@@ -205,25 +247,41 @@ class ModelDownloadService : Service() {
            الإشعار بدل ما التنزيل يقف من غير كلمة. الوصول للواي فاي بيبلّغ [watchNetwork] فبيكمّل
            لوحده من الـ.part اللي على القرص — مفيش دوسة من فتحي. */
         val kind = netKind()
+        if (kind == BrainNetLine.UNKNOWN) recordWarning(this, "مش قادر أحدد نوع الشبكة؛ راجع الاتصال قبل استكمال تنزيل الموديل.")
         /* العتبة: فوق ١٠٠ ميجا على الداتا = يستنى الواي فاي؛ لحد العتبة = ينزل عادي (فتحي، ٢٤ ديسمبر). */
         val sizeForRule = st?.expectedBytes ?: 0L
         if (!BrainNetLine.mayDownload(kind, allowMobile(), sizeForRule)) {
             goForeground(-1, if (kind == BrainNetLine.NONE) BrainNetLine.NO_NET else BrainNetLine.WAIT_WIFI)
             return
         }
-        val partBytes = try { install.part().length() } catch (_: Throwable) { 0L }
+        val partBytes = try { install.part().length() } catch (t: Throwable) {
+            val why = failureMessage("قراءة ملف التنزيل الجزئي", t)
+            recordFailure(this, why)
+            finish(false, why)
+            return
+        }
         val expected = st?.expectedBytes ?: 0L
         /* بوابة الرام هنا، في الخدمة: الصفحة كانت بتقول «مش هينفع على الجهاز» والتنزيل بيمشي.
            الحكم من نفس مصدر الصفحة (BrainPins.ramVerdict) عشان ما يختلفوش. */
-        val ramPin = try { GgufBrain.pinForJob(this) } catch (_: Throwable) { null }
-        val ramFree = try { AndroidProbes.availRamBytes(this) } catch (_: Throwable) { 0L }
-        val ramTotal = try { AndroidProbes.totalRamBytes(this) } catch (_: Throwable) { 0L }
+        val ramPin = try { GgufBrain.pinForJob(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("تحديد الموديل المطلوب", t)); null
+        }
+        val ramFree = try { AndroidProbes.availRamBytes(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("قياس الرام المتاحة", t)); 0L
+        }
+        val ramTotal = try { AndroidProbes.totalRamBytes(this) } catch (t: Throwable) {
+            recordWarning(this, failureMessage("قياس إجمالي الرام", t)); 0L
+        }
         val ramNeed = try {
             ramPin?.let { BrainPins.needBytes(it, GgufBrain.modelFile(this, it)) } ?: 0L
-        } catch (_: Throwable) { 0L }
+        } catch (t: Throwable) {
+            recordWarning(this, failureMessage("حساب الرام المطلوبة للموديل", t)); 0L
+        }
         val ram = if (ramPin == null) BrainPins.RAM_UNKNOWN else try {
             BrainPins.ramVerdict(ramPin, ramFree, ramTotal, GgufBrain.modelFile(this, ramPin))
-        } catch (_: Throwable) { BrainPins.RAM_UNKNOWN }
+        } catch (t: Throwable) {
+            recordWarning(this, failureMessage("تقييم ملاءمة الرام", t)); BrainPins.RAM_UNKNOWN
+        }
         /* never بتمنع دايمًا. short بتحتاج تأكيد مربوط بالموديل والطلب من فعل مستخدم. */
         if (ram == BrainPins.RAM_NEVER) {
             finish(false, ramWords(ram, ramNeed, ramFree, ramTotal))
@@ -311,9 +369,13 @@ class ModelDownloadService : Service() {
         if (receiptAfter.isEmpty()) ramStore(null)
         running = false
         worker = null
-        NovaBrain.postGlobal(
-            "window.__onBrainDone&&window.__onBrainDone($ok,${NovaBrain.jsQuoteForService(if (ok) "" else why)})"
-        )
+        try {
+            NovaBrain.postGlobal(
+                "window.__onBrainDone&&window.__onBrainDone($ok,${NovaBrain.jsQuoteForService(if (ok) "" else why)})"
+            )
+        } catch (t: Throwable) {
+            android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not notify page: " + (why.ifEmpty { "download completed" }), t)
+        }
         notifyDone(ok, why)
         try { stopForeground(true) } catch (_: Throwable) {}
         stopSelf()
@@ -342,7 +404,9 @@ class ModelDownloadService : Service() {
             val cancelPending = PendingIntent.getService(this, NOTIF_ID + 2, cancelIntent, cancelFlags)
             b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "إلغاء", cancelPending)
             startForeground(NOTIF_ID, b.build())
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            recordWarning(this, failureMessage("إظهار إشعار تنزيل الموديل", t))
+        }
     }
 
     /** إشعار النهاية بيفضل، عشان السبب يبقى مقروء لو التنزيل فشل والتطبيق مقفول. */
@@ -363,7 +427,9 @@ class ModelDownloadService : Service() {
                 .setOngoing(false)
                 .setAutoCancel(true)
             nm.notify(NOTIF_ID + 1, b.build())
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            android.util.Log.e("NOVA_MODEL_DOWNLOAD", failureMessage("إظهار نتيجة التنزيل", t), t)
+        }
     }
 
     override fun onDestroy() {
@@ -373,7 +439,9 @@ class ModelDownloadService : Service() {
                 val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 cm.unregisterNetworkCallback(it)
             }
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            android.util.Log.w("NOVA_MODEL_DOWNLOAD", failureMessage("إغلاق مراقب الشبكة", t), t)
+        }
         netCallback = null
         super.onDestroy()
     }

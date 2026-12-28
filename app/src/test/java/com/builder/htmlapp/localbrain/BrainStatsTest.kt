@@ -17,7 +17,7 @@ class BrainStatsTest {
 
     private fun metrics(genMs: Long, raw: IntArray?) = ReplyMetrics(
         firstChunkMs = 120, totalMs = 2400, chunks = 9, chars = 640, memory = null,
-        genMs = genMs, tokens = TokenCounts.of(raw)
+        genMs = genMs, tokens = TokenCounts.of(raw), loadMs = 1500
     )
 
     @Test
@@ -39,6 +39,8 @@ class BrainStatsTest {
         assertEquals(3800, f["tokensInContext"])
         assertEquals(4096, f["nCtxReal"])
         assertEquals(2000L, f["genMs"])
+        assertEquals(1500L, f["loadMs"])
+        assertEquals(1620L, f["firstResponseMs"])
         assertEquals(true, f["trimmed"])
     }
 
@@ -98,6 +100,8 @@ class BrainStatsTest {
         assertEquals(1700, mt.tokens!!.inContext)
         assertEquals(2048, mt.tokens!!.nCtx)
         assertTrue("genMs must be measured, was " + mt.genMs, mt.genMs > 0)
+        assertTrue("the first request must carry its model load time", mt.loadMs > 0)
+        assertEquals(mt.loadMs + mt.firstChunkMs, BrainStatsFields.of(mt)["firstResponseMs"])
         assertEquals(200 * 1000.0 / mt.genMs, mt.tokensPerSec!!, 1e-9)
         assertTrue("the rate must be in the published fields",
             (BrainStatsFields.of(mt)["tokensPerSec"] as Double) > 0.0)
@@ -109,18 +113,39 @@ class BrainStatsTest {
     @Test
     fun an_engine_with_no_counters_reports_no_rate_and_no_trim_line() {
         val e = FakeEngine()
+        var now = 0L
         val m = LocalBrainManager(
             engineFactory = { e },
             modelFile = { TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
             freeSpaceBytes = { 5_000_000_000L },
-            slot = HeavyModelSlot()
+            slot = HeavyModelSlot(),
+            clock = { now += 250; now }
         )
         val mt = (m.generate(null, "hi") as GenResult.Ok).metrics
+        assertTrue("first request must measure load", mt.loadMs > 0)
         assertNull(mt.tokens)
         assertNull(mt.tokensPerSec)
         assertEquals(0.0, BrainStatsFields.of(mt)["tokensPerSec"] as Double, 0.0)
         assertTrue(m.log.all().none { it.contains("context trimmed") })
+    }
+
+
+    @Test
+    fun a_free_storage_probe_failure_is_reported_instead_of_ignored() {
+        val m = LocalBrainManager(
+            engineFactory = { FakeEngine() },
+            modelFile = { TestModel.valid(tmp.root) },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { throw IllegalStateException("StatFs denied") },
+            slot = HeavyModelSlot()
+        )
+        val result = m.load()
+        assertTrue(result is LoadResult.Failed)
+        val reason = (result as LoadResult.Failed).reason
+        assertTrue(reason.contains("المساحة الفاضية"))
+        assertTrue(reason.contains("StatFs denied"))
+        assertEquals(BrainState.ERROR, m.state)
     }
 
     @Test

@@ -73,9 +73,11 @@ class EngineSwitchTest {
         val at = src!!.indexOf("fun setEngineKind")
         assertTrue(at > 0)
         val body = src.substring(at, minOf(src.length, at + 700))
-        assertTrue("التبديل لازم يعدي على EngineSwitch: " + body.take(200), body.contains("EngineSwitch.apply"))
-        assertTrue("لازم يقفل GGUF", body.contains("GgufBrain.unload()"))
-        assertTrue("ولازم يقفل LiteRT", body.contains("LocalBrain.unload()"))
+        assertTrue("التبديل لازم يتجدول على عامل خلفي", body.contains("engineSwitchTask.start"))
+        assertTrue("لازم يستخدم عامل منفصل عن واجهة الشات", body.contains("engineSwitchWorker"))
+        assertTrue("لازم يقفل GGUF في الخلفية", body.contains("GgufBrain.unload()"))
+        assertTrue("ولازم يقفل LiteRT في الخلفية", body.contains("LocalBrain.unload()"))
+        assertTrue("لازم يبلغ الصفحة بعد الانتهاء", body.contains("onComplete"))
     }
 
     private fun source(rel: String): String? {

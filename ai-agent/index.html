@@ -2233,7 +2233,7 @@ function catRowHtml(r){
      (موديلات الصور، أو ملف مش متحقق منه) مابيسألش الجسر أصلًا — مفيش حالة تتقال عنه. */
   var _st=nvCatCanAsk(r.id)?nvCatCacheGet(r.id):null;
   var _installed=!!(_st&&_st.ok&&_st.installed);
-  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];
+  var chips=[r.installKnown?(r.installed?'منزّل':'مش منزّل'):'مش معروف من الجسر'];var fileIssue=(_st&&_st.why)?String(_st.why):'';
   if(r.tested){chips.push('متجرّب');}
   if(r.hasVision){chips.push(r.mmproj?'صور':'صور من غير ملف');}
   if(r.caps){chips.push(r.caps);}
@@ -2242,7 +2242,7 @@ function catRowHtml(r){
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام · '+r.needDiskLabel+' فاضية للتنزيل</div>'+
     '<div class="s">'+r.licenseLabel+'</div>'+
     '<div class="s" style="color:'+catColor(r.verdictKind)+'">'+r.verdictLabel+' — '+r.verdictWhy+'</div>'+
-    '<div class="s">'+chips.join(' · ')+'</div>'+
+    '<div class="s">'+chips.join(' · ')+'</div>'+(fileIssue?'<div class="s" style="color:#b91c1c">فحص الملف: '+fileIssue+'</div>':'')+
     catRamLine(r.id,_installed,r.ramLabel)+
     catBtns(r)+
     '</div></div>';
@@ -2441,7 +2441,7 @@ function brainAllRow(r,isWeakest,sel){
   var bridgeOn=known&&!!st.chosen&&!chosen;
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> — لسه مش نازل'):'';
   if(bridgeOn){runLine=' · المحرك شغّال على ده دلوقتي، بس مش هو المختار';}
-  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));
+  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));var fileIssue=st&&st.why?String(st.why):'';
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   var whyLocked=locked?' · محتاج ملفين (الموديل + ملف الصور) — لسه مش مدعوم في الشاشة':'';
   var click=' onclick="brainAllPick(\''+r.id+'\')"';
@@ -2493,7 +2493,7 @@ function brainAllRow(r,isWeakest,sel){
     :'';
   return '<div class="row" data-cat="'+r.id+'"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
     '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
+    chip+' · '+disk+' · '+inst+(fileIssue?' · فحص الملف: '+fileIssue:'')+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2827,7 +2827,7 @@ function brainRefresh(){
     }catch(e){}
   }
   if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
     /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
     L.push('الرام الفاضية '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
     if(j.ramVerdict==='never'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام — أكبر من رام الموبايل كله'+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}
@@ -3084,12 +3084,23 @@ function nvEngineSet(id){
   var b=brainB();
   if(!b||!b.setEngineKind){nvSay('تغيير المحرك محتاج تحديث التطبيق: الجسر مش في النسخة دي.');return;}
   var ok=false;
-  try{ok=b.setEngineKind(String(id||'gguf'));}catch(e){ok=false;}
-  if(!ok){nvSay('مش قادر أغيّر المحرك. السبب من التطبيق: '+netWhy(''),null);return;}
-  try{nvSay('المحرك بقى '+(id==='litertlm'?'LiteRT-LM':'llama.cpp')+'. الردود الجاية هتجي منه — ولو موديله مش محمّل هقولك.',null);}catch(e){}
-  nvEnginePaint();
-  nvRepaintAll();
+  try{ok=b.setEngineKind(String(id||'gguf'));}catch(e){nvSay('فشل بدء تغيير المحرك: '+((e&&e.message)||e),null);return;}
+  if(!ok){
+    var st={};try{st=JSON.parse(b.engineSwitchStatus?b.engineSwitchStatus():'{}');}catch(e){}
+    nvSay(st.switching?'فيه تغيير محرك شغال بالفعل، استنى لحد ما يخلص.':'مش قادر أبدأ تغيير المحرك: '+String(st.error||'التطبيق رفض الطلب.'),null);
+    return;
+  }
+  nvSay('بغيّر المحرك في الخلفية. الشات هيفضل مستجيب، وهقولك أول ما التغيير يخلص.',null);
 }
+/* Native completion callback: success and failure are both visible; no optimistic success message. */
+window.__onNovaEngineSwitch=function(ok,reason){
+  if(ok){
+    nvSay('تم تغيير المحرك إلى '+(String((brainB()&&brainB().engineKind&&brainB().engineKind())||'gguf')==='litertlm'?'LiteRT-LM':'llama.cpp')+'.',null);
+  }else{
+    nvSay('فشل تغيير المحرك: '+String(reason||'سبب غير متاح من التطبيق.'),null);
+  }
+  try{nvRepaintAll();}catch(e){}
+};
 function nvEnginePaint(){
   var line=document.getElementById('nvEngineLine');
   var b=brainB();

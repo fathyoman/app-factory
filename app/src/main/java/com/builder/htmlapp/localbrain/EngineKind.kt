@@ -39,6 +39,62 @@ object EngineSwitch {
     }
 }
 
+/**
+ * Runs expensive engine shutdown away from the WebView bridge thread.
+ * A JavaScriptInterface method is synchronous from the page's point of view; closing a
+ * memory-mapped/native model there freezes painting and input until JNI returns.
+ */
+class EngineSwitchTask {
+    @Volatile var running: Boolean = false
+        private set
+    @Volatile var lastError: String? = null
+        private set
+    private val lock = Any()
+
+    fun start(
+        kind: EngineKind,
+        executor: java.util.concurrent.Executor,
+        stop: () -> Unit,
+        save: (EngineKind) -> Boolean,
+        onComplete: (Boolean, String?) -> Unit
+    ): Boolean {
+        synchronized(lock) {
+            if (running) return false
+            running = true
+            lastError = null
+        }
+        try {
+            executor.execute {
+                var error: String? = null
+                try { stop() } catch (t: Throwable) {
+                    error = t.javaClass.simpleName + ": " + (t.message ?: "engine shutdown failed")
+                }
+                val saved = if (error == null) {
+                    try { save(kind) } catch (t: Throwable) {
+                        error = t.javaClass.simpleName + ": " + (t.message ?: "saving engine choice failed")
+                        false
+                    }
+                } else false
+                if (error == null && !saved) error = "تعذر حفظ اختيار المحرك."
+                synchronized(lock) {
+                    lastError = error
+                    running = false
+                }
+                try { onComplete(saved && error == null, error) } catch (_: Throwable) { }
+            }
+        } catch (t: Throwable) {
+            val reason = t.javaClass.simpleName + ": " + (t.message ?: "could not schedule engine switch")
+            synchronized(lock) {
+                lastError = reason
+                running = false
+            }
+            try { onComplete(false, reason) } catch (_: Throwable) { }
+            return false
+        }
+        return true
+    }
+}
+
 object EngineReady {
     /**
      * Whether the chosen engine's own file is on the phone. The old check read the GGUF file whatever

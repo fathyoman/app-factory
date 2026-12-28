@@ -55,6 +55,25 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val bridge = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-brain-bridge").apply { isDaemon = true }
     }
+    /* Model close/unmap can take seconds on a phone. Never run it on the WebView's
+       synchronous JavascriptInterface thread. Keep this executor separate from inference jobs. */
+    private val engineSwitchWorker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-engine-switch").apply { isDaemon = true }
+    }
+    private val engineSwitchTask = EngineSwitchTask()
+    private val statusProbeWorker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-brain-status").apply { isDaemon = true }
+    }
+    private val statusSnapshot = AsyncSnapshotCache(
+        executor = statusProbeWorker,
+        ttlMillis = 1_000L,
+        initial = """{"state":"CHECKING","engine":"NOT_LOADED","ready":false,"tiers":[]}""",
+        clock = { System.currentTimeMillis() },
+        build = { buildStatusJson() },
+        onFailure = { t ->
+            JSONObject().put("error", t.javaClass.simpleName + ": " + (t.message ?: "status probe failed")).toString()
+        }
+    )
     private val jobIds = AtomicInteger(0)
     private val jobLock = Any()
     private var jobId = 0
@@ -372,22 +391,38 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     }
 
     /**
-     * Switches the engine. The running engine is stopped and its slot released BEFORE the new choice
-     * is saved: saving first left the old manager holding the heavy-model slot, so the local replies
-     * stopped until the app was restarted.
+     * Starts a switch and returns immediately to JavaScript. Native model close/unmap is not a
+     * UI operation: doing it inline here blocks the WebView's only input/render thread.
      */
     @JavascriptInterface
     fun setEngineKind(id: String): Boolean {
         if (!trusted.ok()) return false
         val kind = EngineKind.of(id)
-        return EngineSwitch.apply(
-            kind,
+        return engineSwitchTask.start(
+            kind = kind,
+            executor = engineSwitchWorker,
             stop = {
-                try { GgufBrain.unload() } catch (_: Throwable) {}
-                try { LocalBrain.unload() } catch (_: Throwable) {}
+                GgufBrain.unload()
+                LocalBrain.unload()
             },
-            save = { EngineChoice.set(app, it) }
+            save = { EngineChoice.set(app, it) },
+            onComplete = { ok, reason ->
+                statusSnapshot.invalidate()
+                val message = JSONObject.quote(reason ?: "")
+                post("window.__onNovaEngineSwitch && window.__onNovaEngineSwitch(" + ok + "," + message + ");")
+            }
         )
+    }
+
+    /** Status for the UI while a native engine is being released and replaced. */
+    @JavascriptInterface
+    fun engineSwitchStatus(): String {
+        if (!trusted.ok()) return ""
+        return JSONObject()
+            .put("switching", engineSwitchTask.running)
+            .put("engineKind", EngineChoice.get(app).id)
+            .put("error", engineSwitchTask.lastError ?: "")
+            .toString()
     }
 
     /** نوع الشبكة الشغالة دلوقتي: wifi / mobile / none / unknown. الصفحة مابتعرفهوش من غير الجسر. */
@@ -430,6 +465,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun statusJson(): String {
         if (!trusted.ok()) return ""
+        return statusSnapshot.get()
+    }
+
+    /** Expensive status work; called only by the dedicated status worker. */
+    private fun buildStatusJson(): String {
         val out = JSONObject()
         try {
             /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
@@ -560,6 +600,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 out.put("firstMs", eng.firstChunkMs)
             }
             out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            out.put("lastModelLoadMs", mgr.lastLoadMetrics?.loadMs ?: -1L)
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
@@ -619,6 +660,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            الـ.part بـRange، وبترجع لوحدها لما الشبكة ترجع. الحالة زي ما هي في statusJson. */
         /* من هنا: دوسة المستخدم على زرار التنزيل. المسارات التلقائية بتنادي start(ctx) بلا userTap. */
         ModelDownloadService.start(app, userTap = true)
+        statusSnapshot.invalidate()
     }
 
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
@@ -626,6 +668,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun cancelDownload() {
         if (!trusted.ok()) return
         ModelDownloadService.cancel(app)
+        statusSnapshot.invalidate()
     }
 
     /** Retrieval only: does the question reach the corpus, and how many passages come back. */
@@ -688,6 +731,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 GgufBrainInstall(app, pin).delete()
             } finally {
                 GgufBrain.endJob()
+                statusSnapshot.invalidate()
             }
             post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
         }.start()
@@ -703,6 +747,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun catalogSelect(json: String): String {
         if (!trusted.ok()) return "{\"ok\":false,\"why\":\"الجسر مش متوثّق\"}"
         val why = GgufBrain.selectCatalog(app, json)
+        if (why.isEmpty()) statusSnapshot.invalidate()
         val out = JSONObject()
         try {
             out.put("ok", why.isEmpty())
@@ -713,7 +758,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (why.isEmpty()) {
             /* الاختيار بيغيّر اللي بيشتغل، فالمحرك القديم بيتقفل — على خيط لوحده عشان الدوسة
                ماتستناش تحميل موديل شغّال. */
-            Thread({ GgufBrain.unload() }, "nova-catalog-select").apply { isDaemon = true }.start()
+            Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-catalog-select").apply { isDaemon = true }.start()
         }
         return out.toString()
     }
@@ -721,8 +766,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     /**
      * حالة موديل واحد من الكتالوج على الجهاز: منزّل ولا لأ، وبكام بايت.
      *
-     * المقارنة بالحجم المثبّت، مش بالبصمة: ده بيتندّه لكل صف في القايمة، والبصمة بتتقري مرة واحدة
-     * بعد التنزيل. صف بيقول «منزّل» على ملف ناقص أسوأ من صف بيقول «مش منزّل».
+     * فحص الحجم ورأس GGUF خفيف ومناسب لكل صف في القايمة؛ البصمة الكاملة SHA-256 بتتقري مرة واحدة
+     * بعد التنزيل، مش مع كل رسم للشاشة. الملف اللي حجمه صحيح لكن رأسه تالف لا يظهر «منزّل».
      */
     @JavascriptInterface
     fun catalogCheck(json: String): String {
@@ -739,7 +784,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     out.put("id", CatalogPin.idOf(r.pin))
                     out.put("file", r.pin.file)
                     out.put("bytesOnDisk", onDisk)
-                    out.put("installed", onDisk == r.pin.bytes)
+                    val fileCheck = GgufCheck.check(f, r.pin)
+                    out.put("installed", fileCheck.ok)
+                    out.put("why", if (f.isFile && !fileCheck.ok) fileCheck.reason else "")
                     out.put("chosen", GgufBrain.tierOverride(app) == r.pin.tier)
                 }
             }
@@ -810,6 +857,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val out = JSONObject()
         try {
             val (gone, next) = GgufBrain.deleteCatalog(app)
+            statusSnapshot.invalidate()
             out.put("ok", gone)
             out.put("next", next)
             out.put("why", if (gone) "" else "الملف ماقاتلش يتمسح")
@@ -832,14 +880,16 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
            after the tap and reads the saved tier back; saving after the unload let the old tier win
            that read, and the switch snapped back to it as if the tap had not happened. */
         GgufBrain.setTierOverride(app, selected)
-        Thread({ GgufBrain.unload() }, "nova-brain-tier").apply { isDaemon = true }.start()
+        statusSnapshot.invalidate()
+        Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-brain-tier").apply { isDaemon = true }.start()
     }
 
     @JavascriptInterface
     fun unload() {
         if (!trusted.ok()) return
+        statusSnapshot.invalidate()
         /* Same reason as setTier: a control action is not a job and never queues behind one. */
-        Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
+        Thread({ try { GgufBrain.unload() } finally { statusSnapshot.invalidate() } }, "nova-brain-unload").apply { isDaemon = true }.start()
     }
 
     /** The timings of the last generation, so the panel can report first-token time and rate. */

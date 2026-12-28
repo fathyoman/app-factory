@@ -110,11 +110,18 @@ class LocalBrainManager(
             }
             state = BrainState.LOADING
             lastError = null
-            val file = modelFile()
-            val verdict = check(file)
+            val file = try { modelFile() } catch (t: Throwable) {
+                return fail("مش قادر أحدد مكان ملف الموديل: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}", FailureKind.MODEL_FILE)
+            }
+            val verdict = try { check(file) } catch (t: Throwable) {
+                return fail("فشل التحقق من ملف الموديل: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}", FailureKind.MODEL_FILE)
+            }
             if (!verdict.ok) return fail("model file: ${verdict.reason}", FailureKind.MODEL_FILE)
-            val free = try { freeSpaceBytes() } catch (e: Throwable) { -1L }
-            if (free in 0 until minFreeBytes) {
+            val free = try { freeSpaceBytes() } catch (t: Throwable) {
+                return fail("مش قادر أقيس المساحة الفاضية قبل تحميل الموديل: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}", FailureKind.STORAGE)
+            }
+            if (free < 0L) return fail("مش قادر أحدد المساحة الفاضية قبل تحميل الموديل", FailureKind.STORAGE)
+            if (free < minFreeBytes) {
                 return fail("not enough free storage: $free bytes free, $minFreeBytes needed", FailureKind.STORAGE)
             }
             var e: LlmEngine? = null
@@ -153,6 +160,9 @@ class LocalBrainManager(
     fun generate(system: String?, prompt: String, onChunk: (String) -> Unit = {}): GenResult {
         val loaded = load()
         if (loaded is LoadResult.Failed) return GenResult.Failed(loaded.reason, loaded.kind)
+        /* The first-token clock below starts after load(). Keep the model-open time separately so
+           firstResponseMs can include it on the first local answer instead of hiding that delay. */
+        val loadMs = (loaded as? LoadResult.Ok)?.metrics?.loadMs ?: 0L
         val e: LlmEngine
         synchronized(lock) {
             e = engine ?: return GenResult.Failed("engine not available", FailureKind.ENGINE)
@@ -174,7 +184,7 @@ class LocalBrainManager(
             val genMs = clock() - g0
             val total = clock() - t0
             val m = ReplyMetrics(if (first < 0) total else first, total, chunks, text.length, safeMemory(),
-                genMs, TokenCounts.of(e.lastStats()))
+                genMs, TokenCounts.of(e.lastStats()), loadMs)
             lastReplyMetrics = m
             val rate = m.tokensPerSec?.let { Math.round(it * 10.0) / 10.0 } ?: -1.0
             log.add("reply ok: first=${m.firstChunkMs}ms total=${m.totalMs}ms gen=${genMs}ms chars=${m.chars} chunks=${m.chunks}" +

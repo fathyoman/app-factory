@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
+    private boolean sufiPackScheduled;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -255,6 +256,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
+        /* Startup clock begins at Activity entry. This is not a full icon-to-ready device benchmark:
+           Android process creation happens before onCreate, so report the scope honestly. */
+        splashStart = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("NOVA_STARTUP", "activity_create_start");
         /* Every microphone transition goes to logcat as MIC_* with the path, the state and the reason.
            No audio content, ever. */
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.setLog(new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
@@ -263,8 +268,14 @@ public class MainActivity extends Activity {
                 return kotlin.Unit.INSTANCE;
             }
         });
-        // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
-        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
+        // شخصية واحدة: قِس قراءة ملف الشخصية بدل ما نخفي أي فشل فيها.
+        long personaReadStart = android.os.SystemClock.elapsedRealtime();
+        try {
+            com.builder.htmlapp.engine.Persona.INSTANCE.attach(this);
+            android.util.Log.i("NOVA_STARTUP", "persona_file_read_ms=" + (android.os.SystemClock.elapsedRealtime() - personaReadStart));
+        } catch (Throwable t) {
+            android.util.Log.e("NOVA_STARTUP", "persona_file_read_failed_ms=" + (android.os.SystemClock.elapsedRealtime() - personaReadStart) + " reason=" + t.getClass().getSimpleName());
+        }
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         captureShare(getIntent());
         try {
@@ -273,6 +284,7 @@ public class MainActivity extends Activity {
             getWindow().setNavigationBarColor(t0.navBar);
         } catch (Exception ignored) {}
         w = new WebView(this);
+        android.util.Log.i("NOVA_STARTUP", "webview_created_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         sWebView = w;
         w.getSettings().setJavaScriptEnabled(true);
         w.getSettings().setDomStorageEnabled(true);
@@ -315,6 +327,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && url.contains("index.html")) android.util.Log.i("NOVA_STARTUP", "page_started_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -348,6 +361,15 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 recoverOutboxOnce();
+                /* The bundled 121 MB book pack can unpack/hash on first run. Let the chat render first;
+                   it is background work and is not a prerequisite for opening the assistant. */
+                if (!sufiPackScheduled && url != null && url.contains("index.html")) {
+                    sufiPackScheduled = true;
+                    view.postDelayed(new Runnable() { public void run() {
+                        android.util.Log.i("NOVA_STARTUP", "sufi_pack_background_start_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
+                        com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(MainActivity.this);
+                    }}, 1500L);
+                }
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
                    في نسخة الإصدار الجزء ده مش موجود (BuildConfig.DEBUG). */
@@ -401,9 +423,11 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript(META_JS, null);
                 if (splashView != null && !pageLoaded) {
                     pageLoaded = true;
-                    long elapsed = System.currentTimeMillis() - splashStart;
-                    long wait = elapsed >= 1500 ? 0 : 1500 - elapsed;
-                    view.postDelayed(new Runnable() { public void run() { hideSplash(); } }, wait);
+                    long elapsed = android.os.SystemClock.elapsedRealtime() - splashStart;
+                    android.util.Log.i("NOVA_STARTUP", "web_page_finished_ms=" + elapsed);
+                    /* No artificial minimum splash duration: once the chat page has finished loading,
+                       uncover it immediately. The old 1500 ms floor added delay even on fast phones. */
+                    view.post(new Runnable() { public void run() { hideSplash(); } });
                 }
             }
         });
@@ -2693,7 +2717,6 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28) {
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, PERMISSION_REQUEST);
         }
-        splashStart = System.currentTimeMillis();
         boolean hasSplash = false;
         try { getAssets().open("www/splash.html").close(); hasSplash = true; } catch (Exception ignored) {}
         if (hasSplash) {
@@ -2707,11 +2730,10 @@ public class MainActivity extends Activity {
             splashView = fl;
         }
         try { w.getSettings().setBlockNetworkLoads(com.builder.htmlapp.net.NovaNet.isOffline(this)); } catch (Exception ignored) {}
+        android.util.Log.i("NOVA_STARTUP", "bridges_ready_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         w.loadUrl("file:///android_asset/www/index.html");
+        android.util.Log.i("NOVA_STARTUP", "page_load_requested_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         setContentView(w);
-        // The Sufi corpus ships inside the APK as a gzip; unpack and verify it off the main thread so
-        // the app stays usable. It is a no-op once the pack is verified, and single-flight besides.
-        com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
         applyGateAnswer(getIntent());
         addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
@@ -3540,14 +3562,24 @@ public class MainActivity extends Activity {
     private void recoverOutboxOnce() {
         if (outboxRecovered) { return; }
         outboxRecovered = true;
-        try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
-        flushOutbox();
-        // صف فضل "بيتبعت" من عملية ماتت قبل أقل من دقيقة: بنستنى الدقيقة تخلص قبل ما نقول مش عارفين.
-        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
-            try {
-                if (outbox().recover() > 0) { flushOutbox(); }
-            } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
-        }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        // SQLite recovery used to run directly from WebView.onPageFinished (the UI thread).
+        // Move both recovery passes to a worker; flushOutbox posts only the dispatch step to UI.
+        Thread worker = new Thread(new Runnable() { public void run() {
+            try { outbox().recover(); } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover: " + t); }
+            flushOutbox();
+            // A row left in-flight by a process death is reconsidered after the policy window.
+            new android.os.Handler(getMainLooper()).postDelayed(new Runnable() { public void run() {
+                Thread retry = new Thread(new Runnable() { public void run() {
+                    try {
+                        if (outbox().recover() > 0) { flushOutbox(); }
+                    } catch (Throwable t) { android.util.Log.w("Nova", "outbox recover 2: " + t); }
+                }}, "nova-outbox-recovery-retry");
+                retry.setDaemon(true);
+                retry.start();
+            }}, com.builder.htmlapp.outbox.OutboxPolicy.INFLIGHT_UNKNOWN_AFTER_MS + 1500L);
+        }}, "nova-outbox-recovery");
+        worker.setDaemon(true);
+        worker.start();
     }
     private com.builder.htmlapp.outbox.Outbox outbox() {
         return com.builder.htmlapp.outbox.Outbox.Companion.get(this);
