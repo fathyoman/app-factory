@@ -142,7 +142,10 @@ public class NovaAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < 34) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !allowedNow(root)) return null;
-        ScreenDsl.Rendered rendered = renderLocked(root);
+        if (!root.getPackageName().toString().equals(lastRenderedPackage) || lastRenderEventMs != lastEventMs) return null;
+        List<DslNode> captureNodes = new ArrayList<DslNode>(indexed.size());
+        for (AccessibilityNodeInfo node : indexed) captureNodes.add(new A11yDslNode(node));
+        final String capturePackage = lastRenderedPackage;
         final Bitmap[] shot = new Bitmap[1];
         final CountDownLatch latch = new CountDownLatch(1);
         try {
@@ -199,11 +202,11 @@ public class NovaAccessibilityService extends AccessibilityService {
             event.put("timestamp", System.currentTimeMillis());
             event.put("provider", provider == null ? "unknown" : provider);
             event.put("purpose", "live_screen_understanding");
-            event.put("foreground_package", rendered.getForegroundPackage());
+            event.put("foreground_package", capturePackage);
             event.put("capture_mode", "android_accessibility_screenshot_api34");
             event.put("sha256", hash);
             event.put("masked_editable_and_sensitive_bounds", true);
-            event.put("numbered_elements", rendered.getNodes().size());
+            event.put("numbered_elements", captureNodes.size());
             FileOutputStream log = new FileOutputStream(new java.io.File(getFilesDir(), "screen-provider-audit.jsonl"), true);
             try { log.write((event.toString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)); log.flush(); }
             finally { log.close(); }
@@ -262,6 +265,8 @@ public class NovaAccessibilityService extends AccessibilityService {
 
     /** Which read of the screen this is; bumped by every render. */
     private long renderVersion = 0;
+    private long lastRenderEventMs = 0L;
+    private String lastRenderedPackage = "";
     /* إمتى آخر حدث من النظام. الانتظار بيقيس عليه بدل ما يعيد قراءة الشجرة كل شوية. */
     private volatile long lastEventMs = 0L;
 
@@ -272,6 +277,8 @@ public class NovaAccessibilityService extends AccessibilityService {
         ScreenDsl.Rendered r = ScreenDsl.INSTANCE.render(
                 new A11yDslNode(root), dm.widthPixels, dm.heightPixels,
                 ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
+        lastRenderEventMs = lastEventMs;
+        lastRenderedPackage = r.getForegroundPackage();
         indexed.clear();
         indexedIds.clear();
         for (DslNode d : r.getNodes()) {
