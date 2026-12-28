@@ -1077,7 +1077,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private fun knowledgeDir(): File = File(app.filesDir, StoragePlan.KNOWLEDGE)
     private fun embedDir(): File = File(app.filesDir, StoragePlan.EMBED)
     private fun avatarDir(): File = File(app.filesDir, StoragePlan.AVATAR)
-    private fun sufiDir(): File = File(app.filesDir, "sufi")
     private fun sufiRoots(): List<File> = com.builder.htmlapp.sufi.SufiPackInstaller.roots(app)
     private fun stagedApk(): File = File(File(app.cacheDir, "apk-gate"), "staged.apk")
 
@@ -1102,7 +1101,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         downloading = downloading,
         dbAssembled = File(knowledgeDir(), "salma.db").isFile,
         sufiRoots = sufiRoots(),
-        sufiReady = try { com.builder.htmlapp.sufi.SufiPackInstaller.isReady(app) } catch (_: Throwable) { false }
+        sufiReady = try { com.builder.htmlapp.sufi.SufiPackInstaller.isReady(app) } catch (_: Throwable) { false },
+        sufiInstalling = try { com.builder.htmlapp.sufi.SufiPackInstaller.isInstalling() } catch (_: Throwable) { true }
     )
 
     @JavascriptInterface
@@ -1111,7 +1111,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         return try {
             val downloading = modelDownloading()
             val sizes = StoragePlan.sizes(
-                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), sufiDir(), app.cacheDir,
+                modelsDir(), knowledgeDir(), embedDir(), avatarDir(), sufiRoots(), app.cacheDir,
                 File(app.cacheDir, "apk-gate"), app.filesDir
             )
             val temps = storageTemps(downloading)
