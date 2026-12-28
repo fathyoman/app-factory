@@ -6234,7 +6234,7 @@ function personaLead(userText){
   /* One turn-aware behavior layer for keyboard, dictation, voice and Live.
      It adjusts conversational approach only; tool routing and permissions remain elsewhere. */
   if(typeof userText==='string'&&userText.trim()&&window.NovaPersonality){
-    try{var _pt=NovaPersonality.turn(readPersonalityProfile(),userText);if(_pt&&_pt.prompt){s+='\\n\\n'+_pt.prompt;}if(_pt&&_pt.guidance){s+=' '+_pt.guidance;}}catch(e){}
+    try{var _pt=NovaPersonality.turn(readPersonalityProfile(),userText);if(_pt&&_pt.prompt){s+='\n\n'+_pt.prompt;}if(_pt&&_pt.guidance){s+=' '+_pt.guidance;}}catch(e){}
   }
   return s+_selfTail;
 }
