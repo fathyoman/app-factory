@@ -28,7 +28,7 @@ class StoragePlanTest {
         write(File(models, "Qwen3-1.7B.litertlm"), 500)
         val knowledge = tmp.newFolder("knowledge")
         write(File(knowledge, "salma.db"), 2000)
-        val map = StoragePlan.sizes(models, knowledge, null, null, null, null, null)
+        val map = StoragePlan.sizes(models, knowledge, null, null, null, null, null, null)
         assertEquals(1500L, map["models"]!!.first)
         assertEquals(2, map["models"]!!.second)
         assertEquals(2000L, map["knowledge"]!!.first)
@@ -155,5 +155,37 @@ class StoragePlanTest {
         assertEquals(120L, map["logs"]!!.first)
         assertEquals(1, map["logs"]!!.second)
         assertEquals(1020L, map["files"]!!.first)
+    }
+
+    @Test fun files_row_excludes_the_named_subfolders_to_avoid_double_counting() {
+        val files = tmp.newFolder("files")
+        val knowledge = File(files, "knowledge").apply { mkdirs() }
+        val embed = File(files, "embed").apply { mkdirs() }
+        val sufi = File(files, "sufi").apply { mkdirs() }
+        write(File(knowledge, "books.db"), 1000)
+        write(File(embed, "asr.bin"), 2000)
+        write(File(sufi, "sufi.db"), 3000)
+        write(File(files, "settings.json"), 400)
+        val map = StoragePlan.sizes(null, knowledge, embed, null, sufi, null, null, files)
+        assertEquals(1000L, map["knowledge"]!!.first)
+        assertEquals(2000L, map["embed"]!!.first)
+        assertEquals(3000L, map["sufi"]!!.first)
+        assertEquals("files row counts only uncategorized files", 400L, map["files"]!!.first)
+    }
+
+    @Test fun stale_sufi_backup_is_cleaned_only_after_a_verified_database_exists() {
+        val root = tmp.newFolder("sufi")
+        val old = write(File(root, "sufi_corpus.db.old"), 500)
+        val tmpDb = write(File(root, "sufi_corpus.db.tmp"), 250)
+        val current = write(File(root, "sufi_corpus.db"), 1000)
+        val unsafe = StoragePlan.temps(null, null, null, null, null,
+            downloading = false, dbAssembled = false, sufiRoots = listOf(root), sufiReady = false)
+        assertFalse(unsafe.contains(old))
+        assertFalse(unsafe.contains(tmpDb))
+        val safe = StoragePlan.temps(null, null, null, null, null,
+            downloading = false, dbAssembled = false, sufiRoots = listOf(root), sufiReady = true)
+        assertTrue(safe.contains(old))
+        assertTrue(safe.contains(tmpDb))
+        assertFalse(safe.contains(current))
     }
 }
