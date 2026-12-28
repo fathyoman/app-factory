@@ -32,7 +32,7 @@ const CODE = [
   sliceFn('nvBridge'),
   'async ' + sliceFn('nvSkillPersist'),
   sliceFn('nvSkillResult'),
-  sliceSpan('/* NOVA_SKILL_VERIFIED_OVERRIDE */', '</script>')
+  sliceSpan('/* NOVA_SKILL_VERIFIED_OVERRIDE', '</script>')
 ].join('\n');
 
 const TOOLS = [
