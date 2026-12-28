@@ -273,14 +273,8 @@ class SeeWithMeService : Service() {
                 mp.getString("profileModel", null) ?: mp.getString("model", null),
                 mp.getString("apiKey", null)
             )
-            val llamaFile = ModelDownloadController.destFor(this)
-            val llama = LocalLlamaClient(
-                GuardedLlamaEngine(
-                    JniLlamaEngine.forModel(llamaFile, 2048, 4),
-                    llamaFile, ModelDownloadController.sizeOf(this), ModelDownloadController.shaOf(this)
-                ),
-                256
-            )
+            // Reuse the process-wide GGUF manager used by chat instead of opening a second JNI model.
+            val llama = GgufBrainModelClient.forContext(this)
             val client = ModelRouter.clientFor(
                 task, ms,
                 if (mp.getBoolean("allowGemini", true)) mp.getString("geminiKey", null) else null,
