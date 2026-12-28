@@ -279,7 +279,7 @@ public class NovaAccessibilityService extends AccessibilityService {
         if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
         String activeText = renderLocked(root).getText();
         String secondary = secondaryWindowsText(root);
-        return secondary.isEmpty() ? activeText : activeText + "\\n\\n" + secondary;
+        return secondary.isEmpty() ? activeText : activeText + "\n\n" + secondary;
     }
 
     /**
@@ -311,7 +311,7 @@ public class NovaAccessibilityService extends AccessibilityService {
                     window.getBoundsInScreen(bounds);
                     String block = com.builder.htmlapp.engine.SplitWindowContext.INSTANCE.format(
                             window.getId(), pkg, bounds.toShortString(), rendered.getText());
-                    if (out.length() > 0) out.append("\\n\\n");
+                    if (out.length() > 0) out.append("\n\n");
                     out.append(block);
                     included++;
                 } catch (Throwable ignored) {
