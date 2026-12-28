@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private android.view.View splashView;
     private long splashStart;
     private boolean pageLoaded;
+    private boolean sufiPackScheduled;
     /* نسخة التطوير بس: الصورة التجريبية بتتسلّم مرة واحدة في التشغيل. */
     private boolean demoReceiptSent;
 
@@ -267,8 +268,14 @@ public class MainActivity extends Activity {
                 return kotlin.Unit.INSTANCE;
             }
         });
-        // شخصية واحدة: الملف بيتقرا مرة واحدة قبل أي مسار (الصفحة، الوكيل، تليجرام).
-        try { com.builder.htmlapp.engine.Persona.INSTANCE.attach(this); } catch (Throwable ignored) {}
+        // شخصية واحدة: قِس قراءة ملف الشخصية بدل ما نخفي أي فشل فيها.
+        long personaReadStart = android.os.SystemClock.elapsedRealtime();
+        try {
+            com.builder.htmlapp.engine.Persona.INSTANCE.attach(this);
+            android.util.Log.i("NOVA_STARTUP", "persona_file_read_ms=" + (android.os.SystemClock.elapsedRealtime() - personaReadStart));
+        } catch (Throwable t) {
+            android.util.Log.e("NOVA_STARTUP", "persona_file_read_failed_ms=" + (android.os.SystemClock.elapsedRealtime() - personaReadStart) + " reason=" + t.getClass().getSimpleName());
+        }
         if (getIntent() != null && getIntent().getBooleanExtra("quicktalk", false)) { pendingTalk = true; }
         captureShare(getIntent());
         try {
@@ -277,6 +284,7 @@ public class MainActivity extends Activity {
             getWindow().setNavigationBarColor(t0.navBar);
         } catch (Exception ignored) {}
         w = new WebView(this);
+        android.util.Log.i("NOVA_STARTUP", "webview_created_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         sWebView = w;
         w.getSettings().setJavaScriptEnabled(true);
         w.getSettings().setDomStorageEnabled(true);
@@ -319,6 +327,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                if (url != null && url.contains("index.html")) android.util.Log.i("NOVA_STARTUP", "page_started_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
                 if (url != null && url.startsWith("file:///android_asset/")) {
                     allowRemote = false;
                 }
@@ -352,6 +361,15 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 recoverOutboxOnce();
+                /* The bundled 121 MB book pack can unpack/hash on first run. Let the chat render first;
+                   it is background work and is not a prerequisite for opening the assistant. */
+                if (!sufiPackScheduled && url != null && url.contains("index.html")) {
+                    sufiPackScheduled = true;
+                    view.postDelayed(new Runnable() { public void run() {
+                        android.util.Log.i("NOVA_STARTUP", "sufi_pack_background_start_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
+                        com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(MainActivity.this);
+                    }}, 1500L);
+                }
                 /* نسخة التطوير بس: تشغيل الإيميوليتر بيطلب صورة إيصال تجريبية، فالصفحة بتستقبلها
                    كأنها مشاركة من تطبيق تاني — يعني نفس المسار اللي فتحي هيستخدمه، مش مسار مخترع.
                    في نسخة الإصدار الجزء ده مش موجود (BuildConfig.DEBUG). */
@@ -2712,11 +2730,10 @@ public class MainActivity extends Activity {
             splashView = fl;
         }
         try { w.getSettings().setBlockNetworkLoads(com.builder.htmlapp.net.NovaNet.isOffline(this)); } catch (Exception ignored) {}
+        android.util.Log.i("NOVA_STARTUP", "bridges_ready_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         w.loadUrl("file:///android_asset/www/index.html");
+        android.util.Log.i("NOVA_STARTUP", "page_load_requested_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         setContentView(w);
-        // The Sufi corpus ships inside the APK as a gzip; unpack and verify it off the main thread so
-        // the app stays usable. It is a no-op once the pack is verified, and single-flight besides.
-        com.builder.htmlapp.sufi.SufiPackInstaller.ensureInBackground(this);
         applyGateAnswer(getIntent());
         addContentView(splashView, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
