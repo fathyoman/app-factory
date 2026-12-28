@@ -6,10 +6,11 @@ import java.io.InputStream
 
 /** Where the default local model comes from. Pinned revision, size and sha256 (see docs/engineers/scout.md). */
 object LlamaSource {
-    const val REPO = "Qwen/Qwen2.5-1.5B-Instruct-GGUF"
-    const val REVISION = "91cad51170dc346986eccefdc2dd33a9da36ead9"
+    /* Keep the fallback URL aligned with the actual pinned Qwen3 brain, not the retired Qwen2.5 repo. */
+    val REPO: String = com.builder.htmlapp.localbrain.BrainPins.SMALL.repo
+    val REVISION: String = com.builder.htmlapp.localbrain.BrainPins.SMALL.revision
     const val HOST = "huggingface.co"
-    val URL: String = "https://$HOST/$REPO/resolve/$REVISION/${LlamaModel.FILE_NAME}"
+    val URL: String = com.builder.htmlapp.localbrain.BrainPins.SMALL.url()
 }
 
 /**
