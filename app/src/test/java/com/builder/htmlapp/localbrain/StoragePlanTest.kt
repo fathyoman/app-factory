@@ -151,7 +151,7 @@ class StoragePlanTest {
         val files = tmp.newFolder("files")
         write(File(files, "nova-audit.jsonl"), 120)
         write(File(files, "nova-notes.txt"), 900)
-        val map = StoragePlan.sizes(null, null, null, null, null, null, null, files)
+        val map = StoragePlan.sizes(null, null, null, null, emptyList(), null, null, files)
         assertEquals(120L, map["logs"]!!.first)
         assertEquals(1, map["logs"]!!.second)
         assertEquals(900L, map["files"]!!.first)
@@ -166,7 +166,7 @@ class StoragePlanTest {
         write(File(embed, "asr.bin"), 2000)
         write(File(sufi, "sufi.db"), 3000)
         write(File(files, "settings.json"), 400)
-        val map = StoragePlan.sizes(null, knowledge, embed, null, sufi, null, null, files)
+        val map = StoragePlan.sizes(null, knowledge, embed, null, listOf(sufi), null, null, files)
         assertEquals(1000L, map["knowledge"]!!.first)
         assertEquals(2000L, map["embed"]!!.first)
         assertEquals(3000L, map["sufi"]!!.first)
@@ -187,5 +187,27 @@ class StoragePlanTest {
         assertTrue(safe.contains(old))
         assertTrue(safe.contains(tmpDb))
         assertFalse(safe.contains(current))
+    }
+
+    @Test fun sufi_size_includes_both_roots_without_double_counting_same_path() {
+        val internal = tmp.newFolder("internal-sufi")
+        val external = tmp.newFolder("external-sufi")
+        write(File(internal, "sufi_corpus.db"), 1200)
+        write(File(external, "sufi_corpus.db"), 2300)
+        assertEquals(3500L, StoragePlan.sizeOfRoots(listOf(internal, external, internal)).first)
+    }
+
+    @Test fun sufi_partial_download_is_not_deleted_while_installing() {
+        val root = tmp.newFolder("sufi")
+        val part = write(File(root, "sufi_corpus.db.gz.part"), 700)
+        val old = write(File(root, "sufi_corpus.db.old"), 500)
+        val busy = StoragePlan.temps(null, null, null, null, null, downloading = false,
+            dbAssembled = false, sufiRoots = listOf(root), sufiReady = true, sufiInstalling = true)
+        assertFalse(busy.contains(part))
+        assertFalse(busy.contains(old))
+        val idle = StoragePlan.temps(null, null, null, null, null, downloading = false,
+            dbAssembled = false, sufiRoots = listOf(root), sufiReady = true, sufiInstalling = false)
+        assertTrue(idle.contains(part))
+        assertTrue(idle.contains(old))
     }
 }
