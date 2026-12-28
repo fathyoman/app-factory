@@ -62,6 +62,7 @@ test('the history migration is queued after first paint instead of blocking chat
   assert.ok(fn.includes("window.__nvRecallMigrationRunning=true"), 'no duplicate-run guard');
   assert.ok(fn.includes("setTimeout(async function()"), 'the migration starts on the chat hot path');
   assert.ok(fn.includes('},1200)'), 'the migration does not wait until the chat has rendered');
+  assert.ok(fn.includes('if(!ready)'), 'migration can start before the chat is ready');
   assert.ok(fn.includes("return 'queued'"), 'boot still waits for all history writes');
 });
 
@@ -84,7 +85,6 @@ test('the native side is a guarded bridge with a batch entry', () => {
   assert.ok(batch.includes('io.execute'), 'batch insert still runs synchronously on the WebView thread');
   assert.ok(batch.includes('return -1'), 'the page has no pending state to poll');
   assert.ok(batch.includes('batchResult = -2'), 'batch failure is not surfaced to the page');
-  assert.ok(fn.includes('if(!ready)'), 'migration can start before the chat is ready');
   assert.ok(!bridge.includes('clearAll'), 'the bridge can delete the copy');
 });
 
