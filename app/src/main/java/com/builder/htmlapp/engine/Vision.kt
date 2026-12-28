@@ -6,6 +6,7 @@ import org.json.JSONObject
 /** عميل نموذج بيقدر يشوف صورة كمان، مش نص بس. */
 interface ImageModelClient : ModelClient {
     fun decideWithImage(system: String, user: String, imageBase64: String): String
+    fun providerLabel(): String = "OpenAI-compatible"
 }
 
 /**
