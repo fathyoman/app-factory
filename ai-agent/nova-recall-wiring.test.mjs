@@ -15,7 +15,7 @@ const bridge = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder
 const activity = fs.readFileSync(path.join(HERE, '../app/src/main/java/com/builder/htmlapp/MainActivity.java'), 'utf8');
 
 function grab(start, end) {
-  const i = page.indexOf(start);
+  const i = start === 'nvRecallMigrate = async function(){' ? page.lastIndexOf(start) : page.indexOf(start);
   assert.ok(i >= 0, 'missing: ' + start);
   const j = page.indexOf(end, i + start.length);
   assert.ok(j > i, 'unterminated: ' + start);
@@ -36,21 +36,34 @@ test('the copy never throws into the chat path', () => {
 });
 
 test('the one-time move does not delete the source', () => {
-  const fn = grab('async function nvRecallMigrate(', '/* ===== IndexedDB');
+  const fn = grab('nvRecallMigrate = async function(){', '/* ===== init (with v2 migration) ===== */');
   for (const bad of ['clearAll', 'deleteDatabase', 'DB.clear', 'removeItem(\'aiSqliteMig\'']) {
     assert.ok(!fn.includes(bad), 'the move touches the source: ' + bad);
   }
   assert.ok(fn.includes("localStorage.setItem('aiSqliteMig','1')"), 'the move never records that it finished');
-  assert.ok(fn.includes('i+=200'), 'the move is not batched');
-  assert.ok(fn.indexOf('DB.all()') < fn.indexOf("localStorage.setItem('aiSqliteMig','1')"), 'it marks done before reading');
+  assert.ok(fn.includes('pageRows(after,200)'), 'the move does not page through IndexedDB');
+  assert.ok(fn.includes('openCursor('), 'the move still materializes all IndexedDB rows');
+  assert.ok(fn.includes('b.addBatch(payload)'), 'the move does not send the batch to the native queue');
+  assert.ok(fn.includes('polls<1200'), 'the move does not wait for native batch completion');
+  assert.ok(!fn.includes('DB.all()'), 'the move materializes the entire chat history');
+  assert.ok(fn.indexOf('pageRows(after,200)') < fn.indexOf("localStorage.setItem('aiSqliteMig','1')"), 'it marks done before reading');
 });
 
 test('a stopped move is retried, not marked done', () => {
-  const fn = grab('async function nvRecallMigrate(', '/* ===== IndexedDB');
-  assert.ok(fn.includes("return 'stopped:'+sent"), 'a thrown batch is swallowed');
-  const stopAt = fn.indexOf("return 'stopped:'+sent");
+  const fn = grab('nvRecallMigrate = async function(){', '/* ===== init (with v2 migration) ===== */');
+  assert.ok(fn.includes("result='stopped:'+sent"), 'a failed batch is not surfaced');
+  const stopAt = fn.indexOf("result='stopped:'+sent");
   const doneAt = fn.indexOf("localStorage.setItem('aiSqliteMig','1')", fn.indexOf('for('));
   assert.ok(stopAt >= 0 && doneAt > stopAt, 'a failed move marks itself done before it stops');
+});
+
+test('the history migration is queued after first paint instead of blocking chat readiness', () => {
+  const fn = grab('nvRecallMigrate = async function(){', '/* ===== init (with v2 migration) ===== */');
+  assert.ok(fn.includes("window.__nvRecallMigrationRunning=true"), 'no duplicate-run guard');
+  assert.ok(fn.includes("setTimeout(async function()"), 'the migration starts on the chat hot path');
+  assert.ok(fn.includes('},1200)'), 'the migration does not wait until the chat has rendered');
+  assert.ok(fn.includes('if(!ready)'), 'migration can start before the chat is ready');
+  assert.ok(fn.includes("return 'queued'"), 'boot still waits for all history writes');
 });
 
 test('the move runs after the chat is ready, and its failure is contained', () => {
@@ -67,7 +80,11 @@ test('the native side is a guarded bridge with a batch entry', () => {
   assert.ok(bridge.includes('@JavascriptInterface fun add('), 'no single-message entry');
   assert.ok(bridge.includes('@JavascriptInterface fun addBatch('), 'no batch entry for the move');
   assert.ok(bridge.includes('trusted.ok()'), 'the bridge does not check who is calling');
-  assert.ok(bridge.includes('io.execute'), 'the write runs on the page thread');
+  assert.ok(bridge.includes('io.execute'), 'the bridge has no background writer');
+  const batch = bridge.slice(bridge.indexOf('@JavascriptInterface fun addBatch('), bridge.indexOf('@JavascriptInterface fun count()'));
+  assert.ok(batch.includes('io.execute'), 'batch insert still runs synchronously on the WebView thread');
+  assert.ok(batch.includes('return -1'), 'the page has no pending state to poll');
+  assert.ok(batch.includes('batchResult = -2'), 'batch failure is not surfaced to the page');
   assert.ok(!bridge.includes('clearAll'), 'the bridge can delete the copy');
 });
 

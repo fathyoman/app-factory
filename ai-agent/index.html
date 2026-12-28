@@ -16698,7 +16698,7 @@ function nvTurnPrompt(p){
 /* تخزين دائم للصفحة نفسها: صفحة التحديث الصغير بتتحفظ في IndexedDB، ومن غير persist المتصفح
    ممكن يمسحها. ده بيحمي الصفحة، مش ملفات الصوت الأصلية (دي في مجلد التطبيق ومش داخلة في حساب
    مساحة الويب أصلًا). */
-try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(had){if(!had){return navigator.storage.persist();}}).catch(function(){});}}catch(e){}
+try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(had){if(!had){return navigator.storage.persist();}}).catch(function(){});}}catch(e){};nvRecallMigrate = async function(){var b=nvRecallBridge();if(!b)return 'no-bridge';if(localStorage.getItem('aiSqliteMig')==='1')return 'done';if(window.__nvRecallMigrationRunning)return 'queued';window.__nvRecallMigrationRunning=true;window.__nvRecallMigrationResult='queued';function pageRows(after,limit){return new Promise(function(resolve){var out=[],tx=DB.db.transaction('messages','readonly'),range=Number(after)>0?IDBKeyRange.lowerBound(Number(after),true):null,req=tx.objectStore('messages').openCursor(range);req.onsuccess=function(e){var cur=e.target.result;if(!cur||out.length>=limit){resolve(out);return;}out.push(cur.value);cur.continue();};req.onerror=function(){resolve(null);};tx.onabort=function(){resolve(null);};});}setTimeout(async function(){if(!ready){window.__nvRecallMigrationRunning=false;setTimeout(function(){nvRecallMigrate();},500);return;}var after=0,sent=0,result='stopped:0';try{while(true){var rows=await pageRows(after,200);if(!rows){result='no-read';return;}if(!rows.length)break;var next=Number(rows[rows.length-1].id)||0;if(next<=after){result='no-read';return;}after=next;var payload=JSON.stringify(rows.map(function(m){return {c:m.cid||'c0',r:m.role||'user',t:String(m.text||'').slice(0,4000),ts:m.ts||0};})),n=Number(b.addBatch(payload)),polls=0;while(n===-1&&polls<1200){await new Promise(function(r){setTimeout(r,25);});n=Number(b.addBatch(payload));polls++;}if(!Number.isFinite(n)||n<0){result='stopped:'+sent;return;}sent+=n;}localStorage.setItem('aiSqliteMig','1');result='moved:'+sent;}catch(e){result='stopped:'+sent;}finally{window.__nvRecallMigrationResult=result;window.__nvRecallMigrationRunning=false;}},1200);return 'queued';};
 /* ===== init (with v2 migration) ===== */
 (async function(){
   try{
@@ -23075,6 +23075,87 @@ setTimeout(async function(){
 </script>
 
 <button id="nvStopTurnBtn" onclick="nvStopTurn()" style="display:none;position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:70;background:#7f1d1d;color:#fff;border:1px solid #b91c1c;border-radius:20px;padding:8px 18px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.45)">إيقاف</button>
+<script>
+/* NOVA_SKILL_VERIFIED_OVERRIDE
+ * Keep this fix at the end of the page so generated self-map line references above stay stable.
+ * A skill file is only saved when the native file can be read back and compared.
+ */
+nvSkillPersist = async function(d,draft){
+  NV_SKILL_LAST=null;
+  var save=nvBridge('skillSave');
+  if(save){
+    var out=null;
+    try{out=JSON.parse(save.call(window.Android,draft.name,draft.when,d.text)||'{}');}catch(e){out=null;}
+    if(!out||!out.ok){
+      var why=(out&&out.why)?String(out.why):'الجسر مارجّعش نتيجة';
+      var err=new Error(why);err.nvWhy=why;throw err;
+    }
+    if(!out.id||!out.path||!nvBridge('skillRead')){
+      var missing=new Error('الكتابة رجعت نتيجة، لكن مفيش دليل كافي لإعادة قراءة ملف المهارة');
+      missing.nvWhy=missing.message;throw missing;
+    }
+    var again='';
+    try{again=String(Android.skillRead(out.id)||'');}catch(e){again='';}
+    var norm=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim();};
+    if(!again||norm(again)!==norm(d.text)){
+      var e2=new Error(again?'الملف اتكتب لكن محتواه بعد إعادة القراءة مختلف':'الملف اتكتب لكن إعادة قراءته فشلت أو رجعت نصًا فارغًا');
+      e2.nvWhy=e2.message;throw e2;
+    }
+    NV_SKILL_LAST={via:'file',id:String(out.id),path:String(out.path),bytes:Number(out.bytes||0),text:again,verified:true,tools:(out.tools||[])};
+    return;
+  }
+  CSK=CSK.filter(function(x){return String(x.name||'').trim().toLowerCase()!==d.name.toLowerCase();});
+  CSK.push({id:'c_'+Date.now(),name:d.name,text:d.text});
+  CSK=CSK.slice(-30);
+  localStorage.setItem('aiCustomSkills',JSON.stringify(CSK));
+  var read=[];
+  try{read=JSON.parse(localStorage.getItem('aiCustomSkills')||'[]');}catch(e){read=[];}
+  var hit=null;
+  for(var i=0;i<read.length;i++){if(String(read[i].name||'').trim()===d.name){hit=read[i];}}
+  if(!hit||String(hit.text||'')!==d.text){
+    var e3=new Error('اتحفظت في المكتبة ومش زي ما كتبناها لما قريتها تاني');
+    e3.nvWhy=e3.message;throw e3;
+  }
+  NV_SKILL_LAST={via:'library',id:String(hit.id||''),path:'',bytes:String(d.text).length,text:String(hit.text||''),verified:true,tools:[]};
+};
+nvSkillResult = function(saved,d){
+  var L=NV_SKILL_LAST||{},lines=[];
+  if(!L.verified){
+    return 'ماقدرش أؤكد حفظ تعليمات المهارة «'+d.name+'»؛ مفيش قراءة تانية مطابقة، فمش هقول إنها اتحفظت أو اتعلمتها.';
+  }
+  if(L.via==='file'){
+    lines.push('حفظت تعليمات مهارة «'+d.name+'» في الملف skills/'+L.id+'.md · '+L.bytes+' بايت، وأعدت قراءة الملف وتأكدت إن محتواه مطابق.');
+  }else{
+    lines.push('حفظت تعليمات مهارة «'+d.name+'» في مكتبة التطبيق وتأكدت من مطابقة النص بعد الحفظ.');
+  }
+  lines.push('تنبيه: دي تعليمات سياقية بتساعدني أثناء الطلب المناسب، وليست برنامجًا جديدًا أو صلاحية أو أداة تنفيذية مستقلة.');
+  lines.push('امتى تُستخدم: '+d.when);
+  lines.push('التعليمات: '+d.text);
+  if(d.removed&&d.removed.length){lines.push('شلت '+d.removed.length+' سطر فيهم كود أو أوامر ('+nvSkillRemovedWhy(d)+') — المهارة النصية لا تشغّل كودًا.');}
+  if(d.missing&&d.missing.length){lines.push('وفيها خطوة بأداة مش موجودة عندي ('+d.missing.join(', ')+') — الخطوة دي غير قابلة للتنفيذ حاليًا.');}
+  return lines.join('\n');
+};
+
+/* Chat prompt hot path: do not synchronously open the large knowledge DB or stat all book parts
+   for every user message. The books screen still reads NovaKnowledge.status() on demand. */
+nvSelfState = function(){
+  var L=[];
+  try{
+    var st=JSON.parse((window.NovaBrain&&NovaBrain.statusJson)?NovaBrain.statusJson():'null');
+    if(st&&typeof st.backendInUse==='string'){
+      var b=String(st.backendInUse||'').toLowerCase();
+      L.push('المحرك: '+(b==='none'||!b?'مفيش موديل محمّل':(b.indexOf('gpu')>=0||b.indexOf('opencl')>=0?'كارت الرسوميات':(b.indexOf('cpu')>=0?'المعالج (الكارت مش مستخدم)':st.backendInUse))));
+    }
+    if(st&&st.state){L.push('حالة دماغ نوفا: '+String(st.state));}
+  }catch(e){}
+  /* KnowledgeBridge.status() is deliberately omitted here: it opens SQLite and checks the
+     shipped/downloaded book-part files. That work belongs to the explicit library screen, not
+     every prompt build. */
+  try{if(typeof offMode!=='undefined'&&offMode){L.push('الوضع بدون نت: شغال');}}catch(e){}
+  return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
+};
+/* END_NOVA_SKILL_VERIFIED_OVERRIDE */
+</script>
 </body>
 </html>
 

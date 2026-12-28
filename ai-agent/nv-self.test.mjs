@@ -20,30 +20,32 @@ const html = readFileSync(join(here, 'index.html'), 'utf8');
 const map = JSON.parse(readFileSync(join(here, 'selfmap.json'), 'utf8'));
 
 function fn(name) {
-  const re = new RegExp('(?:^|\\n)function ' + name + '\\s*\\(', 'g');
-  const m = re.exec(html);
+  const re = new RegExp('(?:^|\\n)(?:function ' + name + '\\s*\\(|' + name + '\\s*=\\s*function\\s*\\()', 'g');
+  const matches = [...html.matchAll(re)];
+  const m = matches[matches.length - 1];
   if (!m) { throw new Error('not found: ' + name); }
   let i = html.indexOf('{', m.index + m[0].length - 1);
   let depth = 0;
   for (; i < html.length; i++) {
     if (html[i] === '{') { depth++; } else if (html[i] === '}') { depth--; if (depth === 0) { i++; break; } }
   }
-  return html.slice(m.index, i);
+  return html.slice(m.index, i) + ';';
 }
 
 /* بيئة مصغّرة: الخريطة الحقيقية، وجسر دماغ شكله زي الحقيقي (statusJson). */
 function makeSandbox() {
   const g = {
+    knowledgeCalls: { value: 0 },
     SELFMAP: map,
     selfMapReady: () => true,
     personaLead: () => 'أنا نوفا.',
     selfKernel: () => 'إنت نوفا: مساعد على موبايل فتحي.',
     NovaBrain: { statusJson: () => JSON.stringify({ backendInUse: 'cpu/llama.cpp', state: 'READY' }) },
-    NovaKnowledge: { status: () => JSON.stringify({ ready: true, passages: 570930 }) },
+    NovaKnowledge: { status: () => { g.knowledgeCalls.value++; return JSON.stringify({ ready: true, passages: 570930 }); } },
     console
   };
   const src = ['nvSelfAbout', 'nvSelfSay', 'nvSelfBody', 'nvSelfState', 'nvSelfKernel', 'nvSelf', 'nvSelfDirectAnswer'].map(fn).join('\n');
-  const run = new Function('g', 'with(g){' + src + '\nreturn {nvSelf:nvSelf,nvSelfKernel:nvSelfKernel,nvSelfBody:nvSelfBody,nvSelfState:nvSelfState,nvSelfDirectAnswer:nvSelfDirectAnswer};}');
+  const run = new Function('g', 'with(g){' + src + '\nreturn {nvSelf:nvSelf,nvSelfKernel:nvSelfKernel,nvSelfBody:nvSelfBody,nvSelfState:nvSelfState,nvSelfDirectAnswer:nvSelfDirectAnswer,knowledgeCalls:g.knowledgeCalls};}');
   g.window = g;
   return run(g);
 }
@@ -61,6 +63,12 @@ test('الخريطة بتسمّي أرقامها الحقيقية مش رقم م
   const txt = s.nvSelfBody();
   assert.ok(txt.includes(String(map.counts.screens) + ' شاشة'), txt.slice(0, 120));
   assert.ok(txt.includes(String(map.counts.buttons) + ' زرار'));
+});
+
+test('chat prompt state does not synchronously scan the book database on every turn', () => {
+  const s = makeSandbox();
+  s.nvSelfState();
+  assert.equal(s.knowledgeCalls.value, 0, 'NovaKnowledge.status opens SQLite and checks book-part files');
 });
 
 test('الحالة بتقول المعالج لما الكارت مش مستخدم', () => {
