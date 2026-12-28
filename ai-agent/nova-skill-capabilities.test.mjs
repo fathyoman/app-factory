@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const SRC=fs.readFileSync(new URL('./nova-skill-capabilities.js',import.meta.url),'utf8');
-function fresh(){const mem=new Map(),ctx=vm.createContext({}),store={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};vm.runInContext(SRC+';globalThis.__api=NovaSkillCapabilities.create({store});',ctx);return {api:ctx.__api};}
+function fresh(){const mem=new Map(),store={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)},ctx=vm.createContext({store});vm.runInContext(SRC+';globalThis.__api=NovaSkillCapabilities.create({store});',ctx);return {api:ctx.__api};}
 const source=()=>({declarations:[{name:'open_app'},{name:'phone_task'},{name:'ghost'},{name:'open_app'}],hasHandler:n=>n==='open_app'||n==='phone_task',bridgeStatus:n=>n==='phone_task'?'missing':'not_required'});
 test('الجرد يفرق بين تعريف الأداة والتنفيذ والجسر',()=>{const {api}=fresh(),r=api.discover(source());assert.equal(r.total,3);assert.equal(r.executable,1);assert.equal(r.tools.find(x=>x.name==='ghost').status,'declaration_only');assert.equal(r.tools.find(x=>x.name==='phone_task').status,'bridge_unavailable');assert.deepEqual(Array.from(r.missingHandler),['ghost']);assert.deepEqual(Array.from(r.missingBridge),['phone_task']);});
 test('الجرد غير المكتمل لا يسمح بالبناء',()=>{const {api}=fresh();const inv=api.discover({declarations:[{name:'open_app'}],hasHandler:()=>true});assert.equal(inv.complete,false);assert.equal(api.build({name:'app_flow',description:'x',steps:[{tool:'open_app'}]},inv).code,'inventory_incomplete');});

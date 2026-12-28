@@ -55,5 +55,5 @@
   function list(){try{var a=JSON.parse(store.getItem(KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
   return Object.freeze({discover:discover,build:build,test:testSkill,install:install,execute:execute,list:list,SCHEMA:SCHEMA,KEY:KEY});
  }
- var api=create();api.create=create;root.NovaSkillCapabilities=api;
+ var api=create();root.NovaSkillCapabilities=Object.freeze({discover:api.discover,build:api.build,test:api.test,install:api.install,execute:api.execute,list:api.list,SCHEMA:api.SCHEMA,KEY:api.KEY,create:create});
 })(typeof window!=='undefined'?window:globalThis);
