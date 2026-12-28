@@ -7196,7 +7196,7 @@ window.selfPreRoute=selfPreRoute;
    embeddings ومفيش موديل بيختار. اللي بيتغيّر هو اللي الموديل بيشوفه بس — مفيش أداة اتشالت ولا
    اتغيّر سلوكها. اللي بيخرج من الموبايل أو بيمسح حاجة (إرسال خارجي، استرجاع نسخة) بتفضل معروضة
    في كل طلب، وبوابتها زي ما هي. ولو النية مش واضحة بيرجع لمجموعة عامة صغيرة، مش للـ٨١. */
-var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data'];
+var NV_ROUTE_ALWAYS=['send_whatsapp','send_sms','send_email','share_text','restore_data','self_check','net_check'];
 /* سقف الأدوات المعروضة في الدور الواضح. النية الواضحة بتاخد أدواتها الأول، والسقف مايقطّعش
    أداة النية. النية المش واضحة = كل الأدوات الحقيقية (NV_ROUTE_CAP_FULL): «مش عندي أداة»
    بتحصل لما الموديل مايشوفش الأداة، مش لما تكون مش موجودة. */
@@ -9755,6 +9755,11 @@ async function runToolInner(name,args){
     return nvToolOk(_dd||'مفيش حاجة اتقالت أو اتعملت النهاردة لسه من أول النهار.');
   }
   if(name==='capabilities'){return nvToolOk(capText()+'\n\nالحالة دلوقتي:\n'+capStatus());}
+  /* self_check كان معلنًا في schema وخريطة القدرات بلا handler؛ نفّذ التشخيص الفعلي للقراءة فقط. */
+  if(name==='self_check'){
+    if(typeof selfDiagRun!=='function'){return nvToolFail('missing_bridge','محرك التشخيص الذاتي مش موجود في الصفحة دي.');}
+    try{return nvToolOk(await selfDiagRun());}catch(e){return nvToolFail('tool_error','التشخيص الذاتي فشل: '+((e&&e.message)||e));}
+  }
   /* ---- سبع أدوات بتنادي نفس الكود الموجود، مش نسخة تانية منه ---- */
   if(name==='apply_update'){
     var _otp=null;try{_otp=nvOtaPendingGet();}catch(e){_otp=null;}
