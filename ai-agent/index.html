@@ -3081,14 +3081,29 @@ function brainDl(){
 /* اختيار المحرك: بيتحفظ في التطبيق (prefs)، والتقرير بيعرض المحرك المختار وملفه.
    مفيش رجوع صامت: لو المختار مش محمّل، السطر بيقول كده. */
 function nvEngineSet(id){
-  var b=brainB();
+  var b=brainB(),target=String(id||'gguf');
   if(!b||!b.setEngineKind){nvSay('تغيير المحرك محتاج تحديث التطبيق: الجسر مش في النسخة دي.');return;}
   var ok=false;
-  try{ok=b.setEngineKind(String(id||'gguf'));}catch(e){ok=false;}
-  if(!ok){nvSay('مش قادر أغيّر المحرك. السبب من التطبيق: '+netWhy(''),null);return;}
-  try{nvSay('المحرك بقى '+(id==='litertlm'?'LiteRT-LM':'llama.cpp')+'. الردود الجاية هتجي منه — ولو موديله مش محمّل هقولك.',null);}catch(e){}
-  nvEnginePaint();
-  nvRepaintAll();
+  try{ok=b.setEngineKind(target);}catch(e){nvSay('فشل بدء تبديل المحرك: '+brainHuman((e&&e.message)||e),null);return;}
+  if(!ok){nvSay('مش قادر أبدأ تغيير المحرك. راجع حالة التطبيق وحاول تاني.',null);return;}
+  if(!b.engineSwitchStatus){
+    /* توافق مع APK أقدم: الجسر القديم كان ينفذ التبديل متزامنًا. */
+    nvSay('تم إرسال اختيار المحرك. حدّث التطبيق لو التبديل ما اكتملش.',null);nvEnginePaint();nvRepaintAll();return;
+  }
+  nvSay('جاري تبديل المحرك وتحرير ذاكرة الموديل القديم… الشات هيفضل مستجيب.',null);
+  var started=Date.now();
+  (function poll(){
+    var s={};
+    try{s=JSON.parse(b.engineSwitchStatus()||'{}');}catch(e){s={state:'error',error:'تعذّرت قراءة حالة تبديل المحرك: '+((e&&e.message)||e)};}
+    if(s.state==='ready'&&s.target===target){
+      nvSay('تم تغيير المحرك إلى '+(target==='litertlm'?'LiteRT-LM':'llama.cpp')+'.',null);nvEnginePaint();nvRepaintAll();return;
+    }
+    if(s.state==='error'){
+      nvSay('فشل تغيير المحرك: '+brainHuman(s.error||'التطبيق لم يذكر سببًا.'),null);nvEnginePaint();return;
+    }
+    if(Date.now()-started>90000){nvSay('تبديل المحرك لسه ما اكتملش بعد ٩٠ ثانية. ما تعيدش الضغط؛ افحص حالة الموديل قبل المحاولة تاني.',null);return;}
+    setTimeout(poll,250);
+  })();
 }
 function nvEnginePaint(){
   var line=document.getElementById('nvEngineLine');
