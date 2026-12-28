@@ -58,7 +58,10 @@ class ModelDownloadService : Service() {
         internal fun cancel(ctx: Context) {
             val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
             try { ctx.startService(i) } catch (t: Throwable) {
-                recordFailure(ctx, failureMessage("إلغاء تنزيل الموديل", t))
+                val message = failureMessage("إلغاء تنزيل الموديل", t)
+                recordWarning(ctx, message)
+                try { NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${NovaBrain.jsQuoteForService(message)})") }
+                catch (notify: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not report cancel failure", notify) }
             }
         }
 
