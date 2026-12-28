@@ -12,5 +12,9 @@
   "approved_by": "Fathy Mohamed",
   "approved_at": "2026-12-28T01:40:00+02:00",
   "expires_at": "2026-12-29T01:40:00+02:00",
-  "guard": false
+  "guard": false,
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "4beb438441f9230ab861a5407ebd74787d9f9bb93027d27c5b31b83ed0c428df"
+  },
+  "owner_authorization": "طلب مباشر من المالك: «طب ما تخش على المصنع وظبط انت الاخطاء دي» ثم «كمل»؛ يشمل منع الشبكة في وضع الأوفلاين ومشاركة محرك GGUF نفسه بين الوكيل والشات لتجنب فتح محرك JNI ثانٍ. لا دمج ولا نشر دون مراجعة."
 }
