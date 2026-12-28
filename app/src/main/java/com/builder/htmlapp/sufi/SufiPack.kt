@@ -259,6 +259,9 @@ class SufiPackInstaller(private val ctx: Context) {
         /** تنزيل أو تثبيت واحد في المرة، مهما كان اللي بدأه. */
         private val inFlight = AtomicBoolean(false)
 
+        /** يمنع مدير المساحة من حذف ملف استكمال تنزيل المكتبة أثناء التثبيت. */
+        fun isInstalling(): Boolean = inFlight.get()
+
         fun externalRoot(ctx: Context): File? = ctx.getExternalFilesDir(null)?.let { File(it, "sufi") }
 
         fun internalRoot(ctx: Context): File = File(ctx.filesDir, "sufi")

@@ -31,7 +31,7 @@ object StoragePlan {
      */
     val TEMP_SUFFIXES = listOf(".part", ".part.tmp", ".old", ".lock")
 
-    private fun dirBytes(dir: File?): Pair<Long, Int> {
+    private fun dirBytes(dir: File?, excludedTopLevel: Set<String> = emptySet()): Pair<Long, Int> {
         if (dir == null || !dir.isDirectory) { return 0L to 0 }
         var bytes = 0L
         var files = 0
@@ -41,6 +41,7 @@ object StoragePlan {
             val f = stack.removeLast()
             val kids = try { f.listFiles() } catch (_: Throwable) { null } ?: continue
             for (k in kids) {
+                if (f == dir && k.name in excludedTopLevel) continue
                 if (k.isDirectory) { stack.addLast(k) } else {
                     bytes += try { k.length() } catch (_: Throwable) { 0L }
                     files++
@@ -54,6 +55,22 @@ object StoragePlan {
     fun sizeOf(f: File?): Pair<Long, Int> =
         if (f != null && f.isFile) (try { f.length() } catch (_: Throwable) { 0L }) to 1 else dirBytes(f)
 
+    /** يحسب كل جذور الحزمة مرة واحدة، حتى لو لها تخزين داخلي وخارجي. */
+    fun sizeOfRoots(roots: List<File>): Pair<Long, Int> {
+        val seen = HashSet<String>()
+        var bytes = 0L
+        var files = 0
+        roots.forEach { root ->
+            val key = try { root.canonicalPath } catch (_: Throwable) { root.absolutePath }
+            if (seen.add(key)) {
+                val size = sizeOf(root)
+                bytes += size.first
+                files += size.second
+            }
+        }
+        return bytes to files
+    }
+
     /**
      * خريطة «اسم المكان → (بايت، ملفات)» زي ما الشاشة بتعرضها.
      * الترتيب ثابت عشان الشاشة والتست يتفقوا.
@@ -63,6 +80,7 @@ object StoragePlan {
         knowledge: File?,
         embed: File?,
         avatar: File?,
+        sufi: List<File>?,
         cache: File?,
         apkGate: File?,
         files: File?
@@ -72,10 +90,14 @@ object StoragePlan {
         out["knowledge"] = sizeOf(knowledge)
         out["embed"] = sizeOf(embed)
         out["avatar"] = sizeOf(avatar)
-        out["cache"] = sizeOf(cache)
+        out["sufi"] = if (sufi == null) 0L to 0 else sizeOfRoots(sufi)
+        // cacheDir contains apk-gate; report that folder separately without counting it twice.
+        out["cache"] = dirBytes(cache, setOf("apk-gate"))
         out["apkGate"] = sizeOf(apkGate)
         out["logs"] = logBytes(files)
-        out["files"] = sizeOf(files)
+        // filesDir contains the named folders and the three tracked logs. Count only uncategorized
+        // content here so the dashboard's category total equals actual bytes, not overlapping sums.
+        out["files"] = dirBytes(files, setOf(KNOWLEDGE, EMBED, AVATAR, "sufi", *LOG_NAMES.toTypedArray()))
         return out
     }
 
@@ -117,6 +139,9 @@ object StoragePlan {
         stagedApk: File?,
         downloading: Boolean,
         dbAssembled: Boolean,
+        sufiRoots: List<File> = emptyList(),
+        sufiReady: Boolean = false,
+        sufiInstalling: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ): List<File> {
         val out = ArrayList<File>()
@@ -146,6 +171,15 @@ object StoragePlan {
         /* لوج قديم بس — اللوج الجديد هو اللي التشخيص بيقرا منه. */
         logs(files).forEach { f ->
             if (nowMs - f.lastModified() > LOG_MAX_AGE_MS) { out.add(f) }
+        }
+        /* نسخة الكتب القديمة/المؤقتة لا تُمس إلا بعد وجود قاعدة سليمة قابلة للفتح. */
+        if (sufiReady && !sufiInstalling) {
+            sufiRoots.forEach { root ->
+                listOf("sufi_corpus.db.old", "sufi_corpus.db.tmp", "sufi_corpus.db.gz.part").forEach { name ->
+                    val f = File(root, name)
+                    if (f.isFile) out.add(f)
+                }
+            }
         }
         /* APK جاهز للتثبيت وعدّى عليه وقت طويل: التثبيت اللي كان مستنيه ماحصلش. */
         if (stagedApk != null && stagedApk.isFile && nowMs - stagedApk.lastModified() > STAGED_MAX_AGE_MS) {
