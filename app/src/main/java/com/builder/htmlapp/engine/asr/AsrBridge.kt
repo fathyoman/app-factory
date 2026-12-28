@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.builder.htmlapp.share.AsrModelInstall
@@ -96,6 +97,7 @@ object AsrBridge {
     // The recorder: written by the capture thread, read once at stop.
     @Volatile private var recording = false
     private var rec: AudioRecord? = null
+    @Volatile private var echoCanceler: AcousticEchoCanceler? = null
     /** The capture thread that owns [rec]; cancel waits for it instead of sleeping. */
     @Volatile private var recThread: Thread? = null
     private var pos = 0             // samples captured in this recording
@@ -192,6 +194,11 @@ object AsrBridge {
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2)
             )
             if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
+            echoCanceler = try {
+                if (AcousticEchoCanceler.isAvailable()) {
+                    AcousticEchoCanceler.create(r.audioSessionId)?.also { effect -> effect.enabled = true }
+                } else null
+            } catch (_: Throwable) { null }
             synchronized(lock) {
                 pos = 0
                 segStart = 0
@@ -247,6 +254,8 @@ object AsrBridge {
                 }
                 try { r.stop() } catch (t: Throwable) {}
                 try { r.release() } catch (t: Throwable) {}
+                try { echoCanceler?.release() } catch (t: Throwable) {}
+                echoCanceler = null
                 rec = null
                 /* The thread that opened it is the only one that frees it. */
                 MicOwner.release(TOKEN, "recorder-end")
@@ -259,6 +268,8 @@ object AsrBridge {
                 else -> "مش قادر أفتح المايك: " + (t.message ?: t.javaClass.simpleName)
             }
             recording = false
+            try { echoCanceler?.release() } catch (_: Throwable) {}
+            echoCanceler = null
             stopWorker()
             false
         }
