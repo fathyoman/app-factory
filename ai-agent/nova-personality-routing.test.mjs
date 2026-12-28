@@ -18,7 +18,7 @@ const ctx = vm.createContext({
   window: {}
 });
 vm.runInContext(engineText, ctx);
-ctx.window.NovaPersonality = ctx.NovaPersonality;
+ctx.NovaPersonality = ctx.window.NovaPersonality;
 vm.runInContext(helper, ctx);
 
 test('urgency changes response style without changing the task or granting tools', () => {
