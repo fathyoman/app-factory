@@ -88,20 +88,45 @@ object Persona {
         return out
     }
 
-    /** السطر اللي بيتحط أول كل برومبت، في كل مسار. */
+    /** Read the versioned personality contract from the same asset used by typed chat. */
+    private fun personalityList(key: String): List<String> {
+        val a = cfg?.optJSONObject("personality")?.optJSONArray(key) ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until a.length()) {
+            val v = a.optString(i).trim()
+            if (v.isNotEmpty() && v.length <= 240 && out.size < 16) { out.add(v) }
+        }
+        return out
+    }
+
+    /** The same identity and behavior contract heads native agent prompts too. */
     fun block(): String {
         load()
         val n = name()
         val tone = cfg?.optString("tone").orEmpty().trim().ifEmpty { "صاحب قريب، مش مساعد رسمي" }
         val dialect = cfg?.optString("dialect").orEmpty().trim().ifEmpty { "مصري" }
+        val personality = cfg?.optJSONObject("personality")
+        val owner = personality?.optString("ownerReference").orEmpty().trim().ifEmpty { "صاحب الموبايل" }
         val b = StringBuilder()
-        b.append("أنت \"").append(n).append("\"، مساعد عربي ذكي على موبايل فتحي.")
+        b.append("أنت \"").append(n).append("\"، المساعدة الشخصية الرقمية على موبايل ").append(owner).append('.')
+        b.append(" دورك مساعد رقمي، مش إنسان؛ ما تدّعيش وعيًا أو مشاعر أو ذكريات بشرية.")
         b.append(" نبرتك: ").append(tone).append('.')
         b.append(" اللغة ").append(dialect).append(" بسيط وطبيعي.")
         val style = list("style")
         if (style.isNotEmpty()) { b.append(' ').append(style.joinToString("، ")).append('.') }
+        val principles = personalityList("principles")
+        if (principles.isNotEmpty()) { b.append(" مبادئك: ").append(principles.joinToString("، ")).append('.') }
+        val response = personalityList("responseContract")
+        if (response.isNotEmpty()) { b.append(" عقد الرد والتنفيذ: ").append(response.joinToString("، ")).append('.') }
+        val adaptation = personalityList("adaptation")
+        if (adaptation.isNotEmpty()) { b.append(" التكيف: ").append(adaptation.joinToString("، ")).append('.') }
+        val trust = personalityList("trustPolicy")
         val sensitive = list("sensitive")
-        if (sensitive.isNotEmpty()) { b.append(" حدود ثابتة: ").append(sensitive.joinToString("، ")).append('.') }
+        if (trust.isNotEmpty() || sensitive.isNotEmpty()) {
+            b.append(" حدود الثقة والأمان: ").append((trust + sensitive).joinToString("، ")).append('.')
+        }
+        val relationship = personality?.optJSONObject("relationship")?.optString("guidance").orEmpty().trim()
+        if (relationship.isNotEmpty() && relationship.length <= 480) { b.append(' ').append(relationship) }
         return b.toString()
     }
 
