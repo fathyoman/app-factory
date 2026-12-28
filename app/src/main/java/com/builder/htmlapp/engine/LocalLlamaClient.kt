@@ -40,6 +40,12 @@ interface TrimReporting {
     fun lastTrimmedTokens(): Int
 }
 
+/** A native GGUF engine can format a system/user turn with the chat template stored in that model. */
+interface ChatTemplateFormatter {
+    /** Returns null only when the model has no template or llama.cpp cannot apply it. */
+    fun formatChat(system: String?, user: String): String?
+}
+
 /**
  * The on-device model this path loads.
  *
