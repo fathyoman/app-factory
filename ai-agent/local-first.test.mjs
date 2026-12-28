@@ -50,7 +50,8 @@ test('البرومبت المحلي فيه آخر ٣ أدوار كاملة وأ�
   assert.match(fn, /slice\(0,300\)/, 'كل رسالة لازم يكون لها حد ٣٠٠ حرف');
   assert.match(fn, /HIST\[i\]/, 'مفيش قراءة من سجل المحادثة');
   assert.match(fn, /فتحي|نوفا/, 'الأدوار مش موسومة بمين قالها');
-  assert.match(fn, /function_declarations/, 'مفيش أسماء أدوات في البرومبت');
+  assert.match(fn, /function nvLocalSys\(base,names\)/, 'مفيش وسيط لقايمة أدوات الدور');
+  assert.ok(!/window\.TOOLS/.test(fn), 'قايمة تانية من TOOLS جانب قايمة الدور');
   assert.match(fn, /tool/, 'مفيش تعليم للموديل إزاي يطلب أداة');
 });
 
@@ -71,7 +72,7 @@ test('الدالة بتشتغل فعلًا وبتحط السياق والأدو�
   ctx.window = ctx;
   /* nvLocalSys بقى بينادي nvIsUiText (فلتر نصوص الواجهة)، فلازم تتحمّل معاه في نفس السياق. */
   vm.runInContext(grab('function nvIsUiText(') + '\n' + grab('function nvLocalSys('), ctx);
-  const out = ctx.nvLocalSys('أنت نوفا.');
+  const out = ctx.nvLocalSys('أنت نوفا.', ['now', 'calc', 'search_web']);
   assert.match(out, /^أنت نوفا\./);
   assert.match(out, /فتحي: سؤالي التاني/);
   assert.match(out, /نوفا: ردي التالت/);
