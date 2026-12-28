@@ -135,9 +135,32 @@ test('حفظ في ملف + قراية تانية: «اتعلمت» بتظهر ب
   b.__a = { name: 'تسعير الشحن', instructions: STEPS };
   const saved = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);await nvSkillPersist({name:d.name,text:d.text},d);return nvSkillResult({ok:true,name:d.name},d);})()', b);
   assert.ok(written, 'الملف لازم يكون اتكتب');
-  assert.match(saved, /اتعلمت/);
+  assert.match(saved, /حفظت تعليمات مهارة/);\n  assert.match(saved, /ليست برنامجًا جديدًا/);
   assert.match(saved, /skills\/mine-shipping\.md/);
   assert.match(saved, /قريته تاني/);
+});
+
+test('bridge echo is not proof: an empty second read must fail and never claim learning', async () => {
+  const android = {
+    skillSave: () => JSON.stringify({ ok: true, id: 'mine-empty', path: 'mine-empty.md', bytes: Buffer.byteLength(STEPS, 'utf8'), text: STEPS, tools: ['open_url', 'save_note'] }),
+    skillRead: () => ''
+  };
+  const b = box(android);
+  b.__a = { name: 'مهارة قراءة', instructions: STEPS };
+  const r = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);try{await nvSkillPersist({name:d.name,text:d.text},d);return "saved";}catch(e){return String(e.nvWhy||e.message);}})()', b);
+  assert.match(r, /إعادة قراءته فشلت/);
+  assert.equal(vm.runInContext('NV_SKILL_LAST', b), null);
+});
+
+test('missing skillRead bridge cannot be replaced by the echoed write payload', async () => {
+  const android = {
+    skillSave: () => JSON.stringify({ ok: true, id: 'mine-no-reader', path: 'mine-no-reader.md', bytes: Buffer.byteLength(STEPS, 'utf8'), text: STEPS })
+  };
+  const b = box(android);
+  b.__a = { name: 'مهارة بلا قارئ', instructions: STEPS };
+  const r = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);try{await nvSkillPersist({name:d.name,text:d.text},d);return "saved";}catch(e){return String(e.nvWhy||e.message);}})()', b);
+  assert.match(r, /مفيش دليل كافي/);
+  assert.equal(vm.runInContext('NV_SKILL_LAST', b), null);
 });
 
 test('الملف اتكتب ورجع مختلف: مفيش «اتعلمت» ومفيش حفظ', async () => {
@@ -164,7 +187,7 @@ test('نسخة مفيهاش جسر: بتتحفظ في المكتبة، والك�
   const b = box(null);
   b.__a = { name: 'تسعير الشحن', instructions: STEPS };
   const r = await vm.runInContext('(async()=>{var d=nvSkillDraft(__a);await nvSkillPersist({name:d.name,text:d.text},d);return nvSkillResult({ok:true,name:d.name},d);})()', b);
-  assert.match(r, /مكتبة التطبيق/);
+  assert.match(r, /مكتبة التطبيق/);\n  assert.match(r, /ليست برنامجًا جديدًا/);
   assert.doesNotMatch(r, /اتعلمت/, 'مفيش ملف اتكتب، فمفيش «اتعلمت»');
   const lib = JSON.parse(b.localStorage.getItem('aiCustomSkills'));
   assert.equal(lib.length, 1);
