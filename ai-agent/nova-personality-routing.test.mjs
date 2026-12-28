@@ -16,7 +16,7 @@ const ctx = vm.createContext({
   console,
   window: {},
   personaCfg: () => asset,
-  personaName: () => asset.name,
+  personaName: () => ctx.personaCfg().name,
   readPersonalityProfile: () => asset,
   capRegistryLine: () => '',
   capRegistry: () => ({ capabilities: [] }),
@@ -43,6 +43,14 @@ test('explanation questions are not misread as device-action requests', () => {
 test('an Egyptian correction changes the shared behavior without repeating the old answer', () => {
   const lead = ctx.personaLead('لا، ده مش قصدي، انت فاهمني غلط');
   assert.ok(lead.includes('عدّل تفسيرك فورًا'));
+});
+
+test('legacy native bridges keep their selected persona when structured profile is unavailable', () => {
+  ctx.personaCfg = () => ({ ...asset, name: asset.nameOptions[0] });
+  ctx.readPersonalityProfile = () => null;
+  const lead = ctx.personaLead('اعملها انت');
+  assert.ok(lead.startsWith('أنت "' + asset.nameOptions[0] + '"'));
+  assert.ok(lead.includes('ابدأ بالخطوة العملية'));
 });
 
 test('without a current user turn the shared persona remains stable', () => {
