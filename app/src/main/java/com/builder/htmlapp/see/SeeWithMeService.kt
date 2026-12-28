@@ -70,6 +70,7 @@ class SeeWithMeService : Service() {
     @Volatile private var bargeInReady = false
     @Volatile private var echoWarningShown = false
     private var speakingUntil = 0L
+    @Volatile private var speechGeneration = 0L
     private var stopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -81,6 +82,7 @@ class SeeWithMeService : Service() {
             override fun postJs(js: String) { }
             override fun duckMusic(on: Boolean) { }
             override fun toast(msg: String) { }
+            override fun onSpeakDone() { onSpeechFinished(speechGeneration) }
         })
         NovaAsr.init(AsrModelInstall(this), NawahAsr(this, NawahAsr.defaultDir(this)))
         channel()
@@ -389,10 +391,10 @@ class SeeWithMeService : Service() {
      *
      * ليه الانعكاس: المحركين بيتنسخوا وقت البناء ومش في مسار كومبايل الخدمة.
      */
-    private fun speakEgyptian(text: String): Boolean {
-        val arz = callStatic("com.builder.htmlapp.NativeArz", text)
+    private fun speakEgyptian(text: String, onDone: Runnable): Boolean {
+        val arz = callStatic("com.builder.htmlapp.NativeArz", text, onDone)
         if (arz) return true
-        val piper = callStatic("com.builder.htmlapp.NativeTts", text)
+        val piper = callStatic("com.builder.htmlapp.NativeTts", text, onDone)
         if (piper) {
             note("المصري مش جاهز — بنطق بنبرة نيتف (Piper)")
             return true
@@ -401,19 +403,28 @@ class SeeWithMeService : Service() {
         return false
     }
 
-    /** بينادي static speakText(Context, String) لو موجودة. false معناها مش متاحة أو مش جاهزة. */
-    private fun callStatic(className: String, text: String): Boolean {
+    /** بينادي static speakText(Context, String, Runnable)؛ الرجوع للمايك مرتبط بانتهاء الصوت. */
+    private fun callStatic(className: String, text: String, onDone: Runnable): Boolean {
         return try {
             val cls = Class.forName(className)
             val m = cls.methods.firstOrNull {
                 it.name == "speakText" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
-                    it.parameterTypes.size == 2 &&
+                    it.parameterTypes.size == 3 &&
                     android.content.Context::class.java.isAssignableFrom(it.parameterTypes[0]) &&
-                    it.parameterTypes[1] == String::class.java
+                    it.parameterTypes[1] == String::class.java &&
+                    it.parameterTypes[2] == Runnable::class.java
             } ?: return false
-            m.invoke(null, this, text) == true
+            m.invoke(null, this, text, onDone) == true
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    private fun onSpeechFinished(generation: Long) {
+        handler.post {
+            if (stopped || generation != speechGeneration) return@post
+            speakingUntil = 0L
+            MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
         }
     }
 
@@ -421,15 +432,13 @@ class SeeWithMeService : Service() {
         if (text.isBlank()) return
         note(text)
         MicOwner.moveTo(TOKEN, MicOwner.State.TTS_PLAYBACK)
-        speakingUntil = System.currentTimeMillis() + 1_500L + text.length * 65L
-        /* الصوت المصري الأول، والنظامي احتياطي. المحرك (native-tts) مش في الريبو وبيتسجل
-           بالانعكاس في MainActivity، فبندوّر عليه بالاسم — ومفيش اختراع: لو مش موجود، النظامي. */
-        if (!speakEgyptian(text)) {
-            try { speech.speakSystem(text) } catch (_: Throwable) { }
+        val generation = ++speechGeneration
+        speakingUntil = Long.MAX_VALUE
+        val done = Runnable { onSpeechFinished(generation) }
+        /* المايك بيرجع عند callback انتهاء المحرك، مش بتقدير طول النص. */
+        if (!speakEgyptian(text, done)) {
+            try { speech.speakSystem(text) } catch (_: Throwable) { onSpeechFinished(generation) }
         }
-        handler.postDelayed({
-            if (!stopped) MicOwner.moveTo(TOKEN, MicOwner.State.COMMAND_CAPTURE)
-        }, 1_600L + text.length * 65L)
     }
 
     /* ---------- اللي بيبان ---------- */
