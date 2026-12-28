@@ -75,12 +75,13 @@ object StoragePlan {
         out["embed"] = sizeOf(embed)
         out["avatar"] = sizeOf(avatar)
         out["sufi"] = sizeOf(sufi)
-        out["cache"] = sizeOf(cache)
+        // cacheDir contains apk-gate; report that folder separately without counting it twice.
+        out["cache"] = dirBytes(cache, setOf("apk-gate"))
         out["apkGate"] = sizeOf(apkGate)
         out["logs"] = logBytes(files)
-        // filesDir contains knowledge/embed/avatar/sufi. Count only its remaining contents here,
-        // otherwise the dashboard adds the same bytes twice (once by category and once as files).
-        out["files"] = dirBytes(files, setOf(KNOWLEDGE, EMBED, AVATAR, "sufi"))
+        // filesDir contains the named folders and the three tracked logs. Count only uncategorized
+        // content here so the dashboard's category total equals actual bytes, not overlapping sums.
+        out["files"] = dirBytes(files, setOf(KNOWLEDGE, EMBED, AVATAR, "sufi", *LOG_NAMES.toTypedArray()))
         return out
     }
 
