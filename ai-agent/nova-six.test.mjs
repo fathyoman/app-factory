@@ -78,6 +78,19 @@ test('الرسمة: ستة صفوف في كارت واحد، ومفيش قسم �
     'القايمة مش جوه كارت');
 });
 
+test('الترتيب المعروض من الأضعف للأقوى، زي ما العنوان بيقول', () => {
+  const w = world({ status: PHONE });
+  w.ctx.brainAllRender('auto');
+  const html = w.els.brainAllModels.innerHTML;
+  const ids = [...html.matchAll(/data-cat="([^"]+)"/g)].map((m) => m[1]);
+  const N = w.ctx.catB();
+  /* ترتيب الكتالوج نفسه: الرام أولًا (ده اللي بيحدد يشتغل ولا لأ)، وبعدها البارامترات. */
+  const ram = (id) => N.catalog().find((m) => m.id === id).ramBytes;
+  const nums = ids.map(ram);
+  const sorted = nums.slice().sort((a, b) => a - b);
+  assert.equal(nums.join(','), sorted.join(','), 'الترتيب مش من الأضعف للأقوى: ' + ids.join(' · '));
+});
+
 test('كل سطر بيقول حجمه ولونه وحكم الرام', () => {
   const w = world({ status: PHONE });
   const N = w.ctx.catB();

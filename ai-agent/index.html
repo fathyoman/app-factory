@@ -2566,7 +2566,9 @@ function brainAllRender(sel){
   var dev=N.device(catStatus()||{});
   /* ٢٩ ديسمبر (فتحي): الستة المختارين بس — اتنين من كل لون. نسخة كتالوج قديمة مالهاش
      shownRows بترجع للقايمة الكاملة بدل ما الشاشة تفضل فاضية. */
-  var rows=(N.shownRows?N.shownRows(dev):N.rowsByStrength(dev)).slice().reverse();
+  /* الستة جايين من الكتالوج من الأضعف للأقوى خلاص (sorted) — مفيش عكس تاني،
+     وإلا السطر اللي فوق يبقى الأقوى والكلام يقول العكس. */
+  var rows=N.shownRows?N.shownRows(dev):N.rowsByStrength(dev).slice().reverse();
   if(head){head.textContent='الموديلات المعروضة ('+rows.length+') — من الأضعف للأقوى';}
   /* أزرق = كل موديل ينفع على الجهاز بس أضعف بكتير من اللي الجهاز يقدر عليه (نص القوي اللي ينفع
      أو أقل) — مش صف واحد. البوابة رفضت v101 لأن الأزرق كان على أقوى موديل بعد العكس. */
