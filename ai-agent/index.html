@@ -15529,20 +15529,26 @@ function nvTrySummary(maxMs){
 /* لقطة الطلب الفاشل: متاحة بعد إعادة رسم الصفحة داخل نفس جلسة WebView، وتنتهي بعد 30 دقيقة. */
 function nvFailedTurnRead(){
   try{
-    if(window.__nvFailedTurn&&typeof window.__nvFailedTurn.text==='string'&&window.__nvFailedTurn.text.trim()){return window.__nvFailedTurn;}
-    var raw=sessionStorage.getItem('nova.failedTurn.v1');
-    if(!raw){return null;}
-    var saved=JSON.parse(raw);
-    if(!saved||typeof saved.text!=='string'||!saved.text.trim()||saved.text.length>12000||!Number(saved.at)||Date.now()<Number(saved.at)||Date.now()-Number(saved.at)>1800000){
-      sessionStorage.removeItem('nova.failedTurn.v1');return null;
+    var saved=window.__nvFailedTurn||null;
+    if(!saved){
+      var raw=sessionStorage.getItem('nova.failedTurn.v1');
+      if(!raw){return null;}
+      saved=JSON.parse(raw);
+    }
+    /* نفس قواعد الصلاحية تنطبق على نسخة الذاكرة ونسخة sessionStorage؛ لا نسمح بتجاوز الـ30 دقيقة. */
+    if(!saved||typeof saved.text!=='string'||!saved.text.trim()||saved.text.length>48000||!Number(saved.at)||Date.now()<Number(saved.at)||Date.now()-Number(saved.at)>1800000){
+      window.__nvFailedTurn=null;
+      try{sessionStorage.removeItem('nova.failedTurn.v1');}catch(e){}
+      return null;
     }
     window.__nvFailedTurn=saved;return saved;
-  }catch(e){return window.__nvFailedTurn||null;}
+  }catch(e){return null;}
 }
 function nvFailedTurnSave(text,reason){
   try{
-    var value=String(text||'').trim().slice(0,12000);
-    if(!value){return null;}
+    var value=String(text==null?'':text).trim();
+    /* لا نقصّ الطلب بصمت: لو أكبر من الحد لا نخزن نسخة ناقصة لإعادة إرسالها. */
+    if(!value||value.length>48000){return null;}
     var saved={text:value,at:Date.now(),reason:String(reason||'').slice(0,160)};
     window.__nvFailedTurn=saved;
     try{sessionStorage.setItem('nova.failedTurn.v1',JSON.stringify(saved));}catch(e){}
@@ -15560,7 +15566,7 @@ function nvRetryPrompt(text,failed,now){
   var t=String(text==null?'':text).trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.,،؛]+/g,' ').replace(/\s+/g,' ').trim();
   var cue=/^(?:حاول تاني|حاول ثاني|حاول مره تانيه|حاول مرة تانية|حاول مرة تاني|جرب تاني|جرب ثاني|جرب مره تانيه|جرب مرة تانية|جرّب تاني|جرّب ثاني|عيد المحاوله|اعيد المحاوله|retry|try again|again)$/i.test(t);
   var at=Number(failed&&failed.at)||0,stamp=Number(now)||Date.now();
-  if(!cue||!failed||typeof failed.text!=='string'||!failed.text.trim()||failed.text.length>12000||!at||stamp<at||stamp-at>1800000){return {retry:false,text:String(text==null?'':text)};}
+  if(!cue||!failed||typeof failed.text!=='string'||!failed.text.trim()||failed.text.length>48000||!at||stamp<at||stamp-at>1800000){return {retry:false,text:String(text==null?'':text)};}
   return {retry:true,text:failed.text,ageMs:stamp-at};
 }
 
@@ -16519,7 +16525,7 @@ async function nvOtaAnswer(){
   if(_retrySaved&&_retrySaved.retry){text=_retrySaved.text;window.__nvRetryingFailedTurn=1;try{nvLog('t','manual retry restored original request ('+text.length+' chars)');}catch(e){}}
   else{window.__nvRetryingFailedTurn=0;nvFailedTurnClear();}
   var userSaid=text,visionFieldsTxt='';
-  window.__nvActiveUserText=String(text||'').slice(0,12000);
+  window.__nvActiveUserText=String(text||'');
   /* «كمّل» بعد رد اتقطع: نص فتحي بيفضل زي ما هو حرف بحرف، واللي اتقطع بيتحط في سياق الدور (حقائق)
      كمعونة للموديل — مش بدل رسالته. ممنوع أي حاجة تكتب مكان كلامه قبل الموديل (فتحي، ٢٥ ديسمبر). */
   var _contTurn=false;
