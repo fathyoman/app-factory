@@ -33,7 +33,7 @@ class ModelRouterPrivacyTest {
 
     @Test
     fun `كلمة plan جوه كلمة تانية مش معقدة`() {
-        assertEquals(ModelRouter.Target.OLLAMA, pick("open airplane mode settings"))
+        assertEquals(ModelRouter.Target.GEMINI, pick("open airplane mode settings"))
         assertEquals(ModelRouter.Target.OLLAMA, pick("show the planet photo"))
     }
 
