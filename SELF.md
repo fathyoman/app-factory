@@ -522,7 +522,7 @@
 | play_music | Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th |  |
 | stop_music | Stop the currently playing music |  |
 | morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  |
-| phone_task | Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins |  |
+| phone_task | Control the phone: open apps, tap, type, scroll, and go back until a goal is done. Use for requests to act inside anothe |  |
 | connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  |
 | phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  |
 | call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال,اتصل,كلم,رن,تليفون,مكالمه,جهات الاتصال,ارقام |
