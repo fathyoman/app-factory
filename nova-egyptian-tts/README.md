@@ -7,7 +7,7 @@ live under this directory; no existing app files are modified.
 ## Engine and assets
 
 - KemeTone int8 ONNX: Cairene Egyptian Arabic, one female voice.
-- Three model graphs + voice table: 123,? MB total (exact pinned file sizes are in
+- Three model graphs + voice table: 125.34 MB (119.53 MiB) total (exact pinned file sizes are in
   `KemetoneModelInstaller.kt`; approximately 123.5 MB).
 - Model/runtime licence: Apache-2.0.
 - ONNX Runtime Android: 1.20.0.
@@ -63,9 +63,11 @@ per second of generated audio, peak RSS around 443–456 MB, and a cold-start es
 seconds. This does **not** prove sub-second first audio on an 8 GB phone. A warm short utterance may
 be below one second, but that must be measured on the target device.
 
-The five fixed Egyptian sentences are in `src/test/.../EgyptianSentences.kt`. The Android device
-benchmark and generated WAV samples have **not yet been run or captured**. No measured per-sentence
-times or audio files are claimed in this branch yet.
+The five fixed Egyptian sentences are in `src/test/.../EgyptianSentences.kt`. The Android instrumentation
+benchmark is in `src/androidTest/.../EgyptianTtsDeviceBenchmark.kt`; when run on a phone it writes
+five WAV files and a CSV containing model-open, first-audio and per-sentence synthesis timings to
+`Android/data/<package>/files/nova-egyptian-tts-samples/`. The benchmark has **not yet been run**
+here, so no measured per-sentence times or audio files are claimed.
 
 ## Current status
 
