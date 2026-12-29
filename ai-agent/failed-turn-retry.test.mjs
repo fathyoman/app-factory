@@ -14,8 +14,22 @@ function sourceOf(name) {
   }
   throw new Error('unterminated ' + name);
 }
-const sb = vm.createContext({ Date, String, Number, Math });
-vm.runInContext(sourceOf('nvRetryPrompt') + ';globalThis.retry=nvRetryPrompt;', sb);
+const storage = new Map();
+const window = {};
+const sessionStorage = {
+  getItem: key => storage.has(key) ? storage.get(key) : null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key)
+};
+const sb = vm.createContext({ Date, String, Number, Math, JSON, window, sessionStorage });
+vm.runInContext(
+  sourceOf('nvFailedTurnRead') + ';' +
+  sourceOf('nvFailedTurnSave') + ';' +
+  sourceOf('nvFailedTurnClear') + ';' +
+  sourceOf('nvRetryPrompt') + ';' +
+  'globalThis.retry=nvRetryPrompt;globalThis.save=nvFailedTurnSave;globalThis.clear=nvFailedTurnClear;',
+  sb
+);
 
 test('retry cue restores the exact original request after a timeout', () => {
   const original = 'حلل التقرير الطويل وحدد كل المشاكل واصلحها';
@@ -44,4 +58,28 @@ test('the real send path stores the original prompt on failure and clears it onl
   assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\)\.slice\(0,12000\)/);
   assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
   assert.match(page, /if\(reply\)\{window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/, 'failed request is retained when reply is empty');
+});
+
+test('failed request survives page reload within the same WebView session', () => {
+  const original = 'راجع الكود وحدد سبب انقطاع الرد ثم أصلحه';
+  sb.save(original, 'network timeout');
+  const persisted = storage.get('nova.failedTurn.v1');
+  assert.ok(persisted);
+  sb.clear();
+  storage.set('nova.failedTurn.v1', persisted);
+  const result = sb.retry('حاول ثاني', null, Date.now());
+  assert.equal(result.retry, true);
+  assert.equal(result.text, original);
+});
+
+test('unrelated requests do not reuse a saved failed request', () => {
+  sb.save('الطلب القديم', 'timeout');
+  assert.equal(sb.retry('اشرحلي حاجة تانية', null, Date.now()).retry, false);
+});
+
+test('successful completion clears the persisted retry snapshot', () => {
+  sb.save('طلب نجح', '');
+  sb.clear();
+  assert.equal(storage.has('nova.failedTurn.v1'), false);
+  assert.equal(sb.retry('حاول تاني', null, Date.now()).retry, false);
 });
