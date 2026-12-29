@@ -58,8 +58,9 @@ for (const [name, src] of Object.entries(paths)) {
 }
 check(/style:cloudStyle\(\)/.test(page), 'الرد العادي بيبعت النبرة من cloudStyle()');
 check(/cloudStyle\(\)\+': '\+text/.test(page), 'مسار 2.5 الاحتياطي بياخد النبرة كمان');
-check(/var vn=cloudVoice\(\)/.test(page), 'المكالمة المباشرة بتاخد نفس الصوت');
-check(/اتكلمي بصوت هادي ناعم دافي/.test(page), 'المكالمة المباشرة فيها تعليمات النبرة بالعربي');
+/* The live call is transcription-only: it carries no Gemini voice and no Gemini tone (spec 3/5). */
+check(!/var vn=cloudVoice\(\)/.test(page), 'المكالمة المباشرة مش بتاخد صوت جيميني');
+check(!/اتكلمي بصوت هادي ناعم دافي/.test(page), 'المكالمة المباشرة مش فيها تعليمات نبرة جيميني');
 
 /* ---- the settings can change both, and the old default is replaced once ---- */
 check(/id="geminiStyle"/.test(page), 'في خانة نبرة في الإعدادات');

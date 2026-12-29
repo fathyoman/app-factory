@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 216 زرار · 18 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 217 زرار · 18 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -48,13 +48,13 @@
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4303
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
 - **شاشة الكاميرا** (camVid) — ai-agent/index.html:14455
-  - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17420
+  - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:17422
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (216)
+## كل الأزرار (217)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -182,8 +182,9 @@
 | attachBtn | إرفاق ملف | document.getElementById('attachFile').click() | إرفاق ملف |
 | camBtn | الكاميرا | openCamera() | الكاميرا |
 | studyBtn | وضع المذاكرة | toggleStudy() | وضع المذاكرة |
+| novaLiveBtn | Live نوفا | novaLiveToggle() | Live نوفا |
 | micBtn | الميكروفون | toggleMic() | الميكروفون |
-| sendBtn | زرار nvPress | nvPress('typed') | nvPress('typed') |
+| sendBtn | زرار nvPress | nvPress('typed') | LIVE |
 | nvNavHome | الرئيسية | nvGoHome() | الرئيسية |
 | nvNavChats | المحادثات | openDrawer() | المحادثات |
 | nvNavBooks | مكتبتك | nvOpenBooks() | مكتبتك |
