@@ -5782,7 +5782,7 @@
     {
       "kind": "tool",
       "id": "phone_task",
-      "label": "Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins",
+      "label": "Control the phone: open apps, tap, type, scroll, and go back until a goal is done. Use for requests to act inside anothe",
       "line": 6833,
       "where": "ai-agent/index.html:6833",
       "keys": []
