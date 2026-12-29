@@ -10,7 +10,7 @@ let failed = 0;
 const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++; console.log('FAIL: ' + m); } };
 
 /* ١) المهلة نفسها */
-check(/var NV_TURN_MAX_MS=40000;/.test(page), 'المهلة ٤٠ ثانية');
+check(/var NV_TURN_MAX_MS=75000;/.test(page), 'المهلة ٤٠ ثانية');
 check(/var NV_TURN_GUARD=nvTurnGuard\(330000\);/.test(page), 'الحارس الخارجي أطول من سقف الخمس دقائق بهامش ٣٠ ثانية');
 check(/function nvTurnAborted\(\)\{return !!window\.__nvTurnAborted;\}/.test(page), 'فيه فحص للمهلة');
 

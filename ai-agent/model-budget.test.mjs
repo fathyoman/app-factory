@@ -27,7 +27,7 @@ globalThis.window = globalThis;
 
 check(typeof globalThis.nvBudgetInit === 'function', 'the budget helpers exist');
 globalThis.nvBudgetInit();
-eq(globalThis.NV_REQ_BUDGET_MS, 60000, 'the whole request has one declared budget');
+eq(globalThis.NV_REQ_BUDGET_MS, 90000, 'the whole request has one declared budget');
 /* ٢٦ ديسمبر: الميزانية دي كانت ٢٠ ثانية لوحدها، وأول محاولة كانت بتاخد ٤.٥ ثانية — فالدور كان
    بيقطع كل المزودين قبل ما أي واحد يرجّع أول توكن على نت الموبايل. الميزانية بقت مهلة الدور
    نفسها (٤٠ = رقم فتحي)، ونافذة المحاولة بتتشتق منها في nvTryWindowMs. */

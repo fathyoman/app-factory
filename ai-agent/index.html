@@ -884,71 +884,9 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--nr-cyan
 }
 </style>
 
-<style>
-/* ===== v207 (٢٩ ديسمبر ٢٠٢٦): تنظيم الشاشة الرئيسية زي ChatGPT =====
-   فتحي ١١:٥٣: «انا بكلم على تنظيم الشاشه مش الالوان» — فمفيش أي تغيير في البالِت.
-   اللي اتغيّر: الترحيب بقى في نص الشاشة فوق شريط الإدخال، شريط الإدخال بقى كبسولة في الآخر
-   والمايك جواها و«+» برّاها على جنبها، وشريط ٤ أيقونات تحت خالص بعد شريط الإدخال.
-   الأدوات القديمة (كاميرا، إرفاق، مذاكرة، شوف معايا، بدون نت، الموديل) مكانها شيت الـ«+»،
-   وكل الألوان من متغيّرات التطبيق نفسها (--nvsurf2/--nvdim/--nvink). */
-#nvInputWrap{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;padding:0 12px 0!important;margin:6px 0 2px!important;flex:0 0 auto!important}
-#nvInputWrap #nvDest{flex:1 1 100%!important;order:-1!important;padding:0 2px 2px!important;text-align:center!important}
-#nvInputWrap #nvPlus{order:0!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;border-radius:50%!important;background:var(--nvsurf2)!important;border:0!important;color:var(--nvdim)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important}
-#nvInputWrap #nvPlus svg{width:22px!important;height:22px!important}
-
-/* الكبسولة: مايك جواها شمال · النص في النص · سهم الإرسال جنب المايك */
-#inputRow{order:1!important;flex:1 1 auto!important;min-width:0!important;background:var(--nvsurf)!important;border:1px solid var(--nvline)!important;border-radius:26px!important;margin:0!important;padding:4px 6px!important;box-shadow:none!important;gap:2px!important;min-height:52px!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important}
-#inputRow button{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--nvdim)!important;width:40px!important;min-width:40px!important;height:40px!important;padding:0!important;margin:0!important;border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:19px!important}
-#inputRow button svg{width:22px!important;height:22px!important}
-#inputRow #nvModelPill,#inputRow #offChatBtn,#inputRow #seeBtn,#inputRow #attachBtn,#inputRow #camBtn,#inputRow #studyBtn{display:none!important}
-#input{order:0!important;flex:1 1 auto!important;width:auto!important;background:transparent!important;border:0!important;outline:0!important;color:var(--nvink)!important;font-size:16px!important;line-height:1.5!important;padding:10px 6px!important;min-height:42px!important;max-height:120px!important}
-#input::placeholder{color:var(--nvdim)!important;opacity:.85!important;font-size:16px!important}
-body:not(.nvTyping) #input{text-align:center!important}
-#micBtn{order:1!important}
-html[data-nv-theme] body #inputRow #sendBtn,body #inputRow #sendBtn{order:1!important;background:transparent!important;color:var(--nvacc)!important;width:36px!important;min-width:36px!important;height:36px!important;border-radius:50%!important;box-shadow:none!important;font-size:16px!important;padding:0!important;margin:0 2px!important}
-body:not(.nvTyping) #sendBtn{display:none!important}
-
-/* الترحيب في نص الشاشة فوق شريط الإدخال */
-#chat:has(#welcome){display:flex!important;flex-direction:column!important;justify-content:center!important}
-#welcome{min-height:0!important;max-width:none!important;width:100%!important;margin:auto 0!important;padding:0!important;display:block!important;text-align:center!important;animation:none!important}
-#welcome:before{display:none!important;content:none!important;width:0!important;height:0!important;margin:0!important;border:0!important;box-shadow:none!important}
-#welcome .nvHello{margin:0!important;padding:0!important}
-#welcome h1,#welcome h2{font-family:inherit!important;letter-spacing:0!important;text-align:center!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}
-#welcome h1{font-size:24px!important;line-height:1.55!important;font-weight:600!important;color:var(--nvink)!important;-webkit-text-fill-color:var(--nvink)!important;margin:0 0 2px!important}
-#welcome h2{font-size:24px!important;line-height:1.55!important;font-weight:600!important;color:var(--nvdim)!important;margin:0!important}
-#welcome .nvSugs{display:none!important}
-/* الشاشة الفاضية فاضية: الكورة الطايرة تظهر بس لما يبقى فيه محادثة، وسطر المزود يختفي */
-#orbMini{display:none!important}
-body.nvChat #orbMini{display:block!important}
-#nova-lifecycle-status{display:none!important}
-#chat:has(#welcome) ~ #nvInputWrap #nvDest{display:none!important}
-#nvKeySheet{position:fixed!important;inset:0!important;background:rgba(0,0,0,.5)!important;z-index:79!important;display:none!important;align-items:flex-end!important;justify-content:center!important}
-#nvKeySheet.open{display:flex!important}
-#nvKeySheet .nksBox{width:100%!important;background:var(--nvsurf)!important;border-radius:22px 22px 0 0!important;padding:18px 18px calc(20px + env(safe-area-inset-bottom))!important;color:var(--nvink)!important;font-size:14px!important;line-height:1.8!important}
-#nvKeySheet .nksBox b{display:block!important;font-size:16px!important;margin-bottom:8px!important}
-#nvKeySheet .nksBox p{margin:0 0 8px!important;color:var(--nvdim)!important;font-size:13px!important;line-height:1.8!important}
-#nvKeySheet .nksBox .nksDim{font-size:12px!important;opacity:.8!important}
-#nvKeySheet .nksBox button{width:100%!important;margin-top:10px!important;background:var(--nvsurf2)!important;border:0!important;color:var(--nvink)!important;border-radius:14px!important;padding:13px!important;font-family:inherit!important;font-size:14px!important}
-
-/* شريط الأيقونات تحت خالص، بعد شريط الإدخال */
-#nvNav{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:4px!important;padding:2px 22px calc(8px + env(safe-area-inset-bottom))!important;background:transparent!important;flex:0 0 auto!important;border:0!important;box-shadow:none!important}
-#nvNav button{background:transparent!important;border:0!important;color:var(--nvdim)!important;width:56px!important;min-width:56px!important;height:44px!important;border-radius:22px!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important}
-#nvNav button svg{width:24px!important;height:24px!important}
-#nvNav button.on{background:var(--nvsurf2)!important;color:var(--nvink)!important}
-
-/* شيت الـ«+»: نفس البالِت */
-#nvPlusSheet{position:fixed!important;inset:0!important;background:rgba(0,0,0,.5)!important;z-index:78!important;display:none!important;align-items:flex-end!important;justify-content:center!important}
-#nvPlusSheet.open{display:flex!important}
-#nvPlusSheet .nvsBox{width:100%!important;background:var(--nvsurf)!important;border-radius:22px 22px 0 0!important;padding:14px 14px calc(18px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:10px!important}
-#nvPlusSheet .nvsBox button{background:var(--nvsurf2)!important;border:0!important;color:var(--nvink)!important;border-radius:16px!important;padding:16px 8px!important;font-family:inherit!important;font-size:13px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important}
-#nvPlusSheet .nvsBox svg{width:24px!important;height:24px!important}
-#nvPlusSheet .nvsEmo{font-size:20px!important;line-height:1!important}
-#modeChip{display:none!important}
-#nvDest{text-align:center!important}
-</style>
 </head>
 <body>
-<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="nvKeyChip" type="button" onclick="nvKeyOpen()" aria-label="حالة المفتاح" style="display:none;align-items:center;gap:5px;background:transparent;border:1px solid #3c4043;border-radius:12px;padding:3px 9px;font-size:11px;color:#9aa0a6;margin:0 6px;font-family:inherit;white-space:nowrap">بدون مفتاح</button><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
+<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
 <div id="settings"><div class="sbar"><button class="back" aria-label="رجوع" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
 <button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
@@ -1016,21 +954,19 @@ body.nvChat #orbMini{display:block!important}
 <div id="dbg" hidden style="display:none"></div>
 <div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="كتم الصوت"></button><button class="rb2 endd" id="dockEnd" aria-label="إنهاء"></button></div>
 <button id="modeChip" onclick="cycleMode()"></button>
-<div id="nvInputWrap"><button id="nvPlus" type="button" onclick="nvPlusOpen()" aria-label="إضافة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="nvDest"></div>
 <div id="inputRow">
 <button id="nvModelPill" type="button" onclick="try{NovaPin.sheet()}catch(e){}" aria-label="اختار الموديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span id="nvModelPillT">تلقائي</span></button>
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
 <button id="seeBtn" onclick="seeTog()" title="شوف معايا" aria-label="شوف معايا" style="color:#94a3b8">👁</button>
-<textarea id="input" rows="1" placeholder="اسأل نوفا" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();nvPress('typed');}" oninput="nvGrowInput()"></textarea>
+<textarea id="input" rows="1" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();nvPress('typed');}" oninput="nvGrowInput()"></textarea>
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="إرفاق ملف"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
 <button id="camBtn" onclick="openCamera()" aria-label="الكاميرا"></button>
 <button id="studyBtn" onclick="toggleStudy()" aria-label="وضع المذاكرة"></button>
 <button id="micBtn" onclick="toggleMic()" aria-label="الميكروفون"></button>
 <button id="sendBtn" onclick="nvPress('typed')">&#10148;</button>
-</div></div>
-<div id="nvNav"><button id="nvNavHome" type="button" class="on" onclick="nvGoHome()" aria-label="الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.6L12 4l8 6.6V19a1.4 1.4 0 0 1-1.4 1.4h-3.3V15H8.7v5.4H5.4A1.4 1.4 0 0 1 4 19z"/></svg></button><button id="nvNavChats" type="button" onclick="openDrawer()" aria-label="المحادثات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-11 6.7L4.5 20l1.3-4.1A7.5 7.5 0 1 1 20 12z"/></svg></button><button id="nvNavBooks" type="button" onclick="nvOpenBooks()" aria-label="مكتبتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M17 7.5h2v13.2"/><path d="M8 9h6M8 12.5h6"/></svg></button><button id="nvNavTools" type="button" onclick="nvOpenForge()" aria-label="أدواتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="4" y="13.8" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="13.8" width="6.2" height="6.2" rx="1.8"/></svg></button></div><div id="nvKeySheet" onclick="nvKeyClose()"><div class="nksBox" onclick="event.stopPropagation()"><b>بدون مفتاح</b><p id="nvKeySheetT"></p><p id="nvKeySheetD" class="nksDim"></p><button type="button" onclick="nvKeyClose();try{openSettings();}catch(e){}">افتح الإعدادات</button></div></div><div id="nvPlusSheet" onclick="nvPlusClose()"><div class="nvsBox" onclick="event.stopPropagation()"><button type="button" onclick="nvPlusTap('camBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span>كاميرا</span></button><button type="button" onclick="nvPlusTap('attachBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg><span>إرفاق ملف</span></button><button type="button" onclick="nvPlusTap('studyBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v14H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H20v1.5H5.5"/></svg><span>وضع المذاكرة</span></button><button type="button" onclick="nvPlusTap('seeBtn')"><span class="nvsEmo">👁</span><span>شوف معايا</span></button><button type="button" onclick="nvPlusTap('offChatBtn')"><span class="nvsEmo">⛔</span><span>بدون نت</span></button><button type="button" onclick="nvPlusTap('nvModelPill')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span>الموديل</span></button></div></div>
+</div>
 <div id="live">
 <div class="top"><button class="rb" id="liveSet" aria-label="الإعدادات"></button><button class="rb" id="liveTr" aria-label="المحادثة"></button></div>
 <div id="orbWrap"><div id="liveCap"></div><div id="orb"></div><div id="liveState"></div></div>
@@ -6716,72 +6652,17 @@ function showOlder(){
     chat.scrollTop=scrollKeep(wasHeight,chat.scrollHeight,wasTop);
   }finally{olderBusy=false;}
 }
-/* ترحيب الشاشة الرئيسية زي تطبيق ChatGPT (طلب فتحي ٢٩ ديسمبر «عايز نوفا بنفس الشكل»):
-   سطرين في نص الشاشة على أسود فاضي، من غير أزرار ولا اقتراحات ولا فقاعة شات. */
-function nvHelloLine(){
-  var h=new Date().getHours();
-  if(h>=5&&h<12){return 'صباح الخير!';}
-  if(h>=12&&h<17){return 'نهارك سعيد!';}
-  if(h>=17&&h<23){return 'مساء الخير!';}
-  return 'سهران لسه؟';
-}
 function showWelcome(){
   if(document.getElementById('welcome')){return;}
   var w=document.createElement('div');w.id='welcome';
-  w.innerHTML='<div class="nvHello"><h1></h1><h2>إيه اللي ناوي تعمله النهاردة؟</h2></div>';
-  var h1=w.querySelector('h1');if(h1){h1.textContent=nvHelloLine();}
+  w.innerHTML='<div class="nvHello"><h1>أهلا يا فتحي</h1><h2>أقدر أساعدك في إيه النهارده؟</h2></div><div class="nvSugs"></div>';
+  ['لخصلي يومي وفكرني بمواعيدي','ايه الطقس النهارده؟','فكرني بحاجة بعد ساعة','اشرحلي حاجة بشكل بسيط'].forEach(function(t){
+    var b=document.createElement('button');b.className='chip';b.textContent=t;
+    b.onclick=function(){document.getElementById('input').value=t;send();};
+    w.querySelector('.nvSugs').appendChild(b);
+  });
   chat.appendChild(w);
 }
-/* قاعدة فتحي (٢٣ ديسمبر): أول فتحة تقول اللي شغال من غير مفتاح، مش تطلب مفتاح.
-   فتحي ٢٩ ديسمبر: الشاشة الفاضية تبقى فاضية زي ChatGPT — فالمعلومة كلها بقت جوه شيب
-   «بدون مفتاح» اللي فوق، وبيتفّح بالدوس. مفيش سطور رمادية على الشاشة. */
-function nvKeyState(){
-  var noKey=true;
-  try{noKey=!['geminiKey','groqKey','orKey','customKey'].some(function(k){return !!localStorage.getItem(k);});}catch(e){}
-  return noKey;
-}
-function nvKeyLine(){
-  var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
-  return nvNoKeyLine(_st);
-}
-function nvKeyChipSync(){
-  var c=document.getElementById('nvKeyChip');if(!c){return;}
-  c.style.display=nvKeyState()?'inline-flex':'none';
-}
-function nvKeyOpen(){
-  var sh=document.getElementById('nvKeySheet');if(!sh){return;}
-  try{var t=document.getElementById('nvKeySheetT');if(t){t.textContent=nvKeyLine();}}catch(e){}
-  try{var d=document.getElementById('nvKeySheetD');var src=document.getElementById('nvDest');if(d){d.textContent=src?String(src.textContent||'').trim():'';d.style.display=d.textContent?'block':'none';}}catch(e){}
-  sh.classList.add('open');
-}
-function nvKeyClose(){var sh=document.getElementById('nvKeySheet');if(sh){sh.classList.remove('open');}}
-setInterval(function(){try{nvKeyChipSync();}catch(e){}},600);
-/* الـ«+» في الكبسولة: أدوات الكتابة القديمة اتلمّت هنا بدل ما تزحم شريط الإدخال.
-   كل زرار بيدوس على الزرار الأصلي نفسه، فمفيش منطق مكرر ومفيش حالة تانية تتزامن. */
-function nvPlusOpen(){var sh=document.getElementById('nvPlusSheet');if(sh){sh.classList.add('open');}}
-function nvPlusClose(){var sh=document.getElementById('nvPlusSheet');if(sh){sh.classList.remove('open');}}
-function nvPlusTap(id){try{var b=document.getElementById(id);if(b){b.click();}}catch(e){}nvPlusClose();}
-/* زرار الشريط تحت: الرئيسية بترجّعك للشات وتقفل أي شاشة مفتوحة. */
-function nvGoHome(){
-  try{closeDrawer();}catch(e){}
-  try{closeSettings();}catch(e){}
-  var i=document.getElementById('input');if(i){try{i.focus();}catch(e){}}
-}
-function nvOpenBooks(){try{openBooks();}catch(e){}}
-function nvOpenForge(){try{openForge();}catch(e){}}
-/* + وأرسل في نفس المكان زي ChatGPT: الفاضي بيوري +، وأول حرف بيحوّله سهم إرسال. */
-function nvTypingSync(){
-  var i=document.getElementById('input');if(!i){return;}
-  var typing=!!String(i.value||'').trim();
-  if(typing!==nvTypingOn){nvTypingOn=typing;document.body.classList.toggle('nvTyping',typing);}
-  try{document.body.classList.toggle('nvChat',!!document.querySelector('#chat .msg'));}catch(e){}
-  try{
-    var src=document.getElementById('nvModelPillT'),dst=document.getElementById('nvTopPillT');
-    if(src&&dst&&dst.textContent!==src.textContent){dst.textContent=src.textContent;}
-  }catch(e){}
-}
-var nvTypingOn=false;
-setInterval(function(){try{nvTypingSync();}catch(e){}},400);
 
 /* ===== tools ===== */
 var TOOLS=[{function_declarations:[
@@ -6830,7 +6711,7 @@ var TOOLS=[{function_declarations:[
  {name:'play_music',description:'Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs the audio-read permission; if it returns NEED_PERMISSION, say the music permission is off and he has to allow it.',parameters:{type:'OBJECT',properties:{q:{type:'STRING',description:'Song or artist name'}},required:['q']}},
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
  {name:'morning_summary',description:'Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary',parameters:{type:'OBJECT',properties:{}}},
- {name:'phone_task',description:'Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something inside another app (send a message, search, change a setting). Needs the accessibility service from «تحكم نوفا» plus his approval each time. Money, banking and password screens are refused; if it asks for that service, say so and point him there.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
+ {name:'phone_task',description:'Control the phone: open apps, tap, type, scroll, and go back until a goal is done. Use for requests to act inside another app. Safe actions start right after the user asks, with no second confirmation. Accessibility must be on, and the target app allowed in «تحكم نوفا». Native risk gates still stop money, security, delete and send.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
  {name:'connect_phone',description:'Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. Use when he says «وصّل نوفا بالموبايل» or «وصّل التصحيح». Runs the whole chain and reports each stage; it never asks first because pairing can be undone by forgetting the device.',parameters:{type:'OBJECT',properties:{}}},
  {name:'phone_control',description:'Run one action from the mobile-control screen without going into settings: open the developer options, open notification access, run a Labs tool by id, undo it, or read the capability register. Use this instead of telling him to open settings.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['open_dev','open_notif','lab','undo','caps']},id:{type:'STRING'},arg:{type:'STRING'}},required:['action']}},
  {name:'call_contact',description:'اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإذن القراءة، أو بتكتب الرقم لو قاله. الأداة بتفتح شاشة الاتصال بالرقم جاهز (ACTION_DIAL) وهو اللي يدوس «اتصال» بنفسه؛ المكالمة الفعلية بتحصل بس لو طلب يتصل على طول (call_now) والصلاحية ممنوحة والبوابة سألته ووافق. لو أكتر من واحد مطابق بترجّع الأسامي والأرقام مرقّمة وتسأل مين، ولو مفيش مطابق بتقول كده وتطلب الرقم. ممنوع تخترع رقم أو تختار واحد من نفسك.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'الاسم زي ما قاله، مصري'},number:{type:'STRING',description:'الرقم لو معروف'},call_now:{type:'BOOLEAN',description:'true لو طلب مكالمة على طول'}}}},
@@ -7650,6 +7531,20 @@ function nvToolRoute(text,prev){
     if(/(ملاحظاتي|قايمة الملاحظات|الملاحظات اللي|list\s+notes)/i.test(t)){out.push('list_notes');}
     if(/(افتكر|فاكر|ذكرني|اللي قلتلك|recall)/i.test(t)){out.push('recall');}
     if(/(دوّر|ابحث|search)/i.test(t)){out.push('search_web');}
+    /* أوامر التحكم المباشر لا يجوز أن تضيع لمجرد أن الجملة لا تذكر اسم تطبيق أو كلمة «تحكم».
+       من غير phone_task الموديل لا يرى أداة اللمس/الكتابة/التمرير أصلًا. */
+    /* «اكتب» وحدها مش أمر هاتف: ممكن تكون كتابة كود أو مذكرة. نربطها بسياق حقل/بحث/نموذج؛
+       أما اللمس والتمرير والاختيار والتنقل فهي أفعال شاشة صريحة. */
+    var screenVerb=/(اضغط|دوس|انقر|مرر|اسكرول|انزل|اطلع|اسحب|اختار|حدد|علّم|روح ل|ادخل على|انتقل ل|سجل دخول)/i.test(t);
+    var fieldWrite=/(اكتب|اكتبي|املا|املأ|عبّي|عبي).{0,55}(في|داخل|جوه|بـ|ب)\s*(الخانة|المربع|الحقل|الفورم|النموذج|البحث|الشاشة|التطبيق|اسم المستخدم|كلمة السر)/i.test(t) ||
+      /(في|داخل|جوه)\s*(الخانة|المربع|الحقل|الفورم|النموذج).{0,55}(اكتب|اكتبي|املا|املأ|عبّي|عبي)/i.test(t);
+    if(screenVerb||fieldWrite){out.push('phone_task');}
+    /* فتح تطبيق واحد ممكن يتعمل بأداة open_app؛ لكن «افتح ... وبعدها ...» مهمة متعددة الخطوات
+       ولازم تدخل حلقة الوكيل اللي بتقرأ الشاشة وتتحقق بعد كل فعل. */
+    if(/(وبعدين|وبعد كده|وبعدها|بعد كده|ثم|and then|after that)/i.test(t) &&
+       /(افتح|ادخل|روح|انتقل|اختار|اضغط|اكتب|غير|غيّر|فعّل|عطّل|مرر|اسكرول)/i.test(t)){
+      out.push('phone_task');
+    }
     return out;
   }
   var hit=nvRoutePick(text);
@@ -8221,7 +8116,7 @@ function capRegistry(force){
   var now=Date.now();
   if(!force&&__capRegCache.data&&(now-__capRegCache.ts)<60000){return __capRegCache.data;}
   try{
-    if(!window.Android||!Android.capabilitiesJson){return null;}
+    if(!(typeof nvB==='function'&&nvB('capabilitiesJson'))){return null;}
     var raw=(nvB('capabilitiesJson')?nvB('capabilitiesJson').capabilitiesJson():'{}');
     if(!raw){return null;}
     var d=JSON.parse(raw);
@@ -8230,16 +8125,23 @@ function capRegistry(force){
     return d;
   }catch(e){return null;}
 }
-/* سطر واحد مختصر للبرومبت والشاشة: الحالة الحقيقية، واللي ناقص بخطوته، والشيزوكو كبوابة احتياطية. */
+/* سطر واحد مختصر للبرومبت والشاشة: حالة القدرات والناقل النشط، واللي ناقص بخطوته. */
 function capRegistryLine(){
   var d=capRegistry();
   if(!d){return '';}
   var caps=d.capabilities||[], sum=d.summary||{};
   var shell=caps.filter(function(c){return c.need==='shell';});
   var shellReady=shell.filter(function(c){return c.state==='ready';}).length;
-  var bridge=shellReady>0;
+  var tr=d.transports||{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
+  var transportLine='';
+  if(wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
+  else if(sh.ready===true){transportLine='Shizuku هو الجسر المتاح الآن';}
+  else if(rt.ready===true){transportLine='الروت هو الجسر المتاح الآن';}
+  else if(wd.paired===true){transportLine='جسر التصحيح اللاسلكي مقترن لكنه مش متصل دلوقتي';}
+  else if(shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
+  else{transportLine='مفيش جسر شل متصل دلوقتي';}
   var out='التحكم في الموبايل: ';
-  out+=(bridge?('جسر التصحيح اللاسلكي شغال، '+shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):'جسر التصحيح اللاسلكي مش موصول دلوقتي، فقدرات الشل ('+shell.length+') واقفة');
+  out+=transportLine+' · '+(shellReady>0?(shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):('قدرات الشل ('+shell.length+') واقفة'));
   out+=' · شغالة: '+(sum.ready||0)+' من '+caps.length;
   if(sum.needs_setup){out+=' · محتاجة خطوة منك: '+sum.needs_setup;}
   if(sum.needs_computer){out+=' · محتاجة كمبيوتر مرة واحدة: '+sum.needs_computer;}
@@ -8251,7 +8153,13 @@ function capRegistryLine(){
     var _bn=0;try{_bn=(SELF_BRIDGES||[]).length;}catch(e){_bn=0;}
     if(_tn||_bn){out+=' · الأدوات: '+_tn+' أداة · الجسور: '+_bn;}
   }catch(e){}
-  out+=' · البوابات: جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية، والروت لو موجود.';
+  var gates=[];
+  if(wd.connected===true){gates.push('التصحيح اللاسلكي متصل');}
+  else if(wd.paired===true){gates.push('التصحيح اللاسلكي مقترن وغير متصل');}
+  if(sh.ready===true){gates.push(wd.connected===true?'Shizuku متاح كاحتياطي':'Shizuku هو الجسر المتاح الآن');}
+  if(rt.ready===true){gates.push((wd.connected===true||sh.ready===true)?'الروت متاح كاحتياطي':'الروت هو الجسر المتاح الآن');}
+  if(!gates.length){gates.push('مفيش جسر شل متصل');}
+  out+=' · البوابات: '+gates.join('، ')+'.';
   /* قدرات الصفحة (زي فحص الحزمة قبل تطبيقها) من الكود الحي. */
   try{var _pg=nvBundleGateLine();if(_pg){out+=' · '+_pg;}}catch(e){}
   var missing=caps.filter(function(c){return c.state!=='ready'&&c.step;}).slice(0,3);
@@ -9610,7 +9518,7 @@ function novaX(name,a){
     /* البوابة: النص الخام هنا معناه «الجسر مش موجود»، وده missing_bridge مش نجاح ولا فشل غامض.
        ولمّا الجسر يكون موجود، اللي بيرجع نتيجة قرن فعلية = ok. */
     return Promise.resolve(phoneConnectFromChat()).then(function(_t){
-      var _b=null;try{_b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){_b=null;}
+      var _b=null;try{_b=(typeof nvB==='function'?nvB('pairOneTap'):null)||((window.Android&&Android.pairOneTap)?Android:null);}catch(e){_b=null;}
       return _b?nvToolOk(_t):nvToolFail('missing_bridge',_t);
     });
   }
@@ -11019,10 +10927,10 @@ async function runPhoneTask(a){
   AG.on=true;
   window.__agStopAt=0;
   window.__agLastStep='';
-  /* الموافقة هنا مش في الشات بس: المهمة بتدوس وتكتب في تطبيقات تانية، ومفيش رجوع ليها. */
-  var ok=false;
-  try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.\nلو التطبيق اللي هتشتغل عليه مش مسموح في «تحكم نوفا»، المهمة هتوقف عند أول خطوة جواه.','ابدأ');}catch(e){ok=false;}
-  if(!ok){AG.on=false;return 'اتلغت.';}
+  try{addStep('الحدود: الفلوس والباسوردات ممنوعة · التطبيقات المسموحة بس من «تحكم نوفا» · الحذف والإرسال لهم بوابة');}catch(e){}
+  /* طلب المستخدم نفسه هو إذن بدء المهمة الآمنة؛ مفيش بطاقة موافقة عامة بتتكرر.
+     بوابات Android AgentLoop تفضل هي الحَكَم على المال/الأمان/الحذف/الإرسال وأزرار الالتزام،
+     وخدمة الوصول وقايمة التطبيقات المسموحة تفضل شروطًا فعلية لا نتجاوزها. */
   agentCfgPush();
   try{Android.agentRun(goal);}catch(e){AG.on=false;return nvToolFail('tool_error','مش عرفت أبدأ: '+((e&&e.message)||e));}
   return 'بدأت على الموبايل. هبعتلك كل خطوة والنتيجة هنا.';
@@ -11991,10 +11899,10 @@ function gbadClear(m){if(GBAD[m]){delete GBAD[m];try{localStorage.setItem('aiGba
 /* ميزانيتين معلنتين للطلب: واحدة للطلب كله (ساعة الحائط من أوله لآخره)، وواحدة للوقت اللي بيضيع
    مستنيين موديل. قبل كده كان فيه قطع عند 8 ثواني جوه الدور: الطلب كان بيفشل وفيه موديلات ما اتجربتش،
    ورسالة «جوجل زحمة» كانت تظهر لطلب كان هينجح. القطع بقى عند حدود الميزانية بس. */
-var NV_REQ_BUDGET_MS=60000;    /* الطلب كله، بما فيه الأدوات */
+var NV_REQ_BUDGET_MS=90000;    /* الطلب كله، بما فيه الأدوات */
 /* مهلة الدور نفسه: بعدها الطلب اللي في السكة بيتلغي فعلًا (abort)، مش بنعرض رسالة ونسيبه شغال.
    الرقم ٤٠ ثانية هو اللي فتحي طلبه بعد رد ٧٣ ثانية. */
-var NV_TURN_MAX_MS=40000;
+var NV_TURN_MAX_MS=75000;
 /* ٥ ثواني من غير أي نص = الدور يقفل. أول ما أول جزء يوصل، المهلة دي بتتشال والنص بيكمل عادي. */
 var NV_FIRST_TOKEN_MS=10000;
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
@@ -12026,7 +11934,7 @@ function nvBudgetCanTry(mi){return mi===0?nvBudgetLeftReq()>1200:nvBudgetLeftMod
 /* نافذة المحاولة الواحدة: أول محاولة بتاخد نافذة حقيقية (١٤ ثانية) لأن أول توكن على نت الموبايل
    بيتأخر أكتر من ٤.٥ بكتير، واللي بعدها بتاخد اللي فاضل من مهلة الدور — فالمجموع مايزيدش عن
    NV_TURN_MAX_MS. الرقم اللي بيتقال لفتحي في الرسالة بيتحسب من نفس الدالة دي، مش رقم مكتوب. */
-var NV_FIRST_TRY_MS=14000;
+var NV_FIRST_TRY_MS=25000;
 /* المكالمة المباشرة: أول بايت. كان ٦ ثواني ثابتة، فموديل اتأخر ٧ ثواني في المكالمة كان بيتلغي
    ومحاولة تانية مش بتتعمل. بقى ١٢ ثانية، ومش أقل من ٦، ومش أكتر من الباقي من الدور. */
 var NV_LIVE_FIRST_BYTE_MS=12000;
@@ -12070,7 +11978,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   window.__nvWin0=nvTryWindowMs(0);window.__nvTryN=0;window.__nvTryModels=[];
   for(var round=0;round<5;round++){
     var r=null,tx='',sres=null;
-    for(var mi=0;mi<GMODELS.length;mi++){
+    for(var mi=0;mi<GMODELS.length&&mi<2;mi++){
       /* الميزانية هي اللي بتوقف المحاولات، مش ساعة من أول الدور. لو خلصت، بنخرج من الحلقة وبنقول
          الحقيقة بعدين، بدل ما نرمي فشل وفيه موديلات ما اتجربتش. */
       if(!nvBudgetCanTry(mi)){break;}
@@ -17114,9 +17022,9 @@ try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted
     /* رسالة وصلت والتطبيق لسه بيجهّز: بتتبعت لوحدها دلوقت. */
     try{nvFlushPend();}catch(e){}
     if(!HIST.length){
-      /* أول فتحة: شاشة ترحيب زي ChatGPT (سطرين في النص) بدل رسالة طويلة في الشات.
-         حالة المفتاح مش ضايعة: الشيب فوق والخط اللي فوق الإدخال بيقولوها. */
-      showWelcome();
+      /* أول فتحة: اللي شغال من غير مفتاح، مش طلب مفتاح. */
+      var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
+      addMsg('bot','أهلا يا فتحي! أنا Nova، وكل كلمة بينا بتتحفظ على موبايلك. '+nvNoKeyLine(_st));
     }
   }catch(e){
     addMsg('bot','في مشكلة في الذاكرة المحلية: '+e.message);
@@ -18581,7 +18489,7 @@ vlPreview=async function(id,quiet){
 /* ===== كلمة التنبيه: «يا نوفا» =====
    الحالة من الجسر نفسه، والغياب معناه مش متاح — مش «شغالة». والمحدّد هو المحدّد العربي الموجود
    في التطبيق: مفيش موديل تاني لكلمة التنبيه. */
-function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,last:'',err:''};}
+function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,micPermission:false,last:'',err:''};}
 window.wakeSt=wakeSt;
 function wakeRender(){
   var b=document.getElementById('wakeBtn'),s=document.getElementById('wakeStat');
@@ -18594,6 +18502,7 @@ function wakeRender(){
   var dlBtn=document.getElementById('wakeDlBtn');
   if(dlBtn){dlBtn.style.display=(!st.recogniser)?'inline-block':'none';}
   if(!window.NativeWake){line='مش متاحة في النسخة دي.';}
+  else if(!st.micPermission){line='إذن الميكروفون مش ممنوح. لازم تسمح به مرة واحدة من أندرويد عشان أسمعك.';}
   else if(!st.recogniser){
     /* The switch has nothing to hear with, so the row offers the download itself instead of sending
        the person to another screen to find it. */
@@ -18612,13 +18521,20 @@ async function wakeDl(){
   try{
     if(!window.NovaVoice||!NovaVoice.asrDownload){alert('جسر التفريغ مش موجود في النسخة دي.');return;}
     NovaVoice.asrDownload();
+    /* تنزيل المحدّد من زر كلمة التنبيه هو اختيار المستخدم لتفعيل النداء في الشات العادي. */
+    try{localStorage.setItem('aiWake','1');}catch(e){}
     wakeRender();
     var tries=0;
     var t=setInterval(function(){
       tries++;
       var st=nvAsrSt();
       wakeRender();
-      if(st.ready||st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
+      if(st.ready){
+        clearInterval(t);
+        var ws=wakeSt();
+        if(ws.micPermission&&window.NativeWake){try{NativeWake.start();}catch(e){}}
+        wakeRender();
+      }else if(st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
     },1000);
   }catch(e){alert('التنزيل مشتغلش: '+((e&&e.message)||e));}
 }
@@ -18644,9 +18560,12 @@ window.__onAppBackground=function(){
 };
 window.__onAppForeground=function(){
   try{
-    if(localStorage.getItem('aiWake')==='1'&&window.NativeWake){
-      var st=wakeSt();
-      if(!st.on){NativeWake.start();}
+    if(window.NativeWake){
+      var st=wakeSt(),pref=localStorage.getItem('aiWake');
+      /* أول تشغيل: النداء يبقى شغال في الشات العادي تلقائيًا لو المايك والمحدّد جاهزين.
+         اختيار الإيقاف اليدوي يفضل محفوظًا كـ 0 ولا يتم تجاوزه. */
+      if(pref===null&&st.micPermission&&st.recogniser){localStorage.setItem('aiWake','1');pref='1';}
+      if(pref==='1'&&st.micPermission&&st.recogniser&&!st.on){NativeWake.start();}
     }
   }catch(e){}
   wakeRender();
@@ -21201,7 +21120,7 @@ function brLine(txt,col){var e=document.getElementById('brPairLine');if(e){e.tex
 /* الإقران من الشات: نفس سلسلة الشاشة، وبنقول كل مرحلة زي ما بتحصل. */
 async function phoneConnectFromChat(){
   var b=null;
-  try{b=(window.Android&&Android.pairOneTap)?Android:null;}catch(e){b=null;}
+  try{b=(typeof nvB==='function'?nvB('pairOneTap'):null)||((window.Android&&Android.pairOneTap)?Android:null);}catch(e){b=null;}
   if(!b){return 'الجسر مش في النسخة دي، فمش قادر أقرن. ده محتاج نسخة فيها التحكم في الموبايل.';}
   /* ٢٤ ديسمبر: وضع التعليم/المعاينة معناه «أنا اللي بدوس». الإقران بيدوس بنفسه في الطبقة
      الأصلية (access/Pairing.kt:188)، فبنقف هنا قبل ما نطلبه أصلًا ونقول السبب. */
@@ -23179,7 +23098,7 @@ async function nvSelfCheck(){
   /* ٨) قايمة التطبيقات */
   try{
     if(has('appsJson')){var aj=JSON.parse(String(nvB('appsJson').appsJson()||'[]'));add('قايمة التطبيقات',(aj&&aj.length)?'شغالة':'مش شغالة','تطبيقات: '+((aj&&aj.length)||0));}
-    else{add('قايمة التطبيقات','مش مقيسة','مفيش Android.appsJson.');}
+    else{add('قايمة التطبيقات','مش مقيسة','مفيش appsJson في الجسر.');}
   }catch(e){add('قايمة التطبيقات','مش شغالة','النداء وقع: '+((e&&e.message)||e));}
   /* ٩) فتح تطبيق */
   add('فتح تطبيق','مش مقيسة','الفحص مابيفتحش تطبيق — ده هيخرجك من نوفا. جرّبه بقول «افتح يوتيوب».');

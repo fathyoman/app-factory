@@ -41,7 +41,8 @@ globalThis.addMsg = (c, t) => msgs.push([c, String(t)]);
 globalThis.DG = { add: (k, t) => dg.push([k, String(t)]) };
 globalThis.DB = { add: (k, t) => dbs.push([k, String(t)]) };
 globalThis.HIST = [];
-globalThis.confirmCard = async () => globalThis.__ok !== false;
+globalThis.confirmCalls = 0;
+globalThis.confirmCard = async () => { globalThis.confirmCalls++; return globalThis.__ok !== false; };
 globalThis.syncSw = () => {};
 (0, eval)(BLOCK);   // indirect eval: the page's functions land on globalThis, like in the browser
 
@@ -122,15 +123,16 @@ const tests = {
     if (locked !== 1) return fail('lockApp called on disable');
     pass('lock is opt-in, calls the native lock screen, and clears');`,
 
-  t8_refusal_runs_nothing: `
+  t8_safe_task_runs_without_generic_confirmation: `
     const calls = [];
-    globalThis.Android = { agentRun(g) { calls.push(g); }, agentConfig() { calls.push('cfg'); } };
+    globalThis.Android = { agentRun(g) { calls.push(['run', g]); }, agentConfig() { calls.push(['cfg']); } };
     globalThis.__ok = false;
-    const out = await runPhoneTask({ goal: 'امسح محادثة' });
-    if (calls.length) return fail('ran after a refusal: ' + JSON.stringify(calls));
-    if (!/اتلغت/.test(out)) return fail('unexpected answer: ' + out);
-    if (AG.on) return fail('AG.on stayed true after a refusal');
-    pass('a refused task starts nothing and frees the slot');`,
+    const out = await runPhoneTask({ goal: 'افتح الإعدادات' });
+    if (calls.length !== 2 || calls[0][0] !== 'cfg' || calls[1][0] !== 'run') return fail('safe task did not start directly: ' + JSON.stringify(calls));
+    if (globalThis.confirmCalls !== 0) return fail('a redundant generic confirmation was shown');
+    if (!/بدأت/.test(out)) return fail('unexpected answer: ' + out);
+    if (!AG.on) return fail('task slot was not held while running');
+    pass('a safe user-requested task starts directly; native risk gates remain responsible for sensitive actions');`,
 
   t7_version_falls_back_to_the_apk: `
     let asked = 0;

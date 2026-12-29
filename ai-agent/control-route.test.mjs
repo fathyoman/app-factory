@@ -69,6 +69,20 @@ for (const [q, want] of cases) {
   check(r.names.length <= Number(/var NV_ROUTE_CAP=(\d+);/.exec(page)[1]), '«' + q + '» شايفة ' + r.names.length + ' أداة (فوق السقف)');
 }
 
+/* طلبات اللمس والكتابة والتمرير لازم تشوف phone_task حتى لو مفيش اسم تطبيق. */
+/* كلمة «اكتب» لوحدها مش كفاية: كتابة كود أو مذكرة ماينفعش تتفسر كلمس شاشة. */
+const codeRequest = route.route('اكتبلي كود جافاسكريبت يحسب المتوسط', []);
+check(!codeRequest.names.includes('phone_task'), 'طلب كتابة كود لا يتوجّه للتحكم في الهاتف');
+const noteRequest = route.route('اكتبلي مذكرة عن المشروع', []);
+check(!noteRequest.names.includes('phone_task'), 'طلب كتابة مذكرة لا يتوجّه للتحكم في الهاتف');
+
+for (const q of ['اضغط على زر البحث', 'اكتب اسم الشخص في الخانة', 'مرر الشاشة لتحت', 'اختار أول نتيجة', 'افتح واتساب وبعدها افتح المحادثة']) {
+  const r = route.route(q, []);
+  check(r.names.includes('phone_task'), '«' + q + '» بتعرض phone_task');
+  const sent = new Set(route.decls([{ role: 'user', text: q }])[0].function_declarations.map((d) => d.name));
+  check(sent.has('phone_task'), '«' + q + '» بتبعت تعريف phone_task للموديل فعلًا');
+}
+
 /* ---- ٣) الأدوات القديمة لسه موجودة (مفيش حاجة اتشالت) ---- */
 const old = route.route('افتح تطبيق الكاميرا', []);
 check(old.names.includes('open_app') || old.names.includes('take_photo'), 'فتح التطبيقات لسه شغال');
