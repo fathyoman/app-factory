@@ -13078,7 +13078,7 @@ window.__onVoice=function(text,conf){mqRestore();
   if(liveOn){
     if(liveState!=='listening'){return;}
     clearTimeout(livePT);liveErr=0;
-    if(text&&text.trim()){if(nvConfLow(conf)){try{nvLog('warn','lowconf '+conf);}catch(e){}setCaption('مش متأكد إني سمعك صح، ممكن تعيد؟');setTimeout(liveListen,400);return;}liveSil=0;liveSend(text.trim());}else{setTimeout(liveListen,200);}
+    if(text&&text.trim()){if(window.__nvLiveCarryText){text=String(window.__nvLiveCarryText)+' '+String(text);window.__nvLiveCarryText='';}if(nvConfLow(conf)){try{nvLog('warn','lowconf '+conf);}catch(e){}setCaption('مش متأكد إني سمعك صح، ممكن تعيد؟');setTimeout(liveListen,400);return;}liveSil=0;liveSend(text.trim());}else{setTimeout(liveListen,200);}
     return;
   }
   if(wakeOn){listening=false;}else{setMic(false);}
@@ -17353,10 +17353,11 @@ setTimeout(function(){try{brainInit();}catch(e){}},900);setTimeout(function(){tr
 /* ===== live voice mode ===== */
 var liveOn=false,liveState='',liveMuted=false,liveErr=0,orbLvl=0,orbRaf=0,liveDocked=false;
 var ORB_COL={listening:['#a66bff','#e6d9ff','#f6f0ff'],thinking:['#7c4ddb','#b9a3f5','#d9ccff'],speaking:['#b27dff','#f0e6ff','#ffffff'],muted:['#4a4458','#6b6480','#7d7694']};
-var ST_TXT={ready:'جاهز',listening:'بسمعك...',thinking:'بفكر...',speaking:'بتكلم... «استنى» بتوقفني أو الدايرة',muted:'الميكروفون مكتوم'};
+var ST_TXT={ready:'جاهز',listening:'بيسمع',thinking:'بيفكر',speaking:'بيتكلم',muted:'وقف'};
+var LIVE_BTN_TXT={ready:'جاهز',listening:'بيسمع',thinking:'بيفكر',speaking:'بيتكلم',muted:'وقف'};
 function setCaption(t){t=String(t||'');var a=document.getElementById('liveCap'),b=document.getElementById('dockCap');if(a){a.textContent=t;}if(b){b.textContent=t;}}
 function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add('state',s);}}catch(_){}
-  try{var _lb=document.getElementById('novaLiveBtn');if(_lb){_lb.classList.toggle('on',!!liveOn);_lb.textContent=liveOn?'LIVE ●':'LIVE';}}catch(e){}
+  try{var _lb=document.getElementById('novaLiveBtn');if(_lb){_lb.classList.toggle('on',!!liveOn);_lb.textContent=LIVE_BTN_TXT[s]||LIVE_BTN_TXT.ready;_lb.setAttribute('aria-label','Live نوفا: '+_lb.textContent);}}catch(e){}
   if(liveState===s){return;}
   liveState=s;dbg();
   /* نافذة المقاطعة بتفتح أول ما يبدأ يتكلم، وبتتقفل أول ما الكلام يخلص. */
@@ -17422,16 +17423,25 @@ function liveListen(){
   setLiveState('listening');
   if(window.Android){mqStart();}
 }
-async function liveSend(text){
-  clearTimeout(livePT);
-  setLiveState('thinking');setCaption(text);
-  document.getElementById('input').value=text;
-  var tries=0;while(busy&&tries<40){await new Promise(function(r){setTimeout(r,250);});tries++;}
-  await send();
-  if(liveOn&&liveState==='thinking'){
-    setCaption('مفيش رد. جرب تاني.');
-    setTimeout(liveListen,1500);
-  }
+var __nvLiveQueue=Promise.resolve(),__nvLiveLastText='',__nvLiveLastAt=0,__nvLiveActiveText='';
+function liveSend(text){
+  text=String(text||'').replace(/\\s+/g,' ').trim();if(!text||!liveOn){return Promise.resolve(false);}
+  var now=Date.now();
+  /* نفس التفريغ ممكن يوصل مرتين عند إغلاق الجملة أو أثناء تحويل المحرك؛ امنع التكرار القريب فقط. */
+  if((text===__nvLiveLastText&&now-__nvLiveLastAt<3500)||text===__nvLiveActiveText){return Promise.resolve(false);}
+  __nvLiveLastText=text;__nvLiveLastAt=now;
+  var job=__nvLiveQueue.then(async function(){
+    if(!liveOn){return false;}
+    __nvLiveActiveText=text;clearTimeout(livePT);setLiveState('thinking');setCaption(text);
+    document.getElementById('input').value=text;
+    var tries=0;while(busy&&liveOn){await new Promise(function(r){setTimeout(r,250);});tries++;}
+    if(!liveOn){__nvLiveActiveText='';return false;}
+    await send();
+    if(liveOn&&liveState==='thinking'){setCaption('مفيش رد. جرب تاني.');setTimeout(liveListen,1500);}
+    __nvLiveActiveText='';return true;
+  });
+  __nvLiveQueue=job.catch(function(e){__nvLiveActiveText='';try{addStep('Live send: '+(e&&e.message||e));}catch(_){}return false;});
+  return job;
 }
 function liveMute(){
   liveMuted=!liveMuted;
@@ -19208,6 +19218,7 @@ async function glGetMic(){
 window.__glPcm=function(b64){
   if(!GL.on||GL.muted||!GL.ws||GL.ws.readyState!==1){return;}
   try{
+    if(liveState==='ready'){setLiveState('listening');}
     if(liveState==='listening'){var u=new Int16Array(b64ToBuf(b64.slice(0,400)));var sum=0;for(var i=0;i<u.length;i++){sum+=u[i]*u[i];}orbLvl=Math.max(orbLvl,Math.min(1,Math.sqrt(sum/Math.max(1,u.length))/32768*6));}
     GL.ws.send(JSON.stringify({realtimeInput:{audio:{data:b64,mimeType:'audio/pcm;rate=16000'}}}));
   }catch(e){}
@@ -19328,6 +19339,7 @@ function novaLiveLocal(reason){
 }
 function glFail(msg){
   if(GL.fellBack&&window.__nvLiveLocalOnly){return;}
+  var _carry=String(GL.inT||'').trim();if(_carry){window.__nvLiveCarryText=_carry;setCaption('سمعت جزء من كلامك: '+_carry+' — كمّل، وهجمعه مع اللي هتقوله.');}
   GLS.err=String(msg).slice(0,120);
   addMsg('bot','Gemini Live: '+GLS.err+' — بحوّل دلوقتي للتفريغ المحلي.');
   novaLiveLocal(GLS.err);
@@ -19399,12 +19411,13 @@ async function glOpen(){
       var inp=e.inputBuffer.getChannelData(0);
       var n=Math.floor(inp.length/ratio),o=new Int16Array(n),sum=0;
       for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];sum+=v*v;var x=Math.max(-1,Math.min(1,v));o[i]=x<0?x*32768:x*32767;}
+      if(liveState==='ready'){setLiveState('listening');}
       if(liveState==='listening'){orbLvl=Math.max(orbLvl,Math.min(1,Math.sqrt(sum/n)*6));}
       GL.ws.send(JSON.stringify({realtimeInput:{audio:{data:bufToB64(o.buffer),mimeType:'audio/pcm;rate=16000'}}}));
     };
     GL.src.connect(GL.proc);var z=GL.ctx.createGain();z.gain.value=0;GL.proc.connect(z);z.connect(GL.ctx.destination);
     }
-    setCaption('');setLiveState('ready');setTimeout(glListenState,180);glBadge('l','Gemini Live \u2022 \u0634\u063a\u0627\u0644 \u2022 '+GL.model+(GL.native?' \u2022 mic:native':''));
+    setCaption('');setLiveState('ready');glBadge('l','Gemini Live \u2022 \u0634\u063a\u0627\u0644 \u2022 '+GL.model+(GL.native?' \u2022 mic:native':''));
     return true;
   }catch(e){
     glClose();endLiveUI();GLS.err=glReason(e);
