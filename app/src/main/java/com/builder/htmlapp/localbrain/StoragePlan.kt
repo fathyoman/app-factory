@@ -188,6 +188,43 @@ object StoragePlan {
         return out
     }
 
+    /** الأجزاء اللي الشاشة بتعرضها بزرار مسح لوحدها (٢٩ ديسمبر، فتحي: «زر مسح لكل واحدة»). */
+    val PART_KEYS = listOf("models", "cache", "logs", "apk", "sufi")
+
+    /**
+     * الجزء اللي الملف المؤقت بينتمي له. الترتيب مقصود: الـAPK قبل الكاش (لأنه جوه cache)،
+     * واللوجات بعد الكاش.
+     */
+    fun partKey(f: File, models: File?, cache: File?, sufiRoots: List<File>, stagedApk: File?): String {
+        fun under(root: File?): Boolean {
+            if (root == null) { return false }
+            return try { f.canonicalPath.startsWith(root.canonicalPath + File.separator) } catch (_: Throwable) { false }
+        }
+        if (stagedApk != null && f.name == stagedApk.name && under(stagedApk.parentFile)) { return "apk" }
+        if (under(models)) { return "models" }
+        if (sufiRoots.any { under(it) }) { return "sufi" }
+        if (under(cache)) { return "cache" }
+        if (LOG_NAMES.contains(f.name)) { return "logs" }
+        return "other"
+    }
+
+    /** تجميع المؤقتات بالجزء: كل جزء وملفاته، عشان المسح يبقى «امسح ده» مش «امسح الكل». */
+    fun groupParts(
+        temps: List<File>,
+        models: File?,
+        cache: File?,
+        sufiRoots: List<File>,
+        stagedApk: File?
+    ): LinkedHashMap<String, List<File>> {
+        val out = LinkedHashMap<String, List<File>>()
+        for (k in PART_KEYS) { out[k] = emptyList() }
+        for (f in temps) {
+            val k = partKey(f, models, cache, sufiRoots, stagedApk)
+            if (out.containsKey(k)) { out[k] = (out[k] ?: emptyList()) + f }
+        }
+        return out
+    }
+
     /** حجم اللي هيطلع لو التنضيف اتنفّذ — بيتقال لفتحي قبل ما يدوس. */
     fun tempBytes(temps: List<File>): Long = temps.fold(0L) { acc, f -> acc + sizeOf(f).first }
 
