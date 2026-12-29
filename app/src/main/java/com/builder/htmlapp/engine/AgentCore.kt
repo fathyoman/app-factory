@@ -205,16 +205,8 @@ class OpenAiVisionClient(
     model: String
 ) : OpenAiCompatibleClient(baseUrl, apiKey, model), ImageModelClient {
 
-    /** آخر طلب صورة: نجح فعلاً عند المزوّد ولا لأ — من رد `post` نفسه مش من تخمين بعدين. */
-    @Volatile private var imageOk = false
-
-    override fun decideWithImage(system: String, user: String, imageBase64: String): String {
-        val reply = post(ChatPayload.build(model, system, user, imageBase64))
-        imageOk = !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
-        return reply
-    }
-
-    override fun lastImageRequestSucceeded(): Boolean = imageOk
+    override fun decideWithImage(system: String, user: String, imageBase64: String): String =
+        post(ChatPayload.build(model, system, user, imageBase64))
 }
 
 object Prompts {
