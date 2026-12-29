@@ -59,3 +59,18 @@ Last updated: 2026-12-29
 - Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end on a device.
 - Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration; background wake still needs a dedicated foreground-service design and device verification.
 - Run JavaScript and JVM tests, then the native Android build, then physical-device tests.
+
+## Resume checkpoint — 2026-12-29 (continued from PR 63)
+- PR 63 was reopened for review; it remains a draft and is not merged.
+- Current working head at this checkpoint: `3c4e81c3b0d3ba0232bb2293f79972ff52d88b99`.
+- The baseline backup branch remains `backup/pre-nova-agent-integration-20261229`; do not reset or force-push it.
+- Additional refinement: direct phone intent routing no longer treats the word «اكتب» alone as phone control. Typing is routed to `phone_task` when the request explicitly refers to a screen field/form/search box; explicit touch, scroll, selection and navigation verbs still route directly.
+- Added negative route assertions for ordinary code-writing and memo-writing requests, so they must not be routed to `phone_task`.
+- Refreshed `ai-agent/selfmap.json` and `SELF.md` source-line offsets after the routing refinement (the inserted block adds four lines after the previous line 7538).
+
+## Verification state at this checkpoint
+- GitHub reports no workflow runs for the current PR head yet; no green CI result is claimed.
+- The current execution environment could not clone the repository because DNS resolution for github.com failed. Therefore the Node test suite, Kotlin/JVM tests, Android build and APK build have not been executed here.
+- The branch is still not ready to merge. First run `node ai-agent/control-route.test.mjs`, then the full Node test suite, Kotlin/JVM tests and the native Android build in CI or a connected checkout.
+- Recheck the generated self-map with `node scripts/gen-selfmap.mjs --check`; if it fails, regenerate with `node scripts/gen-selfmap.mjs` rather than hand-editing generated files.
+- Physical-device verification remains required for phone_task, foreground screenshot-to-model, privacy masking, bridge reconnect, and wake-word/microphone ownership.
