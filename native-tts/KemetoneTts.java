@@ -248,6 +248,81 @@ public class KemetoneTts {
         }, "kemetone-proof").start();
     }
 
+    /**
+     * Generate five before/after WAV pairs on the phone. "Before" uses the same Egyptian phonemiser
+     * and sentence boundaries but no new tashkeel; "after" uses the reviewed Cairene lexicon.
+     * Each row measures synthesis time separately from playback time.
+     */
+    @JavascriptInterface public void proveFiveEgyptian() {
+        if (!ready) {
+            proofDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
+            return;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                String[] sentences = {
+                    "إزيك يا نوفا، عاملة إيه النهارده؟",
+                    "افتحيلي التطبيق ده، واستني لحد ما يشتغل.",
+                    "أنا رايح أجيب شوية حاجات من السوق وراجع بسرعة.",
+                    "الجو حر شوية، فخلينا نشغل المروحة ونقفل الشباك.",
+                    "لو سمحتي فكّريني بكرة الساعة تسعة الصبح عندي مشوار مهم."
+                };
+                try {
+                    File folder = new File(proofDir(), "five-tashkeel-" + System.currentTimeMillis());
+                    if (!folder.mkdirs() && !folder.isDirectory()) {
+                        throw new IllegalStateException("مش قادر أجهز مجلد عينات الصوت");
+                    }
+                    StringBuilder csv = new StringBuilder(
+                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\\n");
+                    synchronized (engine) {
+                        for (int i = 0; i < sentences.length; i++) {
+                            long beforeStart = System.nanoTime();
+                            float[] before = engine.speakWithoutDiacritics(g2p, sentences[i]);
+                            long beforeMs = (System.nanoTime() - beforeStart) / 1000000L;
+                            long afterStart = System.nanoTime();
+                            float[] after = engine.speak(g2p, sentences[i]);
+                            long afterMs = (System.nanoTime() - afterStart) / 1000000L;
+
+                            File beforeFile = new File(folder, "sentence-" + (i + 1) + "-before.wav");
+                            File afterFile = new File(folder, "sentence-" + (i + 1) + "-after.wav");
+                            writeProofFile(beforeFile, before);
+                            writeProofFile(afterFile, after);
+                            long beforeAudioMs = before.length * 1000L / KemetoneVoice.SAMPLE_RATE;
+                            long afterAudioMs = after.length * 1000L / KemetoneVoice.SAMPLE_RATE;
+                            csv.append(i + 1).append(',').append(beforeMs).append(',').append(afterMs)
+                                    .append(',').append(beforeAudioMs).append(',').append(afterAudioMs)
+                                    .append(',').append(beforeFile.getName()).append(',')
+                                    .append(afterFile.getName()).append('\\n');
+                        }
+                    }
+                    File report = new File(folder, "timings.csv");
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
+                        out.write(csv.toString().getBytes("UTF-8"));
+                    }
+                    proofDone("{\\"ok\\":true,\\"rows\\":5,\\"directory\\":\\"" 
+                            + folder.getAbsolutePath().replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\\\"")
+                            + "\\",\\"csv\\":\\"" + report.getAbsolutePath().replace("\\\\", "\\\\\\\\")
+                            + "\\\"}");
+                } catch (Throwable t) {
+                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage())
+                            .replace('"', '\\'');
+                    proofDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
+                }
+            }
+        }, "kemetone-five-proof").start();
+    }
+
+    private static void writeProofFile(File file, float[] audio) throws Exception {
+        byte[] wav = KemetoneProof.wav(audio, KemetoneVoice.SAMPLE_RATE);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            out.write(wav);
+            out.getFD().sync();
+        }
+        if (file.length() != wav.length || file.length() <= 44) {
+            throw new IllegalStateException("WAV proof did not persist: " + file.getName());
+        }
+    }
+
     /** The proof files on disk, newest first, with their sizes. */
     @JavascriptInterface public String proofs() {
         File[] fs = proofDir().listFiles();
