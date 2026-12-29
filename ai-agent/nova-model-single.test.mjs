@@ -232,8 +232,8 @@ test('لو المحرك ماردّش على الموديل المختار، catR
 test('رسمة واحدة nvBrainPaint هي اللي بترسم القايمة من قيمة واحدة', () => {
   const paint = sliceFn('nvBrainPaint');
   assert.match(paint, /var v=String\(sel\|\|nvBrainSel\(\)\)/, 'الرسمة مابتقراش الاختيار مرة واحدة');
-  /* ٢٩ ديسمبر: صفوف المستويات اتشالت من الشاشة، والرسمة بتفضّي مكانها وترسم الستة بس. */
-  assert.match(paint, /getElementById\('brainTiers'\)/, 'مكان صفوف المستويات مش بيتفضّى');
+  /* ٢٩ ديسمبر: صفوف المستويات اتشالت من الشاشة والماركب، فالرسمة مابقتش تقرا مكانها أصلًا. */
+  assert.doesNotMatch(paint, /brainTiers/, 'الرسمة لسه بتقرا مكان صفوف المستويات');
   assert.match(paint, /brainAllRender\(v\)/, 'الكتالوج مش بترسم من نفس القيمة');
   const ref = sliceFn('brainRefresh');
   assert.match(ref, /nvBrainPaint\(_sel\)/, 'brainRefresh مابيرسمش بالرسمة الواحدة');

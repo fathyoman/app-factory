@@ -2837,7 +2837,8 @@ function catRefresh(){
 /* ===== نهاية كتالوج الموديلات ===== */
 function brainPick(t){
   var b=brainB();
-  var row=document.getElementById('brainTiers');
+  /* مكان الرسالة: سطر الموديلات الستة — بلوك المستويات القديم اتشال من الصفحة. */
+  var row=document.getElementById('brainAllNote');
   if(!b||!b.setTier){
     nvSay('مش قادرة أغيّر الموديل: الجزء المسؤول عن الموديل مش موجود في النسخة اللي على الموبايل. التطبيق محتاج تحديث.',row);
     return;
@@ -2903,7 +2904,7 @@ function brainPick(t){
 function nvBrainMark(sel){
   var v=String(sel||nvBrainSel());
   try{
-    var rows=document.querySelectorAll('#brainTiers .row[data-tier],#brainAllModels .row[data-cat]');
+    var rows=document.querySelectorAll('#brainAllModels .row[data-cat]');
     for(var i=0;i<rows.length;i++){
       var r=rows[i];
       var t=r.getAttribute('data-tier');
@@ -2934,9 +2935,7 @@ function nvBrainTapPaint(sel){
 function nvBrainPaint(sel){
   var v=String(sel||nvBrainSel());
   /* ٢٩ ديسمبر (فتحي): الموديلات القدام اتشالوا من قايمة الموديلات خالص. القايمة الوحيدة هي الستة،
-     وملفاتهم بتتمسح من «المساحة». */
-  var box=document.getElementById('brainTiers');
-  if(box){box.innerHTML='';}
+     وملفاتهم بتتمسح من «المساحة». مفيش بلوك مستويات في الصفحة، فمفيش حاجة تتفضّى. */
   try{brainAllRender(v);}catch(e){}
   return v;
 }
@@ -2961,7 +2960,7 @@ function brainRefresh(){
   var fileOk=(j.fileBytes||0)>0&&j.state!=='ABSENT';
   var engOn=!!j.engineReady;
   var ready=!!j.ready&&fileOk;
-  var box=document.getElementById('brainTiers'),note=document.getElementById('brainTierNote');
+  var note=document.getElementById('brainTierNote');
   brainLast=j;
   /* أول ما الحالة تيجي من الجسر، التخزين بيتصالح معاها: قيمة واحدة للاختيار. */
   var _rec=nvTierReconcile(j);
