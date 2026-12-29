@@ -46,7 +46,8 @@ function box() {
   vm.runInContext([
     slice('nvErrKind'), slice('nvErrArabic'), slice('nvNoRaw'),
     slice('nvHttpTransient'), slice('nvRetryWait'), slice('nvImageInstruction'),
-    slice('describeImage'),
+    /* النوع بقى بيتحدد من البايتس جوه describeImage، فالدالة دي لازم تكون في نفس الصندوق. */
+    slice('nvSniffMime'), slice('describeImage'),
   ].join('\n'), ctx);
   return { ctx, calls };
 }
