@@ -303,11 +303,9 @@ public class KemetoneTts {
                         out.write(csv.toString().getBytes("UTF-8"));
                         out.getFD().sync();
                     }
-                    comparisonDone("{\\"ok\\":true,\\"rows\\":5,\\"directory\\":\\"" + folder.getAbsolutePath()
-                            + "\\",\\"csv\\":\\"" + report.getAbsolutePath() + "\\"}");
-                } catch (Throwable t) {
-                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage()).replace('"', '\\'');
-                    comparisonDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
+                    comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":" + org.json.JSONObject.quote(folder.getAbsolutePath()) + ",\"csv\":" + org.json.JSONObject.quote(report.getAbsolutePath()) + "}");
+                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    comparisonDone("{\"ok\":false,\"error\":" + org.json.JSONObject.quote(message) + "}");
                 }
             }
         }, "kemetone-five-proof").start();
