@@ -2617,7 +2617,10 @@ function brainAllRow(r,isWeakest,sel){
   var bridgeOn=known&&!!st.chosen&&!chosen;
   var runLine=chosen?(installed?' · <b>شغال دلوقتي</b>':' · <b>مختار</b> — لسه مش نازل'):'';
   if(bridgeOn){runLine=' · المحرك شغّال على ده دلوقتي، بس مش هو المختار';}
-  var why=r.verdictKind==='fits'?'':(' · '+(r.verdictWhy||''));var fileIssue=st&&st.why?String(st.why):'';
+  /* ٢٩ ديسمبر (الأب): الحكم مرة واحدة في السطر. السبب الطويل (verdictWhy) كان بيكرر نفس الحكم
+     («محتاج تفضّي رام … محتاج تفضّي رام: فوق حد ٣.٦»)، وكان بيظهر في ٤ صفوف ويغيب في ٢.
+     احتياج الموديل مكتوب في السطر نفسه (بيحتاج X رام)، فمفيش داعي لتكراره. */
+  var why='';var fileIssue=st&&st.why?String(st.why):'';
   /* مفيش زرار بيسكت: الصف المقفول بيقول السبب، والدوسة بتروح لـbrainAllPick اللي بيقول السبب نفسه. */
   /* موديلات الصور (٢٩ ديسمبر): الملف النصي بينزل ويشتغل على المحرك، وملف الصور مش مدعوم —
      بنقولها في السطر بدل ما نقفل الصف ونسيب فتحي مش قادر ينزّل حاجة. */
@@ -2672,8 +2675,9 @@ function brainAllRow(r,isWeakest,sel){
     ?'<button onclick="event.stopPropagation();catDownload(\''+r.id+'\')" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;margin-left:8px">نزّل '+r.sizeLabel+'</button>'
     :'';
   return '<div class="row" data-cat="'+r.id+'"'+click+' style="'+style+'"><div class="rt"><div class="t">'+r.name+' · '+r.vendor+'</div>'+
-    '<div class="s">'+r.sizeLabel+' على الموبايل · محتاج '+r.ramLabel+' رام فاضية · '+r.needDiskLabel+' مساحة فاضية للتنزيل · '+
-    chip+' · '+disk+' · '+inst+(fileIssue?' · فحص الملف: '+fileIssue:'')+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
+    '<div class="s">'+r.sizeLabel+' على الموبايل · بيحتاج '+r.ramLabel+' رام · بياخد '+r.needDiskLabel+' مساحة للتنزيل · '+
+    /* ٢٩ ديسمبر: الفواصل بتتحسب من اللي موجود بس — الشارة الفاضية (المساحة) كانت بتسيب «· ·» في السطر. */
+    ([chip,disk,inst,(fileIssue?'فحص الملف: '+fileIssue:'')].filter(function(x){return !!x;}).join(' · '))+why+whyLocked+weakNote+runLine+live+'</div>'+bar+msgBox+'</div>'+tryBtn+dlBtn+'<span class="sw'+(chosen?' on':'')+'"></span></div>';
 }
 /* المفتاح: متزل → ينزّله وبعدين يشغّله. متزل → يشغّله على طول. مقفول → يقول السبب. */
 function brainAllPick(id){
@@ -2761,7 +2765,9 @@ function brainAllRender(sel){
   nvCatCacheWarm(nvCatQueryIds(rows));
   box.innerHTML=rows.map(function(r){return brainAllRow(r,_weak(r),_sel);}).join('');
   if(note){
-    var _nt='الستة المختارين: اتنين أخضر، اتنين برتقالي، اتنين أحمر. الحجم والرام واللياقة من نفس قياس الكتالوج، والرام تقديرية.';
+    /* ٢٩ ديسمبر (الأب): «القاعدة واحدة وتتكتب في سطر واحد، وكل الستة يتحاكموا بيها» + مفيش كلمة
+       «كتالوج» على الشاشة. اللون والحكم بيتحددوا برام الموديل نفسه، مش برام الجهاز الفاضية. */
+    var _nt='القاعدة واحدة للستة: رام الموديل لحد ٣.٦ جيجا = ينفع على جهازك · من ٣.٦ لـ٥ = محتاج تفضّي رام · أكتر من ٥ = مش هيتشغّل على ٨ جيجا.';
     var _miss=(N.shownMissing?N.shownMissing():[]);
     if(_miss.length){_nt+=' مش موجود في الكتالوج: '+_miss.join('، ')+'.';}
     note.textContent=_nt;
