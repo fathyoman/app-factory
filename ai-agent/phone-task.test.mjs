@@ -134,6 +134,36 @@ const tests = {
     if (!AG.on) return fail('task slot was not held while running');
     pass('a safe user-requested task starts directly; native risk gates remain responsible for sensitive actions');`,
 
+  t9_risky_task_asks_first_and_safe_task_does_not: `
+    const calls = [];
+    globalThis.Android = { agentRun(g) { calls.push(['run', g]); }, agentConfig() { calls.push(['cfg']); } };
+    const reset = () => { calls.length = 0; globalThis.confirmCalls = 0; AG.on = false; };
+    /* حذف: بيسأل، ولو اتلغى مايتنفذش */
+    reset(); globalThis.__ok = false;
+    const out1 = await runPhoneTask({ goal: 'امسح محادثة واتساب' });
+    if (globalThis.confirmCalls !== 1) return fail('delete did not ask: ' + globalThis.confirmCalls);
+    if (calls.some(c => c[0] === 'run')) return fail('delete ran after being declined');
+    if (!/اتلغت/.test(out1)) return fail('unexpected answer: ' + out1);
+    if (AG.on) return fail('slot still held after cancel');
+    /* حذف: بالموافقة بيتنفذ */
+    reset(); globalThis.__ok = true;
+    await runPhoneTask({ goal: 'امسح محادثة واتساب' });
+    if (!calls.some(c => c[0] === 'run')) return fail('delete did not run after approval');
+    /* إرسال وفلوس وباسورد: بيسألوا */
+    for (const g of ['ابعت رسالة لمحمد', 'حوّل ٥٠ جنيه', 'اكتب الباسورد في الخانة']) {
+      reset(); globalThis.__ok = false;
+      await runPhoneTask({ goal: g });
+      if (globalThis.confirmCalls !== 1) return fail('did not ask for: ' + g);
+    }
+    /* آمن: مايسألش */
+    for (const g of ['افتح يوتيوب', 'انزل تحت واقرا الرسايل', 'اكتب في خانة البحث']) {
+      reset(); globalThis.__ok = true;
+      await runPhoneTask({ goal: g });
+      if (globalThis.confirmCalls !== 0) return fail('asked unnecessarily for: ' + g);
+      if (!calls.some(c => c[0] === 'run')) return fail('safe task did not start: ' + g);
+    }
+    pass('delete/send/money/password ask once; open/scroll/type start directly');`,
+
   t7_version_falls_back_to_the_apk: `
     let asked = 0;
     globalThis.Android = { appVersion() { asked++; return 1189; } };
