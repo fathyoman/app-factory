@@ -300,13 +300,19 @@ public final class NativeArz {
         /* The new call takes over: the older loop sees a token that is no longer current and stops
            writing, instead of both tracks playing and the newer one losing the stop button. */
         final long token = speakGate.startPreempting();
+        AudioTrack previous = track;
+        if (previous != null) { try { previous.pause(); previous.flush(); } catch (Throwable ignored) { } }
         new Thread(new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             try {
                 TinyVocaEngine e = engine();
                 String voiceId = voice == null || voice.isEmpty()
                         ? TtsPins.INSTANCE.current().getDefaultVoice() : voice;
-                short[] pcm = synthesizeEgyptian(e, text, voiceId);
+                short[] pcm;
+                synchronized (e) {
+                    if (!speakGate.isCurrent(token)) { return; }
+                    pcm = synthesizeEgyptian(e, text, voiceId);
+                }
                 lastError = "";
                 /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
                    مدة الصوت مقابل زمن التوليد. أقل من 1× يعني أبطأ من الزمن الحقيقي. */
@@ -371,18 +377,27 @@ public final class NativeArz {
                 if (!folder.exists() && !folder.mkdirs()) { throw new IllegalStateException("تعذر إنشاء مجلد الإثبات"); }
                 String prefix = "native-arz-" + System.currentTimeMillis();
                 StringBuilder csv = new StringBuilder("sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\n");
+                long[] beforeTimes = new long[sentences.length];
+                long[] afterTimes = new long[sentences.length];
                 for (int i = 0; i < sentences.length; i++) {
                     long start = System.nanoTime();
-                    short[] before = synthesizeEgyptian(e, sentences[i], voiceId, false);
-                    long beforeMs = (System.nanoTime() - start) / 1000000L;
-                    start = System.nanoTime();
-                    short[] after = synthesizeEgyptian(e, sentences[i], voiceId, true);
+                    short[] before;
+                    short[] after;
+                    synchronized (e) {
+                        before = synthesizeEgyptian(e, sentences[i], voiceId, false);
+                        long beforeMsLocal = (System.nanoTime() - start) / 1000000L;
+                        start = System.nanoTime();
+                        after = synthesizeEgyptian(e, sentences[i], voiceId, true);
+                        long afterMsLocal = (System.nanoTime() - start) / 1000000L;
+                        beforeTimes[i] = beforeMsLocal;
+                        afterTimes[i] = afterMsLocal;
+                    }
                     long afterMs = (System.nanoTime() - start) / 1000000L;
                     File beforeFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-before.wav");
                     File afterFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-after.wav");
                     writePcmWav(beforeFile, before, e.getSampleRate());
                     writePcmWav(afterFile, after, e.getSampleRate());
-                    csv.append(i + 1).append(',').append(beforeMs).append(',').append(afterMs).append(',')
+                    csv.append(i + 1).append(',').append(beforeTimes[i]).append(',').append(afterTimes[i]).append(',')
                         .append(before.length * 1000L / e.getSampleRate()).append(',')
                         .append(after.length * 1000L / e.getSampleRate()).append(',')
                         .append(beforeFile.getName()).append(',').append(afterFile.getName()).append('\n');
