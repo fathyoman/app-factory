@@ -36,10 +36,11 @@ object ModelRouter {
         val t = task.trim().lowercase()
         if (t.length > LONG_TASK_CHARS) return Target.GEMINI
         if (RiskMatcher.hit(IntentRouter.normalize(task), complexWords)) return Target.GEMINI
-        val first = t.split(Regex("\\s+")).firstOrNull().orEmpty()
-        if (first in simpleVerbs && t.length <= LONG_TASK_CHARS) return Target.OLLAMA
-        // Short but not a clear device command: keep it local.
-        return Target.OLLAMA
+        // Phone-agent tasks require screen interpretation and action selection even when the
+        // user's instruction is short (for example "افتح واتساب"). With a Gemini key available,
+        // route them to the vision-capable provider; privacy-sensitive tasks were returned local above.
+        // Keep the local route only when Gemini is not configured or privacy policy requires it.
+        return Target.GEMINI
     }
 
     private fun failed(reply: String) =
