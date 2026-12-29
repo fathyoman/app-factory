@@ -47,7 +47,7 @@ const ready = {
     { id: 'wifi_passwords', title: 'باسوردات الواي فاي', need: 'root', state: 'needs_root', step: 'محتاج روت' }
   ],
   summary: { ready: 3, needs_root: 1 },
-  transports: { wireless_debugging: { paired: true, connected: true }, shizuku: { ready: false }, root: { ready: false }, accessibility: { enabled: true } }
+  transports: { wireless_debugging: { paired: true, connected: true }, shizuku: { ready: true }, root: { ready: false }, accessibility: { enabled: true } }
 };
 
 const unpaired = {
@@ -81,8 +81,8 @@ check(/جسر التصحيح اللاسلكي متصل/.test(lineReady), 'لما
 check(/2 قدرة من 2 شغالة/.test(lineReady), 'وبيقول كام قدرة شل شغالة من كام');
 check(/شغالة: 3 من 4/.test(lineReady), 'وبيقول الإجمالي الحقيقي من السجل');
 check(!/مش مربوطة/.test(lineReady), 'ومابيقولش «مش مربوطة»');
-check(/الشيزوكو بوابة احتياطية/.test(lineReady), 'والشيزوكو متوصفة كبوابة احتياطية');
-check(/جسر التصحيح اللاسلكي هو الأساسي/.test(lineReady), 'وجسر التصحيح هو الأساسي');
+check(/Shizuku متاح كاحتياطي/.test(lineReady), 'وShizuku متوصف كبوابة احتياطية لما التصحيح اللاسلكي متصل');
+check(/التصحيح اللاسلكي متصل/.test(lineReady), 'وجسر التصحيح يتوصف حسب حالته الفعلية');
 
 /* ---- ٢) الجسر مش موصول: بيقول السبب والخطوة، مش «مش موجودة» ---- */
 const lineOff = run(unpaired);
@@ -92,10 +92,10 @@ check(!/مش موجودة/.test(lineOff), 'ومابيقولش إن القدرة 
 
 /* ---- ٣) READY عبر Shizuku أو root لا يتسمّى تصحيحًا لاسلكيًا ---- */
 const lineShizuku = run(shizukuOnly);
-check(/Shizuku متاح كجسر احتياطي/.test(lineShizuku), 'لو Shizuku هو الناقل، يتسمّى باسمه');
+check(/Shizuku هو الجسر المتاح الآن/.test(lineShizuku), 'لو Shizuku هو الناقل، يتسمّى باسمه كناقل نشط');
 check(!/جسر التصحيح اللاسلكي متصل/.test(lineShizuku), 'Shizuku لا يتسجّل كأنه تصحيح لاسلكي');
 const lineRoot = run(rootOnly);
-check(/الروت متاح كجسر احتياطي/.test(lineRoot), 'لو الروت هو الناقل، يتسمّى باسمه');
+check(/الروت هو الجسر المتاح الآن/.test(lineRoot), 'لو الروت هو الناقل، يتسمّى باسمه كناقل نشط');
 check(!/جسر التصحيح اللاسلكي متصل/.test(lineRoot), 'الروت لا يتسجّل كأنه تصحيح لاسلكي');
 
 /* ---- ٤) مفيش سجل (نسخة قديمة): مفيش تخمين ---- */
