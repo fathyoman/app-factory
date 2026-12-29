@@ -61,9 +61,9 @@ vm.runInContext(fnSource('nvOtaAsk'), sb2);
 check(vm.runInContext("nvOtaAsk('هل فيه حزمة جديدة؟')", sb2) === true, 'سؤال الحزمة بيتعرّف عليه');
 check(vm.runInContext("nvOtaAsk('عاملة إيه')", sb2) === false, 'والكلام العادي لأ');
 
-/* ٥) المسار الحتمي مربوط، والمهلة ١٠ ثواني */
+/* ٥) المسار الحتمي مربوط، والمهلة القديمة لأول توكين اتشالت لصالح نافذة المحاولة الفعلية. */
 check(/nvOtaAsk\(_t\)/.test(page), 'المسار الحتمي مربوط في send');
-check(/var NV_FIRST_TOKEN_MS=10000;/.test(page), 'مهلة أول توكين ١٠ ثواني');
+check(/var NV_TURN_MAX_MS=75000;/.test(page), 'مهلة طلب الموديل مرتبطة بمهلة الدور');
 
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);

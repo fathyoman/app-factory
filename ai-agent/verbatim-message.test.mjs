@@ -31,7 +31,9 @@ test('no gate writes over the typed text: the only rewrites are attachment text'
       w.includes('[محتوى الملف المرفق') ||
       /* ٢٦ ديسمبر (الإرسال المؤجل): النص المؤجل هو كلام فتحي نفسه اللي اتخزن لما كان التطبيق مشغول،
          مش بوابة بتحرّف رسالة جديدة. الخانة بتفضل فيها مسودته — التفريغ بقى مشروط تحت. */
-      w.includes('window.__nvSendText'),
+      w.includes('window.__nvSendText') ||
+      /* إعادة المحاولة الصريحة تستعيد الطلب الفاشل نفسه؛ ليست إعادة صياغة أو تعديلًا من بوابة. */
+      w.includes('_retrySaved.text'),
   );
   assert.deepEqual(writes, allowed, 'فيه بوابة بتكتب مكان نص المستخدم: ' + JSON.stringify(writes.filter((w) => !allowed.includes(w))));
   /* الشرط اللي بيحمي المسودة: الخانة مابتتفضاشش لو النص المؤجل هو اللي اتبعت والخانة فيها كلام تاني. */
@@ -40,7 +42,7 @@ test('no gate writes over the typed text: the only rewrites are attachment text'
     'تفريغ الخانة مش مشروط بمسودة المستخدم',
   );
   assert.ok(
-    /\}finally\{try\{window\.__nvSentFromPend=0;\}[\s\S]{0,900}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page),
+    /\}finally\{[\s\S]{0,1000}?if\(turnGen===CHATGEN\)\{try\{window\.__nvSentFromPend=0;\}[\s\S]{0,500}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page),
     '__nvSentFromPend مش بيتصفّر في finally بتاع send()',
   );
 });
