@@ -884,11 +884,73 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--nr-cyan
 }
 </style>
 
+<style>
+/* ===== v207 (٢٩ ديسمبر ٢٠٢٦): تنظيم الشاشة الرئيسية زي ChatGPT =====
+   فتحي ١١:٥٣: «انا بكلم على تنظيم الشاشه مش الالوان» — فمفيش أي تغيير في البالِت.
+   اللي اتغيّر: الترحيب بقى في نص الشاشة فوق شريط الإدخال، شريط الإدخال بقى كبسولة في الآخر
+   والمايك جواها و«+» برّاها على جنبها، وشريط ٤ أيقونات تحت خالص بعد شريط الإدخال.
+   الأدوات القديمة (كاميرا، إرفاق، مذاكرة، شوف معايا، بدون نت، الموديل) مكانها شيت الـ«+»،
+   وكل الألوان من متغيّرات التطبيق نفسها (--nvsurf2/--nvdim/--nvink). */
+#nvInputWrap{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;padding:0 12px 0!important;margin:6px 0 2px!important;flex:0 0 auto!important}
+#nvInputWrap #nvDest{flex:1 1 100%!important;order:-1!important;padding:0 2px 2px!important;text-align:center!important}
+#nvInputWrap #nvPlus{order:0!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;border-radius:50%!important;background:var(--nvsurf2)!important;border:0!important;color:var(--nvdim)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important}
+#nvInputWrap #nvPlus svg{width:22px!important;height:22px!important}
+
+/* الكبسولة: مايك جواها شمال · النص في النص · سهم الإرسال جنب المايك */
+#inputRow{order:1!important;flex:1 1 auto!important;min-width:0!important;background:var(--nvsurf)!important;border:1px solid var(--nvline)!important;border-radius:26px!important;margin:0!important;padding:4px 6px!important;box-shadow:none!important;gap:2px!important;min-height:52px!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important}
+#inputRow button{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--nvdim)!important;width:40px!important;min-width:40px!important;height:40px!important;padding:0!important;margin:0!important;border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:19px!important}
+#inputRow button svg{width:22px!important;height:22px!important}
+#inputRow #nvModelPill,#inputRow #offChatBtn,#inputRow #seeBtn,#inputRow #attachBtn,#inputRow #camBtn,#inputRow #studyBtn{display:none!important}
+#input{order:0!important;flex:1 1 auto!important;width:auto!important;background:transparent!important;border:0!important;outline:0!important;color:var(--nvink)!important;font-size:16px!important;line-height:1.5!important;padding:10px 6px!important;min-height:42px!important;max-height:120px!important}
+#input::placeholder{color:var(--nvdim)!important;opacity:.85!important;font-size:16px!important}
+body:not(.nvTyping) #input{text-align:center!important}
+#micBtn{order:1!important}
+html[data-nv-theme] body #inputRow #sendBtn,body #inputRow #sendBtn{order:1!important;background:transparent!important;color:var(--nvacc)!important;width:36px!important;min-width:36px!important;height:36px!important;border-radius:50%!important;box-shadow:none!important;font-size:16px!important;padding:0!important;margin:0 2px!important}
+body:not(.nvTyping) #sendBtn{display:none!important}
+
+/* الترحيب في نص الشاشة فوق شريط الإدخال */
+#chat:has(#welcome){display:flex!important;flex-direction:column!important;justify-content:center!important}
+#welcome{min-height:0!important;max-width:none!important;width:100%!important;margin:auto 0!important;padding:0!important;display:block!important;text-align:center!important;animation:none!important}
+#welcome:before{display:none!important;content:none!important;width:0!important;height:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+#welcome .nvHello{margin:0!important;padding:0!important}
+#welcome h1,#welcome h2{font-family:inherit!important;letter-spacing:0!important;text-align:center!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}
+#welcome h1{font-size:24px!important;line-height:1.55!important;font-weight:600!important;color:var(--nvink)!important;-webkit-text-fill-color:var(--nvink)!important;margin:0 0 2px!important}
+#welcome h2{font-size:24px!important;line-height:1.55!important;font-weight:600!important;color:var(--nvdim)!important;margin:0!important}
+#welcome .nvSugs{display:none!important}
+/* الشاشة الفاضية فاضية: الكورة الطايرة تظهر بس لما يبقى فيه محادثة، وسطر المزود يختفي */
+#orbMini{display:none!important}
+body.nvChat #orbMini{display:block!important}
+#nova-lifecycle-status{display:none!important}
+#chat:has(#welcome) ~ #nvInputWrap #nvDest{display:none!important}
+#nvKeySheet{position:fixed!important;inset:0!important;background:rgba(0,0,0,.5)!important;z-index:79!important;display:none!important;align-items:flex-end!important;justify-content:center!important}
+#nvKeySheet.open{display:flex!important}
+#nvKeySheet .nksBox{width:100%!important;background:var(--nvsurf)!important;border-radius:22px 22px 0 0!important;padding:18px 18px calc(20px + env(safe-area-inset-bottom))!important;color:var(--nvink)!important;font-size:14px!important;line-height:1.8!important}
+#nvKeySheet .nksBox b{display:block!important;font-size:16px!important;margin-bottom:8px!important}
+#nvKeySheet .nksBox p{margin:0 0 8px!important;color:var(--nvdim)!important;font-size:13px!important;line-height:1.8!important}
+#nvKeySheet .nksBox .nksDim{font-size:12px!important;opacity:.8!important}
+#nvKeySheet .nksBox button{width:100%!important;margin-top:10px!important;background:var(--nvsurf2)!important;border:0!important;color:var(--nvink)!important;border-radius:14px!important;padding:13px!important;font-family:inherit!important;font-size:14px!important}
+
+/* شريط الأيقونات تحت خالص، بعد شريط الإدخال */
+#nvNav{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:4px!important;padding:2px 22px calc(8px + env(safe-area-inset-bottom))!important;background:transparent!important;flex:0 0 auto!important;border:0!important;box-shadow:none!important}
+#nvNav button{background:transparent!important;border:0!important;color:var(--nvdim)!important;width:56px!important;min-width:56px!important;height:44px!important;border-radius:22px!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important}
+#nvNav button svg{width:24px!important;height:24px!important}
+#nvNav button.on{background:var(--nvsurf2)!important;color:var(--nvink)!important}
+
+/* شيت الـ«+»: نفس البالِت */
+#nvPlusSheet{position:fixed!important;inset:0!important;background:rgba(0,0,0,.5)!important;z-index:78!important;display:none!important;align-items:flex-end!important;justify-content:center!important}
+#nvPlusSheet.open{display:flex!important}
+#nvPlusSheet .nvsBox{width:100%!important;background:var(--nvsurf)!important;border-radius:22px 22px 0 0!important;padding:14px 14px calc(18px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:10px!important}
+#nvPlusSheet .nvsBox button{background:var(--nvsurf2)!important;border:0!important;color:var(--nvink)!important;border-radius:16px!important;padding:16px 8px!important;font-family:inherit!important;font-size:13px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important}
+#nvPlusSheet .nvsBox svg{width:24px!important;height:24px!important}
+#nvPlusSheet .nvsEmo{font-size:20px!important;line-height:1!important}
+#modeChip{display:none!important}
+#nvDest{text-align:center!important}
+</style>
 </head>
 <body>
-<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
+<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="nvKeyChip" type="button" onclick="nvKeyOpen()" aria-label="حالة المفتاح" style="display:none;align-items:center;gap:5px;background:transparent;border:1px solid #3c4043;border-radius:12px;padding:3px 9px;font-size:11px;color:#9aa0a6;margin:0 6px;font-family:inherit;white-space:nowrap">بدون مفتاح</button><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
 <div id="settings"><div class="sbar"><button class="back" aria-label="رجوع" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
-<button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
+<button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15.5l4.5-4.5 3.5 3.5 3-3L21 15"/><circle cx="8.6" cy="8.6" r="1.3"/></svg></span>خلفية المحادثة</div><div class="card" id="nvChatBgCard"><div class="pad note">نقش خفيف ورا الرسايل بس — الهيدر والكبسولة والفقاعات زي ما هم. النقش بيتولّد جوه التطبيق نفسه (SVG)، مش صورة مستوردة، واختيارك بيفضل محفوظ. تقدر تغيّرها من هنا أو تقول «غيّر خلفية المحادثة» في الشات.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
 <option value="openrouter">OpenRouter (موديلات :free مجانية)</option>
@@ -954,19 +1016,21 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--nr-cyan
 <div id="dbg" hidden style="display:none"></div>
 <div id="liveDock"><div id="orb2" class="orbc"></div><div id="dockInfo"><div id="dockState"></div><div id="dockCap"></div></div><button class="rb2" id="dockMute" aria-label="كتم الصوت"></button><button class="rb2 endd" id="dockEnd" aria-label="إنهاء"></button></div>
 <button id="modeChip" onclick="cycleMode()"></button>
+<div id="nvInputWrap"><button id="nvPlus" type="button" onclick="nvPlusOpen()" aria-label="إضافة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="nvDest"></div>
 <div id="inputRow">
 <button id="nvModelPill" type="button" onclick="try{NovaPin.sheet()}catch(e){}" aria-label="اختار الموديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span id="nvModelPillT">تلقائي</span></button>
 <button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
 <button id="seeBtn" onclick="seeTog()" title="شوف معايا" aria-label="شوف معايا" style="color:#94a3b8">👁</button>
-<textarea id="input" rows="1" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();nvPress('typed');}" oninput="nvGrowInput()"></textarea>
+<textarea id="input" rows="1" placeholder="اسأل نوفا" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();nvPress('typed');}" oninput="nvGrowInput()"></textarea>
 <button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="إرفاق ملف"></button>
 <input type="file" id="attachFile" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json,.html,.xml,.js,.css,.py,.log,text/*" style="display:none">
 <button id="camBtn" onclick="openCamera()" aria-label="الكاميرا"></button>
 <button id="studyBtn" onclick="toggleStudy()" aria-label="وضع المذاكرة"></button>
 <button id="micBtn" onclick="toggleMic()" aria-label="الميكروفون"></button>
 <button id="sendBtn" onclick="nvPress('typed')">&#10148;</button>
-</div>
+</div></div>
+<div id="nvNav"><button id="nvNavHome" type="button" class="on" onclick="nvGoHome()" aria-label="الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.6L12 4l8 6.6V19a1.4 1.4 0 0 1-1.4 1.4h-3.3V15H8.7v5.4H5.4A1.4 1.4 0 0 1 4 19z"/></svg></button><button id="nvNavChats" type="button" onclick="openDrawer()" aria-label="المحادثات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-11 6.7L4.5 20l1.3-4.1A7.5 7.5 0 1 1 20 12z"/></svg></button><button id="nvNavBooks" type="button" onclick="nvOpenBooks()" aria-label="مكتبتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M17 7.5h2v13.2"/><path d="M8 9h6M8 12.5h6"/></svg></button><button id="nvNavTools" type="button" onclick="nvOpenForge()" aria-label="أدواتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="4" y="13.8" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="13.8" width="6.2" height="6.2" rx="1.8"/></svg></button></div><div id="nvKeySheet" onclick="nvKeyClose()"><div class="nksBox" onclick="event.stopPropagation()"><b>بدون مفتاح</b><p id="nvKeySheetT"></p><p id="nvKeySheetD" class="nksDim"></p><button type="button" onclick="nvKeyClose();try{openSettings();}catch(e){}">افتح الإعدادات</button></div></div><div id="nvPlusSheet" onclick="nvPlusClose()"><div class="nvsBox" onclick="event.stopPropagation()"><button type="button" onclick="nvPlusTap('camBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span>كاميرا</span></button><button type="button" onclick="nvPlusTap('attachBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg><span>إرفاق ملف</span></button><button type="button" onclick="nvPlusTap('studyBtn')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v14H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H20v1.5H5.5"/></svg><span>وضع المذاكرة</span></button><button type="button" onclick="nvPlusTap('seeBtn')"><span class="nvsEmo">👁</span><span>شوف معايا</span></button><button type="button" onclick="nvPlusTap('offChatBtn')"><span class="nvsEmo">⛔</span><span>بدون نت</span></button><button type="button" onclick="nvPlusTap('nvModelPill')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.1 5.6L20 10l-5.9 1.4L12 17l-2.1-5.6L4 10l5.9-1.4z"/></svg><span>الموديل</span></button></div></div>
 <div id="live">
 <div class="top"><button class="rb" id="liveSet" aria-label="الإعدادات"></button><button class="rb" id="liveTr" aria-label="المحادثة"></button></div>
 <div id="orbWrap"><div id="liveCap"></div><div id="orb"></div><div id="liveState"></div></div>
@@ -6652,17 +6716,72 @@ function showOlder(){
     chat.scrollTop=scrollKeep(wasHeight,chat.scrollHeight,wasTop);
   }finally{olderBusy=false;}
 }
+/* ترحيب الشاشة الرئيسية زي تطبيق ChatGPT (طلب فتحي ٢٩ ديسمبر «عايز نوفا بنفس الشكل»):
+   سطرين في نص الشاشة على أسود فاضي، من غير أزرار ولا اقتراحات ولا فقاعة شات. */
+function nvHelloLine(){
+  var h=new Date().getHours();
+  if(h>=5&&h<12){return 'صباح الخير!';}
+  if(h>=12&&h<17){return 'نهارك سعيد!';}
+  if(h>=17&&h<23){return 'مساء الخير!';}
+  return 'سهران لسه؟';
+}
 function showWelcome(){
   if(document.getElementById('welcome')){return;}
   var w=document.createElement('div');w.id='welcome';
-  w.innerHTML='<div class="nvHello"><h1>أهلا يا فتحي</h1><h2>أقدر أساعدك في إيه النهارده؟</h2></div><div class="nvSugs"></div>';
-  ['لخصلي يومي وفكرني بمواعيدي','ايه الطقس النهارده؟','فكرني بحاجة بعد ساعة','اشرحلي حاجة بشكل بسيط'].forEach(function(t){
-    var b=document.createElement('button');b.className='chip';b.textContent=t;
-    b.onclick=function(){document.getElementById('input').value=t;send();};
-    w.querySelector('.nvSugs').appendChild(b);
-  });
+  w.innerHTML='<div class="nvHello"><h1></h1><h2>إيه اللي ناوي تعمله النهاردة؟</h2></div>';
+  var h1=w.querySelector('h1');if(h1){h1.textContent=nvHelloLine();}
   chat.appendChild(w);
 }
+/* قاعدة فتحي (٢٣ ديسمبر): أول فتحة تقول اللي شغال من غير مفتاح، مش تطلب مفتاح.
+   فتحي ٢٩ ديسمبر: الشاشة الفاضية تبقى فاضية زي ChatGPT — فالمعلومة كلها بقت جوه شيب
+   «بدون مفتاح» اللي فوق، وبيتفّح بالدوس. مفيش سطور رمادية على الشاشة. */
+function nvKeyState(){
+  var noKey=true;
+  try{noKey=!['geminiKey','groqKey','orKey','customKey'].some(function(k){return !!localStorage.getItem(k);});}catch(e){}
+  return noKey;
+}
+function nvKeyLine(){
+  var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
+  return nvNoKeyLine(_st);
+}
+function nvKeyChipSync(){
+  var c=document.getElementById('nvKeyChip');if(!c){return;}
+  c.style.display=nvKeyState()?'inline-flex':'none';
+}
+function nvKeyOpen(){
+  var sh=document.getElementById('nvKeySheet');if(!sh){return;}
+  try{var t=document.getElementById('nvKeySheetT');if(t){t.textContent=nvKeyLine();}}catch(e){}
+  try{var d=document.getElementById('nvKeySheetD');var src=document.getElementById('nvDest');if(d){d.textContent=src?String(src.textContent||'').trim():'';d.style.display=d.textContent?'block':'none';}}catch(e){}
+  sh.classList.add('open');
+}
+function nvKeyClose(){var sh=document.getElementById('nvKeySheet');if(sh){sh.classList.remove('open');}}
+setInterval(function(){try{nvKeyChipSync();}catch(e){}},600);
+/* الـ«+» في الكبسولة: أدوات الكتابة القديمة اتلمّت هنا بدل ما تزحم شريط الإدخال.
+   كل زرار بيدوس على الزرار الأصلي نفسه، فمفيش منطق مكرر ومفيش حالة تانية تتزامن. */
+function nvPlusOpen(){var sh=document.getElementById('nvPlusSheet');if(sh){sh.classList.add('open');}}
+function nvPlusClose(){var sh=document.getElementById('nvPlusSheet');if(sh){sh.classList.remove('open');}}
+function nvPlusTap(id){try{var b=document.getElementById(id);if(b){b.click();}}catch(e){}nvPlusClose();}
+/* زرار الشريط تحت: الرئيسية بترجّعك للشات وتقفل أي شاشة مفتوحة. */
+function nvGoHome(){
+  try{closeDrawer();}catch(e){}
+  try{closeSettings();}catch(e){}
+  var i=document.getElementById('input');if(i){try{i.focus();}catch(e){}}
+}
+function nvOpenBooks(){try{openBooks();}catch(e){}}
+function nvOpenForge(){try{openForge();}catch(e){}}
+/* + وأرسل في نفس المكان زي ChatGPT: الفاضي بيوري +، وأول حرف بيحوّله سهم إرسال. */
+function nvTypingSync(){
+  var i=document.getElementById('input');if(!i){return;}
+  var typing=!!String(i.value||'').trim();
+  if(typing!==nvTypingOn){nvTypingOn=typing;document.body.classList.toggle('nvTyping',typing);}
+  try{document.body.classList.toggle('nvChat',!!document.querySelector('#chat .msg'));}catch(e){}
+  try{
+    var src=document.getElementById('nvModelPillT'),dst=document.getElementById('nvTopPillT');
+    if(src&&dst&&dst.textContent!==src.textContent){dst.textContent=src.textContent;}
+  }catch(e){}
+}
+var nvTypingOn=false;
+setInterval(function(){try{nvTypingSync();}catch(e){}},400);
 
 /* ===== tools ===== */
 var TOOLS=[{function_declarations:[
@@ -13066,6 +13185,31 @@ function nvVoiceCommand(text){
   }
   return {action:'start',say:'السماع مابدأش. جرّب تاني، ولو كرر افتح «تحكم نوفا» ← السماع الدايم.'};
 }
+/* «غيّر خلفية المحادثة»: أمر حتمي من الشات أو من الصوت، قبل أي موديل — بيعدّي على الأنماط
+   بالترتيب، أو بينط على نقش بالاسم، أو بيشيلها خالص. الشكل والرسايل مابتتغيّرش، الخلفية بس. */
+function nvChatBgIntent(txt){
+  var t=String(txt||'').trim();
+  if(!t||t.length>70){return null;}
+  if(!/(خلفي|background)/i.test(t)){return null;}
+  if(!/(غيّر|غير|بدّل|بدل|خلي|خلّي|اعمل|شيل|اقفل|اقفلي|ارجع|نقش|بدون)/.test(t)){return null;}
+  if(!window.nvChatBg){return null;}
+  var want=null;
+  if(/دودل|شخبط|رسومات/.test(t)){want='doodles';}
+  else if(/نجوم|نجمة|نجمه/.test(t)){want='stars';}
+  else if(/موج|أمواج|امواج/.test(t)){want='waves';}
+  else if(/شبك|خطوط/.test(t)){want='grid';}
+  else if(/حلق|دوائر/.test(t)){want='rings';}
+  else if(/بدون|شيل|اقفل|اقفلي|ارجع/.test(t)){want='none';}
+  var cur=window.nvChatBg.current();
+  if(!want){
+    var ids=window.nvChatBg.list().map(function(x){return x.id;});
+    var i=ids.indexOf(cur);if(i<0){i=0;}
+    want=ids[(i+1)%ids.length];
+  }
+  var applied=window.nvChatBg.apply(want,true);
+  var m=window.nvChatBg.byId(applied)||{ar:applied};
+  return {say:(applied==='none')?'شلت خلفية المحادثة. الرسايل زي ما هي.':('خلفية المحادثة بقت «'+(m.ar||applied)+'». الرسايل والألوان زي ما هي.')};
+}
 /* «اقفلي» في الشات بيقفل «شوف معايا» فعلًا: الشريط يختفي، ومفيش كتلة تعليمات بعدها. */
 function nvSeeStop(txt){
   if(!SEE.on){return false;}
@@ -15403,6 +15547,19 @@ async function send(source){
         return;
       }
     }
+    /* «غيّر خلفية المحادثة»: نفس مسار الأوامر الحتمية — بيتنفذ من غير موديل ومن غير نت. */
+    if(_t&&!pendingAttach){
+      var _bg=null;
+      try{_bg=nvChatBgIntent(_t);}catch(e){_bg=null;}
+      if(_bg){
+        addMsg('me',_t);
+        nvBoxClear();
+        addMsg('bot',_bg.say);
+        try{await DB.add('user',_t);HIST.push({role:'user',text:_t,ts:Date.now()});await DB.add('model',_bg.say);HIST.push({role:'model',text:_bg.say,ts:Date.now()});}catch(e){}
+        try{nvDayRemember('model',_bg.say);}catch(e){}
+        return;
+      }
+    }
     /* «صلّح نفسك»: مسار الإصلاح قبل أي موديل. مفيش مشكلة معروفة = بيقول كده، مش بيخترع. */
     try{
       if(_t&&nvRepairIntent(_t)){
@@ -17022,9 +17179,9 @@ try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted
     /* رسالة وصلت والتطبيق لسه بيجهّز: بتتبعت لوحدها دلوقت. */
     try{nvFlushPend();}catch(e){}
     if(!HIST.length){
-      /* أول فتحة: اللي شغال من غير مفتاح، مش طلب مفتاح. */
-      var _st={};try{_st=JSON.parse(brainB().statusJson()||'{}');}catch(e){_st={};}
-      addMsg('bot','أهلا يا فتحي! أنا Nova، وكل كلمة بينا بتتحفظ على موبايلك. '+nvNoKeyLine(_st));
+      /* أول فتحة: شاشة ترحيب زي ChatGPT (سطرين في النص) بدل رسالة طويلة في الشات.
+         حالة المفتاح مش ضايعة: الشيب فوق والخط اللي فوق الإدخال بيقولوها. */
+      showWelcome();
     }
   }catch(e){
     addMsg('bot','في مشكلة في الذاكرة المحلية: '+e.message);
@@ -23517,6 +23674,455 @@ nvSelfState = function(){
   return L.length?('الحالة دلوقتي: '+L.join(' · ')):'';
 };
 /* END_NOVA_SKILL_VERIFIED_OVERRIDE */
+</script>
+<script>
+/* ===== إعدادات نوفا على شكل إعدادات ChatGPT (طلب فتحي ٢٩ ديسمبر «عايز اعدادات نوفا زى دى») =====
+   مفيش إعداد واحد اتشال أو اتضاف: الشاشة القديمة (٢١ قسم، جواها كروت حقيقية) هي المصدر.
+   الشكل الجديد: كارت حساب فوق + كروت مجمّعة (كل كارت عنوان وأيقونة وصف)، والدوس على كارت
+   بيفتح أقسامه الحقيقية كما هي. الشاشة القديمة كلها بتتخبى في وضع الكروت، وبترجع زي ما كانت
+   لما تقفل الإعدادات، فمفيش نود اتنسخ ولا اتغيّر. */
+var NVSET_GROUPS=[
+  {id:'custom',  title:'تخصيص نوفا', sub:'الشخصية، والذاكرة، والأفاتار، والمزيد', icon:'palette'},
+  {id:'general', title:'عام', icon:'gear'},
+  {id:'notif',   title:'الإشعارات', icon:'bell'},
+  {id:'voice',   title:'الصوت', icon:'wave'},
+  {id:'safety',  title:'السلامة', icon:'shield'},
+  {id:'security',title:'الأمان وتسجيل الدخول', icon:'lock'},
+  {id:'storage', title:'التخزين', icon:'box'},
+  {id:'privacy', title:'الخصوصية', icon:'eye'},
+  {id:'tools',   title:'الأدوات والمهارات', icon:'grid'},
+  {id:'models',  title:'الموديلات', icon:'chip'}
+];
+var NVSET_ICONS={
+  palette:'<path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a2 2 0 0 1 0-4h4a3 3 0 0 0 3-3 7 7 0 0 0-8-7z"/><circle cx="7.5" cy="10" r="1.2"/><circle cx="10" cy="6.8" r="1.2"/><circle cx="14" cy="6.5" r="1.2"/>',
+  gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.2 6.2 4.5 4.5M19.5 19.5l-1.7-1.7M17.8 6.2l1.7-1.7M4.5 19.5l1.7-1.7"/>',
+  bell:'<path d="M18 15.5H6l1.4-2V10a4.6 4.6 0 0 1 9.2 0v3.5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/>',
+  wave:'<path d="M4 10v4M8 7v10M12 4.5v15M16 7v10M20 10v4"/>',
+  shield:'<path d="M12 3.2 5 6v5.4c0 4.2 2.9 7.2 7 8.4 4.1-1.2 7-4.2 7-8.4V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/>',
+  box:'<path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2z"/><path d="M4 8.2 12 12l8-3.8M12 12v8"/>',
+  eye:'<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  grid:'<rect x="4" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="4" width="6.2" height="6.2" rx="1.8"/><rect x="4" y="13.8" width="6.2" height="6.2" rx="1.8"/><rect x="13.8" y="13.8" width="6.2" height="6.2" rx="1.8"/>',
+  chip:'<rect x="6" y="6" width="12" height="12" rx="2.6"/><path d="M10 3.5v2.5M14 3.5v2.5M10 18v2.5M14 18v2.5M3.5 10H6M3.5 14H6M18 10h2.5M18 14h2.5"/>',
+  chev:'<path d="M14.5 6.5 9 12l5.5 5.5"/>',
+  user:'<circle cx="12" cy="8.6" r="3.6"/><path d="M4.8 20c.8-3.6 3.7-5.4 7.2-5.4s6.4 1.8 7.2 5.4"/>'
+};
+function nvSetIcon(n,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(NVSET_ICONS[n]||NVSET_ICONS.gear)+'</svg>';}
+function nvSetGroupOf(t){
+  t=String(t||'');
+  if(t.indexOf('تحديث Nova')===0||t.indexOf('دماغ نوفا')===0){return 'models';}
+  if(t.indexOf('المظهر')===0||t.indexOf('خلفية المحادثة')===0||t.indexOf('الذاكرة والمهارات')===0||t.indexOf('الأفاتار')===0||t.indexOf('خصوصية الذاكرة')===0){return 'custom';}
+  if(t.indexOf('الصوت')===0||t.indexOf('التفريغ')===0){return 'voice';}
+  if(t.indexOf('الذكاء الاصطناعي')===0||t.indexOf('الجسر')===0){return 'security';}
+  if(t.indexOf('التنبيهات')===0){return 'safety';}
+  if(t.indexOf('رسائل Nova')===0){return 'notif';}
+  if(t.indexOf('الإرسال المعلّق')===0){return 'privacy';}
+  if(t.indexOf('قاعدة الكتب')===0||t.indexOf('الجلسات')===0){return 'storage';}
+  if(t.indexOf('الأدوات')===0||t.indexOf('مهارات بكتابتك')===0||t.indexOf('افحص نفسك')===0||t.indexOf('الكمبيوتر')>=0||t.indexOf('التحكم في الموبايل')>=0){return 'tools';}
+  return 'general';
+}
+var NVSET={mode:'hub',group:'',moved:[]};
+/* وحدة = عنوان قسم + كل اللي بعده لحد العنوان اللي بعده، جوه نفس الأب (فيه أقسام جوه صندوق «متقدم»). */
+function nvSetUnits(){
+  var body=document.querySelector('#settings .sbody');if(!body){return [];}
+  var heads=[].slice.call(body.querySelectorAll('.sech'));
+  var units=[];
+  heads.forEach(function(h){
+    if(h.closest&&(h.closest('#nvSetHub')||h.closest('#nvSetPanel'))){return;}
+    var parent=h.parentElement;if(!parent){return;}
+    var sibs=[].slice.call(parent.children);
+    var at=sibs.indexOf(h);if(at<0){return;}
+    var nodes=[h];
+    for(var k=at+1;k<sibs.length;k++){
+      if(sibs[k].classList&&sibs[k].classList.contains('sech')){break;}
+      if(sibs[k].classList&&sibs[k].classList.contains('nvAdvBox')){break;}
+      nodes.push(sibs[k]);
+    }
+    units.push({title:String(h.textContent||'').trim(),group:nvSetGroupOf(h.textContent||''),nodes:nodes,parent:parent});
+  });
+  return units;
+}
+function nvSetBuild(){
+  var body=document.querySelector('#settings .sbody');if(!body){return;}
+  if(!document.getElementById('nvSetHub')){
+    var hub=document.createElement('div');hub.id='nvSetHub';
+    var acc=document.createElement('div');acc.id='nvSetAccount';
+    var panel=document.createElement('div');panel.id='nvSetPanel';
+    body.insertBefore(panel,body.firstChild);
+    body.insertBefore(acc,panel);
+    body.insertBefore(hub,panel);
+  }
+  var bar=document.querySelector('#settings .sbar');
+  if(bar&&!document.getElementById('nvSetInfo')){
+    var info=document.createElement('button');info.id='nvSetInfo';info.type='button';
+    info.setAttribute('aria-label','عن الإعدادات');
+    (function(el){var m={width:'44px',height:'44px','min-width':'44px','border-radius':'50%',background:'var(--nvsurf2)','background-image':'none',border:'0',color:'var(--nvink)',display:'flex','align-items':'center','justify-content':'center',padding:'0',margin:'0','box-shadow':'none'};for(var k in m)el.style.setProperty(k,m[k],'important');})(info);
+    var bkEl=document.querySelector('#settings .sbar .back');if(bkEl){(function(el){var m={background:'var(--nvsurf2)','background-image':'none',border:'0',color:'var(--nvink)','box-shadow':'none'};for(var k in m)el.style.setProperty(k,m[k],'important');})(bkEl);}
+    info.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1"/></svg>';
+    info.onclick=function(){try{nvSay('كل إعداد هنا شغال على الموبايل فعلاً. اللي مش موجود مش موجود في التطبيق.');}catch(e){}};
+    bar.insertBefore(info,bar.firstChild);
+    var bk=bar.querySelector('.back');
+    if(bk){bk.classList.add('nvSetRound');bk.setAttribute('onclick','nvSetBackBtn()');}
+  }
+  var foot=document.querySelector('#settings .sfoot');
+  if(foot&&!document.getElementById('nvSetSearchWrap')){
+    var w=document.createElement('div');w.id='nvSetSearchWrap';
+    w.innerHTML='<div class="nvSetSearch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><input id="nvSetSearch" type="text" placeholder="البحث في الإعدادات" aria-label="البحث في الإعدادات" oninput="nvSetFilter(this.value)"></div>';
+    foot.parentNode.insertBefore(w,foot);
+  }
+  var panelEl=document.getElementById('nvSetPanel');
+  if(panelEl&&!panelEl.__nvSetBound){
+    panelEl.__nvSetBound=1;
+    panelEl.addEventListener('input',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)){nvSetDirty();}},true);
+    panelEl.addEventListener('change',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)){nvSetDirty();}},true);
+  }
+  nvSetPaintHub();
+  nvSetApply('hub');
+}
+try{
+  var _nvSetSave=saveSettingsUI;
+  saveSettingsUI=function(){_nvSetSave();NVSET.dirty=false;try{nvSetFoot();}catch(e){}};
+}catch(e){}
+function nvSetModelLine(){
+  var t='';
+  try{var el=document.getElementById('nvModelPillT');t=el?String(el.textContent||'').trim():'';}catch(e){}
+  if(!t){t='تلقائي';}
+  return 'الموديل الشغال: '+t;
+}
+function nvSetPaintHub(){
+  var hub=document.getElementById('nvSetHub');if(!hub){return;}
+  var units=nvSetUnits();
+  var h='';
+  NVSET_GROUPS.forEach(function(g){
+    var mine=units.filter(function(u){return u.group===g.id;});
+    if(!mine.length){return;}
+    h+='<div class="nvSetCard"><div class="nvSetRow" role="button" tabindex="0" onclick="nvSetApply(\'group\',\''+g.id+'\')">'
+      +'<span class="nvSetIco">'+nvSetIcon(g.icon)+'</span>'
+      +'<span class="nvSetTxt"><b>'+g.title+'</b>'+(g.sub?'<i>'+g.sub+'</i>':'')+'</span>'
+      +'<span class="nvSetChev">'+nvSetIcon('chev')+'</span></div></div>';
+  });
+  hub.innerHTML=h;
+  var acc=document.getElementById('nvSetAccount');
+  if(acc){
+    /* الاسم من الإعدادات المحفوظة لو موجود، وإلا اسمه اللي التطبيق بيناديه بيه. مفيش جسر جديد. */
+    var nm='فتحي';
+    try{var _n=localStorage.getItem('aiUserName');if(_n){nm=String(_n);}}catch(e){}
+    acc.innerHTML='<div class="nvSetCard"><div class="nvSetRow nvSetAccRow">'
+      +'<span class="nvSetIco">'+nvSetIcon('user')+'</span>'
+      +'<span class="nvSetTxt"><b>الحساب</b><i>'+nm+'</i></span>'
+      +'<span class="nvSetAv">'+(nm.trim().charAt(0)||'ن')+'</span></div>'
+      +'<div class="nvSetAccLine">'+nvSetModelLine()+'</div></div>';
+  }
+}
+function nvSetRestore(){
+  for(var i=NVSET.moved.length-1;i>=0;i--){
+    var m=NVSET.moved[i];
+    try{if(m.next&&m.next.parentNode===m.parent){m.parent.insertBefore(m.n,m.next);}else{m.parent.appendChild(m.n);}}catch(e){}
+  }
+  NVSET.moved=[];
+}
+function nvSetApply(mode,gid){
+  var body=document.querySelector('#settings .sbody');if(!body){return;}
+  nvSetRestore();
+  NVSET.mode=mode;NVSET.group=gid||'';
+  var hub=document.getElementById('nvSetHub'),acc=document.getElementById('nvSetAccount'),panel=document.getElementById('nvSetPanel');
+  var showHub=(mode==='hub');
+  if(!showHub&&panel){
+    var units=nvSetUnits().filter(function(u){return u.group===gid;});
+    units.forEach(function(u){
+      u.nodes.forEach(function(n){
+        if(!n.parentNode){return;}
+        if(n===panel||(n.contains&&n.contains(panel))){return;}
+        NVSET.moved.push({n:n,parent:n.parentNode,next:n.nextSibling});
+        try{n.style.removeProperty('display');}catch(e){}
+        panel.appendChild(n);
+      });
+    });
+  }
+  /* الإخفاء بـstyle مهم لأن قواعد الشاشة القديمة فيها #id{display:flex!important} وبتغلب الكلاس. */
+  function nvSetHide(el,on){
+    try{if(on){el.style.setProperty('display','none','important');}else{el.style.removeProperty('display');}}catch(e){}
+  }
+  [].slice.call(body.children).forEach(function(c){
+    if(c===hub){nvSetHide(c,!showHub);return;}
+    if(c===acc){nvSetHide(c,!showHub);return;}
+    if(c===panel){nvSetHide(c,showHub);return;}
+    nvSetHide(c,true);
+  });
+  var bar=document.querySelector('#settings .sbar b');
+  var g=NVSET_GROUPS.filter(function(x){return x.id===gid;})[0];
+  if(bar){bar.textContent=showHub?'الإعدادات':(g?g.title:'الإعدادات');}
+  var sw=document.getElementById('nvSetSearchWrap');if(sw){sw.classList.toggle('nvSetOff',!showHub);}
+  if(showHub){NVSET.dirty=false;}
+  try{nvSetFoot();}catch(e){}
+  try{body.scrollTop=0;}catch(e){}
+  try{nvSetFilter(document.getElementById('nvSetSearch')?document.getElementById('nvSetSearch').value:'');}catch(e){}
+}
+function nvSetFilter(q){
+  q=String(q||'').trim();
+  var rows=[].slice.call(document.querySelectorAll('#nvSetHub .nvSetRow'));
+  var units=nvSetUnits();
+  rows.forEach(function(r){
+    var idx=[].slice.call(document.querySelectorAll('#nvSetHub .nvSetCard')).indexOf(r.parentNode);
+    var card=r.parentNode;var ok=true;
+    if(q){
+      var title=(r.querySelector('b')||{}).textContent||'';
+      var g=NVSET_GROUPS.filter(function(x){return x.title===title;})[0];
+      var hay=title+' '+(g?'':r.textContent);
+      if(g){
+        hay+=' '+units.filter(function(u){return u.group===g.id;}).map(function(u){
+          return u.title+' '+u.nodes.map(function(n){return n.textContent||'';}).join(' ');
+        }).join(' ');
+      }
+      ok=hay.indexOf(q)>=0;
+    }
+    card.classList.toggle('nvSetOff',!ok);
+  });
+}
+/* زرار «حفظ» مش موجود في شاشة الكروت (مفيش حاجة بتتعدّل هناك)، وفي الشاشة الفرعية بيظهر
+   بس لما يبقى فيه تغيير معلّق فعلًا في خانة نص — التوجّلات بتحفظ نفسها على طول. */
+function nvSetFoot(){
+  var f=document.querySelector('#settings .sfoot');if(!f){return;}
+  var show=(NVSET.mode==='group'&&!!NVSET.dirty);
+  try{f.style.setProperty('display',show?'block':'none','important');}catch(e){}
+}
+function nvSetDirty(){if(NVSET.mode!=='group'){return;}NVSET.dirty=true;nvSetFoot();}
+function nvSetBack(){if(NVSET.mode==='group'){nvSetApply('hub');return true;}return false;}
+function nvSetBackBtn(){if(nvSetBack()){return;}try{toggleSettings();}catch(e){}}
+/* فتح/قفل الإعدادات: البناء بعد ما الشاشة تترتب، والرجوع بيعيد النودز مكانها. */
+try{
+  var _nvSetOpen=openSettings;
+  openSettings=function(){
+    _nvSetOpen();
+    setTimeout(function(){try{nvSetBuild();}catch(e){}},60);
+    setTimeout(function(){try{nvSetApply(NVSET.mode||'hub',NVSET.group);}catch(e){}},450);
+  };
+}catch(e){}
+try{
+  var _nvSetToggle=toggleSettings;
+  toggleSettings=function(){
+    var was=setOpen;
+    _nvSetToggle();
+    if(!was){setTimeout(function(){try{nvSetBuild();}catch(e){}},60);}
+    else{try{nvSetApply('hub');}catch(e){}}
+  };
+}catch(e){}
+</script>
+<style>
+/* ===== إعدادات على شكل ChatGPT — نفس بالِت التطبيق، وفي الآخر عشان تغلب قواعد الشاشة القديمة ===== */
+#settings .sbar{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px!important;background:transparent!important;border:0!important}
+#settings .sbar b{flex:1!important;text-align:center!important;font-size:17px!important;font-weight:600!important;color:var(--nvink)!important}
+html[data-nv-theme] #settings .sbar .back,html[data-nv-theme] #settings #nvSetInfo,#settings .sbar .back,#nvSetInfo{width:44px!important;height:44px!important;min-width:44px!important;border-radius:50%!important;background:var(--nvsurf2)!important;background-image:none!important;border:0!important;color:var(--nvink)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important;box-shadow:none!important}
+#settings .sbar .back svg{width:22px!important;height:22px!important}
+.nvSetOff{display:none!important}
+#settings .sbody{padding:4px 12px 104px!important}
+html[data-nv-theme] #settings .nvSetCard,#settings .nvSetCard{background:var(--nvsurf)!important;background-image:none!important;border:1px solid var(--nvline)!important;border-radius:20px!important;margin:0 0 12px!important;overflow:hidden!important;padding:0!important;box-shadow:none!important}
+#nvSetAccount{margin:4px 0 14px!important}
+html[data-nv-theme] #settings .nvSetRow,#settings .nvSetRow{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:15px 16px!important;color:var(--nvink)!important;font-family:inherit!important;font-size:16px!important;text-align:right!important;min-height:0!important;max-height:none!important;line-height:1.4!important;margin:0!important;border-radius:0!important}
+html[data-nv-theme] #settings .nvSetRow:active,#settings .nvSetRow:active{background:var(--nvsurf2)!important;background-image:none!important}
+html[data-nv-theme] #settings .nvSetRow+.nvSetRow,#settings .nvSetRow+.nvSetRow{border-top:1px solid var(--nvline)!important}
+#settings .nvSetIco{width:26px!important;min-width:26px!important;height:26px!important;display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nvink)!important}
+#settings .nvSetIco svg{width:22px!important;height:22px!important}
+#settings .nvSetTxt{flex:1!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:3px!important}
+#settings .nvSetTxt b{font-size:16px!important;font-weight:500!important;color:var(--nvink)!important;background:none!important;padding:0!important;border:0!important}
+#settings .nvSetTxt i{font-size:12.5px!important;font-style:normal!important;color:var(--nvdim)!important;line-height:1.5!important}
+#settings .nvSetChev{width:22px!important;min-width:22px!important;display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nvdim)!important}
+#settings .nvSetChev svg{width:18px!important;height:18px!important}
+#settings .nvSetAv{width:34px!important;min-width:34px!important;height:34px!important;border-radius:50%!important;background:var(--nvacc)!important;color:#0b0b0c!important;display:flex!important;align-items:center!important;justify-content:center!important;font-weight:700!important;font-size:15px!important}
+#settings .nvSetAccLine{padding:0 16px 14px!important;font-size:13px!important;color:var(--nvacc)!important;background:none!important}
+#nvSetSearchWrap{position:fixed!important;left:0!important;right:0!important;bottom:calc(env(safe-area-inset-bottom) + 62px)!important;padding:8px 14px!important;z-index:6!important;background:linear-gradient(to top,var(--nvbg) 68%,transparent)!important}
+#settings .nvSetSearch{display:flex!important;align-items:center!important;gap:10px!important;background:var(--nvsurf2)!important;background-image:none!important;border:1px solid var(--nvline)!important;border-radius:26px!important;padding:11px 16px!important;color:var(--nvdim)!important}
+#settings .nvSetSearch input{flex:1!important;min-width:0!important;background:transparent!important;border:0!important;outline:0!important;color:var(--nvink)!important;font-family:inherit!important;font-size:15px!important}
+#settings .nvSetSearch input::placeholder{color:var(--nvdim)!important;opacity:.9!important}
+/* قايمة المظهر: صف واحد لكل شكل، والاختيار بعلامة صح ولون — من غير صندوق جوه صندوق */
+#nvThemeCard .nvrow{background:transparent!important;border-radius:0!important;padding:14px 4px!important;box-shadow:none!important;border:0!important}
+#nvThemeCard .nvrow+.nvrow{border-top:1px solid var(--nvline)!important}
+#nvThemeCard .nvrow.on{background:transparent!important}
+#nvThemeCard .nvrow.on .nvt b{color:var(--nvacc)!important}
+#nvThemeCard .nvrow .tick{color:var(--nvacc)!important;font-size:15px!important}
+#nvThemeCard .nvrow>*:not(.sw2){background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+
+
+</style>
+<style id="nvChatBgCss">
+/* خلفية المحادثة: نقش ورا الرسايل بس. الهيدر والكبسولة والفقاعات مابتتلمسش. */
+#chat{background-image:var(--nvChatBg,none)!important;background-repeat:repeat!important;background-position:center top!important;background-size:200px 200px!important;background-color:transparent!important}
+#nvChatBgCard .nvrow{display:flex;align-items:center;gap:12px;padding:14px 4px;cursor:pointer;background:transparent;border:0;border-radius:0}
+#nvChatBgCard .nvrow+.nvrow{border-top:1px solid var(--nvline,rgba(255,255,255,.08))}
+#nvChatBgCard .sw2{width:34px;height:34px;flex:0 0 34px;border-radius:10px;position:relative;overflow:hidden;background-color:var(--nv-bg,#0f172a);background-size:46px 46px;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+#nvChatBgCard .nvt{flex:1;min-width:0}
+#nvChatBgCard .nvt b{display:block;font-size:15px;font-weight:500;color:var(--nv-text,#e3e3e3)}
+#nvChatBgCard .nvt span{display:block;font-size:11.5px;color:var(--nv-dim,#9aa0a6);margin-top:2px}
+#nvChatBgCard .tick{font-size:15px;color:var(--nv-accent,#4f8cff);opacity:0}
+#nvChatBgCard .nvrow.on .tick{opacity:1}
+#nvChatBgCard .nvrow.on .nvt b{color:var(--nv-accent,#4f8cff)}
+#nvChatBgCard .nvrow>*:not(.sw2){background:transparent!important;background-image:none!important;border:0!important;padding:0!important}
+/* الهيدر زي ChatGPT (طلب فتحي ٢٩ ديسمبر): أيقونات دايرة بس — من غير كلمة Nova ولا الأفاتار.
+   القايمة على جنب، وأيقونة الصوت على الجنب التاني، وزرار الإعدادات اتشال من الهيدر
+   (مكانه في القايمة: «الإعدادات»). */
+header{justify-content:space-between!important;align-items:center!important;gap:8px!important}
+header>b{display:none!important}
+header #gear{display:none!important}
+header #menu,header #voiceBtn{width:42px!important;height:42px!important;min-width:42px!important;max-width:42px!important;border-radius:50%!important;background:var(--nvsurf2,#24262a)!important;background-image:none!important;border:0!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important;color:var(--nvink,#e8e9ea)!important;box-shadow:none!important;flex:0 0 auto!important}
+header #menu svg,header #voiceBtn svg{width:22px!important;height:22px!important}
+header #menu:active,header #voiceBtn:active{background:var(--nvline,#2a2c2f)!important}
+header>span{display:flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important}
+header #nvKeyChip,header #offChip{flex:0 0 auto!important}
+header #nvKeyChip{margin:0 0 0 auto!important}
+</style>
+<script>
+/* خلفية المحادثة (٢٩ ديسمبر ٢٠٢٦، طلب فتحي): نقش خفيف ورا الرسايل، مولّد هنا كـSVG data-URI
+   — مفيش صورة مستوردة ولا ملف في الحزمة. بيتغيّر من «تخصيص نوفا» أو بأمر في الشات، واختياره
+   بيتحفظ في localStorage تحت nvChatBg. الشكل بيتبع لون نص الثيم عشان يبان على الفاتح والغامق. */
+(function(){
+  if(window.nvChatBg){return;}
+  var KEY='nvChatBg';
+  var LIST=[
+    {id:'none',   ar:'بدون',  en:'None'},
+    {id:'doodles',ar:'دودلز', en:'Doodles'},
+    {id:'stars',  ar:'نجوم',  en:'Stars'},
+    {id:'waves',  ar:'أمواج', en:'Waves'},
+    {id:'grid',   ar:'شبكة',  en:'Grid'},
+    {id:'rings',  ar:'حلقات', en:'Rings'}
+  ];
+  function bgById(id){for(var i=0;i<LIST.length;i++){if(LIST[i].id===id){return LIST[i];}}return null;}
+  function bgStored(){
+    try{var v=localStorage.getItem(KEY);if(v&&bgById(v)){return v;}}catch(e){}
+    return 'doodles';
+  }
+  function bgTint(){
+    try{
+      var cs=getComputedStyle(document.documentElement);
+      var c=String(cs.getPropertyValue('--nv-text')||cs.getPropertyValue('--nvink')||'').trim();
+      if(c){return c;}
+    }catch(e){}
+    return '#e8e9ea';
+  }
+  /* كل نقش: رسومات على مربّع ٢٤٠×٢٤٠ بيتكرر. stroke="COL" بيتحوّل للون الثيم. */
+  /* مكتبة رسومات صغيرة (٢٤×٢٤) بتتوزّع بزوايا وأحجام مختلفة على مربّع ٢٠٠×٢٠٠ —
+     عشان النقش يبقى عضوي زي تليجرام، مش أيقونات مصفوفة. */
+  var SH=[
+    'M12 20.5c-4-3.5-8-6.5-8-10.2A4.6 4.6 0 0112 7.2a4.6 4.6 0 018 3.1c0 3.7-4 6.7-8 10.2z',
+    'M12 3.2l2.4 6.1 6.6 1.9-6.6 1.9L12 19l-2.4-5.9L3 11.2l6.6-1.9z',
+    'M9 4v12.2a3 3 0 11-2-2.8V6.2l9-2v10.4a3 3 0 11-2-2.8V4z',
+    'M4 7.5h11.5v7.8H8.6L4 18.4z',
+    'M3 12h13.5M13 7.6l4.4 4.4-4.4 4.4',
+    'M3.5 15.5c4-6.5 8.5 2 13-4.5',
+    'M12 4.5v14M8.4 6.2h7.2',
+    'M4.5 12a6.2 6.2 0 1112.4 0 6.2 6.2 0 01-12.4 0z',
+    'M5 18.5c0-6.2 4.2-10.4 10.4-10.4M5 18.5h4.2',
+    'M12 3.8l6.4 10.4-6.4 6-6.4-6z',
+    'M6.4 6.4h9.2v9.2H6.4z',
+    'M8.5 16.5V8l6.5-2v8.5',
+    'M4 15.4l6-6 4 4 6-6',
+    'M12 4.2a7.8 7.8 0 017.8 7.8 6 6 0 01-11.8 0 4.2 4.2 0 014-4.2',
+    'M6 7c3 0 3 6 6 6s3-6 6-6',
+    'M9.2 4.4h5.6v3.2h3.2v5.6h-3.2v3.2H9.2v-3.2H6V7.6h3.2z',
+    'M4.5 9.5c2.6-2.6 5.4-2.6 8 0s5.4 2.6 8 0',
+    'M8 19.5l4-15.4 4 15.4'
+  ];
+  var PLACE=[
+    [16,20,1.15,-14],[58,12,1.3,9],[100,24,1.0,24],[142,14,1.25,-7],[184,26,1.1,15],
+    [26,62,1.25,11],[70,56,1.0,-19],[112,68,1.3,5],[154,60,1.15,-11],[194,72,1.0,17],
+    [12,106,1.1,7],[54,100,1.3,-9],[98,112,1.0,19],[140,104,1.2,-15],[180,116,1.1,3],
+    [28,150,1.2,-17],[72,146,1.0,13],[116,158,1.3,-5],[158,150,1.1,21],[192,164,1.0,-11],
+    [10,190,1.15,8],[56,186,1.25,-6],[104,192,1.0,16],[148,184,1.2,-13],[188,194,1.1,6]
+  ];
+  function bgDoodles(){
+    var out='';
+    for(var i=0;i<PLACE.length;i++){
+      var p=PLACE[i],d=SH[i%SH.length];
+      out+='<g transform="translate('+p[0]+','+p[1]+') rotate('+p[3]+') scale('+p[2]+') translate(-12,-12)"><path d="'+d+'"/></g>';
+    }
+    return out;
+  }
+  var ART={
+    doodles:null,
+    stars:'<path d="M26 34l1.6 4.4 4.4 1.6-4.4 1.6L26 46l-1.6-4.4L20 40l4.4-1.6z"/>'
+      +'<path d="M78 24l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z"/>'
+      +'<path d="M130 34l1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4z"/>'
+      +'<path d="M180 26l2 5.4 5.4 2-5.4 2-2 5.4-2-5.4-5.4-2 5.4-2z"/>'
+      +'<path d="M22 98l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z"/>'
+      +'<path d="M72 104l1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4z"/>'
+      +'<path d="M126 94l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/>'
+      +'<path d="M182 100l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/>'
+      +'<path d="M30 166l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z"/>'
+      +'<path d="M84 174l1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4z"/>'
+      +'<path d="M138 162l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z"/>'
+      +'<path d="M188 170l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/>',
+    waves:'<path d="M0 34c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 68c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 102c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 136c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 170c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 204c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>'
+      +'<path d="M0 238c16-13 32-13 48 0s32 13 48 0 32-13 48 0 32 13 48 0 32-13 48 0"/>',
+    grid:'<path d="M0 26h240M0 66h240M0 106h240M0 146h240M0 186h240M0 226h240"/>'
+      +'<path d="M26 0v240M66 0v240M106 0v240M146 0v240M186 0v240M226 0v240"/>'
+      +'<circle cx="26" cy="26" r="2.4"/><circle cx="106" cy="66" r="2.4"/><circle cx="186" cy="106" r="2.4"/>'
+      +'<circle cx="66" cy="146" r="2.4"/><circle cx="146" cy="186" r="2.4"/><circle cx="226" cy="226" r="2.4"/>',
+    rings:'<circle cx="40" cy="40" r="13"/><circle cx="40" cy="40" r="25"/>'
+      +'<circle cx="120" cy="40" r="13"/><circle cx="120" cy="40" r="25"/>'
+      +'<circle cx="200" cy="40" r="13"/><circle cx="200" cy="40" r="25"/>'
+      +'<circle cx="80" cy="120" r="13"/><circle cx="80" cy="120" r="25"/>'
+      +'<circle cx="160" cy="120" r="13"/><circle cx="160" cy="120" r="25"/>'
+      +'<circle cx="40" cy="200" r="13"/><circle cx="40" cy="200" r="25"/>'
+      +'<circle cx="120" cy="200" r="13"/><circle cx="120" cy="200" r="25"/>'
+      +'<circle cx="200" cy="200" r="13"/><circle cx="200" cy="200" r="25"/>'
+  };
+  /* op اختياري: الشفافية في الخلفية 0.05، وفي معاينة الصف 0.4 عشان تبان في مربّع ٣٤px. */
+  function bgSvg(id,op,sw){
+    var art=(id==='doodles')?bgDoodles():ART[id];if(!art){return null;}
+    var size=(id==='doodles')?200:240;
+    var body=String(art).split('COL').join(bgTint());
+    var doc='<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">'
+      +'<g fill="none" stroke="'+bgTint()+'" stroke-width="'+(sw||1.25)+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+(op||0.05)+'">'
+      +body+'</g></svg>';
+    return 'url("data:image/svg+xml,'+encodeURIComponent(doc)+'")';
+  }
+  function bgCurrent(){
+    var id=bgStored();
+    return bgById(id)?id:'doodles';
+  }
+  function bgPaint(){
+    var id=bgCurrent(),r=document.documentElement;
+    try{
+      if(id==='none'){r.style.removeProperty('--nvChatBg');}
+      else{r.style.setProperty('--nvChatBg',bgSvg(id));}
+    }catch(e){}
+    r.setAttribute('data-nv-chatbg',id);
+  }
+  function bgBuild(){
+    var card=document.getElementById('nvChatBgCard');if(!card){return;}
+    var keep=card.querySelector('.pad');card.innerHTML='';if(keep){card.appendChild(keep);}
+    var cur=bgCurrent();
+    LIST.forEach(function(m){
+      var row=document.createElement('div');row.className='nvrow'+(m.id===cur?' on':'');
+      row.setAttribute('role','button');row.setAttribute('tabindex','0');
+      var sw=document.createElement('span');sw.className='sw2';
+      var u=(m.id==='none')?null:bgSvg(m.id,0.4,1.5);
+      if(u){sw.style.backgroundImage=u;sw.style.backgroundSize=(m.id==='doodles')?'64px 64px':'100px 100px';}
+      var tx=document.createElement('span');tx.className='nvt';
+      var b=document.createElement('b');b.textContent=m.ar;
+      var sp=document.createElement('span');sp.textContent=m.en;
+      tx.appendChild(b);tx.appendChild(sp);
+      var tk=document.createElement('span');tk.className='tick';tk.textContent='✓';
+      row.appendChild(sw);row.appendChild(tx);row.appendChild(tk);
+      row.onclick=function(){bgApply(m.id,true);};
+      card.appendChild(row);
+    });
+  }
+  function bgApply(id,persist){
+    if(!bgById(id)){id='doodles';}
+    try{if(persist){localStorage.setItem(KEY,id);}}catch(e){}
+    bgPaint();bgBuild();
+    return id;
+  }
+  window.nvChatBg={apply:bgApply,current:bgCurrent,list:function(){return LIST.slice();},byId:bgById,paint:bgPaint,build:bgBuild};
+  try{window.addEventListener('nv-theme',function(){bgPaint();bgBuild();});}catch(e){}
+  bgPaint();
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',bgBuild);}else{bgBuild();}
+})();
 </script>
 </body>
 </html>
