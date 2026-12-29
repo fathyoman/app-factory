@@ -92,6 +92,9 @@ globalThis.Android = {
   (0, eval)(PAGE.slice(ci, end));
 }
 (0, eval)(PAGE.slice(i, j));
+/* حالة الرد في الصفحة متغيّر عام بره الشريحة اللي بنفكّها — التست بيعرّفه عشان يطبّع الكود،
+   مش العكس. (ودي كمان الحالة الطبيعية: مفيش رد شغال.) */
+globalThis.busy = false;
 
 /* ---------- 1) the backup file the restore can read back ---------- */
 {
@@ -293,6 +296,24 @@ globalThis.Android = {
   eq(PAGE.indexOf("restore_data:function()") > 0, true, 'the step line exists for restore');
   eq(PAGE.indexOf("tools:['backup_data','restore_data']") > 0, true, 'both sit in the capability map');
   eq(PAGE.indexOf("{t:'النسخ الاحتياطي والاسترجاع'") < 0, true, 'backup is no longer listed as something the app cannot do');
+}
+
+/* ---------- 10) the restore cannot wipe chats under a live reply ---------- */
+{
+  eq(PAGE.indexOf('function nvBusyGuardRestore(') > 0, true, 'there is a busy guard for restore');
+  const fn = PAGE.slice(PAGE.indexOf('function nvBusyGuardRestore('));
+  const fnBody = fn.slice(0, fn.indexOf('\n}\n'));
+  eq(fnBody.indexOf("typeof busy==='undefined'") > 0, true, 'the guard fails closed when the reply state is unreadable');
+  eq(fnBody.indexOf("if(!busy){return nvToolOk('');}") > 0, true, 'an idle page passes the guard');
+  eq(fnBody.indexOf("confirm(") > 0, true, 'a live reply asks before wiping');
+  const restore = PAGE.slice(PAGE.indexOf('async function nvRestoreData(){'));
+  const body = restore.slice(0, restore.indexOf('\n}\n'));
+  const iGuard = body.indexOf('nvBusyGuardRestore()');
+  const iClear = body.indexOf('await DB.clearAll()');
+  eq(iGuard > 0, true, 'restore calls the guard');
+  eq(iClear > 0, true, 'restore clears the chats');
+  eq(iGuard < iClear, true, 'the guard runs before the clear, not after');
+  eq(body.indexOf('nvBusyGuardRestore()', iGuard + 1) > 0, true, 'the guard is asked again right before the clear');
 }
 
 console.log(failed ? ('\n' + failed + ' FAILED') : '\nALL PASS');
