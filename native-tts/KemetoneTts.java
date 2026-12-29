@@ -285,6 +285,9 @@ public class KemetoneTts {
                             long afterStart = System.nanoTime();
                             float[] after = engine.speak(g2p, sentences[i]);
                             long afterMs = (System.nanoTime() - afterStart) / 1000000L;
+                            /* Listen to the same post-filtered signal as normal Nova playback. */
+                            before = KemetonePost.process(before, KemetoneVoice.SAMPLE_RATE, settings);
+                            after = KemetonePost.process(after, KemetoneVoice.SAMPLE_RATE, settings);
 
                             File beforeFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-before.wav");
                             File afterFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-after.wav");
