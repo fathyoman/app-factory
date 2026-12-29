@@ -23465,13 +23465,13 @@ async function dgSelfTest(){
     var url='';try{url=String(files[0][1]||'');}catch(e){}
     var host='';try{host=new URL(url).host;}catch(e){host='';}
     if(!url||!host){return {ok:false,why:'رابط أول ملف تنزيل مش صالح: '+String(url).slice(0,60)};}
-    var stored=false;try{stored=!!(await nbGet(files[0][0]));}catch(e){}
+    var stored=false;
     if(typeof fetch!=='function'){return {ok:false,cannot:true,why:'مفيش fetch في البيئة دي، فمش مقيس · '+host};}
     var _t0=Date.now();
     try{
       var r=await fetch(url,{method:'HEAD',cache:'no-store'});
       var len=r.headers.get('content-length')||'?';
-      var why=(r.ok?'الطلب وصل':'الطلب رجع '+r.status)+' · '+host+' · '+len+' بايت · '+(stored?'الملف متخزّن':'مش متخزّن')+' · '+(Date.now()-_t0)+'ms';
+      var why=(r.ok?'الطلب وصل':'الطلب رجع '+r.status)+' · '+host+' · '+len+' بايت · '+(Date.now()-_t0)+'ms';
       return {ok:!!r.ok,why:why,q:host};
     }catch(e){
       return {ok:false,cannot:true,why:'مش مقيس: الطلب فشل ('+String((e&&e.message)||e).slice(0,70)+') · '+host};
