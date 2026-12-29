@@ -22100,7 +22100,7 @@ var DGREPLOG=[];
    blocked it never ran, or ran without measuring: the line names what was missing
    sim     it only ran in the dry-run guard: counted and shown, never added to a pass total
    grey stays as the old spelling of blocked so nothing that already reads .grey breaks. */
-var DGSLABEL={pass:'أخضر',fail:'أحمر',blocked:'متوقف',sim:'محاكاة',run:'بيشتغل',grey:'متوقف'};
+var DGSLABEL={pass:'PASS',fail:'FAIL',missing:'MISSING',blocked:'محجوب',sim:'محاكاة',run:'بيشتغل',grey:'متوقف'};
 function dgStateOf(r){
   if(!r){return '';}
   if(r.state){return r.state;}
@@ -22299,7 +22299,7 @@ function dgReportText(){
   h.push('--- tests ('+_names.length+') ---');
   for(var i=0;i<_names.length;i++){
     var r=DGRES[_names[i]],_st=dgStateOf(r);
-    h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='sim'?'SIMULATED':'BLOCKED')+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
+    h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='sim'?'SIMULATED':(r.prov==='phone'?'MISSING':'BLOCKED'))+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
   }
   var _unrun=[];for(var mi=0;mi<DGMETA.length;mi++){if(DGMETA[mi].t&&!DGRES[DGMETA[mi].t]){_unrun.push(DGMETA[mi].t);}}
   if(_unrun.length){h.push('MISSING :: named in DGMETA with no result: '+_unrun.join(', '));}
@@ -22814,7 +22814,7 @@ function dgDot(name,state,why,fix,qual){
   /* A row that is not green or red says which of the other two it is, in words, next to its
      number. A colour alone cannot tell "the phone said no" from "we never ran it". */
   if(qt){
-    var _tag=(state==='blocked'||state==='sim')?(DGSLABEL[state]+(qual?' · ':'')):'';
+    var _tag=(state==='blocked'||state==='missing'||state==='sim')?(DGSLABEL[state]+(qual?' · ':'')):'';
     qt.textContent=(state!=='run'&&(_tag||qual))?(' · '+_tag+(qual||'')):'';
   }
   wt.textContent=why||'';
@@ -22828,8 +22828,8 @@ function dgDot(name,state,why,fix,qual){
       fx.innerHTML='↳ '+fix+(btn?(' '+btn):'')+nofix;
     }
   }
-  var DGC={run:'#dc2626',pass:'#16a34a',fail:'#dc2626',blocked:'#6b7280',sim:'#d97706',grey:'#6b7280'};
-  var DGT={run:'#fca5a5',pass:'#9ca3af',fail:'#fca5a5',blocked:'#94a3b8',sim:'#fcd34d',grey:'#94a3b8'};
+  var DGC={run:'#dc2626',pass:'#16a34a',fail:'#dc2626',missing:'#6b7280',blocked:'#6b7280',sim:'#d97706',grey:'#6b7280'};
+  var DGT={run:'#fca5a5',pass:'#9ca3af',fail:'#fca5a5',missing:'#94a3b8',blocked:'#94a3b8',sim:'#fcd34d',grey:'#94a3b8'};
   dot.style.background=DGC[state]||'#dc2626';
   dot.style.boxShadow=state==='run'?'0 0 6px #dc2626':'none';
   wt.style.color=DGT[state]||'#fca5a5';
@@ -23341,6 +23341,27 @@ async function dgSelfTest(){
     var ok=!!(window.Android&&Android.setOffline)&&!!chip;
     return {ok:ok,q:(chip?'زرار موجود':'زرار ناقص')+' · الحالة '+(OFF.on?'شغال':'مقفول')+' · الجسر '+((window.Android&&Android.setOffline)?'موجود':'ناقص'),why:'الزرار '+(chip?'موجود':'ناقص')+' | الحالة: '+(OFF.on?'شغال':'مقفول')};
   });
+
+  /* Seven additional phone-control checks in this same self-test. */
+  var phoneDiag=null, phoneStarted=Date.now();
+  try{if(window.Android&&typeof Android.phoneDiagJson==='function')phoneDiag=JSON.parse(String(Android.phoneDiagJson()||'{}'));}catch(e){phoneDiag={error:String((e&&e.message)||e)};}
+  dgDot('ملخص تحكم الهاتف','run','بيفحص ٧ نقاط…');
+  var phoneRows=[];
+  function phoneCheck(n,fn){var t=Date.now(),x;try{x=fn();}catch(e){x={state:'fail',reason:String((e&&e.message)||e),step:'استثناء'};}phoneRows.push({n:n,state:x.state,reason:x.reason,step:x.step||'اكتمل',ms:Date.now()-t});}
+  phoneCheck('١ توجيه الموديل',function(){if(!phoneDiag||phoneDiag.error)return {state:'missing',reason:'MISSING: جسر تشخيص الهاتف غير متاح',step:'phoneDiagJson'};var policy=phoneDiag.routerPolicyAfter||phoneDiag.routerAfter;var ok=!!phoneDiag.offline||!phoneDiag.geminiKeyPresent||policy==='GEMINI';return {state:ok?'pass':'fail',reason:'قبل: '+phoneDiag.routerBefore+' · قرار ModelRouter بعد الإصلاح: '+policy+' · المسار الفعلي: '+phoneDiag.routerAfter+' · وضع بدون إنترنت: '+(phoneDiag.offline?'مفعل':'مغلق')+' · Gemini: '+(phoneDiag.geminiKeyPresent?'مفتاح مسموح وموجود':'غير متاح')+' · '+phoneDiag.localUrl+' '+(phoneDiag.localAlive?'السيرفر شغال':'مفيش سيرفر مستجيب'),step:'ModelRouter.choose ثم NovaNet.isOffline'};});
+  phoneCheck('٢ خدمة الوصول',function(){return phoneDiag&&phoneDiag.serviceEnabled&&phoneDiag.serviceInstance?{state:'pass',reason:'الخدمة مفعّلة وinstance موجودة',step:'NovaAccessibilityService.instance'}:{state:'missing',reason:'محجوب: خدمة الوصول غير مفعّلة أو instance غائبة',step:(phoneDiag&&phoneDiag.serviceStep)||'تحقق من إعدادات إمكانية الوصول'};});
+  phoneCheck('٣ التطبيقات المسموحة',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: القائمة غير متاحة',step:'nova_policy'};return phoneDiag.allowCount>0?{state:'pass',reason:'عدد التطبيقات المسموحة: '+phoneDiag.allowCount,step:'nova_policy.allowed'}:{state:'fail',reason:'مفيش تطبيق مسموح',step:'تحكم نوفا ← التطبيقات المسموحة'};});
+  phoneCheck('٤ جسر agentRun',function(){var ok=!!(window.Android&&typeof Android.agentRun==='function'&&phoneDiag&&phoneDiag.agentRunBridge);return {state:ok?'pass':'fail',reason:ok?'Android.agentRun() متاح':'Android.agentRun() غير متاح',step:'فحص جسر Android'};});
+  phoneCheck('٥ الرؤية وOCR',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: حالة الرؤية غير متاحة',step:'قراءة Android.phoneDiagJson'};var local=visionSt()||{},gemini=!!phoneDiag.geminiVisionReady,ocr=!!local.ready,model=(local.model||local.engine||'غير محدد');var why='Gemini Vision: '+(gemini?'متاح':'غير متاح')+' · موديله: '+(phoneDiag.visionModel||'غير محدد')+' · OCR المحلي: '+(ocr?'ملفاته/محركه جاهز':'غير جاهز')+' · المحرك: '+model+(local.why?' · السبب: '+local.why:'')+' · '+(phoneDiag.visionStep||'')+' · OCR داخل حلقة تحكم الهاتف: '+(phoneDiag.ocrIntegratedInAgentLoop?'موصول':'غير موصول؛ screenOcr موجود لكنه ليس fallback في AgentCore');return {state:(gemini||ocr)?'pass':'missing',reason:why,step:ocr?'NovaVision.statusJson → '+(local.engine||local.model||'محرك OCR'):(phoneDiag.ocrIntegrationNote||phoneDiag.visionStep||local.why||'فحص جسر الرؤية المحلي')};});
+  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: بيانات الأفعال غير متاحة',step:'قراءة قدرات AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});return {state:miss.length?'fail':'pass',reason:'الموجود: '+have.join('، ')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد'),step:'AgentCore.execute(action)'};});
+  phoneCheck('٧ التحقق بعد الفعل',function(){return phoneDiag&&phoneDiag.verifyAfterAction?{state:'pass',reason:phoneDiag.verifyDetail,step:'AgentCore: awaitSettle ثم إعادة screenText ومقارنة النص قبل/بعد'}:{state:'fail',reason:'لا يوجد تحقق فعلي بعد الفعل',step:'AgentCore'};});
+  phoneRows.forEach(function(r){var why=(r.state==='missing'?'MISSING: ':r.state.toUpperCase()+': ')+r.reason+' · الخطوة: '+r.step+' · '+r.ms+'ms';DGRES[r.n]={state:r.state,ok:r.state==='pass',grey:r.state==='missing',why:why,ms:r.ms,q:r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms',prov:'phone'};dgDot(r.n,r.state,why,'',r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms');try{DG.add('phone',r.state==='missing'?'MISSING '+r.n:r.state.toUpperCase()+' '+r.n,why);}catch(e){}});
+  var pp=phoneRows.filter(function(r){return r.state==='pass'}).length,pf=phoneRows.filter(function(r){return r.state==='fail'}).length,pm=phoneRows.filter(function(r){return r.state==='missing'}).length,pt=Date.now()-phoneStarted;
+  var phoneSummary='تحكم الهاتف: '+pp+' pass · '+pf+' fail · '+pm+' missing · '+pt+'ms';
+  dgDot('ملخص تحكم الهاتف',pf?'fail':(pm?'blocked':'pass'),phoneSummary,'',pt+'ms');
+  try{DG.add('phone-summary',phoneSummary);}catch(e){}
+  var phid='dgt_';for(var ph=0;ph<'ملخص تحكم الهاتف'.length;ph++)phid+='ملخص تحكم الهاتف'.charCodeAt(ph).toString(36)+'_';var phrow=document.getElementById(phid);if(phrow&&box)box.insertBefore(phrow,box.firstChild);
+
 
   await dgSkills();
   if(DGOPT.heavy){await dgProbes();}
