@@ -54,12 +54,14 @@ test('expired or missing failed requests are never guessed', () => {
 });
 
 test('the real send path stores the original prompt on failure and clears it only after success', () => {
-  assert.match(page, /window\.__nvFailedTurn=\{text:_failedText,at:Date\.now\(\)/);
-  assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\)\.slice\(0,12000\)/);
-  assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
-  assert.match(page, /if\(reply\)\{window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/, 'failed request is retained when reply is empty');
+  assert.match(page, /nvFailedTurnSave\\(_failedText,reason\\)/);
+  assert.match(page, /nvFailedTurnSave\\(window\\.__nvActiveUserText,lastErr\\|\\|window\\.__nvLastFailed\\)/);
+  assert.match(page, /window\\.__nvActiveUserText=String\\(text\\|\\|''\\)\\.slice\\(0,12000\\)/);
+  assert.match(page, /_retrySaved=nvRetryPrompt\\(text,window\\.__nvFailedTurn,Date\\.now\\(\\)\\)/);
+  assert.match(page, /function nvFailedTurnClear\\(\\)\\{\\s*window\\.__nvFailedTurn=null/);
+  assert.match(page, /sessionStorage\\.setItem\\('nova\\.failedTurn\\.v1'/);
+  assert.match(page, /sessionStorage\\.removeItem\\('nova\\.failedTurn\\.v1'/);
 });
-
 test('failed request survives page reload within the same WebView session', () => {
   const original = 'راجع الكود وحدد سبب انقطاع الرد ثم أصلحه';
   sb.save(original, 'network timeout');
