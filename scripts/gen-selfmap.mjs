@@ -659,14 +659,6 @@ if (CHECK) {
   const sameJson = existsSync(outJson) && readFileSync(outJson, 'utf8') === json;
   const sameMd = existsSync(outMd) && readFileSync(outMd, 'utf8') === md;
   if (!sameJson || !sameMd) {
-    if (!sameJson) {
-      const oldLines = (existsSync(outJson) ? readFileSync(outJson, 'utf8') : '').split('\n');
-      const newLines = json.split('\n');
-      let shown = 0;
-      for (let i = 0; i < Math.max(oldLines.length, newLines.length) && shown < 35; i++) {
-        if (oldLines[i] !== newLines[i]) { console.error('SELF-MAP DIFF line ' + (i + 1) + ': old=' + (oldLines[i] || '<EOF>') + ' new=' + (newLines[i] || '<EOF>')); shown++; }
-      }
-    }
     console.error('self-map is out of date: run node scripts/gen-selfmap.mjs and commit the result');
     console.error(`  ai-agent/selfmap.json ${sameJson ? 'ok' : 'DIFFERENT'}`);
     console.error(`  SELF.md ${sameMd ? 'ok' : 'DIFFERENT'}`);
