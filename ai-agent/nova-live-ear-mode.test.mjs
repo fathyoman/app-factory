@@ -81,7 +81,7 @@ test('local Live receives an utterance and closes it through on-device ASR',()=>
 });
 
 test('Nova speech can be interrupted while Live remains active',()=>{
- const barge=block('function nvBargeWindowStart','function nvBargeWindowStop');
+ const barge=block('function nvBargeWindowStart(){','function nvBargeSpeaking(){');
  assert.match(barge,/__nvBargeWin=true/);
  assert.match(page,/if\(liveState==='speaking'\)\{try\{stopSpeech\(\);\}/);
  assert.match(page,/setLiveState\('listening'\)/);
@@ -90,7 +90,7 @@ test('Nova speech can be interrupted while Live remains active',()=>{
 test('stopping and restarting Live releases every microphone owner',()=>{
  const close=block('function glClose(){','async function glOpen(){');
  const end=block('window.endLive=endLive=function(){','window.liveMute=liveMute=function(){');
- assert.match(close,/GL\.stream\.getTracks\(\)\.forEach\(function\(t\)\{t\.stop\(\)\}\)/);
+ assert.match(close,/GL\.stream\.getTracks\(\)\.forEach\(function\(t\)\{t\.stop\(\);\}\)/);
  assert.match(end,/Mic\.abort\('live-stop'\)/);
  assert.match(end,/glClose\(\)/);
  assert.match(page,/window\.novaLiveToggle=function\(\)/);
@@ -105,4 +105,12 @@ test('Gemini-to-local fallback preserves one completed request without duplicate
  assert.match(handle,/GL\.turnDone/);
  assert.match(page,/GL\.inT='';GL\.outT='';/);
  assert.match(page,/novaLiveLocal\(GLS\.err/);
+});
+
+
+test('Live button exposes the five Arabic states and Ready persists until mic frames arrive',()=>{
+ assert.match(page,/LIVE_BTN_TXT=\{ready:'جاهز',listening:'بيسمع',thinking:'بيفكر',speaking:'بيتكلم',muted:'وقف'\}/);
+ assert.match(page,/setLiveState\('ready'\);glBadge/);
+ assert.doesNotMatch(page,/setTimeout\(glListenState,180\)/);
+ assert.match(page,/if\(liveState==='ready'\)\{setLiveState\('listening'\);\}/);
 });
