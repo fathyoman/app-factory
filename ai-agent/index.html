@@ -3880,6 +3880,11 @@ function abandonJob(id){
    في NovaBrain.kt)، فالتوليد بيكمّل في الخلفية من غير ما يعطّل حد — وده اللي بيبان لفتحي:
    السؤال اللي بعده مابيتزنقش ورا المهمة القديمة. */
 function nvAbortTurn(){
+  /* أوقف طلب الشبكة السحابي نفسه كمان؛ إلغاء الواجهة وحده كان يسيب fetch القديم شغالًا. */
+  var ctrl=null;
+  try{ctrl=window.__nvProviderAbort||null;}catch(e){ctrl=null;}
+  if(ctrl){try{ctrl.abort();}catch(e){}}
+  try{if(window.__nvProviderAbort===ctrl){window.__nvProviderAbort=null;}}catch(e){}
   var id=NV_JOB_ID;
   if(id){abandonJob(id);NV_JOB_ID=0;}
   return id;
@@ -15645,6 +15650,8 @@ async function send(source){
      (فتحي، ٢٤ ديسمبر: «بيقولي جرّب تاني، ولما يرجع بيقولي إيه آخر حاجة كانت»). */
   if(!NV_TURN_GUARD.enter()){
     try{await nvKeepPartialReply('new message mid-reply');}catch(e){}
+    /* الرسالة الجديدة تلغي fetch القديم فعليًا قبل أن تبدأ، بدل ترك طلبين يتنافسا على الشبكة. */
+    try{var _oldAbort=window.__nvProviderAbort;if(_oldAbort){_oldAbort.abort();window.__nvProviderAbort=null;}}catch(e){}
     try{CHATGEN++;}catch(e){}
     try{NV_TURN_GUARD.leave();}catch(e){}
     if(!NV_TURN_GUARD.enter()){try{nvLog('t','turn refused after handoff');}catch(e){}return;}
@@ -16815,6 +16822,7 @@ function nvTurnPrompt(p){
        من غير ده، المهلة كانت بتعرض رسالة بس والمزوّد يفضل شغال (فتحي شاف ٧٣ ثانية). */
     var __nvCtl=null;
     try{if(typeof AbortController!=='undefined'){__nvCtl=new AbortController();}}catch(e){__nvCtl=null;}
+    try{window.__nvProviderAbort=__nvCtl;}catch(e){}
     window.__nvTurnDone=0;
     window.__nvTurnAborted=0;
     window.__nvTurnFirst=0;
@@ -17292,7 +17300,7 @@ function nvTurnPrompt(p){
   /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
   if(nvUserDragging()){window.__nvUserPinned=nvAtBottom();}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
-  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
+  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(window.__nvProviderAbort===__nvCtl){window.__nvProviderAbort=null;}}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
