@@ -40,7 +40,7 @@ class EgyptianTtsDeviceBenchmark {
                 assertTrue("WAV missing: $target", target.isFile && target.length() > 44)
             }
             File(outputDir, "benchmark.csv").writeText(
-                "model_open_ms,$openMs\n" + rows.joinToString("\n") + "\n"
+                "model_open_ms,$openMs\nfirst_audio_total_ms,${openMs + firstGenerationMs}\nfirst_audio_under_1s,${openMs + firstGenerationMs < 1000}\n" + rows.joinToString("\n") + "\n"
             )
             assertTrue("first warm-up synthesis must finish; inspect benchmark.csv for the <1s target",
                 rows.size == 6)
