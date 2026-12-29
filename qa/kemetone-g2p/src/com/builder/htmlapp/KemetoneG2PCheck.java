@@ -110,6 +110,18 @@ public final class KemetoneG2PCheck {
         check(counting.rules.containsKey("ج>ɡ") && counting.rules.containsKey("ق>ʔ"),
                 "العدادات سجلت القاعدتين: " + counting.stats());
 
+        /* ---- Cairene vowel marks are applied from a reviewed offline lexicon ---- */
+        String egyptian = KemetoneArabicTashkeel.applyEgyptian(
+                "إزيك يا نوفا، عاملة إيه النهارده؟ افتحيلي التطبيق ده، واستني لحد ما يشتغل.");
+        check(egyptian.contains("إِزَّيَّكْ") && egyptian.contains("النَّهارْدَه"),
+                "الكلمات المصرية المعروفة بتاخد تشكيلها: " + egyptian);
+        check(egyptian.contains("اِفْتَحِيلي") && egyptian.contains("يِشْتَغِل"),
+                "الأفعال المصرية بتاخد الحركات المناسبة: " + egyptian);
+        check(egyptian.contains("،") && egyptian.contains("؟"),
+                "التشكيل بيحافظ على علامات الوقف");
+        check(KemetoneArabicTashkeel.applyEgyptian("اسم غير معروف").equals("اسم غير معروف"),
+                "الكلمة غير الموجودة في القاموس بتفضل زي ما هي بدل تخمين تشكيل غلط");
+
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);
             System.exit(1);
