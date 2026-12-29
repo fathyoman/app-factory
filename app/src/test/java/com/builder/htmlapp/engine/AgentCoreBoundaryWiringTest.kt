@@ -32,4 +32,10 @@ class AgentCoreBoundaryWiringTest {
         assertTrue(page.contains("sys+='\\n\\n'+nvm"))
         assertTrue(page.contains("nvSendCarriesMemory=true"))
     }
+    @Test fun screenImagesAreRequestedOnlyWhenTheModelPrivacyGateAllowsThem() {
+        val src = source("app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt")
+        assertTrue(src.contains("vision != null && vision.canUseImage()"))
+        assertTrue(src.contains("ui.screenshotBase64(vision.providerLabel())"))
+    }
+
 }
