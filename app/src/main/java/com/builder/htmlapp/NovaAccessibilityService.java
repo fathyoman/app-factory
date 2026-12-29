@@ -142,7 +142,8 @@ public class NovaAccessibilityService extends AccessibilityService {
     public synchronized String screenshotForProvider(String provider) {
         if (Build.VERSION.SDK_INT < 34) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !allowedNow(root)) return null;
+        if (root == null || !allowedNow(root) || root.getPackageName() == null ||
+                com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.isSensitivePackage(root.getPackageName().toString())) return null;
         if (root.getPackageName() == null ||
                 !root.getPackageName().toString().equals(lastRenderedPackage) ||
                 lastRenderEventMs != lastEventMs) return null;
@@ -169,7 +170,8 @@ public class NovaAccessibilityService extends AccessibilityService {
             if (lastEventMs != captureEventMs || afterCapture == null ||
                     afterCapture.getPackageName() == null ||
                     !capturePackage.equals(afterCapture.getPackageName().toString()) ||
-                    !allowedNow(afterCapture)) return null;
+                    !allowedNow(afterCapture) ||
+                    com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.isSensitivePackage(capturePackage)) return null;
             Bitmap bitmap = shot[0];
             Canvas canvas = new Canvas(bitmap);
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();

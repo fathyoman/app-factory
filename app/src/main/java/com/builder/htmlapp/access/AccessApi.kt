@@ -210,9 +210,16 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
                     .put("step", e.step)
             )
         }
+        /* Actual transport facts: READY alone does not prove wireless debugging is connected. */
+        val transports = JSONObject()
+            .put("wireless_debugging", JSONObject().put("paired", live.bridgePaired).put("connected", live.bridgeConnected))
+            .put("shizuku", JSONObject().put("ready", live.shizukuReady))
+            .put("root", JSONObject().put("ready", live.rootReady))
+            .put("accessibility", JSONObject().put("enabled", live.accessibilityOn))
         return JSONObject()
             .put("capabilities", arr)
             .put("summary", JSONObject(CapabilityRegistry.summary(live)))
+            .put("transports", transports)
             .toString()
     }
 

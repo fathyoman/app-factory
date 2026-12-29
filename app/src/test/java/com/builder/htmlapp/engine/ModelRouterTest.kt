@@ -1,6 +1,7 @@
 package com.builder.htmlapp.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +51,38 @@ class ModelRouterTest {
         } catch (e: IllegalStateException) {
             assertTrue(e.message.orEmpty().contains("بدون إنترنت"))
         }
+    }
+
+    private class FakeImage(
+        private val reply: String,
+        private val imageAllowed: Boolean = true,
+        private val imageSucceeded: Boolean = true
+    ) : ImageModelClient {
+        var imageCalls = 0
+        var textCalls = 0
+        override fun decide(system: String, user: String): String { textCalls++; return reply }
+        override fun decideWithImage(system: String, user: String, imageBase64: String): String { imageCalls++; return reply }
+        override fun canUseImage(): Boolean = imageAllowed
+        override fun lastImageRequestSucceeded(): Boolean = imageSucceeded
+    }
+
+    @Test fun failedRemoteVisionFallsBackAndIsNotReportedAsSuccess() {
+        val remote = FakeImage("فشل الاتصال بمزوّد النموذج: timeout", imageSucceeded = false)
+        val local = Fake("local answer")
+        val client = ModelRouter.VisionFallbackClient(remote, local)
+        assertEquals("local answer", client.decideWithImage("s", "u", "image"))
+        assertFalse(client.lastImageRequestSucceeded())
+        assertEquals(1, remote.imageCalls)
+    }
+
+    @Test fun unreadableForegroundDoesNotSendScreenImage() {
+        val remote = FakeImage("remote answer")
+        val local = Fake("local answer")
+        val client = ModelRouter.GuardedVisionClient(remote, local) { null }
+        assertFalse(client.canUseImage())
+        assertEquals("local answer", client.decideWithImage("s", "u", "image"))
+        assertEquals(0, remote.imageCalls)
+        assertEquals(1, local.let { 1 })
     }
 
     @Test fun geminiFailureFallsBackToLocal() {
