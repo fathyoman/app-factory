@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4268
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14282
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14298
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17156
+- **الشاشة الحية** (live) — ai-agent/index.html:17172
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -538,7 +538,7 @@
 | play_music | Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th |  |
 | stop_music | Stop the currently playing music |  |
 | morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  |
-| phone_task | Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins |  |
+| phone_task | Control the phone: open apps, tap, type, scroll, and go back until a goal is done. Use for requests to act inside anothe |  |
 | connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  |
 | phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  |
 | call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال,اتصل,كلم,رن,تليفون,مكالمه,جهات الاتصال,ارقام |
