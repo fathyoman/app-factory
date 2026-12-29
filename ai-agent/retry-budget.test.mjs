@@ -16,34 +16,25 @@ function grab(name) {
 }
 
 test('provider retries share one wait budget for the same send turn', () => {
-  let now = 1000, resets = 0;
   const box = {
-    Date: { now: () => now },
+    Date: { now: () => 1000 },
     window: null,
     __nvB: { t0: 0, wait: 0 },
-    __nvAct: { last: 0 },
-    nvBudgetInit() {
-      resets++;
-      this.__nvB.t0 = now;
-      this.__nvB.wait = 0;
-      this.__nvAct.last = now;
-      return this.__nvB;
-    }
+    __nvAct: { last: 0 }
   };
   box.window = box;
   vm.createContext(box);
+  vm.runInContext("var resets=0; function nvBudgetInit(){resets++;__nvB.t0=Date.now();__nvB.wait=0;__nvAct.last=__nvB.t0;return __nvB;}", box);
   vm.runInContext(grab('nvBudgetForTurn'), box);
   box.nvBudgetForTurn(1000);
   box.__nvB.wait = 25000;
-  now += 25000;
   box.nvBudgetForTurn(1000);
   assert.equal(box.__nvB.wait, 25000, 'same turn reset its accumulated wait');
-  assert.equal(resets, 1, 'same turn initialized more than once');
+  assert.equal(box.resets, 1, 'same turn initialized more than once');
   box.nvBudgetForTurn(26000);
   assert.equal(box.__nvB.wait, 0, 'new send turn did not get a fresh budget');
-  assert.equal(resets, 2, 'new turn did not initialize exactly once');
+  assert.equal(box.resets, 2, 'new turn did not initialize exactly once');
 });
-
 test('the request initializes its budget once, before the first provider attempt', () => {
   assert.match(page, /window\.__nvTurnStartAt=Date\.now\(\);\s*nvBudgetForTurn\(window\.__nvTurnStartAt\);/);
   assert.match(page, /nvBudgetForTurn\(window\.__nvTurnStartAt\);\s*\/\* ٢٦ ديسمبر \(بوابة v152\)/);
