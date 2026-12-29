@@ -48,7 +48,8 @@ class EgyptianTts(
     fun synthesizeToFile(text: String, output: File = File(context.cacheDir, "nova-egyptian.wav")): EgyptianAudio {
         require(text.isNotBlank()) { "النص فاضي" }
         val started = System.nanoTime()
-        val ipa = phonemizer.toKemeToneIpa(normalizeArabic(text))
+        val spoken = KemetoneNumbers.normalize(normalizeArabic(text))
+        val ipa = phonemizer.toKemeToneIpa(spoken)
         require(ipa.isNotBlank()) { "النص لم ينتج أصواتًا مصرية قابلة للنطق" }
         val raw = model.synthesizeIpa(ipa)
         require(raw.isNotEmpty()) { "نموذج الصوت رجّع ملفًا فارغًا" }
@@ -84,6 +85,15 @@ class EgyptianTts(
     }
 
     override fun close() = model.close()
+
+    companion object {
+        /** Opens the real KemeTone ONNX graphs. Supply an arz/espeak phonemizer callback. */
+        @JvmStatic fun open(context: Context, modelDir: File, phonemizer: EgyptianPhonemizer,
+                            settings: EgyptianTtsSettings = EgyptianTtsSettings()): EgyptianTts {
+            require(KemetoneModelInstaller.isInstalled(modelDir)) { "KemeTone model is not installed or failed SHA-256 verification" }
+            return EgyptianTts(context, KemetoneOnnxModel.open(context, modelDir), phonemizer, settings)
+        }
+    }
 
     private fun writeWav(file: File, samples: FloatArray, rate: Int) {
         file.parentFile?.mkdirs()
@@ -125,7 +135,6 @@ class EgyptianTts(
 
     private fun normalizeArabic(s: String): String = s
         .replace('\u0640'.toString(), "")
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
         .replace(Regex("\\s+"), " ")
         .trim()
 }
