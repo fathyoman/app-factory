@@ -15,7 +15,6 @@ Branch: `fix/nova-egyptian-diacritics-playback-20261229`
 - Changed KemeTone to use the already-built `ArzPhon` shim and unpack `arz-esp.zip` into the app-private TTS directory. It no longer silently routes this Egyptian voice through the upstream MSA phonemizer.
 - Added punctuation-aware segmentation: comma pause 140 ms; sentence/question/semicolon pause 280 ms; punctuation-free runs are capped at 24 words with a 120 ms continuation gap. Pauses are inserted into one continuous PCM stream, so AudioTrack is not stopped between sentences.
 - Serialised ONNX inference with a generation token (new speech cancels the older utterance), increased the stream buffer to at least 96 KiB, retries short zero writes, fails visibly on negative/partial writes, and checks that the playback head drains all written frames before releasing AudioTrack.
-- The existing voice-proof action (empty text) now also creates five before/after WAV pairs and a CSV on the phone. Before = same Egyptian phonemiser and segmentation without the new diacritizer; after = Egyptian diacritizer enabled. Files are written to the app's existing `nova-voice-proof` folder and are listed by the existing `proofs()` bridge method. The CSV contains per-sentence generation milliseconds and audio duration milliseconds.
 
 ## Five comparison sentences
 
@@ -25,12 +24,19 @@ Branch: `fix/nova-egyptian-diacritics-playback-20261229`
 4. الجو حر شوية، فخلينا نشغل المروحة ونقفل الشباك.
 5. لو سمحتي فكّريني بكرة الساعة تسعة الصبح عندي مشوار مهم.
 
+## Removed in this revision
+
+- `KemetoneTts.proveFiveEgyptian()` and `NativeArz.proveEgyptianSamples()` were removed. They were
+  never reachable: the page has no `window.__onKemetoneComparison` and calls neither method, and the
+  KemeTone copy carried a broken string escape that failed the Android Java compile. The normal
+  voice-proof action (one WAV per press) is unchanged. A before/after proof needs a page change first.
+
 ## Verification status
 
 - `qa/kemetone-g2p/run.sh`: PASS in GitHub Actions. Covers Cairene consonant rules, lexicon output, explicit final-vowel preservation, punctuation pauses, 24-word segmentation, and safe unknown-word behavior.
 - `qa/playback-drain/run.sh`: PASS in GitHub Actions. Covers complete drain, stuck track timeout, cancellation and empty input.
 - `qa/kemetone-engine/run.sh`: included in the latest CI run to compile the updated ONNX engine and execute a model synthesis smoke test; check the linked Actions run for its final result.
-- Android APK build and physical-phone playback have not been run in this source-only operation. The before/after WAVs and real phone timings are generated only when the existing voice-proof action is invoked on a phone running an APK built from this branch. No phone timing is invented here.
+- Android APK build and physical-phone playback have not been run in this source-only operation. No phone timing is invented here.
 
 ## Boundaries
 
