@@ -33,6 +33,30 @@ test('الجسر بيطلّع المساحة وينضّف بالاسم الصح'
     assert.ok(html.includes("nvB('" + m + "')"), 'الصفحة مش بتاخد ' + m + ' من nvB');
   }
 });
+/* ٢٩ ديسمبر (فتحي): «قائمة بالحاجات اللي فوق، حجم كل واحدة جنبها، وزر مسح لكل واحدة،
+   وزر امسح كل المؤقت». الشاشة كانت بتعرض أحجام الفئات بس، والمسح كان تجميعي. */
+test('كل جزء مؤقت ليه سطر بحجمه وزرار مسحه، والمسح التجميعي واضح باسمه', () => {
+  const body = fnBody('nvStorageRefresh');
+  assert.match(html, /var NV_ST_PARTS=\{/, 'مفيش قايمة أجزاء مؤقتة في الصفحة');
+  assert.match(body, /j\.parts/, 'الشاشة مش بتقرا أحجام الأجزاء من الجسر');
+  assert.match(body, /nvStorageDeletePart\(/, 'مفيش زرار مسح لكل جزء');
+  assert.match(body, /امسح كل المؤقت/, 'زرار المسح التجميعي مش واضح إنه بيمسح الكل');
+
+  const del = fnBody('nvStorageDeletePart');
+  assert.match(del, /nvB\('storageDeletePart'\)/, 'الصفحة مش بتنادي الجسر');
+  assert.match(del, /window\.confirm/, 'مفيش تأكيد قبل مسح جزء');
+  assert.match(del, /nvStMb\(bytes\)/, 'التأكيد مش بيقول الحجم اللي هيتحرر');
+  assert.match(del, /nvStorageRefresh\(\)/, 'الشاشة مش بتتحدّث بعد المسح');
+});
+
+test('الجسر عنده storageDeletePart وبيحرسه trusted وبيرفض أي مفتاح مش معروف', () => {
+  assert.match(brain, /@JavascriptInterface\s*\n\s*fun storageDeletePart\(key: String\)[\s\S]{0,200}trusted\.ok\(\)/,
+    'storageDeletePart مش على الجسر أو من غير trusted');
+  assert.match(brain, /StoragePlan\.PART_KEYS\.contains\(k\)/, 'الجسر مش بيتحقق من اسم الجزء');
+  assert.match(plan, /val PART_KEYS = listOf\("models", "cache", "logs", "apk", "sufi"\)/, 'قايمة الأجزاء مش في StoragePlan');
+  assert.match(plan, /fun groupParts\(/, 'مفيش تجميع للمؤقتات بالجزء');
+});
+
 
 test('الصف والزرار موجودين والزرار بيقول كام هيتحرر قبل الدوس', () => {
   assert.ok(html.includes('onclick="nvStorageOpen()"'), 'مفيش صف للمساحة في الإعدادات');
