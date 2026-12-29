@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، liveTr، جرّب، go، امسح، تصدير، امسح، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4303
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14417
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14453
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17382
+- **الشاشة الحية** (live) — ai-agent/index.html:17418
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -492,7 +492,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (98)
+## الأدوات (100)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -593,6 +593,8 @@
 | my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
 | nova_storage_scan | فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا. |  |
 | nova_storage_delete_candidate | بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قو |  |
+| nova_storage_parts | أجزاء المساحة المؤقتة بأحجامها وعدد ملفاتها: كاش المحرك، بقايا الموديلات، اللوجات القديمة، APK قديم، نسخ المكتبة. لا يحذ |  |
+| nova_storage_part_delete | امسح جزءًا مؤقتًا واحدًا بعد أن يقول المستخدم أي جزء وبعد تأكيده على الشاشة. بيرجّع الحجم اللي اتحرّر. مش للنماذج الشغال |  |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.

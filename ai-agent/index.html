@@ -6925,6 +6925,8 @@ var TOOLS=[{function_declarations:[
  {name:'my_tools',description:'List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. Built-in tools are never touched.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'list or delete'},query:{type:'STRING',description:'the tool name, for delete'}},required:['action']}},
  {name:'nova_storage_scan',description:'فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا.',parameters:{type:'OBJECT',properties:{}}},
  {name:'nova_storage_delete_candidate',description:'بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قواعد البيانات.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'مسار الملف من التقرير'}},required:['path']}},
+ {name:'nova_storage_parts',description:'أجزاء المساحة المؤقتة بأحجامها وعدد ملفاتها: كاش المحرك، بقايا الموديلات، اللوجات القديمة، APK قديم، نسخ المكتبة. لا يحذف شيئًا. استخدمها لما يسأل «شوفي المساحة» أو «إيه اللي واكل المساحة».',parameters:{type:'OBJECT',properties:{}}},
+ {name:'nova_storage_part_delete',description:'امسح جزءًا مؤقتًا واحدًا بعد أن يقول المستخدم أي جزء وبعد تأكيده على الشاشة. بيرجّع الحجم اللي اتحرّر. مش للنماذج الشغالة ولا المكتبة.',parameters:{type:'OBJECT',properties:{key:{type:'STRING',description:'مفتاح الجزء من nova_storage_parts: cache أو models أو logs أو apk أو sufi'}},required:['key']}},
 ]}];
 /* ===== خريطة القدرات =====
    مصدر واحد للحقيقة: كل أداة في TOOLS ليها سطر هنا، ومفيش سطر هنا من غير أداة.
@@ -6940,7 +6942,7 @@ var CAP_GROUPS=[
  {t:'الكتب والمراجع',tools:['study_doc','salma_search'],u:'تقرا مرجع هو حفظه في التطبيق أو تسرد المراجع المحفوظة',n:'المراجع اللي حفظها بنفسه بس؛ ومقاطع كتب التصوف بتيجي لوحدها لما يطلب الكتاب'},
  {t:'المهارات',tools:['save_skill'],u:'تكتب المهارة اللي تطلبها هي في ملف نصي في مكتبتها (متى تُستخدم · خطوات · أمثلة · تحذيرات)، وتحمّلها وتستخدمها لما الموقف يناسبها — والنص بس، مفيش كود بيتنفذ'},
  {t:'الموبايل',tools:['download_model','download_library','list_apps','see_toggle','connect_phone','phone_control','send_telegram','notify','toast','speak','open_app','phone_task','call_contact','take_photo','fill_form','flashlight','set_volume','play_music','stop_music','device_info','now','net_check','add_place_alert','morning_summary'],u:'إشعار، كلام بصوت، فتح تطبيق، اتصال من جهات الاتصال بيفتح شاشة الاتصال وهو يدوس، صورة من الكاميرا تتحط في المحادثة، تعبئة فورم في تطبيق تاني بموافقة كل خانة، فلاش وصوت وموسيقى، معلومات الجهاز والوقت والشبكة، تنبيه مكان، ملخص الصبح',n:'صوت نوفا بيرجع لصوت النظام لو حصته خلصت؛ فتح تطبيق محتاج اسم الباكدج بالظبط؛ الاتصال محتاج إذن قراءة جهات الاتصال والمستخدم هو اللي يدوس اتصال؛ الكاميرا محتاجة إذن الكاميرا؛ المهمة على الموبايل محتاجة خدمة إمكانية الوصول من «تحكم نوفا» وموافقته كل مرة؛ تنبيه المكان محتاج إذن الموقع والتطبيق مفتوح'},
- {t:'الملفات',tools:['create_file','read_file','nova_storage_scan','nova_storage_delete_candidate'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
+ {t:'الملفات',tools:['create_file','read_file','nova_storage_scan','nova_storage_delete_candidate','nova_storage_parts','nova_storage_part_delete'],u:'تعمل ملف نصي وتحفظه في التنزيلات، وتقرا ملف نصي من الموبايل — بمسار مباشر لو الإذن مفتوح، أو بإنه يختاره من منتقي النظام',n:'المسار المباشر محتاج إذن «الوصول لكل الملفات»؛ من غير الإذن بتشتغل بالاختيار بس'},
  {t:'الرسايل والمشاركة',tools:['send_whatsapp','send_sms','send_email','share_text','copy_text','open_link','voice_note'],u:'تجهّز رسالة واتساب أو SMS أو إيميل وهو يبعتها بنفسه، تشارك نص، تنسخ، تفتح لينك، وتبعته فويس نوت بصوتك في المحادثة',n:'الرسالة بتتفتح جاهزة وهو اللي يدوس إرسال، مش انت؛ والفويس نوت بيتحفظ في التطبيق ويشتغل من غير ما تقرا نفس الكلام بصوت تاني'},
  {t:'الإنترنت',tools:['search_web','open_url','research'],u:'بحث في النت وقراية صفحة بمصدرها: بترجع دليل الجلب (كود الحالة وحجم الرد والعنوان) ولو فشلت بتقول ليه، وأداة research اللي بتدوّر وتقرا وترجع إجابة بمصادرها في خطوة واحدة',n:'محتاجة نت. ومابتقراش: الصفحات اللي محتاجة تسجيل دخول، ولا اللي بتبني نفسها بالجافاسكريبت، ولا ملفات PDF — وبتقول السبب بدل ما تخمّن. وأول قراية من موقع جديد بتسأل فتحي مرة واحدة'},
  {t:'الشغل والتنظيم',tools:['project_new','project_task','project_status','project_log','time_log','time_report','weekly_report'],u:'مشاريع ومهامها وسجلها، وتسجيل وقت وتقرير أسبوعي'},
@@ -9575,6 +9577,40 @@ async function novaY(name,a){
 }
 function novaX(name,a){
   a=a||{};
+  /* أجزاء المساحة: نفس التجميع اللي شاشة المساحة بتستخدمه، عشان الأرقام ماتكدبش (٢٩ ديسمبر). */
+  if(name==='nova_storage_parts'){
+    if(!window.NovaBrain||!NovaBrain.storageJson){return nvToolFail('missing_bridge','قراءة المساحة مش متاحة في النسخة دي.');}
+    var sj;try{sj=JSON.parse(NovaBrain.storageJson()||'{}');}catch(e){return nvToolFail('tool_error','فشل قراءة المساحة.');}
+    if(sj.error){return nvToolFail('tool_error',sj.error);}
+    var pj=sj.parts||{};
+    var nm={cache:'كاش المحرك',models:'بقايا موديلات نازلة',logs:'لوجات قديمة',apk:'APK قديم مجهّز',sufi:'نسخ قديمة من المكتبة'};
+    var mb=function(b){return (Math.round(Number(b||0)/1048576*10)/10)+' ميجا';};
+    var out=['أجزاء المساحة المؤقتة:'];
+    ['cache','models','logs','apk','sufi'].forEach(function(k){
+      var v=pj[k]||{};
+      out.push('• '+nm[k]+': '+(v.count?(mb(v.bytes)+' ('+v.count+' ملف)'):'فاضي'));
+    });
+    out.push('المتاح على الموبايل: '+(sj.freeMb>=0?sj.freeMb+' ميجا':'مش معروف'));
+    out.push('لو عايز تمسح جزء قول اسمه وأنا أأكد معاك قبل المسح.');
+    return nvToolOk(out.join('\n'));
+  }
+  if(name==='nova_storage_part_delete'){
+    var pk=String(a.key||'').trim();
+    var kn={cache:'كاش المحرك',models:'بقايا الموديلات',logs:'اللوجات القديمة',apk:'الـAPK القديم',sufi:'نسخ المكتبة القديمة'};
+    if(!kn[pk]){return nvToolFail('bad_arg','جزء غير معروف. الأجزاء: cache, models, logs, apk, sufi');}
+    if(!window.NovaBrain||!NovaBrain.storageDeletePart){return nvToolFail('missing_bridge','مسح الأجزاء مش متاح في النسخة دي.');}
+    var info='';
+    try{var sj2=JSON.parse(NovaBrain.storageJson()||'{}');var pv=(sj2.parts||{})[pk]||{};
+      info='حجمه '+(Math.round(Number(pv.bytes||0)/1048576*10)/10)+' ميجا في '+(pv.count||0)+' ملف.';
+    }catch(e){}
+    if(!window.confirm('تمسح '+kn[pk]+'؟\n'+info+'\n\nالحذف نهائي. النماذج الشغالة والمكتبة مش من ضمنه.')){return nvToolFail('denied','المسح اتلغى — مفيش حاجة اتمسحت.');}
+    var res=String(NovaBrain.storageDeletePart(pk)||'');
+    var rj;try{rj=JSON.parse(res);}catch(e){return nvToolFail('tool_error',res||'فشل المسح');}
+    if(!rj.ok){return nvToolFail('tool_error',rj.why||'فشل المسح');}
+    try{DG.add('storage','مسح جزء '+pk+' حرّر '+rj.freed+' بايت من '+rj.count+' ملف');}catch(e){}
+    return nvToolOk('امسح '+kn[pk]+' — اتحرّر '+(Math.round(Number(rj.freed||0)/1048576*10)/10)+' ميجا.');
+  }
+
   if(name==='nova_storage_delete_candidate'){
     var candidatePath=String(a.path||'');
     if(!candidatePath||!window.confirm('تمسح الملف المؤقت ده؟\n'+candidatePath+'\n\nالحذف نهائي، ومسموح فقط للملفات المؤقتة القديمة التي ظهرت كقابلة للمسح.')){return nvToolFail('denied','المسح اتلغى أو لم يتم تأكيده.');}
@@ -9719,7 +9755,7 @@ var GATEKIND={
   /* ما بيغيّرش حاجة */
   /* كتابة في تطبيق تاني: تتشال بالتعديل، لكن البوابة الأصلية بتسأل كل مرة برضه. */
   fill_form:'reversible',
-  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',nova_storage_scan:'read',nova_storage_delete_candidate:'write',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
+  day_digest:'read',capabilities:'read',selfmap:'read',research:'read',read_file:'read',nova_storage_scan:'read',nova_storage_delete_candidate:'write',nova_storage_parts:'read',nova_storage_part_delete:'write',self_check:'read',recall:'read',inspect_screen:'read',calc:'read',now:'read',device_info:'read',search_web:'read',list_notes:'read',my_tools:'read',
   whatsapp_summary:'read',list_tasks:'read',list_reminders:'read',list_routines:'read',compare_text:'read',
   connect_phone:'change',phone_control:'change',
   kb_search:'read',salma_search:'read',decision_search:'read',stats_summary:'read',monte_carlo:'read',redact_text:'read',
