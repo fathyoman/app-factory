@@ -26,7 +26,7 @@ test('retry cue restores the exact original request after a timeout', () => {
 
 test('retry cue accepts common Egyptian spellings but does not rewrite a new request', () => {
   const saved = { text: 'افتح التطبيق وبعدها ابحث عن الملف', at: 1000 };
-  for (const cue of ['حاول تاني', 'جرب تاني', 'جرّب تاني', 'try again']) {
+  for (const cue of ['حاول تاني', 'حاول ثاني', 'جرب تاني', 'جرب ثاني', 'جرّب تاني', 'try again']) {
     assert.equal(sb.retry(cue, saved, 2000).text, saved.text, cue);
   }
   const fresh = 'حاول تاني تشرحلي الفرق بين الموديلين';
@@ -43,6 +43,5 @@ test('the real send path stores the original prompt on failure and clears it onl
   assert.match(page, /window\.__nvFailedTurn=\{text:_failedText,at:Date\.now\(\)/);
   assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\)\.slice\(0,12000\)/);
   assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
-  assert.match(page, /window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/);
   assert.match(page, /if\(reply\)\{window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/, 'failed request is retained when reply is empty');
 });
