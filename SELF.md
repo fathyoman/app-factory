@@ -15,13 +15,13 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 18 شاشة · 202 زرار · 18 جسر · 30 صلاحية · 134 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 215 زرار · 18 جسر · 30 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
-## الشاشات وأزرارها (18)
+## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — of" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
   - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
+  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، nvPlus، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
 - **nvStBox** (nvStBox) — class="rt"> المساحة بنشك على المساحة… <button onclick="nvStorageRefresh()" style="b
   - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، حدّث الحالة
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
@@ -32,6 +32,9 @@
 - **memPage** (memPage) — 16px;font-weight:700;background:#4f8cff;color:#fff">حفظ <svg viewBox="0 0 24 24" width="24
   - أزرار: نزّل الموديل، فحص ذاتي، امسح الذاكرة، أضف
 - **camBox** (camBox) — i" aria-label="نوفا"> <div id="camBox" style="display:none;position:fixed;inset:0;backgrou
+- **nvKeySheet** (nvKeySheet) — width="6.2" height="6.2" rx="1.8"/> بدون مفتاح <
+  - أزرار: افتح الإعدادات
+- **nvPlusSheet** (nvPlusSheet) — افتح الإعدادات <button type="button" onclick="nvPlusTap(
 - **brPage** (brPage) — border:1px solid #334155;border-radius:10px;padding:9px;color:#e2e8f0;font-size:13px;font-
   - أزرار: افتح التصحيح اللاسلكي، شاشة المطورين، إلغاء الربط
 - **brAdvBox** (brAdvBox) — "brAdv();return false;" style="color:#7dd3fc;font-size:12px">الإقران والاتصال اليدوي (لو ا
@@ -39,22 +42,23 @@
 - **bkPage** (bkPage) — g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
-  - أزرار: '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1867
+  - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+- **الإعدادات** (settings) — ai-agent/index.html:1931
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، جرّب، go، امسح، تصدير، امسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:4204
-  - أزرار: إغلاق، + محادثة جديدة، إغلاق
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14163
-  - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، seeBtn، attachBtn، camBtn، studyBtn، micBtn، sendBtn، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17037
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4268
+  - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14282
+  - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
+- **الشاشة الحية** (live) — ai-agent/index.html:17156
   - أزرار: liveTr، جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
+  - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (202)
+## كل الأزرار (215)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
+| nvKeyChip | حالة المفتاح | nvKeyOpen() | حالة المفتاح |
 | offChip | بدون نت — دوس للسجل | dgOpen() | بدون نت — دوس للسجل |
 | voiceBtn | زرار toggleVoice | toggleVoice() | بدون نت |
 | gear | زرار toggleSettings | toggleSettings() | بدون نت |
@@ -171,6 +175,7 @@
 | dockMute | كتم الصوت |  | كتم الصوت |
 | dockEnd | إنهاء |  | إنهاء |
 | modeChip | زرار cycleMode | cycleMode() | شيل الصورة |
+| nvPlus | إضافة | nvPlusOpen() | إضافة |
 | nvModelPill | اختار الموديل | try{NovaPin.sheet()}catch(e){} | اختار الموديل |
 | offChatBtn | الوضع بدون نت | offSet(!OFF.on) | الوضع بدون نت |
 | seeBtn | شوف معايا | seeTog() | شوف معايا |
@@ -179,6 +184,17 @@
 | studyBtn | وضع المذاكرة | toggleStudy() | وضع المذاكرة |
 | micBtn | الميكروفون | toggleMic() | الميكروفون |
 | sendBtn | زرار nvPress | nvPress('typed') | nvPress('typed') |
+| nvNavHome | الرئيسية | nvGoHome() | الرئيسية |
+| nvNavChats | المحادثات | openDrawer() | المحادثات |
+| nvNavBooks | مكتبتك | nvOpenBooks() | مكتبتك |
+| nvNavTools | أدواتي | nvOpenForge() | أدواتي |
+| (بلا id) | افتح الإعدادات | nvKeyClose();try{openSettings();}catch(e){} | افتح الإعدادات |
+| (بلا id) | كاميرا | nvPlusTap('camBtn') | كاميرا |
+| (بلا id) | إرفاق ملف | nvPlusTap('attachBtn') | إرفاق ملف |
+| (بلا id) | وضع المذاكرة | nvPlusTap('studyBtn') | وضع المذاكرة |
+| (بلا id) | 👁 شوف معايا | nvPlusTap('seeBtn') | 👁 شوف معايا |
+| (بلا id) | ⛔ بدون نت | nvPlusTap('offChatBtn') | ⛔ بدون نت |
+| (بلا id) | الموديل | nvPlusTap('nvModelPill') | الموديل |
 | liveSet | الإعدادات |  | الإعدادات |
 | liveTr | المحادثة |  | المحادثة |
 | liveEnd | إنهاء |  | إنهاء |
