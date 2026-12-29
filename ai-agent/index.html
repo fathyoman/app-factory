@@ -19321,7 +19321,7 @@ function novaLiveLocal(reason){
     try{nvDictationCard('',false);}catch(e){}
     return false;
   }
-  setCaption('وضع محلي شغال — نوفا بتسمعك من موديل الجهاز.');
+  setCaption('وضع محلي شغال — اتكلم واضغط الدائرة لإنهاء الجملة.');
   setLiveState('listening');
   if(!orbRaf){orbRaf=requestAnimationFrame(orbLoop);}
   liveListen();
@@ -19432,7 +19432,7 @@ var GL_SYS=personaLead()+' لو النص اللي وصلك من كلامه مش 
     try{if(!memIsPaused()){var p=await DB.getMeta('profile');if(p){if(_glProfOk){GL.prof='معلومات عن فتحي:\n'+p;}else{try{addStep('اللايف شغال من غير معلوماتك المحفوظة: موافقة مشاركة الذاكرة مقفولة.');}catch(e){}}}}}catch(e){}
     var ok=await glOpen();if(!ok&&!GL.fellBack){novaLiveLocal(GLS.err||'Gemini Live غير متاح');}
   };
-  window.endLive=endLive=function(){if(window.__nvLiveLocalOnly){try{if(window.Mic&&Mic.isOpen()){Mic.abort('live-stop');}}catch(e){}window.__nvLiveLocalOnly=false;liveOn=false;clearTimeout(livePT);clearTimeout(speakWatch);try{stopSpeech();}catch(e){}setMic(false);document.getElementById('live').style.display='none';document.getElementById('liveDock').style.display='none';glBadge('','');return;}if(GL.on||GL.ws){glClose();endLiveUI();glBadge('','');return;}var r=oe();if(GLS.st!=='f'){glBadge('','');}return r;};
+  window.endLive=endLive=function(){if(window.__nvLiveLocalOnly){try{if(window.Mic&&Mic.isOpen()){Mic.abort('live-stop');}try{if(window.NovaVoice&&NovaVoice.asrCancel){NovaVoice.asrCancel();}}catch(e){}}catch(e){}window.__nvLiveLocalOnly=false;liveOn=false;clearTimeout(livePT);clearTimeout(speakWatch);try{stopSpeech();}catch(e){}setMic(false);document.getElementById('live').style.display='none';document.getElementById('liveDock').style.display='none';glBadge('','');return;}if(GL.on||GL.ws){glClose();endLiveUI();glBadge('','');return;}var r=oe();if(GLS.st!=='f'){glBadge('','');}return r;};
   window.liveMute=liveMute=function(){
     if(window.__nvLiveLocalOnly){liveMuted=!liveMuted;if(liveMuted){try{if(window.Mic&&Mic.isOpen()){Mic.close('live-mute');}}catch(e){}setLiveState('muted');}else{setLiveState('listening');liveListen();}return;}
     if(!GL.on){return om();}
