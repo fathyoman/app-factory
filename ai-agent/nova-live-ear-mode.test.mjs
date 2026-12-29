@@ -64,7 +64,45 @@ test('local mode is locked to on-device ASR and provides a way to finish each ut
 test('Nova normal send and speakReply remain the owner of response, tools and voice',()=>{
  const send=block('async function liveSend(text){','\nfunction liveMute(){');
  assert.match(send,/await send\(\)/);
- const speak=block('function speakReply(text){','\nfunction addActs');
+ const speak=block('function speakReply(text){','\nfunction refreshActs');
  assert.match(speak,/NativeArz\.speak/);
  assert.match(speak,/liveOn\)\{setLiveState\('speaking'\)/);
+});
+
+
+test('local Live receives an utterance and closes it through on-device ASR',()=>{
+ const local=block('function novaLiveLocal(reason){','\nfunction glFail(msg){');
+ const listen=block('function liveListen(){','async function liveSend(text){');
+ assert.match(local,/__nvLiveLocalOnly=true/);
+ assert.match(local,/nvAsrSt\(\)/);
+ assert.match(listen,/mqStart\(\)/);
+ assert.match(page,/Mic\.close\('local-utterance'\)/);
+ assert.match(page,/setLiveState\('thinking'\)/);
+});
+
+test('Nova speech can be interrupted while Live remains active',()=>{
+ const barge=block('function nvBargeWindowStart','function nvBargeWindowStop');
+ assert.match(barge,/__nvBargeWin=true/);
+ assert.match(page,/if\(liveState==='speaking'\)\{try\{stopSpeech\(\);\}/);
+ assert.match(page,/setLiveState\('listening'\)/);
+});
+
+test('stopping and restarting Live releases every microphone owner',()=>{
+ const close=block('function glClose(){','async function glOpen(){');
+ const end=block('window.endLive=endLive=function(){','window.liveMute=liveMute=function(){');
+ assert.match(close,/GL\.stream\.getTracks\(\)\.forEach\(function\(t\)\{t\.stop\(\)\}\)/);
+ assert.match(end,/Mic\.abort\('live-stop'\)/);
+ assert.match(end,/glClose\(\)/);
+ assert.match(page,/window\.novaLiveToggle=function\(\)/);
+});
+
+test('Gemini-to-local fallback preserves one completed request without duplicate sends',()=>{
+ const send=block('async function liveSend(text){','function liveMute(){');
+ const handle=block('function glHandle(t){','\nfunction novaLiveLocal(reason){');
+ assert.match(send,/__nvLiveQueue/);
+ assert.match(send,/__nvLiveLastText/);
+ assert.match(send,/await send\(\)/);
+ assert.match(handle,/GL\.turnDone/);
+ assert.match(page,/GL\.inT='';GL\.outT='';/);
+ assert.match(page,/novaLiveLocal\(GLS\.err/);
 });
