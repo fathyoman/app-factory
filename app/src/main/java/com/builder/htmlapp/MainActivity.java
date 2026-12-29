@@ -1754,39 +1754,54 @@ public class MainActivity extends Activity {
                     o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
                     o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
                     String savedAllowed = getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null);
+                    java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(savedAllowed);
                     o.put("allowConfigured", savedAllowed != null);
-                    if (savedAllowed == null) o.put("allowCount", org.json.JSONObject.NULL);
-                    else {
-                        java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(savedAllowed);
-                        o.put("allowCount", allow.size()); o.put("allowEmpty", allow.isEmpty());
-                    }
+                    o.put("allowCount", allow.size()); o.put("allowEmpty", allow.isEmpty());
+                    o.put("allowListSource", savedAllowed == null ? "الافتراضية المقترحة" : "اختيار المستخدم");
                     android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
                     String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
                     boolean allowGemini = m.getBoolean("allowGemini", true);
                     boolean hasKey = allowGemini && key != null && !key.trim().isEmpty();
                     boolean offline = com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this);
                     String beforeRoute = "OLLAMA (القاعدة القديمة: الأمر القصير محلي)";
-                    String selectedRoute = com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, svc == null ? null : svc.foregroundPackage()).name();
+                    String foreground = svc == null ? null : svc.foregroundPackage();
+                    boolean sensitiveForeground = foreground != null && com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.isSensitivePackage(foreground);
+                    boolean sensitiveTask = com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.mustStayLocal("افتح واتساب");
+                    String selectedRoute = com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, foreground).name();
                     String effectiveRoute = offline ? "OLLAMA (وضع بدون إنترنت)" : selectedRoute;
+                    String routeReason = offline ? "وضع بدون إنترنت يجبر المسار المحلي" :
+                            (!hasKey ? "مفتاح Gemini غير متاح؛ المحلي هو المتوقع" :
+                            (sensitiveForeground ? "التطبيق الحالي حساس؛ الحجب المحلي مقصود" :
+                            (sensitiveTask ? "الطلب حساس؛ الحجب المحلي مقصود" :
+                            ("GEMINI".equals(selectedRoute) ? "أمر تحكم قصير يحتاج فهم الشاشة؛ تم توجيهه إلى Gemini" : "ModelRouter اختار المحلي"))));
                     o.put("geminiAllowed", allowGemini); o.put("geminiKeyPresent", hasKey); o.put("offline", offline);
+                    o.put("sensitiveForeground",sensitiveForeground); o.put("sensitiveTask",sensitiveTask);
                     o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
-                    o.put("routerPolicyAfter", selectedRoute);
+                    o.put("routerPolicyAfter", selectedRoute); o.put("routerReason",routeReason);
                     String configuredUrl = com.builder.htmlapp.engine.ModelSettings.fromValues(
                             m.getString("provider", null), m.getString("baseUrl", null),
                             m.getString("model", null), m.getString("apiKey", null)).getBaseUrl();
                     o.put("configuredLocalUrl", configuredUrl);
-                    o.put("localUrl", configuredUrl);
+                    String loopbackUrl = "http://127.0.0.1:11434"; o.put("localUrl", loopbackUrl);
                     boolean alive = false; java.net.Socket socket = null;
                     try {
-                        java.net.URL endpoint = new java.net.URL(configuredUrl);
-                        int port = endpoint.getPort() > 0 ? endpoint.getPort() :
-                                ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
                         socket = new java.net.Socket();
-                        socket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port), 350);
+                        socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),350);
                         alive = true;
                     } catch (Throwable ignored) {
                     } finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
                     o.put("localAlive",alive);
+                    boolean configuredAlive = false; java.net.Socket configuredSocket = null;
+                    try {
+                        java.net.URL endpoint = new java.net.URL(configuredUrl);
+                        int port = endpoint.getPort() > 0 ? endpoint.getPort() :
+                                ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
+                        configuredSocket = new java.net.Socket();
+                        configuredSocket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port),350);
+                        configuredAlive = true;
+                    } catch (Throwable ignored) {
+                    } finally { if(configuredSocket!=null)try{configuredSocket.close();}catch(Throwable ignored){} }
+                    o.put("configuredLocalAlive",configuredAlive);
                     boolean bridgeAvailable = false;
                     try { bridgeAvailable = getClass().getMethod("agentRun", String.class)
                             .isAnnotationPresent(android.webkit.JavascriptInterface.class); }
