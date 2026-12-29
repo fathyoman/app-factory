@@ -97,12 +97,21 @@ public final class KemetoneG2P {
         lexicon.put(letter, set);
     }
 
-    /** Text in, IPA out. Empty input gives an empty string. */
+    /** Text in, IPA out. Empty input gives an empty string; default mode drops final i'rab. */
     public String phonemize(String input) throws Exception {
+        return phonemizeInternal(input, false);
+    }
+
+    /** Preserve reviewed/user-supplied final vowels from the Egyptian diacritizer. */
+    public String phonemizeMarked(String input) throws Exception {
+        return phonemizeInternal(input, true);
+    }
+
+    private String phonemizeInternal(String input, boolean preserveFinalMarks) throws Exception {
         String text = normalizeText(input == null ? "" : input);
         if (text.isEmpty()) { return ""; }
         text = normalizeMarks(text);
-        if (pausal) { text = stripIrab(text); }
+        if (pausal && !preserveFinalMarks) { text = stripIrab(text); }
 
         String raw = unifyAffricate(phonemizer.phonemize(text));
         if (!dialect) { return cleanPhonemes(raw); }
