@@ -15550,7 +15550,7 @@ function nvFailedTurnSave(text,reason){
   }catch(e){return null;}
 }
 function nvFailedTurnClear(){
-  nvFailedTurnClear();
+  window.__nvFailedTurn=null;
   try{sessionStorage.removeItem('nova.failedTurn.v1');}catch(e){}
 }
 
