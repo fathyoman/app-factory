@@ -257,7 +257,8 @@ public class KemetoneTts {
      */
     @JavascriptInterface public void proveFiveEgyptian() {
         if (!ready) {
-                    comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":\"" + folder.getAbsolutePath() + "\",\"csv\":\"" + report.getAbsolutePath() + "\"}");
+            comparisonDone("{\"ok\":false,\"error\":\"الموديل مش جاهز\",\"rows\":0}");
+            return;
         }
         new Thread(new Runnable() {
             public void run() {
