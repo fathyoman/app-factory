@@ -15,8 +15,8 @@ object ModelRouter {
     const val LONG_TASK_CHARS = 280
 
     private val simpleVerbs = listOf(
-        "open", "play", "search", "call", "back", "home", "scroll", "launch",
-        "افتح", "شغل", "شغّل", "ابحث", "دور", "ارجع", "اطفي", "اقفل"
+        "open", "play", "search", "call", "back", "home", "scroll", "launch", "tap", "type", "swipe", "select",
+        "افتح", "شغل", "شغّل", "ابحث", "دور", "ارجع", "اطفي", "اقفل", "اضغط", "دوس", "اكتب", "مرر", "اسحب", "اختار"
     )
     private val complexWords = listOf(
         "analyze", "summarize", "summarise", "write code", "translate", "compare", "plan", "explain",
