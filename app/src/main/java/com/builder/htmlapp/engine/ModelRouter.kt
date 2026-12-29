@@ -1,11 +1,9 @@
 package com.builder.htmlapp.engine
 
 /**
- * Chooses the model for a task. Simple device commands and short tasks go to the local
- * Ollama model. Long or complex tasks go to Gemini, only if the owner saved a key on the
- * phone. The key is never in the repo. If Gemini fails (offline, rate limit), the local
- * model answers instead. A failed local model never falls back to Gemini on its own,
- * so screen text only leaves the phone for tasks routed to Gemini.
+ * Short phone-control commands use Gemini when configured because they need screen interpretation.
+ * Offline mode and sensitive contexts remain local. The key is stored on-device, never in the repo.
+ * Provider fallback and offline restrictions are enforced by the client wrappers below.
  */
 object ModelRouter {
     enum class Target { OLLAMA, GEMINI }
@@ -15,8 +13,8 @@ object ModelRouter {
     const val LONG_TASK_CHARS = 280
 
     private val simpleVerbs = listOf(
-        "open", "play", "search", "call", "back", "home", "scroll", "launch",
-        "افتح", "شغل", "شغّل", "ابحث", "دور", "ارجع", "اطفي", "اقفل"
+        "open", "play", "search", "call", "back", "home", "scroll", "launch", "tap", "type", "swipe", "select",
+        "افتح", "شغل", "شغّل", "ابحث", "دور", "ارجع", "اطفي", "اقفل", "اضغط", "دوس", "اكتب", "مرر", "اسحب", "اختار"
     )
     private val complexWords = listOf(
         "analyze", "summarize", "summarise", "write code", "translate", "compare", "plan", "explain",
@@ -37,8 +35,8 @@ object ModelRouter {
         if (t.length > LONG_TASK_CHARS) return Target.GEMINI
         if (RiskMatcher.hit(IntentRouter.normalize(task), complexWords)) return Target.GEMINI
         val first = t.split(Regex("\\s+")).firstOrNull().orEmpty()
-        if (first in simpleVerbs && t.length <= LONG_TASK_CHARS) return Target.OLLAMA
-        // Short but not a clear device command: keep it local.
+        if (first in simpleVerbs && t.length <= LONG_TASK_CHARS) return Target.GEMINI
+        // Short phone-control verbs require screen interpretation even when the command is brief.
         return Target.OLLAMA
     }
 
