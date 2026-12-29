@@ -2,7 +2,6 @@ package com.builder.htmlapp;
 
 import java.text.Normalizer;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -104,7 +103,20 @@ public final class KemetoneArabicTashkeel {
                 && !isMark(token.charAt(right - 1))) { right--; }
         if (left == right) { return token; }
         String word = token.substring(left, right);
-        String marked = WORDS.get(skeleton(word));
+        String key = skeleton(word);
+        String marked = WORDS.get(key);
+        if (marked == null) {
+            /* Conservative clitic rules: only attach a prefix when the remaining full word is known. */
+            String[] prefixes = {"و", "ف", "ب", "ل"};
+            String[] prefixMarks = {"و", "فَ", "بِ", "لِ"};
+            for (int i = 0; i < prefixes.length; i++) {
+                String prefix = prefixes[i];
+                if (key.startsWith(prefix) && key.length() > prefix.length() + 1) {
+                    String base = WORDS.get(key.substring(prefix.length()));
+                    if (base != null) { marked = prefixMarks[i] + base; break; }
+                }
+            }
+        }
         return marked == null ? token : token.substring(0, left) + marked + token.substring(right);
     }
 
