@@ -160,7 +160,7 @@ test('the real close code empties «بيفكر» and writes the reason', () => {
   let busy = null;
   const sb = {
     console, Math, Number, String, Object,
-    window: {}, __nvCtl: { abort: () => { aborted = true; } }, __nvFirstTimer: 7,
+    window: {}, turnGen: 1, CHATGEN: 1, nvTurnPrompt: 'طلب تجريبي', nvFailedTurnSave: () => {},\n    __nvCtl: { abort: () => { aborted = true; } }, __nvFirstTimer: 7,
     tint: 1, thinking: bubble, NV_TURN_MAX_MS,
     clearInterval: () => {}, clearTimeout: () => {},
     novaSetBusy: (v) => { busy = v; },
@@ -193,8 +193,11 @@ test('the failure message states the reason and never asks him to send again', (
 
 test('send() is wired to the watchdog and cannot leave «بيفكر» open on any exit', () => {
   assert.match(page, /window\.__nvTurnTimer=__nvWatch\.start\(\);/, 'المراقب مش متوصّل بالدور');
-  const fin = page.slice(page.indexOf('}finally{try{window.__nvSentFromPend=0;}'), page.indexOf('}finally{try{window.__nvSentFromPend=0;}') + 700);
+  const sendAt = page.indexOf('async function send(source){');
+  const finAt = page.indexOf('}finally{', sendAt);
+  const fin = page.slice(finAt, finAt + 1200);
   assert.match(fin, /__nvWatch\.stop\(\)/, 'المراقب مش بيتوقف في نهاية الدور');
+  assert.match(fin, /if\(turnGen===CHATGEN\)/, 'تنظيف الدور مش محمي بملكية الدور الحالي');
   assert.match(fin, /classList\.contains\('think'\)/, 'مفيش ضمانة أخيرة تقفل «بيفكر» على طريق خروج غريب');
   assert.match(fin, /nvTurnFailText\(/, 'الضمانة الأخيرة مابتكتبش السبب');
 });
