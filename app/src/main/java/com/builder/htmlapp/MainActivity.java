@@ -1753,8 +1753,13 @@ public class MainActivity extends Activity {
                     boolean serviceEnabled = enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).contains(component.toLowerCase(java.util.Locale.ROOT));
                     o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
                     o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
-                    java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null));
-                    o.put("allowCount", allow == null ? 0 : allow.size()); o.put("allowEmpty", allow == null || allow.isEmpty());
+                    String savedAllowed = getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null);
+                    o.put("allowConfigured", savedAllowed != null);
+                    if (savedAllowed == null) o.put("allowCount", org.json.JSONObject.NULL);
+                    else {
+                        java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(savedAllowed);
+                        o.put("allowCount", allow.size()); o.put("allowEmpty", allow.isEmpty());
+                    }
                     android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
                     String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
                     boolean allowGemini = m.getBoolean("allowGemini", true);
@@ -1766,13 +1771,27 @@ public class MainActivity extends Activity {
                     o.put("geminiAllowed", allowGemini); o.put("geminiKeyPresent", hasKey); o.put("offline", offline);
                     o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
                     o.put("routerPolicyAfter", selectedRoute);
-                    String configuredUrl = m.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL);
+                    String configuredUrl = com.builder.htmlapp.engine.ModelSettings.fromValues(
+                            m.getString("provider", null), m.getString("baseUrl", null),
+                            m.getString("model", null), m.getString("apiKey", null)).getBaseUrl();
                     o.put("configuredLocalUrl", configuredUrl);
-                    String url = "http://127.0.0.1:11434"; o.put("localUrl", url);
+                    o.put("localUrl", configuredUrl);
                     boolean alive = false; java.net.Socket socket = null;
-                    try { socket=new java.net.Socket(); socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),250); alive=true; }
-                    catch(Throwable ignored) {} finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
-                    o.put("localAlive",alive); o.put("agentRunBridge",true);
+                    try {
+                        java.net.URL endpoint = new java.net.URL(configuredUrl);
+                        int port = endpoint.getPort() > 0 ? endpoint.getPort() :
+                                ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
+                        socket = new java.net.Socket();
+                        socket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port), 350);
+                        alive = true;
+                    } catch (Throwable ignored) {
+                    } finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
+                    o.put("localAlive",alive);
+                    boolean bridgeAvailable = false;
+                    try { bridgeAvailable = getClass().getMethod("agentRun", String.class)
+                            .isAnnotationPresent(android.webkit.JavascriptInterface.class); }
+                    catch (Throwable ignored) { }
+                    o.put("agentRunBridge",bridgeAvailable);
                     boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
                     o.put("geminiVisionReady",hasKey && imageApi && svc != null);
                     o.put("geminiVisionApiAvailable",imageApi);
@@ -1780,13 +1799,33 @@ public class MainActivity extends Activity {
                     o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":(svc==null?"خدمة الوصول غير متاحة":"مسار لقطة الشاشة إلى Gemini متاح؛ يظل خاضعًا لقائمة التطبيقات وسياسة الخصوصية")));
                     boolean ocrFilesReady = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(), "ara+eng").isReady();
                     boolean screenOcrReady = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFilesReady;
-                    o.put("ocrMethodPresent",true); o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
-                    o.put("ocrModel","Tesseract4Android ara+eng (محلي)");
-                    o.put("ocrIntegratedInAgentLoop",false);
-                    o.put("ocrIntegrationNote","NovaAccessibilityService.screenOcr موجود، لكنه غير موصول كـ fallback داخل NovaUiController.screenText/AgentCore حتى الآن.");
-                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
-                    o.put("verifyAfterAction",true);
-                    o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
+                    boolean ocrMethodPresent = false;
+                    try { ocrMethodPresent = com.builder.htmlapp.NovaAccessibilityService.class
+                            .getMethod("screenOcr", java.io.File.class) != null; } catch (Throwable ignored) { }
+                    o.put("ocrMethodPresent",ocrMethodPresent);
+                    o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
+                    o.put("ocrModel",ocrMethodPresent ? "Tesseract4Android ara+eng (محلي)" : org.json.JSONObject.NULL);
+                    boolean ocrIntegrated = false;
+                    try { com.builder.htmlapp.engine.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrIntegrated = true; }
+                    catch (Throwable ignored) { }
+                    o.put("ocrIntegratedInAgentLoop",ocrIntegrated);
+                    o.put("ocrIntegrationNote",ocrIntegrated ? "مسار OCR fallback موجود في وحدة تحكم الشاشة" : "لم يُعثر على مسار OCR fallback في NovaUiController");
+                    Class<?> uiContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
+                    String[] actionMethods = {"tap","type","scroll","back","longPress","drag"};
+                    for (String action : actionMethods) {
+                        boolean supported = false;
+                        for (java.lang.reflect.Method method : uiContract.getMethods()) {
+                            if (method.getName().equals(action)) { supported = true; break; }
+                        }
+                        o.put(action, supported);
+                    }
+                    boolean verify = false;
+                    try {
+                        com.builder.htmlapp.engine.AgentLoop.class.getDeclaredMethod("verify", String.class, String.class, kotlin.jvm.functions.Function1.class);
+                        verify = true;
+                    } catch (Throwable ignored) { }
+                    o.put("verifyAfterAction",verify);
+                    o.put("verifyDetail",verify ? "دالة التحقق بعد الحلقة موجودة؛ راجع نتيجة مقارنة الشاشة في AgentCore" : "لم يتم العثور على دالة تحقق بعد الفعل");
                 } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
                 return o.toString();
             }
