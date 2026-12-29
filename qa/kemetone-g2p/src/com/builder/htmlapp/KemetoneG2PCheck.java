@@ -122,6 +122,19 @@ public final class KemetoneG2PCheck {
         check(KemetoneArabicTashkeel.applyEgyptian("اسم غير معروف").equals("اسم غير معروف"),
                 "الكلمة غير الموجودة في القاموس بتفضل زي ما هي بدل تخمين تشكيل غلط");
 
+        /* ---- sentence boundaries and punctuation pauses ---- */
+        java.util.List<KemetoneSpeechText.Segment> segments =
+                KemetoneSpeechText.split("إزيك يا نوفا، عاملة إيه؟ افتحيلي التطبيق.");
+        check(segments.size() == 3, "التقسيم حافظ على الجمل الثلاث: " + segments.size());
+        check(segments.size() == 3 && segments.get(0).pauseMs == 140
+                        && segments.get(1).pauseMs == 280,
+                "الفاصلة 140ms وعلامة السؤال 280ms");
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 25; i++) { if (i > 0) { longText.append(' '); } longText.append("كلمة"); }
+        java.util.List<KemetoneSpeechText.Segment> bounded = KemetoneSpeechText.split(longText.toString());
+        check(bounded.size() == 2 && bounded.get(0).pauseMs == 120,
+                "النص الطويل بيتقسم عند حد 24 كلمة من غير قطع كلمة");
+
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);
             System.exit(1);
