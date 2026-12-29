@@ -20,7 +20,9 @@ object ModelRouter {
     )
     private val complexWords = listOf(
         "analyze", "summarize", "summarise", "write code", "translate", "compare", "plan", "explain",
-        "حلل", "لخص", "لخّص", "اكتب كود", "ترجم", "قارن", "خطط", "اشرح"
+        "and then", "after that", "fill in", "scroll to", "tap on", "select the", "change the setting",
+        "حلل", "لخص", "لخّص", "اكتب كود", "ترجم", "قارن", "خطط", "اشرح",
+        "وبعدين", "وبعد كده", "وبعدها", "بعد كده", "ثم", "املأ", "املا", "عبّي", "عبي", "مرر الشاشة", "اسكرول", "اختار", "غير الإعداد", "غيّر الإعداد"
     )
 
     @JvmStatic
