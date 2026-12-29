@@ -42,7 +42,7 @@ test('no gate writes over the typed text: the only rewrites are attachment text'
     'تفريغ الخانة مش مشروط بمسودة المستخدم',
   );
   assert.ok(
-    /\}finally\{try\{window\.__nvSentFromPend=0;\}[\s\S]{0,900}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page),
+    /\}finally\{[\s\S]{0,1000}?if\(turnGen===CHATGEN\)\{try\{window\.__nvSentFromPend=0;\}[\s\S]{0,500}?NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\)/.test(page),
     '__nvSentFromPend مش بيتصفّر في finally بتاع send()',
   );
 });
