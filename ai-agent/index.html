@@ -15560,6 +15560,18 @@ function nvFailedTurnClear(){
 }
 
 /* إعادة المحاولة اليدوية: أوامر قصيرة فقط تستعيد آخر طلب فشل، ولا تستبدل أي رسالة عادية. */
+function nvFailedTurnFinalize(text,reply,failed,reason){
+  var saved=null,ok=!!reply&&!failed;
+  if(!ok){
+    try{if(String(text==null?'':text).trim()){saved=nvFailedTurnSave(text,reason||'request failed');}}catch(e){}
+    window.__nvRetryingFailedTurn=0;
+    return {success:false,saved:!!saved};
+  }
+  nvFailedTurnClear();
+  window.__nvActiveUserText='';
+  window.__nvRetryingFailedTurn=0;
+  return {success:true,saved:false};
+}
 function nvRetryPrompt(text,failed,now){
   failed=failed||nvFailedTurnRead();
   var t=String(text==null?'':text).trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.,،؛]+/g,' ').replace(/\s+/g,' ').trim();
@@ -17260,11 +17272,9 @@ function nvTurnPrompt(p){
     if(!reply){nvTurnFailed=true;}
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvErrLine(e);
   }
-  /* أي دور انتهى من غير إجابة فعلية يحفظ الطلب، حتى لو سبب الفشل استثناء غير متوقع أو مهلة. */
-  try{if((nvTurnFailed||!reply)&&String(window.__nvActiveUserText||'').trim()){nvFailedTurnSave(window.__nvActiveUserText,lastErr||window.__nvLastFailed||window.__nvLastErrText||'request failed');}}catch(e){}
+  /* أي دور انتهى من غير إجابة فعلية يحفظ الطلب؛ ورسالة المهلة/الخطأ لا تمسح لقطة إعادة المحاولة. */
+  try{nvFailedTurnFinalize(window.__nvActiveUserText,reply,nvTurnFailed,lastErr||window.__nvLastFailed||window.__nvLastErrText||'request failed');}catch(e){}
   window.__nvTurnDone=1;
-  /* رسالة الفشل ليست نجاحًا: لا تمسح الطلب الأصلي إلا بعد إجابة حقيقية من الموديل. */
-  try{if(reply&&!nvTurnFailed){nvFailedTurnClear();window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}else{window.__nvRetryingFailedTurn=0;}}catch(e){}
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
