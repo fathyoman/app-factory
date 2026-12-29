@@ -10,6 +10,7 @@
 set -euo pipefail
 SRC=${1:-}
 OUT=${2:-nova-egyptian-tts/src/main/assets/arz-esp.zip}
+OUT=$(realpath -m "$OUT")
 if [ -z "$SRC" ] || [ ! -d "$SRC" ]; then echo "usage: $0 <espeak-ng-data> [out.zip]"; exit 1; fi
 
 STAGE=$(mktemp -d)
@@ -24,6 +25,6 @@ cp "$SRC/lang/sem/arz" "$STAGE/espeak-ng-data/lang/sem/arz"
 
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
-(cd "$STAGE" && zip -q -9 -r "$OLDPWD/$OUT" espeak-ng-data)
+(cd "$STAGE" && zip -q -9 -r "$OUT" espeak-ng-data)
 echo "wrote $OUT: $(stat -c %s "$OUT") bytes, sha256 $(sha256sum "$OUT" | cut -d' ' -f1)"
 echo "unpacked: $(du -sh "$STAGE/espeak-ng-data" | cut -f1)"
