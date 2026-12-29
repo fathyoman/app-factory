@@ -656,12 +656,28 @@ const outJson = join(root, 'ai-agent/selfmap.json');
 const outMd = join(root, 'SELF.md');
 
 if (CHECK) {
-  const sameJson = existsSync(outJson) && readFileSync(outJson, 'utf8') === json;
-  const sameMd = existsSync(outMd) && readFileSync(outMd, 'utf8') === md;
+  const actualJson = existsSync(outJson) ? readFileSync(outJson, 'utf8') : '';
+  const actualMd = existsSync(outMd) ? readFileSync(outMd, 'utf8') : '';
+  const sameJson = actualJson === json;
+  const sameMd = actualMd === md;
+  const showFirstDifference = (name, expected, actual) => {
+    const e = expected.split('\n'), a = actual.split('\n');
+    const n = Math.max(e.length, a.length);
+    for (let i = 0; i < n; i++) {
+      if (e[i] !== a[i]) {
+        console.error(`  ${name} first difference at line ${i + 1}`);
+        console.error(`    expected: ${JSON.stringify(e[i] ?? '<EOF>')}`);
+        console.error(`    actual:   ${JSON.stringify(a[i] ?? '<EOF>')}`);
+        return;
+      }
+    }
+  };
   if (!sameJson || !sameMd) {
     console.error('self-map is out of date: run node scripts/gen-selfmap.mjs and commit the result');
     console.error(`  ai-agent/selfmap.json ${sameJson ? 'ok' : 'DIFFERENT'}`);
     console.error(`  SELF.md ${sameMd ? 'ok' : 'DIFFERENT'}`);
+    if (!sameJson) showFirstDifference('ai-agent/selfmap.json', json, actualJson);
+    if (!sameMd) showFirstDifference('SELF.md', md, actualMd);
     process.exit(1);
   }
   console.log(`self-map ok: ${map.counts.screens} screens, ${map.counts.buttons} buttons, ${map.counts.bridges} bridges, ${map.counts.permissions} permissions`);
