@@ -153,9 +153,9 @@ check(mislabelled.length === 0, 'no log line says PASS for a blocked or simulate
 const text = measured.text || '';
 // Only the tests section: the skills and live sections use the same four words on purpose.
 const testsSection = (text.split(/^--- tests \(\d+\) ---$/m)[1] || '').split(/^--- /m)[0];
-const listed = (testsSection.match(/^(PASS|FAIL|BLOCKED|SIMULATED) /gm) || []).length;
+const listed = (testsSection.match(/^(PASS|FAIL|MISSING|BLOCKED|SIMULATED) /gm) || []).length;
 check(listed === rows.length, 'the saved report lists every test row (' + listed + '/' + rows.length + ')');
-check(!/MISSING ::/.test(text), 'no test named in DGMETA is missing a result');
+check(!/MISSING-TESTS ::/.test(text), 'no test named in DGMETA is missing a result');
 check(/counts: /.test(text) && /simulated \(not a pass\)/.test(text), 'the report carries the four counts and marks simulation as not a pass');
 check(/=== run /.test(text), 'the report starts with a dated run header');
 check(rows.every((r) => r[1] !== undefined), 'every row has a state, not a bare boolean');
