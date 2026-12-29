@@ -66,7 +66,10 @@ jobs:
           # موديلات ورقة (قارئ السطور) مش في جت: بتتنزّل ببصمة مثبتة قبل البناء، وإلا الـAPK
           # بيتحمل من غير القارئ وكل شغل ورقة يبقى ميت في الإصدار.
           bash scripts/fetch-waraqa-model.sh
-          sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
+          # [0-9]+ and not the literal 1: main carried "versionCode 1" for months, then a build
+          # bumped it, and the literal pattern stopped matching, so the APK kept versionCode 2 and
+          # the release gate refused it (the tag says 1423). Match whatever number is there.
+          sed -i -E "s/versionCode [0-9]+/versionCode $((GITHUB_RUN_NUMBER + OFF))/" app/build.gradle
           grep -n versionCode app/build.gradle
       - name: Add native TTS (trial copy, runner only)
         run: |
