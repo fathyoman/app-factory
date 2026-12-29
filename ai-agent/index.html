@@ -23149,6 +23149,20 @@ async function nvStorageRefresh(){
   var free=Number(j.freeMb);
   if(line){line.textContent=nvStMb(sum)+' مستخدمة'+(free>=0?(' · '+free+' ميجا فاضية'):'');}
   if(body){
+  /* كل جزء مؤقت في سطر لوحده: حجمه وعدد ملفاته وزرار مسحه. الجزء اللي صفر مفيش له زرار. */
+  var partsHtml='';
+  try{
+    var prt=j.parts||{},prow=[];
+    Object.keys(NV_ST_PARTS).forEach(function(k){
+      var p=prt[k]||{};var pb=Number(p.bytes)||0;var pc=Number(p.count)||0;
+      prow.push('<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #1e293b;padding-bottom:4px">'+
+        '<span style="flex:1">'+NV_ST_PARTS[k]+'</span>'+
+        '<span style="white-space:nowrap">'+nvStMb(pb)+' · '+pc+' ملف</span>'+
+        (pb>0?'<button onclick="nvStorageDeletePart(\''+k+'\','+pb+')" style="background:#9a3412;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12px">امسح</button>':'')+
+      '</div>');
+    });
+    if(prow.length){partsHtml='<br><b>حاجات مؤقتة — كل واحدة لوحدها:</b>'+prow.join('');}
+  }catch(e){}
     body.innerHTML=(rows.length?rows.join('<br>'):'مفيش ملفات مقيسة.')+modelsHtml+partsHtml+webHtml+
       '<br><br>كل المؤقت مع بعض: <b>'+nvStMb(j.tempBytes)+'</b> ('+(Number(j.tempCount)||0)+' ملف)'+
       (j.downloading?'<br>فيه تنزيل موديل شغال — ملفه الناقص مابيتلمسش.':'');
