@@ -104,11 +104,47 @@ public final class KemetoneG2PCheck {
         check(KemetoneG2P.normalizeMarks(wrongOrder).equals(canonical),
                 "shadda/haraka order is canonicalised: " + KemetoneG2P.normalizeMarks(wrongOrder));
 
+        final String[] seen = new String[1];
+        KemetoneG2P markedG2p = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
+            public String phonemize(String text) { seen[0] = text; return "dah"; }
+        });
+        markedG2p.phonemizeMarked("دَهَ");
+        check("دَهَ".equals(seen[0]), "التشكيل المصري الصريح ما بيتشالش قبل eSpeak");
+        markedG2p.phonemize("دَهَ");
+        check("دَه".equals(seen[0]), "المسار القديم لسه بيشيل إعراب آخر الكلمة");
+
         /* ---- counters say what fired, not that it did ---- */
         KemetoneG2P counting = g2p(real);
         counting.phonemize("جَمِيل قَالَ");
         check(counting.rules.containsKey("ج>ɡ") && counting.rules.containsKey("ق>ʔ"),
                 "العدادات سجلت القاعدتين: " + counting.stats());
+
+        /* ---- Cairene vowel marks are applied from a reviewed offline lexicon ---- */
+        String egyptian = KemetoneArabicTashkeel.applyEgyptian(
+                "إزيك يا نوفا، عاملة إيه النهارده؟ افتحيلي التطبيق ده، واستني لحد ما يشتغل.");
+        check(egyptian.contains("إِزَّيَّكْ") && egyptian.contains("النَّهارْدَه"),
+                "الكلمات المصرية المعروفة بتاخد تشكيلها: " + egyptian);
+        check(egyptian.contains("اِفْتَحِيلي") && egyptian.contains("يِشْتَغِل"),
+                "الأفعال المصرية بتاخد الحركات المناسبة: " + egyptian);
+        check(egyptian.contains("،") && egyptian.contains("؟"),
+                "التشكيل بيحافظ على علامات الوقف");
+        check(KemetoneArabicTashkeel.applyEgyptian("والسوق") .equals("والسُّوق"),
+                "قاعدة الواو بتضيف تشكيل للكلمة المركبة لما أصلها معروف");
+        check(KemetoneArabicTashkeel.applyEgyptian("اسم غير معروف").equals("اسم غير معروف"),
+                "الكلمة غير الموجودة في القاموس بتفضل زي ما هي بدل تخمين تشكيل غلط");
+
+        /* ---- sentence boundaries and punctuation pauses ---- */
+        java.util.List<KemetoneSpeechText.Segment> segments =
+                KemetoneSpeechText.split("إزيك يا نوفا، عاملة إيه؟ افتحيلي التطبيق.");
+        check(segments.size() == 3, "التقسيم حافظ على الجمل الثلاث: " + segments.size());
+        check(segments.size() == 3 && segments.get(0).pauseMs == 140
+                        && segments.get(1).pauseMs == 280,
+                "الفاصلة 140ms وعلامة السؤال 280ms");
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 25; i++) { if (i > 0) { longText.append(' '); } longText.append("كلمة"); }
+        java.util.List<KemetoneSpeechText.Segment> bounded = KemetoneSpeechText.split(longText.toString());
+        check(bounded.size() == 2 && bounded.get(0).pauseMs == 120,
+                "النص الطويل بيتقسم عند حد 24 كلمة من غير قطع كلمة");
 
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);

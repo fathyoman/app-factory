@@ -40,7 +40,8 @@ done
 
 $JAVAC -nowarn -encoding UTF-8 -cp "$ORT:$JSON" -d "$TMP/out" \
   "$ROOT/native-tts/KemetoneVoice.java" "$ROOT/native-tts/KemetoneNumbers.java" \
-  "$ROOT/native-tts/KemetoneG2P.java" "$ROOT/native-tts/KemetoneEngine.java" \
+  "$ROOT/native-tts/KemetoneG2P.java" "$ROOT/native-tts/KemetoneArabicTashkeel.java" \
+  "$ROOT/native-tts/KemetoneSpeechText.java" "$ROOT/native-tts/KemetoneEngine.java" \
   $(find "$ROOT/qa/kemetone-engine/src" -name '*.java') || { echo "FAIL: did not compile"; exit 1; }
 
 $JAVA -cp "$TMP/out:$ORT:$JSON" com.builder.htmlapp.KemetoneEngineCheck "$TMP" "$TMP/config.json" "$TMP/voice.npy" "$OUT_WAV"

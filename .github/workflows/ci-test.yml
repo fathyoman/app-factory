@@ -173,6 +173,10 @@ jobs:
           cp native-tts/KemetoneVoice.java app/src/main/java/com/builder/htmlapp/KemetoneVoice.java
           cp native-tts/KemetoneNumbers.java app/src/main/java/com/builder/htmlapp/KemetoneNumbers.java
           cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
+          # The Egyptian diacritizer and the sentence splitter are called from NativeArz and
+          # KemetoneEngine; without them this compile step fails on files the release build ships.
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneSpeechText.java app/src/main/java/com/builder/htmlapp/KemetoneSpeechText.java
           cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
           cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
           cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java

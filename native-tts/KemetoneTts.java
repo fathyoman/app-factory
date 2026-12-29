@@ -15,6 +15,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * The Egyptian (KemeTone) voice as the page sees it: {@code NativeKemetone}.
@@ -47,6 +49,7 @@ public class KemetoneTts {
     private final android.webkit.WebView web;
     private final File dir;
     private final Object lock = new Object();
+    private final java.util.concurrent.atomic.AtomicLong speechGeneration = new java.util.concurrent.atomic.AtomicLong(0L);
 
     private volatile boolean busy = false;
     private volatile boolean ready = false;
@@ -127,6 +130,7 @@ public class KemetoneTts {
                     float[][] voice = KemetoneVoice.parseNpy(readFile(new File(dir, "voice.npy")));
                     if (voice == null) { throw new Exception("voice.npy did not parse"); }
                     engine = new KemetoneEngine(dir, vocab, voice);
+                    ensureArzData();
                     g2p = buildG2P();
                     stage = "selftest";
                     float[] probe = engine.speak(g2p, "أهلا بيك");
@@ -148,7 +152,12 @@ public class KemetoneTts {
     /** Speak text in the Egyptian voice. Returns immediately; the page polls status(). */
     @JavascriptInterface public void speak(final String text) {
         if (!ready || text == null || text.trim().isEmpty()) { return; }
+        final long token = speechGeneration.incrementAndGet();
         stopWanted = false;
+        AudioTrack previous = track;
+        if (previous != null) {
+            try { previous.pause(); previous.flush(); } catch (Throwable ignored) { }
+        }
         new Thread(new Runnable() {
             public void run() {
                 PowerManager.WakeLock wl = null;
@@ -157,28 +166,35 @@ public class KemetoneTts {
                     wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nova:kemetone");
                     wl.acquire(120000);
                     long t0 = System.currentTimeMillis();
-                    float[] audio = engine.speak(g2p, text);
+                    float[] audio;
+                    /* ONNX sessions are shared native resources: never run two inferences beside each other. */
+                    synchronized (engine) {
+                        if (!isCurrent(token)) { return; }
+                        audio = engine.speak(g2p, text);
+                    }
                     lastSynthMs = (int) (System.currentTimeMillis() - t0);
-                    /* The quantised graphs add a large sub-20 Hz component that fp32 does not have;
-                       KemetonePost removes it and applies the soft tone. Without this the voice
-                       rattles on a phone speaker. */
+                    if (!isCurrent(token)) { return; }
                     audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
                     lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
-                    play(audio);
+                    play(audio, token);
                 } catch (Throwable t) {
-                    err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    if (isCurrent(token)) {
+                        err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    }
                 } finally {
                     if (wl != null && wl.isHeld()) { wl.release(); }
-                    /* The page holds the "speaking" state open until this arrives, exactly like the
-                       phone-engine path: without it the state stays "speaking" and the mic windows
-                       keep reopening after the audio is over. */
-                    done();
+                    if (speechGeneration.get() == token) { done(); }
                 }
             }
-        }, "kemetone-speak").start();
+        }, "kemetone-speak-" + token).start();
+    }
+
+    private boolean isCurrent(long token) {
+        return speechGeneration.get() == token && !stopWanted;
     }
 
     @JavascriptInterface public void stop() {
+        speechGeneration.incrementAndGet();
         stopWanted = true;
         AudioTrack at = track;
         if (at != null) {
@@ -230,6 +246,7 @@ public class KemetoneTts {
             }
         }, "kemetone-proof").start();
     }
+
 
     /** The proof files on disk, newest first, with their sizes. */
     @JavascriptInterface public String proofs() {
@@ -423,17 +440,18 @@ public class KemetoneTts {
         } catch (Throwable ignored) { }
     }
 
-    private void play(float[] audio) throws Exception {
-        if (audio.length == 0) { return; }
+    private void play(float[] audio, final long token) throws Exception {
+        if (audio.length == 0 || !isCurrent(token)) { return; }
         int rate = KemetoneVoice.SAMPLE_RATE;
         byte[] pcm = new byte[audio.length * 2];
         for (int i = 0; i < audio.length; i++) {
-            int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
-            pcm[i * 2] = (byte) (s & 0xFF);
-            pcm[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+            int sample = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
+            pcm[i * 2] = (byte) (sample & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((sample >> 8) & 0xFF);
         }
         int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT);
+        if (min <= 0) { throw new IllegalStateException("AudioTrack buffer size error: " + min); }
         AudioTrack at = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -445,49 +463,131 @@ public class KemetoneTts {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build())
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .setBufferSizeInBytes(Math.max(min, 96 * 1024))
                 .build();
+        if (at.getState() != AudioTrack.STATE_INITIALIZED) {
+            at.release();
+            throw new IllegalStateException("AudioTrack initialization failed");
+        }
         track = at;
         try {
             at.play();
-            int off = 0;
-            while (off < pcm.length && !stopWanted) {
-                int w = at.write(pcm, off, Math.min(pcm.length - off, 8192), AudioTrack.WRITE_BLOCKING);
-                if (w <= 0) { break; }
-                off += w;
+            int offset = 0;
+            int zeroWrites = 0;
+            while (offset < pcm.length && isCurrent(token)) {
+                int count = Math.min(pcm.length - offset, 8192);
+                int written = at.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING);
+                if (written < 0) {
+                    throw new IllegalStateException("AudioTrack.write failed: " + written
+                            + " after " + offset + "/" + pcm.length + " bytes");
+                }
+                if (written == 0) {
+                    if (++zeroWrites > 100) {
+                        throw new IllegalStateException("AudioTrack buffer stalled after "
+                                + offset + "/" + pcm.length + " bytes");
+                    }
+                    try { Thread.sleep(5); } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Audio playback interrupted", e);
+                    }
+                    continue;
+                }
+                zeroWrites = 0;
+                offset += written;
             }
-            /* write() بيرجّع أول ما البيانات تتحط في الطابور، مش لما تتسمع. من غير الانتظار ده،
-               stop() اللي في finally بيشيل اللي لسه في الطابور: عند 24 kHz mono وطابور 64 كيلو
-               ده حوالي 1.3 ثانية، يعني آخر كلمة أو أكتر من كل جملة بتتقص، والجملة الطويلة بتبان
-               كأنها وقفت في النص. نفس الانتظار اللي في NativeArz، ومن نفس الملف المشترك. */
-            final android.media.AudioTrack drain = at;
-            PlaybackDrain.wait(off / 2, rate,
+            if (!isCurrent(token)) { return; }
+            if (offset != pcm.length) {
+                throw new IllegalStateException("AudioTrack accepted only " + offset
+                        + " of " + pcm.length + " bytes");
+            }
+
+            final AudioTrack drain = at;
+            final long framesWritten = offset / 2L;
+            long framesPlayed = PlaybackDrain.wait(framesWritten, rate,
                     new PlaybackDrain.Head() {
                         public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
                     },
                     new PlaybackDrain.Waiter() {
                         public void sleepMs(long ms) {
-                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                            try { Thread.sleep(ms); } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
                         }
                     },
                     new PlaybackDrain.Alive() {
-                        public boolean alive() { return !stopWanted; }
+                        public boolean alive() { return isCurrent(token); }
                     },
-                    800);
+                    2500);
+            if (isCurrent(token) && framesPlayed < framesWritten) {
+                throw new IllegalStateException("AudioTrack drain timeout: played "
+                        + framesPlayed + "/" + framesWritten + " frames");
+            }
         } finally {
-            try { at.stop(); } catch (Exception ignored) { }
+            try { at.stop(); } catch (Throwable ignored) { }
             at.release();
-            track = null;
+            if (track == at) { track = null; }
         }
     }
 
+    /** Unpack the pinned Cairene eSpeak fork data; never silently use upstream MSA data. */
+    private void ensureArzData() throws Exception {
+        File destination = new File(act.getFilesDir(), "tts/arz/espeak-ng-data");
+        if (new File(destination, "arz_dict").isFile()) { return; }
+        File root = new File(act.getFilesDir(), "tts");
+        File staging = new File(root, "arz-staging");
+        deleteTree(staging);
+        if (!staging.mkdirs() && !staging.isDirectory()) {
+            throw new IllegalStateException("مش قادر أجهز مجلد نطق المصري");
+        }
+        try (ZipInputStream zip = new ZipInputStream(act.getAssets().open("arz-esp.zip"))) {
+            ZipEntry entry;
+            byte[] buffer = new byte[65536];
+            while ((entry = zip.getNextEntry()) != null) {
+                File out = new File(staging, entry.getName());
+                String rootPath = staging.getCanonicalPath() + File.separator;
+                if (!out.getCanonicalPath().startsWith(rootPath)) {
+                    throw new IllegalStateException("مسار غير آمن داخل ملف بيانات النطق");
+                }
+                if (entry.isDirectory()) { out.mkdirs(); continue; }
+                File parent = out.getParentFile();
+                if (parent != null) { parent.mkdirs(); }
+                try (java.io.FileOutputStream stream = new java.io.FileOutputStream(out)) {
+                    int n;
+                    while ((n = zip.read(buffer)) > 0) { stream.write(buffer, 0, n); }
+                }
+            }
+        }
+        File extracted = new File(staging, "espeak-ng-data");
+        if (!new File(extracted, "arz_dict").isFile()) {
+            deleteTree(staging);
+            throw new IllegalStateException("بيانات النطق المصرية ناقصة: arz_dict مش موجود");
+        }
+        deleteTree(destination);
+        File parent = destination.getParentFile();
+        if (parent != null) { parent.mkdirs(); }
+        if (!extracted.renameTo(destination)) {
+            deleteTree(staging);
+            throw new IllegalStateException("فشل تثبيت بيانات النطق المصرية");
+        }
+        deleteTree(staging);
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) { return; }
+        File[] children = file.listFiles();
+        if (children != null) { for (File child : children) { deleteTree(child); } }
+        file.delete();
+    }
+
     private KemetoneG2P buildG2P() {
-        final String esp = new File(act.getFilesDir(), "tts/espeak-ng-data").getAbsolutePath();
-        final String lib = NativeG2P.sherpaLibName();
+        if (!ArzPhon.available()) {
+            throw new IllegalStateException("libarzphon غير متاحة: " + ArzPhon.why());
+        }
+        final String esp = new File(act.getFilesDir(), "tts/arz/espeak-ng-data").getAbsolutePath();
         KemetoneG2P g = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
-            public String phonemize(String text) throws Exception {
-                String ipa = NativeG2P.phonemize(text, esp, lib);
-                if (ipa == null) { throw new IllegalStateException("espeak: " + NativeG2P.lastError()); }
+            public String phonemize(String text) {
+                String ipa = ArzPhon.phonemize(text, esp);
+                if (ipa == null) { throw new IllegalStateException("Arz eSpeak: " + ArzPhon.why()); }
                 return ipa;
             }
         });

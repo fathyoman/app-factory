@@ -125,24 +125,45 @@ public final class KemetoneEngine implements AutoCloseable {
         }
     }
 
-    /** Whole text: numbers to words, Egyptian G2P, then one synthesis per 510-token chunk. */
+    /** Egyptian-diacritized text path used for normal playback. */
     public float[] speak(KemetoneG2P g2p, String text) throws Exception {
-        String spoken = KemetoneNumbers.normalize(text);
-        List<String> chunks = KemetoneVoice.chunk(g2p.phonemize(spoken), KemetoneVoice.CONTEXT);
-        if (chunks.isEmpty()) { return new float[0]; }
-        float[] all = null;
-        for (String chunk : chunks) {
-            float[] part = synthesize(chunk);
-            if (all == null) {
-                all = part;
-            } else {
-                float[] joined = new float[all.length + part.length];
-                System.arraycopy(all, 0, joined, 0, all.length);
-                System.arraycopy(part, 0, joined, all.length, part.length);
-                all = joined;
+        return speakInternal(g2p, text, true);
+    }
+
+    /** Baseline path used only to generate an honest before/after listening comparison. */
+    public float[] speakWithoutDiacritics(KemetoneG2P g2p, String text) throws Exception {
+        return speakInternal(g2p, text, false);
+    }
+
+    private float[] speakInternal(KemetoneG2P g2p, String text, boolean diacritize) throws Exception {
+        String spoken = KemetoneNumbers.normalize(text == null ? "" : text);
+        List<KemetoneSpeechText.Segment> segments = KemetoneSpeechText.split(spoken);
+        java.util.ArrayList<float[]> pieces = new java.util.ArrayList<float[]>();
+        long total = 0;
+        for (KemetoneSpeechText.Segment segment : segments) {
+            String prepared = diacritize
+                    ? KemetoneArabicTashkeel.applyEgyptian(segment.text) : segment.text;
+            String ipa = diacritize ? g2p.phonemizeMarked(prepared) : g2p.phonemize(prepared);
+            List<String> chunks = KemetoneVoice.chunk(ipa, KemetoneVoice.CONTEXT);
+            for (String chunk : chunks) {
+                float[] part = synthesize(chunk);
+                if (part.length > 0) { pieces.add(part); total += part.length; }
+            }
+            if (segment.pauseMs > 0) {
+                int silence = KemetoneVoice.SAMPLE_RATE * segment.pauseMs / 1000;
+                pieces.add(new float[silence]);
+                total += silence;
             }
         }
-        return all == null ? new float[0] : all;
+        if (total == 0) { return new float[0]; }
+        if (total > Integer.MAX_VALUE) { throw new IllegalArgumentException("speech output too large"); }
+        float[] all = new float[(int) total];
+        int offset = 0;
+        for (float[] part : pieces) {
+            System.arraycopy(part, 0, all, offset, part.length);
+            offset += part.length;
+        }
+        return all;
     }
 
     private static long[] toLong(int[] ids) {

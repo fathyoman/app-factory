@@ -37,16 +37,17 @@ class AudioDrainWiringTest {
     @Test
     fun theEgyptianVoiceWaitsForWhatItQueued() {
         val src = repoFile("native-tts/KemetoneTts.java")
-        val play = src.indexOf("private void play(float[] audio)")
+        /* play() now takes the speech generation, so it is matched on the part that does not change. */
+        val play = src.indexOf("private void play(float[] audio")
         assertTrue("the play method is gone", play > 0)
-        val block = src.substring(play, minOf(src.length, play + 3000))
+        val block = src.substring(play, minOf(src.length, play + 4000))
         assertTrue(
             "the wait is not given the frames that were actually written",
-            block.contains("PlaybackDrain.wait(off / 2")
+            block.contains("PlaybackDrain.wait(") && block.contains("framesWritten")
         )
         assertTrue(
             "the wait must stop when the owner asks the voice to stop",
-            block.contains("return !stopWanted")
+            block.contains("isCurrent(token)")
         )
     }
 
