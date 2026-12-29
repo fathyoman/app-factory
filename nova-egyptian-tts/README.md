@@ -9,7 +9,9 @@ live under this directory; no existing app files are modified.
 - KemeTone int8 ONNX: Cairene Egyptian Arabic, one female voice.
 - Three model graphs + voice table: 125.34 MB (119.53 MiB) total (exact pinned file sizes are in
   `KemetoneModelInstaller.kt`; approximately 123.5 MB).
-- Model/runtime licence: Apache-2.0.
+- **KemeTone model licence: Apache-2.0** (the ONNX model card declares Apache-2.0; it identifies the source checkpoint as `Rabe3/kemetone`, also Apache-2.0). The four pinned model files total **125,340,542 bytes = 125.34 MB (119.53 MiB)**.
+- **Native phonemizer licence: GPL-3.0-or-later** for eSpeak NG. This is separate from the model licence; distributing an APK that statically links eSpeak NG requires GPL source/notice compliance. Do not describe the whole APK as Apache-2.0.
+- ONNX Runtime Android 1.20.0 is distributed under its own Microsoft package licence; retain its notices when redistributing.
 - ONNX Runtime Android: 1.20.0.
 - Egyptian phonemizer: pinned eSpeak-ng `arz` fork, compiled into `libarzphon.so`.
 - Cairene G2P rules, number normalization, vocabulary and pronunciation lexicons are copied into
@@ -68,6 +70,12 @@ benchmark is in `src/androidTest/.../EgyptianTtsDeviceBenchmark.kt`; when run on
 five WAV files and a CSV containing model-open, first-audio and per-sentence synthesis timings to
 `Android/data/<package>/files/nova-egyptian-tts-samples/`. The benchmark has **not yet been run**
 here, so no measured per-sentence times or audio files are claimed.
+
+## Standalone demo app
+
+The module is now configured as an independent Android application with package ID `com.nova.egyptian.tts.demo`. Its only primary control is **«اتكلم»**; it installs/verifies the model on first launch, then synthesizes and plays the five fixed Egyptian sentences in sequence and displays each generation time. The first install requires internet; subsequent synthesis is offline.
+
+The app itself records generation time per utterance, but these are not yet measured phone results. The GitHub build workflow can compile the native library and APK; a real-device run is still required to write trustworthy timing numbers for the target handset. The app displays those measurements on screen after playback.
 
 ## Current status
 
