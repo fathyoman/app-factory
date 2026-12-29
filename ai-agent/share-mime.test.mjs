@@ -41,8 +41,9 @@ test('صورة من غير اسم: الاسم يتبع النوع مش .jpg ثا
 });
 
 test('المسارين بيستخدموا نفس الدالة — مفيش نسخة تانية', () => {
-  assert.match(page, /pendingAttach=\{name:_am\.name,image:o\.image,mime:_am\.mime\}/, 'مسار المشاركة مش بياخد mime');
-  assert.match(page, /pendingAttach=\{name:_am2\.name,image:data,mime:_am2\.mime\}/, 'مسار المنتقي مش بياخد mime');
+  /* الـmime اللي أندرويد بعته بيفضل هو الاحتياطي، والبايتس بتحكم الأول (nvSniffMime). */
+  assert.match(page, /pendingAttach=\{name:_am\.name,image:o\.image,mime:nvSniffMime\(o\.image,_am\.mime\)\}/, 'مسار المشاركة مش بياخد mime');
+  assert.match(page, /pendingAttach=\{name:_am2\.name,image:data,mime:nvSniffMime\(data,_am2\.mime\)\}/, 'مسار المنتقي مش بياخد mime');
 });
 
 test('الرد المرفوض ما بياخدش فقاعة نجاح', () => {

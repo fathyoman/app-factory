@@ -42,7 +42,7 @@ test('the page puts shared text in the box and a shared image in the attachment'
   const block = page.slice(at, at + 1200);
   assert.match(block, /Android\.consumeShare/, 'the page does not ask for the shared item');
   /* المرفق بيتكوّن من اللي أندرويد بعته، والنوع من o.mime — مش اسم ثابت ولا نوع مخمّن. */
-  assert.match(block, /pendingAttach=\{name:_am\.name,image:o\.image,mime:_am\.mime\}/, 'a shared image does not become an attachment');
+  assert.match(block, /pendingAttach=\{name:_am\.name,image:o\.image,mime:nvSniffMime\(o\.image,_am\.mime\)\}/, 'a shared image does not become an attachment');
   assert.match(block, /nvAttachMeta\(o\.name,o\.mime\)/, 'the shared item\'s mime is thrown away');
   assert.match(block, /i\.value=o\.text/, 'shared text does not reach the input');
 });
