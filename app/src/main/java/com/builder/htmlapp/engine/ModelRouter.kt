@@ -1,11 +1,10 @@
 package com.builder.htmlapp.engine
 
 /**
- * Chooses the model for a task. Simple device commands and short tasks go to the local
- * Ollama model. Long or complex tasks go to Gemini, only if the owner saved a key on the
- * phone. The key is never in the repo. If Gemini fails (offline, rate limit), the local
- * model answers instead. A failed local model never falls back to Gemini on its own,
- * so screen text only leaves the phone for tasks routed to Gemini.
+ * Chooses the model for a task. Short phone-control commands use Gemini when configured,
+ * because they need screen interpretation; offline mode and sensitive contexts remain local.
+ * The key is stored on-device, never in the repo. Provider fallback rules are enforced by
+ * the client wrappers below.
  */
 object ModelRouter {
     enum class Target { OLLAMA, GEMINI }
