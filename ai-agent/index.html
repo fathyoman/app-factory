@@ -17353,11 +17353,12 @@ setTimeout(function(){try{brainInit();}catch(e){}},900);setTimeout(function(){tr
 /* ===== live voice mode ===== */
 var liveOn=false,liveState='',liveMuted=false,liveErr=0,orbLvl=0,orbRaf=0,liveDocked=false;
 var ORB_COL={listening:['#a66bff','#e6d9ff','#f6f0ff'],thinking:['#7c4ddb','#b9a3f5','#d9ccff'],speaking:['#b27dff','#f0e6ff','#ffffff'],muted:['#4a4458','#6b6480','#7d7694']};
-var ST_TXT={listening:'بسمعك...',thinking:'بفكر...',speaking:'بتكلم... «استنى» بتوقفني أو الدايرة',muted:'الميكروفون مكتوم'};
+var ST_TXT={ready:'جاهز',listening:'بسمعك...',thinking:'بفكر...',speaking:'بتكلم... «استنى» بتوقفني أو الدايرة',muted:'الميكروفون مكتوم'};
 function setCaption(t){t=String(t||'');var a=document.getElementById('liveCap'),b=document.getElementById('dockCap');if(a){a.textContent=t;}if(b){b.textContent=t;}}
 function setLiveState(s){try{if(window.__dgState!==s){window.__dgState=s;DG.add('state',s);}}catch(_){}
+  try{var _lb=document.getElementById('novaLiveBtn');if(_lb){_lb.classList.toggle('on',!!liveOn);_lb.textContent=liveOn?'LIVE ●':'LIVE';}}catch(e){}
   if(liveState===s){return;}
-  liveState=s;dbg();try{var _lb=document.getElementById('novaLiveBtn');if(_lb){_lb.classList.toggle('on',!!liveOn);_lb.textContent=liveOn?'LIVE ●':'LIVE';}}catch(e){}
+  liveState=s;dbg();
   /* نافذة المقاطعة بتفتح أول ما يبدأ يتكلم، وبتتقفل أول ما الكلام يخلص. */
   if(s==='speaking'){window.__nvBargeTries=0;window.__nvBargeStart=Date.now();window.__nvBargeMicFails=0;window.__nvBargeMicLogged=0;setTimeout(nvBargeWindowStart,250);}else{nvBargeWindowStop();window.__nvBargeStart=0;}
   var c=ORB_COL[s]||ORB_COL.listening;
@@ -19405,7 +19406,7 @@ async function glOpen(){
     };
     GL.src.connect(GL.proc);var z=GL.ctx.createGain();z.gain.value=0;GL.proc.connect(z);z.connect(GL.ctx.destination);
     }
-    setCaption('');glListenState();glBadge('l','Gemini Live \u2022 \u0634\u063a\u0627\u0644 \u2022 '+GL.model+(GL.native?' \u2022 mic:native':''));
+    setCaption('');setLiveState('ready');setTimeout(glListenState,180);glBadge('l','Gemini Live \u2022 \u0634\u063a\u0627\u0644 \u2022 '+GL.model+(GL.native?' \u2022 mic:native':''));
     return true;
   }catch(e){
     glClose();endLiveUI();GLS.err=glReason(e);
@@ -19432,7 +19433,7 @@ var GL_SYS=personaLead()+' لو النص اللي وصلك من كلامه مش 
     try{if(!memIsPaused()){var p=await DB.getMeta('profile');if(p){if(_glProfOk){GL.prof='معلومات عن فتحي:\n'+p;}else{try{addStep('اللايف شغال من غير معلوماتك المحفوظة: موافقة مشاركة الذاكرة مقفولة.');}catch(e){}}}}}catch(e){}
     var ok=await glOpen();if(!ok&&!GL.fellBack){novaLiveLocal(GLS.err||'Gemini Live غير متاح');}
   };
-  window.endLive=endLive=function(){if(window.__nvLiveLocalOnly){try{if(window.Mic&&Mic.isOpen()){Mic.abort('live-stop');}try{if(window.NovaVoice&&NovaVoice.asrCancel){NovaVoice.asrCancel();}}catch(e){}}catch(e){}window.__nvLiveLocalOnly=false;liveOn=false;clearTimeout(livePT);clearTimeout(speakWatch);try{stopSpeech();}catch(e){}setMic(false);document.getElementById('live').style.display='none';document.getElementById('liveDock').style.display='none';glBadge('','');return;}if(GL.on||GL.ws){glClose();endLiveUI();glBadge('','');return;}var r=oe();if(GLS.st!=='f'){glBadge('','');}return r;};
+  window.endLive=endLive=function(){if(window.__nvLiveLocalOnly){try{if(window.Mic&&Mic.isOpen()){Mic.abort('live-stop');}try{if(window.NovaVoice&&NovaVoice.asrCancel){NovaVoice.asrCancel();}}catch(e){}}catch(e){}window.__nvLiveLocalOnly=false;liveOn=false;setLiveState('muted');clearTimeout(livePT);clearTimeout(speakWatch);try{stopSpeech();}catch(e){}setMic(false);document.getElementById('live').style.display='none';document.getElementById('liveDock').style.display='none';glBadge('','');return;}if(GL.on||GL.ws){glClose();endLiveUI();setLiveState('muted');glBadge('','');return;}var r=oe();if(GLS.st!=='f'){glBadge('','');}return r;};
   window.liveMute=liveMute=function(){
     if(window.__nvLiveLocalOnly){liveMuted=!liveMuted;if(liveMuted){try{if(window.Mic&&Mic.isOpen()){Mic.close('live-mute');}}catch(e){}setLiveState('muted');}else{setLiveState('listening');liveListen();}return;}
     if(!GL.on){return om();}
