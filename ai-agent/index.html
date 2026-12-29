@@ -9122,8 +9122,21 @@ async function nvBackupData(){
     ' مهارة، '+Object.keys(payload.prefs).length+' إعداد. اسمها '+String(r.name||'')+' في التنزيلات ('+wrote+' بايت). '+
     'مفاتيح المزودين وتوكن GitHub مش جواها.';
 }
+function nvBusyGuardRestore(){
+  /* ٢٧ ديسمبر (البوابة): حارس busy كان في clearChat بس، ومسار الاسترجاع كان بيعدّي وسط رد شغال
+     ويمسح كل المحادثات. نفس الحارس ونفس الرسالة هنا، وقبل أي مسح مش بعده.
+     ولو حالة الرد نفسها مش مقروءة، الحارس **يفشل مقفول**: الاسترجاع بيمسح كل المحادثات،
+     والشك فيه يوقف — حارس بيسكت لو حصلت غلطة أسوأ من مفيش حارس. */
+  if(typeof busy==='undefined'){return nvToolFail('tool_error','مش قادر أتأكد إن مفيش رد شغال، فمش هلمس المحادثات.');}
+  if(!busy){return nvToolOk('');}
+  var go=false;
+  try{go=confirm('فيه رد شغال دلوقتي. أمسح الشات وألغي الرد؟');}catch(e){go=false;}
+  if(!go){return nvToolFail('tool_error','فيه رد شغال دلوقتي، ومفيش حاجة اتغيرت.');}
+  return nvToolOk('');
+}
 async function nvRestoreData(){
   if(!window.Android||!Android.restoreFile){return nvToolFail('missing_bridge','مفيش استرجاع: جسر الاسترجاع مش موجود في النسخة دي من التطبيق.');}
+  var _g1=nvBusyGuardRestore();if(_g1&&_g1.ok===false){return _g1.text;}
   var go=false;
   try{go=await confirmCard('استرجاع نسخة احتياطية','هيتمسح كل المحادثات اللي على التطبيق دلوقتي وتتحل محلها اللي في الملف. هحفظ نسخة من اللي موجود الأول، بس الرجوع مش تلقائي.','استرجع');}catch(e){go=false;}
   if(!go){return 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';}
@@ -9144,6 +9157,7 @@ async function nvRestoreData(){
      في النص نقدر نرجّعها. قبل كده كان بيتمسح وبعدين يكتب، فالفشل في النص كان بيسيب نص-نص. */
   var oldAll=[],oldChats=CHATS,oldSummary=summary,oldSumCount=sumCount,oldCur=CUR;
   try{oldAll=await DB.all();}catch(e){return nvToolFail('tool_error','مفيش استرجاع: مقدرتش أقرا المحادثات الحالية، فمش هلمسها ('+String((e&&e.message)||e).slice(0,60)+').');}
+  var _g2=nvBusyGuardRestore();if(_g2&&_g2.ok===false){return _g2.text;}
   try{
     CHATGEN++;
     await DB.clearAll();
