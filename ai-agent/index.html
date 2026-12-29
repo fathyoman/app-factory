@@ -19424,6 +19424,7 @@ var GL_SYS=personaLead()+' لو النص اللي وصلك من كلامه مش 
     if(liveOn){return;}
     if(!glEnabled()){glBadge('','');return oo();}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){GLS.err='no getUserMedia';return novaLiveLocal('الميكروفون السحابي غير متاح');}
+    GL.fellBack=false;window.__nvLiveLocalOnly=false;
     GL.prof='';
     /* اللايف بيفتح سوكيت لوحده، فالبوابة اللي بتحمي طلب الشات لازم تحمي البروفايل هنا كمان:
        من غير موافقة مشاركة الذاكرة الجلسة بتشتغل من غير معلوماته المحفوظة. */
