@@ -6923,8 +6923,8 @@ var TOOLS=[{function_declarations:[
  {name:'net_check',description:'Check the current network quality: connection type, estimated speed, and measured latency.',parameters:{type:'OBJECT',properties:{}}},
  {name:'make_tool',description:'Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tracker or reminder. You never write code: you pick the template and fill the slots. Use it when he asks for a thing to count with, a list, a timer, a tracker, or says «اعملي أداة». If the request is unclear, ask one short question first and then call this.',parameters:{type:'OBJECT',properties:{description:{type:'STRING',description:'His request in his own words'},template:{type:'STRING',description:'counter, checklist, timer, calc, notes, tracker or reminder'},name:{type:'STRING'},unit:{type:'STRING'},initial:{type:'NUMBER'},icon:{type:'STRING'},color:{type:'STRING'}},required:['description']}},
  {name:'my_tools',description:'List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. Built-in tools are never touched.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'list or delete'},query:{type:'STRING',description:'the tool name, for delete'}},required:['action']}},
- {name:'nova_storage_scan',description:'فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا.',parameters:{type:'OBJECT',properties:{}}},
- {name:'nova_storage_delete_candidate',description:'بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قواعد البيانات.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'مسار الملف من التقرير'}},required:['path']}},
+ {name:'nova_storage_scan',description:'فحص المساحة: النماذج وقواعد البيانات والسجلات والكاش. parts:true يجيب الأجزاء بأحجامها. لا يحذف.',parameters:{type:'OBJECT',properties:{parts:{type:'BOOLEAN'}}}},
+ {name:'nova_storage_delete_candidate',description:'بعد التقرير: امسح ملفًا (path) أو جزءًا (part) بعد تأكيد المستخدم. مش للنماذج الشغالة ولا المكتبة.',parameters:{type:'OBJECT',properties:{path:{type:'STRING',description:'مسار'},part:{type:'STRING',description:'cache|models|logs|apk|sufi'}}}},
 ]}];
 /* ===== خريطة القدرات =====
    مصدر واحد للحقيقة: كل أداة في TOOLS ليها سطر هنا، ومفيش سطر هنا من غير أداة.
@@ -9575,6 +9575,40 @@ async function novaY(name,a){
 }
 function novaX(name,a){
   a=a||{};
+  /* أجزاء المساحة: نفس التجميع اللي شاشة المساحة بتستخدمه، عشان الأرقام ماتكدبش (٢٩ ديسمبر). */
+  if(name==='nova_storage_scan'&&a.parts){
+    if(!window.NovaBrain||!NovaBrain.storageJson){return nvToolFail('missing_bridge','قراءة المساحة مش متاحة في النسخة دي.');}
+    var sj;try{sj=JSON.parse(NovaBrain.storageJson()||'{}');}catch(e){return nvToolFail('tool_error','فشل قراءة المساحة.');}
+    if(sj.error){return nvToolFail('tool_error',sj.error);}
+    var pj=sj.parts||{};
+    var nm={cache:'كاش المحرك',models:'بقايا موديلات نازلة',logs:'لوجات قديمة',apk:'APK قديم مجهّز',sufi:'نسخ قديمة من المكتبة'};
+    var mb=function(b){return (Math.round(Number(b||0)/1048576*10)/10)+' ميجا';};
+    var out=['أجزاء المساحة المؤقتة:'];
+    ['cache','models','logs','apk','sufi'].forEach(function(k){
+      var v=pj[k]||{};
+      out.push('• '+nm[k]+': '+(v.count?(mb(v.bytes)+' ('+v.count+' ملف)'):'فاضي'));
+    });
+    out.push('المتاح على الموبايل: '+(sj.freeMb>=0?sj.freeMb+' ميجا':'مش معروف'));
+    out.push('لو عايز تمسح جزء قول اسمه وأنا أأكد معاك قبل المسح.');
+    return nvToolOk(out.join('\n'));
+  }
+  if(name==='nova_storage_delete_candidate'&&a.part){
+    var pk=String(a.part||'').trim();
+    var kn={cache:'كاش المحرك',models:'بقايا الموديلات',logs:'اللوجات القديمة',apk:'الـAPK القديم',sufi:'نسخ المكتبة القديمة'};
+    if(!kn[pk]){return nvToolFail('bad_arg','جزء غير معروف. الأجزاء: cache, models, logs, apk, sufi');}
+    if(!window.NovaBrain||!NovaBrain.storageDeletePart){return nvToolFail('missing_bridge','مسح الأجزاء مش متاح في النسخة دي.');}
+    var info='';
+    try{var sj2=JSON.parse(NovaBrain.storageJson()||'{}');var pv=(sj2.parts||{})[pk]||{};
+      info='حجمه '+(Math.round(Number(pv.bytes||0)/1048576*10)/10)+' ميجا في '+(pv.count||0)+' ملف.';
+    }catch(e){}
+    if(!window.confirm('تمسح '+kn[pk]+'؟\n'+info+'\n\nالحذف نهائي. النماذج الشغالة والمكتبة مش من ضمنه.')){return nvToolFail('denied','المسح اتلغى — مفيش حاجة اتمسحت.');}
+    var res=String(NovaBrain.storageDeletePart(pk)||'');
+    var rj;try{rj=JSON.parse(res);}catch(e){return nvToolFail('tool_error',res||'فشل المسح');}
+    if(!rj.ok){return nvToolFail('tool_error',rj.why||'فشل المسح');}
+    try{DG.add('storage','مسح جزء '+pk+' حرّر '+rj.freed+' بايت من '+rj.count+' ملف');}catch(e){}
+    return nvToolOk('امسح '+kn[pk]+' — اتحرّر '+(Math.round(Number(rj.freed||0)/1048576*10)/10)+' ميجا.');
+  }
+
   if(name==='nova_storage_delete_candidate'){
     var candidatePath=String(a.path||'');
     if(!candidatePath||!window.confirm('تمسح الملف المؤقت ده؟\n'+candidatePath+'\n\nالحذف نهائي، ومسموح فقط للملفات المؤقتة القديمة التي ظهرت كقابلة للمسح.')){return nvToolFail('denied','المسح اتلغى أو لم يتم تأكيده.');}

@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، سجل التشخيص، offBtn، toolDel، offChatBtn، liveTr، جرّب، go، امسح، تصدير، امسح، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4303
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14417
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14451
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17382
+- **الشاشة الحية** (live) — ai-agent/index.html:17416
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -591,8 +591,8 @@
 | net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
 | make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
 | my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
-| nova_storage_scan | فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا. |  |
-| nova_storage_delete_candidate | بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قو |  |
+| nova_storage_scan | فحص المساحة: النماذج وقواعد البيانات والسجلات والكاش. parts:true يجيب الأجزاء بأحجامها. لا يحذف. |  |
+| nova_storage_delete_candidate | بعد التقرير: امسح ملفًا (path) أو جزءًا (part) بعد تأكيد المستخدم. مش للنماذج الشغالة ولا المكتبة. |  |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
