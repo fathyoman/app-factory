@@ -255,7 +255,7 @@ public class KemetoneTts {
      */
     @JavascriptInterface public void proveFiveEgyptian() {
         if (!ready) {
-            proofDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
+            comparisonDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
             return;
         }
         new Thread(new Runnable() {
@@ -321,6 +321,17 @@ public class KemetoneTts {
         if (file.length() != wav.length || file.length() <= 44) {
             throw new IllegalStateException("WAV proof did not persist: " + file.getName());
         }
+    }
+
+    private void comparisonDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            public void run() {
+                try { web.evaluateJavascript("window.__onKemetoneComparison&&window.__onKemetoneComparison('" + safe + "')", null); }
+                catch (Throwable ignored) { }
+            }
+        });
     }
 
     /** The proof files on disk, newest first, with their sizes. */
