@@ -88,8 +88,16 @@ class EgyptianTts(
 
     companion object {
         /** Opens the real KemeTone ONNX graphs. Supply an arz/espeak phonemizer callback. */
-        @JvmStatic fun open(context: Context, modelDir: File, phonemizer: EgyptianPhonemizer,
+        @JvmStatic fun open(context: Context, modelDir: File,
                             settings: EgyptianTtsSettings = EgyptianTtsSettings()): EgyptianTts {
+            require(KemetoneModelInstaller.isInstalled(modelDir)) { "KemeTone model is not installed or failed SHA-256 verification" }
+            return EgyptianTts(context, KemetoneOnnxModel.open(context, modelDir),
+                EgyptianPhonemizerFactory.create(context), settings)
+        }
+
+        /** Advanced entry point for an app that already owns a compatible Arz phonemizer. */
+        @JvmStatic fun open(context: Context, modelDir: File, phonemizer: EgyptianPhonemizer,
+                            settings: EgyptianTtsSettings): EgyptianTts {
             require(KemetoneModelInstaller.isInstalled(modelDir)) { "KemeTone model is not installed or failed SHA-256 verification" }
             return EgyptianTts(context, KemetoneOnnxModel.open(context, modelDir), phonemizer, settings)
         }
