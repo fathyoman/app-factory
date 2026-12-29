@@ -257,7 +257,7 @@ public class KemetoneTts {
      */
     @JavascriptInterface public void proveFiveEgyptian() {
         if (!ready) {
-            comparisonDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
+            comparisonDone(new JSONObject().put("ok", false).put("error", "الموديل مش جاهز").put("rows", 0).toString());
             return;
         }
         new Thread(new Runnable() {
@@ -310,9 +310,8 @@ public class KemetoneTts {
                             + "\\",\\"csv\\":\\"" + report.getAbsolutePath().replace("\\\\", "\\\\\\\\")
                             + "\\\"}");
                 } catch (Throwable t) {
-                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage())
-                            .replace('"', '\\'');
-                    comparisonDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
+                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    comparisonDone(new JSONObject().put("ok", false).put("error", message).toString());
                 }
             }
         }, "kemetone-five-proof").start();
