@@ -20,7 +20,9 @@ object ModelRouter {
     )
     private val complexWords = listOf(
         "analyze", "summarize", "summarise", "write code", "translate", "compare", "plan", "explain",
-        "حلل", "لخص", "لخّص", "اكتب كود", "ترجم", "قارن", "خطط", "اشرح"
+        "and then", "after that", "fill in", "scroll to", "tap on", "select the", "change the setting",
+        "حلل", "لخص", "لخّص", "اكتب كود", "ترجم", "قارن", "خطط", "اشرح",
+        "وبعدين", "وبعد كده", "وبعدها", "بعدها", "بعد كده", "ثم", "املأ", "املا", "عبّي", "عبي", "مرر الشاشة", "اسكرول", "اختار", "غير الإعداد", "غيّر الإعداد"
     )
 
     @JvmStatic
@@ -65,6 +67,63 @@ object ModelRouter {
         }
     }
 
+    /** Remote vision with a text-only local fallback when the provider fails. */
+    class VisionFallbackClient(
+        private val primary: ImageModelClient,
+        private val fallback: ModelClient
+    ) : ImageModelClient {
+        @Volatile private var lastImageSucceeded = true
+
+        override fun decide(system: String, user: String): String {
+            val reply = primary.decide(system, user)
+            return if (failed(reply)) fallback.decide(system, user) else reply
+        }
+
+        override fun decideWithImage(system: String, user: String, imageBase64: String): String {
+            val reply = primary.decideWithImage(system, user, imageBase64)
+            lastImageSucceeded = !failed(reply) && primary.lastImageRequestSucceeded()
+            return if (!lastImageSucceeded) fallback.decide(system, user) else reply
+        }
+
+        override fun providerLabel(): String = primary.providerLabel()
+        override fun canUseImage(): Boolean = primary.canUseImage()
+        override fun lastImageRequestSucceeded(): Boolean = lastImageSucceeded
+    }
+
+    /**
+     * Keeps the existing per-step sensitive-app guard and only permits a screenshot when the
+     * foreground package was positively read and is not sensitive. With no foreground callback,
+     * text routing stays compatible with the old client, but image capture is disabled.
+     */
+    class GuardedVisionClient(
+        private val remote: ImageModelClient,
+        private val local: ModelClient,
+        private val foreground: (() -> String?)?
+    ) : ImageModelClient {
+        private fun currentPackage(): String? = try { foreground?.invoke()?.takeIf { it.isNotBlank() } } catch (e: Exception) { null }
+        private fun remoteAllowed(): Boolean {
+            if (foreground == null) return true
+            val pkg = currentPackage() ?: return false
+            return !PrivacyGuard.isSensitivePackage(pkg)
+        }
+
+        override fun canUseImage(): Boolean {
+            val pkg = currentPackage() ?: return false
+            return foreground != null && !PrivacyGuard.isSensitivePackage(pkg) && remote.canUseImage()
+        }
+
+        override fun decide(system: String, user: String): String =
+            if (remoteAllowed()) remote.decide(system, user) else local.decide(system, user)
+
+        override fun decideWithImage(system: String, user: String, imageBase64: String): String =
+            if (canUseImage()) remote.decideWithImage(system, user, imageBase64)
+            else if (foreground == null) remote.decide(system, user)
+            else local.decide(system, user)
+
+        override fun providerLabel(): String = remote.providerLabel()
+        override fun lastImageRequestSucceeded(): Boolean = remote.lastImageRequestSucceeded()
+    }
+
     /**
      * Checked on every step: the agent can move between apps during one task. If the foreground
      * app is sensitive, or cannot be read (null), the local model answers. Fails closed.
@@ -99,8 +158,8 @@ object ModelRouter {
         val startPkg = try { foreground?.invoke() } catch (e: Exception) { null }
         if (choose(task, key.isNotEmpty(), startPkg) == Target.GEMINI) {
             val m = geminiModel?.trim().takeUnless { it.isNullOrEmpty() } ?: GEMINI_MODEL
-            val remote = FallbackClient(OpenAiCompatibleClient(GEMINI_URL, key, m), localClient)
-            return if (foreground == null) remote else GuardedClient(remote, localClient, foreground)
+            val remote = VisionFallbackClient(OpenAiVisionClient(GEMINI_URL, key, m), localClient)
+            return GuardedVisionClient(remote, localClient, foreground)
         }
         return localClient
     }
