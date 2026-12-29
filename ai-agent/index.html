@@ -17239,8 +17239,8 @@ function nvTurnPrompt(p){
   /* بعض أعطال الشبكة بترجع كخطأ عادي قبل ما الحارس يقفل الدور؛ احفظ الطلب في المسارين. */
   try{if(!reply&&(lastErr||window.__nvLastFailed)&&String(window.__nvActiveUserText||'').trim()){window.__nvFailedTurn={text:String(window.__nvActiveUserText).slice(0,12000),at:Date.now(),reason:String(lastErr||window.__nvLastFailed).slice(0,160)};}}catch(e){}
   window.__nvTurnDone=1;
-  /* نجاح الرد فقط هو اللي يمسح طلب الفشل المحفوظ؛ أي فشل جديد يستبدله بطلبه الحالي. */
-  try{window.__nvFailedTurn=null;window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}catch(e){}
+  /* لا تمسح الطلب المحفوظ إلا بعد وصول رد فعلي؛ الفشل يتركه متاحًا لعبارة «حاول تاني». */
+  try{if(reply){window.__nvFailedTurn=null;window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}else{window.__nvRetryingFailedTurn=0;}}catch(e){}
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
