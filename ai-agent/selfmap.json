@@ -2933,7 +2933,7 @@
       "label": "امسح",
       "handler": "nvModelDelete(\\''+mp+'\\','+(Number(m.bytes)||0)+','+(_others<=1?1:0)+')",
       "where": "امسح",
-      "line": 23335,
+      "line": 23353,
       "keys": [
         "زرار",
         "زر"
@@ -2945,7 +2945,7 @@
       "label": "امسح",
       "handler": "nvStorageDeletePart(\\''+k+'\\','+pb+')",
       "where": "امسح",
-      "line": 23363,
+      "line": 23381,
       "keys": [
         "زرار",
         "زر"
@@ -2957,7 +2957,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 23639,
+      "line": 23657,
       "keys": [
         "زرار",
         "زر"
@@ -2969,7 +2969,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 23835,
+      "line": 23853,
       "keys": [
         "زرار",
         "زر"
