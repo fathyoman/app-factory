@@ -1,0 +1,43 @@
+name: Regenerate Nova self-map
+
+on:
+  push:
+    branches:
+      - feat/nova-live-gemini-ear-20261229
+    paths:
+      - 'ai-agent/index.html'
+      - 'ai-agent/nova-forge.js'
+      - 'app/src/main/**'
+      - 'scripts/gen-selfmap.mjs'
+      - 'AndroidManifest.xml'
+      - 'app/src/main/AndroidManifest.xml'
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/nova-live-gemini-ear-20261229
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Generate using the repository tool
+        run: node scripts/gen-selfmap.mjs
+      - name: Verify generated files
+        run: node scripts/gen-selfmap.mjs --check
+      - name: Commit generated outputs when changed
+        run: |
+          if git diff --quiet -- ai-agent/selfmap.json SELF.md; then
+            echo "Self-map already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ai-agent/selfmap.json SELF.md
+          git commit -m "chore: regenerate Nova self-map"
+          git push origin HEAD:feat/nova-live-gemini-ear-20261229
