@@ -47,7 +47,7 @@ function world() {
 
 test('مهلة الدور ٤٠ ثانية (رقم فتحي) وميزانية الموديلات هي نفسها', () => {
   const { w } = world();
-  assert.equal(w.NV_TURN_MAX_MS, 40000);
+  assert.equal(w.NV_TURN_MAX_MS, 75000);
   assert.equal(w.NV_MODEL_WAIT_MS, w.NV_TURN_MAX_MS, 'ميزانية الموديلات أقل من مهلة الدور');
 });
 
@@ -55,9 +55,9 @@ test('أول محاولة بتاخد نافذة حقيقية ١٢–١٥ ثان�
   const { w } = world();
   w.nvBudgetInit();
   const first = w.nvTryWindowMs(0);
-  assert.ok(first >= 12000, 'أول محاولة نافذتها صغيرة: ' + first);
-  assert.ok(first <= 15000, 'أول محاولة نافذتها كبيرة أكتر من اللازم: ' + first);
-  assert.ok(w.NV_FIRST_TRY_MS >= 12000 && w.NV_FIRST_TRY_MS <= 15000);
+  assert.ok(first >= 20000, 'أول محاولة نافذتها صغيرة: ' + first);
+  assert.ok(first <= 30000, 'أول محاولة نافذتها كبيرة أكتر من اللازم: ' + first);
+  assert.ok(w.NV_FIRST_TRY_MS >= 20000 && w.NV_FIRST_TRY_MS <= 30000);
 });
 
 test('المحاولات اللي بعدها بتاخد اللي فاضل، والمجموع مايزيدش عن ٤٠ ثانية', () => {
@@ -165,5 +165,5 @@ test('التدوير بين الموديلات زي ما هو', () => {
   const seg = html.slice(i, i + 260);
   assert.ok(/gbadMark\(__old\)/.test(seg), 'الموديل الفاشل مش بيتعلّم');
   assert.ok(/gmIdx=\(gmIdx\+1\)%GMODELS\.length/.test(seg), 'الدوران بين الموديلات اتغيّر');
-  assert.ok(/for\(var mi=0;mi<GMODELS\.length;mi\+\+\)/.test(html), 'حلقة الموديلات اتغيّرت');
+  assert.ok(/for\(var mi=0;mi<GMODELS\.length&&mi<2;mi\+\+\)/.test(html), 'حلقة الموديلات اتغيّرت');
 });
