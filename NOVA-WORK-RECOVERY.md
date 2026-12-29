@@ -18,6 +18,7 @@ Last updated: 2026-12-29
 4. `ai-agent/phone-task.test.mjs` now checks that a safe phone task starts without that generic confirmation.
 5. The native capability JSON now reports wireless debugging, Shizuku, root, and Accessibility transport state separately; the chat status line no longer infers wireless debugging from a generic ready shell capability.
 6. The agent's Gemini path now uses the screenshot-capable client for eligible remote tasks. Image capture is gated by the per-step foreground privacy check, and sensitive package names are checked again inside the Android screenshot service.
+7. Wake word auto-starts in ordinary chat when the user has not manually disabled it and both microphone permission and the offline recogniser are already ready. The bridge checks `RECORD_AUDIO` before opening the mic. The existing lifecycle still stops wake listening when Nova leaves the foreground; background always-on service is not implemented.
 
 ## Verified so far
 - The working branch exists separately from `main`.
@@ -31,8 +32,9 @@ Last updated: 2026-12-29
 - No Android build has been completed from this branch.
 - No physical-device test has been performed.
 - The updated Node test files have not yet been executed in a repository checkout.
-- No always-on background microphone behavior has been changed or claimed as complete.
+- Normal-chat foreground wake auto-start is wired and covered by lifecycle source tests; background always-on listening is not implemented.
 - No live screenshot-to-model end-to-end test has been performed; the wiring is covered by source/unit tests but still needs a device test.
+- The generated self-map and human-readable `SELF.md` were updated for the changed tool description and screen source line numbers.
 
 ## Resume procedure after an interruption
 1. Open the working branch `fix/nova-phone-intent-routing-20261229` and inspect its latest commit.
@@ -49,5 +51,5 @@ Last updated: 2026-12-29
 - Confirm that the native risk gate still blocks sensitive actions when the generic JavaScript confirmation is absent.
 - Verify wireless debugging bridge health and recovery behavior.
 - Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end on a device.
-- Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration.
+- Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration; background wake still needs a dedicated foreground-service design and device verification.
 - Run JavaScript and JVM tests, then the native Android build, then physical-device tests.
