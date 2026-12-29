@@ -2917,7 +2917,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 22788,
+      "line": 22789,
       "keys": [
         "زرار",
         "زر",
@@ -2934,7 +2934,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 22826,
+      "line": 22827,
       "keys": [
         "زرار",
         "زر"
