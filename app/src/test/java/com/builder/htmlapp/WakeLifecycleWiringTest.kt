@@ -48,6 +48,15 @@ class WakeLifecycleWiringTest {
     }
 
     @Test
+    fun the_bridge_checks_microphone_permission_before_starting() {
+        val wake = read("native-tts/NativeWake.java")
+        assertTrue("mic permission is not checked", wake.contains("checkSelfPermission(Manifest.permission.RECORD_AUDIO)"))
+        assertTrue("mic permission is not exposed in status", wake.contains("micPermission"))
+        val start = wake.substring(wake.indexOf("public void start()"))
+        assertTrue("wake start does not fail closed without permission", start.contains("if (!hasMicPermission())"))
+    }
+
+    @Test
     fun the_page_puts_the_wake_word_back_when_the_app_returns() {
         val page = read("ai-agent/index.html")
         assertTrue("the page has no background hook", page.contains("window.__onAppBackground=function()"))
