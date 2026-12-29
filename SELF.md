@@ -493,104 +493,104 @@
 ## الأدوات (98)
 | id | label | keys |
 |---|---|---|
-| day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
-| capabilities | List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked  |  |
-| self_check | Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص  |  |
-| save_skill | Write a skill he asked for as a text file in her library (when to use, steps, examples). Only when he asks; never invent |  |
-| notify | Show an Android notification to the user right now |  |
-| send_telegram | Send a text message to the user own Telegram chat through the bot he set up. Use when he asks to send something to Teleg |  |
-| speak | Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba |  |
-| toast | Show a short on-screen toast message |  |
-| schedule_reminder | Schedule an Android notification after a number of seconds from now |  |
-| open_link | Open a web link in the device browser |  |
-| share_text | Open the share sheet to share text with other apps |  |
-| copy_text | Copy text to the clipboard |  |
-| apply_update | Apply the update bundle that is already downloaded and waiting for his decision. Use when he asks about the new version  |  |
-| download_model | Download one of the on-device brain models (خفيف / متوسط / قوي, or a model id). Use whenever he asks to download or inst |  |
-| download_library | Download the big book library that the knowledge search reads from. Use when he asks to download the library. It is giga |  |
-| list_apps | List the apps actually installed on this phone, read live from the app bridge. Use whenever he asks which apps he has or |  |
-| see_toggle | Read the «شوف معايا» screen-watch state, or set it with on=true/false. Use when he asks whether it is on, or asks to tur |  |
-| self_repair | Nova self-repair: check her own recent errors and fix what she can. Use when he says something is broken or asks her to  |  |
-| check_engine | Report the on-device engine in numbers: the selected tier, whether its model file is installed, the RAM it needs and the |  |
-| calc | Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men |  |
-| now | Get the current date, weekday and time in Cairo |  |
-| device_info | Get phone model and Android version |  |
-| search_web | Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, r |  |
-| backup_data | Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (pro |  |
-| restore_data | Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then repl |  |
-| adhan | Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in th |  |
-| read_file | Read a text file. With no path it opens the file picker; with a path it resolves it first (bare name to Downloads then t |  |
-| voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  |
-| research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  |
-| open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (status, size, title); on error say « |  |
-| create_file | Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use  |  |
-| send_whatsapp | Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t |  |
-| send_sms | Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself. |  |
-| send_email | Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself. |  |
-| open_app | Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it |  |
-| save_note | Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone. |  |
-| fact_add | Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never f |  |
-| recall | Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something sai |  |
-| inspect_screen | Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagn |  |
-| fill_form | Fill fields in the app in front of you: a JSON array of {label, value, source}, source is "user" (said now) or "memory"  |  |
-| list_notes | List the saved quick notes |  |
-| selfmap | Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have |  |
-| play_music | Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th |  |
-| stop_music | Stop the currently playing music |  |
-| morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  |
-| phone_task | Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins |  |
-| connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  |
-| phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  |
-| call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال,اتصل,كلم,رن,تليفون,مكالمه,جهات الاتصال,ارقام |
-| take_photo | صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش ت | كاميرا,كاميره,صور,صوّر,صورة,فوتو,التقط |
-| whatsapp_summary | Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can su |  |
-| flashlight | Turn the phone flashlight on or off |  |
-| set_volume | Set the phone media volume to a percent 0-100 |  |
-| add_task | Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text |  |
-| list_tasks | List open tasks ordered by priority |  |
-| complete_task | Mark a task done by its number in list_tasks |  |
-| list_reminders | List upcoming reminders the user scheduled |  |
-| cancel_reminder | Cancel an upcoming reminder by its number from list_reminders (id) |  |
-| add_routine | Create a daily routine: every day at HH:MM (24h) Nova runs the given instruction (e.g. morning summary then read tasks). |  |
-| list_routines | List the daily routines |  |
-| remove_routine | Remove a daily routine by its number in list_routines |  |
-| add_place_alert | Alert the user by voice when he arrives near a named place (works only while Nova is open on screen). Provide the place  |  |
-| study_doc | Read a study document he saved inside the app, by name; with no name, list the saved documents. Only the documents saved |  |
-| build_app | Build a brand-new Android app from a complete single-file HTML page and package it as an APK via the app factory (takes  |  |
-| card_add | Add a review flashcard (front question, back answer) to a deck. |  |
-| card_next | Get the next flashcard that is due for review. Pass the grade (0 forgot, 1 hard, 2 good, 3 easy) for the previous card i |  |
-| tasbeeh | Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase. |  |
-| wird_log | Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status |  |
-| hifz_log | Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show  |  |
-| muhasaba | Daily self-accounting log: score 1-10, what went well, what to improve. With no score, show the last 7 days summary. |  |
-| project_new | Create a project with a name and optional goal. |  |
-| project_task | Add a task to a project (name, task), or mark one done (done_index = task number from project_status). |  |
-| project_status | Show a project progress percent, open tasks and recent log. With no name list all projects. |  |
-| project_log | Add a changelog entry to a project, or with final=true produce its final report text. |  |
-| time_log | Log minutes spent on an activity today. |  |
-| time_report | Report time spent per activity over the last N days (default 7). |  |
-| compare_text | Compare two texts or file versions line by line and list what was added, removed. |  |
-| kb_add | Save a fact or snippet in the personal knowledge base with a title and tags. |  |
-| kb_search | Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo |  |
-| salma_search | Search the on-device books library (sufism, spiritual sciences, dreams, yoga, medicine, architecture). Use it when he as |  |
-| decision_add | Record a decision with its reason, so it can be recalled later. |  |
-| decision_search | Search past recorded decisions (empty query lists the latest). |  |
-| weekly_report | Build a weekly report: tasks done and open, time spent, wird streak. |  |
-| decision_matrix | Weighted decision matrix. options: comma separated names. criteria: "name:weight" pairs comma separated. scores: JSON ob |  |
-| stats_summary | Statistics for a list of numbers (comma or space separated): mean, median, std dev, min, max, outliers, and linear trend |  |
-| monte_carlo | Monte Carlo estimate from a three-point estimate (min, likely, max). Returns p10, p50, p90 and mean after many runs. |  |
-| redact_text | Mask emails, phone numbers, card numbers, ID numbers, IBANs and key-like secrets in a text before sharing it. |  |
-| secret_scan | Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with mas |  |
-| link_check | Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters. |  |
-| health_log | Log a personal health entry: kind is habit, symptom, medicine or visit. Never diagnose. With no entry, show the last ent |  |
-| asset_add | Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes. |  |
-| asset_list | List assets and flag expired or soon-expiring warranties and due maintenance. |  |
-| lab_log | Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries |  |
-| net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  |
-| make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  |
-| my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  |
-| nova_storage_scan | فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا. |  |
-| nova_storage_delete_candidate | بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قو |  |
+| day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  | ai-agent/index.html:6788 |
+| capabilities | List what Nova can actually do on this phone right now: every real tool by group, what each one is for, what is blocked  |  | ai-agent/index.html:6789 |
+| self_check | Review Nova own recent errors, slow replies and missing features and return a short report. Use when the user says افحص  |  | ai-agent/index.html:6790 |
+| save_skill | Write a skill he asked for as a text file in her library (when to use, steps, examples). Only when he asks; never invent |  | ai-agent/index.html:6791 |
+| notify | Show an Android notification to the user right now |  | ai-agent/index.html:6792 |
+| send_telegram | Send a text message to the user own Telegram chat through the bot he set up. Use when he asks to send something to Teleg |  | ai-agent/index.html:6793 |
+| speak | Speak a text aloud on the phone now, using Nova own voice when it is available and the device Arabic voice as the fallba |  | ai-agent/index.html:6794 |
+| toast | Show a short on-screen toast message |  | ai-agent/index.html:6795 |
+| schedule_reminder | Schedule an Android notification after a number of seconds from now |  | ai-agent/index.html:6796 |
+| open_link | Open a web link in the device browser |  | ai-agent/index.html:6797 |
+| share_text | Open the share sheet to share text with other apps |  | ai-agent/index.html:6798 |
+| copy_text | Copy text to the clipboard |  | ai-agent/index.html:6799 |
+| apply_update | Apply the update bundle that is already downloaded and waiting for his decision. Use when he asks about the new version  |  | ai-agent/index.html:6800 |
+| download_model | Download one of the on-device brain models (خفيف / متوسط / قوي, or a model id). Use whenever he asks to download or inst |  | ai-agent/index.html:6801 |
+| download_library | Download the big book library that the knowledge search reads from. Use when he asks to download the library. It is giga |  | ai-agent/index.html:6802 |
+| list_apps | List the apps actually installed on this phone, read live from the app bridge. Use whenever he asks which apps he has or |  | ai-agent/index.html:6803 |
+| see_toggle | Read the «شوف معايا» screen-watch state, or set it with on=true/false. Use when he asks whether it is on, or asks to tur |  | ai-agent/index.html:6804 |
+| self_repair | Nova self-repair: check her own recent errors and fix what she can. Use when he says something is broken or asks her to  |  | ai-agent/index.html:6805 |
+| check_engine | Report the on-device engine in numbers: the selected tier, whether its model file is installed, the RAM it needs and the |  | ai-agent/index.html:6806 |
+| calc | Evaluate an arithmetic expression exactly (numbers, + - * / % ^ and parentheses). Use for any calculation instead of men |  | ai-agent/index.html:6807 |
+| now | Get the current date, weekday and time in Cairo |  | ai-agent/index.html:6808 |
+| device_info | Get phone model and Android version |  | ai-agent/index.html:6809 |
+| search_web | Search the internet and return the top result titles, links and snippets. Use it whenever the user asks about current, r |  | ai-agent/index.html:6810 |
+| backup_data | Save one file in Downloads with the chats, the notes, the tasks, the routines, the saved skills and the preferences (pro |  | ai-agent/index.html:6811 |
+| restore_data | Restore a backup file he picks. It asks him first, saves a safety backup of what is on the phone now, and only then repl |  | ai-agent/index.html:6812 |
+| adhan | Prayer times and the adhan alarm, from the app own schedule (aladhan, Egyptian General Authority, method 5 — fixed in th |  | ai-agent/index.html:6813 |
+| read_file | Read a text file. With no path it opens the file picker; with a path it resolves it first (bare name to Downloads then t |  | ai-agent/index.html:6814 |
+| voice_note | Send a voice note: turn a short text into audio in Nova own voice and put it in the conversation as a playable audio mes |  | ai-agent/index.html:6815 |
+| research | Go and fetch an answer from the web for one question and hand it back with its sources: it searches, opens the best page |  | ai-agent/index.html:6816 |
+| open_url | Open a link he sent and read it, then summarise. The result carries fetch evidence (status, size, title); on error say « |  | ai-agent/index.html:6817 |
+| create_file | Create a text document (txt, md, csv, json, html) with the given content and save it to the phone Downloads folder. Use  |  | ai-agent/index.html:6818 |
+| send_whatsapp | Open a WhatsApp chat with a phone number and prefill a message. The user reviews and taps send himself. Always confirm t |  | ai-agent/index.html:6819 |
+| send_sms | Open the SMS composer to a number with a prefilled message. The user reviews and taps send himself. |  | ai-agent/index.html:6820 |
+| send_email | Open the email composer with recipient, subject and body prefilled. The user reviews and taps send himself. |  | ai-agent/index.html:6821 |
+| open_app | Open another app on the phone. Give the name the way he says it («واتساب», «يوتيوب», «Telegram») and the app resolves it |  | ai-agent/index.html:6822 |
+| save_note | Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone. |  | ai-agent/index.html:6823 |
+| fact_add | Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never f |  | ai-agent/index.html:6824 |
+| recall | Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something sai |  | ai-agent/index.html:6825 |
+| inspect_screen | Read your own screen: the visible elements of the app you are running in, with their id, text and state. Use it to diagn |  | ai-agent/index.html:6826 |
+| fill_form | Fill fields in the app in front of you: a JSON array of {label, value, source}, source is "user" (said now) or "memory"  |  | ai-agent/index.html:6827 |
+| list_notes | List the saved quick notes |  | ai-agent/index.html:6828 |
+| selfmap | Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have |  | ai-agent/index.html:6829 |
+| play_music | Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs th |  | ai-agent/index.html:6830 |
+| stop_music | Stop the currently playing music |  | ai-agent/index.html:6831 |
+| morning_summary | Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short |  | ai-agent/index.html:6832 |
+| phone_task | Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something ins |  | ai-agent/index.html:6833 |
+| connect_phone | Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. |  | ai-agent/index.html:6834 |
+| phone_control | Run one action from the mobile-control screen without going into settings: open the developer options, open notification |  | ai-agent/index.html:6835 |
+| call_contact | اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإ | اتصال, اتصل, كلم, رن, تليفون, مكالمه, جهات الاتصال, ارقام | ai-agent/index.html:6836 |
+| take_photo | صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش ت | كاميرا, كاميره, صور, صوّر, صورة, فوتو, التقط | ai-agent/index.html:6837 |
+| whatsapp_summary | Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can su |  | ai-agent/index.html:6838 |
+| flashlight | Turn the phone flashlight on or off |  | ai-agent/index.html:6839 |
+| set_volume | Set the phone media volume to a percent 0-100 |  | ai-agent/index.html:6840 |
+| add_task | Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text |  | ai-agent/index.html:6841 |
+| list_tasks | List open tasks ordered by priority |  | ai-agent/index.html:6842 |
+| complete_task | Mark a task done by its number in list_tasks |  | ai-agent/index.html:6843 |
+| list_reminders | List upcoming reminders the user scheduled |  | ai-agent/index.html:6844 |
+| cancel_reminder | Cancel an upcoming reminder by its number from list_reminders (id) |  | ai-agent/index.html:6845 |
+| add_routine | Create a daily routine: every day at HH:MM (24h) Nova runs the given instruction (e.g. morning summary then read tasks). |  | ai-agent/index.html:6846 |
+| list_routines | List the daily routines |  | ai-agent/index.html:6847 |
+| remove_routine | Remove a daily routine by its number in list_routines |  | ai-agent/index.html:6848 |
+| add_place_alert | Alert the user by voice when he arrives near a named place (works only while Nova is open on screen). Provide the place  |  | ai-agent/index.html:6849 |
+| study_doc | Read a study document he saved inside the app, by name; with no name, list the saved documents. Only the documents saved |  | ai-agent/index.html:6850 |
+| build_app | Build a brand-new Android app from a complete single-file HTML page and package it as an APK via the app factory (takes  |  | ai-agent/index.html:6851 |
+| card_add | Add a review flashcard (front question, back answer) to a deck. |  | ai-agent/index.html:6852 |
+| card_next | Get the next flashcard that is due for review. Pass the grade (0 forgot, 1 hard, 2 good, 3 easy) for the previous card i |  | ai-agent/index.html:6853 |
+| tasbeeh | Counter for dhikr/tasbeeh. action: add (increase by n), get, reset. name is the dhikr phrase. |  | ai-agent/index.html:6854 |
+| wird_log | Log that the user completed a daily wird item (for example morning adhkar, Quran pages). With no item, show today status |  | ai-agent/index.html:6855 |
+| hifz_log | Log Quran memorization progress: what was memorized or reviewed (text the user states, no quoting from memory), or show  |  | ai-agent/index.html:6856 |
+| muhasaba | Daily self-accounting log: score 1-10, what went well, what to improve. With no score, show the last 7 days summary. |  | ai-agent/index.html:6857 |
+| project_new | Create a project with a name and optional goal. |  | ai-agent/index.html:6858 |
+| project_task | Add a task to a project (name, task), or mark one done (done_index = task number from project_status). |  | ai-agent/index.html:6859 |
+| project_status | Show a project progress percent, open tasks and recent log. With no name list all projects. |  | ai-agent/index.html:6860 |
+| project_log | Add a changelog entry to a project, or with final=true produce its final report text. |  | ai-agent/index.html:6861 |
+| time_log | Log minutes spent on an activity today. |  | ai-agent/index.html:6862 |
+| time_report | Report time spent per activity over the last N days (default 7). |  | ai-agent/index.html:6863 |
+| compare_text | Compare two texts or file versions line by line and list what was added, removed. |  | ai-agent/index.html:6864 |
+| kb_add | Save a fact or snippet in the personal knowledge base with a title and tags. |  | ai-agent/index.html:6865 |
+| kb_search | Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the bo |  | ai-agent/index.html:6866 |
+| salma_search | Search the on-device books library (sufism, spiritual sciences, dreams, yoga, medicine, architecture). Use it when he as |  | ai-agent/index.html:6867 |
+| decision_add | Record a decision with its reason, so it can be recalled later. |  | ai-agent/index.html:6868 |
+| decision_search | Search past recorded decisions (empty query lists the latest). |  | ai-agent/index.html:6869 |
+| weekly_report | Build a weekly report: tasks done and open, time spent, wird streak. |  | ai-agent/index.html:6870 |
+| decision_matrix | Weighted decision matrix. options: comma separated names. criteria: "name:weight" pairs comma separated. scores: JSON ob |  | ai-agent/index.html:6871 |
+| stats_summary | Statistics for a list of numbers (comma or space separated): mean, median, std dev, min, max, outliers, and linear trend |  | ai-agent/index.html:6872 |
+| monte_carlo | Monte Carlo estimate from a three-point estimate (min, likely, max). Returns p10, p50, p90 and mean after many runs. |  | ai-agent/index.html:6873 |
+| redact_text | Mask emails, phone numbers, card numbers, ID numbers, IBANs and key-like secrets in a text before sharing it. |  | ai-agent/index.html:6874 |
+| secret_scan | Scan text or code for leaked secrets (API keys, tokens, private keys, passwords) and report types and positions with mas |  | ai-agent/index.html:6875 |
+| link_check | Heuristic phishing check of a URL (does not open it): suspicious host, shorteners, lookalike brands, odd characters. |  | ai-agent/index.html:6876 |
+| health_log | Log a personal health entry: kind is habit, symptom, medicine or visit. Never diagnose. With no entry, show the last ent |  | ai-agent/index.html:6877 |
+| asset_add | Add an owned asset with optional warranty end date (YYYY-MM-DD), next maintenance date and notes. |  | ai-agent/index.html:6878 |
+| asset_list | List assets and flag expired or soon-expiring warranties and due maintenance. |  | ai-agent/index.html:6879 |
+| lab_log | Lab notebook: log an experiment entry with optional measured value and unit. With only experiment name, show its entries |  | ai-agent/index.html:6880 |
+| net_check | Check the current network quality: connection type, estimated speed, and measured latency. |  | ai-agent/index.html:6881 |
+| make_tool | Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tr |  | ai-agent/index.html:6882 |
+| my_tools | List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete rem |  | ai-agent/index.html:6883 |
+| nova_storage_scan | فحص مساحة التطبيق: النماذج وقواعد البيانات والسجلات والكاش والمؤقتة. لا يحذف شيئًا. |  | ai-agent/index.html:6884 |
+| nova_storage_delete_candidate | بعد تقرير التخزين: امسح ملفًا مؤقتًا واحدًا ظهر فيه بـsafeToDelete=true، بعد تأكيد المستخدم على الشاشة. مش للنماذج أو قو |  | ai-agent/index.html:6885 |
 
 ## الأدوات اللي بتصنعها بنفسها (7 قالب)
 بتتخزن في `nova.forge.tools.v1` وحالتها في `nova.forge.state.v1`، والمصنوعية `نوفا`، والحد 20 أداة. الكتالوج من `ai-agent/nova-forge.js`.
