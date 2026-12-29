@@ -210,9 +210,20 @@ class AccessApi(private val activity: Activity, private val trusted: TrustedCall
                     .put("step", e.step)
             )
         }
+        /* Publish the actual transport facts as well as the derived capability states.
+           A shell capability can be READY through wireless debugging, Shizuku, or root;
+           READY alone must never be described as proof that wireless debugging is connected. */
+        val transports = JSONObject()
+            .put("wireless_debugging", JSONObject()
+                .put("paired", live.bridgePaired)
+                .put("connected", live.bridgeConnected))
+            .put("shizuku", JSONObject().put("ready", live.shizukuReady))
+            .put("root", JSONObject().put("ready", live.rootReady))
+            .put("accessibility", JSONObject().put("enabled", live.accessibilityOn))
         return JSONObject()
             .put("capabilities", arr)
             .put("summary", JSONObject(CapabilityRegistry.summary(live)))
+            .put("transports", transports)
             .toString()
     }
 
