@@ -62,7 +62,7 @@ Last updated: 2026-12-29
 
 ## Resume checkpoint — 2026-12-29 (continued from PR 63)
 - PR 63 was reopened for review; it remains a draft and is not merged.
-- Current working head at this checkpoint: `3c4e81c3b0d3ba0232bb2293f79972ff52d88b99`.
+- Current working head at this checkpoint: `df91a0f376b2b57f7813b749928690769718058c`.
 - The baseline backup branch remains `backup/pre-nova-agent-integration-20261229`; do not reset or force-push it.
 - Additional refinement: direct phone intent routing no longer treats the word «اكتب» alone as phone control. Typing is routed to `phone_task` when the request explicitly refers to a screen field/form/search box; explicit touch, scroll, selection and navigation verbs still route directly.
 - Added negative route assertions for ordinary code-writing and memo-writing requests, so they must not be routed to `phone_task`.
@@ -74,3 +74,14 @@ Last updated: 2026-12-29
 - The branch is still not ready to merge. First run `node ai-agent/control-route.test.mjs`, then the full Node test suite, Kotlin/JVM tests and the native Android build in CI or a connected checkout.
 - Recheck the generated self-map with `node scripts/gen-selfmap.mjs --check`; if it fails, regenerate with `node scripts/gen-selfmap.mjs` rather than hand-editing generated files.
 - Physical-device verification remains required for phone_task, foreground screenshot-to-model, privacy masking, bridge reconnect, and wake-word/microphone ownership.
+
+
+## Continued audit — 2026-12-29
+- Re-fetched PR 63 and confirmed its head is `df91a0f376b2b57f7813b749928690769718058c`; it remains open, draft, unmerged, and GitHub currently reports it as not mergeable.
+- Confirmed the recovery branch `backup/pre-nova-agent-integration-20261229` still exists. Do not move or force-push it.
+- Rechecked the current PR head for the phone-control route tests, native agent loop, vision client, screenshot privacy guard, bridge status, and wake bridge.
+- Source-level review confirms the vision path requests an image only when `canUseImage()` allows it; the Android screenshot method independently checks the foreground package before capture and checks again after capture. This is source inspection, not a live-device privacy test.
+- The tool-result classifier treats unprobed writes as unknown rather than verified success; the phone-task start response is a start acknowledgement, not proof that the requested phone operation completed. End-to-end completion evidence still needs device testing.
+- No Actions runs were returned for the current head for either `pull_request` or `push`. The GitHub integration available in this session exposes run inspection but no workflow-dispatch action, so no CI run was triggered here.
+- The local clone attempt previously failed at DNS resolution for github.com. No Node, Kotlin/JVM, Gradle, APK, or physical-device test is claimed.
+- Keep PR 63 as draft and do not merge until CI and device verification are complete.
