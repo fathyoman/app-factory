@@ -25,6 +25,62 @@ class ModelRouterForegroundTest {
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("summarize this page", true, null))
     }
 
+    private class FakeVision : ImageModelClient {
+        var imageCalls = 0
+        override fun decide(system: String, user: String) = "remote text"
+        override fun decideWithImage(system: String, user: String, imageBase64: String): String {
+            imageCalls++
+            return "remote image"
+        }
+        override fun providerLabel() = "test-vision"
+    }
+
+    @Test
+    fun `الصورة بتتبعث بس لما التطبيق الأمامي مقروء ومش حساس`() {
+        var pkg: String? = "com.android.chrome"
+        val remote = FakeVision()
+        val guarded = ModelRouter.GuardedVisionClient(remote, Fake("local"), { pkg })
+        assertTrue(guarded.canUseImage())
+        assertEquals("remote image", guarded.decideWithImage("s", "u", "base64"))
+        assertEquals(1, remote.imageCalls)
+
+        pkg = "com.cib.bankapp"
+        assertFalse(guarded.canUseImage())
+        assertEquals("local", guarded.decide("s", "u"))
+        assertEquals("local", guarded.decideWithImage("s", "u", "must-not-send"))
+        assertEquals(1, remote.imageCalls)
+
+        pkg = null
+        assertFalse(guarded.canUseImage())
+        assertEquals("local", guarded.decide("s", "u"))
+    }
+
+    @Test
+    fun `من غير قارئ للتطبيق الأمامي الصورة مقفولة لكن مسار النص يفضل زي ما كان`() {
+        val remote = FakeVision()
+        val guarded = ModelRouter.GuardedVisionClient(remote, Fake("local"), null)
+        assertFalse(guarded.canUseImage())
+        assertEquals("remote text", guarded.decide("s", "u"))
+        assertEquals("remote text", guarded.decideWithImage("s", "u", "must-not-send"))
+        assertEquals(0, remote.imageCalls)
+    }
+
+    @Test
+    fun `clientFor بيختار عميل رؤية للمهام البعيدة وبيقفل الصورة على التطبيقات الحساسة`() {
+        var pkg: String? = "com.android.chrome"
+        val client = ModelRouter.clientFor(
+            "summarize this page",
+            ModelSettings.DEFAULT,
+            "saved-gemini-key",
+            ModelRouter.GEMINI_MODEL,
+            foreground = { pkg }
+        )
+        assertTrue(client is ImageModelClient)
+        assertTrue((client as ImageModelClient).canUseImage())
+        pkg = "com.cib.bankapp"
+        assertFalse(client.canUseImage())
+    }
+
     @Test
     fun `من غير مفتاح دايمًا محلي`() {
         assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("summarize this page", false, "com.android.chrome"))
