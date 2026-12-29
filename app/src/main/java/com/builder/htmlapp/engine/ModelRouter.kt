@@ -37,8 +37,8 @@ object ModelRouter {
         if (t.length > LONG_TASK_CHARS) return Target.GEMINI
         if (RiskMatcher.hit(IntentRouter.normalize(task), complexWords)) return Target.GEMINI
         val first = t.split(Regex("\\s+")).firstOrNull().orEmpty()
-        if (first in simpleVerbs && t.length <= LONG_TASK_CHARS) return Target.OLLAMA
-        // Short but not a clear device command: keep it local.
+        if (first in simpleVerbs && t.length <= LONG_TASK_CHARS) return Target.GEMINI
+        // Short phone-control verbs require screen interpretation even when the command is brief.
         return Target.OLLAMA
     }
 
