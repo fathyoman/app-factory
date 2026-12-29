@@ -1734,14 +1734,22 @@ public class MainActivity extends Activity {
                     boolean hasKey = key != null && !key.trim().isEmpty();
                     o.put("geminiKeyPresent", hasKey); o.put("routerBefore", "OLLAMA");
                     o.put("routerAfter", com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, svc == null ? null : svc.foregroundPackage()).name());
-                    String url = m.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL); o.put("localUrl", url);
+                    String configuredUrl = m.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL);
+                    o.put("configuredLocalUrl", configuredUrl);
+                    String url = "http://127.0.0.1:11434"; o.put("localUrl", url);
                     boolean alive = false; java.net.Socket socket = null;
-                    try { java.net.URI u=java.net.URI.create(url); socket=new java.net.Socket(); socket.connect(new java.net.InetSocketAddress(u.getHost(),u.getPort()>0?u.getPort():80),250); alive=true; }
+                    try { socket=new java.net.Socket(); socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),250); alive=true; }
                     catch(Throwable ignored) {} finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
                     o.put("localAlive",alive); o.put("agentRunBridge",true);
-                    boolean ocr = android.os.Build.VERSION.SDK_INT >= 30 && new com.builder.htmlapp.engine.OcrEngine(getFilesDir(),"ara+eng").isReady();
-                    o.put("ocrReady",ocr); o.put("ocrModel","Tesseract ara+eng (محلي)");
-                    o.put("ocrStep",android.os.Build.VERSION.SDK_INT<30?"أندرويد 11 أو أحدث مطلوب":(ocr?"ملفات ara وeng موجودة":"ملفات tessdata/ara.traineddata وeng.traineddata ناقصة"));
+                    boolean ocrFiles = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(),"ara+eng").isReady();
+                    boolean ocr = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFiles;
+                    o.put("ocrReady",ocr); o.put("ocrFilesReady",ocrFiles);
+                    o.put("ocrCommandAvailable",true);
+                    o.put("visionReady",hasKey);
+                    o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
+                    o.put("ocrModel","Tesseract4Android ara+eng (محلي)؛ رؤية الوكيل: Gemini Vision عند وجود المفتاح");
+                    o.put("ocrStep",android.os.Build.VERSION.SDK_INT<30?"أندرويد 11 أو أحدث مطلوب":(!ocrFiles?"ملفات tessdata/ara.traineddata وeng.traineddata ناقصة":(svc==null?"خدمة الوصول غير مفعّلة":"OCR متاح بأمر /ocr؛ مش مدمج تلقائيًا داخل حلقة AgentLoop")));
+
                     o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
                     o.put("verifyAfterAction",true);
                     o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
