@@ -30,10 +30,12 @@ class EgyptianTtsDeviceBenchmark {
         val openMs = (System.nanoTime() - openStart) / 1_000_000L
         try {
             val rows = mutableListOf("index,generation_ms,audio_ms,wav_bytes")
+            var firstGenerationMs = -1L
             sentences.forEachIndexed { index, sentence ->
                 val target = File(outputDir, "egyptian-${index + 1}.wav")
                 val result = tts.synthesizeToFile(sentence, target)
-                val audioMs = target.length() * 1000L / (ttsSampleRate(tts) * 2L)
+                val audioMs = target.length() * 1000L / (result.sampleRate * 2L)
+                if (index == 0) firstGenerationMs = result.generationMs
                 rows += "${index + 1},${result.generationMs},$audioMs,${target.length()}"
                 assertTrue("WAV missing: $target", target.isFile && target.length() > 44)
             }
@@ -47,5 +49,4 @@ class EgyptianTtsDeviceBenchmark {
         }
     }
 
-    private fun ttsSampleRate(tts: EgyptianTts): Int = 24000
 }
