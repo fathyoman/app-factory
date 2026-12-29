@@ -47,5 +47,5 @@ test('new-turn handoff stops the old watchdog and cannot release the new turn gu
   assert.match(handoff, /window\.__nvWatch\.stop\(\)/);
   assert.match(handoff, /window\.__nvProviderAbort/);
   assert.match(page, /window\.__nvWatch=__nvWatch/);
-  assert.match(page, /if\(turnGen===CHATGEN\)\{NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\);\}\}/);
+  assert.match(page, /if\(turnGen===CHATGEN\)\{NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\);\}catch\(e\)\{\}\}/);
 });
