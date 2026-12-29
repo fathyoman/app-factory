@@ -1190,7 +1190,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     @JavascriptInterface
     fun storageDeletePart(key: String): String {
         if (!trusted.ok()) return ""
-        val k = String(key || "").trim()
+        val k = key.trim()
         if (!StoragePlan.PART_KEYS.contains(k)) {
             return JSONObject().put("ok", false).put("why", "جزء غير معروف").toString()
         }
