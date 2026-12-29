@@ -276,7 +276,7 @@ public class KemetoneTts {
                     }
                     String prefix = "nova-tashkeel-" + System.currentTimeMillis();
                     StringBuilder csv = new StringBuilder(
-                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\\n");
+                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\n");
                     synchronized (engine) {
                         for (int i = 0; i < sentences.length; i++) {
                             long beforeStart = System.nanoTime();
@@ -295,7 +295,7 @@ public class KemetoneTts {
                             csv.append(i + 1).append(',').append(beforeMs).append(',').append(afterMs)
                                     .append(',').append(beforeAudioMs).append(',').append(afterAudioMs)
                                     .append(',').append(beforeFile.getName()).append(',')
-                                    .append(afterFile.getName()).append('\\n');
+                                    .append(afterFile.getName()).append('\n');
                         }
                     }
                     File report = new File(folder, prefix + "-timings.csv");
