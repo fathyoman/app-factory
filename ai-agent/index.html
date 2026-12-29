@@ -12156,7 +12156,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='',tries429=0;
   try{
-  nvBudgetForTurn(window.__nvSendGen);
+  nvBudgetForTurn(window.__nvTurnStartAt);
   /* ٢٦ ديسمبر (بوابة v152): نافذة أول محاولة بتتحفظ وقت البدء، والرسالة بتطبع المحفوظ. إعادة
      الحساب وقت العرض بترجع الباقي من الدور (قرب الصفر) فتطلع «١ ثانية» بدل ال١٤ اللي اشتغلت.
      وكمان بنعدّ المحاولات والموديلات فعلًا، عشان الرسالة تقول العدد الحقيقي مش «مرتين». */
@@ -16819,7 +16819,7 @@ function nvTurnPrompt(p){
     window.__nvTurnAborted=0;
     window.__nvTurnFirst=0;
     window.__nvTurnStartAt=Date.now();
-    nvBudgetForTurn(turnGen);
+    nvBudgetForTurn(window.__nvTurnStartAt);
     window.__nvLastByteAt=0;
     window.__nvPartialReply='';
     /* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». أول ما المهلة تضرب، التطبيق
