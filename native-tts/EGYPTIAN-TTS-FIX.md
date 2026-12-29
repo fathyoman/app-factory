@@ -35,3 +35,10 @@ Branch: `fix/nova-egyptian-diacritics-playback-20261229`
 ## Boundaries
 
 No change to `main`, `index.html`, or any WebView/JavaScript bridge file. The build workflow is updated only to copy the two new Java helper classes into the generated APK source tree.
+
+
+## Live app path (not the legacy KemeTone bridge)
+
+The app's selected Egyptian voice is `NativeArz` + `TtsPins.EGYPTIAN` + `ArzPhon` + `arz-esp.zip` + `TinyVocaEngine`. The live `NativeArz.speak()` path now applies `KemetoneArabicTashkeel.applyEgyptian()` before phonemising with the already-pinned arz fork, then assembles punctuation-aware segments with 140 ms comma pauses and 280 ms sentence/question pauses. AudioTrack writes are checked for negative/zero/partial results; the buffer is at least 96 KiB; playback waits for the playback head to reach the final written frame before release. A newer utterance pauses/flushes the prior track and inference is serialized on the engine.
+
+`NativeArz.proveEgyptianSamples()` generates five before/after WAV pairs and `timings.csv` on a phone with the model installed. It is intentionally exposed on the native bridge but not wired to a page button because `index.html` is frozen by request. A future UI hook may call it after the voice reports ready. No phone WAVs or measured timings are claimed until this method is actually run on-device.
