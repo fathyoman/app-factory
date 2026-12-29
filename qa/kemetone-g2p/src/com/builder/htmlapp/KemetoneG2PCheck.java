@@ -108,10 +108,10 @@ public final class KemetoneG2PCheck {
         KemetoneG2P markedG2p = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
             public String phonemize(String text) { seen[0] = text; return "dah"; }
         });
-        markedG2p.phonemizeMarked("دَه");
-        check("دَه".equals(seen[0]), "التشكيل المصري الصريح ما بيتشالش قبل eSpeak");
-        markedG2p.phonemize("دَه");
-        check("ده".equals(seen[0]), "المسار القديم لسه بيشيل إعراب آخر الكلمة");
+        markedG2p.phonemizeMarked("دَهَ");
+        check("دَهَ".equals(seen[0]), "التشكيل المصري الصريح ما بيتشالش قبل eSpeak");
+        markedG2p.phonemize("دَهَ");
+        check("دَه".equals(seen[0]), "المسار القديم لسه بيشيل إعراب آخر الكلمة");
 
         /* ---- counters say what fired, not that it did ---- */
         KemetoneG2P counting = g2p(real);
