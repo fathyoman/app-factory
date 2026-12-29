@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-2026-12-30-diag-full-v3",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "ai-agent/diag-slice.mjs"
+  ],
+  "accept": {
+    "ai-agent/index.html": "3ffbf2838b6e20a85258d0c3ec03f9450e3280675e38dcbef5e18eb00efe3c29"
+  },
+  "reason": "توسيع «سجل التشخيص» لفحص شامل، على أساس 25c32815 (فرع diag/full-self-test + إصلاحين جوّه القسم الجديد): قسم dgAll* جديد (٧٤٦ سطر، ٣٥ دالة بأسماء جديدة) + زرار «جرّب كل حاجة» + سطر واحد في dgReportText يضيف صفوف الفحص للتقرير. الفرق عن main إضافة فقط: ٧٥١ إضافة / ١ حذف، والحذف الوحيد سطر أزرار الشريط العلوي اتبدل بنفسه حرفيًا مع الزرار الجديد قبله. الإصلاحين (personaLead حول nvAsk، وسطر علامة فوق offlineJob('books')) جوّه القسم المضاف نفسه، مش في كود قديم. مفيش لمس لترتيب المحركات ولا speakReply ولا AndroidManifest ولا صلاحيات. الكود الجديد بينادي Android.memoryContext وAndroid.glMicStop بس. ai-agent/diag-slice.mjs جديد (١٣٨ سطر) ومش ملف محمي.",
+  "owner_authorization": "فا (تيليجرام 303701895) طلب توسيع «سجل التشخيص» لفحص شامل يجرّب كل حاجة في نوفا ويكتب تقرير.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T01:20:00+02:00",
+  "expires_at": "2027-01-30T01:20:00+02:00",
+  "guard": false
+}

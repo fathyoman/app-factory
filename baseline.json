@@ -1,0 +1,14 @@
+{
+  "renewed_at": "2026-12-23",
+  "renewed_because": "خط الأساس اتجدّد على main بعد ما الـ25 مخالفة القديمة اتغطّت بالبصمة الجديدة (surfaces اتشالت منها files محذوفة، والبصمة اتبنت من جديد). مفيش مخالفة مسجّلة دلوقتي، وأي واحدة جديدة بتفشل البوابة.",
+  "previous_count": 25,
+  "entries": [
+    {
+      "code": "RESEAL",
+      "path": "tools/code-guardian/seal.json",
+      "since": "0f6db8d5",
+      "by": "diag-full",
+      "at": "2026-12-29T23:30:47.244Z"
+    }
+  ]
+}
