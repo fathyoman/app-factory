@@ -23977,6 +23977,45 @@ header>span{display:flex!important;align-items:center!important;gap:8px!importan
 header #nvKeyChip,header #offChip{flex:0 0 auto!important}
 header #nvKeyChip{margin:0 0 0 auto!important}
 </style>
+<style id="nvGlassCss">
+/* الهيدر الشفاف زي تليجرام (فتحي، ٢٩ ديسمبر ٢:٤٠م): الهيدر نفسه بلا خلفية وبلا ضباب،
+   والرسايل بتعدّي تحته وبتبان — الأيقونات بس هي اللي فوق. وفوق كده أزرار الرسالة
+   (نسخ/اسفك/مشاركة/جرب تاني/أطول/إعادة) بقت نص وأيقونة من غير خلفية ولا إطار. */
+header{
+  position:absolute!important;top:0!important;left:0!important;right:0!important;
+  z-index:6!important;background:transparent!important;background-image:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border:0!important;border-bottom:0!important;box-shadow:none!important;
+}
+header #menu,header #voiceBtn{background:rgba(20,26,38,.55)!important;box-shadow:0 2px 10px rgba(0,0,0,.25)!important}
+header #nvKeyChip{background:rgba(20,26,38,.55)!important}
+#chat{padding-top:calc(env(safe-area-inset-top) + 74px)!important}
+#welcome{padding-top:calc(env(safe-area-inset-top) + 88px)!important}
+.mact{gap:10px!important;margin-top:8px!important}
+.mact button{
+  background:transparent!important;background-image:none!important;border:0!important;
+  box-shadow:none!important;padding:4px 2px!important;border-radius:8px!important;
+  color:var(--nvdim,#9aa0a6)!important;font-size:12.5px!important;
+}
+.mact button:active{background:transparent!important;opacity:.55}
+.mact button svg{opacity:.9}
+/* إعدادات فتحي ٢:٤٢م: شيل شريط البحث، خلفية الإعدادات من نفس عائلة الشات،
+   والشاشات اللي جوه بنفس شكل الكروت المجمّعة (أيقونة يمين، عنوان، سهم شمال). */
+#nvSetSearchWrap{display:none!important}
+#settings{background-color:var(--nvbg,#101011)!important;background-image:var(--nvChatBg,none)!important;background-repeat:repeat!important;background-position:center top!important;background-size:200px 200px!important}
+#settings .sbody,#settings .sbar{background:transparent!important}
+#settings .sbody .card{background:var(--nvsurf,#1a1b1d)!important;border:1px solid var(--nvline,#2a2c2f)!important;border-radius:18px!important;box-shadow:none!important;margin:0 14px 12px!important;padding:2px 14px!important}
+#settings .sbody .card .pad{padding:12px 0!important}
+#settings .sbody .row{display:flex!important;align-items:center!important;gap:12px!important;padding:14px 0!important;border:0!important;border-top:1px solid var(--nvline,#2a2c2f)!important;border-radius:0!important;background:transparent!important;margin:0!important}
+#settings .sbody .row:first-child{border-top:0!important}
+#settings .sbody .row .ic{width:36px!important;height:36px!important;min-width:36px!important;border-radius:50%!important;background:var(--nvsurf2,#24262a)!important;display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nvacc,#7aa2ff)!important;margin:0!important;border:0!important}
+#settings .sbody .row .ic svg{width:19px!important;height:19px!important}
+#settings .sbody .row .rt{flex:1!important;min-width:0!important;text-align:start!important}
+#settings .sbody .row .rt .t{font-size:15px!important;font-weight:500!important;color:var(--nvtext,#e8e9ea)!important}
+#settings .sbody .row .rt .s{font-size:12px!important;line-height:1.6!important;color:var(--nvdim,#9aa0a6)!important;margin-top:2px!important}
+#settings .sbody .row .chev{color:var(--nvdim,#9aa0a6)!important;font-size:17px!important;margin-inline-start:6px!important}
+#settings .sbody .sech{color:var(--nvdim,#9aa0a6)!important;font-size:12.5px!important;font-weight:600!important;padding:6px 20px 8px!important;background:transparent!important;border:0!important}
+</style>
 <script>
 /* خلفية المحادثة (٢٩ ديسمبر ٢٠٢٦، طلب فتحي): نقش خفيف ورا الرسايل، مولّد هنا كـSVG data-URI
    — مفيش صورة مستوردة ولا ملف في الحزمة. بيتغيّر من «تخصيص نوفا» أو بأمر في الشات، واختياره
