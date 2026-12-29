@@ -26,8 +26,9 @@ vm.runInContext(
   sourceOf('nvFailedTurnRead') + ';' +
   sourceOf('nvFailedTurnSave') + ';' +
   sourceOf('nvFailedTurnClear') + ';' +
+  sourceOf('nvFailedTurnFinalize') + ';' +
   sourceOf('nvRetryPrompt') + ';' +
-  'globalThis.retry=nvRetryPrompt;globalThis.save=nvFailedTurnSave;globalThis.clear=nvFailedTurnClear;',
+  'globalThis.retry=nvRetryPrompt;globalThis.save=nvFailedTurnSave;globalThis.clear=nvFailedTurnClear;globalThis.finish=nvFailedTurnFinalize;',
   sb
 );
 
@@ -114,4 +115,33 @@ test('a slow first provider cannot abort the whole turn before its provider time
   assert.match(page, /var __cap=liveOn\?Math\.min\(NV_LIVE_FIRST_BYTE_MS[\s\S]{0,180}nvTryWindowMs\(mi\)/);
   assert.match(page, /fetchT\(P\.url,[\s\S]{0,120},20000,sig\)/);
   assert.match(page, /var NV_TURN_MAX_MS=75000/);
+});
+
+test('a visible timeout message is not treated as a successful answer', () => {
+  sb.clear();
+  const original = 'راجع الملف وحدد سبب انقطاع الرد';
+  const result = sb.finish(original, 'الطلب اتقطع قبل ما يوصل رد', true, 'deadline');
+  assert.equal(result.success, false);
+  assert.equal(result.saved, true);
+  const retry = sb.retry('حاول تاني', null, Date.now());
+  assert.equal(retry.retry, true);
+  assert.equal(retry.text, original);
+});
+
+test('an unexpected thrown failure preserves the original prompt', () => {
+  sb.clear();
+  const original = 'حلل المشروع كله';
+  const result = sb.finish(original, null, true, 'TypeError');
+  assert.equal(result.success, false);
+  assert.equal(result.saved, true);
+  assert.equal(sb.retry('جرب ثاني', null, Date.now()).text, original);
+});
+
+test('only a real successful reply clears the failed request', () => {
+  sb.clear();
+  sb.save('طلب سابق', 'timeout');
+  const result = sb.finish('طلب جديد', 'إجابة فعلية', false, '');
+  assert.equal(result.success, true);
+  assert.equal(storage.has('nova.failedTurn.v1'), false);
+  assert.equal(sb.window.__nvActiveUserText, '');
 });
