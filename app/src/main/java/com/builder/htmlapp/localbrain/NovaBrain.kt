@@ -1125,6 +1125,16 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     )
 
     @JavascriptInterface
+    /** المؤقتات مجمّعة بالجزء — الشاشة بتعرض كل جزء بحجمه وزراره. */
+    private fun storageParts(downloading: Boolean): LinkedHashMap<String, List<File>> = StoragePlan.groupParts(
+        temps = storageTemps(downloading),
+        models = modelsDir(),
+        cache = app.cacheDir,
+        sufiRoots = sufiRoots(),
+        stagedApk = stagedApk()
+    )
+
+    @JavascriptInterface
     fun storageJson(): String {
         if (!trusted.ok()) return ""
         return try {
@@ -1140,6 +1150,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 .put("freeMb", if (free < 0L) -1L else free / (1024 * 1024))
                 .put("tempBytes", StoragePlan.tempBytes(temps))
                 .put("tempCount", temps.size)
+                .put("parts", partsJson(temps))
             StoragePlan.json(sizes, extra).toString()
         } catch (t: Throwable) {
             "{\"error\":" + jsQuote(t.message ?: "فشل قراءة المساحة") + "}"
@@ -1159,6 +1170,43 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 .toString()
         } catch (t: Throwable) {
             "{\"ok\":false,\"why\":" + jsQuote(t.message ?: "فشل التنضيف") + "}"
+        }
+    }
+
+    /** حجم وعدد ملفات كل جزء — نفس التجميع اللي المسح بيستخدمه، فالأرقام ماتكدبش. */
+    private fun partsJson(temps: List<File>): JSONObject {
+        val groups = StoragePlan.groupParts(temps, modelsDir(), app.cacheDir, sufiRoots(), stagedApk())
+        val o = JSONObject()
+        for (k in StoragePlan.PART_KEYS) {
+            val fs = groups[k] ?: emptyList<File>()
+            o.put(k, JSONObject().put("bytes", StoragePlan.tempBytes(fs)).put("count", fs.size))
+        }
+        return o
+    }
+
+    /**
+     * مسح جزء واحد بس (كاش / بقايا موديلات / لوجات قديمة / APK قديم / نسخ المكتبة).
+     * مفتاح غلط = مفيش مسح. النشط والمكتبة الشغالة مش من ضمن الأجزاء أصلاً.
+     */
+    @JavascriptInterface
+    fun storageDeletePart(key: String): String {
+        if (!trusted.ok()) return ""
+        val k = String(key || "").trim()
+        if (!StoragePlan.PART_KEYS.contains(k)) {
+            return JSONObject().put("ok", false).put("why", "جزء غير معروف").toString()
+        }
+        return try {
+            val groups = storageParts(modelDownloading())
+            val files = groups[k] ?: emptyList<File>()
+            if (files.isEmpty()) {
+                return JSONObject().put("ok", true).put("key", k).put("freed", 0L)
+                    .put("count", 0).put("kept", org.json.JSONArray()).toString()
+            }
+            val (freed, kept) = StoragePlan.clean(files)
+            JSONObject().put("ok", true).put("key", k).put("freed", freed)
+                .put("count", files.size).put("kept", org.json.JSONArray(kept)).toString()
+        } catch (t: Throwable) {
+            "{\"ok\":false,\"why\":" + jsQuote(t.message ?: "فشل مسح الجزء") + "}"
         }
     }
 
