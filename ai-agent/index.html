@@ -15653,6 +15653,7 @@ async function send(source){
     /* أوقف مراقب الدور القديم أيضًا؛ متغيرات حالة الدور مشتركة بين الإرسالين. */
     try{if(window.__nvWatch){window.__nvWatch.stop();window.__nvWatch=null;}}catch(e){}
     /* الرسالة الجديدة تلغي fetch القديم فعليًا قبل أن تبدأ، بدل ترك طلبين يتنافسا على الشبكة. */
+    try{if(window.__nvWatch){window.__nvWatch.stop();window.__nvWatch=null;}}catch(e){}
     try{var _oldAbort=window.__nvProviderAbort;if(_oldAbort){_oldAbort.abort();window.__nvProviderAbort=null;}}catch(e){}
     try{CHATGEN++;}catch(e){}
     try{NV_TURN_GUARD.leave();}catch(e){}
@@ -16842,11 +16843,11 @@ function nvTurnPrompt(p){
     window.__nvTurnClosed=0;
     var nvTurnClose=function(reason,kept){
       try{
+        if(turnGen!==CHATGEN){return;}
         if(window.__nvTurnClosed){return;}
         window.__nvTurnClosed=1;
         /* احفظ نص الطلب الأصلي في الذاكرة المؤقتة للجلسة فقط؛ لا نعتمد على ملخص السياق لاستعادته. */
         try{var _failedText=String(nvTurnPrompt||'').trim();if(_failedText&&turnGen===CHATGEN){nvFailedTurnSave(_failedText,reason);}}catch(e){}
-        if(turnGen!==CHATGEN){return;}
         window.__nvTurnDone=1;
         window.__nvTurnAborted=1;
         if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
