@@ -15529,7 +15529,7 @@ function nvTrySummary(maxMs){
 /* إعادة المحاولة اليدوية: أوامر قصيرة فقط تستعيد آخر طلب فشل، ولا تستبدل أي رسالة عادية. */
 function nvRetryPrompt(text,failed,now){
   var t=String(text==null?'':text).trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.,،؛]+/g,' ').replace(/\s+/g,' ').trim();
-  var cue=/^(?:حاول تاني|حاول مره تانيه|حاول مرة تانية|جرب تاني|جرّب تاني|عيد المحاوله|اعيد المحاوله|retry|try again|again)$/i.test(t);
+  var cue=/^(?:حاول تاني|حاول ثاني|حاول مره تانيه|حاول مرة تانية|حاول مرة تاني|جرب تاني|جرب ثاني|جرب مره تانيه|جرب مرة تانية|جرّب تاني|جرّب ثاني|عيد المحاوله|اعيد المحاوله|retry|try again|again)$/i.test(t);
   var at=Number(failed&&failed.at)||0,stamp=Number(now)||Date.now();
   if(!cue||!failed||typeof failed.text!=='string'||!failed.text.trim()||failed.text.length>12000||!at||stamp<at||stamp-at>1800000){return {retry:false,text:String(text==null?'':text)};}
   return {retry:true,text:failed.text,ageMs:stamp-at};
@@ -17236,6 +17236,8 @@ function nvTurnPrompt(p){
   }catch(e){
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvErrLine(e);
   }
+  /* بعض أعطال الشبكة بترجع كخطأ عادي قبل ما الحارس يقفل الدور؛ احفظ الطلب في المسارين. */
+  try{if(!reply&&(lastErr||window.__nvLastFailed)&&String(window.__nvActiveUserText||'').trim()){window.__nvFailedTurn={text:String(window.__nvActiveUserText).slice(0,12000),at:Date.now(),reason:String(lastErr||window.__nvLastFailed).slice(0,160)};}}catch(e){}
   window.__nvTurnDone=1;
   /* نجاح الرد فقط هو اللي يمسح طلب الفشل المحفوظ؛ أي فشل جديد يستبدله بطلبه الحالي. */
   try{window.__nvFailedTurn=null;window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}catch(e){}
