@@ -39,3 +39,13 @@ test('the request initializes its budget once, before the first provider attempt
   assert.match(page, /window\.__nvTurnStartAt=Date\.now\(\);\s*nvBudgetForTurn\(window\.__nvTurnStartAt\);/);
   assert.match(page, /nvBudgetForTurn\(window\.__nvTurnStartAt\);\s*\/\* ٢٦ ديسمبر \(بوابة v152\)/);
 });
+
+test('new-turn handoff stops the old watchdog and cannot release the new turn guard', () => {
+  const start = page.indexOf('async function send(source){');
+  const handoffEnd = page.indexOf('var turnGen=CHATGEN;', start);
+  const handoff = page.slice(start, handoffEnd);
+  assert.match(handoff, /window\.__nvWatch\.stop\(\)/);
+  assert.match(handoff, /window\.__nvProviderAbort/);
+  assert.match(page, /window\.__nvWatch=__nvWatch/);
+  assert.match(page, /if\(turnGen===CHATGEN\)\{NV_TURN_GUARD\.leave\(\);try\{nvFlushPend\(\);\}\}/);
+});
