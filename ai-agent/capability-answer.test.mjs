@@ -102,6 +102,19 @@ check(!/جسر التصحيح اللاسلكي متصل/.test(lineRoot), 'الر
 const lineNone = run(null);
 check(lineNone === '', 'من غير سجل، مفيش سطر مخترع — البرومبت بيفضل زي ما هو');
 
+/* ---- ٥) سجل قديم من غير transports: حكم واحد بدل حكمين متضادين ---- */
+const noTransports = {
+  capabilities: [
+    { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'ready', step: '' }
+  ],
+  summary: { ready: 1 }
+};
+const lineNoTr = run(noTransports);
+check(/الناقل مش معروف/.test(lineNoTr), 'من غير transports السطر بيقول إن الناقل مش معروف');
+check(!/مفيش جسر شل متصل/.test(lineNoTr), 'ومايقولش «مفيش جسر» وهو شايف قدرة شل شغالة');
+check(!/البوابات/.test(lineNoTr), 'ومايعطيش حكم بوابات تاني من غير دليل');
+check(/1 قدرة من 1 شغالة/.test(lineNoTr), 'وبيقول عدد القدرات الشغالة الحقيقي');
+
 /* ---- ٤) التوصيل نفسه: السجل داخل البرومبت والتشخيص ---- */
 const lead = sliceFn('personaLead');
 check(/capRegistryLine\(\)/.test(lead), 'personaLead بيقرا سطر السجل');
