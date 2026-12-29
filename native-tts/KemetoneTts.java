@@ -9,6 +9,7 @@ import android.media.AudioTrack;
 import android.os.PowerManager;
 import android.webkit.JavascriptInterface;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -64,11 +65,21 @@ public class KemetoneTts {
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
     private volatile KemetonePost.Settings settings = new KemetonePost.Settings();
+    /* ما قاسه آخر تشغيل فعلي: أرقام شاشة «صوت KemeTone» بتتعرض من هنا، مش تقديرات. */
+    private volatile int selfTestSamples = -1;
+    private volatile boolean sampleGenerated = false;
+    private volatile long playWritten = -1;
+    private volatile long playPlayed = -1;
+    private volatile boolean playOk = false;
+    private volatile String playError = "";
     /**
      * The sentence the self-test speaks: long enough (about ٢٢ كلمة) that a cut at the end shows up
      * as a number, and plain enough that nothing in it depends on the phone's state.
      */
     static final String AUDIO_TEST_SENTENCE = "النهاردة الصبح صحيت بدري وشربت شاي، وبعدين نزلت الشارع أجيب فطار، ورجعت البيت وقعدت أقرا شوية، ولحد دلوقتي أنا مبسوط، والحمد لله.";
+
+    /** The sentence the «جرّب» button speaks: short, Egyptian, and over in a couple of seconds. */
+    static final String SHORT_TEST_SENTENCE = "أهلا يا فتحي، أنا نوفا، الصوت المصري شغال.";
 
     /** The sentence the phone proves the voice with: Egyptian, with ج and ق, and a number. */
     static final String PROOF_SENTENCE = "إزيك يا فتحي، أنا نوفا. النهاردة الجو حلو، والساعة 3 ونص، هساعدك في يومك.";
@@ -103,8 +114,66 @@ public class KemetoneTts {
             o.put("lastSynthMs", lastSynthMs);
             o.put("lastAudioMs", lastAudioMs);
             o.put("g2p", g2p == null ? "" : g2p.stats());
+            /* شاشة «صوت KemeTone» بتقرا من هنا: كل ملف بحجمه المتوقع والموجود، والـONNX اتفتح
+               ولا لأ، والنطق المصري، والاختبار الذاتي، والصوت شغّل للآخر ولا اتقطع. كل رقم من
+               القرص أو من آخر تشغيل حقيقي — مفيش تقدير ولا «تمام» من غير قياس. */
+            o.put("dir", dir.getAbsolutePath());
+            o.put("totalBytes", total);
+            o.put("downloaded", downloadedBytes());
+            JSONArray files = new JSONArray();
+            for (KemetoneDownload.Item it : ITEMS) {
+                File f = new File(dir, it.name);
+                File part = new File(dir, it.name + ".part");
+                JSONObject one = new JSONObject();
+                one.put("name", it.name);
+                one.put("expected", it.size);
+                one.put("present", f.isFile() ? f.length() : (part.isFile() ? part.length() : 0L));
+                one.put("ok", f.isFile() && f.length() == it.size);
+                files.put(one);
+            }
+            o.put("files", files);
+            o.put("onnx", engine != null);
+            JSONObject arz = new JSONObject();
+            try {
+                boolean ok = ArzPhon.available();
+                arz.put("available", ok);
+                arz.put("why", ok ? "" : String.valueOf(ArzPhon.why()));
+            } catch (Throwable t) {
+                arz.put("available", false);
+                arz.put("why", String.valueOf(t.getMessage() == null ? t : t.getMessage()));
+            }
+            o.put("arzPhon", arz);
+            JSONObject self = new JSONObject();
+            self.put("ok", selfTestSamples >= 4000);
+            self.put("samples", selfTestSamples);
+            o.put("selfTest", self);
+            o.put("sampleGenerated", sampleGenerated);
+            JSONObject track = new JSONObject();
+            track.put("written", playWritten);
+            track.put("played", playPlayed);
+            track.put("ok", playOk);
+            track.put("error", playError);
+            o.put("audioTrack", track);
         } catch (Exception ignored) { }
         return o.toString();
+    }
+
+    /** Bytes on disk for the pinned files, including a half-finished .part, for the progress line. */
+    private long downloadedBytes() {
+        long sum = 0;
+        for (KemetoneDownload.Item it : ITEMS) {
+            File f = new File(dir, it.name);
+            if (f.isFile()) { sum += f.length(); continue; }
+            File part = new File(dir, it.name + ".part");
+            if (part.isFile()) { sum += part.length(); }
+        }
+        return sum;
+    }
+
+    /** A JSON string body: quotes and backslashes escaped, so one error message cannot break the JSON. */
+    private static String esc(String text) {
+        if (text == null) { return ""; }
+        return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
     }
 
     /** Download if needed, then load. Safe to call repeatedly. */
@@ -116,6 +185,12 @@ public class KemetoneTts {
         new Thread(new Runnable() {
             public void run() {
                 try {
+                    selfTestSamples = -1;
+                    sampleGenerated = false;
+                    playWritten = -1;
+                    playPlayed = -1;
+                    playOk = false;
+                    playError = "";
                     stage = "download";
                     KemetoneDownload dl = new KemetoneDownload(dir, BASE, ITEMS,
                             new KemetoneDownload.Progress() {
@@ -134,6 +209,8 @@ public class KemetoneTts {
                     g2p = buildG2P();
                     stage = "selftest";
                     float[] probe = engine.speak(g2p, "أهلا بيك");
+                    selfTestSamples = probe.length;
+                    sampleGenerated = probe.length > 0;
                     if (probe.length < 4000) { throw new Exception("self-test produced " + probe.length + " samples"); }
                     ready = true;
                     stage = "ready";
@@ -178,8 +255,9 @@ public class KemetoneTts {
                     lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
                     play(audio, token);
                 } catch (Throwable t) {
+                    playError = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
                     if (isCurrent(token)) {
-                        err = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                        err = playError;
                     }
                 } finally {
                     if (wl != null && wl.isHeld()) { wl.release(); }
@@ -409,6 +487,49 @@ public class KemetoneTts {
         } catch (Throwable ignored) { }
     }
 
+    /**
+     * The «جرّب» button: say one short Egyptian sentence, then report what happened, with the error
+     * as it came. A missing model is answered with the reason, not with silence.
+     */
+    @JavascriptInterface public void sayTest() {
+        if (!ready) {
+            String why = err != null && err.length() > 0 ? err : ("الحالة: " + stage);
+            testDone("{\"ok\":false,\"error\":\"" + esc("الموديل مش متحمّل — " + why) + "\"}");
+            return;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    float[] audio = engine.speak(g2p, SHORT_TEST_SENTENCE);
+                    audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
+                    int rate = KemetoneVoice.SAMPLE_RATE;
+                    long written = audio.length;
+                    if (written < 1000) {
+                        throw new IllegalStateException("المحرك رجع " + written + " عيّنة بس");
+                    }
+                    long played = measure(audio, rate);
+                    testDone(com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate));
+                } catch (Throwable t) {
+                    String msg = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                    testDone("{\"ok\":false,\"error\":\"" + esc(msg) + "\"}");
+                }
+            }
+        }, "kemetone-say-test").start();
+    }
+
+    private void testDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onKemetoneTest&&window.__onKemetoneTest('" + safe + "')", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
     /** Tone settings the page can change; the defaults are the soft tone. */
     @JavascriptInterface public void setSettings(String json) {
         KemetonePost.Settings s = KemetonePost.Settings.fromJson(json);
@@ -518,6 +639,9 @@ public class KemetoneTts {
                         public boolean alive() { return isCurrent(token); }
                     },
                     2500);
+            playWritten = framesWritten;
+            playPlayed = framesPlayed;
+            playOk = framesPlayed >= framesWritten;
             if (isCurrent(token) && framesPlayed < framesWritten) {
                 throw new IllegalStateException("AudioTrack drain timeout: played "
                         + framesPlayed + "/" + framesWritten + " frames");
