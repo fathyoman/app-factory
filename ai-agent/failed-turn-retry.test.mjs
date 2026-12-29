@@ -65,6 +65,19 @@ test('the real send path stores the original prompt on failure and clears it onl
   assert.match(page, /sessionStorage\.setItem\('nova\.failedTurn\.v1'/);
   assert.match(page, /sessionStorage\.removeItem\('nova\.failedTurn\.v1'/);
 });
+test('the request is snapshotted before waiting and the active turn owns cleanup', () => {
+  assert.match(page, /nvFailedTurnSave\(window\.__nvActiveUserText,'in-flight'\)/);
+  assert.match(page, /var turnGen=CHATGEN,nvTurnPrompt=''/);
+  assert.match(page, /nvFailedTurnFinalize\(nvTurnPrompt,reply,nvTurnFailed/);
+  assert.match(page, /if\(turnGen===CHATGEN\)\{try\{window\.__nvSentFromPend=0/);
+});
+
+test('retry handoff cancels the old provider and watchdog without closing the new turn', () => {
+  assert.match(page, /window\.__nvWatch\.stop\(\);window\.__nvWatch=null/);
+  assert.match(page, /_oldAbort\.abort\(\);window\.__nvProviderAbort=null/);
+  assert.match(page, /if\(turnGen!==CHATGEN\)\{return;\}\s*if\(window\.__nvTurnClosed\)/);
+});
+
 test('failed request survives page reload within the same WebView session', () => {
   const original = 'راجع الكود وحدد سبب انقطاع الرد ثم أصلحه';
   sb.save(original, 'network timeout');
