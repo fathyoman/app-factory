@@ -74,6 +74,9 @@ class WakeLifecycleWiringTest {
         assertTrue("the bridge does not expose microphone permission state", wake.contains("\\\"micPermission\\\":"))
         assertTrue("RECORD_AUDIO is not checked before the loop starts", permission >= 0 && started > permission)
         assertTrue("permission check does not use RECORD_AUDIO", wake.contains("Manifest.permission.RECORD_AUDIO"))
+        val recogniser = wake.indexOf("if (transcriber == null)")
+        val registered = wake.indexOf("WakeHost.INSTANCE.register(this)")
+        assertTrue("a missing recogniser must not be registered as a live wake bridge", recogniser >= 0 && registered > recogniser)
     }
 
 }
