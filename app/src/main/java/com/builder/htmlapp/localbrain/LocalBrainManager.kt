@@ -27,6 +27,11 @@ class LocalBrainManager(
     private val modelFile: () -> File,
     private val cacheDir: () -> File?,
     private val freeSpaceBytes: () -> Long,
+    /**
+     * الرام المتاحة على الجهاز دلوقت. -1 = مش معروف، والبوابة بتتخطى بدل ما تخترع رقم.
+     * (٢٩ ديسمبر، فتحي: «لو الرام مش كفية لازم يرفض، مش يحمّل وبعدين التليفون يهنّج».)
+     */
+    private val freeRamBytes: () -> Long = { -1L },
     private val memoryProbe: MemoryProbe? = null,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
     val log: BrainLog = BrainLog(),
@@ -50,6 +55,12 @@ class LocalBrainManager(
 
         /** Room for the engine's cache files on top of the model itself. */
         const val DEFAULT_MIN_FREE_BYTES = 300L * 1024 * 1024
+
+        /**
+         * رام زيادة فوق حساب الموديل: محمّل المكتبة وجداوله وبفر الإدخال.
+         * الحساب اللي جوه [GgufRam.estimate] بيغطي الأوزان + KV + بفر الحساب؛ ده اللي فوقهم.
+         */
+        const val RAM_HEADROOM_BYTES = 128L * 1024 * 1024
         const val DEFAULT_MAX_TOKENS = 1280
     }
 
@@ -83,6 +94,21 @@ class LocalBrainManager(
      * الـbackend اللي المحرك شغّال عليه فعلًا. "none" لما مفيش محرك محمّل — ودي حالة مختلفة عن
      * "CPU"، والشاشة لازم تفرّق بينهم بدل ما تفترض إن الكارت شغّال.
      */
+    /**
+     * الرام اللي الموديل ده محتاجها. GGUF: من رأس الملف نفسه (طبقات/رؤوس/سياق) مش من الجدول.
+     * غيره (أو رأس مش مقروء): حجم الملف على القرص + ١٠٪. الاتنين عليهم هامش المحمّل.
+     */
+    private fun ramNeedBytes(file: File): Long {
+        val meta = try { GgufMeta.read(file) } catch (t: Throwable) { null }
+        if (meta != null) {
+            val est = try { GgufRam.estimate(meta) } catch (t: Throwable) { null }
+            if (est != null) return est.totalBytes + RAM_HEADROOM_BYTES
+        }
+        val onDisk = try { file.length() } catch (t: Throwable) { 0L }
+        if (onDisk <= 0L) return 0L
+        return (onDisk * 11L / 10L) + RAM_HEADROOM_BYTES
+    }
+
     fun backendInUse(): String = when (val e = engine) {
         is LiteRtLmEngine -> e.backendInUse
         is GgufEngine -> e.backendInUse
@@ -123,6 +149,20 @@ class LocalBrainManager(
             if (free < 0L) return fail("مش قادر أحدد المساحة الفاضية قبل تحميل الموديل", FailureKind.STORAGE)
             if (free < minFreeBytes) {
                 return fail("not enough free storage: $free bytes free, $minFreeBytes needed", FailureKind.STORAGE)
+            }
+            /* الرام قبل التحميل، مش بعده: تحميل موديل مش داخل رام التليفون بيخلص بـOOM أو بهنجة،
+               والاتنين أسوأ من «مش هينفع، اختار موديل أصغر» قبل ما نبدأ. الرقم من رأس الملف
+               اللي اتنزّل فعلًا ([GgufMeta] + [GgufRam])، ومش من تقديرات الجدول. */
+            val freeRam = try { freeRamBytes() } catch (t: Throwable) { -1L }
+            if (freeRam > 0L) {
+                val needRam = try { ramNeedBytes(file) } catch (t: Throwable) { 0L }
+                if (needRam > 0L && needRam > freeRam) {
+                    return fail(
+                        "not enough ram: needs $needRam bytes, $freeRam free " +
+                            "(need ${needRam / (1024 * 1024)}MB, free ${freeRam / (1024 * 1024)}MB)",
+                        FailureKind.OUT_OF_MEMORY
+                    )
+                }
             }
             var e: LlmEngine? = null
             try {
