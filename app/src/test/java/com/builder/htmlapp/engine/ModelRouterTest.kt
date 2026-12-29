@@ -1,6 +1,7 @@
 package com.builder.htmlapp.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,6 +18,14 @@ class ModelRouterTest {
     @Test fun longOrComplexGoToGemini() {
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("x ".repeat(200), true))
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("لخص الرسايل دي", true))
+    }
+
+    @Test fun compoundPhoneTasksUseTheVisionCapableRemoteRouteWhenAllowed() {
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("افتح واتساب وبعدها افتح المحادثة", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("افتح واتساب بعدها افتح المحادثة", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("open settings and then change the setting", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب وبعدها افتح المحادثة", true, "com.cib.bankapp"))
     }
 
     private class Fake(val reply: String) : ModelClient {
@@ -58,5 +67,24 @@ class ModelRouterTest {
         val d = ModelRouter.FallbackClient(Fake("remote ok"), Fake("local ok"))
         assertEquals("remote ok", d.decide("s", "u"))
         assertTrue(ModelRouter.GEMINI_URL.startsWith("https://"))
+    }
+
+    private class FakeVision(val reply: String) : ImageModelClient {
+        override fun decide(system: String, user: String) = reply
+        override fun decideWithImage(system: String, user: String, imageBase64: String) = reply
+        override fun providerLabel() = "test-vision"
+    }
+
+    @Test fun visionFallbackDoesNotReportRemoteScreenshotSuccessWhenLocalFallbackAnswered() {
+        val failed = ModelRouter.VisionFallbackClient(
+            FakeVision("فشل الاتصال بمزوّد النموذج: timeout"),
+            Fake("local answer")
+        )
+        assertEquals("local answer", failed.decideWithImage("s", "u", "image"))
+        assertFalse(failed.lastImageRequestSucceeded())
+
+        val succeeded = ModelRouter.VisionFallbackClient(FakeVision("remote image answer"), Fake("local answer"))
+        assertEquals("remote image answer", succeeded.decideWithImage("s", "u", "image"))
+        assertTrue(succeeded.lastImageRequestSucceeded())
     }
 }
