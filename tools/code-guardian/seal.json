@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "d15be9a77030b81f1b25700223c17057f0783d864802c559c366f248abb67e18",
+  "self_pin": "3048f9cc9cc8295124e0c6c5ca3bbb96110ee8f8b009f004792b3d1008fd511e",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "1fbf920c5b560f4389f8fc250c0e1e7b71bca89312aee4367b14a33dd0638cb4",
-      "bytes": 2009559,
-      "lines": 24175
+      "sha256": "7bb15a62f54289798b2a2b0f8f7b0303c6a1ba9150d7916f791e9fc308d1a068",
+      "bytes": 2008852,
+      "lines": 24182
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -107,9 +107,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/AccessApi.kt",
-      "sha256": "69097c0ee7370590b3f94cc49f3a8ad633fcd37d1b1f9b49a18ee02d00d501e6",
-      "bytes": 31096,
-      "lines": 664
+      "sha256": "24127260ca083612304d9181983950a2c66022f90f18eb8c423ee05859fa67ce",
+      "bytes": 31627,
+      "lines": 671
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/access/AccessKey.kt",
@@ -149,9 +149,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt",
-      "sha256": "0e9cc40bd16c965154be7b1636679e48cd07020bd9a09bdc9eb7c86e72a4462e",
-      "bytes": 30992,
-      "lines": 571
+      "sha256": "0df7aaf4a31bbab0dfdebaf369115a3f6bf6640dc7bad9e3ce79027da63bd6e0",
+      "bytes": 31518,
+      "lines": 580
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ArabicCommands.kt",
@@ -167,9 +167,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt",
-      "sha256": "d0824761572a8b48fcdde497cc591c596912199d8e0dcf60f960cb65e3f7943f",
-      "bytes": 5358,
-      "lines": 107
+      "sha256": "42e9e2de2a8f03ce5d713628a565b744fdbdf9f0806534b27db8ada69b3dd236",
+      "bytes": 8215,
+      "lines": 154
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ModelSettings.kt",
@@ -1126,6 +1126,12 @@
       "lines": 3045
     },
     {
+      "path": "ota/bundles/Nova-web-v212-b1389.zip",
+      "sha256": "b72f178ce5dc59e10ab8f02629eb0efa1360f90191b123d8c8b1092b9b421bfa",
+      "bytes": 790740,
+      "lines": 2972
+    },
+    {
       "path": "ota/bundles/Nova-web-v23-b1313.zip",
       "sha256": "db498e1973e3ceb1578a06343eeff56548257504a61b9f9e5e8fafa7d6c95411",
       "bytes": 418757,
@@ -1553,7 +1559,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "f712baa7f3f008c3301f348ee11197779b5ae6bbf0d2c6a61a55cb219c87632f",
+      "sha256": "b8ddef32d5811a5dc2a5ea1847bbe68c84f4373aa9bc8b35d51e58f7da7e6478",
       "bytes": 241,
       "lines": 11
     },
@@ -1602,5 +1608,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "0de7607222ca2505f9b599efac7c44f290a5f90c49b834f819ef6768d8bce067"
+  "registry_sha256": "27e0383d44e3e125afbcc584cdb771c118d877df3e89682b0ac7a0095c1852a9"
 }

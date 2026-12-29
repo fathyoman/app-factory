@@ -1,6 +1,9 @@
 package com.builder.htmlapp;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.webkit.WebView;
 
 import com.builder.htmlapp.engine.wake.WakeListener;
@@ -39,11 +42,17 @@ public final class NativeWake implements com.builder.htmlapp.engine.wake.WakeHos
 
     @android.webkit.JavascriptInterface public boolean isOn() { return wanted; }
 
+    private boolean hasMicPermission() {
+        return Build.VERSION.SDK_INT < 23 ||
+                act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
     @android.webkit.JavascriptInterface public String status() {
         return "{\"on\":" + wanted
                 + ",\"listening\":" + WakeListener.INSTANCE.isListening()
                 + ",\"state\":\"" + WakeListener.INSTANCE.state().name() + "\""
                 + ",\"recogniser\":" + (transcriber != null)
+                + ",\"micPermission\":" + hasMicPermission()
                 + ",\"last\":" + quote(lastCycle)
                 + ",\"err\":" + quote(lastError)
                 + "}";
@@ -52,6 +61,14 @@ public final class NativeWake implements com.builder.htmlapp.engine.wake.WakeHos
     /** Turns the wake word on: one thread, and it is not started twice. */
     @android.webkit.JavascriptInterface public void start() {
         if (wanted) { return; }
+        if (!hasMicPermission()) {
+            lastError = "إذن الميكروفون مش ممنوح؛ مش هبدأ تسجيل من غيره";
+            return;
+        }
+        if (transcriber == null) {
+            lastError = "المحدّد السمعي مش موجود في النسخة دي، فالنداء مش هيتسمع";
+            return;
+        }
         /* The app owns the lifetime: registered here, stopped from the Activity when it pauses or
            goes away, so a closed app cannot keep opening the microphone. */
         if (!com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.inFront()) {
@@ -59,10 +76,6 @@ public final class NativeWake implements com.builder.htmlapp.engine.wake.WakeHos
             return;
         }
         com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.register(this);
-        if (transcriber == null) {
-            lastError = "المحدّد السمعي مش موجود في النسخة دي، فالنداء مش هيتسمع";
-            return;
-        }
         wanted = true;
         final WakeMic m = new WakeMic(transcriber);
         mic = m;
