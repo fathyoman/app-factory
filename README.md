@@ -64,3 +64,8 @@ mkdir -p app/src/main/assets/www && cp -r ai-agent/. app/src/main/assets/www/
 
 لسه ما اتحددش ترخيص للمشروع. حتى يتحدد، كل الحقوق محفوظة لصاحب المستودع.
 No license has been chosen yet. Until one is, all rights stay with the repository owner.
+
+
+## Egyptian offline voice proof (UI hook pending)
+
+The live Egyptian speech path is `NativeArz` (model metadata in `TtsPins.kt`), using the bundled `ArzPhon` / `arz-esp.zip` phonemiser data. The native bridge exposes `NativeArz.proveEgyptianSamples()`, which writes five before/after WAV pairs and a `timings.csv` into the app's `nova-voice-proof` folder when the model is installed and ready. The chat page was intentionally not edited; a later UI change can add a diagnostic action that calls this bridge method after `NativeArz` reports ready.
