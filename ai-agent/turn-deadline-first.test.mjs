@@ -8,15 +8,13 @@ const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 let failed = 0;
 const check = (c, m) => { if (c) { console.log('PASS: ' + m); } else { failed++; console.log('FAIL: ' + m); } };
 
-/* ١) مهلة أول توكين */
-check(/var NV_FIRST_TOKEN_MS=10000;/.test(page), 'مهلة أول توكين ١٠ ثواني');
-check(/var NV_TURN_MAX_MS=75000;/.test(page), 'والسقف الكلي ٤٠ شبكة أمان');
-const arm = page.slice(page.indexOf('window.__nvFirstTimer=setTimeout'), page.indexOf('window.__nvFirstTimer=setTimeout') + 600);
-check(/if\(window\.__nvTurnDone\|\|tmChunk\|\|tmText\)\{return;\}/.test(arm), 'المؤقت بيحترم النص اللي وصل');
-check(/__nvCtl\.abort\(\)/.test(arm), 'وبيلغي الطلب');
-check(/window\.__nvTurnAborted=1;/.test(arm), 'وبيقفل الدور كله');
-const stream = page.slice(page.indexOf('window.__nvStream=function(tx){'), page.indexOf('window.__nvStream=function(tx){') + 500);
-check(/clearTimeout\(window\.__nvFirstTimer\)/.test(stream), 'أول جزء بيشيل المؤقت (مايتقطعش)');
+/* ١) مهلة الدور والمزود: لا يوجد مؤقت أول توكين عام يقتل كل البدائل */
+check(!/NV_FIRST_TOKEN_MS/.test(page), 'مفيش مؤقت أول توكين عام');
+check(/var NV_TURN_MAX_MS=75000;/.test(page), 'مهلة سكون الدور ٧٥ ثانية');
+check(/var NV_TURN_HARD_MS=300000;/.test(page), 'السقف المطلق خمس دقائق');
+check(/idleMs:NV_TURN_MAX_MS/.test(page), 'المراقب مربوط بمهلة السكون');
+check(/hardMs:NV_TURN_HARD_MS/.test(page), 'المراقب مربوط بالسقف المطلق');
+check(/nvTryWindowMs\(mi\)/.test(page), 'كل محاولة مزود لها نافذتها المحسوبة');
 
 /* ٢) الأرقام من السجل الحي */
 const reg = page.slice(page.indexOf('function capRegistryLine(){'), page.indexOf('function capStatus(){'));
