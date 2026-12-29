@@ -323,8 +323,7 @@ public final class NativeArz {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                 lastInfo = "فشل: " + lastError;
             } finally {
-                if (speakGate.isCurrent(token)) { speakGate.finish(); }
-                done();
+                if (speakGate.isCurrent(token)) { speakGate.finish(); done(); }
             }
         } }, "arz-speak").start();
     }
@@ -411,8 +410,7 @@ public final class NativeArz {
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
             } finally {
-                if (speakGate.isCurrent(proofToken)) { speakGate.finish(); }
-                done();
+                if (speakGate.isCurrent(proofToken)) { speakGate.finish(); done(); }
             }
         } }, "arz-five-proof").start();
     }
