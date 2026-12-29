@@ -8132,8 +8132,8 @@ function capRegistryLine(){
   var tr=d.transports||{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
   var transportLine='';
   if(wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
-  else if(sh.ready===true){transportLine='Shizuku متاح كجسر احتياطي';}
-  else if(rt.ready===true){transportLine='الروت متاح كجسر احتياطي';}
+  else if(sh.ready===true){transportLine='Shizuku هو الجسر المتاح الآن';}
+  else if(rt.ready===true){transportLine='الروت هو الجسر المتاح الآن';}
   else if(wd.paired===true){transportLine='جسر التصحيح اللاسلكي مقترن لكنه مش متصل دلوقتي';}
   else if(shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
   else{transportLine='مفيش جسر شل متصل دلوقتي';}
@@ -8150,7 +8150,13 @@ function capRegistryLine(){
     var _bn=0;try{_bn=(SELF_BRIDGES||[]).length;}catch(e){_bn=0;}
     if(_tn||_bn){out+=' · الأدوات: '+_tn+' أداة · الجسور: '+_bn;}
   }catch(e){}
-  out+=' · البوابات: جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية، والروت لو موجود.';
+  var gates=[];
+  if(wd.connected===true){gates.push('التصحيح اللاسلكي متصل');}
+  else if(wd.paired===true){gates.push('التصحيح اللاسلكي مقترن وغير متصل');}
+  if(sh.ready===true){gates.push(wd.connected===true?'Shizuku متاح كاحتياطي':'Shizuku هو الجسر المتاح الآن');}
+  if(rt.ready===true){gates.push((wd.connected===true||sh.ready===true)?'الروت متاح كاحتياطي':'الروت هو الجسر المتاح الآن');}
+  if(!gates.length){gates.push('مفيش جسر شل متصل');}
+  out+=' · البوابات: '+gates.join('، ')+'.';
   /* قدرات الصفحة (زي فحص الحزمة قبل تطبيقها) من الكود الحي. */
   try{var _pg=nvBundleGateLine();if(_pg){out+=' · '+_pg;}}catch(e){}
   var missing=caps.filter(function(c){return c.state!=='ready'&&c.step;}).slice(0,3);
