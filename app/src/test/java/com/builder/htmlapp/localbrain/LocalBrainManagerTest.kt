@@ -11,6 +11,8 @@ class LocalBrainManagerTest {
     private fun mgr(
         engine: () -> LlmEngine,
         free: Long = 5_000_000_000L,
+        /* -1 = مش معروف، فبوابة الرام بتتخطى (زي ما الجهاز بيعمل لو القياس فشل). */
+        ram: Long = -1L,
         model: java.io.File? = null,
         count: IntArray? = null,
         /* A slot per manager by default: the process-wide one would let one test's loaded model
@@ -22,8 +24,32 @@ class LocalBrainManagerTest {
             modelFile = { model ?: TestModel.valid(tmp.root) },
             cacheDir = { tmp.root },
             freeSpaceBytes = { free },
+            freeRamBytes = { ram },
             slot = slot
         )
+
+    /* ٢٩ ديسمبر (فتحي): «لو الرام مش كفية لازم يرفض، مش يحمّل وبعدين التليفون يهنّج».
+       الموديل هنا ٦٠ ميجا على القرص، والرام المتاحة ١ بايت: الرفض قبل أي محاولة تحميل،
+       والرسالة فيها الرقمين عشان تتصرّف. */
+    @Test fun refusesToLoadWhenRamIsBelowWhatTheFileNeeds() {
+        val made = IntArray(1)
+        val m = mgr({ FakeEngine() }, ram = 1L, count = made)
+        val r = m.load()
+        assertTrue(r is LoadResult.Failed)
+        assertEquals(FailureKind.OUT_OF_MEMORY, (r as LoadResult.Failed).kind)
+        assertTrue("الرسالة لازم تقول الرام", r.reason.contains("not enough ram"))
+        assertEquals("مفيش محاولة تحميل", 0, made[0])
+        assertEquals(BrainState.ERROR, m.state)
+    }
+
+    /* نفس الملف لما الرام تكفي: بيحمّل عادي — البوابة مش بتمنع الشغل. */
+    @Test fun loadsWhenRamCoversTheFile() {
+        val made = IntArray(1)
+        val m = mgr({ FakeEngine() }, ram = 4_000_000_000L, count = made)
+        val r = m.load()
+        assertTrue(r is LoadResult.Ok)
+        assertEquals(1, made[0])
+    }
 
     @Test fun constructingDoesNotLoadTheModel() {
         val made = IntArray(1)
