@@ -15659,7 +15659,7 @@ async function send(source){
     if(!NV_TURN_GUARD.enter()){try{nvLog('t','turn refused after handoff');}catch(e){}return;}
   }
   try{
-  var turnGen=CHATGEN;
+  var turnGen=CHATGEN,nvTurnPrompt='';
   try{NV_SEND_GEN=turnGen;}catch(e){}
   try{
     /* أدوات الدور اللي فاتت بتتاح للتوجيه لما النية تبقى مش واضحة (سؤال متابعة). */
@@ -16552,7 +16552,8 @@ async function nvOtaAnswer(){
   if(_retrySaved&&_retrySaved.retry){text=_retrySaved.text;window.__nvRetryingFailedTurn=1;try{nvLog('t','manual retry restored original request ('+text.length+' chars)');}catch(e){}}
   else{window.__nvRetryingFailedTurn=0;nvFailedTurnClear();}
   var userSaid=text,visionFieldsTxt='';
-  window.__nvActiveUserText=String(text||'');
+  nvTurnPrompt=String(text||'');
+  window.__nvActiveUserText=nvTurnPrompt;
   /* احفظ الطلب قبل انتظار الشبكة؛ لو الـWebView اتقفل أثناء المهلة، «حاول تاني» يلاقي النص الأصلي. */
   try{if(window.__nvActiveUserText.trim()){nvFailedTurnSave(window.__nvActiveUserText,'in-flight');}}catch(e){}
   /* «كمّل» بعد رد اتقطع: نص فتحي بيفضل زي ما هو حرف بحرف، واللي اتقطع بيتحط في سياق الدور (حقائق)
@@ -16844,7 +16845,8 @@ function nvTurnPrompt(p){
         if(window.__nvTurnClosed){return;}
         window.__nvTurnClosed=1;
         /* احفظ نص الطلب الأصلي في الذاكرة المؤقتة للجلسة فقط؛ لا نعتمد على ملخص السياق لاستعادته. */
-        try{var _failedText=String(window.__nvActiveUserText||'').trim();if(_failedText){nvFailedTurnSave(_failedText,reason);}}catch(e){}
+        try{var _failedText=String(nvTurnPrompt||'').trim();if(_failedText&&turnGen===CHATGEN){nvFailedTurnSave(_failedText,reason);}}catch(e){}
+        if(turnGen!==CHATGEN){return;}
         window.__nvTurnDone=1;
         window.__nvTurnAborted=1;
         if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
@@ -17292,18 +17294,20 @@ function nvTurnPrompt(p){
     maybeSummarize();
   }catch(e){
     if(!reply){nvTurnFailed=true;}
-    window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvErrLine(e);
+    if(turnGen===CHATGEN){window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvErrLine(e);}
   }
   /* أي دور انتهى من غير إجابة فعلية يحفظ الطلب؛ ورسالة المهلة/الخطأ لا تمسح لقطة إعادة المحاولة. */
-  try{nvFailedTurnFinalize(window.__nvActiveUserText,reply,nvTurnFailed,lastErr||window.__nvLastFailed||window.__nvLastErrText||'request failed');}catch(e){}
-  window.__nvTurnDone=1;
-  try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
-  clearInterval(tint);thinking.classList.remove('think');
-  novaSetBusy(false);
+  if(turnGen===CHATGEN){
+    try{nvFailedTurnFinalize(nvTurnPrompt,reply,nvTurnFailed,lastErr||window.__nvLastFailed||window.__nvLastErrText||'request failed');}catch(e){}
+    window.__nvTurnDone=1;
+    try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);window.__nvTurnTimer=null;}}catch(e){}
+    clearInterval(tint);thinking.classList.remove('think');
+    novaSetBusy(false);
+  }
   /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
   if(nvUserDragging()){window.__nvUserPinned=nvAtBottom();}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
-  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(window.__nvProviderAbort===__nvCtl){window.__nvProviderAbort=null;}}catch(e){}try{if(__nvWatch){__nvWatch.stop();}if(window.__nvWatch===__nvWatch){window.__nvWatch=null;}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}if(turnGen===CHATGEN){NV_TURN_GUARD.leave();try{nvFlushPend();}}catch(e){}}
+  }finally{try{if(window.__nvProviderAbort===__nvCtl){window.__nvProviderAbort=null;}}catch(e){}try{if(__nvWatch){__nvWatch.stop();}if(window.__nvWatch===__nvWatch){window.__nvWatch=null;}}catch(e){}if(turnGen===CHATGEN){try{window.__nvSentFromPend=0;}catch(e){}/* ضمانة أخيرة: الدور الحالي فقط هو اللي يقفل «بيفكر» ويفك الحارس. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
