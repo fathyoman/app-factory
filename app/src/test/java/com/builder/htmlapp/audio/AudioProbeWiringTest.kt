@@ -39,7 +39,7 @@ class AudioProbeWiringTest {
         assertTrue("the probe does not read the played position", block.contains("getPlaybackHeadPosition"))
 
         /* مسار التشغيل العادي: من أول play(float[]) لحد أول ميثود بعدها، ممنوع يكون فيه أي نداء للقياس. */
-        val normal = tts.indexOf("private void play(float[] audio)")
+        val normal = tts.indexOf("private void play(float[] audio")
         assertTrue("the normal play method is gone", normal > 0)
         val nextMethod = tts.indexOf("\n    private ", normal + 10)
         val normalBody = tts.substring(normal, if (nextMethod > normal) nextMethod else tts.length)
