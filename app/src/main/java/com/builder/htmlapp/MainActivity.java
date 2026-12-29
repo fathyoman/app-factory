@@ -1778,7 +1778,10 @@ public class MainActivity extends Activity {
                     o.put("geminiVisionApiAvailable",imageApi);
                     o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
                     o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":(svc==null?"خدمة الوصول غير متاحة":"مسار لقطة الشاشة إلى Gemini متاح؛ يظل خاضعًا لقائمة التطبيقات وسياسة الخصوصية")));
-                    o.put("ocrMethodPresent",true);
+                    boolean ocrFilesReady = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(), "ara+eng").isReady();
+                    boolean screenOcrReady = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFilesReady;
+                    o.put("ocrMethodPresent",true); o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
+                    o.put("ocrModel","Tesseract4Android ara+eng (محلي)");
                     o.put("ocrIntegratedInAgentLoop",false);
                     o.put("ocrIntegrationNote","NovaAccessibilityService.screenOcr موجود، لكنه غير موصول كـ fallback داخل NovaUiController.screenText/AgentCore حتى الآن.");
                     o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
