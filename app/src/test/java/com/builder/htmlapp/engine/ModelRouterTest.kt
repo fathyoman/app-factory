@@ -19,6 +19,13 @@ class ModelRouterTest {
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("لخص الرسايل دي", true))
     }
 
+    @Test fun compoundPhoneTasksUseTheVisionCapableRemoteRouteWhenAllowed() {
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("افتح واتساب وبعدها افتح المحادثة", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("open settings and then change the setting", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", true, "com.android.chrome"))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب وبعدها افتح المحادثة", true, "com.cib.bankapp"))
+    }
+
     private class Fake(val reply: String) : ModelClient {
         override fun decide(system: String, user: String) = reply
     }
