@@ -1741,16 +1741,12 @@ public class MainActivity extends Activity {
                     try { socket=new java.net.Socket(); socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),250); alive=true; }
                     catch(Throwable ignored) {} finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
                     o.put("localAlive",alive); o.put("agentRunBridge",true);
-                    boolean ocrFiles = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(),"ara+eng").isReady();
-                    boolean ocr = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFiles;
-                    o.put("ocrReady",ocr); o.put("ocrFilesReady",ocrFiles);
-                    o.put("ocrCommandAvailable",true);
-                    o.put("visionReady",hasKey);
+                    boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
+                    o.put("geminiVisionReady",hasKey && imageApi);
+                    o.put("geminiVisionApiAvailable",imageApi);
                     o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
-                    o.put("ocrModel","Tesseract4Android ara+eng (محلي)؛ رؤية الوكيل: Gemini Vision عند وجود المفتاح");
-                    o.put("ocrStep",android.os.Build.VERSION.SDK_INT<30?"أندرويد 11 أو أحدث مطلوب":(!ocrFiles?"ملفات tessdata/ara.traineddata وeng.traineddata ناقصة":(svc==null?"خدمة الوصول غير مفعّلة":"OCR متاح بأمر /ocr؛ مش مدمج تلقائيًا داخل حلقة AgentLoop")));
-
-                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
+                    o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":"مسار لقطة الشاشة إلى Gemini متاح؛ حسب التطبيق المسموح وسياسة الخصوصية"));
+                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("swipe",true); o.put("longPress",false);
                     o.put("verifyAfterAction",true);
                     o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
                 } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
