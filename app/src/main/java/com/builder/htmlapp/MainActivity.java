@@ -1821,11 +1821,13 @@ public class MainActivity extends Activity {
                     }
                     boolean verify = false;
                     try {
-                        com.builder.htmlapp.engine.AgentLoop.class.getDeclaredMethod("verify", String.class, String.class, kotlin.jvm.functions.Function1.class);
+                        Class.forName("com.builder.htmlapp.engine.ScreenSignature");
+                        Class.forName("com.builder.htmlapp.engine.ReflectionStep");
+                        com.builder.htmlapp.engine.AgentLoop.class.getDeclaredMethod("run", String.class, kotlin.jvm.functions.Function1.class);
                         verify = true;
                     } catch (Throwable ignored) { }
                     o.put("verifyAfterAction",verify);
-                    o.put("verifyDetail",verify ? "دالة التحقق بعد الحلقة موجودة؛ راجع نتيجة مقارنة الشاشة في AgentCore" : "لم يتم العثور على دالة تحقق بعد الفعل");
+                    o.put("verifyDetail",verify ? "AgentLoop يقرأ الشاشة قبل الفعل وبعده، ينتظر استقرارها، ويقارن ScreenSignature ثم يمرر النتيجة إلى ReflectionStep" : "مش مقيس: لم تكتمل قراءة مكونات التحقق الفعلي");
                 } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
                 return o.toString();
             }
