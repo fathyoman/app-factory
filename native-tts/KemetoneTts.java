@@ -305,12 +305,11 @@ public class KemetoneTts {
                     try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
                         out.write(csv.toString().getBytes("UTF-8"));
                     }
-                    comparisonDone(new JSONObject().put("ok", true).put("rows", 5)
-                            .put("directory", folder.getAbsolutePath()).put("csv", report.getAbsolutePath()).toString());
+                    comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":\"" + folder.getAbsolutePath() + "\",\"csv\":\"" + report.getAbsolutePath() + "\"}");
                 } catch (Throwable t) {
                     String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                     comparisonDone(new JSONObject().put("ok", false).put("error", message).toString());
-                }
+                    comparisonDone("{\"ok\":false,\"error\":\"" + message.replace("\"", "'") + "\"}");
             }
         }, "kemetone-five-proof").start();
     }
