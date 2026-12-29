@@ -11,7 +11,7 @@ object EgyptianPhonemizerFactory {
         check(ArzPhon.available()) { "libarzphon.so unavailable: ${ArzPhon.why()}" }
         val dataDir = File(context.filesDir, "tts/nova-egyptian-arz/espeak-ng-data")
         val dict = File(dataDir, "arz_dict")
-        if (!dict.isFile) unpackData(context, dataDir.parentFile!!)
+        if (!dict.isFile) unpackData(context, dataDir)
         check(dict.isFile) { "Egyptian eSpeak data missing; build the module assets first" }
 
         val g2p = KemetoneG2P(object : KemetoneG2P.Phonemizer {
@@ -28,8 +28,8 @@ object EgyptianPhonemizerFactory {
         return EgyptianPhonemizer { text -> g2p.phonemize(text) }
     }
 
-    private fun unpackData(context: Context, parent: File) {
-        val tmp = File(parent.parentFile, parent.name + ".tmp")
+    private fun unpackData(context: Context, destinationDir: File) {
+        val tmp = File(destinationDir.parentFile, destinationDir.name + ".tmp")
         tmp.deleteRecursively()
         check(tmp.mkdirs()) { "Cannot create Egyptian voice data directory" }
         context.assets.open("arz-esp.zip").use { raw ->
@@ -54,8 +54,9 @@ object EgyptianPhonemizerFactory {
         }
         val extracted = File(tmp, "espeak-ng-data")
         check(File(extracted, "arz_dict").isFile) { "Bundled arz_dict is missing" }
-        parent.deleteRecursively()
-        check(extracted.renameTo(parent)) { "Cannot install Egyptian eSpeak data" }
+        destinationDir.deleteRecursively()
+        destinationDir.parentFile?.mkdirs()
+        check(extracted.renameTo(destinationDir)) { "Cannot install Egyptian eSpeak data" }
         tmp.deleteRecursively()
     }
 }
