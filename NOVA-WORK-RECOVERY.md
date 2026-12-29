@@ -7,6 +7,7 @@ Updated: 2026-12-29
 - Working branch: `fix/nova-phone-intent-routing-20261229`
 - Pull request: https://github.com/fathyoman/app-factory/pull/63
 - Main synchronized through: `1deb814bf4da4f65b1a7b4c109f89a38d0a037d0`
+- Current working head before this recovery-note update: `badbcc2f6d607d129631a033022f4f99a59a7fe9`
 - Previous working checkpoint: `62ca2fcb20f209e187e1d4509ba0838e595dc204`
 - Safety branch: `backup/pre-nova-agent-integration-20261229`
 - Original baseline: `caab214c0f2e82ac5f0146e565912a42ce0f55fb`
