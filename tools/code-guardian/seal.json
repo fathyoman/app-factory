@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "76828792fc6a8e11863f51bf95e76406f2aeb239df78d94bd0a3c4a386f4b78b",
+  "self_pin": "6a5a8b88ee7f940232e2339aef3df90dde8bdd503fb5e4b4bb6f0fed8a4f682f",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "37d1f932558ed2d42f8cb5ab08b4b64b6f8e9c629401f135bdab24476eaf2bfe",
-      "bytes": 2040237,
-      "lines": 24554
+      "sha256": "7dd520a20b7aaa9e12ccff18d9f6c7180f37b992ff8dfd10d3c0fb516f774d0b",
+      "bytes": 2101984,
+      "lines": 25346
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "cd708d3c7ec0ed49f1ae9e25ddbbc31676de426a42081fa840db2880925bf9c7",
-      "bytes": 302937,
-      "lines": 4838
+      "sha256": "17ce70df5e0116088da3436845774beb59ddfd907070c0c94503b9c72e5d0c68",
+      "bytes": 312736,
+      "lines": 4942
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -167,9 +167,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ModelRouter.kt",
-      "sha256": "42e9e2de2a8f03ce5d713628a565b744fdbdf9f0806534b27db8ada69b3dd236",
-      "bytes": 8215,
-      "lines": 154
+      "sha256": "5fe835fa92384727416c7fcdcf4feec8a0f89a1ae7b31c3fc6b1a9ee32523e95",
+      "bytes": 8223,
+      "lines": 152
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/ModelSettings.kt",
@@ -1144,6 +1144,12 @@
       "lines": 3062
     },
     {
+      "path": "ota/bundles/Nova-web-v219-b1417.zip",
+      "sha256": "302ca7d4a8fd218992d1609d11dfac14aa73023612e72bee34ae0702f3eb0993",
+      "bytes": 799679,
+      "lines": 3106
+    },
+    {
       "path": "ota/bundles/Nova-web-v23-b1313.zip",
       "sha256": "db498e1973e3ceb1578a06343eeff56548257504a61b9f9e5e8fafa7d6c95411",
       "bytes": 418757,
@@ -1620,5 +1626,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "b7e411f53c8fec23f453376e6fd955cbc24abe58362481bc201c63c4407882f0"
+  "registry_sha256": "2b14f688edbf73522b27ebf7a02861a458b0d03a42fec1fd8a4ddf508b9c74c4"
 }
