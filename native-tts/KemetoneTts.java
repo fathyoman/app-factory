@@ -299,7 +299,7 @@ public class KemetoneTts {
                     try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
                         out.write(csv.toString().getBytes("UTF-8"));
                     }
-                    proofDone("{\\"ok\\":true,\\"rows\\":5,\\"directory\\":\\"" 
+                    comparisonDone("{\\"ok\\":true,\\"rows\\":5,\\"directory\\":\\"" 
                             + folder.getAbsolutePath().replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\\\"")
                             + "\\",\\"csv\\":\\"" + report.getAbsolutePath().replace("\\\\", "\\\\\\\\")
                             + "\\\"}");
