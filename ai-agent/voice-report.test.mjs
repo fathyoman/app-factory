@@ -24,9 +24,16 @@ else {
   if (bare.length) { fail('سطور حالة من غير اسم محرك: ' + bare.join(' · ')); }
   else { ok('كل سطر حالة في التقرير بيقول اسم محركه (' + lines.length + ' سطر)'); }
 
-  const keme = lines.filter((t) => t.indexOf('الصوت المصري (KemeTone)') === 0);
-  if (keme.length < 2) { fail('سطور KemeTone مش متسمّاة: ' + keme.length); }
-  else { ok('حالة الصوت المصري بتتكتب على سطور باسمه (' + keme.length + ' سطر)'); }
+  /* سطور محرك Nabra لازم تتسمّى باسمه هو ولهجته (فصحى)، وممنوع تقول KemeTone — KemeTone محرك
+     تاني (مصري) وكان اللابل الغلط بيلبّس على فتحي. */
+  const nabra = lines.filter((t) => t.indexOf('الصوت الفصيح (Nabra') === 0);
+  if (nabra.length < 2) { fail('سطور Nabra مش متسمّاة باسمه: ' + nabra.length); }
+  else if (!nabra.every((t) => /فصحى/.test(t))) { fail('سطور Nabra من غير لهجة'); }
+  else { ok('حالة الصوت الفصيح بتتكتب على سطور باسمه ولهجته (' + nabra.length + ' سطر)'); }
+
+  const mislabelled = lines.filter((t) => t.indexOf('الصوت المصري (KemeTone)') === 0);
+  if (mislabelled.length) { fail('سطور بتقول KemeTone وهي مش بتاعته: ' + mislabelled.length); }
+  else { ok('مفيش سطر بيلبّس على محرك تاني باسم KemeTone'); }
 
   if (!/مفاتيح/.test(check) || !/مش حالة الملفات/.test(check)) { fail('سطر المفاتيح مش موضّح إنه مش حالة ملفات'); }
   else { ok('سطر المفاتيح بيقول صريح إنه مش حالة الملفات'); }
