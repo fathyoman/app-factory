@@ -1,37 +1,79 @@
-# Nova Egyptian TTS — isolated Android/Kotlin module
+# Nova Egyptian TTS — standalone Android/Kotlin module
 
-This directory is intentionally **not included** from the root `settings.gradle` and is not wired to
-`index.html`, WebView, or the existing JavaScript bridge. It can be included by a later integration
-PR after its device acceptance tests pass.
+This is a standalone Android library project. It is deliberately **not included** by the factory's
+root Gradle settings and is not wired to `index.html`, WebView, or any existing bridge. All files
+live under this directory; no existing app files are modified.
 
-## Model decision
+## Engine and assets
 
-Selected: **KemeTone int8 ONNX** (Cairene Egyptian Arabic, one female voice).
-Model files: encoder 61.9 MB + decoder head 33.8 MB + decoder generator 29.2 MB + voice table 0.5 MB;
-approximately 125 MB total. Apache-2.0 model/runtime. Model source:
-https://huggingface.co/ramy-ai-voice-7k3q/kemetone-onnx
+- KemeTone int8 ONNX: Cairene Egyptian Arabic, one female voice.
+- Three model graphs + voice table: 123,? MB total (exact pinned file sizes are in
+  `KemetoneModelInstaller.kt`; approximately 123.5 MB).
+- Model/runtime licence: Apache-2.0.
+- ONNX Runtime Android: 1.20.0.
+- Egyptian phonemizer: pinned eSpeak-ng `arz` fork, compiled into `libarzphon.so`.
+- Cairene G2P rules, number normalization, vocabulary and pronunciation lexicons are copied into
+  this isolated module from the already-reviewed factory implementation.
+- Model files are downloaded once with pinned SHA-256 verification; after installation, synthesis
+  is offline. The Egyptian eSpeak data is generated into the module assets by the native build script.
 
-The model card reports one-thread CPU inference at 0.13–0.14 seconds of compute per second of
-generated audio, 443–456 MB peak RSS, and 1.5–2.0 seconds cold start. Therefore **the requested
-sub-second first audio is not guaranteed on a cold start**. Keep the model session warm to target
-sub-second short utterances; this must be measured on the actual 8 GB phone.
+## Build
 
-Important limitations from the upstream model: single Cairene female voice, neutral conversational
-delivery, no voice cloning or prompt-based emotion. Egyptian pronunciation is supplied by the
-model's G2P front-end; add diacritics when needed for better vowel selection. Speed can be adjusted
-without changing the dialect. Pitch/timbre controls are not supported by this checkpoint.
+From this directory:
+
+```bash
+export ANDROID_NDK_HOME=/path/to/android/ndk
+bash scripts/build-arzphon-android.sh arm64-v8a
+gradle test
+gradle assembleRelease
+```
+
+To build both supported ABIs, omit the ABI argument. The native script fetches the pinned eSpeak
+source tar, verifies its SHA-256, builds the Egyptian voice, packages the required phonemizer data,
+and emits `src/main/jniLibs/<abi>/libarzphon.so`. It needs host CMake, zip, curl, and the Android NDK.
 
 ## API
 
-`EgyptianTts` accepts Arabic text and an injected `EgyptianPhonemizer`, returns a WAV file, and can
-play it directly. The phonemizer seam is deliberate: do not silently substitute generic Arabic
-phonemization, which changes the dialect. The application must provide the matching KemeTone/Arz
-phonemizer implementation before exposing this module to users.
+```kotlin
+val modelDir = File(context.filesDir, "tts/kemetone")
+KemetoneModelInstaller.install(modelDir) // first install needs internet; later use is offline
+val tts = EgyptianTts.open(context, modelDir)
+val result = tts.synthesizeToFile("إزيك يا نوفا، عاملة إيه النهارده؟")
+tts.play(result.wav)
+tts.settings = EgyptianTtsSettings(speed = 1.08f)
+tts.close()
+```
 
-## Current acceptance status
+`synthesizeToFile` returns the WAV path and measured generation milliseconds. `speak` generates
+and plays. Keep the `EgyptianTts` instance warm between utterances to avoid repeated ONNX session
+startup. Do not create one instance per sentence.
 
-- Kotlin API and WAV/playback surface: added.
-- Full model-specific ONNX graph adapter + bundled Arz G2P native binary: **not yet included**.
-- Five utterance timing run and audio samples: **not run**; no Android device/runtime is attached to
-  this repository operation. Do not interpret benchmark placeholders as measurements.
-- No changes made to `index.html`, `native-tts/`, existing bridge files, or root Gradle settings.
+## Voice controls and limits
+
+The checkpoint itself is a single neutral Cairene female voice. It does not support voice cloning,
+prompt-based emotion, or a genuine pitch/timbre control. Speed is adjustable from 0.75× to 1.25×;
+the current simple resampler changes pitch slightly as speed changes, so it is not a pitch-preserving
+time-stretch algorithm. Egyptian accent comes from the Arz phonemizer + KemeTone G2P rules, not
+from changing speed or pitch.
+
+## Performance evidence
+
+The upstream model card reports one-thread CPU inference at roughly 0.13–0.14 seconds of compute
+per second of generated audio, peak RSS around 443–456 MB, and a cold-start estimate of 1.5–2.0
+seconds. This does **not** prove sub-second first audio on an 8 GB phone. A warm short utterance may
+be below one second, but that must be measured on the target device.
+
+The five fixed Egyptian sentences are in `src/test/.../EgyptianSentences.kt`. The Android device
+benchmark and generated WAV samples have **not yet been run or captured**. No measured per-sentence
+times or audio files are claimed in this branch yet.
+
+## Current status
+
+- Real KemeTone ONNX engine, token/vocabulary code, Cairene G2P rules, number handling and audio
+  post-processing: copied into this module.
+- Verified model downloader and Android playback/WAV API: present.
+- Arz eSpeak native source and reproducible NDK build script: present.
+- Native `.so` and packed `arz-esp.zip`: generated by the build script, not yet built in this
+  repository operation.
+- Device benchmark/audio samples: pending an actual Android device run.
+- No changes to `index.html`, `native-tts/`, existing bridge files, or root Gradle settings.
