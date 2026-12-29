@@ -10,9 +10,19 @@ class ModelRouterTest {
         assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("x".repeat(1000), false))
     }
 
-    @Test fun simpleCommandsStayLocal() {
-        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", true))
-        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("play some music", true))
+    @Test fun shortPhoneCommandsUseGeminiWhenConfigured() {
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("افتح واتساب", true))
+        assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("play some music", true))
+    }
+
+    @Test fun shortPhoneCommandsStayLocalWithoutGeminiKey() {
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", false))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("play some music", false))
+    }
+
+    @Test fun sensitiveForegroundAndSensitiveIntentAlwaysStayLocal() {
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح تطبيق البنك", true, "com.example.bank"))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح البنك واكتب كلمة السر", true))
     }
 
     @Test fun longOrComplexGoToGemini() {
