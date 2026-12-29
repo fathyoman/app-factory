@@ -16486,7 +16486,7 @@ async function nvOtaAnswer(){
   var _retrySaved=null;
   try{_retrySaved=nvRetryPrompt(text,window.__nvFailedTurn,Date.now());}catch(e){_retrySaved=null;}
   if(_retrySaved&&_retrySaved.retry){text=_retrySaved.text;window.__nvRetryingFailedTurn=1;try{nvLog('t','manual retry restored original request ('+text.length+' chars)');}catch(e){}}
-  else{window.__nvRetryingFailedTurn=0;}
+  else{window.__nvRetryingFailedTurn=0;window.__nvFailedTurn=null;}
   var userSaid=text,visionFieldsTxt='';
   window.__nvActiveUserText=String(text||'').slice(0,12000);
   /* «كمّل» بعد رد اتقطع: نص فتحي بيفضل زي ما هو حرف بحرف، واللي اتقطع بيتحط في سياق الدور (حقائق)
