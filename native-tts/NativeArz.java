@@ -13,8 +13,10 @@ import com.builder.htmlapp.engine.tts.TtsInstall;
 import com.builder.htmlapp.engine.tts.TtsPins;
 import com.builder.htmlapp.tts.TinyVocaOrt;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -302,8 +304,9 @@ public final class NativeArz {
             long t0 = System.currentTimeMillis();
             try {
                 TinyVocaEngine e = engine();
-                short[] pcm = e.synthesize(text, voice == null || voice.isEmpty()
-                        ? TtsPins.INSTANCE.current().getDefaultVoice() : voice);
+                String voiceId = voice == null || voice.isEmpty()
+                        ? TtsPins.INSTANCE.current().getDefaultVoice() : voice;
+                short[] pcm = synthesizeEgyptian(e, text, voiceId);
                 lastError = "";
                 /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
                    مدة الصوت مقابل زمن التوليد. أقل من 1× يعني أبطأ من الزمن الحقيقي. */
@@ -317,6 +320,26 @@ public final class NativeArz {
                 done();
             }
         } }, "arz-speak").start();
+    }
+
+    /** Egyptian lexicon + punctuation-aware PCM assembly used by the live NativeArz path. */
+    private short[] synthesizeEgyptian(TinyVocaEngine e, String text, String voiceId) {
+        String marked = KemetoneArabicTashkeel.applyEgyptian(text);
+        List<KemetoneSpeechText.Segment> segments = KemetoneSpeechText.split(marked);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        int rate = e.getSampleRate();
+        for (KemetoneSpeechText.Segment segment : segments) {
+            if (!speakGate.running()) { throw new IllegalStateException("تم إلغاء النطق"); }
+            short[] part = e.synthesize(segment.text, voiceId);
+            for (short sample : part) { bytes.write(sample & 0xff); bytes.write((sample >>> 8) & 0xff); }
+            int silence = (int) ((long) rate * segment.pauseMs / 1000L);
+            for (int k = 0; k < silence; k++) { bytes.write(0); bytes.write(0); }
+        }
+        byte[] raw = bytes.toByteArray();
+        short[] out = new short[raw.length / 2];
+        for (int k = 0; k < out.length; k++) { out[k] = (short) ((raw[k * 2] & 0xff) | (raw[k * 2 + 1] << 8)); }
+        if (out.length == 0) { throw new IllegalStateException("مفيش صوت اتولد"); }
+        return out;
     }
 
     @android.webkit.JavascriptInterface public void stop() {
@@ -333,6 +356,7 @@ public final class NativeArz {
             bytes[i * 2 + 1] = (byte) ((pcm[i] >> 8) & 0xFF);
         }
         int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        if (min <= 0) { throw new IllegalStateException("AudioTrack buffer size error: " + min); }
         AudioTrack at = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -344,21 +368,37 @@ public final class NativeArz {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build())
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .setBufferSizeInBytes(Math.max(min, 96 * 1024))
                 .build();
+        if (at.getState() != AudioTrack.STATE_INITIALIZED) {
+            at.release();
+            throw new IllegalStateException("AudioTrack initialization failed");
+        }
         track = at;
         try {
             at.play();
             int off = 0;
+            int zeroWrites = 0;
             while (off < bytes.length && speakGate.isCurrent(token)) {
                 int w = at.write(bytes, off, Math.min(bytes.length - off, 8192), AudioTrack.WRITE_BLOCKING);
-                if (w <= 0) { break; }
+                if (w < 0) { throw new IllegalStateException("AudioTrack.write failed: " + w); }
+                if (w == 0) {
+                    if (++zeroWrites > 100) { throw new IllegalStateException("AudioTrack write stalled at " + off + "/" + bytes.length); }
+                    try { Thread.sleep(5); } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("AudioTrack playback interrupted", e);
+                    }
+                    continue;
+                }
+                zeroWrites = 0;
                 off += w;
             }
-            /* write() بيرجّع أول ما البيانات تتحط في الطابور، مش لما تتسمع. من غير الانتظار ده،
-               stop() اللي تحت بيشيل اللي لسه في الطابور (حوالي 1.3 ثانية) وبيقطع آخر الكلام. */
+            if (speakGate.isCurrent(token) && off != bytes.length) {
+                throw new IllegalStateException("AudioTrack accepted only " + off + " of " + bytes.length + " bytes");
+            }
             final android.media.AudioTrack drain = at;
-            PlaybackDrain.wait(off / 2, rate,
+            long writtenFrames = off / 2L;
+            long playedFrames = PlaybackDrain.wait(writtenFrames, rate,
                     new PlaybackDrain.Head() {
                         public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
                     },
@@ -370,7 +410,10 @@ public final class NativeArz {
                     new PlaybackDrain.Alive() {
                         public boolean alive() { return speakGate.isCurrent(token); }
                     },
-                    800);
+                    2500);
+            if (speakGate.isCurrent(token) && playedFrames < writtenFrames) {
+                throw new IllegalStateException("AudioTrack drain timeout: " + playedFrames + "/" + writtenFrames + " frames");
+            }
         } finally {
             try { at.stop(); } catch (Throwable ignored) { }
             at.release();
