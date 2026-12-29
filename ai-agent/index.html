@@ -19284,7 +19284,6 @@ function glHandle(t){
     return;
   }
   if(j.setupComplete){GL.ready=true;if(GL.onReady){GL.onReady();}return;}
-  /* Tool calls and every modelTurn/output part are intentionally ignored. */
   if(j.toolCall||j.toolCallCancellation){return;}
   var sc=j.serverContent;if(!sc){return;}
   if(sc.interrupted){
@@ -19298,7 +19297,6 @@ function glHandle(t){
     setCaption(GL.inT);
     try{DG.add('live','input transcription: '+String(sc.inputTranscription.text).slice(0,120));}catch(e){}
   }
-  /* No outputTranscription, modelTurn, inlineData, or Gemini audio is consumed. */
   if(sc.turnComplete){
     var heard=String(GL.inT||'').trim();GL.inT='';GL.badIn=false;
     if(liveOn&&heard){liveSend(heard);}
