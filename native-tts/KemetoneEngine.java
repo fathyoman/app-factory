@@ -125,24 +125,77 @@ public final class KemetoneEngine implements AutoCloseable {
         }
     }
 
-    /** Whole text: numbers to words, Egyptian G2P, then one synthesis per 510-token chunk. */
+    /** Whole text: Cairene diacritization, sentence-aware synthesis and deliberate punctuation gaps. */
     public float[] speak(KemetoneG2P g2p, String text) throws Exception {
-        String spoken = KemetoneNumbers.normalize(text);
-        List<String> chunks = KemetoneVoice.chunk(g2p.phonemize(spoken), KemetoneVoice.CONTEXT);
-        if (chunks.isEmpty()) { return new float[0]; }
-        float[] all = null;
-        for (String chunk : chunks) {
-            float[] part = synthesize(chunk);
-            if (all == null) {
-                all = part;
-            } else {
-                float[] joined = new float[all.length + part.length];
-                System.arraycopy(all, 0, joined, 0, all.length);
-                System.arraycopy(part, 0, joined, all.length, part.length);
-                all = joined;
+        String spoken = KemetoneNumbers.normalize(text == null ? "" : text);
+        List<SpeechSegment> segments = splitSpeech(spoken);
+        java.util.ArrayList<float[]> pieces = new java.util.ArrayList<float[]>();
+        long total = 0;
+        for (SpeechSegment segment : segments) {
+            String marked = KemetoneArabicTashkeel.applyEgyptian(segment.text);
+            String ipa = g2p.phonemize(marked);
+            List<String> chunks = KemetoneVoice.chunk(ipa, KemetoneVoice.CONTEXT);
+            for (String chunk : chunks) {
+                float[] part = synthesize(chunk);
+                if (part.length > 0) { pieces.add(part); total += part.length; }
+            }
+            if (segment.pauseMs > 0) {
+                int silence = KemetoneVoice.SAMPLE_RATE * segment.pauseMs / 1000;
+                pieces.add(new float[silence]);
+                total += silence;
             }
         }
-        return all == null ? new float[0] : all;
+        if (total == 0) { return new float[0]; }
+        if (total > Integer.MAX_VALUE) { throw new IllegalArgumentException("speech output too large"); }
+        float[] all = new float[(int) total];
+        int offset = 0;
+        for (float[] part : pieces) {
+            System.arraycopy(part, 0, all, offset, part.length);
+            offset += part.length;
+        }
+        return all;
+    }
+
+    private static final class SpeechSegment {
+        final String text;
+        final int pauseMs;
+        SpeechSegment(String text, int pauseMs) { this.text = text; this.pauseMs = pauseMs; }
+    }
+
+    /** Split at punctuation first, then cap punctuation-free runs at 24 words without cutting a word. */
+    static List<SpeechSegment> splitSpeech(String text) {
+        java.util.ArrayList<SpeechSegment> out = new java.util.ArrayList<SpeechSegment>();
+        if (text == null || text.trim().isEmpty()) { return out; }
+        StringBuilder sentence = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ("،,؛;.!؟?".indexOf(c) >= 0) {
+                addBounded(out, sentence.toString(), c == ',' || c == '،' ? 140 : 280);
+                sentence.setLength(0);
+            } else {
+                sentence.append(c);
+            }
+        }
+        addBounded(out, sentence.toString(), 0);
+        return out;
+    }
+
+    private static void addBounded(List<SpeechSegment> out, String text, int finalPauseMs) {
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) { return; }
+        String[] words = trimmed.split("\\s+");
+        StringBuilder part = new StringBuilder();
+        int count = 0;
+        for (String word : words) {
+            if (count == 24) {
+                out.add(new SpeechSegment(part.toString(), 120));
+                part.setLength(0);
+                count = 0;
+            }
+            if (count++ > 0) { part.append(' '); }
+            part.append(word);
+        }
+        if (part.length() > 0) { out.add(new SpeechSegment(part.toString(), finalPauseMs)); }
     }
 
     private static long[] toLong(int[] ids) {
