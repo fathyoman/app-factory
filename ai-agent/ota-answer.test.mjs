@@ -63,7 +63,7 @@ check(vm.runInContext("nvOtaAsk('عاملة إيه')", sb2) === false, 'والك
 
 /* ٥) المسار الحتمي مربوط، والمهلة ١٠ ثواني */
 check(/nvOtaAsk\(_t\)/.test(page), 'المسار الحتمي مربوط في send');
-check(/var NV_FIRST_TOKEN_MS=10000;/.test(page), 'مهلة أول توكين ١٠ ثواني');
+check(/var NV_TURN_MAX_MS=75000;/.test(page), 'مهلة طلب الموديل مرتبطة بمهلة الدور');
 
 console.log(failed ? 'FAILURES: ' + failed : 'كل التستات نجحت');
 process.exit(failed ? 1 : 0);
