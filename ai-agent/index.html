@@ -24233,6 +24233,20 @@ function nvSetRestore(){
   }
   NVSET.moved=[];
 }
+/* صف «الجسر والصلاحيات» في آخر قسم «الموديلات» (طلب فتحي ٣٠ ديسمبر: دوّر عليه ومالقاهوش).
+   نفس صف «جسر الصلاحيات» اللي في قسم «الجسر والصلاحيات» — بينادي brOpen() نفسه، ومفيش قسم
+   جديد ولا نسخة تانية من الشاشة. بيتبني مع فتح المجموعة وبيتشال لما تخرج منها. */
+function nvSetBridgeRow(){
+  var panel=document.getElementById('nvSetPanel');
+  if(!panel){return;}
+  var old=document.getElementById('nvSetBridgeRow');
+  if(old&&old.parentNode){old.parentNode.removeChild(old);}
+  if(NVSET.mode!=='group'||NVSET.group!=='models'){return;}
+  var card=document.createElement('div');
+  card.className='card';card.id='nvSetBridgeRow';
+  card.innerHTML='<div class="row" onclick="brOpen()"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><div class="rt"><div class="t">الجسر والصلاحيات</div><div class="s">إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد، وأدوات المختبر</div></div><span class="chev">›</span></div>';
+  panel.appendChild(card);
+}
 function nvSetApply(mode,gid){
   var body=document.querySelector('#settings .sbody');if(!body){return;}
   nvSetRestore();
@@ -24251,6 +24265,7 @@ function nvSetApply(mode,gid){
       });
     });
   }
+  try{nvSetBridgeRow();}catch(e){}
   /* الإخفاء بـstyle مهم لأن قواعد الشاشة القديمة فيها #id{display:flex!important} وبتغلب الكلاس. */
   function nvSetHide(el,on){
     try{if(on){el.style.setProperty('display','none','important');}else{el.style.removeProperty('display');}}catch(e){}
