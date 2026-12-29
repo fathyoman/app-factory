@@ -143,7 +143,7 @@ public final class KemetoneEngine implements AutoCloseable {
         for (KemetoneSpeechText.Segment segment : segments) {
             String prepared = diacritize
                     ? KemetoneArabicTashkeel.applyEgyptian(segment.text) : segment.text;
-            String ipa = g2p.phonemize(prepared);
+            String ipa = diacritize ? g2p.phonemizeMarked(prepared) : g2p.phonemize(prepared);
             List<String> chunks = KemetoneVoice.chunk(ipa, KemetoneVoice.CONTEXT);
             for (String chunk : chunks) {
                 float[] part = synthesize(chunk);
