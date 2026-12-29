@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "cdfa06dff94957b1d004208c0d0cd6e78cd34b46e3e9579ea0672269e7d827e7",
+  "self_pin": "76828792fc6a8e11863f51bf95e76406f2aeb239df78d94bd0a3c4a386f4b78b",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "d59148f10e0e2075ac83c5650b97569fd226302e521d62450095c3540d022d68",
-      "bytes": 2038759,
-      "lines": 24539
+      "sha256": "37d1f932558ed2d42f8cb5ab08b4b64b6f8e9c629401f135bdab24476eaf2bfe",
+      "bytes": 2040237,
+      "lines": 24554
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -1571,7 +1571,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "0071f463f1bacd32bf017915a6e331068e5dc82804cdc214bca1aa2193f23632",
+      "sha256": "6d8239f95ec1e04704baa109f1c7d78c8c145b8c73e74005401a861090422160",
       "bytes": 241,
       "lines": 11
     },
@@ -1620,5 +1620,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "e946a1ffd1911236b924d50df8b9787a42bd8c046b38ee88f201661d346e82fc"
+  "registry_sha256": "b7e411f53c8fec23f453376e6fd955cbc24abe58362481bc201c63c4407882f0"
 }
