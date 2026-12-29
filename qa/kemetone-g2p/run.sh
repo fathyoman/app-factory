@@ -11,7 +11,7 @@ OUT=$(mktemp -d) || exit 2
 trap 'rm -rf "$OUT"' EXIT
 
 $JAVAC -nowarn -encoding UTF-8 -d "$OUT" \
-    "$ROOT/native-tts/KemetoneG2P.java" \
+    "$ROOT/native-tts/KemetoneG2P.java" "$ROOT/native-tts/KemetoneArabicTashkeel.java" \
     $(find "$ROOT/qa/kemetone-g2p/src" -name '*.java') || {
   echo "FAIL: the G2P did not compile"; exit 1; }
 
