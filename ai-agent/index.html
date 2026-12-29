@@ -16537,6 +16537,8 @@ async function nvOtaAnswer(){
   else{window.__nvRetryingFailedTurn=0;nvFailedTurnClear();}
   var userSaid=text,visionFieldsTxt='';
   window.__nvActiveUserText=String(text||'');
+  /* احفظ الطلب قبل انتظار الشبكة؛ لو الـWebView اتقفل أثناء المهلة، «حاول تاني» يلاقي النص الأصلي. */
+  try{if(window.__nvActiveUserText.trim()){nvFailedTurnSave(window.__nvActiveUserText,'in-flight');}}catch(e){}
   /* «كمّل» بعد رد اتقطع: نص فتحي بيفضل زي ما هو حرف بحرف، واللي اتقطع بيتحط في سياق الدور (حقائق)
      كمعونة للموديل — مش بدل رسالته. ممنوع أي حاجة تكتب مكان كلامه قبل الموديل (فتحي، ٢٥ ديسمبر). */
   var _contTurn=false;
