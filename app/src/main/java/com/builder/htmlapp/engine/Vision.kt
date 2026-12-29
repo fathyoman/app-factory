@@ -7,6 +7,8 @@ import org.json.JSONObject
 interface ImageModelClient : ModelClient {
     /** Whether the caller may capture a screen image for this provider on this turn. */
     fun canUseImage(): Boolean = true
+    /** Whether the last image request reached the remote vision model successfully. */
+    fun lastImageRequestSucceeded(): Boolean = true
     fun decideWithImage(system: String, user: String, imageBase64: String): String
     fun providerLabel(): String = "OpenAI-compatible"
 }
