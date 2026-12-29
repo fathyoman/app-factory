@@ -22100,7 +22100,7 @@ var DGREPLOG=[];
    blocked it never ran, or ran without measuring: the line names what was missing
    sim     it only ran in the dry-run guard: counted and shown, never added to a pass total
    grey stays as the old spelling of blocked so nothing that already reads .grey breaks. */
-var DGSLABEL={pass:'أخضر',fail:'أحمر',blocked:'متوقف',sim:'محاكاة',run:'بيشتغل',grey:'متوقف'};
+var DGSLABEL={pass:'PASS',fail:'FAIL',missing:'MISSING',blocked:'متوقف',sim:'محاكاة',run:'بيشتغل',grey:'متوقف'};
 function dgStateOf(r){
   if(!r){return '';}
   if(r.state){return r.state;}
@@ -22300,7 +22300,7 @@ function dgReportText(){
   h.push('--- tests ('+_names.length+') ---');
   for(var i=0;i<_names.length;i++){
     var r=DGRES[_names[i]],_st=dgStateOf(r);
-    h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='sim'?'SIMULATED':'BLOCKED')+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
+    h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='missing'?'MISSING':_st==='sim'?'SIMULATED':'BLOCKED')+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
   }
   var _unrun=[];for(var mi=0;mi<DGMETA.length;mi++){if(DGMETA[mi].t&&!DGRES[DGMETA[mi].t]){_unrun.push(DGMETA[mi].t);}}
   if(_unrun.length){h.push('MISSING :: named in DGMETA with no result: '+_unrun.join(', '));}
@@ -22815,7 +22815,7 @@ function dgDot(name,state,why,fix,qual){
   /* A row that is not green or red says which of the other two it is, in words, next to its
      number. A colour alone cannot tell "the phone said no" from "we never ran it". */
   if(qt){
-    var _tag=(state==='blocked'||state==='sim')?(DGSLABEL[state]+(qual?' · ':'')):'';
+    var _tag=(state==='blocked'||state==='missing'||state==='sim')?(DGSLABEL[state]+(qual?' · ':'')):'';
     qt.textContent=(state!=='run'&&(_tag||qual))?(' · '+_tag+(qual||'')):'';
   }
   wt.textContent=why||'';
@@ -22829,8 +22829,8 @@ function dgDot(name,state,why,fix,qual){
       fx.innerHTML='↳ '+fix+(btn?(' '+btn):'')+nofix;
     }
   }
-  var DGC={run:'#dc2626',pass:'#16a34a',fail:'#dc2626',blocked:'#6b7280',sim:'#d97706',grey:'#6b7280'};
-  var DGT={run:'#fca5a5',pass:'#9ca3af',fail:'#fca5a5',blocked:'#94a3b8',sim:'#fcd34d',grey:'#94a3b8'};
+  var DGC={run:'#dc2626',pass:'#16a34a',fail:'#dc2626',missing:'#6b7280',blocked:'#6b7280',sim:'#d97706',grey:'#6b7280'};
+  var DGT={run:'#fca5a5',pass:'#9ca3af',fail:'#fca5a5',missing:'#94a3b8',blocked:'#94a3b8',sim:'#fcd34d',grey:'#94a3b8'};
   dot.style.background=DGC[state]||'#dc2626';
   dot.style.boxShadow=state==='run'?'0 0 6px #dc2626':'none';
   wt.style.color=DGT[state]||'#fca5a5';
