@@ -1,0 +1,45 @@
+# Nova Agent Integration — Recovery Point
+
+Last updated: 2026-12-29
+
+## Safety checkpoint
+- Repository: `fathyoman/app-factory`
+- Baseline branch: `main`
+- Baseline commit: `caab214c0f2e82ac5f0146e565912a42ce0f55fb`
+- Recovery branch created before the integration work: `backup/pre-nova-agent-integration-20261229`
+- Working branch: `fix/nova-phone-intent-routing-20261229`
+- Pull request: https://github.com/fathyoman/app-factory/pull/63
+- Latest recorded working commit at this checkpoint: `d0fed7d99ed00fc17eae7635e5ff0709d52c6a19`
+
+## Changes currently on the working branch
+1. Direct Arabic screen-action phrases (tap, type, fill, scroll, select, navigate) add `phone_task` to the tools exposed to the model.
+2. `ai-agent/control-route.test.mjs` checks that those phrases select `phone_task` and that the actual function declaration is sent to the model.
+
+## Verified so far
+- The working branch exists separately from `main`.
+- The recovery branch points to the baseline commit above.
+- A local execution of the routing extraction against the branch source confirmed that the four added examples include `phone_task` in both the route and sent declarations.
+
+## Not yet verified
+- GitHub Actions/CI has not reported a run for the working commit yet.
+- No Android build has been completed from this branch.
+- No physical-device test has been performed.
+- No always-on background microphone behavior has been changed or claimed as complete.
+- No live screenshot-to-model end-to-end test has been performed.
+
+## Resume procedure after an interruption
+1. Open the working branch `fix/nova-phone-intent-routing-20261229` and inspect its latest commit.
+2. Keep `main` unchanged until all relevant tests and device checks pass.
+3. If the working branch is damaged, create a new working branch from `backup/pre-nova-agent-integration-20261229`, then reapply only reviewed commits.
+4. Do not claim a tool works because it is declared. Verify declaration, handler, bridge state, execution result, and post-action evidence separately.
+5. Do not enable persistent microphone capture without explicit in-app opt-in, a visible foreground-service notification, and Android permission checks.
+
+## Scope still to complete
+- Audit the tool declarations against real JavaScript handlers and native bridge methods.
+- Make capability discovery reflect live bridge/service state rather than static declarations.
+- Fix execution feedback so dispatch is not reported as success without evidence.
+- Exercise compound phone tasks through the existing accessibility/agent loop.
+- Verify wireless debugging bridge health and recovery behavior.
+- Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end.
+- Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration.
+- Run JavaScript and JVM tests, then the native Android build, then physical-device tests.
