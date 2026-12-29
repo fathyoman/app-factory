@@ -311,7 +311,15 @@ public final class NativeArz {
                 short[] pcm;
                 synchronized (e) {
                     if (!speakGate.isCurrent(token)) { return; }
-                    pcm = synthesizeEgyptian(e, text, voiceId, true, token);
+                    /* المسار المصري الجديد (تشكيل + تقسيم بفواصل) ممكن يفشل لو بيانات arz مش
+                       جاهزة أو التقسيم رجّع صفر. الفشل هنا مايسكتش التطبيق: بنرجع للنطق القديم
+                       وبنسجّل في اللوج إننا رجعنا (٢٩ ديسمبر: «الصوت بوظ بعد ١٤١٧»). */
+                    try {
+                        pcm = synthesizeEgyptian(e, text, voiceId, true, token);
+                    } catch (Throwable arzFail) {
+                        lastInfo = "رجوع للنطق القديم: " + arzFail;
+                        pcm = e.synthesize(text, voiceId);
+                    }
                 }
                 lastError = "";
                 /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
