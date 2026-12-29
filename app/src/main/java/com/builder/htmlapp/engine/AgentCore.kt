@@ -541,7 +541,8 @@ class AgentLoop @JvmOverloads constructor(
         val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
             val reply = vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
-            val success = !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
+            val success = vision.lastImageRequestSucceeded() &&
+                !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
             ui.recordScreenshotProviderResult(vision.providerLabel(), success)
             reply
         } else {
