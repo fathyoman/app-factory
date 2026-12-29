@@ -306,7 +306,7 @@ public class KemetoneTts {
                 } catch (Throwable t) {
                     String message = String.valueOf(t.getMessage() == null ? t : t.getMessage())
                             .replace('"', '\\'');
-                    proofDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
+                    comparisonDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
                 }
             }
         }, "kemetone-five-proof").start();
