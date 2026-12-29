@@ -14,9 +14,12 @@ Last updated: 2026-12-29
 ## Changes currently on the working branch
 1. Direct Arabic screen-action phrases (tap, type, fill, scroll, select, navigate) add `phone_task` to the tools exposed to the model.
 2. `ai-agent/control-route.test.mjs` checks that those phrases select `phone_task` and that the actual function declaration is sent to the model.
+3. Safe, user-requested `phone_task` jobs no longer show a redundant generic confirmation card before starting. The native `AgentLoop` risk/commitment gates, Accessibility service requirement, and per-app allowlist remain in force.
+4. `ai-agent/phone-task.test.mjs` now checks that a safe phone task starts without that generic confirmation.
 
 ## Verified so far
 - The working branch exists separately from `main`.
+- A manual execution of the route extraction confirmed that all four direct-control examples expose `phone_task` in the actual declarations sent to the model.
 - The recovery branch points to the baseline commit above.
 - A local execution of the routing extraction against the branch source confirmed that the four added examples include `phone_task` in both the route and sent declarations.
 
@@ -24,6 +27,7 @@ Last updated: 2026-12-29
 - GitHub Actions/CI has not reported a run for the working commit yet.
 - No Android build has been completed from this branch.
 - No physical-device test has been performed.
+- The updated Node test files have not yet been executed in a repository checkout.
 - No always-on background microphone behavior has been changed or claimed as complete.
 - No live screenshot-to-model end-to-end test has been performed.
 
@@ -39,6 +43,7 @@ Last updated: 2026-12-29
 - Make capability discovery reflect live bridge/service state rather than static declarations.
 - Fix execution feedback so dispatch is not reported as success without evidence.
 - Exercise compound phone tasks through the existing accessibility/agent loop.
+- Confirm that the native risk gate still blocks sensitive actions when the generic JavaScript confirmation is absent.
 - Verify wireless debugging bridge health and recovery behavior.
 - Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end.
 - Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration.
