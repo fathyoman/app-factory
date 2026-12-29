@@ -72,6 +72,8 @@ object ModelRouter {
         private val primary: ImageModelClient,
         private val fallback: ModelClient
     ) : ImageModelClient {
+        @Volatile private var lastImageSucceeded = true
+
         override fun decide(system: String, user: String): String {
             val reply = primary.decide(system, user)
             return if (failed(reply)) fallback.decide(system, user) else reply
@@ -79,11 +81,13 @@ object ModelRouter {
 
         override fun decideWithImage(system: String, user: String, imageBase64: String): String {
             val reply = primary.decideWithImage(system, user, imageBase64)
-            return if (failed(reply)) fallback.decide(system, user) else reply
+            lastImageSucceeded = !failed(reply) && primary.lastImageRequestSucceeded()
+            return if (!lastImageSucceeded) fallback.decide(system, user) else reply
         }
 
         override fun providerLabel(): String = primary.providerLabel()
         override fun canUseImage(): Boolean = primary.canUseImage()
+        override fun lastImageRequestSucceeded(): Boolean = lastImageSucceeded
     }
 
     /**
@@ -117,6 +121,7 @@ object ModelRouter {
             else local.decide(system, user)
 
         override fun providerLabel(): String = remote.providerLabel()
+        override fun lastImageRequestSucceeded(): Boolean = remote.lastImageRequestSucceeded()
     }
 
     /**
