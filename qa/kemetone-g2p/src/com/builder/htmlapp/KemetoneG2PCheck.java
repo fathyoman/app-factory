@@ -128,6 +128,8 @@ public final class KemetoneG2PCheck {
                 "الأفعال المصرية بتاخد الحركات المناسبة: " + egyptian);
         check(egyptian.contains("،") && egyptian.contains("؟"),
                 "التشكيل بيحافظ على علامات الوقف");
+        check(KemetoneArabicTashkeel.applyEgyptian("والسوق") .equals("والسُّوق"),
+                "قاعدة الواو بتضيف تشكيل للكلمة المركبة لما أصلها معروف");
         check(KemetoneArabicTashkeel.applyEgyptian("اسم غير معروف").equals("اسم غير معروف"),
                 "الكلمة غير الموجودة في القاموس بتفضل زي ما هي بدل تخمين تشكيل غلط");
 
