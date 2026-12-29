@@ -16,11 +16,15 @@ Last updated: 2026-12-29
 2. `ai-agent/control-route.test.mjs` checks that those phrases select `phone_task` and that the actual function declaration is sent to the model.
 3. Safe, user-requested `phone_task` jobs no longer show a redundant generic confirmation card before starting. The native `AgentLoop` risk/commitment gates, Accessibility service requirement, and per-app allowlist remain in force.
 4. `ai-agent/phone-task.test.mjs` now checks that a safe phone task starts without that generic confirmation.
+5. The native capability JSON now reports wireless debugging, Shizuku, root, and Accessibility transport state separately; the chat status line no longer infers wireless debugging from a generic ready shell capability.
+6. The agent's Gemini path now uses the screenshot-capable client for eligible remote tasks. Image capture is gated by the per-step foreground privacy check, and sensitive package names are checked again inside the Android screenshot service.
 
 ## Verified so far
 - The working branch exists separately from `main`.
 - A manual execution of the route extraction confirmed that all four direct-control examples expose `phone_task` in the actual declarations sent to the model.
 - The recovery branch points to the baseline commit above.
+- A manual run of the capability status formatter correctly distinguished wireless debugging, Shizuku, root, and no-shell cases.
+- A direct execution of the safe phone-task handler confirmed it starts without calling the generic confirmation card.
 
 ## Not yet verified
 - GitHub Actions/CI has not reported a run for the working commit yet.
@@ -28,7 +32,7 @@ Last updated: 2026-12-29
 - No physical-device test has been performed.
 - The updated Node test files have not yet been executed in a repository checkout.
 - No always-on background microphone behavior has been changed or claimed as complete.
-- No live screenshot-to-model end-to-end test has been performed.
+- No live screenshot-to-model end-to-end test has been performed; the wiring is covered by source/unit tests but still needs a device test.
 
 ## Resume procedure after an interruption
 1. Open the working branch `fix/nova-phone-intent-routing-20261229` and inspect its latest commit.
@@ -44,6 +48,6 @@ Last updated: 2026-12-29
 - Exercise compound phone tasks through the existing accessibility/agent loop.
 - Confirm that the native risk gate still blocks sensitive actions when the generic JavaScript confirmation is absent.
 - Verify wireless debugging bridge health and recovery behavior.
-- Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end.
+- Verify live screen capture, privacy masking, provider handoff, and failure reporting end to end on a device.
 - Review wake-word and voice service lifecycle, microphone ownership, foreground-service restrictions, and normal-chat integration.
 - Run JavaScript and JVM tests, then the native Android build, then physical-device tests.
