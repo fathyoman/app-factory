@@ -6,8 +6,8 @@ android {
         applicationId "__PACKAGE_NAME__"
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName "1.1.0-diag7"
+        versionCode 1
+        versionName "1.0"
         /* نسخة فتحي arm64 بس. اللي كان بيتحزم ومش مستخدم: x86 وx86_64 (المحاكي بس) = ٢٣.٥٨
            ميجا، وarmeabi-v7a (موبايلات ٣٢-بت) = ٩.٥١ ميجا. موبايله arm64، فالاتنين بيتشالوا من
            نسخة الإصدار. الـdebug بيسيب x86_64 عشان المحاكي، ومش بيتحزم في حاجة بتوصل فتحي. */
