@@ -160,7 +160,8 @@ test('the real close code empties «بيفكر» and writes the reason', () => {
   let busy = null;
   const sb = {
     console, Math, Number, String, Object,
-    window: {}, turnGen: 1, CHATGEN: 1, nvTurnPrompt: 'طلب تجريبي', nvFailedTurnSave: () => {},\n    __nvCtl: { abort: () => { aborted = true; } }, __nvFirstTimer: 7,
+    window: {}, turnGen: 1, CHATGEN: 1, nvTurnPrompt: 'طلب تجريبي', nvFailedTurnSave: () => {},
+    __nvCtl: { abort: () => { aborted = true; } }, __nvFirstTimer: 7,
     tint: 1, thinking: bubble, NV_TURN_MAX_MS,
     clearInterval: () => {}, clearTimeout: () => {},
     novaSetBusy: (v) => { busy = v; },
