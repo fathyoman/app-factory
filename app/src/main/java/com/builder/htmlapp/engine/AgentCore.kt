@@ -529,7 +529,7 @@ class AgentLoop @JvmOverloads constructor(
 
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
-        val image = if (vision != null) ui.screenshotBase64(vision.providerLabel()) else null
+        val image = if (vision != null && vision.canUseImage()) ui.screenshotBase64(vision.providerLabel()) else null
         val controlRules = """
             أوامر تحكم إضافية آمنة متاحة:
             - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
