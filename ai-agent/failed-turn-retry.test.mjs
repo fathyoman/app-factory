@@ -85,3 +85,19 @@ test('successful completion clears the persisted retry snapshot', () => {
   assert.equal(storage.has('nova.failedTurn.v1'), false);
   assert.equal(sb.retry('حاول تاني', null, Date.now()).retry, false);
 });
+
+test('the in-memory snapshot also expires after 30 minutes', () => {
+  const original = 'طلب محفوظ في الذاكرة';
+  sb.save(original, 'timeout');
+  const expired = sb.retry('حاول تاني', null, Date.now() + 1800001);
+  assert.equal(expired.retry, false);
+  assert.equal(sb.window.__nvFailedTurn, null);
+  assert.equal(storage.has('nova.failedTurn.v1'), false);
+});
+
+test('oversized requests are rejected rather than silently truncated', () => {
+  const original = 'س'.repeat(48001);
+  assert.equal(sb.save(original, 'timeout'), null);
+  assert.equal(storage.has('nova.failedTurn.v1'), false);
+  assert.equal(sb.retry('حاول تاني', { text: 'س'.repeat(48001), at: Date.now() }, Date.now()).retry, false);
+});
