@@ -76,9 +76,10 @@ class ModelRouterForegroundTest {
             foreground = { pkg }
         )
         assertTrue(client is ImageModelClient)
-        assertTrue((client as ImageModelClient).canUseImage())
+        val vision = client as ImageModelClient
+        assertTrue(vision.canUseImage())
         pkg = "com.cib.bankapp"
-        assertFalse(client.canUseImage())
+        assertFalse(vision.canUseImage())
     }
 
     @Test
