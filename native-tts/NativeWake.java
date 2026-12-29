@@ -67,15 +67,15 @@ public final class NativeWake implements com.builder.htmlapp.engine.wake.WakeHos
         }
         /* The app owns the lifetime: registered here, stopped from the Activity when it pauses or
            goes away, so a closed app cannot keep opening the microphone. */
+        if (transcriber == null) {
+            lastError = "المحدّد السمعي مش موجود في النسخة دي، فالنداء مش هيتسمع";
+            return;
+        }
         if (!com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.inFront()) {
             lastError = "التطبيق في الخلفية، فالنداء مش هيتسمع";
             return;
         }
         com.builder.htmlapp.engine.wake.WakeHost.INSTANCE.register(this);
-        if (transcriber == null) {
-            lastError = "المحدّد السمعي مش موجود في النسخة دي، فالنداء مش هيتسمع";
-            return;
-        }
         wanted = true;
         final WakeMic m = new WakeMic(transcriber);
         mic = m;
