@@ -203,7 +203,13 @@
     /* الحكم اللي بيتعرض = تصنيف الموديل الثابت. أرقام الجهاز بتفضل في verdictWhy كشرح. */
     var measured = verdict(m, dev);
     var kind = fixedTier(m.id);
-    var v = { kind: kind, label: LABEL_OF[kind] || measured.label, why: measured.why };
+    /* ٢٩ ديسمبر (الأب): الحكم والسبب الاتنين من القاعدة الثابتة. السبب القديم كان بيقارن برام
+       الجهاز الفاضية لحظة القياس، فسطرين جنب بعض يبقوا متناقضين (نفس الحاجة ونتيجتين). */
+    var _ram = sizeLabel(m.ramBytes);
+    var _why = kind === 'fits' ? ('بيحتاج ' + _ram + ' رام — تحت حد ٣.٦، فينفع على جهازك.')
+      : kind === 'needs-ram' ? ('بيحتاج ' + _ram + ' رام — فوق حد ٣.٦، فمحتاج تفضّي رام.')
+      : ('بيحتاج ' + _ram + ' رام — أكبر من اللي بيفضل بعد النظام (٥ جيجا).');
+    var v = { kind: kind, label: LABEL_OF[kind] || measured.label, why: _why };
     var d = dev || {};
     /* الدليل من الجسر بس: لو الجسر مابلّغش عن المنزّل، الحالة بتقول «مفيش دليل» بدل «مش منزّل». */
     var installKnown = !!(d.installed && typeof d.installed === 'object');
