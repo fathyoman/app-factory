@@ -223,6 +223,8 @@ class StoragePlanTest {
         val engine = File(cache, "gguf").apply { mkdirs() }
         write(File(engine, "cache.bin"), 400)
         val apk = write(File(apkDir, "nova.apk"), 700)
+        /* الـAPK بيبقى مؤقت بعد ٦ ساعات من غير تثبيت — قبل كده بيتساب. */
+        apk.setLastModified(System.currentTimeMillis() - 7L * 60 * 60 * 1000)
         val oldLog = write(File(files, "nova-jobs.jsonl"), 50)
         oldLog.setLastModified(System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
         val sufiOld = write(File(sufi, "sufi_corpus.db.old"), 300)
@@ -232,7 +234,7 @@ class StoragePlanTest {
         val groups = StoragePlan.groupParts(temps, models, cache, listOf(sufi), apk)
 
         assertTrue("بقايا الموديل مش في جزء الموديلات", groups["models"]!!.contains(part))
-        assertTrue("كاش المحرك مش في جزء الكاش", groups["cache"]!!.any { it.name == "cache.bin" })
+        assertTrue("كاش المحرك مش في جزء الكاش", groups["cache"]!!.any { it.name == "gguf" })
         assertTrue("الـAPK مش في جزئه", groups["apk"]!!.contains(apk))
         assertTrue("اللوج القديم مش في جزء اللوجات", groups["logs"]!!.contains(oldLog))
         assertTrue("نسخة المكتبة مش في جزء سفي", groups["sufi"]!!.contains(sufiOld))
