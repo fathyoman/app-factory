@@ -16,6 +16,8 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Build Arz phonemizer
         working-directory: nova-egyptian-tts
         run: |
@@ -30,6 +32,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="nova-egyptian-tts/build/outputs/apk/release/nova-egyptian-tts-release-unsigned.apk"
+          APK="nova-egyptian-tts/build/outputs/apk/release/nova-egyptian-tts-release.apk"
           test -s "$APK"
           gh release create demo-tts-1 "$APK" --repo "$GITHUB_REPOSITORY" --target feat/nova-egyptian-tts-kotlin-module-20261229 --title "demo-tts-1" --notes "Standalone Egyptian TTS demo. First launch downloads the verified 125.34 MB model; synthesis then runs offline. Measure timings on the target phone."
