@@ -1,0 +1,31 @@
+name: KemeTone Egyptian pronunciation and playback checks
+
+on:
+  push:
+    branches:
+      - fix/nova-egyptian-diacritics-playback-20261229
+    paths:
+      - 'native-tts/**'
+      - 'qa/kemetone-g2p/**'
+      - 'qa/playback-drain/**'
+      - '.github/workflows/kemetone-egyptian-fix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pure-jvm-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/nova-egyptian-diacritics-playback-20261229
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Egyptian diacritization and sentence segmentation
+        run: bash qa/kemetone-g2p/run.sh
+      - name: AudioTrack drain and cancellation logic
+        run: bash qa/playback-drain/run.sh
