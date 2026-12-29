@@ -1806,7 +1806,7 @@ public class MainActivity extends Activity {
                     o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
                     o.put("ocrModel",ocrMethodPresent ? "Tesseract4Android ara+eng (محلي)" : org.json.JSONObject.NULL);
                     boolean ocrIntegrated = false;
-                    try { com.builder.htmlapp.engine.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrIntegrated = true; }
+                    try { com.builder.htmlapp.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrIntegrated = true; }
                     catch (Throwable ignored) { }
                     o.put("ocrIntegratedInAgentLoop",ocrIntegrated);
                     o.put("ocrIntegrationNote",ocrIntegrated ? "مسار OCR fallback موجود في وحدة تحكم الشاشة" : "لم يُعثر على مسار OCR fallback في NovaUiController");
