@@ -23,7 +23,7 @@
   },
   "counts": {
     "screens": 20,
-    "buttons": 215,
+    "buttons": 216,
     "bridges": 18,
     "permissions": 30,
     "settings": 135,
@@ -389,6 +389,7 @@
         "go",
         "امسح",
         "تصدير",
+        "امسح",
         "امسح"
       ],
       "keys": [
@@ -2932,7 +2933,19 @@
       "label": "امسح",
       "handler": "nvModelDelete(\\''+mp+'\\','+(Number(m.bytes)||0)+','+(_others<=1?1:0)+')",
       "where": "امسح",
-      "line": 23131,
+      "line": 23133,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
+      "id": "(بلا id)",
+      "label": "امسح",
+      "handler": "nvStorageDeletePart(\\''+k+'\\','+pb+')",
+      "where": "امسح",
+      "line": 23161,
       "keys": [
         "زرار",
         "زر"
@@ -2944,7 +2957,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 23407,
+      "line": 23437,
       "keys": [
         "زرار",
         "زر"
@@ -2956,7 +2969,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 23603,
+      "line": 23633,
       "keys": [
         "زرار",
         "زر"
@@ -3377,7 +3390,8 @@
         "askBooksModel",
         "facts",
         "storageJson",
-        "storageClean"
+        "storageClean",
+        "storageDeletePart"
       ],
       "keys": [
         "جسر",
