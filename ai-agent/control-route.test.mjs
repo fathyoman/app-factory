@@ -70,6 +70,12 @@ for (const [q, want] of cases) {
 }
 
 /* طلبات اللمس والكتابة والتمرير لازم تشوف phone_task حتى لو مفيش اسم تطبيق. */
+/* كلمة «اكتب» لوحدها مش كفاية: كتابة كود أو مذكرة ماينفعش تتفسر كلمس شاشة. */
+const codeRequest = route.route('اكتبلي كود جافاسكريبت يحسب المتوسط', []);
+check(!codeRequest.names.includes('phone_task'), 'طلب كتابة كود لا يتوجّه للتحكم في الهاتف');
+const noteRequest = route.route('اكتبلي مذكرة عن المشروع', []);
+check(!noteRequest.names.includes('phone_task'), 'طلب كتابة مذكرة لا يتوجّه للتحكم في الهاتف');
+
 for (const q of ['اضغط على زر البحث', 'اكتب اسم الشخص في الخانة', 'مرر الشاشة لتحت', 'اختار أول نتيجة', 'افتح واتساب وبعدها افتح المحادثة']) {
   const r = route.route(q, []);
   check(r.names.includes('phone_task'), '«' + q + '» بتعرض phone_task');
