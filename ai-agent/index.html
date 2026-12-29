@@ -12082,8 +12082,7 @@ var NV_REQ_BUDGET_MS=90000;    /* الطلب كله، بما فيه الأدوا
 /* مهلة الدور نفسه: بعدها الطلب اللي في السكة بيتلغي فعلًا (abort)، مش بنعرض رسالة ونسيبه شغال.
    الرقم ٤٠ ثانية هو اللي فتحي طلبه بعد رد ٧٣ ثانية. */
 var NV_TURN_MAX_MS=75000;
-/* ٥ ثواني من غير أي نص = الدور يقفل. أول ما أول جزء يوصل، المهلة دي بتتشال والنص بيكمل عادي. */
-var NV_FIRST_TOKEN_MS=10000;
+/* مهلة أول بايت لا تُفرض على الدور كله؛ كل مزوّد له مهلة مستقلة، والحارس الخارجي يراقب سكون الدور. */
 /* مهلة على الرد نفسه وهو بيتقرا: الميزانية فوق بتمنع بدء محاولة، لكن ستريم بيسيل ببطء كان بيقعد
    دقيقة و٤٨ ثانية صامت (فتحي شاف ١٠٨ ثانية). السقف هنا بيقفل القراءة ويسيب اللي وصل + «كمّل». */
 var NV_STREAM_CAP_MS=75000;try{window.NV_STREAM_CAP_MS=NV_STREAM_CAP_MS;}catch(e){}
@@ -17052,21 +17051,9 @@ function nvTurnPrompt(p){
       if(nvRace.winner){reply=nvRace.winner.res.text;currentProv=nvRace.winner.item;srcModel=nvRace.winner.res.model||'';lastErr='';}
       else{lastErr=nvRace.answers.map(function(a){return (a.res&&a.res.err)||'فشل';}).join(' | ')||'فشل';}
     } else {
-    /* المهلة القصيرة دي على أول توكين بس: لو مفيش نص في ٥ ثواني، الدور بيقفل برسالة واحدة.
-       أول ما النص يبدأ ينزل، __nvStream بيشيل المؤقت. */
-    try{
-      if(window.__nvFirstTimer){clearTimeout(window.__nvFirstTimer);}
-      window.__nvFirstTimer=setTimeout(function(){
-        try{
-          if(window.__nvTurnDone||tmChunk||tmText){return;}
-          window.__nvTurnFirst=1;
-          window.__nvTurnAborted=1;
-          window.__nvTurnDone=1;
-          if(__nvCtl){try{__nvCtl.abort();}catch(e){}}
-          try{nvLog('t','first token deadline '+NV_FIRST_TOKEN_MS+'ms: request aborted');}catch(e){}
-        }catch(e){}
-      },NV_FIRST_TOKEN_MS);
-    }catch(e){}
+    /* ممنوع مؤقت أول بايت يقتل كل المزودين: كل نداء له timeout خاص به (Gemini حسب الميزانية وOpenAI 20s).
+       الحارس الخارجي يتدخل بعد سكون الدور، وبعدها نقدر ننتقل للمزوّد الاحتياطي بدل إلغاء الدور كله. */
+    try{if(window.__nvFirstTimer){clearTimeout(window.__nvFirstTimer);}window.__nvFirstTimer=null;}catch(e){}
     for(var pi=0;pi<nvPlan.length;pi++){
       if(reply!==null){break;}
       /* آخر فحص قبل ما أي مزود يشوف حاجة: طلب شايل ذاكرة ما بيخرجش والموافقة مقفولة، مهما كان
