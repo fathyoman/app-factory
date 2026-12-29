@@ -1,5 +1,8 @@
 name: Build APK (optional Arabic offline voice)
 on:
+  push:
+    branches:
+      - fix/nova-egyptian-diacritics-playback-20261229
   workflow_dispatch:
     inputs:
       app_name:
