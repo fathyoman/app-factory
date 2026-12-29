@@ -44,4 +44,5 @@ test('the real send path stores the original prompt on failure and clears it onl
   assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\)\.slice\(0,12000\)/);
   assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
   assert.match(page, /window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/);
+  assert.match(page, /if\(reply\)\{window\.__nvFailedTurn=null;window\.__nvActiveUserText=''/, 'failed request is retained when reply is empty');
 });
