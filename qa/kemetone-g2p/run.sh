@@ -15,4 +15,4 @@ $JAVAC -nowarn -encoding UTF-8 -d "$OUT" \
     $(find "$ROOT/qa/kemetone-g2p/src" -name '*.java') || {
   echo "FAIL: the G2P did not compile"; exit 1; }
 
-$JAVA -cp "$OUT" com.builder.htmlapp.KemetoneG2PCheck
+$JAVA -cp "$OUT" com.builder.htmlapp.KemetoneG2PCheck "$ROOT"
