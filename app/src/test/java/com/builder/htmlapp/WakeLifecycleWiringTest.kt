@@ -55,4 +55,25 @@ class WakeLifecycleWiringTest {
         val fg = page.substring(page.indexOf("window.__onAppForeground=function()"))
         assertTrue("returning to the app does not restart the wake word", fg.take(500).contains("NativeWake.start()"))
     }
+    @Test
+    fun wake_word_auto_starts_in_normal_chat_only_when_mic_and_recogniser_are_ready() {
+        val page = read("ai-agent/index.html")
+        val fg = page.substring(page.indexOf("window.__onAppForeground=function()"))
+        assertTrue("fresh installs do not opt into wake listening when prerequisites are ready",
+            fg.contains("pref===null&&st.micPermission&&st.recogniser"))
+        assertTrue("a manual off choice must be preserved", fg.contains("pref==='1'&&st.micPermission&&st.recogniser"))
+        assertTrue("downloading the wake model does not start listening when it is ready",
+            page.contains("if(ws.micPermission&&window.NativeWake){try{NativeWake.start();}catch(e){}}"))
+    }
+
+    @Test
+    fun wake_bridge_checks_record_audio_before_it_starts_the_loop() {
+        val wake = read("native-tts/NativeWake.java")
+        val permission = wake.indexOf("if (!hasMicPermission())")
+        val started = wake.indexOf("wanted = true")
+        assertTrue("the bridge does not expose microphone permission state", wake.contains("\\\"micPermission\\\":"))
+        assertTrue("RECORD_AUDIO is not checked before the loop starts", permission >= 0 && started > permission)
+        assertTrue("permission check does not use RECORD_AUDIO", wake.contains("Manifest.permission.RECORD_AUDIO"))
+    }
+
 }
