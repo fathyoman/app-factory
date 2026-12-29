@@ -6503,7 +6503,7 @@ function personaLead(){
     }
   }catch(e){}
   s+=' وماتكتبش اسم أداة أو قدرة في ردك (زي phone_task أو take_screenshot) كأنه كلام — قول اللي عملته بالعربي، ولو الاسم مش موجود قول إنه مش موجود بدل ما تخترعه.';
-  s+=' قاعدة القدرات: أي سؤال عن «تعملي إيه على الموبايل» أو «تعرفي تتحكمي؟» بيتجاوب من سجل القدرات ده — ماتقولش «مش موجود» ولا «مش مربوطة» ولا «محتاجة كود» قبل ما تقراه. لو قدرة مش جاهزة، قول السبب والخطوة اللي تنفّذها (تصحيح لاسلكي / خدمة وصول / روت)، والشيزوكو بوابة احتياطية مش الحاجة الأساسية — الأساسي جسر التصحيح اللاسلكي.';
+  s+=' قاعدة القدرات: أي سؤال عن «تعملي إيه على الموبايل» أو «تعرفي تتحكمي؟» بيتجاوب من سجل القدرات ده — ماتقولش «مش موجود» ولا «مش مربوطة» ولا «محتاجة كود» قبل ما تقراه. لو قدرة مش جاهزة، قول السبب والخطوة اللي تنفّذها (تصحيح لاسلكي / خدمة وصول / روت)، والسجل هو اللي يحدد الجسر المتصل فعلًا؛ ما تفترضش إن التصحيح اللاسلكي شغال إلا لو حالته connected.';
   var st=(c.style&&c.style.length)?c.style:PERSONA_FALLBACK.style;
   if(st&&st.length){s+=' '+st.join('، ')+'.';}
   var se=(c.sensitive&&c.sensitive.length)?c.sensitive:PERSONA_FALLBACK.sensitive;
@@ -6830,7 +6830,7 @@ var TOOLS=[{function_declarations:[
  {name:'play_music',description:'Search the phone local music library by song or artist name and play the best match aloud on the device itself. Needs the audio-read permission; if it returns NEED_PERMISSION, say the music permission is off and he has to allow it.',parameters:{type:'OBJECT',properties:{q:{type:'STRING',description:'Song or artist name'}},required:['q']}},
  {name:'stop_music',description:'Stop the currently playing music',parameters:{type:'OBJECT',properties:{}}},
  {name:'morning_summary',description:'Get today date, weather (from the phone location, or Tanta if unavailable) and the saved notes, to give the user a short morning summary',parameters:{type:'OBJECT',properties:{}}},
- {name:'phone_task',description:'Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something inside another app (send a message, search, change a setting). Needs the accessibility service from «تحكم نوفا» plus his approval each time. Money, banking and password screens are refused; if it asks for that service, say so and point him there.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
+ {name:'phone_task',description:'Control the phone: open apps, tap, type, scroll, go back until a goal is done. Use when he asks Nova to do something inside another app (send a message, search, change a setting). Safe actions start directly after the user asks; do not ask for a second generic confirmation. The Accessibility service must already be enabled, and the target app must be allowed in «تحكم نوفا». Native risk and commitment gates still stop money, security, delete, send, password, and other sensitive actions instead of bypassing them.',parameters:{type:'OBJECT',properties:{goal:{type:'STRING'}},required:['goal']}},
  {name:'connect_phone',description:'Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. Use when he says «وصّل نوفا بالموبايل» or «وصّل التصحيح». Runs the whole chain and reports each stage; it never asks first because pairing can be undone by forgetting the device.',parameters:{type:'OBJECT',properties:{}}},
  {name:'phone_control',description:'Run one action from the mobile-control screen without going into settings: open the developer options, open notification access, run a Labs tool by id, undo it, or read the capability register. Use this instead of telling him to open settings.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['open_dev','open_notif','lab','undo','caps']},id:{type:'STRING'},arg:{type:'STRING'}},required:['action']}},
  {name:'call_contact',description:'اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإذن القراءة، أو بتكتب الرقم لو قاله. الأداة بتفتح شاشة الاتصال بالرقم جاهز (ACTION_DIAL) وهو اللي يدوس «اتصال» بنفسه؛ المكالمة الفعلية بتحصل بس لو طلب يتصل على طول (call_now) والصلاحية ممنوحة والبوابة سألته ووافق. لو أكتر من واحد مطابق بترجّع الأسامي والأرقام مرقّمة وتسأل مين، ولو مفيش مطابق بتقول كده وتطلب الرقم. ممنوع تخترع رقم أو تختار واحد من نفسك.',parameters:{type:'OBJECT',properties:{name:{type:'STRING',description:'الاسم زي ما قاله، مصري'},number:{type:'STRING',description:'الرقم لو معروف'},call_now:{type:'BOOLEAN',description:'true لو طلب مكالمة على طول'}}}},
@@ -7650,6 +7650,10 @@ function nvToolRoute(text,prev){
     if(/(ملاحظاتي|قايمة الملاحظات|الملاحظات اللي|list\s+notes)/i.test(t)){out.push('list_notes');}
     if(/(افتكر|فاكر|ذكرني|اللي قلتلك|recall)/i.test(t)){out.push('recall');}
     if(/(دوّر|ابحث|search)/i.test(t)){out.push('search_web');}
+    /* أوامر الشاشة المباشرة لازم تعرض phone_task حتى لو مفيش اسم تطبيق أو كلمة «تحكم». */
+    if(/(اضغط|دوس|انقر|اكتب|اكتبي|املا|املأ|عبّي|عبي|مرر|اسكرول|انزل|اطلع|اسحب|اختار|حدد|علّم|روح ل|ادخل على|انتقل ل|سجل دخول)/i.test(t)){out.push('phone_task');}
+    if(/(وبعدين|وبعد كده|وبعدها|بعد كده|ثم|and then|after that)/i.test(t) &&
+       /(افتح|ادخل|روح|انتقل|اختار|اضغط|اكتب|غير|غيّر|فعّل|عطّل|مرر|اسكرول)/i.test(t)){out.push('phone_task');}
     return out;
   }
   var hit=nvRoutePick(text);
@@ -8237,9 +8241,16 @@ function capRegistryLine(){
   var caps=d.capabilities||[], sum=d.summary||{};
   var shell=caps.filter(function(c){return c.need==='shell';});
   var shellReady=shell.filter(function(c){return c.state==='ready';}).length;
-  var bridge=shellReady>0;
+  var tr=d.transports||{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
+  var transportLine='';
+  if(wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
+  else if(sh.ready===true){transportLine='Shizuku هو الجسر المتاح الآن';}
+  else if(rt.ready===true){transportLine='الروت هو الجسر المتاح الآن';}
+  else if(wd.paired===true){transportLine='جسر التصحيح اللاسلكي مقترن لكنه مش متصل دلوقتي';}
+  else if(shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
+  else{transportLine='مفيش جسر شل متصل دلوقتي';}
   var out='التحكم في الموبايل: ';
-  out+=(bridge?('جسر التصحيح اللاسلكي شغال، '+shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):'جسر التصحيح اللاسلكي مش موصول دلوقتي، فقدرات الشل ('+shell.length+') واقفة');
+  out+=transportLine+' · '+(shellReady>0?(shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):('قدرات الشل ('+shell.length+') واقفة'));
   out+=' · شغالة: '+(sum.ready||0)+' من '+caps.length;
   if(sum.needs_setup){out+=' · محتاجة خطوة منك: '+sum.needs_setup;}
   if(sum.needs_computer){out+=' · محتاجة كمبيوتر مرة واحدة: '+sum.needs_computer;}
@@ -8251,7 +8262,13 @@ function capRegistryLine(){
     var _bn=0;try{_bn=(SELF_BRIDGES||[]).length;}catch(e){_bn=0;}
     if(_tn||_bn){out+=' · الأدوات: '+_tn+' أداة · الجسور: '+_bn;}
   }catch(e){}
-  out+=' · البوابات: جسر التصحيح اللاسلكي هو الأساسي، والشيزوكو بوابة احتياطية، والروت لو موجود.';
+  var gates=[];
+  if(wd.connected===true){gates.push('التصحيح اللاسلكي متصل');}
+  else if(wd.paired===true){gates.push('التصحيح اللاسلكي مقترن وغير متصل');}
+  if(sh.ready===true){gates.push(wd.connected===true?'Shizuku متاح كاحتياطي':'Shizuku هو الجسر المتاح الآن');}
+  if(rt.ready===true){gates.push((wd.connected===true||sh.ready===true)?'الروت متاح كاحتياطي':'الروت هو الجسر المتاح الآن');}
+  if(!gates.length){gates.push('مفيش جسر شل متصل');}
+  out+=' · البوابات: '+gates.join('، ')+'.';
   /* قدرات الصفحة (زي فحص الحزمة قبل تطبيقها) من الكود الحي. */
   try{var _pg=nvBundleGateLine();if(_pg){out+=' · '+_pg;}}catch(e){}
   var missing=caps.filter(function(c){return c.state!=='ready'&&c.step;}).slice(0,3);
@@ -11019,10 +11036,9 @@ async function runPhoneTask(a){
   AG.on=true;
   window.__agStopAt=0;
   window.__agLastStep='';
-  /* الموافقة هنا مش في الشات بس: المهمة بتدوس وتكتب في تطبيقات تانية، ومفيش رجوع ليها. */
-  var ok=false;
-  try{ok=await confirmCard('مهمة على الموبايل','نوفا هيمشي على الشاشة ويعمل: '+goal+'\nكل خطوة بتتسجل، والفلوس والباسوردات ممنوعة.\nلو التطبيق اللي هتشتغل عليه مش مسموح في «تحكم نوفا»، المهمة هتوقف عند أول خطوة جواه.','ابدأ');}catch(e){ok=false;}
-  if(!ok){AG.on=false;return 'اتلغت.';}
+  /* طلب المستخدم نفسه هو إذن بدء المهمة الآمنة؛ مفيش بطاقة موافقة عامة بتتكرر.
+     بوابات Android AgentLoop تفضل هي الحَكَم على المال/الأمان/الحذف/الإرسال وأزرار الالتزام،
+     وخدمة الوصول وقايمة التطبيقات المسموحة تفضل شروطًا فعلية لا نتجاوزها. */
   agentCfgPush();
   try{Android.agentRun(goal);}catch(e){AG.on=false;return nvToolFail('tool_error','مش عرفت أبدأ: '+((e&&e.message)||e));}
   return 'بدأت على الموبايل. هبعتلك كل خطوة والنتيجة هنا.';
@@ -18581,7 +18597,7 @@ vlPreview=async function(id,quiet){
 /* ===== كلمة التنبيه: «يا نوفا» =====
    الحالة من الجسر نفسه، والغياب معناه مش متاح — مش «شغالة». والمحدّد هو المحدّد العربي الموجود
    في التطبيق: مفيش موديل تاني لكلمة التنبيه. */
-function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,last:'',err:''};}
+function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,micPermission:false,last:'',err:''};}
 window.wakeSt=wakeSt;
 function wakeRender(){
   var b=document.getElementById('wakeBtn'),s=document.getElementById('wakeStat');
@@ -18594,6 +18610,7 @@ function wakeRender(){
   var dlBtn=document.getElementById('wakeDlBtn');
   if(dlBtn){dlBtn.style.display=(!st.recogniser)?'inline-block':'none';}
   if(!window.NativeWake){line='مش متاحة في النسخة دي.';}
+  else if(!st.micPermission){line='إذن الميكروفون مش ممنوح. لازم تسمح به مرة واحدة من أندرويد عشان أسمعك.';}
   else if(!st.recogniser){
     /* The switch has nothing to hear with, so the row offers the download itself instead of sending
        the person to another screen to find it. */
@@ -18612,13 +18629,20 @@ async function wakeDl(){
   try{
     if(!window.NovaVoice||!NovaVoice.asrDownload){alert('جسر التفريغ مش موجود في النسخة دي.');return;}
     NovaVoice.asrDownload();
+    /* تنزيل المحدّد من زر كلمة التنبيه هو اختيار المستخدم لتفعيل النداء في الشات العادي. */
+    try{localStorage.setItem('aiWake','1');}catch(e){}
     wakeRender();
     var tries=0;
     var t=setInterval(function(){
       tries++;
       var st=nvAsrSt();
       wakeRender();
-      if(st.ready||st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
+      if(st.ready){
+        clearInterval(t);
+        var ws=wakeSt();
+        if(ws.micPermission&&window.NativeWake){try{NativeWake.start();}catch(e){}}
+        wakeRender();
+      }else if(st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
     },1000);
   }catch(e){alert('التنزيل مشتغلش: '+((e&&e.message)||e));}
 }
@@ -18644,9 +18668,12 @@ window.__onAppBackground=function(){
 };
 window.__onAppForeground=function(){
   try{
-    if(localStorage.getItem('aiWake')==='1'&&window.NativeWake){
-      var st=wakeSt();
-      if(!st.on){NativeWake.start();}
+    if(window.NativeWake){
+      var st=wakeSt(),pref=localStorage.getItem('aiWake');
+      /* أول تشغيل: النداء يبقى شغال في الشات العادي تلقائيًا لو المايك والمحدّد جاهزين.
+         اختيار الإيقاف اليدوي يفضل محفوظًا كـ 0 ولا يتم تجاوزه. */
+      if(pref===null&&st.micPermission&&st.recogniser){localStorage.setItem('aiWake','1');pref='1';}
+      if(pref==='1'&&st.micPermission&&st.recogniser&&!st.on){NativeWake.start();}
     }
   }catch(e){}
   wakeRender();
