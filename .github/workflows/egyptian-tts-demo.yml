@@ -1,0 +1,35 @@
+name: Egyptian TTS demo
+on:
+  push:
+    branches: [feat/nova-egyptian-tts-kotlin-module-20261229]
+    paths: ['nova-egyptian-tts/**', '.github/workflows/egyptian-tts-demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-demo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: feat/nova-egyptian-tts-kotlin-module-20261229}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Arz phonemizer
+        working-directory: nova-egyptian-tts
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          bash scripts/build-arzphon-android.sh arm64-v8a
+      - name: Build standalone APK
+        working-directory: nova-egyptian-tts
+        run: gradle --no-daemon assembleRelease
+      - name: Publish demo-tts-1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="nova-egyptian-tts/build/outputs/apk/release/nova-egyptian-tts-release-unsigned.apk"
+          test -s "$APK"
+          gh release create demo-tts-1 "$APK" --repo "$GITHUB_REPOSITORY" --target feat/nova-egyptian-tts-kotlin-module-20261229 --title "demo-tts-1" --notes "Standalone Egyptian TTS demo. First launch downloads the verified 125.34 MB model; synthesis then runs offline. Measure timings on the target phone."
