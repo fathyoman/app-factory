@@ -304,6 +304,7 @@ public class KemetoneTts {
                         out.getFD().sync();
                     }
                     comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":" + org.json.JSONObject.quote(folder.getAbsolutePath()) + ",\"csv\":" + org.json.JSONObject.quote(report.getAbsolutePath()) + "}");
+                } catch (Throwable t) {
                     String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                     comparisonDone("{\"ok\":false,\"error\":" + org.json.JSONObject.quote(message) + "}");
                 }
