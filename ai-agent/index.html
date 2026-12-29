@@ -15528,7 +15528,7 @@ function nvTrySummary(maxMs){
 
 /* إعادة المحاولة اليدوية: أوامر قصيرة فقط تستعيد آخر طلب فشل، ولا تستبدل أي رسالة عادية. */
 function nvRetryPrompt(text,failed,now){
-  var t=String(text==null?'':text).trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.,،؛]+/g,' ').replace(/\\s+/g,' ').trim();
+  var t=String(text==null?'':text).trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.,،؛]+/g,' ').replace(/\s+/g,' ').trim();
   var cue=/^(?:حاول تاني|حاول مره تانيه|حاول مرة تانية|جرب تاني|جرّب تاني|عيد المحاوله|اعيد المحاوله|retry|try again|again)$/i.test(t);
   var at=Number(failed&&failed.at)||0,stamp=Number(now)||Date.now();
   if(!cue||!failed||typeof failed.text!=='string'||!failed.text.trim()||failed.text.length>12000||!at||stamp<at||stamp-at>1800000){return {retry:false,text:String(text==null?'':text)};}
