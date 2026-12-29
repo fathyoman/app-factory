@@ -5695,7 +5695,14 @@ async function nvOtaDownload(info){
   if(rz.body&&rz.body.getReader&&total>0){
     var rdr=rz.body.getReader(),gotb=0,chunks=[];
     for(;;){
-      var st2=await rdr.read();
+      /* الحزمة نزلت بالكامل: مش هستنى إشارة done من الشبكة. على نت فتحي (٢٩ ديسمبر) الشريحة
+         وصلت ١٠٠٪ (٧٥٨ من ٧٥٨ كيلو) والقناة ماقفلتش، فالوعد فضل معلّق: لا خطأ ولا تطبيق. */
+      if(total>0&&gotb>=total){break;}
+      var st2=await Promise.race([rdr.read(),new Promise(function(res){setTimeout(function(){res({__nvStall:true});},25000);})]);
+      if(st2&&st2.__nvStall){
+        try{rdr.cancel();}catch(e){}
+        throw new Error('التنزيل وقف عند '+Math.round(gotb/1024)+' من '+Math.round(total/1024)+' كيلو — مفيش بيانات جديدة ٢٥ ثانية');
+      }
       if(st2.done){break;}
       gotb+=st2.value.length;chunks.push(st2.value);
       var pc=Math.min(100,Math.round(gotb*100/total));
