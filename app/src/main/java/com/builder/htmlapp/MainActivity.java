@@ -1731,9 +1731,15 @@ public class MainActivity extends Activity {
                     o.put("allowCount", allow == null ? 0 : allow.size()); o.put("allowEmpty", allow == null || allow.isEmpty());
                     android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
                     String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
-                    boolean hasKey = key != null && !key.trim().isEmpty();
-                    o.put("geminiKeyPresent", hasKey); o.put("routerBefore", "OLLAMA");
-                    o.put("routerAfter", com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, svc == null ? null : svc.foregroundPackage()).name());
+                    boolean allowGemini = m.getBoolean("allowGemini", true);
+                    boolean hasKey = allowGemini && key != null && !key.trim().isEmpty();
+                    boolean offline = com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this);
+                    String beforeRoute = "OLLAMA (القاعدة القديمة: الأمر القصير محلي)";
+                    String selectedRoute = com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, svc == null ? null : svc.foregroundPackage()).name();
+                    String effectiveRoute = offline ? "OLLAMA (وضع بدون إنترنت)" : selectedRoute;
+                    o.put("geminiAllowed", allowGemini); o.put("geminiKeyPresent", hasKey); o.put("offline", offline);
+                    o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
+                    o.put("routerPolicyAfter", selectedRoute);
                     String configuredUrl = m.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL);
                     o.put("configuredLocalUrl", configuredUrl);
                     String url = "http://127.0.0.1:11434"; o.put("localUrl", url);
@@ -1742,10 +1748,13 @@ public class MainActivity extends Activity {
                     catch(Throwable ignored) {} finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
                     o.put("localAlive",alive); o.put("agentRunBridge",true);
                     boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
-                    o.put("geminiVisionReady",hasKey && imageApi);
+                    o.put("geminiVisionReady",hasKey && imageApi && svc != null);
                     o.put("geminiVisionApiAvailable",imageApi);
                     o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
-                    o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":"مسار لقطة الشاشة إلى Gemini متاح؛ حسب التطبيق المسموح وسياسة الخصوصية"));
+                    o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":(svc==null?"خدمة الوصول غير متاحة":"مسار لقطة الشاشة إلى Gemini متاح؛ يظل خاضعًا لقائمة التطبيقات وسياسة الخصوصية")));
+                    o.put("ocrMethodPresent",true);
+                    o.put("ocrIntegratedInAgentLoop",false);
+                    o.put("ocrIntegrationNote","NovaAccessibilityService.screenOcr موجود، لكنه غير موصول كـ fallback داخل NovaUiController.screenText/AgentCore حتى الآن.");
                     o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
                     o.put("verifyAfterAction",true);
                     o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
