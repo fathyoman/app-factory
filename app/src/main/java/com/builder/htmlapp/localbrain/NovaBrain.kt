@@ -1124,7 +1124,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         sufiInstalling = try { com.builder.htmlapp.sufi.SufiPackInstaller.isInstalling() } catch (_: Throwable) { true }
     )
 
-    @JavascriptInterface
     /** المؤقتات مجمّعة بالجزء — الشاشة بتعرض كل جزء بحجمه وزراره. */
     private fun storageParts(downloading: Boolean): LinkedHashMap<String, List<File>> = StoragePlan.groupParts(
         temps = storageTemps(downloading),
