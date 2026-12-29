@@ -17311,6 +17311,9 @@ function liveAudioBusy(){try{return !!(NB&&NB.ctx&&NB.endT&&(NB.endT+0.45>NB.ctx
 function liveListen(){
   if(!liveOn){return;}
   if(liveMuted){setLiveState('muted');return;}
+  /* اللايف هو اللي سامع: المايك بتاعه، والنص بييجي من تفريغه. أي capture تاني هنا بيفشل
+     بـ«previous capture (live) did not finish» — فالسمع بيسيب للايف (٢٩ ديسمبر). */
+  if(window.GL&&GL.ready){setLiveState('listening');return;}
   /* One guard, in one place: never open the mic over a voice that is still speaking. The voice
      layer calls back here when it finishes, so there is nothing to poll and nothing to retry. */
   if(window.Voice&&Voice.isSpeaking()){return;}
@@ -19192,8 +19195,14 @@ function glHandle(t){
     try{DG.add('live','input transcription: '+sc.inputTranscription.text);}catch(e){}
   }
   if(sc.outputTranscription&&sc.outputTranscription.text){GL.outT+=sc.outputTranscription.text;setCaption(GL.outT);}
-  if(sc.modelTurn&&sc.modelTurn.parts){sc.modelTurn.parts.forEach(function(p){if(p.inlineData&&p.inlineData.data){GL.gotAudio=true;glPlay(p.inlineData.data);}});}
-  if(sc.turnComplete){GL.turnDone=true;glSaveTurn();if(!GL.srcs.length){GL.turnDone=false;glListenState();}}
+  /* صوت جيميني مش صوت نوفا: بنتجاهل الصوت خالص، ونوفا هي اللي بترد بصوتها (٢٩ ديسمبر). */
+  if(sc.modelTurn&&sc.modelTurn.parts){sc.modelTurn.parts.forEach(function(p){if(p.inlineData&&p.inlineData.data){GL.gotAudio=true;}});}
+  if(sc.turnComplete){GL.turnDone=true;glSaveTurn();if(!GL.srcs.length){GL.turnDone=false;glListenState();}
+    /* نوفا هي العقل: النص المفرَّغ من اللايف يدخل مسار الشات العادي، مش رد جيميني (٢٩ ديسمبر).
+       لو النص مش عربي (جيميني بتخمّن لغة غلط أحيانًا) مش بنبعته. */
+    var _inT=(GL.inT||'').trim();GL.inT='';
+    if(liveOn&&_inT&&hasArabic(_inT)){liveSend(_inT);}
+  }
 }
 function glFail(msg){
   if(GL.fellBack){return;}GL.fellBack=true;GLS.err=String(msg).slice(0,90);
