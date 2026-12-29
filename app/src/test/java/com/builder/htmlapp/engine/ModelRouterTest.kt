@@ -19,6 +19,11 @@ class ModelRouterTest {
         assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", false))
     }
 
+    @Test fun sensitivePhoneTasksAndForegroundAppsStayLocal() {
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح تطبيق البنك", true))
+        assertEquals(ModelRouter.Target.OLLAMA, ModelRouter.choose("افتح واتساب", true, "com.example.bank"))
+    }
+
     @Test fun longOrComplexGoToGemini() {
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("x ".repeat(200), true))
         assertEquals(ModelRouter.Target.GEMINI, ModelRouter.choose("لخص الرسايل دي", true))
