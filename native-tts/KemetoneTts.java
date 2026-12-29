@@ -240,6 +240,8 @@ public class KemetoneTts {
                     json = json.replace("\"ok\":true", "\"ok\":true,\"fileBytes\":" + back.length
                             + ",\"header\":\"" + w.sampleRate + "Hz/" + w.channels + "ch/" + w.bits + "bit\"");
                     proofDone(json);
+                    /* Existing diagnostics proof button (empty text) also creates the five comparison pairs. */
+                    if (text == null || text.trim().isEmpty()) { proveFiveEgyptian(); }
                 } catch (Throwable t) {
                     String msg = String.valueOf(t.getMessage() == null ? t : t.getMessage()).replace('"', '\'');
                     proofDone("{\"ok\":false,\"error\":\"" + msg + "\"}");
@@ -268,10 +270,11 @@ public class KemetoneTts {
                     "لو سمحتي فكّريني بكرة الساعة تسعة الصبح عندي مشوار مهم."
                 };
                 try {
-                    File folder = new File(proofDir(), "five-tashkeel-" + System.currentTimeMillis());
+                    File folder = proofDir();
                     if (!folder.mkdirs() && !folder.isDirectory()) {
                         throw new IllegalStateException("مش قادر أجهز مجلد عينات الصوت");
                     }
+                    String prefix = "nova-tashkeel-" + System.currentTimeMillis();
                     StringBuilder csv = new StringBuilder(
                             "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\\n");
                     synchronized (engine) {
@@ -283,8 +286,8 @@ public class KemetoneTts {
                             float[] after = engine.speak(g2p, sentences[i]);
                             long afterMs = (System.nanoTime() - afterStart) / 1000000L;
 
-                            File beforeFile = new File(folder, "sentence-" + (i + 1) + "-before.wav");
-                            File afterFile = new File(folder, "sentence-" + (i + 1) + "-after.wav");
+                            File beforeFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-before.wav");
+                            File afterFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-after.wav");
                             writeProofFile(beforeFile, before);
                             writeProofFile(afterFile, after);
                             long beforeAudioMs = before.length * 1000L / KemetoneVoice.SAMPLE_RATE;
@@ -295,7 +298,7 @@ public class KemetoneTts {
                                     .append(afterFile.getName()).append('\\n');
                         }
                     }
-                    File report = new File(folder, "timings.csv");
+                    File report = new File(folder, prefix + "-timings.csv");
                     try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
                         out.write(csv.toString().getBytes("UTF-8"));
                     }
