@@ -62,7 +62,7 @@ Last updated: 2026-12-29
 
 ## Resume checkpoint — 2026-12-29 (continued from PR 63)
 - PR 63 was reopened for review; it remains a draft and is not merged.
-- Current working head at this checkpoint: `df91a0f376b2b57f7813b749928690769718058c`.
+- Current working head at this checkpoint: `944a9c79447a790ae7eb941b3a26be943c9f0ac9`.
 - The baseline backup branch remains `backup/pre-nova-agent-integration-20261229`; do not reset or force-push it.
 - Additional refinement: direct phone intent routing no longer treats the word «اكتب» alone as phone control. Typing is routed to `phone_task` when the request explicitly refers to a screen field/form/search box; explicit touch, scroll, selection and navigation verbs still route directly.
 - Added negative route assertions for ordinary code-writing and memo-writing requests, so they must not be routed to `phone_task`.
@@ -77,7 +77,7 @@ Last updated: 2026-12-29
 
 
 ## Continued audit — 2026-12-29
-- Re-fetched PR 63 and confirmed its head is `df91a0f376b2b57f7813b749928690769718058c`; it remains open, draft, unmerged, and GitHub currently reports it as not mergeable.
+- Re-fetched PR 63 and confirmed its head is `944a9c79447a790ae7eb941b3a26be943c9f0ac9`; it remains open, draft, unmerged, and GitHub currently reports it as not mergeable.
 - Confirmed the recovery branch `backup/pre-nova-agent-integration-20261229` still exists. Do not move or force-push it.
 - Rechecked the current PR head for the phone-control route tests, native agent loop, vision client, screenshot privacy guard, bridge status, and wake bridge.
 - Source-level review confirms the vision path requests an image only when `canUseImage()` allows it; the Android screenshot method independently checks the foreground package before capture and checks again after capture. This is source inspection, not a live-device privacy test.
