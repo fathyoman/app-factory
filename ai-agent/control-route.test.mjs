@@ -70,7 +70,7 @@ for (const [q, want] of cases) {
 }
 
 /* طلبات اللمس والكتابة والتمرير لازم تشوف phone_task حتى لو مفيش اسم تطبيق. */
-for (const q of ['اضغط على زر البحث', 'اكتب اسم الشخص في الخانة', 'مرر الشاشة لتحت', 'اختار أول نتيجة']) {
+for (const q of ['اضغط على زر البحث', 'اكتب اسم الشخص في الخانة', 'مرر الشاشة لتحت', 'اختار أول نتيجة', 'افتح واتساب وبعدها افتح المحادثة']) {
   const r = route.route(q, []);
   check(r.names.includes('phone_task'), '«' + q + '» بتعرض phone_task');
   const sent = new Set(route.decls([{ role: 'user', text: q }])[0].function_declarations.map((d) => d.name));
