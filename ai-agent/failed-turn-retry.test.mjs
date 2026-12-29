@@ -107,3 +107,11 @@ test('oversized requests are rejected rather than silently truncated', () => {
   assert.equal(storage.has('nova.failedTurn.v1'), false);
   assert.equal(sb.retry('حاول تاني', { text: 'س'.repeat(48001), at: Date.now() }, Date.now()).retry, false);
 });
+
+test('a slow first provider cannot abort the whole turn before its provider timeout', () => {
+  assert.doesNotMatch(page, /NV_FIRST_TOKEN_MS/);
+  assert.doesNotMatch(page, /first token deadline .*request aborted/);
+  assert.match(page, /var __cap=liveOn\?Math\.min\(NV_LIVE_FIRST_BYTE_MS[\s\S]{0,180}nvTryWindowMs\(mi\)/);
+  assert.match(page, /fetchT\(P\.url,[\s\S]{0,120},20000,sig\)/);
+  assert.match(page, /var NV_TURN_MAX_MS=75000/);
+});
