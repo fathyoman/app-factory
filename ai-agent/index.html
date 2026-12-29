@@ -17424,7 +17424,7 @@ function liveListen(){
   if(window.Android){mqStart();}
 }
 var __nvLiveQueue=Promise.resolve(),__nvLiveLastText='',__nvLiveLastAt=0,__nvLiveActiveText='';
-function liveSend(text){
+async function liveSend(text){
   text=String(text||'').replace(/\\s+/g,' ').trim();if(!text||!liveOn){return Promise.resolve(false);}
   var now=Date.now();
   /* نفس التفريغ ممكن يوصل مرتين عند إغلاق الجملة أو أثناء تحويل المحرك؛ امنع التكرار القريب فقط. */
