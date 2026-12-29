@@ -18473,7 +18473,7 @@ vlPreview=async function(id,quiet){
 /* ===== كلمة التنبيه: «يا نوفا» =====
    الحالة من الجسر نفسه، والغياب معناه مش متاح — مش «شغالة». والمحدّد هو المحدّد العربي الموجود
    في التطبيق: مفيش موديل تاني لكلمة التنبيه. */
-function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,last:'',err:''};}
+function wakeSt(){try{if(window.NativeWake){return JSON.parse(NativeWake.status());}}catch(e){}return {on:false,listening:false,state:'',recogniser:false,micPermission:false,last:'',err:''};}
 window.wakeSt=wakeSt;
 function wakeRender(){
   var b=document.getElementById('wakeBtn'),s=document.getElementById('wakeStat');
@@ -18486,6 +18486,7 @@ function wakeRender(){
   var dlBtn=document.getElementById('wakeDlBtn');
   if(dlBtn){dlBtn.style.display=(!st.recogniser)?'inline-block':'none';}
   if(!window.NativeWake){line='مش متاحة في النسخة دي.';}
+  else if(!st.micPermission){line='إذن الميكروفون مش ممنوح. لازم تسمح به مرة واحدة من أندرويد عشان أسمعك.';}
   else if(!st.recogniser){
     /* The switch has nothing to hear with, so the row offers the download itself instead of sending
        the person to another screen to find it. */
@@ -18504,13 +18505,20 @@ async function wakeDl(){
   try{
     if(!window.NovaVoice||!NovaVoice.asrDownload){alert('جسر التفريغ مش موجود في النسخة دي.');return;}
     NovaVoice.asrDownload();
+    /* تنزيل المحدّد من زر كلمة التنبيه هو اختيار المستخدم لتفعيل النداء في الشات العادي. */
+    try{localStorage.setItem('aiWake','1');}catch(e){}
     wakeRender();
     var tries=0;
     var t=setInterval(function(){
       tries++;
       var st=nvAsrSt();
       wakeRender();
-      if(st.ready||st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
+      if(st.ready){
+        clearInterval(t);
+        var ws=wakeSt();
+        if(ws.micPermission&&window.NativeWake){try{NativeWake.start();}catch(e){}}
+        wakeRender();
+      }else if(st.state==='FAILED'||tries>600){clearInterval(t);wakeRender();}
     },1000);
   }catch(e){alert('التنزيل مشتغلش: '+((e&&e.message)||e));}
 }
@@ -18536,9 +18544,12 @@ window.__onAppBackground=function(){
 };
 window.__onAppForeground=function(){
   try{
-    if(localStorage.getItem('aiWake')==='1'&&window.NativeWake){
-      var st=wakeSt();
-      if(!st.on){NativeWake.start();}
+    if(window.NativeWake){
+      var st=wakeSt(),pref=localStorage.getItem('aiWake');
+      /* أول تشغيل: النداء يبقى شغال في الشات العادي تلقائيًا لو المايك والمحدّد جاهزين.
+         اختيار الإيقاف اليدوي يفضل محفوظًا كـ 0 ولا يتم تجاوزه. */
+      if(pref===null&&st.micPermission&&st.recogniser){localStorage.setItem('aiWake','1');pref='1';}
+      if(pref==='1'&&st.micPermission&&st.recogniser&&!st.on){NativeWake.start();}
     }
   }catch(e){}
   wakeRender();
