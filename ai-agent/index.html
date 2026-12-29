@@ -22302,7 +22302,7 @@ function dgReportText(){
     h.push((_st==='pass'?'PASS':_st==='fail'?'FAIL':_st==='sim'?'SIMULATED':(r.prov==='phone'?'MISSING':'BLOCKED'))+' '+_names[i]+' ['+(r.prov||'phone')+'] :: '+(r.ms||0)+'ms :: '+r.why+(_st==='pass'?'':(' >> '+(r.act||''))));
   }
   var _unrun=[];for(var mi=0;mi<DGMETA.length;mi++){if(DGMETA[mi].t&&!DGRES[DGMETA[mi].t]){_unrun.push(DGMETA[mi].t);}}
-  if(_unrun.length){h.push('MISSING :: named in DGMETA with no result: '+_unrun.join(', '));}
+  if(_unrun.length){h.push('MISSING-TESTS :: named in DGMETA with no result: '+_unrun.join(', '));}
   if(DGREPLOG.length){
     h.push('--- repairs ('+DGREPLOG.length+') ---');
     for(var rp=0;rp<DGREPLOG.length;rp++){
@@ -23353,7 +23353,7 @@ async function dgSelfTest(){
   phoneCheck('٣ التطبيقات المسموحة',function(){if(!phoneDiag||typeof phoneDiag.allowCount!=='number')return {state:'missing',reason:'عدد التطبيقات المسموحة غير متاح للقياس',step:'قراءة AppPolicy.parse'};return phoneDiag.allowCount>0?{state:'pass',reason:'عدد التطبيقات المسموحة: '+phoneDiag.allowCount+' · المصدر: '+(phoneDiag.allowListSource||'القائمة المحفوظة'),step:'nova_policy.allowed / AppPolicy.parse'}:{state:'fail',reason:'مفيش تطبيق مسموح',step:'تحكم نوفا ← التطبيقات المسموحة'};});
   phoneCheck('٤ جسر agentRun',function(){var ok=!!(window.Android&&typeof Android.agentRun==='function'&&phoneDiag&&phoneDiag.agentRunBridge);return {state:ok?'pass':'fail',reason:ok?'Android.agentRun() متاح':'Android.agentRun() غير متاح',step:'فحص جسر Android'};});
   phoneCheck('٥ الرؤية وOCR',function(){if(!phoneDiag)return {state:'missing',reason:'حالة الرؤية غير متاحة',step:'قراءة Android.phoneDiagJson'};var local=visionSt()||{},gemini=!!phoneDiag.geminiVisionReady,ocr=!!local.ready,tesseract=!!phoneDiag.screenOcrReady,model=(local.model||local.engine||'غير محدد');var why='Gemini Vision: '+(gemini?'متاح':'غير متاح')+' · موديله: '+(phoneDiag.visionModel||'غير محدد')+' · OCR Tesseract: '+(tesseract?'جاهز':'غير جاهز')+' · موديله: '+(phoneDiag.ocrModel||'غير محدد')+' · OCR إضافي: '+(ocr?'جاهز':'غير جاهز')+' · المحرك الإضافي: '+model+(local.why?' · السبب: '+local.why:'')+' · '+(phoneDiag.visionStep||'')+' · OCR داخل حلقة تحكم الهاتف: '+(phoneDiag.ocrIntegratedInAgentLoop?'موصول':'غير موصول؛ screenOcr موجود لكنه ليس fallback في AgentCore');return {state:(gemini||ocr||tesseract)?'pass':'missing',reason:why,step:tesseract?'screenOcr → Tesseract4Android ara+eng':(ocr?'NovaVision.statusJson → '+(local.engine||local.model||'محرك OCR'):(phoneDiag.ocrIntegrationNote||phoneDiag.visionStep||local.why||'فحص جسر الرؤية المحلي'))};});
-  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'بيانات الأفعال غير متاحة',step:'قراءة قدرات AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});return {state:miss.length?'fail':'pass',reason:'الموجود: '+have.join('، ')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد'),step:'AgentCore.execute(action)'};});
+  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'بيانات الأفعال غير متاحة',step:'قراءة قدرات AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag'],['سحب سريع','swipe']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});return {state:miss.length?'fail':'pass',reason:'الموجود: '+have.join('، ')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد'),step:'AgentCore.execute(action)'};});
   phoneCheck('٧ التحقق بعد الفعل',function(){return phoneDiag&&phoneDiag.verifyAfterAction?{state:'pass',reason:phoneDiag.verifyDetail,step:'AgentCore: awaitSettle ثم إعادة screenText ومقارنة النص قبل/بعد'}:{state:'fail',reason:'لا يوجد تحقق فعلي بعد الفعل',step:'AgentCore'};});
   phoneRows.forEach(function(r){var reason=String(r.reason||'').replace(/^MISSING:\s*/,'');var why=(r.state==='missing'?'MISSING: ':r.state.toUpperCase()+': ')+reason+' · الخطوة: '+r.step+' · '+r.ms+'ms';DGRES[r.n]={state:r.state,ok:r.state==='pass',grey:r.state==='missing',why:why,ms:r.ms,q:r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms',prov:'phone'};dgDot(r.n,r.state,why,'',r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms');try{DG.add('phone',r.state==='missing'?'MISSING '+r.n:r.state.toUpperCase()+' '+r.n,why);}catch(e){}});
   var pp=phoneRows.filter(function(r){return r.state==='pass'}).length,pf=phoneRows.filter(function(r){return r.state==='fail'}).length,pm=phoneRows.filter(function(r){return r.state==='missing'}).length,pt=Date.now()-phoneStarted;
@@ -23362,6 +23362,28 @@ async function dgSelfTest(){
   try{DG.add('phone-summary',phoneSummary);}catch(e){}
   var phid='dgt_';for(var ph=0;ph<'ملخص تحكم الهاتف'.length;ph++)phid+='ملخص تحكم الهاتف'.charCodeAt(ph).toString(36)+'_';var phrow=document.getElementById(phid);if(phrow&&box)box.insertBefore(phrow,box.firstChild);
 
+
+  /* التنزيل العام (ملفات الصوت اللي بتشتغل بدون نت): البوابة موجودة؟ الطلب بيروح فين؟ بيرجع بيانات
+     ولا خطأ؟ قراءة حالة بس — مفيش تنزيل ملف كبير هنا. ولو الطلب مش ممكن في البيئة دي، الصف بيقول
+     «مقيس» بسببه بدل ما يعدّي أخضر كدب. */
+  await run('التنزيل',async function(){
+    var files=(typeof NB_FILES!=='undefined'&&NB_FILES&&NB_FILES.length)?NB_FILES:[];
+    if(!files.length){return {ok:false,cannot:true,why:'قائمة ملفات التنزيل (NB_FILES) مش موجودة، فمفيش حاجة تتقاس'};}
+    var url='';try{url=String(files[0][1]||'');}catch(e){}
+    var host='';try{host=new URL(url).host;}catch(e){host='';}
+    if(!url||!host){return {ok:false,why:'رابط أول ملف تنزيل مش صالح: '+String(url).slice(0,60)};}
+    var stored=false;try{stored=!!(await nbGet(files[0][0]));}catch(e){}
+    if(typeof fetch!=='function'){return {ok:false,cannot:true,why:'مفيش fetch في البيئة دي، فمش مقيس · '+host};}
+    var _t0=Date.now();
+    try{
+      var r=await fetch(url,{method:'HEAD',cache:'no-store'});
+      var len=r.headers.get('content-length')||'?';
+      var why=(r.ok?'الطلب وصل':'الطلب رجع '+r.status)+' · '+host+' · '+len+' بايت · '+(stored?'الملف متخزّن':'مش متخزّن')+' · '+(Date.now()-_t0)+'ms';
+      return {ok:!!r.ok,why:why,q:host};
+    }catch(e){
+      return {ok:false,cannot:true,why:'مش مقيس: الطلب فشل ('+String((e&&e.message)||e).slice(0,70)+') · '+host};
+    }
+  });
 
   await dgSkills();
   if(DGOPT.heavy){await dgProbes();}
