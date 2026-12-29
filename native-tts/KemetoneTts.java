@@ -200,7 +200,6 @@ public class KemetoneTts {
         if (at != null) {
             try { at.pause(); at.flush(); } catch (Exception ignored) { }
         }
-        done();
     }
 
     /** True when the model is on disk and loaded; the page uses it to pick the voice. */
@@ -240,8 +239,6 @@ public class KemetoneTts {
                     json = json.replace("\"ok\":true", "\"ok\":true,\"fileBytes\":" + back.length
                             + ",\"header\":\"" + w.sampleRate + "Hz/" + w.channels + "ch/" + w.bits + "bit\"");
                     proofDone(json);
-                    /* Existing diagnostics proof button (empty text) also creates the five comparison pairs. */
-                    if (text == null || text.trim().isEmpty()) { proveFiveEgyptian(); }
                 } catch (Throwable t) {
                     String msg = String.valueOf(t.getMessage() == null ? t : t.getMessage()).replace('"', '\'');
                     proofDone("{\"ok\":false,\"error\":\"" + msg + "\"}");
@@ -250,89 +247,6 @@ public class KemetoneTts {
         }, "kemetone-proof").start();
     }
 
-    /**
-     * Generate five before/after WAV pairs on the phone. "Before" uses the same Egyptian phonemiser
-     * and sentence boundaries but no new tashkeel; "after" uses the reviewed Cairene lexicon.
-     * Each row measures synthesis time separately from playback time.
-     */
-    @JavascriptInterface public void proveFiveEgyptian() {
-        if (!ready) {
-            comparisonDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
-            return;
-        }
-        new Thread(new Runnable() {
-            public void run() {
-                String[] sentences = {
-                    "إزيك يا نوفا، عاملة إيه النهارده؟",
-                    "افتحيلي التطبيق ده، واستني لحد ما يشتغل.",
-                    "أنا رايح أجيب شوية حاجات من السوق وراجع بسرعة.",
-                    "الجو حر شوية، فخلينا نشغل المروحة ونقفل الشباك.",
-                    "لو سمحتي فكّريني بكرة الساعة تسعة الصبح عندي مشوار مهم."
-                };
-                try {
-                    File folder = proofDir();
-                    if (!folder.exists() && !folder.mkdirs()) {
-                        throw new IllegalStateException("مش قادر أجهز مجلد عينات الصوت");
-                    }
-                    String prefix = "nova-tashkeel-" + System.currentTimeMillis();
-                    StringBuilder csv = new StringBuilder(
-                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\\n");
-                    synchronized (engine) {
-                        for (int i = 0; i < sentences.length; i++) {
-                            long beforeStart = System.nanoTime();
-                            float[] before = engine.speakWithoutDiacritics(g2p, sentences[i]);
-                            long beforeMs = (System.nanoTime() - beforeStart) / 1000000L;
-                            long afterStart = System.nanoTime();
-                            float[] after = engine.speak(g2p, sentences[i]);
-                            long afterMs = (System.nanoTime() - afterStart) / 1000000L;
-                            before = KemetonePost.process(before, KemetoneVoice.SAMPLE_RATE, settings);
-                            after = KemetonePost.process(after, KemetoneVoice.SAMPLE_RATE, settings);
-                            File beforeFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-before.wav");
-                            File afterFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-after.wav");
-                            writeProofFile(beforeFile, before);
-                            writeProofFile(afterFile, after);
-                            csv.append(i + 1).append(',').append(beforeMs).append(',').append(afterMs)
-                                    .append(',').append(before.length * 1000L / KemetoneVoice.SAMPLE_RATE)
-                                    .append(',').append(after.length * 1000L / KemetoneVoice.SAMPLE_RATE)
-                                    .append(',').append(beforeFile.getName()).append(',')
-                                    .append(afterFile.getName()).append('\\n');
-                        }
-                    }
-                    File report = new File(folder, prefix + "-timings.csv");
-                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
-                        out.write(csv.toString().getBytes("UTF-8"));
-                        out.getFD().sync();
-                    }
-                    comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":" + org.json.JSONObject.quote(folder.getAbsolutePath()) + ",\"csv\":" + org.json.JSONObject.quote(report.getAbsolutePath()) + "}");
-                } catch (Throwable t) {
-                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
-                    comparisonDone("{\"ok\":false,\"error\":" + org.json.JSONObject.quote(message) + "}");
-                }
-            }
-        }, "kemetone-five-proof").start();
-    }
-
-    private static void writeProofFile(File file, float[] audio) throws Exception {
-        byte[] wav = KemetoneProof.wav(audio, KemetoneVoice.SAMPLE_RATE);
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
-            out.write(wav);
-            out.getFD().sync();
-        }
-        if (file.length() != wav.length || file.length() <= 44) {
-            throw new IllegalStateException("WAV proof did not persist: " + file.getName());
-        }
-    }
-
-    private void comparisonDone(final String json) {
-        if (web == null) { return; }
-        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
-            public void run() {
-                try { web.evaluateJavascript("window.__onKemetoneComparison&&window.__onKemetoneComparison('" + safe + "')", null); }
-                catch (Throwable ignored) { }
-            }
-        });
-    }
 
     /** The proof files on disk, newest first, with their sizes. */
     @JavascriptInterface public String proofs() {
