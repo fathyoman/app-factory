@@ -1746,7 +1746,7 @@ public class MainActivity extends Activity {
                     o.put("geminiVisionApiAvailable",imageApi);
                     o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
                     o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":"مسار لقطة الشاشة إلى Gemini متاح؛ حسب التطبيق المسموح وسياسة الخصوصية"));
-                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("swipe",true); o.put("longPress",false);
+                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
                     o.put("verifyAfterAction",true);
                     o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
                 } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
