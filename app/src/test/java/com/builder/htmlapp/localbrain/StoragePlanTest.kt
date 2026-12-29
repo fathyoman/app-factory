@@ -210,4 +210,51 @@ class StoragePlanTest {
         assertTrue(idle.contains(part))
         assertTrue(idle.contains(old))
     }
+
+    /* ٢٩ ديسمبر (فتحي): «زر مسح لكل واحدة». التجميع بالجزء هو اللي بيخلي ده ممكن من غير
+       ما المسح التجميعي يتغيّر. */
+    @Test fun parts_group_each_temp_under_its_own_category() {
+        val models = tmp.newFolder("models")
+        val cache = tmp.newFolder("cache")
+        val files = tmp.newFolder("files")
+        val sufi = tmp.newFolder("sufi")
+        val apkDir = File(cache, "apk-gate").apply { mkdirs() }
+        val part = write(File(models, "qwen.gguf.part"), 900)
+        val engine = File(cache, "gguf").apply { mkdirs() }
+        write(File(engine, "cache.bin"), 400)
+        val apk = write(File(apkDir, "nova.apk"), 700)
+        /* الـAPK بيبقى مؤقت بعد ٦ ساعات من غير تثبيت — قبل كده بيتساب. */
+        apk.setLastModified(System.currentTimeMillis() - 7L * 60 * 60 * 1000)
+        val oldLog = write(File(files, "nova-jobs.jsonl"), 50)
+        oldLog.setLastModified(System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
+        val sufiOld = write(File(sufi, "sufi_corpus.db.old"), 300)
+
+        val temps = StoragePlan.temps(models, null, cache, files, apk, downloading = false,
+            dbAssembled = false, sufiRoots = listOf(sufi), sufiReady = true, sufiInstalling = false)
+        val groups = StoragePlan.groupParts(temps, models, cache, listOf(sufi), apk)
+
+        assertTrue("بقايا الموديل مش في جزء الموديلات", groups["models"]!!.contains(part))
+        assertTrue("كاش المحرك مش في جزء الكاش", groups["cache"]!!.any { it.name == "gguf" })
+        assertTrue("الـAPK مش في جزئه", groups["apk"]!!.contains(apk))
+        assertTrue("اللوج القديم مش في جزء اللوجات", groups["logs"]!!.contains(oldLog))
+        assertTrue("نسخة المكتبة مش في جزء سفي", groups["sufi"]!!.contains(sufiOld))
+        /* كل ملف مؤقت في جزء واحد بس — مفيش ازدواج يخلي الحجم يتضاعف في الشاشة. */
+        val all = groups.values.flatten()
+        assertEquals("ملف اتعدّ مرتين في التجميع", temps.size, all.size)
+        assertEquals("مجموع الأجزاء مش مساوي للمؤقت كله", StoragePlan.tempBytes(temps), StoragePlan.tempBytes(all))
+    }
+
+    @Test fun deleting_one_part_leaves_the_other_parts_alone() {
+        val models = tmp.newFolder("m2")
+        val cache = tmp.newFolder("c2")
+        val part = write(File(models, "m.gguf.part"), 600)
+        val engine = File(cache, "litertlm").apply { mkdirs() }
+        write(File(engine, "k.bin"), 500)
+        val temps = StoragePlan.temps(models, null, cache, null, null, downloading = false, dbAssembled = false)
+        val groups = StoragePlan.groupParts(temps, models, cache, emptyList(), null)
+        val (freed, kept) = StoragePlan.clean(groups["cache"]!!)
+        assertEquals(500L, freed)
+        assertTrue(kept.isEmpty())
+        assertTrue("بقايا الموديل اتمسحت مع الكاش", part.exists())
+    }
 }

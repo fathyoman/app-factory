@@ -23155,6 +23155,8 @@ async function dgSelfTest(){
  * فتحي: «الستة جيجا بتوع إيه». كل رقم هنا من File.length() جوه التطبيق، والفاضي من StatFs.
  * وزرار التنضيف بيقول كام هيتحرر قبل ما يدوس، وبيعرض اللي اتحرر بعده. */
 var NV_ST_NAMES={models:'الموديلات',knowledge:'قاعدة الكتب',embed:'موديل التفريغ',avatar:'الأفاتار',sufi:'حزمة الكتب',cache:'الكاش',apkGate:'ملف تحديث جاهز',logs:'لوجات قديمة',files:'ملفات أخرى'};
+/* الأجزاء اللي تتنضّف لوحدها: كل واحدة بحجمها وزرار مسحها (٢٩ ديسمبر، فتحي: «زر مسح لكل واحدة»). */
+var NV_ST_PARTS={models:'بقايا تنزيل الموديلات',cache:'كاش المحرك',logs:'لوجات أقدم من ٧ أيام',apk:'ملف تحديث مستني تثبيت',sufi:'نسخ المكتبة القديمة'};
 function nvStMb(b){var n=Number(b)||0;if(n<=0){return '0 ميجا';}var m=n/1048576;return (m>=1024?(m/1024).toFixed(2)+' جيجا':m.toFixed(1)+' ميجا');}
 function nvStorageOpen(){var box=document.getElementById('nvStBox');if(box){box.style.display='';}nvStorageRefresh();}
 async function nvStorageRefresh(){
@@ -23209,11 +23211,25 @@ async function nvStorageRefresh(){
   var free=Number(j.freeMb);
   if(line){line.textContent=nvStMb(sum)+' مستخدمة'+(free>=0?(' · '+free+' ميجا فاضية'):'');}
   if(body){
-    body.innerHTML=(rows.length?rows.join('<br>'):'مفيش ملفات مقيسة.')+modelsHtml+webHtml+
-      '<br><br>مؤقت ينفع يتمسح بأمان: <b>'+nvStMb(j.tempBytes)+'</b> ('+(Number(j.tempCount)||0)+' ملف)'+
+  /* كل جزء مؤقت في سطر لوحده: حجمه وعدد ملفاته وزرار مسحه. الجزء اللي صفر مفيش له زرار. */
+  var partsHtml='';
+  try{
+    var prt=j.parts||{},prow=[];
+    Object.keys(NV_ST_PARTS).forEach(function(k){
+      var p=prt[k]||{};var pb=Number(p.bytes)||0;var pc=Number(p.count)||0;
+      prow.push('<div style="display:flex;gap:8px;align-items:center;margin:6px 0;border-bottom:1px solid #1e293b;padding-bottom:4px">'+
+        '<span style="flex:1">'+NV_ST_PARTS[k]+'</span>'+
+        '<span style="white-space:nowrap">'+nvStMb(pb)+' · '+pc+' ملف</span>'+
+        (pb>0?'<button onclick="nvStorageDeletePart(\''+k+'\','+pb+')" style="background:#9a3412;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12px">امسح</button>':'')+
+      '</div>');
+    });
+    if(prow.length){partsHtml='<br><b>حاجات مؤقتة — كل واحدة لوحدها:</b>'+prow.join('');}
+  }catch(e){}
+    body.innerHTML=(rows.length?rows.join('<br>'):'مفيش ملفات مقيسة.')+modelsHtml+partsHtml+webHtml+
+      '<br><br>كل المؤقت مع بعض: <b>'+nvStMb(j.tempBytes)+'</b> ('+(Number(j.tempCount)||0)+' ملف)'+
       (j.downloading?'<br>فيه تنزيل موديل شغال — ملفه الناقص مابيتلمسش.':'');
   }
-  if(btn){btn.textContent=(Number(j.tempBytes)>0?('نضّف المؤقت ('+nvStMb(j.tempBytes)+')'):'نضّف المؤقت');btn.disabled=!(Number(j.tempBytes)>0);}
+  if(btn){btn.textContent=(Number(j.tempBytes)>0?('امسح كل المؤقت ('+nvStMb(j.tempBytes)+')'):'امسح كل المؤقت');btn.disabled=!(Number(j.tempBytes)>0);}
 }
 /* مسح موديل واحد بطلب صريح: تأكيد على الشاشة، والنشط مالوش زرار أصلاً والجسر بيرفضه كمان. */
 async function nvModelDelete(path,bytes,last){
@@ -23231,6 +23247,20 @@ async function nvModelDelete(path,bytes,last){
   var line=document.getElementById('nvStLine');if(line){line.textContent=r;}
   nvStorageRefresh();
   return r;
+}
+/* مسح جزء واحد بطلب صريح: تأكيد بيقول الحجم، والجسر بيرفض أي مفتاح مش في القايمة. */
+async function nvStorageDeletePart(key,bytes){
+  var B=null;try{B=nvB('storageDeletePart');}catch(e){B=null;}
+  if(!B||!B.storageDeletePart){return 'مسح الجزء ده مش في النسخة دي — التطبيق محتاج تحديث.';}
+  var name=NV_ST_PARTS[key]||key;
+  if(typeof window.confirm==='function'&&!window.confirm('هامسح: '+name+' ('+nvStMb(bytes)+'). الموديل النشط وقاعدة الكتب والكتب اللي بتنزّل مش هيتلمسوا. نكمل؟')){return '';}
+  var r=null;try{r=JSON.parse(B.storageDeletePart(String(key))||'null');}catch(e){r=null;}
+  var line=document.getElementById('nvStLine');
+  if(!r||!r.ok){if(line){line.textContent='المسح ماحصلش: '+((r&&r.why)||'رد غير مفهوم');}return '';}
+  var msg=(Number(r.freed)>0?('اتحرر '+nvStMb(r.freed)):'مفيش حاجة اتمسحت')+((r.kept&&r.kept.length)?(' · فضل '+r.kept.length+' ملف مش قادر أمسحه'):'');
+  if(line){line.textContent=msg;}
+  nvStorageRefresh();
+  return msg;
 }
 async function nvStorageClean(){
   var B=null;try{B=nvB('storageClean');}catch(e){B=null;}
