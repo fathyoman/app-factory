@@ -15650,6 +15650,8 @@ async function send(source){
      (فتحي، ٢٤ ديسمبر: «بيقولي جرّب تاني، ولما يرجع بيقولي إيه آخر حاجة كانت»). */
   if(!NV_TURN_GUARD.enter()){
     try{await nvKeepPartialReply('new message mid-reply');}catch(e){}
+    /* أوقف مراقب الدور القديم أيضًا؛ متغيرات حالة الدور مشتركة بين الإرسالين. */
+    try{if(window.__nvWatch){window.__nvWatch.stop();window.__nvWatch=null;}}catch(e){}
     /* الرسالة الجديدة تلغي fetch القديم فعليًا قبل أن تبدأ، بدل ترك طلبين يتنافسا على الشبكة. */
     try{var _oldAbort=window.__nvProviderAbort;if(_oldAbort){_oldAbort.abort();window.__nvProviderAbort=null;}}catch(e){}
     try{CHATGEN++;}catch(e){}
@@ -16886,6 +16888,7 @@ function nvTurnPrompt(p){
     });
     try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
     window.__nvTurnTimer=__nvWatch.start();
+    window.__nvWatch=__nvWatch;
     window.__nvStream=function(tx){if(!tx){return;}window.__nvLastByteAt=Date.now();window.__nvPartialReply=String(tx);if(!tmText){tmText=Date.now();
       /* أول نص وصل: مهلة الـ٥ ثواني بتتشال، والرد بيكمل من غير قطع. */
       if(window.__nvFirstTimer){try{clearTimeout(window.__nvFirstTimer);}catch(e){}window.__nvFirstTimer=null;}}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='',nvTurnFailed=false;spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
@@ -17300,7 +17303,7 @@ function nvTurnPrompt(p){
   /* آخر الرد: بينزل لآخر المحتوى لو المستخدم كان واقف تحت. لو بيقرا فوق، الشاشة ماتتحركش. */
   if(nvUserDragging()){window.__nvUserPinned=nvAtBottom();}
   if(window.__nvUserPinned!==false){nvPinBottom(true);}
-  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(window.__nvProviderAbort===__nvCtl){window.__nvProviderAbort=null;}}catch(e){}try{if(__nvWatch){__nvWatch.stop();}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}NV_TURN_GUARD.leave();try{nvFlushPend();}catch(e){}}
+  }finally{try{window.__nvSentFromPend=0;}catch(e){}try{if(window.__nvProviderAbort===__nvCtl){window.__nvProviderAbort=null;}}catch(e){}try{if(__nvWatch){__nvWatch.stop();}if(window.__nvWatch===__nvWatch){window.__nvWatch=null;}}catch(e){}/* ضمانة أخيرة: الدور مابيسيبش «بيفكر» مفتوح على أي طريق خروج. */try{if(thinking&&thinking.classList&&thinking.classList.contains('think')){clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvTurnFailText(window.__nvLastErrText||lastErr||'',NV_TURN_MAX_MS,false);novaSetBusy(false);}}catch(e){}if(turnGen===CHATGEN){NV_TURN_GUARD.leave();try{nvFlushPend();}}catch(e){}}
 }
 
 (function(){var _as=window.addStep||addStep;if(typeof addStep==='function'){var o=addStep;addStep=function(t){try{if(/\u{1F501}|\u23f1|\u26a0|stream /u.test(String(t))){nvLog('warn',String(t));}}catch(e){}return o(t);};}})();
