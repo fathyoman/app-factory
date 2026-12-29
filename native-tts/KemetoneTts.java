@@ -257,7 +257,7 @@ public class KemetoneTts {
      */
     @JavascriptInterface public void proveFiveEgyptian() {
         if (!ready) {
-            comparisonDone("{\"ok\":false,\"error\":\"الموديل مش جاهز\",\"rows\":0}");
+            comparisonDone("{\\"ok\\":false,\\"error\\":\\"الموديل مش جاهز\\",\\"rows\\":0}");
             return;
         }
         new Thread(new Runnable() {
@@ -271,12 +271,12 @@ public class KemetoneTts {
                 };
                 try {
                     File folder = proofDir();
-                    if (!folder.mkdirs() && !folder.isDirectory()) {
+                    if (!folder.exists() && !folder.mkdirs()) {
                         throw new IllegalStateException("مش قادر أجهز مجلد عينات الصوت");
                     }
                     String prefix = "nova-tashkeel-" + System.currentTimeMillis();
                     StringBuilder csv = new StringBuilder(
-                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\n");
+                            "sentence,before_generation_ms,after_generation_ms,before_audio_ms,after_audio_ms,before_file,after_file\\n");
                     synchronized (engine) {
                         for (int i = 0; i < sentences.length; i++) {
                             long beforeStart = System.nanoTime();
@@ -285,30 +285,30 @@ public class KemetoneTts {
                             long afterStart = System.nanoTime();
                             float[] after = engine.speak(g2p, sentences[i]);
                             long afterMs = (System.nanoTime() - afterStart) / 1000000L;
-                            /* Listen to the same post-filtered signal as normal Nova playback. */
                             before = KemetonePost.process(before, KemetoneVoice.SAMPLE_RATE, settings);
                             after = KemetonePost.process(after, KemetoneVoice.SAMPLE_RATE, settings);
-
                             File beforeFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-before.wav");
                             File afterFile = new File(folder, prefix + "-sentence-" + (i + 1) + "-after.wav");
                             writeProofFile(beforeFile, before);
                             writeProofFile(afterFile, after);
-                            long beforeAudioMs = before.length * 1000L / KemetoneVoice.SAMPLE_RATE;
-                            long afterAudioMs = after.length * 1000L / KemetoneVoice.SAMPLE_RATE;
                             csv.append(i + 1).append(',').append(beforeMs).append(',').append(afterMs)
-                                    .append(',').append(beforeAudioMs).append(',').append(afterAudioMs)
+                                    .append(',').append(before.length * 1000L / KemetoneVoice.SAMPLE_RATE)
+                                    .append(',').append(after.length * 1000L / KemetoneVoice.SAMPLE_RATE)
                                     .append(',').append(beforeFile.getName()).append(',')
-                                    .append(afterFile.getName()).append('\n');
+                                    .append(afterFile.getName()).append('\\n');
                         }
                     }
                     File report = new File(folder, prefix + "-timings.csv");
                     try (java.io.FileOutputStream out = new java.io.FileOutputStream(report)) {
                         out.write(csv.toString().getBytes("UTF-8"));
+                        out.getFD().sync();
                     }
-                    comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":\"" + folder.getAbsolutePath() + "\",\"csv\":\"" + report.getAbsolutePath() + "\"}");
+                    comparisonDone("{\\"ok\\":true,\\"rows\\":5,\\"directory\\":\\"" + folder.getAbsolutePath()
+                            + "\\",\\"csv\\":\\"" + report.getAbsolutePath() + "\\"}");
                 } catch (Throwable t) {
-                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
-                    comparisonDone("{\"ok\":false,\"error\":\"" + message.replace("\"", "'") + "\"}");
+                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage()).replace('"', '\\'');
+                    comparisonDone("{\\"ok\\":false,\\"error\\":\\"" + message + "\\"}");
+                }
             }
         }, "kemetone-five-proof").start();
     }
