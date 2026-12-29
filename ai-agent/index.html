@@ -3772,6 +3772,34 @@ function bandPaint(t,d,n){
 /* مهمة الجسر المحلية الشغالة دلوقتي. من غير الرقم ده، «قطع الدور» مش قادر يبلّغ الجسر،
    فالمهمة تفضل ماسكة المكان والسؤال اللي بعده يتزنق وراها (عيب nvAbort_، ٢٦ ديسمبر). */
 var NV_JOB_ID=0;
+/* عدّاد الرد: الأرقام دي جاية من الجسر نفسه (statusJson)، مش من تخمين الصفحة، وبتتراكم على الجهاز
+   عشان تليق على سؤال «التقل فين»: تحميل الموديل لوحده، أول توكن لوحده، والرد كامل لوحده.
+   آخر ٢٠ رد بتتحفظ، واللي بعدهم بيتشال. */
+var NV_PERF_KEY='nvPerfRing';
+function nvPerfSnap(){
+  var j={};try{j=JSON.parse(brainB().statusJson()||'{}');}catch(e){j={};}
+  return {loadMs:Number(j.lastModelLoadMs)>0?Number(j.lastModelLoadMs):0,
+          firstMs:Number(j.firstMs)||0,
+          totalMs:Number(j.lastMs)||0,
+          tps:Number(j.tokensPerSec)||0,
+          pssMb:Number(j.pssMb)||0,
+          ts:Date.now()};
+}
+function nvPerfAdd(rec){
+  try{
+    var a=nvPerfAll();a.push(rec);if(a.length>20){a=a.slice(a.length-20);}
+    localStorage.setItem(NV_PERF_KEY,JSON.stringify(a));
+  }catch(e){}
+}
+function nvPerfAll(){try{var a=JSON.parse(localStorage.getItem(NV_PERF_KEY)||'[]');return (a&&a.length)?a:[];}catch(e){return [];}}
+function nvPerfLine(){
+  var a=nvPerfAll();
+  if(!a.length){return 'أرقام الرد: لسه مفيش رد محلي متسجل على الجهاز ده.';}
+  function avg(k){var s=0,n=0;a.forEach(function(r){var v=Number(r[k])||0;if(v>0){s+=v;n++;}});return n?Math.round(s/n):0;}
+  var l=a[a.length-1];
+  return 'أرقام آخر رد: تحميل الموديل '+Math.round(l.loadMs)+'ms · أول توكن '+Math.round(l.firstMs)+'ms · الرد كامل '+Math.round(l.totalMs)+'ms · '+(l.tps?l.tps+' توكن/ث':'سرعة مش متاحة')+' · رام '+(l.pssMb||0)+'MB'+
+    '\nمتوسط '+a.length+' رد: تحميل '+avg('loadMs')+'ms · أول توكن '+avg('firstMs')+'ms · كامل '+avg('totalMs')+'ms';
+}
 function offlineJob(kind,system,user,ms){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){return Promise.resolve({ok:false,kind:'NOJOB'});}
@@ -3811,6 +3839,8 @@ function offlineJob(kind,system,user,ms){
       if(v&&v.ok){liveDone();}
       else if(_k==='TIMEOUT'||_k==='CANCELLED'){liveStop();}
       else{liveDone();}
+      /* الرد اللي خرج فعلًا بس هو اللي بيتسجل: مهلة أو فشل مش زمن رد. */
+      if(v&&v.ok){try{nvPerfAdd(nvPerfSnap());}catch(e){}}
       bandEnd();res(v);}
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
@@ -11045,6 +11075,15 @@ function agStop(){
   try{DG.add('agent','stop');}catch(e){}
   agNote('وقفت.');
 }
+/* نوع الخطر في نص المهمة: حذف/إرسال/فلوس/باسورد. الباقي آمن وبيروح على طول. */
+function nvTaskRisk(goal){
+  var t=String(goal||'');
+  if(/(امسح|مسح|احذف|حذف|شيل المحادثة|delete|remove|erase|clear)/i.test(t)){return 'حذف';}
+  if(/(ابعت|ارسل|أرسل|إرسال|send|reply|رد على)/i.test(t)){return 'إرسال';}
+  if(/(فلوس|جنيه|دفع|ادفع|حوّل|حول|تحويل|شراء|pay|transfer|buy|purchase)/i.test(t)){return 'فلوس';}
+  if(/(باسورد|كلمة السر|password|passcode|رمز الدخول)/i.test(t)){return 'باسورد';}
+  return '';
+}
 async function runPhoneTask(a){
   var goal=String((a&&(a.goal||a.task))||'').trim();
   if(!goal){return 'اكتب المهمة اللي عايزها على الموبايل.';}
@@ -11054,9 +11093,15 @@ async function runPhoneTask(a){
   window.__agStopAt=0;
   window.__agLastStep='';
   try{addStep('الحدود: الفلوس والباسوردات ممنوعة · التطبيقات المسموحة بس من «تحكم نوفا» · الحذف والإرسال لهم بوابة');}catch(e){}
-  /* طلب المستخدم نفسه هو إذن بدء المهمة الآمنة؛ مفيش بطاقة موافقة عامة بتتكرر.
-     بوابات Android AgentLoop تفضل هي الحَكَم على المال/الأمان/الحذف/الإرسال وأزرار الالتزام،
-     وخدمة الوصول وقايمة التطبيقات المسموحة تفضل شروطًا فعلية لا نتجاوزها. */
+  /* قرار فتحي (٢٩ ديسمبر): «ماتستناش إذني» عن الصلاحيات، مش عن مسح حاجة مش راجعة.
+     فالحذف والإرسال والفلوس والباسورد بس هما اللي بيسألوا قبل البدء؛ أي مهمة تانية
+     (فتح، تنقّل، كتابة، بحث) بتبدأ على طول. بوابات AgentLoop الأصلية زي ما هي. */
+  var _risk=nvTaskRisk(goal);
+  if(_risk){
+    var _ok=false;
+    try{_ok=await confirmCard('تأكيد مهمة', 'المهمة دي فيها '+_risk+' — ومش بترجع. نوفا تعملها؟','اعملها','لأ');}catch(e){_ok=false;}
+    if(!_ok){AG.on=false;return 'اتلغت. محصلش أي حاجة على الموبايل.';}
+  }
   agentCfgPush();
   try{Android.agentRun(goal);}catch(e){AG.on=false;return nvToolFail('tool_error','مش عرفت أبدأ: '+((e&&e.message)||e));}
   return 'بدأت على الموبايل. هبعتلك كل خطوة والنتيجة هنا.';
@@ -21739,7 +21784,8 @@ function dgRender(){
   var t=document.getElementById('dgText');
   if(!t){return;}
   var a=DG.buf.slice(-700);
-  t.textContent=a.map(function(l){return l.t+' ['+l.k+'] '+l.m+(l.x?(' | '+l.x):'');}).join('\n');
+  var _pf='';try{_pf=nvPerfLine();}catch(e){_pf='';}
+  t.textContent=(_pf?(_pf+'\n\n'):'')+a.map(function(l){return l.t+' ['+l.k+'] '+l.m+(l.x?(' | '+l.x):'');}).join('\n');
   t.scrollTop=t.scrollHeight;
 }
 
@@ -23976,45 +24022,6 @@ header #menu:active,header #voiceBtn:active{background:var(--nvline,#2a2c2f)!imp
 header>span{display:flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important}
 header #nvKeyChip,header #offChip{flex:0 0 auto!important}
 header #nvKeyChip{margin:0 0 0 auto!important}
-</style>
-<style id="nvGlassCss">
-/* الهيدر الشفاف زي تليجرام (فتحي، ٢٩ ديسمبر ٢:٤٠م): الهيدر نفسه بلا خلفية وبلا ضباب،
-   والرسايل بتعدّي تحته وبتبان — الأيقونات بس هي اللي فوق. وفوق كده أزرار الرسالة
-   (نسخ/اسفك/مشاركة/جرب تاني/أطول/إعادة) بقت نص وأيقونة من غير خلفية ولا إطار. */
-header{
-  position:absolute!important;top:0!important;left:0!important;right:0!important;
-  z-index:6!important;background:transparent!important;background-image:none!important;
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-  border:0!important;border-bottom:0!important;box-shadow:none!important;
-}
-header #menu,header #voiceBtn{background:rgba(20,26,38,.55)!important;box-shadow:0 2px 10px rgba(0,0,0,.25)!important}
-header #nvKeyChip{background:rgba(20,26,38,.55)!important}
-#chat{padding-top:calc(env(safe-area-inset-top) + 74px)!important}
-#welcome{padding-top:calc(env(safe-area-inset-top) + 88px)!important}
-.mact{gap:10px!important;margin-top:8px!important}
-.mact button{
-  background:transparent!important;background-image:none!important;border:0!important;
-  box-shadow:none!important;padding:4px 2px!important;border-radius:8px!important;
-  color:var(--nvdim,#9aa0a6)!important;font-size:12.5px!important;
-}
-.mact button:active{background:transparent!important;opacity:.55}
-.mact button svg{opacity:.9}
-/* إعدادات فتحي ٢:٤٢م: شيل شريط البحث، خلفية الإعدادات من نفس عائلة الشات،
-   والشاشات اللي جوه بنفس شكل الكروت المجمّعة (أيقونة يمين، عنوان، سهم شمال). */
-#nvSetSearchWrap{display:none!important}
-#settings{background-color:var(--nvbg,#101011)!important;background-image:var(--nvChatBg,none)!important;background-repeat:repeat!important;background-position:center top!important;background-size:200px 200px!important}
-#settings .sbody,#settings .sbar{background:transparent!important}
-#settings .sbody .card{background:var(--nvsurf,#1a1b1d)!important;border:1px solid var(--nvline,#2a2c2f)!important;border-radius:18px!important;box-shadow:none!important;margin:0 14px 12px!important;padding:2px 14px!important}
-#settings .sbody .card .pad{padding:12px 0!important}
-#settings .sbody .row{display:flex!important;align-items:center!important;gap:12px!important;padding:14px 0!important;border:0!important;border-top:1px solid var(--nvline,#2a2c2f)!important;border-radius:0!important;background:transparent!important;margin:0!important}
-#settings .sbody .row:first-child{border-top:0!important}
-#settings .sbody .row .ic{width:36px!important;height:36px!important;min-width:36px!important;border-radius:50%!important;background:var(--nvsurf2,#24262a)!important;display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nvacc,#7aa2ff)!important;margin:0!important;border:0!important}
-#settings .sbody .row .ic svg{width:19px!important;height:19px!important}
-#settings .sbody .row .rt{flex:1!important;min-width:0!important;text-align:start!important}
-#settings .sbody .row .rt .t{font-size:15px!important;font-weight:500!important;color:var(--nvtext,#e8e9ea)!important}
-#settings .sbody .row .rt .s{font-size:12px!important;line-height:1.6!important;color:var(--nvdim,#9aa0a6)!important;margin-top:2px!important}
-#settings .sbody .row .chev{color:var(--nvdim,#9aa0a6)!important;font-size:17px!important;margin-inline-start:6px!important}
-#settings .sbody .sech{color:var(--nvdim,#9aa0a6)!important;font-size:12.5px!important;font-weight:600!important;padding:6px 20px 8px!important;background:transparent!important;border:0!important}
 </style>
 <script>
 /* خلفية المحادثة (٢٩ ديسمبر ٢٠٢٦، طلب فتحي): نقش خفيف ورا الرسايل، مولّد هنا كـSVG data-URI
