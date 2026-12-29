@@ -529,7 +529,7 @@ class AgentLoop @JvmOverloads constructor(
 
     private fun decide(prompt: String): String {
         val vision = client as? ImageModelClient
-        val image = if (vision != null) ui.screenshotBase64(vision.providerLabel()) else null
+        val image = if (vision != null && vision.canUseImage()) ui.screenshotBase64(vision.providerLabel()) else null
         val controlRules = """
             أوامر تحكم إضافية آمنة متاحة:
             - swipe مع text يساوي up أو down أو left أو right لعمل سحبة واحدة على الشاشة الحالية.
@@ -541,7 +541,8 @@ class AgentLoop @JvmOverloads constructor(
         val system = Prompts.system + "\n\n" + controlRules
         return if (vision != null && image != null) {
             val reply = vision.decideWithImage(system, prompt + "\n\nالصورة المرفقة عليها دوائر زرقاء مرقمة. كل رقم يطابق رقم العنصر نفسه في شجرة الوصول؛ لا تخمن عنصرًا غير ظاهر ولا تعتمد على النص داخل حقول الإدخال.", image)
-            val success = !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
+            val success = vision.lastImageRequestSucceeded() &&
+                !reply.startsWith("خطأ من مزوّد النموذج") && !reply.startsWith("فشل الاتصال بمزوّد النموذج")
             ui.recordScreenshotProviderResult(vision.providerLabel(), success)
             reply
         } else {
