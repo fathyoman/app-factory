@@ -394,9 +394,9 @@
       "kind": "screen",
       "id": "camVid",
       "label": "شاشة الكاميرا",
-      "where": "ai-agent/index.html:14163",
+      "where": "ai-agent/index.html:14174",
       "opensWith": "openCamera",
-      "line": 14163,
+      "line": 14174,
       "ar": "شاشة الكاميرا",
       "buttons": [
         "صوّر",
@@ -426,9 +426,9 @@
       "kind": "screen",
       "id": "live",
       "label": "الشاشة الحية",
-      "where": "ai-agent/index.html:17037",
+      "where": "ai-agent/index.html:17048",
       "opensWith": "openLive",
-      "line": 17037,
+      "line": 17048,
       "ar": "الشاشة الحية",
       "buttons": [
         "liveTr",
