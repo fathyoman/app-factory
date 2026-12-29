@@ -307,3 +307,405 @@ public class KemetoneTts {
                     }
                     comparisonDone(new JSONObject().put("ok", true).put("rows", 5)
                             .put("directory", folder.getAbsolutePath()).put("csv", report.getAbsolutePath()).toString());
+                } catch (Throwable t) {
+                    String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
+                    comparisonDone(new JSONObject().put("ok", false).put("error", message).toString());
+                }
+            }
+        }, "kemetone-five-proof").start();
+    }
+
+    private static void writeProofFile(File file, float[] audio) throws Exception {
+        byte[] wav = KemetoneProof.wav(audio, KemetoneVoice.SAMPLE_RATE);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            out.write(wav);
+            out.getFD().sync();
+        }
+        if (file.length() != wav.length || file.length() <= 44) {
+            throw new IllegalStateException("WAV proof did not persist: " + file.getName());
+        }
+    }
+
+    private void comparisonDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            public void run() {
+                try { web.evaluateJavascript("window.__onKemetoneComparison&&window.__onKemetoneComparison('" + safe + "')", null); }
+                catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    /** The proof files on disk, newest first, with their sizes. */
+    @JavascriptInterface public String proofs() {
+        File[] fs = proofDir().listFiles();
+        StringBuilder b = new StringBuilder("[");
+        int n = 0;
+        if (fs != null) {
+            java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
+                public int compare(File a, File b) { return b.getName().compareTo(a.getName()); }
+            });
+            for (File f : fs) {
+                if (!f.getName().endsWith(".wav")) { continue; }
+                if (n++ > 0) { b.append(','); }
+                b.append("{\"name\":\"").append(f.getName()).append("\",\"bytes\":").append(f.length())
+                        .append(",\"path\":\"").append(f.getAbsolutePath()).append("\"}");
+            }
+        }
+        return b.append(']').toString();
+    }
+
+    /** Delete every proof file. Returns how many were removed. */
+    @JavascriptInterface public int deleteProofs() {
+        File[] fs = proofDir().listFiles();
+        int n = 0;
+        if (fs != null) {
+            for (File f : fs) {
+                if (f.getName().endsWith(".wav") && f.delete()) { n++; }
+            }
+        }
+        return n;
+    }
+
+    private File proofDir() {
+        File base = act.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
+        File dir = new File(base == null ? new File(act.getFilesDir(), "proofs") : base, "nova-voice-proof");
+        if (!dir.exists()) { dir.mkdirs(); }
+        return dir;
+    }
+
+    private static byte[] readAll(File f) throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) { o.write(buf, 0, r); }
+            return o.toByteArray();
+        } finally { in.close(); }
+    }
+
+    private void proofDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onKemetoneProof&&window.__onKemetoneProof('" + safe + "')", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Measure the voice instead of asking the person whether it sounded right.
+     *
+     * Speaks one known sentence on its own AudioTrack, counts the frames it wrote and the frames the
+     * track says it played before it was stopped, and reports the difference. The normal speaking
+     * path is not touched: this uses a separate track, a separate thread, and it is only reached from
+     * the diagnostics button.
+     *
+     * The result goes to the page as `window.__onAudioProbe(json)` and to the log as one Arabic line.
+     */
+    @JavascriptInterface public void audioSelfTest() {
+        if (!ready) { probeDone("{\"ok\":false,\"line\":\"الصوت مش جاهز، نزّل الموديل الأول\"}"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    float[] audio = engine.speak(g2p, AUDIO_TEST_SENTENCE);
+                    audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
+                    int rate = KemetoneVoice.SAMPLE_RATE;
+                    long written = audio.length;
+                    long played = measure(audio, rate);
+                    String json = com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate);
+                    android.util.Log.i("NOVA_AUDIO", com.builder.htmlapp.audio.AudioProbeMath.line(written, played, rate));
+                    probeDone(json);
+                } catch (Throwable t) {
+                    String why = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                    probeDone("{\"ok\":false,\"line\":\"الفحص فشل: " + why.replace("\"", "") + "\"}");
+                }
+            }
+        }, "kemetone-audio-probe").start();
+    }
+
+    /**
+     * Play [audio] on a fresh track and return how many frames the track says it played before it was
+     * stopped. Its own track on purpose: measuring must not change what the normal path does.
+     */
+    private long measure(float[] audio, int rate) throws Exception {
+        byte[] pcm = new byte[audio.length * 2];
+        for (int i = 0; i < audio.length; i++) {
+            int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
+            pcm[i * 2] = (byte) (s & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack at = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(Math.max(min, 64 * 1024))
+                .build();
+        try {
+            at.play();
+            int off = 0;
+            while (off < pcm.length) {
+                int w = at.write(pcm, off, Math.min(pcm.length - off, 8192), AudioTrack.WRITE_BLOCKING);
+                if (w <= 0) { break; }
+                off += w;
+            }
+            final long written = off / 2;
+            /* نفس الانتظار المشترك: الرأس لازم يوصل للمكتوب قبل stop()، وإلا الرقم بيبقى غلط. */
+            return PlaybackDrain.wait(written, rate,
+                    new PlaybackDrain.Head() {
+                        public long playedFrames() { return at.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                    },
+                    new PlaybackDrain.Waiter() {
+                        public void sleepMs(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        }
+                    },
+                    new PlaybackDrain.Alive() {
+                        public boolean alive() { return true; }
+                    },
+                    2000);
+        } finally {
+            try { at.stop(); } catch (Exception ignored) { }
+            at.release();
+        }
+    }
+
+    private void probeDone(final String json) {
+        if (web == null) { return; }
+        final String safe = json.replace("\\", "\\\\").replace("'", "\\'");
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onAudioProbe&&window.__onAudioProbe('" + safe + "')", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    /** Tone settings the page can change; the defaults are the soft tone. */
+    @JavascriptInterface public void setSettings(String json) {
+        KemetonePost.Settings s = KemetonePost.Settings.fromJson(json);
+        settings = s;
+        try {
+            act.getSharedPreferences("nova", Context.MODE_PRIVATE).edit()
+                    .putString("kemetoneSettings", json == null ? "" : json).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    /** The settings in force, for the diagnostics panel. */
+    @JavascriptInterface public String getSettings() {
+        KemetonePost.Settings s = settings;
+        return "{\"highPassHz\":" + s.highPassHz + ",\"shelfHz\":" + s.shelfHz
+                + ",\"shelfDb\":" + s.shelfDb + ",\"compressThreshold\":" + s.compressThreshold
+                + ",\"compressRatio\":" + s.compressRatio + ",\"targetPeak\":" + s.targetPeak
+                + ",\"speed\":" + s.speed + "}";
+    }
+
+    private void done() {
+        if (web == null) { return; }
+        try {
+            act.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { web.evaluateJavascript("window.__onKemetoneDone&&window.__onKemetoneDone()", null); }
+                    catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    private void play(float[] audio, final long token) throws Exception {
+        if (audio.length == 0 || !isCurrent(token)) { return; }
+        int rate = KemetoneVoice.SAMPLE_RATE;
+        byte[] pcm = new byte[audio.length * 2];
+        for (int i = 0; i < audio.length; i++) {
+            int sample = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
+            pcm[i * 2] = (byte) (sample & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((sample >> 8) & 0xFF);
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        if (min <= 0) { throw new IllegalStateException("AudioTrack buffer size error: " + min); }
+        AudioTrack at = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(Math.max(min, 96 * 1024))
+                .build();
+        if (at.getState() != AudioTrack.STATE_INITIALIZED) {
+            at.release();
+            throw new IllegalStateException("AudioTrack initialization failed");
+        }
+        track = at;
+        try {
+            at.play();
+            int offset = 0;
+            int zeroWrites = 0;
+            while (offset < pcm.length && isCurrent(token)) {
+                int count = Math.min(pcm.length - offset, 8192);
+                int written = at.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING);
+                if (written < 0) {
+                    throw new IllegalStateException("AudioTrack.write failed: " + written
+                            + " after " + offset + "/" + pcm.length + " bytes");
+                }
+                if (written == 0) {
+                    if (++zeroWrites > 100) {
+                        throw new IllegalStateException("AudioTrack buffer stalled after "
+                                + offset + "/" + pcm.length + " bytes");
+                    }
+                    try { Thread.sleep(5); } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Audio playback interrupted", e);
+                    }
+                    continue;
+                }
+                zeroWrites = 0;
+                offset += written;
+            }
+            if (!isCurrent(token)) { return; }
+            if (offset != pcm.length) {
+                throw new IllegalStateException("AudioTrack accepted only " + offset
+                        + " of " + pcm.length + " bytes");
+            }
+
+            final AudioTrack drain = at;
+            final long framesWritten = offset / 2L;
+            long framesPlayed = PlaybackDrain.wait(framesWritten, rate,
+                    new PlaybackDrain.Head() {
+                        public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                    },
+                    new PlaybackDrain.Waiter() {
+                        public void sleepMs(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                    },
+                    new PlaybackDrain.Alive() {
+                        public boolean alive() { return isCurrent(token); }
+                    },
+                    2500);
+            if (isCurrent(token) && framesPlayed < framesWritten) {
+                throw new IllegalStateException("AudioTrack drain timeout: played "
+                        + framesPlayed + "/" + framesWritten + " frames");
+            }
+        } finally {
+            try { at.stop(); } catch (Throwable ignored) { }
+            at.release();
+            if (track == at) { track = null; }
+        }
+    }
+
+    /** Unpack the pinned Cairene eSpeak fork data; never silently use upstream MSA data. */
+    private void ensureArzData() throws Exception {
+        File destination = new File(act.getFilesDir(), "tts/arz/espeak-ng-data");
+        if (new File(destination, "arz_dict").isFile()) { return; }
+        File root = new File(act.getFilesDir(), "tts");
+        File staging = new File(root, "arz-staging");
+        deleteTree(staging);
+        if (!staging.mkdirs() && !staging.isDirectory()) {
+            throw new IllegalStateException("مش قادر أجهز مجلد نطق المصري");
+        }
+        try (ZipInputStream zip = new ZipInputStream(act.getAssets().open("arz-esp.zip"))) {
+            ZipEntry entry;
+            byte[] buffer = new byte[65536];
+            while ((entry = zip.getNextEntry()) != null) {
+                File out = new File(staging, entry.getName());
+                String rootPath = staging.getCanonicalPath() + File.separator;
+                if (!out.getCanonicalPath().startsWith(rootPath)) {
+                    throw new IllegalStateException("مسار غير آمن داخل ملف بيانات النطق");
+                }
+                if (entry.isDirectory()) { out.mkdirs(); continue; }
+                File parent = out.getParentFile();
+                if (parent != null) { parent.mkdirs(); }
+                try (java.io.FileOutputStream stream = new java.io.FileOutputStream(out)) {
+                    int n;
+                    while ((n = zip.read(buffer)) > 0) { stream.write(buffer, 0, n); }
+                }
+            }
+        }
+        File extracted = new File(staging, "espeak-ng-data");
+        if (!new File(extracted, "arz_dict").isFile()) {
+            deleteTree(staging);
+            throw new IllegalStateException("بيانات النطق المصرية ناقصة: arz_dict مش موجود");
+        }
+        deleteTree(destination);
+        File parent = destination.getParentFile();
+        if (parent != null) { parent.mkdirs(); }
+        if (!extracted.renameTo(destination)) {
+            deleteTree(staging);
+            throw new IllegalStateException("فشل تثبيت بيانات النطق المصرية");
+        }
+        deleteTree(staging);
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) { return; }
+        File[] children = file.listFiles();
+        if (children != null) { for (File child : children) { deleteTree(child); } }
+        file.delete();
+    }
+
+    private KemetoneG2P buildG2P() {
+        if (!ArzPhon.available()) {
+            throw new IllegalStateException("libarzphon غير متاحة: " + ArzPhon.why());
+        }
+        final String esp = new File(act.getFilesDir(), "tts/arz/espeak-ng-data").getAbsolutePath();
+        KemetoneG2P g = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
+            public String phonemize(String text) {
+                String ipa = ArzPhon.phonemize(text, esp);
+                if (ipa == null) { throw new IllegalStateException("Arz eSpeak: " + ArzPhon.why()); }
+                return ipa;
+            }
+        });
+        g.addLexicon("ق", readAsset("kemetone/lexicons/ق.tsv"));
+        g.addLexicon("ث", readAsset("kemetone/lexicons/ث.tsv"));
+        g.addLexicon("ذ", readAsset("kemetone/lexicons/ذ.tsv"));
+        g.addLexicon("ظ", readAsset("kemetone/lexicons/ظ.tsv"));
+        return g;
+    }
+
+    private String readAsset(String path) {
+        try (InputStream in = act.getAssets().open(path)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+            return new String(out.toByteArray(), "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static byte[] readFile(File f) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); }
+            return out.toByteArray();
+        }
+    }
+}
