@@ -195,7 +195,8 @@ test('the failure message states the reason and never asks him to send again', (
 test('send() is wired to the watchdog and cannot leave «بيفكر» open on any exit', () => {
   assert.match(page, /window\.__nvTurnTimer=__nvWatch\.start\(\);/, 'المراقب مش متوصّل بالدور');
   const sendAt = page.indexOf('async function send(source){');
-  const finAt = page.indexOf('}finally{', sendAt);
+  const sendEnd = page.indexOf('function nvTurnPrompt(p){', sendAt);
+  const finAt = page.lastIndexOf('}finally{', sendEnd);
   const fin = page.slice(finAt, finAt + 1200);
   assert.match(fin, /__nvWatch\.stop\(\)/, 'المراقب مش بيتوقف في نهاية الدور');
   assert.match(fin, /if\(turnGen===CHATGEN\)/, 'تنظيف الدور مش محمي بملكية الدور الحالي');
