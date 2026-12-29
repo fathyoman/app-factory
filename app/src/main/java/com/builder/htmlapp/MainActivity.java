@@ -1716,6 +1716,38 @@ public class MainActivity extends Activity {
                     agentDone(task, true, out, false);
                 }}, "nova-agent").start();
             }
+            /** Read-only snapshot for the existing diagnostics panel. No new permission is requested. */
+            @JavascriptInterface public String phoneDiagJson() {
+                if (!isTrustedCaller()) return "{}";
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                    String enabled = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                    String component = new android.content.ComponentName(MainActivity.this, com.builder.htmlapp.NovaAccessibilityService.class).flattenToString();
+                    boolean serviceEnabled = enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).contains(component.toLowerCase(java.util.Locale.ROOT));
+                    o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
+                    o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
+                    java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null));
+                    o.put("allowCount", allow == null ? 0 : allow.size()); o.put("allowEmpty", allow == null || allow.isEmpty());
+                    android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
+                    String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
+                    boolean hasKey = key != null && !key.trim().isEmpty();
+                    o.put("geminiKeyPresent", hasKey); o.put("routerBefore", "OLLAMA");
+                    o.put("routerAfter", com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, svc == null ? null : svc.foregroundPackage()).name());
+                    String url = m.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL); o.put("localUrl", url);
+                    boolean alive = false; java.net.Socket socket = null;
+                    try { java.net.URI u=java.net.URI.create(url); socket=new java.net.Socket(); socket.connect(new java.net.InetSocketAddress(u.getHost(),u.getPort()>0?u.getPort():80),250); alive=true; }
+                    catch(Throwable ignored) {} finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
+                    o.put("localAlive",alive); o.put("agentRunBridge",true);
+                    boolean ocr = android.os.Build.VERSION.SDK_INT >= 30 && new com.builder.htmlapp.engine.OcrEngine(getFilesDir(),"ara+eng").isReady();
+                    o.put("ocrReady",ocr); o.put("ocrModel","Tesseract ara+eng (محلي)");
+                    o.put("ocrStep",android.os.Build.VERSION.SDK_INT<30?"أندرويد 11 أو أحدث مطلوب":(ocr?"ملفات ara وeng موجودة":"ملفات tessdata/ara.traineddata وeng.traineddata ناقصة"));
+                    o.put("tap",true); o.put("type",true); o.put("scroll",true); o.put("back",true); o.put("longPress",false); o.put("drag",false);
+                    o.put("verifyAfterAction",true);
+                    o.put("verifyDetail","AgentCore ينتظر استقرار الشاشة ثم يقارن بصمتها قبل/بعد كل فعل ناجح.");
+                } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
+                return o.toString();
+            }
             @JavascriptInterface public void agentStop() {
                 if (!isTrustedCaller()) { return; }
                 com.builder.htmlapp.engine.AgentLoop l = agentRunning;
