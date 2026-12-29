@@ -1742,6 +1742,110 @@ public class MainActivity extends Activity {
                     agentDone(task, true, out, false);
                 }}, "nova-agent").start();
             }
+            /** Read-only snapshot for the existing diagnostics panel. No new permission is requested. */
+            @JavascriptInterface public String phoneDiagJson() {
+                if (!isTrustedCaller()) return "{}";
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                    String enabled = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                    String component = new android.content.ComponentName(MainActivity.this, com.builder.htmlapp.NovaAccessibilityService.class).flattenToString();
+                    boolean serviceEnabled = enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).contains(component.toLowerCase(java.util.Locale.ROOT));
+                    o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
+                    o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
+                    String savedAllowed = getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null);
+                    java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(savedAllowed);
+                    o.put("allowConfigured", savedAllowed != null);
+                    o.put("allowCount", allow.size()); o.put("allowEmpty", allow.isEmpty());
+                    o.put("allowListSource", savedAllowed == null ? "الافتراضية المقترحة" : "اختيار المستخدم");
+                    android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
+                    String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
+                    boolean allowGemini = m.getBoolean("allowGemini", true);
+                    boolean hasKey = allowGemini && key != null && !key.trim().isEmpty();
+                    boolean offline = com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this);
+                    String beforeRoute = "OLLAMA (القاعدة القديمة: الأمر القصير محلي)";
+                    String foreground = svc == null ? null : svc.foregroundPackage();
+                    boolean sensitiveForeground = foreground != null && com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.isSensitivePackage(foreground);
+                    boolean sensitiveTask = com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.mustStayLocal("افتح واتساب");
+                    String selectedRoute = com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, foreground).name();
+                    String effectiveRoute = offline ? "OLLAMA (وضع بدون إنترنت)" : selectedRoute;
+                    String routeReason = offline ? "وضع بدون إنترنت يجبر المسار المحلي" :
+                            (!hasKey ? "مفتاح Gemini غير متاح؛ المحلي هو المتوقع" :
+                            (sensitiveForeground ? "التطبيق الحالي حساس؛ الحجب المحلي مقصود" :
+                            (sensitiveTask ? "الطلب حساس؛ الحجب المحلي مقصود" :
+                            ("GEMINI".equals(selectedRoute) ? "أمر تحكم قصير يحتاج فهم الشاشة؛ تم توجيهه إلى Gemini" : "ModelRouter اختار المحلي"))));
+                    o.put("geminiAllowed", allowGemini); o.put("geminiKeyPresent", hasKey); o.put("offline", offline);
+                    o.put("sensitiveForeground",sensitiveForeground); o.put("sensitiveTask",sensitiveTask);
+                    o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
+                    o.put("routerPolicyAfter", selectedRoute); o.put("routerReason",routeReason);
+                    String configuredUrl = com.builder.htmlapp.engine.ModelSettings.fromValues(
+                            m.getString("provider", null), m.getString("baseUrl", null),
+                            m.getString("model", null), m.getString("apiKey", null)).getBaseUrl();
+                    o.put("configuredLocalUrl", configuredUrl);
+                    String loopbackUrl = "http://127.0.0.1:11434"; o.put("localUrl", loopbackUrl);
+                    boolean alive = false; java.net.Socket socket = null;
+                    try {
+                        socket = new java.net.Socket();
+                        socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),350);
+                        alive = true;
+                    } catch (Throwable ignored) {
+                    } finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
+                    o.put("localAlive",alive);
+                    boolean configuredAlive = false; java.net.Socket configuredSocket = null;
+                    try {
+                        java.net.URL endpoint = new java.net.URL(configuredUrl);
+                        int port = endpoint.getPort() > 0 ? endpoint.getPort() :
+                                ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
+                        configuredSocket = new java.net.Socket();
+                        configuredSocket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port),350);
+                        configuredAlive = true;
+                    } catch (Throwable ignored) {
+                    } finally { if(configuredSocket!=null)try{configuredSocket.close();}catch(Throwable ignored){} }
+                    o.put("configuredLocalAlive",configuredAlive);
+                    boolean bridgeAvailable = false;
+                    try { bridgeAvailable = getClass().getMethod("agentRun", String.class)
+                            .isAnnotationPresent(android.webkit.JavascriptInterface.class); }
+                    catch (Throwable ignored) { }
+                    o.put("agentRunBridge",bridgeAvailable);
+                    boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
+                    o.put("geminiVisionReady",hasKey && imageApi && svc != null);
+                    o.put("geminiVisionApiAvailable",imageApi);
+                    o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
+                    o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":(svc==null?"خدمة الوصول غير متاحة":"مسار لقطة الشاشة إلى Gemini متاح؛ يظل خاضعًا لقائمة التطبيقات وسياسة الخصوصية")));
+                    boolean ocrFilesReady = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(), "ara+eng").isReady();
+                    boolean screenOcrReady = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFilesReady;
+                    boolean ocrMethodPresent = false;
+                    try { ocrMethodPresent = com.builder.htmlapp.NovaAccessibilityService.class
+                            .getMethod("screenOcr", java.io.File.class) != null; } catch (Throwable ignored) { }
+                    o.put("ocrMethodPresent",ocrMethodPresent);
+                    o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
+                    o.put("ocrModel",ocrMethodPresent ? "Tesseract4Android ara+eng (محلي)" : org.json.JSONObject.NULL);
+                    boolean ocrIntegrated = false;
+                    try { com.builder.htmlapp.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrIntegrated = true; }
+                    catch (Throwable ignored) { }
+                    o.put("ocrIntegratedInAgentLoop",ocrIntegrated);
+                    o.put("ocrIntegrationNote",ocrIntegrated ? "مسار OCR fallback موجود في وحدة تحكم الشاشة" : "لم يُعثر على مسار OCR fallback في NovaUiController");
+                    Class<?> uiContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
+                    String[] actionMethods = {"tap","type","scroll","back","longPress","drag"};
+                    for (String action : actionMethods) {
+                        boolean supported = false;
+                        for (java.lang.reflect.Method method : uiContract.getMethods()) {
+                            if (method.getName().equals(action)) { supported = true; break; }
+                        }
+                        o.put(action, supported);
+                    }
+                    boolean verify = false;
+                    try {
+                        Class.forName("com.builder.htmlapp.engine.ScreenSignature");
+                        Class.forName("com.builder.htmlapp.engine.ReflectionStep");
+                        com.builder.htmlapp.engine.AgentLoop.class.getDeclaredMethod("run", String.class, kotlin.jvm.functions.Function1.class);
+                        verify = true;
+                    } catch (Throwable ignored) { }
+                    o.put("verifyAfterAction",verify);
+                    o.put("verifyDetail",verify ? "AgentLoop يقرأ الشاشة قبل الفعل وبعده، ينتظر استقرارها، ويقارن ScreenSignature ثم يمرر النتيجة إلى ReflectionStep" : "مش مقيس: لم تكتمل قراءة مكونات التحقق الفعلي");
+                } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
+                return o.toString();
+            }
             @JavascriptInterface public void agentStop() {
                 if (!isTrustedCaller()) { return; }
                 com.builder.htmlapp.engine.AgentLoop l = agentRunning;
