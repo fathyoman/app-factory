@@ -9,7 +9,7 @@ Last updated: 2026-12-29
 - Recovery branch created before the integration work: `backup/pre-nova-agent-integration-20261229`
 - Working branch: `fix/nova-phone-intent-routing-20261229`
 - Pull request: https://github.com/fathyoman/app-factory/pull/63
-- Latest recorded working commit at this checkpoint: `d0fed7d99ed00fc17eae7635e5ff0709d52c6a19`
+- Latest recorded working commit at this checkpoint: `9c112c689689d0838fb971f39f9550dc5265e5e5`
 
 ## Changes currently on the working branch
 1. Direct Arabic screen-action phrases (tap, type, fill, scroll, select, navigate) add `phone_task` to the tools exposed to the model.
@@ -21,7 +21,6 @@ Last updated: 2026-12-29
 - The working branch exists separately from `main`.
 - A manual execution of the route extraction confirmed that all four direct-control examples expose `phone_task` in the actual declarations sent to the model.
 - The recovery branch points to the baseline commit above.
-- A local execution of the routing extraction against the branch source confirmed that the four added examples include `phone_task` in both the route and sent declarations.
 
 ## Not yet verified
 - GitHub Actions/CI has not reported a run for the working commit yet.
