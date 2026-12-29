@@ -57,7 +57,7 @@ test('expired or missing failed requests are never guessed', () => {
 test('the real send path stores the original prompt on failure and clears it only after success', () => {
   assert.match(page, /function nvFailedTurnSave\(text,reason\)/);
   assert.match(page, /nvFailedTurnSave\(window\.__nvActiveUserText,'in-flight'\)/);
-  assert.match(page, /nvFailedTurnFinalize\(window\.__nvActiveUserText,reply,nvTurnFailed/);
+  assert.match(page, /nvFailedTurnFinalize\(nvTurnPrompt,reply,nvTurnFailed/);
   assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\);/);
   assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
   assert.match(page, /function nvFailedTurnClear\(\)\{\s*window\.__nvFailedTurn=null/);
