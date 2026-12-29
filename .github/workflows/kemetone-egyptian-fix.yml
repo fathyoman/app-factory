@@ -4,11 +4,6 @@ on:
   push:
     branches:
       - fix/nova-egyptian-diacritics-playback-20261229
-    paths:
-      - 'native-tts/**'
-      - 'qa/kemetone-g2p/**'
-      - 'qa/playback-drain/**'
-      - '.github/workflows/kemetone-egyptian-fix.yml'
   workflow_dispatch:
 
 permissions:
