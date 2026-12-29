@@ -8123,9 +8123,16 @@ function capRegistryLine(){
   var caps=d.capabilities||[], sum=d.summary||{};
   var shell=caps.filter(function(c){return c.need==='shell';});
   var shellReady=shell.filter(function(c){return c.state==='ready';}).length;
-  var bridge=shellReady>0;
+  var tr=d.transports||{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
+  var transportLine='';
+  if(wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
+  else if(sh.ready===true){transportLine='Shizuku متاح كجسر احتياطي';}
+  else if(rt.ready===true){transportLine='الروت متاح كجسر احتياطي';}
+  else if(wd.paired===true){transportLine='جسر التصحيح اللاسلكي مقترن لكنه مش متصل دلوقتي';}
+  else if(shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
+  else{transportLine='مفيش جسر شل متصل دلوقتي';}
   var out='التحكم في الموبايل: ';
-  out+=(bridge?('جسر التصحيح اللاسلكي شغال، '+shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):'جسر التصحيح اللاسلكي مش موصول دلوقتي، فقدرات الشل ('+shell.length+') واقفة');
+  out+=transportLine+' · '+(shellReady>0?(shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):('قدرات الشل ('+shell.length+') واقفة'));
   out+=' · شغالة: '+(sum.ready||0)+' من '+caps.length;
   if(sum.needs_setup){out+=' · محتاجة خطوة منك: '+sum.needs_setup;}
   if(sum.needs_computer){out+=' · محتاجة كمبيوتر مرة واحدة: '+sum.needs_computer;}
