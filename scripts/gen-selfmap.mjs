@@ -661,7 +661,7 @@ if (CHECK) {
   const sameJson = actualJson === json;
   const sameMd = actualMd === md;
   const showFirstDifference = (name, expected, actual) => {
-    const e = expected.split('\n'), a = actual.split('\\n');
+    const e = expected.split('\n'), a = actual.split('\n');
     const n = Math.max(e.length, a.length);
     for (let i = 0; i < n; i++) {
       if (e[i] !== a[i]) {
