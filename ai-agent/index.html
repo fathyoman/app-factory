@@ -7790,6 +7790,11 @@ window.__novaSelfQuestions=async function(){
    يسأل «إيه الجديد» يروح للبنود المتولّدة من الكوميتات، ولو مش موجودة يقول «مش متأكد». */
 var NOVA_NOTES_ALIAS={1308:1307, /* 1311 مش بيلد موبايل: ده رقم الشحنة اللي بيسافر عليها التحديث الصغير اللي جوّه 1310 (1310.1)، فبنوده هي بنود 1310 نفسها. الرقم بيكبر عن النسخة المثبتة عشان الشل ميرفضش الشحنة. */1311:1310,/* 1315 مش بيلد موبايل: ده base الشحنة v24 اللي اتبنت فوق 1314 (1314.11)، فبنوده هي بنود 1314 نفسها. */1315:1314};
 var NOVA_NOTES={
+1393:[
+   {t:'قبل ما تمسح أو تبعت أو تدفع، نوفا بتسألك الأول',try:'اطلب منها تمسح حاجة أو تبعت رسالة — بتطلعلك بطاقة تأكيد قبل التنفيذ. وأي مهمة تانية (فتح، قراية، بحث، تشغيل) بتبدأ على طول من غير سؤال.'},
+   {t:'أرقام الرد بقت ظاهرة: تحميل الموديل وأول توكن والرد كامل',try:'افتح الإعدادات ← سجل التشخيص — أول سطر بيقول آخر رد كلف كام: تحميل الموديل لوحده، أول توكن لوحده، والرد كامل، ومتوسط آخر ٢٠ رد.'},
+   {t:'قراية الصور بقت تعرف نوع الصورة من البايتس',try:'ابعت سكرين شوت PNG من المشاركة أو من الكاميرا — بتتقري صح بدل ما تتبعت للموديل بنوع غلط.'},
+  ],
 1389:[
    {t:'شاشة المساحة بقت تعرض كل موديل بحجمه، والنشط مش بيتمسح',try:'افتح المساحة — كل موديل باسمه وحجمه، والنشط معلّم ومالوش زرار مسح، والباقي بزرار «امسح» وتأكيد.'},
    {t:'الكاش بيتشال على طول مش بعد ٧ أيام',try:'نضّف المؤقت من المساحة — بيتحرر فورًا، والموديل النشط وقاعدة الكتب مش بيتلمسوا.'},
@@ -18467,14 +18472,14 @@ async function voiceCheck(){
   try{var AC=window.AudioContext||window.webkitAudioContext;var c=NB.ctx||new AC();NB.ctx=c;P('الصوت (AudioContext): '+c.state);}catch(e){P('AudioContext: فشل '+e.message);}
   P('Android: '+(window.Android?('موجود'+(Android.speakGemini?' gemini':'')+(Android.speakNatural?' natural':'')+(Android.speak?' tts':'')):'مش موجود'));
   await nbScan();
-  P('الصوت المصري (KemeTone) ملفات: '+(NB.keys||[]).length+'/'+NB_FILES.length+' ('+((NB.keys||[]).join(',')||'-')+')'+(NB.scanErr?' خطأ: '+NB.scanErr:''));
+  P('الصوت الفصيح (Nabra · فصحى) ملفات: '+(NB.keys||[]).length+'/'+NB_FILES.length+' ('+((NB.keys||[]).join(',')||'-')+')'+(NB.scanErr?' خطأ: '+NB.scanErr:''));
   P('مفاتيح التشغيل (مش حالة الملفات): aiNabra='+(localStorage.getItem('aiNabra')||'0')+' aiKt='+(localStorage.getItem('aiKt')||'0'));
   var gk=gkey();
   P('مفتاح Gemini: '+(gk?('موجود، طوله '+gk.length+' (مصدره: '+(localStorage.getItem('geminiKey')?'المحفوظ':'الخانة بس، لسه ما اتحفظش')+')'):'مش موجود'));
   if(gk){try{var tg=Date.now();var pcm=await gtFetch('أهلا يا فتحي، تجربة صوت جيميناي.',cloudVoice());P('صوت Gemini: شغال ('+(Date.now()-tg)+' مللي، موديل '+GT.model+')');nbPlay(pcm);}catch(e){GT.err=e&&e.message||String(e);P('صوت Gemini: فشل: '+GT.err);}}
-  if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت المصري (KemeTone): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
-  else if(!NB.have){P('الصوت المصري (KemeTone): مش منزّل كله، مفيش تجهيز.');}
-  else{P('الصوت المصري (KemeTone): جاهز.');}
+  if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت الفصيح (Nabra · فصحى): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
+  else if(!NB.have){P('الصوت الفصيح (Nabra · فصحى): مش منزّل كله، مفيش تجهيز.');}
+  else{P('الصوت الفصيح (Nabra · فصحى): جاهز.');}
   if(NB.ready){try{var t1=Date.now();var ch=await prepare('أهلا يا فتحي',{normalize:true});P('  نبرة: '+(NB.voiceInfo||'؟'));P('  فونيمات: '+(ch.length?('«'+ch[0].phonemes+'» توكنز '+ch[0].inputIds.length):'مفيش'));var au=await nbSynth(ch[0],1);var pk=0;for(var i=0;i<au.length;i++){var v=Math.abs(au[i]);if(v>pk){pk=v;}}P('تجربة توليد (أوفلاين): '+(Date.now()-t1)+' مللي، '+(au.length/24000).toFixed(1)+' ث، أعلى مستوى '+pk.toFixed(2)+(pk<0.02?' (صامت!)':''));nbPlay(au);}catch(e){P('تجربة التوليد: فشلت ('+(e&&e.message||e)+')');}}
   if(NB.lastMs){P('سرعة بدون إنترنت: '+NB.lastMs+' مللي لجملة '+(NB.lastDur||0).toFixed(1)+' ث');}
   if(window.NativeTts){try{
