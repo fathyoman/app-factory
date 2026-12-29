@@ -22274,6 +22274,7 @@ function dgReportText(){
   h.push('lastPair: '+(p.lastPair||'-'));
   if(p.audit){h.push('audit-tail: '+String(p.audit).replace(/\n/g,' | '));}
   if(window.__dgSum){h.push('summary: '+window.__dgSum);}
+  if(window.__phoneDiagSummary){h.push('phone-summary: '+window.__phoneDiagSummary);}
   /* حقائق الصوت اللي الصفحة عارفاها: كام رد اتقاس بعدّاد الصوت، وكام اتقطع، وكام اتكلم من غير
      عدّاد (صوت الموبايل أو Piper)، وآخر تايم لاين للكلام. */
   try{
@@ -23341,6 +23342,26 @@ async function dgSelfTest(){
     var ok=!!(window.Android&&Android.setOffline)&&!!chip;
     return {ok:ok,q:(chip?'زرار موجود':'زرار ناقص')+' · الحالة '+(OFF.on?'شغال':'مقفول')+' · الجسر '+((window.Android&&Android.setOffline)?'موجود':'ناقص'),why:'الزرار '+(chip?'موجود':'ناقص')+' | الحالة: '+(OFF.on?'شغال':'مقفول')};
   });
+
+  /* Seven phone-control checks in the existing «سجل التشخيص» self-test. */
+  var phoneDiag=null,phoneStarted=Date.now();
+  try{if(window.Android&&typeof Android.phoneDiagJson==='function')phoneDiag=JSON.parse(String(Android.phoneDiagJson()||'{}'));}catch(e){phoneDiag={error:String((e&&e.message)||e)};}
+  var phoneRows=[];
+  function phoneCheck(n,fn){var t=Date.now(),x;try{x=fn();}catch(e){x={state:'fail',reason:String((e&&e.message)||e),step:'استثناء'};}phoneRows.push({n:n,state:x.state,reason:x.reason,step:x.step||'اكتمل',ms:Date.now()-t});}
+  dgDot('ملخص تحكم الهاتف','run','بيفحص ٧ نقاط…');
+  phoneCheck('١ توجيه الموديل',function(){if(!phoneDiag||phoneDiag.error)return {state:'missing',reason:'MISSING: بيانات التوجيه غير متاحة',step:'Android.phoneDiagJson'};return {state:(!phoneDiag.geminiKeyPresent||phoneDiag.routerAfter==='GEMINI')?'pass':'fail',reason:'قبل الإصلاح: '+phoneDiag.routerBefore+' · بعد الإصلاح: '+phoneDiag.routerAfter+' · مفتاح Gemini: '+(phoneDiag.geminiKeyPresent?'موجود':'غير موجود')+' · '+phoneDiag.localUrl+': '+(phoneDiag.localAlive?'السيرفر مستجيب':'مفيش سيرفر شغال'),step:'ModelRouter.choose("افتح واتساب")'};});
+  phoneCheck('٢ خدمة الوصول',function(){return phoneDiag&&phoneDiag.serviceEnabled&&phoneDiag.serviceInstance?{state:'pass',reason:'خدمة الوصول مفعّلة وinstance موجودة',step:'NovaAccessibilityService.instance'}:{state:'missing',reason:'محجوب: خدمة الوصول غير مفعّلة أو instance غير موجودة',step:(phoneDiag&&phoneDiag.serviceStep)||'إعدادات إمكانية الوصول ← نوفا'};});
+  phoneCheck('٣ التطبيقات المسموحة',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: قائمة التطبيقات غير متاحة',step:'nova_policy.allowed'};return phoneDiag.allowCount>0?{state:'pass',reason:'عدد التطبيقات المسموحة: '+phoneDiag.allowCount,step:'تحكم نوفا ← التطبيقات المسموحة'}:{state:'fail',reason:'مفيش تطبيق مسموح',step:'تحكم نوفا ← التطبيقات المسموحة'};});
+  phoneCheck('٤ جسر agentRun',function(){var ok=!!(window.Android&&typeof Android.agentRun==='function');return {state:ok?'pass':'missing',reason:ok?'Android.agentRun() متاح':'MISSING: Android.agentRun() غير متاح',step:'جسر WebView باسم Android'};});
+  phoneCheck('٥ الرؤية وOCR',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: حالة الرؤية وOCR غير متاحة',step:'Android.phoneDiagJson'};var local=visionSt()||{},gemini=!!phoneDiag.geminiVisionReady,ocr=!!(phoneDiag.ocrReady||local.ready),model=(local.model||local.engine||phoneDiag.ocrModel||'غير محدد');var why='Gemini Vision: '+(gemini?'متاح':'غير متاح')+' · موديل الرؤية: '+(phoneDiag.visionModel||'غير محدد')+' · OCR المحلي: '+(ocr?'متاح':'غير جاهز')+' · موديل OCR: '+model+' · '+(phoneDiag.visionStep||'')+' · '+(phoneDiag.ocrStep||'');return {state:(gemini||ocr)?'pass':'missing',reason:why,step:'Gemini screenshot API / أمر /ocr'};});
+  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'MISSING: بيانات الأفعال غير متاحة',step:'AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});return {state:miss.length?'fail':'pass',reason:'الموجود: '+(have.join('، ')||'لا يوجد')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد'),step:'أفعال AgentCore / NovaAccessibilityService'};});
+  phoneCheck('٧ التحقق بعد الفعل',function(){return phoneDiag&&phoneDiag.verifyAfterAction?{state:'pass',reason:phoneDiag.verifyDetail,step:'انتظار استقرار الشاشة ثم مقارنة قبل/بعد'}:{state:'fail',reason:'الحلقة لا تثبت تغير الشاشة بعد الفعل',step:'AgentCore'};});
+  phoneRows.forEach(function(r){var why=r.state.toUpperCase()+': '+r.reason+' · الخطوة: '+r.step+' · '+r.ms+'ms';DGRES[r.n]={state:r.state,ok:r.state==='pass',grey:r.state==='missing',why:why,ms:r.ms,q:r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms',prov:'phone'};dgDot(r.n,r.state,why,'',r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms');try{DG.add('phone',r.state.toUpperCase()+' '+r.n,why);}catch(e){}});
+  var pp=phoneRows.filter(function(r){return r.state==='pass'}).length,pf=phoneRows.filter(function(r){return r.state==='fail'}).length,pm=phoneRows.filter(function(r){return r.state==='missing'}).length,pt=Date.now()-phoneStarted;
+  var phoneSummary='تحكم الهاتف: '+pp+' pass · '+pf+' fail · '+pm+' missing · '+pt+'ms';
+  window.__phoneDiagSummary=phoneSummary;
+  dgDot('ملخص تحكم الهاتف',pf?'fail':(pm?'missing':'pass'),phoneSummary,'',pt+'ms');
+  var phid='dgt_';for(var ph=0;ph<'ملخص تحكم الهاتف'.length;ph++)phid+='ملخص تحكم الهاتف'.charCodeAt(ph).toString(36)+'_';var phrow=document.getElementById(phid);if(phrow&&box)box.insertBefore(phrow,box.firstChild);
 
   await dgSkills();
   if(DGOPT.heavy){await dgProbes();}
