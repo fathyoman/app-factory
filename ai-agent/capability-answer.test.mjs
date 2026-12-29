@@ -46,7 +46,8 @@ const ready = {
     { id: 'read_screen', title: 'قراءة الشاشة', need: 'accessibility', state: 'ready', step: '' },
     { id: 'wifi_passwords', title: 'باسوردات الواي فاي', need: 'root', state: 'needs_root', step: 'محتاج روت' }
   ],
-  summary: { ready: 3, needs_root: 1 }
+  summary: { ready: 3, needs_root: 1 },
+  transports: { wireless_debugging: { paired: true, connected: true }, shizuku: { ready: false }, root: { ready: false }, accessibility: { enabled: true } }
 };
 
 const unpaired = {
@@ -54,12 +55,29 @@ const unpaired = {
     { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'needs_setup', step: 'شغّل التصحيح اللاسلكي واربط الجهاز' },
     { id: 'read_screen', title: 'قراءة الشاشة', need: 'accessibility', state: 'needs_setup', step: 'شغّل خدمة الوصول' }
   ],
-  summary: { needs_setup: 2 }
+  summary: { needs_setup: 2 },
+  transports: { wireless_debugging: { paired: false, connected: false }, shizuku: { ready: false }, root: { ready: false }, accessibility: { enabled: false } }
+};
+
+const shizukuOnly = {
+  capabilities: [
+    { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'ready', step: '' }
+  ],
+  summary: { ready: 1 },
+  transports: { wireless_debugging: { paired: false, connected: false }, shizuku: { ready: true }, root: { ready: false }, accessibility: { enabled: false } }
+};
+
+const rootOnly = {
+  capabilities: [
+    { id: 'grant_permission', title: 'منح صلاحية لتطبيق', need: 'shell', state: 'ready', step: '' }
+  ],
+  summary: { ready: 1 },
+  transports: { wireless_debugging: { paired: false, connected: false }, shizuku: { ready: false }, root: { ready: true }, accessibility: { enabled: false } }
 };
 
 /* ---- ١) الجسر شغال: السطر بيقول كده، ومش بيقول «مش مربوطة» ---- */
 const lineReady = run(ready);
-check(/جسر التصحيح اللاسلكي شغال/.test(lineReady), 'لما الجسر موصول، السطر بيقول إنه شغال');
+check(/جسر التصحيح اللاسلكي متصل/.test(lineReady), 'لما التصحيح اللاسلكي متصل، السطر بيقول الحقيقة');
 check(/2 قدرة من 2 شغالة/.test(lineReady), 'وبيقول كام قدرة شل شغالة من كام');
 check(/شغالة: 3 من 4/.test(lineReady), 'وبيقول الإجمالي الحقيقي من السجل');
 check(!/مش مربوطة/.test(lineReady), 'ومابيقولش «مش مربوطة»');
@@ -68,11 +86,19 @@ check(/جسر التصحيح اللاسلكي هو الأساسي/.test(lineRead
 
 /* ---- ٢) الجسر مش موصول: بيقول السبب والخطوة، مش «مش موجودة» ---- */
 const lineOff = run(unpaired);
-check(/مش موصول/.test(lineOff), 'لما الجسر مش موصول، السطر بيقول كده صريح');
+check(/مفيش جسر شل متصل/.test(lineOff), 'لما مفيش ناقل شل متصل، السطر بيقول كده صريح');
 check(/شغّل التصحيح اللاسلكي/.test(lineOff), 'وبيقول الخطوة اللي تتحل بيها');
 check(!/مش موجودة/.test(lineOff), 'ومابيقولش إن القدرة مش موجودة');
 
-/* ---- ٣) مفيش سجل (نسخة قديمة): مفيش تخمين ---- */
+/* ---- ٣) READY عبر Shizuku أو root لا يتسمّى تصحيحًا لاسلكيًا ---- */
+const lineShizuku = run(shizukuOnly);
+check(/Shizuku متاح كجسر احتياطي/.test(lineShizuku), 'لو Shizuku هو الناقل، يتسمّى باسمه');
+check(!/جسر التصحيح اللاسلكي متصل/.test(lineShizuku), 'Shizuku لا يتسجّل كأنه تصحيح لاسلكي');
+const lineRoot = run(rootOnly);
+check(/الروت متاح كجسر احتياطي/.test(lineRoot), 'لو الروت هو الناقل، يتسمّى باسمه');
+check(!/جسر التصحيح اللاسلكي متصل/.test(lineRoot), 'الروت لا يتسجّل كأنه تصحيح لاسلكي');
+
+/* ---- ٤) مفيش سجل (نسخة قديمة): مفيش تخمين ---- */
 const lineNone = run(null);
 check(lineNone === '', 'من غير سجل، مفيش سطر مخترع — البرومبت بيفضل زي ما هو');
 
