@@ -2172,7 +2172,7 @@
       "label": "'+(chosen?'شغال — ده المختار':'شغّل ده')+'",
       "handler": "catRun(\\''+r.id+'\\')",
       "where": "'+(chosen?'شغال — ده المختار':'شغّل ده')+'",
-      "line": 2441,
+      "line": 2445,
       "keys": [
         "زرار",
         "زر"
@@ -2184,7 +2184,7 @@
       "label": "احذف",
       "handler": "catDelete(\\''+r.id+'\\')",
       "where": "احذف",
-      "line": 2442,
+      "line": 2446,
       "keys": [
         "زرار",
         "زر"
@@ -2196,7 +2196,7 @@
       "label": "نزّل '+r.sizeLabel+'",
       "handler": "catDownload(\\''+r.id+'\\')",
       "where": "نزّل '+r.sizeLabel+'",
-      "line": 2444,
+      "line": 2448,
       "keys": [
         "زرار",
         "زر"
@@ -2208,7 +2208,7 @@
       "label": "جرّب",
       "handler": "event.stopPropagation();nvCatProve(\\''+r.id+'\\')",
       "where": "جرّب",
-      "line": 2665,
+      "line": 2669,
       "keys": [
         "زرار",
         "زر"
@@ -2220,7 +2220,7 @@
       "label": "نزّل '+r.sizeLabel+'",
       "handler": "event.stopPropagation();catDownload(\\''+r.id+'\\')",
       "where": "نزّل '+r.sizeLabel+'",
-      "line": 2668,
+      "line": 2672,
       "keys": [
         "زرار",
         "زر"
@@ -3038,7 +3038,7 @@
       "label": "'+t.label+' · '+t.model+'",
       "handler": "brainPick(\\''+t.tier+'\\')",
       "where": "'+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي",
-      "line": 2251,
+      "line": 2253,
       "keys": [
         "زرار",
         "زر"

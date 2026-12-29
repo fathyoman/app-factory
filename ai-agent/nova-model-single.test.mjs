@@ -229,10 +229,11 @@ test('لو المحرك ماردّش على الموديل المختار، catR
 });
 
 /* --- ١٤) القايمتين بترتسموا من قيمة واحدة محسوبة مرة واحدة (سباق ١٠:١٨) --- */
-test('رسمة واحدة nvBrainPaint هي اللي بترسم القايمتين من قيمة واحدة', () => {
+test('رسمة واحدة nvBrainPaint هي اللي بترسم القايمة من قيمة واحدة', () => {
   const paint = sliceFn('nvBrainPaint');
   assert.match(paint, /var v=String\(sel\|\|nvBrainSel\(\)\)/, 'الرسمة مابتقراش الاختيار مرة واحدة');
-  assert.match(paint, /brainTierRow\(t,v,_run\)/, 'صفوف المستويات مش بترسم من نفس القيمة');
+  /* ٢٩ ديسمبر: صفوف المستويات اتشالت من الشاشة والماركب، فالرسمة مابقتش تقرا مكانها أصلًا. */
+  assert.doesNotMatch(paint, /brainTiers/, 'الرسمة لسه بتقرا مكان صفوف المستويات');
   assert.match(paint, /brainAllRender\(v\)/, 'الكتالوج مش بترسم من نفس القيمة');
   const ref = sliceFn('brainRefresh');
   assert.match(ref, /nvBrainPaint\(_sel\)/, 'brainRefresh مابيرسمش بالرسمة الواحدة');
@@ -276,11 +277,12 @@ test('المختار اللي مش نازل عنده زرار «نزّل» عل�
   assert.doesNotMatch(off, /catDownload\(/, 'زرار تنزيل ظهر على صف مش مختار');
 });
 
-test('سطر الحالة فيه زرار تنزيل للمختار غير المنزّل', () => {
+test('سطر الحالة فيه زرار «نزّل الموديل» للمختار غير المنزّل', () => {
   const ref = sliceFn('brainRefresh');
-  assert.match(ref, /_b\.textContent='نزّل '/, 'سطر الحالة مافيهوش زرار تنزيل');
+  assert.match(ref, /_b\.textContent='نزّل الموديل'/, 'سطر الحالة مافيهوش زرار تنزيل');
   assert.match(ref, /catDownload\(_cid\)/, 'زرار سطر الحالة مش بينزّل موديل الكتالوج');
   assert.match(ref, /brainDl\(\)/, 'زرار سطر الحالة مش بينزّل حجم');
+  assert.doesNotMatch(ref, /نزّل الحجم/, 'الزرار لسه بيقول نزّل الحجم');
 });
 
 /* --- ١٥) التنزيل بيحدّث القايمتين (مش الكتالوج بس) --- */

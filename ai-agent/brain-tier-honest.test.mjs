@@ -36,11 +36,16 @@ else bad('the row has no "not right now" case');
 if (row.includes('مش هيتشغّل على الجهاز ده')) ok('the row says it in words');
 else bad('the row does not say "not on this phone"');
 
-/* 3. the line under the list says the same, for the chosen tier */
+/* 3. the line under the list: one model name, and no RAM verdict of its own
+   ٢٩ ديسمبر (فتحي): «حكم واحد بس» + «سطر المختار بيعرض اسم غير المعرّف». حكم الرام بقى على صف
+   الموديل نفسه بلونه الثابت، والسطر بيقول اسم المختار وحالة المحرك — من غير حكم تاني ولا وعد. */
 const refresh = PAGE.slice(PAGE.indexOf('function brainRefresh('), PAGE.indexOf('function brainDl('));
-if (refresh.includes("j.ramVerdict==='never'") && refresh.includes('مش هيتشغّل على الجهاز ده'))
-  ok('the note says the chosen tier will not run here');
-else bad('the note still promises a slower answer for a tier the phone cannot hold');
+/* السطر نفسه (من حساب nt لحد كتابته في note) — مش بلوك التفاصيل تحت، اللي بيعرض الأرقام كاملة. */
+const noteSlice = refresh.slice(refresh.indexOf('var nt=brainNowLine'), refresh.indexOf('note.textContent=nt'));
+if (!/ramVerdict/.test(noteSlice)) ok('the note carries no RAM verdict of its own');
+else bad('the note still appends a RAM verdict of its own');
+if (refresh.includes('brainNowLine(j,brainSelTier(j))')) ok('the note is the one-model line');
+else bad('the note is not the one-model line');
 if (!/هيشتغل، بس بيقرأ من المساحة/.test(refresh)) ok('the old "it will run, slower" promise is gone');
 else bad('the old promise is still there');
 

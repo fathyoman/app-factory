@@ -57,7 +57,7 @@ function world(store) {
   ctx.window = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(block() + '\n' + fn('brainTierRow'), ctx);
+  vm.runInContext(block() + '\n' + fn('brainTierRow') + '\n' + fn('catB') + '\n' + fn('catRaw') + '\n' + fn('catModelById'), ctx);
   return { ctx, data };
 }
 
@@ -94,20 +94,24 @@ test('الترتيب ما بيتغيّرش بالاختيار: نفس الصفو
   assert.equal(order('auto'), '4b,1.7b,0.6b');
 });
 
-test('السطر بيقول المختار واللي بيرد فعلاً لما يختلفوا', () => {
+test('اسم واحد في السطر: المختار، واللي مش من الستة بيتقال عليه قديم', () => {
+  /* ٢٩ ديسمبر (فتحي): «سطر المختار بيعرض اسم غير المعرّف — لازم يبقوا نفس الموديل».
+     الاختيار القديم (مستوى مش من الستة) بيتقال عليه قديم، ومفيش اسم موديل تاني في السطر. */
   const w = world({ aiBrainTier: '4b' });
   const line = w.ctx.brainNowLine(status(), '4b');
   assert.match(line, /المختار: قوي/);
-  assert.match(line, /مش نازل/);
-  assert.match(line, /بيرد دلوقتي: متوسط/);
+  assert.match(line, /قديم، مش من الستة/);
+  assert.doesNotMatch(line, /بيرد دلوقتي/, 'لسه فيه اسم تاني في السطر');
+  assert.doesNotMatch(line, /متوسط/, 'اسم اللي بيرد لسه بيدخل السطر');
 });
 
-test('المختار النازل: السطر بيقول إنه هو اللي بيرد', () => {
-  const w = world({ aiBrainTier: '1.7b' });
-  const line = w.ctx.brainNowLine(status(), '1.7b');
-  assert.match(line, /المختار: متوسط/);
-  assert.match(line, /بيرد دلوقتي: نفسه/);
-  assert.doesNotMatch(line, /مش نازل/);
+test('المختار من الستة: السطر بيسميه باسمه ومش بيقول قديم', () => {
+  const w = world({ aiBrainTier: 'cat:gemma-3-4b' });
+  w.ctx.NovaCatalog = { allModels: () => [{ id: 'gemma-3-4b', name: 'Gemma 3 4B' }], shownIds: () => ['gemma-3-4b'] };
+  const line = w.ctx.brainNowLine(status(), 'cat:gemma-3-4b');
+  assert.match(line, /المختار: Gemma 3 4B/);
+  assert.doesNotMatch(line, /قديم/);
+  assert.doesNotMatch(line, /متوسط/);
 });
 
 test('الصف المختار بيتعلّم «on» حتى لو ملفه مش نازل', () => {
@@ -127,7 +131,10 @@ test('الصف اللي مش مختار مالوش علامة، حتى لو هو
   assert.match(row, /المحرك شغّال على ده دلوقتي، بس مش هو المختار/);
 });
 
-test('الصفحة مابقتش بترتّب الصفوف بالاختيار (السبب اللي كان بيحرّكها)', () => {
+test('الصفحة مابقتش بترتّب صفوف بالاختيار، والقايمة مابقتش جاية من الجسر', () => {
+  /* ٢٩ ديسمبر: صفوف المستويات اتشالت من الشاشة، فمفيش ترتيب بالاختيار أصلًا.
+     القايمة الوحيدة هي الستة، وترتيبها جاي من الكتالوج. */
   assert.doesNotMatch(page, /NovaTiers\.sort\(/);
-  assert.match(page, /brainOrder\(j\.tiers\)/);
+  assert.doesNotMatch(page, /brainOrder\(j\.tiers\)/, 'الصفحة لسه بترسم صفوف الجسر');
+  assert.match(page, /brainAllRender\(v\)/, 'القايمة مش جاية من الكتالوج');
 });

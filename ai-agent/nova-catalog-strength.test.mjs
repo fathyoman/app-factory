@@ -83,13 +83,12 @@ test('كل صف فيه الاسم والحجم وحالة اللياقة، وا�
   assert.ok(never.every((r) => r.verdictWhy.includes('رام')), 'سبب الرفض مش مكتوب');
 });
 
-test('شاشة «حجم الموديل» فيها القايمة الكاملة تحت التلاتة المثبتين', () => {
-  assert.ok(PAGE.includes('id="brainTiers"'), 'التلاتة المثبتين مش موجودين');
-  assert.ok(PAGE.includes('id="brainAllModels"'), 'مكان القايمة الكاملة مش موجود');
+test('شاشة الموديلات فيها الستة بس — التلاتة القديمة اتشالت خالص', () => {
+  /* ٢٩ ديسمبر (فتحي): «التلاتة القديمة تتشال من قايمة الموديلات خالص». مكانها بقى شاشة المساحة. */
+  assert.ok(!PAGE.includes('id="brainTiers"'), 'التلاتة القديمة لسه ليها بلوك في الصفحة');
+  assert.ok(!PAGE.includes('التلاتة القديمة'), 'لسه فيه كلام عن التلاتة القديمة في قايمة الموديلات');
+  assert.ok(PAGE.includes('id="brainAllModels"'), 'مكان قايمة الستة مش موجود');
   assert.ok(PAGE.includes('function brainAllRender('), 'دالة رسم القايمة مش موجودة');
-  const tiers = PAGE.indexOf('id="brainTiers"');
-  const all = PAGE.indexOf('id="brainAllModels"');
-  assert.ok(tiers > 0 && all > tiers, 'القايمة الكاملة مش تحت التلاتة المثبتين');
   /* ٢٧ ديسمبر: الرسم كله بقى من مكان واحد — nvBrainPaint بترسم المستويات والكتالوج بنفس القيمة،
      وbrainRefresh وcatRefresh بينادوها. مفيش رسم لقايمة لوحدها من التخزين. */
   assert.ok(PAGE.includes('function nvBrainPaint('), 'دالة الرسم الواحدة مش موجودة');

@@ -153,11 +153,11 @@ test('من غير دليل من الجسر مابيقولش «مش منزّل»'
 test('التوصية من الستة المعروضين، والفرق بين «ينفع» و«دلوقتي» مكتوب', () => {
   const p = N.pick(HIS_PHONE);
   assert.equal(p.best.name, 'Qwen3.5 4B');
-  assert.equal(p.best.verdictKind, 'needs-ram');
-  /* ٢٩ ديسمبر: التوصية من الستة المعروضين بس. كلهم فوق الرام الفاضية على التليفون ده (2.29 جيجا)،
-     فمفيش «يشتغل دلوقتي» — والسطر بيقول إنه محتاج يفضّي رام، بدل ما يرشّح موديل مش معروض. */
+  /* اللون بقى مثبّت على الموديل (٢٩ ديسمبر)، فـQwen3.5 4B «ينفع» دايمًا مهما كانت رام اللحظة. */
+  assert.equal(p.best.verdictKind, 'fits');
+  /* والتوصية من الستة بس: كلهم فوق الرام الفاضية على التليفون ده، فمفيش «يشتغل دلوقتي». */
   assert.equal(p.now, null, 'رشّح موديل «يشتغل دلوقتي» من بره الستة');
-  assert.ok(p.note.includes('Qwen3.5 4B') && p.note.includes('تفضّي رام'), 'السطر مش بيقول المطلوب');
+  assert.ok(p.note.includes('Qwen3.5 4B'), 'السطر مش بيقول أنسب موديل');
   assert.ok(N.shown().some((m) => m.id === p.best.id), 'رشّح موديل مش في الستة المعروضين');
 });
 
@@ -268,7 +268,10 @@ test('الصف المرسوم بيقول «محتاج تفضّي رام» مش �
   const dev = ctx.NovaCatalog.device({ model: '25078PC3EG', totalMemMb: 7665, availRamMb: 2187, freeDiskMb: 10466 });
   const r = ctx.NovaCatalog.row(byName(ctx.NovaCatalog.catalog(), 'Qwen3.5 4B'), dev);
   const html = ctx.catRowHtml(r);
-  assert.ok(html.includes('محتاج تفضّي رام'), 'الصف مش بيقول الحالة الصح');
+  /* ٢٩ ديسمبر: اللون والحكم مثبّتين على الموديل — Qwen3.5 4B «ينفع على جهازك» مهما كانت رام
+     اللحظة، والأرقام (الفاضي دلوقتي) بتتقال في نفس السطر كشرح. */
+  assert.ok(html.includes('ينفع على جهازك'), 'الصف مش بيقول حكم الموديل الثابت');
+  assert.ok(html.includes('الفاضي دلوقتي'), 'الصف مش بيقول أرقام اللحظة');
   assert.ok(!html.includes('مش هينفع'), 'الصف بيرفض موديل جهازه يشيله');
   assert.ok(ctx.catColor('needs-ram') !== ctx.catColor('never'), 'الحالتين بنفس اللون');
 });

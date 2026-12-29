@@ -52,7 +52,7 @@ function screen(store, json) {
   ctx.globalThis = ctx;
   const code = ['brainB', 'brainClean', 'brainHuman', 'nvBrainSel', 'nvBrainSetSel', 'nvBrainRevert',
     'nvBrainSelName', 'nvCatSelName', 'brainSelTier', 'brainOrder', 'brainNowLine', 'brainSmallestFit',
-    'brainTierInfo', 'nvBridgeChosen', 'nvRepaintAll', 'nvSelRollback', 'nvTierReconcile', 'brainStuck', 'brainRefresh']
+    'brainTierInfo', 'nvBridgeChosen', 'nvRepaintAll', 'nvSelRollback', 'nvTierReconcile', 'brainStuck', 'brainRefresh', 'catB']
     .map((n) => sliceFn(n)).join('\n');
   vm.createContext(ctx);
   ctx.NovaBrain = { statusJson: () => JSON.stringify(json) };
@@ -91,22 +91,26 @@ test('المستوى المطلوب اللي مش قادر يشتغل هو ال�
   assert.equal(store.aiBrainTier, '4b', 'طلب المستخدم ضاع لصالح اللي بيرد');
 });
 
-test('المختار واللي بيرد سطرين منفصلين لما يختلفوا، والاختلاف نقطة مش سطر', () => {
+test('السطر: المختار فوق، وحالة المحرك تحته، ومفيش اسم موديل تاني', () => {
+  /* ٢٩ ديسمبر (فتحي): سطر المختار كان بيعرض اسم غير المعرّف. القاعدة الجديدة: اسم واحد في السطر
+     (المختار نفسه)، وسطر تاني لحالة المحرك بس — من غير اسم تاني ولا علامة اختلاف. */
   const store = { aiBrainTier: '4b' };
   const h = screen(store, status({ tierAuto: false, tierWanted: '4b', runTier: '1.7b' }));
-  const line = h.ctx.brainNowLine(status({ runTier: '1.7b' }), '4b');
-  const parts = String(line).split('\n');
-  assert.equal(parts.length, 2, 'السطرين اتدمجوا في سطر واحد');
-  assert.match(parts[0], /^المختار: قوي/);
-  assert.match(parts[1], /^• بيرد دلوقتي: متوسط/, 'الاختلاف مالوش علامة على السطر');
-});
-
-test('لما المختار هو اللي بيرد: سطرين من غير أي علامة', () => {
-  const store = { aiBrainTier: '1.7b' };
-  const h = screen(store, status({ tierAuto: false, runTier: '1.7b' }));
-  const line = String(h.ctx.brainNowLine(status({ runTier: '1.7b' }), '1.7b'));
+  const line = String(h.ctx.brainNowLine(status({ runTier: '1.7b' }), '4b'));
   const parts = line.split('\n');
   assert.equal(parts.length, 2, 'عدد السطور مش ٢');
+  assert.match(parts[0], /^المختار: قوي/);
+  assert.match(parts[1], /^المحرك (شغّال|مش شغّال دلوقتي)/, 'السطر التاني مش حالة المحرك');
+  assert.doesNotMatch(line, /متوسط/, 'اسم تاني دخل السطر');
+});
+
+test('لما المختار شغال: سطرين من غير أي علامة اختلاف', () => {
+  const store = { aiBrainTier: '1.7b' };
+  const h = screen(store, status({ tierAuto: false, runTier: '1.7b' }));
+  const line = String(h.ctx.brainNowLine(status({ runTier: '1.7b', ready: true, engineReady: true }), '1.7b'));
+  const parts = line.split('\n');
+  assert.equal(parts.length, 2, 'عدد السطور مش ٢');
+  assert.match(parts[1], /المحرك شغّال\./);
   assert.doesNotMatch(line, /•/, 'فيه علامة اختلاف والاتنين متفقين');
 });
 

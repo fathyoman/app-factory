@@ -23,11 +23,37 @@
      القايمة هنا مكان واحد، والشاشة بترسمها — مش قايمة مكتوبة بالإيد في HTML. */
   var SHOWN_IDS = ['qwen3-5-4b', 'ministral-3-3b', 'jais-3-3-7b', 'gemma-3-4b', 'qwen3-14b', 'gemma-4-12b'];
 
+  /* اللون مثبّت على الموديل، مش محسوب من رام الجهاز (٢٩ ديسمبر، فتحي):
+     «اللون يتحدد بالموديل نفسه ثابت». أخضر = بيشتغل على ٨ جيجا · برتقالي = محتاج تفضّي رام ·
+     أحمر = محتاج ١٦ جيجا أو أكتر. القياس بيشرح الأرقام، ومش بيغيّر اللون. */
+  var TIER_OF_ID = {
+    'qwen3-5-4b': 'fits',
+    'ministral-3-3b': 'fits',
+    'jais-3-3-7b': 'needs-ram',
+    'gemma-3-4b': 'needs-ram',
+    'qwen3-14b': 'never',
+    'gemma-4-12b': 'never'
+  };
+
+  function fixedTier(id) { return TIER_OF_ID[id] || 'fits'; }
+
   var GB = 1000 * 1000 * 1000;
 
-  function catalog() {
+  /* الكتالوج اللي التطبيق بيشتغل بيه = الستة بس (٢٩ ديسمبر، فتحي).
+     البيانات الكاملة (٥٦) فضلت في الملف عشان الشاشة تعرف تعرض اسم/حجم اختيار قديم،
+     بس مفيش مسار اختيار أو توصية أو قياس بيقرا منها. */
+  function allModels() {
     var c = root.NOVA_CATALOG || (typeof NOVA_CATALOG !== 'undefined' ? NOVA_CATALOG : null);
     return (c && c.models) || [];
+  }
+
+  /* البيانات الكاملة فضلت للعرض بس: الشاشة بتعرف تعرض اسم وحجم اختيار قديم.
+     كل دالة اختيار/توصية/قياس تحت بتقرا من choices() — الستة. */
+  function catalog() { return allModels(); }
+
+  function choices() {
+    var ids = SHOWN_IDS;
+    return allModels().filter(function (m) { return ids.indexOf(m.id) >= 0; });
   }
 
   /* «4.7B» → 4.7. لموديل MoE بناخد البارامترات الفعّالة، لأن ده اللي بيتحسب في الرد:
@@ -149,6 +175,13 @@
     return { kind: 'fits', label: 'ينفع على جهازك دلوقتي', why: 'الرام والمساحة كفاية دلوقتي.' };
   }
 
+  /* نص الحكم لكل لون — واحد، ومفيش «هيشتغل دلوقتي» جنبه «اقفل تطبيقات». */
+  var LABEL_OF = {
+    fits: 'ينفع على جهازك',
+    'needs-ram': 'محتاج تفضّي رام',
+    never: 'مش هيتشغّل على ٨ جيجا'
+  };
+
   var LICENSE_LABEL = {
     'apache-2.0': 'Apache-2.0 — استخدام تجاري عادي',
     mit: 'MIT — استخدام تجاري عادي',
@@ -167,7 +200,10 @@
   /* الصف اللي الشاشة بترسمه. */
   function row(m, dev) {
     var link = linkOf(m);
-    var v = verdict(m, dev);
+    /* الحكم اللي بيتعرض = تصنيف الموديل الثابت. أرقام الجهاز بتفضل في verdictWhy كشرح. */
+    var measured = verdict(m, dev);
+    var kind = fixedTier(m.id);
+    var v = { kind: kind, label: LABEL_OF[kind] || measured.label, why: measured.why };
     var d = dev || {};
     /* الدليل من الجسر بس: لو الجسر مابلّغش عن المنزّل، الحالة بتقول «مفيش دليل» بدل «مش منزّل». */
     var installKnown = !!(d.installed && typeof d.installed === 'object');
@@ -243,15 +279,12 @@
   }
 
   /* الستة المعروضين، بترتيب الكتالوج نفسه (من الأضعف للأقوى). */
-  function shown() {
-    var ids = SHOWN_IDS;
-    return sorted().filter(function (m) { return ids.indexOf(m.id) >= 0; });
-  }
+  function shown() { return choices(); }
 
   /* اللي في القايمة ومش موجود في الكتالوج: بيتقال في الشاشة، مش بيتخبّى. */
   function shownMissing() {
     var have = {};
-    catalog().forEach(function (m) { have[m.id] = 1; });
+    allModels().forEach(function (m) { have[m.id] = 1; });
     return SHOWN_IDS.filter(function (id) { return !have[id]; });
   }
 
@@ -281,8 +314,8 @@
   function pick(dev) {
     /* التوصية من الستة المعروضين بس: القايمة المعروضة = القايمة اللي بيتوصّى منها.
        كتالوج قديم من غير الستة بيرجع للكتالوج كله بدل توصية فاضية. */
-    var base = shown();
-    if (!base.length) { base = catalog(); }
+    var base = choices();
+    if (!base.length) { base = allModels(); }
     var list = base.filter(function (m) { return !!linkOf(m); });
     var withDevice = list.map(function (m) { return { m: m, v: verdict(m, dev) }; });
     var runnable = withDevice.filter(function (x) { return x.v.kind === 'fits' || x.v.kind === 'needs-ram'; }).map(function (x) { return x.m; });
@@ -311,7 +344,10 @@
 
   root.NovaCatalog = {
     SYSTEM_RESERVE_BYTES: SYSTEM_RESERVE_BYTES,
+    allModels: allModels,
     catalog: catalog,
+    choices: choices,
+    fixedTier: fixedTier,
     sorted: sorted,
     tierOf: tierOf,
     tierLabel: function (t) { return TIER_LABEL[t] || ''; },
