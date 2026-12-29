@@ -11,8 +11,14 @@
  */
 package com.builder.htmlapp;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class KemetoneG2PCheck {
 
@@ -130,8 +136,66 @@ public final class KemetoneG2PCheck {
                 "التشكيل بيحافظ على علامات الوقف");
         check(KemetoneArabicTashkeel.applyEgyptian("والسوق") .equals("والسُّوق"),
                 "قاعدة الواو بتضيف تشكيل للكلمة المركبة لما أصلها معروف");
-        check(KemetoneArabicTashkeel.applyEgyptian("اسم غير معروف").equals("اسم غير معروف"),
+        check(KemetoneArabicTashkeel.applyEgyptian("قشطبيط مستوخ").equals("قشطبيط مستوخ"),
                 "الكلمة غير الموجودة في القاموس بتفضل زي ما هي بدل تخمين تشكيل غلط");
+
+        /* ---- the lexicon is big enough that espeak stops guessing ----
+         * الحجم لوحده مش دليل، بس المعجم الصغير كان السبب الحقيقي ورا النطق «المقبول»:
+         * الكلمة اللي مش في المعجم بتعدي زي ما هي، فالمحرك يخمّن حركاتها. */
+        check(KemetoneArabicTashkeel.size() >= 5000,
+                "المعجم فيه " + KemetoneArabicTashkeel.size() + " مدخل (المطلوب ٥٠٠٠ على الأقل)");
+
+        String[] sample = {"دلوقتي", "خد", "هات", "مفيش", "برضه", "كمان", "لسه", "إمبارح",
+                "بكرة", "الشاحن", "المطبخ", "الفلوس", "الجيران", "الشغل", "المستشفى",
+                "العربية", "الأتوبيس", "المدرسة", "عايز", "إزاي"};
+        int markedSample = 0;
+        StringBuilder unmarked = new StringBuilder();
+        for (String word : sample) {
+            String shown = KemetoneArabicTashkeel.applyEgyptian(word);
+            if (!shown.equals(word) && shown.length() > word.length()) { markedSample++; }
+            else { unmarked.append(' ').append(word); }
+        }
+        check(markedSample == sample.length,
+                "عينة ٢٠ كلمة شائعة رجعت مشكّلة: " + markedSample + "/" + sample.length + unmarked);
+        check("إِزَّيَّكْ".equals(KemetoneArabicTashkeel.applyEgyptian("إزيك")),
+                "إزيك اتشكلت بالحركات المصرية الصح");
+        check("دِلْوَقْتي".equals(KemetoneArabicTashkeel.applyEgyptian("دلوقتي")),
+                "دلوقتي اتشكلت بالحركات المصرية الصح");
+        check("الْفُلُوس".equals(KemetoneArabicTashkeel.applyEgyptian("الفلوس")),
+                "الفلوس جابت ال التعريف بالحركة الصح");
+
+        /* ---- every reviewed entry really loaded, and its letters match its marks ---- */
+        if (args.length > 0) {
+            File source = new File(args[0], "native-tts/KemetoneArabicTashkeel.java");
+            int puts = 0;
+            int wrongLetters = 0;
+            String firstWrong = "";
+            Pattern put = Pattern.compile("put\\(\"([^\"]+)\", \"([^\"]+)\"\\);");
+            try (BufferedReader r = new BufferedReader(
+                    new InputStreamReader(new FileInputStream(source), "UTF-8"))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    Matcher m = put.matcher(line.trim());
+                    if (!m.matches()) { continue; }
+                    puts++;
+                    if (!KemetoneArabicTashkeel.skeleton(m.group(1))
+                            .equals(KemetoneArabicTashkeel.skeleton(m.group(2)))) {
+                        if (wrongLetters == 0) { firstWrong = m.group(1) + " / " + m.group(2); }
+                        wrongLetters++;
+                    }
+                }
+            } catch (Exception e) {
+                check(false, "مش قادر يقرا ملف المعجم: " + e);
+            }
+            check(puts > 0 && puts == KemetoneArabicTashkeel.size(),
+                    "كل المداخل في الملف اتحملت في الخريطة: " + puts + " في الملف، "
+                            + KemetoneArabicTashkeel.size() + " في الخريطة");
+            check(wrongLetters == 0,
+                    "حروف كل مدخل مطابقة لمشكّله (" + wrongLetters + " غلط"
+                            + (firstWrong.isEmpty() ? "" : ": " + firstWrong) + ")");
+        } else {
+            System.out.println("SKIP: عدد المداخل في الملف اتخطى — مفيش مسار ريبو");
+        }
 
         /* ---- sentence boundaries and punctuation pauses ---- */
         java.util.List<KemetoneSpeechText.Segment> segments =
