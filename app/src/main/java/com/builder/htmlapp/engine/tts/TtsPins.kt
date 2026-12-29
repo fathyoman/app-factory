@@ -96,7 +96,7 @@ object TtsPins {
         ),
         defaultVoice = "arzcs_female",
         dir = "tts/tiny-voca",
-        note = "الـphonemizer جوّه الـAPK (libarzphon.so) والداتا أصل arz-esp.zip، فالنزيل ملفين بس. 24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل. " +
+        note = "المسار الفعلي NativeArz يستخدم libarzphon.so مع arz-esp.zip، ويطبق قاموس التشكيل المصري وتقسيم الوقفات 140/280ms قبل tiny-voca. 24 kHz mono، opset 17، 38 عملية قياسية بدون custom ops — الناتج deterministic فينفع كاش للجمل. " +
             "من config.json عند نفس الكوميت: vocab 84، أقصى 512 توكن و3000 فريم (حوالي 32 ثانية)، " +
             "والأصوات بترتيب [arzcs_male, arzcs_female] فالصوت رقمه index في القايمة."
     )
