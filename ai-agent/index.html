@@ -8132,14 +8132,14 @@ function capRegistryLine(){
   var caps=d.capabilities||[], sum=d.summary||{};
   var shell=caps.filter(function(c){return c.need==='shell';});
   var shellReady=shell.filter(function(c){return c.state==='ready';}).length;
-  var tr=d.transports||{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
-  var transportLine='';
-  if(wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
+  /* سجل قديم مابيبعتش transports: من غير دليل مانقولش «مفيش جسر» ولا نسمّي ناقل. */ var hasTr=!!(d.transports&&typeof d.transports==='object'),tr=hasTr?d.transports:{},wd=tr.wireless_debugging||{},sh=tr.shizuku||{},rt=tr.root||{};
+  var transportLine=!hasTr?(shellReady>0?'الناقل مش معروف (السجل مابيبعتش حالة التصحيح/الشيزوكو/الروت)':'مفيش جسر شل متصل دلوقتي'):'';
+  if(!transportLine&&wd.connected===true){transportLine='جسر التصحيح اللاسلكي متصل';}
   else if(sh.ready===true){transportLine='Shizuku هو الجسر المتاح الآن';}
   else if(rt.ready===true){transportLine='الروت هو الجسر المتاح الآن';}
   else if(wd.paired===true){transportLine='جسر التصحيح اللاسلكي مقترن لكنه مش متصل دلوقتي';}
-  else if(shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
-  else{transportLine='مفيش جسر شل متصل دلوقتي';}
+  else if(!transportLine&&shellReady>0){transportLine='فيه قدرات شل جاهزة، لكن سجل النسخة مش محدد الناقل';}
+  else if(!transportLine){transportLine='مفيش جسر شل متصل دلوقتي';}
   var out='التحكم في الموبايل: ';
   out+=transportLine+' · '+(shellReady>0?(shellReady+' قدرة من '+shell.length+' شغالة دلوقتي'):('قدرات الشل ('+shell.length+') واقفة'));
   out+=' · شغالة: '+(sum.ready||0)+' من '+caps.length;
@@ -8158,8 +8158,8 @@ function capRegistryLine(){
   else if(wd.paired===true){gates.push('التصحيح اللاسلكي مقترن وغير متصل');}
   if(sh.ready===true){gates.push(wd.connected===true?'Shizuku متاح كاحتياطي':'Shizuku هو الجسر المتاح الآن');}
   if(rt.ready===true){gates.push((wd.connected===true||sh.ready===true)?'الروت متاح كاحتياطي':'الروت هو الجسر المتاح الآن');}
-  if(!gates.length){gates.push('مفيش جسر شل متصل');}
-  out+=' · البوابات: '+gates.join('، ')+'.';
+  if(!gates.length&&hasTr){gates.push('مفيش جسر شل متصل');}
+  if(gates.length){out+=' · البوابات: '+gates.join('، ')+'.';}
   /* قدرات الصفحة (زي فحص الحزمة قبل تطبيقها) من الكود الحي. */
   try{var _pg=nvBundleGateLine();if(_pg){out+=' · '+_pg;}}catch(e){}
   var missing=caps.filter(function(c){return c.state!=='ready'&&c.step;}).slice(0,3);
