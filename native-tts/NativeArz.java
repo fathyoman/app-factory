@@ -311,7 +311,7 @@ public final class NativeArz {
                 short[] pcm;
                 synchronized (e) {
                     if (!speakGate.isCurrent(token)) { return; }
-                    pcm = synthesizeEgyptian(e, text, voiceId);
+                    pcm = synthesizeEgyptian(e, text, voiceId, true, token);
                 }
                 lastError = "";
                 /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
@@ -323,23 +323,20 @@ public final class NativeArz {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
                 lastInfo = "فشل: " + lastError;
             } finally {
+                if (speakGate.isCurrent(token)) { speakGate.finish(); }
                 done();
             }
         } }, "arz-speak").start();
     }
 
     /** Egyptian lexicon + punctuation-aware PCM assembly used by the live NativeArz path. */
-    private short[] synthesizeEgyptian(TinyVocaEngine e, String text, String voiceId) {
-        return synthesizeEgyptian(e, text, voiceId, true);
-    }
-
-    private short[] synthesizeEgyptian(TinyVocaEngine e, String text, String voiceId, boolean diacritize) {
+    private short[] synthesizeEgyptian(TinyVocaEngine e, String text, String voiceId, boolean diacritize, long token) {
         String marked = diacritize ? KemetoneArabicTashkeel.applyEgyptian(text) : text;
         List<KemetoneSpeechText.Segment> segments = KemetoneSpeechText.split(marked);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int rate = e.getSampleRate();
         for (KemetoneSpeechText.Segment segment : segments) {
-            if (!speakGate.running()) { throw new IllegalStateException("تم إلغاء النطق"); }
+            if (!speakGate.isCurrent(token)) { throw new IllegalStateException("تم إلغاء النطق"); }
             short[] part = e.synthesize(segment.text, voiceId);
             for (short sample : part) { bytes.write(sample & 0xff); bytes.write((sample >>> 8) & 0xff); }
             int silence = (int) ((long) rate * segment.pauseMs / 1000L);
@@ -359,7 +356,9 @@ public final class NativeArz {
      */
     @android.webkit.JavascriptInterface public void proveEgyptianSamples() {
         if (!isReady()) { lastError = "الموديل المصري مش جاهز"; return; }
-        if (!speakGate.tryStart()) { lastError = "فيه نطق شغال؛ أوقفه الأول"; return; }
+        final long proofToken = speakGate.startPreempting();
+        AudioTrack previous = track;
+        if (previous != null) { try { previous.pause(); previous.flush(); } catch (Throwable ignored) { } }
         new Thread(new Runnable() { public void run() {
             String[] sentences = {
                 "إزيك يا نوفا، عاملة إيه النهارده؟",
@@ -384,10 +383,10 @@ public final class NativeArz {
                     short[] before;
                     short[] after;
                     synchronized (e) {
-                        before = synthesizeEgyptian(e, sentences[i], voiceId, false);
+                        before = synthesizeEgyptian(e, sentences[i], voiceId, false, proofToken);
                         long beforeMsLocal = (System.nanoTime() - start) / 1000000L;
                         start = System.nanoTime();
-                        after = synthesizeEgyptian(e, sentences[i], voiceId, true);
+                        after = synthesizeEgyptian(e, sentences[i], voiceId, true, proofToken);
                         long afterMsLocal = (System.nanoTime() - start) / 1000000L;
                         beforeTimes[i] = beforeMsLocal;
                         afterTimes[i] = afterMsLocal;
@@ -412,7 +411,7 @@ public final class NativeArz {
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
             } finally {
-                speakGate.finish();
+                if (speakGate.isCurrent(proofToken)) { speakGate.finish(); }
                 done();
             }
         } }, "arz-five-proof").start();
