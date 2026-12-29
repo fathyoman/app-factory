@@ -16858,7 +16858,7 @@ function nvTurnPrompt(p){
     window.__nvTurnTimer=__nvWatch.start();
     window.__nvStream=function(tx){if(!tx){return;}window.__nvLastByteAt=Date.now();window.__nvPartialReply=String(tx);if(!tmText){tmText=Date.now();
       /* أول نص وصل: مهلة الـ٥ ثواني بتتشال، والرد بيكمل من غير قطع. */
-      if(window.__nvFirstTimer){try{clearTimeout(window.__nvFirstTimer);}catch(e){}window.__nvFirstTimer=null;}}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='';spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
+      if(window.__nvFirstTimer){try{clearTimeout(window.__nvFirstTimer);}catch(e){}window.__nvFirstTimer=null;}}clearInterval(tint);thinking.classList.remove('think');thinking.textContent=tx;chat.scrollTop=chat.scrollHeight;};var reply=null,lastErr='',nvTurnFailed=false;spokeThisReply=false;sqReset();window.__nvSpeakStream=false;window.__nvReqId=(window.__nvReqId||0)+1;window.__nvGroupTurn=false;window.__nvLastFailed='';window.__nvTailSpoke=false;window.__nvToolsRan=[];tmSend=Date.now();tmChunk=0;tmText=0;tmDisp=0;tmAudio=0;sqSegments=0;sqChars=0;sqTimingLogged=false;dbgAnswered='';dbgHttp=0;dbgRot='';if(window.Android&&Android.stopSpeaking){try{stopSpeech();}catch(e){}}
     var srcTag='من السحابة';var srcModel='';
     var bookCites=null,bookRefused=false,bookNote='';
     /* Only when his message asks for the books, and then they come first: if the walk finds nothing,
@@ -17085,6 +17085,7 @@ function nvTurnPrompt(p){
     /* المهلة ضربت: رسالة واحدة، والدور بيقفل. أي محاولة تانية بعد كده بتخلي الواحد يستنى دقيقة
        زيادة بعد ما الطلب اتلغى أصلًا. */
     if(nvTurnAborted()&&reply===null){
+      nvTurnFailed=true; /* رسالة المهلة ليست إجابة ناجحة؛ احتفظ بالطلب لإعادة المحاولة. */
       /* اللي وصل قبل القطع بيتحفظ في السياق قبل أي كلام عن الفشل. */
       var _kept=false;
       try{_kept=await nvKeepPartialReply('deadline abort');}catch(e){_kept=false;}
@@ -17256,13 +17257,14 @@ function nvTurnPrompt(p){
     }
     maybeSummarize();
   }catch(e){
+    if(!reply){nvTurnFailed=true;}
     window.__nvStream=null;nvLog('err',e.message);clearInterval(tint);thinking.classList.remove('think');thinking.textContent=nvErrLine(e);
   }
-  /* بعض أعطال الشبكة بترجع كخطأ عادي قبل ما الحارس يقفل الدور؛ احفظ الطلب في المسارين. */
-  try{if(!reply&&(lastErr||window.__nvLastFailed)&&String(window.__nvActiveUserText||'').trim()){nvFailedTurnSave(window.__nvActiveUserText,lastErr||window.__nvLastFailed);}}catch(e){}
+  /* أي دور انتهى من غير إجابة فعلية يحفظ الطلب، حتى لو سبب الفشل استثناء غير متوقع أو مهلة. */
+  try{if((nvTurnFailed||!reply)&&String(window.__nvActiveUserText||'').trim()){nvFailedTurnSave(window.__nvActiveUserText,lastErr||window.__nvLastFailed||window.__nvLastErrText||'request failed');}}catch(e){}
   window.__nvTurnDone=1;
-  /* لا تمسح الطلب المحفوظ إلا بعد وصول رد فعلي؛ الفشل يتركه متاحًا لعبارة «حاول تاني». */
-  try{if(reply){nvFailedTurnClear();window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}else{window.__nvRetryingFailedTurn=0;}}catch(e){}
+  /* رسالة الفشل ليست نجاحًا: لا تمسح الطلب الأصلي إلا بعد إجابة حقيقية من الموديل. */
+  try{if(reply&&!nvTurnFailed){nvFailedTurnClear();window.__nvActiveUserText='';window.__nvRetryingFailedTurn=0;}else{window.__nvRetryingFailedTurn=0;}}catch(e){}
   try{if(window.__nvTurnTimer){clearTimeout(window.__nvTurnTimer);}}catch(e){}
   clearInterval(tint);thinking.classList.remove('think');
   novaSetBusy(false);
