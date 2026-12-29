@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "94c89afb9e7f9d9427f114de5e6f55a4081f8f0f50c4b0dcb89f8f2e1e45595e",
+  "self_pin": "f28f2cf2ff8863c9b077c4676aa41a292028c5a080c1fad8d9fe41242d33a9d2",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "72296146b3d4fe19312ca3b4fca97757f3d4dbd83d05206a5a634216b4d0aa56",
-      "bytes": 2012823,
-      "lines": 24228
+      "sha256": "c0a9ca7c8d2e8c83fb61c8e2c3fba485de80761230c95432b2bae5f5869170fc",
+      "bytes": 2013049,
+      "lines": 24230
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -1132,6 +1132,12 @@
       "lines": 2972
     },
     {
+      "path": "ota/bundles/Nova-web-v215-b1393.zip",
+      "sha256": "da7f6859edc20d0393a07085c64902799a6746de81f18c24fc848b3be5213c96",
+      "bytes": 791940,
+      "lines": 3084
+    },
+    {
       "path": "ota/bundles/Nova-web-v23-b1313.zip",
       "sha256": "db498e1973e3ceb1578a06343eeff56548257504a61b9f9e5e8fafa7d6c95411",
       "bytes": 418757,
@@ -1559,7 +1565,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "b8ddef32d5811a5dc2a5ea1847bbe68c84f4373aa9bc8b35d51e58f7da7e6478",
+      "sha256": "f33d69d850b74ee312f0e7ea7d3937d72b166eca8e45fdde60d67f3283b7730d",
       "bytes": 241,
       "lines": 11
     },
@@ -1608,5 +1614,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "8ddcd353f50f75f96e49920617f10dfd04657040d3d0b609ac8280d62c127295"
+  "registry_sha256": "fe10e4658dc429dd145f87eaecb7903d228ba3e3e2a00fbab9393010377b40d7"
 }
