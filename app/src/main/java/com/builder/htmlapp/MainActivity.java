@@ -1742,6 +1742,53 @@ public class MainActivity extends Activity {
                     agentDone(task, true, out, false);
                 }}, "nova-agent").start();
             }
+            /** Read-only phone-control diagnostics. Does not request or change permissions. */
+            @JavascriptInterface public String phoneDiagJson() {
+                if (!isTrustedCaller()) return "{}";
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
+                    String enabled = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                    String component = new android.content.ComponentName(MainActivity.this, com.builder.htmlapp.NovaAccessibilityService.class).flattenToString();
+                    boolean serviceEnabled = enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).contains(component.toLowerCase(java.util.Locale.ROOT));
+                    o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
+                    o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
+                    java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null));
+                    o.put("allowCount", allow == null ? 0 : allow.size()); o.put("allowEmpty", allow == null || allow.isEmpty());
+                    String foreground = svc == null ? "" : svc.foregroundPackage();
+                    o.put("foregroundPackage", foreground == null ? "" : foreground);
+                    o.put("foregroundAllowed", foreground != null && allow != null && allow.contains(foreground));
+                    android.content.SharedPreferences model = getSharedPreferences("nova_model", MODE_PRIVATE);
+                    String key = model.getBoolean("allowGemini", true) ? model.getString("geminiKey", "") : "";
+                    boolean hasKey = key != null && !key.trim().isEmpty();
+                    o.put("geminiKeyPresent", hasKey); o.put("routerBefore", "OLLAMA");
+                    o.put("routerAfter", com.builder.htmlapp.engine.ModelRouter.choose("افتح واتساب", hasKey, foreground).name());
+                    String configuredUrl = model.getString("baseUrl", com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL);
+                    o.put("configuredLocalUrl", configuredUrl);
+                    o.put("localUrl", "http://127.0.0.1:11434");
+                    boolean alive = false; java.net.Socket socket = null;
+                    try { socket = new java.net.Socket(); socket.connect(new java.net.InetSocketAddress("127.0.0.1", 11434), 250); alive = true; }
+                    catch (Throwable ignored) {} finally { if (socket != null) try { socket.close(); } catch (Throwable ignored) {} }
+                    o.put("localAlive", alive); o.put("agentRunBridge", true);
+                    boolean ocrFiles = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(), "ara+eng").isReady();
+                    boolean ocrReady = android.os.Build.VERSION.SDK_INT >= 30 && svc != null && serviceEnabled && ocrFiles;
+                    boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
+                    boolean visionReady = hasKey && imageApi && svc != null && serviceEnabled;
+                    o.put("ocrReady", ocrReady); o.put("ocrFilesReady", ocrFiles);
+                    o.put("ocrModel", "Tesseract4Android ara+eng (محلي) عبر أمر /ocr");
+                    o.put("geminiVisionReady", visionReady); o.put("geminiVisionApiAvailable", imageApi);
+                    o.put("visionModel", model.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
+                    o.put("visionStep", !serviceEnabled ? "فعّل خدمة الوصول أولًا" : (!imageApi ? "لقطة الشاشة إلى Gemini تحتاج Android 14 أو أحدث" : (!hasKey ? "مفتاح Gemini غير متاح" : (!Boolean.TRUE.equals(o.optBoolean("foregroundAllowed")) ? "التطبيق الحالي غير مسموح أو لم يمكن تحديده" : "مسار الصورة متاح مع مراعاة التطبيقات الحساسة"))));
+                    o.put("ocrStep", android.os.Build.VERSION.SDK_INT < 30 ? "OCR يحتاج Android 11 أو أحدث" : (!ocrFiles ? "ملفات tessdata/ara.traineddata وeng.traineddata ناقصة" : (!serviceEnabled ? "خدمة الوصول غير مفعّلة" : "محرك OCR جاهز؛ الأمر /ocr يعمل داخل التطبيق المسموح")));
+                    o.put("tap", true); o.put("type", true); o.put("scroll", true); o.put("back", true);
+                    o.put("longPress", false); o.put("drag", false);
+                    o.put("verifyAfterAction", true);
+                    o.put("verifyDetail", "AgentCore ينتظر استقرار الشاشة ثم يقارن بصمة النص قبل/بعد الفعل؛ لا يعتبر تنفيذ النداء وحده إثبات نجاح.");
+                } catch (Throwable t) {
+                    try { o.put("error", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); } catch (Throwable ignored) {}
+                }
+                return o.toString();
+            }
             @JavascriptInterface public void agentStop() {
                 if (!isTrustedCaller()) { return; }
                 com.builder.htmlapp.engine.AgentLoop l = agentRunning;
