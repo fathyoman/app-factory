@@ -15,6 +15,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * The Egyptian (KemeTone) voice as the page sees it: {@code NativeKemetone}.
@@ -127,6 +129,7 @@ public class KemetoneTts {
                     float[][] voice = KemetoneVoice.parseNpy(readFile(new File(dir, "voice.npy")));
                     if (voice == null) { throw new Exception("voice.npy did not parse"); }
                     engine = new KemetoneEngine(dir, vocab, voice);
+                    ensureArzData();
                     g2p = buildG2P();
                     stage = "selftest";
                     float[] probe = engine.speak(g2p, "أهلا بيك");
@@ -481,13 +484,65 @@ public class KemetoneTts {
         }
     }
 
+    /** Unpack the pinned Cairene eSpeak fork data; never silently use upstream MSA data. */
+    private void ensureArzData() throws Exception {
+        File destination = new File(act.getFilesDir(), "tts/arz/espeak-ng-data");
+        if (new File(destination, "arz_dict").isFile()) { return; }
+        File root = new File(act.getFilesDir(), "tts");
+        File staging = new File(root, "arz-staging");
+        deleteTree(staging);
+        if (!staging.mkdirs() && !staging.isDirectory()) {
+            throw new IllegalStateException("مش قادر أجهز مجلد نطق المصري");
+        }
+        try (ZipInputStream zip = new ZipInputStream(act.getAssets().open("arz-esp.zip"))) {
+            ZipEntry entry;
+            byte[] buffer = new byte[65536];
+            while ((entry = zip.getNextEntry()) != null) {
+                File out = new File(staging, entry.getName());
+                String rootPath = staging.getCanonicalPath() + File.separator;
+                if (!out.getCanonicalPath().startsWith(rootPath)) {
+                    throw new IllegalStateException("مسار غير آمن داخل ملف بيانات النطق");
+                }
+                if (entry.isDirectory()) { out.mkdirs(); continue; }
+                File parent = out.getParentFile();
+                if (parent != null) { parent.mkdirs(); }
+                try (java.io.FileOutputStream stream = new java.io.FileOutputStream(out)) {
+                    int n;
+                    while ((n = zip.read(buffer)) > 0) { stream.write(buffer, 0, n); }
+                }
+            }
+        }
+        File extracted = new File(staging, "espeak-ng-data");
+        if (!new File(extracted, "arz_dict").isFile()) {
+            deleteTree(staging);
+            throw new IllegalStateException("بيانات النطق المصرية ناقصة: arz_dict مش موجود");
+        }
+        deleteTree(destination);
+        File parent = destination.getParentFile();
+        if (parent != null) { parent.mkdirs(); }
+        if (!extracted.renameTo(destination)) {
+            deleteTree(staging);
+            throw new IllegalStateException("فشل تثبيت بيانات النطق المصرية");
+        }
+        deleteTree(staging);
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) { return; }
+        File[] children = file.listFiles();
+        if (children != null) { for (File child : children) { deleteTree(child); } }
+        file.delete();
+    }
+
     private KemetoneG2P buildG2P() {
-        final String esp = new File(act.getFilesDir(), "tts/espeak-ng-data").getAbsolutePath();
-        final String lib = NativeG2P.sherpaLibName();
+        if (!ArzPhon.available()) {
+            throw new IllegalStateException("libarzphon غير متاحة: " + ArzPhon.why());
+        }
+        final String esp = new File(act.getFilesDir(), "tts/arz/espeak-ng-data").getAbsolutePath();
         KemetoneG2P g = new KemetoneG2P(new KemetoneG2P.Phonemizer() {
-            public String phonemize(String text) throws Exception {
-                String ipa = NativeG2P.phonemize(text, esp, lib);
-                if (ipa == null) { throw new IllegalStateException("espeak: " + NativeG2P.lastError()); }
+            public String phonemize(String text) {
+                String ipa = ArzPhon.phonemize(text, esp);
+                if (ipa == null) { throw new IllegalStateException("Arz eSpeak: " + ArzPhon.why()); }
                 return ipa;
             }
         });
