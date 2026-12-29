@@ -23,7 +23,7 @@
   },
   "counts": {
     "screens": 20,
-    "buttons": 221,
+    "buttons": 222,
     "bridges": 18,
     "permissions": 30,
     "settings": 135,
@@ -337,6 +337,7 @@
         "👁 شوف معايا",
         "⛔ بدون نت",
         "'+brEsc(t.title)+' '+brEsc(t.desc)+'",
+        "dgAllBtn",
         "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
         "'+rep.label+'",
         "nvCloudMemoryButton"
@@ -2889,6 +2890,18 @@
     },
     {
       "kind": "button",
+      "id": "dgAllBtn",
+      "label": "جرّب كل حاجة",
+      "handler": "dgAllRun()",
+      "where": "جرّب كل حاجة",
+      "line": 22098,
+      "keys": [
+        "زرار",
+        "زر"
+      ]
+    },
+    {
+      "kind": "button",
       "id": "(بلا id)",
       "label": "ابعت التقرير",
       "handler": "dgSend()",
@@ -2956,7 +2969,7 @@
       "label": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
       "handler": "dgHeavy()",
       "where": "'+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'",
-      "line": 22881,
+      "line": 22884,
       "keys": [
         "زرار",
         "زر",
@@ -2973,7 +2986,7 @@
       "label": "'+rep.label+'",
       "handler": "dgRepair(\\''+name.replace(/'/g,'')+'\\')",
       "where": "'+rep.label+'",
-      "line": 22919,
+      "line": 22922,
       "keys": [
         "زرار",
         "زر"
@@ -2985,7 +2998,7 @@
       "label": "امسح",
       "handler": "nvModelDelete(\\''+mp+'\\','+(Number(m.bytes)||0)+','+(_others<=1?1:0)+')",
       "where": "امسح",
-      "line": 23557,
+      "line": 23560,
       "keys": [
         "زرار",
         "زر"
@@ -2997,7 +3010,7 @@
       "label": "امسح",
       "handler": "nvStorageDeletePart(\\''+k+'\\','+pb+')",
       "where": "امسح",
-      "line": 23585,
+      "line": 23588,
       "keys": [
         "زرار",
         "زر"
@@ -3009,7 +3022,7 @@
       "label": "زرار nvCloudMemoryToggle",
       "handler": "nvCloudMemoryToggle()",
       "where": "خصوصية الذاكرة",
-      "line": 23861,
+      "line": 24610,
       "keys": [
         "زرار",
         "زر"
@@ -3021,7 +3034,7 @@
       "label": "إيقاف",
       "handler": "nvStopTurn()",
       "where": "إيقاف",
-      "line": 24057,
+      "line": 24806,
       "keys": [
         "زرار",
         "زر"
@@ -3327,7 +3340,7 @@
       "label": "الجسر والصلاحيات",
       "handler": "brOpen()",
       "where": "إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد، ",
-      "line": 24290,
+      "line": 25039,
       "keys": [
         "زرار",
         "زر"
