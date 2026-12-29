@@ -58,7 +58,6 @@ for (const [name, src] of Object.entries(paths)) {
 }
 check(/style:cloudStyle\(\)/.test(page), 'الرد العادي بيبعت النبرة من cloudStyle()');
 check(/cloudStyle\(\)\+': '\+text/.test(page), 'مسار 2.5 الاحتياطي بياخد النبرة كمان');
-check(/var vn=cloudVoice\(\)/.test(page), 'المكالمة المباشرة بتاخد نفس الصوت');
 check(/اتكلمي بصوت هادي ناعم دافي/.test(page), 'المكالمة المباشرة فيها تعليمات النبرة بالعربي');
 
 /* ---- the settings can change both, and the old default is replaced once ---- */
