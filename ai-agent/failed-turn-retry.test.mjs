@@ -59,7 +59,8 @@ test('the real send path stores the original prompt on failure and clears it onl
   assert.match(page, /nvFailedTurnFinalize\(window\.__nvActiveUserText,reply,nvTurnFailed/);
   assert.match(page, /window\.__nvActiveUserText=String\(text\|\|''\);/);
   assert.match(page, /_retrySaved=nvRetryPrompt\(text,window\.__nvFailedTurn,Date\.now\(\)\)/);
-  assert.match(page, /function nvFailedTurnClear\(\)\{\s*window\.__nvFailedTurn=null/);\n  assert.match(page, /function nvFailedTurnFinalize\(text,reply,failed,reason\)/);
+  assert.match(page, /function nvFailedTurnClear\(\)\{\s*window\.__nvFailedTurn=null/);
+  assert.match(page, /function nvFailedTurnFinalize\(text,reply,failed,reason\)/);
   assert.match(page, /sessionStorage\.setItem\('nova\.failedTurn\.v1'/);
   assert.match(page, /sessionStorage\.removeItem\('nova\.failedTurn\.v1'/);
 });
