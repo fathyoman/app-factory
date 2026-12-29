@@ -85,6 +85,7 @@ jobs:
           cp native-tts/NativeG2P.java app/src/main/java/com/builder/htmlapp/NativeG2P.java
           cp native-tts/KemetoneG2P.java app/src/main/java/com/builder/htmlapp/KemetoneG2P.java
           cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneSpeechText.java app/src/main/java/com/builder/htmlapp/KemetoneSpeechText.java
           cp native-tts/KemetoneVoice.java app/src/main/java/com/builder/htmlapp/KemetoneVoice.java
           cp native-tts/KemetoneNumbers.java app/src/main/java/com/builder/htmlapp/KemetoneNumbers.java
           cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
