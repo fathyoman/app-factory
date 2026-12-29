@@ -7531,6 +7531,11 @@ function nvToolRoute(text,prev){
     if(/(ملاحظاتي|قايمة الملاحظات|الملاحظات اللي|list\s+notes)/i.test(t)){out.push('list_notes');}
     if(/(افتكر|فاكر|ذكرني|اللي قلتلك|recall)/i.test(t)){out.push('recall');}
     if(/(دوّر|ابحث|search)/i.test(t)){out.push('search_web');}
+    /* أوامر التحكم المباشر لا يجوز أن تضيع لمجرد أن الجملة لا تذكر اسم تطبيق أو كلمة «تحكم».
+       من غير phone_task الموديل لا يرى أداة اللمس/الكتابة/التمرير أصلًا. */
+    if(/(اضغط|دوس|انقر|اكتب|اكتبي|املا|املأ|عبّي|عبي|مرر|اسكرول|انزل|اطلع|اسحب|اختار|حدد|علّم|روح ل|ادخل على|انتقل ل|سجل دخول)/i.test(t)){
+      out.push('phone_task');
+    }
     return out;
   }
   var hit=nvRoutePick(text);
