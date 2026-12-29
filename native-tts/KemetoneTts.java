@@ -308,7 +308,6 @@ public class KemetoneTts {
                     comparisonDone("{\"ok\":true,\"rows\":5,\"directory\":\"" + folder.getAbsolutePath() + "\",\"csv\":\"" + report.getAbsolutePath() + "\"}");
                 } catch (Throwable t) {
                     String message = String.valueOf(t.getMessage() == null ? t : t.getMessage());
-                    comparisonDone(new JSONObject().put("ok", false).put("error", message).toString());
                     comparisonDone("{\"ok\":false,\"error\":\"" + message.replace("\"", "'") + "\"}");
             }
         }, "kemetone-five-proof").start();
