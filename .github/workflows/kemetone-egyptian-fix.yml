@@ -24,3 +24,5 @@ jobs:
         run: bash qa/kemetone-g2p/run.sh
       - name: AudioTrack drain and cancellation logic
         run: bash qa/playback-drain/run.sh
+      - name: KemeTone ONNX engine compile and synthesis smoke test
+        run: bash qa/kemetone-engine/run.sh /tmp/kemetone-engine-smoke.wav
