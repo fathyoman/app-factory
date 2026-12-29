@@ -12105,6 +12105,13 @@ function nvActivity(){
 function nvIdleFor(){return __nvAct.last?(Date.now()-__nvAct.last):0;}
 function nvToolBusyCount(){try{return Number(window.__nvToolBusy)||0;}catch(e){return 0;}}
 function nvBudgetInit(){__nvB.t0=Date.now();__nvB.wait=0;__nvAct.last=__nvB.t0;return __nvB;}
+/* ميزانية واحدة لكل دور إرسال: جولات Gemini والبدائل لا تبدأ ساعة جديدة لنفس الطلب. */
+function nvBudgetForTurn(turnId){
+  var id=Number(turnId)||0;
+  if(!id){nvBudgetInit();return __nvB;}
+  if(Number(window.__nvBudgetTurn)!==id){nvBudgetInit();window.__nvBudgetTurn=id;}
+  return __nvB;
+}
 function nvBudgetLeftReq(){return NV_REQ_BUDGET_MS-(Date.now()-__nvB.t0);}
 function nvBudgetLeftModel(){return Math.min(NV_MODEL_WAIT_MS-__nvB.wait,nvBudgetLeftReq());}
 function nvBudgetSpend(ms){__nvB.wait+=Math.max(0,Number(ms)||0);return nvBudgetLeftModel();}
@@ -12149,7 +12156,7 @@ async function chatGeminiInner(sys,msgs,key,pinModel,sig){
   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
   var reply='',tries429=0;
   try{
-  nvBudgetInit();
+  nvBudgetForTurn(window.__nvSendGen);
   /* ٢٦ ديسمبر (بوابة v152): نافذة أول محاولة بتتحفظ وقت البدء، والرسالة بتطبع المحفوظ. إعادة
      الحساب وقت العرض بترجع الباقي من الدور (قرب الصفر) فتطلع «١ ثانية» بدل ال١٤ اللي اشتغلت.
      وكمان بنعدّ المحاولات والموديلات فعلًا، عشان الرسالة تقول العدد الحقيقي مش «مرتين». */
@@ -16812,6 +16819,7 @@ function nvTurnPrompt(p){
     window.__nvTurnAborted=0;
     window.__nvTurnFirst=0;
     window.__nvTurnStartAt=Date.now();
+    nvBudgetForTurn(turnGen);
     window.__nvLastByteAt=0;
     window.__nvPartialReply='';
     /* ٢٤ ديسمبر (فتحي): «بدل ما أدوس، خليه هو يحاول لوحده». أول ما المهلة تضرب، التطبيق
