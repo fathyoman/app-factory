@@ -12798,7 +12798,30 @@ function ktDiagRefresh(){
   return st;
 }
 window.ktDiagRefresh=ktDiagRefresh;
-function ktDiagInit(){try{ktDiagRefresh();}catch(e){}}
+/* After an app/process restart, the downloaded files remain on disk but ONNX sessions
+   do not. If all four pinned files are present, reopen the engine automatically. prepare()
+   verifies their SHA-256 and writes the completion marker without re-downloading valid files. */
+var ktAutoLoadStarted=false;
+function ktDiagInit(){
+  try{
+    var st=ktDiagRefresh();
+    if(ktAutoLoadStarted||!window.NativeKemetone||!NativeKemetone.prepare||st.ready||st.busy){return;}
+    var fs=st.files||[];
+    if(fs.length!==4||!fs.every(function(f){return f&&f.ok===true;})){return;}
+    ktAutoLoadStarted=true;
+    ktTestShow('الملفات موجودة. نوفا بتفتح المحرك المحلي دلوقتي…');
+    NativeKemetone.prepare();
+    var n=0;
+    (function tick(){
+      n++;
+      var now=ktDiagRefresh();
+      if(now.ready){ktTestShow('المحرك المصري اتفتح والاختبار الذاتي نجح. اضغط «جرّب» لسماع العينة.');return;}
+      if(now.stage==='failed'){ktAutoLoadStarted=false;ktTestShow('فشل تحميل المحرك: '+(now.error||'سبب غير معروف'));return;}
+      if(n<240){setTimeout(tick,750);}
+      else{ktAutoLoadStarted=false;ktTestShow('تحميل المحرك لسه مستمر. افتح الحالة لمعرفة المرحلة.');}
+    })();
+  }catch(e){ktAutoLoadStarted=false;ktTestShow('تعذر فتح المحرك: '+((e&&e.message)||e));}
+}
 /* تنزيل الملفات: نفس مسار prepare في الجسر (تنزيل متحقق SHA-256 ثم تحميل)، والصفحة بتقرا التقدم
    من status كل ثانية — النسبة والحجم من الجسر مش من عداد محلي. */
 function ktDownload(){
@@ -12824,9 +12847,31 @@ window.__onKemetoneTest=function(json){
 };
 /* «جرّب»: الجسر بينطق جملة مصرية قصيرة على مسار مستقل، ولو فشل بيرجع الخطأ بالحرف. */
 function ktSayTest(){
-  if(!(window.NativeKemetone&&NativeKemetone.sayTest)){ktTestShow('الجسر مش في النسخة دي.');return;}
-  ktTestShow('بيتكلم…');
-  try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل: '+((e&&e.message)||e));}
+  if(!(window.NativeKemetone&&NativeKemetone.sayTest&&NativeKemetone.prepare)){ktTestShow('جسر المحرك المصري مش موجود في النسخة دي.');return;}
+  var st=ktSt();
+  if(st.ready||NativeKemetone.isReady&&NativeKemetone.isReady()){
+    ktTestShow('بيولّد العينة وبيشغّلها…');
+    try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل الاختبار: '+((e&&e.message)||e));}
+    return;
+  }
+  ktTestShow('المحرك مش مفتوح بعد. بجهّزه الأول؛ لو الملفات موجودة هيفتحها من غير تنزيل جديد…');
+  try{NativeKemetone.prepare();}catch(e){ktTestShow('فشل بدء تحميل المحرك: '+((e&&e.message)||e));return;}
+  var n=0;
+  (function tick(){
+    n++;
+    var now=ktDiagRefresh();
+    if(now.ready||NativeKemetone.isReady&&NativeKemetone.isReady()){
+      ktTestShow('المحرك جاهز. بيولّد العينة وبيشغّلها…');
+      try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل الاختبار: '+((e&&e.message)||e));}
+      return;
+    }
+    if(now.stage==='failed'){
+      ktTestShow('فشل تحميل المحرك: '+(now.error||'سبب غير معروف'));
+      return;
+    }
+    if(n<1200){setTimeout(tick,750);}
+    else{ktTestShow('المحرك لسه بيجهّز. راجع سطر المرحلة والخطأ في تقرير الحالة.');}
+  })();
 }
 function kemetonePushTone(){
   try{if(window.NativeKemetone&&NativeKemetone.setSettings){NativeKemetone.setSettings(JSON.stringify(kemetoneTone()));}}catch(e){}
