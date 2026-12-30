@@ -27,6 +27,9 @@ public final class KemetonePost {
         public double highPassHz = 70.0;
         public double shelfHz = 6000.0;
         public double shelfDb = 0.0;
+        /** Consonant presence: a bell at {@link #presenceHz}. Positive here; the shelf only cuts. */
+        public double presenceHz = 3200.0;
+        public double presenceDb = 1.5;
         public double compressThreshold = 0.35;
         public double compressRatio = 2.0;
         public double targetPeak = 0.9;
@@ -37,6 +40,8 @@ public final class KemetonePost {
             s.highPassHz = highPassHz;
             s.shelfHz = shelfHz;
             s.shelfDb = shelfDb;
+            s.presenceHz = presenceHz;
+            s.presenceDb = presenceDb;
             s.compressThreshold = compressThreshold;
             s.compressRatio = compressRatio;
             s.targetPeak = targetPeak;
@@ -51,6 +56,8 @@ public final class KemetonePost {
             s.highPassHz = num(json, "highPassHz", s.highPassHz);
             s.shelfHz = num(json, "shelfHz", s.shelfHz);
             s.shelfDb = num(json, "shelfDb", s.shelfDb);
+            s.presenceHz = num(json, "presenceHz", s.presenceHz);
+            s.presenceDb = num(json, "presenceDb", s.presenceDb);
             s.compressThreshold = num(json, "compressThreshold", s.compressThreshold);
             s.compressRatio = num(json, "compressRatio", s.compressRatio);
             s.targetPeak = num(json, "targetPeak", s.targetPeak);
@@ -58,6 +65,8 @@ public final class KemetonePost {
             if (s.highPassHz < 20 || s.highPassHz > 200) { s.highPassHz = 70; }
             if (s.shelfHz < 2000 || s.shelfHz > 10000) { s.shelfHz = 6000; }
             if (s.shelfDb > 0 || s.shelfDb < -12) { s.shelfDb = 0.0; }
+            if (s.presenceHz < 1500 || s.presenceHz > 5000) { s.presenceHz = 3200; }
+            if (s.presenceDb > 3 || s.presenceDb < -6) { s.presenceDb = 0.0; }
             if (s.compressRatio < 1 || s.compressRatio > 6) { s.compressRatio = 2; }
             if (s.targetPeak < 0.3 || s.targetPeak > 0.99) { s.targetPeak = 0.9; }
             if (s.speed < 0.6 || s.speed > 1.2) { s.speed = 1.0; }
@@ -89,6 +98,7 @@ public final class KemetonePost {
 
         if (s.highPassHz > 0) { x = biquad(x, highPass(s.highPassHz, sampleRate)); }
         if (s.shelfDb != 0) { x = biquad(x, highShelf(s.shelfHz, s.shelfDb, sampleRate)); }
+        if (s.presenceDb != 0) { x = biquad(x, peaking(s.presenceHz, s.presenceDb, 1.0, sampleRate)); }
         if (s.compressRatio > 1) { x = compress(x, s.compressThreshold, s.compressRatio); }
         x = normalize(x, s.targetPeak);
         if (Math.abs(s.speed - 1.0) > 0.001) { x = resample(x, s.speed); }
@@ -124,6 +134,25 @@ public final class KemetonePost {
         double b2 = A * ((A + 1) + (A - 1) * cos - beta);
         double a1 = 2 * ((A - 1) - (A + 1) * cos);
         double a2 = (A + 1) - (A - 1) * cos - beta;
+        return new double[]{b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0};
+    }
+
+    /**
+     * A bell at {@code hz}: the consonant band. {@code db} may be positive, which the high shelf
+     * above deliberately cannot be — a lift at 3 kHz is what makes letters separate on a phone
+     * speaker, and lifting everything above 6 kHz instead only adds hiss.
+     */
+    static double[] peaking(double hz, double db, double q, int sr) {
+        double A = Math.pow(10, db / 40.0);
+        double w0 = 2 * Math.PI * Math.min(hz, sr * 0.45) / sr;
+        double cos = Math.cos(w0), sin = Math.sin(w0);
+        double alpha = sin / (2 * Math.max(0.1, q));
+        double a0 = 1 + alpha / A;
+        double b0 = 1 + alpha * A;
+        double b1 = -2 * cos;
+        double b2 = 1 - alpha * A;
+        double a1 = -2 * cos;
+        double a2 = 1 - alpha / A;
         return new double[]{b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0};
     }
 
