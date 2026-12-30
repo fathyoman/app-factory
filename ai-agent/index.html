@@ -12452,12 +12452,13 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
 /* ===== voice ===== */
 var voiceOn=localStorage.getItem('aiVoice')!=='0';
 setVoiceIcon();
-function toggleVoice(){
-  voiceOn=!voiceOn;
+function setVoiceOn(w){
+  voiceOn=!!w;
   localStorage.setItem('aiVoice',voiceOn?'1':'0');
   setVoiceIcon();
   if(!voiceOn&&window.Android&&Android.stopSpeaking){stopSpeech();}
 }
+function toggleVoice(){setVoiceOn(!voiceOn);}
 var listening=false;
 function setMic(on){
   listening=on;
@@ -19027,7 +19028,7 @@ var NV_SETTING_SPECS={
  voice:{label:'الصوت اللي بتتكلم بيه',kind:'voice'},
  voice_on:{label:'الرد بالصوت',kind:'flip',
    on:function(){return !!voiceOn;},
-   set:function(w){voiceOn=!!w;try{localStorage.setItem('aiVoice',w?'1':'0');}catch(e){}try{setVoiceIcon();}catch(e){}if(!w){try{stopSpeech();}catch(e){}}}},
+   set:function(w){setVoiceOn(!!w);}},
  natural:{label:'الصوت الناعم (Gemini)',kind:'flip',
    on:function(){return !!naturalOn;},
    set:function(w){if(!!naturalOn!==!!w){toggleNatural();}}},
@@ -19045,7 +19046,9 @@ var NV_SETTING_SPECS={
    set:function(w){nvAsrCloudSet(!!w);}},
  provider:{label:'المزوّد',kind:'choice',values:['gemini','groq','openrouter','pollinations','custom'],
    get:function(){try{return String(localStorage.getItem('aiProvider')||'gemini');}catch(e){return 'gemini';}},
-   set:function(v){localStorage.setItem('aiProvider',v);try{var el=document.getElementById('provider');if(el){el.value=v;}}catch(e){}}}
+   set:function(v){try{var el=document.getElementById('provider');if(el){el.value=v;}}catch(e){}try{localStorage.setItem('aiProvider',v);}catch(e){}
+     /* نفس اللي saveSettings() بتعمله: قايمة موديلات المزوّد القديم مابتفضلش متخزنة */
+     try{localStorage.removeItem('aiGModels2');modelsChecked=false;}catch(e){}}}
 };
 function nvSettingTruth(id){
   var s=NV_SETTING_SPECS[id];if(!s){return '';}
