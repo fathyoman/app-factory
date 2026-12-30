@@ -159,8 +159,15 @@ object BrainPins {
         needFreeDiskBytes = 1_100_000_000L
     )
 
-    /** Strongest first, so the first fit is the best the phone can carry. */
-    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, JAIS, SMALL)
+    /**
+     * Strongest first, so the first fit is the best the phone can carry.
+     *
+     * Jais 3 comes after the small tier on purpose (31 December): its K2 Horizon prompt goes through
+     * the Jinja bridge, and that bridge has been compiled but never answered a question on a phone.
+     * A tier that has not answered yet must not be the one picked on its own on a phone that has a
+     * smaller tier already working. It is still in the list, so choosing it by hand works.
+     */
+    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, SMALL, JAIS)
 
     /**
      * The download target is the owner's choice, even while a smaller installed tier answers.

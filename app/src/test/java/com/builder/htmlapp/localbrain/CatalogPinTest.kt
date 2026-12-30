@@ -153,8 +153,9 @@ class CatalogPinTest {
         val pins = listOf(pin) + BrainPins.ALL
         /* رام ٢ جيجا فاضية: الموديل الكتالوجي مش هيلاقي مكان، واللي بيشتغل خفيف — والاختيار يفضل مذكور. */
         val pick = BrainPins.pick(pin.tier, 2_000_000_000L, 50_000_000_000L, { true }, pins)
-        /* ٣١ ديسمبر: Jais 3 (1.25 جيجا) بقى في القايمة الافتراضية، فبقى هو اللي بيشتغل عند ٢ جيجا. */
-        assertEquals(BrainPins.TIER_JAIS, pick.pin.tier)
+        /* ٣١ ديسمبر: Jais 3 في القايمة بس بعد الخفيف (جسر Jinja بتاعه مااتجربش على تليفون)،
+           فاللي بيشتغل عند ٢ جيجا هو الخفيف. */
+        assertEquals(BrainPins.TIER_SMALL, pick.pin.tier)
         assertEquals(pin.tier, pick.wanted?.tier)
         assertFalse(pick.reason == BrainPins.REASON_PINNED)
     }
