@@ -52,6 +52,12 @@ object AsrBridge {
     const val MAX_RECORD_MS = 300_000L
 
     @Volatile private var inited = false
+    /**
+     * The first attempt to bring the engine up failed. Kept apart from [inited] so that a poll of
+     * [statusJson] cannot rebuild it on every call, while an explicit download or recording still
+     * retries: one failure used to disable the recogniser for the rest of the process.
+     */
+    @Volatile private var initFailed = false
     @Volatile private var sink: Sink? = null
     private val finishing = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -76,17 +82,21 @@ object AsrBridge {
      * the share service, so on a fresh install the chat mic answered "model not ready" forever and
      * the download button reported that the download had not finished.
      */
-    private fun initOnce(): Boolean {
+    private fun initOnce(retry: Boolean = false): Boolean {
         if (inited) return true
+        if (initFailed && !retry) return false
         val ctx = appCtx ?: return false
         synchronized(lock) {
             if (!inited) {
                 try {
                     NovaAsr.init(AsrModelInstall(ctx), NawahAsr(ctx, NawahAsr.defaultDir(ctx)))
+                    initFailed = false
                 } catch (t: Throwable) {
-                    // Stays unconfigured on purpose; statusJson reports it in plain Arabic.
+                    // Stays unconfigured, and says so: statusJson reports it in plain Arabic.
+                    initFailed = true
+                    lastError = "محرك التفريغ ما قامش: " + (t.message ?: t.javaClass.simpleName)
                 }
-                inited = true
+                inited = !initFailed
             }
         }
         return inited
@@ -148,7 +158,7 @@ object AsrBridge {
 
     /** Downloads whatever is missing. Blocks until it finishes; call it off the UI thread. */
     fun download(cb: Cb) {
-        if (!initOnce()) { cb.done(false, "التفريغ مش متاح في النسخة دي."); return }
+        if (!initOnce(retry = true)) { cb.done(false, "التفريغ مش متاح في النسخة دي."); return }
         try {
             NovaAsr.ensureModel(
                 { p ->
@@ -180,7 +190,7 @@ object AsrBridge {
             lastError = "المايك مش مسموح. ادّي Nova إذن الميكروفون من إعدادات الموبايل، وبعدها دوس تاني."
             return false
         }
-        initOnce()
+        initOnce(retry = true)
         // One owner: a new recording closes the old one instead of leaving it holding the mic.
         if (recording) cancel()
         if (!MicOwner.acquire(TOKEN, MicOwner.State.COMMAND_CAPTURE, null, 1500)) {
@@ -193,7 +203,15 @@ object AsrBridge {
                 MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2)
             )
-            if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
+            if (r.state != AudioRecord.STATE_INITIALIZED) {
+                /* The token was taken above: leaving it behind told the panel the recogniser holds a
+                   microphone it never opened, and said nothing to the page about why. */
+                val st = r.state
+                r.release()
+                lastError = "المسجّل ما فتحش (state " + st + ")"
+                MicOwner.release(TOKEN, "recorder-not-initialised")
+                return false
+            }
             echoCanceler = try {
                 if (AcousticEchoCanceler.isAvailable()) {
                     AcousticEchoCanceler.create(r.audioSessionId)?.also { effect -> effect.enabled = true }
@@ -227,7 +245,14 @@ object AsrBridge {
                 val tmp = ShortArray(1600)
                 while (recording) {
                     val n = r.read(tmp, 0, tmp.size)
-                    if (n <= 0) continue
+                    /* A read that fails is the recorder dying, and a zero-length read is a buffer
+                       that has nothing for us: the old `continue` spun here at full speed for as
+                       long as the recording stayed open. */
+                    if (n < 0) { MicOwner.readError(TOKEN, n); break }
+                    if (n == 0) {
+                        try { Thread.sleep(10) } catch (e: InterruptedException) { break }
+                        continue
+                    }
                     val full = ArrayList<ShortArray>(1)
                     synchronized(lock) {
                         var off = 0
@@ -258,8 +283,15 @@ object AsrBridge {
                 echoCanceler = null
                 rec = null
                 /* The thread that opened it is the only one that frees it. */
+                MicOwner.clearStopRequested(TOKEN)
                 MicOwner.release(TOKEN, "recorder-end")
             }, "asr-rec").also { recThread = it; MicOwner.attachThread(TOKEN, it) }.start()
+            /* How another path stops this capture. Without it the caller only waits out its timeout
+               and is told "the mic is busy" while this recording is already on its way out. */
+            MicOwner.onStopRequested(TOKEN) {
+                recording = false
+                try { rec?.stop() } catch (t: Throwable) { }
+            }
             watchdog()
             true
         } catch (t: Throwable) {
@@ -293,14 +325,21 @@ object AsrBridge {
                recorder that was still reading. */
             MicOwner.moveTo(TOKEN, MicOwner.State.STOPPING)
             val t = recThread
+            var stillReading = false
             if (t != null && t !== Thread.currentThread()) {
+                /* Stop the recorder before waiting: read() on a stopped recorder returns, so the
+                   thread ends instead of sitting in a blocking read for the whole grace period. */
+                try { rec?.stop() } catch (t2: Throwable) { }
                 try { t.join(1500) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
                 if (t.isAlive) {
                     MicOwner.readError(TOKEN, -1000)
                     lastError = "التسجيل ماخلصش في الوقت"
+                    stillReading = true
                 }
             }
-            MicOwner.release(TOKEN, "cancel")
+            /* Giving the microphone back while the recorder is still being read is exactly what let
+               the next capture open on it. The reading thread frees both when it ends. */
+            if (!stillReading) { MicOwner.release(TOKEN, "cancel") }
         }
         stopWorker()
         synchronized(lock) {
