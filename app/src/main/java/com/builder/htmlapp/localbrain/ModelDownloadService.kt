@@ -33,25 +33,42 @@ class ModelDownloadService : Service() {
         const val ACTION_CANCEL = "nova.model.CANCEL"
         private const val CHANNEL = "nova-model-dl"
         private const val EXTRA_USER_TAP = "userTap"
+        private const val EXTRA_ENGINE = "engineKind"
+        private const val SERVICE_PREFS = "nova_model_download_service"
         private const val NOTIF_ID = 4711
 
         @Volatile
         private var running = false
+        @Volatile
+        private var runningEngine = ""
 
         fun isRunning(): Boolean = running
+        fun isRunningFor(kind: EngineKind): Boolean = running && runningEngine == kind.id
 
         /** من الصفحة أو من أي مكان: ابدأ (أو كمّل) التنزيل. */
         /**
          * [userTap] يعني الدوسة جاية من زرار المستخدم (الصفحة). أي مسار تاني — رجوع الشبكة،
          * إعادة تشغيل الخدمة، بدء تلقائي — بيبقى false، ومش بيقدر يأكد تأكيد الرام.
          */
-        internal fun start(ctx: Context, userTap: Boolean = false) {
+        internal fun start(ctx: Context, userTap: Boolean = false, engine: EngineKind = EngineKind.GGUF) {
+            if (running && runningEngine.isNotEmpty() && runningEngine != engine.id) {
+                val message = "فيه تنزيل لموديل تاني شغال بالفعل. استنى لما يخلص."
+                val callback = if (engine == EngineKind.LITERTLM) "__onLiteRtDone" else "__onBrainDone"
+                try { NovaBrain.postGlobal("window.$callback&&window.$callback(false,${NovaBrain.jsQuoteForService(message)})") } catch (_: Throwable) {}
+                return
+            }
             val i = Intent(ctx, ModelDownloadService::class.java)
             i.putExtra(EXTRA_USER_TAP, userTap)
+            i.putExtra(EXTRA_ENGINE, engine.id)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (t: Throwable) {
-                recordFailure(ctx, failureMessage("بدء خدمة تنزيل الموديل", t))
+                val message = failureMessage("بدء خدمة تنزيل الموديل", t)
+                if (engine == EngineKind.LITERTLM) {
+                    ctx.getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
+                        .putBoolean("downloading", false).putString("error", message).apply()
+                    try { NovaBrain.postGlobal("window.__onLiteRtDone&&window.__onLiteRtDone(false,${NovaBrain.jsQuoteForService(message)})") } catch (_: Throwable) {}
+                } else recordFailure(ctx, message)
             }
         }
 
@@ -86,6 +103,7 @@ class ModelDownloadService : Service() {
     }
 
     private var worker: Thread? = null
+    @Volatile private var activeEngine: EngineKind = EngineKind.GGUF
     /** آخر نداء جه من زرار المستخدم ولا من مسار تلقائي. */
     @Volatile private var lastCallWasUserTap = false
     @Volatile private var cancelRequested = false
@@ -98,9 +116,15 @@ class ModelDownloadService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             cancelRequested = true
             worker?.interrupt()
-            if (worker?.isAlive != true) finish(false, "اتلغى")
+            if (worker?.isAlive != true) {
+                if (activeEngine == EngineKind.LITERTLM) finishLiteRt(false, "اتلغى") else finish(false, "اتلغى")
+            }
             return START_NOT_STICKY
         }
+        val storedEngine = getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).getString("activeEngine", EngineKind.GGUF.id)
+        activeEngine = EngineKind.of(intent?.getStringExtra(EXTRA_ENGINE) ?: storedEngine)
+        runningEngine = activeEngine.id
+        getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).edit().putString("activeEngine", activeEngine.id).apply()
         lastCallWasUserTap = intent?.getBooleanExtra(EXTRA_USER_TAP, false) == true
         if (!running) {
             running = true
@@ -225,6 +249,10 @@ class ModelDownloadService : Service() {
     @Synchronized
     private fun maybeStart() {
         if (worker?.isAlive == true) return
+        if (activeEngine == EngineKind.LITERTLM) {
+            maybeStartLiteRt()
+            return
+        }
         val install = try {
             GgufBrainInstall(this, GgufBrain.pinForJob(this))
         } catch (t: Throwable) {
@@ -324,6 +352,79 @@ class ModelDownloadService : Service() {
             goForeground(-1, ramText(ram, ramNeed, ramFree, ramTotal))
         }
         run(install)
+    }
+
+    /** LiteRT-LM has its own pinned .litertlm file and its own install state. */
+    @Synchronized
+    private fun maybeStartLiteRt() {
+        if (worker?.isAlive == true) return
+        val install = try { BrainModelInstall(this) } catch (t: Throwable) {
+            finishLiteRt(false, failureMessage("قراءة إعدادات موديل LiteRT-LM", t)); return
+        }
+        val st = try { install.state() } catch (t: Throwable) {
+            finishLiteRt(false, failureMessage("فحص موديل LiteRT-LM", t)); return
+        }
+        if (st.ready) { finishLiteRt(true, ""); return }
+        val kind = netKind()
+        if (kind == BrainNetLine.UNKNOWN) recordWarning(this, "مش قادر أحدد نوع الشبكة قبل تنزيل LiteRT-LM.")
+        if (!BrainNetLine.mayDownload(kind, allowMobile(), st.expectedBytes)) {
+            goForeground(-1, if (kind == BrainNetLine.NONE) BrainNetLine.NO_NET else BrainNetLine.WAIT_WIFI)
+            return
+        }
+        if (!online()) { goForeground(-1, "مستني النت يرجع"); return }
+        runLiteRt(install)
+    }
+
+    private fun runLiteRt(install: BrainModelInstall) {
+        cancelRequested = false
+        val t = Thread({
+            var ok = false
+            var why = ""
+            try {
+                install.download(
+                    token = "",
+                    onProgress = { percent ->
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            goForeground(percent, "بنزّل موديل LiteRT-LM")
+                            NovaBrain.postGlobal("window.__onLiteRtProgress&&window.__onLiteRtProgress($percent)")
+                        }
+                    },
+                    onDone = { state ->
+                        ok = state.ready
+                        if (!ok) why = state.label
+                    },
+                    cancelled = { cancelRequested || Thread.currentThread().isInterrupted }
+                )
+            } catch (th: Throwable) {
+                why = failureMessage("تنزيل موديل LiteRT-LM", th)
+                try {
+                    getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
+                        .putBoolean("downloading", false).putString("error", why).apply()
+                } catch (_: Throwable) {}
+            } finally {
+                finishLiteRt(ok, why)
+            }
+        }, "nova-litert-model-dl")
+        worker = t
+        t.start()
+    }
+
+    private fun finishLiteRt(ok: Boolean, why: String) {
+        running = false
+        runningEngine = ""
+        worker = null
+        try {
+            getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).edit().remove("activeEngine").apply()
+        } catch (_: Throwable) {}
+        try {
+            NovaBrain.postGlobal("window.__onLiteRtDone&&window.__onLiteRtDone($ok,${NovaBrain.jsQuoteForService(if (ok) "" else why)})")
+        } catch (t: Throwable) {
+            android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not notify LiteRT-LM download result", t)
+        }
+        notifyDone(ok, if (ok) "" else why)
+        try { stopForeground(true) } catch (_: Throwable) {}
+        stopSelf()
     }
 
     private fun run(install: GgufBrainInstall) {
@@ -434,6 +535,7 @@ class ModelDownloadService : Service() {
 
     override fun onDestroy() {
         running = false
+        runningEngine = ""
         try {
             netCallback?.let {
                 val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
