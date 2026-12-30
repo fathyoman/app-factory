@@ -143,12 +143,12 @@ internal object Labs {
                 shellOut(ctx, "getprop ro.hardware"),
                 shellOut(ctx, "getprop dalvik.vm.heapgrowthlimit"),
                 shellOut(ctx, "wm size")
-            ).joinToString("\n").trim(),
-            "ram" -> memoryReport(ctx),
-            "force_stop" -> forceStopUserApp(ctx, a),
-            "selftest" -> selfTest(ctx),
-            "selflog" -> readSelfLog(ctx),
-            "theme" -> setTheme(ctx, a),
+            ).joinToString("\n").trim()
+            "ram" -> memoryReport(ctx)
+            "force_stop" -> forceStopUserApp(ctx, a)
+            "selftest" -> selfTest(ctx)
+            "selflog" -> readSelfLog(ctx)
+            "theme" -> setTheme(ctx, a)
             "autostart" -> shellOut(ctx, "dumpsys package")
                 .lineSequence().filter { it.contains("BOOT_COMPLETED") }.take(40).joinToString("\n").ifBlank { "مفيش نتايج" }
             "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 0")
@@ -241,9 +241,9 @@ internal object Labs {
         val id = requested.trim()
         if (id.isBlank() || id.equals("list", ignoreCase = true) || id == "القائمة") {
             val current = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
-            return com.builder.htmlapp.theme.NovaThemes.all().joinToString("\\n") {
+            return com.builder.htmlapp.theme.NovaThemes.all().joinToString("\n") {
                 (if (it.id == current) "✓ " else "") + it.id + " — " + it.nameAr
-            } + "\\nالخلفية الحالية: " + current
+            } + "\nالخلفية الحالية: " + current
         }
         if (!com.builder.htmlapp.theme.NovaThemes.has(id)) {
             return "معرّف الخلفية مش موجود. قول list عشان أعرض الخلفيات المتاحة."
