@@ -16,7 +16,9 @@ import java.io.File
  */
 class TinyVocaEngineTest {
 
-    private val model = TtsPins.default()
+    /* The voice ids below are the Egyptian ones (arzcs_*), so this test names the Egyptian model.
+       default() is the Levantine voice since 2026-12-30, and its ids are lv_*. */
+    private val model = TtsPins.EGYPTIAN
 
     private fun phones(n: Int) = TinyVocaEngine.Phones(LongArray(n) { it.toLong() }, LongArray(n))
 

@@ -20,7 +20,9 @@ class ArzSpeedTest {
             seen = speed
             FloatArray(8) { 0.1f }
         }
-        return TinyVocaEngine(phonemizer = FakePh(), runner = runner)
+        /* The voice id below is the Egyptian one, so the engine is built on the Egyptian model;
+           default() is the Levantine voice since 2026-12-30. */
+        return TinyVocaEngine(model = TtsPins.EGYPTIAN, phonemizer = FakePh(), runner = runner)
     }
 
     @Test
