@@ -722,7 +722,8 @@ public class KemetoneTts {
     @JavascriptInterface public String getSettings() {
         KemetonePost.Settings s = settings;
         return "{\"highPassHz\":" + s.highPassHz + ",\"shelfHz\":" + s.shelfHz
-                + ",\"shelfDb\":" + s.shelfDb + ",\"compressThreshold\":" + s.compressThreshold
+                + ",\"shelfDb\":" + s.shelfDb + ",\"presenceHz\":" + s.presenceHz
+                + ",\"presenceDb\":" + s.presenceDb + ",\"compressThreshold\":" + s.compressThreshold
                 + ",\"compressRatio\":" + s.compressRatio + ",\"targetPeak\":" + s.targetPeak
                 + ",\"speed\":" + s.speed + "}";
     }

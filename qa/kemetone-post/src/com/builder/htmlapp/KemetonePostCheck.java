@@ -62,6 +62,15 @@ public final class KemetonePostCheck {
         return Math.sqrt(re * re + im * im) / (b - a);
     }
 
+    /** A plain sine at {@code hz}, for measuring one filter at a time. */
+    private static float[] toneSignal(double hz, double amplitude) {
+        float[] x = new float[SR];
+        for (int i = 0; i < x.length; i++) {
+            x[i] = (float) (amplitude * Math.sin(2 * Math.PI * hz * i / SR));
+        }
+        return x;
+    }
+
     public static void main(String[] args) {
         /* الإعدادات القديمة (0.92 / -2.5) بتتطلب صريح: الافتراضي بقى مسطّح، والفحص بيقيس
            الإعدادات نفسها مش الافتراضي. */
@@ -114,7 +123,34 @@ public final class KemetonePostCheck {
         check(KemetonePost.process(new float[0], SR, st).length == 0, "الصوت الفاضي مابيكسرش");
         KemetonePost.Settings d = new KemetonePost.Settings();
         check(Math.abs(d.speed - 1.0) < 1e-9 && Math.abs(d.shelfDb) < 1e-9,
-                "الافتراضي مسطّح: مفيش تطويل ومفيش تخفيف حدّة");
+                "الافتراضي: مفيش تطويل ومفيش تخفيف حدّة");
+        check(Math.abs(d.presenceDb - 1.5) < 1e-9 && Math.abs(d.presenceHz - 3200) < 1e-9,
+                "والافتراضي فيه رفع وضوح 1.5 dB عند 3.2 كيلو (الحدّة نفسها لسه مقفولة على القص بس)");
+
+        /* التطويل بقى sinc: لازم النغمة توصل بنفس مستواها عند التردد اللي بتقع عليه.
+           8 كيلو عند 0.92 بتقع على 7.36 كيلو، والخط المستقيم القديم كان بيخسرها 3.3 dB. */
+        float[] tone8 = toneSignal(8000, 0.5);
+        float[] stretched = KemetonePost.resample(tone8, 0.92);
+        double kept = tone(stretched, 7360) / tone(tone8, 8000);
+        check(Math.abs(20 * Math.log10(kept)) < 0.5,
+                "التطويل عند 0.92 بيحفظ مستوى 8 كيلو عند 7.36 كيلو: " + (20 * Math.log10(kept)) + " dB");
+        float[] tone11 = toneSignal(11000, 0.5);
+        float[] stretched11 = KemetonePost.resample(tone11, 0.92);
+        double kept11 = 20 * Math.log10(tone(stretched11, 10120) / tone(tone11, 11000));
+        check(kept11 > -2.0, "و11 كيلو عند 10.12 كيلو: " + kept11 + " dB");
+
+        /* رفع الوضوح: بيرفع 3.2 كيلو، ومايلمسش 9 كيلو (اللي هو مكان حفيف السين). */
+        /* The bell is measured on its own, not through process(): the chain normalises the level,
+           so a boost inside it would be scaled straight back out and read as zero. */
+        double[] bell = KemetonePost.peaking(3200, 1.5, 1.0, SR);
+        float[] raw3 = toneSignal(3200, 0.1);
+        float[] bell3 = KemetonePost.biquad(raw3, bell);
+        double gain3 = 20 * Math.log10(tone(bell3, 3200) / tone(raw3, 3200));
+        check(gain3 > 1.2 && gain3 < 1.8, "رفع الوضوح بيدّي +" + gain3 + " dB عند 3.2 كيلو");
+        float[] raw9 = toneSignal(9000, 0.1);
+        float[] bell9 = KemetonePost.biquad(raw9, bell);
+        double gain9 = 20 * Math.log10(tone(bell9, 9000) / tone(raw9, 9000));
+        check(Math.abs(gain9) < 0.5, "و9 كيلو مااتغيّرش: " + gain9 + " dB");
 
         if (failures > 0) { System.out.println("FAILURES: " + failures); System.exit(1); }
         System.out.println("ALL OK");

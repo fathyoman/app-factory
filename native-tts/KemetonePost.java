@@ -27,6 +27,9 @@ public final class KemetonePost {
         public double highPassHz = 70.0;
         public double shelfHz = 6000.0;
         public double shelfDb = 0.0;
+        /** Consonant presence: a bell around 3 kHz. Positive here, where the shelf only cuts. */
+        public double presenceHz = 3200.0;
+        public double presenceDb = 1.5;
         public double compressThreshold = 0.35;
         public double compressRatio = 2.0;
         public double targetPeak = 0.9;
@@ -37,6 +40,8 @@ public final class KemetonePost {
             s.highPassHz = highPassHz;
             s.shelfHz = shelfHz;
             s.shelfDb = shelfDb;
+            s.presenceHz = presenceHz;
+            s.presenceDb = presenceDb;
             s.compressThreshold = compressThreshold;
             s.compressRatio = compressRatio;
             s.targetPeak = targetPeak;
@@ -51,6 +56,8 @@ public final class KemetonePost {
             s.highPassHz = num(json, "highPassHz", s.highPassHz);
             s.shelfHz = num(json, "shelfHz", s.shelfHz);
             s.shelfDb = num(json, "shelfDb", s.shelfDb);
+            s.presenceHz = num(json, "presenceHz", s.presenceHz);
+            s.presenceDb = num(json, "presenceDb", s.presenceDb);
             s.compressThreshold = num(json, "compressThreshold", s.compressThreshold);
             s.compressRatio = num(json, "compressRatio", s.compressRatio);
             s.targetPeak = num(json, "targetPeak", s.targetPeak);
@@ -58,6 +65,8 @@ public final class KemetonePost {
             if (s.highPassHz < 20 || s.highPassHz > 200) { s.highPassHz = 70; }
             if (s.shelfHz < 2000 || s.shelfHz > 10000) { s.shelfHz = 6000; }
             if (s.shelfDb > 0 || s.shelfDb < -12) { s.shelfDb = 0.0; }
+            if (s.presenceHz < 1500 || s.presenceHz > 5000) { s.presenceHz = 3200; }
+            if (s.presenceDb > 3 || s.presenceDb < -6) { s.presenceDb = 0.0; }
             if (s.compressRatio < 1 || s.compressRatio > 6) { s.compressRatio = 2; }
             if (s.targetPeak < 0.3 || s.targetPeak > 0.99) { s.targetPeak = 0.9; }
             if (s.speed < 0.6 || s.speed > 1.2) { s.speed = 1.0; }
@@ -89,9 +98,15 @@ public final class KemetonePost {
 
         if (s.highPassHz > 0) { x = biquad(x, highPass(s.highPassHz, sampleRate)); }
         if (s.shelfDb != 0) { x = biquad(x, highShelf(s.shelfHz, s.shelfDb, sampleRate)); }
+        if (s.presenceDb != 0) { x = biquad(x, peaking(s.presenceHz, s.presenceDb, 1.0, sampleRate)); }
         if (s.compressRatio > 1) { x = compress(x, s.compressThreshold, s.compressRatio); }
         x = normalize(x, s.targetPeak);
-        if (Math.abs(s.speed - 1.0) > 0.001) { x = resample(x, s.speed); }
+        if (Math.abs(s.speed - 1.0) > 0.001) {
+            x = resample(x, s.speed);
+            /* A band-limited interpolator can overshoot on a transient; the level target is a
+               ceiling, so the last step is to hold it rather than let a peak land above it. */
+            x = limitPeak(x, s.targetPeak);
+        }
         return x;
     }
 
@@ -127,6 +142,25 @@ public final class KemetonePost {
         return new double[]{b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0};
     }
 
+    /**
+     * A bell at {@code hz}: the consonant band. {@code db} may be positive, which the high shelf
+     * above deliberately cannot be — a lift at 3 kHz is what makes letters separate on a phone
+     * speaker, and lifting everything above 6 kHz instead only adds hiss.
+     */
+    static double[] peaking(double hz, double db, double q, int sr) {
+        double A = Math.pow(10, db / 40.0);
+        double w0 = 2 * Math.PI * Math.min(hz, sr * 0.45) / sr;
+        double cos = Math.cos(w0), sin = Math.sin(w0);
+        double alpha = sin / (2 * Math.max(0.1, q));
+        double a0 = 1 + alpha / A;
+        double b0 = 1 + alpha * A;
+        double b1 = -2 * cos;
+        double b2 = 1 - alpha * A;
+        double a1 = -2 * cos;
+        double a2 = 1 - alpha / A;
+        return new double[]{b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0};
+    }
+
     static float[] biquad(float[] x, double[] c) {
         float[] y = new float[x.length];
         double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
@@ -159,6 +193,17 @@ public final class KemetonePost {
         return y;
     }
 
+    /** Scales the signal down only if it went above {@code peakTarget}; never boosts. */
+    static float[] limitPeak(float[] x, double peakTarget) {
+        double peak = 0;
+        for (float v : x) { peak = Math.max(peak, Math.abs(v)); }
+        if (peak <= peakTarget || peak < 1e-9) { return x; }
+        double g = peakTarget / peak;
+        float[] y = new float[x.length];
+        for (int i = 0; i < x.length; i++) { y[i] = (float) (x[i] * g); }
+        return y;
+    }
+
     static float[] normalize(float[] x, double peakTarget) {
         double peak = 0;
         for (float v : x) { peak = Math.max(peak, Math.abs(v)); }
@@ -172,23 +217,88 @@ public final class KemetonePost {
     /**
      * Play the same samples over a longer or shorter time.
      *
-     * <p>This is a plain resample, so it moves pitch with speed — the graphs take no duration input,
-     * and the alternative (overlap-add stretching) smears consonants more than the small pitch move
-     * costs. At 0.92 that is about a tone and a half down; on a phone speaker it reads as a heavy,
-     * muffled voice (the linear interpolation also drops about 4 dB above 8 kHz), so it is off by
-     * default now and only the person's own speed setting turns it on.
+     * <p>This moves pitch with speed — the graphs take no duration input, and the alternative
+     * (overlap-add stretching) smears consonants more than the small pitch move costs. At 0.92 that
+     * is about a tone and a half down; on a phone speaker it reads as a heavy, muffled voice, so it
+     * is off by default and only the person's own speed setting turns it on.
+     *
+     * <p>The interpolation is a windowed sinc, not the straight line between two samples this used
+     * to do. A straight line is a low-pass filter in disguise, and it took the consonant band with
+     * it. One tone at a time through the stretch, read at the frequency it lands on
+     * ({@code qa/kemetone-voice-measure}, section F):
+     *
+     * <pre>
+     *   tone      lands on   old linear   this table
+     *   4 kHz     3.68 kHz      -0.80 dB    0.00 dB
+     *   6 kHz     5.52 kHz      -1.82 dB    0.00 dB
+     *   8 kHz     7.36 kHz      -3.29 dB    0.00 dB
+     *   10 kHz    9.20 kHz      -5.27 dB    0.00 dB
+     *   11 kHz    10.12 kHz     -6.47 dB   -0.70 dB
+     * </pre>
+     *
+     * <p>That loss is not the pitch move; it is the interpolator. The pitch move is inherent to a
+     * resample (at 0.92 nothing above 11.04 kHz can exist, because the source stops at 12 kHz), and
+     * this table cannot and does not change it. What it changes is that the voice no longer gets
+     * duller the moment someone slows the speed down. The table costs 32 multiplies per output
+     * sample: 6.4 s of audio went from 33 ms to 42 ms on the desktop JVM.
      */
     static float[] resample(float[] x, double speed) {
+        if (x.length == 0) { return new float[0]; }
         int n = (int) Math.round(x.length / speed);
+        if (n <= 0) { return new float[0]; }
+        float[][] h = sincTable(speed);
         float[] y = new float[n];
         for (int i = 0; i < n; i++) {
             double src = i * speed;
-            int i0 = (int) Math.floor(src);
-            int i1 = Math.min(i0 + 1, x.length - 1);
-            double t = src - i0;
-            if (i0 >= x.length) { i0 = x.length - 1; i1 = i0; t = 0; }
-            y[i] = (float) (x[i0] * (1 - t) + x[i1] * t);
+            int base = (int) Math.floor(src);
+            int phase = (int) Math.round((src - base) * PHASES);
+            if (phase >= PHASES) { phase = 0; base++; }
+            double acc = 0;
+            for (int t = 0; t < TAPS; t++) {
+                int idx = base - TAPS / 2 + 1 + t;
+                if (idx < 0 || idx >= x.length) { continue; }
+                acc += h[phase][t] * x[idx];
+            }
+            y[i] = (float) acc;
         }
         return y;
+    }
+
+    /** Taps per output sample, and how finely the fractional position between two samples is quantised. */
+    static final int TAPS = 32;
+    static final int PHASES = 256;
+
+    /**
+     * The interpolation kernel, one row per fractional phase, each row scaled to unity DC gain.
+     * The cutoff drops to 1/speed only when the source is being read faster than it is written
+     * (speed above 1), where the missing samples would otherwise fold back as aliases.
+     */
+    static float[][] sincTable(double speed) {
+        double cutoff = Math.min(1.0, 1.0 / speed);
+        float[][] h = new float[PHASES][TAPS];
+        for (int p = 0; p < PHASES; p++) {
+            double frac = p / (double) PHASES;
+            double sum = 0;
+            for (int t = 0; t < TAPS; t++) {
+                double d = (t - TAPS / 2 + 1) - frac;
+                double s = sinc(cutoff * d);
+                /* Blackman window: a deeper stopband than Hamming, which keeps the audible band flat
+                   instead of trading a droop in 8–12 kHz for a shorter kernel. */
+                double w = 0.42 - 0.5 * Math.cos(2 * Math.PI * (t + 0.5) / TAPS)
+                        + 0.08 * Math.cos(4 * Math.PI * (t + 0.5) / TAPS);
+                h[p][t] = (float) (cutoff * s * w);
+                sum += h[p][t];
+            }
+            if (Math.abs(sum) > 1e-9) {
+                for (int t = 0; t < TAPS; t++) { h[p][t] /= (float) sum; }
+            }
+        }
+        return h;
+    }
+
+    static double sinc(double v) {
+        if (Math.abs(v) < 1e-9) { return 1.0; }
+        double a = Math.PI * v;
+        return Math.sin(a) / a;
     }
 }

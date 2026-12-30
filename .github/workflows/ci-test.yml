@@ -99,6 +99,9 @@ jobs:
           qa/kemetone-voice/run.sh
           qa/kemetone-numbers/run.sh
           qa/kemetone-download/run.sh
+          # معالجة ما بعد الموديل (فلتر الهدير، النبرة، التطويل) كانت من غير فحص في الـCI خالص،
+          # وده اللي خلّى فحص qa/kemetone-engine يبقى بايت من غير ما حد ياخد باله
+          qa/kemetone-post/run.sh
           # الصوت المصري كان بيشتغل شوية ويقف: الانتظار ده هو اللي بيمنع قطع آخر الكلام
           qa/playback-drain/run.sh
           qa/speed-factor/run.sh
