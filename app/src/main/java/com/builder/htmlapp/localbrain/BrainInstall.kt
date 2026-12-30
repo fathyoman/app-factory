@@ -38,7 +38,7 @@ data class BrainInstall(
     val label: String
         get() = when (state) {
             BrainModelState.NOT_CONFIGURED -> "مش متظبط: مفيش ملف موديل ولا مسار"
-            BrainModelState.ABSENT -> "الملف مش موجود: محتاج تستورد $fileName"
+            BrainModelState.ABSENT -> "الموديل مش منزّل: دوس زرار تنزيل LiteRT-LM"
             BrainModelState.DOWNLOADING -> "بينزل… $percent٪"
             BrainModelState.PARTIAL -> "نازل جزء ($percent٪) وينفع نكمل"
             BrainModelState.READY -> "جاهز"
