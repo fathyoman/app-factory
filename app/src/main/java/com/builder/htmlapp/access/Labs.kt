@@ -68,7 +68,7 @@ internal object Labs {
         "ram" to "read",
         "selftest" to "read",
         "selflog" to "read",
-        "force_stop" to "destructive",
+        "force_stop" to "change",
         "autostart" to "read",
         "log" to "read",
         "wifi" to "read",
