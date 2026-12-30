@@ -23,7 +23,6 @@ const required = {
   NativeTts: 'NativeTts',
   NativeArz: 'NativeArz',
   NativeWake: 'NativeWake',
-  NativeKemetone: 'KemetoneTts',
   MicQuiet: 'MicQuiet',
 };
 
