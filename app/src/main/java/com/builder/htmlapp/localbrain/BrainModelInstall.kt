@@ -29,6 +29,10 @@ class BrainModelInstall(private val ctx: Context) {
         private const val PREFS = "nova_brain_model"
         private const val KEY_ERROR = "error"
         private const val KEY_DOWNLOADING = "downloading"
+        private const val KEY_LEGACY_PATH = "legacyIdentityPath"
+        private const val KEY_LEGACY_BYTES = "legacyIdentityBytes"
+        private const val KEY_LEGACY_MODIFIED = "legacyIdentityModified"
+        private const val KEY_LEGACY_VALUE = "legacyIdentityValue"
 
         /** Exactly the file AndroidProbes loads, so the two can never drift. */
         fun target(ctx: Context): File = LocalBrain.modelFile(ctx)
@@ -44,6 +48,33 @@ class BrainModelInstall(private val ctx: Context) {
     }
 
     private fun prefs() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * Legacy identity hashes can read almost a gigabyte. Cache the verdict against the file's
+     * canonical path, length and modification time so statusJson does not hash it on every refresh.
+     */
+    private fun legacyIdentity(file: File): LegacyIdentity {
+        if (!file.isFile) return LegacyIdentity.NONE
+        val path = file.absolutePath
+        val bytes = file.length()
+        val modified = file.lastModified()
+        val p = prefs()
+        if (p.getString(KEY_LEGACY_PATH, null) == path &&
+            p.getLong(KEY_LEGACY_BYTES, -1L) == bytes &&
+            p.getLong(KEY_LEGACY_MODIFIED, -1L) == modified) {
+            return try {
+                LegacyIdentity.valueOf(p.getString(KEY_LEGACY_VALUE, LegacyIdentity.NONE.name) ?: LegacyIdentity.NONE.name)
+            } catch (_: Throwable) { LegacyIdentity.NONE }
+        }
+        val value = LegacyDetect.identity(file)
+        p.edit()
+            .putString(KEY_LEGACY_PATH, path)
+            .putLong(KEY_LEGACY_BYTES, bytes)
+            .putLong(KEY_LEGACY_MODIFIED, modified)
+            .putString(KEY_LEGACY_VALUE, value.name)
+            .apply()
+        return value
+    }
 
     /**
      * What the system says about the current connection. No active network, or no capabilities for
@@ -74,7 +105,7 @@ class BrainModelInstall(private val ctx: Context) {
         /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
            وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
         /* الكشف نفسه في detectLegacy — نفس الدالة اللي التست بينادي عليها بملف حقيقي. */
-        val legacyIdentity = LegacyDetect.identity(legacyFile)
+        val legacyIdentity = legacyIdentity(legacyFile)
         val legacyHere = legacyIdentity != LegacyIdentity.NONE
         return BrainInstaller.inspect(
             configured = true,
