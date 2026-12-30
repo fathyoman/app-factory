@@ -62,6 +62,28 @@ object GgufRam {
         )
     }
 
+    /**
+     * Jais 3 0.9B Q6_K is pinned to the official K2 Horizon GGUF file. The 887 MB weights
+     * are mmap-backed, so the hard gate is the runtime working set, not the entire file.
+     * Keep a 1.25 GB floor for the 2K phone context, compute buffers and Android headroom.
+     */
+    fun jais3MmapRequirement(pin: GgufPin, contextTokens: Int): Long? {
+        val exact = pin.tier == BrainPins.TIER_JAIS &&
+            pin.repo.equals("IFM/Jais-3-0.9B-GGUF", ignoreCase = true) &&
+            pin.revision == "00efa11f5eafe697d5b148cc9365b40745f4a68d" &&
+            pin.file.equals("Jais-3-0.9B-Q6_K.gguf", ignoreCase = true) &&
+            pin.bytes == 887_496_192L &&
+            pin.sha256 == "429457c691b8a3c7b1dcdfb611e5c589bfe8786a81c2a1e9af1e1d85c3afee25"
+        if (!exact) return null
+        val ctx = contextTokens.coerceIn(512, RUN_CONTEXT)
+        val contextReserve = 64L * 1024L * 1024L * (ctx.toLong() / 2048L).coerceAtLeast(1L)
+        return maxOf(1_250_000_000L, COMPUTE_BUFFER + MMAP_RUNTIME_HEADROOM + contextReserve)
+    }
+
+    /** Exact architecture overrides for models whose GGUF metadata omits ordinary KV fields. */
+    fun pinnedMmapRequirement(pin: GgufPin, contextTokens: Int): Long? =
+        qwen35MmapRequirement(pin, contextTokens) ?: jais3MmapRequirement(pin, contextTokens)
+
     /** سياق التشغيل اللي بنحسب عليه: نفس اللي المحرك بيفتحه، مش أقصى حاجة في الملف. */
     const val RUN_CONTEXT = 2048
 
