@@ -3100,7 +3100,7 @@ function brainRefresh(){
       LL.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');
       LL.push('المحرك: LiteRT-LM · Gemma 4 E2B');
       LL.push('الحالة: '+String(j.litertModelLabel||'حالة الموديل غير معروفة'));
-      LL.push('الملف: '+litertBytes+' من '+litertExpected+' بايت');
+      LL.push('الملف: '+Math.round(litertBytes/1048576)+' من '+Math.round(litertExpected/1048576)+' ميجا');
       if(litertBusy){LL.push('التنزيل: '+(Number(j.litertModelPercent)||0)+'٪');}
       if(litertReady&&engOn){
         LL.push('آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش'));
@@ -3109,7 +3109,7 @@ function brainRefresh(){
       if(j.lastError){LL.push('خطأ: '+nvWhyHuman(j.lastError));}
       if(j.litertModelError){LL.push('حالة التثبيت: '+String(j.litertModelError));}
       LL.push('الرام المتاحة '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
-      st.textContent=LL.join('\\n');
+      st.textContent=LL.join('\n');
     }else{
       var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
     /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
@@ -3129,7 +3129,7 @@ function brainRefresh(){
       dl.disabled=!ready&&j.diskFits===false;
     }
   }
-  if(st&&!activeLitert&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
+  if(st&&!activeLitert&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
   if(del){del.style.display=(activeLitert?(litertBytes>0&&!litertBusy):ready)?'inline-block':'none';}
   if(prove){prove.style.display=(activeLitert?litertReady:ready)?'inline-block':'none';}
   if(b.facts){try{dbgFacts=b.facts();}catch(e){}}
