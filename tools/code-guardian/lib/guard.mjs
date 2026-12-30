@@ -398,6 +398,19 @@ export function runCheck({ root, now = Date.now(), registry, seal, strictGit = n
     }
   }
 
+  // 4b) الحارس مش موصول بأي وركفلو = حماية على الورق. مش تنبيه: المخالفة دي بتفشل البوابة.
+  // (٣٠ ديسمبر: README كان بيقول مربوط بالـCI، والوركفلوات الثمانية مفيهاش ولا نداء لـgate.)
+  const wiring = gateWiring(root);
+  if (wiring.scanned && wiring.wired.length === 0) {
+    violations.push({
+      code: 'GATE_UNWIRED',
+      severity: 'CRITICAL',
+      path: '.github/workflows',
+      surfaces: ['code-guardian'],
+      detail: 'مفيش ولا وركفلو بينادي guardian.mjs gate — الحارس بيحمي لما حد يشغّله بس، ومحدش بيشغّله'
+    });
+  }
+
   // 5) الإذن: أي مخالفة بتتشال بس لو إذن صالح بيغطيها بالاسم.
   const remaining = [];
   for (const v of violations) {
@@ -508,6 +521,62 @@ function wiringLimit(root) {
     return 'البوابة موصولة بالـCI في ' + w.wired.join(', ') + ' — المخالفة غير المغطاة بتفشل الخطوة.';
   }
   return 'البوابة مش موصولة بأي وركفلو: المخالفة بتظهر في الفحص بس، ومفيش خطوة بتمنعها.';
+}
+
+/**
+ * المخالفة دي على إخراج بناء معتمد؟ الترقية بتقبل الماتيفست والحزمة اللي **هو** بيشاور عليها بس،
+ * وبشرط إن البصمة والحجم في الماتيفست يطابقوا البايتات اللي على القرص. مطابقة البصمة بتبني سلامة
+ * البايتات، مش إذن: الملف لازم يكون هو نفسه اللي الماتيفست بيشاور عليه، مش أي ملف في ota/.
+ *
+ * بيرجع null لو مسموح، أو سبب الرفض.
+ */
+export function artifactProblem(root, path) {
+  const p = String(path || '');
+  if (p !== 'ota/ota.json' && !p.startsWith('ota/bundles/')) {
+    return 'مش من إخراج البناء (مش ota/ota.json ولا حزمة)';
+  }
+  let o;
+  try {
+    o = JSON.parse(readFileSync(join(root, 'ota/ota.json'), 'utf8'));
+  } catch (error) {
+    return 'ota/ota.json مش مقروء: ' + error.message;
+  }
+  const b = o && o.bundle;
+  if (!b || typeof b.path !== 'string' || typeof b.sha256 !== 'string' || !Number.isFinite(Number(b.size))) {
+    return 'الماتيفست مش فيه bundle.path/sha256/size';
+  }
+  if (!b.path.startsWith('ota/bundles/')) {
+    return 'مسار الحزمة في الماتيفست برّه ota/bundles: ' + b.path;
+  }
+  let raw;
+  try {
+    raw = readFileSync(join(root, b.path));
+  } catch {
+    return 'الحزمة اللي الماتيفست بيشاور عليها مش موجودة: ' + b.path;
+  }
+  const sha = sha256(raw);
+  if (sha !== b.sha256) {
+    return 'بصمة الحزمة مش مطابقة للماتيفست (' + sha.slice(0, 12) + ' ≠ ' + String(b.sha256).slice(0, 12) + ')';
+  }
+  if (Number(b.size) !== raw.length) {
+    return 'حجم الحزمة مش مطابق للماتيفست (' + raw.length + ' ≠ ' + b.size + ')';
+  }
+  if (p === 'ota/ota.json') return null;
+  if (p !== b.path) {
+    return 'الملف مش الحزمة اللي الماتيفست بيشاور عليها (' + b.path + ')';
+  }
+  return null;
+}
+
+/**
+ * سطر الترقية في baseline.json — بيتكتب بس لما البصمة تتغيّر فعلًا.
+ * بيرجع null لما مفيش تغيير، ومعناها: مفيش كتابة خالص (مش «اكتب نفس الحاجة»).
+ */
+export function resealBaselineEntry(baseline, { changed, by, head, at = new Date().toISOString() }) {
+  if (!changed) return null;
+  const entries = ((baseline && baseline.entries) || []).filter((e) => e.code !== 'RESEAL');
+  entries.push({ code: 'RESEAL', path: SEAL_FILE, since: head, by, at });
+  return { ...(baseline || {}), entries };
 }
 
 /**
