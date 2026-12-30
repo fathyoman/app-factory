@@ -28,7 +28,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private val storageBridge = com.builder.htmlapp.storage.NovaStorageBridge(
         activity, { trusted.ok() },
         /* الموديل النشط: اللي هيتمسح لو حذفناه، فبيتعلّم في الشاشة ومابيتعرضش للمسح. */
-        { try { GgufBrain.modelFile(app, GgufBrain.pinForJob(app)).absolutePath } catch (_: Throwable) { "" } }
+        { try { if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.modelFile(app).absolutePath else GgufBrain.modelFile(app, GgufBrain.pinForJob(app)).absolutePath } catch (_: Throwable) { "" } }
     )
 
     @JavascriptInterface
