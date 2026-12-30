@@ -286,7 +286,11 @@ public final class KemetoneEngine implements AutoCloseable {
             List<String> chunks = KemetoneVoice.chunk(ipa, KemetoneVoice.CONTEXT);
             for (String chunk : chunks) {
                 float[] part = synthesize(chunk);
-                if (part.length > 0) { pieces.add(part); total += part.length; }
+                if (part.length > 0) {
+                    part = trimEdges(part);
+                    pieces.add(part);
+                    total += part.length;
+                }
             }
             if (segment.pauseMs > 0) {
                 int silence = KemetoneVoice.SAMPLE_RATE * segment.pauseMs / 1000;
@@ -303,6 +307,44 @@ public final class KemetoneEngine implements AutoCloseable {
             offset += part.length;
         }
         return all;
+    }
+
+    /**
+     * The samples of a synthesised piece that are worth playing.
+     *
+     * <p>The model opens and closes every synthesis with near-silence: on the reference sentence it
+     * puts 97 ms of it before the first audible sample and 64 ms after the last one, and a second
+     * sentence came out at 121 ms and 67 ms. Butt-joined the way this class used to do it, every
+     * chunk and segment boundary in the middle of a sentence therefore contained about 185 ms of
+     * dead air, and a comma (140 ms by design) actually landed as roughly 325 ms — which is why the
+     * read sounds chopped instead of flowing. Trimming the edges to where the piece actually starts
+     * and ends removes that, and takes the same silence off the front of the utterance, so the first
+     * audible sound arrives sooner too.
+     *
+     * <p>The trim threshold is relative to the piece's own peak (-50 dB), and both new ends get a
+     * 2 ms raised-cosine fade so a trimmed piece can never start or end on a step.
+     */
+    static float[] trimEdges(float[] x) {
+        if (x == null || x.length == 0) { return new float[0]; }
+        float peak = 0f;
+        for (float v : x) { peak = Math.max(peak, Math.abs(v)); }
+        if (peak < 1e-6f) { return new float[0]; }
+        float threshold = Math.max(1e-4f, peak * 0.0032f);
+        int start = 0;
+        int end = x.length - 1;
+        while (start < x.length && Math.abs(x[start]) < threshold) { start++; }
+        while (end > start && Math.abs(x[end]) < threshold) { end--; }
+        if (start >= end) { return new float[0]; }
+        int n = end - start + 1;
+        float[] y = new float[n];
+        System.arraycopy(x, start, y, 0, n);
+        int fade = Math.min(n / 2, KemetoneVoice.SAMPLE_RATE * 2 / 1000);
+        for (int i = 0; i < fade; i++) {
+            float g = (float) (0.5 - 0.5 * Math.cos(Math.PI * i / (double) fade));
+            y[i] *= g;
+            y[n - 1 - i] *= g;
+        }
+        return y;
     }
 
     private static long[] toLong(int[] ids) {
