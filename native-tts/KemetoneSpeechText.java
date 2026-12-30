@@ -34,6 +34,33 @@ public final class KemetoneSpeechText {
         return out;
     }
 
+    /**
+     * The same split, for the ONNX model: a comma does not end a segment.
+     *
+     * <p>Each segment is its own inference, and every inference pays the model's own lead-in and
+     * tail. On the 31-word sentence measured on 30 Dec the comma split gave 18.97 s and one pass
+     * gave 10.95 s — 1.63 against 2.83 words a second, with 5.95 s of inserted silence against
+     * 1.05 s. The model never sees the punctuation anyway (it is stripped before the phonemiser),
+     * so the comma pause only adds a restart it can say itself. Sentence ends still split, and the
+     * 24-word bound still applies.
+     */
+    public static List<Segment> splitForModel(String text) {
+        ArrayList<Segment> out = new ArrayList<Segment>();
+        if (text == null || text.trim().isEmpty()) { return out; }
+        StringBuilder sentence = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ("\u061B;.!\u061F?".indexOf(c) >= 0) {
+                addBounded(out, sentence.toString(), 280);
+                sentence.setLength(0);
+            } else {
+                sentence.append(c);
+            }
+        }
+        addBounded(out, sentence.toString(), 0);
+        return out;
+    }
+
     private static void addBounded(List<Segment> out, String text, int finalPauseMs) {
         String trimmed = text.trim();
         if (trimmed.isEmpty()) { return; }
