@@ -68,7 +68,7 @@ class ModelDownloadService : Service() {
                     ctx.getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
                         .putBoolean("downloading", false).putString("error", message).apply()
                     try { NovaBrain.postGlobal("window.__onLiteRtDone&&window.__onLiteRtDone(false,${NovaBrain.jsQuoteForService(message)})") } catch (_: Throwable) {}
-                } else recordFailure(ctx, message)
+                } else recordFailure(ctx, failureMessage("بدء خدمة تنزيل الموديل", t))
             }
         }
 
