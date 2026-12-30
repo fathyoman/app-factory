@@ -33,6 +33,15 @@
   var speakCheck = function () { return false; };
   var quiet = { mute: function () {}, restore: function () {} };
   var report = function () {};
+  /* One line per distinct failure. The same reason repeated on every retry filled the chat with
+     dozens of identical lines while the real problem was one held microphone (30 December). */
+  var lastSaid = '', lastSaidAt = 0;
+  function say(line) {
+    var now = Date.now();
+    if (line === lastSaid && (now - lastSaidAt) < 10000) { return; }
+    lastSaid = line; lastSaidAt = now;
+    report(line);
+  }
   var lastError = '';
   var openTimeoutMs = 4000;
   var openTimer = 0;
@@ -95,7 +104,7 @@
     setState(ST.IDLE, why);
     fire('error', { code: code, reason: why, detail: detail || '' });
     fire('transcript', { ok: false, code: code, reason: why });
-    report(why);
+    say(why);
   }
 
   function cleanup(keepError) {
