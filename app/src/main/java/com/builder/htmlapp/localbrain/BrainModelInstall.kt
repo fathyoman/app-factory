@@ -176,7 +176,7 @@ class BrainModelInstall(private val ctx: Context) {
         val final = target(ctx)
         if (!part.isFile) {
             prefs().edit().putString(KEY_ERROR, "مفيش ملف جزء أنزله").apply()
-            onDone(state()); return
+            onDone(stateForUi()); return
         }
         val size = part.length()
         if (!BrainModelPin.sizeMatches(size)) {
