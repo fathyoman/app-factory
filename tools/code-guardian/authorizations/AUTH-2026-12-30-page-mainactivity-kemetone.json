@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-30-page-mainactivity-kemetone",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "f17245689b595fae1bdfe6bba47d6246254e15faec6cb099543ba70c9f426f2e",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "7b56574bed68d9d22837b0a6f4b4c7840046461818aa7b895474368d108d28c4"
+  },
+  "reason": "فرع fix/page-mainactivity-kemetone-20261230 (head 3885ba11)، مراجعة مستقلة. index.html: صف ٤ (جسر agentRun) مابقاش يعدّي على وجود الدالة — pass بس بعد نداءات مسجلة ونجاح مسجل، ووجود لوحده missing؛ صف ٥ (الرؤية وOCR) مابقاش يعدّي على أعلام القدرة — pass بس لو فيه قراية OCR مسجلة فعلًا، وإلا missing بنص «قدرة متاحة، مفيش قراءة اتسجلت». والجسر بياخد عدد الحروف والوقت من nova-audit.jsonl (حقل النتيجة بس، مش نص الأمر). ود٤: العنوان الفعلي بقى بيتقاس (المضبوط أو الافتراضي) بطلب HTTP حقيقي (getResponseCode، مهلة ١٥٠٠ms)، وأي كود رد = «رد». ونبرة KemeTone: الافتراضي بقى speed 1.0 و shelfDb 0 بدل 0.92 و -2.5، وktToneFlatSeed بتمسح القيمة القديمة من التخزين مرة واحدة بعلم aiKemetoneToneFlat1 فمابتفضلش تكتب فوق اختيار المستخدم. وبلوك NOVA_NOTES[1430] اللي دخل main في #144 موجود زي ما هو. MainActivity.java: نفس محتوى 7b56574b اللي راجعته (عدادات نداء الجسر، فحص HTTP حقيقي، قراءة OCR من السجل، تدقيق طلب الصورة). مفيش صلاحية جديدة، مفيش AndroidManifest، ومفيش مسار فلوس.",
+  "approval_message_id": "311295306",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا طلب فحص كامل للمشروع وإصلاح الأخطاء كل واحدة في فرع مستقل",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّف الرسالة والقناة والمؤلف كما أفادهم main؛ البصمات في accept حسبها المراجع بنفسه من محتوى الملفين على الفرع. بصمة index.html هي f1724568 (2,119,845 بايت، صفر CR) وبصمة MainActivity.java هي 7b56574b (338,049 بايت). الإذن بيغطي محتوى الملفين بس؛ native-tts/KemetonePost.java و qa/kemetone-post غير محميين عند الحارس فمش داخلين في الإذن.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T18:19:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة تيليجرام 311295306)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T18:10:00+02:00",
+  "expires_at": "2027-01-29T18:10:00+02:00",
+  "guard": false
+}
