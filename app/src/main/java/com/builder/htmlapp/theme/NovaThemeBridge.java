@@ -69,9 +69,31 @@ public final class NovaThemeBridge {
         for (java.util.Map.Entry<String, String> e : t.tokens.entrySet()) {
             if (!first) sb.append(',');
             first = false;
-            sb.append(quote(e.getKey())).append(':').append(quote(e.getValue()));
+            String value = e.getValue();
+            if ("glow".equals(e.getKey())) {
+                String preset = NovaThemeStore.background(ctx);
+                if (!"none".equals(preset)) value = NovaThemeStore.backgroundGlow(preset);
+            } else if ("bg".equals(e.getKey())) {
+                String customBase = NovaThemeStore.backgroundBase(NovaThemeStore.background(ctx));
+                if (!customBase.isEmpty()) value = customBase;
+            }
+            sb.append(quote(e.getKey())).append(':').append(quote(value));
         }
         return sb.append('}').toString();
+    }
+
+    /** Persists one of the built-in original custom chat backgrounds. */
+    @JavascriptInterface
+    public String setBackgroundPreset(String preset) {
+        if (!trusted.ok()) return "";
+        boolean ok = NovaThemeStore.setBackground(ctx, preset);
+        return ok ? NovaThemeStore.background(ctx) : "";
+    }
+
+    @JavascriptInterface
+    public String backgroundPreset() {
+        if (!trusted.ok()) return "";
+        return NovaThemeStore.background(ctx);
     }
 
     /** Persists a skin. Returns the id that is now in force. */

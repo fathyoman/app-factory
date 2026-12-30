@@ -2,6 +2,8 @@ package com.builder.htmlapp.localbrain
 
 import android.app.Activity
 import android.content.Context
+import android.app.ActivityManager
+import android.os.Debug
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -488,6 +490,71 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun statusJson(): String {
         if (!trusted.ok()) return ""
         return statusSnapshot.get()
+    }
+
+    /**
+     * Real memory snapshot for Nova's own process and the system. Android does not expose a
+     * trustworthy per-app RAM leaderboard to ordinary apps, so this deliberately never guesses
+     * which other apps are consuming memory.
+     */
+    @JavascriptInterface
+    fun memorySnapshotJson(): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        return try {
+            val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val system = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(system)
+            val own = Debug.MemoryInfo()
+            Debug.getMemoryInfo(own)
+            val rt = Runtime.getRuntime()
+            out.put("ok", true)
+            out.put("totalRamMb", system.totalMem / (1024L * 1024L))
+            out.put("availableRamMb", system.availMem / (1024L * 1024L))
+            out.put("thresholdMb", system.threshold / (1024L * 1024L))
+            out.put("lowMemory", system.lowMemory)
+            out.put("novaPssMb", own.totalPss / 1024)
+            out.put("novaJavaHeapUsedMb", (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L))
+            out.put("novaNativeHeapMb", Debug.getNativeHeapAllocatedSize() / (1024L * 1024L))
+            out.put("perAppRamAvailable", false)
+            out.put("note", "أندرويد لا يتيح للتطبيق العادي قياس رام كل التطبيقات بدقة أو إغلاقها بالقوة.")
+            out.toString()
+        } catch (t: Throwable) {
+            out.put("ok", false)
+            out.put("error", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            out.toString()
+        }
+    }
+
+    /**
+     * Reclaims memory owned by Nova only. Never interrupts an active generation or claims that
+     * memory belonging to other apps was freed.
+     */
+    @JavascriptInterface
+    fun releaseIdleMemory(): String {
+        if (!trusted.ok()) return ""
+        if (running().isNotEmpty() || processNativeWorkSlot.isOccupied()) {
+            return JSONObject().put("ok", false).put("busy", true)
+                .put("reason", "فيه عملية محلية شغالة؛ مش هقفل المحرك أثناء استخدامها.").toString()
+        }
+        return try {
+            Thread({
+                try {
+                    GgufBrain.unload()
+                    LocalBrain.unload()
+                    System.gc()
+                } catch (t: Throwable) {
+                    android.util.Log.e("NovaMemory", "releaseIdleMemory failed", t)
+                } finally {
+                    statusSnapshot.invalidate()
+                }
+            }, "nova-memory-release").apply { isDaemon = true; start() }
+            JSONObject().put("ok", true).put("started", true)
+                .put("scope", "nova-process-only")
+                .put("message", "بدأت نوفا تحرير ذاكرة المحركات غير المستخدمة.").toString()
+        } catch (t: Throwable) {
+            JSONObject().put("ok", false).put("error", t.javaClass.simpleName + ": " + (t.message ?: "")).toString()
+        }
     }
 
     /** Expensive status work; called only by the dedicated status worker. */
