@@ -320,16 +320,15 @@ public final class NativeArz {
 
     /** The voice that will actually speak: the chosen one, or an installed one while the chosen downloads. */
     private TtsPins.TtsModel speaking() {
-        TtsPins.TtsModel m = chosen();
-        if (TtsInstall.INSTANCE.installed(baseDir(), m)) { tempVoice = ""; return m; }
-        for (TtsPins.TtsModel c : TtsPins.INSTANCE.getMODELS()) {
-            if (!c.getId().equals(m.getId()) && TtsInstall.INSTANCE.installed(baseDir(), c)) {
-                tempVoice = c.getId();
-                return c;
-            }
+        TtsPins.TtsModel selected = chosen();
+        java.util.List<TtsPins.TtsModel> installed = new java.util.ArrayList<>();
+        for (TtsPins.TtsModel candidate : TtsPins.INSTANCE.getMODELS()) {
+            if (TtsInstall.INSTANCE.installed(baseDir(), candidate)) { installed.add(candidate); }
         }
-        tempVoice = "";
-        return m;
+        TtsPins.TtsModel actual = com.builder.htmlapp.engine.tts.TinyVocaRuntimePlan
+                .selectSpeakingModel(selected, installed);
+        tempVoice = actual.getId().equals(selected.getId()) ? "" : actual.getId();
+        return actual;
     }
 
     /** Non-empty while the chosen voice is missing and another installed one is speaking for it. */
