@@ -387,6 +387,18 @@ const ACTIVITY_MASK = codeMask(activity);
 /* عدد النداءات الحقيقية: من الكود بس، مش من التعليقات (في تعليق في الملف بيشرح النداء نفسه). */
 const registrationCount = (ACTIVITY_MASK.match(/addJavascriptInterface\s*\(/g) || []).length;
 
+/* الجسور اللي مصدرها بيتبنى وقت البناء: مسموحة بالاسم الصريح بس.
+   الثغرة اللي اتلقطت في مراجعة #134: أي جسر كلاسه مش موجود في الشجرة كان بيعدّي بصفر دالة
+   و`exit 0` — يعني FQN غلط في النداء كان بيسكت الحاجز بدل ما يفشّله. */
+const EXTERNAL_BRIDGES = new Set(['NativeTts']);
+
+/* الجسر اللي بيتسجّل بـClass.forName(...) مصدره مش في الشجرة بطبيعته (بيتحقن وقت البناء). */
+function fromReflection(expr) {
+  const e = String(expr || '');
+  if (!/^[A-Za-z_$][\w$]*$/.test(e)) return false;
+  return new RegExp('Class\\.forName\\("[\\w.$]+"\\)[\\s\\S]{0,500}?' + e).test(activity);
+}
+
 const METHOD_RE = /@JavascriptInterface\s+(?:public\s+)?[\w<>\[\], .?]+\s+(\w+)\s*\(/g;
 
 const bridges = (() => {
@@ -482,9 +494,10 @@ for (const b of bridges) {
       }
     }
   }
+  const externalOk = EXTERNAL_BRIDGES.has(b.id) || fromReflection(b._expr);
   if (names.length) bridgeMethods[b.id] = { path: from, methods: [...new Set(names)] };
-  else if (!from) b.methodsExternal = true;   /* مصدره مش في الشجرة (بيتبني وقت البناء) */
-  else b.unreadable = true;                   /* جسمه موجود ومقريش — عيب في القراية */
+  else if (!from && externalOk) b.methodsExternal = true;  /* مصدره بره الشجرة — مسموح بالاسم */
+  else b.unreadable = true;                                /* جسم مش موجود ومش مسموح، أو موجود ومقريش */
   delete b._expr;
   delete b._args;
 }
@@ -493,8 +506,12 @@ for (const b of bridges) {
    الوحيد المسموح بصفر هو جسر بيتبني وقت البناء من مصدر مش في الشجرة (NativeTts من native-tts/). */
 const emptyRead = bridges.filter((b) => b.unreadable);
 if (emptyRead.length) {
-  console.error('self-map bridge methods: read the body and found no @JavascriptInterface: ' + emptyRead.map((b) => b.id).join(', '));
+  console.error('self-map bridge methods: no readable body for ' + emptyRead.map((b) => `${b.id} (${b.java})`).join(', '));
+  console.error('  a bridge whose class is not in the tree is allowed by name only: ' + [...EXTERNAL_BRIDGES].join(', ') + ', or one registered through Class.forName');
   process.exit(1);
+}
+for (const b of bridges) {
+  if (b.methodsExternal) console.log(`self-map: ${b.id} — its source is built outside the tree, so it has no method list (allowed by name)`);
 }
 for (const b of bridges) { delete b.unreadable; delete b.methodsExternal; }
 
