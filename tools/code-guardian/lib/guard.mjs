@@ -9,6 +9,7 @@
  * (self_pin) وأي تعديل فيه بيطلع مخالفة. القرار النهائي لسه للمراجعة والـ git.
  */
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdirSync } from 'node:fs';
 import { join, dirname, relative, sep, posix } from 'node:path';
 
@@ -150,7 +151,9 @@ export function buildRegistry(root, { surfaces, productBaseline = null, guardFil
     schema: 1,
     guardian_version: '1.0.0',
     product_baseline: productBaseline,
-    generated_at: new Date().toISOString(),
+    // مفيش وقت توليد هنا عن قصد (٣٠ ديسمبر): السجل بيدخل في seal.registry_sha256، فلو فيه وقت
+    // إعادة ختم نفس الشجرة بتطلّع بصمة مختلفة وسطر RESEAL بيتكتب كل مرة — وpublish-release
+    // كان بيدفع كوميت على main بعد كل إصدار من غير تغيير حقيقي.
     surfaces: surfaceOut,
     // ملفات مشتركة: بتتحسب من العضوية الحقيقية، مش من قايمة يدوية.
     hub_files: [...membership.entries()].filter(([, ids]) => ids.length > 1).map(([p]) => p).sort(),
@@ -561,11 +564,35 @@ export function artifactProblem(root, path) {
   if (Number(b.size) !== raw.length) {
     return 'حجم الحزمة مش مطابق للماتيفست (' + raw.length + ' ≠ ' + b.size + ')';
   }
-  if (p === 'ota/ota.json') return null;
-  if (p !== b.path) {
+  if (p !== 'ota/ota.json' && p !== b.path) {
     return 'الملف مش الحزمة اللي الماتيفست بيشاور عليها (' + b.path + ')';
   }
+  // المنشأ: الحزمة والماتيفست لازم يكونوا جايين من كوميت الوركفلو نفسه — مش مكتوبين بالإيد.
+  // مطابقة البصمة بتثبت إن البايتات هي اللي الماتيفست بيقولها، مش إن حد اعتمد إصدارها.
+  const subject = gitLine(root, ['log', '-1', '--format=%s', '--', 'ota/ota.json']);
+  const author = gitLine(root, ['log', '-1', '--format=%an', '--', 'ota/ota.json']);
+  if (!subject) {
+    return 'ota/ota.json مش في تاريخ git، فمش عارف مصدره';
+  }
+  if (!/^OTA: bundle Nova-web-v\d+-b\d+-m\d+/.test(subject)) {
+    return 'آخر كوميت على ota/ota.json مش كوميت بناء حزمة: ' + subject;
+  }
+  if (author !== 'Nova release') {
+    return 'كاتب الكوميت مش الوركفلو (Nova release): ' + author;
+  }
+  const bundleSubject = gitLine(root, ['log', '-1', '--format=%s', '--', b.path]);
+  if (bundleSubject !== subject) {
+    return 'الحزمة والماتيفست مش من نفس كوميت البناء';
+  }
   return null;
+}
+
+function gitLine(root, args) {
+  try {
+    return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }).trim();
+  } catch {
+    return null;
+  }
 }
 
 /**
