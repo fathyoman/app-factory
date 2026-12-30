@@ -15,22 +15,50 @@ class NovaStorageBridge(
     private val activeModel: () -> String = { "" }
 ) {
     private data class Entry(val file: File, val kind: String, val bytes: Long, val modified: Long, val deletable: Boolean)
-    private val maxFiles = 5000
+
+    /**
+     * جذر واحد من جذور مساحة نوفا: المجلد، والاسم اللي الشاشة بتقوله، ونوع محتواه.
+     *
+     * [kindHint] مقصود: بعض الجذور كلها نوع واحد (الكاش، بيانات الويب، قواعد البيانات)، والتصنيف
+     * من المسار وحده كان بيخلط. والنوع هو اللي بيقرر «آمن للمسح» ولا لأ.
+     */
+    private data class Root(val dir: File, val label: String, val kindHint: String)
+
+    /**
+     * سقف المشي. الملفات الكتير أو الوقت الطويل بيخلّوا الفحص يعلّق الصفحة، فالسقفين موجودين —
+     * والرد بيقول إن المشي وقف (`truncated`) بدل ما الإجمالي ينقص في صمت. السقف القديم كان ٥٠٠٠
+     * ملف، وبيانات الويب لوحدها بتعدّيه بسهولة، فالإجمالي كان أقل من اللي أندرويد بيقوله.
+     */
+    private val maxFiles = 60_000
+    private val maxMs = 2_000L
     private val maxDepth = 12
     private val oldMs = TimeUnit.DAYS.toMillis(7)
 
-    private fun roots(): List<Pair<File, String>> {
+    private fun roots(): List<Root> {
         val c = activity.applicationContext
-        val out = linkedMapOf<String, Pair<File, String>>()
-        fun add(f: File?, label: String) { if (f != null) out[f.absoluteFile.path] = f to label }
-        add(c.filesDir, "بيانات التطبيق"); add(c.cacheDir, "الكاش")
-        add(c.codeCacheDir, "كاش الكود"); add(c.noBackupFilesDir, "ملفات التطبيق")
+        val out = linkedMapOf<String, Root>()
+        fun add(f: File?, label: String, kindHint: String = "") {
+            if (f != null) out[f.absoluteFile.path] = Root(f, label, kindHint)
+        }
+        add(c.filesDir, "بيانات التطبيق"); add(c.cacheDir, "الكاش", "cache")
+        add(c.codeCacheDir, "كاش الكود", "cache"); add(c.noBackupFilesDir, "ملفات التطبيق")
         c.getExternalFilesDirs(null).forEachIndexed { i, f -> add(f, if (i == 0) "ملفات التطبيق الخارجية" else "تخزين خارجي إضافي") }
-        c.externalCacheDirs.forEachIndexed { i, f -> add(f, if (i == 0) "الكاش الخارجي" else "كاش خارجي إضافي") }
+        c.externalCacheDirs.forEachIndexed { i, f -> add(f, if (i == 0) "الكاش الخارجي" else "كاش خارجي إضافي", "cache") }
+        /* الجذور اللي كانت برّه الحساب خالص: بيانات الويب (الشات والحزمة المحفوظة في IndexedDB)،
+           وقواعد البيانات، والإعدادات. من غيرها الشاشة بتقول رقم أقل من اللي أندرويد بيقوله،
+           وسؤال «الـ٩ جيجا دول بتوع إيه» مابيتجاوبش. ومفيش واحد فيهم بيتعلّم «آمن للمسح»:
+           IndexedDB هي مصدر الشات نفسه، مش كاش. */
+        val dataDir = c.filesDir?.parentFile
+        if (dataDir != null) {
+            add(File(dataDir, "app_webview"), "بيانات الويب", "web")
+            add(File(dataDir, "databases"), "قواعد البيانات", "database")
+            add(File(dataDir, "shared_prefs"), "الإعدادات", "settings")
+        }
         return out.values.toList()
     }
 
-    private fun kind(file: File, label: String): String {
+    private fun kind(file: File, label: String, hint: String = ""): String {
+        if (hint.isNotEmpty()) return hint
         val p = file.absolutePath.lowercase(); val n = file.name.lowercase()
         return when {
             label.contains("كاش") || p.contains("/cache/") -> "cache"
@@ -43,40 +71,47 @@ class NovaStorageBridge(
         }
     }
 
-    private fun inventory(): List<Entry> {
+    /** نتيجة المشي: الصفوف، وهل وقف على السقف قبل ما يخلص. */
+    private data class Inventory(val rows: List<Entry>, val stopped: Boolean)
+
+    private fun inventory(): Inventory {
         val now = System.currentTimeMillis(); val result = ArrayList<Entry>(); var visited = 0
-        val roots = roots().mapNotNull { (root, label) -> try { root.canonicalFile to label } catch (_: Exception) { null } }
-        fun walk(f: File, root: File, label: String, depth: Int) {
-            if (visited >= maxFiles || depth > maxDepth) return
+        val deadline = now + maxMs
+        var stopped = false
+        val roots = roots().mapNotNull { r ->
+            try { Root(r.dir.canonicalFile, r.label, r.kindHint) } catch (_: Exception) { null }
+        }
+        fun walk(f: File, root: File, label: String, hint: String, depth: Int) {
+            if (visited >= maxFiles || depth > maxDepth || System.currentTimeMillis() > deadline) { stopped = true; return }
             visited++
             val canonical = try { f.canonicalFile } catch (_: Exception) { return }
             if (canonical != root && !canonical.path.startsWith(root.path + File.separator)) return
             if (f.isDirectory) {
-                (try { f.listFiles() } catch (_: Exception) { null } ?: return).forEach { walk(it, root, label, depth + 1) }
+                (try { f.listFiles() } catch (_: Exception) { null } ?: return).forEach { walk(it, root, label, hint, depth + 1) }
             } else if (f.isFile) {
-                val k = kind(f, label); val modified = f.lastModified()
+                val k = kind(f, label, hint); val modified = f.lastModified()
                 /* الكاش مالوش لازمة أصلاً، فبيتعلّم آمن على طول. المؤقت والنسخ القديمة لسه
                    محتاجة تعدّي ٧ أيام عشان ما نمسحش تنزيل شغال أو نسخة لسه بتتحرك. */
                 val safe = k == "cache" || ((k == "temporary" || k == "old") && now - modified >= oldMs)
                 result.add(Entry(f, k, f.length().coerceAtLeast(0), modified, safe))
             }
         }
-        roots.forEach { (root, label) -> if (root.exists()) walk(root, root, label, 0) }
-        return result
+        roots.forEach { r -> if (r.dir.exists()) walk(r.dir, r.dir, r.label, r.kindHint, 0) }
+        return Inventory(result, stopped)
     }
 
     @JavascriptInterface fun scan(): String {
         if (!trusted()) return JSONObject().put("ok", false).put("error", "غير مصرح").toString()
         return try {
-            val rows = inventory(); val totals = JSONObject(); val counts = JSONObject()
+            val inv = inventory(); val rows = inv.rows; val totals = JSONObject(); val counts = JSONObject()
             rows.forEach { e -> totals.put(e.kind, totals.optLong(e.kind) + e.bytes); counts.put(e.kind, counts.optInt(e.kind) + 1) }
             val files = JSONArray()
             rows.sortedByDescending { it.bytes }.take(250).forEach { e ->
                 files.put(JSONObject().put("name", e.file.name).put("path", e.file.absolutePath)
                     .put("kind", e.kind).put("bytes", e.bytes).put("modified", e.modified).put("safeToDelete", e.deletable))
             }
-            JSONObject().put("ok", true).put("scannedFiles", rows.size).put("truncated", rows.size >= maxFiles)
-                .put("totals", totals).put("counts", counts).put("files", files).toString()
+            JSONObject().put("ok", true).put("scannedFiles", rows.size).put("truncated", inv.stopped)
+                .put("maxFiles", maxFiles).put("totals", totals).put("counts", counts).put("files", files).toString()
         } catch (_: Throwable) { JSONObject().put("ok", false).put("error", "تعذر فحص مساحة نوفا").toString() }
     }
 
@@ -87,9 +122,9 @@ class NovaStorageBridge(
         if (path.isBlank() || path.length > 2048) return "مسار غير صالح"
         return try {
             val target = File(path).canonicalFile
-            val allowed = roots().mapNotNull { (f, _) -> try { f.canonicalFile } catch (_: Exception) { null } }
+            val allowed = roots().mapNotNull { r -> try { r.dir.canonicalFile } catch (_: Exception) { null } }
             if (!allowed.any { target.path.startsWith(it.path + File.separator) } || !target.isFile) return "الملف مش موجود داخل مساحة نوفا"
-            val entry = inventory().firstOrNull { it.file.canonicalFile == target } ?: return "الملف مش ظاهر في تقرير الفحص الحالي"
+            val entry = inventory().rows.firstOrNull { it.file.canonicalFile == target } ?: return "الملف مش ظاهر في تقرير الفحص الحالي"
             if (!entry.deletable || System.currentTimeMillis() - entry.modified < oldMs) return "الحذف الآمن غير مسموح للملف ده"
             if (target.delete()) "اتمسح الملف المؤقت، واتحررت " + entry.bytes + " بايت" else "أندرويد رفض مسح الملف"
         } catch (_: Throwable) { "فشل المسح من غير تغيير ملفات تانية" }
