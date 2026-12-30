@@ -268,7 +268,7 @@ object GgufBrain {
                 mmapWeights = true,
                 mmapContextTokens = BrainPins.engineContext(pin),
                 mmapNeedBytes = { file ->
-                    GgufRam.qwen35MmapRequirement(pin, BrainPins.engineContext(pin))
+                    GgufRam.pinnedMmapRequirement(pin, BrainPins.engineContext(pin))
                 }
             )
             manager = fresh
