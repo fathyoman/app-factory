@@ -1,0 +1,94 @@
+/* أداة set_setting: نوفا تغيّر إعداداتها من الشات.
+ * التشغيل: node --test ai-agent/set-setting.test.mjs
+ *
+ * اللي بيتأكد منه فعلًا: الأداة معلنة للموديل، وليها فرع تنفيذ بيرجّع غلاف، ومسجّلة في خريطة
+ * القدرات وبوابة الالتزام وجدول تصنيف النتائج ووضع التجربة، وكل إعداد في السجل بينادي دالة
+ * موجودة في الصفحة (مش اسم مكتوب وبس)، والكلام اللي فتحي بيقوله بيفتح الأداة في التوجيه.
+ * اللي مابيتأكدش منه: إن الإعداد اتغيّر على تليفون حقيقي — ده محتاج جهاز.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const classes = readFileSync(new URL('./tool-result.js', import.meta.url), 'utf8');
+
+test('set_setting معلنة، وليها فرع بيرجّع غلاف، ومسجّلة في كل جدول', () => {
+  assert.match(page, /\{name:'set_setting',description:/, 'مش معلنة للموديل');
+  assert.ok(page.includes("if(name==='set_setting'){var _sr=nvSetSetting("), 'مفيش فرع تنفيذ');
+  assert.ok(page.includes('nvToolRes(String(_sr.code'), 'الفرع مش بيرجّع غلاف نتيجة');
+  assert.ok(page.includes("tools:['set_setting']"), 'مش في خريطة القدرات');
+  assert.ok(page.includes("set_setting:'reversible',"), 'مش في بوابة الالتزام');
+  assert.ok(page.includes(',set_setting:1}'), 'مش في وضع التجربة');
+  assert.match(classes, /set_setting:\s+\{ s: 'S', ck: 'read_back'/, 'مش في جدول تصنيف النتائج');
+  assert.ok(page.includes('set_setting:function(a){'), 'مفيش سطر خطوة');
+});
+
+/* السجل نفسه، مقيَّم من الصفحة: كائن من دوال بس، مفيش نداء وقت التعريف. */
+function specs() {
+  const at = page.indexOf('var NV_SETTING_SPECS={');
+  assert.ok(at > 0, 'NV_SETTING_SPECS مش موجود');
+  const open = page.indexOf('{', at);
+  let depth = 0;
+  for (let i = open; i < page.length; i++) {
+    if (page[i] === '{') depth++;
+    else if (page[i] === '}') { depth--; if (depth === 0) return (0, eval)('(' + page.slice(open, i + 1) + ')'); }
+  }
+  assert.fail('NV_SETTING_SPECS مش مقفول');
+}
+
+test('كل إعداد في السجل ليه نوع، ونوعه من التلاتة المعروفة', () => {
+  const S = specs();
+  const ids = Object.keys(S);
+  assert.ok(ids.includes('voice'), 'الصوت مش في السجل');
+  assert.ok(ids.includes('offline'), 'الوضع بدون نت مش في السجل');
+  for (const id of ids) {
+    assert.ok(['voice', 'flip', 'choice'].includes(S[id].kind), 'نوع مش معروف: ' + id);
+    assert.ok(String(S[id].label || '').trim(), 'إعداد بلا اسم يظهر لفتحي: ' + id);
+    if (S[id].kind === 'flip') {
+      assert.equal(typeof S[id].on, 'function', id + ' مفيش قارئ');
+      assert.equal(typeof S[id].set, 'function', id + ' مفيش كاتب');
+    }
+    if (S[id].kind === 'choice') {
+      assert.ok(Array.isArray(S[id].values) && S[id].values.length, id + ' مفيش قيم');
+      assert.equal(typeof S[id].get, 'function', id + ' مفيش قارئ');
+    }
+  }
+});
+
+test('كل دالة بيناديها السجل موجودة في الصفحة (مش اسم مكتوب وبس)', () => {
+  const src = page.slice(page.indexOf('var NV_SETTING_SPECS={'), page.indexOf('function nvSettingTruth('));
+  const names = ['setVoiceIcon', 'stopSpeech', 'toggleNatural', 'natFbOn', 'natFbTog', 'rumbleOn', 'rumbleSet', 'offSet', 'nvAsrCloudOk', 'nvAsrCloudSet', 'vlPick', 'vlList', 'vlState', 'provCfg', 'cleanKey'];
+  const used = names.filter((n) => new RegExp('\\b' + n + '\\(').test(src));
+  assert.ok(used.length >= 10, 'السجل مش بينادي دوال التطبيق الحقيقية: ' + used.join(', '));
+  for (const n of used) {
+    const defined = new RegExp('function ' + n + '\\(').test(page) || new RegExp('(var|window\\.)' + n + '\\s*=').test(page);
+    assert.ok(defined, n + ' متنادية في السجل ومش معرّفة في الصفحة');
+  }
+});
+
+test('الحالة بتتقرا بعد التغيير، ومفيش كتابة مباشرة لصوت أو وضع بدون نت', () => {
+  const body = page.slice(page.indexOf('function nvSetSetting('), page.indexOf('window.nvSetSetting=nvSetSetting;'));
+  assert.ok(body.includes("localStorage.getItem('aiVoicePick')"), 'الصوت مش بيتقرا تاني بعد التغيير');
+  assert.ok(body.includes('vsEngine()'), 'الرد مش بيقول الصوت اللي بيتكلم فعلًا');
+  assert.ok(body.includes('nvToolFail(') && body.includes('nvToolOk('), 'مفيش نجاح/فشل معلن');
+  assert.ok(!/localStorage\.setItem\('aiVoicePick'/.test(body), 'الصوت بيتكتب مباشرة بدل vlPick');
+  assert.ok(!/localStorage\.setItem\('novaOffline'/.test(body), 'الوضع بدون نت بيتكتب مباشرة بدل offSet');
+});
+
+test('كلام فتحي اللي فتح الموضوع بيفتح الأداة في التوجيه', () => {
+  const groups = page.slice(page.indexOf('var NV_ROUTE_GROUPS=['), page.indexOf('var NV_ROUTE_GENERAL='));
+  const voice = groups.slice(groups.indexOf("{id:'voice'"), groups.indexOf("{id:'control'"));
+  const settings = groups.slice(groups.indexOf("{id:'settings'"), groups.indexOf("{id:'self'"));
+  assert.ok(voice.includes("'set_setting'"), 'مجموعة الصوت مافيهاش الأداة');
+  assert.ok(voice.includes("'كمتون'"), 'كلمة «كمتون» مش في المجموعة');
+  assert.ok(settings.includes("'set_setting'"), 'مجموعة الإعدادات مافيهاش الأداة');
+  const hints = page.slice(page.indexOf('function hints(t){'), page.indexOf('var hit=nvRoutePick(text);'));
+  assert.ok(hints.includes("out.push('set_setting')"), 'مفيش تلميح لتغيير الإعداد');
+});
+
+test('البرومبت بيمنع «مالكش صلاحية» ويوجّه للأداة', () => {
+  assert.ok(page.includes('نفّذه بالأداة وقول بقى إيه'), 'مفيش تعليم إنها تنفّذ وتقول عملت إيه');
+  const cap = page.slice(page.indexOf('var CAP_GROUPS=['), page.indexOf('var CAP_MISSING='));
+  assert.ok(cap.includes("tools:['set_setting']"), 'الخريطة مابتقولش للموديل إن عندها الأداة');
+});
