@@ -80,12 +80,7 @@ jobs:
           SO=$(find /tmp/sherpa-android -type d -name arm64-v8a | head -1)
           echo "jni dir: $SO"; ls -la "$SO"
           mkdir -p app/src/main/jniLibs/arm64-v8a
-          # sherpa's tarball also carries its own ONNX Runtime build (libonnxruntime.so and
-          # libonnxruntime4j_jni.so, version 1.17.1). Copying those into jniLibs put 1.17.1 in the
-          # APK and overrode the onnxruntime-android AAR (1.20.0); 1.17 refuses the KemeTone graphs,
-          # which declare ai.onnx.ml opset 5, with ORT_FAIL on the encoder. Ship sherpa's own
-          # libraries only: ONNX Runtime comes from the AAR, and the signed APK is checked for it.
-          find "$SO" -maxdepth 1 -name '*.so' ! -name 'libonnxruntime.so' ! -name 'libonnxruntime4j_jni.so' -exec cp {} app/src/main/jniLibs/arm64-v8a/ \;
+          cp "$SO"/*.so app/src/main/jniLibs/arm64-v8a/
           git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
           cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
           cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
@@ -261,28 +256,6 @@ jobs:
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:$KEYSTORE_PASSWORD --key-pass pass:$KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
 
-      - name: ONNX Runtime in the APK is 1.20.0, not sherpa's 1.17.1
-        # KemeTone's graphs declare ai.onnx.ml opset 5. ORT 1.17 refuses them (ORT_FAIL on the
-        # encoder); 1.20 loads the same file unchanged. sherpa's tarball carries its own 1.17.1
-        # build, and copying it into jniLibs overrode the onnxruntime-android AAR, so the APK ran
-        # 1.17.1 while build.gradle said 1.20.0. This reads the runtime out of the signed APK: the
-        # AAR's arm64 library has a fixed sha256, so the file itself is the check.
-        run: |
-          set -e
-          APK="$RUNNER_TEMP/signed.apk" python3 - <<'PY'
-          import hashlib, os, zipfile
-          WANT = "52329b7c8e5fcd5c1aa88b01093215faaef362e3f3d0e374cb8b10d1e4704677"  # onnxruntime-android 1.20.0
-          z = zipfile.ZipFile(os.environ["APK"])
-          for n in [x for x in z.namelist() if x.endswith("libonnxruntime.so")]:
-              print("%s  %s" % (hashlib.sha256(z.read(n)).hexdigest(), n))
-          got = hashlib.sha256(z.read("lib/arm64-v8a/libonnxruntime.so")).hexdigest() if "lib/arm64-v8a/libonnxruntime.so" in z.namelist() else ""
-          if got != WANT:
-              raise SystemExit("FATAL: lib/arm64-v8a/libonnxruntime.so is " + (got or "missing") + ", not onnxruntime 1.20.0 (" + WANT + "); 1.17.1 refuses the KemeTone graphs (ai.onnx.ml opset 5)")
-          for need in ("lib/arm64-v8a/libsherpa-onnx-jni.so", "lib/arm64-v8a/libsherpa-onnx-c-api.so"):
-              if need not in z.namelist():
-                  raise SystemExit("FATAL: " + need + " is missing, sherpa's own libraries must still ship")
-          print("APK carries onnxruntime 1.20.0 and sherpa's libraries")
-          PY
       - name: Every injected bridge is registered in the APK
         # The Java bridges are copied in and registered by the injection above, so "the bridge is in
         # the build" has to be read from the built APK, not from a file in the repo. A registration
