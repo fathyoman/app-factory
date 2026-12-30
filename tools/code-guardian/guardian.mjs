@@ -16,7 +16,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
-  isGuardPath, authorizationCovers, loadAuthorizations, artifactProblem, resealBaselineEntry,
+  isGuardPath, authorizationCovers, loadAuthorizations, artifactProblem, resealBaselineEntry, globToRegex,
   FailClosed, EXIT_FAILCLOSED, EXIT_VIOLATION, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
@@ -223,9 +223,28 @@ function commandBuildRegistry(args) {
 }
 
 /* البوابة: نفس الفحص، وقرار مختلف. مخالفة مسجّلة في baseline.json بتعدّي، والجديدة بتفشل. */
+/* سطح في الكود اتغيّر والـregistry ما اتزامنش = gate وreseal بيقروا قايمتين مختلفتين.
+   (٣٠ ديسمبر: بيان شاف gate يعدّي وreseal يرفض — السبب إن gate بيقرا registry.json المكوميت،
+   وreseal بيبني من surfaces.mjs.) بنرفض الحالة دي بدل ما نسيبها تبان كتناقض. */
+function assertRegistryMatchesCode(root, registry) {
+  const fromCode = SURFACES
+    .map((s) => s.id + ':' + [...s.patterns].sort().join(','))
+    .sort()
+    .join('|');
+  const fromRegistry = (registry.surfaces || [])
+    .map((s) => s.id + ':' + [...(s.patterns || [])].sort().join(','))
+    .sort()
+    .join('|');
+  if (fromCode !== fromRegistry) {
+    throw new FailClosed('registry.json مش متزامن مع surfaces.mjs — القايمتين مختلفتين، '
+      + 'فالفحص والترقية بيقروا حاجتين. شغّل: node tools/code-guardian/guardian.mjs reseal');
+  }
+}
+
 function commandGate(args) {
   const root = findRoot(args.root);
   const registry = loadJson(root, REGISTRY_FILE);
+  assertRegistryMatchesCode(root, registry);
   const seal = loadJson(root, SEAL_FILE);
   const result = runCheck({ root, registry, seal });
   const baselinePath = join(GUARDIAN_DIR, 'baseline.json');
@@ -278,6 +297,7 @@ function commandReseal(args) {
   const baselinePath = join(root, baselineRel);
 
   // قبل أي بصمة: هل فيه مخالفة مش مغطاة؟ الترقية مش إذن.
+  // reseal هو اللي بيزامن الاتنين، فمابيسألش عن التزامن (لو سأل، يبقى مسدود على نفسه).
   const result = runCheck({
     root,
     registry: loadJson(root, REGISTRY_FILE),
@@ -285,7 +305,18 @@ function commandReseal(args) {
   });
   const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
   const verdict = gate(result.violations || [], baseline);
-  const blocking = verdict.unknown;
+
+  // أي مخالفة على مسار **خرج من الأسطح** مش تغطية لتعديل — دي بصمة بتتشال.
+  // (٣٠ ديسمبر: ota/ خرج من الأسطح، والـseal لسه فيه ١٨٣ ملف منه.) بنطابق المسار على الأنماط
+  // الحالية، مش بنوسّع الشجرة كلها — عشان الترقية ما تفشلش على شجرة ناقصة قبل ما تقرر.
+  const patterns = SURFACES.flatMap((x) => (x.patterns || []).map((pat) => globToRegex(pat)));
+  const guardSet = new Set(guardSources(root));
+  const stillProtected = (p) => guardSet.has(p) || patterns.some((re) => re.test(p));
+  const retiring = verdict.unknown.filter((v) => !stillProtected(v.path) && !isGuardPath(v.path));
+  for (const v of retiring) {
+    process.stdout.write('خرج من الحماية (البصمة بتتشال): ' + v.path + '\n');
+  }
+  const blocking = verdict.unknown.filter((v) => !retiring.includes(v));
   if (blocking.length) {
     process.stderr.write('reseal مرفوض: ' + blocking.length + ' مخالفة مش مغطاة بإذن ولا بخط أساس.\n');
     for (const v of blocking) {
@@ -344,8 +375,8 @@ function commandReseal(args) {
     process.stdout.write('البصمة زي ما هي — مفيش سطر ترقية جديد (' + seal.files.length + ' ملف)\n');
     return 0;
   }
-  const next = resealBaselineEntry(baseline, { changed: true, by, head });
-  writeFileSync(baselinePath, Buffer.from(JSON.stringify(next, null, 2) + '\n', 'utf8'));
+  const nextBaseline = resealBaselineEntry(baseline, { changed: true, by, head });
+  writeFileSync(baselinePath, Buffer.from(JSON.stringify(nextBaseline, null, 2) + '\n', 'utf8'));
   process.stdout.write('resealed by ' + by + ' at ' + head + ' (' + seal.files.length + ' files)\n');
   return 0;
 }
