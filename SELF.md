@@ -15,11 +15,11 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 212 زرار · 19 جسر · 30 صلاحية · 136 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 211 زرار · 19 جسر · 30 صلاحية · 133 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — yle" rows="3" placeholder="warm, soft and natural..."> حالة الأصوات <div class="
-  - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
+  - أزرار: فحص الأصوات، انسخ التقرير
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) كلمة التنبيه («يا نوفا») بتفتح الميك ع
   - أزرار: wakeBtn، wakeDlBtn، asrCloudBtn، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، nvPlus، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
 - **nvStBox** (nvStBox) — class="rt"> المساحة بنشك على المساحة… <button onclick="nvStorageRefresh()" style="b
@@ -43,18 +43,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، dgAllBtn، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1933
+- **الإعدادات** (settings) — ai-agent/index.html:1934
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، arzVoiceBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، glBtn، سجل التشخيص، offBtn، offChatBtn، liveTr، جرّب، go، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:4320
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4321
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14654
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14382
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17639
+- **الشاشة الحية** (live) — ai-agent/index.html:17367
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (212)
+## كل الأزرار (211)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -83,7 +83,6 @@
 | glBtn | المكالمة المباشرة مقفولة | toggleGL() | المكالمة المباشرة مقفولة |
 | (بلا id) | فحص الأصوات | voiceCheck() | فحص الأصوات |
 | (بلا id) | انسخ التقرير | vsCopy() | انسخ التقرير |
-| (بلا id) | قيس كل مسارات الصوت | voicePathsProbe() | قيس كل مسارات الصوت |
 | wakeBtn | كلمة التنبيه: مقفولة | wakeTog() | كلمة التنبيه: مقفولة |
 | wakeDlBtn | نزّل المحدّد السمعي (68 ميجا) | wakeDl() | نزّل المحدّد السمعي (68 ميجا) |
 | asrCloudBtn | التفريغ على الجهاز دايمًا (مفيش سحابة) | nvAsrCloudSet(!nvAsrCloudOk()) | التفريغ على الجهاز دايمًا (مفيش سحابة) |
@@ -347,7 +346,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
-## الإعدادات (localStorage) (136)
+## الإعدادات (localStorage) (133)
 | id |
 |---|
 | aiAdhkar |
@@ -380,9 +379,6 @@
 | aiGhTok |
 | aiHistory |
 | aiInit |
-| aiKemetone |
-| aiKemetoneTone |
-| aiKemetoneToneFlat1 |
 | aiKt |
 | aiKtSlow |
 | aiKtSlowMs |
