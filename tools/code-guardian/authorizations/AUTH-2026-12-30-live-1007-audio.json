@@ -1,0 +1,19 @@
+{
+  "id": "AUTH-2026-12-30-live-1007-audio",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "5450f173b8f22f80c8314a06d7365c0d8147030a3263e897b866cb5c3934e306"
+  },
+  "reason": "فرع fix/live-1007-audio-modality: إصلاح خطأ 1007 في إعداد Gemini Live. الـsetup بقى responseModalities:[GL.mods||'AUDIO'] بدل ['TEXT']، وmaxOutputTokens اتشال. glHandle بقى يسجّل GL.lastSrvErr ويقفل السوكيت لو الخطأ جه قبل setupComplete. glOpen بيعيد مرة واحدة بـTEXT لو رسالة الرفض فيها modality. المهلة ٩s بقت ١٥s ورسالتها بتشيل الكود وآخر رد من السيرفر، وglReason بقى ١٦٠ حرف عشان الرسالة تبان. ١٢ إضافة / ٤ حذف، كله في glHandle وglOpen وglReason — مفيش مسار تاني اتلمس. ملاحظة: ده بيخلّي نوفا تطلب AUDIO من الموديل (وبتتجاهله في glHandle)، وده تغيير مقصود في العقد القديم اللي كان بيمنع طلب AUDIO.",
+  "owner_authorization": "فا: إصلاح خطأ 1007 في Live على الفرع fix/live-1007-audio-modality.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T03:40:00+02:00",
+  "expires_at": "2027-01-30T03:40:00+02:00",
+  "guard": false
+}
