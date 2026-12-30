@@ -30,14 +30,18 @@ const tools = [];
   }
 }
 
-/* ---- engines: the voice list the screen itself renders ------------------------------------- */
+/* ---- engines: the voices the app can actually speak with, read from the registry -------------
+ * One engine (tiny-voca, on the phone) and three voices. Gemini, the MSA voice and KemeTone were
+ * removed by the owner on 2026-12-30, so the profile must not name them: a profile that lists a
+ * voice the app cannot speak is the drift this generator exists to stop. */
 const engines = [];
 {
-  const re = /\{id:'([a-z]+)',name:'([^']+)',desc:'((?:[^'\\]|\\.)*)'/g;
+  const pins = readFileSync(join(root, 'app/src/main/java/com/builder/htmlapp/engine/tts/TtsPins.kt'), 'utf8');
+  const re = /id = "(tiny-voca-[a-z]+)",\s*\n\s*label = "([^"]+)"/g;
   let m;
-  while ((m = re.exec(page))) { engines.push({ id: m[1], name: m[2], note: m[3].slice(0, 140) }); }
-  if (/id:'gm:'|gm:'\+|'gm:'/.test(page) && !engines.some((e) => e.id === 'gm')) {
-    engines.push({ id: 'gm', name: 'Gemini TTS', note: 'صوت سحابي بمفتاح فتحي؛ بيبعت نص الرد لجوجل' });
+  while ((m = re.exec(pins))) {
+    const voice = /defaultVoice = "([^"]+)"/.exec(pins.slice(m.index, m.index + 2000));
+    engines.push({ id: m[1], name: m[2], note: 'tiny-voca على الجهاز' + (voice ? ' · الصوت الافتراضي ' + voice[1] : '') });
   }
 }
 
