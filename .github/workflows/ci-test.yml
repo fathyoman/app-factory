@@ -280,3 +280,12 @@ jobs:
           print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
           PY
 
+      # ٣١ ديسمبر: عارض لوج GitHub بيقص آخر ~٤٠٠ سطر والـstack trace بيغطّى على سطور الخطأ،
+      # وكل دورة كانت بتكلّف ٥ دقايق عشان نعرف السبب. الخطوة دي بتطبع اللوج اللي الـtee كتبه.
+      - name: اطبع سبب فشل gradle (لما الـunit tests تفشل)
+        if: failure()
+        run: |
+          echo "----- gradle-test.log: آخر ٨٠ سطر -----"
+          tail -80 /tmp/gradle-test.log 2>/dev/null || echo "مفيش /tmp/gradle-test.log — الخطوة اللي قبله ماكتبتوش"
+          echo "----- سطور الخطأ -----"
+          grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong' /tmp/gradle-test.log 2>/dev/null | head -40 || echo "مفيش سطور خطأ مطابقة"
