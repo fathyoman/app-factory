@@ -13,9 +13,9 @@
   ],
   "accept": {
     "tools/code-guardian/guardian.mjs": "f5df5f007320af404e1e46e2d87d8efcda178326d15fdc977f3c19c6af33bf08",
-    "tools/code-guardian/lib/guard.mjs": "0ee3e8bf8ce4c9d6255fbfdbc4cba0db69afb0a019c401fa57f4ff8a150b28f8",
-    "tools/code-guardian/gate.test.mjs": "7ee2ea3af317e994c3724d3b52b954d260ae8fa5eb38faed6108c6585907ef8c",
-    "tools/code-guardian/guardian.test.mjs": "e9e34c8105c53a1c2704efbe7056320051d746fee3a24d893da50d2e0aebd19a",
+    "tools/code-guardian/lib/guard.mjs": "5333b7426e4616ebf3844690e46594c1130e859dec8407eaa402403c0c52a8f0",
+    "tools/code-guardian/gate.test.mjs": "ca3d72887d207c1919bb4a8e77bbc6d433795636429459f3663756440a0dd9f0",
+    "tools/code-guardian/guardian.test.mjs": "a6b53278385e9b210c86af1dcaa624cb4e3ad35d8f5e547c300da318055a7e03",
     "tools/code-guardian/surfaces.mjs": "14f5d1734d2884ec457a7275812cbd96e5e946db3c613e60339ea522e41bd8f7",
     ".github/workflows/ci-test.yml": "4c9c3aa38b8e8e52d41a6fdc4dca1f466543ba0ea9b13c3a02c626f109c62705"
   },
