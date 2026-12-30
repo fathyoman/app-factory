@@ -1955,16 +1955,18 @@ public class MainActivity extends Activity {
                     o.put("screenOcrWiredIntoAgent",ocrWired);
                     o.put("screenOcrState", !ocrMethodPresent ? "مش موجودة" : (ocrWired ? "موجودة وموصولة" : "موجودة ومش موصولة بمسار الوكيل"));
                     o.put("ocrModel",(ocrMethodPresent && ocrFilesReady) ? "Tesseract4Android ara+eng — الموديلات على الجهاز، والقراءة نفسها مش مقاسة" : "مش مقيس: موديلات ara+eng مش موجودة على الجهاز");
-                    /* قراءة OCR مسجلة فعلًا ولا لأ: من سجل الأوامر، النتيجة بس. */
-                    long[] ocrRead = lastOcrRead();
-                    o.put("ocrReadsRecorded", ocrRead == null ? 0 : 1);
-                    o.put("lastOcrAt", ocrRead == null ? 0L : ocrRead[0]);
-                    o.put("lastOcrChars", ocrRead == null ? 0L : ocrRead[1]);
-                    /* آخر طلب صورة حقيقي للمزوّد: من ملف تدقيق خدمة الوصول. */
-                    String[] va = lastVisionAudit();
-                    o.put("visionLastRequestAt", va == null ? 0L : Long.parseLong(va[0]));
-                    o.put("visionLastRequestOk", va != null && "1".equals(va[1]));
-                    o.put("visionLastRequestProvider", va == null ? "" : va[2]);
+                    /* قراءة OCR وآخر طلب صورة: من الملفات، بس المتخزن من الخيط الخلفي.
+                       phoneDiagJson مابيقراش ملفات ولا بيفتح شبكة على خيط الجسور. */
+                    long filesAge = diagFilesAt ? (System.currentTimeMillis() - diagFilesReadAt) : -1L;
+                    if (!diagFilesAt || filesAge > DIAG_FILES_FRESH_MS) { refreshDiagFiles(); }
+                    o.put("ocrReadsRecorded", diagOcrSeen);
+                    o.put("lastOcrAt", diagOcrAt);
+                    o.put("lastOcrChars", diagOcrChars);
+                    o.put("visionLastRequestAt", diagVisionAt);
+                    o.put("visionLastRequestOk", diagVisionOk);
+                    o.put("visionLastRequestProvider", diagVisionProvider);
+                    o.put("diagFilesAgeMs", filesAge);
+                    o.put("diagFilesPending", !diagFilesAt);
                     o.put("ocrIntegratedInAgentLoop",ocrWired);
                     o.put("ocrIntegrationNote",ocrWired ? "مسار OCR موجود في واجهة تحكم الشاشة" : "screenOcr موجودة في خدمة الوصول (اتأكدنا بالـReflection من وجود الدالة)، لكنها مش موصولة بمسار الوكيل: AgentLoop.UiController مفيهاش أي دالة OCR وNovaUiController مفيهوش screenTextWithOcrFallback. النداء الوحيد ليها من أمر /ocr في NovaCommands. الوجود مش دليل على الشغل.");
                     Class<?> uiContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
@@ -3883,6 +3885,42 @@ public class MainActivity extends Activity {
     private volatile long diagProbeAt = 0L;
     private volatile int diagProbeCode = -1;
     private volatile boolean diagProbeRunning = false;
+    /* قراءات الملفات (سجل الأوامر وتدقيق الصور) بتتحسب في الخلفية وتتخزن: phoneDiagJson مابيعملش
+       I/O على خيط الجسور، لأن أي وقفة هناك بتوقف الصفحة كلها. */
+    private volatile boolean diagFilesAt = false;
+    private volatile long diagFilesReadAt = 0L;
+    private volatile boolean diagFilesRunning = false;
+    private volatile int diagOcrSeen = 0;
+    private volatile long diagOcrAt = 0L;
+    private volatile long diagOcrChars = 0L;
+    private volatile long diagVisionAt = 0L;
+    private volatile boolean diagVisionOk = false;
+    private volatile String diagVisionProvider = "";
+    private static final long DIAG_FILES_FRESH_MS = 120000L;
+
+    /** بيقرا الملفين في الخيط ده وبيخزن النتيجة؛ phoneDiagJson بيقرا المتخزن بس. */
+    private void refreshDiagFiles() {
+        if (diagFilesRunning) { return; }
+        diagFilesRunning = true;
+        new Thread(new Runnable() { public void run() {
+            try {
+                long[] ocr = lastOcrRead();
+                diagOcrSeen = ocr == null ? 0 : 1;
+                diagOcrAt = ocr == null ? 0L : ocr[0];
+                diagOcrChars = ocr == null ? 0L : ocr[1];
+            } catch (Throwable ignored) { }
+            try {
+                String[] va = lastVisionAudit();
+                diagVisionAt = va == null ? 0L : Long.parseLong(va[0]);
+                diagVisionOk = va != null && "1".equals(va[1]);
+                diagVisionProvider = va == null ? "" : va[2];
+            } catch (Throwable ignored) { }
+            diagFilesReadAt = System.currentTimeMillis();
+            diagFilesAt = true;
+            diagFilesRunning = false;
+        }}, "nova-diag-files").start();
+    }
+
     /* دليل إن جسر agentRun اتنداء فعلًا ونجح — وجود الدالة مش دليل. */
     private static volatile int agentBridgeCalls = 0;
     private static volatile long lastAgentBridgeAt = 0L;
