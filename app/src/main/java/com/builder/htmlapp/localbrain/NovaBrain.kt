@@ -426,7 +426,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 try { LocalBrain.unload() } catch (t: Throwable) {
                     if (failure == null) failure = t else failure?.addSuppressed(t)
                 }
-                if (failure != null) throw failure
+                failure?.let { throw it }
             },
             save = { EngineChoice.set(app, it) },
             onComplete = { ok, reason ->
