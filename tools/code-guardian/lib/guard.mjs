@@ -464,12 +464,50 @@ export function runCheck({ root, now = Date.now(), registry, seal, strictGit = n
     advisories,
     invalid_authorizations: invalidAuthorizations,
     limits: [
-      'حارس محلي: بيحمي بس لما حد يشغّله. مش بوابة إصدار ومش مربوط بـ CI لسه.',
+      wiringLimit(root),
       'التغطية على مستوى الملف: بيقول إن الملف اتغيّر، مش أي دالة جوه الملف.',
       'الإذن سجل مش إثبات: الحارس بيتأكد من شكل الإذن ومدته، مش من إن فتحي وافق بنفسه.',
       'لو حد عدّل seal.json و registry.json مع بعض بمسار متسق، الأثر يبان في git diff بس.'
     ]
   };
+}
+
+/**
+ * البوابة موصولة بالـCI فعلًا؟ الحارس بيقرا الوركفلوات وبيقوله في تقريره، بدل ما يكون الوصف
+ * مكتوب بالإيد وبيكدب لما الخطوة تتشال. الدرس (٣٠ ديسمبر): `README` كان بيقول «مربوط بالـCI
+ * كبوابة» و`grep` على الوركفلوات مالقاش ولا نداء لـ`gate`، فالحماية كانت ورق.
+ */
+export function gateWiring(root) {
+  const dir = join(root, '.github/workflows');
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return { scanned: false, wired: [] };
+  }
+  const wired = [];
+  for (const name of names) {
+    if (!/\.ya?ml$/.test(name)) continue;
+    let text = '';
+    try {
+      text = readFileSync(join(dir, name), 'utf8');
+    } catch {
+      continue;
+    }
+    if (/guardian\.mjs['"]?\s+gate\b/.test(text)) wired.push(name);
+  }
+  return { scanned: true, wired: wired.sort() };
+}
+
+function wiringLimit(root) {
+  const w = gateWiring(root);
+  if (!w.scanned) {
+    return 'البوابة: مش قادر أقرا .github/workflows، فمش عارف إذا كانت موصولة بالـCI ولا لأ.';
+  }
+  if (w.wired.length) {
+    return 'البوابة موصولة بالـCI في ' + w.wired.join(', ') + ' — المخالفة غير المغطاة بتفشل الخطوة.';
+  }
+  return 'البوابة مش موصولة بأي وركفلو: المخالفة بتظهر في الفحص بس، ومفيش خطوة بتمنعها.';
 }
 
 /**
