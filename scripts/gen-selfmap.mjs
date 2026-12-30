@@ -283,16 +283,37 @@ const activityPath = 'app/src/main/java/com/builder/htmlapp/MainActivity.java';
 /* الجسور: كل نداء addJavascriptInterface، مش اللي بيتعمل بـnew بس.
    السبب: NovaBrain (الموديل) وNovaVoice (الصوت) بيتعملوا كمتغيّر أو كائن داخلي، فكانوا بره الخريطة —
    يعني «عندك موديل؟» و«صوتك بتاع مين؟» مكانوش بيوصلوا للجسر الحقيقي. */
-function callArgs(text, openParen) {
-  let depth = 0, quote = '';
-  for (let i = openParen; i < text.length; i++) {
-    const c = text[i];
-    if (quote) {
-      if (c === '\\') { i++; continue; }
-      if (c === quote) quote = '';
-      continue;
+/* سكانر بيتخطى النصوص والتعليقات وحروف الـchar.
+   السبب (٣٠ ديسمبر): كائن الجسر «Android» طوله ~٢٢٠٠ سطر، وفيه علامات تنصيص وأقواس جوه نصوص
+   وتعليقات. الموازنة الساذجة كانت بتتلخبط، فـcallArgs ترجّع ٢٥٠ ألف حرف بدل جسم الكائن،
+   والجسر كله (١٢٠+ دالة) يتشال من الخريطة بصمت و`--check` يفضل أخضر. */
+function codeMask(text) {
+  const out = text.split('');
+  const blank = (from, to) => { for (let k = from; k < to && k < out.length; k++) { if (out[k] !== '\n') out[k] = ' '; } };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], d = text[i + 1];
+    if (c === '/' && d === '/') { let j = text.indexOf('\n', i); if (j < 0) j = text.length; blank(i, j); i = j; continue; }
+    if (c === '/' && d === '*') { let j = text.indexOf('*/', i + 2); j = j < 0 ? text.length : j + 2; blank(i, j); i = j - 1; continue; }
+    if (c === '"' && d === '"' && text[i + 2] === '"') { let j = text.indexOf('"""', i + 3); j = j < 0 ? text.length : j + 3; blank(i, j); i = j - 1; continue; }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === c) { j++; break; }
+        if (text[j] === '\n' && c === "'") { break; }
+        j++;
+      }
+      blank(i, j); i = j - 1; continue;
     }
-    if (c === '"' || c === "'") { quote = c; continue; }
+  }
+  return out.join('');
+}
+
+function callArgs(text, openParen, masked) {
+  const scan = masked || codeMask(text);
+  let depth = 0;
+  for (let i = openParen; i < text.length; i++) {
+    const c = scan[i];
     if (c === '(') depth++;
     else if (c === ')') { depth--; if (depth === 0) return text.slice(openParen + 1, i); }
   }
@@ -346,13 +367,35 @@ function bridgeClass(activityText, expr) {
   return '';
 }
 
+/* جسم الصنف الداخلي: `private final class X { ... }` جوه النشاط. جسر زي NovaLifecycleNative
+   مالوش ملف لوحده، فطرقه كانت بتطلع صفر. */
+function classBody(text, masked, name) {
+  const at = masked.search(new RegExp('class\\s+' + name + '\\b'));
+  if (at < 0) return '';
+  const open = masked.indexOf('{', at);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let i = open; i < masked.length; i++) {
+    if (masked[i] === '{') depth++;
+    else if (masked[i] === '}') { depth--; if (depth === 0) return text.slice(open + 1, i); }
+  }
+  return '';
+}
+
+const ACTIVITY_MASK = codeMask(activity);
+
+/* عدد النداءات الحقيقية: من الكود بس، مش من التعليقات (في تعليق في الملف بيشرح النداء نفسه). */
+const registrationCount = (ACTIVITY_MASK.match(/addJavascriptInterface\s*\(/g) || []).length;
+
+const METHOD_RE = /@JavascriptInterface\s+(?:public\s+)?[\w<>\[\], .?]+\s+(\w+)\s*\(/g;
+
 const bridges = (() => {
   const out = [];
-  const re = /addJavascriptInterface\(/g;
+  const re = /addJavascriptInterface\s*\(/g;
   let m;
-  while ((m = re.exec(activity)) !== null) {
-    const open = activity.indexOf('(', m.index);
-    const args = callArgs(activity, open);
+  while ((m = re.exec(ACTIVITY_MASK)) !== null) {
+    const open = ACTIVITY_MASK.indexOf('(', m.index);
+    const args = callArgs(activity, open, ACTIVITY_MASK);
     if (!args) continue;
     const quoted = args.match(/,\s*"([^"]+)"\s*$/);
     if (!quoted) continue;
@@ -365,12 +408,33 @@ const bridges = (() => {
       java: bridgeClass(activity, expr) || '(غير معروف)',
       line: lineOf(activity, m.index),
       where: `${activityPath}:{line}`,
+      _expr: expr,
+      _args: args,
     });
   }
   return out;
 })();
 
-// طرق كل جسر: من ملف الصنف اللي فيه @JavascriptInterface
+/* الحاجز: عدد الجسور اللي طلعت في الخريطة لازم يساوي عدد النداءات في الكود.
+   من غيره، أي جسر بيتوه بيختفي من الخريطة والبناء يفضل أخضر (وده اللي حصل مع Android). */
+if (bridges.length !== registrationCount) {
+  const found = new Set(bridges.map((b) => b.id));
+  const lost = [];
+  const re2 = /addJavascriptInterface\s*\(/g;
+  let m2;
+  while ((m2 = re2.exec(ACTIVITY_MASK)) !== null) {
+    const open = ACTIVITY_MASK.indexOf('(', m2.index);
+    const args = callArgs(activity, open, ACTIVITY_MASK);
+    const name = (String(args).match(/,\s*"([^"]+)"\s*$/) || [])[1] || '';
+    if (!name || !found.has(name)) lost.push(`${name || '(بلا اسم)'}@${lineOf(activity, m2.index)}`);
+  }
+  console.error(`self-map bridge coverage: ${registrationCount} addJavascriptInterface calls in ${activityPath}, ${bridges.length} bridges in the map`);
+  if (lost.length) console.error('  lost: ' + lost.join(', '));
+  console.error('  a bridge that is registered but not in the map is invisible to every check that reads the map');
+  process.exit(1);
+}
+
+// طرق كل جسر: من ملف الصنف، أو من جسم الكائن المكتوب في النداء، أو من الصنف الداخلي.
 const bridgeMethods = {};
 for (const b of bridges) {
   if (AR_BRIDGE[b.id]) b.ar = AR_BRIDGE[b.id];
@@ -378,11 +442,61 @@ for (const b of bridges) {
   const file = 'app/src/main/java/' + b.java.replace(/\./g, '/') + '.kt';
   const javaFile = 'app/src/main/java/' + b.java.replace(/\./g, '/') + '.java';
   const path = existsSync(join(root, file)) ? file : existsSync(join(root, javaFile)) ? javaFile : null;
-  if (!path) continue;
-  const src = read(path);
-  const names = [...src.matchAll(/@JavascriptInterface\s+(?:public\s+)?[\w<>\[\], .?]+\s+(\w+)\s*\(/g)].map((m) => m[1]);
-  if (names.length) bridgeMethods[b.id] = { path, methods: [...new Set(names)] };
+  let names = [];
+  let from = path;
+  if (path) {
+    const src = read(path);
+    names = [...src.matchAll(METHOD_RE)].map((x) => x[1]);
+  }
+  /* كائن مجهول مكتوب جوه النداء: طرقه في نص الوسائط نفسه. */
+  if (!names.length) {
+    const inline = [...String(b._args || '').matchAll(METHOD_RE)].map((x) => x[1]);
+    if (inline.length) { names = inline; from = activityPath; }
+  }
+  /* صنف داخلي في النشاط: جسمه من نفس الملف. */
+  if (!names.length && b.java && b.java.indexOf('.') < 0 && b.java !== '(كائن داخلي)') {
+    const body = classBody(activity, ACTIVITY_MASK, b.java);
+    if (body) {
+      const inner = [...body.matchAll(METHOD_RE)].map((x) => x[1]);
+      if (inner.length) { names = inner; from = activityPath; }
+    }
+  }
+  /* متغيّر معرّف قبل النداء: `final Object novaVoice = new Object() { ... }` — جسمه في مكان تاني. */
+  if (!names.length && /^[A-Za-z_$][\w$]*$/.test(String(b._expr || ''))) {
+    const decl = new RegExp('Object\\s+' + b._expr + '\\s*=\\s*new\\s+Object\\s*\\(\\s*\\)\\s*\\{');
+    const dm = decl.exec(ACTIVITY_MASK);
+    if (dm) {
+      const open = ACTIVITY_MASK.indexOf('{', dm.index + dm[0].length - 1);
+      let depth = 0;
+      for (let i = open; i < ACTIVITY_MASK.length; i++) {
+        if (ACTIVITY_MASK[i] === '{') depth++;
+        else if (ACTIVITY_MASK[i] === '}') {
+          depth--;
+          if (depth === 0) {
+            const objBody = activity.slice(open + 1, i);
+            const objMethods = [...objBody.matchAll(METHOD_RE)].map((x) => x[1]);
+            if (objMethods.length) { names = objMethods; from = activityPath; }
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (names.length) bridgeMethods[b.id] = { path: from, methods: [...new Set(names)] };
+  else if (!from) b.methodsExternal = true;   /* مصدره مش في الشجرة (بيتبني وقت البناء) */
+  else b.unreadable = true;                   /* جسمه موجود ومقريش — عيب في القراية */
+  delete b._expr;
+  delete b._args;
 }
+
+/* حاجز تاني: أي جسر اتقرأ جسمه (ملف أو كائن أو صنف داخلي) وطلع صفر دالة = عيب في القراية.
+   الوحيد المسموح بصفر هو جسر بيتبني وقت البناء من مصدر مش في الشجرة (NativeTts من native-tts/). */
+const emptyRead = bridges.filter((b) => b.unreadable);
+if (emptyRead.length) {
+  console.error('self-map bridge methods: read the body and found no @JavascriptInterface: ' + emptyRead.map((b) => b.id).join(', '));
+  process.exit(1);
+}
+for (const b of bridges) { delete b.unreadable; delete b.methodsExternal; }
 
 const manifest = read('app/src/main/AndroidManifest.xml');
 const manifestPath = 'app/src/main/AndroidManifest.xml';
@@ -512,6 +626,10 @@ const EGY_KEYS = [
   { kind: 'bridges', id: /NovaSelfLog/, keys: ['تشخيص', 'لوج', 'سجل'] },
   { kind: 'bridges', id: /NovaContract/, keys: ['عقد', 'اتفاق'] },
   { kind: 'bridges', id: /NovaDesktop/, keys: ['كمبيوتر', 'الكمبيوتر', 'ديسكتوب', 'امر', 'نفّذ'] },
+  /* الجسر العام: كل نداء «Android.اسم» في الصفحة (توست، صوت، تنبيه، مايك، مشاركة، فتح تطبيق،
+     حفظ ملف، إشعار، بطارية، فلاش، نسخ). كان غايب عن الخريطة كلها، فسؤال «عندك تنبيه؟» أو
+     «بتعرف تفتح تطبيق؟» مكانش بيلاقي الجسر اللي بينفذهم فعلًا. */
+  { kind: 'bridges', id: /^Android$/, keys: ['تحكم', 'أوامر', 'صوت', 'كلام', 'مايك', 'ميكروفون', 'سمع', 'تنبيه', 'منبه', 'تذكير', 'إشعار', 'رسالة', 'واتساب', 'اتصال', 'كاميرا', 'مشاركة', 'نسخ', 'فتح', 'تطبيق', 'شاشة', 'فلاش', 'لمبة', 'قفل', 'بطارية', 'صلاة', 'أذان', 'ملف', 'حفظ', 'تنزيل', 'صلاحية'] },
   { kind: 'models', id: /rec\.onnx|vocab\.json/, keys: ['قراية', 'صور', 'اقرا', 'ocr'] },
   { kind: 'models', id: /arz-esp/, keys: ['صوت', 'مصري', 'كلام'] },
   { kind: 'buttons', label: /بدون نت|offline/i, keys: ['بدون نت', 'اوفلاين', 'انترنت', 'نت'] },
