@@ -154,6 +154,25 @@ jobs:
           else
             echo "sdkmanager is not on this image; the runner already carries android-34 and build-tools 34.0.0, so the build below is the check"
           fi
+      - name: Build Android llama.cpp with K2 Horizon and Jinja support
+        # The regular unit-test task does not compile the native library. This gate proves that the
+        # pinned upstream K2 Horizon commit and the Jinja bridge compile for the phone ABI.
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then
+            yes | "$SM" --licenses > /dev/null
+            "$SM" "ndk;27.2.12479018"
+          elif command -v sdkmanager > /dev/null 2>&1; then
+            yes | sdkmanager --licenses > /dev/null
+            sdkmanager "ndk;27.2.12479018"
+          else
+            echo "FATAL: sdkmanager missing; cannot verify the Android native engine"
+            exit 1
+          fi
+          export ANDROID_NDK_HOME="$SDK/ndk/27.2.12479018"
+          ABIS="arm64-v8a" bash scripts/build-llama-android.sh
       - name: Prepare the web assets the way the build does
         run: |
           set -e
