@@ -51,7 +51,7 @@ class BrainModelInstall(private val ctx: Context) {
 
     /**
      * Legacy identity hashes can read almost a gigabyte. Cache the verdict against the file's
-     * canonical path, length and modification time so statusJson does not hash it on every refresh.
+     * canonical path, length and modification time so repeated explicit diagnostic checks do not hash it again.
      */
     private fun legacyIdentity(file: File): LegacyIdentity {
         if (!file.isFile) return LegacyIdentity.NONE
