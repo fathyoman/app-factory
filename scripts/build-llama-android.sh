@@ -3,7 +3,7 @@
 # llama.cpp is cloned at the scout-pinned commit; nothing is committed and no model is stored here.
 set -euo pipefail
 
-PIN=616c931e4b6ea7dc8d3f59e2e056d056ffcbd8af
+PIN=4625240437c6821ee5c2da99e12d4817c6a8f07f
 SRC=${LLAMA_SRC:-/tmp/llama.cpp}
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
 NDK=${ANDROID_NDK_HOME:-$(ls -d "$SDK"/ndk/* 2>/dev/null | tail -1)}
