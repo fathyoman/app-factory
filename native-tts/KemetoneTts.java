@@ -204,7 +204,7 @@ public class KemetoneTts {
                     Map<String, Integer> vocab = KemetoneVoice.vocabFromConfig(readAsset("kemetone/config.json"));
                     float[][] voice = KemetoneVoice.parseNpy(readFile(new File(dir, "voice.npy")));
                     if (voice == null) { throw new Exception("voice.npy did not parse"); }
-                    engine = new KemetoneEngine(dir, vocab, voice);
+                    engine = new KemetoneEngine(dir, new File(act.getCacheDir(), "kemetone-ort"), vocab, voice);
                     ensureArzData();
                     g2p = buildG2P();
                     stage = "selftest";
