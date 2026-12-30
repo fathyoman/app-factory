@@ -1,0 +1,19 @@
+{
+  "id": "AUTH-2026-12-30-live-multiturn",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "22622fa106c8f70a90d11917c89f4967792bbae63428ba0b2d66f5ebfa820b04"
+  },
+  "reason": "فرع fix/live-gemini-multiturn-1426: في مسار Gemini Live بس — glQueueInputTurn جديدة بتستنى ٦٥٠ms بعد آخر حدث قبل ما تسلّم الجملة لـliveSend، عشان مقطع التفريغ الأخير بيوصل أحيانًا بعد turnComplete فيضيع آخر كلام. glHandle مابقاش يستهلك GL.inT بشكل متزامن، ومقطع متأخر بيجدّد النافذة ٣٥٠ms. التايمر بيتشال في glClose وglOpen. إضافة حقلي GL.turnTimer/turnPending وسطرين تنضيف. مفيش تغيير في أي مسار تاني، ولا صلاحيات.",
+  "owner_authorization": "فا: إصلاح Live متعدد الأدوار (بنود 1426) على الفرع fix/live-gemini-multiturn-1426.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T03:10:00+02:00",
+  "expires_at": "2027-01-30T03:10:00+02:00",
+  "guard": false
+}

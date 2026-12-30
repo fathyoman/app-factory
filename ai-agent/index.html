@@ -19329,7 +19329,7 @@ window.rumbleOn=rumbleOn;window.rumbleSet=rumbleSet;window.arzSpeedTap=arzSpeedT
 })();
 
 /* ===== Gemini Live (experimental, opt-in) ===== */
-var GL={on:false,ws:null,stream:null,ctx:null,proc:null,src:null,muted:false,t0:0,srcs:[],playAt:0,inT:'',outT:'',gotAudio:false,ready:false,model:'',fellBack:false};
+var GL={on:false,ws:null,stream:null,ctx:null,proc:null,src:null,muted:false,t0:0,srcs:[],playAt:0,inT:'',outT:'',gotAudio:false,ready:false,model:'',fellBack:false,turnTimer:null,turnPending:false};
 var GLS={st:'',txt:'',err:'-'};
 var GL_TN=' عندك أدوات على موبايل فتحي: play_music و stop_music للموسيقى، open_app لفتح تطبيق بالاسم، search_web للبحث، adhan لمواقيت الصلاة والأذان، now للوقت، calc للحساب، save_note و list_notes للملاحظات، add_task و list_tasks و complete_task للمهام، schedule_reminder و list_reminders و cancel_reminder للتذكيرات، notify و flashlight و set_volume للموبايل، kb_search للمكتبة، morning_summary لملخص الصبح، net_check و device_info للجهاز. لو الأداة اللي محتاجها مش في المكالمة، قول لفتحي يطلبها في الشات بدل ما تقول إنها مش موجودة. لما يطلب حاجة منهم استخدم الأداة فورا، ومتقولش إنك مش قادر قبل ما تجرب، وبعد ما الأداة ترجع قول النتيجة الحقيقية زي ما هي. ';
 /* الأدوات في المكالمة الصوتية: القايمة دي كانت أربعة وخلاص، مش لأن المسار الصوتي بيمنع —
@@ -19456,6 +19456,22 @@ function glOnMsg(ev){
   if(d instanceof Blob){d.text().then(function(t){glHandle(t);});return;}
   glHandle(d);
 }
+/* Gemini may deliver the last input-transcription chunk separately from turnComplete.
+   Wait briefly after the last event before handing the utterance to Nova; otherwise a fast
+   turnComplete can send a partial sentence and strand the final words until the next turn. */
+function glQueueInputTurn(delay){
+  GL.turnPending=true;
+  if(GL.turnTimer){clearTimeout(GL.turnTimer);}
+  GL.turnTimer=setTimeout(function(){
+    GL.turnTimer=null;
+    if(!GL.turnPending||!liveOn||!GL.on){return;}
+    GL.turnPending=false;
+    var heard=String(GL.inT||'').replace(/\\s+/g,' ').trim();
+    GL.inT='';GL.badIn=false;
+    if(heard){try{DG.add('live','turn finalized chars='+heard.length);}catch(e){}liveSend(heard);}
+    else{glListenState();}
+  },Math.max(250,Number(delay)||650));
+}
 function glHandle(t){
   var j;try{j=JSON.parse(t);}catch(e){return;}
   if(j.error){
@@ -19478,11 +19494,12 @@ function glHandle(t){
     GL.inT+=String(sc.inputTranscription.text);
     setCaption(GL.inT);
     try{DG.add('live','input transcription: '+String(sc.inputTranscription.text).slice(0,120));}catch(e){}
+    /* If turnComplete already arrived, restart the short drain window for this late chunk. */
+    if(GL.turnPending){glQueueInputTurn(350);}
   }
   if(sc.turnComplete){
-    var heard=String(GL.inT||'').trim();GL.inT='';GL.badIn=false;
-    if(liveOn&&heard){liveSend(heard);}
-    else if(liveOn){glListenState();}
+    /* Do not consume GL.inT synchronously: transcription can arrive in a following WS frame. */
+    glQueueInputTurn(650);
   }
 }
 function novaLiveLocal(reason){
@@ -19523,6 +19540,8 @@ function endLiveUI(){
 }
 function glClose(){
   var was=GL.on;GL.on=false;GL.ready=false;
+  if(GL.turnTimer){clearTimeout(GL.turnTimer);GL.turnTimer=null;}
+  GL.turnPending=false;GL.inT='';GL.badIn=false;
   try{if(GL.native&&window.Android&&Android.glMicStop){Android.glMicStop();}}catch(e){}GL.native=false;
   try{if(NB.ctx){var oc=NB.ctx;NB.ctx=null;NB.endT=0;NB.srcs=[];oc.close();}}catch(e){}
   try{if(GL.proc){GL.proc.onaudioprocess=null;GL.proc.disconnect();}}catch(e){}
@@ -19539,7 +19558,8 @@ async function glOpen(){
   var key=cleanKey(gkey());
   if(!key){GLS.err='no key';glBadge('f','Live \u0645\u0634 \u0634\u063a\u0627\u0644: \u0645\u0641\u064a\u0634 \u0645\u0641\u062a\u0627\u062d Gemini');return false;}
   GLS.err='-';glBadge('c','Gemini Live \u2022 \u062c\u0627\u0631\u064a \u0627\u0644\u062a\u0648\u0635\u064a\u0644');
-  GL.fellBack=false;GL.inT='';GL.outT='';GL.gotAudio=false;GL.muted=false;GL.turnDone=false;
+  if(GL.turnTimer){clearTimeout(GL.turnTimer);GL.turnTimer=null;}
+  GL.turnPending=false;GL.fellBack=false;GL.inT='';GL.outT='';GL.gotAudio=false;GL.muted=false;GL.turnDone=false;
   liveDocked=!!chat.querySelector('.msg');
   liveOn=true;liveMuted=false;orbLvl=0;
   document.getElementById('live').style.display=liveDocked?'none':'flex';
