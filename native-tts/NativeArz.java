@@ -187,8 +187,9 @@ public final class NativeArz {
             if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
             if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
         }
+        m = speaking();
         if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
-            throw new IllegalStateException("الموديل مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
+            throw new IllegalStateException("الصوت المختار مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
         }
         ort = new TinyVocaOrt(modelFile());
         TinyVocaEngine.Phonemizer ph;
@@ -230,6 +231,8 @@ public final class NativeArz {
                 + ",\"have\":" + have
                 + ",\"ready\":" + ready
                 + ",\"model\":" + quote(m.getId())
+                + ",\"speaking\":" + quote(tempVoice.isEmpty() ? m.getId() : tempVoice)
+                + ",\"temporary\":" + (!tempVoice.isEmpty())
                 + ",\"install\":" + quote(TtsInstall.INSTANCE.report(baseDir(), m))
                 + ",\"why\":" + quote(ArzPhon.why())
                 + ",\"abi\":" + quote(abi())
@@ -249,6 +252,15 @@ public final class NativeArz {
     @android.webkit.JavascriptInterface public String report() { return lastInfo; }
 
     @android.webkit.JavascriptInterface public void ensure() {
+        /* أول ما التطبيق يفتح: لو الصوت المختار مش على الجهاز، بننزّله لوحده من غير ما نسأل.
+           أسوأ حاجة إنه يسطّب النسخة ويلاقي نوفا ساكتة. */
+        try {
+            TtsPins.TtsModel m = chosen();
+            if (!TtsInstall.INSTANCE.installed(baseDir(), m) && downloadGate.tryStart()) {
+                startDownload(m);
+                return;
+            }
+        } catch (Throwable ignored) { }
         new Thread(new Runnable() { public void run() {
             String why = unpackData();
             lastError = why;
@@ -263,9 +275,13 @@ public final class NativeArz {
             lastInfo = "فيه تنزيل شغال بالفعل، استنى لما يخلص.";
             return;
         }
+        startDownload(chosen());
+    }
+
+    /** The download itself, already past the gate: one thread, one model, resumable. */
+    private void startDownload(final TtsPins.TtsModel m) {
         new Thread(new Runnable() { public void run() {
             try {
-                TtsPins.TtsModel m = chosen();
                 /* The opener is the same one the brain uses: https only, the pinned host, redirects
                    followed by hand, and a range request that a mirror answers with the whole file is
                    refused instead of appended. A voice download that dies keeps its .part and the next
@@ -304,6 +320,23 @@ public final class NativeArz {
         TinyVocaEngine e = engine;
         if (e != null) { e.setSpeed(v); }
     }
+
+    /** The voice that will actually speak: the chosen one, or an installed one while the chosen downloads. */
+    private TtsPins.TtsModel speaking() {
+        TtsPins.TtsModel m = chosen();
+        if (TtsInstall.INSTANCE.installed(baseDir(), m)) { tempVoice = ""; return m; }
+        for (TtsPins.TtsModel c : TtsPins.INSTANCE.getMODELS()) {
+            if (!c.getId().equals(m.getId()) && TtsInstall.INSTANCE.installed(baseDir(), c)) {
+                tempVoice = c.getId();
+                return c;
+            }
+        }
+        tempVoice = "";
+        return m;
+    }
+
+    /** Non-empty while the chosen voice is missing and another installed one is speaking for it. */
+    private volatile String tempVoice = "";
 
     /** Which voice the settings hold. An id from an older build falls back to the default. */
     private TtsPins.TtsModel chosen() {
@@ -368,7 +401,7 @@ public final class NativeArz {
             try {
                 TinyVocaEngine e = engine();
                 String voiceId = voice == null || voice.isEmpty()
-                        ? chosen().getDefaultVoice() : voice;
+                        ? speaking().getDefaultVoice() : voice;
                 short[] pcm;
                 synchronized (e) {
                     if (!speakGate.isCurrent(token)) { return; }
