@@ -208,6 +208,8 @@ public class KemetoneTts {
                     if (voice == null) { throw new Exception("voice.npy did not parse"); }
                     engine = new KemetoneEngine(dir, new File(act.getCacheDir(), "kemetone-ort"), vocab, voice);
                     ensureArzData();
+                    /* مشكّل النص (2.5 ميجا، Apache-2.0): بينزل هنا، وبعدها الكلام بيبقى أوضح. */
+                    KemetoneDiacritizer.ensure(act.getFilesDir());
                     g2p = buildG2P();
                     stage = "selftest";
                     float[] probe = engine.speak(g2p, "أهلا بيك");
