@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "54f66b21",
-      "by": "live-multiturn",
-      "at": "2026-12-30T01:17:02.175Z"
+      "since": "afec578c",
+      "by": "publish-release.yml",
+      "at": "2026-12-30T02:05:28.306Z"
     }
   ]
 }
