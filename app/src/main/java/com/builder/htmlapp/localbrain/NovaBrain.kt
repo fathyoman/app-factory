@@ -691,44 +691,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         statusSnapshot.invalidate()
     }
 
-    /** تنزيل صريح لموديل LiteRT-LM المثبت، من غير ما يغيّر المحرك المختار تلقائيًا. */
-    @JavascriptInterface
-    fun downloadLiteRtModel() {
-        if (!trusted.ok()) return
-        ModelDownloadService.start(app, userTap = true, engine = EngineKind.LITERTLM)
-        statusSnapshot.invalidate()
-    }
-
-    /** حذف موديل LiteRT فقط؛ لا يلمس ملفات GGUF ولا موديلها. */
-    @JavascriptInterface
-    fun deleteLiteRtModel() {
-        if (!trusted.ok()) return
-        Thread({
-            var ok = false
-            var reason = ""
-            try {
-                if (ModelDownloadService.isRunningFor(EngineKind.LITERTLM)) {
-                    reason = "مينفعش نمسح الموديل وهو لسه بينزل."
-                } else {
-                    LocalBrain.unload()
-                    val target = BrainModelInstall.target(app)
-                    val part = BrainModelInstall.part(app)
-                    val targetOk = !target.exists() || target.delete()
-                    val partOk = !part.exists() || part.delete()
-                    ok = targetOk && partOk
-                    if (!ok) reason = "مش قادر أمسح كل ملفات موديل LiteRT-LM."
-                    else app.getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
-                        .putBoolean("downloading", false).remove("error").apply()
-                }
-            } catch (t: Throwable) {
-                reason = t.javaClass.simpleName + ": " + (t.message ?: "فشل حذف موديل LiteRT-LM")
-            } finally {
-                statusSnapshot.invalidate()
-            }
-            post("window.__onLiteRtDelete&&window.__onLiteRtDelete(" + ok + "," + JSONObject.quote(reason) + ");")
-        }, "nova-litert-model-delete").apply { isDaemon = true; start() }
-    }
-
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
     @JavascriptInterface
     fun cancelDownload() {
@@ -787,9 +749,41 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
     }
 
+    /** حذف موديل LiteRT فقط؛ لا يلمس ملفات GGUF ولا موديلها. */
+    private fun deleteLiteRtModelInternal() {
+        Thread({
+            var ok = false
+            var reason = ""
+            try {
+                if (ModelDownloadService.isRunningFor(EngineKind.LITERTLM)) {
+                    reason = "مينفعش نمسح الموديل وهو لسه بينزل."
+                } else {
+                    LocalBrain.unload()
+                    val target = BrainModelInstall.target(app)
+                    val part = BrainModelInstall.part(app)
+                    val targetOk = !target.exists() || target.delete()
+                    val partOk = !part.exists() || part.delete()
+                    ok = targetOk && partOk
+                    if (!ok) reason = "مش قادر أمسح كل ملفات موديل LiteRT-LM."
+                    else app.getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
+                        .putBoolean("downloading", false).remove("error").apply()
+                }
+            } catch (t: Throwable) {
+                reason = t.javaClass.simpleName + ": " + (t.message ?: "فشل حذف موديل LiteRT-LM")
+            } finally {
+                statusSnapshot.invalidate()
+            }
+            post("window.__onLiteRtDelete&&window.__onLiteRtDelete(" + ok + "," + JSONObject.quote(reason) + ");")
+        }, "nova-litert-model-delete").apply { isDaemon = true; start() }
+    }
+
     @JavascriptInterface
     fun deleteModel() {
         if (!trusted.ok()) return
+        if (EngineChoice.get(app) == EngineKind.LITERTLM) {
+            deleteLiteRtModelInternal()
+            return
+        }
         Thread {
             val pin = GgufBrain.pinForJob(app)
             GgufBrain.unload()
