@@ -109,6 +109,14 @@ jobs:
           cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
+          # TinyVocaOrt بينادي الملفات دي (phonemizer + lexicon + frontend)، فلازم يتنقلوا معاه وإلا البناء يفشل
+          cp native-tts/TinyVocaText.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaText.java
+          cp native-tts/TinyVocaRules.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaRules.java
+          cp native-tts/TinyVocaLexicon.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexicon.java
+          cp native-tts/TinyVocaLexiconSa.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexiconSa.java
+          cp native-tts/TinyVocaFrontend.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaFrontend.java
+          cp native-tts/TinyVocaSymbols.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaSymbols.java
+          cp native-tts/TinyVocaPhones.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaPhones.java
           # the model's text-side files are small (config + four lexicons): they ship in the APK.
           # The 125 MB of weights do not; KemetoneDownload fetches them on demand.
           mkdir -p app/src/main/assets/kemetone
