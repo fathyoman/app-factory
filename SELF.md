@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 223 زرار · 19 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 223 زرار · 19 جسر · 30 صلاحية · 136 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — ut" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، ktDlBtn، ktTestBtn، ktDiagBtn، سجل التشخيص، offBtn، حدّث، حدّث الحالة، toolDel، offChatBtn، liveTr، جرّب، go، حدّث الحالة، امسح، تصدير، امسح، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4319
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14623
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14634
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17601
+- **الشاشة الحية** (live) — ai-agent/index.html:17612
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -358,7 +358,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
-## الإعدادات (localStorage) (135)
+## الإعدادات (localStorage) (136)
 | id |
 |---|
 | aiAdhkar |
@@ -393,6 +393,7 @@
 | aiInit |
 | aiKemetone |
 | aiKemetoneTone |
+| aiKemetoneToneFlat1 |
 | aiKt |
 | aiKtSlow |
 | aiKtSlowMs |
