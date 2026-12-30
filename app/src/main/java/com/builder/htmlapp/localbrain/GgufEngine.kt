@@ -519,16 +519,9 @@ object K2HorizonPrompt {
     fun clean(reply: String): String {
         var out = reply
         val closing = listOf("</ifm|think>", "</ifm|think_fast>", "</ifm|think_faster>")
-        for (marker in closing) {
-            val end = out.indexOf(marker)
-            if (end >= 0) {
-                out = out.substring(end + marker.length)
-                break
-            }
-        }
-        val unclosed = listOf("<ifm|think>", "<ifm|think_fast>", "<ifm|think_faster>")
-            .firstOrNull { out.contains(it) && !out.contains(it.replace("<", "</")) }
-        if (unclosed != null) return ""
+        val closingMarker = closing.firstOrNull { out.contains(it) } ?: return ""
+        val end = out.indexOf(closingMarker)
+        out = out.substring(end + closingMarker.length)
         val stops = listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>")
         val stopAt = stops.map { out.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
         if (stopAt >= 0) out = out.substring(0, stopAt)
