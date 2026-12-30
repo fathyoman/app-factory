@@ -47,13 +47,20 @@ jobs:
           set -e
           RUN_ID="${{ inputs.run_id }}"
           INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID" \
-            --jq '.conclusion + "|" + .head_branch + "|" + .head_sha')
+            --jq '.conclusion + "|" + .head_branch + "|" + .head_sha + "|" + .path')
           CONC=$(printf '%s' "$INFO" | cut -d'|' -f1)
           BRANCH=$(printf '%s' "$INFO" | cut -d'|' -f2)
           SHA=$(printf '%s' "$INFO" | cut -d'|' -f3)
+          WF=$(printf '%s' "$INFO" | cut -d'|' -f4)
           HERE=$(git rev-parse HEAD)
-          echo "run $RUN_ID: conclusion=$CONC branch=$BRANCH sha=$SHA"
+          echo "run $RUN_ID: conclusion=$CONC branch=$BRANCH sha=$SHA workflow=$WF"
           echo "checked out main: $HERE"
+          # D12 (٣٠ ديسمبر): الشروط التلاتة كانت بتسأل عن الفرع والكوميت والنتيجة، مش عن الوركفلو.
+          # فـrun ناجح من build-debug.yml (nova-debug-apk) على main بنفس الكوميت كان بيتنشر كإصدار.
+          if [ "$WF" != ".github/workflows/build-native.yml" ]; then
+            echo "FATAL: run $RUN_ID came from '$WF', not .github/workflows/build-native.yml — a debug or helper build must never be published as a release"
+            exit 1
+          fi
           if [ "$CONC" != "success" ]; then
             echo "FATAL: run $RUN_ID did not succeed (conclusion=$CONC) — its artifact is not a tested build"
             exit 1
@@ -174,6 +181,43 @@ jobs:
             exit 1
           fi
           echo "the APK is this app, at the version the tag names"
+      - name: The tag must be newer than the last published release
+        # D13 (٣٠ ديسمبر): الفحص اللي فوق بيقارن الـtag بالـversionCode اللي **جوّه** الـAPK، فبناء
+        # قديم بيتنشر كـ`--latest` لو حد دخل رقمه. القاعدة هنا: رقم التاج لازم يكون أكبر من آخر
+        # إصدار منشور، وإلا النشر بيقف قبل أي كتابة.
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          # أول رقم في التاج، مش آخره: nova-1431-hotfix2 هو 1431 مش 2.
+          WANT=$(printf '%s' "$TAG" | sed -n 's/^[^0-9]*\([0-9]\+\).*/\1/p')
+          test -n "$WANT" || { echo "FATAL: the tag '$TAG' carries no number"; exit 1; }
+          # فشل مغلق: لو السؤال نفسه مااتسألش (API وقع، توكن، شبكة)، النشر بيقف.
+          # «مفيش إصدار» حالة واحدة بس: 404 من الـAPI.
+          set +e
+          LATEST=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/tmp/gh.err)
+          RC=$?
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            if grep -q 'HTTP 404' /tmp/gh.err; then
+              echo "no published release yet — nothing to compare against"
+              exit 0
+            fi
+            echo "FATAL: could not read the last published release (exit $RC): $(cat /tmp/gh.err)"
+            exit 1
+          fi
+          LAST=$(printf '%s' "$LATEST" | sed -n 's/^[^0-9]*\([0-9]\+\).*/\1/p')
+          echo "tag number: $WANT | latest published: ${LATEST:-none} (number ${LAST:-none})"
+          if [ -z "$LAST" ]; then
+            echo "FATAL: the latest release tag '$LATEST' carries no number, so there is nothing to compare against"
+            exit 1
+          fi
+          if [ "$WANT" -le "$LAST" ]; then
+            echo "FATAL: tag $TAG is $WANT but the last published release is $LAST — publishing an older build as latest is exactly the confusion this gate exists to stop"
+            exit 1
+          fi
+          echo "the tag is newer than the last published release"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: The base belongs to the bundle, and must agree with it
         # فتحي ٢٤ ديسمبر: المانيفست بيكتبه بناء الحزمة وحده. الخطوة دي كانت بتكتب base من versionCode
         # الـAPK، وبناء الـAPK كان بيكتبه كمان، فبقى عندنا تلات جهات بتحسب نفس الرقم وبيروحوا في
