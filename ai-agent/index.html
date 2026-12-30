@@ -2784,6 +2784,14 @@ function nvCatProve(id){
       catMsg(id,'فيه حاجة شغالة على المحرك دلوقتي — استنى تخلص وبعدين جرّب.');
       return;
     }
+    /* منزّل ومش محمّل؟ بنحمّله الأول والعدّاد ظاهر، وبعدها بنجرّب. قبل كده كان بيسأل على طول
+       فيرجع «مشغول» ويبان كأن الموديل مش شغال. */
+    if(!_j.engineReady&&(Number(_j.fileBytes)||0)>0){
+      window.__nvProveOn=1;
+      var _lr={};try{_lr=JSON.parse(b.loadTest()||'{}');}catch(e){_lr={};}
+      nvProveWait(id,_lr,0);
+      return;
+    }
   }catch(e){}
   window.__nvProveOn=1;
   var p=null;
@@ -2797,6 +2805,30 @@ function nvCatProve(id){
     else{catMsg(id,'منزّل بس مش بيرد: '+String((r&&(r.reason||r.kind))||'سبب غير معروف'));}
     try{catRefresh();}catch(e){}
   },function(e){window.__nvProveOn=0;catMsg(id,'الاختبار فشل: '+((e&&e.message)||e));});
+}
+/* بينتظر تحميل المحرك ويقول المرحلة والثواني، وبعدها يكمّل الاختبار. لو التحميل فشل بيقول السبب
+   اللي المحرك كتبه، بدل «مش بيرد». */
+function nvProveWait(id,first,n){
+  var b=brainB();
+  if(!b||!b.statusJson){window.__nvProveOn=0;catMsg(id,'مفيش جسر في النسخة دي.');return;}
+  var j={};try{j=JSON.parse(b.statusJson()||'{}');}catch(e){j={};}
+  if(j.engineReady){window.__nvProveOn=0;catMsg(id,'المحرك جاهز — بجرّب دلوقتي…');nvCatProve(id);return;}
+  if(String(j.engine||'').indexOf('ERROR')>=0){
+    window.__nvProveOn=0;
+    catMsg(id,'التحميل فشل: '+String(j.lastError||j.error||j.reason||'من غير سبب مكتوب'));
+    try{catRefresh();}catch(e){}
+    return;
+  }
+  if(n>=120){
+    window.__nvProveOn=0;
+    catMsg(id,'التحميل لسه شغال في الخلفية — جرّب تاني بعد شوية، مش محتاج تقفل التطبيق.');
+    return;
+  }
+  var ms=Number(j.loadingMs)||0;
+  var secs=ms>0?Math.round(ms/1000):n;
+  var note=(first&&first.ramFits===false)?' — الرام ممكن تكون ضيقة للموديل ده':'';
+  catMsg(id,'بيتحمّل الموديل… ('+secs+' ثانية)'+note);
+  setTimeout(function(){nvProveWait(id,first,n+1);},1000);
 }
 function brainAllRender(sel){
   /* قيمة واحدة للرسم كله — نفس اللي brainRefresh حسبها لصفوف المستويات. */
@@ -2946,6 +2978,12 @@ function brainPick(t){
     if(now===t){
       /* Not on the phone yet: the tap that picks it also asks for it. */
       if(info&&info.installed===false){brainDl();}
+      /* On the phone: load it now, so the first press finds a warm engine instead of waiting. */
+      else{
+        try{var _sj=JSON.parse(b.statusJson()||'{}');
+          if(!_sj.engineReady&&(Number(_sj.fileBytes)||0)>0&&typeof b.loadTest==='function'){b.loadTest();}
+        }catch(e){}
+      }
       return;
     }
     /* الاختيار اتحفظ فعلًا (فوق، في aiBrainTier وقبل أي unload). اللي ماحصلش هو التشغيل،

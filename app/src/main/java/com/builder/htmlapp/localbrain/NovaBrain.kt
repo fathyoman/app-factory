@@ -100,6 +100,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private var jobDone = true
     private var jobResult: String? = null
     private var jobStartedAt = 0L
+    /** When the last load() was started, so the screen can show how long the load has been running. */
+    private var loadStartedAt = 0L
     /** Moves when a job is retired, so its late result can never be read as the next answer. */
     private var jobGen = 0
     /**
@@ -158,7 +160,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                        while the answer may still arrive, "close and reopen" once the job has outlived
                        every wait the page has. */
                     return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) +
-                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS || (age >= FIRST_TOKEN_MS && LocalProgress.tokens() == 0)) + "}"
+                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + wedgedNow(age, LocalProgress.tokens(), engineLoading()) + "}"
                 }
                 jobGen++
                 jobDone = true
@@ -177,7 +179,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             if (!gotSlot) {
                 val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
                 return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
-                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS || (age >= FIRST_TOKEN_MS && LocalProgress.tokens() == 0)) +
+                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + wedgedNow(age, LocalProgress.tokens(), engineLoading()) +
                     ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
             }
             id = jobIds.incrementAndGet()
@@ -357,6 +359,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 return out.toString()
             }
             /* الرفض من غير سبب ظاهر كان بيخلّي الشاشة تقول «ما بدأش» للأبد. هنا بنقول السبب. */
+            loadStartedAt = System.currentTimeMillis()
             bridge.execute {
                 try { mgr.load() } catch (_: Throwable) {}
             }
@@ -573,6 +576,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
             out.put("engine", mgr.state.name)
+            /* كم ثانية والمحرك بيحمّل: الشاشة بتعرض المرحلة دي بدل «BUSY» بلا رقم. */
+            out.put("loadingMs", if (mgr.state == BrainState.LOADING)
+                (System.currentTimeMillis() - loadStartedAt).coerceAtLeast(0L) else 0L)
             /* المحرك المختار نفسه — الشاشة لازم تقول أي محرك بيخدم، مش بس حالته. */
             val chosenEngine = EngineChoice.get(app)
             out.put("engineKind", chosenEngine.id)
@@ -930,6 +936,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     private fun engineManager(): LocalBrainManager =
         if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.manager(app)
         else GgufBrain.manager(app)
+
+    /** A load in progress, so "still running" is not read as "stuck". */
+    private fun engineLoading(): Boolean =
+        try { engineManager().state == BrainState.LOADING } catch (_: Throwable) { false }
 
     private fun askNow(system: String, user: String): String {
         val out = JSONObject()
@@ -1295,4 +1305,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             return b.append("\"").toString()
         }
     }
+}
+
+/**
+ * Whether "still running" has become "stuck".
+ *
+ * Loading the model into RAM produces no tokens either, so a slow load read exactly like a wedged
+ * call and the page told the owner to close and reopen the app while it was only loading. A load is
+ * never stuck: only a call that has outlived every wait the page has, or one that has produced no
+ * token for FIRST_TOKEN_MS, is.
+ */
+internal fun wedgedNow(ageMs: Long, tokens: Int, loading: Boolean): Boolean {
+    if (loading) return false
+    return ageMs >= NovaBrain.WEDGE_MS || (ageMs >= NovaBrain.FIRST_TOKEN_MS && tokens == 0)
 }
