@@ -125,7 +125,9 @@ object LegacyDetect {
     private fun startHash(key: Key, file: File, facts: Facts) {
         if (hashing.putIfAbsent(key, true) != null) return
         val t = Thread({
-            try { remember(key, hashIdentity(file, facts)) } catch (_: Throwable) {
+            /* نفس الدالة المتزامنة بالحرف، بس على ثريد لوحدها: مفيش منطقين للحكم، والكاش
+               بتاعها هو اللي بيملا نفسه. */
+            try { identity(file, facts) } catch (_: Throwable) {
             } finally { hashing.remove(key) }
         }, "nova-legacy-hash")
         t.isDaemon = true
