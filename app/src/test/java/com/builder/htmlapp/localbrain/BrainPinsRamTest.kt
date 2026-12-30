@@ -11,7 +11,7 @@ import java.io.RandomAccessFile
 /**
  * الرام اللي التير بيحتاجها بتتقرا من رأس الملف اللي على الجهاز، مش من رقم مكتوب في الجدول.
  *
- * اللي بيتقاس: التلاتة أرقام (خفيف/متوسط/قوي) محسوبة من رأس حقيقي بحجم الملف المثبّت، والسياق
+ * اللي بيتقاس: الأرقام الأربعة (خفيف/متوسط/عربي/قوي) محسوبة من رأس حقيقي بحجم الملف المثبّت، والسياق
  * اللي المحرك بيفتحه فعلًا لكل تير، والرجوع لرقم الجدول لما الملف مش موجود.
  * اللي مابيتقاسش: إن التليفون بيفتح الموديل فعلًا بالرام دي — ده قياس على الجهاز.
  */
@@ -68,12 +68,14 @@ class BrainPinsRamTest {
     }
 
     @Test
-    fun `the three tiers are priced from their own files and not from the table`() {
+    fun `the built-in tiers are priced from their own files and not from the table`() {
         val s = mb(BrainPins.needBytes(BrainPins.SMALL, small()))
         val m = mb(BrainPins.needBytes(BrainPins.MEDIUM, medium()))
         val p = mb(BrainPins.needBytes(BrainPins.POWER, power()))
         assertTrue("متوسط mmap لازم يقرب من ٩٤٠ ميجا، طلع $m", m in 850..950)
         assertTrue("قوي mmap لازم يقرب من ١٠٠٦ ميجا، طلع $p", p in 910..1010)
+        assertEquals("Jais 3 has a pinned 1.25 GB runtime floor", 1_250_000_000L, BrainPins.needBytes(BrainPins.JAIS))
+        assertTrue("Jais 3 should fit when 2 GB are free", BrainPins.ramFits(BrainPins.JAIS, 2_000_000_000L))
         assertTrue("التكلفة حسب KV والسياق: متوسط < قوي < خفيف: $s / $m / $p", m < p && p < s)
         /* التلاتة أرقام الجدول كانت غلط في التلاتة. */
         assertFalse("خفيف: الجدول قال ٩٠٠ ميجا", s == mb(BrainPins.SMALL.needFreeRamBytes))
