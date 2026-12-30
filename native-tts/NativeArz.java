@@ -7,6 +7,7 @@ import android.media.AudioTrack;
 import android.webkit.WebView;
 
 import com.builder.htmlapp.engine.tts.EspeakPhonemizer;
+import com.builder.htmlapp.engine.tts.TinyVocaArabicPhonemizer;
 import com.builder.htmlapp.engine.tts.TinyVocaEngine;
 import com.builder.htmlapp.engine.tts.TtsDownload;
 import com.builder.htmlapp.engine.tts.TtsInstall;
