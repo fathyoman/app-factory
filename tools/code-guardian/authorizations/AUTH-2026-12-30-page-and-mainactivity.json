@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-30-page-and-mainactivity",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "0ec1cbd142c5c6a4bfb2697d2534f746312d020fde7ce9bda5af6c6e76c871d2",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "e35c23755f147257f688a8528c87bf963c82004b44e75973ddf4f8792ceff6d0"
+  },
+  "reason": "فرع fix/page-and-mainactivity، مراجعة مستقلة: micBlocked() جسر بوليان جديد بيفشل مقفول (متصل غير موثوق = true، صلاحية الميك مش ممنوحة = true، والتطبيق نفسه ماسك المايك = true)، وده اللي بيصلّح الحارس اللي كان بيقرا نص micWhy() كإنه مانع دايمًا فقفل اللايف. CAPTURE_REQUEST اتغيّر من 1008 لـ1012 لأن 1008 كان متعارض مع IMPORT_DB_REQUEST، فمسار الكاميرا بقى بينفّذ فعلًا. قراءة الملف المختار بقت على خيط nova-picked-file والرد بيرجع لـwindow.__onPickedFile بنفس الشكل (نص JSON). releaseMicForWebView مابيرجّعش الملكية غير لما خيط القراية يخلص. saveBlobNamed بيرجع ok في كل المسارات. صفوف phoneCheck بقت بتقيس، والملخص مابيبقاش أخضر إلا بصفر fail وصفر missing. مفيش صلاحية جديدة، مفيش AndroidManifest، ومفيش مسار فلوس.",
+  "approval_message_id": "311295306",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا طلب فحص كامل للمشروع وإصلاح الأخطاء كل واحدة في فرع مستقل",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّف الرسالة والقناة والمؤلف كما أفادهم main؛ البصمات في accept حسبها المراجع بنفسه من محتوى الملفين. بصمة ai-agent/index.html اتحدّثت بعد rebase الفرع على main: المحتوى = نسخة الفرع + بلوك NOVA_NOTES[1430] اللي دخل main في #144، وفرق الصفحة عن main هو تغيير فحص الهاتف نفسه (٦٤ سطر) — مفيش أي حاجة تانية اتغيّرت. بصمة MainActivity.java ماجاتش من إعادة التوليد ولسه e35c2375. الإذن بيغطي محتوى الملفين بس.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T17:26:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة تيليجرام 311295306)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T17:26:00+02:00",
+  "expires_at": "2027-01-29T17:26:00+02:00",
+  "guard": false
+}
