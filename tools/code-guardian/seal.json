@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "ee856f9c128e193d8f7f77f932d6df8a97fb1865efaef3d2105219ec7d4c5104",
+  "self_pin": "dda475044c4c745ce1ff4dcc98d3ef316fcebf96b7131d8b9fb48dca4b5ddd67",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -23,9 +23,9 @@
     },
     {
       "path": "ai-agent/mic-layer.js",
-      "sha256": "0058c79dace808a7276ca83ebf9a2933bc5d25a6aaac67885046f835aa31b638",
-      "bytes": 8013,
-      "lines": 211
+      "sha256": "7e09735e67548824a8e392a423dfe11e57d5ccf9e582cc522cfdb071ecb09839",
+      "bytes": 8734,
+      "lines": 220
     },
     {
       "path": "ai-agent/voice-layer.js",
@@ -251,9 +251,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
-      "sha256": "3a451afd8f784c37a8fcb8252954348b6b9437191b64bf5a0c08620b8f94f0d2",
-      "bytes": 17811,
-      "lines": 407
+      "sha256": "b55263b6d57ca54277bd445553fe9646565f115956936a43212e9de0ab414dfc",
+      "bytes": 20901,
+      "lines": 454
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/AsrChunker.kt",
@@ -1638,5 +1638,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "35d3b08c3344c7c8ad4282412e130fc5252201b9ae0e624252fafc07886dad85"
+  "registry_sha256": "75da7b4c66178cd41b461965354339d87466a0ebea454005c45259a561c4f1cb"
 }
