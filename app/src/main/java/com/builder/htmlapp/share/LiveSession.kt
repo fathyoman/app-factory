@@ -81,7 +81,11 @@ class LiveSession(
             )
             true
         } catch (e: Exception) {
-            onError("screen: " + e.javaClass.simpleName)
+            // start() may have allocated the reader or registered the projection callback before
+            // a later step failed. Run the same idempotent cleanup path so a failed Live start
+            // cannot leave the screen-capture resources held.
+            stop()
+            try { onError("screen: " + e.javaClass.simpleName) } catch (_: Exception) {}
             false
         }
     }
