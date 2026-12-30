@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-D7-D8-2026-12-30",
+  "surfaces": [
+    "code-guardian"
+  ],
+  "files": [
+    "tools/code-guardian/guardian.mjs",
+    "tools/code-guardian/lib/guard.mjs",
+    "tools/code-guardian/gate.test.mjs",
+    "tools/code-guardian/guardian.test.mjs"
+  ],
+  "accept": {
+    "tools/code-guardian/guardian.mjs": "466a893463ca7d42e3ea6e03546dd9db5192c79ebe2d33c9ace25f80698e6ec3",
+    "tools/code-guardian/lib/guard.mjs": "7dd2357383834e49b28718f7cce0fca9d025cf8583b52229baa7fcdb1a939a89",
+    "tools/code-guardian/gate.test.mjs": "c922e06e2e8bab2391f9292dbb91e3a6f0ba17cee366a3141c2e7043ba17c812",
+    "tools/code-guardian/guardian.test.mjs": "e9e34c8105c53a1c2704efbe7056320051d746fee3a24d893da50d2e0aebd19a"
+  },
+  "reason": "D7/D8: البوابة كانت موصوفة في README إنها مربوطة بالـCI وهي مش مربوطة، وreseal كان بيبصم أي شجرة من غير فحص فيغطي التعديل بدل ما يمنعه. التعديل: reseal يرفض أي مخالفة مش مغطاة، والتقرير يقرا الوركفلوات ويقول الحقيقة. طلب فا ٣٠ ديسمبر (فحص المشروع الكامل).",
+  "approved_by": "Fa (طلب عبر المنسق) — مراجعة PR قبل الدمج",
+  "approved_at": "2026-12-30T13:00:00+02:00",
+  "expires_at": "2027-01-06T23:59:00+02:00",
+  "guard": true
+}
