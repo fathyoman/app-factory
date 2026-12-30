@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 222 زرار · 18 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 222 زرار · 19 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — ut" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -280,7 +280,7 @@
 | (بلا id) | '+t.label+' · '+t.model+' | brainPick(\''+t.tier+'\') | '+t.sizeLabel+' على الموبايل · محتاج '+t.ramLabel+' رام فاضي |
 | (بلا id) | الجسر والصلاحيات | brOpen() | إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد،  |
 
-## الجسور (18)
+## الجسور (19)
 | id | java | where |
 |---|---|---|
 | NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:571 |
@@ -301,8 +301,11 @@
 | NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:650 |
 | VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:652 |
 | NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:662 |
+| Android | (كائن داخلي) | app/src/main/java/com/builder/htmlapp/MainActivity.java:664 |
 
 ### طرق الجسور
+- **NovaVoice** (app/src/main/java/com/builder/htmlapp/MainActivity.java): asrStatus, asrMetered, asrDownload, asrStart, asrWhy, asrStop, asrCancel
+- **NovaAvatar** (app/src/main/java/com/builder/htmlapp/MainActivity.java): avStatus, avChunk, avDownload
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
 - **NovaBrain** (app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt): storageScan, storageDeleteCandidate, storageModels, storageDeleteModel, jobStart, jobPoll, jobAbandon, jobBusy, loadTest, setGen, engineKind, setEngineKind, engineSwitchStatus, netKind, allowMobileDownload, setAllowMobileDownload, statusJson, download, cancelDownload, booksProbe, downloadProbe, deleteModel, catalogSelect, catalogCheck, catalogRam, catalogDelete, setTier, unload, ask, askBooks, askBooksModel, facts, storageJson, storageClean, storageDeletePart
@@ -316,7 +319,9 @@
 - **NovaBand** (app/src/main/java/com/builder/htmlapp/band/NovaBandBridge.kt): state, start, step, end
 - **NovaContract** (app/src/main/java/com/builder/htmlapp/engine/contract/NovaContractBridge.kt): enabled, accept, evaluate, pending, export, setEnabled
 - **NovaBridge** (app/src/main/java/com/builder/htmlapp/access/AccessApi.kt): statusJson, shizukuPermission, doorJson, confirmLabs, capabilitiesJson, openDevSettings, openNotifAccess, connectPort, connectStart, connectPoll, pairWith, openWirelessDebugging, postPairNotification, pairOneTap, pairStatusJson, openAccessibilitySettings, pairAuto, connectNow, forget, appsJson, permsJson, permsPoll, grantAll, grantPoll, revoke, labsJson, labsRun, labsUndo, gateRules, promiseCommand, memoryCommand, gateDecide, gateRevoke
+- **NovaLifecycleNative** (app/src/main/java/com/builder/htmlapp/MainActivity.java): novaAliveEnabled
 - **VoiceMode** (app/src/main/java/com/builder/htmlapp/voice/VoiceBridge.kt): command, start, stop, requestMic, isOn, status
+- **Android** (app/src/main/java/com/builder/htmlapp/MainActivity.java): buildInfo, readAsset, share, notify, saveBlob, saveBlobNamed, saveBackup, formFields, formType, filesAccess, readFile, restoreFile, importKnowledgeDb, otaAppPage, pickFile, listApps, findApp, voiceNote, openControl, lockApp, sufiSearch, sufiRecall, sufiBooks, sufiBook, sufiFind, sufiReady, sufiPackStatus, sufiPackRetry, sufiReopen, sufiPackNoteSeen, appVersion, copyText, setStatusBarColor, exitApp, quickFacts, deviceInfo, openInBrowser, setNavBarColor, setOrientation, retryLoad, goHome, openAppSettings, setOffline, offlineNow, bridgeProbe, saveDiagFile, shareDiag, saveDiag, shareImage, speak, ttsInfo, lastSpeechReport, speakEleven, ttsProbe, ttsOpenSettings, speakNatural, speakGemini, setTtsModel, setTtsVoice, listArabicVoices, ttsEnginesJson, setTtsEngine, ttsRate, setTtsRate, stopSpeaking, playMusic, stopMusic, getNetworkInfo, installApk, updateApkNative, nova2, nova2Confirm, nova2Warm, agentRun, phoneDiagJson, agentStop, agentConfig, clearModelKeys, setPersonaName, persona, personalityProfile, startVoiceInput, glMicStart, micOpened, glMicStop, micWhy, micOwners, stopVoiceInput, fetchUrl, readPage, sendSms, sendWhatsApp, sendEmail, outboxJson, outboxRetry, outboxCancel, openApp, contactsFind, dial, capturePhoto, guardStart, guardStop, guardStatus, allowRemoteContent, blockedRemoteCount, clearBlockedRemote, unlockApp, scheduleNotification, scheduleReminder, scheduleAdhkar, aliveStart, aliveStop, aliveStatus, aliveTgGet, aliveTgSet, exactAlarmState, exactAlarmAsk, schedulePrayer, schedulePrayerAt, rearmPrayer, cancelPrayer, prayerTimes, scheduleMorning, cancelMorning, waAccessState, nativeLibInfo, openNotificationAccess, readWhatsApp, setBatteryAlert, consumeQuickTalk, consumeShare, quickTalk, flashlight, setVolume, cancelAdhkar, cancelNotification, cancelReminder, memoryContext, skillIndex, skillPick, skillSave, skillRead, gateAnswer, setGuideMode, guideMode, a11yTapByText, seeWithMe, repairMeasure, repairMove, repairQuarantine, seeWithMeOpenSettings, seeWithMeState, toast, vibrate, keepScreenOn, setFullscreen
 
 ## الصلاحيات (30)
 | id | label | where |
