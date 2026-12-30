@@ -63,7 +63,11 @@ public final class KemetonePostCheck {
     }
 
     public static void main(String[] args) {
+        /* الإعدادات القديمة (0.92 / -2.5) بتتطلب صريح: الافتراضي بقى مسطّح، والفحص بيقيس
+           الإعدادات نفسها مش الافتراضي. */
         KemetonePost.Settings st = new KemetonePost.Settings();
+        st.speed = 0.92;
+        st.shelfDb = -2.5;
         float[] in = signal(SR, 0.034);
 
         float[] out = KemetonePost.process(in, SR, st);
@@ -76,6 +80,7 @@ public final class KemetonePostCheck {
            fixed frequency on the stretched signal would be measuring the wrong place. */
         KemetonePost.Settings flatRate = new KemetonePost.Settings();
         flatRate.speed = 1.0;
+        flatRate.shelfDb = -2.5;
         float[] still = KemetonePost.process(in, SR, flatRate);
         /* The chain normalises the level, so an absolute drop means nothing: the question is how the
            rumble sits against the voice, before and after. */
@@ -104,9 +109,12 @@ public final class KemetonePostCheck {
         check(Math.abs(p.speed - 0.85) < 1e-9 && Math.abs(p.shelfDb + 3.5) < 1e-9 && Math.abs(p.highPassHz - 90) < 1e-9,
                 "الإعدادات بتتقري من JSON");
         KemetonePost.Settings j = KemetonePost.Settings.fromJson("{\"speed\":9,\"highPassHz\":1}");
-        check(Math.abs(j.speed - 0.92) < 1e-9 && Math.abs(j.highPassHz - 70) < 1e-9,
+        check(Math.abs(j.speed - 1.0) < 1e-9 && Math.abs(j.highPassHz - 70) < 1e-9,
                 "القيم الغلط بترجع للافتراضي مش بتتكسر");
         check(KemetonePost.process(new float[0], SR, st).length == 0, "الصوت الفاضي مابيكسرش");
+        KemetonePost.Settings d = new KemetonePost.Settings();
+        check(Math.abs(d.speed - 1.0) < 1e-9 && Math.abs(d.shelfDb) < 1e-9,
+                "الافتراضي مسطّح: مفيش تطويل ومفيش تخفيف حدّة");
 
         if (failures > 0) { System.out.println("FAILURES: " + failures); System.exit(1); }
         System.out.println("ALL OK");
