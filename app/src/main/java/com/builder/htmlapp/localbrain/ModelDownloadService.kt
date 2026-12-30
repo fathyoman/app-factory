@@ -114,6 +114,11 @@ class ModelDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) {
+            if (!running) {
+                activeEngine = EngineKind.of(getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
+                    .getString("activeEngine", EngineKind.GGUF.id))
+                runningEngine = activeEngine.id
+            }
             cancelRequested = true
             worker?.interrupt()
             if (worker?.isAlive != true) {
@@ -411,6 +416,12 @@ class ModelDownloadService : Service() {
     }
 
     private fun finishLiteRt(ok: Boolean, why: String) {
+        try {
+            val edit = getSharedPreferences("nova_brain_model", Context.MODE_PRIVATE).edit()
+                .putBoolean("downloading", false)
+            if (ok) edit.remove("error") else if (why.isNotBlank()) edit.putString("error", why)
+            edit.apply()
+        } catch (_: Throwable) {}
         running = false
         runningEngine = ""
         worker = null
