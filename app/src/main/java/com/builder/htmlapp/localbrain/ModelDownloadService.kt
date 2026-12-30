@@ -376,10 +376,10 @@ class ModelDownloadService : Service() {
     @Synchronized
     private fun maybeStartLiteRt() {
         if (worker?.isAlive == true) return
-        val install = try { BrainModelInstall(this) } catch (t: Throwable) {
+        val install: BrainModelInstall = try { BrainModelInstall(this) } catch (t: Throwable) {
             finishLiteRt(false, failureMessage("قراءة إعدادات موديل LiteRT-LM", t)); return
         }
-        val st = try { install.stateForUi() } catch (t: Throwable) {
+        val st: BrainInstall = try { install.stateForUi() } catch (t: Throwable) {
             finishLiteRt(false, failureMessage("فحص موديل LiteRT-LM", t)); return
         }
         if (st.ready) { finishLiteRt(true, ""); return }
