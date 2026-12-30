@@ -494,8 +494,9 @@ public class KemetoneTts {
                 off += w;
             }
             final long written = off / 2;
+            final long headBefore = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
             /* نفس الانتظار المشترك: الرأس لازم يوصل للمكتوب قبل stop()، وإلا الرقم بيبقى غلط. */
-            return PlaybackDrain.wait(written, rate,
+            final long played = PlaybackDrain.wait(written, rate,
                     new PlaybackDrain.Head() {
                         public long playedFrames() { return at.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
                     },
@@ -508,6 +509,13 @@ public class KemetoneTts {
                         public boolean alive() { return true; }
                     },
                     2000);
+            /* الانتظار مش دليل: PlaybackDrain بترجع اللي اتحسب ومش بترمي. لو الرأس مازادش عن اللي
+               كان قبل الكتابة، يبقى الصوت مامشيش على التراك — ولازم يبان فشل مش «تم». */
+            if (played <= headBefore) {
+                throw new IllegalStateException("الصوت ما اشتغلش على التراك: الرأس وقف عند " + played
+                        + " من " + written + " فريم");
+            }
+            return played;
         } finally {
             try { at.stop(); } catch (Exception ignored) { }
             at.release();
