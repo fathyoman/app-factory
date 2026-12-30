@@ -181,6 +181,8 @@ public class KemetoneTts {
         synchronized (lock) {
             if (busy || ready) { return; }
             busy = true;
+            stage = "starting";
+            err = "";
         }
         new Thread(new Runnable() {
             public void run() {

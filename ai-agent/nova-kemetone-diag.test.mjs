@@ -117,11 +117,20 @@ check(/<label>صوت KemeTone<\/label>/.test(page), 'والقسم اسمه «ص�
 check(/ktDownload\(\)/.test(page) && /NativeKemetone\.prepare\(\)/.test(fn(page, 'ktDownload') || ''),
   'زرار التنزيل بيمشي على مسار prepare نفسه');
 check(/setTimeout\(tick,1000\)/.test(fn(page, 'ktDownload') || ''), 'وبيقرا التقدم من status كل ثانية');
-check(/NativeKemetone\.sayTest\(\)/.test(fn(page, 'ktSayTest') || ''), 'وزرار «جرّب» بينده sayTest على الجسر');
+const sayTest = fn(page, 'ktSayTest') || '';
+check(/NativeKemetone\.sayTest\(\)/.test(sayTest), 'وزرار «جرّب» بينده sayTest على الجسر');
+check(/NativeKemetone\.prepare\(\)/.test(sayTest), 'وزرار «جرّب» بيجهّز ONNX قبل الاختبار لو المحرك idle');
+check(/NativeKemetone\.isReady\(\)/.test(sayTest), 'وبيستنى الجاهزية الحقيقية قبل تشغيل العينة');
+check(/st\.stage==='failed'/.test(sayTest), 'وبيظهر سبب فشل التجهيز بدل رسالة idle المضللة');
+check(/Date\.now\(\)-started>=180000/.test(sayTest), 'وفيه مهلة محددة للتجهيز مع رسالة واضحة');
 check(/window\.__onKemetoneTest=function/.test(page), 'وفي رد بيرجع من الجسر بالنتيجة');
 const handler = page.slice(page.indexOf('window.__onKemetoneTest'), page.indexOf('window.__onKemetoneTest') + 700);
 check(/if\(o\.ok\)/.test(handler) && /o\.error\|\|o\.line/.test(handler), 'والفشل بيتعرض بالخطأ بالحرف');
 check(/setGuard\('صوت KemeTone',ktDiagInit\)/.test(page), 'والشاشة بتتقرا عند فتح الإعدادات');
+const init = fn(page, 'ktDiagInit');
+check(/__ktAutoLoadStarted/.test(init || '') && /fs.length!==4/.test(init || '') && /f.ok===true/.test(init || ''), 'فتح شاشة التشخيص يعيد تحميل ONNX تلقائيا عند وجود الملفات الأربعة');
+check(/Date.now\(\)-started>=180000/.test(init || ''), 'التحميل التلقائي له مهلة ٣ دقائق');
+check(/stage = "starting"/.test(java), 'prepare يعلن مرحلة starting قبل تشغيل خيط التحميل');
 
 /* ---------- ٤) الجسر: الحقول اللي الشاشة بتقراها موجودة في الجافا ---------- */
 for (const key of ['files', 'onnx', 'arzPhon', 'selfTest', 'sampleGenerated', 'audioTrack', 'downloaded', 'totalBytes', 'dir']) {
