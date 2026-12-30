@@ -841,23 +841,44 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 return out.toString()
             }
             val meta = GgufMeta.read(f)
-            val est = meta?.let {
-                GgufRam.estimate(it, AndroidProbes.availRamBytes(app), AndroidProbes.totalRamBytes(app))
-            }
-            if (est == null) {
-                out.put("ok", false).put("why", "مش قادر أقرا حقول الرام من رأس الملف")
+            if (meta == null) {
+                out.put("ok", false).put("why", "مش قادر أقرا رأس GGUF من الملف")
                 return out.toString()
+            }
+            val wantedContext = BrainPins.engineContext(pin)
+            val context = if (meta.contextTrain > 0) minOf(wantedContext, meta.contextTrain) else wantedContext
+            val freeRam = AndroidProbes.availRamBytes(app)
+            val totalRam = AndroidProbes.totalRamBytes(app)
+            /* Qwen3.5 hybrid uses its pinned 8 full-attention layers; other GGUFs use the
+               parsed KV estimate. In both cases mmap weights are file-backed, not a hard
+               requirement to fit the entire model file in currently-free RAM. */
+            val mappedNeed = GgufRam.qwen35MmapRequirement(pin, context)
+                ?: GgufRam.mmapRequirement(meta, context)
+                ?: GgufRam.estimate(meta)?.totalBytes
+            if (mappedNeed == null || mappedNeed <= 0L) {
+                out.put("ok", false).put("why", "مش قادر أحسب ذاكرة التشغيل من رأس الملف")
+                return out.toString()
+            }
+            val kv = GgufRam.kvBytes(meta, context)
+            val verdict = when {
+                totalRam > 0L && mappedNeed >= totalRam -> BrainPins.RAM_NEVER
+                freeRam > 0L && mappedNeed > freeRam -> BrainPins.RAM_SHORT
+                freeRam > 0L -> BrainPins.RAM_FITS
+                else -> BrainPins.RAM_UNKNOWN
             }
             out.put("ok", true)
             out.put("why", "")
-            out.put("arch", meta!!.arch)
+            out.put("arch", meta.arch)
             out.put("blocks", meta.blocks)
-            out.put("contextTokens", est.contextTokens)
-            out.put("weightsBytes", est.weightsBytes)
-            out.put("kvBytes", est.kvBytes)
-            out.put("totalBytes", est.totalBytes)
-            out.put("verdict", est.verdict)
-            out.put("line", GgufRam.line(est))
+            out.put("contextTokens", context)
+            out.put("weightsBytes", meta.fileBytes)
+            out.put("kvBytes", kv)
+            out.put("totalBytes", mappedNeed)
+            out.put("verdict", verdict)
+            out.put("line",
+                "محتاج حوالي " + BrainPins.sizeLabel(mappedNeed) + " رام تشغيل مع mmap على سياق " +
+                    context + " توكن — ده تقدير لذاكرة التشغيل، مش حجم ملف الأوزان. ملف الموديل " +
+                    BrainPins.sizeLabel(meta.fileBytes) + " بيتقرأ من التخزين، والأداء ممكن يبطأ مع ضغط الذاكرة.")
             out.put("fromHeader", true)
         } catch (t: Throwable) {
             try { out.put("ok", false).put("why", t.javaClass.simpleName) } catch (_: Throwable) {}
