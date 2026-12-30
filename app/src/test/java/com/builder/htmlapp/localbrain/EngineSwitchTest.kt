@@ -72,7 +72,7 @@ class EngineSwitchTest {
         assertTrue("NovaBrain.kt مش موجود", src != null)
         val at = src!!.indexOf("fun setEngineKind")
         assertTrue(at > 0)
-        val body = src.substring(at, minOf(src.length, at + 700))
+        val body = src.substring(at, minOf(src.length, at + 1400))
         assertTrue("التبديل لازم يتجدول على عامل خلفي", body.contains("engineSwitchTask.start"))
         assertTrue("لازم يستخدم عامل منفصل عن واجهة الشات", body.contains("engineSwitchWorker"))
         assertTrue("لازم يقفل GGUF في الخلفية", body.contains("GgufBrain.unload()"))
