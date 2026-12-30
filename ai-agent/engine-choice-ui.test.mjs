@@ -68,8 +68,8 @@ test('شاشة الموديلات فيها تنزيل وحذف مستقلين ل
   assert.match(fn('litertEnsureControls'), /litertDlBtn/);
   assert.match(fn('litertEnsureControls'), /litertCancelBtn/);
   assert.match(fn('litertEnsureControls'), /litertDelBtn/);
-  assert.match(fn('litertDownload'), /b\\.download\\(\\)/);
-  assert.match(fn('litertDelete'), /b\\.deleteModel\\(\\)/);
+  assert.match(fn('litertDownload'), /b\\.downloadLiteRtModel\\(\\)/);
+  assert.match(fn('litertDelete'), /b\\.deleteLiteRtModel\\(\\)/);
   assert.match(fn('litertRefresh'), /litertModelReady/);
 });
 test('تقدم تنزيل LiteRT ونهايته ظاهرين في نفس الشاشة', () => {
