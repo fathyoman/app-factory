@@ -582,7 +582,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("engineKind", chosenEngine.id)
             out.put("engineKindLabel", chosenEngine.label)
             /* حالة موديل LiteRT مستقلة عن حالة GGUF: التنزيل والملف والبصمة مش بيتشاركوا. */
-            val litertInstall = BrainModelInstall(app).stateForUi()
+            val litertInstall = BrainModelInstall(app).state()
             out.put("litertModelState", litertInstall.state.name)
             out.put("litertModelLabel", litertInstall.label)
             out.put("litertModelPercent", litertInstall.percent)
