@@ -32,6 +32,9 @@ class LlamaModelPinTest {
     fun a_phone_with_two_gigabytes_free_gets_the_light_tier() {
         // Fathy's phone reported 2.1 GB free. The medium tier asks for 2.2 GB, so it must not be picked.
         val picked = BrainPins.pick(override = null, freeRamBytes = 2_100_000_000L, freeDiskBytes = 8_401_000_000L)
-        assertEquals(BrainPins.TIER_SMALL, picked.pin.tier)
+        /* ٣١ ديسمبر: القايمة الافتراضية بقى فيها Jais 3 (1.25 جيجا)، فبقى هو الأنسب عند ٢.١ جيجا.
+           الشرط اللي التست ده اتكتب عشانه لسه قايم: المتوسط (2.2 جيجا) مايتاخدش على تليفون فيه ٢.١. */
+        assertEquals(BrainPins.TIER_JAIS, picked.pin.tier)
+        assertNotEquals(BrainPins.TIER_MEDIUM, picked.pin.tier)
     }
 }
