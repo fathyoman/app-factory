@@ -21,6 +21,9 @@ package com.builder.htmlapp.engine.asr
  */
 object MicOwner {
 
+    /** How long a capture gets to end after it was asked to stop, before the microphone is called stale. */
+    private const val STOP_GRACE_MS = 800L
+
     /** The states the order names, and nothing else. */
     enum class State { IDLE, WAKE_LISTENING, COMMAND_CAPTURE, PROCESSING, TTS_PLAYBACK, LIVE_SESSION, STOPPING, ERROR }
 
@@ -36,6 +39,23 @@ object MicOwner {
         private set
 
     private val lock = Object()
+
+    /** How to stop the capture a token holds. The owner registers it; the timeout calls it. */
+    private val stoppers = HashMap<String, () -> Unit>()
+
+    /**
+     * The owner says how to stop its own capture. Without this a timeout could only name the stuck
+     * holder (MIC_STOP_REQUEST) and nothing acted on the name, so the microphone stayed held and
+     * every later attempt spent the whole timeout failing the same way.
+     */
+    fun onStopRequested(token: String, action: () -> Unit) {
+        synchronized(lock) { stoppers[token] = action }
+    }
+
+    /** The capture ended on its own, so there is nothing left to stop. */
+    fun clearStopRequested(token: String) {
+        synchronized(lock) { stoppers.remove(token) }
+    }
 
     /** The current state, for the diagnostics panel. */
     fun state(): State = state
@@ -82,23 +102,50 @@ object MicOwner {
             return true
         }
         try { w.join(timeoutMs) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+        var stopper: (() -> Unit)? = null
+        var stuck: String = ""
         synchronized(lock) {
             val prev = holder
             if (prev != null && prev.token != token) {
                 if (w.isAlive) {
+                    stuck = prev.token
                     lastError = "previous capture (" + prev.token + ") did not finish within " + timeoutMs + " ms"
                     emit("MIC_STOP_REQUEST", prev.token, prev.state, "timeout " + timeoutMs + " ms")
+                    stopper = stoppers[prev.token]
                     state = State.ERROR
-                    return false
+                } else {
+                    /* The previous holder ended without releasing (a crash in its finally): take over, but
+                       say so, because that is a bug we want to see in the log rather than hide. */
+                    emit("MIC_RELEASED", prev.token, prev.state, "after-thread-end-without-release")
+                    holder = null
+                    grant(token, next, thread)
+                    return true
                 }
-                /* The previous holder ended without releasing (a crash in its finally): take over, but
-                   say so, because that is a bug we want to see in the log rather than hide. */
-                emit("MIC_RELEASED", prev.token, prev.state, "after-thread-end-without-release")
-                holder = null
+            } else {
+                grant(token, next, thread)
+                return true
             }
-            grant(token, next, thread)
-            return true
         }
+        /* Out of the lock: the stop may touch the recorder the old thread is reading. */
+        val stop = stopper
+        if (stop != null) {
+            try { stop.invoke() } catch (t: Throwable) { }
+            try { w.join(STOP_GRACE_MS) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+            synchronized(lock) {
+                val prev = holder
+                if (prev == null || prev.token == token || !w.isAlive) {
+                    holder = null
+                    emit("MIC_RELEASED", stuck, state, "after-stop-request")
+                    grant(token, next, thread)
+                    return true
+                }
+                lastError = "previous capture (" + prev.token + ") still running after a stop request"
+                emit("MIC_STALE", prev.token, prev.state, "still running after stop")
+                state = State.ERROR
+                return false
+            }
+        }
+        return false
     }
 
     /** Take the microphone for a caller that has already cleared the way. */
@@ -126,6 +173,7 @@ object MicOwner {
             }
             holder = null
             state = State.IDLE
+            stoppers.remove(token)
             emit("MIC_RELEASED", token, State.IDLE, reason)
             return true
         }

@@ -412,13 +412,157 @@ public class KemetoneTts {
                     long played = measure(audio, rate);
                     String json = com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate);
                     android.util.Log.i("NOVA_AUDIO", com.builder.htmlapp.audio.AudioProbeMath.line(written, played, rate));
-                    probeDone(json);
+                    probeDone(withAudioLine(json));
                 } catch (Throwable t) {
                     String why = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
-                    probeDone("{\"ok\":false,\"line\":\"الفحص فشل: " + why.replace("\"", "") + "\"}");
+                    probeDone(withAudioLine("{\"ok\":false,\"line\":\"الفحص فشل: " + why.replace("\"", "") + "\"}"));
                 }
             }
         }, "kemetone-audio-probe").start();
+    }
+
+    /* ===== حالة الصوت الحقيقية =====
+       رأس التشغيل بيمشي حتى لو الصوت مكتوم أو الفوليوم صفر أو رايح سماعة الأذن، فالقياس لوحده ممكن
+       يقول «نجح» وفتحي مش سامع. الهيلبرز دي بتفتح طريق الصوت فعلًا وترجّع الوضع زي ما كان. */
+
+    private AudioManager audibleAm;
+    private boolean audibleMutedBefore;
+    private int audibleModeBefore = -1;
+    private Object audibleFocus;
+
+    private AudioManager soundManager() {
+        try { return (AudioManager) act.getSystemService(Context.AUDIO_SERVICE); } catch (Throwable t) { return null; }
+    }
+
+    private void makeAudible() {
+        try {
+            AudioManager m = soundManager();
+            if (m == null) { return; }
+            audibleAm = m;
+            try { audibleMutedBefore = m.isStreamMute(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+            if (audibleMutedBefore) {
+                try { m.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) { }
+            }
+            if (m.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+                throw new IllegalStateException("صوت الميديا على الموبايل على مستوى ٠ — ارفعه وجرّب تاني");
+            }
+            int mode = m.getMode();
+            if (mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_IN_CALL) {
+                audibleModeBefore = mode;
+                try { m.setMode(AudioManager.MODE_NORMAL); } catch (Throwable ignored) { }
+            }
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    android.media.AudioFocusRequest req = new android.media.AudioFocusRequest.Builder(
+                            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build())
+                            .setWillPauseWhenDucked(false)
+                            .build();
+                    audibleFocus = req;
+                    m.requestAudioFocus(req);
+                } else {
+                    m.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                }
+            } catch (Throwable ignored) { }
+        } catch (IllegalStateException e) {
+            endAudible();
+            throw e;
+        } catch (Throwable ignored) { }
+    }
+
+    private void endAudible() {
+        try {
+            AudioManager m = audibleAm;
+            if (m == null) { return; }
+            try {
+                if (audibleFocus != null) {
+                    m.abandonAudioFocusRequest((android.media.AudioFocusRequest) audibleFocus);
+                } else if (android.os.Build.VERSION.SDK_INT < 26) {
+                    m.abandonAudioFocus(null);
+                }
+            } catch (Throwable ignored) { }
+            audibleFocus = null;
+            if (audibleModeBefore >= 0) { try { m.setMode(audibleModeBefore); } catch (Throwable ignored) { } }
+            audibleModeBefore = -1;
+            if (audibleMutedBefore) {
+                try { m.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) { }
+            }
+            audibleMutedBefore = false;
+        } catch (Throwable ignored) { } finally { audibleAm = null; }
+    }
+
+    /** حالة الصوت اللي الشاشة بتعرضها: الوضع، مستوى الميديا، الكتم، ومخارج الصوت. */
+    public String audioStateJson() {
+        AudioManager m = soundManager();
+        int mode = -1, vol = -1, max = -1;
+        boolean muted = false, musicActive = false;
+        if (m != null) {
+            try { mode = m.getMode(); } catch (Throwable ignored) { }
+            try { vol = m.getStreamVolume(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+            try { max = m.getStreamMaxVolume(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+            try { muted = m.isStreamMute(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+            try { musicActive = m.isMusicActive(); } catch (Throwable ignored) { }
+        }
+        StringBuilder out = new StringBuilder("{");
+        out.append("\"mode\":").append(mode).append(",\"volumeIndex\":").append(vol)
+           .append(",\"volumeMax\":").append(max).append(",\"muted\":").append(muted)
+           .append(",\"musicActive\":").append(musicActive).append(",\"outputs\":[");
+        boolean first = true;
+        try {
+            if (m != null && android.os.Build.VERSION.SDK_INT >= 23) {
+                android.media.AudioDeviceInfo[] devs = m.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                if (devs != null) {
+                    for (android.media.AudioDeviceInfo d : devs) {
+                        if (!first) { out.append(","); }
+                        first = false;
+                        String name = "";
+                        try { name = String.valueOf(d.getProductName()); } catch (Throwable ignored) { }
+                        out.append("{\"type\":").append(d.getType()).append(",\"name\":\"").append(esc(name)).append("\"}");
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        out.append("]}");
+        return out.toString();
+    }
+
+    /** سطر واحد بالعربي بيتعرض جنب نتيجة الفحص: الوضع والمستوى ومكان الخروج. */
+    public String audioLine() {
+        AudioManager m = soundManager();
+        if (m == null) { return "حالة الصوت: مش قادر أقراها"; }
+        int mode = -1, vol = -1, max = -1;
+        boolean muted = false;
+        try { mode = m.getMode(); } catch (Throwable ignored) { }
+        try { vol = m.getStreamVolume(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+        try { max = m.getStreamMaxVolume(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+        try { muted = m.isStreamMute(AudioManager.STREAM_MUSIC); } catch (Throwable ignored) { }
+        StringBuilder outs = new StringBuilder();
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.media.AudioDeviceInfo[] devs = m.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                if (devs != null) {
+                    for (android.media.AudioDeviceInfo d : devs) {
+                        if (outs.length() > 0) { outs.append(", "); }
+                        outs.append(d.getType());
+                        String name = "";
+                        try { name = String.valueOf(d.getProductName()); } catch (Throwable ignored) { }
+                        if (name.length() > 0 && !"null".equals(name)) { outs.append("(").append(name).append(")"); }
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return "الوضع: " + mode + " · الميديا: " + vol + "/" + max + (muted ? " (مكتوم)" : "")
+                + " · الخروج: " + (outs.length() > 0 ? outs.toString() : "مش معروف");
+    }
+
+    /** يضيف سطر الصوت لأي JSON بيروح للشاشة، نجاح أو فشل. */
+    private String withAudioLine(String json) {
+        int i = json.lastIndexOf('}');
+        if (i < 0) { return json; }
+        return json.substring(0, i) + ",\"audioLine\":\"" + esc(audioLine()) + "\"" + json.substring(i);
     }
 
     /**
@@ -440,23 +584,8 @@ public class KemetoneTts {
            USAGE_MEDIA, which is that stream. The frames then go in and the head moves with nothing
            coming out of the speaker. A test the person pressed has to speak for real: the mute Nova
            set is lifted for the length of the test and put back exactly as it was afterwards. */
-        AudioManager am = null;
-        boolean mutedBefore = false;
-        try {
-            am = (AudioManager) act.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) {
-                mutedBefore = am.isStreamMute(AudioManager.STREAM_MUSIC);
-                if (mutedBefore) {
-                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-                }
-                if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
-                    throw new IllegalStateException("صوت الميديا على الموبايل على مستوى ٠ — ارفعه وجرّب تاني");
-                }
-            }
-        } catch (IllegalStateException e) {
-            if (mutedBefore && am != null) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
-            throw e;
-        } catch (Throwable ignored) { }
+        /* طريق الصوت كله في مكان واحد: الكتم، الفوليوم صفر، وضع المكالمة، والفوكس. */
+        makeAudible();
         byte[] pcm = new byte[audio.length * 2];
         for (int i = 0; i < audio.length; i++) {
             int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
@@ -480,8 +609,12 @@ public class KemetoneTts {
                 .build();
         try {
             at.play();
-            if (at.getPlaybackState() != AudioTrack.PLAYSTATE_PLAYING) {
-                throw new IllegalStateException("AudioTrack ما دخلش حالة التشغيل: " + at.getPlaybackState());
+            /* AudioTrack مالوش getPlaybackState() — الثوابت PLAYSTATE_* موجودة بس مفيش getter ليها
+               (مرجع أندرويد: getState/getPlaybackHeadPosition بس). السطر القديم كان بيكسر الكومبايل
+               في :app:compileDebugJavaWithJavac. الفحص الحقيقي إن التراك مهيّأ، والانتظار بعد كده
+               (PlaybackDrain) هو اللي بيثبت إن الصوت مشي فعلًا. */
+            if (at.getState() != AudioTrack.STATE_INITIALIZED) {
+                throw new IllegalStateException("AudioTrack مش مهيّأ للتشغيل: state=" + at.getState());
             }
             int off = 0;
             while (off < pcm.length) {
@@ -490,8 +623,9 @@ public class KemetoneTts {
                 off += w;
             }
             final long written = off / 2;
+            final long headBefore = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
             /* نفس الانتظار المشترك: الرأس لازم يوصل للمكتوب قبل stop()، وإلا الرقم بيبقى غلط. */
-            return PlaybackDrain.wait(written, rate,
+            final long played = PlaybackDrain.wait(written, rate,
                     new PlaybackDrain.Head() {
                         public long playedFrames() { return at.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
                     },
@@ -504,12 +638,17 @@ public class KemetoneTts {
                         public boolean alive() { return true; }
                     },
                     2000);
+            /* الانتظار مش دليل: PlaybackDrain بترجع اللي اتحسب ومش بترمي. لو الرأس مازادش عن اللي
+               كان قبل الكتابة، يبقى الصوت مامشيش على التراك — ولازم يبان فشل مش «تم». */
+            if (played <= headBefore) {
+                throw new IllegalStateException("الصوت ما اشتغلش على التراك: الرأس وقف عند " + played
+                        + " من " + written + " فريم");
+            }
+            return played;
         } finally {
             try { at.stop(); } catch (Exception ignored) { }
             at.release();
-            if (mutedBefore && am != null) {
-                try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) { }
-            }
+            endAudible();
         }
     }
 
@@ -547,10 +686,10 @@ public class KemetoneTts {
                         throw new IllegalStateException("المحرك رجع " + written + " عيّنة بس");
                     }
                     long played = measure(audio, rate);
-                    testDone(com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate));
+                    testDone(withAudioLine(com.builder.htmlapp.audio.AudioProbeMath.json(written, played, rate)));
                 } catch (Throwable t) {
                     String msg = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
-                    testDone("{\"ok\":false,\"error\":\"" + esc(msg) + "\"}");
+                    testDone(withAudioLine("{\"ok\":false,\"error\":\"" + esc(msg) + "\"}"));
                 }
             }
         }, "kemetone-say-test").start();
@@ -602,6 +741,8 @@ public class KemetoneTts {
 
     private void play(float[] audio, final long token) throws Exception {
         if (audio.length == 0 || !isCurrent(token)) { return; }
+        /* نفس طريق الصوت: التشغيل العادي برضه لازم يتأكد إن الفوليوم مش صفر وإن التراك مسموع. */
+        makeAudible();
         int rate = KemetoneVoice.SAMPLE_RATE;
         byte[] pcm = new byte[audio.length * 2];
         for (int i = 0; i < audio.length; i++) {
@@ -689,6 +830,7 @@ public class KemetoneTts {
             try { at.stop(); } catch (Throwable ignored) { }
             at.release();
             if (track == at) { track = null; }
+            endAudible();
         }
     }
 

@@ -1932,23 +1932,41 @@ public class MainActivity extends Activity {
                     com.builder.htmlapp.engine.asr.MicFallback.INSTANCE.openedOk();
                     Thread reader = new Thread(new Runnable() { public void run() {
                         byte[] buf = new byte[3200];
-                        while (glRun) {
-                            int n = 0;
-                            try { n = rec.read(buf, 0, buf.length); } catch (Exception e) { n = -1; }
-                            if (n <= 0) { if (n < 0) { break; } continue; }
-                            if (w == null) { break; }
-                            final String js = "window.__glPcm && window.__glPcm('" + android.util.Base64.encodeToString(buf, 0, n, android.util.Base64.NO_WRAP) + "')";
-                            w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                        /* try/finally: a throw anywhere in the loop used to end this thread without the
+                           release below, and the microphone stayed held by "live" for good - every later
+                           capture then spent the whole timeout and failed the same way (30 December). */
+                        try {
+                            while (glRun) {
+                                int n = 0;
+                                try { n = rec.read(buf, 0, buf.length); } catch (Exception e) { n = -1; }
+                                if (n <= 0) { if (n < 0) { break; } continue; }
+                                if (w == null) { break; }
+                                final String js = "window.__glPcm && window.__glPcm('" + android.util.Base64.encodeToString(buf, 0, n, android.util.Base64.NO_WRAP) + "')";
+                                w.post(new Runnable() { public void run() { w.evaluateJavascript(js, null); }});
+                            }
+                        } catch (Throwable t) {
+                            com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.readError("live", -2);
+                        } finally {
+                            glRun = false;
+                            try { rec.stop(); } catch (Exception ignored) {}
+                            try { rec.release(); } catch (Exception ignored) {}
+                            /* The thread that opened the recorder is the only one that frees it. */
+                            com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.clearStopRequested("live");
+                            com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "reader-end");
                         }
-                        glRun = false;
-                        try { rec.stop(); } catch (Exception ignored) {}
-                        try { rec.release(); } catch (Exception ignored) {}
-                        /* The thread that opened the recorder is the only one that frees it. */
-                        com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "reader-end");
                     }});
                     glRecThread = reader;
                     reader.start();
                     com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.attachThread("live", reader);
+                    /* A timeout in MicOwner now stops this recorder instead of only logging that it did
+                       not finish: read() on a stopped recorder returns, so the loop above ends. */
+                    com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.onStopRequested("live", new kotlin.jvm.functions.Function0<kotlin.Unit>() {
+                        public kotlin.Unit invoke() {
+                            glRun = false;
+                            try { rec.stop(); } catch (Exception ignored) {}
+                            return kotlin.Unit.INSTANCE;
+                        }
+                    });
                     return true;
                 } catch (Exception e) { glRun = false; micAttemptFailed(e.getClass().getSimpleName()); return false; }
             }

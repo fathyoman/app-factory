@@ -1,0 +1,14 @@
+{
+  "id": "AUTH-2026-12-30-mic-owner-audio-line",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "a3ce4faa52d9bfe010f1bfe7df41ff9ae6590a178a4e1b9e236cef93553fe42b"
+  },
+  "reason": "فرع fix/mic-owner-stops-stuck-capture (HEAD a0751c52): زيادة عرض نص بس على index.html — ٣ أسطر معدّلة، كلها بتضيف o.audioLine/d.audioLine على النتيجة: رسالة نجاح __onKemetoneTest، ورسالة فشلها، وسطر __onAudioProbe. مفيش دالة جديدة ولا جسر جديد ولا صلاحية. باقي فرق الصفحة عن main هو حاجز Android.micWhy() اللي في الإذن AUTH-2026-12-30-mic-owner. native-tts/KemetoneTts.java (makeAudible/endAudible/audioStateJson/audioLine + رمي استثناء عند مستوى صوت ٠) مش ملف محمي في أي سطح، فمش محتاج إذن.",
+  "owner_authorization": "فا: شاشة كيميتون تقول مستوى الصوت والوضع وأجهزة الخروج بدل «نجح» وهو مش سامع.",
+  "approved_by": "مراجعة مستقلة: وكيل المهام (Instinct) — قرا الشجرة من الكوميت a0751c52 وحسب البصمة بنفسه وراجع الـ٣ سطور؛ الموافقة من main ٣٠ ديسمبر ٢٠٢٦ ١:٥٤ م",
+  "approved_at": "2026-12-30T13:52:00+02:00",
+  "expires_at": "2027-01-30T13:52:00+02:00",
+  "guard": false
+}

@@ -51,6 +51,24 @@ class MicOwnerTest {
     }
 
     @Test
+    fun a_timeout_stops_the_stuck_capture_instead_of_only_naming_it() {
+        /* The stuck capture ends when it is asked to stop, so the next one gets the microphone in
+           the same call instead of failing for the whole timeout and leaving it held (30 December). */
+        val stop = java.util.concurrent.CountDownLatch(1)
+        val holderThread = Thread {
+            try { stop.await() } catch (e: InterruptedException) { }
+            MicOwner.release("live", "stopped")
+        }
+        holderThread.isDaemon = true
+        holderThread.start()
+        assertTrue(MicOwner.acquire("live", MicOwner.State.LIVE_SESSION, holderThread))
+        MicOwner.onStopRequested("live") { stop.countDown() }
+        assertTrue(MicOwner.acquire("asr", MicOwner.State.COMMAND_CAPTURE, timeoutMs = 100))
+        assertEquals("asr", MicOwner.holderToken())
+        assertTrue(lines.any { it.startsWith("MIC_STOP_REQUEST") })
+    }
+
+    @Test
     fun a_thread_that_never_ends_is_a_failure_not_a_wait() {
         val stuck = Thread { Thread.sleep(3000) }
         stuck.isDaemon = true
