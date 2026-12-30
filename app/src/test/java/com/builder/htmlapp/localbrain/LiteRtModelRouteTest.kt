@@ -30,6 +30,8 @@ class LiteRtModelRouteTest {
         assertTrue("bridge source missing", src != null)
         assertTrue(src!!.contains("fun download()"))
         assertTrue(src.contains("ModelDownloadService.start(app, userTap = true, engine = EngineChoice.get(app))"))
+        assertTrue(src.contains("fun downloadLiteRtModel()"))
+        assertTrue(src.contains("fun deleteLiteRtModel()"))
         assertTrue(src.contains("fun deleteLiteRtModelInternal()"))
         assertTrue(src.contains("fun deleteModel()"))
         assertTrue(src.contains("EngineChoice.get(app) == EngineKind.LITERTLM"))
