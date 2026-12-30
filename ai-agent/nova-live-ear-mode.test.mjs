@@ -114,3 +114,21 @@ test('Live button exposes the five Arabic states and Ready persists until mic fr
  assert.doesNotMatch(page,/setTimeout\(glListenState,180\)/);
  assert.match(page,/if\(liveState==='ready'\)\{setLiveState\('listening'\);\}/);
 });
+
+test('Gemini Live waits for trailing transcription chunks before finalizing each turn',()=>{
+ const h=block('function glOnMsg(ev){','function novaLiveLocal(reason){');
+ assert.match(h,/function glQueueInputTurn\(delay\)/);
+ assert.match(h,/GL\.turnPending=true/);
+ assert.match(h,/glQueueInputTurn\(350\)/);
+ assert.match(h,/glQueueInputTurn\(650\)/);
+ assert.match(h,/if\(heard\).*liveSend\(heard\)/s);
+ assert.doesNotMatch(h,/if\(sc\.turnComplete\)\{\s*var heard=String\(GL\.inT/);
+});
+
+test('Gemini Live clears pending turn timers and partial text on close and fresh open',()=>{
+ const close=block('function glClose(){','async function glOpen(){');
+ const open=block('async function glOpen(){','\\nvar GL_SYS=');
+ assert.match(close,/clearTimeout\(GL\.turnTimer\)/);
+ assert.match(close,/GL\.turnPending=false;GL\.inT=''/);
+ assert.match(open,/GL\.turnPending=false;GL\.fellBack=false;GL\.inT=''/);
+});
