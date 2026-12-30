@@ -15,6 +15,7 @@ class LiteRtModelRouteTest {
         assertTrue("LiteRT download must be cancellable", src.contains("cancelled = { cancelRequested || Thread.currentThread().isInterrupted }"))
         assertTrue("large model must respect the network policy", src.contains("BrainNetLine.mayDownload(kind, allowMobile(), st.expectedBytes)"))
         assertTrue("service must not hash the old multi-gigabyte model on its start thread", src.contains("install.stateForUi()"))
+        assertTrue("a second tap must re-check network policy when waiting", src.contains("if (worker?.isAlive != true) maybeStart()"))
     }
 
     @Test
