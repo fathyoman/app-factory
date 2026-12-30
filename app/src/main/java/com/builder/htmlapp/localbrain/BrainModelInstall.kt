@@ -35,8 +35,16 @@ class BrainModelInstall(private val ctx: Context) {
 
         fun part(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.FILE + ".part")
 
-        /** The previous pin's file, where the previous version left it: same folder, its own name. */
+        /** Previous pin's file: recognised by name, size and the documented sha256. */
         fun legacy(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.LEGACY_FILE)
+
+        /**
+         * علم تنزيل LiteRT-LM المخزّن، من غير أي فحص ملفات. القراءة دي بتتنادى من خيط الصفحة
+         * (شاشة المساحة)، وكانت قبل كده بتنادي [state] اللي بتحسب بصمة ٩٧٧ ميجا.
+         */
+        fun downloadingFlag(ctx: Context): Boolean = try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DOWNLOADING, false)
+        } catch (_: Throwable) { false }
 
 
 
@@ -74,7 +82,10 @@ class BrainModelInstall(private val ctx: Context) {
         /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
            وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
         /* الكشف نفسه في detectLegacy — نفس الدالة اللي التست بينادي عليها بملف حقيقي. */
-        val legacyIdentity = LegacyDetect.identity(legacyFile)
+        /* [LegacyDetect.identityDeferred] مش [identity]: الحكم المتزامن بيقرا الملف كله ويحسب بصمته،
+           والنداء ده بيجي من خيط الصفحة (شاشة المساحة و`ready()`)، فكان بيجمّد الصفحة ٧–٢٠ ثانية.
+           الـdeferred بيرد من الكاش، ولو مش موجود بيحسب البصمة مرة واحدة على ثريد لوحده. */
+        val legacyIdentity = LegacyDetect.identityDeferred(legacyFile)
         val legacyHere = legacyIdentity != LegacyIdentity.NONE
         return BrainInstaller.inspect(
             configured = true,
