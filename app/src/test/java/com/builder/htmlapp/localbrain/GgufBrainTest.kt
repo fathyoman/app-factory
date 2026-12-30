@@ -26,8 +26,9 @@ class BrainPinsTest {
     }
 
     @Test fun fourTiersStrongestFirst() {
-        assertEquals(listOf("4b", "1.7b", "jais3-0.9b", "0.6b"), BrainPins.ALL.map { it.tier })
-        assertEquals(listOf("قوي", "متوسط", "عربي قوي", "خفيف"), BrainPins.ALL.map { it.label })
+        /* ٣١ ديسمبر: Jais 3 بعد الخفيف — اختياري لحد ما جسره يجرّب على تليفون. */
+        assertEquals(listOf("4b", "1.7b", "0.6b", "jais3-0.9b"), BrainPins.ALL.map { it.tier })
+        assertEquals(listOf("قوي", "متوسط", "خفيف", "عربي قوي"), BrainPins.ALL.map { it.label })
     }
 
     @Test fun theScreenCanShowWhatEachTierTakes() {
@@ -77,7 +78,8 @@ class BrainPinsTest {
     }
 
     @Test fun autoPicksTheStrongestTierThatFitsTheFreeRam() {
-        assertEquals("jais3-0.9b", BrainPins.choose(null, 1_250_000_000L).tier)
+        /* ١.٢٥ جيجا: الخفيف بيدخل قبله في القايمة، فبيتاخد الخفيف. Jais بيتاخد لو الخفيف مش منزّل. */
+        assertEquals("0.6b", BrainPins.choose(null, 1_250_000_000L).tier)
         assertEquals("4b", BrainPins.choose(null, 6_000_000_000L).tier)
         assertEquals("1.7b", BrainPins.choose(null, 2_200_000_000L).tier)
         assertEquals("0.6b", BrainPins.choose(null, 900_000_000L).tier)

@@ -141,7 +141,8 @@ class BrainPinsPickTest {
     /** The pins themselves: the picker can only be as honest as the sizes it compares against. */
     @Test
     fun pins_are_ordered_and_sized() {
-        assertEquals(listOf("4b", "1.7b", "jais3-0.9b", "0.6b"), BrainPins.ALL.map { it.tier })
+        /* ٣١ ديسمبر: Jais 3 بعد الخفيف — جسره اتّبنى ومااتجربش على تليفون، فمش هو الاختيار التلقائي. */
+        assertEquals(listOf("4b", "1.7b", "0.6b", "jais3-0.9b"), BrainPins.ALL.map { it.tier })
         assertTrue(fourB.bytes > oneSeven.bytes && oneSeven.bytes > jais.bytes && jais.bytes > small.bytes)
         assertTrue(fourB.needFreeRamBytes > oneSeven.needFreeRamBytes)
         assertTrue(oneSeven.needFreeRamBytes > jais.needFreeRamBytes)
