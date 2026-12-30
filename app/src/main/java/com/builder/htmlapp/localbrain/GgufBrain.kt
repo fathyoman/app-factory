@@ -264,7 +264,8 @@ object GgufBrain {
                 freeRamBytes = { AndroidProbes.availRamBytes(app) },
                 memoryProbe = AndroidMemoryProbe(),
                 check = { f -> GgufCheck.check(f, pin) },
-                log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) }
+                log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) },
+                mmapWeights = true
             )
             manager = fresh
             managerTier = pin.tier
