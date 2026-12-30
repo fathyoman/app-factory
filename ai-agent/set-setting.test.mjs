@@ -58,9 +58,13 @@ test('كل إعداد في السجل ليه نوع، ونوعه من التلا
 
 test('كل دالة بيناديها السجل موجودة في الصفحة (مش اسم مكتوب وبس)', () => {
   const src = page.slice(page.indexOf('var NV_SETTING_SPECS={'), page.indexOf('function nvSettingTruth('));
-  const names = ['setVoiceIcon', 'stopSpeech', 'toggleNatural', 'natFbOn', 'natFbTog', 'rumbleOn', 'rumbleSet', 'offSet', 'nvAsrCloudOk', 'nvAsrCloudSet', 'vlPick', 'vlList', 'vlState', 'provCfg', 'cleanKey'];
+  /* ٣٠ ديسمبر: voice_on بقى بينادي setVoiceOn — دالة واحدة بيستخدمها الزرار والأداة، بدل ما
+     الأداة تكرر جسم toggleVoice (setVoiceIcon + stopSpeech اتنقلوا جواها). عشان كده العدد
+     المعقول بقى ٩ مش ١٠، وsetVoiceOn نفسه بيتفحص زي أي اسم تاني. */
+  const names = ['setVoiceOn', 'setVoiceIcon', 'stopSpeech', 'toggleNatural', 'natFbOn', 'natFbTog', 'rumbleOn', 'rumbleSet', 'offSet', 'nvAsrCloudOk', 'nvAsrCloudSet', 'vlPick', 'vlList', 'vlState', 'provCfg', 'cleanKey'];
   const used = names.filter((n) => new RegExp('\\b' + n + '\\(').test(src));
-  assert.ok(used.length >= 10, 'السجل مش بينادي دوال التطبيق الحقيقية: ' + used.join(', '));
+  assert.ok(used.includes('setVoiceOn'), 'voice_on مش بينادي setVoiceOn المشتركة');
+  assert.ok(used.length >= 9, 'السجل مش بينادي دوال التطبيق الحقيقية: ' + used.join(', '));
   for (const n of used) {
     const defined = new RegExp('function ' + n + '\\(').test(page) || new RegExp('(var|window\\.)' + n + '\\s*=').test(page);
     assert.ok(defined, n + ' متنادية في السجل ومش معرّفة في الصفحة');
