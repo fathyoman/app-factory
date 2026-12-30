@@ -3383,7 +3383,7 @@ function litertRefresh(j){
     box.textContent='تحديث التطبيق مطلوب لتوصيل تنزيل LiteRT-LM.';
     if(dl){dl.disabled=true;}return;
   }
-  var downloading=!!j.litertModelDownloading||j.litertModelState==='DOWNLOADING';
+  var downloading=!!j.litertModelDownloading||!!j.litertDownloadActive||j.litertModelState==='DOWNLOADING';
   var ready=!!j.litertModelReady;
   var bytes=Number(j.litertModelBytes)||0;
   var expected=Number(j.litertModelExpectedBytes)||0;
