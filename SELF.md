@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 211 زرار · 19 جسر · 30 صلاحية · 133 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 211 زرار · 19 جسر · 30 صلاحية · 134 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — yle" rows="3" placeholder="warm, soft and natural..."> حالة الأصوات <div class="
@@ -23,7 +23,7 @@
 - **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) كلمة التنبيه («يا نوفا») بتفتح الميك ع
   - أزرار: wakeBtn، wakeDlBtn، asrCloudBtn، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، nvPlus، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
 - **nvStBox** (nvStBox) — class="rt"> المساحة بنشك على المساحة… <button onclick="nvStorageRefresh()" style="b
-  - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، toolDel، حدّث الحالة، امسح، امسح، امسح
+  - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، حدّث الحالة
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -43,16 +43,16 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، dgAllBtn، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1934
+- **الإعدادات** (settings) — ai-agent/index.html:1937
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، arzVoiceBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، glBtn، سجل التشخيص، offBtn، offChatBtn، liveTr، جرّب، go، تصدير
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:4320
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4323
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14380
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14387
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17365
+- **الشاشة الحية** (live) — ai-agent/index.html:17372
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
-  - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
+  - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، toolDel، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، امسح، رجوع، مسح، قفل، امسح، امسح
 
 ## كل الأزرار (211)
 | id | label | handler | where |
@@ -346,7 +346,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
-## الإعدادات (localStorage) (133)
+## الإعدادات (localStorage) (134)
 | id |
 |---|
 | aiAdhkar |
@@ -425,6 +425,7 @@
 | aiUserName |
 | aiVoice |
 | aiVoiceDiag |
+| aiVoiceMoved70 |
 | aiVoicePick |
 | aiVoiceSeedSulafat |
 | aiVoiceSrc |
