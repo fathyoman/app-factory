@@ -674,7 +674,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         EngineReady.forKind(
             EngineChoice.get(app),
             ggufReady = { GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready },
-            litertlmReady = { BrainModelInstall(app).stateForUi().ready }
+            litertlmReady = { BrainModelInstall(app).state().ready }
         )
     } catch (t: Throwable) {
         false
@@ -1165,7 +1165,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         DownloadFlags.running(
             ModelDownloadService.isRunning(),
             GgufBrain.prefs(app).getBoolean("downloading", false),
-            BrainModelInstall(app).stateForUi().state == BrainModelState.DOWNLOADING
+            BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
         )
     } catch (_: Throwable) { false }
 
