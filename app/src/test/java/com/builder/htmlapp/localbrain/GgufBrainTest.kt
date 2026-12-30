@@ -220,6 +220,18 @@ class GgufEngineTest {
         }
     }
 
+    @Test fun qwen35CatalogNameAndRepositoryAreRecognizedAsQwenFamily() {
+        // CatalogPin stores the visible label ("Qwen3.5 4B") as pin.model.
+        assertTrue(Qwen3Prompt.isQwen3Family("Qwen3.5 4B", "unsloth/Qwen3.5-4B-GGUF"))
+        assertTrue(Qwen3Prompt.isQwen3Family("Qwen3.5-4B-Q4_K_M.gguf", "unsloth/Qwen3.5-4B-GGUF"))
+        assertTrue(Qwen3Prompt.isQwen3Family("Qwen3-4B", "unsloth/Qwen3-4B-GGUF"))
+    }
+
+    @Test fun unrelatedQwenAndOtherFamiliesAreNotGivenQwen3ChatMlFallback() {
+        assertFalse(Qwen3Prompt.isQwen3Family("Qwen2.5-3B", "Qwen/Qwen2.5-3B-Instruct-GGUF"))
+        assertFalse(Qwen3Prompt.isQwen3Family("Mistral-7B", "mistralai/Mistral-7B-Instruct"))
+    }
+
     @Test fun thePromptIsQwen3ChatMlWithThinkingOff() {
         val p = Qwen3Prompt.build("انت نوفا", "السلام عليكم")
         assertTrue(p.startsWith("<|im_start|>system\n"))

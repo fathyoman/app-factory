@@ -1,0 +1,19 @@
+{
+  "id": "AUTH-2026-12-30-qwen35-brain-text",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "7ab4527eccdb43cd15ec227c48680ade875a1f1c64a7d6fce1943d8d6fb4be39"
+  },
+  "reason": "فرع fix/qwen35-local-runtime-20261230: تغيير نص بس في ai-agent/index.html — رسالتين عربيتين في brainLoadTest بتقول إن المحرك «اتجهّز» مش «اتحمّل فعلًا»، عشان الحالة READY مش دليل على توليد رد. سطرين، مفيش تغيير في منطق. مطابقة عائلة Qwen3.5 نفسها في app/src/main/java/com/builder/htmlapp/localbrain/GgufEngine.kt (isQwen3Family: Qwen3- أو Qwen3.5-، في الاسم أو الريبو) — الملف ده مش ملف محمي في أي سطح، والتغيير بيوسّع المطابقة على عيلة Qwen3 بس ويسيب باقي العائلات على قالبها الأصلي.",
+  "owner_authorization": "فا: إصلاح مسار Qwen3.5 المحلي على الفرع fix/qwen35-local-runtime-20261230.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T03:10:00+02:00",
+  "expires_at": "2027-01-30T03:10:00+02:00",
+  "guard": false
+}

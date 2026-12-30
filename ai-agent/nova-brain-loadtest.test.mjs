@@ -70,7 +70,12 @@ test('بيبدأ التحميل وبيعرض الرام والنتيجة لما 
   assert.match(w.notes.brainLoadNote.textContent, /مش كافية/, 'حكم الرام مش معروض');
   state = { engine: 'READY', tier: '4b' };
   w.tick();
-  assert.match(w.notes.brainLoadNote.textContent, /اتحمّل فعلًا/, 'النتيجة الناجحة مش معروضة');
+  /* READY ≠ رد حقيقي: الصفحة بقت تقول «اتجهّز» وتوجّه لاختبار التوليد بدل ما تدّعي نجاح.
+     التست بيقيس نفس المعنى: الحالة بتوصل، والرام والحالة معروضين، والنص مايدّعيش نجاح. */
+  assert.match(w.notes.brainLoadNote.textContent, /المحرك اتجهّز، لكن لسه ما اختبرناش توليد رد/, 'النتيجة الناجحة مش معروضة');
+  assert.match(w.notes.brainLoadNote.textContent, /جرّب دماغ نوفا/, 'التوجيه لاختبار الرد مش معروض');
+  assert.match(w.notes.brainLoadNote.textContent, /READY/, 'حالة المحرك مش معروضة');
+  assert.doesNotMatch(w.notes.brainLoadNote.textContent, /اتحمّل فعلًا/, 'النص لسه بيدّعي نجاح مش مقيس');
 });
 
 test('فشل التحميل بيوري السبب بجملة عربي، مش الاستثناء الخام', () => {
