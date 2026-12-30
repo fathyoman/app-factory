@@ -285,7 +285,9 @@ jobs:
       - name: اطبع سبب فشل gradle (لما الـunit tests تفشل)
         if: failure()
         run: |
-          echo "----- gradle-test.log: آخر ٨٠ سطر -----"
-          tail -80 /tmp/gradle-test.log 2>/dev/null || echo "مفيش /tmp/gradle-test.log — الخطوة اللي قبله ماكتبتوش"
+          # ٣١ ديسمبر: عارض لوج GitHub بيوري أول ~٣٠ سطر من الخطوة بس. عشان كده سطور الخطأ
+          # بتتطبع الأول، والـtail بعده — الأولوية إن السبب يبان مش إن الذيل يبان.
           echo "----- سطور الخطأ -----"
-          grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong' /tmp/gradle-test.log 2>/dev/null | head -40 || echo "مفيش سطور خطأ مطابقة"
+          grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong|Execution failed for task' /tmp/gradle-test.log 2>/dev/null | head -40 || echo "مفيش سطور خطأ مطابقة"
+          echo "----- gradle-test.log: آخر ٤٠٠ سطر -----"
+          tail -400 /tmp/gradle-test.log 2>/dev/null || echo "مفيش /tmp/gradle-test.log — الخطوة اللي قبله ماكتبتوش"
