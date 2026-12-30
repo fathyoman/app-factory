@@ -627,6 +627,50 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return; }
                 try { abr.cancel(); } catch (Throwable e) { }
             }
+            /* ---- محرك الصوت وسرعته وفحصه ----
+               الصفحة بتنادي الخمسة دول على NovaVoice من زمان، والجسر ماكانش فيهم، فاختيار المحرك
+               والسرعة كان بيتبلّع في try/catch الصفحة وماكانش بيوصل للتطبيق خالص. */
+            @JavascriptInterface public String ttsEnginesJson() {
+                if (!isTrustedCaller()) { return "[]"; }
+                try { return speech().enginesJson(); } catch (Throwable e) { return "[]"; }
+            }
+            @JavascriptInterface public void setTtsEngine(String name) {
+                if (!isTrustedCaller()) { return; }
+                try { speech().setEngine(name == null ? "" : name); } catch (Throwable e) { }
+            }
+            @JavascriptInterface public float ttsRate() {
+                if (!isTrustedCaller()) { return 1f; }
+                try { return speech().speechRate(); } catch (Throwable e) { return 1f; }
+            }
+            @JavascriptInterface public void setTtsRate(float rate) {
+                if (!isTrustedCaller()) { return; }
+                try { speech().setRate(rate); } catch (Throwable e) { }
+            }
+            /* بيقيس بدل ما بيسأل: بيتكلم جملة معروفة، وبعد ٣ ثواني بيبعت اللي اتقاس لـ__onAudioProbe. */
+            @JavascriptInterface public void audioSelfTest() {
+                if (!isTrustedCaller()) { return; }
+                final com.builder.htmlapp.speech.NovaSpeech sp;
+                try { sp = speech(); } catch (Throwable e) { return; }
+                try { sp.probe(); } catch (Throwable e) { }
+                try { sp.speakSystem("فحص الصوت شغال، واحد اتنين تلاتة."); } catch (Throwable e) { }
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                    public void run() {
+                        String line, audioLine;
+                        try {
+                            line = "المحرك: " + sp.engineName() + " · الحالة: " + sp.state()
+                                 + " · اتكلم " + sp.spokenCount() + " مرة"
+                                 + (sp.error() == null || sp.error().isEmpty() ? "" : " · خطأ: " + sp.error());
+                        } catch (Throwable e) { line = "الفحص ماقدرش يقرا النتيجة."; }
+                        try { audioLine = sp.lastReportJson(); } catch (Throwable e) { audioLine = ""; }
+                        if (w == null) { return; }
+                        final String payload = "{\"line\":\"" + line.replace("\"", "") + "\",\"audioLine\":\""
+                                + audioLine.replace("\"", "") + "\"}";
+                        w.post(new Runnable() { public void run() {
+                            w.evaluateJavascript("window.__onAudioProbe && window.__onAudioProbe(" + jsQuoteBig(payload) + ")", null);
+                        }});
+                    }
+                }, 3000);
+            }
         };
         w.addJavascriptInterface(novaVoice, "NovaVoice");
         // Avatar model: the pinned VRM on disk, handed to the page in chunks. No CDN at render time.
