@@ -15,15 +15,15 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 223 زرار · 19 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 211 زرار · 19 جسر · 30 صلاحية · 133 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
-- **vsPanel** (vsPanel) — ut" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
-  - أزرار: فحص الأصوات، انسخ التقرير، قيس كل مسارات الصوت
-- **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) الصوت الاحتياطي لو صوت Gemini خلص حده 
-  - أزرار: natFbBtn، wakeBtn، wakeDlBtn، asrCloudBtn، nbBtn، nbDel، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، nvPlus، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
+- **vsPanel** (vsPanel) — yle" rows="3" placeholder="warm, soft and natural..."> حالة الأصوات <div class="
+  - أزرار: فحص الأصوات، انسخ التقرير
+- **vlPanel** (vlPanel) — ck">قايمة الأصوات (اختار واحد، وجرّب قبل ما تستخدم) كلمة التنبيه («يا نوفا») بتفتح الميك ع
+  - أزرار: wakeBtn، wakeDlBtn، asrCloudBtn، اختبار الصوت، brainDlBtn، brainCancelBtn، brainDelBtn، brainProveBtn، brainLoadBtn، nvCheckBtn، nvEngGguf، nvEngLitert، ابعت التقرير في الشات، اقيس الجهاز، اقرن، انسَ الجهاز، اختبر الاتصال، نفّذ، وقف، افتح تحكم نوفا (خدمة الوصول)، حفظ نسخة، استرجاع نسخة، إضافة، guardBtn، outsideBtn، aliveBtn، aliveTgBtn، adhkarBtn، morningBtn، qtBtn، prayBtn، batBtn، lockBtn، kbBigCancel، nvPlus، تمام، إلغاء، الصلاحيات، نفّذ، ابعت التقرير
 - **nvStBox** (nvStBox) — class="rt"> المساحة بنشك على المساحة… <button onclick="nvStorageRefresh()" style="b
-  - أزرار: nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight
+  - أزرار: حدّث، nvStClean، حفظ المهارة، نموذج، فتح ملف، وقف مؤقت ساعة / كمل، جرّب دلوقتي، حدّث القايمة، افحص نفسك، افحص المحرك (أرقام)، اقترح إصلاحات، جهز طلب التعديل، امسح السجل، dryBtn، اختار ملف قاعدة الكتب، حدّث الحالة، kbBigPick، kbBigStart، kbBigMobile، حفظ اللينك، asrBtn، orbMiniBtn، avBtn، nvRetry، nvLight، toolDel، حدّث الحالة، امسح، امسح، امسح
 - **forgePage** (forgePage) — .1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/> <sv
 - **toolPage** (toolPage) — . بيانات كل أداة محفوظة على الموبايل وبتفضل بعد ما تقفل التطبيق. <svg viewBox="0 0 24 24" 
 - **skPage** (skPage) — ox="allow-scripts" referrerpolicy="no-referrer" title="أداة"> <svg viewBox="0 0 24 24" wid
@@ -43,18 +43,18 @@
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
   - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، dgAllBtn، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
-- **الإعدادات** (settings) — ai-agent/index.html:1933
-  - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، ktDlBtn، ktTestBtn، ktDiagBtn، سجل التشخيص، offBtn، حدّث، حدّث الحالة، toolDel، offChatBtn، liveTr، جرّب، go، حدّث الحالة، امسح، تصدير، امسح، امسح
-- **القائمة الجانبية** (drawer) — ai-agent/index.html:4319
+- **الإعدادات** (settings) — ai-agent/index.html:1934
+  - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، arzVoiceBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، glBtn، سجل التشخيص، offBtn، offChatBtn، liveTr، جرّب، go، تصدير
+- **القائمة الجانبية** (drawer) — ai-agent/index.html:4321
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14650
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14380
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17628
+- **الشاشة الحية** (live) — ai-agent/index.html:17365
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (223)
+## كل الأزرار (211)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -72,31 +72,20 @@
 | offSetBtn | الوضع بدون نت: مقفول | offSet(!OFF.on) | الوضع بدون نت: مقفول |
 | diagBigBtn | سجل التشخيص | dgOpen() | سجل التشخيص |
 | rumbleBtn | فلتر الهدير (تحت 20 هرتز): شغال | rumbleSet(!rumbleOn()) | فلتر الهدير (تحت 20 هرتز): شغال |
-| arzSpeedBtn | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) | arzSpeedTap() | سرعة الصوت المصري: 0.9 (الطبيعي 1.0) |
+| arzSpeedBtn | سرعة الصوت: 0.9 (الطبيعي 1.0) | arzSpeedTap() | سرعة الصوت: 0.9 (الطبيعي 1.0) |
+| arzVoiceBtn | الصوت: بقرأ الأصوات… | arzVoiceTap() | الصوت: بقرأ الأصوات… |
 | ctrBtn | عقد نتيجة الأدوات: مقفول | ctrToggle() | عقد نتيجة الأدوات: مقفول |
 | ctrExpBtn | تصدير سجل الأدوات | ctrExport() | تصدير سجل الأدوات |
 | (بلا id) | ابعتلي رسالة تجربة | tgTestSend() | ابعتلي رسالة تجربة |
 | (بلا id) | اختبر اتصال السيرفر | nvServerTest() | اختبر اتصال السيرفر |
 | (بلا id) | جرّب رد | nvServerTryReplyUI() | جرّب رد |
 | (بلا id) | اختبار المفتاح | testKey() | اختبار المفتاح |
-| naturalBtn | الصوت الناعم شغال | toggleNatural() | الصوت الناعم شغال |
 | glBtn | المكالمة المباشرة مقفولة | toggleGL() | المكالمة المباشرة مقفولة |
-| (بلا id) | رجّع الافتراضي | kemetoneToneReset() | رجّع الافتراضي |
-| (بلا id) | سجّل إثبات الصوت | kemetoneProve() | سجّل إثبات الصوت |
-| (بلا id) | شوف التسجيلات | kemetoneProofsList() | شوف التسجيلات |
-| (بلا id) | امسح التسجيلات | kemetoneProofsDelete() | امسح التسجيلات |
-| ktDlBtn | نزّل الملفات (١٢٥ ميجا) | ktDownload() | نزّل الملفات (١٢٥ ميجا) |
-| ktTestBtn | جرّب | ktSayTest() | جرّب |
-| ktDiagBtn | حدّث الحالة | ktDiagRefresh() | حدّث الحالة |
 | (بلا id) | فحص الأصوات | voiceCheck() | فحص الأصوات |
 | (بلا id) | انسخ التقرير | vsCopy() | انسخ التقرير |
-| (بلا id) | قيس كل مسارات الصوت | voicePathsProbe() | قيس كل مسارات الصوت |
-| natFbBtn | الصوت الاحتياطي | natFbTog() | الصوت الاحتياطي |
 | wakeBtn | كلمة التنبيه: مقفولة | wakeTog() | كلمة التنبيه: مقفولة |
 | wakeDlBtn | نزّل المحدّد السمعي (68 ميجا) | wakeDl() | نزّل المحدّد السمعي (68 ميجا) |
 | asrCloudBtn | التفريغ على الجهاز دايمًا (مفيش سحابة) | nvAsrCloudSet(!nvAsrCloudOk()) | التفريغ على الجهاز دايمًا (مفيش سحابة) |
-| nbBtn | تنزيل الصوت (حوالي 30 ميجا) | nbClick() | تنزيل الصوت (حوالي 30 ميجا) |
-| nbDel | مسح الصوت | nbDelete() | مسح الصوت |
 | (بلا id) | اختبار الصوت | testVoice() | اختبار الصوت |
 | brainDlBtn | تنزيل الموديل | brainDl() | تنزيل الموديل |
 | brainCancelBtn | إلغاء التنزيل | brainCancelDownload() | إلغاء التنزيل |
@@ -256,7 +245,6 @@
 | (بلا id) | امسح | nvStorageDeletePart(\''+k+'\','+pb+') | امسح |
 | nvCloudMemoryButton | زرار nvCloudMemoryToggle | nvCloudMemoryToggle() | خصوصية الذاكرة |
 | nvStopTurnBtn | إيقاف | nvStopTurn() | إيقاف |
-| (بلا id) | الصوت الناعم | rowTap('naturalBtn') | صوت Gemini الطبيعي، وبيرجع لصوت الموبايل لو الحصة خلصت |
 | (بلا id) | مكالمة صوتية مباشرة (تجريبي) | rowTap('glBtn') | محادثة صوتية مباشرة. بتبعت صوتك لجوجل، والنسخة المجانية ممكن |
 | (بلا id) | جسر الصلاحيات | brOpen() | إقران بالتصحيح اللاسلكي، صلاحيات كل التطبيقات في مكان واحد،  |
 | (بلا id) | مكتبة الكتب | closeSettings();setTimeout(function(){openBooks();},380) | اقرا كتب التصوف، ودوّر جوه الكتاب كلمة كلمة |
@@ -284,28 +272,28 @@
 ## الجسور (19)
 | id | java | where |
 |---|---|---|
-| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:631 |
-| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:650 |
-| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:651 |
-| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:654 |
-| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:659 |
-| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:664 |
-| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:667 |
-| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:670 |
-| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:673 |
-| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:676 |
-| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:681 |
-| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:685 |
-| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:686 |
-| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:689 |
-| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:709 |
-| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:710 |
-| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:712 |
-| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:722 |
-| Android | (كائن داخلي) | app/src/main/java/com/builder/htmlapp/MainActivity.java:724 |
+| NovaVoice | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:675 |
+| NovaAvatar | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:694 |
+| NovaTg | com.builder.htmlapp.NovaTelegram | app/src/main/java/com/builder/htmlapp/MainActivity.java:695 |
+| NovaTheme | com.builder.htmlapp.theme.NovaThemeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:698 |
+| NovaBrain | com.builder.htmlapp.localbrain.NovaBrain | app/src/main/java/com/builder/htmlapp/MainActivity.java:703 |
+| NovaDesktop | com.builder.htmlapp.desktop.NovaDesktopBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:708 |
+| NovaRecall | com.builder.htmlapp.localbrain.NovaRecall | app/src/main/java/com/builder/htmlapp/MainActivity.java:711 |
+| NovaMemory | com.builder.htmlapp.localbrain.MemoryBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:714 |
+| NovaApk | com.builder.htmlapp.apk.NovaApk | app/src/main/java/com/builder/htmlapp/MainActivity.java:717 |
+| NovaVision | com.builder.htmlapp.ocr.NovaVision | app/src/main/java/com/builder/htmlapp/MainActivity.java:720 |
+| NovaKnowledge | com.builder.htmlapp.knowledge.KnowledgeBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:725 |
+| NovaSelfLog | com.builder.htmlapp.SelfLog | app/src/main/java/com/builder/htmlapp/MainActivity.java:729 |
+| NovaBand | com.builder.htmlapp.band.NovaBandBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:730 |
+| NovaContract | com.builder.htmlapp.engine.contract.NovaContractBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:733 |
+| NovaBridge | com.builder.htmlapp.access.AccessApi | app/src/main/java/com/builder/htmlapp/MainActivity.java:753 |
+| NovaLifecycleNative | LifecycleBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:754 |
+| VoiceMode | com.builder.htmlapp.voice.VoiceBridge | app/src/main/java/com/builder/htmlapp/MainActivity.java:756 |
+| NativeTts | Object | app/src/main/java/com/builder/htmlapp/MainActivity.java:766 |
+| Android | (كائن داخلي) | app/src/main/java/com/builder/htmlapp/MainActivity.java:768 |
 
 ### طرق الجسور
-- **NovaVoice** (app/src/main/java/com/builder/htmlapp/MainActivity.java): asrStatus, asrMetered, asrDownload, asrStart, asrWhy, asrStop, asrCancel
+- **NovaVoice** (app/src/main/java/com/builder/htmlapp/MainActivity.java): asrStatus, asrMetered, asrDownload, asrStart, asrWhy, asrStop, asrCancel, ttsEnginesJson, setTtsEngine, ttsRate, setTtsRate, audioSelfTest
 - **NovaAvatar** (app/src/main/java/com/builder/htmlapp/MainActivity.java): avStatus, avChunk, avDownload
 - **NovaTg** (app/src/main/java/com/builder/htmlapp/NovaTelegram.java): status, start, stop, send, reply, whoAmI
 - **NovaTheme** (app/src/main/java/com/builder/htmlapp/theme/NovaThemeBridge.java): current, ids, list, tokens, set
@@ -358,7 +346,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
-## الإعدادات (localStorage) (135)
+## الإعدادات (localStorage) (133)
 | id |
 |---|
 | aiAdhkar |
@@ -391,9 +379,6 @@
 | aiGhTok |
 | aiHistory |
 | aiInit |
-| aiKemetone |
-| aiKemetoneTone |
-| aiKemetoneToneFlat1 |
 | aiKt |
 | aiKtSlow |
 | aiKtSlowMs |
@@ -444,6 +429,7 @@
 | aiVoiceSeedSulafat |
 | aiVoiceSrc |
 | aiWake |
+| arzModel |
 | arzSpeed |
 | customKey |
 | customModel |
