@@ -949,7 +949,7 @@ body.nvChat #orbMini{display:block!important}
 </head>
 <body>
 <header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="nvKeyChip" type="button" onclick="nvKeyOpen()" aria-label="حالة المفتاح" style="display:none;align-items:center;gap:5px;background:transparent;border:1px solid #3c4043;border-radius:12px;padding:3px 9px;font-size:11px;color:#9aa0a6;margin:0 6px;font-family:inherit;white-space:nowrap">بدون مفتاح</button><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
-<div id="settings"><div class="sbar"><button class="back" aria-label="رجوع" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
+<div id="settings"><div class="sbar"><button class="back" aria-label="رجوع" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech" id="updSecHead">تحديث Nova</div><div class="card" id="updSecCard"><div class="fld"><label>توكن GitHub (للقراءة بس: Actions read على app-factory). بيتحفظ على الموبايل ده بس.</label><input id="upTok" type="password" placeholder="الصق التوكن هنا"><div class="btns"><button onclick="nvUpSaveTok()">حفظ التوكن</button><button onclick="nvUpCheck()">تشيك على آخر نسخة</button><button onclick="nvUpInstall()">حمّل وثبّت مباشرة</button><button onclick="nvUpOpen()">افتح التحميل</button></div><div class="s" id="upNote"></div><div class="row" id="otaBtns"></div><div class="row" id="otaRoll"></div><div class="s" id="otaNote"></div></div><div class="card"><div class="fld"><label>طلبات الإنترنت الممنوعة</label><div class="s" id="rgNote">مفيش طلبات ممنوعة في الصفحة دي.</div><div class="btns"><button id="rgBtn" style="display:none" onclick="rgAllow()">حمّلها للصفحة دي</button></div></div></div><div class="card"><div class="fld"><label>فحص المحرك الأوفلاين</label><div class="s">بيجرّب الموديل المحلي من غير أي نت: الملف موجود؟ حجمه مطابق؟ المحرك حمّله؟ طلّع أول رد؟ والنتيجة «شغال» أو «فشل: السبب».</div><div class="btns"><button id="offChkBtn" onclick="nvOffCheckUi()" style="background:#0e7490;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px">افحص المحرك الأوفلاين</button></div><div class="s" id="offChkNote" style="display:none;white-space:pre-wrap"></div></div></div></div><div class="sech">عام</div><div class="card nvQuick"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button>
 <button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="rumbleBtn" onclick="rumbleSet(!rumbleOn())" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">فلتر الهدير (تحت 20 هرتز): شغال</button><div class="s pad" style="padding:0 4px 10px">الفلتر ده بيشيل الهدير اللي تحت 20 هرتز من الصوت اللي التطبيق نفسه بيشغّله. صوت محرك أندرويد (TextToSpeech) مابيعديش من هنا، فالفلتر مش شامل له.</div><button id="arzSpeedBtn" onclick="arzSpeedTap()" style="display:block;width:100%;padding:14px 16px;margin:0 0 10px;border:0;border-radius:16px;font-size:15px;font-weight:600;background:#1e293b;color:#e2e8f0">سرعة الصوت المصري: 0.9 (الطبيعي 1.0)</button><div class="s pad" style="padding:0 4px 10px">أقل من 1 أهدى وأطول. السرعة دي بتطوّل الصوت، يعني التوليد والتشغيل بياخدوا وقت أطول — مش أقل حمل على المعالج.</div><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15.5l4.5-4.5 3.5 3.5 3-3L21 15"/><circle cx="8.6" cy="8.6" r="1.3"/></svg></span>خلفية المحادثة</div><div class="card" id="nvChatBgCard"><div class="pad note">نقش خفيف ورا الرسايل بس — الهيدر والكبسولة والفقاعات زي ما هم. النقش بيتولّد جوه التطبيق نفسه (SVG)، مش صورة مستوردة، واختيارك بيفضل محفوظ. تقدر تغيّرها من هنا أو تقول «غيّر خلفية المحادثة» في الشات.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
@@ -1234,7 +1234,9 @@ function setVoiceIcon(){setIcon('voiceBtn',voiceOn?'spk':'spkoff');}
 var MODEL='gemini-flash-latest';
 var GMODELS=['gemini-flash-latest'];var gmIdx=0;
 try{var sm=JSON.parse(localStorage.getItem('aiGModels2')||'null');if(sm&&sm.length){GMODELS=sm;}}catch(e){}
-try{var tmx=localStorage.getItem('aiTtsModel');if(tmx&&window.Android&&Android.setTtsModel){Android.setTtsModel(tmx);}}catch(e){}
+/* الـcatch الفاضي كان بيخفي سبب فشل تطبيق الموديل الصوتي المحفوظ. السبب بيتكتب في سجل
+   التشخيص (اسم الموديل مش سر، والرسالة هي السبب) بدل ما يضيع. */
+try{var tmx=localStorage.getItem('aiTtsModel');if(tmx&&window.Android&&Android.setTtsModel){Android.setTtsModel(tmx);}}catch(e){var _te=String((e&&e.message)||e||'سبب غير معروف').slice(0,120);try{DG.add('tts','الموديل الصوتي المحفوظ «'+String(tmx||'').slice(0,40)+'» ماتطبقش: '+_te);}catch(_){}try{console.warn('tts model apply failed: '+_te);}catch(_){}}
 
 /* ===== قايمة الموديلات من ملف =====
    فتحي طلب إن أي موديل جديد أو تغيير في الافتراضي يوصله من غير نسخة جديدة. الملف (models.json) بيتقرا
@@ -2013,6 +2015,8 @@ function obRender(){
 var OB_BTN='background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-size:12px;margin:4px 4px 0 0';
 function obRetry(id){try{if(window.Android&&Android.outboxRetry){Android.outboxRetry(id);}}catch(e){}setTimeout(obRender,200);}
 function obCancel(id){try{if(window.Android&&Android.outboxCancel){Android.outboxCancel(id);}}catch(e){}setTimeout(obRender,200);}
+/* الزر اللي rgRender بيعرضه: كان بيكتب في عنصر مش موجود، فالإشعار والزر عمرهم ما ظهروا. */
+function rgAllow(){try{if(window.Android&&Android.allowRemoteContent){Android.allowRemoteContent();}}catch(e){}rgRender();}
 function rgRender(){
   var n=document.getElementById('rgNote'),b=document.getElementById('rgBtn'),c=0;
   try{if(window.Android&&Android.blockedRemoteCount){c=Android.blockedRemoteCount();}}catch(e){c=0;}
@@ -4182,7 +4186,18 @@ async function backupChat(){
   var all=await DB.all();
   var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
   var _ms=document.getElementById('memStats');
-  if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(data))),'application/json');nvSay('النسخة الاحتياطية في التنزيلات.',_ms);}
+  /* «اتحفظت» كانت بتتقال قبل الحفظ: الجسر القديم بيرجّع void، فمكنش فيه أي دليل. بنقرا ok. */
+  if(window.Android&&Android.saveBlobNamed){
+    var _b='',_so={};
+    try{_b=String(Android.saveBlobNamed(btoa(unescape(encodeURIComponent(data))),'application/json','nova-chat-backup-'+Date.now()+'.json')||'');}catch(e){_b='';}
+    try{_so=JSON.parse(_b);}catch(e){_so={};}
+    if(_so&&_so.ok){nvSay('النسخة الاحتياطية اتحفظت فعلًا: '+String(_so.path||_so.name||'التنزيلات')+(_so.bytes?(' ('+_so.bytes+' بايت)'):'')+'.',_ms);}
+    else{nvSay('النسخة الاحتياطية ماحصلتش: '+((_so&&_so.why)||'الجسر مارجّعش نتيجة'),_ms);}
+  }
+  else if(window.Android&&Android.saveBlob){
+    Android.saveBlob(btoa(unescape(encodeURIComponent(data))),'application/json');
+    nvSay('اتبعت للتنزيلات، بس النسخة دي من التطبيق مابترجّعش تأكيد إن الملف اتحفظ.',_ms);
+  }
   else{nvSay('النسخ الاحتياطي متاح من التطبيق بس.',_ms);}
 }
 /* الاسترجاع من مسار واحد بس (nvRestoreData): بيأكد، بياخد نسخة أمان، وبيتحقق من الكتابة ويرجّع
@@ -14631,7 +14646,18 @@ var BKEYS=['aiNotes','aiTasks','aiRoutines','aiPlaces','aiDocs'];
 function backupData(){
   var o={app:'nova-data',version:1,ts:Date.now(),data:{}};
   BKEYS.forEach(function(k){o.data[k]=lsGet(k);});
-  if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(JSON.stringify(o)))),'application/json');addMsg('bot','نسخة البيانات اتحفظت في التنزيلات (ملاحظات، مهام، روتين، أماكن، مراجع). مفاتيحك مش فيها.');}
+  /* نفس العيب: الكلام عن الحفظ قبل ما نعرف إنه حصل. */
+  if(window.Android&&Android.saveBlobNamed){
+    var _b2='',_so2={};
+    try{_b2=String(Android.saveBlobNamed(btoa(unescape(encodeURIComponent(JSON.stringify(o)))),'application/json','nova-data-backup-'+Date.now()+'.json')||'');}catch(e){_b2='';}
+    try{_so2=JSON.parse(_b2);}catch(e){_so2={};}
+    if(_so2&&_so2.ok){addMsg('bot','نسخة البيانات اتحفظت فعلًا: '+String(_so2.path||_so2.name||'التنزيلات')+(_so2.bytes?(' ('+_so2.bytes+' بايت)'):'')+'. ملاحظات، مهام، روتين، أماكن، مراجع. مفاتيحك مش فيها.');}
+    else{addMsg('bot','نسخة البيانات ماحصلتش: '+((_so2&&_so2.why)||'الجسر مارجّعش نتيجة'));}
+  }
+  else if(window.Android&&Android.saveBlob){
+    Android.saveBlob(btoa(unescape(encodeURIComponent(JSON.stringify(o)))),'application/json');
+    addMsg('bot','اتبعت للتنزيلات، بس النسخة دي من التطبيق مابترجّعش تأكيد إن الملف اتحفظ.');
+  }
   else{addMsg('bot','النسخ الاحتياطي متاح من التطبيق بس.');}
 }
 document.getElementById('restoreFile').addEventListener('change',function(ev){
@@ -17602,7 +17628,9 @@ function liveListen(){
   if(window.GL&&GL.ready){setLiveState('listening');return;}
 /* Whoever holds the microphone, the page must not open it again: asking again is what produced the
 same failure line dozens of times while the live session still held "live" (30 December). */
-try{if(window.Android&&Android.micWhy){var _mw=String(Android.micWhy()||'');if(_mw){if(liveState!=='muted'){setLiveState('listening');}return;}}}catch(_e){}
+/* البوليان بيسأل السؤال الصح: فيه مانع حقيقي؟ micWhy() بترجّع نص حالة في كل الحالات، فالحارس
+   اللي كان بيقرا النص كان بيرجع دايمًا والمايك ما بيفتحش (٣٠ ديسمبر). */
+try{if(window.Android&&Android.micBlocked&&Android.micBlocked()){if(liveState!=='muted'){setLiveState('listening');}return;}}catch(_e){}
   /* One guard, in one place: never open the mic over a voice that is still speaking. The voice
      layer calls back here when it finishes, so there is nothing to poll and nothing to retry. */
   if(window.Voice&&Voice.isSpeaking()){return;}
@@ -22255,12 +22283,15 @@ function dgStateOf(r){
 function dgIsPass(r){return dgStateOf(r)==='pass';}
 function dgIsRed(r){return dgStateOf(r)==='fail';}
 function dgTally(){
-  var c={pass:0,fail:0,blocked:0,sim:0};
+  /* «مش مقيس» مش «محجوب»: الأول معناه الفحص مالوش قياس، والتاني معناه حاجة منعته. الخلط بينهم
+     كان بيخلي التقرير يقول «٢٨ متوقف» على حاجات أغلبها مش مقاسة أصلًا. */
+  var c={pass:0,fail:0,blocked:0,missing:0,sim:0};
   function add(r){
     var st=dgStateOf(r);
     if(st==='pass'){c.pass++;}
     else if(st==='fail'){c.fail++;}
     else if(st==='sim'){c.sim++;}
+    else if(st==='missing'){c.missing++;}
     else{c.blocked++;}
   }
   for(var k in DGRES){if(DGRES.hasOwnProperty(k)){add(DGRES[k]);}}
@@ -22432,7 +22463,7 @@ function dgReportText(){
     h.push(_vl);
   }catch(e){}
   var _t=dgTally();
-  h.push('counts: '+_t.pass+' pass · '+_t.fail+' fail · '+_t.blocked+' blocked · '+_t.sim+' simulated (not a pass)');
+  h.push('counts: '+_t.pass+' pass · '+_t.fail+' fail · '+_t.blocked+' blocked · '+_t.missing+' missing (not measured) · '+_t.sim+' simulated (not a pass)');
   /* نسبة العمل اللي رخصة الأوزان بتطلبها: الموديل اللي بيقرا الصور، واسم رخصته ولينكها. */
   try{
     var _vs=visionSt();
@@ -23495,13 +23526,14 @@ async function dgSelfTest(){
   dgDot('ملخص تحكم الهاتف','run','بيفحص ٧ نقاط…');
   var phoneRows=[];
   function phoneCheck(n,fn){var t=Date.now(),x;try{x=fn();}catch(e){x={state:'fail',reason:String((e&&e.message)||e),step:'استثناء'};}phoneRows.push({n:n,state:x.state,reason:x.reason,step:x.step||'اكتمل',ms:Date.now()-t});}
-  phoneCheck('١ توجيه الموديل',function(){if(!phoneDiag||phoneDiag.error)return {state:'missing',reason:'جسر تشخيص الهاتف غير متاح',step:'phoneDiagJson'};var policy=phoneDiag.routerPolicyAfter||phoneDiag.routerAfter;var privacyLocal=!!phoneDiag.offline||!phoneDiag.geminiKeyPresent||!!phoneDiag.sensitiveForeground||!!phoneDiag.sensitiveTask;var ok=privacyLocal||policy==='GEMINI';return {state:ok?'pass':'fail',reason:'قبل: '+phoneDiag.routerBefore+' · قرار ModelRouter بعد الإصلاح: '+policy+' · السبب: '+(phoneDiag.routerReason||'راجع سياسة التوجيه')+' · المسار الفعلي: '+phoneDiag.routerAfter+' · Gemini: '+(phoneDiag.geminiKeyPresent?'مفتاح مسموح وموجود':'غير متاح')+' · وضع بدون إنترنت: '+(phoneDiag.offline?'مفعل':'مغلق')+' · '+phoneDiag.localUrl+' '+(phoneDiag.localAlive?'السيرفر شغال':'مفيش سيرفر مستجيب')+' · السيرفر المخصص '+(phoneDiag.configuredLocalUrl||'غير محدد')+': '+(phoneDiag.configuredLocalAlive?'شغال':'غير مستجيب'),step:'ModelRouter.choose ثم NovaNet.isOffline وفحص 127.0.0.1:11434'};});
+  phoneCheck('١ توجيه الموديل',function(){if(!phoneDiag||phoneDiag.error)return {state:'missing',reason:'جسر تشخيص الهاتف غير متاح',step:'phoneDiagJson'};if(typeof phoneDiag.routerVerdict!=='string')return {state:'missing',reason:'حكم التوجيه مش متاح من الجسر (نسخة أقدم من الحقل)، فمفيش قياس',step:'phoneDiagJson.routerVerdict'};var policy=phoneDiag.routerPolicyAfter||phoneDiag.routerAfter;var verdict=phoneDiag.routerVerdict||'not_measured';var privacyLocal=!!phoneDiag.offline||phoneDiag.geminiKeyPresent!==true||!!phoneDiag.sensitiveForeground||!!phoneDiag.sensitiveTask;var state=verdict==='pass'?'pass':(verdict==='fail'?'fail':'missing');return {state:state,reason:'قبل: '+phoneDiag.routerBefore+' · قرار ModelRouter: '+policy+' · السبب: '+(phoneDiag.routerReason||'راجع سياسة التوجيه')+' · المسار الفعلي: '+phoneDiag.routerAfter+' · حكم القياس: '+verdict+' — '+(phoneDiag.routerVerdictWhy||'مفيش سبب مسجل')+' · Gemini: '+(phoneDiag.geminiKeyPresent?'مفتاح مسموح وموجود':'غير متاح')+' · وضع بدون إنترنت: '+(phoneDiag.offline?'مفعل':'مغلق')+' · العنوان المضبوط: '+(phoneDiag.configuredLocalUrl||'مفيش عنوان مضبوط')+' — '+(phoneDiag.localAliveMeasured?(phoneDiag.localAlive?'رد على الاتصال':'مش مستجيب'):'مش مقيس')+' · الحجب المحلي مقصود: '+(privacyLocal?'آه':'لأ'),step:'ModelRouter.choose ثم فحص العنوان المضبوط في الإعدادات'};});
   phoneCheck('٢ خدمة الوصول',function(){return phoneDiag&&phoneDiag.serviceEnabled&&phoneDiag.serviceInstance?{state:'pass',reason:'الخدمة مفعّلة وinstance موجودة',step:'خدمة الوصول الأصلية'}:{state:'missing',reason:'محجوب: خدمة الوصول غير مفعّلة أو instance غائبة',step:(phoneDiag&&phoneDiag.serviceStep)||'تحقق من إعدادات إمكانية الوصول'};});
-  phoneCheck('٣ التطبيقات المسموحة',function(){if(!phoneDiag||typeof phoneDiag.allowCount!=='number')return {state:'missing',reason:'عدد التطبيقات المسموحة غير متاح للقياس',step:'قراءة AppPolicy.parse'};return phoneDiag.allowCount>0?{state:'pass',reason:'عدد التطبيقات المسموحة: '+phoneDiag.allowCount+' · المصدر: '+(phoneDiag.allowListSource||'القائمة المحفوظة'),step:'nova_policy.allowed / AppPolicy.parse'}:{state:'fail',reason:'مفيش تطبيق مسموح',step:'تحكم نوفا ← التطبيقات المسموحة'};});
+  phoneCheck('٣ التطبيقات المسموحة',function(){if(!phoneDiag||typeof phoneDiag.allowCount!=='number')return {state:'missing',reason:'عدد التطبيقات المسموحة غير متاح للقياس',step:'قراءة AppPolicy.parse'};var src=phoneDiag.allowListSource||'مش معروف';if(phoneDiag.allowConfigured!==true)return {state:'missing',reason:'مش محفوظة — مفيش سياسة مطبقة. اللي التطبيق بينفذه دلوقت هو القايمة الافتراضية المقترحة ('+phoneDiag.allowCount+' تطبيق)، ودي مش اختيار المستخدم، فمفيش سياسة تتقاس. اختار التطبيقات من «تحكم نوفا» وبعدها الصف هيتقاس.',step:'nova_policy.allowed / AppPolicy.parse'};return phoneDiag.allowCount>0?{state:'pass',reason:'عدد التطبيقات المسموحة: '+phoneDiag.allowCount+' · المصدر: '+src+' · '+(phoneDiag.allowCountMeaning||''),step:'nova_policy.allowed / AppPolicy.parse'}:{state:'fail',reason:'مفيش تطبيق مسموح · المصدر: '+src+(phoneDiag.allowEmpty===true?' · القايمة فاضية فعلًا (مش null)':'')+' · اختار التطبيقات من «تحكم نوفا»',step:'تحكم نوفا ← التطبيقات المسموحة'};});
   phoneCheck('٤ جسر agentRun',function(){var ok=!!(window.Android&&typeof Android.agentRun==='function'&&phoneDiag&&phoneDiag.agentRunBridge);return {state:ok?'pass':'fail',reason:ok?'Android.agentRun() متاح':'Android.agentRun() غير متاح',step:'فحص جسر Android'};});
-  phoneCheck('٥ الرؤية وOCR',function(){if(!phoneDiag)return {state:'missing',reason:'حالة الرؤية غير متاحة',step:'قراءة Android.phoneDiagJson'};var local=visionSt()||{},gemini=!!phoneDiag.geminiVisionReady,ocr=!!local.ready,tesseract=!!phoneDiag.screenOcrReady,model=(local.model||local.engine||'غير محدد');var why='Gemini Vision: '+(gemini?'متاح':'غير متاح')+' · موديله: '+(phoneDiag.visionModel||'غير محدد')+' · OCR Tesseract: '+(tesseract?'جاهز':'غير جاهز')+' · موديله: '+(phoneDiag.ocrModel||'غير محدد')+' · OCR إضافي: '+(ocr?'جاهز':'غير جاهز')+' · المحرك الإضافي: '+model+(local.why?' · السبب: '+local.why:'')+' · '+(phoneDiag.visionStep||'')+' · OCR داخل حلقة تحكم الهاتف: '+(phoneDiag.ocrIntegratedInAgentLoop?'موصول':'غير موصول؛ screenOcr موجود لكنه ليس fallback في AgentCore');return {state:(gemini||ocr||tesseract)?'pass':'missing',reason:why,step:tesseract?'screenOcr → Tesseract4Android ara+eng':(ocr?'NovaVision.statusJson → '+(local.engine||local.model||'محرك OCR'):(phoneDiag.ocrIntegrationNote||phoneDiag.visionStep||local.why||'فحص جسر الرؤية المحلي'))};});
-  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'بيانات الأفعال غير متاحة',step:'قراءة قدرات AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag'],['سحب سريع','swipe']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});return {state:miss.length?'fail':'pass',reason:'الموجود: '+have.join('، ')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد'),step:'AgentCore.execute(action)'};});
-  phoneCheck('٧ التحقق بعد الفعل',function(){return phoneDiag&&phoneDiag.verifyAfterAction?{state:'pass',reason:phoneDiag.verifyDetail,step:'AgentCore: awaitSettle ثم إعادة screenText ومقارنة النص قبل/بعد'}:{state:'fail',reason:'لا يوجد تحقق فعلي بعد الفعل',step:'AgentCore'};});
+  phoneCheck('٥ الرؤية وOCR',function(){if(!phoneDiag)return {state:'missing',reason:'حالة الرؤية غير متاحة',step:'قراءة Android.phoneDiagJson'};var local=visionSt()||{},gemini=!!phoneDiag.geminiVisionReady,ocr=!!local.ready,tesseract=!!phoneDiag.screenOcrReady,ocrWired=!!phoneDiag.screenOcrWiredIntoAgent,ocrOk=!!(phoneDiag.screenOcrReady&&phoneDiag.screenOcrWiredIntoAgent),model=(local.model||local.engine||'غير محدد');var why='Gemini Vision: '+(gemini?'متاح':'غير متاح')+(phoneDiag.geminiAllowed===false?' (Gemini مقفول من الإعدادات)':'')+(phoneDiag.geminiVisionApiAvailable===false?' (الـAPI محتاج أندرويد ١٤+)':'')+' · موديله: '+(phoneDiag.visionModel||'غير محدد')+' · OCR Tesseract: '+(tesseract?(ocrWired?'جاهز وموصول':'جاهز بس مش موصول بمسار الوكيل'):(phoneDiag.ocrMethodPresent?(phoneDiag.ocrFilesReady?'الدالة موجودة بس الموديلات مش منزّلة':'الدالة موجودة والموديلات ناقصة'):'الدالة مش موجودة'))+' · موديله: '+(phoneDiag.ocrModel||'غير محدد')+' · OCR إضافي: '+(ocr?'جاهز':'غير جاهز')+' · المحرك الإضافي: '+model+(local.why?' · السبب: '+local.why:'')+' · '+(phoneDiag.visionStep||'')+' · OCR داخل حلقة تحكم الهاتف: '+(phoneDiag.ocrIntegratedInAgentLoop?'موصول':'غير موصول؛ screenOcr موجود لكنه ليس fallback في AgentCore');return {state:(gemini||ocr||ocrOk)?'pass':'missing',reason:why,step:tesseract?'screenOcr → Tesseract4Android ara+eng':(ocr?'NovaVision.statusJson → '+(local.engine||local.model||'محرك OCR'):(phoneDiag.ocrIntegrationNote||phoneDiag.visionStep||local.why||'فحص جسر الرؤية المحلي'))};});
+  phoneCheck('٦ الأفعال المدعومة',function(){if(!phoneDiag)return {state:'missing',reason:'بيانات الأفعال غير متاحة',step:'قراءة قدرات AgentCore'};var have=[],miss=[];[['ضغط','tap'],['كتابة','type'],['تمرير','scroll'],['رجوع','back'],['ضغط مطوّل','longPress'],['سحب','drag'],['سحب سريع','swipe']].forEach(function(p){(phoneDiag[p[1]]?have:miss).push(p[0]);});var checks=phoneDiag.actionChecks||{},real=0,names=[];for(var k in checks){if(checks[k]&&checks[k].verified===true){real++;names.push(k);}}var shapeWhy='الموجود: '+have.join('، ')+' · الناقص: '+(miss.length?miss.join('، '):'لا يوجد')+' · '+(phoneDiag.actionShapeNote||'')+' · أفعال متحققة من سجل حقيقي: '+(real?real+' ('+names.join('، ')+')':'صفر — مفيش سجل تنفيذ محفوظ لكل فعل');
+return miss.length?{state:'fail',reason:shapeWhy,step:'AgentLoop.UiController + سجل الأفعال'}:{state:real?'pass':'missing',reason:shapeWhy,step:'AgentLoop.UiController + سجل الأفعال'};});
+  phoneCheck('٧ التحقق بعد الفعل',function(){if(!phoneDiag)return {state:'missing',reason:'بيانات التحقق غير متاحة',step:'phoneDiagJson'};var st=phoneDiag.verifyAfterActionState||'مش مقيس';var detail=phoneDiag.verifyDetail||'مفيش تفصيل من الجسر';if(st==='متحقق')return {state:'pass',reason:detail,step:'سجل الأفعال: حكم task_check'};if(st==='مش مقيس')return {state:'missing',reason:detail+' — ده مش عطل: التحقق بيتقاس على مهمة حقيقية، ومفيش مهمة اتسجلت في السجل لسه. جرّب مهمة على الموبايل وبعدها الفحص هيقيس.',step:'سجل الأفعال: حكم task_check'};return {state:'fail',reason:detail,step:'سجل الأفعال: حكم task_check'};});
   phoneRows.forEach(function(r){var reason=String(r.reason||'').replace(/^MISSING:\s*/,'');var why=(r.state==='missing'?'MISSING: ':r.state.toUpperCase()+': ')+reason+' · الخطوة: '+r.step+' · '+r.ms+'ms';DGRES[r.n]={state:r.state,ok:r.state==='pass',grey:r.state==='missing',why:why,ms:r.ms,q:r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms',prov:'phone'};dgDot(r.n,r.state,why,'',r.state==='missing'?'MISSING · '+r.ms+'ms':r.ms+'ms');try{DG.add('phone',r.state==='missing'?'MISSING '+r.n:r.state.toUpperCase()+' '+r.n,why);}catch(e){}});
   var pp=phoneRows.filter(function(r){return r.state==='pass'}).length,pf=phoneRows.filter(function(r){return r.state==='fail'}).length,pm=phoneRows.filter(function(r){return r.state==='missing'}).length,pt=Date.now()-phoneStarted;
   var phoneSummary='تحكم الهاتف: '+pp+' pass · '+pf+' fail · '+pm+' missing · '+pt+'ms';
@@ -23545,15 +23577,15 @@ async function dgSelfTest(){
   }
   var totalMs=Date.now()-dgStart;
   var tally=dgTally();
-  var passes=tally.pass,failCount=tally.fail,simCount=tally.sim,blockCount=tally.blocked;
+  var passes=tally.pass,failCount=tally.fail,simCount=tally.sim,blockCount=tally.blocked,missCount=tally.missing;
   var prevRun=null;try{prevRun=dgRuns()[0]||null;}catch(e){}
   var sumLine='التشغيل: '+(totalMs/1000).toFixed(1)+' ثانية · '+passes+' أخضر · '+failCount+' أحمر'+
-    (blockCount?(' · '+blockCount+' متوقف'):'')+(simCount?(' · '+simCount+' محاكاة (مش نجاح)'):'')+
+    (blockCount?(' · '+blockCount+' محجوب'):'')+(missCount?(' · '+missCount+' مش مقيس'):'')+(simCount?(' · '+simCount+' محاكاة (مش نجاح)'):'')+
     (slowName?(' · الأبطأ: '+slowName+' '+(slowMs/1000).toFixed(1)+' ثانية'):'')+
     (prevRun&&prevRun.totalMs?(' · قبل كده '+(prevRun.totalMs/1000).toFixed(1)+' ثانية'):'');
   /* Green here means nothing red and nothing left unproven. A run with twenty blocked rows and no
      red is not a green run, and the headline is the line he reads first. */
-  var sumState=failCount?'fail':((blockCount||simCount)?'blocked':'pass');
+  var sumState=failCount?'fail':((blockCount||missCount||simCount)?'blocked':'pass');
   dgDot('ملخص التشغيل',sumState,sumLine,'','');
   try{window.__dgSum=sumLine;}catch(_){}
   dgSay(passes,failCount);
