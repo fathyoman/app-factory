@@ -62,9 +62,8 @@ class VoiceSpeaker(context: Context) {
             initAttempts = 0
             try {
                 applyArabic(engine)
-                /* USAGE_MEDIA, like every other reply path in Nova (NovaSpeech, KemeTone). The
-                   navigation usage is routed with the call stream, and this service holds
-                   MODE_IN_COMMUNICATION while it speaks, so the answer was going to the earpiece. */
+                /* USAGE_MEDIA, like every other reply path in Nova (NovaSpeech, KemeTone), so one
+                   stream decides the volume and the mute for every answer the app speaks. */
                 engine?.setAudioAttributes(
                     android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
