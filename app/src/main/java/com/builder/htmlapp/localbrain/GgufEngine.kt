@@ -428,9 +428,7 @@ class GgufEngine(
      * Kotlin fallback; a different model with an absent/unsupported template is refused rather than
      * being silently fed Qwen3 ChatML (the old behavior that broke catalog models).
      */
-    private fun isQwen3Pin(): Boolean =
-        pin.model.startsWith("Qwen3-", ignoreCase = true) ||
-            pin.repo.contains("/Qwen3-", ignoreCase = true)
+    private fun isQwen3Pin(): Boolean = Qwen3Prompt.isQwen3Family(pin.model, pin.repo)
 
     private fun buildPrompt(system: String?, user: String): String {
         val qwen3 = isQwen3Pin()
@@ -496,6 +494,21 @@ class GgufEngine(
  * their own model through llama.cpp; this builder must never be applied to an unrelated architecture.
  */
 object Qwen3Prompt {
+    /**
+     * Qwen3.5 is published with a dotted family name. The old "Qwen3-" prefix check missed it,
+     * so when llama.cpp could not expose the GGUF's embedded template the engine rejected a
+     * supported Qwen-family model instead of using the known ChatML fallback and stop tokens.
+     * Keep the match narrow: unrelated Qwen families must still use their own native template.
+     */
+    internal fun isQwen3Family(model: String, repo: String): Boolean {
+        val m = model.trim()
+        val r = repo.trim()
+        return m.startsWith("Qwen3-", ignoreCase = true) ||
+            m.startsWith("Qwen3.5-", ignoreCase = true) ||
+            r.contains("/Qwen3-", ignoreCase = true) ||
+            r.contains("/Qwen3.5-", ignoreCase = true)
+    }
+
     private const val IM_START = "<|im_start|>"
     private const val IM_END = "<|im_end|>"
 
