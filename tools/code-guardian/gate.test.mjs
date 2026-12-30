@@ -82,7 +82,10 @@ test('reseal مش بيغطي مخالفة: بيسأل الفحص والبواب�
   const fn = src.slice(src.indexOf('function commandReseal'), src.indexOf('function main'));
   assert.match(fn, /runCheck\(/, 'reseal مش بيفحص قبل ما يبصم');
   assert.match(fn, /gate\(/, 'reseal مش بيستخدم قرار البوابة');
-  assert.match(fn, /artifactProblem/, 'reseal مش بيتحقق إن اللي بيتبصم هو إخراج بناء معتمد');
+  assert.doesNotMatch(fn, /artifactProblem|resealOwned/, 'reseal لسه بيعمل استثناء بدل ما يرفض كل مخالفة');
+  const ota = src.slice(src.indexOf('function commandOtaCheck'), src.indexOf('function commandRecord'));
+  assert.match(ota, /artifactProblem/, 'ota-check مش بيتحقق من منشأ الحزمة');
+  assert.match(src, /command === 'ota-check'/, 'أمر ota-check مش متسجل في الـ CLI');
   assert.match(fn, /EXIT_VIOLATION/, 'reseal مش بيرفض');
   assert.ok(fn.indexOf('runCheck(') < fn.indexOf('buildRegistry('), 'الفحص لازم يبقى قبل البصمة');
   // سطر RESEAL مايتكتبش لو البصمة زي ما هي: كان بيحرّك main بعد كل إصدار من غير سبب.

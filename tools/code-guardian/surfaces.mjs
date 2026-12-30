@@ -92,7 +92,10 @@ export const SURFACES = [
     why: 'ده اللي بينزّل النسخة الجديدة على تليفون فتحي. تغيير غلط هنا معناه نسخة مكسورة بتوصل من غير رجوع.',
     patterns: [
       'app/src/main/java/com/builder/htmlapp/ApkUpdateService.java',
-      'ota/**',
+      // 'ota/**' مش هنا عن قصد (٣٠ ديسمبر): ota/ota.json و ota/bundles/ مخرجات بناء بيكتبها
+      // build-nova-web.yml وحده، مش كود حد بيكتبه بإيده. الحارس بيحمي الكود؛ والمانيفست
+      // والحزمة بيتحقق منهم `guardian.mjs ota-check` في الـCI (بصمة + حجم + كوميت البناء).
+      // السطح ده بيفضل محمي على الوركفلوات اللي بتحرّك الإصدار.
       '.github/workflows/publish-release.yml',
       '.github/workflows/build.yml',
       // ٣٠ ديسمبر: الوركفلو اللي بيشغّل البوابة هو نفسه سطح محمي — وإلا كان أي حد بيشيل الخطوة

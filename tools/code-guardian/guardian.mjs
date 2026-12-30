@@ -163,6 +163,21 @@ function commandStatus(args) {
   return 0;
 }
 
+/* ota/ مخرجات بناء، مش سطح كود: الحارس مابيحميهاش. الفحص ده هو اللي بيتأكد إن المانيفست
+   بيشاور على حزمة موجودة، ببصمتها وحجمها، وإن الكوميت اللي كتبها كوميت بناء الحزمة نفسه
+   (كاتبه الوركفلو). بيتشغّل في ci-test، فالتعديل بالإيد بيتقفل من مكانه الصح. */
+function commandOtaCheck(args) {
+  const root = findRoot(args.root);
+  const problem = artifactProblem(root, 'ota/ota.json');
+  if (problem) {
+    process.stderr.write('FATAL: ' + problem + '\n');
+    return EXIT_VIOLATION;
+  }
+  const o = loadJson(root, 'ota/ota.json');
+  process.stdout.write('ota: ' + o.bundle.path + ' · ' + o.bundle.size + ' بايت · بصمة مطابقة · كوميت بناء\n');
+  return 0;
+}
+
 function commandRecord(args) {
   const root = findRoot(args.root);
   const files = typeof args.files === 'string' ? args.files.split(',').map((f) => f.trim()).filter(Boolean) : [];
@@ -248,9 +263,8 @@ function commandGate(args) {
   return verdict.ok && unsealed.length === 0 ? 0 : 2;
 }
 
-/* الترقية بتقبل مخالفة واحدة بس بلا إذن: إخراج البناء المعتمد — الماتيفست والحزمة اللي هو
-   بيشاور عليها، بشرط إن البصمة والحجم يطابقوا البايتات. أي حاجة تانية (كود محمي، حزمة قديمة
-   بتتشال، أو ماتيفست بيشاور على حاجة مش موجودة) بتوقفها. */
+/* الترقية مابتقبلش أي مخالفة. ota/ مش سطح محمي خلاص (مخرجات بناء)، فمفيش استثناء هنا:
+   التحقق من المانيفست والحزمة مكانه `ota-check` في الـCI، والحارس بيسأل عن الكود بس. */
 
 /* الترقية الأوتوماتيكية: بتعيد بصم الشجرة المتتبَّعة، وبتسجّل في baseline.json إن الترقية دي
    جه من فين وبأي كوميت — عشان ما تبقاش ترقية صامتة بتمسح أثر التغيير.
@@ -271,15 +285,11 @@ function commandReseal(args) {
   });
   const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
   const verdict = gate(result.violations || [], baseline);
-  const blocking = [];
-  for (const v of verdict.unknown) {
-    const why = artifactProblem(root, v.path);
-    if (why) blocking.push({ ...v, why });
-  }
+  const blocking = verdict.unknown;
   if (blocking.length) {
     process.stderr.write('reseal مرفوض: ' + blocking.length + ' مخالفة مش مغطاة بإذن ولا بخط أساس.\n');
     for (const v of blocking) {
-      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + ' — ' + (v.why || v.detail || '') + '\n');
+      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + ' — ' + (v.detail || '') + '\n');
     }
     process.stderr.write('البصمة الجديدة مش إذن: رجّع الملف زي ما كان، أو سجّل إذن في tools/code-guardian/authorizations/.\n');
     return EXIT_VIOLATION;
@@ -350,6 +360,7 @@ function main() {
     if (command === 'status') return commandStatus(args);
     if (command === 'record') return commandRecord(args);
     if (command === 'reseal') return commandReseal(args);
+    if (command === 'ota-check') return commandOtaCheck(args);
     if (command === 'registry' && args._[1] === 'build') return commandBuildRegistry(args);
     process.stderr.write(`أمر مش معروف: ${command}\n`);
     return EXIT_FAILCLOSED;
