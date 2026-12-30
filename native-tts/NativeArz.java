@@ -376,8 +376,10 @@ public final class NativeArz {
         if (m == null) { return status(); }
         act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
                 .edit().putString("model", m.getId()).apply();
+        TinyVocaOrt previous = ort;
         engine = null;
         ort = null;
+        if (previous != null) { try { previous.close(); } catch (Throwable ignored) { } }
         return status();
     }
 
