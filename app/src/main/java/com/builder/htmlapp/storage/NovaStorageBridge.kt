@@ -136,21 +136,31 @@ class NovaStorageBridge(
         return File(c.getExternalFilesDir(null) ?: c.filesDir, "models")
     }
 
-    /** كل ملفات GGUF: (الملف، الحجم، هل هو موديل كتالوج). */
+    /**
+     * كل ملفات الموديل: (الملف، الحجم، هل هو موديل كتالوج).
+     *
+     * الموديل هو أي ملف محرك بيقراه: `.gguf` لـllama.cpp و`.litertlm` لـLiteRT-LM. القايمة كانت
+     * `.gguf` بس، وأكبر ملفين على تليفون فتحي (Gemma 4 الجديد وQwen القديم) كانوا برّاها — فالشاشة
+     * اللي المفروض تجاوب «المساحة بتاعة إيه» مكانتش بتوريهم أصلاً، ولا كان ينفع يمسحهم.
+     */
     private fun modelFiles(): List<Triple<File, Long, Boolean>> {
         val out = ArrayList<Triple<File, Long, Boolean>>()
         val root = modelsRoot()
         root.listFiles()?.forEach { f ->
-            if (f.isFile && f.name.endsWith(".gguf", true)) out.add(Triple(f, try { f.length() } catch (_: Throwable) { 0L }, false))
+            if (f.isFile && isModelName(f.name)) out.add(Triple(f, try { f.length() } catch (_: Throwable) { 0L }, false))
         }
         File(root, "cat").listFiles()?.forEach { id ->
             if (!id.isDirectory) return@forEach
             id.listFiles()?.forEach { g ->
-                if (g.isFile && g.name.endsWith(".gguf", true)) out.add(Triple(g, try { g.length() } catch (_: Throwable) { 0L }, true))
+                if (g.isFile && isModelName(g.name)) out.add(Triple(g, try { g.length() } catch (_: Throwable) { 0L }, true))
             }
         }
         return out.sortedByDescending { it.second }
     }
+
+    /** امتدادات ملفات الموديل اللي محرك من محركات التطبيق بيقراها. */
+    private fun isModelName(name: String): Boolean =
+        name.endsWith(".gguf", true) || name.endsWith(".litertlm", true)
 
     /**
      * جرد الموديلات للعرض والمسح اليدوي بس. مفيش أي مسح تلقائي: النشط بيتعلّم `active=true`
@@ -183,11 +193,16 @@ class NovaStorageBridge(
                 try { r.canonicalFile } catch (_: Throwable) { null }
             }
             if (!roots.any { target.path.startsWith(it.path + File.separator) }) return "الملف مش جوه مجلد الموديلات"
-            if (!target.isFile || !target.name.endsWith(".gguf", true)) return "ده مش ملف موديل"
+            if (!target.isFile || !(target.name.endsWith(".gguf", true) || target.name.endsWith(".litertlm", true))) return "ده مش ملف موديل"
             val active = try { File(activeModel()).canonicalPath } catch (_: Throwable) { activeModel() }
             if (active.isNotBlank() && target.path == active) return "ده الموديل النشط — مش هيت مسح"
             val bytes = try { target.length() } catch (_: Throwable) { 0L }
-            if (target.delete()) "اتمسح الموديل، واتحرر " + bytes + " بايت" else "أندرويد رفض مسح الملف"
+            if (target.delete()) {
+                /* الجزء اللي نزل جانب الموديل (`.part`) بيمسح معاه: مئات الميجا ناقصة مالهاش لازمة
+                   بعد ما الموديل نفسه اتمسح، وكانت بتفضل على الديسك للأبد. */
+                try { File(target.path + ".part").takeIf { it.isFile }?.delete() } catch (_: Throwable) {}
+                "اتمسح الموديل، واتحرر " + bytes + " بايت"
+            } else "أندرويد رفض مسح الملف"
         } catch (_: Throwable) { "فشل المسح من غير تغيير ملفات تانية" }
     }
 }
