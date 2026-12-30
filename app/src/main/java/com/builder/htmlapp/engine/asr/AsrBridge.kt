@@ -243,48 +243,56 @@ object AsrBridge {
             r.startRecording()
             Thread({
                 val tmp = ShortArray(1600)
-                while (recording) {
-                    val n = r.read(tmp, 0, tmp.size)
-                    /* A read that fails is the recorder dying, and a zero-length read is a buffer
-                       that has nothing for us: the old `continue` spun here at full speed for as
-                       long as the recording stayed open. */
-                    if (n < 0) { MicOwner.readError(TOKEN, n); break }
-                    if (n == 0) {
-                        try { Thread.sleep(10) } catch (e: InterruptedException) { break }
-                        continue
-                    }
-                    val full = ArrayList<ShortArray>(1)
-                    synchronized(lock) {
-                        var off = 0
-                        while (off < n) {
-                            val room = win.size - (pos - segStart)
-                            if (room <= 0) break
-                            val k = minOf(n - off, room)
-                            System.arraycopy(tmp, off, win, pos - segStart, k)
-                            off += k
-                            pos += k
-                            if (pos - segStart >= win.size) {
-                                // Full pass: hand it over as it is and carry the overlap into
-                                // the next one. The samples are dropped with the old window.
-                                full.add(win)
-                                val carry = carrySamples()
-                                val next = ShortArray(win.size)
-                                System.arraycopy(win, win.size - carry, next, 0, carry)
-                                win = next
-                                segStart = pos - carry
+                /* try/finally, like the live reader: a throw anywhere in the loop used to end this
+                   thread without the block below, so the recorder stayed open and the token stayed
+                   held - the same hole the live path was fixed for (30 December). */
+                try {
+                    while (recording) {
+                        val n = r.read(tmp, 0, tmp.size)
+                        /* A read that fails is the recorder dying, and a zero-length read is a buffer
+                           that has nothing for us: the old `continue` spun here at full speed for as
+                           long as the recording stayed open. */
+                        if (n < 0) { MicOwner.readError(TOKEN, n); break }
+                        if (n == 0) {
+                            try { Thread.sleep(10) } catch (e: InterruptedException) { break }
+                            continue
+                        }
+                        val full = ArrayList<ShortArray>(1)
+                        synchronized(lock) {
+                            var off = 0
+                            while (off < n) {
+                                val room = win.size - (pos - segStart)
+                                if (room <= 0) break
+                                val k = minOf(n - off, room)
+                                System.arraycopy(tmp, off, win, pos - segStart, k)
+                                off += k
+                                pos += k
+                                if (pos - segStart >= win.size) {
+                                    // Full pass: hand it over as it is and carry the overlap into
+                                    // the next one. The samples are dropped with the old window.
+                                    full.add(win)
+                                    val carry = carrySamples()
+                                    val next = ShortArray(win.size)
+                                    System.arraycopy(win, win.size - carry, next, 0, carry)
+                                    win = next
+                                    segStart = pos - carry
+                                }
                             }
                         }
+                        for (seg in full) offer(seg)
                     }
-                    for (seg in full) offer(seg)
+                } catch (t: Throwable) {
+                    MicOwner.readError(TOKEN, -2)
+                } finally {
+                    try { r.stop() } catch (t: Throwable) {}
+                    try { r.release() } catch (t: Throwable) {}
+                    try { echoCanceler?.release() } catch (t: Throwable) {}
+                    echoCanceler = null
+                    rec = null
+                    /* The thread that opened it is the only one that frees it. */
+                    MicOwner.clearStopRequested(TOKEN)
+                    MicOwner.release(TOKEN, "recorder-end")
                 }
-                try { r.stop() } catch (t: Throwable) {}
-                try { r.release() } catch (t: Throwable) {}
-                try { echoCanceler?.release() } catch (t: Throwable) {}
-                echoCanceler = null
-                rec = null
-                /* The thread that opened it is the only one that frees it. */
-                MicOwner.clearStopRequested(TOKEN)
-                MicOwner.release(TOKEN, "recorder-end")
             }, "asr-rec").also { recThread = it; MicOwner.attachThread(TOKEN, it) }.start()
             /* How another path stops this capture. Without it the caller only waits out its timeout
                and is told "the mic is busy" while this recording is already on its way out. */
