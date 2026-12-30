@@ -2,7 +2,7 @@
  * التشغيل:  node tools/code-guardian/guardian.test.mjs
  *
  * كل حالة بتتحقق من نتيجة الفحص نفسها (رمز الخروج + كود المخالفة)، مش من نص الرسالة.
- * اللي مش متغطي: إن الحارس نفسه مش مربوط بـ CI، وإن التغطية على مستوى الملف.
+ * اللي مش متغطي: التغطية على مستوى الملف، والتلاعب المتسق في seal.json و registry.json مع بعض.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync } from 'node:fs';
@@ -578,6 +578,23 @@ check('CLI: مرجع git غلط = خروج 3 مش مخالفة', () => {
     code = error.status;
   }
   assertEqual(code, EXIT_FAILCLOSED, 'رمز الخروج');
+  rmSync(f.root, { recursive: true, force: true });
+});
+
+check('CLI: reseal على تعديل محمي من غير إذن = خروج 2 ومفيش بصمة جديدة', () => {
+  /* الترقية مش إذن: لو اشتغلت على تعديل مش مسموح، بصمة جديدة بتغطي التعديل بدل ما تمنعه. */
+  const f = makeFixture();
+  const before = readFileSync(join(f.root, SEAL_FILE), 'utf8');
+  write(f.root, 'ai-agent/voice-layer.js', 'export function speak() { return "changed"; }\n');
+  let code = 0;
+  try {
+    execFileSync(process.execPath, [CLI, 'reseal', '--root', f.root, '--by', 'test'], { stdio: 'pipe' });
+  } catch (error) {
+    code = error.status;
+  }
+  assertEqual(code, EXIT_VIOLATION, 'رمز الخروج');
+  assertEqual(readFileSync(join(f.root, SEAL_FILE), 'utf8'), before, 'البصمة اتكتبت رغم المخالفة');
+  assert(!existsSync(join(f.root, 'tools/code-guardian/baseline.json')), 'اتكتب سطر ترقية على مخالفة');
   rmSync(f.root, { recursive: true, force: true });
 });
 

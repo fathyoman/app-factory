@@ -2,8 +2,9 @@
  *
  * اللي بيتأكد منه هنا: المقارنة نفسها (مسجّلة بتعدّي، جديدة بتفشل، المسجّلة اللي اتصلحت بتتبلّغ)،
  * إن القاعدة فيها الـ25 مخالفة اللي كانت موجودة قبل البوابة ومع كل واحدة الكوميت اللي جابتها،
- * إن البوابة فعلاً على الفحص الحقيقي بترجع 0، وإن `reseal-guard` بيرفض أي ملف بره الحارس
- * (وإلا كان أي حد يقدر يعيد بصم ملف محمي ويغطي تعديله)، وإن الخطوة موجودة في الـCI.
+ * إن البوابة فعلاً على الفحص الحقيقي بترجع 0، وإن تقرير الحارس بيقول الحقيقة عن وصل البوابة
+ * بالـCI (مقروء من الوركفلو نفسه، مش وصف مكتوب بالإيد)، وإن `reseal` بيسأل الفحص والبوابة
+ * قبل أي بصمة.
  *
  * التشغيل: node tools/code-guardian/gate.test.mjs
  */
@@ -60,10 +61,29 @@ test('القاعدة اتجدّدت على main، والعدد القديم مح
   assert.ok(String(baseline.renewed_because || '').length > 30, 'مفيش سبب للتجديد');
 });
 
-test('خطوة Code guardian gate مش موجودة في CI بعد إزالتها', () => {
+test('تقرير الحارس بيقول الحقيقة عن وصل البوابة بالـCI', () => {
+  /* الدرس (٣٠ ديسمبر): `README` كان بيقول «مربوط بالـCI كبوابة» و`grep` على الوركفلوات مالقاش
+     ولا نداء لـ`gate`. الوصف بقى مقروء من ملفات الوركفلو نفسها، فمستحيل يفضل صح وهو غلط. */
   const workflow = readFileSync(new URL('../../.github/workflows/ci-test.yml', import.meta.url), 'utf8');
-  assert.doesNotMatch(workflow, /Code guardian gate/);
-  assert.match(workflow, /Code guardian tests/);
+  const hasStep = /guardian\.mjs['"]?\s+gate\b/.test(workflow);
+  const r = run(['check', '--json']);
+  const limits = JSON.parse(r.out).limits.join('\n');
+  if (hasStep) assert.match(limits, /البوابة موصولة بالـCI/);
+  else assert.match(limits, /البوابة مش موصولة/);
+});
+
+test('reseal مش بيغطي مخالفة: بيسأل الفحص والبوابة قبل أي بصمة', () => {
+  /* الترقية بتبصم الشجرة زي ما هي. لو اشتغلت على مخالفة، بصمة جديدة بتغطي تعديل مش مسموح،
+     والحارس يبقى ورق. */
+  const src = readFileSync(new URL('./guardian.mjs', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function commandReseal'), src.indexOf('function main'));
+  assert.match(fn, /runCheck\(/, 'reseal مش بيفحص قبل ما يبصم');
+  assert.match(fn, /gate\(/, 'reseal مش بيستخدم قرار البوابة');
+  assert.match(fn, /resealOwned/, 'reseal مش بيفرّق ملفات المانيفست عن الملفات المحمية');
+  assert.match(fn, /EXIT_VIOLATION/, 'reseal مش بيرفض');
+  assert.ok(fn.indexOf('runCheck(') < fn.indexOf('buildRegistry('), 'الفحص لازم يبقى قبل البصمة');
+  // سطر RESEAL مايتكتبش لو البصمة زي ما هي: كان بيحرّك main بعد كل إصدار من غير سبب.
+  assert.match(fn, /if \(!changed\)/, 'مفيش تفريق بين ترقية بغيّرت البصمة وترقية لا');
 });
 
 test('كود الحارس نفسه مش بيعتمد على baseline: لازم إذن guard:true', () => {
@@ -83,8 +103,8 @@ test('مفيش أمر بيعيد بصم كود الحارس', () => {
 });
 
 test('أمر البوابة موجود وبيشتغل', () => {
-  /* الخطوة نفسها في ci-test.yml مش متشغّلة لسه: تعديل كود الحارس نفسه (الأمر ده) لازم يبقى
-     بإذن من فتحي الأول، وإلا البوابة بتفشل على نفسها. الأمر جاهز، والتشغيل قراره. */
+  /* الخطوة اللي بتشغّله في الـCI ملك الوركفلو مش الحارس: الحارس بيعرض الأمر، والتقرير بيقول
+     إذا كان في وركفلو بيناديه. */
   const r = run(['gate']);
   assert.ok(r.code === 0 || r.code === 2, 'البوابة لازم ترجع 0 أو 2، مش ' + r.code);
   assert.match(r.out, /الحارس: \d+ مخالفة/);

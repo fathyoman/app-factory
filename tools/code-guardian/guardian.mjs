@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import {
   runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
   isGuardPath, authorizationCovers, loadAuthorizations,
-  FailClosed, EXIT_FAILCLOSED, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
+  FailClosed, EXIT_FAILCLOSED, EXIT_VIOLATION, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
 
@@ -248,12 +248,49 @@ function commandGate(args) {
   return verdict.ok && unsealed.length === 0 ? 0 : 2;
 }
 
+/* الملفات اللي الترقية نفسها بتكتبها: مانيفست الحزمة والحزم اللي الوركفلو بيبنيها.
+   أي تغيير برّاها لازم يبقى مغطّى بإذن أو بسطر في baseline.json، وإلا الترقية تبقى تغطية لتعديل. */
+const RESEAL_OWNED = ['ota/ota.json', 'ota/bundles/'];
+
+function resealOwned(path) {
+  return RESEAL_OWNED.some((p) => path === p || String(path).startsWith(p));
+}
+
 /* الترقية الأوتوماتيكية: بتعيد بصم الشجرة المتتبَّعة، وبتسجّل في baseline.json إن الترقية دي
    جه من فين وبأي كوميت — عشان ما تبقاش ترقية صامتة بتمسح أثر التغيير.
-   مش إذن: مابتفتحش أي حاجة؛ اللي بيفتح هو ملف إذن في authorizations/. */
+   مش إذن: مابتفتحش أي حاجة؛ اللي بيفتح هو ملف إذن في authorizations/.
+   ومابتشتغلش على مخالفة: أي تعديل على ملف محمي مش مغطّى بإذن ولا بسطر مسجّل بيوقفها،
+   لأن بصمة جديدة على تعديل مش مسموح معناها إن الحارس غطّى التعديل بدل ما يمنعه. */
 function commandReseal(args) {
   const root = findRoot(args.root);
   const by = typeof args.by === 'string' ? args.by : 'manual';
+  const baselineRel = GUARDIAN_DIR + '/baseline.json';
+  const baselinePath = join(root, baselineRel);
+
+  // قبل أي بصمة: هل فيه مخالفة مش مغطاة؟ الترقية مش إذن.
+  const result = runCheck({
+    root,
+    registry: loadJson(root, REGISTRY_FILE),
+    seal: loadJson(root, SEAL_FILE)
+  });
+  const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
+  const verdict = gate(result.violations || [], baseline);
+  const blocking = verdict.unknown.filter((v) => !resealOwned(v.path));
+  if (blocking.length) {
+    process.stderr.write('reseal مرفوض: ' + blocking.length + ' مخالفة مش مغطاة بإذن ولا بخط أساس.\n');
+    for (const v of blocking) {
+      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + (v.detail ? ' — ' + v.detail : '') + '\n');
+    }
+    process.stderr.write('البصمة الجديدة مش إذن: رجّع الملف زي ما كان، أو سجّل إذن في tools/code-guardian/authorizations/.\n');
+    return EXIT_VIOLATION;
+  }
+  for (const a of result.authorized || []) {
+    process.stdout.write('مسموح بإذن ' + a.authorization + ': ' + a.code + ' ' + a.path + '\n');
+  }
+
+  const sealPath = join(root, SEAL_FILE);
+  const before = existsSync(sealPath) ? readFileSync(sealPath) : null;
+
   const { registry, seal } = buildRegistry(root, {
     surfaces: SURFACES,
     productBaseline: 'HEAD',
@@ -280,8 +317,11 @@ function commandReseal(args) {
   const registryBytes = Buffer.from(JSON.stringify(registry, null, 2) + '\n', 'utf8');
   seal.registry_sha256 = sha256(registryBytes);
   seal.self_pin = sealSelfPin(seal);
+  const sealBytes = Buffer.from(JSON.stringify(seal, null, 2) + '\n', 'utf8');
+
+  const changed = !before || !before.equals(sealBytes);
   writeFileSync(join(root, REGISTRY_FILE), registryBytes);
-  writeFileSync(join(root, SEAL_FILE), Buffer.from(JSON.stringify(seal, null, 2) + '\n', 'utf8'));
+  writeFileSync(sealPath, sealBytes);
 
   let head = '';
   try {
@@ -289,9 +329,11 @@ function commandReseal(args) {
   } catch {
     head = 'unknown';
   }
-  const baselineRel = GUARDIAN_DIR + '/baseline.json';
-  const baselinePath = join(root, baselineRel);
-  const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
+  if (!changed) {
+    // سطر ترقية من غير ترقية كان بيحرّك main بعد كل إصدار من غير سبب (٣٠ ديسمبر).
+    process.stdout.write('البصمة زي ما هي — مفيش سطر ترقية جديد (' + seal.files.length + ' ملف)\n');
+    return 0;
+  }
   const entries = (baseline.entries || []).filter((e) => e.code !== 'RESEAL');
   entries.push({
     code: 'RESEAL',
