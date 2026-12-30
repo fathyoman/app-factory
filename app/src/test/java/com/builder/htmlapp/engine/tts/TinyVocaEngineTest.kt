@@ -16,7 +16,9 @@ import java.io.File
  */
 class TinyVocaEngineTest {
 
-    private val model = TtsPins.default()
+    /* The voice ids below are the Egyptian ones (arzcs_*), so this test names the Egyptian model.
+       default() is the Levantine voice since 2026-12-30, and its ids are lv_*. */
+    private val model = TtsPins.EGYPTIAN
 
     private fun phones(n: Int) = TinyVocaEngine.Phones(LongArray(n) { it.toLong() }, LongArray(n))
 
@@ -27,7 +29,7 @@ class TinyVocaEngineTest {
         ph: TinyVocaEngine.Phonemizer = object : TinyVocaEngine.Phonemizer {
             override fun phonemize(text: String) = phones(4)
         },
-        runner: TinyVocaEngine.Runner = TinyVocaEngine.Runner { _, _, _, _ -> tone(2400) }
+        runner: TinyVocaEngine.Runner = TinyVocaEngine.Runner { _, _, _, _, _ -> tone(2400) }
     ) = TinyVocaEngine(model, ph, runner)
 
     @Test
@@ -35,7 +37,7 @@ class TinyVocaEngineTest {
         var voice = -1L
         var speed = -1f
         var tokens = 0
-        val e = engine(runner = TinyVocaEngine.Runner { t, s, v, sp ->
+        val e = engine(runner = TinyVocaEngine.Runner { t, s, v, sp, _ ->
             voice = v; speed = sp; tokens = t.size
             tone(240)
         })
@@ -71,11 +73,11 @@ class TinyVocaEngineTest {
 
     @Test
     fun it_refuses_instead_of_returning_silence() {
-        val silent = engine(runner = TinyVocaEngine.Runner { _, _, _, _ -> FloatArray(100) })
+        val silent = engine(runner = TinyVocaEngine.Runner { _, _, _, _, _ -> FloatArray(100) })
         try { silent.synthesize("أهلا", "arzcs_female"); fail("silence was accepted") }
         catch (e: IllegalStateException) { assertTrue(e.message!!.contains("صمت")) }
 
-        val empty = engine(runner = TinyVocaEngine.Runner { _, _, _, _ -> FloatArray(0) })
+        val empty = engine(runner = TinyVocaEngine.Runner { _, _, _, _, _ -> FloatArray(0) })
         try { empty.synthesize("أهلا", "arzcs_female"); fail("empty audio was accepted") }
         catch (e: IllegalStateException) { assertTrue(e.message!!.contains("فاضي")) }
     }
@@ -133,7 +135,7 @@ class TinyVocaEngineTest {
         )
         val e = TinyVocaEngine(sizeOnly, object : TinyVocaEngine.Phonemizer {
             override fun phonemize(text: String) = phones(4)
-        }, TinyVocaEngine.Runner { _, _, _, _ -> tone(240) })
+        }, TinyVocaEngine.Runner { _, _, _, _, _ -> tone(240) })
         val sizeDir = TtsInstall.dirFor(dir, sizeOnly)
         sizeDir.mkdirs()
         File(sizeDir, "a.bin").writeBytes(byteArrayOf(1, 2, 3, 4))
