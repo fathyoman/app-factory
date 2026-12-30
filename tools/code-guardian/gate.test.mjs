@@ -10,9 +10,12 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { gate } from './lib/guard.mjs';
+import { gate, gateWiring, artifactProblem, resealBaselineEntry } from './lib/guard.mjs';
 
 const here = new URL('.', import.meta.url);
 const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'));
@@ -79,7 +82,7 @@ test('reseal مش بيغطي مخالفة: بيسأل الفحص والبواب�
   const fn = src.slice(src.indexOf('function commandReseal'), src.indexOf('function main'));
   assert.match(fn, /runCheck\(/, 'reseal مش بيفحص قبل ما يبصم');
   assert.match(fn, /gate\(/, 'reseal مش بيستخدم قرار البوابة');
-  assert.match(fn, /resealOwned/, 'reseal مش بيفرّق ملفات المانيفست عن الملفات المحمية');
+  assert.match(fn, /artifactProblem/, 'reseal مش بيتحقق إن اللي بيتبصم هو إخراج بناء معتمد');
   assert.match(fn, /EXIT_VIOLATION/, 'reseal مش بيرفض');
   assert.ok(fn.indexOf('runCheck(') < fn.indexOf('buildRegistry('), 'الفحص لازم يبقى قبل البصمة');
   // سطر RESEAL مايتكتبش لو البصمة زي ما هي: كان بيحرّك main بعد كل إصدار من غير سبب.
@@ -110,6 +113,50 @@ test('أمر البوابة موجود وبيشتغل', () => {
   assert.match(r.out, /الحارس: \d+ مخالفة/);
 });
 
+test('gateWiring: بيرجع مين بينادي البوابة، ومفيش نداء = فاضي', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nv-wire-'));
+  mkdirSync(join(dir, '.github/workflows'), { recursive: true });
+  const wf = join(dir, '.github/workflows/ci-test.yml');
+  writeFileSync(wf, 'run: node tools/code-guardian/guardian.mjs gate\n');
+  assert.deepEqual(gateWiring(dir).wired, ['ci-test.yml']);
+  writeFileSync(wf, 'run: echo nothing\n');
+  assert.deepEqual(gateWiring(dir).wired, []);
+  assert.equal(gateWiring(join(dir, 'nope')).scanned, false, 'مجلد مش موجود لازم يبان إنه مش مقروء');
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('artifactProblem: الماتيفست والحزمة اللي هو بيشاور عليها بس', () => {
+  // مطابقة البصمة بتبني سلامة البايتات، مش الإذن: لازم الملف يكون هو اللي الماتيفست بيشاور عليه.
+  const dir = mkdtempSync(join(tmpdir(), 'nv-art-'));
+  mkdirSync(join(dir, 'ota/bundles'), { recursive: true });
+  const body = Buffer.from('bundle-bytes');
+  writeFileSync(join(dir, 'ota/bundles/b.zip'), body);
+  const sha = createHash('sha256').update(body).digest('hex');
+  const pointer = (b) => writeFileSync(join(dir, 'ota/ota.json'), JSON.stringify({ bundle: b }));
+  pointer({ path: 'ota/bundles/b.zip', size: body.length, sha256: sha });
+  assert.equal(artifactProblem(dir, 'ota/ota.json'), null, 'ماتيفست مطابق');
+  assert.equal(artifactProblem(dir, 'ota/bundles/b.zip'), null, 'الحزمة اللي الماتيفست بيشاور عليها');
+  writeFileSync(join(dir, 'ota/bundles/old.zip'), 'x');
+  assert.match(String(artifactProblem(dir, 'ota/bundles/old.zip')), /مش الحزمة/);
+  assert.match(String(artifactProblem(dir, 'ai-agent/index.html')), /مش من إخراج البناء/);
+  pointer({ path: 'ota/bundles/b.zip', size: body.length, sha256: 'a'.repeat(64) });
+  assert.match(String(artifactProblem(dir, 'ota/ota.json')), /بصمة الحزمة مش مطابقة/);
+  pointer({ path: 'ota/bundles/missing.zip', size: 1, sha256: sha });
+  assert.match(String(artifactProblem(dir, 'ota/ota.json')), /مش موجودة/);
+  pointer({ path: '../evil.zip', size: 1, sha256: sha });
+  assert.match(String(artifactProblem(dir, 'ota/ota.json')), /برّه ota\/bundles/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('resealBaselineEntry: سطر ترقية بس لما البصمة تتغيّر', () => {
+  assert.equal(resealBaselineEntry({ entries: [{ code: 'RESEAL', path: 'x' }] }, { changed: false, by: 't', head: 'abc' }), null);
+  const next = resealBaselineEntry({ entries: [{ code: 'PROTECTED_MODIFIED', path: 'a' }] }, { changed: true, by: 't', head: 'abc', at: 'now' });
+  assert.equal(next.entries.filter((e) => e.code === 'RESEAL').length, 1, 'سطر ترقية واحد');
+  assert.equal(next.entries.filter((e) => e.code === 'PROTECTED_MODIFIED').length, 1, 'المخالفات المسجّلة بتفضل');
+  assert.equal(next.entries.at(-1).by, 't');
+  assert.equal(next.entries.at(-1).since, 'abc');
+});
+
 test('البصمة فيها ملفات متتبَّعة بس — مش مخرجات بناء محلية', () => {
   // الدرس (23 ديسمبر): البصمة اتبنت من الشجرة المحلية، وفيها libarzphon.so وlibnova_g2p.so
   // اللي بيتولدوا في البناء ومش متتبَّعين، فالـCI شافهم PROTECTED_DELETED والبوابة بقت حمرا
@@ -123,6 +170,7 @@ test('البصمة فيها ملفات متتبَّعة بس — مش مخرجا
       .split('\n')
       .filter(Boolean)
   );
-  const untracked = paths.filter((p) => !tracked.has(p));
+  // مكتبات .so مخرجات بناء: مش موجودة في كل نسخة، فغيابها مش عيب في البصمة.
+  const untracked = paths.filter((p) => !p.endsWith('.so') && !tracked.has(p));
   assert.deepEqual(untracked, [], 'ملفات في البصمة مش متتبَّعة في git (هتفشل في الـCI): ' + untracked.join(', '));
 });

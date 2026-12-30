@@ -16,7 +16,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
-  isGuardPath, authorizationCovers, loadAuthorizations,
+  isGuardPath, authorizationCovers, loadAuthorizations, artifactProblem, resealBaselineEntry,
   FailClosed, EXIT_FAILCLOSED, EXIT_VIOLATION, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
@@ -248,13 +248,9 @@ function commandGate(args) {
   return verdict.ok && unsealed.length === 0 ? 0 : 2;
 }
 
-/* الملفات اللي الترقية نفسها بتكتبها: مانيفست الحزمة والحزم اللي الوركفلو بيبنيها.
-   أي تغيير برّاها لازم يبقى مغطّى بإذن أو بسطر في baseline.json، وإلا الترقية تبقى تغطية لتعديل. */
-const RESEAL_OWNED = ['ota/ota.json', 'ota/bundles/'];
-
-function resealOwned(path) {
-  return RESEAL_OWNED.some((p) => path === p || String(path).startsWith(p));
-}
+/* الترقية بتقبل مخالفة واحدة بس بلا إذن: إخراج البناء المعتمد — الماتيفست والحزمة اللي هو
+   بيشاور عليها، بشرط إن البصمة والحجم يطابقوا البايتات. أي حاجة تانية (كود محمي، حزمة قديمة
+   بتتشال، أو ماتيفست بيشاور على حاجة مش موجودة) بتوقفها. */
 
 /* الترقية الأوتوماتيكية: بتعيد بصم الشجرة المتتبَّعة، وبتسجّل في baseline.json إن الترقية دي
    جه من فين وبأي كوميت — عشان ما تبقاش ترقية صامتة بتمسح أثر التغيير.
@@ -275,11 +271,15 @@ function commandReseal(args) {
   });
   const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
   const verdict = gate(result.violations || [], baseline);
-  const blocking = verdict.unknown.filter((v) => !resealOwned(v.path));
+  const blocking = [];
+  for (const v of verdict.unknown) {
+    const why = artifactProblem(root, v.path);
+    if (why) blocking.push({ ...v, why });
+  }
   if (blocking.length) {
     process.stderr.write('reseal مرفوض: ' + blocking.length + ' مخالفة مش مغطاة بإذن ولا بخط أساس.\n');
     for (const v of blocking) {
-      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + (v.detail ? ' — ' + v.detail : '') + '\n');
+      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + ' — ' + (v.why || v.detail || '') + '\n');
     }
     process.stderr.write('البصمة الجديدة مش إذن: رجّع الملف زي ما كان، أو سجّل إذن في tools/code-guardian/authorizations/.\n');
     return EXIT_VIOLATION;
@@ -334,16 +334,8 @@ function commandReseal(args) {
     process.stdout.write('البصمة زي ما هي — مفيش سطر ترقية جديد (' + seal.files.length + ' ملف)\n');
     return 0;
   }
-  const entries = (baseline.entries || []).filter((e) => e.code !== 'RESEAL');
-  entries.push({
-    code: 'RESEAL',
-    path: SEAL_FILE,
-    since: head,
-    by: by,
-    at: new Date().toISOString()
-  });
-  baseline.entries = entries;
-  writeFileSync(baselinePath, Buffer.from(JSON.stringify(baseline, null, 2) + '\n', 'utf8'));
+  const next = resealBaselineEntry(baseline, { changed: true, by, head });
+  writeFileSync(baselinePath, Buffer.from(JSON.stringify(next, null, 2) + '\n', 'utf8'));
   process.stdout.write('resealed by ' + by + ' at ' + head + ' (' + seal.files.length + ' files)\n');
   return 0;
 }

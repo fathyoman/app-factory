@@ -94,7 +94,10 @@ export const SURFACES = [
       'app/src/main/java/com/builder/htmlapp/ApkUpdateService.java',
       'ota/**',
       '.github/workflows/publish-release.yml',
-      '.github/workflows/build.yml'
+      '.github/workflows/build.yml',
+      // ٣٠ ديسمبر: الوركفلو اللي بيشغّل البوابة هو نفسه سطح محمي — وإلا كان أي حد بيشيل الخطوة
+      // بيفكّي الحماية من غير إذن.
+      '.github/workflows/ci-test.yml'
     ],
     symbols: ['ApkUpdateService']
   },
