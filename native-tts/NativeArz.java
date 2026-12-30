@@ -80,8 +80,9 @@ public final class NativeArz {
     /** جاهز ينطق بالمصري دلوقتي؟ (الموديل والبيانات موجودين والمحرك اتحمّل) */
     public boolean isReady() {
         try {
-            TtsPins.TtsModel m = TtsPins.INSTANCE.current();
-            return dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m) && engine != null;
+            TtsPins.TtsModel m = chosen();
+            boolean egyptian = TtsPins.EGYPTIAN.getId().equals(m.getId());
+            return (!egyptian || dataReady()) && TtsInstall.INSTANCE.installed(baseDir(), m) && engine != null;
         } catch (Throwable t) {
             return false;
         }
@@ -169,48 +170,62 @@ public final class NativeArz {
     }
 
     private File modelFile() {
-        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
+        TtsPins.TtsModel m = chosen();
         return new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), m.onnx().getName());
     }
 
     /** Builds the chain once. Throws with a readable reason when a piece is missing. */
     private synchronized TinyVocaEngine engine() throws Exception {
         if (engine != null) { return engine; }
-        if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
+        TtsPins.TtsModel m = chosen();
+        /* Only the Egyptian model reads through the espeak-arz fork and its data pack. The Levantine
+           and Saudi models carry their own front end, which is why they need neither libarzphon nor
+           arz-esp.zip — and why asking for them must not be gated on the Egyptian data. */
+        boolean egyptian = TtsPins.EGYPTIAN.getId().equals(m.getId());
         final String dir = dataDir().getAbsolutePath();
-        if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
-        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
+        if (egyptian) {
+            if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
+            if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
+        }
         if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
             throw new IllegalStateException("الموديل مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
         }
         ort = new TinyVocaOrt(modelFile());
-        EspeakPhonemizer ph = new EspeakPhonemizer(new EspeakPhonemizer.Native() {
-            @Override public String phonemize(String text) {
-                return ArzPhon.phonemize(text, dir);
-            }
-        });
+        TinyVocaEngine.Phonemizer ph;
+        if (egyptian) {
+            ph = new EspeakPhonemizer(new EspeakPhonemizer.Native() {
+                @Override public String phonemize(String text) {
+                    return ArzPhon.phonemize(text, dir);
+                }
+            });
+        } else {
+            ph = new TinyVocaArabicPhonemizer(
+                    new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), "onnx/model.json"),
+                    "tiny-voca-sa".equals(m.getId()) ? "sa" : "lv");
+        }
         final TinyVocaOrt o = ort;
         engine = new TinyVocaEngine(m, ph, new TinyVocaEngine.Runner() {
-            @Override public float[] run(long[] tokens, long[] stress, long voice, float speed) {
+            @Override public float[] run(long[] tokens, long[] stress, long voice, float speed, float pitchRange) {
                 /* TinyVocaEngine.Runner cannot throw a checked exception; the ORT adapter's is
                    checked in the Maven jar and unchecked on Android. One wrapping, one message. */
                 try {
-                    return o.run(tokens, stress, voice, speed);
+                    return o.run(tokens, stress, voice, speed, pitchRange);
                 } catch (Exception e) {
                     throw new IllegalStateException("الـgraph وقف: " + e.getMessage(), e);
                 }
             }
         });
-        engine.setSpeed(arzSpeed());
+        if (egyptian) { engine.setSpeed(arzSpeed()); }
         return engine;
     }
 
     @android.webkit.JavascriptInterface public String status() {
-        TtsPins.TtsModel m = TtsPins.INSTANCE.current();
-        boolean have = dataReady() && TtsInstall.INSTANCE.installed(baseDir(), m);
+        TtsPins.TtsModel m = chosen();
+        boolean egyptian = TtsPins.EGYPTIAN.getId().equals(m.getId());
+        boolean have = (!egyptian || dataReady()) && TtsInstall.INSTANCE.installed(baseDir(), m);
         boolean ready = have && engine != null;
-        return "{\"speed\":" + arzSpeed() + ",\"shim\":" + ArzPhon.available()
-                + ",\"data\":" + dataReady()
+        return "{\"speed\":" + (egyptian ? arzSpeed() : engine != null ? engine.getSpeed() : m.getSpeed()) + ",\"shim\":" + (!egyptian || ArzPhon.available())
+                + ",\"data\":" + (!egyptian || dataReady())
                 + ",\"unpacking\":" + unpacking
                 + ",\"have\":" + have
                 + ",\"ready\":" + ready
@@ -250,7 +265,7 @@ public final class NativeArz {
         }
         new Thread(new Runnable() { public void run() {
             try {
-                TtsPins.TtsModel m = TtsPins.INSTANCE.current();
+                TtsPins.TtsModel m = chosen();
                 /* The opener is the same one the brain uses: https only, the pinned host, redirects
                    followed by hand, and a range request that a mirror answers with the whole file is
                    refused instead of appended. A voice download that dies keeps its .part and the next
@@ -290,6 +305,52 @@ public final class NativeArz {
         if (e != null) { e.setSpeed(v); }
     }
 
+    /** Which voice the settings hold. An id from an older build falls back to the default. */
+    private TtsPins.TtsModel chosen() {
+        String id = act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
+                .getString("model", TtsPins.DEFAULT_ID);
+        TtsPins.TtsModel m = TtsPins.INSTANCE.byId(id == null ? "" : id);
+        return m != null ? m : TtsPins.INSTANCE.current();
+    }
+
+    @android.webkit.JavascriptInterface public String model() {
+        return chosen().getId();
+    }
+
+    /** The voices the screen lists, with whether each one is actually on the phone. */
+    @android.webkit.JavascriptInterface public String voices() {
+        StringBuilder b = new StringBuilder("[");
+        for (TtsPins.TtsModel m : TtsPins.INSTANCE.getMODELS()) {
+            if (b.length() > 1) { b.append(','); }
+            b.append("{\"id\":").append(quote(m.getId()))
+             .append(",\"label\":").append(quote(m.getLabel()))
+             .append(",\"voice\":").append(quote(m.getDefaultVoice()))
+             .append(",\"bytes\":").append(filesBytes(m))
+             .append(",\"installed\":").append(TtsInstall.INSTANCE.installed(baseDir(), m))
+             .append(",\"default\":").append(m.getId().equals(TtsPins.DEFAULT_ID))
+             .append('}');
+        }
+        return b.append(']').toString();
+    }
+
+    /** What the download actually weighs: the sum of the files the model pins, not a remembered number. */
+    private static long filesBytes(TtsPins.TtsModel m) {
+        long total = 0;
+        for (TtsPins.TtsFile f : m.getFiles()) { total += f.getBytes(); }
+        return total;
+    }
+
+    /** Switch voice. The engine is rebuilt on the next speak; a missing model is reported, not faked. */
+    @android.webkit.JavascriptInterface public String setModel(String id) {
+        TtsPins.TtsModel m = TtsPins.INSTANCE.byId(id == null ? "" : id);
+        if (m == null) { return status(); }
+        act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
+                .edit().putString("model", m.getId()).apply();
+        engine = null;
+        ort = null;
+        return status();
+    }
+
     private float arzSpeed() {
         return act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
                 .getFloat("speed", TinyVocaEngine.DEFAULT_SPEED);
@@ -307,7 +368,7 @@ public final class NativeArz {
             try {
                 TinyVocaEngine e = engine();
                 String voiceId = voice == null || voice.isEmpty()
-                        ? TtsPins.INSTANCE.current().getDefaultVoice() : voice;
+                        ? chosen().getDefaultVoice() : voice;
                 short[] pcm;
                 synchronized (e) {
                     if (!speakGate.isCurrent(token)) { return; }
