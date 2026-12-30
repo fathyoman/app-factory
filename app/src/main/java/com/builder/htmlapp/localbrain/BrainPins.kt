@@ -342,9 +342,10 @@ object BrainPins {
      */
     fun needBytes(pin: GgufPin, file: java.io.File? = null): Long {
         val want = engineContext(pin)
-        /* Exact pinned Qwen3.5 hybrid architecture has a known KV working set even when this
-           GGUF writer omits the ordinary attention fields consumed by GgufMeta. */
-        GgufRam.qwen35MmapRequirement(pin, want)?.let { return it }
+        /* Exact pinned architectures with a known runtime working set take precedence over
+           generic header estimates. This keeps Qwen3.5's hybrid layers and Jais K2's 2K budget
+           consistent across tier selection, RAM verdicts, catalog display and the load gate. */
+        GgufRam.pinnedMmapRequirement(pin, want)?.let { return it }
         val meta = metaOf(file) ?: return pin.needFreeRamBytes
         val est = GgufRam.estimate(meta) ?: return pin.needFreeRamBytes
         val ctx = if (meta.contextTrain > 0 && meta.contextTrain < want) meta.contextTrain else want
