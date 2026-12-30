@@ -170,13 +170,15 @@ class BrainModelInstall(private val ctx: Context) {
      * download continues: the owner's tap is the decision, not the transport.
      */
     fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
-        /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.) */
-        val net = connection()
-        if (net.metered && !net.onWifi) {
-            prefs().edit().putString(KEY_ERROR, BrainNetPolicy.refusal(BrainModelPin.BYTES)).apply()
-        }
         val t = token.trim()
         clearError()
+        /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.)
+           التحذير بيتكتب في السجل مش في `error`: `error` بيقلب الحالة لـFAILED في الشاشة، والتنزيل
+           شغال. والكود القديم كان بيكتبه في `error` وبعدها بسطرين بيمسحه، فمكانش بيظهر خالص. */
+        val net = connection()
+        if (net.metered && !net.onWifi) {
+            android.util.Log.w("NOVA_MODEL_DOWNLOAD", BrainNetPolicy.refusal(BrainModelPin.BYTES))
+        }
         prefs().edit().putBoolean(KEY_DOWNLOADING, true).apply()
         try {
             val part = part(ctx)
@@ -184,7 +186,11 @@ class BrainModelInstall(private val ctx: Context) {
             val result = ModelDownloader.download(
                 confirmed = true,
                 dest = target(ctx), // the downloader writes target + ".part" itself
-                open = { url -> openAuth(url, resumeFrom, t) },
+                /* [openAt] هو اللي بيخلي التنزيل يكمّل: من غيره أي قطعة نت بتمسح الـ.part كله
+                   (ModelDownloader: `if (openAt == null) { part.delete() ... }`)، وGemma ٢.٣٩
+                   جيجا كانت بتبدأ من الصفر مع كل انقطاع. */
+                open = { url -> openAuth(url, 0L, t) },
+                openAt = { url, from -> openAuth(url, from, t) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = BrainModelPin.url(),
                 size = BrainModelPin.BYTES,
