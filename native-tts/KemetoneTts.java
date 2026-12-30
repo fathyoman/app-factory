@@ -9,6 +9,8 @@ import android.media.AudioTrack;
 import android.os.PowerManager;
 import android.webkit.JavascriptInterface;
 
+import com.builder.htmlapp.speech.GeminiVoice;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -64,6 +66,15 @@ public class KemetoneTts {
     private KemetoneG2P g2p = null;
     private int lastSynthMs = -1;
     private int lastAudioMs = -1;
+    /* أي صوت قال آخر جملة فعلًا، وزمن أول صوت من لحظة الطلب: أرقام آخر تشغيل، مش تقديرات. */
+    private volatile String voicePath = "";
+    private volatile int firstAudioMs = -1;
+    private volatile String geminiError = "";
+    /** بعد فشل، بنسيب الشبكة في حالها شوية بدل ما كل جملة تستنى مهلة الاتصال. */
+    private volatile long geminiBlockedUntil = 0L;
+    private static final int GEMINI_CONNECT_MS = 4000;
+    private static final int GEMINI_READ_MS = 20000;
+    private static final long GEMINI_BLOCK_MS = 60000L;
     private volatile KemetonePost.Settings settings = new KemetonePost.Settings();
     /* ما قاسه آخر تشغيل فعلي: أرقام شاشة «صوت KemeTone» بتتعرض من هنا، مش تقديرات. */
     private volatile int selfTestSamples = -1;
@@ -113,6 +124,10 @@ public class KemetoneTts {
             o.put("total", total);
             o.put("lastSynthMs", lastSynthMs);
             o.put("lastAudioMs", lastAudioMs);
+            o.put("voicePath", voicePath);
+            o.put("firstAudioMs", firstAudioMs);
+            o.put("geminiError", geminiError);
+            o.put("geminiBlocked", System.currentTimeMillis() < geminiBlockedUntil);
             o.put("g2p", g2p == null ? "" : g2p.stats());
             /* شاشة «صوت KemeTone» بتقرا من هنا: كل ملف بحجمه المتوقع والموجود، والـONNX اتفتح
                ولا لأ، والنطق المصري، والاختبار الذاتي، والصوت شغّل للآخر ولا اتقطع. كل رقم من
@@ -230,7 +245,10 @@ public class KemetoneTts {
 
     /** Speak text in the Egyptian voice. Returns immediately; the page polls status(). */
     @JavascriptInterface public void speak(final String text) {
-        if (!ready || text == null || text.trim().isEmpty()) { return; }
+        if (text == null || text.trim().isEmpty()) { return; }
+        /* الصوت بقى سحابي أولًا: لو المفتاح موجود والشبكة شغالة، الجملة تتكلم من غير ما الموديل
+           المحلي يكون منزّل. ولو مفيش واحدة من الاتنين، مفيش كلام ومنقول ليه. */
+        if (!ready && !geminiUsable()) { return; }
         final long token = speechGeneration.incrementAndGet();
         stopWanted = false;
         AudioTrack previous = track;
@@ -246,6 +264,24 @@ public class KemetoneTts {
                     wl.acquire(120000);
                     long t0 = System.currentTimeMillis();
                     float[] audio;
+                    /* Gemini TTS الأول، لأنه الصوت اللي فتحي اختاره. أي فشل — مفيش مفتاح، مفيش شبكة،
+                       خطأ HTTP، رد فاضي — بينزل على KemeTone المحلي في نفس الجملة، من غير ما الكلام يقف. */
+                    GeminiVoice.Result g = geminiSpeak(text);
+                    if (g != null && g.ok() && isCurrent(token)) {
+                        audio = g.floats();
+                        voicePath = "gemini";
+                        firstAudioMs = (int) (System.currentTimeMillis() - t0);
+                        lastSynthMs = firstAudioMs;
+                        lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
+                        play(audio, token);
+                        return;
+                    }
+                    if (!ready || engine == null) {
+                        voicePath = "none";
+                        throw new IllegalStateException("مفيش صوت: Gemini فشل ("
+                                + (g == null ? "متخطى" : g.error) + ") وKemeTone مش جاهز");
+                    }
+                    voicePath = "kemetone";
                     /* ONNX sessions are shared native resources: never run two inferences beside each other. */
                     synchronized (engine) {
                         if (!isCurrent(token)) { return; }
@@ -255,6 +291,7 @@ public class KemetoneTts {
                     if (!isCurrent(token)) { return; }
                     audio = KemetonePost.process(audio, KemetoneVoice.SAMPLE_RATE, settings);
                     lastAudioMs = (int) (audio.length * 1000L / KemetoneVoice.SAMPLE_RATE);
+                    firstAudioMs = (int) (System.currentTimeMillis() - t0);
                     play(audio, token);
                 } catch (Throwable t) {
                     playError = String.valueOf(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
@@ -738,6 +775,64 @@ public class KemetoneTts {
                 }
             });
         } catch (Throwable ignored) { }
+    }
+
+    /**
+     * The Gemini attempt, with everything that can stop it looked at first: the owner's own key from
+     * the same preferences the live mode uses ({@code nova}/{@code geminiKey}, written by the page
+     * through {@code agentConfig}), the {@code allowGemini} switch, the network, and a short block
+     * after a failure so a dead key does not add a connect timeout to every sentence.
+     *
+     * <p>Returns null when it was not tried at all. A Result with {@code error} means it was tried and
+     * failed; either way the caller carries on with the local model.
+     */
+    private GeminiVoice.Result geminiSpeak(String text) {
+        if (!geminiUsable()) { return null; }
+        String key = "", model = "", voice = GeminiVoice.DEFAULT_VOICE;
+        boolean allow = true;
+        try {
+            android.content.SharedPreferences p =
+                    act.getSharedPreferences("nova", Context.MODE_PRIVATE);
+            allow = p.getBoolean("allowGemini", true);
+            key = p.getString("geminiKey", "");
+            model = p.getString("geminiModel", "");
+            String v = p.getString("geminiVoice", "");
+            if (v != null && v.trim().length() > 0) { voice = v.trim(); }
+        } catch (Throwable ignored) { }
+        if (!allow || key == null || key.trim().length() == 0) { geminiError = "no_key"; return null; }
+        GeminiVoice.Result r = GeminiVoice.speak(text, key, voice, model,
+                GEMINI_CONNECT_MS, GEMINI_READ_MS);
+        if (!r.ok()) {
+            geminiError = r.error + (r.httpCode > 0 ? " http=" + r.httpCode : "")
+                    + (r.totalMs > 0 ? " in " + r.totalMs + "ms" : "");
+            geminiBlockedUntil = System.currentTimeMillis() + GEMINI_BLOCK_MS;
+            return r;
+        }
+        geminiError = "";
+        return r;
+    }
+
+    /** True when Gemini is worth trying right now: not blocked after a failure, and there is a network. */
+    private boolean geminiUsable() {
+        if (System.currentTimeMillis() < geminiBlockedUntil) { return false; }
+        try {
+            android.content.SharedPreferences p =
+                    act.getSharedPreferences("nova", Context.MODE_PRIVATE);
+            if (!p.getBoolean("allowGemini", true)) { return false; }
+            String key = p.getString("geminiKey", "");
+            if (key == null || key.trim().length() == 0) { return false; }
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    act.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) { return true; }
+            android.net.Network n = cm.getActiveNetwork();
+            if (n == null) { return false; }
+            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            return caps == null || caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable t) {
+            /* Unknown state is not a reason to refuse: the call itself decides, and its failure
+               falls back the same way any other failure does. */
+            return true;
+        }
     }
 
     private void play(float[] audio, final long token) throws Exception {
