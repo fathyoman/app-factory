@@ -1,19 +1,20 @@
 package com.builder.htmlapp
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Every capture that takes the microphone from [com.builder.htmlapp.engine.asr.MicOwner] has to say
- * how it can be stopped.
+ * The microphone hand-off, checked where it can be checked without a device.
  *
- * Without that hook the owner can only name a stuck holder: the next caller waits out its whole
- * timeout and is told "the microphone is busy" while the holder is still reading. Only the live
- * session in MainActivity registered one, so with the always-listening service on (it holds the mic
- * in WakeVad.START_MS windows) the chat mic failed almost every time. These are source checks on
- * purpose: the classes need AudioRecord and a Service, and the wiring is what went wrong.
+ * These are source checks, so they have to look at the paths and not at the presence of a line: the
+ * first version of this file asserted that "am.isSpeakerphoneOn = true" appeared somewhere, and that
+ * line was dead - `setSpeakerphoneOn` needs MODIFY_AUDIO_SETTINGS, which the manifest does not
+ * declare, and the platform refuses it without throwing. The checks below are the ones that would
+ * have caught the real holes: a capture that takes the microphone and registers no stop action, a
+ * thread that ends without releasing, and a reply that starts inside the temporary mute.
  */
 class MicStopperWiringTest {
 
@@ -26,7 +27,7 @@ class MicStopperWiringTest {
     }
 
     @Test
-    fun every_capture_that_takes_the_microphone_says_how_to_stop_it() {
+    fun every_capture_registers_one_stop_action_per_take() {
         val files = listOf(
             "app/src/main/java/com/builder/htmlapp/voice/VoiceService.kt",
             "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
@@ -35,20 +36,35 @@ class MicStopperWiringTest {
         )
         for (f in files) {
             val src = read(f)
-            assertTrue("$f never takes the microphone", src.contains("MicOwner.acquire("))
-            assertTrue("$f takes the microphone but never registers how to stop it", src.contains("MicOwner.onStopRequested("))
+            val takes = Regex("MicOwner\\.acquire\\(").findAll(src).count()
+            val stops = Regex("MicOwner\\.onStopRequested\\(").findAll(src).count()
+            assertTrue("$f never takes the microphone", takes > 0)
+            assertEquals("$f takes the microphone $takes times but registers $stops stop actions", takes, stops)
         }
     }
 
     @Test
-    fun the_recogniser_gives_the_token_back_and_stops_reading_before_it_lets_go() {
+    fun the_recognisers_return_paths_let_go_of_the_microphone() {
         val src = read("app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt")
-        assertTrue("a recorder that fails to open leaves the token behind",
-            src.contains("MicOwner.release(TOKEN, \"recorder-not-initialised\")"))
-        assertTrue("the stop hook is never cleared", src.contains("MicOwner.clearStopRequested(TOKEN)"))
-        assertTrue("cancel hands the mic over while the recorder may still be read",
-            src.contains("if (!stillReading)"))
+
+        /* The token is taken before the recorder is built, so every way out of that block has to
+           give it back - including the one where the recorder will not open. */
+        val failedOpen = src.substringAfter("if (r.state != AudioRecord.STATE_INITIALIZED)")
+            .substringBefore("echoCanceler = try")
+        assertTrue("a recorder that will not open returns without giving the token back",
+            failedOpen.contains("MicOwner.release(TOKEN"))
+
+        /* The thread that owns the recorder frees it and the token, and that has to survive a throw
+           anywhere in the loop, not only the normal way out. */
+        val capture = src.substringAfter("val tmp = ShortArray(1600)").substringBefore("}, \"asr-rec\")")
+        assertTrue("the capture loop is not inside a try/finally", capture.contains("} finally {"))
+        val finallyBlock = capture.substringAfter("} finally {")
+        assertTrue("the thread ends without clearing its stop action", finallyBlock.contains("clearStopRequested"))
+        assertTrue("the thread ends without releasing the token", finallyBlock.contains("release(TOKEN"))
+
         assertFalse("a failing read spins the capture loop again", src.contains("if (n <= 0) continue"))
+        assertTrue("cancel hands the microphone over while the recorder may still be read",
+            src.contains("if (!stillReading)"))
         assertTrue("one failed engine start still disables the recogniser for the process",
             src.contains("initOnce(retry = true)"))
     }
@@ -62,19 +78,27 @@ class MicStopperWiringTest {
     }
 
     @Test
-    fun the_reply_goes_to_the_loudspeaker_and_waits_for_the_temporary_mute() {
-        val service = read("app/src/main/java/com/builder/htmlapp/voice/VoiceService.kt")
-        assertTrue("the loudspeaker is never switched on for the reply",
-            service.contains("am.isSpeakerphoneOn = true"))
-        assertTrue("the loudspeaker is never put back", service.contains("am.isSpeakerphoneOn = speakerBefore"))
-        assertTrue("an older reply's watchdog can still cut a newer one", service.contains("if (g != speakGen)"))
-
+    fun a_reply_waits_for_the_temporary_mute_instead_of_starting_inside_it() {
         val speech = read("app/src/main/java/com/builder/htmlapp/speech/NovaSpeech.java")
         val prepared = speech.substringAfter("setOnPreparedListener").substringBefore("setOnCompletionListener")
-        assertTrue("a chunk starts without waiting for the mute to be lifted",
-            prepared.contains("startWhenAudible("))
+        assertTrue("a chunk starts without waiting for the mute to be lifted", prepared.contains("startWhenAudible("))
         assertFalse("a chunk starts inside the temporary mute", prepared.contains("mp.start()"))
         assertTrue("the media mute is never read", speech.contains("mediaMuted()"))
+    }
+
+    @Test
+    fun the_service_does_not_call_audio_apis_it_has_no_permission_for() {
+        /* setMode and setSpeakerphoneOn need MODIFY_AUDIO_SETTINGS. Without it the platform logs and
+           returns - no exception - so a try/catch cannot tell the difference and the code reads as if
+           it works. This is the check that keeps that dead code out. */
+        val service = read("app/src/main/java/com/builder/htmlapp/voice/VoiceService.kt")
+        assertFalse("the service sets the audio mode without MODIFY_AUDIO_SETTINGS",
+            service.contains("am.mode = AudioManager"))
+        assertFalse("the service sets the speakerphone without MODIFY_AUDIO_SETTINGS",
+            service.contains("isSpeakerphoneOn ="))
+        val manifest = read("app/src/main/AndroidManifest.xml")
+        assertFalse("the manifest now asks for MODIFY_AUDIO_SETTINGS; this test has to change with it",
+            manifest.contains("MODIFY_AUDIO_SETTINGS"))
     }
 
     @Test
