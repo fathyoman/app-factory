@@ -75,6 +75,32 @@ class TinyVocaRuntimePlanTest {
     }
 
     @Test
+    fun temporary_fallback_selects_the_installed_model_before_resolving_its_graph() {
+        val actual = TinyVocaRuntimePlan.selectSpeakingModel(
+            TtsPins.LEVANTINE,
+            listOf(TtsPins.SAUDI, TtsPins.EGYPTIAN)
+        )
+        val plan = TinyVocaRuntimePlan.forModel(actual)
+        assertEquals("tiny-voca-sa", actual.id)
+        assertEquals("sa", plan.dialect)
+        assertEquals("onnx/model.json", plan.phonemizerConfig)
+        assertEquals(1.06f, plan.model.speed, 0.0001f)
+        assertEquals(1.15f, plan.model.pitchRange, 0.0001f)
+    }
+
+    @Test
+    fun selected_installed_voice_wins_and_missing_all_models_keeps_selected_for_error_reporting() {
+        assertEquals(
+            TtsPins.LEVANTINE.id,
+            TinyVocaRuntimePlan.selectSpeakingModel(TtsPins.LEVANTINE, listOf(TtsPins.LEVANTINE)).id
+        )
+        assertEquals(
+            TtsPins.LEVANTINE.id,
+            TinyVocaRuntimePlan.selectSpeakingModel(TtsPins.LEVANTINE, emptyList()).id
+        )
+    }
+
+    @Test
     fun egyptian_alone_uses_the_egyptian_preprocessing_pipeline() {
         val plan = TinyVocaRuntimePlan.forModel(TtsPins.EGYPTIAN)
         assertTrue(plan.egyptianPipeline)
