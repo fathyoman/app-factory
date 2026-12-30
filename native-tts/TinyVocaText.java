@@ -63,7 +63,7 @@ public final class TinyVocaText {
     }
 
     public static void main(String[] a) throws Exception {
-        List<String> in = java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]));
+        List<String> in = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(a[0]));
         StringBuilder out = new StringBuilder();
         for (String line : in) {
             if (line.isEmpty()) continue;
@@ -73,7 +73,7 @@ public final class TinyVocaText {
             out.append(String.join("\t", enc)).append("\n");
             System.out.println(normalize(line));
         }
-        java.nio.file.Files.writeString(java.nio.file.Path.of(a[1]), out.toString());
+        java.nio.file.Files.write(java.nio.file.Paths.get(a[1]), out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         System.out.println("phrases written: " + out.length() + " bytes");
     }
 }
