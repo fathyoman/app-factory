@@ -53,6 +53,11 @@ jobs:
         run: |
           node tools/code-guardian/guardian.test.mjs
           node tools/code-guardian/gate.test.mjs
+      - name: OTA pointer is a build output, not a hand edit
+        # ota/ مش سطح كود عند الحارس (مخرجات بناء بيكتبها build-nova-web.yml وحده). الفحص ده
+        # هو اللي بيتأكد إن الماتيفست بيشاور على حزمة موجودة، ببصمتها وحجمها، وإن الكوميت اللي
+        # كتبها كوميت بناء الحزمة بكاتب الوركفلو — بدل ما الحارس يعمل استثناء في الترقية.
+        run: node tools/code-guardian/guardian.mjs ota-check
       - name: Code guardian gate (تعديل جديد على ملف محمي بيفشل هنا)
         # D7 (٣٠ ديسمبر): الأمر كان موجود ومحدش بيناديه — الوركفلوات الثمانية مفيهاش ولا نداء
         # لـ`gate`، فحماية الـ٨٨ ملف المحمي كانت ورق. من غير الخطوة دي `gate` بيرجع GATE_UNWIRED
