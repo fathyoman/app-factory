@@ -64,14 +64,14 @@ test('setEngineKind بيتنادى من الصفحة وبيتحفظ في الت�
 });
 
 test('شاشة الموديلات فيها تنزيل وحذف مستقلين لموديل LiteRT المثبّت', () => {
-  assert.match(html, /id="litertDlBtn" onclick="litertDownload\(\)"/);
-  assert.match(html, /id="litertCancelBtn" onclick="brainCancelDownload\(\)"/);
-  assert.match(html, /id="litertDelBtn" onclick="litertDelete\(\)"/);
-  assert.match(fn('litertDownload'), /downloadLiteRtModel/);
-  assert.match(fn('litertDelete'), /deleteLiteRtModel/);
+  assert.match(html, /id="litertModelActions"/);
+  assert.match(fn('litertEnsureControls'), /litertDlBtn/);
+  assert.match(fn('litertEnsureControls'), /litertCancelBtn/);
+  assert.match(fn('litertEnsureControls'), /litertDelBtn/);
+  assert.match(fn('litertDownload'), /b\\.download\\(\\)/);
+  assert.match(fn('litertDelete'), /b\\.deleteModel\\(\\)/);
   assert.match(fn('litertRefresh'), /litertModelReady/);
 });
-
 test('تقدم تنزيل LiteRT ونهايته ظاهرين في نفس الشاشة', () => {
   assert.match(html, /window\.__onLiteRtProgress/);
   assert.match(html, /window\.__onLiteRtDone/);
