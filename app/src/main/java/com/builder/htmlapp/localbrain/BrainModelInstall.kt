@@ -12,12 +12,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Gets the pinned Qwen3-1.7B litertlm file onto the phone, into the exact path AndroidProbes loads from.
+ * Gets the pinned Gemma 4 E2B LiteRT-LM file onto the phone, into the exact path AndroidProbes loads from.
  *
  * Two ways in, in this order of usefulness:
  *  - import: the user picks the file from anywhere on the phone (storage access framework) and it is
  *    copied in, resumable, verified before it is allowed to become the model. No token, no network.
- *  - token: if the user pastes a Hugging Face token, the same file is fetched with Range resume.
+ *  - token: if the user pastes a Hugging Face token, the pinned Gemma file is fetched with Range resume.
  *    The pinned repo is not gated, so the token is not needed; the path stays for private mirrors.
  *
  * Verification is size, the pinned sha256, and ModelFileCheck (LITERTLM magic, version header,
