@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "433210256d9c366c68ca9291ff7b2244273204665f7684bef333be4cbbda1ee7",
+  "self_pin": "077fd9d1aaac34c4a7f9dd7eefb72e7e42d661133af33acf900eb80d35467b99",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -515,15 +515,15 @@
     },
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "fa903a21fc2ca5cdd82b49fd2f7a69b7f98ed76be4e5a7144a87142d6156e08d",
-      "bytes": 18896,
-      "lines": 408
+      "sha256": "6c4c6d5df2c5d94b8386541242afb14df6043d164d64007ac467ce0c9534e275",
+      "bytes": 20858,
+      "lines": 450
     },
     {
       "path": "tools/code-guardian/guardian.test.mjs",
-      "sha256": "a6b53278385e9b210c86af1dcaa624cb4e3ad35d8f5e547c300da318055a7e03",
-      "bytes": 28850,
-      "lines": 639
+      "sha256": "f5035b20120556d19c7632b7cbda425878b39d222e3e41f16b7907ed6154894b",
+      "bytes": 29748,
+      "lines": 654
     },
     {
       "path": "tools/code-guardian/lib/guard.mjs",
@@ -541,7 +541,7 @@
   "guard_files": [
     {
       "path": "tools/code-guardian/guardian.mjs",
-      "sha256": "fa903a21fc2ca5cdd82b49fd2f7a69b7f98ed76be4e5a7144a87142d6156e08d"
+      "sha256": "6c4c6d5df2c5d94b8386541242afb14df6043d164d64007ac467ce0c9534e275"
     },
     {
       "path": "tools/code-guardian/lib/guard.mjs",

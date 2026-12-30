@@ -241,10 +241,49 @@ function assertRegistryMatchesCode(root, registry) {
   }
 }
 
+/* السجل والبصمة بيتغيّروا في كوميت من غير إذن guard:true = تعديل ملف محمي مع تعديل السجل معاه،
+   والبوابة بتعدّيه لأن البصمة متسقة. (٣٠ ديسمبر: ده حصل فعلًا على كوميت `aedcb2e6`.)
+   كوميت الوركفلو (`Nova release`) مستثنى — هو اللي بيعمل reseal. */
+function sealRegistryGuard(root) {
+  const files = [SEAL_FILE, REGISTRY_FILE];
+  let changed;
+  try {
+    changed = execFileSync('git', ['-C', root, 'diff', '--name-only', 'HEAD~1', 'HEAD', '--', ...files],
+      { encoding: 'utf8' }).split('\n').map((x) => x.trim()).filter(Boolean);
+  } catch {
+    throw new FailClosed('مش قادر أقارن بـHEAD~1 (أول كوميت أو نسخة shallow) — فمش قادر أتأكد إن '
+      + 'seal.json/registry.json اتغيّروا بإذن. الفشل مغلق مش مفتوح.');
+  }
+  if (!changed.length) return [];
+  let author = '';
+  try {
+    author = execFileSync('git', ['-C', root, 'log', '-1', '--format=%an', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    author = '';
+  }
+  if (author === 'Nova release') return [];
+  const auths = loadAuthorizations(root);
+  const problems = [];
+  for (const path of changed) {
+    const abs = join(root, path);
+    const actual = existsSync(abs) ? sha256(readFileSync(abs)) : null;
+    const ok = auths.some((a) => {
+      try {
+        return authorizationCovers(a, { surfaceIds: ['code-guardian'], path, now: Date.now(), actualSha: actual });
+      } catch {
+        return false;
+      }
+    });
+    if (!ok) problems.push(path);
+  }
+  return problems;
+}
+
 function commandGate(args) {
   const root = findRoot(args.root);
   const registry = loadJson(root, REGISTRY_FILE);
   assertRegistryMatchesCode(root, registry);
+  const sealedChanges = sealRegistryGuard(root);
   const seal = loadJson(root, SEAL_FILE);
   const result = runCheck({ root, registry, seal });
   const baselinePath = join(GUARDIAN_DIR, 'baseline.json');
@@ -275,11 +314,14 @@ function commandGate(args) {
   for (const v of unsealed) {
     process.stderr.write('كود الحارس نفسه اتغيّر من غير إذن guard:true: ' + v.code + ' ' + v.path + '\n');
   }
+  for (const path of sealedChanges) {
+    process.stderr.write('السجل اتغيّر في كوميت من غير إذن guard:true (البصمة متسقة، بس مفيش إذن): ' + path + '\n');
+  }
   process.stdout.write(
     'الحارس: ' + (result.violations || []).length + ' مخالفة، منها ' + verdict.unknown.length + ' جديدة، ' +
     verdict.stale.length + ' مسجّلة واتصلحت، ' + unsealed.length + ' على كود الحارس نفسه من غير إذن.\n'
   );
-  return verdict.ok && unsealed.length === 0 ? 0 : 2;
+  return verdict.ok && unsealed.length === 0 && sealedChanges.length === 0 ? 0 : 2;
 }
 
 /* الترقية مابتقبلش أي مخالفة. ota/ مش سطح محمي خلاص (مخرجات بناء)، فمفيش استثناء هنا:

@@ -626,6 +626,21 @@ check('CLI: ختم نفس الشجرة مرتين — التانية مابتك�
   assert(/مفيش سطر ترقية/.test(out), 'الختم التاني كتب سطر ترقية: ' + out.trim());
   assertEqual(readFileSync(baselinePath, 'utf8'), first, 'baseline.json اتغيّر في الختم التاني');
   assertEqual(readFileSync(join(root, SEAL_FILE), 'utf8'), second, 'seal.json اتغيّر في الختم التاني');
+
+  // كوميت بشري بيلمس السجل والبصمة من غير إذن = مرفوض، حتى لو البصمة متسقة.
+  // (٣٠ ديسمبر: كوميت حقيقي على الفرع عدّى البوابة بالطريقة دي.)
+  git('add', '-A');
+  git('-c', 'user.name=someone', '-c', 'user.email=s@x', 'commit', '-qm', 'reseal by hand');
+  let gateCode = 0;
+  let gateOut = '';
+  try {
+    gateOut = execFileSync(process.execPath, [CLI, 'gate', '--root', root], { encoding: 'utf8', stdio: 'pipe' });
+  } catch (error) {
+    gateCode = error.status;
+    gateOut = String(error.stderr || '');
+  }
+  assertEqual(gateCode, EXIT_VIOLATION, 'البوابة عدّت كوميت غيّر seal.json/registry.json من غير إذن');
+  assert(/السجل اتغيّر في كوميت من غير إذن/.test(gateOut), 'الرسالة مش بتقول السبب: ' + gateOut.trim());
   rmSync(root, { recursive: true, force: true });
 });
 
