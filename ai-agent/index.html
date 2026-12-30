@@ -3410,16 +3410,16 @@ function litertRefresh(j){
 }
 function litertDownload(){
   var b=brainB(),dl=document.getElementById('litertDlBtn'),box=document.getElementById('litertModelState');
-  if(!b||!b.download){nvSay('تنزيل LiteRT-LM محتاج تحديث التطبيق.',dl);return;}
+  if(!b||!b.downloadLiteRtModel){nvSay('تنزيل LiteRT-LM محتاج تحديث التطبيق.',dl);return;}
   if(dl){dl.disabled=true;dl.textContent='بجهّز التنزيل…';}
   if(box){box.textContent='بيبدأ تنزيل Gemma 4 E2B. حجمه حوالي 2.37 جيجا، والتنزيل بيكمل من الجزء المحفوظ.';}
-  try{b.download();}catch(e){if(dl){dl.disabled=false;}nvSay('تعذر بدء تنزيل LiteRT-LM: '+((e&&e.message)||e),dl);}
+  try{b.downloadLiteRtModel();setTimeout(function(){try{brainRefresh();}catch(e){}},500);}catch(e){if(dl){dl.disabled=false;}nvSay('تعذر بدء تنزيل LiteRT-LM: '+((e&&e.message)||e),dl);}
 }
 function litertDelete(){
   var b=brainB(),dl=document.getElementById('litertDelBtn');
-  if(!b||!b.deleteModel){nvSay('مسح موديل LiteRT-LM محتاج تحديث التطبيق.',dl);return;}
+  if(!b||!b.deleteLiteRtModel){nvSay('مسح موديل LiteRT-LM محتاج تحديث التطبيق.',dl);return;}
   if(dl){dl.disabled=true;}
-  try{b.deleteModel();}catch(e){if(dl){dl.disabled=false;}nvSay('تعذر مسح موديل LiteRT-LM: '+((e&&e.message)||e),dl);}
+  try{b.deleteLiteRtModel();}catch(e){if(dl){dl.disabled=false;}nvSay('تعذر مسح موديل LiteRT-LM: '+((e&&e.message)||e),dl);}
 }
 window.__onLiteRtProgress=function(p){
   var box=document.getElementById('litertModelState'),dl=document.getElementById('litertDlBtn');
