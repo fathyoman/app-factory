@@ -46,6 +46,10 @@ public final class NovaSpeech implements SpeechChain.Host {
 
     /** How long one chunk may take from download start to playback end before the chain gives up. */
     private static final int CHUNK_TIMEOUT_MS = 30000;
+
+    /** How often a prepared chunk looks at the media mute again, and how long it waits for it. */
+    private static final long MUTE_POLL_MS = 150L;
+    private static final long MUTE_WAIT_MAX_MS = 2000L;
     /** Chunk size that keeps a reply flowing between the engine and the player. */
     private static final int CHUNK_CHARS = 180;
 
@@ -490,18 +494,7 @@ public final class NovaSpeech implements SpeechChain.Host {
                     }
                     playerPreparedAt = System.currentTimeMillis();
                     log("player_prepared", requestId, chunkIndex, "state=prepared");
-                    try {
-                        mp.start();
-                        log("player_started", requestId, chunkIndex, "state=started");
-                        ui.removeCallbacks(watchdog);
-                        watchdogFor = mp;
-                        ui.postDelayed(watchdog, CHUNK_TIMEOUT_MS);
-                        sink.postJs("window.__onSpeakStart && window.__onSpeakStart()");
-                    } catch (Throwable t) {
-                        log("player_error", requestId, chunkIndex, "start:" + t.getClass().getSimpleName());
-                        releasePlayer(mp, "start_failed");
-                        chain.chunkError(requestId, chunkIndex, "start failed");
-                    }
+                    startWhenAudible(mp, requestId, chunkIndex, 0L);
                 }
             });
             p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
@@ -534,6 +527,54 @@ public final class NovaSpeech implements SpeechChain.Host {
             log("player_error", requestId, chunkIndex, "setup:" + t.getClass().getSimpleName());
             releasePlayer(p, "setup_failed");
             chain.chunkError(requestId, chunkIndex, "setup " + t.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Starts the chunk once the temporary mute has been lifted.
+     *
+     * Nova mutes the music stream for about 1.6 s while the recogniser opens (MicQuiet), and this
+     * voice plays on USAGE_MEDIA, which is that stream. A reply that began inside that window played
+     * with nothing coming out of the speaker while the log said player_started. The mute itself is
+     * not touched here - the beep protection stays exactly as it is - the reply waits for it to end,
+     * for at most two seconds, and then speaks anyway so a phone whose media is muted on purpose is
+     * not left silent with no explanation.
+     */
+    private void startWhenAudible(final MediaPlayer mp, final int requestId, final int chunkIndex, final long waited) {
+        if (mp != player || chain.isFinished(requestId)) {
+            log("player_released", requestId, chunkIndex, "reason=stale_start");
+            releasePlayer(mp, "stale_start");
+            return;
+        }
+        if (waited < MUTE_WAIT_MAX_MS && mediaMuted()) {
+            if (waited == 0L) { log("player_waits_for_mute", requestId, chunkIndex, "media stream muted"); }
+            ui.postDelayed(new Runnable() {
+                public void run() { startWhenAudible(mp, requestId, chunkIndex, waited + MUTE_POLL_MS); }
+            }, MUTE_POLL_MS);
+            return;
+        }
+        try {
+            mp.start();
+            log("player_started", requestId, chunkIndex, "state=started");
+            ui.removeCallbacks(watchdog);
+            watchdogFor = mp;
+            ui.postDelayed(watchdog, CHUNK_TIMEOUT_MS);
+            sink.postJs("window.__onSpeakStart && window.__onSpeakStart()");
+        } catch (Throwable t) {
+            log("player_error", requestId, chunkIndex, "start:" + t.getClass().getSimpleName());
+            releasePlayer(mp, "start_failed");
+            chain.chunkError(requestId, chunkIndex, "start failed");
+        }
+    }
+
+    /** True while the media stream is muted, which is what a silent but "started" reply looked like. */
+    private boolean mediaMuted() {
+        try {
+            android.media.AudioManager am =
+                (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            return am != null && am.isStreamMute(android.media.AudioManager.STREAM_MUSIC);
+        } catch (Throwable t) {
+            return false;
         }
     }
 

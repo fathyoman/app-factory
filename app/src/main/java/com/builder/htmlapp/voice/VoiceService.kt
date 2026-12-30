@@ -35,8 +35,9 @@ import org.json.JSONObject
  *
  * ثلاث قواعد بتخلي الخدمة ما تبقاش مصيبة:
  *  - الميك بيتاخد من [MicOwner] وبيرجع بعد كل جملة، فأي جلسة أو تسجيل تاني بياخده في أي وقت.
- *  - مفيش استماع وهي بتتكلم: التسجيل بيقف خالص وقت الرد، ومعه وضع الصوت بيتحول لمسار
- *    المكالمة (اللي فيه إلغاء صدى) عشان صوتها ما يرجعش أمر.
+ *  - مفيش استماع وهي بتتكلم: التسجيل بيقف خالص وقت الرد، وإلغاء الصدى على المسجّل نفسه هو اللي
+ *    بيمنع صوتها إنه يرجع أمر. وضع الصوت ما بيتغيّرش: `setMode` و`setSpeakerphoneOn` محتاجين
+ *    `MODIFY_AUDIO_SETTINGS`، والصلاحية دي مش في المانيفست، فالنظام بيرفضهم في صمت (٣٠ ديسمبر).
  *  - مفيش سكوت على كلام موجّه ليها (٢٦ ديسمبر): اللي مش متأكدين منه بيتقال تاني وبيتسأل عليه،
  *    واللي مش أمر معروف بيتقال لفتحي إنه مش مفهوم. اللي بيتسكت عليه بس هو اللي مش كلام أصلاً.
  *
@@ -184,6 +185,8 @@ class VoiceService : Service() {
     @Volatile private var lastSpoken = ""
     @Volatile private var lastSpokenAt = 0L
     @Volatile private var lastHeard = ""
+    /** Which reply owns the audio mode and the speaking flag; an older reply's watchdog is ignored. */
+    private var speakGen = 0
     @Volatile private var pendingWa: VoiceWhatsApp.Match? = null
 
     /** نوفا سألت «أومال إيه؟» ومستنية التصحيح. */
@@ -192,7 +195,6 @@ class VoiceService : Service() {
     /** اللي سمعناه واحنا مش متأكدين، مستني «أيوه» من فتحي. */
     @Volatile private var pendingHeard: String? = null
     private var loop: Thread? = null
-    private var audioModeBefore = AudioManager.MODE_INVALID
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -256,6 +258,11 @@ class VoiceService : Service() {
     private fun startLoop() {
         if (running) return
         running = true
+        /* How another path ends this capture instead of waiting out its own timeout. The loop sits
+           inside a read for up to a whole waiting window (WakeVad.START_MS), and while it does, every
+           other caller - the chat mic, a dictation, a live session - spent its whole timeout and was
+           told "the microphone is busy" (30 December). The recorder is still freed by the loop. */
+        MicOwner.onStopRequested(TOKEN) { mic.stop() }
         val t = Thread({ loop() }, "nova-voice")
         loop = t
         t.start()
@@ -447,62 +454,42 @@ class VoiceService : Service() {
         lastSpoken = s
         lastSpokenAt = System.currentTimeMillis()
         speaking = true
-        enterCallAudio()
         note(s)
+        /* The reply that owns the flag. The watchdog of an older reply used to fire in the middle of
+           a newer one and clear `speaking`: the loop then opened the microphone while Nova was still
+           talking, and she answered her own voice. */
+        val g = ++speakGen
         speaker.speak(s) {
             main.postDelayed({
-                leaveCallAudio()
+                if (g != speakGen) { return@postDelayed }
                 speaking = false
                 onDone?.invoke()
             }, GAP_MS)
         }
         main.postDelayed({
+            if (g != speakGen) { return@postDelayed }
             if (speaking) {
-                leaveCallAudio()
                 speaking = false
             }
         }, SPEAK_WATCHDOG_MS)
     }
 
-    /* وضع المكالمة بيشغّل مسار الصوت اللي فيه إلغاء صدى، فصوت نوفا نفسه ما يرجعش في الميك. */
-
     /**
-     * فيه مكالمة حقيقية شغالة؟ بنعرفها من وضع الصوت: النظام بيحط MODE_IN_CALL للمكالمات،
-     * و MODE_IN_COMMUNICATION لما إحنا بنتكلم. فحالتنا مش مكالمة، وأي حاجة تانية بتبقى مكالمة.
+     * فيه مكالمة حقيقية شغالة؟ بنعرفها من وضع الصوت اللي بيحطه غيره: MODE_IN_CALL لمكالمة تليفون،
+     * و MODE_IN_COMMUNICATION لمكالمة واتساب أو تيليجرام. نوفا نفسها مابتغيّرش الوضع (مش مسموح
+     * ليها من غير `MODIFY_AUDIO_SETTINGS`)، فأي وضع من دول جاي من تطبيق تاني.
      */
     private fun inCall(): Boolean = try {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         when (am.mode) {
             /* مكالمة تليفون. */
             AudioManager.MODE_IN_CALL, AudioManager.MODE_RINGTONE -> true
-            /*
-             * مكالمات واتساب وتيليجرام بتحط MODE_IN_COMMUNICATION مش MODE_IN_CALL، فكانت
-             * بتعدّي. بس إحنا كمان بنحط نفس الوضع وقت ما نوفا بتتكلم ([enterCallAudio])،
-             * وعشان كده [speaking] بيتفحص قبلنا — لو إحنا اللي بنتكلم، دي مش مكالمة حد تاني.
-             */
-            AudioManager.MODE_IN_COMMUNICATION -> !speaking
+            /* مكالمات واتساب وتيليجرام بتحط MODE_IN_COMMUNICATION مش MODE_IN_CALL. */
+            AudioManager.MODE_IN_COMMUNICATION -> true
             else -> false
         }
     } catch (t: Throwable) {
         false
-    }
-
-    private fun enterCallAudio() {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (am.mode == AudioManager.MODE_IN_CALL) return
-            if (audioModeBefore == AudioManager.MODE_INVALID) audioModeBefore = am.mode
-            am.mode = AudioManager.MODE_IN_COMMUNICATION
-        } catch (t: Throwable) { }
-    }
-
-    private fun leaveCallAudio() {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (am.mode == AudioManager.MODE_IN_CALL) return
-            if (audioModeBefore != AudioManager.MODE_INVALID) am.mode = audioModeBefore
-            audioModeBefore = AudioManager.MODE_INVALID
-        } catch (t: Throwable) { }
     }
 
     private fun notification(text: String): Notification {
@@ -547,7 +534,6 @@ class VoiceService : Service() {
         loop?.interrupt()
         loop = null
         try { MicOwner.release(TOKEN, "voice-stop") } catch (t: Throwable) { }
-        leaveCallAudio()
         try { speaker.shutdown() } catch (t: Throwable) { }
         stopForeground(true)
         stopSelf()
@@ -559,7 +545,6 @@ class VoiceService : Service() {
         loop?.interrupt()
         loop = null
         try { MicOwner.release(TOKEN, "voice-destroy") } catch (t: Throwable) { }
-        leaveCallAudio()
         try { speaker.shutdown() } catch (t: Throwable) { }
         super.onDestroy()
     }

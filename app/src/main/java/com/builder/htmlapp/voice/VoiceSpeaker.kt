@@ -35,6 +35,10 @@ class VoiceSpeaker(context: Context) {
     @Volatile private var pendingDone: (() -> Unit)? = null
     @Volatile private var done: (() -> Unit)? = null
     private var seq = 0
+    /** Why the engine could not be used, for the panel: empty when it works. */
+    @Volatile var lastError: String = ""
+        private set
+    private var initAttempts = 0
 
     fun init() {
         if (tts != null) return
@@ -49,16 +53,20 @@ class VoiceSpeaker(context: Context) {
                 ready = false
                 try { tts?.shutdown() } catch (t: Throwable) { }
                 tts = null
+                lastError = "محرك الصوت ما قامش"
                 drainPending()
+                retryInit()
                 return@TextToSpeech
             }
             val engine = tts
+            initAttempts = 0
             try {
-                val lang = pickArabic(engine)
-                engine?.language = lang
+                applyArabic(engine)
+                /* USAGE_MEDIA, like every other reply path in Nova (NovaSpeech, KemeTone), so one
+                   stream decides the volume and the mute for every answer the app speaks. */
                 engine?.setAudioAttributes(
                     android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
@@ -81,17 +89,33 @@ class VoiceSpeaker(context: Context) {
         }
     }
 
-    private fun pickArabic(engine: TextToSpeech?): Locale {
-        val e = engine ?: return Locale("ar")
+    /**
+     * Picks a language the engine will actually speak.
+     *
+     * The old version asked [TextToSpeech.isLanguageAvailable] and then assigned the answer without
+     * looking at what came back: an engine that reports Arabic available and then refuses to set it
+     * spoke nothing, while every reply was reported as started. Now the answer that counts is the one
+     * [TextToSpeech.setLanguage] returns, and the next candidate is tried when it refuses.
+     */
+    private fun applyArabic(engine: TextToSpeech?): Boolean {
+        val e = engine ?: return false
         /* مصري الأول، وبعده عربي عام، وبعده لغة الجهاز: أحسن من إننا نسكت. */
         for (loc in listOf(Locale("ar", "EG"), Locale("ar"), Locale.getDefault())) {
-            val st = try { e.isLanguageAvailable(loc) } catch (t: Throwable) { TextToSpeech.LANG_NOT_SUPPORTED }
-            if (st == TextToSpeech.LANG_AVAILABLE || st == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
-                st == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE) {
-                return loc
+            val st = try { e.setLanguage(loc) } catch (t: Throwable) { TextToSpeech.LANG_NOT_SUPPORTED }
+            if (st != TextToSpeech.LANG_MISSING_DATA && st != TextToSpeech.LANG_NOT_SUPPORTED) {
+                lastError = ""
+                return true
             }
         }
-        return Locale.getDefault()
+        lastError = "محرك الصوت مش عارف يتكلم عربي"
+        return false
+    }
+
+    /** A failed engine is retried a few times instead of staying dead for the life of the service. */
+    private fun retryInit() {
+        if (initAttempts >= 3) { return }
+        initAttempts++
+        main.postDelayed({ if (tts == null) init() }, 3000L)
     }
 
     fun isReady(): Boolean = ready

@@ -398,6 +398,9 @@ class FloatingShareService : Service() {
         } else if (!MicOwner.acquire(SHARE_MIC, MicOwner.State.LIVE_SESSION, null, 1500)) {
             toast("المايك مشغول (" + MicOwner.snapshot() + ")، الجلسة شغالة من غير صوت.")
         } else {
+            /* The session can be stopped from outside through the owner, so a second caller ends it
+               instead of spending its whole timeout and reporting a busy microphone. */
+            MicOwner.onStopRequested(SHARE_MIC) { audio?.stop() }
             audio = AudioSession(
                 this,
                 store.dir,
