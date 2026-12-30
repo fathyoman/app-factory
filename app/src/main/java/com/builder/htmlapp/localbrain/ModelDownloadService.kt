@@ -469,7 +469,9 @@ class ModelDownloadService : Service() {
         val receiptAfter = RamConfirm.afterFinish(ok, ramStored())
         if (receiptAfter.isEmpty()) ramStore(null)
         running = false
+        runningEngine = ""
         worker = null
+        try { getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).edit().remove("activeEngine").apply() } catch (_: Throwable) {}
         try {
             NovaBrain.postGlobal(
                 "window.__onBrainDone&&window.__onBrainDone($ok,${NovaBrain.jsQuoteForService(if (ok) "" else why)})"
