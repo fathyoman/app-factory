@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 223 زرار · 19 جسر · 30 صلاحية · 136 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 223 زرار · 19 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — ut" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -358,7 +358,7 @@
 | MANAGE_EXTERNAL_STORAGE | android.permission.MANAGE_EXTERNAL_STORAGE | app/src/main/AndroidManifest.xml:33 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | app/src/main/AndroidManifest.xml:34 |
 
-## الإعدادات (localStorage) (136)
+## الإعدادات (localStorage) (135)
 | id |
 |---|
 | aiAdhkar |
@@ -414,7 +414,6 @@
 | aiNatural |
 | aiNotes |
 | aiNvLog |
-| aiOrtProxy |
 | aiOutside |
 | aiPacks |
 | aiPickSeed56 |
