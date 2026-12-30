@@ -142,5 +142,16 @@ check(sizes.length === 4, 'وأربع ملفات مثبتة بالحجم');
 const sum = sizes.reduce((a, s) => a + s[1], 0);
 check(sum > 120000000 && sum < 130000000, 'ومجموعهم حوالي ١٢٥ ميجا (' + sum + ' بايت)');
 
+
+/* ---------- ٦) تحميل المحرك بعد إعادة فتح التطبيق ---------- */
+const init = fn(page, 'ktDiagInit');
+check(!!init && /ktAutoLoadStarted/.test(init), 'فتح شاشة التشخيص بيحاول تحميل المحرك بعد إعادة تشغيل التطبيق');
+check(/fs\.length!==4/.test(init) && /f\.ok===true/.test(init), 'التحميل التلقائي لا يبدأ إلا لما الملفات الأربعة موجودة');
+check(/NativeKemetone\.prepare\(\)/.test(init), 'التحميل التلقائي يستخدم مسار prepare الأصلي والتحقق من SHA');
+const sayTest = fn(page, 'ktSayTest');
+check(/NativeKemetone\.prepare\(\)/.test(sayTest || ''), 'زر جرّب يجهز المحرك لو حالته idle');
+check(/now\.stage==='failed'/.test(sayTest || ''), 'وزر جرّب يعرض سبب فشل التحميل بدل idle العام');
+check(/stage = "starting"/.test(java), 'prepare يغيّر المرحلة فورًا قبل تشغيل خيط التحميل');
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
