@@ -175,6 +175,10 @@ class SeeWithMeService : Service() {
             say("المايك مشغول ($held)، فمش سامعة. اقفل اللي ماسكه وأعد تشغيلي.")
             return
         }
+        /* How another path ends this capture instead of waiting out its own timeout: the session sits
+           on a read for as long as it takes, and the caller was told "the mic is busy" while this
+           session was the one holding it with no way to let go. */
+        MicOwner.onStopRequested(TOKEN) { audio?.stop() }
         val dir = File(filesDir, "see").apply { mkdirs() }
         val session = AudioSession(
             this,
