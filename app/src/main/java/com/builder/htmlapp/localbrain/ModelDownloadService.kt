@@ -270,7 +270,7 @@ class ModelDownloadService : Service() {
             finish(false, why)
             return
         }
-        val st = try { install.state() } catch (t: Throwable) {
+        val st = try { install.stateForUi() } catch (t: Throwable) {
             val why = failureMessage("فحص ملف الموديل قبل التنزيل", t)
             recordFailure(this, why)
             finish(false, why)
