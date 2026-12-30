@@ -18,6 +18,16 @@ data class TinyVocaRuntimePlan(
         phonemizerConfig?.let { File(TtsInstall.dirFor(baseDir, model), it) }
 
     companion object {
+        /** Use the chosen model only when installed; otherwise return the exact installed fallback. */
+        @JvmStatic
+        fun selectSpeakingModel(
+            chosen: TtsPins.TtsModel,
+            installed: Collection<TtsPins.TtsModel>
+        ): TtsPins.TtsModel {
+            installed.firstOrNull { it.id == chosen.id }?.let { return it }
+            return installed.firstOrNull { it.id != chosen.id } ?: chosen
+        }
+
         @JvmStatic
         fun forModel(model: TtsPins.TtsModel): TinyVocaRuntimePlan = when (model.id) {
             TtsPins.EGYPTIAN.id -> TinyVocaRuntimePlan(model, true, null, null)
