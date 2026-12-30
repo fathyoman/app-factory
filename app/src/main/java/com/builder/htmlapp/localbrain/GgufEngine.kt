@@ -565,8 +565,20 @@ object K2HorizonPrompt {
         val closingMatch = closing
             .map { marker -> marker to out.indexOf(marker) }
             .filter { it.second >= 0 }
-            .minByOrNull { it.second } ?: return ""
-        out = out.substring(closingMatch.second + closingMatch.first.length)
+            .minByOrNull { it.second }
+        /* The model can run out of tokens while it is still thinking, and then the closing marker never
+           arrives. Answering "" there turned a real answer into EmptyReply, i.e. an error. When the
+           assistant turn did open, what follows it is what the model produced, so that is the answer.
+           With no marker at all there is nothing to cut against, and "" stays the honest answer. */
+        out = if (closingMatch != null) {
+            out.substring(closingMatch.second + closingMatch.first.length)
+        } else {
+            val open = listOf("<|ifm|im_start|>assistant", "<ifm|think>", "<ifm|think_fast>", "<ifm|think_faster>")
+                .map { marker -> marker to out.indexOf(marker) }
+                .filter { it.second >= 0 }
+                .maxByOrNull { it.second } ?: return ""
+            out.substring(open.second + open.first.length)
+        }
         val stops = listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>")
         val stopAt = stops.map { out.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
         if (stopAt >= 0) out = out.substring(0, stopAt)

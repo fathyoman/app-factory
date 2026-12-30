@@ -275,6 +275,10 @@ class GgufEngineTest {
         assertEquals("الإجابة", K2HorizonPrompt.clean("تفكير خاص</ifm|think>الإجابة<|ifm|im_end|>"))
         assertEquals("الإجابة", K2HorizonPrompt.clean("</ifm|think_faster>الإجابة<|ifm|im_start|>"))
         assertEquals("", K2HorizonPrompt.clean("تفكير لم ينته"))
+        /* ٣١ ديسمبر: الموديل خلّص التوكنز وهو لسه بيفكر — القافلة مش موجودة، والإجابة اللي بعده هي الرد،
+           مش نص فاضي يتحوّل EmptyReply. */
+        assertEquals("الإجابة", K2HorizonPrompt.clean("<|ifm|im_start|>assistant\n<ifm|think>\nالإجابة"))
+        assertEquals("الإجابة", K2HorizonPrompt.clean("<|ifm|im_start|>assistant\nالإجابة"))
         assertEquals(listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>"), K2HorizonPrompt.STOP_TOKENS)
     }
 
