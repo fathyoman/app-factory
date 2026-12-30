@@ -141,10 +141,11 @@ class ModelDownloadService : Service() {
             running = true
             goForeground(0, "بنجهّز التنزيل")
             watchNetwork()
+            maybeStart()
+        } else if (worker?.isAlive != true) {
+            /* إعادة الدوسة تعيد تقييم سياسة الشبكة بعد تغيير السماح بالداتا. */
+            maybeStart()
         }
-        /* إعادة الدوسة تعيد تقييم سياسة الشبكة بعد تغيير السماح بالداتا؛ لو فيه تنزيل شغال
-           بالفعل، maybeStart بيرجع فورًا ومابيعملش عامل تاني. */
-        if (worker?.isAlive != true) maybeStart()
         /* START_STICKY: لو النظام قتل الخدمة، بترجع والـ.part على القرص هو اللي بيكمّل. */
         return START_STICKY
     }
