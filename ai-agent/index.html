@@ -3048,7 +3048,7 @@ function brainRefresh(){
   try{nvBrainPaint(_sel);}catch(e){}
   if(note&&activeLitert){
     note.style.whiteSpace='pre-line';
-    note.textContent='المحرك المختار LiteRT-LM · Gemma 4 E2B · '+(litertReady?'الملف متحقق وجاهز':(litertBusy?'التنزيل شغال':'الموديل محتاج تنزيل'));
+    note.textContent='المحرك المختار LiteRT-LM · Gemma 4 E2B · '+(litertReady?'الملف متحقق وجاهز':(litertBusy?(litertTransferring?'التنزيل شغال':'مستني الشبكة المناسبة'):'الموديل محتاج تنزيل'));
   }else if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
