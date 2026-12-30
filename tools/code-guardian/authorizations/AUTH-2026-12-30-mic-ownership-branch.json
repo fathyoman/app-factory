@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-2026-12-30-mic-ownership-branch",
+  "surfaces": [
+    "voice-engine"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt",
+    "ai-agent/mic-layer.js"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/asr/AsrBridge.kt": "33bdf5d2ab99a12fdedc28eeecb8aa78e50b48474a885a0e01e99e6f097d05ff",
+    "ai-agent/mic-layer.js": "7e09735e67548824a8e392a423dfe11e57d5ccf9e582cc522cfdb071ecb09839"
+  },
+  "reason": "فرع fix/mic-ownership (A1/A3/A5/A6/A7/A8/A13/A14/A18/A22 + B1/B2): AsrBridge بقى بيسجّل دالة إيقاف في MicOwner فالمسارات التانية بتنهي التسجيل بدل ما تستنى مهلتها وتقول «المايك مشغول»؛ حلقة القراءة مابقتش تلف على n<=0؛ فشل فتح الـAudioRecord بيرجّع التوكن ويقول السبب؛ cancel مابيرجّعش المايك وهو لسه بيقرأ؛ فشل init مابقاش يعطّل المحرك للأبد. mic-layer.js: cleanup() بينادي backend.stop() ويزوّد gen، فالالتقاط اللي اتعده مابيرجعش بـonOpen/onResult متأخر ومابيتسلّمش جملتين من التقاط واحد. مفيش صلاحية جديدة، مفيش AndroidManifest، مفيش مسار فلوس، ومفيش تغيير في NativeTts ولا MicQuiet ولا index.html.",
+  "owner_authorization": "فا: «اعمل فحص للمشروع كامل … كل واحد يشتغل فى فرع مستقل … وبعدين دمج وعمل بناء» (تيليجرام 311295306، ٣٠ ديسمبر ٢٠٢٦ ٣:١٦م)؛ والتوزيع على الفروع من main ٣:٢٢م. العيب A1 هو سبب «المايك مشغول» اللي فا بيشوفه.",
+  "approved_by": "main (Instinct) — وكيل المهام نفّذ وحسب البصمة بنفسه؛ الإصلاح مقتصر على ملف واحد ومسجّل هنا بالبصمة",
+  "approved_at": "2026-12-30T15:23:00+02:00",
+  "expires_at": "2027-01-30T15:23:00+02:00",
+  "guard": false
+}
