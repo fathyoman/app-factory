@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 
 extern "C" char * nova_apply_k2_chat_template(const struct llama_model * model,
                                                const char * system,
