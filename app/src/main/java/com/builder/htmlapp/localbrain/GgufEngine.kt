@@ -409,7 +409,7 @@ class GgufEngine(
                 lastTrimmedChars += dropped * PromptTrim.CHARS_PER_TOKEN
                 log("the native side dropped " + dropped + " more prompt tokens on the last attempt")
             }
-            val text = Qwen3Prompt.clean(raw)
+            val text = if (isJaisPin()) K2HorizonPrompt.clean(raw) else Qwen3Prompt.clean(raw)
             if (text.isEmpty()) throw EmptyReply()
             val verdict = RepeatGuard.inspect(question, text)
             if (!verdict.repeated) { lastRepeat = verdict; return text }
@@ -449,7 +449,12 @@ class GgufEngine(
             return e.generate(prompt, tokens)
         }
         lastSamplingHonoured = true
-        return e.generate(prompt, tokens, params.sampling(if (isQwen3Pin()) Qwen3Prompt.STOP_TOKENS else emptyList()))
+        val stops = when {
+            isQwen3Pin() -> Qwen3Prompt.STOP_TOKENS
+            isJaisPin() -> K2HorizonPrompt.STOP_TOKENS
+            else -> emptyList()
+        }
+        return e.generate(prompt, tokens, params.sampling(stops))
     }
 
     private fun note(step: GenStep, t: Throwable): String {
@@ -473,10 +478,16 @@ class GgufEngine(
      */
     private fun isQwen3Pin(): Boolean = Qwen3Prompt.isQwen3Family(pin.model, pin.repo)
 
+    private fun isJaisPin(): Boolean =
+        pin.tier == BrainPins.TIER_JAIS &&
+            pin.repo.equals("IFM/Jais-3-0.9B-GGUF", ignoreCase = true)
+
     private fun buildPrompt(system: String?, user: String): String {
         val qwen3 = isQwen3Pin()
-        val safeSystem = Qwen3Prompt.neutralize(system.orEmpty()).trim()
-        val safeUser = Qwen3Prompt.neutralize(user).trim()
+        val neutralize: (String) -> String =
+            if (isJaisPin()) K2HorizonPrompt::neutralize else Qwen3Prompt::neutralize
+        val safeSystem = neutralize(system.orEmpty()).trim()
+        val safeUser = neutralize(user).trim()
         val templateSystem = if (!qwen3) safeSystem
             else if (safeSystem.isEmpty()) "/no_think" else safeSystem + "\n/no_think"
         val native = (engine as? ChatTemplateFormatter)?.formatChat(templateSystem, safeUser)
@@ -529,6 +540,37 @@ class GgufEngine(
         try { engine?.close() } catch (_: Throwable) {}
         engine = null
         backendInUse = "none"
+    }
+}
+
+/**
+ * K2 Horizon / Jais 3 response handling. The prompt opens a thinking section; its closing
+ * marker separates private reasoning from the user-facing answer. Turn markers are stop sequences.
+ */
+object K2HorizonPrompt {
+    val STOP_TOKENS: List<String> = listOf(
+        "<|ifm|im_end|>",
+        "<|ifm|endoftext|>",
+        "<|ifm|im_start|>"
+    )
+
+    fun neutralize(text: String): String = text
+        .replace("<|ifm|", "<| ifm|")
+        .replace("<ifm|", "< ifm|")
+        .replace("</ifm|", "</ ifm|")
+
+    fun clean(reply: String): String {
+        var out = reply
+        val closing = listOf("</ifm|think>", "</ifm|think_fast>", "</ifm|think_faster>")
+        val closingMatch = closing
+            .map { marker -> marker to out.indexOf(marker) }
+            .filter { it.second >= 0 }
+            .minByOrNull { it.second } ?: return ""
+        out = out.substring(closingMatch.second + closingMatch.first.length)
+        val stops = listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>")
+        val stopAt = stops.map { out.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
+        if (stopAt >= 0) out = out.substring(0, stopAt)
+        return out.trim()
     }
 }
 
@@ -612,6 +654,8 @@ object PromptTrim {
 
     private const val USER_OPEN = "<|im_start|>user\n"
     private const val IM_END = "<|im_end|>"
+    private const val K2_USER_OPEN = "<|ifm|im_start|>user\n"
+    private const val K2_IM_END = "<|ifm|im_end|>"
 
     fun estimateTokens(chars: Int): Int = (chars + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN
 
@@ -624,11 +668,18 @@ object PromptTrim {
     fun fit(prompt: String, nCtx: Int, budget: Int): Fit {
         val limit = (nCtx - budget - CONTEXT_MARGIN) * CHARS_PER_TOKEN
         if (prompt.length <= limit) return Fit(prompt, 0, 0, prompt.length)
-        val head = prompt.indexOf(USER_OPEN)
-        /* Not the template this engine builds: nothing here is safe to cut, so nothing is cut. */
-        if (head < 0) return Fit(prompt, 0, 0, prompt.length)
-        val bodyStart = head + USER_OPEN.length
-        val endAt = prompt.indexOf(IM_END, bodyStart)
+        val userMarkers = listOf(USER_OPEN, K2_USER_OPEN)
+        val selected = userMarkers
+            .map { marker -> marker to prompt.indexOf(marker) }
+            .filter { it.second >= 0 }
+            .minByOrNull { it.second }
+        /* Not one of this engine's known templates: nothing here is safe to cut, so nothing is cut. */
+        if (selected == null) return Fit(prompt, 0, 0, prompt.length)
+        val userOpen = selected.first
+        val head = selected.second
+        val bodyStart = head + userOpen.length
+        val endMarker = if (userOpen == K2_USER_OPEN) K2_IM_END else IM_END
+        val endAt = prompt.indexOf(endMarker, bodyStart)
         val bodyEnd = if (endAt < 0) prompt.length else endAt
         val before = prompt.substring(0, bodyStart)
         val body = prompt.substring(bodyStart, bodyEnd)

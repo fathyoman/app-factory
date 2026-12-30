@@ -23,6 +23,7 @@ anywhere: the repository builds without credentials, so a spent quota must slow 
 stop it.
 """
 import json
+import posixpath
 import subprocess
 import sys
 import tarfile
@@ -89,7 +90,8 @@ def main() -> int:
     so, pin, strings = sys.argv[1], sys.argv[2], sys.argv[3]
 
     out = subprocess.run([strings, so], capture_output=True, text=True).stdout
-    refs = sorted({line.strip()[len(PREFIX):] for line in out.splitlines() if line.startswith(PREFIX)})
+    refs = sorted({posixpath.normpath(line.strip()[len(PREFIX):])
+                   for line in out.splitlines() if line.startswith(PREFIX)})
     if not refs:
         print('ERROR no source paths in the binary')
         return 1

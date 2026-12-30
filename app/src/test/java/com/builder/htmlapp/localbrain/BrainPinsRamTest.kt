@@ -11,7 +11,7 @@ import java.io.RandomAccessFile
 /**
  * الرام اللي التير بيحتاجها بتتقرا من رأس الملف اللي على الجهاز، مش من رقم مكتوب في الجدول.
  *
- * اللي بيتقاس: التلاتة أرقام (خفيف/متوسط/قوي) محسوبة من رأس حقيقي بحجم الملف المثبّت، والسياق
+ * اللي بيتقاس: الأرقام الأربعة (خفيف/متوسط/عربي/قوي) محسوبة من رأس حقيقي بحجم الملف المثبّت، والسياق
  * اللي المحرك بيفتحه فعلًا لكل تير، والرجوع لرقم الجدول لما الملف مش موجود.
  * اللي مابيتقاسش: إن التليفون بيفتح الموديل فعلًا بالرام دي — ده قياس على الجهاز.
  */
@@ -64,17 +64,19 @@ class BrainPinsRamTest {
         assertEquals(GgufEngine.N_CTX, BrainPins.engineContext(BrainPins.MEDIUM))
         assertEquals(GgufEngine.N_CTX, BrainPins.engineContext(BrainPins.POWER))
         val need = mb(BrainPins.needBytes(BrainPins.SMALL, f))
-        assertTrue("الخفيف لازم يقرب من ١٠٧٨ ميجا، طلع $need", need in 1030..1130)
+        assertTrue("الخفيف لازم يقرب من ١١٢٠ ميجا، طلع $need", need in 1080..1160)
     }
 
     @Test
-    fun `the three tiers are priced from their own files and not from the table`() {
+    fun `the built-in tiers are priced from their own files and not from the table`() {
         val s = mb(BrainPins.needBytes(BrainPins.SMALL, small()))
         val m = mb(BrainPins.needBytes(BrainPins.MEDIUM, medium()))
         val p = mb(BrainPins.needBytes(BrainPins.POWER, power()))
-        assertTrue("متوسط لازم يقرب من ١٥٩٠ ميجا، طلع $m", m in 1520..1660)
-        assertTrue("قوي لازم يقرب من ٣١١٦ ميجا، طلع $p", p in 2970..3280)
-        assertTrue("كل تير أغلى من اللي قبله: $s / $m / $p", s < m && m < p)
+        assertTrue("متوسط mmap لازم يقرب من ٩٤٠ ميجا، طلع $m", m in 850..950)
+        assertTrue("قوي mmap لازم يقرب من ١٠٠٦ ميجا، طلع $p", p in 910..1010)
+        assertEquals("Jais 3 has a pinned 1.25 GB runtime floor", 1_250_000_000L, BrainPins.needBytes(BrainPins.JAIS))
+        assertTrue("Jais 3 should fit when 2 GB are free", BrainPins.ramFits(BrainPins.JAIS, 2_000_000_000L))
+        assertTrue("التكلفة حسب KV والسياق: متوسط < قوي < خفيف: $s / $m / $p", m < p && p < s)
         /* التلاتة أرقام الجدول كانت غلط في التلاتة. */
         assertFalse("خفيف: الجدول قال ٩٠٠ ميجا", s == mb(BrainPins.SMALL.needFreeRamBytes))
         assertFalse("متوسط: الجدول قال ٢.٢ جيجا", m == mb(BrainPins.MEDIUM.needFreeRamBytes))
@@ -84,10 +86,12 @@ class BrainPinsRamTest {
     @Test
     fun `the strongest tier fits an eight gigabyte phone that the table number kept it off`() {
         val f = power()
-        /* تليفون ٨ جيجا وعليه التطبيق: حوالي ٣.٢ جيجا متاحة. الجدول (٦ جيجا) كان بيرفض. */
-        assertFalse("الجدول كان بيرفض ٣.٢ جيجا", BrainPins.ramFits(BrainPins.POWER, 3_200_000_000L))
-        assertTrue("من رأس الملف، ٣.٢ جيجا تكفي", BrainPins.ramFits(BrainPins.POWER, 3_200_000_000L, f))
-        assertFalse("و٢.٨ جيجا مش تكفي", BrainPins.ramFits(BrainPins.POWER, 2_800_000_000L, f))
+        /* تليفون ٨ جيجا وعليه التطبيق: حوالي ٣.٢ جيجا متاحة. الأوزان mmap، فالمطلوب KV + buffers + reserve.
+           حتى ٢.٨ جيجا متاحة تكفي لبدء محاولة التحميل، لكن ٩٠٠ ميجا لا تكفي للتشغيل الآمن. */
+        assertFalse("رقم الجدول القديم كان بيرفض ٣.٢ جيجا", BrainPins.ramFits(BrainPins.POWER, 3_200_000_000L))
+        assertTrue("ميزانية mmap من رأس الملف تسمح بـ٣.٢ جيجا", BrainPins.ramFits(BrainPins.POWER, 3_200_000_000L, f))
+        assertTrue("وتسمح بـ٢.٨ جيجا", BrainPins.ramFits(BrainPins.POWER, 2_800_000_000L, f))
+        assertFalse("٩٠٠ ميجا لا تكفي لبفرات التشغيل", BrainPins.ramFits(BrainPins.POWER, 900_000_000L, f))
     }
 
     @Test

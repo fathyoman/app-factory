@@ -122,6 +122,43 @@ class GgufRamTest {
     }
 
     @Test
+    fun `pinned Qwen35 hybrid mmap budget fits two GB free without charging mapped weights`() {
+        val pin = GgufPin(
+            tier = CatalogPin.TIER_PREFIX + "qwen3-5-4b",
+            label = "Qwen3.5 4B",
+            model = "Qwen3.5 4B",
+            repo = "unsloth/Qwen3.5-4B-GGUF",
+            revision = "e87f176479d0855a907a41277aca2f8ee7a09523",
+            file = "Qwen3.5-4B-Q4_K_M.gguf",
+            bytes = 2_740_937_888L,
+            sha256 = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+            needFreeRamBytes = 3_600_000_000L,
+            needFreeDiskBytes = 3_289_125_465L
+        )
+        val need = GgufRam.qwen35MmapRequirement(pin, 2048)
+        assertNotNull("لازم يستخدم حساب Qwen3.5 الهجين المثبّت", need)
+        assertEquals(1L shl 30, need)
+        assertTrue("ميزانية التشغيل لازم تدخل في ٢ جيجا فاضية", need!! < 2_000_000_000L)
+
+        val other = pin.copy(
+            tier = CatalogPin.TIER_PREFIX + "other",
+            repo = "some/other-model"
+        )
+        assertNull("الحساب الخاص مايتطبقش على موديل تاني", GgufRam.qwen35MmapRequirement(other, 2048))
+    }
+
+    @Test
+    fun `Jais 3 exact official Q6 pin gets a phone-sized mmap budget`() {
+        val pin = BrainPins.JAIS
+        val need = GgufRam.pinnedMmapRequirement(pin, 2048)
+        assertNotNull("Jais K2 Horizon must use its pinned mmap budget", need)
+        assertEquals(1_250_000_000L, need)
+        assertTrue("Jais runtime budget must fit within 2 GB free", need!! < 2_000_000_000L)
+        assertNull("Jais override must not leak to a different pin",
+            GgufRam.pinnedMmapRequirement(pin.copy(sha256 = "0".repeat(64)), 2048))
+    }
+
+    @Test
     fun `the line says it is an estimate from the file`() {
         val m = GgufMeta.read(fileWith(header()))!!
         val line = GgufRam.line(GgufRam.estimate(m))

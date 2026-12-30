@@ -12,7 +12,7 @@ package com.builder.htmlapp.localbrain
  *   unsloth/Qwen3-4B-Instruct-2507-GGUF @ a06e946bb6b655725eafa393f4a9745d460374c9
  *     Qwen3-4B-Instruct-2507-Q4_K_M.gguf 2_497_281_120 B  3605803b…e597
  *
- * All three are apache-2.0 and ungated, so no token is needed. The official Qwen/Qwen3-*-GGUF repos
+ * The Qwen files and Jais 3 are Apache-2.0 and ungated, so no token is needed. The official Qwen/Qwen3-*-GGUF repos
  * carry only Q8_0, which is why the pins name unsloth's repos: "Qwen's" repo would 404 for these quants.
  *
  * Why the strong tier is the 2507 refresh rather than base Qwen3-4B: it is the same family and the same
@@ -83,6 +83,7 @@ object BrainPins {
     const val TIER_SMALL = "0.6b"
     const val TIER_MEDIUM = "1.7b"
     const val TIER_POWER = "4b"
+    const val TIER_JAIS = "jais3-0.9b"
 
 
     /** خفيف: a mid phone. */
@@ -137,8 +138,29 @@ object BrainPins {
         needFreeDiskBytes = 5_000_000_000L
     )
 
+    /**
+     * عربي قوي: Jais 3 0.9B Q6_K. The file and checksum are pinned to the commit that added
+     * this exact quant to IFM's official GGUF repository. Its K2 Horizon template is handled
+     * by the Android llama-common Jinja bridge.
+     *
+     * The 1.25 GB runtime budget is a conservative floor for the 887 MB mmap weights,
+     * 2K context, compute buffers and Android headroom; it is not the file size.
+     */
+    val JAIS = GgufPin(
+        tier = TIER_JAIS,
+        label = "عربي قوي",
+        model = "Jais-3-0.9B",
+        repo = "IFM/Jais-3-0.9B-GGUF",
+        revision = "00efa11f5eafe697d5b148cc9365b40745f4a68d",
+        file = "Jais-3-0.9B-Q6_K.gguf",
+        bytes = 887_496_192L,
+        sha256 = "429457c691b8a3c7b1dcdfb611e5c589bfe8786a81c2a1e9af1e1d85c3afee25",
+        needFreeRamBytes = 1_250_000_000L,
+        needFreeDiskBytes = 1_100_000_000L
+    )
+
     /** Strongest first, so the first fit is the best the phone can carry. */
-    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, SMALL)
+    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, JAIS, SMALL)
 
     /**
      * The download target is the owner's choice, even while a smaller installed tier answers.
@@ -187,7 +209,7 @@ object BrainPins {
     /**
      * The pin with this tier id.
      *
-     * [pins] carries the three fixed tiers plus a model the owner picked from the catalog, which is a
+     * [pins] carries the four fixed tiers plus a model the owner picked from the catalog, which is a
      * pin like any other: the engine, the download and the check all take a [GgufPin] and never ask
      * where it came from. Without the list here, a catalog choice could be saved and then not found,
      * and the screen would say the tap did nothing.
@@ -319,13 +341,22 @@ object BrainPins {
      * off an 8 GB phone it runs on.
      */
     fun needBytes(pin: GgufPin, file: java.io.File? = null): Long {
+        val want = engineContext(pin)
+        /* Exact pinned architectures with a known runtime working set take precedence over
+           generic header estimates. This keeps Qwen3.5's hybrid layers and Jais K2's 2K budget
+           consistent across tier selection, RAM verdicts, catalog display and the load gate. */
+        GgufRam.pinnedMmapRequirement(pin, want)?.let { return it }
         val meta = metaOf(file) ?: return pin.needFreeRamBytes
         val est = GgufRam.estimate(meta) ?: return pin.needFreeRamBytes
-        val want = engineContext(pin)
         val ctx = if (meta.contextTrain > 0 && meta.contextTrain < want) meta.contextTrain else want
         val kv = GgufRam.kvBytes(meta, ctx)
         /* No KV to count (a header without the fields): the estimate's own total is the answer. */
-        return if (kv <= 0L) est.totalBytes else est.weightsBytes + kv + GgufRam.COMPUTE_BUFFER
+        /* llama.cpp opens GGUF weights with LLAMA_LOAD_MODE_MMAP. Their file-backed pages may be
+           paged from storage/reclaimed by Android; they are not a hard requirement to fit in free RAM.
+           The previous full-weights gate contradicted TierFallback's mmap policy and refused Qwen3.5
+           4B on an 8GB phone despite a usable runtime working set. Keep the complete resident estimate
+           only when the header cannot provide a trustworthy KV calculation. */
+        return GgufRam.mmapRequirement(meta, ctx) ?: est.totalBytes
     }
 
     /**

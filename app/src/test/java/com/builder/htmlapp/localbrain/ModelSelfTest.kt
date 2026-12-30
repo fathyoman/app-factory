@@ -175,6 +175,20 @@ class ModelSelfTest {
         assertTrue("الرقم لازم يختلف عن رقم الجدول", fromFile != medium.needFreeRamBytes)
     }
 
+    @Test fun mmapBudgetDoesNotMistakeTheWholeFileForResidentRam() {
+        /* Qwen3.5 4B Q4 is ~2.74GB on disk. With mmap, the hard gate is KV + compute + reserve,
+           not the complete file size plus overhead. A phone reporting 2GB free can therefore try
+           it safely enough to let the OS page weights, while resident-only engines still refuse. */
+        val qwen35 = meta(fileBytes = 2_740_937_888L)
+        val resident = GgufRam.estimate(qwen35)!!.totalBytes + LocalBrainManager.RAM_HEADROOM_BYTES
+        val mapped = GgufRam.mmapRequirement(qwen35, GgufRam.RUN_CONTEXT)!!
+        assertTrue("resident estimate should exceed 2GB", resident > 2_000_000_000L)
+        assertTrue("mmap working set should fit under 2GB", mapped < 2_000_000_000L)
+        assertTrue("mmap budget must exclude file-backed weights", mapped < resident)
+        val longerContext = GgufRam.mmapRequirement(qwen35, 4096)!!
+        assertTrue("longer context must cost more KV memory", longerContext > mapped)
+    }
+
     @Test fun lightTierUsesTheLongerContextTheEngineOpens() {
         val m = meta()
         val light = ModelSelf.needFromMeta(small, m)
