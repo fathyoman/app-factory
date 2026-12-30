@@ -691,6 +691,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         statusSnapshot.invalidate()
     }
 
+    /** تنزيل موديل LiteRT المثبّت حتى لو كان GGUF هو المحرك المختار حاليًا. */
+    @JavascriptInterface
+    fun downloadLiteRtModel() {
+        if (!trusted.ok()) return
+        ModelDownloadService.start(app, userTap = true, engine = EngineKind.LITERTLM)
+        statusSnapshot.invalidate()
+    }
+
     /** إلغاء تنزيل الموديل الجاري مع الاحتفاظ بملف .part للاستكمال لاحقًا. */
     @JavascriptInterface
     fun cancelDownload() {
@@ -775,6 +783,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             post("window.__onLiteRtDelete&&window.__onLiteRtDelete(" + ok + "," + JSONObject.quote(reason) + ");")
         }, "nova-litert-model-delete").apply { isDaemon = true; start() }
+    }
+
+    @JavascriptInterface
+    fun deleteLiteRtModel() {
+        if (!trusted.ok()) return
+        deleteLiteRtModelInternal()
     }
 
     @JavascriptInterface
