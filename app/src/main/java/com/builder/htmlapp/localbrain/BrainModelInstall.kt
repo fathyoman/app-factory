@@ -158,7 +158,12 @@ class BrainModelInstall(private val ctx: Context) {
      * Starts on any connection. A metered connection gets the size said plainly first, and the
      * download continues: the owner's tap is the decision, not the transport.
      */
-    fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+    fun download(
+        token: String,
+        onProgress: (Int) -> Unit,
+        onDone: (BrainInstall) -> Unit,
+        cancelled: () -> Boolean = { false }
+    ) {
         /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.) */
         val net = connection()
         if (net.metered && !net.onWifi) {
@@ -180,6 +185,7 @@ class BrainModelInstall(private val ctx: Context) {
                 sha256 = "",
                 onProgress = { written -> onProgress(((written * 100) / BrainModelPin.BYTES).toInt().coerceIn(0, 100)) },
                 resumeFrom = resumeFrom,
+                cancelled = cancelled,
                 verify = { candidate -> BrainModelPin.sizeMatches(candidate.length()) && ModelFileCheck.check(candidate).ok && hashOk(candidate) }
             )
             prefs().edit().putBoolean(KEY_DOWNLOADING, false).apply()
