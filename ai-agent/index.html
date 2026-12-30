@@ -12824,8 +12824,8 @@ function ktDownload(){
 function ktTestShow(txt){var el=document.getElementById('ktTestOut');if(el){el.style.display='block';el.textContent=txt;}}
 window.__onKemetoneTest=function(json){
   var o={};try{o=JSON.parse(String(json||'{}'));}catch(e){ktTestShow('رد غير مفهوم من الجسر: '+String(json||''));return;}
-  if(o.ok){ktTestShow('نجح — الجملة طلعت كاملة ('+(o.seconds||'?')+' ثانية، '+o.written+' فريم).');ktDiagRefresh();return;}
-  ktTestShow('فشل: '+(o.error||o.line||'سبب غير معروف'));
+  if(o.ok){ktTestShow('نجح — الجملة طلعت كاملة ('+(o.seconds||'?')+' ثانية، '+o.written+' فريم).'+(o.audioLine?('\n'+o.audioLine):''));ktDiagRefresh();return;}
+  ktTestShow('فشل: '+(o.error||o.line||'سبب غير معروف')+(o.audioLine?('\n'+o.audioLine):''));
   ktDiagRefresh();
 };
 /* «جرّب»: الجسر بينطق جملة مصرية قصيرة على مسار مستقل، ولو فشل بيرجع الخطأ بالحرف. */
@@ -17586,6 +17586,9 @@ function liveListen(){
   /* اللايف هو اللي سامع: المايك بتاعه، والنص بييجي من تفريغه. أي capture تاني هنا بيفشل
      بـ«previous capture (live) did not finish» — فالسمع بيسيب للايف (٢٩ ديسمبر). */
   if(window.GL&&GL.ready){setLiveState('listening');return;}
+/* Whoever holds the microphone, the page must not open it again: asking again is what produced the
+same failure line dozens of times while the live session still held "live" (30 December). */
+try{if(window.Android&&Android.micWhy){var _mw=String(Android.micWhy()||'');if(_mw){if(liveState!=='muted'){setLiveState('listening');}return;}}}catch(_e){}
   /* One guard, in one place: never open the mic over a voice that is still speaking. The voice
      layer calls back here when it finishes, so there is nothing to poll and nothing to retry. */
   if(window.Voice&&Voice.isSpeaking()){return;}
@@ -24435,7 +24438,7 @@ function audioProbeRun(){
 }
 window.__onAudioProbe=function(json){
   var d={};try{d=JSON.parse(String(json||'{}'));}catch(e){d={};}
-  var line=d.line||'مفيش نتيجة من الفحص.';
+  var line=(d.line||'مفيش نتيجة من الفحص.')+(d.audioLine?('\n'+d.audioLine):'');
   var out=document.getElementById('dgAudioOut');
   if(out){out.textContent=line;}
   try{DG.add('audio',line);}catch(e){}
