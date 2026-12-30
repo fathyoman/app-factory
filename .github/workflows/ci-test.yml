@@ -215,6 +215,7 @@ jobs:
           cp native-tts/KemetoneSpeechText.java app/src/main/java/com/builder/htmlapp/KemetoneSpeechText.java
           cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
           cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
           cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java
           cp native-tts/KemetoneProof.java app/src/main/java/com/builder/htmlapp/KemetoneProof.java
           cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
