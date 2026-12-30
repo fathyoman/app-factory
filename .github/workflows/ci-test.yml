@@ -53,6 +53,11 @@ jobs:
         run: |
           node tools/code-guardian/guardian.test.mjs
           node tools/code-guardian/gate.test.mjs
+      - name: حارس الكود على الشجرة — الحارس نفسه، مش تستاته
+        # الحارس كان بيتشغّل بالإيد بس (بيقول كده في تقريره: «مش مربوط بـ CI لسه»).
+        # الخطوة دي بتشغّله على كل PR وكل دفعة على main: أي ملف محمي اتغيّر من غير إذن = أحمر.
+        # مخرج الأمر نفسه كان 0 على main وقت الإضافة.
+        run: node tools/code-guardian/guardian.mjs check
       - name: الفحص الثابت — اسم بلا تعريف · وسائط غلط · ملف بلا مستدعي
         # أربع مرات في يوم واحد طلعت شجرة مابتكومپايالش أو كود مش موصول، وكل مرة الـCI هو اللي
         # مسكها. الخطوة دي بتشوف اللي kotlinc المحلي مش شايفه قبل الدفع. متأكد إنها بتعض:
@@ -212,4 +217,3 @@ jobs:
               t += int(r.get('tests', 0)); f += int(r.get('failures', 0)); e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
           print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
           PY
-
