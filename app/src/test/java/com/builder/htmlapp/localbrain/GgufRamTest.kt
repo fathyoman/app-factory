@@ -148,6 +148,17 @@ class GgufRamTest {
     }
 
     @Test
+    fun `Jais 3 exact official Q6 pin gets a phone-sized mmap budget`() {
+        val pin = BrainPins.JAIS
+        val need = GgufRam.pinnedMmapRequirement(pin, 2048)
+        assertNotNull("Jais K2 Horizon must use its pinned mmap budget", need)
+        assertEquals(1_250_000_000L, need)
+        assertTrue("Jais runtime budget must fit within 2 GB free", need!! < 2_000_000_000L)
+        assertNull("Jais override must not leak to a different pin",
+            GgufRam.pinnedMmapRequirement(pin.copy(sha256 = "0".repeat(64)), 2048))
+    }
+
+    @Test
     fun `the line says it is an estimate from the file`() {
         val m = GgufMeta.read(fileWith(header()))!!
         val line = GgufRam.line(GgufRam.estimate(m))
