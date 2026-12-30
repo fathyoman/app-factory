@@ -59,7 +59,33 @@ const tests = {
     const first=M.open(); const second=M.open();
     if(!first) return fail('first open failed');
     if(second) return fail('a second capture was allowed to start');
-    pass('a second capture is refused while one is open');`
+    pass('a second capture is refused while one is open');`,
+  /* A capture the layer has given up on must be dead: told to stop, and unable to come back through
+     a late onOpen/onResult. Before this, a timeout left the engine running and the transcript of the
+     abandoned capture was still delivered. */
+  t8_timeout_releases_the_capture: `
+    const got=[]; M.on('transcript',r=>got.push(r));
+    let H=null, stopped=0;
+    M.register({name:'a',available:()=>true,start:h=>{H=h;},stop(){stopped++;}});
+    M.open({openTimeoutMs:50}); await sleep(140);
+    if(got.length!==1||got[0].code!=='open-timeout') return fail('no timeout: '+JSON.stringify(got));
+    if(stopped!==1) return fail('the backend was never told to stop ('+stopped+')');
+    H.onOpen(); await sleep(20);
+    if(M.state()!=='idle') return fail('a late onOpen brought it back to '+M.state());
+    H.onResult('متأخر'); await sleep(40);
+    if(got.length!==1) return fail('a late result after a timeout was delivered: '+JSON.stringify(got));
+    pass('a timeout stops the capture and a late open or result cannot bring it back');`,
+  /* One transcript per capture, as the file's own rule says: a second result from the same capture
+     used to be delivered as a second utterance. */
+  t9_one_result_per_capture: `
+    const got=[]; M.on('transcript',r=>got.push(r));
+    let H=null;
+    M.register({name:'a',available:()=>true,start:h=>{H=h;},stop(){}});
+    M.open(); await sleep(20);
+    H.onResult('اول'); H.onResult('تاني'); await sleep(40);
+    if(got.length!==1) return fail('two results from one capture produced '+got.length+' transcripts');
+    if(got[0].text!=='اول') return fail('wrong text '+got[0].text);
+    pass('a second result from the same capture is dropped');`
 };
 let bad=0;
 for (const [name, body] of Object.entries(tests)) {
