@@ -25,10 +25,14 @@ extern "C" char * nova_apply_k2_chat_template(const struct llama_model * model,
         inputs.enable_thinking = true;
         inputs.chat_template_kwargs["reasoning_effort"] = "high";
 
-        common_chat_msg sys;
-        sys.role = "system";
-        sys.content = system == nullptr ? "" : system;
-        inputs.messages.push_back(std::move(sys));
+        /* Preserve the template's built-in default system prompt when Nova has no system text.
+           When Nova does supply its persona/instructions, pass that exact system turn. */
+        if (system != nullptr && system[0] != '\0') {
+            common_chat_msg sys;
+            sys.role = "system";
+            sys.content = system;
+            inputs.messages.push_back(std::move(sys));
+        }
 
         common_chat_msg usr;
         usr.role = "user";
