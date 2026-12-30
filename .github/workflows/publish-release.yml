@@ -188,14 +188,28 @@ jobs:
         run: |
           set -e
           TAG="${{ inputs.tag }}"
-          WANT=$(printf '%s' "$TAG" | grep -o '[0-9]\+' | tail -1)
+          # أول رقم في التاج، مش آخره: nova-1431-hotfix2 هو 1431 مش 2.
+          WANT=$(printf '%s' "$TAG" | sed -n 's/^[^0-9]*\([0-9]\+\).*/\1/p')
           test -n "$WANT" || { echo "FATAL: the tag '$TAG' carries no number"; exit 1; }
-          LATEST=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/dev/null || true)
-          LAST=$(printf '%s' "$LATEST" | grep -o '[0-9]\+' | tail -1 || true)
+          # فشل مغلق: لو السؤال نفسه مااتسألش (API وقع، توكن، شبكة)، النشر بيقف.
+          # «مفيش إصدار» حالة واحدة بس: 404 من الـAPI.
+          set +e
+          LATEST=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/tmp/gh.err)
+          RC=$?
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            if grep -q 'HTTP 404' /tmp/gh.err; then
+              echo "no published release yet — nothing to compare against"
+              exit 0
+            fi
+            echo "FATAL: could not read the last published release (exit $RC): $(cat /tmp/gh.err)"
+            exit 1
+          fi
+          LAST=$(printf '%s' "$LATEST" | sed -n 's/^[^0-9]*\([0-9]\+\).*/\1/p')
           echo "tag number: $WANT | latest published: ${LATEST:-none} (number ${LAST:-none})"
           if [ -z "$LAST" ]; then
-            echo "no published release yet — nothing to compare against"
-            exit 0
+            echo "FATAL: the latest release tag '$LATEST' carries no number, so there is nothing to compare against"
+            exit 1
           fi
           if [ "$WANT" -le "$LAST" ]; then
             echo "FATAL: tag $TAG is $WANT but the last published release is $LAST — publishing an older build as latest is exactly the confusion this gate exists to stop"
