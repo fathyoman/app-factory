@@ -575,39 +575,28 @@ object K2HorizonPrompt {
     /** The markers that close the thinking block, i.e. that the model stopped thinking. */
     private val THINK_CLOSE = listOf("</ifm|think>", "</ifm|think_fast>", "</ifm|think_faster>")
 
-    /** The markers that open one. Their presence without a close means the model ran out of room. */
-    private val THINK_OPEN = listOf("<ifm|think>", "<ifm|think_fast>", "<ifm|think_faster>")
-
     /** What the owner sees when the model never stopped thinking and there is nothing to show. */
     const val STILL_THINKING = "لسه بيفكر، جرّب تاني"
 
     /**
-     * True when the reply opened a thinking block and never closed it: the model hit the token ceiling
-     * mid-thought. What reaches this function is generated text only - the prompt is never glued on - so
-     * these markers are the model's own.
+     * True when the reply never closed its thinking block.
+     *
+     * The opening marker comes from the *prompt*, not from the reply: the K2 template renders
+     * `assistant\n<ifm|think>` at the end of the prompt, generation continues inside that block, and the
+     * bridge returns the new tokens only. So a reply that carries no close marker is a thought that never
+     * finished - the absence alone is the signal, and requiring an opening marker in the reply would miss
+     * every real case and hand the thinking text to the owner as the answer.
      */
-    fun unterminated(reply: String): Boolean =
-        THINK_OPEN.any { reply.contains(it) } && THINK_CLOSE.none { reply.contains(it) }
+    fun unterminated(reply: String): Boolean = THINK_CLOSE.none { reply.contains(it) }
 
     fun clean(reply: String): String {
-        var out = reply
+        /* No close marker: this is thinking, not an answer. "" is what tells the engine to draw again or
+           to say «لسه بيفكر» - never to show the thought. */
         val closingMatch = THINK_CLOSE
-            .map { marker -> marker to out.indexOf(marker) }
+            .map { marker -> marker to reply.indexOf(marker) }
             .filter { it.second >= 0 }
-            .minByOrNull { it.second }
-        out = if (closingMatch != null) {
-            out.substring(closingMatch.second + closingMatch.first.length)
-        } else {
-            /* No close marker. If the reply opened a thinking block, the thought is not the answer and
-               the caller retries or says so plainly; with no marker at all there is no wrapper to strip,
-               so the text is the answer itself. */
-            if (unterminated(out)) return ""
-            val open = listOf("<|ifm|im_start|>assistant")
-                .map { marker -> marker to out.indexOf(marker) }
-                .filter { it.second >= 0 }
-                .maxByOrNull { it.second } ?: return out.trim()
-            out.substring(open.second + open.first.length)
-        }
+            .minByOrNull { it.second } ?: return ""
+        var out = reply.substring(closingMatch.second + closingMatch.first.length)
         val stops = listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>")
         val stopAt = stops.map { out.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
         if (stopAt >= 0) out = out.substring(0, stopAt)

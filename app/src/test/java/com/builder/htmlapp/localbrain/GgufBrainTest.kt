@@ -276,15 +276,14 @@ class GgufEngineTest {
     @Test fun k2HorizonThinkingIsRemovedAndTurnMarkersAreStopped() {
         assertEquals("الإجابة", K2HorizonPrompt.clean("تفكير خاص</ifm|think>الإجابة<|ifm|im_end|>"))
         assertEquals("الإجابة", K2HorizonPrompt.clean("</ifm|think_faster>الإجابة<|ifm|im_start|>"))
-        /* بلا أي علامة: مفيش غلاف نشيله، فالنص نفسه هو الرد. */
-        assertEquals("تفكير لم ينته", K2HorizonPrompt.clean("تفكير لم ينته"))
-        /* ٣١ ديسمبر: اللي بيوصل لـclean هو المولَّد بس (الجسر بيبني الرد من التوكنز الجديدة، والـprompt
-           مابيتلزقش)، فالتستات دي بتغذّي ردود مولَّدة فعلًا مش prompt+رد ملزوقين. */
+        /* ٣١ ديسمبر: اللي بيوصل لـclean هو المولَّد بس. القالب بيرندر `assistant\n<ifm|think>` في آخر
+           الـprompt، فالتوليد بيكمّل جوّه بلوك التفكير ومابيرجّعش ماركر الفتح. يعني رد Jais من غير
+           قافلة = تفكير لسه ما خلصش، ولازم ما يطلعش للمستخدم كإجابة. */
+        assertEquals("", K2HorizonPrompt.clean("تفكير لم ينته"))
         assertEquals("الإجابة", K2HorizonPrompt.clean("<ifm|think>تفكير</ifm|think>الإجابة"))
         assertEquals("", K2HorizonPrompt.clean("<ifm|think>تفكير من غير قافلة"))
-        assertTrue(K2HorizonPrompt.unterminated("<ifm|think>تفكير من غير قافلة"))
-        assertFalse(K2HorizonPrompt.unterminated("<ifm|think>تفكير</ifm|think>الإجابة"))
-        assertFalse(K2HorizonPrompt.unterminated("إجابة من غير أي علامة"))
+        assertTrue(K2HorizonPrompt.unterminated("تفكير من غير أي ماركر"))
+        assertFalse(K2HorizonPrompt.unterminated("تفكير</ifm|think>الإجابة"))
         assertEquals("لسه بيفكر، جرّب تاني", K2HorizonPrompt.STILL_THINKING)
         assertEquals(listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>"), K2HorizonPrompt.STOP_TOKENS)
     }
