@@ -55,13 +55,18 @@ object ToolProtocol {
         val keys = json.keys().asSequence().toSet()
         if (!setOf("tool", "arg").containsAll(keys) || "tool" !in keys) return ParseResult.Invalid("unexpected fields")
         val tool = (json.opt("tool") as? String)?.trim() ?: return ParseResult.Invalid("tool must be a string")
-        val spec = ALLOWED[tool] ?: return ParseResult.Invalid("tool not allowed")
         val argRaw = json.opt("arg")
         val arg: String? = when {
             argRaw == null || argRaw == JSONObject.NULL -> null
             argRaw is String -> argRaw.trim()
             else -> return ParseResult.Invalid("arg must be a string")
         }
+        return validate(tool, arg)
+    }
+
+    /** The same checks for a tool call that arrived in another shape (Qwen's `<tool_call>` blocks). */
+    fun validate(tool: String, arg: String?): ParseResult {
+        val spec = ALLOWED[tool] ?: return ParseResult.Invalid("tool not allowed")
         if (spec.second && arg.isNullOrEmpty()) return ParseResult.Invalid("arg required")
         if (!spec.second && !arg.isNullOrEmpty()) return ParseResult.Invalid("arg not allowed")
         if (arg != null) {
@@ -86,7 +91,26 @@ class ToolBridge(
     fun run(modelReply: String): ToolOutcome {
         val parsed = ToolProtocol.parse(modelReply)
         if (parsed is ParseResult.Invalid) return ToolOutcome.Refused("invalid tool request: ${parsed.reason}")
-        val req = (parsed as ParseResult.Valid).request
+        return run((parsed as ParseResult.Valid).request)
+    }
+
+    /**
+     * The Qwen path: the reply carries `<tool_call>` blocks instead of one JSON object. Same
+     * validation, same gate, same executor; the first call in the reply is the one that runs.
+     */
+    fun runQwen(modelReply: String): ToolOutcome {
+        val parsed = QwenToolCallParser.parse(modelReply)
+        if (parsed is QwenReply.Malformed) return ToolOutcome.Refused("malformed tool call: ${parsed.reason}")
+        if (parsed !is QwenReply.Calls) return ToolOutcome.Refused("no tool call in reply")
+        val call = parsed.calls.firstOrNull() ?: return ToolOutcome.Refused("no tool call in reply")
+        val arg = call.arguments["arg"] ?: call.arguments.values.firstOrNull()
+        return when (val v = ToolProtocol.validate(call.name, arg)) {
+            is ParseResult.Invalid -> ToolOutcome.Refused("invalid tool request: ${v.reason}")
+            is ParseResult.Valid -> run(v.request)
+        }
+    }
+
+    private fun run(req: ToolRequest): ToolOutcome {
         val type = ToolProtocol.ALLOWED.getValue(req.tool).first
         val description = listOfNotNull(type, req.arg).joinToString(" ")
         when (gate.check(description)) {

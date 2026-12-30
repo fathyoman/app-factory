@@ -197,7 +197,11 @@ class LocalBrainManager(
     }
 
     /** Loads if needed, then generates. [onChunk] receives streamed pieces when the runtime streams. */
-    fun generate(system: String?, prompt: String, onChunk: (String) -> Unit = {}): GenResult {
+    /**
+     * Loads if needed, then generates. [raw] sends [prompt] as the model's own text, with no chat
+     * template applied (the Qwen tool loop builds the whole conversation itself).
+     */
+    fun generate(system: String?, prompt: String, onChunk: (String) -> Unit = {}, raw: Boolean = false): GenResult {
         val loaded = load()
         if (loaded is LoadResult.Failed) return GenResult.Failed(loaded.reason, loaded.kind)
         /* The first-token clock below starts after load(). Keep the model-open time separately so
@@ -216,11 +220,15 @@ class LocalBrainManager(
             /* A clock around the generation call itself: the token rate is what the model did, not
                what loading or the memory probe did. */
             val g0 = clock()
-            val text = e.generate(system, prompt, generateTimeoutMs) { piece ->
+            val sink: (String) -> Unit = { piece ->
                 if (first < 0) first = clock() - t0
                 chunks++
                 onChunk(piece)
             }
+            val text = if (raw) {
+                e.generateRaw(prompt, generateTimeoutMs, sink)
+                    ?: throw IllegalStateException("this engine has no ready-prompt path")
+            } else e.generate(system, prompt, generateTimeoutMs, sink)
             val genMs = clock() - g0
             val total = clock() - t0
             val m = ReplyMetrics(if (first < 0) total else first, total, chunks, text.length, safeMemory(),

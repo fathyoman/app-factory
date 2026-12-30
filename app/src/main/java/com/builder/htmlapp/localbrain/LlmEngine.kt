@@ -25,6 +25,13 @@ interface LlmEngine {
      * number the screen would then show as if it were real.
      */
     fun lastStats(): IntArray? = null
+
+    /**
+     * Sends a prompt that is already the model's own format, with no chat template applied on top.
+     * Null when this engine has no such path: LiteRT-LM builds the prompt itself, so a caller that
+     * owns the whole text (the Qwen tool loop) can only run on the llama.cpp engine.
+     */
+    fun generateRaw(prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String? = null
 }
 
 /**
