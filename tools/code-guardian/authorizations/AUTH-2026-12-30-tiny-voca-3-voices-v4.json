@@ -1,0 +1,36 @@
+{
+  "id": "AUTH-2026-12-30-tiny-voca-3-voices-v4",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "070c6725de6ab2e03a4a65d36050490108b6f1ad58e3c703c762b13452703678",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d1c8e02aafb2eabdec067c09fb618c11d9de9162d8edbae4045c071a985a6d10"
+  },
+  "branch": "voice/tiny-voca-3-voices-v4",
+  "head_sha": "2b2b5f9ce2dadba2d0caf6cb3ba3a8bfaea23bb4",
+  "base_sha": "b5ea05ffd16a7272428baa24402fba7729df26b2",
+  "reason": "فرع voice/tiny-voca-3-voices-v4 @ 2b2b5f9، مراجعة مستقلة على الشجرة نفسها. قرار فتحي (٣٠ ديسمبر): الصوت كله tiny-voca على الجهاز، تلات أصوات بس: لبناني (افتراضي) · سعودي · مصري، وشيل KemeTone والفصحى وGemini من أصوات الكلام. اللي اتأكد بالأرقام في index.html: GVOICES=0 · id:'nb'=0 · NativeKemetone=0 · vpk() بتتجاهل nb وkt وgm وgm: · nbEn() وnbEnabled() بيرجّعوا false · صفر كتابة لـaiNabra · مفيش نداء لـnbSpeak جوه speakReply · vlList بترجّع ٣ من arzVoices والافتراضي LEVANTINE من TtsPins.DEFAULT_ID · kemetoneOn stub بترجّع false و٢٨ اسم توافق للأساس v161 · st.temporary موجود وNativeArz.ensure في ٥ مواضع والكلام بيقول للمستخدم إن الصوت مؤقت · TtsChoice بترجّع NONE برسالة «مش منزّل» ومفيش fallback لمحرك تاني · 1435:[ موجود وwasm.proxy=true وaiOrtProxy=0 · مفيش صلاحيات جديدة: AndroidManifest مش متغيّر خالص، وMainActivity +٤٤ سطر كلهم ٥ دوال جسر (ttsEnginesJson/setTtsEngine/ttsRate/setTtsRate/audioSelfTest) كلها ورا isTrustedCaller وكل الدوال اللي بينادوها موجودة في NovaSpeech.java · مفيش مسار فلوس ولا URL جديد في السطور المضافة. تشغيل محلي على 2b2b5f9: native-copy · bridge-registration · arz-speed · nova-arz-voice · nova-fullgate ٣٣/٣٣ · ota-compat-check مقابل v161 · gen-selfmap --check · static-check · download-entrypoints، كلهم نجحوا. حارس الكود على الشجرة بيسقط على الملفين دول بس (PROTECTED_MODIFIED)، وهما اللي الإذن بيغطيهم. سياق مقصود: صوت Gemini لسه موجود في أداة الفويس نوت (nvVoiceNote → gtFetch) وفي Gemini Live؛ تفسير main إن «شيل Gemini» على قايمة أصوات الكلام مش على الأداة دي، فماتلمستش.",
+  "owner_authorization": "فا: «شيل كمتون خالص» + «شيل Gemini والفصحى» + «خلينا في الصوت اللي شغال دلوقتي واللبناني والسعودي» (تيليجرام ٣٠ ديسمبر).",
+  "approval_message_id": "314545136",
+  "approval_message_ids": [
+    "314545136",
+    "314542859"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_ts فاضي عن قصد: معرّفات رسايل فا (314545136 · 314542859) وصلت من main، والمراجع ماعندهوش سجل قناة تيليجرام يتأكد منه وقت الرسالة. البصمتين (070c6725… 2,114,740 بايت · d1c8e02a… 343,099 بايت) حسبهم المراجع بنفسه من الفرع.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-30T23:47:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-30T23:45:00+02:00",
+  "expires_at": "2027-01-30T23:45:00+02:00",
+  "guard": false
+}
