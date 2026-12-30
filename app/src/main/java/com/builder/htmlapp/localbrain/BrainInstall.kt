@@ -38,7 +38,7 @@ data class BrainInstall(
     val label: String
         get() = when (state) {
             BrainModelState.NOT_CONFIGURED -> "مش متظبط: مفيش ملف موديل ولا مسار"
-            BrainModelState.ABSENT -> "الملف مش موجود: محتاج تستورد $fileName"
+            BrainModelState.ABSENT -> "الموديل مش منزّل: دوس زرار تنزيل LiteRT-LM"
             BrainModelState.DOWNLOADING -> "بينزل… $percent٪"
             BrainModelState.PARTIAL -> "نازل جزء ($percent٪) وينفع نكمل"
             BrainModelState.READY -> "جاهز"
@@ -53,7 +53,7 @@ data class BrainInstall(
                         "ده مش ضمان إنه بيشتغل على النسخة دي. مش بيتمسح، " +
                         "والجديد محتاج ${expectedBytes / (1024 * 1024)} ميجا"
                 LegacyIdentity.UNKNOWN ->
-                    "عندك ملف موديل قديم ($legacyMb ميجا) — هيدره سليم، بس بصمته مش في القايمة " +
+                    "عندك ملف موديل قديم ($legacyMb ميجا) — هيدره سليم، لكن بصمته غير متحققة من القائمة " +
                         "الموثّقة، فمش معروف مش تالف. مش بيتمسح، " +
                         "والجديد محتاج ${expectedBytes / (1024 * 1024)} ميجا"
                 else -> "ملف موديل قديم ($legacyMb ميجا) فشل فحصه — مش بيتمسح، ومفيش تنزيل تلقائي"
