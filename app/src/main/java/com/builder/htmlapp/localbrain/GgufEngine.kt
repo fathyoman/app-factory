@@ -396,6 +396,7 @@ class GgufEngine(
         val t0 = System.currentTimeMillis()
         var p = params
         var retried = false
+        var jaisWidened = false
         while (true) {
             val raw = runEngine(e, prompt, tokens, p)
             lastGenerateMs = System.currentTimeMillis() - t0
@@ -409,7 +410,19 @@ class GgufEngine(
                 lastTrimmedChars += dropped * PromptTrim.CHARS_PER_TOKEN
                 log("the native side dropped " + dropped + " more prompt tokens on the last attempt")
             }
-            val text = if (isJaisPin()) K2HorizonPrompt.clean(raw) else Qwen3Prompt.clean(raw)
+            var text = if (isJaisPin()) K2HorizonPrompt.clean(raw) else Qwen3Prompt.clean(raw)
+            /* Jais thinks before it answers, and a reply that runs out of tokens before the thinking
+               block closes used to become EmptyReply - the owner saw an error. Ask once more with more
+               room; if it still never closes, say so in one line. The thinking text is never shown. */
+            if (text.isEmpty() && isJaisPin() && K2HorizonPrompt.unterminated(raw) && !jaisWidened) {
+                jaisWidened = true
+                val wider = (tokens + tokens / 2).coerceAtMost(maxOf(tokens, ceiling()))
+                log("K2 reply ran out while thinking: one more draw with " + wider + " tokens")
+                val second = runEngine(e, prompt, wider, p)
+                lastGenerateMs = System.currentTimeMillis() - t0
+                text = K2HorizonPrompt.clean(second)
+                if (text.isEmpty() && K2HorizonPrompt.unterminated(second)) return K2HorizonPrompt.STILL_THINKING
+            }
             if (text.isEmpty()) throw EmptyReply()
             val verdict = RepeatGuard.inspect(question, text)
             if (!verdict.repeated) { lastRepeat = verdict; return text }
@@ -559,24 +572,40 @@ object K2HorizonPrompt {
         .replace("<ifm|", "< ifm|")
         .replace("</ifm|", "</ ifm|")
 
+    /** The markers that close the thinking block, i.e. that the model stopped thinking. */
+    private val THINK_CLOSE = listOf("</ifm|think>", "</ifm|think_fast>", "</ifm|think_faster>")
+
+    /** The markers that open one. Their presence without a close means the model ran out of room. */
+    private val THINK_OPEN = listOf("<ifm|think>", "<ifm|think_fast>", "<ifm|think_faster>")
+
+    /** What the owner sees when the model never stopped thinking and there is nothing to show. */
+    const val STILL_THINKING = "لسه بيفكر، جرّب تاني"
+
+    /**
+     * True when the reply opened a thinking block and never closed it: the model hit the token ceiling
+     * mid-thought. What reaches this function is generated text only - the prompt is never glued on - so
+     * these markers are the model's own.
+     */
+    fun unterminated(reply: String): Boolean =
+        THINK_OPEN.any { reply.contains(it) } && THINK_CLOSE.none { reply.contains(it) }
+
     fun clean(reply: String): String {
         var out = reply
-        val closing = listOf("</ifm|think>", "</ifm|think_fast>", "</ifm|think_faster>")
-        val closingMatch = closing
+        val closingMatch = THINK_CLOSE
             .map { marker -> marker to out.indexOf(marker) }
             .filter { it.second >= 0 }
             .minByOrNull { it.second }
-        /* The model can run out of tokens while it is still thinking, and then the closing marker never
-           arrives. Answering "" there turned a real answer into EmptyReply, i.e. an error. When the
-           assistant turn did open, what follows it is what the model produced, so that is the answer.
-           With no marker at all there is nothing to cut against, and "" stays the honest answer. */
         out = if (closingMatch != null) {
             out.substring(closingMatch.second + closingMatch.first.length)
         } else {
-            val open = listOf("<|ifm|im_start|>assistant", "<ifm|think>", "<ifm|think_fast>", "<ifm|think_faster>")
+            /* No close marker. If the reply opened a thinking block, the thought is not the answer and
+               the caller retries or says so plainly; with no marker at all there is no wrapper to strip,
+               so the text is the answer itself. */
+            if (unterminated(out)) return ""
+            val open = listOf("<|ifm|im_start|>assistant")
                 .map { marker -> marker to out.indexOf(marker) }
                 .filter { it.second >= 0 }
-                .maxByOrNull { it.second } ?: return ""
+                .maxByOrNull { it.second } ?: return out.trim()
             out.substring(open.second + open.first.length)
         }
         val stops = listOf("<|ifm|im_end|>", "<|ifm|endoftext|>", "<|ifm|im_start|>")
