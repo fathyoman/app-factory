@@ -15,7 +15,7 @@
   - مش بتفتح حسابات ولا بتدفع من غير إذنه
   - مش بتدّعي إنها شافت شاشة أو سمعت صوت وهي مش قادرة
 
-## الأعداد: 20 شاشة · 221 زرار · 18 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
+## الأعداد: 20 شاشة · 222 زرار · 18 جسر · 30 صلاحية · 135 إعداد · 3 موديل · 3 حد
 
 ## الشاشات وأزرارها (20)
 - **vsPanel** (vsPanel) — ut" class="note" style="white-space:pre-wrap;display:none"> حالة الأصوات <div class="
@@ -42,7 +42,7 @@
 - **bkPage** (bkPage) — g-approval .nvt-k{color:#fcd34d} .nvt-f{font-size:12px;color:#e2e8f0;margin-top:6px;white-
   - أزرار: كمّل القراءة
 - **dgBox** (dgBox) — .6s';el.style.background='#1e293b';setTimeout(function(){el.style.background='transparent'
-  - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
+  - أزرار: 👁 شوف معايا، ⛔ بدون نت، '+brEsc(t.title)+' '+brEsc(t.desc)+'، dgAllBtn، '+(DGOPT.heavy?'أعد تشغيل الموديل':'جرّب الموديل (بطيء)')+'، '+rep.label+'، nvCloudMemoryButton
 - **الإعدادات** (settings) — ai-agent/index.html:1931
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، ktDlBtn، ktTestBtn، ktDiagBtn، سجل التشخيص، offBtn، حدّث، حدّث الحالة، toolDel، offChatBtn، liveTr، جرّب، go، حدّث الحالة، امسح، تصدير، امسح، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4304
@@ -54,7 +54,7 @@
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
 
-## كل الأزرار (221)
+## كل الأزرار (222)
 | id | label | handler | where |
 |---|---|---|---|
 | menu | زرار openDrawer | openDrawer() | openDrawer() |
@@ -243,6 +243,7 @@
 | (بلا id) | امسح | brGateRevoke('+r.i+') | امسح |
 | (بلا id) | رجوع | bkBack() | رجوع |
 | (بلا id) | كمّل القراءة | bkMore() | كمّل القراءة |
+| dgAllBtn | جرّب كل حاجة | dgAllRun() | جرّب كل حاجة |
 | (بلا id) | ابعت التقرير | dgSend() | ابعت التقرير |
 | (بلا id) | تصدير | dgExport() | تصدير |
 | (بلا id) | افحص الصوت | audioProbeRun() | افحص الصوت |

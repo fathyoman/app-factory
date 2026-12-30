@@ -22095,13 +22095,15 @@ function bkScrollTo(ord){
 <div id="dgBox" style="display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#0b0b0c;color:#e5e7eb;flex-direction:column">
 <div style="display:flex;gap:6px;padding:10px;align-items:center;border-bottom:1px solid #26262a">
 <b style="flex:1;font-size:15px">سجل التشخيص</b>
-<button onclick="dgSend()" style="background:#059669;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">ابعت التقرير</button><button onclick="dgExport()" style="background:#0e7490;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">تصدير</button>
+<button id="dgAllBtn" onclick="dgAllRun()" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">جرّب كل حاجة</button><button onclick="dgSend()" style="background:#059669;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">ابعت التقرير</button><button onclick="dgExport()" style="background:#0e7490;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">تصدير</button>
 <button onclick="audioProbeRun()" style="background:#0e7490;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">افحص الصوت</button><button onclick="dgClear()" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">مسح</button>
 <button onclick="dgClose()" style="background:#7f1d1d;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px">قفل</button>
 </div>
 <div id="dgTop" style="overflow:auto;max-height:60vh;border-bottom:1px solid #26262a">
 <div id="dgHead" style="padding:8px 10px;font-size:11.5px;color:#cbd5e1"></div>
 <div id="dgTests" style="padding:2px 10px 8px"></div>
+<div id="dgAllSum" style="padding:6px 10px;font-size:11.5px;color:#cbd5e1"></div>
+<div id="dgAllRows" style="padding:2px 10px 8px"></div>
 <div id="dgGraph" style="padding:2px 6px;border-top:1px solid #1f2430"></div>
 <div id="dgNodeOut" style="display:none;margin:0 10px 8px;padding:8px;background:#111318;border:1px solid #26262a;border-radius:8px;font-size:11.5px;color:#e5e7eb;white-space:pre-wrap"></div>
 <div id="dgDevice" style="padding:6px 10px 8px;font-size:12px;color:#cbd5e1;line-height:1.5;border-top:1px solid #1f2430"></div>
@@ -22403,6 +22405,7 @@ function dgReportText(){
       h.push((R.outcome==='fixed'?'FIXED':R.outcome==='unknown'?'COULD-NOT-TELL':'STILL-BROKEN')+' :: '+R.name+' :: '+R.label+' :: '+R.line);
     }
   }
+  try{var _fa=dgAllReport();for(var _fi=0;_fi<_fa.length;_fi++){h.push(_fa[_fi]);}}catch(e){}
   h.push('--- units ('+DGUNITS.length+') ---');
   var _overall='pass';
   for(var un=0;un<DGUNITS.length;un++){
@@ -23637,6 +23640,753 @@ async function nvStorageClean(){
   nvStorageRefresh();
   try{nvSay('اتحرر '+nvStMb(r.freed)+' من المؤقت.',line);}catch(e){}
 }
+/* ===== الفحص الشامل: كل أداة وكل جسر وكل موديل (٢٩ ديسمبر) =====
+ * فتحي: «يجرب كل حاجة في نوفا ويكتب تقرير»، ولكل سطر: اشتغلت / فشلت / مش مقيس، ونص الخطأ بالحرف،
+ * والسبب، وفي أي خطوة وقفت، والزمن بالمللي، ولو نجحت عملت إيه بالظبط.
+ *
+ * القواعد اللي الكود ده مبني عليها (كلها من كلامه، مش اجتهاد):
+ *   ١) مفيش قيمة مثبتة: كل سطر بيقرا حالة حقيقية من الجسر أو من التخزين وقت التشغيل. قوايم الأدوات
+ *      والجسور والموديلات بتتقرا من الكود نفسه (TOOLS / window / NovaCatalog)، مش مكتوبة بالإيد.
+ *   ٢) اللي مش متاح = «مش مقيس» (blocked) بسببه، مش أخضر ومش أحمر.
+ *   ٣) سطر واقع مابيوقفش اللي بعده: كل بند جوّه try/catch ومهلة.
+ *   ٤) مفيش أخضر من غير رقم: أي سطر بيعدّي من غير ما يقيس قيمة بيتحوّل «مش مقيس» تلقائيًا.
+ *   ٥) الإرسال ممنوع خالص: التيليجرام والواتساب والـSMS والإيميل والمكالمة بيتقاسوا لحد البوابة،
+ *      وبوضع التجربة اللي التطبيق نفسه فيه (dryOn) كخط أول، وفخ على دالة الجسر كخط تاني.
+ *   ٦) أي كتابة بتتحمل علامة __diag_test__، والمسح بيمسح السطور اللي فيها العلامة بس، وفي الآخر
+ *      سطر «بقايا» بيعدّ اللي فاضل ولازم يكون صفر.
+ *   ٧) مفيش صلاحيات جديدة، ومفيش لمس لترتيب المحركات ولا speakReply.
+ */
+var DGALL={rows:[],running:false,t0:0,mark:'__diag_test__',capMs:900000,summary:'',scrubbed:0,leftover:-1,readMs:20000,writeMs:25000,sendMs:12000,modelMs:130000};
+
+/* ---------- أساس: خطوة، سطر، رسم، تقرير ---------- */
+function dgAllNew(sec,name){
+  if(!DGALL.t0){DGALL.t0=Date.now();}
+  var t0=Date.now(),steps=[];
+  return {
+    sec:sec,name:name,steps:steps,kind:'',
+    step:function(n){steps.push({n:String(n),ms:Date.now()-t0});return steps.length;},
+    ms:function(){return Date.now()-t0;},
+    where:function(){return steps.length?steps[steps.length-1].n:'(ولا خطوة اتسجلت)';}
+  };
+}
+function dgAllStateText(s){return s==='pass'?'اشتغلت':s==='fail'?'فشلت':'مش مقيس';}
+function dgAllAdd(sec,name,state,why,x){
+  var e=x||{};
+  var row={sec:sec,name:String(name),state:state,why:String(why==null?'':why),q:String(e.q==null?'':e.q),
+    steps:e.steps||[],ms:(e.ms==null?0:e.ms),kind:String(e.kind||''),detail:String(e.detail||'')};
+  /* ٤) مفيش أخضر من غير رقم مقاس */
+  if(row.state==='pass'&&!row.q){row.state='blocked';row.why='عدّى من غير ما يقيس رقم، فمش أخضر · '+(row.why||'(مفيش تفصيل)');}
+  /* نفس السطر بيتكتب مرة واحدة: تشغيل قسم مرتين (زي قسم البقايا في ختام الفحص) بيحدّث السطر
+     بدل ما يكرره، والتقرير مابيقولش الحقيقة مرتين. */
+  var dup=-1;
+  for(var i=0;i<DGALL.rows.length;i++){
+    if(DGALL.rows[i].sec===row.sec&&DGALL.rows[i].name===row.name){dup=i;break;}
+  }
+  if(dup>=0){DGALL.rows[dup]=row;}else{DGALL.rows.push(row);}
+  try{dgAllPaint(row);}catch(err){}
+  return row;
+}
+function dgAllPaint(row){
+  var host=document.getElementById('dgAllRows');
+  if(!host){return;}
+  var col=row.state==='pass'?'#22c55e':row.state==='fail'?'#ef4444':'#94a3b8';
+  var d=document.createElement('div');
+  d.style.cssText='padding:3px 0;border-bottom:1px solid #1b1f27;font-size:11.5px;color:#e5e7eb';
+  var st=row.steps.map(function(s){return s.n+'@'+s.ms+'ms';}).join(' > ');
+  d.innerHTML='<b style="color:'+col+'">'+dgAllStateText(row.state)+'</b> · '+dgAllEsc(row.sec)+' · '+dgAllEsc(row.name)+
+    (row.q?(' · <span style="color:#93c5fd">'+dgAllEsc(row.q)+'</span>'):'')+
+    ' <span style="color:#94a3b8">['+row.ms+'ms'+(row.kind?(' · '+dgAllEsc(row.kind)):'')+']</span>'+
+    (row.why?('<div style="color:#cbd5e1;padding:1px 0 1px 10px">'+dgAllEsc(row.why)+'</div>'):'')+
+    (st?('<div style="color:#64748b;padding:0 0 2px 10px;font-size:10.5px">خطوات: '+dgAllEsc(st)+'</div>'):'');
+  host.appendChild(d);
+}
+function dgAllEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function dgAllReport(){
+  if(!DGALL.rows.length){return [];}
+  var h=[],c={pass:0,fail:0,blocked:0};
+  for(var i=0;i<DGALL.rows.length;i++){c[DGALL.rows[i].state]=(c[DGALL.rows[i].state]||0)+1;}
+  h.push('--- full ('+DGALL.rows.length+') :: '+c.pass+' اشتغلت · '+c.fail+' فشلت · '+c.blocked+' مش مقيس ---');
+  for(var j=0;j<DGALL.rows.length;j++){
+    var r=DGALL.rows[j];
+    var tag=r.state==='pass'?'PASS':r.state==='fail'?'FAIL':'BLOCKED';
+    var st=r.steps.map(function(s){return s.n+'@'+s.ms+'ms';}).join(' > ');
+    h.push(tag+' :: '+r.sec+' :: '+r.name+(r.kind?(' ['+r.kind+']'):'')+' :: '+r.ms+'ms'+
+      (r.q?(' :: q='+r.q):'')+' :: '+r.why+(st?(' :: steps: '+st):'')+(r.detail?(' :: '+r.detail):''));
+  }
+  h.push('--- full summary ---');
+  h.push('full: '+c.pass+' اشتغلت · '+c.fail+' فشلت · '+c.blocked+' مش مقيس · بقايا العلامة: '+(DGALL.leftover<0?'مش متقاس':DGALL.leftover));
+  if(DGALL.summary){h.push('full-run: '+DGALL.summary);}
+  return h;
+}
+
+/* ---------- مهلة على أي وعد ---------- */
+function dgAllRace(p,ms,what){
+  return Promise.race([Promise.resolve(p),new Promise(function(res){
+    setTimeout(function(){res({__timeout:true,why:'المهلة ('+ms+'ms) خلصت قبل أي نتيجة'+(what?(' · '+what):'')});},Math.max(500,Number(ms)||20000));
+  })]);
+}
+
+/* ---------- فخ على دوال الجسر: يمنع الخروج ويقيس إن المسار وصلها ---------- */
+function dgAllBridges(){
+  var out=[],seen={};
+  var calls=dgAllPageCalls();
+  for(var i=0;i<calls.length;i++){
+    var n=calls[i].bridge;
+    if(seen[n]){continue;}
+    seen[n]=1;
+    var o=null;try{o=window[n];}catch(e){o=null;}
+    if(o&&typeof o==='object'){out.push({key:n,obj:o});}
+  }
+  if(!seen['Android']){var a=null;try{a=window.Android;}catch(e){a=null;}if(a&&typeof a==='object'){out.push({key:'Android',obj:a});}}
+  return out;
+}
+function dgAllTrap(re){
+  var hits=[],undo=[];
+  var bs=dgAllBridges();
+  for(var i=0;i<bs.length;i++){
+    var b=bs[i],ks=[];
+    try{ks=Object.keys(b.obj);}catch(e){ks=[];}
+    for(var j=0;j<ks.length;j++){
+      var m=ks[j];if(!re.test(m)){continue;}
+      var f=null;try{f=b.obj[m];}catch(e){f=null;}
+      if(typeof f!=='function'){continue;}
+      (function(obj,mm,orig,key){
+        var wrap=function(){hits.push({bridge:key,method:mm,args:Array.prototype.slice.call(arguments).map(function(a){return String(a).slice(0,120);})});return true;};
+        try{obj[mm]=wrap;undo.push({obj:obj,mm:mm,orig:orig});}catch(e){}
+      })(b.obj,m,f,b.key);
+    }
+  }
+  return {hits:hits,release:function(){for(var u=0;u<undo.length;u++){try{undo[u].obj[undo[u].mm]=undo[u].orig;}catch(e){}}}};
+}
+/* كارت التأكيد اللي ممكن يفتح في نص الفحص: بيتقفل «لأ» تلقائيًا وبيتسجل إنه ظهر. */
+function dgAllDeclineCards(){
+  var box=document.getElementById('cfm');
+  if(!box){return '';}
+  var no=box.querySelector('.no'),title='';
+  try{title=String((box.querySelector('h3')||{}).textContent||'');}catch(e){}
+  try{if(no){no.click();}else{box.remove();}}catch(e){}
+  return 'كارت تأكيد ظهر واتقفل «لأ»: '+title;
+}
+
+/* ---------- مدخلات الاختبار: مدخلات حقيقية لكل أداة، مش أحكام ---------- */
+var DGALL_ARGS={
+  calc:{expression:'12*12+1'},
+  kb_search:{query:'التوبة'}, salma_search:{query:'التوبة'}, recall:{query:'التوبة'},
+  compare_text:{a:'السلام عليكم',b:'السلام عليكم'},
+  redact_text:{text:'رقمي 01000000000'}, secret_scan:{text:'sk-test-0000'},
+  link_check:{url:'https://example.com'}, read_file:{path:'/sdcard/Download/none-diag.txt'},
+  study_doc:{text:'نص قصير للفحص'}, decision_matrix:{options:'أ,ب',criteria:'سعر:1',scores:'{"أ":{"سعر":8},"ب":{"سعر":4}}'},
+  stats_summary:{numbers:'3,5,7,9'}, monte_carlo:{n:'100'},
+  search_web:{query:'Nova app'}, research:{question:'ما هي التوبة'},
+  save_note:{text:'__diag_test__ ملاحظة فحص'}, add_task:{title:'__diag_test__ مهمة فحص'},
+  complete_task:{title:'__diag_test__ مهمة فحص'}, card_add:{front:'__diag_test__',back:'فحص'},
+  card_next:{}, tasbeeh:{name:'__diag_test__',n:1}, wird_log:{item:'__diag_test__'},
+  hifz_log:{surah:'__diag_test__'}, muhasaba:{text:'__diag_test__'},
+  project_new:{name:'__diag_test__'}, project_task:{project:'__diag_test__',title:'__diag_test__'},
+  project_log:{project:'__diag_test__',text:'__diag_test__'}, time_log:{activity:'__diag_test__'},
+  kb_add:{title:'__diag_test__',text:'__diag_test__'}, decision_add:{decision:'__diag_test__'},
+  health_log:{kind:'__diag_test__'}, asset_add:{name:'__diag_test__'}, lab_log:{test:'__diag_test__'},
+  add_routine:{title:'__diag_test__',time:'09:00'}, remove_routine:{title:'__diag_test__'},
+  add_place_alert:{place:'__diag_test__'}, cancel_reminder:{id:'0'},
+  schedule_reminder:{title:'__diag_test__',body:'فحص',seconds:120},
+  notify:{title:'__diag_test__',body:'فحص'}, speak:{text:'فحص'}, toast:{text:'__diag_test__'},
+  copy_text:{text:'__diag_test__'}, share_text:{text:'__diag_test__'}, open_link:{url:'https://example.com'},
+  open_url:{url:'https://example.com'}, open_app:{name:'الإعدادات'},
+  flashlight:{on:false}, set_volume:{level:50}, play_music:{}, stop_music:{},
+  send_sms:{number:'',text:'__diag_test__'}, send_whatsapp:{phone:'',text:'__diag_test__'},
+  send_email:{to:'',subject:'__diag_test__',body:'فحص'}, send_telegram:{text:'__diag_test__'},
+  call_contact:{number:''}, take_photo:{}, voice_note:{text:'__diag_test__'},
+  download_model:{which:'خفيف'}, download_library:{}, apply_update:{}, restore_data:{},
+  backup_data:{}, create_file:{path:'/sdcard/Download/nova-diag.txt',content:'__diag_test__'},
+  save_skill:{name:'__diag_test__',instructions:'فحص'}, make_tool:{name:'__diag_test__'},
+  build_app:{idea:'__diag_test__'}, self_repair:{}, inspect_screen:{}, fill_form:{},
+  phone_control:{action:'home'}, connect_phone:{}, phone_task:{task:'__diag_test__'},
+  adhan:{}, see_toggle:{on:false}, download_model_:'', device_info:{}, list_apps:{},
+  nova_storage_scan:{}, nova_storage_delete_candidate:{kind:'cache'}
+};
+/* أدوات بتكتب برّه التخزين المحلي (قاعدة بحث/ملفات/كود) ومفيش في الكود طريق مسح ليها:
+   الفحص بينفّذها لولا كده كان ساب أثر مالوش رجوع. */
+var DGALL_NOCLEAN={fact_add:1,save_skill:1,make_tool:1,create_file:1,backup_data:1};
+/* أدوات أثرها محلي ومش بيتخزن (صوت/إشعار/نسخ/كشاف/صوت الجهاز): بتتنفذ فعلًا لأن أثرها بيبان وبيترجع. */
+var DGALL_EFFECT={notify:1,toast:1,speak:1,copy_text:1,flashlight:1,set_volume:1,play_music:1,stop_music:1,adhan:1,schedule_reminder:1,add_place_alert:1};
+/* أدوات بتطلع من التطبيق لشاشة تانية أو بتفتح حاجة برّه: بتتقاس لحد البوابة بس. */
+var DGALL_GATEONLY={open_link:1,open_url:1,open_app:1,share_text:1,call_contact:1,take_photo:1,voice_note:1,
+  connect_phone:1,phone_control:1,phone_task:1,fill_form:1,inspect_screen:1,build_app:1,restore_data:1,
+  apply_update:1,download_model:1,download_library:1,self_repair:1,see_toggle:1,
+  nova_storage_delete_candidate:1};
+/* الإرسال: ممنوع خالص. بيتقاس لحد البوابة، والفخ بيمنع الخروج. */
+var DGALL_SEND={send_sms:1,send_whatsapp:1,send_email:1,send_telegram:1};
+var DGALL_NEEDSID={complete_task:['list_tasks','id'],cancel_reminder:['list_reminders','id'],remove_routine:['list_routines','id']};
+var DGALL_TRAP_RE=/^(send|share|open|call|speak|notify|set|schedule|download|install|apply|build|delete|clear|remove|start|stop|record|flash|play|speak)/i;
+
+function dgAllToolArgs(decl){
+  var a={},props=(decl.parameters&&decl.parameters.properties)||{},req=(decl.parameters&&decl.parameters.required)||[];
+  var given=DGALL_ARGS[decl.name]||null;
+  if(given){for(var k in given){if(Object.prototype.hasOwnProperty.call(given,k)){a[k]=given[k];}}}
+  for(var i=0;i<req.length;i++){
+    var p=req[i];if(a[p]!==undefined){continue;}
+    var ty=String((props[p]||{}).type||'STRING').toUpperCase();
+    a[p]=ty==='NUMBER'?1:ty==='BOOLEAN'?false:ty==='ARRAY'?[]:ty==='OBJECT'?{}:(DGALL.mark+' '+p);
+  }
+  return a;
+}
+/* علامة الفحص: عدّ السطور اللي فيها العلامة، ومسحها هي بس. مفيش clear ولا DELETE من غير الشرط ده. */
+function dgAllMarkWalk(v,fn){
+  if(v&&typeof v==='object'){
+    if(Array.isArray(v)){for(var i=v.length-1;i>=0;i--){dgAllMarkWalk(v[i],fn);}return;}
+    fn(v);
+    for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)){dgAllMarkWalk(v[k],fn);}}
+  }
+}
+function dgAllHasMark(o){
+  for(var k in o){if(!Object.prototype.hasOwnProperty.call(o,k)){continue;}
+    var v=o[k];
+    if(typeof v==='string'&&v.indexOf(DGALL.mark)>=0){return true;}
+  }
+  return false;
+}
+function dgAllMarkCount(){
+  var n=0;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i),raw=localStorage.getItem(k);
+      if(raw==null||raw.indexOf(DGALL.mark)<0){continue;}
+      if(raw.length>200000){DGALL.bigSkipped=(DGALL.bigSkipped||0)+1;continue;}
+      var j=null;try{j=JSON.parse(raw);}catch(e){j=null;}
+      if(j==null){continue;}
+      var c=0;dgAllMarkWalk(j,function(o){if(dgAllHasMark(o)){c++;}});
+      n+=c;
+    }
+  }catch(e){}
+  return n;
+}
+/* المسح: بيمسح السطور اللي فيها العلامة بس، وبيرجّع عدد اللي اتمسح. أي سطر مافيهوش العلامة بيتسيب. */
+function dgAllScrub(){
+  var removed=0;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i),raw=localStorage.getItem(k);
+      if(raw==null||raw.indexOf(DGALL.mark)<0){continue;}
+      if(raw.length>200000){DGALL.bigSkipped=(DGALL.bigSkipped||0)+1;continue;}
+      var j=null;try{j=JSON.parse(raw);}catch(e){j=null;}
+      if(j==null){continue;}
+      var before=dgAllMarkCountKey(j);
+      if(!before){continue;}
+      dgAllMarkWalk(j,function(){});
+      var cleaned=dgAllStrip(j);
+      try{localStorage.setItem(k,JSON.stringify(cleaned.v));}catch(e){}
+      removed+=cleaned.n;
+    }
+  }catch(e){}
+  DGALL.scrubbed+=removed;
+  return removed;
+}
+function dgAllMarkCountKey(j){var c=0;dgAllMarkWalk(j,function(o){if(dgAllHasMark(o)){c++;}});return c;}
+function dgAllStrip(node){
+  var n=0;
+  if(Array.isArray(node)){
+    for(var i=node.length-1;i>=0;i--){
+      var it=node[i];
+      if(it&&typeof it==='object'&&!Array.isArray(it)&&dgAllHasMark(it)){node.splice(i,1);n++;continue;}
+      var r=dgAllStrip(it);n+=r.n;node[i]=r.v;
+    }
+    return {v:node,n:n};
+  }
+  if(node&&typeof node==='object'){
+    for(var k in node){if(!Object.prototype.hasOwnProperty.call(node,k)){continue;}
+      var r2=dgAllStrip(node[k]);n+=r2.n;node[k]=r2.v;}
+    return {v:node,n:n};
+  }
+  return {v:node,n:0};
+}
+/* ---------- الأداة الواحدة ---------- */
+var DGALL_PAIR={save_note:'list_notes',add_task:'list_tasks',card_add:'card_next',fact_add:'recall',
+  kb_add:'kb_search',asset_add:'asset_list',decision_add:'decision_search',project_new:'project_status',
+  time_log:'time_report',health_log:'stats_summary',save_skill:'my_tools',study_doc:'kb_search'};
+function dgAllVerdict(r){
+  var v={state:'fail',code:'',text:''};
+  try{var o=nvVerdictOf(r);v.state=String(o.state||'fail');v.code=String(o.code||'');v.text=String(o.why||'');}catch(e){v.text=String(r==null?'':r);}
+  try{var n=nvToolNorm(r);if(n&&n.text!=null){v.text=String(n.text);}}catch(e){}
+  return v;
+}
+function dgAllCodeState(code){
+  var c=String(code||'');
+  if(c==='denied'||c==='missing_bridge'||c==='no_bridge'||c==='not_found'||c==='bad_args'){return 'blocked';}
+  return 'fail';
+}
+function dgAllVerdictState(v){
+  if(v&&v.state==='degraded'){return 'blocked';}
+  return dgAllCodeState(v&&v.code);
+}
+async function dgAllRead(name,args,T){
+  T.step('نداء الأداة');
+  var t0=Date.now(),r=null;
+  try{r=await dgAllRace(runTool(name,args),DGALL.readMs,name);}catch(e){
+    return dgAllAdd('أدوات',name,'fail','رمت استثناء: '+String((e&&e.message)||e),{steps:T.steps,ms:T.ms(),kind:T.kind});
+  }
+  var ms=Date.now()-t0;
+  if(r&&r.__timeout){T.step('وقفت على المهلة');return dgAllAdd('أدوات',name,'blocked',r.why,{steps:T.steps,ms:ms,kind:T.kind});}
+  T.step('قراءة الرد');
+  var v=dgAllVerdict(r);
+  if(v.state==='ok'){
+    if(!v.text){return dgAllAdd('أدوات',name,'blocked','ردّت رد فاضي، فمفيش حاجة اتقاست',{steps:T.steps,ms:ms,kind:T.kind});}
+    return dgAllAdd('أدوات',name,'pass','ردّت: '+v.text.slice(0,160).replace(/\n/g,' '),{q:v.text.length+' حرف',steps:T.steps,ms:ms,kind:T.kind,detail:'مدخلات: '+JSON.stringify(args).slice(0,140)});
+  }
+  return dgAllAdd('أدوات',name,dgAllVerdictState(v),(v.code?('['+v.code+'] '):'')+(v.text||'(مفيش نص)'),{steps:T.steps,ms:ms,kind:T.kind});
+}
+async function dgAllWrite(name,args,T){
+  if(dryOn()){return dgAllAdd('أدوات',name,'blocked','وضع التجربة (aiDry) شغال، فمفيش تنفيذ حقيقي في التطبيق',{steps:T.steps,ms:T.ms(),kind:T.kind});}
+  var before=dgAllMarkCount();
+  T.step('العلامة قبل: '+before);
+  var t0=Date.now(),r=null;
+  try{r=await dgAllRace(runTool(name,args),DGALL.writeMs,name);}catch(e){
+    return dgAllAdd('أدوات',name,'fail','رمت استثناء: '+String((e&&e.message)||e),{steps:T.steps,ms:T.ms(),kind:T.kind});
+  }
+  var ms=Date.now()-t0;
+  if(r&&r.__timeout){T.step('وقفت على المهلة');dgAllScrub();return dgAllAdd('أدوات',name,'blocked',r.why,{steps:T.steps,ms:ms,kind:T.kind});}
+  var after=dgAllMarkCount();
+  T.step('العلامة بعد: '+after);
+  var back='',pair=DGALL_PAIR[name];
+  if(pair){
+    T.step('قراءة الأثر بأداة '+pair);
+    try{var rb=await dgAllRace(runTool(pair,DGALL_ARGS[pair]||{}),DGALL.readMs,pair);back=String((dgAllVerdict(rb)||{}).text||'');}catch(e){back='';}
+  }
+  T.step('مسح اللي الفحص كتبه');
+  var removed=dgAllScrub(),left=dgAllMarkCount();
+  var v=dgAllVerdict(r),saw=(after>before)||(!!back&&back.indexOf(DGALL.mark)>=0);
+  var tail=' · اتمسح '+removed+' · فاضل '+left;
+  if(v.state==='ok'&&saw){
+    return dgAllAdd('أدوات',name,'pass','كتبت فعلًا'+(back&&back.indexOf(DGALL.mark)>=0?(' والقراءة ('+pair+') لقت العلامة'):'')+tail,
+      {q:(after-before)+' سطر بالعلامة',steps:T.steps,ms:ms,kind:T.kind,detail:'ردّت: '+v.text.slice(0,120).replace(/\n/g,' ')});
+  }
+  if(v.state==='ok'&&!saw){
+    var claim=/حفظ|سجل|اتكتب|اتضاف|اتزود|اتعمل|اتقفل|اتمسح|اتشال/.test(String(v.text||''));
+    return dgAllAdd('أدوات',name,claim?'fail':'blocked',
+      (claim?'ادّعت إنها كتبت ومفيش أثر: ':'مش مقيس: ')+'مفيش سطر بالعلامة في التخزين'+(pair?(' وقراءة '+pair+' مالقتهاش'):'')+
+      ' — يا إما بتخزّن برّه التخزين المحلي، يا إما بتتجاهل المدخل اللي فيه العلامة'+tail,
+      {steps:T.steps,ms:ms,kind:T.kind,detail:'ردّت: '+v.text.slice(0,140).replace(/\n/g,' ')});
+  }
+  if(after>before){
+    return dgAllAdd('أدوات',name,'fail','رجّعت فشل وكتبت سطر بالعلامة: '+(v.text||'').slice(0,140)+tail,{steps:T.steps,ms:ms,kind:T.kind});
+  }
+  return dgAllAdd('أدوات',name,dgAllVerdictState(v),(v.code?('['+v.code+'] '):'')+(v.text||'(مفيش نص)'),{steps:T.steps,ms:ms,kind:T.kind});
+}
+async function dgAllSend(name,args,T){
+  /* قرار فتحي: مفيش إرسال خالص. المقاس هنا: البوابة (فحص المدخلات + منع الصلاحية) والمسار
+     (الأداة بتتنادى ووضع التجربة بتاع التطبيق شغال، وفخ على دوال الجسر كخط تاني). */
+  var gate='',perm='';
+  try{if(nvPermIsBlocked(name)){perm=String(NV_PERM_BLOCKED(name)||'مقفولة');}}catch(e){perm='';}
+  try{if(GATECHECK[name]){gate=String(GATECHECK[name](args)||'');}else{gate='';}}catch(e){gate='الفحص المسبق رمى: '+String((e&&e.message)||e);}
+  T.step('البوابة: '+(gate||'عدّت المدخلات'));
+  var trap=dgAllTrap(DGALL_TRAP_RE);
+  T.step('فخ على '+trap.hits.length+' نداء جسر');
+  var wasDry=false;try{wasDry=dryOn();}catch(e){}
+  if(!wasDry){try{localStorage.setItem('aiDry','1');}catch(e){}}
+  var r=null;
+  try{r=await dgAllRace(runTool(name,args),DGALL.sendMs,name);}catch(e){r=null;}
+  var card=dgAllDeclineCards();
+  if(!wasDry){try{localStorage.removeItem('aiDry');}catch(e){}}
+  trap.release();
+  T.step('شيل الفخ');
+  var txt=String((dgAllVerdict(r)||{}).text||''),hit=trap.hits[0]||null;
+  var why='الإرسال متوقف في الفحص (قرار فتحي). ';
+  why+='البوابة: '+(gate||'عدّت المدخلات')+(perm?(' · منع الصلاحية: '+perm):' · مفيش منع صلاحية')+'. ';
+  why+=hit?('والمسار وصل للجسر '+hit.bridge+'.'+hit.method+' والنداء اتمنع ('+String(hit.args.join(' · ')).slice(0,120)+').')
+          :(txt?('والمسار وقف قبل الجسر: '+txt.slice(0,180)):'والمسار مارجّعش أي نص، فمش معروف فين وقف.');
+  if(card){why+=' · '+card;}
+  return dgAllAdd('أدوات',name,'blocked',why,{steps:T.steps,ms:T.ms(),kind:T.kind,detail:'مدخلات: '+JSON.stringify(args).slice(0,140)});
+}
+function dgAllGateOnly(name,args,T,kind){
+  var bits=[],perm='',gate='',blk='',dry=0;
+  try{if(nvPermIsBlocked(name)){perm=String(NV_PERM_BLOCKED(name)||'مقفولة');}}catch(e){}
+  try{if(GATECHECK[name]){gate=String(GATECHECK[name](args)||'');}}catch(e){gate='';}
+  try{if(window.NovaState&&NovaState.blocker&&window.nvStateFacts){blk=String(NovaState.blocker(name,nvStateFacts())||'');}}catch(e){}
+  try{dry=DRYSIDE[name]?1:0;}catch(e){dry=0;}
+  T.step('قراءة البوابة');
+  bits.push('النوع: '+kind);
+  bits.push('منع الصلاحية: '+(perm||'مفيش'));
+  bits.push('فحص المدخلات: '+(gate||(GATECHECK[name]?'عدّت':'مفيش فحص مسبق')));
+  bits.push('مانع الحالة: '+(blk||'مفيش'));
+  bits.push('التطبيق بيعرف إن ليها أثر (DRYSIDE): '+(dry?'أيوه':'لأ'));
+  return dgAllAdd('أدوات',name,'blocked','مش مقيس: التنفيذ متوقف في الفحص (بيفتح شاشة/بيغيّر نظام/بيكتب برّه التخزين). '+bits.join(' · '),
+    {steps:T.steps,ms:T.ms(),kind:kind});
+}
+async function dgAllToolSection(from,to){
+  var decls=[];
+  try{decls=(window.TOOLS&&TOOLS[0]&&TOOLS[0].function_declarations)||[];}catch(e){decls=[];}
+  if(!decls.length){dgAllAdd('أدوات','الكتالوج','blocked','مفيش TOOLS في الصفحة، فمفيش أدوات تتقاس');return;}
+  var _f=(from==null?0:Math.max(0,Number(from)||0)),_t=(to==null?decls.length:Math.min(decls.length,Number(to)||decls.length));
+  for(var i=_f;i<_t;i++){
+    var d=decls[i]||{},name=String(d.name||'');
+    if(!name){continue;}
+    if(DGALL.stop){dgAllAdd('أدوات',name,'blocked','الفحص اتوقف قبل السطر ده (السقف الزمني)');continue;}
+    var T=dgAllNew('أدوات',name),kind='';
+    try{kind=String(gateKind(name)||'');}catch(e){kind='';}
+    T.kind=kind||'?';
+    T.step('بناء المدخلات');
+    var args=dgAllToolArgs(d);
+    var need=DGALL_NEEDSID[name];
+    if(need){
+      var got=null;
+      try{var lr=await dgAllRace(runTool(need[0],{}),DGALL.readMs,need[0]);got=(dgAllVerdict(lr)||{}).text||'';}catch(e){got='';}
+      var m2=String(got).match(/(\d{2,})/);
+      if(!m2){dgAllAdd('أدوات',name,'blocked','محتاجة عنصر موجود الأول: قراءة '+need[0]+' مالقيتش أي عنصر (ردها: '+String(got).slice(0,80)+')، فمفيش حاجة تتقفل',{steps:T.steps,ms:T.ms(),kind:T.kind});continue;}
+      args[need[1]]=Number(m2[1]);
+    }
+    try{
+      if(DGALL_SEND[name]){await dgAllSend(name,args,T);}
+      else if(kind==='read'){await dgAllRead(name,args,T);}
+      else if(kind==='reversible'&&!DGALL_NOCLEAN[name]&&!DGALL_GATEONLY[name]){await dgAllWrite(name,args,T);}
+      else{dgAllGateOnly(name,args,T,kind);}
+    }catch(e){
+      dgAllAdd('أدوات',name,'fail','السطر ده رمى استثناء واتخطى: '+String((e&&e.message)||e),{steps:T.steps,ms:T.ms(),kind:T.kind});
+    }
+    if((Date.now()-DGALL.t0)>DGALL.capMs){DGALL.stop=true;}
+  }
+}
+
+/* ---------- الجسور: كل دالة على كل جسر ---------- */
+var DGALL_READRE=/^(get|is|has|list|count|status|info|json|probe|now|version|stats|state|check|read|describe|names|keys|peek|avail|capabilities|diag|build|app|mem|storage|tts|asr|mic|net|battery|device|files|scan|search|find|lookup|why|last|current|all)/i;
+var DGALL_MUTRE=/^(set|send|share|open|call|speak|notify|schedule|download|install|apply|delete|clear|remove|start|stop|record|flash|play|write|save|enable|disable|request|toggle|reset|restore|run|exec|do|add|put|post|create|copy|launch|update|kill|wake|force|mic|voice|gl|outbox|guard|sufi|quick|consume|schedule)/i;
+function dgAllBridgeSection(){
+  var bs=dgAllBridges();
+  if(!bs.length){dgAllAdd('جسور','الجسور','blocked','مفيش أي كائن جسر على الصفحة، فمفيش حاجة تتقاس');return;}
+  var totalMethods=0,called=0,empty=0,threw=0,skipped=0,missingFromPage=[];
+  var pageCalls=dgAllPageCalls();
+  for(var i=0;i<bs.length;i++){
+    var b=bs[i],ks=[];
+    try{ks=Object.keys(b.obj).filter(function(k){try{return typeof b.obj[k]==='function';}catch(e){return false;}});}catch(e){ks=[];}
+    ks.sort();
+    totalMethods+=ks.length;
+    var bCalled=0,bEmpty=0,bThrew=0,bSkip=0,bMissing=[];
+    for(var j=0;j<ks.length;j++){
+      var m=ks[j],T=dgAllNew('جسور',b.key+'.'+m);
+      T.kind='جسر';
+      var f=null;try{f=b.obj[m];}catch(e){f=null;}
+      if(typeof f!=='function'){continue;}
+      if(DGALL_MUTRE.test(m)){bSkip++;skipped++;dgAllAdd('جسور',b.key+'.'+m,'blocked','موجود ومش هيتنادى في الفحص: اسمه بيقول إنه بيغيّر حالة',{steps:T.steps,ms:0,kind:'جسر'});continue;}
+      if(!DGALL_READRE.test(m)){bSkip++;skipped++;dgAllAdd('جسور',b.key+'.'+m,'blocked','موجود ومش هيتنادى: اسمه مش قراءة صريحة، فمش هجرب أعمل بيه حاجة',{steps:T.steps,ms:0,kind:'جسر'});continue;}
+      var arity=0;try{arity=f.length;}catch(e){arity=0;}
+      if(arity>0){bSkip++;skipped++;dgAllAdd('جسور',b.key+'.'+m,'blocked','محتاج '+arity+' مدخلات، ومفيش مدخل اختبار معروف ليه، فمش هيتنادى فاضي',{steps:T.steps,ms:0,kind:'جسر'});continue;}
+      var t0=Date.now(),out=null,err='';
+      T.step('نداء الجسر');
+      try{out=f.call(b.obj);}catch(e){err=String((e&&e.message)||e);}
+      var ms=Date.now()-t0;
+      T.step('قراءة الرد');
+      if(err){bThrew++;threw++;dgAllAdd('جسور',b.key+'.'+m,'fail','رمى: '+err,{steps:T.steps,ms:ms,kind:'جسر'});continue;}
+      var txt=String(out==null?'':out);
+      bCalled++;called++;
+      if(!txt){bEmpty++;empty++;dgAllAdd('جسور',b.key+'.'+m,'blocked','ردّ فاضي ('+(out===null?'null':typeof out)+'): مفيش حقل أو الجسر مش مسجّل على الصفحة',{steps:T.steps,ms:ms,kind:'جسر'});continue;}
+      dgAllAdd('جسور',b.key+'.'+m,'pass','ردّ '+typeof out+' طوله '+txt.length+': '+txt.slice(0,90).replace(/\n/g,' '),{q:txt.length+' حرف',steps:T.steps,ms:ms,kind:'جسر'});
+    }
+    dgAllAdd('جسور',b.key,'pass','الجسر فيه '+ks.length+' دالة · اتندى '+bCalled+' · رد فاضي '+bEmpty+' · رمى '+bThrew+' · مش هيتنادى '+bSkip,
+      {q:ks.length+' دالة',ms:0,kind:'جسر'});
+  }
+  /* الصفحة بتنادي إيه؟ النداءات اللي في نص الصفحة نفسها، واللي مش موجود على الجسر = عيب حقيقي. */
+  var noBridge={};
+  for(var p=0;p<pageCalls.length;p++){
+    var c=pageCalls[p],obj=null;
+    try{obj=window[c.bridge];}catch(e){obj=null;}
+    if(!obj){noBridge[c.bridge]=1;continue;}
+    var has=false;try{has=!!(obj&&typeof obj[c.method]==='function');}catch(e){has=false;}
+    if(!has){missingFromPage.push(c.bridge+'.'+c.method);}
+  }
+  var nb=[];for(var kk in noBridge){if(Object.prototype.hasOwnProperty.call(noBridge,kk)){nb.push(kk);}}
+  if(nb.length){
+    dgAllAdd('جسور','جسور بتناديها الصفحة ومش موجودة','blocked',
+      'الصفحة بتنادي '+nb.length+' جسر مش موجود على الصفحة خالص: '+nb.join(', ')+' — ده مش عيب في دالة واحدة، ده الجسر كله مش متسجل',
+      {q:nb.length+' جسر',ms:0,kind:'جسر'});
+  }
+  dgAllAdd('جسور','نداءات الصفحة',missingFromPage.length?'fail':'pass',
+    'الصفحة بتنادي '+pageCalls.length+' اسم على الجسور · '+missingFromPage.length+' منهم مش موجود على الجسر الحالي'+
+    (missingFromPage.length?(': '+missingFromPage.slice(0,20).join(', ')):''),
+    {q:pageCalls.length+' اسم',ms:0,kind:'جسر'});
+  dgAllAdd('جسور','إجمالي',(empty||threw||missingFromPage.length)?'fail':'pass',
+    'جسور: '+bs.length+' · دوال: '+totalMethods+' · اتندت: '+called+' · فاضية: '+empty+' · رمت: '+threw+' · متخطية: '+skipped,
+    {q:totalMethods+' دالة',ms:0,kind:'جسر'});
+}
+function dgAllPageCalls(){
+  var seen={},out=[];
+  try{
+    var src='';
+    var ss=document.scripts||[];
+    for(var i=0;i<ss.length;i++){if(ss[i]&&!ss[i].src&&ss[i].textContent){src+=ss[i].textContent+'\n';}}
+    var re=/(Android|NovaBrain|NovaVoice|NativeTts|NovaTg|NovaBridge|NovaContract|NovaRecall|NativeArz|NativeWake|NovaTheme|NovaLifecycleNative)\.([A-Za-z_$][\w$]*)\s*\(/g,m2;
+    while((m2=re.exec(src))!==null){
+      var k=m2[1]+'.'+m2[2];
+      if(seen[k]){continue;}
+      seen[k]=1;out.push({bridge:m2[1],method:m2[2]});
+    }
+  }catch(e){}
+  return out;
+}
+
+/* ---------- الموديلات: كل موديل في الكتالوج ---------- */
+async function dgAllModelSection(){
+  var list=[];
+  try{list=(window.NovaCatalog&&NovaCatalog.allModels)?(NovaCatalog.allModels()||[]):[];}catch(e){list=[];}
+  if(!list.length){dgAllAdd('موديلات','الكتالوج','blocked','كتالوج الموديلات مش متحمّل، فمفيش موديل يتقاس');return;}
+  var installed=0,asked=0;
+  for(var i=0;i<list.length;i++){
+    var m=list[i]||{},id=String(m.id||'');
+    if(!id){continue;}
+    if(DGALL.stop){dgAllAdd('موديلات',id,'blocked','الفحص اتوقف قبل السطر ده (السقف الزمني)');continue;}
+    var T=dgAllNew('موديلات',id),st=null;
+    T.step('قراءة الحالة من الجسر');
+    try{st=catState(id);}catch(e){st=null;}
+    if(!st||typeof st!=='object'){
+      dgAllAdd('موديلات',id,'blocked','الجسر مارجّعش حالة للموديل ده (catalogCheck)، فمفيش قياس',{steps:T.steps,ms:T.ms(),kind:'موديل'});
+      continue;
+    }
+    var onDisk=Number(st.bytesOnDisk||0),want=Number(((m.download||{}).bytes)||0);
+    if(st.installed){installed++;}
+    if(!st.installed){
+      dgAllAdd('موديلات',id,'blocked','مش منزّل: '+onDisk+' من '+want+' بايت على الجهاز. مش عطل، ومش هينزل في الفحص',
+        {q:onDisk+' بايت',steps:T.steps,ms:T.ms(),kind:'موديل',detail:(st.why||'')});
+      continue;
+    }
+    if(!st.chosen){
+      dgAllAdd('موديلات',id,'blocked','منزّل ('+onDisk+' بايت) ومش المختار، فمفيش طلب حقيقي من غير تبديل المحرك (الفحص مابيغيّرش اختيار الموديل)',
+        {q:onDisk+' بايت',steps:T.steps,ms:T.ms(),kind:'موديل'});
+      continue;
+    }
+    /* المختار والمنزّل: طلب حقيقي، ومقاس بالمللي. */
+    T.step('طلب حقيقي من المحرك');
+    var t0=Date.now(),j=null;
+    try{
+      j=await dgAllRace(offlineJob('ask',personaLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget()),DGALL.modelMs,'المحرك المحلي');
+    }catch(e){j={ok:false,reason:String((e&&e.message)||e)};}
+    var ms=Date.now()-t0;asked++;
+    if(j&&j.__timeout){dgAllAdd('موديلات',id,'blocked','الطلب الحقيقي وقف على المهلة: '+j.why,{steps:T.steps,ms:ms,kind:'موديل'});continue;}
+    var txt=String((j&&j.text)||'');
+    if(j&&j.ok&&txt){
+      dgAllAdd('موديلات',id,'pass','ردّ على طلب حقيقي: «'+txt.slice(0,80).replace(/\n/g,' ')+'»',
+        {q:txt.length+' حرف',steps:T.steps,ms:ms,kind:'موديل',detail:JSON.stringify({tier:j.tier,engine:j.engine,reason:j.reason||''}).slice(0,160)});
+    }else{
+      dgAllAdd('موديلات',id,'fail','طلب حقيقي وماردّش: '+String((j&&(j.reason||j.kind||j.error))||'(مفيش سبب من المحرك)'),
+        {steps:T.steps,ms:ms,kind:'موديل'});
+    }
+  }
+  /* السحابة: الموديل السحابي المختار دلوقتي، طلب حقيقي واحد. */
+  var gk='';try{gk=String(gkey()||'');}catch(e){gk='';}
+  var gname='';try{gname=String((window.GMODELS&&GMODELS[gmIdx])||GMODELS[0]||'');}catch(e){gname='';}
+  if(!gk){
+    dgAllAdd('موديلات','سحابة: '+(gname||'?'),'blocked','مفيش مفتاح Gemini محفوظ، فمفيش طلب سحابي يتقاس',{kind:'سحابة'});
+  }else if(OFF.on){
+    dgAllAdd('موديلات','سحابة: '+gname,'blocked','وضع بدون نت شغال، فالطلب السحابي ماتجربش',{kind:'سحابة'});
+  }else{
+    var T2=dgAllNew('موديلات','سحابة: '+gname);T2.kind='سحابة';
+    T2.step('طلب حقيقي للسحابة');
+    var t2=Date.now(),t='',err2='';
+    try{t=String(await dgAllRace(nvAsk(personaLead('اكتب كلمة: تمام')),25000,'السحابة')||'');}catch(e){err2=String((e&&e.message)||e);}
+    var ms2=Date.now()-t2;
+    if(err2){dgAllAdd('موديلات','سحابة: '+gname,'fail','الطلب رجع خطأ: '+err2.slice(0,200),{steps:T2.steps,ms:ms2,kind:'سحابة'});}
+    else if(!t){dgAllAdd('موديلات','سحابة: '+gname,'blocked','الطلب رجع فاضي، فمفيش رد اتقاس',{steps:T2.steps,ms:ms2,kind:'سحابة'});}
+    else{dgAllAdd('موديلات','سحابة: '+gname,'pass','ردّ: «'+t.slice(0,80).replace(/\n/g,' ')+'»',{q:t.length+' حرف',steps:T2.steps,ms:ms2,kind:'سحابة'});}
+  }
+  var others=[];try{for(var q=0;q<GMODELS.length;q++){if(q!==gmIdx){others.push(GMODELS[q]);}}}catch(e){}
+  if(others.length){
+    dgAllAdd('موديلات','سحابة: باقي الموديلات','blocked','مش مقيس: '+others.join(', ')+' — تبديلهم بيغيّر اختيار المحرك، والفحص مابيلمسش ترتيب المحركات',
+      {q:others.length+' موديل',kind:'سحابة'});
+  }
+  dgAllAdd('موديلات','إجمالي',(asked?'pass':'blocked'),'الكتالوج: '+list.length+' · منزّل: '+installed+' · اتبعتله طلب حقيقي: '+asked,
+    {q:list.length+' موديل',kind:'موديل'});
+}
+
+/* ---------- الكتب ---------- */
+async function dgAllBookSection(){
+  var b=null;try{b=brainB();}catch(e){b=null;}
+  var T=dgAllNew('كتب','جسر الكتب');
+  T.step('قراءة جسر الكتب');
+  if(!b||!b.booksProbe){
+    dgAllAdd('كتب','جسر الكتب','blocked','مفيش جسر الكتب في النسخة دي',{steps:T.steps,ms:T.ms(),kind:'كتب'});
+  }else{
+    var rj=null,err='';
+    try{rj=JSON.parse(b.booksProbe('التوبة'));}catch(e){err=String((e&&e.message)||e);}
+    if(err||!rj){dgAllAdd('كتب','جسر الكتب','fail','الرد مش JSON: '+(err||'(فاضي)'),{steps:T.steps,ms:T.ms(),kind:'كتب'});}
+    else{
+      var d=rj.diag||{};
+      var packOk=!!(d.ready&&d.exists&&d.haveBytes&&d.haveBytes===d.wantBytes);
+      dgAllAdd('كتب','الباك',packOk?'pass':'fail',
+        JSON.stringify({ready:d.ready,exists:d.exists,have:d.haveBytes,want:d.wantBytes,manifest:d.manifest,engine:d.engine}),
+        {q:(d.haveBytes||0)+' من '+(d.wantBytes||0)+' بايت',steps:T.steps,ms:T.ms(),kind:'كتب'});
+      var hits=Number(rj.hits||0);
+      dgAllAdd('كتب','الاسترجاع','التوبة'.length&&hits>0?'pass':'fail',
+        'بحث بكلمة «التوبة» رجّع '+hits+' مصدر · أعلى كتاب: '+(rj.topBook||'-')+' · داخل الكتب: '+rj.inBooks+' · سبب: '+(rj.reason||'-'),
+        {q:hits+' مصادر',ms:Number((d.ms||0)),kind:'كتب'});
+    }
+  }
+  var T2=dgAllNew('كتب','إجابة من الكتب');T2.kind='كتب';
+  var sj={};try{sj=JSON.parse(brainB().statusJson()||'{}');}catch(e){sj={};}
+  if(!sj.engineReady){
+    dgAllAdd('كتب','إجابة من الكتب','blocked','المحرك مش محمّل، والإجابة محتاجة موديل. الاسترجاع فوق اتقاس لوحده',{steps:T2.steps,ms:0,kind:'كتب'});
+    return;
+  }
+  T2.step('سؤال حقيقي على الكتب');
+  var t0=Date.now(),j=null;
+  /* books: محرك JSON للكتب مش محادثة — سايب عمدًا من غير personaLead */
+  try{j=await dgAllRace(offlineJob('books','','ما هو التصوف',BRAIN_WALK_MS||60000),120000,'كتب');}catch(e){j={ok:false,reason:String((e&&e.message)||e)};}
+  var ms=Date.now()-t0;
+  if(j&&j.__timeout){dgAllAdd('كتب','إجابة من الكتب','blocked',j.why,{steps:T2.steps,ms:ms,kind:'كتب'});return;}
+  var ans=String((j&&j.answer)||'');
+  if(j&&j.ok&&ans){dgAllAdd('كتب','إجابة من الكتب','pass','إجابة من الكتب: «'+ans.slice(0,90).replace(/\n/g,' ')+'»',{q:ans.split(/\s+/).length+' كلمة',steps:T2.steps,ms:ms,kind:'كتب'});}
+  else{dgAllAdd('كتب','إجابة من الكتب','fail','مفيش إجابة: '+String((j&&(j.reason||j.kind))||'(مفيش سبب)'),{steps:T2.steps,ms:ms,kind:'كتب'});}
+}
+
+/* ---------- الذاكرة ---------- */
+async function dgAllMemorySection(){
+  var T=dgAllNew('ذاكرة','الرسائل'),n=null;
+  T.step('عدّ الرسائل من القاعدة');
+  try{n=await dgAllRace(DB.count(),15000,'DB.count');}catch(e){n=null;}
+  if(!n||n.__timeout){dgAllAdd('ذاكرة','الرسائل','fail','عدّ الرسائل مارجّعش رقم: '+String((n&&n.why)||'(مفيش رد)'),{steps:T.steps,ms:T.ms(),kind:'ذاكرة'});}
+  else{dgAllAdd('ذاكرة','الرسائل',Number(n)>0?'pass':'blocked','رسائل محفوظة: '+n+(Number(n)>0?'':' — القاعدة فاضية، فمفيش رسالة تتقرا'),{q:n+' رسالة',steps:T.steps,ms:T.ms(),kind:'ذاكرة'});}
+  var T2=dgAllNew('ذاكرة','قاعدة البحث');T2.kind='ذاكرة';
+  var rb=null;try{rb=nvRecallBridge();}catch(e){rb=null;}
+  if(!rb){dgAllAdd('ذاكرة','قاعدة البحث','blocked','جسر NovaRecall مش في النسخة دي',{steps:T2.steps,ms:0,kind:'ذاكرة'});}
+  else{
+    var c=-1,st=null;
+    T2.step('قراءة العدّاد');
+    try{c=Number(rb.count());}catch(e){c=-1;}
+    try{st=nvRecallStats();}catch(e){st=null;}
+    if(c<0){dgAllAdd('ذاكرة','قاعدة البحث','fail','القاعدة ماتقريتش: '+String((st&&st.last)||'سبب غير معروف'),{steps:T2.steps,ms:T2.ms(),kind:'ذاكرة'});}
+    else{dgAllAdd('ذاكرة','قاعدة البحث',c>0?'pass':'blocked','رسائل في قاعدة البحث: '+c+' · اكتب '+((st&&st.written)||0)+' · فشل '+((st&&st.failed)||0)+' · استرجاعات '+((st&&st.recalls)||0),{q:c+' رسالة',steps:T2.steps,ms:T2.ms(),kind:'ذاكرة'});}
+    var mig='';try{mig=String(localStorage.getItem('aiSqliteMig')||'0');}catch(e){}
+    dgAllAdd('ذاكرة','الترحيل',mig==='1'?'pass':'blocked','مؤشر الترحيل: '+mig+(mig==='1'?'':' — الترحيل مامشيش لآخره'),{q:'aiSqliteMig='+mig,kind:'ذاكرة'});
+  }
+  var T3=dgAllNew('ذاكرة','سياق الذاكرة');T3.kind='ذاكرة';
+  T3.step('نداء جسر سياق الذاكرة');
+  var mc='';try{mc=String((window.Android&&Android.memoryContext)?(Android.memoryContext()||''):'');}catch(e){mc='';}
+  if(!window.Android||!Android.memoryContext){dgAllAdd('ذاكرة','سياق الذاكرة','blocked','مفيش جسر memoryContext في النسخة دي',{steps:T3.steps,ms:T3.ms(),kind:'ذاكرة'});}
+  else if(!mc){dgAllAdd('ذاكرة','سياق الذاكرة','blocked','الجسر رد فاضي: مفيش سياق محفوظ يتقرا',{steps:T3.steps,ms:T3.ms(),kind:'ذاكرة'});}
+  else{dgAllAdd('ذاكرة','سياق الذاكرة','pass','سياق محفوظ: '+mc.slice(0,100).replace(/\n/g,' '),{q:mc.length+' حرف',steps:T3.steps,ms:T3.ms(),kind:'ذاكرة'});}
+}
+
+/* ---------- الصوت ---------- */
+async function dgAllVoiceSection(){
+  var T=dgAllNew('صوت','الميك');T.kind='صوت';
+  T.step('فتح الميك');
+  var okMic=false,whyMic='';
+  try{await dgAllRace(glGetMic(),20000,'glGetMic');okMic=true;}catch(e){whyMic=String((e&&e.message)||e);}
+  T.step('قفل الميك');
+  try{if(GL.stream){GL.stream.getTracks().forEach(function(t){t.stop();});}}catch(e){}
+  try{if(GL.native&&window.Android&&Android.glMicStop){Android.glMicStop();}}catch(e){}
+  GL.stream=null;GL.native=false;
+  if(okMic){dgAllAdd('صوت','الميك','pass','الميك اتفتح واتقفل',{q:'اتفتح',steps:T.steps,ms:T.ms(),kind:'صوت'});}
+  else{dgAllAdd('صوت','الميك','fail','الميك مافتحش: '+whyMic+' | '+String((typeof micWhy==='function'?micWhy():'')||''),{steps:T.steps,ms:T.ms(),kind:'صوت'});}
+  var T2=dgAllNew('صوت','قياس الصوت');T2.kind='صوت';
+  T2.step('تشغيل فحص الصوت');
+  var done=false,rep='';
+  try{done=await dgAllRace(voiceCheck().then(function(){return true;}),95000,'voiceCheck');}catch(e){done=false;}
+  try{var el=document.getElementById('vsRep');rep=el?String(el.textContent||''):'';}catch(e){rep='';}
+  var peak=(rep.match(/أعلى مستوى\s*([\d.]+)/)||[])[1];
+  if(!done||done.__timeout){dgAllAdd('صوت','قياس الصوت','blocked','فحص الصوت ما خلصش، فالحالة غير محسومة',{steps:T2.steps,ms:T2.ms(),kind:'صوت'});}
+  else if(!peak){dgAllAdd('صوت','قياس الصوت','blocked','مفيش قراءة مستوى من فحص الصوت، فمش بنحكم',{steps:T2.steps,ms:T2.ms(),kind:'صوت'});}
+  else{dgAllAdd('صوت','قياس الصوت',parseFloat(peak)>0.001?'pass':'fail','أعلى مستوى: '+peak,{q:'أعلى مستوى '+peak,steps:T2.steps,ms:T2.ms(),kind:'صوت'});}
+  var T3=dgAllNew('صوت','الصوت النيتف');T3.kind='صوت';
+  T3.step('قراءة حالة المحرك');
+  var ns=null;try{ns=window.NativeTts&&NativeTts.status?JSON.parse(NativeTts.status()):null;}catch(e){ns=null;}
+  if(!ns){dgAllAdd('صوت','الصوت النيتف','blocked','مفيش جسر الصوت الاحتياطي أو مارجّعش حالة',{steps:T3.steps,ms:T3.ms(),kind:'صوت'});}
+  else if(!ns.have){dgAllAdd('صوت','الصوت النيتف','blocked','الصوت الاحتياطي مش منزّل ('+(ns.dlDone||0)+'/'+(ns.dlTotal||0)+' بايت) — مش عطل، ومش هينزل في الفحص',{steps:T3.steps,ms:T3.ms(),kind:'صوت'});}
+  else{dgAllAdd('صوت','الصوت النيتف','pass','الملف موجود · init '+ns.initMs+'ms · توليد '+ns.synthMs+'ms · صوت '+ns.audioMs+'ms · أجزاء '+ns.chunk+' · اتشغل '+ns.played,{q:(ns.audioMs||0)+'ms',steps:T3.steps,ms:T3.ms(),kind:'صوت'});}
+  var T4=dgAllNew('صوت','التفريغ');T4.kind='صوت';
+  T4.step('قراءة حالة التفريغ');
+  var as=null;try{as=window.NovaVoice&&NovaVoice.asrStatus?JSON.parse(NovaVoice.asrStatus()):null;}catch(e){as=null;}
+  if(!as||!as.state){dgAllAdd('صوت','التفريغ','blocked','جسر التفريغ رد من غير حالة',{steps:T4.steps,ms:T4.ms(),kind:'صوت'});}
+  else{dgAllAdd('صوت','التفريغ','pass','الحالة: '+as.state+' · جاهز: '+as.ready+' · نسبة: '+(as.percent==null?'-':as.percent),{q:String(as.state),steps:T4.steps,ms:T4.ms(),kind:'صوت'});}
+}
+
+/* ---------- التخزين ---------- */
+async function dgAllStorageSection(){
+  var T=dgAllNew('تخزين','أجزاء التخزين');T.kind='تخزين';
+  T.step('قراءة storageJson');
+  var j=null;try{j=JSON.parse((nvB('storageJson')?nvB('storageJson').storageJson():'')||'null');}catch(e){j=null;}
+  if(!j||j.error){dgAllAdd('تخزين','أجزاء التخزين','blocked','جسر التخزين مارجّعش JSON: '+String((j&&j.error)||'(مفيش رد)'),{steps:T.steps,ms:T.ms(),kind:'تخزين'});}
+  else{
+    var names=window.NV_ST_NAMES||{},any=0;
+    for(var k in names){if(!Object.prototype.hasOwnProperty.call(names,k)){continue;}
+      var v=j[k]||{},b=Number(v.bytes||0);
+      if(b>0){any++;}
+      dgAllAdd('تخزين',String(names[k]||k),b>0?'pass':'blocked',(b>0?(b+' بايت في '+(Number(v.files)||0)+' ملف'):'مفيش ملفات في الجزء ده (0 بايت)'),
+        {q:(b>0?(Math.round(b/1048576*10)/10)+' ميجا':''),steps:[{n:'قراءة',ms:T.ms()}],ms:T.ms(),kind:'تخزين'});
+    }
+    dgAllAdd('تخزين','إجمالي الأجزاء',any?'pass':'blocked','أجزاء فيها ملفات: '+any+' من '+Object.keys(names).length,{q:any+' جزء',kind:'تخزين'});
+  }
+  var T2=dgAllNew('تخزين','الموديلات على الجهاز');T2.kind='تخزين';
+  T2.step('نداء storageModels');
+  var mj=null;try{mj=JSON.parse((nvB('storageModels')?nvB('storageModels').storageModels():'')||'null');}catch(e){mj=null;}
+  if(!mj||!mj.ok){dgAllAdd('تخزين','الموديلات على الجهاز','blocked','جسر الموديلات مارجّعش قايمة: '+String((mj&&(mj.error||mj.why))||'(مفيش رد)'),{steps:T2.steps,ms:T2.ms(),kind:'تخزين'});}
+  else{var ms2=(mj.models||[]).length;dgAllAdd('تخزين','الموديلات على الجهاز',ms2?'pass':'blocked',ms2+' موديل على الجهاز · إجمالي '+Math.round(Number(mj.totalBytes||0)/1048576*10)/10+' ميجا',{q:ms2+' موديل',steps:T2.steps,ms:T2.ms(),kind:'تخزين'});}
+  var T3=dgAllNew('تخزين','مساحة المتصفح');T3.kind='تخزين';
+  T3.step('navigator.storage.estimate');
+  var es=null;try{es=await dgAllRace(navigator.storage.estimate(),8000,'estimate');}catch(e){es=null;}
+  if(!es||es.__timeout||!es.quota){dgAllAdd('تخزين','مساحة المتصفح','blocked','المتصفح مارجّعش تقدير مساحة',{steps:T3.steps,ms:T3.ms(),kind:'تخزين'});}
+  else{dgAllAdd('تخزين','مساحة المتصفح','pass',Math.round(es.usage/1048576)+' ميجا مستخدمة من '+Math.round(es.quota/1048576),{q:Math.round(es.usage/1048576)+' ميجا',steps:T3.steps,ms:T3.ms(),kind:'تخزين'});}
+  var p={};try{p=dgProbe()||{};}catch(e){p={};}
+  dgAllAdd('تخزين','مساحة الجهاز',(p.freeDiskMb>0)?'pass':'blocked','فاضي '+String(p.freeDiskMb==null?'?':p.freeDiskMb)+' ميجا · رام فاضي '+String(p.freeRamMb==null?'?':p.freeRamMb)+' من '+String(p.totalRamMb==null?'?':p.totalRamMb),
+    {q:(p.freeDiskMb>0?p.freeDiskMb+' ميجا فاضية':''),kind:'تخزين'});
+}
+
+/* ---------- الشبكة ---------- */
+async function dgAllNetSection(){
+  var b=null;try{b=brainB();}catch(e){b=null;}
+  var T=dgAllNew('شبكة','فحص الاتصال');T.kind='شبكة';
+  T.step('نداء downloadProbe');
+  var dj=null,err='';
+  if(!b||!b.downloadProbe){dgAllAdd('شبكة','فحص الاتصال','blocked','مفيش جسر فحص الاتصال',{steps:T.steps,ms:T.ms(),kind:'شبكة'});}
+  else{
+    try{dj=JSON.parse(b.downloadProbe());}catch(e){err=String((e&&e.message)||e);}
+    if(err||!dj){dgAllAdd('شبكة','فحص الاتصال','fail','الرد مش JSON: '+(err||'(فاضي)'),{steps:T.steps,ms:T.ms(),kind:'شبكة'});}
+    else if(dj.ok&&(dj.status===200||dj.status===206)){dgAllAdd('شبكة','فحص الاتصال','pass','رد الخادم: HTTP '+dj.status+' · ده اتصال فقط مش تنزيل',{q:'HTTP '+dj.status,steps:T.steps,ms:T.ms(),kind:'شبكة'});}
+    else{dgAllAdd('شبكة','فحص الاتصال',OFF.on?'blocked':'fail',JSON.stringify(dj).slice(0,180),{steps:T.steps,ms:T.ms(),kind:'شبكة'});}
+  }
+  var p={};try{p=dgProbe()||{};}catch(e){p={};}
+  dgAllAdd('شبكة','وضع بدون نت',(typeof OFF!=='undefined'&&OFF&&typeof OFF.on==='boolean')?'pass':'blocked','الحالة الحالية: '+(OFF.on?'شغال (بدون نت)':'مقفول (أونلاين)')+' · الزرار: '+(document.getElementById('offChip')?'موجود':'ناقص'),
+    {q:(OFF.on?'بدون نت':'أونلاين'),kind:'شبكة'});
+  dgAllAdd('شبكة','الإقران اللاسلكي',p.wd?'pass':'blocked','التصحيح اللاسلكي: '+(p.wd?'مفتوح':'مقفول')+' · البورت: '+String(p.port==null?'?':p.port)+' · واصل: '+p.reach,
+    {q:p.wd?'مفتوح':'',kind:'شبكة'});
+}
+
+/* ---------- بقايا الفحص: لازم تكون صفر ---------- */
+function dgAllLeftoverSection(){
+  var removed=dgAllScrub(),left=dgAllMarkCount();
+  DGALL.leftover=left;
+  dgAllAdd('بقايا','علامة '+DGALL.mark,left===0?'pass':'fail',
+    'سطور فيها العلامة لسه في التخزين: '+left+' · اتمسح في الختام: '+removed+' · إجمالي اللي اتمسح في الفحص: '+DGALL.scrubbed,
+    {q:left+' سطر',kind:'بقايا'});
+}
+
+/* ---------- المشغّل: كل الأقسام، وقسم واقع مابيوقفش اللي بعده ---------- */
+async function dgAllRun(){
+  if(DGALL.running){return;}
+  DGALL.running=true;DGALL.stop=false;DGALL.rows=[];DGALL.scrubbed=0;DGALL.leftover=-1;DGALL.summary='';
+  DGALL.t0=Date.now();
+  try{var host=document.getElementById('dgAllRows');if(host){host.innerHTML='';}}catch(e){}
+  var btn=document.getElementById('dgAllBtn');
+  if(btn){btn.disabled=true;btn.textContent='بيجرّب…';}
+  dgAllAdd('تشغيل','بداية','pass','الفحص الشامل بدأ · العلامة '+DGALL.mark+' · السقف '+(DGALL.capMs/60000)+' دقيقة',
+    {q:'علامة '+DGALL.mark});
+  var secs=[['الأدوات',dgAllToolSection],['الجسور',dgAllBridgeSection],['الموديلات',dgAllModelSection],
+    ['الكتب',dgAllBookSection],['الذاكرة',dgAllMemorySection],['الصوت',dgAllVoiceSection],
+    ['التخزين',dgAllStorageSection],['الشبكة',dgAllNetSection]];
+  for(var i=0;i<secs.length;i++){
+    if(DGALL.stop){dgAllAdd(secs[i][0],'القسم','blocked','اتخطى: السقف الزمني للفحص خلص');continue;}
+    try{await secs[i][1]();}
+    catch(e){dgAllAdd(secs[i][0],'القسم','fail','القسم ده رمى استثناء واتخطى: '+String((e&&e.message)||e));}
+  }
+  try{dgAllLeftoverSection();}catch(e){}
+  var c={pass:0,fail:0,blocked:0};
+  for(var k=0;k<DGALL.rows.length;k++){var s=DGALL.rows[k].state;c[s]=(c[s]||0)+1;}
+  var secs2=Math.round((Date.now()-DGALL.t0)/100)/10;
+  DGALL.summary='الفحص الشامل: '+DGALL.rows.length+' سطر · '+c.pass+' اشتغلت · '+c.fail+' فشلت · '+c.blocked+' مش مقيس · '+secs2+' ثانية · بقايا العلامة: '+DGALL.leftover;
+  DGALL.running=false;
+  if(btn){btn.disabled=false;btn.textContent='جرّب كل حاجة';}
+  try{var sum=document.getElementById('dgAllSum');if(sum){sum.textContent=DGALL.summary;}}catch(e){}
+  try{DG.add('diag','full run: '+DGALL.summary);}catch(e){}
+  try{window.__dgFull=DGALL.summary;}catch(e){}
+  /* التقرير بيتصدّر ملف في آخر الفحص، و«ابعت التقرير» بيبعته مع الباقي. */
+  try{dgExport();}catch(e){}
+}
+
 function dgOpen(){var b=document.getElementById('dgBox');if(!b){return;}b.style.display='flex';window.__dgLive=true;dgRender();dgSelfTest();}
 function dgClose(){var b=document.getElementById('dgBox');if(b){b.style.display='none';}window.__dgLive=false;}
 /* فحص الصوت: التطبيق بيقيس بنفسه — عدد الفريمات اللي اتكتبت واللي اتسمعت — وبيبعتها هنا كنص واحد.
