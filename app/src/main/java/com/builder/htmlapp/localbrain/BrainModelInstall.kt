@@ -207,8 +207,8 @@ class BrainModelInstall(private val ctx: Context) {
      * Fetch the pinned file over the network. The token is optional: the pinned repo is not gated,
      * so an empty token means no Authorization header at all.
      *
-     * Starts on any connection. A metered connection gets the size said plainly first, and the
-     * download continues: the owner's tap is the decision, not the transport.
+     * The foreground service checks the network policy before calling this method. This method
+     * then resumes from the current .part offset and verifies the pinned file before accepting it.
      */
     fun download(
         token: String,
