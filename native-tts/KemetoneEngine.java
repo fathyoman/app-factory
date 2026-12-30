@@ -5,7 +5,15 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.List;
@@ -35,16 +43,147 @@ public final class KemetoneEngine implements AutoCloseable {
     private final Map<String, Integer> vocab;
     private final float[][] voice;
 
-    public KemetoneEngine(File dir, Map<String, Integer> vocab, float[][] voice) throws OrtException {
+    /**
+     * Opens the three graphs.
+     *
+     * <p>The published weights declare {@code ai.onnx.ml} opset 5 in their header while not using
+     * that domain at all (the producer is {@code onnx.quantize}). ONNX Runtime 1.17, the runtime
+     * sherpa-onnx pins and therefore the one in the APK, refuses a model whose declared opset is
+     * above what it ships, so the graph does not load at all. Before opening, each file is copied
+     * into {@code work} with that single declared byte lowered to 4, and the copy is deleted once
+     * the session holds the graph in memory. The downloaded file itself is never touched, so its
+     * pinned SHA-256 stays valid and nothing has to be downloaded again. A file that already
+     * declares 4, or has no such domain, is opened where it is.
+     */
+    public KemetoneEngine(File dir, File work, Map<String, Integer> vocab, float[][] voice) throws OrtException {
         this.env = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
         opts.setIntraOpNumThreads(2);
         opts.setInterOpNumThreads(1);
-        this.encoder = env.createSession(new File(dir, "encoder_qdq.onnx").getAbsolutePath(), opts);
-        this.head = env.createSession(new File(dir, "dec_head_q.onnx").getAbsolutePath(), opts);
-        this.gen = env.createSession(new File(dir, "dec_gen_q.onnx").getAbsolutePath(), opts);
+        clear(work);
+        File encoderFile = openable(dir, work, "encoder_qdq.onnx");
+        File headFile = openable(dir, work, "dec_head_q.onnx");
+        File genFile = openable(dir, work, "dec_gen_q.onnx");
+        try {
+            this.encoder = env.createSession(encoderFile.getAbsolutePath(), opts);
+            this.head = env.createSession(headFile.getAbsolutePath(), opts);
+            this.gen = env.createSession(genFile.getAbsolutePath(), opts);
+        } finally {
+            drop(encoderFile, dir);
+            drop(headFile, dir);
+            drop(genFile, dir);
+        }
         this.vocab = vocab;
         this.voice = voice;
+    }
+
+    private static final String ML_DOMAIN = "ai.onnx.ml";
+
+    /** Deletes copies left behind by a run that died before the graphs were opened. */
+    public static void clear(File work) {
+        try {
+            File[] fs = work == null ? null : work.listFiles();
+            if (fs != null) {
+                for (File f : fs) { f.delete(); }
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** The file to hand to the runtime: the original, or a patched copy in {@code work}. */
+    private static File openable(File dir, File work, String name) throws OrtException {
+        File src = new File(dir, name);
+        if (!src.isFile() || src.length() == 0L) {
+            throw new OrtException("ملف الموديل مش موجود: " + src.getAbsolutePath());
+        }
+        long at = mlOpsetOffset(src, name);
+        if (at < 0L) {
+            return src;
+        }
+        if (work == null) {
+            throw new OrtException("محتاج مجلد مؤقت أعدّل فيه " + name + "، ومفيش مجلد متاح");
+        }
+        if (!work.isDirectory() && !work.mkdirs() && !work.isDirectory()) {
+            throw new OrtException("مش قادر أعمل مجلد مؤقت: " + work.getAbsolutePath());
+        }
+        File out = new File(work, name);
+        try {
+            copyWithByte(src, out, at, (byte) 4);
+        } catch (IOException e) {
+            throw new OrtException("فشل تجهيز " + name + ": " + e);
+        }
+        return out;
+    }
+
+    /**
+     * The offset of the declared {@code ai.onnx.ml} version byte, or -1 when the header does not
+     * declare that domain or already declares 4 or less.
+     */
+    private static long mlOpsetOffset(File f, String name) throws OrtException {
+        byte[] needle = ML_DOMAIN.getBytes(StandardCharsets.US_ASCII);
+        try (InputStream in = new BufferedInputStream(new FileInputStream(f))) {
+            byte[] buf = new byte[1 << 16];
+            long base = 0L;
+            int matched = 0;
+            boolean tag = false;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                for (int i = 0; i < n; i++) {
+                    byte b = buf[i];
+                    if (matched < needle.length) {
+                        if (b == needle[matched]) {
+                            matched++;
+                            if (matched == needle.length) { tag = true; }
+                        } else {
+                            matched = (b == needle[0]) ? 1 : 0;
+                            tag = false;
+                        }
+                        continue;
+                    }
+                    if (tag) {
+                        tag = false;
+                        if (b == 0x10) { continue; }
+                        matched = 0;
+                        continue;
+                    }
+                    int v = b & 0xff;
+                    if (v == 5) { return base + i; }
+                    if (v > 5) {
+                        throw new OrtException(name + " بيعلن " + ML_DOMAIN + " opset " + v
+                                + " والرنتايم بيفهم لحد 4، ومش عارف أظبطه");
+                    }
+                    matched = 0;
+                }
+                base += n;
+            }
+            return -1L;
+        } catch (IOException e) {
+            throw new OrtException("مش قادر أقرا " + name + ": " + e);
+        }
+    }
+
+    private static void copyWithByte(File src, File dst, long at, byte value) throws IOException {
+        try (InputStream in = new BufferedInputStream(new FileInputStream(src));
+             OutputStream out = new BufferedOutputStream(new FileOutputStream(dst))) {
+            byte[] buf = new byte[1 << 16];
+            long base = 0L;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (base <= at && at < base + n) {
+                    buf[(int) (at - base)] = value;
+                }
+                out.write(buf, 0, n);
+                base += n;
+            }
+        }
+    }
+
+    private static void drop(File f, File dir) {
+        try {
+            if (f == null) { return; }
+            File parent = f.getParentFile();
+            if (parent != null && parent.equals(dir)) { return; }
+            f.delete();
+        } catch (Throwable ignored) { }
     }
 
     /** Samples at {@link KemetoneVoice#SAMPLE_RATE} for one phoneme string. */
