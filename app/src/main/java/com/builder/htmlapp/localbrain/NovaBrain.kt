@@ -586,6 +586,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("litertModelExpectedBytes", litertInstall.expectedBytes)
             out.put("litertModelReady", litertInstall.ready)
             out.put("litertModelDownloading", litertInstall.state == BrainModelState.DOWNLOADING)
+            out.put("litertDownloadActive", ModelDownloadService.isRunningFor(EngineKind.LITERTLM))
             out.put("litertModelFile", litertInstall.fileName)
             out.put("litertModelError", litertInstall.reason)
             /* الملف اللي المحرك المختار بيقراه — مش ملف المحرك التاني. الشاشة كانت بتقرا حالة
