@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>Nova</title>
+<!--NOVA-OTA {"removed":["naturalBtn","geminiVoice","nbStat","natFbBtn","nbBtn","nbDel","الصوت الناعم","الصوت الناعم شغال","رجّع الافتراضي","سجّل إثبات الصوت","شوف التسجيلات","امسح التسجيلات","قيس كل مسارات الصوت"]}-->
 <script>/* ساعة التحميل: من أول بايت لآخر سطر في السكربت الأساسي. الرقم ده بيظهر في الإعدادات،
    عشان «التطبيق تقيل عند الفتح» تبقى قياس على الموبايل بدل إحساس. */
 window.__nvT0=(window.performance&&performance.now)?performance.now():Date.now();
@@ -1364,7 +1365,9 @@ try{nvModelsBoot();}catch(e){}
    الكلام بيبان في الشات بس. */
 setTimeout(function(){try{if(window.NovaInit){NovaInit.onOpen();}}catch(e){}},5000);
 function cleanKey(k){return String(k||'').replace(/[^\x21-\x7E]/g,'');}
-function vpk(){var p=localStorage.getItem('aiVoicePick');if(p!==null&&p!=='kt'){return p;}
+/* ٣٠ ديسمبر: اختيار قديم لصوت اتشال (kt / nb / gm:) مابيتنفذش — بيرجع للأصوات اللي على الجهاز.
+   التبديل بيتكتب مرة واحدة في المتصفح في بلوك التنضيف، واللي كان على الفصحى بيتقاله مرة في قسم الصوت. */
+function vpk(){var p=localStorage.getItem('aiVoicePick');if(p!==null&&p!=='kt'&&p!=='nb'&&p!=='gm'&&String(p).indexOf('gm:')!==0){return p;}
   /* بدون نت: الصوت اللي بيشتغل من غير شبكة هو صوت الجهاز الأصلي (نيتف). لو جاهز، هو الأول،
      قبل أي صوت محتاج مفتاح أو شبكة. */
   try{if(typeof OFF!=='undefined'&&OFF.on&&window.NativeTts){var _nn=nnSt();window.__nnR=!!_nn.ready;if(_nn.ready){return 'nn';}}}catch(e){}
@@ -5351,12 +5354,16 @@ function nvFullAssets(html){
 }
 /* إعلان الشيل من الحزمة نفسها: NOVA-OTA {"removed":["#id","screenId",...]} */
 function nvFullRemoved(html){
-  var out={},m=String(html||'').match(/<!--NOVA-OTA (\{[^}]*\})-->/);
-  if(!m){return out;}
-  var meta=null;
-  try{ meta=JSON.parse(m[1]); }catch(e){ return out; }
-  var list=(meta&&meta.removed)||[];
-  for(var i=0;i<list.length;i++){ out[String(list[i])]=1; }
+  /* ٣٠ ديسمبر: إعلان الشيل بيتكتب في الصفحة نفسها، والبناء بيضيف رأسه في آخر الحزمة.
+     فبنقرا كل الرؤوس اللي في الحزمة ونجمع قوايم removed بتاعتها، بدل أول واحد بس. */
+  var out={},re=/<!--NOVA-OTA (\{[^}]*\})-->/g,m;
+  var s=String(html||'');
+  while((m=re.exec(s))){
+    var meta=null;
+    try{ meta=JSON.parse(m[1]); }catch(e){ continue; }
+    var list=(meta&&meta.removed)||[];
+    for(var i=0;i<list.length;i++){ out[String(list[i])]=1; }
+  }
   return out;
 }
 /* الماركب الساكن بس: بنشيل محتوى كل سكربت. النسخة الشغالة بتتقري من DOM بعد ما اشتغلت،
@@ -5665,7 +5672,9 @@ function nvOtaHeadOf(html){
   var s=String(html||'');
   /* بحث بمواضع مش بتعبير نمطي: التعبير اللي فيه أقواس مربعة معقوفة بيلخبط أي قارئ بيعدّ
      الأقواس (زي أدوات التست والخريطة)، والرأس ده بسيط أصلاً. */
-  var at=s.indexOf('<!--NOVA-OTA');
+  /* ٣٠ ديسمبر: الصفحة بتحمل رأس إعلان الشيل في أولها، والبناء بيضيف رأسه في آخر الحزمة.
+     الرأس المعتمد للنسخة هو الأخير، مش الأول. */
+  var at=s.lastIndexOf('<!--NOVA-OTA');
   if(at<0){return null;}
   var end=s.indexOf('-->',at);
   if(end<0){return null;}
@@ -7858,6 +7867,9 @@ window.__novaSelfQuestions=async function(){
    يسأل «إيه الجديد» يروح للبنود المتولّدة من الكوميتات، ولو مش موجودة يقول «مش متأكد». */
 var NOVA_NOTES_ALIAS={1308:1307, /* 1311 مش بيلد موبايل: ده رقم الشحنة اللي بيسافر عليها التحديث الصغير اللي جوّه 1310 (1310.1)، فبنوده هي بنود 1310 نفسها. الرقم بيكبر عن النسخة المثبتة عشان الشل ميرفضش الشحنة. */1311:1310,/* 1315 مش بيلد موبايل: ده base الشحنة v24 اللي اتبنت فوق 1314 (1314.11)، فبنوده هي بنود 1314 نفسها. */1315:1314};
 var NOVA_NOTES={
+1436:[
+   {t:'اتشال من التطبيق: صوت KemeTone، والفصحى (Nabra)، وصوت Gemini — الصوت كله بقى tiny-voca على الجهاز (لبناني افتراضي، سعودي، مصري). والأزرار اللي كانت بتخصهم اتشالت: «الصوت الناعم شغال»، «رجّع الافتراضي»، «سجّل إثبات الصوت»، «شوف التسجيلات»، «امسح التسجيلات»، «قيس كل مسارات الصوت» — أي جهاز عليه اختيار قديم بيتحوّل لأول صوت متثبت، وبيتقوله مرة في قسم الصوت',try:'افتح قسم الصوت — التلاتة tiny-voca، ومفيش زرار KemeTone ولا فصحى ولا Gemini'},
+ ],
 1435:[
    {t:'الموديل المحلي بقى يعرف يطلب أدوات: البرومبت بيتبني بصيغة Qwen3.5 الرسمية، والرد بيتقرأ ويترجم لأداة تتنفّذ، ونتيجتها بترجع للموديل يكمّل، والموديل الصغير Qwen3.5 0.8B بقى ظاهر في قائمة الموديلات، والتطبيق بقى يرشّح الأنسب على حسب الرام الفاضية مش الكلية',try:'افتح المدير المحلي ونزّل Qwen3.5 0.8B، وبعدين جرّب /tool واطلب منه حاجة بسيطة زي فتح تطبيق'}
 ],
@@ -12473,9 +12485,7 @@ function toggleMic(){openLive();}
 /* صوت Gemini الناعم اتشال بقرار فا (٢٠٢٦-١٢-٣٠): مفيش صوت سحابي، الصوت كله tiny-voca على الجهاز. */
 var naturalOn=false;
 function renderNatural(){
-  var b=document.getElementById('naturalBtn');
-  b.textContent=naturalOn?'الصوت الناعم شغال':'الصوت الناعم مقفول';
-  b.style.background=naturalOn?'#059669':'#334155';
+  /* زرار «الصوت الناعم» اتشال مع صوت Gemini (٣٠ ديسمبر)، فمفيش عنصر نرسمه. الدالة باقية للنداءات القديمة. */
 }
 function toggleNatural(){
   /* اتشال: مفيش تحويل لصوت Gemini — الدالة باقية عشان أي نداء قديم مايقعش. */
@@ -12530,7 +12540,6 @@ function speakReply(text){
        watchdog is cleared here and sized to the text, not left at a fixed 15 s. */
     clearTimeout(speakWatch);speakWatch=setTimeout(function(){addStep('الصوت النيتف ما خلصش في وقته: '+String(text||'').length+' حرف');},voiceBudget(text));
     nnSpeak(text);return;}if(nsx.have&&!nsx.loading){NativeTts.init();}addStep('صوت الجهاز لسه بيجهّز، بتكلم بصوت تاني المرة دي.');}catch(e){addStep('صوت الجهاز فشل: '+(e&&e.message||e));}}
-  if(!nbSkip&&window.nbEnabled&&nbEnabled()){nbSpeak(text).catch(function(e){addStep('الصوت بدون إنترنت وقف ('+(e&&e.message||e)+')، بحوّل لصوت Gemini');nbSkip=true;try{speakReply(text);}finally{nbSkip=false;}});return;}
   var gk=gkey();
   try{window.vsNotice&&vsNotice();}catch(e){}
   var gtOff=(window.GT&&GT.until&&Date.now()<GT.until);
@@ -12637,17 +12646,15 @@ var NOVA_STYLE='warm, soft and natural, like a friendly person chatting with a c
 function cloudVoice(){try{return localStorage.getItem('aiGeminiVoice')||'Sulafat';}catch(e){return 'Sulafat';}}
 function cloudStyle(){try{return localStorage.getItem('aiGeminiStyle')||'warm, soft and natural, like a friendly person chatting with a close friend, gentle and intimate, relaxed pace, never a broadcast or newsreader tone';}catch(e){return 'warm, soft and natural, like a friendly person chatting with a close friend, gentle and intimate, relaxed pace, never a broadcast or newsreader tone';}}
 (function(){
-  var gv=document.getElementById('geminiVoice');
   /* مرة واحدة: بنثبّت الصوت اللي فتحي اختاره، حتى لو الجهاز كان محفوظ عليه صوت قديم. */
   try{if(!localStorage.getItem('aiVoiceSeedSulafat')){localStorage.setItem('aiGeminiVoice',NOVA_VOICE);localStorage.setItem('aiVoiceSeedSulafat','1');}}catch(e){}
-  gv.value=cloudVoice();
   var gs=document.getElementById('geminiStyle');
   if(gs){gs.value=cloudStyle();gs.oninput=function(){try{localStorage.setItem('aiGeminiStyle',gs.value);}catch(e){}};}
-  gv.onchange=function(){localStorage.setItem('aiGeminiVoice',gv.value);if(window.Android){speakReply('أهلا يا فتحي، دي نبرة صوتي الجديدة. عاجباك؟');}};
-  document.getElementById('deviceVoice').onchange=function(){
+  var dv=document.getElementById('deviceVoice');
+  if(dv){dv.onchange=function(){
     var v=this.value;localStorage.setItem('aiDeviceVoice',v);
     if(window.Android&&Android.setTtsVoice){Android.setTtsVoice(v);}
-  };
+  };}
 })();
 /* أصوات الجهاز: مصدر واحد، ونداء واحد للجسر.
    يوم ٢٣ ديسمبر الإعدادات كانت بتشنّج: فتحة واحدة كانت بتنادي Android.listArabicVoices أربع مرات،
@@ -17909,7 +17916,7 @@ function nbDb(){return new Promise(function(res,rej){var r=indexedDB.open('nabra
 function nbGet(k){return nbDb().then(function(db){return new Promise(function(res,rej){var q=db.transaction('f').objectStore('f').get(k);q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};});});}
 function nbPut(k,v){return nbDb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};});});}
 function nbDelAll(){return nbDb().then(function(db){return new Promise(function(res){var t=db.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=function(){res();};});});}
-function nbStat(t){var e=document.getElementById('nbStat');if(e){e.textContent=t;}}
+function nbStat(){}
 /* الفصحى (Nabra) خرجت من قايمة الأصوات بقرار فا (٢٠٢٦-١٢-٣٠)، فمابقتش تتكلم حتى لو الإعداد القديم لسه في المتصفح. */
 function nbEnabled(){return false;}
 async function nbDownload(){
@@ -17928,7 +17935,6 @@ async function nbDownload(){
     }
     nbStat('اتنزّل. بجهّز الصوت...');NB.have=true;
     try{await nbSetup();}catch(e2){nbStat('اتنزّل بس تجهيز الصوت فشل ('+NB.err+'). دوس "فحص الأصوات" تحت.');NB.busy=false;nbRender();return;}
-    localStorage.setItem('aiNabra','1');
     nbStat('الصوت بدون إنترنت جاهز وشغال.');
   }catch(e){nbStat('فشل التنزيل: '+(e&&e.message||e)+'. جرب تاني على واي فاي.');}
   NB.busy=false;nbRender();
@@ -18430,7 +18436,7 @@ function nnSpeak(text){
 }
 function natReady(){try{if(!window.NativeTts){return false;}var x=JSON.parse(NativeTts.status());return !!x.ready;}catch(e){return false;}}
 function natFbTog(){localStorage.setItem('aiNatFB',natFbOn()?'0':'1');natFbShow();}
-function natFbShow(){var b=document.getElementById('natFbBtn');if(b){b.textContent=natFbOn()?'الصوت الاحتياطي شغال (دوس لإيقافه)':'الصوت الاحتياطي مقفول (دوس لتشغيله)';b.style.background=natFbOn()?'#059669':'#334155';}}
+function natFbShow(){}
 function stripSetEmoji(){
   try{var root=document.getElementById('settings');if(!root){return;}
   var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),n,re=/[\u{1F000}-\u{1FFFF}\uFE0F\u2699]/gu;
@@ -18477,28 +18483,19 @@ function clearSavedKey(storeKey,inputId){
 }
 window.clearSavedKey=clearSavedKey;
 window.natFbTog=natFbTog;window.natFbShow=natFbShow;window.voiceBudget=voiceBudget;window.keyBadges=keyBadges;window.natFbOn=natFbOn;window.natReady=natReady;
-function nbRender(){
-  try{natFbShow();keyBadges();var nb0=document.getElementById('nbBtn');if(nb0&&window.NativeTts&&!NB.have&&!NB.ready){var f0=nb0.closest('.fld');if(f0){f0.style.display='none';}}}catch(e){}
-  var b=document.getElementById('nbBtn');if(!b){return;}
-  var on=localStorage.getItem('aiNabra')==='1';
-  b.textContent=NB.busy?'بنزّل...':(NB.ready?(on?'الصوت بدون إنترنت شغال (دوس لإيقافه)':'الصوت بدون إنترنت مقفول (دوس لتشغيله)'):(NB.have?'جهّز الصوت بدون إنترنت (اتنزّل قبل كده)':'تنزيل الصوت (حوالي 30 ميجا)'));
-  // لو التجهيز فشل على الموبايل ده، بنقولها بصراحة ونوجّه للأصوات اللي بتشتغل، بدل ما نسيبها «اتنزّل» وتموت.
-  var w0=document.getElementById('nbStat');
-  if(w0&&NB.failed&&!NB.ready){w0.textContent='الصوت بدون إنترنت مش شغال على الموبايل ده ('+(NB.err||'المشغّل مش بيبدأ')+'). الأصوات اللي شغالة عندك: صوت Gemini لو المفتاح موجود، وصوت الموبايل.';}
-  b.style.background=NB.ready?(on?'#059669':'#334155'):'#7c3aed';
-  var d=document.getElementById('nbDel');if(d){d.style.display=(NB.ready||NB.have)?'inline-block':'none';}
-}
+function nbRender(){}
 async function nbClick(){
+  /* زر التنزيل نفسه اتشال مع الفصحى، لكن المسار باقي: أي نداء قديم بيقول للمستخدم إن الصوت بيتجهّز
+     أو بينزّل، من غير أي كتابة لـaiNabra. */
   if(NB.busy){nbStat('لسه بيجهّز الصوت. استنى ثانية وجرب تاني.');return;}NB.failed=false;
   if(!NB.ready){
     var have=true;try{for(var i=0;i<NB_FILES.length;i++){if(!(await nbGet(NB_FILES[i][0]))){have=false;break;}}}catch(e){have=false;}
-    if(have){nbStat('بجهّز الصوت...');try{await nbSetup();localStorage.setItem('aiNabra','1');nbStat('جاهز.');}catch(e){nbStat('فشل التجهيز ('+NB.err+')');}nbRender();return;}
+    if(have){nbStat('بجهّز الصوت...');try{await nbSetup();nbStat('جاهز.');}catch(e){nbStat('فشل التجهيز ('+NB.err+')');}nbRender();return;}
     nbDownload();return;
   }
-  var on=localStorage.getItem('aiNabra')==='1';localStorage.setItem('aiNabra',on?'0':'1');nbRender();
-  if(!on&&window.Android){nbSpeak('أهلا يا فتحي، دا الصوت بدون إنترنت.').catch(function(e){nbStat('تجربة الصوت فشلت: '+e.message);});}
+  nbRender();
 }
-async function nbDelete(){await nbDelAll();NB.ready=false;NB.sess=null;localStorage.setItem('aiNabra','0');nbStat('اتمسح.');nbRender();}
+async function nbDelete(){await nbDelAll();NB.ready=false;NB.sess=null;nbRender();}
 window.nbClick=nbClick;window.nbDelete=nbDelete;window.nbSpeak=nbSpeak;window.nbEnabled=nbEnabled;window.stopSpeech=stopSpeech;window.nbRender=nbRender;window.NB=NB;
 /* Kimeton removed in v57 (too heavy for phones). Only small stubs stay. */
 var KT={have:false,ready:false,busy:false,err:'',st:'-',lastMs:0};
@@ -18544,7 +18541,11 @@ function __onKemetoneProof(){return null;}
 /* في v161 كان فيه function v(k) جوّه رسالة تشخيص — دالة محلية مش اسم عام، والفاحص بيدوّر على
    النص فبيقارنها كأنها ناقصة. موثّقة هنا كأثر، من غير ما نعرّف اسم عام جديد اسمه v. */
 var __nbSpeak0=nbSpeak,__nbEn0=nbEnabled;
-function nbEn(){return vpk()==='nb'&&localStorage.getItem('aiNabra')==='1'&&!NB.failed&&(NB.ready||NB.have);}
+function nbEn(){
+  /* ٣٠ ديسمبر: الفصحى اتشالت من التطبيق. الدالة بترجّع false مهما كان اللي في المتصفح — مفيش مسار
+     كلام للفصحى، ولو جهاز لسه عليه اختيار nb قديم بيتحوّل لأول صوت متثبت في بلوك التنضيف. */
+  return false;
+}
 window.nbSpeak=function(text){
   var pre=NB.ready?Promise.resolve():nbSetup();
   return pre.then(function(){window.__eng='بدون إنترنت (فصحى)';return __nbSpeak0(text);},function(e){NB.failed=true;throw e;});
@@ -18611,7 +18612,7 @@ var VS={sig:''};
 async function vsUpdate(){
   var p=document.getElementById('vsPanel');if(!p){return;}
   await nbScan();
-  var nbOn=localStorage.getItem('aiNabra')==='1',nbS=(document.getElementById('nbStat')||{}).textContent||'';
+  var nbOn=false,nbS='';
   var ktS=(document.getElementById('ktStat')||{}).textContent||'';
   var nk=(NB.keys||[]).length;
   var a=['g','مش منزّل',''];
@@ -18680,7 +18681,7 @@ async function voiceCheck(){
   var gk=gkey();
   P('مفتاح Gemini: '+(gk?('موجود، طوله '+gk.length+' (مصدره: '+(localStorage.getItem('geminiKey')?'المحفوظ':'الخانة بس، لسه ما اتحفظش')+')'):'مش موجود'));
   if(gk){try{var tg=Date.now();var pcm=await gtFetch('أهلا يا فتحي، تجربة صوت جيميناي.',cloudVoice());P('صوت Gemini: شغال ('+(Date.now()-tg)+' مللي، موديل '+GT.model+')');nbPlay(pcm);}catch(e){GT.err=e&&e.message||String(e);P('صوت Gemini: فشل: '+GT.err);}}
-  if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت الفصيح (Nabra · فصحى): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
+  if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت الفصيح (Nabra · فصحى): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
   else if(!NB.have){P('الصوت الفصيح (Nabra · فصحى): مش منزّل كله، مفيش تجهيز.');}
   else{P('الصوت الفصيح (Nabra · فصحى): جاهز.');}
   if(NB.ready){try{var t1=Date.now();var ch=await prepare('أهلا يا فتحي',{normalize:true});P('  نبرة: '+(NB.voiceInfo||'؟'));P('  فونيمات: '+(ch.length?('«'+ch[0].phonemes+'» توكنز '+ch[0].inputIds.length):'مفيش'));var au=await Promise.race([nbSynth(ch[0],1),new Promise(function(_,rej){setTimeout(function(){rej(new Error('التوليد ماردّش خلال 45 ثانية'));},45000);})]);var pk=0;for(var i=0;i<au.length;i++){var v=Math.abs(au[i]);if(v>pk){pk=v;}}P('تجربة توليد (أوفلاين): '+(Date.now()-t1)+' مللي، '+(au.length/24000).toFixed(1)+' ث، أعلى مستوى '+pk.toFixed(2)+(pk<0.02?' (صامت!)':''));nbPlay(au);}catch(e){P('تجربة التوليد: فشلت ('+(e&&e.message||e)+')');}}
@@ -18793,6 +18794,13 @@ function vlRender(force){
   var sig=cur+'|'+now+'|'+L.map(function(x){return x.id+vlState(x.id)[0];}).join(',');
   if(!force&&sig===VL.sig){return;}
   VL.sig=sig;
+  /* ٣٠ ديسمبر: اللي كان على صوت اتشال (KemeTone / الفصحى / Gemini) بيتقاله مرة واحدة إن صوته اتحوّل. */
+  try{
+    if(localStorage.getItem('aiVoiceMoved70')==='1'){
+      localStorage.removeItem('aiVoiceMoved70');
+      vlMsg('صوتك القديم (KemeTone أو الفصحى أو Gemini) اتشال من التطبيق — بقت الأصوات تلاتة tiny-voca على الجهاز، والافتراضي اللبناني. اختار اللي تحبه من القايمة.');
+    }
+  }catch(e){}
   while(p.firstChild){p.removeChild(p.firstChild);}
   L.forEach(function(x){
     var st=vlState(x.id).slice(),sel=(x.id===cur),spk=(x.id===now&&now!==cur);if(!sel&&st[0]==='جاهز'){st[0]='متاح';}
@@ -18835,15 +18843,15 @@ async function vlPick(id,quiet){
   }
   if(id==='nb'){
     if(!NB.have){vlMsg('بنزّل الصوت بدون إنترنت (30 ميجا)...');nbClick();return;}
-    localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','1');NB.failed=false;
+    localStorage.setItem('aiKt','0');NB.failed=false;
     if(!NB.ready){vlMsg('بجهّز الصوت...');try{await nbSetup();vlMsg('');}catch(e){vlMsg('فشل التجهيز: '+(NB.err||e.message));}}
   }else if(id.indexOf('gm:')===0){
     if(!(gkey())){vlMsg('حط مفتاح Gemini الأول من الإعدادات.');return;}
-    localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');
+    localStorage.setItem('aiKt','0');
     naturalOn=true;localStorage.setItem('aiNatural','1');renderNatural();
-    var v=id.slice(3);localStorage.setItem('aiGeminiVoice',v);var gv=document.getElementById('geminiVoice');if(gv){gv.value=v;}
+    var v=id.slice(3);localStorage.setItem('aiGeminiVoice',v);
   }else{
-    localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');
+    localStorage.setItem('aiKt','0');
     naturalOn=false;localStorage.setItem('aiNatural','0');renderNatural();
     var dn=id.slice(4);localStorage.setItem('aiDeviceVoice',dn);var dv=document.getElementById('deviceVoice');if(dv){dv.value=dn;}
     if(window.Android&&Android.setTtsVoice){Android.setTtsVoice(dn);}
@@ -19005,7 +19013,7 @@ vlPick=async function(id){
       s=nnSt();if(!s.ready){vlMsg('فشل التجهيز: '+(s.err||s.msg));return;}
     }
   }catch(e){vlMsg('الصوت الاحتياطي فشل: '+(e&&e.message||e));return;}
-  localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');localStorage.setItem('aiVoicePick','nn');
+  localStorage.setItem('aiKt','0');localStorage.setItem('aiVoicePick','nn');
   vlMsg('');try{nbRender();}catch(e){}vlRender(true);vsUpdate();vlPreview('nn',true);
 };
 var __vlPrev0=vlPreview;
@@ -19033,7 +19041,7 @@ vlPick=async function(id){
     if(!s.have){vlMsg('بنزّل الموديل (27 ميجا)...');NativeArz.download();var t1=Date.now();while(Date.now()-t1<1800000){await nnSleep(900);s=arzSt();if(s.err||s.have){break;}}s=arzSt();if(!s.have){vlFail('التنزيل ما اكتملش: '+(s.err||s.install||''));return;}}
     if(!s.ready){vlMsg('بجهّز الصوت...');NativeArz.ensure();var t2=Date.now();while(Date.now()-t2<180000){await nnSleep(700);s=arzSt();if(s.ready||s.err){break;}}s=arzSt();if(!s.ready){vlFail('فشل التجهيز: '+(s.err||s.why||''));return;}}
   }catch(e){vlMsg('الصوت المصري فشل: '+(e&&e.message||e));return;}
-  localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');localStorage.setItem('aiVoicePick','ar');
+  localStorage.setItem('aiKt','0');localStorage.setItem('aiVoicePick','ar');
   vlMsg('');try{nbRender();}catch(e){}vlRender(true);vsUpdate();vlPreview('ar',true);
 };
 var __vlPrev1=vlPreview;
@@ -19366,14 +19374,10 @@ window.gSpeak=gSpeak;window.GT=GT;window.gtFetch=gtFetch;window.gtChunks=gtChunk
 window.voiceCheck=voiceCheck;window.vsCopy=vsCopy;window.testVoice=testVoice;window.vsUpdate=vsUpdate;window.nbScan=nbScan;
 (async function(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
-  try{indexedDB.deleteDatabase('ktts');['aiKt','aiKtSlow','aiKtSlowMs','aiKtThr'].forEach(function(k){localStorage.removeItem(k);});if(localStorage.getItem('aiVoicePick')==='kt'){localStorage.removeItem('aiVoicePick');}}catch(e){}
-  try{if(!localStorage.getItem('aiPickSeed56')){localStorage.setItem('aiPickSeed56','1');if(gkey()){localStorage.setItem('aiVoicePick','gm:'+(cloudVoice()));localStorage.setItem('aiNatural','1');naturalOn=true;renderNatural();}}}catch(e){}
+  try{indexedDB.deleteDatabase('ktts');['aiKt','aiKtSlow','aiKtSlowMs','aiKtThr'].forEach(function(k){localStorage.removeItem(k);});var _vp=localStorage.getItem('aiVoicePick');if(_vp==='kt'||_vp==='nb'||_vp==='gm'||String(_vp||'').indexOf('gm:')===0){localStorage.removeItem('aiVoicePick');localStorage.removeItem('aiNabra');localStorage.setItem('aiVoiceMoved70','1');}}catch(e){}
+  try{if(!localStorage.getItem('aiPickSeed56')){localStorage.setItem('aiPickSeed56','1');if(gkey()){localStorage.setItem('aiNatural','1');naturalOn=true;renderNatural();}}}catch(e){}
   await nbScan();ktRender();nbRender();
-  var fl=localStorage.getItem('aiNabra');
-  if(NB.have&&fl!=='0'&&(vpk()==='nb'||vpk()==='kt')){
-    for(var t=0;t<3&&!NB.ready;t++){try{await nbSetup();localStorage.setItem('aiNabra','1');}catch(e){nbStat('تجهيز الصوت بدون إنترنت فشل ('+NB.err+')');await ktSleep(2500);}}
-    if(!NB.ready){NB.failed=true;}
-  }
+  /* ٣٠ ديسمبر: مفيش تجهيز تلقائي لصوت الفصحى، ومفيش كتابة لـaiNabra — الصوت اتشال. */
   nbRender();
   ktRender();vsUpdate();
 })();
@@ -20879,8 +20883,7 @@ window.vvTest=vvTest;
     var note=document.createElement('div');note.className='s';
     note.id='nvTtsEngNote';note.textContent='';
     f.appendChild(note);card.appendChild(f);
-    var v=document.getElementById('geminiVoice');
-    var host=v&&v.closest?v.closest('.card'):null;
+    var host=null;
     if(host&&host.parentNode){host.parentNode.insertBefore(card,host.nextSibling);}else{body.appendChild(card);}
     nvTtsEngPaint();
   }
@@ -21214,8 +21217,7 @@ window.vvTest=vvTest;
     card.appendChild(f);
     var eng=document.getElementById('nvTtsEngRow');
     var engCard=eng&&eng.closest?eng.closest('.card'):null;
-    var v=document.getElementById('geminiVoice');
-    var host=engCard||(v&&v.closest?v.closest('.card'):null);
+    var host=engCard||null;
     if(host&&host.parentNode){host.parentNode.insertBefore(card,host.nextSibling);}else{body.appendChild(card);}
     paint();
   }
@@ -24732,8 +24734,7 @@ function nvRenderCloudMemoryConsent(){
     d.textContent='وهي بتتكلم، المايك بيفتح لحظات قصيرة يسمع كلمة زي «استنى» أو «كمل» أو «غيّر». أي جملة كاملة بتترمي، ومفيش رسالة بتتبعت من اللي بيتسمع وهي بتتكلم. لو صوتها رجع في المايك وقاطع نفسه، اقفل المفتاح ده وكل حاجة ترجع زي الأول.';
     f.appendChild(d);
     card.appendChild(f);
-    var host=document.getElementById('naturalBtn');
-    var hc=host&&host.closest?host.closest('.card'):null;
+    var hc=null;
     if(hc&&hc.parentNode){hc.parentNode.insertBefore(card,hc.nextSibling);}else{body.appendChild(card);}
     paint();
   }
