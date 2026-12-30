@@ -27,6 +27,44 @@ function fresh() {
   return require('./nova-tasks.js');
 }
 
+test('parallel resume/run calls cannot execute one task twice', async () => {
+  freshStore();
+  const T = fresh();
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.runTool = async () => { calls++; await gate; return 'sent'; };
+  const task = T.plan('احسب ٢+٢ وبعدين اطرح ١', 1).task;
+  task.steps = [{ id: 'external-1', kind: 'tool', label: 'أداة', input: { name: 'send_message', args: {} },
+    state: 'planned', attempts: 0, effect: 'external', approved: true }];
+  task.cursor = 0;
+  const first = T.run(task, {});
+  const second = T.run(task, {});
+  await Promise.resolve();
+  assert.equal(calls, 1, 'same task executed more than once');
+  release();
+  await Promise.all([first, second]);
+  assert.equal(calls, 1);
+  delete globalThis.runTool;
+});
+
+test('an interrupted external action is not replayed automatically after restart', async () => {
+  freshStore();
+  const T1 = fresh();
+  const task = T1.plan('احسب ٢+٢ وبعدين اطرح ١', 1).task;
+  task.steps = [{ id: 'external-2', kind: 'tool', label: 'أداة', input: { name: 'send_message', args: {} },
+    state: 'running', attempts: 0, effect: 'external', approved: true }];
+  task.cursor = 0;
+  task.state = 'running';
+  T1.save(task);
+  const T2 = fresh();
+  const r = await T2.resume();
+  assert.equal(r.needsConfirmation, true);
+  assert.equal(r.task.state, 'needs-confirmation');
+  assert.equal(r.task.steps[0].state, 'needs-confirmation');
+  assert.match(r.reply, /اتأكد الأول/);
+});
+
 test('الطلب اللي محتاج خطوتين بيتخطّط بخطوات بأنواع محددة', async () => {
   freshStore();
   const T = fresh();

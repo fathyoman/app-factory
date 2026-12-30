@@ -90,20 +90,23 @@ class LiveSession(
         paused = value
     }
 
+    @Synchronized
     fun stop() {
         if (stopped) return
         stopped = true
-        try {
-            reader?.setOnImageAvailableListener(null, null)
-            display?.release()
-            reader?.close()
-            projection.unregisterCallback(projectionCallback)
-            projection.stop()
-        } catch (_: Exception) {
-        }
+
+        // One failing cleanup must not skip the remaining resources. MediaProjection and the
+        // ImageReader can already be stopped by Android when the user revokes screen capture.
+        try { reader?.setOnImageAvailableListener(null, null) } catch (_: Exception) {}
+        try { display?.release() } catch (_: Exception) {}
+        try { reader?.close() } catch (_: Exception) {}
+        try { projection.unregisterCallback(projectionCallback) } catch (_: Exception) {}
+        try { projection.stop() } catch (_: Exception) {}
+
         display = null
         reader = null
-        thread.quitSafely()
+        handler = null
+        try { thread.quitSafely() } catch (_: Exception) {}
     }
 
     private fun handleImage(image: Image) {

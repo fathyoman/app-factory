@@ -24,6 +24,18 @@ class MicOwnerTest {
     }
 
     @Test
+    fun reset_clears_stop_callbacks_from_the_previous_session() {
+        var stopped = false
+        assertTrue(MicOwner.acquire("old-live", MicOwner.State.LIVE_SESSION))
+        MicOwner.onStopRequested("old-live") { stopped = true }
+        MicOwner.reset()
+        assertTrue(MicOwner.acquire("new-live", MicOwner.State.LIVE_SESSION))
+        assertFalse(MicOwner.onStopRequested("old-live") { stopped = true }.let { stopped })
+        assertFalse("reset must not invoke an old session callback", stopped)
+        assertEquals("new-live", MicOwner.holderToken())
+    }
+
+    @Test
     fun one_owner_at_a_time() {
         assertTrue(MicOwner.acquire("live", MicOwner.State.LIVE_SESSION))
         assertEquals("live", MicOwner.holderToken())
