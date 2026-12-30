@@ -37,6 +37,8 @@ internal object Labs {
         Tool("activities", "فتح أي شاشة", "Activities Launcher", "يفتح أي شاشة جوه أي تطبيق مباشرة، حتى لو مش ظاهرة في التطبيق.", "مفيش تغيير دائم: بيفتح شاشة وبس.", "اسم الحزمة/الشاشة", true),
         Tool("files", "ملفات التطبيقات", "Files", "يعرض مجلدات التطبيقات على التخزين المشترك بأحجامها.", "مفيش تغيير: عرض بس."),
         Tool("device", "معلومات الجهاز", "Device info", "يعرض الموديل، إصدار أندرويد، المعالج، الرام، والمساحة.", "مفيش تغيير: عرض بس."),
+        Tool("theme", "خلفية المحادثة", "Chat theme", "يعرض الخلفيات المتاحة أو يغيّر خلفية نوفا ويحفظ الاختيار.", "ارجع للوضع الحالي باستخدام classic.", "معرّف الخلفية أو list", false),
+        Tool("selflog", "سجل أخطاء نوفا", "Nova error log", "يعرض آخر تقرير فحص ذاتي محفوظ على الجهاز.", "مفيش تغيير: قراءة بس."),
         Tool("ram", "محلل الرام", "RAM analyzer", "يقرأ تقرير أندرويد الحقيقي ويرتب أعلى التطبيقات حسب PSS.", "مفيش تغيير: قراءة بس."),
         Tool("force_stop", "تحرير الرام", "Free memory", "يقفل تطبيقًا عاديًا تختاره بعد موافقتك، ويحمي نوفا وتطبيقات النظام.", "افتح التطبيق مرة أخرى.", "اسم الحزمة", true),
         Tool("selftest", "فحص نوفا الذاتي", "Nova self-test", "يفحص الجسر والرام والتطبيقات والخلفيات والتخزين والصوت المحلي.", "مفيش تغيير: فحص بس."),
@@ -65,6 +67,7 @@ internal object Labs {
         "device" to "read",
         "ram" to "read",
         "selftest" to "read",
+        "selflog" to "read",
         "force_stop" to "destructive",
         "autostart" to "read",
         "log" to "read",
@@ -144,6 +147,8 @@ internal object Labs {
             "ram" -> memoryReport(ctx),
             "force_stop" -> forceStopUserApp(ctx, a),
             "selftest" -> selfTest(ctx),
+            "selflog" -> readSelfLog(ctx),
+            "theme" -> setTheme(ctx, a),
             "autostart" -> shellOut(ctx, "dumpsys package")
                 .lineSequence().filter { it.contains("BOOT_COMPLETED") }.take(40).joinToString("\n").ifBlank { "مفيش نتايج" }
             "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 0")
@@ -217,7 +222,40 @@ internal object Labs {
         } catch (_: Throwable) { Triple("غير معروف", 0, 0) to false }
         row("ملفات الصوت المحلي", voice.second, voice.first.first + ": " + voice.first.second + "/" + voice.first.third + " ملف موجود")
         out.append("ملاحظة: الفحص لا يشغّل صوتًا ولا يبدّل الموديل؛ اختبارات التشغيل الفعلي تحتاج تجربة منفصلة.")
-        return out.toString()
+        val report = out.toString()
+        try {
+            val file = java.io.File(ctx.filesDir, "nova-self-test.log")
+            if (file.length() > 262144L) file.writeText("")
+            file.appendText("\n[" + System.currentTimeMillis() + "]\n" + report + "\n")
+        } catch (_: Throwable) {}
+        return report + "\nتم حفظ التقرير في سجل نوفا الداخلي."
+    }
+
+    private fun readSelfLog(ctx: Context): String {
+        val file = java.io.File(ctx.filesDir, "nova-self-test.log")
+        if (!file.isFile || file.length() == 0L) return "لسه مفيش تقرير محفوظ. شغّل فحص نوفا الذاتي الأول."
+        return try { file.readText().takeLast(12000) } catch (t: Throwable) { "تعذر قراءة سجل الأخطاء: " + (t.message ?: t.javaClass.simpleName) }
+    }
+
+    private fun setTheme(ctx: Context, requested: String): String {
+        val id = requested.trim()
+        if (id.isBlank() || id.equals("list", ignoreCase = true) || id == "القائمة") {
+            val current = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
+            return com.builder.htmlapp.theme.NovaThemes.all().joinToString("\\n") {
+                (if (it.id == current) "✓ " else "") + it.id + " — " + it.nameAr
+            } + "\\nالخلفية الحالية: " + current
+        }
+        if (!com.builder.htmlapp.theme.NovaThemes.has(id)) {
+            return "معرّف الخلفية مش موجود. قول list عشان أعرض الخلفيات المتاحة."
+        }
+        val saved = com.builder.htmlapp.theme.NovaThemeStore.set(ctx, id)
+        val actual = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
+        return if (saved && actual == id) {
+            val theme = com.builder.htmlapp.theme.NovaThemes.get(id)
+            "تم حفظ خلفية المحادثة: " + theme.nameAr + ". افتح شاشة المحادثة من جديد لو اللون ما اتحدّثش فورًا."
+        } else {
+            "فشل تغيير الخلفية؛ الاختيار المحفوظ ما اتغيرش."
+        }
     }
 
     fun undo(ctx: Context, id: String, arg: String): String {
