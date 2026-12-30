@@ -221,6 +221,7 @@ class GgufEngineTest {
     }
 
     @Test fun qwen35CatalogNameAndRepositoryAreRecognizedAsQwenFamily() {
+        // CatalogPin stores the visible label ("Qwen3.5 4B") as pin.model.
         assertTrue(Qwen3Prompt.isQwen3Family("Qwen3.5 4B", "unsloth/Qwen3.5-4B-GGUF"))
         assertTrue(Qwen3Prompt.isQwen3Family("Qwen3.5-4B-Q4_K_M.gguf", "unsloth/Qwen3.5-4B-GGUF"))
         assertTrue(Qwen3Prompt.isQwen3Family("Qwen3-4B", "unsloth/Qwen3-4B-GGUF"))
