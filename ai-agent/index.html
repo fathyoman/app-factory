@@ -17586,6 +17586,9 @@ function liveListen(){
   /* اللايف هو اللي سامع: المايك بتاعه، والنص بييجي من تفريغه. أي capture تاني هنا بيفشل
      بـ«previous capture (live) did not finish» — فالسمع بيسيب للايف (٢٩ ديسمبر). */
   if(window.GL&&GL.ready){setLiveState('listening');return;}
+/* Whoever holds the microphone, the page must not open it again: asking again is what produced the
+same failure line dozens of times while the live session still held "live" (30 December). */
+try{if(window.Android&&Android.micWhy){var _mw=String(Android.micWhy()||'');if(_mw){if(liveState!=='muted'){setLiveState('listening');}return;}}}catch(_e){}
   /* One guard, in one place: never open the mic over a voice that is still speaking. The voice
      layer calls back here when it finishes, so there is nothing to poll and nothing to retry. */
   if(window.Voice&&Voice.isSpeaking()){return;}
