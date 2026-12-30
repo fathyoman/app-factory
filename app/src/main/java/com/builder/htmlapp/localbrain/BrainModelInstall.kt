@@ -95,15 +95,15 @@ class BrainModelInstall(private val ctx: Context) {
     private fun hashOk(f: File): Boolean =
         BrainModelPin.SHA256.isEmpty() || ModelFileCheck.sha256(f).equals(BrainModelPin.SHA256, ignoreCase = true)
 
-    /** Full legacy verification is reserved for install/diagnostic paths, never the screen refresh. */
-    fun state(): BrainInstall = inspectState(legacyIdentity(legacy(ctx)))
-
     /**
-     * Fast UI/readiness snapshot. It checks the current pinned file's header and reuses a cached
-     * legacy verdict; if the old multi-gigabyte file has not been hashed before, it is reported as
-     * unverified rather than hashing it on the WebView/status thread.
+     * Fast state for screens and the foreground service. A legacy file is only checked by its
+     * lightweight header here; the old multi-gigabyte fingerprint is never hashed on the UI/service
+     * startup path.
      */
-    fun stateForUi(): BrainInstall = inspectState(legacyIdentityForUi(legacy(ctx)))
+    fun state(): BrainInstall = inspectState(legacyIdentityForUi(legacy(ctx)))
+
+    /** Full legacy fingerprint verification is reserved for an explicit diagnostic action. */
+    fun stateVerified(): BrainInstall = inspectState(legacyIdentity(legacy(ctx)))
 
     private fun inspectState(legacyIdentity: LegacyIdentity): BrainInstall {
         val final = target(ctx)
@@ -166,7 +166,7 @@ class BrainModelInstall(private val ctx: Context) {
             finishPart(onDone)
         } catch (t: Throwable) {
             prefs().edit().putString(KEY_ERROR, t.message ?: t.javaClass.simpleName).apply()
-            onDone(stateForUi())
+            onDone(state())
         }
     }
 
