@@ -12,14 +12,14 @@
     ".github/workflows/ci-test.yml"
   ],
   "accept": {
-    "tools/code-guardian/guardian.mjs": "f5df5f007320af404e1e46e2d87d8efcda178326d15fdc977f3c19c6af33bf08",
+    "tools/code-guardian/guardian.mjs": "3a6e6294fe29ec457f836c495f0de414c1a7c8635c582d73b60f85c83f1e6338",
     "tools/code-guardian/lib/guard.mjs": "5333b7426e4616ebf3844690e46594c1130e859dec8407eaa402403c0c52a8f0",
-    "tools/code-guardian/gate.test.mjs": "ca3d72887d207c1919bb4a8e77bbc6d433795636429459f3663756440a0dd9f0",
+    "tools/code-guardian/gate.test.mjs": "fdd58ede3022c0dd49eb0dec74b3bfd57d91d326cc5c5acc62603f630e34a796",
     "tools/code-guardian/guardian.test.mjs": "a6b53278385e9b210c86af1dcaa624cb4e3ad35d8f5e547c300da318055a7e03",
-    "tools/code-guardian/surfaces.mjs": "14f5d1734d2884ec457a7275812cbd96e5e946db3c613e60339ea522e41bd8f7",
-    ".github/workflows/ci-test.yml": "4c9c3aa38b8e8e52d41a6fdc4dca1f466543ba0ea9b13c3a02c626f109c62705"
+    "tools/code-guardian/surfaces.mjs": "1915e7937d128f70dbc7e45fef62e67256b14fefc825ef57b0dad6b6d516840d",
+    ".github/workflows/ci-test.yml": "ddc19d4bdf0bf1f41f6b82b459ed1f7ea27b4f7372bebc70a8f3a89ccc094c5c"
   },
-  "reason": "D7/D8: البوابة كانت موصوفة في README إنها مربوطة بالـCI وهي مش مربوطة، وreseal كان بيبصم أي شجرة من غير فحص فيغطي التعديل بدل ما يمنعه. التعديل: reseal يرفض أي مخالفة مش مغطاة (وإخراج البناء بس هو الاستثناء، بشرط مطابقة الماتيفست للبصمة والحجم)، والتقرير بيقرا الوركفلوات ويرفض التوصيل الناقص، وci-test.yml نفسه بقى سطح محمي. طلب فا ٣٠ ديسمبر (فحص المشروع الكامل).",
+  "reason": "D7/D8: البوابة كانت موصوفة في README إنها مربوطة بالـCI وهي مش مربوطة، وreseal كان بيبصم أي شجرة من غير فحص فيغطي التعديل بدل ما يمنعه. التعديل: reseal يرفض أي مخالفة مش مغطاة بلا استثناءات، والتقرير بيقرا الوركفلوات ويرفض التوصيل الناقص، وci-test.yml بقى سطح محمي، وota/ خرج من الأسطح لأنه مخرجات بناء والتحقق منه بقى أمر ota-check في الـCI. طلب فا ٣٠ ديسمبر (فحص المشروع الكامل).",
   "approved_by": "Fa (طلب عبر المنسق) — مراجعة PR قبل الدمج",
   "approved_at": "2026-12-30T13:00:00+02:00",
   "expires_at": "2027-01-06T23:59:00+02:00",
