@@ -319,9 +319,12 @@ object BrainPins {
      * off an 8 GB phone it runs on.
      */
     fun needBytes(pin: GgufPin, file: java.io.File? = null): Long {
+        val want = engineContext(pin)
+        /* Exact pinned Qwen3.5 hybrid architecture has a known KV working set even when this
+           GGUF writer omits the ordinary attention fields consumed by GgufMeta. */
+        GgufRam.qwen35MmapRequirement(pin, want)?.let { return it }
         val meta = metaOf(file) ?: return pin.needFreeRamBytes
         val est = GgufRam.estimate(meta) ?: return pin.needFreeRamBytes
-        val want = engineContext(pin)
         val ctx = if (meta.contextTrain > 0 && meta.contextTrain < want) meta.contextTrain else want
         val kv = GgufRam.kvBytes(meta, ctx)
         /* No KV to count (a header without the fields): the estimate's own total is the answer. */
