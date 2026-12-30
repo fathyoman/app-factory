@@ -232,8 +232,8 @@ internal object Labs {
                     ready to (pin.label + " — " + if (ready) "ملف مكتمل" else "الموديل غير مثبت أو غير مكتمل")
                 }
                 com.builder.htmlapp.localbrain.EngineKind.LITERTLM -> {
-                    val file = com.builder.htmlapp.localbrain.LocalBrain.modelFile(ctx)
-                    file.isFile to (engine.label + " — " + if (file.isFile) file.length() / 1048576L + " MB" else "ملف الموديل مش موجود")
+                    val install = com.builder.htmlapp.localbrain.BrainModelInstall(ctx).state()
+                    install.ready to (engine.label + " — " + install.label)
                 }
             }
         } catch (t: Throwable) { false to ("تعذر فحص الموديل: " + (t.message ?: t.javaClass.simpleName)) }
