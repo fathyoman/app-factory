@@ -73,11 +73,15 @@ class ModelDownloadService : Service() {
         }
 
         internal fun cancel(ctx: Context) {
+            val stored = ctx.getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
+                .getString("activeEngine", EngineKind.GGUF.id)
+            val engine = if (runningEngine.isNotEmpty()) runningEngine else stored
+            val callback = if (engine == EngineKind.LITERTLM.id) "__onLiteRtDone" else "__onBrainDone"
             val i = Intent(ctx, ModelDownloadService::class.java).setAction(ACTION_CANCEL)
             try { ctx.startService(i) } catch (t: Throwable) {
                 val message = failureMessage("إلغاء تنزيل الموديل", t)
                 recordWarning(ctx, message)
-                try { NovaBrain.postGlobal("window.__onBrainDone&&window.__onBrainDone(false,${NovaBrain.jsQuoteForService(message)})") }
+                try { NovaBrain.postGlobal("window.$callback&&window.$callback(false,${NovaBrain.jsQuoteForService(message)})") }
                 catch (notify: Throwable) { android.util.Log.e("NOVA_MODEL_DOWNLOAD", "could not report cancel failure", notify) }
             }
         }
