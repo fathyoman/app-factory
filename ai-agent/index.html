@@ -12824,45 +12824,8 @@ window.__onKemetoneTest=function(json){
 };
 /* «جرّب»: الجسر بينطق جملة مصرية قصيرة على مسار مستقل، ولو فشل بيرجع الخطأ بالحرف. */
 function ktSayTest(){
-  if(!(window.NativeKemetone&&NativeKemetone.sayTest&&NativeKemetone.prepare)){
-    ktTestShow('الجسر مش في النسخة دي.');return;
-  }
-  var ready=false;
-  try{ready=!!NativeKemetone.isReady();}catch(e){
-    ktTestShow('مش قادر أقرأ حالة المحرك: '+((e&&e.message)||e));return;
-  }
-  if(ready){
-    ktTestShow('بيتكلم…');
-    try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل: '+((e&&e.message)||e));}
-    return;
-  }
-  /* وجود الملفات على القرص لا يعني أن جلسات ONNX اتفتحت. زر «جرّب» لازم يجهّز
-     المحرك أولًا بدل ما sayTest يرجّع stage=idle وكأن التنزيل فشل. */
-  ktTestShow('الملفات موجودة أو جاهزة للتنزيل؛ بجهّز المحرك وبعمل الاختبار الذاتي الأول…');
-  try{NativeKemetone.prepare();}catch(e){
-    ktTestShow('فشل بدء تجهيز المحرك: '+((e&&e.message)||e));return;
-  }
-  var started=Date.now(),finished=false;
-  var tick=function(){
-    if(finished){return;}
-    var st=ktDiagRefresh(),nowReady=false;
-    try{nowReady=!!NativeKemetone.isReady();}catch(e){}
-    if(st.ready||nowReady){
-      finished=true;ktTestShow('المحرك جهز والاختبار الذاتي نجح. بيشغّل عينة الصوت…');
-      try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل تشغيل العينة: '+((e&&e.message)||e));}
-      return;
-    }
-    if(st.stage==='failed'){
-      finished=true;ktTestShow('فشل تجهيز المحرك: '+(st.error||'سبب غير معروف'));return;
-    }
-    if(Date.now()-started>=180000){
-      finished=true;
-      var why=[st.stage,st.error].filter(function(v){return !!String(v||'').trim();}).join(' / ');
-      ktTestShow('انتهت مهلة تجهيز المحرك بعد 3 دقائق'+(why?' — '+why:'')+'. راجع سجل الحالة.');return;
-    }
-    setTimeout(tick,500);
-  };
-  setTimeout(tick,250);
+  if(!(window.NativeKemetone&&NativeKemetone.sayTest&&NativeKemetone.prepare)){ktTestShow('الجسر مش في النسخة دي.');return;}var ready=false;try{ready=!!NativeKemetone.isReady();}catch(e){ktTestShow('مش قادر أقرأ حالة المحرك: '+((e&&e.message)||e));return;}if(ready){ktTestShow('بيتكلم…');try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل: '+((e&&e.message)||e));}return;}ktTestShow('بجهّز المحرك وبعمل الاختبار الذاتي الأول…');try{NativeKemetone.prepare();}catch(e){ktTestShow('فشل بدء تجهيز المحرك: '+((e&&e.message)||e));return;}var started=Date.now(),finished=false;
+  var tick=function(){if(finished){return;}var st=ktDiagRefresh(),nowReady=false;try{nowReady=!!NativeKemetone.isReady();}catch(e){}if(st.ready||nowReady){finished=true;ktTestShow('المحرك جهز والاختبار الذاتي نجح. بيشغّل عينة الصوت…');try{NativeKemetone.sayTest();}catch(e){ktTestShow('فشل تشغيل العينة: '+((e&&e.message)||e));}return;}if(st.stage==='failed'){finished=true;ktTestShow('فشل تجهيز المحرك: '+(st.error||'سبب غير معروف'));return;}if(Date.now()-started>=180000){finished=true;var why=[st.stage,st.error].filter(function(v){return !!String(v||'').trim();}).join(' / ');ktTestShow('انتهت مهلة تجهيز المحرك بعد 3 دقائق'+(why?' — '+why:'')+'. راجع سجل الحالة.');return;}setTimeout(tick,500);};setTimeout(tick,250);
 }
 function kemetonePushTone(){
   try{if(window.NativeKemetone&&NativeKemetone.setSettings){NativeKemetone.setSettings(JSON.stringify(kemetoneTone()));}}catch(e){}
