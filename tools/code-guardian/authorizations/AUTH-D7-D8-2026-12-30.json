@@ -7,15 +7,19 @@
     "tools/code-guardian/guardian.mjs",
     "tools/code-guardian/lib/guard.mjs",
     "tools/code-guardian/gate.test.mjs",
-    "tools/code-guardian/guardian.test.mjs"
+    "tools/code-guardian/guardian.test.mjs",
+    "tools/code-guardian/surfaces.mjs",
+    ".github/workflows/ci-test.yml"
   ],
   "accept": {
-    "tools/code-guardian/guardian.mjs": "466a893463ca7d42e3ea6e03546dd9db5192c79ebe2d33c9ace25f80698e6ec3",
-    "tools/code-guardian/lib/guard.mjs": "7dd2357383834e49b28718f7cce0fca9d025cf8583b52229baa7fcdb1a939a89",
-    "tools/code-guardian/gate.test.mjs": "c922e06e2e8bab2391f9292dbb91e3a6f0ba17cee366a3141c2e7043ba17c812",
-    "tools/code-guardian/guardian.test.mjs": "e9e34c8105c53a1c2704efbe7056320051d746fee3a24d893da50d2e0aebd19a"
+    "tools/code-guardian/guardian.mjs": "f5df5f007320af404e1e46e2d87d8efcda178326d15fdc977f3c19c6af33bf08",
+    "tools/code-guardian/lib/guard.mjs": "0ee3e8bf8ce4c9d6255fbfdbc4cba0db69afb0a019c401fa57f4ff8a150b28f8",
+    "tools/code-guardian/gate.test.mjs": "7ee2ea3af317e994c3724d3b52b954d260ae8fa5eb38faed6108c6585907ef8c",
+    "tools/code-guardian/guardian.test.mjs": "e9e34c8105c53a1c2704efbe7056320051d746fee3a24d893da50d2e0aebd19a",
+    "tools/code-guardian/surfaces.mjs": "14f5d1734d2884ec457a7275812cbd96e5e946db3c613e60339ea522e41bd8f7",
+    ".github/workflows/ci-test.yml": "4c9c3aa38b8e8e52d41a6fdc4dca1f466543ba0ea9b13c3a02c626f109c62705"
   },
-  "reason": "D7/D8: البوابة كانت موصوفة في README إنها مربوطة بالـCI وهي مش مربوطة، وreseal كان بيبصم أي شجرة من غير فحص فيغطي التعديل بدل ما يمنعه. التعديل: reseal يرفض أي مخالفة مش مغطاة، والتقرير يقرا الوركفلوات ويقول الحقيقة. طلب فا ٣٠ ديسمبر (فحص المشروع الكامل).",
+  "reason": "D7/D8: البوابة كانت موصوفة في README إنها مربوطة بالـCI وهي مش مربوطة، وreseal كان بيبصم أي شجرة من غير فحص فيغطي التعديل بدل ما يمنعه. التعديل: reseal يرفض أي مخالفة مش مغطاة (وإخراج البناء بس هو الاستثناء، بشرط مطابقة الماتيفست للبصمة والحجم)، والتقرير بيقرا الوركفلوات ويرفض التوصيل الناقص، وci-test.yml نفسه بقى سطح محمي. طلب فا ٣٠ ديسمبر (فحص المشروع الكامل).",
   "approved_by": "Fa (طلب عبر المنسق) — مراجعة PR قبل الدمج",
   "approved_at": "2026-12-30T13:00:00+02:00",
   "expires_at": "2027-01-06T23:59:00+02:00",
