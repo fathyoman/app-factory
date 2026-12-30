@@ -50,7 +50,9 @@ class LocalBrainManager(
     private val slotName: String = "دماغ نوفا",
     /** True only when the engine memory-maps GGUF weights; LiteRT-LM remains resident-gated. */
     private val mmapWeights: Boolean = false,
-    private val mmapContextTokens: Int = GgufRam.RUN_CONTEXT
+    private val mmapContextTokens: Int = GgufRam.RUN_CONTEXT,
+    /** Model-specific mapped working-set estimate; used only for a pinned, known architecture. */
+    private val mmapNeedBytes: ((File) -> Long?)? = null
 ) {
     companion object {
         private val ids = java.util.concurrent.atomic.AtomicInteger(0)
@@ -102,6 +104,10 @@ class LocalBrainManager(
      * غيره (أو رأس مش مقروء): حجم الملف على القرص + ١٠٪. الاتنين عليهم هامش المحمّل.
      */
     private fun ramNeedBytes(file: File): Long {
+        if (mmapWeights) {
+            val pinnedEstimate = try { mmapNeedBytes?.invoke(file) } catch (_: Throwable) { null }
+            if (pinnedEstimate != null && pinnedEstimate > 0L) return pinnedEstimate
+        }
         val meta = try { GgufMeta.read(file) } catch (t: Throwable) { null }
         if (meta != null) {
             val est = try { GgufRam.estimate(meta) } catch (t: Throwable) { null }
