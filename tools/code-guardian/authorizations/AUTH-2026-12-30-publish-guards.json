@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-30-publish-guards",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    ".github/workflows/publish-release.yml"
+  ],
+  "accept": {
+    ".github/workflows/publish-release.yml": "2cd4372d5d441219b1e15531288a10019f587b46fd508d7d47c8d2a17f9f2787"
+  },
+  "reason": "فرع ci/d12-d13-publish-guards (head 41068e28)، مراجعة مستقلة. D12: خطوة «الرن لازم يكون من build-native» بقت بتقرا مسار الوركفلو (.path) من الـAPI وتقارنه بـ.github/workflows/build-native.yml، وأي مسار تاني (build-debug مثلاً) بيوقف النشر بـexit 1؛ ولو .path رجع فاضي المقارنة بتفشل برضه فالحالة مقفولة. D13: خطوة جديدة قبل أي نشر بتقارن رقم التاج بأول رقم في آخر إصدار منشور، وبترفض لو التاج أقدم أو مساوي. والفشل مغلق: «مفيش إصدار» حالة واحدة بس (HTTP 404 من الـAPI)؛ أي خطأ تاني (API وقع، توكن، شبكة) أو تاج آخر إصدار من غير رقم = FATAL وexit 1. الفرق عن main: 46 سطر مضاف و2 محذوف (سطر الـjq وسطر الـecho اللي اتبدلوا)، مفيش خطوة تانية اتغيّرت، والـYAML بيقرا (jobs: publish، 11 خطوة)، والخطوة في سطر 184 قبل gh release create في 302.",
+  "approval_message_id": "311295306",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا طلب فحص كامل للمشروع وإصلاح الأخطاء كل واحدة في فرع مستقل",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّف الرسالة والقناة والمؤلف كما أفادهم main؛ بصمة الملف (2cd4372d، 20,970 بايت) حسبها المراجع بنفسه من الفرع.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T19:30:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة تيليجرام 311295306)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T19:25:00+02:00",
+  "expires_at": "2027-01-29T19:25:00+02:00",
+  "guard": false
+}
