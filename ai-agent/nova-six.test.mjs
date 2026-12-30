@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world, PAGE } from './catalog-test-world.mjs';
 
-const SIX = ['qwen3-5-4b', 'ministral-3-3b', 'jais-3-3-7b', 'gemma-3-4b', 'qwen3-14b', 'gemma-4-12b'];
+const SIX = ['qwen3-5-0-8b', 'qwen3-5-4b', 'ministral-3-3b', 'jais-3-3-7b', 'gemma-3-4b', 'qwen3-14b', 'gemma-4-12b'];
 /* جهاز فتحي: ٨ جيجا (الجسر بيبعت MiB)، فاضي ٣.٥ جيجا، مساحة ٢٠ جيجا. */
 const PHONE = { state: 'READY', percent: 0, tiers: [], totalMemMb: 7665, availRamMb: 3584, freeDiskMb: 20480 };
 
@@ -21,7 +21,7 @@ test('الستة المعروضين بالظبط، وكلهم موجودين ف�
   const N = w.ctx.catB();
   assert.equal(N.shownIds().slice().sort().join(','), SIX.slice().sort().join(','), 'قايمة الستة اتغيرت');
   assert.equal(N.shownMissing().length, 0, 'فيه موديل من الستة مش موجود في الكتالوج');
-  assert.equal(N.shown().length, 6, 'عدد المعروضين مش ستة');
+  assert.equal(N.shown().length, 7, 'عدد المعروضين مش سبعة');
   for (const m of N.shown()) {
     const link = N.linkOf(m);
     assert.ok(link, 'موديل من غير لينك متحقق: ' + m.id);
@@ -34,10 +34,10 @@ test('اتنين أخضر واتنين برتقالي واتنين أحمر عل
   const N = w.ctx.catB();
   const rows = N.shownRows(N.device(PHONE));
   const by = (k) => rows.filter((r) => r.verdictKind === k).map((r) => r.name);
-  assert.equal(by('fits').length, 2, 'عدد الأخضر مش اتنين: ' + by('fits').join(' · '));
+  assert.equal(by('fits').length, 3, 'عدد الأخضر مش تلاتة: ' + by('fits').join(' · '));
   assert.equal(by('needs-ram').length, 2, 'عدد البرتقالي مش اتنين: ' + by('needs-ram').join(' · '));
   assert.equal(by('never').length, 2, 'عدد الأحمر مش اتنين: ' + by('never').join(' · '));
-  assert.equal(by('fits').sort().join(' · '), ['Ministral 3 3B', 'Qwen3.5 4B'].sort().join(' · '));
+  assert.equal(by('fits').sort().join(' · '), ['Ministral 3 3B', 'Qwen3.5 0.8B', 'Qwen3.5 4B'].sort().join(' · '));
   assert.equal(by('needs-ram').sort().join(' · '), ['Gemma 3 4B', 'Jais-3-3.7B'].sort().join(' · '));
   assert.equal(by('never').sort().join(' · '), ['Gemma 4 12B', 'Qwen3 14B'].sort().join(' · '));
 });
@@ -68,7 +68,7 @@ test('الرسمة: ستة صفوف في كارت واحد، ومفيش قسم �
   w.ctx.brainAllRender('auto');
   const html = w.els.brainAllModels.innerHTML;
   const rows = html.match(/class="row" data-cat="/g) || [];
-  assert.equal(rows.length, 6, 'عدد الصفوف في الكارت مش ستة: ' + rows.length);
+  assert.equal(rows.length, 7, 'عدد الصفوف في الكارت مش سبعة: ' + rows.length);
   /* كارت واحد: مفيش قسم تاني بيعرض نفس الموديلات. */
   assert.equal(PAGE.split('id="catList"').length - 1, 1, 'فيه أكتر من مكان للقايمة');
   assert.equal(PAGE.split('id="brainAllModels"').length - 1, 1, 'فيه أكتر من مكان لصفوف الموديلات');
