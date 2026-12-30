@@ -64,11 +64,17 @@ public class MainActivity extends Activity {
     private static final int IMPORT_DB_REQUEST = 1008;
     /* الكاميرا والاتصال: الكاميرا بترجع متأخرة (onActivityResult) والصفحة بتستنى window.__onPhoto؛
        الاتصال بيرجع على طول لأنه شاشة، مش فعل. */
-    private static final int CAPTURE_REQUEST = 1008;
+    /* ٣٠ ديسمبر: كان ١٠٠٨، نفس رقم IMPORT_DB_REQUEST، وفرع الاستيراد في onActivityResult بياخد
+       النتيجة قبله — فالكاميرا كانت ميتة. رقم فاضي مش مستخدم. */
+    private static final int CAPTURE_REQUEST = 1012;
     private static final int CAPTURE_PERMISSION_REQUEST = 1009;
     private static final int CONTACTS_PERMISSION_REQUEST = 1010;
     /** ٢٨ ديسمبر: قراءة الملفات على أندرويد ١٠ وأقل بإذن وقت التشغيل، مش بمفتاح «كل الملفات». */
     private static final int READ_STORAGE_REQUEST = 1011;
+    /* ٣٠ ديسمبر: POST_NOTIFICATIONS كان بياخد ١٠٠٢ (نفس WRITE_EXTERNAL_STORAGE)، وقراءة
+       الملفات الصوتية كانت ٩٤٠١ من غير أي فرع للنتيجة. لكل واحد رقمه وفرعه. */
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 1013;
+    private static final int AUDIO_PERMISSION_REQUEST = 1014;
     private boolean pendingCapture = false;
     private String capturePath = "";
     /** How much of a file the chat tool may hand to the model: enough for a document, not a book. */
@@ -183,7 +189,7 @@ public class MainActivity extends Activity {
     };
     private static boolean pendingTalk = false;
     /* ما شاركه تطبيق تاني مع نوفا (نص أو صورة)، مستني الصفحة تسأل عنه. JSON، ومحدود الحجم. */
-    private static String pendingShare = null;
+    private static volatile String pendingShare = null;
     @Override protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
         setIntent(in);
@@ -198,6 +204,39 @@ public class MainActivity extends Activity {
             if (w != null) { w.post(new Runnable() { public void run() { w.evaluateJavascript("window.__quickTalk && window.__quickTalk()", null); }}); }
         }
     }
+    /** صورة المشاركة بتتصغّر لحد ١٢٨٠ زي مسار الكاميرا، مش ١٢ ميجا خام (A9). */
+    private static byte[] shrinkSharedImage(byte[] raw) {
+        try {
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, bounds);
+            int w = bounds.outWidth, h = bounds.outHeight;
+            if (w <= 0 || h <= 0) { return raw; }
+            int sample = 1;
+            while (Math.max(w / sample, h / sample) > 1280) { sample *= 2; }
+            android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
+            if (bmp == null) { return raw; }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+            bmp.recycle();
+            byte[] small = out.toByteArray();
+            return (small.length > 0 && small.length < raw.length) ? small : raw;
+        } catch (Throwable t) {
+            return raw;
+        }
+    }
+
+    /** الصفحة بتسأل مرة واحدة عند التحميل؛ لو الصورة خلصت بعديها بنندهها تاخدها. */
+    private void notifyShareReady() {
+        final WebView wv = w;
+        if (wv == null) { return; }
+        wv.post(new Runnable() { public void run() {
+            try { wv.evaluateJavascript("try{if(window.novaSharedApply){window.novaSharedApply();}}catch(e){}", null); } catch (Throwable ignored) { }
+        }});
+    }
+
     /**
      * تطبيق تاني شارك حاجة مع نوفا: نص أو صورة. بنحتفظ بها لحد ما الصفحة تطلبها، عشان الصفحة
      * بتحمّل بعد الـintent. الصورة بتتقري بايتات وبتتحول base64، والصفحة هي اللي تقرر تعمل إيه.
@@ -231,9 +270,25 @@ public class MainActivity extends Activity {
                     }
                     is.close();
                     if (total > 0 && total <= 12 * 1024 * 1024) {
-                        o.put("image", android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP));
-                        o.put("name", "shared" + (type != null && type.contains("png") ? ".png" : ".jpg"));
-                        o.put("mime", type == null ? "" : type);
+                        /* التصغير والتحويل على خيط خلفي: الصورة الخام بتوصل ١٢ ميجا، وفكها وترميزها
+                           على خيط الواجهة بيجمّد الشاشة وقت المشاركة (A9). الصفحة بتاخدها زي ما هي
+                           عبر consumeShare، وبنقولها إنها جاهزة لو كانت سألت قبل ما نخلص. */
+                        final byte[] raw = bos.toByteArray();
+                        final String ftype = type;
+                        final org.json.JSONObject head = o;
+                        new Thread(new Runnable() { public void run() {
+                            try {
+                                byte[] small = shrinkSharedImage(raw);
+                                org.json.JSONObject out = new org.json.JSONObject(head.toString());
+                                out.put("image", android.util.Base64.encodeToString(small, android.util.Base64.NO_WRAP));
+                                out.put("name", "shared" + (ftype != null && ftype.contains("png") ? ".png" : ".jpg"));
+                                out.put("mime", ftype == null ? "" : ftype);
+                                out.put("at", System.currentTimeMillis());
+                                pendingShare = out.toString();
+                                notifyShareReady();
+                            } catch (Throwable ignored) { }
+                        }}, "nova-share-image").start();
+                        return;
                     }
                 }
             }
@@ -447,6 +502,11 @@ public class MainActivity extends Activity {
                     if (wantMic && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) { needed.add("android.permission.RECORD_AUDIO"); }
                 }
                 if (!needed.isEmpty()) {
+                    /* طلب قديم لسه مستني: بنرفضه بدل ما نستبدله، وإلا الصفحة القديمة تفضل معلقة للأبد. */
+                    if (pendingPermissionRequest != null) {
+                        try { pendingPermissionRequest.deny(); } catch (Throwable ignored) { }
+                        pendingPermissionRequest = null;
+                    }
                     pendingPermissionRequest = request;
                     showToast("Allow camera/mic to run the test");
                     requestPermissions(needed.toArray(new String[0]), WEB_PERMISSION_REQUEST);
@@ -1552,7 +1612,7 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return null; }
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.READ_MEDIA_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     final String[] perms = new String[]{"android.permission.READ_MEDIA_AUDIO"};
-                    runOnUiThread(new Runnable() { public void run() { requestPermissions(perms, 9401); }});
+                    runOnUiThread(new Runnable() { public void run() { requestPermissions(perms, AUDIO_PERMISSION_REQUEST); }});
                     return "NEED_PERMISSION";
                 }
                 android.database.Cursor c = null;
@@ -1600,13 +1660,18 @@ public class MainActivity extends Activity {
                     return "{\"connected\":true,\"type\":\"" + t + "\"}";
                 } catch (Exception e) { return "{}"; }
             }
-            @JavascriptInterface public void installApk(String b64, String name) {
+            @JavascriptInterface public void installApk(final String b64, final String name) {
                 if (!isTrustedCaller()) { return; }
                 if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
                     showToast("Allow install from this app, then try again");
                     try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
                     return;
                 }
+                if (b64 == null || b64.length() == 0) { showToast("مفيش ملف"); return; }
+                /* فك ١٠٠+ ميجا base64 على خيط الجسور بيقفل كل جسر تاني وبيعرّض العملية لـOOM. الفك
+                   والفحص والحفظ بقوا على خيط خلفي، وشاشة التثبيت بتتفتح على خيط الواجهة زي ما هي. */
+                if (b64.length() > 400L * 1024 * 1024) { showToast("الملف أكبر من الحد — مش هثبته"); return; }
+                new Thread(new Runnable() { public void run() {
                 try {
                     byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
                     String safe = (name == null || name.length() == 0) ? "app.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");
@@ -1645,6 +1710,7 @@ public class MainActivity extends Activity {
                     final Intent fi = i;
                     runOnUiThread(new Runnable() { public void run() { try { startActivity(fi); } catch (Exception e) { showToast("Install failed"); } }});
                 } catch (Throwable e) { showToast("Install failed"); }
+                }}, "nova-apk-install").start();
             }
             /* sha256 is the checksum published with the release. The service refuses a file that
                does not match it, so a stalled or replaced download cannot reach the installer. */
@@ -1753,11 +1819,17 @@ public class MainActivity extends Activity {
                     boolean serviceEnabled = enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).contains(component.toLowerCase(java.util.Locale.ROOT));
                     o.put("serviceInstance", svc != null); o.put("serviceEnabled", serviceEnabled);
                     o.put("serviceStep", "الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← نوفا");
+                    /* ٣) التطبيقات المسموحة: القايمة الافتراضية المقترحة مش سياسة المستخدم، فبتتسمّى باسمها. */
                     String savedAllowed = getSharedPreferences("nova_policy", MODE_PRIVATE).getString("allowed", null);
+                    boolean policySaved = savedAllowed != null;
                     java.util.Set<String> allow = com.builder.htmlapp.engine.AppPolicy.INSTANCE.parse(savedAllowed);
-                    o.put("allowConfigured", savedAllowed != null);
+                    o.put("allowConfigured", policySaved);
                     o.put("allowCount", allow.size()); o.put("allowEmpty", allow.isEmpty());
-                    o.put("allowListSource", savedAllowed == null ? "الافتراضية المقترحة" : "اختيار المستخدم");
+                    o.put("allowListSource", policySaved ? "اختيار المستخدم (محفوظ)" : "مش محفوظة — مفيش سياسة مطبقة");
+                    o.put("allowCountMeaning", policySaved ? "عدد التطبيقات اللي المستخدم سمح بها" : "عدد التطبيقات في القايمة الافتراضية المقترحة اللي التطبيق بينفذها فعلاً لما مفيش سياسة محفوظة؛ دي مش اختيار المستخدم");
+                    int suggestedCount = 0;
+                    try { suggestedCount = com.builder.htmlapp.engine.AppPolicy.INSTANCE.getSuggested().size(); } catch (Throwable ignored) { }
+                    o.put("allowSuggestedCount", suggestedCount);
                     android.content.SharedPreferences m = getSharedPreferences("nova_model", MODE_PRIVATE);
                     String key = m.getBoolean("allowGemini", true) ? m.getString("geminiKey", "") : "";
                     boolean allowGemini = m.getBoolean("allowGemini", true);
@@ -1778,30 +1850,63 @@ public class MainActivity extends Activity {
                     o.put("sensitiveForeground",sensitiveForeground); o.put("sensitiveTask",sensitiveTask);
                     o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
                     o.put("routerPolicyAfter", selectedRoute); o.put("routerReason",routeReason);
-                    String configuredUrl = com.builder.htmlapp.engine.ModelSettings.fromValues(
-                            m.getString("provider", null), m.getString("baseUrl", null),
-                            m.getString("model", null), m.getString("apiKey", null)).getBaseUrl();
-                    o.put("configuredLocalUrl", configuredUrl);
-                    String loopbackUrl = "http://127.0.0.1:11434"; o.put("localUrl", loopbackUrl);
-                    boolean alive = false; java.net.Socket socket = null;
-                    try {
-                        socket = new java.net.Socket();
-                        socket.connect(new java.net.InetSocketAddress("127.0.0.1",11434),350);
-                        alive = true;
-                    } catch (Throwable ignored) {
-                    } finally { if(socket!=null)try{socket.close();}catch(Throwable ignored){} }
-                    o.put("localAlive",alive);
-                    boolean configuredAlive = false; java.net.Socket configuredSocket = null;
-                    try {
-                        java.net.URL endpoint = new java.net.URL(configuredUrl);
-                        int port = endpoint.getPort() > 0 ? endpoint.getPort() :
-                                ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
-                        configuredSocket = new java.net.Socket();
-                        configuredSocket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port),350);
-                        configuredAlive = true;
-                    } catch (Throwable ignored) {
-                    } finally { if(configuredSocket!=null)try{configuredSocket.close();}catch(Throwable ignored){} }
-                    o.put("configuredLocalAlive",configuredAlive);
+                    /* ٢) العنوان: اللي المستخدم ظبطه في الإعدادات، مش ١٢٧.٠.٠.١ الثابت. لو مش مضبوط،
+                       بنقول «مفيش عنوان مضبوط» بدل ما نفحص ١٢٧ ونقدّم نتيجة مش بتاعة إعداده. */
+                    String configuredRaw = m.getString("baseUrl", null);
+                    boolean hasConfiguredUrl = configuredRaw != null && configuredRaw.trim().length() > 0;
+                    String configuredUrl = hasConfiguredUrl ? configuredRaw.trim() : "";
+                    o.put("configuredLocalUrl", hasConfiguredUrl ? configuredUrl : "مفيش عنوان مضبوط");
+                    o.put("configuredUrlSource", hasConfiguredUrl ? "nova_model.baseUrl" : "مفيش عنوان مضبوط في الإعدادات");
+                    /* الفحص نفسه بيشتغل في الخلفية (refreshDiagProbe) وده بيقرا آخر نتيجة: الفحص
+                       المتزامن على خيط الجسور كان بيقفل كل جسر تاني (بيان، ٣٠ ديسمبر). */
+                    boolean alive = false;
+                    String probeError = "";
+                    long probeAge = -1L;
+                    if (hasConfiguredUrl) {
+                        if (!configuredUrl.equals(diagProbeUrl)) {
+                            refreshDiagProbe(configuredUrl);
+                        } else {
+                            probeAge = diagProbeAt > 0L ? System.currentTimeMillis() - diagProbeAt : -1L;
+                            if (probeAge > DIAG_PROBE_FRESH_MS) { refreshDiagProbe(configuredUrl); }
+                            if (probeAge >= 0L) {
+                                alive = diagProbeAlive;
+                                probeError = diagProbeError == null ? "" : diagProbeError;
+                            }
+                        }
+                    }
+                    boolean probeMeasured = hasConfiguredUrl && probeAge >= 0L;
+                    o.put("localUrl", hasConfiguredUrl ? configuredUrl : "مفيش عنوان مضبوط");
+                    o.put("localAlive", alive);
+                    o.put("localAliveMeasured", probeMeasured);
+                    o.put("localProbeAgeMs", probeAge);
+                    o.put("localProbePending", hasConfiguredUrl && !probeMeasured);
+                    o.put("localProbeError", !hasConfiguredUrl ? "مفيش عنوان مضبوط، فمفيش حاجة اتفحصت"
+                            : (!probeMeasured ? "الفحص اتبعت في الخلفية ولسه مارجعش" : probeError));
+                    o.put("configuredLocalAlive", alive);
+                    o.put("configuredLocalAliveMeasured", probeMeasured);
+                    /* ١) السيرفر مش مستجيب = المسار المحلي مش شغال. الحكم من القياس، مش من اختيار الراوتر. */
+                    boolean routeIsLocal = !"GEMINI".equals(selectedRoute);
+                    String routerVerdict;
+                    String routerVerdictWhy;
+                    if (!routeIsLocal) {
+                        routerVerdict = "not_measured";
+                        routerVerdictWhy = "المسار المختار سحابي (GEMINI)، ومفيش طلب اتبعت في الفحص، فمفيش دليل إنه شغال.";
+                    } else if (!hasConfiguredUrl) {
+                        routerVerdict = "not_measured";
+                        routerVerdictWhy = "المسار المختار محلي، ومفيش عنوان مضبوط في الإعدادات، فمفيش سيرفر اتفحص. التطبيق بيرجع للعنوان الافتراضي بتاعه، وده مش مقيس هنا.";
+                    } else if (!probeMeasured) {
+                        routerVerdict = "not_measured";
+                        routerVerdictWhy = "الفحص اتبعت في الخلفية على " + configuredUrl + " ولسه مارجعش؛ افتح الفحص تاني بعد لحظة.";
+                    } else if (alive) {
+                        routerVerdict = "pass";
+                        routerVerdictWhy = "المسار المختار محلي، والسيرفر المضبوط رد على الاتصال: " + configuredUrl;
+                    } else {
+                        routerVerdict = "fail";
+                        routerVerdictWhy = "المسار المختار محلي والسيرفر مش مستجيب (" + configuredUrl + ")" + (probeError.isEmpty() ? "" : " — " + probeError);
+                    }
+                    o.put("routerVerdict", routerVerdict);
+                    o.put("routerVerdictWhy", routerVerdictWhy);
+                    o.put("routerServerReachable", alive);
                     boolean bridgeAvailable = false;
                     try { bridgeAvailable = getClass().getMethod("agentRun", String.class)
                             .isAnnotationPresent(android.webkit.JavascriptInterface.class); }
@@ -1813,19 +1918,31 @@ public class MainActivity extends Activity {
                     o.put("visionModel",m.getString("geminiModel", com.builder.htmlapp.engine.ModelRouter.GEMINI_MODEL));
                     o.put("visionStep",!imageApi?"رؤية الشاشة بالصورة تحتاج Android 14 أو أحدث":(!hasKey?"مفتاح Gemini غير متاح":(svc==null?"خدمة الوصول غير متاحة":"مسار لقطة الشاشة إلى Gemini متاح؛ يظل خاضعًا لقائمة التطبيقات وسياسة الخصوصية")));
                     boolean ocrFilesReady = new com.builder.htmlapp.engine.OcrEngine(getFilesDir(), "ara+eng").isReady();
-                    boolean screenOcrReady = svc != null && android.os.Build.VERSION.SDK_INT >= 30 && ocrFilesReady;
                     boolean ocrMethodPresent = false;
                     try { ocrMethodPresent = com.builder.htmlapp.NovaAccessibilityService.class
                             .getMethod("screenOcr", java.io.File.class) != null; } catch (Throwable ignored) { }
-                    o.put("ocrMethodPresent",ocrMethodPresent);
-                    o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrReady);
-                    o.put("ocrModel",ocrMethodPresent ? "Tesseract4Android ara+eng (محلي)" : org.json.JSONObject.NULL);
-                    boolean ocrIntegrated = false;
-                    try { com.builder.htmlapp.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrIntegrated = true; }
+                    /* ٤) الوجود مش التوصيل: بنشوف عقد مسار الوكيل نفسه، مش بس اسم الدالة. */
+                    boolean ocrFallbackInUi = false;
+                    try { com.builder.htmlapp.NovaUiController.class.getMethod("screenTextWithOcrFallback"); ocrFallbackInUi = true; }
                     catch (Throwable ignored) { }
-                    o.put("ocrIntegratedInAgentLoop",ocrIntegrated);
-                    o.put("ocrIntegrationNote",ocrIntegrated ? "مسار OCR fallback موجود في وحدة تحكم الشاشة" : "لم يُعثر على مسار OCR fallback في NovaUiController");
+                    boolean ocrInAgentContract = false;
+                    try {
+                        Class<?> ocrContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
+                        for (java.lang.reflect.Method method : ocrContract.getMethods()) {
+                            if (method.getName().toLowerCase(java.util.Locale.ROOT).contains("ocr")) { ocrInAgentContract = true; break; }
+                        }
+                    } catch (Throwable ignored) { }
+                    boolean ocrWired = ocrFallbackInUi || ocrInAgentContract;
+                    boolean screenOcrCapable = ocrMethodPresent && ocrFilesReady && svc != null && android.os.Build.VERSION.SDK_INT >= 30;
+                    o.put("ocrMethodPresent",ocrMethodPresent);
+                    o.put("ocrFilesReady",ocrFilesReady); o.put("screenOcrReady",screenOcrCapable);
+                    o.put("screenOcrWiredIntoAgent",ocrWired);
+                    o.put("screenOcrState", !ocrMethodPresent ? "مش موجودة" : (ocrWired ? "موجودة وموصولة" : "موجودة ومش موصولة بمسار الوكيل"));
+                    o.put("ocrModel",(ocrMethodPresent && ocrFilesReady) ? "Tesseract4Android ara+eng — الموديلات على الجهاز، والقراءة نفسها مش مقاسة" : "مش مقيس: موديلات ara+eng مش موجودة على الجهاز");
+                    o.put("ocrIntegratedInAgentLoop",ocrWired);
+                    o.put("ocrIntegrationNote",ocrWired ? "مسار OCR موجود في واجهة تحكم الشاشة" : "screenOcr موجودة في خدمة الوصول (اتأكدنا بالـReflection من وجود الدالة)، لكنها مش موصولة بمسار الوكيل: AgentLoop.UiController مفيهاش أي دالة OCR وNovaUiController مفيهوش screenTextWithOcrFallback. النداء الوحيد ليها من أمر /ocr في NovaCommands. الوجود مش دليل على الشغل.");
                     Class<?> uiContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
+                    org.json.JSONObject actionChecks = new org.json.JSONObject();
                     String[] actionMethods = {"tap","type","scroll","back","longPress","drag"};
                     for (String action : actionMethods) {
                         boolean supported = false;
@@ -1833,16 +1950,57 @@ public class MainActivity extends Activity {
                             if (method.getName().equals(action)) { supported = true; break; }
                         }
                         o.put(action, supported);
+                        org.json.JSONObject one = new org.json.JSONObject();
+                        one.put("shape", supported);
+                        one.put("measured", false);
+                        one.put("verified", false);
+                        one.put("state", "مش متحقق");
+                        one.put("why", supported
+                                ? "التوقيع موجود في AgentLoop.UiController، ومفيش سجل تنفيذ حقيقي للفعل ده؛ الشكل مش دليل على النتيجة"
+                                : "الفعل مش في AgentLoop.UiController أصلًا");
+                        actionChecks.put(action, one);
                     }
-                    boolean verify = false;
+                    o.put("actionChecks", actionChecks);
+                    o.put("actionShapeNote","tap/type/scroll/back/longPress/drag = true معناها إن التوقيع موجود في واجهة الوكيل، مش إن الفعل اشتغل على الجهاز.");
+                    /* ٥) التحقق بعد الفعل: الدليل الحقيقي في سجل الأفعال (حكم task_check)، مش في وجود الكلاسات. */
+                    boolean shapePresent = false;
                     try {
                         Class.forName("com.builder.htmlapp.engine.ScreenSignature");
                         Class.forName("com.builder.htmlapp.engine.ReflectionStep");
                         com.builder.htmlapp.engine.AgentLoop.class.getDeclaredMethod("run", String.class, kotlin.jvm.functions.Function1.class);
-                        verify = true;
+                        shapePresent = true;
                     } catch (Throwable ignored) { }
-                    o.put("verifyAfterAction",verify);
-                    o.put("verifyDetail",verify ? "AgentLoop يقرأ الشاشة قبل الفعل وبعده، ينتظر استقرارها، ويقارن ScreenSignature ثم يمرر النتيجة إلى ReflectionStep" : "مش مقيس: لم تكتمل قراءة مكونات التحقق الفعلي");
+                    int logEntries = 0;
+                    String lastCheckOutcome = "";
+                    String lastCheckWhy = "";
+                    long lastCheckAt = 0L;
+                    try {
+                        com.builder.htmlapp.engine.ActionLog checks = com.builder.htmlapp.NovaCommands.actionLog(MainActivity.this);
+                        logEntries = checks.size();
+                        java.util.List<com.builder.htmlapp.engine.ActionLog.Entry> recent = checks.last(200);
+                        for (int i = recent.size() - 1; i >= 0; i--) {
+                            com.builder.htmlapp.engine.ActionLog.Entry entry = recent.get(i);
+                            if ("task_check".equals(entry.getTool())) {
+                                lastCheckOutcome = entry.getOutcome().name();
+                                lastCheckWhy = entry.getDetail();
+                                lastCheckAt = entry.getTs();
+                                break;
+                            }
+                        }
+                    } catch (Throwable ignored) { }
+                    boolean verified = "OK".equals(lastCheckOutcome);
+                    o.put("verifyShapePresent",shapePresent);
+                    o.put("actionLogEntries",logEntries);
+                    o.put("lastTaskCheckOutcome",lastCheckOutcome.isEmpty() ? "مفيش" : lastCheckOutcome);
+                    o.put("lastTaskCheckWhy",lastCheckWhy);
+                    o.put("lastTaskCheckAt",lastCheckAt);
+                    o.put("verifyAfterAction",verified);
+                    o.put("verifyAfterActionState",verified ? "متحقق" : (lastCheckOutcome.isEmpty() ? "مش مقيس" : "مش متحقق"));
+                    o.put("verifyDetail", verified
+                            ? "الشكل موجود (AgentLoop.run + ScreenSignature + ReflectionStep)، والدليل الحقيقي من سجل الأفعال: آخر مهمة انتهت OK — " + lastCheckWhy
+                            : (lastCheckOutcome.isEmpty()
+                                ? "الشكل موجود بس ده يثبت الشكل مش النتيجة: مفيش حكم task_check في سجل الأفعال، يعني مفيش مهمة حقيقية اتسجل إنها اتحققت."
+                                : "الشكل موجود، وآخر مهمة في سجل الأفعال انتهت " + lastCheckOutcome + " — " + lastCheckWhy));
                 } catch(Throwable t) { try{o.put("error",t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage()));}catch(Throwable ignored){} }
                 return o.toString();
             }
@@ -1986,6 +2144,17 @@ public class MainActivity extends Activity {
                 com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.moveTo("live",
                         com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
                 glRun = false;
+            }
+            /** هل فيه مانع حقيقي للميك؟ بوليان، مش نص.
+             *  micWhy() بترجّع وصف حالة في التلات مسارات (حتى «مفيش مانع»)، فأي حارس بيقرا النص
+             *  كإنه سبب بيمنع المايك دايمًا — ده اللي قفل اللايف (٣٠ ديسمبر). الحارس يسأل السؤال
+             *  اللي بيسأله: فيه مانع ولا لأ. */
+            @JavascriptInterface public boolean micBlocked() {
+                if (!isTrustedCaller()) { return true; }
+                boolean perm = Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                if (!perm) { return true; }
+                return !micHolders().isEmpty();
             }
             /** Why the app's own recorder could not open, in words the panel can show. */
             @JavascriptInterface public String micWhy() {
@@ -2328,8 +2497,12 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void scheduleNotification(int id, String title, String body, long delayMs) {
                 if (!isTrustedCaller()) { return; }
                 ensureNotificationPermission();
-                if (!armReminder(MainActivity.this, id, title, body, false, System.currentTimeMillis() + delayMs)) {
+                long at = System.currentTimeMillis() + delayMs;
+                if (!armReminder(MainActivity.this, id, title, body, false, at)) {
                     android.util.Log.w("Nova", "scheduleNotification " + id + " could not arm an alarm");
+                } else {
+                    /* من غير السطر ده المؤقت بيضيع بعد إعادة تشغيل التطبيق: armReminder لوحدها مش بتسجل. */
+                    rememberReminder(MainActivity.this, id, title, body, false, at);
                 }
             }
             /* Returns whether the alarm was actually armed. A caller that gets false must not
@@ -2951,14 +3124,22 @@ public class MainActivity extends Activity {
                 com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
         glRun = false;
         Thread reader = glRecThread;
+        boolean waited = false;
         if (reader != null && reader != Thread.currentThread()) {
+            waited = true;
             try { reader.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             if (reader.isAlive()) {
                 android.util.Log.w("NOVA_MIC", "MIC_STOP_REQUEST path=live state=STOPPING timeout 1500 ms");
             }
         }
         try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.cancel(); } } catch (Throwable ignored) {}
-        android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held);
+        /* moveTo(STOPPING) لوحدها بتسيب الملكية ماسكة، فsnapshot() يفضل يقول «live:STOPPING» والتطبيق
+           فاضي. بنحرّر بس لما نتأكد إن اللي كان بيقرا خلص؛ لو لسه حي، الملكية هي اللي بتمنع فتحين. */
+        boolean readerDone = !waited || (reader != null && !reader.isAlive());
+        if (readerDone) {
+            try { com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "released-for-webview"); } catch (Throwable ignored) { }
+        }
+        android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held + (readerDone ? " (ownership released)" : " (reader still running)"));
     }
 
     private void postNotification(String title, String body) {
@@ -3370,7 +3551,9 @@ public class MainActivity extends Activity {
             String[] p = v.split("\\|", 4);
             if (p.length < 4) { return null; }
             long at = 0L;
-            try { at = Long.parseLong(p[3]); } catch (Exception ignored) { }
+            /* الشكل المتخزن "at|speak|title|body": الوقت في p[0]. كان بيقرا p[3] (النص) ويفشل
+               دايمًا، فreminderState كانت بترجع null لمؤقت شغال. */
+            try { at = Long.parseLong(p[0]); } catch (Exception ignored) { }
             return at > System.currentTimeMillis() ? "armed" : null;
         } catch (Throwable t) { return null; }
     }
@@ -3667,6 +3850,42 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
     /** نهاية المهمة: النتيجة، أو سبب إنها ما بدأتش. */
+    /* ---- فحص عنوان السيرفر: في الخلفية ومتخزن، مش متزامن على خيط الجسور ---- */
+    private volatile String diagProbeUrl = "";
+    private volatile boolean diagProbeAlive = false;
+    private volatile String diagProbeError = "";
+    private volatile long diagProbeAt = 0L;
+    private volatile boolean diagProbeRunning = false;
+    private static final long DIAG_PROBE_FRESH_MS = 60000L;
+
+    /** اتصال TCP واحد على العنوان المضبوط، في خيط لوحده. النتيجة بتتقري من phoneDiagJson. */
+    private void refreshDiagProbe(final String url) {
+        if (url == null || url.length() == 0 || diagProbeRunning) { return; }
+        diagProbeRunning = true;
+        new Thread(new Runnable() { public void run() {
+            boolean alive = false;
+            String error = "";
+            java.net.Socket socket = null;
+            try {
+                java.net.URL endpoint = new java.net.URL(url);
+                int port = endpoint.getPort() > 0 ? endpoint.getPort()
+                        : ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
+                socket = new java.net.Socket();
+                socket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port), 1200);
+                alive = true;
+            } catch (Throwable t) {
+                error = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : (": " + t.getMessage()));
+            } finally {
+                if (socket != null) { try { socket.close(); } catch (Throwable ignored) { } }
+            }
+            diagProbeError = error;
+            diagProbeAlive = alive;
+            diagProbeUrl = url;
+            diagProbeAt = System.currentTimeMillis();
+            diagProbeRunning = false;
+        }}, "nova-diag-probe").start();
+    }
+
     private void agentDone(String task, boolean ran, String text, boolean setup) {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
@@ -3686,7 +3905,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33
             && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             runOnUiThread(new Runnable() { public void run() {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PERMISSION_REQUEST);
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NOTIFICATION_PERMISSION_REQUEST);
             }});
         }
     }
@@ -4467,6 +4686,32 @@ public class MainActivity extends Activity {
      * 12k chars, which would hand the page half a JSON document; a truncated restore has to fail
      * loudly instead of restoring half of anything.
      */
+    /** ملف اختاره المستخدم: القراءة (٨ ميجا) كانت على خيط الواجهة، فالشاشة كانت بتتجمّد.
+     *  بتتقرا في الخلفية وبتتبعت للصفحة بنفس النداء اللي كان بيتنادى قبل كده بالحرف. */
+    private void deliverPickedFile(final Uri uri, final boolean restore) {
+        final WebView wv = w;
+        new Thread(new Runnable() { public void run() {
+            String payload;
+            if (uri == null) {
+                payload = "{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}";
+            } else {
+                String nm = null;
+                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
+                payload = restore ? readRestoreNow(uri, nm) : readFileNow("", uri, nm);
+            }
+            final String fp = payload;
+            if (wv == null) { return; }
+            wv.post(new Runnable() {
+                public void run() {
+                    try {
+                        wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
+                            + org.json.JSONObject.quote(fp) + ")", null);
+                    } catch (Throwable ignored) { }
+                }
+            });
+        }}, "nova-picked-file").start();
+    }
+
     private String readRestoreNow(final Uri uri, final String name) {
         java.io.InputStream in = null;
         try {
@@ -4747,7 +4992,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == PERMISSION_REQUEST && pendingNotification != null) {
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST && pendingNotification != null) {
             if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 postNotification(pendingNotification[0], pendingNotification[1]);
                 showToast("Notification posted");
@@ -4755,6 +5000,11 @@ public class MainActivity extends Activity {
                 showToast("Notifications are blocked - enable them in app settings");
             }
             pendingNotification = null;
+            return;
+        }
+        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            showToast(ok ? "Music access allowed - ask again" : "Music access denied - the app cannot see your songs");
             return;
         }
         if (requestCode == GEO_PERMISSION_REQUEST && pendingGeoCallback != null) {
@@ -4810,47 +5060,9 @@ public class MainActivity extends Activity {
                 fileCallback = null;
             }
         } else if (requestCode == RESTORE_FILE_REQUEST) {
-            final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
-            final String payload;
-            if (uri == null) {
-                payload = "{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}";
-            } else {
-                String nm = null;
-                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
-                payload = readRestoreNow(uri, nm);
-            }
-            final WebView wv = w;
-            if (wv != null) {
-                wv.post(new Runnable() {
-                    public void run() {
-                        try {
-                            wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
-                                + org.json.JSONObject.quote(payload) + ")", null);
-                        } catch (Throwable ignored) { }
-                    }
-                });
-            }
+            deliverPickedFile((resultCode == RESULT_OK && data != null) ? data.getData() : null, true);
         } else if (requestCode == READ_FILE_REQUEST) {
-            final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
-            final String payload;
-            if (uri == null) {
-                payload = "{\"ok\":false,\"why\":\"مفيش ملف اتختار\"}";
-            } else {
-                String nm = null;
-                try { nm = uri.getLastPathSegment(); } catch (Throwable ignored) { }
-                payload = readFileNow("", uri, nm);
-            }
-            final WebView wv = w;
-            if (wv != null) {
-                wv.post(new Runnable() {
-                    public void run() {
-                        try {
-                            wv.evaluateJavascript("window.__onPickedFile && window.__onPickedFile("
-                                + org.json.JSONObject.quote(payload) + ")", null);
-                        } catch (Throwable ignored) { }
-                    }
-                });
-            }
+            deliverPickedFile((resultCode == RESULT_OK && data != null) ? data.getData() : null, false);
         } else if (requestCode == IMPORT_DB_REQUEST) {
             final Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
             final WebView wv = w;
