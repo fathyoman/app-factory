@@ -47,6 +47,7 @@ object GgufRam {
     fun qwen35MmapRequirement(pin: GgufPin, contextTokens: Int): Long? {
         val isQwen35 = pin.tier == CatalogPin.TIER_PREFIX + "qwen3-5-4b" &&
             pin.repo.equals("unsloth/Qwen3.5-4B-GGUF", ignoreCase = true) &&
+            pin.revision == "e87f176479d0855a907a41277aca2f8ee7a09523" &&
             pin.file.equals("Qwen3.5-4B-Q4_K_M.gguf", ignoreCase = true)
         if (!isQwen35) return null
         val ctx = contextTokens.coerceIn(512, RUN_CONTEXT)
