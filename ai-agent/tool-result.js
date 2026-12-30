@@ -57,6 +57,8 @@
     play_music:        { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     stop_music:        { s: 'D', h: 'ui', ck: 'none', v: 'unverifiable', cb: 'bridge', cap: 'cap.phone' },
     set_volume:        { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
+    /* إعدادات التطبيق من الشات: القيمة بتتقرا تاني بعد الكتابة، والدليل هو المخزَّن نفسه. */
+    set_setting:       { s: 'S', ck: 'read_back', v: 'self', cb: 'tool', cap: 'cap.self' },
     flashlight:        { s: 'S', ck: 'read_back', v: 'self', cb: 'bridge', cap: 'cap.phone' },
     add_place_alert:   { s: 'N', ck: 'none', v: 'unverifiable', cb: 'none', cap: 'cap.phone' },
     /* تعبئة فورم في تطبيق تاني: كل كتابة بموافقة، والنص اللي اتكتب مش بيتقرا تاني للتحقق. */

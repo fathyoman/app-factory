@@ -6936,6 +6936,7 @@ var TOOLS=[{function_declarations:[
  {name:'whatsapp_summary',description:'Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can summarize them. Use only when he asks about his WhatsApp messages. It is switched off in this build because Google Play policy forbids reading another app notifications; calling it returns that reason, which you can then tell him.',parameters:{type:'OBJECT',properties:{}}},
  {name:'flashlight',description:'Turn the phone flashlight on or off',parameters:{type:'OBJECT',properties:{on:{type:'BOOLEAN'}},required:['on']}},
  {name:'set_volume',description:'Set the phone media volume to a percent 0-100',parameters:{type:'OBJECT',properties:{percent:{type:'NUMBER'}},required:['percent']}},
+ {name:'set_setting',description:'تغيّر إعداداتها من الشات: الصوت، الرد بالصوت، الصوت الناعم، الاحتياطي، فلتر الهدير، بدون نت، التفريغ السحابي، والمزوّد. list=الحالة.',parameters:{type:'OBJECT',properties:{setting:{type:'STRING'},value:{type:'STRING'}},required:['setting']}},
  {name:'add_task',description:'Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},priority:{type:'NUMBER'},due:{type:'STRING'}},required:['title']}},
  {name:'list_tasks',description:'List open tasks ordered by priority',parameters:{type:'OBJECT',properties:{}}},
  {name:'complete_task',description:'Mark a task done by its number in list_tasks',parameters:{type:'OBJECT',properties:{index:{type:'NUMBER'}},required:['index']}},
@@ -7008,6 +7009,7 @@ var CAP_GROUPS=[
  {t:'الأمان',tools:['redact_text','secret_scan','link_check'],u:'تمويه بيانات حساسة، فحص أسرار مسربة، فحص لينك مشبوه'},
  {t:'بناء تطبيقات',tools:['build_app'],u:'يبني تطبيق أندرويد جديد من صفحة HTML واحدة',n:'محتاج مفتاح GitHub محفوظ في الإعدادات'},
  {t:'أدواتي',tools:['make_tool','my_tools'],u:'تصنع أداة صغيرة جوه التطبيق من قالب جاهز (عدّاد، قايمة، مؤقت، حاسبة، لوحة ملاحظات، متتبّع، تذكير متكرر)، وتشوف الأدوات اللي صنعتها أو تمسح واحدة منها. القوالب هي اللي بتشتغل، ومفيش كود بيتكتب ولا بيتنفذ من الموديل'},
+ {t:'إعداداتها بنفسها',tools:['set_setting'],u:'تغيّر إعداداتها هي لما تطلب: الصوت اللي بتتكلم بيه، الرد بالصوت، الصوت الناعم، الصوت الاحتياطي، فلتر الهدير، الوضع بدون نت، التفريغ على السحابة، والمزوّد — وبترجّع الحالة الحقيقية بعد التغيير بدل ما تقول «مالكش صلاحية» أو تطلب منه يدخل الإعدادات',n:'المفاتيح والتوكنات سريّة وبتتلصق في الإعدادات؛ والمسح والحذف والاسترجاع بيسألوا الأول؛ وصلاحيات الموبايل من شاشتها'},
  {t:'واتساب',tools:['whatsapp_summary'],u:'تلخيص إشعارات واتساب',n:'مقفولة في النسخة دي لأن سياسة جوجل بلاي بتمنع قراءة إشعارات تطبيق تاني'}
 ];
 /* اللي التطبيق ما بيعملهوش لسه. مكتوب عشان الموديل يقول «مش موجود» بصراحة وما يخترعش،
@@ -7632,8 +7634,8 @@ var NV_ROUTE_GROUPS=[
   w:{'فكرني':3,'ذكرني':3,'تذكير':3,'تذكيرات':3,'نبهني':3,'منبه':2,'مهمه':2,'مهام':3,'=خلصت':1}},
  {id:'media',tools:['take_photo','phone_task','open_app','inspect_screen','fill_form'],
   w:{'كاميرا':2,'كميرا':2,'صوره':2,'صور':2,'سيلفي':3,'فوتو':2,'=التقط':2}},
- {id:'voice',tools:['speak','voice_note','play_music','stop_music','set_volume'],
-  w:{'صوت':2,'اغنيه':3,'موسيقي':3,'=غني':2,'فويس':3,'=نوت':3,'اسمع':2}},
+ {id:'voice',tools:['speak','voice_note','play_music','stop_music','set_volume','set_setting'],
+  w:{'صوت':2,'اغنيه':3,'موسيقي':3,'=غني':2,'فويس':3,'=نوت':3,'اسمع':2,'كمتون':3,'كيمتون':3,'نبره':2}},
  {id:'control',tools:['connect_phone','phone_control','capabilities','device_info','phone_task','open_app','see_toggle'],
   w:{'شوف':3,'معايا':2,'وصّل':3,'وصل':2,'اربط':3,'اقرن':3,'قرن':2,'التصحيح':3,'تصحيح':2,'لاسلكي':3,'شيزوكو':3,'شيزوكو':3,'قدرات':2,'القدرات':3,'تحكم':2,'التحكم':3,'موبايل':1}},
  {id:'app',tools:['connect_phone','phone_control','open_app','phone_task','inspect_screen','fill_form','device_info','now','list_apps'],
@@ -7646,7 +7648,7 @@ var NV_ROUTE_GROUPS=[
   w:{'مشروع':3,'مشاريع':3,'=كود':3,'برمجه':3,'ابني':2,'تطبيق':2,'ملف':2,'اعمل':1,'اكتبلي':1,'=وقت':1}},
  {id:'model',tools:['download_model','check_engine','apply_update','device_info','capabilities'],
   w:{'موديل':3,'موديلات':3,'دماغ':3,'=محرك':3,'محرك':3,'رام':2,'حجم':2,'=تنزيل':2,'نزّل':2,'نزل':2,'تنزيل':2,'تحديث':2,'=اصدار':2}},
- {id:'settings',tools:['phone_task','inspect_screen','capabilities','selfmap','device_info','net_check','backup_data','connect_phone','phone_control','download_library'],
+ {id:'settings',tools:['set_setting','phone_task','inspect_screen','capabilities','selfmap','device_info','net_check','backup_data','connect_phone','phone_control','download_library'],
   w:{'اعدادات':3,'اعداد':2,'ظبط':2,'ضبط':2,'مفتاح':2,'مفاتيح':2,'نسخه':2,'احتياطيه':2,'شبكه':3,'واي':3,'فاي':3,
      'داتا':2,'=نت':3,'مساحه':2,'تخزين':2,'اصدار':2,'تحديث':2,'اندرويد':2,'=الجهاز':2,'موبايل':1}},
  {id:'self',tools:['selfmap','capabilities','self_check','day_digest','net_check','self_repair'],
@@ -7745,6 +7747,10 @@ function nvToolRoute(text,prev){
     if(pathish||/(اقرا|اقرأ|قراءة|افتح الملف|read\s+file)/i.test(t)){out.push('read_file');}
     if(/(اكتب ملف|احفظ ملف|اعمل ملف|create\s+file|save\s+file)/i.test(t)){out.push('create_file');}
     if(/(احفظ ملاحظة|سجل ملاحظة|احفظ نوتة|مذكرة جديدة)/.test(t)){out.push('save_note');}
+    /* طلب تغيير إعداد بالكلام لازم يوصّل أداة الإعدادات، وإلا الموديل يقول «مالكش صلاحية»:
+       «خلي صوتك كمتون»، «غيّر المزود»، «قفل الصوت الناعم». */
+    if(/(غير|غيّر|غيري|غيّري|خلي|خليها|خليكي|بدل|بدّل|حول|حوّل|ظبط|اضبط|شغل|شغّل|قفل|اقفل|فعل|فعّل|عطل|عطّل|اطفي|طفّي|اختار|حدد)/.test(t) &&
+       /(اعداد|إعداد|اعدادات|إعدادات|صوت|نبره|نبرة|مزود|موديل|لغة|تفريغ|وضع|كمتون|كيمتون|احتياطي|هدير|ناعم)/.test(t)){out.push('set_setting');}
     if(/(ملاحظاتي|قايمة الملاحظات|الملاحظات اللي|list\s+notes)/i.test(t)){out.push('list_notes');}
     if(/(افتكر|فاكر|ذكرني|اللي قلتلك|recall)/i.test(t)){out.push('recall');}
     if(/(دوّر|ابحث|search)/i.test(t)){out.push('search_web');}
@@ -8279,6 +8285,7 @@ function voiceBlock(){
   }catch(e){out.push('• (مش قادرة أقرا قايمة الأصوات دلوقتي)');}
   out.push('اللي بيشتغل إمتى: الصوت المختار من الإعدادات هو اللي بينطق الرد؛ ولو مش جاهز أو فشل، بيرجع لمحرك الموبايل. صوت Gemini بيتبعت نص الرد لجوجل بمفتاح فتحي، والأصوات الأوفلاين مابتبعتش حاجة.');
   out.push('الإعدادات الصوتية الموجودة بأسمائها: اختيار الصوت (aiVoicePick)، فلتر الهدير تحت 20 هرتز (aiRumble)، نبرة الصوت السحابي (geminiStyle)، مفتاح Gemini (geminiKey)، مفتاح ElevenLabs، والوضع بدون نت.');
+  out.push('تغيير الإعداد: لما يطلب تغيير صوت أو أي إعداد من اللي في أداة set_setting، نفّذه بالأداة وقول بقى إيه — مش تشرحله يدخل الإعدادات ويعملها بإيده، ومش تقول «مالكش صلاحية».');
   out.push('قاعدة: ممنوع تقترح إعداد صوت مش في القايمة دي (زي «سرعة النطق» أو «جودة الصوت») — الإعدادات دي مش موجودة. لو الحل محتاج إعداد مش موجود، قول إنه مش موجود في النسخة دي واقترح أقرب حاجة موجودة.');
   return out.join('\n');
 }
@@ -9736,6 +9743,7 @@ function novaX(name,a){
     }catch(e){return nvToolFail('tool_error','حصل خطأ أثناء قراءة تقرير التخزين.');}
   }
   if(name==='flashlight'){if(!window.Android||!Android.flashlight){return nvToolFail('missing_bridge','الفلاش مش متاح في النسخة دي.');}var fR=Android.flashlight(!!a.on);return fR==='ok'?nvToolOk(a.on?'الفلاش شغال':'الفلاش اتطفي'):nvToolFail('tool_error',fR==='none'?'الموبايل ده مفيش فيه فلاش':'مقدرتش أتحكم في الفلاش');}
+  if(name==='set_setting'){var _sr=nvSetSetting(a&&a.setting,a&&a.value)||{};return nvToolRes(String(_sr.code||'tool_error'),String(_sr.text==null?'':_sr.text));}
   if(name==='set_volume'){var vP=Math.round(Number(a.percent));if(isNaN(vP)){return nvToolFail('tool_error','اكتب نسبة من 0 لـ 100');}vP=Math.max(0,Math.min(100,vP));if(!window.Android||!Android.setVolume){return nvToolFail('missing_bridge','الصوت مش متاح في النسخة دي.');}var vR=Android.setVolume(vP);return vR==='ok'?nvToolOk('الصوت بقى '+vP+'%'):nvToolFail('tool_error','مقدرتش أظبط الصوت');}
   var L=function(k){return lsGet(k);},S=function(k,v){lsSet(k,v.slice(-3000));};
   var day=nvDayKey;
@@ -9842,7 +9850,7 @@ function novaX(name,a){
   }
   return undefined;
 }
-var DRYSIDE={connect_phone:1,phone_control:1,cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_reminder:1,notify:1,open_app:1,play_music:1,stop_music:1,create_file:1,add_routine:1,remove_routine:1,build_app:1,add_place_alert:1,share_text:1,save_note:1,add_task:1,complete_task:1,card_add:1,save_skill:1,copy_text:1,speak:1,toast:1,set_volume:1,flashlight:1};
+var DRYSIDE={connect_phone:1,phone_control:1,cancel_reminder:1,send_sms:1,send_whatsapp:1,send_email:1,schedule_reminder:1,notify:1,open_app:1,play_music:1,stop_music:1,create_file:1,add_routine:1,remove_routine:1,build_app:1,add_place_alert:1,share_text:1,save_note:1,add_task:1,complete_task:1,card_add:1,save_skill:1,copy_text:1,speak:1,toast:1,set_volume:1,flashlight:1,set_setting:1};
 /* A report is not a side effect: self_check stays real even in dry mode. */
 var DRYREAD={self_check:1,day_digest:1};
 function dryOn(){return localStorage.getItem('aiDry')==='1';}
@@ -9874,7 +9882,7 @@ var GATEKIND={
   open_link:'compensatable',open_url:'compensatable',voice_note:'compensatable',adhan:'reversible',backup_data:'compensatable',restore_data:'irreversible',open_app:'compensatable',share_text:'compensatable',
   copy_text:'compensatable',notify:'compensatable',speak:'compensatable',toast:'compensatable',
   send_telegram:'irreversible',
-  set_volume:'compensatable',flashlight:'compensatable',play_music:'compensatable',stop_music:'compensatable',
+  set_volume:'compensatable',flashlight:'compensatable',set_setting:'reversible',play_music:'compensatable',stop_music:'compensatable',
   add_place_alert:'compensatable',project_status:'read',time_report:'read',weekly_report:'read',decision_matrix:'read',
   /* الاتصال والكاميرا: بيخرجوا من التطبيق لشاشة تانية، ومفيش حاجة بتحصل غير لما هو يدوس بنفسه. */
   call_contact:'compensatable',take_photo:'compensatable',
@@ -9884,6 +9892,7 @@ var GATEKIND={
 };
 /* فحص قبل التنفيذ. بيرجع {ok:false,why} فيرفض قبل ما أي حاجة تتكتب. */
 var GATECHECK={
+  set_setting:function(a){var s=String((a&&a.setting)||'').trim().toLowerCase();if(!s||s==='list'){return '';}if(typeof NV_SETTING_SPECS==='undefined'||!NV_SETTING_SPECS[s]){return 'الإعداد «'+s+'» مش من اللي بتتغيّر من الشات';}if(!String((a&&a.value)==null?'':(a&&a.value)).trim()){return 'لازم قيمة للإعداد «'+s+'»';}return '';},
   call_contact:function(a){return ((String(a.name||'').trim()||String(a.number||'').trim())?'':'لازم اسم جهة اتصال أو رقم');},
   add_task:function(a){return (String(a.title||'').trim()?'':'لازم عنوان للمهمة');},
   add_routine:function(a){return (/^\d{1,2}:\d{2}$/.test(String(a.time||''))?'':'الوقت لازم HH:MM');},
@@ -11303,6 +11312,7 @@ window.__onAgentDone=function(j){
 })();
 var STEP_LABELS={
  capabilities:function(){return '\u{1F9ED} بيراجع قدراته';},
+ set_setting:function(a){return '\u2699\uFE0F بيغيّر إعداد: '+String((a&&a.setting)||'');},
  research:function(a){return '\u{1F310} بيجيب: '+String((a&&a.question)||'').slice(0,40);},
  voice_note:function(a){return '\u{1F399}\uFE0F بيسجل فويس نوت: '+String((a&&a.text)||'').slice(0,30);},
  read_file:function(a){return '\u{1F4C4} بيقرا ملف: '+String((a&&a.path)||'من منتقي الملفات').slice(0,40);},
@@ -12442,12 +12452,13 @@ async function chatOAI(p,sys,msgs,key,pinModel,sig){
 /* ===== voice ===== */
 var voiceOn=localStorage.getItem('aiVoice')!=='0';
 setVoiceIcon();
-function toggleVoice(){
-  voiceOn=!voiceOn;
+function setVoiceOn(w){
+  voiceOn=!!w;
   localStorage.setItem('aiVoice',voiceOn?'1':'0');
   setVoiceIcon();
   if(!voiceOn&&window.Android&&Android.stopSpeaking){stopSpeech();}
 }
+function toggleVoice(){setVoiceOn(!voiceOn);}
 var listening=false;
 function setMic(on){
   listening=on;
@@ -18958,7 +18969,7 @@ function vlRender(force){
     }
   });
 }
-async function vlPick(id){
+async function vlPick(id,quiet){
   vlMsg('');
   if(id==='nb'){
     if(!NB.have){vlMsg('بنزّل الصوت بدون إنترنت (30 ميجا)...');nbClick();return;}
@@ -18977,7 +18988,9 @@ async function vlPick(id){
   }
   localStorage.setItem('aiVoicePick',id);
   nbRender();ktRender();vlRender(true);vsUpdate();
-  vlPreview(id,true);
+  /* quiet: الأداة بتغيّر الصوت من الشات — الرد نفسه هو اللي بيتكلم بالصوت الجديد،
+     فمفيش عينة «أهلا يا فتحي» فوقه. */
+  if(!quiet){vlPreview(id,true);}
 }
 async function vlPreview(id,quiet){
   var T='أهلا يا فتحي، دي نبرتي. عاجباك؟';
@@ -19001,6 +19014,111 @@ async function vlPreview(id,quiet){
   }catch(e){vlMsg('الصوت ما اشتغلش: '+(e&&e.message||e));}
 }
 window.vlCur=vlCur;window.VL=VL;window.vlRender=vlRender;window.vlPick=vlPick;window.vlPreview=vlPreview;
+
+/* ===== إعدادات بتتغيّر من الشات =====
+   فتحي ٣٠ ديسمبر: «عايزها هى تقدر تغير جميع الاعدات كلها»، بعد ما نوفا ردت «ماليكش صلاحية أغيّر
+   الإعدادات دي من عندي». السبب مش رد جاهز: مفيش أداة إعدادات أصلًا، والبرومبت بيعدّ أسماء
+   الإعدادات (voiceBlock)، فالموديل عارفها ومش قادر يغيّرها. القاعدة هنا:
+   ١) كل إعداد بينادي نفس الدالة اللي زرار الإعدادات بيناديها — مفيش كتابة مباشرة في التخزين
+      لحاجة ليها شغل جانبي (صوت، وضع بدون نت، تفريغ سحابي).
+   ٢) الحالة بتتقرا تاني بعد التغيير، والنتيجة بتقول المقروء مش المطلوب.
+   ٣) اللي مش هنا بالعمد: المفاتيح والتوكنات (سريّة، ومش بتعدّي على الموديل)، والمسح/الحذف/
+      الاسترجاع (بيسألوا الأول)، وصلاحيات الموبايل (بتتفتح من شاشتها). */
+var NV_SETTING_SPECS={
+ voice:{label:'الصوت اللي بتتكلم بيه',kind:'voice'},
+ voice_on:{label:'الرد بالصوت',kind:'flip',
+   on:function(){return !!voiceOn;},
+   set:function(w){setVoiceOn(!!w);}},
+ natural:{label:'الصوت الناعم (Gemini)',kind:'flip',
+   on:function(){return !!naturalOn;},
+   set:function(w){if(!!naturalOn!==!!w){toggleNatural();}}},
+ fallback:{label:'الصوت الاحتياطي',kind:'flip',
+   on:function(){return !!natFbOn();},
+   set:function(w){if(!!natFbOn()!==!!w){natFbTog();}}},
+ rumble:{label:'فلتر الهدير تحت ٢٠ هرتز',kind:'flip',
+   on:function(){return !!rumbleOn();},
+   set:function(w){rumbleSet(!!w);}},
+ offline:{label:'الوضع بدون نت',kind:'flip',
+   on:function(){return !!(typeof OFF!=='undefined'&&OFF&&OFF.on);},
+   set:function(w){offSet(!!w);}},
+ asr_cloud:{label:'التفريغ على السحابة (صوتك بيتبعت لجوجل)',kind:'flip',
+   on:function(){return !!nvAsrCloudOk();},
+   set:function(w){nvAsrCloudSet(!!w);}},
+ provider:{label:'المزوّد',kind:'choice',values:['gemini','groq','openrouter','pollinations','custom'],
+   get:function(){try{return String(localStorage.getItem('aiProvider')||'gemini');}catch(e){return 'gemini';}},
+   set:function(v){try{var el=document.getElementById('provider');if(el){el.value=v;}}catch(e){}try{localStorage.setItem('aiProvider',v);}catch(e){}
+     /* نفس اللي saveSettings() بتعمله: قايمة موديلات المزوّد القديم مابتفضلش متخزنة */
+     try{localStorage.removeItem('aiGModels2');modelsChecked=false;}catch(e){}}}
+};
+function nvSettingTruth(id){
+  var s=NV_SETTING_SPECS[id];if(!s){return '';}
+  try{
+    if(s.kind==='voice'){return vsEngine()+' (المختار: '+(vpk()||'—')+')';}
+    if(s.kind==='flip'){return s.on()?'شغال':'مقفول';}
+    if(s.kind==='choice'){return String(s.get()||'(مش متحدد)');}
+  }catch(e){return '— ('+((e&&e.message)||e)+')';}
+  return '';
+}
+function nvSettingProviderLine(){
+  try{
+    var p=String(localStorage.getItem('aiProvider')||'gemini'),c=provCfg(p)||{};
+    if(!c.needsKey){return '';}
+    var have=!!cleanKey(localStorage.getItem(c.keyField||'')||'');
+    return have?' — المفتاح محفوظ':' — مفيش مفتاح محفوظ للمزود ده، فالردود هترجع للمزوّد اللي بعده';
+  }catch(e){return '';}
+}
+function nvSettingListText(){
+  var ids=Object.keys(NV_SETTING_SPECS),out=['الإعدادات اللي أقدر أغيّرها دلوقتي من الشات، وحالتها الحقيقية:'];
+  for(var i=0;i<ids.length;i++){
+    var id=ids[i],s=NV_SETTING_SPECS[id];
+    out.push('• '+id+' — '+s.label+': '+nvSettingTruth(id)+(s.kind==='choice'?(' ['+s.values.join(' · ')+']'):''));
+  }
+  try{out.push('الأصوات المتاحة: '+vlList().map(function(x){return x.id+' = '+x.name+' ('+vlState(x.id)[0]+')';}).join(' · '));}catch(e){}
+  out.push('مش من هنا بالعمد: المفاتيح والتوكنات (سريّة — بتتلصق في الإعدادات)، والمسح/الحذف/الاسترجاع (بيسألوا الأول)، وصلاحيات الموبايل (من شاشتها).');
+  return out.join('\n');
+}
+function nvSetSetting(setting,value){
+  var id=String(setting==null?'':setting).trim().toLowerCase();
+  if(!id||id==='list'){return nvToolOk(nvSettingListText());}
+  var s=NV_SETTING_SPECS[id];
+  if(!s){
+    return nvToolFail('bad_args','مفيش إعداد اسمه «'+String(setting==null?'':setting)+'» في اللي بتتغيّر من الشات. اللي موجود: '+Object.keys(NV_SETTING_SPECS).join('، ')+'.');
+  }
+  var v=String(value==null?'':value).trim();
+  if(s.kind==='voice'){
+    var L=[];try{L=vlList()||[];}catch(e){L=[];}
+    if(!v){return nvToolFail('bad_args','لازم معرّف الصوت. المتاح: '+L.map(function(x){return x.id+' ('+x.name+')';}).join('، '));}
+    var found=null;for(var i=0;i<L.length;i++){if(L[i].id===v){found=L[i];break;}}
+    if(!found){return nvToolFail('bad_args','مفيش صوت بالمعرّف «'+v+'». المتاح: '+L.map(function(x){return x.id+' ('+x.name+')';}).join('، '));}
+    var st='';try{st=vlState(v)[0];}catch(e){st='';}
+    if(st==='مش منزّل'||st==='محتاج مفتاح'){
+      var ready=[];try{ready=L.filter(function(x){return vlState(x.id)[0]==='جاهز';}).map(function(x){return x.id;});}catch(e){}
+      return nvToolFail('not_ready','الصوت «'+found.name+'» '+st+'، فمش هختاره وأسيبك تفتكر إنه شغال. اللي بيتكلم دلوقتي: '+vsEngine()+'. الجاهز: '+(ready.join('، ')||'مفيش'));
+    }
+    try{var _vp=vlPick(v,true);if(_vp&&_vp.catch){_vp.catch(function(){});}}catch(e){return nvToolFail('tool_error','اختيار الصوت رمى: '+((e&&e.message)||e));}
+    var now='';try{now=String(localStorage.getItem('aiVoicePick')||'');}catch(e){}
+    if(now!==v){return nvToolFail('tool_error','اتطلب «'+v+'» بس المخزّن فضل «'+(now||'فاضي')+'».');}
+    return nvToolOk('الصوت بقى «'+found.name+'». اللي بيتكلم فعلًا دلوقتي: '+vsEngine()+'.');
+  }
+  if(s.kind==='flip'){
+    var want=/^(on|1|true|شغل|شغّل|افتح|فعل|فعّل|اه|أيوه|ايوة|yes)$/i.test(v)?true:(/^(off|0|false|قفل|اقفل|أقفل|اطفي|اطفى|لا|no)$/i.test(v)?false:null);
+    if(want===null){return nvToolFail('bad_args','قيمة «'+s.label+'» لازم on أو off، مش «'+v+'».');}
+    var before=false;try{before=!!s.on();}catch(e){}
+    try{s.set(want);}catch(e){return nvToolFail('tool_error','تغيير «'+s.label+'» رمى: '+((e&&e.message)||e));}
+    var after=false;try{after=!!s.on();}catch(e){}
+    if(after!==want){return nvToolFail('tool_error','طلبت «'+(want?'on':'off')+'» لـ«'+s.label+'» بس الحالة فضلت «'+(after?'شغال':'مقفول')+'».');}
+    return nvToolOk(s.label+' بقى '+(after?'شغال':'مقفول')+(before===after?' — كان كده أصلًا':'')+'.');
+  }
+  if(s.kind==='choice'){
+    if((s.values||[]).indexOf(v)<0){return nvToolFail('bad_args','القيم المسموحة لـ«'+s.label+'»: '+(s.values||[]).join('، ')+'.');}
+    try{s.set(v);}catch(e){return nvToolFail('tool_error','تغيير «'+s.label+'» رمى: '+((e&&e.message)||e));}
+    var got='';try{got=String(s.get()||'');}catch(e){}
+    if(got!==v){return nvToolFail('tool_error','اتطلب «'+v+'» بس المخزّن فضل «'+(got||'فاضي')+'».');}
+    return nvToolOk(s.label+' بقى «'+v+'»'+(id==='provider'?nvSettingProviderLine():'')+'.');
+  }
+  return nvToolFail('tool_error','نوع إعداد مش معروف: '+String(s.kind||''));
+}
+window.nvSetSetting=nvSetSetting;window.NV_SETTING_SPECS=NV_SETTING_SPECS;
 /* ===== v58 native TTS (sherpa-onnx, only when the app has the NativeTts bridge) ===== */
 function nnSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function nnSt(){try{if(window.NativeTts){return JSON.parse(NativeTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}

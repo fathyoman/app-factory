@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، naturalBtn، glBtn، رجّع الافتراضي، سجّل إثبات الصوت، شوف التسجيلات، امسح التسجيلات، ktDlBtn، ktTestBtn، ktDiagBtn، سجل التشخيص، offBtn، حدّث، حدّث الحالة، toolDel، offChatBtn، liveTr، جرّب، go، حدّث الحالة، امسح، تصدير، امسح، امسح
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4319
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14639
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14650
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17617
+- **الشاشة الحية** (live) — ai-agent/index.html:17628
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، رجوع، مسح، قفل
@@ -504,7 +504,7 @@
 | ocr/vocab.json | مفردات عارض القراءة | app/src/main/assets/ocr/vocab.json |
 | arz-esp.zip | صوت مصري (espeak-ng arz) | app/src/main/assets/arz-esp.zip |
 
-## الأدوات (98)
+## الأدوات (99)
 | id | label | keys |
 |---|---|---|
 | day_digest | What already happened today: his messages and Nova replies since midnight, oldest first. Use when he asks what we did to |  |
@@ -560,6 +560,7 @@
 | whatsapp_summary | Read the WhatsApp notifications currently showing on the phone (sender and message preview, WhatsApp only) so you can su |  |
 | flashlight | Turn the phone flashlight on or off |  |
 | set_volume | Set the phone media volume to a percent 0-100 |  |
+| set_setting | تغيّر إعداداتها من الشات: الصوت، الرد بالصوت، الصوت الناعم، الاحتياطي، فلتر الهدير، بدون نت، التفريغ السحابي، والمزوّد.  |  |
 | add_task | Add a task to the user day planner with priority 1 (high) to 3 (low) and an optional due text |  |
 | list_tasks | List open tasks ordered by priority |  |
 | complete_task | Mark a task done by its number in list_tasks |  |

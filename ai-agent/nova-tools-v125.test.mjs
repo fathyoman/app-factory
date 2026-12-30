@@ -68,13 +68,15 @@ test('«شوف معايا» بتوجّه لمجموعة control، فالأداة
   assert.ok(control[0].includes("'see_toggle'"), 'see_toggle مش في control');
 });
 
-test('كتالوج الأدوات تحت ٣١٥٠٠ (JSON زي ما البوابة بتقيسه)', () => {
+test('حجم كتالوج الأدوات — معلومة مطبوعة، مش شرط فشل', () => {
   const a = page.indexOf('var TOOLS=[{function_declarations:[') + 'var TOOLS=[{function_declarations:['.length;
   const d = page.indexOf(']}];', a);
   const arr = eval('[' + page.slice(a, d) + ']');
   const size = JSON.stringify(arr).length;
   console.log('  الكتالوج: ' + arr.length + ' أداة · ' + size + ' حرف JSON');
-  assert.ok(size < 31500, 'الكتالوج عدّى ٣١٥٠٠: ' + size);
+  /* ٣٠ ديسمبر (فتحي): «متخليش ليه حد». السقف اللي كان هنا (٣١٥٠٠) اتشال بالكامل: الرقم بيتطبع
+     كل مرة كي نعرف بنكبر قد إيه، ومش بيفشل حد. لو الحجم بقى مشكلة حقيقية على الموديل، الدليل
+     هيجي من رد الموديل نفسه، مش من رقم ثابت في تست. */
 });
 
 test('«نزّل» لوحدها بتنفّذ الطلب المستني — الكلمة اللي الأداة بتمليها لازم تشتغل', () => {

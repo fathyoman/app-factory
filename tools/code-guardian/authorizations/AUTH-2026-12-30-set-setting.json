@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-30-set-setting",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "82eb6a6559d7959f5ed6076b78b1eead0f79b665e385475fc477990baceeaa12"
+  },
+  "reason": "فرع tools/set-setting-on-proxy-20261230 (head 8362bb36)، مراجعة مستقلة. أداة set_setting جديدة بتغيّر إعدادات نوفا من الشات: الصوت، الرد بالصوت، الصوت الناعم، الاحتياطي، فلتر الهدير، بدون نت، التفريغ السحابي، المزوّد. كل إعداد بيمر على دالة التطبيق نفسها (setVoiceOn/toggleNatural/natFbTog/rumbleSet/offSet/nvAsrCloudSet/vlPick)، والحالة بتتقرا بعد التغيير وبيفشل لو ماطابقتش. الصوت اللي «مش منزّل» أو «محتاج مفتاح» بيترفض not_ready بدل ما يتختار. والمزوّد بيمسح aiGModels2 ويصفّر modelsChecked زي ما saveSettings بتعمل. مفيش صلاحية جديدة (مفيش تغيير في AndroidManifest ولا gradle)، ومفيش مسار فلوس. وإصلاح ORT proxy من #154 لسه موجود (proxy=true بدون شرط، aiOrtProxy صفر)، وبلوك NOVA_NOTES[1431] و[1430] موجودين.",
+  "approval_message_id": "313546392",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا: «اى حاجه تعرف تغيرها» — وقرار إزالة سقف طول البنود: «متخليش ليه حد» / «لان نوفا هتطور نفسه»",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّفات الرسايل (313546392 · 313772307 · 313774108) كما أفادهم main عن قناة فا. بصمة index.html (82eb6a65، 2,134,013 بايت) حسبها المراجع بنفسه من الفرع.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T20:20:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T20:15:00+02:00",
+  "expires_at": "2027-01-29T20:15:00+02:00",
+  "guard": false
+}
