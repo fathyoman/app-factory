@@ -12,7 +12,7 @@ package com.builder.htmlapp.localbrain
  *   unsloth/Qwen3-4B-Instruct-2507-GGUF @ a06e946bb6b655725eafa393f4a9745d460374c9
  *     Qwen3-4B-Instruct-2507-Q4_K_M.gguf 2_497_281_120 B  3605803b…e597
  *
- * All three are apache-2.0 and ungated, so no token is needed. The official Qwen/Qwen3-*-GGUF repos
+ * The Qwen files and Jais 3 are Apache-2.0 and ungated, so no token is needed. The official Qwen/Qwen3-*-GGUF repos
  * carry only Q8_0, which is why the pins name unsloth's repos: "Qwen's" repo would 404 for these quants.
  *
  * Why the strong tier is the 2507 refresh rather than base Qwen3-4B: it is the same family and the same
