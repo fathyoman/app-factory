@@ -4,15 +4,30 @@ name: CI unit tests
 # Runs on push to main and by hand: no signing secrets, no artifacts. Releases stay manual
 # Push Barrier removed; the remaining CI checks (including Code Guardian) stay enabled.
 # (docs/SHIPPING.md); this job only proves the tree compiles and the tests pass.
+#
+# D1 (٣٠ ديسمبر): كوميت اتدمج على main وci-test عليه كان أحمر (`746bf6c8` / run 2145) وفضل
+# أحمر ٦٦ دقيقة. الوركفلو نفسه مابيمنعش دمج؛ اللي بيمنعه إن الفحص يبقى required على main.
+# عشان كده `merge_group` بقى موجود: مع branch protection، الدمج بيمر من طابور الدمج والفحص
+# بيتشغّل على الشجرة المدمجة **قبل** ما تدخل، مش بعدها.
+#
+# الفحوصات الرخيصة اللي تحت (selfmap · static · entrypoints · guardian · gate) كلها في أمر
+# واحد للاستخدام المحلي: node scripts/ci-preflight.mjs
 on:
   pull_request:
   push:
     branches: [main]
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
+
+# D11: تشغيلين على نفس الفرع بيلخبطوا بعض — واحد بيقيس شجرة والتاني بيقيس نسخة تانية، واللي
+# بيتحسب هو اللي بيخلص الأول. الأحدث هو اللي يهم.
+concurrency:
+  group: ci-test-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unit-tests:
@@ -68,9 +83,18 @@ jobs:
         # للخدمة (أمر، زر، استكمال، رجوع شبكة، أو أي حاجة جديدة) لازم يبان في الجرد.
         run: node scripts/download-entrypoints.mjs .
       - name: Web logic and privacy tests (every test file)
-        # كل ملف اختبار في ai-agent بينفذ هنا. القايمة المكتوبة بالاسم كانت بتسيب ٢٦ ملف بره الـCI
-        # (منهم tool-result وcapabilities وdiag-states) فأعطال حقيقية كانت بتعدي.
-        run: node --test $(ls ai-agent/*.test.mjs | grep -v 'diag-states.test.mjs')
+        # D10 (٣٠ ديسمبر): القايمة بتيجي من git مش من `ls` مع استثناء بالاسم، والملفين اللي
+        # محتاجين Chrome بيتشغّلوا في خطوة المتصفح. أي ملف على القرص مش في القايمة بيفشل الخطوة.
+        run: |
+          set -e
+          mapfile -t tests < <(git ls-files 'ai-agent/*.test.mjs' | grep -vE 'ai-agent/(diag-states|voice-scope)\.test\.mjs$')
+          on_disk=$(ls ai-agent/*.test.mjs | grep -vE '(diag-states|voice-scope)\.test\.mjs$' | wc -l)
+          if [ "${#tests[@]}" -ne "$on_disk" ]; then
+            echo "FATAL: ${#tests[@]} ملف في القايمة و$on_disk على القرص — فيه ملف مش متتبَّع أو العكس"
+            exit 1
+          fi
+          printf 'تشغيل %d ملف اختبار\n' "${#tests[@]}"
+          node --test "${tests[@]}"
       - name: Recall-log upgrade check (a 1299 database loses its raw questions)
         # الخصوصية بند: الجدول اللي نزل في 1299 كان بيخزّن نص السؤال، والترقية لازم تمسحه.
         # السكربت بيبني قاعدة بالشكل القديم وبيطبّق نفس SQL الترقية من SqliteMemoryStore.kt.
@@ -82,11 +106,18 @@ jobs:
         run: node qa/recall-bench/run.mjs
 
       - name: Browser harness (needs Chrome; skipped with exit 2 when there is none)
+        # D9 (٣٠ ديسمبر): الرمز اللي كان بيتاخد هو رمز آخر أمر بيفشل، ففشل حقيقي في diag-states
+        # كان بيتغطى لو voice-scope خرج بعده بـ2 («مفيش Chrome») والخطوة تبقى خضرا.
         run: |
-          node ai-agent/diag-states.test.mjs || code=$?
-          if [ "${code:-0}" = "2" ]; then echo 'skipped: no Chrome on this runner'; exit 0; fi
-          node ai-agent/voice-scope.test.mjs || code=$?
-          exit "${code:-0}"
+          set +e
+          node ai-agent/diag-states.test.mjs; d=$?
+          node ai-agent/voice-scope.test.mjs; v=$?
+          set -e
+          echo "diag-states exit $d · voice-scope exit $v"
+          for code in "$d" "$v"; do
+            if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit "$code"; fi
+          done
+          echo 'skipped: no Chrome on this runner'
 
       - uses: actions/setup-java@v4
         with:
