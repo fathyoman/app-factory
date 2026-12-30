@@ -117,7 +117,12 @@ check(/<label>صوت KemeTone<\/label>/.test(page), 'والقسم اسمه «ص�
 check(/ktDownload\(\)/.test(page) && /NativeKemetone\.prepare\(\)/.test(fn(page, 'ktDownload') || ''),
   'زرار التنزيل بيمشي على مسار prepare نفسه');
 check(/setTimeout\(tick,1000\)/.test(fn(page, 'ktDownload') || ''), 'وبيقرا التقدم من status كل ثانية');
-check(/NativeKemetone\.sayTest\(\)/.test(fn(page, 'ktSayTest') || ''), 'وزرار «جرّب» بينده sayTest على الجسر');
+const sayTest = fn(page, 'ktSayTest') || '';
+check(/NativeKemetone\.sayTest\(\)/.test(sayTest), 'وزرار «جرّب» بينده sayTest على الجسر');
+check(/NativeKemetone\.prepare\(\)/.test(sayTest), 'وزرار «جرّب» بيجهّز ONNX قبل الاختبار لو المحرك idle');
+check(/NativeKemetone\.isReady\(\)/.test(sayTest), 'وبيستنى الجاهزية الحقيقية قبل تشغيل العينة');
+check(/st\.stage==='failed'/.test(sayTest), 'وبيظهر سبب فشل التجهيز بدل رسالة idle المضللة');
+check(/Date\.now\(\)-started>=180000/.test(sayTest), 'وفيه مهلة محددة للتجهيز مع رسالة واضحة');
 check(/window\.__onKemetoneTest=function/.test(page), 'وفي رد بيرجع من الجسر بالنتيجة');
 const handler = page.slice(page.indexOf('window.__onKemetoneTest'), page.indexOf('window.__onKemetoneTest') + 700);
 check(/if\(o\.ok\)/.test(handler) && /o\.error\|\|o\.line/.test(handler), 'والفشل بيتعرض بالخطأ بالحرف');
