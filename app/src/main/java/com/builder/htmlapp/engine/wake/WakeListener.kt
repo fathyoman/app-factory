@@ -43,7 +43,10 @@ object WakeListener {
         /* Listening never takes the microphone from a capture that is running: a live session or a
            dictation matters more than an idle wake word. */
         if (!MicOwner.isFree()) { return false }
-        if (!MicOwner.acquire(TOKEN, MicOwner.State.WAKE_LISTENING, null, 0L)) { return false }
+        /* A real timeout, not 0: MicOwner.acquire joins the previous holder's thread, and join(0)
+           waits forever. isFree() above is not atomic with this call, so a holder that appeared in
+           between would have hung the caller instead of returning "busy". */
+        if (!MicOwner.acquire(TOKEN, MicOwner.State.WAKE_LISTENING, null, 800L)) { return false }
         state = State.LISTENING
         return true
     }
