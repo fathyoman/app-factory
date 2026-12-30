@@ -3343,6 +3343,7 @@ function nvEngineSet(id){
     nvSay(st.switching?'فيه تغيير محرك شغال بالفعل، استنى لحد ما يخلص.':'مش قادر أبدأ تغيير المحرك: '+String(st.error||'التطبيق رفض الطلب.'),null);
     return;
   }
+  try{nvEnginePaint();}catch(e){}
   nvSay('بغيّر المحرك في الخلفية. الشات هيفضل مستجيب، وهقولك أول ما التغيير يخلص.',null);
 }
 /* Native completion callback: success and failure are both visible; no optimistic success message. */
