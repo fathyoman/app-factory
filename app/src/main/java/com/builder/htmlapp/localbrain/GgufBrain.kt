@@ -266,7 +266,10 @@ object GgufBrain {
                 check = { f -> GgufCheck.check(f, pin) },
                 log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) },
                 mmapWeights = true,
-                mmapContextTokens = BrainPins.engineContext(pin)
+                mmapContextTokens = BrainPins.engineContext(pin),
+                mmapNeedBytes = { file ->
+                    GgufRam.qwen35MmapRequirement(pin, BrainPins.engineContext(pin))
+                }
             )
             manager = fresh
             managerTier = pin.tier
