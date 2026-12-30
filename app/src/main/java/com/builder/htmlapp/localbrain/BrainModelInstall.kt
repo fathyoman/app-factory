@@ -12,12 +12,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Gets the pinned Qwen3-1.7B litertlm file onto the phone, into the exact path AndroidProbes loads from.
+ * Gets the pinned Gemma 4 E2B LiteRT-LM file onto the phone, into the exact path AndroidProbes loads from.
  *
  * Two ways in, in this order of usefulness:
  *  - import: the user picks the file from anywhere on the phone (storage access framework) and it is
  *    copied in, resumable, verified before it is allowed to become the model. No token, no network.
- *  - token: if the user pastes a Hugging Face token, the same file is fetched with Range resume.
+ *  - token: if the user pastes a Hugging Face token, the pinned Gemma file is fetched with Range resume.
  *    The pinned repo is not gated, so the token is not needed; the path stays for private mirrors.
  *
  * Verification is size, the pinned sha256, and ModelFileCheck (LITERTLM magic, version header,
@@ -29,6 +29,10 @@ class BrainModelInstall(private val ctx: Context) {
         private const val PREFS = "nova_brain_model"
         private const val KEY_ERROR = "error"
         private const val KEY_DOWNLOADING = "downloading"
+        private const val KEY_LEGACY_PATH = "legacyIdentityPath"
+        private const val KEY_LEGACY_BYTES = "legacyIdentityBytes"
+        private const val KEY_LEGACY_MODIFIED = "legacyIdentityModified"
+        private const val KEY_LEGACY_VALUE = "legacyIdentityValue"
 
         /** Exactly the file AndroidProbes loads, so the two can never drift. */
         fun target(ctx: Context): File = LocalBrain.modelFile(ctx)
@@ -44,6 +48,33 @@ class BrainModelInstall(private val ctx: Context) {
     }
 
     private fun prefs() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * Legacy identity hashes can read almost a gigabyte. Cache the verdict against the file's
+     * canonical path, length and modification time so statusJson does not hash it on every refresh.
+     */
+    private fun legacyIdentity(file: File): LegacyIdentity {
+        if (!file.isFile) return LegacyIdentity.NONE
+        val path = file.absolutePath
+        val bytes = file.length()
+        val modified = file.lastModified()
+        val p = prefs()
+        if (p.getString(KEY_LEGACY_PATH, null) == path &&
+            p.getLong(KEY_LEGACY_BYTES, -1L) == bytes &&
+            p.getLong(KEY_LEGACY_MODIFIED, -1L) == modified) {
+            return try {
+                LegacyIdentity.valueOf(p.getString(KEY_LEGACY_VALUE, LegacyIdentity.NONE.name) ?: LegacyIdentity.NONE.name)
+            } catch (_: Throwable) { LegacyIdentity.NONE }
+        }
+        val value = LegacyDetect.identity(file)
+        p.edit()
+            .putString(KEY_LEGACY_PATH, path)
+            .putLong(KEY_LEGACY_BYTES, bytes)
+            .putLong(KEY_LEGACY_MODIFIED, modified)
+            .putString(KEY_LEGACY_VALUE, value.name)
+            .apply()
+        return value
+    }
 
     /**
      * What the system says about the current connection. No active network, or no capabilities for
@@ -64,17 +95,22 @@ class BrainModelInstall(private val ctx: Context) {
     private fun hashOk(f: File): Boolean =
         BrainModelPin.SHA256.isEmpty() || ModelFileCheck.sha256(f).equals(BrainModelPin.SHA256, ignoreCase = true)
 
-    fun state(): BrainInstall {
+    /** Full legacy verification is reserved for install/diagnostic paths, never the screen refresh. */
+    fun state(): BrainInstall = inspectState(legacyIdentity(legacy(ctx)))
+
+    /**
+     * Fast UI/readiness snapshot. It checks the current pinned file's header and reuses a cached
+     * legacy verdict; if the old multi-gigabyte file has not been hashed before, it is reported as
+     * unverified rather than hashing it on the WebView/status thread.
+     */
+    fun stateForUi(): BrainInstall = inspectState(legacyIdentityForUi(legacy(ctx)))
+
+    private fun inspectState(legacyIdentity: LegacyIdentity): BrainInstall {
         val final = target(ctx)
         val part = part(ctx)
         val check = if (final.isFile) ModelFileCheck.check(final) else null
-        /* الموديل القديم بيتعرف من اسمه وحجمه مع بعض (isLegacy)، مش من وجود أي ملف. */
         val legacyFile = legacy(ctx)
         val legacyBytes = if (legacyFile.isFile) legacyFile.length() else 0L
-        /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
-           وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
-        /* الكشف نفسه في detectLegacy — نفس الدالة اللي التست بينادي عليها بملف حقيقي. */
-        val legacyIdentity = LegacyDetect.identity(legacyFile)
         val legacyHere = legacyIdentity != LegacyIdentity.NONE
         return BrainInstaller.inspect(
             configured = true,
@@ -87,6 +123,22 @@ class BrainModelInstall(private val ctx: Context) {
             legacyVerified = legacyIdentity == LegacyIdentity.KNOWN,
             legacyIdentity = legacyIdentity
         )
+    }
+
+    private fun legacyIdentityForUi(file: File): LegacyIdentity {
+        if (!file.isFile) return LegacyIdentity.NONE
+        val path = file.absolutePath
+        val bytes = file.length()
+        val modified = file.lastModified()
+        val p = prefs()
+        if (p.getString(KEY_LEGACY_PATH, null) == path &&
+            p.getLong(KEY_LEGACY_BYTES, -1L) == bytes &&
+            p.getLong(KEY_LEGACY_MODIFIED, -1L) == modified) {
+            return try {
+                LegacyIdentity.valueOf(p.getString(KEY_LEGACY_VALUE, LegacyIdentity.NONE.name) ?: LegacyIdentity.NONE.name)
+            } catch (_: Throwable) { LegacyIdentity.UNKNOWN }
+        }
+        return if (ModelFileCheck.check(file).ok) LegacyIdentity.UNKNOWN else LegacyIdentity.FAILED
     }
 
     fun clearError() = prefs().edit().remove(KEY_ERROR).apply()
@@ -114,7 +166,7 @@ class BrainModelInstall(private val ctx: Context) {
             finishPart(onDone)
         } catch (t: Throwable) {
             prefs().edit().putString(KEY_ERROR, t.message ?: t.javaClass.simpleName).apply()
-            onDone(state())
+            onDone(stateForUi())
         }
     }
 
@@ -124,7 +176,7 @@ class BrainModelInstall(private val ctx: Context) {
         val final = target(ctx)
         if (!part.isFile) {
             prefs().edit().putString(KEY_ERROR, "مفيش ملف جزء أنزله").apply()
-            onDone(state()); return
+            onDone(stateForUi()); return
         }
         val size = part.length()
         if (!BrainModelPin.sizeMatches(size)) {
@@ -155,10 +207,15 @@ class BrainModelInstall(private val ctx: Context) {
      * Fetch the pinned file over the network. The token is optional: the pinned repo is not gated,
      * so an empty token means no Authorization header at all.
      *
-     * Starts on any connection. A metered connection gets the size said plainly first, and the
-     * download continues: the owner's tap is the decision, not the transport.
+     * The foreground service checks the network policy before calling this method. This method
+     * then resumes from the current .part offset and verifies the pinned file before accepting it.
      */
-    fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+    fun download(
+        token: String,
+        onProgress: (Int) -> Unit,
+        onDone: (BrainInstall) -> Unit,
+        cancelled: () -> Boolean = { false }
+    ) {
         /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.) */
         val net = connection()
         if (net.metered && !net.onWifi) {
@@ -173,13 +230,15 @@ class BrainModelInstall(private val ctx: Context) {
             val result = ModelDownloader.download(
                 confirmed = true,
                 dest = target(ctx), // the downloader writes target + ".part" itself
-                open = { url -> openAuth(url, resumeFrom, t) },
+                open = { url -> openAuth(url, 0L, t) },
+                openAt = { url, offset -> openAuth(url, offset, t) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = BrainModelPin.url(),
                 size = BrainModelPin.BYTES,
                 sha256 = "",
                 onProgress = { written -> onProgress(((written * 100) / BrainModelPin.BYTES).toInt().coerceIn(0, 100)) },
                 resumeFrom = resumeFrom,
+                cancelled = cancelled,
                 verify = { candidate -> BrainModelPin.sizeMatches(candidate.length()) && ModelFileCheck.check(candidate).ok && hashOk(candidate) }
             )
             prefs().edit().putBoolean(KEY_DOWNLOADING, false).apply()
@@ -225,6 +284,10 @@ class BrainModelInstall(private val ctx: Context) {
             if (code != 200 && code != 206) {
                 c.disconnect()
                 throw java.io.IOException("HTTP $code")
+            }
+            if (from > 0L && code == 200) {
+                c.disconnect()
+                throw ModelDownloader.RangeIgnored()
             }
             return c.inputStream
         }
