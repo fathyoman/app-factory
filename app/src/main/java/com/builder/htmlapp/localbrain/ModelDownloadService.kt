@@ -119,23 +119,13 @@ class ModelDownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL) {
-            if (!running) {
-                activeEngine = EngineKind.of(getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
-                    .getString("activeEngine", EngineKind.GGUF.id))
-                runningEngine = activeEngine.id
-            }
-            cancelRequested = true
-            worker?.interrupt()
-            if (worker?.isAlive != true) {
-                if (activeEngine == EngineKind.LITERTLM) finishLiteRt(false, "اتلغى") else finish(false, "اتلغى")
-            }
-            return START_NOT_STICKY
-        }
-        val storedEngine = getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).getString("activeEngine", EngineKind.GGUF.id)
+        if (intent?.action == ACTION_CANCEL) return handleCancelIntent()
+        val storedEngine = getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
+            .getString("activeEngine", EngineKind.GGUF.id)
         activeEngine = EngineKind.of(intent?.getStringExtra(EXTRA_ENGINE) ?: storedEngine)
         runningEngine = activeEngine.id
-        getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).edit().putString("activeEngine", activeEngine.id).apply()
+        getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("activeEngine", activeEngine.id).apply()
         lastCallWasUserTap = intent?.getBooleanExtra(EXTRA_USER_TAP, false) == true
         if (!running) {
             running = true
@@ -148,6 +138,20 @@ class ModelDownloadService : Service() {
         }
         /* START_STICKY: لو النظام قتل الخدمة، بترجع والـ.part على القرص هو اللي بيكمّل. */
         return START_STICKY
+    }
+
+    private fun handleCancelIntent(): Int {
+        if (!running) {
+            activeEngine = EngineKind.of(getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
+                .getString("activeEngine", EngineKind.GGUF.id))
+            runningEngine = activeEngine.id
+        }
+        cancelRequested = true
+        worker?.interrupt()
+        if (worker?.isAlive != true) {
+            if (activeEngine == EngineKind.LITERTLM) finishLiteRt(false, "اتلغى") else finish(false, "اتلغى")
+        }
+        return START_NOT_STICKY
     }
 
     /** الشبكة رجعت والتنزيل واقف: نكمّل من اللي نزل. */
