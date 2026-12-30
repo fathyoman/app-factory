@@ -3032,6 +3032,11 @@ function brainRefresh(){
   var fileOk=(j.fileBytes||0)>0&&j.state!=='ABSENT';
   var engOn=!!j.engineReady;
   var ready=!!j.ready&&fileOk;
+  var activeLitert=String(j.engineKind||'gguf')==='litertlm';
+  var litertBytes=Number(j.engineFileBytes)||0;
+  var litertExpected=Number(j.engineExpectedBytes)||0;
+  var litertReady=!!j.litertModelReady&&litertBytes>0&&litertBytes===litertExpected;
+  var litertBusy=!!j.litertModelDownloading||!!j.litertDownloadActive;
   var note=document.getElementById('brainTierNote');
   brainLast=j;
   /* أول ما الحالة تيجي من الجسر، التخزين بيتصالح معاها: قيمة واحدة للاختيار. */
@@ -3040,7 +3045,10 @@ function brainRefresh(){
   /* رسمة واحدة للقايمتين: القيمة بتتحسب هنا مرة واحدة وتتوزّع على المستويات والكتالوج. */
   var _sel=brainSelTier(j);
   try{nvBrainPaint(_sel);}catch(e){}
-  if(note){
+  if(note&&activeLitert){
+    note.style.whiteSpace='pre-line';
+    note.textContent='المحرك المختار LiteRT-LM · Gemma 4 E2B · '+(litertReady?'الملف متحقق وجاهز':(litertBusy?'التنزيل شغال':'الموديل محتاج تنزيل'));
+  }else if(note){
     /* The RAM figure is the phone's available memory, not the app's own headroom, so it is a rough
        guide and the honest test is the first answer's timing (which the log records). */
     var _sf=brainSmallestFit(j);
@@ -3077,16 +3085,53 @@ function brainRefresh(){
       }
     }catch(e){}
   }
-  if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
+  if(sum){
+    if(activeLitert){
+      sum.textContent='Gemma 4 E2B · '+(litertExpected?Math.round(litertExpected/1048576)+' ميجا':'LiteRT-LM')+
+        (litertReady?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):(litertBusy?' · بينزل':' · مش منزّل'));
+    }else{
+      var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;
+      sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');
+    }
+  }
+  if(st){
+    if(activeLitert){
+      var LL=[];
+      LL.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');
+      LL.push('المحرك: LiteRT-LM · Gemma 4 E2B');
+      LL.push('الحالة: '+String(j.litertModelLabel||'حالة الموديل غير معروفة'));
+      LL.push('الملف: '+litertBytes+' من '+litertExpected+' بايت');
+      if(litertBusy){LL.push('التنزيل: '+(Number(j.litertModelPercent)||0)+'٪');}
+      if(litertReady&&engOn){
+        LL.push('آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش'));
+        LL.push('آخر رد: '+(j.lastMs||0)+' ms · ذاكرة العملية '+(j.pssMb||0)+' ميجا');
+      }
+      if(j.lastError){LL.push('خطأ: '+nvWhyHuman(j.lastError));}
+      if(j.litertModelError){LL.push('حالة التثبيت: '+String(j.litertModelError));}
+      LL.push('الرام المتاحة '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
+      st.textContent=LL.join('\\n');
+    }else{
+      var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
     /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
     L.push('الرام الفاضية '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
     if(j.ramVerdict==='never'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام — أكبر من رام الموبايل كله'+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}
-    else if(j.ramVerdict==='short'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية وفاضل '+(j.availRamMb||0)+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');}
-  if(dl){dl.style.display=ready?'none':'inline-block';if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}dl.disabled=!ready&&j.diskFits===false;}
-  if(st&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
-  if(del){del.style.display=ready?'inline-block':'none';}
-  if(prove){prove.style.display=ready?'inline-block':'none';}
+    else if(j.ramVerdict==='short'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام فاضية وفاضل '+(j.availRamMb||0)+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}if(j.storedError&&j.storedError!==j.reason){L.push('آخر محاولة: '+j.storedError);}st.textContent=L.join('\n');
+    }
+  }
+  if(dl){
+    if(activeLitert){
+      dl.style.display=litertReady?'none':'inline-block';
+      dl.textContent=litertBusy?'تنزيل LiteRT-LM شغال':(litertReady?'موديل LiteRT-LM جاهز':'تنزيل Gemma 4 E2B (2.37 جيجا)');
+      dl.disabled=litertBusy;
+    }else{
+      dl.style.display=ready?'none':'inline-block';
+      if(!ready&&j.sizeLabel){dl.textContent='تنزيل الموديل ('+j.sizeLabel+' · محتاج '+(j.needDiskLabel||'')+' فاضية)';}
+      dl.disabled=!ready&&j.diskFits===false;
+    }
+  }
+  if(st&&!activeLitert&&!ready&&j.diskFits===false){st.textContent=st.textContent+'\\nمش هينفع يبدأ: محتاج '+(j.needDiskLabel||'')+' فاضية وعندك '+(j.freeDiskMb||0)+' ميجا. فضّي شوية الأول.';}
+  if(del){del.style.display=(activeLitert?(litertBytes>0&&!litertBusy):ready)?'inline-block':'none';}
+  if(prove){prove.style.display=(activeLitert?litertReady:ready)?'inline-block':'none';}
   if(b.facts){try{dbgFacts=b.facts();}catch(e){}}
 }
 /* أول مرة: بعد التنزيل، زرار واحد يسألها سؤال ويعرض ردها ووقته. كده «شغالة» بتبان مش بتتقال. */
