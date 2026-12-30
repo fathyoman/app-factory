@@ -130,7 +130,7 @@ check(/setGuard\('صوت KemeTone',ktDiagInit\)/.test(page), 'والشاشة ب�
 const init = fn(page, 'ktDiagInit');
 check(/__ktAutoLoadStarted/.test(init || '') && /fs.length!==4/.test(init || '') && /f.ok===true/.test(init || ''), 'فتح شاشة التشخيص يعيد تحميل ONNX تلقائيا عند وجود الملفات الأربعة');
 check(/Date.now\(\)-started>=180000/.test(init || ''), 'التحميل التلقائي له مهلة ٣ دقائق');
-check(/stage = \\\"starting\\\"/.test(java), 'prepare يعلن مرحلة starting قبل تشغيل خيط التحميل');
+check(/stage = "starting"/.test(java), 'prepare يعلن مرحلة starting قبل تشغيل خيط التحميل');
 
 /* ---------- ٤) الجسر: الحقول اللي الشاشة بتقراها موجودة في الجافا ---------- */
 for (const key of ['files', 'onnx', 'arzPhon', 'selfTest', 'sampleGenerated', 'audioTrack', 'downloaded', 'totalBytes', 'dir']) {
