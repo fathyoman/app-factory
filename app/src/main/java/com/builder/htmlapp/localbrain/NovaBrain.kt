@@ -1165,7 +1165,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         DownloadFlags.running(
             ModelDownloadService.isRunning(),
             GgufBrain.prefs(app).getBoolean("downloading", false),
-            BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+            BrainModelInstall(app).stateForUi().state == BrainModelState.DOWNLOADING
         )
     } catch (_: Throwable) { false }
 
