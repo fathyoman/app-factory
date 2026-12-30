@@ -49,7 +49,8 @@ class LocalBrainManager(
     /** What this manager is called in the refusal message. */
     private val slotName: String = "دماغ نوفا",
     /** True only when the engine memory-maps GGUF weights; LiteRT-LM remains resident-gated. */
-    private val mmapWeights: Boolean = false
+    private val mmapWeights: Boolean = false,
+    private val mmapContextTokens: Int = GgufRam.RUN_CONTEXT
 ) {
     companion object {
         private val ids = java.util.concurrent.atomic.AtomicInteger(0)
@@ -106,7 +107,7 @@ class LocalBrainManager(
             val est = try { GgufRam.estimate(meta) } catch (t: Throwable) { null }
             if (est != null) {
                 if (mmapWeights) {
-                    return GgufRam.mmapRequirement(meta) ?: (est.totalBytes + RAM_HEADROOM_BYTES)
+                    return GgufRam.mmapRequirement(meta, mmapContextTokens) ?: (est.totalBytes + RAM_HEADROOM_BYTES)
                 }
                 return est.totalBytes + RAM_HEADROOM_BYTES
             }
