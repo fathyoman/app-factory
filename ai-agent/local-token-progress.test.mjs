@@ -51,8 +51,11 @@ test('عتبة أول توكن أقصر من عتبة المهمة كلها', ()
   const wedge = brain.match(/const val WEDGE_MS = (\d+)_(\d+)L/);
   assert.ok(first && wedge, 'العتبتين لازم يكونوا في الكود');
   assert.ok(Number(first[1] + first[2]) < Number(wedge[1] + wedge[2]), 'عتبة أول توكن لازم تكون أقل');
-  assert.match(brain, /age >= FIRST_TOKEN_MS && LocalProgress\.tokens\(\) == 0/,
+  /* ٣٠ ديسمبر: القرار اتنقل لـwedgedNow عشان يبقى قابل للاختبار، وبيوقف عند التحميل. */
+  assert.match(brain, /ageMs >= NovaBrain\.FIRST_TOKEN_MS && tokens == 0/,
     'الرفض لسه بيحسب wedged من عمر المهمة بس');
+  assert.match(brain, /if \(loading\) return false/,
+    'التحميل لسه بيتحسب عالق');
 });
 
 test('الصفحة بتقرا العدّاد من الحالة وبتفرّق بين تحميل وكتابة', () => {
