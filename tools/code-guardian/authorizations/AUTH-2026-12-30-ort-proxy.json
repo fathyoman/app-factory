@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-30-ort-proxy",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "862145e67b8fc6fc1d0a5dfc9fb8f5f22f8bad6a0d57f88d39f1beaa2fae4747",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "402b2a87f2bf391c46853c2341fb156756af6b841e9dd09fa353c619ad915324"
+  },
+  "reason": "فرع page/ort-proxy-no-hang-20261230 (head 88554d89)، مراجعة مستقلة. index.html: ORT بقى بيشتغل في worker دايمًا (ort.env.wasm.proxy=true بدون شرط)، والمفتاح localStorage.aiOrtProxy اتشال من الملف خالص — فمفيش قيمة متخزنة على جهاز ترجّع المسار اللي بيقفل الخيط. ولما InferenceSession.create يفشل مفيش رجوع لـproxy=false: NB.proxyUnavailable بيتحط، التوليد بيقفل، وسطر الحالة بيقول «المحرك مش قادر يشتغل هنا، والتوليد مقفول»، وصف الفحص بيرجع cannot:true بدل ما يعلّق. والسطر اللي كان بيقرا المفتاح بقى بيعرض NB.proxyApplied الفعلي. MainActivity.java: قراءة سجل الأوامر وتدقيق الصور اتنقلت لخيط nova-diag-files (refreshDiagFiles) وphoneDiagJson بيقرا قيم متخزنة بس، فمفيش قراءة ملفات على خيط الجسور. مفيش صلاحية جديدة، مفيش AndroidManifest، ومفيش مسار فلوس.",
+  "approval_message_id": "311295306",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا طلب فحص كامل للمشروع وإصلاح الأخطاء كل واحدة في فرع مستقل",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّف الرسالة والقناة والمؤلف كما أفادهم main؛ البصمات حسبها المراجع بنفسه من الفرع: index.html = 862145e6 (2,122,758 بايت)، MainActivity.java = 402b2a87 (339,981 بايت).",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T19:57:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة تيليجرام 311295306)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T19:50:00+02:00",
+  "expires_at": "2027-01-29T19:50:00+02:00",
+  "guard": false
+}

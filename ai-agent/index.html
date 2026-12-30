@@ -18191,7 +18191,11 @@ async function nbSetup0(){
   NB.stage='قراءة الملفات';var g={};for(var i=0;i<NB_FILES.length;i++){g[NB_FILES[i][0]]=await nbGet(NB_FILES[i][0]);if(!g[NB_FILES[i][0]]){throw new Error('ناقص '+NB_FILES[i][0]);}}
   NB.stage='تحميل المشغّل';if(!window.ort){await new Promise(function(res,rej){var s=document.createElement('script');s.src=NB_RUNTIME;s.onload=res;s.onerror=function(){rej(new Error('ort من الموبايل'));};document.head.appendChild(s);});}
   // مفيش import ولا worker: مشغّل 1.18 القديم بيقرا الـwasm كملف عادي، ومابنستخدمش SharedArrayBuffer.
-  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.simd=true;
+  /* ORT على خيط الجافاسكريبت بيقفل الصفحة كلها وقت بناء الجلسة: «الصفحه وقفه» (٣٠ ديسمبر).
+     الـproxy بيشغّل الاستدلال في worker، والخيط بيفضل حي. مفيش مفتاح بيقفله: قيمة متخزنة على
+     الجهاز من نسخة قديمة كانت هترجّع الوقفة بصمت ومحدش يعرف ليه. */
+  ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;
+  ort.env.wasm.proxy=true;NB.proxyApplied=true;
   var wasmBytes=await nbBytes(NB_RUNTIME_WASM);
   var wasmUrl=nbUrl(wasmBytes,'application/wasm');
   ort.env.wasm.wasmPaths={'ort-wasm-simd.wasm':wasmUrl,'ort-wasm-simd-threaded.wasm':wasmUrl};
@@ -18204,7 +18208,14 @@ async function nbSetup0(){
       NB.voiceInfo='صفوف '+(L/256)+'، طول '+L+'، من '+mn.toFixed(3)+' لـ '+mx.toFixed(3);
       if(L%256||!L){NB.voiceInfo+=' (طول مش مضاعف 256)';}})();
   try{NB.sess=await ort.InferenceSession.create(new Uint8Array(g.model),{executionProviders:['wasm'],logSeverityLevel:3});}
-  catch(eOrt){NB.failed=true;throw new Error('الصوت بدون إنترنت (JS) مش شغال على الجهاز ده. استخدم "فصحى سريعة (نيتف)" أو Gemini. ['+String(eOrt&&eOrt.message||eOrt).slice(0,60)+']');}
+  catch(eOrt){
+    /* مفيش رجوع لـproxy=false: مع false الاستدلال بيشتغل على خيط الجافاسكريبت، والخيط يتقفل،
+       فأي مهلة بتبقى ديكور (بتعدّي بعد ما الشغل يخلص مش بعد ٤٥ ثانية) — والصفحة تعلّق زي ما حصل.
+       لو الـproxy مش شغال على الجهاز ده، مسار التوليد بيقفل والفحص يقول «مش مقيس» ويكمّل. */
+    NB.failed=true;NB.proxyUnavailable=true;
+    try{DG.add('tts','المحرك مش قادر يشتغل على الجهاز ده (ORT proxy فشل: '+String(eOrt&&eOrt.message||eOrt).slice(0,60)+') — التوليد مقفول، والفحص مش هيعلّق الصفحة');}catch(_){}
+    throw new Error('الصوت بدون إنترنت (JS) مش شغال على الجهاز ده (الـproxy مرفوض). استخدم "فصحى سريعة (نيتف)" أو Gemini. ['+String(eOrt&&eOrt.message||eOrt).slice(0,60)+']');
+  }
   NB.ready=true;
 }
 function nbSetup(){if(NB.ready){return Promise.resolve();}if(NB.sp){return NB.sp;}var t0=Date.now();NB.err='';NB.stage='';NB.sp=Promise.race([nbSetup0(),new Promise(function(_,rej){setTimeout(function(){rej(new Error('انتهت المهلة بعد 60 ثانية'));},60000);})]).then(function(){NB.err='';NB.failed=false;NB.setupMs=Date.now()-t0;NB.sp=null;},function(e){NB.err=(NB.stage||'?')+': '+(e&&e.message||e);NB.sp=null;throw e;});return NB.sp;}
@@ -18801,7 +18812,7 @@ async function voiceCheck(){
   var L=[];function P(s){L.push(s);R.textContent=L.join('\n');}
   R.style.display='block';P('بفحص الأصوات...');
   try{P('نسخة التطبيق: v70 | '+((navigator.userAgent.match(/Chrome\/[\d.]+/)||['كروم ؟'])[0]));}catch(e){}
-  try{P('العنوان: '+location.origin+' | ORT في ثريد منفصل: '+(localStorage.getItem('aiOrtProxy')!=='0'?'أيوه':'لأ'));}catch(e){}
+  try{P('العنوان: '+location.origin+' | ORT في ثريد منفصل: '+(NB.proxyApplied===true?'أيوه':'لسه ماتقررش')+(NB.proxyUnavailable?' | المحرك مش قادر يشتغل هنا، والتوليد مقفول':''));}catch(e){}
   try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}
   try{P('SIMD: '+(WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))?'شغال':'مش مدعوم'));}catch(e){P('SIMD: خطأ '+e.message);}
   try{var u=URL.createObjectURL(new Blob(['export default 1'],{type:'text/javascript'}));var m=await import(u);P('import() لملف blob: '+(m&&m.default===1?'شغال':'غريب'));}catch(e){P('import() لملف blob: فشل ('+e.message+')');}
@@ -18817,7 +18828,7 @@ async function voiceCheck(){
   if(NB.have&&!NB.ready){var t0=Date.now();P('الصوت الفصيح (Nabra · فصحى): بجهّز (بحد أقصى 60 ثانية)...');var ls='',ivs=setInterval(function(){if(NB.stage&&NB.stage!==ls){ls=NB.stage;P('  مرحلة: '+ls);}},600);try{await nbSetup();clearInterval(ivs);localStorage.setItem('aiNabra','1');P('تجهيز بدون إنترنت: نجح ('+(Date.now()-t0)+' مللي)');}catch(e){clearInterval(ivs);P('تجهيز بدون إنترنت: فشل عند "'+(NB.stage||'؟')+'": '+(e&&e.message||e));}}
   else if(!NB.have){P('الصوت الفصيح (Nabra · فصحى): مش منزّل كله، مفيش تجهيز.');}
   else{P('الصوت الفصيح (Nabra · فصحى): جاهز.');}
-  if(NB.ready){try{var t1=Date.now();var ch=await prepare('أهلا يا فتحي',{normalize:true});P('  نبرة: '+(NB.voiceInfo||'؟'));P('  فونيمات: '+(ch.length?('«'+ch[0].phonemes+'» توكنز '+ch[0].inputIds.length):'مفيش'));var au=await nbSynth(ch[0],1);var pk=0;for(var i=0;i<au.length;i++){var v=Math.abs(au[i]);if(v>pk){pk=v;}}P('تجربة توليد (أوفلاين): '+(Date.now()-t1)+' مللي، '+(au.length/24000).toFixed(1)+' ث، أعلى مستوى '+pk.toFixed(2)+(pk<0.02?' (صامت!)':''));nbPlay(au);}catch(e){P('تجربة التوليد: فشلت ('+(e&&e.message||e)+')');}}
+  if(NB.ready){try{var t1=Date.now();var ch=await prepare('أهلا يا فتحي',{normalize:true});P('  نبرة: '+(NB.voiceInfo||'؟'));P('  فونيمات: '+(ch.length?('«'+ch[0].phonemes+'» توكنز '+ch[0].inputIds.length):'مفيش'));var au=await Promise.race([nbSynth(ch[0],1),new Promise(function(_,rej){setTimeout(function(){rej(new Error('التوليد ماردّش خلال 45 ثانية'));},45000);})]);var pk=0;for(var i=0;i<au.length;i++){var v=Math.abs(au[i]);if(v>pk){pk=v;}}P('تجربة توليد (أوفلاين): '+(Date.now()-t1)+' مللي، '+(au.length/24000).toFixed(1)+' ث، أعلى مستوى '+pk.toFixed(2)+(pk<0.02?' (صامت!)':''));nbPlay(au);}catch(e){P('تجربة التوليد: فشلت ('+(e&&e.message||e)+')');}}
   if(NB.lastMs){P('سرعة بدون إنترنت: '+NB.lastMs+' مللي لجملة '+(NB.lastDur||0).toFixed(1)+' ث');}
   if(window.NativeTts){try{
     var ns=JSON.parse(NativeTts.status());
@@ -23160,6 +23171,7 @@ async function dgSelfTest(){
 
   await run('صوت بدون نت',async function(){
     try{DG.add('test','tts: بشغّل فحص الصوت');}catch(_){}
+    if(NB.proxyUnavailable){return {ok:false,cannot:true,needs:'engine',why:'مش مقيس: محرك الصوت مش قادر يشتغل على الجهاز ده (الـproxy مرفوض)، والتوليد مقفول عشان الصفحة ماتعلّقش'};}
     var _vc=voiceCheck();
     var _done=await Promise.race([_vc.then(function(){return true;}),new Promise(function(r){setTimeout(function(){r(false);},90000);})]);
     var rep=document.getElementById('vsRep');
