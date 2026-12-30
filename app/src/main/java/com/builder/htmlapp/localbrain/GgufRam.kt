@@ -31,6 +31,36 @@ object GgufRam {
         val fileBytes: Long
     )
 
+    /**
+     * Qwen3.5-4B is a hybrid model: 24 of its 32 layers use linear attention and only
+     * every fourth layer uses full attention (8 KV-cache layers). Treating all 32 as
+     * full-attention overstates its runtime KV cache; if a GGUF header omits the standard
+     * KV fields, the old fallback charged the entire 2.74 GB mmap file to free RAM and
+     * refused a phone with 2 GB free even though the working set fits.
+     *
+     * This override is deliberately pinned to the exact catalog model family. It uses
+     * the published config dimensions (4 KV heads, head_dim 256, 8 full-attention layers),
+     * 2K context, the normal compute buffer, 512 MiB runtime headroom, and a 1 GiB floor.
+     * It does NOT claim the 2.74 GB weights disappear: llama.cpp maps them from storage
+     * and Android may page them in/out. Generation can be slower under memory pressure.
+     */
+    fun qwen35MmapRequirement(pin: GgufPin, contextTokens: Int): Long? {
+        val isQwen35 = pin.tier == CatalogPin.TIER_PREFIX + "qwen3-5-4b" &&
+            pin.repo.equals("unsloth/Qwen3.5-4B-GGUF", ignoreCase = true) &&
+            pin.file.equals("Qwen3.5-4B-Q4_K_M.gguf", ignoreCase = true)
+        if (!isQwen35) return null
+        val ctx = contextTokens.coerceIn(512, RUN_CONTEXT)
+        val fullAttentionLayers = 8L
+        val kvHeads = 4L
+        val headDim = 256L
+        val kv = fullAttentionLayers * kvHeads * headDim * 2L * ctx.toLong() * KV_BYTES_PER_ELEMENT
+        val hybridStateReserve = 64L * 1024L * 1024L
+        return maxOf(
+            1L shl 30,
+            kv + COMPUTE_BUFFER + MMAP_RUNTIME_HEADROOM + hybridStateReserve
+        )
+    }
+
     /** سياق التشغيل اللي بنحسب عليه: نفس اللي المحرك بيفتحه، مش أقصى حاجة في الملف. */
     const val RUN_CONTEXT = 2048
 
