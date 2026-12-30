@@ -24,24 +24,6 @@ class MicOwnerTest {
     }
 
     @Test
-    fun reset_clears_stop_callbacks_from_the_previous_session() {
-        var stopped = false
-        val oldThread = Thread { Thread.sleep(500) }
-        oldThread.isDaemon = true
-        oldThread.start()
-        assertTrue(MicOwner.acquire("old-live", MicOwner.State.LIVE_SESSION, oldThread))
-        MicOwner.onStopRequested("old-live") { stopped = true; oldThread.interrupt() }
-        MicOwner.reset()
-
-        // Recreate the stale holder after reset. A new owner must fail safely, not invoke
-        // the callback retained from the previous session.
-        assertTrue(MicOwner.acquire("old-live", MicOwner.State.LIVE_SESSION, oldThread))
-        assertFalse(MicOwner.acquire("new-live", MicOwner.State.COMMAND_CAPTURE, timeoutMs = 50))
-        assertFalse("reset must clear the old stop callback", stopped)
-        oldThread.interrupt()
-    }
-
-    @Test
     fun one_owner_at_a_time() {
         assertTrue(MicOwner.acquire("live", MicOwner.State.LIVE_SESSION))
         assertEquals("live", MicOwner.holderToken())

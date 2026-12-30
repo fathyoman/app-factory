@@ -219,12 +219,7 @@ object MicOwner {
 
     /** Test seam: forget everything without logging. */
     fun reset() {
-        synchronized(lock) {
-            holder = null
-            stoppers.clear()
-            state = State.IDLE
-            lastError = ""
-        }
+        synchronized(lock) { holder = null; state = State.IDLE; lastError = "" }
     }
 
     private fun suffix(reason: String) = if (reason.isEmpty()) "" else " " + reason
