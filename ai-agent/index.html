@@ -3160,7 +3160,7 @@ function brainLoadTest(){
   var j0={};try{j0=JSON.parse(b.statusJson()||'{}');}catch(e){j0={};}
   var st0=String(j0.engine||'');
   if(st0==='READY'||st0==='LOADING'){
-    say(brainSayLine(j0)+'\n'+(st0==='READY'?'مفيش داعي نحمّله تاني — جرّب تسألها سؤال وهي هترد من الموبايل.':'سيب التطبيق شوية وافتح الشاشة دي تاني، الحالة محفوظة.'));
+    say(brainSayLine(j0)+'\n'+(st0==='READY'?'المحرك اتجهّز، لكن ده مش اختبار رد فعلي. دوس «جرّب دماغ نوفا» عشان نختبر التوليد.':'سيب التطبيق شوية وافتح الشاشة دي تاني، الحالة محفوظة.'));
     return;
   }
   var st=null;
@@ -3180,7 +3180,7 @@ function brainLoadTest(){
     var body=brainSayLine(j)+'\\n'+ram;
     if(j.engine==='ERROR'&&j.lastError){body+='السبب: '+brainHuman(j.lastError)+'\\n';}
     say(head+body);
-    if(j.engine==='READY'){say('المحرك اتحمّل فعلًا وبيقدر يرد.\\n'+brainSayLine(j));return true;}
+    if(j.engine==='READY'){say('المحرك اتجهّز، لكن لسه ما اختبرناش توليد رد. دوس «جرّب دماغ نوفا» لاختبار الرد الحقيقي.\\n'+brainSayLine(j));return true;}
     if(j.engine==='ERROR'){say('التحميل فشل.\\n'+body);return true;}
     return false;
   };
