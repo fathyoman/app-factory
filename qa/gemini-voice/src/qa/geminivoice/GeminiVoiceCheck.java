@@ -43,6 +43,12 @@ public final class GeminiVoiceCheck {
         System.out.println("2) bad key: ok=" + bad.ok() + " http=" + bad.httpCode + " error=" + bad.error
                 + " total=" + bad.totalMs + " ms (measured " + badMs + " ms)");
         if (bad.ok()) { System.out.println("FAIL: audio came back with an invalid key"); failures++; }
+        /* No route to Google is not a failure of this code: say so instead of turning a network
+           outage into a red build. */
+        if (bad.httpCode <= 0) {
+            System.out.println("   SKIP: no route to the API in this run (" + bad.error + "),"
+                    + " so the rejection path was not exercised.");
+        }
 
         /* 3. a real key, if the environment has one. Nothing is printed about the key itself. */
         String key = System.getenv("GEMINI_API_KEY");
