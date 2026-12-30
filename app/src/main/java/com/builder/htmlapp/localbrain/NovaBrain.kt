@@ -525,7 +525,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("freeDiskMb", freeDisk / (1024 * 1024))
             out.put("needDiskMb", pin.needDiskBytes() / (1024 * 1024))
             out.put("needDiskLabel", pin.diskLabel())
-            out.put("needRamLabel", pin.ramLabel())
+            /* رقم الرام اللي في الواجهة لازم يطابق سياسة mmap الفعلية، مش رقم الجدول الثابت. */
+            out.put("needRamLabel", BrainPins.sizeLabel(BrainPins.needBytes(pin, file)))
             out.put("ramFits", BrainPins.ramFits(pin, freeRam, GgufBrain.modelFile(app, pin)))
             out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
             out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
@@ -538,7 +539,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         .put("label", t.label)
                         .put("model", t.model)
                         .put("sizeLabel", t.sizeLabel())
-                        .put("ramLabel", t.ramLabel())
+                        .put("ramLabel", BrainPins.sizeLabel(BrainPins.needBytes(t, GgufBrain.modelFile(app, t))))
                         .put("diskLabel", t.diskLabel())
                         .put("bytes", t.bytes)
                         .put("ramFits", BrainPins.ramFits(t, freeRam, GgufBrain.modelFile(app, t)))
