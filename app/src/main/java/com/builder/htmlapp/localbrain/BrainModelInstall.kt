@@ -178,7 +178,8 @@ class BrainModelInstall(private val ctx: Context) {
             val result = ModelDownloader.download(
                 confirmed = true,
                 dest = target(ctx), // the downloader writes target + ".part" itself
-                open = { url -> openAuth(url, resumeFrom, t) },
+                open = { url -> openAuth(url, 0L, t) },
+                openAt = { url, offset -> openAuth(url, offset, t) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = BrainModelPin.url(),
                 size = BrainModelPin.BYTES,
@@ -231,6 +232,10 @@ class BrainModelInstall(private val ctx: Context) {
             if (code != 200 && code != 206) {
                 c.disconnect()
                 throw java.io.IOException("HTTP $code")
+            }
+            if (from > 0L && code == 200) {
+                c.disconnect()
+                throw ModelDownloader.RangeIgnored()
             }
             return c.inputStream
         }
