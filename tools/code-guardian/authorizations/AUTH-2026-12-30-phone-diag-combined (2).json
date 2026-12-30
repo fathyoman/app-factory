@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-30-phone-diag-combined",
+  "surfaces": ["voice-engine", "navigation", "gemini"],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "27986b7d38d727ec39b09894472cb54417fa30c4df51f59c3b0b2723db6085f3",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "0c372c41ace7ea0b679bcaf5cc7e049b43a4004ffc3a8cd47aec7cea4c4e92e0"
+  },
+  "reason": "فحص الهاتف: الصفحة مابقاش بيديها أخضر على فحص فاشل، والجسر بقى بيقيس بدل ما يقول. index.html: هَنك واحد، ٥ سطور في بلوك phoneCheck جوه dgSelfTest — صف ١ حكمه من routerVerdict، صف ٣ missing لما مفيش سياسة محفوظة، صف ٥ Tesseract جاهز وموصول، صف ٦ swipe + actionChecks، صف ٧ verifyAfterActionState. مفيش دالة جديدة ولا تغيير برّه البلوك. MainActivity.java: ٤ هنكس جوّه phoneDiagJson بس — routerVerdict من فحص TCP للعنوان المضبوط، العنوان من nova_model.baseUrl بدل ١٢٧.٠.٠.١، القايمة غير المحفوظة اسمها «مش محفوظة — مفيش سياسة مطبقة» مع allowCountMeaning/allowSuggestedCount، OCR بيفرّق الوجود عن التوصيل (screenOcrWiredIntoAgent)، والتحقق من آخر حكم task_check في ActionLog (verifyAfterActionState). صفر صلاحيات، صفر AndroidManifest، صفر مسار فلوس، صفر دالة جسر جديدة. audioLine لسه موجود ٣ مرات في الصفحة.",
+  "owner_authorization": "طلب واحد محدود: «فحوصات الهاتف تقيس فعلًا مش تطمّن» — يعني حكم الصفوف الخمسة (التوجيه، التطبيقات، OCR، الأفعال، التحقق) يبقى من قياس حقيقي بدل علم أو وجود كلاس. مش إذن لأي توسيع تاني.",
+  "approval_message_id": "305931707",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "user_evidence": "مرجع الرسالة (305931707 على تليجرام) جاي من main؛ أنا (المراجع) مش قادر أوصلها من السجل المتاح لي: قاعدة الملاحظات فيها chat-sessions النهاردة بس، مفيش صفوف تليجرام، و/grep في /memory مالقاش الرقم. فحقل الوقت سايبه فاضي عن قصد، مش مخمّن.",
+  "reviewed_by": "وكيل المهام (Instinct) — agent-01MB1S3286A0KR6TR86YXSNNCA، مراجعة كود مستقلة",
+  "reviewed_at": "2026-12-30T14:27:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة تليجرام 305931707)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T14:20:00+02:00",
+  "expires_at": "2027-01-30T14:20:00+02:00",
+  "guard": false
+}
