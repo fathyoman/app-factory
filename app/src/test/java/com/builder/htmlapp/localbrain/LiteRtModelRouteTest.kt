@@ -28,8 +28,11 @@ class LiteRtModelRouteTest {
     fun `bridge exposes LiteRT download status and safe deletion separately`() {
         val src = source("app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt")
         assertTrue("bridge source missing", src != null)
-        assertTrue(src!!.contains("fun downloadLiteRtModel()"))
-        assertTrue(src.contains("fun deleteLiteRtModel()"))
+        assertTrue(src!!.contains("fun download()"))
+        assertTrue(src.contains("ModelDownloadService.start(app, userTap = true, engine = EngineChoice.get(app))"))
+        assertTrue(src.contains("fun deleteLiteRtModelInternal()"))
+        assertTrue(src.contains("fun deleteModel()"))
+        assertTrue(src.contains("EngineChoice.get(app) == EngineKind.LITERTLM"))
         assertTrue(src.contains("litertModelReady"))
         assertTrue(src.contains("litertDownloadActive"))
         assertTrue(src.contains("LocalBrain.unload()"))
