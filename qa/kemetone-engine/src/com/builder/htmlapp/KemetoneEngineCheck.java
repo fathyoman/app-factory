@@ -34,7 +34,9 @@ public final class KemetoneEngineCheck {
         if (voice == null) { System.out.println("FAIL: voice.npy did not parse"); System.exit(1); }
 
         long t0 = System.currentTimeMillis();
-        KemetoneEngine engine = new KemetoneEngine(dir, vocab, voice);
+        /* The engine opens its graphs through a scratch directory now (it lowers a declared opset
+           byte in a copy, never in the downloaded file), so the constructor takes one. */
+        KemetoneEngine engine = new KemetoneEngine(dir, new File(dir, "work"), vocab, voice);
         long loadMs = System.currentTimeMillis() - t0;
         long t1 = System.currentTimeMillis();
         float[] audio = engine.synthesize(REFERENCE_IPA);
