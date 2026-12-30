@@ -12798,7 +12798,7 @@ function ktDiagRefresh(){
   return st;
 }
 window.ktDiagRefresh=ktDiagRefresh;
-function ktDiagInit(){try{ktDiagRefresh();}catch(e){}}
+function ktDiagInit(){try{var st=ktDiagRefresh();if(window.__ktAutoLoadStarted||!window.NativeKemetone||!NativeKemetone.prepare||st.ready||st.busy)return;var fs=st.files||[];if(fs.length!==4||!fs.every(function(f){return f&&f.ok===true;}))return;window.__ktAutoLoadStarted=true;ktTestShow('الملفات موجودة. نوفا بتفتح المحرك المحلي دلوقتي…');NativeKemetone.prepare();var started=Date.now();(function tick(){var now=ktDiagRefresh();if(now.ready){ktTestShow('المحرك المصري اتفتح والاختبار الذاتي نجح. اضغط «جرّب» لسماع العينة.');return;}if(now.stage==='failed'){window.__ktAutoLoadStarted=false;ktTestShow('فشل تحميل المحرك: '+(now.error||'سبب غير معروف'));return;}if(Date.now()-started>=180000){window.__ktAutoLoadStarted=false;ktTestShow('انتهت مهلة تحميل المحرك بعد 3 دقائق. راجع سجل الحالة.');return;}setTimeout(tick,750);})();}catch(e){window.__ktAutoLoadStarted=false;ktTestShow('تعذر فتح المحرك: '+((e&&e.message)||e));}}
 /* تنزيل الملفات: نفس مسار prepare في الجسر (تنزيل متحقق SHA-256 ثم تحميل)، والصفحة بتقرا التقدم
    من status كل ثانية — النسبة والحجم من الجسر مش من عداد محلي. */
 function ktDownload(){
