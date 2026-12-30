@@ -58,7 +58,9 @@ jobs:
           rm -rf app/src/main/assets/www
           # «إيه الجديد»: بنود النسخة دي من الكوميتات نفسها، عشان ما تطلعش نسخة بلا كلام
           PREV=$(git describe --tags --abbrev=0 --match 'nova-*' 2>/dev/null || echo '')
-          node ai-agent/nova-notes.gen.mjs --vc "$((GITHUB_RUN_NUMBER + OFF))" ${PREV:+--since "$PREV"} || true
+          # D14 (٣٠ ديسمبر): `|| true` كان بيخلي المولّد يقع بصمت والـAPK يطلع بلا «إيه الجديد».
+          # لو المولّد فشل، البناء كله يفشل — نسخة بلا بنود أسوأ من بناء واقف.
+          node ai-agent/nova-notes.gen.mjs --vc "$((GITHUB_RUN_NUMBER + OFF))" ${PREV:+--since "$PREV"}
           # ملف تعريف نوفا عن نفسها: من الكود نفسه، عشان ما يبقاش قديم
           node ai-agent/nova-self.gen.mjs
           cat ai-agent/nova-notes.js | head -5
