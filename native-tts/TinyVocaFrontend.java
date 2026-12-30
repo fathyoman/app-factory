@@ -5,10 +5,18 @@ import java.util.*;
 /** tiny_voca Arabic front end: text (+ diacritized phrases) -> tokens with stress/optional.
  *  Ported from tiny_voca/arabic_frontend.py phonemize() (Apache-2.0). */
 public final class TinyVocaFrontend {
+    private static String shortenLongVowel(String value) {
+        if ("aː".equals(value)) return "a";
+        if ("iː".equals(value)) return "i";
+        if ("uː".equals(value)) return "u";
+        if ("ɑː".equals(value)) return "ɑ";
+        return value;
+    }
+
     public static final class Tok { public final String p; public final int word, stress; public final boolean opt;
         Tok(String p,int w,int s,boolean o){this.p=p;this.word=w;this.stress=s;this.opt=o;} }
 
-    static final Set<String> PLURAL_HELPER = Set.of("هم","أنتم","لكم","عليهم","بكم","منهم");
+    static final Set<String> PLURAL_HELPER = new HashSet<>(Arrays.asList("هم","أنتم","لكم","عليهم","بكم","منهم"));
 
     public static List<Tok> phonemize(String text, List<String> diacritized) {
         List<String[]> parts = TinyVocaText.splitPhrases(text);
@@ -28,7 +36,7 @@ public final class TinyVocaFrontend {
                     List<String> prev = pw.get(j-1).phones;
                     String last = prev.get(prev.size()-1);
                     if (TinyVocaRules.LONG.contains(last)) {
-                        prev.set(prev.size()-1, Map.of("aː","a","iː","i","uː","u","ɑː","ɑ").getOrDefault(last, last));
+                        prev.set(prev.size()-1, shortenLongVowel(last));
                         pw.get(j-1).optional.set(pw.get(j-1).optional.size()-1, false);
                     } else if (!TinyVocaRules.VOWELS.contains(last)) {
                         String bare = TinyVocaText.stripMarks(words[j-1]);
@@ -84,16 +92,16 @@ public final class TinyVocaFrontend {
 
     public static void main(String[] a) throws Exception {
         // input: one line per case = "TEXT<TAB>phrase1<TAB>phrase2..."
-        List<String> lines = java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]));
+        List<String> lines = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(a[0]));
         StringBuilder res = new StringBuilder();
         for (String line : lines) {
-            if (line.isBlank()) continue;
+            if (line.trim().isEmpty()) continue;
             String[] c = line.split("\t");
             List<String> dia = new ArrayList<>(Arrays.asList(c).subList(1, c.length));
             List<Tok> t = phonemize(c[0], dia);
             res.append(show(t)).append('\n');
             System.out.println(show(t));
         }
-        java.nio.file.Files.writeString(java.nio.file.Path.of(a[1]), res.toString());
+        java.nio.file.Files.write(java.nio.file.Paths.get(a[1]), res.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 }
