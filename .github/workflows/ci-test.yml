@@ -167,6 +167,7 @@ jobs:
           # «Unresolved reference: KemetoneDiacritizer» لأن النسخ كان بعد التستات.
           cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
           cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           for f in TinyVocaText TinyVocaRules TinyVocaLexicon TinyVocaLexiconSa TinyVocaFrontend TinyVocaSymbols TinyVocaPhones TinyVocaOrt; do
             cp "native-tts/$f.java" "app/src/main/java/com/builder/htmlapp/tts/$f.java"
