@@ -421,8 +421,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             kind = kind,
             executor = engineSwitchWorker,
             stop = {
-                GgufBrain.unload()
-                LocalBrain.unload()
+                var failure: Throwable? = null
+                try { GgufBrain.unload() } catch (t: Throwable) { failure = t }
+                try { LocalBrain.unload() } catch (t: Throwable) {
+                    if (failure == null) failure = t else failure?.addSuppressed(t)
+                }
+                if (failure != null) throw failure
             },
             save = { EngineChoice.set(app, it) },
             onComplete = { ok, reason ->
