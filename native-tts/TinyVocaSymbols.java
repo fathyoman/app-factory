@@ -40,11 +40,11 @@ public final class TinyVocaSymbols {
     }
 
     public static void main(String[] a) throws Exception {
-        TinyVocaSymbols t = new TinyVocaSymbols(Files.readString(Path.of(a[0])));
+        TinyVocaSymbols t = new TinyVocaSymbols(new String(Files.readAllBytes(Paths.get(a[0])), java.nio.charset.StandardCharsets.UTF_8));
         System.out.println("symbols=" + t.size() + " bos=" + t.id("<bos>") + " pad=" + t.id("<pad>"));
         int ok = 0, bad = 0;
-        for (String line : Files.readAllLines(Path.of(a[1]))) {
-            if (line.isBlank()) continue;
+        for (String line : Files.readAllLines(Paths.get(a[1]))) {
+            if (line.trim().isEmpty()) continue;
             int tab = line.lastIndexOf('\t');
             String sym = line.substring(0, tab);
             int want = Integer.parseInt(line.substring(tab + 1).trim());
