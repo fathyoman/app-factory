@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2026-12-30-mic-owner",
+  "surfaces": ["voice-engine", "gemini", "navigation"],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "ai-agent/mic-layer.js",
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt": "7213247e3668806f86f9edde1570c3edc3dba4db6fbd7d78e12426ac87007fed",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "08c619e8074d175081c78660d528b9a53be1212d2818b4eec56985b59d52904e",
+    "ai-agent/mic-layer.js": "0058c79dace808a7276ca83ebf9a2933bc5d25a6aaac67885046f835aa31b638",
+    "ai-agent/index.html": "76ce84bc24b21a20fc478b73b0df7247aac705467d17e27f44e684077272e4fb"
+  },
+  "reason": "إصلاح ملكية المايك (حلقة «المايك مشغول» في اللايف). MicOwner: stoppers + onStopRequested/clearStopRequested، والـtimeout بينادي ستوب الـholder القديم بره القفل ويستنى STOP_GRACE_MS=٨٠٠ms، ولو الثريد خلص بيدي المايك في نفس النداء. MainActivity: لوب قراءة المايك بقى جوّه try/finally والـstop/release/clearStopRequested/release في finally، وبيسجّل onStopRequested لـ«live». mic-layer.js: say() بقمع ١٠ ثواني بدل report() عشان نفس الخطأ مايتكررش. index.html: حاجز Android.micWhy() قبل أي فتح مايك في liveListen. MicQuiet وKemetoneTts مش ملموسين خالص، ومفيش صلاحية جديدة ولا مسار فلوس ولا AndroidManifest. الملف الخامس MicOwnerTest.kt تست ومش ملف محمي.",
+  "owner_authorization": "فا: اللايف مكسور على موبايله بحلقة «المايك مشغول» — إصلاح ملكية المايك.",
+  "approved_by": "مراجعة مستقلة: وكيل المهام (Instinct) — طبّق الباتش على main 55cc97c4 وحسب البصمات الأربعة بنفسه وراجع الفرق؛ الموافقة من main ٣٠ ديسمبر ٢٠٢٦ ١:٠٧ م",
+  "approved_at": "2026-12-30T13:05:00+02:00",
+  "expires_at": "2027-01-30T13:05:00+02:00",
+  "guard": false
+}
