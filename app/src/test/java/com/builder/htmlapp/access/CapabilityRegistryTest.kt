@@ -37,6 +37,24 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun self_management_capabilities_are_discoverable_and_have_real_requirements() {
+        val ram = CapabilityRegistry.byId("ram_report")!!
+        val cleanup = CapabilityRegistry.byId("ram_cleanup")!!
+        val selfTest = CapabilityRegistry.byId("nova_self_test")!!
+        val selfLog = CapabilityRegistry.byId("nova_self_log")!!
+        val theme = CapabilityRegistry.byId("nova_theme")!!
+        assertEquals(CapabilityRegistry.Need.SHELL, ram.need)
+        assertEquals("dumpsys meminfo", ram.command)
+        assertEquals("read", ram.risk)
+        assertEquals(CapabilityRegistry.Need.SHELL, cleanup.need)
+        assertEquals("am force-stop", cleanup.command)
+        assertEquals("change", cleanup.risk)
+        assertEquals(CapabilityRegistry.State.READY, CapabilityRegistry.state(theme, live()))
+        assertEquals(CapabilityRegistry.Need.NONE, selfLog.need)
+        assertEquals(CapabilityRegistry.Need.SHELL, selfTest.need)
+    }
+
+    @Test
     fun aShellCapabilityIsReadyWhenAnyDoorIsLive() {
         val entry = CapabilityRegistry.byId("grant_permission")!!
         assertEquals(CapabilityRegistry.State.NEEDS_SETUP, CapabilityRegistry.state(entry, live()))
