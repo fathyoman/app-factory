@@ -2819,12 +2819,13 @@ function nvProveWait(id,first,n){
     try{catRefresh();}catch(e){}
     return;
   }
-  if(n>=120){
+  var ms=Number(j.loadingMs)||0;
+  /* سقف: تحميل عدّى دقيقتين مش «بيتحمّل» — ده تحميل علّق. بنقول الحقيقة بدل عدّاد بيكبر للأبد. */
+  if(ms>=120000||n>=120){
     window.__nvProveOn=0;
-    catMsg(id,'التحميل لسه شغال في الخلفية — جرّب تاني بعد شوية، مش محتاج تقفل التطبيق.');
+    catMsg(id,'التحميل واخد وقت أكتر من الطبيعي — اقفل التطبيق وافتحه، وبعدها جرّب تاني.');
     return;
   }
-  var ms=Number(j.loadingMs)||0;
   var secs=ms>0?Math.round(ms/1000):n;
   var note=(first&&first.ramFits===false)?' — الرام ممكن تكون ضيقة للموديل ده':'';
   catMsg(id,'بيتحمّل الموديل… ('+secs+' ثانية)'+note);

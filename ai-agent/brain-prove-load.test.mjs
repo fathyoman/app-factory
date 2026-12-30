@@ -68,5 +68,10 @@ calls = run([{ state: 'NOT_LOADED', engine: 'ERROR', engineReady: false, fileByt
 check(calls.some((c) => c.indexOf('msg:التحميل فشل: ram') === 0), 'فشل التحميل بيقول السبب الحرفي');
 check(!calls.includes('ask'), 'ومابيسألش بعد فشل التحميل');
 
+/* ٤) التحميل عدّى دقيقتين: سقف، ورسالة تقول الحقيقة بدل انتظار مفتوح. */
+calls = run([{ state: 'NOT_LOADED', engine: 'LOADING', engineReady: false, fileBytes: 532517120, loadingMs: 121000 }], { started: false, why: 'already_loading' });
+check(calls.some((c) => c.indexOf('msg:التحميل واخد وقت أكتر من الطبيعي') === 0), 'التحميل اللي عدّى دقيقتين بيقول اقفل وافتح');
+check(!calls.includes('ask'), 'ومابيسألش الموديل بعد ما التحميل علّق');
+
 if (failed) { console.log('\n' + failed + ' فحص فشل'); process.exit(1); }
 console.log('\nكل الفحوص نجحت');
