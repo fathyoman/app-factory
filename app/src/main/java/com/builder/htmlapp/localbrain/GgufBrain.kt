@@ -233,6 +233,12 @@ object GgufBrain {
         ).refusal
     }
 
+    /**
+     * The ready-prompt path for the agent tool loop: the caller owns the whole text, so no chat
+     * template is applied on the way in.
+     */
+    fun generateRaw(ctx: Context, prompt: String): GenResult = manager(ctx).generate(null, prompt, raw = true)
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         /* The same tier the screen names, so the report and the running model cannot disagree. */

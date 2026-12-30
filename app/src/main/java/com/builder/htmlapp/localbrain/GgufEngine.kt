@@ -338,6 +338,49 @@ class GgufEngine(
         )
     }
 
+    override fun generateRaw(prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String =
+        generateRaw(prompt, timeoutMs, GenParams.tuned(), onChunk)
+
+    /**
+     * A prompt that is already the model's own format: [buildPrompt] is not applied, so the text the
+     * caller wrote is exactly what the engine sees. Used by the Qwen tool loop, which builds the
+     * whole conversation (system, `<tools>` block, history, generation prompt) itself.
+     *
+     * The chain is shorter than [generate]'s on purpose: one attempt as it is, then one with the
+     * largest context this phone allows. There is no trimmed attempt, because a tool prompt cut in
+     * half is not a prompt.
+     */
+    fun generateRaw(prompt: String, timeoutMs: Long, params: GenParams, onChunk: (String) -> Unit): String {
+        val bad = params.unsupported()
+        if (bad.isNotEmpty())
+            throw IllegalArgumentException("this engine cannot honour: " + bad.joinToString("; "))
+        if (engine == null) throw IllegalStateException("engine not loaded")
+        try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
+        val want = params.maxTokensOr(maxTokens)
+        lastTrimmedChars = 0
+        lastRepeatRetried = false
+        try {
+            val text = runOnce(prompt, prompt, budgetFor(prompt, want), params)
+            lastStep = GenStep.AS_IS
+            if (text.isNotEmpty()) onChunk(text)
+            return text
+        } catch (c: Cancelled) { throw c } catch (t: Throwable) {
+            lastAttemptLog = listOf(note(GenStep.AS_IS, t))
+        }
+        checkWanted()
+        val ceil = minOf(ceiling(), MAX_CTX)
+        if (nCtxNow >= ceil) {
+            throw IllegalStateException(
+                "the context is already " + nCtxNow + ", and this phone allows " + ceil + ", so a bigger one cannot help"
+            )
+        }
+        reopenAt(ceil)
+        val text = runOnce(prompt, prompt, budgetFor(prompt, want), params)
+        lastStep = GenStep.BIGGER_CONTEXT
+        if (text.isNotEmpty()) onChunk(text)
+        return text
+    }
+
     /**
      * One call to the engine, timed. Throws what the engine throws, and throws on its own for the two
      * answers that are not answers:
