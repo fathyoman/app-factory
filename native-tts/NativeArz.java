@@ -170,29 +170,29 @@ public final class NativeArz {
         f.delete();
     }
 
-    private File modelFile() {
-        TtsPins.TtsModel m = chosen();
-        return new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), m.onnx().getName());
-    }
-
     /** Builds the chain once. Throws with a readable reason when a piece is missing. */
     private synchronized TinyVocaEngine engine() throws Exception {
-        if (engine != null) { return engine; }
-        TtsPins.TtsModel m = chosen();
-        /* Only the Egyptian model reads through the espeak-arz fork and its data pack. The Levantine
-           and Saudi models carry their own front end, which is why they need neither libarzphon nor
-           arz-esp.zip — and why asking for them must not be gated on the Egyptian data. */
-        boolean egyptian = TtsPins.EGYPTIAN.getId().equals(m.getId());
+        /* Resolve the real speaker first. The previous order built the selected model's graph/front
+           end, then swapped only the model object to a temporary installed voice. */
+        TtsPins.TtsModel m = speaking();
+        TinyVocaEngine cached = engine;
+        if (cached != null && m.getId().equals(cached.getModelId())) { return cached; }
+        if (ort != null) { try { ort.close(); } catch (Throwable ignored) { } }
+        engine = null;
+        ort = null;
+
+        com.builder.htmlapp.engine.tts.TinyVocaRuntimePlan plan =
+                com.builder.htmlapp.engine.tts.TinyVocaRuntimePlan.forModel(m);
+        boolean egyptian = plan.getEgyptianPipeline();
         final String dir = dataDir().getAbsolutePath();
+        if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
+            throw new IllegalStateException("الصوت اللي هيتكلم مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
+        }
         if (egyptian) {
             if (!ArzPhon.available()) { throw new IllegalStateException("libarzphon مش متحمّل: " + ArzPhon.why()); }
             if (!dataReady()) { throw new IllegalStateException("داتا espeak المصري مش موجودة"); }
         }
-        m = speaking();
-        if (!TtsInstall.INSTANCE.installed(baseDir(), m)) {
-            throw new IllegalStateException("الصوت المختار مش منزّل: " + TtsInstall.INSTANCE.report(baseDir(), m));
-        }
-        ort = new TinyVocaOrt(modelFile());
+        ort = new TinyVocaOrt(plan.modelFile(baseDir()));
         TinyVocaEngine.Phonemizer ph;
         if (egyptian) {
             ph = new EspeakPhonemizer(new EspeakPhonemizer.Native() {
@@ -201,15 +201,11 @@ public final class NativeArz {
                 }
             });
         } else {
-            ph = new TinyVocaArabicPhonemizer(
-                    new File(TtsInstall.INSTANCE.dirFor(baseDir(), m), "onnx/model.json"),
-                    "tiny-voca-sa".equals(m.getId()) ? "sa" : "lv");
+            ph = new TinyVocaArabicPhonemizer(plan.configFile(baseDir()), plan.getDialect());
         }
         final TinyVocaOrt o = ort;
         engine = new TinyVocaEngine(m, ph, new TinyVocaEngine.Runner() {
             @Override public float[] run(long[] tokens, long[] stress, long voice, float speed, float pitchRange) {
-                /* TinyVocaEngine.Runner cannot throw a checked exception; the ORT adapter's is
-                   checked in the Maven jar and unchecked on Android. One wrapping, one message. */
                 try {
                     return o.run(tokens, stress, voice, speed, pitchRange);
                 } catch (Exception e) {
@@ -401,18 +397,19 @@ public final class NativeArz {
             long t0 = System.currentTimeMillis();
             try {
                 TinyVocaEngine e = engine();
-                String voiceId = voice == null || voice.isEmpty()
-                        ? speaking().getDefaultVoice() : voice;
+                TtsPins.TtsModel actual = TtsPins.INSTANCE.byId(e.getModelId());
+                if (actual == null) { throw new IllegalStateException("الموديل اللي جهّز المحرك مش موجود في السجل"); }
+                boolean temporary = !actual.getId().equals(chosen().getId());
+                String voiceId = voice == null || voice.isEmpty() ? actual.getDefaultVoice() : voice;
                 short[] pcm;
                 synchronized (e) {
                     if (!speakGate.isCurrent(token)) { return; }
-                    pcm = synthesizeEgyptian(e, text, voiceId, true, token);
+                    pcm = synthesizeForModel(e, actual, text, voiceId, token);
                 }
                 lastError = "";
-                /* الرقم اللي بيفرّق بين «التوليد أبطأ من التشغيل» و«الانتظار وقت البداية»:
-                   مدة الصوت مقابل زمن التوليد. أقل من 1× يعني أبطأ من الزمن الحقيقي. */
                 long synthMs = System.currentTimeMillis() - t0;
-                lastInfo = "مصري (tiny-voca): " + SpeedFactor.line(pcm.length, e.getSampleRate(), synthMs);
+                lastInfo = actual.getLabel() + (temporary ? " (مؤقت بدل الصوت المختار)" : "")
+                        + ": " + SpeedFactor.line(pcm.length, e.getSampleRate(), synthMs);
                 play(pcm, e.getSampleRate(), token);
             } catch (Throwable t) {
                 lastError = String.valueOf(t.getMessage() == null ? t : t.getMessage());
@@ -423,9 +420,13 @@ public final class NativeArz {
         } }, "arz-speak").start();
     }
 
-    /** Egyptian lexicon + punctuation-aware PCM assembly used by the live NativeArz path. */
-    private short[] synthesizeEgyptian(TinyVocaEngine e, String text, String voiceId, boolean diacritize, long token) {
-        String marked = diacritize ? KemetoneArabicTashkeel.applyEgyptian(text) : text;
+    /** Apply Egyptian-only text rules; Levantine and Saudi receive their own raw text/front end. */
+    private short[] synthesizeForModel(TinyVocaEngine e, TtsPins.TtsModel model,
+                                       String text, String voiceId, long token) {
+        if (!TtsPins.EGYPTIAN.getId().equals(model.getId())) {
+            return e.synthesize(text, voiceId);
+        }
+        String marked = KemetoneArabicTashkeel.applyEgyptian(text);
         List<KemetoneSpeechText.Segment> segments = KemetoneSpeechText.split(marked);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int rate = e.getSampleRate();
