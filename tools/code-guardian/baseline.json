@@ -6,9 +6,9 @@
     {
       "code": "RESEAL",
       "path": "tools/code-guardian/seal.json",
-      "since": "c5fe1c3",
-      "by": "الوكيل (main) — بند NOVA_NOTES 1427 بأمر main",
-      "at": "2026-12-30T06:42:32.491Z"
+      "since": "4a06d42",
+      "by": "build-nova-web.yml",
+      "at": "2026-12-30T07:06:43.073Z"
     }
   ]
 }
