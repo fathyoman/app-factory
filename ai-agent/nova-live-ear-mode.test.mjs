@@ -12,11 +12,13 @@ test('Dedicated Live control is in the composer and legacy mic remains present',
  assert.match(page,/window\.novaLiveToggle=function\(\)/);
 });
 
-test('Gemini Live requests transcription input and never requests audio, voice or tools',()=>{
+test('Gemini Live asks for input transcription, AUDIO first with a TEXT fallback, never voice or tools',()=>{
  const open=block('async function glOpen(){','\nvar GL_SYS=');
  assert.match(open,/inputAudioTranscription:\{\}/);
- assert.match(open,/responseModalities:\['TEXT'\]/);
- assert.doesNotMatch(open,/responseModalities:\['AUDIO'\]/);
+ /* الموديلات الحديثة (native audio) بترفض TEXT، فالطلب الأول AUDIO — ونوفا بتتجاهل صوت الموديل. */
+ assert.match(open,/responseModalities:\[GL\.mods\|\|'AUDIO'\]/,'الطلب الأول مش AUDIO');
+ assert.match(open,/GL\.mods='TEXT'/,'مفيش رجوع تلقائي لـTEXT لو السيرفر رفض التركيبة');
+ assert.doesNotMatch(open,/maxOutputTokens/,'maxOutputTokens مش مضبوط على وضع الصوت');
  assert.doesNotMatch(open,/speechConfig/);
  assert.doesNotMatch(open,/outputAudioTranscription/);
  assert.doesNotMatch(open,/tools:/);
