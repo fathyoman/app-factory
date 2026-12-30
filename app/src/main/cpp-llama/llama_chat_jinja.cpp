@@ -40,7 +40,9 @@ extern "C" char * nova_apply_k2_chat_template(const struct llama_model * model,
         inputs.messages.push_back(std::move(usr));
 
         const auto formatted = common_chat_templates_apply(templates.get(), inputs);
-        const std::string & prompt = formatted.prompt;
+        // The pinned llama.cpp renders into common_chat_prompt (template parts + user parts),
+        // not a plain string; str() is what flattens it back to the text we hand to the model.
+        const std::string prompt = formatted.prompt.str();
         if (prompt.empty() || prompt.size() > 1024 * 1024) return nullptr;
 
         char * result = static_cast<char *>(std::malloc(prompt.size()));
