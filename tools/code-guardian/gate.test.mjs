@@ -134,6 +134,11 @@ test('artifactProblem: الماتيفست والحزمة اللي هو بيشا�
   const sha = createHash('sha256').update(body).digest('hex');
   const pointer = (b) => writeFileSync(join(dir, 'ota/ota.json'), JSON.stringify({ bundle: b }));
   pointer({ path: 'ota/bundles/b.zip', size: body.length, sha256: sha });
+  // المنشأ بيتقرا من git: كوميت الوركفلو بكاتبه.
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=Nova release', '-c', 'user.email=nova@localhost', 'commit', '-qm', 'OTA: bundle Nova-web-v224-b1429-m1321 (public, read from raw)');
   assert.equal(artifactProblem(dir, 'ota/ota.json'), null, 'ماتيفست مطابق');
   assert.equal(artifactProblem(dir, 'ota/bundles/b.zip'), null, 'الحزمة اللي الماتيفست بيشاور عليها');
   writeFileSync(join(dir, 'ota/bundles/old.zip'), 'x');
@@ -145,6 +150,12 @@ test('artifactProblem: الماتيفست والحزمة اللي هو بيشا�
   assert.match(String(artifactProblem(dir, 'ota/ota.json')), /مش موجودة/);
   pointer({ path: '../evil.zip', size: 1, sha256: sha });
   assert.match(String(artifactProblem(dir, 'ota/ota.json')), /برّه ota\/bundles/);
+  // منشأ غلط: كوميت بكاتب تاني (أو بلا git خالص) مش إخراج بناء معتمد.
+  pointer({ path: 'ota/bundles/b.zip', size: body.length, sha256: sha });
+  writeFileSync(join(dir, 'ota/ota.json'), JSON.stringify({ bundle: { path: 'ota/bundles/b.zip', size: body.length, sha256: sha }, x: 1 }));
+  git('add', '-A');
+  git('-c', 'user.name=someone', '-c', 'user.email=s@x', 'commit', '-qm', 'edit the pointer by hand');
+  assert.match(String(artifactProblem(dir, 'ota/ota.json')), /مش كوميت بناء حزمة/);
   rmSync(dir, { recursive: true, force: true });
 });
 

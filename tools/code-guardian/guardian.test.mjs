@@ -598,6 +598,37 @@ check('CLI: reseal على تعديل محمي من غير إذن = خروج 2 و
   rmSync(f.root, { recursive: true, force: true });
 });
 
+check('CLI: ختم نفس الشجرة مرتين — التانية مابتكتبش سطر ومابتغيّرش الملف', () => {
+  /* الدرس (٣٠ ديسمبر، مراجعة بيان): الوقت كان بيدخل في السجل، فإعادة ختم نفس الشجرة بتطلّع بصمة
+     مختلفة وسطر RESEAL بيتكتب كل مرة — وpublish-release كان بيدفع كوميت على main بعد كل إصدار
+     من غير تغيير. التست ده بيعمل الدورة كاملة مرتين، مش بيختبر الفكرة على دالة. */
+  const root = mkdtempSync(join(tmpdir(), 'nova-reseal-'));
+  const real = JSON.parse(readFileSync(new URL('./registry.json', import.meta.url), 'utf8'));
+  const paths = new Set(['tools/code-guardian/guardian.mjs', 'tools/code-guardian/lib/guard.mjs', 'tools/code-guardian/surfaces.mjs', '.github/workflows/ci-test.yml']);
+  for (const surface of real.surfaces || []) {
+    for (const p of surface.files || []) paths.add(p);
+  }
+  for (const p of paths) write(root, p, 'x\n');
+  // الوركفلو في الفيكستشر لازم ينادي البوابة، وإلا GATE_UNWIRED بتمنع الختم (وده المقصود).
+  write(root, '.github/workflows/ci-test.yml', 'run: node tools/code-guardian/guardian.mjs gate\n');
+  const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture');
+  const built = JSON.parse(execFileSync(process.execPath, [CLI, 'registry', 'build', '--root', root], { encoding: 'utf8' }));
+  write(root, REGISTRY_FILE, JSON.stringify(built.registry, null, 2) + '\n');
+  write(root, SEAL_FILE, JSON.stringify(built.seal, null, 2) + '\n');
+  execFileSync(process.execPath, [CLI, 'reseal', '--root', root, '--by', 'test'], { stdio: 'pipe' });
+  const baselinePath = join(root, 'tools/code-guardian/baseline.json');
+  const first = readFileSync(baselinePath, 'utf8');
+  const second = readFileSync(join(root, SEAL_FILE), 'utf8');
+  const out = execFileSync(process.execPath, [CLI, 'reseal', '--root', root, '--by', 'test'], { encoding: 'utf8' });
+  assert(/مفيش سطر ترقية/.test(out), 'الختم التاني كتب سطر ترقية: ' + out.trim());
+  assertEqual(readFileSync(baselinePath, 'utf8'), first, 'baseline.json اتغيّر في الختم التاني');
+  assertEqual(readFileSync(join(root, SEAL_FILE), 'utf8'), second, 'seal.json اتغيّر في الختم التاني');
+  rmSync(root, { recursive: true, force: true });
+});
+
 console.log('');
 if (failures.length) {
   console.log(`${failures.length} فشل من ${passed + failures.length}`);
