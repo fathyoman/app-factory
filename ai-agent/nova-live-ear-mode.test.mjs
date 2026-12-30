@@ -26,7 +26,12 @@ test('Gemini Live requests transcription input and never requests audio, voice o
 test('Gemini generated content and tool calls are ignored; only input transcription reaches Nova',()=>{
  const h=block('function glHandle(t){','\nfunction novaLiveLocal(reason){');
  assert.match(h,/sc\.inputTranscription&&sc\.inputTranscription\.text/);
- assert.match(h,/liveSend\(heard\)/);
+ /* الدور بقى بيتسلّم من glQueueInputTurn بعد نافذة استنى فيها التفريغ النهائي،
+    مش نداء مباشر لـliveSend من glHandle. */
+ const q=block('function glQueueInputTurn(delay){','function glHandle(t){');
+ assert.match(h,/glQueueInputTurn\(650\)/,'turnComplete مش بيجدول تسليم الدور');
+ assert.match(h,/glQueueInputTurn\(350\)/,'الجزء المتأخر مش بيجدول نافذة تانية');
+ assert.match(q,/if\(heard\).*liveSend\(heard\)/s,'التسليم النهائي مش بينادي liveSend');
  assert.match(h,/if\(j\.toolCall\|\|j\.toolCallCancellation\)\{return;\}/);
  assert.doesNotMatch(h,/glTool\(/);
  assert.doesNotMatch(h,/outputTranscription/);
@@ -127,7 +132,7 @@ test('Gemini Live waits for trailing transcription chunks before finalizing each
 
 test('Gemini Live clears pending turn timers and partial text on close and fresh open',()=>{
  const close=block('function glClose(){','async function glOpen(){');
- const open=block('async function glOpen(){','\\nvar GL_SYS=');
+ const open=block('async function glOpen(){','\nvar GL_SYS=');
  assert.match(close,/clearTimeout\(GL\.turnTimer\)/);
  assert.match(close,/GL\.turnPending=false;GL\.inT=''/);
  assert.match(open,/GL\.turnPending=false;GL\.fellBack=false;GL\.inT=''/);
