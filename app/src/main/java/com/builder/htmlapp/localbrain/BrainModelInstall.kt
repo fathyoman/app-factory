@@ -95,17 +95,22 @@ class BrainModelInstall(private val ctx: Context) {
     private fun hashOk(f: File): Boolean =
         BrainModelPin.SHA256.isEmpty() || ModelFileCheck.sha256(f).equals(BrainModelPin.SHA256, ignoreCase = true)
 
-    fun state(): BrainInstall {
+    /** Full legacy verification is reserved for install/diagnostic paths, never the screen refresh. */
+    fun state(): BrainInstall = inspectState(legacyIdentity(legacy(ctx)))
+
+    /**
+     * Fast UI/readiness snapshot. It checks the current pinned file's header and reuses a cached
+     * legacy verdict; if the old multi-gigabyte file has not been hashed before, it is reported as
+     * unverified rather than hashing it on the WebView/status thread.
+     */
+    fun stateForUi(): BrainInstall = inspectState(legacyIdentityForUi(legacy(ctx)))
+
+    private fun inspectState(legacyIdentity: LegacyIdentity): BrainInstall {
         val final = target(ctx)
         val part = part(ctx)
         val check = if (final.isFile) ModelFileCheck.check(final) else null
-        /* الموديل القديم بيتعرف من اسمه وحجمه مع بعض (isLegacy)، مش من وجود أي ملف. */
         val legacyFile = legacy(ctx)
         val legacyBytes = if (legacyFile.isFile) legacyFile.length() else 0L
-        /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
-           وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
-        /* الكشف نفسه في detectLegacy — نفس الدالة اللي التست بينادي عليها بملف حقيقي. */
-        val legacyIdentity = legacyIdentity(legacyFile)
         val legacyHere = legacyIdentity != LegacyIdentity.NONE
         return BrainInstaller.inspect(
             configured = true,
@@ -118,6 +123,22 @@ class BrainModelInstall(private val ctx: Context) {
             legacyVerified = legacyIdentity == LegacyIdentity.KNOWN,
             legacyIdentity = legacyIdentity
         )
+    }
+
+    private fun legacyIdentityForUi(file: File): LegacyIdentity {
+        if (!file.isFile) return LegacyIdentity.NONE
+        val path = file.absolutePath
+        val bytes = file.length()
+        val modified = file.lastModified()
+        val p = prefs()
+        if (p.getString(KEY_LEGACY_PATH, null) == path &&
+            p.getLong(KEY_LEGACY_BYTES, -1L) == bytes &&
+            p.getLong(KEY_LEGACY_MODIFIED, -1L) == modified) {
+            return try {
+                LegacyIdentity.valueOf(p.getString(KEY_LEGACY_VALUE, LegacyIdentity.NONE.name) ?: LegacyIdentity.NONE.name)
+            } catch (_: Throwable) { LegacyIdentity.UNKNOWN }
+        }
+        return if (ModelFileCheck.check(file).ok) LegacyIdentity.UNKNOWN else LegacyIdentity.FAILED
     }
 
     fun clearError() = prefs().edit().remove(KEY_ERROR).apply()
@@ -145,7 +166,7 @@ class BrainModelInstall(private val ctx: Context) {
             finishPart(onDone)
         } catch (t: Throwable) {
             prefs().edit().putString(KEY_ERROR, t.message ?: t.javaClass.simpleName).apply()
-            onDone(state())
+            onDone(stateForUi())
         }
     }
 
