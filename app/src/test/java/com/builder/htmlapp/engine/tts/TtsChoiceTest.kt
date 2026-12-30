@@ -18,7 +18,7 @@ class TtsChoiceTest {
 
     @Test
     fun the_new_model_speaks_when_it_is_actually_ready() {
-        val sel = TtsChoice.select(egy, tinyVocaReady = true, kemetoneReady = true)
+        val sel = TtsChoice.select(egy, tinyVocaReady = true)
         assertEquals(TtsChoice.TINY_VOCA, sel.backend)
         assertEquals(egy, sel.modelId)
         assertFalse(sel.fellBackToDefault)
@@ -27,15 +27,16 @@ class TtsChoiceTest {
 
     @Test
     fun a_model_that_is_not_installed_does_not_pretend_to_speak() {
-        val sel = TtsChoice.select(egy, tinyVocaReady = false, kemetoneReady = true)
-        assertEquals("the working voice speaks", TtsChoice.KEMETONE, sel.backend)
+        /* No second engine any more: not installed means it says so and stays quiet. */
+        val sel = TtsChoice.select(egy, tinyVocaReady = false)
+        assertEquals("nothing else speaks in its place", TtsChoice.NONE, sel.backend)
         assertTrue("and the line says why: " + sel.reason, sel.reason.contains("مش منزّل"))
         assertFalse(TtsChoice.isRequestedVoice(sel))
     }
 
     @Test
     fun an_unknown_setting_falls_back_to_the_default_and_says_so() {
-        val sel = TtsChoice.select("piper-ar-jo", tinyVocaReady = true, kemetoneReady = true)
+        val sel = TtsChoice.select("piper-ar-jo", tinyVocaReady = true)
         assertEquals(egy, sel.modelId)
         assertTrue(sel.fellBackToDefault)
         assertTrue("the line must name the stale setting: " + sel.reason, sel.reason.contains("piper-ar-jo"))
@@ -43,7 +44,7 @@ class TtsChoiceTest {
 
     @Test
     fun an_empty_setting_is_the_default_not_a_fallback() {
-        val sel = TtsChoice.select(null, tinyVocaReady = true, kemetoneReady = false)
+        val sel = TtsChoice.select(null, tinyVocaReady = true)
         assertEquals(egy, sel.modelId)
         assertFalse(sel.fellBackToDefault)
         assertEquals(TtsChoice.TINY_VOCA, sel.backend)
@@ -51,14 +52,14 @@ class TtsChoiceTest {
 
     @Test
     fun with_nothing_ready_it_says_so_instead_of_choosing_silently() {
-        val sel = TtsChoice.select(egy, tinyVocaReady = false, kemetoneReady = false)
+        val sel = TtsChoice.select(egy, tinyVocaReady = false)
         assertEquals(TtsChoice.NONE, sel.backend)
-        assertTrue(sel.reason.contains("مفيش صوت أوفلاين جاهز"))
+        assertTrue(sel.reason.contains("مش منزّل"))
     }
 
     @Test
-    fun the_default_is_the_female_egyptian_voice_the_owner_chose() {
-        assertEquals("arzcs_female", TtsPins.default().defaultVoice)
+    fun the_default_is_the_female_levantine_voice_the_owner_chose() {
+        assertEquals("lv_female", TtsPins.default().defaultVoice)
         assertEquals(1, TtsPins.default().defaultVoiceValue())
     }
 }
