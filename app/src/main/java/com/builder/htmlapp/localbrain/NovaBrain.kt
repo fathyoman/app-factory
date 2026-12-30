@@ -1101,12 +1101,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** فيه تنزيل موديل شغال دلوقت؟ ساعتها `.part` بتاعه مابيتلمسش. */
     private fun modelDownloading(): Boolean = try {
-        /* العلم اللي بينزّل فعلًا هو بتاع GGUF في `nova_gguf_brain`؛ قراية `nova_brain_model` لوحدها
-           كانت بتخلي التنضيف يمسح `.part` لتنزيل شغال. */
+        /* العلم اللي بينزّل فعلًا هو بتاع GGUF في `nova_gguf_brain`، وLiteRT-LM في `nova_brain_model`.
+           قراية `BrainModelInstall.state()` هنا كانت بتقرا وتعمل بصمة على ملف Qwen القديم (٩٧٧ ميجا)
+           في كل مرة تفتح فيها شاشة المساحة، فالصفحة كانت تتجمّد ٧–٢٠ ثانية. المطلوب هنا علم التنزيل
+           بس، والقراية دي رخيصة. */
         DownloadFlags.running(
             ModelDownloadService.isRunning(),
             GgufBrain.prefs(app).getBoolean("downloading", false),
-            BrainModelInstall(app).state().state == BrainModelState.DOWNLOADING
+            BrainModelInstall.downloadingFlag(app)
         )
     } catch (_: Throwable) { false }
 

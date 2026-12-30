@@ -108,5 +108,66 @@ class LegacyDetectTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /* ---------- الحكم المؤقت (٣٠ ديسمبر): الحالة من غير بصمة على خيط الصفحة ---------- */
+
+    /** حكم نهائي متزامن بيملا الكاش، فالحكم المؤقت بعده بيرد نفس الحاجة فورًا. */
+    @Test fun theDeferredVerdictReturnsTheCachedAnswerImmediately() {
+        val dir = createTempDir()
+        try {
+            val f = File(dir, BrainModelPin.LEGACY_FILE)
+            model(f, TEST_BYTES, validHeader = true)
+            val sha = ModelFileCheck.sha256(f)
+            val facts = LegacyDetect.Facts(listOf(f.name), listOf(f.length()), listOf(sha))
+            assertEquals(LegacyIdentity.KNOWN, LegacyDetect.identity(f, facts))
+            assertEquals(LegacyIdentity.KNOWN, LegacyDetect.identityDeferred(f, facts))
+        } finally { dir.deleteRecursively() }
+    }
+
+    /**
+     * ملف بصمته هي البصمة الموثّقة لكن **اسمه متغيّر**: الحكم المؤقت مابيقولش «مفيش موديل»
+     * (ده كان بيدي «الملف مش موجود» على ملف موجود)، وبعد ما البصمة تخلص بيبقى معروف.
+     */
+    @Test fun aRenamedFileIsNeverCalledAbsentAndBecomesKnownWhenTheHashLands() {
+        val dir = createTempDir()
+        try {
+            val f = File(dir, "renamed-copy.litertlm")
+            model(f, TEST_BYTES, validHeader = true)
+            val sha = ModelFileCheck.sha256(f)
+            val facts = LegacyDetect.Facts(listOf(BrainModelPin.LEGACY_FILE), listOf(BrainModelPin.LEGACY_BYTES), listOf(sha))
+            assertNotEquals("اسم متغيّر مش «مفيش موديل»", LegacyIdentity.NONE, LegacyDetect.identityDeferred(f, facts))
+            assertEquals(LegacyIdentity.KNOWN, awaitVerdict(f, facts, LegacyIdentity.KNOWN))
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** وملف سليم الهيدر ببصمة مش موثّقة: مؤقتًا «مش معروف»، وبعد الفحص بيبان إنه مش القديم. */
+    @Test fun aStrangeModelFileEndsAsNotTheOldModelAfterTheHash() {
+        val dir = createTempDir()
+        try {
+            val f = File(dir, BrainModelPin.LEGACY_FILE)
+            model(f, TEST_BYTES, validHeader = true)
+            val facts = LegacyDetect.Facts(
+                listOf(BrainModelPin.LEGACY_FILE), listOf(BrainModelPin.LEGACY_BYTES), listOf("00".repeat(32))
+            )
+            assertNotEquals("ملف سليم الهيدر مش «فشل»", LegacyIdentity.FAILED, LegacyDetect.identityDeferred(f, facts))
+            assertEquals(LegacyIdentity.NONE, awaitVerdict(f, facts, LegacyIdentity.NONE))
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** بيستنى الحكم الخلفي لحد ١٥ ثانية، وبيرجّع آخر حكم شافه. */
+    private fun awaitVerdict(f: File, facts: LegacyDetect.Facts, want: LegacyIdentity): LegacyIdentity {
+        var last = LegacyDetect.identityDeferred(f, facts)
+        val until = System.currentTimeMillis() + 15_000L
+        while (last != want && System.currentTimeMillis() < until) {
+            Thread.sleep(50)
+            last = LegacyDetect.identityDeferred(f, facts)
+        }
+        return last
+    }
+
+    private companion object {
+        /** ٦٠ ميجا (فوق حد [ModelFileCheck.MIN_BYTES]) بملف متباعد: قرايته في التست رخيصة. */
+        const val TEST_BYTES = 60L * 1024L * 1024L
+    }
+
     private fun createTempDir(): File = java.nio.file.Files.createTempDirectory("legacy-detect").toFile()
 }

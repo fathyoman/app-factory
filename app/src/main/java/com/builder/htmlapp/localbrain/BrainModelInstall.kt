@@ -35,8 +35,28 @@ class BrainModelInstall(private val ctx: Context) {
 
         fun part(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.FILE + ".part")
 
-        /** The previous pin's file, where the previous version left it: same folder, its own name. */
+        /** Previous pin's file: recognised by name, size and the documented sha256. */
         fun legacy(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.LEGACY_FILE)
+
+        /**
+         * سطر التحذير اللي المفروض يتعرض مع التنزيل على الداتا. فاضي = مفيش تحذير.
+         *
+         * مكانه إشعار التنزيل: التحذير في اللوج لوحده مش تحذير، ومحدش بيقرا اللوج. الدالة دي
+         * عشان اللي بيبني الإشعار يناديها بسطر واحد وميتكررش النص ولا الحساب في مكانين.
+         */
+        fun meteredNotice(ctx: Context, bytes: Long = BrainModelPin.BYTES): String = try {
+            val net = BrainModelInstall(ctx).connection()
+            val size = if (bytes > 0L) bytes else BrainModelPin.BYTES
+            if (net.metered && !net.onWifi) "بيتنزّل على الداتا — " + BrainPins.sizeLabel(size) else ""
+        } catch (_: Throwable) { "" }
+
+        /**
+         * علم تنزيل LiteRT-LM المخزّن، من غير أي فحص ملفات. القراءة دي بتتنادى من خيط الصفحة
+         * (شاشة المساحة)، وكانت قبل كده بتنادي [state] اللي بتحسب بصمة ٩٧٧ ميجا.
+         */
+        fun downloadingFlag(ctx: Context): Boolean = try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DOWNLOADING, false)
+        } catch (_: Throwable) { false }
 
 
 
@@ -74,7 +94,10 @@ class BrainModelInstall(private val ctx: Context) {
         /* الاسم والحجم مش دليل: ملف غلط ممكن يطابقهم. الفحص الحقيقي صيغة LITERTLM (ModelFileCheck)
            وبصمة sha256 للبصمة القديمة — الاتنين مع بعض. */
         /* الكشف نفسه في detectLegacy — نفس الدالة اللي التست بينادي عليها بملف حقيقي. */
-        val legacyIdentity = LegacyDetect.identity(legacyFile)
+        /* [LegacyDetect.identityDeferred] مش [identity]: الحكم المتزامن بيقرا الملف كله ويحسب بصمته،
+           والنداء ده بيجي من خيط الصفحة (شاشة المساحة و`ready()`)، فكان بيجمّد الصفحة ٧–٢٠ ثانية.
+           الـdeferred بيرد من الكاش، ولو مش موجود بيحسب البصمة مرة واحدة على ثريد لوحده. */
+        val legacyIdentity = LegacyDetect.identityDeferred(legacyFile)
         val legacyHere = legacyIdentity != LegacyIdentity.NONE
         return BrainInstaller.inspect(
             configured = true,
@@ -159,13 +182,14 @@ class BrainModelInstall(private val ctx: Context) {
      * download continues: the owner's tap is the decision, not the transport.
      */
     fun download(token: String, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
-        /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.) */
-        val net = connection()
-        if (net.metered && !net.onWifi) {
-            prefs().edit().putString(KEY_ERROR, BrainNetPolicy.refusal(BrainModelPin.BYTES)).apply()
-        }
         val t = token.trim()
         clearError()
+        /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.)
+           التحذير بيتكتب في السجل مش في `error`: `error` بيقلب الحالة لـFAILED في الشاشة، والتنزيل
+           شغال. والكود القديم كان بيكتبه في `error` وبعدها بسطرين بيمسحه، فمكانش بيظهر خالص. */
+        /* النص نفسه اللي إشعار التنزيل بياخده من [meteredNotice]: مكان واحد للتحذير. */
+        val notice = meteredNotice(ctx)
+        if (notice.isNotEmpty()) android.util.Log.w("NOVA_MODEL_DOWNLOAD", notice)
         prefs().edit().putBoolean(KEY_DOWNLOADING, true).apply()
         try {
             val part = part(ctx)
@@ -173,7 +197,11 @@ class BrainModelInstall(private val ctx: Context) {
             val result = ModelDownloader.download(
                 confirmed = true,
                 dest = target(ctx), // the downloader writes target + ".part" itself
-                open = { url -> openAuth(url, resumeFrom, t) },
+                /* [openAt] هو اللي بيخلي التنزيل يكمّل: من غيره أي قطعة نت بتمسح الـ.part كله
+                   (ModelDownloader: `if (openAt == null) { part.delete() ... }`)، وGemma ٢.٣٩
+                   جيجا كانت بتبدأ من الصفر مع كل انقطاع. */
+                open = { url -> openAuth(url, 0L, t) },
+                openAt = { url, from -> openAuth(url, from, t) },
                 freeBytes = { dir(ctx).usableSpace },
                 url = BrainModelPin.url(),
                 size = BrainModelPin.BYTES,
