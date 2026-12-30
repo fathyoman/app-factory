@@ -852,7 +852,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             /* Qwen3.5 hybrid uses its pinned 8 full-attention layers; other GGUFs use the
                parsed KV estimate. In both cases mmap weights are file-backed, not a hard
                requirement to fit the entire model file in currently-free RAM. */
-            val mappedNeed = GgufRam.qwen35MmapRequirement(pin, context)
+            val mappedNeed = GgufRam.pinnedMmapRequirement(pin, context)
                 ?: GgufRam.mmapRequirement(meta, context)
                 ?: GgufRam.estimate(meta)?.totalBytes
             if (mappedNeed == null || mappedNeed <= 0L) {
