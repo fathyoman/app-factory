@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "77494b9008d6277fc5da75504677d89786e42ed6f715217e18bb5e4c97db6d99",
+  "self_pin": "60ec1f3f481c01e98ec7486b5c2ff233b7f8c364aad00ef4df0e0c445c38e97c",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "ff70dffb55b6a9e73426f09e9eefe31c36de94bfb172f6101973864486f3e5e1",
-      "bytes": 2111395,
-      "lines": 25398
+      "sha256": "d8c38be09ceab4ddc80653bdb8c03f65f9196e88002e399784bb231cc4fef40e",
+      "bytes": 2121008,
+      "lines": 25447
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "08c619e8074d175081c78660d528b9a53be1212d2818b4eec56985b59d52904e",
-      "bytes": 314081,
-      "lines": 4960
+      "sha256": "7b56574bed68d9d22837b0a6f4b4c7840046461818aa7b895474368d108d28c4",
+      "bytes": 338049,
+      "lines": 5267
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -1644,5 +1644,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "231401b42b6968326aeba0f5a7f57dd5f3dc461712beecda3e1eb1d035253961"
+  "registry_sha256": "1a2d18f334cada17cfb4dd66a17dda171d8f4a0140448da53781c66340283a01"
 }
