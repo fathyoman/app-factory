@@ -162,6 +162,15 @@ jobs:
       - name: Unit tests
         run: |
           set -e
+          # الكوتلن في engine/tts بيستدعي جافا من native-tts (TinyVocaArabicPhonemizer بينادي
+          # KemetoneDiacritizer وTinyVocaPhones/Symbols). الخطوة دي كانت بتفشل على
+          # «Unresolved reference: KemetoneDiacritizer» لأن النسخ كان بعد التستات.
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          for f in TinyVocaText TinyVocaRules TinyVocaLexicon TinyVocaLexiconSa TinyVocaFrontend TinyVocaSymbols TinyVocaPhones TinyVocaOrt; do
+            cp "native-tts/$f.java" "app/src/main/java/com/builder/htmlapp/tts/$f.java"
+          done
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           VC=$((GITHUB_RUN_NUMBER + OFF))
           gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC
