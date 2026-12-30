@@ -426,6 +426,37 @@ public class KemetoneTts {
      * stopped. Its own track on purpose: measuring must not change what the normal path does.
      */
     private long measure(float[] audio, int rate) throws Exception {
+        /* A sample that is all zeros is silence with the right length: say so instead of reporting
+           frames that "played" and leaving the person with no sound and no reason. */
+        float peak = 0f;
+        for (int i = 0; i < audio.length; i++) {
+            float a = Math.abs(audio[i]);
+            if (a > peak) { peak = a; }
+        }
+        if (peak < 1e-4f) {
+            throw new IllegalStateException("العيّنة اتولدت بس كلها صفر (أعلى قيمة " + peak + ")");
+        }
+        /* Nova mutes the music stream while the mic is open (MicQuiet), and this voice plays on
+           USAGE_MEDIA, which is that stream. The frames then go in and the head moves with nothing
+           coming out of the speaker. A test the person pressed has to speak for real: the mute Nova
+           set is lifted for the length of the test and put back exactly as it was afterwards. */
+        AudioManager am = null;
+        boolean mutedBefore = false;
+        try {
+            am = (AudioManager) act.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                mutedBefore = am.isStreamMute(AudioManager.STREAM_MUSIC);
+                if (mutedBefore) {
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+                }
+                if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+                    throw new IllegalStateException("صوت الميديا على الموبايل على مستوى ٠ — ارفعه وجرّب تاني");
+                }
+            }
+        } catch (IllegalStateException e) {
+            if (mutedBefore && am != null) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
+            throw e;
+        } catch (Throwable ignored) { }
         byte[] pcm = new byte[audio.length * 2];
         for (int i = 0; i < audio.length; i++) {
             int s = (int) Math.max(-32768f, Math.min(32767f, audio[i] * 32767f));
@@ -449,6 +480,9 @@ public class KemetoneTts {
                 .build();
         try {
             at.play();
+            if (at.getPlaybackState() != AudioTrack.PLAYSTATE_PLAYING) {
+                throw new IllegalStateException("AudioTrack ما دخلش حالة التشغيل: " + at.getPlaybackState());
+            }
             int off = 0;
             while (off < pcm.length) {
                 int w = at.write(pcm, off, Math.min(pcm.length - off, 8192), AudioTrack.WRITE_BLOCKING);
@@ -473,6 +507,9 @@ public class KemetoneTts {
         } finally {
             try { at.stop(); } catch (Exception ignored) { }
             at.release();
+            if (mutedBefore && am != null) {
+                try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) { }
+            }
         }
     }
 
