@@ -8,7 +8,9 @@ const activity = readFileSync('app/src/main/java/com/builder/htmlapp/MainActivit
 
 test('WebView status bridge returns a snapshot without probing models on the caller thread', () => {
   const start = brain.indexOf('fun statusJson(): String');
-  const end = brain.indexOf('private fun buildStatusJson(): String', start);
+  // Scope this assertion to statusJson itself. Other snapshot helpers may legitimately probe
+  // model files, but they must not run from the WebView status callback.
+  const end = brain.indexOf('\n    }', start);
   assert.ok(start >= 0 && end > start);
   const body = brain.slice(start, end);
   assert.match(body, /statusSnapshot\.get\(\)/);
