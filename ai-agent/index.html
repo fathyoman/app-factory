@@ -12824,8 +12824,8 @@ function ktDownload(){
 function ktTestShow(txt){var el=document.getElementById('ktTestOut');if(el){el.style.display='block';el.textContent=txt;}}
 window.__onKemetoneTest=function(json){
   var o={};try{o=JSON.parse(String(json||'{}'));}catch(e){ktTestShow('رد غير مفهوم من الجسر: '+String(json||''));return;}
-  if(o.ok){ktTestShow('نجح — الجملة طلعت كاملة ('+(o.seconds||'?')+' ثانية، '+o.written+' فريم).');ktDiagRefresh();return;}
-  ktTestShow('فشل: '+(o.error||o.line||'سبب غير معروف'));
+  if(o.ok){ktTestShow('نجح — الجملة طلعت كاملة ('+(o.seconds||'?')+' ثانية، '+o.written+' فريم).'+(o.audioLine?('\n'+o.audioLine):''));ktDiagRefresh();return;}
+  ktTestShow('فشل: '+(o.error||o.line||'سبب غير معروف')+(o.audioLine?('\n'+o.audioLine):''));
   ktDiagRefresh();
 };
 /* «جرّب»: الجسر بينطق جملة مصرية قصيرة على مسار مستقل، ولو فشل بيرجع الخطأ بالحرف. */
@@ -24438,7 +24438,7 @@ function audioProbeRun(){
 }
 window.__onAudioProbe=function(json){
   var d={};try{d=JSON.parse(String(json||'{}'));}catch(e){d={};}
-  var line=d.line||'مفيش نتيجة من الفحص.';
+  var line=(d.line||'مفيش نتيجة من الفحص.')+(d.audioLine?('\n'+d.audioLine):'');
   var out=document.getElementById('dgAudioOut');
   if(out){out.textContent=line;}
   try{DG.add('audio',line);}catch(e){}
