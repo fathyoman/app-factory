@@ -14,6 +14,7 @@ class LiteRtModelRouteTest {
         assertTrue("LiteRT path must use BrainModelInstall", src.contains("BrainModelInstall(this)"))
         assertTrue("LiteRT download must be cancellable", src.contains("cancelled = { cancelRequested || Thread.currentThread().isInterrupted }"))
         assertTrue("large model must respect the network policy", src.contains("BrainNetLine.mayDownload(kind, allowMobile(), st.expectedBytes)"))
+        assertTrue("service must not hash the old multi-gigabyte model on its start thread", src.contains("install.stateForUi()"))
     }
 
     @Test
@@ -22,6 +23,8 @@ class LiteRtModelRouteTest {
             ?: error("installer source missing")
         assertTrue(src.contains("cancelled: () -> Boolean = { false }"))
         assertTrue(src.contains("cancelled = cancelled"))
+        assertTrue("UI state must avoid full legacy hashing", src.contains("fun stateForUi(): BrainInstall"))
+        assertTrue("legacy identity is cached by file metadata", src.contains("KEY_LEGACY_MODIFIED"))
         assertTrue("resume must use the current byte offset", src.contains("openAt = { url, offset -> openAuth(url, offset, t) }"))
         assertTrue("server ignoring Range must restart safely", src.contains("throw ModelDownloader.RangeIgnored()"))
     }
