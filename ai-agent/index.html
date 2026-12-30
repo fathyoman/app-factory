@@ -3443,14 +3443,16 @@ function litertRefresh(j){
     box.textContent='تحديث التطبيق مطلوب لتوصيل تنزيل LiteRT-LM.';
     if(dl){dl.disabled=true;}return;
   }
-  var downloading=!!j.litertModelDownloading||!!j.litertDownloadActive||j.litertModelState==='DOWNLOADING';
+  var transferring=!!j.litertModelDownloading||j.litertModelState==='DOWNLOADING';
+  var downloading=transferring||!!j.litertDownloadActive;
+  var waitingNetwork=downloading&&!transferring;
   var ready=!!j.litertModelReady;
   var bytes=Number(j.litertModelBytes)||0;
   var expected=Number(j.litertModelExpectedBytes)||0;
   box.textContent=String(j.litertModelLabel||'حالة الموديل غير معروفة')+
     (bytes>0?' · '+Math.round(bytes/1048576)+' ميجا من '+Math.round(expected/1048576)+' ميجا':'')+
-    (downloading?' · '+(Number(j.litertModelPercent)||0)+'٪':'');
-  if(dl){dl.disabled=downloading;dl.textContent=downloading?'بينزل '+(Number(j.litertModelPercent)||0)+'٪':(ready?'الموديل جاهز — إعادة تنزيل':'نزّل Gemma 4 E2B (2.37 جيجا)');}
+    (transferring?' · '+(Number(j.litertModelPercent)||0)+'٪':(waitingNetwork?' · مستني الشبكة المناسبة':''));
+  if(dl){dl.disabled=downloading;dl.textContent=transferring?'بينزل '+(Number(j.litertModelPercent)||0)+'٪':(waitingNetwork?'مستني الشبكة':(ready?'الموديل جاهز — إعادة تنزيل':'نزّل Gemma 4 E2B (2.37 جيجا)'));}
   if(cancel){cancel.style.display=downloading?'inline-block':'none';}
   if(del){del.style.display=(bytes>0&&!downloading)?'inline-block':'none';}
 }
