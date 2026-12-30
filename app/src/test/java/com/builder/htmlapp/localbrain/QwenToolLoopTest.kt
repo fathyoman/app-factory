@@ -39,7 +39,9 @@ class QwenToolLoopTest {
         assertEquals("الساعة ٩ بالليل.", loop.run("كام الساعة؟"))
         assertEquals(1, clock.runs)
         assertEquals(2, prompts.size)
-        assertTrue(prompts[0].contains("<function=clock>"))
+        /* The tool is offered as the JSON body inside <tools>; "<function=" only appears in the
+           format example the template prints, not in the tool list. */
+        assertTrue(prompts[0].contains("\"name\":\"clock\""))
         assertTrue(prompts[1].contains("<|im_start|>user\n<tool_response>\n2026-12-30 21:00\n</tool_response><|im_end|>"))
         assertTrue(prompts[1].contains("<|im_start|>user\nكام الساعة؟<|im_end|>"))
     }
