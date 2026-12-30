@@ -37,7 +37,7 @@ internal object Labs {
         Tool("activities", "فتح أي شاشة", "Activities Launcher", "يفتح أي شاشة جوه أي تطبيق مباشرة، حتى لو مش ظاهرة في التطبيق.", "مفيش تغيير دائم: بيفتح شاشة وبس.", "اسم الحزمة/الشاشة", true),
         Tool("files", "ملفات التطبيقات", "Files", "يعرض مجلدات التطبيقات على التخزين المشترك بأحجامها.", "مفيش تغيير: عرض بس."),
         Tool("device", "معلومات الجهاز", "Device info", "يعرض الموديل، إصدار أندرويد، المعالج، الرام، والمساحة.", "مفيش تغيير: عرض بس."),
-        Tool("theme", "خلفية المحادثة", "Chat theme", "يعرض الخلفيات المتاحة أو يغيّر خلفية نوفا ويحفظ الاختيار.", "ارجع للوضع الحالي باستخدام classic.", "معرّف الخلفية أو list", false),
+        Tool("theme", "مظهر نوفا", "Nova theme", "يعرض المظاهر المتاحة أو يغيّر ألوان واجهة نوفا ويحفظ الاختيار.", "ارجع للوضع الحالي باستخدام classic.", "معرّف الخلفية أو list", false),
         Tool("selflog", "سجل أخطاء نوفا", "Nova error log", "يعرض آخر تقرير فحص ذاتي محفوظ على الجهاز.", "مفيش تغيير: قراءة بس."),
         Tool("ram", "محلل الرام", "RAM analyzer", "يقرأ تقرير أندرويد الحقيقي ويرتب أعلى التطبيقات حسب PSS.", "مفيش تغيير: قراءة بس."),
         Tool("force_stop", "تحرير الرام", "Free memory", "يقفل تطبيقًا عاديًا تختاره بعد موافقتك، ويحمي نوفا وتطبيقات النظام.", "افتح التطبيق مرة أخرى.", "اسم الحزمة", true),
@@ -173,7 +173,8 @@ internal object Labs {
         try {
             for (info in ctx.packageManager.getInstalledApplications(0)) {
                 val label = try { ctx.packageManager.getApplicationLabel(info).toString() } catch (_: Throwable) { info.packageName }
-                labels[info.packageName] = label
+                val protectedApp = (info.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                labels[info.packageName] = if (protectedApp) label + " [تطبيق نظام محمي]" else label
             }
         } catch (_: Throwable) {}
         return MemoryReport.render(raw, labels)
@@ -191,7 +192,7 @@ internal object Labs {
         val result = shellOut(ctx, "am force-stop " + pkg)
         if (result.contains("not allowed", ignoreCase = true) || result.contains("error", ignoreCase = true) || result.contains("رفض"))
             return "ماقدرتش أقفل " + label + ": " + result
-        return "أرسلت لأندرويد أمر إيقاف " + label + ". مقدار الذاكرة المستردة مش مضمون؛ هاقيس الرام تاني."
+        return "أرسلت لأندرويد أمر إيقاف " + label + ". دي قراءة الرام بعد المحاولة:\n" + memoryReport(ctx)
     }
 
     private fun selfTest(ctx: Context): String {
@@ -221,7 +222,23 @@ internal object Labs {
             Triple(v.label, present, v.files.size) to (present == v.files.size)
         } catch (_: Throwable) { Triple("غير معروف", 0, 0) to false }
         row("ملفات الصوت المحلي", voice.second, voice.first.first + ": " + voice.first.second + "/" + voice.first.third + " ملف موجود")
-        out.append("ملاحظة: الفحص لا يشغّل صوتًا ولا يبدّل الموديل؛ اختبارات التشغيل الفعلي تحتاج تجربة منفصلة.")
+        val engine = try { com.builder.htmlapp.localbrain.EngineChoice.get(ctx) } catch (_: Throwable) { com.builder.htmlapp.localbrain.EngineKind.GGUF }
+        val modelCheck = try {
+            when (engine) {
+                com.builder.htmlapp.localbrain.EngineKind.GGUF -> {
+                    val pin = com.builder.htmlapp.localbrain.GgufBrain.chosen(ctx)
+                    val file = com.builder.htmlapp.localbrain.GgufBrain.modelFile(ctx, pin)
+                    val ready = file.isFile && com.builder.htmlapp.localbrain.GgufBrain.isComplete(ctx, pin)
+                    ready to (pin.label + " — " + if (ready) "ملف مكتمل" else "الموديل غير مثبت أو غير مكتمل")
+                }
+                com.builder.htmlapp.localbrain.EngineKind.LITERTLM -> {
+                    val file = com.builder.htmlapp.localbrain.LocalBrain.modelFile(ctx)
+                    file.isFile to (engine.label + " — " + if (file.isFile) file.length() / 1048576L + " MB" else "ملف الموديل مش موجود")
+                }
+            }
+        } catch (t: Throwable) { false to ("تعذر فحص الموديل: " + (t.message ?: t.javaClass.simpleName)) }
+        row("محرك وموديل العقل المحلي", modelCheck.first, engine.label + " — " + modelCheck.second)
+        out.append("ملاحظة: الفحص يراجع وجود ملفات المحرك وسلامتها، لكنه لا يشغّل توليدًا ولا يبدّل اختيارك.")
         val report = out.toString()
         try {
             val file = java.io.File(ctx.filesDir, "nova-self-test.log")
@@ -252,7 +269,7 @@ internal object Labs {
         val actual = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
         return if (saved && actual == id) {
             val theme = com.builder.htmlapp.theme.NovaThemes.get(id)
-            "تم حفظ خلفية المحادثة: " + theme.nameAr + ". افتح شاشة المحادثة من جديد لو اللون ما اتحدّثش فورًا."
+            "تم حفظ مظهر نوفا: " + theme.nameAr + ". افتح شاشة المحادثة من جديد لو اللون ما اتحدّثش فورًا."
         } else {
             "فشل تغيير الخلفية؛ الاختيار المحفوظ ما اتغيرش."
         }
