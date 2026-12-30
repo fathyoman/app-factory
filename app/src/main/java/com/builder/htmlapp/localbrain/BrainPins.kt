@@ -83,6 +83,7 @@ object BrainPins {
     const val TIER_SMALL = "0.6b"
     const val TIER_MEDIUM = "1.7b"
     const val TIER_POWER = "4b"
+    const val TIER_JAIS = "jais3-0.9b"
 
 
     /** خفيف: a mid phone. */
@@ -137,8 +138,29 @@ object BrainPins {
         needFreeDiskBytes = 5_000_000_000L
     )
 
+    /**
+     * عربي قوي: Jais 3 0.9B Q6_K. The file and checksum are pinned to the commit that added
+     * this exact quant to IFM's official GGUF repository. Its K2 Horizon template is handled
+     * by the Android llama-common Jinja bridge.
+     *
+     * The 1.25 GB runtime budget is a conservative floor for the 887 MB mmap weights,
+     * 2K context, compute buffers and Android headroom; it is not the file size.
+     */
+    val JAIS = GgufPin(
+        tier = TIER_JAIS,
+        label = "عربي قوي",
+        model = "Jais-3-0.9B",
+        repo = "IFM/Jais-3-0.9B-GGUF",
+        revision = "00efa11f5eafe697d5b148cc9365b40745f4a68d",
+        file = "Jais-3-0.9B-Q6_K.gguf",
+        bytes = 887_496_192L,
+        sha256 = "429457c691b8a3c7b1dcdfb611e5c589bfe8786a81c2a1e9af1e1d85c3afee25",
+        needFreeRamBytes = 1_250_000_000L,
+        needFreeDiskBytes = 1_100_000_000L
+    )
+
     /** Strongest first, so the first fit is the best the phone can carry. */
-    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, SMALL)
+    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, JAIS, SMALL)
 
     /**
      * The download target is the owner's choice, even while a smaller installed tier answers.
