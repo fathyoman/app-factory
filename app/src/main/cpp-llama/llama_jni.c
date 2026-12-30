@@ -11,6 +11,10 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 
 /* How many stop sequences one call may carry. The Qwen3 template needs three. */
+extern char * nova_apply_k2_chat_template(const struct llama_model *model,
+                                              const char *system, const char *user,
+                                              int32_t *output_len);
+
 #define NOVA_MAX_STOP 8
 /* Longest stop sequence kept for text matching, in bytes. */
 #define NOVA_MAX_STOP_LEN 64
@@ -116,6 +120,25 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeApplyChatTemplate(JNIEnv *env,
     if (user_text == NULL) {
         if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
         return NULL;
+    }
+
+    /* K2 Horizon's embedded template is Jinja, not one of llama_chat_apply_template's
+       built-in formats. Route only K2 templates through llama-common's Jinja runtime;
+       preserve the established C formatter for every other model family. */
+    if (strstr(tmpl, "<|ifm|im_start|>") != NULL) {
+        int32_t formatted_len = 0;
+        char *formatted = nova_apply_k2_chat_template(h->model, sys_text, user_text, &formatted_len);
+        (*env)->ReleaseStringUTFChars(env, user, user_text);
+        if (system != NULL) (*env)->ReleaseStringUTFChars(env, system, sys_text);
+        if (formatted == NULL || formatted_len <= 0 || formatted_len > 1024 * 1024) {
+            free(formatted);
+            return NULL;
+        }
+        jbyteArray result = (*env)->NewByteArray(env, (jsize) formatted_len);
+        if (result != NULL) (*env)->SetByteArrayRegion(env, result, 0, (jsize) formatted_len,
+                                                        (const jbyte *) formatted);
+        free(formatted);
+        return result;
     }
 
     llama_chat_message messages[2];

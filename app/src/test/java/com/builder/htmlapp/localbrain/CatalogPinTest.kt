@@ -125,7 +125,7 @@ class CatalogPinTest {
     }
 
     @Test
-    fun `the three fixed tiers keep the path they already had`() {
+    fun `the four fixed tiers keep the path they already had`() {
         /* نقلهم كان هيسيب موديل منزّل عند فتحي من غير ما التطبيق يلاقيه. */
         val root = java.io.File("/data/models")
         for (pin in BrainPins.ALL) {

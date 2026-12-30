@@ -29,7 +29,7 @@ import java.util.Random
  * resume, retry, verify and rename, and the real [GgufCheck] / [HashCheck]. Real network, real files
  * on a real disk under java.io.tmpdir. Nothing here is a mock of the code under test.
  *
- * Every pinned file the app can download is installed and checked: the three brain tiers and the five
+ * Every pinned file the app can download is installed and checked: the four brain tiers and the five
  * speech files. A file is only "installed" when the state machine says READY and the bytes on disk
  * parse as the format they claim to be.
  *
@@ -43,7 +43,7 @@ class ModelNetHarnessTest {
 
     private fun gate() = assumeTrue("network harness: pass -Dnova.net.harness=1 to run it", enabled)
 
-    // ---------------------------------------------------------------- brain, the three tiers
+    // ---------------------------------------------------------------- brain, the four tiers
 
     @Test
     fun brainSmallInstalls() = brainTier(BrainPins.SMALL)
@@ -53,6 +53,9 @@ class ModelNetHarnessTest {
 
     @Test
     fun brainPowerInstalls() = brainTier(BrainPins.POWER)
+
+    @Test
+    fun brainJaisInstalls() = brainTier(BrainPins.JAIS)
 
     private fun brainTier(pin: GgufPin) {
         gate()

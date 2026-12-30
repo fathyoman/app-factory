@@ -18,6 +18,7 @@ class BrainPinsPickTest {
 
     private val fourB = BrainPins.byTier("4b")!!
     private val oneSeven = BrainPins.byTier("1.7b")!!
+    private val jais = BrainPins.byTier("jais3-0.9b")!!
     private val small = BrainPins.byTier("0.6b")!!
 
     private val plentyRam = 7_000_000_000L
@@ -140,10 +141,11 @@ class BrainPinsPickTest {
     /** The pins themselves: the picker can only be as honest as the sizes it compares against. */
     @Test
     fun pins_are_ordered_and_sized() {
-        assertEquals(listOf("4b", "1.7b", "0.6b"), BrainPins.ALL.map { it.tier })
-        assertTrue(fourB.bytes > oneSeven.bytes && oneSeven.bytes > small.bytes)
+        assertEquals(listOf("4b", "1.7b", "jais3-0.9b", "0.6b"), BrainPins.ALL.map { it.tier })
+        assertTrue(fourB.bytes > oneSeven.bytes && oneSeven.bytes > jais.bytes && jais.bytes > small.bytes)
         assertTrue(fourB.needFreeRamBytes > oneSeven.needFreeRamBytes)
-        assertTrue(oneSeven.needFreeRamBytes > small.needFreeRamBytes)
+        assertTrue(oneSeven.needFreeRamBytes > jais.needFreeRamBytes)
+        assertTrue(jais.needFreeRamBytes > small.needFreeRamBytes)
     }
 
     /* ---------- the owner's choice, which is not the same question as "what runs" ---------- */

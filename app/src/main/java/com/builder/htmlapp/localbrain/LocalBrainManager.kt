@@ -47,7 +47,12 @@ class LocalBrainManager(
      */
     private val slot: HeavyModelSlot = HeavyModelSlot.process,
     /** What this manager is called in the refusal message. */
-    private val slotName: String = "دماغ نوفا"
+    private val slotName: String = "دماغ نوفا",
+    /** True only when the engine memory-maps GGUF weights; LiteRT-LM remains resident-gated. */
+    private val mmapWeights: Boolean = false,
+    private val mmapContextTokens: Int = GgufRam.RUN_CONTEXT,
+    /** Model-specific mapped working-set estimate; used only for a pinned, known architecture. */
+    private val mmapNeedBytes: ((File) -> Long?)? = null
 ) {
     companion object {
         private val ids = java.util.concurrent.atomic.AtomicInteger(0)
@@ -99,10 +104,19 @@ class LocalBrainManager(
      * غيره (أو رأس مش مقروء): حجم الملف على القرص + ١٠٪. الاتنين عليهم هامش المحمّل.
      */
     private fun ramNeedBytes(file: File): Long {
+        if (mmapWeights) {
+            val pinnedEstimate = try { mmapNeedBytes?.invoke(file) } catch (_: Throwable) { null }
+            if (pinnedEstimate != null && pinnedEstimate > 0L) return pinnedEstimate
+        }
         val meta = try { GgufMeta.read(file) } catch (t: Throwable) { null }
         if (meta != null) {
             val est = try { GgufRam.estimate(meta) } catch (t: Throwable) { null }
-            if (est != null) return est.totalBytes + RAM_HEADROOM_BYTES
+            if (est != null) {
+                if (mmapWeights) {
+                    return GgufRam.mmapRequirement(meta, mmapContextTokens) ?: (est.totalBytes + RAM_HEADROOM_BYTES)
+                }
+                return est.totalBytes + RAM_HEADROOM_BYTES
+            }
         }
         val onDisk = try { file.length() } catch (t: Throwable) { 0L }
         if (onDisk <= 0L) return 0L
