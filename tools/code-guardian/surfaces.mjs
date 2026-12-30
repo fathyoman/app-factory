@@ -92,9 +92,16 @@ export const SURFACES = [
     why: 'ده اللي بينزّل النسخة الجديدة على تليفون فتحي. تغيير غلط هنا معناه نسخة مكسورة بتوصل من غير رجوع.',
     patterns: [
       'app/src/main/java/com/builder/htmlapp/ApkUpdateService.java',
-      'ota/**',
+      // 'ota/**' مش هنا عن قصد (٣٠ ديسمبر): ota/ota.json و ota/bundles/ مخرجات بناء بيكتبها
+      // build-nova-web.yml وحده، والمانيفست والحزمة بيتحقق منهم `guardian.mjs ota-check` في الـCI.
+      // لكن `ota/nova-shell.html` **كود**: الشِل اللي الصفحة بتتحمّل منه، وتعديله بيمسك التطبيق
+      // كله. فبيرجع سطح محمي بمسار بالظبط، مش بنمط المجلد.
+      'ota/nova-shell.html',
       '.github/workflows/publish-release.yml',
-      '.github/workflows/build.yml'
+      '.github/workflows/build.yml',
+      // ٣٠ ديسمبر: الوركفلو اللي بيشغّل البوابة هو نفسه سطح محمي — وإلا كان أي حد بيشيل الخطوة
+      // بيفكّي الحماية من غير إذن.
+      '.github/workflows/ci-test.yml'
     ],
     symbols: ['ApkUpdateService']
   },

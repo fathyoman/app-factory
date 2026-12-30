@@ -16,8 +16,8 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   runCheck, loadJson, recordChange, buildRegistry, sealSelfPin, sha256, gate, fileEntry,
-  isGuardPath, authorizationCovers, loadAuthorizations,
-  FailClosed, EXIT_FAILCLOSED, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
+  isGuardPath, authorizationCovers, loadAuthorizations, artifactProblem, resealBaselineEntry, globToRegex,
+  FailClosed, EXIT_FAILCLOSED, EXIT_VIOLATION, REGISTRY_FILE, SEAL_FILE, GUARDIAN_DIR
 } from './lib/guard.mjs';
 import { SURFACES } from './surfaces.mjs';
 
@@ -163,6 +163,21 @@ function commandStatus(args) {
   return 0;
 }
 
+/* ota/ مخرجات بناء، مش سطح كود: الحارس مابيحميهاش. الفحص ده هو اللي بيتأكد إن المانيفست
+   بيشاور على حزمة موجودة، ببصمتها وحجمها، وإن الكوميت اللي كتبها كوميت بناء الحزمة نفسه
+   (كاتبه الوركفلو). بيتشغّل في ci-test، فالتعديل بالإيد بيتقفل من مكانه الصح. */
+function commandOtaCheck(args) {
+  const root = findRoot(args.root);
+  const problem = artifactProblem(root, 'ota/ota.json');
+  if (problem) {
+    process.stderr.write('FATAL: ' + problem + '\n');
+    return EXIT_VIOLATION;
+  }
+  const o = loadJson(root, 'ota/ota.json');
+  process.stdout.write('ota: ' + o.bundle.path + ' · ' + o.bundle.size + ' بايت · بصمة مطابقة · كوميت بناء\n');
+  return 0;
+}
+
 function commandRecord(args) {
   const root = findRoot(args.root);
   const files = typeof args.files === 'string' ? args.files.split(',').map((f) => f.trim()).filter(Boolean) : [];
@@ -208,9 +223,67 @@ function commandBuildRegistry(args) {
 }
 
 /* البوابة: نفس الفحص، وقرار مختلف. مخالفة مسجّلة في baseline.json بتعدّي، والجديدة بتفشل. */
+/* سطح في الكود اتغيّر والـregistry ما اتزامنش = gate وreseal بيقروا قايمتين مختلفتين.
+   (٣٠ ديسمبر: بيان شاف gate يعدّي وreseal يرفض — السبب إن gate بيقرا registry.json المكوميت،
+   وreseal بيبني من surfaces.mjs.) بنرفض الحالة دي بدل ما نسيبها تبان كتناقض. */
+function assertRegistryMatchesCode(root, registry) {
+  const fromCode = SURFACES
+    .map((s) => s.id + ':' + [...s.patterns].sort().join(','))
+    .sort()
+    .join('|');
+  const fromRegistry = (registry.surfaces || [])
+    .map((s) => s.id + ':' + [...(s.patterns || [])].sort().join(','))
+    .sort()
+    .join('|');
+  if (fromCode !== fromRegistry) {
+    throw new FailClosed('registry.json مش متزامن مع surfaces.mjs — القايمتين مختلفتين، '
+      + 'فالفحص والترقية بيقروا حاجتين. شغّل: node tools/code-guardian/guardian.mjs reseal');
+  }
+}
+
+/* السجل والبصمة بيتغيّروا في كوميت من غير إذن guard:true = تعديل ملف محمي مع تعديل السجل معاه،
+   والبوابة بتعدّيه لأن البصمة متسقة. (٣٠ ديسمبر: ده حصل فعلًا على كوميت `aedcb2e6`.)
+   كوميت الوركفلو (`Nova release`) مستثنى — هو اللي بيعمل reseal. */
+function sealRegistryGuard(root) {
+  const files = [SEAL_FILE, REGISTRY_FILE];
+  let changed;
+  try {
+    changed = execFileSync('git', ['-C', root, 'diff', '--name-only', 'HEAD~1', 'HEAD', '--', ...files],
+      { encoding: 'utf8' }).split('\n').map((x) => x.trim()).filter(Boolean);
+  } catch {
+    throw new FailClosed('مش قادر أقارن بـHEAD~1 (أول كوميت أو نسخة shallow) — فمش قادر أتأكد إن '
+      + 'seal.json/registry.json اتغيّروا بإذن. الفشل مغلق مش مفتوح.');
+  }
+  if (!changed.length) return [];
+  let author = '';
+  try {
+    author = execFileSync('git', ['-C', root, 'log', '-1', '--format=%an', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    author = '';
+  }
+  if (author === 'Nova release') return [];
+  const auths = loadAuthorizations(root);
+  const problems = [];
+  for (const path of changed) {
+    const abs = join(root, path);
+    const actual = existsSync(abs) ? sha256(readFileSync(abs)) : null;
+    const ok = auths.some((a) => {
+      try {
+        return authorizationCovers(a, { surfaceIds: ['code-guardian'], path, now: Date.now(), actualSha: actual });
+      } catch {
+        return false;
+      }
+    });
+    if (!ok) problems.push(path);
+  }
+  return problems;
+}
+
 function commandGate(args) {
   const root = findRoot(args.root);
   const registry = loadJson(root, REGISTRY_FILE);
+  assertRegistryMatchesCode(root, registry);
+  const sealedChanges = sealRegistryGuard(root);
   const seal = loadJson(root, SEAL_FILE);
   const result = runCheck({ root, registry, seal });
   const baselinePath = join(GUARDIAN_DIR, 'baseline.json');
@@ -241,19 +314,66 @@ function commandGate(args) {
   for (const v of unsealed) {
     process.stderr.write('كود الحارس نفسه اتغيّر من غير إذن guard:true: ' + v.code + ' ' + v.path + '\n');
   }
+  for (const path of sealedChanges) {
+    process.stderr.write('السجل اتغيّر في كوميت من غير إذن guard:true (البصمة متسقة، بس مفيش إذن): ' + path + '\n');
+  }
   process.stdout.write(
     'الحارس: ' + (result.violations || []).length + ' مخالفة، منها ' + verdict.unknown.length + ' جديدة، ' +
     verdict.stale.length + ' مسجّلة واتصلحت، ' + unsealed.length + ' على كود الحارس نفسه من غير إذن.\n'
   );
-  return verdict.ok && unsealed.length === 0 ? 0 : 2;
+  return verdict.ok && unsealed.length === 0 && sealedChanges.length === 0 ? 0 : 2;
 }
+
+/* الترقية مابتقبلش أي مخالفة. ota/ مش سطح محمي خلاص (مخرجات بناء)، فمفيش استثناء هنا:
+   التحقق من المانيفست والحزمة مكانه `ota-check` في الـCI، والحارس بيسأل عن الكود بس. */
 
 /* الترقية الأوتوماتيكية: بتعيد بصم الشجرة المتتبَّعة، وبتسجّل في baseline.json إن الترقية دي
    جه من فين وبأي كوميت — عشان ما تبقاش ترقية صامتة بتمسح أثر التغيير.
-   مش إذن: مابتفتحش أي حاجة؛ اللي بيفتح هو ملف إذن في authorizations/. */
+   مش إذن: مابتفتحش أي حاجة؛ اللي بيفتح هو ملف إذن في authorizations/.
+   ومابتشتغلش على مخالفة: أي تعديل على ملف محمي مش مغطّى بإذن ولا بسطر مسجّل بيوقفها،
+   لأن بصمة جديدة على تعديل مش مسموح معناها إن الحارس غطّى التعديل بدل ما يمنعه. */
 function commandReseal(args) {
   const root = findRoot(args.root);
   const by = typeof args.by === 'string' ? args.by : 'manual';
+  const baselineRel = GUARDIAN_DIR + '/baseline.json';
+  const baselinePath = join(root, baselineRel);
+
+  // قبل أي بصمة: هل فيه مخالفة مش مغطاة؟ الترقية مش إذن.
+  // reseal هو اللي بيزامن الاتنين، فمابيسألش عن التزامن (لو سأل، يبقى مسدود على نفسه).
+  const result = runCheck({
+    root,
+    registry: loadJson(root, REGISTRY_FILE),
+    seal: loadJson(root, SEAL_FILE)
+  });
+  const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
+  const verdict = gate(result.violations || [], baseline);
+
+  // أي مخالفة على مسار **خرج من الأسطح** مش تغطية لتعديل — دي بصمة بتتشال.
+  // (٣٠ ديسمبر: ota/ خرج من الأسطح، والـseal لسه فيه ١٨٣ ملف منه.) بنطابق المسار على الأنماط
+  // الحالية، مش بنوسّع الشجرة كلها — عشان الترقية ما تفشلش على شجرة ناقصة قبل ما تقرر.
+  const patterns = SURFACES.flatMap((x) => (x.patterns || []).map((pat) => globToRegex(pat)));
+  const guardSet = new Set(guardSources(root));
+  const stillProtected = (p) => guardSet.has(p) || patterns.some((re) => re.test(p));
+  const retiring = verdict.unknown.filter((v) => !stillProtected(v.path) && !isGuardPath(v.path));
+  for (const v of retiring) {
+    process.stdout.write('خرج من الحماية (البصمة بتتشال): ' + v.path + '\n');
+  }
+  const blocking = verdict.unknown.filter((v) => !retiring.includes(v));
+  if (blocking.length) {
+    process.stderr.write('reseal مرفوض: ' + blocking.length + ' مخالفة مش مغطاة بإذن ولا بخط أساس.\n');
+    for (const v of blocking) {
+      process.stderr.write('  ✗ ' + v.code + ' ' + v.path + ' — ' + (v.detail || '') + '\n');
+    }
+    process.stderr.write('البصمة الجديدة مش إذن: رجّع الملف زي ما كان، أو سجّل إذن في tools/code-guardian/authorizations/.\n');
+    return EXIT_VIOLATION;
+  }
+  for (const a of result.authorized || []) {
+    process.stdout.write('مسموح بإذن ' + a.authorization + ': ' + a.code + ' ' + a.path + '\n');
+  }
+
+  const sealPath = join(root, SEAL_FILE);
+  const before = existsSync(sealPath) ? readFileSync(sealPath) : null;
+
   const { registry, seal } = buildRegistry(root, {
     surfaces: SURFACES,
     productBaseline: 'HEAD',
@@ -280,8 +400,11 @@ function commandReseal(args) {
   const registryBytes = Buffer.from(JSON.stringify(registry, null, 2) + '\n', 'utf8');
   seal.registry_sha256 = sha256(registryBytes);
   seal.self_pin = sealSelfPin(seal);
+  const sealBytes = Buffer.from(JSON.stringify(seal, null, 2) + '\n', 'utf8');
+
+  const changed = !before || !before.equals(sealBytes);
   writeFileSync(join(root, REGISTRY_FILE), registryBytes);
-  writeFileSync(join(root, SEAL_FILE), Buffer.from(JSON.stringify(seal, null, 2) + '\n', 'utf8'));
+  writeFileSync(sealPath, sealBytes);
 
   let head = '';
   try {
@@ -289,19 +412,13 @@ function commandReseal(args) {
   } catch {
     head = 'unknown';
   }
-  const baselineRel = GUARDIAN_DIR + '/baseline.json';
-  const baselinePath = join(root, baselineRel);
-  const baseline = existsSync(baselinePath) ? loadJson(root, baselineRel) : { entries: [] };
-  const entries = (baseline.entries || []).filter((e) => e.code !== 'RESEAL');
-  entries.push({
-    code: 'RESEAL',
-    path: SEAL_FILE,
-    since: head,
-    by: by,
-    at: new Date().toISOString()
-  });
-  baseline.entries = entries;
-  writeFileSync(baselinePath, Buffer.from(JSON.stringify(baseline, null, 2) + '\n', 'utf8'));
+  if (!changed) {
+    // سطر ترقية من غير ترقية كان بيحرّك main بعد كل إصدار من غير سبب (٣٠ ديسمبر).
+    process.stdout.write('البصمة زي ما هي — مفيش سطر ترقية جديد (' + seal.files.length + ' ملف)\n');
+    return 0;
+  }
+  const nextBaseline = resealBaselineEntry(baseline, { changed: true, by, head });
+  writeFileSync(baselinePath, Buffer.from(JSON.stringify(nextBaseline, null, 2) + '\n', 'utf8'));
   process.stdout.write('resealed by ' + by + ' at ' + head + ' (' + seal.files.length + ' files)\n');
   return 0;
 }
@@ -316,6 +433,7 @@ function main() {
     if (command === 'status') return commandStatus(args);
     if (command === 'record') return commandRecord(args);
     if (command === 'reseal') return commandReseal(args);
+    if (command === 'ota-check') return commandOtaCheck(args);
     if (command === 'registry' && args._[1] === 'build') return commandBuildRegistry(args);
     process.stderr.write(`أمر مش معروف: ${command}\n`);
     return EXIT_FAILCLOSED;

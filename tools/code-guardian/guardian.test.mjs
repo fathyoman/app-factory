@@ -2,7 +2,7 @@
  * التشغيل:  node tools/code-guardian/guardian.test.mjs
  *
  * كل حالة بتتحقق من نتيجة الفحص نفسها (رمز الخروج + كود المخالفة)، مش من نص الرسالة.
- * اللي مش متغطي: إن الحارس نفسه مش مربوط بـ CI، وإن التغطية على مستوى الملف.
+ * اللي مش متغطي: التغطية على مستوى الملف، والتلاعب المتسق في seal.json و registry.json مع بعض.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync } from 'node:fs';
@@ -579,6 +579,69 @@ check('CLI: مرجع git غلط = خروج 3 مش مخالفة', () => {
   }
   assertEqual(code, EXIT_FAILCLOSED, 'رمز الخروج');
   rmSync(f.root, { recursive: true, force: true });
+});
+
+check('CLI: reseal على تعديل محمي من غير إذن = خروج 2 ومفيش بصمة جديدة', () => {
+  /* الترقية مش إذن: لو اشتغلت على تعديل مش مسموح، بصمة جديدة بتغطي التعديل بدل ما تمنعه. */
+  const f = makeFixture();
+  const before = readFileSync(join(f.root, SEAL_FILE), 'utf8');
+  write(f.root, 'ai-agent/voice-layer.js', 'export function speak() { return "changed"; }\n');
+  let code = 0;
+  try {
+    execFileSync(process.execPath, [CLI, 'reseal', '--root', f.root, '--by', 'test'], { stdio: 'pipe' });
+  } catch (error) {
+    code = error.status;
+  }
+  assertEqual(code, EXIT_VIOLATION, 'رمز الخروج');
+  assertEqual(readFileSync(join(f.root, SEAL_FILE), 'utf8'), before, 'البصمة اتكتبت رغم المخالفة');
+  assert(!existsSync(join(f.root, 'tools/code-guardian/baseline.json')), 'اتكتب سطر ترقية على مخالفة');
+  rmSync(f.root, { recursive: true, force: true });
+});
+
+check('CLI: ختم نفس الشجرة مرتين — التانية مابتكتبش سطر ومابتغيّرش الملف', () => {
+  /* الدرس (٣٠ ديسمبر، مراجعة بيان): الوقت كان بيدخل في السجل، فإعادة ختم نفس الشجرة بتطلّع بصمة
+     مختلفة وسطر RESEAL بيتكتب كل مرة — وpublish-release كان بيدفع كوميت على main بعد كل إصدار
+     من غير تغيير. التست ده بيعمل الدورة كاملة مرتين، مش بيختبر الفكرة على دالة. */
+  const root = mkdtempSync(join(tmpdir(), 'nova-reseal-'));
+  const real = JSON.parse(readFileSync(new URL('./registry.json', import.meta.url), 'utf8'));
+  const paths = new Set(['tools/code-guardian/guardian.mjs', 'tools/code-guardian/lib/guard.mjs', 'tools/code-guardian/surfaces.mjs', '.github/workflows/ci-test.yml']);
+  for (const surface of real.surfaces || []) {
+    for (const p of surface.files || []) paths.add(p);
+  }
+  for (const p of paths) write(root, p, 'x\n');
+  // الوركفلو في الفيكستشر لازم ينادي البوابة، وإلا GATE_UNWIRED بتمنع الختم (وده المقصود).
+  write(root, '.github/workflows/ci-test.yml', 'run: node tools/code-guardian/guardian.mjs gate\n');
+  const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture');
+  const built = JSON.parse(execFileSync(process.execPath, [CLI, 'registry', 'build', '--root', root], { encoding: 'utf8' }));
+  write(root, REGISTRY_FILE, JSON.stringify(built.registry, null, 2) + '\n');
+  write(root, SEAL_FILE, JSON.stringify(built.seal, null, 2) + '\n');
+  execFileSync(process.execPath, [CLI, 'reseal', '--root', root, '--by', 'test'], { stdio: 'pipe' });
+  const baselinePath = join(root, 'tools/code-guardian/baseline.json');
+  const first = readFileSync(baselinePath, 'utf8');
+  const second = readFileSync(join(root, SEAL_FILE), 'utf8');
+  const out = execFileSync(process.execPath, [CLI, 'reseal', '--root', root, '--by', 'test'], { encoding: 'utf8' });
+  assert(/مفيش سطر ترقية/.test(out), 'الختم التاني كتب سطر ترقية: ' + out.trim());
+  assertEqual(readFileSync(baselinePath, 'utf8'), first, 'baseline.json اتغيّر في الختم التاني');
+  assertEqual(readFileSync(join(root, SEAL_FILE), 'utf8'), second, 'seal.json اتغيّر في الختم التاني');
+
+  // كوميت بشري بيلمس السجل والبصمة من غير إذن = مرفوض، حتى لو البصمة متسقة.
+  // (٣٠ ديسمبر: كوميت حقيقي على الفرع عدّى البوابة بالطريقة دي.)
+  git('add', '-A');
+  git('-c', 'user.name=someone', '-c', 'user.email=s@x', 'commit', '-qm', 'reseal by hand');
+  let gateCode = 0;
+  let gateOut = '';
+  try {
+    gateOut = execFileSync(process.execPath, [CLI, 'gate', '--root', root], { encoding: 'utf8', stdio: 'pipe' });
+  } catch (error) {
+    gateCode = error.status;
+    gateOut = String(error.stderr || '');
+  }
+  assertEqual(gateCode, EXIT_VIOLATION, 'البوابة عدّت كوميت غيّر seal.json/registry.json من غير إذن');
+  assert(/السجل اتغيّر في كوميت من غير إذن/.test(gateOut), 'الرسالة مش بتقول السبب: ' + gateOut.trim());
+  rmSync(root, { recursive: true, force: true });
 });
 
 console.log('');
