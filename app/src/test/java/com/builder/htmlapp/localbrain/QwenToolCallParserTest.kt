@@ -127,7 +127,8 @@ class QwenToolCallParserTest {
         val out = bridge.runQwen(xmlReply)
         assertTrue(out is ToolOutcome.Executed)
         assertEquals("open_app", ran?.type)
-        assertEquals("calculator", ran?.arg)
+        val executed = out as ToolOutcome.Executed
+        assertEquals("calculator", executed.request.arg)
     }
 
     @Test
