@@ -143,7 +143,7 @@ internal object Labs {
             ).joinToString("\n").trim(),
             "ram" -> memoryReport(ctx),
             "force_stop" -> forceStopUserApp(ctx, a),
-            "selftest" -> selfTest(ctx)
+            "selftest" -> selfTest(ctx),
             "autostart" -> shellOut(ctx, "dumpsys package")
                 .lineSequence().filter { it.contains("BOOT_COMPLETED") }.take(40).joinToString("\n").ifBlank { "مفيش نتايج" }
             "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 0")
