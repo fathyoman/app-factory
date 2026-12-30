@@ -209,7 +209,7 @@ object BrainPins {
     /**
      * The pin with this tier id.
      *
-     * [pins] carries the three fixed tiers plus a model the owner picked from the catalog, which is a
+     * [pins] carries the four fixed tiers plus a model the owner picked from the catalog, which is a
      * pin like any other: the engine, the download and the check all take a [GgufPin] and never ask
      * where it came from. Without the list here, a catalog choice could be saved and then not found,
      * and the screen would say the tap did nothing.
