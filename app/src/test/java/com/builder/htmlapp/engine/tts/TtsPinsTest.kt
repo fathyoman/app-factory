@@ -31,13 +31,19 @@ class TtsPinsTest {
     @Test
     fun the_default_voice_is_the_female_one_and_it_exists() {
         val m = TtsPins.default()
-        assertEquals("the default model is the Egyptian one", TtsPins.EGYPTIAN.id, m.id)
+        /* 2026-12-30: the owner's default is the Levantine voice. The Egyptian model is still in the
+           registry, and its own numbers are checked below instead of through the default. */
+        assertEquals("the default model is the Levantine one", TtsPins.LEVANTINE.id, m.id)
         assertEquals("the default voice must exist in the voice list", 1, m.defaultVoiceValue())
-        assertEquals("female is voice 1", "arzcs_female", m.defaultVoice)
+        assertEquals("female is voice 1", "lv_female", m.defaultVoice)
+        assertEquals("the male voice stays available as a choice", 0, m.voiceValue("lv_male"))
+        assertEquals("24 kHz is what the graph outputs", 24000, m.sampleRate)
+
+        val egy = TtsPins.EGYPTIAN
+        assertEquals("female is voice 1 in the Egyptian model too", "arzcs_female", egy.defaultVoice)
         /* config.json lists ["arzcs_male", "arzcs_female"] and the measured female is 1, so the number is
            the 0-based index: male is 0. */
-        assertEquals("the male voice stays available as a choice", 0, m.voiceValue("arzcs_male"))
-        assertEquals("24 kHz is what the graph outputs", 24000, m.sampleRate)
+        assertEquals("the male voice stays available as a choice", 0, egy.voiceValue("arzcs_male"))
     }
 
     @Test
