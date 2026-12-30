@@ -3036,7 +3036,8 @@ function brainRefresh(){
   var litertBytes=Number(j.engineFileBytes)||0;
   var litertExpected=Number(j.engineExpectedBytes)||0;
   var litertReady=!!j.litertModelReady&&litertBytes>0&&litertBytes===litertExpected;
-  var litertBusy=!!j.litertModelDownloading||!!j.litertDownloadActive;
+  var litertTransferring=!!j.litertModelDownloading;
+  var litertBusy=litertTransferring||!!j.litertDownloadActive;
   var note=document.getElementById('brainTierNote');
   brainLast=j;
   /* أول ما الحالة تيجي من الجسر، التخزين بيتصالح معاها: قيمة واحدة للاختيار. */
@@ -3088,7 +3089,7 @@ function brainRefresh(){
   if(sum){
     if(activeLitert){
       sum.textContent='Gemma 4 E2B · '+(litertExpected?Math.round(litertExpected/1048576)+' ميجا':'LiteRT-LM')+
-        (litertReady?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):(litertBusy?' · بينزل':' · مش منزّل'));
+        (litertReady?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):(litertBusy?(litertTransferring?' · بينزل':' · مستني الشبكة'):' · مش منزّل'));
     }else{
       var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;
       sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');
@@ -3101,7 +3102,7 @@ function brainRefresh(){
       LL.push('المحرك: LiteRT-LM · Gemma 4 E2B');
       LL.push('الحالة: '+String(j.litertModelLabel||'حالة الموديل غير معروفة'));
       LL.push('الملف: '+Math.round(litertBytes/1048576)+' من '+Math.round(litertExpected/1048576)+' ميجا');
-      if(litertBusy){LL.push('التنزيل: '+(Number(j.litertModelPercent)||0)+'٪');}
+      if(litertBusy){LL.push(litertTransferring?'التنزيل: '+(Number(j.litertModelPercent)||0)+'٪':'التنزيل مستني الشبكة المناسبة');}
       if(litertReady&&engOn){
         LL.push('آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش'));
         LL.push('آخر رد: '+(j.lastMs||0)+' ms · ذاكرة العملية '+(j.pssMb||0)+' ميجا');
