@@ -110,8 +110,18 @@
   function cleanup(keepError) {
     clearTimeout(openTimer);
     openTimer = 0;
-    try { quiet.restore(); } catch (e) {}
+    /* Whoever this capture was, it is not the current one any more. Bumping the generation here is
+       what makes a late onOpen/onResult/onError from it a no-op: before this, a capture that had
+       already been declared failed (open timeout) still delivered its transcript afterwards, and a
+       second onResult from the same capture was delivered as a second utterance.
+       The backend is told to stop as well. Without that the engine kept the microphone open while
+       the layer was back at idle, and the next open() started a second capture on a device that was
+       still held by the first. */
+    gen++;
+    var c = current;
     current = null;
+    try { if (c && c.backend && c.backend.stop) { c.backend.stop(); } } catch (e) {}
+    try { quiet.restore(); } catch (e) {}
   }
 
   /* Open the mic. Returns true if a capture was started. */
@@ -188,7 +198,6 @@
 
   /* Abandon the capture without delivering anything. */
   function abort(reason) {
-    gen++;
     cleanup();
     setState(ST.IDLE, reason || 'aborted');
   }
