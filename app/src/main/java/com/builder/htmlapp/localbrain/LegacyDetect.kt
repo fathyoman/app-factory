@@ -93,21 +93,28 @@ object LegacyDetect {
         if (!file.isFile) return LegacyIdentity.NONE
         val key = keyOf(file, facts)
         key?.let { memory[it]?.let { hit -> return hit } }
-        val cheap = cheapIdentity(file, facts)
-        /* الفحص الرخيص مابيقولش «مش ملف موديل» غير لما الهيدر نفسه يرفض. ملف سليم الهيدر
-           ببصمة مش في القايمة (أو لسه بتتحسب) = «مش معروف»، مش «مفيش موديل». */
-        if (key != null && cheap != LegacyIdentity.NONE) startHash(key, file, facts)
-        return cheap
+        val check = ModelFileCheck.check(file)
+        /* البصمة بتتحسب لما **الهيدر** يعدّي، مش لما الفحص الرخيص يطلع «مش معروف»: البصمة
+           الموثّقة هي الدليل الأقوى، والملف القديم ممكن يكون اتغيّر اسمه أو حجمه. الشرط القديم
+           كان بيخلّي الملف ده يتقري «مفيش موديل قديم» على طول من غير أي هاش — وده يخالف
+           التعليق اللي فوق ويكدب على ملف موجود. */
+        if (key != null && check.ok) startHash(key, file, facts)
+        return cheapIdentity(file, facts, check)
     }
 
-    /** الحكم من غير بصمة: هيدر سليم + اسم/حجم مطابقين = مش معروف؛ هيدر مرفوض = فشل متحقق. */
-    private fun cheapIdentity(file: File, facts: Facts): LegacyIdentity {
-        if (!file.isFile) return LegacyIdentity.NONE
-        val check = ModelFileCheck.check(file)
+    /**
+     * الحكم من غير بصمة: هيدر مرفوض = فشل متحقق (لو الاسم مطابق) أو مفيش موديل؛ هيدر سليم =
+     * **مش معروف** — وده معناه «لسه بيتفحص»، مش «مفيش موديل». الفرق مهم: «مفيش موديل» بتخلي
+     * الشاشة تقول «الملف مش موجود» وتطلب تنزيل ٢.٣٩ جيجا لملف موجود على الديسك.
+     */
+    private fun cheapIdentity(
+        file: File,
+        facts: Facts,
+        check: ModelFileCheck.Result = ModelFileCheck.check(file)
+    ): LegacyIdentity {
         val named = facts.names.contains(file.name) && facts.bytes.contains(file.length())
         return when {
-            check.ok && named -> LegacyIdentity.UNKNOWN
-            check.ok -> LegacyIdentity.NONE
+            check.ok -> LegacyIdentity.UNKNOWN
             named -> LegacyIdentity.FAILED
             else -> LegacyIdentity.NONE
         }
