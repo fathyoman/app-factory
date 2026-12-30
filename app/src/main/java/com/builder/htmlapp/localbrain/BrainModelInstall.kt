@@ -44,9 +44,10 @@ class BrainModelInstall(private val ctx: Context) {
          * مكانه إشعار التنزيل: التحذير في اللوج لوحده مش تحذير، ومحدش بيقرا اللوج. الدالة دي
          * عشان اللي بيبني الإشعار يناديها بسطر واحد وميتكررش النص ولا الحساب في مكانين.
          */
-        fun meteredNotice(ctx: Context): String = try {
+        fun meteredNotice(ctx: Context, bytes: Long = BrainModelPin.BYTES): String = try {
             val net = BrainModelInstall(ctx).connection()
-            if (net.metered && !net.onWifi) BrainNetPolicy.refusal(BrainModelPin.BYTES) else ""
+            val size = if (bytes > 0L) bytes else BrainModelPin.BYTES
+            if (net.metered && !net.onWifi) "بيتنزّل على الداتا — " + BrainPins.sizeLabel(size) else ""
         } catch (_: Throwable) { "" }
 
         /**
