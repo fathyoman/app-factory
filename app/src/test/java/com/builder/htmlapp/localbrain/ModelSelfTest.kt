@@ -185,10 +185,8 @@ class ModelSelfTest {
         assertTrue("resident estimate should exceed 2GB", resident > 2_000_000_000L)
         assertTrue("mmap working set should fit under 2GB", mapped < 2_000_000_000L)
         assertTrue("mmap budget must exclude file-backed weights", mapped < resident)
-        assertEquals(mapped, BrainPins.needBytes(BrainPins.POWER, qwen35.let {
-            // needBytes reads a file, so exercise the same pure policy through the helper above.
-            null
-        }))
+        val longerContext = GgufRam.mmapRequirement(qwen35, 4096)!!
+        assertTrue("longer context must cost more KV memory", longerContext > mapped)
     }
 
     @Test fun lightTierUsesTheLongerContextTheEngineOpens() {
