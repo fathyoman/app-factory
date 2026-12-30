@@ -22,15 +22,15 @@ package com.builder.htmlapp;
  */
 public final class KemetonePost {
 
-    /** What the page can change. Defaults are the soft tone Fathy asked for. */
+    /** What the page can change. The defaults are flat on purpose: no resample, no shelf. */
     public static final class Settings {
         public double highPassHz = 70.0;
         public double shelfHz = 6000.0;
-        public double shelfDb = -2.5;
+        public double shelfDb = 0.0;
         public double compressThreshold = 0.35;
         public double compressRatio = 2.0;
         public double targetPeak = 0.9;
-        public double speed = 0.92;
+        public double speed = 1.0;
 
         public Settings copy() {
             Settings s = new Settings();
@@ -57,10 +57,10 @@ public final class KemetonePost {
             s.speed = num(json, "speed", s.speed);
             if (s.highPassHz < 20 || s.highPassHz > 200) { s.highPassHz = 70; }
             if (s.shelfHz < 2000 || s.shelfHz > 10000) { s.shelfHz = 6000; }
-            if (s.shelfDb > 0 || s.shelfDb < -12) { s.shelfDb = -2.5; }
+            if (s.shelfDb > 0 || s.shelfDb < -12) { s.shelfDb = 0.0; }
             if (s.compressRatio < 1 || s.compressRatio > 6) { s.compressRatio = 2; }
             if (s.targetPeak < 0.3 || s.targetPeak > 0.99) { s.targetPeak = 0.9; }
-            if (s.speed < 0.6 || s.speed > 1.2) { s.speed = 0.92; }
+            if (s.speed < 0.6 || s.speed > 1.2) { s.speed = 1.0; }
             return s;
         }
 
@@ -174,8 +174,9 @@ public final class KemetonePost {
      *
      * <p>This is a plain resample, so it moves pitch with speed — the graphs take no duration input,
      * and the alternative (overlap-add stretching) smears consonants more than the small pitch move
-     * costs. At 0.92 that is about a tone and a half down, which is the direction a softer voice
-     * wants anyway.
+     * costs. At 0.92 that is about a tone and a half down; on a phone speaker it reads as a heavy,
+     * muffled voice (the linear interpolation also drops about 4 dB above 8 kHz), so it is off by
+     * default now and only the person's own speed setting turns it on.
      */
     static float[] resample(float[] x, double speed) {
         int n = (int) Math.round(x.length / speed);
