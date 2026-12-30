@@ -21,6 +21,7 @@ const MAIN = join(ROOT, 'app/src/main/java');
 /* القايمة: الدالة ← مين هي وإيه نوع الدوسة. */
 const INVENTORY = [
   { file: 'com/builder/htmlapp/localbrain/NovaBrain.kt', fun: 'download', who: 'أمر الشات من الصفحة', tap: true },
+  { file: 'com/builder/htmlapp/localbrain/NovaBrain.kt', fun: 'downloadLiteRtModel', who: 'زر تنزيل موديل LiteRT-LM', tap: true },
   { file: 'com/builder/htmlapp/localbrain/ModelSelf.kt', fun: 'tune', who: 'زر التنزيل', tap: true }
 ];
 

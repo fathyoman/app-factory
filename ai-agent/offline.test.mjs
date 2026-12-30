@@ -124,7 +124,7 @@ globalThis.personaLead = () => 'أنت نوفا.';
   t6_button_only_when_ready: `
     const src = PAGE;
     if (src.indexOf('id="brainProveBtn"') < 0) return fail('no proof button in the settings');
-    if (src.indexOf("prove.style.display=ready?'inline-block':'none'") < 0) return fail('the button is not tied to readiness');
+    if (src.indexOf("prove.style.display=(activeLitert?litertReady:ready)?'inline-block':'none'") < 0) return fail('the button is not tied to the selected engine readiness');
     pass('the proof button appears only when the model is ready');`,
 };
 

@@ -62,3 +62,23 @@ test('setEngineKind بيتنادى من الصفحة وبيتحفظ في الت�
   api.nvEngineSet('litertlm');
   assert.equal(g.setTo, 'litertlm', 'الاختيار مابيتحفظش');
 });
+
+test('شاشة الموديلات فيها تنزيل وحذف مستقلين لموديل LiteRT المثبّت', () => {
+  assert.match(html, /id="litertModelActions"/);
+  assert.match(fn('litertEnsureControls'), /litertDlBtn/);
+  assert.match(fn('litertEnsureControls'), /litertCancelBtn/);
+  assert.match(fn('litertEnsureControls'), /litertDelBtn/);
+  assert.match(fn('litertDownload'), /b\.downloadLiteRtModel\(\)/);
+  assert.match(fn('litertDelete'), /b\.deleteLiteRtModel\(\)/);
+  assert.match(fn('litertRefresh'), /litertModelReady/);
+});
+test('تقدم تنزيل LiteRT ونهايته ظاهرين في نفس الشاشة', () => {
+  assert.match(html, /window\.__onLiteRtProgress/);
+  assert.match(html, /window\.__onLiteRtDone/);
+  assert.match(html, /window\.__onLiteRtDelete/);
+});
+
+test('فحص الأوفلاين يقرأ ملف المحرك المختار وليس GGUF دائمًا', () => {
+  assert.match(fn('nvOffCheck'), /j\.engineFileBytes/);
+  assert.match(fn('nvOffCheck'), /j\.engineExpectedBytes/);
+});
