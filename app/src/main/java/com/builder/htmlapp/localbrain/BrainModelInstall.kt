@@ -39,6 +39,17 @@ class BrainModelInstall(private val ctx: Context) {
         fun legacy(ctx: Context): File = File(target(ctx).parentFile, BrainModelPin.LEGACY_FILE)
 
         /**
+         * سطر التحذير اللي المفروض يتعرض مع التنزيل على الداتا. فاضي = مفيش تحذير.
+         *
+         * مكانه إشعار التنزيل: التحذير في اللوج لوحده مش تحذير، ومحدش بيقرا اللوج. الدالة دي
+         * عشان اللي بيبني الإشعار يناديها بسطر واحد وميتكررش النص ولا الحساب في مكانين.
+         */
+        fun meteredNotice(ctx: Context): String = try {
+            val net = BrainModelInstall(ctx).connection()
+            if (net.metered && !net.onWifi) BrainNetPolicy.refusal(BrainModelPin.BYTES) else ""
+        } catch (_: Throwable) { "" }
+
+        /**
          * علم تنزيل LiteRT-LM المخزّن، من غير أي فحص ملفات. القراءة دي بتتنادى من خيط الصفحة
          * (شاشة المساحة)، وكانت قبل كده بتنادي [state] اللي بتحسب بصمة ٩٧٧ ميجا.
          */
@@ -175,10 +186,9 @@ class BrainModelInstall(private val ctx: Context) {
         /* على الداتا مفيش منع: تحذير في السجل وبنكمّل. (فتحي، ٢٤ ديسمبر: التنزيل يشتغل على الداتا.)
            التحذير بيتكتب في السجل مش في `error`: `error` بيقلب الحالة لـFAILED في الشاشة، والتنزيل
            شغال. والكود القديم كان بيكتبه في `error` وبعدها بسطرين بيمسحه، فمكانش بيظهر خالص. */
-        val net = connection()
-        if (net.metered && !net.onWifi) {
-            android.util.Log.w("NOVA_MODEL_DOWNLOAD", BrainNetPolicy.refusal(BrainModelPin.BYTES))
-        }
+        /* النص نفسه اللي إشعار التنزيل بياخده من [meteredNotice]: مكان واحد للتحذير. */
+        val notice = meteredNotice(ctx)
+        if (notice.isNotEmpty()) android.util.Log.w("NOVA_MODEL_DOWNLOAD", notice)
         prefs().edit().putBoolean(KEY_DOWNLOADING, true).apply()
         try {
             val part = part(ctx)
