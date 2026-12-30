@@ -96,6 +96,26 @@ object GgufRam {
         return Estimate(weights, kv, total, ctx, verdict)
     }
 
+    /**
+     * Minimum free RAM for a GGUF opened with llama.cpp mmap.
+     *
+     * The mapped weight file is backed by storage and its clean pages can be reclaimed by Android;
+     * requiring the whole file to fit in currently-free RAM contradicts LLAMA_LOAD_MODE_MMAP and
+     * rejects models that the tier selector explicitly permits to page from disk. Keep KV, compute
+     * buffers and a conservative runtime reserve in the hard gate. If the header is incomplete,
+     * return null so callers retain the conservative resident-weight fallback.
+     */
+    const val MMAP_RUNTIME_HEADROOM = 512L * 1024L * 1024L
+
+    fun mmapRequirement(meta: Meta, contextTokens: Int = RUN_CONTEXT): Long? {
+        if (meta.fileBytes <= 0L || meta.blocks <= 0 || headDim(meta) <= 0) return null
+        val kvHeads = if (meta.headsKv > 0) meta.headsKv else meta.heads
+        if (kvHeads <= 0) return null
+        val kv = kvBytes(meta, contextTokens)
+        if (kv <= 0L) return null
+        return kv + COMPUTE_BUFFER + MMAP_RUNTIME_HEADROOM
+    }
+
     /** سطر واحد للشاشة: الرقم ومصدره، ومن غير ما يدّعي إنه قياس. */
     fun line(e: Estimate?): String {
         if (e == null) return "مش قادر أحسب الرام من رأس الملف — الرقم التقديري في الجدول هو اللي متاح."
