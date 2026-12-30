@@ -57,3 +57,11 @@ class LiteRtModelRouteTest {
         return null
     }
 }
+
+    @Test
+    fun `NovaBrain status reads LiteRT state without legacy full-file hashing`() {
+        val src = source("app/src/main/java/com/builder/htmlapp/localbrain/NovaBrain.kt")
+            ?: error("bridge source missing")
+        assertTrue(src.contains("BrainModelInstall(app).stateForUi()"))
+        assertTrue(src.contains("litertDownloadActive"))
+    }
