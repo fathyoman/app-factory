@@ -3,16 +3,20 @@ package com.builder.htmlapp.engine.tts
 /**
  * Which offline voice speaks, and what happens when the chosen one is not installed.
  *
- * The rule the owner set: the model is chosen in one place (TtsPins), a model that is not installed
- * does not silently speak with something else, and the app says which voice it used. KemeTone stays
- * the working path until the Egyptian model's files and front end are actually on the phone, so this
- * answers with the fallback and the reason instead of pretending the new voice is ready.
+ * The owner's rule (2026-12-30): one voice path — tiny-voca — and three voices, Levantine by
+ * default, then Saudi, then Egyptian. KemeTone/Piper is out of the app, and Gemini and the
+ * MSA (Nabra) voice are out of the list, so there is no second engine to fall back to any more.
+ *
+ * That makes the rule simpler than it was: a voice that is not on the phone does not speak, and the
+ * app says so in the owner's words. A silent switch to another engine would be the same lie as a
+ * screen that says a voice is ready while a different voice is what he hears.
  */
 object TtsChoice {
 
     /** The backend names the app can report. Plain strings so the panel can show them as they are. */
     const val TINY_VOCA = "tiny-voca"
-    const val KEMETONE = "kemetone"
+
+    /** Nothing can speak: the chosen voice is not installed, and there is no fallback engine. */
     const val NONE = "none"
 
     data class Selection(
@@ -28,10 +32,9 @@ object TtsChoice {
 
     /**
      * [storedId] is what the settings hold (may be null, empty, or an id from an older build).
-     * [tinyVocaReady] is true only when the model files are on disk, verified, and the runtime loaded;
-     * [kemetoneReady] is the working voice that is already in the app.
+     * [tinyVocaReady] is true only when the model files are on disk, verified, and the runtime loaded.
      */
-    fun select(storedId: String?, tinyVocaReady: Boolean, kemetoneReady: Boolean): Selection {
+    fun select(storedId: String?, tinyVocaReady: Boolean): Selection {
         val asked = (storedId ?: "").trim()
         val model = TtsPins.byId(asked)
         val fellBack = asked.isNotEmpty() && model == null
@@ -41,22 +44,12 @@ object TtsChoice {
         val stale = if (fellBack) {
             "الإعداد كان على «" + asked + "» ومش موجود في السجل، فرجعت للافتراضي. "
         } else ""
-        if (chosen.id == TtsPins.EGYPTIAN.id && tinyVocaReady) {
-            return Selection(chosen.id, TINY_VOCA, fellBack, stale + "الصوت المصري الجديد جاهز.")
-        }
-        if (kemetoneReady) {
-            val why = if (fellBack) {
-                stale.trim()
-            } else if (chosen.id == TtsPins.EGYPTIAN.id) {
-                "الصوت المصري الجديد مش منزّل ولا متحقق منه."
-            } else {
-                "الموديل «" + chosen.id + "» مش جاهز."
-            }
-            return Selection(chosen.id, KEMETONE, fellBack, why + " هتكلم بصوت KemeTone الشغال.")
+        if (tinyVocaReady) {
+            return Selection(chosen.id, TINY_VOCA, fellBack, stale + "الصوت «" + chosen.label + "» جاهز.")
         }
         return Selection(
             chosen.id, NONE, fellBack,
-            "مفيش صوت أوفلاين جاهز: الصوت المصري مش منزّل، وKemeTone مش جاهز."
+            stale + "الصوت «" + chosen.label + "» مش منزّل على الجهاز. مش هتكلم بصوت تاني — نزّله من الإعدادات."
         )
     }
 
