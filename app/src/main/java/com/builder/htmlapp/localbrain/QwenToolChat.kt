@@ -30,8 +30,16 @@ class QwenToolChat(
         QwenToolPrompt.build(system, turns + QwenTurn.User(userText), tools, thinking)
 
     fun ask(userText: String): QwenStep {
-        val prompt = promptFor(userText)
         turns.add(QwenTurn.User(userText))
+        return next()
+    }
+
+    /**
+     * Ask again over the turns already in the conversation, without adding a user message: this is
+     * the step after a tool result, where the `<tool_response>` turn is the last thing the model sees.
+     */
+    fun next(): QwenStep {
+        val prompt = QwenToolPrompt.build(system, turns, tools, thinking)
         val reply = try {
             generate(prompt)
         } catch (t: Throwable) {
