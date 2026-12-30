@@ -43,6 +43,24 @@ class LocalBrainManagerTest {
     }
 
     /* نفس الملف لما الرام تكفي: بيحمّل عادي — البوابة مش بتمنع الشغل. */
+    @Test fun pinnedMmapWorkingSetCanLoadWhenMappedFileIsLargerThanFreeRam() {
+        val model = TestModel.valid(tmp.root)
+        val manager = LocalBrainManager(
+            engineFactory = { FakeEngine() },
+            modelFile = { model },
+            cacheDir = { tmp.root },
+            freeSpaceBytes = { 5_000_000_000L },
+            freeRamBytes = { 2_000_000_000L },
+            check = { ModelFileCheck.Result(true, "test pinned GGUF") },
+            mmapWeights = true,
+            mmapNeedBytes = { 1L shl 30 },
+            slot = HeavyModelSlot()
+        )
+        val result = manager.load()
+        assertTrue("ملف الأوزان ممكن يكون أكبر من الرام الفاضية مع mmap: $result", result is LoadResult.Ok)
+        assertEquals(BrainState.READY, manager.state)
+    }
+
     @Test fun loadsWhenRamCoversTheFile() {
         val made = IntArray(1)
         val m = mgr({ FakeEngine() }, ram = 4_000_000_000L, count = made)
