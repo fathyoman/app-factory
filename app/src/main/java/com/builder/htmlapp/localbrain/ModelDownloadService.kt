@@ -371,7 +371,7 @@ class ModelDownloadService : Service() {
         }
         if (st.ready) { finishLiteRt(true, ""); return }
         val kind = netKind()
-        if (kind == BrainNetLine.UNKNOWN) recordWarning(this, "مش قادر أحدد نوع الشبكة قبل تنزيل LiteRT-LM.")
+        if (kind == BrainNetLine.UNKNOWN) android.util.Log.w("NOVA_MODEL_DOWNLOAD", "مش قادر أحدد نوع الشبكة قبل تنزيل LiteRT-LM.")
         if (!BrainNetLine.mayDownload(kind, allowMobile(), st.expectedBytes)) {
             goForeground(-1, if (kind == BrainNetLine.NONE) BrainNetLine.NO_NET else BrainNetLine.WAIT_WIFI)
             return
