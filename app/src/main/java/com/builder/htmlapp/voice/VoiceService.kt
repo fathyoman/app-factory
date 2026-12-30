@@ -184,6 +184,8 @@ class VoiceService : Service() {
     @Volatile private var lastSpoken = ""
     @Volatile private var lastSpokenAt = 0L
     @Volatile private var lastHeard = ""
+    /** Which reply owns the audio mode and the speaking flag; an older reply's watchdog is ignored. */
+    private var speakGen = 0
     @Volatile private var pendingWa: VoiceWhatsApp.Match? = null
 
     /** نوفا سألت «أومال إيه؟» ومستنية التصحيح. */
@@ -193,6 +195,9 @@ class VoiceService : Service() {
     @Volatile private var pendingHeard: String? = null
     private var loop: Thread? = null
     private var audioModeBefore = AudioManager.MODE_INVALID
+    /** Whether the loudspeaker was ours to change, and what it was before we touched it. */
+    private var speakerTouched = false
+    private var speakerBefore = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -256,6 +261,11 @@ class VoiceService : Service() {
     private fun startLoop() {
         if (running) return
         running = true
+        /* How another path ends this capture instead of waiting out its own timeout. The loop sits
+           inside a read for up to a whole waiting window (WakeVad.START_MS), and while it does, every
+           other caller - the chat mic, a dictation, a live session - spent its whole timeout and was
+           told "the microphone is busy" (30 December). The recorder is still freed by the loop. */
+        MicOwner.onStopRequested(TOKEN) { mic.stop() }
         val t = Thread({ loop() }, "nova-voice")
         loop = t
         t.start()
@@ -449,14 +459,20 @@ class VoiceService : Service() {
         speaking = true
         enterCallAudio()
         note(s)
+        /* The reply that owns the mode and the flag. The watchdog of an older reply used to fire in
+           the middle of a newer one, clear `speaking` and put the audio mode back: the loop then
+           opened the microphone while Nova was still talking, and she answered her own voice. */
+        val g = ++speakGen
         speaker.speak(s) {
             main.postDelayed({
+                if (g != speakGen) { return@postDelayed }
                 leaveCallAudio()
                 speaking = false
                 onDone?.invoke()
             }, GAP_MS)
         }
         main.postDelayed({
+            if (g != speakGen) { return@postDelayed }
             if (speaking) {
                 leaveCallAudio()
                 speaking = false
@@ -493,6 +509,15 @@ class VoiceService : Service() {
             if (am.mode == AudioManager.MODE_IN_CALL) return
             if (audioModeBefore == AudioManager.MODE_INVALID) audioModeBefore = am.mode
             am.mode = AudioManager.MODE_IN_COMMUNICATION
+            /* Call audio plays into the earpiece. Nothing here turned the loudspeaker on, so the
+               answer was spoken into his ear at earpiece level and he heard nothing while the log
+               said the reply had started (30 December). The mode stays for echo cancellation; the
+               output goes to the loudspeaker, and both are put back afterwards. */
+            if (!speakerTouched) {
+                speakerBefore = try { am.isSpeakerphoneOn } catch (t: Throwable) { false }
+                speakerTouched = true
+            }
+            am.isSpeakerphoneOn = true
         } catch (t: Throwable) { }
     }
 
@@ -500,6 +525,10 @@ class VoiceService : Service() {
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             if (am.mode == AudioManager.MODE_IN_CALL) return
+            if (speakerTouched) {
+                try { am.isSpeakerphoneOn = speakerBefore } catch (t: Throwable) { }
+                speakerTouched = false
+            }
             if (audioModeBefore != AudioManager.MODE_INVALID) am.mode = audioModeBefore
             audioModeBefore = AudioManager.MODE_INVALID
         } catch (t: Throwable) { }
