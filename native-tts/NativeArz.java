@@ -177,9 +177,16 @@ public final class NativeArz {
         TtsPins.TtsModel m = speaking();
         TinyVocaEngine cached = engine;
         if (cached != null && m.getId().equals(cached.getModelId())) { return cached; }
-        if (ort != null) { try { ort.close(); } catch (Throwable ignored) { } }
+        TinyVocaOrt previousOrt = ort;
         engine = null;
         ort = null;
+        if (cached != null) {
+            synchronized (cached) {
+                if (previousOrt != null) { try { previousOrt.close(); } catch (Throwable ignored) { } }
+            }
+        } else if (previousOrt != null) {
+            try { previousOrt.close(); } catch (Throwable ignored) { }
+        }
 
         com.builder.htmlapp.engine.tts.TinyVocaRuntimePlan plan =
                 com.builder.htmlapp.engine.tts.TinyVocaRuntimePlan.forModel(m);
@@ -375,10 +382,18 @@ public final class NativeArz {
         if (m == null) { return status(); }
         act.getSharedPreferences("nova_arz", android.content.Context.MODE_PRIVATE)
                 .edit().putString("model", m.getId()).apply();
+        stop();
+        TinyVocaEngine previousEngine = engine;
         TinyVocaOrt previous = ort;
         engine = null;
         ort = null;
-        if (previous != null) { try { previous.close(); } catch (Throwable ignored) { } }
+        if (previousEngine != null) {
+            synchronized (previousEngine) {
+                if (previous != null) { try { previous.close(); } catch (Throwable ignored) { } }
+            }
+        } else if (previous != null) {
+            try { previous.close(); } catch (Throwable ignored) { }
+        }
         return status();
     }
 
