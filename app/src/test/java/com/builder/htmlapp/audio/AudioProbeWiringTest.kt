@@ -34,7 +34,11 @@ class AudioProbeWiringTest {
     fun theProbeHasItsOwnTrackAndDoesNotTouchTheNormalPath() {
         val probe = tts.indexOf("private long measure(float[] audio, int rate)")
         assertTrue("the probe's own play loop is gone", probe > 0)
-        val block = tts.substring(probe, minOf(tts.length, probe + 2600))
+        /* النافذة كانت ٢٦٠٠ حرف ثابتة. #129 نقل قراءة الرأس جوه PlaybackDrain، فالميثود بقت ٤٥٥٧ حرف
+           والقراءة وقعت برّه النافذة — الفحص بقى بيسقط على كود سليم. النافذة بقت آخر الميثود نفسه:
+           نفس الفحص بالحرف، مش أوسع من اللازم. */
+        val nextMethodAfterProbe = tts.indexOf("\n    private ", probe + 10)
+        val block = tts.substring(probe, if (nextMethodAfterProbe > probe) nextMethodAfterProbe else tts.length)
         assertTrue("the probe does not build its own track", block.contains("new AudioTrack.Builder()"))
         assertTrue("the probe does not read the played position", block.contains("getPlaybackHeadPosition"))
 
