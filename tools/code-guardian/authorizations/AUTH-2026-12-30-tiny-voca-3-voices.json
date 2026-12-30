@@ -1,0 +1,29 @@
+{
+  "id": "AUTH-2026-12-30-tiny-voca-3-voices",
+  "surfaces": [
+    "voice-engine",
+    "navigation",
+    "gemini"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "acfa4788f88ac536c37fd577262710e0fdcc9d72cc192ed7be745ef55052307f",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d1c8e02aafb2eabdec067c09fb618c11d9de9162d8edbae4045c071a985a6d10"
+  },
+  "reason": "فرع voice/tiny-voca-3-voices-v3 (head db82b2d6)، مراجعة مستقلة. الصوت بقى tiny-voca بس وتلات أصوات (لبناني افتراضي، سعودي، مصري) والقايمة بقت من NativeArz.voices(). اتأكدت بنفسي من الملف: GVOICES = 0 · id:'nb' = 0 · NativeKemetone = 0 · kemetoneOn = 0 · وgSpeak مابقاش بيتنادى من أي مكان (الدالة لسه معرّفة ومصدّرة على window ككود ميت، مفيش نداء). وvlList() بترجّع تلاتة بس من arzVoices() مع بديل تلاتة لو الجسر مش موجود. TtsChoice بقى select(storedId, tinyVocaReady) وبيرجّع NONE برسالة «مش منزّل» بدل ما يحوّل لمحرك تاني. st.temporary بيقول للصفحة إن الصوت مؤقت. NativeArz.ensure() بتنزّل الصوت المختار عند الطلب. MainActivity.java: خمس دوال على novaVoice (ttsEnginesJson/setTtsEngine/ttsRate/setTtsRate/audioSelfTest) كلهم isTrustedCaller وبينادوا speech(). مفيش صلاحية جديدة ولا مسار فلوس. gen-selfmap --check أخضر، وتستات الصوت 15/15.",
+  "approval_message_id": "313546392",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فا: «اى حاجه تعرف تغيرها» — وطلب ٣٠ ديسمبر: الصوت يبقى تلات أصوات tiny-voca بس، ومفيش تحويل صامت لمحرك تاني",
+  "verification_note": "approval_message_ts فاضي عن قصد: قاعدة الملاحظات عند المراجع مافيهاش قناة تيليجرام، فمفيش وقت متحقق منه. معرّف الرسالة كما أفادها main عن قناة فا. البصمات حسبها المراجع بنفسه من الفرع: index.html = acfa4788 (2,112,637 بايت)، MainActivity.java = d1c8e02a (343,099 بايت). native-tts/NativeArz.java (058a52fe) مش داخل في الإذن لأنه مش في registry الحارس — لو اتغير السجل بعدين، الإذن مش بيغطيه.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB1S3286A0KR6TR86YXSNNCA",
+  "reviewed_at": "2026-12-30T21:48:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-30T21:40:00+02:00",
+  "expires_at": "2027-01-29T21:40:00+02:00",
+  "guard": false
+}
