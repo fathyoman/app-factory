@@ -325,7 +325,12 @@ object BrainPins {
         val ctx = if (meta.contextTrain > 0 && meta.contextTrain < want) meta.contextTrain else want
         val kv = GgufRam.kvBytes(meta, ctx)
         /* No KV to count (a header without the fields): the estimate's own total is the answer. */
-        return if (kv <= 0L) est.totalBytes else est.weightsBytes + kv + GgufRam.COMPUTE_BUFFER
+        /* llama.cpp opens GGUF weights with LLAMA_LOAD_MODE_MMAP. Their file-backed pages may be
+           paged from storage/reclaimed by Android; they are not a hard requirement to fit in free RAM.
+           The previous full-weights gate contradicted TierFallback's mmap policy and refused Qwen3.5
+           4B on an 8GB phone despite a usable runtime working set. Keep the complete resident estimate
+           only when the header cannot provide a trustworthy KV calculation. */
+        return GgufRam.mmapRequirement(meta, ctx) ?: est.totalBytes
     }
 
     /**
