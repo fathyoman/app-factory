@@ -91,6 +91,8 @@ class ModelDownloadService : Service() {
     @Volatile private var cancelRequested = false
     private var netCallback: ConnectivityManager.NetworkCallback? = null
     private var lastPercent = -1
+    /** تحذير الداتا للتنزيل الحالي: بيتقال في الإشعار، ومابيمنعش التنزيل. */
+    @Volatile private var dataNotice: String = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -261,6 +263,9 @@ class ModelDownloadService : Service() {
             return
         }
         val expected = st?.expectedBytes ?: 0L
+        /* التحذير بيتحسب مرة واحدة للتنزيل ده، وبيتعرض في نص الإشعار (goForeground). اللوج لوحده
+           مش تحذير: محدش بيقرا اللوج، والتحذير اللي محدش شافه = مفيش تحذير. */
+        dataNotice = BrainModelInstall.meteredNotice(this, expected)
         /* بوابة الرام هنا، في الخدمة: الصفحة كانت بتقول «مش هينفع على الجهاز» والتنزيل بيمشي.
            الحكم من نفس مصدر الصفحة (BrainPins.ramVerdict) عشان ما يختلفوش. */
         val ramPin = try { GgufBrain.pinForJob(this) } catch (t: Throwable) {
@@ -393,7 +398,10 @@ class ModelDownloadService : Service() {
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
             else Notification.Builder(this)
             b.setContentTitle("موديل نوفا")
-                .setContentText(if (percent > 0) "$stage $percent%" else stage)
+                .setContentText(
+                    (if (percent > 0) "$stage $percent%" else stage) +
+                        (if (dataNotice.isEmpty()) "" else " · " + dataNotice)
+                )
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
