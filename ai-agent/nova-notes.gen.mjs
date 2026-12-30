@@ -60,6 +60,14 @@ function log() {
 }
 
 const items = parse(log());
+// المراجع (٣٠ ديسمبر): المولّد مابيرميش استثناء لما مفيش بنود — بيكتب NOVA_NOTES_AUTO={} وبيخرج
+// بـ0. فشيل `|| true` من الـworkflow بيوقف البناء لو المولّد كراش بس؛ لو رجع بقايمة فاضية (وده
+// بالظبط «نسخة بلا إيه جديد») البناء بيفضل أخضر والـAPK بيطلع من غير بنود. القاعدة: مفيش بنود =
+// مفيش بناء.
+if (!items.length) {
+  console.error('nova-notes: مفيش بنود للنسخة ' + vc + ' — البناء بيقف');
+  process.exit(1);
+}
 const table = {};
 if (vc > 0 && items.length) { table[vc] = items; }
 const body = '/* Generated at build time by ai-agent/nova-notes.gen.mjs — do not edit by hand. */\n'
