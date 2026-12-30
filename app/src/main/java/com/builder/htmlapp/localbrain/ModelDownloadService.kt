@@ -379,7 +379,7 @@ class ModelDownloadService : Service() {
         val install = try { BrainModelInstall(this) } catch (t: Throwable) {
             finishLiteRt(false, failureMessage("قراءة إعدادات موديل LiteRT-LM", t)); return
         }
-        val st = try { install.state() } catch (t: Throwable) {
+        val st = try { install.stateForUi() } catch (t: Throwable) {
             finishLiteRt(false, failureMessage("فحص موديل LiteRT-LM", t)); return
         }
         if (st.ready) { finishLiteRt(true, ""); return }
