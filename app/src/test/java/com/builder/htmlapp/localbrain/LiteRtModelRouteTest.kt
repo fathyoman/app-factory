@@ -22,6 +22,8 @@ class LiteRtModelRouteTest {
         assertTrue("installer source missing", src != null)
         assertTrue(src!!.contains("cancelled: () -> Boolean = { false }"))
         assertTrue(src.contains("cancelled = cancelled"))
+        assertTrue("resume must use the current byte offset", src.contains("openAt = { url, offset -> openAuth(url, offset, t) }"))
+        assertTrue("server ignoring Range must restart safely", src.contains("throw ModelDownloader.RangeIgnored()"))
     }
 
     @Test
