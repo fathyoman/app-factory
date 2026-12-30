@@ -60,9 +60,14 @@ test('القاعدة اتجدّدت على main، والعدد القديم مح
   assert.ok(String(baseline.renewed_because || '').length > 30, 'مفيش سبب للتجديد');
 });
 
-test('خطوة Code guardian gate مش موجودة في CI بعد إزالتها', () => {
+test('خطوة Code guardian gate موجودة في CI وبتنادي gate مش check', () => {
+  // ٣٠ ديسمبر: الخطوة كانت `guardian.mjs check` واسمها مكنش فيه «gate»، والتست ده كان بيتأكد
+  // إنها مش موجودة. المراجع قال إن `gate` هو اللي بيفشل مغلق (رمز 3) لما الـregistry مش متزامن،
+  // فبقى هو اللي في الـCI — والتست بقى بيتأكد من وجوده بالاسم الصح ومن الأمر الصح.
   const workflow = readFileSync(new URL('../../.github/workflows/ci-test.yml', import.meta.url), 'utf8');
-  assert.doesNotMatch(workflow, /Code guardian gate/);
+  assert.match(workflow, /Code guardian gate/);
+  assert.match(workflow, /guardian\.mjs gate/);
+  assert.doesNotMatch(workflow, /guardian\.mjs check/);
   assert.match(workflow, /Code guardian tests/);
 });
 
