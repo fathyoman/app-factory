@@ -1758,6 +1758,10 @@ public class MainActivity extends Activity {
                تقدر تبدأها، والخطوات بترجع لها سطر سطر وهي شغالة. */
             @JavascriptInterface public void agentRun(String goal) {
                 if (!isTrustedCaller()) { return; }
+                /* الدليل: الجسر اتنداء فعلًا. النجاح بيتسجل في agentDone من نص النتيجة. */
+                agentBridgeCalls++;
+                lastAgentBridgeAt = System.currentTimeMillis();
+                lastAgentBridgeOk = false;
                 final String task = goal == null ? "" : goal.trim();
                 if (task.length() == 0) {
                     agentDone("", false, "اكتب المهمة الأول.", false);
@@ -1850,59 +1854,67 @@ public class MainActivity extends Activity {
                     o.put("sensitiveForeground",sensitiveForeground); o.put("sensitiveTask",sensitiveTask);
                     o.put("routerBefore", beforeRoute); o.put("routerAfter", effectiveRoute);
                     o.put("routerPolicyAfter", selectedRoute); o.put("routerReason",routeReason);
-                    /* ٢) العنوان: اللي المستخدم ظبطه في الإعدادات، مش ١٢٧.٠.٠.١ الثابت. لو مش مضبوط،
-                       بنقول «مفيش عنوان مضبوط» بدل ما نفحص ١٢٧ ونقدّم نتيجة مش بتاعة إعداده. */
+                    /* ٢) العنوان الفعلي: المضبوط لو موجود، والافتراضي بتاع التطبيق لو مفيش. الاتنين بيتقاسوا،
+                       والصف بيقول أنهي واحد — «مفيش عنوان مضبوط» مش معناها «مفيش حاجة تتقاس». */
                     String configuredRaw = m.getString("baseUrl", null);
                     boolean hasConfiguredUrl = configuredRaw != null && configuredRaw.trim().length() > 0;
                     String configuredUrl = hasConfiguredUrl ? configuredRaw.trim() : "";
+                    String effectiveUrl = hasConfiguredUrl ? configuredUrl : com.builder.htmlapp.engine.ModelSettings.DEFAULT_URL;
                     o.put("configuredLocalUrl", hasConfiguredUrl ? configuredUrl : "مفيش عنوان مضبوط");
                     o.put("configuredUrlSource", hasConfiguredUrl ? "nova_model.baseUrl" : "مفيش عنوان مضبوط في الإعدادات");
-                    /* الفحص نفسه بيشتغل في الخلفية (refreshDiagProbe) وده بيقرا آخر نتيجة: الفحص
-                       المتزامن على خيط الجسور كان بيقفل كل جسر تاني (بيان، ٣٠ ديسمبر). */
+                    o.put("effectiveLocalUrl", effectiveUrl);
+                    o.put("effectiveUrlSource", hasConfiguredUrl ? "مضبوط في الإعدادات" : "الافتراضي بتاع التطبيق");
+                    /* الفحص نفسه في الخلفية (refreshDiagProbe) وده بيقرا آخر نتيجة: فحص متزامن على خيط
+                       الجسور كان بيقفل كل جسر تاني. وبيبقى طلب HTTP حقيقي، مش سوكيت بس. */
+                    boolean probeOffline = offline && !isLoopbackUrl(effectiveUrl);
                     boolean alive = false;
                     String probeError = "";
                     long probeAge = -1L;
-                    if (hasConfiguredUrl) {
-                        if (!configuredUrl.equals(diagProbeUrl)) {
-                            refreshDiagProbe(configuredUrl);
+                    int probeCode = -1;
+                    if (!probeOffline) {
+                        if (!effectiveUrl.equals(diagProbeUrl)) {
+                            refreshDiagProbe(effectiveUrl);
                         } else {
                             probeAge = diagProbeAt > 0L ? System.currentTimeMillis() - diagProbeAt : -1L;
-                            if (probeAge > DIAG_PROBE_FRESH_MS) { refreshDiagProbe(configuredUrl); }
+                            if (probeAge > DIAG_PROBE_FRESH_MS) { refreshDiagProbe(effectiveUrl); }
                             if (probeAge >= 0L) {
                                 alive = diagProbeAlive;
+                                probeCode = diagProbeCode;
                                 probeError = diagProbeError == null ? "" : diagProbeError;
                             }
                         }
                     }
-                    boolean probeMeasured = hasConfiguredUrl && probeAge >= 0L;
-                    o.put("localUrl", hasConfiguredUrl ? configuredUrl : "مفيش عنوان مضبوط");
+                    boolean probeMeasured = !probeOffline && probeAge >= 0L;
+                    o.put("localUrl", effectiveUrl);
                     o.put("localAlive", alive);
+                    o.put("localHttpStatus", probeCode);
                     o.put("localAliveMeasured", probeMeasured);
                     o.put("localProbeAgeMs", probeAge);
-                    o.put("localProbePending", hasConfiguredUrl && !probeMeasured);
-                    o.put("localProbeError", !hasConfiguredUrl ? "مفيش عنوان مضبوط، فمفيش حاجة اتفحصت"
+                    o.put("localProbePending", !probeOffline && !probeMeasured);
+                    o.put("localProbeError", probeOffline ? "وضع بدون إنترنت: مفيش فحص شبكة على " + effectiveUrl
                             : (!probeMeasured ? "الفحص اتبعت في الخلفية ولسه مارجعش" : probeError));
                     o.put("configuredLocalAlive", alive);
                     o.put("configuredLocalAliveMeasured", probeMeasured);
-                    /* ١) السيرفر مش مستجيب = المسار المحلي مش شغال. الحكم من القياس، مش من اختيار الراوتر. */
+                    /* ١) السيرفر مش بيرد = المسار المحلي مش شغال. الحكم من القياس على العنوان الفعلي. */
                     boolean routeIsLocal = !"GEMINI".equals(selectedRoute);
                     String routerVerdict;
                     String routerVerdictWhy;
+                    String where = hasConfiguredUrl ? "العنوان المضبوط" : "العنوان الافتراضي بتاع التطبيق (مفيش عنوان في الإعدادات)";
                     if (!routeIsLocal) {
                         routerVerdict = "not_measured";
                         routerVerdictWhy = "المسار المختار سحابي (GEMINI)، ومفيش طلب اتبعت في الفحص، فمفيش دليل إنه شغال.";
-                    } else if (!hasConfiguredUrl) {
+                    } else if (probeOffline) {
                         routerVerdict = "not_measured";
-                        routerVerdictWhy = "المسار المختار محلي، ومفيش عنوان مضبوط في الإعدادات، فمفيش سيرفر اتفحص. التطبيق بيرجع للعنوان الافتراضي بتاعه، وده مش مقيس هنا.";
+                        routerVerdictWhy = "المسار المختار محلي ووضع بدون إنترنت شغال، فمفيش فحص شبكة اتعمل على " + effectiveUrl + ".";
                     } else if (!probeMeasured) {
                         routerVerdict = "not_measured";
-                        routerVerdictWhy = "الفحص اتبعت في الخلفية على " + configuredUrl + " ولسه مارجعش؛ افتح الفحص تاني بعد لحظة.";
+                        routerVerdictWhy = "الفحص اتبعت في الخلفية على " + effectiveUrl + " (" + where + ") ولسه مارجعش؛ افتح الفحص تاني بعد لحظة.";
                     } else if (alive) {
                         routerVerdict = "pass";
-                        routerVerdictWhy = "المسار المختار محلي، والسيرفر المضبوط رد على الاتصال: " + configuredUrl;
+                        routerVerdictWhy = "المسار المختار محلي، و" + where + " " + effectiveUrl + " رد على طلب HTTP بكود " + probeCode + ".";
                     } else {
                         routerVerdict = "fail";
-                        routerVerdictWhy = "المسار المختار محلي والسيرفر مش مستجيب (" + configuredUrl + ")" + (probeError.isEmpty() ? "" : " — " + probeError);
+                        routerVerdictWhy = "المسار المختار محلي، و" + where + " " + effectiveUrl + " مش بيرد" + (probeError.isEmpty() ? "" : " — " + probeError);
                     }
                     o.put("routerVerdict", routerVerdict);
                     o.put("routerVerdictWhy", routerVerdictWhy);
@@ -1912,6 +1924,10 @@ public class MainActivity extends Activity {
                             .isAnnotationPresent(android.webkit.JavascriptInterface.class); }
                     catch (Throwable ignored) { }
                     o.put("agentRunBridge",bridgeAvailable);
+                    /* وجود الجسر مش دليل على تشغيل: النداءات والنجاح بيتسجلوا من agentRun/agentDone. */
+                    o.put("agentBridgeCalls",agentBridgeCalls);
+                    o.put("lastAgentBridgeAt",lastAgentBridgeAt);
+                    o.put("lastAgentBridgeOk",lastAgentBridgeOk);
                     boolean imageApi = android.os.Build.VERSION.SDK_INT >= 34;
                     o.put("geminiVisionReady",hasKey && imageApi && svc != null);
                     o.put("geminiVisionApiAvailable",imageApi);
@@ -1939,6 +1955,16 @@ public class MainActivity extends Activity {
                     o.put("screenOcrWiredIntoAgent",ocrWired);
                     o.put("screenOcrState", !ocrMethodPresent ? "مش موجودة" : (ocrWired ? "موجودة وموصولة" : "موجودة ومش موصولة بمسار الوكيل"));
                     o.put("ocrModel",(ocrMethodPresent && ocrFilesReady) ? "Tesseract4Android ara+eng — الموديلات على الجهاز، والقراءة نفسها مش مقاسة" : "مش مقيس: موديلات ara+eng مش موجودة على الجهاز");
+                    /* قراءة OCR مسجلة فعلًا ولا لأ: من سجل الأوامر، النتيجة بس. */
+                    long[] ocrRead = lastOcrRead();
+                    o.put("ocrReadsRecorded", ocrRead == null ? 0 : 1);
+                    o.put("lastOcrAt", ocrRead == null ? 0L : ocrRead[0]);
+                    o.put("lastOcrChars", ocrRead == null ? 0L : ocrRead[1]);
+                    /* آخر طلب صورة حقيقي للمزوّد: من ملف تدقيق خدمة الوصول. */
+                    String[] va = lastVisionAudit();
+                    o.put("visionLastRequestAt", va == null ? 0L : Long.parseLong(va[0]));
+                    o.put("visionLastRequestOk", va != null && "1".equals(va[1]));
+                    o.put("visionLastRequestProvider", va == null ? "" : va[2]);
                     o.put("ocrIntegratedInAgentLoop",ocrWired);
                     o.put("ocrIntegrationNote",ocrWired ? "مسار OCR موجود في واجهة تحكم الشاشة" : "screenOcr موجودة في خدمة الوصول (اتأكدنا بالـReflection من وجود الدالة)، لكنها مش موصولة بمسار الوكيل: AgentLoop.UiController مفيهاش أي دالة OCR وNovaUiController مفيهوش screenTextWithOcrFallback. النداء الوحيد ليها من أمر /ocr في NovaCommands. الوجود مش دليل على الشغل.");
                     Class<?> uiContract = Class.forName("com.builder.htmlapp.engine.AgentLoop$UiController");
@@ -3855,30 +3881,97 @@ public class MainActivity extends Activity {
     private volatile boolean diagProbeAlive = false;
     private volatile String diagProbeError = "";
     private volatile long diagProbeAt = 0L;
+    private volatile int diagProbeCode = -1;
     private volatile boolean diagProbeRunning = false;
+    /* دليل إن جسر agentRun اتنداء فعلًا ونجح — وجود الدالة مش دليل. */
+    private static volatile int agentBridgeCalls = 0;
+    private static volatile long lastAgentBridgeAt = 0L;
+    private static volatile boolean lastAgentBridgeOk = false;
     private static final long DIAG_PROBE_FRESH_MS = 60000L;
 
-    /** اتصال TCP واحد على العنوان المضبوط، في خيط لوحده. النتيجة بتتقري من phoneDiagJson. */
+    /** عنوان محلي؟ في الوضع بدون إنترنت بنفحص المحلي بس، مش بنعمل طلب شبكة. */
+    private static boolean isLoopbackUrl(String url) {
+        try {
+            java.net.URL u = new java.net.URL(url);
+            String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+            return h.equals("localhost") || h.equals("::1") || h.startsWith("127.")
+                    || h.startsWith("10.") || h.startsWith("192.168.")
+                    || h.matches("172\\.(1[6-9]|2[0-9]|3[01])\\..*");
+        } catch (Throwable t) { return false; }
+    }
+
+    /** آخر قراءة OCR مسجلة فعلًا من سجل أوامر نوفا (nova-audit.jsonl): {ts, chars} أو null.
+     *  بنقرا حقل النتيجة بس («ocr: N chars») — نص الأمر نفسه ممكن يكون كلام المستخدم، وعمره ما بيتعرض. */
+    private long[] lastOcrRead() {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "nova-audit.jsonl");
+            if (!f.isFile()) { return null; }
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
+            long len = raf.length();
+            long start = Math.max(0L, len - 65536L);
+            byte[] buf = new byte[(int) (len - start)];
+            try { raf.seek(start); raf.readFully(buf); } finally { raf.close(); }
+            String[] lines = new String(buf, "UTF-8").split("\n");
+            String last = null;
+            for (String line : lines) { if (line.contains("\"ocr: ")) { last = line; } }
+            if (last == null) { return null; }
+            org.json.JSONObject o = new org.json.JSONObject(last);
+            String res = o.optString("result", "");
+            if (!res.startsWith("ocr: ")) { return null; }
+            String digits = res.substring(5).replace("chars", "").trim();
+            return new long[]{ o.optLong("ts", 0L), Long.parseLong(digits.isEmpty() ? "0" : digits) };
+        } catch (Throwable t) { return null; }
+    }
+
+    /** آخر نتيجة حقيقية لطلب صورة للمزوّد: {ts, ok, provider} أو null.
+     *  الملف بتكتبه خدمة الوصول، وفيه provider + status لكل طلب، ومفيش فيه أي بايتات صورة. */
+    private String[] lastVisionAudit() {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "screen-provider-audit.jsonl");
+            if (!f.isFile()) { return null; }
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
+            long len = raf.length();
+            long start = Math.max(0L, len - 65536L);
+            byte[] buf = new byte[(int) (len - start)];
+            try { raf.seek(start); raf.readFully(buf); } finally { raf.close(); }
+            String[] lines = new String(buf, "UTF-8").split("\n");
+            String last = null;
+            for (String line : lines) { if (line.trim().startsWith("{")) { last = line; } }
+            if (last == null) { return null; }
+            org.json.JSONObject o = new org.json.JSONObject(last);
+            return new String[]{ String.valueOf(o.optLong("timestamp", 0L)),
+                    "completed".equals(o.optString("status", "")) ? "1" : "0",
+                    o.optString("provider", "") };
+        } catch (Throwable t) { return null; }
+    }
+
+    /** طلب HTTP واحد على العنوان الفعلي، في خيط لوحده. النتيجة بتتقري من phoneDiagJson. */
     private void refreshDiagProbe(final String url) {
         if (url == null || url.length() == 0 || diagProbeRunning) { return; }
         diagProbeRunning = true;
         new Thread(new Runnable() { public void run() {
             boolean alive = false;
+            int code = -1;
             String error = "";
-            java.net.Socket socket = null;
+            java.net.HttpURLConnection conn = null;
             try {
-                java.net.URL endpoint = new java.net.URL(url);
-                int port = endpoint.getPort() > 0 ? endpoint.getPort()
-                        : ("https".equalsIgnoreCase(endpoint.getProtocol()) ? 443 : 80);
-                socket = new java.net.Socket();
-                socket.connect(new java.net.InetSocketAddress(endpoint.getHost(), port), 1200);
-                alive = true;
+                java.net.URL u = new java.net.URL(url);
+                conn = (java.net.HttpURLConnection) u.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(1500);
+                conn.setReadTimeout(1500);
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestProperty("Accept", "application/json");
+                /* أي كود HTTP معناه إن السيرفر رد (٤٠١ و٤٠٤ كمان رد)؛ الاستثناء معناه إن مفيش رد. */
+                code = conn.getResponseCode();
+                alive = code > 0;
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : (": " + t.getMessage()));
             } finally {
-                if (socket != null) { try { socket.close(); } catch (Throwable ignored) { } }
+                if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) { } }
             }
             diagProbeError = error;
+            diagProbeCode = code;
             diagProbeAlive = alive;
             diagProbeUrl = url;
             diagProbeAt = System.currentTimeMillis();
@@ -3887,6 +3980,8 @@ public class MainActivity extends Activity {
     }
 
     private void agentDone(String task, boolean ran, String text, boolean setup) {
+        /* «خلصت» من الحلقة = نجاح مسجل للجسر. أي حاجة تانية (وقفت/مش متحقق/محتاج قرار) مش نجاح. */
+        lastAgentBridgeOk = ran && text != null && text.startsWith("خلصت");
         try {
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("ok", ran);
