@@ -88,9 +88,10 @@ test('سؤال مالوش علاقة مايتوجّهش', () => {
   }
 });
 
-test('التوجيه بيوصل فعلاً للبرومبت المحلي وللبرومبت الأونلاين', () => {
-  const localUses = /var lsys=[^\n]*selfPreRoute\(text\)[^\n]*selfPreRoute\(text\)/.test(page);
-  assert.ok(localUses, 'the local prompt does not carry the ready answer');
+test('التوجيه بيوصل للبرومبت الأونلاين، والبرومبت المحلي مختصر بالعمد', () => {
+  /* ٣١ ديسمبر: المحلي بقى nvLocalShortSys — مفيش جواب جاهز ولا kernel فيه، عشان يفضل ≤ ٤٠٠ توكن. */
+  assert.ok(/var lsys=nvLocalShortSys\(text,_nvLr\.names\)/.test(page), 'the local prompt is not the short one');
+  assert.ok(!/var lsys=nvLocalShortSys\([^\n]*selfPreRoute/.test(page), 'the local prompt carries the ready answer again');
   assert.ok(/var _pre=selfPreRoute\(text\)/.test(page), 'the online path never computes the ready answer');
   assert.ok(/جواب جاهز من خريطة نوفا/.test(page), 'the online prompt does not carry it');
 });
