@@ -3968,7 +3968,6 @@ function offlineJob(kind,system,user,ms){
       /* الرد اللي خرج فعلًا بس هو اللي بيتسجل: مهلة أو فشل مش زمن رد. */
       if(v&&v.ok){try{nvPerfAdd(nvPerfSnap());}catch(e){}}
       bandEnd();res(v);}
-    var _hungAt=-99,_hung=0;
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
@@ -3994,11 +3993,18 @@ function offlineJob(kind,system,user,ms){
              بيقراه، فالمستخدم كان بيقعد على «بفكر» لحد الميزانية ومايعرفش ليه. بنقراه كل ثانيتين
              واحنا مستنيين، وبنقول الحقيقة: المحرك ممكن يكون لسه شغال. مفيش إلغاء، مفيش فك حجز،
              ومفيش طلب جديد — التنبيه كلام بس. */
-          if(_sec-_hungAt>=2){
-            _hungAt=_sec;
-            try{var _hj=JSON.parse(b.statusJson?b.statusJson():'{}')||{};if(_hj&&_hj.engineHung){_hung=_sec;}}catch(e){}
-          }
-          if(_hung&&_sec-_hung<=3){_line=nvHungLine(_sec);}
+          /* ٣١ ديسمبر (مراجعة): الحالة على window مش في متغير محلي، عشان أي مقطع من الحلقة
+             يتقرا لوحده (تستات الصفحة بتستخرج مقطع) مايقعش على متغير مش معرّف. */
+          try{
+            var _hAt=Number(window.__nvHungAt||-99);
+            if(_sec-_hAt>=2){
+              window.__nvHungAt=_sec;
+              var _hj=JSON.parse(b.statusJson?b.statusJson():'{}')||{};
+              if(_hj&&_hj.engineHung){window.__nvHung=_sec;}
+            }
+            var _hNow=Number(window.__nvHung||0);
+            if(_hNow&&_sec-_hNow<=3){_line=nvHungLine(_sec);}
+          }catch(e){}
           if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
           bandStep(_line,0,0);
           /* النص كامل في الفقاعة، وآخر ٤٠ حرف في الشريط — الشريط للمرحلة، والفقاعة للكلام. */
