@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-offline-model-ux",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "9e1627b760a7b0bf65044102996c075844c8e8eb9e3634dd54a2e0f562816029"
+  },
+  "branch": "fix/offline-model-ux-v2-20261231",
+  "head_sha": "a6362bf0196237cd72700956d911caaaaeeab7cd",
+  "base_sha": "a6362bf0196237cd72700956d911caaaaeeab7cd",
+  "reason": "بند فا (١٤٤٩): «بفكر… ٤٢ ث» من غير ما يعرف إن الموديل بيشحن، ومش عارف هو على أنهي نسخة. (١) nvLocalLikely() بتقول إذا كان الرد المحلي هو المتوقع (بدون نت أو OFF شغال)؛ (٢) الشريط الحي بعد ٥ ثواني بدون توكنز بيقول «بشحن الموديل… أول مرة بتاخد حوالي دقيقة · N ث» بدل «بفكر…»؛ (٣) رسالة المهلة بقت تقول إن الموديل لسه بيشحن؛ (٤) nvOwnVer() بتقرا رقم الحزمة من ختم NOVA-OTA جوه الصفحة وترجع للمحفوظ، وnvVersionLine() بترجّع سطر النسخة، وأداة device_info بقت تلحقه؛ verLine بقى بيقرا من nvOwnVer. الملف 2139617 بايت وsha256 9e1627b760a7b0bf65044102996c075844c8e8eb9e3634dd54a2e0f562816029. التستات: nova-first-reply 4/4 (جديد)، tool-envelope-static ✓، nova-scope ✓، scope-holes ✓، nova-code ✓، brain-no-model-honest ✓، set-setting 12/12.",
+  "owner_authorization": "فا شاف على ١٤٤٩: «بفكر… ٤٢ ث» من غير أي إشارة لشحن الموديل، ومش عارف هو على أنهي نسخة — main قرر: مؤشر شحن + رقم الحزمة يبان دايمًا، ويتقاسا مش يتوصفوا.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "telegram (عبر main)",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "البصمة على ai-agent/index.html في الفرع (الفرع مبني على main 0c48695).",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T13:02:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T12:58:00+02:00",
+  "expires_at": "2027-01-30T12:58:00+02:00",
+  "guard": false
+}
