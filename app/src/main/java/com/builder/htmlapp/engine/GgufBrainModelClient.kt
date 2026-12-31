@@ -10,8 +10,8 @@ import com.builder.htmlapp.localbrain.LocalBrain
 /**
  * Adapter for Nova's selected on-device engine.
  *
- * Agent and chat share the process-wide manager. The selected engine is read for each request,
- * so changing GGUF/LiteRT-LM never leaves the agent pinned to the other engine.
+ * Agent and chat share the process-wide manager. The engine choice is checked for every request,
+ * so the agent cannot keep sending work to GGUF after the owner selected LiteRT-LM (or vice versa).
  */
 class GgufBrainModelClient(
     private val generate: (String?, String) -> GenResult
@@ -23,30 +23,28 @@ class GgufBrainModelClient(
         }
 
     companion object {
-        /** Build a client that follows the same engine selector as Nova's local chat. */
+        /** Build an adapter over the same selected manager used by Nova's local chat brain. */
         @JvmStatic
-        fun forContext(context: Context): ModelClient {
+        fun forContext(context: Context): GgufBrainModelClient {
             val app = context.applicationContext
-            val gguf = GgufBrainModelClient { system, user ->
-                GgufBrain.manager(app).generate(system, user)
+            return GgufBrainModelClient { system, user ->
+                val manager = selectedLocalManager(
+                    EngineChoice.get(app),
+                    { GgufBrain.manager(app) },
+                    { LocalBrain.manager(app) }
+                )
+                manager.generate(system, user)
             }
-            val litert = GgufBrainModelClient { system, user ->
-                LocalBrain.manager(app).generate(system, user)
-            }
-            return SelectedLocalEngineClient({ EngineChoice.get(app) }, gguf, litert)
         }
     }
 }
 
-/** Small, testable dispatch layer: every request follows the currently selected on-device engine. */
-internal class SelectedLocalEngineClient(
-    private val selected: () -> EngineKind,
-    private val gguf: ModelClient,
-    private val litert: ModelClient
-) : ModelClient {
-    override fun decide(system: String, user: String): String =
-        when (selected()) {
-            EngineKind.GGUF -> gguf.decide(system, user)
-            EngineKind.LITERTLM -> litert.decide(system, user)
-        }
+/** Pure dispatch seam, kept small so both engine choices are covered by JVM tests. */
+internal fun <T> selectedLocalManager(
+    kind: EngineKind,
+    gguf: () -> T,
+    litert: () -> T
+): T = when (kind) {
+    EngineKind.GGUF -> gguf()
+    EngineKind.LITERTLM -> litert()
 }
