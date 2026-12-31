@@ -18835,7 +18835,7 @@ function vlList(){
   }
   return v.map(function(x){
     return {id:x.id,name:x.label||x.id,
-      desc:(x['default']?'الافتراضي · ':'')+(x.installed?'متثبت على الجهاز':'لسه مش منزّل — نزّله من قسم الصوت')};
+      desc:(x['default']?'الافتراضي · ':'')+(x.installed?'متثبت على الجهاز':'لسه مش منزّل — دوس نزّل')};
   });
 }
 function vlState(id){
@@ -18849,6 +18849,39 @@ function vlState(id){
   if(id==='nb'){if(NB.busy){return ['بيتنزّل','b'];}if(NB.ready){return ['جاهز','o'];}if(NB.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}
   if(id.indexOf('gm:')===0){return gk?['جاهز','o']:['محتاج مفتاح','g'];}
   return ['جاهز','o'];
+}
+/* ٣١ ديسمبر (عيب فا على 1446): الشاشة كانت بتقول «نزّله من قسم الصوت» ومفيش زرار ينزّل،
+   والافتراضي (اللبناني) مش منزّل — فالصوت مش بينطق. الجسر بينزّل الصوت المختار
+   (NativeArz.download → chosen())، فقبل التنزيل بنختار الصوت، وبعدها بنستنى بنفس الحلقة
+   اللي في مسار المصري. والتنزيل بيبدأ لوحده للافتراضي أول ما الشاشة تفتح. */
+function vlInst(id){
+  try{var l=(typeof arzVoices==='function')?arzVoices():[];
+    for(var i=0;i<l.length;i++){if(l[i]&&l[i].id===id){return !!l[i].installed;}}
+  }catch(e){}
+  return false;
+}
+var VL_DL={id:'',auto:false};
+async function vlDl(id){
+  if(VL_DL.id){vlMsg('فيه تنزيل شغال بالفعل، استنى لما يخلص.');return;}
+  if(!(window.NativeArz&&NativeArz.download)){vlMsg('التنزيل مش متاح على الجهاز ده.');return;}
+  VL_DL.id=id;
+  try{
+    try{if(NativeArz.setModel){NativeArz.setModel(id);}}catch(e){}
+    try{localStorage.setItem('arzModel',id);}catch(e){}
+    vlMsg('بنزّل الصوت...');
+    NativeArz.download();
+    var t0=Date.now(),ok=false;
+    while(Date.now()-t0<1800000){
+      await nnSleep(900);
+      if(vlInst(id)){ok=true;break;}
+      var s=arzSt();if(s&&s.err){vlMsg('التنزيل ما اكتملش: '+s.err);break;}
+    }
+    if(ok){vlMsg('الصوت نزل. جرّبه بالزرار اللي جنبه.');}
+    else if(!(arzSt().err)){vlMsg('التنزيل لسه مكمّلش — دوس «نزّل» تاني، بيكمّل من مكانه.');}
+  }catch(e){vlMsg('التنزيل فشل: '+((e&&e.message)||e));}
+  VL_DL.id='';
+  try{vlRender(true);}catch(e){}
+  try{vsUpdate();}catch(e){}
 }
 function vlRender(force){
   var p=document.getElementById('vlPanel');if(!p){return;}
@@ -18877,6 +18910,8 @@ function vlRender(force){
     var acts=vsEl('div',null,'flex:1 0 100%;display:flex;align-items:center;gap:8px;margin-top:6px');
     r.appendChild(acts);
     acts.appendChild(vsEl('span',st[0],'font-size:11px;padding:2px 8px;border-radius:99px;background:'+VS_CH[st[1]][0]+';color:'+VS_CH[st[1]][1]));
+    /* الصوت اللي مش منزّل ليه زرار تنزيل حقيقي، مش جملة في الوصف. */
+    if(x.id.indexOf('tiny-voca-')===0&&!vlInst(x.id)){var bd=vsEl('button','نزّل','background:#0ea5e9;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bd.onclick=function(){vlDl(x.id);};acts.appendChild(bd);}
     var bp=vsEl('button','جرّب','background:#334155;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bp.onclick=function(){vlPreview(x.id);};acts.appendChild(bp);
     if(!sel){var bu=vsEl('button',(x.id==='kt'&&!KT.have)||(x.id==='nb'&&!NB.have)||(x.id==='nn'&&!nnSt().have)||(x.id==='ar'&&!arzSt().shim)?'مش متاح':((x.id==='ar'&&!arzSt().have)?'نزّل':'استخدم'),'background:#7c3aed;color:#fff;border:0;border-radius:8px!important;padding:6px 9px!important;font-size:12px!important;margin:0!important');bu.onclick=function(){vlPick(x.id);};acts.appendChild(bu);}
     p.appendChild(r);
