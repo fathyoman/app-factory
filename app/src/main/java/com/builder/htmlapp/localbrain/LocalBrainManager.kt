@@ -83,6 +83,8 @@ class LocalBrainManager(
     @Volatile var state: BrainState = BrainState.NOT_LOADED
         private set
     @Volatile var lastError: String? = null
+    /** نوع آخر فشل تحميل — GgufBrain بيستخدمه عشان مدير فشل بالذاكرة مايتفضلش موجود. */
+    @Volatile var lastFailureKind: FailureKind? = null
         private set
     @Volatile var lastLoadMetrics: LoadMetrics? = null
         private set
@@ -321,6 +323,7 @@ class LocalBrainManager(
         slot.release(slotKey)
         failureCount++
         lastError = reason
+        lastFailureKind = kind
         state = BrainState.ERROR
         engine = null
         log.add("FAILED [$kind] $reason")
