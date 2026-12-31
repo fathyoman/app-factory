@@ -24,6 +24,18 @@ object GgufBrain {
     /** عدد مرات بناء المحرك من الأول — للتشخيص: التحميل مش المفروض يتكرر في نفس الجلسة. */
     @Volatile private var reloads: Int = 0
     fun reloadCount(): Int = reloads
+    /** تير فشل تحميله بالذاكرة في الجلسة دي — بيتخطّاه المدير بعد كده بدل ما يعيد المحاولة عليه. */
+    @Volatile private var oomTier: String = ""
+
+    /** أقرب تير أصغر من [from] وملفه موجود ومكتمل — من غير تغيير اختيار المالك. */
+    private fun smallerPresent(ctx: Context, from: GgufPin): GgufPin? {
+        val all = BrainPins.ALL
+        val at = all.indexOfFirst { it.tier == from.tier }
+        if (at < 0) return null
+        return all.drop(at + 1).firstOrNull { p ->
+            File(modelFile(ctx, p).path).isFile && isComplete(ctx, p)
+        }
+    }
 
     /**
      * Counts the moments the owner's wish changed: a tier picked, a job ended, the brain unloaded.
@@ -128,6 +140,9 @@ object GgufBrain {
            running on the old one. */
         jobPin.clear()
         cancelGeneration()
+        /* ٣١ ديسمبر (مراجعة): تغيير التير بيقاعد المدير بنفسه، مش يعتمد على إن كل مستدعي يفتكر
+           ينادي unload(). الـunload بيتأجل لو فيه توليد شغال، فمفيش حجز عامل بيتحرر وهو شغال. */
+        unload()
     }
 
     /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
@@ -287,12 +302,23 @@ object GgufBrain {
            ماسك ~٥٣٣ ميجا — فأي فرق في التير بين نداءين كان بيعمل unload ويعيد التحميل من الأول.
            إعادة الحساب بقت بس بعد حدث صريح بينادي `unload()`: تبديل التير (NovaBrain.setTier)،
            تبديل نوع المحرك (setEngineKind)، حذف موديل (deleteCatalog)، أو إعادة تحميل صريحة. */
-        val existing = manager
-        if (existing != null) return existing
+        /* ٣١ ديسمبر (مراجعة): القراءة والحجز تحت نفس القفل. قبل كده ممكن `unload()` يقاعد المدير
+           بين قراءته وبين رجوعه، فأول طلب بعد تغيير التير يمسك مدير متقاعد. */
         synchronized(this) {
-            val again = manager
-            if (again != null) return again
-            val pin = chosen(app)
+            val existing = manager
+            if (existing != null && !retired(existing)) return existing
+            if (existing != null) {
+                /* مدير فشل بالذاكرة: تير بيتبنى تاني من نفسه = حلقة. بنسجّل التير وبننزل لتير
+                   أصغر موجود، من غير ما نغيّر اختيار المالك في الـprefs. */
+                if (retired(existing)) oomTier = managerTier
+                manager = null
+                managerTier = ""
+            }
+            val wanted = chosen(app)
+            val pin = if (wanted.tier == oomTier) smallerPresent(app, wanted) ?: wanted else wanted
+            if (pin.tier != wanted.tier) {
+                android.util.Log.i("NovaGgufBrain", "fallback after OOM: wanted=" + wanted.tier + " running=" + pin.tier + " (owner choice kept)")
+            }
             reloads++
             val why = if (managerTier.isEmpty()) "first-use" else "tier-changed"
             android.util.Log.i("NovaGgufBrain", "reload reason=" + why + " tier=" + pin.tier + " count=" + reloads)
@@ -328,6 +354,9 @@ object GgufBrain {
             return fresh
         }
     }
+
+    /** مدير فشل بالذاكرة بيتقاعد بدل ما يفضل يتبني من نفس التير في حلقة. */
+    private fun retired(m: LocalBrainManager): Boolean = m.state == BrainState.ERROR && m.lastFailureKind == FailureKind.OUT_OF_MEMORY
 
     fun unload() {
         cancelGeneration()
