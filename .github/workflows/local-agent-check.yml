@@ -7,6 +7,7 @@ on:
       - "app/src/main/java/com/builder/htmlapp/MainActivity.java"
       - "app/src/main/java/com/builder/htmlapp/NovaCommands.java"
       - "app/src/test/**"
+      - "native-tts/**"
       - ".github/workflows/local-agent-check.yml"
 
 permissions:
@@ -26,5 +27,15 @@ jobs:
           gradle-version: "8.7"
       - name: Set test-only package id for manifest merger
         run: sed -i 's/applicationId "__PACKAGE_NAME__"/applicationId "com.fathyoman.aiagent"/' app/build.gradle
+      - name: Stage native TTS Java sources required by the Android source set
+        run: |
+          set -e
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          for f in TinyVocaText TinyVocaRules TinyVocaLexicon TinyVocaLexiconSa TinyVocaFrontend TinyVocaSymbols TinyVocaPhones TinyVocaOrt; do
+            cp "native-tts/$f.java" "app/src/main/java/com/builder/htmlapp/tts/$f.java"
+          done
       - name: Run Android JVM unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
