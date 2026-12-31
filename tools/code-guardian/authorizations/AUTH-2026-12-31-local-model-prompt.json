@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-local-model-prompt",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "1a70d20c1a48f5c59c243c2779fe539346dd3ef20ef667a14c0cb586a68688f4"
+  },
+  "branch": "fix/local-model-prompt-20261231",
+  "head_sha": "263f5040553231718255d4f33053ab12b623c9f1",
+  "base_sha": "263f5040553231718255d4f33053ab12b623c9f1",
+  "reason": "فا على ١٤٤٩: أول رد بدون نت مش بيوصل. القياس: البرومبت المحلي كان 6,392 حرف ≈ 2,131 توكن، وprefill على POCO C85 (Helio G81، 7.6 توكن/ث) ≈ ٢٨٠ ثانية والمهلة ١٦٠ — فالرد بيتقطع قبل أول كلمة. (١) برومبت محلي مختصر مستقل: nvLocalShortLead + nvLocalShortTools (٥ أسماء) + nvLocalShortSys بدور واحد من التاريخ بحد ٢٠٠ حرف → 364 حرف ≈ 121 توكن. السحابي ما اتغيّرش. (٢) سطر تشخيص جديد يعرض فتح الموديل/التهيئة/أول كلمة/عدد توكنز البرومبت. الملف 2141603 بايت وsha256 1a70d20c1a48f5c59c243c2779fe539346dd3ef20ef667a14c0cb586a68688f4. الفحوصات: 241/241 على ٣٠ ملف متأثر، static-check ✓، gen-selfmap ✓.",
+  "owner_authorization": "فا طلب إن الموديل المحلي يشتغل فعلًا على تليفونه؛ main قرر: برومبت محلي مختصر ≤ ٤٠٠ توكن، والسحابي زي ما هو.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "telegram (عبر main)",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "البصمة على ai-agent/index.html في الفرع (الفرع مبني على main 263f5040).",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T14:52:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T14:51:00+02:00",
+  "expires_at": "2027-01-30T14:51:00+02:00",
+  "guard": false
+}
