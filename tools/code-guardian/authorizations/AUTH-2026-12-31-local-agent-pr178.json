@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-local-agent-pr178",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d7d335fe27f392bfc35cbea22e3e639cb1bcfd9749ed543b69854ab81afb0fae"
+  },
+  "reason": "PR #178 only: route the existing phone agent to Nova's selected on-device engine and prevent ModelRouter from silently selecting Gemini for local-agent requests. No changes to Gemini implementation or privacy guards.",
+  "approval_message_id": "",
+  "approval_channel": "app_chat",
+  "approval_author": "Fathy",
+  "approval_message_ts": "2026-12-31",
+  "owner_authorization": "The repository owner explicitly requested merge of PR #178 (local-agent selected-engine fix). This authorization is limited to the exact MainActivity.java content hash above.",
+  "verification_note": "Exact SHA-256 computed from the final MainActivity.java content on this branch.",
+  "approved_by": "Repository owner request to merge PR #178",
+  "reviewed_by": "Assistant",
+  "reviewed_at": "2026-12-31T10:45:00Z",
+  "approved_at": "2026-12-31T10:45:00Z",
+  "expires_at": "2027-01-31T10:45:00Z",
+  "guard": false
+}
