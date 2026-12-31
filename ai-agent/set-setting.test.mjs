@@ -128,3 +128,39 @@ test('الصوت اللي مش منزّل ما بيتختارش — و«لسه �
     assert.ok(body.includes('st===' + st), 'حالة ناقصة في شرط «مش جاهز»: ' + st);
   }
 });
+
+/* ٣١ ديسمبر (لقطة فا على ١٤٤٩): الموديل بعت setting="aiVoicePick" — اسم المفتاح الداخلي اللي
+   لقطه من سطر البرومبت — فالاتنين (الفحص المسبق والأداة) رفضوه. الجدول واحد للاتنين. */
+test('أسماء المفاتيح الداخلية بتتحوّل لاسم الإعداد من جدول واحد', () => {
+  const at = page.indexOf('var NV_SETTING_ALIASES={');
+  assert.ok(at > 0, 'مفيش جدول أسماء بديلة');
+  const tbl = page.slice(at, page.indexOf('function nvSettingId('));
+  for (const [k, v] of [['aivoicepick', 'voice'], ['airumble', 'rumble'], ['ainonet', 'offline'], ['aiprovider', 'provider']]) {
+    assert.ok(tbl.includes(k + ":'" + v + "'"), 'الاسم البديل ناقص: ' + k);
+  }
+  assert.ok(page.includes('set_setting:function(a){var s=nvSettingId('), 'الفحص المسبق مش بيستخدم nvSettingId');
+  assert.ok(page.includes('var id=nvSettingId(setting);'), 'nvSetSetting مش بيستخدم نفس الجدول');
+  assert.ok(!page.includes("var s=String((a&&a.setting)||'').trim().toLowerCase();if(!s||s==='list')"), 'الفحص المسبق لسه بيقرا الاسم الخام');
+});
+
+test('الرفض بيقول الأسماء المقبولة، والحقول اللي في الشاشة بتتقال صراحة', () => {
+  assert.ok(page.includes('function nvSettingUnknownText('), 'مفيش رسالة رفض موحّدة');
+  const fn = page.slice(page.indexOf('function nvSettingUnknownText('), page.indexOf('function nvSettingTruth('));
+  assert.ok(fn.includes('Object.keys(NV_SETTING_SPECS).join'), 'الرسالة مش بتعرض الأسماء المقبولة');
+  assert.ok(fn.includes('NV_SETTING_SCREEN_FIELDS'), 'الرسالة مش بتفرّق حقول الشاشة عن الإعدادات');
+  assert.ok(fn.includes('مفاتيح تخزين داخلية'), 'الرسالة مش بتقول إن المفاتيح مش قيم');
+  for (const f of ['geministyle', 'geminikey', 'elevenlabskey', 'aikt', 'ainabra']) {
+    assert.ok(page.includes(f + ':1'), 'حقل شاشة ناقص من القايمة: ' + f);
+  }
+});
+
+test('سطر البرومبت بيسمّي الإعدادات بس ومش بيحط المفاتيح كأنها قيم', () => {
+  const at = page.indexOf('الإعداد بيتنادى باسمه من الأسماء دي بس');
+  assert.ok(at > 0, 'سطر البرومبت مش موجود');
+  const line = page.slice(at, at + 600);
+  for (const id of ['voice', 'voice_on', 'natural', 'fallback', 'rumble', 'offline', 'asr_cloud', 'provider']) {
+    assert.ok(line.includes(id), 'اسم إعداد ناقص من البرومبت: ' + id);
+  }
+  assert.ok(line.includes('مفاتيح تخزين داخلية'), 'البرومبت مش بيقول إن المفاتيح داخلية');
+  assert.ok(line.includes('فلتر الهدير تحت 20 هرتز'), 'وصف الهدير راح (nova-notes بيدوّر عليه)');
+});
