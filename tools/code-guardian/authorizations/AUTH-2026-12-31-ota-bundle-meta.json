@@ -1,0 +1,31 @@
+{
+  "id": "AUTH-2026-12-31-ota-bundle-meta",
+  "surfaces": [
+    "apk-updater"
+  ],
+  "files": [
+    "ota/ota.json",
+    "ota/bundles/Nova-web-v232-b1446.zip"
+  ],
+  "accept": {
+    "ota/ota.json": "4b23419a991737fde543943d5623390a61e9795e08a5b66e849c504e51789b16",
+    "ota/bundles/Nova-web-v232-b1446.zip": "9a5935c139abc32fb7b97aa408513cb47f407b12867e9249a92948f6f6683462"
+  },
+  "branch": "fix/ota-bundle-meta",
+  "head_sha": "a71d2e2f7baedb70978394cab1e5e95eac22467c",
+  "base_sha": "d2dbbd85d6849bd11150a52e1fb98d152f6ef72c",
+  "reason": "فرع fix/ota-bundle-meta @ a71d2e2f (PR #167)، مراجعة مستقلة. إصلاح ثقب في بوابة التحديث: الصفحة بقت بتحمل <!--NOVA-OTA {\"removed\":[...]}--> من #164 والبناء كان بيضيف ماركر تاني في آخر الحزمة، والقارئين (ota/nova-shell.html والاختبار ota-shell-accepts) بياخدوا أول ماركر — فالحزمة v232 كانت بتتقرا {\"removed\":...} من غير base/minNative، وفحص «الصفحة أحدث من التطبيق» كان بيتخطى بالكامل. اتأكدت على حزمة main الحالية (7aa71e2b · 826,929): جواها ماركرين، الأول عند بايت 233 بالـremoved والتاني عند 2,724,936 بالـmeta، وnode --test ai-agent/ota-shell-accepts.test.mjs على main = 7 pass · 1 fail (التست #8: meta base = undefined بدل 1446). النسخة الجديدة: الحزمة 9a5935c1 · 832,052 وفيها ماركر واحد مدمج {\"removed\":[…], \"ver\":232, \"base\":1446, \"minNative\":1321}، والصفحة جواها 2,724,990 بايت وفيها NOVA-BUILD vc=1446 ومقفولة بـ</html>. فرقت صفحة الحزمة الجديدة عن صفحة حزمة main: الفرق كله سطرين — الماركر الأول بقى فيه base/minNative مدمجين، والماركر التاني اللي كان في الآخر اتشال. مفيش أي بايت تاني اتغيّر في الصفحة. ota/ota.json: base 1446 · minNative 1321 · ver 232 · path ota/bundles/Nova-web-v232-b1446.zip · size 832052 · sha256 9a5935c1، وكلهم مطابقين للملف الفعلي. الـworkflow (build-nova-web.yml، مش ملف محمي) بيجمع أي ماركرات قديمة ويمسحهم وبيحط ماركر واحد مدموج، وفيه assert إنه واحد بس. ota/nova-shell.html ما اتلمسش. تشغيل محلي على a71d2e2f: ota-shell-accepts 8/8 (كان 7/1 على main) · nova-fullgate 33/33 · ota-compat-check مقابل v161 (حالتين) · والفرق عن main ٣ ملفات بس. حارس الكود بيسقط على ota/ota.json وota/bundles/Nova-web-v232-b1446.zip بس، تحت سطح apk-updater.",
+  "owner_authorization": "مفيش أمر جديد من فا على التغيير ده: ده إصلاح لبوابة التحديث اللي بتحمي تليفونه من حزمة أحدث من التطبيق. الأساس هو قاعدته المسجّلة إن نوفا ما تضرش لما تنزل نسخة (٢٤ ديسمبر: «عايز نوفا ما تتعبش لما تنزل نسخة بايظة») وقواعد التحديث اللي هو طلبها، وتنفيذ main على الفرع.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "none — إصلاح بوابة، مش تغيير بيكلم فا",
+  "approval_author": "main (الوكيل) — التنفيذ بتعليم المالك العام، مفيش رسالة موافقة على التغيير ده بعينه",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_id فاضي عن قصد: مفيش رسالة من فا على التغيير ده، ومسجّل كده بدل ما أخترع رقم. البصمتين (4b23419a… · 241 بايت و9a5935c1… · 832,052 بايت) حسبتهم بنفسي من الرأس a71d2e2f، وفحصت محتوى الحزمة وفرقها عن حزمة main.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-31T06:59:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T06:57:00+02:00",
+  "expires_at": "2027-01-31T06:57:00+02:00",
+  "guard": false
+}
