@@ -9,14 +9,24 @@ class VoiceResumeTest {
 
     @Test
     fun aDeadServiceTheOwnerTurnedOnComesBack() {
-        assertTrue(VoiceResume.shouldStart(chosenOn = true, running = false, micGranted = true))
+        assertTrue(VoiceResume.shouldStart(true, running = false, micGranted = true, modelOnDisk = false))
     }
 
     @Test
-    fun nothingStartsWhenOffRunningOrWithoutTheMic() {
-        assertFalse(VoiceResume.shouldStart(chosenOn = false, running = false, micGranted = true))
-        assertFalse(VoiceResume.shouldStart(chosenOn = true, running = true, micGranted = true))
-        assertFalse(VoiceResume.shouldStart(chosenOn = true, running = false, micGranted = false))
+    fun anExplicitStopStaysStopped() {
+        assertFalse(VoiceResume.shouldStart(false, running = false, micGranted = true, modelOnDisk = true))
+    }
+
+    @Test
+    fun neverChosenStartsOnlyWhenTheModelIsAlreadyThere() {
+        assertTrue(VoiceResume.shouldStart(null, running = false, micGranted = true, modelOnDisk = true))
+        assertFalse(VoiceResume.shouldStart(null, running = false, micGranted = true, modelOnDisk = false))
+    }
+
+    @Test
+    fun nothingStartsWhileRunningOrWithoutTheMic() {
+        assertFalse(VoiceResume.shouldStart(true, running = true, micGranted = true, modelOnDisk = true))
+        assertFalse(VoiceResume.shouldStart(true, running = false, micGranted = false, modelOnDisk = true))
     }
 
     private fun source(path: String): String {
