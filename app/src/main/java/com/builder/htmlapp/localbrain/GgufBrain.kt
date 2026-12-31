@@ -24,17 +24,20 @@ object GgufBrain {
     /** عدد مرات بناء المحرك من الأول — للتشخيص: التحميل مش المفروض يتكرر في نفس الجلسة. */
     @Volatile private var reloads: Int = 0
     fun reloadCount(): Int = reloads
-    /** تير فشل تحميله بالذاكرة في الجلسة دي — بيتخطّاه المدير بعد كده بدل ما يعيد المحاولة عليه. */
-    @Volatile private var oomTier: String = ""
+    /** كل تير فشل تحميله بالذاكرة في الجلسة دي — بيتخطّاهم المدير بعد كده بدل حلقة على نفس التير. */
+    private val oomTiers: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    fun oomTierCount(): Int = oomTiers.size
 
-    /** أقرب تير أصغر من [from] وملفه موجود ومكتمل — من غير تغيير اختيار المالك. */
-    private fun smallerPresent(ctx: Context, from: GgufPin): GgufPin? {
-        val all = BrainPins.ALL
-        val at = all.indexOfFirst { it.tier == from.tier }
-        if (at < 0) return null
-        return all.drop(at + 1).firstOrNull { p ->
-            File(modelFile(ctx, p).path).isFile && isComplete(ctx, p)
-        }
+    /** أقرب تير أصغر من [from]، ملفه موجود ومكتمل، ومش مستبعد — من غير تغيير اختيار المالك. */
+    private fun smallerPresent(ctx: Context, from: GgufPin, excluded: Set<String>): GgufPin? {
+        val tier = TierAfterOom.pick(
+            all = BrainPins.ALL.map { it.tier },
+            excluded = excluded,
+            from = from.tier,
+            present = { t -> BrainPins.ALL.firstOrNull { it.tier == t }?.let { p ->
+                File(modelFile(ctx, p).path).isFile && isComplete(ctx, p) } ?: false }
+        ) ?: return null
+        return BrainPins.ALL.firstOrNull { it.tier == tier }
     }
 
     /**
@@ -308,14 +311,39 @@ object GgufBrain {
             val existing = manager
             if (existing != null && !retired(existing)) return existing
             if (existing != null) {
-                /* مدير فشل بالذاكرة: تير بيتبنى تاني من نفسه = حلقة. بنسجّل التير وبننزل لتير
-                   أصغر موجود، من غير ما نغيّر اختيار المالك في الـprefs. */
-                if (retired(existing)) oomTier = managerTier
+                /* مدير فشل بالذاكرة: تير بيتبنى تاني من نفسه = حلقة. بنسجّل **كل** تير وقع
+                   بالذاكرة في الجلسة، مش آخر واحد بس، عشان مايرجعش لتير فشل قبل كده.
+                   والـunload بيتملكه المدير نفسه (بيتأجل لو فيه شغل)، فإسقاط المرجع هنا آمن. */
+                if (retired(existing)) { oomTiers.add(managerTier) }
+                existing.unload()
                 manager = null
                 managerTier = ""
             }
             val wanted = chosen(app)
-            val pin = if (wanted.tier == oomTier) smallerPresent(app, wanted) ?: wanted else wanted
+            val pin = if (oomTiers.contains(wanted.tier)) {
+                val alt = smallerPresent(app, wanted, oomTiers)
+                if (alt == null) {
+                    /* كل التيرات المتاحة استُبعدت: مفيش إعادة بناء ولا حلقة — الرسالة اللي على
+                       الشاشة هي رسالة الذاكرة اللي المدير المتقاعد سجّلها. */
+                    android.util.Log.i("NovaGgufBrain", "refused after OOM: no tier left (excluded=" + oomTiers + ")")
+                    manager = null
+                    managerTier = ""
+                    return LocalBrainManager(
+                        engineFactory = { throw java.io.IOException("كل تير على الجهاز فشل تحميله بالذاكرة في الجلسة دي") },
+                        modelFile = { modelFile(app, wanted) },
+                        cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
+                        freeSpaceBytes = { BrainStorage.freeBytesFor(modelFile(app, wanted)) },
+                        freeRamBytes = { AndroidProbes.availRamBytes(app) },
+                        memoryProbe = AndroidMemoryProbe(),
+                        check = { f -> GgufCheck.check(f, wanted) },
+                        log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) },
+                        mmapWeights = true,
+                        mmapContextTokens = BrainPins.engineContext(wanted),
+                        mmapNeedBytes = { GgufRam.pinnedMmapRequirement(wanted, BrainPins.engineContext(wanted)) }
+                    ).also { manager = it; managerTier = wanted.tier }
+                }
+                alt
+            } else wanted
             if (pin.tier != wanted.tier) {
                 android.util.Log.i("NovaGgufBrain", "fallback after OOM: wanted=" + wanted.tier + " running=" + pin.tier + " (owner choice kept)")
             }
