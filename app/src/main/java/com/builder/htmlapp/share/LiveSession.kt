@@ -81,7 +81,11 @@ class LiveSession(
             )
             true
         } catch (e: Exception) {
-            onError("screen: " + e.javaClass.simpleName)
+            // start() may have allocated the reader or registered the projection callback before
+            // a later step failed. Run the same idempotent cleanup path so a failed Live start
+            // cannot leave the screen-capture resources held.
+            stop()
+            try { onError("screen: " + e.javaClass.simpleName) } catch (_: Exception) {}
             false
         }
     }
@@ -90,20 +94,23 @@ class LiveSession(
         paused = value
     }
 
+    @Synchronized
     fun stop() {
         if (stopped) return
         stopped = true
-        try {
-            reader?.setOnImageAvailableListener(null, null)
-            display?.release()
-            reader?.close()
-            projection.unregisterCallback(projectionCallback)
-            projection.stop()
-        } catch (_: Exception) {
-        }
+
+        // One failing cleanup must not skip the remaining resources. MediaProjection and the
+        // ImageReader can already be stopped by Android when the user revokes screen capture.
+        try { reader?.setOnImageAvailableListener(null, null) } catch (_: Exception) {}
+        try { display?.release() } catch (_: Exception) {}
+        try { reader?.close() } catch (_: Exception) {}
+        try { projection.unregisterCallback(projectionCallback) } catch (_: Exception) {}
+        try { projection.stop() } catch (_: Exception) {}
+
         display = null
         reader = null
-        thread.quitSafely()
+        handler = null
+        try { thread.quitSafely() } catch (_: Exception) {}
     }
 
     private fun handleImage(image: Image) {

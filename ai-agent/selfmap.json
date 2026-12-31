@@ -3273,6 +3273,8 @@
         "ids",
         "list",
         "tokens",
+        "setBackgroundPreset",
+        "backgroundPreset",
         "set"
       ],
       "keys": [
@@ -3308,6 +3310,8 @@
         "allowMobileDownload",
         "setAllowMobileDownload",
         "statusJson",
+        "memorySnapshotJson",
+        "releaseIdleMemory",
         "download",
         "cancelDownload",
         "booksProbe",

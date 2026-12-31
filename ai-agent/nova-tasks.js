@@ -355,8 +355,20 @@
   function clear() { var s = store(); if (s) { try { s.removeItem(KEY); } catch (e) {} } }
 
   /* ---------- التنفيذ ---------- */
+  var activeRuns = Object.create(null);
+
+  /* A task can be resumed by startup and tapped by the user at the same time. Serialize by task id
+     so two callers cannot execute the same external action before either advances the cursor. */
   async function run(task, ctx) {
     if (!task) { return null; }
+    var runId = String(task.id || '');
+    if (runId && activeRuns[runId]) { return task; }
+    if (runId) { activeRuns[runId] = true; }
+    try { return await runLocked(task, ctx); }
+    finally { if (runId) { delete activeRuns[runId]; } }
+  }
+
+  async function runLocked(task, ctx) {
     ctx = ctx || {};
     ctx.values = ctx.values || [];
     task.state = 'running';
@@ -395,6 +407,11 @@
         save(task);
         continue;
       }
+      // Persist the in-flight boundary before invoking a tool. If Android kills the app while
+      // an external action is underway, recovery must ask the user rather than send it twice.
+      st.state = 'running';
+      st.startedAt = now();
+      save(task);
       var r = null;
       try { r = k.run(st.input, ctx); } catch (e) { r = { ok: false, why: (e && e.message) || 'التنفيذ رمى' }; }
       if (r && typeof r.then === 'function') { r = await r; }
@@ -452,7 +469,7 @@
   /* ---------- الرسم في الشات ---------- */
   var STATE_AR = {
     planned: 'متخططة', running: 'شغالة', retry: 'بتحاول تاني', done: 'خلصت',
-    stalled: 'واقفة', failed: 'فشلت', 'awaiting-approval': 'مستنية موافقة', undone: 'متراجعة'
+    stalled: 'واقفة', failed: 'فشلت', 'awaiting-approval': 'مستنية موافقة', 'needs-confirmation': 'محتاجة تأكيد', undone: 'متراجعة'
   };
 
   function paint(el, task) {
@@ -510,6 +527,16 @@
     if (!task) { return null; }
     var open = task.state === 'running' || task.state === 'retry' || task.state === 'planned';
     if (!open || (task.cursor || 0) >= task.steps.length) { return null; }
+    var pending = task.steps[task.cursor || 0];
+    if (pending && pending.state === 'running' && pending.effect === 'external') {
+      // We cannot know whether the provider completed the side effect before process death.
+      // Never replay it automatically: make the uncertainty visible and require user confirmation.
+      pending.state = 'needs-confirmation';
+      task.state = 'needs-confirmation';
+      task.why = 'التطبيق اتقفل أثناء تنفيذ خطوة خارجية؛ اتأكد الأول هل الخطوة حصلت قبل ما تعيدها.';
+      save(task);
+      return { task: task, done: false, needsConfirmation: true, reply: task.why };
+    }
     var ctx = { values: [] };
     for (var i = 0; i < (task.cursor || 0); i++) {
       var st = task.steps[i];
