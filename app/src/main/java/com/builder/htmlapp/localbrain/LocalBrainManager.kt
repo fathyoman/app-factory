@@ -245,6 +245,16 @@ class LocalBrainManager(
                 state = BrainState.READY
                 log.add("manager#$id load ok in $ms ms; pss=${m.after?.pssKb}kB heap=${m.after?.javaHeapUsedKb}kB")
                 return LoadResult.Ok(m)
+            } catch (c: EngineCancelled) {
+                /* «وقف» أثناء التحميل فعل صاحبه، مش عطل: مفيش عدّاد أعطال، ومفيش رسالة إنجليزية،
+                   والحالة ترجع NOT_LOADED مش ERROR — عشان التحميل الجاي مايتقفلش في وشه.
+                   الحجز بيتفك زي أي فشل تحميل: مفيش موديل اتحمّل، فمفيش حاجة تتحجز. */
+                closeQuietly(e)
+                slot.release(slotKey)
+                engine = null
+                state = BrainState.NOT_LOADED
+                log.add("load cancelled by the owner")
+                return LoadResult.Failed("اتوقف.", FailureKind.ENGINE)
             } catch (t: OutOfMemoryError) {
                 closeQuietly(e)
                 val m = safeMemory()
