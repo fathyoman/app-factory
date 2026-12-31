@@ -29,6 +29,7 @@ Updated: 2026-12-29
 - Sensitive actions (money, security, deletion, sending, password entry, and commitment controls) remain gated; this work does not bypass Android permissions or confirmations.
 - مسار `ToolLoop` (موديل غير GGUF): أدواته `time` و`web_fetch` بس — مفيش أدوات بتغيّر حاجة عليه، فمفيش خطر إرسال مكرر. `ToolLoop.kt` سطح محمي (`android-tools`) ومفيهوش منع تكرار عام؛ **لو اتضافت أداة بتغيّر حاجة للمسار ده بعدين، منع التكرار لازم يتضاف في `ToolLoop.kt` نفسه بإذن AUTH قبل ما الأداة تشتغل.** المسار المحلي `QwenToolLoop` محمي بمنع التكرار جواه.
 - إشعار موافقة الأداة بيستخدم `NOTIFICATION_ID` واحد (7105): سؤالين متزامنين بيمسحوا إشعار بعض. واحد في المرة كفاية للاستخدام العادي، لكن مش مضمون لو أكتر من محادثة سألت في نفس اللحظة.
+- `SqliteVecStore.all(limit)` بترجّع **آخر** ٢٠ ألف صف. `reindex` بيمشي عليها، فالصفوف الأقدم من كده مش هتاخد فيكتور أبدًا، و`status` بيحسب `rows`/`vecs` على آخر ٢٠ ألف بس. الإصلاح محتاج مسح بالصفحات (cursor) مش بـ`all`.
 
 ## Verification still required on the synchronized head
 - Run Node tests: `ai-agent/control-route.test.mjs`, `ai-agent/phone-task.test.mjs`, `ai-agent/capability-answer.test.mjs`, and relevant tool-result tests.
