@@ -27,7 +27,9 @@ function grab(name) {
 }
 
 function sandbox(hist) {
-  const src = grab('nvIsUiText') + '\n' + grab('nvLocalSys') + '\nreturn nvLocalSys;';
+  /* ٣١ ديسمبر: nvLocalSys بقى بينادي nvAskText/nvModelText (سقف السؤال)، فلازم يتحمّلوا معاه. */
+  const src = 'var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;\n' + grab('nvIsUiText') + '\n' + grab('nvModelText') + '\n' +
+    grab('nvAskNote') + '\n' + grab('nvAskText') + '\n' + grab('nvLocalSys') + '\nreturn nvLocalSys;';
   const fn = new Function('HIST', 'window', src);
   return fn(hist, {});
 }
