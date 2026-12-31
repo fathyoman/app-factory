@@ -47,7 +47,9 @@ test('لو المحلي رجّع فاضي أو unknown، الرد بيفضل م�
 test('البرومبت المحلي فيه آخر ٣ أدوار كاملة وأسماء الأدوات', () => {
   const fn = grab('function nvLocalSys(');
   assert.match(fn, /turns\.length<6/, 'مفيش حد ٣ أدوار كاملة');
-  assert.match(fn, /slice\(0,300\)/, 'كل رسالة لازم يكون لها حد ٣٠٠ حرف');
+  /* ٣١ ديسمبر: السؤال بقى يتبعت كامل (بسقف NV_ASK_CHARS) بدل ٢٠٠/٣٠٠ حرف، ورد نوفا فضل ٣٠٠. */
+  assert.match(fn, /nvAskText\(m\.text\)/, 'السؤال لازم يتبعت كامل مش مقطوع');
+  assert.match(fn, /nvModelText\(m\.text,300\)/, 'رد نوفا لازم يكون له حد ٣٠٠ حرف');
   assert.match(fn, /HIST\[i\]/, 'مفيش قراءة من سجل المحادثة');
   assert.match(fn, /فتحي|نوفا/, 'الأدوار مش موسومة بمين قالها');
   assert.match(fn, /function nvLocalSys\(base,names\)/, 'مفيش وسيط لقايمة أدوات الدور');
@@ -71,7 +73,9 @@ test('الدالة بتشتغل فعلًا وبتحط السياق والأدو�
   });
   ctx.window = ctx;
   /* nvLocalSys بقى بينادي nvIsUiText (فلتر نصوص الواجهة)، فلازم تتحمّل معاه في نفس السياق. */
-  vm.runInContext(grab('function nvIsUiText(') + '\n' + grab('function nvLocalSys('), ctx);
+  vm.runInContext('var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;\n' + grab('function nvIsUiText(') + '\n' +
+    grab('function nvModelText(') + '\n' + grab('function nvAskNote(') + '\n' + grab('function nvAskText(') + '\n' +
+    grab('function nvLocalSys('), ctx);
   const out = ctx.nvLocalSys('أنت نوفا.', ['now', 'calc', 'search_web']);
   assert.match(out, /^أنت نوفا\./);
   assert.match(out, /فتحي: سؤالي التاني/);

@@ -745,7 +745,9 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("tierLine", GgufBrain.tierLine())
             /* «المحرك علّق» حالة مختلفة عن «فيه موديل تاني شغال»: هنا العامل بتاعنا ما رجعش،
                والحجز لسه محجوز. الرقمين بيقولوا أنهي مدير ولسه محجوز من إمتى. */
-            out.put("engineHung", GgufBrain.hungMessage() ?: "")
+            /* ٣١ ديسمبر: الحقل ده كان بيحمل جملة كاملة للمستخدم جوه statusJson، والقاعدة إن الـstatus
+               من غير نص مستخدم. بقى ١/٠: فيه عامل معلّق ولا لأ، والصفحة هي اللي بتصيغ الكلام. */
+            out.put("engineHung", if (GgufBrain.hungMessage() != null) 1 else 0)
             out.put("retiringManager", GgufBrain.retiringManager()?.id ?: -1)
             out.put("slotHeldMs", HeavyModelSlot.process.heldMs())
             /* How many processes of this app are running. A second copy holding the microphone is
