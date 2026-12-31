@@ -695,6 +695,13 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             out.put("pssMb", (mgr?.lastReplyMetrics?.memory?.pssKb ?: mgr?.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
             out.put("lastModelLoadMs", mgr?.lastLoadMetrics?.loadMs ?: -1L)
+            /* ٣١ ديسمبر: تقسيم زمن الفتح وعدد توكنز البرومبت الحقيقي — الأرقام اللي بيتبني عليها
+               قرار التحسين. -1 = مش مقيس، مش صفر. */
+            out.put("loadVerifyMs", mgr?.lastLoadMetrics?.verifyMs ?: -1L)
+            out.put("loadOpenMs", mgr?.lastLoadMetrics?.openMs ?: -1L)
+            out.put("loadInitMs", mgr?.lastLoadMetrics?.initMs ?: -1L)
+            out.put("promptTokens", eng?.promptTokens ?: 0)
+            out.put("firstTokenMs", eng?.firstChunkMs ?: 0L)
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
