@@ -3922,7 +3922,7 @@ function offlineJob(kind,system,user,ms){
     try{
       if(!txt){return;}
       if(!liveEl){liveEl=addMsg('bot','');liveEl.classList.add('nv-live');}
-      liveEl.textContent=String(txt);
+      liveEl.textContent=nvStripThink(txt);
       var _c=document.getElementById('chat');if(_c){_c.scrollTop=_c.scrollHeight;}
     }catch(e){}
   }
@@ -3936,6 +3936,12 @@ function offlineJob(kind,system,user,ms){
     function finish(v){
       if(NV_JOB_ID===id){NV_JOB_ID=0;}
       var _k=String((v&&v.kind)||'');
+      if(v&&v.ok&&v.text!=null){
+        /* الرد المحلي بيتنضّف من وسوم التفكير قبل ما يتعرض أو يتسجل — أي شكل من الأشكال. */
+        var _clean=nvStripThink(v.text);
+        if(!String(_clean).trim()){v={ok:false,kind:'THINKONLY',reason:'الرد كله كان تفكير من غير إجابة'};}
+        else{v.text=_clean;}
+      }
       if(v&&v.ok){liveDone();}
       else if(_k==='TIMEOUT'||_k==='CANCELLED'){liveStop();}
       else{liveDone();}
@@ -4092,15 +4098,33 @@ function nvIsUiText(t){
    ييجي من عدّادات التشخيص (loadOpenMs / loadInitMs / firstTokenMs / promptTokens) مش من تقدير.
    المسار المحلي بقى له برومبت مختصر مستقل: شخصية ٤ سطور + ٥ أدوات بالاسم + دور واحد من
    التاريخ + السؤال. السحابي ما اتغيّرش. */
+/* ٣١ ديسمبر (فا: وسوم التفكير ظهرت في الرد): الموديل المحلي بيطلّع بلوك تفكير بأكتر من شكل —
+   <think>...</think> · <think/> · </think> لوحده · <think> من غير قفل. التنظيف في الـnative
+   بيعالج شكل واحد، فالصفحة بتنضّف كل شكل قبل ما الكلام يتعرض أو يتسجل. */
+function nvStripThink(t){
+  var s=String(t==null?'':t);
+  s=s.replace(/<think\b[^>]*>[\s\S]*?<\/think\s*>/gi,'');
+  s=s.replace(/<think\b[^>]*>[\s\S]*?<think\s*\/>/gi,'');
+  /* مفتوح ومش مقفول: اللي بعده كله تفكير، فيتشال لآخر النص. لازم قبل شيل الوسم المجرد. */
+  s=s.replace(/<think\b[^\/>]*>[\s\S]*$/i,'');
+  s=s.replace(/<\/?think\b[^>]*\/?>/gi,'');
+  return s.replace(/^[\s\u200e\u200f]+|[\s\u200e\u200f]+$/g,'');
+}
 function nvLocalShortLead(){
-  return 'إنت نوفا، مساعدة فتحي على موبايله. اتكلم عربي مصري بسيط. ردود قصيرة على قد السؤال، '
-    +'من غير حشو ولا اعتذار ولا تكرار للسؤال. ماتنفذش حاجة بفلوس ولا تكتب باسوردات ولا أكواد تحقق.';
+  return 'إنت نوفا، مساعدة فتحي على موبايله. اتكلم عربي مصري بسيط. رد على السؤال نفسه في أول سطر. '
+    +'ماتبدأش بترحيب ولا «أهلاً» ولا «كيف أساعدك» ولا تعرض خدمات، خصوصًا لو فيه كلام قبله. '
+    +'ردود قصيرة على قد السؤال، من غير حشو ولا اعتذار ولا تكرار للسؤال. '
+    +'ماتنفذش حاجة بفلوس ولا تكتب باسوردات ولا أكواد تحقق.';
 }
 function nvLocalShortTools(names){
+  /* ٣١ ديسمبر: مسار الكلام العادي بينادي بـ names فاضية. قبل كده كان بيحطّ ٥ أمثلة أدوات فيه،
+     فالموديل كان بيرد بعرض «أفتح تطبيق أو أقرا رابط» على سؤال عادي. الأمثلة بقت للمسار اللي
+     بينفّذ أدوات فعلًا بس. */
+  if(!names||!names.length){return '';}
   var want=['open_app','read_screen','tap_screen','open_url','phone_control','capabilities','search_web','battery_read'];
   var pick=[];
   for(var i=0;i<want.length&&pick.length<5;i++){
-    if(!names||!names.length||names.indexOf(want[i])>=0){pick.push(want[i]);}
+    if(names.indexOf(want[i])>=0){pick.push(want[i]);}
   }
   if(!pick.length&&names&&names.length){pick=names.slice(0,5);}
   if(!pick.length){return '';}
