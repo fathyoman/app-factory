@@ -704,7 +704,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             } catch (_: Throwable) { out.put("appProcesses", 0) }
             /* What the last reply cost, straight from the engine's own counters: the rate is
                evaluated tokens over the generation clock, and a trim shows up here as a number. */
-            for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)
+            for ((k, v) in BrainStatsFields.of(mgr?.lastReplyMetrics)) out.put(k, v)
             out.put("nCtx", GgufEngine.N_CTX)
             /* The context ceiling this phone allows right now, from its own available memory. When that
                reading fails the ceiling is the smallest one and the report says so, instead of showing
