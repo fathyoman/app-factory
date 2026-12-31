@@ -501,9 +501,10 @@ class GgufEngine(
             if (isJaisPin()) K2HorizonPrompt::neutralize else Qwen3Prompt::neutralize
         val safeSystem = neutralize(system.orEmpty()).trim()
         val safeUser = neutralize(user).trim()
-        val templateSystem = if (!qwen3) safeSystem
-            else if (safeSystem.isEmpty()) "/no_think" else safeSystem + "\n/no_think"
-        val native = (engine as? ChatTemplateFormatter)?.formatChat(templateSystem, safeUser)
+        /* Qwen3 reads /no_think in the user turn. Putting it in the system message can be
+           ignored by the chat template, leaving a small model thinking until its token budget ends. */
+        val templateUser = if (qwen3) safeUser + "\n/no_think" else safeUser
+        val native = (engine as? ChatTemplateFormatter)?.formatChat(safeSystem, templateUser)
         if (!native.isNullOrBlank()) return native
         if (qwen3) return Qwen3Prompt.build(system, user)
         throw IllegalStateException(
@@ -636,9 +637,11 @@ object Qwen3Prompt {
 
     fun build(system: String?, user: String): String {
         val sys = neutralize(system.orEmpty()).trim()
-        val sysTurn = if (sys.isEmpty()) "/no_think" else sys + "\n/no_think"
-        return IM_START + "system\n" + sysTurn + IM_END + "\n" +
-            IM_START + "user\n" + neutralize(user).trim() + IM_END + "\n" +
+        val safeUser = neutralize(user).trim()
+        /* Qwen3 reads /no_think as a directive in the user turn, not the system turn. */
+        val userTurn = if (safeUser.isEmpty()) "/no_think" else safeUser + "\n/no_think"
+        return IM_START + "system\n" + sys + IM_END + "\n" +
+            IM_START + "user\n" + userTurn + IM_END + "\n" +
             IM_START + "assistant\n"
     }
 
