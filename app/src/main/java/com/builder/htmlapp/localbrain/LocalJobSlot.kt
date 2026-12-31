@@ -64,10 +64,14 @@ internal class LocalJobSlot(private val maxHoldMs: Long = 95_000L) {
                     return true
                 }
                 /* ٣١ ديسمبر: نفس استيلاء tryAcquire بالعمر. من غير السطر ده، المسار اللي بيتاخد
-                   بعد أي قطع (tryAcquireWithin) ماكانش بيقدر يستولي على حجز أقدم من maxHoldMs،
-                   فنداء native اتعلق كان بيسدّ المحرك للأبد بدل ما يتحسب «واقف مش بطيء». */
+                   بعد أي قطع ماكانش بيقدر يستولي على حجز أقدم من maxHoldMs، فنداء native اتعلق
+                   كان بيسدّ المحرك للأبد بدل ما يتحسب «واقف مش بطيء». */
                 if (nowMs() - startedAtMs > maxHoldMs) {
                     takeovers++
+                    owner = token
+                    startedAtMs = nowMs()
+                    return true
+                }
                     owner = token
                     startedAtMs = nowMs()
                     return true
