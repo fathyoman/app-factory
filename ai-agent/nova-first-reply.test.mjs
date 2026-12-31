@@ -23,12 +23,12 @@ function fnSrc(name) {
 }
 
 /* السطر الحي جوه حلقة الاستعلام: بناخد نفس الشيفرة من الصفحة ونشغّلها بقيم مضبوطة. */
-function bandLine(tokens, sec, local) {
+function bandLine(tokens, sec, local, engineReady = null) {
   const at = page.indexOf('var _line;');
   assert.ok(at > 0, 'سطر الشريط مش موجود');
   const end = page.indexOf('bandStep(_line', at);
   const src = page.slice(at, end);
-  const box = { _tk: tokens, _sec: sec, _line: '', _tx: '', nvLocalLikely: () => local };
+  const box = { _tk: tokens, _sec: sec, _line: '', _tx: '', nvLocalLikely: () => local, nvEngineReady: () => engineReady };
   vm.createContext(box);
   vm.runInContext(src, box);
   return box._line;
@@ -37,13 +37,18 @@ function bandLine(tokens, sec, local) {
 test('أول رد بدون نت: بعد ٥ ثواني من غير توكن السطر بيقول إن الموديل بيشحن', () => {
   const early = bandLine(0, 2, true);
   assert.ok(early.includes('بفكر'), 'قبل ٥ ثواني لازم تفضل «بفكر»: ' + early);
-  const loading = bandLine(0, 6, true);
-  assert.ok(loading.includes('بشحن الموديل'), 'مفيش كلمة إن الموديل بيشحن: ' + loading);
+  /* ٣١ ديسمبر: المحرك لسه بيحمّل = كلمة صريحة إن فيه تحميل، ومعاها تقدير المدة. */
+  const loading = bandLine(0, 6, true, false);
+  assert.ok(loading.includes('بيحمّل الموديل'), 'مفيش كلمة إن الموديل بيحمّل: ' + loading);
   assert.ok(loading.includes('دقيقة'), 'مفيش تقدير للمدة: ' + loading);
+  /* ٣١ ديسمبر: المحرك جاهز ومطلعش توكن = مش «بفكر» ومش «بيحمّل»؛ الحقيقة اسمها. */
+  const ready = bandLine(0, 6, true, true);
+  assert.ok(ready.includes('لسه مطلعش أول كلمة'), 'المحرك الجاهز من غير توكن لازم يقول الحقيقة: ' + ready);
+  assert.ok(!ready.includes('بيحمّل'), 'المحرك الجاهز مش بيحمّل: ' + ready);
   const writing = bandLine(12, 20, true);
   assert.ok(writing.includes('بكتب') && writing.includes('12'), 'بعد أول توكن لازم «بكتب»: ' + writing);
-  const cloud = bandLine(0, 6, false);
-  assert.ok(!cloud.includes('بشحن'), 'مع النت مش المفروض يقول بيشحن موديل: ' + cloud);
+  const cloud = bandLine(0, 6, false, true);
+  assert.ok(!cloud.includes('بيحمّل') && !cloud.includes('لسه مطلعش'), 'مع النت مش المفروض يتكلم عن الموديل: ' + cloud);
 });
 
 test('رسالة المهلة بتسمّي السبب لما الرد محلي', () => {
