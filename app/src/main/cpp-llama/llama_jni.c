@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <android/log.h>
 #include "llama.h"
 
@@ -34,7 +35,22 @@ typedef struct {
     int last_eval;
     int last_keep;
     int last_trim;
+    /* How long the two open steps took, measured here rather than guessed from outside: the model
+       file mapping and the context/KV allocation are the two costs the first reply pays. */
+    long load_ms;
+    long ctx_ms;
+    /* Tokens the tokenizer produced for the last prompt. The real number, not a character estimate:
+       the prefill cost the owner is chasing is this count divided by the measured rate. */
+    int last_prompt;
 } NovaLlama;
+
+/* Monotonic milliseconds. Wall-clock is not used: a phone that syncs its clock mid-load would
+   otherwise report a negative or invented duration. */
+static long nova_now_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (long) ts.tv_sec * 1000L + (long) (ts.tv_nsec / 1000000L);
+}
 
 /* Where the loop has to stop, resolved once per call from the strings the chat template names.
    A stop the tokenizer turns into a single token is enforced on the token id, which ends the turn
@@ -79,7 +95,9 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
        is a capability query. MMAP keeps exactly what the comment above asks for - file-backed,
        evictable, never copied into anonymous memory - and never asks for mlock. */
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
+    long t_load0 = nova_now_ms();
     struct llama_model *model = llama_model_load_from_file(path, mp);
+    long t_load1 = nova_now_ms();
     (*env)->ReleaseStringUTFChars(env, model_path, path);
     if (model == NULL) { LOGI("model load failed"); return 0; }
     struct llama_context_params cp = llama_context_default_params();
@@ -87,7 +105,9 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     cp.n_batch = 512;
     cp.n_threads = threads;
     cp.n_threads_batch = threads;
+    long t_ctx0 = nova_now_ms();
     struct llama_context *ctx = llama_init_from_model(model, cp);
+    long t_ctx1 = nova_now_ms();
     if (ctx == NULL) { llama_model_free(model); LOGI("context init failed"); return 0; }
     NovaLlama *h = (NovaLlama *) calloc(1, sizeof(NovaLlama));
     if (h == NULL) { llama_free(ctx); llama_model_free(model); return 0; }
@@ -96,7 +116,9 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeInit(JNIEnv *env, jclass clazz
     h->vocab = llama_model_get_vocab(model);
     h->n_ctx = n_ctx;
     h->n_batch = 512;
-    LOGI("model loaded n_ctx=%d threads=%d", n_ctx, threads);
+    h->load_ms = t_load1 - t_load0;
+    h->ctx_ms = t_ctx1 - t_ctx0;
+    LOGI("model loaded n_ctx=%d threads=%d load=%ldms ctx=%ldms", n_ctx, threads, h->load_ms, h->ctx_ms);
     return (jlong)(intptr_t) h;
 }
 
@@ -260,6 +282,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     int text_len = (int) strlen(text);
 
     int n = -llama_tokenize(h->vocab, text, text_len, NULL, 0, true, true);
+    if (n > 0) h->last_prompt = n;
     if (n <= 0 || n + max_tokens >= h->n_ctx) {
         LOGI("prompt too long or empty: tokens=%d ctx=%d", n, h->n_ctx);
         (*env)->ReleaseStringUTFChars(env, prompt, text);
@@ -406,4 +429,26 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeStats(JNIEnv *env, jclass claz
     jintArray a = (*env)->NewIntArray(env, 5);
     if (a != NULL) (*env)->SetIntArrayRegion(env, a, 0, 5, v);
     return a;
+}
+
+/* How long opening the model took, in the two steps that cost anything: mapping the weights and
+   creating the context. Read once after the open, never estimated. */
+JNIEXPORT jlongArray JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeOpenMs(JNIEnv *env, jclass clazz, jlong ptr) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    if (h == NULL) return NULL;
+    jlong v[2];
+    v[0] = (jlong) h->load_ms;
+    v[1] = (jlong) h->ctx_ms;
+    jlongArray a = (*env)->NewLongArray(env, 2);
+    if (a != NULL) (*env)->SetLongArrayRegion(env, a, 0, 2, v);
+    return a;
+}
+
+/* Prompt tokens the tokenizer produced for the last call. Zero until a prompt has been tokenized. */
+JNIEXPORT jint JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativePromptTokens(JNIEnv *env, jclass clazz, jlong ptr) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    if (h == NULL) return 0;
+    return (jint) h->last_prompt;
 }
