@@ -8,12 +8,6 @@ package com.builder.htmlapp.voice
  * الخلفية، فأول فرصة قانونية هي لما الشاشة تبقى قدام. القرار هنا نقي عشان يتختبر على الـJVM.
  */
 object VoiceResume {
-    /**
-     * @param choice اختيار فتحي المحفوظ؛ null = عمره ما داس على المفتاح ولا قال «اقفلي السماع».
-     * @param modelOnDisk موديل السمع متنزّل كامل. من غير اختيار صريح مابنشغّلش حاجة هتبدأ تنزيل.
-     */
-    fun shouldStart(choice: Boolean?, running: Boolean, micGranted: Boolean, modelOnDisk: Boolean): Boolean {
-        if (running || !micGranted) return false
-        return choice ?: modelOnDisk
-    }
+    fun shouldStart(chosenOn: Boolean, running: Boolean, micGranted: Boolean): Boolean =
+        chosenOn && !running && micGranted
 }
