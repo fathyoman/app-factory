@@ -41,7 +41,7 @@ object LocalQwenTools {
     fun loopFor(
         ctx: Context,
         skills: List<ToolSkill>,
-        approve: (String) -> Boolean,
+        approve: (String) -> Approval,
         log: (String) -> Unit,
         maxSteps: Int
     ): QwenToolLoop {
@@ -54,9 +54,8 @@ object LocalQwenTools {
                 }
             },
             skills = skills.map { ToolSkillAdapter(it) },
-            /* الجواب لسه boolean من برّه؛ الحلقة بقت بتفرّق بين «مرفوض» و«محدش رد»،
-               فبنحوّل هنا لحد ما مسار الموافقة الحقيقي يتوصل (الكوميت اللي بعده). */
-            approve = { label -> if (approve(label)) Approval.APPROVED else Approval.DENIED },
+            /* الجواب بقى تلاتة: موافق، مرفوض، ومحدش رد — والحلقة بتوقف بس في التالتة. */
+            approve = approve,
             log = log,
             maxSteps = maxSteps,
             system = SYSTEM

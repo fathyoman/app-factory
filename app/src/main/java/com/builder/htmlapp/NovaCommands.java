@@ -332,8 +332,11 @@ public class NovaCommands {
             /* تذكرة جيل واحدة لكل طلب أدوات: الإلغاء القديم مايسمّمش أول توليد. */
             com.builder.htmlapp.localbrain.GgufBrain.INSTANCE.beginGeneration();
             return com.builder.htmlapp.localbrain.LocalQwenTools.loopFor(ctx, skills,
-                    new kotlin.jvm.functions.Function1<String, Boolean>() {
-                        public Boolean invoke(String s) { return Boolean.FALSE; }
+                    new kotlin.jvm.functions.Function1<String, com.builder.htmlapp.localbrain.Approval>() {
+                        public com.builder.htmlapp.localbrain.Approval invoke(String s) {
+                            /* سؤال واحد بس بيتسأل: إرسال، حذف، أو تغيير في الجهاز. الباقي بيمشي. */
+                            return com.builder.htmlapp.localbrain.ToolApproval.ask(ctx, s);
+                        }
                     },
                     new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
                         public kotlin.Unit invoke(String s) { return kotlin.Unit.INSTANCE; }

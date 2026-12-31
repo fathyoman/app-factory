@@ -4296,6 +4296,13 @@ public class MainActivity extends Activity {
         final String gtok = in.getStringExtra(GateNotifier.EXTRA_TOKEN);
         final String how = in.getStringExtra(GateNotifier.EXTRA_HOW);
         in.removeExtra(GateNotifier.EXTRA_ID);
+        /* سؤال أداة من حلقة الكيوين مالوش رقم في بوابة الصفحة: بيتسلّم هنا وبس.
+           الضغطة اللي بعد الوقت بتترجع false، فمفيش أداة بتتنفّذ متأخرة. */
+        if (com.builder.htmlapp.localbrain.ToolApproval.answer(gid, gtok == null ? "" : gtok,
+                !"reject".equals(how))) {
+            try { GateNotifier.cancel(MainActivity.this); } catch (Throwable ignored) { }
+            return;
+        }
         final WebView page = w;
         Runnable work = new Runnable() { public void run() {
             com.builder.htmlapp.engine.GateAnswer a = "reject".equals(how)
