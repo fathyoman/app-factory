@@ -68,7 +68,8 @@ class TaskCheckTest {
 
     @Test
     fun a_stop_is_not_a_completion() {
-        assertEquals(TaskCheck.Outcome.FAIL, TaskCheck.judge("افتح التطبيق", "وقفت: الشاشة ما اتغيرتش", screen).outcome)
+        /* ٣١ ديسمبر: وقفة مقصودة = STOPPED، مش FAIL. التست بيفضل يقفل نفس الفكرة: الوقفة مش إنجاز. */
+        assertEquals(TaskCheck.Outcome.STOPPED, TaskCheck.judge("افتح التطبيق", "وقفت: الشاشة ما اتغيرتش", screen).outcome)
         assertEquals(TaskCheck.Outcome.INCONCLUSIVE,
             TaskCheck.judge("افتح التطبيق", "محتاج قرار منك: أوافق؟", screen).outcome)
     }
