@@ -21,8 +21,6 @@ class QwenToolLoopTest {
         }
     }
 
-    private val callClock = call("clock")
-
     /** A skill that only counts how many times it ran and says so in its result. */
     private class Named(private val name: String) : QwenSkill {
         var runs = 0
@@ -36,6 +34,8 @@ class QwenToolLoopTest {
 
     private fun call(name: String) =
         "<tool_call>\n<function=$name>\n<parameter=args>\n{}\n</parameter>\n</function>\n</tool_call>"
+
+    private val callClock = call("clock")
 
     @Test
     fun toolRequestRunsTheToolAndTheResultGoesBackToTheModel() {
@@ -103,6 +103,22 @@ class QwenToolLoopTest {
         assertTrue(!ran)
     }
 
+    @Test
+    fun aPlainAnswerNeverRunsATool() {
+        val clock = Clock()
+        val loop = QwenToolLoop(generate = { "الساعة ٩." }, skills = listOf(clock), log = {})
+        assertEquals("الساعة ٩.", loop.run("كام الساعة؟"))
+        assertEquals(0, clock.runs)
+    }
+
+    @Test
+    fun theLoopStopsInsteadOfSpinningWhenTheModelKeepsAsking() {
+        val clock = Clock()
+        val loop = QwenToolLoop(generate = { callClock }, skills = listOf(clock), log = {}, maxSteps = 2)
+        assertTrue(loop.run("كام الساعة؟").startsWith("وقفت بعد"))
+        assertEquals(2, clock.runs)
+    }
+
     /* ٣١ ديسمبر: «افتح واتساب وابعت لسلمى» بيرجع نداءين في خطوة واحدة. كان الأول بس بيتنفّذ
        والتاني بيتشال بلا ما الموديل يعرف، فالتطبيق يفتح واتساب ويسكت. */
     @Test
@@ -127,19 +143,48 @@ class QwenToolLoopTest {
         assertTrue("open قبل send", back.indexOf("open done") < back.indexOf("send done"))
     }
 
+    /* ٣١ ديسمبر: مهمة أطول من السقف كانت بتخلص بـ«وقفت بعد ٤ خطوات» والشغل نصه. المطلوب نداء
+       ختامي **بلا أدوات** يقول اللي حصل. */
     @Test
-    fun aPlainAnswerNeverRunsATool() {
+    fun theClosingCallIsAskedWithNoToolsAndItsTextIsTheAnswer() {
         val clock = Clock()
-        val loop = QwenToolLoop(generate = { "الساعة ٩." }, skills = listOf(clock), log = {})
+        val prompts = ArrayList<String>()
+        val loop = QwenToolLoop(
+            generate = { p ->
+                prompts.add(p)
+                if (p.contains("<tools>")) callClock else "الساعة اتقرت، ولسه محتاج تبعت الرسالة."
+            },
+            skills = listOf(clock),
+            log = {},
+            maxSteps = 2
+        )
+        assertEquals("الساعة اتقرت، ولسه محتاج تبعت الرسالة.", loop.run("كام الساعة؟"))
+        assertEquals("النداء الختامي مالوش <tools>", false, prompts.last().contains("<tools>"))
+        assertEquals(3, prompts.size)
+    }
+
+    /* ٣١ ديسمبر: إجابة جاهزة على آخر خطوة مسموحة كانت بتترمي، والمستخدم يشوف «وقفت بعد» بدالها. */
+    @Test
+    fun anAnswerOnTheLastAllowedStepIsNotDiscarded() {
+        val clock = Clock()
+        val prompts = ArrayList<String>()
+        val loop = QwenToolLoop(
+            generate = { p ->
+                prompts.add(p)
+                if (prompts.size == 1) callClock else "الساعة ٩."
+            },
+            skills = listOf(clock),
+            log = {},
+            maxSteps = 1
+        )
         assertEquals("الساعة ٩.", loop.run("كام الساعة؟"))
-        assertEquals(0, clock.runs)
+        assertEquals(1, clock.runs)
     }
 
     @Test
-    fun theLoopStopsInsteadOfSpinningWhenTheModelKeepsAsking() {
-        val clock = Clock()
-        val loop = QwenToolLoop(generate = { callClock }, skills = listOf(clock), log = {}, maxSteps = 2)
-        assertTrue(loop.run("كام الساعة؟").startsWith("وقفت بعد"))
-        assertEquals(2, clock.runs)
+    fun theStopSentenceCarriesTheRealStepCount() {
+        /* السقف الحقيقي ٨ في NovaCommands، مش الافتراضي ٤: الرسالة لازم تقول الرقم اللي اشتغل. */
+        val loop = QwenToolLoop(generate = { callClock }, skills = listOf(Clock()), log = {}, maxSteps = 8)
+        assertEquals("وقفت بعد 8 خطوات من غير إجابة نهائية.", loop.run("كام الساعة؟"))
     }
 }

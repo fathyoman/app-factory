@@ -24,7 +24,7 @@ class QwenToolLoop(
     private val approve: (String) -> Boolean = { false },
     private val log: (String) -> Unit = {},
     private val maxSteps: Int = 4,
-    system: String? = null
+    private val system: String? = null
 ) {
     private val skillMap = skills.associateBy { it.id }
     private val chat = QwenToolChat(
@@ -43,8 +43,7 @@ class QwenToolLoop(
     fun run(task: String): String {
         var step = chat.ask(task)
         var n = 0
-        while (n < maxSteps) {
-            n++
+        while (true) {
             when (val out = step) {
                 is QwenStep.Answer -> return out.text
                 is QwenStep.Failed -> {
@@ -52,6 +51,10 @@ class QwenToolLoop(
                     return "الموديل مردّش: " + out.reason
                 }
                 is QwenStep.ToolCalls -> {
+                    /* السقف: الرد اللي جه في آخر خطوة مسموحة بيتقرا قبل أي حاجة، فإجابة جاهزة
+                       كانت بتترمي والناس بتشوف «وقفت بعد N خطوات» بدالها (٣١ ديسمبر). */
+                    if (n >= maxSteps) return close(n)
+                    n++
                     /* كل نداء في الخطوة بيتنفّذ بالترتيب، مش الأول بس: «افتح واتساب وابعت لسلمى»
                        بيرجع نداءين في خطوة واحدة، وكان التاني بيتشال بلا ما الموديل يعرف —
                        فالتطبيق بيفتح واتساب ويسكت، وفتحي مستني الاتنين (٣١ ديسمبر). */
@@ -60,7 +63,6 @@ class QwenToolLoop(
                 }
             }
         }
-        return "وقفت بعد " + maxSteps + " خطوات من غير إجابة نهائية."
     }
 
     /** One tool call: unknown, unapproved or crashed ends as a result the model can read, not as silence. */
@@ -87,10 +89,38 @@ class QwenToolLoop(
         chat.toolResult(call.name, text)
     }
 
+    /**
+     * The last step. A task that needs more steps than the ceiling used to end on a sentence of
+     * despair with the work half done and no summary; now the model is asked once more, with **no
+     * tools offered**, for one line about what happened, so the owner reads where the task stands
+     * instead of a bare count (٣١ ديسمبر).
+     */
+    private fun close(steps: Int): String {
+        val prompt = QwenToolPrompt.build(system, chat.history() + QwenTurn.User(CLOSING), emptyList(), false)
+        val reply = try {
+            generate(prompt)
+        } catch (t: Throwable) {
+            log("closing: " + (t.message ?: t.javaClass.simpleName))
+            ""
+        }
+        val text = when (val parsed = QwenToolCallParser.parse(reply)) {
+            is QwenReply.Text -> parsed.text.trim()
+            else -> ""
+        }
+        if (text.isNotEmpty()) return text
+        return "وقفت بعد " + steps + " خطوات من غير إجابة نهائية."
+    }
+
     /** `{"args":{"q":"..."}}` from the model, or the bare value it sent. */
     private fun argsOf(raw: String?): Map<String, String> {
         if (raw.isNullOrBlank()) return emptyMap()
         val obj = runCatching { MiniJson.parseObject(raw) }.getOrNull() ?: return mapOf("q" to raw)
         return obj.mapValues { (_, v) -> MiniJson.text(v) }
+    }
+
+    companion object {
+        /** The closing instruction. It goes to the model, never to the screen. */
+        private const val CLOSING =
+            "لخّص في سطر واحد اللي اتعمل لحد دلوقتي، ولو فيه خطوة ناقصة قولها. مفيش أدوات متاحة في الرد ده."
     }
 }
