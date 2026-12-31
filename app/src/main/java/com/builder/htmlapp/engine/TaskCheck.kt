@@ -12,6 +12,7 @@ package com.builder.htmlapp.engine
  *
  *  - **pass**: the model says it finished, with a summary, and nothing contradicts it.
  *  - **fail**: it finished without the thing the request named, or it stopped without finishing.
+ *  - **stopped**: the loop stopped on purpose ("وقفت"/"اتلغت"); not a failure.
  *  - **inconclusive**: there is nothing to check against - an empty summary, a summary that says it
  *    could not do it, or a stop that is waiting for the person.
  *
@@ -22,7 +23,7 @@ package com.builder.htmlapp.engine
  */
 object TaskCheck {
 
-    enum class Outcome { PASS, FAIL, INCONCLUSIVE }
+    enum class Outcome { PASS, FAIL, INCONCLUSIVE, STOPPED }
 
     /** [why] is one line for the person and for the audit log. */
     data class Verdict(val outcome: Outcome, val why: String)
@@ -127,7 +128,8 @@ object TaskCheck {
             return Verdict(Outcome.PASS, "قال خلص، و${proven.size} فعل اتنفذ واتأكد: " + proven.joinToString("، ") { it.action })
         }
         if (r.startsWith("محتاج قرار")) return Verdict(Outcome.INCONCLUSIVE, "مستني قرار منك")
-        if (r.startsWith("وقفت") || r.startsWith("اتلغت")) return Verdict(Outcome.FAIL, "الحلقة وقفت قبل ما تخلص")
+        /* ٣١ ديسمبر: الإيقاف المقصود مش فشل. «وقفت» أو «اتلغت» معناه إن الحلقة قفلت نفسها، والفشل الحقيقي بيتحسب من خطوات فشلت فعلًا (evidence) مش من كلمة في الختام. */
+        if (r.startsWith("وقفت") || r.startsWith("اتلغت")) return Verdict(Outcome.STOPPED, "الحلقة وقفت قبل ما تخلص — إيقاف مقصود، مش فشل")
         return Verdict(Outcome.INCONCLUSIVE, "مفيش نتيجة تتأكد")
     }
 }
