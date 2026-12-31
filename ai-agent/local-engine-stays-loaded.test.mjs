@@ -29,10 +29,10 @@ test('المحرك مايتعادش بناؤه لمجرد إن الرام الف
   assert.ok(at > 0, 'manager مش موجودة');
   const body = brain.slice(at, brain.indexOf('fun unload()', at));
   const earlyReturn = body.indexOf('val existing = manager');
-  const chosenCall = body.indexOf('val pin = chosen(app)');
+  const chosenCall = body.indexOf('val wanted = chosen(app)');
   assert.ok(earlyReturn > 0, 'مفيش قراءة للمحرك الموجود');
   assert.ok(chosenCall > earlyReturn, 'الاختيار بيتحسب قبل ما يتشوف المحرك الموجود — يعني إعادة حساب في كل نداء');
-  assert.ok(body.includes('if (existing != null) return existing'), 'مفيش رجوع مبكر للمحرك الشغال');
+  assert.ok(/if \(existing != null && !retired\(existing\)\) return existing/.test(body), 'مفيش رجوع مبكر للمحرك الشغال');
   assert.ok(body.includes('reloads++'), 'مفيش عدّاد لإعادة بناء المحرك');
 });
 
