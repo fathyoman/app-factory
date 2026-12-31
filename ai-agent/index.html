@@ -3495,6 +3495,11 @@ function brainInit(){var t=localStorage.getItem('aiBrainTier'),b=brainB();if(t&&
    job kept running, and every later question was refused behind it. The model is the slow part, not
    the walk, so this is the one that has to cover a cold corpus. */
 var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;
+/* ٣١ ديسمبر: نص «مش معروفة» في مكان واحد — سطر النسخة (nvVersionLine) بيرجّع نفسه. */
+var NV_UNKNOWN_TEXT='مش معروفة';
+/* ٣١ ديسمبر (عيب فا على ١٤٤٩): أول رد بدون نت كان بيقعد ٦٣ ثانية على «بفكر… N ث» من غير
+   أي كلمة إن الموديل بيتحمّل. الدالة دي بتقول إذا كان الرد المحلي هو المتوقع. */
+function nvLocalLikely(){try{if(typeof OFF!=='undefined'&&OFF&&OFF.on){return true;}}catch(e){}try{if(navigator&&navigator.onLine===false){return true;}}catch(e){}return false;}
 /* A cold engine pays the model load before its first token, and the load runs inside the same job as the
    answer: 63 seconds measured on this phone. A wait that covers generation only abandons a working model
    a second before it speaks, so the first question after the app opens gets the load on top. */
@@ -3937,7 +3942,10 @@ function offlineJob(kind,system,user,ms){
              مابيبعتش توكنز، فسكونه بيكبر والحارس بيقفله. */
           if(_tk>0){window.__nvLastByteAt=Date.now();}
           var _tx=String(p.partial||'').replace(/\s+/g,' ').trim();
-          var _line=_tk>0?('بكتب… '+_tk+' توكن · '+_sec+' ث'):('بفكر… '+_sec+' ث');
+          var _line;
+          if(_tk>0){_line='بكتب… '+_tk+' توكن · '+_sec+' ث';}
+          else if(_sec>=5&&nvLocalLikely()){_line='بشحن الموديل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
+          else{_line='بفكر… '+_sec+' ث';}
           if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
           bandStep(_line,0,0);
           /* النص كامل في الفقاعة، وآخر ٤٠ حرف في الشريط — الشريط للمرحلة، والفقاعة للكلام. */
@@ -10720,7 +10728,7 @@ async function runToolInner(name,args){
       try{var cv=Function('"use strict";return ('+ex+')')();return isFinite(cv)?nvToolOk(String(Math.round(cv*1e9)/1e9)):nvToolFail('bad_args','مش رقم صالح');}catch(ce){return nvToolFail('tool_error','تعبير حسابي غير صالح');}
     }
     if(name==='now'){return nvToolOk(new Date().toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}));}
-    if(name==='device_info'&&Android.deviceInfo){return nvToolOk(Android.deviceInfo());}
+    if(name==='device_info'&&Android.deviceInfo){return nvToolOk(Android.deviceInfo()+'\n'+nvVersionLine());}
     if(name==='send_whatsapp'&&Android.sendWhatsApp){Android.sendWhatsApp(args.phone||'',args.text||'');return nvToolSent('اتفتحت محادثة واتساب والرسالة مكتوبة جواها — مش اتبعتت. راجعها وابعتها بنفسك');}
     if(name==='send_sms'&&Android.sendSms){Android.sendSms(args.number||'',args.text||'');return nvToolSent('اتفتحت رسالة SMS والرسالة مكتوبة جواها — مش اتبعتت. راجعها وابعتها بنفسك');}
     if(name==='send_email'&&Android.sendEmail){Android.sendEmail(args.to||'',args.subject||'',args.body||'');return nvToolSent('اتفتح تطبيق الإيميل برسالة جاهزة — مش اتبعتت. راجعها وابعتها بنفسك');}
@@ -17127,7 +17135,7 @@ function nvTurnPrompt(p){
         reply=_tj.reason?(_tj.wedged?('الرد المحلي السابق عالق من '+(_tj.age||0)+' ثانية ولا يمكن إيقافه بأمان. ما أضفتش طلبك لطابور انتظار؛ اقفل نوفا وافتحها من جديد.'):'الرد المحلي السابق ما زال يعمل منذ '+(_tj.age||0)+' ثانية، ولا يمكن إيقافه بأمان. ما أضفتش طلبك لطابور انتظار؛ استنى شوية وجرب تاني.'):_tj.wedged?'الموبايل واقف مش بيرد من الرد اللي قبله. اقفل التطبيق وافتحه تاني.':'الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.';
         srcTag='بدون نت';
       }
-      else if(_tj&&_tj.kind==='TIMEOUT'){var _wv2='';try{_wv2=nvTierVerdict(window.__nvLastBrain);}catch(e){_wv2='';}reply='الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة.'+(_wv2?('\n\n'+_wv2):'')+' اسألني تاني.';srcTag='بدون نت';}
+      else if(_tj&&_tj.kind==='TIMEOUT'){var _wv2='';try{_wv2=nvTierVerdict(window.__nvLastBrain);}catch(e){_wv2='';}reply=(nvLocalLikely()?'الموديل المحلي لسه بيشحن، ومستنيتش أكتر من كده. جرّب تاني بعد شوية، أو شغّل النت عشان أرد من السحابة.':'الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة.')+(_wv2?('\n\n'+_wv2):'')+' اسألني تاني.';srcTag='بدون نت';}
       else{
         /* Say what the phone said, briefly. A screenshot of this line is the whole diagnosis: the
            reason comes from the bridge (engine, model file, or the linker's own words). */
@@ -21347,10 +21355,25 @@ window.vvTest=vvTest;
     return 0;
   }
   function otaVer(){try{return String(localStorage.getItem('nvOtaVer')||'');}catch(e){return '';}}
+  /* ٣١ ديسمبر: رقم الحزمة من ختم NOVA-OTA اللي جوه الصفحة نفسها (لو الصفحة دي حزمة)،
+     وبعده الرقم المحفوظ من آخر حزمة اتطبّقت. */
+  function nvOwnVer(){
+    try{
+      var t=String(document.documentElement.outerHTML||''),i=t.indexOf('<!--NOVA-OTA ');
+      if(i>=0){var j=t.indexOf('-->',i);if(j>i){var o=JSON.parse(t.slice(i+13,j));if(o&&o.ver){return String(o.ver);}}}
+    }catch(e){}
+    return otaVer();
+  }
+  function nvVersionLine(){
+    var vc=appVc(),v=nvOwnVer();
+    return 'نسخة نوفا: التطبيق '+(vc||NV_UNKNOWN_TEXT)+' · الحزمة '+(v||NV_UNKNOWN_TEXT);
+  }
+  /* الدالة دي بتتنادى من مسار الأداة (device_info) اللي برّه بلوك الحزمة — فبتتنشر على window. */
+  try{window.nvVersionLine=nvVersionLine;}catch(e){}
   function otaOn(){try{return !!localStorage.getItem('nvOtaArt');}catch(e){return false;}}
   function newerSeen(){try{return Number(localStorage.getItem('nvNotifiedVc'))||0;}catch(e){return 0;}}
   function verLine(){
-    var vc=appVc(),ota=otaVer(),newer=newerSeen();
+    var vc=appVc(),ota=nvOwnVer(),newer=newerSeen();
     var t='نسخة التطبيق '+(vc||'مش معروفة')+' · الواجهة اللي شغالة '+(ota?('محدّثة رقم '+ota):(vc?String(vc):'مش معروفة'));
     /* الفحص الصامت بيسجّل آخر نسخة شافها؛ بنوريها هنا كمان عشان السطر يبقى مفيد مش رقم وبس. */
     if(newer&&vc&&newer>vc){t+=' · فيه أحدث ('+newer+')';}
