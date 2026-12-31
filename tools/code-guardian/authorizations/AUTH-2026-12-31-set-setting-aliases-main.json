@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-set-setting-aliases-main",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "6fc6adeac0f7f0c3554ff7193dbcac487f1bf3ddd306190b0d7b622513a76fca"
+  },
+  "branch": "main",
+  "head_sha": "1db74864517c2a811f389c3405a0a86ee1856c50",
+  "base_sha": "a0f0919f964ae539ebe3e95c067a2e61b6823ed5",
+  "reason": "main@1db7486451 — نفس إصلاح لقطة فا التالتة (الأسماء البديلة لـset_setting) اللي كان على فرع fix/set-setting-aliases، اترفع على main بالغلط من صفحة الرفع بدل ما يتعمل له فرع. الملف اتغيّر في ٤ هنكات بس: جدول NV_SETTING_ALIASES + nvSettingId + nvSettingUnknownText + نشرهم على window، والفحص المسبق وnvSetSetting بيقروا من نفس الجدول، وسطر البرومبت بيسمّي الإعدادات الثمانية. الملف 2135859 بايت وsha256 6fc6adeac0f7f0c3554ff7193dbcac487f1bf3ddd306190b0d7b622513a76fca. التستات محليًا على نفس الشجرة: set-setting 12/12، tool-envelope-static ✓، nova-scope ✓، scope-holes ✓، nova-code ✓، brain-no-model-honest ✓.",
+  "owner_authorization": "فا طلب إصلاح تغيير الصوت من الشات واشتكى إنه مش بيتغير؛ main قرر: الأسماء البديلة للتمانية اللي لهم إعداد مقابل من جدول واحد، والمفاتيح التانية تفضل مرفوضة برسالة واضحة، ومفيش إعدادات جديدة. main وافق على تسجيل الإذن ده على main بعد الكوميت الغلط.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "telegram (عبر main)",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "البصمة على ai-agent/index.html في شجرة main عند 1db7486451: 2,135,859 بايت، sha256 6fc6adea…",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T12:28:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T12:28:00+02:00",
+  "expires_at": "2027-01-30T12:28:00+02:00",
+  "guard": false
+}
