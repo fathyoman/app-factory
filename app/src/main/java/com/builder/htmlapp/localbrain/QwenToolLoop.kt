@@ -1,5 +1,16 @@
 package com.builder.htmlapp.localbrain
 
+import com.builder.htmlapp.engine.PermissionGate
+
+/**
+ * What the owner said about a call that needs permission.
+ *
+ * Three outcomes, not two: a refused call is a decision, and a call nobody answered is **not** one.
+ * Treating "nobody answered" as a refusal is how the app ends up telling the owner his request was
+ * denied while the question is still on his screen (٣١ ديسمبر).
+ */
+enum class Approval { APPROVED, DENIED, NO_ANSWER }
+
 /** A tool the loop may run. Same shape as the agent's `ToolSkill`, kept here so this file needs no Android. */
 interface QwenSkill {
     val id: String
@@ -21,7 +32,7 @@ interface QwenSkill {
 class QwenToolLoop(
     private val generate: (String) -> String,
     skills: List<QwenSkill>,
-    private val approve: (String) -> Boolean = { false },
+    private val approve: (String) -> Approval = { Approval.DENIED },
     private val log: (String) -> Unit = {},
     private val maxSteps: Int = 4,
     private val system: String? = null
@@ -43,6 +54,13 @@ class QwenToolLoop(
     fun run(task: String): String {
         var step = chat.ask(task)
         var n = 0
+        /* ذاكرة الطلب الواحد، للأدوات اللي بتغيّر حاجة بره بس (إرسال/حذف/تغيير جهاز): مرة واحدة
+           بالكتير في الطلب — لو الموديل عايز تاني، صاحب الجهاز هو اللي يطلب تاني. من غير ده،
+           الموافقة بقت بتنفّذ، والنداء المكرر بيبعت الرسالة مرتين. أداة قراءة بتتنفّذ كل مرة:
+           نفس النداء على شاشة اتغيّرت لازم يرجّع الشاشة الجديدة. */
+        val ran = HashMap<String, String>()
+        val answered = HashMap<String, Approval>()
+        val sideRan = HashSet<String>()
         while (true) {
             when (val out = step) {
                 is QwenStep.Answer -> return out.text
@@ -58,27 +76,71 @@ class QwenToolLoop(
                     /* كل نداء في الخطوة بيتنفّذ بالترتيب، مش الأول بس: «افتح واتساب وابعت لسلمى»
                        بيرجع نداءين في خطوة واحدة، وكان التاني بيتشال بلا ما الموديل يعرف —
                        فالتطبيق بيفتح واتساب ويسكت، وفتحي مستني الاتنين (٣١ ديسمبر). */
-                    for (call in out.calls) runOne(call, n)
+                    for (call in out.calls) {
+                        val stopped = runOne(call, n, ran, answered, sideRan)
+                        if (stopped != null) return stopped
+                    }
                     step = chat.next()
                 }
             }
         }
     }
 
-    /** One tool call: unknown, unapproved or crashed ends as a result the model can read, not as silence. */
-    private fun runOne(call: QwenToolCall, step: Int) {
+    /**
+     * One tool call. Returns the sentence to stop the loop with, or null to carry on.
+     *
+     * Unknown, denied and crashed calls end as a result the model can read, not as silence. A call
+     * waiting for the owner's answer **stops the loop**: the request stays unanswered on his screen,
+     * and a late tap must not run a tool inside a conversation that has moved on (٣١ ديسمبر).
+     */
+    private fun runOne(
+        call: QwenToolCall,
+        step: Int,
+        ran: MutableMap<String, String>,
+        answered: MutableMap<String, Approval>,
+        sideRan: MutableSet<String>
+    ): String? {
         val args = argsOf(call.arg("args") ?: call.arguments.values.firstOrNull())
         val shown = args.entries.joinToString(", ") { it.key + "=" + it.value }
         val skill = skillMap[call.name]
         if (skill == null) {
             log("step $step: unknown tool " + call.name)
             chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
-            return
+            return null
         }
-        if (skill.needsApproval(args) && !approve(skill.id + " " + shown)) {
-            log("step $step: denied " + skill.id)
-            chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة مش موجودة.")
-            return
+        val side = skill.needsApproval(args)
+        val key = call.name + "|" + PermissionGate.fingerprint(args)
+        /* المنع للأدوات اللي بتغيّر حاجة بره بس. أداة قراءة بنفس الوسايط مرتين مش تكرار:
+           `read_screen` بنفس الوسايط بعد ما الشاشة اتغيّرت لازم تقرا الشاشة الجديدة، مش ترجّع
+           نتيجة قديمة من الذاكرة. */
+        if (side) {
+            ran[key]?.let { first ->
+                log("step $step: repeat of " + call.name + " skipped")
+                chat.toolResult(call.name, "الأداة دي اتنفّذت خلاص في الطلب ده بنفس الوسايط. النتيجة: " + first)
+                return null
+            }
+            /* واللي بيغيّر حاجة بره مرة واحدة بس في الطلب، حتى لو الوسايط اتغيّرت. */
+            if (sideRan.contains(skill.id)) {
+                log("step $step: second side-effecting call to " + skill.id + " refused")
+                chat.toolResult(call.name,
+                    "الأداة «" + skill.id + "» اتنفّذت مرة واحدة خلاص في الطلب ده، ومش هتنفّذها تاني. " +
+                        "لو صاحب الجهاز عايز ينفّذها تاني، يطلبها هو من جديد.")
+                return null
+            }
+            /* الموافقة بتتسأل مرة واحدة لكل (أداة، وسايط) في الطلب، والباقي بياخد نفس الجواب. */
+            val answer = answered[key] ?: approve(skill.id + " " + shown).also { answered[key] = it }
+            when (answer) {
+                Approval.DENIED -> {
+                    log("step $step: denied " + skill.id)
+                    chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة اترفضت.")
+                    return null
+                }
+                Approval.NO_ANSWER -> {
+                    log("step $step: waiting for the owner on " + skill.id)
+                    return waitingFor(skill.id)
+                }
+                Approval.APPROVED -> Unit
+            }
         }
         val (ok, text) = try {
             skill.execute(args)
@@ -86,8 +148,20 @@ class QwenToolLoop(
             false to ("الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
         }
         log("step $step: " + skill.id + " ok=" + ok)
+        if (side) {
+            sideRan.add(skill.id)
+            ran[key] = text
+        }
         chat.toolResult(call.name, text)
+        return null
     }
+
+    /**
+     * What the owner reads while his answer is still missing: the action by name, where to answer,
+     * and that a late tap needs the request again — no tool runs behind his back.
+     */
+    private fun waitingFor(id: String): String =
+        "مستني موافقتك على «" + id + "» — دوس من الإشعار. لو ردت بعد كده، اكتب الطلب تاني وأنا أنفّذه." 
 
     /**
      * The last step. A task that needs more steps than the ceiling used to end on a sentence of

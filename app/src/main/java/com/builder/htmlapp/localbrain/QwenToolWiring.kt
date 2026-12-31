@@ -41,7 +41,7 @@ object LocalQwenTools {
     fun loopFor(
         ctx: Context,
         skills: List<ToolSkill>,
-        approve: (String) -> Boolean,
+        approve: (String) -> Approval,
         log: (String) -> Unit,
         maxSteps: Int
     ): QwenToolLoop {
@@ -54,6 +54,7 @@ object LocalQwenTools {
                 }
             },
             skills = skills.map { ToolSkillAdapter(it) },
+            /* الجواب بقى تلاتة: موافق، مرفوض، ومحدش رد — والحلقة بتوقف بس في التالتة. */
             approve = approve,
             log = log,
             maxSteps = maxSteps,
