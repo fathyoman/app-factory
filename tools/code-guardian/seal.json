@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "f92973a2a67cd012f28795048814b6d58eebb99dd5f7e322cd7c654d727b9409",
+  "self_pin": "5dd11b71a6af1db360c0bfde5e4e369523c57959c12a359679d1851d03fb528a",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -1192,6 +1192,12 @@
       "lines": 3211
     },
     {
+      "path": "ota/bundles/Nova-web-v232-b1446.zip",
+      "sha256": "7aa71e2bb963eb06c5f9050cb3d16463a15e385c51a7a45960b5517332a89d3b",
+      "bytes": 826929,
+      "lines": 3098
+    },
+    {
       "path": "ota/bundles/Nova-web-v24-b1315.zip",
       "sha256": "ae5d149f6cda9f58956ffba9ca3c9d4d341b1e2b6257c53296bcff56c5b74708",
       "bytes": 422381,
@@ -1613,7 +1619,7 @@
     },
     {
       "path": "ota/ota.json",
-      "sha256": "1c36cbc70dc41998a31a84d52cc3227b34902c4670de1f23a1e0c2dcc6bd96e5",
+      "sha256": "0d3177d0e808d2ef135653075ea720669b629af8a1cd5e1afefc9a0dde19845a",
       "bytes": 241,
       "lines": 11
     },
@@ -1662,5 +1668,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "6501ee67e9b2927a46977e0c75a0c9e854494751c4afc3ca5ebeeb2c7942e1ec"
+  "registry_sha256": "848d1214acfa0dd7be7656e81af4af935ed858125edbf04a5cbce8827dc2ea07"
 }
