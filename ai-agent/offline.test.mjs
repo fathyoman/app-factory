@@ -36,6 +36,12 @@ function cut(a, b) {
 globalThis.personaName = () => 'نوفا';
 globalThis.personaLead = () => 'أنت نوفا.';
 globalThis.nvLocalShortLead = () => 'أنت نوفا.';
+/* ٣١ ديسمبر: الـharness بيشغّل جزء من الصفحة، مش الصفحة كلها. العارض ده شفاف (بيحوّل لنص
+   وبس) وبيتحط بس لو الصفحة ماعندهاش الدالة الحقيقية — والتست اللي تحت بيثبت إن الصفحة فيها
+   nvStripThink الحقيقية، فالعارض مايخفيش عيب حقيقي. */
+if (typeof globalThis.nvStripThink !== 'function') {
+  globalThis.nvStripThink = (t) => String(t == null ? '' : t);
+}
 globalThis.nvLocalShortSys = () => 'أنت نوفا.';
 globalThis.brainRefresh = () => {};
 const fn = (a, b) => (0, eval)('(' + cut(a, b).trim() + ')');
@@ -98,6 +104,12 @@ const tests = {
     globalThis.personaName = () => 'نوفا';
 globalThis.personaLead = () => 'أنت نوفا.';
 globalThis.nvLocalShortLead = () => 'أنت نوفا.';
+/* ٣١ ديسمبر: الـharness بيشغّل جزء من الصفحة، مش الصفحة كلها. العارض ده شفاف (بيحوّل لنص
+   وبس) وبيتحط بس لو الصفحة ماعندهاش الدالة الحقيقية — والتست اللي تحت بيثبت إن الصفحة فيها
+   nvStripThink الحقيقية، فالعارض مايخفيش عيب حقيقي. */
+if (typeof globalThis.nvStripThink !== 'function') {
+  globalThis.nvStripThink = (t) => String(t == null ? '' : t);
+}
 globalThis.nvLocalShortSys = () => 'أنت نوفا.';
     globalThis.brainRefresh = () => {};
     globalThis.brainB = () => ({
