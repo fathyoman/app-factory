@@ -319,6 +319,8 @@ class AgentLoop @JvmOverloads constructor(
 
     interface UiController {
         fun screenText(): String
+        /** Reads the accessibility tree first, then uses on-device OCR only when the tree has no readable controls. */
+        fun screenTextWithOcrFallback(): String = screenText()
         /** Wait for accessibility events and a stable screen; implementations may use a bounded fallback. */
         fun awaitSettle(timeoutMs: Long): Boolean = true
         /** صورة الشاشة بصيغة base64 لو متاحة (اختياري). */
@@ -398,7 +400,7 @@ class AgentLoop @JvmOverloads constructor(
         for (step in 1..maxSteps) {
             awaitResumeOrCancel()
             if (cancelled) return CANCELLED
-            val screen = ui.screenText().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
+            val screen = ui.screenTextWithOcrFallback().let { if (it.length > MAX_SCREEN_CHARS) it.take(MAX_SCREEN_CHARS) + "\n(اتقطع)" else it }
             lastScreen = screen
             /* «ظهرت بعد الفعل»: لو الكلمة كانت على الشاشة من أول قراءة، مش دليل. لازم تكون
                على شاشة اتقرأت بعد ما فعل اتنفذ. */
@@ -487,7 +489,7 @@ class AgentLoop @JvmOverloads constructor(
                         if (!ui.awaitSettle(maxOf(settleMs, Settle.MAX_WAIT_MS))) {
                             log("الشاشة ما استقرتش قبل انتهاء مهلة الانتظار؛ هعيد القراءة بحذر.")
                         }
-                        val after = ui.screenText()
+                        val after = ui.screenTextWithOcrFallback()
                         /* دليل الفعل: اتنفذ، والشاشة اتغيرت بعده ولا لأ. الدليل هو اللي يسمح بـPASS. */
                         evidence.add(
                             TaskCheck.ActionEvidence(
