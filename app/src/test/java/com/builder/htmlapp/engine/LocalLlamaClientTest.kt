@@ -15,7 +15,11 @@ class LocalLlamaClientTest {
     @Test fun buildsChatMlAndCutsAtEndToken() {
         val f = Fake(); val c = LocalLlamaClient(f)
         assertEquals("tap 3", c.decide("be brief", "what now"))
-        assertTrue(f.lastPrompt.contains("<|im_start|>system\nbe brief\n/no_think<|im_end|>"))
+        /* ٣١ ديسمبر (498427ac): القايمة انتقلت لتير المستخدم، وتير النظام بقى نضيف. التست كان لسه
+           بيقفلها في تير النظام، فكان بيحمي سلوك قديم بدل ما يحمي اللي التطبيق بيعمله فعلاً. */
+        assertTrue(f.lastPrompt.contains("<|im_start|>system\nbe brief<|im_end|>"))
+        assertTrue(f.lastPrompt.contains("<|im_start|>user\nwhat now\n/no_think<|im_end|>"))
+        assertFalse(f.lastPrompt.contains("be brief\n/no_think"))
         assertTrue(f.lastPrompt.endsWith("<|im_start|>assistant\n"))
     }
 
