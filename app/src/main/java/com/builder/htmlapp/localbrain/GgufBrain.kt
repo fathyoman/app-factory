@@ -25,19 +25,62 @@ object GgufBrain {
     @Volatile private var reloads: Int = 0
     fun reloadCount(): Int = reloads
     /** كل تير فشل تحميله بالذاكرة في الجلسة دي — بيتخطّاهم المدير بعد كده بدل حلقة على نفس التير. */
-    private val oomTiers: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
-    fun oomTierCount(): Int = oomTiers.size
+    private val oom = OomExclusions()
+    fun oomTierCount(): Int = oom.size()
+    fun oomTiersSnapshot(): Set<String> = oom.snapshot()
 
-    /** أقرب تير أصغر من [from]، ملفه موجود ومكتمل، ومش مستبعد — من غير تغيير اختيار المالك. */
-    private fun smallerPresent(ctx: Context, from: GgufPin, excluded: Set<String>): GgufPin? {
+    /**
+     * المدير اللي تفريغه اتأجل: مرجعه محفوظ لحد ما التفريغ يحصل فعلًا. لو العامل خلص والتنظيف
+     * فشل، أول تحميل جديد بيعيد المحاولة.
+     */
+    private val retiring = RetiringManager()
+    fun retiringManager(): LocalBrainManager? = retiring.held()
+
+    /** رسالة «المحرك علّق» لو فيه عامل اتأخر — الشاشة بتعرضها **قبل** تحرير الحجز. */
+    fun hungMessage(): String? = if (retiring.hung()) retiring.held()?.stalledMessage() else null
+
+    private fun clockMs(): Long = System.nanoTime() / 1_000_000L
+
+    /** اختيار المالك الصريح بيمسح استبعادات الذاكرة: قراره أقوى من محاولة فشلت قبله. */
+    fun clearOomExclusions() = oom.clear()
+
+    /** كل الموديلات اللي ممكن تشتغل — المثبتين وموديل الكتالوج المختار — من الأكبر للأصغر. */
+    private fun pool(ctx: Context): List<GgufPin> {
+        val app = ctx.applicationContext
+        val all = (BrainPins.ALL + listOfNotNull(catalogPin(app))).distinctBy { it.tier }
+        return all.sortedByDescending { pin -> BrainPins.needBytes(pin, modelFile(app, pin)) }
+    }
+
+    /** أول تير متاح ومكتمل ومش مستبعد غير اللي وقع — من غير تغيير اختيار المالك. */
+    private fun altPresent(ctx: Context, from: GgufPin, excluded: Set<String>): GgufPin? {
+        val app = ctx.applicationContext
+        val all = pool(ctx)
+        val byTier = all.associateBy { it.tier }
         val tier = TierAfterOom.pick(
-            all = BrainPins.ALL.map { it.tier },
+            all = all.map { it.tier },
             excluded = excluded,
             from = from.tier,
-            present = { t -> BrainPins.ALL.firstOrNull { it.tier == t }?.let { p ->
-                File(modelFile(ctx, p).path).isFile && isComplete(ctx, p) } ?: false }
+            present = { t -> byTier[t]?.let { pin ->
+                File(modelFile(ctx, pin).path).isFile && isComplete(ctx, pin) } ?: false }
         ) ?: return null
-        return BrainPins.ALL.firstOrNull { it.tier == tier }
+        return byTier[tier]
+    }
+
+    /** سبب الرفض الحقيقي لما مفيش تير يشتغل — مش «كل التيرات فشلت» وهي ما اتجربتش. */
+    private fun noTierReason(ctx: Context, wanted: GgufPin, excluded: Set<String>): String {
+        val app = ctx.applicationContext
+        val all = pool(ctx)
+        val complete = all.filter { pin -> File(modelFile(ctx, pin).path).isFile && isComplete(ctx, pin) }
+        return when {
+            complete.isEmpty() ->
+                "مفيش موديل مكتمل على الموبايل (" + all.joinToString(", ") { it.tier } + ") — نزّل موديل الأول."
+            complete.all { excluded.contains(it.tier) } ->
+                "كل تير على الجهاز فشل تحميله بالذاكرة في الجلسة دي (" + complete.joinToString(", ") { it.tier } +
+                    "). جرّب تاني بعد شوية، أو اقفل التطبيقات التانية."
+            else ->
+                "مفيش تير أقل من " + wanted.tier + " متاح ومكتمل على الجهاز دلوقتي (" +
+                    complete.joinToString(", ") { it.tier } + ")."
+        }
     }
 
     /**
@@ -143,6 +186,8 @@ object GgufBrain {
            running on the old one. */
         jobPin.clear()
         cancelGeneration()
+        /* قرار المالك الصريح بيمسح استبعادات الذاكرة: تير جديد يتجرب من الأول. */
+        clearOomExclusions()
         /* ٣١ ديسمبر (مراجعة): تغيير التير بيقاعد المدير بنفسه، مش يعتمد على إن كل مستدعي يفتكر
            ينادي unload(). الـunload بيتأجل لو فيه توليد شغال، فمفيش حجز عامل بيتحرر وهو شغال. */
         unload()
@@ -286,7 +331,11 @@ object GgufBrain {
      * The ready-prompt path for the agent tool loop: the caller owns the whole text, so no chat
      * template is applied on the way in.
      */
-    fun generateRaw(ctx: Context, prompt: String): GenResult = manager(ctx).generate(null, prompt, raw = true)
+    fun generateRaw(ctx: Context, prompt: String): GenResult {
+        /* عامل علّق: الرد بيقولها فورًا بدل ما يبدأ تحميل تاني فوق محرك ممكن يكون لسه شغال. */
+        retiring.refusal()?.let { return it }
+        return manager(ctx).generate(null, prompt, raw = true)
+    }
 
     /**
      * The manager that is running right now, or null.
@@ -308,28 +357,40 @@ object GgufBrain {
         /* ٣١ ديسمبر (مراجعة): القراءة والحجز تحت نفس القفل. قبل كده ممكن `unload()` يقاعد المدير
            بين قراءته وبين رجوعه، فأول طلب بعد تغيير التير يمسك مدير متقاعد. */
         synchronized(this) {
+            /* أول تحميل جديد: لو التفريغ المؤجل بقى ممكن (العامل خلص) بيتنفّذ هنا، فالمرجع
+               مايتوهش والتنظيف بيتكرر بدل ما يضيع. */
+            retiring.cleanupFinished()
+            /* الذاكرة ممكن تكون اتحسنت بعد مهلة. محاولة واحدة كل مهلة — مش حلقة تحميل: لو فشلت
+               تاني، التير بيتسجّل من جديد و`refusedAt` بيتحدّث. */
+            if (oom.retryDue(clockMs())) {
+                android.util.Log.i("NovaGgufBrain", "retry after OOM cooldown: memory may have recovered")
+            }
             val existing = manager
             if (existing != null && !retired(existing)) return existing
             if (existing != null) {
                 /* مدير فشل بالذاكرة: تير بيتبنى تاني من نفسه = حلقة. بنسجّل **كل** تير وقع
                    بالذاكرة في الجلسة، مش آخر واحد بس، عشان مايرجعش لتير فشل قبل كده.
                    والـunload بيتملكه المدير نفسه (بيتأجل لو فيه شغل)، فإسقاط المرجع هنا آمن. */
-                if (retired(existing)) { oomTiers.add(managerTier) }
+                if (retired(existing)) { oom.add(managerTier) }
                 existing.unload()
+                /* التفريغ بيتأجل لو فيه توليد شغال: المرجع بيتحفظ هنا لحد ما يحصل فعلًا. */
+                retiring.hold(existing)
                 manager = null
                 managerTier = ""
             }
             val wanted = chosen(app)
-            val pin = if (oomTiers.contains(wanted.tier)) {
-                val alt = smallerPresent(app, wanted, oomTiers)
+            val pin = if (oom.contains(wanted.tier)) {
+                val alt = altPresent(app, wanted, oom.snapshot())
                 if (alt == null) {
-                    /* كل التيرات المتاحة استُبعدت: مفيش إعادة بناء ولا حلقة — الرسالة اللي على
-                       الشاشة هي رسالة الذاكرة اللي المدير المتقاعد سجّلها. */
-                    android.util.Log.i("NovaGgufBrain", "refused after OOM: no tier left (excluded=" + oomTiers + ")")
+                    /* مفيش تير متاح: مفيش إعادة بناء ولا حلقة، والرسالة تقول السبب الحقيقي —
+                       مستبعدين كلهم، ولا مفيش مكتمل أصلًا — مش «كل التيرات فشلت» على العموم. */
+                    val why = noTierReason(app, wanted, oom.snapshot())
+                    oom.noteRefused(clockMs())
+                    android.util.Log.i("NovaGgufBrain", "refused after OOM: " + why + " (excluded=" + oom.snapshot() + ")")
                     manager = null
                     managerTier = ""
                     return LocalBrainManager(
-                        engineFactory = { throw java.io.IOException("كل تير على الجهاز فشل تحميله بالذاكرة في الجلسة دي") },
+                        engineFactory = { throw java.io.IOException(why) },
                         modelFile = { modelFile(app, wanted) },
                         cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
                         freeSpaceBytes = { BrainStorage.freeBytesFor(modelFile(app, wanted)) },
@@ -389,7 +450,10 @@ object GgufBrain {
     fun unload() {
         cancelGeneration()
         synchronized(this) {
-            manager?.unload()
+            val m = manager
+            m?.unload()
+            /* لو التفريغ اتأجل، المرجع بيفضل محفوظ لحد ما العامل يخلص. */
+            retiring.hold(m)
             manager = null
             managerTier = ""
         }
