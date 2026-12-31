@@ -74,8 +74,27 @@ class VoiceService : Service() {
         @JvmStatic
         fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+        /** اختيار فتحي المحفوظ. مش دليل إن الخدمة شغالة: ده [isRunning]. */
         @JvmStatic
         fun isOn(c: Context): Boolean = prefs(c).getBoolean(KEY_ON, false)
+
+        /** true بس والخدمة حية في العملية دي؛ بتبدأ false بعد أي قتل أو ريستارت. */
+        @Volatile private var alive = false
+
+        @JvmStatic
+        fun isRunning(): Boolean = alive
+
+        /** بتتنادى والشاشة قدام: لو اختياره «شغال» والخدمة مش موجودة، ترجع. */
+        @JvmStatic
+        fun resumeIfWanted(c: Context) {
+            val mic = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!VoiceResume.shouldStart(isOn(c), alive, mic)) return
+            /* إشعار «دوس عشان أشغّل السماع» خلص دوره. */
+            try {
+                (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID + 1)
+            } catch (t: Throwable) { }
+            start(c)
+        }
 
         /**
          * إشارة «الخدمة بقت شغالة»، بدل ما اللي بينادي ينام ويعدّ نص ثانية.
@@ -163,6 +182,7 @@ class VoiceService : Service() {
             val o = JSONObject()
             try {
                 o.put("on", isOn(c))
+                o.put("running", isRunning())
                 o.put("mic", MicOwner.snapshot())
                 o.put("model", NovaAsr.ready())
                 o.put("permission", c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -229,6 +249,7 @@ class VoiceService : Service() {
             return START_NOT_STICKY
         }
         startLoop()
+        alive = true
         /* الإشارة بعد ما الخدمة بقت شغالة فعلًا، مش بعد ما النداء رجع. */
         signalOn()
         return START_STICKY
@@ -529,6 +550,7 @@ class VoiceService : Service() {
     }
 
     private fun shutdown() {
+        alive = false
         running = false
         mic.close()
         loop?.interrupt()
@@ -540,6 +562,7 @@ class VoiceService : Service() {
     }
 
     override fun onDestroy() {
+        alive = false
         running = false
         mic.close()
         loop?.interrupt()
