@@ -96,3 +96,35 @@ test('البرومبت بيمنع «مالكش صلاحية» ويوجّه لل�
   const cap = page.slice(page.indexOf('var CAP_GROUPS=['), page.indexOf('var CAP_MISSING='));
   assert.ok(cap.includes("tools:['set_setting']"), 'الخريطة مابتقولش للموديل إن عندها الأداة');
 });
+
+/* ٣١ ديسمبر (عيب فا على ١٤٤٩): فا قال «تعرف تغير الصوت؟» فنوفا نادت set_setting، والرد كان
+   «مفيش صوت بالمعرّف list»، وبعدها اختيار tiny-voca-sa رجع «المخزّن فضل ar». التلات تستات دي
+   بتقفل التلات أبواب: العرض قيمة مقبولة، والتحقق على المفتاح الصح، والصوت اللي مش منزّل ما بيتختارش. */
+test('value="list" أو فاضية بترجّع قايمة الأصوات مش خطأ', () => {
+  const body = page.slice(page.indexOf('function nvSetSetting('), page.indexOf('window.nvSetSetting=nvSetSetting;'));
+  const voice = body.slice(body.indexOf("if(s.kind==='voice'){"), body.indexOf("if(s.kind==='flip'){"));
+  assert.ok(/if\(!v\|\|v==='list'\)\{return nvToolOk\(nvVoiceListText\(L\)\);\}/.test(voice), 'العرض مش قيمة مقبولة في value');
+  const list = page.slice(page.indexOf('function nvVoiceListText('), page.indexOf('function nvSetSetting('));
+  assert.ok(list.includes("حالتها") && list.includes('vlState('), 'القايمة مش بتقول حالة كل صوت');
+  assert.ok(list.includes('nvVoiceStored()') && list.includes('vsEngine()'), 'القايمة مش بتقول المختار واللي بيتكلم فعلًا');
+  assert.ok(page.includes("'مفيش صوت بالمعرّف «'+v+'». دي قايمة الأصوات المتاحة:"), 'رسالة «مش موجود» مش بتقول إنها قايمة');
+});
+
+test('التحقق من الاختيار على المفتاح الصح: tiny-voca في arzModel، الباقي في aiVoicePick', () => {
+  const body = page.slice(page.indexOf('function nvSetSetting('), page.indexOf('window.nvSetSetting=nvSetSetting;'));
+  assert.ok(body.includes("var tkey=(v.indexOf('tiny-voca-')===0)?'arzModel':'aiVoicePick';"), 'التحقق مش بيفرّق بين مفاتيح الأصوات');
+  assert.ok(body.includes("localStorage.getItem(tkey)"), 'التحقق مش بيقرا المفتاح اللي vlPick بتكتب فيه');
+  const voice = body.slice(body.indexOf("if(s.kind==='voice'){"), body.indexOf("if(s.kind==='flip'){"));
+  assert.ok(!voice.includes('بس المخزّن فضل'), 'لسه بيرد برسالة «المخزّن فضل» القديمة في فرع الصوت');
+  /* vlPick نفسها: tiny-voca بتكتب arzModel وبترجع قبل aiVoicePick — ده سبب العيب، والتست بيثبّته. */
+  const pick = page.slice(page.indexOf('async function vlPick(id,quiet){'), page.indexOf('async function vlPreview(id,quiet){'));
+  assert.ok(pick.includes("localStorage.setItem('arzModel',id)"), 'vlPick مش بتكتب arzModel');
+  assert.ok(pick.indexOf("localStorage.setItem('arzModel',id)") < pick.indexOf("localStorage.setItem('aiVoicePick',id)"), 'ترتيب الكتابة اتغيّر');
+});
+
+test('الصوت اللي مش منزّل ما بيتختارش — و«لسه مش منزّل» من ضمن الحالات', () => {
+  const body = page.slice(page.indexOf('function nvSetSetting('), page.indexOf('window.nvSetSetting=nvSetSetting;'));
+  for (const st of ["'مش منزّل'", "'لسه مش منزّل'", "'بيتنزّل'", "'محتاج مفتاح'"]) {
+    assert.ok(body.includes('st===' + st), 'حالة ناقصة في شرط «مش جاهز»: ' + st);
+  }
+});

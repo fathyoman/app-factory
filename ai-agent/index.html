@@ -9983,7 +9983,7 @@ var GATEKIND={
 };
 /* فحص قبل التنفيذ. بيرجع {ok:false,why} فيرفض قبل ما أي حاجة تتكتب. */
 var GATECHECK={
-  set_setting:function(a){var s=String((a&&a.setting)||'').trim().toLowerCase();if(!s||s==='list'){return '';}if(typeof NV_SETTING_SPECS==='undefined'||!NV_SETTING_SPECS[s]){return 'الإعداد «'+s+'» مش من اللي بتتغيّر من الشات';}if(!String((a&&a.value)==null?'':(a&&a.value)).trim()){return 'لازم قيمة للإعداد «'+s+'»';}return '';},
+  set_setting:function(a){var s=String((a&&a.setting)||'').trim().toLowerCase();if(!s||s==='list'){return '';}if(typeof NV_SETTING_SPECS==='undefined'||!NV_SETTING_SPECS[s]){return 'الإعداد «'+s+'» مش من اللي بتتغيّر من الشات';}if(!String((a&&a.value)==null?'':(a&&a.value)).trim()){if(NV_SETTING_SPECS[s].kind==='voice'){return '';}return 'لازم قيمة للإعداد «'+s+'»';}return '';},
   call_contact:function(a){return ((String(a.name||'').trim()||String(a.number||'').trim())?'':'لازم اسم جهة اتصال أو رقم');},
   add_task:function(a){return (String(a.title||'').trim()?'':'لازم عنوان للمهمة');},
   add_routine:function(a){return (/^\d{1,2}:\d{2}$/.test(String(a.time||''))?'':'الوقت لازم HH:MM');},
@@ -19060,6 +19060,19 @@ function nvSettingListText(){
   out.push('مش من هنا بالعمد: المفاتيح والتوكنات (سريّة — بتتلصق في الإعدادات)، والمسح/الحذف/الاسترجاع (بيسألوا الأول)، وصلاحيات الموبايل (من شاشتها).');
   return out.join('\n');
 }
+function nvVoiceStored(){
+  var a='',b='';try{a=String(localStorage.getItem('arzModel')||'');}catch(e){}try{b=String(localStorage.getItem('aiVoicePick')||'');}catch(e){}
+  return {arz:a,pick:b};
+}
+function nvVoiceListText(L){
+  L=L||[];var out=['دي قايمة الأصوات المتاحة وحالتها:'],i,x,st;
+  for(i=0;i<L.length;i++){x=L[i]||{};st='';try{st=vlState(x.id)[0];}catch(e){st='—';}out.push('• '+x.id+' — '+(x.name||x.id)+': '+st);}
+  var cur=nvVoiceStored(),eng='';try{eng=vsEngine();}catch(e){eng='—';}
+  out.push('المختار: tiny-voca = «'+(cur.arz||'مفيش')+'» · مفتاح الصوت العام = «'+(cur.pick||'مفيش')+'»');
+  out.push('اللي بيتكلم فعلًا دلوقتي: '+eng);
+  out.push('للتغيير: set_setting setting="voice" value="<المعرّف من القايمة>".');
+  return out.join('\n');
+}
 function nvSetSetting(setting,value){
   var id=String(setting==null?'':setting).trim().toLowerCase();
   if(!id||id==='list'){return nvToolOk(nvSettingListText());}
@@ -19070,17 +19083,28 @@ function nvSetSetting(setting,value){
   var v=String(value==null?'':value).trim();
   if(s.kind==='voice'){
     var L=[];try{L=vlList()||[];}catch(e){L=[];}
-    if(!v){return nvToolFail('bad_args','لازم معرّف الصوت. المتاح: '+L.map(function(x){return x.id+' ('+x.name+')';}).join('، '));}
+    /* ٣١ ديسمبر (عيب فا على ١٤٤٩): value="list" كان بيتقرا كأنه معرّف صوت، والرد كان
+       «مفيش صوت بالمعرّف list». العرض بقى قيمة مقبولة، وكذلك القيمة الفاضية. */
+    if(!v||v==='list'){return nvToolOk(nvVoiceListText(L));}
     var found=null;for(var i=0;i<L.length;i++){if(L[i].id===v){found=L[i];break;}}
-    if(!found){return nvToolFail('bad_args','مفيش صوت بالمعرّف «'+v+'». المتاح: '+L.map(function(x){return x.id+' ('+x.name+')';}).join('، '));}
+    if(!found){return nvToolFail('bad_args','مفيش صوت بالمعرّف «'+v+'». دي قايمة الأصوات المتاحة:\n'+nvVoiceListText(L));}
     var st='';try{st=vlState(v)[0];}catch(e){st='';}
-    if(st==='مش منزّل'||st==='محتاج مفتاح'){
+    /* أصوات tiny-voca بترجّع «لسه مش منزّل» مش «مش منزّل» — كانت بتعدّي وتتختار وهي مش موجودة. */
+    if(st==='مش منزّل'||st==='لسه مش منزّل'||st==='بيتنزّل'||st==='محتاج مفتاح'){
       var ready=[];try{ready=L.filter(function(x){return vlState(x.id)[0]==='جاهز';}).map(function(x){return x.id;});}catch(e){}
       return nvToolFail('not_ready','الصوت «'+found.name+'» '+st+'، فمش هختاره وأسيبك تفتكر إنه شغال. اللي بيتكلم دلوقتي: '+vsEngine()+'. الجاهز: '+(ready.join('، ')||'مفيش'));
     }
+    /* ٣١ ديسمبر: أصوات tiny-voca بتتخزن في arzModel، وvlPick بترجع قبل ما تكتب aiVoicePick —
+       فالتحقق لازم يكون على المفتاح الصح، وإلا كل اختيار tiny-voca كان بيتقري فشل. */
+    var tkey=(v.indexOf('tiny-voca-')===0)?'arzModel':'aiVoicePick';
+    var before='';try{before=String(localStorage.getItem(tkey)||'');}catch(e){}
     try{var _vp=vlPick(v,true);if(_vp&&_vp.catch){_vp.catch(function(){});}}catch(e){return nvToolFail('tool_error','اختيار الصوت رمى: '+((e&&e.message)||e));}
-    var now='';try{now=String(localStorage.getItem('aiVoicePick')||'');}catch(e){}
-    if(now!==v){return nvToolFail('tool_error','اتطلب «'+v+'» بس المخزّن فضل «'+(now||'فاضي')+'».');}
+    var now='';try{now=String(localStorage.getItem(tkey)||'');}catch(e){}
+    if(now!==v){
+      var _m='';try{var _el=document.getElementById('vlMsg');_m=_el?String(_el.textContent||'').trim():'';}catch(e){}
+      var _o='';try{_o=(tkey==='arzModel')?String(localStorage.getItem('aiVoicePick')||''):String(localStorage.getItem('arzModel')||'');}catch(e){}
+      return nvToolFail('tool_error','اختيار «'+found.name+'» ما اتسجلش في '+tkey+': كان «'+(before||'فاضي')+'» وفضل «'+(now||'فاضي')+'». المفتاح التاني «'+(_o||'فاضي')+'».'+(_m?(' آخر رسالة من الواجهة: «'+_m+'»'):''));
+    }
     return nvToolOk('الصوت بقى «'+found.name+'». اللي بيتكلم فعلًا دلوقتي: '+vsEngine()+'.');
   }
   if(s.kind==='flip'){
