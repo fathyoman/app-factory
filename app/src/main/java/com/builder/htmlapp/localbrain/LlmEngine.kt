@@ -52,8 +52,12 @@ interface LlmEngine {
     fun beginRequest() {}
 }
 
-/** التوليد اتقطع بأمر صاحبه. مش عطل: الرسالة اللي بتوصل للمستخدم بتقول «اتوقف»، مش «فشل». */
-class EngineCancelled(message: String) : IllegalStateException(message)
+/**
+ * التوليد اتقطع بأمر صاحبه. مش عطل: الرسالة اللي بتوصل للمستخدم بتقول «اتوقف»، مش «فشل».
+ * `open` مقصودة: محرك llama.cpp بيرمي نوعه هو (`GgufEngine.Cancelled`) اللي بيمتد ده،
+ * فالمدير بيمسك الاتنين بنفس الرسالة والعدّاد النضيف.
+ */
+open class EngineCancelled(message: String) : IllegalStateException(message)
 
 /**
  * LiteRT-LM 0.18.1 (Kotlin API): Engine, Conversation, MessageCallback.
