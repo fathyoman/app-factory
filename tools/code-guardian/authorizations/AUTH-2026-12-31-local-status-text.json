@@ -1,0 +1,23 @@
+{
+  "id": "AUTH-2026-12-31-local-status-text",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "ai-agent/selfmap.json",
+    "SELF.md",
+    "ai-agent/nova-first-reply.test.mjs"
+  ],
+  "accept": {
+    "ai-agent/index.html": "9c2b2fdc4637f9cff9d86817634933ebf04812c719859c67eb16b8f39d19c033",
+    "ai-agent/selfmap.json": "418f9166aa1b750fe33efa3034899ad8b048b3fe4c00ec23b01cb127f69f8598",
+    "SELF.md": "9dc0d73b6c1e810fee7786a29a83e2bd760fc7f6da376564369531c335ee4132",
+    "ai-agent/nova-first-reply.test.mjs": "64da12ea8a0c6b2222e1588f3b1c25cea4d45ef287e82d45d9dfb4a4179f46e8"
+  },
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك عبر main (رسالة 5:08 م: «مرشح صفحة بس: نصوص الحالة + التست المقابل»)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-31T17:08:00+02:00",
+  "expires_at": "2027-01-07T23:59:59+02:00",
+  "reason": "٣١ ديسمبر: (١) تصحيح تعليق البرومبت المحلي: ٧.٦ توكن/ث معدل توليد مش prefill، وزمن prefill مش مقاس. (٢) nvEngineReady + تفريق نص الشريط الحي: «بيحمّل الموديل» لما المحرك مش جاهز، و«الموديل شغال… لسه مطلعش أول كلمة» لما يبقى جاهز — عشان فا مايشوفش «بفكر» أبدية في الحالتين. (٣) تحديث التست المقابل. مفيش لمسة في jobSession ولا nvLocalShortSys ولا رسالة «مفيش موديل محمّل» ولا منطق المهل."
+}
