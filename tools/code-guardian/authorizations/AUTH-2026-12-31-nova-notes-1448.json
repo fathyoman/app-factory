@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-nova-notes-1448",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "50b9ee61ae5c57a0655f744dd400bd008f85fa1eece7e46ecad8bec31c1af372"
+  },
+  "reason": "تغييرين في ai-agent/index.html: (١) بند NOVA_NOTES[1448] بأربع سطور — نفس بنود 1447 — لأن بوابة الحزمة بتطلب NOVA_NOTES[base] والـbase بقى 1448 بعد نشر الـAPK. (٢) في notesBlock: لو رقم النسخة ملهاش بند، الصفحة بتاخد أقرب بند لنسخة أقل من أو تساوي الرقم بدل «مش مسجلة» — لأن رقم النسخة بيطلع من رقم التشغيل فممكن يعدّي آخر بند مكتوب. مفيش تغيير تاني. الملف 2127029 بايت وsha256 50b9ee61…",
+  "approval_message_id": "315874255",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فتحي طلب الحزمة صريح، وبيان (main) طلب إصلاح «إيه الجديد» في البناء الجاي وأذن بالحزمة.",
+  "verification_note": "بصمة الملف (50b9ee61…) وطوله (2127029 بايت) محسوبين من الملف.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "reviewed_at": "2026-12-31T09:31:00+02:00",
+  "approved_at": "2026-12-31T09:31:00+02:00",
+  "expires_at": "2027-01-31T09:31:00+02:00",
+  "guard": false
+}
