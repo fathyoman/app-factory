@@ -27,10 +27,29 @@ test('التير المحفوظ بيتفحص مرتين قبل النزول لت
   assert.ok(/isComplete\(app, p\) \|\| isComplete\(app, p\)/.test(body), 'مفيش إعادة محاولة واحدة لفحص الاكتمال');
 });
 
+test('ملكية المدير تحت القفل، وتغيير التير بيقاعده بنفسه', () => {
+  const at = brain.indexOf('fun manager(ctx: Context)');
+  const body = brain.slice(at, brain.indexOf('fun unload()', at));
+  const lock = body.indexOf('synchronized(this)');
+  const read = body.indexOf('val existing = manager');
+  assert.ok(lock > 0 && read > lock, 'قراءة المدير بره القفل — ممكن ترجّع مدير اتقاعد');
+  assert.ok(body.includes('retired(existing)'), 'مفيش تحقق من تقاعد المدير');
+  const setTier = brain.slice(brain.indexOf('fun setTierOverride('), brain.indexOf('/** Whether a tier', brain.indexOf('fun setTierOverride(')));
+  assert.ok(setTier.includes('unload()'), 'setTierOverride مابيقاعدش المدير — بيعتمد على المستدعي');
+});
+
+test('فشل الذاكرة مايعملش حلقة على نفس التير، واختيار المالك مايتغيّرش', () => {
+  assert.ok(brain.includes('oomTier'), 'مفيش تسجيل لتير فشل بالذاكرة');
+  assert.ok(brain.includes('smallerPresent('), 'مفيش نزول لتير أصغر');
+  assert.ok(brain.includes('owner choice kept'), 'مفيش تسجيل للنزول');
+  const mgr = readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/localbrain/LocalBrainManager.kt', import.meta.url), 'utf8');
+  assert.ok(mgr.includes('var lastFailureKind'), 'نوع الفشل مش متسجل — مفيش طريقة نعرف إنه OOM');
+});
+
 test('المحرك الشغال مايتفرّغش لمجرد اختلاف التير، وقرار التير بيتعرض في التشخيص', () => {
   const at = brain.indexOf('fun manager(ctx: Context)');
   const body = brain.slice(at, brain.indexOf('fun unload()', at));
-  assert.ok(body.indexOf('if (existing != null) return existing') > 0, 'المحرك الشغال مش محمي من إعادة البناء');
+  assert.ok(/if \(existing != null && !retired\(existing\)\) return existing/.test(body), 'المحرك الشغال مش محمي من إعادة البناء');
   assert.ok(nova.includes('out.put("tierLine"'), 'سطر قرار التير مش في statusJson');
   assert.ok(page.includes('قرار التير: '), 'سطر قرار التير مش معروض في التشخيص');
   assert.ok(nova.includes('out.put("brainReloads"'), 'عدّاد إعادة التحميل مش في statusJson');
