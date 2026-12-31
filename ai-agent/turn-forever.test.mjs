@@ -208,7 +208,9 @@ test('a local model that keeps writing tokens is not cut by the idle deadline', 
      الدور كان بيتقطع وهو شغال فعلًا. */
   const at = page.indexOf('function offlineJob(');
   assert.ok(at > 0, 'offlineJob مش موجودة');
-  const body = page.slice(at, at + 3000);
+  /* ٣١ ديسمبر: الشريحة بقت لحد آخر الدالة بدل ٣٠٠٠ حرف — إضافة تنظيف وسوم التفكير في نفس
+     الدالة كانت بتزحزح السطر بره الشريحة، والتست كان بيفشل على تغيير مش بيمسّه. */
+  const body = page.slice(at, page.indexOf('function abandonJob(', at));
   assert.match(body, /if\(_tk>0\)\{window\.__nvLastByteAt=Date\.now\(\);\}/, 'التوكنز مابتصفّرش السكون');
 });
 

@@ -41,7 +41,9 @@ function makeSandbox(pollsBeforeDone) {
     novaSetBusy(v) { g.busy = !!v; },
     document: { getElementById() { return null; } },
     setInterval, clearInterval, setTimeout, clearTimeout, Date, Promise, console,
-    TEXTGEN_MS: 40000
+    TEXTGEN_MS: 40000,
+    /* ٣١ ديسمبر: الرد المحلي بيتنضّف من وسوم التفكير جوه finish — العارض ده بيسيب النص زي ما هو. */
+    nvStripThink: (t) => String(t == null ? '' : t)
   };
   g.brainB = () => g.brain;
   g.brain = {
