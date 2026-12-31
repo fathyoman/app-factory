@@ -8417,7 +8417,7 @@ function voiceBlock(){
     }
   }catch(e){out.push('• (مش قادرة أقرا قايمة الأصوات دلوقتي)');}
   out.push('اللي بيشتغل إمتى: الصوت المختار من الإعدادات هو اللي بينطق الرد؛ ولو مش جاهز أو فشل، بيرجع لمحرك الموبايل. صوت Gemini بيتبعت نص الرد لجوجل بمفتاح فتحي، والأصوات الأوفلاين مابتبعتش حاجة.');
-  out.push('إعدادات الصوت بمفاتيح أداة set_setting (بتتغيّر من الشات بالأداة مش من شاشة الإعدادات): اختيار الصوت (aiVoicePick)، فلتر الهدير تحت 20 هرتز (aiRumble)، نبرة الصوت السحابي (geminiStyle)، مفتاح Gemini (geminiKey)، مفتاح ElevenLabs، والوضع بدون نت.');
+  out.push('الإعداد بيتنادى باسمه من الأسماء دي بس: voice (الصوت)، voice_on (الرد بالصوت)، natural (الصوت الناعم)، fallback (الصوت الاحتياطي)، rumble (فلتر الهدير تحت 20 هرتز)، offline (بدون نت)، asr_cloud (التفريغ السحابي)، provider (المزوّد). أسماء زي aiVoicePick وaiRumble وgeminiStyle دي مفاتيح تخزين داخلية في شاشة الإعدادات — متستخدمهاش كقيمة لـsetting ومتكتبهاش للمستخدم كأنها إعداد.');
   out.push('الصوت بيتغيّر من الشات بأداة set_setting: setting="voice" و value="list" بيعرض الأصوات وحالتها، و value="<معرّف الصوت>" بيختاره ويحفظه ويرجّع الحالة الحقيقية. سؤال زي «تعرف تغير الصوت؟» ده طلب: نادي set_setting الأول واعرض الخيارات أو غيّر، ومتقولش إن التغيير من الإعدادات بس.');
   out.push('تغيير الإعداد: لما يطلب تغيير صوت أو أي إعداد من اللي في أداة set_setting، نفّذه بالأداة وقول بقى إيه — مش تشرحله يدخل الإعدادات ويعملها بإيده، ومش تقول «مالكش صلاحية».');
   out.push('قاعدة: ممنوع تقترح إعداد صوت مش في القايمة دي (زي «سرعة النطق» أو «جودة الصوت») — الإعدادات دي مش موجودة. لو الحل محتاج إعداد مش موجود، قول إنه مش موجود في النسخة دي واقترح أقرب حاجة موجودة.');
@@ -10026,7 +10026,7 @@ var GATEKIND={
 };
 /* فحص قبل التنفيذ. بيرجع {ok:false,why} فيرفض قبل ما أي حاجة تتكتب. */
 var GATECHECK={
-  set_setting:function(a){var s=String((a&&a.setting)||'').trim().toLowerCase();if(!s||s==='list'){return '';}if(typeof NV_SETTING_SPECS==='undefined'||!NV_SETTING_SPECS[s]){return 'الإعداد «'+s+'» مش من اللي بتتغيّر من الشات';}if(!String((a&&a.value)==null?'':(a&&a.value)).trim()){if(NV_SETTING_SPECS[s].kind==='voice'){return '';}return 'لازم قيمة للإعداد «'+s+'»';}return '';},
+  set_setting:function(a){var s=nvSettingId(a&&a.setting);if(!s||s==='list'){return '';}if(typeof NV_SETTING_SPECS==='undefined'||!NV_SETTING_SPECS[s]){return nvSettingUnknownText(a&&a.setting);}if(!String((a&&a.value)==null?'':(a&&a.value)).trim()){if(NV_SETTING_SPECS[s].kind==='voice'){return '';}return 'لازم قيمة للإعداد «'+s+'»';}return '';},
   call_contact:function(a){return ((String(a.name||'').trim()||String(a.number||'').trim())?'':'لازم اسم جهة اتصال أو رقم');},
   add_task:function(a){return (String(a.title||'').trim()?'':'لازم عنوان للمهمة');},
   add_routine:function(a){return (/^\d{1,2}:\d{2}$/.test(String(a.time||''))?'':'الوقت لازم HH:MM');},
@@ -19087,6 +19087,33 @@ var NV_SETTING_SPECS={
      /* نفس اللي saveSettings() بتعمله: قايمة موديلات المزوّد القديم مابتفضلش متخزنة */
      try{localStorage.removeItem('aiGModels2');modelsChecked=false;}catch(e){}}}
 };
+/* ٣١ ديسمبر: الموديل بيلقط أسماء المفاتيح الداخلية من البرومبت ويبعتها كـsetting
+   (زي «aiVoicePick»). الجدول ده بيحوّلها لاسم الإعداد الصح، ومصدر واحد بيتقرا في
+   الفحص المسبق وفي nvSetSetting — فمفيش جدولين يختلفوا مع الوقت. */
+var NV_SETTING_ALIASES={
+  aivoicepick:'voice',aivoice:'voice',voicepick:'voice',
+  airumble:'rumble',rumblefilter:'rumble',
+  ainonet:'offline',nonet:'offline',offline_mode:'offline',
+  aivoiceon:'voice_on',voiceon:'voice_on',
+  ainatural:'natural',naturalvoice:'natural',
+  aifallback:'fallback',voicefallback:'fallback',
+  aiasrcloud:'asr_cloud',asrcloud:'asr_cloud',
+  aiprovider:'provider',providername:'provider'
+};
+/* الحقول اللي في شاشة الإعدادات ومش إعدادات بتتغيّر من الشات — الرسالة بتقول كده بصراحة. */
+var NV_SETTING_SCREEN_FIELDS={geministyle:1,geminikey:1,elevenlabskey:1,aikt:1,ainabra:1,aivoice:1,aispeed:1};
+function nvSettingId(raw){
+  var s=String(raw==null?'':raw).trim().toLowerCase();
+  return NV_SETTING_ALIASES[s]||s;
+}
+function nvSettingUnknownText(raw){
+  var s=String(raw==null?'':raw).trim().toLowerCase();
+  var extra=NV_SETTING_SCREEN_FIELDS[s]?(' «'+s+'» حقل في شاشة الإعدادات أو مفتاح، مش إعداد بيتغيّر من الشات.'):'';
+  return 'مفيش إعداد بالاسم «'+s+'» بيتغيّر من الشات.'+extra+' الأسماء المقبولة: '+Object.keys(NV_SETTING_SPECS).join('، ')+'. (أسماء زي aiVoicePick وaiRumble مفاتيح تخزين داخلية — متستخدمهاش كقيمة لـsetting.)';
+}
+/* ٣١ ديسمبر: الدالتين دول معرّفين جوه بلوك الصوت الملفوف، والفحص المسبق بينادي عليهم
+   من بلوك تاني — فبننشرهم على window زي بقية الأسماء، وإلا «nvSettingId is not defined» على الموبايل. */
+try{window.nvSettingId=nvSettingId;window.nvSettingUnknownText=nvSettingUnknownText;}catch(e){}
 function nvSettingTruth(id){
   var s=NV_SETTING_SPECS[id];if(!s){return '';}
   try{
@@ -19128,11 +19155,11 @@ function nvVoiceListText(L){
   return out.join('\n');
 }
 function nvSetSetting(setting,value){
-  var id=String(setting==null?'':setting).trim().toLowerCase();
+  var id=nvSettingId(setting);
   if(!id||id==='list'){return nvToolOk(nvSettingListText());}
   var s=NV_SETTING_SPECS[id];
   if(!s){
-    return nvToolFail('bad_args','مفيش إعداد اسمه «'+String(setting==null?'':setting)+'» في اللي بتتغيّر من الشات. اللي موجود: '+Object.keys(NV_SETTING_SPECS).join('، ')+'.');
+    return nvToolFail('bad_args',nvSettingUnknownText(setting));
   }
   var v=String(value==null?'':value).trim();
   if(s.kind==='voice'){

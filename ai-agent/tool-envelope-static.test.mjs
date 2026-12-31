@@ -262,6 +262,7 @@ const ALLOW = [
   { fn: "undoLast", text: "مفيش خطوة ترجع", cat: "envelope", why: "اللي بيرجع كائن فيه ok/code — غلاف معلن من جوه الدالة" },
   { fn: "nvPatchCmd", text: "مفيش أي تعديل مسجّل.", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
   { fn: "nvPatchCmd", text: "مش هينفع: ", cat: "ui", why: "نص واجهة/رد أمر شات، مش نتيجة أداة" },
+  { fn: "nvSettingUnknownText", text: "مفيش إعداد بالاسم «", cat: "ui", why: "نص رسالة الرفض بيرجع نص وبيتغلّف في nvToolFail عند كل نداء (nvSetSetting)، والفحص المسبق بيستخدمه كنص تحقق" },
 ];
 
 const MARKERS = [
