@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import com.builder.htmlapp.ArabicRouter
+import com.builder.htmlapp.engine.asr.AsrFiles
 import com.builder.htmlapp.MainActivity
 import com.builder.htmlapp.engine.asr.MicOwner
 import com.builder.htmlapp.engine.asr.NovaAsr
@@ -88,7 +89,9 @@ class VoiceService : Service() {
         @JvmStatic
         fun resumeIfWanted(c: Context) {
             val mic = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            if (!VoiceResume.shouldStart(isOn(c), alive, mic)) return
+            val choice = if (prefs(c).contains(KEY_ON)) isOn(c) else null
+            val model = AsrFiles.files.all { AsrModelInstall.fileFor(c, it).length() == it.bytes }
+            if (!VoiceResume.shouldStart(choice, alive, mic, model)) return
             /* إشعار «دوس عشان أشغّل السماع» خلص دوره. */
             try {
                 (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID + 1)
