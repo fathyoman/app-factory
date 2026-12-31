@@ -29,6 +29,28 @@ class MemoryBridge(private val activity: Activity, private val trusted: TrustedC
     @Volatile private var embedderFailed: String = ""
     @Volatile private var progress: Int = 0
     @Volatile private var indexing: Int = 0
+    @Volatile private var lastRepair: Long = 0L
+
+    companion object {
+        /**
+         * الصفوف اللي بتتصلّح في كل دفعة كتابة.
+         *
+         * الصف بيتكتب من غير فيكتور لما الموديل مايكونش جاهز، والكود كان بيقول إن [reindex]
+         * «بيملا الفيكتور لما موديل ينزل» — ومحدش كان بيناديها. النتيجة: الصفوف دي تفضل مش
+         * موجودة في البحث بالمعنى، والفرق بين `rows` و`vecs` في `status` بيكبر في الهدوء.
+         * دفعة صغيرة مع كل كتابة بتشيل التراكم من غير ما حد ينادي حاجة.
+         */
+        private const val REINDEX_PER_BATCH = 25
+        private const val REINDEX_AFTER_INSTALL = 200
+        /**
+         * الفاصل بين دفعات التصليح.
+         *
+         * [NovaMemorySearch.reindex] بيقرا الصفوف كلها (سقف 20000) عشان يلاقي اللي من غير
+         * فيكتور، فمش حاجة تتعمل مع كل دفعة كتابة. مرة كل ١٠ دقايق كفاية: العيب تراكم بطيء،
+         * مش حاجة بتتصلّح في الثانية.
+         */
+        private const val REPAIR_EVERY_MS = 10 * 60 * 1000L
+    }
 
     /** The on-device embedder, opened once and kept. Null until both files verify. */
     private fun local(): OnnxEmbedder? {
@@ -93,6 +115,13 @@ class MemoryBridge(private val activity: Activity, private val trusted: TrustedC
                     try { e.index(ref, text) } catch (t: Throwable) { }
                     indexing--
                 }
+                /* اللي اتكتب قبل كده من غير فيكتور بيتصلّح هنا، دفعة صغيرة، وبفاصل زمني
+                   عشان المسح مايتكررش مع كل كتابة. */
+                val now = System.currentTimeMillis()
+                if (now - lastRepair >= REPAIR_EVERY_MS) {
+                    lastRepair = now
+                    try { e.reindex(REINDEX_PER_BATCH) } catch (t: Throwable) { }
+                }
             }
             rows.size
         } catch (t: Throwable) { 0 }
@@ -154,6 +183,15 @@ class MemoryBridge(private val activity: Activity, private val trusted: TrustedC
                 install.install { pct -> progress = pct }
             } finally {
                 progress = if (EmbedInstall.ready(ctx)) 100 else progress
+            }
+            /* الموديل نزل: كل صف اتكتب وهو مش موجود بياخد فيكتوره دلوقتي. ده المكان اللي
+               التعليق في [NovaMemorySearch.index] كان بيشاور عليه ومحدش وصّله (٣١ ديسمبر).
+               `embedderFailed` بيتفضّى الأول: لو محاولة فتح فشلت قبل التنزيل، `local()` بتقفل
+               عليه للأبد، والـreindex ده كان بيرجع صفر بصمت — يعني الإصلاح يتعمل في الحالة
+               الوحيدة اللي مش محتاجاه. */
+            if (EmbedInstall.ready(ctx)) {
+                embedderFailed = ""
+                try { engine().reindex(REINDEX_AFTER_INSTALL) } catch (t: Throwable) { }
             }
         }
         return true
