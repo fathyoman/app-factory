@@ -1,5 +1,6 @@
 package com.builder.htmlapp.localbrain
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +34,22 @@ class LocalJobSlotAbandonTest {
         assertFalse("ممنوع نشغل نداءين نيتف في نفس الوقت", slot.tryAcquireWithin(Any(), 250L))
         val took = System.currentTimeMillis() - t0
         assertTrue("الاستناد لازم يكون محدود مش مفتوح (خد $took مللي)", took in 200..2000)
+    }
+
+    @Test fun aWedgedSlotIsTakenOverOnTheAbandonedPathToo() {
+        /* ٣١ ديسمبر (فا: BUSY للأبد بعد أول قطع): المسار اللي بيتاخد بعد القطع هو
+           tryAcquireWithin، وكان بيستنى بس ومابيستولاش. الحجز الأقدم من maxHoldMs بيتحسب واقف
+           مش بطيء، فلازم يتاخد — زي tryAcquire بالظبط. */
+        val slot = LocalJobSlot(maxHoldMs = 1_000L)
+        val stuck = Any()
+        assertTrue(slot.tryAcquire(stuck, 0L))
+        val fresh = Any()
+        var now = 500L
+        assertFalse("لسه جوه المدة: ممنوع نشغل نداءين نيتف", slot.tryAcquireWithin(fresh, 10L) { now })
+        now = 5_000L
+        assertTrue("الحجز المعلق لازم يتاخد بالعمر على مسار القطع كمان", slot.tryAcquireWithin(fresh, 10L) { now })
+        assertEquals(1, slot.takeoverCount())
+        assertEquals(5_000L, slot.startedAtMillis())
     }
 
     @Test fun aLateWorkerCannotFreeANewerClaim() {
