@@ -1,16 +1,17 @@
 package com.builder.htmlapp.engine
 
 import android.content.Context
+import com.builder.htmlapp.localbrain.EngineChoice
+import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.localbrain.GgufBrain
 import com.builder.htmlapp.localbrain.GenResult
+import com.builder.htmlapp.localbrain.LocalBrain
 
 /**
- * Agent adapter for the one process-wide GGUF brain.
+ * Adapter for Nova's selected on-device engine.
  *
- * Chat and agent requests must not create separate llama.cpp contexts for the same model: the native
- * model is large, and the brain manager already owns the process-wide HeavyModelSlot. Routing agent
- * inference through this adapter reuses that manager and its loaded engine instead of opening a
- * second JniLlamaEngine that would contend for the slot or duplicate native memory.
+ * Agent and chat share the process-wide manager. The selected engine is read for each request,
+ * so changing GGUF/LiteRT-LM never leaves the agent pinned to the other engine.
  */
 class GgufBrainModelClient(
     private val generate: (String?, String) -> GenResult
@@ -22,13 +23,30 @@ class GgufBrainModelClient(
         }
 
     companion object {
-        /** Build an adapter over the exact manager used by Nova's local chat brain. */
+        /** Build a client that follows the same engine selector as Nova's local chat. */
         @JvmStatic
-        fun forContext(context: Context): GgufBrainModelClient {
+        fun forContext(context: Context): ModelClient {
             val app = context.applicationContext
-            return GgufBrainModelClient { system, user ->
+            val gguf = GgufBrainModelClient { system, user ->
                 GgufBrain.manager(app).generate(system, user)
             }
+            val litert = GgufBrainModelClient { system, user ->
+                LocalBrain.manager(app).generate(system, user)
+            }
+            return SelectedLocalEngineClient({ EngineChoice.get(app) }, gguf, litert)
         }
     }
+}
+
+/** Small, testable dispatch layer: every request follows the currently selected on-device engine. */
+internal class SelectedLocalEngineClient(
+    private val selected: () -> EngineKind,
+    private val gguf: ModelClient,
+    private val litert: ModelClient
+) : ModelClient {
+    override fun decide(system: String, user: String): String =
+        when (selected()) {
+            EngineKind.GGUF -> gguf.decide(system, user)
+            EngineKind.LITERTLM -> litert.decide(system, user)
+        }
 }
