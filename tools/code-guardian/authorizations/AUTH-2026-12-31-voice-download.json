@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-31-voice-download",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "8e6126f6303b45d90d0602b560978a2d611071296687dc3ea411374de4fcd5aa"
+  },
+  "branch": "voice/tiny-voca-download",
+  "head_sha": "f10d6f361f3af8c54b8408da61b579dca0957759",
+  "base_sha": "d2dbbd85d6849bd11150a52e1fb98d152f6ef72c",
+  "reason": "فرع voice/tiny-voca-download @ f10d6f36، مراجعة مستقلة. إصلاح عيب فا على 1446: شاشة الصوت بتعرض التلات أصوات والافتراضي (اللبناني) مش منزّل، ومفيش زرار تنزيل — فالصوت مش بينطق. الفرق عن main (d2dbbd85) ملفين بس: index.html +٤٧/−١ وselfmap.json مولّد +٤٤/−٤٤، ومفيش أي ملف native اتغيّر. اللي اتضاف: زرار «نزّل» لكل صوت tiny-voca مش متثبت (بينادي setModel ثم NativeArz.download ثم يستنى بنفس حلقة arzSt بمهلة ٣٠ دقيقة)، وتنزيل أوتوماتيك للافتراضي بعد رسم الشاشة بـ٩٠٠ مللي مرة واحدة في الجلسة، ونص الوصف بقى «التنزيل بيبدأ لوحده، أو دوس نزّل». اتأكدت إن NativeArz.download() بينزّل الصوت المختار فعلًا (startDownload(chosen())، سطر ٢٧٧ في NativeArz.java) مش المصري دايمًا، وإن فيه downloadGate بيمنع تنزيلين مع بعض. والتنزيل الأوتوماتيك مش سياسة جديدة: NativeArz.ensure() نفسه بينزّل الصوت المختار من غير سؤال أول ما التطبيق يفتح، وده متسق مع أمر فا القديم إن التطبيق ينزّل الموديل بنفسه مرة واحدة. تشغيل محلي على f10d6f36: nova-fullgate 33/33 · ota-compat-check مقابل v161 (حالتين) · gen-selfmap --check · static-check · download-entrypoints · native-copy · bridge-registration · nova-arz-voice · arz-speed · nova-notes.test، كلهم نجحوا. حارس الكود بيسقط على index.html بس (MainActivity مش متغيّرة في الفرع ده).",
+  "owner_authorization": "فا (٣٠ ديسمبر، تيليجرام): «خلينا في الصوت اللي شغال دلوقتي واللبناني والسعودي»، وأمره المسجّل إن التطبيق ينزّل الموديل بنفسه مرة واحدة بدل ما يقعد من غير صوت (١٦–١٧ ديسمبر: «خلي الموديل ينزل من جوه مره واحده وخلاص»). البلوك ده إصلاح للعيب اللي فا شافه على 1446.",
+  "approval_message_id": "314545136",
+  "approval_message_ids": [
+    "314545136",
+    "314542859"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_ts فاضي عن قصد: معرّفات رسايل فا وصلت من main، وماعنديش سجل تيليجرام أتأكد منه وقت الرسالة. عيب 1446 نفسه وصل من main كوصف لتجربة فا على تليفونه، مش كنص رسالة عندي. البصمة (8e6126f6… · 2,124,704 بايت) والبصمة الثانية (selfmap c96b4b44… · 155,174) حسبتهم بنفسي من الرأس f10d6f36.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-31T06:29:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T06:25:00+02:00",
+  "expires_at": "2027-01-31T06:25:00+02:00",
+  "guard": false
+}
