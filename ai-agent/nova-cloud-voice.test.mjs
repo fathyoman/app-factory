@@ -68,9 +68,10 @@ check(/localStorage\.setItem\('aiGeminiStyle'/.test(page), 'الخانة بتح�
 check(/aiVoiceSeedSulafat/.test(page), 'الصوت الجديد بيتثبّت مرة واحدة على الأجهزة القديمة');
 
 /* ---- offline stays exactly as it was ---- */
-/* The Egyptian voice is the offline default now; it only stays off when the user turned it off. */
-check(/function kemetoneOn\(\)/.test(page) && /v===null\?true:v==='1'/.test(page),
-  'الصوت المصري شغال افتراضيًا ومقفول لو المستخدم قفله');
+/* KemeTone is gone from the app: the three tiny-voca voices replaced it, so the old KemeTone
+   toggle is a stub that never turns on, and the on-device voice is the only offline path. */
+check(/function kemetoneOn\(\)\{return false;\}/.test(page),
+  'KemeTone اتشال — الدالة بقت stub بترجع false');
 check(/window\.NativeTts/.test(fn('speakReply')), 'الصوت الأردني لسه fallback في speakReply');
 check(/Android\.speak\(/.test(fn('speakReply')), 'صوت الموبايل لسه آخر ملاذ');
 
