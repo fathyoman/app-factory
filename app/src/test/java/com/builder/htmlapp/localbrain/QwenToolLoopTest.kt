@@ -140,6 +140,56 @@ class QwenToolLoopTest {
         assertEquals("الأداة اتنفّذت مرة واحدة بس", 1, clock.runs)
     }
 
+    /* ٣١ ديسمبر: الموافقة بقت بتنفّذ. فلو الموديل كرر نفس النداء، الرسالة كانت هتتبعت مرتين. */
+    @Test
+    fun theSameCallTwiceRunsOnce() {
+        val clock = Clock()
+        var asked = 0
+        var step = 0
+        val loop = QwenToolLoop(
+            /* الرد بيطلب نفس الأداة مرتين ورا بعض، وبعدها بيجاوب. */
+            generate = { p -> if (step++ < 2) callClock else "الساعة ٩." },
+            skills = listOf(Approving(clock)),
+            approve = { asked++; Approval.APPROVED },
+            log = {},
+            maxSteps = 6
+        )
+        assertEquals("الساعة ٩.", loop.run("كام الساعة؟"))
+        assertEquals("نداء واحد اتنفّذ، والتاني اتقاله النتيجة الأولى", 1, clock.runs)
+        assertEquals("سؤال واحد بس", 1, asked)
+    }
+
+    @Test
+    fun aSendToolNeverRunsTwiceInOneRequest() {
+        val send = Sender()
+        var asked = 0
+        var step = 0
+        val loop = QwenToolLoop(
+            generate = { p ->
+                if (step++ == 0) sendCall("أ") else sendCall("ب")
+            },
+            skills = listOf(send),
+            approve = { asked++; Approval.APPROVED },
+            log = {},
+            maxSteps = 6
+        )
+        loop.run("ابعت لسلمى")
+        assertEquals("إرسال مرة واحدة بالكتير في الطلب، حتى لو الوسايط اتغيّرت", 1, send.runs)
+    }
+
+    /** أداة إرسال: بتعدّ كام مرة اتنفّذت. */
+    private class Sender : QwenSkill {
+        override val id = "send"
+        override val description = "بيبعت رسالة"
+        var runs = 0
+        override fun needsApproval(args: Map<String, String>) = true
+        override fun execute(args: Map<String, String>): Pair<Boolean, String> { runs++; return true to "اتبعتت" }
+    }
+
+    private fun sendCall(body: String) =
+        "<tool_call>\n<function=send>\n<parameter=args>\n" +
+            "{\"to\":\"سلمى\",\"text\":\"" + body + "\"}\n</parameter>\n</function>\n</tool_call>"
+
     /** أداة بتقول إنها محتاجة موافقة، وبتنفّذ اللي جواها. */
     private class Approving(private val inner: Clock) : QwenSkill {
         override val id = inner.id

@@ -1,5 +1,7 @@
 package com.builder.htmlapp.localbrain
 
+import com.builder.htmlapp.engine.PermissionGate
+
 /**
  * What the owner said about a call that needs permission.
  *
@@ -52,6 +54,13 @@ class QwenToolLoop(
     fun run(task: String): String {
         var step = chat.ask(task)
         var n = 0
+        /* ذاكرة الطلب الواحد: نفس النداء مرتين مايتنفّذش مرتين، والأداة اللي بتغيّر حاجة بره
+           (إرسال/حذف/تغيير جهاز) بتتنفّذ مرة واحدة بالكتير في الطلب — لو الموديل عايز تاني،
+           صاحب الجهاز هو اللي يطلب تاني. من غير ده، الموافقة بقت بتنفّذ، والنداء المكرر بيبعت
+           الرسالة مرتين. */
+        val ran = HashMap<String, String>()
+        val answered = HashMap<String, Approval>()
+        val sideRan = HashSet<String>()
         while (true) {
             when (val out = step) {
                 is QwenStep.Answer -> return out.text
@@ -68,7 +77,7 @@ class QwenToolLoop(
                        بيرجع نداءين في خطوة واحدة، وكان التاني بيتشال بلا ما الموديل يعرف —
                        فالتطبيق بيفتح واتساب ويسكت، وفتحي مستني الاتنين (٣١ ديسمبر). */
                     for (call in out.calls) {
-                        val stopped = runOne(call, n)
+                        val stopped = runOne(call, n, ran, answered, sideRan)
                         if (stopped != null) return stopped
                     }
                     step = chat.next()
@@ -84,7 +93,13 @@ class QwenToolLoop(
      * waiting for the owner's answer **stops the loop**: the request stays unanswered on his screen,
      * and a late tap must not run a tool inside a conversation that has moved on (٣١ ديسمبر).
      */
-    private fun runOne(call: QwenToolCall, step: Int): String? {
+    private fun runOne(
+        call: QwenToolCall,
+        step: Int,
+        ran: MutableMap<String, String>,
+        answered: MutableMap<String, Approval>,
+        sideRan: MutableSet<String>
+    ): String? {
         val args = argsOf(call.arg("args") ?: call.arguments.values.firstOrNull())
         val shown = args.entries.joinToString(", ") { it.key + "=" + it.value }
         val skill = skillMap[call.name]
@@ -93,8 +108,26 @@ class QwenToolLoop(
             chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
             return null
         }
-        if (skill.needsApproval(args)) {
-            when (approve(skill.id + " " + shown)) {
+        val key = call.name + "|" + PermissionGate.fingerprint(args)
+        /* نفس الأداة بنفس الوسايط في نفس الطلب: النتيجة الأولى بتتقال تاني، ومفيش تنفيذ تاني. */
+        ran[key]?.let { first ->
+            log("step $step: repeat of " + call.name + " skipped")
+            chat.toolResult(call.name, "الأداة دي اتنفّذت خلاص في الطلب ده بنفس الوسايط. النتيجة: " + first)
+            return null
+        }
+        val side = skill.needsApproval(args)
+        /* اللي بيغيّر حاجة بره مرة واحدة بس في الطلب، حتى لو الوسايط اتغيّرت. */
+        if (side && sideRan.contains(skill.id)) {
+            log("step $step: second side-effecting call to " + skill.id + " refused")
+            chat.toolResult(call.name,
+                "الأداة «" + skill.id + "» اتنفّذت مرة واحدة خلاص في الطلب ده، ومش هتنفّذها تاني. " +
+                    "لو صاحب الجهاز عايز ينفّذها تاني، يطلبها هو من جديد.")
+            return null
+        }
+        if (side) {
+            /* الموافقة بتتسأل مرة واحدة لكل (أداة، وسايط) في الطلب، والباقي بياخد نفس الجواب. */
+            val answer = answered[key] ?: approve(skill.id + " " + shown).also { answered[key] = it }
+            when (answer) {
                 Approval.DENIED -> {
                     log("step $step: denied " + skill.id)
                     chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة اترفضت.")
@@ -113,6 +146,8 @@ class QwenToolLoop(
             false to ("الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
         }
         log("step $step: " + skill.id + " ok=" + ok)
+        if (side) sideRan.add(skill.id)
+        ran[key] = text
         chat.toolResult(call.name, text)
         return null
     }
