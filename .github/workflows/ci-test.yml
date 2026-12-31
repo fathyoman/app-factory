@@ -1,0 +1,293 @@
+name: CI unit tests
+
+# Free check for pull requests (public repo). It runs the JUnit tests only.
+# Runs on push to main and by hand: no signing secrets, no artifacts. Releases stay manual
+# Push Barrier removed; the remaining CI checks (including Code Guardian) stay enabled.
+# (docs/SHIPPING.md); this job only proves the tree compiles and the tests pass.
+#
+# D1 (٣٠ ديسمبر): كوميت اتدمج على main وci-test عليه كان أحمر (`746bf6c8` / run 2145) وفضل
+# أحمر ٦٦ دقيقة. الوركفلو نفسه مابيمنعش دمج؛ اللي بيمنعه إن الفحص يبقى required على main.
+# عشان كده `merge_group` بقى موجود: مع branch protection، الدمج بيمر من طابور الدمج والفحص
+# بيتشغّل على الشجرة المدمجة **قبل** ما تدخل، مش بعدها.
+#
+# الفحوصات الرخيصة اللي تحت (selfmap · static · entrypoints · guardian · gate) كلها في أمر
+# واحد للاستخدام المحلي: node scripts/ci-preflight.mjs
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# D11: تشغيلين على نفس الفرع بيلخبطوا بعض — واحد بيقيس شجرة والتاني بيقيس نسخة تانية، واللي
+# بيتحسب هو اللي بيخلص الأول. الأحدث هو اللي يهم.
+concurrency:
+  group: ci-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install jq for publish-gate tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+      - name: بوابة توافق الحزمة — إيجابي وسلبي (شرط للدمج)
+        # ٢٧ ديسمبر: الجيل اللي على أجهزة الناس هو اللي بيقبل الحزمة، مش كودنا. الخطوة دي
+        # بتتأكد إن أداة الفحص نفسها شغالة: بتقبل صفحة سليمة، وبترفض v180 (اللي اترفضت على
+        # تليفون فتحي). من غير الحالتين مع بعض، الأداة ممكن تبقى بتقول «تمام» وهي مش فاحصة حاجة.
+        run: |
+          set -e
+          mkdir -p /tmp/ci
+          node scripts/inline-js.mjs ai-agent/index.html /tmp/ci/cur.html > /dev/null
+          unzip -p ota/bundles/Nova-web-v161-b1368.zip nova-web.html > /tmp/ci/v161.html
+          unzip -p ota/bundles/Nova-web-v180-b1370.zip nova-web.html > /tmp/ci/v180.html
+          echo "— إيجابي: الصفحة الحالية لازم تعدّي"
+          node scripts/ota-compat-check.mjs --built /tmp/ci/cur.html --ref v161=/tmp/ci/v161.html --empty
+          echo "— سلبي: v180 لازم تترفض"
+          if node scripts/ota-compat-check.mjs --built /tmp/ci/v180.html --ref v161=/tmp/ci/v161.html --empty; then
+            echo "FATAL: v180 عدّت — الفحص مش بيمسك العيب، ومش هينفع كبوابة."
+            exit 1
+          fi
+          echo "الحالتين صح: سليمة بتعدّي، وv180 بتترفض."
+      - name: Self-map matches the code (fails when a screen, button, bridge or permission is not in it)
+        run: node scripts/gen-selfmap.mjs --check
+      - name: Code guardian tests (the gate's own rules, on fixtures)
+        run: |
+          node tools/code-guardian/guardian.test.mjs
+          node tools/code-guardian/gate.test.mjs
+      - name: حارس الكود على الشجرة — الحارس نفسه، مش تستاته
+        # الحارس كان بيتشغّل بالإيد بس (بيقول كده في تقريره: «مش مربوط بـ CI لسه»).
+        # الخطوة دي بتشغّله على كل PR وكل دفعة على main: أي ملف محمي اتغيّر من غير إذن = أحمر.
+        # مخرج الأمر نفسه كان 0 على main وقت الإضافة.
+        run: node tools/code-guardian/guardian.mjs check
+      - name: الفحص الثابت — اسم بلا تعريف · وسائط غلط · ملف بلا مستدعي
+        # أربع مرات في يوم واحد طلعت شجرة مابتكومپايالش أو كود مش موصول، وكل مرة الـCI هو اللي
+        # مسكها. الخطوة دي بتشوف اللي kotlinc المحلي مش شايفه قبل الدفع. متأكد إنها بتعض:
+        # على b990de51 بتطلع «RamGate بلا تعريف» و«shouldStart معرّفة بـ4 وبتتنادى بـ5» وبتفشل.
+        run: node scripts/static-check.mjs .
+      - name: جرد مداخل التنزيل — مدخل جديد مش في الجرد يفشل البناء
+        # التستات على الدالة الخالصة لوحدها مش كفاية: لازم الطبقة اللي فوقها، وأي مدخل جديد
+        # للخدمة (أمر، زر، استكمال، رجوع شبكة، أو أي حاجة جديدة) لازم يبان في الجرد.
+        run: node scripts/download-entrypoints.mjs .
+      - name: Web logic and privacy tests (every test file)
+        # D10 (٣٠ ديسمبر): القايمة بتيجي من git مش من `ls` مع استثناء بالاسم، والملفين اللي
+        # محتاجين Chrome بيتشغّلوا في خطوة المتصفح. أي ملف على القرص مش في القايمة بيفشل الخطوة.
+        run: |
+          set -e
+          mapfile -t tests < <(git ls-files 'ai-agent/*.test.mjs' | grep -vE 'ai-agent/(diag-states|voice-scope)\.test\.mjs$')
+          on_disk=$(ls ai-agent/*.test.mjs | grep -vE '(diag-states|voice-scope)\.test\.mjs$' | wc -l)
+          if [ "${#tests[@]}" -ne "$on_disk" ]; then
+            echo "FATAL: ${#tests[@]} ملف في القايمة و$on_disk على القرص — فيه ملف مش متتبَّع أو العكس"
+            exit 1
+          fi
+          printf 'تشغيل %d ملف اختبار\n' "${#tests[@]}"
+          node --test "${tests[@]}"
+      - name: Recall-log upgrade check (a 1299 database loses its raw questions)
+        # الخصوصية بند: الجدول اللي نزل في 1299 كان بيخزّن نص السؤال، والترقية لازم تمسحه.
+        # السكربت بيبني قاعدة بالشكل القديم وبيطبّق نفس SQL الترقية من SqliteMemoryStore.kt.
+        run: python3 qa/recall-migration/run.py
+
+      - name: Recall bench (30 answerable questions and 10 that must be refused)
+        # رقم مش رأي: نسبة السطر الصح في أول ٣ نتايج، ونسبة الرد اللي فيه النص الصح، وأي سؤال
+        # معندوش إجابة بيرد عليه بسطر مالوش علاقة بيفشل الخطوة.
+        run: node qa/recall-bench/run.mjs
+
+      - name: Browser harness (needs Chrome; skipped with exit 2 when there is none)
+        # D9 (٣٠ ديسمبر): الرمز اللي كان بيتاخد هو رمز آخر أمر بيفشل، ففشل حقيقي في diag-states
+        # كان بيتغطى لو voice-scope خرج بعده بـ2 («مفيش Chrome») والخطوة تبقى خضرا.
+        run: |
+          set +e
+          node ai-agent/diag-states.test.mjs; d=$?
+          node ai-agent/voice-scope.test.mjs; v=$?
+          set -e
+          echo "diag-states exit $d · voice-scope exit $v"
+          for code in "$d" "$v"; do
+            if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit "$code"; fi
+          done
+          echo 'skipped: no Chrome on this runner'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Egyptian front-end rules + token map (KemeTone, desktop, no espeak needed)
+        # ج و ق في جملة واحدة لازم يطلعوا ɡ و ʔ. لو الخطوة دي فشلت، الصوت هيتكلم فصحى وهو شكله شغال.
+        run: |
+          qa/kemetone-g2p/run.sh
+          qa/kemetone-voice/run.sh
+          qa/kemetone-numbers/run.sh
+          qa/kemetone-download/run.sh
+          # الصوت المصري كان بيشتغل شوية ويقف: الانتظار ده هو اللي بيمنع قطع آخر الكلام
+          qa/playback-drain/run.sh
+          qa/speed-factor/run.sh
+      - name: Egyptian voice phonemiser, built from the pinned fork and asked the exact IPA
+        # المسار القديم بياخد espeak من sherpa، والـsherpa مفيهوش صوت arz، فبيرد بالفصحى. الخطوة دي بتبني
+        # الـfork المثبّت وتتأكد إن الشيم بيرد بـarz وبالـIPA الصح حرف بحرف.
+        run: |
+          bash qa/arz/run.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Ensure Android SDK packages
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then
+            yes | "$SM" --licenses > /dev/null
+            "$SM" "platforms;android-34" "build-tools;34.0.0"
+          elif command -v sdkmanager > /dev/null 2>&1; then
+            yes | sdkmanager --licenses > /dev/null
+            sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          else
+            echo "sdkmanager is not on this image; the runner already carries android-34 and build-tools 34.0.0, so the build below is the check"
+          fi
+      - name: Prepare the web assets the way the build does
+        run: |
+          set -e
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          scripts/prepare-www.sh "$((GITHUB_RUN_NUMBER + OFF))"
+      - name: Unit tests
+        run: |
+          set -e
+          # الكوتلن في engine/tts بيستدعي جافا من native-tts (TinyVocaArabicPhonemizer بينادي
+          # KemetoneDiacritizer وTinyVocaPhones/Symbols). الخطوة دي كانت بتفشل على
+          # «Unresolved reference: KemetoneDiacritizer» لأن النسخ كان بعد التستات.
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          for f in TinyVocaText TinyVocaRules TinyVocaLexicon TinyVocaLexiconSa TinyVocaFrontend TinyVocaSymbols TinyVocaPhones TinyVocaOrt; do
+            cp "native-tts/$f.java" "app/src/main/java/com/builder/htmlapp/tts/$f.java"
+          done
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          # ٣١ ديسمبر: كل مرة gradle يفشل هنا، السبب بيضيع — عارض GitHub بيوري آخر ~٣٨٠ سطر
+          # والـstack trace بيغطّى على سطور `e:`/`error:`. بنطبع أول ٤٠ سطر خطأ بنفسنا.
+          set +e
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC 2>&1 | tee /tmp/gradle-test.log
+          st=${PIPESTATUS[0]}
+          set -e
+          if [ "$st" -ne 0 ]; then
+            echo "----- أول سطور الخطأ من gradle -----"
+            grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong' /tmp/gradle-test.log | head -40 || true
+            echo "----- آخر ٤٠ سطر -----"
+            tail -40 /tmp/gradle-test.log || true
+          fi
+          exit "$st"
+      # الموديل ٢٧ ميجا بيتنزّل من huggingface، والـrate limit هناك (429) وقّع الخطوة دي مرتين على
+      # كوميتات سليمة. الكاش بيلغي التنزيل المتكرر، و`qa/tiny-voca/run.sh` بيفحص الحجم والبصمة
+      # المثبّتين بعد ما يقرا من الكاش برضه — يعني الكاش مش بيتخطى التحقق، بيلغي الشبكة بس.
+      - name: Cache the pinned 27 MB voice model
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.cache/tiny-voca
+          key: tiny-voca-f3099dc042bfb9c6
+
+      - name: The Egyptian voice's graph, really run (the pinned 27 MB model, cached)
+        # الـadapter بيتشغّل على الـgraph الحقيقي: عيّنات راجعة، مش صمت، ونفس العيّنات في تشغيل تاني.
+        env:
+          TINY_VOCA_CACHE: ${{ github.workspace }}/.cache/tiny-voca
+        run: |
+          set -e
+          bash qa/tiny-voca/run.sh
+
+      - name: Compile optional Arabic offline voice wiring
+        run: |
+          set -e
+          mkdir -p app/src/main/java/com/builder/htmlapp app/src/main/java/com/k2fsa/sherpa/onnx
+          # Pinned by tag and checked: the clone is a build input like any other pinned download.
+          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          test "$(git -C /tmp/sherpa-src describe --tags --exact-match 2>/dev/null)" = "v1.12.14" || { echo "sherpa-onnx is not at v1.12.14"; exit 1; }
+          test -f /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/OfflineTts.java || { echo "sherpa-onnx java api missing"; exit 1; }
+          cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
+          cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
+          cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          # The Egyptian voice's Java side: the shim's bridge and the phone-side speaker. Compiled
+          # here so a Kotlin/Java mismatch is a red build, not a crash on the phone.
+          cp native-tts/ArzPhon.java app/src/main/java/com/builder/htmlapp/ArzPhon.java
+          cp native-tts/NativeG2P.java app/src/main/java/com/builder/htmlapp/NativeG2P.java
+          cp native-tts/NativeArz.java app/src/main/java/com/builder/htmlapp/NativeArz.java
+          cp native-tts/WakeMic.java app/src/main/java/com/builder/htmlapp/WakeMic.java
+          cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
+          # TinyVocaOrt بينادي الملفات دي (phonemizer + lexicon + frontend)، فلازم يتنقلوا معاه وإلا البناء يفشل
+          cp native-tts/TinyVocaText.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaText.java
+          cp native-tts/TinyVocaRules.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaRules.java
+          cp native-tts/TinyVocaLexicon.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexicon.java
+          cp native-tts/TinyVocaLexiconSa.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexiconSa.java
+          cp native-tts/TinyVocaFrontend.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaFrontend.java
+          cp native-tts/TinyVocaSymbols.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaSymbols.java
+          cp native-tts/TinyVocaPhones.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaPhones.java
+          # The speaker's drain and the speed line are called from NativeArz; without them this
+          # compile step fails on files the release build has shipped since 1298.
+          cp native-tts/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/PlaybackDrain.java
+          cp native-tts/KemetoneG2P.java app/src/main/java/com/builder/htmlapp/KemetoneG2P.java
+          cp native-tts/KemetoneVoice.java app/src/main/java/com/builder/htmlapp/KemetoneVoice.java
+          cp native-tts/KemetoneNumbers.java app/src/main/java/com/builder/htmlapp/KemetoneNumbers.java
+          cp native-tts/KemetoneEngine.java app/src/main/java/com/builder/htmlapp/KemetoneEngine.java
+          # The Egyptian diacritizer and the sentence splitter are called from NativeArz and
+          # KemetoneEngine; without them this compile step fails on files the release build ships.
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneSpeechText.java app/src/main/java/com/builder/htmlapp/KemetoneSpeechText.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          cp native-tts/KemetoneTts.java app/src/main/java/com/builder/htmlapp/KemetoneTts.java
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
+          cp native-tts/KemetonePost.java app/src/main/java/com/builder/htmlapp/KemetonePost.java
+          cp native-tts/KemetoneProof.java app/src/main/java/com/builder/htmlapp/KemetoneProof.java
+          cp native-tts/SpeedFactor.java app/src/main/java/com/builder/htmlapp/SpeedFactor.java
+          gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+      - name: Verify APK packages the wireless-pairing native library
+        run: |
+          set -e
+          gradle :app:assembleDebug --no-daemon --stacktrace
+          python3 - <<'PY'
+          import zipfile
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          required = [
+              "lib/arm64-v8a/libspake2.so",
+              "lib/x86_64/libspake2.so",
+          ]
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+          missing = [name for name in required if name not in names]
+          if missing:
+              raise SystemExit("APK is missing required pairing libraries: " + ", ".join(missing))
+          print("APK includes libspake2.so for arm64-v8a and x86_64")
+          PY
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              r = ET.parse(p).getroot()
+              t += int(r.get('tests', 0)); f += int(r.get('failures', 0)); e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
+          print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
+          PY
+
+      # ٣١ ديسمبر: عارض لوج GitHub بيقص آخر ~٤٠٠ سطر والـstack trace بيغطّى على سطور الخطأ،
+      # وكل دورة كانت بتكلّف ٥ دقايق عشان نعرف السبب. الخطوة دي بتطبع اللوج اللي الـtee كتبه.
+      - name: اطبع سبب فشل gradle (لما الـunit tests تفشل)
+        if: failure()
+        run: |
+          # ٣١ ديسمبر: عارض لوج GitHub بيوري أول ~٣٠ سطر من الخطوة بس. عشان كده سطور الخطأ
+          # بتتطبع الأول، والـtail بعده — الأولوية إن السبب يبان مش إن الذيل يبان.
+          echo "----- سطور الخطأ -----"
+          grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong|Execution failed for task' /tmp/gradle-test.log 2>/dev/null | head -40 || echo "مفيش سطور خطأ مطابقة"
+          echo "----- gradle-test.log: آخر ٤٠٠ سطر -----"
+          tail -400 /tmp/gradle-test.log 2>/dev/null || echo "مفيش /tmp/gradle-test.log — الخطوة اللي قبله ماكتبتوش"
