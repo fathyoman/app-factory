@@ -26,6 +26,9 @@ class GgufBrainModelClient(
         @JvmStatic
         fun forContext(context: Context): GgufBrainModelClient {
             val app = context.applicationContext
+            /* تذكرة جيل جديدة لكل طلب: من غيرها أي إلغاء سابق بيسيب تذكرة ميتة والطلب ده يفشل
+               فورًا. مش جوه generate نفسها عشان حلقة الأدوات مايتلغاش إلغاء وسطها (٣١ ديسمبر). */
+            GgufBrain.beginGeneration()
             return GgufBrainModelClient { system, user ->
                 GgufBrain.manager(app).generate(system, user)
             }

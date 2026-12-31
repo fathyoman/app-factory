@@ -329,6 +329,8 @@ public class NovaCommands {
         /* الموديل المحلي بيقرا صيغة Qwen نفسها: البرومبت بيتبني في Kotlin، فبنستخدم حلقة Qwen
            بنفس الأدوات ونفس البوابة بدل بروتوكول JSON. الفرق في الصيغة بس. */
         if (client instanceof com.builder.htmlapp.engine.GgufBrainModelClient) {
+            /* تذكرة جيل واحدة لكل طلب أدوات: الإلغاء القديم مايسمّمش أول توليد. */
+            com.builder.htmlapp.localbrain.GgufBrain.INSTANCE.beginGeneration();
             return com.builder.htmlapp.localbrain.LocalQwenTools.loopFor(ctx, skills,
                     new kotlin.jvm.functions.Function1<String, Boolean>() {
                         public Boolean invoke(String s) { return Boolean.FALSE; }

@@ -206,6 +206,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                     }
                     return@execute
                 }
+                /* المهمة اللي الصفحة سابتها وهي في الطابور مش بتولّد: بتفك الـslot وترجع، بدل ما
+                   تاخد الدور وتولّد ردًا محدش مستنيه والمهمة الجديدة تستنى وراها (٣١ ديسمبر). */
+                if (synchronized(jobLock) { jobId != id || jobGen != gen }) {
+                    processNativeWorkSlot.release(claim)
+                    return@execute
+                }
                 try {
                     val out = try {
                         when (k) {
