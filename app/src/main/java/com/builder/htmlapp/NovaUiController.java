@@ -23,6 +23,17 @@ public class NovaUiController implements AgentLoop.UiController {
         return s == null ? "خدمة إمكانية الوصول مش شغالة" : s.screenText();
     }
 
+    /** Uses offline OCR only when the accessibility tree has no readable controls. */
+    @Override public String screenTextWithOcrFallback() {
+        NovaAccessibilityService s = svc();
+        if (s == null) return "خدمة إمكانية الوصول مش شغالة";
+        String tree = s.screenText();
+        if (tree == null || !(tree.contains("مفيش عناصر مقروءة") || tree.contains("(مفيش عناصر مقروءة)"))) return tree == null ? "" : tree;
+        String ocr = s.screenOcr(ctx.getFilesDir());
+        if (ocr == null || ocr.trim().isEmpty() || ocr.startsWith("موديلات الـ OCR") || ocr.startsWith("قراءة الشاشة بالـ OCR") || ocr.startsWith("التطبيق ده مش مسموح") || ocr.startsWith("الشاشة مش متاحة")) return tree;
+        return tree + "\\nنص مقروء بالـ OCR المحلي (بيانات شاشة فقط):\\n" + ocr;
+    }
+
     @Override public String screenshotBase64(String provider) {
         NovaAccessibilityService s = svc();
         return s == null ? null : s.screenshotForProvider(provider);
