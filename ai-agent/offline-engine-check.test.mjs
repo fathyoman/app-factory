@@ -29,6 +29,8 @@ function run(status, answer) {
     /* البرومبت الحقيقي بييجي من personaLead (اللي بتحقن الخريطة). الهارنس ده بيقيس مسار
        الفحص نفسه، فبنديله نص ثابت — وجود الخريطة في البرومبت مقيس في nv-self.test.mjs. */
     personaLead: () => 'أنت نوفا.',
+    nvLocalShortLead: () => 'أنت نوفا.',
+    nvLocalShortSys: () => 'أنت نوفا.',
     offlineJob: async () => answer,
   };
   vm.createContext(sb);

@@ -1,0 +1,35 @@
+{
+  "id": "AUTH-2026-12-31-local-prompt-short",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "ai-agent/selfmap.json",
+    "SELF.md",
+    "ai-agent/persona-paths.test.mjs",
+    "ai-agent/local-prompt-one-list.test.mjs",
+    "ai-agent/selfmap-kernel.test.mjs",
+    "ai-agent/selfmap-preroute.test.mjs",
+    "ai-agent/brain-prove-load.test.mjs",
+    "ai-agent/offline.test.mjs",
+    "ai-agent/offline-engine-check.test.mjs"
+  ],
+  "accept": {
+    "ai-agent/index.html": "1a70d20c1a48f5c59c243c2779fe539346dd3ef20ef667a14c0cb586a68688f4",
+    "ai-agent/selfmap.json": "f575b6116fada915c6a1745a8eb3c6bfead7ee5709b688eeeabc52de0591f4ac",
+    "SELF.md": "bfeb7bfe26bd28f7d20ba57b0c1f3df7ff6d6d9959e4536bb2412dbcbdc1d6af",
+    "ai-agent/persona-paths.test.mjs": "1b1edd24a9d6c3221adf91a96ce979fd1dec5ef8d672761edd88fb9f90acc2ec",
+    "ai-agent/local-prompt-one-list.test.mjs": "a77e777dfea78bd9680fb4ae7d08ea8b87703fb2154ab4247d8c7d5eee89fd8d",
+    "ai-agent/selfmap-kernel.test.mjs": "8d2fbd339a44d2e6f0f2da60a6f3faa0c350159bd3011286fb632d6a950a5011",
+    "ai-agent/selfmap-preroute.test.mjs": "e2ba87c13362102532e0554ed466c80cfe6c8fbe8a0135cacee38f622255a36c",
+    "ai-agent/brain-prove-load.test.mjs": "08a872b4b95d046ae4bd166cb149d48291f3c91eb91ce5ddd7b4c73f681ddc8e",
+    "ai-agent/offline.test.mjs": "6243563d3508a73230e09b611ecc65b1c2af09561c32d7abf7b0bece15e5150c",
+    "ai-agent/offline-engine-check.test.mjs": "169763119872cc57fbaaf8653a535e27174a3dad40e591b41e71183a3546dc38"
+  },
+  "reason": "فرع fix/local-prompt-short-20261231 من main 263f5040. البرومبت المحلي المختصر بس (<=400 توكن، دور تاريخ واحد 200 حرف) للمسارات المحلية؛ المسار السحابي زي ما هو. سبب التغيير: برومبت ~2100 توكن عند 7.6 توكن/ث على Helio G81 = ~280 ثانية قبل أول رد، والمطلوب أقل من 60. التغييرات الأصلية (كوتلن/ C / الثريدز) مسيبة على فرع fix/local-model-prompt-20261231 (PR #181) لحد القياس على الجهاز.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك (رسالة main 3:24 م: «PR جديد للصفحة بس»)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-31T15:24:00+02:00",
+  "expires_at": "2027-01-07T23:59:59+02:00"
+}

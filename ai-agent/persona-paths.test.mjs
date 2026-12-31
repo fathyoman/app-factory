@@ -74,7 +74,21 @@ function sites() {
   return out;
 }
 
-test('كل نداء للموديل بيعدي على personaLead', () => {
+/* ٣١ ديسمبر (فا على ١٤٤٩): المسار المحلي بقى له برومبت مختصر بالعمد — شخصية ٤ سطور + ٥ أدوات
+   + دور واحد — عشان أول رد محلي يخلص قبل المهلة. السحابي لسه لازم يعدّي على personaLead.
+   الفحص بقى: كل نداء إما personaLead (سحابي) أو البرومبت المحلي المختصر، ومفيش حاجة تالتة. */
+function resolvesToShort(arg, idx) {
+  const name = arg.trim().split(/[^A-Za-z0-9_$]/)[0];
+  if (!name) return false;
+  if (arg.includes('nvLocalShortSys(') || arg.includes('nvLocalShortLead(')) return true;
+  const decl = new RegExp('(?:var|let|const)\\s+' + name + '\\s*=');
+  const m = decl.exec(html.slice(Math.max(0, idx - 4000), idx));
+  if (!m) return false;
+  const tail = html.slice(Math.max(0, idx - 4000) + m.index, idx);
+  return tail.includes('nvLocalShortSys(') || tail.includes('nvLocalShortLead(');
+}
+
+test('كل نداء للموديل بيعدي على personaLead أو على البرومبت المحلي المختصر', () => {
   const bad = [];
   for (const s of sites()) {
     if (s.kind === 'books') continue;
@@ -82,9 +96,27 @@ test('كل نداء للموديل بيعدي على personaLead', () => {
       bad.push({ line: s.line, why: 'نص حرفي', arg: s.arg.slice(0, 60) });
       continue;
     }
-    if (!resolvesToPersona(s.arg, s.idx)) bad.push({ line: s.line, why: 'مش personaLead', arg: s.arg.slice(0, 60) });
+    if (resolvesToPersona(s.arg, s.idx)) continue;
+    if (resolvesToShort(s.arg, s.idx)) continue;
+    bad.push({ line: s.line, why: 'مش personaLead ولا البرومبت المختصر', arg: s.arg.slice(0, 60) });
   }
   assert.deepEqual(bad, [], JSON.stringify(bad, null, 1));
+});
+
+test('البرومبت المحلي المختصر: أقل من ٦٠٠ حرف، فيه اسم نوفا وسطر الأدوات', () => {
+  const at = html.indexOf('function nvLocalShortLead(');
+  assert.ok(at > 0, 'nvLocalShortLead مش موجودة');
+  const lead = html.slice(at, html.indexOf('function nvLocalShortTools('));
+  assert.ok(lead.includes('إنت نوفا'), 'البرومبت المختصر مافيهوش اسم نوفا');
+  const tAt = html.indexOf('function nvLocalShortTools(');
+  const tools = html.slice(tAt, html.indexOf('function nvLocalShortSys('));
+  assert.ok(tools.includes('{"tool"'), 'سطر الأدوات مش في البرومبت المختصر');
+  assert.ok(/slice\(0,5\)/.test(tools), 'سطر الأدوات مش محدود بخمسة');
+});
+
+test('مفيش نداء محلي بياخد البرومبت الطويل', () => {
+  const long = /offlineJob\(\s*'ask'\s*,\s*(personaLead\(\)|nvLocalSys\()/;
+  assert.ok(!long.test(html), 'فيه نداء محلي لسه بياخد personaLead/nvLocalSys الطويل');
 });
 
 test('كل نداء كتب معلّم بسطر يوضّح إنه محرك JSON', () => {
@@ -101,12 +133,14 @@ test('nvPlanUI بيبعت personaLead مع التقرير (اتكشف في v138)
   assert.ok(body.includes("nvAsk(personaLead()"), 'nvPlanUI بيروح للموديل من غير هوية');
 });
 
-test('المسارين اللي اتكشفوا (nvCatProve وnvBrainProbe) على personaLead', () => {
+test('المسارين اللي اتكشفوا (nvCatProve وnvBrainProbe) على البرومبت المحلي المختصر', () => {
+  /* ٣١ ديسمبر: الاتنين مسار محلي (فحص ذاتي)، فبياخدوا البرومبت المختصر — مش personaLead الكامل. */
   for (const name of ['nvCatProve', 'nvBrainProbe']) {
     const i = html.indexOf('function ' + name + '(');
     assert.ok(i > 0, name + ' مش موجود');
     const body = html.slice(i, i + 1400);
-    assert.ok(body.includes('personaLead()'), name + ' رجع لبرومبت حرفي');
+    assert.ok(body.includes('nvLocalShortLead()'), name + ' رجع لبرومبت حرفي');
+    assert.ok(!body.includes('personaLead()'), name + ' لسه بياخد البرومبت الطويل');
   }
 });
 

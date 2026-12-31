@@ -29,6 +29,9 @@ function run(statusSeq, loadReply) {
     catMsg: (id, m) => calls.push('msg:' + m),
     catRefresh: () => calls.push('refresh'),
     personaLead: () => '',
+    /* ٣١ ديسمبر: nvCatProve بقى بينادي البرومبت المحلي المختصر زي باقي المسارات المحلية. */
+    nvLocalShortLead: () => 'إنت نوفا، مساعدة فتحي على موبايله.',
+    nvLocalShortSys: () => 'إنت نوفا، مساعدة فتحي على موبايله.',
     localBudget: () => ({}),
     offlineJob: () => { calls.push('ask'); return Promise.resolve({ ok: true, text: 'أه' }); },
     brainB: () => ({
