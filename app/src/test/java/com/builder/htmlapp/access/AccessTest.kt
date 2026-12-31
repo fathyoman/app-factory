@@ -158,7 +158,11 @@ class BridgeTest {
     @Test
     fun everyTileThatChangesThePhoneHasAnUndoThatChangesItBack() {
         // Read-only tiles are the only ones allowed to say there is nothing to undo.
-        val readOnly = setOf("appops", "activities", "files", "device", "autostart", "log", "wifi", "terminal")
+        val readOnly = setOf(
+            "appops", "activities", "files", "device", "autostart", "log", "wifi", "terminal",
+            // ٣١ ديسمبر: أدوات بتقرا بس — محلل الرام وسجل الفحص والفحص الذاتي — بتقول «مفيش تغيير» وهي محقة.
+            "ram", "selflog", "selftest"
+        )
         for (t in Labs.ALL) {
             if (t.id in readOnly) {
                 assertTrue("${t.id} is read-only", t.undo.contains("مفيش") || t.undo.contains("مفيش تغيير"))
@@ -171,7 +175,8 @@ class BridgeTest {
     @Test
     fun tilesThatNeedAPackageSaySo() {
         val withArg = Labs.ALL.filter { it.argRequired }.map { it.id }.toSet()
-        assertEquals(setOf("appops", "installer", "activities", "freeze"), withArg)
+        // force_stop بيقفل تطبيق بتختاره، فمحتاج اسم الحزمة زي freeze بالظبط.
+        assertEquals(setOf("appops", "installer", "activities", "force_stop", "freeze"), withArg)
         for (t in Labs.ALL.filter { it.argRequired }) {
             assertTrue("${t.id} needs a hint for what to type", t.argHint.isNotBlank())
         }
