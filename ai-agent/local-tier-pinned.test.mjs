@@ -39,9 +39,19 @@ test('ملكية المدير تحت القفل، وتغيير التير بيق
 });
 
 test('فشل الذاكرة مايعملش حلقة على نفس التير، واختيار المالك مايتغيّرش', () => {
-  assert.ok(brain.includes('oomTier'), 'مفيش تسجيل لتير فشل بالذاكرة');
-  assert.ok(brain.includes('smallerPresent('), 'مفيش نزول لتير أصغر');
+  assert.ok(brain.includes('OomExclusions('), 'مفيش تسجيل لكل تير فشل بالذاكرة');
+  assert.ok(brain.includes('altPresent('), 'مفيش نزول لتير أصغر');
   assert.ok(brain.includes('owner choice kept'), 'مفيش تسجيل للنزول');
+  /* ٣١ ديسمبر (بيان): موديل الكتالوج مش من التلاتة المثبتين — لازم يكون في القايمة اللي بننزل
+     منها، وإلا الرفض بيقول إن كل التيرات فشلت وهي ما اتجربتش. */
+  const pool = brain.slice(brain.indexOf('private fun pool('), brain.indexOf('private fun altPresent('));
+  assert.ok(pool.includes('catalogPin(app)'), 'موديل الكتالوج مش في قايمة التيرات');
+  assert.ok(brain.includes('noTierReason('), 'سبب الرفض مش حقيقي (مفيش تفريق بين مستبعدين ومفيش مكتمل)');
+  assert.ok(brain.includes('clearOomExclusions()'), 'اختيار المالك مابيمسحش استبعادات الذاكرة');
+  assert.ok(brain.includes('retryDue('), 'مفيش إعادة محاولة محدودة بعد مهلة');
+  /* «المحرك علّق» حالة مختلفة عن «فيه موديل تاني شغال»، والمرجع بيتحفظ. */
+  assert.ok(brain.includes('RetiringManager('), 'مرجع المدير المتقاعد مش محفوظ');
+  assert.ok(brain.includes('fun hungMessage()'), 'مفيش رسالة «المحرك علّق»');
   const mgr = readFileSync(new URL('../app/src/main/java/com/builder/htmlapp/localbrain/LocalBrainManager.kt', import.meta.url), 'utf8');
   assert.ok(mgr.includes('var lastFailureKind'), 'نوع الفشل مش متسجل — مفيش طريقة نعرف إنه OOM');
 });
