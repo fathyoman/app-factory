@@ -66,8 +66,10 @@ if (ex !== 'recall') { bad('المثال ماختارش أداة من الدور
 if (nvRouteExample([], '') !== 'capabilities') { bad('قايمة فاضية مارجعتش مثال آمن'); } else ok('قايمة فاضية → capabilities');
 
 /* ---------- الربط في الصفحة ---------- */
-if (!PAGE.includes("_nvLr.names)+((selfKernel())")) { bad('نداء nvLocalSys مابيبعتش قايمة الدور'); }
-else ok('نداء nvLocalSys بيبعت قايمة الدور');
+/* ٣١ ديسمبر: المسار المحلي بقى بيستخدم البرومبت المختصر nvLocalShortSys — والقايمة اللي
+   بتوصله هي قايمة الدور، مش قايمة TOOLS. */
+if (!PAGE.includes('nvLocalShortSys(text,_nvLr.names)')) { bad('نداء البرومبت المحلي مابيبعتش قايمة الدور'); }
+else ok('نداء البرومبت المحلي (nvLocalShortSys) بيبعت قايمة الدور');
 
 if (PAGE.includes('{"tool":"\'+_nvLr.names[0]+\'"')) { bad('مثال النداء لسه names[0]'); }
 else if (!PAGE.includes("nvRouteExample(_nvLr.names,text)")) { bad('مثال النداء مابيستخدمش nvRouteExample'); }
