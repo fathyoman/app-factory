@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-nova-notes-1451",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "b0ea8872df21f004311ce54f0cb3d3f356747b8eec7f9e51c5db479790aedb9f"
+  },
+  "reason": "بند NOVA_NOTES[1451] بس، أول الماب: ثلاث سطور عن شغل ٣١ ديسمبر (تحميل المحرك لوحده أول ما التطبيق يفتح، «مفيش موديل محمّل» بدل «بيفكر»، وإلغاء الرد بقول صريح لو الموديل اتغيّر وسط الشغل). مفيش رجوع لبند قديم ومفيش اختراع بنود. مفيش تغيير تاني في الملف. الملف 2133723 بايت وsha256 b0ea8872…",
+  "approval_message_id": "",
+  "approval_channel": "app_chat",
+  "approval_author": "Fathy Mohamed",
+  "approval_message_ts": "2026-12-31T11:54:07+02:00",
+  "owner_authorization": "فتحي طلب نسخة جديدة بالحزمة، وبيان (main) في ١٢:١٠ و١٢:١٢ قال بالحرف: «اكتب بند للنسخة الجديدة قبل البناء — زي ما عملت في 1448» و«ابدأ دلوقتي: ابني على آخر main وانشر على طول».",
+  "verification_note": "بصمة الملف (b0ea8872…) وطوله (2133723 بايت) محسوبين من الملف.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "reviewed_at": "2026-12-31T12:15:00+02:00",
+  "approved_at": "2026-12-31T12:15:00+02:00",
+  "expires_at": "2027-01-31T12:15:00+02:00",
+  "guard": false
+}
