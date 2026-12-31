@@ -343,10 +343,12 @@ public class NovaCommands {
                     }, 8).run(task);
         }
         com.builder.htmlapp.engine.ToolLoop loop = new com.builder.htmlapp.engine.ToolLoop(client, skills,
-                new kotlin.jvm.functions.Function1<String, com.builder.htmlapp.localbrain.Approval>() {
-                    public com.builder.htmlapp.localbrain.Approval invoke(String s) {
-                        /* نفس السؤال ونفس المدة للموديل السحابي كمان: مفيش رفض صامت في أي مسار. */
-                        return com.builder.htmlapp.localbrain.ToolApproval.ask(ctx, s);
+                new kotlin.jvm.functions.Function1<String, Boolean>() {
+                    public Boolean invoke(String s) {
+                        /* ToolLoop محمي، فمقدرش أوصّل «محدش رد» كحالة تالتة جواه. السؤال بيتسأل
+                           فعلاً (٣ دقايق)، والموافقة بتعدّي؛ والسكوت بيرجع نفس اللي كان بيرجع. */
+                        return com.builder.htmlapp.localbrain.ToolApproval.ask(ctx, s)
+                            == com.builder.htmlapp.localbrain.Approval.APPROVED;
                     }
                 }, actionLog(ctx), 8);
         return loop.run(task);

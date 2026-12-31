@@ -1,7 +1,6 @@
 package com.fathyoman.appfactory
 
 import com.builder.htmlapp.engine.*
-import com.builder.htmlapp.localbrain.Approval
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -37,7 +36,7 @@ class ToolLoopEmptyResultTest {
     fun emptySuccessIsNotRecordedAsOk() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(Empty()), { Approval.APPROVED }, log).run("اعمل الحاجة")
+        ToolLoop(m, listOf(Empty()), { true }, log).run("اعمل الحاجة")
         assertEquals(ActionLog.Outcome.INCONCLUSIVE, log.last(1)[0].outcome)
     }
 
@@ -45,7 +44,7 @@ class ToolLoopEmptyResultTest {
     fun emptySuccessIsToldToTheModelAsNotEvidence() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(Empty()), { Approval.APPROVED }, log).run("اعمل الحاجة")
+        ToolLoop(m, listOf(Empty()), { true }, log).run("اعمل الحاجة")
         // السؤال اللي الموديل شافه بعد الأداة لازم يقول له إن الفاضي مش دليل.
         assertTrue(m.seen.size >= 2)
         assertTrue(m.seen[1].contains("مش دليل"))
@@ -56,7 +55,7 @@ class ToolLoopEmptyResultTest {
     fun aToolThatDeclaresItselfSilentKeepsOk() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(Empty(silent = true)), { Approval.APPROVED }, log).run("اعمل الحاجة")
+        ToolLoop(m, listOf(Empty(silent = true)), { true }, log).run("اعمل الحاجة")
         assertEquals(ActionLog.Outcome.OK, log.last(1)[0].outcome)
     }
 
@@ -69,7 +68,7 @@ class ToolLoopEmptyResultTest {
             override val description = "بتفشل من غير نص"
             override fun execute(args: Map<String, String>): Pair<Boolean, String> = false to ""
         }
-        ToolLoop(m, listOf(failing), { Approval.APPROVED }, log).run("اعمل الحاجة")
+        ToolLoop(m, listOf(failing), { true }, log).run("اعمل الحاجة")
         assertEquals(ActionLog.Outcome.FAILED, log.last(1)[0].outcome)
     }
 
@@ -77,7 +76,7 @@ class ToolLoopEmptyResultTest {
     fun aNormalResultIsStillOk() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"time","args":{}}""", """{"final":"الساعة 12"}""")
-        ToolLoop(m, listOf(ClockTool { "12:00" }), { Approval.DENIED }, log).run("الوقت كام")
+        ToolLoop(m, listOf(ClockTool { "12:00" }), { false }, log).run("الوقت كام")
         assertEquals(ActionLog.Outcome.OK, log.last(1)[0].outcome)
         assertTrue(m.seen[1].contains("12:00"))
     }
@@ -94,7 +93,7 @@ class ToolLoopEmptyResultTest {
     fun aPageWithNoTextIsInconclusiveNotOk() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"web_fetch","args":{"url":"https://x.com"}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(WebFetchTool { "<script>x</script>" }), { Approval.APPROVED }, log).run("اقرا الصفحة")
+        ToolLoop(m, listOf(WebFetchTool { "<script>x</script>" }), { true }, log).run("اقرا الصفحة")
         assertEquals(ActionLog.Outcome.INCONCLUSIVE, log.last(1)[0].outcome)
     }
 }

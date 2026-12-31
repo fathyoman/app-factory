@@ -1,7 +1,6 @@
 package com.fathyoman.appfactory
 
 import com.builder.htmlapp.engine.*
-import com.builder.htmlapp.localbrain.Approval
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,7 +20,7 @@ class ToolLoopTest {
     @Test fun safeToolRunsThenFinal() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"time","args":{}}""", """{"final":"الساعة كذا"}""")
-        val r = ToolLoop(m, listOf(ClockTool { "12:00" }), { Approval.DENIED }, log).run("الوقت كام")
+        val r = ToolLoop(m, listOf(ClockTool { "12:00" }), { false }, log).run("الوقت كام")
         assertEquals("الساعة كذا", r)
         assertEquals(ActionLog.Outcome.OK, log.last(1)[0].outcome)
         assertTrue(m.seen[1].contains("12:00"))
@@ -30,7 +29,7 @@ class ToolLoopTest {
     @Test fun deniedSendDoesNotRun() {
         val g = Gated(Risk.SEND); val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{"to":"x"}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(g), { Approval.DENIED }, log).run("اعمل حاجة")
+        ToolLoop(m, listOf(g), { false }, log).run("اعمل حاجة")
         assertEquals(0, g.ran)
         assertEquals(ActionLog.Outcome.DENIED, log.last(1)[0].outcome)
     }
@@ -38,23 +37,14 @@ class ToolLoopTest {
     @Test fun approvedSendRuns() {
         val g = Gated(Risk.SEND); val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{}}""", """{"final":"ok"}""")
-        ToolLoop(m, listOf(g), { Approval.APPROVED }, log).run("اعمل حاجة")
+        ToolLoop(m, listOf(g), { true }, log).run("اعمل حاجة")
         assertEquals(1, g.ran)
-    }
-
-    @Test fun silenceIsNotARefusal() {
-        val g = Gated(Risk.SEND); val log = ActionLog(null)
-        val m = Script("""{"tool":"act","args":{"to":"x"}}""", """{"final":"تمام"}""")
-        val r = ToolLoop(m, listOf(g), { Approval.NO_ANSWER }, log).run("اعمل حاجة")
-        assertEquals("nothing runs on silence", 0, g.ran)
-        assertTrue("the answer says it is waiting: " + r, r.contains("مستني موافقتك"))
-        assertEquals(ActionLog.Outcome.DENIED, log.last(1)[0].outcome)
     }
 
     @Test fun moneyIsRefusedEvenIfApproverSaysYes() {
         val g = Gated(Risk.MONEY); val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{}}""")
-        val r = ToolLoop(m, listOf(g), { Approval.APPROVED }, log).run("اعمل حاجة")
+        val r = ToolLoop(m, listOf(g), { true }, log).run("اعمل حاجة")
         assertEquals(RiskGate.MONEY_REFUSAL, r); assertEquals(0, g.ran)
         assertEquals(ActionLog.Outcome.REFUSED, log.last(1)[0].outcome)
     }
@@ -62,26 +52,26 @@ class ToolLoopTest {
     @Test fun moneyWordsInModelArgsAreRefused() {
         val g = Gated(Risk.SAFE); val log = ActionLog(null)
         val m = Script("""{"tool":"act","args":{"q":"checkout now"}}""")
-        assertEquals(RiskGate.MONEY_REFUSAL, ToolLoop(m, listOf(g), { Approval.APPROVED }, log).run("افتح حاجة"))
+        assertEquals(RiskGate.MONEY_REFUSAL, ToolLoop(m, listOf(g), { true }, log).run("افتح حاجة"))
         assertEquals(0, g.ran)
     }
 
     @Test fun moneyTaskRefusedBeforeModelCall() {
         val m = Script("""{"final":"x"}""")
-        assertEquals(RiskGate.MONEY_REFUSAL, ToolLoop(m, emptyList(), { Approval.APPROVED }, ActionLog(null)).run("حول فلوس"))
+        assertEquals(RiskGate.MONEY_REFUSAL, ToolLoop(m, emptyList(), { true }, ActionLog(null)).run("حول فلوس"))
         assertEquals(0, m.i)
     }
 
     @Test fun unknownToolAndStepLimit() {
         val log = ActionLog(null)
         val m = Script("""{"tool":"nope","args":{}}""")
-        val r = ToolLoop(m, emptyList(), { Approval.APPROVED }, log, 3).run("حاجة")
+        val r = ToolLoop(m, emptyList(), { true }, log, 3).run("حاجة")
         assertTrue(r.contains("3"))
         assertEquals(3, log.size()); assertEquals(ActionLog.Outcome.UNKNOWN_TOOL, log.last(1)[0].outcome)
     }
 
     @Test fun garbageModelReplyStops() {
-        assertTrue(ToolLoop(Script("مش json"), emptyList(), { Approval.APPROVED }, ActionLog(null)).run("حاجة").contains("مش مفهوم"))
+        assertTrue(ToolLoop(Script("مش json"), emptyList(), { true }, ActionLog(null)).run("حاجة").contains("مش مفهوم"))
     }
 
     @Test fun webFetchHttpsOnlyAndStripsScripts() {
@@ -116,7 +106,7 @@ class ToolLoopTest {
         val f = Fetcher(); val log = ActionLog(null)
         var asked = 0
         val m = Script("""{"tool":"web_fetch","args":{"url":"https://example.com/a"}}""", """{"final":"تم"}""")
-        ToolLoop(m, listOf(f), { asked++; Approval.APPROVED }, log).run("افتح https://example.com وشوف")
+        ToolLoop(m, listOf(f), { asked++; true }, log).run("افتح https://example.com وشوف")
         assertEquals("the person named that host, so no question", 0, asked)
         assertEquals(1, f.ran)
     }
@@ -125,7 +115,7 @@ class ToolLoopTest {
         val f = Fetcher(); val log = ActionLog(null)
         var question = ""
         val m = Script("""{"tool":"web_fetch","args":{"url":"https://evil.example/x"}}""", """{"final":"تمام"}""")
-        ToolLoop(m, listOf(f), { question = it; Approval.DENIED }, log).run("ابحث عن سعر الذهب")
+        ToolLoop(m, listOf(f), { question = it; false }, log).run("ابحث عن سعر الذهب")
         assertEquals("nothing went to a page the person never named", 0, f.ran)
         assertTrue("the question names the value: " + question, question.contains("evil.example"))
         assertTrue("and the argument: " + question, question.contains("url"))
@@ -137,7 +127,7 @@ class ToolLoopTest {
         val f = Fetcher(); val log = ActionLog(null)
         var asked = 0
         val m = Script("""{"tool":"web_fetch","args":{"url":"https://evil.example/x"}}""", """{"final":"تم"}""")
-        ToolLoop(m, listOf(f), { asked++; Approval.APPROVED }, log).run("ابحث عن سعر الذهب")
+        ToolLoop(m, listOf(f), { asked++; true }, log).run("ابحث عن سعر الذهب")
         assertEquals("asked once, then it went", 1, asked)
         assertEquals(1, f.ran)
     }

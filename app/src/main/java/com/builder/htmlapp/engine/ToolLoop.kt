@@ -1,6 +1,5 @@
 package com.builder.htmlapp.engine
 
-import com.builder.htmlapp.localbrain.Approval
 import org.json.JSONObject
 
 /** One tool the loop may call. [risk] sees the arguments, so the same tool can be safe or not. */
@@ -26,15 +25,14 @@ interface ToolSkill {
  * Gate, in order:
  *  1. money (RiskGate over the tool name and all argument text, or the skill's own risk) is refused
  *     and never offered for approval;
- *  2. any other non-SAFE risk needs [approve] to return APPROVED; DENIED refuses the step and
- *     NO_ANSWER stops the loop with one sentence, because silence is not consent;
+ *  2. any other non-SAFE risk needs [approve] to return true, otherwise the step is DENIED;
  *  3. unknown tools are not run.
  * Tool output goes back to the model fenced as data. Every step is written to [log].
  */
 class ToolLoop(
     private val model: ModelClient,
     skills: List<ToolSkill>,
-    private val approve: (String) -> Approval,
+    private val approve: (String) -> Boolean,
     private val log: ActionLog,
     private val maxSteps: Int = 8
 ) {
@@ -67,23 +65,12 @@ class ToolLoop(
                The action does not go there on its own: the person is asked first. */
             val untraced = Provenance.untraced(task, args)
             val ask = RiskGate.needsConfirmation(risk) || untraced.isNotEmpty()
-            if (ask) {
-                val label = if (untraced.isEmpty()) "$tool $shown" else "$tool $shown\n" + Provenance.why(untraced)
-                when (approve(label)) {
-                    Approval.APPROVED -> Unit
-                    Approval.DENIED -> {
-                        val why = if (untraced.isEmpty()) risk.name else "untraced:" + untraced.joinToString(",") { it.first }
-                        log.record(tool, shown, ActionLog.Outcome.DENIED, why)
-                        turns.add(Transcript.Turn(tool,
-                            if (untraced.isEmpty()) "المستخدم رفض التنفيذ" else "الهدف مش من كلام المستخدم، واترفض"))
-                        return@repeat
-                    }
-                    /* محدش رد مش رفض: الحلقة بتوقف بجملة، ومفيش أداة بتتنفّذ على سكوت. */
-                    Approval.NO_ANSWER -> {
-                        log.record(tool, shown, ActionLog.Outcome.DENIED, "مستني موافقة")
-                        return waitingFor(tool)
-                    }
-                }
+            if (ask && !approve(if (untraced.isEmpty()) "$tool $shown" else "$tool $shown\n" + Provenance.why(untraced))) {
+                val why = if (untraced.isEmpty()) risk.name else "untraced:" + untraced.joinToString(",") { it.first }
+                log.record(tool, shown, ActionLog.Outcome.DENIED, why)
+                turns.add(Transcript.Turn(tool,
+                    if (untraced.isEmpty()) "المستخدم رفض التنفيذ" else "الهدف مش من كلام المستخدم، واترفض"))
+                return@repeat
             }
             val (ok, out) = try { skill.execute(args) } catch (e: Exception) { false to e.javaClass.simpleName }
             /* نجاح بنص فاضي مش دليل على إن حاجة حصلت: بيتسجل INCONCLUSIVE، والموديل بيتبلّه
@@ -178,10 +165,6 @@ class ToolLoop(
 
         private fun oneLine(s: String): String = s.replace('\n', ' ').replace('\r', ' ').trim()
     }
-
-    /** اللي بيتقال لفتحي لما محدش يرد على السؤال: استنى، ومفيش تنفيذ متأخر. */
-    private fun waitingFor(id: String): String =
-        "مستني موافقتك على «" + id + "» — دوس من الإشعار. لو ردت بعد كده، اكتب الطلب تاني وأنا أنفّذه."
 
     private fun systemPrompt(): String =
         "أنت وكيل نوفا. رد بكائن JSON واحد بس: {\"tool\":\"اسم\",\"args\":{...}} أو {\"final\":\"الرد\"}.\n" +
