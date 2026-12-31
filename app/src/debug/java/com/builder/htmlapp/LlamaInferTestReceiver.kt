@@ -6,14 +6,13 @@ import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import com.builder.htmlapp.engine.LlamaNative
-import com.builder.htmlapp.engine.LocalLlamaClient
+import com.builder.htmlapp.localbrain.Qwen3Prompt
 import java.io.File
 
 /**
- * Debug-only: loads a small GGUF (Qwen2.5-0.5B-Instruct Q4_K_M, sha256 checked by the CI step) through the
- * real JNI entry points and times load + generation on the emulator. Numbers go to logcat tag NOVA_LLAMA_TEST.
- * The 1.5B default model was killed by the 3 GB emulator running out of memory, so the test uses the small model.
- * Emulator measurement only, never a phone claim. No goAsync(): its ~60 s limit would ANR mid-inference.
+ * Debug-only real-JNI inference test for the exact Qwen3-0.6B Q4 model pinned by BrainPins.SMALL.
+ * This deliberately tests the production model and its Qwen3 chat format, not the unrelated
+ * Qwen2.5-0.5B fixture previously used by the emulator script.
  */
 class LlamaInferTestReceiver : BroadcastReceiver() {
 
@@ -27,22 +26,29 @@ class LlamaInferTestReceiver : BroadcastReceiver() {
                 System.loadLibrary("nova_llama")
                 Log.i(TAG, "LLAMA_TEST_LIB_LOADED")
                 val t0 = SystemClock.elapsedRealtime()
-                handle = LlamaNative.nativeInit(model.absolutePath, 512, 2)
+                handle = LlamaNative.nativeInit(model.absolutePath, 2048, 4)
                 val loadMs = SystemClock.elapsedRealtime() - t0
                 Log.i(TAG, "LLAMA_TEST_LOAD_MS=$loadMs handle_ok=" + (handle != 0L))
                 if (handle == 0L) throw IllegalStateException("nativeInit returned 0")
-                val prompt = LocalLlamaClient.chatMl("You are a calculator. Reply with the number only.", "What is 2+2?")
-                var out: String? = null
-                for (i in 1..2) {
+
+                val prompts = listOf(
+                    Qwen3Prompt.build("You are a precise calculator. Reply with the number only.", "What is 2+2?"),
+                    Qwen3Prompt.build("You are a precise calculator. Reply with the number only.", "What is 5+3?")
+                )
+                val expected = listOf("4", "8")
+                val timings = mutableListOf<Long>()
+                val outputs = mutableListOf<String>()
+                for (i in prompts.indices) {
                     val t1 = SystemClock.elapsedRealtime()
-                    val bytes = LlamaNative.generate(handle, prompt, 32, com.builder.htmlapp.engine.SamplingParams.GREEDY)
-                    val genMs = SystemClock.elapsedRealtime() - t1
-                    out = if (bytes == null) null else String(bytes, Charsets.UTF_8)
-                    Log.i(TAG, "LLAMA_TEST_GEN${i}_MS=$genMs max_tokens=32 out_bytes=" + (bytes?.size ?: -1))
-                    Log.i(TAG, "LLAMA_TEST_OUT$i=" + (out ?: "null").replace("\n", " ").take(120))
+                    val bytes = LlamaNative.generate(handle, prompts[i], 48, com.builder.htmlapp.engine.SamplingParams.GREEDY)
+                    timings += SystemClock.elapsedRealtime() - t1
+                    val out = if (bytes == null) "" else String(bytes, Charsets.UTF_8)
+                    outputs += out
+                    Log.i(TAG, "LLAMA_TEST_GEN${i + 1}_MS=${timings.last()} max_tokens=48 out_bytes=" + (bytes?.size ?: -1))
+                    Log.i(TAG, "LLAMA_TEST_OUT${i + 1}=" + out.replace("\n", " ").take(160))
                 }
-                // 2+2: the answer must contain a 4. Blank or unrelated output fails.
-                if (out != null && out.contains("4")) Log.i(TAG, "LLAMA_TEST_PASS") else Log.e(TAG, "LLAMA_TEST_FAIL: expected a 4, got " + out)
+                val passed = outputs.indices.all { Qwen3Prompt.clean(outputs[it]).trim().startsWith(expected[it]) }
+                if (passed) Log.i(TAG, "LLAMA_TEST_PASS") else Log.e(TAG, "LLAMA_TEST_FAIL: expected 4 then 8, got " + outputs.joinToString(" | "))
             } catch (t: Throwable) {
                 Log.e(TAG, "LLAMA_TEST_ERROR: $t")
             } finally {
