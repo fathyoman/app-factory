@@ -159,6 +159,18 @@ class QwenToolLoopTest {
         assertEquals("سؤال واحد بس", 1, asked)
     }
 
+    /* أداة قراءة بنفس الوسايط مرتين لازم تتنفّذ مرتين: الشاشة ممكن تكون اتغيّرت. */
+    @Test
+    fun aReadOnlyToolRunsEveryTimeItIsAsked() {
+        val screen = Named("read_screen")
+        var step = 0
+        val loop = QwenToolLoop(
+            generate = { p -> if (step++ < 2) call("read_screen") else "خلصت." },
+            skills = listOf(screen), log = {}, maxSteps = 6)
+        assertEquals("خلصت.", loop.run("اقرا الشاشة"))
+        assertEquals("القراءة مش تكرار: كل نداء بيقرا من جديد", 2, screen.runs)
+    }
+
     @Test
     fun aSendToolNeverRunsTwiceInOneRequest() {
         val send = Sender()

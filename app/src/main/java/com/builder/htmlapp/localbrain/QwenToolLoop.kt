@@ -54,10 +54,10 @@ class QwenToolLoop(
     fun run(task: String): String {
         var step = chat.ask(task)
         var n = 0
-        /* ذاكرة الطلب الواحد: نفس النداء مرتين مايتنفّذش مرتين، والأداة اللي بتغيّر حاجة بره
-           (إرسال/حذف/تغيير جهاز) بتتنفّذ مرة واحدة بالكتير في الطلب — لو الموديل عايز تاني،
-           صاحب الجهاز هو اللي يطلب تاني. من غير ده، الموافقة بقت بتنفّذ، والنداء المكرر بيبعت
-           الرسالة مرتين. */
+        /* ذاكرة الطلب الواحد، للأدوات اللي بتغيّر حاجة بره بس (إرسال/حذف/تغيير جهاز): مرة واحدة
+           بالكتير في الطلب — لو الموديل عايز تاني، صاحب الجهاز هو اللي يطلب تاني. من غير ده،
+           الموافقة بقت بتنفّذ، والنداء المكرر بيبعت الرسالة مرتين. أداة قراءة بتتنفّذ كل مرة:
+           نفس النداء على شاشة اتغيّرت لازم يرجّع الشاشة الجديدة. */
         val ran = HashMap<String, String>()
         val answered = HashMap<String, Approval>()
         val sideRan = HashSet<String>()
@@ -108,23 +108,25 @@ class QwenToolLoop(
             chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
             return null
         }
-        val key = call.name + "|" + PermissionGate.fingerprint(args)
-        /* نفس الأداة بنفس الوسايط في نفس الطلب: النتيجة الأولى بتتقال تاني، ومفيش تنفيذ تاني. */
-        ran[key]?.let { first ->
-            log("step $step: repeat of " + call.name + " skipped")
-            chat.toolResult(call.name, "الأداة دي اتنفّذت خلاص في الطلب ده بنفس الوسايط. النتيجة: " + first)
-            return null
-        }
         val side = skill.needsApproval(args)
-        /* اللي بيغيّر حاجة بره مرة واحدة بس في الطلب، حتى لو الوسايط اتغيّرت. */
-        if (side && sideRan.contains(skill.id)) {
-            log("step $step: second side-effecting call to " + skill.id + " refused")
-            chat.toolResult(call.name,
-                "الأداة «" + skill.id + "» اتنفّذت مرة واحدة خلاص في الطلب ده، ومش هتنفّذها تاني. " +
-                    "لو صاحب الجهاز عايز ينفّذها تاني، يطلبها هو من جديد.")
-            return null
-        }
+        val key = call.name + "|" + PermissionGate.fingerprint(args)
+        /* المنع للأدوات اللي بتغيّر حاجة بره بس. أداة قراءة بنفس الوسايط مرتين مش تكرار:
+           `read_screen` بنفس الوسايط بعد ما الشاشة اتغيّرت لازم تقرا الشاشة الجديدة، مش ترجّع
+           نتيجة قديمة من الذاكرة. */
         if (side) {
+            ran[key]?.let { first ->
+                log("step $step: repeat of " + call.name + " skipped")
+                chat.toolResult(call.name, "الأداة دي اتنفّذت خلاص في الطلب ده بنفس الوسايط. النتيجة: " + first)
+                return null
+            }
+            /* واللي بيغيّر حاجة بره مرة واحدة بس في الطلب، حتى لو الوسايط اتغيّرت. */
+            if (sideRan.contains(skill.id)) {
+                log("step $step: second side-effecting call to " + skill.id + " refused")
+                chat.toolResult(call.name,
+                    "الأداة «" + skill.id + "» اتنفّذت مرة واحدة خلاص في الطلب ده، ومش هتنفّذها تاني. " +
+                        "لو صاحب الجهاز عايز ينفّذها تاني، يطلبها هو من جديد.")
+                return null
+            }
             /* الموافقة بتتسأل مرة واحدة لكل (أداة، وسايط) في الطلب، والباقي بياخد نفس الجواب. */
             val answer = answered[key] ?: approve(skill.id + " " + shown).also { answered[key] = it }
             when (answer) {
@@ -146,8 +148,10 @@ class QwenToolLoop(
             false to ("الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
         }
         log("step $step: " + skill.id + " ok=" + ok)
-        if (side) sideRan.add(skill.id)
-        ran[key] = text
+        if (side) {
+            sideRan.add(skill.id)
+            ran[key] = text
+        }
         chat.toolResult(call.name, text)
         return null
     }
