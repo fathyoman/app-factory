@@ -743,6 +743,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("brainReloads", GgufBrain.reloadCount())
             /* سطر قرار التير: مطلوب/شغال/خطوة/سبب — من غير أي نص مستخدم. */
             out.put("tierLine", GgufBrain.tierLine())
+            /* «المحرك علّق» حالة مختلفة عن «فيه موديل تاني شغال»: هنا العامل بتاعنا ما رجعش،
+               والحجز لسه محجوز. الرقمين بيقولوا أنهي مدير ولسه محجوز من إمتى. */
+            out.put("engineHung", GgufBrain.hungMessage() ?: "")
+            out.put("retiringManager", GgufBrain.retiringManager()?.id ?: -1)
+            out.put("slotHeldMs", HeavyModelSlot.process.heldMs())
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
@@ -1103,6 +1108,16 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             val pin = GgufBrain.chosen(app)
             /* تذكرة الجيل بتتفتح هنا، قبل التوليد: أي إلغاء قديم مابيلغيش الرد ده. */
             GgufBrain.beginGeneration()
+            /* عامل علّق: الرسالة بتظهر للمستخدم فورًا، والحجز فاضل مكانه — ممنوع الرفض الصامت
+               وممنوع نبدأ تحميل أو استدلال تاني وهو ممكن يكون لسه شغال (بيان، ٣١ ديسمبر). */
+            GgufBrain.hungMessage()?.let { msg ->
+                out.put("ok", false)
+                out.put("reason", msg)
+                out.put("kind", FailureKind.ENGINE.name)
+                out.put("tier", pin.tier)
+                out.put("hung", true)
+                return out.toString()
+            }
             val mgr = engineManager()
             when (val r = mgr.generate(system.ifBlank { null }, user)) {
                 is GenResult.Ok -> {
