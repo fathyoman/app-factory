@@ -3939,7 +3939,14 @@ function offlineJob(kind,system,user,ms){
       if(v&&v.ok&&v.text!=null){
         /* الرد المحلي بيتنضّف من وسوم التفكير قبل ما يتعرض أو يتسجل — أي شكل من الأشكال. */
         var _clean=nvStripThink(v.text);
-        if(!String(_clean).trim()){v={ok:false,kind:'THINKONLY',reason:'الرد كله كان تفكير من غير إجابة'};}
+        if(!String(_clean).trim()){
+          /* ٣١ ديسمبر: الحجب يتشخّص من غير ما نحفظ نص الرد ولا التفكير الخام — سبب وعدّاد وطول بس. */
+          var _tc=String(v.text==null?'':v.text).length;
+          var _tn=1;
+          try{window.__nvThinkBlocked=(Number(window.__nvThinkBlocked)||0)+1;_tn=window.__nvThinkBlocked;}catch(e){}
+          try{nvLog('warn','think-blocked kind=THINKONLY chars='+_tc+' count='+_tn);}catch(e){}
+          v={ok:false,kind:'THINKONLY',reason:'الرد كله كان تفكير من غير إجابة',blockedChars:_tc,blockedCount:_tn};
+        }
         else{v.text=_clean;}
       }
       if(v&&v.ok){liveDone();}
