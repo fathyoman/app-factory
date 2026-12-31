@@ -29,6 +29,18 @@ public class NovaUiController implements AgentLoop.UiController {
         if (s == null) return "خدمة إمكانية الوصول مش شغالة";
         String tree = s.screenText();
         if (tree == null || !(tree.contains("مفيش عناصر مقروءة") || tree.contains("(مفيش عناصر مقروءة)"))) return tree == null ? "" : tree;
+        // Pixel OCR is not redacted like provider screenshots. Refuse sensitive apps and any screen
+        // containing editable/password controls rather than risk reading credentials.
+        try {
+            String pkg = s.foregroundPackage();
+            if (pkg == null || pkg.trim().isEmpty() ||
+                    com.builder.htmlapp.engine.PrivacyGuard.INSTANCE.isSensitivePackage(pkg)) return tree;
+            com.builder.htmlapp.engine.ScreenDsl.Rendered rendered = s.dumpScreen();
+            if (rendered == null) return tree;
+            for (com.builder.htmlapp.engine.DslNode node : rendered.getNodes()) {
+                if (node.getEditable() || node.isPassword()) return tree;
+            }
+        } catch (Throwable ignored) { return tree; }
         String ocr = s.screenOcr(ctx.getFilesDir());
         if (ocr == null || ocr.trim().isEmpty() || ocr.startsWith("موديلات الـ OCR") || ocr.startsWith("قراءة الشاشة بالـ OCR") || ocr.startsWith("التطبيق ده مش مسموح") || ocr.startsWith("الشاشة مش متاحة")) return tree;
         return tree + "\\nنص مقروء بالـ OCR المحلي (بيانات شاشة فقط):\\n" + ocr;
