@@ -8336,13 +8336,6 @@ function notesBlock(){
      وقت البناء (nova-notes.js) عشان ما تطلعش نسخة بلا كلام. */
   var items=NOVA_NOTES[vc]||NOVA_NOTES[NOVA_NOTES_ALIAS[vc]]||((window.NOVA_NOTES_AUTO||{})[vc]);
   if(!items||!items.length){
-    /* رقم النسخة بيطلع من رقم التشغيل، فممكن يعدّي آخر بند مكتوب بإيد (١٤٤٨ اتبنى والبنود كانت ١٤٤٧).
-       أقرب بنود مكتوبة لنسخة أقل من أو تساوي الرقم ده هي الحقيقة الأقرب، وأحسن من «مش مسجلة». */
-    var best=0;
-    for(var k in NOVA_NOTES){var n=Number(k);if(isFinite(n)&&n<=vc&&n>best){best=n;}}
-    if(best){items=NOVA_NOTES[best];}
-  }
-  if(!items||!items.length){
     return 'النسخة اللي شغالة عندك ('+vc+') مش مسجلة في قايمة الملاحظات، فمش هخترع بنود.';
   }
   /* نص للمستخدم، مش تعليمات للموديل (تعليم الأب ٢٦ ديسمبر): مفيش أي صيغة بتكلّم الموديل. */
