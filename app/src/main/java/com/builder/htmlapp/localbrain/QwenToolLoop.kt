@@ -136,7 +136,7 @@ class QwenToolLoop(
             return when {
                 low.contains("busy") ->
                     "فيه رد تاني شغال على الموديل دلوقتي. استنى الرد يخلص واسأل تاني."
-                low.contains("out of memory") || low.contains("outofmemory") || low.contains("oom") ->
+                low.contains("out of memory") || low.contains("outofmemory") ->
                     "ذاكرة الموبايل مش كفاية للموديل دلوقتي. اقفل تطبيقين وجرّب تاني."
                 low.contains("malformed") ->
                     "الموديل طلب أداة بصيغة مش مفهومة. اكتب الطلب تاني بصيغة أوضح."

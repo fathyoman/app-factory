@@ -201,6 +201,10 @@ class QwenToolLoopTest {
         assertTrue("لسه بيقول إن الموديل مردّش", out.startsWith("الموديل مردّش: "))
         assertFalse("مفيش إنجليزي خام", out.contains("busy"))
         assertFalse("مفيش اسم استثناء", out.contains("IllegalState"))
+        assertFalse(
+            "«room» مش «oom»: أي كلمة فيها الحروف دي مش معناها إن الذاكرة خلصت",
+            QwenToolLoop.humanReason("room service failed").contains("ذاكرة")
+        )
         assertEquals(
             "الترجمة نفسها",
             "فيه رد تاني شغال على الموديل دلوقتي. استنى الرد يخلص واسأل تاني.",
