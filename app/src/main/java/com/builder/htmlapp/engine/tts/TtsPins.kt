@@ -71,6 +71,7 @@ object TtsPins {
      * Egyptian Arabic, female by default. The male voice is kept as a choice, with its known defect
      * written down: the sample the research agent ran turned «يا فتحي» into «يفتحي».
      */
+    @JvmField
     val EGYPTIAN = TtsModel(
         id = "tiny-voca-arz",
         label = "مصري (tiny-voca)",
@@ -121,6 +122,7 @@ object TtsPins {
      * TinyVocaText/TinyVocaRules/TinyVocaFrontend, and it matches the Python reference token for
      * token on five sentences. It is not the espeak-arz path: that one is Egyptian.
      */
+    @JvmField
     val LEVANTINE = TtsModel(
         id = "tiny-voca-lv",
         label = "لبناني (tiny-voca)",
@@ -157,6 +159,7 @@ object TtsPins {
      *     onnx/model.json        1_296 B  44b79c33…72b2
      * The card reports apache-2.0.
      */
+    @JvmField
     val SAUDI = TtsModel(
         id = "tiny-voca-sa",
         label = "سعودي (tiny-voca)",
