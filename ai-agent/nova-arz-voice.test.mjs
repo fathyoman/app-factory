@@ -38,7 +38,8 @@ check(speak !== null, 'speakReply is in the page');
 const arzAt = speak ? speak.indexOf('NativeArz') : -1;
 const ktAt = speak ? speak.indexOf('NativeKemetone') : -1;
 check(arzAt > 0, 'speakReply reaches the tiny-voca bridge');
-check(arzAt > 0 && ktAt > arzAt, 'and reaches it before KemeTone, so the newer voice is not shadowed');
+/* KemeTone خرج من التطبيق (٢٠٢٦-١٢-٣٠)، فالمطلوب بقى العكس: مسار tiny-voca موجود ومفيش مسار KemeTone بيسبقه. */
+check(arzAt > 0 && ktAt < 0, 'and nothing shadows it: KemeTone is gone from speakReply');
 
 /* The state is read inside the branch, before the call: ask first, then speak. */
 const speakAt = speak ? speak.indexOf('NativeArz.speak(') : -1;

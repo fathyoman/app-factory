@@ -26,7 +26,7 @@ public final class TinyVocaOrt implements AutoCloseable {
 
     private final OrtEnvironment env;
     private final OrtSession session;
-    private final String inputTokens, inputStress, inputVoice, inputSpeed, outputAudio;
+    private final String inputTokens, inputStress, inputVoice, inputSpeed, inputPitchRange, outputAudio;
 
     public TinyVocaOrt(File onnx) throws OrtException {
         this(onnx, 2);
@@ -41,12 +41,15 @@ public final class TinyVocaOrt implements AutoCloseable {
         this.inputStress = pick("stress", 1);
         this.inputVoice = pick("voice", 2);
         this.inputSpeed = pick("speed", 3);
+        this.inputPitchRange = pick("pitch_range", -1);
         this.outputAudio = pickOut("audio", 0);
     }
 
     /** The session's own names when they exist, so a renamed input fails loudly at construction. */
     private String pick(String preferred, int index) throws OrtException {
         if (session.getInputNames().contains(preferred)) return preferred;
+        /* index < 0 means the input is optional: a model that does not declare it gets nothing. */
+        if (index < 0) return "";
         java.util.List<String> names = new java.util.ArrayList<String>(session.getInputNames());
         if (index < names.size()) return names.get(index);
         throw new OrtException("the model has no input named " + preferred + " and no input #" + index);
@@ -61,11 +64,17 @@ public final class TinyVocaOrt implements AutoCloseable {
 
     /** Run the graph. Returns float samples; empty when the model returned nothing. */
     public float[] run(long[] tokens, long[] stress, long voice, float speed) throws OrtException {
+        return run(tokens, stress, voice, speed, 1.0f);
+    }
+
+    /** Run the graph with an explicit pitch spread. Models exported without {@code pitch_range}
+     *  ignore the extra tensor only if it is absent, so it is fed only when the graph declares it. */
+    public float[] run(long[] tokens, long[] stress, long voice, float speed, float pitchRange) throws OrtException {
         if (tokens.length == 0 || tokens.length != stress.length) {
             throw new IllegalArgumentException("tokens and stress must be the same non-zero length");
         }
         Map<String, OnnxTensor> in = new HashMap<String, OnnxTensor>();
-        OnnxTensor tT = null, sT = null, vT = null, spT = null;
+        OnnxTensor tT = null, sT = null, vT = null, spT = null, prT = null;
         try {
             tT = OnnxTensor.createTensor(env, LongBuffer.wrap(tokens), new long[]{1, tokens.length});
             sT = OnnxTensor.createTensor(env, LongBuffer.wrap(stress), new long[]{1, stress.length});
@@ -75,6 +84,10 @@ public final class TinyVocaOrt implements AutoCloseable {
             in.put(inputStress, sT);
             in.put(inputVoice, vT);
             in.put(inputSpeed, spT);
+            if (inputPitchRange != null && !inputPitchRange.isEmpty()) {
+                prT = OnnxTensor.createTensor(env, FloatBuffer.wrap(new float[]{pitchRange}), new long[]{1});
+                in.put(inputPitchRange, prT);
+            }
             try (OrtSession.Result out = session.run(in)) {
                 OnnxTensor audio = (OnnxTensor) out.get(outputAudio).orElseThrow(
                         () -> new OrtException("the model returned no " + outputAudio));
@@ -85,6 +98,7 @@ public final class TinyVocaOrt implements AutoCloseable {
             if (sT != null) sT.close();
             if (vT != null) vT.close();
             if (spT != null) spT.close();
+            if (prT != null) prT.close();
         }
     }
 

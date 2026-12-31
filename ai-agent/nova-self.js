@@ -1,6 +1,6 @@
 /* Generated at build time by ai-agent/nova-self.gen.mjs — do not edit by hand. */
 window.NOVA_SELF={
- "generatedAt": "2026-12-20",
+ "generatedAt": "2026-12-30",
  "rule": "لو حاجة مش في الملف ده، ماتقولش إنها موجودة. قول إنها مش موجودة في النسخة دي.",
  "tools": [
   {
@@ -17,11 +17,15 @@ window.NOVA_SELF={
   },
   {
    "name": "save_skill",
-   "what": "Save a reusable skill (instructions) the user can reuse later. Use when the user asks to save what was just done as a skill, or after a successful multi-step ta"
+   "what": "Write a skill he asked for as a text file in her library (when to use, steps, examples). Only when he asks; never invent one. text, never code: a part that runs"
   },
   {
    "name": "notify",
    "what": "Show an Android notification to the user right now"
+  },
+  {
+   "name": "send_telegram",
+   "what": "Send a text message to the user own Telegram chat through the bot he set up. Use when he asks to send something to Telegram."
   },
   {
    "name": "speak",
@@ -46,6 +50,34 @@ window.NOVA_SELF={
   {
    "name": "copy_text",
    "what": "Copy text to the clipboard"
+  },
+  {
+   "name": "apply_update",
+   "what": "Apply the update bundle that is already downloaded and waiting for his decision. Use when he asks about the new version or asks to update Nova. It never applies"
+  },
+  {
+   "name": "download_model",
+   "what": "Download one of the on-device brain models (خفيف / متوسط / قوي, or a model id). Use whenever he asks to download or install a model size, and never answer about"
+  },
+  {
+   "name": "download_library",
+   "what": "Download the big book library that the knowledge search reads from. Use when he asks to download the library. It is gigabytes, so it asks first and starts only "
+  },
+  {
+   "name": "list_apps",
+   "what": "List the apps actually installed on this phone, read live from the app bridge. Use whenever he asks which apps he has or whether an app is on the device — never"
+  },
+  {
+   "name": "see_toggle",
+   "what": "Read the «شوف معايا» screen-watch state, or set it with on=true/false. Use when he asks whether it is on, or asks to turn it on or off."
+  },
+  {
+   "name": "self_repair",
+   "what": "Nova self-repair: check her own recent errors and fix what she can. Use when he says something is broken or asks her to fix herself. It asks first and runs only"
+  },
+  {
+   "name": "check_engine",
+   "what": "Report the on-device engine in numbers: the selected tier, whether its model file is installed, the RAM it needs and the verdict for this phone. Use before sayi"
   },
   {
    "name": "calc",
@@ -77,7 +109,7 @@ window.NOVA_SELF={
   },
   {
    "name": "read_file",
-   "what": "Read a text file on the phone. With no path it opens the phone file picker so he chooses the file himself; with a path it reads that path directly, which only w"
+   "what": "Read a text file. With no path it opens the file picker; with a path it resolves it first (bare name to Downloads then the app folder, /sdcard is real storage, "
   },
   {
    "name": "voice_note",
@@ -89,7 +121,7 @@ window.NOVA_SELF={
   },
   {
    "name": "open_url",
-   "what": "Fetch a web page and return its readable text content. Use after search_web to read a promising result, or directly when the user gives a URL."
+   "what": "Open a link he sent and read it, then summarise. The result carries fetch evidence (status, size, title); on error say «مقدرتش أفتح الصفحة» with the reason — ne"
   },
   {
    "name": "create_file",
@@ -116,6 +148,10 @@ window.NOVA_SELF={
    "what": "Save a quick note for the user (idea, task, anything to remember). Notes are kept on the phone."
   },
   {
+   "name": "fact_add",
+   "what": "Save a fact the user stated himself - a preference, a rule, or a decision with its reason. Only when he says it; never for something you inferred. A new value f"
+  },
+  {
    "name": "recall",
    "what": "Search his own history on the phone: past chat messages and saved notes. Use it when the question is about something said or saved before. Returns the best matc"
   },
@@ -125,11 +161,15 @@ window.NOVA_SELF={
   },
   {
    "name": "fill_form",
-   "what": "Fill fields in the app in front of you. Pass a JSON array of {label, value, source} where source is \"user\" (he said it in this request) or \"memory\" (he said it "
+   "what": "Fill fields in the app in front of you: a JSON array of {label, value, source}, source is \"user\" (said now) or \"memory\" (said before, saved). Never passwords, O"
   },
   {
    "name": "list_notes",
    "what": "List the saved quick notes"
+  },
+  {
+   "name": "selfmap",
+   "what": "Look up what Nova has: screens, buttons, bridges, permissions, models and what she does not have"
   },
   {
    "name": "play_music",
@@ -145,7 +185,23 @@ window.NOVA_SELF={
   },
   {
    "name": "phone_task",
-   "what": "Control the phone itself: open apps, tap, type, scroll, go back, until a goal is done. Use when the user asks Nova to do something inside another app (send a me"
+   "what": "Control the phone: open apps, tap, type, scroll, and go back until a goal is done. Use for requests to act inside another app. Safe actions start right after th"
+  },
+  {
+   "name": "connect_phone",
+   "what": "Connect Nova to this phone over wireless debugging, the same one-tap pairing the settings screen has, but from the chat. Use when he says «وصّل نوفا بالموبايل» "
+  },
+  {
+   "name": "phone_control",
+   "what": "Run one action from the mobile-control screen without going into settings: open the developer options, open notification access, run a Labs tool by id, undo it,"
+  },
+  {
+   "name": "call_contact",
+   "what": "اتصال بحد من جهات الاتصال: بتكتب الاسم زي ما فتحي بيقوله («ماما»، «محمد»، «أستاذ أحمد») والجسر بيدوّر في جهات الاتصال بإذن القراءة، أو بتكتب الرقم لو قاله. الأد"
+  },
+  {
+   "name": "take_photo",
+   "what": "صورة من كاميرا الموبايل: بتفتح تطبيق الكاميرا (ACTION_IMAGE_CAPTURE)، أو كاميرا نوفا اللي جوه التطبيق لو الجهاز مفيهوش تطبيق كاميرا. هو اللي يدوس زرار التصوير. "
   },
   {
    "name": "whatsapp_summary",
@@ -158,6 +214,10 @@ window.NOVA_SELF={
   {
    "name": "set_volume",
    "what": "Set the phone media volume to a percent 0-100"
+  },
+  {
+   "name": "set_setting",
+   "what": "تغيّر إعداداتها من الشات: الصوت، الرد بالصوت، الصوت الناعم، الاحتياطي، فلتر الهدير، بدون نت، التفريغ السحابي، والمزوّد. list=الحالة."
   },
   {
    "name": "add_task",
@@ -264,6 +324,10 @@ window.NOVA_SELF={
    "what": "Search the personal knowledge base (facts and snippets he saved with kb_add) by words. This is his own notes, not the books library and not files on the phone."
   },
   {
+   "name": "salma_search",
+   "what": "Search the on-device books library (sufism, spiritual sciences, dreams, yoga, medicine, architecture). Use it when he asks what a book says, or asks a religious"
+  },
+  {
    "name": "decision_add",
    "what": "Record a decision with its reason, so it can be recalled later."
   },
@@ -318,36 +382,49 @@ window.NOVA_SELF={
   {
    "name": "net_check",
    "what": "Check the current network quality: connection type, estimated speed, and measured latency."
+  },
+  {
+   "name": "make_tool",
+   "what": "Make a small working tool inside the app for the user, from a fixed template: counter, checklist, timer, calc, notes, tracker or reminder. You never write code:"
+  },
+  {
+   "name": "my_tools",
+   "what": "List the tools Nova made for the user, or delete one of them. action=list shows them with their state; action=delete removes the one whose name matches query. B"
+  },
+  {
+   "name": "nova_storage_scan",
+   "what": "فحص المساحة: النماذج وقواعد البيانات والسجلات والكاش. parts:true يجيب الأجزاء بأحجامها. لا يحذف."
+  },
+  {
+   "name": "nova_storage_delete_candidate",
+   "what": "بعد التقرير: امسح ملفًا (path) أو جزءًا (part) بعد تأكيد المستخدم. مش للنماذج الشغالة ولا المكتبة."
   }
  ],
  "engines": [
   {
-   "id": "nb",
-   "name": "بدون إنترنت (فصحى)",
-   "note": "30 ميجا، من غير نت"
-  },
-  {
-   "id": "nn",
-   "name": "فصحى سريعة (نيتف)",
-   "note": "يعمل بلا إنترنت بعد تنزيل اختياري (~19 ميجا). مجاني للاستخدام الشخصي غير التجاري؛ CC BY-NC-SA 4.0."
-  },
-  {
-   "id": "ar",
+   "id": "tiny-voca-arz",
    "name": "مصري (tiny-voca)",
-   "note": "أحدث صوت مصري: الموديل 27 ميجا بينزل مرة، وداتا espeak جوّه التطبيق. الصوت الأنثوي افتراضي، والمذكر فيه عيب معروف مع «يا فتحي»."
+   "note": "tiny-voca على الجهاز · الصوت الافتراضي arzcs_female"
   },
   {
-   "id": "gm",
-   "name": "Gemini TTS",
-   "note": "صوت سحابي بمفتاح فتحي؛ بيبعت نص الرد لجوجل"
+   "id": "tiny-voca-lv",
+   "name": "لبناني (tiny-voca)",
+   "note": "tiny-voca على الجهاز · الصوت الافتراضي lv_female"
+  },
+  {
+   "id": "tiny-voca-sa",
+   "name": "سعودي (tiny-voca)",
+   "note": "tiny-voca على الجهاز · الصوت الافتراضي sacs_female"
   }
  ],
  "settings": [
   "nvTheme",
   "aiGModels2",
   "aiTtsModel",
+  "aiModelModeUser",
+  "aiModelMode",
+  "aiModelPin",
   "aiVoicePick",
-  "aiNabra",
   "aiDeviceVoice",
   "geminiKey",
   "aiSkills",
@@ -371,11 +448,20 @@ window.NOVA_SELF={
   "nvNotifiedVc",
   "aiBuildSeen",
   "nvOtaArt",
-  "nvOtaWhy",
   "nvOtaVer",
   "nvOtaBase",
-  "nvOtaMin",
+  "nvOtaPrev",
+  "nvOtaSeq",
   "nvOtaTry",
+  "nvOtaWhy",
+  "nvOtaBadN",
+  "nvOtaSha",
+  "nvOtaAuto",
+  "nvOtaMin",
+  "nvRejectTries_",
+  "nvOtaAt",
+  "nvAutoAt",
+  "nvAutoSaid",
   "aiCustomSkills",
   "aiMode",
   "aiOutside",
@@ -383,6 +469,7 @@ window.NOVA_SELF={
   "nvSpeakUp",
   "aiPray",
   "aiTasbeeh",
+  "aiDlPending",
   "aiNotes",
   "aiDiagLog",
   "nvLock",
@@ -391,14 +478,14 @@ window.NOVA_SELF={
   "aiGbad",
   "aiVoice",
   "aiNatural",
-  "aiKemetone",
-  "aiKemetoneTone",
   "aiGeminiVoice",
   "aiGeminiStyle",
   "aiVoiceSeedSulafat",
   "aiWake",
+  "aiAsrCloud",
   "aiMicQuiet",
   "aiAsrOffer",
+  "nvRepairLast",
   "aiAdhkar",
   "aiAdhkarM",
   "aiAdhkarE",
@@ -409,17 +496,25 @@ window.NOVA_SELF={
   "aiQT",
   "nvTgHint",
   "aiBat",
+  "aiInit",
+  "aiLessons",
+  "aiProjects",
+  "aiReminders",
+  "aiPromises",
+  "aiTasks",
+  "aiDlWifi",
+  "nvOtaPending",
   "aiHistory",
   "aiBargeIn",
+  "aiNabra",
   "aiRumble",
+  "nvVoiceTiming",
   "aiNabraSpeed",
   "aiNatFB",
   "aiKtSlow",
   "aiKtSlowMs",
-  "aiOrtProxy",
   "aiKt",
   "aiVoiceDiag",
-  "aiModelMode",
   "aiPickSeed56",
   "aiGLive",
   "nvAvOn",
@@ -430,6 +525,7 @@ window.NOVA_SELF={
   "aiVoiceSrc",
   "aiElKey",
   "aiElVoice",
+  "aiUserName",
   "geminiStyle"
  ],
  "audio": [
@@ -439,11 +535,11 @@ window.NOVA_SELF={
    "filter": {
     "highPassHz": 70,
     "shelfHz": 6000,
-    "shelfDb": -2.5,
+    "shelfDb": 0,
     "targetPeak": 0.9,
-    "speed": 0.92
+    "speed": 1
    },
-   "note": "صوت كيمتون: فلتر هدير 70 هرتز + تخفيف حدّة -2.5 dB من 6000 هرتز + المستوى 0.9."
+   "note": "صوت كيمتون: فلتر هدير 70 هرتز + تخفيف حدّة 0 dB من 6000 هرتز + المستوى 0.9."
   },
   {
    "id": "ar",
@@ -454,9 +550,13 @@ window.NOVA_SELF={
  ],
  "files": [
   "www/gate-dialog.js",
-  "www/index.html",
   "www/mic-layer.js",
+  "www/models.json",
   "www/nova-barge.js",
+  "www/nova-catalog-data.js",
+  "www/nova-catalog-source.json",
+  "www/nova-catalog.js",
+  "www/nova-compose.js",
   "www/nova-core/context-engine.js",
   "www/nova-core/core.js",
   "www/nova-core/grounding-engine.js",
@@ -464,19 +564,29 @@ window.NOVA_SELF={
   "www/nova-core/log.js",
   "www/nova-core/memory-consent.js",
   "www/nova-day.js",
+  "www/nova-develop.js",
+  "www/nova-forge.js",
   "www/nova-identity.js",
+  "www/nova-knowledge.js",
   "www/nova-lifecycle.js",
+  "www/nova-models.js",
   "www/nova-modes.js",
   "www/nova-notes.js",
+  "www/nova-pin.js",
   "www/nova-quick.js",
+  "www/nova-repair.js",
   "www/nova-self.js",
+  "www/nova-skill-capabilities.js",
   "www/nova-skills.js",
   "www/nova-speakup.js",
   "www/nova-state.js",
+  "www/nova-tasks.js",
   "www/nova-tiers.js",
+  "www/nova-toolbook.js",
   "www/nova-trace.js",
   "www/ort/ort.wasm.min.js",
   "www/personality-engine.js",
+  "www/selfmap.json",
   "www/skill-consent.js",
   "www/speech-stream.js",
   "www/tool-result.js",
@@ -484,6 +594,7 @@ window.NOVA_SELF={
   "www/vendor/pdf.min.js",
   "www/vendor/pdf.worker.min.js",
   "www/voice-layer.js",
+  "knowledge/parts.json",
   "persona.json",
   "skills/index.tsv",
   "skills/skill-commands.tsv",
@@ -495,7 +606,14 @@ window.NOVA_SELF={
   "NovaTg",
   "NovaTheme",
   "NovaBrain",
+  "NovaDesktop",
   "NovaRecall",
+  "NovaMemory",
+  "NovaApk",
+  "NovaVision",
+  "NovaKnowledge",
+  "NovaSelfLog",
+  "NovaBand",
   "NovaContract",
   "NovaBridge",
   "NovaLifecycleNative",

@@ -79,7 +79,8 @@ class EspeakPhonemizerTest {
     fun the_male_and_female_voices_use_the_same_tokens() {
         val p = EspeakPhonemizer(native("ɡˈamiːl")).phonemize("جميل")
         assertNotNull(p)
-        val e = TinyVocaEngine(TtsPins.default(), EspeakPhonemizer(native("ɡˈamiːl"))) { _, _, _, _ ->
+        /* arzcs_male is an Egyptian voice id, so the engine is built on the Egyptian model. */
+        val e = TinyVocaEngine(TtsPins.EGYPTIAN, EspeakPhonemizer(native("ɡˈamiːl"))) { _, _, _, _, _ ->
             FloatArray(240) { 0.1f }
         }
         val pcm = e.synthesize("جميل", "arzcs_male")

@@ -22,7 +22,10 @@ class TtsInstallTest {
         assertEquals("every file in the registry must appear once", model.files.size, plan.size)
         assertEquals(model.files.map { it.name }.toSet(), plan.map { it.file.name }.toSet())
         plan.forEach { step ->
-            assertTrue("${step.dest} must sit in the model's folder", step.dest.parentFile == TtsInstall.dirFor(base, model))
+            /* A pinned name can carry a folder of its own (onnx/model.onnx), so the destination has
+               to sit under the model's folder, not directly in it. */
+            val modelDir = TtsInstall.dirFor(base, model).absolutePath + File.separator
+            assertTrue("${step.dest} must sit under the model's folder", step.dest.absolutePath.startsWith(modelDir))
             assertTrue("the url must name the pinned commit: ${step.url}", step.url.contains(model.revision))
             assertTrue("and the repo: ${step.url}", step.url.contains(model.repo))
             assertTrue("and the file: ${step.url}", step.url.endsWith("/" + step.file.name))
@@ -47,6 +50,9 @@ class TtsInstallTest {
         /* All but one file at the right size, filled with zeros: present, but not the pinned bytes. */
         real.files.drop(1).forEach { f ->
             val out = File(dir, f.name)
+            /* A pinned name can carry a folder of its own (onnx/model.onnx), so the parent has to
+               exist before the file is written. */
+            out.parentFile?.mkdirs()
             out.writeBytes(ByteArray(f.bytes.toInt().coerceAtMost(16)))
             java.io.RandomAccessFile(out, "rw").use { raf -> raf.setLength(f.bytes) }
         }
@@ -55,6 +61,7 @@ class TtsInstallTest {
 
         /* The hashed file at the pinned length with the wrong bytes: still not installed. */
         val first = File(dir, real.files.first().name)
+        first.parentFile?.mkdirs()
         java.io.RandomAccessFile(first, "rw").use { raf -> raf.setLength(real.files.first().bytes) }
         assertFalse("the pinned length with the wrong bytes is not an install", TtsInstall.installed(base, real))
         dir.deleteRecursively()
@@ -87,9 +94,11 @@ class TtsInstallTest {
            about a voice that was never installed. A fresh folder has all of them missing and the
            report says that instead, which is a different sentence. */
         model.files.drop(1).forEach { f ->
-            java.io.RandomAccessFile(File(dir, f.name), "rw").use { raf -> raf.setLength(f.bytes) }
+            val out = File(dir, f.name)
+            out.parentFile?.mkdirs()
+            java.io.RandomAccessFile(out, "rw").use { raf -> raf.setLength(f.bytes) }
         }
-        File(dir, model.files.first().name).writeBytes(ByteArray(3))
+        File(dir, model.files.first().name).also { it.parentFile?.mkdirs() }.writeBytes(ByteArray(3))
         val line = TtsInstall.report(base, model)
         assertTrue("the report must name what is wrong: $line", line.contains(model.files.first().name))
         assertTrue("and say it is short: $line", line.contains("ناقص"))

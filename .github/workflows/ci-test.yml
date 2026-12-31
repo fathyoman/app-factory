@@ -162,9 +162,31 @@ jobs:
       - name: Unit tests
         run: |
           set -e
+          # الكوتلن في engine/tts بيستدعي جافا من native-tts (TinyVocaArabicPhonemizer بينادي
+          # KemetoneDiacritizer وTinyVocaPhones/Symbols). الخطوة دي كانت بتفشل على
+          # «Unresolved reference: KemetoneDiacritizer» لأن النسخ كان بعد التستات.
+          cp native-tts/KemetoneDiacritizer.java app/src/main/java/com/builder/htmlapp/KemetoneDiacritizer.java
+          cp native-tts/KemetoneArabicTashkeel.java app/src/main/java/com/builder/htmlapp/KemetoneArabicTashkeel.java
+          cp native-tts/KemetoneDownload.java app/src/main/java/com/builder/htmlapp/KemetoneDownload.java
+          mkdir -p app/src/main/java/com/builder/htmlapp/tts
+          for f in TinyVocaText TinyVocaRules TinyVocaLexicon TinyVocaLexiconSa TinyVocaFrontend TinyVocaSymbols TinyVocaPhones TinyVocaOrt; do
+            cp "native-tts/$f.java" "app/src/main/java/com/builder/htmlapp/tts/$f.java"
+          done
           OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
           VC=$((GITHUB_RUN_NUMBER + OFF))
-          gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC
+          # ٣١ ديسمبر: كل مرة gradle يفشل هنا، السبب بيضيع — عارض GitHub بيوري آخر ~٣٨٠ سطر
+          # والـstack trace بيغطّى على سطور `e:`/`error:`. بنطبع أول ٤٠ سطر خطأ بنفسنا.
+          set +e
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace -Dnova.currentVersionCode=$VC 2>&1 | tee /tmp/gradle-test.log
+          st=${PIPESTATUS[0]}
+          set -e
+          if [ "$st" -ne 0 ]; then
+            echo "----- أول سطور الخطأ من gradle -----"
+            grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong' /tmp/gradle-test.log | head -40 || true
+            echo "----- آخر ٤٠ سطر -----"
+            tail -40 /tmp/gradle-test.log || true
+          fi
+          exit "$st"
       # الموديل ٢٧ ميجا بيتنزّل من huggingface، والـrate limit هناك (429) وقّع الخطوة دي مرتين على
       # كوميتات سليمة. الكاش بيلغي التنزيل المتكرر، و`qa/tiny-voca/run.sh` بيفحص الحجم والبصمة
       # المثبّتين بعد ما يقرا من الكاش برضه — يعني الكاش مش بيتخطى التحقق، بيلغي الشبكة بس.
@@ -202,6 +224,14 @@ jobs:
           cp native-tts/NativeWake.java app/src/main/java/com/builder/htmlapp/NativeWake.java
           mkdir -p app/src/main/java/com/builder/htmlapp/tts
           cp native-tts/TinyVocaOrt.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaOrt.java
+          # TinyVocaOrt بينادي الملفات دي (phonemizer + lexicon + frontend)، فلازم يتنقلوا معاه وإلا البناء يفشل
+          cp native-tts/TinyVocaText.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaText.java
+          cp native-tts/TinyVocaRules.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaRules.java
+          cp native-tts/TinyVocaLexicon.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexicon.java
+          cp native-tts/TinyVocaLexiconSa.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaLexiconSa.java
+          cp native-tts/TinyVocaFrontend.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaFrontend.java
+          cp native-tts/TinyVocaSymbols.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaSymbols.java
+          cp native-tts/TinyVocaPhones.java app/src/main/java/com/builder/htmlapp/tts/TinyVocaPhones.java
           # The speaker's drain and the speed line are called from NativeArz; without them this
           # compile step fails on files the release build has shipped since 1298.
           cp native-tts/PlaybackDrain.java app/src/main/java/com/builder/htmlapp/PlaybackDrain.java
@@ -250,3 +280,14 @@ jobs:
           print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
           PY
 
+      # ٣١ ديسمبر: عارض لوج GitHub بيقص آخر ~٤٠٠ سطر والـstack trace بيغطّى على سطور الخطأ،
+      # وكل دورة كانت بتكلّف ٥ دقايق عشان نعرف السبب. الخطوة دي بتطبع اللوج اللي الـtee كتبه.
+      - name: اطبع سبب فشل gradle (لما الـunit tests تفشل)
+        if: failure()
+        run: |
+          # ٣١ ديسمبر: عارض لوج GitHub بيوري أول ~٣٠ سطر من الخطوة بس. عشان كده سطور الخطأ
+          # بتتطبع الأول، والـtail بعده — الأولوية إن السبب يبان مش إن الذيل يبان.
+          echo "----- سطور الخطأ -----"
+          grep -nE '^e: |error:|cannot find symbol|Unresolved reference|FAILURE:|What went wrong|Execution failed for task' /tmp/gradle-test.log 2>/dev/null | head -40 || echo "مفيش سطور خطأ مطابقة"
+          echo "----- gradle-test.log: آخر ٤٠٠ سطر -----"
+          tail -400 /tmp/gradle-test.log 2>/dev/null || echo "مفيش /tmp/gradle-test.log — الخطوة اللي قبله ماكتبتوش"
