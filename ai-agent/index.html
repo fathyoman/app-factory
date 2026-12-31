@@ -3506,6 +3506,9 @@ var TEXTGEN_MS=90000,BRAIN_WALK_MS=30000;
 var NV_UNKNOWN_TEXT='مش معروفة';
 /* ٣١ ديسمبر (عيب فا على ١٤٤٩): أول رد بدون نت كان بيقعد ٦٣ ثانية على «بفكر… N ث» من غير
    أي كلمة إن الموديل بيتحمّل. الدالة دي بتقول إذا كان الرد المحلي هو المتوقع. */
+/* حالة المحرك من نفس الحقول اللي التشخيص بيقراها — عشان الشريط يقول «بيحمّل» أو «شغال»
+   بدل «بفكر» في الحالتين. */
+function nvEngineReady(){try{return !!JSON.parse(brainB().statusJson()||'{}').engineReady;}catch(e){return null;}}
 function nvLocalLikely(){try{if(typeof OFF!=='undefined'&&OFF&&OFF.on){return true;}}catch(e){}try{if(navigator&&navigator.onLine===false){return true;}}catch(e){}return false;}
 /* A cold engine pays the model load before its first token, and the load runs inside the same job as the
    answer: 63 seconds measured on this phone. A wait that covers generation only abandons a working model
@@ -3529,7 +3532,10 @@ function nvNoKeyLine(j){
 function localBudget(){
   var cold=true,j={};
   try{j=JSON.parse(brainB().statusJson()||'{}');cold=!j.engineReady;}catch(e){j={};}
-  var ms=TEXTGEN_MS+(cold?BRAIN_LOAD_MS:0);
+  /* الميزانية واحدة للرد كله: لو المحرك بارد، أو آخر تحميل مقاس طلع أطول من BRAIN_LOAD_MS،
+     التحميل بيتحسب جوه الميزانية بدل ما ياكل منها. الرقم المقاس هو اللي بيوسّعها، مش تقدير. */
+  var _lm=Number(j.lastModelLoadMs)||0;
+  var ms=TEXTGEN_MS+((cold||_lm>BRAIN_LOAD_MS)?Math.max(BRAIN_LOAD_MS,_lm+15000):0);
   /* موديل أكبر من الرام: الانتظار الطويل مش هيتحوّل لرد، فبنقولها بدري بدل ما نسيب الشاشة ساكتة
      ١٦٠ ثانية. «مستحيل» = مش هيرد خالص، فمهلته قصيرة؛ «قصير» = ممكن يرد بس بطيء، فبنشيل بس
      مهلة تحميل المحرك البارد. */
@@ -3955,7 +3961,8 @@ function offlineJob(kind,system,user,ms){
           var _tx=String(p.partial||'').replace(/\s+/g,' ').trim();
           var _line;
           if(_tk>0){_line='بكتب… '+_tk+' توكن · '+_sec+' ث';}
-          else if(_sec>=5&&nvLocalLikely()){_line='بشحن الموديل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
+          else if(nvLocalLikely()&&nvEngineReady()===false){_line='بيحمّل الموديل على الموبايل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
+          else if(nvLocalLikely()&&_sec>=5){_line='الموديل شغال على الموبايل، لسه مطلعش أول كلمة · '+_sec+' ث';}
           else{_line='بفكر… '+_sec+' ث';}
           if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
           bandStep(_line,0,0);
@@ -4082,8 +4089,10 @@ function nvIsUiText(t){
   t=String(t||'');
   return /الموبايل (أخذ|أخد) وقت أطول|فوقفت أستنى|الموبايل (لسه بيفكر|واقف)|الرد المحلي السابق|ما أضفتش طلبك|دوس هنا للمحاولة|الموبايل مش قادر|مفيش جسر مهمة/.test(t);
 }
-/* ٣١ ديسمبر (فا على ١٤٤٩): البرومبت المحلي الكامل كان ≈ ٦٤٠٠ حرف ≈ ٢١٠٠ توكن، وprefill على
-   Helio G81 ≈ ٧.٦ توكن/ث → ~٢٨٠ ثانية قبل أول كلمة والمهلة ١٦٠، فالرد بيتقطع قبل ما يبدأ.
+/* ٣١ ديسمبر (فا على ١٤٤٩): البرومبت المحلي الكامل كان ≈ ٦٤٠٠ حرف ≈ ٢١٠٠ توكن، والمختصر بقى ≈ ١٢١.
+   تصحيح مقيس (٣١ ديسمبر): رقم «٧.٦ توكن/ث» المتداول ده معدل **توليد** (generation) مش prefill،
+   فمينفعش يتحسب منه زمن أول كلمة. زمن prefill على جهاز فا لسه **مش مقاس**، وأي رقم عنه لازم
+   ييجي من عدّادات التشخيص (loadOpenMs / loadInitMs / firstTokenMs / promptTokens) مش من تقدير.
    المسار المحلي بقى له برومبت مختصر مستقل: شخصية ٤ سطور + ٥ أدوات بالاسم + دور واحد من
    التاريخ + السؤال. السحابي ما اتغيّرش. */
 function nvLocalShortLead(){
