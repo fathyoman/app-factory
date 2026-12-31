@@ -1089,7 +1089,12 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
 
     /** A load in progress, so "still running" is not read as "stuck". */
     private fun engineLoading(): Boolean =
-        try { engineManager().state == BrainState.LOADING } catch (_: Throwable) { false }
+        /* ٣١ ديسمبر (مراجعة): القراءة مايتعملش فيها مدير جديد ولا عدّاد تحميل بيتزوّد —
+           بنقرا المدير اللي موجود فعلًا. */
+        try {
+            val m = if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.current() else GgufBrain.current()
+            m?.state == BrainState.LOADING
+        } catch (_: Throwable) { false }
 
     private fun askNow(system: String, user: String): String {
         val out = JSONObject()
