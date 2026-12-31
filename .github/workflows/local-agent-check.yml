@@ -1,0 +1,28 @@
+name: Local agent routing tests
+
+on:
+  pull_request:
+    paths:
+      - "app/src/main/java/com/builder/htmlapp/engine/GgufBrainModelClient.kt"
+      - "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+      - "app/src/main/java/com/builder/htmlapp/NovaCommands.java"
+      - "app/src/test/**"
+      - ".github/workflows/local-agent-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  local-agent-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Run Android JVM unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
