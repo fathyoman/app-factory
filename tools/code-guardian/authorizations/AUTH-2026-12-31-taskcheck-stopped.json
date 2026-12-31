@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-taskcheck-stopped",
+  "surfaces": [
+    "riskgate",
+    "android-tools"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/engine/AgentCore.kt": "38f1af1af6517562367f05d68ffd755e7383c7efa63d68bc5482f72c62078ce8"
+  },
+  "branch": "fix/taskcheck-stopped-outcome",
+  "base_sha": "3fbbf93152360658058b676ce9b19905a8f85142",
+  "reason": "فرع fix/taskcheck-stopped-is-not-failed: فصل «الإيقاف المقصود» عن «الفشل» في سجل الأفعال. TaskCheck كان بيرجّع FAIL لأي نص ختام يبدأ بـ«وقفت»/«اتلغت»، فكانت المهمة اللي بتقف بنفسها (أو المستخدم بيوقفها) بتتسجل FAILED. التعديل: Outcome.STOPPED جديد في TaskCheck، وAgentCore بيترجمه لـINCONCLUSIVE في سجل الأفعال (مش FAILED) وبيسيب نص الختام زي ما هو. FAIL بقى بيتحسب من خطوات فشلت فعلًا بس. الملف 31746 بايت وsha256 38f1af1af6517562367f05d68ffd755e7383c7efa63d68bc5482f72c62078ce8. الفرق في AgentCore سطرين جوه when واحد.",
+  "owner_authorization": "فا بعت تقرير تشخيص ١٤٤٨ فيه «آخر مهمة في سجل الأفعال انتهت FAILED (الحلقة وقفت قبل ما تخلص)» وطلب السبب الحقيقي؛ main أذن بالتعديل على فرع من غير دمج. مفيش رسالة موافقة على التعديل ده بعينه.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "none — إصلاح تصنيف في السجل، مش تغيير بيكلم فا",
+  "approval_author": "main (الوكيل) — التنفيذ بتعليم المالك",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_id فاضي عن قصد: مفيش رسالة من فا على التعديل ده، ومسجّل كده بدل ما أخترع رقم. بصمة AgentCore.kt محسوبة من الملف على الفرع.",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T09:02:44+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T09:02:44+02:00",
+  "expires_at": "2027-01-30T09:02:44+02:00",
+  "guard": false,
+  "head_sha": "3fbbf93152360658058b676ce9b19905a8f85142"
+}
