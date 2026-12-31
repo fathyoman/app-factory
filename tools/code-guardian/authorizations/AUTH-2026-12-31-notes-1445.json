@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-31-notes-1445",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "e5916a97dcf543c27dbd5b9e6d3e31a3242de108e2acdfc67bcb320dae8b5cfa"
+  },
+  "branch": "notes/1444",
+  "head_sha": "f530aebc",
+  "base_sha": "baeb0c01",
+  "reason": "فرع notes/1444 @ f530aebc، مراجعة مستقلة. بند «إيه الجديد» بس: بلوكين NOVA_NOTES للنسختين 1445 و1446 (٨ سطور) اتحطوا عند سطر 7914، ومفيش أي سطر تاني في الصفحة اتغيّر — الفرق عن main (baeb0c01) هو ٣ ملفات: index.html +٨/−٠ · selfmap.json +٥١/−٥١ · SELF.md +٢/−٢، والباقي مولّد. محتوى البنود مطابق للكود في نفس الشجرة: main فيه شغل الصوت (#164) وvlList بترجّع ٣ أصوات (لبناني افتراضي من TtsPins.DEFAULT_ID = LEVANTINE · سعودي · مصري) وGVOICES=0 وid:'nb'=0 وNativeKemetone=0 وkemetoneOn=false، والأزرار اللي اتشالت معلنة في نفس الصفحة في <!--NOVA-OTA {\"removed\":[...]}-->. بوابة البناء اللي كانت واقفة (ai-agent/nova-notes.gen.mjs) بقت بتعدّي: الكوميت 5713b9cd جسمه ٣ سطور Note + ٣ Try، والمولّد على جسمه الحقيقي بيرجّع «version 1445, 3 items» وexit 0. وscripts/gen-selfmap.mjs --check بقى exit 0 (selfmap.json وSELF.md مولّدين على نفس الشجرة). تشغيل محلي على f530aebc: gen-selfmap --check · static-check · native-copy · bridge-registration · nova-notes.test · nova-notes.gen، كلهم نجحوا. حارس الكود بيسقط على index.html بس؛ MainActivity مش متغيّرة ومغطاة بالإذن AUTH-2026-12-30-tiny-voca-3-voices-v4. الصفحة نفسها (e5916a97) هي main + البلوك بس، والنسخة اللي راجعتها قبل كده على voice/v6 (40656c2a) عدّت nova-fullgate 33/33 وota-compat-check مقابل v161، والفرق بينهم ٨ سطور بنود بس.",
+  "owner_authorization": "فا (٣٠ ديسمبر، تيليجرام): «شيل كمتون خالص» + «شيل Gemini والفصحى» + «خلينا في الصوت اللي شغال دلوقتي واللبناني والسعودي». البلوك ده هو «إيه الجديد» بتاع نفس التغيير، مفيش أمر جديد من فا في الجولة دي.",
+  "approval_message_id": "314545136",
+  "approval_message_ids": [
+    "314545136",
+    "314542859"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_ts فاضي عن قصد: معرّفات رسايل فا وصلت من main، وماعنديش سجل تيليجرام أتأكد منه وقت الرسالة. البصمة (e5916a97… · 2,122,073 بايت) حسبتها بنفسي من الرأس f530aebc، وهي نفس بصمة 89362927 لأن البلوك ما اتغيّرش بعد كده.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-31T03:42:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T03:40:00+02:00",
+  "expires_at": "2027-01-31T03:40:00+02:00",
+  "guard": false
+}
