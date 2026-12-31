@@ -160,7 +160,7 @@ jobs:
           set -e
           mkdir -p out
           python3 - <<'PY'
-          import json, os
+          import json, os, re
           o = json.load(open('ota/ota.json'))
           base, mn = int(o['base']), int(o['minNative'])
           # الصفحة بتنادي nova-tasks.js اللي مش موجود في APKs قبل 1317: أرضية هنا، مش بإيد في ota.json
@@ -170,7 +170,19 @@ jobs:
           h = open('out/nova-web.html', encoding='utf-8').read()
           assert len(h) > 50000 and h.rstrip().endswith('</html>'), 'bad html'
           assert 'window.__nvBooted=1;' in h, 'boot marker missing'
-          h = '<!--NOVA-BUILD vc=%d-->\n' % base + h.rstrip() + '\n<!--NOVA-OTA ' + json.dumps({"ver": ver, "base": base, "minNative": mn}) + '-->\n'
+          # ٣١ ديسمبر: الصفحة نفسها بقت بتحمل <!--NOVA-OTA {"removed":[...]}--> من #164، والبناء
+          # كان بيضيف ماركر تاني في الآخر. القارئ (ota/nova-shell.html والاختبار) بياخد **أول**
+          # ماركر، فالحزمة v232 اتقرت {"removed":...} من غير base/minNative وفشّلت main.
+          # القاعدة دلوقتي: ماركر واحد بس، وكل الحقول مدمجة فيه.
+          prior = {}
+          for m in re.finditer(r'<!--NOVA-OTA (\{[^}]*\})-->', h):
+              try: prior.update(json.loads(m.group(1)))
+              except Exception: pass
+          h = re.sub(r'<!--NOVA-OTA (\{[^}]*\})-->\s*', '', h).rstrip()
+          meta = dict(prior)
+          meta.update({"ver": ver, "base": base, "minNative": mn})
+          h = '<!--NOVA-BUILD vc=%d-->\n' % base + h + '\n<!--NOVA-OTA ' + json.dumps(meta, ensure_ascii=False) + '-->\n'
+          assert len(re.findall(r'<!--NOVA-OTA ', h)) == 1, 'the bundle must carry exactly one NOVA-OTA marker'
           open('out/nova-web.html', 'w', encoding='utf-8').write(h)
           open(os.environ['GITHUB_ENV'], 'a').write('ONAME=Nova-web-v%d-b%d-m%d\n' % (ver, base, mn))
           print('bundle', len(h), ver, base, mn)
