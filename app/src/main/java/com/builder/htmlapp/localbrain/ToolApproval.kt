@@ -58,7 +58,14 @@ object ToolApproval {
      * A question that cannot be shown is a refusal, never a pass.
      */
     @JvmStatic
-    fun ask(ctx: Context, label: String): Approval {
+    fun ask(ctx: Context, label: String): Approval = ask(ctx, label, WAIT_MS)
+
+    /**
+     * The same question with a caller-chosen wait. The cloud path passes a shorter one: it is rare,
+     * and blocking its thread for three minutes is not worth it.
+     */
+    @JvmStatic
+    fun ask(ctx: Context, label: String, waitMs: Long): Approval {
         val app = ctx.applicationContext
         val qid = "tool-" + seq.incrementAndGet()
         val a = Ask(UUID.randomUUID().toString().replace("-", "").substring(0, 16))
@@ -86,14 +93,22 @@ object ToolApproval {
             return Approval.DENIED
         }
         val got = try {
-            a.latch.await(WAIT_MS, TimeUnit.MILLISECONDS)
+            a.latch.await(waitMs, TimeUnit.MILLISECONDS)
         } catch (t: InterruptedException) {
             Thread.currentThread().interrupt()
             false
         }
         asks.remove(qid)
         try { app.unregisterReceiver(recv) } catch (_: Throwable) { }
+        /* المهلة خلصت: الإشعار بيتشال كمان. إشعار بزرارين مابيعملوش حاجة بيكسّر ثقة صاحبه. */
+        if (!got) cancel(app)
         return if (got) a.answer else Approval.NO_ANSWER
+    }
+
+    private fun cancel(c: Context) {
+        try {
+            (c.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIFICATION_ID)
+        } catch (_: Throwable) { }
     }
 
     /** A tap on the notification. The token binds it to the exact question that was asked. */
@@ -123,7 +138,8 @@ object ToolApproval {
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
-                .setContentIntent(tap(c, qid, token, true, 7106))
+                /* جسم الإشعار مش موافقة: دوسة عابرة عشان تشوف إيه ده مش إذن بتنفيذ إرسال أو حذف.
+                   الموافقة من زرار «موافق» بس، والرفض من «رفض» بس. */
                 .addAction(Notification.Action.Builder(null, "موافق", tap(c, qid, token, true, 7107)).build())
                 .addAction(Notification.Action.Builder(null, "رفض", tap(c, qid, token, false, 7108)).build())
             nm.notify(NOTIFICATION_ID, b.build())

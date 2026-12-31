@@ -347,7 +347,7 @@ public class NovaCommands {
                     public Boolean invoke(String s) {
                         /* ToolLoop محمي، فمقدرش أوصّل «محدش رد» كحالة تالتة جواه. السؤال بيتسأل
                            فعلاً (٣ دقايق)، والموافقة بتعدّي؛ والسكوت بيرجع نفس اللي كان بيرجع. */
-                        return com.builder.htmlapp.localbrain.ToolApproval.ask(ctx, s)
+                        return com.builder.htmlapp.localbrain.ToolApproval.ask(ctx, s, 30000L)
                             == com.builder.htmlapp.localbrain.Approval.APPROVED;
                     }
                 }, actionLog(ctx), 8);

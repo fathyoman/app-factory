@@ -110,8 +110,11 @@ class QwenToolLoopTest {
     fun aSafeToolRunsWithoutAskingTheOwner() {
         val clock = Clock()
         var asked = 0
+        var step = 0
         val loop = QwenToolLoop(
-            generate = { p -> if (p.contains("<tools>")) callClock else "الساعة ٩." },
+            /* أول نداء بيطلب الأداة، واللي بعده بيرد. الأدوات بتفضل معروضة كل خطوة، فلو الرد
+               فضل يطلبها الحلقة هتلف لحد السقف — والتست بيقيس مرة واحدة. */
+            generate = { p -> if (step++ == 0 && p.contains("<tools>")) callClock else "الساعة ٩." },
             skills = listOf(clock),
             approve = { asked++; Approval.DENIED },
             log = {}
@@ -125,8 +128,9 @@ class QwenToolLoopTest {
     fun anApprovedToolRunsOnce() {
         val clock = Clock()
         var asked = 0
+        var step = 0
         val loop = QwenToolLoop(
-            generate = { p -> if (p.contains("<tools>")) callClock else "الساعة ٩." },
+            generate = { p -> if (step++ == 0 && p.contains("<tools>")) callClock else "الساعة ٩." },
             skills = listOf(Approving(clock)),
             approve = { asked++; Approval.APPROVED },
             log = {}
