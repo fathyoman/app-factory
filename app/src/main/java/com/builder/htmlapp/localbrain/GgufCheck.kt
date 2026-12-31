@@ -77,11 +77,16 @@ object GgufCheck {
         if (!file.isFile) return Structure(false, "model file not found", 0, 0, 0, 0)
         val key = file.absolutePath + "|" + file.length() + "|" + file.lastModified()
         cache[key]?.let { return it }
+        /* ٣١ ديسمبر: الرفض المؤقت مايتخزّنش. قراءة الهيدر ممكن تفشل مرة (IO بطيء على eMMC، أو
+           الملف بيتقرا في نفس اللحظة)، ولو خزّنّا الفشل كان الملف بيفضل «مش مكتمل» للأبد،
+           و`chosen` كان بينزل لتير تاني و`manager` بيفرّغ محرك سليم ويعيد التحميل. */
         val answer = try { walk(file) } catch (t: Throwable) {
-            Structure(false, "header could not be walked: " + t.javaClass.simpleName, 0, 0, 0, 0)
+            return Structure(false, "header could not be walked: " + t.javaClass.simpleName, 0, 0, 0, 0)
         }
-        if (cache.size > 64) cache.clear()
-        cache[key] = answer
+        if (answer.complete) {
+            if (cache.size > 64) cache.clear()
+            cache[key] = answer
+        }
         return answer
     }
 

@@ -1146,6 +1146,8 @@ function offSet(on,silent){
   try{localStorage.setItem('novaOffline',OFF.on?'1':'0');}catch(e){}
   try{if(window.Android&&Android.setOffline){Android.setOffline(OFF.on);}}catch(e){}
   try{DG.add('offline',OFF.on?'ON':'OFF');}catch(e){}
+  /* ٣١ ديسمبر: أول ما وضع «بدون نت» يتفعّل، الموديل يبدأ يحمّل بدل ما أول سؤال يدفع تمن التحميل. */
+  try{if(OFF.on&&typeof nvAutoLoadBrain==='function'){setTimeout(function(){nvAutoLoadBrain(0,0);},400);}}catch(e){}
   try{if(OFF.on&&GL.on){glClose();endLiveUI();}}catch(e){}
   try{offRender();}catch(e){}
   try{if(window.NovaPin){NovaPin.paint();}}catch(e){}
@@ -3163,6 +3165,11 @@ function brainRefresh(){
                +' · التهيئة '+((Number(j.loadInitMs)>=0)?((j.loadInitMs/1000).toFixed(1)+' ث'):'—');
       }
       if(Number(j.firstTokenMs)>0){timing+=' · أول كلمة '+(j.firstTokenMs/1000).toFixed(1)+' ث';}
+      /* ٣١ ديسمبر: عدد مرات إعادة بناء المحرك — لو أكتر من ١ في نفس الجلسة يبقى فيه إعادة تحميل. */
+      if(Number(j.brainReloads)>=0){timing+=' · مرات تحميل المحرك '+(Number(j.brainReloads)||0);}
+      if(j.ramVerdict){timing+=' · حكم الرام '+j.ramVerdict;}
+      /* ٣١ ديسمبر: سطر قرار التير (مطلوب/شغال/خطوة/سبب) — من غير أي نص سؤال أو رد. */
+      if(j.tierLine){L.push('قرار التير: '+j.tierLine);}
       if(Number(j.promptTokens)>0){timing+=' · البرومبت '+j.promptTokens+' توكن';}if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
     /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
     L.push('الرام الفاضية '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
@@ -3533,6 +3540,9 @@ function localBudget(){
   var cold=true,j={};
   try{j=JSON.parse(brainB().statusJson()||'{}');cold=!j.engineReady;}catch(e){j={};}
   var ms=TEXTGEN_MS+(cold?BRAIN_LOAD_MS:0);
+  /* قطع قريب: الشغل القديم لسه بيخلص، فالسؤال الجديد محتاج ميزانية كاملة بدل ما يتقطع بدري. */
+  var _ab=0;try{_ab=Date.now()-(Number(window.__nvAbandonAt)||0);}catch(e){}
+  if(_ab>0&&_ab<120000){ms=Math.max(ms,TEXTGEN_MS+BRAIN_LOAD_MS);}
   /* موديل أكبر من الرام: الانتظار الطويل مش هيتحوّل لرد، فبنقولها بدري بدل ما نسيب الشاشة ساكتة
      ١٦٠ ثانية. «مستحيل» = مش هيرد خالص، فمهلته قصيرة؛ «قصير» = ممكن يرد بس بطيء، فبنشيل بس
      مهلة تحميل المحرك البارد. */
@@ -3991,6 +4001,9 @@ function offlineJob(kind,system,user,ms){
    somebody wants and the next question is queued instead of refused behind it. */
 function abandonJob(id){
   try{var b=brainB();if(b&&b.jobAbandon){b.jobAbandon(id);}}catch(e){}
+  /* ٣١ ديسمبر: بعد أي قطع، السؤال اللي بعده بيلاقي المحرك لسه بيكمل الشغل القديم. بنسجّل وقت
+     القطع عشان الميزانية تبقى كافية والسؤال مايقولش «لسه بيشحن» وهو مستني دوره. */
+  try{window.__nvAbandonAt=Date.now();}catch(e){}
 }
 /* أي قطع للدور بيمرّ من هنا: بيبلّغ الجسر إن الصفحة مابقتش مستنية الرد، فيفضّي المكان
    للسؤال اللي بعده على طول. الجسر نفسه مابيقدرش يوقف التوليد (النيتف مش بيسمح بده، وده مكتوب

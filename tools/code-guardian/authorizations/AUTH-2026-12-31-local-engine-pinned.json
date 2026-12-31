@@ -1,0 +1,43 @@
+{
+  "id": "AUTH-2026-12-31-local-engine-pinned",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "SELF.md",
+    "ai-agent/index.html",
+    "ai-agent/local-engine-stays-loaded.test.mjs",
+    "ai-agent/local-tier-pinned.test.mjs",
+    "ai-agent/selfmap.json",
+    "app/src/main/java/com/builder/htmlapp/localbrain/HeavyModelSlot.kt",
+    "app/src/main/java/com/builder/htmlapp/localbrain/LocalBrainManager.kt",
+    "app/src/main/java/com/builder/htmlapp/localbrain/OomExclusions.kt",
+    "app/src/main/java/com/builder/htmlapp/localbrain/RetiringManager.kt",
+    "app/src/main/java/com/builder/htmlapp/localbrain/StalledEngine.kt",
+    "app/src/main/java/com/builder/htmlapp/localbrain/TierAfterOom.kt",
+    "app/src/test/java/com/builder/htmlapp/localbrain/EngineHangTest.kt",
+    "app/src/test/java/com/builder/htmlapp/localbrain/OomExclusionsTest.kt",
+    "app/src/test/java/com/builder/htmlapp/localbrain/TierAfterOomTest.kt"
+  ],
+  "accept": {
+    "SELF.md": "84d335f7a871ef67064e20e3b6b7eedff1bd3a8b49d2507f4a14899f27fe0eee",
+    "ai-agent/index.html": "16fc9b465039c9ccb4326a0f22cf8af05af1f5f6a1e925cf6abea65c49d3ee0a",
+    "ai-agent/local-engine-stays-loaded.test.mjs": "1546a5c7331d49a942ec7fe4d0b6d4f3d144225589b3033e6bc06ef88e1b9f63",
+    "ai-agent/local-tier-pinned.test.mjs": "f99633525e7c8551b4e18bb50f87ff2f9683d65a87de4c10658eed4a24f85e2f",
+    "ai-agent/selfmap.json": "0443227c2de386112dd16a83019ddb294162503265b4646d99806c523ca3bcbf",
+    "app/src/main/java/com/builder/htmlapp/localbrain/HeavyModelSlot.kt": "f16e14c646347a1d2c864064365fb44bcb6894b669edbb9b4a0bf068f9a48003",
+    "app/src/main/java/com/builder/htmlapp/localbrain/LocalBrainManager.kt": "9aac545ff1141e8745b745e26a95944b5ed2126899212e64aed73011785550ec",
+    "app/src/main/java/com/builder/htmlapp/localbrain/OomExclusions.kt": "c791fb61304124e7e58b1eaad6fe84d941bf82d28b99b319e833481fc3c015d9",
+    "app/src/main/java/com/builder/htmlapp/localbrain/RetiringManager.kt": "a31b9a1b650d9e6e80a21a4961de4eaa6e07f85658a5b416bbe04431a4cf10d6",
+    "app/src/main/java/com/builder/htmlapp/localbrain/StalledEngine.kt": "43ec431911f4183e7cdb63bc79041f9e678fc8d328d885de599609d43c48c0cc",
+    "app/src/main/java/com/builder/htmlapp/localbrain/TierAfterOom.kt": "d6636bdbfe979027cb52f59d80ac28834f134d321f849c99db427196e0e6076c",
+    "app/src/test/java/com/builder/htmlapp/localbrain/EngineHangTest.kt": "e264e3f8c521c60c08243c1cdffa4cccf7f10256977e9ac37c9f9acc67d8e01d",
+    "app/src/test/java/com/builder/htmlapp/localbrain/OomExclusionsTest.kt": "fab21574608ab59f519935a40b4f4f14949392814a8ee2b07bff9a9a208006f4",
+    "app/src/test/java/com/builder/htmlapp/localbrain/TierAfterOomTest.kt": "8c401a2b8f0e0e89a3456124d5b73cf3f7c87b9053e4ab20e76c1d3f3ba9b709"
+  },
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك عبر main (رسالة 7:00 م: ثبّت التير + preload + استنظار بعد الإلغاء + قياس)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-31T19:00:00+02:00",
+  "expires_at": "2027-01-07T23:59:59+02:00",
+  "reason": "٣١ ديسمبر (فا: المحرك رجع LOADING في نفس الجلسة بعد ما كان شغال، ثم «لسه بيشحن» بعد الإلغاء): (١) GgufBrain.manager بقى يرجّع المحرك الموجود قبل أي إعادة حساب للتير — التير بيتثبت للجلسة، وإعادة البناء بقت بس بعد unload صريح (تغيير تير/نوع محرك/حذف موديل). (٢) عدّاد reloads + حقل brainReloads في statusJson + سطر «مرات تحميل المحرك» و«حكم الرام» في التشخيص. (٣) تفعيل «بدون نت» بيبدأ تحميل الموديل. (٤) بعد أي قطع، ميزانية السؤال الجديد بترتفع لـTEXTGEN_MS+BRAIN_LOAD_MS لمدة دقيقتين بدل ما يتقطع بدري. (٥) GgufCheck.structure مابيخزّنش فشل قراءة الهيدر (كان بيسوّد الملف للأبد)، وchosen بيعيد فحص الاكتمال مرة، وسطر قرار التير بقى في statusJson وبيتعرض في التشخيص. (٦) مراجعة: ملكية المدير تحت نفس القفل، setTierOverride بيقاعد المدير بنفسه، وفشل OOM بيتقاعد ويترلتر تير أصغر موجود من غير تغيير اختيار المالك. (٧) مراجعة تانية: استبعاد كل التيرات اللي فشلت بالذاكرة في الجلسة (مش آخر واحد بس) مع نزول لتير أصغر مكتمل وغير مستبعد، ورفض واضح لو مفيش خيار؛ وengineLoading بيقرا current() بدل ما ينشئ مدير. (٨) جولة بيان التالتة: مرجع المدير المتقاعد لحد التفريغ الفعلي + تمييز «المحرك علّق» عن «موديل تاني شغال» برسالة قبل تحرير الحجز، استبعاد كل تيرات OOM مع محاولة محدودة بعد مهلة ومسحها باختيار المالك، وقايمة تيرات فيها موديل الكتالوج وسبب رفض حقيقي."
+}

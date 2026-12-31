@@ -15,11 +15,14 @@ class HeavyModelSlot {
     private val lock = Any()
     private var owner: String? = null
     private var label: String = ""
+    /** When the current owner reserved, in the caller's clock. 0 = free. */
+    private var sinceMs: Long = 0L
 
     /** Reserves the slot for [owner]. True when it was free or already this owner's. */
     fun tryReserve(owner: String, label: String = owner): Boolean = synchronized(lock) {
         val held = this.owner
         if (held != null && held != owner) return@synchronized false
+        if (held == null) sinceMs = System.nanoTime() / 1_000_000L
         this.owner = owner
         this.label = label
         true
@@ -30,6 +33,7 @@ class HeavyModelSlot {
         if (this.owner == owner) {
             this.owner = null
             label = ""
+            sinceMs = 0L
         }
     }
 
@@ -38,13 +42,19 @@ class HeavyModelSlot {
     /** What to call the model holding the slot, for the refusal message. Null when it is free. */
     fun holderLabel(): String? = synchronized(lock) { if (owner == null) null else label }
 
+    /** How long the current owner has held the slot, in ms; -1 when it is free. */
+    fun heldMs(now: Long = System.nanoTime() / 1_000_000L): Long = synchronized(lock) {
+        if (owner == null || sinceMs <= 0L) -1L else (now - sinceMs).coerceAtLeast(0L)
+    }
+
     companion object {
         /** The process-wide slot every heavy loader reserves from. */
         val process = HeavyModelSlot()
 
         /** The sentence a refused load carries: what holds the memory, and what the owner can do. */
-        fun busyMessage(other: String): String =
-            "فيه موديل تقيل شغال على الموبايل دلوقتي ($other). مش بشغّل اتنين مع بعض عشان الذاكرة متكفيش: " +
-                "اقفل اللي شغال الأول وبعدين جرّب تاني."
+        fun busyMessage(other: String, heldMs: Long = -1L): String =
+            "فيه موديل تقيل شغال على الموبايل دلوقتي ($other)" +
+                (if (heldMs > 0) " من " + (heldMs / 1000) + " ثانية" else "") +
+                ". مش بشغّل اتنين مع بعض عشان الذاكرة متكفيش: اقفل اللي شغال الأول وبعدين جرّب تاني."
     }
 }

@@ -83,6 +83,8 @@ class LocalBrainManager(
     @Volatile var state: BrainState = BrainState.NOT_LOADED
         private set
     @Volatile var lastError: String? = null
+    /** نوع آخر فشل تحميل — GgufBrain بيستخدمه عشان مدير فشل بالذاكرة مايتفضلش موجود. */
+    @Volatile var lastFailureKind: FailureKind? = null
         private set
     @Volatile var lastLoadMetrics: LoadMetrics? = null
         private set
@@ -92,8 +94,24 @@ class LocalBrainManager(
         private set
     @Volatile private var generating = false
     @Volatile private var unloadPending = false
+    /** When the running generation started, in [clock]'s units. 0 = nothing running. */
+    @Volatile private var genStartedAt = 0L
 
     val isReady: Boolean get() = state == BrainState.READY
+
+    /** A native generation is running now: its call has not returned. */
+    val isGenerating: Boolean get() = generating
+
+    /** A generation that outlived its budget + grace: the native call never came back. */
+    fun isStalled(now: Long = clock()): Boolean =
+        generating && StalledEngine.stalled(genStartedAt, now, generateTimeoutMs)
+
+    /** The sentence to show for a hung worker; null when none is hung. */
+    fun stalledMessage(now: Long = clock()): String? =
+        if (isStalled(now)) StalledEngine.message(now - genStartedAt) else null
+
+    /** When the running generation started, in [clock]'s units; 0 when nothing runs. */
+    fun generationStartedAt(): Long = genStartedAt
 
     /**
      * الـbackend اللي المحرك شغّال عليه فعلًا. "none" لما مفيش محرك محمّل — ودي حالة مختلفة عن
@@ -135,7 +153,18 @@ class LocalBrainManager(
             if (state == BrainState.ERROR && lastError.orEmpty().contains("قالب محادثة الموديل ده مش مدعوم")) {
                 return LoadResult.Failed(lastError.orEmpty(), FailureKind.ENGINE)
             }
-            if (generating) return LoadResult.Failed("busy", FailureKind.BUSY)
+            if (generating) {
+                /* العامل لسه شغال: «مشغول» أو «علّق». التفرقة مقاسة بالميزانية والسماحية، مش
+                   بالانطباع — والرسالة بتظهر والحجز لسه محجوز (بيان، ٣١ ديسمبر). */
+                val now = clock()
+                if (StalledEngine.stalled(genStartedAt, now, generateTimeoutMs)) {
+                    val msg = StalledEngine.message(now - genStartedAt)
+                    lastError = msg
+                    log.add(msg)
+                    return LoadResult.Failed(msg, FailureKind.ENGINE)
+                }
+                return LoadResult.Failed("busy with another reply", FailureKind.BUSY)
+            }
             /* Before anything expensive: the second heavy model is what turns a slow phone into an
                OOM. The state stays NOT_LOADED (this manager never started), and the reason is a
                sentence the screen can show. */
@@ -224,8 +253,21 @@ class LocalBrainManager(
         val e: LlmEngine
         synchronized(lock) {
             e = engine ?: return GenResult.Failed("engine not available", FailureKind.ENGINE)
-            if (generating) return GenResult.Failed("busy with another reply", FailureKind.BUSY)
+            if (generating) {
+                /* مهلة المحرك بتنهي **الانتظار**، مش النداء الأصلي. لو عدّت الميزانية + سماحية،
+                   العامل علّق: بنقولها للمستخدم فورًا، من غير تحرير للحجز ومن غير نداء native تاني
+                   (بيان، ٣١ ديسمبر). «فيه موديل تاني شغال» حالة مختلفة ورسالتها مختلفة. */
+                val now = clock()
+                if (StalledEngine.stalled(genStartedAt, now, generateTimeoutMs)) {
+                    val msg = StalledEngine.message(now - genStartedAt)
+                    lastError = msg
+                    log.add(msg)
+                    return GenResult.Failed(msg, FailureKind.ENGINE)
+                }
+                return GenResult.Failed("busy with another reply", FailureKind.BUSY)
+            }
             generating = true
+            genStartedAt = clock()
         }
         try {
             val t0 = clock()
@@ -286,6 +328,7 @@ class LocalBrainManager(
         } finally {
             synchronized(lock) {
                 generating = false
+                genStartedAt = 0L
                 if (unloadPending) {
                     unloadPending = false
                     closeQuietly(engine)
@@ -321,6 +364,7 @@ class LocalBrainManager(
         slot.release(slotKey)
         failureCount++
         lastError = reason
+        lastFailureKind = kind
         state = BrainState.ERROR
         engine = null
         log.add("FAILED [$kind] $reason")
