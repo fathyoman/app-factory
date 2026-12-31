@@ -2833,7 +2833,7 @@ function nvCatProve(id){
   var p=null;
   /* كان برومبت حرفي: «أنت نوفا على موبايل فتحي» — من غير هوية ولا خريطة ولا حالة. ده كان المسار
      الوحيد اللي فضل بعد تصليح v136، لأن التصليح كان بيستبدل personaName() والمسار ده ماكانش بيناديه. */
-  try{p=offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
+  try{p=offlineJob('ask',nvLocalShortLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة.',localBudget());}
   catch(e){catMsg(id,'الاختبار مابدا: '+((e&&e.message)||e));return;}
   Promise.resolve(p).then(function(r){
     window.__nvProveOn=0;
@@ -3156,7 +3156,14 @@ function brainRefresh(){
     }catch(e){}
   }
   if(sum){var nm=(engOn&&j.runTierModel)?j.runTierModel:j.tierModel,sz=(engOn&&j.runTierModel)?(j.runSizeLabel||j.sizeLabel):j.sizeLabel;sum.textContent=(nm||'')+' · '+(sz||'')+(ready?(engOn?' · شغال على الموبايل':' · جاهز على الموبايل'):' · مش منزّل');}
-  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
+  if(st){var L=[];L.push('الموبايل: '+(j.model||'?')+' · رام '+(j.totalMemMb||0)+' ميجا');L.push('الحالة: '+(ready?'جاهز':(j.state==='DOWNLOADING'?('بينزل '+j.percent+'%'):(j.state==='PARTIAL'?('نازل جزء '+j.percent+'%'):(j.state==='FAILED'?('فشل: '+(j.reason||'?')):(j.reason||'مش منزّل'))))));if(ready){var timing='آخر تحميل للموديل — '+(j.lastModelLoadMs>=0?j.lastModelLoadMs+' ms':'لسه ما اتحمّلش');
+      /* ٣١ ديسمبر: تقسيم مقيس — فتح الموديل / التهيئة / أول كلمة / عدد توكنز البرومبت. */
+      if(Number(j.loadOpenMs)>=0||Number(j.loadInitMs)>=0){
+        timing+=' · فتح الموديل '+((Number(j.loadOpenMs)>=0)?((j.loadOpenMs/1000).toFixed(1)+' ث'):'—')
+               +' · التهيئة '+((Number(j.loadInitMs)>=0)?((j.loadInitMs/1000).toFixed(1)+' ث'):'—');
+      }
+      if(Number(j.firstTokenMs)>0){timing+=' · أول كلمة '+(j.firstTokenMs/1000).toFixed(1)+' ث';}
+      if(Number(j.promptTokens)>0){timing+=' · البرومبت '+j.promptTokens+' توكن';}if(j.lastMs>0){timing+=' · تحميل الطلب — '+(j.loadMs||0)+' ms · أول توكن بعد التحميل — '+(j.firstMs||0)+' ms · أول توكن شامل التحميل — '+(j.firstResponseMs||0)+' ms';}L.push(timing);L.push('آخر رد: '+(j.lastMs||0)+' ms'+((j.tokensEvaluated)?(' · '+(j.tokensPerSec||0)+' توكن/ثانية'):'')+((j.trimmed)?(' · اتقصّ '+j.tokensTrimmed):'')+' · ذاكرة العملية '+(j.pssMb||0)+' ميجا');}if(j.lastError){L.push('خطأ: '+nvWhyHuman(j.lastError));}
     /* الأرقام اللي كانت في سطر الحالة — مكانها هنا. */
     L.push('الرام الفاضية '+(j.availRamMb||0)+' من '+(j.totalMemMb||0)+' ميجا · المساحة الفاضية '+(j.freeDiskMb||0)+' ميجا');
     if(j.ramVerdict==='never'){L.push('الحجم المختار محتاج '+(j.needRamLabel||'')+' رام — أكبر من رام الموبايل كله'+(brainSmallestFit(j)?(' · أصغر حجم يشتغل: '+brainSmallestFit(j).label+' · '+brainSmallestFit(j).model):''));}
@@ -3329,7 +3336,7 @@ async function nvOffCheck(){
   if(expected>0&&fileBytes!==expected){out.verdict='فشل: حجم الملف مش مطابق — الملف ناقص.';out.lines.push(out.verdict);return out;}
   var r=null,t0=Date.now();
   try{
-    r=await offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};
+    r=await offlineJob('ask',nvLocalShortLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};
   }catch(e){r={ok:false,reason:((e&&e.message)||e)};
   }
   var ms=Date.now()-t0;
@@ -3369,7 +3376,7 @@ async function brainProve(){
   var r={};
   /* The job route here too: this button is the one pressed to find out whether the model works, and a
      button that freezes the settings page for its whole deadline answers the wrong question. */
-  try{r=await offlineJob('ask',personaLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};}
+  try{r=await offlineJob('ask',nvLocalShortLead()+' رد بجملة واحدة قصيرة بالمصري.','قولي جملة واحدة إنك شغالة من غير نت.',localBudget())||{};}
   catch(e){nvSay('الاختبار فشل: '+((e&&e.message)||e),_pb);return;}
   var ms=Date.now()-t0;
   if(r&&r.ok&&r.text){localStorage.setItem('aiBrainProved','1');nvSay('دماغ نوفا شغالة على الموبايل من غير نت ('+ms+' مللي):\n'+String(r.text).slice(0,300),_pb);}
@@ -3669,7 +3676,7 @@ async function nvModelCheck(){
   var ask=null;
   if((Number(j.fileBytes)||0)>0&&typeof offlineJob==='function'){
     var t1=Date.now();
-    try{ask=await offlineJob('ask',personaLead()+' رد بكلمة واحدة.',NV_CHECK_Q,localBudget())||null;}
+    try{ask=await offlineJob('ask',nvLocalShortLead()+' رد بكلمة واحدة.',NV_CHECK_Q,localBudget())||null;}
     catch(e){ask={ok:false,reason:String((e&&e.message)||e)};}
     if(ask&&!ask.ms){ask.ms=Date.now()-t1;}
     var j2={};try{j2=JSON.parse(b.statusJson()||'{}');}catch(e){j2={};}
@@ -3740,7 +3747,7 @@ async function nvBrainProbe(){
   }
   if(!b.jobStart||!b.jobPoll){out('مفيش جسر مهمة في النسخة دي.');return;}
   /* كان «أنت مساعد على الموبايل» — برومبت حرفي من غير هوية ولا خريطة ولا حالة (اتكشف ٢٦ ديسمبر). */
-  var st=null;try{st=JSON.parse(b.jobStart('ask',personaLead()+' رد بكلمة واحدة.','اكتب كلمة: تمام')||'{}');}catch(e){st=null;}
+  var st=null;try{st=JSON.parse(b.jobStart('ask',nvLocalShortLead()+' رد بكلمة واحدة.','اكتب كلمة: تمام')||'{}');}catch(e){st=null;}
   if(!st||!st.id){out('الجسر رفض يبدأ المهمة: '+String(JSON.stringify(st||{})).slice(0,200));return;}
   var got=false,t0=Date.now(),after=null;
   while(Date.now()-t0<60000){
@@ -4070,6 +4077,44 @@ function booksAsked(t){
 function nvIsUiText(t){
   t=String(t||'');
   return /الموبايل (أخذ|أخد) وقت أطول|فوقفت أستنى|الموبايل (لسه بيفكر|واقف)|الرد المحلي السابق|ما أضفتش طلبك|دوس هنا للمحاولة|الموبايل مش قادر|مفيش جسر مهمة/.test(t);
+}
+/* ٣١ ديسمبر (فا على ١٤٤٩): البرومبت المحلي الكامل كان ≈ ٦٤٠٠ حرف ≈ ٢١٠٠ توكن، وprefill على
+   Helio G81 ≈ ٧.٦ توكن/ث → ~٢٨٠ ثانية قبل أول كلمة والمهلة ١٦٠، فالرد بيتقطع قبل ما يبدأ.
+   المسار المحلي بقى له برومبت مختصر مستقل: شخصية ٤ سطور + ٥ أدوات بالاسم + دور واحد من
+   التاريخ + السؤال. السحابي ما اتغيّرش. */
+function nvLocalShortLead(){
+  return 'إنت نوفا، مساعدة فتحي على موبايله. اتكلم عربي مصري بسيط. ردود قصيرة على قد السؤال، '
+    +'من غير حشو ولا اعتذار ولا تكرار للسؤال. ماتنفذش حاجة بفلوس ولا تكتب باسوردات ولا أكواد تحقق.';
+}
+function nvLocalShortTools(names){
+  var want=['open_app','read_screen','tap_screen','open_url','phone_control','capabilities','search_web','battery_read'];
+  var pick=[];
+  for(var i=0;i<want.length&&pick.length<5;i++){
+    if(!names||!names.length||names.indexOf(want[i])>=0){pick.push(want[i]);}
+  }
+  if(!pick.length&&names&&names.length){pick=names.slice(0,5);}
+  if(!pick.length){return '';}
+  return 'أدوات تقدر تطلبها بسطر JSON واحد {"tool":"الاسم","args":{...}}: '+pick.join('، ');
+}
+function nvLocalShortSys(question,names){
+  var s=nvLocalShortLead();
+  var t=nvLocalShortTools(names);if(t){s+='\n'+t;}
+  /* دور واحد بس: آخر سؤال من فتحي، ولو بعده رد لنوفا يتحط كمان — مش ٦ أدوار زي المسار القديم. */
+  var turn='';
+  try{
+    var ui=-1;
+    for(var i=HIST.length-1;i>=0;i--){
+      var m=HIST[i];if(!m||!m.text){continue;}
+      if(m.role==='user'){ui=i;break;}
+    }
+    if(ui>=0){
+      turn='فتحي: '+String(HIST[ui].text).replace(/\s+/g,' ').slice(0,200);
+      var nx=HIST[ui+1];
+      if(nx&&nx.text&&!nvIsUiText(nx.text)){turn+='\nنوفا: '+String(nx.text).replace(/\s+/g,' ').slice(0,200);}
+    }
+  }catch(e){}
+  if(turn){s+='\nآخر الكلام: '+turn;}
+  return s;
 }
 function nvLocalSys(base,names){
   var out=String(base||'');
@@ -17095,7 +17140,7 @@ function nvTurnPrompt(p){
         reply='الوضع بدون نت شغال، ومفيش حاجة على الموبايل تجاوب السؤال ده.';
         srcTag='بدون نت';
       }else{
-      var _lsys=nvLocalSys((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'))
+      var _lsys=nvLocalShortSys(text,null)
         +(bookNote?'\n\nمهم: الكتب مش فيها إجابة السؤال ده، واللي هتقوله دلوقتي مش من الكتب. ما تنسبش كلامك لكتاب، وما تقولش إنه من الكتب.':'');
       /* الحالة بتتقرا مرة واحدة قبل الانتظار: الحكم على الحجم بيتقال دلوقتي، والسطر اللي تحت
          «بيفكر» بيستخدم نفس الأرقام بعد كده. */
@@ -17162,7 +17207,7 @@ function nvTurnPrompt(p){
         var _lr=null;
         if(NovaBrain.ready()){
           var _nvLr=nvToolRoute(text,window.__nvPrevTools||[]);
-          var lsys=nvLocalSys((identityTurn?identityTurn.prompt+'\n'+identityTurn.guidance:personaLead()+' رد بالعربي المصري البسيط، قصير ومباشر، من غير حشو.'),_nvLr.names)+((selfKernel())?'\n\n'+selfKernel():'')+((selfPreRoute(text))?('\n\nجواب جاهز من خريطتك (استخدمه زي ما هو بالعامية، ومتخترعش حاجة تانية):\n'+selfPreRoute(text)):'')+(profile?'\nمعلومات عن فتحي:\n'+profile:'')+((mems&&mems.length)?'\nمن محادثات قديمة:\n'+mems.join('\n'):'')+((sufi&&sufi.block)?'\n'+sufi.block:'')+(skillBlock||'')+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"'+nvRouteExample(_nvLr.names,text)+'","args":{...}} من غير أي كلام تاني. ولو الطلب محتاج أداة مش في القايمة اللي فوق متقولش إنها مش موجودة، قول لفتحي يطلبها في الشات. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
+          var lsys=nvLocalShortSys(text,_nvLr.names)+'\nلو الطلب محتاج تنفيذ على الموبايل رد بس بـ JSON زي {"tool":"'+nvRouteExample(_nvLr.names,text)+'","args":{...}} من غير أي كلام تاني. ولو مش عارف الإجابة قول بالظبط: مش متأكد';
           _lr=await localAnswer(lsys,text);
         }
         if(_lr&&_lr.ok&&!_lr.unknown&&_lr.text){reply=String(_lr.text).trim();srcTag='من الموبايل';srcModel=_lr.tier||'';dbgBrain=(_lr.tier||'')+' '+(_lr.ms||0)+'ms';}
@@ -23044,7 +23089,7 @@ async function dgProbes(){
         /* The job route, so the panel keeps painting while a question is being answered: the blocking
            call froze the page for its whole deadline, once per question in this loop. */
         var tq=Date.now();
-        var o=await offlineJob('ask',personaLead(),e.q,localBudget())||{};
+        var o=await offlineJob('ask',nvLocalShortLead(),e.q,localBudget())||{};
         if(!o.ms){o.ms=Date.now()-tq;}
         var raw=JSON.stringify(o);
         if(o&&o.harness){dgDot(name,'blocked','الجسر مش بيرد على الهارنس: '+(o.reason||''),'');
@@ -23494,7 +23539,7 @@ async function dgSelfTest(){
     var raw='';
     /* Same route as the chat. This is the longest wait in the panel, and freezing the page for it is
        what made a slow engine look like a broken one. */
-    try{var _ld=await offlineJob('ask',personaLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget());raw=_ld?JSON.stringify(_ld):'';}
+    try{var _ld=await offlineJob('ask',nvLocalShortLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget());raw=_ld?JSON.stringify(_ld):'';}
     catch(e){return {ok:false,why:'التحميل رمى: '+((e&&e.message)||e)};}
     var o={};try{o=JSON.parse(raw);}catch(e){o={ok:false,reason:'رد مش JSON: '+raw.slice(0,140)};}
     /* A cold engine is unloaded again so opening the panel twice does not eat his memory. */
@@ -24495,7 +24540,7 @@ async function dgAllModelSection(){
     T.step('طلب حقيقي من المحرك');
     var t0=Date.now(),j=null;
     try{
-      j=await dgAllRace(offlineJob('ask',personaLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget()),DGALL.modelMs,'المحرك المحلي');
+      j=await dgAllRace(offlineJob('ask',nvLocalShortLead()+' جاوب بأقل كلام.','اكتب كلمة: تمام',localBudget()),DGALL.modelMs,'المحرك المحلي');
     }catch(e){j={ok:false,reason:String((e&&e.message)||e)};}
     var ms=Date.now()-t0;asked++;
     if(j&&j.__timeout){dgAllAdd('موديلات',id,'blocked','الطلب الحقيقي وقف على المهلة: '+j.why,{steps:T.steps,ms:ms,kind:'موديل'});continue;}

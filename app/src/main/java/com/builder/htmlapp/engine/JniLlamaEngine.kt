@@ -19,7 +19,8 @@ class JniLlamaEngine internal constructor(
     private val threads: Int,
     private val native: NativeBridge,
     private val verifyModel: (File) -> Boolean
-) : SlotBound, LlamaEngine, TrimReporting, ChatTemplateFormatter {
+) : SlotBound, LlamaEngine, TrimReporting, ChatTemplateFormatter,
+    com.builder.htmlapp.localbrain.OpenTimingReporter, com.builder.htmlapp.localbrain.PromptTokenReporter {
     @JvmOverloads
     constructor(
         modelFile: File,
@@ -55,6 +56,10 @@ class JniLlamaEngine internal constructor(
     internal interface NativeBridge {
         fun available(): Boolean
         fun init(path: String, nCtx: Int, threads: Int): Long
+        /** [loadMs, ctxMs] as the native side measured them, or null when nothing was opened. */
+        fun openMs(handle: Long): LongArray?
+        /** Tokens the tokenizer produced for the last prompt; 0 until one has been tokenized. */
+        fun promptTokens(handle: Long): Int
         fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray?
         /**
          * The same call with the sampling chain. A bridge that cannot pass it (a test fake) keeps the
@@ -88,13 +93,29 @@ class JniLlamaEngine internal constructor(
      * not fit on a phone, so a refusal here is a sentence the router can act on (it falls back to
      * Ollama or Gemini) instead of an out-of-memory crash.
      */
+    /* When the model was opened and what each step cost. Written once per open, read by the
+       manager so the diagnostic line can show measured numbers instead of a single total. */
+    @Volatile private var openTimings: LongArray? = null
+    @Volatile private var lastPromptTokens: Int = 0
+
+    override fun openTimings(): LongArray? = openTimings
+    override fun promptTokens(): Int = lastPromptTokens
+
     private fun openIfNeeded() {
         if (handle != 0L) return
+        val tVerify0 = System.nanoTime()
         check(verifyModel(modelFile)) { "llama model verification failed" }
+        val verifyMs = (System.nanoTime() - tVerify0) / 1_000_000L
         check(HeavyModelSlot.process.tryReserve(slotOwner, SLOT_LABEL)) {
             HeavyModelSlot.busyMessage(HeavyModelSlot.process.holderLabel() ?: "موديل تاني")
         }
         handle = native.init(modelFile.absolutePath, nCtx, threads)
+        val nativeMs = try { native.openMs(handle) } catch (_: Throwable) { null }
+        openTimings = longArrayOf(
+            verifyMs,
+            nativeMs?.getOrNull(0) ?: -1L,
+            nativeMs?.getOrNull(1) ?: -1L
+        )
         if (handle == 0L) {
             /* Nothing was loaded, so the slot goes back before the failure is reported. */
             HeavyModelSlot.process.release(slotOwner)
@@ -107,6 +128,7 @@ class JniLlamaEngine internal constructor(
         check(isAvailable()) { "llama not available" }
         openIfNeeded()
         val bytes = native.generate(handle, prompt, maxTokens)
+        lastPromptTokens = try { native.promptTokens(handle) } catch (_: Throwable) { 0 }
         check(bytes != null) { "llama generation failed" }
         return String(bytes, Charsets.UTF_8)
     }
@@ -178,6 +200,8 @@ class JniLlamaEngine internal constructor(
             return loaded
         }
         override fun init(path: String, nCtx: Int, threads: Int) = LlamaNative.nativeInit(path, nCtx, threads)
+        override fun openMs(handle: Long): LongArray? = LlamaNative.nativeOpenMs(handle)
+        override fun promptTokens(handle: Long): Int = LlamaNative.nativePromptTokens(handle)
         override fun generate(handle: Long, prompt: String, maxTokens: Int) =
             LlamaNative.generate(handle, prompt, maxTokens, SamplingParams.GREEDY)
         override fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams) =
@@ -192,6 +216,8 @@ class JniLlamaEngine internal constructor(
 /** JNI entry points, implemented in app/src/main/cpp-llama/llama_jni.c. */
 internal object LlamaNative {
     external fun nativeInit(modelPath: String, nCtx: Int, threads: Int): Long
+    external fun nativeOpenMs(handle: Long): LongArray?
+    external fun nativePromptTokens(handle: Long): Int
     external fun nativeFree(ptr: Long)
     external fun nativeApplyChatTemplate(ptr: Long, system: String, user: String): ByteArray?
     external fun nativeGenerate(

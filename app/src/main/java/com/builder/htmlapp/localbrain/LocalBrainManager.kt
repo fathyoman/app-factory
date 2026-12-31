@@ -191,7 +191,15 @@ class LocalBrainManager(
                 e.load(file.absolutePath, cacheDir()?.absolutePath, maxTokens)
                 val ms = clock() - t0
                 engine = e
-                val m = LoadMetrics(ms, before, safeMemory())
+                /* The engine's own split of that time, when it can measure it. -1 means "not
+                   measured", so the diagnostic never shows a zero as if it were a reading. */
+                val open = (e as? OpenTimingReporter)?.openTimings()
+                val m = LoadMetrics(
+                    ms, before, safeMemory(),
+                    verifyMs = open?.getOrNull(0) ?: -1L,
+                    openMs = open?.getOrNull(1) ?: -1L,
+                    initMs = open?.getOrNull(2) ?: -1L
+                )
                 lastLoadMetrics = m
                 state = BrainState.READY
                 log.add("manager#$id load ok in $ms ms; pss=${m.after?.pssKb}kB heap=${m.after?.javaHeapUsedKb}kB")
@@ -246,7 +254,8 @@ class LocalBrainManager(
             val genMs = clock() - g0
             val total = clock() - t0
             val m = ReplyMetrics(if (first < 0) total else first, total, chunks, text.length, safeMemory(),
-                genMs, TokenCounts.of(e.lastStats()), loadMs)
+                genMs, TokenCounts.of(e.lastStats()), loadMs,
+                promptTokens = (e as? PromptTokenReporter)?.promptTokens() ?: 0)
             lastReplyMetrics = m
             val rate = m.tokensPerSec?.let { Math.round(it * 10.0) / 10.0 } ?: -1.0
             log.add("reply ok: first=${m.firstChunkMs}ms total=${m.totalMs}ms gen=${genMs}ms chars=${m.chars} chunks=${m.chunks}" +
