@@ -218,6 +218,18 @@ class GgufEngineTest {
         assertFalse(fake.system.orEmpty().contains("/no_think"))
     }
 
+    @Test fun qwenNativeTemplateReceivesNoThinkInTheUserTurnOnly() {
+        val fake = TemplateNative()
+        val engine = GgufEngine(BrainPins.SMALL, create = { _, _, _, _ -> fake })
+        engine.load(model().absolutePath, tmp.root.absolutePath, 300)
+
+        engine.generate("انت نوفا", "السلام عليكم", 5_000L) {}
+
+        assertEquals("انت نوفا", fake.system)
+        assertEquals("السلام عليكم\\n/no_think", fake.user)
+        assertFalse(fake.system.orEmpty().contains("/no_think"))
+    }
+
     @Test fun aNonQwenModelWithoutASupportedTemplateIsRefusedRatherThanGivenQwen3ChatMl() {
         val pin = BrainPins.SMALL.copy(model = "Mistral-7B-Instruct", repo = "mistralai/Mistral-7B-Instruct")
         val fake = FakeNative()
@@ -245,17 +257,18 @@ class GgufEngineTest {
         assertFalse(Qwen3Prompt.isQwen3Family("Mistral-7B", "mistralai/Mistral-7B-Instruct"))
     }
 
-    @Test fun thePromptIsQwen3ChatMlWithThinkingOff() {
+    @Test fun thePromptPutsNoThinkInTheQwen3UserTurn() {
         val p = Qwen3Prompt.build("انت نوفا", "السلام عليكم")
-        assertTrue(p.startsWith("<|im_start|>system\n"))
-        assertTrue(p.contains("/no_think"))
-        assertTrue(p.contains("<|im_start|>user\nالسلام عليكم<|im_end|>"))
-        assertTrue(p.endsWith("<|im_start|>assistant\n"))
+        assertTrue(p.startsWith("<|im_start|>system\\nانت نوفا<|im_end|>"))
+        assertTrue(p.contains("<|im_start|>user\\nالسلام عليكم\\n/no_think<|im_end|>"))
+        assertFalse(p.substringBefore("<|im_start|>user").contains("/no_think"))
+        assertTrue(p.endsWith("<|im_start|>assistant\\n"))
     }
 
-    @Test fun anEmptySystemTurnStillCarriesNoThink() {
+    @Test fun anEmptySystemTurnStillPutsNoThinkInTheUserTurn() {
         val p = Qwen3Prompt.build(null, "hi")
-        assertTrue(p.contains("<|im_start|>system\n/no_think<|im_end|>"))
+        assertTrue(p.contains("<|im_start|>system\\n<|im_end|>"))
+        assertTrue(p.contains("<|im_start|>user\\nhi\\n/no_think<|im_end|>"))
     }
 
     @Test fun screenTextCannotForgeAChatTurn() {
