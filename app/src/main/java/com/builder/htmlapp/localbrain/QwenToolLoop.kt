@@ -48,7 +48,7 @@ class QwenToolLoop(
                 is QwenStep.Answer -> return out.text
                 is QwenStep.Failed -> {
                     log("step $n: " + out.reason)
-                    return "الموديل مردّش: " + out.reason
+                    return "الموديل مردّش: " + humanReason(out.reason)
                 }
                 is QwenStep.ToolCalls -> {
                     /* السقف: الرد اللي جه في آخر خطوة مسموحة بيتقرا قبل أي حاجة، فإجابة جاهزة
@@ -122,5 +122,31 @@ class QwenToolLoop(
         /** The closing instruction. It goes to the model, never to the screen. */
         private const val CLOSING =
             "لخّص في سطر واحد اللي اتعمل لحد دلوقتي، ولو فيه خطوة ناقصة قولها. مفيش أدوات متاحة في الرد ده."
+
+        /**
+         * The reason an engine or parser failure turns into words the owner reads.
+         *
+         * The raw reason is the engine's own English (`busy with another reply`, an exception name, a
+         * diagnostic with ids in it). It stays in the log; the screen gets one Arabic sentence with no
+         * brackets and no numbers (٣١ ديسمبر).
+         */
+        fun humanReason(reason: String): String {
+            val body = reason.trim().removePrefix("engine:").trim()
+            val low = body.lowercase()
+            return when {
+                low.contains("busy") ->
+                    "فيه رد تاني شغال على الموديل دلوقتي. استنى الرد يخلص واسأل تاني."
+                low.contains("out of memory") || low.contains("outofmemory") || low.contains("oom") ->
+                    "ذاكرة الموبايل مش كفاية للموديل دلوقتي. اقفل تطبيقين وجرّب تاني."
+                low.contains("malformed") ->
+                    "الموديل طلب أداة بصيغة مش مفهومة. اكتب الطلب تاني بصيغة أوضح."
+                low.contains("timeout") || low.contains("timed out") ->
+                    "الرد أخد وقت أطول من المسموح. جرّب تاني."
+                low.contains("cancel") -> "الطلب اتلغى قبل ما يخلص."
+                low.contains("not available") || low.contains("not loaded") || low.contains("not ready") ->
+                    "المحرك المحلي مش جاهز دلوقتي. جرّب تاني بعد لحظة."
+                else -> "حصلت مشكلة والموديل مارجعش برد. جرّب تاني."
+            }
+        }
     }
 }

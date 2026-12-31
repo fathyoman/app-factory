@@ -1,6 +1,7 @@
 package com.builder.htmlapp.localbrain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -186,5 +187,24 @@ class QwenToolLoopTest {
         /* السقف الحقيقي ٨ في NovaCommands، مش الافتراضي ٤: الرسالة لازم تقول الرقم اللي اشتغل. */
         val loop = QwenToolLoop(generate = { callClock }, skills = listOf(Clock()), log = {}, maxSteps = 8)
         assertEquals("وقفت بعد 8 خطوات من غير إجابة نهائية.", loop.run("كام الساعة؟"))
+    }
+
+    /* ٣١ ديسمبر: سبب فشل المحرك كان بيوصل للمستخدم خام بالإنجليزي جوه جملة عربية. */
+    @Test
+    fun anEngineReasonIsTranslatedAndNeverShownRaw() {
+        val loop = QwenToolLoop(
+            generate = { throw IllegalStateException("busy with another reply") },
+            skills = emptyList(),
+            log = {}
+        )
+        val out = loop.run("كام الساعة؟")
+        assertTrue("لسه بيقول إن الموديل مردّش", out.startsWith("الموديل مردّش: "))
+        assertFalse("مفيش إنجليزي خام", out.contains("busy"))
+        assertFalse("مفيش اسم استثناء", out.contains("IllegalState"))
+        assertEquals(
+            "الترجمة نفسها",
+            "فيه رد تاني شغال على الموديل دلوقتي. استنى الرد يخلص واسأل تاني.",
+            QwenToolLoop.humanReason("engine: busy with another reply")
+        )
     }
 }
