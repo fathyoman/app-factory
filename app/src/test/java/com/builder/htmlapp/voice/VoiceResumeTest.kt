@@ -7,27 +7,37 @@ import java.io.File
 
 class VoiceResumeTest {
 
+    /* العلامة المحفوظة افتراضيها false، فـ«عمره ما فعّل» = chosenOn false. */
     @Test
-    fun aDeadServiceTheOwnerTurnedOnComesBack() {
-        assertTrue(VoiceResume.shouldStart(true, running = false, micGranted = true, modelOnDisk = false))
+    fun neverEnabledNeverStarts() {
+        assertFalse(VoiceResume.shouldStart(chosenOn = false, running = false, micGranted = true))
+        assertTrue(service().contains("getBoolean(KEY_ON, false)"))
     }
 
     @Test
-    fun anExplicitStopStaysStopped() {
-        assertFalse(VoiceResume.shouldStart(false, running = false, micGranted = true, modelOnDisk = true))
+    fun enabledThenTurnedOffStaysOff() {
+        val text = service()
+        /* الإيقاف من المفتاح أو الشات (stop) ومن زرار الإشعار (ACTION_STOP) بيكتبوا false. */
+        val stop = text.substring(text.indexOf("fun stop(c: Context)"), text.indexOf("fun onBoot("))
+        assertTrue(stop.contains("putBoolean(KEY_ON, false)"))
+        val command = text.substring(text.indexOf("ACTION_STOP == intent.action"), text.indexOf("putBoolean(KEY_ON, true)"))
+        assertTrue(command.contains("putBoolean(KEY_ON, false)"))
+        assertFalse(VoiceResume.shouldStart(chosenOn = false, running = false, micGranted = true))
     }
 
     @Test
-    fun neverChosenStartsOnlyWhenTheModelIsAlreadyThere() {
-        assertTrue(VoiceResume.shouldStart(null, running = false, micGranted = true, modelOnDisk = true))
-        assertFalse(VoiceResume.shouldStart(null, running = false, micGranted = true, modelOnDisk = false))
+    fun enabledAndStillOnComesBackWhenTheAppOpens() {
+        assertTrue(VoiceResume.shouldStart(chosenOn = true, running = false, micGranted = true))
+        assertTrue(service().contains("VoiceResume.shouldStart(isOn(c), alive, mic)"))
     }
 
     @Test
     fun nothingStartsWhileRunningOrWithoutTheMic() {
-        assertFalse(VoiceResume.shouldStart(true, running = true, micGranted = true, modelOnDisk = true))
-        assertFalse(VoiceResume.shouldStart(true, running = false, micGranted = false, modelOnDisk = true))
+        assertFalse(VoiceResume.shouldStart(chosenOn = true, running = true, micGranted = true))
+        assertFalse(VoiceResume.shouldStart(chosenOn = true, running = false, micGranted = false))
     }
+
+    private fun service() = source("app/src/main/java/com/builder/htmlapp/voice/VoiceService.kt")
 
     private fun source(path: String): String {
         var d = File("").absoluteFile
