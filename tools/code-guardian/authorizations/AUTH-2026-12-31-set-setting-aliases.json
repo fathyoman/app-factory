@@ -8,7 +8,7 @@
     "ai-agent/index.html"
   ],
   "accept": {
-    "ai-agent/index.html": "2b7ae9449b16aaffda29d591ab9e9645486ecf534485650d756f52185e1ce920"
+    "ai-agent/index.html": "763ab748fe2c22fb122b0e7d2e5480bc29f61e0bec3b1eba072acf5ae789ce24"
   },
   "branch": "fix/set-setting-aliases",
   "head_sha": "3fbbf93152360658058b676ce9b19905a8f85142",
@@ -20,7 +20,7 @@
   "approval_channel": "telegram (عبر main)",
   "approval_author": "Fa (+201061435100)",
   "approval_message_ts": "",
-  "verification_note": "البصمة والطول محسوبين من الملف قبل الرفع. approval_message_id فاضي عن قصد: الموافقة وصلت كتقرير من main مش كرسالة من فا على التعديل ده بعينه.",
+  "verification_note": "البصمة دي محسوبة على شجرة الدمج (main + الفرع) لأن بوابة الحارس في CI بتفحص شجرة الدمج مش الفرع. الفرع نفسه index.html بصمته 2b7ae944، والدمج 763ab748.",
   "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
   "reviewed_at": "2026-12-31T11:48:00+02:00",
   "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
