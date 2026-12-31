@@ -17294,10 +17294,13 @@ function nvTurnPrompt(p){
       else{
         /* Say what the phone said, briefly. A screenshot of this line is the whole diagnosis: the
            reason comes from the bridge (engine, model file, or the linker's own words). */
-        var _why=String((_tj&&(_tj.reason||_tj.kind))||'').slice(0,140);
+        /* ٣١ ديسمبر: السبب كان بيتحط خام جوه الفقاعة — «(out of memory while generating)» و
+           «manager#6 state=READY promptChars=36». brainHuman بتحوّله لجملة عربي مفهومة
+           وتشيل الأقواس؛ النص الخام بيفضل في الـlog. */
+        var _why=brainHuman((_tj&&(_tj.reason||_tj.kind))||'');
         /* No books were asked for, so the failure is the answer: the model could not answer, and the
            index is not opened to fill the silence. */
-        reply='الموديل مش قادر يجاوب السؤال ده دلوقتي.'+(_why?' ('+_why+')':'');
+        reply='الموديل مش قادر يجاوب السؤال ده دلوقتي.'+(_why?' '+_why:'');
         srcTag='بدون نت';
       }
       }
