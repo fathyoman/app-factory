@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-set-setting-voice-list",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "44b51580822e88e29b090fd8d41bc74822999c01aec1b6804ef115be0a043222"
+  },
+  "branch": "fix/set-setting-voice-list",
+  "head_sha": "116e7ddb32f8c89f03e8ac012abcf9d21292e026",
+  "base_sha": "116e7ddb32f8c89f03e8ac012abcf9d21292e026",
+  "reason": "فرع fix/set-setting-voice-list — تلات إصلاحات في فرع الصوت جوه nvSetSetting في ai-agent/index.html، من لقطتين لفا بعد حزمة ١٤٤٩: (١) value=\"list\" أو القيمة الفاضية بقت ترجّع قايمة الأصوات بحالتها والصوت المختار بدل «مفيش صوت بالمعرّف list»؛ (٢) التحقق بعد الاختيار بقى على المفتاح الصح — أصوات tiny-voca بتتخزن في arzModel (vlPick بترجع قبل ما تكتب aiVoicePick)، فكان كل اختيار tiny-voca بيتقري فشل «المخزّن فضل ar»؛ ولو الاختيار ما اتسجلش الرسالة بتقول المفتاحين وآخر رسالة من الواجهة؛ (٣) شرط «مش جاهز» بقى يشمل «لسه مش منزّل» و«بيتنزّل» زي «مش منزّل» و«محتاج مفتاح». الملف 2129239 بايت وsha256 44b51580822e88e29b090fd8d41bc74822999c01aec1b6804ef115be0a043222. الفحوصات محليًا: set-setting 9/9، nova-notes 1/1، nova-voice-now 4/4، tool-route 9/9، learn-skill 14/14، rumble-filter 4/4، nova-settings-open 6/6.",
+  "owner_authorization": "فا جرب على تليفونه بعد حزمة v239 وبعت اللقطتين: «مش عندي: set_setting — مفيش صوت بالمعرف list» و«اتطلب tiny-voca-sa بس المخزّن فضل ar». main أذن بالإصلاح على فرع من غير دمج، وطلب الكود بالحرف قبل التعديل.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "telegram (عبر main)",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "البصمة والطول محسوبين من الملف على الفرع قبل الرفع؛ approval_message_id فاضي عن قصد لأن الموافقة وصلت كتقرير من main مش كرسالة من فا على التعديل ده بعينه.",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T11:08:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T11:08:00+02:00",
+  "expires_at": "2027-01-30T11:08:00+02:00",
+  "guard": false
+}
