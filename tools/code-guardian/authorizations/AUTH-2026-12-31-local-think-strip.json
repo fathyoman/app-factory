@@ -14,10 +14,10 @@
     "ai-agent/turn-forever.test.mjs"
   ],
   "accept": {
-    "ai-agent/index.html": "29ec994275f19df272c4946a11a04c75bff7dd12356c15d6bbe157d4a67df94b",
-    "ai-agent/selfmap.json": "e8c4f981dce4e4360f6b76c8cf132c74562a048ab3560ba06924820e3196519e",
-    "SELF.md": "2b9bdc150ca767edbf5a1f0aa33dbf02f7fa1475c39b3fb07f2dde0e6f3359dc",
-    "ai-agent/local-think-strip.test.mjs": "2b8c836214e01dc0cd525945ac579a39ea354a12e24f1d536dfa5d3c0964f5ad",
+    "ai-agent/index.html": "c921730f9960023afbc73a69a637028020cf6407a77f02101f423e9913f659b7",
+    "ai-agent/selfmap.json": "5e92ab7c2e4ffb834629ea178b36dc506943556540f4e04381f74f824b4044ee",
+    "SELF.md": "f95619703e78be025375f2eb651a3b08d7b81fd95ec58390edd5ec9e587353e8",
+    "ai-agent/local-think-strip.test.mjs": "f4514c4c192e5a35d32251c97a8f3894859c5af691e3b509c8fb55aee8860456",
     "ai-agent/offline.test.mjs": "3759f9e0398eac9d112f3185aa38eeac4d8e32d1ff60a7733c90e9f09e5a979a",
     "ai-agent/turn-abort.test.mjs": "af90d38e7b2dba2dffa7ed22c224839cb2dab6774a013583fc554bfd8717e393",
     "ai-agent/turn-forever.test.mjs": "d35a0937ae13015d20cf1ee6324a26f2e5d146fa00d4db289fbe9ba568986781"
@@ -25,5 +25,5 @@
   "approved_by": "الوكيل (main) — نفّذ بتعليم المالك عبر main (رسالة 6:07 م: إزالة وسوم التفكير + البرومبت المحلي يجاوب مش يحيّي)، مش توقيع المالك على التعديل",
   "approved_at": "2026-12-31T18:07:00+02:00",
   "expires_at": "2027-01-07T23:59:59+02:00",
-  "reason": "٣١ ديسمبر (فا، سكرين شوت 324492543 على 1455): (١) nvStripThink بتنضّف بلوك التفكير بكل أشكاله (<think>…</think>، <think/>، </think>، <think> من غير قفل) وبتتطبّق على فقاعة الكتابة وعلى الرد النهائي في offlineJob؛ رد كله تفكير بقى THINKONLY مش رد فاضي. (٢) nvLocalShortLead بيطلب الرد على السؤال نفسه ومن غير ترحيب. (٣) nvLocalShortTools مابيحطّش أمثلة أدوات لما المسار مش بينفّذ أدوات. (٤) تست جديد local-think-strip يغطي التلاتة + عارض في offline.test. مفيش لمسة في jobSession ولا الطابور ولا منطق المهل."
+  "reason": "٣١ ديسمبر (فا، سكرين شوت 324492543 على 1455): (١) nvStripThink بتنضّف بلوك التفكير بكل أشكاله (<think>…</think>، <think/>، </think>، <think> من غير قفل) وبتتطبّق على فقاعة الكتابة وعلى الرد النهائي في offlineJob؛ رد كله تفكير بقى THINKONLY مش رد فاضي. (٢) nvLocalShortLead بيطلب الرد على السؤال نفسه ومن غير ترحيب. (٣) nvLocalShortTools مابيحطّش أمثلة أدوات لما المسار مش بينفّذ أدوات. (٤) تست جديد local-think-strip يغطي التلاتة + عارض في offline.test. مفيش لمسة في jobSession ولا الطابور ولا منطق المهل. (٥) وسم متقطع في آخر النص بيتشال كمان (الـnative بيبعت الرد على أجزاء)."
 }
