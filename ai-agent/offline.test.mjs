@@ -35,6 +35,8 @@ function cut(a, b) {
 }
 globalThis.personaName = () => 'نوفا';
 globalThis.personaLead = () => 'أنت نوفا.';
+globalThis.nvLocalShortLead = () => 'أنت نوفا.';
+globalThis.nvLocalShortSys = () => 'أنت نوفا.';
 globalThis.brainRefresh = () => {};
 const fn = (a, b) => (0, eval)('(' + cut(a, b).trim() + ')');
 /* The real budget and the real job route, so a test that says "it asked once" is counting the calls
@@ -95,6 +97,8 @@ const tests = {
     const asked = [];
     globalThis.personaName = () => 'نوفا';
 globalThis.personaLead = () => 'أنت نوفا.';
+globalThis.nvLocalShortLead = () => 'أنت نوفا.';
+globalThis.nvLocalShortSys = () => 'أنت نوفا.';
     globalThis.brainRefresh = () => {};
     globalThis.brainB = () => ({
       statusJson() { return JSON.stringify({ engineReady: true }); },
