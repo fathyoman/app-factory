@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-31-voice-download-2",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "27e93acc263ac2dc6a0729d2ce816365411f4988ec6a6e421a6eba921ca8146a"
+  },
+  "branch": "voice/tiny-voca-download",
+  "head_sha": "6dc0c45748ce228e7857f2d3d0b7ed005e077726",
+  "base_sha": "d2dbbd85d6849bd11150a52e1fb98d152f6ef72c",
+  "reason": "فرع voice/tiny-voca-download @ 6dc0c457، النسخة المبسطة من غير تنزيل تلقائي. إصلاح عيب فا على 1446: شاشة الصوت بتعرض التلات أصوات والافتراضي (اللبناني) مش منزّل، ومفيش زرار تنزيل — فالصوت مش بينطق. الفرق عن main (d2dbbd85): index.html +٣٦/−١ وselfmap.json مولّد +٤٤/−٤٤، ومفيش أي ملف native. اللي اتضاف: زرار «نزّل» لكل صوت tiny-voca مش متثبت بس، بينادي setModel(id) بعده NativeArz.download() ويستنى بنفس حلقة vlInst/arzSt بمهلة ٣٠ دقيقة وبيكمّل من مكانه لو اتقطع، ونص الوصف بقى «لسه مش منزّل — دوس نزّل». اتأكدت إن مفيش تنزيل بيبدأ من غير دوسة: vlAutoDl=0 · vlWifiOnly=0 · مفيش setTimeout بينادي vlDl · vlDl متنادي من onclick الزرار بس (سطر 18914). وNativeArz.download() بينزّل الصوت المختار فعلًا (startDownload(chosen())، سطر ٢٧٧ في NativeArz.java) مش المصري دايمًا، وفيه downloadGate بيمنع تنزيلين مع بعض. تشغيل محلي على 6dc0c457: nova-fullgate 33/33 · ota-compat-check مقابل v161 (حالتين) · gen-selfmap --check · static-check · download-entrypoints · native-copy · bridge-registration · nova-arz-voice · arz-speed · nova-notes.test، كلهم نجحوا. حارس الكود بيسقط على index.html بس (MainActivity مش متغيّرة).",
+  "owner_authorization": "فا (٣٠ ديسمبر، تيليجرام): «خلينا في الصوت اللي شغال دلوقتي واللبناني والسعودي»، وأمره المسجّل إن التطبيق ينزّل الموديل بدل ما يقعد من غير صوت (١٦–١٧ ديسمبر: «خلي الموديل ينزل من جوه مره واحده وخلاص»). النسخة دي زرار تنزيل يدوي بس، مفيش تنزيل بيبدأ لوحده.",
+  "approval_message_id": "314545136",
+  "approval_message_ids": [
+    "314545136",
+    "314542859"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_ts فاضي عن قصد: معرّفات رسايل فا وصلت من main، وماعنديش سجل تيليجرام أتأكد منه وقت الرسالة. عيب 1446 وصل من main كوصف لتجربة فا، مش كنص رسالة عندي. البصمة (27e93acc… · 2,124,303 بايت) حسبتها بنفسي من الرأس 6dc0c457، والـselfmap (3af5dacc… · 155,174) كمان.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-31T06:41:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T06:38:00+02:00",
+  "expires_at": "2027-01-31T06:38:00+02:00",
+  "guard": false
+}
