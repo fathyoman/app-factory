@@ -8,12 +8,12 @@
     "ai-agent/index.html"
   ],
   "accept": {
-    "ai-agent/index.html": "8a305cfa19f068dca8653bcc28580ccf1da7a0e71dd8bde9c2ff735a8f5b0058"
+    "ai-agent/index.html": "23016749e6f84a6ef82f7a9e519c1e6e2a381ca2994731d98dc9e9b8aadec0a2"
   },
   "branch": "fix/voice-block-set-setting-20261231",
-  "head_sha": "af4123f80916473f1039e219b76127f495176d1a",
+  "head_sha": "44c29ffa264f561559ce479cd840f3e664802402",
   "base_sha": "af4123f80916473f1039e219b76127f495176d1a",
-  "reason": "سطر واحد في voiceBlock() جوه ai-agent/index.html: بدل ما البرومبت يسرد إعدادات الصوت بمفاتيح شاشة الإعدادات (aiVoicePick/aiRumble/geminiStyle/geminiKey/ElevenLabs)، بقى يقول إن الصوت بيتغيّر من الشات بأداة set_setting (setting=\"voice\"، value=\"list\" للعرض أو معرّف الصوت للاختيار) وإن سؤال زي «تعرف تغير الصوت؟» طلب يتنفّذ بالأداة مش شرح لدخول الإعدادات. نصي بحت: مفيش تغيير سلوك ولا صلاحيات ولا أداة جديدة؛ الفرق سطر واحد (+1/−1) والدالة والباقي زي ما هم. الملف 2125559 بايت وsha256 8a305cfa19f068dca8653bcc28580ccf1da7a0e71dd8bde9c2ff735a8f5b0058. node ai-agent/set-setting.test.mjs = 6/6، وci-preflight عدّى 5 من 6 والفاشل الوحيد كان بوابة الحارس على البصمة دي.",
+  "reason": "سطر واحد في voiceBlock() جوه ai-agent/index.html: قايمة إعدادات الصوت بمفاتيحها (aiVoicePick/aiRumble/geminiStyle/geminiKey/ElevenLabs/بدون نت) بقت معرّفة كـ«مفاتيح أداة set_setting بتتغيّر من الشات، مش حاجات في شاشة الإعدادات»، وبعدها سطر صريح إن الصوت بيتغيّر بأداة set_setting (setting=\"voice\"، value=\"list\" للعرض أو معرّف الصوت للاختيار) وإن سؤال زي «تعرف تغير الصوت؟» ده طلب يتنفّذ بالأداة مش شرح لدخول الإعدادات. نصي بحت: مفيش تغيير سلوك ولا صلاحيات ولا أداة جديدة. الملف 2125952 بايت وsha256 23016749e6f84a6ef82f7a9e519c1e6e2a381ca2994731d98dc9e9b8aadec0a2. الفحوصات محليًا: nova-notes 1/1، set-setting 6/6، nova-voice-now 4/4، tool-route 9/9، learn-skill 14/14، rumble-filter 4/4، nova-settings-open 6/6.",
   "owner_authorization": "فا طلب إن نوفا تغيّر إعداداتها بنفسها والصوت أول حاجة (todo-01MB3XQ132X0KA9D76ETXJZTAW)، وشكا إن الرد لسه بيقول «من الإعدادات» (رسايل تيليجرام 319536037 و319536940). main أذن بالتعديل والرفع والدمج والنشر.",
   "approval_message_id": "319536037",
   "approval_message_ids": [
@@ -23,7 +23,7 @@
   "approval_channel": "telegram",
   "approval_author": "Fa (+201061435100)",
   "approval_message_ts": "",
-  "verification_note": "بصمة الملف (8a305cfa19f068dc…) وطوله (2125559 بايت) محسوبين من الملف على الفرع قبل الرفع، ومطابقين للبصمة اللي على الريموت بعد الرفع.",
+  "verification_note": "بصمة الملف (23016749e6f84a6e…) وطوله (2125952 بايت) محسوبين من الملف على الفرع قبل الرفع، والفحوصات السبعة عدّت محليًا.",
   "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
   "reviewed_at": "2026-12-31T08:59:46+02:00",
   "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
