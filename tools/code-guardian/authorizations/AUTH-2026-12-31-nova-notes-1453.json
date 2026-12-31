@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-nova-notes-1453",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "5a8a2147cf39e0842f51cd1b65b89f98c5fd65befbabfa067d16eae530f30ce8"
+  },
+  "reason": "بند NOVA_NOTES[1453] بس، أول الماب: ثلاث سطور عن شغل ٣١ ديسمبر (تحميل المحرك لوحده أول ما التطبيق يفتح، «مفيش موديل محمّل» بدل «بيفكر»، وإلغاء الرد بقول صريح لو الموديل اتغيّر وسط الشغل). سبب الرقم: بناء 354 نجح على 0e4df74 بس main اتحرك قبل النشر، فالبناء الجاي 355 = نسخة 1453. مفيش رجوع لبند قديم ومفيش اختراع بنود. الملف 2137665 بايت وsha256 5a8a2147…",
+  "approval_message_id": "",
+  "approval_channel": "app_chat",
+  "approval_author": "Fathy Mohamed",
+  "approval_message_ts": "2026-12-31T12:59:09+02:00",
+  "owner_authorization": "فتحي مستني النسخة. وبيان (main) في ١٢:٥٩ قال بالحرف: «ابدأ البناء دلوقتي على 0c486950» و«لو البصمة اتغيرت، ضيف تصريح يغطيها في نفس الدفعة قبل البناء».",
+  "verification_note": "بصمة الملف (5a8a2147…) وطوله (2137665 بايت) محسوبين من الملف بعد كتابة البند.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "reviewed_at": "2026-12-31T13:00:00+02:00",
+  "approved_at": "2026-12-31T13:00:00+02:00",
+  "expires_at": "2027-01-31T13:00:00+02:00",
+  "guard": false
+}
