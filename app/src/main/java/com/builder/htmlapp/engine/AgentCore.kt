@@ -375,12 +375,15 @@ class AgentLoop @JvmOverloads constructor(
             TaskCheck.Outcome.PASS -> ActionLog.Outcome.OK
             TaskCheck.Outcome.FAIL -> ActionLog.Outcome.FAILED
             TaskCheck.Outcome.INCONCLUSIVE -> ActionLog.Outcome.INCONCLUSIVE
+            /* ٣١ ديسمبر: الإيقاف المقصود بيتسجل غير حاسم، مش فشل. */
+            TaskCheck.Outcome.STOPPED -> ActionLog.Outcome.INCONCLUSIVE
         }, v.outcome.name + ": " + v.why)
         if (!out.startsWith("خلصت")) return out
         return when (v.outcome) {
             TaskCheck.Outcome.PASS -> out
             TaskCheck.Outcome.FAIL -> "مش متحقق: " + v.why + ". " + out
             TaskCheck.Outcome.INCONCLUSIVE -> out + "\n(التحقق البرمجي: " + v.why + ")"
+            TaskCheck.Outcome.STOPPED -> out
         }
     }
 
@@ -576,5 +579,4 @@ class AgentLoop @JvmOverloads constructor(
         else -> false
     }
 }
-
 
