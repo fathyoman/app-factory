@@ -43,10 +43,15 @@ object GgufBrain {
      */
     @Volatile private var genAt: Int = 0
 
-    /** يفتح تذكرة جديدة للتوليد اللي لسه بادي، وبيمسح علم الإلغاء القديم. */
+    /**
+     * يفتح تذكرة جديدة للتوليد اللي لسه بادي.
+     *
+     * مفيش `clearCancel()` هنا بقصد: مسار تاني ممكن يفتح تذكرة وقت ما فيه ديكود اتقطع فعلًا، ومسح
+     * علم الإلغاء ساعتها بيخلّي الديكود المقطوع يكمّل للآخر. المسح مكانه في `GgufEngine` عند بداية
+     * التوليد نفسه.
+     */
     fun beginGeneration() {
         genAt = epochBox.ticket()
-        try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
     }
 
     /** Called when the owner cancels or changes something the running model was planned around. */

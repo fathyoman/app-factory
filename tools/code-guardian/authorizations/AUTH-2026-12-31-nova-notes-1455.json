@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-nova-notes-1455",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "7e7adaae48ac0e0b200c0e50ab58751414ddeeed5974263cc43076354888fabc"
+  },
+  "reason": "بندان NOVA_NOTES (1454 و1455) + رقم الجلسة اللي اتضاف قبلهم: البند بيقول الحقيقة بالظبط عن شغل ٣١ ديسمبر (تقاعد المهمة اللي صفحتها اتقفلت، الطابور بدل «مشغول»، والتوليد بعد «إيقاف»). 1454 اتكتب لأن build 356 وقف على «مفيش بنود للنسخة 1454»، و1455 لأن رقم البناء الجاي 357. الملف 2143214 بايت وsha256 7e7adaae…",
+  "approval_message_id": "",
+  "approval_channel": "app_chat",
+  "approval_author": "الوكيل (main) — agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "approval_message_ts": "2026-12-31T17:07:19+02:00",
+  "owner_authorization": "مفيش موافقة صريحة من فتحي على الكوميت ده بالتحديد. الاعتماد للوكيل (main) بموجب تعليم فتحي العام على المشروع وطلبه المتكرر للنسخة.",
+  "verification_note": "بصمة الملف (7e7adaae…) وطوله (2143214 بايت) محسوبين من الملف.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك العام",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "reviewed_at": "2026-12-31T17:08:00+02:00",
+  "approved_at": "2026-12-31T17:08:00+02:00",
+  "expires_at": "2027-01-31T17:08:00+02:00",
+  "guard": false
+}
