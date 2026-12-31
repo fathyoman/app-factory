@@ -52,34 +52,39 @@ class QwenToolLoop(
                     return "الموديل مردّش: " + out.reason
                 }
                 is QwenStep.ToolCalls -> {
-                    val call = out.calls.first()
-                    val args = argsOf(call.arg("args") ?: call.arguments.values.firstOrNull())
-                    val shown = args.entries.joinToString(", ") { it.key + "=" + it.value }
-                    val skill = skillMap[call.name]
-                    if (skill == null) {
-                        log("step $n: unknown tool " + call.name)
-                        chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
-                        step = chat.next()
-                        continue
-                    }
-                    if (skill.needsApproval(args) && !approve(skill.id + " " + shown)) {
-                        log("step $n: denied " + skill.id)
-                        chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة مش موجودة.")
-                        step = chat.next()
-                        continue
-                    }
-                    val (ok, text) = try {
-                        skill.execute(args)
-                    } catch (t: Throwable) {
-                        false to ("الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
-                    }
-                    log("step $n: " + skill.id + " ok=" + ok)
-                    chat.toolResult(call.name, text)
+                    /* كل نداء في الخطوة بيتنفّذ بالترتيب، مش الأول بس: «افتح واتساب وابعت لسلمى»
+                       بيرجع نداءين في خطوة واحدة، وكان التاني بيتشال بلا ما الموديل يعرف —
+                       فالتطبيق بيفتح واتساب ويسكت، وفتحي مستني الاتنين (٣١ ديسمبر). */
+                    for (call in out.calls) runOne(call, n)
                     step = chat.next()
                 }
             }
         }
         return "وقفت بعد " + maxSteps + " خطوات من غير إجابة نهائية."
+    }
+
+    /** One tool call: unknown, unapproved or crashed ends as a result the model can read, not as silence. */
+    private fun runOne(call: QwenToolCall, step: Int) {
+        val args = argsOf(call.arg("args") ?: call.arguments.values.firstOrNull())
+        val shown = args.entries.joinToString(", ") { it.key + "=" + it.value }
+        val skill = skillMap[call.name]
+        if (skill == null) {
+            log("step $step: unknown tool " + call.name)
+            chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
+            return
+        }
+        if (skill.needsApproval(args) && !approve(skill.id + " " + shown)) {
+            log("step $step: denied " + skill.id)
+            chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة مش موجودة.")
+            return
+        }
+        val (ok, text) = try {
+            skill.execute(args)
+        } catch (t: Throwable) {
+            false to ("الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
+        }
+        log("step $step: " + skill.id + " ok=" + ok)
+        chat.toolResult(call.name, text)
     }
 
     /** `{"args":{"q":"..."}}` from the model, or the bare value it sent. */

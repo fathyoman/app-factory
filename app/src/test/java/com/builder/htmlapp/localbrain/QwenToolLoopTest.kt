@@ -21,8 +21,21 @@ class QwenToolLoopTest {
         }
     }
 
-    private val callClock = "<tool_call>\n<function=clock>\n<parameter=args>\n{}\n</parameter>\n" +
-        "</function>\n</tool_call>"
+    private val callClock = call("clock")
+
+    /** A skill that only counts how many times it ran and says so in its result. */
+    private class Named(private val name: String) : QwenSkill {
+        var runs = 0
+        override val id = name
+        override val description = "أداة " + name
+        override fun execute(args: Map<String, String>): Pair<Boolean, String> {
+            runs++
+            return true to (name + " done")
+        }
+    }
+
+    private fun call(name: String) =
+        "<tool_call>\n<function=$name>\n<parameter=args>\n{}\n</parameter>\n</function>\n</tool_call>"
 
     @Test
     fun toolRequestRunsTheToolAndTheResultGoesBackToTheModel() {
@@ -88,6 +101,30 @@ class QwenToolLoopTest {
         )
         assertEquals("مش هينفع.", loop.run("ابعت رسالة"))
         assertTrue(!ran)
+    }
+
+    /* ٣١ ديسمبر: «افتح واتساب وابعت لسلمى» بيرجع نداءين في خطوة واحدة. كان الأول بس بيتنفّذ
+       والتاني بيتشال بلا ما الموديل يعرف، فالتطبيق يفتح واتساب ويسكت. */
+    @Test
+    fun twoCallsInOneStepBothRunInOrder() {
+        val open = Named("open")
+        val send = Named("send")
+        val prompts = ArrayList<String>()
+        val loop = QwenToolLoop(
+            generate = { p ->
+                prompts.add(p)
+                if (prompts.size == 1) call("open") + "\n" + call("send") else "فتحت واتساب وبعتّ لسلمى."
+            },
+            skills = listOf(open, send),
+            log = {}
+        )
+        assertEquals("فتحت واتساب وبعتّ لسلمى.", loop.run("افتح واتساب وابعت لسلمى"))
+        assertEquals("النداء الأول اتنفّذ", 1, open.runs)
+        assertEquals("النداء التاني اتنفّذ كمان", 1, send.runs)
+        val back = prompts[1]
+        assertTrue("نتيجة open رجعت للموديل", back.contains("open done"))
+        assertTrue("نتيجة send رجعت للموديل", back.contains("send done"))
+        assertTrue("open قبل send", back.indexOf("open done") < back.indexOf("send done"))
     }
 
     @Test
